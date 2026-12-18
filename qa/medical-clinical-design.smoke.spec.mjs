@@ -27,12 +27,22 @@ test("Medical quick recommendations have accessible labels without hover explana
 for (const width of [1418, 390, 320]) {
   test(`Medical active program count sits beside its heading at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
-    await openMedical(page);
+    await openMedical(page, "/assets/pwa/icon-192.png");
+    const rosterPhoto = page.locator('.medical-roster-row img[alt="Design Player 1"]');
+    await expect.poll(() => rosterPhoto.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    const rosterSrc = await rosterPhoto.getAttribute("src");
     await page.locator('[data-medical-ops-tab="programs"]').click();
     const header = page.locator(".medical-program-list-panel > header");
     const heading = header.getByText("Player programs", { exact: true });
     const count = header.locator(":scope > small");
     await expect(count).toHaveText("1 active");
+    const photo = page.locator(".medical-program-active-list .medical-program-avatar img");
+    await expect(photo).toHaveAttribute("alt", "Design Player 1");
+    await expect(photo).toHaveAttribute("src", rosterSrc);
+    await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(photo).toHaveCSS("object-fit", "cover");
+    const starter = page.locator(".medical-program-squad-starters .medical-program-player-identity").filter({ hasText: "Design Player 2" });
+    await expect(starter.locator(".medical-program-avatar")).toHaveText("D2");
     for (const dark of [false, true]) {
       await setMedicalTheme(page, dark);
       const titleBox = await heading.boundingBox();
@@ -69,15 +79,16 @@ async function expectShadowFreeControls(container) {
   expect(shadows).toEqual([]);
 }
 
-async function openMedical(page) {
+async function openMedical(page, photoPath = "") {
   await page.emulateMedia({ colorScheme: "light" });
   await page.clock.setFixedTime(new Date("2026-09-08T16:00:00Z"));
-  await page.addInitScript(() => {
+  await page.addInitScript((photoPath) => {
     if (localStorage.getItem("qa-medical-design-seeded")) return;
     localStorage.setItem("qa-medical-design-seeded", "true");
     const values = [0, 10, 25, 50, 75, 100];
     const players = values.map((participation, index) => ({
       id: `qa-design-${participation}`, name: `Design Player ${index + 1}`, number: index + 1,
+      photoUrl: index === 0 && photoPath ? `${location.origin}${photoPath}` : "",
       position: "Defender", rosterType: "squad", countsInSquad: true,
       rosterOrder: index + 1, status: "available",
     }));
@@ -119,7 +130,7 @@ async function openMedical(page) {
       importVersion: "qa-medical-design",
       events: [{ id: "qa-design-training", date: "2026-09-08", type: "training", title: "Training" }],
     }));
-  });
+  }, photoPath);
   await page.goto("/?workspace=medical-team");
   await page.waitForFunction(() => window.__footballScienceAppReady && document.querySelector("#loginScreen")?.hidden);
   await page.evaluate(() => {

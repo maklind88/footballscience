@@ -130,6 +130,7 @@ ${renderTabs(parent, primary, "medical-ops-tabs-top")}
   const rtpProgramWorkspaceRenderer = createMedicalRtpProgramWorkspaceRenderer({
     escapeHtml,
     formatMedicalDateLabel,
+    renderMedicalPlayerAvatar,
     getMedicalRtpPhaseOption,
   });
 

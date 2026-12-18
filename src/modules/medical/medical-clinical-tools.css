@@ -73,11 +73,18 @@
   width: 2.5rem;
   height: 2.5rem;
   flex: 0 0 2.5rem;
+  overflow: hidden;
   border-radius: 6px;
   color: var(--medical-muted);
   background: var(--medical-surface-muted);
   font-size: var(--medical-text-label);
   font-weight: 600;
+}
+#medicalTeamWorkspace .medical-program-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
 }
 #medicalTeamWorkspace .medical-program-phase-rail strong { white-space: normal; }
 #medicalTeamWorkspace .medical-program-current-grid { grid-template-columns: minmax(0, 1.8fr) minmax(15rem, 0.8fr); }

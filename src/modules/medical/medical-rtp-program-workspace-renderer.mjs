@@ -8,6 +8,7 @@ import {
   hasMedicalRtpProgramStarter,
 } from "./medical-rtp-tracker-helpers.mjs";
 import { getMedicalRtpExerciseCatalogItems } from "./medical-rtp-exercise-bank-data.mjs";
+import { createMedicalDisplayHelpers } from "./medical-display-helpers.mjs";
 import { getMedicalExerciseDemonstration, renderMedicalExerciseMedia } from "./medical-rtp-exercise-media.mjs";
 
 const defaultEscapeHtml = (value) =>
@@ -129,6 +130,7 @@ const renderRehabFocusOptions = (selectedKey = "") =>
 export function createMedicalRtpProgramWorkspaceRenderer({
   escapeHtml = defaultEscapeHtml,
   formatMedicalDateLabel = defaultFormatMedicalDateLabel,
+  renderMedicalPlayerAvatar = createMedicalDisplayHelpers({ escapeHtml }).renderMedicalPlayerAvatar,
   getMedicalRtpPhaseOption = defaultGetMedicalRtpPhaseOption,
 } = {}) {
   const renderProgramAction = ({ player, plan }) => {
@@ -157,7 +159,7 @@ export function createMedicalRtpProgramWorkspaceRenderer({
     return `
 <article class="medical-program-player-row medical-program-player-row-${escapeHtml(tone)}${plan?.id === selectedPlanId ? " is-board-selected" : ""}" ${boardAttrs}>
 <div class="medical-program-player-identity">
-<span class="medical-program-avatar">${escapeHtml(getPlayerInitials(player.name))}</span>
+${renderMedicalPlayerAvatar(player, "medical-program-avatar")}
 <span>
 <strong>${escapeHtml(player.name || "Player")}</strong>
 <small>${escapeHtml(player.position || "Position")}</small>
@@ -521,7 +523,7 @@ ${element.type === "cone" ? `<i aria-hidden="true"></i>` : ""}
 <section class="medical-board-editor-modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(player.name || "Player")} RTP Player Board" tabindex="-1">
 <header class="medical-board-editor-header">
 <div class="medical-board-editor-player">
-<span class="medical-program-avatar">${escapeHtml(getPlayerInitials(player.name))}</span>
+${renderMedicalPlayerAvatar(player, "medical-program-avatar")}
 <div>
 <span>RTP Player Board</span>
 <h3>${escapeHtml(player.name || "Player")}</h3>

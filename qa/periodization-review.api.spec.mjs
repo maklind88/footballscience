@@ -124,19 +124,20 @@ test("Weekly review pairs by metric and authorized IDs, without substituting mis
   expect(weekComparison(data, events)[0].cells[0]).toEqual({ status: "GPS unavailable" });
 });
 
-test("Weekly review reads block notes only with Sessions access and a matching date", () => {
-  let allowed = false, reads = 0;
+test("Session access alone cannot reveal local block notes, a Coach gets only a collapsed date control", () => {
+  let scope = "";
   const date = "2027-01-20";
   const session = { date: "2027-01-21", blocks: [{ label: "Block 1", title: "Press", postSessionNotes: "<private>" }] };
   const renderer = createPeriodizationRenderer({
-    canCheckWeekPlan: () => allowed, getSessionPlannerState: () => { reads++; return { sessions: { [date]: session } }; },
+    canCheckWeekPlan: () => true, getInsightsScope: () => scope,
+    getSessionPlannerState: () => ({ sessions: { [date]: session } }),
   });
-  expect(renderer.renderWeekNotes(date)).toBe("");
-  expect(reads).toBe(0);
-  allowed = true;
-  expect(renderer.renderWeekNotes(date)).toBe("");
+  expect(renderer.renderDayOverlay(date, "view")).not.toContain("data-insight-fold");
+  scope = "coach";
   session.date = date;
-  expect(renderer.renderWeekNotes(date)).toContain("&lt;private&gt;");
+  const panel = renderer.renderDayOverlay(date, "view");
+  expect(panel).toContain('data-insight-fold="2027-01-20"');
+  expect(panel).not.toContain("private");
 });
 
 test("Read-only Periodization hides empty fields and all destructive actions without affecting Sessions", () => {

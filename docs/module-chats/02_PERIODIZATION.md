@@ -60,7 +60,13 @@ Nar du har last dokumenten, bekrafta kort att du jobbar i Periodization-modulen 
 
 - Weekly Focus opens on Plan. Review reads the Monday-based Performance week on demand, using the same access scope and paired averages as the day review. Switching metrics or rows does not fetch again. Closing the panel clears the comparison.
 - Rows represent Schedule team training activities. GPS and target averages use the same eligible players per activity and metric. When no paired mean exists, a separate plan-only average can be shown without a GPS value or difference. Unverified and sample GPS are excluded.
-- Session Planner block reflections belong to the date, not an individual activity. Only show them with Sessions access and label shared dates on double-session days. No writes, offline copy or player-level rows. Exercise qa/periodization-review.api.spec.mjs and qa/periodization-week-review.smoke.spec.mjs with synthetic data.
+- Session Planner block reflections belong to the date, not an individual activity. Coaches without Performance access get one collapsed note disclosure per team training date, identifying double sessions. No GPS is requested in this path. Exercise qa/periodization-review.api.spec.mjs and qa/periodization-week-review.smoke.spec.mjs with synthetic data.
+
+## Previous Session Insights
+
+- Only an active Coach with accepted direct membership of the mapped team and read access to both Periodization and Sessions can read block reflections in Periodization. No admin exception. Session Planner itself and the separately authored Periodization sessionNotes field retain their existing policies.
+- GET /api/app-state?periodizationInsights=YYYY-MM-DD returns only nonempty saved block notes, labels and titles for that date. No local Sessions fallback, writes, cached copies or inferred links from a note to an individual principle.
+- Expand a Team or Mini-Game Principle under Weekly Focus > Coverage and select a planned date. Day view and Weekly Review use the same on-demand read. Check denied access, team mapping, date changes, account changes and stale responses with qa/periodization-history.api.spec.mjs and qa/periodization-insights.smoke.spec.mjs.
 
 ## Tactical Coverage
 

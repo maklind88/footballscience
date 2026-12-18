@@ -86,6 +86,57 @@
 }
 [data-week-coverage] .ptc-dates time { color: var(--fs-text-strong); }
 [data-week-coverage] .ptc-dates b { color: var(--fs-text-muted); }
+[data-week-coverage] [data-insight-dates] > strong { color: var(--fs-text-strong); }
+[data-week-coverage] [data-insight-dates] [role=group] {
+  display: flex;
+  gap: .375rem;
+  flex-wrap: wrap;
+}
+[data-week-coverage] button[data-insight-date] {
+  background: var(--fs-panel-bg-strong);
+  border: 1px solid var(--fs-border);
+  border-radius: 6px;
+  padding: .5rem .65rem;
+  min-height: 38px;
+}
+[data-week-coverage] button[data-insight-date][aria-pressed=true] {
+  border-color: var(--fs-control-action);
+  box-shadow: inset 0 0 0 1px var(--fs-control-action);
+  font-weight: 750;
+}
+[data-insight-fold] summary { gap: .65rem; flex-wrap: wrap; }
+[data-insight-content]:not([hidden]) {
+  display: grid;
+  gap: .55rem;
+  flex-basis: 100%;
+  color: var(--fs-text-strong);
+  font-size: .85rem;
+  font-weight: 500;
+  text-align: left;
+  overflow-wrap: anywhere;
+  margin-top: .5rem;
+}
+[data-insight-content] .periodization-session-note-item {
+  display: grid;
+  gap: .25rem;
+  background: var(--fs-control-muted);
+  padding: .65rem;
+  border-radius: 6px;
+  white-space: pre-wrap;
+}
+[data-insight-content] .periodization-session-note-item b { color: var(--fs-text-strong); }
+@container (max-width: 480px) {
+  [data-week-coverage] [data-insight-dates] [role=group] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(4.6rem, 1fr));
+    width: 100%;
+  }
+  [data-week-coverage] button[data-insight-date] { min-height: 44px; padding: .3rem; }
+  [data-week-coverage] button[data-insight-date] b { display: block; font-size: .75rem; }
+}
+@media (pointer: coarse) {
+  [data-week-coverage] button[data-insight-date] { min-height: 44px; }
+}
 [data-week-coverage] .ptc-principles .ptc-row {
   grid-template-columns: minmax(12rem, 1.2fr) minmax(0, 2fr) 3rem 5rem .75rem;
   min-height: 44px;

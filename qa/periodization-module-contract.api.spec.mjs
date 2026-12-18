@@ -546,7 +546,7 @@ test("Periodization day view reads planned exercise names from Session Planner b
   expect(panel).not.toContain("New Exercise");
 });
 
-test("Periodization day view replaces Links with Session Planner block reflections", () => {
+test("Periodization day view never embeds local block reflections in either overlay", () => {
   const renderer = createPeriodizationRenderer({
     escapeHtml,
     formatDateValue,
@@ -581,11 +581,9 @@ test("Periodization day view replaces Links with Session Planner block reflectio
 
   const panel = renderer.renderDayPanel("2026-05-08", { isOverlay: true, mode: "view" });
 
-  expect(panel).toContain("<h3>Session Notes</h3>");
-  expect(panel).toContain("Warm Up - Mobility Prep");
-  expect(panel).toContain("Good readiness.");
-  expect(panel).toContain("Block 1 - Passing Gates");
-  expect(panel).toContain("Need cleaner angles.<br>Repeat next week.");
+  for (const html of [panel, renderer.renderDayOverlay("2026-05-08", "view")]) {
+    expect(html).not.toMatch(/Good readiness|Need cleaner angles|Repeat next week|data-insight-fold/);
+  }
   expect(panel).not.toContain("<h3>Links</h3>");
   expect(panel).not.toContain("Session Plan Link");
   expect(panel).not.toContain("Session GPS Report Link");

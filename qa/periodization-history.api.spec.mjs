@@ -31,11 +31,17 @@ async function withServer(run) {
       app_metadata: { role: context.role, status: "active" },
       user_metadata: { firstName: "Sam", lastName: "Lee", role: "admin", teamId: team } });
     if (pathname.endsWith("/platform_memberships")) return json(context.member ? [{ scope: "team", status: "active",
-      role: context.role, user_id: actorId, team_id: team, organization_id: org }] : []);
+      accepted_at: "2026-01-01T12:00:00Z", role: context.role, user_id: actorId, team_id: team, organization_id: org,
+      ...context.membership }] : []);
     if (pathname.endsWith("/platform_teams")) return json([{ id: team, organization_id: org, status: "active" }]);
     if (pathname.endsWith("/platform_organizations")) return json([{ id: org, status: "active" }]);
     if (pathname.endsWith("/platform_app_state_records")) {
       const filter = searchParams.get("state_key");
+      if (filter === "eq.football-session-planner-v3") {
+        context.sessionReads = (context.sessionReads || 0) + 1;
+        return json([{ organization_id: "global", state_key: "football-session-planner-v3",
+          value: JSON.stringify({ sessions: context.sessions }) }]);
+      }
       if (filter === "eq.football-schedule-v1") return json([{ organization_id: "global",
         state_key: "football-schedule-v1", revision: context.scheduleRevision || 5, value: JSON.stringify({ events: context.events || [] }) }]);
       if (filter === "eq.football-workspace-hub-v3") return json([{ organization_id: "global",
@@ -77,6 +83,47 @@ async function withServer(run) {
   try { await run({ call, save, context, actorId, row: () => row }); }
   finally { process.env = priorEnv; global.fetch = priorFetch; }
 }
+
+test("Insights: only the mapped team's active Coach can read a single day's saved block notes", () =>
+  withServer(async ({ call, context }) => {
+    const path = "/api/app-state?periodizationInsights=" + date;
+    context.sessions = {
+      [date]: { date, blocks: [
+        { label: "Block 1", title: "Build", postSessionNotes: "  Press <early>  ", tacticalFrames: ["private"] },
+        { title: "No note", postSessionNotes: " " },
+        { label: "Block 3", title: "Transition", postSessionNotes: "Next day" },
+      ] },
+      "2027-01-07": { blocks: [{ postSessionNotes: "Other day" }] },
+    };
+    expect((await call(path, { key, value: "{}" })).status).toBe(405);
+    expect((await call(path + "&keys=" + key)).status).toBe(400);
+    expect((await call(path + "&periodizationInsights=" + date)).status).toBe(400);
+    expect((await call(path.replace(date, "2027-02-29"))).status).toBe(400);
+    for (const role of ["admin", "team-admin", "club-admin", "performance", "medical", "analyst", "scout", "guest"]) {
+      context.role = role;
+      expect((await call(path)).status).toBe(403);
+    }
+    context.role = "coach";
+    for (const membership of [{ status: "paused" }, { role: "analyst" }, { scope: "club" },
+      { accepted_at: null }, { organization_id: team }, { team_id: org }]) {
+      context.membership = membership;
+      expect((await call(path)).status).toBe(403);
+    }
+    context.membership = {};
+    context.allowed = false;
+    expect((await call(path)).status).toBe(403);
+    expect(context.sessionReads).toBeUndefined();
+    context.allowed = true;
+    expect(await call(path)).toEqual({ ok: true, status: 200, date, notes: [
+      { label: "Block 1", title: "Build", note: "Press <early>" },
+      { label: "Block 3", title: "Transition", note: "Next day" },
+    ] });
+    context.sessions[date].date = "2027-01-07";
+    expect((await call(path)).status).toBe(503);
+    delete context.sessions[date];
+    expect((await call(path)).notes).toEqual([]);
+    expect(context.writes).toBe(0);
+  }));
 
 test("Periodization: one confirmed save, one entry; restore only load over newer nutrition and reject replay", () =>
   withServer(async ({ call, save, context, row }) => {

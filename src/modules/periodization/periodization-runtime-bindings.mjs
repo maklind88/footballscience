@@ -87,7 +87,7 @@ export function createPeriodizationRuntimeBindings(options = {}) {
 
   const periodizationWorkspaceController = createPeriodizationWorkspaceController({
     history: options.history,
-    review: { ...options.review, renderWeekNotes: renderer.renderWeekNotes, getPrincipleOptions: renderer.getPrincipleOptions },
+    review: { ...options.review, getPrincipleOptions: renderer.getPrincipleOptions },
     ui,
     getState: options.getPeriodizationState,
     canEdit,

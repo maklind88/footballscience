@@ -6,6 +6,7 @@ import {
   periodizationTeamPrinciplesBySubPhase, periodizationMiniGamePrinciplesBySubPhase,
 } from "./periodization-state.mjs";
 import { weekDates } from "./periodization-templates.mjs";
+import { insightDates } from "./periodization-insights.mjs";
 
 const periods = [4, 6, 8];
 const principleSources = {
@@ -183,7 +184,10 @@ export function showCoverage(panel, start, options) {
       const index = Number(button.dataset.coverageRow);
       const row = index === -1 ? { days: model.missing } : model.rows[index];
       button.setAttribute("aria-expanded", "true");
-      button.insertAdjacentHTML("afterend", dateDetail(row, select.value, options.escape));
+      const insights = model.scope && index >= 0 && row.days.length && options.getInsightsScope?.();
+      button.insertAdjacentHTML("afterend", insights
+        ? insightDates(row.days.slice().reverse(), options.escape)
+        : dateDetail(row, select.value, options.escape));
     },
   };
 }

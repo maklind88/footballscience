@@ -46,8 +46,17 @@ async function seed(page, width) {
 }
 
 for (const width of [1418, 390]) {
-  test("Weekly Review: lazy read, paired averages, day notes, metric selection, collapse at " + width, async ({ page }, testInfo) => {
+  test("Weekly Review: admin sees paired GPS averages but no block notes at " + width, async ({ page }, testInfo) => {
     const requests = [];
+    const notes = [];
+    await page.route("**/api/app-state?periodizationInsights=*", route => {
+      const date = new URL(route.request().url()).searchParams.get("periodizationInsights");
+      notes.push([route.request().method(), date]);
+      return route.fulfill({ json: { ok: true, date, notes: date === dates[1] ? [
+        { label: "Block 1", title: "11v11", note: "Reset the front line." },
+        { label: "Block 2", title: "Pressing", note: "Protect <centre> & cover." },
+      ] : [] } });
+    });
     await page.route("**/api/performance-load-plan**", route => {
       requests.push([route.request().method(), new URL(route.request().url()).search]);
       return route.fulfill({ json: result });
@@ -71,10 +80,9 @@ for (const width of [1418, 390]) {
     await expect(rows.nth(1)).toContainText("345 m");
     await expect(rows.nth(1)).toContainText("−75 m");
     await expect(rows.nth(2)).toContainText("346 m");
-    await expect(panel).toContainText("Session notes for this day");
-    await expect(panel).toContainText("Reset the front line.");
-    await expect(panel).toContainText("Protect <centre> & cover.");
-    await expect(panel.locator("centre")).toHaveCount(0);
+    await expect(panel.locator("[data-insight-fold]")).toHaveCount(0);
+    await expect(panel).not.toContainText("Reset the front line.");
+    expect(notes).toEqual([]);
     await expect(page.locator(".periodization-day-overlay")).toHaveCount(0);
     const select = card.locator("[data-week-metric]");
     await select.selectOption("distance");
@@ -88,7 +96,7 @@ for (const width of [1418, 390]) {
     expect(await section.evaluate(el => [el, ...el.querySelectorAll("button,select")].every(n => n.scrollWidth <= n.clientWidth + 1))).toBe(true);
     await section.screenshot({ path: testInfo.outputPath("week-review.png") });
     await rows.nth(0).click();
-    await expect(panel).toContainText("No block notes for this day");
+    expect(notes).toEqual([]);
     await expect(panel).not.toContainText("Reset the front line.");
     await focus.click();
     await focus.click();
@@ -101,6 +109,34 @@ for (const width of [1418, 390]) {
     await expect(focus).toHaveAttribute("aria-expanded", "false");
   });
 }
+
+test("Weekly Review: Coach reads one shared disclosure for double training without Performance access", async ({ page }) => {
+  const requests = [];
+  await page.route("**/api/performance-load-plan**", route => { requests.push("GPS"); return route.abort(); });
+  await page.route("**/api/app-state?periodizationInsights=*", route => {
+    const date = new URL(route.request().url()).searchParams.get("periodizationInsights");
+    requests.push([route.request().method(), date]);
+    return route.fulfill({ json: { ok: true, date, notes: date === dates[1] ? [
+      { label: "Block 2", title: "Pressing", note: "Protect <centre> & cover." },
+    ] : [] } });
+  });
+  const { focus, review, panel, card } = await seed(page, 390);
+  await page.evaluate(() => { window.platformAuthStore.getCurrentUser().role = "coach"; });
+  await focus.click();
+  await review.click();
+  await expect(card.locator("[data-week-metric]")).toBeHidden();
+  await expect(panel.locator("[data-insight-fold]")).toHaveCount(4);
+  await expect(panel).not.toContainText("Protect <centre>");
+  expect(requests).toEqual([]);
+  await panel.getByText(/Shared day notes/).click();
+  await expect(panel).toContainText("Protect <centre> & cover.");
+  await expect(panel.locator("centre")).toHaveCount(0);
+  await panel.locator("summary").first().click();
+  await expect(panel).toContainText("No block notes for this day");
+  expect(requests).toEqual([["GET", dates[1]], ["GET", dates[0]]]);
+  await focus.click();
+  await expect(panel).toBeEmpty();
+});
 
 test("Weekly Review: disregard late GPS and hide sensitive content on scope change", async ({ page }) => {
   let finish;

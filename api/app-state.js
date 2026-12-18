@@ -9,6 +9,7 @@ const {
 } = require("./_lib/supabase-admin.js");
 const { appendAuditLog, normalizeAuditEntry } = require("./_lib/audit-log.js");
 const periodHistory = require("./_lib/periodization-history.js");
+const { sessionInsights } = require("./_lib/periodization-insights.js");
 const { reuseValue } = require("./_lib/periodization-reuse.js");
 const weekTemplates = require("./_lib/periodization-templates.js");
 const { focusOperation } = require("./_lib/periodization-focus.js");
@@ -3680,6 +3681,12 @@ async function sendSessionsOfflineGrant(req, res) {
   }
 }
 
+async function readPeriodizationAccess() {
+  const hub = await readAppStateRecord(WORKSPACE_HUB_KEY);
+  if (!hub.ok || !hub.entry?.value || hub.entry.removed) throw new Error("Workspace access unavailable.");
+  return normalizeWorkspaceAccessConfig(JSON.parse(hub.entry.value).workspaceAccess || {});
+}
+
 async function servePeriodizationHistory(req, res, actor, date, measure, mode = "history") {
   const reuse = mode === "reuse", focus = mode === "focus", week = mode === "templates" || focus;
   const error = (status, reason) => sendJson(res, status, { ok: false, reason });
@@ -3689,11 +3696,7 @@ async function servePeriodizationHistory(req, res, actor, date, measure, mode = 
   try {
     const access = await periodHistory.resolveAccess(actor, {
       canEdit: canActorEditWorkspace, canView: canActorViewWorkspace,
-      readAccess: async () => {
-        const hub = await readAppStateRecord(WORKSPACE_HUB_KEY);
-        if (!hub.ok || !hub.entry?.value || hub.entry.removed) throw new Error();
-        return normalizeWorkspaceAccessConfig(JSON.parse(hub.entry.value).workspaceAccess || {});
-      },
+      readAccess: readPeriodizationAccess,
     });
     if (!access.ok) return error(access.status, access.reason);
     if ((reuse || week) && !access.canReuse) return error(403, "Plan reuse access required.");
@@ -3763,6 +3766,15 @@ module.exports = async (req, res) => {
   }
 
   const params = new URL(req.url || "/", "http://localhost").searchParams;
+  if (params.has("periodizationInsights")) {
+    if (req.method !== "GET") return sendJson(res, 405, { ok: false, reason: "Read only." });
+    if (params.size !== 1) return sendJson(res, 400, { ok: false, reason: "Expected a single date." });
+    const result = await sessionInsights(actor, params.get("periodizationInsights"), {
+      canView: canActorViewWorkspace, readAccess: readPeriodizationAccess,
+      readSession: () => readAppStateRecord(SESSION_PLANNER_KEY),
+    });
+    return sendJson(res, result.status || 200, result);
+  }
   const historyDates = params.getAll("periodizationHistory");
   const reuseDates = params.getAll("periodizationReuse");
   const weekStarts = params.getAll("periodizationTemplates");

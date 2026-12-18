@@ -1,6 +1,7 @@
 import { isTeamTraining } from "./periodization-plan-check.mjs";
 import { weekDates } from "./periodization-templates.mjs";
 import { showCoverage } from "./periodization-coverage.mjs";
+import { insightFold } from "./periodization-insights.mjs";
 
 export function trainingWeek(start, getEvents) {
   const seen = new Set();
@@ -22,6 +23,21 @@ function rowLabel(event, getDay) {
   const focus = (day.subPhases?.length ? day.subPhases : day.matchPhases)?.join(", ") || "";
   const session = event.multiple ? [event.time, event.time && event.title === "Training" ? "" : event.title].filter(Boolean).join(" · ") : "";
   return { label, md, focus, session };
+}
+
+// The Performance comparison has separate permissions. Coaches without GPS
+// access can still review the day-level notes, once per training date.
+function showNotesOnly(section, panel, options) {
+  if (!options.getInsightsScope?.()) return false;
+  const days = trainingWeek(section.dataset.weekFocus, options.getEvents);
+  const unique = new Map(days.map(day => [day.date, day]));
+  if (!unique.size) return false;
+  panel.innerHTML = '<div class="pwr-detail">' + Array.from(unique.values(), event => {
+    const { label, md, focus } = rowLabel(event, options.getDay);
+    const title = [label, md, focus, event.multiple ? "Shared day notes" : "Session notes"].filter(Boolean).join(" · ");
+    return insightFold(event.date, options.escape, title);
+  }).join("") + '</div>';
+  return true;
 }
 
 function rowHtml(event, index, view, options) {
@@ -48,10 +64,11 @@ function showDetail(view, options) {
   const { count, status, target } = metric.cells[index];
   const info = count ? count + (count === 1 ? " matched player" : " matched players") :
     [status, target ? "Plan only" : ""].filter(Boolean).join(" · ");
-  const notes = options.renderWeekNotes?.(event.date);
+  const notes = options.getInsightsScope?.()
+    ? insightFold(event.date, options.escape, event.multiple ? "Session notes for this day" : "Session notes") : "";
   panel.querySelector(".pwr-detail").innerHTML = `
     <div><strong>${options.escape(title)}</strong><small>${options.escape(info)}</small></div>
-    ${notes ? `<h3>${event.multiple ? "Session notes for this day" : "Session notes"}</h3>${notes}` : ""}`;
+    ${notes}`;
 }
 
 function showList(view, options) {
@@ -101,7 +118,10 @@ export function bindWeekReview(board, options, win) {
     views.delete(section);
     setMode(section, "review");
     const scope = options.getScope?.();
-    if (!scope) return message(panel, "Performance review is unavailable for this account.");
+    if (!scope) {
+      if (!showNotesOnly(section, panel, options)) message(panel, "Performance review is unavailable for this account.");
+      return;
+    }
     const start = section.dataset.weekFocus;
     const events = trainingWeek(start, options.getEvents);
     if (!events.length) return message(panel, "No linked team training in Schedule.");
@@ -126,7 +146,10 @@ export function bindWeekReview(board, options, win) {
       showList(view, options);
     } catch (error) {
       if (!current(view)) return;
-      if (error.status === 403 || error.status === 401) return message(panel, "Performance review access denied.");
+      if (error.status === 403 || error.status === 401) {
+        if (!showNotesOnly(section, panel, options)) message(panel, "Performance review access denied.");
+        return;
+      }
       view.metric = { cells: events.map(() => ({ status: "GPS unavailable" })) };
       view.index = 0;
       showList(view, options);

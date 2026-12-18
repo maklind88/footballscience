@@ -1110,6 +1110,16 @@ isPeriodizationOffDay,
 normalizePeriodizationDay,
 normalizePeriodizationMultiValue,
 } = periodizationStateAdapter;
+function getPeriodizationInsightsScope() {
+  const user = getPlatformAuthStore()?.getCurrentUser?.();
+  const scope = getCentralStateBridge()?.getReadScope?.();
+  const workspace = hubState?.activeWorkspaceId;
+  if (!scope || !user?.id || user.role !== "coach" || user.playerOnly || user.status !== "active" ||
+    ![platformDefaultTeamId, "team-ncc-first"].includes(user.teamId) ||
+    !["periodization", "session-planner"].includes(workspace) ||
+    !getWorkspaceById("periodization") || !getWorkspaceById("session-planner")) return "";
+  return JSON.stringify([scope, user.id, user.teamId, workspace]);
+}
 function getPeriodizationSessionPlannerState() {
 if (!sessionPlannerState) {
 sessionPlannerState = readSessionPlannerState();
@@ -1127,6 +1137,7 @@ canEdit: canEditPeriodizationWorkspace,
 isOffDay: isPeriodizationOffDay,
 getScheduleEventsForDate,
 getSessionPlannerState: getPeriodizationSessionPlannerState,
+getInsightsScope: getPeriodizationInsightsScope,
 canCheckWeekPlan: () => {
   if (!getWorkspaceById("schedule") || !getWorkspaceById("session-planner")) return false;
   const bridge = getCentralStateBridge();
@@ -3327,6 +3338,7 @@ dashboardChatWidgetRuntimeFunctions = {
 const workspaceRuntimeComposition = createWorkspaceRuntimeComposition({
 getPeriodizationSaveState: () => readDataSafetyManifest()?.entries?.[periodizationStorageKey],
 periodizationReview: {
+  getInsightsScope: getPeriodizationInsightsScope,
   getScope: () => {
     const user = getCurrentPlatformUser();
     const scope = win.footballScienceCentralState?.getReadScope?.();

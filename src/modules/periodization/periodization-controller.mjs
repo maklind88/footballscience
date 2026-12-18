@@ -5,6 +5,7 @@ import { bindPeriodizationHistory } from "./periodization-history.mjs";
 import { bindPlanReuse } from "./periodization-reuse-panel.mjs";
 import { bindWeekTemplates } from "./periodization-template-panel.mjs";
 import { bindWeekReview } from "./periodization-week-review.mjs";
+import { bindSessionInsights } from "./periodization-insights.mjs";
 import { bindFocusPlanner } from "./periodization-focus-panel.mjs";
 import { isTrainingDay } from "./periodization-reuse.mjs";
 
@@ -416,6 +417,8 @@ export function createPeriodizationWorkspaceController(options = {}) {
       render,
     });
     bindPeriodizationReview(ui.periodizationBoard, options.review);
+    bindSessionInsights(ui.periodizationBoard, options.review, options.win);
+    bindSessionInsights(ui.sessionPlannerWorkspace, options.review, options.win);
     focusPlanner = bindFocusPlanner(ui.periodizationBoard, { ...planOptions, getEvents: options.review?.getEvents });
     weekReview = bindWeekReview(ui.periodizationBoard, { ...options.review, getDay: options.getDay, focusPlanner }, options.win);
 

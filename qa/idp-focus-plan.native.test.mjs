@@ -14,7 +14,7 @@ const exercise = {
   },
 };
 
-test("Next session suggests the latest linked exercise with its saved diagram and focus review", () => {
+test("Next session suggests the latest linked exercise with its saved diagram and no review footer", () => {
   const detail = {
     profile, focuses: [focus], interventions: [
       { ...exercise, id: "old", updatedAt: "2026-10-01" },
@@ -25,7 +25,7 @@ test("Next session suggests the latest linked exercise with its saved diagram an
     ],
   };
   const links = linkedFocusItems(detail, focus.id);
-  const html = renderFocusPlan(detail, focus, links.exercise, { canEdit: true });
+  const html = renderFocusPlan(detail, focus, links.exercise);
   assert.deepEqual(html.match(/data-idp-profile-exercise="[^"]+"/g), ['data-idp-profile-exercise="e1"']);
   assert.match(html, /Suggested exercise/);
   assert.match(html, /1v1 &lt;drive&gt;/);
@@ -33,9 +33,7 @@ test("Next session suggests the latest linked exercise with its saved diagram an
   assert.match(html, /class="idp-plan-pitch" inert/);
   assert.match(html, /session-visual-board-landscape/);
   assert.match(html, /data-idp-board-rendered-object-count="1"/);
-  assert.match(html, /data-idp-action="review" data-focus-id="focus-1"/);
-  assert.match(html, /<time datetime="2026-12-21">21 Dec 2026<\/time>/);
-  assert.doesNotMatch(html, /2026-12-25|2026-12-17/);
+  assert.doesNotMatch(html, /<footer|Next review|data-idp-action="review"|2026-12-21|2026-12-25|2026-12-17/);
 });
 
 test("read-only, inactive and empty states cannot launch a review or load an uploaded image", () => {
@@ -46,16 +44,17 @@ test("read-only, inactive and empty states cannot launch a review or load an upl
   const legacy = { ...exercise, boardState: { player: { x: 50, y: 70 }, tacticalFrames: [], tacticalElements: [] } };
   assert.doesNotMatch(renderFocusPlan(detail, focus, [legacy]), /idp-plan-pitch/);
   for (const inactive of [null, { ...focus, status: "Completed" }, { ...focus, id: "legacy-id" }]) {
-    const empty = renderFocusPlan(detail, inactive, [exercise], { canEdit: true });
+    const empty = renderFocusPlan(detail, inactive, [exercise]);
     assert.doesNotMatch(empty, /data-idp-action="review"|data-idp-profile-exercise/);
     assert.match(empty, /data-idp-profile-view="player-board"/);
   }
 });
 
-test("a review date at player level is only used for a single focus before its first review", () => {
+test("Next session keeps the Exercise Bank link without showing review dates or placeholders", () => {
   const undated = { ...focus, reviewDate: "" };
-  const detail = { profile, focuses: [undated] };
-  assert.match(renderFocusPlan(detail, undated, []), /25 Dec 2026/);
-  assert.match(renderFocusPlan({ ...detail, focuses: [undated, { id: "other" }] }, undated, []), /Not set/);
-  assert.match(renderFocusPlan({ ...detail, reviews: [{ focusId: undated.id }] }, undated, []), /Not set/);
+  for (const nextReviewOn of ["", profile.nextReviewOn]) {
+    const html = renderFocusPlan({ profile: { ...profile, nextReviewOn }, focuses: [undated] }, undated, []);
+    assert.match(html, /Open Exercise Bank/);
+    assert.doesNotMatch(html, /<footer|Next review|Not set|25 Dec 2026|data-idp-action="review"/);
+  }
 });

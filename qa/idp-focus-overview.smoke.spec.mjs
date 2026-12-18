@@ -76,6 +76,9 @@ test("long main focus, supporting focus and empty personal slot share one row at
   await expectEqualFocusColumns(overview);
   await expect(overview.locator(".idp-focus-week")).toHaveCount(0);
   await expect(overview.getByRole("button", { name: "0 Goals", exact: true })).toBeVisible();
+  const plan = page.getByRole("article", { name: "Next session" });
+  await expect(plan.getByRole("button", { name: "Open Exercise Bank" })).toBeVisible();
+  await expect(plan.locator("footer")).toHaveCount(0);
   await expect(overview.getByRole("button", { name: "Add focus (Personal focus)" })).toBeVisible();
   expect(await overview.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await overview.screenshot({ path: testInfo.outputPath("focus-row-1180.png") });
@@ -161,7 +164,9 @@ for (const width of [1280, 390]) {
     await page.locator(".idp-observations-head [data-idp-action]").click();
     await expect(page.locator("[data-idp-add-evidence] [name=focusId]")).toHaveValue(main.id);
     await page.keyboard.press("Escape");
-    await button("Review").click();
+    await expect(page.locator(".idp-focus-plan footer")).toHaveCount(0);
+    await page.getByLabel("Open quick actions").click();
+    await page.getByRole("menuitem", { name: "Complete Review", exact: true }).click();
     await expect(page.locator("[data-idp-complete-review] [name=focusId]")).toHaveValue(main.id);
     await page.keyboard.press("Escape");
     expect(writes).toEqual([]);

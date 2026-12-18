@@ -13,7 +13,8 @@
   overflow-wrap: anywhere;
 }
 
-.idp-focus-plan :is(header, footer, footer > span) {
+.idp-focus-plan header {
+  padding: 16px 16px 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -21,10 +22,8 @@
   gap: 6px;
 }
 
-.idp-focus-plan header { padding: 16px 16px 0; }
 .idp-focus-plan header h3 { margin: 0; font-size: 1rem; line-height: 1.35; }
 .idp-focus-plan small,
-.idp-focus-plan footer > span,
 .idp-focus-plan .idp-plan-empty {
   color: var(--idp-muted);
   font-size: .75rem;
@@ -35,7 +34,7 @@
 .idp-plan-exercise,
 .idp-plan-empty {
   position: relative;
-  margin: 0 16px 4px;
+  margin: 0 16px 16px;
   display: grid;
   gap: 12px;
   align-items: center;
@@ -100,15 +99,7 @@
   overflow: hidden;
 }
 
-.idp-focus-plan footer {
-  padding: 10px 16px;
-  border-top: 1px solid var(--idp-line);
-  background: var(--idp-subtle);
-  border-radius: 0 0 8px 8px;
-}
-.idp-focus-plan footer > span { justify-content: start; }
-.idp-focus-plan footer strong { color: var(--idp-ink); }
-.idp-focus-plan :is(footer, .idp-plan-empty) svg {
+.idp-focus-plan .idp-plan-empty svg {
   width: 16px;
   height: 16px;
   stroke: currentColor;
@@ -129,5 +120,4 @@ body.is-dark-mode .idp-focus-plan {
 
 @container idp-plan (width < 320px) {
   .idp-plan-exercise:has(.idp-plan-pitch) { grid-template-columns: minmax(0, 1fr); }
-  .idp-focus-plan footer > button { margin-left: auto; }
 }

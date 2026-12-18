@@ -1725,7 +1725,7 @@ function renderProfileDevelopment(detail, ui, options, focus, canEdit, canShare,
     </section>
     <section class="idp-workflow-board">
       ${renderProfileSignalStream(detail, canEdit, canShare, ui.observationType, noteFocus?.id)}
-      ${main ? renderFocusPlan(detail, main, links.exercise, { canEdit }) : goalPanel}
+      ${main ? renderFocusPlan(detail, main, links.exercise) : goalPanel}
     </section>
     ${main ? `<details class="idp-profile-all-goals"><summary>All goals (${activeGoals(detail).length})</summary>${goalPanel}</details>` : ""}`;
 }

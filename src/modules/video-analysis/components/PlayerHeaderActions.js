@@ -32,6 +32,7 @@ export function renderPlayerHeaderActions(state, options = {}) {
         ${showPermissionReconnect && !hasVideo ? "" : `<button type="button" role="menuitem" class="video-analysis-icon-button" data-video-analysis-load="${needsReconnect ? "reconnect" : ""}" title="${needsReconnect ? "Reconnect local video" : "Link local video"}">${loadLabel}</button>`}
         ${canDisconnect ? `<button type="button" role="menuitem" class="video-analysis-icon-button" data-video-analysis-disconnect-video ${state.status === "disconnecting-video" || state.status === "saving-source" ? "disabled" : ""}>Disconnect video</button>` : ""}
         ${needsPrepare || showPrepared ? `<button type="button" role="menuitem" class="video-analysis-icon-button" data-video-analysis-prepare-playback ${needsPrepare ? "" : "disabled"} title="Prepare browser-safe playback copy">${showPrepared ? "Prepared" : "Prepare"}</button>` : ""}
+        ${state.canEdit && state.video?.id ? `<button type="button" role="menuitem" class="video-analysis-icon-button" data-fs-event-import aria-haspopup="dialog">Import events</button>` : ""}
         ${canUndo ? `<button type="button" role="menuitem" class="video-analysis-icon-button" data-video-analysis-timeline-undo>Undo last tag change</button>` : ""}
         ${state.canEdit && selectionCount > 1 ? `
           <button type="button" role="menuitem" class="video-analysis-icon-button" data-video-analysis-timeline-merge>Merge ${selectionCount} selected clips</button>

@@ -1,4 +1,5 @@
 import { openVideoMotion } from "./timeline/videoMotion.js";
+import { openEventImport } from "./components/EventImportPreview.js";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { renderVideoLibrary, renderLibraryDayLink } from "./components/VideoLibrary.js";
 import { preserveVideoLibrarySearch, revealVideoLibrarySearch } from "./controllers/videoLibrarySearchOverlay.js";
@@ -4567,6 +4568,12 @@ export function handleClick(event, context = {}) {
     return true;
   }
   if (handlePlayerHeaderClick(event, getRoot(context))) return true;
+  if (target.closest("[data-fs-event-import]") && run.store.getState().canEdit) {
+    const root = getRoot(context);
+    root.querySelector("[data-video-analysis-video]")?.pause();
+    openEventImport(root, run.store, ms => timelineController(context).seekToMs(ms, { commit: true }));
+    return true;
+  }
   if (target.closest("[data-fs-motion]")) {
     if (!run.motionDialog?.open) {
       const modal = openVideoMotion(getRoot(context), run.store, () => run.context || context);

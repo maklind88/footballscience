@@ -120,6 +120,45 @@ test("Match bench stays in the current review, updates one row and never sends o
   expect(await changes()).toEqual(before);
 });
 
+test("XML preview matches existing clips, validates times and seeks without saving", async ({page}) => {
+  await setup(page, {media:true});
+  const saves = () => page.evaluate(() => window.__videoAnalysisRequests.filter(r=>r.action?.startsWith("save")));
+  const before = await saves();
+  await page.locator("[data-video-analysis-player-settings]").click();
+  await page.getByRole("menuitem",{name:"Import events"}).click();
+  const modal = page.getByRole("dialog",{name:"Import events"});
+  const input = modal.locator("input");
+  const load = xml => input.setInputFiles({ name:"match.xml", mimeType:"application/xml", buffer:Buffer.from(xml) });
+  const row = (code,start,end,label="") => `<instance><code>${code}</code><start>${start}</start><end>${end}</end>${label}</instance>`;
+  const entry = row("Build &amp; Go", "2.4", 3, "<label><group>Player</group><text>&lt;img src=x&gt;</text></label>");
+  await load(`<file><ALL_INSTANCES>${row("High Press",1,1.6)}${entry}${entry}${row("A",3,2)}${row("B",5,7)}</ALL_INSTANCES></file>`);
+  await expect(modal.locator("output")).toHaveText("1 new · 2 duplicates · 2 invalid");
+  await expect(modal.locator("img")).toHaveCount(0);
+  await expect(modal.getByTitle("Go to event")).toContainText("<img src=x>");
+  await modal.getByLabel("Player label").selectOption("");
+  await expect(modal.getByTitle("Go to event")).not.toContainText("img");
+  await modal.getByLabel("Code",{exact:true}).selectOption("phase");
+  await expect(modal.locator("output")).toHaveText("2 new · 1 duplicate · 2 invalid");
+  await page.setViewportSize({width:320,height:720});
+  expect(await modal.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
+  await modal.getByTitle("Go to event").last().click();
+  await expect.poll(()=>page.locator("[data-video-analysis-video]").evaluate(v=>v.currentTime)).toBeCloseTo(2.4);
+  expect(await saves()).toEqual(before);
+});
+
+test("XML preview rejects invalid, unsupported and oversized files", async ({page}) => {
+  await setup(page);
+  await page.locator("[data-video-analysis-player-settings]").click();
+  await page.getByRole("menuitem",{name:"Import events"}).click();
+  const modal = page.getByRole("dialog",{name:"Import events"});
+  for (const [xml,expected] of [["<file>","Invalid XML"],["<file/>","No Sportscode"],
+    ["<!DOCTYPE file><file/>","plain event XML"],["x".repeat(5242881),"Maximum file size"]]) {
+    await modal.locator("input").setInputFiles({name:"events.xml",mimeType:"application/xml",buffer:Buffer.from(xml)});
+    await expect(modal.locator("output")).toContainText(expected);
+    await expect(modal.getByTitle("Go to event")).toHaveCount(0);
+  }
+});
+
 test("3D never substitutes simulated players for a missing original video", async ({ page }) => {
   await setup(page);
   await row(page,"High Press").dblclick();

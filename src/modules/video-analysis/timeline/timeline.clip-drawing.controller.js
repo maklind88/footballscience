@@ -12,6 +12,8 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
   const controls = dialog.querySelector("[data-clip-drawing-tools]");
   const markers = dialog.querySelector("[data-clip-drawing-markers]");
   const undo = controls?.querySelector("[data-clip-drawing-undo]");
+  const clear = controls?.querySelector("[data-clip-drawing-clear]");
+  const colors = controls?.querySelectorAll("[data-clip-drawing-color]");
   const time = controls?.querySelector("[data-clip-drawing-time]");
   const toolButtons = controls?.querySelectorAll("[data-clip-drawing-tool]");
   const previous = controls?.querySelector('[data-clip-drawing-jump="previous"]');
@@ -20,6 +22,8 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
   const events = new win.AbortController();
   const presented = new Set();
   let tool = "arrow";
+  let color = "yellow";
+  let cleared = null;
   let open = false;
   let drag = null;
   let rect = null;
@@ -33,6 +37,8 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
   };
   const drawingsForSource = sourceId => sourceId
     ? getDrawings().filter(drawing => drawing.sourceId === sourceId && durationHas(drawing.atMs)) : [];
+  const onCurrentFrame = item => item.sourceId === getSourceId() && durationHas(item.atMs) && sameFrame(item, atFrame());
+  const canRestore = () => cleared && onCurrentFrame(cleared) && cleared.after === JSON.stringify(getDrawings());
 
   function paintMarkers(moments, range) {
     const markup = range ? moments.map(atMs => {
@@ -61,7 +67,12 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
     paintMarkers(moments, range);
     if (controls) {
       controls.hidden = !open;
-      undo.disabled = !editing || !visible.length;
+      clear.disabled = !editing || !visible.length;
+      undo.disabled = clear.disabled && !(editing && canRestore());
+      for (const button of colors) {
+        button.disabled = !editing;
+        button.setAttribute("aria-pressed", String(button.dataset.clipDrawingColor === color));
+      }
       const elapsed = range ? Math.max(0, (atMs - range.start) / 1000) : 0;
       time.textContent = `${elapsed.toFixed(2)} s`;
       previous.disabled = !navigating || !moments.some(moment => moment < atMs);
@@ -71,7 +82,7 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
         button.setAttribute("aria-pressed", String(button.dataset.clipDrawingTool === tool));
       }
     }
-    if (drag && editing && drag.geometry) visible.push({ tool, geometry: drag.geometry });
+    if (drag && editing && drag.geometry) visible.push({ tool, color, geometry: drag.geometry });
     const markup = rect && visible.length ? clipDrawingMarkup(visible, rect) : "";
     if (markup !== lastMarkup) { svg.innerHTML = markup; lastMarkup = markup; }
   }
@@ -123,10 +134,25 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
     }
     const button = event.target.closest("[data-clip-drawing-tool]");
     if (button) { drag = null; tool = button.dataset.clipDrawingTool; paint(); }
+    const swatch = event.target.closest("[data-clip-drawing-color]");
+    if (swatch) { drag = null; color = swatch.dataset.clipDrawingColor; paint(); }
+    if (event.target.closest("[data-clip-drawing-clear]") && !clear.disabled) {
+      drag = null;
+      const before = getDrawings();
+      changeDrawings(before.filter(item => !onCurrentFrame(item)));
+      cleared = { sourceId: getSourceId(), atMs: atFrame(), before, after: JSON.stringify(getDrawings()) };
+      paint();
+    }
     if (event.target.closest("[data-clip-drawing-undo]") && !undo.disabled) {
+      drag = null;
       const drawings = getDrawings();
-      const index = drawings.findLastIndex(item => item.sourceId === getSourceId() && durationHas(item.atMs) && sameFrame(item, atFrame()));
-      if (index >= 0) changeDrawings(drawings.filter((_, i) => i !== index));
+      if (canRestore()) {
+        changeDrawings(cleared.before);
+        cleared = null;
+      } else {
+        const index = drawings.findLastIndex(onCurrentFrame);
+        if (index >= 0) changeDrawings(drawings.filter((_, i) => i !== index));
+      }
       paint();
     }
     const jump = event.target.closest("[data-clip-drawing-jump]");
@@ -154,7 +180,7 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
     const { geometry, atMs, sourceId } = drag;
     drag = null;
     if (geometry && sourceId && sourceId === getSourceId() && atMs === atFrame() && canDraw()) {
-      changeDrawings([...getDrawings(), { tool, geometry, sourceId, atMs }]);
+      changeDrawings([...getDrawings(), { tool, color, geometry, sourceId, atMs }]);
     }
     paint();
   });

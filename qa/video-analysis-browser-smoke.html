@@ -250,7 +250,7 @@
         if (parsed.origin === "http://127.0.0.1:47831" && parsed.pathname === "/capabilities") {
           return Response.json({
             ok: true,
-            capabilities: ["track-object", "track-objects"],
+            capabilities: ["track-object", "track-objects", "motion-frames-v1"],
             limits: { maxTrackingDurationMs: 120000, maxTrackingObjectsPerJob: 8 },
             trackingProvider: {
               available: true,

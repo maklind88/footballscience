@@ -105,9 +105,16 @@ test("Seattle High Press clips go from Timeline to one saved, playable playlist 
   await drawOnClip(page, review, "Spotlight", 950, { finished: false });
   await review.getByRole("button", { name: "Undo drawing", exact: true }).click();
   await expect(review.locator("[data-clip-drawing-overlay] ellipse")).toHaveCount(0);
+  await review.getByRole("button", { name: "Teal", exact: true }).click();
   drawingTimes.push(await drawOnClip(page, review, "Spotlight", 1000));
   const draw = review.getByRole("button", { name: "Draw", exact: true });
   await draw.click();
+  const spot = review.locator("[data-clip-drawing-overlay] .is-spotlight");
+  await expect(spot).toHaveAttribute("stroke", "#08dfd2");
+  await review.getByRole("button", { name: "Clear drawings on this frame" }).click();
+  await expect(spot).toHaveCount(0);
+  await review.getByRole("button", { name: "Undo drawing", exact: true }).click();
+  await expect(spot).toHaveAttribute("stroke", "#08dfd2");
   await expect(review.locator("[data-clip-drawing-overlay] rect[mask]")).toHaveCount(1);
   await page.screenshot({ path: info.outputPath("seattle-draw-desktop.png") });
   await review.getByRole("button", { name: "Done drawing", exact: true }).click();
@@ -149,6 +156,7 @@ test("Seattle High Press clips go from Timeline to one saved, playable playlist 
   expect(writes).toHaveLength(1);
   const savedRow = writes.at(-1).body.timeline.rows.find(item => item.label === name);
   expect(savedRow.clipIds).toEqual(order);
+  expect(savedRow.query.clipEdits[order[1]].drawings[0].color).toBe("teal");
   expect(savedRow.query.clipEdits[order[0]]).toMatchObject({ endMs: 568000, note: "Watch the press trigger.", miniGamePrincipleIds: ["trigger"] });
   for (const [index, tool] of ["arrow", "spotlight", "line"].entries()) {
     expect(savedRow.query.clipEdits[order[index]].drawings).toMatchObject([{ tool, atMs: drawingTimes[index], sourceId: registeredMp4Source(media) }]);
@@ -198,6 +206,7 @@ test("Seattle High Press clips go from Timeline to one saved, playable playlist 
     await expect.poll(() => preview.evaluate(video => ({ at: Math.round(video.currentTime * 1000), paused: video.paused, seeking: video.seeking })))
       .toEqual({ at: atMs, paused: true, seeking: false });
     await expect(review.locator("[data-clip-drawing-overlay]").locator(["polyline", ".is-spotlight", "line"][index])).toHaveCount(1);
+    if (index === 1) await expect(spot).toHaveAttribute("stroke", "#08dfd2");
     if (!index) await page.screenshot({ path: info.outputPath("seattle-present-drawing.png") });
     await preview.evaluate(video => { video.playbackRate = 4; });
     await review.getByRole("button", { name: "Play clip", exact: true }).click();

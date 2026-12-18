@@ -1,4 +1,6 @@
 export const clipDrawingTools = Object.freeze(["arrow", "spotlight", "line"]);
+export const clipDrawingColors = Object.freeze({ yellow: "#ffdf65", white: "#ffffff", teal: "#08dfd2", red: "#ff5746" });
+export const drawingColor = key => typeof key === "string" && Object.hasOwn(clipDrawingColors, key) ? key : "yellow";
 export const MAX_CLIP_DRAWINGS = 24;
 
 export function normalizeClipDrawings(value) {
@@ -12,7 +14,9 @@ export function normalizeClipDrawings(value) {
     const geometry = drawing.geometry;
     if (!geometry || !keys.every(key => Number.isFinite(geometry[key]) && geometry[key] >= 0 && geometry[key] <= 100)
       || (drawing.tool === "spotlight" && (!geometry.rx || !geometry.ry))) continue;
+    const color = drawingColor(drawing.color);
     drawings.push({ tool: drawing.tool, sourceId: drawing.sourceId, atMs: drawing.atMs,
+      ...(color !== "yellow" ? { color } : {}),
       geometry: Object.fromEntries(keys.map(key => [key, Math.round(geometry[key] * 1000) / 1000])) });
   }
   return drawings;

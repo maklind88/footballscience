@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { normalizeClipDrawings, MAX_CLIP_DRAWINGS } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.model.js";
 import { playlistClipVersion } from "../src/modules/video-analysis/timeline/timeline.playlist-clips.js";
+import { clipDrawingMarkup } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.view.js";
 
 const arrow = { tool: "arrow", atMs: 1578, sourceId: `local-video-${"a".repeat(40)}`,
   geometry: { x1: 49.12345, y1: 55, x2: 12, y2: 33 } };
@@ -14,6 +15,17 @@ test("drawings only accept finite video-space geometry, a registered source and 
     { ...arrow, geometry: { ...arrow.geometry, unexpected: "stripped" } },
   ])).toEqual([{ ...arrow, geometry: { ...arrow.geometry, x1: 49.123 } }]);
   expect(normalizeClipDrawings(Array.from({ length: 100 }, () => arrow))).toHaveLength(MAX_CLIP_DRAWINGS);
+});
+
+test("drawing colors survive playlist edits and only palette values reach the SVG", () => {
+  const first = playlistClipVersion({ id: "clip" }, { drawings: [{ ...arrow, color: "red" }] });
+  expect(first.playlistEdits.drawings[0].color).toBe("red");
+  const rect = { width: 640, height: 360 };
+  expect(clipDrawingMarkup(first.playlistEdits.drawings, rect).match(/#ff5746/g)).toHaveLength(2);
+  for (const color of [undefined, "constructor", "__proto__", ["red"], 'red" onload="bad']) {
+    expect(normalizeClipDrawings([{ ...arrow, color }])).toEqual(normalizeClipDrawings([arrow]));
+    expect(clipDrawingMarkup([{ ...arrow, color }], rect)).toBe(clipDrawingMarkup([arrow], rect));
+  }
 });
 
 test("drawing overrides are independent, and undoing the last shape leaves metadata intact", () => {

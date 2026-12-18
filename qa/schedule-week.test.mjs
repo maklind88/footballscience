@@ -37,16 +37,28 @@ test("Week honours the Planner order ahead of time, title and activity priority"
   const html = render([
     { ...match, plannerOrder: 3 },
     { type: "training", title: "Lift", time: "08:00", plannerOrder: 2 },
-    { ...training, title: "Training", plannerOrder: 1 },
-  ]);
+    { ...training, title: "Training", note: "Pitch 2", plannerOrder: 1 },
+  ], { getMatchDay: () => "Match Day +2" });
   assert.match(html, /<strong>Training<\/strong>\s*<small>09:00 · Lift 08:00 · Home game 16:00 · Note<\/small>/);
-  assert.match(html, /<h3>Training<\/h3>/);
+  const detail = html.split('<article id="scheduleWeekDetail"')[1];
+  assert.match(detail, /MD\+2/);
+  assert.match(detail, /Training.*Pitch 2.*09:00.*Lift.*08:00.*Home game.*16:00/s);
+  for (const value of ["Training", "Lift", "Home game", "09:00", "Pitch 2"]) {
+    assert.equal(detail.split(value).length - 1, 1, value);
+  }
   assert.doesNotMatch(html, /\+2 more/);
+});
+
+test("Week keeps distinct sessions with the same title and different times", () => {
+  const html = render([{ ...training, time: "15:00" }, training]);
+  const detail = html.split('<article id="scheduleWeekDetail"')[1];
+  assert.match(detail, /Activation.*09:00.*Activation.*15:00/s);
+  assert.equal(detail.match(/Activation/g).length, 2);
 });
 
 test("A match with a morning practice follows time order and shows duration only on its session", () => {
   const html = render([training, match], { getSessionSnapshot: session });
-  assert.match(html, /<h3>Activation<\/h3>/);
+  assert.match(html, /<ol>\s*<li>\s*<div><strong>Activation<\/strong>.*<strong>Home game<\/strong>/s);
   assert.doesNotMatch(html, /16:00 · 15 min/);
   assert.match(html, /Session plan · 15 min/);
   assert.match(html, /Rondo &lt;4v2&gt;/);

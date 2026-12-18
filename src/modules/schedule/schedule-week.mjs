@@ -79,23 +79,32 @@ function renderSession(day, sources, escape) {
     </button></footer>`;
 }
 
-function renderDetail(day, sources, escape) {
-  const { date, title, badge, label, main, meta, tone, events, note } = day;
-  const tags = [...new Set([label, badge].filter(Boolean))].join(" · ");
-  const agenda = events.length > 1 ? events.map(event => `<li>
+function renderActivities({ events, title, note, main, meta }, escape) {
+  if (events.length > 1) {
+    const rows = events.map(event => `<li>
       <div><strong>${escape(event.title)}</strong>${event.note ? `<p>${escape(event.note)}</p>` : ""}</div>
       <small>${escape(event.time || "")}</small>
-    </li>`).join("") : "";
+    </li>`).join("");
+    return `<div><h3>Day schedule</h3><ol>${rows}</ol></div>`;
+  }
+  if (!title && !note && !main) return "";
+  return `<div>
+    ${title || note ? `<h3>${escape(title || "Day note")}</h3>` : ""}
+    ${meta ? `<small>${escape(meta)}</small>` : ""}
+    ${main?.note ? `<p>${escape(main.note)}</p>` : ""}
+  </div>`;
+}
+
+function renderDetail(day, sources, escape) {
+  const { date, title, badge, label, tone, events, note } = day;
+  const tags = [...new Set([label, badge])]
+    .filter(tag => tag && !events.some(event => event.title?.trim().toLowerCase() === tag.toLowerCase()))
+    .join(" · ");
   return `<article id="scheduleWeekDetail" class="schedule-week-detail" aria-live="polite">
     <header><time datetime="${day.value}">${dayFormat.format(date)}</time>
       ${tags ? `<span class="schedule-week-tag is-${escape(tone)}">${escape(tags)}</span>` : ""}
     </header>
-    ${title || note || main ? `<div>
-      ${title || note ? `<h3>${escape(title || "Day note")}</h3>` : ""}
-      ${meta ? `<small>${escape(meta)}</small>` : ""}
-      ${!agenda && main?.note ? `<p>${escape(main.note)}</p>` : ""}
-    </div>` : ""}
-    ${agenda ? `<div><h4>Day schedule</h4><ol>${agenda}</ol></div>` : ""}
+    ${renderActivities(day, escape)}
     ${note ? `<aside>${title ? "<h4>Day note</h4>" : ""}<p>${escape(note)}</p></aside>` : ""}
     ${renderSession(day, sources, escape)}
   </article>`;

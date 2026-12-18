@@ -83,7 +83,7 @@ for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
     }
     await page.screenshot({ path: info.outputPath("schedule-week.png"), animations: "disabled", fullPage: true });
     await weekDay(page, "2027-01-16").click();
-    await expect(week.locator("#scheduleWeekDetail h3")).toHaveText("Team bus");
+    await expect(week.locator("#scheduleWeekDetail ol li strong")).toHaveText(["Team bus", "Orlando"]);
     await expect(week).toContainText("Orlando");
     await expect(week).toContainText("Team bus");
     await expect(week).toContainText("Meet at the west entrance");
@@ -96,7 +96,7 @@ for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
   });
 }
 
-test("Reordering in Month changes both Week headings and the day list without editing the plans again", async ({ page }) => {
+test("Reordering in Month updates Week and shows each activity once in the day detail", async ({ page }) => {
   await boot(page);
   const date = "2027-01-12";
   const row = weekDay(page, date);
@@ -108,8 +108,9 @@ test("Reordering in Month changes both Week headings and the day list without ed
     await row.click();
     await expect(row.locator(".schedule-week-summary strong")).toHaveText(order[0]);
     await expect(row.locator(".schedule-week-summary small")).toHaveText(order[1]);
-    await expect(page.locator("#scheduleWeekDetail h3")).toHaveText(order[0]);
-    await expect(page.locator("#scheduleWeekDetail ol li strong")).toHaveText(order);
+    const detail = page.locator("#scheduleWeekDetail");
+    await expect(detail.locator("ol li strong")).toHaveText(order);
+    expect((await detail.innerText()).match(/\b(?:Training|Lift)\b/g)).toEqual(order);
     await expect(page.locator("#scheduleWeekDetail .schedule-week-blocks")).toHaveCount(0);
     await expect(page.locator(`[data-schedule-open-session-date="${date}"]`)).toBeVisible();
     expect(await savedPlans(page)).toEqual(before);

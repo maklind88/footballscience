@@ -28,7 +28,8 @@ function readDay(date, state, sources) {
   const meta = [main?.time, singleTraining && minutes].filter(Boolean).join(" · ");
   const sessionMinutes = singleTraining ? "" : minutes;
   const tone = main ? getSchedulePlannerTone(main) : type;
-  const label = scheduleEventTypes[type]?.label || "";
+  const typeLabel = scheduleEventTypes[type]?.label || "";
+  const label = events.some(event => event.title?.trim().toLowerCase() === typeLabel.toLowerCase()) ? "" : typeLabel;
   const md = formatSessionPlannerMatchDayLabel(sources.getMatchDay?.(value));
   const badge = type === "match" || type === "off" ? label : md || label;
   const scheduled = events.some(isScheduleTrainingEvent);
@@ -96,10 +97,8 @@ function renderActivities({ events, title, note, main, meta }, escape) {
 }
 
 function renderDetail(day, sources, escape) {
-  const { date, title, badge, label, tone, events, note } = day;
-  const tags = [...new Set([label, badge])]
-    .filter(tag => tag && !events.some(event => event.title?.trim().toLowerCase() === tag.toLowerCase()))
-    .join(" · ");
+  const { date, title, badge, label, tone, note } = day;
+  const tags = [...new Set([label, badge].filter(Boolean))].join(" · ");
   return `<article id="scheduleWeekDetail" class="schedule-week-detail" aria-live="polite">
     <header><time datetime="${day.value}">${dayFormat.format(date)}</time>
       ${tags ? `<span class="schedule-week-tag is-${escape(tone)}">${escape(tags)}</span>` : ""}

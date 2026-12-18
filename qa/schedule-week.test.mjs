@@ -33,6 +33,29 @@ test("Schedule-only readers see events and notes without the Session link, minut
   assert.doesNotMatch(html, /data-schedule-open-session-date|Session plan|<private/);
 });
 
+test("Week omits redundant category badges even when the matching activity comes second", () => {
+  const plan = { ...training, title: "Training" };
+  const lift = { ...training, title: "Lift", time: "08:00" };
+  for (const events of [[plan], [lift, plan], [{ ...plan, title: "  TRAINING  " }]]) {
+    const html = render(events);
+    assert.doesNotMatch(html, /class="schedule-week-tag/);
+    assert.equal(html.match(/\bTraining\b/gi).length, 2);
+  }
+  assert.match(render([training]), /class="schedule-week-tag is-training">Training<\/span>/);
+});
+
+test("Week retains match-day badges in both panels when Training is already named", () => {
+  for (const md of ["MD-2", "MD", "MD+2"]) {
+    const html = render([{ ...training, title: "Training" }], {
+      getMatchDay: date => date === selectedDate ? md : "",
+    });
+    for (const panel of html.split('<article id="scheduleWeekDetail"')) {
+      assert.ok(panel.includes(`class="schedule-week-tag is-training">${md}</span>`));
+      assert.equal(panel.match(/\bTraining\b/g).length, 1);
+    }
+  }
+});
+
 test("Week honours the Planner order ahead of time, title and activity priority", () => {
   const html = render([
     { ...match, plannerOrder: 3 },

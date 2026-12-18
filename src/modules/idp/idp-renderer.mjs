@@ -465,20 +465,6 @@ function renderOverviewRows(state = {}, dashboard = filterDashboardRows(state), 
   }).join("");
 }
 
-function renderTimeline(detail = {}) {
-  const milestones = detail.milestones || [];
-  if (!milestones.length) return `<div class="idp-muted">No milestones yet.</div>`;
-  return milestones.slice(0, 8).map((milestone) => `
-    <div class="idp-timeline-item">
-      <span></span>
-      <div>
-        <strong>${escapeHtml(coachLabel(milestone.title || milestone.milestoneType))}</strong>
-        <small>${escapeHtml(milestone.occurredOn || "")}</small>
-      </div>
-    </div>
-  `).join("");
-}
-
 function newestFirst(items = [], dateKeys = "createdAt") {
   const keys = [...new Set([...(Array.isArray(dateKeys) ? dateKeys : [dateKeys]), "createdAt"].filter(Boolean))];
   const itemDate = (item = {}) => keys.map((key) => item[key]).find(Boolean) || "";

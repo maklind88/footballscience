@@ -1960,26 +1960,6 @@ function getGameplanPlanMode(plan = getPlan()) {
   return getState().planMode === "edit" && canEditPlan(plan) ? "edit" : "briefing";
 }
 
-function renderTabs() {
-  const activeTab = getState().activeTab || "plan";
-  const tabs = [
-    ["plan", "Plan"],
-    ["staff", "Staff"],
-    ["player-brief", "Player Brief"],
-    ["matchday", "Matchday"],
-  ];
-  return `
-    <nav class="gameplan-tabs" aria-label="Gameplan sections">
-      ${tabs
-        .map(
-          ([tab, label]) =>
-            `<button type="button" class="${activeTab === tab ? "is-active" : ""}" data-gameplan-tab="${escapeHtml(tab)}">${escapeHtml(label)}</button>`
-        )
-        .join("")}
-    </nav>
-  `;
-}
-
 function getEvidenceMetaLabel(item = {}) {
   const sourceLabel = item.linkedSourceLabel || item.source || "";
   const mediaType = item.mediaType ? item.mediaType.replace("-", " ") : "";

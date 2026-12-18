@@ -223,8 +223,6 @@ export function normalizeIdpPlayerBoardState(boardState = {}, profile = {}) {
 }
 
 export function findIdpPlayerBoardIntervention(detail = {}, options = {}) {
-  const focus = activeIdpFocus(detail);
-  const focusId = normalizeText(focus?.id);
   const selectedInterventionId = normalizeText(options.selectedInterventionId);
   const candidates = listIdpPlayerBoardInterventions(detail);
   if (selectedInterventionId && selectedInterventionId !== IDP_PLAYER_BOARD_NEW_EXERCISE_ID) {
@@ -236,7 +234,6 @@ export function findIdpPlayerBoardIntervention(detail = {}, options = {}) {
 
 export function buildIdpPlayerBoardBlock(detail = {}, options = {}) {
   const profile = detail.profile || {};
-  const focus = activeIdpFocus(detail);
   const selectedInterventionId = normalizeText(options.selectedInterventionId);
   const forceDraft = Boolean(options.forceDraft) || selectedInterventionId === IDP_PLAYER_BOARD_NEW_EXERCISE_ID;
   const intervention = forceDraft ? null : options.intervention || findIdpPlayerBoardIntervention(detail, { selectedInterventionId });

@@ -74,12 +74,6 @@ function defaultIsSessionEvent(event = {}) {
 
 export function createScheduleWorkspaceRenderer(options = {}) {
   const escapeHtml = typeof options.escapeHtml === "function" ? options.escapeHtml : defaultEscapeHtml;
-  const getPeriodizationDay =
-    typeof options.getPeriodizationDay === "function" ? options.getPeriodizationDay : () => ({});
-  const getPeriodizationDayScheduleLabel =
-    typeof options.getPeriodizationDayScheduleLabel === "function"
-      ? options.getPeriodizationDayScheduleLabel
-      : () => "";
   const getNow = typeof options.getNow === "function" ? options.getNow : () => new Date();
 
   function renderEventPill(event) {

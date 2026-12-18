@@ -20,7 +20,6 @@ import {
   normalizeIdpReview,
   normalizeText,
 } from "./domain/idp.models.mjs";
-import { selectIdpFocus } from "./domain/idp-focus-selection.mjs";
 import { idpClipBankPageSize } from "./constants/idp-options.mjs";
 
 function hasSource(value) {
@@ -214,10 +213,6 @@ function persistedGoalId(goal = {}) {
   return id && !String(id).startsWith("legacy-goal-") ? id : "";
 }
 
-function primaryFocus(detail = {}) {
-  return selectIdpFocus(detail);
-}
-
 function hasActiveEditingSurface(ui = {}) {
   return Boolean(
     ui.actionMode ||
@@ -225,25 +220,6 @@ function hasActiveEditingSurface(ui = {}) {
     ui.idpPlayerBoardOpen ||
     ui.idpPlayerBoardPreviewOpen
   );
-}
-
-function observationFocusTitle(detail = {}) {
-  const focus = primaryFocus(detail);
-  const title = normalizeText(focus?.title, 180);
-  return title && title !== "Create current focus" ? title : "General development notes";
-}
-
-function observationFocusPayload(detail = {}, playerId = "") {
-  const focus = primaryFocus(detail) || {};
-  const profile = detail?.profile || {};
-  return {
-    playerId,
-    title: observationFocusTitle(detail),
-    category: focus.category || "Tactical",
-    status: focus.status || "Active",
-    reviewDate: focus.reviewDate || profile.nextReviewOn || "",
-    ownerId: focus.ownerId || profile.ownerId || "",
-  };
 }
 
 function numericFieldValue(value) {
@@ -430,7 +406,7 @@ export function createIdpActions({ store, api, context = {} }) {
     await refreshSelectedPlayer();
   }
 
-  async function ensureObservationFocus(playerId, detail = {}, formData) {
+  function ensureObservationFocus(formData) {
     const formFocusId = persistedFocusId({ id: formData.get("focusId") || "" });
     if (formFocusId) return formFocusId;
     throw new Error("Choose a focus before adding observations.");
@@ -438,8 +414,7 @@ export function createIdpActions({ store, api, context = {} }) {
 
   async function addEvidence(formData) {
     const playerId = selectedPlayerIdFromState(store.getState());
-    const detail = store.getState().playerDetail;
-    const focusId = await ensureObservationFocus(playerId, detail, formData);
+    const focusId = ensureObservationFocus(formData);
     await api.addEvidence({
       playerId,
       focusId,
@@ -557,7 +532,6 @@ export function createIdpActions({ store, api, context = {} }) {
 
   async function assignOwner(formData) {
     const playerId = selectedPlayerIdFromState(store.getState());
-    const detail = store.getState().playerDetail;
     const focusId = formData.get("focusId") || "";
     const ownerId = formData.get("ownerId") || "";
     await api.assignOwner({ playerId, focusId, ownerId });

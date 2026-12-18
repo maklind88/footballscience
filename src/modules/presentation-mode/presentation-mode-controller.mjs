@@ -113,10 +113,6 @@ function defaultReadJson() {
 
 function defaultWriteJson() {}
 
-function defaultEscapeHtml(value = "") {
-  return String(value ?? "");
-}
-
 function defaultFormatDateLabel(dateValue) {
   const date = new Date(`${dateValue}T00:00:00`);
   if (Number.isNaN(date.getTime())) {
@@ -941,7 +937,6 @@ export function createPresentationModeController(dependencies = {}) {
     getLeaderboardSnapshot = () => ({ status: "unavailable", standings: [] }),
     formatDateLabel = defaultFormatDateLabel,
     isEditableTarget = () => false,
-    escapeHtml = defaultEscapeHtml,
     onDeckChange = noop,
   } = dependencies;
   const localMediaStore = dependencies.localMediaStore || createPresentationLocalMediaStore({ win });
@@ -3424,51 +3419,6 @@ export function createPresentationModeController(dependencies = {}) {
     state.activeShapeTarget = null;
     state.activeTextTarget = { field: getTextBoxField(safeBoxId), infoId: "", slideId: safeSlideId, textBoxId: safeBoxId };
     render();
-  }
-
-  function updateTextBoxSize(slideId = "", boxId = "", width = 30, height = 12, fontSize = "36") {
-    const safeSlideId = String(slideId || "").trim();
-    const safeBoxId = String(boxId || "").trim();
-    const safeWidth = clampTextBoxWidth(width);
-    const safeHeight = clampTextBoxHeight(height);
-    const safeFontSize = normalizeFontSize(fontSize);
-    const field = getTextBoxField(safeBoxId);
-    if (!safeSlideId || !safeBoxId) {
-      return;
-    }
-    writeDeckForDate(state.dateValue, (deck) => ({
-      ...deck,
-      textBoxes: normalizeTextBoxes({
-        ...deck.textBoxes,
-        [safeSlideId]: (deck.textBoxes?.[safeSlideId] || []).map((box) => {
-          if (box.id !== safeBoxId) {
-            return box;
-          }
-          return {
-            ...box,
-            ...clampTextBoxPosition(box.x, box.y, safeWidth, safeHeight),
-            width: safeWidth,
-            height: safeHeight,
-            ...(box.kind === "image" ? imageBounds({ ...box, width, height }) : {}),
-            fontSize: safeFontSize,
-          };
-        }),
-      }),
-      textFieldStyles: normalizeTextFieldStyles({
-        ...deck.textFieldStyles,
-        [safeSlideId]: {
-          ...(deck.textFieldStyles?.[safeSlideId] || {}),
-          [field]: {
-            ...(deck.textFieldStyles?.[safeSlideId]?.[field] || {}),
-            fontSize: safeFontSize,
-          },
-        },
-      }),
-    }));
-    state.activeShapeTarget = null;
-    state.activeTextTarget = { field, infoId: "", slideId: safeSlideId, textBoxId: safeBoxId };
-    render();
-    focusActiveTextElement();
   }
 
   function fitActiveTextBox() {

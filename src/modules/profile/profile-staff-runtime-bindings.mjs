@@ -11,10 +11,6 @@ async function waitForAuthReady(win = globalThis) {
   }
 }
 
-function callOptional(fn, ...args) {
-  return typeof fn === "function" ? fn(...args) : undefined;
-}
-
 function getStateValue(state = {}, key, fallback = undefined) {
   const getter = state[`get${key}`];
   return typeof getter === "function" ? getter() : fallback;

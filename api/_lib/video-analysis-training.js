@@ -5,24 +5,58 @@ function field(value, max) {
   return value.trim();
 }
 
-function normalizeSetup(input, durationMs, match = false) {
-  if (!Array.isArray(input?.exercises) || input.exercises.length > 80
-    || !Array.isArray(input.groups) || input.groups.length > 64) throw new Error("Invalid training plan.");
-  const groups = input.groups.map(({ playerId, bib }) => {
+function normalizeGroups(rows, match = false) {
+  if (!Array.isArray(rows) || rows.length > 64) throw new Error("Invalid group list.");
+  const groups = rows.map(({ playerId, bib }) => {
     if (!(match ? ["Starting XI", "Bench"] : ["Blue", "Red", "Green"]).includes(bib)) throw new Error("Invalid group.");
     return { playerId: field(playerId, 160), bib };
   });
   if (match && groups.filter(g => g.bib === "Starting XI").length > 11) throw new Error("Select up to 11 starters.");
-  const exercises = input.exercises.map(({ id, name, pitch, startMs, endMs }) => {
+  if (new Set(groups.map(g => g.playerId)).size !== groups.length) throw new Error("Duplicate players.");
+  return groups;
+}
+
+function normalizeSubs(rows, groups, durationMs) {
+  if (!Array.isArray(rows) || rows.length > 80) throw new Error("Invalid substitution list.");
+  const lineup = new Map(groups.map(g => [g.playerId, g.bib]));
+  const subs = rows.map(({ atMs, outId, inId }) => {
+    if (!Number.isSafeInteger(atMs) || atMs < 0 || atMs >= (durationMs || 86400000)) {
+      throw new Error("Check substitution times against the recording.");
+    }
+    return { atMs, outId: field(outId, 160), inId: field(inId, 160) };
+  }).sort((a,b) => a.atMs - b.atMs);
+  const lastChange = new Map();
+  for (const { atMs, outId, inId } of subs) {
+    if (lineup.get(outId) !== "Starting XI" || lineup.get(inId) !== "Bench"
+        || [outId, inId].some(id => lastChange.get(id) === atMs)) {
+      throw new Error("At " + atMs / 1000 + "s, choose one player on the pitch and one unused substitute for this change.");
+    }
+    lineup.set(outId, "Bench");
+    lineup.set(inId, "Starting XI");
+    lastChange.set(outId, atMs);
+    lastChange.set(inId, atMs);
+  }
+  return subs;
+}
+
+function normalizeSetup(input, durationMs, match = false, previous = {}) {
+  if (!Array.isArray(input?.exercises) || input.exercises.length > 80) throw new Error("Invalid training plan.");
+  const groups = normalizeGroups(input.groups, match);
+  const exercises = input.exercises.map(({ id, name, pitch, startMs, endMs, groups: override }) => {
     if (match && (pitch !== "Match" || !["1st half", "2nd half"].includes(name))) throw new Error("Invalid half.");
     if (!normalizeUuid(id) || !Number.isInteger(startMs) || !Number.isInteger(endMs)
         || startMs < 0 || endMs <= startMs || endMs > (durationMs || 86400000)) {
       throw new Error("Check start and end times against the recording.");
     }
-    return { id: normalizeUuid(id), name: field(name, 60), pitch: field(pitch, 32), startMs, endMs };
+    const ex = { id: normalizeUuid(id), name: field(name, 60), pitch: field(pitch, 32), startMs, endMs };
+    // Older editors omit drill assignments. Only an explicit null restores inheritance.
+    if (!match) {
+      const rows = override === undefined ? previous.exercises?.find(e => e.id === ex.id)?.groups : override;
+      if (rows != null) ex.groups = normalizeGroups(rows);
+    }
+    return ex;
   }).sort((a, b) => a.startMs - b.startMs);
-  if (new Set(groups.map(g => g.playerId)).size !== groups.length
-    || new Set(exercises.map(e => e.id)).size !== exercises.length) throw new Error("Duplicate players or exercises.");
+  if (new Set(exercises.map(e => e.id)).size !== exercises.length) throw new Error("Duplicate exercises.");
   const ends = new Map();
   if (match && (exercises.length > 2 || (exercises.length === 2 &&
     (exercises[0].name !== "1st half" || exercises[1].name !== "2nd half")))) throw new Error("Check the order of the halves.");
@@ -32,7 +66,9 @@ function normalizeSetup(input, durationMs, match = false) {
     if (ends.get(key) > ex.startMs) throw new Error("Overlapping exercises need different pitches.");
     ends.set(key, ex.endMs);
   }
-  return { groups, exercises };
+  const subs = input.substitutions === undefined ? previous.substitutions : input.substitutions;
+  return match ? { groups, exercises, substitutions: normalizeSubs(subs === undefined ? [] : subs, groups, durationMs) }
+    : { groups, exercises };
 }
 
 function videoScope(scope, matchId, videoId) {
@@ -66,7 +102,7 @@ async function saveTrainingSetup(body, actor) {
   if (body.expectedRevision !== revision) return conflict;
   let setup;
   try {
-    setup = { ...normalizeSetup(body.setup, video.duration_ms, key === "matchSetup"), revision: revision + 1 };
+    setup = { ...normalizeSetup(body.setup, video.duration_ms, key === "matchSetup", video.metadata?.[key]), revision: revision + 1 };
   } catch (error) {
     return { ok: false, status: 400, reason: error.message };
   }

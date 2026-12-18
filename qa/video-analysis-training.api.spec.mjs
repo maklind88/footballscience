@@ -18,6 +18,43 @@ const actor = { id: "coach", clubId: "club", teamId: "team" };
 const drill = { id: crypto.randomUUID(), pitch: "North", name: "Rondo", startMs: 0, endMs: 60000 };
 const setup = { exercises: [drill], groups: [{ playerId: "p1", bib: "Blue" }] };
 
+test("drill overrides survive old edits, allow empty groups and reset to inheritance", () => {
+  const plan = groups => ({ ...setup, exercises: [{ ...drill, groups }] });
+  const custom = plan([{ playerId: "p2", bib: "Red" }]);
+  expect(normalizeSetup(custom, 60000)).toEqual(custom);
+  expect(normalizeSetup(setup, 60000, false, custom)).toEqual(custom);
+  expect(normalizeSetup(plan(null), 60000, false, custom)).toEqual(setup);
+  expect(normalizeSetup(plan([]), 60000)).toEqual(plan([]));
+  expect(() => normalizeSetup(plan([...setup.groups, ...setup.groups]), 60000)).toThrow(/Duplicate/);
+  expect(() => normalizeSetup(plan([{ playerId: "p1", bib: "Bench" }]), 60000)).toThrow(/group/);
+});
+
+test("substitutions use the recording clock, preserve the starting XI and reject invalid chains", async () => {
+  const { sessionGroups, sessionBoundary, moveSessionClock } = await import("../src/modules/video-analysis/services/trainingSession.js");
+  const groups = ["a", "b", "c", "d"].map((playerId,i) => ({ playerId, bib: i < 2 ? "Starting XI" : "Bench" }));
+  const first = { outId: "a", inId: "c", atMs: 1000 };
+  const second = { outId: "c", inId: "d", atMs: 3000 };
+  const plan = substitutions => normalizeSetup({ groups, exercises: [], substitutions }, 6000, true);
+  const matchSetup = plan([second, first]);
+  expect(matchSetup.substitutions).toEqual([first, second]);
+  expect(normalizeSetup({ groups, exercises: [] }, 6000, true, matchSetup)).toEqual(matchSetup);
+  const state = { video: { id: videoId, metadata: { matchSetup } }, match: { id: matchId, event_type: "match" },
+    playerSelection: { videoId, ids: ["a"], multi: true, bib: "Starting XI" } };
+  const pitch = ms => sessionGroups(state,ms).filter(g => g.bib === "Starting XI").map(g => g.playerId);
+  expect(pitch(999)).toEqual(["a","b"]);
+  expect(pitch(1000)).toEqual(["b","c"]);
+  expect(pitch(3500)).toEqual(["b","d"]);
+  expect(pitch(0)).toEqual(["a","b"]);
+  expect(sessionBoundary(state, 999)).toBe(false);
+  expect(moveSessionClock(state, 1000).playerSelection.ids).toEqual([]);
+  expect(sessionBoundary(moveSessionClock(state, 3500), 50)).toBe(true);
+  expect(plan([first, { ...first, outId:"b", inId:"d" }]).substitutions).toHaveLength(2);
+  for (const change of [second, { ...first, inId: "z" }, { ...first, inId: "b" }, { ...first, atMs: 6000 }]) {
+    expect(() => plan([change])).toThrow();
+  }
+  expect(() => plan([first, { ...second, atMs: 1000 }])).toThrow();
+});
+
 test("28 player tags survive client and server normalization as one clip", async () => {
   const { buildPlayerOnlyClipPayload, toApiClipPayload } = await import("../src/modules/video-analysis/services/clipInstanceService.js");
   const players = Array.from({ length: 28 }, (_, i) => ({ id: "p" + i, name: "Player " + i }));

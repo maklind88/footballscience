@@ -1,5 +1,6 @@
 import { escapeHtml as html } from "./renderHelpers.js";
 import { sessionDialog } from "./TrainingPlan.js";
+import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { getClipPrimaryLabel } from "../timeline/timeline.selectors.js";
 import { ownerLabel, staffTimelineClips } from "../timeline/timeline.staff.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
@@ -17,10 +18,12 @@ function thread(state, id) {
 
 export function observationButton(state) {
   const clip = selected(state);
-  if (!clip || !state.canEdit || state.mediaProduction?.portable?.playback?.active) return "";
-  const count = thread(state, clip.metadata?.observationOf || clip.id).length;
-  return `<button type="button" data-fs-session="observations" title="Observations for selected clip">
-    Observations${count ? " (" + count + ")" : ""}</button>`;
+  if (!state.canEdit || state.mediaProduction?.portable?.playback?.active) return "";
+  const count = clip ? thread(state, clip.metadata?.observationOf || clip.id).length : 0;
+  // Keep the toolbar's height stable between the two clicks on a timeline row.
+  return `<button type="button" class="video-analysis-player-header-button" data-fs-session="observations"
+    title="Observations for selected clip" aria-label="Observations${count ? " (" + count + ")" : ""}" ${clip ? "" : "disabled"}>
+    ${playerHeaderIcon("messageSquare")}${count ? `<b>${count}</b>` : ""}</button>`;
 }
 
 function entries(state, id) {

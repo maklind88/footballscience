@@ -25,9 +25,35 @@ export function playerSelection(state) {
   return selection;
 }
 
+export function sessionGroups(state, ms = state.timeline?.playheadMs ?? 0) {
+  const setup = setupFor(state);
+  if (isTraining(state)) return exerciseAt(state, ms)?.groups ?? setup.groups;
+  if (!setup.substitutions?.length) return setup.groups;
+  const lineup = new Map(setup.groups.map(g => [g.playerId, g.bib]));
+  for (const sub of setup.substitutions) {
+    if (sub.atMs > ms) break;
+    lineup.set(sub.outId, "Bench");
+    lineup.set(sub.inId, "Starting XI");
+  }
+  return [...lineup].map(([playerId, bib]) => ({ playerId, bib }));
+}
+
 export function groupFor(state, id) {
-  const groups = setupFor(state).groups;
+  const groups = sessionGroups(state);
   return groups.find(row => row.playerId === id)?.bib || (isMatch(state) && groups.length ? "Bench" : "");
+}
+
+export function sessionBoundary(state, ms) {
+  const previous = state.timeline?.playheadMs ?? 0;
+  const setup = setupFor(state);
+  if (setup.substitutions?.some(s => (s.atMs <= ms) !== (s.atMs <= previous))) return true;
+  return !!setup.exercises.length && isTraining(state) && exerciseAt(state, ms)?.id !== exerciseAt(state, previous)?.id;
+}
+
+export function moveSessionClock(state, ms) {
+  const next = sessionBoundary(state, ms)
+    ? selectPlayers(state, { ids: [], bib: isMatch(state) ? playerSelection(state).bib : "" }) : state;
+  return { ...next, timeline: { ...next.timeline, playheadMs: ms } };
 }
 
 export function selectedExercise(state) {
@@ -82,5 +108,6 @@ export function updateSetup(state, videoId, setup) {
   const matches = state.library?.matches?.map(m => m.id !== state.match?.id ? m : {
     ...m, latest_video: update(m.latest_video), latestVideo: update(m.latestVideo),
   });
-  return { ...state, video: update(state.video), library: matches ? { ...state.library, matches } : state.library };
+  return selectPlayers({ ...state, video: update(state.video), library: matches ? { ...state.library, matches } : state.library },
+    { ids: [], bib: "" });
 }

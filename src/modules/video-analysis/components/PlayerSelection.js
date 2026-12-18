@@ -1,20 +1,24 @@
 import { escapeHtml } from "./renderHelpers.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
-import { bibs, groupFor, isMatch, isTraining, matchGroups, playerSelection, setupFor } from "../services/trainingSession.js";
+import { bibs, exerciseAt, groupFor, isMatch, isTraining, matchGroups, playerSelection, sessionGroups, setupFor } from "../services/trainingSession.js";
 
 export function selectionControls(state) {
   const { multi, ids, bib } = playerSelection(state);
   const eligible = state.players.filter(p => !bib || groupFor(state, p.id) === bib);
   const full = eligible.length && eligible.every(p => ids.includes(p.id));
-  const groups = setupFor(state).groups;
+  const groups = sessionGroups(state);
+  const exercise = isTraining(state) && exerciseAt(state, state.timeline?.playheadMs ?? 0);
+  const hasSubs = setupFor(state).substitutions?.length;
   return `<div class="fs-player-select">
     <div><strong>Players <small>${state.players.length}</small></strong>
-    ${isTraining(state) ? `<button type="button" data-fs-session="groups" title="Edit training groups">Groups ${playerHeaderIcon("pencil")}</button>` : ""}
+    ${isTraining(state) && state.canEdit ? `<button type="button" data-fs-session="groups" title="Edit training groups">Groups ${playerHeaderIcon("pencil")}</button>` : ""}
     ${isMatch(state) && state.canEdit ? `<button type="button" data-fs-session="groups" title="Edit match lineup">Lineup ${playerHeaderIcon("pencil")}</button>` : ""}
     <button type="button" data-fs-session="multi" aria-pressed="${multi}">${multi ? "Cancel" : "Multi-select"}</button></div>
+    ${exercise ? `<div class="fs-active-drill">${escapeHtml(exercise.name + " · " + exercise.pitch)}</div>` : ""}
     ${groups.length ? `<div class="fs-bibs">${["", ...(isMatch(state) ? matchGroups : bibs)].map(value => `<button type="button"
-      data-fs-session="bib" data-bib="${value}" aria-pressed="${bib === value}">${value || "All"}</button>`).join("")}</div>` : ""}
-    ${multi ? `<div><button type="button" data-fs-session="all" ${eligible.length ? "" : "disabled"}>${full ? "Deselect" : "Select"} ${bib || "all"}</button>
+      data-fs-session="bib" data-bib="${value}" aria-pressed="${bib === value}">${hasSubs && value === "Starting XI" ? "On pitch" : value || "All"}</button>`).join("")}</div>` : ""}
+    ${!multi && state.canEdit && eligible.length > 1 ? `<div><button type="button" data-fs-session="select-group">Select ${hasSubs && bib === "Starting XI" ? "on pitch" : escapeHtml(bib || "all")} (${eligible.length})</button></div>` : ""}
+    ${multi ? `<div><button type="button" data-fs-session="all" ${eligible.length ? "" : "disabled"}>${full ? "Deselect" : "Select"} ${hasSubs && bib === "Starting XI" ? "on pitch" : escapeHtml(bib || "all")}</button>
     <button type="button" data-fs-session="tag" class="fs-primary" ${ids.length && !state.savingPlayers ? "" : "disabled"}>${state.savingPlayers ? "Saving..." : "Tag " + ids.length + (ids.length === 1 ? " player" : " players")}</button></div>` : ""}
   </div>`;
 }
@@ -39,13 +43,18 @@ export function handleSelection(target, run, save) {
     if (!state.savingPlayers) change({ ids: ids.includes(playerId) ? ids.filter(id => id !== playerId) : [...ids, playerId] });
     return true;
   }
-  if (!node || !["multi","bib","all","tag"].includes(node.dataset.fsSession)) return false;
+  if (!node || !["multi","bib","all","select-group","tag"].includes(node.dataset.fsSession)) return false;
   if (state.savingPlayers) return true;
   switch (node.dataset.fsSession) {
     case "multi": change({ multi: !multi, ids: [] }); break;
     case "bib": change({ bib: node.dataset.bib }); break;
+    case "select-group":
     case "all": {
       const members = state.players.filter(p => !bib || groupFor(state, p.id) === bib).map(p => p.id);
+      if (!multi) {
+        change({ multi: true, ids: members });
+        break;
+      }
       change({ ids: members.every(id => ids.includes(id)) ? ids.filter(id => !members.includes(id)) : [...new Set([...ids, ...members])] });
       break;
     }

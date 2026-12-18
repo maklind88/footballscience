@@ -141,6 +141,69 @@ test("add an observation on a colleague's tag without editing or sharing their o
   await expect(form).toContainText("Look at the second defender.");
 });
 
+test("a substitution changes the pitch selection at the second half and reverses on seek", async ({ page }) => {
+  await open(page, 1418, "match");
+  await page.getByTitle("Edit halves").click();
+  const halves = page.locator(".fs-half");
+  for (let i = 0; i < 2; i++) {
+    await halves.nth(i).locator("input[type=checkbox]").check();
+    await halves.nth(i).locator("[name=start]").fill(String(300*i));
+    await halves.nth(i).locator("[name=end]").fill(String(300*(i+1)));
+  }
+  await page.getByText("Save halves").click();
+  await page.locator("[data-fs-session=groups]").click();
+  await page.locator(".fs-starter input").first().check();
+  await page.locator("[data-add-sub]").click();
+  const row = page.locator(".fs-sub");
+  await row.locator("[name=at]").fill("300");
+  await row.locator("[name=outId]").selectOption("p0");
+  await row.locator("[name=inId]").selectOption("p27");
+  await page.getByText("Save lineup").click();
+  await expect(page.locator(".fs-training-editor")).toHaveCount(0);
+  for (const [half, id] of [["2nd half","p27"], ["1st half","p0"]]) {
+    await page.locator(".fs-drill-row").getByText(half).click();
+    await page.getByText("On pitch", { exact: true }).click();
+    await expect(page.locator("[data-video-analysis-player-tag]:enabled")).toHaveAttribute("data-video-analysis-player-tag",id);
+  }
+  await page.locator("[data-fs-session=groups]").click();
+  await expect(row.locator("[name=inId]")).toHaveValue("p27");
+  await page.setViewportSize({width: 320, height: 640});
+  expect(await page.locator(".fs-training-editor section").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.locator("[data-remove-sub]").click();
+  await page.getByText("Save lineup").click();
+  await expect(page.getByText("Starting XI", { exact: true })).toBeVisible();
+  expect(await saves(page)).toEqual([]);
+});
+
+test("select the squad in two clicks and edit drill groups without changing defaults", async ({ page }) => {
+  await open(page);
+  await page.locator("[data-fs-session=select-group]").click();
+  await page.getByText("Tag 28 players", { exact: true }).click();
+  await expect.poll(async () => (await saves(page))[0]?.players.length).toBe(28);
+  await page.locator("[data-fs-session=exercises]").click();
+  await page.locator("[name=name]").fill("Press");
+  await page.getByText("Save exercises").click();
+  await page.locator("[data-fs-session=groups]").click();
+  const scope = page.locator("[data-scope]");
+  const player = page.locator(".fs-assignment select").first();
+  await scope.selectOption({ index: 0 });
+  await player.selectOption("Blue");
+  await scope.selectOption({ index: 1 });
+  await expect(player).toHaveValue("Blue");
+  await player.selectOption("Red");
+  await page.getByText("Save groups").click();
+  const button = page.locator("[data-video-analysis-player-tag=p0]");
+  await expect(button).toHaveAttribute("data-bib", "Red");
+  await page.locator("[data-fs-session=groups]").click();
+  await scope.selectOption({ index: 0 });
+  await expect(player).toHaveValue("Blue");
+  await scope.selectOption({ index: 1 });
+  await page.locator("[data-inherit]").click();
+  await page.getByText("Save groups").click();
+  await expect(button).toHaveAttribute("data-bib", "Blue");
+  expect(await saves(page)).toHaveLength(1);
+});
+
 test("training editors fit a phone", async ({ page }) => {
   await open(page, 390);
   for (const action of ["groups", "exercises"]) {

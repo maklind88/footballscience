@@ -1,6 +1,7 @@
 import { escapeHtml as html } from "./renderHelpers.js";
 import { playerHeaderIcon as icon } from "./playerHeaderIcons.js";
-import { bibs, groupFor, isMatch, isTraining, selectedExercise, selectPlayers, setupFor, updateSetup } from "../services/trainingSession.js";
+import { isMatch, isTraining, selectedExercise, selectPlayers, setupFor, updateSetup } from "../services/trainingSession.js";
+import { bindDrillGroups, bindLineup, drillGroupFields, lineupFields } from "./SessionAssignments.js";
 import { selectStaff } from "../timeline/timeline.staff.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 
@@ -38,10 +39,7 @@ function exerciseFields(ex) {
   </fieldset>`;
 }
 
-function matchFields(state, groups, exercises) {
-  if (groups) return `<strong data-starters></strong><div class="fs-bib-list">${state.players.map(p =>
-    `<label class="fs-starter"><input type="checkbox" data-id="${html(p.id)}" ${groupFor(state,p.id) === "Starting XI" ? "checked" : ""}>
-      <b>${html(String(p.number ?? ""))}</b> ${html(p.name)}</label>`).join("")}</div>`;
+function matchFields(exercises) {
   return ["1st half", "2nd half"].map(name => {
     const half = exercises.find(ex => ex.name === name);
     return `<fieldset class="fs-half" data-id="${html(half?.id || "")}">
@@ -52,27 +50,14 @@ function matchFields(state, groups, exercises) {
   }).join("");
 }
 
-function bindMatchFields(dialog, groups) {
+function bindMatchFields(dialog) {
   const refresh = () => {
-    if (groups) {
-      const count = dialog.querySelectorAll("input:checked").length;
-      dialog.querySelector("[data-starters]").textContent = "Starting XI · " + count + " / 11";
-      for (const input of dialog.querySelectorAll("input")) input.disabled = !input.checked && count >= 11;
-    } else {
-      for (const row of dialog.querySelectorAll("fieldset")) {
-        for (const input of row.querySelectorAll("[type=number]")) input.disabled = !row.querySelector("[name=half]").checked;
-      }
+    for (const row of dialog.querySelectorAll("fieldset")) {
+      for (const input of row.querySelectorAll("[type=number]")) input.disabled = !row.querySelector("[name=half]").checked;
     }
   };
   dialog.addEventListener("change", refresh);
   refresh();
-}
-
-function renderBibs(state) {
-  return state.players.map(p => `<label class="fs-assignment">
-    <span>${html([p.number, p.name].filter(value => value || value === 0).join(" · "))}</span>
-    <select data-id="${html(p.id)}">${["", ...bibs].map(b => `<option value="${b}" ${groupFor(state,p.id) === b ? "selected" : ""}>${b || "None"}</option>`).join("")}</select>
-  </label>`).join("");
 }
 
 export function sessionDialog(doc, title, content, submitText, save) {
@@ -105,21 +90,20 @@ export function sessionDialog(doc, title, content, submitText, save) {
 
 function editPlan(doc, run, groups, ms) {
   const state = run.store.getState();
-  const { revision, exercises, groups: assignments } = setupFor(state);
+  const { revision, exercises, groups: assignments, substitutions } = setupFor(state);
+  let readAssignments;
   const clipEnd = state.video.duration_ms || state.videoRef?.durationMs || 86400000;
   const button = `<button type="button" data-add>${icon("plus")} Add exercise</button>`;
   const match = isMatch(state);
   const dialog = sessionDialog(doc, match ? (groups ? "Match lineup" : "Match halves") : groups ? "Training groups" : "Exercises & pitches",
-    match ? matchFields(state, groups, exercises) : groups ? `<div class="fs-bib-list">${renderBibs(state)}</div>` : exercises.map(exerciseFields).join("") + button,
+    groups ? (match ? lineupFields(state) : drillGroupFields(state, ms)) : match ? matchFields(exercises) : exercises.map(exerciseFields).join("") + button,
     match ? (groups ? "Save lineup" : "Save halves") : groups ? "Save groups" : "Save exercises", async form => {
-      const setup = { groups: assignments, exercises };
+      const setup = { groups: assignments, exercises, ...(match ? { substitutions } : {}) };
       if (groups) {
-        const inputs = [...form.querySelectorAll(match ? "input[data-id]" : "select")];
-        const roster = new Set(inputs.map(el => el.dataset.id));
-        setup.groups = assignments.filter(g => !roster.has(g.playerId)).concat(
-          inputs.filter(el => el.value).map(el => ({ playerId: el.dataset.id, bib: match ? (el.checked ? "Starting XI" : "Bench") : el.value })));
+        Object.assign(setup, readAssignments());
       } else {
         setup.exercises = [...form.querySelectorAll("fieldset")].filter(row => !match || row.elements.namedItem("half").checked).map(row => ({
+          ...exercises.find(ex => ex.id === row.dataset.id),
           id: row.dataset.id || doc.defaultView.crypto.randomUUID(),
           name: row.elements.namedItem(match ? "half" : "name").value.trim(), pitch: match ? "Match" : row.elements.namedItem("pitch").value.trim(),
           startMs: row.elements.namedItem("start").valueAsNumber * 1000, endMs: row.elements.namedItem("end").valueAsNumber * 1000,
@@ -132,8 +116,11 @@ function editPlan(doc, run, groups, ms) {
       run.store.update(current => current.video?.id === state.video.id
         ? selectPlayers(updateSetup(current, state.video.id, result.setup), groups ? { bib: "", ids: [] } : { exerciseId: "" }) : current);
     });
-  if (match) return bindMatchFields(dialog, groups);
-  if (groups) return;
+  if (groups) {
+    readAssignments = match ? bindLineup(dialog, state, ms) : bindDrillGroups(dialog, state, ms);
+    return;
+  }
+  if (match) return bindMatchFields(dialog);
   const add = dialog.querySelector("[data-add]");
   add.onclick = () => {
     const last = [...dialog.querySelectorAll("fieldset")].at(-1);
@@ -161,7 +148,9 @@ export function handlePlan(target, run, getTime, seek) {
   }
   if (action !== "focus" && action !== "clear") return false;
   const ex = setupFor(state).exercises.find(e => e.id === node.dataset.id && e.id !== selectedExercise(state)?.id);
-  run.store.update(current => selectPlayers(selectStaff(current, current.timeline?.staffIds), { exerciseId: ex?.id || "" }));
+  run.store.update(current => selectPlayers(selectStaff(current, current.timeline?.staffIds), {
+    exerciseId: ex?.id || "", ids: [], bib: "",
+  }));
   if (ex) seek(ex.startMs);
   return true;
 }

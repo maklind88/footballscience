@@ -178,7 +178,8 @@ dialog.fs-training-editor button:disabled { opacity: .45; cursor: default; }
 .fs-panel-preview button { font-weight:600; font-size:11px; line-height:1.25; padding:6px 4px; background:color-mix(in srgb,var(--tint) 8%,white); color:#142033; border:1px solid #d1d8e1; border-radius:5px; overflow-wrap:anywhere; cursor:pointer; }
 .fs-panel-preview button[aria-pressed=true] { border-color:#175cc7; box-shadow:0 0 0 1px #175cc7; }
 .fs-panel-preview kbd { display:block; font-weight:700; margin-top:3px; }
-button[data-save-history] { position:relative; }
+button[data-save-history], button[data-fs-session="observations"] { position:relative; }
+button[data-fs-session="observations"] b { position:absolute; top:-4px; right:-4px; min-width:16px; border-radius:10px; color:white; background:#075f47; font-size:11px; }
 button[data-save-history] b { position:absolute; top:-5px; right:-5px; min-width:16px; border-radius:10px; background:#904000; color:white; font-size:11px; }
 .fs-history-row { display:flex; justify-content:space-between; gap:10px; padding-block:8px; border-bottom:1px solid #e4e8ee; font-size:13px; }
 .fs-history-row svg { width:16px; height:16px; vertical-align:middle; }
@@ -251,6 +252,15 @@ dialog.fs-training-editor :is(label.fs-starter, .fs-half label:first-child) { di
 dialog.fs-training-editor label.fs-starter:has(:checked) { background:#edf9f3; color:#06593b; border-radius:5px; }
 dialog.fs-training-editor input[type=checkbox] { width:16px; height:16px; min-height:0; accent-color:#007559; }
 .fs-assignment { grid-template-columns: 1fr 96px; align-items: center; }
+.fs-assignment span, .fs-active-drill { overflow-wrap: anywhere; }
+.fs-active-drill { font-size: 12px; font-weight: 650; }
+.fs-group-scope, .fs-sub-header { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+.fs-group-scope label { flex: 1 1 220px; }
+dialog.fs-training-editor .fs-group-scope button[hidden], .fs-sub-list:empty { display: none; }
+.fs-sub-header { justify-content: space-between; align-items: center; }
+.fs-sub-list { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid #d9dfe5; }
+dialog.fs-training-editor fieldset.fs-sub { grid-template-columns: 90px minmax(0,1fr) minmax(0,1fr) auto; }
+dialog.fs-training-editor .fs-sub select:user-invalid { border-color: #b21930; }
 .fs-observations article { padding: 10px 0; border-bottom: 1px solid #d9dfe5; }
 .fs-observations p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
 
@@ -259,6 +269,10 @@ dialog.fs-training-editor input[type=checkbox] { width:16px; height:16px; min-he
   dialog.fs-training-editor fieldset { grid-template-columns: 1fr 1fr auto; }
   dialog.fs-training-editor fieldset label:first-child { grid-column: span 2; }
   dialog.fs-training-editor fieldset label:nth-child(3) { grid-column: 1; }
+  dialog.fs-training-editor fieldset.fs-sub { grid-template-columns: minmax(0,1fr) auto; }
+  dialog.fs-training-editor fieldset.fs-sub label { grid-column: 1; }
+  dialog.fs-training-editor fieldset.fs-sub button { grid-area: 1 / 2; }
+  dialog.fs-training-editor fieldset.fs-sub + fieldset { border-top: 1px solid #d9dfe5; padding-top: 8px; }
   #analysisRoomWorkspace .video-analysis-player__bar .video-analysis-player__actions:has(.fs-layouts, [data-fs-session]) {
     flex-wrap: wrap;
     max-width: 100%;

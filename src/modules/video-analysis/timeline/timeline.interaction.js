@@ -1,4 +1,5 @@
 import { formatVideoTime, getVideoCurrentMs, seekVideoToMs } from "../services/videoPlaybackService.js";
+import { moveSessionClock, sessionBoundary } from "../services/trainingSession.js";
 import { getTimelineDurationMs, normalizeTimelineZoom, timelineMsFromClientX } from "./timeline.service.js";
 
 export function createTimelineScrubController(options = {}) {
@@ -110,10 +111,7 @@ export function createTimelineScrubController(options = {}) {
         ? Math.min(durationMs, Math.max(0, Math.round(currentPlayheadMs)))
         : null;
       if (normalizedCurrentPlayheadMs !== safeMs) {
-        options.updateState?.((current) => ({
-          ...current,
-          timeline: { ...(current.timeline || {}), playheadMs: safeMs },
-        }));
+        options.updateState?.(current => moveSessionClock(current, safeMs));
       }
     }
     return safeMs;
@@ -276,7 +274,10 @@ export function createTimelineScrubController(options = {}) {
   }
 
   function handleVideoTimeUpdate(videoElement) {
-    syncPlayheads(videoTimelineMs(videoElement), getTimelineDurationMs(state()));
+    const ms = videoTimelineMs(videoElement);
+    syncPlayheads(ms, getTimelineDurationMs(state()));
+    // Ordinary playback paints only the clock. Refresh player buttons at lineup changes.
+    if (!session && sessionBoundary(state(), ms)) options.updateState?.(current => moveSessionClock(current, ms));
   }
 
   function zoomTimeline(event = {}, scrollContainer) {

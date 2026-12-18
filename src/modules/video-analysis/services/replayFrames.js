@@ -41,13 +41,19 @@ export function pairReplayFrame(state, tracks, profile, angleId, video, atMs, pl
   return pair && project(state, pair, tracks[0]?.metadata?.localSourceSha256, profile, angleId, video, atMs, plane);
 }
 
-export function bodyReplayFrame(state, motion, profile, angleId, video, atMs, plane) {
+export function bodyReplayPoint(state, motion, angleId, atMs) {
   const track = motion?.track;
   if (!track || track.videoId !== state.video?.id || track.metadata?.angleId !== angleId
     || !Number.isFinite(atMs)) return null;
   const point = trackingPointAt(track, atMs, { minimumConfidence:.65, maxInterpolationGapMs:180 });
   if (!point || point.occluded || point.identityConfidence < .35 || !point.width || !point.height) return null;
+  return point;
+}
+
+export function bodyReplayFrame(state, motion, profile, angleId, video, atMs, plane) {
+  const point = bodyReplayPoint(state, motion, angleId, atMs);
+  if (!point) return null;
   // A valid image-space crop can survive a gap in pitch calibration, never the reverse.
-  const pitch = project(state, [point], track.metadata.localSourceSha256, profile, angleId, video, atMs, plane);
+  const pitch = project(state, [point], motion.track.metadata.localSourceSha256, profile, angleId, video, atMs, plane);
   return { ...pitch, point, joints:bodyMotionAt(motion.frames, atMs) };
 }

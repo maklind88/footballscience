@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import ffmpegPath from "ffmpeg-static";
@@ -70,9 +70,14 @@ test("Body Motion opens at the playhead, seeks the entire original and never wri
   await start.fill("0:01");
   await start.press("Enter");
   await expect(start).toHaveValue("0:00:01");
+  await modal.getByRole("button", {name:"5 s", exact:true}).click();
+  await expect(modal.getByLabel("Analysis length")).toHaveValue("5");
+  await expect(modal.getByLabel("Analysis time")).toHaveAttribute("min","1000");
+  await expect(modal.getByLabel("Analysis time")).toHaveAttribute("max","6000");
+  await expect(modal.locator("[data-fs-motion-detail]")).toBeHidden();
+  await page.setViewportSize({width:390,height:758});
   await modal.getByLabel("Analysis length").selectOption("15");
   await expect(start).toHaveValue("0:00:00");
-  await page.setViewportSize({width:390,height:758});
   expect(await modal.evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
   await page.keyboard.press("Escape");
   await expect(modal).toHaveCount(0);
@@ -89,11 +94,6 @@ test("3D never substitutes simulated players for a missing original video", asyn
 
 for (const width of [1418,390]) test("FS replay camera, rendered pixels and controls at " + width, async ({ page }, info) => {
   await page.setViewportSize({width,height:758});
-  await page.addInitScript(() => {
-    document.addEventListener("change", event => {
-      if (event.target.matches("[data-video-analysis-file]")) window.replayFile = event.target.files[0];
-    }, true);
-  });
   await setup(page, {media:true});
   await row(page,"High Press").dblclick();
   if (width > 1000) {
@@ -105,14 +105,16 @@ for (const width of [1418,390]) test("FS replay camera, rendered pixels and cont
   await page.getByTitle("3D replay").click();
   await expect(page.locator("[data-player-pair-status]")).toHaveText("Body Motion is not installed in FS Companion");
   await expect(page.locator("dialog.fs-pitch-replay")).toHaveCount(0);
-  await page.evaluate(async () => {
+  await page.evaluate(async base64 => {
     const {openPitchReplay} = await import("/src/modules/video-analysis/timeline/timeline.pitch-replay.js");
-    openPitchReplay(document,{
+    const file = new File([Uint8Array.from(atob(base64), c => c.charCodeAt(0))], "playlist.mp4", { type: "video/mp4" });
+    const replay = openPitchReplay(document,{
       range:{startMs:500,endMs:5000}, at:500, sourceRange:{start:500,end:5000},
-      file:window.replayFile, isCurrent:()=>true,
+      file, isCurrent:()=>true,
       frame:ms=>({length:105,width:68,estimated:true,positions:[[ms/140,5],[0,-5]]}),
     });
-  });
+    if (!replay?.open) throw new Error("Pitch replay did not open with the test video");
+  }, readFileSync(mediaPath, "base64"));
   const panel = page.locator("dialog.fs-pitch-replay");
   const canvas = panel.locator("canvas");
   await expect(canvas).toBeVisible();

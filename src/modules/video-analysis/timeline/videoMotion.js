@@ -26,6 +26,7 @@ function readClock(text) {
 
 const button = (action, title, glyph) =>
   `<button type="button" data-action="${action}" title="${title}" aria-label="${title}">${icon(glyph)}</button>`;
+const lengths = [3, 5, 10, 15, 30];
 
 export function openVideoMotion(root, store, getContext) {
   const doc = root.ownerDocument, win = doc.defaultView;
@@ -39,12 +40,18 @@ export function openVideoMotion(root, store, getContext) {
   dialog.innerHTML = `<header><div><strong>Body Motion &amp; 3D</strong><small></small></div>
       <select aria-label="Analyzed intervals" hidden><option value="">Recent</option></select>
       ${renderPlayerPairTool()}${button("close","Close","x")}</header>
-    <main><video muted playsinline preload="auto" data-video-analysis-clip-preview></video>${renderPlayerPairOverlay()}
+    <main><div class="fs-motion-screen"><video muted playsinline preload="auto" data-video-analysis-clip-preview></video>${renderPlayerPairOverlay()}</div>
+      <aside data-fs-motion-detail hidden>
+        <canvas aria-label="Selected player"></canvas><small></small>
+        <button type="button" data-action="visibility" aria-pressed="true">Hide joints</button>
+        <button type="button" data-action="restart">${icon("refreshCw")}Replay selection</button>
+      </aside>
       <p role="alert" hidden></p></main>
     <footer>
       <div>${button("play","Play","play")}<time></time>
         <input type="range" step="1" aria-label="Analysis time"><time></time>
-        <select aria-label="Analysis length">${[3,5,10,15,30].map(n => `<option value="${n}">${n} s</option>`).join("")}</select>
+        <span role="group" aria-label="Quick intervals">${lengths.map(n => `<button type="button" data-seconds="${n}">${n} s</button>`).join("")}</span>
+        <select aria-label="Analysis length">${lengths.map(n => `<option value="${n}">${n} s</option>`).join("")}</select>
       </div>
       <div><strong>Video</strong><input aria-label="Go to video time" type="text" maxlength="10" placeholder="0:00:00">
         ${button("prev","Previous interval","chevronLeft")}<input type="range" aria-label="Full video" step="1">
@@ -59,7 +66,13 @@ export function openVideoMotion(root, store, getContext) {
   const tools = [...dialog.querySelectorAll("footer :is(button,input,select),header select,header [aria-pressed],header [data-fs-replay]")];
   const setBusy = value => tools.forEach(el => { el.disabled = value; });
   const error = message => { find("p").hidden = false; find("p").textContent = message; setBusy(true); };
-  find("small").textContent = file?.name || reference?.displayName || "";
+  find("header small").textContent = file?.name || reference?.displayName || "";
+  const presets = dialog.querySelectorAll("[data-seconds]");
+  for (const preset of presets) preset.onclick = () => {
+    if (length.value === preset.dataset.seconds) return;
+    length.value = preset.dataset.seconds;
+    move(from);
+  };
   action("close").onclick = () => dialog.close();
   setBusy(true);
   doc.body.append(dialog);
@@ -117,6 +130,7 @@ export function openVideoMotion(root, store, getContext) {
     if (!context || context.file !== file) return error("Check the original video and camera sync.");
     from = context.sourceRange.start;
     to = context.sourceRange.end;
+    for (const preset of presets) preset.setAttribute("aria-pressed", String(preset.dataset.seconds === length.value));
     scrub.min = from; scrub.max = to;
     full.value = scrub.value = from;
     time.textContent = jump.value = clock(from);
@@ -147,11 +161,15 @@ export function openVideoMotion(root, store, getContext) {
     win.cancelAnimationFrame(animation);
     if (active) tick();
   }
+  function playSelection(restart) {
+    if (restart || video.currentTime*1000 >= to-2) video.currentTime = from/1000;
+    video.play().catch(e => { if (e.name !== "AbortError") error("Video playback unavailable."); });
+  }
+  action("restart").onclick = () => playSelection(true);
   play.onclick = () => {
     if (!video.paused) return video.pause();
     if (controller.selecting) controller.hide();
-    if (video.currentTime*1000 >= to-2) video.currentTime = from/1000;
-    video.play().catch(e => { if (e.name !== "AbortError") error("Video playback unavailable."); });
+    playSelection(false);
   };
   video.onplay = () => playing(true);
   video.onpause = () => playing(false);

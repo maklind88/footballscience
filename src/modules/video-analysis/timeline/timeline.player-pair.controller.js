@@ -1,6 +1,7 @@
 import { inspectLocalTrackingProvider, trackLocalBodyReplay, trackLocalObjects } from "../services/localTrackingService.js";
 import { BODY_MOTION_MAX_MS } from "../services/bodyMotionContract.mjs";
-import { bodyOverlay, bodyReplayFrame, pairReplayFrame } from "../services/replayFrames.js";
+import { bodyOverlay, bodyReplayFrame, bodyReplayPoint, pairReplayFrame } from "../services/replayFrames.js";
+import { drawReplayCrop } from "./replaySourceVideo.js";
 import { openPitchReplay } from "./timeline.pitch-replay.js";
 import { getLocalVideoFile } from "../services/localVideoBridgeService.js";
 import { activeMediaAngle, activeMediaReference, matchTimeFromActiveVideoMs } from "../services/mediaProductionService.js";
@@ -51,6 +52,8 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
   const toggle = dialog.querySelector("[data-player-pair-toggle]");
   const bodyToggle = dialog.querySelector("[data-body-motion-toggle]");
   const options = root.querySelector("[data-fs-body-options]");
+  const detail = dialog.querySelector("[data-fs-motion-detail]");
+  const jointsToggle = detail?.querySelector("[data-action=visibility]");
   const replay = dialog.querySelector("[data-fs-replay]");
   let pitchDialog, replayAfterSelection = false;
   const output = root.querySelector("[data-player-pair-status]");
@@ -86,6 +89,7 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     replayAfterSelection = false;
     enabled = false;
     root.hidden = true;
+    if (detail) detail.hidden = true;
     toggle.setAttribute("aria-pressed", "false");
     bodyToggle?.setAttribute("aria-pressed", "false");
     if (animation !== null) win.cancelAnimationFrame(animation);
@@ -112,10 +116,19 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     const label = pairDistanceLabel(verified ?? estimate, verified === null);
     const visibleBoxes = job && Math.abs(atMs - promptAtMs) > 50 ? [] : boxes;
     if (options) options.hidden = !motion || selecting || !!job;
-    const { joints, trail } = motion && !selecting && !job
+    const { joints, trail } = motion && !selecting && !job && !video.seeking
       ? bodyOverlay(motion.frames, atMs, options?.querySelector("select").value, options?.querySelector("input").checked)
       : { joints:null };
-    drawPlayerPair(canvas, video, { points, joints, trail, boxes: visibleBoxes, distanceLabel: label });
+    const hiddenJoints = jointsToggle?.getAttribute("aria-pressed") === "false";
+    if (detail) {
+      detail.hidden = !motion || selecting || !!job;
+      if (!detail.hidden) {
+        const point = bodyReplayPoint(state, motion, activeContext.angle?.id || "", atMs);
+        drawReplayCrop(detail, !video.seeking && video.readyState >= 2 ? video : null,
+          { point, joints: hiddenJoints ? null : joints, hiddenJoints });
+      }
+    }
+    drawPlayerPair(canvas, video, { points, joints: hiddenJoints ? null : joints, trail: hiddenJoints ? [] : trail, boxes: visibleBoxes, distanceLabel: label });
     if (motion && !selecting && !job) status(joints ? "Body Motion" : "No reliable joints here");
     if (tracks && !selecting && !job) status(points ? label || "Calibration needed" : "Tracking unavailable here");
     output.title = label && verified === null ? "Estimated distance" : "";
@@ -299,6 +312,12 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     else void beginSelection();
   }
   listen(toggle, "click", () => activate(false));
+  if (jointsToggle) listen(jointsToggle, "click", () => {
+    const visible = jointsToggle.getAttribute("aria-pressed") !== "true";
+    jointsToggle.setAttribute("aria-pressed", String(visible));
+    jointsToggle.textContent = visible ? "Hide joints" : "Show joints";
+    paint();
+  });
   if (options) listen(options, "change", paint);
   function showReplay(source, pair, single) {
     replayAfterSelection = false;

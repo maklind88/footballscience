@@ -88,7 +88,7 @@ export function drawReplayCrop(host, video, sample) {
   ctx.clearRect(0,0,w,h);
   const point = sample?.point;
   caption.textContent = !video ? "Seeking..." : !point ? "Player out of view"
-    : sample.joints ? "Body Motion · 2D" : "No reliable joints here";
+    : sample.hiddenJoints ? "Original video" : sample.joints ? "Body Motion · 2D" : "No reliable joints here";
   if (!point || !video || !w || !h) return;
   const vw = video.videoWidth, vh = video.videoHeight;
   const scale = Math.min(.6*w/(point.width*vw),.58*h/(point.height*vh));

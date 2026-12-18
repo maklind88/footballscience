@@ -1,7 +1,7 @@
 const labels = { TEAM: "Team", STAFF: "Staff", ORG: "Club" };
 const refreshMs = 5 * 60 * 1000;
 
-function renderAgenda(slot, entries) {
+function renderAgenda(slot, { entries, teamName, timeZone }) {
   const doc = slot.ownerDocument;
   const element = (tag, text) => {
     const node = doc.createElement(tag);
@@ -16,19 +16,27 @@ function renderAgenda(slot, entries) {
     row.append(element("span", hours), element("strong", entry.title), element("small", labels[entry.audience]));
     list.append(row);
   }
-  if (list.childElementCount) slot.replaceChildren(element("h4", "NC Courage \u00b7 ET"), list);
+  const zone = timeZone.split("/").pop().replaceAll("_", " ");
+  if (list.childElementCount) slot.replaceChildren(element("h4", (teamName || "Team") + " \u00b7 " + zone), list);
   else slot.replaceChildren();
   slot.hidden = !list.childElementCount;
 }
 
-export function bindScheduleAgenda(root, { getAuthToken, isActive }) {
+export function bindScheduleAgenda(root, { getAuthToken, isActive, getCurrentUser }) {
   if (!root || !getAuthToken) return;
   const doc = root.ownerDocument;
   const win = doc.defaultView;
   let timer;
   let request;
   let current;
+  let owner;
   let disabled = false;
+
+  // The server resolves membership. This key only invalidates stale UI.
+  function session() {
+    const user = getCurrentUser?.();
+    return JSON.stringify([user?.id, user?.teamId, user?.organizationId]);
+  }
 
   function activeSlot() {
     if (disabled || doc.hidden || root.hidden || !isActive?.()) return null;
@@ -47,12 +55,13 @@ export function bindScheduleAgenda(root, { getAuthToken, isActive }) {
   }
 
   async function refresh() {
+    if (owner !== session()) return sync();
     const slot = activeSlot();
     if (!slot) return clear();
     const date = slot.dataset.scheduleAgenda;
     const controller = new AbortController();
     request = controller;
-    const valid = () => request === controller && slot === activeSlot();
+    const valid = () => request === controller && owner === session() && slot === activeSlot();
     try {
       const token = await getAuthToken();
       if (!valid()) return;
@@ -71,7 +80,7 @@ export function bindScheduleAgenda(root, { getAuthToken, isActive }) {
         return clear();
       }
       if (!result.ok || result.enabled !== true || result.date !== date || !Array.isArray(result.entries)) throw new Error();
-      renderAgenda(slot, result.entries);
+      renderAgenda(slot, result);
     } catch {
       if (!valid()) return;
       slot.textContent = "Team agenda unavailable.";
@@ -82,6 +91,12 @@ export function bindScheduleAgenda(root, { getAuthToken, isActive }) {
   }
 
   function sync() {
+    const next = session();
+    if (next !== owner) {
+      clear();
+      owner = next;
+      disabled = false;
+    }
     const slot = activeSlot();
     if (slot === current) return;
     // A layout-only render can replace the detail while the same request is in flight.
@@ -105,6 +120,7 @@ export function bindScheduleAgenda(root, { getAuthToken, isActive }) {
   win.addEventListener("pageshow", sync);
   win.addEventListener("platform:user-change", () => {
     clear();
+    disabled = false;
     win.queueMicrotask(sync);
   });
   sync();

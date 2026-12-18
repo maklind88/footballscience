@@ -231,7 +231,8 @@ for (const [width, theme] of [[1418, "light"], [320, "dark"]]) {
       const req = route.request();
       const url = new URL(req.url());
       calls.push([req.method(), url.search, req.headers().authorization]);
-      return route.fulfill({ json: { ok: true, enabled: true, date: url.searchParams.get("date"), entries } });
+      return route.fulfill({ json: { ok: true, enabled: true, date: url.searchParams.get("date"), entries,
+        teamName: "Home", timeZone: "America/New_York" } });
     });
     await boot(page, width, theme);
     await page.evaluate(() => { window.platformAuthStore.getAccessToken = async () => "synthetic"; });
@@ -243,6 +244,7 @@ for (const [width, theme] of [[1418, "light"], [320, "dark"]]) {
     await expect(agenda.locator("li strong")).toHaveText(["Community day", "Morning briefing", "Pre-training video"]);
     await expect(agenda.locator("li span")).toHaveText(["All day", "08:00\u201308:30", "10:00\u201310:20"]);
     await expect(agenda.locator("li small")).toHaveText(["Club", "Staff", "Team"]);
+    await expect(agenda.locator("h4")).toHaveText("Home \u00b7 New York");
     await expect(page.locator(".schedule-week-days")).not.toContainText("Morning briefing");
     expect(calls).toEqual([["GET", "?date=" + training, "Bearer synthetic"]]);
     expect(await agenda.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
@@ -273,7 +275,7 @@ test("Week rejects late agenda results and clears content on loss of access", as
     const date = new URL(route.request().url()).searchParams.get("date");
     if (date === training) await wait;
     if (date === "2027-01-16") return route.fulfill({ status: 403, json: { ok: false } });
-    return route.fulfill({ json: { ok: true, enabled: true, date, entries: [
+    return route.fulfill({ json: { ok: true, enabled: true, date, teamName: "Away", timeZone: "Europe/Stockholm", entries: [
       { start: null, end: null, title: "Briefing " + date, audience: "STAFF" },
     ] } });
   });
@@ -292,6 +294,33 @@ test("Week rejects late agenda results and clears content on loss of access", as
   await denied;
   await expect(agenda).toBeHidden();
   await expect(page.locator("#scheduleWeekDetail")).not.toContainText("Briefing");
+});
+
+test("Week clears the previous team's day on account change and can enable a new team", async ({ page }) => {
+  let active = "Home";
+  await page.route("**/api/schedule-agenda**", route => {
+    if (!active) return route.fulfill({ json: { ok: true, enabled: false } });
+    return route.fulfill({ json: { ok: true, enabled: true, date: training, teamName: active,
+      timeZone: active === "Home" ? "America/New_York" : "Europe/Stockholm",
+      entries: [{ title: active + " meeting", audience: "STAFF", start: null, end: null }] } });
+  });
+  await boot(page);
+  await page.evaluate(() => { window.platformAuthStore.getAccessToken = async () => "synthetic"; });
+  await showWeek(page);
+  const agenda = page.locator("#scheduleWeekDetail [data-schedule-agenda]");
+  await expect(agenda).toContainText("Home meeting");
+  const switchAccount = async next => {
+    active = next;
+    const response = page.waitForResponse(r => r.url().includes("schedule-agenda"));
+    await page.evaluate(() => window.dispatchEvent(new Event("platform:user-change")));
+    await response;
+  };
+  await switchAccount("");
+  await expect(agenda).toBeHidden();
+  await switchAccount("Away");
+  await expect(agenda).toContainText("Away meeting");
+  await expect(agenda).toContainText("Stockholm");
+  await expect(agenda).not.toContainText("Home meeting");
 });
 
 test("Without a configured calendar Week stays unchanged and stops polling", async ({ page }) => {

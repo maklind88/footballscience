@@ -1,21 +1,31 @@
 const { isUuid } = require("./leaderboard-contract.js");
+const { DateTime, IANAZone } = require("luxon");
 
-const timeZone = "America/New_York";
-const clock = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const fields = "nextPageToken,accessRole,timeZone,items(id,status,visibility,privateCopy,eventType,organizer(self,email),attendeesOmitted,attendees(responseStatus),summary,start,end)";
 const scope = "https://www.googleapis.com/auth/calendar.events.readonly";
 
-function agendaConfig(env = process.env) {
-  if (env.VERCEL_ENV !== "production" || !env.NC_COURAGE_AGENDA) return null;
-  const { teamId, organizationId, calendarId, provider, serviceAccount } = JSON.parse(env.NC_COURAGE_AGENDA);
-  if (![teamId, organizationId, calendarId, provider, serviceAccount].every(v => typeof v === "string" && v === v.trim())
+function googleSource({ teamId, organizationId, calendarId, provider, serviceAccount, timeZone }) {
+  if (![teamId, organizationId, calendarId, provider, serviceAccount, timeZone].every(v => typeof v === "string" && v === v.trim())
     || !isUuid(teamId) || !isUuid(organizationId)
+    || !IANAZone.isValidZone(timeZone)
     || !/^[a-z0-9_-]+@group\.calendar\.google\.com$/i.test(calendarId)
     || !/^projects\/\d+\/locations\/global\/workloadIdentityPools\/[a-z0-9-]+\/providers\/[a-z0-9-]+$/.test(provider)
     || !/^[a-z0-9-]+@[a-z0-9-]+\.iam\.gserviceaccount\.com$/.test(serviceAccount)) {
     throw new Error("Invalid agenda configuration.");
   }
-  return { teamId, organizationId, calendarId, provider, serviceAccount };
+  return { teamId, organizationId, calendarId, provider, serviceAccount, timeZone };
+}
+
+function agendaConfig(env = process.env) {
+  if (env.VERCEL_ENV !== "production" || !env.SCHEDULE_TEAM_AGENDAS) return [];
+  const sources = JSON.parse(env.SCHEDULE_TEAM_AGENDAS).map(googleSource);
+  // A calendar and its credential are both exclusive to one Platform team.
+  for (const field of ["teamId", "calendarId", "serviceAccount"]) {
+    if (new Set(sources.map(source => source[field].toLowerCase())).size !== sources.length) {
+      throw new Error("Ambiguous team calendar configuration.");
+    }
+  }
+  return sources;
 }
 
 function createAgendaClient({ provider, serviceAccount }) {
@@ -33,25 +43,29 @@ function createAgendaClient({ provider, serviceAccount }) {
   });
 }
 
-// Only the short-lived service credential is reused. Never cache calendar responses.
-let client;
-async function calendarToken(config) {
-  client ??= createAgendaClient(config);
-  const { token } = await client.getAccessToken();
-  if (!token) throw new Error("Calendar authorization unavailable.");
-  return token;
+// A warm function can alternate between clubs. Reuse only the matching
+// short-lived credential, never appointments or a global authenticated client.
+function createTokenReader(createClient = createAgendaClient) {
+  const clients = new Map();
+  return async config => {
+    const { organizationId, teamId, calendarId, provider, serviceAccount } = config;
+    const key = JSON.stringify([organizationId, teamId, calendarId, provider, serviceAccount]);
+    if (!clients.has(key)) clients.set(key, createClient(config));
+    const { token } = await clients.get(key).getAccessToken();
+    if (!token) throw new Error("Calendar authorization unavailable.");
+    return token;
+  };
 }
 
-function localMidnight(utc) {
-  // UTC midnight is the previous evening in New York. Resolve each boundary
-  // separately so spring/fall clock changes give 23/25 hour days.
-  const hour = Number(clock.format(utc).slice(0, 2));
-  return utc + (24 - hour) * 3600000;
-}
+const calendarToken = createTokenReader();
 
-function dayBounds(date) {
-  const utc = Date.parse(date + "T00:00:00Z");
-  return { date, start: localMidnight(utc), end: localMidnight(utc + 86400000) };
+function dayBounds(date, zone) {
+  const start = DateTime.fromISO(date, { zone }).startOf("day");
+  if (start.toISODate() !== date) throw new Error("Invalid calendar day.");
+  return {
+    date, start: start.toMillis(), end: start.plus({ days: 1 }).startOf("day").toMillis(),
+    clock: new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
+  };
 }
 
 function projectEntry(event, calendarId, day) {
@@ -75,13 +89,14 @@ function projectEntry(event, calendarId, day) {
   const until = timestamp(end?.dateTime);
   if (!(from < until && from < day.end && until > day.start)) return null;
   return {
-    ...item, start: clock.format(Math.max(day.start, from)),
-    end: until >= day.end ? "24:00" : clock.format(until), sort: from,
+    ...item, start: day.clock.format(Math.max(day.start, from)),
+    end: until >= day.end ? "24:00" : day.clock.format(until), sort: from,
   };
 }
 
 async function readAgenda(config, date, { getToken = calendarToken, request = fetch } = {}) {
-  const day = dayBounds(date);
+  const { timeZone } = config;
+  const day = dayBounds(date, timeZone);
   const token = await getToken(config);
   const url = new URL("https://www.googleapis.com/calendar/v3/calendars/" + encodeURIComponent(config.calendarId) + "/events");
   url.search = new URLSearchParams({
@@ -113,4 +128,4 @@ async function readAgenda(config, date, { getToken = calendarToken, request = fe
   throw new Error("Incomplete calendar response.");
 }
 
-module.exports = { agendaConfig, createAgendaClient, readAgenda };
+module.exports = { agendaConfig, createAgendaClient, createTokenReader, readAgenda };

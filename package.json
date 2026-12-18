@@ -88,6 +88,7 @@
     "@vercel/oidc": "6.0.4",
     "@vercel/speed-insights": "^2.0.0",
     "google-auth-library": "11.4.1",
+    "luxon": "3.7.2",
     "pdfjs-dist": "6.5.438",
     "web-push": "^3.6.7"
   },

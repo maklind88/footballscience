@@ -7,19 +7,22 @@ const { agendaConfig, readAgenda } = require("./_lib/schedule-agenda.js");
 const route = "/api/schedule-agenda";
 const access = { route, moduleId: "schedule", action: "read" };
 
-function staffMembership(actor, platform, { teamId, organizationId }) {
+function currentStaffTeam(actor, platform) {
   const { profile } = platform.actor || {};
+  const teamId = profile?.primaryTeamId;
+  const organizationId = profile?.primaryOrganizationId;
   const { teams, organizations, clubs, memberships } = platform.scope || {};
   if (!actor.id || actor.playerOnly || normalizeRole(actor.role) === "guest"
     || platform.actor?.id !== actor.id || platform.actor.status !== "active"
     || profile?.userId !== actor.id || profile.status !== "active"
-    || profile.primaryTeamId !== teamId || profile.primaryOrganizationId !== organizationId) return null;
+    || !teamId || !organizationId) return null;
   const team = teams?.find(t => t.id === teamId && t.organizationId === organizationId && t.status === "active");
   if (!team || !organizations?.some(o => o.id === organizationId && o.status === "active")) return null;
   if (team.clubId && !clubs?.some(c => c.id === team.clubId && c.organizationId === organizationId && c.status === "active")) return null;
-  return memberships?.find(m => m.relationship === "staff" && m.status === "active" && m.scope === "team"
+  const membership = memberships?.find(m => m.relationship === "staff" && m.status === "active" && m.scope === "team"
     && m.teamId === teamId && m.organizationId === organizationId && (!m.clubId || m.clubId === team.clubId)
     && normalizeRole(m.role) !== "guest" && hasModulePermission(m, "schedule", "read"));
+  return membership ? { team, role: membership.role } : null;
 }
 
 function readDate(url) {
@@ -47,16 +50,21 @@ function createScheduleAgendaHandler({
       if (!guardApiRequest(req, res, { ...access, actor, requireAuth: true }).ok) return;
       const date = readDate(req.url);
       if (!date) return fail(400, "A single calendar date is required.");
-      const source = config();
-      if (!source) return sendJson(res, 200, { ok: true, enabled: false });
+      const sources = config();
+      const disabled = () => sendJson(res, 200, { ok: true, enabled: false });
+      if (!sources.length) return disabled();
 
       const platform = await readScope(actor);
       if (!platform.ok) return fail(platform.status || 503, "Cannot verify team access.");
-      const membership = staffMembership(actor, platform, source);
-      if (!membership) return fail(403, "Active team staff membership required.");
-      if (!enforceApiPermission(req, res, { ...access, actor: { id: actor.id, role: membership.role } }).ok) return;
+      const context = currentStaffTeam(actor, platform);
+      if (!context) return fail(403, "Active team staff membership required.");
+      const { team, role } = context;
+      if (!enforceApiPermission(req, res, { ...access, actor: { id: actor.id, role } }).ok) return;
+      const source = sources.find(s => s.organizationId === team.organizationId && s.teamId === team.id);
+      if (!source) return disabled();
       const entries = await list(source, date);
-      return sendJson(res, 200, { ok: true, enabled: true, date, entries });
+      return sendJson(res, 200, { ok: true, enabled: true, date, entries,
+        teamName: team.name, timeZone: source.timeZone });
     } catch {
       return fail(503, "Team agenda unavailable.");
     }

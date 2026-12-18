@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const { createScheduleAgendaHandler } = require("../api/schedule-agenda.js");
-const { agendaConfig, createAgendaClient, readAgenda } = require("../api/_lib/schedule-agenda.js");
+const { agendaConfig, createAgendaClient, createTokenReader, readAgenda } = require("../api/_lib/schedule-agenda.js");
 const { apiRouteSecurity } = require("../src/core/permission-matrix.cjs");
 const { rateLimitBuckets } = require("../api/_lib/platform-security.js");
 
@@ -14,6 +14,13 @@ const source = {
   teamId, organizationId, calendarId: "synthetic@group.calendar.google.com",
   provider: "projects/123456/locations/global/workloadIdentityPools/football/providers/production",
   serviceAccount: "reader@synthetic.iam.gserviceaccount.com",
+  timeZone: "America/New_York",
+};
+const away = {
+  ...source, teamId: "44444444-4444-4444-8444-444444444444",
+  organizationId: "55555555-5555-4555-8555-555555555555",
+  calendarId: "away@group.calendar.google.com", serviceAccount: "reader@away.iam.gserviceaccount.com",
+  timeZone: "Europe/Stockholm",
 };
 const date = "2027-01-14";
 const sample = {
@@ -22,13 +29,13 @@ const sample = {
   description: "do not return", location: "do not return", hangoutLink: "do not return",
 };
 const expected = { title: "Walkthrough", start: "10:30", end: "11:00", audience: "TEAM" };
-function platform() {
+function platform({ teamId, organizationId } = source) {
   return {
     ok: true, actor: { ...user, status: "active", profile: {
       userId: user.id, primaryTeamId: teamId, primaryOrganizationId: organizationId, status: "active",
     } },
     scope: {
-      teams: [{ id: teamId, organizationId, status: "active" }],
+      teams: [{ id: teamId, organizationId, status: "active", name: teamId === source.teamId ? "Home" : "Away" }],
       organizations: [{ id: organizationId, status: "active" }],
       memberships: [{ scope: "team", teamId, organizationId, relationship: "staff", status: "active", role: "medical" }],
     },
@@ -38,7 +45,7 @@ function platform() {
 test.beforeEach(() => rateLimitBuckets.clear());
 
 async function invoke({ method = "GET", query = "date=" + date, actor = user, identity = platform(),
-  config = () => source, list = async () => [expected] } = {}) {
+  config = () => [source], list = async () => [expected] } = {}) {
   const calls = [];
   const handle = createScheduleAgendaHandler({
     readActor: async () => actor, readScope: async () => identity, config,
@@ -51,18 +58,19 @@ async function invoke({ method = "GET", query = "date=" + date, actor = user, id
 }
 
 test("Agenda defaults off, has no Preview credentials, and uses only a read-only Calendar token", async () => {
-  const env = { NC_COURAGE_AGENDA: JSON.stringify(source) };
-  expect(agendaConfig({ VERCEL_ENV: "production" })).toBeNull();
-  expect(agendaConfig({ ...env, VERCEL_ENV: "preview" })).toBeNull();
+  const env = { SCHEDULE_TEAM_AGENDAS: JSON.stringify([source]) };
+  expect(agendaConfig({ VERCEL_ENV: "production" })).toEqual([]);
+  expect(agendaConfig({ ...env, VERCEL_ENV: "preview" })).toEqual([]);
   const production = { ...env, VERCEL_ENV: "production" };
-  const configured = agendaConfig(production);
+  const [configured] = agendaConfig(production);
   expect(configured).toEqual(source);
   expect(createAgendaClient(configured).scopes).toEqual(["https://www.googleapis.com/auth/calendar.events.readonly"]);
   for (const invalid of [{ calendarId: "primary" }, { provider: "https://invalid.example" },
-    { serviceAccount: "a@invalid.example" }, { teamId: "" }]) {
-    expect(() => agendaConfig({ ...production, NC_COURAGE_AGENDA: JSON.stringify({ ...source, ...invalid }) })).toThrow();
+    { serviceAccount: "a@invalid.example" }, { serviceAccount: source.serviceAccount.toUpperCase() },
+    { teamId: "" }, { timeZone: "Invalid/City" }]) {
+    expect(() => agendaConfig({ ...production, SCHEDULE_TEAM_AGENDAS: JSON.stringify([{ ...source, ...invalid }]) })).toThrow();
   }
-  const res = await invoke({ config: () => null });
+  const res = await invoke({ config: () => [] });
   expect(res.data).toEqual({ ok: true, enabled: false });
   expect(res.calls).toHaveLength(0);
 });
@@ -72,7 +80,7 @@ test("Agenda only allows one date and authenticated reads from the configured st
   const response = await invoke();
   expect(response.headers["Cache-Control"]).toBe("private, no-store");
   expect(response.calls).toEqual([[source, date]]);
-  expect(response.data).toEqual({ ok: true, enabled: true, entries: [expected], date });
+  expect(response.data).toEqual({ ok: true, enabled: true, entries: [expected], date, teamName: "Home", timeZone: source.timeZone });
   for (const [opts, status] of [
     [{ actor: null }, 401], [{ actor: { ...user, playerOnly: true } }, 403],
     [{ actor: { ...user, role: "guest" } }, 403], [{ method: "POST" }, 405],
@@ -83,6 +91,49 @@ test("Agenda only allows one date and authenticated reads from the configured st
     expect(res.statusCode).toBe(status);
     expect(res.calls).toHaveLength(0);
   }
+});
+
+test("No team can reuse a calendar or credential, even with different casing", () => {
+  for (const reused of [{ teamId }, { calendarId: source.calendarId },
+    { calendarId: source.calendarId.toUpperCase() }, { serviceAccount: source.serviceAccount }]) {
+    const duplicate = { ...away, ...reused };
+    expect(() => agendaConfig({ VERCEL_ENV: "production",
+      SCHEDULE_TEAM_AGENDAS: JSON.stringify([source, duplicate]) })).toThrow(/Ambiguous/);
+  }
+});
+
+test("Only the verified primary team can resolve its source; an unconnected team gets nothing", async () => {
+  const config = () => agendaConfig({ VERCEL_ENV: "production", SCHEDULE_TEAM_AGENDAS: JSON.stringify([source, away]) });
+  const identity = platform(away);
+  for (const key of ["teams", "organizations", "memberships"]) identity.scope[key].push(...platform().scope[key]);
+  const read = await invoke({ identity, config });
+  expect(read.calls).toEqual([[away, date]]);
+  expect(read.data).toMatchObject({ teamName: "Away", timeZone: away.timeZone });
+  for (const team of [away, { ...source, organizationId: away.organizationId }, { ...away, organizationId }]) {
+    const unlinked = await invoke({ identity: platform(team) });
+    expect(unlinked.calls).toEqual([]);
+    expect(unlinked.data).toEqual({ ok: true, enabled: false });
+  }
+});
+
+test("Alternating teams in one process use separate credentials, local date ranges and times", async () => {
+  const created = [];
+  const getToken = createTokenReader(source => {
+    created.push(source.teamId);
+    return { getAccessToken: async () => ({ token: source.teamId }) };
+  });
+  for (const [config, start, utc] of [[source, "10:30", "2027-01-14T05:00:00.000Z"],
+    [away, "16:30", "2027-01-13T23:00:00.000Z"], [source, "10:30", "2027-01-14T05:00:00.000Z"]]) {
+    const rows = await readAgenda(config, date, { getToken, request: (url, init) => {
+      expect(init.headers.Authorization).toBe("Bearer " + config.teamId);
+      expect(url.searchParams.get("timeMin")).toBe(utc);
+      expect(url.searchParams.get("timeZone")).toBe(config.timeZone);
+      expect(url.pathname).toContain(encodeURIComponent(config.calendarId));
+      return calendar([{ ...sample, organizer: { self: true, email: config.calendarId } }], { timeZone: config.timeZone });
+    } });
+    expect(rows.map(row => row.start)).toEqual([start]);
+  }
+  expect(created).toEqual([source.teamId, away.teamId]);
 });
 
 test("Agenda fails closed on stale or cross-tenant identity, even for bootstrap admins", async () => {

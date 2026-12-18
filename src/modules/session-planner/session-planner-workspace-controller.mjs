@@ -79,6 +79,11 @@ export function createSessionPlannerLeaderboardAwardAction({
 
 export function createSessionPlannerWorkspaceController(deps = {}) {
   const {
+    addSessionPlannerExerciseToLibraryFolder,
+    getActiveWorkspaceId = () => "",
+    getMedicalSelectedDate = () => local.sessionPlannerState?.selectedDate,
+    getPlayerProfilesState = () => null,
+    hasSessionPlannerLibraryExerciseEditChanges,
     areSessionPlannerBlockFieldValuesEqual = Object.is,
     assignSessionPlannerBlockFieldValue,
     assignSessionPlannerPlayerBoardAutoFormationTeams,
@@ -158,7 +163,6 @@ export function createSessionPlannerWorkspaceController(deps = {}) {
     normalizeSessionPlannerPlayerBoardPositions,
     normalizeSessionPlannerPlayerBoardProfileKey,
     normalizeSessionPlannerPlayerBoardTeamCount,
-    normalizeSessionPlannerTacticalActiveFrameId,
     normalizeSessionPlannerTacticalFrames,
     normalizeSessionPlannerTacticalPitchMode,
     normalizeSessionPlannerTacticalPlayerBadge,
@@ -1985,7 +1989,7 @@ setPlatformAutosaveStatusForKey(sessionPlannerStorageKey, "saved", "Saved");
 } else {
 setPlatformAutosaveStatusForKey(sessionPlannerStorageKey, "saved", "Saved");
 }
-if (hubState?.activeWorkspaceId === "session-planner") {
+if (getActiveWorkspaceId() === "session-planner") {
 renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
 }
 }
@@ -2008,7 +2012,7 @@ function getSessionPlannerPlayerBoardProfileState() {
 try {
 return ensurePlayerProfilesState();
 } catch {
-return playerProfilesState;
+return getPlayerProfilesState();
 }
 }
 function getSessionPlannerPlayerBoardProfileForPlayer(player = {}) {
@@ -2769,7 +2773,7 @@ local.sessionPlannerHistoryLoadError = error?.message || "Session history could 
 local.sessionPlannerHistoryLoadedDate = cleanDate;
 } finally {
 local.sessionPlannerHistoryLoading = false;
-if (hubState?.activeWorkspaceId === "session-planner" && local.sessionPlannerState?.selectedDate === cleanDate) {
+if (getActiveWorkspaceId() === "session-planner" && local.sessionPlannerState?.selectedDate === cleanDate) {
 renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
 }
 }
@@ -2835,10 +2839,10 @@ showSessionPlannerToast("Session restored from version history.");
 showSessionPlannerToast(error?.message || "Session could not be restored.", "error");
 }
 }
-function getMedicalAvailabilityItems(dateValue = medicalState?.selectedDate) {
+function getMedicalAvailabilityItems(dateValue = getMedicalSelectedDate()) {
 return medicalAvailabilitySelectors.getMedicalAvailabilityItems(dateValue);
 }
-function getSessionPlannerAvailabilityItems(dateValue = medicalState?.selectedDate) {
+function getSessionPlannerAvailabilityItems(dateValue = getMedicalSelectedDate()) {
   return sessionPlannerMedicalAvailabilitySelectors.getAvailabilityItems(dateValue);
 }
 function getSessionPlannerMedicalAvailability(dateValue) {
@@ -3036,9 +3040,6 @@ syncSessionPlannerDateStripState(previousDateControls);
 win.requestAnimationFrame(resizeSessionPlannerTextareas);
 renderSessionPlannerToast();
 }
-let profileWorkspaceFlashMessage = "";
-let profileWorkspaceFlashTimer = null;
-
   return {
     getSessionPlannerSelectedSession,
     ensureSessionPlannerSelectedSession,

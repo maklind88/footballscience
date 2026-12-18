@@ -122,6 +122,7 @@ function createWorkspaceNavigationHarness(options = {}) {
       calls.push("library-write");
       return { saved: true, exercises: library };
     },
+    ...options.deps,
   }, {
     get(target, property) {
       return Reflect.has(target, property) ? target[property] : noop;
@@ -337,4 +338,54 @@ test("Session Planner unchanged post-session notes still complete the explicit l
   expect(calls).not.toContain("write");
   expect(calls).toContain("library-write");
   expect(calls).toContain("library-set");
+});
+
+test("session history, recovery and availability read their runtime state on demand", async () => {
+  const profiles = { players: [{ id: "p1" }] };
+  const { controller, local, calls } = createWorkspaceNavigationHarness({ deps: {
+    getActiveWorkspaceId: () => "home",
+    getPlayerProfilesState: () => profiles,
+    ensurePlayerProfilesState: () => { throw new Error("not ready"); },
+    getMedicalSelectedDate: () => "2026-05-02",
+    medicalAvailabilitySelectors: { getMedicalAvailabilityItems: date => [date] },
+    isCurrentPlatformUserAdmin: () => true,
+    getPlatformAuthStore: () => ({ getSessionHistory: async () => ({ ok: true, entries: [{ id: "v1" }] }) }),
+    sessionPlannerAutosaveBoundary: { markSessionPlannerWrite() {} },
+  } });
+  await controller.loadSessionPlannerHistory();
+  expect(local.sessionPlannerHistoryEntries).toEqual([{ id: "v1" }]);
+  expect(local.sessionPlannerHistoryLoading).toBe(false);
+  local.sessionPlannerCentralSyncConflict = {};
+  controller.resolveSessionPlannerCentralSyncConflict();
+  expect(local.sessionPlannerCentralSyncConflict).toBeNull();
+  expect(controller.getSessionPlannerPlayerBoardProfileState()).toBe(profiles);
+  expect(controller.getMedicalAvailabilityItems()).toEqual(["2026-05-02"]);
+  controller.getSessionPlannerAvailabilityItems();
+  controller.getSessionPlannerAvailabilityItems("2026-05-03");
+  expect(calls).toContainEqual(["availability", "2026-05-02"]);
+  expect(calls).toContainEqual(["availability", "2026-05-03"]);
+});
+
+test("dropping a library exercise and checking edits use the library actions", async () => {
+  const events = [];
+  const { controller, local } = createWorkspaceNavigationHarness({ canEdit: true, deps: {
+    ui: {},
+    addSessionPlannerExerciseToLibraryFolder: (...args) => events.push(args),
+    getSessionPlannerLibraryEditExercise: () => ({ id: "e1" }),
+    hasSessionPlannerLibraryExerciseEditChanges: exercise => { events.push(exercise.id); return false; },
+  } });
+  const folder = { dataset: { sessionLibraryFolderDrop: "f1" }, classList: { add() {} } };
+  const previous = globalThis.document;
+  try {
+    globalThis.document = { elementFromPoint: () => ({ closest: () => folder }) };
+    local.sessionPlannerLibraryPointerDrag = { exerciseId: "e1", active: true };
+    expect(controller.finishSessionPlannerLibraryPointerDrag({ clientX: 10, clientY: 15 })).toBe(true);
+    expect(local.sessionPlannerLibraryPointerDrag).toBeNull();
+    await controller.closeSessionPlannerLibrary();
+    expect(events).toEqual([["e1", "f1"], "e1"]);
+    expect(local.sessionPlannerLibraryOpen).toBe(false);
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
 });

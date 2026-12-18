@@ -67,6 +67,8 @@ export function createWorkspaceRuntimeComposition(deps = {}) {
     dataSafetySnapshotStoreName: deps.dataSafetySnapshotStoreName,
     ensurePeriodizationState: deps.ensurePeriodizationState,
     ensurePlayerProfilesState: deps.ensurePlayerProfilesState,
+    getPlayerProfilesState: deps.getPlayerProfilesState,
+    getMedicalSelectedDate: () => deps.getMedicalState?.()?.selectedDate,
     escapeHtml: deps.escapeHtml,
     exerciseLibraryReviewHelpers: deps.exerciseLibraryReviewHelpers,
     exerciseLibraryRuntimeFacade: deps.exerciseLibraryRuntimeFacade,

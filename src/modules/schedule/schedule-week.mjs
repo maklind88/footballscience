@@ -69,10 +69,11 @@ function renderSession(day, sources, escape) {
       <strong>${escape(block.title || block.label || `Block ${i + 1}`)}</strong>
       <small>${Number(block.minutes) > 0 ? `${Number(block.minutes)} min` : "—"}</small>
     </li>`).join("");
-  return `${renderDrawing(day, sources.renderVisual, escape)}
+  const plan = rows ? `${renderDrawing(day, sources.renderVisual, escape)}
     <div class="schedule-week-blocks"><h4>${day.scheduled ? "Session plan" : "Session without scheduled training"}${day.sessionMinutes ? " · " + day.sessionMinutes : ""}</h4>
-      ${rows ? `<ol>${rows}</ol>` : "<p>No blocks planned yet.</p>"}
-    </div>
+      <ol>${rows}</ol>
+    </div>` : "";
+  return `${plan}
     <footer><button type="button" data-schedule-open-session-date="${day.value}">Open session
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
     </button></footer>`;

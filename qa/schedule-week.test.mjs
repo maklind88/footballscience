@@ -61,11 +61,10 @@ test("Existing blocks remain accessible without implying a scheduled training", 
   assert.doesNotMatch(html, /is-training/);
 });
 
-test("A planned session without blocks opens on the correct day without a placeholder formation", () => {
+test("A planned session without blocks can still open without showing an empty plan", () => {
   const html = render([training], { getSessionSnapshot: () => null, getMatchDay: () => "Match Day -2" });
   assert.match(html, /Training · MD-2/);
-  assert.match(html, /No blocks planned yet/);
-  assert.doesNotMatch(html, /schedule-week-picture/);
+  assert.doesNotMatch(html, /No blocks planned yet|Session plan|schedule-week-blocks|schedule-week-picture/);
   assert.match(html, /data-schedule-open-session-date="2027-01-16"/);
 });
 

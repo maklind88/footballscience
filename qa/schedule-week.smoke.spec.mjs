@@ -110,6 +110,8 @@ test("Reordering in Month changes both Week headings and the day list without ed
     await expect(row.locator(".schedule-week-summary small")).toHaveText(order[1]);
     await expect(page.locator("#scheduleWeekDetail h3")).toHaveText(order[0]);
     await expect(page.locator("#scheduleWeekDetail ol li strong")).toHaveText(order);
+    await expect(page.locator("#scheduleWeekDetail .schedule-week-blocks")).toHaveCount(0);
+    await expect(page.locator(`[data-schedule-open-session-date="${date}"]`)).toBeVisible();
     expect(await savedPlans(page)).toEqual(before);
     if (order[0] === "Training") {
       await page.locator('[data-schedule-mode="month"]').click();

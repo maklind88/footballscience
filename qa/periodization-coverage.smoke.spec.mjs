@@ -20,6 +20,11 @@ for (const width of [1418, 390]) {
         daySchedule: "Training", sessionType: "Training", physicalLoad: "Moderate",
         subPhases, matchPhases: ["In Possession"], matchDay: "Match Day -3",
       }]));
+      days["2027-01-08"].teamPrinciples = ["Defend collectively and stay compact"];
+      days["2027-02-01"].teamPrinciples = ["Break pressure with control to progress play"];
+      days["2027-02-01"].miniGamePrinciples = ["Trigger", "Trigger"];
+      days["2027-02-09"].teamPrinciples = ["Protect the centre first and then win the ball"];
+      days["2027-02-09"].miniGamePrinciples = ["Ballside"];
       localStorage.setItem("football-periodization-v2", JSON.stringify({ ...base, days, importVersion: "ncc-2026-periodization-v1" }));
       const events = [...Object.keys(days), "2027-02-01"].map((date, i) => ({
         id: "test-" + i, date, type: "training", title: "Training", time: i ? "10:00" : "09:00",
@@ -59,7 +64,49 @@ for (const width of [1418, 390]) {
         .every(node => node.scrollWidth <= node.clientWidth + 1))).toBe(true);
       if (n === 8) await card.locator("[data-week-focus]").screenshot({ path: testInfo.outputPath("coverage.png") });
     }
-    await panel.locator("select").selectOption("matchPhases");
+    const level = panel.locator("[data-coverage-level]");
+    await level.selectOption("teamPrinciples");
+    const phase = panel.getByRole("combobox", { name: "Sub phase" });
+    await expect(panel).toContainText("Principle Coverage");
+    await expect(phase).toHaveValue("Box Defending");
+    await phase.selectOption("<other>");
+    await expect(panel).toContainText("No principles defined");
+    await expect(panel.locator("other")).toHaveCount(0);
+    await phase.selectOption("High Press");
+    await expect(panel).toContainText("High Press · 2 days planned");
+    await expect(panel).not.toContainText("Break pressure");
+    const press = panel.getByRole("button", { name: /^Protect the centre/ });
+    await expect(press.locator("[data-count]")).toHaveText(["0", "1", "0", "0"]);
+    await expect(press.locator(".ptc-weeks")).toBeVisible({ visible: width > 700 });
+    await expect(press.locator(".ptc-tally")).toBeVisible({ visible: width <= 700 });
+    await expect(press.locator(".ptc-last")).toHaveText("Feb 9");
+    await panel.getByText("1 without matching tags").click();
+    await expect(panel.locator("time")).toHaveText("Feb 1 MD-3");
+    await panel.getByRole("button", { name: /^Defend collectively/ }).press("Enter");
+    await expect(panel.locator(".ptc-dates")).toContainText("Previous plan: Jan 8 MD-3");
+    await panel.getByText("8 weeks", { exact: true }).click();
+    await expect(phase).toHaveValue("High Press");
+    await expect(panel).toContainText("High Press · 3 days planned");
+    await expect(press.locator("[data-count]")).toHaveCount(8);
+    await press.press("Enter");
+    await expect(panel.locator("time")).toHaveText("Feb 9 MD-3");
+    await card.locator("[data-week-focus]").screenshot({ path: testInfo.outputPath("principles.png") });
+    expect(await panel.evaluate(el => [el, ...el.querySelectorAll("button, select, [data-count]")]
+      .every(node => node.scrollWidth <= node.clientWidth + 1))).toBe(true);
+    await level.selectOption("miniGamePrinciples");
+    await expect(phase).toHaveValue("High Press");
+    const principles = panel.locator("button.ptc-row");
+    await expect(principles.nth(-2)).toContainText("Trigger");
+    await expect(principles.nth(-2).locator("strong")).toHaveText("1 / 3");
+    await expect(principles.last()).toContainText("Ballside");
+    await phase.selectOption("Build Up");
+    await expect(panel).toContainText("FT3 (Find the Third)");
+    await expect(panel).not.toContainText("Trigger");
+    await phase.selectOption("Creating Phase");
+    await expect(panel).toContainText("No planned training days");
+    await level.selectOption("matchPhases");
+    await expect(phase).toHaveCount(0);
+    await panel.getByText("4 weeks", { exact: true }).click();
     await expect(panel).toContainText("9 of 9 training days tagged");
     await expect(panel.locator("[data-coverage-row]")).toHaveCount(5);
     await expect(panel.getByRole("button", { name: /^In Possession,/ }).locator("strong")).toHaveText("9");

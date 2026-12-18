@@ -162,7 +162,7 @@ export function bindWeekReview(board, options, win) {
     change(select) {
       const section = select.closest("[data-week-focus]");
       const view = views.get(section);
-      if (select.hasAttribute("data-coverage-level")) return view?.change?.();
+      if (select.closest("[data-week-coverage]")) return view?.change?.();
       if (!current(view)) return reset(section);
       view.metric = view.metrics.find(metric => metric.key === select.value);
       showList(view, options);

@@ -86,6 +86,13 @@
 }
 [data-week-coverage] .ptc-dates time { color: var(--fs-text-strong); }
 [data-week-coverage] .ptc-dates b { color: var(--fs-text-muted); }
+[data-week-coverage] .ptc-principles .ptc-row {
+  grid-template-columns: minmax(12rem, 1.2fr) minmax(0, 2fr) 3rem 5rem .75rem;
+  min-height: 44px;
+}
+[data-week-coverage] .ptc-tally { display: none; }
+[data-week-coverage] .ptc-scope::before { content: " · "; }
+[data-week-coverage] [data-coverage-phase] { max-width: min(100%, 17rem); }
 @container (max-width: 700px) {
   [data-week-coverage] { padding-inline: .75rem; }
   [data-week-coverage] .ptc-controls select { font-size: 1rem; }
@@ -106,6 +113,34 @@
     margin-bottom: .12rem;
   }
   [data-week-coverage] .ptc-row strong::after { content: " " attr(data-unit); font-size: .75rem; }
+  [data-week-coverage] .ptc-controls:has([data-coverage-phase]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-week-coverage] .ptc-controls [data-coverage-phase] { max-width: 100%; }
+  [data-week-coverage] .ptc-scope { display: block; margin-top: .25rem; }
+  [data-week-coverage] .ptc-scope::before { content: none; }
+  [data-week-coverage] .ptc-controls .pwr-modes button { flex: 1; }
+  [data-week-coverage] .ptc-principles .ptc-row {
+    grid-template-columns: minmax(0, 1fr) 4rem 3.5rem .65rem;
+    padding-block: .6rem;
+  }
+  [data-week-coverage] .ptc-principles .ptc-weeks,
+  [data-week-coverage] .ptc-principles strong::after { display: none; }
+  [data-week-coverage] .ptc-principles .ptc-last {
+    display: block;
+    grid-area: 1 / 2;
+    font-size: .8rem;
+  }
+  [data-week-coverage] .ptc-principles .ptc-tally { display: inline; }
+  [data-week-coverage] .ptc-tally meter {
+    display: block;
+    width: 100%;
+    height: .65rem;
+  }
+  [data-week-coverage] .ptc-tally meter::-webkit-meter-bar { background: var(--fs-control-muted); border: 0; }
+  [data-week-coverage] .ptc-tally meter::-webkit-meter-optimum-value { background: var(--fs-control-action); }
+  [data-week-coverage] .ptc-tally meter::-moz-meter-bar { background: var(--fs-control-action); }
 }
 @container (max-width: 380px) {
   [data-week-focus] .pwr-modes button[data-week-mode],

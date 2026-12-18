@@ -214,7 +214,7 @@ export function createPeriodizationRenderer(options = {}) {
     return [...new Set(phases.flatMap((phase) => periodizationPhaseLibrary[phase] ?? []))];
   }
 
-  function getPrincipleOptions(day, source) {
+  function getPrincipleOptions(day, source, { requirePhase = false } = {}) {
     const kind = source === periodizationTeamPrinciplesBySubPhase ? "team-principle"
       : source === periodizationMiniGamePrinciplesBySubPhase ? "mini-game-principle" : "";
     const catalogItems = getGameModelCatalog()?.items;
@@ -225,16 +225,17 @@ export function createPeriodizationRenderer(options = {}) {
         .filter(Boolean));
       // Catalog entries already include the shared High Press and Throw Ins
       // defaults. Keep a successfully loaded empty selection empty.
+      if (requirePhase && !subPhaseIds.size) return [];
       return [...new Set(catalogItems
         .filter((item) => item.kind === kind && !item.archived && (!subPhaseIds.size || subPhaseIds.has(item.subPhaseId)))
         .map((item) => item.title))];
     }
     const keys = getPrincipleSourceKeys(day.subPhases);
     if (!keys.length) {
-      return Object.values(source).flat();
+      return requirePhase ? [] : Object.values(source).flat();
     }
     const values = keys.flatMap((key) => source[key] ?? []);
-    return values.length ? [...new Set(values)] : Object.values(source).flat();
+    return values.length || requirePhase ? [...new Set(values)] : Object.values(source).flat();
   }
 
   function getMultiFieldOptions(key, dateValue) {

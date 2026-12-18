@@ -66,7 +66,8 @@ Nar du har last dokumenten, bekrafta kort att du jobbar i Periodization-modulen 
 
 - Weekly Focus starts collapsed and opens on Plan. Coverage is available even before the selected week is planned. It shows the preceding 4 (default), 6 or 8 complete Monday-Sunday weeks, excluding the selected week.
 - Count each planned team training date once per distinct sub phase or match phase, not once per session or block. Preserve recorded labels. Show untagged dates separately for the selected level. A row expands to dates and match offsets; a zero row can show the previous plan within the eight-week window.
-- Read only the existing Periodization day and Schedule views. No Performance requests, storage, editing, or inferred completion. Closing the view clears filters and details. Exercise qa/periodization-coverage.api.spec.mjs and qa/periodization-coverage.smoke.spec.mjs with synthetic dates.
+- Team Principles and Mini-Game Principles show a weekly matrix or, on narrow screens, a list with the last planned date and count out of days planned for that sub phase. Show zero hits first, then least recently planned. Only count a date with the selected sub phase and an exact principle title from its active Game Model options. Keep legacy combined sub phases separate. Previous names are not silently reassigned. Distinguish dates without matching tags from an empty catalog.
+- Read only existing Periodization day, Schedule and Game Model views. No Performance requests, storage, editing, or inferred completion. Closing the view clears filters and details. Exercise qa/periodization-coverage.api.spec.mjs and qa/periodization-coverage.smoke.spec.mjs with synthetic dates.
 
 ## Tactical Focus Planner
 

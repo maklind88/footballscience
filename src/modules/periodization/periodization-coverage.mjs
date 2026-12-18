@@ -1,10 +1,17 @@
 import { isTeamTraining } from "./periodization-plan-check.mjs";
 import { getIsoWeekNumber } from "./periodization-review.mjs";
 import { isTrainingDay } from "./periodization-reuse.mjs";
-import { normalizePeriodizationMultiValue, periodizationOptionLibrary, periodizationPhaseLibrary } from "./periodization-state.mjs";
+import {
+  normalizePeriodizationMultiValue, periodizationOptionLibrary, periodizationPhaseLibrary,
+  periodizationTeamPrinciplesBySubPhase, periodizationMiniGamePrinciplesBySubPhase,
+} from "./periodization-state.mjs";
 import { weekDates } from "./periodization-templates.mjs";
 
 const periods = [4, 6, 8];
+const principleSources = {
+  teamPrinciples: periodizationTeamPrinciplesBySubPhase,
+  miniGamePrinciples: periodizationMiniGamePrinciplesBySubPhase,
+};
 const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const stamp = date => shortDate.format(Date.parse(date));
 
@@ -18,6 +25,8 @@ function plannedDay(date, { getDay, getEvents }) {
     date, md: String(day.matchDay || "").replace(/^Match Day\s*/, "MD"),
     subPhases: normalizePeriodizationMultiValue(day.subPhases),
     matchPhases: normalizePeriodizationMultiValue(day.matchPhases),
+    teamPrinciples: normalizePeriodizationMultiValue(day.teamPrinciples),
+    miniGamePrinciples: normalizePeriodizationMultiValue(day.miniGamePrinciples),
   }];
 }
 
@@ -34,11 +43,16 @@ export function priorTrainingWeeks(start, options) {
   });
 }
 
-export function coverageMatrix(history, period = 4, level = "subPhases") {
+export function coverageMatrix(history, period = 4, level = "subPhases", scope = null) {
+  // Principles are stored on the date, not paired with individual sub phases.
+  // Limit both the denominator and previous dates to the selected sub phase.
+  if (scope) history = history.map(week => ({
+    ...week, days: week.days.filter(day => day.subPhases.includes(scope.phase)),
+  }));
   const weeks = history.slice(-period);
   const days = weeks.flatMap(week => week.days);
-  const missing = days.filter(day => !day[level].length);
-  const labels = new Set([...periodizationOptionLibrary[level], ...days.flatMap(day => day[level])]);
+  const labels = new Set(scope ? scope.labels : [...periodizationOptionLibrary[level], ...days.flatMap(day => day[level])]);
+  const missing = labels.size ? days.filter(day => !day[level].some(label => labels.has(label))) : [];
   const earlier = history.slice(0, -period).flatMap(week => week.days);
   const rows = Array.from(labels, label => {
     const includes = day => day[level].includes(label);
@@ -48,7 +62,11 @@ export function coverageMatrix(history, period = 4, level = "subPhases") {
       previous: matches.length ? null : earlier.findLast(includes),
     };
   });
-  return { weeks, total: days.length, missing, rows };
+  if (scope) {
+    const last = row => row.days.at(-1)?.date || "";
+    rows.sort((a, b) => last(a).localeCompare(last(b)));
+  }
+  return { weeks, total: days.length, missing, rows, scope };
 }
 
 function dateDetail({ days, label, previous }, level, escape) {
@@ -60,37 +78,56 @@ function dateDetail({ days, label, previous }, level, escape) {
   return `<div class="ptc-dates">${phase ? "<strong>" + escape(phase) + "</strong>" : ""}${dates}</div>`;
 }
 
-function matrixRow(row, index, weeks, escape) {
+function matrixRow(row, index, { weeks, total, scope }, escape) {
   const { label, days, counts } = row;
-  const last = days.length ? stamp(days.at(-1).date) : "–";
+  const last = days.length ? stamp(days.at(-1).date) : scope ? "None" : "–";
   const weeksText = weeks.map((week, i) => "Week " + week.number + ": " + counts[i]).join(", ");
+  const tally = scope ? `<span class="ptc-tally" aria-hidden="true"> / ${total}<meter min="0" max="${total}" value="${days.length}"></meter></span>` : "";
   return `<button type="button" class="ptc-row" data-coverage-row="${index}" aria-expanded="false"
-    aria-label="${escape(label)}, ${weeksText}, Days: ${days.length}, Last: ${last}">
+    aria-label="${escape(label)}, Days: ${days.length} of ${total}, Last: ${last}, ${weeksText}">
     <span>${escape(label)}</span>
     <span class="ptc-weeks">${counts.map((n, i) => `<span data-week="W${weeks[i].number}" data-count="${Math.min(n, 3)}">${n}</span>`).join("")}</span>
-    <strong data-unit="${days.length === 1 ? "day" : "days"}">${days.length}</strong>
+    <strong data-unit="${days.length === 1 ? "day" : "days"}">${days.length}${tally}</strong>
     <span class="ptc-last">${last}</span><i aria-hidden="true"></i>
   </button>`;
 }
 
-function matrixHtml({ weeks, total, missing, rows }, escape) {
+function matrixHtml(model, escape) {
+  const { weeks, total, missing, rows, scope } = model;
   const start = weeks[0].start;
   const end = weeks.at(-1).end;
   const range = stamp(start) + (start.slice(0, 4) !== end.slice(0, 4) ? ", " + start.slice(0, 4) : "") +
     " – " + stamp(end) + ", " + end.slice(0, 4);
-  const summary = total ? `${total - missing.length} of ${total} training days tagged` : "No planned training days";
+  let summary = total ? `${total - missing.length} of ${total} training days tagged` : "No planned training days";
+  if (scope) {
+    summary = escape(scope.phase) + " · " + (total ? `${total} ${total === 1 ? "day" : "days"} planned` : summary);
+    if (!rows.length) summary += " · No principles defined";
+    else if (total && !missing.length) summary += " · All days tagged";
+  }
   return `<div class="ptc-summary">
-      <span role="status">${range} · ${summary}</span>
-      ${missing.length ? `<button type="button" data-coverage-row="-1" aria-expanded="false">${missing.length} untagged</button>` : ""}
+      <span role="status">${range}${scope ? `<span class="ptc-scope">${summary}</span>` : " · " + summary}</span>
+      ${rows.length && missing.length ? `<button type="button" data-coverage-row="-1" aria-expanded="false">${missing.length} ${scope ? "without matching tags" : "untagged"}</button>` : ""}
     </div>
-    ${total ? `<div class="ptc-matrix">
+    ${total && rows.length ? `<div class="ptc-matrix${scope ? " ptc-principles" : ""}">
       <div class="ptc-row ptc-head" aria-hidden="true">
-        <span>Focus</span>
+        <span>${scope ? "Principle" : "Focus"}</span>
         <span class="ptc-weeks">${weeks.map(week => `<span title="${stamp(week.start)} – ${stamp(week.end)}">W${week.number}</span>`).join("")}</span>
-        <span>Days</span><span class="ptc-last">Last</span>
+        <span>Days</span><span class="ptc-last">${scope ? "Last planned" : "Last"}</span>
       </div>
-      ${rows.map((row, index) => matrixRow(row, index, weeks, escape)).join("")}
+      ${rows.map((row, index) => matrixRow(row, index, model, escape)).join("")}
     </div>` : ""}`;
+}
+
+function phasePicker(history, labelsFor) {
+  const phase = document.createElement("select");
+  phase.setAttribute("aria-label", "Sub phase");
+  phase.dataset.coveragePhase = "";
+  const recorded = [...new Set(history.flatMap(week => week.days).reverse().flatMap(day => day.subPhases))];
+  const phases = new Set([...periodizationOptionLibrary.subPhases, ...recorded]);
+  for (const label of phases) phase.add(new Option(label, label));
+  const candidates = recorded.length ? recorded : [...phases];
+  phase.value = candidates.find(label => labelsFor(label).length) || candidates[0];
+  return phase;
 }
 
 export function showCoverage(panel, start, options) {
@@ -99,6 +136,7 @@ export function showCoverage(panel, start, options) {
     <div><h3>Tactical Coverage</h3><small>Planned training days</small></div>
     <select aria-label="Tactical focus level" data-coverage-level>
       <option value="subPhases">Sub phases</option><option value="matchPhases">Match phases</option>
+      <option value="teamPrinciples">Team Principles</option><option value="miniGamePrinciples">Mini-Game Principles</option>
     </select>
     <div class="pwr-modes" role="group" aria-label="Prior full weeks">
       ${periods.map(n => `<button type="button" data-coverage-period="${n}">${n} weeks</button>`).join("")}
@@ -106,13 +144,25 @@ export function showCoverage(panel, start, options) {
   </div><div data-coverage-results></div>`;
   const results = panel.querySelector("[data-coverage-results]");
   const select = panel.querySelector("[data-coverage-level]");
+  let phase;
   let period = 4;
   let model;
   function change() {
     for (const button of panel.querySelectorAll("[data-coverage-period]")) {
       button.setAttribute("aria-pressed", String(Number(button.dataset.coveragePeriod) === period));
     }
-    model = coverageMatrix(history, period, select.value);
+    const source = principleSources[select.value];
+    panel.querySelector("h3").textContent = source ? "Principle Coverage" : "Tactical Coverage";
+    let scope = null;
+    if (source) {
+      const labelsFor = label => normalizePeriodizationMultiValue(
+        options.getPrincipleOptions({ subPhases: [label] }, source, { requirePhase: true })
+      );
+      phase ??= phasePicker(history, labelsFor);
+      if (!phase.parentNode) select.after(phase);
+      scope = { phase: phase.value, labels: labelsFor(phase.value) };
+    } else phase?.remove();
+    model = coverageMatrix(history, period, select.value, scope);
     results.innerHTML = matrixHtml(model, options.escape);
   }
   change();

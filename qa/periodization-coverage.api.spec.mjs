@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { coverageMatrix, priorTrainingWeeks } from "../src/modules/periodization/periodization-coverage.mjs";
+import { createPeriodizationRenderer } from "../src/modules/periodization/periodization-renderer.mjs";
+import { periodizationTeamPrinciplesBySubPhase as team } from "../src/modules/periodization/periodization-state.mjs";
 
 const training = { daySchedule: "Training", sessionType: "Training", physicalLoad: "Moderate", matchDay: "Match Day -2" };
 const tagged = { ...training, subPhases: ["Build Up", "High Press", "Build Up"], matchPhases: "In Possession|Out of Possession" };
@@ -51,4 +53,34 @@ test("Coverage: one day per tag, training only, explicit missing tags at each le
   expect(phases.rows.find(r => r.label === "In Possession").counts).toEqual([3, 0, 0, 0]);
   expect(coverageMatrix(history, 6).total).toBe(5);
   expect(coverageMatrix(history, 8).total).toBe(6);
+});
+
+test("Principles use the active sub phase catalog without relabelling past days", () => {
+  const item = { kind: "team-principle", subPhaseId: "high-press", title: "Press together" };
+  const items = [item, { ...item, title: "Old title", archived: true },
+    { ...item, title: "Build", subPhaseId: "build-up" }, { ...item, title: "Cover" }];
+  const renderer = createPeriodizationRenderer({ getGameModelCatalog: () => ({ items }) });
+  const scope = phase => ({ phase, labels: renderer.getPrincipleOptions({ subPhases: [phase] }, team, { requirePhase: true }) });
+  const combined = "High Press vs GK & High Press";
+  const days = {
+    "2027-01-04": { ...tagged, teamPrinciples: ["Cover"] },
+    "2027-01-05": { ...tagged, subPhases: ["Build Up"], teamPrinciples: ["Cover"] },
+    "2027-02-01": { ...tagged, teamPrinciples: "Build|Press together|Press together" },
+    "2027-02-02": { ...tagged, teamPrinciples: ["Old title", "Build"] },
+    "2027-02-03": { ...tagged, subPhases: [combined], teamPrinciples: ["Cover"] },
+  };
+  const history = priorTrainingWeeks("2027-03-01", { getDay: date => days[date], getEvents: () => [] });
+  const matrix = phase => coverageMatrix(history, 4, "teamPrinciples", scope(phase));
+  const { rows, missing, total } = matrix("High Press");
+  expect(total).toBe(2);
+  expect(rows.map(row => row.label)).toEqual(["Cover", "Press together"]);
+  expect(rows[0].previous.date).toBe("2027-01-04");
+  expect(rows[1].counts).toEqual([1, 0, 0, 0]);
+  expect(missing.map(day => day.date)).toEqual(["2027-02-02"]);
+  expect(matrix(combined).rows.find(r => r.label === "Cover").days[0].date).toBe("2027-02-03");
+  expect(matrix("Build Up").rows[0].days).toHaveLength(2);
+  expect(matrix("Unknown").rows).toEqual([]);
+  items.length = 0;
+  expect(matrix("High Press")).toMatchObject({ rows: [], missing: [], total: 2 });
+  expect(days["2027-02-02"].teamPrinciples).toEqual(["Old title", "Build"]);
 });

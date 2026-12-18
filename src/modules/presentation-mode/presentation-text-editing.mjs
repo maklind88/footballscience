@@ -357,17 +357,23 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
     flush();
   }
 
+  function hasUnresolvedDrafts(records) {
+    const scope = String(getScope?.() || "").trim();
+    for (const draft of drafts.values()) {
+      if (draft.scope !== scope || (records && !records.has(draft.recordId))) continue;
+      const saved = readSaved(draft, draft.baseValue);
+      if (!saved.exists || saved.value !== draft.value) return true;
+    }
+    return false;
+  }
+
   function beforeUnload(event) {
     // Browser-tab closure is also an explicit edit boundary. A tab-local draft
     // alone cannot protect a conflicting edit after the tab itself is closed.
     leave();
     const persisted = flush();
     const currentDrafts = [...drafts.values()].filter((draft) => draft.scope === String(getScope?.() || "").trim());
-    const atRisk = currentDrafts.some((draft) => {
-      const saved = readSaved(draft, draft.baseValue);
-      return !saved.exists || saved.value !== draft.value;
-    });
-    if (atRisk || (!persisted && currentDrafts.length) || fields().some((element) => {
+    if (hasUnresolvedDrafts() || (!persisted && currentDrafts.length) || fields().some((element) => {
       const session = sessions.get(element);
       return isCurrent(session) && session.dirty;
     })) {
@@ -380,5 +386,5 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
     return isCurrent(session) && session.dirty;
   });
 
-  return { record, commit, leave, hasPendingChanges, beforeHistory, beforeRender, afterRender, focus, flush, beforeUnload, discardDeletedRecord };
+  return { record, commit, leave, hasPendingChanges, hasUnresolvedDrafts, beforeHistory, beforeRender, afterRender, focus, flush, beforeUnload, discardDeletedRecord };
 }

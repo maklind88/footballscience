@@ -1,6 +1,6 @@
 // Selection is local to the open finder. Keep keys, never DOM references,
 // so an editor refresh, undo or reorder cannot transfer a check to another slide.
-export function createSlideSelection(list, toggle, count) {
+export function createSlideSelection(list, toggle, count, onChange) {
   let active = false;
   let anchor = null;
   const selected = new Set();
@@ -25,6 +25,14 @@ export function createSlideSelection(list, toggle, count) {
       if (active && !card.draggable) card.setAttribute("aria-disabled", "true");
       else card.removeAttribute("aria-disabled");
     }
+    onChange(active, selected);
+  }
+
+  function replace(keys) {
+    selected.clear();
+    for (const id of keys) selected.add(id);
+    anchor = keys[0] ?? null;
+    refresh();
   }
 
   function clear() {
@@ -83,5 +91,5 @@ export function createSlideSelection(list, toggle, count) {
     refresh();
   });
 
-  return { refresh, clear, click, dragKeys };
+  return { refresh, replace, clear, click, dragKeys };
 }

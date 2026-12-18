@@ -183,12 +183,6 @@ export function bindFinderReorder(list, order, notice, selection) {
   list.addEventListener("dragend", cancel);
   list.addEventListener("keydown", event => {
     if (source) return;
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
-      event.preventDefault();
-      if (event.shiftKey) order.redo();
-      else order.undo();
-      return;
-    }
     if (!event.altKey) return;
     const step = gridStep(list, event.key);
     if (!step) return;

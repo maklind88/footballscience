@@ -1,5 +1,6 @@
 import { bindFinderReorder, gridStep } from "./presentation-slide-reorder.mjs";
 import { createSlideSelection } from "./presentation-slide-selection.mjs";
+import { createSlideBatchControls } from "./presentation-slide-batch.mjs";
 
 const icon = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
 const grip = icon('<path stroke-width="3" d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"/>');
@@ -12,6 +13,7 @@ function renderTab(slide, index, active, escape) {
   return `<button type="button" class="${active ? "is-active" : ""}" ${active ? 'aria-current="page"' : 'tabindex="-1"'}
     data-presentation-goto="${index}" data-presentation-slide-tab data-presentation-slide-index="${index}"
     data-slide-key="${escape(slide.id)}" data-slide-title="${escape(title)}"
+    data-editable="${Boolean(slide.infoSlide?.id && !slide.readOnly)}"
     data-presentation-slide-read-only="${Boolean(slide.readOnly)}" draggable="${!slide.readOnly}"
     aria-label="${escape(`Go to ${slide.label}`)}" aria-description="${escape(hint)}">
     <i class="presentation-slide-mini" aria-hidden="true" inert style="--mini-bg:${escape(slide.style?.backgroundColor || "#27333b")}"></i>
@@ -97,7 +99,7 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
     <label class="presentation-slide-search">${icon('<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>')}
       <input type="search" aria-label="Find a slide" placeholder="Slide name or number" autocomplete="off" autofocus>
     </label>
-    <button type="button" class="presentation-slide-select" title="Select slides to move together" aria-pressed="false">Select</button>
+    <button type="button" class="presentation-slide-select" title="Move, duplicate or delete slides" aria-pressed="false">Select</button>
     <button type="button" data-close-finder aria-label="Close slide list">×</button></header>
     <div class="presentation-slide-results"></div>
     <p role="status" hidden>No matching slides</p>
@@ -105,7 +107,17 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
   const list = dialog.querySelector(".presentation-slide-results");
   const search = dialog.querySelector("input");
   const count = dialog.querySelector(".presentation-slide-count");
-  const selection = createSlideSelection(list, dialog.querySelector(".presentation-slide-select"), count);
+  const batch = createSlideBatchControls(dialog, list, order, copies => {
+    if (search.value) {
+      search.value = "";
+      filter();
+    }
+    selection.replace(copies);
+    const focus = list.querySelector('[aria-pressed="true"]') || list.querySelector("[aria-current]");
+    focus?.focus({ preventScroll: true });
+    focus?.scrollIntoView({ block: "nearest" });
+  });
+  const selection = createSlideSelection(list, dialog.querySelector(".presentation-slide-select"), count, batch.update);
   const cancelDrag = bindFinderReorder(list, order, dialog.querySelector("[role=alert]"), selection);
   const empty = dialog.querySelector("p");
   const choices = () => [...list.querySelectorAll("button:not([hidden])")];
@@ -142,6 +154,7 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
       const row = doc.createElement("button");
       row.type = "button";
       row.dataset.slideKey = tab.dataset.slideKey;
+      row.dataset.editable = tab.dataset.editable;
       row.draggable = tab.draggable;
       row.setAttribute("aria-description", tab.getAttribute("aria-description"));
       if (row.draggable) row.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown");
@@ -161,7 +174,10 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
     filter();
     list.scrollTop = top;
     if (focusedKey) {
-      (choices().find(row => row.dataset.slideKey === focusedKey) || search).focus({ preventScroll: true });
+      const visible = choices();
+      // Undo may remove the focused copy. Keep subsequent shortcuts in the grid.
+      (visible.find(row => row.dataset.slideKey === focusedKey)
+        || visible.find(row => row.hasAttribute("aria-current")) || visible[0] || search).focus({ preventScroll: true });
     }
   }
 
@@ -189,11 +205,13 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
   dialog.querySelector("[data-close-finder]").addEventListener("click", close);
   list.addEventListener("click", event => {
     const card = event.target.closest("button");
-    if (card && !selection.click(card, event)) choose(card);
+    if (!card) return;
+    if (!selection.click(card, event)) choose(card);
+    else card.focus({ preventScroll: true });
   });
   function escape(event) {
     event.preventDefault();
-    if (!selection.clear()) close();
+    if (!batch.cancelDelete() && !selection.clear()) close();
   }
   dialog.addEventListener("cancel", escape);
   dialog.addEventListener("click", event => {

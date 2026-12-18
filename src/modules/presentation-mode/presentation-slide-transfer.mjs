@@ -50,31 +50,57 @@ export function copyPresentationSlideToDeck({
 
   const targetSlides = Array.isArray(targetDeck.infoSlides) ? targetDeck.infoSlides : [];
   const existingIds = new Set(targetSlides.map((slide) => String(slide?.id || "").trim()).filter(Boolean));
-  const copiedSlideId = createCopiedSlideId(
-    targetDateValue,
-    sourceSlide.layout,
-    existingIds,
-    timestamp
-  );
-  const nextDeck = {
-    ...clonePlain(targetDeck),
-    infoSlides: [...clonePlain(targetSlides), { ...clonePlain(sourceSlide), id: copiedSlideId }],
-    slideOrder: normalizeSlideOrder([
-      ...(targetSlideOrder.length ? targetSlideOrder : targetDeck.slideOrder || []),
-      copiedSlideId,
-    ]),
-  };
+  const deck = clonePlain(targetDeck);
+  if (!Array.isArray(deck.infoSlides)) deck.infoSlides = [];
+  const copiedSlideId = appendCopy(sourceDeck, sourceSlide, deck, existingIds, targetDateValue, timestamp);
+  deck.slideOrder = normalizeSlideOrder([
+    ...(targetSlideOrder.length ? targetSlideOrder : targetDeck.slideOrder || []),
+    copiedSlideId,
+  ]);
+  return { copiedSlideId, deck };
+}
 
-  slideScopedFields.forEach((field) => {
-    const sourceBucket = getObject(sourceDeck[field]);
-    if (!Object.prototype.hasOwnProperty.call(sourceBucket, safeSourceSlideId)) {
-      return;
-    }
-    nextDeck[field] = {
-      ...clonePlain(getObject(targetDeck[field])),
-      [copiedSlideId]: clonePlain(sourceBucket[safeSourceSlideId]),
-    };
+// The destination is a private working copy. Clone the deck once per action,
+// and deep-copy each slide's objects so editing a copy cannot affect its source.
+function appendCopy(source, slide, destination, used, date, timestamp) {
+  const id = createCopiedSlideId(date, slide.layout, used, timestamp);
+  used.add(id);
+  destination.infoSlides.push({ ...clonePlain(slide), id });
+  for (const field of slideScopedFields) {
+    const bucket = getObject(source[field]);
+    if (!Object.hasOwn(bucket, slide.id)) continue;
+    destination[field] = getObject(destination[field]);
+    destination[field][id] = clonePlain(bucket[slide.id]);
+  }
+  return id;
+}
+
+export function duplicatePresentationSlides(deck, order, keys, date) {
+  const sources = new Map(deck.infoSlides.map(slide => [slide.id, slide]));
+  const ids = order.filter(id => keys.has(id) && sources.has(id));
+  if (!ids.length || ids.length !== keys.size) return null;
+  const next = clonePlain(deck);
+  const used = new Set([...order, ...sources.keys()]);
+  const timestamp = Date.now();
+  const copies = ids.map(id => {
+    const copyId = appendCopy(deck, sources.get(id), next, used, date, timestamp);
+    const copy = next.infoSlides.at(-1);
+    copy.title = String(copy.title || "").slice(0, 85).trimEnd() + " Copy";
+    return copyId;
   });
+  next.slideOrder = [...order];
+  next.slideOrder.splice(order.indexOf(ids.at(-1)) + 1, 0, ...copies);
+  return { deck: next, copies };
+}
 
-  return { copiedSlideId, deck: nextDeck };
+export function removePresentationSlides(deck, keys) {
+  const next = {
+    ...deck,
+    infoSlides: deck.infoSlides.filter(slide => !keys.has(slide.id)),
+    slideOrder: normalizeSlideOrder(deck.slideOrder).filter(id => !keys.has(id)),
+  };
+  for (const field of slideScopedFields) {
+    next[field] = Object.fromEntries(Object.entries(getObject(deck[field])).filter(([id]) => !keys.has(id)));
+  }
+  return next;
 }

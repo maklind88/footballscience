@@ -33,7 +33,7 @@ import {
 import { createSetPiecesPlaybackController } from "../set-pieces-room/playback-controller.mjs";
 import { renderSetPiecePlaybackFrame, updateSetPiecePlaybackView } from "../set-pieces-room/playback-view.mjs";
 import { renderPresentationSetPieceBoard } from "./presentation-mode-set-pieces.mjs";
-import { copyPresentationSlideToDeck } from "./presentation-slide-transfer.mjs";
+import { copyPresentationSlideToDeck, duplicatePresentationSlides, removePresentationSlides } from "./presentation-slide-transfer.mjs";
 import { createPresentationBirthdaySlide } from "./presentation-birthday-slide.mjs";
 import { createReadonlyTacticalPlaybackController } from "../session-planner/session-planner-readonly-playback-controller.mjs";
 import {
@@ -4008,19 +4008,7 @@ export function createPresentationModeController(dependencies = {}) {
       return;
     }
     const deletedIndex = state.slideIndex;
-    writeDeckForDate(state.dateValue, (currentDeck) => ({
-      ...currentDeck,
-      infoSlides: currentDeck.infoSlides.filter((slide) => slide.id !== slideId),
-      slideOrder: normalizeSlideOrder((currentDeck.slideOrder || []).filter((orderedSlideId) => orderedSlideId !== slideId)),
-      shapes: Object.fromEntries(Object.entries(currentDeck.shapes || {}).filter(([shapeSlideId]) => shapeSlideId !== slideId)),
-      slideStyles: Object.fromEntries(Object.entries(currentDeck.slideStyles || {}).filter(([styleSlideId]) => styleSlideId !== slideId)),
-      textBoxes: Object.fromEntries(Object.entries(currentDeck.textBoxes || {}).filter(([boxSlideId]) => boxSlideId !== slideId)),
-      textFieldStyles: Object.fromEntries(Object.entries(currentDeck.textFieldStyles || {}).filter(([styleSlideId]) => styleSlideId !== slideId)),
-      textOverrides: Object.fromEntries(Object.entries(currentDeck.textOverrides || {}).filter(([textSlideId]) => textSlideId !== slideId)),
-      textOverrideUpdatedAt: Object.fromEntries(
-        Object.entries(currentDeck.textOverrideUpdatedAt || {}).filter(([textSlideId]) => textSlideId !== slideId)
-      ),
-    }));
+    writeDeckForDate(state.dateValue, current => removePresentationSlides(current, new Set([slideId])));
     if (!getDeckForDate().infoSlides.some((slide) => slide.id === slideId)) {
       textEditing.discardDeletedRecord(`${state.dateValue}:${state.meetingType}:${slideId}`);
     }
@@ -4045,9 +4033,69 @@ export function createPresentationModeController(dependencies = {}) {
     deleteInfoSlide(currentSlide.infoSlide.id);
   }
 
+  function prepareSlideBatch(action, keys) {
+    const model = renderedModel;
+    const { dateValue, meetingType, slides, slideIndex } = model;
+    const current = () => state.isOpen && !state.presenting && state.dragSlideIndex === null
+      && dateValue === state.dateValue && meetingType === state.meetingType;
+    const changed = { error: "Slides have changed. Review your selection and try again." };
+    const ids = slides.filter(slide => !slide.readOnly && slide.infoSlide?.id && keys.has(slide.id)).map(slide => slide.id);
+    if (!current() || !ids.length || ids.length !== keys.size || !["duplicate", "delete"].includes(action)) return changed;
+    textEditing.leave();
+    const records = new Set(ids.map(id => `${dateValue}:${meetingType}:${id}`));
+    if (textEditing.hasPendingChanges() || textEditing.hasUnresolvedDrafts(records)) {
+      return { error: "Resolve unsaved text on the selected slides before continuing." };
+    }
+    const previous = getDeckForDate();
+    const order = slides.filter(slide => !slide.readOnly).map(slide => slide.id);
+    const inSync = deck => {
+      const resolved = getResolvedSlideOrderForDate(deck, dateValue);
+      return resolved.length === order.length && resolved.every((id, index) => id === order[index]);
+    };
+    if (!inSync(previous)) {
+      resetUndoHistory();
+      render();
+      return changed;
+    }
+
+    // Confirmation can stay open while another tab edits this meeting.
+    return { commit() {
+      if (!current() || textEditing.hasPendingChanges() || textEditing.hasUnresolvedDrafts(records)) return changed;
+      const deleting = action === "delete";
+      const finishHistory = deleting && textEditing.beforeHistory(dateValue, meetingType);
+      let result;
+      writeDeckForDate(dateValue, deck => {
+        if (!inSync(deck) || !decksMatch(previous, deck, dateValue, meetingType)) return deck;
+        result = deleting ? { deck: removePresentationSlides(deck, keys), copies: [] }
+          : duplicatePresentationSlides(deck, order, keys, dateValue);
+        return result?.deck || deck;
+      }, { recordHistory: false });
+      if (!result) {
+        resetUndoHistory();
+        render();
+        return changed;
+      }
+      if (!decksMatch(result.deck, getDeckForDate(), dateValue, meetingType)) {
+        return { error: "Could not save the slides. Please try again." };
+      }
+      pushUndoSnapshot(dateValue, previous, meetingType);
+      if (deleting) finishHistory();
+      const keep = slide => !deleting || !keys.has(slide.id);
+      const active = slides.slice(slideIndex).find(keep) || slides.slice(0, slideIndex).reverse().find(keep);
+      const index = buildModel().slides.findIndex(slide => slide.id === active?.id);
+      if (active === slides[slideIndex]) {
+        state.slideIndex = Math.max(0, index);
+        render();
+      } else goToSlide(index);
+      revealActiveSlide(root);
+      return { copies: result.copies };
+    } };
+  }
+
   // The finder lives in a modal outside the editor root. Resolve its rows against
   // the entire deck, even when a search shows only a few of the slides.
   const finderOrder = {
+    prepareBatch: prepareSlideBatch,
     begin(key) {
       if (!state.isOpen || state.presenting || state.dragSlideIndex !== null) return false;
       const index = renderedModel?.slides.findIndex(slide => slide.id === key && !slide.readOnly) ?? -1;

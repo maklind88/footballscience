@@ -2,7 +2,6 @@ import { coachLabel, statusTone } from "./idp-status-presentation.mjs";
 import { renderGameModelField } from "./game-model/action-renderer.mjs";
 import {
   idpDevelopmentCategories,
-  idpEvidenceTypes,
   idpFocusStatuses,
   idpGoalCadences,
   idpGoalMetricTypes,
@@ -15,7 +14,8 @@ import {
 } from "./idp-clip-bank-renderer.mjs";
 import { renderIdpPlayerBoardPage } from "./idp-player-board-renderer.mjs";
 import { activeFocusStatuses, activeProfileFocuses, focusLevel, focusLevels, selectIdpFocus } from "./domain/idp-focus-selection.mjs";
-import { renderFocusSelect, renderFocusLevelSelect, renderFormFocus } from "./idp-focus-controls.mjs";
+import { renderFocusSelect, renderFocusLevelSelect } from "./idp-focus-controls.mjs";
+import { renderObservationForm } from "./idp-observation-form.mjs";
 import { renderEmptyDevelopmentSlot } from "./idp-development-slot.mjs";
 import { formatGoalDate, formatGoalValue, renderCoachCheckins, renderGoalProgress } from "./idp-goal-progress.mjs";
 import { renderGoalLogging } from "./idp-goal-logging.mjs";
@@ -1030,36 +1030,12 @@ function renderFocusDialog(title, focus = null, detail = {}, initialLevel = "") 
   `;
 }
 
-function renderEvidenceForm(focus = null, evidence = null, detail = {}) {
-  const isEditing = Boolean(evidence?.id);
-  const activeFocusId = focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
-  const focusId = isEditing ? evidence.focusId : activeFocusId;
-  const needsFocus = !focusId && !isEditing;
-  return `
-    <form class="idp-action-form" ${isEditing ? "data-idp-update-evidence" : "data-idp-add-evidence"}>
-      ${isEditing ? `<input type="hidden" name="evidenceId" value="${escapeHtml(evidence.id)}">` : ""}
-      <div class="idp-form-dialog-body">
-        ${focusId ? renderFormFocus(detail, focusId, isEditing) : ""}
-        ${needsFocus ? `<p class="idp-form-note">Create a current focus before adding observations.</p>` : ""}
-        <label class="idp-observation-type">
-          <span>Observation type</span>
-          <select name="evidenceType">${optionList(idpEvidenceTypes, evidence?.evidenceType || "Coach Note")}</select>
-        </label>
-        <label class="idp-observation-note">
-          <span>Note</span>
-          <textarea name="note" rows="6" placeholder="What did the player do, and what happened next?">${escapeHtml(evidence?.note || "")}</textarea>
-        </label>
-      </div>
-      ${renderFormDialogFooter(isEditing ? "Save observation" : "Add observation", needsFocus)}
-    </form>
-  `;
-}
-
-function renderFormDialog({ title, playerName, form, className = "" }) {
+function renderFormDialog({ title, playerName, form, className = "", playerMark = "", focusHeading = true }) {
   return `<dialog class="idp-form-dialog ${className}" data-idp-form-dialog aria-labelledby="idp-form-dialog-title">
     <header class="idp-form-dialog-header">
+      ${playerMark}
       <div>
-        <h2 id="idp-form-dialog-title" tabindex="-1" autofocus>${escapeHtml(title)}</h2>
+        <h2 id="idp-form-dialog-title" tabindex="-1"${focusHeading ? " autofocus" : ""}>${escapeHtml(title)}</h2>
         <p>${escapeHtml(playerName || "Player")}</p>
       </div>
       <button type="button" class="idp-dialog-close" data-idp-close-action aria-label="Close">&times;</button>
@@ -1068,10 +1044,11 @@ function renderFormDialog({ title, playerName, form, className = "" }) {
   </dialog>`;
 }
 
-function renderFormDialogFooter(label, disabled = false) {
+function renderFormDialogFooter(label, disabled = false, hint = "") {
   return `<footer class="idp-form-dialog-footer">
     <p class="idp-form-dialog-error" data-idp-form-dialog-error role="alert" tabindex="-1" hidden></p>
     <div class="idp-form-dialog-actions">
+      ${hint}
       <button type="button" class="idp-secondary-action" data-idp-close-action>Cancel</button>
       <button type="submit"${disabled ? " disabled" : ""}>${escapeHtml(label)}</button>
     </div>
@@ -1273,11 +1250,13 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
     });
   }
   if (mode === "evidence" || mode === "edit-evidence") {
-    const observationForm = mode === "edit-evidence" && !editingEvidence
+    const missing = mode === "edit-evidence" && !editingEvidence;
+    const observationForm = missing
       ? `<div class="idp-form-dialog-body">Observation no longer available.</div>`
-      : renderEvidenceForm(focus, editingEvidence, state.playerDetail);
+      : renderObservationForm(focus, editingEvidence, state.playerDetail, renderFormDialogFooter);
     return renderFormDialog({
       title, playerName: profile.playerName, form: observationForm, className: "idp-observation-dialog",
+      playerMark: renderPlayerHeaderMark(profile), focusHeading: missing,
     });
   }
   if (mode === "review") {

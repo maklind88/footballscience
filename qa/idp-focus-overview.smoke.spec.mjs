@@ -126,6 +126,29 @@ test("supporting and personal shortcuts open only that card's goals, videos and 
   expect(writes).toEqual([]);
 });
 
+test("Editing an observation preserves the full multiline note and its type", async ({ page }) => {
+  const note = "Opened up early.\n\n" + "First touch into space. ".repeat(48) + "Final line.";
+  const original = { id: "e1", focusId: "support-focus", note, evidenceType: "Leadership Note" };
+  const { writes } = await mount(page, { evidence: [original] });
+  await page.route("**/api/idp", async (route) => {
+    const body = route.request().postDataJSON();
+    writes.push(body);
+    await route.fulfill({ json: { evidence: body.evidence } });
+  });
+  await page.getByRole("button", { name: "Edit observation", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit observation" });
+  const input = dialog.getByRole("textbox", { name: "Note", exact: true });
+  await expect(input).toHaveValue(note);
+  await expect(input).toHaveAttribute("maxlength", "1200");
+  await expect(dialog.locator("#idp-note-remaining")).toHaveText(`${1200 - note.length} characters left`);
+  await expect(dialog.locator(".idp-observation-more span")).toHaveText("Leadership Note");
+  await dialog.getByRole("button", { name: "Save observation" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toEqual([{ action: "update-evidence", evidence: {
+    id: "e1", playerId: "p1", note, evidenceType: "Leadership Note",
+  } }]);
+});
+
 test("Observations shows the list directly and adds a Coach Note through the Add dialog", async ({ page }) => {
   const { detail, writes } = await mount(page, { courageCoach: true });
   await expectFullWidthObservations(page);
@@ -149,8 +172,8 @@ test("Observations shows the list directly and adds a Coach Note through the Add
     await route.fulfill({ json: { evidence } });
   });
   await add.click();
-  await dialog.locator("[data-idp-form-focus] summary").click();
-  await dialog.locator("[name=focusId]").selectOption("personal-focus");
+  await dialog.getByRole("combobox", { name: "Change focus" }).selectOption("personal-focus");
+  await expect(dialog.locator(".idp-observation-level")).toHaveText("Personal focus");
   await dialog.locator("textarea[name=note]").fill("Organised the press early.");
   await dialog.getByRole("button", { name: "Add observation" }).click();
   await expect(dialog).toHaveCount(0);

@@ -27,6 +27,7 @@ export const idpClipBankStatuses = Object.freeze([
   "Hidden",
 ]);
 
+export const maxObservationNoteLength = 1200;
 export const idpEvidenceTypes = Object.freeze([
   "Video Clip",
   "Coach Note",

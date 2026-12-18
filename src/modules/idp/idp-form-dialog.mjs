@@ -1,5 +1,6 @@
 import { mountReviewForm } from "./idp-review.mjs";
 import { mountGoalLogging } from "./idp-goal-logging.mjs";
+import { mountObservationForm } from "./idp-observation-form.mjs";
 
 export function mountIdpFormDialog(root) {
   const dialog = root?.querySelector?.("[data-idp-form-dialog]");
@@ -27,6 +28,7 @@ export function mountIdpFormDialog(root) {
     });
   }
   mountReviewForm(dialog);
+  mountObservationForm(dialog);
   mountGoalLogging(dialog);
   dialog.showModal();
 }

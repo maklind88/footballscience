@@ -5,6 +5,7 @@ import {
   idpClipBankStatuses,
   idpDevelopmentCategories,
   idpEvidenceTypes,
+  maxObservationNoteLength,
   idpFocusStatuses,
   idpGoalCadences,
   idpGoalMetricTypes,
@@ -413,7 +414,8 @@ export function normalizeIdpEvidence(value = {}) {
     clipBankItemId: normalizeText(value.clipBankItemId || value.clip_bank_item_id, 160),
     sourceModule: normalizeText(value.sourceModule || value.source_module || "idp", 80),
     sourceId: normalizeText(value.sourceId || value.source_id, 160),
-    note: normalizeText(value.note, 800),
+    // Match the observation API so opening and resaving a note preserves the full text.
+    note: String(value.note ?? "").replace(/\r\n/g, "\n").trim().slice(0, maxObservationNoteLength),
     createdAt: normalizeText(value.createdAt || value.created_at, 80),
   };
 }

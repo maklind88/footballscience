@@ -12,7 +12,11 @@ async function railMetrics(sidebar) {
     const toggle = rail.querySelector("#sidebarToggle").getBoundingClientRect();
     const divider = rail.querySelector(".platform-sidebar-divider").getBoundingClientRect();
     const avatar = rail.querySelector("#coachAvatar").getBoundingClientRect();
+    const home = rail.querySelector("#workspaceList > [data-open-workspace=home]").getBoundingClientRect();
     return {
+      floating: bounds.left > 0 && bounds.top > 0 && bounds.bottom < window.innerHeight
+        && parseFloat(getComputedStyle(rail).borderRadius) > 0,
+      homeFirst: home.top >= bounds.top && home.top - bounds.top < home.height,
       railWidth: width(rail),
       iconWidth: Math.min(...items.map((item) => width(item.querySelector(".platform-nav-icon")))),
       labelsVisible: labels.every((label) => width(label) > 1),
@@ -20,9 +24,9 @@ async function railMetrics(sidebar) {
       itemsFit: items.map((item) => item.getBoundingClientRect())
         .every((rect) => rect.left >= bounds.left && rect.right <= bounds.right),
       moreAboveToggle: more.bottom <= toggle.top && toggle.top - more.bottom < more.height,
-      toggleAtDividerEnd: divider.height > 0 && toggle.bottom <= divider.top
+      toggleAtDividerCenter: divider.height > 0 && toggle.bottom <= divider.top
         && divider.top - toggle.bottom < 8 && divider.bottom <= avatar.top
-        && Math.abs(toggle.right - divider.right) <= 1,
+        && Math.abs(toggle.left + toggle.width / 2 - divider.left - divider.width / 2) <= 1,
     };
   });
 }
@@ -62,16 +66,19 @@ test("Desktop sidebar switches both ways with keyboard, larger icons and the sam
   const schedule = sidebar.getByRole("button", { name: "Schedule", exact: true });
   const account = sidebar.getByRole("button", { name: "Open profile menu" });
   const more = sidebar.getByLabel("More sections", { exact: true });
-  const wordmark = page.locator(".platform-masthead .platform-wordmark");
-  await expect(wordmark).toBeVisible();
-  await expect(wordmark).toContainText("Football Science");
+  const brand = page.locator("#hubShell .platform-wordmark, #hubSidebar .platform-brand, #hubSidebar img[src*='football-science-rail-mark']");
+  await expect(brand).toHaveCount(0);
+  await expect(toggle).toHaveAccessibleName("Expand sidebar");
+  await toggle.press("Enter");
+  await expect(toggle).toBeFocused();
   await expect(toggle).toHaveAccessibleName("Collapse sidebar");
   await expect(toggle).toHaveAttribute("aria-controls", "hubSidebar");
   await expect(schedule).toHaveAttribute("aria-current", "page");
   const expanded = await railMetrics(sidebar);
   expect(expanded.labelsVisible && expanded.itemsFit).toBe(true);
   expect(expanded.moreAboveToggle).toBe(true);
-  expect(expanded.toggleAtDividerEnd).toBe(true);
+  expect(expanded).toMatchObject({ floating: true, homeFirst: true, toggleAtDividerCenter: true });
+  await expect(brand).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("sidebar-expanded.png") });
 
   await toggle.press("Enter");
@@ -81,8 +88,7 @@ test("Desktop sidebar switches both ways with keyboard, larger icons and the sam
   const collapsed = await railMetrics(sidebar);
   expect(collapsed.labelsClipped && collapsed.itemsFit).toBe(true);
   expect(collapsed.moreAboveToggle).toBe(true);
-  await expect(wordmark).toBeVisible();
-  expect(collapsed.toggleAtDividerEnd).toBe(true);
+  expect(collapsed).toMatchObject({ floating: true, homeFirst: true, toggleAtDividerCenter: true });
   expect(collapsed.railWidth).toBeLessThan(expanded.railWidth - 60);
   expect(collapsed.iconWidth).toBeGreaterThan(expanded.iconWidth + 3);
   await page.screenshot({ path: testInfo.outputPath("sidebar-collapsed.png") });
@@ -113,7 +119,7 @@ test("Desktop sidebar switches both ways with keyboard, larger icons and the sam
   expect((await railMetrics(sidebar)).labelsVisible).toBe(true);
 });
 
-test("Sidebar is compact by default on narrow desktop and leaves the mobile tab bar unchanged", async ({ page }) => {
+test("Compact desktop rail switches to an inset horizontal bar on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 980, height: 570 });
   await page.goto("/?workspace=schedule");
   const sidebar = page.locator("#hubSidebar");
@@ -128,7 +134,11 @@ test("Sidebar is compact by default on narrow desktop and leaves the mobile tab 
   await expect(sidebar.locator(".platform-sidebar-divider")).toBeHidden();
   await expect(sidebar).toHaveCSS("position", "fixed");
   await expect(sidebar.locator("nav")).toHaveCSS("flex-direction", "row");
-  await expect(sidebar).toHaveCSS("width", "390px");
+  await expect(sidebar).toBeInViewport({ ratio: 1 });
+  const { x, y, width, height } = await sidebar.boundingBox();
+  expect(x).toBeGreaterThan(0);
+  expect(390 - x - width).toBeCloseTo(x, 0);
+  expect(844 - y - height).toBeCloseTo(x, 0);
   await sidebar.getByRole("button", { name: "Open profile menu" }).click();
   await expect(sidebar.locator("#profileMenu")).toBeVisible();
   await page.setViewportSize({ width: 980, height: 570 });

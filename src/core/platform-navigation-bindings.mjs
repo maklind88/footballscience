@@ -3,14 +3,13 @@ const sidebarModeStorageKey = "football-platform-sidebar-mode-v1";
 function bindSidebarMode({ hubShell, sidebarToggle }, win) {
   if (!hubShell || !sidebarToggle) return;
 
-  const wideScreen = win.matchMedia?.("(min-width: 1080px)");
   let preference;
   try {
     preference = win.localStorage.getItem(sidebarModeStorageKey);
   } catch {}
 
   function render() {
-    const expanded = preference === "expanded" || (preference !== "collapsed" && wideScreen?.matches);
+    const expanded = preference === "expanded";
     const label = expanded ? "Collapse sidebar" : "Expand sidebar";
     hubShell.dataset.sidebarMode = expanded ? "expanded" : "collapsed";
     sidebarToggle.setAttribute("aria-expanded", expanded ? "true" : "false");
@@ -25,7 +24,6 @@ function bindSidebarMode({ hubShell, sidebarToggle }, win) {
     } catch {}
     render();
   });
-  wideScreen?.addEventListener?.("change", render);
   render();
 }
 

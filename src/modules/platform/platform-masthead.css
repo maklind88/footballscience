@@ -1,57 +1,236 @@
-/* Keep navigation in the shell and let the workspace own its scroll area. */
+/* The active workspace owns the header. Leave room for a compact fallback
+   only while it loads, or when a workspace has no standard top card. */
 #hubShell {
-  --masthead-target: 2.625rem;
-  --masthead-height: calc(4rem + env(safe-area-inset-top, 0px));
-  grid-template-rows: var(--masthead-height) minmax(0, 1fr);
+  --masthead-target: 2.5rem;
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   height: 100dvh;
+  padding-block-start: env(safe-area-inset-top, 0px);
 }
 #hubShell > .platform-main,
 #hubShell .platform-content { min-height: 0; }
-
-.platform-masthead {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) min(30rem, 43%) minmax(0, 1fr);
-  align-items: center;
-  gap: .75rem;
-  padding: env(safe-area-inset-top, 0px) max(1.1rem, env(safe-area-inset-right)) 0 max(1.1rem, env(safe-area-inset-left));
-  background: var(--fs-panel-bg-strong);
-  border-bottom: 1px solid var(--fs-border);
-  color: var(--fs-text-strong);
-  z-index: 130;
+#hubShell:has(> .platform-masthead) {
+  grid-template-rows: auto minmax(0, 1fr);
 }
-.platform-wordmark,
-.platform-masthead-actions {
+#hubShell > .platform-masthead {
+  grid-column: -2 / -1;
   display: flex;
   align-items: center;
-  gap: .65rem;
+  gap: .625rem;
+  padding: .45rem 1rem;
 }
-.platform-wordmark img { flex: none; width: 2.625rem; height: 2.625rem; }
-.platform-wordmark strong {
-  color: inherit;
-  font-size: 1.06rem;
-  line-height: 1.12;
-  letter-spacing: -.03em;
-  font-weight: 720;
+#hubShell:has(> .platform-masthead) > .platform-main { grid-row: 2; }
+@media (min-width: 821px) {
+  #hubShell > #hubSidebar { grid-area: 1 / 1 / -1 / 2; }
 }
-.platform-masthead-actions { justify-self: end; gap: .45rem; }
+.platform-masthead {
+  display: contents;
+  color: var(--fs-text-strong);
+}
+.platform-masthead-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  order: 2;
+  gap: .125rem;
+}
 #platformChatDock {
   display: flex;
   align-items: center;
-  gap: .45rem;
   min-width: var(--masthead-target);
   height: var(--masthead-target);
 }
-#platformChatDock:not(:empty)::before {
-  content: "";
-  height: 1.4rem;
-  border-inline-start: 1px solid var(--fs-border);
-}
-@media (min-width: 641px) {
-  #platformChatDock { min-width: calc(var(--masthead-target) + .45rem + 1px); }
-}
 
+#hubShell .workspace-view .workspace-top-card:has(> .platform-masthead) {
+  display: flex;
+  flex-flow: row var(--workspace-top-card-wrap);
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--workspace-top-card-gap);
+  container-type: inline-size;
+}
+#hubShell .workspace-top-card:not(.scouting-hero):has(> .platform-masthead) {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  background: var(--fs-page-bg) !important;
+  border: 0 none transparent !important;
+  border-radius: 0;
+  padding: var(--workspace-top-card-padding);
+}
+#hubShell .workspace-top-card > .workspace-top-card__identity {
+  flex: 0 1 auto;
+  gap: var(--workspace-top-card-identity-gap);
+}
+#hubShell .workspace-view .workspace-top-card .workspace-top-card__title {
+  font-size: var(--workspace-top-card-title-size);
+}
+#hubShell .workspace-top-card .workspace-top-card__mark.has-logo {
+  border-color: transparent !important;
+}
+/* The dark theme also matches each workspace-top-card__* class as a card. */
+#hubShell .workspace-top-card :is(.workspace-top-card__identity, .workspace-top-card__copy, .workspace-top-card__title, .workspace-top-card__club),
+#hubShell .workspace-top-card .workspace-top-card__mark.has-logo,
+#hubShell .workspace-top-card .platform-masthead-actions,
+#hubShell .workspace-top-card .platform-home-hero-actions {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#hubShell .platform-masthead .coach-bell:not(:hover) {
+  border-color: transparent !important;
+  background: transparent !important;
+}
+#hubShell .workspace-top-card > .workspace-top-card__actions {
+  flex-shrink: 0;
+  margin-inline-start: 0;
+}
+#hubShell .platform-masthead .coach-search {
+  flex: 1 1 12rem;
+  width: auto;
+  max-width: 25rem;
+  margin-inline: auto;
+  border-radius: 2rem;
+  background: var(--fs-panel-bg-strong);
+  container-type: inline-size;
+  color: var(--fs-text-muted);
+}
+@container (max-width: 20.5rem) {
+  .coach-search .coach-search-hint { display: none; }
+}
+@container (max-width: 9rem) {
+  .coach-search kbd { display: none; }
+}
+/* Keep the search trigger in reach without competing with a second search
+   or a full week of date buttons. The existing keyboard shortcut still works. */
+#hubShell :is(.scouting-hero, .medical-hero, .session-planner-hero, .spr-header, .gp-command-header, .analysis-room-header, .transfer-room-hero) > .platform-masthead {
+  display: flex;
+  order: 2;
+  align-items: center;
+  flex: none;
+  gap: .125rem;
+}
+#hubShell :is(.scouting-hero, .medical-hero, .session-planner-hero, .spr-header, .gp-command-header, .analysis-room-header, .transfer-room-hero) > .workspace-top-card__identity {
+  flex-grow: 1;
+}
+#hubShell :is(.scouting-hero, .medical-hero, .session-planner-hero, .spr-header, .gp-command-header, .analysis-room-header, .transfer-room-hero) .platform-masthead .coach-search {
+  flex: 0 0 var(--masthead-target);
+  width: var(--masthead-target);
+  padding: 0;
+  justify-content: center;
+  cursor: pointer;
+}
+@container (max-width: 6rem) {
+  .coach-search > span { display: none; }
+}
+/* Reserve both sides of the centered search for the widest controls.
+   At smaller card widths let the search flex into the remaining space. */
+@container (min-width: 62rem) {
+  #hubShell :is(.platform-home-hero, .idp-header, .squad-command-bar) .coach-search {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(32%, 25rem);
+  }
+  #hubShell :is(.platform-home-hero, .idp-header, .squad-command-bar) > .workspace-top-card__identity {
+    flex-grow: 1;
+    max-width: 33%;
+  }
+  #hubShell :is(.platform-home-hero, .idp-header, .squad-command-bar) > .workspace-top-card__actions,
+  #hubShell .idp-header .platform-masthead-actions { margin-inline-start: auto; }
+}
+@container (min-width: 72rem) {
+  #hubShell .schedule-hero-card .coach-search {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(100% - 60rem, 25rem);
+  }
+  #hubShell .schedule-hero-card > .schedule-actions { margin-inline-start: auto; }
+}
+/* Scouting keeps its own player search. The global tools follow settings. */
+#hubShell #scoutingWorkspace .scouting-workbench .scouting-hero.workspace-top-card {
+  display: flex;
+  gap: var(--workspace-top-card-gap) .625rem !important;
+}
+#hubShell .scouting-hero .scouting-workbench-search-home {
+  flex: 0 1 25rem;
+  min-width: 0;
+}
+@media (max-width: 820px) {
+  #hubShell #scoutingWorkspace .scouting-workbench .scouting-hero.workspace-top-card {
+    flex-wrap: wrap;
+    height: auto;
+  }
+  #hubShell .scouting-hero .scouting-workbench-search-home {
+    order: 3;
+    flex: 1 1 calc(100% - 3.5rem);
+  }
+}
+#hubShell .workspace-top-card .platform-masthead-actions {
+  border-inline-start: 1px solid var(--fs-border);
+  padding-inline-start: .625rem;
+}
+@media (max-width: 1023px) {
+  #hubShell .workspace-view .workspace-top-card:has(> .platform-masthead) {
+    flex-wrap: wrap;
+  }
+  #hubShell .workspace-view .workspace-top-card > .platform-masthead {
+    display: flex;
+    align-items: center;
+    gap: .125rem;
+    flex: none;
+    margin-inline-start: auto;
+    order: 0;
+  }
+  #hubShell .workspace-view .workspace-top-card > .workspace-top-card__identity {
+    flex: 1 1 0;
+  }
+  #hubShell .workspace-view .platform-masthead .coach-search {
+    flex: none;
+    width: var(--masthead-target);
+    height: var(--masthead-target);
+    padding: 0;
+    justify-content: center;
+    cursor: pointer;
+  }
+  #hubShell .workspace-top-card > .workspace-top-card__actions {
+    order: 3;
+    flex: 0 1 auto;
+    max-width: 100%;
+    margin-inline-start: auto;
+  }
+  #hubShell .workspace-view .workspace-top-card > .workspace-top-card__actions:not(.platform-home-hero-actions):not(.squad-command-actions):not(.scouting-settings-menu) {
+    flex-basis: 100%;
+  }
+  #hubShell .workspace-top-card > :is(.schedule-actions, .spr-header-controls) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .5rem;
+  }
+  #hubShell .workspace-top-card .schedule-toolbar { flex: 1 1 13rem; }
+  #hubShell .workspace-top-card .platform-masthead-actions {
+    padding-inline: 0;
+    border: 0;
+  }
+  #hubShell .workspace-top-card:not(.scouting-hero):has(> .platform-masthead) { position: relative; }
+}
+@media (max-width: 540px) {
+  #hubShell .workspace-view .workspace-top-card__club { font-size: .75rem; }
+  #hubShell .workspace-top-card > .platform-home-hero-actions { flex-basis: 100%; }
+}
+@media (max-width: 370px) {
+  #hubShell .workspace-view .workspace-top-card:not(.platform-home-hero, .schedule-hero-card, .scouting-hero) > .workspace-top-card__identity {
+    flex-basis: 100%;
+  }
+  #hubShell .workspace-top-card > .schedule-actions { gap: .25rem; }
+  #hubShell .workspace-top-card .schedule-toolbar {
+    flex-basis: 11.5rem;
+    grid-template-columns: 2.75rem minmax(2.75rem, 1fr) 2.75rem 2.75rem;
+    gap: .125rem;
+  }
+}
 @media (min-width: 821px) {
   #hubSidebar {
     height: auto;
@@ -84,7 +263,6 @@
 }
 @media (max-width: 820px) {
   #hubShell {
-    --masthead-height: calc(3.625rem + env(safe-area-inset-top, 0px));
     --masthead-target: 2.75rem;
   }
   #hubSidebar {
@@ -104,19 +282,6 @@
   }
   #hubSidebar .platform-nav > [data-open-workspace="home"] { left: 0; }
   #hubSidebar .platform-nav-more { right: 0; margin-inline-start: auto; }
-  .platform-masthead {
-    padding-inline: max(.65rem, env(safe-area-inset-left)) max(.65rem, env(safe-area-inset-right));
-    gap: .5rem;
-  }
-  .platform-wordmark { gap: .38rem; }
-  .platform-wordmark strong { font-size: .9rem; }
-  .platform-wordmark img { width: 2.25rem; height: 2.25rem; }
-}
-@media (max-width: 640px) {
-  .platform-masthead { grid-template-columns: minmax(6.5rem, 1fr) minmax(0, 1.55fr) minmax(6.5rem, 1fr); }
-  .platform-wordmark strong { width: min-content; font-size: .8rem; }
-  .platform-masthead-actions { gap: 0; }
-  #platformChatDock:not(:empty)::before { display: none; }
 }
 /* Fit complete touch targets between the pinned Home and More buttons. */
 @media (max-width: 465px) {
@@ -140,14 +305,4 @@
 }
 @media (max-width: 359px) {
   #hubSidebar .platform-nav { --rail-slots: 5; }
-}
-@media (max-width: 400px) {
-  .platform-masthead {
-    grid-template-columns: 5.65rem minmax(0, 1fr) 5.65rem;
-    gap: .3rem;
-    padding-inline: .4rem;
-  }
-  .platform-wordmark { gap: .2rem; }
-  .platform-wordmark strong { font-size: .75rem; }
-  .platform-wordmark img { width: 2rem; height: 2rem; }
 }

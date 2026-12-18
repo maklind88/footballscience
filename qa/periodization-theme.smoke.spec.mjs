@@ -59,10 +59,11 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
       const matchTag = week.locator(".periodization-day-card.is-match .periodization-day-md");
       const off = week.locator(".periodization-day-card.is-off").first();
       await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
-      await expect(period).toHaveCSS("background-color", cssColor(dark ? [16, 17, 18] : [245, 245, 247]));
+      const pageColor = cssColor(dark ? [16, 17, 18] : [245, 245, 247]);
+      await expect(period).toHaveCSS("background-color", pageColor);
       for (const selector of [".periodization-hero-card", ".periodization-board", ".periodization-microcycle-card"]) {
         const panel = period.locator(selector).first();
-        await expect(panel).toHaveCSS("background-color", panelColor);
+        await expect(panel).toHaveCSS("background-color", selector === ".periodization-hero-card" ? pageColor : panelColor);
         await expect(panel).toHaveCSS("background-image", "none");
       }
       const weekGrid = week.locator(".periodization-week-grid");

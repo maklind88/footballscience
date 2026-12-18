@@ -203,6 +203,7 @@
     <link rel="stylesheet" href="src/modules/platform/sidebar-favorites.css">
     <link rel="stylesheet" href="src/modules/platform/coach-tools.css">
     <link rel="stylesheet" href="src/modules/platform/platform-masthead.css">
+    <link rel="stylesheet" href="src/modules/platform/floating-shortcuts.css">
     <link id=mc rel=stylesheet>
     <link id=mr rel=stylesheet>
     <link id=mo rel=stylesheet>
@@ -323,11 +324,7 @@
       </div>
     </section>
     <div id="hubShell" class="coach-platform" hidden>
-      <header class="platform-masthead">
-        <div class="platform-wordmark">
-          <img src="assets/football-science-rail-mark.svg" alt="" width="40" height="40" loading="eager" />
-          <strong>Football Science</strong>
-        </div>
+      <div class="platform-masthead">
         <button id="coachSearch" class="coach-search" type="button" aria-label="Search" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K" title="Search">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
           <span>Search<span class="coach-search-hint"> players, sessions, matches…</span></span><kbd></kbd>
@@ -338,7 +335,7 @@
           </button>
           <div id="platformChatDock"></div>
         </div>
-      </header>
+      </div>
       <aside id="hubSidebar" class="platform-sidebar">
         <nav id="workspaceList" class="platform-nav" aria-label="Platform sections"></nav>
         <div class="platform-sidebar-foot">

@@ -67,6 +67,7 @@ test("platform navigation keeps desktop labels and mobile workspace menus usable
   const moreTrigger = nav.locator('.platform-nav-more-trigger[aria-label="More sections"]');
   const more = nav.getByRole("menu", { name: "More platform sections" });
   const schedule = nav.getByRole("button", { name: "Schedule", exact: true });
+  await sidebar.getByRole("button", { name: "Expand sidebar" }).click();
   const hasReadableLabel = (button) => button.locator(".platform-nav-text").evaluate((text) => {
     const { width, height } = text.getBoundingClientRect();
     return width > 10 && height > 10 && getComputedStyle(text).clip === "auto";
@@ -105,6 +106,7 @@ test("platform navigation keeps desktop labels and mobile workspace menus usable
   await expect(nav.locator('.platform-nav-more-item[data-open-workspace="game-model"]')).toHaveAttribute("aria-current", "page");
 
   await page.setViewportSize({ width: 940, height: 764 });
+  await sidebar.getByRole("button", { name: "Collapse sidebar" }).click();
   await expect(schedule).toBeVisible();
   await expect.poll(() => hasReadableLabel(schedule)).toBe(false);
   await nav.getByRole("button", { name: "Sessions", exact: true }).hover();
@@ -113,8 +115,9 @@ test("platform navigation keeps desktop labels and mobile workspace menus usable
   await page.setViewportSize({ width: 390, height: 760 });
   await expect.poll(() => sidebar.evaluate((node) => {
     const bounds = node.getBoundingClientRect();
-    return Math.abs(bounds.bottom - window.innerHeight) <= 1
-      && bounds.left >= -1 && bounds.right <= window.innerWidth + 1;
+    const bottomGap = window.innerHeight - bounds.bottom;
+    return bottomGap > 0 && bottomGap <= 16
+      && bounds.left > 0 && Math.abs(bounds.left - (window.innerWidth - bounds.right)) <= 1;
   })).toBe(true);
   await expect.poll(() => hasReadableLabel(schedule)).toBe(false);
   await moreTrigger.click();

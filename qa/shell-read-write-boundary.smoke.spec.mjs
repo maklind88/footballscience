@@ -53,13 +53,13 @@ test(`shell boot, navigation and sidebar changes never save shared settings (cen
   await page.goForward();
   await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "schedule");
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await page.getByRole("button", { name: "Expand sidebar" }).click();
   await page.reload({ waitUntil: "domcontentloaded" }); await ready(page);
   await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "schedule");
-  await expect(page.locator("#hubShell")).toHaveAttribute("data-sidebar-mode", "collapsed");
+  await expect(page.locator("#hubShell")).toHaveAttribute("data-sidebar-mode", "expanded");
   await page.evaluate(() => window.footballScienceCentralState.hydrate({ fresh: true }));
   await drain(page);
-  await expect(page.locator("#hubShell")).toHaveAttribute("data-sidebar-mode", "collapsed");
+  await expect(page.locator("#hubShell")).toHaveAttribute("data-sidebar-mode", "expanded");
   expect(server.writes).toEqual([]);
   expect(server.value).toBe(original);
   expect(await page.evaluate(key => localStorage.getItem(key), hubKey)).toBe(localProjection);

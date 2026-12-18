@@ -624,7 +624,7 @@ for (const width of [1470, 820, 390, 320]) {
       await expect(page.locator(".platform-medical-view.is-active")).toHaveCSS(
         "background-color", dark ? cssColor(16, 17, 18) : cssColor(245, 245, 247)
       );
-      await expect(room.locator(".medical-hero")).toHaveCSS("background-color", panelColor(dark));
+      await expect(room.locator(".medical-hero")).toHaveCSS("background-color", dark ? cssColor(16, 17, 18) : cssColor(245, 245, 247));
       await expect(room.locator(".medical-roster-panel")).toHaveCSS("background-color", panelColor(dark));
       await expect(room.locator(".medical-position-group-head").first()).toHaveCSS(
         "background-color", dark ? cssColor(27, 29, 33) : cssColor(238, 241, 244)

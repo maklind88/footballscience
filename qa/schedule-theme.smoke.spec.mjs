@@ -120,7 +120,8 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
       const board = schedule.locator(".schedule-board-card");
       const panelColor = cssColor(dark ? [36, 39, 45] : [255, 255, 255]);
       await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
-      await expect(schedule).toHaveCSS("background-color", cssColor(dark ? [16, 17, 18] : [245, 245, 247]));
+      const pageColor = cssColor(dark ? [16, 17, 18] : [245, 245, 247]);
+      await expect(schedule).toHaveCSS("background-color", pageColor);
       await expect(title).toBeVisible();
       await expect(title).toHaveCSS("color", cssColor(dark ? [255, 255, 255] : [17, 24, 39]));
       await expect(teamName).toHaveText("North Carolina Courage");
@@ -134,10 +135,9 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
       await expect(nextMonth).toHaveAttribute("id", "scheduleNextMonthButton");
       await expect(today).toHaveAttribute("id", "scheduleTodayButton");
       await expectFlat(hero);
-      for (const selector of [".schedule-hero-card", ".schedule-board-card", ".schedule-planner-month"]) {
-        const panel = schedule.locator(selector).first();
-        await expect(panel).toHaveCSS("background-color",
-          selector === ".schedule-planner-month" ? "rgba(0, 0, 0, 0)" : panelColor);
+      const month = schedule.locator(".schedule-planner-month").first();
+      for (const [panel, background] of [[hero, pageColor], [board, panelColor], [month, "rgba(0, 0, 0, 0)"]]) {
+        await expect(panel).toHaveCSS("background-color", background);
         await expect(panel).toHaveCSS("background-image", "none");
       }
 

@@ -1009,7 +1009,7 @@ for (const width of [1440, 1024, 390, 320]) {
       const add = view.getByRole("button", { name: "Add player", exact: true });
       const panel = cssRgb(dark ? [36, 39, 45] : [255, 255, 255]);
       const focus = cssRgb(dark ? [120, 181, 255] : [0, 102, 204]);
-      await expect(topline).toHaveCSS("background-color", panel);
+      await expect(topline).toHaveCSS("background-color", cssRgb(dark ? [16, 17, 18] : [245, 245, 247]));
       await expectContrast(heading, ".squad-command-bar");
       await expectContrast(search, null, "::placeholder");
       const searchIcon = view.locator(".squad-search-icon");

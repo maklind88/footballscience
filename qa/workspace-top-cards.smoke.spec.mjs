@@ -45,8 +45,26 @@ async function measureHeader(page) {
       && box.top >= bounds.top - 1 && box.bottom <= bounds.bottom + 1;
     const identity = card.querySelector(".workspace-top-card__identity");
     const identityBox = identity.getBoundingClientRect();
+    // A narrow heading can paint beyond its box. Check the visible text as well as its container.
+    const clubBoxes = [...identity.querySelectorAll("h1, .workspace-top-card__mark, .workspace-top-card__club")]
+      .flatMap(element => {
+        const box = element.getBoundingClientRect();
+        if (element.matches(".workspace-top-card__mark") || getComputedStyle(element).overflowX !== "visible") return [box];
+        const text = document.createRange();
+        text.selectNodeContents(element);
+        return [box, ...text.getClientRects()];
+      });
     const actions = card.querySelector(":scope > .workspace-top-card__actions");
     const actionsBox = actions?.getBoundingClientRect();
+    const tools = ["#coachSearch", "#homeNotifications", "#platformChatDock"].map(selector => card.querySelector(selector));
+    if (!tools.every(Boolean)) return null;
+    const toolBoxes = tools.map(tool => tool.getBoundingClientRect());
+    // With an icon-only search, the whole tools group follows the module actions.
+    const toolsStart = card.querySelector(".platform-masthead");
+    const rightBoundary = (getComputedStyle(toolsStart).display === "contents"
+      ? toolsStart.querySelector(".platform-masthead-actions") : toolsStart).getBoundingClientRect().left;
+    const separated = (a, b) => a.right <= b.left + 1 || b.right <= a.left + 1
+      || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
     const weekNavigation = card.querySelector(".medical-header-dates, .session-date-controls");
     const weekButton = weekNavigation?.querySelector("button");
     const weekButtonStyle = weekButton && getComputedStyle(weekButton);
@@ -81,18 +99,21 @@ async function measureHeader(page) {
           radius: weekButtonStyle.borderRadius,
         },
       } : null,
-      identityInside: [identity, ...identity.querySelectorAll("h1, .workspace-top-card__mark, .workspace-top-card__club")]
-        .every((element) => contains(element.getBoundingClientRect())),
+      identityInside: contains(identityBox) && clubBoxes.every(contains),
       controlsInside: visibleControls.every((control) => contains(control.bounds)),
+      toolsInside: toolBoxes.every(contains),
+      toolsClear: toolBoxes.every((box, index) =>
+        clubBoxes.every(club => separated(box, club)) && toolBoxes.slice(index + 1).every(other => separated(box, other))
+        && visibleControls.every(control => separated(box, control.bounds))),
       offCenterControls: visibleControls.filter((control) => Math.abs(centerY(control.bounds) - centerY(bounds)) > 1)
         .map((control) => ({ label: control.label, offset: centerY(control.bounds) - centerY(bounds) })),
       identityCenter: centerY(identityBox) - centerY(bounds),
       actions: actionsBox?.width > 0 && actionsBox.height > 0 ? {
         inside: contains(actionsBox),
         separated: identityBox.right <= actionsBox.left + 1,
-        rightInset: bounds.right - actionsBox.right,
+        rightInset: rightBoundary - actionsBox.right,
         rightmostControlInset: visibleControls.length
-          ? bounds.right - Math.max(...visibleControls.map((control) => control.bounds.right))
+          ? rightBoundary - Math.max(...visibleControls.map((control) => control.bounds.right))
           : null,
         center: centerY(actionsBox) - centerY(bounds),
       } : null,
@@ -170,20 +191,25 @@ for (const [mode, width] of [["light", 1418], ["dark", 1024], ["dark", 390]]) {
         const scouting = id === "scouting";
         if (scouting) {
           await expect(header).toHaveClass(/scouting-hero/);
-          await expect(header).toHaveCSS("border-width", "0px");
           await expect(header).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
           await expect(header).toHaveCSS("padding", "4px 0px");
           await expect(header).toHaveCSS("min-height", "66px");
+        } else {
+          await expect(header).toHaveCSS("background-color", mode === "dark" ? "rgb(16, 17, 18)" : "rgb(245, 245, 247)");
         }
-        await expect(header).toHaveCSS("border-radius", scouting ? "0px" : "8px");
+        await expect(header).toHaveCSS("border-width", "0px");
+        await expect(header).toHaveCSS("border-radius", "0px");
         await expect(header).toHaveCSS("box-shadow", "none");
-        const titleSize = scouting ? (width > 660 ? 24 : 21) : (width > 540 ? 32 : 26.4);
+        const titleSize = scouting ? (width > 660 ? 24 : 21) : (width > 540 ? 26 : 22);
         await expect(heading).toHaveCSS("font-size", `${titleSize}px`);
         if (controlSelector) {
           const controlScope = id === "admin" ? view : header;
           await expect(controlScope.locator(controlSelector).first()).toBeVisible();
         }
-        await expect.poll(() => measureHeader(page)).toMatchObject({ identityInside: true, controlsInside: true });
+        await expect(header.locator(":scope > .platform-masthead")).toHaveCount(1);
+        await expect.poll(() => measureHeader(page)).toMatchObject({
+          identityInside: true, controlsInside: true, toolsInside: true, toolsClear: true,
+        });
         if (id === "session-planner") sessionHeader = await measureHeader(page);
         if (id === "analysis-room") {
           const expectAligned = async () => {
@@ -248,7 +274,7 @@ for (const [mode, width] of [["light", 1418], ["dark", 1024], ["dark", 390]]) {
         if (controlSelector && id !== "admin") expect(geometry.actions).not.toBeNull();
         if (geometry.actions) {
           expect(geometry.actions).toMatchObject({ inside: true, separated: true });
-          const expectedInset = scouting ? 0 : medical.actions.rightInset;
+          const expectedInset = medical.actions.rightInset;
           expect(Math.abs(geometry.actions.rightInset - expectedInset)).toBeLessThanOrEqual(1);
           expect(Math.abs(geometry.actions.center - medical.actions.center)).toBeLessThanOrEqual(1);
           if (id === "gameplan") {

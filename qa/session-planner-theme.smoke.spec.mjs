@@ -385,7 +385,7 @@ for (const viewport of [
     const mark = club.locator(".session-planner-club-mark.workspace-top-card__mark");
     const crest = mark.locator("img");
     await expect(crest).toHaveAttribute("src", logoUrl);
-    await expect(mark).toHaveCSS("width", viewport.width > 540 ? "64px" : "48px");
+    await expect(mark).toHaveCSS("width", viewport.width > 540 ? "56px" : "44px");
     await expect.poll(() => crest.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
 
     for (const mode of ["light", "dark"]) {
@@ -395,7 +395,7 @@ for (const viewport of [
       await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
       if (await theme.isVisible()) await profile.click();
 
-      await expect(root.locator(".session-planner-hero")).toHaveCSS("background-color", dark ? color(36, 39, 45) : color(255, 255, 255));
+      await expect(club).toHaveCSS("background-color", dark ? color(16, 17, 18) : color(245, 245, 247));
       await expect(root.locator(`[data-session-date="${date}"]`)).toHaveClass(/is-active/);
       await expectDateHeaderFits(root, 7);
       const selectedBackground = dark ? color(38, 62, 91) : color(234, 244, 255);

@@ -79,7 +79,7 @@ test("platform navigation bindings preserve shell navigation behavior", () => {
   expect(calls).toContain("set:home");
 });
 
-test("sidebar follows the viewport until the browser has an explicit choice", () => {
+test("sidebar starts compact at every width and restores an explicit choice", () => {
   const wideScreen = Object.assign(new FakeElement(), { matches: false });
   const ui = { hubShell: new FakeElement(), sidebarToggle: new FakeElement() };
   const data = new Map();
@@ -92,13 +92,16 @@ test("sidebar follows the viewport until the browser has an explicit choice", ()
   expect(ui.sidebarToggle.attributes.get("aria-label")).toBe("Expand sidebar");
   wideScreen.matches = true;
   wideScreen.dispatch("change");
-  expect(ui.hubShell.dataset.sidebarMode).toBe("expanded");
+  expect(ui.hubShell.dataset.sidebarMode).toBe("collapsed");
   expect(data.size).toBe(0);
 
   ui.sidebarToggle.dispatch("click");
-  expect(ui.sidebarToggle.attributes.get("aria-expanded")).toBe("false");
-  expect(data.get("football-platform-sidebar-mode-v1")).toBe("collapsed");
+  expect(ui.sidebarToggle.attributes.get("aria-expanded")).toBe("true");
+  expect(data.get("football-platform-sidebar-mode-v1")).toBe("expanded");
   const newShell = new FakeElement();
   bindPlatformNavigationInteractions({ ui: { ...ui, hubShell: newShell }, win });
+  expect(newShell.dataset.sidebarMode).toBe("expanded");
+  ui.sidebarToggle.dispatch("click");
   expect(newShell.dataset.sidebarMode).toBe("collapsed");
+  expect(data.get("football-platform-sidebar-mode-v1")).toBe("collapsed");
 });

@@ -121,7 +121,7 @@ async function collectThemeRows(page, rootSelector, auditName) {
             color: style.color,
             backgroundColor: style.backgroundColor,
             effectiveBackgroundColor: effectiveBackground(element),
-            isPrimaryAction: element.matches("button[type='submit'], .primary, .is-primary, .primary-button"),
+            isPrimaryAction: element.matches("button[type='submit'], .primary, .is-primary, .primary-button, #workspaceList > .is-active, .platform-nav-more-trigger.is-active"),
             isSurface: element.matches(
               [
                 ".platform-sidebar",
@@ -210,7 +210,7 @@ test("dark mode foundation keeps all major workspaces visually consistent and re
 });
 
 for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 }]) {
-  test(`blue shell and Home stay in sync at ${viewport.width}px`, async ({ page }) => {
+  test(`floating shortcuts and Home stay in sync at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.clock.setFixedTime(new Date("2026-08-24T16:00:00Z"));
     await page.emulateMedia({ colorScheme: "light" });
@@ -236,6 +236,7 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
     const home = page.locator(".platform-home-view.is-active");
     const birthday = home.locator(".dashboard-birthday-spotlight.is-today");
     const railBlue = [21, 34, 53];
+    const railLight = [239, 246, 255];
     const indicator = [120, 181, 255];
 
     await profile.click();
@@ -245,7 +246,10 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
     ]) {
       await select.selectOption(mode);
       await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
-      await expectColor(sidebar, "background-color", railBlue);
+      await expectColor(sidebar, "background-color", panel);
+      const activeHome = sidebar.locator('[data-open-workspace="home"][aria-current="page"]');
+      await expectColor(activeHome, "background-color", mode === "dark" ? railLight : railBlue);
+      await expectColor(activeHome, "color", mode === "dark" ? railBlue : railLight);
       await expectColor(sidebar.locator("#profileMenu"), "background-color", panel);
       await select.focus();
       await page.keyboard.press("Shift+Tab");
@@ -256,12 +260,14 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
 
       const isDark = mode === "dark";
       await expectColor(home, "background-color", isDark ? [16, 17, 18] : [245, 245, 247]);
+      await expectColor(home.locator(".platform-home-hero"), "background-color", isDark ? [16, 17, 18] : [245, 245, 247]);
+      await expect(home.locator(".platform-home-hero")).toHaveCSS("box-shadow", "none");
       await expectColor(page.locator(".platform-content"), "background-color", isDark ? [16, 17, 18] : [245, 245, 247]);
       await expect(home.locator(".dashboard-presentation-card .dashboard-card-kicker").first()).toHaveCSS(
         "background-color", /^rgba\(0, 0, 0, 0\)$/
       );
       for (const selector of [
-        ".platform-home-hero", ".dashboard-presentation-card", ".dashboard-birthday-card",
+        ".dashboard-presentation-card", ".dashboard-birthday-card",
         ".dashboard-upcoming-lineup-card", ".dashboard-schedule-month-card", ".leaderboard-home-summary",
       ]) {
         const card = home.locator(selector).first();
@@ -325,7 +331,8 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
 
     await schedule.click();
     await expect(schedule).toHaveAttribute("aria-current", "page");
-    await expectColor(schedule, "background-color", [38, 62, 91]);
-    await expectColor(schedule, "background-color", indicator, "::before");
+    await expectColor(schedule, "background-color", railLight);
+    await expectColor(schedule, "color", railBlue);
+    expect(await schedule.evaluate(el => getComputedStyle(el, "::before").content)).toBe("none");
   });
 }

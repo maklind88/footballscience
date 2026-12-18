@@ -58,6 +58,39 @@ export function renderWorkspaceTopCardIdentity({ title = "", identity } = {}) {
   </div>`;
 }
 
+// Keep the original controls (and chat dock) when a module replaces its header.
+// Only watch the active workspace. A missing card uses the shell's compact row.
+export function dockWorkspaceTools(hub) {
+  const tools = hub.querySelector(".platform-masthead");
+  if (!tools) return;
+  let active;
+  const mount = () => {
+    const card = active?.querySelector(".workspace-top-card");
+    const identity = card?.querySelector(":scope > .workspace-top-card__identity");
+    if (identity) {
+      if (tools.parentElement !== card) identity.after(tools);
+    } else if (tools.parentElement !== hub) {
+      hub.prepend(tools);
+    }
+  };
+  const changes = new MutationObserver(() => {
+    if (!tools.isConnected || tools.parentElement === hub) mount();
+  });
+  const sync = () => {
+    const view = hub.querySelector(".workspace-view.is-active");
+    if (view !== active) {
+      changes.disconnect();
+      active = view;
+      if (active) changes.observe(active, { childList: true, subtree: true });
+    }
+    mount();
+  };
+  const shell = new MutationObserver(sync);
+  shell.observe(hub.ownerDocument.body, { attributes: true, attributeFilter: ["data-active-workspace"] });
+  shell.observe(hub, { attributes: true, attributeFilter: ["hidden"] });
+  sync();
+}
+
 // The static workspace shells are reused when the account or active team changes.
 export function refreshStaticWorkspaceTopCards(documentRef) {
   const headers = documentRef.querySelectorAll("[data-workspace-club-identity]");

@@ -593,8 +593,8 @@ test("Workspace hub ignores stale shared navigation without rewriting settings o
 
   // Sidebar mode, like the current workspace, must not rewrite shared settings.
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.getByRole("button", { name: "Collapse sidebar" }).click();
-  await expect(page.locator("#hubShell")).toHaveAttribute("data-sidebar-mode", "collapsed");
+  await page.getByRole("button", { name: "Expand sidebar" }).click();
+  await expect(page.locator("#hubShell")).toHaveAttribute("data-sidebar-mode", "expanded");
   expect(await page.evaluate(key => localStorage.getItem(key), workspaceHubKey)).toBe(original);
 });
 
@@ -853,7 +853,7 @@ async function expectDockedChatLauncher(page) {
   await expect(launcher).toHaveAttribute("aria-expanded", "false");
   expect(await launcher.evaluate((el) => {
     const rect = el.getBoundingClientRect();
-    const header = el.closest(".platform-masthead").getBoundingClientRect();
+    const header = el.closest(".workspace-top-card").getBoundingClientRect();
     const bell = document.getElementById("homeNotifications").getBoundingClientRect();
     return rect.top >= header.top && rect.bottom <= header.bottom && rect.left >= bell.right
       && header.right - rect.right < rect.width && Math.abs(rect.top + rect.height / 2 - bell.top - bell.height / 2) <= 1;
@@ -8803,8 +8803,8 @@ test("Team crest uploads the active club logo and Squad Room displays it", async
   await expect(uploadedLogo).toHaveAttribute("src", teamLogoSrc);
   await expect(squadCrest.locator('input[type="file"]')).toHaveCount(0);
   await expect.poll(() => uploadedLogo.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
-  await expect(squadCrest).toHaveCSS("width", "64px");
-  await expect(squadCrest).toHaveCSS("height", "64px");
+  await expect(squadCrest).toHaveCSS("width", "56px");
+  await expect(squadCrest).toHaveCSS("height", "56px");
 });
 
 test("Squad add creates a Medical roster slot and Session Planner placement", async ({ page }) => {

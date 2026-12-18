@@ -82,7 +82,7 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
       const club = room.locator(".workspace-top-card__club");
       await expect(title).toBeVisible();
       await expect(club).toBeVisible();
-      await expect(room.locator(".analysis-room-header")).toHaveCSS("background-color", panelColor);
+      await expect(room.locator(".analysis-room-header")).toHaveCSS("background-color", cssColor(dark ? [16, 17, 18] : [245, 245, 247]));
       await expect(tabs).toHaveCSS("border-top-width", "0px");
       expect(await tabs.evaluate((bar) => Array.from(bar.querySelectorAll("button")).every((tab) => {
         const label = tab.querySelector("span:last-child");
@@ -141,7 +141,7 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
           await expectContrast(search, "::placeholder");
           await expect(room.getByRole("button", { name: "Advanced analysis", exact: true })).toHaveCount(0);
           await search.fill("High Press");
-          await expectContrast(room.getByRole("button", { name: "Search", exact: true }));
+          await expectContrast(panel.getByRole("button", { name: "Search", exact: true }));
           await search.clear();
         }
         if (name === "FS Player") {
@@ -180,14 +180,15 @@ test("Analysis uses the Session Planner header proportions and the same full cre
   async function measure(header, subtitle, title, expectedLogo, screenshot) {
     await expect(header.getByRole("heading", { name: title, level: 1 })).toBeVisible();
     await expect(header.locator(subtitle)).toHaveText(clubName);
-    await expect(header.locator("img")).toHaveAttribute("src", expectedLogo);
-    await expect.poll(() => header.locator("img").evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    const crest = header.locator("[data-workspace-club-mark] img");
+    await expect(crest).toHaveAttribute("src", expectedLogo);
+    await expect.poll(() => crest.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
     await header.screenshot({ path: testInfo.outputPath(screenshot), animations: "disabled" });
     return header.evaluate((el, subtitle) => {
       const title = getComputedStyle(el.querySelector("h1"));
       const club = getComputedStyle(el.querySelector(subtitle));
-      const image = getComputedStyle(el.querySelector("img"));
-      const mark = el.querySelector("img").parentElement;
+      const mark = el.querySelector("[data-workspace-club-mark]");
+      const image = getComputedStyle(mark.querySelector("img"));
       const panel = getComputedStyle(el);
       return {
         titleSize: title.fontSize, titleWeight: title.fontWeight, titleHeight: title.lineHeight,

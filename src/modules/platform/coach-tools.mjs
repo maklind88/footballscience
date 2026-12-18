@@ -1,4 +1,5 @@
 import { getCoachResults, getHomeReminders } from "./coach-search.mjs";
+import { dockWorkspaceTools } from "./workspace-top-card.mjs";
 
 const symbols = {
   meeting: "M3 3h18v13H3zM12 16v5M7 21h10M7 8h10M7 11h6",
@@ -17,6 +18,7 @@ export function bindCoachTools(options) {
   const bell = doc.getElementById("homeNotifications");
   const hub = doc.getElementById("hubShell");
   if (!search || !bell || !hub) return;
+  dockWorkspaceTools(hub);
   const launcher = () => doc.querySelector("#dashboardChatWidgetRoot .dashboard-chat-launcher[data-dashboard-chat-widget-toggle]");
   const api = {
     ...options,

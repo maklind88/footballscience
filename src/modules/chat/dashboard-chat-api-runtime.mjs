@@ -12,7 +12,6 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
     canFallbackDashboardChatApiResult = () => false,
     canPinDashboardChatMessage = () => false,
     fetchDashboardChatApi = async () => ({ ok: false, status: 0, reason: "fetchDashboardChatApi missing" }),
-    formatDashboardTime = () => "",
     getCurrentPlatformUser = () => null,
     getDashboardApiFilters = () => ({
       action: "all",
@@ -31,28 +30,7 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
     setDashboardHydratedThreadIds = () => {},
     getDashboardChatCurrentViewState = () => ({ isOpen: false, selectedThreadId: dashboardChatTeamThreadId }),
     getDashboardChatThreadTypeForApi = () => "team",
-    getDashboardMentionUserIds = () => [],
-    getDashboardMessageIdentity = () => [],
-    getDashboardMessageById = () => null,
-    getDashboardMentionedThreads = () => [],
-    getDashboardMentionUsers = () => [],
-    getDashboardMessageReadReceipts = () => [],
     getDashboardMessageCreatedAtMs = () => 0,
-    getDashboardMentionUserIdsForText = () => [],
-    getDashboardMessageSearchQuery = () => "",
-    getDashboardAttachmentDraft = () => null,
-    getDashboardChatComposerAttachmentDraft = () => null,
-    getDashboardChatThreadSettings = () => ({
-      merge: () => ({}),
-      write: () => {},
-    }),
-    getDashboardChatThreadSummary = () => [],
-    getDashboardMessageDraft = () => "",
-    getDashboardChatHydrationBuffer = () => ({
-      markThreadMessageCount: () => {},
-    }),
-    getDashboardChatMessageSearchActiveIndex = () => 0,
-    getDashboardChatAttachmentRenderer = () => ({}),
     getDashboardChatApiThreadSummarySyncLastRequestedAt = () => 0,
     setDashboardChatApiThreadSummarySyncLastRequestedAt = () => {},
     getDashboardChatApiThreadSummarySyncTimer = () => 0,
@@ -65,7 +43,6 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
     setDashboardChatRealtimeChannel = () => {},
     getDashboardChatRealtimeStatus = () => "idle",
     setDashboardChatRealtimeStatus = () => {},
-    getDashboardChatRealtimeLastEventAt = () => 0,
     setDashboardChatRealtimeLastEventAt = () => {},
     getDashboardChatRealtimeRecoveryTimer = () => 0,
     setDashboardChatRealtimeRecoveryTimer = () => {},
@@ -73,27 +50,13 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
     setDashboardChatApiStatus = () => {},
     getDashboardChatModerationState = () => ({ loading: false, audits: [], failedUploads: [], retentionPolicy: null, health: null, filters: dashboardChatModerationDefaultFilters, error: "" }),
     setDashboardChatModerationState = () => {},
-    getDashboardChatRuntimeState = () => ({
-      threads: getDashboardApiThreads(),
-      scope: getDashboardApiScope(),
-      pagination: getDashboardApiPagination(),
-    }),
-    setDashboardChatRuntimeState = () => {},
-    getDashboardMentionIds = () => [],
-    getDashboardChatApiThreadsById = () => null,
     getDashboardMessages = () => [],
     setDashboardMessages = () => {},
-    getDashboardChatHydratedThreads = () => new Set(),
-    setDashboardChatHydratedThreads = () => {},
     getDashboardAttachmentStorageRef = () => null,
     getPlatformAuthStore = () => null,
     getCurrentAuthStore = () => null,
     getIsCurrentPlatformUserAdmin = () => false,
     getPlatformUsers = () => [],
-    getDashboardMessage = () => null,
-    getDashboardMessageBySearch = () => null,
-    getDashboardMessageByReply = () => null,
-    removeDashboardMessage = () => {},
     syncDashboardChatWidgetNotificationCursor = () => {},
     renderDashboardChatWidget = () => {},
     platformNavigationController = {},
@@ -102,13 +65,8 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
     normalizeDashboardApiMessage = (message = {}, thread = null) => message,
     logDashboardChatApiFailure = () => {},
     dashboardChatSubmittedComposerDrafts = new Map(),
-    getDashboardMessageReactions = () => ({}),
-    getDashboardChatThreadLabel = () => "",
-    getDashboardChatThreadParticipants = () => [],
-    getDashboardMentionTokenIds = () => [],
     getCurrentPlatformUserFromRuntime = getCurrentPlatformUser,
     getDashboardChatMessageSearchQuery = () => "",
-    getDashboardChatPriority = () => "normal",
     dashboardChatReactionOptions = [],
     documentRef = typeof document !== "undefined" ? document : null,
     win = typeof globalThis !== "undefined" ? globalThis : {},
@@ -250,11 +208,6 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
 
   function setRealtimeStatus(nextStatus) {
     setDashboardChatRealtimeStatus(String(nextStatus || "idle"));
-  }
-
-  function getRealtimeLastEventAt() {
-    const value = Number(getDashboardChatRealtimeLastEventAt?.() || 0);
-    return Number.isFinite(value) ? value : 0;
   }
 
   function setRealtimeLastEventAt(value = 0) {

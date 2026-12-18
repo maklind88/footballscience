@@ -386,7 +386,7 @@ export function createDashboardChatApiUiActions(dependencies = {}) {
       text: cleanText,
       replyToId: message.replyToId || "",
       priority: message.priority || "normal",
-      mentionedUserIds: Array.isArray(message.mentionedUserIds) ? message.mentionedUserIds : getMentionUserIds(cleanText, getUsers(), currentUser.id),
+      mentionedUserIds: Array.isArray(message.mentionedUserIds) ? message.mentionedUserIds : getMentionUserIds(cleanText, getUsers(), currentUser.id, normalizedThreadId),
       attachmentIds: getAttachmentIds(message),
     });
     if (result.ok || canFallbackApiResult(result)) {

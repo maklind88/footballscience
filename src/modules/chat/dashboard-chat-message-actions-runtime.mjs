@@ -74,7 +74,7 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
       text: cleanText,
       userId: currentUser.id,
       readBy: [currentUser.id],
-      mentionedUserIds: getDashboardMentionUserIds(cleanText, getPlatformUsers(), currentUser.id),
+      mentionedUserIds: getDashboardMentionUserIds(cleanText, getPlatformUsers(), currentUser.id, normalizedThreadId),
       replyToId: replyDraft?.threadId === normalizedThreadId ? replyDraft.messageId : "",
       priority: getDashboardChatPriorityDraft(),
       author: currentUser,
@@ -150,7 +150,7 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
       text: cleanText,
       replyToId,
       priority,
-      mentionedUserIds: getDashboardMentionUserIds(cleanText, getPlatformUsers(), currentUser.id),
+      mentionedUserIds: getDashboardMentionUserIds(cleanText, getPlatformUsers(), currentUser.id, normalizedThreadId),
       attachmentIds,
     });
 
@@ -406,11 +406,13 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
       if (message.id !== messageId) {
         return message;
       }
+      const pinned = options.pinned ?? !message.pinnedAt;
       changed = true;
+      if (Boolean(message.pinnedAt) === pinned) return message;
       return normalizeDashboardMessage({
         ...message,
-        pinnedAt: message.pinnedAt ? "" : currentTime,
-        pinnedBy: message.pinnedAt ? "" : currentUserId,
+        pinnedAt: pinned ? message.pinnedAt || currentTime : "",
+        pinnedBy: pinned ? message.pinnedBy || currentUserId : "",
       });
     });
     if (changed) {
@@ -425,13 +427,11 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
     if (!message || !canPinDashboardChatMessage()) {
       return Promise.resolve(false);
     }
+    // Applying the API response may already have updated the message.
+    const pinned = !message.pinnedAt;
     return commitDashboardChatApiAction(
-      {
-        action: "setMessagePinned",
-        messageId: normalizedMessageId,
-        pinned: !message.pinnedAt,
-      },
-      (apiResult) => toggleDashboardMessagePin(normalizedMessageId, { skipCentralSync: Boolean(apiResult?.ok) })
+      { action: "setMessagePinned", messageId: normalizedMessageId, pinned },
+      (apiResult) => toggleDashboardMessagePin(normalizedMessageId, { pinned, skipCentralSync: Boolean(apiResult?.ok) })
     );
   }
 
@@ -449,11 +449,9 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
       changed = true;
       const reactions = normalizeDashboardReactions(message.reactions);
       const currentSet = new Set(reactions[normalizedReactionKey] || []);
-      if (currentSet.has(currentUser.id)) {
-        currentSet.delete(currentUser.id);
-      } else {
-        currentSet.add(currentUser.id);
-      }
+      const active = options.active ?? !currentSet.has(currentUser.id);
+      if (active) currentSet.add(currentUser.id);
+      else currentSet.delete(currentUser.id);
       reactions[normalizedReactionKey] = Array.from(currentSet);
       return normalizeDashboardMessage({
         ...message,
@@ -484,6 +482,7 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
       },
       (apiResult) =>
         toggleDashboardMessageReaction(normalizedMessageId, normalizedReactionKey, {
+          active: action === "addReaction",
           skipCentralSync: Boolean(apiResult?.ok),
         })
     );

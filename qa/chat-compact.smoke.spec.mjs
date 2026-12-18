@@ -42,7 +42,13 @@ async function openChat(page) {
     if (request.method() === "POST") {
       const data = request.headers()["content-type"]?.startsWith("multipart/")
         ? { action: "uploadAttachmentObject" } : request.postDataJSON();
-      if (["createAttachmentIntent", "uploadAttachmentObject", "sendMessage"].includes(data.action)) writes.push(data);
+      if (["createAttachmentIntent", "uploadAttachmentObject", "sendMessage", "setMessagePinned"].includes(data.action)) writes.push(data);
+      if (data.action === "setMessagePinned") {
+        const target = threads.find(t => t.lastMessage.id === data.messageId);
+        target.lastMessage.pinnedAt = data.pinned ? new Date().toISOString() : "";
+        target.lastMessage.pinned = data.pinned;
+        return route.fulfill({ json: { ok: true, message: target.lastMessage } });
+      }
       const attachment = { id: "mock-board", metadata: { fileName: "Tactical-board.png", mimeType: "image/png" } };
       return route.fulfill({ json: { ok: true, attachment } });
     }
@@ -154,4 +160,20 @@ test("switching threads while uploading a board cannot send it to the new thread
   await page.locator(`[data-dashboard-chat-thread="${directId}"]`).first().click();
   await expect(page.locator(preview)).toContainText("To Peer Synthetic");
   expect(writes.some(write => write.action === "sendMessage")).toBe(false);
+});
+
+test("an authorized user can pin and unpin the same message from the chat menu", async ({ page }) => {
+  const { writes } = await openChat(page);
+  const menu = page.locator(".dashboard-chat-message-menu").filter({
+    has: page.locator('[data-dashboard-toggle-pin-message="msg-1"]'),
+  });
+  for (const pinned of [true, false]) {
+    const action = menu.locator("[data-dashboard-toggle-pin-message]");
+    await expect(action).toContainText(pinned ? "Pin" : "Unpin");
+    await menu.locator("summary").first().click();
+    await action.click();
+    await expect(action).toContainText(pinned ? "Unpin" : "Pin");
+    await expect.poll(() => writes.at(-1)).toMatchObject({ action: "setMessagePinned", messageId: "msg-1", pinned });
+  }
+  expect(writes).toHaveLength(2);
 });

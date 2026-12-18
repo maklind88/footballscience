@@ -44,7 +44,7 @@ import {
   dashboardPresentationStorageKey,
   mergeDashboardPresentationStatePreservingLocalEdits,
 } from "./src/modules/presentation-mode/index.mjs";
-import { formatMonthYearLabel, formatScheduleBlockSummary as formatScheduleBlockSummaryFromModule, formatScheduleMonthName, getScheduleDayWarnings as getScheduleDayWarningsFromModule, getScheduleMainEvent as getScheduleMainEventFromModule, isScheduleSessionEvent as isScheduleSessionEventFromModule } from "./src/modules/schedule/schedule-selectors.mjs";
+import { formatMonthYearLabel, formatScheduleMonthName, getScheduleDayWarnings as getScheduleDayWarningsFromModule, getScheduleMainEvent as getScheduleMainEventFromModule } from "./src/modules/schedule/schedule-selectors.mjs";
 import { createScheduleHomeMonthRenderer } from "./src/modules/schedule/schedule-home-month-renderer.mjs";
 import {
   cloneScheduleState,
@@ -288,7 +288,6 @@ const {
   normalizePlatformRole,
   platformDefaultRoles,
   platformManagementRoleSet,
-  platformStaffRoleSet,
   setProfileMenuOpen,
   syncAccountMenu,
   syncPlatformUserFromAuth,
@@ -431,21 +430,16 @@ let syncDashboardChatWidgetNotificationCursor = () => {};
 const dashboardChatApiRuntimeBindings = {
   dashboardChatSubmittedComposerDrafts: new Map(),
 };
-const getDashboardChatThreadMessages = (...args) => dashboardChatThreadRuntimeBindings.getDashboardChatThreadMessages(...args);
 const getDashboardChatThreadData = (...args) => dashboardChatThreadRuntimeBindings.getDashboardChatThreadData(...args);
 const getDashboardChatThreadList = (...args) => dashboardChatThreadRuntimeBindings.getDashboardChatThreadList(...args);
 const getDashboardChatUnreadCountForCurrentUser = (...args) =>
   dashboardChatThreadRuntimeBindings.getDashboardChatUnreadCountForCurrentUser(...args);
-const readDashboardNotificationSeenMap = (...args) => dashboardChatThreadRuntimeBindings.readDashboardNotificationSeenMap(...args);
-const writeDashboardNotificationSeenMap = (...args) => dashboardChatThreadRuntimeBindings.writeDashboardNotificationSeenMap(...args);
-const getDashboardNotificationSeenAt = (...args) => dashboardChatThreadRuntimeBindings.getDashboardNotificationSeenAt(...args);
 const hasDashboardHomeNotifications = (...args) => dashboardChatThreadRuntimeBindings.hasDashboardHomeNotifications(...args);
 const markDashboardHomeSeenForCurrentUser = (...args) =>
   dashboardChatThreadRuntimeBindings.markDashboardHomeSeenForCurrentUser(...args);
 const getDashboardUserLabel = (...args) => dashboardChatThreadRuntimeBindings.getDashboardUserLabel(...args);
 const getDashboardMessageById = (...args) => dashboardChatThreadRuntimeBindings.getDashboardMessageById(...args);
 const getDashboardMessageAuthorName = (...args) => dashboardChatThreadRuntimeBindings.getDashboardMessageAuthorName(...args);
-const getDashboardMessagePreview = (...args) => dashboardChatMessageRenderRuntimeBindings.getDashboardMessagePreview(...args);
 const renderDashboardReplyReference = (...args) => dashboardChatMessageRenderRuntimeBindings.renderDashboardReplyReference(...args);
 const getDashboardPinnedMessagesForThread = (...args) => dashboardChatMessageRenderRuntimeBindings.getDashboardPinnedMessagesForThread(...args);
 const renderDashboardPinnedMessages = (...args) => dashboardChatMessageRenderRuntimeBindings.renderDashboardPinnedMessages(...args);
@@ -557,15 +551,10 @@ const {
 dataSafetyRuntimeStatus,
 centralStateWriteSuppressionKeys,
 getDataSafetyNow,
-isDataSafetyInternalStorageKey,
 isDataSafetyProtectedStorageKey,
 rawDataSafetyGetItem,
 rawDataSafetySetItem,
-rawDataSafetyRemoveItem,
 readDataSafetyManifest,
-mutateDataSafetyManifest,
-hashDataSafetyString,
-getDataSafetyStorageLabel,
 recordDataSafetyWrite,
 saveDataSafetySnapshot,
 queueDataSafetySnapshot,
@@ -577,18 +566,14 @@ openDataSafetyDatabase,
 flushQueuedDataSafetySnapshot,
 installFootballDataSafety,
 getCentralStateBridge,
-getCentralStateMetadataForKey,
-getCentralStateRevisionForKey,
 canWriteCentralBackedCache,
 createCentralBackedStorageError,
 queueCentralStateStatus,
 hasPendingCentralStateWrites,
 retryCentral,
 applyCentralSyncedStateValue,
-getCentralSyncResultValue,
 getCentralSyncResultRevision,
 retryCentralStateWriteAfterConflict,
-registerSessionPlannerCentralSyncConflict,
 queueCentralStateWrite,
 flushCentralStateWrites,
 clearCentralStateWriteTimer,
@@ -768,7 +753,6 @@ refreshSurfaces: refreshDashboardSurfaces,
 removeTask: removeDashboardTask,
 renderCards: renderDashboardCards,
 scheduleLoginPopups: scheduleDashboardLoginPopups,
-showTutorialModal: showDashboardTutorialModal,
 updateTask: updateDashboardTask,
 writeAppearanceState: writePlatformAppearanceState,
 } = dashboardRuntimeController;
@@ -984,26 +968,17 @@ const {
 comparePlayerProfiles,
 formatPlayerProfileChangeTime,
 formatPlayerProfileChangeValue,
-getDefaultPlayerProfileAttributeRatings,
-getDefaultPlayerProfileCareerPhase,
-getDefaultPlayerProfileIdp,
 getDefaultPlayerProfileRole,
-getDefaultPlayerProfileSquadStatus,
-getNestedPlayerProfileValue,
 getPlayerProfileAgeCacheKey,
 getPlayerProfileAgeLookupSignature,
-getPlayerProfileAgeValue,
 getPlayerProfileBirthDateValue,
 getPlayerProfileChangeDiffs,
 getPlayerProfileDisplayAgeValue,
 getPlayerProfileDisplayBirthDateValue,
-getPlayerProfileDuplicateCandidates,
 getPlayerProfileOption,
 getPlayerProfileRoleGroupForRole,
-getPlayerProfileRoleSortIndex,
 getPlayerProfileRosterLabel,
 getPlayerProfileRosterTypeOption,
-getPlayerProfileSquadSortGroup,
 getPlayerProfileSyncIdentityKeys,
 getPlayerProfileTemporaryWindowLabel,
 getUpcomingPlayerProfileBirthdays,
@@ -1012,22 +987,15 @@ isPlayerProfileTemporaryActiveOnDate,
 isTemporaryPlayerProfile,
 normalizePlayerProfile,
 normalizePlayerProfileAgeCacheEntry,
-normalizePlayerProfileAgeLookupText,
 normalizePlayerProfileAgeValue,
-normalizePlayerProfileAttributeRatings,
 normalizePlayerProfileBirthDate,
 normalizePlayerProfileChangeLog,
 normalizePlayerProfileChangeLogEntry,
-normalizePlayerProfileFutureData,
-normalizePlayerProfileIdp,
-normalizePlayerProfileMedicalSummary,
 normalizePlayerProfileName,
-normalizePlayerProfileNumber,
 normalizePlayerProfileRemovedIds,
 normalizePlayerProfileRole,
 normalizePlayerProfileRoleList,
 normalizePlayerProfileRosterType,
-normalizePlayerProfileRosterTypeKey,
 normalizePlayerProfileTab,
 normalizePlayerProfileTemporaryDate,
 playerProfileCountsInSquad,
@@ -1036,30 +1004,17 @@ validatePlayerProfileFormValues,
 getPlayerProfileFormValues,
 playerProfileRosterUiSelectors,
 getPlayerProfilesRosterSummary,
-getPlayerProfileDateDiffDays,
-getPlayerProfileDateValueFromTimestamp,
 getPlayerProfileIdpFollowUpLabel,
-getPlayerProfileIdpMissingFocusLabel,
-getPlayerProfileIdpReviewLabel,
 getPlayerProfileRoleFitScore,
-getPlayerRoleDnaAttributeBreakdown,
-getPlayerRoleDnaAttributeFit,
-getPlayerRoleDnaBaseFit,
 getPlayerRoleDnaBestMatches,
 getPlayerRoleDnaDefinition,
 getPlayerRoleDnaReasons,
 getPlayerRoleDnaScore,
-getSquadMatrixAvailabilityAdjustment,
 getSquadMatrixCompatibleRoles,
-getSquadMatrixRoleGroup,
-getSquadMatrixSideAdjustment,
 getSquadPlayerDataQualityFlags,
-getSquadStatusRank,
 buildSquadDataQualityReport,
 buildSquadSessionPlannerContracts,
 buildSquadDataFoundationPayload,
-getSquadFoundationFileStamp,
-downloadSquadFoundationTextFile,
 exportSquadDataFoundationJson,
 exportSquadSessionPlannerCsv,
 createSessionPlannerPlayerProfileContract,
@@ -1159,7 +1114,6 @@ isSimulatorIntroActive,
 launchGameSimulatorFromIntro,
 pauseSimulatorForWorkspaceSwitch,
 queueGameSimulatorControllersLoad,
-queueGameSimulatorRuntimeLoad,
 readSavedSequenceLibrary,
 render,
 resetGameSimulatorIntro,
@@ -1168,8 +1122,6 @@ startSimulatorAnimationLoop,
 stopSimulatorAnimationLoop,
 syncGameSimulatorIntroState,
 syncGameSimulatorSavedSequencesFromStorage,
-syncPitchFullscreenButton,
-togglePitchFullscreen,
 updatePitchFullscreenHudLayout,
 } = createGameSimulatorLazyRuntimeBridge({
 canEditGameSimulatorWorkspace,
@@ -1213,7 +1165,6 @@ let sessionPlannerState = null;
 let sessionPlannerExerciseLibrary = null;
 let sessionPlannerExerciseLibraryFolders = null;
 let workspaceDataRuntimeService = null;
-let dashboardChatThreadId = "team";
 let dashboardChatWidgetRuntimeFunctions = {
   renderDashboardChatWidget: () => {},
   syncDashboardChatWidgetNotificationCursor: () => {},
@@ -1261,7 +1212,6 @@ let dashboardChatNotificationTarget = null;
 let dashboardChatReplyDraft = null;
 let dashboardChatPriorityDraft = "normal";
 let dashboardChatConfirmAction = null;
-let dashboardChatApiReadReceiptSyncSignatures = new Set();
 let dashboardChatApiSyncTimer = 0;
 let dashboardChatApiRealtimeChannel = null;
 let dashboardChatApiRealtimeSignature = "";
@@ -1537,10 +1487,6 @@ const setDashboardChatGroupCreatorOpen = (next = false, { render = true, forceRe
     renderDashboardChatWidget();
   }
 };
-const setDashboardChatCreatorMode = (next = "group") => {
-  dashboardChatCreatorMode = next === "dm" ? "dm" : "group";
-};
-
 function filterDashboardChatGroupCreateUsers(form) {
   if (!form) {
     return;
@@ -1709,52 +1655,22 @@ updateSelectedSessionPlannerBlockField,
 win,
 });
 const {
-addSessionPlannerPlayerBoardItemToAutoTeam,
-appendSessionPlannerLibraryVersion,
-assignSessionPlannerPlayerBoardAutoFormationTeams,
-assignSessionPlannerPlayerBoardAutoTeams,
-assignSessionPlannerPlayerBoardFormationSlots,
 buildSessionPlannerLibraryExerciseFromBlock,
-buildSessionPlannerSelectionAssistant,
-cancelSessionPlannerExerciseLibraryFolderEdit,
-cancelSessionPlannerLibraryExerciseEdit,
 cleanSessionPlannerPlayerBoardFormationInput,
-clearSessionPlannerLibraryFilter,
-clearSessionPlannerMultiSelectValue,
 cloneSessionPlannerLibraryExercise,
 cloneSessionPlannerTacticalElement,
-cloneSessionPlannerTacticalFrame,
-compareSessionPlannerLibraryExercises,
 configureRuntimeAccessors: configureSessionPlannerAppRuntimeAccessors,
 createSessionPlannerBlock,
-createSessionPlannerDefaultExerciseLibraryFolders,
-createSessionPlannerExerciseLibraryBackupEnvelope,
-createSessionPlannerExerciseLibraryFoldersBackupEnvelope,
-createSessionPlannerInitialBlockFieldMeta,
 createSessionPlannerLibraryExercise,
-createSessionPlannerLibraryFolder,
-createSessionPlannerLibraryVersionSnapshot,
 createSessionPlannerLineElement,
-createSessionPlannerPlayerBoardAutoAssignmentsFromTeams,
-createSessionPlannerPlayerBoardAutoTeamFormationSlots,
-createSessionPlannerPlayerBoardAutoTeams,
-createSessionPlannerPlayerBoardAutoTeamSlotPlan,
-createSessionPlannerPlayerBoardExtraTeamSlots,
-createSessionPlannerPlayerBoardFormationSlots,
 createSessionPlannerReviewNoteFromBlock,
 createSessionPlannerReviewNoteId,
 createSessionPlannerStableId,
-duplicateSessionPlannerLibraryExercise,
 exerciseLibraryActions,
 exerciseLibraryReviewHelpers,
 exerciseLibraryRuntimeFacade,
-exerciseMatchesSessionPlannerLibraryFilterValue,
-exerciseMatchesSessionPlannerLibraryFolder,
-findSessionPlannerExerciseLibraryInSnapshots,
 formatMedicalDateLabel,
-formatSessionPlannerLibraryTags,
 formatSessionPlannerMultiValue,
-formatSessionPlannerPlayerWarningNames,
 getDefaultTacticalColor,
 getDefaultTacticalLineStyle,
 getFilteredSessionPlannerExerciseLibrary,
@@ -1763,110 +1679,27 @@ getSessionPlannerActiveExerciseLibrary,
 getSessionPlannerExerciseLibrary,
 getSessionPlannerExerciseLibraryFolders,
 getSessionPlannerExerciseReviewNotes,
-getSessionPlannerExerciseReviewNotesForBlock,
-getSessionPlannerLibraryArchiveCounts,
 getSessionPlannerLibraryEditExercise,
-getSessionPlannerLibraryExerciseById,
-getSessionPlannerLibraryExerciseEditFields,
-getSessionPlannerLibraryExercisesByArchiveState,
 getSessionPlannerLibraryFilterValues,
-getSessionPlannerLibraryFolderById,
-getSessionPlannerLibraryFolderCount,
-getSessionPlannerLibraryFolderExerciseIdSet,
-getSessionPlannerLibraryFolderName,
 getSessionPlannerLibraryNow,
-getSessionPlannerLibraryOptionValues,
 getSessionPlannerLibraryUserId,
-getSessionPlannerLibraryViewExercise,
-getSessionPlannerMultiSelectFieldConfig,
 getSessionPlannerMultiSelectOpenField,
-getSessionPlannerMultiValueSummary,
-getSessionPlannerPlayerBoardAutoTeamCell,
-getSessionPlannerPlayerBoardAutoTeamGrid,
-getSessionPlannerPlayerBoardCareerPhasePriority,
-getSessionPlannerPlayerBoardCareerScore,
-getSessionPlannerPlayerBoardColorStyle,
-getSessionPlannerPlayerBoardCustomColor,
-getSessionPlannerPlayerBoardDataObject,
-getSessionPlannerPlayerBoardDefaultGridPosition,
-getSessionPlannerPlayerBoardDefaultPosition,
-getSessionPlannerPlayerBoardDirectRoleFitScore,
-getSessionPlannerPlayerBoardExplicitRoles,
-getSessionPlannerPlayerBoardFormationLineRole,
-getSessionPlannerPlayerBoardFormationLineY,
-getSessionPlannerPlayerBoardFormationSide,
-getSessionPlannerPlayerBoardFormationSideOrder,
-getSessionPlannerPlayerBoardFormationSlotX,
-getSessionPlannerPlayerBoardImportanceScore,
-getSessionPlannerPlayerBoardInitialLabelMap,
-getSessionPlannerPlayerBoardItemPriorityScore,
-getSessionPlannerPlayerBoardLabelCandidates,
-getSessionPlannerPlayerBoardMinutesScore,
-getSessionPlannerPlayerBoardNumericPriorityValue,
-getSessionPlannerPlayerBoardPlayerRoleProfile,
-getSessionPlannerPlayerBoardPositionGroup,
-getSessionPlannerPlayerBoardPriorityScore,
-getSessionPlannerPlayerBoardRelationLookupValue,
-getSessionPlannerPlayerBoardRelationPairs,
-getSessionPlannerPlayerBoardRelationScore,
-getSessionPlannerPlayerBoardRoleGroupForRole,
-getSessionPlannerPlayerBoardRoleOrder,
-getSessionPlannerPlayerBoardRolePriorityKeys,
-getSessionPlannerPlayerBoardRolePriorityValue,
-getSessionPlannerPlayerBoardSideForRole,
-getSessionPlannerPlayerBoardSourceBlocks,
-getSessionPlannerPlayerBoardSourceLabel,
-getSessionPlannerPlayerBoardSquadStatusPriority,
-getSessionPlannerPlayerBoardStoredRelationScore,
-getSessionPlannerPlayerBoardTextColor,
-getSessionPlannerPlayerBoardTone,
-getSessionPlannerTacticalCurveControlPoint,
-getSessionPlannerTacticalDefaultCurveControlPoint,
-getSessionPlannerTacticalPitchDimensionsForBlock,
-getSessionPlannerTacticalPitchModeOption,
 getSessionPlannerTacticalPlayerBadgeFromKeyboardEvent,
-getSessionPlannerTacticalRenderStrokeWidth,
-getSessionPlannerVisibleLibraryFolders,
-getSessionPlannerArchivedLibraryFolders,
 getTacticalStrokeDasharray,
-getUniqueSessionPlannerLibraryFolderName,
 hasSessionPlannerLibraryExerciseEditChanges,
-hasSessionPlannerPlayerBoardTeamData,
-isSessionPlannerLibraryExerciseArchived,
-isSessionPlannerLibraryFolderArchived,
 isSessionPlannerTacticalGoalType,
 isSessionPlannerTacticalPlayerType,
-mapSessionPlannerPlayerBoardSlotToAutoTeamCell,
 normalizeMedicalOperationsTab,
 normalizeMedicalPlayerModalTab,
 normalizeSessionPlannerBlockFieldMeta,
-normalizeSessionPlannerExerciseLibraryFolders,
-normalizeSessionPlannerExerciseLibraryList,
-normalizeSessionPlannerExerciseReviewNote,
-normalizeSessionPlannerExerciseReviewNotes,
-normalizeSessionPlannerLibraryFilterValues,
-normalizeSessionPlannerLibraryFolderExerciseIds,
-normalizeSessionPlannerLibraryFolderVisibility,
-normalizeSessionPlannerLibrarySortMode,
-normalizeSessionPlannerLibraryTags,
 normalizeSessionPlannerLibraryTitle,
-normalizeSessionPlannerLibraryVersions,
 normalizeSessionPlannerMultiValue,
 normalizeSessionPlannerPlayerBoardAutoMode,
-normalizeSessionPlannerPlayerBoardColors,
 normalizeSessionPlannerPlayerBoardColorsFromModule,
-normalizeSessionPlannerPlayerBoardCustomPeople,
 normalizeSessionPlannerPlayerBoardCustomPeopleFromModule,
 normalizeSessionPlannerPlayerBoardFormationValue,
-normalizeSessionPlannerPlayerBoardPositions,
 normalizeSessionPlannerPlayerBoardPositionsFromModule,
-normalizeSessionPlannerPlayerBoardProfileKey,
-normalizeSessionPlannerPlayerBoardRoleGroupKey,
-normalizeSessionPlannerPlayerBoardSquadStatusKey,
 normalizeSessionPlannerPlayerBoardTeamCount,
-normalizeSessionPlannerTacticalActiveFrameId,
-normalizeSessionPlannerTacticalFrameLabel,
-normalizeSessionPlannerTacticalFrames,
 normalizeSessionPlannerTacticalPitchMode,
 normalizeSessionPlannerTacticalPlayerBadge,
 normalizeSessionPlannerTimestamp,
@@ -1874,27 +1707,14 @@ normalizeTacticalColor,
 normalizeTacticalLineStyle,
 normalizeTacticalLineWidth,
 normalizeTacticalRotation,
-parseSessionPlannerExerciseLibraryFoldersPayload,
-parseSessionPlannerExerciseLibraryPayload,
-parseSessionPlannerPlayerBoardFormation,
 parseSessionPlannerTimestampMs,
-pickSessionPlannerPlayerBoardAutoTeamSlotItem,
-pickSessionPlannerPlayerBoardBalancedTeamIndex,
-queueSessionPlannerExerciseLibrarySnapshotRecovery,
 readSessionPlannerExerciseLibrary,
 readSessionPlannerExerciseLibraryFolders,
-readSessionPlannerExerciseLibraryFoldersFromStorage,
-readSessionPlannerExerciseLibraryFromStorage,
-removeSessionPlannerExerciseFromLibraryFolder,
 renderMedicalMetric,
 renderMedicalPlayerAvatar,
 renderMedicalSquadAvailabilityBadge,
 renderMedicalTemporaryPlayerBadge,
 renderSessionPlannerLibraryResults,
-restoreSessionPlannerExerciseLibraryFolder,
-saveSessionPlannerLibraryExerciseEditAsCopy,
-scoreSessionPlannerPlayerBoardAutoTeamSlotCandidate,
-scoreSessionPlannerPlayerBoardFormationFit,
 selectSessionPlannerLibraryFolder,
 sessionPlannerBlockHelpers,
 sessionPlannerLocalUiState,
@@ -1910,21 +1730,8 @@ sessionPlannerSessionFactory,
 sessionPlannerTacticalHelpers,
 sessionPlannerVisualRenderer,
 sessionPlannerWorkspaceRenderer,
-setSessionPlannerLibraryFilterValues,
 setSessionPlannerMultiSelectOpenField,
-shouldSessionPlannerPlayerBoardAutoUseGoalkeeperSlots,
-startSessionPlannerExerciseLibraryFolderEdit,
-startSessionPlannerLibraryExerciseEdit,
-startSessionPlannerLibraryExerciseView,
-toggleSessionPlannerLibraryFilterOpen,
 toggleSessionPlannerLibraryFilterValue,
-toggleSessionPlannerMultiSelectValue,
-updateSessionPlannerLibraryArchiveView,
-updateSessionPlannerLibraryExerciseFromEdit,
-updateSessionPlannerLibraryFilter,
-updateSessionPlannerLibrarySearch,
-updateSessionPlannerLibrarySortMode,
-updateSessionPlannerExerciseLibraryFolderFromForm,
 writeSessionPlannerExerciseLibrary,
 writeSessionPlannerExerciseLibraryFoldersToStorage,
 writeSessionPlannerExerciseLibraryToStorage
@@ -1932,14 +1739,9 @@ writeSessionPlannerExerciseLibraryToStorage
 const {
 doPlayerProfileScoutingNamesMatch,
 findPlayerProfileNwslScoutingRecord,
-getPlayerProfileScoutingMetric,
-getPlayerProfileScoutingMetricIndex,
 getPlayerProfileScoutingMetricValue,
-getPlayerProfileScoutingMinutes,
-getPlayerProfileScoutingNameParts,
 getPlayerProfileScoutingPercentile,
 getPlayerProfileScoutingPositionGroup,
-isPlayerProfileNwslScoutingRecord,
 normalizePlayerProfileScoutingText,
 getPlayerProfileScoutingDatabase,
 queuePlayerProfileScoutingDatabaseLoad,
@@ -1993,12 +1795,8 @@ const resolvePlayerWorkActorLabel = (actorId, fallback = "Football Science") => 
   return cleanActorId.includes("@") ? cleanActorId : fallback;
 };
 const {
-adminAccessRenderer,
-adminReadinessRenderer,
 adminStructureRenderer,
-adminUserRenderer,
 adminWorkspaceRenderer,
-passwordRevealInputRenderer,
 profileWorkspaceRenderer,
 staffWorkspaceRenderer,
 squadProfileSelectedRenderer,
@@ -2249,25 +2047,17 @@ const { medicalRuntimeService } = medicalRuntimeServiceComposition;
 configureMedicalRuntimeAccessors(() => medicalRuntimeService);
 const {
   medicalAvailabilitySelectors,
-  medicalCommandRenderer,
   medicalCommandSelectors,
   medicalOperationsRenderer,
   medicalOperationsSelectors,
   medicalOptionSelectors,
-  medicalPlanFormRenderer,
   medicalPlanSelectors,
   medicalPlayerModalRenderer,
-  medicalProfileSummaryRenderer,
   medicalProfileSummarySelectors,
-  medicalRecommendationRenderer,
   medicalRosterRenderer,
   medicalRosterSelectors,
-  parseMedicalRosterCsvLine,
-  parseMedicalRosterLine,
-  parseMedicalRosterLineParts,
   parseMedicalRosterText,
   renderMedicalActualParticipationOptions,
-  renderMedicalBulkUpdatePanel,
   renderMedicalDurationUnitOptions,
   renderMedicalGateOptions,
   renderMedicalParticipationOptions,
@@ -2432,6 +2222,7 @@ let normalizeDashboardApiMessage = (message = {}, thread = null) => ({ ...messag
 const resolveDashboardChatApiMessageForDomain = (...args) => normalizeDashboardApiMessage(...args);
 let mergeDashboardChatApiMessages = () => [];
 const dashboardChatDomainRuntime = createDashboardChatDomainRuntime({
+  isPlatformStaffUser,
   getCurrentPlatformUser,
   getPlatformUsers: () => getPlatformUsers(),
   getDashboardChatApiScope: () => dashboardChatApiScope,
@@ -2461,28 +2252,20 @@ const {
   getDashboardChatTeamName,
   getDashboardChatTeamChatTitle,
   formatDashboardChatThreadLabel,
-  normalizeDashboardUserIdentityValue,
   isSameDashboardUser,
   isGenericDashboardChatThreadTitle,
   getDashboardChatThreadParticipants,
   getDashboardChatThreadLabel,
-  getDashboardChatActiveToastThreadId,
   readDashboardChatWidgetState: runtimeReadDashboardChatWidgetState,
   writeDashboardChatWidgetState: runtimeWriteDashboardChatWidgetState,
   readDashboardChatWidgetNotificationState: runtimeReadDashboardChatWidgetNotificationState,
   writeDashboardChatWidgetNotificationState: runtimeWriteDashboardChatWidgetNotificationState,
   readDashboardChatWidgetNotificationCursor: runtimeReadDashboardChatWidgetNotificationCursor,
   writeDashboardChatWidgetNotificationCursor: runtimeWriteDashboardChatWidgetNotificationCursor,
-  getDashboardChatLatestNotificationMessageForThread: runtimeGetDashboardChatLatestNotificationMessageForThread,
   markDashboardChatWidgetNotificationSeenForThread: runtimeMarkDashboardChatWidgetNotificationSeenForThread,
-  isDashboardDocumentActivelyViewed,
   isDashboardChatThreadActivelyViewed,
-  normalizeDashboardMentionToken,
-  getDashboardMentionKeys,
-  getDashboardMentionUserIdsForToken,
   getDashboardMentionUserIds,
   normalizeDashboardReactions,
-  normalizeDashboardMessageAuthor,
   normalizeDashboardMessage,
   getDashboardMessageCreatedAtMs,
   compareDashboardChatMessages,
@@ -2507,7 +2290,6 @@ const readDashboardChatWidgetNotificationState = (...args) => runtimeReadDashboa
 const writeDashboardChatWidgetNotificationState = (...args) => runtimeWriteDashboardChatWidgetNotificationState(...args);
 const readDashboardChatWidgetNotificationCursor = (...args) => runtimeReadDashboardChatWidgetNotificationCursor(...args);
 const writeDashboardChatWidgetNotificationCursor = (...args) => runtimeWriteDashboardChatWidgetNotificationCursor(...args);
-const getDashboardChatLatestNotificationMessageForThread = (...args) => runtimeGetDashboardChatLatestNotificationMessageForThread(...args);
 const markDashboardChatWidgetNotificationSeenForThread = (...args) => runtimeMarkDashboardChatWidgetNotificationSeenForThread(...args);
 function renderDashboardMessageText(message, users = getPlatformUsers(), options = {}) {
   return runtimeRenderDashboardMessageText(message, users, options);
@@ -2546,7 +2328,6 @@ const {
   getDashboardChatParticipantIdsForApi,
   getDashboardChatThreadTypeForApi,
   logDashboardChatApiFailure,
-  normalizeDashboardApiParticipant,
   normalizeDashboardApiMessage: resolvedNormalizeDashboardApiMessage,
   normalizeDashboardApiThread,
   sendDashboardChatApiAction,
@@ -2716,7 +2497,6 @@ const {
   handleDashboardChatRealtimeMessageChange,
   handleDashboardChatRealtimeRelatedChange,
   handleDashboardChatRealtimeStatus,
-  setupDashboardChatRealtime,
   getThreadSummarySyncTimer,
   getThreadSummaryLastRequestedAt,
 } = dashboardChatApiRuntime;
@@ -2782,7 +2562,6 @@ const dashboardChatMessageRuntime = createDashboardChatMessageRuntime({
   renderDashboardChatWidget,
 });
 const {
-  isDashboardMessageRememberedDeleted,
   purgeDashboardDeletedMessagesFromStorage,
   readDashboardDeletedMessageIds,
   readDashboardMessages: runtimeReadDashboardMessages = () => [],
@@ -2942,7 +2721,6 @@ focusDashboardChatWidgetComposer,
 const {
 createDashboardChatAttachmentIntent,
 createDashboardAdvancedChatThread,
-setDashboardChatGroupCreateError,
 openDashboardChatDirectThread,
 createDashboardCustomGroupThreadFromForm,
 } = dashboardChatComposerRuntime;
@@ -2990,28 +2768,9 @@ function openDashboardChatAttachmentChooser(kind) {
 }
 
 const {
-  commitDashboardChatApiAction: commitDashboardChatApiActionFromRuntime,
-  createDashboardMessage: createDashboardMessageFromRuntime,
-  createDashboardMessageWithApi: createDashboardMessageWithApiFromRuntime,
-  removeDashboardMessage,
-  removeDashboardMessageWithApi: removeDashboardMessageWithApiFromRuntime,
-  deleteDashboardMessageForMeWithApi: deleteDashboardMessageForMeWithApiFromRuntime,
-  editDashboardMessageWithApi: editDashboardMessageWithApiFromRuntime,
-  forwardDashboardMessageWithApi: forwardDashboardMessageWithApiFromRuntime,
-  retryDashboardMessageWithApi: retryDashboardMessageWithApiFromRuntime,
-  markDashboardChatApiThreadRead: markDashboardChatApiThreadReadFromRuntime,
-  queueDashboardChatReadReceiptApi: queueDashboardChatReadReceiptApiFromRuntime,
   markDashboardMessagesReadForCurrentUser: markDashboardMessagesReadForCurrentUserFromRuntime,
-  toggleDashboardMessagePin: toggleDashboardMessagePinFromRuntime,
-  toggleDashboardMessagePinWithApi: toggleDashboardMessagePinWithApiFromRuntime,
-  toggleDashboardMessageReaction: toggleDashboardMessageReactionFromRuntime,
-  toggleDashboardMessageReactionWithApi: toggleDashboardMessageReactionWithApiFromRuntime,
-  clearDashboardMessages,
-  clearDashboardMessagesForThread: clearDashboardMessagesForThreadFromRuntime,
-  clearDashboardMessagesForThreadWithApi: clearDashboardMessagesForThreadWithApiFromRuntime,
+  toggleDashboardMessagePinWithApi,
   setDashboardChatReplyDraft: setDashboardChatReplyDraftFromRuntime,
-  setDashboardChatPriorityDraft: setDashboardChatPriorityDraftFromRuntime,
-  setDashboardChatConfirmAction: setDashboardChatConfirmActionFromRuntime,
   updateDashboardMessageLocalStatus: runtimeUpdateDashboardMessageLocalStatus = () => {},
 } = dashboardChatMessageActionsRuntime;
 updateDashboardMessageLocalStatus = runtimeUpdateDashboardMessageLocalStatus;
@@ -3024,27 +2783,8 @@ function clearDashboardMessagesForThreadWithApi(threadId) {
   return dashboardChatMessageActionsRuntime?.clearDashboardMessagesForThreadWithApi?.(threadId) || Promise.resolve(false);
 }
 
-function commitDashboardChatApiAction(payload, localCommit) {
-  return (
-    dashboardChatMessageActionsRuntime?.commitDashboardChatApiAction?.(payload, localCommit) ||
-    Promise.resolve(null)
-  );
-}
-
 function createDashboardMessageWithApi(text, threadId = dashboardChatTeamThreadId) {
   return dashboardChatMessageActionsRuntime?.createDashboardMessageWithApi?.(text, threadId);
-}
-
-function createDashboardMessage(text, threadId = dashboardChatTeamThreadId, options = {}) {
-  return dashboardChatMessageActionsRuntime?.createDashboardMessage?.(text, threadId, options);
-}
-
-function markDashboardChatApiThreadRead(threadId) {
-  return dashboardChatMessageActionsRuntime?.markDashboardChatApiThreadRead?.(threadId);
-}
-
-function queueDashboardChatReadReceiptApi(threadId, messages = readDashboardMessages()) {
-  return dashboardChatMessageActionsRuntime?.queueDashboardChatReadReceiptApi?.(threadId, messages);
 }
 
 function markDashboardMessagesReadForCurrentUser(messages = readDashboardMessages(), threadId = null) {
@@ -3065,16 +2805,6 @@ function editDashboardMessageWithApi(messageId, nextText) {
 
 function forwardDashboardMessageWithApi(messageId, targetThreadId) {
   return dashboardChatMessageActionsRuntime?.forwardDashboardMessageWithApi?.(messageId, targetThreadId) || Promise.resolve(false);
-}
-
-function toggleDashboardMessagePin(messageId, options = {}) {
-  return dashboardChatMessageActionsRuntime?.toggleDashboardMessagePin?.(messageId, options) || false;
-}
-
-function toggleDashboardMessageReaction(messageId, reactionKey, options = {}) {
-  return (
-    dashboardChatMessageActionsRuntime?.toggleDashboardMessageReaction?.(messageId, reactionKey, options) || false
-  );
 }
 
 function toggleDashboardMessageReactionWithApi(messageId, reactionKey) {
@@ -3118,9 +2848,6 @@ function getDashboardPresenceStatus(userId) {
 }
 function getDashboardPresenceLabel(status) {
   return dashboardChatPresenceRuntime.getDashboardPresenceLabel(status);
-}
-function renderDashboardPresenceDot(user, options) {
-  return dashboardChatPresenceRuntime.renderDashboardPresenceDot(user, options);
 }
 function renderDashboardPresenceAvatar(user, className) {
   return dashboardChatPresenceRuntime.renderDashboardPresenceAvatar(user, className);
@@ -3653,18 +3380,14 @@ writePeriodizationState,
 writeWorkspaceHubState,
 });
 const {
-captureSessionPlannerBoardHistoryFromState,
 centralAppStateReloadService: composedCentralAppStateReloadService,
 periodizationRuntimeBindings,
 periodizationWorkspaceController,
 redoSessionPlannerBoardHistory,
-refreshPeriodizationBoardDependentFields,
-refreshPeriodizationBoardMultiFields,
 refreshSessionPlannerMatchDayChip,
 renderProfileWorkspace,
 renderStaffWorkspace,
 sessionPlannerPeriodizationBridge,
-sessionPlannerRuntimeService,
 sessionPlannerRuntimeStateService,
 sessionPlannerStateMergeHelpers,
 sessionPlannerToastController,

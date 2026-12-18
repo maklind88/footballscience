@@ -1,3 +1,4 @@
+import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
 import { isDashboardChatDatabaseId } from "./chat-notification-link.mjs";
 import { createChatWidgetState } from "./chat-widget-state.mjs";
 import {
@@ -10,6 +11,7 @@ export function createDashboardChatDomainRuntime(dependencies = {}) {
   const {
     getCurrentPlatformUser = () => null,
     getPlatformUsers = () => [],
+    isPlatformStaffUser = () => false,
     getDashboardChatApiScope = () => null,
     getDashboardChatAdvancedThreadTemplates = () => [],
     getDashboardChatApiThreads = () => [],
@@ -370,23 +372,43 @@ export function createDashboardChatDomainRuntime(dependencies = {}) {
     );
   }
 
-  function getDashboardMentionUserIdsForToken(token, users = getPlatformUsers(), authorUserId = "") {
+  function getMentionParticipantIds(threadId) {
+    const normalized = normalizeDashboardChatThreadId(threadId);
+    if (normalized === dashboardChatTeamThreadId || getDashboardChatAdvancedThreadTemplates().some(template => template.key === normalized)) {
+      return null;
+    }
+    const thread = getDashboardChatApiThreads().find(candidate => candidate.threadId === normalized);
+    const participants = Array.isArray(thread?.participants) ? thread.participants : [];
+    if (!participants.length && normalized.startsWith("dm:")) {
+      return new Set(normalized.split(":").slice(1));
+    }
+    return new Set(participants
+      .filter(person => isStaffPlatformAccount(person) && !person.leftAt && !person.left_at)
+      .map(person => person.userId || person.user_id || person.id));
+  }
+
+  function getDashboardMentionUserIdsForToken(token, users = getPlatformUsers(), authorUserId = "", threadId = dashboardChatTeamThreadId) {
     const normalizedToken = normalizeDashboardMentionToken(token);
     if (!normalizedToken) {
       return [];
     }
-    const activeUsers = users.filter((user) => user.status === "active" && user.id !== authorUserId);
+    const participantIds = getMentionParticipantIds(threadId);
+    const activeUsers = users.filter(user =>
+      user?.id && user.id !== authorUserId && user.status === "active" &&
+      isStaffPlatformAccount(user) && isPlatformStaffUser(user) &&
+      (!participantIds || participantIds.has(user.id))
+    );
     if (["all", "team", "staff", "everyone"].includes(normalizedToken)) {
       return activeUsers.map((user) => user.id);
     }
     return activeUsers.filter((user) => getDashboardMentionKeys(user).has(normalizedToken)).map((user) => user.id);
   }
 
-  function getDashboardMentionUserIds(text, users = getPlatformUsers(), authorUserId = "") {
+  function getDashboardMentionUserIds(text, users = getPlatformUsers(), authorUserId = "", threadId = dashboardChatTeamThreadId) {
     const matches = String(text || "").matchAll(/@([a-zA-Z0-9._-]{2,64})/g);
     const mentionedUserIds = new Set();
     for (const match of matches) {
-      getDashboardMentionUserIdsForToken(match[1], users, authorUserId).forEach((userId) => mentionedUserIds.add(userId));
+      getDashboardMentionUserIdsForToken(match[1], users, authorUserId, threadId).forEach((userId) => mentionedUserIds.add(userId));
     }
     return Array.from(mentionedUserIds);
   }
@@ -467,7 +489,7 @@ export function createDashboardChatDomainRuntime(dependencies = {}) {
       : [];
     const mentionedUserIds = Array.isArray(message?.mentionedUserIds)
       ? message.mentionedUserIds.map((userId) => String(userId || "").trim()).filter(Boolean)
-      : getDashboardMentionUserIds(text, getPlatformUsers(), userId);
+      : getDashboardMentionUserIds(text, getPlatformUsers(), userId, message?.threadId);
     return {
       id,
       clientMessageId,

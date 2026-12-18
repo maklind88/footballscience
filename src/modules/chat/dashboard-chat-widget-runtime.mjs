@@ -41,7 +41,6 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     writeDashboardChatWidgetState = () => {},
     readDashboardChatWidgetNotificationCursor = () => ({ threads: {} }),
     writeDashboardChatWidgetNotificationCursor = () => {},
-    getDashboardChatThreadSettings = () => ({ get: () => ({}) }),
     getCurrentPlatformUser = () => null,
     getPlatformUsers = () => [],
     getDashboardChatTeamChatTitle = () => "Team Chat",

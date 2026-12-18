@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { createDashboardChatApiRuntime } from "../src/modules/chat/dashboard-chat-api-runtime.mjs";
 import { createDashboardChatApiDomainRuntime } from "../src/modules/chat/dashboard-chat-api-domain-runtime.mjs";
 import { createDashboardChatDomainRuntime } from "../src/modules/chat/dashboard-chat-domain-runtime.mjs";
+import { createDashboardChatMessageActionsRuntime } from "../src/modules/chat/dashboard-chat-message-actions-runtime.mjs";
 import { createDashboardChatMessageRuntime } from "../src/modules/chat/dashboard-chat-message-runtime.mjs";
 import { createDashboardChatThreadRuntime } from "../src/modules/chat/dashboard-chat-thread-runtime.mjs";
 import { createDashboardChatWidgetRuntime } from "../src/modules/chat/dashboard-chat-widget-runtime.mjs";
@@ -2838,4 +2839,42 @@ test("notification toast writes the exact API message cursor once", () => {
   runtime.showDashboardChatWidgetToast("Conversation cleared.", threadId);
   expect(toastBrand.hidden).toBe(true);
   expect(toastText.textContent).toBe("Conversation cleared.");
+});
+
+test("pinning respects permissions and server updates are not toggled a second time", async () => {
+  let messages = [{ id: "m1", pinnedAt: "", reactions: {} }];
+  const sent = [];
+  let allowed = false;
+  const runtime = createDashboardChatMessageActionsRuntime({
+    canPinDashboardChatMessage: () => allowed,
+    getCurrentPlatformUser: () => ({ id: "coach" }),
+    readDashboardMessages: () => messages,
+    writeDashboardMessages: next => { messages = next; },
+    getDashboardChatReactionOptions: () => [{ key: "like" }],
+    normalizeDashboardReactions: reactions => ({ ...reactions }),
+    sendDashboardChatApiAction: async payload => {
+      sent.push(payload.action);
+      return { ok: true, result: payload };
+    },
+    applyDashboardChatApiPayload: payload => {
+      if (payload.action === "setMessagePinned") {
+        messages[0].pinnedAt = payload.pinned ? "2026-01-01T00:00:00Z" : "";
+      } else {
+        messages[0].reactions.like = payload.action === "addReaction" ? ["coach"] : [];
+      }
+    },
+  });
+  expect(await runtime.toggleDashboardMessagePinWithApi("m1")).toBe(false);
+  expect(sent).toEqual([]);
+  expect(messages[0].pinnedAt).toBe("");
+  allowed = true;
+  await runtime.toggleDashboardMessagePinWithApi("m1");
+  expect(messages[0].pinnedAt).toBe("2026-01-01T00:00:00Z");
+  await runtime.toggleDashboardMessagePinWithApi("m1");
+  expect(messages[0].pinnedAt).toBe("");
+  await runtime.toggleDashboardMessageReactionWithApi("m1", "like");
+  expect(messages[0].reactions.like).toEqual(["coach"]);
+  await runtime.toggleDashboardMessageReactionWithApi("m1", "like");
+  expect(messages[0].reactions.like).toEqual([]);
+  expect(sent).toEqual(["setMessagePinned", "setMessagePinned", "addReaction", "removeReaction"]);
 });

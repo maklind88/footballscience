@@ -113,6 +113,75 @@ test("chat header and inbox use the club badge for the team chat", () => {
   expect(inboxRow(inbox, "dm:u1:u2")).toContain('data-avatar="u2"');
 });
 
+test("chat mentions suggest eligible staff in the team and explicit members in a group", () => {
+  const currentUser = { id: "me", username: "self", role: "admin" };
+  const coach = { id: "coach", username: "staff.coach", role: "coach" };
+  const analyst = { id: "analyst", username: "staff.analyst", role: "analyst" };
+  const portal = { id: "portal", username: "portal.player", role: "coach", playerOnly: true };
+  const unknown = { id: "unknown", username: "unknown.user", role: "coach", staffIdentityUnknown: true };
+  const guest = { id: "guest", username: "guest.user", role: "guest" };
+  const renderer = createDashboardChatWidgetRenderer({
+    isPlatformStaffUser: user => ["admin", "coach", "analyst"].includes(user.role),
+  });
+  const tokens = thread => {
+    const { html } = renderer.render({
+      currentUser,
+      users: [currentUser, coach, analyst, portal, unknown, guest],
+      threads: [thread],
+      state: { isOpen: false, selectedThreadId: thread.threadId },
+    });
+    return Array.from(html.matchAll(/data-dashboard-chat-mention-token="([^"]+)"/g), match => match[1]);
+  };
+
+  expect(tokens({ threadId: "team", isTeamThread: true })).toEqual(["staff.coach", "staff.analyst"]);
+  expect(tokens({
+    threadId: "group-match",
+    type: "group",
+    participants: [currentUser, { ...coach, role: "member" }, portal, unknown, { ...guest, role: "member" }, { ...analyst, leftAt: "2026-12-01" }],
+  })).toEqual(["staff.coach"]);
+  expect(tokens({ threadId: "dm:me:coach", type: "dm", participant: coach })).toEqual([]);
+});
+
+test("typed chat mentions exclude inactive and non-staff accounts and stay in the selected conversation", () => {
+  const users = [
+    { id: "me", role: "admin" },
+    { id: "coach", role: "coach" },
+    { id: "analyst", role: "analyst" },
+    { id: "portal", role: "coach", playerOnly: true },
+    { id: "unknown", role: "coach", staffIdentityUnknown: true },
+    { id: "guest", role: "guest" },
+    { id: "inactive", role: "coach", status: "paused" },
+  ].map(user => ({ status: "active", username: user.id, ...user }));
+  const group = {
+    threadId: "group:staff",
+    type: "group",
+    participants: [
+      { userId: "me" }, { userId: "coach", role: "member" },
+      { userId: "analyst", leftAt: "2026-12-01" }, { userId: "portal" }, { userId: "guest" },
+    ],
+  };
+  const runtime = createDashboardChatDomainRuntime({
+    getPlatformUsers: () => users,
+    isPlatformStaffUser: user => ["admin", "coach", "analyst"].includes(user.role),
+    getDashboardChatApiThreads: () => [group],
+    createDashboardChatMessageTextRenderer,
+  });
+  const recipients = (text, threadId = "team") => runtime.getDashboardMentionUserIds(text, users, "me", threadId);
+
+  for (const token of ["@all", "@everyone", "@team", "@staff"]) {
+    expect(recipients(token)).toEqual(["coach", "analyst"]);
+    expect(recipients(token, group.threadId)).toEqual(["coach"]);
+  }
+  expect(recipients("@me @portal @unknown @guest @inactive")).toEqual([]);
+  expect(recipients("@coach @coach @analyst", group.threadId)).toEqual(["coach"]);
+  expect(recipients("@all", "dm:me:analyst")).toEqual(["analyst"]);
+  expect(recipients("@all", "group:coach")).toEqual([]);
+  const draft = { threadId: group.threadId, userId: "me", text: "@analyst @coach" };
+  expect(runtime.normalizeDashboardMessage(draft).mentionedUserIds).toEqual(["coach"]);
+  expect(runtime.renderDashboardMessageText(draft, users)).toBe('@analyst <mark class="dashboard-chat-mention">@coach</mark>');
+  expect(runtime.normalizeDashboardMessage({ ...draft, mentionedUserIds: ["historic"] }).mentionedUserIds).toEqual(["historic"]);
+});
+
 test("chat widget highlights searched messages in an on-demand conversation strip", () => {
   const currentUser = { id: "u1", name: "Mak" };
   const users = [currentUser, { id: "u2", name: "Medical Lead", status: "active" }];

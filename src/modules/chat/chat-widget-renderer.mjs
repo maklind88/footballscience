@@ -254,7 +254,7 @@ export function createDashboardChatMessageTextRenderer({ escapeHtml = defaultEsc
     return String(message?.text || "")
       .split(/(@[a-zA-Z0-9._-]{2,64})/g)
       .map((part) => {
-        if (!part.startsWith("@") || !getMentionUserIdsForToken(part.slice(1), users, message.userId).length) {
+        if (!part.startsWith("@") || !getMentionUserIdsForToken(part.slice(1), users, message.userId, message.threadId).length) {
           return renderDashboardChatTextPartWithLinks(part, options.searchQuery, escapeHtml);
         }
         return `<mark class="dashboard-chat-mention">${escapeHtml(part)}</mark>`;
@@ -1472,13 +1472,15 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
         </div>
       </details>
     `;
-    const mentionSource = activeThread?.type === "group" && Array.isArray(activeThread.participants)
-      ? activeThread.participants
-      : activeThread?.isTeamThread
-        ? users
+    let mentionSource = activeThread?.isTeamThread ? directCreateUsers : [];
+    if (activeThread?.type === "group") {
+      // A participant's role is local to the group. Check staff eligibility in the platform directory.
+      const staffIds = new Set(directCreateUsers.map(user => user.id));
+      mentionSource = Array.isArray(activeThread.participants)
+        ? activeThread.participants.filter(user => isStaffPlatformAccount(user) && !user.leftAt && !user.left_at && staffIds.has(user.id))
         : [];
+    }
     const mentionOptions = mentionSource
-      .filter((user) => user?.id && user.id !== currentUser?.id)
       .map((user) => {
         const name = formatUserName(user);
         const token = String(user.username || user.email || name.replace(/\s+/g, "."))

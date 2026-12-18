@@ -42,7 +42,7 @@ import { canSharePlayerDevelopment, handleIdpPlayerSharingClick } from "./idp-pl
 import { syncIdpShareStatus } from "./idp-player-share-status.mjs";
 import { handleIdpStaffPlayerFeedbackClick, syncStaffPlayerFeedbackStatus } from "./idp-staff-player-feedback.mjs";
 import { getIdpPlayerFeedback, syncIdpPlayerFeedback } from "./idp-history-feedback.mjs";
-import { getSquadFacts } from "./idp-player-bio.mjs";
+import { getSquadFacts } from "./idp-bio-pitch.mjs";
 import { getConversation, saveConversation, syncConversation } from "./idp-profile-conversation.mjs";
 import { getIdpPlayerRoute } from "./idp-player-route.mjs";
 import { activeFocusStatuses, selectIdpFocus } from "./domain/idp-focus-selection.mjs";
@@ -803,7 +803,7 @@ export function handleClick(event) {
     if (runtime && ["focus", "new-focus"].includes(actionTrigger.dataset.idpAction)) {
       runtime.focusDialogTrigger = actionTrigger;
     }
-    if (runtime && ["evidence", "ownership", "review", "conversation"].includes(actionTrigger.dataset.idpAction)) {
+    if (runtime && ["evidence", "ownership", "review", "conversation", "profile-meeting"].includes(actionTrigger.dataset.idpAction)) {
       runtime.formDialogTrigger = actionTrigger;
     }
     runtime?.store.setState({
@@ -832,10 +832,11 @@ export function handleClick(event) {
 
 export function handleSubmit(event) {
   const form = event?.target;
-  if (form?.matches?.("[data-idp-save-conversation]")) {
+  if (form?.matches?.("[data-idp-save-conversation], [data-idp-save-meeting]")) {
     event.preventDefault();
     if (runtime && canEdit(runtime.context)) {
-      void saveIdpDialogForm(form, (data) => saveConversation(runtime, canEdit, data), "Could not save notes. Try again.").catch(setError);
+      const meeting = form.hasAttribute("data-idp-save-meeting");
+      void saveIdpDialogForm(form, (data) => saveConversation(runtime, canEdit, data, { meeting }), "Could not save. Try again.").catch(setError);
     }
     return;
   }

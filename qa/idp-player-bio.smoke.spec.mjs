@@ -23,7 +23,12 @@ async function mount(page, { canEdit = true, getNotes, onSave } = {}) {
       const body = request.postDataJSON();
       writes.push({ action, playerId, body });
       if (onSave) return onSave(route);
-      saved = response(body.notes, body.rowVersion + 1);
+      if (body.meeting) {
+        const entry = { ...body.meeting, createdAt: "2026-12-18T19:15:00.000Z", coachName: "Alex" };
+        saved = { ...response(saved.notes, body.rowVersion + 1), meetings: [entry, ...saved.meetings || []] };
+      } else {
+        saved = { ...saved, ...response(body.notes, body.rowVersion + 1) };
+      }
       return route.fulfill({ json: saved });
     }
     if (action === "profile-conversation") {
@@ -64,7 +69,9 @@ for (const width of [1180, 390]) {
     const bio = page.locator(".idp-player-bio");
     await expect(page.locator(".idp-profile-header-meta > span").first()).toHaveText("Defender / LB");
     await expect(page.locator(".idp-profile-menu button")).toHaveText(["Player Profile", "IDP", "Goals", "Clip Bank", "Player Board", "History"]);
-    await expect(bio.locator("dd")).toHaveText(["Defender", "24", "21", "LB", "CB, RB", "Left"]);
+    await expect(bio.locator(".idp-bio-facts dd")).toHaveText(["LB", "CB, RB", "24", "21", "Left", "—"]);
+    await expect(bio.locator(".idp-bio-pin:not(.is-secondary)")).toHaveText("LB");
+    await expect(bio.locator(".idp-bio-pin.is-secondary")).toHaveText(["CB", "RB"]);
     await expect(bio).not.toContainText("Unrelated Squad notes");
     await expect(bio.getByText("Getting to know Sam")).toBeVisible();
     await expect(bio.getByRole("button", { name: "Add notes" })).toBeVisible();
@@ -86,6 +93,9 @@ for (const width of [1180, 390]) {
     await expect(summary).toHaveText(notes);
     await expect(summary.locator("em")).toHaveCount(0);
     await expect(bio.getByRole("button", { name: "Edit notes" })).toBeFocused();
+    await expect(summary).toBeHidden();
+    await bio.getByText("Show notes").click();
+    await expect(summary).toBeVisible();
     await tab(page, "IDP").click();
     await expect(page.locator(".idp-focus-overview")).toBeVisible();
     await expect(page.locator("#idpWorkspace")).not.toContainText("One cue");
@@ -100,6 +110,96 @@ for (const width of [1180, 390]) {
     expect(writes).toEqual([{ action: "profile-conversation", playerId: "p1", body: { profileId: "", rowVersion: 0, notes } }]);
   });
 }
+
+for (const width of [1180, 390]) {
+  test(`Coach and player review steps together without revealing staff notes at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 763 });
+    const { writes } = await mount(page);
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const dialog = page.getByRole("dialog", { name: "Start conversation" });
+    await button("Add notes").click();
+    await page.getByRole("textbox", { name: "Conversation summary" }).fill("Confidential");
+    await button("Save notes").click();
+    await page.getByText("Show notes").click();
+    await button("Start conversation").click();
+    await expect(dialog).toBeVisible();
+    await expect(page.locator("#idpWorkspace")).not.toContainText("Confidential");
+    await expect(dialog.getByText(/Nothing is sent/)).toBeVisible();
+    await button("Review together").click();
+    await expect(dialog.locator('[name="playerStep"]')).toBeFocused();
+    const meeting = { identity: "I like playing forward.", strength: "Finding space", feedback: "<em>Show a clip</em>",
+      life: "", strongFoot: "Right", playerStep: "Offer a passing option.", coachStep: "Prepare a video." };
+    await dialog.locator('[name="identity"]').fill(meeting.identity);
+    await button("Next question").click();
+    await dialog.locator('[name="strength"]').fill(meeting.strength);
+    await button("Next question").click();
+    await dialog.locator('[name="feedback"]').fill(meeting.feedback);
+    await button("Previous question").click();
+    await expect(dialog.locator('[name="strength"]')).toHaveValue(meeting.strength);
+    await dialog.getByLabel("Strong foot").selectOption(meeting.strongFoot);
+    await dialog.locator('[name="playerStep"]').fill(meeting.playerStep);
+    await dialog.locator('[name="coachStep"]').fill("Draft");
+    await page.keyboard.press("Escape");
+    await button("Keep editing").click();
+    await dialog.screenshot({ path: info.outputPath(`conversation-${width}.png`) });
+    await button("Review together").click();
+    await expect(dialog.locator("[data-meeting-summary]")).toContainText(meeting.feedback);
+    await expect(dialog.locator("em")).toHaveCount(0);
+    expect(writes.length).toBe(1);
+    await button("Edit").click();
+    await dialog.locator('[name="coachStep"]').fill(meeting.coachStep);
+    await button("Review together").click();
+    await expect(dialog.locator("[data-meeting-summary]")).toContainText(meeting.coachStep);
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await dialog.screenshot({ path: info.outputPath(`review-${width}.png`) });
+    await button("Save conversation").click();
+    await expect(dialog).toHaveCount(0);
+    expect(writes[1]).toEqual({ action: "profile-conversation", playerId: "p1", body: { profileId, rowVersion: 1, meeting } });
+    await expect(button("Start conversation")).toBeFocused();
+    await tab(page, "IDP").click();
+    await tab(page, "Player Profile").click();
+    await expect(page.locator(".idp-bio-voice")).toContainText("In Sam’s words");
+    await expect(page.locator(".idp-bio-notes")).toHaveText("Confidential");
+    await expect(page.locator(".idp-bio-notes")).toBeHidden();
+    await expect(page.locator(".idp-bio-attributes dd")).toHaveText(["24", "21", "Left", "Right"]);
+    await page.screenshot({ path: info.outputPath(`profile-saved-${width}.png`), fullPage: true });
+    await page.getByText("Conversation history (1)").click();
+    await page.getByText("18 Dec 2026, 14:15 · Alex").click();
+    await expect(page.locator(".idp-bio-history .idp-meeting-pair")).toContainText(meeting.playerStep);
+    await button("Start conversation").click();
+    await expect(dialog.locator('[name="identity"]')).toHaveValue(meeting.identity);
+    await expect(dialog.locator('[name="playerStep"]')).toHaveValue("");
+    await dialog.locator('[name="playerStep"]').fill("Discard me");
+    await button("Cancel").click();
+    await button("Discard").click();
+    await expect(dialog).toHaveCount(0);
+    expect(writes).toHaveLength(2);
+  });
+}
+
+test("a concurrent conversation keeps both next steps available and reloads history on discard", async ({ page }) => {
+  const entry = { playerStep: "Get wide", coachStep: "Find examples", createdAt: "2026-12-18T20:00:00.000Z", coachName: "Coach" };
+  const { writes } = await mount(page, {
+    getNotes: (route, count) => route.fulfill({ json: count === 1 ? response() : { ...response("", 1), meetings: [entry] } }),
+    onSave: (route) => route.fulfill({ status: 409, json: {} }),
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Start conversation").click();
+  const playerStep = page.locator('[name="playerStep"]');
+  const coachStep = page.locator('[name="coachStep"]');
+  await playerStep.fill("First draft");
+  await coachStep.fill("Second draft");
+  await button("Review together").click();
+  await button("Save conversation").click();
+  await expect(page.getByRole("alert")).toContainText("profile changed");
+  await button("Edit").click();
+  await expect(playerStep).toHaveValue("First draft");
+  await expect(coachStep).toHaveValue("Second draft");
+  await button("Cancel").click();
+  await button("Discard").click();
+  await expect(page.locator(".idp-bio-agreements > .idp-meeting-pair")).toContainText(entry.playerStep);
+  expect(writes).toHaveLength(1);
+});
 
 test("read-only access shows the conversation guide without requesting notes", async ({ page }) => {
   const { reads, writes } = await mount(page, { canEdit: false });

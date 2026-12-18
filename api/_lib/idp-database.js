@@ -446,9 +446,24 @@ function buildNextAction(profile = {}, focus = null, explicitAction = null, clip
   return profile.next_review_on ? "Prepare next review" : "Set review date";
 }
 
+// Profile notes and guided meetings are restricted to the verified coaching endpoint.
+// Keep their content out of bulk reads, general workspace responses and owner updates.
+const workspaceProfileFields = [
+  "id", "organization_id", "club_id", "team_id", "season_id", "player_id", "squad_player_id", "roster_membership_id",
+  "position_label", "role_label", "primary_owner_id", "secondary_staff_ids", "strengths", "super_strengths",
+  "leadership_profile", "status", "last_review_on", "next_review_on", "row_version", "created_by", "updated_by",
+  "deleted_by", "deleted_at", "created_at", "updated_at",
+];
+const workspaceProfileSelect = workspaceProfileFields.join(",");
+
+function workspaceProfile(row) {
+  if (!row) return null;
+  return Object.fromEntries(workspaceProfileFields.filter((key) => Object.hasOwn(row, key)).map((key) => [key, row[key]]));
+}
+
 async function listByPlayer(table, scope, playerId, options = {}) {
   const params = buildTeamParams(scope);
-  params.set("select", "*");
+  params.set("select", table === "idp_profiles" ? workspaceProfileSelect : "*");
   params.set("player_id", `eq.${playerId}`);
   if (options.notDeleted !== false) params.set("deleted_at", "is.null");
   if (options.status) params.set("status", options.status);
@@ -495,19 +510,12 @@ async function buildSyncMeta(scope, playerId = "") {
   };
 }
 
-// Conversation notes have stricter access rules than the general IDP workspace.
-function workspaceProfile(row) {
-  if (!row) return null;
-  const { learning_notes, learningNotes, ...profile } = row;
-  return profile;
-}
-
 async function listDashboard(query, actor) {
   const scope = actorScope(actor);
   const sync = await buildSyncMeta(scope);
   if (!sync.ok) return sync;
   const profileParams = buildTeamParams(scope);
-  profileParams.set("select", "*");
+  profileParams.set("select", workspaceProfileSelect);
   profileParams.set("deleted_at", "is.null");
   profileParams.set("order", "updated_at.desc");
   profileParams.set("limit", String(asLimit(query.limit, 80)));
@@ -1136,6 +1144,7 @@ async function assignOwner(payload, actor) {
 
   const profileParams = buildTeamParams(scope);
   profileParams.set("id", `eq.${profileResult.payload.id}`);
+  profileParams.set("select", workspaceProfileSelect);
   profileParams.set("deleted_at", "is.null");
   const profilePatch = await patchRows("idp_profiles", profileParams, {
     primary_owner_id: ownerId || null,

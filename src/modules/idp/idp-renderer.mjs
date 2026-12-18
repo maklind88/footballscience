@@ -17,6 +17,7 @@ import { activeFocusStatuses, activeProfileFocuses, focusLevel, focusLevels, sel
 import { renderFocusSelect, renderFocusLevelSelect } from "./idp-focus-controls.mjs";
 import { renderObservationForm } from "./idp-observation-form.mjs";
 import { renderPlayerBio, renderConversationForm } from "./idp-player-bio.mjs";
+import { renderMeetingForm } from "./idp-profile-meeting.mjs";
 import { renderEmptyDevelopmentSlot } from "./idp-development-slot.mjs";
 import { formatGoalDate, formatGoalValue, renderCoachCheckins, renderGoalProgress } from "./idp-goal-progress.mjs";
 import { renderGoalLogging } from "./idp-goal-logging.mjs";
@@ -1212,6 +1213,13 @@ function renderActionOverlay(state = {}, focus = null, canEdit = false, options 
   const mode = state.ui?.actionMode || "";
   if (!canEdit || !mode) return "";
   const profile = state.playerDetail?.profile || {};
+  if (mode === "profile-meeting") {
+    if (state.ui.profileView !== "player-profile" || options.conversation?.status !== "ready") return "";
+    return renderFormDialog({
+      title: "Start conversation", playerName: profile.playerName, className: "idp-meeting-dialog",
+      focusHeading: false, form: renderMeetingForm(options.conversation, profile.playerName?.trim().split(/\s+/)[0] || "Player"),
+    });
+  }
   if (mode === "conversation") {
     if (state.ui.profileView !== "player-profile" || options.conversation?.status !== "ready") return "";
     return renderFormDialog({
@@ -1764,7 +1772,7 @@ function renderPlayerProfile(state = {}, canEdit = false, options = {}) {
       ${idpInactive ? `<div class="idp-notice is-warning">IDP is inactive from Squad Room. Historical observations, clips and ownership remain visible here.</div>` : ""}
       ${renderProfileMenu(profileView)}
       ${profileView === "player-profile"
-        ? renderPlayerBio(profile, options.squadFacts, options.conversation)
+        ? renderPlayerBio(profile, options.squadFacts, options.conversation, ui.actionMode === "profile-meeting")
         : ui.linkedFocusId && ["clip-bank", "goals", "player-board"].includes(profileView)
         ? renderLinkedPage(detail, ui, canEdit && !idpInactive, canShare, options)
         : profileView === "clip-bank"

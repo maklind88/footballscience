@@ -1,5 +1,8 @@
 import { idpShareStatusScope } from "./idp-player-share-status.mjs";
 import { canSharePlayerDevelopment } from "./idp-player-sharing.mjs";
+import { meetingValues } from "./idp-profile-meeting.mjs";
+
+const isEditing = (mode) => mode === "conversation" || mode === "profile-meeting";
 
 function conversationScope(runtime, canEdit) {
   const { ui, playerDetail } = runtime.store.getState();
@@ -15,7 +18,7 @@ export function getConversation(runtime, canEdit) {
   const scope = conversationScope(runtime, canEdit);
   if (!scope) return null;
   const current = runtime.profileConversation;
-  if (current?.scope !== scope || (current.stale && runtime.store.getState().ui.actionMode !== "conversation")) {
+  if (current?.scope !== scope || (current.stale && !isEditing(runtime.store.getState().ui.actionMode))) {
     return { status: "loading" };
   }
   return current;
@@ -27,8 +30,11 @@ function savedNotes(result, playerId) {
     || (result.profileId ? result.rowVersion < 1 : result.rowVersion !== 0)) {
     throw new Error("Could not verify conversation notes.");
   }
-  const { notes, profileId, rowVersion } = result;
-  return { notes, profileId, rowVersion, status: "ready" };
+  const { notes, profileId, rowVersion, meetings = [] } = result;
+  if (!Array.isArray(meetings) || meetings.some((m) => !m?.playerStep || !m?.coachStep)) {
+    throw new Error("Could not verify conversation history.");
+  }
+  return { notes, profileId, rowVersion, meetings, status: "ready" };
 }
 
 // Keep staff notes out of the dashboard, general profile payloads and persistent browser state.
@@ -36,7 +42,7 @@ export async function syncConversation(runtime, canEdit, { retry = false } = {})
   const scope = conversationScope(runtime, canEdit);
   const previous = runtime.profileConversation;
   const { selectedPlayerId, actionMode } = runtime.store.getState().ui;
-  if (previous?.scope === scope && ((!retry && !previous.stale) || previous.request || actionMode === "conversation")) return;
+  if (previous?.scope === scope && ((!retry && !previous.stale) || previous.request || isEditing(actionMode))) return;
   previous?.request?.abort();
   runtime.profileConversation = null;
   if (!scope) return;
@@ -55,20 +61,28 @@ export async function syncConversation(runtime, canEdit, { retry = false } = {})
   }
 }
 
-export async function saveConversation(runtime, canEdit, data) {
+export async function saveConversation(runtime, canEdit, data, { meeting = false } = {}) {
   const current = getConversation(runtime, canEdit);
   const { selectedPlayerId, actionMode } = runtime.store.getState().ui;
-  if (actionMode !== "conversation" || current?.status !== "ready") throw new Error("Reopen the player profile to continue.");
+  if (actionMode !== (meeting ? "profile-meeting" : "conversation") || current?.status !== "ready") {
+    throw new Error("Reopen the player profile to continue.");
+  }
   const notes = String(data.get("notes") ?? "").trim();
-  const conflict = "This profile changed. Copy your draft, then close and reopen the notes to review the latest version.";
+  const conflict = "This profile changed. Copy your draft, then close this dialog to load the latest version.";
   if (current.stale) throw new Error(conflict);
-  if (!notes && !current.notes) throw new Error("Enter a conversation summary.");
-  if (notes !== current.notes) {
+  if (!meeting && !notes && !current.notes) throw new Error("Enter a conversation summary.");
+  if (meeting || notes !== current.notes) {
     const { profileId, rowVersion } = current;
+    const edit = meeting ? { meeting: meetingValues(data) } : { notes };
     try {
-      const result = await runtime.api.saveProfileConversation(selectedPlayerId, { notes, profileId, rowVersion });
+      const result = await runtime.api.saveProfileConversation(selectedPlayerId, { ...edit, profileId, rowVersion });
       if (getConversation(runtime, canEdit) !== current) return;
-      Object.assign(current, savedNotes(result, selectedPlayerId));
+      const saved = savedNotes(result, selectedPlayerId);
+      if (saved.rowVersion !== rowVersion + 1 || (profileId && profileId !== saved.profileId)
+        || (meeting && saved.meetings.length !== current.meetings.length + 1)) {
+        throw new Error("Could not verify the saved profile. Check the profile before trying again.");
+      }
+      Object.assign(current, saved);
     } catch (error) {
       if (getConversation(runtime, canEdit) !== current) return;
       if (error?.status === 409) {
@@ -78,5 +92,6 @@ export async function saveConversation(runtime, canEdit, data) {
       throw error;
     }
   }
-  runtime.store.setState({ ui: { actionMode: "", message: notes ? "Conversation notes saved." : "Conversation notes cleared." } });
+  const message = meeting ? "Conversation saved for coaching staff." : notes ? "Conversation notes saved." : "Conversation notes cleared.";
+  runtime.store.setState({ ui: { actionMode: "", message } });
 }

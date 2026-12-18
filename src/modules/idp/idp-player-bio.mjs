@@ -1,94 +1,115 @@
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
-import { createPlayerProfileAgeHelpers } from "../squad/player-profile-age-helpers.mjs";
-import { playerProfilePreferredSideOptions } from "../squad/player-profile-options.mjs";
-import { getPlayerProfileAgeCacheEntry } from "../squad/player-profile-runtime-accessors.mjs";
-import { findSquadPlayer } from "./idp-adapter.mjs";
+import { renderBioPitch } from "./idp-bio-pitch.mjs";
+import { meetingTopics, renderAgreement, renderMeetingSummary } from "./idp-profile-meeting.mjs";
 
-const { getPlayerProfileDisplayAgeValue } = createPlayerProfileAgeHelpers({
-  getAgeCacheEntry(player) {
-    // The standalone IDP workspace can run before the Squad facade is mounted.
-    try { return getPlayerProfileAgeCacheEntry(player); }
-    catch (error) {
-      if (error instanceof ReferenceError) return null;
-      throw error;
-    }
-  },
+const paths = {
+  lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',
+  strength: '<path d="m12 2 3 6.5 7 1-5 5 .9 7-5.9-3.3-6 3.3 1-7-5-5 7-1Z"/>',
+  feedback: '<path d="M5 3h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 8h8m-8 4h5"/>',
+  life: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/>',
+  history: '<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8m0-5v5h5m4-1v5l3 2"/>',
+  people: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1m0-15a3.6 3.6 0 0 1 0 7m2 2q4 1 4 6"/>',
+};
+
+function icon(name) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
+}
+
+const privacy = `<span class="idp-bio-privacy">${icon("lock")}Coaching staff only</span>`;
+const meetingDate = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/New_York",
 });
 
-export function getSquadFacts({ ui, playerDetail }, context) {
-  if (ui.profileView !== "player-profile" || !ui.selectedPlayerId
-    || playerDetail?.profile?.playerId !== ui.selectedPlayerId) return null;
-  const player = findSquadPlayer(context.getPlayerProfilesState() || {}, ui.selectedPlayerId);
-  if (!player || player.deletedAt || player.archivedAt) return null;
-  return {
-    age: getPlayerProfileDisplayAgeValue(player),
-    otherRoles: Array.isArray(player.secondaryRoles) ? player.secondaryRoles.filter(Boolean).join(", ") : "",
-    side: playerProfilePreferredSideOptions.find(({ key }) => key === player.preferredSide)?.label,
-  };
+function dateLabel(meeting) {
+  const time = Date.parse(meeting.createdAt);
+  return Number.isFinite(time) ? meetingDate.format(time) : "";
 }
 
-function renderFacts(profile, squad) {
-  const { position, role } = profile;
-  const row = (key, value) => `<div><dt>${key}</dt><dd>${escapeHtml(value || "—")}</dd></div>`;
-  return `<article class="idp-bio-facts" aria-label="Player details">
-    <h3>Player details</h3>
-    <dl>
-      ${row("Position", position)}
-      ${row("Age", squad?.age)}
-      ${row("Squad number", profile.squadNumber)}
-      ${role && role !== position ? row("Primary role", role) : ""}
-      ${squad?.otherRoles ? row("Other roles", squad.otherRoles) : ""}
-      ${squad?.side ? row("Preferred side", squad.side) : ""}
-    </dl>
-  </article>`;
-}
-
-function guide(expanded) {
-  return `<details class="idp-conversation-guide"${expanded ? " open" : ""}>
+function guide(open = false) {
+  return `<details class="idp-conversation-guide"${open ? " open" : ""}>
     <summary>Conversation starters</summary>
-    <ul>
-      <li>What do you enjoy doing away from football?</li>
-      <li>When do you feel most confident on the pitch?</li>
-      <li>How do you like to receive feedback?</li>
-      <li>What can I do to help you feel supported?</li>
-    </ul>
+    <ul>${meetingTopics.map(({ question }) => `<li>${escapeHtml(question)}</li>`).join("")}</ul>
   </details>`;
 }
 
-const privacy = `<span class="idp-bio-privacy">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-    <rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>
-  </svg>Coaching staff only</span>`;
-
-function renderConversation(profile, conversation) {
-  const name = profile.playerName?.trim().split(/\s+/)[0] || "the player";
-  const editable = conversation?.status === "ready";
-  const notes = editable && conversation.notes;
-  const error = conversation?.status === "unavailable";
-  return `<article class="idp-bio-conversation">
+function renderVoice(name, latest) {
+  const hasWords = meetingTopics.some(({ key }) => latest?.[key]);
+  const [first, ...others] = meetingTopics;
+  return `<article class="idp-bio-voice">
     <header>
-      <div><h3>Getting to know ${escapeHtml(name)}</h3>${editable ? privacy : ""}</div>
-      ${editable ? `<button type="button" data-idp-action="conversation" aria-haspopup="dialog">
-        ${notes ? "Edit notes" : '<span aria-hidden="true">+</span> Add notes'}</button>` : ""}
+      <div>
+        <h3>${hasWords ? `In ${escapeHtml(name)}’s words` : `Getting to know ${escapeHtml(name)}`}</h3>
+        <small>${hasWords ? `Recorded with coach · ${dateLabel(latest)}` : "Conversation starters"}</small>
+      </div>
+      <button class="idp-bio-start" type="button" data-idp-action="profile-meeting" aria-haspopup="dialog">
+        ${icon("feedback")} Start conversation
+      </button>
     </header>
-    ${conversation?.status === "loading" ? '<p role="status">Loading conversation notes…</p>' : ""}
-    ${error ? `<p role="status">Could not load notes. <button type="button" data-idp-retry-conversation>Try again</button></p>` : ""}
-    ${notes ? `<p class="idp-bio-notes">${escapeHtml(notes)}</p>` : ""}
-    ${guide(!notes)}
+    ${!hasWords || latest?.identity ? `<blockquote><span aria-hidden="true">“</span><p>${escapeHtml(latest?.identity || first.question)}${latest?.identity ? "”" : ""}</p></blockquote>` : ""}
+    ${others.filter(({ key }) => !hasWords || latest?.[key]).map(({ key, label, question }) => `
+      <div class="idp-bio-answer">
+        <span>${icon(key)}</span>
+        <div><h4>${escapeHtml(label)}</h4><p>${escapeHtml(latest?.[key] || question)}</p></div>
+      </div>`).join("")}
   </article>`;
 }
 
-export function renderPlayerBio(profile, squad, conversation) {
+function renderAgreements(name, meetings) {
+  const latest = meetings[0];
+  return `<article class="idp-bio-agreements">
+    <header>
+      <h3>What we agreed</h3>
+      <span class="idp-bio-together">${icon("people")} Player &amp; coach</span>
+    </header>
+    ${latest ? `
+      ${renderAgreement(latest, name)}
+      <details class="idp-bio-history">
+        <summary>${icon("history")} Conversation history (${meetings.length})</summary>
+        ${meetings.map((meeting) => `<details>
+          <summary>${dateLabel(meeting)} · ${escapeHtml(meeting.coachName)}</summary>
+          ${renderMeetingSummary(meeting, name)}
+        </details>`).join("")}
+      </details>` : `<p class="idp-bio-empty">Agree on one next step each during your first conversation.</p>`}
+  </article>`;
+}
+
+function renderPrivateNotes(notes) {
+  return `<article class="idp-bio-private">
+    <header>
+      <div><h3>Staff notes</h3>${privacy}</div>
+      <button type="button" data-idp-action="conversation" aria-haspopup="dialog">
+        ${notes ? "Edit notes" : '<span aria-hidden="true">+</span> Add notes'}</button>
+    </header>
+    ${notes ? `<details><summary>Show notes</summary><p class="idp-bio-notes">${escapeHtml(notes)}</p></details>` : ""}
+  </article>`;
+}
+
+function renderFallback(conversation) {
+  let message = "";
+  if (conversation?.status === "loading") message = '<p role="status">Loading conversations…</p>';
+  if (conversation?.status === "unavailable") {
+    message = '<p role="status">Could not load conversations. <button type="button" data-idp-retry-conversation>Try again</button></p>';
+  }
+  return `<article>${message}${guide(true)}</article>`;
+}
+
+export function renderPlayerBio(profile, squad, conversation, meetingOpen = false) {
+  const name = profile.playerName?.trim().split(/\s+/)[0] || "Player";
+  const ready = conversation?.status === "ready";
+  const meetings = ready ? conversation.meetings || [] : [];
   return `<section class="idp-player-bio" aria-label="Player profile">
-    ${renderFacts(profile, squad)}
-    ${renderConversation(profile, conversation)}
+    ${renderBioPitch(profile, squad, meetings[0]?.strongFoot)}
+    <div class="idp-bio-conversation">
+      ${ready ? renderVoice(name, meetings[0]) + renderAgreements(name, meetings)
+        + (meetingOpen ? "" : renderPrivateNotes(conversation.notes)) : renderFallback(conversation)}
+    </div>
   </section>`;
 }
 
 export function renderConversationForm({ notes }, footer) {
   return `<form class="idp-action-form" data-idp-save-conversation>
     <div class="idp-form-dialog-body">
-      ${guide(false)}
+      ${guide()}
       <label><span>Conversation summary</span>
         <textarea name="notes" rows="7" maxlength="1200" autofocus autocomplete="off" aria-describedby="idp-conversation-hint"
           placeholder="What matters to this player? How can we support them?">${escapeHtml(notes)}</textarea>

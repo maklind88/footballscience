@@ -1,3 +1,4 @@
+const { isDeepStrictEqual } = require("node:util");
 const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
 const { buildTeamParams, insertRow, patchRows, selectRows } = require("./idp-database-core.js");
 const { isUuid } = require("./leaderboard-contract.js");
@@ -12,14 +13,71 @@ const denied = fail(403, "Active coaching access for this player is required.");
 const unavailable = fail(503, "Conversation notes are temporarily unavailable.");
 const conflict = fail(409, "The player profile changed. Reload the notes before saving again.");
 
-function validEdit(body) {
-  if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length !== 3 ||
-    !["notes", "profileId", "rowVersion"].every((key) => Object.hasOwn(body, key))) return false;
+const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const meetingFields = ["playerStep", "coachStep", "identity", "strength", "feedback", "life"];
+const normalize = (text) => text.replace(/\r\n?/g, "\n").trim();
+
+function parseMeeting(value) {
+  if (!isRecord(value) || Object.keys(value).some((key) => key !== "strongFoot" && !meetingFields.includes(key))) return null;
+  const foot = Object.hasOwn(value, "strongFoot") ? value.strongFoot : "";
+  if (!["", "Left", "Right", "Both"].includes(foot)) return null;
+  const meeting = { strongFoot: foot };
+  for (const key of meetingFields) {
+    const required = key === "playerStep" || key === "coachStep";
+    const text = Object.hasOwn(value, key) ? value[key] : "";
+    if (typeof text !== "string" || text.length > (required ? 280 : 240) || text.includes("\0")) return null;
+    meeting[key] = normalize(text);
+    if (required && !meeting[key]) return null;
+  }
+  return meeting;
+}
+
+function parseEdit(body) {
+  if (!isRecord(body) || Object.keys(body).length !== 3 ||
+    !Object.hasOwn(body, "profileId") || !Object.hasOwn(body, "rowVersion")) return null;
   const { notes, profileId, rowVersion } = body;
-  if (typeof notes !== "string" || notes.includes("\0") || notes.length > 1200) return false;
-  if (profileId === "") return rowVersion === 0 && Boolean(notes.trim());
-  return typeof profileId === "string" && profileId.length === 36 && isUuid(profileId) &&
-    Number.isInteger(rowVersion) && rowVersion > 0 && rowVersion < 2147483647;
+  if (profileId === "") {
+    if (rowVersion !== 0) return null;
+  } else if (typeof profileId !== "string" || profileId.length !== 36 || !isUuid(profileId) ||
+    !Number.isInteger(rowVersion) || rowVersion < 1 || rowVersion >= 2147483647) return null;
+  if (Object.hasOwn(body, "meeting")) {
+    const meeting = parseMeeting(body.meeting);
+    return meeting ? { meeting } : null;
+  }
+  if (!Object.hasOwn(body, "notes") || typeof notes !== "string" || notes.includes("\0") || notes.length > 1200) return null;
+  if (!profileId && !notes.trim()) return null;
+  return { notes: normalize(notes) || null };
+}
+
+function validName(name) {
+  return typeof name === "string" && name.length <= 180 && !!name.trim() && !name.includes("@");
+}
+
+function coachName(profile) {
+  if (validName(profile?.displayName)) return profile.displayName.trim();
+  const name = [profile?.firstName, profile?.lastName].filter(validName).join(" ");
+  return validName(name) ? name.trim() : "Coach";
+}
+
+function validMeetingRecord(entry) {
+  if (!isRecord(entry)) return false;
+  const { coachName: name, createdAt, ...answer } = entry;
+  return validName(name)
+    && typeof createdAt === "string" && Number.isFinite(Date.parse(createdAt)) && new Date(createdAt).toISOString() === createdAt
+    && isDeepStrictEqual(answer, parseMeeting(answer));
+}
+
+function validHistory(metadata) {
+  if (!isRecord(metadata)) return false;
+  if (!Object.hasOwn(metadata, "staffMeetingsV1")) return true;
+  return Array.isArray(metadata.staffMeetingsV1) && metadata.staffMeetingsV1.every(validMeetingRecord);
+}
+
+function editFields(edit, profile, actor) {
+  if (!edit.meeting) return { learning_notes: edit.notes, updated_by: actor.id };
+  const entry = { ...edit.meeting, createdAt: new Date().toISOString(), coachName: coachName(actor.profile) };
+  const history = profile?.metadata.staffMeetingsV1 || [];
+  return { metadata: { ...profile?.metadata, staffMeetingsV1: [entry, ...history] }, updated_by: actor.id };
 }
 
 function verifiedCoach(platform, team, actorId, mode) {
@@ -37,12 +95,14 @@ function matchesProfile(row, playerId) {
     && row.organization_id === idpScope.organizationId && row.team_id === idpScope.teamId
     && ["active", "watch", "completed"].includes(row.status)
     && Number.isInteger(row.row_version) && row.row_version > 0
-    && (row.learning_notes === null || typeof row.learning_notes === "string");
+    && (row.learning_notes === null || typeof row.learning_notes === "string") && validHistory(row.metadata);
 }
 
 function projectNotes(playerId, row) {
+  const meetings = row?.metadata.staffMeetingsV1;
   return { status: 200, payload: {
     ok: true, playerId, profileId: row?.id || "", rowVersion: row?.row_version || 0, notes: row?.learning_notes || "",
+    ...(meetings?.length ? { meetings } : {}),
   } };
 }
 
@@ -59,7 +119,8 @@ async function handleIdpProfileConversation({ actor, query, body }, {
     || query.get("action") !== "profile-conversation" || [...query.keys()].length !== 2) {
     return fail(400, "Choose a single player.");
   }
-  if (mode === "write" && !validEdit(body)) return fail(400, "Check the notes and the current profile version.");
+  const edit = mode === "write" ? parseEdit(body) : null;
+  if (mode === "write" && !edit) return fail(400, "Check the conversation fields and the current profile version.");
 
   try {
     const platform = await readScope(actor);
@@ -73,7 +134,7 @@ async function handleIdpProfileConversation({ actor, query, body }, {
     params.set("player_id", `eq.${playerId}`);
     params.set("deleted_at", "is.null");
     params.set("status", "neq.archived");
-    params.set("select", "id,organization_id,team_id,player_id,status,deleted_at,row_version,learning_notes");
+    params.set("select", "id,organization_id,team_id,player_id,status,deleted_at,row_version,learning_notes,metadata");
     const result = await readRows("idp_profiles", new URLSearchParams(params));
     if (!result.ok || !Array.isArray(result.payload) || result.payload.length > 1) return unavailable;
     const current = result.payload[0];
@@ -81,8 +142,8 @@ async function handleIdpProfileConversation({ actor, query, body }, {
     if (mode === "read") return projectNotes(playerId, current);
 
     if ((current?.id || "") !== body.profileId || (current?.row_version || 0) !== body.rowVersion) return conflict;
-    const notes = body.notes.replace(/\r\n?/g, "\n").trim() || null;
-    const fields = { learning_notes: notes, updated_by: actor.id };
+    // A version check protects the read-modify-write of metadata against concurrent notes and meetings.
+    const fields = editFields(edit, current, platform.actor);
     let saved;
     if (current) {
       params.set("id", `eq.${current.id}`);
@@ -98,7 +159,10 @@ async function handleIdpProfileConversation({ actor, query, body }, {
     if (!saved.ok) return saved.status === 409 ? conflict : unavailable;
     if (current && saved.payload?.length === 0) return conflict;
     const row = saved.payload?.[0];
-    if (saved.payload?.length !== 1 || !matchesProfile(row, playerId) || row.learning_notes !== notes
+    const expectedNotes = edit.meeting ? (current?.learning_notes ?? null) : edit.notes;
+    const expectedMetadata = fields.metadata || current?.metadata;
+    if (saved.payload?.length !== 1 || !matchesProfile(row, playerId) || row.learning_notes !== expectedNotes
+      || (expectedMetadata && !isDeepStrictEqual(row.metadata, expectedMetadata))
       || (current && current.id !== row.id) || row.row_version !== body.rowVersion + 1) return unavailable;
     return projectNotes(playerId, row);
   } catch {

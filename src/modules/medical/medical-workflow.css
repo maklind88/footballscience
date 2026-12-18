@@ -1,4 +1,5 @@
 @import url("./medical-cases.css");
+@import url("./medical-rehab-list.css");
 
 #medicalTeamWorkspace .medical-submenu {
   display: inline-flex;

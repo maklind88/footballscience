@@ -209,6 +209,12 @@ test("Medical operations renderer owns operations tabs, private system, and coac
   expect(programsMarkup).toContain("data-medical-program-list-panel");
   expect(programsMarkup).toContain("Rehab programs");
   expect(programsMarkup).toContain("Player programs");
+  expect(renderer.renderSubmenu("programs")).toBe("");
+  expect(programsMarkup).toContain('data-medical-subtab="rtp-library"');
+  expect(programsMarkup).toContain('data-medical-rtp-exercise-open="plan-2"');
+  expect(programsMarkup).toContain("<strong>1 exercise</strong>");
+  expect(programsMarkup).not.toContain('data-medical-create-program="p1"');
+  expect(programsMarkup).not.toContain('data-medical-create-program="p2"');
   expect(programsMarkup).toContain("2 active");
   expect(programsMarkup).toContain("Create program");
   expect(programsMarkup).toContain("Field Board");

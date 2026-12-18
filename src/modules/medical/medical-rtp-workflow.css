@@ -179,7 +179,6 @@ body[data-theme-mode="dark"] #medicalTeamWorkspace .medical-exercise-search-fiel
 #medicalTeamWorkspace .medical-program-exercise-actions button { min-height: 36px; }
 #medicalTeamWorkspace .medical-program-review-date { display: grid; gap: 0.5rem; }
 #medicalTeamWorkspace .medical-program-review-date button { width: fit-content; }
-#medicalTeamWorkspace .medical-programs-resource-surface:has([data-medical-program-view="detail"]) > .medical-programs-resource-bar { display: none; }
 #medicalTeamWorkspace .medical-program-board-card .medical-program-detail-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; text-align: left; gap: 1rem; }
 #medicalTeamWorkspace .medical-program-detail-head > div { text-align: left; }
 #medicalTeamWorkspace .medical-program-detail-head [data-medical-board-name-option] { font-size: 1.25rem; }

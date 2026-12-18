@@ -1,7 +1,6 @@
 import { medicalRtpExerciseBank } from "./medical-rtp-exercise-bank-data.mjs";
 import { medicalRtpLibraryProfiles as defaultMedicalRtpLibraryProfiles } from "./medical-rtp-library-data.mjs";
 import { createMedicalRtpLibraryRenderer } from "./medical-rtp-library-renderer.mjs";
-import { createMedicalRtpProgramResourcesRenderer } from "./medical-rtp-program-resources-renderer.mjs";
 import { createMedicalRtpProgramWorkspaceRenderer } from "./medical-rtp-program-workspace-renderer.mjs";
 import { createMedicalRtpProgramRenderer } from "./medical-rtp-program-renderer.mjs";
 import { createMedicalReportsRenderer } from "./medical-reports-renderer.mjs";
@@ -104,7 +103,7 @@ ${renderTabs(parent, primary, "medical-ops-tabs-top")}
   };
 
   const renderSubmenu = activeTab => {
-    const items = ["programs", "rtp-library"].includes(activeTab)
+    const items = activeTab === "rtp-library"
       ? [["programs", "Player programs"], ["rtp-library", "RTP Library"]]
       : ["season", "history", "recovery"].includes(activeTab)
         ? [["season", "Summary"], ["history", "History"], ["recovery", "Recovery"]]
@@ -134,12 +133,8 @@ ${renderTabs(parent, primary, "medical-ops-tabs-top")}
     getMedicalRtpPhaseOption,
   });
 
-  const rtpProgramResourcesRenderer = createMedicalRtpProgramResourcesRenderer({ escapeHtml });
   const renderPrograms = (summary) =>
-    rtpProgramResourcesRenderer.render(
-      rtpProgramWorkspaceRenderer.renderRtpProgramsWorkspace(summary),
-      medicalRtpExerciseBank.length
-    );
+    rtpProgramWorkspaceRenderer.renderRtpProgramsWorkspace(summary, medicalRtpExerciseBank.length);
 
   const rtpLibraryRenderer = createMedicalRtpLibraryRenderer({
     escapeHtml,

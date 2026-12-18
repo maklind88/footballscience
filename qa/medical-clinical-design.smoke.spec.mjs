@@ -27,7 +27,7 @@ test("Medical quick recommendations have accessible labels without hover explana
 for (const width of [1418, 390, 320]) {
   test(`Medical active program count sits beside its heading at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
-    await openMedical(page, "/assets/pwa/icon-192.png");
+    await openMedical(page, { photoPath: "/assets/pwa/icon-192.png" });
     const rosterPhoto = page.locator('.medical-roster-row img[alt="Design Player 1"]');
     await expect.poll(() => rosterPhoto.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
     const rosterSrc = await rosterPhoto.getAttribute("src");
@@ -79,10 +79,10 @@ async function expectShadowFreeControls(container) {
   expect(shadows).toEqual([]);
 }
 
-async function openMedical(page, photoPath = "") {
+async function openMedical(page, { photoPath = "", emptyProgram = false } = {}) {
   await page.emulateMedia({ colorScheme: "light" });
   await page.clock.setFixedTime(new Date("2026-09-08T16:00:00Z"));
-  await page.addInitScript((photoPath) => {
+  await page.addInitScript(({ photoPath, emptyProgram }) => {
     if (localStorage.getItem("qa-medical-design-seeded")) return;
     localStorage.setItem("qa-medical-design-seeded", "true");
     const values = [0, 10, 25, 50, 75, 100];
@@ -121,7 +121,7 @@ async function openMedical(page, photoPath = "") {
         medicalBoard: {
           pitchMode: "full-wide",
           elements: [{ id: "qa-zone", type: "zone", x: 20, y: 20, x2: 45, y2: 50, color: "#dc2626" }],
-          exercises: [{ id: "qa-exercise", title: "Controlled strength exercise", phase: "Rehab", dose: "3 x 8", focusArea: "knee", detail: "Clinical review before progression." }],
+          exercises: emptyProgram ? [] : [{ id: "qa-exercise", title: "Controlled strength exercise", phase: "Rehab", dose: "3 x 8", focusArea: "knee", detail: "Clinical review before progression." }],
         },
       }],
     }));
@@ -130,7 +130,7 @@ async function openMedical(page, photoPath = "") {
       importVersion: "qa-medical-design",
       events: [{ id: "qa-design-training", date: "2026-09-08", type: "training", title: "Training" }],
     }));
-  }, photoPath);
+  }, { photoPath, emptyProgram });
   await page.goto("/?workspace=medical-team");
   await page.waitForFunction(() => window.__footballScienceAppReady && document.querySelector("#loginScreen")?.hidden);
   await page.evaluate(() => {
@@ -138,6 +138,47 @@ async function openMedical(page, photoPath = "") {
     window.dispatchEvent(new CustomEvent("platform:open-workspace", { detail: { workspaceId: "medical-team" } }));
   });
   await expect(page.locator(".medical-position-group-head").first()).toBeVisible();
+}
+
+for (const width of [1418, 320]) {
+  test(`Medical Rehab shortcuts keep player and injury context at ${width}px`, async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height: 763 });
+    await openMedical(page, { emptyProgram: true });
+    await page.locator('[data-medical-ops-tab="programs"]').click();
+    const list = page.locator(".medical-program-list-panel");
+    await expect(page.locator(".medical-submenu")).toHaveCount(0);
+    await expect(list.getByText("Overdue", { exact: true })).toBeVisible();
+    await expect(list.getByText("0/3 steps passed", { exact: true })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`rehab-list-${width}.png`) });
+    await list.getByRole("button", { name: "Add exercises for Design Player 1" }).click();
+    await expect(page.getByLabel("Player / injury")).toHaveValue("qa-design-case");
+    await page.getByRole("button", { name: "Close Exercise Bank" }).click();
+    const create = list.getByRole("button", { name: "Create program" });
+    await create.click();
+    const picker = page.getByRole("dialog", { name: "Choose a player" });
+    await expect(picker.locator('[data-medical-create-program="qa-design-0"]')).toHaveCount(0);
+    const search = picker.getByRole("searchbox");
+    await expect(search).toBeFocused();
+    await search.fill("not-a-player");
+    await expect(picker.getByText("No players found")).toBeVisible();
+    await search.fill("#2");
+    await expect(picker.locator('[data-medical-create-program="qa-design-10"]')).toBeVisible();
+    await search.fill("defender");
+    await expect(picker.locator('[data-medical-create-program="qa-design-10"]')).toBeVisible();
+    await search.fill("design player 2");
+    await expect(picker.locator("[data-medical-create-program]:visible")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    if (await picker.isVisible()) await page.keyboard.press("Escape");
+    await expect(create).toBeFocused();
+    await create.click();
+    await expect(search).toHaveValue("");
+    await page.screenshot({ path: testInfo.outputPath(`rehab-picker-${width}.png`) });
+    await search.fill("Design Player 2");
+    await picker.locator('[data-medical-create-program="qa-design-10"]').click();
+    await expect(page.locator(".medical-modal-header")).toContainText("Design Player 2");
+    await expect(page.locator("#medicalInjuryPlanForm")).toBeVisible();
+  });
 }
 
 async function expectDialogFits(page, dialog) {

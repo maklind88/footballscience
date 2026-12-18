@@ -3,10 +3,8 @@ import {
   renderTacticalBoardPitchSvgLines,
   renderTacticalBoardSvgElement,
 } from "../tactical-board/index.mjs";
-import {
-  getMedicalRtpTrackerSummary,
-  hasMedicalRtpProgramStarter,
-} from "./medical-rtp-tracker-helpers.mjs";
+import { getMedicalRtpTrackerSummary } from "./medical-rtp-tracker-helpers.mjs";
+import { createMedicalRtpProgramResourcesRenderer } from "./medical-rtp-program-resources-renderer.mjs";
 import { getMedicalRtpExerciseCatalogItems } from "./medical-rtp-exercise-bank-data.mjs";
 import { createMedicalDisplayHelpers } from "./medical-display-helpers.mjs";
 import { getMedicalExerciseDemonstration, renderMedicalExerciseMedia } from "./medical-rtp-exercise-media.mjs";
@@ -48,7 +46,6 @@ const getProgramPlayerItems = (summary = {}) => {
         player: signal.player || {},
         plan,
         signal,
-        hasProgramStarter: hasMedicalRtpProgramStarter(plan),
         tracker: plan ? getMedicalRtpTrackerSummary(plan) : null,
       };
     });
@@ -61,7 +58,6 @@ const getProgramPlayerItems = (summary = {}) => {
       player,
       plan,
       signal: { player, activePlan: plan, primaryActionDriver: plan.injuryType || "Active RTP case" },
-      hasProgramStarter: hasMedicalRtpProgramStarter(plan),
       tracker: getMedicalRtpTrackerSummary(plan),
     });
   });
@@ -133,50 +129,9 @@ export function createMedicalRtpProgramWorkspaceRenderer({
   renderMedicalPlayerAvatar = createMedicalDisplayHelpers({ escapeHtml }).renderMedicalPlayerAvatar,
   getMedicalRtpPhaseOption = defaultGetMedicalRtpPhaseOption,
 } = {}) {
-  const renderProgramAction = ({ player, plan }) => {
-    if (plan?.id) {
-      return `<button type="button" class="medical-program-row-action" data-medical-open-program-detail="${escapeHtml(plan.id)}">Open</button>`;
-    }
-    return `<button type="button" class="medical-program-row-action medical-program-row-action-secondary" data-medical-create-program="${escapeHtml(player.id)}">Create program</button>`;
-  };
-
-  const renderPlayerProgramRow = (item, selectedPlanId = "") => {
-    const { player, plan, signal, tracker, hasProgramStarter } = item;
-    const participation = Number(plan?.participation ?? signal.record?.participation ?? 100);
-    const tone = plan ? getParticipationTone(participation) : "neutral";
-    const phaseLabel = plan ? getMedicalRtpPhaseOption(plan.rtpPhase).label : "No active medical plan";
-    const title = plan?.injuryType || signal.primaryDriver || signal.primaryActionDriver || "Available";
-    const meta = plan
-      ? [plan.bodyArea, `${Number.isFinite(participation) ? participation : 100}%`, phaseLabel].filter(Boolean).join(" / ")
-      : [player.position || "Position", "No program"].filter(Boolean).join(" / ");
-    const trackerLabel = tracker?.total ? tracker.completionLabel : hasProgramStarter ? "Plan configured" : plan ? "Set review criteria" : "No plan";
-    const windowLabel = plan
-      ? `${formatMedicalDateLabel(plan.startDate)} - ${formatMedicalDateLabel(plan.endDate)}`
-      : "Create only when clinically needed";
-    const boardAttrs = plan?.id
-      ? `data-medical-select-board-plan="${escapeHtml(plan.id)}" aria-selected="${plan.id === selectedPlanId ? "true" : "false"}"`
-      : "";
-    return `
-<article class="medical-program-player-row medical-program-player-row-${escapeHtml(tone)}${plan?.id === selectedPlanId ? " is-board-selected" : ""}" ${boardAttrs}>
-<div class="medical-program-player-identity">
-${renderMedicalPlayerAvatar(player, "medical-program-avatar")}
-<span>
-<strong>${escapeHtml(player.name || "Player")}</strong>
-<small>${escapeHtml(player.position || "Position")}</small>
-</span>
-</div>
-<div class="medical-program-player-case">
-<strong>${escapeHtml(title)}</strong>
-<small>${escapeHtml(meta)}</small>
-</div>
-<div class="medical-program-player-window">
-<strong>${escapeHtml(windowLabel)}</strong>
-<small>${escapeHtml(trackerLabel)}</small>
-</div>
-${renderProgramAction(item)}
-</article>
-`;
-  };
+  const { renderList, renderExerciseBankOverlay } = createMedicalRtpProgramResourcesRenderer({
+    escapeHtml, renderMedicalPlayerAvatar, getMedicalRtpPhaseOption, getMedicalBoardExercises, getParticipationTone,
+  });
 
   const renderBoardPlayer = ({ player = {}, plan = {} } = {}) => {
     const participation = Number(plan?.participation ?? 0);
@@ -595,49 +550,23 @@ ${renderTacticalBoardPitchSvgLines("full-wide", { escapeHtml, className: "medica
 
   const renderMedicalBoardEditorOverlays = (items = []) => items.map(renderMedicalBoardEditorOverlay).join("");
 
-  const renderRtpProgramsWorkspace = (summary = {}) => {
+  const renderRtpProgramsWorkspace = (summary = {}, exerciseCount = 0) => {
     const playerItems = getProgramPlayerItems(summary);
-    const activeItems = playerItems.filter((item) => item.plan);
-    const inactiveItems = playerItems.filter((item) => !item.plan);
     const boardItems = getBoardItems(summary);
     const requestedSelectedPlanId = String(summary.selectedMedicalBoardPlanId || "");
     const selectedPlanId = boardItems.some((item) => item.plan?.id === requestedSelectedPlanId)
       ? requestedSelectedPlanId
       : "";
-    const activePrograms = activeItems.length;
     const programView = selectedPlanId ? "detail" : "list";
     return `
 <div class="medical-rtp-programs-workspace medical-programs-workspace">
 <section class="medical-programs-layout medical-programs-layout-${escapeHtml(programView)}" data-medical-programs-layout data-medical-program-view="${escapeHtml(programView)}" aria-label="Medical programs workspace">
-<article class="medical-program-list-panel" data-medical-program-list-panel ${selectedPlanId ? "hidden" : ""}>
-<header>
-<div>
-<span>Rehab programs</span>
-<strong>Player programs</strong>
-</div>
-<small>${activePrograms} active</small>
-</header>
-<div class="medical-program-player-list medical-program-active-list">
-${activeItems.length
-    ? activeItems.map((item) => renderPlayerProgramRow(item, selectedPlanId)).join("")
-    : `<div class="medical-program-empty"><strong>No active programs</strong><span>Create a program when a player needs structured rehabilitation.</span></div>`}
-</div>
-${inactiveItems.length ? `
-<details class="medical-program-squad-starters">
-<summary>
-<span><strong>Create program</strong><small>Select a squad player</small></span>
-<b>${inactiveItems.length}</b>
-</summary>
-<div class="medical-program-player-list">
-${inactiveItems.map((item) => renderPlayerProgramRow(item, selectedPlanId)).join("")}
-</div>
-</details>
-` : ""}
-</article>
+${renderList(playerItems, boardItems, selectedPlanId, exerciseCount)}
 ${renderMedicalBoard(boardItems, selectedPlanId)}
 </section>
 ${renderMedicalBoardEditorOverlays(boardItems)}
 </div>
+${renderExerciseBankOverlay()}
 `;
   };
 

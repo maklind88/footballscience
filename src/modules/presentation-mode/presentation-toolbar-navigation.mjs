@@ -2,8 +2,8 @@
 // and other controls inside a panel keep their native keyboard behavior.
 export function navigateEditingTools(event) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
-  const trigger = event.target.closest?.(".presentation-keynote-tool");
-  const strip = trigger?.closest("[data-presentation-text-toolbar]");
+  const trigger = event.target.closest?.(".presentation-keynote-tool, .presentation-command-icon");
+  const strip = trigger?.closest("[data-presentation-text-toolbar], .presentation-pass-controls");
   if (!strip) return false;
   const menu = trigger.closest("details");
   if (event.key === "ArrowDown" && menu) {
@@ -16,7 +16,7 @@ export function navigateEditingTools(event) {
     return true;
   }
   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return false;
-  const tools = [...strip.querySelectorAll(".presentation-keynote-tool:not(:disabled)")];
+  const tools = [...strip.querySelectorAll(":is(.presentation-keynote-tool, .presentation-command-icon):not(:disabled)")];
   const index = tools.indexOf(trigger);
   if (index === -1) return false;
   const direction = event.key === "ArrowRight" ? 1 : -1;

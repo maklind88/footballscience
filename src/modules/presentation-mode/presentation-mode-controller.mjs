@@ -5186,8 +5186,14 @@ export function createPresentationModeController(dependencies = {}) {
       addTextBox();
       return;
     }
-    if (event.target.closest("[data-presentation-add-info-menu]")) {
-      event.target.closest("details")?.removeAttribute("open");
+    const newSlideButton = event.target.closest("[data-presentation-add-info-menu]");
+    if (newSlideButton) {
+      const menu = newSlideButton.closest("details");
+      // On cancel, the chooser restores focus to the active element. The
+      // nested New slide action disappears when its menu closes.
+      const launcher = menu?.querySelector("summary") || newSlideButton;
+      menu?.removeAttribute("open");
+      launcher.focus({ preventScroll: true });
       openSlideChooser();
       return;
     }

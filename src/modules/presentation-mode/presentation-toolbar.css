@@ -1,5 +1,8 @@
 /* Presentation commands and object tools share one compact, predictable bar. */
 .presentation-control-bar.is-organized {
+  --tool-size: 23px;
+  --tool-label: 12px;
+  --tool-height: 48px;
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto;
   grid-template-areas: "brand edit pass actions"; align-items: center;
   gap: 14px; padding: 8px 14px; min-height: 68px;
@@ -21,13 +24,11 @@
 }
 .presentation-control-bar.is-organized .presentation-control-edit-slot .presentation-text-toolbar {
   --tool-divider: 18px;
-  --tool-size: 23px;
-  --tool-label: 12px;
   position: static;
   transform: none;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr)) var(--tool-divider) repeat(3, minmax(0, 1fr)) var(--tool-divider) minmax(88px, 1.65fr);
-  grid-auto-rows: 48px;
+  grid-auto-rows: var(--tool-height);
   align-items: center;
   width: min(100%, 664px);
   gap: 0;
@@ -56,7 +57,7 @@
   height: 100%;
 }
 
-.presentation-control-bar.is-organized .presentation-text-toolbar .presentation-keynote-tool {
+.presentation-control-bar.is-organized :is(.presentation-text-toolbar .presentation-keynote-tool, .presentation-pass-controls .presentation-command-icon) {
   display: grid;
   place-items: center;
   align-content: center;
@@ -76,7 +77,7 @@
   transition: background-color .12s, border-color .12s, color .12s;
 }
 .is-organized .presentation-text-toolbar > .presentation-tool-popover { height: 100%; }
-.presentation-control-bar.is-organized .presentation-text-toolbar .presentation-keynote-tool > span:last-child {
+.presentation-control-bar.is-organized :is(.presentation-text-toolbar .presentation-keynote-tool, .presentation-pass-controls .presentation-command-icon) > span:last-child {
   position: static;
   width: auto;
   height: auto;
@@ -89,7 +90,7 @@
   text-transform: none;
   letter-spacing: -.1px;
 }
-.presentation-control-bar.is-organized .presentation-text-toolbar .presentation-keynote-tool:is(:hover, :focus-visible):where(:not(:disabled)) {
+.presentation-control-bar.is-organized :is(.presentation-text-toolbar .presentation-keynote-tool, .presentation-pass-controls .presentation-command-icon):is(:hover, :focus-visible):where(:not(:disabled)) {
   color: #fff;
   background: #ffffff10;
 }
@@ -99,11 +100,11 @@
   border-color: #83eeb866;
   background: #1c3c34;
 }
-.presentation-control-bar.is-organized .presentation-text-toolbar .presentation-keynote-tool:focus-visible {
+.presentation-control-bar.is-organized :is(.presentation-text-toolbar .presentation-keynote-tool, .presentation-pass-controls .presentation-command-icon):focus-visible {
   outline: 2px solid #91edb6;
   outline-offset: -2px;
 }
-.presentation-control-bar.is-organized .presentation-text-toolbar .presentation-keynote-tool:disabled {
+.presentation-control-bar.is-organized :is(.presentation-text-toolbar .presentation-keynote-tool, .presentation-pass-controls .presentation-command-icon):disabled {
   color: #80939f;
   background: transparent;
   opacity: 1;
@@ -112,8 +113,8 @@
 .presentation-keynote-icon.has-svg { position: static; display: inline-flex; flex: 0 0 20px; width: 20px; height: 20px; align-items: center; justify-content: center; color: inherit; }
 .presentation-keynote-icon.has-svg svg { display: block; width: 20px; height: 20px; }
 .presentation-keynote-icon.has-svg::before, .presentation-keynote-icon.has-svg::after { content: none; }
-.is-organized .presentation-text-toolbar .presentation-keynote-icon.has-svg,
-.is-organized .presentation-text-toolbar .presentation-keynote-icon.has-svg svg {
+.is-organized :is(.presentation-text-toolbar, .presentation-pass-controls) .presentation-keynote-icon.has-svg,
+.is-organized :is(.presentation-text-toolbar, .presentation-pass-controls) .presentation-keynote-icon.has-svg svg {
   width: var(--tool-size);
   height: var(--tool-size);
 }
@@ -124,12 +125,46 @@
 .is-organized [data-presentation-players-menu] > summary .has-svg { color: #85e7b5; }
 .is-organized [data-presentation-motion-menu] > summary .has-svg { color: #c2abff; }
 .is-organized [data-presentation-style-menu] > summary .has-svg { color: #9cdeec; }
-.is-organized .presentation-pass-controls { grid-area: pass; justify-content: flex-end; align-items: center; flex-wrap: nowrap; overflow: visible; gap: 6px; padding: 0; border: 0; }
+/* Keep the slide menus anchored to the bar, including in the compact rows. */
+.is-organized .presentation-pass-controls {
+  --command-width: clamp(54px, 4.45vw, 68px);
+  grid-area: pass;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: nowrap;
+  overflow: visible;
+  gap: 0;
+  padding: 0;
+  border: 0;
+}
+.presentation-control-bar.is-organized .presentation-pass-controls .presentation-command-icon {
+  width: var(--command-width);
+  height: var(--tool-height);
+  transition-property: background-color, border-color;
+}
+.presentation-control-bar.is-organized .presentation-pass-controls .presentation-new-slide-button {
+  width: calc(var(--command-width) + 10px);
+}
+.is-organized .presentation-insert-button .has-svg { color: #8ed3ff; }
+.is-organized .presentation-new-slide-button .has-svg { color: #85e7b5; }
+.is-organized [data-presentation-slide-actions-menu] > summary .has-svg { color: #c5d5df; }
+@media (min-width: 761px) {
+  .is-organized .presentation-pass-controls::before {
+    content: "";
+    width: 1px;
+    height: 28px;
+    margin-left: -1px;
+    transform: translateX(-7px);
+    background: #b4d5e433;
+  }
+}
+.presentation-control-bar.is-organized .presentation-pass-controls details[open] > .presentation-command-icon {
+  color: #a8efc6;
+  border-color: #83eeb866;
+  background: #1c3c34;
+}
 .presentation-control-bar.is-organized .presentation-tool-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 8px 10px; border: 1px solid #ffffff15; border-radius: 7px; background: #ffffff04; color: #d3dfe6; font: 550 11px/1.2 system-ui; white-space: nowrap; }
 .presentation-control-bar.is-organized .presentation-tool-button:hover { background: #ffffff0e; }
-.is-organized .presentation-new-slide-button { border-color: #91edb650; background: #91edb510; color: #bcf4d3; }
-.is-organized .presentation-new-slide-button .has-svg { width: 16px; height: 16px; flex-basis: 16px; }
-.is-organized .presentation-new-slide-button svg { width: 16px; height: 16px; }
 .is-organized .presentation-control-actions { grid-area: actions; gap: 8px; padding-left: 12px; border-left: 1px solid #ffffff16; }
 .is-organized .presentation-control-actions .is-primary { min-width: 88px; background: #91edb6; border-color: transparent; color: #0b3120; }
 .is-organized .presentation-control-actions .is-primary:hover { background: #b1f7cc; }
@@ -151,36 +186,30 @@
   .is-organized .presentation-control-brand > div { display: none; }
   .is-organized .presentation-control-actions { gap: 5px; }
   .is-organized .presentation-control-actions .is-primary { min-width: 78px; }
-  .is-organized .presentation-pass-controls { justify-content: flex-start; gap: 6px; }
+  .is-organized .presentation-pass-controls { --command-width: 72px; justify-content: center; }
   .is-organized .presentation-control-edit-slot { border-top: 1px solid #ffffff12; padding-top: 6px; }
   .is-organized .presentation-tool-popover { position: static; }
   .is-organized .presentation-tool-popover .presentation-tool-popover-panel { max-width: 100%; }
 }
-.presentation-control-bar.is-organized :is(.presentation-insert-button,.presentation-theme-button) { min-width: 72px; box-shadow: none; }
-.presentation-control-bar.is-organized .presentation-theme-button strong { font: inherit; }
 /* Compact rows retain their labels and don't borrow height from the slide. */
 @media (min-width: 761px) and (max-width: 1200px) {
   .is-organized .presentation-control-edit-slot { justify-content: flex-start; }
+  .is-organized .presentation-pass-controls { --command-width: clamp(46px, 10vw - 30px, 66px); }
 }
 @media (max-width: 1200px) {
-  .presentation-control-bar.is-organized .presentation-control-edit-slot .presentation-text-toolbar {
-    grid-auto-rows: 44px;
-    --tool-size: 21px;
-  }
+  .presentation-control-bar.is-organized { --tool-height: 44px; --tool-size: 21px; }
 }
 @media (max-width: 910px), (min-width: 1201px) and (max-width: 1300px) {
-  .presentation-control-bar.is-organized .presentation-control-edit-slot .presentation-text-toolbar {
-    --tool-divider: 8px;
-    --tool-label: 11px;
-  }
+  .presentation-control-bar.is-organized { --tool-label: 11px; }
+  .presentation-control-bar.is-organized .presentation-control-edit-slot .presentation-text-toolbar { --tool-divider: 8px; }
 }
 @media (min-width: 761px) and (max-width: 818px) {
-  .presentation-control-bar.is-organized .presentation-control-edit-slot .presentation-text-toolbar {
-    --tool-divider: 2px;
-    --tool-label: 10px;
-  }
+  .presentation-control-bar.is-organized { --tool-label: 10px; }
+  .presentation-control-bar.is-organized .presentation-control-edit-slot .presentation-text-toolbar { --tool-divider: 2px; }
 }
 @media (max-width: 500px) {
+  .is-organized .presentation-pass-controls { --command-width: 100%; }
+  .is-organized .presentation-pass-controls > * { flex: 1 1 0; min-width: 0; }
   .presentation-control-bar.is-organized .presentation-control-edit-slot .presentation-text-toolbar {
     grid-template-columns: repeat(20, minmax(0, 1fr));
     row-gap: 4px;
@@ -190,22 +219,4 @@
   .is-organized .presentation-text-toolbar > .presentation-history-controls { grid-column: span 8; }
   .presentation-control-bar.is-organized .presentation-text-toolbar::before,
   .presentation-control-bar.is-organized .presentation-text-toolbar::after { content: none; }
-}
-
-/* Slide commands use distinct silhouettes, equal hit targets and accessible names. */
-.presentation-control-bar.is-organized .presentation-pass-controls .presentation-command-icon {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 10px;
-  border: 1px solid transparent; border-radius: 8px; background: transparent;
-  color: #bccbd4; box-shadow: none;
-}
-.presentation-control-bar.is-organized .presentation-pass-controls .presentation-command-icon:hover {
-  color: #fff; background: #ffffff0b;
-}
-.presentation-control-bar.is-organized .presentation-pass-controls details[open] > .presentation-command-icon {
-  color: #a8efc6; border-color: #8bedb52e; background: #8bedb512;
-}
-.presentation-control-bar.is-organized .presentation-command-icon .has-svg,
-.presentation-control-bar.is-organized .presentation-command-icon svg {
-  width: 22px; height: 22px; flex-basis: 22px;
 }

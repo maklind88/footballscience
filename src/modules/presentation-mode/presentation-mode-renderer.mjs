@@ -170,8 +170,9 @@ export function createPresentationModeRenderer(options = {}) {
     const style = normalizePresentationSlideStyle(slide.style, { accentColor: slide.accentColor });
     return `
       <details class="presentation-theme-menu" data-presentation-theme-menu>
-        <summary class="presentation-tool-button presentation-theme-button presentation-command-icon" aria-label="Open slide theme picker" title="Theme">
-          ${renderToolbarIcon("theme")}
+        <summary class="presentation-tool-button presentation-theme-button presentation-command-icon" aria-label="Open slide theme picker" title="Theme"
+          style="--sample-bg: ${escapeHtml(style.backgroundColor)}; --sample-accent: ${escapeHtml(style.accentColor)}; --sample-text: ${escapeHtml(style.textColor)}">
+          ${renderToolbarIcon("theme")}<span>Theme</span>
         </summary>
         ${renderThemePanel(style)}
       </details>
@@ -338,7 +339,7 @@ export function createPresentationModeRenderer(options = {}) {
         <div class="presentation-control-edit-slot">
           ${renderTextToolbar(model)}
         </div>
-        <div class="presentation-pass-controls">
+        <div class="presentation-pass-controls" role="group" aria-label="Slide commands">
           ${readOnlySlide ? "" : renderInsertControl(model)}
           ${readOnlySlide ? "" : renderThemeControl(slide)}
           ${renderNewSlideControl(model)}
@@ -366,13 +367,17 @@ export function createPresentationModeRenderer(options = {}) {
 
   function renderInsertControl(model = {}) {
     return `<details class="presentation-insert-menu" data-presentation-insert-menu>
-      <summary class="presentation-tool-button presentation-insert-button presentation-command-icon" aria-label="Insert content" title="Insert content">${renderToolbarIcon("insert")}</summary>
+      <summary class="presentation-tool-button presentation-insert-button presentation-command-icon" aria-label="Insert content" title="Insert content">
+        ${renderToolbarIcon("insert")}<span>Insert</span>
+      </summary>
       ${renderInsertGallery({ escapeHtml })}
     </details>`;
   }
 
   function renderNewSlideControl() {
-    return `<button type="button" class="presentation-tool-button presentation-new-slide-button presentation-command-icon" data-presentation-add-info-menu aria-label="Choose new slide layout" title="New slide" aria-haspopup="dialog">${renderToolbarIcon("slideAdd")}</button>`;
+    return `<button type="button" class="presentation-tool-button presentation-new-slide-button presentation-command-icon" data-presentation-add-info-menu aria-label="Choose new slide layout" title="New slide" aria-haspopup="dialog">
+      ${renderToolbarIcon("slideAdd")}<span>New slide</span>
+    </button>`;
   }
 
   function renderToolbarIcon(type = "tool") {
@@ -392,9 +397,9 @@ export function createPresentationModeRenderer(options = {}) {
     const accessibleLabel = options.ariaLabel || label;
     return `
       <details class="presentation-tool-popover" ${attributes}>
-        <summary class="presentation-keynote-tool${options.iconOnly ? " presentation-command-icon" : ""}" title="${escapeHtml(options.title || label)}" aria-label="${escapeHtml(accessibleLabel)}">
+        <summary class="${options.commandLabel ? "presentation-command-icon" : "presentation-keynote-tool"}" title="${escapeHtml(options.title || label)}" aria-label="${escapeHtml(accessibleLabel)}">
           ${renderToolbarIcon(options.icon || "tool", options.iconLabel || "")}
-          ${options.iconOnly ? "" : `<span>${escapeHtml(label)}</span>`}
+          <span>${escapeHtml(options.commandLabel || label)}</span>
         </summary>
         <div class="presentation-tool-popover-panel presentation-menu-panel" role="group" aria-label="${escapeHtml(`${label} tools`)}">
           ${renderMenuHeader(label, escapeHtml)}
@@ -448,7 +453,7 @@ export function createPresentationModeRenderer(options = {}) {
   function renderSlideActions(model = {}, slide = {}) {
     return renderToolPopover("Slide", renderSlideActionsContent(model, slide, escapeHtml),
       `data-presentation-slide-actions-menu ${slide?.infoSlide?.id && !slide.readOnly ? "data-presentation-send-slide-menu" : ""}`,
-      { icon: "more", iconOnly: true, ariaLabel: "Slide actions", title: "Slide actions" });
+      { icon: "more", commandLabel: "More", ariaLabel: "Slide actions", title: "Slide actions" });
   }
 
   function renderContextMenu(model = {}) {

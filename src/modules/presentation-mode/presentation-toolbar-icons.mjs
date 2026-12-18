@@ -9,13 +9,20 @@ const paths = {
   style: '<path d="M3 6h3m5 0h10M3 12h10m5 0h3M3 18h3m5 0h10"/><g fill="currentColor" fill-opacity=".3"><circle cx="8.5" cy="6" r="2.4"/><circle cx="15.5" cy="12" r="2.4"/><circle cx="8.5" cy="18" r="2.4"/></g>',
   duplicate: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M15 8V4H4v11h4"/>',
   send: '<path d="M9 5H4v15h15v-5M13 4h7v7M20 4l-9 9"/>',
-  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  more: `<circle cx="12" cy="12" r="9.7" fill="currentColor" fill-opacity=".08" stroke-width="1.5"/>
+    <g fill="currentColor" stroke="none"><circle cx="7.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="16.5" cy="12" r="1.3"/></g>`,
   undo: '<path d="M8 3 3 8l5 5M3 8h12a6 6 0 0 1 0 12H9"/>',
   redo: '<path d="m16 3 5 5-5 5M21 8H9a6 6 0 0 0 0 12h6"/>',
   trash: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/>',
-  insert: '<rect x="3" y="4" width="14" height="16" rx="2"/><circle cx="7.5" cy="8.5" r="1"/><path d="m3 17 4-4 3 3 3-3 4 4M20 3v6M17 6h6"/>',
-  theme: '<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.5-3.3 1.5 1.5 0 0 1 1.1-2.5H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3Z"/><circle cx="7" cy="10" r=".8"/><circle cx="10" cy="6.5" r=".8"/><circle cx="15" cy="7" r=".8"/><circle cx="17.5" cy="11" r=".8"/>',
-  slideAdd: '<path d="M13 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-7M19 2v6M16 5h6"/><path d="M6 10h7M6 14h11"/>',
+  insert: `<rect x="2" y="4" width="20" height="16" rx="3" fill="currentColor" fill-opacity=".15"/>
+    <circle cx="7" cy="9" r="1.8" fill="#ffda86" stroke="none"/>
+    <path d="m3 17 4-4 3.5 3.5 6-7 5.5 6V17q0 3-3 3H5q-2 0-2-3Z" fill="currentColor" fill-opacity=".65" stroke="none"/>`,
+  theme: `<rect x="5" y="3.5" width="16.5" height="16.5" rx="2.8" fill="var(--sample-accent)" stroke="none" transform="rotate(10 13 12)"/>
+    <rect x="1.5" y="5" width="17" height="15.5" rx="2.5" fill="var(--sample-bg)" stroke="#bdcedd" stroke-width="1"/>
+    <path d="M5 9h8" stroke="var(--sample-accent)" stroke-width="2.4"/>
+    <path d="M5 13h10M5 16h6" stroke="var(--sample-text)" stroke-width="1.6"/>`,
+  slideAdd: `<rect x="1.5" y="4" width="21" height="16" rx="3" fill="currentColor" fill-opacity=".18"/>
+    <path d="M12 8v8m-4-4h8" stroke-width="2.2"/>`,
   add: '<path d="M12 5v14M5 12h14"/>',
 };
 export function renderPresentationToolIcon(type) {

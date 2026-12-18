@@ -217,9 +217,9 @@ test('editing tools keep readable labels and full hit areas across layout bounda
   for (const width of [1470, 1320, 1201, 1200, 857, 761, 760, 501, 500, 390, 320]) {
     await page.setViewportSize({ width, height: 763 });
     const metrics = await bar.evaluate(el => {
-      const buttons = [...el.querySelectorAll('[data-presentation-text-toolbar] .presentation-keynote-tool')];
+      const buttons = [...el.querySelectorAll('[data-presentation-text-toolbar] .presentation-keynote-tool, .presentation-pass-controls .presentation-command-icon')];
       const bounds = el.getBoundingClientRect();
-      const pass = el.querySelector('.presentation-pass-controls').getBoundingClientRect();
+      const actions = el.querySelector('.presentation-control-actions').getBoundingClientRect();
       const invalid = buttons.filter(button => {
         const rect = button.getBoundingClientRect();
         const text = button.lastElementChild.getBoundingClientRect();
@@ -227,13 +227,13 @@ test('editing tools keep readable labels and full hit areas across layout bounda
           && other.top < rect.bottom - 1 && other.bottom > rect.top + 1;
         return rect.width < 43.9 || rect.height < 43.9 || text.height < 11
           || text.left < rect.left || text.right > rect.right || text.bottom > rect.bottom
-          || rect.left < bounds.left || rect.right > bounds.right || overlaps(pass)
+          || rect.left < bounds.left || rect.right > bounds.right || overlaps(actions)
           || buttons.some(item => item !== button && overlaps(item.getBoundingClientRect()));
       });
       return { invalid: invalid.map(b => b.textContent.trim()), count: buttons.length, height: bounds.height };
     });
     expect(metrics.invalid, String(width)).toEqual([]);
-    expect(metrics.count).toBe(9);
+    expect(metrics.count).toBe(13);
     if (width === 1470) expect(metrics.height).toBeLessThanOrEqual(68);
   }
 });
@@ -267,6 +267,51 @@ test('editing keys skip disabled history, respect search input and keep the acti
   await page.keyboard.press('Escape');
   await expect.poll(color).toBe(original);
   await expect(page.locator('.presentation-slide-cover')).toBeVisible();
+});
+
+test('slide commands navigate together and reflect the theme without losing a pending note', async ({ page }) => {
+  await open(page);
+  await page.locator('[data-presentation-goto="1"]').click();
+  const note = 'Keep the back line compact';
+  const body = page.locator('.presentation-info-body');
+  await body.fill(note);
+  const group = page.getByRole('group', { name: 'Slide commands', exact: true });
+  const commands = group.locator('.presentation-command-icon');
+  await expect(commands).toHaveText(['Insert', 'Theme', 'New slide', 'More']);
+  await commands.first().press('ArrowDown');
+  await expect(group.getByRole('button', { name: 'Text', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ArrowRight');
+  const theme = commands.nth(1);
+  await expect(theme).toBeFocused();
+  const sample = () => theme.evaluate(el => el.style.getPropertyValue('--sample-bg'));
+  const original = await sample();
+  await theme.press('ArrowDown');
+  await group.getByRole('button', { name: 'Dark', exact: true }).click();
+  await group.locator('[data-presentation-theme-preset]:visible').first().click();
+  expect(await sample()).not.toBe(original);
+  expect(await sample()).toBe(await page.locator('.presentation-slide').evaluate(el => el.style.getPropertyValue('--presentation-slide-bg')));
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('End');
+  await expect(commands.last()).toBeFocused();
+  await page.locator('[data-presentation-goto="0"]').click();
+  await page.locator('[data-presentation-goto="1"]').click();
+  await expect(body).toHaveValue(note);
+});
+
+test('canceling New slide returns to the visible control that launched it', async ({page}) => {
+  await open(page);
+  const more = page.getByLabel('Slide actions', { exact: true });
+  const create = page.getByLabel('Choose new slide layout', { exact: true });
+  const dialog = page.getByRole('dialog', { name: 'New slide' });
+  await more.press('Enter');
+  await page.getByRole('group', { name: 'Slide tools' }).getByRole('button', { name: 'New slide' }).press('Enter');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+  await create.click();
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(create).toBeFocused();
 });
 
 test('slide actions duplicate the current slide without requiring a text selection; visible history restores deletion', async ({page}) => {

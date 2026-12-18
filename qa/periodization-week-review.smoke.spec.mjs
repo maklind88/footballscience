@@ -114,12 +114,16 @@ test("Weekly Review: disregard late GPS and hide sensitive content on scope chan
   const request = page.waitForRequest("**/api/performance-load-plan**");
   await review.click();
   await request;
-  await card.locator("[data-week-mode=plan]").click();
+  await card.locator("[data-week-mode=coverage]").click();
   const done = page.waitForResponse("**/api/performance-load-plan**");
   finish();
   await done;
   await expect(panel).toBeHidden();
   await expect(panel).toBeEmpty();
+  await expect(card.locator("[data-week-coverage]")).toContainText("No planned training days");
+  await expect(card.locator("[data-week-metric]")).toBeHidden();
+  await card.locator("[data-week-mode=plan]").click();
+  await expect(card.locator("[data-week-coverage]")).toBeEmpty();
   await review.click();
   await expect(panel).toContainText("345 m");
   await page.evaluate(() => window.dispatchEvent(new Event("platform:user-change")));

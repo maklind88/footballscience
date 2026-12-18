@@ -1,5 +1,13 @@
 import { normalizePeriodizationMultiValue } from "./periodization-state.mjs";
 
+export function getIsoWeekNumber(date) {
+  const utcDate = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNumber = utcDate.getUTCDay() || 7;
+  utcDate.setUTCDate(utcDate.getUTCDate() + 4 - dayNumber);
+  const yearStart = new Date(Date.UTC(utcDate.getUTCFullYear(), 0, 1));
+  return Math.ceil(((utcDate - yearStart) / 86400000 + 1) / 7);
+}
+
 export function renderWeeklyFocus(model, escape, hasTraining = false) {
   const entries = [
     ["Match phases", model.focusLabel],
@@ -7,21 +15,22 @@ export function renderWeeklyFocus(model, escape, hasTraining = false) {
     ["Peak training load", model.activeDays.filter(item => !item.isMatchDay && item.loadScore)
       .sort((a, b) => b.loadScore - a.loadScore)[0]?.day.physicalLoad],
   ].filter(([, value]) => value);
-  if (!entries.length && !hasTraining) return "";
   const start = escape(model.days[0].dateValue);
   const plan = entries.length ? `<dl class="periodization-week-focus">
     ${entries.map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}
   </dl>` : '<p class="pwr-status">No weekly focus planned.</p>';
   return `<section id="periodization-focus-${start}" data-week-focus="${start}" hidden>
-    ${hasTraining ? `<div class="pwr-toolbar">
+    <div class="pwr-toolbar">
       <div class="pwr-modes" role="group" aria-label="Weekly Focus">
         <button type="button" data-week-mode="plan" aria-pressed="true">Plan</button>
-        <button type="button" data-week-mode="review" aria-pressed="false">Review</button>
+        ${hasTraining ? '<button type="button" data-week-mode="review" aria-pressed="false">Review</button>' : ""}
+        <button type="button" data-week-mode="coverage" aria-pressed="false">Coverage</button>
       </div>
       <label hidden>GPS metric<select data-week-metric></select></label>
-    </div>` : ""}
+    </div>
     <div data-week-plan>${plan}</div>
     ${hasTraining ? '<div data-week-review role="region" aria-label="Weekly Review" hidden></div>' : ""}
+    <div data-week-coverage role="region" aria-label="Tactical Coverage" hidden></div>
   </section>`;
 }
 

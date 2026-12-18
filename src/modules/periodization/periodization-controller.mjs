@@ -344,7 +344,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function handleBoardChange(event) {
-    if (getClosest(event.target, "[data-week-metric]")) return weekReview?.change(event.target);
+    if (getClosest(event.target, "[data-week-metric], [data-coverage-level]")) return weekReview?.change(event.target);
     if (getClosest(event.target, ".periodization-templates select, .periodization-templates input[type=checkbox]")) {
       return templates?.change(event.target);
     }

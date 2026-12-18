@@ -1,5 +1,6 @@
 import { isTeamTraining } from "./periodization-plan-check.mjs";
 import { weekDates } from "./periodization-templates.mjs";
+import { showCoverage } from "./periodization-coverage.mjs";
 
 export function trainingWeek(start, getEvents) {
   const seen = new Set();
@@ -65,16 +66,16 @@ function showList(view, options) {
   showDetail(view, options);
 }
 
-function setMode(section, review) {
-  const panel = section.querySelector("[data-week-review]");
-  if (!panel) return;
-  section.querySelector("[data-week-plan]").hidden = review;
+function setMode(section, mode) {
+  section.querySelector("[data-week-plan]").hidden = mode !== "plan";
   section.querySelector(".pwr-toolbar label").hidden = true;
   for (const tab of section.querySelectorAll("[data-week-mode]")) {
-    tab.setAttribute("aria-pressed", String((tab.dataset.weekMode === "review") === review));
+    tab.setAttribute("aria-pressed", String(tab.dataset.weekMode === mode));
   }
-  panel.hidden = !review;
-  panel.replaceChildren();
+  for (const panel of section.querySelectorAll("[data-week-review], [data-week-coverage]")) {
+    panel.hidden = !panel.hasAttribute("data-week-" + mode);
+    panel.replaceChildren();
+  }
 }
 
 export function bindWeekReview(board, options, win) {
@@ -82,10 +83,10 @@ export function bindWeekReview(board, options, win) {
   function reset(section) {
     if (!section) return;
     views.delete(section);
-    setMode(section, false);
+    setMode(section, "plan");
   }
   function current(view) {
-    return view && views.get(view.section) === view && view.panel.isConnected && !view.section.hidden &&
+    return view?.section && views.get(view.section) === view && view.panel.isConnected && !view.section.hidden &&
       !view.panel.hidden && options.getScope() === view.scope;
   }
   function message(panel, text) {
@@ -96,7 +97,8 @@ export function bindWeekReview(board, options, win) {
   async function showReview(section) {
     const panel = section.querySelector("[data-week-review]");
     if (!panel.hidden) return;
-    setMode(section, true);
+    views.delete(section);
+    setMode(section, "review");
     const scope = options.getScope?.();
     if (!scope) return message(panel, "Performance review is unavailable for this account.");
     const start = section.dataset.weekFocus;
@@ -140,6 +142,14 @@ export function bindWeekReview(board, options, win) {
       const mode = target.closest("[data-week-mode]")?.dataset.weekMode;
       if (mode === "plan") return reset(section);
       if (mode === "review") return showReview(section);
+      if (mode === "coverage") {
+        const panel = section.querySelector("[data-week-coverage]");
+        if (!panel.hidden) return;
+        setMode(section, mode);
+        views.set(section, showCoverage(panel, section.dataset.weekFocus, options));
+        return;
+      }
+      if (target.closest("[data-week-coverage]")) return views.get(section)?.click?.(target);
       const row = target.closest("[data-week-session]");
       if (!row) return;
       const view = views.get(section);
@@ -150,6 +160,7 @@ export function bindWeekReview(board, options, win) {
     change(select) {
       const section = select.closest("[data-week-focus]");
       const view = views.get(section);
+      if (select.hasAttribute("data-coverage-level")) return view?.change?.();
       if (!current(view)) return reset(section);
       view.metric = view.metrics.find(metric => metric.key === select.value);
       showList(view, options);

@@ -61,3 +61,9 @@ Nar du har last dokumenten, bekrafta kort att du jobbar i Periodization-modulen 
 - Weekly Focus opens on Plan. Review reads the Monday-based Performance week on demand, using the same access scope and paired averages as the day review. Switching metrics or rows does not fetch again. Closing the panel clears the comparison.
 - Rows represent Schedule team training activities. GPS and target averages use the same eligible players per activity and metric. When no paired mean exists, a separate plan-only average can be shown without a GPS value or difference. Unverified and sample GPS are excluded.
 - Session Planner block reflections belong to the date, not an individual activity. Only show them with Sessions access and label shared dates on double-session days. No writes, offline copy or player-level rows. Exercise qa/periodization-review.api.spec.mjs and qa/periodization-week-review.smoke.spec.mjs with synthetic data.
+
+## Tactical Coverage
+
+- Weekly Focus starts collapsed and opens on Plan. Coverage is available even before the selected week is planned. It shows the preceding 4 (default), 6 or 8 complete Monday-Sunday weeks, excluding the selected week.
+- Count each planned team training date once per distinct sub phase or match phase, not once per session or block. Preserve recorded labels. Show untagged dates separately for the selected level. A row expands to dates and match offsets; a zero row can show the previous plan within the eight-week window.
+- Read only the existing Periodization day and Schedule views. No Performance requests, storage, editing, or inferred completion. Closing the view clears filters and details. Exercise qa/periodization-coverage.api.spec.mjs and qa/periodization-coverage.smoke.spec.mjs with synthetic dates.

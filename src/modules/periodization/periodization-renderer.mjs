@@ -7,7 +7,7 @@ import {
   periodizationTeamPrinciplesBySubPhase,
 } from "./periodization-state.mjs";
 import { gameModelSubPhases } from "../game-model/catalog.mjs";
-import { renderDayReview, renderWeeklyFocus } from "./periodization-review.mjs";
+import { getIsoWeekNumber, renderDayReview, renderWeeklyFocus } from "./periodization-review.mjs";
 import { isTeamTraining, renderPlanCheck } from "./periodization-plan-check.mjs";
 import { isTrainingDay } from "./periodization-reuse.mjs";
 import { renderDayNavigation, renderFeedback, renderFold, sessionPlanSummary } from "./periodization-day-details.mjs";
@@ -43,14 +43,6 @@ function getLastSundayForMonth(year, monthIndex) {
   const lastDay = new Date(year, monthIndex + 1, 0);
   const offset = (7 - lastDay.getDay()) % 7;
   return addCalendarDays(lastDay, offset);
-}
-
-function getIsoWeekNumber(date) {
-  const utcDate = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const dayNumber = utcDate.getUTCDay() || 7;
-  utcDate.setUTCDate(utcDate.getUTCDate() + 4 - dayNumber);
-  const yearStart = new Date(Date.UTC(utcDate.getUTCFullYear(), 0, 1));
-  return Math.ceil(((utcDate - yearStart) / 86400000 + 1) / 7);
 }
 
 export function createPeriodizationRenderer(options = {}) {

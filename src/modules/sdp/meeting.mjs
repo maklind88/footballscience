@@ -126,7 +126,8 @@ export function meetingContents(model, row, ref, getSchedule) {
     ${area("notes", "Conversation notes · Optional", meeting.notes, 'maxlength="12000" placeholder="What do you want to remember?"')}
     <div class="sd-line" data-live-actions hidden>
       <button type="button" class="quiet" data-mode="back">Back to preparation</button>
-      <button type="button" class="primary" data-mode="finish">Finish conversation <span aria-hidden="true">→</span></button>
+      <button type="button" class="primary" data-advance data-mode="next">
+        <span data-advance-label>Next question</span><span aria-hidden="true">→</span></button>
     </div>
     <details data-outcome><summary>After the meeting</summary>
       <div class="sd-close-heading">

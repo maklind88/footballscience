@@ -49,6 +49,7 @@ test("A manager observes an experiment from Today and completes it without chang
   await expect(watch).toContainText("What to observe today");
   await expect(watch).toContainText("QA Assistant");
   await click("Add observation", watch);
+  await expect(field("staffSelector")).toHaveCount(0);
   await expect(dialog).toContainText(saved.title);
   const observation = "The winger suggested switching play before the coach replied.";
   await field("observation").fill(observation);

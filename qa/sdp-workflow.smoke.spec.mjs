@@ -81,7 +81,7 @@ test("Manager completes the whole development cycle using the platform shell", a
   await expect(dialog.locator("[data-context]")).not.toContainText("I interrupted twice");
   if (process.env.SDP_VISUAL_CHECK) await page.screenshot({ path: "/private/tmp/fs-sdp-brief.png" });
   await click("Close", dialog);
-  await click("Today");
+  await click("Staff");
   await root.getByRole("button", { name: /My leadership/ }).click();
   await expect(field("leadershipSeason")).toHaveValue("season");
   await expect(dialog).toContainText("I interrupted twice");
@@ -91,6 +91,7 @@ test("Manager completes the whole development cycle using the platform shell", a
   await expect(dialog).toContainText("Listen longer");
   await click("Close", dialog);
   expect(JSON.stringify(data.plans)).not.toContain("I interrupted twice");
+  await click("Today");
   await root.getByRole("button", { name: /My commitment · Observe on Friday/ }).click();
   await click("Follow up");
   await field("status").selectOption("completed");
@@ -170,8 +171,14 @@ test("A general observation can be linked later and switching focus refreshes co
   await field("staffSelector").selectOption(staffId);
   await field("observation").fill("Waited for a second reply");
   await save("Save observation");
-  await root.getByText(/^Staff without a plan/).click();
-  await root.getByRole("button", { name: "QA Assistant Coach", exact: true }).click();
+  await click("Staff");
+  await root.getByText("Team summary · 2 staff").click();
+  await expect(root.locator(".sd-counts dd")).toHaveCount(8);
+  await root.getByText("Filters", { exact: true }).click();
+  await root.getByRole("combobox", { name: "Follow-up", exact: true }).selectOption("plan");
+  await expect(root.locator(".sd-directory button")).toHaveCount(2);
+  await root.getByRole("combobox", { name: "Follow-up", exact: true }).selectOption("first");
+  await root.getByRole("button", { name: /QA Assistant/ }).click();
   for (const name of ["Listening", "Review"]) {
     if (name === "Review") await root.getByText("Focus & experiments", { exact: true }).click();
     await root.getByRole("button", { name: "Add focus" }).first().click();

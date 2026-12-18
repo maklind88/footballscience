@@ -36,7 +36,8 @@ test("A one-line observation defaults to today and can be linked later without r
   expect(saved).toMatchObject({ observation, date: today, areaId: "", reflection: "", question: "" });
   expect(data.plans[data.actorId].version).toBe(0);
 
-  await root.getByLabel("Open a profile").selectOption(staffId);
+  await root.getByRole("searchbox", { name: "Find staff" }).fill("QA Ass");
+  await click("Open profile for QA Assistant");
   await click("Add focus");
   await field("name").fill("Player ownership");
   await save();
@@ -52,7 +53,8 @@ test("A one-line observation defaults to today and can be linked later without r
 
 test("The close button reflects the chosen date and clearing it saves a step without booking", async ({ page }) => {
   const { root, click, dialog, field, data, errors } = await setup(page);
-  await root.getByLabel("Open a profile").selectOption(staffId);
+  await root.getByRole("searchbox", { name: "Find staff" }).fill("QA Ass");
+  await click("Open profile for QA Assistant");
   await click("Start conversation");
   await click("Finish conversation", dialog);
 
@@ -101,10 +103,11 @@ test("A busy Today keeps the booking visible and reuses the next appointment", a
     commitments: Array.from({ length: 4 }, (_, i) => ({ id: "step" + i, status: "open", owner: "staff",
       dueDate: day(-i - 1), action: "Watch clip " + i })) };
   await click("Refresh");
-  await expect(root.getByRole("button", { name: "Start conversation" })).toBeVisible();
+  await expect(root.locator(".sd-day-card").getByRole("button", { name: "Start conversation", exact: true })).toBeVisible();
   await click("Today (5)");
   await expect(root.getByText("Show 2 more", { exact: true })).toBeVisible();
-  await root.getByLabel("Open a profile").selectOption(staffId);
+  await root.getByRole("searchbox", { name: "Find staff" }).fill("QA Ass");
+  await click("Open profile for QA Assistant");
   await expect(root.locator(".sd-portrait dt")).toHaveText(["Ambition", "Super Strength", "Current Focus", "Next Step"]);
   const more = root.getByLabel("More options", { exact: true });
   await more.click();
@@ -133,8 +136,9 @@ test("Today shows my work once and becomes quiet after the last follow-up", asyn
   const filter = agenda.getByRole("combobox", { name: "Filter agenda" });
   await expect(root.locator(".sd-welcome")).toBeVisible();
   await expect(agenda.locator(".sd-empty, details, .sd-row")).toHaveCount(0);
-  await expect(root.getByText(/^Staff without a plan/)).toBeVisible();
-  await expect(root.locator(".sd-start[open]")).toHaveCount(0);
+  await expect(root.getByRole("searchbox", { name: "Find staff" })).toHaveCount(1);
+  await expect(root.getByRole("combobox", { name: "Open a profile" })).toHaveCount(0);
+  await expect(root.getByText(/Staff without a plan|Team summary|My leadership/)).toHaveCount(0);
 
   const today = formatScheduleDateValue(new Date());
   const task = (id, offset, owner = "manager") => ({ id, status: "open", owner, managerId: data.actorId,

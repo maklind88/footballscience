@@ -4,6 +4,7 @@ import { matchingGuide } from "./priorities.mjs";
 import { preparationAction } from "./preparation-actions.mjs";
 import { activitiesForDay } from "./observation-plan.mjs";
 import { selectStaff } from "./selectors.mjs";
+import { selectedDayPerson } from "./overview.mjs";
 import { renderPage } from "./pages.mjs";
 import { createClient } from "./client.mjs";
 import { buildCommand } from "./commands.mjs";
@@ -190,15 +191,13 @@ export function mount(root, context) {
       const original = editor;
       return preparationAction(target, { editor, model, client, lock, message, active: () => current() && editor === original });
     }
-    const pickStaff = action === "observation" && !model.managed.some(r => r.staff.id === id);
-    open(action, ref, pickStaff ? "" : id);
+    const suggest = action === "observation" && state.page === "overview" && !ref;
+    open(action, ref, id || (suggest ? selectedDayPerson(model, state.filters) : ""));
   }
 
   function filter(target) {
-    if (target.hasAttribute("data-jump") && target.value) {
-      return click({ dataset: { action: "person", ref: target.value } });
-    }
     if (!target.hasAttribute("data-filter")) return;
+    if (target.name === "attention") delete state.filters.dayKey;
     state.filters[target.name] = target.value;
     const pos = target.selectionStart;
     paint();

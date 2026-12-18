@@ -8,7 +8,8 @@ test("Private question order carries into Conversation Mode and the close record
   const fitsMobile = async () => {
     await expect.poll(() => dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   };
-  await root.getByLabel("Open a profile").selectOption(staffId);
+  await root.getByRole("searchbox", { name: "Find staff" }).fill("QA Ass");
+  await click("Open profile for QA Assistant");
   await root.getByLabel("More options", { exact: true }).click();
   await click("Prepare conversation");
 
@@ -44,17 +45,33 @@ test("Private question order carries into Conversation Mode and the close record
   await click("Start conversation");
   const previous = dialog.getByRole("button", { name: "Previous", exact: true });
   const next = dialog.getByRole("button", { name: "Next question", exact: true });
+  const primary = dialog.locator("button.primary:visible");
+  const agree = dialog.getByRole("button", { name: "Agree next steps", exact: true });
   await expect(previous).toBeDisabled();
+  await expect(next).toBeFocused();
   for (const [i, question] of ordered.entries()) {
     if (i) await next.click();
+    await expect(primary).toHaveCount(1);
+    await expect(primary).toHaveAccessibleName(i < 2 ? "Next question" : "Agree next steps");
     await expect(dialog.locator(".sd-live-question:visible")).toHaveText([question]);
     await expect(dialog.locator("[data-question-count]")).toHaveText("Question " + (i + 1) + " of 3");
   }
-  await expect(next).toBeDisabled();
+  await expect(next).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Finish conversation" })).toHaveCount(0);
+  await expect(agree).toBeFocused();
   await previous.click();
   await expect(dialog.locator(".sd-live-question")).toHaveText(ordered[1]);
+  await expect(primary).toHaveAccessibleName("Next question");
+  await next.click();
   await fitsMobile();
-  await click("Finish conversation", dialog);
+  if (process.env.SDP_VISUAL_CHECK) await page.screenshot({ path: "/private/tmp/fs-sdp-question-last.png" });
+  await agree.click();
+  await expect(dialog.getByRole("heading", { name: "What did you agree?" })).toBeVisible();
+  await click("Back to notes", dialog);
+  await expect(dialog.locator(".sd-live-question")).toHaveText(ordered[2]);
+  await expect(agree).toBeFocused();
+  expect(data.plans[staffId].version).toBe(0);
+  await agree.press("Enter");
   const discovery = "The group found the solution when given time.";
   const theirStep = "Pause after the first question at training.";
   const myStep = "Bring a clip from the next session.";
@@ -129,7 +146,8 @@ test("Private question order carries into Conversation Mode and the close record
 
 test("Questions prepared before booking follow only that appointment through the Today shortcut", async ({ page }) => {
   const { root, dialog, click, field, save, data, errors } = await setup(page);
-  await root.getByLabel("Open a profile").selectOption(staffId);
+  await root.getByRole("searchbox", { name: "Find staff" }).fill("QA Ass");
+  await click("Open profile for QA Assistant");
   for (const name of ["Communication", "Review"]) {
     if (name === "Review") await root.getByText("Focus & experiments", { exact: true }).click();
     await root.getByRole("button", { name: "Add focus" }).first().click();

@@ -85,7 +85,9 @@
   margin-top: 1.15rem;
   padding-top: 1.15rem;
 }
-.sdp .sd-in-session [data-mode="finish"] span { margin-inline-start: .35rem; }
+.sdp .sd-in-session [data-advance] { min-width: 12rem; }
+.sdp .sd-in-session [data-advance] [aria-hidden] { margin-inline-start: .55rem; }
+.sdp dialog.sd-in-session .sd-stepper [data-mode="finish"] { color: var(--sd-muted); font-weight: 500; }
 
 .sdp dialog.sd-closing { width: min(37rem, calc(100% - 1.2rem)); }
 .sdp dialog.sd-closing header { display: none; }

@@ -21,8 +21,8 @@ function conversation(model, row, meeting) {
       <h2 class="sd-live-question"></h2>
     </div>
     <div class="sd-line sd-stepper">
-      <button type="button" class="quiet" data-step="-1"><span aria-hidden="true">‹</span> Previous</button>
-      <button type="button" class="quiet" data-step="1">Next question <span aria-hidden="true">›</span></button>
+      <button type="button" class="quiet" data-mode="previous"><span aria-hidden="true">‹</span> Previous</button>
+      <button type="button" class="quiet" data-mode="finish">Finish conversation</button>
     </div>
     ${agreements.length ? `<details class="sd-agreements"><summary>Previous agreements</summary>
       ${agreements.map(a => `<p>${e(a)}</p>`).join("")}</details>` : ""}`;
@@ -36,13 +36,15 @@ function displayQuestion(live, questions, direction = 0) {
   live.querySelector("[data-progress]").innerHTML = questions.map((_, i) =>
     `<i${i <= index ? ' class="reached"' : ""}></i>`).join("");
   live.querySelector(".sd-live-question").textContent = questions[index];
-  const previous = live.querySelector('[data-step="-1"]');
-  const next = live.querySelector('[data-step="1"]');
+  const previous = live.querySelector('[data-mode="previous"]');
+  const advance = live.closest("form").querySelector("[data-advance]");
+  const last = index === questions.length - 1;
   previous.disabled = index === 0;
-  next.disabled = index === questions.length - 1;
+  live.querySelector('[data-mode="finish"]').hidden = last;
+  advance.dataset.mode = last ? "finish" : "next";
+  advance.querySelector("[data-advance-label]").textContent = last ? "Agree next steps" : "Next question";
   if (direction) {
-    const target = direction < 0 ? previous : next;
-    if (target.disabled) (target === next ? previous : next).focus({ preventScroll: true });
+    if (previous.disabled) advance.focus({ preventScroll: true });
     live.querySelector("[data-question-count]").scrollIntoView({ block: "nearest" });
   }
 }
@@ -124,7 +126,7 @@ export function bindConversation(editor, model, launch) {
     el.querySelector("[data-live-actions]").hidden = !start;
     if (start) {
       el.scrollTop = 0;
-      live.querySelector('[data-step="1"]:not(:disabled), [data-step="-1"]:not(:disabled)')?.focus({ preventScroll: true });
+      el.querySelector("[data-advance]").focus({ preventScroll: true });
     } else if (mode === "finish") {
       const outcome = el.querySelector("[data-outcome]");
       outcome.open = true;
@@ -149,10 +151,12 @@ export function bindConversation(editor, model, launch) {
     }
   }
   el.addEventListener("click", event => {
-    const control = event.target.closest("[data-mode], [data-step]");
+    const control = event.target.closest("[data-mode]");
     if (!control || control.form.inert) return;
-    if (control.dataset.step) displayQuestion(el.querySelector("[data-live-view]"), readPriorities(el), Number(control.dataset.step));
-    else toggle(control.dataset.mode);
+    const { mode } = control.dataset;
+    if (mode === "previous" || mode === "next") {
+      displayQuestion(el.querySelector("[data-live-view]"), readPriorities(el), mode === "next" ? 1 : -1);
+    } else toggle(mode);
   });
   el.addEventListener("cancel", event => {
     if (!el.matches(".sd-in-session, .sd-closing")) return;

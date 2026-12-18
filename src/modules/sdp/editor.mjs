@@ -23,16 +23,19 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
   const launch = type === "conversation";
   if (launch) type = "meeting";
   const isMeeting = type === "meeting" || type === "prepare";
-  const choose = !person && (isMeeting || type === "observation");
-  const row = person ? model.rows.find(r => r.staff.id === person) : choose ? model.managed[0] : null;
   const quick = type === "observation";
+  // A focus or experiment belongs to one person. General observations stay editable.
+  const choose = quick ? !ref : isMeeting && !person;
+  const row = quick ? model.managed.find(r => r.staff.id === person) :
+    person ? model.rows.find(r => r.staff.id === person) : choose ? model.managed[0] : null;
+  if (quick && ref && !row) throw new Error("Refresh to check access to this staff member.");
   const choices = model.managed.map(r => [r.staff.id, [r.staff.name, r.role].filter(Boolean).join(" · ")]);
   if (choose && quick) choices.unshift(["", "Choose a staff member"]);
   const el = document.createElement("dialog");
   el.setAttribute("aria-labelledby", "sd-editor-title");
   if (quick) el.classList.add("sd-quick");
   root.append(el);
-  const editor = { el, type, ref, row: choose && quick ? null : row, dirty: false };
+  const editor = { el, type, ref, row, dirty: false };
   function draw() {
     editor.stopSpeech?.();
     const selector = choose ? select("staffSelector", "Staff member", choices, editor.row?.staff.id || "", "required") : "";

@@ -107,8 +107,9 @@ test("Losing delegation clears an open profile and its confidential draft immedi
   await expect(dialog).toHaveCount(0);
   await expect(root).not.toContainText("QA Second");
   await expect(root).not.toContainText(privateDetail);
-  await root.getByText(/^Staff without a plan/).click();
-  await expect(root.getByRole("button", { name: /QA First/ }).first()).toBeVisible();
+  await root.getByRole("searchbox", { name: "Find staff" }).fill("QA");
+  await expect(root.getByRole("button", { name: "Open profile for QA First" })).toBeVisible();
+  await expect(root.getByRole("button", { name: /QA Second/ })).toHaveCount(0);
   expect(await page.evaluate(() => [localStorage, sessionStorage].some(storage =>
     Object.values(storage).some(value => value.includes("Unsaved confidential draft"))))).toBe(false);
 });

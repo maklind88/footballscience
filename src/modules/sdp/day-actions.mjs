@@ -27,7 +27,7 @@ export function selectDay(root, filters, ref, paint) {
     root.querySelector("#sd-items").dataset.expanded = String(filters.dayOpen);
     return;
   }
-  Object.assign(filters, { dayKey: ref, dayOpen: false });
+  Object.assign(filters, { dayKey: ref, dayOpen: false, search: "" });
   paint();
   const card = root.querySelector("#sd-selection");
   card?.focus({ preventScroll: true });
@@ -53,7 +53,7 @@ export function resume(root, state) {
   root.querySelector(".sd-paused")?.remove();
   root.append(editor.el);
   editor.el.showModal();
-  editor.el.querySelector("[data-step]:not(:disabled)")?.focus({ preventScroll: true });
+  editor.el.querySelector("[data-advance]")?.focus({ preventScroll: true });
   return editor;
 }
 

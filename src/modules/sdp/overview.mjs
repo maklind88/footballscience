@@ -1,7 +1,7 @@
 import { dayCard } from "./day-card.mjs";
 import { icon, welcomeBanner } from "./day-identity.mjs";
 import { watchPanel } from "./observation-plan.mjs";
-import { avatar, button, displayDate, e, empty, header, matches, options, select } from "./ui.mjs";
+import { avatar, button, displayDate, e, empty, header, matches, options } from "./ui.mjs";
 
 export function groupAttention(model, filterBy = "") {
   const { today, horizon, attention } = model;
@@ -28,6 +28,15 @@ function row(item) {
 
 const dayKey = item => JSON.stringify([item.staff.id, item.kind, item.ref]);
 
+// The first appointment is a preview until a leader explicitly chooses a row.
+const chosenItem = (today, key) => key && today.find(item => dayKey(item) === key);
+
+export function selectedDayPerson(model, filters) {
+  if (!filters.dayKey) return "";
+  const { today } = groupAttention(model, filters.attention);
+  return chosenItem(today, filters.dayKey)?.staff.id || "";
+}
+
 function dayRow(item, selected) {
   const { staff, overdue, mine, time } = item;
   const label = time && !overdue ? "Conversation" : item.label;
@@ -38,44 +47,42 @@ function dayRow(item, selected) {
     ${time && !overdue ? `<time>${e(time)}</time>` : icon("next")}</button>`;
 }
 
-function startingPoints({ plans, initial }, group) {
-  const planIds = new Set(plans.map(i => i.staff.id));
-  const firstIds = new Set(initial.map(i => i.staff.id));
-  const section = (title, people) => !people.length ? "" : `<details class="sd-start" ${group ? "open" : ""}><summary>${title} · ${people.length}</summary>
-    ${people.map(({ staff }) => `<div class="sd-line">
-      <button type="button" class="sd-person" data-action="person" data-ref="${e(staff.id)}">${avatar(staff)}
-        <span><strong>${e(staff.name)}</strong><small>${e(staff.role)}</small></span></button>
-      ${firstIds.has(staff.id) ? button("meeting", "Arrange first meeting", "", "quiet", staff.id)
-        : button("person", "Open profile", staff.id, "quiet")}</div>`).join("")}</details>`;
-  return section("Staff without a plan", plans) +
-    section("First conversations", initial.filter(i => !planIds.has(i.staff.id)));
-}
-
 function agendaFilter(group) {
   const choices = [["", group ? "All" : "Filter"], ["due", "Due now"], ["mine", "My commitments"],
     ["meeting", "Meetings"], ["review", "Reviews"], ["retention", "Observe again"], ["experiment", "Experiments"],
-    ["commitment", "Commitments"], ["plan", "Missing plans"]];
+    ["commitment", "Commitments"]];
   return `<select class="sd-agenda-filter" aria-label="Filter agenda" name="attention" data-filter>
     ${options(choices, group)}</select>`;
 }
 
-function welcome({ managed, actorId }, filters) {
-  const others = managed.filter(r => r.staff.id !== actorId);
-  const people = others.length ? others : managed;
-  const visible = people.filter(r => matches(filters, r.staff.name, r.role));
-  const start = ({ staff, role }) => `<button type="button" class="sd-row" data-action="conversation"
-    aria-label="Start conversation with ${e(staff.name)}" data-ref="new" data-person="${e(staff.id)}">${avatar(staff)}
-    <span><strong>${e(staff.name)}</strong><small>${e(role)}</small></span>
-    <span class="sd-start-now">Start<em> conversation</em> ${icon("arrow")}</span></button>`;
-  return `<section class="sd-sheet sd-welcome">
-    ${welcomeBanner()}
-    <div class="sd-day-body">
-      ${people.length > 4 ? `<input data-filter type="search" name="search" value="${e(filters.search)}"
-        aria-label="Find staff" placeholder="Find by name or role…">` : ""}
-      ${visible.slice(0, 4).map(start).join("") || empty("No staff match your search.")}
-      ${visible.length > 4 ? `<details><summary>Show all ${visible.length} people</summary>
-        ${visible.slice(4).map(start).join("")}</details>` : ""}
-    </div>
+function peopleList({ managed, actorId, today }, filters, compact = false) {
+  const search = `<input data-filter type="search" name="search" value="${e(filters.search)}" autocomplete="off"
+    aria-label="Find staff" placeholder="Find by name or role…">`;
+  const match = r => matches(filters, r.staff.name, r.role);
+  const people = managed.filter(r => r.staff.id !== actorId && match(r));
+  const own = managed.find(r => r.staff.id === actorId);
+  if (own && match(own)) people.push(own);
+  const person = ({ staff, role, scheduled }) => {
+    const booking = scheduled.find(m => m.date === today);
+    return `<div class="sd-choice">
+      <button type="button" class="sd-person" data-action="person" data-ref="${e(staff.id)}"
+        aria-label="Open profile for ${e(staff.name)}" title="View profile">
+        ${avatar(staff)}<span><strong>${e(staff.name)}</strong><small>${e([role, staff.id === actorId ? "You" : ""].filter(Boolean).join(" · "))}</small></span>
+      </button>
+      <button type="button" class="quiet sd-start-now" data-action="conversation" data-person="${e(staff.id)}"
+        data-ref="${e(booking?.id || "new")}" aria-label="Start conversation with ${e(staff.name)}">
+        Start${booking ? " · " + e(booking.time) : ""}${icon("arrow")}</button>
+    </div>`;
+  };
+  let results = "";
+  if (!compact || filters.search?.trim()) {
+    results = people.slice(0, 4).map(person).join("") || empty("No staff match your search.");
+    if (people.length > 4) results += `<details><summary>Show ${people.length - 4} more</summary>
+      ${people.slice(4).map(person).join("")}</details>`;
+  }
+  return `<section class="sd-people ${compact ? "sd-compact" : "sd-sheet sd-welcome"}" aria-label="Find a staff member">
+    ${compact ? "" : welcomeBanner()}
+    <div class="${compact ? "sd-lookup" : "sd-day-body"}">${search}${results}</div>
   </section>`;
 }
 
@@ -87,7 +94,7 @@ function agenda(model, items, filters) {
     if (booked(a) && booked(b)) return (a.time || "").localeCompare(b.time || "");
     return Number(booked(b)) - Number(booked(a));
   });
-  const active = now.find(item => dayKey(item) === filters.dayKey) || now[0];
+  const active = chosenItem(now, filters.dayKey) || now[0];
   const period = new Date(today + "T12:00:00").toLocaleDateString("en-GB", {
     weekday: "long", month: "long", day: "numeric",
   });
@@ -97,10 +104,12 @@ function agenda(model, items, filters) {
   const content = choices.slice(0, 3).join("") +
     (now.length > 3 ? `<details ${now.indexOf(active) >= 3 ? "open" : ""}>
       <summary>Show ${now.length - 3} more</summary>${choices.slice(3).join("")}</details>` : "") +
-    later("Next 7 days", items.week) + later("Later", items.later) +
-    (group ? startingPoints(items, group) : "");
+    later("Next 7 days", items.week) + later("Later", items.later);
   const first = !group && !active && managed.every(r => !r.last && !r.scheduled.length && !r.areas.length && !r.plan.commitments.length);
-  const clear = !active && !group && !first;
+  const schedule = button("meeting", "Schedule meeting", "", "quiet");
+  if (first) return { first: true, list: `<section class="sd-day sd-line">
+    <time datetime="${today}">${period}</time>${schedule}</section>` };
+  const clear = !active && !group;
   const expanded = !active || !!filters.dayOpen || !!group;
   const list = `<section class="sd-day">
     <div class="sd-line sd-day-heading">
@@ -114,38 +123,27 @@ function agenda(model, items, filters) {
       ${group && !content ? empty("Nothing matches this filter.") : content}
     </div>
   </section>`;
-  const selection = active ? dayCard(model, active) : first ? welcome(model, filters) : "";
-  return { list, selection };
+  return { list, selection: active ? dayCard(model, active) : "", schedule };
 }
 
 export function overview(model, filters) {
-  const { counts, today, managed, rows } = model;
+  const { managed, rows } = model;
   const own = rows.find(r => !r.staff.canManage);
   const feedback = own ? `<section class="sd-panel">${header("My shared feedback", button("person", "My profile", own.staff.id))}
     <p>${e(own.plan.sharedFeedback || "Your manager has not shared feedback yet.")}</p></section>` : "";
   if (!managed.length) return feedback || empty("No active staff memberships were found.");
   const group = filters.attention || "";
   const items = groupAttention(model, group);
-  const jump = select("staffJump", "Open a profile", [["", "Choose a staff member…"],
-    ...managed.map(r => [r.staff.id, [r.staff.name, r.role].filter(Boolean).join(" · ")])], "", "data-jump");
-  const { list, selection } = agenda(model, items, filters);
+  const { first, list, selection, schedule } = agenda(model, items, filters);
+  if (first) return `<div class="sd-start-day">${list}${peopleList(model, filters)}${feedback}</div>`;
   return `<div class="sd-dashboard ${selection ? "" : "sd-no-selection"}">
     <aside class="sd-stack sd-side">
       ${list}
       <div class="sd-stack sd-support">
+        ${peopleList(model, filters, true)}
+        ${schedule}
         ${!group ? watchPanel(model) : ""}
-        <section class="sd-staff-quick">
-          ${jump}
-          ${button("meeting", "Schedule meeting", "", "quiet")}
-          ${!group ? startingPoints(items, group) : ""}
-        </section>
         ${feedback}
-        <div class="sd-secondary">
-          <details class="sd-numbers"><summary>Team summary · ${rows.length} staff</summary>
-            <dl class="sd-counts">${counts.map(([label, count]) => `<div><dt>${label}</dt><dd>${count}</dd></div>`).join("")}</dl>
-          </details>
-          ${button("leadership", "My leadership · Private", "", "quiet")}
-        </div>
       </div>
     </aside>
     ${selection ? `<div id="sd-selection" tabindex="-1">${selection}</div>` : ""}

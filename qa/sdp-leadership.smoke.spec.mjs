@@ -18,7 +18,7 @@ test("Monthly leadership focus is private to the current manager and stays off p
   const assistantBefore = structuredClone(data.privateNotes[staffId]);
   const body = "Let the group speak before I give my opinion.";
   const review = "Two quieter voices joined the conversation.";
-  await click("Today");
+  await click("Staff");
   await root.getByRole("button", { name: /My leadership/ }).click();
   await click("Set focus", dialog);
   await expect(dialog).toHaveAccessibleName("My Leadership Focus");

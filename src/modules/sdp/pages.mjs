@@ -48,18 +48,34 @@ export function renderPage(model, state) {
     <section class="sd-content" tabindex="-1">${content}</section>`;
 }
 
-function directory({ rows, today }, f) {
+function teamTools({ managed, rows, counts }) {
+  if (!managed.length) return "";
+  return `<div class="sd-line sd-team-tools">
+    <details class="sd-numbers"><summary>Team summary · ${rows.length} staff</summary>
+      <dl class="sd-counts">${counts.map(([label, count]) => `<div><dt>${label}</dt><dd>${count}</dd></div>`).join("")}</dl>
+    </details>
+    ${button("leadership", "My leadership · Private", "", "quiet")}
+  </div>`;
+}
+
+function directory(model, f) {
+  const { rows, today } = model;
+  const follows = item => {
+    if (f.follow === "overdue") return item.date && item.date < today;
+    if (f.follow === "first") return item.kind === "meeting" && !item.date;
+    return item.kind === f.follow;
+  };
   const visible = rows.filter(({ staff, department, role, attention }) =>
     matches(f, staff.name, department, role, staff.managerName) && (!f.department || f.department === department) &&
-    (!f.manager || staff.managerId === f.manager) && (!f.follow || attention.some(i => f.follow === "overdue" ?
-      i.date && i.date < today : i.kind === f.follow)));
+    (!f.manager || staff.managerId === f.manager) && (!f.follow || attention.some(follows)));
   return `<div class="sd-tools sd-filters sd-find">${search("Find staff", f)}
     <details ${f.department || f.manager || f.follow ? "open" : ""}><summary>Filters</summary>
     <div class="sd-tools">${filter("department", "Department", unique(rows.map(r => r.department)).sort(), f)}
     ${filter("manager", "Manager", [...new Map(rows.filter(r => r.staff.managerId)
       .map(r => [r.staff.managerId, r.staff.managerName]))], f)}
-    ${filter("follow", "Follow-up", [["overdue", "Overdue"], ["plan", "No plan"], ["meeting", "Meeting needed"],
+    ${filter("follow", "Follow-up", [["overdue", "Overdue"], ["plan", "No plan"], ["first", "First conversation"], ["meeting", "Meeting needed"],
       ["review", "Review due soon"], ["retention", "Observe again"], ["experiment", "Experiment review"], ["commitment", "Open commitment"]], f)}</div></details></div>
+    ${teamTools(model)}
     <section class="sd-panel sd-directory">
     <div class="sd-columns sd-labels"><span>Staff member</span><span>Development focus</span><span>Next conversation</span></div>
     ${visible.map(({ staff, role, areas, scheduled }) =>

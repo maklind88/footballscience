@@ -83,18 +83,9 @@
 .sdp .sd-counts div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .38rem 0; }
 .sdp dt { font-size: .84rem; color: var(--sd-muted); }
 .sdp dd { margin: 0; font-weight: 640; font-variant-numeric: tabular-nums; }
-.sdp .sd-day details, .sdp .sd-staff-quick details { margin-top: 1rem; padding-top: .55rem; border-top: 1px solid var(--sd-border); }
-.sdp .sd-start .sd-line { border-top: 1px solid var(--sd-border); padding-block: .6rem; gap: .25rem; margin: 0; }
-.sdp .sd-start button.sd-person { text-align: left; padding: .3rem; border: 0; flex: 1 1 10rem; }
-.sdp .sd-staff-quick select { width: 100%; }
-.sdp .sd-staff-quick summary, .sdp .sd-day summary { font-size: .88rem; }
-.sdp .sd-staff-quick .sd-start summary { color: var(--sd-muted); font-weight: 520; }
-.sdp .sd-secondary { padding-inline: .6rem; }
-.sdp .sd-secondary summary { color: var(--sd-muted); }
-.sdp .sd-secondary .sd-numbers { padding: .55rem .25rem .8rem; border-bottom: 1px solid var(--sd-border); }
-.sdp .sd-secondary button { margin-top: .25rem; }
+.sdp .sd-day details { margin-top: 1rem; padding-top: .55rem; border-top: 1px solid var(--sd-border); }
+.sdp .sd-day summary { font-size: .88rem; }
 .sdp .sd-dashboard .sd-empty { padding: .8rem 0; border-top: 1px solid var(--sd-border); }
-.sdp .sd-numbers summary { padding: 0; font-size: .89rem; }
 .sdp .sd-grid, .sdp .sd-stack, .sdp .sd-split { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
 .sdp .sd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .sdp .sd-split { grid-template-columns: minmax(0, 1.85fr) minmax(18.5rem, 1fr); }
@@ -202,7 +193,6 @@
 }
 @media (max-width: 640px) {
   .sdp .sd-panel > .sd-line label { max-width: 8rem; }
-  .sdp .sd-staff-quick > .sd-line { justify-content: flex-start; gap: 1.25rem; }
   .sdp .sd-grid { grid-template-columns: minmax(0, 1fr); }
   .sdp .sd-tools.sd-filters > label { flex-basis: 7.5rem; }
   .sdp .sd-row { flex-wrap: wrap; }
@@ -398,6 +388,7 @@
 .sdp .sd-options button { display: block; width: 100%; text-align: left; border: 0; }
 
 .sdp dialog.sd-quick { width: min(31rem, calc(100% - 1rem)); }
+.sdp .sd-quick select[name=staffSelector] { appearance: auto; cursor: pointer; }
 .sdp .sd-quick [name=observation] { font-size: 1rem; min-height: 6.2rem; }
 .sdp .sd-quick .sd-speech { margin-top: .65rem; align-items: center; }
 .sdp .sd-quick [data-observation-details] { margin-top: .55rem; border-top: 1px solid var(--sd-border); }

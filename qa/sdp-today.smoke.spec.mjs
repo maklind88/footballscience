@@ -23,13 +23,18 @@ test("First conversation, personal brief and recap use only the selected person'
   await click("Refresh");
   const search = root.getByLabel("Find staff");
   await expect(search).toBeVisible();
+  await expect(root.getByRole("searchbox")).toHaveCount(1);
+  await expect(root.locator(".sd-choice:visible")).toHaveCount(4);
   await shot(page, root, "welcome");
   await page.setViewportSize({ width: 390, height: 844 });
   await shot(page, root, "first");
+  await root.locator(".sd-welcome summary").click();
+  await expect(root.getByRole("button", { name: "Open profile for Nora Bell" })).toBeVisible();
   await search.fill("physio");
-  const choice = root.locator(".sd-welcome .sd-row");
+  const choice = root.locator(".sd-welcome .sd-choice");
+  await expect(choice.getByRole("button", { name: "Open profile for Nora Bell" })).toBeVisible();
   await expect(choice).toHaveCount(1);
-  await choice.click();
+  await click("Start conversation with Nora Bell");
   await expect(dialog.locator("#sd-live-title")).toContainText("Nora Bell");
   await click("Back to preparation", dialog);
   await click("Close", dialog);
@@ -100,7 +105,7 @@ test("First conversation, personal brief and recap use only the selected person'
 
 test("A paused conversation cannot overwrite a newer plan or survive loss of access", async ({ page }) => {
   const { root, click, dialog, field, data, errors } = await setup(page);
-  await root.locator(".sd-welcome .sd-row").click();
+  await click("Start conversation with QA Assistant");
   await field("notes").fill("Unsaved draft");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -121,5 +126,72 @@ test("A paused conversation cannot overwrite a newer plan or survive loss of acc
   await expect(root.locator(".sd-message")).toContainText("access changed");
   await expect(root.getByRole("button", { name: "Resume conversation" })).toHaveCount(0);
   await expect(root).not.toContainText("QA Assistant");
+  expect(errors).toEqual([]);
+});
+
+test("An observation follows an explicit selection and can switch people without carrying over a draft", async ({ page }) => {
+  const { root, click, dialog, field, data, save, errors } = await setup(page);
+  const date = formatScheduleDateValue(new Date());
+  const appointment = (id, time) => ({ id, time, date, templateId: "monthly", status: "scheduled", duration: 15 });
+  data.plans[data.actorId] = { version: 1, meetings: [appointment("early", "09:00")] };
+  data.plans[staffId] = { version: 1, meetings: [appointment("late", "14:00")] };
+  await click("Refresh");
+  const rows = root.locator('.sd-day [data-action="selectDay"]');
+  await expect(rows).toHaveCount(2);
+  const selector = field("staffSelector");
+  await click("Add observation");
+  await expect(selector).toHaveValue("");
+  await expect(field("observation")).toHaveCount(0);
+  await click("Close", dialog);
+
+  await rows.filter({ hasText: "QA Assistant" }).click();
+  await click("Add observation");
+  await expect(selector).toHaveValue(staffId);
+  await expect(field("observation")).toBeFocused();
+  const draft = "The assistant invited the group to reflect.";
+  await field("observation").fill(draft);
+  await selector.selectOption(data.actorId);
+  await click("Cancel", page);
+  await expect(selector).toHaveValue(staffId);
+  await expect(field("observation")).toHaveValue(draft);
+  await selector.selectOption(data.actorId);
+  await click("Discard changes", page);
+  await expect(selector).toHaveValue(data.actorId);
+  await expect(field("observation")).toHaveValue("");
+  await expect(field("observation")).toBeFocused();
+  await field("observation").fill("I left time for a response.");
+  await save("Save observation");
+  expect(data.plans[data.actorId].observations[0].observation).toBe("I left time for a response.");
+  expect(data.plans[staffId].version).toBe(1);
+  expect(JSON.stringify(data.plans)).not.toContain(draft);
+
+  await root.getByLabel("Filter agenda").selectOption("meeting");
+  await click("Add observation");
+  await expect(selector).toHaveValue("");
+  await click("Close", dialog);
+  await rows.filter({ hasText: "QA Assistant" }).click();
+  data.staff = data.staff.filter(s => s.id !== staffId);
+  delete data.plans[staffId];
+  await click("Refresh");
+  await expect(root.locator(".sd-message")).toContainText("access changed");
+  await click("Add observation");
+  await expect(selector).toHaveValue("");
+  await expect(selector).not.toContainText("QA Assistant");
+  expect(errors).toEqual([]);
+});
+
+test("Mobile search opens a profile with the correct editable observation recipient", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { root, click, field, save, data, errors } = await setup(page);
+  await root.getByRole("searchbox", { name: "Find staff" }).fill("Assistant");
+  await click("Open profile for QA Assistant");
+  await click("Add observation");
+  await expect(field("staffSelector")).toHaveValue(staffId);
+  await expect(field("observation")).toBeFocused();
+  await shot(page, root, "observation");
+  await field("observation").fill("Waited for the captain.");
+  await save("Save observation");
+  expect(data.plans[staffId].observations[0].observation).toBe("Waited for the captain.");
+  expect(data.plans[data.actorId].version).toBe(0);
   expect(errors).toEqual([]);
 });

@@ -45,6 +45,9 @@ test("Conversation Mode preserves notes, hides private preparation and waits for
   await checkMode();
   await expect(dialog.locator("[data-question-count]")).toHaveText("Question 2 of 3");
   await expect(dialog.locator(".sd-live-question")).toHaveText(currentQuestion);
+  await expect(dialog.locator("button.primary:visible")).toHaveAccessibleName("Next question");
+  await expect(dialog.getByRole("button", { name: "Next question" })).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "Finish conversation" })).toHaveClass(/quiet/);
   await expect(field("notes")).toHaveValue(notes);
   if (process.env.SDP_VISUAL_CHECK === "1") await page.screenshot({ path: "/private/tmp/fs-sdp-mode.png" });
   await click("Back to preparation", dialog);
@@ -74,7 +77,7 @@ test("Conversation Mode preserves notes, hides private preparation and waits for
     await expect(root).not.toContainText(value, { useInnerText: true });
   }
   await click("Back to Today");
-  await expect(root.getByLabel("Open a profile")).toBeVisible();
+  await expect(root.getByRole("searchbox", { name: "Find staff" })).toBeVisible();
   expect(commands).toEqual(["meeting"]);
   const completed = data.plans[staffId].meetings.filter(m => m.status === "completed");
   expect(completed).toHaveLength(1);

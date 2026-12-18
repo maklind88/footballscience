@@ -24,7 +24,8 @@ async function boot(page, width = 1418, theme = "light") {
       dayNotes: { "2027-01-16": "Meet at the west entrance" },
       events: [
         { id: "a", date: "2027-01-11", type: "recovery", title: "Recovery", time: "10:30" },
-        { id: "b", date: "2027-01-12", type: "training", title: "Building from the back", time: "10:00" },
+        { id: "lift", date: "2027-01-12", type: "training", title: "Lift", plannerOrder: 2 },
+        { id: "b", date: "2027-01-12", type: "training", title: "Training", plannerOrder: 1 },
         { id: "c", date: "2027-01-13", type: "training", title: "Pressing in pairs", time: "10:00" },
         { id: "d", date, type: "training", title: "Breaking the press", time: "10:30" },
         { id: "e", date: "2027-01-15", type: "training", title: "Match preparation", time: "09:30" },
@@ -61,6 +62,9 @@ for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
     await expect(page.locator("#schedulePlannerGrid")).toBeHidden();
     await expect(week.locator("[data-schedule-week-date]")).toHaveCount(7);
     await expect(weekDay(page, training)).toHaveAttribute("aria-pressed", "true");
+    const pair = weekDay(page, "2027-01-12").locator(".schedule-week-summary");
+    await expect(pair.locator("strong")).toHaveText("Training");
+    await expect(pair.locator("small")).toHaveText("Lift");
     await expect(week).toContainText("Passing warm-up");
     await expect(week).toContainText("6v4 through the lines");
     await expect(week).toContainText("8v8 plus goalkeepers");
@@ -79,6 +83,7 @@ for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
     }
     await page.screenshot({ path: info.outputPath("schedule-week.png"), animations: "disabled", fullPage: true });
     await weekDay(page, "2027-01-16").click();
+    await expect(week.locator("#scheduleWeekDetail h3")).toHaveText("Team bus");
     await expect(week).toContainText("Orlando");
     await expect(week).toContainText("Team bus");
     await expect(week).toContainText("Meet at the west entrance");
@@ -90,6 +95,28 @@ for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
     await expect(page.locator(`.session-date-strip .is-active[data-session-date="${training}"]`)).toBeVisible();
   });
 }
+
+test("Reordering in Month changes both Week headings and the day list without editing the plans again", async ({ page }) => {
+  await boot(page);
+  const date = "2027-01-12";
+  const row = weekDay(page, date);
+  const month = monthDay(page, date);
+  for (const order of [["Training", "Lift"], ["Lift", "Training"]]) {
+    await expect(month.locator("[data-planner-event-id]")).toHaveText(order);
+    const before = await savedPlans(page);
+    await showWeek(page);
+    await row.click();
+    await expect(row.locator(".schedule-week-summary strong")).toHaveText(order[0]);
+    await expect(row.locator(".schedule-week-summary small")).toHaveText(order[1]);
+    await expect(page.locator("#scheduleWeekDetail h3")).toHaveText(order[0]);
+    await expect(page.locator("#scheduleWeekDetail ol li strong")).toHaveText(order);
+    expect(await savedPlans(page)).toEqual(before);
+    if (order[0] === "Training") {
+      await page.locator('[data-schedule-mode="month"]').click();
+      await month.getByRole("button", { name: "Lift", exact: true }).press("Alt+ArrowLeft");
+    }
+  }
+});
 
 test("Week keeps month edits isolated, handles New Year, Today and date jump, and returns to the selected month", async ({ page }) => {
   await boot(page);

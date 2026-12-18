@@ -4,7 +4,6 @@ import { formatSessionPlannerMatchDayLabel } from "../session-planner/session-pl
 import { getReadonlyTacticalView } from "../session-planner/session-planner-readonly-playback-renderer.mjs";
 import { formatScheduleDateValue, getSchedulePlannerTone, isScheduleTrainingEvent,
   parseScheduleDateValue, scheduleEventTypes, sortSchedulePlannerEvents } from "./events.mjs";
-import { getScheduleMainEvent } from "./schedule-selectors.mjs";
 
 const weekFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const dayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
@@ -17,25 +16,30 @@ export function shiftScheduleWeek(value, delta) {
 function readDay(date, state, sources) {
   const value = formatScheduleDateValue(date);
   const events = sortSchedulePlannerEvents(sources.getEventsForDate(value));
-  const main = getScheduleMainEvent(events);
+  const [main] = events;
   const snapshot = sources.getSessionSnapshot?.(value);
   const blocks = snapshot?.blocks || [];
   const minutes = snapshot?.minutes > 0 ? `${snapshot.minutes} min` : "";
   const title = main?.title || (blocks.length ? "Unscheduled session" : "");
   const note = state.dayNotes?.[value] || "";
   const type = main?.type || "";
+  // A session belongs to the day, not necessarily its first activity.
+  const singleTraining = events.length === 1 && type === "training";
+  const meta = [main?.time, singleTraining && minutes].filter(Boolean).join(" · ");
+  const sessionMinutes = singleTraining ? "" : minutes;
   const tone = main ? getSchedulePlannerTone(main) : type;
   const label = scheduleEventTypes[type]?.label || "";
   const md = formatSessionPlannerMatchDayLabel(sources.getMatchDay?.(value));
   const badge = type === "match" || type === "off" ? label : md || label;
   const scheduled = events.some(isScheduleTrainingEvent);
   const canOpen = Boolean(sources.getSessionSnapshot && (blocks.length || scheduled));
-  return { date, value, events, main, note, title, tone, label, badge, minutes, scheduled, blocks, canOpen };
+  return { date, value, events, main, note, title, tone, label, badge, meta, sessionMinutes, scheduled, blocks, canOpen };
 }
 
 function renderDay(day, selected, today, escape) {
-  const { date, value, main, title, tone, badge, events, minutes, note } = day;
-  const summary = [main?.time, main?.type === "training" && minutes, events.length > 1 && `+${events.length - 1} more`, note && "Note"].filter(Boolean);
+  const { date, value, title, tone, badge, events, meta, note } = day;
+  const remaining = events.slice(1).map(event => [event.title, event.time].filter(Boolean).join(" "));
+  const summary = [meta, ...remaining, note && "Note"].filter(Boolean);
   return `<button type="button" class="schedule-week-row" data-schedule-week-date="${value}"
     aria-pressed="${selected}" ${today ? 'aria-current="date"' : ""} aria-controls="scheduleWeekDetail">
     <span class="schedule-week-date">${weekdayFormat.format(date)}<b>${date.getDate()}</b></span>
@@ -66,7 +70,7 @@ function renderSession(day, sources, escape) {
       <small>${Number(block.minutes) > 0 ? `${Number(block.minutes)} min` : "—"}</small>
     </li>`).join("");
   return `${renderDrawing(day, sources.renderVisual, escape)}
-    <div class="schedule-week-blocks"><h4>${day.scheduled ? "Session plan" : "Session without scheduled training"}${day.main?.type !== "training" && day.minutes ? " · " + day.minutes : ""}</h4>
+    <div class="schedule-week-blocks"><h4>${day.scheduled ? "Session plan" : "Session without scheduled training"}${day.sessionMinutes ? " · " + day.sessionMinutes : ""}</h4>
       ${rows ? `<ol>${rows}</ol>` : "<p>No blocks planned yet.</p>"}
     </div>
     <footer><button type="button" data-schedule-open-session-date="${day.value}">Open session
@@ -75,8 +79,7 @@ function renderSession(day, sources, escape) {
 }
 
 function renderDetail(day, sources, escape) {
-  const { date, title, badge, label, main, minutes, tone, events, note } = day;
-  const meta = [main?.time, main?.type === "training" && minutes].filter(Boolean).join(" · ");
+  const { date, title, badge, label, main, meta, tone, events, note } = day;
   const tags = [...new Set([label, badge].filter(Boolean))].join(" · ");
   const agenda = events.length > 1 ? events.map(event => `<li>
       <div><strong>${escape(event.title)}</strong>${event.note ? `<p>${escape(event.note)}</p>` : ""}</div>

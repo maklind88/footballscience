@@ -25,8 +25,20 @@ test("Schedule-only readers see events and notes without the Session link, minut
   assert.doesNotMatch(html, /data-schedule-open-session-date|Session plan|<private/);
 });
 
-test("A match with a morning practice shows the duration only on its session", () => {
+test("Week honours the Planner order ahead of time, title and activity priority", () => {
+  const html = render([
+    { ...match, plannerOrder: 3 },
+    { type: "training", title: "Lift", time: "08:00", plannerOrder: 2 },
+    { ...training, title: "Training", plannerOrder: 1 },
+  ]);
+  assert.match(html, /<strong>Training<\/strong>\s*<small>09:00 · Lift 08:00 · Home game 16:00 · Note<\/small>/);
+  assert.match(html, /<h3>Training<\/h3>/);
+  assert.doesNotMatch(html, /\+2 more/);
+});
+
+test("A match with a morning practice follows time order and shows duration only on its session", () => {
   const html = render([training, match], { getSessionSnapshot: session });
+  assert.match(html, /<h3>Activation<\/h3>/);
   assert.doesNotMatch(html, /16:00 · 15 min/);
   assert.match(html, /Session plan · 15 min/);
   assert.match(html, /Rondo &lt;4v2&gt;/);

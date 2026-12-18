@@ -195,11 +195,10 @@ async function mountStyles(page, baseURL) {
     <link rel="stylesheet" href="${baseURL}/src/modules/presentation-mode/presentation-mode-leaderboard.css">
     <link rel="stylesheet" href="${baseURL}/src/modules/presentation-mode/presentation-birthday-slide.css">
     <style>
-      html, body, #matrix-root { width:100%; height:100%; margin:0; overflow:hidden; background:#050b10; }
-      #matrix-root { display:grid; place-items:center; }
+      html, body { width:100%; height:100%; margin:0; overflow:hidden; background:#050b10; }
       .qa-exercise-visual { width:100%; height:100%; background:linear-gradient(135deg,#136b45,#1f8b59); }
     </style>
-  </head><body><div id="matrix-root"></div></body></html>`);
+  </head><body class="is-presentation-mode-open"><div id="matrix-root" class="presentation-mode-root" role="dialog" aria-modal="true"></div></body></html>`);
   await page.waitForFunction(() => [...document.styleSheets].every((sheet) => {
     try { return sheet.cssRules.length > 0; } catch { return true; }
   }));
@@ -300,11 +299,14 @@ test("all Presentation Mode slide families fit presentation screens and themes",
   }
 });
 
-test("all editable slide families remain inside compact edit previews", async ({ page, baseURL }) => {
-  await mountStyles(page, baseURL);
-  const scenarios = createScenarios().filter((scenario) => !scenario.teamOnly && (!scenarioFilter || scenario.name === scenarioFilter));
-  for (const format of [{ name: "desktop-edit", width: 1450, height: 767 }, { name: "compact-edit", width: 877, height: 752 }]
-    .filter((item) => !formatFilter || item.name === formatFilter)) {
+for (const format of [
+  { name: "desktop-edit", width: 1450, height: 767 },
+  { name: "compact-edit", width: 877, height: 752 },
+]) {
+  if (formatFilter && format.name !== formatFilter) continue;
+  test(`all editable slide families remain inside compact edit previews at ${format.width}px`, async ({ page, baseURL }) => {
+    await mountStyles(page, baseURL);
+    const scenarios = createScenarios().filter((scenario) => !scenario.teamOnly && (!scenarioFilter || scenario.name === scenarioFilter));
     await page.setViewportSize({ width: format.width, height: format.height });
     for (const scenario of scenarios) {
       await page.locator("#matrix-root").evaluate((root, markup) => { root.innerHTML = markup; }, getMarkup(scenario, "team", false));
@@ -317,8 +319,8 @@ test("all editable slide families remain inside compact edit previews", async ({
       expect.soft(result.boxesInsideBody, label).toBe(true);
       expect.soft(result.overlaps, label).toEqual([]);
     }
-  }
-});
+  });
+}
 
 test("presentation typography scales from full HD to 4K", async ({ page, baseURL }) => {
   await mountStyles(page, baseURL);

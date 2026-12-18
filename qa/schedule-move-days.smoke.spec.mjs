@@ -290,6 +290,8 @@ test("Switching on Alt mid-drag copies only the custom event and preserves its c
 
 test("Single-event Alt drag skips duplicates, same-day drops and Escape, and releasing Alt restores move", async ({ page }) => {
   await button(page, "01-06").click();
+  // A single click redraws the grid once the double-click window closes.
+  await expect(button(page, "01-06")).toHaveAttribute("aria-pressed", "true");
   const before = await saved(page);
   await page.keyboard.down("Alt");
   await dragTo(page, chip(page, "gym"), button(page, "01-14"));

@@ -746,6 +746,8 @@ for (const mode of ["desktop", "mobile"]) {
       : { viewport: { width: 1418, height: 756 } });
 
     test("restores the same search, filter, page, row and focus", async ({ page }) => {
+      // Trace capture spans several full mobile tables before the profile round trip.
+      if (mode === "mobile") test.setTimeout(90_000);
       const snapshotRequests = [];
       const options = { leagues: ["NWSL"], seasons: ["2025", "2026"], teams: ["Test FC"], positions: ["CF"], countryTokens: ["united states", "mexico", "jamaica"] };
       const player = (i, season) => [`return-${i}`, `Maya Player ${i}`, "Test FC", "Test FC", "NWSL", season, "CF", 24, 20, 1600,
@@ -780,9 +782,12 @@ for (const mode of ["desktop", "mobile"]) {
       await page.evaluate(() => { window.platformAuthStore.getAccessToken = async () => "synthetic-scouting-qa-token"; });
       await openWorkspace(page, "scouting");
       const search = page.getByRole("searchbox", { name: "Search players", exact: true });
+      await expect(page.locator('[data-scouting-record-row="return-0"]')).toBeVisible();
       await search.fill("Maya");
-      await search.press("Enter");
+      // Exercise live search on touch screens and explicit submit on desktop.
+      if (mode === "desktop") await search.press("Enter");
       await expect.poll(() => snapshotRequests.at(-1)?.query).toBe("Maya");
+      await expect(page.locator('[data-scouting-clear-filter="query"]')).toContainText("Maya");
       const toolbar = page.getByRole("region", { name: "Player database controls" });
       await expect(toolbar.getByRole("searchbox", { name: "Search players", exact: true })).toBeVisible();
       await expect(page.locator("[data-scouting-database-search-form]")).toHaveCount(1);

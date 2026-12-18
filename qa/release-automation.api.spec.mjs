@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import qaConfig from "./playwright.config.mjs";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -33,9 +34,6 @@ test("release automation owns the direct and staged production flows", () => {
   expect(shipSource).toContain(".vercel");
   expect(shipSource).toContain("footballscience");
   expect(shipSource).toContain('"npm"');
-  expect(shipSource).toContain('"qa"');
-  expect(shipSource).toContain('"qa:browser"');
-  expect(shipSource).toContain('"qa:contracts"');
   expect(shipSource).toContain('"fetch"');
   expect(shipSource).toContain('"rebase"');
   expect(shipSource).toContain('"--force-with-lease"');
@@ -99,6 +97,9 @@ test("full QA keeps complete coverage while balancing API and browser tests", ()
   expect(packageJson.scripts["qa:static"]).toContain("npm run qa:supabase");
   expect(packageJson.scripts["qa:static"]).toContain("npm run architecture:budgets");
   expect(packageJson.scripts["qa:playwright"]).toBe("playwright test --config=qa/playwright.config.mjs");
+  const suites = new Map(qaConfig.projects.map(project => [project.name, project.testMatch]));
+  expect("qa/release-automation.api.spec.mjs").toMatch(suites.get("api-contracts"));
+  expect("qa/platform-boot-loader.smoke.spec.mjs").toMatch(suites.get("chromium"));
   expect(packageJson.scripts["qa:playwright:ci"]).toBe("playwright test --config=qa/playwright.ci.config.mjs");
   expect(fullQa).toContain("workflow_call:");
   expect(fullQa).toContain("npm run release:preflight");

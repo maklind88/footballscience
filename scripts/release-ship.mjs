@@ -17,8 +17,6 @@ const fastValidation = [
   "storage:guard",
   "security:platform",
 ];
-const safeValidationCoverage = ["qa:contracts", "qa:browser"];
-const safeValidation = ["qa"];
 const releaseModeAliases = Object.freeze({
   auto: "fast",
   quick: "fast",
@@ -212,9 +210,7 @@ function releasePaths(options) {
 
 function runValidation(mode) {
   if (mode === "safe") {
-    for (const scriptName of safeValidation) {
-      run("npm", ["run", scriptName]);
-    }
+    run("npm", ["run", "qa"]);
     return;
   }
 

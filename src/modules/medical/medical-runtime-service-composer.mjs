@@ -98,10 +98,6 @@ export function createMedicalRuntimeServiceComposition(deps = {}) {
     win: deps.win,
   });
 
-  medicalRuntimeService.helpers;
-  medicalRuntimeService.stateService;
-  medicalRuntimeService.facade;
-
   return {
     medicalRuntimeService,
     ...medicalRuntimeService.renderers,

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { migrationAccessIssues, migrationPublicTables, migrationTenantIssues } from "../scripts/lib/migration-public-tables.mjs";
 
 const require = createRequire(import.meta.url);
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -213,4 +214,81 @@ test("tenant isolation and permission matrix are enforced at migration-contract 
   expect(allMigrations).toContain("app_private.is_squad_team_member(team_id)");
   expect(allMigrations).toContain("app_private.can_view_private_medical_team(team_id)");
   expect(allMigrations).toContain("app_private.is_schedule_staff()");
+});
+
+const defaultTenantRules = {
+  tenantRootTables: new Set(),
+  teamRootTables: new Set(),
+  organizationScopedEntityTables: new Set(),
+};
+
+test("ordinary and guarded public tables require RLS and both revocations, including grouped statements", () => {
+  const tables = migrationPublicTables(`
+    CREATE TABLE IF NOT EXISTS public.session_items ("organization_id" uuid, team_id uuid);
+    CREATE /* note */ TABLE
+      "public" . "Session Notes" (organization_id uuid, team_id uuid, amount numeric(10, 2));
+    CREATE TABLE app_private.notes (id uuid);
+    ALTER TABLE IF EXISTS ONLY public.session_items ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE public."Session Notes" ENABLE ROW LEVEL SECURITY;
+    REVOKE ALL PRIVILEGES ON TABLE public.session_items,
+      public."Session Notes" FROM PUBLIC, "authenticated", anon, service_role;
+  `);
+  expect(tables.map(table => table.name)).toEqual(["session_items", "Session Notes"]);
+  for (const table of tables) {
+    expect(migrationAccessIssues(table)).toEqual([]);
+    expect(migrationTenantIssues(table, defaultTenantRules)).toEqual([]);
+  }
+});
+
+test("comments, references and function bodies cannot stand in for table protections", () => {
+  const tables = migrationPublicTables(`
+    CREATE TABLE public.session_events (
+      id uuid REFERENCES public.teams(team_id),
+      note text DEFAULT 'organization_id; team_id'
+    );
+    -- ALTER TABLE public.session_events ENABLE ROW LEVEL SECURITY;
+    /* nested /* example */ REVOKE ALL ON public.session_events FROM anon, authenticated; */
+    DO $example$
+      BEGIN
+        CREATE TABLE public.example (id integer);
+        ALTER TABLE public.session_events ENABLE ROW LEVEL SECURITY;
+      END;
+    $example$;
+    REVOKE ALL ON FUNCTION public.session_events() FROM anon, authenticated;
+    REVOKE ALL ON public.session_events_archive FROM anon, authenticated;
+    REVOKE ALL ON public.session_events FROM anon;
+  `);
+  expect(tables).toHaveLength(1);
+  expect(migrationAccessIssues(tables[0])).toEqual([
+    expect.stringContaining("row level security"), expect.stringContaining("anon/authenticated"),
+  ]);
+  expect(migrationTenantIssues(tables[0], defaultTenantRules)).toEqual([
+    expect.stringContaining("organization_id"), expect.stringContaining("team_id"),
+  ]);
+});
+
+test("split revocations apply per table and a subsequent RLS disable fails verification", () => {
+  const [first, second] = migrationPublicTables(`
+    create table public.first_table (organization_id uuid);
+    create table public.second_table (organization_id uuid);
+    alter table public.first_table enable row level security;
+    alter table public.second_table enable row level security;
+    revoke all on public.first_table, public.second_table from authenticated;
+    revoke all on public.first_table from anon;
+    alter table public.first_table disable row level security;
+  `);
+  expect(migrationAccessIssues(first)).toEqual([expect.stringContaining("row level security")]);
+  expect(migrationAccessIssues(second)).toEqual([expect.stringContaining("anon/authenticated")]);
+});
+
+test("server-side Sessions receipts require the full tenant and operation key", () => {
+  const sql = readProjectFile("supabase/migrations/20260925200724_session_save_receipts.sql");
+  const tables = migrationPublicTables(sql);
+  expect(tables.map(table => table.name)).toEqual(["session_save_receipts", "session_save_effects"]);
+  for (const table of tables) {
+    expect(migrationAccessIssues(table)).toEqual([]);
+    expect(migrationTenantIssues(table, defaultTenantRules)).toEqual([]);
+  }
+  const [broken] = migrationPublicTables(sql.replace("primary key (organization_id, ", "primary key ("));
+  expect(migrationTenantIssues(broken, defaultTenantRules)).toEqual([expect.stringContaining("primary key")]);
 });

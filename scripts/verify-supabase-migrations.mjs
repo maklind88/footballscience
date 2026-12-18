@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { migrationAccessIssues, migrationPublicTables } from "./lib/migration-public-tables.mjs";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const migrationsDir = path.join(rootDir, "supabase", "migrations");
@@ -44,6 +45,7 @@ if (!fs.existsSync(migrationsDir)) {
     failures.push("No Supabase migration files found.");
   }
 
+  let publicTableCount = 0;
   const seenVersions = new Set();
   let previousVersion = "";
 
@@ -102,18 +104,10 @@ if (!fs.existsSync(migrationsDir)) {
       }
     }
 
-    const publicCreateTableMatches = [...source.matchAll(/\bcreate\s+table\s+if\s+not\s+exists\s+public\.([a-zA-Z_][\w]*)/gi)];
-    for (const tableMatch of publicCreateTableMatches) {
-      const tableName = tableMatch[1];
-      const rlsPattern = new RegExp(`alter\\s+table\\s+public\\.${tableName}\\s+enable\\s+row\\s+level\\s+security`, "i");
-      const revokePattern = new RegExp(`revoke\\s+all\\s+on\\s+public\\.${tableName}\\s+from\\s+anon\\s*,\\s*authenticated`, "i");
-
-      if (!rlsPattern.test(source)) {
-        failures.push(`${fileRef}: public.${tableName} must enable row level security in the same migration.`);
-      }
-
-      if (!revokePattern.test(source)) {
-        failures.push(`${fileRef}: public.${tableName} must revoke default anon/authenticated access in the same migration.`);
+    for (const table of migrationPublicTables(source)) {
+      publicTableCount++;
+      for (const issue of migrationAccessIssues(table)) {
+        failures.push(`${fileRef}: public.${table.name} ${issue}`);
       }
     }
 
@@ -122,7 +116,7 @@ if (!fs.existsSync(migrationsDir)) {
     }
   }
 
-  console.log(`Supabase migration safety report: checked ${entries.length} migration file(s).`);
+  console.log(`Supabase migration safety report: checked ${entries.length} migration file(s) and ${publicTableCount} public table(s).`);
 }
 
 if (failures.length) {

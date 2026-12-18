@@ -3,6 +3,7 @@ import path from "node:path";
 import process from "node:process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { migrationPublicTables, migrationTenantIssues } from "./lib/migration-public-tables.mjs";
 
 const require = createRequire(import.meta.url);
 const {
@@ -92,11 +93,11 @@ requireText("api/_lib/supabase-admin.js", "finishApiRequest", "sendJson must clo
 const migrationFile = "supabase/migrations/20260510030705_platform_security_control_plane.sql";
 const migration = read(migrationFile);
 const migrationsDir = path.join(rootDir, "supabase", "migrations");
-const allMigrations = fs
+const migrations = fs
   .readdirSync(migrationsDir)
   .filter((file) => file.endsWith(".sql"))
-  .map((entry) => fs.readFileSync(path.join(migrationsDir, entry), "utf8"))
-  .join("\n");
+  .map((entry) => ({ entry, source: fs.readFileSync(path.join(migrationsDir, entry), "utf8") }));
+const allMigrations = migrations.map(({ source }) => source).join("\n");
 [
   "create table if not exists public.platform_permission_matrix",
   "create table if not exists public.platform_security_events",
@@ -146,29 +147,11 @@ const tenantRootTables = new Set([
 ]);
 const teamRootTables = new Set(["chat_teams", "squad_teams", "platform_teams"]);
 const organizationScopedEntityTables = new Set(["squad_players", "squad_player_external_ids", "squad_player_media"]);
-for (const entry of fs.readdirSync(migrationsDir).filter((file) => file.endsWith(".sql"))) {
-  const source = fs.readFileSync(path.join(migrationsDir, entry), "utf8");
-  const tablePattern = /\bcreate\s+table\s+if\s+not\s+exists\s+public\.([a-zA-Z_][\w]*)\s*\(([\s\S]*?)\n\);/gi;
-  for (const match of source.matchAll(tablePattern)) {
-    const tableName = match[1];
-    const body = match[2];
-    if (tenantRootTables.has(tableName)) {
-      continue;
-    }
-    if (!/\borganization_id\b/i.test(body)) {
-      failures.push(`${entry}: public.${tableName} must include organization_id or be explicitly approved as a tenant root table.`);
-    }
-    const isTeamScopedName = /team|message|schedule|medical|presence|session|roster/i.test(tableName);
-    const isPlayerScopedWithoutTeam =
-      /player/i.test(tableName) &&
-      !organizationScopedEntityTables.has(tableName) &&
-      !/\broster_membership_id\b/i.test(body);
-    if (
-      (isTeamScopedName || isPlayerScopedWithoutTeam) &&
-      !teamRootTables.has(tableName) &&
-      !/\bteam_id\b/i.test(body)
-    ) {
-      failures.push(`${entry}: public.${tableName} should include team_id for team-scoped tenant isolation.`);
+const tenantRules = { tenantRootTables, teamRootTables, organizationScopedEntityTables };
+for (const { entry, source } of migrations) {
+  for (const table of migrationPublicTables(source)) {
+    for (const issue of migrationTenantIssues(table, tenantRules)) {
+      failures.push(`${entry}: public.${table.name} ${issue}`);
     }
   }
 }

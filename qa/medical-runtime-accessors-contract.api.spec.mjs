@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as medicalRuntimeAccessors from "../src/modules/medical/medical-runtime-accessors.mjs";
+import { createMedicalRuntimeServiceComposition } from "../src/modules/medical/medical-runtime-service-composer.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
@@ -180,7 +181,9 @@ const facadeNames = [
 test("Medical runtime accessors preserve app-runtime pass-through names", () => {
   const app = readProjectFile("app-runtime.js");
   const accessors = readProjectFile("src/modules/medical/medical-runtime-accessors.mjs");
-  const composer = readProjectFile("src/modules/medical/medical-runtime-service-composer.mjs");
+  const { medicalRuntimeService } = createMedicalRuntimeServiceComposition({
+    medicalClearanceRoles: [], medicalLoadGateOptions: [],
+  });
   const index = readProjectFile("src/modules/medical/index.mjs");
 
   expect(typeof medicalRuntimeAccessors.configureMedicalRuntimeAccessors).toBe("function");
@@ -190,9 +193,9 @@ test("Medical runtime accessors preserve app-runtime pass-through names", () => 
   }
 
   expect(app).toContain('import * as medicalRuntimeAccessors from "./src/modules/medical/medical-runtime-accessors.mjs";');
-  expect(composer).toContain("medicalRuntimeService.helpers;");
-  expect(composer).toContain("medicalRuntimeService.stateService;");
-  expect(composer).toContain("medicalRuntimeService.facade;");
+  expect(typeof medicalRuntimeService.helpers.compareMedicalPlayers).toBe("function");
+  expect(typeof medicalRuntimeService.stateService.readMedicalState).toBe("function");
+  expect(typeof medicalRuntimeService.facade.renderMedicalTeamWorkspace).toBe("function");
   expect(app).toContain("configureMedicalRuntimeAccessors(() => medicalRuntimeService);");
   expect(app).not.toContain("const medicalRuntimeHelpers = medicalRuntimeService.helpers;");
   expect(app).not.toContain("const medicalRuntimeStateService = medicalRuntimeService.stateService;");

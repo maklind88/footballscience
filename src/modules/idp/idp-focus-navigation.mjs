@@ -1,5 +1,6 @@
 import { openClipPreview } from "./idp-clip-preview-controller.mjs";
 import { linkedFocusItems, mainProfileFocus } from "./idp-focus-overview.mjs";
+import { activeProfileFocuses } from "./domain/idp-focus-selection.mjs";
 import { openIdpPlayerBoardExercise } from "./idp-player-board-runtime.mjs";
 import { listIdpPlayerBoardInterventions } from "./idp-player-board-helpers.mjs";
 import { idpClipBankPageSize } from "./constants/idp-options.mjs";
@@ -12,12 +13,12 @@ export function handleProfileShortcut(event, runtime) {
   const root = runtime.context.ui.idpWorkspace;
   if (!root.contains(trigger) || !playerDetail || ui.selectedPlayerId !== playerDetail.profile?.playerId
     || ui.actionMode || ui.clipPreviewOpen || ui.idpPlayerBoardOpen) return true;
-  const main = mainProfileFocus(playerDetail);
   const { idpProfileLinked: kind, focusId } = trigger.dataset;
-  if (!main || (focusId && main.id !== focusId)) return true;
-  const navigation = { linkedFocusId: main.id, selectedFocusId: main.id, error: "", message: "" };
+  const focus = focusId ? activeProfileFocuses(playerDetail).find((item) => item.id === focusId) : mainProfileFocus(playerDetail);
+  if (!focus) return true;
+  const navigation = { linkedFocusId: focus.id, selectedFocusId: focus.id, error: "", message: "" };
   if (kind === "exercise") {
-    const exercises = linkedFocusItems(playerDetail, main.id).exercise;
+    const exercises = linkedFocusItems(playerDetail, focus.id).exercise;
     const selected = listIdpPlayerBoardInterventions({ interventions: exercises })[0];
     if (selected) {
       const button = openIdpPlayerBoardExercise(runtime, selected.id, navigation);

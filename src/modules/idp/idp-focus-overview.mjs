@@ -4,16 +4,14 @@ import { formatIdpClipLinkLabel } from "./idp-clip-bank-renderer.mjs";
 import { renderEmptyDevelopmentSlot } from "./idp-development-slot.mjs";
 import { isPersistedIdpPlayerBoardInterventionId } from "./idp-player-board-helpers.mjs";
 import { renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
-import { activeFocusStatuses, availableFocusLevels, focusLevel, focusLevels, orderedFocuses } from "./domain/idp-focus-selection.mjs";
+import { activeFocusStatuses, activeProfileFocuses, availableFocusLevels, focusLevel, focusLevels, orderedFocuses } from "./domain/idp-focus-selection.mjs";
 
 function escape(value = "") {
   return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
 
 export function mainProfileFocus(detail) {
-  return orderedFocuses(detail).find((item) => item.id && !item.id.startsWith("legacy-")
-    && (!item.playerId || item.playerId === detail.profile?.playerId)
-    && focusLevel(item) === "main" && activeFocusStatuses.includes(item.status));
+  return activeProfileFocuses(detail).find((item) => focusLevel(item) === "main");
 }
 
 export function linkedFocusItems(detail, focusId) {
@@ -63,12 +61,19 @@ const shortcuts = [
 function renderShortcuts(id, links) {
   return `<div class="idp-focus-shortcuts">${shortcuts.map(([kind, label, icon]) => {
     const count = links[kind].length;
-    return `<button type="button" data-idp-profile-linked="${kind}" data-focus-id="${id}">
+    const name = `${count} ${label}${count === 1 ? "" : "s"}`;
+    return `<button type="button" data-idp-profile-linked="${kind}" data-focus-id="${id}" aria-label="${name}" title="${name}">
       <svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>
-      <span>${count} ${label}${count === 1 ? "" : "s"}</span>
+      <span>${count}</span>
     </button>`;
   }).join("")}</div>`;
 }
+
+const priorityIcons = {
+  main: shortcuts[0][2],
+  secondary: '<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>',
+  personal: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+};
 
 function renderCard(focus, detail, selectedId, expandedId, canEdit, canShare, summary, links) {
   const id = escape(focus.id);
@@ -79,7 +84,7 @@ function renderCard(focus, detail, selectedId, expandedId, canEdit, canShare, su
   return `<article class="idp-focus-card ${level === "main" ? "is-main" : ""} ${expanded ? "is-expanded" : ""}">
     <div class="idp-focus-summary">
     <div class="idp-focus-card-head">
-      <span class="idp-focus-priority">${escape(focusLevels[level] || "Focus")}</span>
+      <span class="idp-focus-priority"><svg viewBox="0 0 24 24" aria-hidden="true">${priorityIcons[level] || ""}</svg>${escape(focusLevels[level] || "Focus")}</span>
       <div class="idp-focus-card-actions">
         ${canShare && !historical ? renderIdpPlayerSharingButton("focus", focus) : ""}
         ${canEdit ? `<button type="button" class="idp-card-action-button" data-idp-edit-focus="${id}" aria-label="Edit focus: ${escape(focus.title)}" title="Edit focus">
@@ -106,7 +111,11 @@ export function renderFocusOverview(detail, { selectedId = "", expandedId = "", 
   const isPrevious = (focus) => ["Completed", "Archived"].includes(focus.status);
   const active = focuses.filter((focus) => !isPrevious(focus));
   const history = focuses.filter(isPrevious);
-  const card = (focus) => renderCard(focus, detail, selectedId, expandedId, canEdit && !inactive, canShare && !inactive, summary, main === focus ? links : null);
+  const linkable = new Set(inactive ? [] : activeProfileFocuses(detail));
+  const card = (focus) => {
+    const items = linkable.has(focus) ? (main === focus && links) || linkedFocusItems(detail, focus.id) : null;
+    return renderCard(focus, detail, selectedId, expandedId, canEdit && !inactive, canShare && !inactive, summary, items);
+  };
   const available = canEdit && !inactive ? availableFocusLevels(detail) : [];
   const slots = Object.keys(focusLevels).map((level) => ({ level, focuses: [] }));
   for (const focus of active) {

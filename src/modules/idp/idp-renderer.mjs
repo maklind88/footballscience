@@ -14,7 +14,8 @@ import {
   renderIdpClipPreviewOverlay,
 } from "./idp-clip-bank-renderer.mjs";
 import { renderIdpPlayerBoardPage } from "./idp-player-board-renderer.mjs";
-import { activeFocusStatuses, focusLevel, focusLevels, selectIdpFocus } from "./domain/idp-focus-selection.mjs";
+import { activeFocusStatuses, activeProfileFocuses, focusLevel, focusLevels, selectIdpFocus } from "./domain/idp-focus-selection.mjs";
+import { renderQuickNote } from "./idp-quick-note.mjs";
 import { renderFocusSelect, renderFocusLevelSelect, renderFormFocus } from "./idp-focus-controls.mjs";
 import { renderEmptyDevelopmentSlot } from "./idp-development-slot.mjs";
 import { formatGoalDate, formatGoalValue, renderCoachCheckins, renderGoalProgress } from "./idp-goal-progress.mjs";
@@ -1547,7 +1548,7 @@ function renderProfileObservationItem(item = {}, canEdit = false, focuses = [], 
   `;
 }
 
-function renderProfileSignalStream(detail, canEdit, canShare, filter, focusId) {
+function renderProfileSignalStream(detail, canEdit, canShare, filter, focusId, noteFocuses) {
   const all = newestFirst(detail.evidence || []);
   const types = [...new Set(all.map((item) => item.evidenceType).filter(Boolean))];
   const selected = types.includes(filter) ? filter : "";
@@ -1570,6 +1571,7 @@ function renderProfileSignalStream(detail, canEdit, canShare, filter, focusId) {
           ${canEdit && focusId ? `<button type="button" data-idp-action="evidence" data-focus-id="${escapeHtml(focusId)}" aria-label="Add observation" aria-haspopup="dialog"><span aria-hidden="true">+</span> Add</button>` : ""}
         </div>
       </header>
+      ${canEdit && focusId ? renderQuickNote(detail.profile, noteFocuses, focusId) : ""}
       <div class="idp-signal-stream">
         ${evidence.length
           ? `
@@ -1689,8 +1691,8 @@ function renderProfileHistoryPage(detail = {}, options = {}) {
 }
 
 function renderLinkedPage(detail, ui, canEdit, canShare, options) {
-  const focus = mainProfileFocus(detail);
-  const valid = focus?.id === ui.linkedFocusId && ui.selectedPlayerId === detail.profile.playerId;
+  const focus = activeProfileFocuses(detail).find((item) => item.id === ui.linkedFocusId);
+  const valid = focus && ui.selectedPlayerId === detail.profile.playerId;
   const links = valid ? linkedFocusItems(detail, focus.id) : null;
   const tab = ui.profileView;
   const label = { goals: "goals", "clip-bank": "clips", "player-board": "exercises" }[tab];
@@ -1716,13 +1718,14 @@ function renderProfileDevelopment(detail, ui, options, focus, canEdit, canShare,
   const main = !inactive && mainProfileFocus(detail);
   const links = main && linkedFocusItems(detail, main.id);
   const strengths = Array.isArray(detail.profile.strengths) ? detail.profile.strengths.slice(0, 3) : [];
-  const noteFocus = [focus, main].find((item) => item?.id && !item.id.startsWith("legacy-") && activeFocusStatuses.includes(item.status));
+  const noteFocuses = canEdit && ui.selectedPlayerId === detail.profile.playerId ? activeProfileFocuses(detail) : [];
+  const noteFocus = noteFocuses.find((item) => item.id === focus?.id) || noteFocuses[0];
   return `
     <section class="idp-development-board is-focus-only">
       ${renderFocusOverview(detail, { selectedId: focus?.id, expandedId: ui.expandedFocusId, canEdit, canShare, inactive, summary: buildFocusAreaSummary, strengths, main, links })}
     </section>
     <section class="idp-workflow-board">
-      ${renderProfileSignalStream(detail, canEdit, canShare, ui.observationType, noteFocus?.id)}
+      ${renderProfileSignalStream(detail, canEdit, canShare, ui.observationType, noteFocus?.id, noteFocuses)}
       ${main ? "" : renderProfileGoalPanel(detail, canEdit, options)}
     </section>`;
 }

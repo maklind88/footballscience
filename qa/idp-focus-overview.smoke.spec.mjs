@@ -6,7 +6,7 @@ const focuses = [
   { id: "personal-focus", rowVersion: 2, focusLevel: "personal", category: "Leadership", status: "Active", title: "Organise the first line of pressure", description: "Communicate the trigger and bring teammates into the press." },
 ];
 
-async function mount(page, { rows = focuses, goals, evidence, clipBank = [], interventions, playerGoalAttempts = [], goalCheckins = [], canEdit = true, courageCoach = false, readSharing = () => [], feedbackStatus = () => false } = {}) {
+async function mount(page, { rows = focuses, goals, evidence, clipBank = [], interventions, playerGoalAttempts = [], goalCheckins = [], canEdit = true, courageCoach = false, readSharing = () => [], feedbackStatus = () => false, extraPlayers = [] } = {}) {
   const writes = [];
   const detail = {
     profile: { playerId: "p1", playerName: "Player One", position: "Forward" },
@@ -31,7 +31,7 @@ async function mount(page, { rows = focuses, goals, evidence, clipBank = [], int
     if (query.get("action") === "player-sharing" && !query.has("kind")) {
       return route.fulfill({ json: { sharing: { items: await readSharing() } } });
     }
-    return route.fulfill({ json: query.get("action") === "dashboard" ? { players: [{ profile: detail.profile, overallStatus: rows.some((row) => row.status === "Active") ? "On Track" : "No Active Focus" }] } : detail });
+    return route.fulfill({ json: query.get("action") === "dashboard" ? { players: [{ profile: detail.profile, overallStatus: rows.some((row) => row.status === "Active") ? "On Track" : "No Active Focus" }, ...extraPlayers] } : detail });
   });
   await page.goto("/__idp-overview-test");
   await page.evaluate(async ({ editable, courage }) => {
@@ -87,7 +87,8 @@ test("long main focus, supporting focus and empty personal slot share one row at
   await expectEqualFocusColumns(overview);
   await expect(overview.locator(".idp-focus-week")).toHaveCount(0);
   await expect(page.locator(".idp-profile-all-goals")).toHaveCount(0);
-  await expect(overview.getByRole("button", { name: "0 Goals", exact: true })).toBeVisible();
+  await expect(overview.getByRole("button", { name: "0 Goals", exact: true })).toHaveCount(2);
+  await expect(overview.locator('[data-idp-focus-slot="main"]').getByRole("button", { name: "0 Goals", exact: true })).toBeVisible();
   await expectFullWidthObservations(page);
   await expect(page.getByText("No observations yet.", { exact: true })).toBeVisible();
   await expect(overview.getByRole("button", { name: "Add focus (Personal focus)" })).toBeVisible();
@@ -99,6 +100,119 @@ test("long main focus, supporting focus and empty personal slot share one row at
   await page.getByRole("button", { name: "Show all exercises" }).click();
   await expect(page.locator("[data-idp-board-select]")).toHaveCount(2);
   expect(writes).toEqual([]);
+});
+
+test("supporting and personal shortcuts open only that card's goals, videos and exercises", async ({ page }) => {
+  const { writes } = await mount(page, {
+    goals: [{ id: "g1", focusId: "support-focus", title: "Support target" }, { id: "g2", focusId: "personal-focus", title: "Personal target" }],
+    clipBank: [{ id: "first", linkedFocusId: "main-focus" }, { id: "second", linkedFocusId: "personal-focus" }],
+  });
+  const supporting = page.locator('[data-idp-focus-slot="secondary"]');
+  const personal = page.locator('[data-idp-focus-slot="personal"]');
+  const back = page.getByRole("button", { name: "Player Profile", exact: true });
+  await supporting.getByRole("button", { name: "1 Goal" }).click();
+  await expect(page.locator(".idp-goal-card")).toHaveCount(1);
+  await expect(page.locator(".idp-goal-card")).toContainText("Support target");
+  await back.click();
+  await personal.getByRole("button", { name: "1 Video" }).click();
+  await expect(page.locator(".idp-clip-bank-row")).toHaveCount(1);
+  await expect(page.locator('[data-idp-clip-select="second"]')).toBeVisible();
+  await back.click();
+  await supporting.getByRole("button", { name: "1 Exercise" }).click();
+  await expect(page.locator("[data-idp-board-select]")).toHaveCount(1);
+  await expect(page.locator('[data-idp-board-select="i1"]')).toBeFocused();
+  expect(writes).toEqual([]);
+});
+
+test("quick note keeps its draft, saves once to the chosen focus and stays staff only", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1180, height: 763 });
+  const { detail, writes } = await mount(page, { courageCoach: true });
+  const form = page.locator("[data-idp-quick-note]");
+  const note = form.getByLabel("Coach note", { exact: true });
+  const save = form.getByRole("button", { name: "Save note" });
+  const focus = form.getByLabel("Link observation to focus");
+  await expect(save).toBeDisabled();
+  await expect(form).toContainText("Staff only");
+  await expect(focus).toHaveValue("main-focus");
+  await note.fill("   ");
+  await expect(save).toBeDisabled();
+  await note.fill("  Organised the press early.  ");
+  await focus.selectOption("personal-focus");
+  await page.locator('[data-idp-select-focus="support-focus"]').click();
+  await page.locator('[data-idp-select-focus="support-focus"]').click();
+  await expect(note).toHaveValue("  Organised the press early.  ");
+  await expect(focus).toHaveValue("personal-focus");
+  await page.screenshot({ path: testInfo.outputPath("three-cards-quick-note.png"), fullPage: true });
+  let release;
+  const waitForSave = new Promise((resolve) => { release = resolve; });
+  await page.route("**/api/idp", async (route) => {
+    const body = route.request().postDataJSON();
+    writes.push(body);
+    await waitForSave;
+    const evidence = { ...body.evidence, id: "new-note", createdAt: "2026-12-18T12:00:00Z" };
+    detail.evidence.unshift(evidence);
+    await route.fulfill({ json: { evidence } });
+  });
+  await save.click();
+  await expect(form.getByRole("button", { name: "Saving…" })).toBeDisabled();
+  await form.evaluate((node) => node.requestSubmit());
+  release();
+  await expect(form.getByRole("status")).toHaveText("Note saved.");
+  await expect(note).toHaveValue("");
+  await expect(save).toBeDisabled();
+  await expect(page.locator(".idp-stream-item")).toHaveCount(2);
+  await expect(page.locator(".idp-stream-item").first()).toContainText(focuses[2].title);
+  expect(writes).toEqual([{ action: "add-evidence", evidence: {
+    playerId: "p1", focusId: "personal-focus", note: "Organised the press early.", evidenceType: "Coach Note", sourceModule: "idp",
+  } }]);
+});
+
+test("drafts stay on their own player and require a new choice when their focus is archived", async ({ page }) => {
+  const other = { playerId: "p2", playerName: "Player Two" };
+  const { detail, writes } = await mount(page, { extraPlayers: [{ profile: other }] });
+  const note = page.locator("[data-idp-quick-note] textarea");
+  const focus = page.getByLabel("Link observation to focus");
+  await note.fill("First player only");
+  await focus.selectOption("personal-focus");
+  await page.getByRole("button", { name: "Squad", exact: true }).click();
+  detail.focuses[2].status = "Archived";
+  await page.locator('[data-idp-player="p1"]').click();
+  await expect(note).toHaveValue("First player only");
+  await expect(focus).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Save note" })).toBeDisabled();
+  await expect(page.locator("[data-idp-quick-note] [role=status]")).toContainText("no longer active");
+  await focus.selectOption("support-focus");
+  await expect(page.getByRole("button", { name: "Save note" })).toBeEnabled();
+  await page.route("**/api/idp?action=player&playerId=p2", (route) => route.fulfill({ json: { profile: other, focuses: [{ ...focuses[0], id: "other-main" }] } }));
+  await page.getByRole("button", { name: "Squad", exact: true }).click();
+  await page.locator('[data-idp-player="p2"]').click();
+  await expect(note).toHaveValue("");
+  await expect(focus).toHaveValue("other-main");
+  expect(writes).toEqual([]);
+});
+
+test("failed quick notes retain text and a failed read after a confirmed write does not invite another insert", async ({ page }) => {
+  const { writes } = await mount(page, { rows: [focuses[0]] });
+  const form = page.locator("[data-idp-quick-note]");
+  const note = form.locator("textarea");
+  const save = form.getByRole("button", { name: "Save note" });
+  await note.fill("Scan earlier.");
+  await save.click();
+  await expect(form.getByRole("status")).toContainText("Save not confirmed");
+  await expect(note).toHaveValue("Scan earlier.");
+  await page.route("**/api/idp?action=dashboard", (route) => route.fulfill({ status: 503, json: {} }));
+  await page.route("**/api/idp", (route) => {
+    const body = route.request().postDataJSON();
+    writes.push(body);
+    return route.fulfill({ json: { evidence: { ...body.evidence, id: "confirmed" } } });
+  });
+  await save.click();
+  await expect(form.getByRole("status")).toContainText("Note saved.");
+  await expect(note).toHaveValue("");
+  await expect(save).toBeDisabled();
+  await expect(page.locator('[data-idp-focus-target="observation:confirmed"]')).toContainText("Scan earlier.");
+  expect(writes.map((body) => body.action)).toEqual(["add-evidence", "add-evidence"]);
+  expect(writes[1].evidence.focusId).toBe("main-focus");
 });
 
 for (const width of [1280, 390]) {
@@ -443,6 +557,7 @@ for (const width of [1450, 768, 390]) {
 
 test("single and read-only focus overviews do not invent or lose focuses", async ({ page }) => {
   const { writes } = await mount(page, { rows: [focuses[0]], canEdit: false });
+  await expect(page.locator("[data-idp-quick-note]")).toHaveCount(0);
   const overview = page.getByRole("region", { name: "Development focuses" });
   await expect(overview.getByRole("heading", { name: /^Development focuses/ })).toHaveCount(0);
   await expect(overview.locator(":scope > :first-child")).toHaveClass("idp-focus-card-grid");
@@ -458,6 +573,7 @@ test("single and read-only focus overviews do not invent or lose focuses", async
 
 test("previous focuses remain accessible without filling empty active slots", async ({ page }) => {
   const { writes } = await mount(page, { rows: [{ ...focuses[0], status: "Completed" }] });
+  await expect(page.locator("[data-idp-quick-note], [data-idp-profile-linked]")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Development focuses" }).locator(".idp-development-slot-empty h3")).toHaveText(["Main focus", "Supporting focus", "Personal focus"]);
   await expect(page.getByRole("button", { name: "Add focus (Main focus)" })).toBeVisible();
   await page.getByText("Previous focuses (1)", { exact: true }).click();

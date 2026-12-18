@@ -1,5 +1,5 @@
 const sectionContainers = [
-  ".idp-shell", ".idp-player-profile", ".idp-workflow-board",
+  ".idp-shell", ".idp-player-profile", ".idp-workflow-board", ".idp-signal-stream-panel",
   ".idp-clip-preview-layer", ".idp-clip-preview-panel", ".idp-clip-preview-stage",
   ".idp-clip-preview-header", ".idp-clip-preview-header-actions",
   ".idp-clip-preview-queue", ".idp-clip-preview-queue-popover", ".idp-clip-preview-list",

@@ -1718,16 +1718,14 @@ function renderProfileDevelopment(detail, ui, options, focus, canEdit, canShare,
   const links = main && linkedFocusItems(detail, main.id);
   const strengths = Array.isArray(detail.profile.strengths) ? detail.profile.strengths.slice(0, 3) : [];
   const noteFocus = [focus, main].find((item) => item?.id && !item.id.startsWith("legacy-") && activeFocusStatuses.includes(item.status));
-  const goalPanel = renderProfileGoalPanel(detail, canEdit, options);
   return `
     <section class="idp-development-board is-focus-only">
       ${renderFocusOverview(detail, { selectedId: focus?.id, expandedId: ui.expandedFocusId, canEdit, canShare, inactive, summary: buildFocusAreaSummary, strengths, main, links })}
     </section>
     <section class="idp-workflow-board">
       ${renderProfileSignalStream(detail, canEdit, canShare, ui.observationType, noteFocus?.id)}
-      ${main ? renderFocusPlan(detail, main, links.exercise) : goalPanel}
-    </section>
-    ${main ? `<details class="idp-profile-all-goals"><summary>All goals (${activeGoals(detail).length})</summary>${goalPanel}</details>` : ""}`;
+      ${main ? renderFocusPlan(detail, main, links.exercise) : renderProfileGoalPanel(detail, canEdit, options)}
+    </section>`;
 }
 
 function renderPlayerProfile(state = {}, canEdit = false, options = {}) {

@@ -124,6 +124,8 @@ function scrollWorkspaceTop(activeRuntime = runtime) {
   const doc = getDocument(activeRuntime);
   const target = root.querySelector?.(".idp-player-profile, .idp-overview-board") || root;
   const scroll = () => {
+    // A focus link may already have navigated to a specific card since the tab changed.
+    if (target.isConnected === false || doc?.activeElement?.matches?.("[data-idp-focus-target]")) return;
     target.scrollIntoView?.({ block: "start", inline: "nearest" });
     doc?.scrollingElement?.scrollTo?.({ top: 0, left: 0 });
   };
@@ -265,13 +267,10 @@ function paint(activeRuntime = runtime) {
   }
   const previousFocusDialog = root.querySelector?.("[data-idp-focus-dialog]");
   const previousClipPreview = root.querySelector?.(".idp-clip-preview-panel");
-  const goalsOpen = root.querySelector?.(".idp-profile-all-goals")?.open;
   updateIdpWorkspaceMarkup(root, markup, previous?.root === root ? previous.markup : "", {
     preserveSections: previous?.root === root && previous.uiSignature === uiSignature,
   });
   activeRuntime.lastPaint = { root, markup, uiSignature };
-  const goals = root.querySelector?.(".idp-profile-all-goals");
-  if (goals && goalsOpen) goals.open = true;
   mountIdpFormDialog(root);
   const focusDialog = root.querySelector?.("[data-idp-focus-dialog]");
   if (focusDialog && focusDialog !== previousFocusDialog) mountIdpFocusDialog(focusDialog);

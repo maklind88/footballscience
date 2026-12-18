@@ -15,6 +15,7 @@ for (const width of [1450, 390]) {
       metricLabel: "Player observations of composed decisions under pressure", metricType: "count",
       baselineValue: 2, currentValue: 3, targetValue: 10, cadence: "weekly",
     };
+    let focuses = [focus];
     let goals = [goal, { ...goal, id: "archived-goal", goalRole: "primary", status: "archived", title: "Archived goal" }];
     const note = "Looked up before receiving and found the forward pass. Repeat this in the next training session, including when the first option is blocked.";
     const playerCheckinNote = "A player log has its own session history";
@@ -68,7 +69,7 @@ for (const width of [1450, 390]) {
         } } } });
       }
       return route.fulfill({ json: action === "dashboard" ? { players: [{ profile }] } : {
-        profile, focuses: [focus], goals, playerGoalAttempts, goalCheckins,
+        profile, focuses, goals, playerGoalAttempts, goalCheckins,
       } });
     });
     async function openGoals(teamName = "North Carolina Courage") {
@@ -318,7 +319,11 @@ for (const width of [1450, 390]) {
     await board.screenshot({ path: goalsScreenshot });
     await testInfo.attach(`goals-multiple-${width}.png`, { path: goalsScreenshot, contentType: "image/png" });
     await page.getByRole("button", { name: "Player Profile", exact: true }).click();
-    await page.locator(".idp-profile-all-goals > summary").click();
+    await expect(page.locator(".idp-profile-all-goals, .idp-goals-board")).toHaveCount(0);
+    // Profiles without a main focus still show the original inline goal panel.
+    focuses = [];
+    await openGoals();
+    await page.getByRole("button", { name: "Player Profile", exact: true }).click();
     await expect(statusBadges).toHaveText(["paused"]);
     await expect(leadership.locator(".idp-goal-card header > div > span")).toHaveText("Leadership");
     const preview = page.getByRole("article", { name: "Development goals" }).getByRole("region", { name: "Supporting goal" });
@@ -326,9 +331,10 @@ for (const width of [1450, 390]) {
     await expect(preview.getByText(goal.title, { exact: true })).toBeHidden();
     await preview.getByText("Show more", { exact: true }).click();
     await expect(preview.getByText(goal.title, { exact: true })).toBeVisible();
+    focuses = [focus];
+    await openGoals();
 
     if (width === 1450) {
-      await page.getByRole("button", { name: "Goals", exact: true }).click();
       const editedCard = page.locator(".idp-goal-card").filter({ hasText: goal.title });
       const editedTrigger = editedCard.getByRole("button", { name: "Check-in", exact: true });
       await editedTrigger.press("Enter");

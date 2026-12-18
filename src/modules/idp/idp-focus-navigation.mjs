@@ -59,12 +59,13 @@ export function handleIdpFocusLinkClick(event, runtime) {
   }
 
   if (kind === "observation" && ui.observationType) runtime.store.setState({ ui: { observationType: "" } });
+  if (kind === "goal" && !root.querySelector(".idp-profile-goal-panel")) {
+    runtime.store.setState({ ui: { profileView: "goals", linkedFocusId: "", error: "", message: "" } });
+  }
   const target = kind === "exercise"
     ? openIdpPlayerBoardExercise(runtime, id)
     : [...root.querySelectorAll("[data-idp-focus-target]")].find((node) => node.dataset.idpFocusTarget === `${kind}:${id}`);
   if (!target) return true;
-  const panel = target.closest(".idp-profile-all-goals");
-  if (panel) panel.open = true;
   const more = target.closest(".idp-workflow-more");
   if (more) more.open = true;
   target.focus({ preventScroll: true });

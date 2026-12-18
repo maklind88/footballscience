@@ -98,14 +98,11 @@
 .idp-linked-filter { font-size: 13px; color: var(--idp-muted); padding: 0 4px; overflow-wrap: anywhere; }
 .idp-linked-filter strong { color: var(--idp-ink); margin-left: 4px; }
 .idp-linked-filter button, .idp-linked-reopen { color: var(--idp-teal); background: var(--idp-panel); }
-.idp-profile-all-goals { border-top: 1px solid var(--idp-line); }
-.idp-profile-all-goals > summary { padding: 12px 4px; cursor: pointer; color: var(--idp-muted); font-size: 13px; font-weight: 600; }
-.idp-profile-all-goals .idp-goals-board { grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); }
 .idp-focus-shortcuts button:hover,
 .idp-observations-head [data-idp-action]:hover,
 .idp-linked-filter button:hover,
 .idp-note-filter:hover { border-color: var(--idp-teal); color: var(--idp-teal); }
-body.is-dark-mode :is(.idp-focus-overview, .idp-workflow-board, .idp-profile-all-goals, .idp-linked-filter, .idp-linked-reopen) {
+body.is-dark-mode :is(.idp-focus-overview, .idp-workflow-board, .idp-linked-filter, .idp-linked-reopen) {
   --idp-subtle: #192021;
   --idp-panel: #202728;
   --idp-line: #3f4a48;

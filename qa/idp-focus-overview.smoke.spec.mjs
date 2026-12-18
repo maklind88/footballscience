@@ -75,6 +75,7 @@ test("long main focus, supporting focus and empty personal slot share one row at
   const overview = page.locator(".idp-focus-overview");
   await expectEqualFocusColumns(overview);
   await expect(overview.locator(".idp-focus-week")).toHaveCount(0);
+  await expect(page.locator(".idp-profile-all-goals")).toHaveCount(0);
   await expect(overview.getByRole("button", { name: "0 Goals", exact: true })).toBeVisible();
   const plan = page.getByRole("article", { name: "Next session" });
   await expect(plan.getByRole("button", { name: "Open Exercise Bank" })).toBeVisible();
@@ -124,6 +125,7 @@ for (const width of [1280, 390]) {
       expect(week.width).toBeCloseTo(boxes[2].right - boxes[0].left, 0);
     }
     await expect(page.locator(".idp-plan-exercise")).toContainText("Drive diagonally");
+    await expect(page.locator(".idp-profile-all-goals, .idp-goals-board")).toHaveCount(0);
     await expect(page.locator(".idp-plan-pitch")).toBeVisible();
     expect(await page.locator(".idp-player-profile").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: testInfo.outputPath(`staff-profile-${width}.png`), fullPage: true });
@@ -270,6 +272,10 @@ for (const [width, canEdit] of [[1450, true], [390, false]]) {
       await expect(target).toBeFocused();
       await expect(target).toContainText(label);
       await expect(target).toBeInViewport();
+      if (key === "goal:linked") {
+        await expect(page.getByRole("button", { name: "Goals", exact: true })).toHaveAttribute("aria-pressed", "true");
+        await page.getByRole("button", { name: "Player Profile", exact: true }).click();
+      }
     }
     await links.getByRole("button", { name: "Receive and turn", exact: true }).click();
     const exercise = page.locator('[data-idp-board-select="run"]');
@@ -383,24 +389,9 @@ for (const width of [1450, 768, 390]) {
     await page.locator("[data-idp-close-action]").first().click();
     await page.evaluate(() => document.body.classList.add("is-dark-mode"));
     await testInfo.attach(`focus-cards-dark-${width}.png`, { body: await overview.screenshot({ path: testInfo.outputPath(`focus-cards-dark-${width}.png`) }), contentType: "image/png" });
-    await page.locator(".idp-profile-all-goals > summary").click();
-    const goalsPanel = page.getByRole("article", { name: "Development goals" });
-    const slots = goalsPanel.locator("[data-idp-goal-slot]");
-    await expect(slots).toHaveCount(3);
-    await expect(goalsPanel.locator(".idp-development-slot-empty h3")).toHaveText(["Primary goal", "Leadership goal"]);
-    await expect(goalsPanel.getByRole("region", { name: "Supporting goal" })).toContainText("Three controlled receptions");
+    await expect(page.locator(".idp-profile-all-goals, .idp-goals-board")).toHaveCount(0);
     const observationsBox = await page.locator(".idp-signal-stream-panel").boundingBox();
     const planBox = await page.getByRole("article", { name: "Next session" }).boundingBox();
-    const slotBoxes = await slots.evaluateAll((items) => items.map((item) => {
-      const card = item.querySelector(".idp-development-slot-empty, .idp-goal-card");
-      const { x, y, width, height } = card.getBoundingClientRect();
-      return { x, y, width, height };
-    }));
-    for (const slot of slotBoxes) {
-      expect(slot.width).toBeCloseTo(slotBoxes[0].width, 1);
-      expect(slot.y).toBeGreaterThan(planBox.y + planBox.height);
-      expect(slot.x + slot.width).toBeLessThanOrEqual(width);
-    }
     if (width === 1450) {
       expect(planBox.x).toBeGreaterThan(observationsBox.x + observationsBox.width);
       expect(planBox.y).toBeCloseTo(observationsBox.y);
@@ -422,7 +413,16 @@ for (const width of [1450, 768, 390]) {
     const activeStyle = await styleOf(selectedTab);
     expect(activeStyle.borderBottomColor).not.toBe((await styleOf(goalsTab)).borderBottomColor);
     await goalsTab.click();
-    await expect(page.locator(".idp-profile-goals-page .idp-goal-card")).toContainText("Three controlled receptions");
+    const goalsPanel = page.locator(".idp-profile-goals-page");
+    const slots = goalsPanel.locator("[data-idp-goal-slot]");
+    await expect(slots).toHaveCount(3);
+    await expect(goalsPanel.locator(".idp-development-slot-empty h3")).toHaveText(["Primary goal", "Leadership goal"]);
+    await expect(goalsPanel.getByRole("region", { name: "Supporting goal" })).toContainText("Three controlled receptions");
+    const slotBoxes = await slots.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
+    for (const slot of slotBoxes) {
+      expect(slot.width).toBeCloseTo(slotBoxes[0].width, 1);
+      expect(slot.right).toBeLessThanOrEqual(width);
+    }
     await expect(selectedTab).toHaveText("Goals");
     await page.mouse.move(0, 0);
     await expect.poll(() => styleOf(selectedTab)).toEqual(activeStyle);
@@ -533,8 +533,9 @@ test("focus and observation share icons have a tooltip and open the existing pre
   const observationDelete = actions.getByRole("button", { name: "Delete observation", exact: true });
   await expect(focusShare.locator("svg")).toBeVisible();
   await expect(observationShare.locator("svg")).toBeVisible();
-  await page.locator(".idp-profile-all-goals > summary").click();
+  await page.getByRole("button", { name: "Goals", exact: true }).click();
   await expect(page.getByRole("button", { name: "Share goal with player", exact: true }).locator("svg")).toBeVisible();
+  await page.getByRole("button", { name: "Player Profile", exact: true }).click();
 
   const focusTip = focusShare.locator(".idp-share-tooltip");
   await expect(focusShare).toHaveAttribute("data-idp-share-status", "unshared");
@@ -675,7 +676,7 @@ for (const kind of ["goal", "focus"]) {
       }
       return route.fulfill({ json: { sharing: { item } } });
     });
-    if (kind === "goal") await page.locator(".idp-profile-all-goals > summary").click();
+    if (kind === "goal") await page.getByRole("button", { name: "Goals", exact: true }).click();
     const trigger = page.getByRole("button", { name: `Share ${kind} with player`, exact: true });
     await expect(trigger).toHaveAttribute("data-idp-share-status", "unshared");
     await expect(trigger.locator(".idp-share-slash")).toBeVisible();
@@ -746,7 +747,7 @@ test("sharing confirms a goal view only for the current published revision", asy
     }
     return route.fulfill({ json: { sharing: { item } } });
   });
-  await page.locator(".idp-profile-all-goals > summary").click();
+  await page.getByRole("button", { name: "Goals", exact: true }).click();
   const trigger = page.getByRole("button", { name: "Share goal with player", exact: true });
   const checkMark = trigger.locator("[data-idp-share-seen-mark]");
   const tooltip = trigger.locator(".idp-share-tooltip");

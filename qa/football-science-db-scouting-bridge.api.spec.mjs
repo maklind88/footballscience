@@ -187,7 +187,10 @@ test("Scouting worker reuses immutable core metadata across identity passes", ()
 
   expect(worker.getRecordMetadata(record)).toBe(first);
   expect(worker.getRecordIdentityBaseKey(record)).toBe(first.identityKey);
-  expect(worker.getRecordSeasonYear(record)).toBe(2026);
+  const previousSeason = ["player-1", "K. Sheridan", "", "", "NWSL", "2025", "GK", 29];
+  expect(worker.hasPlausibleSeasonAgeLink(previousSeason, record)).toBe(true);
+  const implausibleAge = [...previousSeason.slice(0, 7), 19];
+  expect(worker.hasPlausibleSeasonAgeLink(implausibleAge, record)).toBe(false);
   expect(coreReads).toBe(readsAfterFirstPass);
   expect(workerSource).toContain("let recordMetadataCache = new WeakMap()");
   expect(workerSource).toContain("recordMetadataCache = new WeakMap()");

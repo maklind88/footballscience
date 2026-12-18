@@ -417,7 +417,6 @@ const {
   parseScoutingJsonRows,
   parseScoutingMetricValue,
   parseScoutingPdfSource,
-  parseScoutingSeparatedLine,
   parseScoutingSeparatedRows,
   parseScoutingTextRowsToRecords,
   readScoutingText,
@@ -2364,9 +2363,6 @@ function getFootballScienceDbQueryFromState() {
 async function fetchFootballScienceDbApi(query = {}, options = {}) {
   return footballScienceDbApiClient.fetchApi(query, options);
 }
-function getFootballScienceDbReadiness(player = {}) {
-  return footballScienceDbScoutingAdapter.getReadiness(player);
-}
 function footballSciencePlayerToScoutingRecord(player = {}) {
   return footballScienceDbScoutingAdapter.playerToScoutingRecord(player);
 }
@@ -2418,17 +2414,11 @@ async function loadFootballScienceDbDatabase(options = {}) {
 function normalizeFootballScienceDbQualityNumber(value) {
   return footballScienceDbScoutingModels.normalizeQualityNumber(value);
 }
-function normalizeFootballScienceDbQualityPlayer(player = {}) {
-  return footballScienceDbScoutingModels.normalizeQualityPlayer(player);
-}
 function normalizeFootballScienceDbQualitySummary(summary = {}) {
   return footballScienceDbScoutingModels.normalizeQualitySummary(summary);
 }
 function queueFootballScienceDbQualityLoad(options = {}) {
   return footballScienceDbQualityService.queueLoad(options);
-}
-function normalizeFootballScienceDbReview(review = {}) {
-  return footballScienceDbScoutingModels.normalizeReview(review);
 }
 function normalizeFootballScienceDbProfile(result = {}) {
   return footballScienceDbScoutingModels.normalizeProfile(result);
@@ -10653,7 +10643,7 @@ function getScoutingDatabaseResultsMarkup() {
   return scoutingDatabaseResultsService.getResultsMarkup();
 }
 function renderScoutingTargetCard(target) {
-  const state = ensureScoutingState();
+  ensureScoutingState();
   const record = getScoutingTargetRecord(target);
   const slot = getScoutingSlotById(target?.slotId);
   const recordName = target?.name || (record ? getScoutingRecordName(record) : "Unknown target");
@@ -11498,7 +11488,6 @@ function renderScoutingProfileModal(options = {}) {
   const favorite = isScoutingRecordFavorited(recordId);
   const profileRoleProfileId = normalizeScoutingRoleProfileId(state.profileRoleProfileId, "auto");
   const selectedProfileRoleId = profileRoleProfileId === "auto" ? "" : profileRoleProfileId;
-  const needsPerformanceData = activeProfileTab === "performance";
   const needsRoleSpiderData = activeProfileTab === "overview" || activeProfileTab === "performance";
   const needsPlayerRows = needsRoleSpiderData || activeProfileTab === "history";
   const playerRows = needsPlayerRows ? getScoutingRecordsForPlayer(record).slice(0, 20) : [];

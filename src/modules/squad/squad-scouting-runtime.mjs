@@ -158,14 +158,6 @@ export function createSquadScoutingRuntime(deps = {}) {
     getDatabase: getPlayerProfileScoutingDatabase,
     recordIndex: playerProfileScoutingRecordIndex,
   });
-  const {
-    findPlayerProfileNwslScoutingRecord,
-    getPlayerProfileNwslScoutingSeasonOptions,
-    getPlayerProfileScoutingMetricValue,
-    getPlayerProfileScoutingPercentile,
-    getPlayerProfileScoutingPositionGroup,
-  } = playerProfileScoutingHelpers;
-
   function getPlayerProfileScoutingHelpers(database) {
     if (!database) return null;
     const cached = helperCache.get(database);

@@ -124,10 +124,6 @@ function normalizeIdentityPart(value = "", limit = 140) {
     .trim();
 }
 
-function getRecordSeasonYear(record) {
-  return getRecordMetadata(record).seasonYear;
-}
-
 function getRecordIdentityBaseKey(record) {
   return getRecordMetadata(record).identityKey;
 }

@@ -133,6 +133,11 @@ test("Week keeps month edits isolated, handles New Year, Today and date jump, an
   await page.locator("#scheduleDateJump").getByRole("button", { name: /\b1 January 2027$/ }).click();
   await expect(weekDay(page, "2027-01-01")).toHaveAttribute("aria-pressed", "true");
   await expect(weekDay(page, "2027-01-01")).toBeFocused();
+  await expect(weekDay(page, "2027-01-01").locator(".schedule-week-summary")).toHaveText("");
+  await weekDay(page, "2027-01-03").click();
+  await expect(page.locator("#scheduleWeekDetail time")).toHaveAttribute("datetime", "2027-01-03");
+  await expect(page.locator("#scheduleWeekDetail h3")).toHaveCount(0);
+  await weekDay(page, "2027-01-01").click();
   await expect(weekDay(page, "2026-12-28")).toBeVisible();
   await expect(weekDay(page, "2027-01-03")).toBeVisible();
   await page.locator("#scheduleNextMonthButton").click();

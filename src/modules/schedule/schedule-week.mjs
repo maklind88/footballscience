@@ -39,12 +39,12 @@ function readDay(date, state, sources) {
 function renderDay(day, selected, today, escape) {
   const { date, value, title, tone, badge, events, meta, note } = day;
   const remaining = events.slice(1).map(event => [event.title, event.time].filter(Boolean).join(" "));
-  const summary = [meta, ...remaining, note && "Note"].filter(Boolean);
+  const summary = [meta, ...remaining, title && note && "Note"].filter(Boolean);
   return `<button type="button" class="schedule-week-row" data-schedule-week-date="${value}"
     aria-pressed="${selected}" ${today ? 'aria-current="date"' : ""} aria-controls="scheduleWeekDetail">
     <span class="schedule-week-date">${weekdayFormat.format(date)}<b>${date.getDate()}</b></span>
     <span class="schedule-week-summary">
-      <strong>${escape(title || (note ? "Day note" : "No activities"))}</strong>
+      ${title || note ? `<strong>${escape(title || "Day note")}</strong>` : ""}
       ${summary.length ? `<small>${escape(summary.join(" · "))}</small>` : ""}
     </span>
     ${badge ? `<span class="schedule-week-tag is-${escape(tone)}">${escape(badge)}</span>` : ""}
@@ -89,10 +89,11 @@ function renderDetail(day, sources, escape) {
     <header><time datetime="${day.value}">${dayFormat.format(date)}</time>
       ${tags ? `<span class="schedule-week-tag is-${escape(tone)}">${escape(tags)}</span>` : ""}
     </header>
-    <div><h3>${escape(title || (note ? "Day note" : "No activities scheduled"))}</h3>
+    ${title || note || main ? `<div>
+      ${title || note ? `<h3>${escape(title || "Day note")}</h3>` : ""}
       ${meta ? `<small>${escape(meta)}</small>` : ""}
       ${!agenda && main?.note ? `<p>${escape(main.note)}</p>` : ""}
-    </div>
+    </div>` : ""}
     ${agenda ? `<div><h4>Day schedule</h4><ol>${agenda}</ol></div>` : ""}
     ${note ? `<aside>${title ? "<h4>Day note</h4>" : ""}<p>${escape(note)}</p></aside>` : ""}
     ${renderSession(day, sources, escape)}

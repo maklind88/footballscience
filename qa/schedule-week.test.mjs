@@ -18,6 +18,14 @@ function render(events, sources = {}) {
   }, escapeHtml).html;
 }
 
+test("Empty days have no placeholder and a note-only day keeps its heading and text", () => {
+  const html = render([]);
+  assert.doesNotMatch(html, /No activities/);
+  assert.match(html, /<strong>Day note<\/strong>\s*<\/span>/);
+  assert.match(html, /<h3>Day note<\/h3>/);
+  assert.match(html, /&lt;private &amp; note&gt;/);
+});
+
 test("Schedule-only readers see events and notes without the Session link, minutes or drawing", () => {
   const html = render([training], { renderVisual: () => assert.fail("Unexpected drawing") });
   assert.match(html, /Activation/);

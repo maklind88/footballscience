@@ -619,7 +619,7 @@ async function buildRtpLibraryExercisesResponse(actor = {}, query = {}) {
 
   const fallback = await loadFallbackLibrary();
   const exercises = filterExercises(
-    (profileId ? fallback.getExercisesForProfile?.(profileId) : fallback.exercises || []).map(exerciseItem),
+    ((profileId ? fallback.getExercisesForProfile?.(profileId) : fallback.exercises) || []).map(exerciseItem),
     query
   ).slice(0, asLimit(query.limit, MAX_EXERCISE_LIMIT));
   return {

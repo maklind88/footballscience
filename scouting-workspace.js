@@ -400,13 +400,10 @@ const scoutingImportHelpers = createScoutingImportHelpers({
 });
 const {
   buildScoutingImportCollectionHash,
-  buildScoutingImportHash,
   buildScoutingImportRecordId,
   buildScoutingPlayerSourceId,
   buildScoutingRecordSourceId,
-  buildScoutingScopedId,
   detectScoutingImportDelimiter,
-  ensureScoutingPdfParserLoaded,
   getScoutingImportHeadersForBatch,
   getScoutingImportIdentityCandidates,
   getScoutingImportMergeKey,
@@ -417,7 +414,6 @@ const {
   getScoutingImportSourceFromFile,
   getScoutingImportSourceSystem,
   isScoutingVerifiedImportIdentityKey,
-  normalizeScoutingImportText,
   parseScoutingJsonRows,
   parseScoutingMetricValue,
   parseScoutingPdfSource,
@@ -1936,10 +1932,6 @@ function cloneScoutingStateObject(value = {}) {
 }
 
 function normalizeScoutingDurableStateSlice(state = {}) {
-  const shadowClone =
-    typeof cloneScoutingShadowXi === "function" ? cloneScoutingShadowXi(state.shadowXi || {}) : cloneScoutingStateObject(state.shadowXi);
-  const myTeamClone =
-    typeof cloneScoutingMyTeam === "function" ? cloneScoutingMyTeam(state.myTeam || {}) : cloneScoutingStateObject(state.myTeam);
   return {
     savedViews: Array.isArray(state.savedViews) ? state.savedViews.map(cloneScoutingSavedView) : [],
     favoriteRecordIds: normalizeScoutingRecordIds(state.favoriteRecordIds),
@@ -1950,8 +1942,8 @@ function normalizeScoutingDurableStateSlice(state = {}) {
     marketIntel: cloneScoutingMarketIntelState(state.marketIntel),
     reports: cloneScoutingReportsState(state.reports),
     lists: Array.isArray(state.lists) ? state.lists.map(cloneScoutingList) : [],
-    shadowXi: shadowClone,
-    myTeam: myTeamClone,
+    shadowXi: cloneScoutingStateObject(state.shadowXi),
+    myTeam: cloneScoutingStateObject(state.myTeam),
     playerSnapshots: state.playerSnapshots && typeof state.playerSnapshots === "object" ? { ...state.playerSnapshots } : {},
   };
 }
@@ -2167,9 +2159,6 @@ function normalizeScoutingApiAccessToken(value = "") {
 }
 function normalizeFootballScienceDbGenderSegment(value = "") {
   return scoutingDatabaseSourcePolicy.normalizeFootballScienceDbGenderSegment(value);
-}
-function getFootballScienceDbGenderSegmentOption(value = "") {
-  return scoutingDatabaseSourcePolicy.getFootballScienceDbGenderSegmentOption(value);
 }
 function getFootballScienceDbGenderSegmentLabel(value = "", options = {}) {
   return scoutingDatabaseSourcePolicy.getFootballScienceDbGenderSegmentLabel(value, options);
@@ -4192,17 +4181,6 @@ function getScoutingRecordPlayerSourceId(record) {
 }
 function getScoutingRecordSourceSystem(record) {
   return normalizeScoutingText(record?.[scoutingRecordIndex.sourceSystem], 40) || "file-import";
-}
-function getScoutingRecordSourceId(record) {
-  const trace = getScoutingRecordSourceTrace(record);
-  const direct =
-    normalizeScoutingText(record?.[scoutingRecordIndex.sourceRecordId], 160) ||
-    normalizeScoutingText(trace.sourceRecordId || trace.source_record_id || trace.recordSourceId, 160);
-  const sourceSystem = getScoutingRecordSourceSystem(record);
-  if (direct) {
-    return buildScoutingScopedId(direct, sourceSystem);
-  }
-  return buildScoutingScopedId(getScoutingRecordId(record) || getScoutingRecordMergeKey(record), sourceSystem);
 }
 function getScoutingRecordDateOfBirth(record) {
   return normalizeScoutingDateValue(record?.[scoutingRecordIndex.dateOfBirth]);
@@ -6231,17 +6209,6 @@ function getScoutingReportTargetOptionMarkup() {
     .map((target) => `<option value="${escapeHtml(target.id)}">${escapeHtml(target.name || "Unknown target")} (${escapeHtml(target.club || "No club")})</option>`)
     .join("");
 }
-function getScoutingRoleModel(slotId = "", slotIndex = 0) {
-  const models = getScoutingRoleModels();
-  const model = models.find((entry) => {
-    const normalizedSlotId = normalizeScoutingText(entry.slotId, 40);
-    return normalizedSlotId === normalizeScoutingText(slotId, 40);
-  });
-  if (model) {
-    return model;
-  }
-  return models[slotIndex] || null;
-}
 function normalizeScoutingRoleModelSignal(signal = {}, fallback = {}) {
   const rawSignal = typeof signal === "string" ? { metricId: signal } : signal || {};
   const fallbackMetricId = fallback.metricId || getScoutingMetricOptions()[0]?.id || "minutes";
@@ -6858,55 +6825,6 @@ function getScoutingRadarTemplate(record, roleProfileId = "", benchmarkMode = ge
     []
   );
 }
-function getScoutingRoleExplanation(record, template) {
-  const metricRows = getScoutingRoleMetricRows(record, template).filter((row) => Number.isFinite(row.percentile));
-  const roleScore = getScoutingWeightedScoreFromRows(metricRows);
-  const strengths = [...metricRows].sort((a, b) => (b.weightedScore || 0) - (a.weightedScore || 0)).slice(0, 3);
-  const watch = [...metricRows].sort((a, b) => a.percentile - b.percentile).slice(0, 2);
-  const over = [...metricRows]
-    .filter((row) => Number.isFinite(roleScore) && row.percentile >= roleScore + 10)
-    .sort((a, b) => b.percentile - a.percentile)
-    .slice(0, 2);
-  return {
-    title: template.profileLabel || "Role profile",
-    summary: strengths.length
-      ? `Profiles as ${template.profileLabel || "this role"} because weighted role signals are ${strengths.map((row) => `${row.label} (P${row.percentile}, w${formatScoutingNumber(row.weight)})`).join(", ")}.`
-      : "Not enough comparable role signals yet.",
-    strengths,
-    watch,
-    over,
-  };
-}
-function renderScoutingRoleExplanation(record, template) {
-  if (!template?.length) {
-    return "";
-  }
-  const explanation = getScoutingRoleExplanation(record, template);
-  return `
-    <section class="scouting-role-explanation">
-      <div>
-        <span>Role explanation</span>
-        <strong>${escapeHtml(explanation.title)}</strong>
-        <p>${escapeHtml(explanation.summary)}</p>
-      </div>
-      <div class="scouting-role-explanation-grid">
-        <article>
-          <span>Strength drivers</span>
-          ${explanation.strengths
-            .map((row) => `<strong>${escapeHtml(row.label)} P${escapeHtml(row.percentile)} / w${escapeHtml(formatScoutingNumber(row.weight))}</strong>`)
-            .join("")}
-        </article>
-        <article>
-          <span>Watch points</span>
-          ${explanation.watch
-            .map((row) => `<strong>${escapeHtml(row.label)} P${escapeHtml(row.percentile)}</strong>`)
-            .join("")}
-          ${explanation.over.length ? `<strong>${escapeHtml(`Over role expectation: ${explanation.over.map((row) => `${row.label} P${row.percentile}`).join(", ")}`)}</strong>` : ""}
-        </article>
-      </div>
-    </section>
-  `;
-}
 function renderScoutingRadar(record, roleProfileId = "", precomputedTemplate = null, precomputedMetricRows = null) {
   const template = precomputedTemplate || getScoutingRadarTemplate(record, roleProfileId);
   if (!template.length) {
@@ -7329,19 +7247,6 @@ function getScoutingBenchmarkConfidenceScore(record, rows = []) {
   }
   return 50;
 }
-function getScoutingTrendDirectionLabel(delta, sampleWeight = 1) {
-  if (!Number.isFinite(delta)) {
-    return "No trend";
-  }
-  const weightedDelta = delta * Math.max(0.35, Math.min(1, sampleWeight));
-  if (weightedDelta >= 7) {
-    return `Rising +${formatScoutingNumber(delta)}`;
-  }
-  if (weightedDelta <= -7) {
-    return `Dropping ${formatScoutingNumber(delta)}`;
-  }
-  return `Stable ${delta >= 0 ? "+" : ""}${formatScoutingNumber(delta)}`;
-}
 function getScoutingIntelligenceProfile(record, state = ensureScoutingState(), roleProfileId = "") {
   const roleProfile = getScoutingRoleProfileById(roleProfileId) || getScoutingDefaultRoleProfile(record);
   const recordId = getScoutingRecordId(record);
@@ -7585,36 +7490,6 @@ function isScoutingHighDealProbability(value = "") {
   const normalized = normalizeScoutingText(value, 80).toLowerCase();
   const numeric = Number(normalized.replace(/[^0-9.]/g, ""));
   return normalized.includes("high") || normalized.includes("likely") || (Number.isFinite(numeric) && numeric >= 60);
-}
-function getScoutingDaysUntil(value = "") {
-  const normalized = normalizeScoutingText(value, 40);
-  if (!normalized) {
-    return null;
-  }
-  const parsed = Date.parse(normalized);
-  if (!Number.isFinite(parsed)) {
-    return null;
-  }
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const target = new Date(parsed);
-  target.setHours(0, 0, 0, 0);
-  return Math.ceil((target.getTime() - today.getTime()) / 86400000);
-}
-function getScoutingDaysSince(value = "") {
-  const daysUntil = getScoutingDaysUntil(value);
-  return Number.isFinite(daysUntil) ? -daysUntil : null;
-}
-function isScoutingHighBudgetImpact(value = "") {
-  const normalized = normalizeScoutingText(value, 180).toLowerCase();
-  const numeric = Number(normalized.replace(/[^0-9.]/g, ""));
-  return normalized.includes("high") || normalized.includes("major") || normalized.includes("expensive") || normalized.includes("over budget") || (Number.isFinite(numeric) && numeric >= 250000);
-}
-function getScoutingReportAverage(report = {}) {
-  const values = [report.technical, report.tactical, report.physical, report.psychological]
-    .map((value) => Number(value))
-    .filter((value) => Number.isFinite(value));
-  return values.length ? Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10 : null;
 }
 function getScoutingSavedViewPresets() {
   return [
@@ -7966,93 +7841,6 @@ function getScoutingSeasonSortValue(record) {
   const updated = Date.parse(normalizeScoutingText(record?.updatedAt || record?.updated_at, 80));
   return Number.isFinite(updated) ? updated : 0;
 }
-function getScoutingTrendRows(record, template, playerRows = []) {
-  const rows = (playerRows.length ? playerRows : getScoutingRecordsForPlayer(record))
-    .slice()
-    .sort((a, b) => getScoutingSeasonSortValue(a) - getScoutingSeasonSortValue(b))
-    .slice(-5);
-  if (rows.length < 2 || !template?.length) {
-    return [];
-  }
-  return getScoutingRoleMetricRows(record, template)
-    .filter((row) => Number.isFinite(row.percentile))
-    .sort((a, b) => (b.weightedScore || 0) - (a.weightedScore || 0))
-    .slice(0, 4)
-    .map((metricRow) => {
-      const points = rows
-        .map((row) => ({
-          season: getScoutingRecordSeason(row) || "Season",
-          minutes: getScoutingRecordMinutes(row),
-          value: getScoutingMetricValue(row, metricRow.metricId),
-          percentile: getScoutingTemplatePercentile(row, metricRow, "league-season-position"),
-        }))
-        .filter((point) => Number.isFinite(point.percentile));
-      if (points.length < 2) {
-        return null;
-      }
-      const first = points[0];
-      const last = points[points.length - 1];
-      const delta = last.percentile - first.percentile;
-      const sampleWeight = Math.min(1, points.reduce((sum, point) => sum + Math.min(point.minutes || 0, 900), 0) / Math.max(points.length * 900, 1));
-      return {
-        ...metricRow,
-        points,
-        delta,
-        sampleWeight,
-        label: getScoutingTrendDirectionLabel(delta, sampleWeight),
-      };
-    })
-    .filter(Boolean);
-}
-function renderScoutingTrendSparkline(points = []) {
-  if (points.length < 2) {
-    return "";
-  }
-  const width = 132;
-  const height = 34;
-  const coordinates = points.map((point, index) => {
-    const x = points.length === 1 ? width / 2 : (index / (points.length - 1)) * width;
-    const y = height - (Math.max(1, Math.min(99, point.percentile)) / 100) * height;
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  });
-  return `
-    <svg class="scouting-trend-sparkline" viewBox="0 0 ${width} ${height}" role="img" aria-label="Metric trend">
-      <polyline points="${coordinates.join(" ")}" />
-      ${coordinates.map((point) => {
-        const [x, y] = point.split(",");
-        return `<circle cx="${x}" cy="${y}" r="2.2" />`;
-      }).join("")}
-    </svg>
-  `;
-}
-function renderScoutingTrendPanel(record, template, playerRows = []) {
-  const trends = getScoutingTrendRows(record, template, playerRows);
-  return `
-    <section class="scouting-profile-metrics scouting-trend-panel">
-      <h3>Role metric trends</h3>
-      <div class="scouting-trend-grid">
-        ${
-          trends.length
-            ? trends
-                .map(
-                  (trend) => `
-                    <article>
-                      <div>
-                        <span>${escapeHtml(trend.metric.label)}</span>
-                        <strong>${escapeHtml(trend.label)}</strong>
-                        <em>${escapeHtml(`${trend.points.length} seasons / sample-weight ${Math.round(trend.sampleWeight * 100)}%`)}</em>
-                      </div>
-                      ${renderScoutingTrendSparkline(trend.points)}
-                    </article>
-                  `
-                )
-                .join("")
-            : `<p class="scouting-muted">Need at least two seasons with role metric data to show trend flags.</p>`
-        }
-      </div>
-    </section>
-  `;
-}
 function getScoutingPlayerDataReadiness(record, state = ensureScoutingState(), roleProfileId = "") {
   return scoutingProfileDecisionService.getPlayerDataReadiness(record, state, roleProfileId);
 }
@@ -8061,103 +7849,6 @@ function getScoutingDecisionGate(record, state = ensureScoutingState(), roleProf
 }
 function renderScoutingDecisionGateCard(record, state = ensureScoutingState(), roleProfileId = "") {
   return scoutingProfileDecisionService.renderDecisionGateCard(record, state, roleProfileId);
-}
-function getScoutingPlayerIdentityAudit(record) {
-  const trace = getScoutingRecordSourceTrace(record);
-  const identityId = getScoutingRecordPlayerIdentityId(record);
-  const sourceId = getScoutingRecordPlayerSourceId(record) || normalizeScoutingText(trace.sourcePlayerId || trace.source_player_id, 160);
-  const identitySource = normalizeScoutingText(trace.identitySource, 40);
-  const dateOfBirth = getScoutingRecordDateOfBirth(record);
-  const nationality = getScoutingRecordNationalityMeta(record);
-  const sourceRecordId = getScoutingRecordSourceId(record);
-  const sourceFileName = normalizeScoutingText(trace.sourceFileName, 180);
-  const batchId = normalizeScoutingText(trace.importBatchId, 100);
-  const rowNumber = normalizeScoutingText(trace.sourceRowNumber, 40);
-  const importedAt = formatScoutingImportSummaryDate(trace.importedAt || trace.uploadedAt || "");
-  const warnings = [];
-  if (!dateOfBirth) {
-    warnings.push("Missing date of birth");
-  }
-  if (!nationality.code || nationality.code === "N/A") {
-    warnings.push("Missing nationality");
-  }
-  if (identitySource === "derived" || !identitySource) {
-    warnings.push("Derived player identity");
-  }
-  if (!sourceRecordId) {
-    warnings.push("Missing season/source row key");
-  }
-  const tone = warnings.length ? (warnings.length >= 3 ? "risk" : "watch") : "ready";
-  const label = tone === "ready" ? "Identity locked" : tone === "risk" ? "Identity risk" : "Identity needs review";
-  return {
-    tone,
-    label,
-    detail:
-      tone === "ready"
-        ? "This player has enough identity and row lineage to merge future imports safely."
-        : "Complete identity fields before relying on this profile for weekly database updates.",
-    warnings,
-    items: [
-      {
-        label: "Player identity",
-        value: identityId || "Missing",
-        detail: identitySource === "derived" ? "Derived from name, date of birth and nationality." : "Mapped identity key.",
-      },
-      {
-        label: "External source ID",
-        value: sourceId && identitySource !== "derived" ? "Mapped" : "Not mapped",
-        detail: sourceId && identitySource !== "derived" ? sourceId : "Add a stable external player ID when available.",
-      },
-      {
-        label: "DOB / nationality",
-        value: `${dateOfBirth || "No DOB"} / ${nationality.code || "N/A"}`,
-        detail: nationality.label || "Nationality is missing.",
-      },
-      {
-        label: "Season row key",
-        value: sourceRecordId || "Missing",
-        detail: "Used with season, league and team to replace the correct row.",
-      },
-      {
-        label: "Import batch",
-        value: batchId || "Local / pending",
-        detail: importedAt || "No uploaded timestamp found.",
-      },
-      {
-        label: "Database row trace",
-        value: rowNumber ? `Row ${rowNumber}` : "No row number",
-        detail: sourceFileName ? "Scouting player database upload trace available." : "No upload trace available.",
-      },
-    ],
-  };
-}
-function renderScoutingIdentityAuditPanel(record) {
-  const audit = getScoutingPlayerIdentityAudit(record);
-  return `
-    <section class="scouting-profile-metrics scouting-identity-audit is-${escapeHtml(audit.tone)}">
-      <div class="scouting-identity-audit-head">
-        <div>
-          <span>Identity & lineage</span>
-          <strong>${escapeHtml(audit.label)}</strong>
-          <p>${escapeHtml(audit.detail)}</p>
-        </div>
-        <em>${escapeHtml(audit.warnings.length ? audit.warnings.join(" / ") : "No identity warnings")}</em>
-      </div>
-      <div class="scouting-identity-audit-grid">
-        ${audit.items
-          .map(
-            (item) => `
-              <article>
-                <span>${escapeHtml(item.label)}</span>
-                <strong>${escapeHtml(item.value)}</strong>
-                <p>${escapeHtml(item.detail)}</p>
-              </article>
-            `
-          )
-          .join("")}
-      </div>
-    </section>
-  `;
 }
 function getScoutingComparablePlayers(record, limit = 4) {
   const recordId = getScoutingRecordId(record);
@@ -8264,56 +7955,6 @@ function getScoutingGlobalRecruitmentQueue(state = ensureScoutingState(), limit 
       return true;
     })
     .slice(0, limit);
-}
-function renderScoutingRecruitmentQueue(state) {
-  const rows = getScoutingGlobalRecruitmentQueue(state, 8);
-  const openSlots = scoutingShadowSlots.filter((slot) => !getScoutingShadowSlotRecordIds(slot.id, state).length);
-  return `
-    <div class="scouting-cockpit-queue">
-      <div class="scouting-cockpit-queue-head">
-        <div>
-          <span>Auto shortlist</span>
-          <h3>${rows.length ? "Best next recruitment actions" : "No auto recommendations yet"}</h3>
-        </div>
-        <p>${escapeHtml(
-          openSlots.length
-            ? `Open roles first: ${openSlots.slice(0, 4).map((slot) => slot.label).join(", ")}${openSlots.length > 4 ? "..." : ""}`
-            : "Every role has at least one player. Now build depth and rank candidates."
-        )}</p>
-      </div>
-      <div class="scouting-cockpit-queue-grid">
-        ${
-          rows.length
-            ? rows
-                .map(
-                  (item) => `
-                    <article>
-                      <button type="button" class="scouting-queue-player" data-open-scouting-record="${escapeHtml(item.recordId)}">
-                        <span>${escapeHtml(item.slot.label)} / ${escapeHtml(item.slot.position)}</span>
-                        <strong>${escapeHtml(getScoutingRecordName(item.record))}</strong>
-                        <em>${escapeHtml(getScoutingRecordTeam(item.record) || getScoutingRecordLeague(item.record))}</em>
-                      </button>
-                      <div>
-                        <span>${escapeHtml(getScoutingRoleFitLabel(item.fit))} / P${escapeHtml(item.fit)}</span>
-                        <span>${escapeHtml(item.signal ? `${item.signal.metric.label} P${item.signal.percentile}` : "No standout signal")}</span>
-                      </div>
-                      <button
-                        type="button"
-                        class="scouting-secondary-button"
-                        data-add-scouting-record-to-shadow="${escapeHtml(item.recordId)}"
-                        data-scouting-shadow-slot-id="${escapeHtml(item.slot.id)}"
-                      >
-                        Add to ${escapeHtml(item.slot.label)}
-                      </button>
-                    </article>
-                  `
-                )
-                .join("")
-            : `<p class="scouting-muted">Load the database and choose a Shadow XI role to generate recommendations.</p>`
-        }
-      </div>
-    </div>
-  `;
 }
 function renderScoutingNextActionCenter(state, options = {}) {
   const includeRecommendations = options.includeRecommendations !== false;
@@ -8879,9 +8520,6 @@ function getScoutingMarketInfo(recordId, state = ensureScoutingState()) {
 }
 function saveScoutingMarketInfo(recordId, patch = {}) {
   return getScoutingProfileActions().saveMarketInfo(recordId, patch);
-}
-function getScoutingMarketCompleteness(info) {
-  return scoutingProfileMarketService.getMarketCompleteness(info);
 }
 function createScoutingReportForRecord(recordId) {
   if (!canEditScoutingWorkspace()) {
@@ -9717,306 +9355,6 @@ function renderScoutingComparisonRadarOverlay(playerRecords, metricItems = []) {
 function getScoutingReportsForTarget(targetId, state = ensureScoutingState()) {
   const id = normalizeScoutingText(targetId, 120);
   return getScoutingReports(state).filter((report) => normalizeScoutingText(report.targetId, 120) === id);
-}
-function getScoutingRecruitmentAlerts(state = ensureScoutingState(), limit = 10) {
-  const alerts = [];
-  const targetedIds = new Set(getScoutingTargetedRecordIds(state));
-  const shadowIds = new Set(getScoutingAllShadowRecordIds(state));
-  scoutingShadowSlots
-    .filter((slot) => !getScoutingShadowSlotRecordIds(slot.id, state).length)
-    .slice(0, 5)
-    .forEach((slot) => {
-      alerts.push({
-        tone: "risk",
-        label: "Open role",
-        title: `${slot.label} has no candidates`,
-        detail: `Start a ${slot.position} wishlist from the database.`,
-        slotId: slot.id,
-      });
-    });
-  getScoutingTargets(state).forEach((target) => {
-    const record = getScoutingTargetRecord(target);
-    const reports = getScoutingReportsForTarget(target.id, state);
-    const status = normalizeScoutingText(target.status, 40);
-    const priority = normalizeScoutingText(target.priority, 40);
-    const recordId = record ? getScoutingRecordId(record) : getScoutingTargetRecordId(target);
-    const todayValue = new Date().toISOString().slice(0, 10);
-    if (!target.owner && ["shortlist", "contacted", "negotiation"].includes(status)) {
-      alerts.push({
-        tone: "warning",
-        label: "No owner",
-        title: `${target.name || "Target"} has no scout owner`,
-        detail: "Assign owner before advancing the case.",
-        recordId,
-      });
-    }
-    if (!target.nextAction && ["monitoring", "shortlist", "contacted", "negotiation"].includes(status)) {
-      alerts.push({
-        tone: "warning",
-        label: "No next action",
-        title: `${target.name || "Target"} needs next action`,
-        detail: "Add call, video scout, live scout or decision meeting.",
-        recordId,
-      });
-    }
-    if (target.nextActionDate && target.nextActionDate < todayValue && !["signed", "rejected", "archived"].includes(status)) {
-      alerts.push({
-        tone: "urgent",
-        label: "Overdue",
-        title: `${target.name || "Target"} action is overdue`,
-        detail: `Next action date was ${target.nextActionDate}.`,
-        recordId,
-      });
-    }
-    if (target.decisionDeadline && target.decisionDeadline < todayValue && !["signed", "rejected", "archived"].includes(status)) {
-      alerts.push({
-        tone: "urgent",
-        label: "Deadline missed",
-        title: `${target.name || "Target"} missed decision deadline`,
-        detail: `Decision deadline was ${target.decisionDeadline}.`,
-        recordId,
-      });
-    }
-    if (["shortlist", "contacted", "negotiation"].includes(status) && !reports.length) {
-      alerts.push({
-        tone: "warning",
-        label: "Missing report",
-        title: `${target.name || "Target"} needs a memo`,
-        detail: `${status} player without saved scout report.`,
-        recordId,
-      });
-    }
-    if (["contacted", "negotiation"].includes(status) && record) {
-      const completeness = getScoutingMarketCompleteness(getScoutingMarketInfo(recordId, state));
-      if (completeness < 55) {
-        alerts.push({
-          tone: "warning",
-          label: "Market gap",
-          title: `${target.name || getScoutingRecordName(record)} market file incomplete`,
-          detail: `Contract/agent tracker is ${completeness}% complete.`,
-          recordId,
-        });
-      }
-    }
-    if (priority === "urgent" && !["negotiation", "signed", "rejected", "archived"].includes(status)) {
-      alerts.push({
-        tone: "urgent",
-        label: "Urgent next step",
-        title: `${target.name || "Urgent target"} needs owner action`,
-        detail: `Priority is urgent but status is ${status || "unknown"}.`,
-        recordId,
-      });
-    }
-    if (record) {
-      const market = getScoutingMarketInfo(recordId, state);
-      const contractDays = getScoutingDaysUntil(market.contractEnd);
-      const lastContactDays = getScoutingDaysSince(target.lastContact);
-      const lowConfidenceReport = reports.find((report) => Number(report.confidence) <= 2 || (getScoutingReportAverage(report) || 5) <= 2.5);
-      if (Number.isFinite(contractDays) && contractDays >= 0 && contractDays <= 180 && !["signed", "rejected", "archived"].includes(status)) {
-        alerts.push({
-          tone: "opportunity",
-          label: "Contract window",
-          title: `${target.name || getScoutingRecordName(record)} contract ends soon`,
-          detail: `${contractDays} days until ${market.contractEnd}.`,
-          recordId,
-        });
-      }
-      if (Number.isFinite(lastContactDays) && lastContactDays >= 21 && ["contacted", "negotiation"].includes(status)) {
-        alerts.push({
-          tone: "warning",
-          label: "Stale contact",
-          title: `${target.name || getScoutingRecordName(record)} needs follow-up`,
-          detail: `Last contact was ${lastContactDays} days ago.`,
-          recordId,
-        });
-      }
-      if ((isScoutingHighBudgetImpact(market.budgetImpact) || isScoutingHighBudgetImpact(market.estimatedFee) || isScoutingHighBudgetImpact(market.salaryRange)) && ["shortlist", "contacted", "negotiation"].includes(status)) {
-        alerts.push({
-          tone: "warning",
-          label: "Budget risk",
-          title: `${target.name || getScoutingRecordName(record)} may be expensive`,
-          detail: market.budgetImpact || market.estimatedFee || market.salaryRange,
-          recordId,
-        });
-      }
-      if (lowConfidenceReport && ["shortlist", "contacted", "negotiation"].includes(status)) {
-        alerts.push({
-          tone: "warning",
-          label: "Low confidence",
-          title: `${target.name || getScoutingRecordName(record)} report needs review`,
-          detail: `${lowConfidenceReport.title || "Report"} confidence ${lowConfidenceReport.confidence || "n/a"}/5.`,
-          recordId,
-        });
-      }
-      if (isScoutingHighDealProbability(market.dealProbability) && !["negotiation", "signed"].includes(status)) {
-        alerts.push({
-          tone: "opportunity",
-          label: "Deal momentum",
-          title: `${target.name || getScoutingRecordName(record)} has high deal probability`,
-          detail: `Current status is ${status || "unknown"}; consider moving case forward.`,
-          recordId,
-        });
-      }
-    }
-  });
-  if (isScoutingDatabaseLoaded()) {
-    const alertDatabaseRecords = getScoutingDatabase()?.records || [];
-    [...alertDatabaseRecords]
-      .filter((record) => getScoutingRecordMinutes(record) >= 450)
-      .sort((a, b) => getScoutingRecordMinutes(b) - getScoutingRecordMinutes(a))
-      .slice(0, 450)
-      .map((record) => ({
-        record,
-        recordId: getScoutingRecordId(record),
-        fit: getScoutingRoleFitScore(record),
-        minutes: getScoutingRecordMinutes(record),
-      }))
-      .filter((item) => item.recordId && Number.isFinite(item.fit) && item.fit >= 84)
-      .filter((item) => !targetedIds.has(item.recordId) && !shadowIds.has(item.recordId))
-      .sort((a, b) => b.fit - a.fit || b.minutes - a.minutes)
-      .slice(0, 4)
-      .forEach((item) => {
-        alerts.push({
-          tone: "opportunity",
-          label: "Hidden priority",
-          title: `${getScoutingRecordName(item.record)} is not in pipeline`,
-          detail: `Role fit P${item.fit} with ${formatScoutingNumber(item.minutes)} minutes.`,
-          recordId: item.recordId,
-        });
-      });
-    [...alertDatabaseRecords]
-      .filter((record) => {
-        const age = getScoutingRecordAge(record);
-        return Number.isFinite(age) && age <= 23 && getScoutingRecordMinutes(record) <= 900;
-      })
-      .slice(0, 650)
-      .map((record) => {
-        const recordId = getScoutingRecordId(record);
-        const intelligence = getScoutingIntelligenceProfile(record, state);
-        return {
-          record,
-          recordId,
-          fit: intelligence.roleFitScore,
-          confidence: intelligence.confidence.score,
-          risk: intelligence.risk.label,
-          age: getScoutingRecordAge(record),
-          minutes: getScoutingRecordMinutes(record),
-        };
-      })
-      .filter(
-        (item) =>
-          item.recordId &&
-          Number.isFinite(item.fit) &&
-          item.fit >= 80 &&
-          Number.isFinite(item.confidence) &&
-          item.confidence >= 66 &&
-          Number.isFinite(item.age) &&
-          item.age <= 23 &&
-          item.minutes <= 900 &&
-          !targetedIds.has(item.recordId)
-      )
-      .sort((a, b) => b.fit - a.fit || b.confidence - a.confidence || a.minutes - b.minutes)
-      .slice(0, 4)
-      .forEach((item) => {
-        alerts.push({
-          tone: "opportunity",
-          label: "Value case alert",
-          title: `${getScoutingRecordName(item.record)} looks undervalued`,
-          detail: `Role fit P${item.fit}, confidence ${item.confidence}/99, ${formatScoutingNumber(item.minutes)} min, age ${formatScoutingNumber(item.age)}. Risk: ${item.risk}.`,
-          recordId: item.recordId,
-        });
-      });
-  }
-  return alerts.slice(0, limit);
-}
-function renderScoutingRecruitmentAlerts(state = ensureScoutingState()) {
-  const alerts = getScoutingRecruitmentAlerts(state, 10);
-  return `
-    <section class="scouting-alert-center">
-      <div class="scouting-alert-head">
-        <div>
-          <span>Recruitment alerts</span>
-          <h2>${alerts.length ? `${alerts.length} process signal${alerts.length === 1 ? "" : "s"}` : "No process gaps"}</h2>
-        </div>
-        <p>${escapeHtml(alerts.length ? "Alerts catch missing reports, market gaps, open roles and hidden high-fit profiles." : "Workflow, market files and Shadow XI look aligned right now.")}</p>
-      </div>
-      <div class="scouting-alert-grid">
-        ${
-          alerts.length
-            ? alerts
-                .map((alert) => {
-                  const attrs = alert.recordId
-                    ? `data-open-scouting-record="${escapeHtml(alert.recordId)}"`
-                    : alert.slotId
-                      ? `data-select-scouting-shadow-slot="${escapeHtml(alert.slotId)}"`
-                      : "";
-                  return `
-                    <button type="button" class="is-${escapeHtml(alert.tone)}" ${attrs}>
-                      <span>${escapeHtml(alert.label)}</span>
-                      <strong>${escapeHtml(alert.title)}</strong>
-                      <em>${escapeHtml(alert.detail)}</em>
-                    </button>
-                  `;
-                })
-                .join("")
-            : `<p class="scouting-muted">No active recruitment alerts.</p>`
-        }
-      </div>
-    </section>
-  `;
-}
-function renderScoutingRecruitmentCockpit(state) {
-  const roleRows = scoutingShadowSlots.map((slot) => {
-    const records = getScoutingShadowSlotRecords(slot.id, state)
-      .map((record) => ({
-        record,
-        score: getScoutingRoleFitScore(record),
-      }))
-      .sort((a, b) => (b.score || 0) - (a.score || 0));
-    const topCandidate = records[0];
-    return {
-      slot,
-      records,
-      topCandidate,
-      need: records.length >= 3 ? "Covered" : records.length ? "Build depth" : "Open need",
-    };
-  });
-  const missingRoles = roleRows.filter((row) => !row.records.length);
-  const eliteCandidates = roleRows.flatMap((row) => row.records.filter((item) => (item.score || 0) >= 82));
-  const hotCandidates = roleRows
-    .flatMap((row) =>
-      row.records.map((item) => ({
-        ...item,
-        slot: row.slot,
-      }))
-    )
-    .sort((a, b) => (b.score || 0) - (a.score || 0))
-    .slice(0, 5);
-  return `
-    <section class="scouting-cockpit">
-      <article class="scouting-cockpit-lead">
-        <p class="placeholder-tag">Recruitment cockpit</p>
-        <h2>${missingRoles.length ? `${missingRoles.length} open role${missingRoles.length === 1 ? "" : "s"}` : "Shadow XI has coverage"}</h2>
-        <p>${escapeHtml(missingRoles.length ? `Start with ${missingRoles.slice(0, 3).map((row) => row.slot.label).join(", ")}.` : "Now rank, compare and move the best candidates through the funnel.")}</p>
-      </article>
-      <article>
-        <span>Tracked candidates</span>
-        <strong>${roleRows.reduce((sum, row) => sum + row.records.length, 0)}</strong>
-        <em>Across ${roleRows.filter((row) => row.records.length).length}/11 roles</em>
-      </article>
-      <article>
-        <span>Priority fits</span>
-        <strong>${eliteCandidates.length}</strong>
-        <em>Average role spider P82+</em>
-      </article>
-      <article>
-        <span>Favorites</span>
-        <strong>${state.favoriteRecordIds.length}</strong>
-        <em>Ready for list or XI</em>
-      </article>
-      ${renderScoutingRecruitmentQueue(state)}
-    </section>
-  `;
 }
 function selectScoutingShadowSlot(slotId) {
   return getScoutingShadowXiActions().selectSlot(slotId);

@@ -161,7 +161,6 @@ export function createSquadScoutingRuntime(deps = {}) {
   const {
     findPlayerProfileNwslScoutingRecord,
     getPlayerProfileNwslScoutingSeasonOptions,
-    getPlayerProfileScoutingMetric,
     getPlayerProfileScoutingMetricValue,
     getPlayerProfileScoutingPercentile,
     getPlayerProfileScoutingPositionGroup,

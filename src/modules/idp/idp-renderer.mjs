@@ -184,7 +184,7 @@ function renderFilterDropdown({
   selected = "All",
   items = [],
   openFilterMenu = "",
-  ariaLabel = "",
+  ariaLabel = "Filter",
 } = {}) {
   const selectedItem = items.find((item) => item.value === selected) || items[0] || { value: "All", label: "All", meta: "" };
   const isOpen = openFilterMenu === filter;
@@ -195,7 +195,7 @@ function renderFilterDropdown({
         <i aria-hidden="true"></i>
       </button>
       ${isOpen ? `
-        <div class="idp-filter-menu" role="listbox" aria-label="${escapeHtml(ariaLabel || label)}">
+        <div class="idp-filter-menu" role="listbox" aria-label="${escapeHtml(ariaLabel)}">
           ${items.map((item) => `
             <button type="button" class="idp-filter-option ${item.value === selectedItem.value ? "is-selected" : ""}" data-idp-filter-option="${escapeHtml(filter)}" data-idp-filter-value="${escapeHtml(item.value)}" role="option" aria-selected="${item.value === selectedItem.value ? "true" : "false"}">
               <span>${escapeHtml(item.label)}</span>
@@ -392,18 +392,6 @@ function filterDashboardRows(state = {}, options = {}) {
   return { rows, selectedPlayerId };
 }
 
-function formatDate(value = "", fallback = "-") {
-  const text = normalizeText(value, "");
-  return text || fallback;
-}
-
-function formatShortDate(value = "", fallback = "-") {
-  const text = normalizeText(value, "");
-  if (!text) return fallback;
-  const [, month = "", day = ""] = text.match(/^\d{4}-(\d{2})-(\d{2})/) || [];
-  return month && day ? `${day}/${month}` : text;
-}
-
 const observationDateFormatter = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "short", timeZone: "UTC",
 });
@@ -433,32 +421,6 @@ function upcomingReviewLabel(remaining) {
   if (remaining === 0) return "Review today";
   if (remaining === 1) return "Review tomorrow";
   return `Review in ${remaining} days`;
-}
-
-function buildOverviewInsights(state = {}, options = {}) {
-  const players = state.dashboardPlayers || [];
-  const needsAttention = players.filter((entry) => statusTone(entry.overallStatus) === "warning").length;
-  const reviewDue = players.filter((entry) => String(entry.overallStatus || "").toLowerCase().includes("review")).length;
-  const inactive = players.filter((entry) => isInactiveIdpProfile(entry.profile || {}) || entry.overallStatus === "No Active IDP").length;
-  const unassigned = players.filter((entry) => !primaryOwnerId(entry.profile || {}, entry.focus || {})).length;
-  const clipQueue = players.reduce((total, entry) => total + Number(entry.newClipCount || 0), 0);
-  const firstOwner = players.map((entry) => primaryOwnerId(entry.profile || {}, entry.focus || {})).find(Boolean);
-  return [
-    { label: "Attention", value: needsAttention, detail: reviewDue ? `${reviewDue} review loops close` : "No urgent review loops", tone: needsAttention ? "warning" : "good" },
-    { label: "Unassigned", value: unassigned, detail: firstOwner ? `Lead: ${formatStaffName(firstOwner, options)}` : "No IDP Coach set", tone: unassigned ? "warning" : "neutral" },
-    { label: "Paused", value: inactive, detail: "Injury or paused development plan", tone: inactive ? "info" : "neutral" },
-    { label: "Clips", value: clipQueue, detail: clipQueue ? "Moments waiting for decision" : "No clips waiting", tone: clipQueue ? "info" : "good" },
-  ];
-}
-
-function renderOverviewInsights(state = {}, options = {}) {
-  return buildOverviewInsights(state, options).map((item) => `
-    <article class="idp-overview-insight is-${escapeHtml(item.tone)}">
-      <span>${escapeHtml(item.label)}</span>
-      <strong>${escapeHtml(String(item.value))}</strong>
-      <small>${escapeHtml(item.detail)}</small>
-    </article>
-  `).join("");
 }
 
 function renderOverviewRows(state = {}, dashboard = filterDashboardRows(state), options = {}) {
@@ -503,28 +465,6 @@ function renderOverviewRows(state = {}, dashboard = filterDashboardRows(state), 
   }).join("");
 }
 
-function buildSummary(state = {}) {
-  const players = state.dashboardPlayers || [];
-  const warningCount = players.filter((entry) => statusTone(entry.overallStatus) === "warning").length;
-  const reviewCount = players.filter((entry) => String(entry.overallStatus || "").toLowerCase().includes("review")).length;
-  const clipCount = players.reduce((total, entry) => total + Number(entry.newClipCount || 0), 0);
-  return [
-    { label: "Players", value: players.length },
-    { label: "Needs attention", value: warningCount },
-    { label: "Reviews", value: reviewCount },
-    { label: "New clips", value: clipCount },
-  ];
-}
-
-function renderSummary(state = {}) {
-  return buildSummary(state).map((item) => `
-    <div class="idp-summary-chip">
-      <strong>${escapeHtml(String(item.value))}</strong>
-      <span>${escapeHtml(item.label)}</span>
-    </div>
-  `).join("");
-}
-
 function renderTimeline(detail = {}) {
   const milestones = detail.milestones || [];
   if (!milestones.length) return `<div class="idp-muted">No milestones yet.</div>`;
@@ -537,31 +477,6 @@ function renderTimeline(detail = {}) {
       </div>
     </div>
   `).join("");
-}
-
-function renderClipBank(detail = {}, canEdit = false) {
-  const clips = detail.clipBank || [];
-  if (!clips.length) return `<div class="idp-muted">No clips waiting.</div>`;
-  return clips.slice(0, 8).map((clip) => `
-    <div class="idp-list-item">
-      <div>
-        <strong>${escapeHtml(coachLabel(clip.status))}</strong>
-        <small>${escapeHtml(clip.sourceModule)} / ${escapeHtml(clip.clipInstanceId)}</small>
-      </div>
-      ${canEdit ? `<button type="button" data-idp-action="evidence">Log observation</button>` : ""}
-    </div>
-  `).join("");
-}
-
-function latestItem(items = [], dateKey = "createdAt") {
-  return [...items].filter(Boolean).sort((a, b) => String(b[dateKey] || "").localeCompare(String(a[dateKey] || "")))[0] || null;
-}
-
-function latestObservation(detail = {}, type = "") {
-  const observations = detail.evidence || [];
-  const matchType = normalizeText(type, "");
-  const candidates = matchType ? observations.filter((item) => item.evidenceType === matchType) : observations;
-  return latestItem(candidates);
 }
 
 function newestFirst(items = [], dateKeys = "createdAt") {
@@ -770,58 +685,6 @@ function renderGoalCard(goal = {}, detail = {}, canEdit = false, options = {}) {
         ${renderPlayerGoalAttempts(playerAttempts)}
       </div>` : ""}
       <div class="idp-goal-footer">${renderCoachCheckins(goal, detail)}</div>
-    </article>
-  `;
-}
-
-function lensCounts(detail = {}, focus = null) {
-  const counts = new Map([
-    ["Technical", 0],
-    ["Tactical", 0],
-    ["Physical", 0],
-    ["Psychological", 0],
-    ["Social", 0],
-  ]);
-  const primary = focus?.category === "Leadership" ? "Social" : focus?.category || "Tactical";
-  counts.set(primary, (counts.get(primary) || 0) + 2);
-  for (const item of detail.evidence || []) {
-    const type = item.evidenceType || "";
-    if (/video|match|training/i.test(type)) counts.set("Tactical", counts.get("Tactical") + 1);
-    if (/performance|medical|physical/i.test(type)) counts.set("Physical", counts.get("Physical") + 1);
-    if (/reflection|review|coach note/i.test(type)) counts.set("Psychological", counts.get("Psychological") + 1);
-    if (/leadership/i.test(type)) counts.set("Social", counts.get("Social") + 1);
-  }
-  return [...counts.entries()].map(([label, value]) => ({
-    label,
-    value,
-    active: label === primary,
-  }));
-}
-
-function renderFourCornerLens(detail = {}, focus = null) {
-  return `
-    <article class="idp-panel idp-lens-panel">
-      <div class="idp-panel-head"><p>Development Lens</p><span>4C</span></div>
-      <div class="idp-lens-grid">
-        ${lensCounts(detail, focus).map((item) => `
-          <div class="idp-lens-cell${item.active ? " is-primary" : ""}">
-            <strong>${escapeHtml(item.label)}</strong>
-            <span>${escapeHtml(item.value ? `${item.value} signals` : "watch")}</span>
-          </div>
-        `).join("")}
-      </div>
-    </article>
-  `;
-}
-
-function renderPlayerVoice(detail = {}, profile = {}) {
-  const reflection = latestObservation(detail, "Player Reflection");
-  const leadership = normalizeText(profile.leadershipProfile, "");
-  return `
-    <article class="idp-panel idp-voice-panel">
-      <div class="idp-panel-head"><p>Player Voice</p><span>${reflection ? "1" : "0"}</span></div>
-      <blockquote>${escapeHtml(reflection?.note || leadership || "No player reflection captured yet.")}</blockquote>
-      <div class="idp-meta-line">${escapeHtml(reflection ? `Captured ${formatShortDate(reflection.createdAt)}` : "Use the next check-in to add the player's words.")}</div>
     </article>
   `;
 }
@@ -1270,42 +1133,6 @@ function renderOverviewBoard(state = {}, ui = defaultUiState, options = {}) {
         </div>
       </div>
     </section>
-  `;
-}
-
-function renderOwnershipPanel(detail = {}, focus = null, canEdit = false, options = {}) {
-  const profile = detail.profile || {};
-  const profileOwnerId = normalizeText(profile.ownerId, "");
-  const focusOwnerId = normalizeText(focus?.ownerId, "");
-  const supportOwners = (detail.ownership || [])
-    .filter((item) => item && item.status !== "inactive" && item.status !== "archived")
-    .filter((item) => ["support-staff", "review-owner", "evidence-contributor"].includes(item.ownership_type || item.ownershipType))
-    .slice(0, 3);
-  return `
-    <article class="idp-panel">
-      <div class="idp-panel-head"><p>Staff Ownership</p><span>${escapeHtml(String((detail.ownership || []).length))}</span></div>
-      <div class="idp-owner-grid">
-        <div class="idp-owner-row">
-          <span>Primary IDP Coach</span>
-          <strong>${escapeHtml(formatStaffName(profileOwnerId || focusOwnerId, options))}</strong>
-        </div>
-        <div class="idp-owner-row">
-          <span>Current Focus Owner</span>
-          <strong>${escapeHtml(formatStaffName(focusOwnerId || profileOwnerId, options))}</strong>
-        </div>
-        <div class="idp-owner-row">
-          <span>Next Review</span>
-          <strong>${escapeHtml(formatDate(profile.nextReviewOn || focus?.reviewDate, "No review date"))}</strong>
-        </div>
-        ${supportOwners.length ? supportOwners.map((owner) => `
-          <div class="idp-owner-row">
-            <span>${escapeHtml(owner.ownership_type || owner.ownershipType || "Support")}</span>
-            <strong>${escapeHtml(formatStaffName(owner.owner_id || owner.ownerId, options))}</strong>
-          </div>
-        `).join("") : ""}
-      </div>
-      ${canEdit ? `<button type="button" class="idp-owner-action" data-idp-action="ownership">Assign coach</button>` : ""}
-    </article>
   `;
 }
 

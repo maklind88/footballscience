@@ -4044,6 +4044,46 @@ export function createPresentationModeController(dependencies = {}) {
     deleteInfoSlide(currentSlide.infoSlide.id);
   }
 
+  // The finder lives in a modal outside the editor root. Resolve its rows against
+  // the entire deck, even when a search shows only a few of the slides.
+  const finderOrder = {
+    begin(key) {
+      if (!state.isOpen || state.presenting || state.dragSlideIndex !== null) return false;
+      const index = renderedModel?.slides.findIndex(slide => slide.id === key && !slide.readOnly) ?? -1;
+      if (index < 0) return false;
+      state.dragSlideModel = renderedModel;
+      state.dragSlideIndex = index;
+      return true;
+    },
+    finish(targetKey, after) {
+      const model = state.dragSlideModel;
+      try {
+        if ((!targetKey && !pendingDragRender) || !model || !state.isOpen || state.presenting) return;
+        if (model.dateValue !== state.dateValue || model.meetingType !== state.meetingType) return;
+        const expected = model.slides.filter(slide => !slide.readOnly).map(slide => slide.id);
+        const current = getResolvedSlideOrderForDate(getDeckForDate(), state.dateValue);
+        if (current.length !== expected.length || current.some((id, index) => id !== expected[index])) {
+          const activeId = model.slides[model.slideIndex]?.id;
+          const nextIndex = buildModel().slides.findIndex(slide => slide.id === activeId);
+          if (nextIndex >= 0) state.slideIndex = nextIndex;
+          // An undo snapshot contains the entire old deck, including any removed slides.
+          resetUndoHistory();
+          pendingDragRender = true;
+          return "Slide order changed. Try moving the slide again.";
+        }
+        const target = model.slides.findIndex(slide => slide.id === targetKey);
+        if (target < 0) return;
+        if (reorderSlides(state.dragSlideIndex, target + Number(after))) revealActiveSlide(root);
+      } catch {
+        return "Could not update the slide order. Please try again.";
+      } finally {
+        if (state.dragSlideIndex !== null) clearSlideDragState();
+      }
+    },
+    undo: undoDeckChange,
+    redo: redoDeckChange,
+  };
+
   function reorderSlides(fromIndex, insertIndex) {
     if (state.presenting) {
       return false;
@@ -4071,12 +4111,25 @@ export function createPresentationModeController(dependencies = {}) {
     }
     const to = insertAt > from ? insertAt - 1 : insertAt;
     reorderedSlides.splice(to, 0, movedSlide);
+    const movable = slides.filter(slide => !slide.readOnly);
+    const reordered = reorderedSlides.filter(slide => !slide.readOnly);
+    if (reordered.every((slide, index) => slide === movable[index])) return false;
     const activeSlideId = slides[state.slideIndex]?.id || movedSlide?.id;
-    writeDeckForDate(state.dateValue, (deck) => ({
-      ...deck,
-      slideOrder: normalizeSlideOrder(reorderedSlides.filter((slide) => !slide.readOnly).map((slide) => slide.id)),
-    }));
+    const slideOrder = normalizeSlideOrder(reordered.map(slide => slide.id));
+    // Only add a history entry after the saved order has been read back.
+    let previousDeck;
+    writeDeckForDate(state.dateValue, deck => {
+      previousDeck = deck;
+      return { ...deck, slideOrder };
+    }, { recordHistory: false });
     const nextModel = buildModel();
+    const saved = nextModel.slides.filter(slide => !slide.readOnly);
+    if (saved.length !== slideOrder.length || saved.some((slide, i) => slide.id !== slideOrder[i])) {
+      pendingDragRender = true;
+      if (slideFinder) throw new Error("Slide order did not persist");
+      return false;
+    }
+    pushUndoSnapshot(state.dateValue, previousDeck);
     const nextActiveIndex = nextModel.slides.findIndex((slide) => slide.id === activeSlideId);
     state.slideIndex = nextActiveIndex >= 0 ? nextActiveIndex : Math.min(to, Math.max(0, nextModel.slides.length - 1));
     nextModel.slideIndex = state.slideIndex;
@@ -4090,6 +4143,8 @@ export function createPresentationModeController(dependencies = {}) {
       renderedModel = nextModel;
       playbackSession.syncOrder(nextModel);
       thumbnails.mount(root, nextModel);
+      syncHistoryControls();
+      slideFinder?.refresh();
       const nav = root.querySelector(".presentation-slide-tabs");
       if (nav) nav.scrollLeft = scrollLeft;
       const focusIndex = nextModel.slides.findIndex((slide) => slide.id === focusedId);
@@ -5091,7 +5146,7 @@ export function createPresentationModeController(dependencies = {}) {
       });
     }
     if (event.target.closest("[data-slide-jump]")) {
-      slideFinder = openSlideFinder(root, () => { slideFinder = null; }, thumbnails);
+      slideFinder = openSlideFinder(root, () => { slideFinder = null; }, thumbnails, finderOrder);
       return;
     }
     const gotoButton = event.target.closest("[data-presentation-goto]");

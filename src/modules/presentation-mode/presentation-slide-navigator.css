@@ -225,13 +225,32 @@
 }
 .presentation-slide-results button {
   display: grid;
-  grid-template-columns: 24px auto minmax(0, 1fr);
+  position: relative;
+  grid-template-columns: 24px auto minmax(0, 1fr) 20px;
+  user-select: none;
   gap: 12px;
   align-items: center;
   padding: 8px;
   min-height: 50px;
   text-align: left;
 }
+.presentation-slide-results button > * { pointer-events: none; }
+.presentation-slide-results button > svg { width: 18px; color: #819aa8; }
+.presentation-slide-results button[draggable="true"] { cursor: grab; }
+.presentation-slide-results button[draggable="true"]:hover > svg { color: #91edb6; }
+.presentation-slide-results.is-reordering button { cursor: grabbing; }
+.presentation-slide-results button.is-dragging { opacity: .48; }
+.presentation-slide-results button:is(.is-drop-before,.is-drop-after)::after {
+  content: "";
+  position: absolute;
+  inset-inline: 1px;
+  height: 3px;
+  border-radius: 3px;
+  background: #91edb6;
+  pointer-events: none;
+}
+.presentation-slide-results button.is-drop-before::after { top: -1px; }
+.presentation-slide-results button.is-drop-after::after { bottom: -1px; }
 .presentation-slide-results .presentation-slide-mini { --mini-width: 112; grid-row: auto; }
 @media (max-width: 420px) {
   .presentation-slide-results .presentation-slide-mini { --mini-width: 80; }

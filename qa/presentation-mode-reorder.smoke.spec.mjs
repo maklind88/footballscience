@@ -147,6 +147,158 @@ test("late slides stay visible and keyboard focus survives navigation and redraw
   expect(await nav.evaluate(el => el.scrollLeft)).toBe(scrolled);
 });
 
+const finderRow = (page, key) => page.locator(`.presentation-slide-results button[data-slide-key="${key}"]`);
+const finderKeys = page => page.locator(".presentation-slide-results button:visible").evaluateAll(rows => rows.map(row => row.dataset.slideKey));
+
+async function dragInFinder(page, from, to, side) {
+  const source = await finderRow(page, from).locator(".presentation-slide-mini").boundingBox();
+  const target = await finderRow(page, to).boundingBox();
+  const x = source.x + source.width / 2;
+  const y = source.y + source.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 12, y, { steps: 3 });
+  await page.mouse.move(x, target.y + target.height * (side === "after" ? .76 : .24), { steps: 6 });
+  await expect(finderRow(page, to)).toHaveClass(new RegExp("is-drop-" + side));
+}
+
+test("All slides: drag a thumbnail, keep editing the same slide, undo and reopen", async ({ page }) => {
+  await openHarness(page, "team");
+  await page.getByRole("button", { name: "Go to Slide 1", exact: true }).click();
+  const canvas = await page.locator("[data-presentation-stage]").elementHandle();
+  const writes = () => page.evaluate(() => window.dragHarness.stats.writes);
+  const before = await writes();
+  await page.locator("[data-slide-jump]").click();
+  const birthday = page.locator(".presentation-slide-results button[draggable=false]");
+  await expect(birthday).toContainText("Birthday");
+  await dragInFinder(page, "note-0", "note-1", "after");
+  expect(await writes()).toBe(before);
+  await expect(page.locator(".presentation-slide-hover")).not.toBeVisible();
+  await page.mouse.up();
+  expect(await writes()).toBe(before + 1);
+  expect(await canvas.evaluate(el => el.isConnected)).toBe(true);
+  const keys = await finderKeys(page);
+  expect(keys.slice(2, 5)).toEqual(["note-1", "note-0", "note-2"]);
+  await expect(finderRow(page, "note-0")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".presentation-slide-tabs .is-active")).toHaveAttribute("data-slide-key", "note-0");
+  await expect(page.locator("[data-presentation-undo]")).toBeEnabled();
+  await expect(page.locator(".is-dragging, .is-drop-after, .is-reordering")).toHaveCount(0);
+  await finderRow(page, "note-0").press("Control+z");
+  expect((await finderKeys(page)).slice(2, 4)).toEqual(["note-0", "note-1"]);
+  await page.keyboard.press("Control+Shift+z");
+  expect(await finderKeys(page)).toEqual(keys);
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    const { controller, date, type } = window.dragHarness;
+    controller.close();
+    controller.open(date, type);
+  });
+  await page.locator("[data-slide-jump]").click();
+  expect(await finderKeys(page)).toEqual(keys);
+});
+
+test("All slides: move above a filtered result by ID, keep hidden slides and handle keyboard moves", async ({ page }) => {
+  await openHarness(page, "technical");
+  await page.locator("[data-slide-jump]").click();
+  const search = page.getByRole("searchbox", { name: "Find a slide" });
+  await search.fill("Slide 1");
+  await dragInFinder(page, "note-10", "note-0", "before");
+  await page.mouse.up();
+  await expect(search).toHaveValue("Slide 1");
+  expect((await finderKeys(page)).slice(0, 3)).toEqual(["note-10", "note-0", "note-9"]);
+  await search.fill("");
+  expect((await finderKeys(page)).slice(0, 5)).toEqual(["cover", "note-10", "note-0", "note-1", "note-2"]);
+  await finderRow(page, "note-10").press("Alt+ArrowDown");
+  expect((await finderKeys(page)).slice(0, 4)).toEqual(["cover", "note-0", "note-10", "note-1"]);
+  await expect(finderRow(page, "note-10")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".presentation-slide-tabs .is-active")).toHaveAttribute("data-slide-key", "note-10");
+});
+
+test("All slides: edge scroll, cancel and stale order do not overwrite another edit", async ({ page }) => {
+  await openHarness(page, "technical");
+  await page.getByRole("button", { name: "Go to Slide 1", exact: true }).click();
+  await page.locator("[data-slide-jump]").click();
+  const list = page.locator(".presentation-slide-results");
+  const box = await list.boundingBox();
+  const before = await page.evaluate(() => window.dragHarness.stats.writes);
+  await dragInFinder(page, "note-0", "note-2", "after");
+  await page.mouse.move(box.x + 90, box.y + box.height - 5);
+  await expect.poll(() => list.evaluate(el => el.scrollTop)).toBeGreaterThan(120);
+  await page.mouse.move(box.x - 35, box.y + box.height / 2);
+  await page.mouse.up();
+  await expect(list).not.toHaveClass(/is-reordering/);
+  await list.evaluate(el => { el.scrollTop = 0; });
+  await dragInFinder(page, "note-0", "note-2", "after");
+  await page.evaluate(async () => {
+    const { controller, date } = window.dragHarness;
+    const { dashboardPresentationStorageKey: key } = await import("/src/modules/presentation-mode/index.mjs");
+    const data = JSON.parse(localStorage.getItem(key));
+    data.meetingDecks.technical[date].slideOrder = ["cover", "note-4"];
+    localStorage.setItem(key, JSON.stringify(data));
+    controller.render();
+  });
+  await expect(list).toHaveClass(/is-reordering/);
+  await page.mouse.up();
+  await expect(page.locator(".presentation-slide-finder [role=alert]")).toBeVisible();
+  expect((await finderKeys(page)).slice(0, 3)).toEqual(["cover", "note-4", "note-0"]);
+  await expect(finderRow(page, "note-0")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".presentation-slide-tabs .is-active")).toHaveAttribute("data-slide-key", "note-0");
+  expect(await page.evaluate(() => window.dragHarness.stats.writes)).toBe(before);
+});
+
+test("All slides: accept a drop immediately on entering the last row after scrolling", async ({ page }) => {
+  await openHarness(page, "team");
+  await page.locator("[data-slide-jump]").click();
+  const keys = await finderKeys(page);
+  const accepted = await page.locator(".presentation-slide-results").evaluate(list => {
+    const source = list.firstElementChild;
+    const target = list.lastElementChild;
+    const dataTransfer = new DataTransfer();
+    const dispatch = (el, type) => {
+      const rect = el.getBoundingClientRect();
+      return el.dispatchEvent(new DragEvent(type, {
+        bubbles: true, cancelable: true, dataTransfer,
+        clientX: rect.left + 80, clientY: rect.bottom - 12,
+      }));
+    };
+    dispatch(source, "dragstart");
+    list.scrollTop = list.scrollHeight;
+    // WebKit can skip dragover on the final row before mouseup.
+    const allowed = !dispatch(target, "dragenter");
+    if (allowed) dispatch(target, "drop");
+    else dispatch(source, "dragend");
+    return allowed;
+  });
+  expect(accepted).toBe(true);
+  expect((await finderKeys(page)).slice(-3)).toEqual(["overview", "cover", keys[1]]);
+  await expect(finderRow(page, "cover")).toHaveAttribute("aria-current", "page");
+  await expect(finderRow(page, "cover")).toBeInViewport();
+});
+
+test("All slides: failed save keeps the order, leaves undo untouched and permits retry", async ({ page }) => {
+  await openHarness(page, "technical");
+  await page.locator("[data-slide-jump]").click();
+  const original = await finderKeys(page);
+  await page.evaluate(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function () {
+      Storage.prototype.setItem = setItem;
+      throw new Error("Storage full");
+    };
+  });
+  await dragInFinder(page, "note-0", "note-1", "after");
+  await page.mouse.up();
+  const notice = page.locator(".presentation-slide-finder [role=alert]");
+  await expect(notice).toBeVisible();
+  await expect(page.locator("[data-presentation-undo]")).toBeDisabled();
+  expect(await finderKeys(page)).toEqual(original);
+  await dragInFinder(page, "note-0", "note-1", "after");
+  await page.mouse.up();
+  await expect(notice).toBeHidden();
+  expect((await finderKeys(page)).slice(0, 3)).toEqual(["cover", "note-1", "note-0"]);
+});
+
 test("slide finder supports cancel, numbers and a reordered deck without writing to it", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 680 });
   await openHarness(page, "team");

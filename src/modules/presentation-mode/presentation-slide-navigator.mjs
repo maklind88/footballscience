@@ -1,4 +1,8 @@
+import { bindFinderReorder } from "./presentation-slide-reorder.mjs";
+
 const icon = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
+const grip = icon('<path stroke-width="3" d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"/>');
+const lock = icon('<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/>');
 const grid = icon('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>');
 
 function renderTab(slide, index, active, escape) {
@@ -83,7 +87,7 @@ export function restoreSlideNavigation(root, previous) {
 
 // Build the list on demand from the current strip, including after an async refresh.
 // Only the live slide button owns navigation, permissions and saving the previous edit.
-export function openSlideFinder(root, onClose, thumbnails) {
+export function openSlideFinder(root, onClose, thumbnails, order) {
   const doc = root.ownerDocument;
   const dialog = doc.createElement("dialog");
   dialog.className = "presentation-slide-finder";
@@ -91,8 +95,10 @@ export function openSlideFinder(root, onClose, thumbnails) {
   dialog.innerHTML = `<header>${grid}<h2>All slides</h2><button type="button" aria-label="Close slide list">×</button></header>
     <input type="search" aria-label="Find a slide" placeholder="Slide name or number" autocomplete="off" autofocus>
     <div class="presentation-slide-results"></div>
-    <p role="status" hidden>No matching slides</p>`;
+    <p role="status" hidden>No matching slides</p>
+    <div role="alert" hidden></div>`;
   const list = dialog.querySelector(".presentation-slide-results");
+  const cancelDrag = bindFinderReorder(list, order, dialog.querySelector("[role=alert]"));
   const search = dialog.querySelector("input");
   const empty = dialog.querySelector("p");
   const choices = () => [...list.querySelectorAll("button:not([hidden])")];
@@ -116,6 +122,9 @@ export function openSlideFinder(root, onClose, thumbnails) {
       const row = doc.createElement("button");
       row.type = "button";
       row.dataset.slideKey = tab.dataset.slideKey;
+      row.draggable = tab.draggable;
+      row.setAttribute("aria-description", tab.getAttribute("aria-description"));
+      if (row.draggable) row.setAttribute("aria-keyshortcuts", "Alt+ArrowUp Alt+ArrowDown");
       row.dataset.search = [tab.dataset.slideTitle, tab.querySelector("strong").textContent].join(" ").toLowerCase();
       if (tab.hasAttribute("aria-current")) row.setAttribute("aria-current", "page");
       const label = doc.createElement("strong");
@@ -123,6 +132,7 @@ export function openSlideFinder(root, onClose, thumbnails) {
       const tile = tab.querySelector(".presentation-slide-mini").cloneNode(false);
       delete tile.dataset.ready;
       row.append(tab.querySelector("span").cloneNode(true), tile, label);
+      row.insertAdjacentHTML("beforeend", row.draggable ? grip : lock);
       return row;
     });
     list.replaceChildren(...rows);
@@ -130,11 +140,12 @@ export function openSlideFinder(root, onClose, thumbnails) {
     filter();
     list.scrollTop = top;
     if (focusedKey) {
-      (choices().find(row => row.dataset.slideKey === focusedKey) || search).focus();
+      (choices().find(row => row.dataset.slideKey === focusedKey) || search).focus({ preventScroll: true });
     }
   }
 
   function close() {
+    cancelDrag();
     thumbnails?.observeList(null);
     dialog.close();
     dialog.remove();

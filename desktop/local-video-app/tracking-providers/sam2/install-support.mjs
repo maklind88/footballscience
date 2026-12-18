@@ -91,12 +91,12 @@ export function runVisible(command, args = [], options = {}) {
   });
 }
 
-function supportedPython(version = "") {
+export function supportedPython(version = "") {
   const match = String(version).match(/Python\s+(\d+)\.(\d+)/i);
   if (!match) return false;
   const major = Number(match[1]);
   const minor = Number(match[2]);
-  return major === 3 && minor >= 10 && minor < 13;
+  return major === 3 && minor >= 11 && minor < 13;
 }
 
 export async function selectPython(options = {}) {
@@ -105,7 +105,6 @@ export async function selectPython(options = {}) {
     options.env?.FS_SAM2_PYTHON,
     "python3.12",
     "python3.11",
-    "python3.10",
     "python3",
   ].filter(Boolean))];
   for (const command of candidates) {

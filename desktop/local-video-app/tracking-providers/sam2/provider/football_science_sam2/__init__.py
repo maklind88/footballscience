@@ -1,4 +1,4 @@
 """Device-local SAM 2 tracking provider for Football Science."""
 
-PROVIDER_VERSION = "1.3.1"
+PROVIDER_VERSION = "1.3.2"
 PROTOCOL = "football-science-tracking-v1"

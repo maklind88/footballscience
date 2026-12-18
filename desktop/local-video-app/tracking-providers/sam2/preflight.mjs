@@ -14,7 +14,7 @@ export async function preflightSam2Provider(options = {}) {
       status: "not-installed",
       provider: manifest.displayName,
       installDir: sam2ProviderInstallDir({ manifest, env: options.env || process.env }),
-      python: python?.version || "Python 3.10-3.12 required",
+      python: python?.version || "Python 3.11 or 3.12 required",
       action: "npm --prefix desktop/local-video-app run tracking:install -- --accept-license",
     };
   }

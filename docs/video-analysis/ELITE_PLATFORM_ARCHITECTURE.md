@@ -148,7 +148,7 @@ Each phase must ship behind capability checks, preserve old records, pass module
 
 ## Local Tracking Activation
 
-Automatic tracking is intentionally a device capability, not a web-deployment side effect. A workstation is ready only when `npm --prefix desktop/local-video-app run tracking:preflight` reports `ok: true`. Installation requires an explicit Apache-2.0 acknowledgement and a supported Python 3.10-3.12 runtime:
+Automatic tracking runs on each workstation. A workstation is ready only when `npm --prefix desktop/local-video-app run tracking:preflight` reports `ok: true`. The SAM 2 installer requires an explicit Apache-2.0 acknowledgement and Python 3.11 or 3.12.
 
 ```bash
 npm --prefix desktop/local-video-app run tracking:plan

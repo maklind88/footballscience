@@ -197,7 +197,7 @@ export async function installSam2Provider(args = {}, options = {}) {
   }
   const python = await selectPython({ command: args.python, env: options.env || process.env });
   if (!python) {
-    throw new Error("SAM 2 requires Python 3.10, 3.11, or 3.12. Install one of those versions or pass --python.");
+    throw new Error("SAM 2 requires Python 3.11 or 3.12. Install one of those versions or pass --python.");
   }
 
   const installDir = plan.installDir;

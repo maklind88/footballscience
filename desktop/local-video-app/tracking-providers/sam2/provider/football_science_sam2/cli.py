@@ -37,8 +37,9 @@ def _environment_path(name: str) -> Path:
 
 
 def _runtime_report(engine: Optional[Sam2Engine] = None) -> Dict[str, Any]:
-    if sys.version_info < (3, 10) or sys.version_info >= (3, 13):
-        raise ProviderError("The SAM 2 provider requires Python 3.10, 3.11, or 3.12.")
+    if sys.version_info < (3, 11) or sys.version_info >= (3, 13):
+        raise ProviderError("The SAM 2 provider requires Python 3.11 or 3.12.")
+    from PIL import __version__ as pillow_version
     checkpoint = _environment_path("FS_SAM2_CHECKPOINT")
     if not checkpoint.is_file() or checkpoint.is_symlink():
         raise ProviderError("The approved SAM 2 checkpoint is unavailable.")
@@ -63,6 +64,7 @@ def _runtime_report(engine: Optional[Sam2Engine] = None) -> Dict[str, Any]:
         "device": runtime_engine.device_name,
         "cpuThreads": runtime_engine.cpu_threads if runtime_engine.device_name == "cpu" else 0,
         "python": ".".join(map(str, sys.version_info[:3])),
+        "pillow": pillow_version,
         "torch": str(runtime_engine.torch.__version__),
         "checkpointSha256": expected_sha256,
         "networkAtInference": False,

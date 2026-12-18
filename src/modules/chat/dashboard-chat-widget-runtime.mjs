@@ -557,6 +557,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       return "header";
     }
     const priorityClasses = [
+      "dashboard-chat-widget-actions",
       "dashboard-chat-widget-body",
       "dashboard-chat-thread-list",
       "dashboard-chat-conversation",
@@ -600,6 +601,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
   function getComparableDashboardChatRegionHtml(element = null) {
     const clone = element?.cloneNode?.(true);
     clone?.querySelectorAll?.("textarea").forEach((textarea) => textarea.removeAttribute("style"));
+    if (clone?.hasAttribute?.("data-dashboard-chat-menu-thread")) clone.removeAttribute("open");
     clone?.querySelectorAll?.(":is(.dashboard-chat-emoji-menu, .dashboard-chat-attachment-menu)[open]")
       .forEach((menu) => menu.removeAttribute("open"));
     return clone?.outerHTML || "";
@@ -752,7 +754,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
       let liveChild = currentChild;
       if (!currentChild) {
         liveChild = nextChild.cloneNode(true);
-      } else if (["dashboard-chat-widget-body", "dashboard-chat-thread-list", "dashboard-chat-conversation"].includes(key)) {
+      } else if (["header", "dashboard-chat-widget-actions", "dashboard-chat-widget-body", "dashboard-chat-thread-list", "dashboard-chat-conversation"].includes(key)) {
         syncDashboardChatRegionAttributes(currentChild, nextChild);
         reconcileDashboardChatRegions(currentChild, nextChild);
       } else if (
@@ -764,7 +766,8 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
         queueDashboardChatThreadListRefreshAfterPointerLeave(currentChild);
       } else if (key === "dashboard-chat-list") {
         reconcileDashboardChatMessageList(currentChild, nextChild);
-      } else if (key === "dashboard-chat-form") {
+      } else if (key === "dashboard-chat-form" || currentChild.hasAttribute?.("data-dashboard-chat-menu-thread")) {
+        // Keep focus during refresh. A different thread or permission set still replaces the menu.
         if (getComparableDashboardChatRegionHtml(currentChild) !== getComparableDashboardChatRegionHtml(nextChild)) {
           liveChild = nextChild.cloneNode(true);
           currentChild.replaceWith(liveChild);

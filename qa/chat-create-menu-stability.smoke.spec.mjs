@@ -24,7 +24,7 @@ test.beforeEach(async ({ page }) => {
         { id: "qa-austin", firstName: "Austin", lastName: "Da Luz", status: "active" },
       ],
       getDashboardChatThreadList: () => [teamThread],
-      getDashboardHydratedThreadIds: () => new Set(["team"]),
+      getDashboardHydratedThreadIds: () => new Set([teamThread.threadId]),
       getDashboardChatThreadSummaryLastRequestedAt: () => Date.now(),
       readDashboardChatWidgetState: () => state,
       writeDashboardChatWidgetState: () => { controls.writes += 1; },
@@ -34,8 +34,9 @@ test.beforeEach(async ({ page }) => {
     });
     window.chatPickerQa = {
       controls,
-      refresh(label) {
-        teamThread.label = label;
+      refresh(label, changes = {}) {
+        Object.assign(teamThread, changes, { label });
+        state.selectedThreadId = teamThread.threadId;
         runtime.renderDashboardChatWidget();
       },
     };
@@ -79,4 +80,35 @@ test("Chat New message stays closed after dismissal and leaves outside focus int
   await expect(picker).toHaveCount(0);
   await expect(page.getByRole("button", { name: "New message", exact: true })).toBeVisible();
   await expect(otherField).toBeFocused();
+});
+
+test("Conversation menu keeps focus on refresh but closes on permissions or thread change", async ({ page }) => {
+  await page.evaluate(() => {
+    window.chatPickerQa.controls.creatorOpen = false;
+    window.chatPickerQa.refresh("Direct chat", {
+      threadId: "dm:qa-coach:qa-ceri", type: "dm", isTeamThread: false, permissions: { canDeleteForMe: true },
+    });
+  });
+  const header = page.locator(".dashboard-chat-widget-header");
+  const menu = header.locator(".dashboard-chat-more-menu");
+  const toggle = menu.locator("summary");
+  const shared = menu.getByRole("button", { name: "Shared items", exact: true });
+  const remove = menu.getByRole("button", { name: "Delete chat for me" });
+  await toggle.click();
+  await expect(remove).toHaveAccessibleDescription("Clear your copy only");
+  await shared.focus();
+  await page.evaluate(() => window.chatPickerQa.refresh("Updated chat"));
+  await expect(header).toContainText("Updated chat");
+  await expect(shared).toBeFocused();
+  await expect(remove).toBeVisible();
+
+  await page.evaluate(() => window.chatPickerQa.refresh("Updated chat", { permissions: {} }));
+  await expect(menu).not.toHaveAttribute("open", "");
+  await toggle.click();
+  await expect(shared).toBeVisible();
+  await expect(remove).toHaveCount(0);
+
+  await page.evaluate(() => window.chatPickerQa.refresh("Other chat", { threadId: "dm:qa-coach:qa-austin" }));
+  await expect(header).toContainText("Other chat");
+  await expect(menu).not.toHaveAttribute("open", "");
 });

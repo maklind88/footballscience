@@ -1554,7 +1554,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
                     ${state.compact ? '<path d="M4 10V4h6M20 14v6h-6M4 4l6 6m10 10-6-6"/>' : '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M14 4v16"/>'}
                   </svg>
                 </button>
-                <details class="dashboard-chat-more-menu">
+                <details class="dashboard-chat-more-menu" data-dashboard-chat-menu-thread="${escapeHtml(activeThreadId)}">
                   <summary aria-label="Open chat menu"><span class="dashboard-chat-action-icon" aria-hidden="true">&#8230;</span></summary>
                   <div class="dashboard-chat-more-menu-panel">
                     ${!isDirectConversation(activeThread) ? renderDashboardChatConversationMenuItem("people", "data-dashboard-chat-open-people") : ""}

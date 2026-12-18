@@ -8,23 +8,15 @@ import { renderPage } from "./pages.mjs";
 import { createClient } from "./client.mjs";
 import { buildCommand } from "./commands.mjs";
 import { addCommitment, discard, showEditor } from "./editor.mjs";
-import { calendarFile } from "./meeting.mjs";
+import { download, exportBooking, home, pause, resume, selectDay, showCompletion } from "./day-actions.mjs";
 import { button, e } from "./ui.mjs";
-
-function download(url, name) {
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.referrerPolicy = "no-referrer";
-  link.click();
-}
 
 export function mount(root, context) {
   const { win, getSchedule = () => ({}) } = context;
   const controller = new AbortController();
   const { signal } = controller;
   const client = createClient(context, signal);
-  const state = { page: "overview", person: "", filters: {} };
+  const state = home();
   const current = () => !signal.aborted && context.isCurrent();
   const today = () => formatScheduleDateValue(new Date());
   let model, editor, revision = 0, busy = false;
@@ -53,13 +45,15 @@ export function mount(root, context) {
     if (!current()) return;
     if (!model || [401, 403].includes(error.status)) {
       close();
+      Object.assign(state, home());
       model = null;
       root.innerHTML = `<p role="alert">${e(error.message)}</p>${button("refresh", "Try again")}`;
     } else {
+      if (state.page === "recap" && !editor && !root.querySelector(".sd-content")) paint();
       message(error.status === 409 ? (error.message + " Close and refresh to check the latest version.") : error.message);
     }
   }
-  async function load(notice = "", background = false) {
+  async function load(notice = "", background = false, completion = null) {
     const version = ++revision;
     if (!model) root.innerHTML = '<p role="status">Loading your staff…</p>';
     try {
@@ -72,7 +66,8 @@ export function mount(root, context) {
         close();
         model = null;
         root.replaceChildren();
-        Object.assign(state, { page: "overview", person: "", filters: {} });
+        Object.assign(state, home());
+        completion = null;
         notice = "Your access changed. The list has been refreshed.";
       }
       if (editor) return;
@@ -81,8 +76,10 @@ export function mount(root, context) {
       const day = today();
       const next = selectStaff({ ...data, seasons, activities: activitiesForDay(getSchedule(), day) }, day);
       if (background && model && JSON.stringify(next) === JSON.stringify(model)) return;
+      const previous = model;
       model = next;
-      paint(notice);
+      if (completion) showCompletion(root, state, previous, next, completion, paint);
+      else paint(notice);
     } catch (error) {
       if (version === revision) failure(notice ? Object.assign(new Error("Saved. Refresh to load your changes."), { status: error.status }) : error);
     }
@@ -127,6 +124,10 @@ export function mount(root, context) {
       editor.el.querySelector("[data-conversation]").open = true;
       throw new Error("Choose Save privately to keep your edited questions before booking.");
     }
+    if (editor.row && ["meeting", "prepare"].includes(editor.type) &&
+      editor.row.plan.version !== (model.plans[editor.row.staff.id]?.version || 0)) {
+      throw new Error("This plan changed while paused. Copy your notes, then reopen the conversation to review the changes.");
+    }
     const command = buildCommand(form, editor, complete);
     if (command.type === "meeting" && !command.id) {
       const bookingId = matchingGuide(model, editor.row, command)?.bookingId;
@@ -139,26 +140,35 @@ export function mount(root, context) {
     if (!current()) return;
     await client.send(model, id, command);
     if (!current()) return;
+    const recap = complete && editor.el.classList.contains("sd-closing");
+    if (recap) {
+      // Remove other people's records before revealing the shared screen.
+      for (const child of [...root.children]) if (child !== editor.el) child.remove();
+      editor.el.insertAdjacentHTML("beforebegin", '<div role="status" class="sd-message">Confirming conversation…</div>');
+    }
     close();
-    if (complete) Object.assign(state, { page: "staff", person: id, filters: {} });
-    await load("Saved.");
+    if (complete) Object.assign(state, { page: recap ? "recap" : "staff", person: id, filters: {}, meetingId: "" });
+    await load("Saved.", false, complete ? command : null);
     if (focusPeriod && current() && model && model.managed.some(r => r.staff.id === model.actorId)) {
       open("leadership", focusPeriod, "");
     }
-    if (complete && current() && model) {
-      const meeting = model.plans[id]?.meetings?.find(m => m.status === "completed" &&
-        m.date === command.date && m.time === command.time && m.templateId === command.templateId);
-      if (meeting) {
-        const notice = root.querySelector(".sd-message");
-        notice.innerHTML = "Meeting completed. " + button("reflection", "Leadership reflection", meeting.id, "quiet", id);
-        notice.scrollIntoView({ block: "nearest" });
-      }
-    }
   }
   function click(target) {
-    const { action, ref, person } = target.dataset;
+    const { action, ref = "", person } = target.dataset;
     const id = person || state.person;
     if (busy || !current()) return;
+    if (action === "toggleDay" || action === "selectDay") return selectDay(root, state.filters, ref, paint);
+    if (action === "pauseConversation") {
+      pause(root, state, editor, paint);
+      editor = null;
+      return;
+    }
+    if (action === "resumeConversation") return editor = resume(root, state);
+    if (state.paused && ["conversation", "prepare", "meeting"].includes(action)) {
+      message("Finish or close the paused conversation first.");
+      root.querySelector('[data-action="resumeConversation"]').focus();
+      return;
+    }
     if (action === "refresh") return lock(() => load());
     if (action === "page" || action === "person") {
       Object.assign(state, { page: action === "page" ? ref : "staff", person: action === "person" ? ref : "", filters: {} });
@@ -167,10 +177,7 @@ export function mount(root, context) {
       root.scrollIntoView({ block: "start" });
       return;
     }
-    if (action === "close") {
-      requestClose(editor);
-      return;
-    }
+    if (action === "close") return requestClose(editor);
     if (action === "download") return lock(async () => {
       const { url } = await client.send(model, id, { type: "download", id: ref });
       if (current() && url.startsWith("https://")) download(url, "evidence");
@@ -178,13 +185,7 @@ export function mount(root, context) {
     });
     if (action === "addCommitment") return addCommitment(editor, model.today);
     if (action === "removeCommitment") return target.closest("[data-commitment]").remove();
-    if (action === "calendar") {
-      const meeting = editor.row.plan.meetings.find(m => m.id === editor.ref);
-      const url = URL.createObjectURL(new Blob([calendarFile(meeting)], { type: "text/calendar" }));
-      download(url, "development-meeting.ics");
-      win.setTimeout(() => URL.revokeObjectURL(url), 5000);
-      return;
-    }
+    if (action === "calendar") return exportBooking(win, editor);
     if (["savePrivate", "suggest", "append", "reuse"].includes(action)) {
       const original = editor;
       return preparationAction(target, { editor, model, client, lock, message, active: () => current() && editor === original });
@@ -234,6 +235,7 @@ export function mount(root, context) {
     close();
     revision++;
     model = null;
+    Object.assign(state, home());
     root.replaceChildren();
   }
   function destroy() {

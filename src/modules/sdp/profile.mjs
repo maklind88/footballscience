@@ -1,7 +1,8 @@
 import { experimentList } from "./experiments.mjs";
 import { journey } from "./journey.mjs";
 import { areaFields, owners, profileFields } from "./library.mjs";
-import { avatar, button, displayDate, e, empty, facts, header, lines } from "./ui.mjs";
+import { personBanner } from "./day-identity.mjs";
+import { button, displayDate, e, empty, facts, header, lines } from "./ui.mjs";
 
 function focusPanel(row, slot, today) {
   const { areas, staff } = row;
@@ -115,8 +116,7 @@ export function profileView(model, row, filters) {
   const { staff, role, department, plan } = row;
   return `<div class="sd-stack">
     <div class="sd-tools">${button("page", "‹ Staff", "staff", "quiet")}</div>
-    <div class="sd-line sd-identity"><div class="sd-person">${avatar(staff)}<div><h2>${e(staff.name)}</h2>
-    <small>${e([role, department, "Manager " + (staff.managerName || "unassigned")].filter(Boolean).join(" · "))}</small></div></div></div>
+    ${personBanner(staff, [role, department, "Manager " + (staff.managerName || "unassigned")].filter(Boolean).join(" · "))}
     ${staff.canManage ? planSections({ ...model, filters }, row) : `<section class="sd-panel">${header("My shared feedback")}
       <p>${e(plan.sharedFeedback || "No feedback has been shared yet.")}</p></section>`}</div>`;
 }

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { setup, staffId } from "./helpers/sdp-workflow-fixture.mjs";
 
 test("Conversation Mode preserves notes, hides private preparation and waits for explicit completion", async ({ page }) => {
-  const { root, click, dialog, field, save, data, errors } = await setup(page);
+  const { root, click, dialog, field, data, errors } = await setup(page);
   await click("Staff");
   await root.getByRole("button", { name: /QA Assistant/ }).click();
   const privateGuide = "Private reminder to listen before offering an example.";
@@ -22,7 +22,8 @@ test("Conversation Mode preserves notes, hides private preparation and waits for
   });
   const before = structuredClone(data.plans);
   const checkMode = async () => {
-    await expect(dialog.locator(".sd-live-questions li:visible")).toHaveCount(3);
+    await expect(dialog.locator(".sd-live-question:visible")).toHaveCount(1);
+    await expect(dialog).not.toContainText("QA Manager", { useInnerText: true });
     await expect(dialog.locator("textarea:visible, input:visible, select:visible")).toHaveCount(1);
     await expect(dialog.locator("textarea[name=notes]")).toBeVisible();
     await expect(dialog.locator("button[name=finish]")).toBeHidden();
@@ -33,6 +34,18 @@ test("Conversation Mode preserves notes, hides private preparation and waits for
   await checkMode();
   const notes = "Let the players lead the next review.";
   await field("notes").fill(notes);
+  await expect(dialog.locator("[data-question-count]")).toHaveText("Question 1 of 3");
+  await click("Next question", dialog);
+  const currentQuestion = await dialog.locator(".sd-live-question").innerText();
+  await click("Pause", dialog);
+  await expect(dialog).toHaveCount(0);
+  await expect(root).not.toContainText(notes, { useInnerText: true });
+  expect(commands).toEqual([]);
+  await click("Resume conversation");
+  await checkMode();
+  await expect(dialog.locator("[data-question-count]")).toHaveText("Question 2 of 3");
+  await expect(dialog.locator(".sd-live-question")).toHaveText(currentQuestion);
+  await expect(field("notes")).toHaveValue(notes);
   if (process.env.SDP_VISUAL_CHECK === "1") await page.screenshot({ path: "/private/tmp/fs-sdp-mode.png" });
   await click("Back to preparation", dialog);
   await expect(field("notes")).toHaveValue(notes);
@@ -52,7 +65,16 @@ test("Conversation Mode preserves notes, hides private preparation and waits for
   expect(commands).toEqual([]);
   expect(data.plans).toEqual(before);
 
-  await save(/^Complete & book next meeting · /);
+  await click(/^Complete & book next meeting · /, dialog);
+  await expect(dialog).toHaveCount(0);
+  for (const name of ["View profile", "Leadership reflection", "Back to Today"]) {
+    await expect(root.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  for (const value of ["QA Manager", privateGuide, notes, "The group identified the pressing cue."]) {
+    await expect(root).not.toContainText(value, { useInnerText: true });
+  }
+  await click("Back to Today");
+  await expect(root.getByLabel("Open a profile")).toBeVisible();
   expect(commands).toEqual(["meeting"]);
   const completed = data.plans[staffId].meetings.filter(m => m.status === "completed");
   expect(completed).toHaveLength(1);

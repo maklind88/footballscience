@@ -42,9 +42,9 @@ async function startExperiment(page) {
   return { ...fixture, plan, openProfile, saved, focus };
 }
 
-test("A manager observes an experiment from Overview and completes it without changing the focus status", async ({ page }) => {
+test("A manager observes an experiment from Today and completes it without changing the focus status", async ({ page }) => {
   const { root, click, dialog, field, save, plan, openProfile, saved, focus, errors } = await startExperiment(page);
-  await click("Overview");
+  await click("Today");
   const watch = root.locator(".sd-watch");
   await expect(watch).toContainText("What to observe today");
   await expect(watch).toContainText("QA Assistant");

@@ -55,8 +55,8 @@ export async function setup(page) {
     await click(label, dialog);
     await expect(dialog).toHaveCount(0);
     await previousView.waitForElementState("hidden");
-    await expect(root.locator(".sd-message")).toContainText(/Saved\.|Meeting completed\./);
+    await expect(root.locator(".sd-message, .sd-recap-saved").filter({ hasText: /Saved\.|Meeting completed\.|Conversation saved/ })).toHaveCount(1);
   };
-  await expect(root.getByRole("heading", { name: "You're all caught up" })).toBeVisible();
+  await expect(root.getByRole("heading", { name: "Who would you like to talk to first?" })).toBeVisible();
   return { root, click, dialog, field, save, data, errors };
 }

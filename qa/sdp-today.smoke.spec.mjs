@@ -1,0 +1,125 @@
+import { test, expect } from "@playwright/test";
+import { setup, staffId } from "./helpers/sdp-workflow-fixture.mjs";
+import { formatScheduleDateValue } from "../src/modules/schedule/events.mjs";
+import { later } from "../src/modules/sdp/retention.mjs";
+
+const team = [
+  ["Maya Ellis", "Assistant coach"], ["Jonas Reed", "Analyst"], ["Elin Berg", "Goalkeeper coach"],
+  ["Kris Adams", "Team manager"], ["Myles Parker", "Fitness coach"], ["Nora Bell", "Physiotherapist"],
+];
+
+async function shot(page, root, label) {
+  expect(await root.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  const heading = root.locator(".sd-header h1");
+  if (await heading.count()) expect(await heading.evaluate(el => el.offsetHeight)).toBeLessThan(30);
+  if (process.env.SDP_VISUAL_CHECK) await page.screenshot({ path: "/private/tmp/fs-sdp-day-" + label + ".png" });
+}
+
+test("First conversation, personal brief and recap use only the selected person's records", async ({ page }) => {
+  const { root, click, dialog, field, save, data, errors } = await setup(page);
+  data.staff = team.map(([name, role], index) => ({
+    id: index ? "assistant-" + index : staffId, name, role, canManage: true,
+  })).concat(data.staff[1]);
+  await click("Refresh");
+  const search = root.getByLabel("Find staff");
+  await expect(search).toBeVisible();
+  await shot(page, root, "welcome");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot(page, root, "first");
+  await search.fill("physio");
+  const choice = root.locator(".sd-welcome .sd-row");
+  await expect(choice).toHaveCount(1);
+  await choice.click();
+  await expect(dialog.locator("#sd-live-title")).toContainText("Nora Bell");
+  await click("Back to preparation", dialog);
+  await click("Close", dialog);
+  await expect(dialog).toHaveCount(0);
+  expect(data.plans["assistant-5"]).toBeUndefined();
+
+  const today = formatScheduleDateValue(new Date());
+  const booking = { templateId: "monthly", status: "scheduled", duration: 20, date: today };
+  const focus = { id: "focus", slot: "primary", name: "Let players lead the debrief", reviewDate: later(today, 45) };
+  const voice = "I want to give them time to find an answer before I step in.";
+  const observation = "Maya waited after the first question. Two players explained how they would adjust the press.";
+  const promise = "Bring a clip of the high press.";
+  data.plans[staffId] = { version: 1, areas: [focus], meetings: [
+    { ...booking, id: "prior", date: later(today, -14), status: "completed", areaId: focus.id, time: "11:00", voiceNext: voice },
+    { ...booking, id: "today", areaId: focus.id, time: "10:00" },
+  ], observations: [{ date: later(today, -2), areaId: focus.id, observation, reflection: "Private interpretation" }],
+  commitments: [{ id: "promise", owner: "manager", managerId: data.actorId, areaId: focus.id, status: "open",
+    action: promise, dueDate: later(today, 1) }] };
+  data.plans["assistant-1"] = { version: 1, meetings: [{ ...booking, id: "other", time: "14:30" }] };
+  data.plans["assistant-2"] = { version: 1, commitments: [{ id: "late", owner: "staff", status: "open",
+    action: "Send clips", dueDate: later(today, -1) }] };
+  await click("Refresh");
+  const card = root.locator(".sd-day-card");
+  for (const text of [voice, observation, promise, focus.name]) await expect(card).toContainText(text);
+  await expect(card).not.toContainText("Private interpretation");
+  const start = card.getByRole("button", { name: "Start conversation" });
+  await expect(start).toBeInViewport({ ratio: 1 });
+  await shot(page, root, "mobile");
+  await click("Today (3)");
+  const list = root.locator('.sd-day [data-action="selectDay"]');
+  await list.filter({ hasText: "Jonas Reed" }).click();
+  await expect(card).toContainText("Jonas Reed");
+  for (const text of [voice, observation, promise, focus.name]) await expect(card).not.toContainText(text);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await list.filter({ hasText: "Maya Ellis" }).click();
+  await expect(start).toBeInViewport({ ratio: 1 });
+  await shot(page, root, "full");
+  await page.setViewportSize({ width: 835, height: 800 });
+  await shot(page, root, "tablet");
+  await page.evaluate(() => {
+    document.body.classList.add("is-dark-mode");
+    document.body.dataset.themeMode = "dark";
+  });
+  await root.evaluate(async el => {
+    const changes = el.getAnimations({ subtree: true }).filter(a => a instanceof CSSTransition);
+    await Promise.allSettled(changes.map(a => a.finished));
+  });
+  await shot(page, root, "dark");
+  await page.evaluate(() => {
+    document.body.classList.remove("is-dark-mode");
+    document.body.dataset.themeMode = "light";
+  });
+  await page.setViewportSize({ width: 1280, height: 780 });
+  await click("Start conversation");
+  await expect(dialog.locator("#sd-live-title")).toContainText("Maya Ellis");
+  await click("Finish conversation", dialog);
+  await field("theirStep").fill("Lead the next review.");
+  await field("myStep").fill("Bring the match video.");
+  await save(/^Complete & book next meeting/);
+  await expect(root.locator(".sd-recap-facts")).toContainText("Next conversation");
+  await expect(root.locator(".sd-recap-facts")).toContainText("Maya’s next step");
+  for (const text of [voice, observation, promise, "Jonas Reed", "Elin Berg"]) await expect(root).not.toContainText(text);
+  await shot(page, root, "recap");
+  expect(data.plans[staffId].meetings.find(m => m.id === "today").status).toBe("completed");
+  expect(data.plans["assistant-1"].meetings[0].status).toBe("scheduled");
+  expect(errors).toEqual([]);
+});
+
+test("A paused conversation cannot overwrite a newer plan or survive loss of access", async ({ page }) => {
+  const { root, click, dialog, field, data, errors } = await setup(page);
+  await root.locator(".sd-welcome .sd-row").click();
+  await field("notes").fill("Unsaved draft");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  data.plans[staffId] = { version: 1, profile: { ambitions: "Updated while paused" } };
+  await click("Refresh");
+  await expect(root.locator(".sd-message")).toBeEmpty();
+  await click("Resume conversation");
+  await click("Finish conversation", dialog);
+  await click(/^Complete & book next meeting/, dialog);
+  await expect(dialog.getByRole("alert")).toContainText("plan changed while paused");
+  expect(data.plans[staffId].version).toBe(1);
+  await click("Back to notes", dialog);
+  await expect(field("notes")).toHaveValue("Unsaved draft");
+  await click("Pause", dialog);
+  data.staff = data.staff.filter(s => s.id !== staffId);
+  delete data.plans[staffId];
+  await click("Refresh");
+  await expect(root.locator(".sd-message")).toContainText("access changed");
+  await expect(root.getByRole("button", { name: "Resume conversation" })).toHaveCount(0);
+  await expect(root).not.toContainText("QA Assistant");
+  expect(errors).toEqual([]);
+});

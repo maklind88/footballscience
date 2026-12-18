@@ -1,20 +1,49 @@
 import { overview } from "./overview.mjs";
 import { e, avatar, button, displayDate, empty, filter, header, matches, search, unique } from "./ui.mjs";
 import { profileView } from "./profile.mjs";
+import { icon, personBanner } from "./day-identity.mjs";
+import { recap } from "./recap.mjs";
 
-const tabs = { overview: "Overview", staff: "Staff", meetings: "Development Meetings", library: "Competency Library" };
+const tabs = { overview: "Today", staff: "Staff", meetings: "Conversations" };
+
+function completed(model, row, meetingId) {
+  const meeting = row?.plan.meetings.find(m => m.id === meetingId);
+  const body = recap(model, row, meeting);
+  return `<div class="sd-message" role="status"></div>
+    <section class="sd-content" tabindex="-1">
+      <div class="sd-sheet sd-recap">${body ? personBanner(row.staff, row.role) + body :
+        `<div class="sd-recap-body"><h2>Conversation saved</h2><p>Open the profile to review the saved conversation.</p>
+          <div class="sd-line sd-recap-actions">${button("refresh", "Refresh")}
+          ${row ? button("person", "View profile", row.staff.id, "quiet") : ""}
+          ${button("page", "Back to Today", "overview", "primary")}</div></div>`}
+      </div>
+    </section>`;
+}
+
 export function renderPage(model, state) {
-  const { page, person, filters } = state;
+  const { page, person, filters, paused } = state;
   const selected = model.rows.find(r => r.staff.id === person);
+  if (page === "recap") return completed(model, selected, state.meetingId);
   const content = selected ? profileView(model, selected, filters)
     : ({ overview, staff: directory, meetings, library })[page](model, filters);
   return `<header class="sd-header">
-      <div><span class="sd-eyebrow">SDP</span><h1>Staff Development</h1></div>
-      <div class="sd-tools">${model.managed.length ? button("observation", "Add observation", "", selected ? "" : "primary") : ""}
-        ${button("refresh", "Refresh", "", page === "overview" ? "quiet" : "")}</div></header>
-    <nav aria-label="Staff Development">${Object.entries(tabs).map(([id, label]) =>
-      `<button type="button" data-action="page" data-ref="${id}" ${page === id ? 'aria-current="page"' : ""}>${label}</button>`
-    ).join("")}</nav>
+      <h1>${icon("people")}<span>More</span>${icon("next")}Staff Development</h1>
+      <div class="sd-tools">
+        <button type="button" data-action="page" data-ref="library" title="Competency Library"
+          aria-label="Competency Library" ${page === "library" ? 'aria-current="page"' : ""}>${icon("book")}</button>
+        <button type="button" data-action="refresh" aria-label="Refresh" title="Refresh">${icon("refresh")}</button>
+      </div>
+    </header>
+    <div class="sd-nav">
+      <nav aria-label="Staff Development">${Object.entries(tabs).map(([id, label]) =>
+        `<button type="button" data-action="page" data-ref="${id}" ${page === id ? 'aria-current="page"' : ""}>${label}</button>`
+      ).join("")}</nav>
+      ${model.managed.length ? `<button type="button" data-action="observation" aria-label="Add observation" title="Add observation">
+        ${icon("note")}<span>Add observation</span></button>` : ""}
+    </div>
+    ${paused ? `<div class="sd-line sd-paused"><div><strong>${e(paused.row.staff.name)} · Paused</strong>
+      <small>Unsaved until you finish. Stay in SDP to keep this draft.</small></div>
+      ${button("resumeConversation", "Resume conversation", "", "primary")}</div>` : ""}
     <div class="sd-message" role="status" aria-live="polite"></div>
     <section class="sd-content" tabindex="-1">${content}</section>`;
 }
@@ -24,22 +53,20 @@ function directory({ rows, today }, f) {
     matches(f, staff.name, department, role, staff.managerName) && (!f.department || f.department === department) &&
     (!f.manager || staff.managerId === f.manager) && (!f.follow || attention.some(i => f.follow === "overdue" ?
       i.date && i.date < today : i.kind === f.follow)));
-  return `<div class="sd-tools sd-filters">${search("Find staff", f)}
-    ${filter("department", "Department", unique(rows.map(r => r.department)).sort(), f)}
+  return `<div class="sd-tools sd-filters sd-find">${search("Find staff", f)}
+    <details ${f.department || f.manager || f.follow ? "open" : ""}><summary>Filters</summary>
+    <div class="sd-tools">${filter("department", "Department", unique(rows.map(r => r.department)).sort(), f)}
     ${filter("manager", "Manager", [...new Map(rows.filter(r => r.staff.managerId)
       .map(r => [r.staff.managerId, r.staff.managerName]))], f)}
     ${filter("follow", "Follow-up", [["overdue", "Overdue"], ["plan", "No plan"], ["meeting", "Meeting needed"],
-      ["review", "Review due soon"], ["retention", "Observe again"], ["experiment", "Experiment review"], ["commitment", "Open commitment"]], f)}</div>
+      ["review", "Review due soon"], ["retention", "Observe again"], ["experiment", "Experiment review"], ["commitment", "Open commitment"]], f)}</div></details></div>
     <section class="sd-panel sd-directory">
-    <div class="sd-columns sd-labels"><span>Staff member</span><span>Department / Manager</span>
-      <span>Primary focus</span><span>Secondary focus</span><span>Last meeting</span><span>Next meeting</span></div>
-    ${visible.map(({ staff, department, role, areas, last, scheduled }) =>
+    <div class="sd-columns sd-labels"><span>Staff member</span><span>Development focus</span><span>Next conversation</span></div>
+    ${visible.map(({ staff, role, areas, scheduled }) =>
       `<button type="button" class="sd-columns" data-action="person" data-ref="${e(staff.id)}">
       <span class="sd-person">${avatar(staff)}<span><strong>${e(staff.name)}</strong><small>${e(role)}</small></span></span>
-      <span data-label="Department / Manager">${e(department || "—")}<small>${e(staff.managerName || "Unassigned")}</small></span>
-      ${staff.canManage ? ["primary", "secondary"].map(slot =>
-        `<span data-label="${slot} focus">${e(areas.find(a => a.slot === slot)?.name || "—")}</span>`).join("") +
-        `<span data-label="Last meeting">${displayDate(last?.date)}</span><span data-label="Next meeting">${displayDate(scheduled[0]?.date)}</span>`
+      ${staff.canManage ? `<span data-label="Focus">${e(areas.map(a => a.name).join(" · ") || "—")}</span>
+        <span data-label="Next conversation">${scheduled.length ? displayDate(scheduled[0].date) + " · " + e(scheduled[0].time) : "—"}</span>`
         : "<span>Shared feedback only</span>"}</button>`).join("") || empty("No staff match these filters.")}</section>`;
 }
 
@@ -73,7 +100,7 @@ function meetings(model, f) {
 function library({ library, admin }, f) {
   const entries = library.competencies.filter(c => matches(f, c.name, c.definition, ...c.departments) &&
     (!f.category || f.category === c.category) && (!f.department || c.category === "Core" || c.departments.includes(f.department)));
-  return `<div class="sd-tools sd-filters">${search("Find a competency", f)}
+  return `<h2>Competency Library</h2><div class="sd-tools sd-filters">${search("Find a competency", f)}
     ${filter("category", "Category", ["Core", "Professional"], f)}${filter("department", "Department", library.departments, f)}
     ${admin ? button("taxonomy", "Departments & roles") + button("competencyEdit", "New competency", "", "primary") : ""}</div>
     <section class="sd-panel">${["Core", "Professional"].map(category => {

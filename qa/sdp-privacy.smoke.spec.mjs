@@ -41,7 +41,7 @@ async function open(page) {
   await waitForStorageHealthApp(page);
   const root = page.locator("#sdpWorkspace");
   const dialog = root.locator("dialog");
-  await expect(root.getByRole("heading", { name: "You're all caught up" })).toBeVisible();
+  await expect(root.getByRole("heading", { name: "Who would you like to talk to first?" })).toBeVisible();
   const schedule = async () => {
     await root.getByRole("button", { name: "Schedule meeting", exact: true }).click();
     await expect(dialog.locator("[name=staffSelector]")).toHaveValue(first);

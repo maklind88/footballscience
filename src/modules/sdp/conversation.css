@@ -1,0 +1,127 @@
+/* A shared screen must never show the list of other staff behind the conversation. */
+.sdp dialog:is(.sd-in-session, .sd-closing)::backdrop {
+  background: var(--sd-soft, #f5f7f9);
+  backdrop-filter: none;
+}
+.sdp dialog:is(.sd-in-session, .sd-closing) {
+  --conversation-inset: clamp(1rem, 3vw, 1.9rem);
+  width: min(48rem, calc(100% - 1.2rem));
+  max-height: calc(100dvh - 1.2rem);
+  box-shadow: none;
+}
+.sdp dialog.sd-in-session .sd-fields { padding: var(--conversation-inset); }
+.sdp dialog:is(.sd-in-session, .sd-closing) .sd-person {
+  line-height: 1.3;
+  gap: .65rem;
+  font-size: 1rem;
+}
+.sdp dialog:is(.sd-in-session, .sd-closing) .sd-person strong { letter-spacing: -.025em; }
+.sdp dialog:is(.sd-in-session, .sd-closing) .sd-avatar { width: 2.5rem; height: 2.5rem; }
+.sdp dialog:is(.sd-in-session, .sd-closing) button {
+  min-height: 2.75rem;
+  font-size: .87rem;
+}
+.sdp dialog:is(.sd-in-session, .sd-closing) button.primary {
+  background: var(--sd-primary);
+  color: var(--sd-on-primary);
+  padding-inline: 1rem;
+}
+.sdp .sd-in-session .sd-live-header { flex-wrap: nowrap; }
+.sdp .sd-live-header button { flex-shrink: 0; }
+.sdp .sd-live-header .sd-person small { margin-top: .1rem; }
+.sdp .sd-progress-line {
+  margin-block: clamp(1rem, 4dvh, 1.9rem) 1rem;
+  font-size: .71rem;
+  font-weight: 700;
+  color: var(--sd-accent);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.sdp [data-progress] { display: flex; gap: .4rem; }
+.sdp [data-progress] i {
+  width: 1.5rem;
+  height: .25rem;
+  border-radius: .25rem;
+  background: var(--sd-border);
+}
+.sdp [data-progress] i.reached { background: var(--sd-accent); }
+.sdp dialog.sd-in-session .sd-live-question {
+  font-size: clamp(1.62rem, 4vw, 2.38rem);
+  letter-spacing: -.045em;
+  font-weight: 680;
+  line-height: 1.2;
+  text-wrap: balance;
+  min-height: 2.4em;
+  white-space: pre-line;
+}
+.sdp .sd-in-session .sd-stepper {
+  margin-block: 1.2rem;
+  gap: .3rem;
+}
+.sdp .sd-stepper button:disabled { cursor: default; text-decoration: none; }
+.sdp .sd-stepper button span, .sdp .sd-close-heading button span {
+  font-size: 1.3em;
+  line-height: 1;
+  margin-inline: .22rem;
+}
+.sdp .sd-in-session .sd-agreements {
+  margin-block: -.25rem 1rem;
+  padding: 0 .85rem;
+  font-size: .86rem;
+}
+.sdp .sd-in-session .sd-agreements p:last-child { padding-bottom: .8rem; }
+.sdp .sd-in-session label:has([name="notes"]),
+.sdp .sd-closing [data-outcome] > :is(label, .sd-grid, [data-step-due]) {
+  color: var(--sd-ink);
+  gap: .43rem;
+}
+.sdp .sd-in-session textarea[name="notes"] {
+  min-height: 6.12rem;
+  font-size: 1rem;
+  padding: .72rem;
+}
+.sdp .sd-in-session [data-live-actions] {
+  border-top: 1px solid var(--sd-border);
+  margin-top: 1.15rem;
+  padding-top: 1.15rem;
+}
+.sdp .sd-in-session [data-mode="finish"] span { margin-inline-start: .35rem; }
+
+.sdp dialog.sd-closing { width: min(37rem, calc(100% - 1.2rem)); }
+.sdp dialog.sd-closing header { display: none; }
+.sdp dialog.sd-closing .sd-fields { padding: .6rem var(--conversation-inset) 1rem; }
+.sdp dialog.sd-closing [data-outcome] .sd-close-heading {
+  display: grid;
+  gap: 1rem;
+  margin: 0 0 1.2rem;
+}
+.sdp dialog.sd-closing [data-outcome] .sd-close-heading h3 {
+  display: block;
+  font-size: clamp(1.45rem, 4vw, 1.8rem);
+}
+.sdp dialog.sd-closing [data-outcome] .sd-close-heading button { min-height: 2.75rem; }
+.sdp dialog.sd-closing [data-outcome] > .sd-grid {
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+.sdp dialog.sd-closing [data-outcome] > .sd-check {
+  margin-block: 1rem;
+  min-height: 2.25rem;
+  gap: .6rem;
+  font-size: .86rem;
+}
+.sdp [data-book-next] { accent-color: var(--sd-accent); }
+.sdp .sd-closing [data-outcome] label { color: var(--sd-ink); gap: .42rem; }
+.sdp .sd-closing [data-outcome] input:not([type="checkbox"]) {
+  font-size: 1rem;
+  min-height: 3rem;
+}
+.sdp .sd-closing [data-more-outcome] > summary { color: var(--sd-muted); font-size: .87rem; }
+.sdp dialog.sd-closing footer { padding: 1rem var(--conversation-inset); }
+.sdp dialog.sd-closing footer [name="finish"] { width: 100%; }
+
+@media (max-width: 31rem) {
+  .sdp .sd-in-session [data-live-actions] { flex-direction: column-reverse; gap: .25rem; padding-top: .9rem; }
+  .sdp .sd-in-session [data-live-actions] button { width: 100%; }
+  .sdp .sd-in-session .sd-stepper { margin-block: .95rem; }
+}

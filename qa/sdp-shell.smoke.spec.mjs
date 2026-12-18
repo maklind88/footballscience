@@ -62,9 +62,10 @@ test("The platform owner opens SDP only through More, reads Staff on mobile and 
   await expect(root.getByRole("heading", { name: "Today 1" })).toBeVisible();
   const sections = root.getByRole("navigation", { name: "Staff Development" });
   await expect(sections.getByRole("button")).toHaveText([
-    "Overview", "Staff", "Development Meetings", "Competency Library",
+    "Today", "Staff", "Conversations",
   ]);
-  await expect(sections.getByRole("button", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+  await expect(root.getByRole("button", { name: "Competency Library" })).toBeVisible();
+  await expect(sections.getByRole("button", { name: "Today" })).toHaveAttribute("aria-current", "page");
 
   await page.setViewportSize({ width: 390, height: 844 });
   await sections.getByRole("button", { name: "Staff", exact: true }).click();

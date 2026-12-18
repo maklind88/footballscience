@@ -89,15 +89,16 @@ test("One timeline includes my own and shared commitments once, preserving futur
   assert.deepEqual(timeline("due"), [["late", "shared", "today", "theirs"], [], []]);
   assert.deepEqual(timeline("commitment"), [["late", "shared", "theirs"], ["next"], ["later"]]);
   const html = renderPage(m, { page: "overview", filters: {} });
-  assert.match(html, /Start conversation[\s\S]*My commitment · late[\s\S]*My commitment · shared/);
-  assert.equal(html.match(/data-ref="shared"/g).length, 1);
+  assert.match(html, /aria-pressed="true"[\s\S]*09:00[\s\S]*My commitment · late[\s\S]*My commitment · shared[\s\S]*Start conversation/);
+  assert.equal(html.match(/My commitment · shared/g).length, 1);
   assert.doesNotMatch(html, /You're all caught up/);
 });
 
 test("Only an unfiltered day without due or overdue items is caught up", () => {
   const day = (doc, attention = "") => renderPage(model(doc), { page: "overview", filters: { attention } });
   const future = { meetings: [entry("soon", "2026-05-11")] };
-  assert.match(day({}), /You're all caught up/);
+  assert.match(day({}), /Who would you like to talk to first/);
+  assert.doesNotMatch(day({}), /You're all caught up/);
   assert.match(day(future), /You're all caught up[\s\S]*Next 7 days/);
   assert.doesNotMatch(day(future), /No open commitments|No meetings or follow-ups|Requires Attention/);
   const overdue = { commitments: [{ owner: "manager", managerId: "lead", id: "a", status: "open",

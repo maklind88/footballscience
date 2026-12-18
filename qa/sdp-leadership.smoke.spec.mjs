@@ -18,7 +18,7 @@ test("Monthly leadership focus is private to the current manager and stays off p
   const assistantBefore = structuredClone(data.privateNotes[staffId]);
   const body = "Let the group speak before I give my opinion.";
   const review = "Two quieter voices joined the conversation.";
-  await click("Overview");
+  await click("Today");
   await root.getByRole("button", { name: /My leadership/ }).click();
   await click("Set focus", dialog);
   await expect(dialog).toHaveAccessibleName("My Leadership Focus");
@@ -52,7 +52,7 @@ test("Monthly leadership focus is private to the current manager and stays off p
   expect(errors).toEqual([]);
 });
 
-test("A due experiment opens from Overview and compares the first example with the new setting", async ({ page }) => {
+test("A due experiment opens from Today and compares the first example with the new setting", async ({ page }) => {
   const { root, dialog, click, save, data, errors } = await setup(page);
   const today = formatScheduleDateValue(new Date());
   const start = later(today, -45), reviewDate = later(today, -30);
@@ -76,6 +76,7 @@ test("A due experiment opens from Overview and compares the first example with t
   await click("Refresh");
   const reminder = root.getByRole("button", { name: /QA Assistant.*Observe again · Allow thinking time/ });
   await reminder.click();
+  await click("Observe again");
   await expect(dialog).toHaveAccessibleName("Has the change lasted?");
   await expect(dialog.getByText(first, { exact: true })).toBeVisible();
   await dialog.getByRole("textbox", { name: "Setting" }).fill("Match");

@@ -90,7 +90,7 @@ export function suggestFollowUp(model, row, meeting) {
     { ...meeting, status: "completed" }] }, model.library.templates, model.today).date;
   const booked = row.plan.meetings.filter(m => m.status === "scheduled" && m.date === suggested);
   if (booked.length && !booked.some(m => sameFocus(m, meeting))) return "";
-  // An overdue review stays visible in Overview. Do not book it in the past by default.
+  // An overdue review stays visible in Today. Do not book it in the past by default.
   return suggested > meeting.date && suggested >= model.today ? suggested : "";
 }
 
@@ -112,6 +112,7 @@ export function meetingContents(model, row, ref, getSchedule) {
     time: "10:00", templateId: row.suggestion.templateId, areaId: defaultArea(model, row),
   };
   const template = model.library.templates.find(t => t.id === meeting.templateId);
+  const nextDate = meeting.nextDate || suggestFollowUp(model, row, meeting);
   return [previous ? "Development meeting" : "New development meeting",
     `<details data-booking-settings><summary>Meeting settings · ${displayDate(meeting.date)}</summary>
     ${grid(select("templateId", "Meeting type", model.library.templates.map(t => [t.id, t.name]), template.id) +
@@ -122,17 +123,29 @@ export function meetingContents(model, row, ref, getSchedule) {
     ${focusSelect(row.plan, meeting.areaId)}
     <section data-live-view hidden></section>
     <section data-brief>${guide(model, row, meeting)}</section>
-    ${area("notes", "Conversation notes", meeting.notes, 'maxlength="12000" placeholder="Use this space during the conversation or return afterwards."')}
-    <button type="button" class="primary" data-mode="finish" hidden>Finish conversation</button>
+    ${area("notes", "Conversation notes · Optional", meeting.notes, 'maxlength="12000" placeholder="What do you want to remember?"')}
+    <div class="sd-line" data-live-actions hidden>
+      <button type="button" class="quiet" data-mode="back">Back to preparation</button>
+      <button type="button" class="primary" data-mode="finish">Finish conversation <span aria-hidden="true">→</span></button>
+    </div>
     <details data-outcome><summary>After the meeting</summary>
-      <div class="sd-line sd-close-heading"><h3>Wrap up</h3><button type="button" class="quiet" data-mode="start">Back to notes</button></div>
-      ${area("discovery", "Main takeaway", meeting.discovery, 'maxlength="4000" placeholder="What stood out?"')}
+      <div class="sd-close-heading">
+        <div class="sd-line">
+          <button type="button" class="quiet" data-mode="start"><span aria-hidden="true">‹</span> Back to notes</button>
+          ${button("close", "Close", "", "quiet")}
+        </div>
+        <div data-close-person></div><h3 id="sd-agreement-title">What did you agree?</h3>
+      </div>
       ${grid(field("theirStep", "Their next step", "", "text", 'maxlength="1000" placeholder="Optional"') +
         field("myStep", "My next step", "", "text", 'maxlength="1000" placeholder="Optional"'))}
-      ${field("nextDate", "Next conversation", meeting.nextDate || suggestFollowUp(model, row, meeting), "date")}
-      <small data-booking>Clear the date to skip booking.</small>
+      <label class="sd-check"><input type="checkbox" data-book-next${nextDate ? " checked" : ""}>
+        <span data-book-label>Book the next conversation</span></label>
+      <label data-next-slot><span>Next conversation · <span data-next-time>${e(meeting.time)}</span></span>
+        <input name="nextDate" type="date" value="${e(nextDate)}"></label>
+      <small data-booking role="status" hidden></small>
       <div hidden data-step-due>${field("stepDue", "Steps due", later(model.today, 7), "date", "disabled required")}</div>
       <details data-more-outcome><summary>More details</summary>
+        ${area("discovery", "Main takeaway", meeting.discovery, 'maxlength="4000" placeholder="What stood out?"')}
         ${voiceForm(meeting)}
         <h4>Meeting record</h4>
         ${grid(notes({ reflections: meetingFields.reflections, decisions: meetingFields.decisions, actions: meetingFields.actions }, meeting))}

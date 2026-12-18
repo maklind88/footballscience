@@ -76,7 +76,8 @@ test("The close button reflects the chosen date and clearing it saves a step wit
   expect(data.plans[staffId].version).toBe(0);
   await finish.click();
   await expect(dialog).toHaveCount(0);
-  await expect(root.locator(".sd-message")).toContainText("Meeting completed.");
+  await expect(root.locator(".sd-recap-saved")).toHaveText("Conversation saved");
+  await expect(root.locator(".sd-recap-facts")).toContainText(step);
   const plan = data.plans[staffId];
   expect(plan.version).toBe(1);
   expect(plan.meetings).toHaveLength(1);
@@ -101,6 +102,7 @@ test("A busy Today keeps the booking visible and reuses the next appointment", a
       dueDate: day(-i - 1), action: "Watch clip " + i })) };
   await click("Refresh");
   await expect(root.getByRole("button", { name: "Start conversation" })).toBeVisible();
+  await click("Today (5)");
   await expect(root.getByText("Show 2 more", { exact: true })).toBeVisible();
   await root.getByLabel("Open a profile").selectOption(staffId);
   await expect(root.locator(".sd-portrait dt")).toHaveText(["Ambition", "Super Strength", "Current Focus", "Next Step"]);
@@ -118,6 +120,7 @@ test("A busy Today keeps the booking visible and reuses the next appointment", a
   await save(/^Complete · next meeting /);
   expect(data.plans[staffId].meetings).toHaveLength(2);
   expect(data.plans[staffId].meetings.find(m => m.id === "later")).toEqual(booking("later", 7));
+  await click("View profile");
   await click("Follow up");
   await expect(dialog).toContainText("Watch clip 3");
   expect(errors).toEqual([]);
@@ -128,7 +131,7 @@ test("Today shows my work once and becomes quiet after the last follow-up", asyn
   const agenda = root.locator(".sd-day");
   const caughtUp = agenda.getByRole("heading", { name: "You're all caught up" });
   const filter = agenda.getByRole("combobox", { name: "Filter agenda" });
-  await expect(caughtUp).toBeVisible();
+  await expect(root.locator(".sd-welcome")).toBeVisible();
   await expect(agenda.locator(".sd-empty, details, .sd-row")).toHaveCount(0);
   await expect(root.getByText(/^Staff without a plan/)).toBeVisible();
   await expect(root.locator(".sd-start[open]")).toHaveCount(0);
@@ -140,10 +143,10 @@ test("Today shows my work once and becomes quiet after the last follow-up", asyn
     task("Bring video", 0), task("Review notes", -1, "shared"), task("Watch training", 1), task("Meet again", 12),
   ] };
   await click("Refresh");
-  await expect(agenda.getByRole("heading", { name: "Today 2" })).toBeVisible();
+  await click("Today (2)");
   await expect(agenda.locator(".sd-row:visible")).toHaveCount(2);
   await expect(agenda.locator(".sd-row").first()).toContainText("Overdue");
-  await expect(agenda.getByText("My commitment · Review notes", { exact: true })).toHaveCount(1);
+  await expect(agenda.getByText(/My commitment · Review notes/)).toHaveCount(1);
   await expect(agenda.getByText("My commitment · Bring video", { exact: true })).toHaveCount(1);
   await checkMobile(page, root, "today");
   await filter.selectOption("review");
@@ -155,7 +158,11 @@ test("Today shows my work once and becomes quiet after the last follow-up", asyn
   await filter.selectOption({ label: "All" });
   for (const action of ["Review notes", "Bring video"]) {
     await expect(caughtUp).toHaveCount(0);
-    await agenda.getByText("My commitment · " + action, { exact: true }).click();
+    const toggle = agenda.locator('[data-action="toggleDay"]');
+    if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+    await agenda.locator(".sd-row").filter({ hasText: "My commitment · " + action }).click();
+    await expect(root.locator(".sd-day-card h2").last()).toHaveText(action);
+    await click("Follow up");
     await expect(dialog).toHaveAccessibleName("Follow up");
     await expect(dialog).toContainText(action);
     await save();

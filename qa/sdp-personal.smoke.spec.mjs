@@ -4,7 +4,7 @@ import { formatScheduleDateValue, parseScheduleDateValue } from "../src/modules/
 
 test("Private question order carries into Conversation Mode and the close records both owners and Staff Voice", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const { root, click, dialog, field, save, data, errors } = await setup(page);
+  const { root, click, dialog, field, data, errors } = await setup(page);
   const fitsMobile = async () => {
     await expect.poll(() => dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   };
@@ -42,20 +42,45 @@ test("Private question order carries into Conversation Mode and the close record
   expect(data.plans[staffId].version).toBe(0);
 
   await click("Start conversation");
-  await expect(dialog.locator(".sd-live-questions li:visible")).toHaveText(ordered);
+  const previous = dialog.getByRole("button", { name: "Previous", exact: true });
+  const next = dialog.getByRole("button", { name: "Next question", exact: true });
+  await expect(previous).toBeDisabled();
+  for (const [i, question] of ordered.entries()) {
+    if (i) await next.click();
+    await expect(dialog.locator(".sd-live-question:visible")).toHaveText([question]);
+    await expect(dialog.locator("[data-question-count]")).toHaveText("Question " + (i + 1) + " of 3");
+  }
+  await expect(next).toBeDisabled();
+  await previous.click();
+  await expect(dialog.locator(".sd-live-question")).toHaveText(ordered[1]);
   await fitsMobile();
   await click("Finish conversation", dialog);
   const discovery = "The group found the solution when given time.";
   const theirStep = "Pause after the first question at training.";
   const myStep = "Bring a clip from the next session.";
-  for (const name of ["discovery", "theirStep", "myStep", "nextDate"]) await expect(field(name)).toBeVisible();
-  await field("discovery").fill(discovery);
+  await expect(dialog.getByRole("heading", { name: "What did you agree?" })).toBeVisible();
+  for (const name of ["theirStep", "myStep", "nextDate"]) await expect(field(name)).toBeVisible();
+  await expect(field("discovery")).toBeHidden();
   await field("theirStep").fill(theirStep);
   await field("myStep").fill(myStep);
-  const followUp = parseScheduleDateValue(await field("date").inputValue());
+  const meetingDate = await field("date").inputValue();
+  await field("nextDate").fill(meetingDate);
+  await click(/^Complete & book next meeting · /, dialog);
+  await expect(dialog.locator("[data-booking]")).toHaveText("Choose a date after this meeting.");
+  await expect(field("nextDate")).toBeFocused();
+  expect(data.plans[staffId].version).toBe(0);
+  const followUp = parseScheduleDateValue(meetingDate);
   followUp.setDate(followUp.getDate() + 14);
   const nextDate = formatScheduleDateValue(followUp);
   await field("nextDate").fill(nextDate);
+  const booking = dialog.getByRole("checkbox", { name: "Book the next conversation" });
+  await booking.uncheck();
+  await expect(field("nextDate")).toBeHidden();
+  await expect(field("nextDate")).toHaveValue("");
+  await expect(field("stepDue")).toBeVisible();
+  await booking.check();
+  await expect(field("nextDate")).toHaveValue(nextDate);
+  await expect(field("stepDue")).toBeHidden();
   await fitsMobile();
   if (process.env.SDP_VISUAL_CHECK === "1") {
     await field("theirStep").evaluate(el => el.scrollIntoView({ block: "center" }));
@@ -70,10 +95,18 @@ test("Private question order carries into Conversation Mode and the close record
   };
   await expect(field("voiceLearning")).toBeHidden();
   await dialog.getByText("More details", { exact: true }).click();
+  await field("discovery").fill(discovery);
   for (const [name, text] of Object.entries(voice)) await field(name).fill(text);
   await fitsMobile();
   expect(data.plans[staffId].version).toBe(0);
-  await save(/^Complete & book next meeting · /);
+  await click(/^Complete & book next meeting · /, dialog);
+  await expect(dialog).toHaveCount(0);
+  await expect(root.getByRole("button", { name: "Back to Today" })).toBeVisible();
+  for (const step of [theirStep, myStep]) await expect(root).toContainText(step);
+  for (const value of [...questions, discovery, ...Object.values(voice)]) {
+    await expect(root).not.toContainText(value, { useInnerText: true });
+  }
+  await click("View profile");
 
   const plan = data.plans[staffId];
   const completed = plan.meetings.filter(m => m.status === "completed");
@@ -119,15 +152,15 @@ test("Questions prepared before booking follow only that appointment through the
   expect(plan.meetings).toHaveLength(1);
   expect(plan.meetings[0].id).toEqual(data.privateNotes[staffId].notes.at(-1).bookingId);
   expect(JSON.stringify(plan)).not.toContain(question);
-  await click("Overview");
+  await click("Today");
   await click("Start conversation");
-  await expect(dialog.locator(".sd-live-questions")).toContainText(question);
+  await expect(dialog.locator(".sd-live-question")).toContainText(question);
   await click("Finish conversation", dialog);
   await click("Back to notes", dialog);
   await click("Back to preparation", dialog);
   await expect(field("areaId")).toHaveValue(area.id);
   await click("Conversation Mode", dialog);
-  await expect(dialog.locator(".sd-live-questions")).toContainText(question);
+  await expect(dialog.locator(".sd-live-question")).toContainText(question);
   await click("Back to preparation", dialog);
   await click("Close", dialog);
   await click("Schedule meeting");

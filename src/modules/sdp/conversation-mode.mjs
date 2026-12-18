@@ -3,82 +3,142 @@ import { readPriorities } from "./priorities.mjs";
 import { prepareConversation } from "./guidance.mjs";
 import { avatar, displayDate, e, unique } from "./ui.mjs";
 
-function conversation(model, row, meeting, questions) {
-  const { plan, staff } = row;
-  const brief = prepareConversation({ plan, staff, meeting, ...model.library, today: model.today, actorId: model.actorId });
-  const focus = plan.areas.find(a => a.id === meeting.areaId);
-  const agreements = unique([...brief.agreements, ...row.open.filter(c =>
-    !meeting.areaId || c.areaId === meeting.areaId).map(c => c.action)]);
-  return `<div class="sd-line"><div class="sd-person">${avatar(staff)}
-    <div><h2 id="sd-live-title">${e(staff.name)}</h2><small>${e(focus?.name || "General development")} · ${displayDate(meeting.date)}</small></div></div>
-    <button type="button" class="quiet" data-mode="back">Back to preparation</button></div>
-    <ol class="sd-live-questions">${questions.map(q => `<li>${e(q)}</li>`).join("")}</ol>
-    <div class="sd-agreements"><small>${agreements.length ? "Previous agreements" : "First step"}</small>
-      ${agreements.slice(0, 2).map(a => `<p>${e(a)}</p>`).join("") || "<p>Agree together on one step to try.</p>"}
-      ${agreements.length > 2 ? `<details><summary>${agreements.length - 2} more</summary>${agreements.slice(2).map(a =>
-        `<p>${e(a)}</p>`).join("")}</details>` : ""}</div>`;
+function identity(row, meeting) {
+  const focus = row.plan.areas.find(a => a.id === meeting.areaId);
+  return `<div class="sd-person">${avatar(row.staff)}
+    <div><strong>${e(row.staff.name)}</strong><small>${e(focus?.name || "General development")} · ${displayDate(meeting.date)}</small></div></div>`;
 }
 
-// Reuse the same form and notes field throughout. Changing mode never writes a draft.
-export function bindConversation(editor, model, launch) {
+function conversation(model, row, meeting) {
+  const { plan, staff } = row;
+  const brief = prepareConversation({ plan, staff, meeting, ...model.library, today: model.today, actorId: model.actorId });
+  const agreements = unique([...brief.agreements, ...row.open.filter(c =>
+    !meeting.areaId || c.areaId === meeting.areaId).map(c => c.action)]);
+  return `<div class="sd-line sd-live-header"><div id="sd-live-title">${identity(row, meeting)}</div>
+    <button type="button" class="quiet" data-action="pauseConversation">Pause</button></div>
+    <div aria-live="polite" aria-atomic="true">
+      <div class="sd-line sd-progress-line"><span data-question-count></span><span data-progress aria-hidden="true"></span></div>
+      <h2 class="sd-live-question"></h2>
+    </div>
+    <div class="sd-line sd-stepper">
+      <button type="button" class="quiet" data-step="-1"><span aria-hidden="true">‹</span> Previous</button>
+      <button type="button" class="quiet" data-step="1">Next question <span aria-hidden="true">›</span></button>
+    </div>
+    ${agreements.length ? `<details class="sd-agreements"><summary>Previous agreements</summary>
+      ${agreements.map(a => `<p>${e(a)}</p>`).join("")}</details>` : ""}`;
+}
+
+function displayQuestion(live, questions, direction = 0) {
+  const position = Number(live.dataset.position || 0) + direction;
+  const index = Math.max(0, Math.min(position, questions.length - 1));
+  live.dataset.position = String(index);
+  live.querySelector("[data-question-count]").textContent = `Question ${index + 1} of ${questions.length}`;
+  live.querySelector("[data-progress]").innerHTML = questions.map((_, i) =>
+    `<i${i <= index ? ' class="reached"' : ""}></i>`).join("");
+  live.querySelector(".sd-live-question").textContent = questions[index];
+  const previous = live.querySelector('[data-step="-1"]');
+  const next = live.querySelector('[data-step="1"]');
+  previous.disabled = index === 0;
+  next.disabled = index === questions.length - 1;
+  if (direction) {
+    const target = direction < 0 ? previous : next;
+    if (target.disabled) (target === next ? previous : next).focus({ preventScroll: true });
+    live.querySelector("[data-question-count]").scrollIntoView({ block: "nearest" });
+  }
+}
+
+function bindBooking(editor) {
   const { el, ref } = editor;
-  function syncDeadline() {
+  function syncDeadline(changed) {
     const target = el.querySelector("[data-step-due]");
     if (!target) return;
     const f = target.closest("form").elements;
+    const book = el.querySelector("[data-book-next]");
+    if (changed === book) {
+      editor.customNext = true;
+      f.nextDate.value = book.checked ? book.dataset.previous || "" : "";
+    }
     const next = f.nextDate.value;
+    if (next) book.dataset.previous = next;
+    else if (!changed) delete book.dataset.previous;
+    if (!changed || (changed === f.nextDate && !f.nextDate.validity.badInput)) book.checked = Boolean(next);
     const steps = f.theirStep.value.trim() || f.myStep.value.trim();
-    target.hidden = f.stepDue.disabled = Boolean(next || !steps);
+    el.querySelector("[data-next-slot]").hidden = !book.checked;
+    target.hidden = f.stepDue.disabled = Boolean(book.checked || !steps);
     const finish = el.querySelector("[name=finish]");
     const hint = el.querySelector("[data-booking]");
-    if (!next) {
+    const existing = editor.row.scheduled.find(m => m.id !== ref && m.date === next && sameFocus(m, { areaId: f.areaId.value }));
+    el.querySelector("[data-book-label]").textContent = existing ? "Use existing booking" : "Book the next conversation";
+    el.querySelector("[data-next-time]").textContent = existing?.time || f.time.value;
+    if (!book.checked) {
       finish.textContent = "Complete without booking";
-      hint.textContent = steps ? "Choose a due date for the steps." : "No follow-up will be booked.";
-      return;
+      hint.textContent = editor.row.scheduled.some(m => m.id !== ref) ? "Existing bookings stay unchanged." : "";
+    } else if (!next) {
+      finish.textContent = "Complete & book next meeting";
+      hint.textContent = "Choose a date for the next conversation.";
+    } else {
+      finish.textContent = (existing ? "Complete · next meeting " : "Complete & book next meeting · ") + displayDate(next);
+      hint.textContent = [existing && "Already scheduled.", steps && "Steps are due on this date."].filter(Boolean).join(" ");
     }
-    const date = displayDate(next);
-    const existing = editor.row.scheduled.some(m => m.id !== ref && m.date === next && sameFocus(m, { areaId: f.areaId.value }));
-    finish.textContent = existing ? "Complete · next meeting " + date : "Complete & book next meeting · " + date;
-    hint.textContent = (existing ? "Already scheduled. " : "") +
-      (steps ? "Steps are due on this date. " : "") + "Clear the date to skip booking.";
+    hint.hidden = !hint.textContent;
+    if (changed === book && book.checked && !next) f.nextDate.focus();
   }
   editor.syncDeadline = syncDeadline;
-  const syncChanged = ({ target }) => {
-    if (["theirStep", "myStep", "nextDate", "areaId"].includes(target.name)) syncDeadline();
-  };
-  el.addEventListener("input", syncChanged);
-  el.addEventListener("change", syncChanged);
+  el.addEventListener("input", ({ target }) => {
+    if (target.matches("[data-book-next]") || ["theirStep", "myStep", "nextDate", "areaId", "time"].includes(target.name)) {
+      syncDeadline(target);
+    }
+  });
+  el.addEventListener("submit", event => {
+    if (event.submitter?.name !== "finish" || !el.querySelector("[data-book-next]")?.checked) return;
+    const { date, nextDate } = event.target.elements;
+    if (nextDate.value && nextDate.value > date.value) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const hint = el.querySelector("[data-booking]");
+    hint.hidden = false;
+    hint.textContent = nextDate.value ? "Choose a date after this meeting." : "Choose a date or uncheck the booking option.";
+    nextDate.focus();
+  });
   syncDeadline();
+}
+
+// Reuse the same form, notes and question position across the conversation and its close.
+export function bindConversation(editor, model, launch) {
+  const { el, ref } = editor;
+  bindBooking(editor);
   function toggle(mode) {
     const live = el.querySelector("[data-live-view]");
     if (!live) return;
     const form = live.closest("form");
     const start = mode === "start";
+    const meeting = { ...Object.fromEntries(new FormData(form)), id: ref };
     if (start) {
-      const meeting = { ...Object.fromEntries(new FormData(form)), id: ref };
-      live.innerHTML = conversation(model, editor.row, meeting, readPriorities(el));
+      live.innerHTML = conversation(model, editor.row, meeting);
+      displayQuestion(live, readPriorities(el));
     }
     el.classList.remove("sd-closing");
     el.classList.toggle("sd-in-session", start);
     el.setAttribute("aria-labelledby", start ? "sd-live-title" : "sd-editor-title");
     live.hidden = !start;
-    el.querySelector("[data-mode=finish]").hidden = !start;
+    el.querySelector("[data-live-actions]").hidden = !start;
     if (start) {
       el.scrollTop = 0;
-      form.elements.notes.focus({ preventScroll: true });
+      live.querySelector('[data-step="1"]:not(:disabled), [data-step="-1"]:not(:disabled)')?.focus({ preventScroll: true });
     } else if (mode === "finish") {
       const outcome = el.querySelector("[data-outcome]");
       outcome.open = true;
-      if (!form.elements.date.value || form.elements.date.value > model.today) {
+      if (!meeting.date || meeting.date > model.today) {
         el.querySelector("[data-booking-settings]").open = true;
         el.querySelector("[data-error]").textContent = "This booking is in the future. Check the date before completing the meeting.";
         form.elements.date.focus();
         return;
       }
       el.classList.add("sd-closing");
-      el.querySelector("#sd-editor-title").textContent = "Finish conversation";
+      el.setAttribute("aria-labelledby", "sd-agreement-title");
+      el.querySelector("[data-close-person]").innerHTML = identity(editor.row, meeting);
       el.scrollTop = 0;
-      form.elements.discovery.focus({ preventScroll: true });
+      el.querySelector(".sd-close-heading button").focus({ preventScroll: true });
     } else {
       el.querySelector("[data-outcome]").open = false;
       el.querySelector("[data-conversation]").open = true;
@@ -89,14 +149,18 @@ export function bindConversation(editor, model, launch) {
     }
   }
   el.addEventListener("click", event => {
-    const control = event.target.closest("[data-mode]");
-    if (control && !control.form.inert) toggle(control.dataset.mode);
+    const control = event.target.closest("[data-mode], [data-step]");
+    if (!control || control.form.inert) return;
+    if (control.dataset.step) displayQuestion(el.querySelector("[data-live-view]"), readPriorities(el), Number(control.dataset.step));
+    else toggle(control.dataset.mode);
   });
   el.addEventListener("cancel", event => {
     if (!el.matches(".sd-in-session, .sd-closing")) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    toggle("back");
+    if (el.querySelector("form").inert) return;
+    if (el.classList.contains("sd-closing")) toggle("start");
+    else el.querySelector("[data-action=pauseConversation]").click();
   });
   if (launch) toggle("start");
 }

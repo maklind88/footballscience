@@ -1,0 +1,73 @@
+import { calendarFile } from "./meeting.mjs";
+import { savedConversation } from "./recap.mjs";
+import { button } from "./ui.mjs";
+
+export function download(url, name) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.referrerPolicy = "no-referrer";
+  link.click();
+}
+
+export function exportBooking(win, editor) {
+  const meeting = editor.row.plan.meetings.find(m => m.id === editor.ref);
+  const url = URL.createObjectURL(new Blob([calendarFile(meeting)], { type: "text/calendar" }));
+  download(url, "development-meeting.ics");
+  win.setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+export const home = () => ({ page: "overview", person: "", filters: {}, paused: null, meetingId: "" });
+
+export function selectDay(root, filters, ref, paint) {
+  if (!ref) {
+    const toggle = root.querySelector('[data-action="toggleDay"]');
+    filters.dayOpen = !filters.dayOpen;
+    toggle.setAttribute("aria-expanded", String(filters.dayOpen));
+    root.querySelector("#sd-items").dataset.expanded = String(filters.dayOpen);
+    return;
+  }
+  Object.assign(filters, { dayKey: ref, dayOpen: false });
+  paint();
+  const card = root.querySelector("#sd-selection");
+  card?.focus({ preventScroll: true });
+  const top = card?.getBoundingClientRect().top;
+  const viewport = root.closest(".platform-content")?.getBoundingClientRect();
+  if (top < (viewport?.top || 0) || top > root.ownerDocument.defaultView.innerHeight / 2) {
+    card.scrollIntoView({ block: "start" });
+  }
+}
+
+// Keep the editor and draft only in the currently mounted workspace.
+export function pause(root, state, editor, paint) {
+  editor.el.close();
+  editor.el.remove();
+  Object.assign(state, home(), { paused: editor });
+  paint();
+  root.querySelector('[data-action="resumeConversation"]').focus();
+}
+
+export function resume(root, state) {
+  const editor = state.paused;
+  state.paused = null;
+  root.querySelector(".sd-paused")?.remove();
+  root.append(editor.el);
+  editor.el.showModal();
+  editor.el.querySelector("[data-step]:not(:disabled)")?.focus({ preventScroll: true });
+  return editor;
+}
+
+export function showCompletion(root, state, before, after, command, paint) {
+  const meeting = savedConversation(before, after, state.person, command);
+  state.meetingId = meeting?.id || "";
+  paint();
+  if (state.page === "recap") {
+    root.querySelector(".sd-content").focus({ preventScroll: true });
+    root.scrollIntoView({ block: "start" });
+  } else {
+    const notice = root.querySelector(".sd-message");
+    notice.innerHTML = "Meeting completed. " + (meeting ?
+      button("reflection", "Leadership reflection", meeting.id, "quiet", state.person) : "");
+    notice.scrollIntoView({ block: "nearest" });
+  }
+}

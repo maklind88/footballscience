@@ -29,8 +29,8 @@
   align-content: center;
   align-items: center;
   column-gap: 10px;
-  min-width: min(138px, 100%);
-  max-width: min(210px, 100%);
+  min-width: min(148px, 100%);
+  max-width: min(230px, 100%);
   min-height: 44px;
   padding: 0 14px 0 7px;
   border: 1px solid transparent;
@@ -44,9 +44,9 @@
   cursor: pointer;
 }
 .presentation-slide-mini {
-  --mini-muted: color-mix(in srgb, var(--mini-ink) 45%, var(--mini-bg));
+  --mini-width: 64;
   grid-row: 1 / -1;
-  width: 50px;
+  width: calc(var(--mini-width) * 1px);
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: 4px;
@@ -54,15 +54,9 @@
   outline: 1px solid #a4bfce38;
   outline-offset: -1px;
   position: relative;
+  contain: strict;
+  pointer-events: none;
 }
-.presentation-slide-mini::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 2px;
-  background: var(--mini-accent);
-}
-.presentation-slide-mini svg { display: block; width: 100%; height: 100%; }
 .presentation-slide-tabs button > * { pointer-events: none; }
 .presentation-slide-tabs span, .presentation-slide-results span {
   color: #91a7b5;
@@ -145,7 +139,7 @@
 @media (max-width: 620px) {
   .presentation-mode-shell:not(.is-presenting) .presentation-footer-nav { padding: 4px; gap: 4px; }
   .presentation-slide-tabs button { min-width: min(116px, 100%); padding-inline: 5px; column-gap: 7px; }
-  .presentation-slide-tabs .presentation-slide-mini { width: 38px; }
+  .presentation-slide-tabs .presentation-slide-mini { --mini-width: 48; }
   .presentation-slide-tabs strong { font-size: 11px; }
   .presentation-slide-tabs + .presentation-footer-pager { gap: 1px; padding-left: 3px; }
   .presentation-slide-tabs + .presentation-footer-pager .presentation-progress { flex-direction: column; min-width: 48px; gap: 3px; padding-inline: 3px; font-size: 11px; }
@@ -156,7 +150,7 @@
 }
 
 .presentation-slide-finder {
-  width: min(380px, 100vw - 24px);
+  width: min(440px, 100vw - 24px);
   max-height: calc(100dvh - min(12dvh, 90px) - 12px);
   gap: 12px;
   margin: min(12dvh, 90px) auto auto;
@@ -206,20 +200,24 @@
 .presentation-slide-results {
   display: grid;
   gap: 3px;
-  max-height: 390px;
+  max-height: 417px;
   overflow-y: auto;
   scrollbar-width: thin;
   overscroll-behavior: contain;
 }
 .presentation-slide-results button {
   display: grid;
-  grid-template-columns: 24px 50px minmax(0, 1fr);
-  gap: 9px;
+  grid-template-columns: 24px auto minmax(0, 1fr);
+  gap: 12px;
   align-items: center;
   padding: 8px;
   min-height: 50px;
   text-align: left;
 }
-.presentation-slide-results .presentation-slide-mini { grid-row: auto; }
+.presentation-slide-results .presentation-slide-mini { --mini-width: 112; grid-row: auto; }
+@media (max-width: 420px) {
+  .presentation-slide-results .presentation-slide-mini { --mini-width: 80; }
+  .presentation-slide-results button { gap: 7px; }
+}
 .presentation-slide-results strong { font: 600 13px/1.4 system-ui; overflow-wrap: anywhere; }
 .presentation-slide-finder p { text-align: center; color: #b6c6d1; }

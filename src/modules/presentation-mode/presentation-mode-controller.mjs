@@ -1,6 +1,7 @@
 import { getLineupBoardFormation } from './presentation-lineup-formations.mjs';
 import { openPresentationDatePicker } from "./presentation-date-picker.mjs";
 import { navigateEditingTools } from "./presentation-toolbar-navigation.mjs";
+import { createSlideThumbnails } from "./presentation-slide-thumbnails.mjs";
 import { openSlideFinder, retainSlideNavigation, restoreSlideNavigation, revealActiveSlide, updateSlideTabTitle } from "./presentation-slide-navigator.mjs";
 import { createThemePanel } from "./presentation-theme-panel.mjs";
 import { createPresentationMediaImport } from "./presentation-media-import.mjs";
@@ -1075,10 +1076,18 @@ export function createPresentationModeController(dependencies = {}) {
     },
   });
   let renderedModel = null;
+  const thumbnails = createSlideThumbnails({
+    win,
+    renderSlide: model => renderer.renderActiveSlide(model),
+    refreshSlide: (slide, deck) => applySlideStyle(deck, {
+      ...slide, infoSlide: deck.infoSlides.find(info => info.id === slide.id) || slide.infoSlide,
+    }, slide.style),
+  });
   const playbackSession = createPresentationSession({
     win, documentRef, getScope: dependencies.getDraftScope, read: buildModel, render,
     renderSlide: model => renderer.renderActiveSlide(model),
     motion: motionPlayback, go: goToSlide, start: startFullscreen, saveBuildUp,
+    onEditStep: step => thumbnails.changed(null, step),
   });
 
   function saveBuildUp(id, previous, data) {
@@ -1419,6 +1428,7 @@ export function createPresentationModeController(dependencies = {}) {
         meetingType
       )
     );
+    if (dateValue === state.dateValue && meetingType === state.meetingType) thumbnails.changed(nextDeck);
   }
 
   function clampTextBoxPosition(x, y, width = 30, height = 12) {
@@ -2135,6 +2145,7 @@ export function createPresentationModeController(dependencies = {}) {
     motionPlayback.mount(currentRoot, model);
     playbackSession.mount(currentRoot, model);
     restoreSlideNavigation(currentRoot, retainedNavigation);
+    thumbnails.mount(currentRoot, model);
     slideFinder?.refresh();
   }
 
@@ -2439,6 +2450,7 @@ export function createPresentationModeController(dependencies = {}) {
     state.shapeDrawTool = null;
     state.contextMenu = null;
     state.isOpen = false;
+    thumbnails.reset();
     renderedModel = null;
     state.dragSlideModel = null;
     pendingDragRender = false;
@@ -4077,6 +4089,7 @@ export function createPresentationModeController(dependencies = {}) {
       footer.outerHTML = renderer.renderFooter(nextModel);
       renderedModel = nextModel;
       playbackSession.syncOrder(nextModel);
+      thumbnails.mount(root, nextModel);
       const nav = root.querySelector(".presentation-slide-tabs");
       if (nav) nav.scrollLeft = scrollLeft;
       const focusIndex = nextModel.slides.findIndex((slide) => slide.id === focusedId);
@@ -5078,7 +5091,7 @@ export function createPresentationModeController(dependencies = {}) {
       });
     }
     if (event.target.closest("[data-slide-jump]")) {
-      slideFinder = openSlideFinder(root, () => { slideFinder = null; });
+      slideFinder = openSlideFinder(root, () => { slideFinder = null; }, thumbnails);
       return;
     }
     const gotoButton = event.target.closest("[data-presentation-goto]");
@@ -5453,6 +5466,7 @@ export function createPresentationModeController(dependencies = {}) {
 
   function recordPresentationTextDraft(element) {
     const recorded = textEditing.record(element);
+    thumbnails.changed();
     syncHistoryControls();
     return recorded;
   }

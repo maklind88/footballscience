@@ -6,7 +6,7 @@ import { openSessionCheck, sessionCheck, skipVideo } from "./presentation-sessio
 const last = buildUpLabels.length - 1;
 const defaults = { pitch: "#174940", paths: true, names: true };
 
-export function createPresentationSession({ win, documentRef, getScope, read, render, renderSlide, motion, go, start, saveBuildUp }) {
+export function createPresentationSession({ win, documentRef, getScope, read, render, renderSlide, motion, go, start, saveBuildUp, onEditStep }) {
   const notes = createCoachNotes({ win, getScope });
   let display;
   let model, root, review, detach;
@@ -134,6 +134,7 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
     if (!tactical() || !Number.isInteger(index) || index < 0 || index > last) return false;
     const from = step;
     model.buildStep = step = index;
+    if (!model.presenting) onEditStep?.(step);
     updateBuildUp(root, { step, from, presenting: model.presenting, data: slide().infoSlide.buildUp });
     sync();
     return true;

@@ -1,20 +1,15 @@
-import { renderLayoutPreview } from "./presentation-layout-gallery.mjs";
-
 const icon = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
 const grid = icon('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>');
 
 function renderTab(slide, index, active, escape) {
-  const layout = slide.systemKind || slide.infoSlide?.layout || slide.type;
   const title = slide.systemKind ? slide.label : slide.infoSlide?.title?.trim() || slide.label;
-  const style = slide.style || {};
-  const colors = `--mini-bg:${style.backgroundColor};--mini-ink:${style.textColor};--mini-accent:${style.accentColor}`;
   const hint = slide.readOnly ? `${title} is generated from player profiles` : `Drag to reorder ${title}`;
   return `<button type="button" class="${active ? "is-active" : ""}" ${active ? 'aria-current="page"' : 'tabindex="-1"'}
     data-presentation-goto="${index}" data-presentation-slide-tab data-presentation-slide-index="${index}"
     data-slide-key="${escape(slide.id)}" data-slide-title="${escape(title)}"
     data-presentation-slide-read-only="${Boolean(slide.readOnly)}" draggable="${!slide.readOnly}"
     aria-label="${escape(`Go to ${slide.label}`)}" title="${escape(hint)}">
-    <i class="presentation-slide-mini" style="${escape(colors)}">${renderLayoutPreview(layout, true)}</i>
+    <i class="presentation-slide-mini" aria-hidden="true" inert style="--mini-bg:${escape(slide.style?.backgroundColor || "#27333b")}"></i>
     <span>${String(index + 1).padStart(2, "0")}</span>
     <strong>${escape(slide.label)}</strong>
   </button>`;
@@ -88,7 +83,7 @@ export function restoreSlideNavigation(root, previous) {
 
 // Build the list on demand from the current strip, including after an async refresh.
 // Only the live slide button owns navigation, permissions and saving the previous edit.
-export function openSlideFinder(root, onClose) {
+export function openSlideFinder(root, onClose, thumbnails) {
   const doc = root.ownerDocument;
   const dialog = doc.createElement("dialog");
   dialog.className = "presentation-slide-finder";
@@ -125,10 +120,13 @@ export function openSlideFinder(root, onClose) {
       if (tab.hasAttribute("aria-current")) row.setAttribute("aria-current", "page");
       const label = doc.createElement("strong");
       label.textContent = tab.dataset.slideTitle;
-      row.append(tab.querySelector("span").cloneNode(true), tab.querySelector("i").cloneNode(true), label);
+      const tile = tab.querySelector(".presentation-slide-mini").cloneNode(false);
+      delete tile.dataset.ready;
+      row.append(tab.querySelector("span").cloneNode(true), tile, label);
       return row;
     });
     list.replaceChildren(...rows);
+    thumbnails?.observeList(list);
     filter();
     list.scrollTop = top;
     if (focusedKey) {
@@ -137,6 +135,7 @@ export function openSlideFinder(root, onClose) {
   }
 
   function close() {
+    thumbnails?.observeList(null);
     dialog.close();
     dialog.remove();
     onClose();

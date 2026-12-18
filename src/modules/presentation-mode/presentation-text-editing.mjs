@@ -3,7 +3,7 @@ import { renderPresentationRecovery, renderPresentationTextStatus } from "./pres
 // Presentation owns this tab-local recovery format. Keep legacy scoped drafts readable.
 export const presentationTextDraftStorageKey = "football-presentation-text-drafts-v1";
 
-function textValue(element) {
+export function textValue(element) {
   const value = typeof element?.value === "string" ? element.value : element?.innerText ?? element?.textContent ?? "";
   return String(value).replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ");
 }

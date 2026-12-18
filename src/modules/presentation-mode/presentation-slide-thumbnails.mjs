@@ -1,0 +1,258 @@
+import { displayFragment } from "./presentation-display-fragment.mjs";
+import { fitAudienceTactics } from "./presentation-display-tactics.mjs";
+import { fitPresentationText, sizePresentationStage } from "./presentation-stage-layout.mjs";
+import { textValue } from "./presentation-text-editing.mjs";
+
+// Constructed sheets cannot contain @import. Flatten the already-loaded, same-origin
+// rules once per source sheet and share that copy across slides and redraws.
+const copies = new WeakMap();
+function rules(sheet) {
+  return Array.from(sheet.cssRules, rule =>
+    rule.type === CSSRule.IMPORT_RULE ? rules(rule.styleSheet) : rule.cssText
+  ).join("\n");
+}
+
+function sharedSheet(link) {
+  const sheet = link.sheet;
+  if (!sheet || !CSSStyleSheet.prototype.replaceSync) return null;
+  if (!copies.has(sheet)) {
+    const copy = new CSSStyleSheet({ baseURL: sheet.href });
+    copy.replaceSync(rules(sheet));
+    copies.set(sheet, copy);
+  }
+  return copies.get(sheet);
+}
+
+function stylesFor(doc, type) {
+  const sheets = ["styles.css", "presentation-mode.css", "platform-team-logo.css"];
+  if (type === "block") sheets.push("session-planner-overrides.css", "session-planner-tacticalboard.css");
+  if (type === "set-piece") sheets.push("set-pieces-room.css", "set-pieces-board.css", "presentation-mode-set-pieces.css");
+  if (type === "leaderboard") sheets.push("presentation-mode-leaderboard.css");
+  if (type === "birthday") sheets.push("presentation-birthday-slide.css");
+  return [...doc.querySelectorAll('link[rel="stylesheet"][href]')].filter(link => {
+    const url = new URL(link.href);
+    return url.origin === doc.location.origin && sheets.includes(url.pathname.split("/").pop());
+  });
+}
+
+// Decode a single local frame, never attach a player, and release the decoder
+// when the tile leaves the viewport. No network fetch or saved poster.
+function stillFrame(video, doc, frames) {
+  const canvas = doc.createElement("canvas");
+  canvas.className = video.className;
+  canvas.width = 320;
+  canvas.height = 180;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.fillStyle = "#14232f";
+  ctx.fillRect(0, 0, 320, 180);
+  ctx.fillStyle = "#fff";
+  ctx.font = "56px system-ui";
+  ctx.fillText("▶", 134, 108);
+  video.replaceWith(canvas);
+  const src = video.getAttribute("src");
+  if (!src?.startsWith("blob:")) return;
+  const cached = frames.get(src);
+  if (cached) {
+    canvas.width = cached.width;
+    canvas.height = cached.height;
+    ctx.putImageData(cached, 0, 0);
+    return;
+  }
+  const source = doc.createElement("video");
+  const release = () => {
+    if (!source.hasAttribute("src")) return;
+    source.onloadeddata = source.onseeked = source.onerror = null;
+    doc.defaultView.clearTimeout(timeout);
+    source.removeAttribute("src");
+    source.load();
+  };
+  source.muted = true;
+  source.playsInline = true;
+  const timeout = doc.defaultView.setTimeout(release, 8000);
+  // Some clips have no frame at time zero, even when loadeddata has fired.
+  source.onloadeddata = () => {
+    source.currentTime = source.duration > 0 ? Math.min(0.05, source.duration / 2) : 0.05;
+  };
+  source.onseeked = () => {
+    try {
+      if (!source.videoWidth || !source.videoHeight) return;
+      const scale = Math.min(320 / source.videoWidth, 180 / source.videoHeight);
+      canvas.width = Math.max(1, Math.round(source.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(source.videoHeight * scale));
+      ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+      if (frames.size >= 12) frames.delete(frames.keys().next().value);
+      frames.set(src, ctx.getImageData(0, 0, canvas.width, canvas.height));
+    } finally { release(); }
+  };
+  source.onerror = release;
+  source.src = src;
+  return release;
+}
+
+function createTile(tile, type, frames) {
+  const doc = tile.ownerDocument;
+  const host = doc.createElement("div");
+  // Keep SVG references, form controls and selectors out of the editor.
+  const tree = host.attachShadow({ mode: "closed" });
+  const shell = doc.createElement("div");
+  shell.className = "presentation-mode-shell is-presenting";
+  shell.style.cssText = "width:1280px;height:720px;transform-origin:0 0;visibility:hidden;text-align:left;letter-spacing:normal;text-transform:none;font:normal 400 16px/normal " + doc.defaultView.getComputedStyle(doc.body).fontFamily;
+  const stage = doc.createElement("div");
+  stage.className = "presentation-stage";
+  shell.append(stage);
+  const reset = doc.createElement("style");
+  reset.textContent = ".presentation-mode-shell.is-presenting .presentation-slide {max-height:none!important} * {animation:none!important;transition:none!important}";
+  let pending = 0;
+  let disposers = [];
+  function fit() {
+    if (pending || !host.isConnected) return;
+    // Measure at presentation size before scaling the whole finished slide.
+    shell.style.transform = "none";
+    sizePresentationStage(stage, true);
+    fitPresentationText(stage);
+    fitAudienceTactics(stage);
+    shell.style.transform = "scale(calc(var(--mini-width) / 1280))";
+    shell.style.visibility = "visible";
+    tile.dataset.ready = "true";
+  }
+  const styles = stylesFor(doc, type);
+  try {
+    const shared = styles.map(sharedSheet);
+    if (shared.some(sheet => !sheet)) throw new Error("Stylesheets still loading");
+    tree.adoptedStyleSheets = shared;
+  } catch {
+    // Older browsers and sheets still loading can use regular stylesheet links.
+    for (const sheet of styles) {
+      const link = doc.createElement("link");
+      link.rel = "stylesheet";
+      link.href = sheet.href;
+      pending++;
+      link.onload = link.onerror = () => { pending--; fit(); };
+      tree.append(link);
+    }
+  }
+  tree.append(reset, shell);
+  tile.replaceChildren(host);
+  function clearMedia() {
+    disposers.forEach(dispose => dispose?.());
+    disposers = [];
+  }
+  return {
+    paint(html) {
+      const fragment = displayFragment(doc, html);
+      clearMedia();
+      disposers = [...fragment.querySelectorAll("video")].map(video => stillFrame(video, doc, frames));
+      stage.replaceChildren(fragment);
+      fit();
+    },
+    remove() {
+      clearMedia();
+      host.remove();
+      delete tile.dataset.ready;
+    },
+  };
+}
+
+// A title, a note or an object may be intentionally empty or still in progress.
+// Read it into a preview-only copy, including drafts restored after a redraw.
+function withDrafts(root, slide) {
+  const copy = { ...slide, textOverrides: { ...slide.textOverrides }, infoSlide: { ...slide.infoSlide } };
+  for (const field of root.querySelectorAll("[data-presentation-stage] [data-presentation-text-field]")) {
+    if (field.dataset.presentationSlideId !== slide.id) continue;
+    if (field.dataset.presentationInfoField) copy.infoSlide[field.dataset.presentationInfoField] = textValue(field);
+    else copy.textOverrides[field.dataset.presentationTextField] = textValue(field);
+  }
+  return copy;
+}
+
+export function createSlideThumbnails({ win, renderSlide, refreshSlide }) {
+  let root, model, strip, finder, timer, editedDeck;
+  const visible = new Map();
+  const indices = new Map();
+  const markup = new Map();
+  const frames = new Map();
+
+  function paint(tile, view) {
+    const index = indices.get(tile.parentElement.dataset.slideKey);
+    if (index == null) return;
+    if (!markup.has(index)) {
+      const active = index === model.slideIndex;
+      const slide = active && editedDeck ? refreshSlide(model.slides[index], editedDeck) : model.slides[index];
+      const html = renderSlide({
+        ...model, slides: [active ? withDrafts(root, slide) : slide], slideIndex: 0, buildStep: active ? model.buildStep : 0,
+        presenting: true, presenter: false, dualDisplay: false, activeTextTarget: null, activeShapeTarget: null,
+      });
+      markup.set(index, html);
+    }
+    view.paint(markup.get(index));
+  }
+
+  function observe(container) {
+    if (!container || !win?.IntersectionObserver) return;
+    const mounted = new Set();
+    function unmount(tile) {
+      visible.get(tile)?.remove();
+      visible.delete(tile);
+      mounted.delete(tile);
+    }
+    const observer = new win.IntersectionObserver(entries => {
+      if (!container.isConnected) return;
+      for (const { target: tile, isIntersecting } of entries) {
+        if (!container.contains(tile)) continue;
+        if (!isIntersecting) { unmount(tile); continue; }
+        if (mounted.has(tile)) continue;
+        const slide = model?.slides[indices.get(tile.parentElement.dataset.slideKey)];
+        if (!slide) continue;
+        const view = createTile(tile, slide.systemKind || slide.type, frames);
+        mounted.add(tile);
+        visible.set(tile, view);
+        paint(tile, view);
+      }
+    }, { root: container, rootMargin: "60px" });
+    container.querySelectorAll(".presentation-slide-mini").forEach(tile => observer.observe(tile));
+    return () => { observer.disconnect(); mounted.forEach(unmount); };
+  }
+
+  function observeList(list) {
+    finder?.();
+    finder = observe(list);
+  }
+
+  function reset(next) {
+    if (!next || next.dateValue !== model?.dateValue || next.meetingType !== model?.meetingType) frames.clear();
+    strip?.();
+    strip = null;
+    observeList(null);
+    if (timer) win.clearTimeout(timer);
+    timer = null;
+    root = model = editedDeck = null;
+    markup.clear();
+    indices.clear();
+  }
+
+  function mount(element, current) {
+    reset(current);
+    if (current.presenting || !win?.IntersectionObserver) return;
+    root = element;
+    model = current;
+    model.slides.forEach((slide, i) => indices.set(slide.id, i));
+    strip = observe(root.querySelector(".presentation-slide-tabs"));
+  }
+
+  function changed(deck, step) {
+    if (!model) return;
+    const index = model.slideIndex;
+    if (step != null) model = { ...model, buildStep: step };
+    if (deck) editedDeck = deck;
+    markup.delete(index);
+    if (timer) win.clearTimeout(timer);
+    timer = win.setTimeout(() => {
+      timer = null;
+      for (const [tile, view] of visible) {
+        if (indices.get(tile.parentElement.dataset.slideKey) === index) paint(tile, view);
+      }
+    }, 140);
+  }
+
+  return { mount, observeList, changed, reset };
+}

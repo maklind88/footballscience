@@ -70,6 +70,18 @@ test("the Companion capability check retries 401 only once and does not retry 40
   }
 });
 
+test("a previous Companion cannot trigger a full-file fallback for a selection", async () => {
+  const { win, calls } = companion();
+  Object.assign(win, { URL, document: { createElement: () => ({ canPlayType: () => "probably" }) } });
+  const videoRef = await createLocalVideoReference(new File(["avc1"], "match.mp4", { type: "video/mp4" }), win);
+  try {
+    await assert.rejects(trackLocalObjects({ win, prompts, motionOnly: true, videoRef }), /Update FS Companion/);
+    assert.equal(calls.some(([path]) => path.startsWith("/jobs/")), false);
+  } finally {
+    revokeLocalVideoReference(videoRef, win);
+  }
+});
+
 test("multiple windows reuse only the exact file, retry expired references and reject changed bytes", async () => {
   const { win } = companion();
   Object.assign(win,{URL,document:{createElement:()=>({canPlayType:()=>"probably"})}});

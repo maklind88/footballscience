@@ -2,7 +2,8 @@ import { normalizeObjectTrack } from "../domain/tracking.model.js";
 import { getLocalVideoFile } from "./localVideoBridgeService.js";
 import { localVideoBridgeBaseUrl, openLocalBridgeSession } from "./localPlaybackTranscodeService.js";
 import { fetchTrackingJobStatus } from "./trackingJobStatusService.js";
-import { BODY_MOTION_CAPABILITY, validBodyMotionFrames } from "./bodyMotionContract.mjs";
+import { BODY_MOTION_CAPABILITY, MOTION_FRAMES, validBodyMotionFrames } from "./bodyMotionContract.mjs";
+import { motionFrames } from "./motionFrames.js";
 import {
   fetchTrackingCandidateStageEvidence,
   registeredTrackingCandidates,
@@ -177,6 +178,7 @@ export async function inspectLocalTrackingProvider(win = window) {
       available,
       batchAvailable: available && (payload.capabilities || []).includes("track-objects"),
       bodyMotionAvailable: available && (payload.capabilities || []).includes(BODY_MOTION_CAPABILITY),
+      motionFramesAvailable: available && (payload.capabilities || []).includes(MOTION_FRAMES),
       id: String(provider.engineName || ""),
       name: String(provider.displayName || provider.engineName || "Football Science SAM 2.1 Object Tracker"),
       version: String(provider.engineVersion || ""),
@@ -383,7 +385,8 @@ function normalizedLocalTrack(artifact = {}, prompt = {}, result = {}, options =
       localArtifactId: result.artifactId,
       localArtifactExpiresAt: result.expiresAt,
       localSourceArtifactId: result.sourceArtifactId || requestedSourceId,
-      localSourceSha256: result.sourceSha256 || "",
+      localSourceSha256: options.motionOnly ? "" : result.sourceSha256 || "",
+      ...(options.motionOnly ? { windowSha256:result.sourceSha256 } : {}),
       providerProcessingMs: Math.max(0, Number(result.processingMs) || 0),
       providerRuntimeMode: String(result.providerRuntime?.mode || ""),
       providerRuntimeDevice: String(result.providerRuntime?.device || ""),
@@ -418,7 +421,7 @@ async function runLocalTrackingJob(options = {}, values = {}) {
   const win = options.win || window;
   const fetcher = win.fetch?.bind(win) || fetch;
   const file = getLocalVideoFile(options.videoRef);
-  const cached = options.reuseOriginal && !options.sourceArtifactId && originals.get(file);
+  const cached = !options.motionOnly && options.reuseOriginal && !options.sourceArtifactId && originals.get(file);
   let requestedSourceId = String(options.sourceArtifactId || cached?.id || "").trim();
   if (!file && !requestedSourceId) throw new Error("Reconnect the original local video before tracking objects.");
   const baseUrl = localVideoBridgeBaseUrl(win);
@@ -426,11 +429,20 @@ async function runLocalTrackingJob(options = {}, values = {}) {
   if (!(capabilityPayload.capabilities || []).includes(values.capability)) {
     throw new Error("No approved local tracking provider is installed. Use manual keyframes or install the tracking engine.");
   }
+  let windowData;
+  if (options.motionOnly) {
+    if (!file || requestedSourceId || !capabilityPayload.capabilities.includes(MOTION_FRAMES)) {
+      throw new Error("Update FS Companion for selected-frame analysis.");
+    }
+    const targets = values.prompts || [values.prompt];
+    windowData = await motionFrames(file,targets[0],{...options,win});
+    for (const target of targets) target.motionFrames = MOTION_FRAMES;
+  }
   const request = {
     baseUrl,
-    displayName: options.videoRef?.displayName,
+    displayName: windowData ? "selection.frames" : options.videoRef?.displayName,
     fetcher,
-    file,
+    file: windowData?.packet || file,
     ...(values.prompts ? { prompts: values.prompts } : { prompt: values.prompt }),
     sessionToken: session.sessionToken,
     signal: options.signal,
@@ -448,6 +460,9 @@ async function runLocalTrackingJob(options = {}, values = {}) {
   options.onQueued?.(queuedJob);
   try {
     const result = await pollTrackingJob(queued.statusUrl, session.sessionToken, { ...options, win });
+    if (windowData && (result.sourceSha256 !== windowData.sha || result.sourceArtifactId)) {
+      throw new Error("Selected video frames changed. Retry tracking.");
+    }
     const artifactResponse = await fetcher(result.trackingUrl, { signal: options.signal });
     const artifact = await responseJson(artifactResponse);
     if (!artifactResponse.ok) throw new Error(artifact.error || "The local tracking artifact could not be opened.");
@@ -489,7 +504,7 @@ export async function trackLocalBodyReplay(options = {}) {
     || !validBodyMotionFrames(motion.frames, prompt.startMs, prompt.endMs)) {
     throw new Error("Body Motion returned a different video, camera or clip.");
   }
-  // Keep the SAM ground track from this exact pose job. Joints are image coordinates, not pitch coordinates.
+  // Keep the ground track from this exact pose job. Joints are image coordinates, not pitch coordinates.
   const { bodyMotion, ...tracking } = artifact;
   return { frames: bodyMotion.frames, track: normalizedLocalTrack(tracking, prompt, result, options, requestedSourceId) };
 }

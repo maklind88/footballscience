@@ -8,7 +8,10 @@ import { buildLocalVideoHandleIdentity } from "../services/localVideoSessionServ
 import { clipPreviewRange } from "./timeline.clip-preview.controller.js";
 import { containedVideoRect, pairPointerPoint, pairPromptBox, playerPairAt, verifiedPairDistance } from "./timeline.player-pair.geometry.js";
 import { drawPlayerPair } from "./timeline.player-pair.view.js";
-import { loadPairCalibration, estimatedPairDistance, pairDistanceLabel } from "../services/playerPairCalibrationService.js";
+import { loadPairCalibration, estimatedPairDistance, pairDistanceLabel, mayHavePitchProfile } from "../services/playerPairCalibrationService.js";
+import { calibrationHash } from "../services/motionFrames.js";
+
+const trackHash = target => target?.metadata?.windowSha256 || target?.metadata?.localSourceSha256;
 
 export function playerPairContext(state, clipId, range, context = {}) {
   const reference = activeMediaReference(state);
@@ -122,9 +125,23 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     retry.setAttribute("aria-label", retryLabel);
   }
 
+  async function calibrationFor(source, targets) {
+    const metadata = targets[0]?.metadata;
+    const calibration = getState().presentation?.spatial?.calibration;
+    const candidate = calibration?.status === "verified" && calibration.videoId === targets[0]?.videoId
+      && calibration.metadata?.angleId === metadata?.angleId && calibration.frames?.some(frame =>
+        frame.validToMs >= targets[0].startMs && frame.validFromMs <= targets[0].endMs);
+    if (metadata?.windowSha256 && !metadata.localSourceSha256 &&
+      (candidate || mayHavePitchProfile(source.file, source.sourceRange))) {
+      const sha = await calibrationHash(source.file, win);
+      if (sha) for (const target of targets) target.metadata.localSourceSha256 = sha;
+    }
+    return loadCalibration(metadata?.localSourceSha256, win);
+  }
+
   async function prepareCalibration(result, current) {
     let value = null;
-    try { value = await loadCalibration(result[0]?.metadata?.localSourceSha256, win); } catch { /* Tracking remains usable without metres. */ }
+    try { value = await calibrationFor(activeContext, result); } catch { /* Tracking remains usable without metres. */ }
     if (!disposed && enabled && current === epoch && sameContext(context())) { calibration = value; paint(); }
   }
 
@@ -141,7 +158,7 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     (body ? bodyCache : cache)?.remove?.(activeContext);
     if (!activeContext || video.readyState < 2) { status("Reconnect the original video"); paint(); return; }
     if (getRange().endMs - getRange().startMs > BODY_MOTION_MAX_MS
-      || (body && activeContext.sourceRange.end - activeContext.sourceRange.start > BODY_MOTION_MAX_MS)) {
+      || activeContext.sourceRange.end - activeContext.sourceRange.start > BODY_MOTION_MAX_MS) {
       status("Maximum clip length: 30 s"); paint(); return;
     }
     const current = epoch;
@@ -156,6 +173,9 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
       status(provider.status === "offline" ? "Open FS Companion, then retry"
         : body ? "Body Motion is not installed in FS Companion" : "Tracking engine unavailable");
       paint(); return;
+    }
+    if (provider.motionFramesAvailable === false) {
+      status("Update FS Companion for selected-frame analysis."); paint(); return;
     }
     if (video.currentTime * 1000 >= activeContext.sourceRange.end - 160) video.currentTime = activeContext.sourceRange.start / 1000;
     setSelecting(true); status(selectionLabel()); paint();
@@ -174,10 +194,7 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     onBusy?.(true);
     const state = getState(), range = getRange();
     const sourcePromptAtMs = video.currentTime * 1000;
-    // A real sample after the visible end brackets the final frames; no extrapolation.
-    const sourceDuration = Number.isFinite(video.duration) ? video.duration * 1000 : activeContext.reference.durationMs || activeContext.sourceRange.end;
-    const sourceEndMs = body ? activeContext.sourceRange.end
-      : Math.max(activeContext.sourceRange.end, Math.min(sourceDuration, activeContext.sourceRange.end + 320));
+    const sourceEndMs = activeContext.sourceRange.end;
     const prompts = boxes.map((box, index) => ({
       id: `pair-${win.crypto.randomUUID()}`, entityType: "player", playerLabel: `Player ${index + 1}`,
       startMs: range.startMs, endMs: matchTimeFromActiveVideoMs(state, sourceEndMs), promptAtMs,
@@ -187,10 +204,10 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     status(body ? "Analyzing player" : "Tracking 0%"); paint();
     try {
       const request = { clipId, videoId: state.video?.id, videoRef: activeContext.reference, win, signal: controller.signal,
-        reuseOriginal: true,
+        motionOnly: true,
         onProgress(progress) {
           if (disposed || current !== epoch) return;
-          const stage = body ? (progress.stage === "body motion" ? "Reading joints" : "Analyzing player") : "Tracking";
+          const stage = progress.stage === "frames" ? "Reading selection" : body ? (progress.stage === "body motion" ? "Reading joints" : "Analyzing player") : "Tracking";
           status(`${stage} ${Math.round(progress.ratio * 100)}%`);
         },
       };
@@ -200,7 +217,7 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
         const target = result?.track;
         if (!target || target.clipId !== clipId || target.videoId !== state.video?.id
           || target.metadata?.angleId !== (activeContext.angle?.id || "")
-          || !/^[a-f0-9]{64}$/.test(target.metadata?.localSourceSha256 || "")) {
+          || !/^[a-f0-9]{64}$/.test(trackHash(target) || "")) {
           throw new Error("Body Motion returned a different video or camera");
         }
         if (!result.frames?.length) throw new Error("No reliable joints. Select a clearer player.");
@@ -216,10 +233,10 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
         if (replayAfterSelection) showReplay(activeContext, null, motion);
         return;
       }
-      const sourceSha256 = result?.[0]?.metadata?.localSourceSha256;
+      const sourceSha256 = trackHash(result?.[0]);
       if (!Array.isArray(result) || result.length !== 2 || !/^[a-f0-9]{64}$/.test(sourceSha256 || "")
         || result.some(item => item.clipId !== clipId || item.videoId !== state.video?.id
-          || item.metadata?.localSourceSha256 !== sourceSha256
+          || trackHash(item) !== sourceSha256
           || item.metadata?.angleId !== (activeContext.angle?.id || ""))) {
         throw new Error("Tracking returned a different video or camera");
       }
@@ -288,14 +305,13 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     video.pause();
     const range = getRange();
     const at = matchTimeFromActiveVideoMs(getState(), video.currentTime * 1000);
-    const track = single ? single.track : pair[0];
     const isCurrent = () => {
       const now = !disposed && context();
       return now?.key === source.key && now?.file === source.file;
     };
     pitchDialog = openPitchReplay(dialog.ownerDocument, {
       range, at, isCurrent, file:source.file, sourceRange:source.sourceRange, single:!!single,
-      profile:loadCalibration(track.metadata.localSourceSha256, win),
+      profile:calibrationFor(source, single ? [single.track] : pair),
       frame: (ms, profile, plane) => (single ? bodyReplayFrame : pairReplayFrame)(
         getState(), single || pair, profile, source.angle?.id || "", video, ms, plane),
       onClose: seconds => { if (isCurrent()) video.currentTime = seconds; },

@@ -42,6 +42,7 @@ export function openPitchReplay(doc, source) {
   rotate.value = angle*180/Math.PI;
   const calibrate = panel.querySelector('[data-action="calibrate"]');
   let registration, currentVideo, calibrationDialog;
+  let checkingProfile = true;
   const observed = [];
   const frame = (ms,plane) => source.frame(ms,profile,plane);
   play.disabled = time.disabled = true;
@@ -50,7 +51,7 @@ export function openPitchReplay(doc, source) {
     time.value = ms;
     panel.querySelector("time").textContent = formatVideoTime(ms-startMs);
     currentVideo = video;
-    calibrate.disabled = !video;
+    calibrate.disabled = !video || checkingProfile;
     const plane = video && registration?.(video);
     const data = video && frame(ms,plane);
     if (crop) drawReplayCrop(crop,video,data);
@@ -61,6 +62,7 @@ export function openPitchReplay(doc, source) {
       observed.length = 0;
       panel.querySelector("small").textContent = source.single ? "Body Motion" : "Two-player tracking";
       status.textContent = !video ? "Seeking..." : data?.point ? "Pitch calibration unavailable here" : "No reliable calibrated positions here";
+      if (video && checkingProfile) status.textContent = "Checking pitch calibration...";
       if (video && registration) status.textContent = !plane ? "Landmarks lost · Recalibrate" : "No reliable player inside the calibrated area";
       scene?.draw([],[],{angle,elevation,zoom,distance:false});
       return;
@@ -141,9 +143,15 @@ export function openPitchReplay(doc, source) {
   const observer = new win.ResizeObserver(() => player?.update());
   observer.observe(host);
   panel.onclose = () => { calibrationDialog?.close(); player?.dispose(); observer.disconnect(); scene?.dispose(); panel.remove(); };
-  Promise.all([import("./pitchScene.js"), Promise.resolve(source.profile).catch(() => null)]).then(([module, calibration]) => {
-    if (!panel.open) return;
+  // A full-file fingerprint can take longer than loading the selected video.
+  Promise.resolve(source.profile).catch(() => null).then(calibration => {
+    if (!panel.open || !source.isCurrent()) return;
+    checkingProfile = false;
     profile = calibration;
+    player?.update();
+  });
+  import("./pitchScene.js").then(module => {
+    if (!panel.open) return;
     createScene = module.createPitchScene;
     player = createReplayVideo(panel, source, {
       draw(ms,video) {

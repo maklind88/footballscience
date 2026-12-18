@@ -1,5 +1,9 @@
 const SEATTLE_SOURCE = "58f51dda5c540feaa75bf09004149eee3e95e1eda04b083998289e19e2b30be6";
 const PROFILE_URL = new URL("../calibration/seattle-177515-192515.json", import.meta.url);
+// A cheap exclusion only. Loading the profile still requires the exact SHA-256.
+export function mayHavePitchProfile(file,range) {
+  return file.size===2153665046 && range.start<=192515 && range.end>=177515;
+}
 let pendingProfile = null;
 
 export function validPairCalibration(profile, sourceSha256) {

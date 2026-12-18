@@ -196,13 +196,14 @@ test("mixed camera or source results never enter the reusable cache", async () =
   }
 });
 
-test("real trailing observations cover the last visible frames without editing the saved range", async () => {
+test("pair tracking uses selected frames only, without post-roll or changing the saved range", async () => {
   let request;
   const h = await harness({ track: async args => { request = args; return results(args.prompts[0].angleId); } });
   h.video.duration = 60;
   await h.select();
-  expect(request.prompts[0].endMs).toBe(15320);
-  expect(request.prompts[0].sourceEndMs).toBe(15320);
+  expect(request.motionOnly).toBe(true);
+  expect(request.prompts[0].endMs).toBe(15000);
+  expect(request.prompts[0].sourceEndMs).toBe(15000);
   expect(h.range).toEqual({ startMs: 0, endMs: 15000 });
   h.close();
 });

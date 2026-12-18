@@ -68,6 +68,9 @@ test("Medical operations renderer owns operations tabs, private system, and coac
           rtpLibraryProfileId: "hamstring-strain",
           rtpLibraryProfileName: "Hamstring Strain",
           rtpLibraryEvidenceLevel: "Moderate to high",
+          rtpProgramLoadText: ["Speed"],
+          rtpProgramRiskFactors: ["Fatigue"],
+          rtpProgramWarningPoints: ["Stop if sore"],
           rtpProgramGateCriteria: ["pain-free maximal isometric contraction"],
           rtpProgramExercises: ["Nordic hamstring progression | phase: full | demand: max velocity"],
           rtpProgramNextSteps: ["linear sprint exposure"],
@@ -164,12 +167,14 @@ test("Medical operations renderer owns operations tabs, private system, and coac
   expect(privateMarkup).toContain("Mak Player");
   expect(privateMarkup).not.toContain("Clear Player");
   const casesMarkup = renderer.renderPrivateSystem(summary, "cases", "2026-05-31");
-  expect(casesMarkup).toContain("Structured return-to-play");
-  expect(casesMarkup).toContain("plans linked to RTP Library");
-  expect(casesMarkup).toContain("Next actions");
-  expect(casesMarkup).toContain("Clinical review queue");
-  expect(casesMarkup).toContain("Blocked by hold rule");
-  expect(casesMarkup).toContain("Hold progression");
+  expect(casesMarkup).toContain("Active Cases");
+  expect(casesMarkup).toContain("Clearance &amp; return to play");
+  expect(casesMarkup).toContain("Next step");
+  expect(casesMarkup).not.toContain("medical-rtp-action-queue");
+  expect(casesMarkup).not.toContain("medical-rtp-action-metrics");
+  expect(casesMarkup).toContain("Review hold");
+  expect(casesMarkup).toContain('data-medical-rtp-focus="review-date"');
+  expect(casesMarkup).toContain("Set review date");
   expect(casesMarkup).toContain('data-medical-rtp-focus="hold"');
   expect(casesMarkup).toContain('data-medical-rtp-focus-group="holdRules"');
   expect(casesMarkup).toContain('data-medical-rtp-focus-index="0"');
@@ -180,13 +185,20 @@ test("Medical operations renderer owns operations tabs, private system, and coac
   expect(casesMarkup).toContain("Tracker");
   expect(casesMarkup).toContain("1/3 passed");
   expect(casesMarkup).toContain("Hold: pain with walking after 48 hours");
-  expect(casesMarkup).toContain("Open Medical Plan");
+  expect(casesMarkup).toContain("Medical plan for Mak Player");
   expect(casesMarkup).not.toContain("RTP Starter Queue");
   expect(casesMarkup).not.toContain("medical-rtp-case-linker");
   expect(casesMarkup).toContain("Load focus");
   expect(casesMarkup).toContain("Risk watch");
   expect(casesMarkup).toContain("Warning point");
-  expect(casesMarkup.indexOf("medical-ops-cases-table")).toBeLessThan(casesMarkup.indexOf("Structured return-to-play"));
+  const cases = casesMarkup.split('<article class="medical-case-item"').slice(1);
+  expect(cases).toHaveLength(2);
+  expect(cases[0]).toContain("Moderate to high");
+  expect(cases[0]).toContain('data-medical-open-program-detail="plan-1"');
+  expect(cases[0]).toContain("Hold: pain with walking after 48 hours");
+  expect(cases[1]).not.toContain("Hold:");
+  expect(cases[1]).toContain('data-medical-edit-injury-plan="plan-2"');
+  expect(cases[1]).toContain('data-medical-open-program-detail="plan-2"');
   const emptyCasesMarkup = renderer.renderPrivateSystem({ ...summary, activeCases: [] }, "cases", "2026-05-31");
   expect(emptyCasesMarkup).toContain("No active clinical cases today.");
   expect(emptyCasesMarkup).not.toContain("medical-rtp-case-workspace");
@@ -395,6 +407,44 @@ test("Medical RTP action queue prioritizes hold, ready review, and exposure deci
     planId: "plan-hold",
     action: "Hold progression",
     tone: "high",
+  });
+});
+
+test("Cases preserve every plan in clinical order, including multiple injuries for the same player", () => {
+  const renderer = createMedicalOperationsRenderer({
+    formatMedicalDateLabel: value => value,
+    getMedicalRtpPhaseOption: () => ({ label: "Medical restriction" }),
+    medicalClearanceRoles: [{ key: "physio", label: "Physio" }],
+    medicalLoadGateOptions: [{ key: "load", label: "Load" }],
+    medicalGateOptions: [{ key: "fail", label: "Fail" }],
+  });
+  const activeCases = Array.from({ length: 8 }, (_, index) => ({
+    player: { id: "same-player", name: "Test <Player>" },
+    plan: {
+      id: "injury-" + index, injuryType: "Case " + index, participation: 0,
+      startDate: "2026-09-05", endDate: "2027-01-04", reviewDate: "2026-12-17",
+      clearance: { physio: true }, gates: { load: "fail" },
+      rtpProgramNextSteps: ["Step <" + index + ">"],
+      rtpProgramTracker: { nextSteps: [index === 7 ? "hold" : "not-started"] },
+    },
+    severity: { label: "Major" }, daysRemaining: 18, elapsedDays: 105,
+    review: { key: "overdue", severity: 3, label: "Review overdue" },
+    clearance: { signOffCount: 1, gatePassCount: 0, gateFailCount: 1 },
+  }));
+  const markup = renderer.renderCases({ activeCases, clinicalDate: "2026-12-18" });
+  expect(markup).toContain("As of 2026-12-18");
+  const rows = markup.split('<article class="medical-case-item"').slice(1);
+  expect(rows).toHaveLength(activeCases.length);
+  rows.forEach((row, index) => {
+    expect(row).toContain('data-medical-edit-injury-plan="injury-' + index + '"');
+    expect(row).toContain('data-medical-open-program-detail="injury-' + index + '"');
+    expect(row).toContain("Test &lt;Player&gt;");
+    expect(row).toContain("Step &lt;" + index + "&gt;");
+    expect(row).toContain("Review overdue");
+    expect(row).toContain("5 Sept 2026 &ndash; 4 Jan 2027");
+    expect(row).toContain("1 failed");
+    expect(row).toContain("Signed");
+    expect(row).toContain('data-medical-rtp-focus="' + (index === 7 ? "hold" : "review") + '"');
   });
 });
 

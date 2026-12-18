@@ -17,6 +17,10 @@ const defaultEscapeHtml = (value) =>
 export function createMedicalOperationsRenderer({
   escapeHtml = defaultEscapeHtml,
   formatMedicalDateLabel,
+  renderMedicalPlayerAvatar,
+  normalizeMedicalClearance,
+  normalizeMedicalLoadGates,
+  medicalGateOptions,
   getMedicalCoachHandoverItems,
   getMedicalDailyStats,
   getMedicalMonthAverageStats = () => ({ averageParticipation: null }),
@@ -113,6 +117,11 @@ ${renderTabs(parent, primary, "medical-ops-tabs-top")}
 
   const rtpProgramRenderer = createMedicalRtpProgramRenderer({
     escapeHtml,
+    formatMedicalDateLabel,
+    renderMedicalPlayerAvatar,
+    normalizeMedicalClearance,
+    normalizeMedicalLoadGates,
+    medicalGateOptions,
     getMedicalRtpPhaseOption,
     medicalClearanceRoles,
     medicalLoadGateOptions,
@@ -305,41 +314,7 @@ ${signals.length
 `;
   };
 
-  const renderCases = (summary) => `
-<div class="medical-rtp-case-layout">
-<div class="medical-ops-table medical-ops-cases-table">
-<div class="medical-ops-table-head" aria-hidden="true">
-<span>Player</span>
-<span>Case</span>
-<span>Window</span>
-<span>RTP / Recommendation</span>
-<span>Clearance</span>
-</div>
-${summary.activeCases.length
-  ? summary.activeCases
-      .map(
-        ({ player, plan, severity, daysRemaining, elapsedDays, review, clearance }) => `
-<div class="medical-case-item">
-<button type="button" data-medical-select-player="${escapeHtml(player.id)}" class="medical-ops-table-row medical-ops-tone-${escapeHtml(severity.tone)}">
-<span data-label="Player">${escapeHtml(player.name)}<small>${escapeHtml(player.position || "Position")}</small></span>
-<strong data-label="Case">${escapeHtml(plan.injuryType)}<small>${escapeHtml([plan.bodyArea, severity.label].filter(Boolean).join(" / "))}</small></strong>
-<span data-label="Plan dates">${escapeHtml(formatMedicalDateLabel(plan.startDate))} - ${escapeHtml(formatMedicalDateLabel(plan.endDate))}<small>${elapsedDays} done / ${daysRemaining} left</small></span>
-<strong data-label="RTP / Recommendation">${escapeHtml(getMedicalRtpPhaseOption(plan.rtpPhase).label)}<small>${plan.participation}% recommended</small></strong>
-<span data-label="Clearance / Review">${clearance.signOffCount}/${medicalClearanceRoles.length} sign-off<small>${clearance.gatePassCount}/${medicalLoadGateOptions.length} gates / ${escapeHtml(review.label)}</small></span>
-</button>
-<div class="medical-case-actions">
-<button type="button" data-medical-edit-injury-plan="${escapeHtml(plan.id)}" aria-label="Medical plan for ${escapeHtml(player.name)}">Medical plan</button>
-<button type="button" data-medical-open-program-detail="${escapeHtml(plan.id)}" aria-label="Rehab for ${escapeHtml(player.name)}">Rehab</button>
-</div>
-</div>
-`
-      )
-      .join("")
-  : `<div class="medical-empty-inline">No active clinical cases today.</div>`}
-</div>
-${rtpProgramRenderer.renderRtpCaseProgramCards(summary)}
-</div>
-`;
+  const renderCases = rtpProgramRenderer.renderRtpCaseProgramCards;
 
   const renderRtpLibrary = () => rtpLibraryRenderer.renderRtpLibrary();
 
@@ -504,7 +479,7 @@ ${renderOpsStat("Coach notes", String(items.length), "approved", items.length ? 
   };
 
   const renderPrivateSystem = (summary, activeTab, selectedDate) => {
-    const title = { signals: "Inbox", cases: "Active Cases", history: "History" }[activeTab];
+    const title = { signals: "Inbox", history: "History" }[activeTab];
     const body =
       activeTab === "signals"
         ? '<div data-medical-wellness-team="inbox" hidden></div><h3 class="medical-signal-title">Squad review</h3>' + renderSignals(summary)

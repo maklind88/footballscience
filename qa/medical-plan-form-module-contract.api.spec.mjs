@@ -122,6 +122,13 @@ test("Medical plan form renderer keeps injury plan and clearance form contracts"
   expect(focusedForm).toContain("data-medical-rtp-focus-row");
   expect(focusedForm).toContain("medical-rtp-tracker-row medical-rtp-tracker-high is-rtp-focus");
 
+  const dateFocus = { focusMedicalRtpPlan: true, rtpFocusPlanId: "plan1", rtpFocusKey: "review-date" };
+  const dateForm = renderer.renderInjuryPlanForm(player, true, dateFocus);
+  expect(dateForm).toMatch(/<input name="reviewDate"[^>]*data-medical-rtp-focus-target/);
+  expect(dateForm).not.toContain("RTP Focus");
+  expect(renderer.renderInjuryPlanForm(player, true, { ...dateFocus, rtpFocusPlanId: "other" }))
+    .not.toContain("data-medical-rtp-focus-target");
+
   const checklist = renderer.renderClearanceChecklist(player, true);
   expect(checklist).toContain('id="medicalClearanceForm"');
   expect(checklist).toContain('name="clearance.medical" checked');

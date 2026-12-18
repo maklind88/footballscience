@@ -1,3 +1,5 @@
+@import url("./medical-cases.css");
+
 #medicalTeamWorkspace .medical-submenu {
   display: inline-flex;
   justify-self: start;
@@ -149,9 +151,6 @@
 #medicalTeamWorkspace .medical-inbox-count { margin-left: .35rem; }
 #medicalTeamWorkspace .medical-modal-body.medical-modal-single { grid-template-columns: minmax(0,1fr); }
 #medicalTeamWorkspace .medical-workflow-action { margin-bottom: .65rem; }
-#medicalTeamWorkspace .medical-case-actions { justify-content: flex-end; padding: .4rem .8rem; }
-#medicalTeamWorkspace .medical-case-item { border-bottom: 1px solid var(--medical-line); }
-#medicalTeamWorkspace .medical-case-item .medical-ops-table-row { width: 100%; }
 #medicalTeamWorkspace .medical-progress-filter { display: inline-flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
 #medicalTeamWorkspace .medical-report-coverage { flex-wrap: wrap; }
 #medicalTeamWorkspace .medical-report-coverage [data-medical-remaining] { margin-left: auto; }
@@ -166,6 +165,5 @@
   #medicalTeamWorkspace .medical-submenu button { padding: .45rem; font-size: .75rem; min-height: 2.75rem; }
   #medicalTeamWorkspace .medical-progress-filter { justify-content: space-between; min-height: 2.75rem; }
   #medicalTeamWorkspace .medical-wellness-team { padding: .7rem; grid-template-columns: minmax(0,1fr); gap: .5rem; }
-  #medicalTeamWorkspace .medical-case-actions button { flex: 1; min-height: 2.75rem; }
   #medicalTeamWorkspace .medical-rehab-program-header { flex-wrap: wrap; }
 }

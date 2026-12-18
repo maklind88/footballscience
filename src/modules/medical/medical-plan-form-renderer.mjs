@@ -324,7 +324,8 @@ ${renderProgramField({
     const isEditing = Boolean(draft.planId);
     const hasRtpLibraryStarter = Boolean(draft.rtpLibraryProfileId);
     const trackerSummary = getMedicalRtpTrackerSummary(draft);
-    const shouldOpenRtpProgram = hasRtpLibraryStarter || isRtpFocusForDraft(draft, options);
+    const focusReviewDate = options.rtpFocusKey === "review-date" && isRtpFocusForDraft(draft, options);
+    const shouldOpenRtpProgram = hasRtpLibraryStarter || (!focusReviewDate && isRtpFocusForDraft(draft, options));
     return `
 <article class="medical-modal-main-card medical-injury-plan-card">
 <div class="medical-card-headline">
@@ -385,7 +386,7 @@ ${renderMedicalParticipationOptions(draft.participation)}
 </label>
 <label>
 <span>Review date</span>
-<input name="reviewDate" type="date" value="${escapeHtml(draft.reviewDate)}" ${canEdit ? "" : "disabled"} />
+<input name="reviewDate" type="date" value="${escapeHtml(draft.reviewDate)}" ${focusReviewDate ? "data-medical-rtp-focus-target" : ""} ${canEdit ? "" : "disabled"} />
 </label>
 <label>
 <span>Treatment note</span>
@@ -428,7 +429,7 @@ ${hasRtpLibraryStarter ? `
 <p>${escapeHtml(draft.rtpLibrarySummary)}</p>
 </section>
 ` : ""}
-${renderRtpProgramFocus(draft, trackerSummary, options)}
+${focusReviewDate ? "" : renderRtpProgramFocus(draft, trackerSummary, options)}
 ${renderRtpProgramTracker(draft, canEdit, options)}
 ${renderRtpProgramBuilder(draft, canEdit)}
 </div>

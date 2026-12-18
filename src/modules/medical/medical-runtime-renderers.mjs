@@ -236,6 +236,10 @@ export function createMedicalRuntimeRenderers(deps = {}) {
   const medicalOperationsRenderer = createMedicalOperationsRenderer({
     escapeHtml,
     formatMedicalDateLabel,
+    renderMedicalPlayerAvatar,
+    normalizeMedicalClearance,
+    normalizeMedicalLoadGates,
+    medicalGateOptions,
     getMedicalCoachHandoverItems,
     getMedicalDailyStats,
     getMedicalMonthAverageStats,

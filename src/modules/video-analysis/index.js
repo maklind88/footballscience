@@ -1,7 +1,5 @@
-import { renderClipFilters } from "./components/ClipFilters.js";
 import { openVideoMotion } from "./timeline/videoMotion.js";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
-import { renderClipList } from "./components/ClipList.js";
 import { renderVideoLibrary, renderLibraryDayLink } from "./components/VideoLibrary.js";
 import { preserveVideoLibrarySearch, revealVideoLibrarySearch } from "./controllers/videoLibrarySearchOverlay.js";
 import { preserveClipLibrarySearchOverlay, revealClipLibrarySearchOverlay } from "./controllers/clipLibrarySearchOverlay.js";
@@ -40,7 +38,6 @@ import { createThumbnailController } from "./controllers/thumbnailController.js"
 import { createClipIntelligenceController } from "./controllers/clipIntelligenceController.js";
 import { normalizeClipInstance } from "./domain/clipInstance.model.js";
 import { videoAnalysisOutcomes } from "./constants/outcomes.js";
-import { normalizeTimelineWorkspace } from "./domain/timelineWorkspace.model.js";
 import { createCodingTemplateRepository } from "./repositories/codingTemplateRepository.js";
 import { createTagPanelCatalogController } from "./controllers/tagPanelCatalogController.js";
 import { tagPanelId } from "./services/tagPanelCatalogService.js";
@@ -2395,12 +2392,6 @@ function activeMiniGamePrincipleIds(state = {}) {
   ]);
 }
 
-function toggleMiniGamePrincipleDraftId(state = {}, id = "") {
-  const ids = toggledMiniGamePrincipleIds(state, id);
-  if (!ids) return state;
-  return patchMiniGamePrincipleDraftState(state, ids);
-}
-
 function toggledMiniGamePrincipleIds(state = {}, id = "") {
   const principleId = String(id || "").trim();
   if (!isPickerMiniGamePrincipleId(principleId)) return null;
@@ -3549,10 +3540,6 @@ function findClipsForSameMomentLabelAction(state = {}, playheadMs = 0) {
     toleranceMs: 750,
     sameMomentToleranceMs: sameMomentTagWindowMs,
   });
-}
-
-function replaceClipsInState(current = {}, nextClips = []) {
-  return nextClips.reduce((nextState, clip) => replaceClipInState(nextState, clip), current);
 }
 
 function clipMomentKey(clip = {}) {

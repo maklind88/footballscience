@@ -57,7 +57,6 @@ export function detectInstallAppEnvironment(win = globalThis) {
   const isMac = /Mac/i.test(platform) && !isIos;
   const isAndroid = /Android/i.test(userAgent);
   const isEdge = /Edg\//i.test(userAgent);
-  const isCriOs = /CriOS/i.test(userAgent);
   const isChrome = /Chrome|Chromium|CriOS/i.test(userAgent) && !/OPR|Opera/i.test(userAgent);
   const isFirefox = /Firefox|FxiOS/i.test(userAgent);
   const isSafari = /Safari/i.test(userAgent) && !/Chrome|Chromium|CriOS|Edg|OPR|Opera|Firefox|FxiOS/i.test(userAgent);

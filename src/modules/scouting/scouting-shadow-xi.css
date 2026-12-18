@@ -43,8 +43,6 @@
 }
 
 #scoutingWorkspace .scouting-shadow-layout .scouting-shadow-summary-stats {
-  display: flex;
-  gap: 0;
   flex: 0 0 auto;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

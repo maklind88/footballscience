@@ -1,11 +1,49 @@
 import { expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
+import { createStaffSync } from "../src/modules/video-analysis/timeline/timeline.staff-sync.js";
+import { overlappingStaffTags } from "../src/modules/video-analysis/components/StaffMoment.js";
 
 const require = createRequire(import.meta.url);
 const { handleVideoAnalysisRequest } = require("../api/_lib/video-analysis-database.js");
 const sharing = require("../api/_lib/video-analysis-clip-sharing.js");
 const matchId = "11111111-1111-4111-8111-111111111111";
 const videoId = "22222222-2222-4222-8222-222222222222";
+
+test("overlap excludes the next moment, other pitches, private tags and observations", () => {
+  const source = { id:"source", videoId, matchId, startMs:500, endMs:1000, ownerId:"me", metadata:{ trainingExercise:{ id:"one" } } };
+  const clips = [source, ...[{ startMs:999 }, { startMs:1000 }, { endMs:500 }, { videoId:"other" },
+    { visibility:"private" }, { matchId:"other" }, { metadata:{ trainingExercise:{ id:"two" } } },
+    { metadata:{ ...source.metadata, clipKind:"observation" } }].map((patch,i) => ({ ...source, ownerId:"other", id:"t"+i, ...patch }))];
+  const state = { match:{id:matchId}, video:{id:videoId}, staff:{viewerId:"me"}, clips };
+  expect(overlappingStaffTags(state, source).map(c=>c.id)).toEqual(["t0"]);
+});
+
+test("staff sync compares setup separately beyond 1000 clips and coalesces rapid checks", async () => {
+  const timers = new Map();
+  const win = Object.assign(new EventTarget(), { document:new EventTarget(),
+    clearTimeout: key => timers.delete(key), setTimeout(fn,ms) { timers.set(fn, ms); return fn; } });
+  let revision = 12, reads = 0, reloads = 0;
+  const sync = createStaffSync({win, active:()=>true, refresh:async()=>{ reloads++; },
+    list:async ({offset}) => {
+      reads++;
+      return {viewerId:"me", pageSize:offset ? 1 : 1000, versions:offset ? ["f"] : ["a","b","c","d","e","training:"+revision]};
+    }});
+  sync.watch({videoId,matchId}, ["a","training:12","b","c","d","e","f"], "me");
+  sync.checkNow();
+  sync.checkNow();
+  expect([...timers.values()]).toEqual([0]);
+  await [...timers.keys()][0]();
+  expect([reads,reloads]).toEqual([2,0]);
+  expect([...timers.values()]).toEqual([4000]);
+  revision++;
+  win.dispatchEvent(new Event("online"));
+  expect([...timers.values()]).toEqual([0]);
+  await [...timers.keys()][0]();
+  expect([reads,reloads]).toEqual([4,1]);
+  sync.stop();
+  win.dispatchEvent(new Event("online"));
+  expect(timers.size).toBe(0);
+});
 
 test("staff can review team and player clips without permission to mutate the original", () => {
   const owner = { id: "coach-a", firstName: "Coach", lastName: "A" };

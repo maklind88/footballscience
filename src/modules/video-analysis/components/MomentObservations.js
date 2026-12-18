@@ -1,6 +1,7 @@
 import { escapeHtml as html } from "./renderHelpers.js";
 import { sessionDialog } from "./TrainingPlan.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
+import { bindStaffMoment } from "./StaffMoment.js";
 import { getClipPrimaryLabel } from "../timeline/timeline.selectors.js";
 import { ownerLabel, staffTimelineClips } from "../timeline/timeline.staff.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
@@ -47,6 +48,7 @@ export function handleObservations(target, run, reload) {
   const dialog = sessionDialog(target.ownerDocument, "Observations",
     `<strong>${html(getClipPrimaryLabel(original, "all"))} · ${formatVideoTime(startMs)} - ${formatVideoTime(endMs)}</strong>
      <div class="fs-observations" aria-live="polite">${entries(state, id)}</div>
+     <div class="fs-staff-moment"></div>
      <label>Outcome<select name="outcome">${videoAnalysisOutcomes.map(o =>
        `<option ${o === "Neutral" ? "selected" : ""}>${o}</option>`).join("")}</select></label>
      <label>${visibility === "private" ? "Private note" : "Note for staff"}<textarea name="note" required maxlength="4000" rows="3"></textarea></label>`,
@@ -66,12 +68,14 @@ export function handleObservations(target, run, reload) {
       });
       if (run.store.getState().video?.id === videoId) await reload();
     });
+  const updateMoment = bindStaffMoment(dialog.querySelector(".fs-staff-moment"), state, id);
   let previous = state.clips;
   const unsubscribe = run.store.subscribe(next => {
     if (next.video?.id !== videoId || next.staff?.viewerId !== state.staff?.viewerId) dialog.close();
     else if (previous !== next.clips) {
       previous = next.clips;
       dialog.querySelector(".fs-observations").innerHTML = entries(next, id);
+      updateMoment(next);
     }
   });
   dialog.addEventListener("close", unsubscribe, { once: true });

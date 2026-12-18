@@ -4543,7 +4543,10 @@ export function handleClick(event, context = {}) {
   const run = ensureRuntime(context);
   const target = eventElement(event);
   if (!target?.closest) return false;
-  if (handleStaffPicker(target, run.store)) return true;
+  if (handleStaffPicker(target, run.store)) {
+    if (target.closest("[data-staff-scope]")) run.staffSync.checkNow();
+    return true;
+  }
   if (target.closest("[data-save-history]")) {
     showHistory(target.ownerDocument, run, loadClips, () => undoTimelineAction(context));
     return true;

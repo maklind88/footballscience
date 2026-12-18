@@ -270,6 +270,27 @@ dialog.fs-training-editor fieldset.fs-sub { grid-template-columns: 90px minmax(0
 dialog.fs-training-editor .fs-sub select:user-invalid { border-color: #b21930; }
 .fs-observations article { padding: 10px 0; border-bottom: 1px solid #d9dfe5; }
 .fs-observations p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
+.fs-staff-moment { min-width: 0; }
+.fs-moment-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+dialog.fs-training-editor .fs-moment-heading button[aria-pressed=true] {
+  background:#eaf2fe;
+  border-color:#2766ce;
+  color:#134aa5;
+}
+.fs-moment-list { max-height: min(23dvh, 210px); overflow:auto; margin-top:8px; }
+.fs-moment-list article {
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px 14px;
+  align-items:baseline;
+  border-left:3px solid #05795b;
+  background:#f5f8fb;
+  padding:9px 12px;
+  margin-bottom:4px;
+  overflow-wrap:anywhere;
+}
+.fs-moment-list article span { color:#45566b; font-size:12px; margin-left:auto; font-variant-numeric:tabular-nums; }
+.fs-moment-list p { margin:2px 0; white-space:pre-wrap; flex-basis:100%; }
 
 @media (max-width: 760px) {
   .fs-bib-list { grid-template-columns: 1fr; }

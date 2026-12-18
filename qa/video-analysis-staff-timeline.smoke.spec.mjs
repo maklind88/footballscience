@@ -62,6 +62,26 @@ test("staff filters isolate rows and selection and refresh without changing clip
     && !["saved-searches"].includes(item.action)))).toEqual([]);
 });
 
+test("other staff tags at this time never change the timeline filter or unsaved note", async ({ page }) => {
+  await page.setViewportSize({ width:390, height:760 });
+  await open(page);
+  await page.locator(".video-analysis-clip-block").click();
+  await page.locator('[data-fs-session="observations"]').click();
+  const modal = page.getByRole("dialog", { name:"Observations" });
+  await modal.locator("textarea").fill("My unfinished note");
+  await expect(modal.locator(".fs-moment-list article")).toHaveCount(0);
+  await modal.locator("[data-moment-scope=all]").click();
+  await expect(modal.locator(".fs-moment-list article")).toHaveCount(1);
+  await expect(modal.locator(".fs-moment-list")).toContainText("Sam");
+  await modal.locator("[data-moment-scope=mine]").click();
+  await expect(modal.locator("textarea")).toHaveValue("My unfinished note");
+  expect(await modal.locator("section").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-staff-picker]")).toHaveText("My tags");
+  await expect(page.locator(".video-analysis-clip-block")).toHaveCount(1);
+  expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(r=>r.action === "save-clip"))).toEqual([]);
+});
+
 test("training starts in the current staff member's own view even if it is empty", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 840 });
   await open(page, "coach-c", "training");

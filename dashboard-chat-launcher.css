@@ -265,6 +265,7 @@ html body.has-dashboard-chat-widget.is-booting .dashboard-chat-widget-root {
   touch-action: manipulation !important;
 }
 #platformChatDock .dashboard-chat-launcher:hover {
+  --chat-badge-outline: var(--fs-control-muted);
   background: var(--fs-control-muted) !important;
 }
 #platformChatDock .dashboard-chat-launcher:focus-visible {
@@ -292,6 +293,18 @@ html body.has-dashboard-chat-widget.is-booting .dashboard-chat-widget-root {
   padding: 0 .2rem !important;
   font-size: .625rem !important;
   box-shadow: none !important;
+}
+@media (min-width: 821px) {
+  #platformChatDock .dashboard-chat-header-badge.is-unread {
+    /* Overlap the upper curve, leaving all three dots visible. */
+    top: calc(50% - 1.1875rem) !important;
+    left: 50% !important;
+    right: auto !important;
+    width: max-content !important;
+    /* Nudge a 16px circle 2px right. Wider counts grow from the centerline. */
+    translate: max(0px, 1.125rem - 100%) 0;
+    box-shadow: 0 0 0 1.35px var(--chat-badge-outline, var(--fs-page-bg)) !important;
+  }
 }
 #platformChatDock .dashboard-chat-widget-toast {
   inset: calc(100% + .65rem) 0 auto auto !important;

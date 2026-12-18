@@ -861,6 +861,19 @@ async function expectDockedChatLauncher(page) {
   return launcher;
 }
 
+async function expectChatBadgeInCorner(launcher) {
+  const badge = launcher.locator(".dashboard-chat-header-badge");
+  await expect(badge).toBeInViewport({ ratio: 1 });
+  const bubble = await launcher.locator("svg path").boundingBox();
+  const dots = await launcher.locator("svg g").boundingBox();
+  const count = await badge.boundingBox();
+  expect(count.x).toBeGreaterThanOrEqual(bubble.x + bubble.width / 2 - 0.5);
+  expect(count.x).toBeLessThan(bubble.x + bubble.width);
+  expect(count.y).toBeLessThan(bubble.y);
+  expect(count.y + count.height).toBeGreaterThan(bubble.y);
+  expect(count.y + count.height).toBeLessThan(dots.y);
+}
+
 async function installUnreadTeamChat(page, { count = 1, withMatch = true } = {}) {
   const timestamp = Date.now();
   const chatActions = [];
@@ -942,7 +955,7 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
   const badge = launcher.locator(".dashboard-chat-header-badge");
   await expect(badge).toHaveText("1", { timeout: 8_000 });
   await expect(badge).toBeVisible();
-  await expect(badge).toBeInViewport({ ratio: 1 });
+  await expectChatBadgeInCorner(launcher);
   await expect(launcher).toHaveAccessibleName(/, 1 unread chat message$/);
   const initialBox = await launcher.boundingBox();
   await page.locator("#sidebarToggle").click();
@@ -997,6 +1010,7 @@ test("Chat launcher alone shows 99+ while the bell stays empty", async ({ page }
   await bootApp(page);
   const launcher = await expectDockedChatLauncher(page);
   await expect(launcher.locator(".dashboard-chat-header-badge")).toHaveText("99+");
+  await expectChatBadgeInCorner(launcher);
   const bell = page.locator("#homeNotifications");
   await expect(bell).not.toHaveAttribute("data-unread");
   await expect(bell).toHaveAccessibleName("Notifications");

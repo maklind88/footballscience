@@ -1,4 +1,5 @@
 import { bindFinderReorder, gridStep } from "./presentation-slide-reorder.mjs";
+import { createSlideSelection } from "./presentation-slide-selection.mjs";
 
 const icon = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
 const grip = icon('<path stroke-width="3" d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"/>');
@@ -92,18 +93,20 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
   const dialog = doc.createElement("dialog");
   dialog.className = "presentation-slide-finder";
   dialog.setAttribute("aria-label", "All slides");
-  dialog.innerHTML = `<header>${grid}<h2>All slides</h2><span class="presentation-slide-count"></span>
+  dialog.innerHTML = `<header>${grid}<h2>All slides</h2><span class="presentation-slide-count" aria-live="polite"></span>
     <label class="presentation-slide-search">${icon('<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>')}
       <input type="search" aria-label="Find a slide" placeholder="Slide name or number" autocomplete="off" autofocus>
     </label>
-    <button type="button" aria-label="Close slide list">×</button></header>
+    <button type="button" class="presentation-slide-select" title="Select slides to move together" aria-pressed="false">Select</button>
+    <button type="button" data-close-finder aria-label="Close slide list">×</button></header>
     <div class="presentation-slide-results"></div>
     <p role="status" hidden>No matching slides</p>
     <div role="alert" hidden></div>`;
   const list = dialog.querySelector(".presentation-slide-results");
-  const cancelDrag = bindFinderReorder(list, order, dialog.querySelector("[role=alert]"));
   const search = dialog.querySelector("input");
   const count = dialog.querySelector(".presentation-slide-count");
+  const selection = createSlideSelection(list, dialog.querySelector(".presentation-slide-select"), count);
+  const cancelDrag = bindFinderReorder(list, order, dialog.querySelector("[role=alert]"), selection);
   const empty = dialog.querySelector("p");
   const choices = () => [...list.querySelectorAll("button:not([hidden])")];
   // All cells share the same track width. Scale the actual 1280px slides
@@ -122,7 +125,7 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
       button.hidden = number === null ? !button.dataset.search.includes(text) : number !== i + 1;
     });
     const results = choices();
-    count.textContent = text ? `${results.length} / ${list.childElementCount}` : String(results.length);
+    selection.refresh();
     empty.hidden = results.length > 0;
     list.hidden = !results.length;
     sizing.disconnect();
@@ -183,9 +186,16 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
   }
 
   search.addEventListener("input", filter);
-  dialog.querySelector("header button").addEventListener("click", close);
-  list.addEventListener("click", event => choose(event.target.closest("button")));
-  dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
+  dialog.querySelector("[data-close-finder]").addEventListener("click", close);
+  list.addEventListener("click", event => {
+    const card = event.target.closest("button");
+    if (card && !selection.click(card, event)) choose(card);
+  });
+  function escape(event) {
+    event.preventDefault();
+    if (!selection.clear()) close();
+  }
+  dialog.addEventListener("cancel", escape);
   dialog.addEventListener("click", event => {
     if (event.target !== dialog) return;
     const rect = dialog.getBoundingClientRect();
@@ -193,10 +203,11 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
   });
   dialog.addEventListener("keydown", event => {
     event.stopPropagation();
-    if (event.key === "Escape") { event.preventDefault(); close(); return; }
+    if (event.key === "Escape") return escape(event);
     if (event.target === search && event.key === "Enter") {
       event.preventDefault();
-      choose(choices()[0]);
+      const first = choices()[0];
+      if (first && !selection.click(first, event)) choose(first);
       return;
     }
     if (event.target === search && !["ArrowUp", "ArrowDown"].includes(event.key)) return;

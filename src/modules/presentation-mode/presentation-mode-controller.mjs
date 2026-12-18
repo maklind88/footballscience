@@ -2,6 +2,7 @@ import { getLineupBoardFormation } from './presentation-lineup-formations.mjs';
 import { openPresentationDatePicker } from "./presentation-date-picker.mjs";
 import { navigateEditingTools } from "./presentation-toolbar-navigation.mjs";
 import { createSlideThumbnails } from "./presentation-slide-thumbnails.mjs";
+import { movedSlideOrder } from "./presentation-slide-reorder.mjs";
 import { openSlideFinder, retainSlideNavigation, restoreSlideNavigation, revealActiveSlide, updateSlideTabTitle } from "./presentation-slide-navigator.mjs";
 import { createThemePanel } from "./presentation-theme-panel.mjs";
 import { createPresentationMediaImport } from "./presentation-media-import.mjs";
@@ -4055,7 +4056,7 @@ export function createPresentationModeController(dependencies = {}) {
       state.dragSlideIndex = index;
       return true;
     },
-    finish(targetKey, after) {
+    finish(targetKey, after, keys) {
       const model = state.dragSlideModel;
       try {
         if ((!targetKey && !pendingDragRender) || !model || !state.isOpen || state.presenting) return;
@@ -4073,7 +4074,7 @@ export function createPresentationModeController(dependencies = {}) {
         }
         const target = model.slides.findIndex(slide => slide.id === targetKey);
         if (target < 0) return;
-        if (reorderSlides(state.dragSlideIndex, target + Number(after))) revealActiveSlide(root);
+        if (reorderSlides(state.dragSlideIndex, target + Number(after), keys)) revealActiveSlide(root);
       } catch {
         return "Could not update the slide order. Please try again.";
       } finally {
@@ -4084,38 +4085,20 @@ export function createPresentationModeController(dependencies = {}) {
     redo: redoDeckChange,
   };
 
-  function reorderSlides(fromIndex, insertIndex) {
+  function reorderSlides(fromIndex, insertIndex, selectedKeys) {
     if (state.presenting) {
       return false;
     }
     const model = state.dragSlideModel;
     const slides = model?.slides || [];
-    const from = Number(fromIndex);
-    const insertAt = Number(insertIndex);
-    if (
-      !Number.isInteger(from) ||
-      !Number.isInteger(insertAt) ||
-      from < 0 ||
-      insertAt < 0 ||
-      from >= slides.length ||
-      insertAt > slides.length ||
-      insertAt === from ||
-      insertAt === from + 1
-    ) {
-      return false;
-    }
-    const reorderedSlides = [...slides];
-    const [movedSlide] = reorderedSlides.splice(from, 1);
-    if (movedSlide?.readOnly) {
-      return false;
-    }
-    const to = insertAt > from ? insertAt - 1 : insertAt;
-    reorderedSlides.splice(to, 0, movedSlide);
-    const movable = slides.filter(slide => !slide.readOnly);
-    const reordered = reorderedSlides.filter(slide => !slide.readOnly);
-    if (reordered.every((slide, index) => slide === movable[index])) return false;
-    const activeSlideId = slides[state.slideIndex]?.id || movedSlide?.id;
-    const slideOrder = normalizeSlideOrder(reordered.map(slide => slide.id));
+    const source = slides[fromIndex];
+    if (!source || source.readOnly) return false;
+    const keys = selectedKeys ?? new Set([source.id]);
+    if (!keys.has(source.id)) return false;
+    const reordered = movedSlideOrder(slides, keys, insertIndex);
+    if (!reordered) return false;
+    const activeSlideId = slides[state.slideIndex]?.id || source.id;
+    const slideOrder = normalizeSlideOrder(reordered);
     // Only add a history entry after the saved order has been read back.
     let previousDeck;
     writeDeckForDate(state.dateValue, deck => {
@@ -4131,7 +4114,7 @@ export function createPresentationModeController(dependencies = {}) {
     }
     pushUndoSnapshot(state.dateValue, previousDeck);
     const nextActiveIndex = nextModel.slides.findIndex((slide) => slide.id === activeSlideId);
-    state.slideIndex = nextActiveIndex >= 0 ? nextActiveIndex : Math.min(to, Math.max(0, nextModel.slides.length - 1));
+    state.slideIndex = nextActiveIndex >= 0 ? nextActiveIndex : Math.max(0, slideOrder.indexOf(source.id));
     nextModel.slideIndex = state.slideIndex;
     const footer = root?.querySelector(".presentation-footer-nav");
     if (footer && renderer.renderFooter && nextActiveIndex >= 0 && !pendingDragRender) {

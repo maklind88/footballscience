@@ -435,3 +435,65 @@ test("native mouse drag keeps the insertion marker, scroll position and pinned b
   const readOnly = await dragSlide(page, { from: "Birthday", to: "Slide 3" });
   expect(readOnly.writes).toBe(0);
 });
+
+const selectedFinderKeys = page => page.locator('.presentation-slide-results button[aria-pressed="true"]')
+  .evaluateAll(cards => cards.map(card => card.dataset.slideKey));
+
+test("All slides: reverse-picked slides move in deck order as one saved, undoable change", async ({ page }) => {
+  await openHarness(page, "technical");
+  await page.getByRole("button", { name: "Go to Slide 4", exact: true }).click();
+  await page.locator("[data-slide-jump]").click();
+  const original = await finderKeys(page);
+  const writes = () => page.evaluate(() => window.dragHarness.stats.writes);
+  const before = await writes();
+  const group = ["note-1", "note-3", "note-6"];
+  await finderRow(page, "note-6").click({ modifiers: ["Meta"] });
+  await finderRow(page, "note-3").click({ modifiers: ["ControlOrMeta"] });
+  await finderRow(page, "note-1").click({ modifiers: ["ControlOrMeta"] });
+  expect(await selectedFinderKeys(page)).toEqual(group);
+  await dragInFinder(page, "note-3", "note-9", "after");
+  expect(await writes()).toBe(before);
+  await page.mouse.up();
+  const moved = original.filter(key => !group.includes(key));
+  moved.splice(moved.indexOf("note-9") + 1, 0, ...group);
+  expect(await finderKeys(page)).toEqual(moved);
+  expect(await selectedFinderKeys(page)).toEqual(group);
+  expect(await writes()).toBe(before + 1);
+  await expect(page.locator(".presentation-slide-tabs .is-active")).toHaveAttribute("data-slide-key", "note-3");
+  await expect(finderRow(page, "note-3")).toBeFocused();
+  await page.keyboard.press("Control+z");
+  expect(await finderKeys(page)).toEqual(original);
+  await page.keyboard.press("Control+Shift+z");
+  expect(await finderKeys(page)).toEqual(moved);
+  await page.evaluate(() => {
+    const { controller, date, type } = window.dragHarness;
+    controller.close();
+    controller.open(date, type);
+  });
+  await page.locator("[data-slide-jump]").click();
+  expect(await finderKeys(page)).toEqual(moved);
+  expect(await selectedFinderKeys(page)).toEqual([]);
+});
+
+test("All slides: Select and Shift skip Birthday, ignore drops inside the group and keep Birthday with Cover", async ({ page }) => {
+  await openHarness(page, "team");
+  await page.locator("[data-slide-jump]").click();
+  const original = await finderKeys(page);
+  const before = await page.evaluate(() => window.dragHarness.stats.writes);
+  await page.getByRole("dialog", { name: "All slides" }).getByRole("button", { name: "Select", exact: true }).click();
+  await finderRow(page, "cover").click();
+  await finderRow(page, "note-2").click({ modifiers: ["Shift"] });
+  expect(await selectedFinderKeys(page)).toEqual(["cover", "note-0", "note-1", "note-2"]);
+  await finderRow(page, "note-2").dragTo(finderRow(page, "note-0"));
+  expect(await finderKeys(page)).toEqual(original);
+  expect(await page.evaluate(() => window.dragHarness.stats.writes)).toBe(before);
+  await finderRow(page, "note-1").click();
+  expect(await selectedFinderKeys(page)).toEqual(["cover", "note-0", "note-2"]);
+  await dragInFinder(page, "note-0", "note-5", "before");
+  await page.mouse.up();
+  expect((await finderKeys(page)).slice(0, 8)).toEqual(["note-1", "note-3", "note-4", "cover", original[1], "note-0", "note-2", "note-5"]);
+  await page.keyboard.press("Escape");
+  expect(await selectedFinderKeys(page)).toEqual([]);
+  await finderRow(page, "note-1").click();
+  await expect(page.locator(".presentation-slide-tabs .is-active")).toHaveAttribute("data-slide-key", "note-1");
+});

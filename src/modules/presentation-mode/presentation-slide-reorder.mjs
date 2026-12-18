@@ -1,3 +1,26 @@
+// Measure the drop gap in the original deck, then remove every selected
+// slide before inserting the group once, in deck order. Generated slides
+// are reattached by the deck builder and never become part of slideOrder.
+export function movedSlideOrder(slides, keys, gap) {
+  if (!keys.size || !Number.isInteger(gap) || gap < 0 || gap > slides.length) return null;
+  const original = [];
+  const moving = [];
+  const remaining = [];
+  let insertAt = 0;
+  slides.forEach(({ id, readOnly }, index) => {
+    if (readOnly) return;
+    original.push(id);
+    if (keys.has(id)) moving.push(id);
+    else {
+      remaining.push(id);
+      if (index < gap) insertAt++;
+    }
+  });
+  if (moving.length !== keys.size) return null;
+  remaining.splice(insertAt, 0, ...moving);
+  return remaining.some((id, index) => id !== original[index]) ? remaining : null;
+}
+
 function columns(style) {
   return style.gridTemplateColumns.split(" ").length;
 }
@@ -28,10 +51,12 @@ function gridTarget(list, cards, x, y) {
 
 // Native drag keeps clicks on the thumbnail available for opening a slide.
 // Only an internal drag may change the order. Never interpret dropped text or files.
-export function bindFinderReorder(list, order, notice) {
+export function bindFinderReorder(list, order, notice, selection) {
   const doc = list.ownerDocument;
   const win = doc.defaultView;
   let source = null;
+  let moving = null;
+  let contiguous = false;
   let cards = [];
   let marker = null;
   let frame = 0;
@@ -61,7 +86,17 @@ export function bindFinderReorder(list, order, notice) {
     notice.hidden = true;
     cards = [...list.querySelectorAll("button:not([hidden])")];
     source = row;
-    source.classList.add("is-dragging");
+    // WebKit does not focus a button during mouse drag. Give refresh()
+    // a key to restore so Undo targets the move as soon as it is dropped.
+    source.focus({ preventScroll: true });
+    moving = selection.dragKeys(row);
+    const movable = [...list.children].filter(card => card.draggable);
+    const first = movable.findIndex(card => moving.has(card.dataset.slideKey));
+    contiguous = movable.slice(first, first + moving.size).every(card => moving.has(card.dataset.slideKey));
+    for (const card of cards) {
+      if (moving.has(card.dataset.slideKey)) card.classList.add("is-dragging");
+    }
+    if (moving.size > 1) source.dataset.dragCount = String(moving.size);
     list.classList.add("is-reordering");
     return true;
   }
@@ -69,11 +104,14 @@ export function bindFinderReorder(list, order, notice) {
   function finish(target, after) {
     if (!source) return;
     clearMarker();
-    source.classList.remove("is-dragging");
+    for (const card of cards) card.classList.remove("is-dragging");
+    delete source.dataset.dragCount;
+    const keys = moving;
+    moving = null;
     source = null;
     cards = [];
     list.classList.remove("is-reordering");
-    const message = order.finish(target?.dataset.slideKey, after);
+    const message = order.finish(target?.dataset.slideKey, after, keys);
     if (message) {
       notice.textContent = message;
       notice.hidden = false;
@@ -104,7 +142,10 @@ export function bindFinderReorder(list, order, notice) {
     const beforeGap = after ? card : card.previousElementSibling;
     const afterGap = after ? card.nextElementSibling : card;
     const previous = beforeGap?.draggable === false ? beforeGap.previousElementSibling : beforeGap;
-    mark(previous === source || afterGap === source ? null : card, after);
+    const inGroup = item => moving.has(item?.dataset.slideKey);
+    const onSource = inGroup(card) || (!card.draggable && inGroup(previous));
+    const sameGap = contiguous && (inGroup(previous) || inGroup(afterGap));
+    mark(onSource || sameGap ? null : card, after);
     const edge = Math.min(36, bounds.height / 4);
     const speed = Math.max(0, y - bounds.bottom + edge) - Math.max(0, bounds.top + edge - y);
     if (!speed) return stopScrolling();
@@ -154,13 +195,13 @@ export function bindFinderReorder(list, order, notice) {
     event.preventDefault();
     event.stopPropagation();
     const rows = [...list.querySelectorAll("button:not([hidden])")];
-    const next = rows.indexOf(event.target) + step;
     const down = step > 0;
+    if (!begin(event.target)) return;
+    const group = rows.filter(card => moving.has(card.dataset.slideKey));
+    const next = rows.indexOf(down ? group.at(-1) : group[0]) + step;
     const target = rows[next]?.draggable === false ? rows[next + (down ? 1 : -1)] : rows[next];
-    if (target && begin(event.target)) {
-      finish(target, down);
-      doc.activeElement?.scrollIntoView({ block: "nearest" });
-    }
+    finish(target, down);
+    doc.activeElement?.scrollIntoView({ block: "nearest" });
   });
   return cancel;
 }

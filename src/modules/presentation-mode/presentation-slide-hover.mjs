@@ -76,7 +76,7 @@ export function bindSlideHover(container, root, show) {
   win.addEventListener("resize", hide, { signal });
   win.addEventListener("keydown", event => {
     if (event.key !== "Escape" || !target) return;
-    if (preview) {
+    if (preview && !container.classList.contains("is-selecting")) {
       event.preventDefault();
       event.stopPropagation();
     }

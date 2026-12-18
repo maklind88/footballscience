@@ -2,17 +2,34 @@
 
 **Off by default.** Team onboarding is operator-managed, not a personal calendar preference. Configuration applies to one verified Platform organization/team pair. There is no global default or browser-supplied source selector. Everyone with active, direct staff access for that primary team can see the same agenda in Week. No player, guest or other team gets access.
 
-## NC Courage: Teamworks first
+## Mixed Google calendars: explicit approval only
 
-The candidate is **Courage Master** in Teamworks Hub, not the personal Teamworks calendar, its mixed NC Courage Google sync, NCFC Master, or U23 Master. A master calendar name is not evidence that every event is shared. Do not stop, replace, or reuse an individual's calendar sync. Do not export personal calendars to the service.
+NC Courage uses its **existing** Google calendar. No Teamworks access, request, title changes, OAuth connection to Teamworks, public subscription URLs, or changes to the upstream sync. Do not configure a mixed calendar as the direct reader below.
 
-The [Hub API](https://teamworks.com/en-gb/hub) supports calendar integration. [Personal calendar sync](https://help.teamworks.com/hub/s/article/sync-an-external-calendar-with-teamworks) is a different feature. A Hub source is **not connected or implemented** until a supported, club-approved read path is verified. Never use browser login sessions or private web endpoints as service credentials.
+**Owner setup** (one private script, Google owner and platform publisher per team):
 
-Request for the Teamworks contact (no secrets or live data):
+1. Create a standalone private Apps Script project using the three files in `scripts/schedule-agenda-google/`. No other editors. In Project Settings, save `CALENDAR_ID` (secondary group calendar owned by this account) and `TIME_ZONE` (matching IANA zone) as Script Properties. Never put them in source. Deploy a web app as the owner, **Only myself**. Do not change access to anyone, even in the club.
+2. The owner reviews Google's consent. The [Calendar service](https://developers.google.com/apps-script/guides/services/advanced) uses Calendar events read-only (Google grants this across accessible calendars; the code selects the configured ID only), OpenID for publisher identity, trigger management and external requests to the single allowlisted Football Science endpoint. No calendar write access. Respect Workspace restrictions. There is no service account or cloud administration for this path.
+3. Open the owner-only preview. Inactive preview makes no Football Science call. Provide only the connection details shown there to the authorized operator. Never send bearer tokens, calendar links, credentials or event lists. Verify ownership, the publisher's active manager role and team assignment independently.
+4. Operator: apply the reviewed migration `20261218160000_schedule_approved_agenda.sql` via the database release workflow. Provision exactly one empty row in `schedule_approved_agendas` from verified platform organization, team, publisher profile and calendar fingerprint. Verify organization/team on platform_teams. The service account may only update entries and captured_ms. Add the following production-only mapping to `SCHEDULE_TEAM_AGENDAS`, replacing placeholders privately:
 
-> Can NC Courage enable read-only Hub calendar access scoped to Courage Master only? We need stable calendar and event IDs, event title, start/end, time zone, audience group IDs, visibility, cancellations and changes to recurring events. Can you confirm the minimum permissions, authentication method, availability under our plan, and provide documentation and a redacted example? We do not need individual calendars, attendee names, notes, messages, profiles or write access.
+```json
+[{
+  "type": "approved",
+  "organizationId": "<platform organization UUID>",
+  "teamId": "<platform team UUID>",
+  "publisherId": "<platform user UUID>",
+  "timeZone": "<IANA zone>",
+  "clientId": "<dedicated Google script client id>",
+  "publisherHash": "<SHA256 of the owner's Google subject>",
+  "calendarHash": "<SHA256 of the exact calendar id>"
+}]
+```
 
-Before activation: verify source ownership, exact IDs for team-wide, staff-wide and organization-wide events and exclusion of private/individual entries. If the API cannot prove these, request a dedicated publication-only calendar or keep this team disconnected. Do not guess audience from titles, activity types or number of attendees. Validate changes, revocations and cancellations with approved fixtures before going live.
+5. After deployment verify the production mapping. The owner runs `connect_` once from the script editor. This checks delivery of an empty snapshot before installing a five-minute [Google trigger](https://developers.google.com/apps-script/guides/triggers/installable). The server verifies the [Google ID token](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token), paired subject, audience and active staff write permission on every POST. No server access to the original Google calendar. No credential in the Week client.
+6. In the private view select one occurrence, choose Team, Staff or Club and confirm. All three mean **authorized staff of this team only**. No inferred approval. A later time change follows that same instance; a changed title, private or guest booking, missing occurrence or cancellation removes it on the next successful scan. No participant names, notes, locations, links, Google event IDs or unapproved titles are sent to Week. Choose Not shared and Withdraw to revoke. Approval describes the local decision, not delivery if the request failed.
+7. Verify with synthetic approved bookings first, including withdrawal, two staff roles and a different team. Check Month is unchanged. The window covers yesterday through 34 days ahead in the team's zone, up to 45 approvals. Snapshot updates replace the single row only if newer. Week refuses snapshots after 15 minutes without a successful refresh. This is a **display expiry**, not automatic database erasure. Normal visibility delay is up to two five-minute polling cycles plus provider delays.
+8. To disconnect, run `disconnect_` in the private editor, verify the empty snapshot, remove the team's server mapping and delete its snapshot via the operator. Revoke the app and disable its deployment. If Google is inaccessible, disconnect server-side and remove the snapshot first; never transfer an old pairing to another team.
 
 ## Optional Google group calendar connector
 
@@ -58,6 +75,6 @@ References: [Google Calendar access](https://developers.google.com/workspace/cal
 3. Use the supported release command. Check Week with two accounts from the same team and one from another team against approved test events. Deny guests and players. Check time changes, withdrawal, account changes and Month isolation. Never log private events, tokens or IDs.
 4. To disconnect one team, revoke its calendar share and workload grant, remove only its mapping, and redeploy. Reload any open clients to clear displayed entries immediately.
 
-## Runtime
+## Direct reader runtime (dedicated calendars only)
 
 Authenticated `GET /api/schedule-agenda?date=YYYY-MM-DD` verifies active membership and Schedule read access. Google uses `calendar.events.readonly`. Week receives the team's display name, time zone and published times, titles and audience labels. No calendar writes, shared event cache, import job or planner persistence. Week refreshes on selection, when returning to the tab and every five minutes while open. Month does not query the source.

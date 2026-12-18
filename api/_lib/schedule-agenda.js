@@ -16,12 +16,27 @@ function googleSource({ teamId, organizationId, calendarId, provider, serviceAcc
   return { teamId, organizationId, calendarId, provider, serviceAccount, timeZone };
 }
 
+function approvedSource({ organizationId, teamId, timeZone, publisherId, clientId, publisherHash, calendarHash }) {
+  if (![organizationId, teamId, publisherId].every(v => typeof v === "string" && isUuid(v))
+    || typeof timeZone !== "string" || !IANAZone.isValidZone(timeZone)
+    || typeof clientId !== "string" || !/^[a-z0-9-]+\.apps\.googleusercontent\.com$/.test(clientId)
+    || ![publisherHash, calendarHash].every(v => typeof v === "string" && /^[a-f0-9]{64}$/.test(v))) {
+    throw new Error("Invalid approved agenda configuration.");
+  }
+  return { type: "approved", organizationId, teamId, timeZone, publisherId, clientId, publisherHash, calendarHash };
+}
+
 function agendaConfig(env = process.env) {
   if (env.VERCEL_ENV !== "production" || !env.SCHEDULE_TEAM_AGENDAS) return [];
-  const sources = JSON.parse(env.SCHEDULE_TEAM_AGENDAS).map(googleSource);
+  const sources = JSON.parse(env.SCHEDULE_TEAM_AGENDAS).map(source => {
+    if (source.type === "approved") return approvedSource(source);
+    if (source.type !== undefined) throw new Error("Unsupported agenda source.");
+    return googleSource(source);
+  });
   // A calendar and its credential are both exclusive to one Platform team.
-  for (const field of ["teamId", "calendarId", "serviceAccount"]) {
-    if (new Set(sources.map(source => source[field].toLowerCase())).size !== sources.length) {
+  for (const field of ["teamId", "calendarId", "serviceAccount", "clientId", "calendarHash", "publisherHash"]) {
+    const values = sources.filter(s => s[field]).map(source => source[field].toLowerCase());
+    if (new Set(values).size !== values.length) {
       throw new Error("Ambiguous team calendar configuration.");
     }
   }
@@ -78,8 +93,10 @@ function projectEntry(event, calendarId, day) {
   const match = /^\[(TEAM|STAFF|ORG)\] +(.+)$/.exec(event.summary);
   const title = match?.[2].trim();
   if (!title || title.length > 180 || /[\p{Cc}\p{Cf}<>@]|:\/\/|www\.|^\[/iu.test(title)) return null;
-  const item = { title, audience: match[1] };
-  const { start, end } = event;
+  return projectTime({ title, audience: match[1] }, event.start, event.end, day);
+}
+
+function projectTime(item, start, end, day) {
   if (start?.date && end?.date) {
     return start.date <= day.date && end.date > day.date
       ? { ...item, start: null, end: null, sort: 0 } : null;
@@ -128,4 +145,4 @@ async function readAgenda(config, date, { getToken = calendarToken, request = fe
   throw new Error("Incomplete calendar response.");
 }
 
-module.exports = { agendaConfig, createAgendaClient, createTokenReader, readAgenda };
+module.exports = { agendaConfig, createAgendaClient, createTokenReader, readAgenda, dayBounds, projectTime };

@@ -1,29 +1,12 @@
 const { getCurrentActor, sendCorsHeaders, sendJson } = require("./_lib/supabase-admin.js");
 const { guardApiRequest, enforceApiPermission } = require("./_lib/platform-security.js");
 const { resolvePlatformActorScope } = require("./_lib/platform-identity.js");
-const { hasModulePermission, normalizeRole } = require("../src/core/permission-matrix.cjs");
+const { currentStaffTeam } = require("./_lib/schedule-agenda-staff.js");
+const { readApprovedAgenda } = require("./_lib/schedule-agenda-snapshot.js");
 const { agendaConfig, readAgenda } = require("./_lib/schedule-agenda.js");
 
 const route = "/api/schedule-agenda";
 const access = { route, moduleId: "schedule", action: "read" };
-
-function currentStaffTeam(actor, platform) {
-  const { profile } = platform.actor || {};
-  const teamId = profile?.primaryTeamId;
-  const organizationId = profile?.primaryOrganizationId;
-  const { teams, organizations, clubs, memberships } = platform.scope || {};
-  if (!actor.id || actor.playerOnly || normalizeRole(actor.role) === "guest"
-    || platform.actor?.id !== actor.id || platform.actor.status !== "active"
-    || profile?.userId !== actor.id || profile.status !== "active"
-    || !teamId || !organizationId) return null;
-  const team = teams?.find(t => t.id === teamId && t.organizationId === organizationId && t.status === "active");
-  if (!team || !organizations?.some(o => o.id === organizationId && o.status === "active")) return null;
-  if (team.clubId && !clubs?.some(c => c.id === team.clubId && c.organizationId === organizationId && c.status === "active")) return null;
-  const membership = memberships?.find(m => m.relationship === "staff" && m.status === "active" && m.scope === "team"
-    && m.teamId === teamId && m.organizationId === organizationId && (!m.clubId || m.clubId === team.clubId)
-    && normalizeRole(m.role) !== "guest" && hasModulePermission(m, "schedule", "read"));
-  return membership ? { team, role: membership.role } : null;
-}
 
 function readDate(url) {
   const query = new URL(url, "https://localhost").searchParams;
@@ -35,6 +18,7 @@ function readDate(url) {
 
 function createScheduleAgendaHandler({
   readActor = getCurrentActor, readScope = resolvePlatformActorScope, config = agendaConfig, list = readAgenda,
+  readApproved = readApprovedAgenda,
 } = {}) {
   return async (req, res) => {
     sendCorsHeaders(res);
@@ -62,8 +46,8 @@ function createScheduleAgendaHandler({
       if (!enforceApiPermission(req, res, { ...access, actor: { id: actor.id, role } }).ok) return;
       const source = sources.find(s => s.organizationId === team.organizationId && s.teamId === team.id);
       if (!source) return disabled();
-      const entries = await list(source, date);
-      return sendJson(res, 200, { ok: true, enabled: true, date, entries,
+      const result = source.type === "approved" ? await readApproved(source, date) : { entries: await list(source, date) };
+      return sendJson(res, 200, { ok: true, enabled: true, date, ...result,
         teamName: team.name, timeZone: source.timeZone });
     } catch {
       return fail(503, "Team agenda unavailable.");

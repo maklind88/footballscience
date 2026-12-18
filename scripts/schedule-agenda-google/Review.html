@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f6f7f9; color: #101d2e; font: 15px/1.45 system-ui,sans-serif }
+    main { max-width: 800px; margin: 36px auto; padding: 0 18px }
+    header, li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+    h1 { font-size: 24px; margin: 0 auto 0 0 }
+    p, summary, time { color: #526071 }
+    input, select, button { font: inherit; background: white; color: inherit; border: 1px solid #c7d0da; border-radius: 6px; padding: 8px }
+    button { color: white; background: #142536; border-color: #142536; min-width: 92px; cursor: pointer }
+    button:disabled { background: #ebeff2; color: #596574; border-color: #ebeff2; cursor: default }
+    ul { padding: 0; background: white; border-radius: 8px }
+    li { border-bottom: 1px solid #e5e8ee; padding: 16px }
+    li div { flex: 1 1 240px; overflow-wrap: anywhere }
+    time { display: block; font-size: 13px; font-variant-numeric: tabular-nums }
+    strong { display: block; font-size: 16px }
+    small { color: #086551; font-weight: 600 }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere }
+    :focus-visible { outline: 2px solid #185cbb; outline-offset: 2px }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Day programme</h1>
+    <input type="date" id="day" aria-label="Review calendar day">
+  </header>
+  <p id="zone"></p>
+  <p role="status" id="status">Loading…</p>
+  <ul id="events"></ul>
+  <details hidden id="pairing"><summary>Connection details</summary><pre id="values"></pre></details>
+</main>
+<script>
+  const el = id => document.getElementById(id);
+  const day = el('day');
+  const list = el('events');
+  const statusLine = el('status');
+  const groups = { '': 'Not shared', TEAM: 'Team', STAFF: 'Staff', ORG: 'Club' };
+  const make = (tag, text) => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    return node;
+  };
+  function busy() {
+    day.disabled = true;
+    list.querySelectorAll('select,button').forEach(node => node.disabled = true);
+    statusLine.textContent = 'Updating…';
+  }
+  function failed() {
+    list.replaceChildren();
+    day.disabled = false;
+    statusLine.textContent = 'Delivery or calendar read not confirmed. Reload to check your selection.';
+  }
+  function display(data) {
+    day.disabled = false;
+    day.min = data.min;
+    day.max = data.max;
+    day.value = data.date;
+    el('zone').textContent = 'Schedule · Week · ' + data.timeZone;
+    el('pairing').hidden = data.active;
+    el('values').textContent = data.active ? '' : JSON.stringify(data.pairing, null, 2);
+    statusLine.textContent = !data.active ? 'Not connected. Only you can see this preview.' :
+      data.rows.length ? 'Shared bookings are visible to your team’s authorized staff.' : 'No eligible bookings.';
+    const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: data.timeZone });
+    list.replaceChildren();
+    for (const row of data.rows) {
+      const item = document.createElement('li');
+      const info = document.createElement('div');
+      const hours = row.start.length === 10 ? 'All day' : clock.format(new Date(row.start)) + ' – ' + clock.format(new Date(row.end));
+      info.append(make('time', hours), make('strong', row.title));
+      if (row.audience) info.append(make('small', 'Approved · ' + groups[row.audience]));
+      const select = document.createElement('select');
+      select.setAttribute('aria-label', 'Audience for ' + row.title + ', ' + hours);
+      for (const [value, label] of Object.entries(groups)) select.add(new Option(label, value));
+      select.value = row.audience;
+      select.disabled = !data.active;
+      const save = make('button', 'Share');
+      function changed() {
+        save.disabled = !data.active || select.value === row.audience;
+        save.textContent = !select.value && row.audience ? 'Withdraw' : 'Share';
+      }
+      select.onchange = changed;
+      changed();
+      save.onclick = () => {
+        const action = select.value ? 'Share with team staff as ' + groups[select.value] : 'Withdraw from Week';
+        if (!window.confirm(action + '?\n' + data.date + ' · ' + hours + '\n' + row.title)) return;
+        busy();
+        google.script.run.withSuccessHandler(display).withFailureHandler(failed).setSharing(data.date, row.fingerprint, select.value);
+      };
+      item.append(info, select, save);
+      list.append(item);
+    }
+  }
+  day.onchange = () => {
+    busy();
+    google.script.run.withSuccessHandler(display).withFailureHandler(failed).reviewDay(day.value);
+  };
+  day.onchange();
+</script>
+</body>
+</html>

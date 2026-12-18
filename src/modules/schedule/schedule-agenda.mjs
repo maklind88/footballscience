@@ -27,6 +27,7 @@ export function bindScheduleAgenda(root, { getAuthToken, isActive, getCurrentUse
   const doc = root.ownerDocument;
   const win = doc.defaultView;
   let timer;
+  let expiry;
   let request;
   let current;
   let owner;
@@ -45,6 +46,7 @@ export function bindScheduleAgenda(root, { getAuthToken, isActive, getCurrentUse
 
   function clear() {
     win.clearTimeout(timer);
+    win.clearTimeout(expiry);
     request?.abort();
     request = null;
     if (current) {
@@ -59,6 +61,7 @@ export function bindScheduleAgenda(root, { getAuthToken, isActive, getCurrentUse
     const slot = activeSlot();
     if (!slot) return clear();
     const date = slot.dataset.scheduleAgenda;
+    const started = Date.now();
     const controller = new AbortController();
     request = controller;
     const valid = () => request === controller && owner === session() && slot === activeSlot();
@@ -80,6 +83,17 @@ export function bindScheduleAgenda(root, { getAuthToken, isActive, getCurrentUse
         return clear();
       }
       if (!result.ok || result.enabled !== true || result.date !== date || !Array.isArray(result.entries)) throw new Error();
+      win.clearTimeout(expiry);
+      if (result.remainingMs !== undefined) {
+        const remaining = result.remainingMs - (Date.now() - started);
+        if (!(remaining > 0)) throw new Error();
+        expiry = win.setTimeout(() => {
+          if (slot === current) {
+            slot.textContent = "Team agenda unavailable.";
+            slot.hidden = false;
+          }
+        }, remaining);
+      }
       renderAgenda(slot, result);
     } catch {
       if (!valid()) return;

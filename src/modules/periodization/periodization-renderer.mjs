@@ -8,7 +8,7 @@ import {
 } from "./periodization-state.mjs";
 import { gameModelSubPhases } from "../game-model/catalog.mjs";
 import { renderDayReview, renderWeeklyFocus } from "./periodization-review.mjs";
-import { renderPlanCheck } from "./periodization-plan-check.mjs";
+import { isTeamTraining, renderPlanCheck } from "./periodization-plan-check.mjs";
 import { isTrainingDay } from "./periodization-reuse.mjs";
 import { renderDayNavigation, renderFeedback, renderFold, sessionPlanSummary } from "./periodization-day-details.mjs";
 
@@ -732,7 +732,7 @@ ${renderActionIcon("pencil")}
     const model = getMicrocycleModel(weekDates);
     const days = model.days.map(item => ({ ...item, events: getScheduleEventsForDate(item.dateValue) }));
     const check = renderPlanCheck(days, sessions, escapeHtml, options.getPlanCheckIcon);
-    const focus = renderWeeklyFocus(model, escapeHtml);
+    const focus = renderWeeklyFocus(model, escapeHtml, days.some(item => item.events.some(isTeamTraining)));
     const templates = canEdit() ? "periodization-templates-" + escapeHtml(model.days[0].dateValue) : "";
     return `
     <section class="periodization-microcycle-card" data-periodization-week-start="${escapeHtml(formatDateValue(weekDates[0]))}">
@@ -867,6 +867,14 @@ ${renderActionIcon("pencil")}
       }))
       .filter((item) => item.note)
       .map((item) => renderViewItem(item.label, renderViewTextWithBreaks(item.note), "periodization-session-note-item"));
+  }
+
+  function renderWeekNotes(dateValue) {
+    if (!options.canCheckWeekPlan?.()) return "";
+    const session = getSessionPlannerState()?.sessions?.[dateValue];
+    if (session?.date && session.date !== dateValue) return "";
+    return renderSessionPlannerReflectionItems(dateValue).join("") ||
+      '<p class="pwr-empty">No block notes for this day.</p>';
   }
 
   function renderViewSection(title, items, wide = false) {
@@ -1124,6 +1132,7 @@ ${renderActionIcon("pencil")}
     renderOptions,
     renderPitchIcon,
     renderSessionSummary,
+    renderWeekNotes,
     renderTextAreaField,
     renderTextField,
     renderWorkspace,

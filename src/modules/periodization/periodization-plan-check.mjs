@@ -10,7 +10,7 @@ function slotMinutes(time) {
   return Math.max(0, (endHour - startHour) * 60 + endMinute - startMinute);
 }
 
-function isTeamTraining(event) {
+export function isTeamTraining(event) {
   if (event?.type !== "training" || getSchedulePlannerTone(event) !== "training") return false;
   const title = String(event.title || "").trim();
   return !/^(lift|gym|idp)\b/i.test(title) || /\btraining\b/i.test(title);

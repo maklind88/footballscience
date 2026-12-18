@@ -1,16 +1,28 @@
 import { normalizePeriodizationMultiValue } from "./periodization-state.mjs";
 
-export function renderWeeklyFocus(model, escape) {
+export function renderWeeklyFocus(model, escape, hasTraining = false) {
   const entries = [
     ["Match phases", model.focusLabel],
     ["Sub phases", model.subFocusLabel],
     ["Peak training load", model.activeDays.filter(item => !item.isMatchDay && item.loadScore)
       .sort((a, b) => b.loadScore - a.loadScore)[0]?.day.physicalLoad],
   ].filter(([, value]) => value);
-  if (!entries.length) return "";
-  return `<dl class="periodization-week-focus" id="periodization-focus-${escape(model.days[0].dateValue)}" hidden>
+  if (!entries.length && !hasTraining) return "";
+  const start = escape(model.days[0].dateValue);
+  const plan = entries.length ? `<dl class="periodization-week-focus">
     ${entries.map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}
-  </dl>`;
+  </dl>` : '<p class="pwr-status">No weekly focus planned.</p>';
+  return `<section id="periodization-focus-${start}" data-week-focus="${start}" hidden>
+    ${hasTraining ? `<div class="pwr-toolbar">
+      <div class="pwr-modes" role="group" aria-label="Weekly Focus">
+        <button type="button" data-week-mode="plan" aria-pressed="true">Plan</button>
+        <button type="button" data-week-mode="review" aria-pressed="false">Review</button>
+      </div>
+      <label hidden>GPS metric<select data-week-metric></select></label>
+    </div>` : ""}
+    <div data-week-plan>${plan}</div>
+    ${hasTraining ? '<div data-week-review role="region" aria-label="Weekly Review" hidden></div>' : ""}
+  </section>`;
 }
 
 export function tacticalHistory(dateValue, days) {

@@ -4,6 +4,7 @@ import { bindPeriodizationReview } from "./periodization-review.mjs";
 import { bindPeriodizationHistory } from "./periodization-history.mjs";
 import { bindPlanReuse } from "./periodization-reuse-panel.mjs";
 import { bindWeekTemplates } from "./periodization-template-panel.mjs";
+import { bindWeekReview } from "./periodization-week-review.mjs";
 import { isTrainingDay } from "./periodization-reuse.mjs";
 
 function getClosest(target, selector) {
@@ -34,6 +35,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
   let handleHistoryClick;
   let reuse;
   let templates;
+  let weekReview;
   let planCheckOrigin = "";
   const clearDay = createPeriodizationDayClearAction({
     ...options,
@@ -191,6 +193,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function handleBoardClick(event) {
+    if (getClosest(event.target, "[data-week-focus]")) return weekReview?.click(event.target);
     if (getClosest(event.target, ".periodization-templates")) return templates?.click(event.target);
     if (getClosest(event.target, "[data-periodization-reuse], #periodizationReuse")) {
       return reuse?.click(event);
@@ -203,6 +206,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
       if (templates?.isBusy()) return;
       const week = weekToggle.closest("[data-periodization-week-start]");
       const open = weekToggle.getAttribute("aria-expanded") !== "true";
+      weekReview?.reset(week.querySelector("[data-week-focus]"));
       for (const button of week.querySelectorAll(".periodization-week-range button[aria-controls]")) {
         const active = open && button === weekToggle;
         button.setAttribute("aria-expanded", String(active));
@@ -340,6 +344,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function handleBoardChange(event) {
+    if (getClosest(event.target, "[data-week-metric]")) return weekReview?.change(event.target);
     if (getClosest(event.target, ".periodization-templates select, .periodization-templates input[type=checkbox]")) {
       return templates?.change(event.target);
     }
@@ -402,6 +407,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
       render,
     });
     bindPeriodizationReview(ui.periodizationBoard, options.review);
+    weekReview = bindWeekReview(ui.periodizationBoard, { ...options.review, getDay: options.getDay }, options.win);
 
     ui.periodizationTodayButton?.addEventListener?.("click", handleTodayClick);
     ui.periodizationPrevMonthButton?.addEventListener?.("click", handlePreviousMonthClick);

@@ -55,3 +55,9 @@ Nar du har last dokumenten, bekrafta kort att du jobbar i Periodization-modulen 
 - Each editor can save up to 24 named snapshots. Only tactical selections, pitch size and physical load are captured. Apply defaults to tactical selections and fills compatible gaps only. Nutrition, videos, notes, sessions and Schedule are never written.
 - GET/POST /api/app-state?periodizationTemplates=YYYY-MM-DD uses the Monday date and the same mapped-team permissions as Reuse plan. Snapshots live inside the backed-up plan, not the shared sync projection. Ordinary writes preserve the server-owned collection. The server checks the Schedule revision and reconstructs the week before one versioned Periodization write. There is no offline queue.
 - Undo requires the same account, latest apply revision and unchanged Schedule revision. The daily history includes affected fields, never the private template name. Test with qa/periodization-history.api.spec.mjs and qa/periodization-templates.smoke.spec.mjs using synthetic weeks.
+
+## Weekly Review
+
+- Weekly Focus opens on Plan. Review reads the Monday-based Performance week on demand, using the same access scope and paired averages as the day review. Switching metrics or rows does not fetch again. Closing the panel clears the comparison.
+- Rows represent Schedule team training activities. GPS and target averages use the same eligible players per activity and metric. When no paired mean exists, a separate plan-only average can be shown without a GPS value or difference. Unverified and sample GPS are excluded.
+- Session Planner block reflections belong to the date, not an individual activity. Only show them with Sessions access and label shared dates on double-session days. No writes, offline copy or player-level rows. Exercise qa/periodization-review.api.spec.mjs and qa/periodization-week-review.smoke.spec.mjs with synthetic data.

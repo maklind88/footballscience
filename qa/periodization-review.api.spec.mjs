@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { createPeriodizationStateAdapter } from "../src/modules/periodization/periodization-state.mjs";
-import { renderComparison } from "../src/modules/periodization/periodization-comparison.mjs";
+import { renderComparison, weekComparison } from "../src/modules/periodization/periodization-comparison.mjs";
+import { trainingWeek } from "../src/modules/periodization/periodization-week-review.mjs";
 import { tacticalHistory, bindPeriodizationReview } from "../src/modules/periodization/periodization-review.mjs";
 import { createPeriodizationRenderer } from "../src/modules/periodization/periodization-renderer.mjs";
 import { createWorkspaceDataRuntimeService } from "../src/core/workspace-data-runtime-service.mjs";
@@ -88,6 +89,54 @@ test("Review never starts a request without scope or while collapsed", async () 
   target.open = true;
   await listener({ target });
   expect(calls).toBe(0);
+});
+
+test("Weekly review uses Monday through Sunday, keeps double sessions distinct and excludes standalone non-team activities", () => {
+  const training = (id, title = "Training") => ({ id, title, type: "training" });
+  const dates = [];
+  const sessions = trainingWeek("2026-12-28", date => {
+    dates.push(date);
+    const items = date === "2027-01-01" ? [training("am"), training("pm"), training("lift", "Lift"),
+      training("idp", "IDP"), training("gym", "Gym"), { type: "match" }, { type: "recovery" }] : [];
+    return items.map(event => ({ ...event, date }));
+  });
+  expect(dates).toEqual(["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"]);
+  expect(sessions.map(({ id, multiple }) => [id, multiple])).toEqual([["am", true], ["pm", true]]);
+});
+
+test("Weekly review pairs by metric and authorized IDs, without substituting missing or sample GPS for actuals", () => {
+  const events = [{ id: "training" }, { id: "unlinked" }, { id: "other-team" }];
+  const records = ["training", "unlinked"].flatMap(activityId => ["a", "b", "c"].map((id, i) => ({
+    kind: "plan", activityId, subjectKey: "player:" + id,
+    targets: { distance: 5000 + i * 1000, hsr: 300 + i * 100, sprint: 100 },
+  })));
+  const rows = ["a", "b", "c"].map((playerId, i) => ({ playerId, activityId: "training",
+    metrics: { distance: 6000, hsr: 0, sprint: 220 }, comparable: i ? ["distance"] : ["distance", "hsr"] }));
+  const data = { records, planningSources: { playerIds: ["a", "b", "a"], activityIds: ["training", "unlinked"] },
+    gpsActuals: { status: "ready", rows } };
+  const metrics = Object.fromEntries(weekComparison(data, events).map(({ key, cells }) => [key, cells]));
+  expect(metrics.distance[0]).toEqual({ count: 2, target: "5.5 km", gps: "6 km", difference: "+0.5 km" });
+  expect(metrics.hsr[0]).toEqual({ count: 1, target: "300 m", gps: "0 m", difference: "−300 m" });
+  expect(metrics.sprint[0]).toEqual({ status: "Zones unconfirmed", target: "100 m" });
+  expect(metrics.hsr[1]).toEqual({ status: "No linked GPS", target: "350 m" });
+  expect(metrics.hsr[2]).toEqual({ status: "Activity not linked" });
+  data.gpsActuals.sample = true;
+  expect(weekComparison(data, events)[0].cells[0]).toEqual({ status: "GPS unavailable" });
+});
+
+test("Weekly review reads block notes only with Sessions access and a matching date", () => {
+  let allowed = false, reads = 0;
+  const date = "2027-01-20";
+  const session = { date: "2027-01-21", blocks: [{ label: "Block 1", title: "Press", postSessionNotes: "<private>" }] };
+  const renderer = createPeriodizationRenderer({
+    canCheckWeekPlan: () => allowed, getSessionPlannerState: () => { reads++; return { sessions: { [date]: session } }; },
+  });
+  expect(renderer.renderWeekNotes(date)).toBe("");
+  expect(reads).toBe(0);
+  allowed = true;
+  expect(renderer.renderWeekNotes(date)).toBe("");
+  session.date = date;
+  expect(renderer.renderWeekNotes(date)).toContain("&lt;private&gt;");
 });
 
 test("Read-only Periodization hides empty fields and all destructive actions without affecting Sessions", () => {

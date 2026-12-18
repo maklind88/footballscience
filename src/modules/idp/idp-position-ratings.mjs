@@ -53,8 +53,7 @@ export function renderPositionSummary(ratings) {
     const roles = pitchPositions.filter(({ role }) => ratings[role] === score).map(({ role }) => role);
     return roles.length ? `<div data-rating="${score}"><dt>${label}</dt><dd>${roles.join(", ")}</dd></div>` : "";
   }).join("");
-  return `<p class="idp-pitch-hint">Select a position to rate</p>
-    ${rows ? `<dl class="idp-pitch-ratings" aria-label="Position ratings">${rows}</dl>` : ""}`;
+  return rows ? `<dl class="idp-pitch-ratings" aria-label="Position ratings">${rows}</dl>` : "";
 }
 
 export function positionRatingDialog(profile, role, ratings, footer) {

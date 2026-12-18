@@ -83,7 +83,9 @@ export function restoreIdpActionTrigger(root, trigger) {
   const activeTab = !next && attribute === "data-idp-edit-goal"
     ? root.querySelector('.idp-profile-menu [data-idp-profile-view][aria-pressed="true"]')
     : null;
-  (closedMenu?.querySelector("summary") || next || activeTab)?.focus({ preventScroll: true });
+  const positionToggle = !next && trigger.dataset.idpAction === "position-rating"
+    ? root.querySelector("[data-idp-toggle-positions]") : null;
+  (closedMenu?.querySelector("summary") || next || activeTab || positionToggle)?.focus({ preventScroll: true });
 }
 
 export async function archiveIdpFocusFromEditor(trigger, runtime, confirm) {

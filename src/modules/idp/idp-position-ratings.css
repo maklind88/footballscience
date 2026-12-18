@@ -48,11 +48,35 @@
   outline-offset: 2px;
   z-index: 1;
 }
-.idp-bio-facts .idp-pitch-hint {
-  text-align: center;
-  color: var(--idp-profile-muted);
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .idp-bio-pitch.is-interactive .idp-bio-pin:hover {
+    animation: idp-position-nudge 310ms ease-in-out;
+  }
+}
+@keyframes idp-position-nudge {
+  0%, 100% { translate: 0; }
+  20% { translate: -2px; }
+  40% { translate: 2px; }
+  60% { translate: -1px; }
+  80% { translate: 1px; }
+}
+.idp-bio-facts .idp-position-toggle {
+  display: block;
+  margin: 4px auto 0;
+  padding: 6px 10px;
+  min-height: 32px;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  font: inherit;
   font-size: .76rem;
-  margin: 7px 0 0;
+  font-weight: 600;
+  color: var(--idp-teal);
+  cursor: pointer;
+}
+.idp-bio-facts .idp-position-toggle:is(:hover, :focus-visible) {
+  background: var(--idp-profile-soft);
+  text-decoration: underline;
 }
 .idp-bio-facts .idp-pitch-ratings {
   margin: 12px auto 0;

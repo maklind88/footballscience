@@ -7,6 +7,7 @@ const profileIds = { p1: profileId, p2: "6a133574-b346-4616-a756-076e8ec02021" }
 const response = (notes = "", rowVersion = 0, playerId = "p1") =>
   ({ ok: true, playerId, notes, profileId: rowVersion ? profileIds[playerId] : "", rowVersion });
 const tab = (page, name) => page.locator(".idp-profile-menu").getByRole("button", { name, exact: true });
+const visiblePins = (page) => page.locator(".idp-bio-pitch button.idp-bio-pin:visible");
 
 async function mount(page, { canEdit = true, getNotes, onSave, squadPlayer = player, initialProfile = response() } = {}) {
   const reads = [], writes = [];
@@ -83,7 +84,7 @@ for (const width of [1180, 390]) {
     await expect(bio.locator(".idp-bio-facts > header")).toHaveCount(0);
     const pitch = bio.locator(".idp-bio-pitch");
     await expect(pitch).toHaveAttribute("role", "group");
-    await expect(pitch.locator("button.idp-bio-pin")).toHaveCount(12);
+    await expect(visiblePins(page)).toHaveText(["LB", "CB", "RB"]);
     await expect(pitch.locator(".idp-bio-pin.is-primary")).toHaveText("LB");
     await expect(pitch.locator(".idp-bio-pin.is-secondary")).toHaveText(["CB", "RB"]);
     await expect(pitch).toHaveCSS("background-color", "rgb(255, 255, 255)");
@@ -127,12 +128,32 @@ for (const width of [1180, 390]) {
   });
 }
 
+test("a single-position player shows only ST until staff reveal the other positions", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1180, height: 763 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const { writes } = await mount(page, { squadPlayer: { ...player, position: "Forward", primaryRole: "ST", secondaryRoles: [] } });
+  const pins = visiblePins(page);
+  await expect(pins).toHaveText(["ST"]);
+  await page.screenshot({ path: info.outputPath("profile-striker.png"), fullPage: true });
+  await expect(pins).toHaveCSS("animation-name", "none");
+  await pins.hover();
+  await expect(pins).not.toHaveCSS("animation-name", "none");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(pins).toHaveCSS("animation-name", "none");
+  await page.getByRole("button", { name: "Show all positions" }).press("Enter");
+  await expect(pins).toHaveCount(12);
+  await page.getByRole("button", { name: "Hide other positions" }).press("Space");
+  await expect(pins).toHaveText(["ST"]);
+  expect(writes).toEqual([]);
+});
+
 test("the compact profile pitch keeps adjacent roles and both goals separated", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 763 });
   const roles = ["GK", "LB", "CB", "RB", "LWB", "RWB", "6", "8", "10", "LW", "ST", "RW"];
   await mount(page, { squadPlayer: { ...player, primaryRole: "8", secondaryRoles: roles } });
   const pitch = page.locator(".idp-bio-pitch");
-  await expect(pitch.locator("button.idp-bio-pin")).toHaveCount(roles.length);
+  await expect(visiblePins(page)).toHaveCount(roles.length);
+  await expect(page.getByRole("button", { name: "Show all positions" })).toHaveCount(0);
   const overlaps = await pitch.locator(".idp-bio-pin, image").evaluateAll((elements) => {
     const boxes = elements.map((el) => el.getBoundingClientRect());
     return boxes.some((a, index) => boxes.slice(index + 1).some((b) =>
@@ -174,11 +195,16 @@ for (const width of [1180, 390]) {
     await save.press("Enter");
     await expect(pin("LB")).toHaveAttribute("data-rating", "5");
     await expect(pin("LB")).toBeFocused();
+    await expect(pin("10")).toBeHidden();
+    await page.getByRole("button", { name: "Show all positions" }).click();
     await pin("10").click();
     await expect(dialog.getByRole("heading")).toHaveText("Attacking midfielder (10)");
     await choice("Competent").check();
     await save.click();
     await expect(pin("10")).toHaveAttribute("data-rating", "3");
+    await tab(page, "IDP").click();
+    await tab(page, "Player Profile").click();
+    await expect(visiblePins(page)).toHaveText(["10", "LB", "CB", "RB"]);
     await expect(pin("LB")).toHaveAccessibleName(/Primary position.*Natural/);
     await expect(pin("10")).not.toHaveCSS("background-color", await pin("LB").evaluate((el) => getComputedStyle(el).backgroundColor));
     await expect(page.locator(".idp-bio-role-key dd")).toHaveText(["LB", "CB, RB"]);
@@ -197,7 +223,7 @@ test("Position edits, cancellation and removal stay scoped to one player and one
     await page.locator("[data-idp-back-overview]").click();
     await page.locator(`[data-idp-player="${id}"]`).click();
     await tab(page, "Player Profile").click();
-    await expect(page.locator(".idp-bio-pitch button")).toHaveCount(12);
+    await expect(visiblePins(page)).toHaveText(["LB", "CB", "RB"]);
   };
   await pin("LB").click();
   await expect(choice("Natural")).toBeChecked();

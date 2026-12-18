@@ -46,11 +46,11 @@ const pitchLines = `<svg viewBox="0 0 300 410" aria-hidden="true" fill="none" st
   <circle cx="150" cy="205" r="34"/><circle cx="150" cy="205" r="1.8" fill="currentColor"/>
 </svg>`;
 
-function renderPitch(primary, others, ratings) {
+function renderPitch(primary, others, ratings, positions) {
   if (ratings) {
-    const buttons = pitchPositions.map((p) => renderPositionButton(p, primary, others, ratings)).join("");
-    return `<div class="idp-bio-pitch is-interactive" role="group" aria-label="Rate positions">
-      ${pitchLines}${buttons}
+    const buttons = positions.map((p) => renderPositionButton(p, primary, others, ratings)).join("");
+    return `<div id="idp-profile-positions" class="idp-bio-pitch is-interactive" role="group" aria-label="Rate positions">
+      ${pitchLines}${buttons || '<span class="idp-bio-pitch-empty">No position mapped</span>'}
     </div>`;
   }
   // Without staff access, show only positions already visible in Squad.
@@ -59,7 +59,7 @@ function renderPitch(primary, others, ratings) {
     isPitchRole(primary) ? `Primary position ${primary}` : "",
     secondary.length ? `Also plays ${secondary.join(", ")}` : "",
   ].filter(Boolean).join(". ");
-  const markers = pitchPositions.filter(({ role }) => role === primary || secondary.includes(role))
+  const markers = positions
     .map(({ role, x, y }) => `<span class="idp-bio-pin ${role === primary ? "is-primary" : "is-secondary"}" data-role="${role}" style="left:${x}%;top:${y}%">${role}</span>`).join("");
   return `<div class="idp-bio-pitch" role="img" aria-label="${label || "No position mapped"}">
     ${pitchLines}
@@ -67,20 +67,25 @@ function renderPitch(primary, others, ratings) {
   </div>`;
 }
 
-export function renderBioPitch(profile, squad, strongFoot = "", ratings = null) {
+export function renderBioPitch(profile, squad, strongFoot = "", ratings = null, expanded = false) {
   const position = normalizeRole(profile.position);
   const primary = normalizeRole(profile.role) || (isPitchRole(position) ? position : "");
   const others = [...new Set((squad?.secondaryRoles || []).map(normalizeRole))]
     .filter((role) => role && role !== primary);
+  const playerPositions = pitchPositions.filter(({ role }) =>
+    role === primary || others.includes(role) || ratings?.[role]);
+  const canExpand = ratings && playerPositions.length < pitchPositions.length;
   const fact = (label, value) => `<div><dt>${label}</dt><dd>${escapeHtml(value || "—")}</dd></div>`;
   return `<article class="idp-bio-facts" aria-label="Player details">
     <div class="idp-bio-pitch-layout">
-      ${renderPitch(primary, others, ratings)}
+      ${renderPitch(primary, others, ratings, canExpand && expanded ? pitchPositions : playerPositions)}
       <div>
         <dl class="idp-bio-role-key">
           ${fact("Primary", primary)}
           ${others.length ? fact("Also plays", others.join(", ")) : ""}
         </dl>
+        ${canExpand ? `<button type="button" class="idp-position-toggle" data-idp-toggle-positions
+          aria-controls="idp-profile-positions" aria-expanded="${expanded}">${expanded ? "Hide other positions" : "Show all positions"}</button>` : ""}
         ${ratings ? renderPositionSummary(ratings) : ""}
         <dl class="idp-bio-attributes">
           ${fact("Age", squad?.age)}

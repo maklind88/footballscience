@@ -1,4 +1,4 @@
-import { bindFinderReorder } from "./presentation-slide-reorder.mjs";
+import { bindFinderReorder, gridStep } from "./presentation-slide-reorder.mjs";
 
 const icon = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
 const grip = icon('<path stroke-width="3" d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"/>');
@@ -92,24 +92,41 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
   const dialog = doc.createElement("dialog");
   dialog.className = "presentation-slide-finder";
   dialog.setAttribute("aria-label", "All slides");
-  dialog.innerHTML = `<header>${grid}<h2>All slides</h2><button type="button" aria-label="Close slide list">×</button></header>
-    <input type="search" aria-label="Find a slide" placeholder="Slide name or number" autocomplete="off" autofocus>
+  dialog.innerHTML = `<header>${grid}<h2>All slides</h2><span class="presentation-slide-count"></span>
+    <label class="presentation-slide-search">${icon('<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>')}
+      <input type="search" aria-label="Find a slide" placeholder="Slide name or number" autocomplete="off" autofocus>
+    </label>
+    <button type="button" aria-label="Close slide list">×</button></header>
     <div class="presentation-slide-results"></div>
     <p role="status" hidden>No matching slides</p>
     <div role="alert" hidden></div>`;
   const list = dialog.querySelector(".presentation-slide-results");
   const cancelDrag = bindFinderReorder(list, order, dialog.querySelector("[role=alert]"));
   const search = dialog.querySelector("input");
+  const count = dialog.querySelector(".presentation-slide-count");
   const empty = dialog.querySelector("p");
   const choices = () => [...list.querySelectorAll("button:not([hidden])")];
+  // All cells share the same track width. Scale the actual 1280px slides
+  // together when the grid reflows, without rebuilding any thumbnails.
+  const sizing = new doc.defaultView.ResizeObserver(([entry]) => {
+    if (entry.contentRect.width) list.style.setProperty("--mini-width", entry.contentRect.width);
+  });
 
   function filter() {
     const text = search.value.trim().toLowerCase();
+    // Keep the search field stationary as results narrow.
+    if (!text) dialog.style.height = "";
+    else if (dialog.open && !dialog.style.height) dialog.style.height = dialog.offsetHeight + "px";
     const number = /^#?\d+$/.test(text) ? Number(text.replace("#", "")) : null;
     [...list.children].forEach((button, i) => {
       button.hidden = number === null ? !button.dataset.search.includes(text) : number !== i + 1;
     });
-    empty.hidden = choices().length > 0;
+    const results = choices();
+    count.textContent = text ? `${results.length} / ${list.childElementCount}` : String(results.length);
+    empty.hidden = results.length > 0;
+    list.hidden = !results.length;
+    sizing.disconnect();
+    if (results.length) sizing.observe(results[0].querySelector(".presentation-slide-mini"));
     list.scrollTop = 0;
   }
 
@@ -124,7 +141,7 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
       row.dataset.slideKey = tab.dataset.slideKey;
       row.draggable = tab.draggable;
       row.setAttribute("aria-description", tab.getAttribute("aria-description"));
-      if (row.draggable) row.setAttribute("aria-keyshortcuts", "Alt+ArrowUp Alt+ArrowDown");
+      if (row.draggable) row.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown");
       row.dataset.search = [tab.dataset.slideTitle, tab.querySelector("strong").textContent].join(" ").toLowerCase();
       if (tab.hasAttribute("aria-current")) row.setAttribute("aria-current", "page");
       const label = doc.createElement("strong");
@@ -135,6 +152,7 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
       row.insertAdjacentHTML("beforeend", row.draggable ? grip : lock);
       return row;
     });
+    dialog.style.setProperty("--finder-columns", Math.min(6, Math.max(3, rows.length)));
     list.replaceChildren(...rows);
     thumbnails?.observeList(list);
     filter();
@@ -146,6 +164,7 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
 
   function close() {
     cancelDrag();
+    sizing.disconnect();
     thumbnails?.observeList(null);
     dialog.close();
     dialog.remove();
@@ -180,12 +199,15 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
       choose(choices()[0]);
       return;
     }
-    if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
+    if (event.target === search && !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+    const step = gridStep(list, event.key);
+    if (!step) return;
     event.preventDefault();
     const rows = choices();
     const index = rows.indexOf(event.target);
-    if (event.key === "ArrowDown") (rows[index + 1] || search).focus();
-    else (index < 0 ? rows.at(-1) : rows[index - 1] || search)?.focus();
+    if (index < 0) (step > 0 ? rows[0] : rows.at(-1))?.focus();
+    else if (index + step < 0) search.focus();
+    else rows[Math.min(rows.length - 1, index + step)]?.focus();
   });
   doc.body.append(dialog);
   refresh();

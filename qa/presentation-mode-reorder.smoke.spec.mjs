@@ -158,9 +158,74 @@ async function dragInFinder(page, from, to, side) {
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 12, y, { steps: 3 });
-  await page.mouse.move(x, target.y + target.height * (side === "after" ? .76 : .24), { steps: 6 });
+  await page.mouse.move(target.x + target.width * (side === "after" ? .76 : .24), target.y + target.height / 2, { steps: 6 });
   await expect(finderRow(page, to)).toHaveClass(new RegExp("is-drop-" + side));
 }
+
+test("All slides: responsive thumbnail grid fits real content and follows the arrow keys", async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  await openHarness(page, "technical");
+  await page.locator("[data-slide-jump]").click();
+  const search = page.getByRole("searchbox", { name: "Find a slide" });
+  const list = page.locator(".presentation-slide-results");
+  const metrics = () => list.evaluate(grid => {
+    const cards = [...grid.querySelectorAll("button:not([hidden])")];
+    const tile = cards[0].querySelector(".presentation-slide-mini");
+    const rect = tile.getBoundingClientRect();
+    const scale = parseFloat(getComputedStyle(tile).getPropertyValue("--mini-width"));
+    const bounds = grid.getBoundingClientRect();
+    return {
+      columns: cards.filter(card => card.offsetTop === cards[0].offsetTop).length,
+      fits: Math.abs(rect.width - scale) < 1 && Math.abs(rect.height * 16 / 9 - rect.width) < 1,
+      overflow: grid.scrollWidth > grid.clientWidth,
+      visible: cards.filter(card => card.getBoundingClientRect().bottom <= bounds.bottom).length,
+    };
+  });
+  await expect.poll(metrics).toMatchObject({ columns: 6, fits: true, overflow: false });
+  expect((await metrics()).visible).toBeGreaterThanOrEqual(18);
+  await search.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+  await expect(finderRow(page, "note-0")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(finderRow(page, "note-6")).toBeFocused();
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect(finderRow(page, "note-6")).toBeFocused();
+  expect((await finderKeys(page))[1]).toBe("note-6");
+  for (const [width, columns] of [[856, 4], [390, 2], [320, 2]]) {
+    await page.setViewportSize({ width, height: 680 });
+    await expect.poll(metrics).toMatchObject({ columns, fits: true, overflow: false });
+  }
+  const anchor = await search.boundingBox();
+  await search.fill("Slide 28");
+  await expect.poll(metrics).toMatchObject({ columns: 1, fits: true, overflow: false });
+  expect(Math.abs((await search.boundingBox()).y - anchor.y)).toBeLessThan(1);
+  await search.press("ArrowLeft");
+  await expect(search).toBeFocused();
+});
+
+test("All slides: move across grid rows, into a gutter and past the last result", async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  await openHarness(page, "technical");
+  await page.locator("[data-slide-jump]").click();
+  await dragInFinder(page, "note-0", "note-13", "before");
+  await page.mouse.up();
+  let keys = await finderKeys(page);
+  expect(keys.indexOf("note-13")).toBe(keys.indexOf("note-0") + 1);
+  await dragInFinder(page, "note-0", "note-2", "before");
+  const left = await finderRow(page, "note-1").boundingBox();
+  const right = await finderRow(page, "note-2").boundingBox();
+  await page.mouse.move((left.x + left.width + right.x) / 2, left.y + left.height / 2);
+  await page.mouse.up();
+  expect((await finderKeys(page)).slice(0, 4)).toEqual(["cover", "note-1", "note-0", "note-2"]);
+  await page.getByRole("searchbox").fill("Slide 1");
+  keys = await finderKeys(page);
+  await dragInFinder(page, "note-0", "note-12", "after");
+  const last = await finderRow(page, keys.at(-1)).boundingBox();
+  await page.mouse.move(last.x + last.width * 1.5, last.y + last.height / 2, { steps: 6 });
+  await expect(finderRow(page, keys.at(-1))).toHaveClass(/is-drop-after/);
+  await page.mouse.up();
+  expect(await finderKeys(page)).toEqual([...keys.slice(1), "note-0"]);
+});
 
 test("All slides: drag a thumbnail, keep editing the same slide, undo and reopen", async ({ page }) => {
   await openHarness(page, "team");
@@ -208,7 +273,7 @@ test("All slides: move above a filtered result by ID, keep hidden slides and han
   expect((await finderKeys(page)).slice(0, 3)).toEqual(["note-10", "note-0", "note-9"]);
   await search.fill("");
   expect((await finderKeys(page)).slice(0, 5)).toEqual(["cover", "note-10", "note-0", "note-1", "note-2"]);
-  await finderRow(page, "note-10").press("Alt+ArrowDown");
+  await finderRow(page, "note-10").press("Alt+ArrowRight");
   expect((await finderKeys(page)).slice(0, 4)).toEqual(["cover", "note-0", "note-10", "note-1"]);
   await expect(finderRow(page, "note-10")).toBeFocused();
   await page.keyboard.press("Enter");
@@ -259,7 +324,7 @@ test("All slides: accept a drop immediately on entering the last row after scrol
       const rect = el.getBoundingClientRect();
       return el.dispatchEvent(new DragEvent(type, {
         bubbles: true, cancelable: true, dataTransfer,
-        clientX: rect.left + 80, clientY: rect.bottom - 12,
+        clientX: rect.right - 12, clientY: rect.bottom - 12,
       }));
     };
     dispatch(source, "dragstart");

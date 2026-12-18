@@ -1,22 +1,65 @@
+function columns(style) {
+  return style.gridTemplateColumns.split(" ").length;
+}
+
+export function gridStep(list, key) {
+  if (key === "ArrowLeft" || key === "ArrowRight") return key === "ArrowLeft" ? -1 : 1;
+  if (key !== "ArrowUp" && key !== "ArrowDown") return 0;
+  const count = columns(list.ownerDocument.defaultView.getComputedStyle(list));
+  return key === "ArrowUp" ? -count : count;
+}
+
+// Cards are uniform. Resolve the nearest cell even in a gutter, and treat
+// the unused space at the end of a short last row as an append target.
+function gridTarget(list, cards, x, y) {
+  const first = cards[0].getBoundingClientRect();
+  const style = list.ownerDocument.defaultView.getComputedStyle(list);
+  const width = first.width + parseFloat(style.columnGap);
+  const height = first.height + parseFloat(style.rowGap);
+  const count = columns(style);
+  const column = Math.round((x - first.left - first.width / 2) / width);
+  const row = Math.max(0, Math.round((y - first.top - first.height / 2) / height));
+  const index = row * count + Math.min(count - 1, Math.max(0, column));
+  if (index >= cards.length) return { card: cards.at(-1), after: true };
+  const card = cards[index];
+  const rect = card.getBoundingClientRect();
+  return { card, after: x >= rect.left + rect.width / 2 };
+}
+
 // Native drag keeps clicks on the thumbnail available for opening a slide.
 // Only an internal drag may change the order. Never interpret dropped text or files.
 export function bindFinderReorder(list, order, notice) {
   const doc = list.ownerDocument;
   const win = doc.defaultView;
   let source = null;
+  let cards = [];
   let marker = null;
   let frame = 0;
+  let edgeScroll = null;
 
-  function clearMarker() {
+  function mark(card, after) {
+    const side = after ? "is-drop-after" : "is-drop-before";
+    if (card === marker && marker?.classList.contains(side)) return;
+    marker?.classList.remove("is-drop-before", "is-drop-after");
+    marker = card;
+    marker?.classList.add(side);
+  }
+
+  function stopScrolling() {
     if (frame) win.cancelAnimationFrame(frame);
     frame = 0;
-    marker?.classList.remove("is-drop-before", "is-drop-after");
-    marker = null;
+    edgeScroll = null;
+  }
+
+  function clearMarker() {
+    stopScrolling();
+    mark(null);
   }
 
   function begin(row) {
     if (!row?.draggable || !order.begin(row.dataset.slideKey)) return false;
     notice.hidden = true;
+    cards = [...list.querySelectorAll("button:not([hidden])")];
     source = row;
     source.classList.add("is-dragging");
     list.classList.add("is-reordering");
@@ -28,6 +71,7 @@ export function bindFinderReorder(list, order, notice) {
     clearMarker();
     source.classList.remove("is-dragging");
     source = null;
+    cards = [];
     list.classList.remove("is-reordering");
     const message = order.finish(target?.dataset.slideKey, after);
     if (message) {
@@ -36,40 +80,36 @@ export function bindFinderReorder(list, order, notice) {
     }
   }
 
-  function indicate(x, y) {
-    clearMarker();
+  // Mounting another row of previews can slow down frames. Use elapsed
+  // time for a steady scroll speed, with a cap to avoid skipping cards.
+  function scrollFrame(now) {
+    frame = 0;
+    const { x, y, speed, time } = edgeScroll;
+    const elapsed = Math.min(80, Math.max(1, now - time));
+    const old = list.scrollTop;
+    list.scrollTop += Math.sign(speed) * Math.ceil(Math.abs(speed) * elapsed * .015);
+    if (list.scrollTop !== old) indicate(x, y, now);
+    else edgeScroll = null;
+  }
+
+  function indicate(x, y, time = edgeScroll?.time ?? win.performance.now()) {
     const bounds = list.getBoundingClientRect();
-    if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return;
-    // Include the narrow gap between rows. Re-hit-test while edge scrolling,
-    // even if the pointer stays still.
-    const rowAt = py => doc.elementFromPoint(x, py)?.closest("button[data-slide-key]");
-    let row = rowAt(y) || rowAt(y + 4) || rowAt(y - 4);
-    if (row && list.contains(row)) {
-      const rect = row.getBoundingClientRect();
-      let after = y >= rect.top + rect.height / 2;
-      // Generated birthdays stay attached to Cover. Never offer a gap between them.
-      if (!row.draggable) after = true;
-      if (after && row.nextElementSibling?.draggable === false && !row.nextElementSibling.hidden) {
-        row = row.nextElementSibling;
-      }
-      const above = after ? row : row.previousElementSibling;
-      const below = after ? row.nextElementSibling : row;
-      const previous = above?.draggable === false ? above.previousElementSibling : above;
-      if (previous !== source && below !== source) {
-        marker = row;
-        marker.classList.add(after ? "is-drop-after" : "is-drop-before");
-      }
+    if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return clearMarker();
+    let { card, after } = gridTarget(list, cards, x, y);
+    // Generated birthdays stay attached to Cover. Never offer a gap between them.
+    if (!card.draggable) after = true;
+    if (after && card.nextElementSibling?.draggable === false && !card.nextElementSibling.hidden) {
+      card = card.nextElementSibling;
     }
+    const beforeGap = after ? card : card.previousElementSibling;
+    const afterGap = after ? card.nextElementSibling : card;
+    const previous = beforeGap?.draggable === false ? beforeGap.previousElementSibling : beforeGap;
+    mark(previous === source || afterGap === source ? null : card, after);
     const edge = Math.min(36, bounds.height / 4);
     const speed = Math.max(0, y - bounds.bottom + edge) - Math.max(0, bounds.top + edge - y);
-    if (speed) {
-      frame = win.requestAnimationFrame(() => {
-        frame = 0;
-        const old = list.scrollTop;
-        list.scrollTop += Math.sign(speed) * Math.ceil(Math.abs(speed) / 4);
-        if (list.scrollTop !== old) indicate(x, y);
-      });
-    }
+    if (!speed) return stopScrolling();
+    edgeScroll = { x, y, speed, time };
+    if (!frame) frame = win.requestAnimationFrame(scrollFrame);
   }
 
   const cancel = () => finish();
@@ -108,12 +148,15 @@ export function bindFinderReorder(list, order, notice) {
       else order.undo();
       return;
     }
-    if (!event.altKey || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+    if (!event.altKey) return;
+    const step = gridStep(list, event.key);
+    if (!step) return;
     event.preventDefault();
     event.stopPropagation();
-    const rows = [...list.querySelectorAll('button[draggable="true"]:not([hidden])')];
-    const down = event.key === "ArrowDown";
-    const target = rows[rows.indexOf(event.target) + (down ? 1 : -1)];
+    const rows = [...list.querySelectorAll("button:not([hidden])")];
+    const next = rows.indexOf(event.target) + step;
+    const down = step > 0;
+    const target = rows[next]?.draggable === false ? rows[next + (down ? 1 : -1)] : rows[next];
     if (target && begin(event.target)) {
       finish(target, down);
       doc.activeElement?.scrollIntoView({ block: "nearest" });

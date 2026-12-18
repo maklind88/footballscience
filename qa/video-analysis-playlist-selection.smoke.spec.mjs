@@ -84,6 +84,42 @@ test("Body Motion opens at the playhead, seeks the entire original and never wri
   expect(await saves()).toBe(before);
 });
 
+test("Match bench stays in the current review, updates one row and never sends or writes", async ({page}) => {
+  await setup(page);
+  await row(page, "High Press").dblclick();
+  const open = page.getByTitle("Match bench");
+  const bench = page.getByRole("dialog", {name:"Match bench"});
+  const changes = () => page.evaluate(() => window.__videoAnalysisRequests.filter(r=>/save|share|send/.test(r.action)));
+  const before = await changes();
+  await open.click();
+  await bench.getByLabel("Bench", {exact:true}).check();
+  await bench.locator("textarea").fill("<img src=x> Press earlier");
+  await bench.locator("[data-add]").click();
+  await bench.locator("[data-add]").click();
+  await expect(bench.locator("li")).toHaveCount(1);
+  await expect(bench.locator("li")).toContainText("Bench");
+  await expect(bench.locator("img")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await queue(page).nth(1).click();
+  await open.click();
+  await bench.locator("[data-add]").click();
+  await expect(bench.locator("li")).toHaveCount(2);
+  await page.setViewportSize({width:320,height:720});
+  expect(await bench.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
+  await bench.locator("li button").first().click();
+  await expect(queue(page).first()).toHaveAttribute("aria-pressed","true");
+  await open.click();
+  await bench.getByTitle("Remove from queue").first().click();
+  await expect(bench.locator("li")).toHaveCount(1);
+  await bench.getByTitle("Close bench").click();
+  await popup(page).getByRole("button",{name:"Close",exact:true}).click();
+  await page.setViewportSize({width:1418,height:758});
+  await row(page, "High Press").dblclick();
+  await open.click();
+  await expect(bench.locator("li")).toHaveCount(0);
+  expect(await changes()).toEqual(before);
+});
+
 test("3D never substitutes simulated players for a missing original video", async ({ page }) => {
   await setup(page);
   await row(page,"High Press").dblclick();

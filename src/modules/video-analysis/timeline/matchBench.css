@@ -1,0 +1,32 @@
+.video-analysis-clip-editor dialog.fs-bench {
+  box-sizing:border-box; width:min(396px,calc(100vw - 28px)); max-height:calc(100dvh - 40px);
+  padding:0; margin:auto 18px auto auto; color:#152239; background:white;
+  border:1px solid #d4dce5; border-radius:8px; font:600 13px/1.4 system-ui; overflow:auto;
+}
+.fs-bench::backdrop { background:#0d182866; }
+dialog.fs-bench header, dialog.fs-bench li {
+  display:flex; align-items:center; justify-content:space-between; gap:6px; border-bottom:1px solid #dce2e7;
+}
+dialog.fs-bench header { padding:8px 14px; font-size:17px; }
+dialog.fs-bench>div { display:grid; gap:10px; padding:14px; overflow-wrap:anywhere; }
+dialog.fs-bench small, dialog.fs-bench span { font-size:12px; color:#465873; font-weight:500; }
+dialog.fs-bench small { background:#eef3f8; padding:8px; }
+dialog.fs-bench fieldset { border:0; display:flex; gap:6px; padding:0; margin:0; }
+dialog.fs-bench fieldset label {
+  flex:1; display:flex; align-items:center; gap:6px; padding:8px;
+  border:1px solid #cfdae3; border-radius:5px; cursor:pointer;
+}
+dialog.fs-bench fieldset label:has(:checked) { background:#e9f4f0; border-color:#106750; }
+.video-analysis-clip-editor dialog.fs-bench fieldset input[type=radio] {
+  accent-color:#106750; width:16px; height:16px; min-height:0; padding:0; margin:0; flex:none;
+}
+@media (max-width:380px) {
+  dialog.fs-bench fieldset label { padding:8px 5px; font-size:12px; }
+}
+dialog.fs-bench textarea { display:block; width:100%; padding:7px; margin-top:6px; box-sizing:border-box; resize:vertical; }
+dialog.fs-bench button { display:grid; place-items:center; padding:5px; min-width:34px; min-height:34px; border:1px solid #d3dce5; border-radius:5px; background:white; color:#162739; font:inherit; cursor:pointer; }
+dialog.fs-bench button[data-add] { background:#106750; color:white; }
+dialog.fs-bench ol { list-style:none; padding:0; margin:0; }
+dialog.fs-bench li button:first-child { flex:1; text-align:left; justify-items:start; border:0; overflow-wrap:anywhere; }
+dialog.fs-bench button:hover { filter:brightness(.95); }
+dialog.fs-bench button svg { width:16px; height:16px; }

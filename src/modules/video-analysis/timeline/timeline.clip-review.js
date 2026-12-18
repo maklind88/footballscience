@@ -5,7 +5,7 @@ import { getClipPrimaryLabel, getClipStartMs, getClipEndMs } from "./timeline.se
 
 const byClipTime = (a, b) => getClipStartMs(a) - getClipStartMs(b) || getClipEndMs(a) - getClipEndMs(b);
 
-function reviewClipLabel(clip) {
+export function reviewClipLabel(clip) {
   const primary = getClipPrimaryLabel(clip, "subPhase");
   return (primary === "Neutral" ? clip.subPhase || clip.sub_phase : primary) || "Clip";
 }

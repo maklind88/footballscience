@@ -13,6 +13,7 @@ import { timelineReviewSelection } from "./timeline.selection.js";
 import { createPlayerPairCache, createPlayerPairController } from "./timeline.player-pair.controller.js";
 import { clipSourceDuration, createClipReviewSources } from "./timeline.clip-source.js";
 import { createClipDrawing } from "./timeline.clip-drawing.controller.js";
+import { createBenchQueue } from "./matchBench.js";
 import { createClipPresentationFullscreen } from "./timeline.clip-presentation-fullscreen.js";
 import { openPlayerClipShare } from "../controllers/playerClipShareController.js";
 import { playerClipRecipients, playerClipSourceId, playerUnitClipRecipients } from "../services/playerClipDeliveryService.js";
@@ -454,6 +455,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     restoreViewport = preserveTimelineViewport(getRoot());
     pause();
     originalContext = contextKey();
+    const openBench = createBenchQueue();
     returnLane = trigger?.closest(".video-analysis-lane")?.querySelector("[data-video-analysis-timeline-category-label]")?.dataset.videoAnalysisTimelineCategoryLabel || "";
     returnToRow = Boolean(trigger?.matches("[data-video-analysis-timeline-category]"));
     returnPlaylistKey = trigger?.dataset.playlistLibraryOpen || "";
@@ -516,6 +518,15 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     dialog.addEventListener("click", async event => {
       if (event.target.closest("[data-video-analysis-timeline-edit-cancel]")) { requestClose(); return; }
       if (pending) return;
+      if (event.target.closest("[data-match-bench]") && canEditClip() && !presenting) {
+        preview?.pause();
+        openBench(dialog, activeClip, review.entries, id => {
+          if (contextKey() !== originalContext) return;
+          if (id === activeClip.id) preview?.restart();
+          else selectReviewClip(id);
+        });
+        return;
+      }
       const shareTrigger = event.target.closest("[data-player-clip-share]");
       const sideList = event.target.closest("[data-fs-side-list]");
       if (sideList) {

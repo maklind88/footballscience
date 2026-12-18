@@ -49,6 +49,36 @@ async function mount(page, { rows = focuses, goals, evidence, clipBank = [], int
   return { writes, detail, initial };
 }
 
+async function expectEqualFocusColumns(overview) {
+  const boxes = await overview.locator(".idp-focus-slot > :only-child").evaluateAll((cards) =>
+    cards.map((card) => card.getBoundingClientRect().toJSON()));
+  expect(boxes).toHaveLength(3);
+  for (const [index, box] of boxes.entries()) {
+    expect(box.width).toBeCloseTo(boxes[0].width, 1);
+    expect(box.top).toBeCloseTo(boxes[0].top, 1);
+    expect(box.bottom).toBeCloseTo(boxes[0].bottom, 1);
+    if (index) expect(box.left).toBeGreaterThan(boxes[index - 1].right);
+  }
+  const week = await overview.locator(".idp-focus-week").boundingBox();
+  expect(week.y).toBeGreaterThan(boxes[0].bottom);
+  expect(week.width).toBeCloseTo(boxes[2].right - boxes[0].left, 0);
+}
+
+test("long main focus, supporting focus and empty personal slot share one row at 1180px", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1180, height: 763 });
+  const { writes } = await mount(page, { rows: [
+    { ...focuses[0], title: "Appropriate save selection and execution based on ball-carrier/striker distance" },
+    focuses[1],
+  ], goals: [], courageCoach: true });
+  await page.locator("#idpWorkspace").evaluate((root) => { root.style.marginLeft = "88px"; });
+  const overview = page.locator(".idp-focus-overview");
+  await expectEqualFocusColumns(overview);
+  await expect(overview.getByRole("button", { name: "Add focus (Personal focus)" })).toBeVisible();
+  expect(await overview.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await overview.screenshot({ path: testInfo.outputPath("focus-row-1180.png") });
+  expect(writes).toEqual([]);
+});
+
 for (const width of [1280, 390]) {
   test(`main focus shortcuts keep linked content isolated at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
@@ -81,6 +111,7 @@ for (const width of [1280, 390]) {
     const weekly = page.locator(".idp-focus-week");
     await expect(weekly.getByRole("meter")).toHaveAttribute("aria-valuenow", "6");
     await expect(weekly.locator(".idp-week-checkin")).toContainText("2 attempts");
+    if (width === 1280) await expectEqualFocusColumns(page.locator(".idp-focus-overview"));
     await expect(page.locator(".idp-plan-exercise")).toContainText("Drive diagonally");
     await expect(page.locator(".idp-plan-pitch")).toBeVisible();
     expect(await page.locator(".idp-player-profile").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
@@ -293,13 +324,13 @@ for (const width of [1450, 768, 390]) {
     }
     const boxes = await cards.evaluateAll((items) => items.map((item) => { const { x, y, width, height } = item.getBoundingClientRect(); return { x, y, width, height }; }));
     expect(boxes.every((box) => box.x >= 0 && box.x + box.width <= width)).toBe(true);
-    expect(boxes[1].y).toBeGreaterThan(boxes[0].y + boxes[0].height);
-    if (width === 1450) {
-      expect(boxes[0].width).toBeGreaterThan(boxes[1].width * 2);
-      expect(boxes[1].y).toEqual(boxes[2].y);
-      expect(boxes[1].height).toEqual(boxes[2].height);
+    if (width >= 768) {
+      await expectEqualFocusColumns(overview);
     }
-    if (width === 390) expect(boxes[2].y).toBeGreaterThan(boxes[1].y + boxes[1].height);
+    if (width === 390) {
+      expect(boxes[1].y).toBeGreaterThan(boxes[0].y + boxes[0].height);
+      expect(boxes[2].y).toBeGreaterThan(boxes[1].y + boxes[1].height);
+    }
     const observation = page.locator(".idp-stream-item");
     const heading = observation.locator(".idp-stream-heading");
     const date = heading.locator("time");
@@ -434,7 +465,7 @@ test("a draft stays in its slot alongside an active focus of the same type", asy
   const main = page.locator('[data-idp-focus-slot="main"]');
   await expect(main.locator('[data-idp-select-focus="main-focus"]')).toBeVisible();
   await expect(main.locator('[data-idp-select-focus="draft-focus"]')).toBeVisible();
-  await expect(page.getByRole("region", { name: "Development focuses" }).locator(".idp-focus-add-secondary")).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Development focuses" }).locator(".idp-development-slot-empty")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Add focus (Personal focus)" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add focus", exact: true })).toBeVisible();
   await expect(page.locator(".idp-focus-history")).toHaveCount(0);

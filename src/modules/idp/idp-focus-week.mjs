@@ -70,16 +70,18 @@ export function renderFocusWeek(goals, { canEdit = false, detail = {}, today = t
   const roleRank = (goal) => goal.goalRole === "primary" ? 0 : goal.goalRole === "leadership" ? 2 : 1;
   const [goal] = active.sort((a, b) => trackingRank(a) - trackingRank(b) || roleRank(a) - roleRank(b));
   if (!goal) return `<div class="idp-focus-week is-empty">
-    <span class="idp-week-label">Goals</span><h3>No active goal linked to this focus</h3>${goalsLink}
+    <span>No active goal linked to the main focus</span>${goalsLink}
   </div>`;
   const report = reports.get(goal.id);
   const heading = report && reportPeriod(report, today);
   const tracking = Boolean(report || goal.playerTracksAttempts);
   return `<div class="idp-focus-week">
-    <div class="idp-week-row">${heading || `<span class="idp-week-label">Goal progress</span><span>${escapeHtml(goal.cadence || "")}</span>`}
-      ${active.length > 1 ? '<button class="idp-week-goals" type="button" data-idp-profile-linked="goal">View linked goals</button>' : ""}
+    <div class="idp-week-heading">
+      <div class="idp-week-row">${heading || `<span class="idp-week-label">Goal progress</span><span>${escapeHtml(goal.cadence || "")}</span>`}
+        ${active.length > 1 ? '<button class="idp-week-goals" type="button" data-idp-profile-linked="goal">View linked goals</button>' : ""}
+      </div>
+      <h3>${escapeHtml(goal.title || "Development goal")}</h3>
     </div>
-    <h3>${escapeHtml(goal.title || "Development goal")}</h3>
     ${report ? renderAttempts(report) : tracking ? "<span>Player report unavailable</span>" : renderMetric(goal)}
     ${renderCoach(goal, detail, canEdit, today, tracking)}
   </div>`;

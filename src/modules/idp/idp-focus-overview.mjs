@@ -55,7 +55,7 @@ function renderFocusLinks(detail, focusId) {
 const shortcuts = [
   ["goal", "Goal", '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'],
   ["clip", "Video", '<rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10 7-4v12l-7-4"/>'],
-  ["exercise", "Exercise", '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 9v12"/>'],
+  ["exercise", "Exercise", '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M12 5v14M2.5 9h4v6h-4m19-6h-4v6h4"/><circle cx="12" cy="12" r="2.5"/>'],
 ];
 
 function renderShortcuts(id, links) {

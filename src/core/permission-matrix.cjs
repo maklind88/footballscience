@@ -85,6 +85,7 @@ const platformPermissionMatrix = Object.freeze([
     admin: ["admin"],
     observe: ["admin", "coach"],
   }, {
+    routes: ["/api/notification-receipts"],
     storageKeys: [
       "football-dashboard-tasks-v1",
       "football-dashboard-notification-seen-v1",
@@ -500,6 +501,12 @@ const apiRouteSecurity = Object.freeze({
     moduleId: "leaderboard",
     actions: Object.freeze({ GET: "read", POST: "write" }),
     rateLimits: Object.freeze({ read: 90, write: 30 }),
+    enforcePermission: true,
+  }),
+  "/api/notification-receipts": Object.freeze({
+    moduleId: "home",
+    actions: Object.freeze({ GET: "read", POST: "write" }),
+    rateLimits: Object.freeze({ read: 60, write: 30 }),
     enforcePermission: true,
   }),
   "/api/team-seasons": Object.freeze({

@@ -1,6 +1,7 @@
 import { bindHomeSearch } from "./home-search.mjs";
 import { getHomeReminders } from "./coach-search.mjs";
 import { createReminderHistory, reminderKey, reminderStorageKey } from "./coach-reminders.mjs";
+import { createReminderAccount } from "./coach-reminder-account.mjs";
 import { dockWorkspaceTools } from "./workspace-top-card.mjs";
 
 const symbols = {
@@ -43,12 +44,18 @@ export function bindCoachTools(options) {
   let items = [];
   const history = createReminderHistory(doc.defaultView);
   const viewed = new Set();
+  const account = createReminderAccount({
+    win: doc.defaultView, scope, history, today: () => api.dashboard.getTodayValue(),
+    onChange: () => dialog.open ? render() : updateBell(),
+  });
   function pending() {
     const current = scope();
-    return current ? history.unread(current, getHomeReminders(api)) : [];
+    const rows = current ? getHomeReminders(api) : [];
+    const unread = history.unread(current, rows);
+    return account.observe(current, rows) ? null : unread;
   }
   function updateBell(rows = pending()) {
-    const unread = rows.length > 0;
+    const unread = Boolean(rows?.length);
     bell.toggleAttribute("data-unread", unread);
     bell.setAttribute("aria-label", unread ? "Notifications, unread" : "Notifications");
   }
@@ -66,6 +73,7 @@ export function bindCoachTools(options) {
   function acknowledge(rows) {
     if (!openedFor || scope() !== openedFor || !rows.length) return;
     history.acknowledge(openedFor, rows, api.dashboard.getTodayValue());
+    account.push();
     updateBell();
   }
   function dismiss() {
@@ -81,7 +89,8 @@ export function bindCoachTools(options) {
   }
   function render() {
     if (!openedFor || openedFor !== scope()) return dialog.close();
-    items = pending();
+    const ready = pending();
+    items = ready || [];
     viewed.clear();
     updateBell(items);
     results.replaceChildren();
@@ -89,7 +98,7 @@ export function bindCoachTools(options) {
     if (!items.length) {
       const empty = doc.createElement("p");
       empty.setAttribute("role", "status");
-      empty.textContent = "No new notifications";
+      empty.textContent = ready ? "No new notifications" : "Checking notifications…";
       results.append(empty);
     }
     items.forEach((row, index) => {
@@ -110,6 +119,7 @@ export function bindCoachTools(options) {
   function openNotifications() {
     if (!scope() || dialog.open || doc.querySelector("dialog[open]")) return;
     openedFor = scope();
+    account.checkOnOpen();
     homeSearch.close();
     doc.querySelectorAll(".platform-nav-more[open], .home-season-disclosure[open]").forEach(el => el.open = false);
     render();
@@ -121,7 +131,7 @@ export function bindCoachTools(options) {
     const row = items[index];
     if (!row || !openedFor || scope() !== openedFor) return dialog.close();
     // Check current permissions and record visibility again, even for an already open dialog.
-    if (!pending().some(item => reminderKey(item) === reminderKey(row) && item.title === row.title)) return render();
+    if (!pending()?.some(item => reminderKey(item) === reminderKey(row) && item.title === row.title)) return render();
     viewed.add(row);
     dismiss();
     activate(row);

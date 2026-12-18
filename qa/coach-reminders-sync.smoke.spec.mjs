@@ -1,0 +1,113 @@
+import { expect, test } from "@playwright/test";
+import { platformDefaultTeamId as teamId } from "../src/core/app-runtime-constants.mjs";
+import { installSetPiecesCentralFixture, qaCoach } from "./helpers/set-pieces-central-fixture.mjs";
+
+test.use({ serviceWorkers: "block" });
+
+const scheduleKey = "football-schedule-v1";
+const eventTitle = "QA private match reminder";
+const eventId = "qa-private-match";
+const receiptPattern = /^[a-f0-9]{64}$/;
+
+async function openDevice(page, baseURL, account, token) {
+  const origin = new URL(baseURL).origin;
+  // Only local static files may reach the network. No real sessions or team writes.
+  await page.route("**/*", route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    return url.origin === origin && request.method() === "GET" && !url.pathname.startsWith("/api/")
+      ? route.continue() : route.abort();
+  });
+  const fixture = await installSetPiecesCentralFixture(page, { viewport: { width: 1418, height: 754 } });
+  fixture.actor.user_metadata.teamId = teamId;
+  await page.route("**/npm/@supabase/supabase-js@2/**", route => route.fulfill({
+    contentType: "text/javascript",
+    body: `
+      const session = ${JSON.stringify({ access_token: token, user: fixture.actor })};
+      window.supabase = { createClient: () => ({ auth: {
+        getSession: async () => ({ data: { session }, error: null }),
+        refreshSession: async () => ({ data: { session }, error: null }),
+        getUser: async () => ({ data: { user: session.user }, error: null }),
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+      } }) };`,
+  }));
+  await page.route("**/api/app-state**", route => {
+    if (route.request().method() !== "GET") return route.abort();
+    return route.fulfill({ json: {
+      ok: true, entries: { [scheduleKey]: account.schedule },
+      metadata: { [scheduleKey]: { revision: 2, organizationId: "set-pieces-org", moduleId: "schedule" } },
+    } });
+  });
+  await page.addInitScript(({ key, schedule }) => localStorage.setItem(key, schedule),
+    { key: scheduleKey, schedule: account.schedule });
+  await page.route("**/api/notification-receipts**", route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    expect(url.origin).toBe(origin);
+    expect(url.pathname).toBe("/api/notification-receipts");
+    expect(decodeURIComponent(url.search)).not.toContain(eventId);
+    expect(decodeURIComponent(url.search)).not.toContain(eventTitle);
+    expect(request.headers().authorization).toBe(`Bearer ${token}`);
+    if (request.method() === "GET") {
+      account.reads.add(token);
+    } else {
+      expect(request.method()).toBe("POST");
+      const body = request.postDataJSON();
+      expect(body).toEqual({ teamId, receipts: [expect.stringMatching(receiptPattern)] });
+      account.writes.push(token);
+      account.receipts.add(body.receipts[0]);
+    }
+    return route.fulfill({ json: { ok: true, userId: qaCoach.id, teamId, receipts: [...account.receipts] } });
+  });
+  await page.goto("/?workspace=home", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__footballScienceAppReady && window.footballScienceCentralState?.isHydrated()
+    && document.body.dataset.activeWorkspace === "home");
+  await expect.poll(() => account.reads.has(token)).toBe(true);
+  const dismiss = page.locator("#dashboardModalRoot:not([hidden])").locator("[data-dashboard-tutorial-never], [data-dashboard-news-dismiss]").first();
+  if (await dismiss.isVisible()) await dismiss.click();
+  return { bell: page.locator("#homeNotifications"), dialog: page.getByRole("dialog", { name: "Notifications" }) };
+}
+
+async function expectRead({ bell, dialog }) {
+  await expect(bell).toHaveAccessibleName("Notifications");
+  await expect(bell).not.toHaveAttribute("data-unread");
+  await bell.click();
+  await expect(dialog.getByRole("status")).toHaveText("No new notifications");
+  await dialog.getByRole("button", { name: "Close" }).click();
+}
+
+test("Bell receipts follow the signed-in coach across active devices and a fresh sign-in", async ({ page, browser, baseURL }) => {
+  test.slow(); // Three independent app starts with no shared cookies or browser storage.
+  const date = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+  const schedule = JSON.stringify({
+    importVersion: "ncc-2026-numbers-v1", selectedDate: date,
+    selectedYear: Number(date.slice(0, 4)), selectedMonthIndex: Number(date.slice(5, 7)) - 1,
+    events: [{ id: eventId, date, time: "14:00", type: "match", title: eventTitle }],
+  });
+  const account = { schedule, receipts: new Set(), reads: new Set(), writes: [] };
+  const second = await browser.newContext({ baseURL, serviceWorkers: "block" });
+  const fresh = await browser.newContext({ baseURL, serviceWorkers: "block" });
+  try {
+    const first = await openDevice(page, baseURL, account, "qa-first");
+    const otherPage = await second.newPage();
+    const other = await openDevice(otherPage, baseURL, account, "qa-second");
+    await expect(first.bell).toHaveAccessibleName("Notifications, unread");
+    await expect(other.bell).toHaveAccessibleName("Notifications, unread");
+    expect(account.writes).toEqual([]);
+    await first.bell.click();
+    await expect(first.dialog).toContainText(eventTitle);
+    await first.dialog.getByRole("button", { name: "Close" }).click();
+    await expect(first.bell).not.toHaveAttribute("data-unread");
+    await expect.poll(() => account.writes).toEqual(["qa-first"]);
+
+    account.reads.delete("qa-second");
+    await otherPage.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect.poll(() => account.reads.has("qa-second")).toBe(true);
+    await expectRead(other);
+    await expectRead(await openDevice(await fresh.newPage(), baseURL, account, "qa-fresh"));
+    expect(account.writes).toEqual(["qa-first"]);
+  } finally {
+    await second.close();
+    await fresh.close();
+  }
+});

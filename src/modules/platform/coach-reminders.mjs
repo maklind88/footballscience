@@ -1,4 +1,4 @@
-// This is a per-device receipt for the bell, not a task update or a chat read receipt.
+// Local bell cache and offline outbox. No task updates or chat read receipts.
 export const reminderStorageKey = scope => "fs-home-reminders-v1:" + scope;
 
 const legacyKey = row => JSON.stringify([row.type, row.id, row.keywords]);
@@ -63,5 +63,5 @@ export function createReminderHistory(win) {
     save(scope, known);
   }
 
-  return { unread, acknowledge };
+  return { read, unread, acknowledge };
 }

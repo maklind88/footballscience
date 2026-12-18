@@ -217,7 +217,8 @@ async function fetchPlatformIdentityRows(actorId, options = {}) {
   const [organizations, clubs, teams] = await Promise.all([
     fetchRowsByIds("platform_organizations", organizationIds, ORGANIZATION_SELECT, options),
     fetchRowsByIds("platform_clubs", clubIds, CLUB_SELECT, options),
-    fetchRowsByIds("platform_teams", teamIds, TEAM_SELECT, options),
+    fetchRowsByIds("platform_teams", teamIds, options.includeLegacyTeamId
+      ? TEAM_SELECT + ",legacy_team_id:metadata->>legacyTeamId" : TEAM_SELECT, options),
   ]);
 
   for (const result of [organizations, clubs, teams]) {
@@ -419,6 +420,7 @@ function createPlatformActorScopePayload(actor, rawUser, rows) {
       })),
       teams: (rows.teams || []).map((row) => ({
         ...tenantSummary(row, null),
+        ...(row.legacy_team_id ? { legacyTeamId: normalizeString(row.legacy_team_id, 120) } : {}),
         organizationId: normalizeString(row.organization_id, 120),
         clubId: normalizeString(row.club_id, 120),
       })),

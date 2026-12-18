@@ -18,7 +18,6 @@ const {
   normalizePlayerRole,
   normalizeText,
   normalizeUuid,
-  paramsPath,
   patchRows,
   rejectForbiddenPayload,
   selectRows,

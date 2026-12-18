@@ -32,11 +32,6 @@ async function scopedClip(scope = {}, clipId = "") {
   return result.ok ? rowList(result)[0] || null : null;
 }
 
-async function scopedTrack(scope = {}, trackId = "") {
-  const result = await scopedTrackResult(scope, trackId);
-  return result.ok ? result.row : null;
-}
-
 async function scopedTrackResult(scope = {}, trackId = "") {
   const id = normalizeUuid(trackId);
   if (!id) return { ok: true, row: null };

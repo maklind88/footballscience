@@ -641,10 +641,6 @@ function filterValue(value) {
   return encodeURIComponent(String(value || ""));
 }
 
-function jsonValue(value) {
-  return JSON.stringify(value);
-}
-
 function timeoutSignal(timeoutMs = CHAT_DB_REQUEST_TIMEOUT_MS) {
   return typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
     ? AbortSignal.timeout(timeoutMs)
@@ -1497,10 +1493,6 @@ async function resolveThreadForAction(actor, body = {}, options = {}) {
   }
 
   return ensureScopedThread(actor, body, scope, options);
-}
-
-async function isThreadParticipant(actor, threadId) {
-  return Boolean(await readActorThreadParticipant(actor, threadId));
 }
 
 async function readActorThreadParticipant(actor, threadId, { strict = false } = {}) {

@@ -929,10 +929,6 @@ function getSessionPlannerSessions(state) {
     : {};
 }
 
-function getSessionPlannerBlockCount(session) {
-  return Array.isArray(session?.blocks) ? session.blocks.length : 0;
-}
-
 function parseSessionPlannerGuardTimestamp(value) {
   const timestamp = typeof value === "number" ? value : new Date(value || 0).getTime();
   return Number.isFinite(timestamp) ? timestamp : 0;
@@ -1743,10 +1739,6 @@ function mergePlayerProfileChangeLog(existingEntries = [], incomingEntries = [])
   });
 
   return normalizePlayerProfileChangeLog(Array.from(entriesByKey.values()));
-}
-
-function getPlayerProfileLifecycleChangeTime(entries = [], playerId = "", types = []) {
-  return getPlayerProfileLifecycleChangeTimeForKeys(entries, getPlayerProfileIdentityKeys(playerId), types);
 }
 
 function getPlayerProfileLifecycleChangeTimeForKeys(entries = [], identityKeys = [], types = []) {

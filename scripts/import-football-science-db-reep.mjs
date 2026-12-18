@@ -117,17 +117,6 @@ function normalizeText(value, maxLength = 240) {
   return String(value || "").replace(/\s+/g, " ").trim().slice(0, maxLength);
 }
 
-function normalizeIdentityText(value = "", maxLength = 240) {
-  return normalizeText(value, maxLength)
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, maxLength);
-}
-
 function normalizeSourceSystem(value = "") {
   return normalizeText(value, 60)
     .toLowerCase()

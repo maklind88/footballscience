@@ -2,7 +2,6 @@ const { readConfig, buildSupabaseKeyHeaders } = require("./supabase-admin.js");
 
 const PLATFORM_IDENTITY_SCOPE_SCHEMA = "footballscience-platform-identity-scope-v1";
 const PLATFORM_ROLES = new Set(["admin", "club-admin", "team-admin", "coach", "scout", "analyst", "performance", "medical", "guest"]);
-const MANAGER_ROLES = new Set(["admin", "club-admin", "team-admin"]);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_TEXT_LENGTH = 240;
 

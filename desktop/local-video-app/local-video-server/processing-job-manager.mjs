@@ -38,13 +38,6 @@ export function createProcessingJobManager(options = {}) {
     }
   }
 
-  function update(id, values = {}) {
-    const job = jobs.get(id);
-    if (!job) return null;
-    Object.assign(job, values);
-    return snapshot(job);
-  }
-
   function finish(job, status, values = {}) {
     job.status = status;
     job.stage = status;

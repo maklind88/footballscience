@@ -106,12 +106,10 @@ function createHarness() {
     getActiveWorkspaceId: () => "schedule",
     getCurrentPlatformUser: () => ({ id: "coach-1" }),
     handleSyncedStateValue: (key, value) => handledKeys.push({ key, value }),
-    isSessionPlannerAutosaveKey: (key) => key === storageKeys.sessionPlannerStorageKey,
     mergePeriodizationStatePreservingLocalUi: (_currentValue, syncedValue) => `periodization:${syncedValue}`,
     mergeScheduleStatePreservingLocalUi: (_currentValue, syncedValue) => `schedule:${syncedValue}`,
     getSessionPlannerLocalUiState: () => ({ state: {} }),
     setAutosaveStatusForKey: (...args) => autosaveStatuses.push(args),
-    shouldDeferCentralizedAppStateReload: () => false,
     showSessionPlannerToast: (...args) => autosaveStatuses.push(["toast", ...args]),
   });
   return { autosaveStatuses, facade, handledKeys, localStorage, storageKeys, syncCalls, timers };

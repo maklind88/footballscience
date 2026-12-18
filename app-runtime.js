@@ -44,20 +44,17 @@ import {
   dashboardPresentationStorageKey,
   mergeDashboardPresentationStatePreservingLocalEdits,
 } from "./src/modules/presentation-mode/index.mjs";
-import { formatMonthYearLabel, formatScheduleMonthName, getScheduleDayWarnings as getScheduleDayWarningsFromModule, getScheduleMainEvent as getScheduleMainEventFromModule } from "./src/modules/schedule/schedule-selectors.mjs";
+import "./src/modules/schedule/schedule-selectors.mjs";
 import { createScheduleHomeMonthRenderer } from "./src/modules/schedule/schedule-home-month-renderer.mjs";
 import {
-  cloneScheduleState,
-  createDefaultScheduleState,
   formatScheduleDateValue,
-  mergeImportedScheduleEvents,
   mergeScheduleStatePreservingLocalUi,
   parseScheduleDateValue,
   scheduleEventTypes,
   scheduleMainEventPriority,
 } from "./src/modules/schedule/schedule-state.mjs";
-import { defaultScoutingState, scoutingCoreMetricOptions, scoutingPriorityOptions, scoutingShadowSlots, scoutingStatusOptions, scoutingTabs } from "./src/modules/scouting/scouting-defaults.mjs";
-import { cloneScoutingState, normalizeScoutingDatabaseFilters, normalizeScoutingFormationValue, normalizeScoutingMyTeamPositions, normalizeScoutingRecordIds, normalizeScoutingText, preserveScoutingTransientUiState } from "./src/modules/scouting/scouting-state.mjs";
+import "./src/modules/scouting/scouting-defaults.mjs";
+import { preserveScoutingTransientUiState } from "./src/modules/scouting/scouting-state.mjs";
 import {
   createPeriodizationStateAdapter,
   periodizationFieldUpdatedAtKey,
@@ -69,18 +66,16 @@ import {
 import { createPeriodizationRenderer } from "./src/modules/periodization/periodization-renderer.mjs";
 import {
   sessionPlannerDefaultExerciseLibrary,
-  sessionPlannerExerciseLibraryBackupSchema,
   sessionPlannerExerciseLibraryBackupStorageKey,
-  sessionPlannerExerciseLibraryFoldersBackupSchema,
   sessionPlannerExerciseLibraryFoldersBackupStorageKey,
   sessionPlannerExerciseLibraryFoldersStorageKey,
   sessionPlannerExerciseLibraryStorageKey,
   sessionPlannerExerciseLibraryVersionLimit,
   sessionPlannerLibrarySortOptions,
 } from "./src/modules/exercise-library/index.mjs";
-import { bindSessionPlannerRuntimeBindings, createSessionPlannerAutosaveBoundary, formatSessionPlannerHistoryTime as formatSessionPlannerHistoryTimeFromModule, getSessionPlannerHistoryActionLabel as getSessionPlannerHistoryActionLabelFromModule, getSessionPlannerHistoryActorLabel as getSessionPlannerHistoryActorLabelFromModule, sessionPlannerPlayerBoardAutoModeOptions, sessionPlannerPlayerBoardColorOptions, sessionPlannerPlayerBoardMaxTeamCount, sessionPlannerPrintPaperOptions, sessionPlannerPrintSectionOptions, sessionPlannerStorageKey, sessionPlannerTacticalMaxFrames, sessionPlannerTacticalPitchDimensions, sessionPlannerTacticalPitchModeKeys, sessionPlannerTacticalPitchModeOptions, sessionPlannerTacticalSnapStep } from "./src/modules/session-planner/index.mjs";
+import { bindSessionPlannerRuntimeBindings, createSessionPlannerAutosaveBoundary, formatSessionPlannerHistoryTime as formatSessionPlannerHistoryTimeFromModule, getSessionPlannerHistoryActionLabel as getSessionPlannerHistoryActionLabelFromModule, getSessionPlannerHistoryActorLabel as getSessionPlannerHistoryActorLabelFromModule, sessionPlannerPlayerBoardAutoModeOptions, sessionPlannerPlayerBoardColorOptions, sessionPlannerPlayerBoardMaxTeamCount, sessionPlannerPrintPaperOptions, sessionPlannerPrintSectionOptions, sessionPlannerStorageKey, sessionPlannerTacticalMaxFrames, sessionPlannerTacticalPitchModeKeys, sessionPlannerTacticalPitchModeOptions, sessionPlannerTacticalSnapStep } from "./src/modules/session-planner/index.mjs";
 import { createSessionPlannerAppRuntimeComposition } from "./src/modules/session-planner/session-planner-app-runtime-composer.mjs";
-import { getSessionPlannerTacticalEndpointCoordinates, getMedicalAvailabilityItems, getSessionPlannerSelectedSession, getSessionPlannerSelectedBlock, getSessionPlannerPlayerBoardSelectedColorIds, getSessionPlannerTacticalActiveFrameId, ensureSessionPlannerTacticalFrames, getSessionPlannerTacticalSelectedElementIds, isSessionPlannerTacticalElementSelected, renderSessionPlannerTacticalSelectionBox, isSessionPlannerTacticalEndpointElement, updateSelectedSessionPlannerBlockField, getSessionPlannerDateLabel, renderSessionPlannerExerciseVisual, renderSessionPlannerActionIcon, canRemoveSessionPlannerLibraryExerciseFromSelectedFolder, getSessionPlannerPlayerBoardProfileState, getSessionPlannerPlayerBoardSyncedPlayer, getSessionPlannerPlayerBoardBridgeContract, getSessionPlannerPlayerBoardBridgeRoleLabel, getSessionPlannerPlayerBoardBridgeBestMatches, getSessionPlannerPlayerBoardBridgeSummary, getSessionPlannerPlayerBoardCustomPerson, getSessionPlannerPlayerBoardPlayers, getSessionPlannerPlayerBoardSummary, getSessionPlannerPlayerBoardWarnings, syncSessionPlannerPlayerBoardSelection, getSessionPlannerPlayerBoardPosition, getSessionPlannerPlayerBoardPositionById, getSessionPlannerPlayerBoardReadableSpacing, getSessionPlannerReadablePlayerBoardPositions, formatSessionPlannerHistoryTime, getSessionPlannerHistoryActorLabel, getSessionPlannerHistoryActionLabel, getSessionPlannerMedicalAvailability, renderSessionPlannerWorkspace, selectSessionPlannerDate, selectSessionPlannerBlock, setSessionPlannerTacticalboardOpen, setSessionPlannerPlayerBoardOpen, removeSessionPlannerPlayerBoardCustomPerson, openSessionPlannerPlayerBoardCustomPersonEditor, saveSessionPlannerPlayerBoardCustomPersonFromForm, persistSessionPlannerTacticalElements, refreshSessionPlannerTacticalboardCanvas, isSessionPlannerTacticalLineTool, isSessionPlannerTacticalPlacementTool, uniqueValues, setSessionPlannerTacticalSelectedElements, setSessionPlannerTacticalTool, addSessionPlannerTacticalElement, updateSelectedSessionPlannerTacticalElement, arrangeSelectedSessionPlannerTacticalElements, copySelectedSessionPlannerTacticalElements, pasteSessionPlannerTacticalClipboard, shouldPlaceSessionPlannerTacticalDoubleClick, shouldSkipRepeatedSessionPlannerTacticalPlacement, handleSessionPlannerTacticalCanvasClick, handleSessionPlannerTacticalCanvasDoubleClick, startSessionPlannerTacticalDrag, updateSessionPlannerTacticalDrag, finishSessionPlannerTacticalDrag, renderSessionPlannerCentralSyncConflictOverlay, getSessionPlannerPlayerBoardRule, isSessionPlannerPlayerVisibleForBoard, getSessionPlannerPlayerBoardCustomPeople, createSessionPlannerPlayerBoardCustomItem, copySessionPlannerPlayerBoardTeamsFromBlock, getSessionPlannerAvailabilityItems, removeSessionPlannerPrintRoot, printSessionPlannerCurrentSession, renderSessionPlannerToast, showSessionPlannerToast, commitSessionPlannerExerciseToLibrary, queueSessionPlannerLibrarySaveConflict, resolveSessionPlannerLibrarySaveConflict, saveSelectedSessionPlannerExerciseToLibrary, deleteSessionPlannerLibraryExercise, restoreSessionPlannerLibraryExercise, createSessionPlannerDefaultSession, createSessionPlannerEmptySession, getSessionPlannerPeriodizationOverride, isSessionPlannerOffDate, createSessionPlannerSessionForNewPlan, isGeneratedDefaultSessionPlannerSession, shouldStripSessionPlannerGeneratedDefaultSession, shouldClearSessionPlannerSessionForDate, cloneSessionPlannerSession, createSessionPlannerDefaultState, parseSessionPlannerBlockReductionGuardTime, normalizeSessionPlannerBlockReductionGuard, canReduceSessionPlannerBlocksForDate, normalizeSessionPlannerBlockDeletionTombstones, markSessionPlannerBlockReductionAllowed, markSessionPlannerBlockDeleted, applySessionPlannerBlockReductionGuard, applySessionPlannerBlockDeletionTombstones, getSessionPlannerDeletedBlockIds, cloneSessionPlannerBlockMergeValue, isSessionPlannerBlockFieldEmptyValue, getSessionPlannerBlockFieldUpdatedAtMs, markSessionPlannerBlockFieldsUpdated, mergeSessionPlannerBlockForWrite, filterSessionPlannerDeletedBlocksForWrite, mergeSessionPlannerSessionForWrite, cloneSessionPlannerState, mergeSessionPlannerStateForWrite, mergeSessionPlannerStateFromBackup, assignSessionPlannerBlockFieldValue, syncSelectedSessionPlannerBlockFieldsFromDom, readSessionPlannerState, persistNormalizedSessionPlannerState, findSessionPlannerStateInSnapshots, queueSessionPlannerSnapshotRecovery, writeSessionPlannerState } from "./src/modules/session-planner/session-planner-runtime-accessors.mjs";
+import { getMedicalAvailabilityItems, getSessionPlannerSelectedSession, getSessionPlannerSelectedBlock, getSessionPlannerPlayerBoardSelectedColorIds, getSessionPlannerTacticalActiveFrameId, ensureSessionPlannerTacticalFrames, getSessionPlannerTacticalSelectedElementIds, isSessionPlannerTacticalElementSelected, renderSessionPlannerTacticalSelectionBox, isSessionPlannerTacticalEndpointElement, updateSelectedSessionPlannerBlockField, getSessionPlannerDateLabel, renderSessionPlannerExerciseVisual, renderSessionPlannerActionIcon, canRemoveSessionPlannerLibraryExerciseFromSelectedFolder, getSessionPlannerPlayerBoardProfileState, getSessionPlannerPlayerBoardSyncedPlayer, getSessionPlannerPlayerBoardBridgeContract, getSessionPlannerPlayerBoardBridgeRoleLabel, getSessionPlannerPlayerBoardBridgeBestMatches, getSessionPlannerPlayerBoardBridgeSummary, getSessionPlannerPlayerBoardCustomPerson, getSessionPlannerPlayerBoardPlayers, getSessionPlannerPlayerBoardSummary, getSessionPlannerPlayerBoardWarnings, syncSessionPlannerPlayerBoardSelection, getSessionPlannerPlayerBoardPosition, getSessionPlannerPlayerBoardPositionById, getSessionPlannerPlayerBoardReadableSpacing, getSessionPlannerReadablePlayerBoardPositions, getSessionPlannerMedicalAvailability, renderSessionPlannerWorkspace, selectSessionPlannerDate, setSessionPlannerTacticalboardOpen, getSessionPlannerPlayerBoardCustomPeople, createSessionPlannerPlayerBoardCustomItem, getSessionPlannerAvailabilityItems, renderSessionPlannerToast, showSessionPlannerToast, createSessionPlannerEmptySession, createSessionPlannerSessionForNewPlan, shouldClearSessionPlannerSessionForDate, cloneSessionPlannerSession, syncSelectedSessionPlannerBlockFieldsFromDom, readSessionPlannerState, queueSessionPlannerSnapshotRecovery, writeSessionPlannerState } from "./src/modules/session-planner/session-planner-runtime-accessors.mjs";
 import { createPlatformModuleLoader } from "./src/core/platform-module-loader.mjs";
 import { createPlatformShellRuntime } from "./src/core/platform-shell-runtime.mjs";
 import { createInstallAppController } from "./src/core/install-app-controller.mjs";
@@ -90,7 +85,7 @@ import { createPlatformAppRuntimeServices } from "./src/core/platform-app-runtim
 import { createWorkspaceRuntimeComposition } from "./src/core/workspace-runtime-composer.mjs";
 import { createPlatformUserRuntimeService } from "./src/core/platform-user-runtime-service.mjs";
 import { createMedicalRuntimeServiceComposition } from "./src/modules/medical/medical-runtime-service-composer.mjs";
-import { configurePlatformRuntimeAccessors, mergePeriodizationStatePreservingLocalUi, renderPlayerProfilesWorkspaceMessage, cloneDefaultPlatformStructureState, normalizePlatformStructureText, normalizePlatformStructureComparable, isLegacyPlatformStructureValue, isLegacyPlatformTeam, hasPlatformWorkspaceScope, slugifyPlatformStructureValue, normalizePlatformStructureId, createPlatformStructureId, normalizePlatformClub, normalizePlatformTeam, normalizePlatformStructureState, isLegacyPlatformTeamPlaceholderName, readPlatformStructureState, writePlatformStructureState, getPlatformStructureState, getPlatformClubById, getPlatformTeamById, syncPlatformStructureWithUsers, getUserTeamId, getUserClubId, getUserTeamName, getActivePlatformTeam, getPlatformTeamDisplayTeam, getPlatformTeamDisplayName, writePlatformTeamLogo, getUserClubName, getUserScopeLabel, canAdminViewUser, canAdminManageUser, getScopedPlatformUsers, getScopedPlatformClubs, getScopedPlatformTeams, normalizeAdminUserSubmissionValues, normalizeWorkspaceAccessEntry, getWorkspaceAccessConfig, getWorkspaceByIdFromPool, canUserAccessWorkspace, canCurrentUserAccessWorkspace, canUserEditWorkspace, canCurrentUserEditWorkspace, canEditScheduleWorkspace, canEditSessionPlanner, canEditPeriodizationWorkspace, canEditGameSimulatorWorkspace, canEditScoutingWorkspace, getAccessibleWorkspacePool, getVisibleWorkspacePool, mergeWorkspaceDefinitions, cloneHubState, clonePersistableWorkspaceHubState, repairWorkspaceState, getWorkspaceIdFromUrl, readRememberedWorkspaceId, rememberActiveWorkspaceId, readWorkspaceHubState, writeWorkspaceHubState, getWorkspaceById, getSafeWorkspaceId, getWorkspaceViewId, getPeriodizationDay, ensurePeriodizationState, writePeriodizationDay, selectPeriodizationDate, openPeriodizationDateForDashboard, readPeriodizationState, writePeriodizationState, setPeriodizationMonth, shiftPeriodizationMonth, jumpPeriodizationToToday, readScheduleState, ensureScheduleState, writeScheduleState, readScoutingState, writeScoutingState, ensureScoutingState, getPeriodizationMultiSelectOpenField, setPeriodizationMultiSelectOpenField, setPeriodizationSelection, getPeriodizationOverlayState, setPeriodizationOverlayMode, setPeriodizationOverlayState, readTransferRoomState, ensureTransferRoomState, syncTransferRoomLinkedState, canUserAccessTransferRoom, canUserEditTransferRoom, addTransferRoomTargetFromScoutingSnapshot, getTransferRoomWorkspaceContext, hydrateWorkspaceModuleState, loadGameplanModule, loadScoutingWorkspaceModule, loadTransferRoomWorkspaceModule, renderAnalysisRoomWorkspace, renderGameplanWorkspace, renderScoutingWorkspace, renderTransferRoomWorkspace, renderPeriodizationWorkspace, renderSessionPlannerPeriodizationOverlay, renderSessionPlannerPeriodizationSummary, initializeWorkspaceHub, renderWorkspaceChrome, setActiveWorkspace, reloadCentralizedAppStateFromStorage, readSessionPlannerStatePreservingUiSelection, shouldDeferCentralizedAppStateReload, setCentralizedAppStateReloadPending, requestCentralizedAppStateReload, flushDeferredCentralizedAppStateReload, refreshCentralStateFromSource, formatScheduleBlockSummary, getScheduleEventsForDate, getScheduleMainEvent, getScheduleDayWarnings, getScheduledSessionTitleForDate, getScheduleSelectedDayContext, getScheduleSessionEventForDate, getScheduleSessionSnapshot, isScheduleSessionEvent, openCredentialsMailto, buildTemporaryLoginMessage, getAdminManagedWorkspaces, getAdminAuditState, getReadinessState, getSelectedAdminUserId, getAdminUsersForTeam, getAdminUserInitials, createAdminClubFromForm, createAdminTeamFromForm, loadAdminAuditLog, loadPlatformReadinessReport, publishPlatformAppearanceConfig, getAdminTransferRoomAccessTeamId, renderAdminWorkspace } from "./src/core/platform-runtime-accessors.mjs";
+import { configurePlatformRuntimeAccessors, mergePeriodizationStatePreservingLocalUi, renderPlayerProfilesWorkspaceMessage, normalizePlatformStructureText, normalizePlatformStructureComparable, isLegacyPlatformStructureValue, isLegacyPlatformTeam, hasPlatformWorkspaceScope, createPlatformStructureId, normalizePlatformClub, normalizePlatformTeam, isLegacyPlatformTeamPlaceholderName, readPlatformStructureState, writePlatformStructureState, getPlatformStructureState, getPlatformClubById, getPlatformTeamById, syncPlatformStructureWithUsers, getUserTeamId, getUserClubId, getUserTeamName, getPlatformTeamDisplayTeam, getPlatformTeamDisplayName, writePlatformTeamLogo, getUserClubName, getUserScopeLabel, canAdminManageUser, getScopedPlatformUsers, getScopedPlatformClubs, getScopedPlatformTeams, normalizeAdminUserSubmissionValues, normalizeWorkspaceAccessEntry, getWorkspaceAccessConfig, getWorkspaceByIdFromPool, canCurrentUserAccessWorkspace, canCurrentUserEditWorkspace, canEditScheduleWorkspace, canEditSessionPlanner, canEditPeriodizationWorkspace, canEditGameSimulatorWorkspace, canEditScoutingWorkspace, getAccessibleWorkspacePool, getVisibleWorkspacePool, repairWorkspaceState, getWorkspaceIdFromUrl, readRememberedWorkspaceId, rememberActiveWorkspaceId, readWorkspaceHubState, writeWorkspaceHubState, getWorkspaceById, getSafeWorkspaceId, getWorkspaceViewId, getPeriodizationDay, ensurePeriodizationState, writePeriodizationDay, selectPeriodizationDate, openPeriodizationDateForDashboard, readPeriodizationState, writePeriodizationState, setPeriodizationMonth, shiftPeriodizationMonth, jumpPeriodizationToToday, readScheduleState, writeScheduleState, readScoutingState, writeScoutingState, ensureScoutingState, getPeriodizationMultiSelectOpenField, setPeriodizationMultiSelectOpenField, setPeriodizationSelection, getPeriodizationOverlayState, setPeriodizationOverlayMode, setPeriodizationOverlayState, readTransferRoomState, ensureTransferRoomState, syncTransferRoomLinkedState, canUserAccessTransferRoom, canUserEditTransferRoom, hydrateWorkspaceModuleState, renderAnalysisRoomWorkspace, renderGameplanWorkspace, renderScoutingWorkspace, renderTransferRoomWorkspace, renderPeriodizationWorkspace, renderSessionPlannerPeriodizationOverlay, renderSessionPlannerPeriodizationSummary, initializeWorkspaceHub, renderWorkspaceChrome, setActiveWorkspace, reloadCentralizedAppStateFromStorage, readSessionPlannerStatePreservingUiSelection, shouldDeferCentralizedAppStateReload, setCentralizedAppStateReloadPending, requestCentralizedAppStateReload, flushDeferredCentralizedAppStateReload, refreshCentralStateFromSource, formatScheduleBlockSummary, getScheduleEventsForDate, getScheduleMainEvent, getScheduledSessionTitleForDate, getScheduleSessionEventForDate, isScheduleSessionEvent, openCredentialsMailto, buildTemporaryLoginMessage, getAdminManagedWorkspaces, getAdminAuditState, getSelectedAdminUserId, getAdminUsersForTeam, getAdminUserInitials, createAdminClubFromForm, createAdminTeamFromForm, loadAdminAuditLog, loadPlatformReadinessReport, publishPlatformAppearanceConfig, getAdminTransferRoomAccessTeamId, renderAdminWorkspace } from "./src/core/platform-runtime-accessors.mjs";
 import { canEditLeaderboard, canViewLeaderboard, getLeaderboardSnapshot, mountLeaderboardHome, openLeaderboardAward, renderIdpWorkspace, unmountLeaderboardHome } from "./src/core/platform-runtime-accessors.mjs";
 import { createPlatformAutosaveStatusController } from "./src/core/platform-autosave-status.mjs";
 import { createDashboardId, createDashboardJsonStorage, createDashboardWorkspaceQueryEngine } from "./src/core/dashboard-runtime-utils.mjs";
@@ -98,7 +93,7 @@ import { createPlatformRuntimeHelpers } from "./src/core/platform-runtime-helper
 import { createCentralRuntimeFacade, dataSafetySnapshotStoreName } from "./src/core/central-runtime-facade.mjs";
 import { bindPlatformWorkspaceRuntimeBindings } from "./src/core/platform-workspace-runtime-bindings.mjs";
 import { bindPlatformGlobalRuntimeEvents } from "./src/core/platform-global-runtime-bindings.mjs";
-import { canonicalPlatformClubValues, canonicalPlatformTeamValues, dashboardNotificationSeenStorageKey, dataSafetyDatabaseName, dataSafetyExportSchema, dataSafetyStorageKey, defaultWorkspaceAccess, defaultWorkspaceEditAccess, gameplanStorageKey, legacyPlatformStructureValues, maxProfileImageUploadDataUrlLength, maxProfileImageUrlLength, medicalTeamStorageKey, platformAppearanceStorageKey, platformDefaultClubId, platformDefaultClubName, platformDefaultClubShortName, platformDefaultTeamId, platformDefaultTeamLevel, platformDefaultTeamName, playerProfileAgeCacheStorageKey, playerProfileChangeLogLimit, playerProfilesDefaultRosterVersion, playerProfilesSchemaVersion, playerProfilesStorageKey, requiredWorkspaceAccess, scoutingStorageKey, sequenceLibraryStorageKey, sequenceStorageKey, sessionPlannerBlockMergeFields, sessionPlannerBlockMergeFieldSet, setPiecesRoomStorageKey, transferRoomStorageKey } from "./src/core/app-runtime-constants.mjs";
+import { dashboardNotificationSeenStorageKey, dataSafetyDatabaseName, dataSafetyExportSchema, dataSafetyStorageKey, gameplanStorageKey, maxProfileImageUploadDataUrlLength, maxProfileImageUrlLength, medicalTeamStorageKey, platformAppearanceStorageKey, platformDefaultTeamId, playerProfileAgeCacheStorageKey, playerProfileChangeLogLimit, playerProfilesDefaultRosterVersion, playerProfilesSchemaVersion, playerProfilesStorageKey, scoutingStorageKey, sequenceLibraryStorageKey, sequenceStorageKey, sessionPlannerBlockMergeFields, sessionPlannerBlockMergeFieldSet, setPiecesRoomStorageKey, transferRoomStorageKey } from "./src/core/app-runtime-constants.mjs";
 import { addCalendarDays, clamp, escapeHtml, formatDashboardDateTime, formatDashboardTime, formatDataSafetyTime, isEditableKeyboardTarget, logEvent, maybeCopyToClipboard, setFormSubmitButtonState, togglePasswordInputVisibility } from "./src/core/runtime-ui-helpers.mjs";
 import { installPlatformOverlayStability } from "./src/core/overlay-stability.mjs";
 import { defaultHubState, placeholderWorkspaceContent, platformSidebarMoreOrder, platformSidebarPrimaryOrder, topIconMenuOrder } from "./src/core/workspace-defaults.mjs";
@@ -124,26 +119,21 @@ import {
   getSquadChangeSummary,
   playerProfileAttributeGroups,
   playerProfileCareerPhaseOptions,
-  playerProfileChangeFieldDefinitions,
   playerProfileIdpStatusOptions,
   playerProfilePreferredSideOptions,
   playerProfileRoleGroupOptions,
   playerProfileRoleOptions,
   playerProfileRosterFilterOptions,
-  playerProfileRosterTypeAliases,
   playerProfileRosterTypeOptions,
   playerProfileSquadStatusOptions,
   playerProfileStatusOptions,
   playerProfileTabOptions,
-  playerRoleDnaDefinitions,
   renderPlayerProfileAvatar,
   renderPlayerProfileAvatarUpload,
-  squadFormationOptions,
 } from "./src/modules/squad/index.mjs";
 import * as playerProfileRuntimeAccessors from "./src/modules/squad/player-profile-runtime-accessors.mjs";
 import {
   bindMedicalRuntimeBindings,
-  createMedicalRuntimeService,
   defaultMedicalPlayers,
   medicalActualParticipationFallback,
   medicalClearanceRoles,
@@ -167,72 +157,37 @@ import {
 import * as medicalRuntimeAccessors from "./src/modules/medical/medical-runtime-accessors.mjs";
 import { createGameSimulatorLazyRuntimeBridge } from "./src/modules/game-simulator/index.mjs";
 const {
-configurePlayerProfileRuntimeAccessors,
-readPlayerProfileAgeCache, ensurePlayerProfileAgeCache, writePlayerProfileAgeCache, getPlayerProfileAgeCacheEntry,
-getCurrentSquadActorLabel, recordPlayerProfileChange, getPlayerProfileChangeLog, getRecentPlayerProfileChangeLog,
-clonePlayerProfilesState, buildPlayerProfileFromMedicalTrainingGuest, syncPlayerProfilesFromMedicalTrainingGuests,
-readPlayerProfilesState, writePlayerProfilesState, getPlayerProfileAgeHydrationCandidates,
-buildPlayerProfileAgeHydrationPayload, mergePlayerProfileAgeHydrationResult, hydratePlayerProfileAgesOnce,
-queuePlayerProfileAgeHydration, ensurePlayerProfilesState, canEditPlayerProfiles, getPlayerProfilesAccessLabel,
-getSelectedPlayerProfile, openPlayerProfileModal, closePlayerProfileModal, openPlayerProfileNewPlayerModal,
-closePlayerProfileNewPlayerModal, getLatestManualMedicalLog, getPlayerProfileMedicalStatusOverride,
-getPlayerProfileEffectiveStatusFromSnapshot, getPlayerProfileEffectiveStatus, getPlayerProfileMedicalSnapshot,
-getVisiblePlayerProfiles, getAllTemporaryPlayerProfiles, renderPlayerProfileStatusChip, renderSquadRosterSections,
-renderPlayerProfilesRosterListOnly, buildPlayerProfileImportFeedback, createPlayerProfileImportUndoSnapshot,
-clearPlayerProfileImportUndoSnapshots, registerPlayerProfileImportUndoSnapshot, getPlayerProfileImportUndoHistory,
-getPlayerProfileImportUndoState, applyPlayerProfileImportUndo, importSquadDataFoundationPayload,
-importSquadDataFoundationFile, renderPendingPlayerProfileImport, renderPlayerProfilesWorkspace,
+configurePlayerProfileRuntimeAccessors, getPlayerProfileAgeCacheEntry, getPlayerProfileChangeLog, getRecentPlayerProfileChangeLog,
+readPlayerProfilesState, ensurePlayerProfilesState, canEditPlayerProfiles, openPlayerProfileModal, closePlayerProfileModal, openPlayerProfileNewPlayerModal,
+closePlayerProfileNewPlayerModal,
+getPlayerProfileEffectiveStatusFromSnapshot, getPlayerProfileMedicalSnapshot, getAllTemporaryPlayerProfiles, renderPlayerProfileStatusChip,
+renderPlayerProfilesRosterListOnly, buildPlayerProfileImportFeedback,
+clearPlayerProfileImportUndoSnapshots, applyPlayerProfileImportUndo, importSquadDataFoundationPayload,
+importSquadDataFoundationFile, renderPlayerProfilesWorkspace,
 getPlayerProfileFormSignature, savePlayerProfileEditForm, queuePlayerProfileAutosave, flushPlayerProfileAutosave,
-buildMedicalPlayerFromPlayerProfile, syncMedicalPlayersFromPlayerProfiles, getMedicalPlayersMatchingPlayerProfile,
-getMedicalRemovedSquadPlayerIdSet, isMedicalPlayerRemovedFromSquad, archiveMedicalPlayersRemovedFromSquad,
-archiveMedicalPlayersForRemovedPlayerProfile, addPlayerProfile, updatePlayerProfile, removePlayerProfile,
+buildMedicalPlayerFromPlayerProfile,
+getMedicalRemovedSquadPlayerIdSet, isMedicalPlayerRemovedFromSquad, archiveMedicalPlayersRemovedFromSquad, addPlayerProfile, updatePlayerProfile, removePlayerProfile,
 getPendingPlayerProfileImportPlan, setPendingPlayerProfileImportPlan, setPlayerProfileAutosaveLastSignature,
 } = playerProfileRuntimeAccessors;
 const {
 configureMedicalRuntimeAccessors,
-compareMedicalPlayers, getCurrentMedicalActorId, getMedicalCanonicalPositionFromText, getMedicalClearanceValues,
-getMedicalDataSafetyCounts, getMedicalEntityUpdatedMs, getMedicalGateOption, getMedicalLoadGateValues,
-getMedicalLinkedPlayerProfile, getMedicalPlayerAvailabilityStatus, getMedicalPlayerAvailabilityStatusForDate,
-getMedicalPlayerAvailabilityStatusOption,
-getMedicalPlayerNumberRank, getMedicalPlayerPositionRank, getMedicalPlayerRosterOrder,
-getMedicalPlayerSquadAvailabilityBlockReason, getMedicalRtpPhaseForRecommendation, getMedicalRtpPhaseOption,
-getMedicalStatusActivityType, getMedicalStatusForParticipation, getMedicalStatusOption,
-getMedicalStatusOptionForActivity, getMedicalStatusOptionForDateFromHelper, getMedicalTimestampMs,
+compareMedicalPlayers, getCurrentMedicalActorId, getMedicalEntityUpdatedMs, getMedicalPlayerAvailabilityStatusForDate,
+getMedicalPlayerAvailabilityStatusOption, getMedicalRtpPhaseForRecommendation, getMedicalRtpPhaseOption, getMedicalStatusForParticipation, getMedicalStatusOption,
 isMedicalItemArchived, isMedicalPlayerBlockedBySquadAvailability, normalizeMedicalActualParticipation,
-normalizeMedicalClearance, normalizeMedicalDataSafety, normalizeMedicalGovernancePolicy, normalizeMedicalInjuryPlan,
-normalizeMedicalLoadGates, normalizeMedicalParticipation, normalizeMedicalPlayer,
-normalizeMedicalPlayerAvailabilityStatus, normalizeMedicalPlayerPosition, normalizeMedicalPositionText,
-normalizeMedicalShareValue, normalizeMedicalTimestamp, normalizeMedicalRecord, sanitizeMedicalGovernancePolicyForCoachView,
-getMedicalStatusOptionForDate, syncMedicalPlayerAvailabilityStatusesFromProfiles, markMedicalClinicalChange,
-commitMedicalClinicalState, updateMedicalDatabaseSyncStatus, cloneMedicalState, canViewPrivateMedicalDetails,
-sanitizeMedicalRecordForCoachView, sanitizeMedicalInjuryPlanForCoachView, sanitizeMedicalStateForCurrentUser,
-setMedicalStateStorageValue, readMedicalState, writeMedicalState, ensureMedicalState,
-getMedicalAccessLabel, getMedicalHeroTeamName, getSelectedMedicalPlayer, getActiveMedicalPlayers,
-isMedicalPlayerVisibleForDate, getActiveMedicalPlayersForDate, isMedicalInjuryPlanActive, getMedicalPlayerInjuryPlans,
-getActiveMedicalInjuryPlan, createMedicalRecordFromSquadAvailabilityBlock, isMedicalPlanCleared,
-getMedicalRecommendationBlockReason, getMedicalReviewAlerts, getMedicalCoachComment, getMedicalVisibleComment,
-createMedicalRecordFromInjuryPlan, getLatestMedicalRecord, getMedicalPlayerRecords,
-isMedicalRestrictedRecommendationRecord, getMedicalPlayerRestrictedLogRecords, getMedicalWindowDates,
-getMedicalPastWindowDates, getMedicalMonthToDateDates, getMedicalScheduleSummary, getMedicalRecommendationEvent,
-getMedicalRecommendationActivityContext, getMedicalRecordStatus, getDefaultMedicalInjuryPlanDraft,
-normalizeMedicalInjuryPlanDraft, getMedicalInjuryPlanDraft, setMedicalInjuryPlanDraft, setMedicalInjuryPlanDraftFromPlan,
-getMedicalRtpLibraryProfile, getMedicalRtpLibraryProfiles, getMedicalRtpLibraryReadStatus, getMedicalRtpExercisesForProfile,
+normalizeMedicalClearance, normalizeMedicalInjuryPlan,
+normalizeMedicalLoadGates, normalizeMedicalParticipation, normalizeMedicalPlayer, normalizeMedicalRecord,
+getMedicalStatusOptionForDate,
+commitMedicalClinicalState, cloneMedicalState, canViewPrivateMedicalDetails, readMedicalState, writeMedicalState, ensureMedicalState, getActiveMedicalPlayers, getMedicalPlayerInjuryPlans,
+getActiveMedicalInjuryPlan, createMedicalRecordFromSquadAvailabilityBlock,
+getMedicalRecommendationBlockReason, getMedicalCoachComment, getLatestMedicalRecord, getMedicalPlayerRecords,
+getMedicalRecommendationActivityContext, getMedicalRecordStatus, setMedicalInjuryPlanDraft, setMedicalInjuryPlanDraftFromPlan,
+getMedicalRtpLibraryProfile, getMedicalRtpExercisesForProfile,
 loadMedicalRtpLibraryProfile, loadMedicalRtpLibraryProfiles,
 getMedicalRtpLibraryStarterDraft, getMedicalRtpLibraryStarterDraftForPlan,
-clearMedicalInjuryPlanDraft, getMedicalInjuryPlanFormDraft, persistMedicalInjuryPlanDraftFromForm,
-getMedicalDailyStats, getMedicalWindowAverage, getMedicalParticipationAverageForDates, getMedicalMonthAverageStats,
-getMedicalAttentionPlayers, getMedicalPositionSummaries, getMedicalDaySpan, getMedicalDailyHuddle,
-getMedicalCoachHandoverItems, buildMedicalCoachHandoverText, recordMedicalAuditEvent, getMedicalDatabasePlayer,
-buildMedicalDatabaseStateSummary, getMedicalDatabaseIdempotencyKey, recordMedicalDatabaseSyncEvent,
-copyMedicalCoachHandoverToClipboard, getMedicalPlayerProfileSummary, getFilteredMedicalPlayers,
-getMedicalValidBulkSelection, getMedicalBulkSelectedPlayers, getMedicalBulkRecommendationEligiblePlayers,
+clearMedicalInjuryPlanDraft, getMedicalInjuryPlanFormDraft, persistMedicalInjuryPlanDraftFromForm, getMedicalDatabasePlayer, recordMedicalDatabaseSyncEvent,
+copyMedicalCoachHandoverToClipboard, getFilteredMedicalPlayers, getMedicalBulkSelectedPlayers,
 toggleMedicalBulkPlayer, setMedicalBulkSelection, setMedicalBulkNotSetSelection, applyMedicalQuickRecommendation,
-clearMedicalQuickRecommendation, applyMedicalBulkRecommendation, updateMedicalBulkActivityControls, updateMedicalGovernancePolicy,
-getMedicalPlanTotalDays, getMedicalPlanElapsedDays, getMedicalPlanDaysRemaining, getMedicalPlanSeverity,
-getMedicalPlanClearanceSummary, getMedicalPlanReviewState, getMedicalTrailingRecommendationSummary,
-getMedicalSeasonPlans, getMedicalActiveCaseItems, getMedicalHistoryEvents, getMedicalSeasonSummary,
-getMedicalPlayerRiskSignal, getMedicalRiskSignals, getMedicalOperationsSummary, renderMedicalOperationsTopMenu,
-renderMedicalOperationsSystem, getMedicalRosterPositionGroups, getMedicalRosterPositionStats, renderMedicalTeamWorkspace,
+clearMedicalQuickRecommendation, applyMedicalBulkRecommendation, updateMedicalBulkActivityControls, updateMedicalGovernancePolicy, renderMedicalTeamWorkspace,
 getMedicalPlayerRtpCoachStatus, loadMedicalPlayerRtpCoachStatus,
 upsertMedicalPlayers, addMedicalRecord, updateMedicalPlayerProfile, removeMedicalPlayer, removeMedicalRecord,
 addMedicalInjuryPlan, updateMedicalInjuryPlan, updateMedicalPlanClearance, removeMedicalInjuryPlan,
@@ -430,7 +385,6 @@ let syncDashboardChatWidgetNotificationCursor = () => {};
 const dashboardChatApiRuntimeBindings = {
   dashboardChatSubmittedComposerDrafts: new Map(),
 };
-const getDashboardChatThreadData = (...args) => dashboardChatThreadRuntimeBindings.getDashboardChatThreadData(...args);
 const getDashboardChatThreadList = (...args) => dashboardChatThreadRuntimeBindings.getDashboardChatThreadList(...args);
 const getDashboardChatUnreadCountForCurrentUser = (...args) =>
   dashboardChatThreadRuntimeBindings.getDashboardChatUnreadCountForCurrentUser(...args);
@@ -538,13 +492,11 @@ if (key === scheduleStorageKey) updateScheduleSyncStatus(status, message);
 if (key === periodizationStorageKey) updatePeriodizationSyncStatus(status, message);
 if (key === gameplanStorageKey) workspaceModuleRuntimeController?.updateGameplanSyncStatus(status, message);
 },
-isSessionPlannerAutosaveKey,
 mergeDashboardPresentationStatePreservingLocalEdits,
 mergePeriodizationStatePreservingLocalUi,
 mergeScheduleStatePreservingLocalUi,
 getSessionPlannerLocalUiState: () => sessionPlannerLocalUiState,
 setAutosaveStatusForKey: setPlatformAutosaveStatusForKey,
-shouldDeferCentralizedAppStateReload,
 showSessionPlannerToast,
 });
 const {
@@ -567,13 +519,9 @@ flushQueuedDataSafetySnapshot,
 installFootballDataSafety,
 getCentralStateBridge,
 canWriteCentralBackedCache,
-createCentralBackedStorageError,
 queueCentralStateStatus,
 hasPendingCentralStateWrites,
 retryCentral,
-applyCentralSyncedStateValue,
-getCentralSyncResultRevision,
-retryCentralStateWriteAfterConflict,
 queueCentralStateWrite,
 flushCentralStateWrites,
 clearCentralStateWriteTimer,
@@ -743,7 +691,6 @@ mountLeaderboardHome,
 unmountLeaderboardHome,
 });
 const {
-closeModal: closeDashboardModal,
 createTask: createDashboardTask,
 getDashboardDateLabel,
 getSessionTotalMinutes: getDashboardSessionTotalMinutes,
@@ -850,12 +797,6 @@ const sessionPlannerAutosaveBoundary = createSessionPlannerAutosaveBoundary({
   setVisible: platformAutosaveStatusController.setVisible,
   now: () => Date.now(),
 });
-function isSessionPlannerAutosaveKey(key = "") {
-  return sessionPlannerAutosaveBoundary.isAutosaveKey(key);
-}
-function shouldShowPlatformAutosaveStatus(workspaceId = hubState?.activeWorkspaceId) {
-  return sessionPlannerAutosaveBoundary.shouldShowStatus(workspaceId);
-}
 function syncPlatformAutosaveStatusVisibility(workspaceId = hubState?.activeWorkspaceId) {
   sessionPlannerAutosaveBoundary.syncVisibility(workspaceId);
 }
@@ -1006,12 +947,7 @@ playerProfileRosterUiSelectors,
 getPlayerProfilesRosterSummary,
 getPlayerProfileIdpFollowUpLabel,
 getPlayerProfileRoleFitScore,
-getPlayerRoleDnaBestMatches,
 getPlayerRoleDnaDefinition,
-getPlayerRoleDnaReasons,
-getPlayerRoleDnaScore,
-getSquadMatrixCompatibleRoles,
-getSquadPlayerDataQualityFlags,
 buildSquadDataQualityReport,
 buildSquadSessionPlannerContracts,
 buildSquadDataFoundationPayload,
@@ -1056,13 +992,8 @@ return scheduleState?.events || [];
 getScheduleEventLabel: (type) => scheduleEventTypes[type]?.label ?? "Training",
 });
 const {
-clonePeriodizationState,
-defaultPeriodizationState,
-getPeriodizationDay: getPeriodizationDayFromState,
 isDateValueInYear,
 isPeriodizationOffDay,
-normalizePeriodizationDay,
-normalizePeriodizationMultiValue,
 } = periodizationStateAdapter;
 function getPeriodizationInsightsScope() {
   const user = getPlatformAuthStore()?.getCurrentUser?.();
@@ -1105,24 +1036,18 @@ getMultiSelectOpenField: getPeriodizationMultiSelectOpenField,
 renderActionIcon: renderSessionPlannerActionIcon,
 });
 const {
-ensureGameSimulatorRuntime,
 hasActiveMetricTooltip,
-hasUnsavedSimulatorWork,
 hideMetricTooltip,
-isPitchFullscreenActive,
 isSimulatorIntroActive,
 launchGameSimulatorFromIntro,
 pauseSimulatorForWorkspaceSwitch,
 queueGameSimulatorControllersLoad,
-readSavedSequenceLibrary,
 render,
 resetGameSimulatorIntro,
-resetUnsavedSimulatorSession,
 startSimulatorAnimationLoop,
 stopSimulatorAnimationLoop,
 syncGameSimulatorIntroState,
 syncGameSimulatorSavedSequencesFromStorage,
-updatePitchFullscreenHudLayout,
 } = createGameSimulatorLazyRuntimeBridge({
 canEditGameSimulatorWorkspace,
 documentRef: document,
@@ -1655,58 +1580,24 @@ updateSelectedSessionPlannerBlockField,
 win,
 });
 const {
-buildSessionPlannerLibraryExerciseFromBlock,
 cleanSessionPlannerPlayerBoardFormationInput,
-cloneSessionPlannerLibraryExercise,
-cloneSessionPlannerTacticalElement,
 configureRuntimeAccessors: configureSessionPlannerAppRuntimeAccessors,
 createSessionPlannerBlock,
-createSessionPlannerLibraryExercise,
-createSessionPlannerLineElement,
-createSessionPlannerReviewNoteFromBlock,
-createSessionPlannerReviewNoteId,
-createSessionPlannerStableId,
 exerciseLibraryActions,
 exerciseLibraryReviewHelpers,
 exerciseLibraryRuntimeFacade,
 formatMedicalDateLabel,
 formatSessionPlannerMultiValue,
-getDefaultTacticalColor,
-getDefaultTacticalLineStyle,
-getFilteredSessionPlannerExerciseLibrary,
-getMedicalPlayerInitials,
-getSessionPlannerActiveExerciseLibrary,
-getSessionPlannerExerciseLibrary,
-getSessionPlannerExerciseLibraryFolders,
-getSessionPlannerExerciseReviewNotes,
-getSessionPlannerLibraryEditExercise,
-getSessionPlannerLibraryFilterValues,
-getSessionPlannerLibraryNow,
-getSessionPlannerLibraryUserId,
 getSessionPlannerMultiSelectOpenField,
 getSessionPlannerTacticalPlayerBadgeFromKeyboardEvent,
-getTacticalStrokeDasharray,
-hasSessionPlannerLibraryExerciseEditChanges,
-isSessionPlannerTacticalGoalType,
-isSessionPlannerTacticalPlayerType,
 normalizeMedicalOperationsTab,
 normalizeMedicalPlayerModalTab,
 normalizeSessionPlannerBlockFieldMeta,
-normalizeSessionPlannerLibraryTitle,
-normalizeSessionPlannerMultiValue,
 normalizeSessionPlannerPlayerBoardAutoMode,
-normalizeSessionPlannerPlayerBoardColorsFromModule,
-normalizeSessionPlannerPlayerBoardCustomPeopleFromModule,
 normalizeSessionPlannerPlayerBoardFormationValue,
-normalizeSessionPlannerPlayerBoardPositionsFromModule,
 normalizeSessionPlannerPlayerBoardTeamCount,
-normalizeSessionPlannerTacticalPitchMode,
-normalizeSessionPlannerTacticalPlayerBadge,
-normalizeSessionPlannerTimestamp,
 normalizeTacticalColor,
-normalizeTacticalLineStyle,
 normalizeTacticalLineWidth,
-normalizeTacticalRotation,
 parseSessionPlannerTimestampMs,
 readSessionPlannerExerciseLibrary,
 readSessionPlannerExerciseLibraryFolders,
@@ -1714,37 +1605,16 @@ renderMedicalMetric,
 renderMedicalPlayerAvatar,
 renderMedicalSquadAvailabilityBadge,
 renderMedicalTemporaryPlayerBadge,
-renderSessionPlannerLibraryResults,
-selectSessionPlannerLibraryFolder,
 sessionPlannerBlockHelpers,
 sessionPlannerLocalUiState,
-sessionPlannerMedicalAvailabilitySelectors,
 sessionPlannerMultiSelectFields,
-sessionPlannerPlayerBoardPositionGroups,
-sessionPlannerPlayerBoardRenderer,
-sessionPlannerPrintRenderer,
-sessionPlannerRenderer,
 sessionPlannerRuntimeDelegates,
 sessionPlannerRuntimeRenderers,
 sessionPlannerSessionFactory,
 sessionPlannerTacticalHelpers,
-sessionPlannerVisualRenderer,
-sessionPlannerWorkspaceRenderer,
 setSessionPlannerMultiSelectOpenField,
-toggleSessionPlannerLibraryFilterValue,
-writeSessionPlannerExerciseLibrary,
-writeSessionPlannerExerciseLibraryFoldersToStorage,
-writeSessionPlannerExerciseLibraryToStorage
 } = sessionPlannerAppRuntimeComposition;
 const {
-doPlayerProfileScoutingNamesMatch,
-findPlayerProfileNwslScoutingRecord,
-getPlayerProfileScoutingMetricValue,
-getPlayerProfileScoutingPercentile,
-getPlayerProfileScoutingPositionGroup,
-normalizePlayerProfileScoutingText,
-getPlayerProfileScoutingDatabase,
-queuePlayerProfileScoutingDatabaseLoad,
 renderPlayerProfileScoutingSpider,
 } = createSquadScoutingRuntime({
 escapeHtml,
@@ -2047,22 +1917,7 @@ const { medicalRuntimeService } = medicalRuntimeServiceComposition;
 configureMedicalRuntimeAccessors(() => medicalRuntimeService);
 const {
   medicalAvailabilitySelectors,
-  medicalCommandSelectors,
-  medicalOperationsRenderer,
-  medicalOperationsSelectors,
-  medicalOptionSelectors,
-  medicalPlanSelectors,
-  medicalPlayerModalRenderer,
-  medicalProfileSummarySelectors,
-  medicalRosterRenderer,
-  medicalRosterSelectors,
   parseMedicalRosterText,
-  renderMedicalActualParticipationOptions,
-  renderMedicalDurationUnitOptions,
-  renderMedicalGateOptions,
-  renderMedicalParticipationOptions,
-  renderMedicalRtpPhaseOptions,
-  renderMedicalStatusOptions,
 } = medicalRuntimeServiceComposition;
 const platformRuntimeServices = createPlatformAppRuntimeServices({
 documentRef: document,
@@ -2482,9 +2337,7 @@ dashboardChatApiRuntime = createDashboardChatApiRuntime({
 });
 
 const {
-  updateDashboardChatApiThreads,
   applyDashboardChatApiPayload,
-  refreshDashboardChatThreadSummariesFromApi,
   queueDashboardChatThreadSummaryRefresh,
   queueDashboardChatCurrentViewRefresh,
   refreshDashboardChatFromApi,
@@ -2494,9 +2347,6 @@ const {
   isDashboardChatPageScrollActive,
   setDashboardChatPageScroll,
   loadDashboardChatModerationFromApi,
-  handleDashboardChatRealtimeMessageChange,
-  handleDashboardChatRealtimeRelatedChange,
-  handleDashboardChatRealtimeStatus,
   getThreadSummarySyncTimer,
   getThreadSummaryLastRequestedAt,
 } = dashboardChatApiRuntime;
@@ -2531,9 +2381,6 @@ const dashboardChatApiUiActions = createDashboardChatApiUiActions({
   },
   updateMessageLocalStatus: updateDashboardMessageLocalStatus,
 });
-function setDashboardChatThreadSettingsWithApi(threadId = dashboardChatTeamThreadId, patch = {}) {
-  return dashboardChatApiUiActions.setThreadSettingsWithApi(threadId, patch);
-}
 const dashboardChatMessageRuntime = createDashboardChatMessageRuntime({
   getDashboardChatNotificationTargetId: (threadId) => {
     const target = dashboardChatNotificationTarget;
@@ -2563,7 +2410,6 @@ const dashboardChatMessageRuntime = createDashboardChatMessageRuntime({
 });
 const {
   purgeDashboardDeletedMessagesFromStorage,
-  readDashboardDeletedMessageIds,
   readDashboardMessages: runtimeReadDashboardMessages = () => [],
   rememberDashboardDeletedMessageId,
   writeDashboardMessages,
@@ -2785,10 +2631,6 @@ function clearDashboardMessagesForThreadWithApi(threadId) {
 
 function createDashboardMessageWithApi(text, threadId = dashboardChatTeamThreadId) {
   return dashboardChatMessageActionsRuntime?.createDashboardMessageWithApi?.(text, threadId);
-}
-
-function markDashboardMessagesReadForCurrentUser(messages = readDashboardMessages(), threadId = null) {
-  return dashboardChatMessageActionsRuntime?.markDashboardMessagesReadForCurrentUser?.(messages, threadId) || messages;
 }
 
 function removeDashboardMessageWithApi(messageId) {
@@ -3384,16 +3226,13 @@ centralAppStateReloadService: composedCentralAppStateReloadService,
 periodizationRuntimeBindings,
 periodizationWorkspaceController,
 redoSessionPlannerBoardHistory,
-refreshSessionPlannerMatchDayChip,
 renderProfileWorkspace,
 renderStaffWorkspace,
-sessionPlannerPeriodizationBridge,
 sessionPlannerRuntimeStateService,
 sessionPlannerStateMergeHelpers,
 sessionPlannerToastController,
 setPiecesRoomController,
 sessionPlannerWorkspaceController: composedSessionPlannerWorkspaceController,
-syncSessionPlannerBoardHistoryBaseline,
 syncSessionPlannerBoardHistoryBaselines,
 undoSessionPlannerBoardHistory,
 workspaceShellController,
@@ -4490,7 +4329,6 @@ return;
 }
 const deleteMessageForMeButton = event.target.closest("[data-dashboard-delete-message-for-me]");
 if (deleteMessageForMeButton) {
-const message = getDashboardMessageById(deleteMessageForMeButton.dataset.dashboardDeleteMessageForMe);
 setDashboardChatConfirmAction({
 type: "deleteMessageForMe",
 messageId: deleteMessageForMeButton.dataset.dashboardDeleteMessageForMe,

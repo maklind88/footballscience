@@ -187,9 +187,13 @@ test("Medical runtime accessors preserve app-runtime pass-through names", () => 
   const index = readProjectFile("src/modules/medical/index.mjs");
 
   expect(typeof medicalRuntimeAccessors.configureMedicalRuntimeAccessors).toBe("function");
-  for (const accessorName of [...helperNames, ...stateServiceNames, ...facadeNames]) {
-    expect(typeof medicalRuntimeAccessors[accessorName], accessorName).toBe("function");
-    expect(app, `${accessorName} should stay locally addressable through accessors`).toContain(accessorName);
+  const areas = { helpers: helperNames, stateService: stateServiceNames, facade: facadeNames };
+  for (const [area, names] of Object.entries(areas)) {
+    for (const accessorName of names) {
+      const method = accessorName === "getMedicalStatusOptionForDateFromHelper" ? "getMedicalStatusOptionForDate" : accessorName;
+      expect(typeof medicalRuntimeAccessors[accessorName], accessorName).toBe("function");
+      expect(typeof medicalRuntimeService[area][method], accessorName).toBe("function");
+    }
   }
 
   expect(app).toContain('import * as medicalRuntimeAccessors from "./src/modules/medical/medical-runtime-accessors.mjs";');

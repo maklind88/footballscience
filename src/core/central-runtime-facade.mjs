@@ -83,13 +83,11 @@ export function createCentralRuntimeFacade(deps = {}) {
     getCurrentPlatformUser = () => null,
     handleSyncStatus = () => {},
     handleSyncedStateValue = () => {},
-    isSessionPlannerAutosaveKey = () => false,
     mergeDashboardPresentationStatePreservingLocalEdits = (_currentValue, syncedValue) => syncedValue,
     mergePeriodizationStatePreservingLocalUi = (_currentValue, syncedValue) => syncedValue,
     mergeScheduleStatePreservingLocalUi = (_currentValue, syncedValue) => syncedValue,
     getSessionPlannerLocalUiState = () => null,
     setAutosaveStatusForKey = () => {},
-    shouldDeferCentralizedAppStateReload = () => false,
     showSessionPlannerToast = () => {},
   } = deps;
 
@@ -130,7 +128,6 @@ export function createCentralRuntimeFacade(deps = {}) {
     handleSyncStatus,
     hashString: dataSafetyRuntimeService.hashString,
     isProtectedStorageKey: dataSafetyRuntimeService.isProtectedStorageKey,
-    isSessionPlannerAutosaveKey,
     mergeDashboardPresentationStatePreservingLocalEdits,
     mergePeriodizationStatePreservingLocalUi,
     mergeScheduleStatePreservingLocalUi,
@@ -150,7 +147,6 @@ export function createCentralRuntimeFacade(deps = {}) {
     sessionPlannerStorageKey: storageKeys.sessionPlannerStorageKey,
     setPiecesRoomStorageKey: storageKeys.setPiecesRoomStorageKey,
     setAutosaveStatusForKey,
-    shouldDeferReload: shouldDeferCentralizedAppStateReload,
     showSessionPlannerToast,
     win,
   });

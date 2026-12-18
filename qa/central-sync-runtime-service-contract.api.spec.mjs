@@ -742,7 +742,6 @@ function createServiceHarness(options = {}) {
     handleSyncStatus: (...args) => syncStatuses.push(args),
     hashString: (value) => `hash-${String(value).length}`,
     isProtectedStorageKey: (key) => key.startsWith("football-"),
-    isSessionPlannerAutosaveKey: (key) => key === "football-session-planner-v1",
     mergeDashboardPresentationStatePreservingLocalEdits: (currentValue, syncedValue) => `presentation:${currentValue}:${syncedValue}`,
     mergePeriodizationStatePreservingLocalUi: (_currentValue, syncedValue) => `periodization:${syncedValue}`,
     mergeScheduleStatePreservingLocalUi: options.mergeScheduleStatePreservingLocalUi || ((_currentValue, syncedValue) => `schedule:${syncedValue}`),

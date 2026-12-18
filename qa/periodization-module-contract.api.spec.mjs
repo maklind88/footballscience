@@ -88,7 +88,10 @@ test("Periodization app integration delegates state, renderer, controller, bridg
   expect(runtimeBindings).toContain("createPeriodizationSessionBridge");
   expect(runtimeBindings).toContain("createPeriodizationWorkspaceShell");
   expect(runtimeBindings).toContain("function refreshSessionPlannerMatchDayChip()");
-  expect(app).toContain("getPeriodizationDay: getPeriodizationDayFromState");
+  const services = readProjectFile("src/core/platform-app-runtime-services-composer.mjs");
+  expect(services).toContain("getPeriodizationDayFromState: periodizationStateAdapter.getPeriodizationDay");
+  expect(readProjectFile("src/core/workspace-data-runtime-service.mjs"))
+    .toContain('call("getPeriodizationDayFromState", dateValue, getPeriodizationState())');
   expect(runtimeBindings).toContain("renderWorkspace: renderPeriodizationWorkspace");
   expect(app).toContain("bindPlatformWorkspaceRuntimeBindings({");
   expect(app).not.toContain("periodizationWorkspaceController.bind()");

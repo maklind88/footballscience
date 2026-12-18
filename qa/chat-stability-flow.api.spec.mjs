@@ -1097,7 +1097,7 @@ test("frontend stability contract covers retry, unread, attachments, mobile, and
   expect(appSource).toContain("retryDashboardMessageWithApi");
   expect(appSource).toContain("dashboardChatSubmittedComposerDrafts");
   expect(appSource).toContain("dashboardChatMobileConversationOpen");
-  expect(appSource).toContain("setDashboardChatThreadSettingsWithApi");
+  expect(appSource).toContain("await dashboardChatApiUiActions.setThreadSettingsWithApi(threadId, patch);");
   expect(appSource).toContain("dashboardChatAttachmentRenderer");
   expect(appSource).toContain("dashboardChatComposerAttachmentDraft");
   expect(appSource).toContain("previewItems");
@@ -1107,7 +1107,9 @@ test("frontend stability contract covers retry, unread, attachments, mobile, and
   expect(appSource).toContain("dashboardChatMessageSearchActiveIndex");
   expect(appSource).toContain("data-dashboard-chat-search-step");
   expect(rendererSource).toContain("data-dashboard-chat-search-active");
-  expect(appSource).toContain("handleDashboardChatRealtimeRelatedChange");
+  for (const table of ["chat_threads", "chat_attachments", "chat_thread_participants"]) {
+    expect(chatApiRuntimeSource).toContain(`table: "${table}", filter: realtimeScopeFilter }, handleDashboardChatRealtimeRelatedChange)`);
+  }
   const chatRealtimePatterns = `${appSource}\n${chatApiRuntimeSource}`;
   expect(readNumericConstant(chatApiRuntimeSource, "DASHBOARD_CHAT_API_REFRESH_MIN_INTERVAL_MS")).toBeGreaterThanOrEqual(8000);
   expect(readNumericConstant(chatApiRuntimeSource, "DASHBOARD_CHAT_THREAD_SUMMARY_REFRESH_MIN_INTERVAL_MS")).toBeGreaterThanOrEqual(15000);

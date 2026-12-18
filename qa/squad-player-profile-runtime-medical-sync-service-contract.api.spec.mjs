@@ -73,7 +73,10 @@ test("Squad player profile Medical sync service owns sync and archive bodies out
   expect(app).toContain('import * as playerProfileRuntimeAccessors from "./src/modules/squad/player-profile-runtime-accessors.mjs";');
   expect(app).toContain("archiveMedicalPlayersRemovedFromSquad,");
   expect(app).toContain("buildMedicalPlayerFromPlayerProfile,");
-  expect(app).toContain("syncMedicalPlayersFromPlayerProfiles,");
+  const facade = readProjectFile("src/modules/squad/player-profile-runtime-facade.mjs");
+  expect(facade).toContain('method(runtimeMedicalSyncService, "syncMedicalPlayersFromPlayerProfiles", ...args)');
+  expect(readProjectFile("src/modules/squad/player-profile-runtime-write-service.mjs"))
+    .toContain("options.syncMedicalPlayersFromPlayerProfiles([normalizedNextPlayer])");
   expect(workspaceComposer).toContain("deps.configurePlayerProfileRuntimeAccessors(() => playerProfileRuntimeFacade);");
   expect(app).not.toContain("createPlayerProfileRuntimeMedicalSyncService({");
   expect(app).not.toContain("function archiveMedicalPlayersRemovedFromSquad(...args)");

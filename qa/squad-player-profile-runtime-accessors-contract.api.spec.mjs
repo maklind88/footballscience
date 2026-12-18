@@ -87,7 +87,7 @@ test("Squad player profile runtime accessors preserve app-runtime pass-through n
   expect(playerProfileRuntimeAccessors.playerProfileRuntimeAccessorNames).toEqual(accessorNames);
   for (const accessorName of accessorNames) {
     expect(typeof playerProfileRuntimeAccessors[accessorName], accessorName).toBe("function");
-    expect(app, `${accessorName} should remain locally addressable through imported accessors`).toContain(accessorName);
+    expect(accessors).toContain(`export const ${accessorName} = createPlayerProfileRuntimeAccessor("${accessorName}")`);
   }
 
   expect(app).toContain('import * as playerProfileRuntimeAccessors from "./src/modules/squad/player-profile-runtime-accessors.mjs";');
@@ -113,6 +113,11 @@ test("Squad player profile runtime accessors forward to the configured facade", 
   );
 
   playerProfileRuntimeAccessors.configurePlayerProfileRuntimeAccessors(() => facade);
+
+  for (const name of accessorNames) {
+    expect(playerProfileRuntimeAccessors[name](name, 0)).toBe(`${name}-result`);
+    expect(calls.pop()).toEqual([name, [name, 0]]);
+  }
 
   expect(playerProfileRuntimeAccessors.readPlayerProfilesState("fresh")).toBe("readPlayerProfilesState-result");
   expect(playerProfileRuntimeAccessors.canEditPlayerProfiles()).toBe("canEditPlayerProfiles-result");

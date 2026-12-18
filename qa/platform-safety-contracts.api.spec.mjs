@@ -825,7 +825,7 @@ test("Session Planner central sync conflicts retry silently instead of reopening
   const centralSyncSource = readProjectFile("src/core/central-sync-runtime-service.mjs");
 
   expect(appSource).toContain("createCentralRuntimeFacade({");
-  expect(appSource).toContain("retryCentralStateWriteAfterConflict");
+  expect(centralSyncSource).toContain("await retryCentralStateWriteAfterConflict(write, result, bridge);");
   expect(centralRuntimeFacadeSource).toContain("createCentralSyncRuntimeService({");
   expect(centralRuntimeFacadeSource).toContain("retryCentralStateWriteAfterConflict: (...args) => centralSyncRuntimeService.retryCentralStateWriteAfterConflict(...args)");
   expect(centralSyncSource).toContain("function retryCentralStateWriteAfterConflict");
@@ -833,8 +833,10 @@ test("Session Planner central sync conflicts retry silently instead of reopening
   expect(centralSyncSource).toContain("function showSessionPlannerCentralSyncNotice");
   expect(centralSyncSource).toContain("let sessionPlannerCentralSyncNoticeAt = 0;");
   expect(centralSyncSource).toContain("baseRevision: retryBaseRevision");
-  expect(appSource).toContain("function isSessionPlannerAutosaveKey");
-  expect(appSource).toContain("function shouldShowPlatformAutosaveStatus");
+  const autosaveSource = readProjectFile("src/modules/session-planner/session-planner-autosave.mjs");
+  expect(autosaveSource).toContain("!isSessionPlannerAutosaveKey(key, storageKey)");
+  expect(appSource).toContain("sessionPlannerAutosaveBoundary.setStatusForKey(key, state, message)");
+  expect(appSource).toContain("sessionPlannerAutosaveBoundary.syncVisibility(workspaceId);");
   expect(appSource).toContain("function setPlatformAutosaveStatusForKey");
   expect(appSource).toContain("createSessionPlannerAutosaveBoundary");
   expect(centralSyncSource).toContain('reportSyncStatus(write.key, "issue", "Sync needs attention");');

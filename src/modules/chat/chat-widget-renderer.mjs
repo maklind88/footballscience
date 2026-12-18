@@ -1324,7 +1324,6 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       messageSearchActiveIndex = 0,
       hasOlderMessages = false,
       historyLoading = false,
-      advancedThreadTemplates = [],
       attachmentDraft = null,
       teamChatTitle = "Team Chat",
       teamChatLogoUrl = "",

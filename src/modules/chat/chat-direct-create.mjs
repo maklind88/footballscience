@@ -22,7 +22,6 @@ function renderRecipient({ user, name }, { escapeHtml, findExistingThread, rende
 }
 
 export function renderDashboardChatDirectCreate({ users, formatUserName, ...options }) {
-  const { escapeHtml } = options;
   const recipients = users.map((user) => ({ user, name: formatUserName(user) }))
     .sort((first, second) => first.name.localeCompare(second.name, undefined, { sensitivity: "base" }));
   return `

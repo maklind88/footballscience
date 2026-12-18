@@ -27,7 +27,6 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     queueDashboardChatApiRefresh = () => {},
     isDashboardChatHistoryLoading = () => false,
     getDashboardHydratedThreadIds = () => new Set(),
-    getDashboardChatApiSyncTimer = () => 0,
     getDashboardChatThreadList = () => [],
     readDashboardMessages = () => [],
     isDashboardChatThreadActivelyViewed = () => false,

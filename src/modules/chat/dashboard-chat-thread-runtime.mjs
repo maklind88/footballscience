@@ -20,7 +20,6 @@ export function createDashboardChatThreadRuntime(dependencies = {}) {
     normalizeDashboardApiMessage = (message = {}, thread = null) => message,
     normalizeDashboardChatThreadId = (threadId, fallbackThreadId = dashboardChatTeamThreadId) =>
       String(threadId || fallbackThreadId || "").trim() || String(fallbackThreadId).trim() || dashboardChatTeamThreadId,
-    formatDashboardChatThreadLabel = () => "",
     createDashboardChatThreadId = () => "",
     readDashboardMessages = () => [],
     readDashboardTasks = () => [],

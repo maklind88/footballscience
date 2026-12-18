@@ -3,7 +3,6 @@ import { isDashboardChatDatabaseId } from "./chat-notification-link.mjs";
 import { createChatWidgetState } from "./chat-widget-state.mjs";
 import {
   isGenericDashboardChatIdentity,
-  resolveDashboardChatParticipantName,
   resolveDashboardChatThreadIdentity,
 } from "./chat-identity.mjs";
 
@@ -96,10 +95,6 @@ export function createDashboardChatDomainRuntime(dependencies = {}) {
   function getDashboardChatTeamChatTitle() {
     const teamName = getDashboardChatTeamName();
     return teamName && teamName !== "Team" ? `${teamName} Chat` : "Team Chat";
-  }
-
-  function getDashboardChatParticipantDisplayName(participant = null) {
-    return resolveDashboardChatParticipantName(participant, formatUserName);
   }
 
   function formatDashboardChatThreadLabel(threadId, currentUser, users = getPlatformUsers()) {

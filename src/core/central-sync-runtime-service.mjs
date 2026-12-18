@@ -11,7 +11,6 @@ export function createCentralSyncRuntimeService(deps = {}) {
     handleSyncedStateValue = () => {},
     hashString = (value) => String(value ?? "").length.toString(36),
     isProtectedStorageKey = () => false,
-    isSessionPlannerAutosaveKey = () => false,
     mergeDashboardPresentationStatePreservingLocalEdits = (_currentValue, syncedValue) => syncedValue,
     mergePeriodizationStatePreservingLocalUi = (_currentValue, syncedValue) => syncedValue,
     mergeScheduleStatePreservingLocalUi = (_currentValue, syncedValue) => syncedValue,
@@ -31,7 +30,6 @@ export function createCentralSyncRuntimeService(deps = {}) {
     scheduleStorageKey = "",
     periodizationStorageKey = "",
     setAutosaveStatusForKey = () => {},
-    shouldDeferReload = () => false,
     showSessionPlannerToast = () => {},
     win = globalThis,
   } = deps;

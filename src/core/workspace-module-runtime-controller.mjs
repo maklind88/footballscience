@@ -53,7 +53,6 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
     getHubState = () => null,
     workspaceHubDefaultActiveWorkspaceId = "home",
     hydrateState = {},
-    shouldDeferCentralizedAppStateReload = () => false,
   } = deps;
 
   let gameplanModule = null;

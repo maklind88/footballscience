@@ -1475,7 +1475,9 @@ test("closed chat launcher renders a desktop label and preserves unread semantic
   expect(result.html).toContain('<span class="dashboard-chat-launcher-label" aria-hidden="true">Chat</span>');
   expect(result.html).not.toContain("dashboard-chat-launcher-copy");
   expect(result.html).toContain('<svg viewBox="0 0 24 24" focusable="false">');
-  expect(result.html).toContain('d="M4 5.5h16a1.8 1.8 0 0 1 1.8 1.8v8.2a1.8 1.8 0 0 1-1.8 1.8H9.5L5 20.5v-3.2H4a1.8 1.8 0 0 1-1.8-1.8V7.3A1.8 1.8 0 0 1 4 5.5Z"');
+  const icon = result.html.match(/class="dashboard-chat-launcher-icon"[^>]*>([\s\S]*?)<\/span>/)?.[1];
+  expect(icon).toContain('<g fill="currentColor" stroke="none">');
+  expect(icon.match(/<circle\b/g)).toHaveLength(3);
   expect(result.html).toContain('<span class="dashboard-chat-header-badge is-unread" aria-hidden="true">1</span>');
   expect(result.html).toContain("1 unread chat message");
   expect(indexSource).toContain("dashboard-chat-launcher.css");

@@ -276,13 +276,21 @@ html body.has-dashboard-chat-widget.is-booting .dashboard-chat-widget-root {
   height: 1.25rem !important;
   color: currentColor !important;
 }
+#platformChatDock .dashboard-chat-launcher-icon svg {
+  stroke-width: 1.7 !important;
+}
 #platformChatDock .dashboard-chat-launcher-label {
   display: none !important;
 }
 #platformChatDock .dashboard-chat-header-badge.is-unread {
   position: absolute !important;
-  top: -.12rem !important;
-  right: -.16rem !important;
+  top: -.375rem !important;
+  right: .125rem !important;
+  min-width: 1rem !important;
+  min-height: 1rem !important;
+  height: 1rem !important;
+  padding: 0 .2rem !important;
+  font-size: .625rem !important;
   box-shadow: none !important;
 }
 #platformChatDock .dashboard-chat-widget-toast {

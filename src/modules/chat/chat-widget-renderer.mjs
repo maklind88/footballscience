@@ -10,8 +10,12 @@ import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
 const chatSearchIconMarkup = `<svg class="dashboard-chat-search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="5.5"></circle><path d="m15 15 4 4"></path></svg>`;
 const chatNavIconMarkup = `
   <svg viewBox="0 0 24 24" focusable="false">
-    <path d="M4 5.5h16a1.8 1.8 0 0 1 1.8 1.8v8.2a1.8 1.8 0 0 1-1.8 1.8H9.5L5 20.5v-3.2H4a1.8 1.8 0 0 1-1.8-1.8V7.3A1.8 1.8 0 0 1 4 5.5Z"></path>
-    <path d="M7.2 10h9.6M7.2 13.2h5.8"></path>
+    <path d="M12 3.25c-5.25 0-9.5 3.58-9.5 8 0 2.36 1.21 4.47 3.13 5.94-.07 1.3-.55 2.49-1.38 3.56 2.07-.09 3.9-.78 5.29-1.77.79.18 1.61.27 2.46.27 5.25 0 9.5-3.58 9.5-8s-4.25-8-9.5-8Z"></path>
+    <g fill="currentColor" stroke="none">
+      <circle cx="7.75" cy="11.25" r="1.2"/>
+      <circle cx="12" cy="11.25" r="1.2"/>
+      <circle cx="16.25" cy="11.25" r="1.2"/>
+    </g>
   </svg>
 `;
 

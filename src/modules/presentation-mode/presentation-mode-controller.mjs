@@ -1,6 +1,7 @@
 import { getLineupBoardFormation } from './presentation-lineup-formations.mjs';
 import { openPresentationDatePicker } from "./presentation-date-picker.mjs";
 import { navigateEditingTools } from "./presentation-toolbar-navigation.mjs";
+import { openSlideFinder, retainSlideNavigation, restoreSlideNavigation, revealActiveSlide, updateSlideTabTitle } from "./presentation-slide-navigator.mjs";
 import { createThemePanel } from "./presentation-theme-panel.mjs";
 import { createPresentationMediaImport } from "./presentation-media-import.mjs";
 import { createStylePanel } from "./presentation-style-panel.mjs";
@@ -983,6 +984,7 @@ export function createPresentationModeController(dependencies = {}) {
   let root = null;
   let cancelSlideDialog = null;
   let cancelDatePicker = null;
+  let slideFinder = null;
   const themePanel = createThemePanel({
     getRoot: () => root,
     getStyle: () => { const model=buildModel(); return normalizePresentationSlideStyle(model.slides[model.slideIndex]?.style); },
@@ -2105,6 +2107,7 @@ export function createPresentationModeController(dependencies = {}) {
     const copyKey = slideActionKey(model.slides[model.slideIndex]?.id);
     if (slideCopyDates.has(copyKey)) model.sendDateValue = slideCopyDates.get(copyKey);
     const retainedText = textEditing.beforeRender();
+    const retainedNavigation = retainSlideNavigation(currentRoot);
     playbackSession.beforeRender(currentRoot, model);
     const slide = model.slides[model.slideIndex];
     const retainedExercise = exercisePlayback.retain(
@@ -2131,6 +2134,8 @@ export function createPresentationModeController(dependencies = {}) {
     scheduleLeaderboardRefresh(model);
     motionPlayback.mount(currentRoot, model);
     playbackSession.mount(currentRoot, model);
+    restoreSlideNavigation(currentRoot, retainedNavigation);
+    slideFinder?.refresh();
   }
 
   let activeSetPieceRouteIds = new Set();
@@ -2364,6 +2369,7 @@ export function createPresentationModeController(dependencies = {}) {
   }
 
   function open(dateValue = "", meetingType = "team", options = {}) {
+    slideFinder?.close();
     cancelDatePicker?.();
     playbackSession.reset();
     cancelSlideDialog?.();
@@ -2407,6 +2413,7 @@ export function createPresentationModeController(dependencies = {}) {
   }
 
   function close() {
+    slideFinder?.close();
     cancelDatePicker?.();
     playbackSession.reset();
     inlineText.clear();
@@ -5070,6 +5077,10 @@ export function createPresentationModeController(dependencies = {}) {
         menu.removeAttribute("open");
       });
     }
+    if (event.target.closest("[data-slide-jump]")) {
+      slideFinder = openSlideFinder(root, () => { slideFinder = null; });
+      return;
+    }
     const gotoButton = event.target.closest("[data-presentation-goto]");
     if (gotoButton) {
       goToSlide(gotoButton.dataset.presentationGoto);
@@ -5376,6 +5387,9 @@ export function createPresentationModeController(dependencies = {}) {
       // Keep typed copy as an in-place draft. It is committed on blur or an
       // explicit keyboard commit, never once per character.
       recordPresentationTextDraft(event.target.closest("[data-presentation-text-field]"));
+      if (infoField.dataset.presentationInfoField === "title") {
+        updateSlideTabTitle(root, infoField, getSlideLabel(infoField.value));
+      }
       return;
     }
     const styleField = event.target.closest("[data-presentation-style-field]");
@@ -5913,7 +5927,10 @@ export function createPresentationModeController(dependencies = {}) {
       }
       scheduleStageMetrics();
     });
-    win?.addEventListener?.("resize", scheduleStageMetrics);
+    win?.addEventListener?.("resize", () => {
+      scheduleStageMetrics();
+      if (state.isOpen && !state.presenting) revealActiveSlide(root);
+    });
   }
 
   return {

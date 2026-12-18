@@ -277,6 +277,19 @@ test('meeting controls support keyboard navigation, typed dates and resizing an 
   await expect(date).toHaveText('Thu 3 Dec 2026');
 });
 
+test('slide finder matches the full title immediately after editing', async ({ page }) => {
+  await open(page);
+  await page.locator('[data-presentation-goto="1"]').click();
+  const title = 'Breaking their press on the right';
+  await page.getByLabel('Info slide title').fill(title);
+  await page.locator('[data-slide-jump]').click();
+  await page.getByRole('searchbox', { name: 'Find a slide' }).fill('on the right');
+  const match = page.locator('.presentation-slide-results button:visible');
+  await expect(match).toContainText(title);
+  await match.click();
+  await expect(page.getByLabel('Info slide title')).toHaveValue(title);
+});
+
 test('editing keys skip disabled history, respect search input and keep the active tool distinct', async ({ page }) => {
   await open(page);
   const toolbar = page.locator('[data-presentation-text-toolbar]');

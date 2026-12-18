@@ -115,6 +115,80 @@ test("cancelled and no-op drags do not save; background refresh cannot replace a
   await expect.poll(() => page.evaluate(() => window.dragHarness.stats.renders)).toBeGreaterThan(1);
 });
 
+test("late slides stay visible and keyboard focus survives navigation and redraws", async ({ page }) => {
+  await page.setViewportSize({ width: 857, height: 754 });
+  await openHarness(page, "team");
+  const nav = page.locator(".presentation-slide-tabs");
+  const active = nav.locator("button.is-active");
+  const inView = () => active.evaluate(button => {
+    const tab = button.getBoundingClientRect();
+    const strip = button.parentElement.getBoundingClientRect();
+    return tab.left >= strip.left - 1 && tab.right <= strip.right + 1;
+  });
+  await page.getByRole("button", { name: "Go to Slide 33", exact: true }).click();
+  await expect(active).toContainText("Slide 33");
+  expect(await inView()).toBe(true);
+  await active.press("ArrowRight");
+  await expect(active).toContainText("Slide 34");
+  await expect(active).toBeFocused();
+  await expect(active).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("End");
+  await expect(active).toContainText("Overview");
+  await expect(active).toBeFocused();
+  expect(await inView()).toBe(true);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect.poll(inView).toBe(true);
+  await page.keyboard.press("Home");
+  await expect(active).toContainText("Cover");
+  expect(await inView()).toBe(true);
+  const scrolled = await nav.evaluate(el => { el.scrollLeft = 720; return el.scrollLeft; });
+  expect(scrolled).toBeGreaterThan(0);
+  await page.evaluate(() => window.dragHarness.controller.render());
+  expect(await nav.evaluate(el => el.scrollLeft)).toBe(scrolled);
+});
+
+test("slide finder supports cancel, numbers and a reordered deck without writing to it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 680 });
+  await openHarness(page, "team");
+  const trigger = page.locator("[data-slide-jump]");
+  const dialog = page.getByRole("dialog", { name: "All slides" });
+  const search = dialog.getByRole("searchbox", { name: "Find a slide" });
+  const current = page.locator(".presentation-slide-tabs button.is-active");
+  const writes = await page.evaluate(() => window.dragHarness.stats.writes);
+  await trigger.click();
+  await expect(search).toBeFocused();
+  await search.fill("Missing slide");
+  await expect(dialog.getByRole("status")).toBeVisible();
+  await search.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await search.fill("#35");
+  await search.press("Enter");
+  await expect(current).toHaveAttribute("data-presentation-slide-index", "34");
+  await expect(current).toBeFocused();
+  await trigger.click();
+  await search.fill("Slide 17");
+  await search.press("ArrowDown");
+  const row = dialog.locator("button").filter({ hasText: "Slide 17" });
+  await expect(row).toBeFocused();
+  const before = await row.textContent();
+  await page.evaluate(async () => {
+    const { controller, date } = window.dragHarness;
+    const { dashboardPresentationStorageKey: key } = await import("/src/modules/presentation-mode/index.mjs");
+    const data = JSON.parse(localStorage.getItem(key));
+    data.decks[date].infoSlides.reverse();
+    localStorage.setItem(key, JSON.stringify(data));
+    controller.render();
+  });
+  await expect(row).not.toHaveText(before);
+  await expect(row).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(current).toContainText("Slide 17");
+  await expect(current).toBeInViewport({ ratio: 0.98 });
+  expect(await page.evaluate(() => window.dragHarness.stats.writes)).toBe(writes);
+});
+
 test("native mouse drag keeps the insertion marker, scroll position and pinned birthday slide", async ({ page }, testInfo) => {
   await openHarness(page, "team");
   const nav = page.locator(".presentation-slide-tabs");

@@ -13,6 +13,7 @@
 @import url("./src/modules/presentation-mode/presentation-menu-system.css");
 @import url("./src/modules/presentation-mode/presentation-layout-gallery.css");
 @import url("./src/modules/presentation-mode/presentation-toolbar.css");
+@import url("./src/modules/presentation-mode/presentation-slide-navigator.css");
 @import url("./src/modules/presentation-mode/presentation-slide-actions.css");
 @import url("./src/modules/presentation-mode/presentation-lineup-board.css");
 @import url("./src/modules/presentation-mode/presentation-object-tools.css");
@@ -4008,123 +4009,6 @@ body.is-presentation-info-media-resizing {
 .presentation-detail-block span,
 .presentation-player-panel header span {
   color: var(--presentation-panel-muted, color-mix(in srgb, var(--presentation-slide-text, #f8fafc) 64%, transparent));
-}
-
-.presentation-slide-tabs {
-  display: flex;
-  gap: .32rem;
-  overflow: auto;
-  min-width: 0;
-  padding: 0;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(134, 239, 172, .36) transparent;
-}
-
-.presentation-slide-tabs button {
-  position: relative;
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: .42rem;
-  max-width: 12rem;
-  min-height: 2.3rem;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 0 .58rem;
-  color: rgba(248, 250, 252, .7);
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
-  transition:
-    background .16s ease,
-    border-color .16s ease,
-    box-shadow .16s ease,
-    color .16s ease,
-    opacity .16s ease,
-    transform .16s ease;
-}
-
-.presentation-slide-tabs button[draggable="true"] {
-  cursor: grab;
-}
-
-.presentation-slide-tabs.is-reordering button {
-  user-select: none;
-}
-
-.presentation-slide-tabs button[draggable="true"]:active,
-.presentation-slide-tabs button.is-dragging {
-  cursor: grabbing;
-}
-
-.presentation-slide-tabs button.is-dragging {
-  opacity: .45;
-  transform: translateY(-1px) scale(.96);
-  color: #ffffff;
-  border-color: rgba(56, 189, 248, .5);
-  background: rgba(56, 189, 248, .12);
-  box-shadow:
-    0 0 0 1px rgba(56, 189, 248, .28),
-    inset 0 0 0 1px rgba(255, 255, 255, .05);
-}
-
-.presentation-slide-tabs button.is-drop-before,
-.presentation-slide-tabs button.is-drop-after {
-  color: #ffffff;
-}
-
-.presentation-slide-tabs button.is-drop-before::before,
-.presentation-slide-tabs button.is-drop-after::after {
-  content: "";
-  position: absolute;
-  top: -.36rem;
-  bottom: -.36rem;
-  z-index: 4;
-  width: .18rem;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #e0f2fe, #38bdf8 54%, #86efac);
-  box-shadow:
-    0 0 0 .18rem rgba(56, 189, 248, .18),
-    0 0 18px rgba(56, 189, 248, .55);
-  pointer-events: none;
-}
-
-.presentation-slide-tabs button.is-drop-before::before {
-  left: -.28rem;
-}
-
-.presentation-slide-tabs button.is-drop-after::after {
-  right: -.28rem;
-}
-
-.presentation-slide-tabs button:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, .075);
-}
-
-.presentation-slide-tabs button.is-active {
-  color: #fff;
-  background: rgba(255, 255, 255, .1);
-  border-color: rgba(255, 255, 255, .14);
-}
-
-.presentation-slide-tabs span {
-  display: inline-grid;
-  place-items: center;
-  width: 1.35rem;
-  height: 1.35rem;
-  border-radius: 999px;
-  color: #062114;
-  background: #86efac;
-  font-size: .68rem;
-  font-weight: 950;
-}
-
-.presentation-slide-tabs strong {
-  overflow: hidden;
-  font-size: .74rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .presentation-footer-nav {

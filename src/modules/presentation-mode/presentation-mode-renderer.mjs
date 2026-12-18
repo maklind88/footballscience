@@ -1,4 +1,5 @@
 import { renderSlideActionsContent } from "./presentation-slide-actions.mjs";
+import { renderSlideNavigator } from "./presentation-slide-navigator.mjs";
 import { renderThemePanel } from "./presentation-theme-panel.mjs";
 import { renderStylePanel } from "./presentation-style-panel.mjs";
 import { renderColorPanel } from "./presentation-color-panel.mjs";
@@ -521,40 +522,13 @@ export function createPresentationModeRenderer(options = {}) {
     `;
   }
 
-  function renderSlideNav(slides = [], activeIndex = 0) {
-    return `
-      <nav class="presentation-slide-tabs" aria-label="Presentation slides">
-        ${slides
-          .map(
-            (slide, index) => `
-              <button
-                type="button"
-                class="${index === activeIndex ? "is-active" : ""}"
-                data-presentation-goto="${index}"
-                data-presentation-slide-tab
-                data-presentation-slide-index="${index}"
-                data-presentation-slide-read-only="${slide.readOnly ? "true" : "false"}"
-                draggable="${slide.readOnly ? "false" : "true"}"
-                aria-label="${escapeHtml(`Go to ${slide.label}`)}"
-                title="${escapeHtml(slide.readOnly ? `${slide.label} is generated from player profiles` : `Drag to reorder ${slide.label}`)}"
-              >
-                <span>${index + 1}</span>
-                <strong>${escapeHtml(slide.label)}</strong>
-              </button>
-            `
-          )
-          .join("")}
-      </nav>
-    `;
-  }
-
   function renderFooter(model = {}) {
+    if (!model.presenting) return renderSlideNavigator(model, escapeHtml);
     return `
       <footer class="presentation-footer-nav">
-        ${model.presenting ? `
-          ${model.dualDisplay ? '<strong class="presentation-desk-title">Presenter Display</strong>' : `<button type="button" data-session-switch>${model.presenter ? "Audience" : "Presenter"}</button>`}
-          <span data-session-progress></span>
-          <button type="button" data-session-replay hidden>Replay</button>` : renderSlideNav(model.slides, model.slideIndex)}
+        ${model.dualDisplay ? '<strong class="presentation-desk-title">Presenter Display</strong>' : `<button type="button" data-session-switch>${model.presenter ? "Audience" : "Presenter"}</button>`}
+        <span data-session-progress></span>
+        <button type="button" data-session-replay hidden>Replay</button>
         <div class="presentation-footer-pager">
           <button type="button" class="presentation-nav-button" data-presentation-prev ${model.slideIndex <= 0 ? "disabled" : ""} aria-label="Previous slide" title="Previous slide">&larr;</button>
           <div class="presentation-progress">
@@ -562,7 +536,7 @@ export function createPresentationModeRenderer(options = {}) {
             <span>/ ${escapeHtml(String(model.slides.length))}</span>
           </div>
           <button type="button" class="presentation-nav-button" data-presentation-next ${model.slideIndex >= model.slides.length - 1 ? "disabled" : ""} aria-label="Next slide" title="Next slide">&rarr;</button>
-          ${model.presenting ? `<button type="button" class="presentation-icon-button" data-presentation-exit-fullscreen aria-label="${model.dualDisplay ? "End presentation" : "Exit fullscreen"}" title="${model.dualDisplay ? "End presentation" : "Exit fullscreen"}">×</button>` : ""}
+          <button type="button" class="presentation-icon-button" data-presentation-exit-fullscreen aria-label="${model.dualDisplay ? "End presentation" : "Exit fullscreen"}" title="${model.dualDisplay ? "End presentation" : "Exit fullscreen"}">×</button>
         </div>
       </footer>
     `;

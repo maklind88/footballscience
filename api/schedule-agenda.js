@@ -40,7 +40,7 @@ function createScheduleAgendaHandler({
 
       const platform = await readScope(actor);
       if (!platform.ok) return fail(platform.status || 503, "Cannot verify team access.");
-      const context = currentStaffTeam(actor, platform);
+      const context = currentStaffTeam(actor, platform, sources);
       if (!context) return fail(403, "Active team staff membership required.");
       const { team, role } = context;
       if (!enforceApiPermission(req, res, { ...access, actor: { id: actor.id, role } }).ok) return;

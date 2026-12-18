@@ -1,6 +1,6 @@
 # Schedule Week: one read-only calendar per team
 
-**Off by default.** Team onboarding is operator-managed, not a personal calendar preference. Configuration applies to one verified Platform organization/team pair. There is no global default or browser-supplied source selector. Everyone with active, direct staff access for that primary team can see the same agenda in Week. No player, guest or other team gets access.
+**Off by default.** Team onboarding is operator-managed, not a personal calendar preference. Configuration applies to one verified Platform organization/team pair. There is no global default or browser-supplied source selector. Everyone with active, direct staff access for that primary team can see the same agenda in Week. For an approved source only, the explicitly paired publisher can also be an active organization staff admin with matching primary organization, club and team. No player, guest or other team gets access.
 
 ## Mixed Google calendars: explicit approval only
 
@@ -11,7 +11,7 @@ NC Courage uses its **existing** Google calendar. No Teamworks access, request, 
 1. Create a standalone private Apps Script project using the three files in `scripts/schedule-agenda-google/`. No other editors. In Project Settings, save `CALENDAR_ID` (secondary group calendar owned by this account) and `TIME_ZONE` (matching IANA zone) as Script Properties. Never put them in source. Deploy a web app as the owner, **Only myself**. Do not change access to anyone, even in the club.
 2. The owner reviews Google's consent. The [Calendar service](https://developers.google.com/apps-script/guides/services/advanced) uses Calendar events read-only (Google grants this across accessible calendars; the code selects the configured ID only), OpenID for publisher identity, trigger management and external requests to the single allowlisted Football Science endpoint. No calendar write access. Respect Workspace restrictions. There is no service account or cloud administration for this path.
 3. Open the owner-only preview. Inactive preview makes no Football Science call. Provide only the connection details shown there to the authorized operator. Never send bearer tokens, calendar links, credentials or event lists. Verify ownership, the publisher's active manager role and team assignment independently.
-4. Operator: apply the reviewed migration `20261218160000_schedule_approved_agenda.sql` via the database release workflow. Provision exactly one empty row in `schedule_approved_agendas` from verified platform organization, team, publisher profile and calendar fingerprint. Verify organization/team on platform_teams. The service account may only update entries and captured_ms. Add the following production-only mapping to `SCHEDULE_TEAM_AGENDAS`, replacing placeholders privately:
+4. Operator: apply the reviewed migration `20261218181057_schedule_approved_agenda.sql` via the database release workflow. Provision exactly one empty row in `schedule_approved_agendas` from verified platform organization, team, publisher profile and calendar fingerprint. Verify organization/team on platform_teams. RLS deliberately has no client policies: only server access is permitted. The service role may only update entries and captured_ms. Add the following production-only mapping to `SCHEDULE_TEAM_AGENDAS`, replacing placeholders privately:
 
 ```json
 [{

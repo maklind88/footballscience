@@ -10,6 +10,7 @@ const { agendaConfig } = require("../api/_lib/schedule-agenda.js");
 const { snapshotRequest, readApprovedAgenda, validSnapshot } = require("../api/_lib/schedule-agenda-snapshot.js");
 const { createAgendaPublisher, identifyPublisher } = require("../api/schedule-agenda-publish.js");
 const { createScheduleAgendaHandler } = require("../api/schedule-agenda.js");
+const { currentStaffTeam } = require("../api/_lib/schedule-agenda-staff.js");
 const { rateLimitBuckets } = require("../api/_lib/platform-security.js");
 const hash = value => createHash("sha256").update(value).digest("hex");
 const calendarId = "example@group.calendar.google.com";
@@ -157,6 +158,34 @@ function response() {
   return { setHeader() {}, end(value) { this.data = JSON.parse(value); } };
 }
 
+function organizationPublisher() {
+  const context = identity(source, "admin");
+  const clubId = "66666666-6666-4666-8666-666666666666";
+  context.actor.profile.primaryClubId = clubId;
+  context.scope.clubs = [{ id: clubId, organizationId: source.organizationId, status: "active" }];
+  context.scope.teams[0].clubId = clubId;
+  Object.assign(context.scope.memberships[0], { scope: "organization", teamId: "", clubId: "" });
+  return context;
+}
+
+test("An organization admin needs an explicit publisher pairing, matching primary club and active staff scope", () => {
+  const actor = { id: source.publisherId, role: "admin" };
+  expect(currentStaffTeam(actor, organizationPublisher(), [source])?.team.id).toBe(source.teamId);
+  for (const pair of [other, { ...source, publisherId: other.teamId }, { ...source, type: undefined }]) {
+    expect(currentStaffTeam(actor, organizationPublisher(), [pair])).toBeNull();
+  }
+  for (const change of [
+    p => p.actor.bootstrapRole = "coach", p => p.actor.profile.primaryClubId = other.teamId,
+    p => p.scope.clubs[0].status = "paused", p => p.scope.memberships[0].organizationId = other.organizationId,
+    p => p.scope.memberships[0].role = "medical", p => p.scope.memberships[0].relationship = "guest",
+    p => p.scope.memberships[0].status = "removed", p => p.scope.memberships[0].teamId = other.teamId,
+  ]) {
+    const context = organizationPublisher();
+    change(context);
+    expect(currentStaffTeam(actor, context, [source])).toBeNull();
+  }
+});
+
 test("Only the paired active writer can publish an exact, recent snapshot. Staff read through Week.", async () => {
   const saves = [];
   async function publish(value, actor = identity(), authorized = true) {
@@ -186,12 +215,13 @@ test("Only the paired active writer can publish an exact, recent snapshot. Staff
   expect(saves).toHaveLength(0);
   expect((await publish(body)).data).toEqual({ ok: true });
   expect(saves).toEqual([[source, body]]);
+  expect((await publish(body, organizationPublisher())).statusCode).toBe(200);
   const load = async () => ({ captured_ms: body.capturedMs, entries: saves[0][1].entries });
-  for (const role of ["coach", "medical"]) {
-    const viewer = { ...source, publisherId: other.teamId };
+  for (const role of ["coach", "medical", "admin"]) {
+    const viewer = role === "admin" ? source : { ...source, publisherId: other.teamId };
     const handler = createScheduleAgendaHandler({
       config: () => [source], readActor: async () => ({ id: viewer.publisherId, role }),
-      readScope: async () => identity(viewer, role),
+      readScope: async () => role === "admin" ? organizationPublisher() : identity(viewer, role),
       readApproved: (s, d) => readApprovedAgenda(s, d, { load, now: () => body.capturedMs }),
     });
     const res = response();

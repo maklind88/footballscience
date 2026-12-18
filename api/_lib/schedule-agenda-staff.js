@@ -1,6 +1,6 @@
 const { hasModulePermission, normalizeRole } = require("../../src/core/permission-matrix.cjs");
 
-function currentStaffTeam(actor, platform) {
+function currentStaffTeam(actor, platform, sources = []) {
   const { profile } = platform.actor || {};
   const teamId = profile?.primaryTeamId;
   const organizationId = profile?.primaryOrganizationId;
@@ -15,7 +15,16 @@ function currentStaffTeam(actor, platform) {
   const membership = memberships?.find(m => m.relationship === "staff" && m.status === "active" && m.scope === "team"
     && m.teamId === teamId && m.organizationId === organizationId && (!m.clubId || m.clubId === team.clubId)
     && normalizeRole(m.role) !== "guest" && hasModulePermission(m, "schedule", "read"));
-  return membership ? { team, role: membership.role } : null;
+  if (membership) return { team, role: membership.role };
+  // The paired publisher can be the organization's staff admin without a second
+  // team membership. This does not grant access to other organization admins.
+  const paired = sources.some(s => s.type === "approved" && s.publisherId === actor.id
+    && s.teamId === teamId && s.organizationId === organizationId);
+  if (!paired || !team.clubId || profile.primaryClubId !== team.clubId
+    || actor.role !== "admin" || platform.actor.bootstrapRole !== "admin") return null;
+  const owner = memberships?.some(m => m.organizationId === organizationId && m.scope === "organization"
+    && !m.teamId && !m.clubId && m.status === "active" && m.role === "admin" && m.relationship === "staff");
+  return owner ? { team, role: "admin" } : null;
 }
 
 module.exports = { currentStaffTeam };

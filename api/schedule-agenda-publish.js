@@ -45,7 +45,7 @@ function createAgendaPublisher({
       const identity = await readScope(principal);
       if (!identity.ok) return fail(403);
       const actor = { id, role: identity.actor?.bootstrapRole };
-      const staff = currentStaffTeam(actor, identity);
+      const staff = currentStaffTeam(actor, identity, [source]);
       if (!staff || staff.team.id !== source.teamId || staff.team.organizationId !== source.organizationId) return fail(403);
       if (!enforceApiPermission(req, res, { ...access, actor }).ok) return;
       if (!enforceApiPermission(req, res, { ...access, actor: { id, role: staff.role } }).ok) return;

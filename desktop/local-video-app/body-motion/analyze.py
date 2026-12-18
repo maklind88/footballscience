@@ -36,11 +36,15 @@ def analyze(model, tracks, frames_dir):
     return result
 
 
-if __name__ == '__main__':
-    with open(sys.argv[1], 'rb') as model_stream:
+def load_model(path):
+    with open(path, 'rb') as model_stream:
         if hashlib.file_digest(model_stream, 'sha256').hexdigest() != MODEL_SHA256:
             raise ValueError('The approved Body17 model is required')
-    model = CropBodyModel(sys.argv[1])
+    return CropBodyModel(path)
+
+
+if __name__ == '__main__':
+    model = load_model(sys.argv[1])
     if len(sys.argv) > 2:
         with open(sys.argv[2], encoding='utf-8') as track:
             json.dump(analyze(model, json.load(track), Path(sys.argv[3])), sys.stdout, allow_nan=False)

@@ -7,6 +7,7 @@ import ffmpegStaticPath from "ffmpeg-static";
 
 const run = promisify(execFile);
 const worker = fileURLToPath(new URL("../body-motion/analyze.py", import.meta.url));
+const selectionWorker = fileURLToPath(new URL("../body-motion/selection.py", import.meta.url));
 
 // fps selects a decoded input near each sample. Its real presentation time
 // can differ from frameIndex / fps, particularly for variable-rate recordings.
@@ -42,7 +43,7 @@ export function createBodyMotionEngine(env = process.env) {
   const childEnv = { PATH: env.PATH, PYTHONPATH: env.FOOTBALL_SCIENCE_BODY_MOTION_PYTHONPATH, PYTHONDONTWRITEBYTECODE: "1" };
   let preflight;
   const available = () => preflight ||= (path.isAbsolute(python) && path.isAbsolute(model)
-    ? Promise.all([run(python, [worker, model], { env: childEnv, timeout: 15_000 }),
+    ? Promise.all([fs.access(selectionWorker), run(python, [worker, model], { env: childEnv, timeout: 15_000 }),
       run(ffmpeg, ["-version"], { env: childEnv, timeout: 5_000 })]).then(() => true, () => false)
     : Promise.resolve(false));
 
@@ -82,5 +83,24 @@ export function createBodyMotionEngine(env = process.env) {
       await fs.rm(frames, { recursive: true, force: true });
     }
   }
-  return { available, prepareWindow, analyze };
+  async function selection(input, prompts, signal) {
+    const first = prompts[0];
+    const duration = first.sourceEndMs - first.sourceStartMs;
+    const config = {
+      start: first.startMs, matchSpan: first.endMs - first.startMs, duration,
+      anchor: Math.min(duration - 1, first.sourcePromptAtMs - first.sourceStartMs),
+      boxes: prompts.map(prompt => prompt.box),
+    };
+    try {
+      const { stdout } = await run(python, [selectionWorker, model, input, JSON.stringify(config)], {
+        env: { ...childEnv, OPENCV_IO_MAX_IMAGE_PIXELS: "1638400", OPENCV_IO_MAX_IMAGE_WIDTH: "1280", OPENCV_IO_MAX_IMAGE_HEIGHT: "1280" },
+        signal, timeout: 120_000, maxBuffer: 2 * 1024 * 1024,
+      });
+      return JSON.parse(stdout);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      throw new Error("Cannot analyze selection. Try a shorter interval with a clear view of the player.");
+    }
+  }
+  return { available, prepareWindow, analyze, selection };
 }

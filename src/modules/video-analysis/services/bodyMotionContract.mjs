@@ -1,4 +1,6 @@
 export const BODY_MOTION_CAPABILITY = "body-motion-2d-v1";
+export const MOTION_FRAMES = "motion-frames-v1";
+export const MOTION_FRAME_BYTES = 48 * 1024 * 1024;
 export const BODY_MOTION_MAX_MS = 30_000;
 const ids = new Set([0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]);
 
@@ -27,7 +29,7 @@ export function bodyMotionAt(frames, atMs) {
     else high = mid;
   }
   const next = frames[low], previous = frames[low - 1];
-  // SAM samples at 6.25 Hz. Only blend joints supported on both sides of a short interval.
+  // Only blend joints supported on both sides of a short interval.
   if (previous && previous.atMs < atMs && atMs < next.atMs && next.atMs - previous.atMs <= 180) {
     const ratio = (atMs - previous.atMs) / (next.atMs - previous.atMs);
     const joints = [];

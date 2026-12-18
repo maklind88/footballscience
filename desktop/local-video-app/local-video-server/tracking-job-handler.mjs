@@ -1,6 +1,7 @@
 import { createReadStream, promises as fs } from "node:fs";
 import path from "node:path";
-import { BODY_MOTION_MAX_MS, validBodyMotionFrames } from "../../../src/modules/video-analysis/services/bodyMotionContract.mjs";
+import { BODY_MOTION_MAX_MS, MOTION_FRAME_BYTES, validBodyMotionFrames } from "../../../src/modules/video-analysis/services/bodyMotionContract.mjs";
+import { isMotionSelection, runMotionSelection } from "./motion-selection.mjs";
 import { pruneCache, removeCacheEntry } from "./cache-manager.mjs";
 import { receiveRequestFile } from "./request-upload.mjs";
 import {
@@ -156,17 +157,19 @@ export function createTrackingJobHandler(options = {}) {
       const prompts = batch ? trackingPrompts(request, options.config.maxTrackingDurationMs) : null;
       const prompt = prompts?.[0] || trackingPrompt(request, options.config.maxTrackingDurationMs);
       const bodyMotion = !batch && prompt.bodyMotion === true;
-      if (bodyMotion && Math.max(prompt.sourceEndMs - prompt.sourceStartMs, prompt.endMs - prompt.startMs) > BODY_MOTION_MAX_MS) {
+      const sourceId = requestedTrackingSourceId(request);
+      const bytes = Number(request.headers["content-length"] || 0);
+      const selection = isMotionSelection(prompts || [prompt], sourceId, bytes);
+      if ((bodyMotion || selection) && Math.max(prompt.sourceEndMs - prompt.sourceStartMs, prompt.endMs - prompt.startMs) > BODY_MOTION_MAX_MS) {
         throw Object.assign(new Error("Body Motion supports clips up to 30 seconds."), { statusCode: 400 });
       }
-      if (bodyMotion && !await options.bodyMotion?.available()) {
+      if (((bodyMotion || selection) && !await options.bodyMotion?.available()) || (selection && !options.bodyMotion.selection)) {
         throw Object.assign(new Error("Body Motion is not installed in FS Companion."), { statusCode: 501 });
       }
-      const sourceId = requestedTrackingSourceId(request);
       const source = await reusableTrackingSource(options, sourceId, session.token);
       let sourceSha256 = source?.sourceSha256 || "";
       let sourceSeal = null;
-      const declaredBytes = source ? 0 : Math.max(0, Number(request.headers["content-length"] || 0));
+      const declaredBytes = source ? 0 : Math.max(0, bytes);
       await pruneCache(options.config.cacheDir, {
         maxBytes: options.config.maxCacheBytes,
         reserveBytes: declaredBytes,
@@ -175,6 +178,7 @@ export function createTrackingJobHandler(options = {}) {
       job = options.jobs.create(batch ? "track-objects" : "track-object", {
         fileName: source?.fileName || safeTrackingFileName(request.headers["x-football-science-file-name"]),
         objectCount: prompts?.length || 1,
+        ...(selection ? { temporaryFrames: true } : {}),
         sourceArtifactId: source?.id || "",
         startMs: prompt.startMs,
         endMs: prompt.endMs,
@@ -196,7 +200,7 @@ export function createTrackingJobHandler(options = {}) {
         options.jobs.updateProgress(job.id, { stage: "reusing local source", ratio: 0.2 });
       } else {
         const upload = await receiveRequestFile(request, inputPath, {
-          maxBytes: options.config.maxInputBytes,
+          maxBytes: selection ? Math.min(MOTION_FRAME_BYTES, options.config.maxInputBytes) : options.config.maxInputBytes,
           onProgress: (progress) => options.jobs.updateProgress(job.id, progress),
         });
         sourceSha256 = upload.sha256;
@@ -209,9 +213,11 @@ export function createTrackingJobHandler(options = {}) {
         try {
           reportProgress({ stage: "tracking", ratio: 0.22 });
           await verifyTrackingFileSeal(inputPath, sourceSeal);
-          const windowPath = bodyMotion && options.bodyMotion.prepareWindow ? path.join(workDir, "body-window.mkv") : null;
+          const windowPath = bodyMotion && !selection && options.bodyMotion.prepareWindow ? path.join(workDir, "body-window.mkv") : null;
           const trackingPrompt = windowPath ? await options.bodyMotion.prepareWindow(inputPath, windowPath, prompt, signal) : prompt;
-          const result = await (batch ? options.trackingEngine.trackObjects(
+          const result = selection
+            ? await runMotionSelection(options.bodyMotion, inputPath, outputPath, prompts || [prompt], sourceSha256, signal)
+            : await (batch ? options.trackingEngine.trackObjects(
             inputPath,
             outputPath,
             prompts,
@@ -224,7 +230,7 @@ export function createTrackingJobHandler(options = {}) {
             onProgress: (progress) => reportProgress({ ...progress, ratio: Math.max(0.22, Number(progress.ratio) || 0.22) }),
           }));
           await verifyTrackingFileSeal(inputPath, sourceSeal);
-          if (bodyMotion) {
+          if (bodyMotion && !selection) {
             reportProgress({ stage: "body motion", ratio: 0.96 });
             const artifact = JSON.parse(await fs.readFile(outputPath, "utf8"));
             const frames = await options.bodyMotion.analyze(windowPath || inputPath, outputPath, trackingPrompt, artifact.metadata?.sampleFps, signal, artifact);
@@ -240,11 +246,11 @@ export function createTrackingJobHandler(options = {}) {
             artifact.bodyMotion = { frames, promptId: prompt.id, angleId: prompt.angleId, sourceSha256 };
             await fs.writeFile(outputPath, JSON.stringify(artifact));
           }
-          if (source) await fs.rm(inputPath, { force: true });
+          if (source || selection) await fs.rm(inputPath, { force: true });
           const access = options.assets.issue(job.id, session.origin);
           return {
             artifactId: job.id,
-            sourceArtifactId: source?.id || job.id,
+            sourceArtifactId: selection ? "" : source?.id || job.id,
             sourceSha256,
             trackingUrl: `${options.baseUrl()}/tracking/${job.id}/${outputName}?access=${encodeURIComponent(access.token)}`,
             expiresAt: new Date(access.expiresAtMs).toISOString(),

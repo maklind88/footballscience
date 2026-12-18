@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { inspectCache, pruneCache, removeCacheEntry } from "./cache-manager.mjs";
 import { createClipExportSourceStore } from "./clip-export-source-store.mjs";
 import { createBodyMotionEngine } from "./body-motion-engine.mjs";
-import { BODY_MOTION_CAPABILITY } from "../../../src/modules/video-analysis/services/bodyMotionContract.mjs";
+import { BODY_MOTION_CAPABILITY, MOTION_FRAMES } from "../../../src/modules/video-analysis/services/bodyMotionContract.mjs";
 import { createLocalVideoServerConfig, isAllowedOrigin } from "./config.mjs";
 import { createFfmpegEngine } from "./ffmpeg-engine.mjs";
 import { createMediaExportJobHandler } from "./media-export-job-handler.mjs";
@@ -375,6 +375,7 @@ export function createLocalVideoServer(options = {}) {
           "replay-buffer",
           ...(trackingEngine.available() ? ["track-object", "track-objects"] : []),
           ...(bodyMotionAvailable ? [BODY_MOTION_CAPABILITY] : []),
+          ...(bodyMotionAvailable && bodyMotion.selection ? [MOTION_FRAMES] : []),
           "evaluate-tracking-benchmark",
           "tracking-provider-registry",
           ...(providerRegistry.executableCount > 0 ? ["run-tracking-stage"] : []),
@@ -555,7 +556,12 @@ export function createLocalVideoServer(options = {}) {
     }
     if (jobMatch && request.method === "DELETE") {
       if (!authorizeJob(request, response, jobMatch[1])) return;
+      const before = jobs.get(jobMatch[1]);
       const cancelled = jobs.cancel(jobMatch[1]);
+      // A cancelled queued task never reaches the worker's cleanup.
+      if (cancelled && before?.status === "queued" && before.metadata?.temporaryFrames) {
+        await removeCacheEntry(config.cacheDir, jobMatch[1]);
+      }
       sendJson(request, response, config, cancelled ? 202 : 409, {
         ok: cancelled,
         job: jobs.get(jobMatch[1]),

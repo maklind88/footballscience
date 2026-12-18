@@ -573,6 +573,26 @@ test("previous focuses remain accessible without filling empty active slots", as
   expect(writes).toEqual([]);
 });
 
+test("Add focus stays at the top right of each empty focus card", async ({ page }) => {
+  await mount(page, { rows: [focuses[0]] });
+  const slots = page.locator(".idp-focus-slot > .idp-development-slot-empty");
+  await expect(slots).toHaveCount(2);
+  for (const width of [1180, 768, 390]) {
+    await page.setViewportSize({ width, height: 763 });
+    for (const slot of await slots.all()) {
+      const card = await slot.boundingBox();
+      const title = await slot.getByRole("heading").boundingBox();
+      const button = await slot.getByRole("button").boundingBox();
+      expect(button.y - card.y).toBeLessThan(20);
+      expect(button.x).toBeGreaterThan(title.x + title.width);
+      expect(button.y + button.height / 2).toBeCloseTo(title.y + title.height / 2, 0);
+      const rightInset = card.x + card.width - button.x - button.width;
+      expect(rightInset).toBeGreaterThan(0);
+      expect(rightInset).toBeLessThan(20);
+    }
+  }
+});
+
 test("each empty slot opens a blank focus form with the right priority", async ({ page }) => {
   const { writes, detail, initial } = await mount(page, { rows: [] });
   await expect(page.locator(".idp-focus-card")).toHaveCount(0);

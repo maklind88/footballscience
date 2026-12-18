@@ -1,6 +1,14 @@
 /* Each card owns its shortcuts. The weekly panel follows the main focus. */
 .idp-focus-overview { container: idp-focus / inline-size; }
 .idp-focus-overview > .idp-focus-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.idp-focus-slot > .idp-development-slot-empty:has(> button) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: center;
+  gap: 6px;
+  padding-top: 12px;
+}
 .idp-focus-slot > .idp-development-slot-empty h3 { font-size: 11px; }
 .idp-focus-summary { display: flex; flex-direction: column; min-width: 0; }
 .idp-focus-summary .idp-focus-card-select { flex: 1; }
@@ -137,7 +145,7 @@ body.is-dark-mode :is(.idp-focus-overview, .idp-workflow-board, .idp-linked-filt
   .idp-focus-card-head { gap: 4px; padding-inline: 12px 8px; }
 }
 @container idp-focus (min-width: 704px) {
-  .idp-focus-slot > .idp-development-slot-empty { padding-top: 23px; }
+  .idp-focus-slot > .idp-development-slot-empty:not(:has(> button)) { padding-top: 23px; }
 }
 @container idp-focus (width < 704px) {
   .idp-focus-overview > .idp-focus-card-grid { grid-template-columns: minmax(0, 1fr); }

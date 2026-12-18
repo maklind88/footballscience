@@ -39,6 +39,7 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
     const controller = new AbortController();
     const { signal } = controller;
     const doc = host.ownerDocument;
+    const compact = host.dataset.medicalWellnessTeam === "compact";
     const isCurrent = () => !signal.aborted && host.isConnected && workspace.classList.contains("is-active") &&
       !workspace.hidden && getWorkspaceTeamId() === workspaceTeamId &&
       getCurrentUser()?.id === currentUser.id && getCurrentUser()?.role === "medical";
@@ -47,9 +48,9 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
       load: (teamId, options) => request(`/api/performance-load-plan?view=wellness-body-heatmap&teamId=${teamId}`, options),
     });
     const inbox = createMedicalWellnessInbox({
-      document: doc,
+      document: doc, workspace, compact,
       load: (teamId, offset, signal) =>
-        request(`/api/medical?view=wellness-body-inbox&teamId=${teamId}&offset=${offset}`, { signal }),
+        request(`/api/medical?view=wellness-body-inbox&teamId=${teamId}&offset=${offset}${offset ? "" : "&queue=1"}`, { signal }),
     });
     const observer = new win.MutationObserver(() => { if (!isCurrent()) clear(); });
     function clear() {
@@ -68,24 +69,25 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
     win.addEventListener("pagehide", clear);
     observer.observe(workspace, { attributes: true, attributeFilter: ["class", "hidden"], childList: true });
     try {
+      if (compact) {
+        await new Promise(resolve => win.setTimeout(resolve, 320));
+        if (!isCurrent()) return;
+      }
       const identity = await readIdentity(getAccessToken, fetchImpl, signal);
       const teamId = resolveMedicalWellnessTeam(identity, currentUser.id, workspaceTeamId);
       if (!isCurrent() || !teamId) return clear();
 
-      const panel = doc.createElement("details");
+      const reload = () => { if (isCurrent()) void inbox.open(teamId); };
+      workspace.addEventListener("medical:review-saved", reload, { signal });
+      reload();
+      if (compact) return;
+      const panel = doc.createElement("section");
       panel.className = "medical-wellness-team";
       const openMap = doc.createElement("button");
       openMap.type = "button";
       openMap.textContent = "Open squad map";
       openMap.addEventListener("click", () => { if (isCurrent()) void heatmap.open(teamId); });
-      panel.append(summary(doc, "Squad wellness"), inbox.element, openMap, heatmap.element);
-      panel.addEventListener("toggle", () => {
-        if (panel.open && isCurrent()) void inbox.open(teamId);
-        else {
-          heatmap.close();
-          inbox.close();
-        }
-      });
+      panel.append(inbox.element, openMap, heatmap.element);
 
       const settings = doc.createElement("details");
       settings.className = "medical-wellness-policy";
@@ -114,6 +116,7 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
             const result = await request(endpoint, { method: "PUT", signal: policySignal, body: { teamId, ...next } });
             if (result.ok !== true || !result.policy) throw new Error("Unavailable");
             render(result.policy, "Settings saved.");
+            reload();
           }, status);
           config.replaceChildren(form);
         }

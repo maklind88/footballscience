@@ -1,4 +1,5 @@
 @import url("./medical-reports.css");
+@import url("./medical-workflow.css");
 
 #medicalTeamWorkspace .medical-operations-system {
   min-width: 0;

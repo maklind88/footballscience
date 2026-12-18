@@ -62,6 +62,7 @@ export function createMedicalWellnessModalMount({
     const user = getCurrentUser();
     const workspaceTeamId = getWorkspaceTeamId();
     const playerId = host.dataset.medicalWellnessPlayer;
+    const initialDate = host.dataset.medicalReportDate;
     const view = host.closest('[data-workspace-view="medical-team"]');
     const win = host.ownerDocument.defaultView;
     if (user?.role !== "medical" || !validUuid(user.id) || (!validUuid(workspaceTeamId) && workspaceTeamId !== legacyCourageTeam)
@@ -82,6 +83,7 @@ export function createMedicalWellnessModalMount({
       return result;
     }
     const panel = bindMedicalWellnessReports(host, {
+      initialDate,
       request: (options) => requestInScope(readReports, options),
       createReviewControls: (doc, report) => createMedicalWellnessReviewPanel(doc, {
         signal, request: (options) => requestInScope(requestReview, { ...options, ...report }),

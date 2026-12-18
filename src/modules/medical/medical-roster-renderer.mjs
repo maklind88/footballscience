@@ -14,6 +14,7 @@ export function createMedicalRosterRenderer({
   formatScheduleDateValue,
   getActiveMedicalPlayers,
   getFilteredMedicalPlayers,
+  getActiveMedicalPlayersForDate = getActiveMedicalPlayers,
   getLatestMedicalRecord,
   getMedicalPlayerSquadAvailabilityBlockReason,
   getMedicalRecommendationActivityContext,
@@ -142,6 +143,7 @@ type="button"
 class="medical-quick-rec-button medical-quick-${escapeHtml(statusKey)}${record?.participation === participation ? " is-active" : ""}"
 data-medical-quick-recommend="${escapeHtml(player.id)}"
 data-medical-quick-participation="${participation}"
+aria-pressed="${record?.participation === participation}"
 aria-label="${escapeHtml(player.name)} ${participation}% ${escapeHtml(activityContext.activityLabel.toLowerCase())} recommendation"
 ${canRecommend ? "" : "disabled"}
 >${participation}%</button>
@@ -311,6 +313,10 @@ ${renderNewPlayerCard()}
     const positionGroups = getMedicalRosterPositionGroups(squadPlayers);
     const activityContext = getMedicalRecommendationActivityContext(selectedDate);
     const statusFilter = getStatusFilter();
+    const squad = getActiveMedicalPlayersForDate(selectedDate).filter(player =>
+      !isTemporaryPlayerProfile(player) || !getMedicalPlayerSquadAvailabilityBlockReason(player, selectedDate));
+    const progress = getMedicalRosterPositionStats(squad);
+    const remaining = statusFilter === "not-set";
     return `
 <section class="medical-roster-panel">
 <div class="medical-section-head">
@@ -318,6 +324,11 @@ ${renderNewPlayerCard()}
 <p class="placeholder-tag">${escapeHtml(activityContext.availabilityLabel)}</p>
 <h2>${escapeHtml(formatMedicalDateLabel(selectedDate, "long"))}</h2>
 </div>
+${activityContext.isRecommendable && progress?.total && canViewPrivateMedicalDetails() ? `
+<button type="button" class="medical-progress-filter" data-medical-remaining aria-pressed="${remaining}">
+  <strong>${progress.logged}/${progress.total} recommended</strong>
+  <span>${remaining ? "Show all" : progress.missing + " not set"}</span>
+</button>` : ""}
 <div class="medical-roster-tools">
 <label class="medical-player-search">
 <span class="medical-player-search-icon" aria-hidden="true"></span>

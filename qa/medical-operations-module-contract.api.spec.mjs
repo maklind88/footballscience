@@ -14,9 +14,9 @@ test("Medical operations renderer owns operations tabs, private system, and coac
   ]);
   expect(medicalOperationsTabOptions.map((tab) => tab.label)).toEqual([
     "Availability",
-    "Review Queue",
-    "Active Cases",
-    "Rehab Programs",
+    "Inbox",
+    "Cases",
+    "Rehab",
     "History",
     "RTP Library",
     "Reports",

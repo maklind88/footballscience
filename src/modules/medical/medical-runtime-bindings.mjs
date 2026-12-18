@@ -850,6 +850,28 @@ ${renderRtpExerciseCards(profile, 3)}
       if (canEdit()) await shareMedicalParticipation(participationAction, win);
       return;
     }
+    const remaining = event.target.closest("[data-medical-remaining]");
+    if (remaining) {
+      setStateValue(state, "MedicalOperationsTab", "availability");
+      setStateValue(state, "MedicalStatusFilter", remaining.getAttribute("aria-pressed") === "true" ? "all" : "not-set");
+      setStateValue(state, "MedicalRosterSearchQuery", "");
+      renderWorkspace();
+      workspaceElement.querySelector?.("[data-medical-remaining]")?.focus({ preventScroll: true });
+      return;
+    }
+    const reportButton = event.target.closest("[data-medical-report-player]");
+    if (reportButton) {
+      const { medicalReportPlayer: playerId, medicalReportDate: reportDate } = reportButton.dataset;
+      if (!getMedicalState(state).players?.some(player => player.id === playerId)) {
+        renderWorkspace("This player is not in the current Medical roster.");
+        return;
+      }
+      getMedicalState(state).selectedPlayerId = playerId;
+      setStateValue(state, "MedicalPlayerModalOpen", true);
+      setStateValue(state, "MedicalPlayerModalTab", "profile");
+      renderWorkspace(undefined, { reportDate, reportPlayerId: playerId });
+      return;
+    }
     const closeModalButton = event.target.closest("[data-medical-close-modal]");
     if (closeModalButton) {
       callOptional(actions.closeMedicalPlayerModal);
@@ -959,6 +981,7 @@ ${renderRtpExerciseCards(profile, 3)}
       const renderRecommendationFeedback = captureRecommendationFeedback();
       const playerName = result.player?.name || "Player";
       const recordToConfirm = result.record || result.existingRecord || null;
+      let confirmedCentrally = false;
       if (recordToConfirm) {
         renderRecommendationFeedback(`${playerName}: confirming ${recordToConfirm.participation}% recommendation...`);
         const syncResult = await recordCanonicalSync("recommendation-saved", {
@@ -966,6 +989,7 @@ ${renderRtpExerciseCards(profile, 3)}
           record: recordToConfirm,
           idempotencyKey: `recommendation-saved:${recordToConfirm.id}`,
         });
+        confirmedCentrally = syncResult.canonicalStored === true;
         if (!isCanonicalMedicalWriteConfirmed(syncResult)) {
           renderRecommendationFeedback(getRecommendationSyncFailureMessage(syncResult, `${playerName}'s recommendation`));
           return;
@@ -985,7 +1009,7 @@ ${renderRtpExerciseCards(profile, 3)}
       }
       renderRecommendationFeedback(
         result.record
-          ? `${playerName}: ${result.record.participation}% recommendation saved.`
+          ? `${playerName}: ${result.record.participation}% recommendation saved.${confirmedCentrally ? " Confirmed centrally." : ""}`
           : result.unchanged
             ? `${playerName}: recommendation already set.`
             : result.blockReason || "Recommendation could not be saved."
@@ -1022,9 +1046,9 @@ ${renderRtpExerciseCards(profile, 3)}
       actions.setMedicalBulkSelection?.([]);
       return;
     }
-    const operationsTabButton = event.target.closest("[data-medical-ops-tab]");
+    const operationsTabButton = event.target.closest("[data-medical-ops-tab]") || event.target.closest("[data-medical-subtab]");
     if (operationsTabButton) {
-      const nextTab = actions.normalizeMedicalOperationsTab?.(operationsTabButton.dataset.medicalOpsTab);
+      const nextTab = actions.normalizeMedicalOperationsTab?.(operationsTabButton.dataset.medicalOpsTab || operationsTabButton.dataset.medicalSubtab);
       setStateValue(state, "MedicalOperationsTab", nextTab);
       renderWorkspace();
       if (nextTab === "rtp-library" && typeof actions.loadMedicalRtpLibraryProfiles === "function") {
@@ -1033,6 +1057,14 @@ ${renderRtpExerciseCards(profile, 3)}
           renderWorkspace();
         }
       }
+      return;
+    }
+    if (event.target.closest("[data-medical-history-reset]")) {
+      setStateValue(state, "MedicalHistoryDateFilter", "all");
+      setStateValue(state, "MedicalHistoryPlayerFilter", "all");
+      setStateValue(state, "MedicalHistorySearchQuery", "");
+      renderWorkspace();
+      workspaceElement.querySelector?.("[data-medical-history-search]")?.focus();
       return;
     }
     const historyShowMoreButton = event.target.closest("[data-medical-history-show-more]");
@@ -1074,7 +1106,14 @@ ${renderRtpExerciseCards(profile, 3)}
     if (openProgramDetailButton) {
       event.preventDefault();
       event.stopPropagation();
-      selectMedicalBoardPlan(openProgramDetailButton.dataset.medicalOpenProgramDetail);
+      if (openProgramDetailButton.closest?.(".medical-modal-card, .medical-case-actions")) {
+        setStateValue(state, "MedicalPlayerModalOpen", false);
+        setStateValue(state, "MedicalOperationsTab", "programs");
+        renderWorkspace();
+      }
+      if (selectMedicalBoardPlan(openProgramDetailButton.dataset.medicalOpenProgramDetail)) {
+        workspaceElement.querySelector?.("[data-medical-programs-back]")?.focus();
+      }
       return;
     }
     const boardSelectionRow = event.target.closest("[data-medical-select-board-plan]");

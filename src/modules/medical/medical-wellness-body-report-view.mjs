@@ -195,7 +195,7 @@ function selectedReport(doc, report, getReview, fullCount, showFull) {
   return { map: map.panel, section };
 }
 
-export function buildMedicalWellnessView(doc, reports, { createReview } = {}) {
+export function buildMedicalWellnessView(doc, reports, { createReview, initialDate } = {}) {
   const wrapper = node(doc, "div", "medical-wellness-body");
   const header = node(doc, "header", "medical-wellness-heading");
   const title = node(doc, "div", "medical-wellness-title");
@@ -232,7 +232,7 @@ export function buildMedicalWellnessView(doc, reports, { createReview } = {}) {
     return reviewPanels.get(date);
   });
   wrapper.append(filterBar, feedback, results);
-  let selectedDate = reports[0].date;
+  let selectedDate = initialDate || reports[0].date;
   let overview = false;
   function clearFilters() {
     for (const control of Object.values(fields)) control.value = "";
@@ -288,5 +288,6 @@ export function buildMedicalWellnessView(doc, reports, { createReview } = {}) {
     fields.region.focus();
   });
   update();
+  if (initialDate && getReview) getReview(initialDate).open = true;
   return wrapper;
 }

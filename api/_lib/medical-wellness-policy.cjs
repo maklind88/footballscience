@@ -5,6 +5,7 @@ const { callCheckinRpc } = require("./performance-checkins.js");
 const { isUuid } = require("./leaderboard-contract.js");
 const { isWellnessDay, normalizeBodyReportContext } = require("./wellness-body-report.cjs");
 const { evaluateWellnessReviewRules, normalizeWellnessReviewRules } = require("./wellness-body-review-rules.cjs");
+const { readReportQueue } = require("./medical-wellness-inbox.cjs");
 
 const unavailable = "Wellness alert settings are temporarily unavailable.";
 const denied = "Active Medical team membership is required.";
@@ -85,6 +86,7 @@ function createMedicalWellnessPolicyHandler({
 
 function createMedicalWellnessInboxHandler({
   readScope = resolvePlatformActorScope, resolveTeam = resolvePerformanceTeam, rpc = callCheckinRpc,
+  loadQueue = readReportQueue,
 } = {}) {
   return async (req, res, actor, params) => {
     res.setHeader("Cache-Control", "private, no-store");
@@ -95,8 +97,9 @@ function createMedicalWellnessInboxHandler({
     }
     const teamId = params.get("teamId");
     const offset = params.get("offset") ?? "0";
+    const withQueue = params.get("queue") === "1" && offset === "0";
     if (!isUuid(teamId) || teamId !== teamId.toLowerCase() || !/^\d{1,3}$/.test(offset) || Number(offset) > 500 ||
-      params.size !== (params.has("offset") ? 3 : 2)) return fail(400, "Choose a verified team.");
+      params.size !== (params.has("offset") ? 3 : 2) + Number(withQueue)) return fail(400, "Choose a verified team.");
     try {
       const scope = await readMedicalTeam(actor, teamId, readScope, resolveTeam, "read");
       if (!scope) return fail(403, denied);
@@ -124,7 +127,8 @@ function createMedicalWellnessInboxHandler({
           date, playerId: group.playerId, playerName: group.displayName, reasons: [...reasons],
         }));
       });
-      return sendJson(res, 200, { ok: true, entries, nextOffset: payload.nextOffset });
+      const work = withQueue ? { today: payload.lastDay, queue: await loadQueue(scope, payload.lastDay) } : {};
+      return sendJson(res, 200, { ok: true, entries, nextOffset: payload.nextOffset, ...work });
     } catch (error) {
       return error?.code === "42501" ? fail(403, denied) : fail(503, "Wellness review alerts are unavailable.");
     }

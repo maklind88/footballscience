@@ -30,6 +30,7 @@ export function createMedicalPlayerModalRenderer({
   getSelectedMedicalPlayer,
   medicalActualParticipationFallback = "not-logged",
   medicalPlayerModalTabOptions = [],
+  getActiveMedicalInjuryPlan = () => null,
   normalizeMedicalPlayerModalTab,
   renderMedicalActualPresets,
   renderMedicalClearanceChecklist,
@@ -144,7 +145,8 @@ ${getMedicalWindowDates()
 `;
   };
 
-  const renderPlayerModalTabs = (activeTab = getPlayerModalTab()) => {
+  const tabLabel = (tab, options) => tab.key === "profile" && options.showBodyReports ? "Body Reports" : tab.label;
+  const renderPlayerModalTabs = (activeTab = getPlayerModalTab(), options = {}) => {
     const normalizedTab = normalizeMedicalPlayerModalTab(activeTab);
     return `
 <nav class="medical-modal-tabs" role="tablist" aria-label="Player medical tabs">
@@ -159,7 +161,7 @@ class="medical-modal-tab${normalizedTab === tab.key ? " is-active" : ""}"
 data-medical-modal-tab="${escapeHtml(tab.key)}"
 aria-selected="${normalizedTab === tab.key ? "true" : "false"}"
 aria-controls="medicalModalPanel"
->${escapeHtml(tab.label)}</button>
+>${escapeHtml(tabLabel(tab, options))}</button>
 `
   )
   .join("")}
@@ -241,12 +243,22 @@ ${canShareMedicalParticipation() ? renderMedicalParticipationSharing({
 
   const renderPlayerModalBody = (context, options = {}) => {
     const activeTab = normalizeMedicalPlayerModalTab(getPlayerModalTab());
-    const activeTabLabel = medicalPlayerModalTabOptions.find((tab) => tab.key === activeTab)?.label ?? "Availability";
+    const activeTabLabel = tabLabel(medicalPlayerModalTabOptions.find(tab => tab.key === activeTab) ?? { label: "Overview" }, options);
     const { player, canEdit } = context;
+    if (activeTab === "history" || activeTab === "rehab") {
+      const plan = getActiveMedicalInjuryPlan(player.id);
+      const jump = plan ? `<button type="button" data-medical-open-program-detail="${escapeHtml(plan.id)}">Open rehab program</button>`
+        : '<button type="button" data-medical-modal-tab="plan">Create medical plan</button>';
+      return `<div id="medicalModalPanel" class="medical-modal-body medical-modal-single" role="tabpanel" aria-label="${escapeHtml(activeTabLabel)}">
+        <div class="medical-modal-main">${activeTab === "history" ? renderMedicalLogCard(player)
+          : `<div class="medical-workflow-action"><h3>${plan ? escapeHtml(plan.injuryType || "Current plan") : "No active plan"}</h3>${jump}</div>${renderMedicalRtpProgramCard(player)}`}
+        </div>
+      </div>`;
+    }
     if (activeTab === "profile") {
       return `
 <div id="medicalModalPanel" class="medical-modal-body medical-modal-body-profile" role="tabpanel" aria-label="${escapeHtml(activeTabLabel)}">
-${options.showBodyReports ? `<section class="medical-wellness-profile" data-medical-wellness-player="${escapeHtml(player.id)}" aria-label="Body reports" hidden></section>` : ""}
+${options.showBodyReports ? `<section class="medical-wellness-profile" data-medical-wellness-player="${escapeHtml(player.id)}" data-medical-report-date="${escapeHtml(options.reportDate || "")}" aria-label="Body reports" hidden></section>` : ""}
 <div class="medical-modal-main">
 ${renderMedicalPlayerProfileSummary(player)}
 ${renderMedicalRtpProgramCard(player)}
@@ -285,7 +297,7 @@ ${renderRecommendationModalCard(context)}
       return "";
     }
     const player = getSelectedMedicalPlayer();
-    if (!player) {
+    if (!player || (options.reportPlayerId && options.reportPlayerId !== player.id)) {
       return "";
     }
     const selectedDate = getSelectedDate();
@@ -311,7 +323,7 @@ ${renderRecommendationModalCard(context)}
 <div class="medical-modal-player">
 ${renderMedicalPlayerAvatar(player, "medical-modal-avatar")}
 <div>
-<p class="placeholder-tag">Player Medical</p>
+<p class="placeholder-tag">${escapeHtml(formatMedicalDateLabel(getSelectedDate()))}</p>
 <h2 id="medicalModalTitle">${escapeHtml(player.name)}</h2>
 <span>${player.number ? `#${escapeHtml(player.number)} / ` : ""}${escapeHtml(player.position || "Position")}</span>
 </div>
@@ -322,7 +334,7 @@ ${renderMedicalPlayerAvatar(player, "medical-modal-avatar")}
 </div>
 <button type="button" class="medical-modal-close" data-medical-close-modal aria-label="Close recommendation" title="Close recommendation"><span class="medical-close-symbol" aria-hidden="true"></span></button>
 </header>
-${renderPlayerModalTabs(getPlayerModalTab())}
+${renderPlayerModalTabs(getPlayerModalTab(), options)}
 ${renderPlayerModalBody({
   player,
   canEdit,

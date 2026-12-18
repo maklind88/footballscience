@@ -15,82 +15,138 @@ function node(doc, tag, text) {
   return el;
 }
 
-export function createMedicalWellnessInbox({ document: doc, load }) {
+const dayFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const dayLabel = date => dayFormat.format(new Date(date + "T00:00:00Z"));
+
+function reportButton(doc, entry, compact = false) {
+  const button = node(doc, "button");
+  button.type = "button";
+  button.dataset.medicalReportDate = entry.date;
+  button.dataset.medicalReportPlayer = entry.playerId;
+  button.className = compact ? "medical-report-link" : "medical-inbox-entry";
+  if (compact) {
+    button.textContent = entry.due ? "Follow-up" : "New report";
+    button.setAttribute("aria-label", button.textContent + " for " + entry.playerName + ", " + dayLabel(entry.date));
+  } else {
+    const identity = node(doc, "strong", entry.playerName);
+    const day = node(doc, "time", dayLabel(entry.date));
+    day.dateTime = entry.date;
+    const detail = entry.due ? "Follow-up · " + dayLabel(entry.due) :
+      entry.state === "acknowledged" ? "Acknowledged" : entry.tags.join(" · ") || "New report";
+    button.append(identity, day, node(doc, "span", detail), node(doc, "b", entry.due ? "Follow up" : "Review"));
+  }
+  return button;
+}
+
+function groupRows(entries, today) {
+  const groups = new Map(["Due now", "New reports", "Acknowledged", "Upcoming"].map(key => [key, []]));
+  for (const item of entries) {
+    if (item.due) groups.get(item.due <= today ? "Due now" : "Upcoming").push(item);
+    else groups.get(item.state === "acknowledged" ? "Acknowledged" : "New reports").push(item);
+  }
+  for (const rows of groups.values()) {
+    rows.sort((a,b) => a.due ? a.due.localeCompare(b.due) : b.date.localeCompare(a.date));
+  }
+  return groups;
+}
+
+export function createMedicalWellnessInbox({ document: doc, load, workspace, compact }) {
   const element = node(doc, "section");
   element.className = "medical-wellness-inbox";
   const status = node(doc, "p");
   status.setAttribute("role", "status");
-  const list = node(doc, "ul");
-  const more = node(doc, "button", "More reports");
-  more.type = "button";
-  more.hidden = true;
+  const list = node(doc, "div");
+  const header = node(doc, "header");
+  const refresh = node(doc, "button", "Refresh");
+  refresh.type = "button";
+  header.append(node(doc, "h3", "Player reports · Last 30 days"), refresh);
+  element.append(header, status, list);
   let controller;
-  let nextOffset;
   let teamId;
-  element.append(node(doc, "h3", "Review alerts"), status, list, more);
-
+  function clearIndicators() {
+    workspace?.querySelectorAll(".medical-report-link, .medical-inbox-count").forEach(item => item.remove());
+  }
   function close() {
     controller?.abort();
     controller = undefined;
     teamId = undefined;
-    nextOffset = undefined;
+    clearIndicators();
     list.replaceChildren();
-    more.hidden = true;
     status.textContent = "";
   }
 
-  async function read(offset) {
-    const request = controller;
-    if (!request || !teamId || more.disabled) return;
-    more.disabled = true;
-    status.textContent = "Loading review alerts…";
-    try {
-      const result = await load(teamId, offset, request.signal);
-      if (request.signal.aborted || request !== controller) return;
-      if (result?.ok !== true || !Array.isArray(result.entries) || result.entries.length > 84) throw new Error("Unavailable");
-      for (const entry of result.entries) {
-        const { date, playerId, playerName } = entry || {};
-        if (!reportDate(date) || typeof playerId !== "string" || !playerId || playerId.length > 193 || /[\x00-\x1f\x7f]/.test(playerId) ||
-            typeof playerName !== "string" || !playerName.trim() || !Array.isArray(entry.reasons)) continue;
-        const tags = [...new Set(entry.reasons.filter(reason => Object.hasOwn(reasons, reason)))];
-        if (!tags.length) continue;
-        const row = node(doc, "li");
-        const player = node(doc, "button", playerName);
-        player.type = "button";
-        player.dataset.medicalSelectPlayer = playerId;
-        const day = node(doc, "time", new Intl.DateTimeFormat("en-GB", {
-          day: "numeric", month: "short", timeZone: "UTC",
-        }).format(new Date(`${date}T00:00:00Z`)));
-        day.dateTime = date;
-        row.append(player, day, node(doc, "span", tags.map(tag => reasons[tag]).join(" · ")));
-        list.append(row);
-      }
-      nextOffset = Number.isInteger(result.nextOffset) && result.nextOffset > offset ? result.nextOffset : undefined;
-      more.textContent = "More reports";
-      more.hidden = nextOffset === undefined;
-      status.textContent = list.childElementCount ? "" : more.hidden ? "No reports to review." : "No alerts on this page.";
-    } catch {
-      if (!request.signal.aborted && controller === request) {
-        status.textContent = "Could not load review alerts.";
-        nextOffset = offset;
-        more.textContent = "Try again";
-        more.hidden = false;
-      }
-    } finally {
-      if (controller === request) more.disabled = false;
+  function render(entries, today) {
+    clearIndicators();
+    const groups = groupRows(entries, today);
+    const attention = [...groups.get("Due now"), ...groups.get("New reports")];
+    const tab = workspace?.querySelector('.medical-ops-tabs-top [data-medical-ops-tab="signals"]');
+    if (tab && attention.length) {
+      const count = node(doc, "span", String(attention.length));
+      count.className = "medical-inbox-count";
+      count.setAttribute("aria-label", attention.length + " reports need attention");
+      tab.append(count);
     }
+    if (compact) {
+      const byPlayer = new Map();
+      for (const entry of attention) if (!byPlayer.has(entry.playerId)) byPlayer.set(entry.playerId, entry);
+      workspace.querySelectorAll("[data-medical-roster-row]").forEach(row => {
+        const entry = byPlayer.get(row.dataset.medicalRosterRow);
+        if (entry) row.querySelector(".medical-roster-player-meta")?.append(reportButton(doc, entry, true));
+      });
+      return;
+    }
+    list.replaceChildren();
+    for (const [title, items] of groups) {
+      if (!items.length) continue;
+      const label = node(doc, "h4", title + " · " + items.length);
+      if (title === "Due now") label.className = "is-due";
+      list.append(label, ...items.map(entry => reportButton(doc, entry)));
+    }
+    status.textContent = entries.length ? "" : "No open player reports.";
   }
 
-  more.addEventListener("click", () => { if (nextOffset !== undefined) void read(nextOffset); });
-  return {
-    element,
-    open(id) {
-      close();
-      teamId = id;
-      controller = new AbortController();
-      more.disabled = false;
-      return read(0);
-    },
-    close,
-  };
+  async function read() {
+    controller?.abort();
+    const request = controller = new AbortController();
+    refresh.disabled = true;
+    status.textContent = "Checking player reports…";
+    try {
+      const queue = [];
+      const alerts = new Map();
+      let today, offset = 0;
+      do {
+        const page = await load(teamId, offset, request.signal);
+        if (request.signal.aborted || controller !== request) return;
+        if (!page?.ok || !Array.isArray(page.entries) || page.entries.length > 84) throw Error();
+        if (!offset) {
+          if (!reportDate(page.today) || !Array.isArray(page.queue)) throw Error();
+          today = page.today;
+          queue.push(...page.queue);
+        }
+        for (const entry of page.entries) {
+          if (Array.isArray(entry?.reasons)) alerts.set(entry.playerId + ":" + entry.date,
+            [...new Set(entry.reasons.filter(key => Object.hasOwn(reasons,key)).map(key => reasons[key]))]);
+        }
+        if (page.nextOffset == null || compact) break;
+        if (!Number.isInteger(page.nextOffset) || page.nextOffset <= offset || page.nextOffset > 500) throw Error();
+        offset = page.nextOffset;
+      } while (true);
+      const rows = queue.map(row => {
+        if (!reportDate(row?.date) || !row.playerName?.trim() || !row.playerId?.trim()
+          || !["new", "acknowledged", "follow-up"].includes(row.state)
+          || (row.state === "follow-up" && !reportDate(row.due))) throw Error();
+        return { ...row, tags: alerts.get(row.playerId + ":" + row.date) || [] };
+      });
+      render(rows, today);
+    } catch {
+      if (controller !== request || request.signal.aborted) return;
+      clearIndicators();
+      list.replaceChildren();
+      status.textContent = "Could not load player reports.";
+    } finally {
+      if (controller === request) refresh.disabled = false;
+    }
+  }
+  refresh.addEventListener("click", read);
+  return { element, open(id) { teamId = id; return read(); }, close };
 }

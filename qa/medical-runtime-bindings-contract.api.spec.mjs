@@ -242,7 +242,7 @@ test("Medical runtime bindings preserve quick recommendation, clear, archive, an
     closest: { "[data-medical-quick-recommend]": { dataset: { medicalQuickRecommend: "full", medicalQuickParticipation: "100" } } },
   })));
   expect(calls).toContainEqual(["sync", "recommendation-saved", expect.objectContaining({ playerId: "p-1" })]);
-  expect(calls).toContainEqual(["render", "Ada: 100% recommendation saved.", { recommendationFeedbackIsCurrent: expect.any(Function) }]);
+  expect(calls).toContainEqual(["render", "Ada: 100% recommendation saved. Confirmed centrally.", { recommendationFeedbackIsCurrent: expect.any(Function) }]);
 
   await workspace.listeners.click(createEvent(createTarget({
     closest: { "[data-medical-quick-clear]": { dataset: { medicalQuickClear: "p-1" } } },
@@ -1186,7 +1186,7 @@ test('older quick recommendation failure cannot replace a newer success', async 
   h.mutable.syncResult = { ok: true, canonicalStored: true };
   await click();
   const renders = h.calls.filter(call => call[0] === 'render');
-  expect(renders.at(-1)).toEqual(['render', 'Ada: 75% recommendation saved.', { recommendationFeedbackIsCurrent: expect.any(Function) }]);
+  expect(renders.at(-1)).toEqual(['render', 'Ada: 75% recommendation saved. Confirmed centrally.', { recommendationFeedbackIsCurrent: expect.any(Function) }]);
   h.mutable.syncResult = { ok: false, stored: false };
   finish(h.mutable.syncResult); await older;
   expect(h.calls.filter(call => call[0] === 'render')).toEqual(renders);
@@ -1201,7 +1201,7 @@ test('an unrelated click does not leave a finished recommendation stuck confirmi
   } })));
   await h.workspace.listeners.click(createEvent(createTarget()));
   finish({ ok: true, canonicalStored: true }); await pending;
-  expect(h.calls.filter(call => call[0] === 'render').at(-1)).toEqual(['render', 'Ada: 100% recommendation saved.', { recommendationFeedbackIsCurrent: expect.any(Function) }]);
+  expect(h.calls.filter(call => call[0] === 'render').at(-1)).toEqual(['render', 'Ada: 100% recommendation saved. Confirmed centrally.', { recommendationFeedbackIsCurrent: expect.any(Function) }]);
 });
 
 

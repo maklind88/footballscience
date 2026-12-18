@@ -205,7 +205,7 @@ test("Medical player close button uses one centered icon and a stable touch targ
     await page.locator('.medical-roster-row[data-medical-select-player="qa-design-0"] .medical-roster-player-cell').click();
     const dialog = page.locator(".medical-modal-card");
     const close = dialog.locator(".medical-modal-close");
-    for (const tab of ["availability", "profile", "plan"]) {
+    for (const tab of ["availability", "profile", "plan", "rehab", "history"]) {
       await dialog.locator(`[data-medical-modal-tab="${tab}"]`).click();
       await expect(close).toHaveAttribute("aria-label", "Close recommendation");
       const geometry = await close.evaluate(button => {
@@ -238,7 +238,8 @@ for (const width of [1470, 820, 390, 320]) {
     test.setTimeout(150_000);
     await page.setViewportSize({ width, height: 700 });
     await openMedical(page);
-    await page.locator('[data-medical-ops-tab="rtp-library"]').click();
+    await page.locator('[data-medical-ops-tab="programs"]').click();
+    await page.locator('[data-medical-subtab="rtp-library"]').click();
     const guideTrigger = page.locator('[data-medical-open-rtp-profile="hamstring-strain"]').first();
     await guideTrigger.click();
     const guide = page.locator("#medical-rtp-profile-dialog");
@@ -337,7 +338,8 @@ for (const width of [1418, 390]) {
   test(`Medical History search stays last and works at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
     await openMedical(page);
-    await page.locator('[data-medical-ops-tab="history"]').click();
+    await page.locator('[data-medical-ops-tab="season"]').click();
+    await page.locator('[data-medical-subtab="history"]').click();
     const form = page.locator("#medicalHistoryFilterForm");
     const input = form.locator("[data-medical-history-search]");
     const search = form.getByRole("button", { name: "Search", exact: true });
@@ -364,7 +366,8 @@ for (const width of [1418, 390]) {
     await page.setViewportSize({ width, height: 850 });
     await openMedical(page);
     const stored = await page.evaluate(() => localStorage.getItem("football-medical-team-v1"));
-    await page.locator('[data-medical-ops-tab="rtp-library"]').click();
+    await page.locator('[data-medical-ops-tab="programs"]').click();
+    await page.locator('[data-medical-subtab="rtp-library"]').click();
     const library = page.locator("[data-medical-rtp-library]");
     await expect(library.locator(".medical-player-search-icon")).toHaveCSS("mask-image", /search\.svg/);
     await library.getByLabel("Body area", { exact: true }).selectOption("knee");
@@ -653,7 +656,9 @@ for (const width of [1470, 820, 390, 320]) {
     await page.locator('.medical-roster-row[data-medical-select-player="qa-design-0"] .medical-roster-player-cell').click();
     const dialog = page.locator(".medical-modal-card");
     await expect(dialog).toBeVisible();
-    for (const tab of ["availability", "profile", "plan"]) {
+    expect(await dialog.locator(".medical-modal-tabs button").evaluateAll(buttons =>
+      buttons.every(button => button.scrollWidth <= button.clientWidth + 1))).toBe(true);
+    for (const tab of ["availability", "profile", "plan", "rehab", "history"]) {
       await dialog.locator(`[data-medical-modal-tab="${tab}"]`).click();
       await expect(dialog.locator(`[data-medical-modal-tab="${tab}"]`)).toHaveAttribute("aria-selected", "true");
       const bounds = await dialog.boundingBox();
@@ -678,7 +683,12 @@ for (const width of [1470, 820, 390, 320]) {
     await expect(dialog).toHaveCount(0);
 
     for (const tab of ["signals", "cases", "programs", "history", "rtp-library", "season"]) {
-      await page.locator(`[data-medical-ops-tab="${tab}"]`).click();
+      if (["history", "rtp-library"].includes(tab)) {
+        await page.locator(`[data-medical-ops-tab="${tab === "history" ? "season" : "programs"}"]`).click();
+        await page.locator(`[data-medical-subtab="${tab}"]`).click();
+      } else {
+        await page.locator(`[data-medical-ops-tab="${tab}"]`).click();
+      }
       await expect(page.locator("[data-medical-operations-system]")).toBeVisible();
       await expectPageFits(page);
       if (width < 640 && ["signals", "cases", "history"].includes(tab)) {

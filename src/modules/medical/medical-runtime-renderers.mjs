@@ -298,6 +298,7 @@ export function createMedicalRuntimeRenderers(deps = {}) {
     formatMedicalDateLabel,
     formatScheduleDateValue,
     getActiveMedicalPlayers,
+    getActiveMedicalPlayersForDate,
     getFilteredMedicalPlayers,
     getLatestMedicalRecord,
     getMedicalPlayerSquadAvailabilityBlockReason,
@@ -390,6 +391,7 @@ export function createMedicalRuntimeRenderers(deps = {}) {
   });
   const medicalPlayerModalRenderer = createMedicalPlayerModalRenderer({
     escapeHtml,
+    getActiveMedicalInjuryPlan,
     canEditMedicalTeam,
     formatMedicalDateLabel,
     getLatestMedicalRecord,

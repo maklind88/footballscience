@@ -73,13 +73,14 @@ ${showAvailabilityWorkspace ? rosterRenderer.renderDateStrip?.() ?? "" : ""}
 ${renderOperationsTopMenu()}
 ${canViewPrivateDetails() && !showRecoveryWorkspace ? `<section class="medical-draft-recovery is-summary" data-medical-draft-recovery data-medical-recovery-mode="summary" aria-label="Medical saving needs attention" hidden></section>` : ""}
 </div>
+${canViewPrivateDetails() ? deps.renderSubmenu?.(operationsTab) || "" : ""}
 ${showRecoveryWorkspace ? `<section class="medical-draft-recovery" data-medical-draft-recovery data-medical-recovery-mode="full" aria-label="Medical recovery copies" hidden></section>` : ""}
 ${
   showRecoveryWorkspace ? "" : showAvailabilityWorkspace
     ? rosterRenderer.renderAvailabilityWorkspace(message)
     : `${message ? `<div class="medical-message platform-inline-toast" role="status" aria-live="polite">${escapeHtml(message)}</div>` : ""}${renderOperationsSystem()}`
 }
-${showAvailabilityWorkspace && deps.canMountWellnessReports?.() === true ? '<div data-medical-wellness-team hidden></div>' : ""}
+${showAvailabilityWorkspace && deps.canMountWellnessReports?.() === true ? '<div data-medical-wellness-team="compact" hidden></div>' : ""}
 ${playerModalRenderer.renderPlayerModal({ ...options, showBodyReports: deps.canMountWellnessReports?.() === true })}
 </div>
 `;
@@ -87,7 +88,7 @@ ${playerModalRenderer.renderPlayerModal({ ...options, showBodyReports: deps.canM
       deps.mountDraftRecovery?.(workspace.querySelector("[data-medical-draft-recovery]"));
       const wellnessHost = workspace.querySelector?.("[data-medical-wellness-player]");
       if (wellnessHost) void deps.mountWellnessReports?.(wellnessHost);
-      const teamWellnessHost = workspace.querySelector?.("[data-medical-wellness-team]");
+      const teamWellnessHost = deps.canMountWellnessReports?.() && workspace.querySelector?.("[data-medical-wellness-team]");
       if (teamWellnessHost) void deps.mountWellnessTeam?.(teamWellnessHost);
       if (options.focusRosterSearch) {
         const searchInput = workspace.querySelector("[data-medical-roster-search]");

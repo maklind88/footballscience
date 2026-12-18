@@ -88,11 +88,28 @@ aria-pressed="${activeTab === tab.key ? "true" : "false"}"
 `;
   };
 
-  const renderTopMenu = (activeTab, tabOptions = []) => `
+  const renderTopMenu = (activeTab, tabOptions = []) => {
+    const parent = { "rtp-library": "programs", history: "season", recovery: "season" }[activeTab] || activeTab;
+    const primary = tabOptions.filter(tab => ["availability", "signals", "cases", "programs", "season"].includes(tab.key));
+    return `
 <section class="medical-ops-top-menu" data-medical-ops-top-menu aria-label="Medical operations menu">
-${renderTabs(activeTab, tabOptions, "medical-ops-tabs-top")}
+${renderTabs(parent, primary, "medical-ops-tabs-top")}
 </section>
 `;
+
+  };
+
+  const renderSubmenu = activeTab => {
+    const items = ["programs", "rtp-library"].includes(activeTab)
+      ? [["programs", "Player programs"], ["rtp-library", "RTP Library"]]
+      : ["season", "history", "recovery"].includes(activeTab)
+        ? [["season", "Summary"], ["history", "History"], ["recovery", "Recovery"]]
+        : [];
+    if (!items.length) return "";
+    return `<nav class="medical-submenu" aria-label="Medical sections">${items.map(([key, label]) =>
+      `<button type="button" data-medical-subtab="${key}" aria-pressed="${activeTab === key}">${label}</button>`
+    ).join("")}</nav>`;
+  };
 
   const rtpProgramRenderer = createMedicalRtpProgramRenderer({
     escapeHtml,
@@ -283,7 +300,7 @@ ${signals.length
 </button>
 `;
   }).join("")
-  : `<div class="medical-empty-inline">No players need medical review right now.</div>`}
+  : `<div class="medical-empty-inline">No open squad flags.</div>`}
 </div>
 `;
   };
@@ -302,6 +319,7 @@ ${summary.activeCases.length
   ? summary.activeCases
       .map(
         ({ player, plan, severity, daysRemaining, elapsedDays, review, clearance }) => `
+<div class="medical-case-item">
 <button type="button" data-medical-select-player="${escapeHtml(player.id)}" class="medical-ops-table-row medical-ops-tone-${escapeHtml(severity.tone)}">
 <span data-label="Player">${escapeHtml(player.name)}<small>${escapeHtml(player.position || "Position")}</small></span>
 <strong data-label="Case">${escapeHtml(plan.injuryType)}<small>${escapeHtml([plan.bodyArea, severity.label].filter(Boolean).join(" / "))}</small></strong>
@@ -309,6 +327,11 @@ ${summary.activeCases.length
 <strong data-label="RTP / Recommendation">${escapeHtml(getMedicalRtpPhaseOption(plan.rtpPhase).label)}<small>${plan.participation}% recommended</small></strong>
 <span data-label="Clearance / Review">${clearance.signOffCount}/${medicalClearanceRoles.length} sign-off<small>${clearance.gatePassCount}/${medicalLoadGateOptions.length} gates / ${escapeHtml(review.label)}</small></span>
 </button>
+<div class="medical-case-actions">
+<button type="button" data-medical-edit-injury-plan="${escapeHtml(plan.id)}" aria-label="Medical plan for ${escapeHtml(player.name)}">Medical plan</button>
+<button type="button" data-medical-open-program-detail="${escapeHtml(plan.id)}" aria-label="Rehab for ${escapeHtml(player.name)}">Rehab</button>
+</div>
+</div>
 `
       )
       .join("")
@@ -407,6 +430,10 @@ ${renderHistoryFilters({
   visibleCount: filteredEvents.length,
   totalCount: allEvents.length,
 })}
+<div class="medical-workflow-action medical-history-result">
+  <span role="status">${filteredEvents.length} of ${allEvents.length} recent entries</span>
+  ${normalizedQuery || selectedDate !== "all" || selectedPlayerId !== "all" ? '<button type="button" data-medical-history-reset>Clear filters</button>' : ""}
+</div>
 <div class="medical-ops-table medical-ops-history-table" data-medical-history-table data-medical-history-page-size="${historyPageSize}">
 <div class="medical-ops-table-head" aria-hidden="true">
 <span>Date</span>
@@ -477,10 +504,10 @@ ${renderOpsStat("Coach notes", String(items.length), "approved", items.length ? 
   };
 
   const renderPrivateSystem = (summary, activeTab, selectedDate) => {
-    const title = { signals: "Review Queue", cases: "Active Cases", history: "History" }[activeTab];
+    const title = { signals: "Inbox", cases: "Active Cases", history: "History" }[activeTab];
     const body =
       activeTab === "signals"
-        ? renderSignals(summary)
+        ? '<div data-medical-wellness-team="inbox" hidden></div><h3 class="medical-signal-title">Squad review</h3>' + renderSignals(summary)
         : activeTab === "cases"
           ? renderCases(summary)
           : activeTab === "programs"
@@ -505,6 +532,7 @@ ${body}
     renderSignalDrivers,
     renderTabs,
     renderTopMenu,
+    renderSubmenu,
     renderOverview,
     renderPlayerAvailability,
     renderSignals,

@@ -27,7 +27,9 @@ export function createMedicalReportsRenderer({
       <div><span>Availability report</span><h3 id="medical-report-day-title">${escapeHtml(dateLabel(reportDate))}</h3></div>
       <label class="medical-report-date">Report date<input type="date" value="${escapeHtml(reportDate)}" data-medical-date-picker aria-label="Report date" /></label>
     </header>
-    <div class="medical-report-coverage"><strong>${recorded} of ${total} players</strong><span>with a recommendation</span></div>
+    <div class="medical-report-coverage"><strong>${recorded} of ${total} players</strong><span>with a recommendation</span>
+      ${stats.unloggedCount > 0 ? `<button type="button" data-medical-remaining>${number(stats.unloggedCount)} not set</button>` : ""}
+    </div>
     <div class="medical-metrics-grid medical-report-daily" aria-label="Medical availability summary">
       ${renderReportMetric("Full", String(stats.fullCount), "100%", "full")}
       ${renderReportMetric("Modified", String(stats.modifiedCount), "10-75%", "modified")}
@@ -37,7 +39,7 @@ export function createMedicalReportsRenderer({
     <p class="medical-report-note">Recommendations for this date. Not set is not an absence.</p>
   </section>
   <section class="medical-report-section" aria-labelledby="medical-report-participation-title">
-    <header class="medical-report-section-heading"><div><h3 id="medical-report-participation-title">Recorded participation</h3><p>Planned sessions only. Unrecorded participation is excluded.</p></div></header>
+    <header class="medical-report-section-heading"><div><span>Through ${escapeHtml(dateLabel(clinicalDate))}</span><h3 id="medical-report-participation-title">Recorded participation</h3><p>Planned sessions only. Unrecorded participation is excluded.</p></div></header>
     <div class="medical-report-participation">
       <div class="medical-report-period">
         <span class="medical-report-period-label">${escapeHtml(monthLabel)}${clinicalDate ? ` · through ${escapeHtml(dateLabel(clinicalDate))}` : " · month to date"}</span>

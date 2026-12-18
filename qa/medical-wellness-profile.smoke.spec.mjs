@@ -17,9 +17,15 @@ function entry(date, sensations) {
 const reports = [entry(day, [knee, calf]), entry("2026-12-15", []), entry("2026-12-13", [calf]),
   entry("2026-12-10", [{ ...knee, intensity: 0, note: "", status: "resolved", development: "better" }])];
 
-async function openProfile(page, entries = reports) {
+async function openProfile(page, entries = reports, startInRoster = false) {
   const writes = [];
   await enableSelectablePlatformTheme(page);
+  await page.route("**/api/medical?*wellness-body-inbox*", route => {
+    const queue = [{ date: "2026-12-13", playerId, playerName: "Alex Morganfield", state: writes.length ? "follow-up" : "new",
+      ...(writes.length ? { due: "2026-12-19" } : {}) }];
+    return route.fulfill({ json: { ok: true, today: "2026-12-17", entries: [],
+      queue: new URL(route.request().url()).searchParams.get("queue") === "1" ? queue : undefined } });
+  });
   await page.route("**/api/platform-identity", route => route.fulfill({ json: {
     ok: true, schema: "footballscience-platform-identity-scope-v1",
     actor: { id: actor, role: "medical", status: "active" },
@@ -62,6 +68,7 @@ async function openProfile(page, entries = reports) {
     store.setCurrentUser(id);
     window.dispatchEvent(new CustomEvent("platform:open-workspace", { detail: { workspaceId: "medical-team" } }));
   }, actor);
+  if (startInRoster) return { writes };
   await page.locator(`[data-medical-select-player="${playerId}"] .medical-roster-player-cell`).first().click();
   await page.locator('[data-medical-modal-tab="profile"]').click();
   const host = page.locator(".medical-wellness-profile");
@@ -145,3 +152,35 @@ test("A player with no body reports keeps the Medical summary and log", async ({
   await expect(page.locator(".medical-profile-summary-card")).toBeVisible();
   await expect(page.locator(".medical-modal-side")).toBeVisible();
 });
+
+for (const width of [1418, 390]) {
+  test(`Inbox opens the original report without changing the recommendation date at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 830 });
+    const { writes } = await openProfile(page, reports, true);
+    const date = page.locator("[data-medical-date-picker]");
+    const selected = await date.inputValue();
+    const tab = page.locator('[data-medical-ops-tab="signals"]');
+    await expect(tab.locator(".medical-inbox-count")).toHaveText("1");
+    await expect(page.locator(".medical-report-link")).toHaveText("New report");
+    await tab.click();
+    const button = page.locator(".medical-inbox-entry");
+    await expect(button).toContainText("Alex Morganfield");
+    await expect(button).toHaveAttribute("data-medical-report-date", "2026-12-13");
+    await page.screenshot({ path: testInfo.outputPath(`inbox-${width}.png`) });
+    await button.click();
+    const host = page.locator(".medical-wellness-profile");
+    await expect(host.locator(".medical-day-athlete")).toHaveAttribute("src", /athlete-back.png/);
+    const review = host.locator(".medical-wellness-review");
+    await expect(review.getByLabel("Staff note")).toBeVisible();
+    await review.getByLabel("Medical action").selectOption("follow-up");
+    await review.getByLabel("Follow-up date").fill("2026-12-19");
+    await review.getByRole("button", { name: "Save Medical review" }).click();
+    await expect(review).toContainText("Medical review saved.");
+    expect(writes.map(item => [item.query.player, item.query.date])).toEqual([[playerId, "2026-12-13"]]);
+    await expect(tab.locator(".medical-inbox-count")).toHaveCount(0);
+    await page.locator(".medical-modal-close").click();
+    await expect(page.locator(".medical-wellness-inbox")).toContainText("Upcoming");
+    await page.locator('[data-medical-ops-tab="availability"]').click();
+    await expect(date).toHaveValue(selected);
+  });
+}

@@ -36,7 +36,7 @@ export function createMedicalWellnessRequest({ getAccessToken, fetchImpl = globa
   };
 }
 
-export function bindMedicalWellnessReports(container, { request, createReviewControls }) {
+export function bindMedicalWellnessReports(container, { request, createReviewControls, initialDate }) {
   const doc = container.ownerDocument;
   let scope;
   let pending;
@@ -82,7 +82,11 @@ export function bindMedicalWellnessReports(container, { request, createReviewCon
       const reports = projectMedicalReports(data);
       if (!reports) throw new Error("Invalid Medical body reports");
       const createReview = createReviewControls && ((date) => createReviewControls(doc, { teamId, playerId, date }));
-      container.replaceChildren(buildMedicalWellnessView(doc, reports, { createReview }));
+      if (initialDate && !reports.some(entry => entry.date === initialDate)) {
+        showStatus("This report is no longer available. Return to Inbox and refresh.", true);
+        return false;
+      }
+      container.replaceChildren(buildMedicalWellnessView(doc, reports, { createReview, initialDate }));
       outcome = true;
     } catch (error) {
       if (controller !== pending || controller.signal.aborted) return false;

@@ -7812,7 +7812,7 @@ test("Medical recommendations use match context and lock non-activity days", asy
   await expect(page.locator(".medical-modal-close")).toHaveText("");
   await expect(page.locator(".medical-modal-close")).toHaveAttribute("aria-label", "Close recommendation");
   const modalTabs = page.locator(".medical-modal-tabs");
-  await expect(modalTabs.getByRole("tab", { name: "Availability" })).toHaveAttribute("aria-selected", "true");
+  await expect(modalTabs.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
   await expect(modalTabs.getByRole("tab", { name: "Medical Profile" })).toBeVisible();
   await expect(modalTabs.getByRole("tab", { name: "Medical Plan" })).toBeVisible();
   await expect(page.locator("[data-medical-recommendation-preview]")).toHaveText("100% / Match Available");
@@ -7828,7 +7828,7 @@ test("Medical recommendations use match context and lock non-activity days", asy
   await expect(page.locator(".medical-modal-body-plan")).toContainText("Medical Plan");
   await expect(page.locator(".medical-modal-body-plan")).toContainText("Clearance Checklist");
   await expect(page.locator(".medical-modal-body-plan")).toContainText("Medical Plans");
-  await modalTabs.getByRole("tab", { name: "Availability" }).click();
+  await modalTabs.getByRole("tab", { name: "Overview" }).click();
   await expect(page.locator("[data-medical-recommendation-preview]")).toHaveText("100% / Match Available");
   await page.locator(".medical-modal-close").click();
 
@@ -8082,11 +8082,11 @@ test("Medical operations board separates signals, cases, history and season view
   const operationsMenu = page.locator("[data-medical-ops-top-menu]");
   await expect(operationsMenu).toBeVisible();
   await expect(operationsMenu).not.toContainText("Intelligence Board");
-  await expect(operationsMenu.locator("[data-medical-ops-tab]")).toHaveCount(8);
+  await expect(operationsMenu.locator("[data-medical-ops-tab]")).toHaveText(["Availability", "Inbox", "Cases", "Rehab", "Reports"]);
   await expect(operationsMenu.locator('[data-medical-ops-tab="overview"]')).toHaveCount(0);
   await expect(operationsMenu.locator('[data-medical-ops-tab="availability"]')).toHaveText("Availability");
-  await expect(operationsMenu.locator('[data-medical-ops-tab="programs"]')).toHaveText("Rehab Programs");
-  await expect(operationsMenu.locator('[data-medical-ops-tab="rtp-library"]')).toHaveText("RTP Library");
+  await expect(operationsMenu.locator('[data-medical-ops-tab="programs"]')).toHaveText("Rehab");
+  await expect(page.locator(".medical-submenu")).toHaveCount(0);
   await expect(operationsMenu.locator('[data-medical-ops-tab="availability"]')).toHaveClass(/is-active/);
   await expect(page.locator("[data-medical-availability-workspace]")).toBeVisible();
   await expect(page.locator(".medical-position-overview")).toBeVisible();
@@ -8132,6 +8132,9 @@ test("Medical operations board separates signals, cases, history and season view
   await operationsMenu.locator('[data-medical-ops-tab="cases"]').click();
   await expect(operations).toContainText("Review overdue");
   await expect(operations).toContainText("1/3 sign-off");
+  await activeCaseBoard.locator('[data-medical-open-program-detail="qa-long-term-case"]').click();
+  await expect(page.locator('[data-medical-rehab-program-panel="qa-long-term-case"]')).toBeVisible();
+  await page.locator("[data-medical-programs-back]").click();
 
   await operationsMenu.locator('[data-medical-ops-tab="programs"]').click();
   const programsLayout = operations.locator(".medical-programs-layout");
@@ -8150,7 +8153,8 @@ test("Medical operations board separates signals, cases, history and season view
   await operations.locator("[data-medical-programs-back]").click();
   await expect(programsLayout).toHaveAttribute("data-medical-program-view", "list");
 
-  await operationsMenu.locator('[data-medical-ops-tab="history"]').click();
+  await operationsMenu.locator('[data-medical-ops-tab="season"]').click();
+  await page.locator('[data-medical-subtab="history"]').click();
   await expect(operations).toContainText("Case opened");
   await expect(operations).toContainText("Recommendation");
   const historyTable = operations.locator(".medical-ops-history-table");
@@ -8174,7 +8178,8 @@ test("Medical operations board separates signals, cases, history and season view
   await expect(historyTable).toContainText("QA Risk Player");
   await expect(historyTable).not.toContainText("QA Long Term ACL");
 
-  await operationsMenu.locator('[data-medical-ops-tab="rtp-library"]').click();
+  await operationsMenu.locator('[data-medical-ops-tab="programs"]').click();
+  await page.locator('[data-medical-subtab="rtp-library"]').click();
   await expect(operations.locator(".medical-rtp-library-hero")).toHaveCount(0);
   await expect(operations).not.toContainText("Medical-safe injury knowledge");
   await expect(operations).toContainText("Find an injury");
@@ -8237,7 +8242,8 @@ test("Medical operations board separates signals, cases, history and season view
   await operations.locator(".medical-report-details summary").click();
   await expect(operations.getByText("Elapsed plan days", { exact: true })).toBeVisible();
   await expect(operations).toContainText("Major");
-  await operationsMenu.locator('[data-medical-ops-tab="recovery"]').click();
+  await operationsMenu.locator('[data-medical-ops-tab="season"]').click();
+  await page.locator('[data-medical-subtab="recovery"]').click();
   await expect(page.locator('[data-medical-recovery-mode="full"]')).toContainText("No recovery copies on this device.");
   await expect(operations).toHaveCount(0);
   await expect(page.locator("[data-medical-availability-workspace]")).toHaveCount(0);
@@ -8335,6 +8341,20 @@ test("Medical availability list keeps participation states after overview remova
     await expect(page.locator('[data-medical-roster-row="qa-not-set"] .medical-quick-rec-button.is-active')).toHaveCount(0);
   };
   await expectParticipationStates();
+  const order = () => page.locator("[data-medical-roster-row]").evaluateAll(rows => rows.map(row => row.dataset.medicalRosterRow));
+  const before = await order();
+  const progress = page.locator("[data-medical-remaining]");
+  const withoutRecord = before.filter(id => !["qa-positive-missing", "qa-unavailable", "qa-logged"].includes(id));
+  expect(withoutRecord).toContain("qa-not-set");
+  await expect(progress).toContainText(`3/${before.length} recommended`);
+  const columns = await page.locator('[data-medical-quick-participation="25"]').evaluateAll(items =>
+    items.map(item => Math.round(item.getBoundingClientRect().left)));
+  expect(new Set(columns).size).toBe(1);
+  await progress.click();
+  expect(await order()).toEqual(withoutRecord);
+  await progress.click();
+  expect(await order()).toEqual(before);
+  await expectParticipationStates();
 
   await operationsMenu.locator('[data-medical-ops-tab="season"]').click();
   const reports = page.locator("[data-medical-reports-workspace]");
@@ -8346,7 +8366,9 @@ test("Medical availability list keeps participation states after overview remova
   await expect(reportMetrics.filter({ hasText: "Unavailable" }).locator("strong")).toHaveText("1");
   await expect(reportMetrics.filter({ hasText: "Not set" })).toContainText("no entry");
 
-  await operationsMenu.locator('[data-medical-ops-tab="availability"]').click();
+  await reports.locator("[data-medical-remaining]").click();
+  expect(await order()).toEqual(withoutRecord);
+  await progress.click();
   await expect(page.locator("[data-medical-availability-workspace]")).toBeVisible();
   await expectParticipationStates();
 });

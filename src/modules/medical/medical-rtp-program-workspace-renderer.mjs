@@ -390,6 +390,10 @@ ${renderDecisionList(nextItems, "No next exposure recorded.")}
 <button type="button" data-medical-open-board-plan="${escapeHtml(plan.id)}"><span>4</span>Field board</button>
 </nav>
 <header class="medical-rehab-program-header">
+<div class="medical-program-plan-label">
+<strong>${escapeHtml(plan.injuryType || "Medical plan")}</strong>
+<small>${escapeHtml([plan.bodyArea, phaseLabel].filter(Boolean).join(" / "))}</small>
+</div>
 <div>
 <strong>Individual rehab program</strong>
 <small>${escapeHtml(`${formatMedicalDateLabel(plan.startDate)} - ${formatMedicalDateLabel(plan.endDate)}`)}</small>
@@ -402,7 +406,7 @@ ${renderProgramPhaseRail(plan)}
 <header>
 <div>
 <span>Exercises</span>
-<strong>${exercises.length ? `${exercises.length} planned item${exercises.length === 1 ? "" : "s"}` : "No exercises added"}</strong>
+<strong>${exercises.length ? `${exercises.length} planned item${exercises.length === 1 ? "" : "s"}` : "Build the first session"}</strong>
 </div>
 <button type="button" data-medical-rtp-exercise-open="${escapeHtml(plan.id)}">Add from Exercise Bank</button>
 </header>

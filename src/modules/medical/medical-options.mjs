@@ -80,9 +80,9 @@ export const medicalDefaultRosterVersion = "ncc-2026-roster-v1";
 
 export const medicalOperationsTabOptions = [
   { key: "availability", label: "Availability" },
-  { key: "signals", label: "Review Queue" },
-  { key: "cases", label: "Active Cases" },
-  { key: "programs", label: "Rehab Programs" },
+  { key: "signals", label: "Inbox" },
+  { key: "cases", label: "Cases" },
+  { key: "programs", label: "Rehab" },
   { key: "history", label: "History" },
   { key: "rtp-library", label: "RTP Library" },
   { key: "season", label: "Reports" },
@@ -90,9 +90,11 @@ export const medicalOperationsTabOptions = [
 ];
 
 export const medicalPlayerModalTabOptions = [
-  { key: "availability", label: "Availability" },
+  { key: "availability", label: "Overview" },
   { key: "profile", label: "Medical Profile" },
   { key: "plan", label: "Medical Plan" },
+  { key: "rehab", label: "Rehab" },
+  { key: "history", label: "History" },
 ];
 
 export const medicalDataSafetySyncStatusOptions = new Set(["idle", "pending", "stored", "legacy", "duplicate", "failed"]);

@@ -184,6 +184,7 @@
 }
 
 #medicalTeamWorkspace .medical-modal-tab {
+  flex-shrink: 0;
   min-height: 2.8rem;
   padding: 0.15rem 0 0;
   border: 0;
@@ -197,6 +198,21 @@
   letter-spacing: 0;
   white-space: nowrap;
   transform: none;
+}
+
+@media (max-width: 460px) {
+  #medicalTeamWorkspace .medical-modal-card .medical-modal-tabs {
+    display: grid;
+    grid-template-columns: 1.2fr 1.1fr 1.1fr .88fr 1fr;
+    gap: .2rem;
+    padding-inline: .4rem;
+  }
+
+  #medicalTeamWorkspace .medical-modal-tabs button.medical-modal-tab {
+    font-size: .75rem;
+    white-space: normal;
+    line-height: 1.2;
+  }
 }
 
 #medicalTeamWorkspace .medical-modal-tab:hover,

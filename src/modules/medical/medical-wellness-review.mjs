@@ -159,11 +159,13 @@ export function createMedicalWellnessReviewPanel(doc, { request, signal }) {
     retry.hidden = true;
     message.textContent = body ? "Saving Medical review…" : "Loading Medical review…";
     const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
+    let saved = false;
     try {
       const response = await request({ signal: requestSignal, body });
       if (signal.aborted) return;
       requestSignal.throwIfAborted();
       showReview(readReviewReceipt(response, Boolean(body)));
+      saved = Boolean(body);
       message.textContent = body ? "Medical review saved." : "";
     } catch (error) {
       if (signal.aborted) return;
@@ -185,6 +187,9 @@ export function createMedicalWellnessReviewPanel(doc, { request, signal }) {
     } finally {
       loading = false;
       fields.disabled = false;
+    }
+    if (saved && doc.defaultView?.CustomEvent) {
+      panel.dispatchEvent(new doc.defaultView.CustomEvent("medical:review-saved", { bubbles: true }));
     }
   }
 

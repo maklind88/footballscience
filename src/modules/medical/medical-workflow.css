@@ -1,0 +1,171 @@
+#medicalTeamWorkspace .medical-submenu {
+  display: inline-flex;
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 8px;
+  gap: 2px;
+  padding: 3px;
+  background: var(--medical-surface-muted);
+  border: 1px solid var(--medical-line);
+}
+
+#medicalTeamWorkspace :is(.medical-submenu, .medical-workflow-action, .medical-case-actions) button,
+#medicalTeamWorkspace .medical-report-coverage [data-medical-remaining],
+#medicalTeamWorkspace .medical-progress-filter,
+#medicalTeamWorkspace .medical-wellness-inbox header button,
+#medicalTeamWorkspace .medical-wellness-team > button {
+  padding: .45rem .8rem;
+  min-height: 2.25rem;
+  border: 1px solid var(--medical-line);
+  border-radius: 6px;
+  font-size: var(--medical-text-label);
+  font-weight: 600;
+  background: var(--medical-surface);
+  color: var(--medical-ink);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+#medicalTeamWorkspace .medical-submenu button {
+  background: transparent;
+  color: var(--medical-muted);
+  border-color: transparent;
+  min-width: 0;
+}
+
+#medicalTeamWorkspace .medical-submenu button[aria-pressed="true"] {
+  color: var(--medical-ink);
+  background: var(--medical-surface);
+  border-color: var(--medical-line);
+  box-shadow: none;
+}
+
+#medicalTeamWorkspace :is(.medical-submenu,.medical-workflow-action,.medical-case-actions) button:hover,
+#medicalTeamWorkspace .medical-progress-filter:is(:hover,[aria-pressed="true"]),
+#medicalTeamWorkspace button.medical-inbox-entry:is(:hover,:focus-visible),
+#medicalTeamWorkspace .medical-report-coverage [data-medical-remaining]:hover {
+  background: var(--medical-accent-soft);
+  color: var(--medical-accent);
+}
+
+#medicalTeamWorkspace .medical-wellness-team {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  gap: 1rem;
+  align-items: start;
+  background: var(--medical-surface);
+  border-radius: 8px;
+  border-color: var(--medical-line);
+}
+
+#medicalTeamWorkspace .medical-wellness-team > :not(button):not(.medical-wellness-policy),
+#medicalTeamWorkspace .medical-wellness-policy[open] {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+#medicalTeamWorkspace .medical-wellness-inbox header,
+#medicalTeamWorkspace .medical-workflow-action,
+#medicalTeamWorkspace .medical-case-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+
+#medicalTeamWorkspace :is(.medical-wellness-inbox, .medical-workflow-action) h3,
+#medicalTeamWorkspace .medical-signal-title {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--medical-ink);
+}
+
+#medicalTeamWorkspace .medical-wellness-inbox h4 {
+  margin: 1rem 0 0;
+  padding: .5rem .7rem;
+  background: var(--medical-surface-muted);
+  font-size: var(--medical-text-label);
+  color: var(--medical-ink);
+}
+
+#medicalTeamWorkspace .medical-wellness-inbox h4.is-due {
+  color: var(--medical-warning);
+  background: var(--medical-warning-soft);
+}
+
+#medicalTeamWorkspace .medical-wellness-inbox p:empty { display: none; }
+
+#medicalTeamWorkspace button.medical-inbox-entry {
+  width: 100%;
+  min-height: 3rem;
+  display: grid;
+  align-items: center;
+  text-align: left;
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0,1fr) 5rem minmax(0,1.35fr) 6rem;
+  gap: .5rem;
+  padding: .65rem .7rem;
+  border: none;
+  border-bottom: 1px solid var(--medical-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--medical-ink);
+  font-size: var(--medical-text-body);
+  font-weight: 500;
+  box-shadow: none;
+}
+
+#medicalTeamWorkspace .medical-inbox-entry :is(time, span),
+#medicalTeamWorkspace .medical-history-result {
+  font-size: var(--medical-text-label);
+  color: var(--medical-muted);
+}
+
+#medicalTeamWorkspace .medical-inbox-entry b,
+#medicalTeamWorkspace .medical-progress-filter span {
+  color: var(--medical-accent);
+  text-align: right;
+}
+
+#medicalTeamWorkspace .medical-inbox-count,
+#medicalTeamWorkspace .medical-roster-player-meta .medical-report-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: .15rem .45rem;
+  border: none;
+  background: var(--medical-accent-soft);
+  color: var(--medical-accent);
+  font-size: .75rem;
+  font-weight: 650;
+  box-shadow: none;
+  border-radius: 6px;
+  min-height: 1.5rem;
+}
+
+#medicalTeamWorkspace .medical-inbox-count { margin-left: .35rem; }
+#medicalTeamWorkspace .medical-modal-body.medical-modal-single { grid-template-columns: minmax(0,1fr); }
+#medicalTeamWorkspace .medical-workflow-action { margin-bottom: .65rem; }
+#medicalTeamWorkspace .medical-case-actions { justify-content: flex-end; padding: .4rem .8rem; }
+#medicalTeamWorkspace .medical-case-item { border-bottom: 1px solid var(--medical-line); }
+#medicalTeamWorkspace .medical-case-item .medical-ops-table-row { width: 100%; }
+#medicalTeamWorkspace .medical-progress-filter { display: inline-flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+#medicalTeamWorkspace .medical-report-coverage { flex-wrap: wrap; }
+#medicalTeamWorkspace .medical-report-coverage [data-medical-remaining] { margin-left: auto; }
+
+@media (max-width: 700px) {
+  #medicalTeamWorkspace button.medical-inbox-entry {
+    grid-template-columns: minmax(0,1fr) auto;
+    gap: .25rem .6rem;
+    padding-inline: .3rem;
+  }
+  #medicalTeamWorkspace .medical-inbox-entry time { text-align: right; }
+  #medicalTeamWorkspace .medical-submenu button { padding: .45rem; font-size: .75rem; min-height: 2.75rem; }
+  #medicalTeamWorkspace .medical-progress-filter { justify-content: space-between; min-height: 2.75rem; }
+  #medicalTeamWorkspace .medical-wellness-team { padding: .7rem; grid-template-columns: minmax(0,1fr); gap: .5rem; }
+  #medicalTeamWorkspace .medical-case-actions button { flex: 1; min-height: 2.75rem; }
+  #medicalTeamWorkspace .medical-rehab-program-header { flex-wrap: wrap; }
+}

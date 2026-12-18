@@ -22,7 +22,7 @@ import {
   normalizedReplayRange,
   primaryMediaAngleForState,
 } from "../services/mediaProductionService.js";
-import { angleCoversMatchTime, matchTimeToAngleTime } from "../services/multiAngleSyncService.js";
+import { angleCoversMatchTime, matchTimeToAngleTime, relativePlaybackRate } from "../services/multiAngleSyncService.js";
 import { isSameVideoSession } from "../services/localVideoSessionService.js";
 import { eventElement } from "../video-analysis.dom-events.js";
 import { createMediaCameraController } from "./mediaCameraController.js";
@@ -277,7 +277,8 @@ export function createMediaProductionController(options = {}) {
         try { video.currentTime = targetSeconds; } catch { /* Metadata may still be loading. */ }
       }
       video.muted = true;
-      video.playbackRate = Math.max(0.25, Math.min(4, Number(mainVideo?.playbackRate || 1) * (1 + (angle.driftPpm / 1_000_000))));
+      const rate = relativePlaybackRate(mainVideo?.playbackRate, activeMediaAngle(state), angle);
+      if (Math.abs(video.playbackRate - rate) > .000001) video.playbackRate = rate;
       if (playing) video.play?.().catch?.(() => {});
       else video.pause?.();
     });
@@ -399,10 +400,11 @@ export function createMediaProductionController(options = {}) {
       const state = getState();
       if (!state.canEdit || state.mediaProduction?.portable?.playback?.active) return true;
       getVideoElement()?.pause();
-      openCameraSync(target.ownerDocument, state, options.getCurrentMatchMs?.() || 0, async (angle, syncOffsetMs) => {
+      openCameraSync(target.ownerDocument, state, options.getCurrentMatchMs?.() || 0, async (angle, syncOffsetMs, driftPpm) => {
         if (!isSameVideoSession(state, getState())) throw new Error("Recording changed.");
-        const saved = await persistAngle({ ...angle, syncOffsetMs, syncConfidence: .8 });
+        const saved = await persistAngle({ ...angle, syncOffsetMs, driftPpm, syncConfidence: .8 });
         updateState(current => isSameVideoSession(state, current) ? replaceMediaAngle(current, saved) : current);
+        return saved;
       }, ms => {
         if (isSameVideoSession(state, getState())) seekAfterPaint(ms);
       });

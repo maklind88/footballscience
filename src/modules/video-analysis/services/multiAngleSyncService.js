@@ -40,6 +40,25 @@ export function syncErrorMs(referenceMatchTimeMs = 0, angleTimeMs = 0, angleValu
   return Math.round(angleTimeToMatchTime(angleTimeMs, angleValue) - finiteNumber(referenceMatchTimeMs));
 }
 
+export function syncFromMarks(first, second) {
+  if (![first?.sessionMs, first?.cameraMs, second?.sessionMs, second?.cameraMs]
+    .every(n => Number.isSafeInteger(n) && n >= 0)) throw new Error("Choose two points inside the recording.");
+  const span = second.sessionMs - first.sessionMs;
+  if (Math.abs(span) < 10000) throw new Error("Choose points at least 10 seconds apart.");
+  const gain = second.cameraMs - first.cameraMs - span;
+  const driftPpm = Math.round((gain * 1e7) / span) / 10;
+  const syncOffsetMs = Math.round(first.cameraMs - first.sessionMs * (1 + driftPpm / 1e6));
+  if (Math.abs(gain / span) > .01 || Math.abs(syncOffsetMs) > 21600000) {
+    throw new Error("These points do not match. Check both camera times.");
+  }
+  return { driftPpm, syncOffsetMs };
+}
+
+export function relativePlaybackRate(rate, main, secondary) {
+  const scale = angle => 1 + (angle?.driftPpm || 0) / 1e6;
+  return Math.min(4, Math.max(.25, (rate || 1) * scale(secondary) / scale(main)));
+}
+
 export function correctedAngleSync(angleValue = {}, referenceMatchTimeMs = 0, observedAngleTimeMs = 0) {
   const angle = normalizeMediaAngle(angleValue);
   return {

@@ -177,7 +177,7 @@ test("media production switches synchronized cameras and edits replay/export sta
   await expect(page.locator(".video-analysis-media-angle")).toHaveCount(2);
   await expect(page.locator(".video-analysis-media-angle.is-active")).toContainText("Broadcast main");
 
-  await page.locator(`[data-video-analysis-media-action="select-angle"][data-video-analysis-media-angle="${tacticalAngleId}"]`).click();
+  await page.locator(`.video-analysis-media-angle [data-video-analysis-media-action="select-angle"][data-video-analysis-media-angle="${tacticalAngleId}"]`).click();
   await expect(page.locator(".video-analysis-player h2")).toHaveText("Tactical wide");
   await page.getByRole("button", { name: "Angle settings" }).click();
   const offset = page.locator(`[data-video-analysis-media-angle-field="syncOffsetSeconds"][data-video-analysis-media-angle="${tacticalAngleId}"]`);
@@ -250,7 +250,7 @@ test("media production preserves angle edits while a delayed camera seek settles
     };
   });
 
-  await page.locator(`[data-video-analysis-media-action="select-angle"][data-video-analysis-media-angle="${tacticalAngleId}"]`).click();
+  await page.locator(`.video-analysis-media-angle [data-video-analysis-media-action="select-angle"][data-video-analysis-media-angle="${tacticalAngleId}"]`).click();
   const offset = page.locator(`[data-video-analysis-media-angle-field="syncOffsetSeconds"][data-video-analysis-media-angle="${tacticalAngleId}"]`);
   await offset.fill("3.25");
   await page.evaluate(() => window.__flushHeldMediaFrame?.());

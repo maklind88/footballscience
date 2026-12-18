@@ -138,6 +138,38 @@ test("camera sync previews real frames, then keeps chosen pair on swap", async (
   await expect(page.locator('[data-video-analysis-media-secondary="primary"]')).toHaveCount(1);
 });
 
+test("match two decoded frames, save drift and reopen without changing any tags", async ({ page }) => {
+  await open(page);
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.getByTitle("Camera sync").click();
+  const dialog = page.getByRole("dialog", { name:"Camera sync" });
+  const clock = dialog.getByRole("slider");
+  const seek = ms => clock.evaluate((el,t) => {
+    el.value = t;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }, ms);
+  const other = dialog.locator("article").nth(1);
+  await seek(1000);
+  await other.locator("[data-mark]").click();
+  await dialog.getByText("Apply sync").click();
+  await expect(dialog.getByRole("alert")).toContainText("second point");
+  await seek(12000);
+  await other.locator("[data-fine='40']").click();
+  await other.locator("[data-mark]").click();
+  await expect(other.getByRole("status").last()).toContainText("Drift");
+  expect(await dialog.locator("section").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await dialog.getByText("Apply sync").click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByTitle("Camera sync").click();
+  await expect(other.getByRole("status").last()).toContainText("Drift");
+  await seek(1000);
+  await expect.poll(() => other.locator("video").evaluate(el => el.currentTime)).toBeCloseTo(3, 2);
+  await seek(12000);
+  await expect.poll(() => other.locator("video").evaluate(el => el.currentTime)).toBeCloseTo(14.042, 2);
+  await page.keyboard.press("Escape");
+  expect(await page.evaluate(() => (window.__videoAnalysisRequests || []).filter(r => /save-clip|archive-clip|save-tag/.test(r.action)))).toEqual([]);
+});
+
 test("four views share the clock and record the chosen angle on a tag", async ({ page }, info) => {
   await open(page, true);
   const layouts = page.locator(".fs-layouts");

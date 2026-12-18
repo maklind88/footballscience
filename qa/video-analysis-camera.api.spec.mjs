@@ -1,5 +1,20 @@
 import { test, expect } from "@playwright/test";
 import { createMediaCameraController } from "../src/modules/video-analysis/controllers/mediaCameraController.js";
+import { matchTimeToAngleTime, relativePlaybackRate, syncFromMarks } from "../src/modules/video-analysis/services/multiAngleSyncService.js";
+
+test("two local marks align a full recording and speed correction follows a camera swap", () => {
+  const early = { sessionMs: 60000, cameraMs: 59780 };
+  const late = { sessionMs: 7260000, cameraMs: 7263380 };
+  const sync = syncFromMarks(early,late);
+  expect(sync).toEqual({ syncOffsetMs: -250, driftPpm: 500 });
+  expect(syncFromMarks(late,early)).toEqual(sync);
+  expect(matchTimeToAngleTime(3660000,sync)).toBe(3661580);
+  expect(relativePlaybackRate(1, {}, sync)).toBe(1.0005);
+  expect(relativePlaybackRate(1.0005, sync, {})).toBeCloseTo(1, 7);
+  expect(() => syncFromMarks(early, early)).toThrow(/10 seconds/);
+  expect(() => syncFromMarks(early, { ...late, cameraMs: 100000 })).toThrow(/match/);
+  expect(() => syncFromMarks(early, { ...late, cameraMs: NaN })).toThrow(/recording/);
+});
 
 function setup({ playing = false } = {}) {
   let state = {

@@ -47,6 +47,7 @@
 }
 
 .schedule-week {
+  --week-activity-size: .94rem;
   display: grid;
   grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
   gap: .75rem;
@@ -102,7 +103,7 @@
   border-radius: 7px;
   box-shadow: none;
   color: var(--fs-text-strong);
-  font-size: .94rem;
+  font-size: var(--week-activity-size);
   line-height: 1.35;
   transform: none;
 }
@@ -130,6 +131,7 @@
   align-items: flex-start;
   flex-wrap: wrap;
   gap: .25rem .35rem;
+  font-size: var(--week-activity-size);
   min-width: 0;
   white-space: normal;
 }
@@ -145,10 +147,10 @@
 
 .schedule-week-entry:not(:only-child) {
   min-width: min(5.875em, 100%);
-  justify-items: stretch;
 }
 
 .schedule-week-entry .schedule-week-activity {
+  min-width: inherit;
   justify-content: center;
 }
 
@@ -190,6 +192,7 @@
 
 .schedule-week-activity {
   display: inline-flex;
+  font-size: var(--week-activity-size);
   align-items: center;
   vertical-align: middle;
   max-width: 100%;
@@ -227,7 +230,8 @@
   padding: 1.15rem;
 }
 
-.schedule-week-detail :is(header, li, footer) {
+.schedule-week-detail :is(header, footer),
+.schedule-week-blocks li {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -255,18 +259,26 @@
   border-radius: 7px;
 }
 
-.schedule-week-detail li {
+.schedule-week-detail .schedule-week-summary {
+  margin-top: .5rem;
+}
+
+.schedule-week-entry p {
+  max-width: 24ch;
+}
+
+.schedule-week-blocks li {
   padding: .67rem 0;
   font-size: .91rem;
   border-bottom: 1px solid var(--fs-border);
 }
 
-.schedule-week-detail li > :first-child {
+.schedule-week-blocks li > :first-child {
   min-width: 0;
   flex: 1 1 65%;
 }
 
-.schedule-week-detail li:last-child {
+.schedule-week-blocks li:last-child {
   border: 0;
 }
 
@@ -330,8 +342,9 @@
 }
 
 @media (max-width: 389px) {
+  .schedule-week { --week-activity-size: .875rem; }
   .schedule-week .schedule-week-row { column-gap: .25rem; }
-  .schedule-week-summary { font-size: .875rem; column-gap: .25rem; }
+  .schedule-week-summary { column-gap: .25rem; }
   .schedule-workspace .schedule-hero-card {
     --workspace-top-card-title-size: 1.25rem;
     --workspace-top-card-mark-size: 2.5rem;

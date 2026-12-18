@@ -44,6 +44,10 @@ function renderActivity(event, escape) {
   return `<span class="schedule-week-activity is-${escape(getSchedulePlannerTone(event))}"${colorStyle}>${escape(event.title)}</span>`;
 }
 
+function renderEntryContent(event, info, escape) {
+  return `${renderActivity(event, escape)} ${info ? `<small>${escape(info)}</small>` : ""}`;
+}
+
 function renderDaySummary({ events, title, meta, note }, escape) {
   if (!events.length) {
     if (!title && !note) return "";
@@ -51,8 +55,7 @@ function renderDaySummary({ events, title, meta, note }, escape) {
   }
   const entries = events.map(event => {
     const info = events.length === 1 ? [meta, note && "Note"].filter(Boolean).join(" · ") : event.time;
-    return `<span class="schedule-week-entry">${renderActivity(event, escape)}
-      ${info ? `<small>${escape(info)}</small>` : ""}</span>`;
+    return `<span class="schedule-week-entry">${renderEntryContent(event, info, escape)}</span>`;
   });
   if (note && events.length > 1) entries.push("<small>Note</small>");
   return entries.join(" ");
@@ -98,11 +101,11 @@ function renderSession(day, sources, escape) {
 
 function renderActivities({ events, title, note, main, meta }, escape) {
   if (events.length > 1) {
-    const rows = events.map(event => `<li>
-      <div><strong>${renderActivity(event, escape)}</strong>${event.note ? `<p>${escape(event.note)}</p>` : ""}</div>
-      <small>${escape(event.time || "")}</small>
+    const entries = events.map(event => `<li class="schedule-week-entry">
+      ${renderEntryContent(event, event.time, escape)}
+      ${event.note ? `<p>${escape(event.note)}</p>` : ""}
     </li>`).join("");
-    return `<div><h3>Day schedule</h3><ol>${rows}</ol></div>`;
+    return `<div><h3>Day schedule</h3><ol class="schedule-week-summary">${entries}</ol></div>`;
   }
   if (!title && !note && !main) return "";
   return `<div>

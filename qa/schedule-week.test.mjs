@@ -66,7 +66,7 @@ test("Week honours the Planner order ahead of time, title and activity priority"
   assert.match(row.replace(/<[^>]+>/g, "").replace(/\s+/g, " "), /Training 09:00 Lift 08:00 Home game 16:00 Note/);
   const detail = html.split('<article id="scheduleWeekDetail"')[1];
   assert.match(detail, /MD\+2/);
-  assert.match(detail, /Training.*Pitch 2.*09:00.*Lift.*08:00.*Home game.*16:00/s);
+  assert.match(detail, /Training.*09:00.*Pitch 2.*Lift.*08:00.*Home game.*16:00/s);
   for (const value of ["Training", "Lift", "Home game", "09:00", "Pitch 2"]) {
     assert.equal(detail.split(value).length - 1, 1, value);
   }
@@ -82,7 +82,7 @@ test("Week keeps distinct sessions with the same title and different times", () 
 
 test("A match with a morning practice follows time order and shows duration only on its session", () => {
   const html = render([training, match], { getSessionSnapshot: session });
-  const agenda = html.split("<ol>")[1].split("</ol>")[0];
+  const agenda = html.split('<ol class="schedule-week-summary">')[1].split("</ol>")[0];
   assert.match(agenda.replace(/<[^>]+>/g, ""), /Activation.*Home game/s);
   assert.doesNotMatch(html, /16:00 · 15 min/);
   assert.match(html, /Session plan · 15 min/);

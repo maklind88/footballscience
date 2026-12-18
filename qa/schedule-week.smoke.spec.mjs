@@ -29,7 +29,7 @@ async function boot(page, width = 1418, theme = "light", extraEvents = []) {
         { id: "c", date: "2027-01-13", type: "training", title: "Pressing in pairs", time: "10:00" },
         { id: "d", date, type: "training", title: "Breaking the press", time: "10:30" },
         { id: "e", date: "2027-01-15", type: "training", title: "Match preparation", time: "09:30" },
-        { id: "f", date: "2027-01-16", type: "travel", title: "Team bus", time: "13:30" },
+        { id: "f", date: "2027-01-16", type: "travel", title: "Team bus", time: "13:30", note: "Meet by the lobby" },
         { id: "g", date: "2027-01-16", type: "match", title: "Orlando", time: "16:00" },
         { id: "h", date: "2027-01-17", type: "off", title: "Day off" },
         ...extraEvents,
@@ -54,15 +54,17 @@ async function boot(page, width = 1418, theme = "light", extraEvents = []) {
   await expect(monthDay(page, training)).toBeVisible();
 }
 
-async function expectInlinePair(row, order) {
-  const chips = row.locator(".schedule-week-activity");
+async function expectInlinePair(panel, order) {
+  const chips = panel.locator(".schedule-week-activity");
   await expect(chips).toHaveText(order);
   const [first, second] = await chips.evaluateAll(elements => elements.map(el => {
     const { x, y, width, height } = el.getBoundingClientRect();
     return { x, y, width, height, font: getComputedStyle(el).fontSize };
   }));
   expect(second.x).toBeGreaterThan(first.x + first.width);
-  expect(second).toMatchObject({ y: first.y, width: first.width, height: first.height, font: first.font });
+  const size = { width: first.width, height: first.height, font: first.font };
+  expect(second).toMatchObject({ y: first.y, ...size });
+  return size;
 }
 
 for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
@@ -74,7 +76,9 @@ for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
     await expect(page.locator("#schedulePlannerGrid")).toBeHidden();
     await expect(week.locator("[data-schedule-week-date]")).toHaveCount(7);
     await expect(weekDay(page, training)).toHaveAttribute("aria-pressed", "true");
-    await expectInlinePair(weekDay(page, "2027-01-12"), ["Training", "Lift"]);
+    const pair = weekDay(page, "2027-01-12");
+    const order = ["Training", "Lift"];
+    const size = await expectInlinePair(pair, order);
     const matchDay = weekDay(page, "2027-01-16");
     await expect(matchDay.locator(".schedule-week-entry")).toHaveText(["Team bus 13:30", "Orlando 16:00"]);
     await expect(matchDay.locator(".schedule-week-summary > small")).toHaveText("Note");
@@ -95,8 +99,13 @@ for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
       expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     }
     await page.screenshot({ path: info.outputPath("schedule-week.png"), animations: "disabled", fullPage: true });
-    await weekDay(page, "2027-01-16").click();
-    await expect(week.locator("#scheduleWeekDetail ol li strong")).toHaveText(["Team bus", "Orlando"]);
+    const detail = week.locator("#scheduleWeekDetail");
+    await pair.click();
+    expect(await expectInlinePair(detail, order)).toEqual(size);
+    await detail.screenshot({ path: info.outputPath("week-pair.png"), animations: "disabled" });
+    await matchDay.click();
+    await expect(detail.locator(".schedule-week-entry")).toHaveText(["Team bus 13:30 Meet by the lobby", "Orlando 16:00"]);
+    await expect(detail.locator(".schedule-week-activity")).toHaveText(["Team bus", "Orlando"]);
     await expect(week).toContainText("Orlando");
     await expect(week).toContainText("Team bus");
     await expect(week).toContainText("Meet at the west entrance");
@@ -154,9 +163,9 @@ test("Reordering in Month updates Week and shows each activity once in the day d
     const before = await savedPlans(page);
     await showWeek(page);
     await row.click();
-    await expectInlinePair(row, order);
     const detail = page.locator("#scheduleWeekDetail");
-    await expect(detail.locator("ol li strong")).toHaveText(order);
+    const size = await expectInlinePair(row, order);
+    expect(await expectInlinePair(detail, order)).toEqual(size);
     expect((await detail.innerText()).match(/\b(?:Training|Lift)\b/g)).toEqual(order);
     await expect(page.locator("#scheduleWeekDetail .schedule-week-blocks")).toHaveCount(0);
     await expect(page.locator(`[data-schedule-open-session-date="${date}"]`)).toBeVisible();

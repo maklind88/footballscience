@@ -799,10 +799,17 @@ for (const width of [1470, 820, 390, 320]) {
       }
       await expect(page.locator("[data-medical-operations-system]")).toBeVisible();
       await expectPageFits(page);
-      if (width < 640 && ["signals", "cases", "history"].includes(tab)) {
-        const label = page.locator(".medical-ops-table-row > [data-label='Player']").first();
+      if (width < 640 && ["signals", "history"].includes(tab)) {
+        const label = room.locator(".medical-ops-table-row > [data-label='Player']").first();
         await expect(label).toBeVisible();
         await expect(label).toHaveCSS("grid-column", "1 / -1");
+      }
+      if (width < 640 && tab === "cases") {
+        const identity = room.getByRole("button", { name: "Open Design Player 1: Knee injury", exact: true });
+        await expect(identity.getByText("Design Player 1", { exact: true })).toBeVisible();
+        const injury = identity.locator(":scope > span").filter({ hasText: "Knee injury" });
+        await expect(injury).toBeVisible();
+        await expect(injury).toHaveCSS("grid-column", "1 / -1");
       }
       await page.screenshot({ path: testInfo.outputPath(`${tab}.png`), animations: "disabled" });
       await setMedicalTheme(page, true);
@@ -811,10 +818,15 @@ for (const width of [1470, 820, 390, 320]) {
       await page.screenshot({ path: testInfo.outputPath(`${tab}-dark.png`), animations: "disabled" });
       await setMedicalTheme(page, false);
       if (tab === "programs") {
-        await page.locator('[data-medical-select-board-plan="qa-design-case"]').click();
-        await expect(page.locator('[data-medical-program-view="detail"]')).toBeVisible();
+        await room.locator('[data-medical-open-program-detail="qa-design-case"]').click();
+        const detail = room.locator('[data-medical-program-view="detail"]');
+        await expect(detail).toBeVisible();
+        await expect(detail.locator("[data-medical-board-card] h2")).toContainText("Design Player 1");
         await expectPageFits(page);
         await page.screenshot({ path: testInfo.outputPath("program-detail.png"), animations: "disabled" });
+        // Returning from Reports restores the last program view. The library lives in the list.
+        await detail.locator("[data-medical-programs-back]").click();
+        await expect(room.locator("[data-medical-program-list-panel]")).toBeVisible();
       }
     }
     await expect(page.locator(".medical-metrics-grid")).toBeVisible();

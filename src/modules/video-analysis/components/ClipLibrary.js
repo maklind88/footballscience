@@ -86,6 +86,8 @@ function renderFilters(state, clips) {
         ${renderClipSearch(state, clips, filters.search)}
         <select class="video-analysis-clip-library-toolbar__scope" aria-label="Search source" data-video-analysis-filter="scope">
           <option value="all">All videos</option>
+          <option value="training" ${filters.scope === "training" ? "selected" : ""}>Training</option>
+          <option value="match" ${filters.scope === "match" ? "selected" : ""}>Matches</option>
           ${state.video?.id ? `<option value="current" ${filters.scope === "current" ? "selected" : ""}>Current video</option>` : ""}
           ${sources.length ? `<optgroup label="Matches and training">${optionList(sources, filters.scope, item => item[0], item => item[1])}</optgroup>` : ""}
         </select>

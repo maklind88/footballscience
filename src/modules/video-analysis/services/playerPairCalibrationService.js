@@ -46,7 +46,7 @@ function inside(point, polygon) {
   return result;
 }
 
-export function estimatedPairDistance(points, profile, { sourceSha256, sourceAtMs, width, height } = {}) {
+export function estimatedPairPositions(points, profile, { sourceSha256, sourceAtMs, width, height } = {}) {
   if (points?.length !== 2 || profile?.sourceSha256 !== sourceSha256
     || profile?.status !== "image-checked-estimate" || !Number.isFinite(sourceAtMs)
     || sourceAtMs < profile.validFromMs || sourceAtMs > profile.validToMs
@@ -63,7 +63,12 @@ export function estimatedPairDistance(points, profile, { sourceSha256, sourceAtM
   });
   if (!pitch.every(point => Number.isFinite(point.x) && Number.isFinite(point.y)
     && Math.abs(point.x) <= profile.pitchLengthM / 2 && Math.abs(point.y) <= profile.pitchWidthM / 2)) return null;
-  return Math.hypot(pitch[1].x - pitch[0].x, pitch[1].y - pitch[0].y);
+  return pitch;
+}
+
+export function estimatedPairDistance(points, profile, options) {
+  const pitch = estimatedPairPositions(points, profile, options);
+  return pitch ? Math.hypot(pitch[1].x - pitch[0].x, pitch[1].y - pitch[0].y) : null;
 }
 
 export function pairDistanceLabel(distance, estimated = false) {

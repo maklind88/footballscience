@@ -123,6 +123,21 @@ test("link a primary video from the popup, reject the same file, then add and co
   expect(errors).toEqual([]);
 });
 
+test("camera sync previews real frames, then keeps chosen pair on swap", async ({ page }) => {
+  await open(page, true);
+  await page.getByTitle("Camera sync").click();
+  const dialog = page.getByRole("dialog", { name:"Camera sync" });
+  await dialog.getByRole("button", { name:"Add one second to camera 2" }).click();
+  const second = dialog.locator("video").nth(1);
+  await expect.poll(() => second.evaluate(el => el.currentTime)).toBeCloseTo(7, 1);
+  expect(new Set(await decodedFrame(second)).size).toBeGreaterThan(10);
+  await dialog.getByText("Apply sync").click();
+  await page.locator(".fs-layouts").getByText("Split").click();
+  await page.getByLabel("Second camera").selectOption("wide");
+  await page.locator('[data-video-analysis-media-secondary="wide"] + button').click();
+  await expect(page.locator('[data-video-analysis-media-secondary="primary"]')).toHaveCount(1);
+});
+
 test("four views share the clock and record the chosen angle on a tag", async ({ page }, info) => {
   await open(page, true);
   const layouts = page.locator(".fs-layouts");

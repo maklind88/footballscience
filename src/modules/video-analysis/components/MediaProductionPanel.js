@@ -22,6 +22,13 @@ function connectedAngles(state = {}) {
   return mediaAnglesForState(state).filter((angle) => mediaReferenceForAngle(state, angle)?.objectUrl);
 }
 
+function secondaryAngles(state) {
+  const active = activeMediaAngle(state);
+  const other = connectedAngles(state).filter(a => a.id !== active?.id);
+  const id = state.mediaProduction?.splitAngleId;
+  return state.mediaProduction?.viewMode !== "split" ? other.slice(0,3) : [other.find(a => a.id === id) || other[0]].filter(Boolean);
+}
+
 function replayTime(value) {
   return value == null ? "--:--:--" : formatVideoTime(value);
 }
@@ -305,17 +312,21 @@ export function renderCameraLayouts(state) {
   if (count > 2) modes.push(["compare", "Multi"]);
   return `<span class="fs-layouts" role="group" aria-label="Video layout">${modes.map(([mode, title]) =>
     `<button type="button" data-video-analysis-media-action="view-${mode}"
-      aria-pressed="${current === mode || (count === 2 && current === "compare" && mode === "split")}">${title}</button>`).join("")}</span>`;
+      aria-pressed="${current === mode || (count === 2 && current === "compare" && mode === "split")}">${title}</button>`).join("")}
+      ${state.canEdit ? '<button type="button" data-video-analysis-media-action="sync" title="Camera sync">Sync</button>' : ""}</span>`;
 }
 
 export function renderMediaSecondaryFeeds(state = {}) {
   const mode = state.mediaProduction?.viewMode;
   if (!["compare", "split"].includes(mode) || state.mediaProduction?.portable?.playback?.active) return "";
-  const active = activeMediaAngle(state);
-  return connectedAngles(state).filter((angle) => angle.id !== active?.id).slice(0, mode === "split" ? 1 : 3).map((angle) => {
+  const others = connectedAngles(state).filter(a => a.id !== activeMediaAngle(state)?.id);
+  return secondaryAngles(state).map((angle) => {
     const reference = mediaReferenceForAngle(state, angle);
     return `
       <div class="video-analysis-media-secondary-feed">
+        ${mode === "split" && others.length > 1 ? `<select aria-label="Second camera" data-split-angle>
+          ${others.map(a => `<option value="${escapeHtml(a.id)}" ${a.id === angle.id ? "selected" : ""}>${escapeHtml(a.label)}</option>`).join("")}
+        </select>` : ""}
         <video src="${escapeHtml(reference.objectUrl)}" muted playsinline preload="auto" tabindex="-1" data-video-analysis-media-secondary="${escapeHtml(angle.id)}"></video>
         <button type="button" data-video-analysis-media-action="select-angle" data-video-analysis-media-angle="${escapeHtml(angle.id)}"
           title="Use as main camera">${escapeHtml(angle.label)}</button>

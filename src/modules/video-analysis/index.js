@@ -47,6 +47,8 @@ import { createClipRepository } from "./repositories/clipRepository.js";
 import { handleSelection } from "./components/PlayerSelection.js";
 import { exerciseAt, isTraining, playerSelection, selectedExercise, setupFor, updateSetup, withSessionContext } from "./services/trainingSession.js";
 import { handlePlan } from "./components/TrainingPlan.js";
+import { createTagRecovery } from "./services/tagRecovery.js";
+import { showHistory } from "./components/SaveHistory.js";
 import { handleObservations } from "./components/MomentObservations.js";
 import { createClipIntelligenceRepository } from "./repositories/clipIntelligenceRepository.js";
 import { createPlaylistRepository } from "./repositories/playlistRepository.js";
@@ -250,13 +252,16 @@ function createRuntime(context = {}) {
     getCurrentMatchMs: () => currentPlayheadMs(runtime?.context || context, runtime?.store.getState() || {}),
     seekToMatchMs: (matchMs) => timelineController(runtime?.context || context).seekToMs(matchMs, { commit: true }),
   });
+  const recovery = createTagRecovery(store, context);
   const clips = createClipRepository({
+    recovery,
     ...context, getCollaborationContext: collaborationRuntime.operationContext,
     prepareNewTag: clip => withSessionContext(store.getState(), clip),
   });
   return {
     context,
     store,
+    recovery,
     timelineRowOrder,
     tagPanels: createTagPanelCatalogController({
       store, repository: createCodingTemplateRepository(context),
@@ -1890,7 +1895,7 @@ async function loadClips(nextFilters = null, { background = false } = {}) {
       search: filters.search, phase: filters.phase, subPhase: filters.subPhase, outcome: filters.outcome,
       miniGamePrincipleId: filters.miniGamePrincipleId, unit: filters.unit, descriptorValue: filters.descriptorValue,
       matchId: state.match?.id || "", videoId: state.video?.id || "",
-      ...(isTraining(state) ? { training: "1" } : {}),
+      ...(isTraining(state) ? { training: "1" } : { matchSetup: "1" }),
     };
     const versions = [];
     let trainingSetup;
@@ -1934,6 +1939,8 @@ async function loadClips(nextFilters = null, { background = false } = {}) {
       return {
         ...updateSetup(current, query.videoId, trainingSetup),
         staff: viewerId ? { ...current.staff, viewerId } : current.staff,
+        pendingTagVideo: query.videoId,
+        pendingTagCount: run.recovery.list(viewerId ? { ...current, staff: { ...current.staff, viewerId } } : current).length,
         status: preservePlaybackPreparation ? current.status : "ready",
         clipLoadStatus: "ready",
         clips: visibleClips,
@@ -4547,6 +4554,10 @@ export function handleClick(event, context = {}) {
   const target = eventElement(event);
   if (!target?.closest) return false;
   if (handleStaffPicker(target, run.store)) return true;
+  if (target.closest("[data-save-history]")) {
+    showHistory(target.ownerDocument, run, loadClips, () => undoTimelineAction(context));
+    return true;
+  }
   if (handleObservations(target, run, loadClips)) return true;
   if (handleSelection(target, run, ids => applyPlayerQuickTag(ids, context))) return true;
   if (handlePlan(target, run, () => currentPlayheadMs(context, run.store.getState()),
@@ -4965,10 +4976,10 @@ export function handleClick(event, context = {}) {
     }));
     return true;
   }
-  const selectTemplateButton = target.closest("[data-video-analysis-template-select-button]");
+  const selectTemplateButton = target.closest("[data-video-analysis-template-select-button], [data-panel-preview-id]");
   if (selectTemplateButton) {
     selectTemplateButton.focus({ preventScroll: true });
-    const buttonId = selectTemplateButton.dataset.videoAnalysisTemplateSelectButton || "";
+    const buttonId = selectTemplateButton.dataset.videoAnalysisTemplateSelectButton || selectTemplateButton.dataset.panelPreviewId || "";
     const button = findTemplateButton(run.store.getState().template || {}, buttonId);
     run.store.update((state) => ({
       ...state,

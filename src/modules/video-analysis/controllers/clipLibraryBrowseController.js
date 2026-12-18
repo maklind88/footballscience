@@ -1,6 +1,8 @@
 import { normalizeClipInstance } from "../domain/clipInstance.model.js";
-import { clipHasTag, clipMatchesOwner } from "../services/tagPanelStateService.js";
-import { clipLibraryBrowseFilters, clipLibraryQueryFilters, normalizedClipLibraryFilters, clipLibraryScopeParams } from "../services/clipLibraryService.js";
+import { clipHasTag } from "../services/tagPanelStateService.js";
+import { tagOwner } from "../timeline/timeline.staff.js";
+import { inferEventType } from "../services/videoLibraryService.js";
+import { clipLibraryBrowseFilters, clipLibraryFacetValues, clipLibraryQueryFilters, normalizedClipLibraryFilters, clipLibraryScopeParams } from "../services/clipLibraryService.js";
 
 const pageSize = 200;
 const maxPagesPerLoad = 5;
@@ -34,6 +36,8 @@ export function createClipLibraryBrowseController({ store, listClips, canLoad, g
       return;
     }
     const { scope, tag, ownerId, ...query } = filters;
+    const authors = new Set(clipLibraryFacetValues(ownerId));
+    const sessions = new Map((state.library?.matches || []).map(m => [m.id, m]));
     const queryFilters = clipLibraryQueryFilters(query);
     const source = clipLibraryScopeParams(scope, state);
     const byId = new Map((previous?.clips || []).map(clip => [clip.id, clip]));
@@ -45,7 +49,10 @@ export function createClipLibraryBrowseController({ store, listClips, canLoad, g
         if (signal.aborted) return;
         for (const row of payload.clips || []) {
           const clip = normalizeClipInstance(row);
-          if (clip.id && (!tag || clipHasTag(clip, tag)) && (!ownerId || clipMatchesOwner(clip, ownerId))) byId.set(clip.id, clip);
+          const session = sessions.get(clip.matchId);
+          if (["match","training"].includes(scope) && scope !== inferEventType(clip.eventType || session?.event_type || session?.eventType,
+            session || { title:clip.matchTitle })) continue;
+          if (clip.id && (!tag || clipHasTag(clip, tag)) && (!authors.size || authors.has(tagOwner(clip)))) byId.set(clip.id, clip);
         }
         const read = Number(payload.pageSize ?? payload.clips?.length ?? 0);
         hasMore = read >= pageSize;

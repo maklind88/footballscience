@@ -1,15 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-async function open(page, width = 1418) {
+async function open(page, width = 1418, eventType = "training") {
   await page.setViewportSize({ width, height: 758 });
-  await page.addInitScript(() => {
+  await page.addInitScript(eventType => {
     const matchId = "2a4e615e-f3e7-4fc7-bb70-a02db63c9152";
     const videoId = "26c70a43-5ee1-43f7-9e56-8e1c1be3a725";
     const clips = [{ id: "other", matchId, videoId, phase: "Out of Possession", subPhase: "High Press",
       startMs: 10000, endMs: 25000, metadata: { clipKind: "subPhase" }, ownerId: "b", ownerName: "Ben", visibility: "team" }];
     let trainingSetup = { revision: 0, groups: [], exercises: [] };
     window.__videoAnalysisInitialState = {
-      view: "workspace", match: { id: matchId, event_type: "training" }, video: { id: videoId, match_id: matchId, duration_ms: 600000 },
+      view: "workspace", match: { id: matchId, event_type: eventType }, video: { id: videoId, match_id: matchId, duration_ms: 600000 },
       videoRef: { durationMs: 600000, displayName: "Training" },
       players: Array.from({ length: 28 }, (_, i) => ({ id: "p" + i, number: String(i), name: "Player " + i })),
     };
@@ -30,12 +30,48 @@ async function open(page, width = 1418) {
         return Response.json({ clip });
       }
     };
-  });
+  }, eventType);
   await page.goto("/qa/video-analysis-browser-smoke.html");
   await expect(page.locator("[data-staff-picker]")).toHaveText("My tags");
 }
 
 const saves = page => page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "save-clip").map(r => r.body.clip));
+
+test("queue a new tag offline, reload and sync in the same staff session", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => Object.defineProperty(navigator, "onLine", { value:false, configurable:true }));
+  await page.locator("[data-video-analysis-player-tag]").first().click();
+  await expect(page.locator("[data-save-history] b")).toHaveText("1");
+  expect(await saves(page)).toHaveLength(0);
+  await page.reload();
+  await page.getByTitle("Save history").click();
+  await page.getByText("Sync pending tags").click();
+  await expect.poll(() => saves(page)).toHaveLength(1);
+  expect((await saves(page))[0].retryViewer).toBe("a");
+  await expect(page.locator("[data-save-history] b")).toHaveCount(0);
+});
+
+test("match lineup and standalone second half", async ({ page }) => {
+  await open(page, 1418, "match");
+  await page.getByText("Lineup", { exact: true }).click();
+  const checks = page.locator(".fs-starter input");
+  for (let i = 0; i < 11; i++) await checks.nth(i).check();
+  await expect(checks.nth(11)).toBeDisabled();
+  await page.getByText("Save lineup").click();
+  await page.getByText("Bench", { exact: true }).click();
+  await expect(page.locator("[data-video-analysis-player-tag]:enabled")).toHaveCount(17);
+  await page.getByText("Starting XI", { exact: true }).click();
+  await expect(page.locator("[data-video-analysis-player-tag]:enabled")).toHaveCount(11);
+  await page.getByTitle("Edit halves").click();
+  const half = page.locator(".fs-half").last();
+  await half.locator("[type=checkbox]").check();
+  await half.locator("[name=start]").fill("0");
+  await half.locator("[name=end]").fill("300");
+  await page.getByText("Save halves").click();
+  await page.locator("[data-fs-session=focus]").click();
+  await page.locator("[data-video-analysis-player-tag]:enabled").first().click();
+  await expect.poll(async () => (await saves(page))[0]?.metadata.matchHalf).toBe("2nd half");
+});
 
 test("select all 28, then a bib group, with one save per selection", async ({ page }, info) => {
   await open(page);

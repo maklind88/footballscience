@@ -45,6 +45,7 @@ export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false,
         ? renderReviewPlaylistIdentity(review, playlist, canEdit, presenting)
         : `<span>Clip</span><h2 id="video-analysis-clip-editor-title">${escapeHtml(title || getClipPrimaryLabel(clip, laneMode) || "Selected clip")}${review?.entries.length > 1 ? ` (${review.entries.length})` : ""}</h2>`}</div>
       <div class="video-analysis-clip-editor__commands">
+      ${playlist && review?.entries.length > 1 ? `<button type="button" data-fs-side-list aria-pressed="false" title="Playlist sidebar" aria-label="Playlist sidebar">${playerHeaderIcon("listFilter")}</button>` : ""}
       ${playlist ? `<div class="video-analysis-review-playlist__tools" role="group" aria-label="Playlist controls">${renderReviewPlaylistTools(review, playlist, canEdit, presenting)}</div>` : ""}
       <div class="video-analysis-clip-editor__tools" role="group" aria-label="Clip tools">
         ${canEdit ? renderClipDrawToggle() : ""}

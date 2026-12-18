@@ -26,6 +26,7 @@ import { angleCoversMatchTime, matchTimeToAngleTime } from "../services/multiAng
 import { isSameVideoSession } from "../services/localVideoSessionService.js";
 import { eventElement } from "../video-analysis.dom-events.js";
 import { createMediaCameraController } from "./mediaCameraController.js";
+import { openCameraSync } from "../components/CameraSync.js";
 
 function localId(prefix = "angle") {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 10)}`;
@@ -394,6 +395,19 @@ export function createMediaProductionController(options = {}) {
     if (!action) return false;
     if (action === "toggle") return openPanel("toggle");
     if (action === "close") return camera.close();
+    if (action === "sync") {
+      const state = getState();
+      if (!state.canEdit || state.mediaProduction?.portable?.playback?.active) return true;
+      getVideoElement()?.pause();
+      openCameraSync(target.ownerDocument, state, options.getCurrentMatchMs?.() || 0, async (angle, syncOffsetMs) => {
+        if (!isSameVideoSession(state, getState())) throw new Error("Recording changed.");
+        const saved = await persistAngle({ ...angle, syncOffsetMs, syncConfidence: .8 });
+        updateState(current => isSameVideoSession(state, current) ? replaceMediaAngle(current, saved) : current);
+      }, ms => {
+        if (isSameVideoSession(state, getState())) seekAfterPaint(ms);
+      });
+      return true;
+    }
     if (action === "load-primary") {
       camera.close();
       getRoot()?.querySelector?.(".video-analysis-empty-video__button")?.click();
@@ -426,6 +440,12 @@ export function createMediaProductionController(options = {}) {
 
   function handleChange(event) {
     const target = eventElement(event);
+    if (target?.matches?.("[data-split-angle]")) {
+      const splitAngleId = target.value;
+      updateState(state => mediaPatch(state, { splitAngleId }));
+      win().requestAnimationFrame(() => syncSecondaryVideos());
+      return true;
+    }
     const angleField = target?.closest?.("[data-video-analysis-media-angle-field]");
     if (angleField) {
       void updateAngle(angleField.dataset.videoAnalysisMediaAngle, angleField.dataset.videoAnalysisMediaAngleField, angleField.value);

@@ -1,6 +1,6 @@
 import { escapeHtml } from "./renderHelpers.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
-import { bibs, groupFor, isTraining, playerSelection, setupFor } from "../services/trainingSession.js";
+import { bibs, groupFor, isMatch, isTraining, matchGroups, playerSelection, setupFor } from "../services/trainingSession.js";
 
 export function selectionControls(state) {
   const { multi, ids, bib } = playerSelection(state);
@@ -10,8 +10,9 @@ export function selectionControls(state) {
   return `<div class="fs-player-select">
     <div><strong>Players <small>${state.players.length}</small></strong>
     ${isTraining(state) ? `<button type="button" data-fs-session="groups" title="Edit training groups">Groups ${playerHeaderIcon("pencil")}</button>` : ""}
+    ${isMatch(state) && state.canEdit ? `<button type="button" data-fs-session="groups" title="Edit match lineup">Lineup ${playerHeaderIcon("pencil")}</button>` : ""}
     <button type="button" data-fs-session="multi" aria-pressed="${multi}">${multi ? "Cancel" : "Multi-select"}</button></div>
-    ${isTraining(state) && groups.length ? `<div class="fs-bibs">${["", ...bibs].map(value => `<button type="button"
+    ${groups.length ? `<div class="fs-bibs">${["", ...(isMatch(state) ? matchGroups : bibs)].map(value => `<button type="button"
       data-fs-session="bib" data-bib="${value}" aria-pressed="${bib === value}">${value || "All"}</button>`).join("")}</div>` : ""}
     ${multi ? `<div><button type="button" data-fs-session="all" ${eligible.length ? "" : "disabled"}>${full ? "Deselect" : "Select"} ${bib || "all"}</button>
     <button type="button" data-fs-session="tag" class="fs-primary" ${ids.length && !state.savingPlayers ? "" : "disabled"}>${state.savingPlayers ? "Saving..." : "Tag " + ids.length + (ids.length === 1 ? " player" : " players")}</button></div>` : ""}

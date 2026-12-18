@@ -3,7 +3,8 @@ import { containedVideoRect } from "./timeline.player-pair.geometry.js";
 
 export function renderPlayerPairTool() {
   return `<button type="button" data-player-pair-toggle aria-label="Follow two players" title="Follow two players" aria-pressed="false">${playerHeaderIcon("ruler")}</button>
-    <button type="button" data-body-motion-toggle aria-label="Body Motion" title="Body Motion" aria-pressed="false">${playerHeaderIcon("personStanding")}</button>`;
+    <button type="button" data-body-motion-toggle aria-label="Body Motion" title="Body Motion" aria-pressed="false">${playerHeaderIcon("personStanding")}</button>
+    <button type="button" data-fs-replay title="3D replay" aria-label="3D replay" aria-haspopup="dialog">3D</button>`;
 }
 
 export function renderPlayerPairOverlay() {
@@ -11,6 +12,11 @@ export function renderPlayerPairOverlay() {
     <canvas data-player-pair-canvas aria-label="Player tracking overlay"></canvas>
     <div class="video-analysis-player-pair__status">
       <output data-player-pair-status role="status"></output>
+      <div data-fs-body-options hidden>
+        <select aria-label="Visible joints"><option value="full">Full body</option><option value="upper">Upper body</option><option value="lower">Lower body</option></select>
+        <label><input type="checkbox"> Movement trail</label>
+        <span>Left</span><span>Right</span>
+      </div>
       <button type="button" data-player-pair-retry aria-label="Select two players again" title="Select two players again">${playerHeaderIcon("pencil")}</button>
       <button type="button" data-player-pair-hide aria-label="Hide tracking" title="Hide tracking">${playerHeaderIcon("x")}</button>
     </div>
@@ -30,13 +36,13 @@ function drawBodyMotion(ctx, joints, x, y) {
   }
   ctx.strokeStyle = "#091510"; ctx.lineWidth = stroke * 2; ctx.stroke();
   ctx.strokeStyle = "#51e6ef"; ctx.lineWidth = stroke; ctx.stroke();
-  ctx.fillStyle = "#fff";
-  for (const [px, py] of points.values()) {
-    ctx.beginPath(); ctx.arc(px, py, stroke, 0, Math.PI * 2); ctx.fill();
+  for (const [id, [px, py]] of points) {
+    ctx.fillStyle = id % 2 ? "#51e6ef" : "#ffe36b";
+    ctx.beginPath(); ctx.arc(px, py, stroke*1.55, 0, Math.PI * 2); ctx.fill();
   }
 }
 
-export function drawPlayerPair(canvas, video, { points, joints, boxes = [], distanceLabel = "" } = {}) {
+export function drawPlayerPair(canvas, video, { points, joints, boxes = [], distanceLabel = "", trail = [] } = {}) {
   const width = canvas.clientWidth, height = canvas.clientHeight;
   const ratio = Math.min(2, canvas.ownerDocument.defaultView.devicePixelRatio || 1);
   if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
@@ -51,7 +57,13 @@ export function drawPlayerPair(canvas, video, { points, joints, boxes = [], dist
   const y = value => rect.y + value * rect.height;
   ctx.lineWidth = 2;
   const colours = ["#51e6ef", "#ffe36b"];
-  if (joints) drawBodyMotion(ctx, joints, x, y);
+  if (trail.length) {
+    ctx.strokeStyle = "#ffe36b";
+    ctx.beginPath();
+    for (const [nx,ny] of trail) ctx.lineTo(x(nx),y(ny));
+    ctx.stroke();
+  }
+  if (joints?.length) drawBodyMotion(ctx, joints, x, y);
   else if (points) {
     const [a, b] = points.map(point => ({ x: x(point.groundPoint.x), y: y(point.groundPoint.y) }));
     ctx.strokeStyle = "#091510"; ctx.lineWidth = 5;

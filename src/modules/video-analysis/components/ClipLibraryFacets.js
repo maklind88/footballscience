@@ -4,6 +4,7 @@ import { videoAnalysisSubPhases } from "../constants/subPhases.js";
 import { clipLibraryFacetValues } from "../services/clipLibraryService.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { escapeHtml } from "./renderHelpers.js";
+import { ownerLabel, tagOwner } from "../timeline/timeline.staff.js";
 
 const facet = (key, label, plural, options) => ({ key, label, plural, options });
 
@@ -29,10 +30,17 @@ function renderFacet({ key, label, plural, options }, value) {
 }
 
 export function renderClipLibraryFacets(state, filters) {
+  const staff = new Map(state.staff?.names || []);
+  if (state.staff?.viewerId) staff.set(state.staff.viewerId, "My tags");
+  for (const clip of [...(state.clips || []), ...(state.clipLibrary?.browse?.clips || [])]) {
+    const id = tagOwner(clip);
+    if (id && !staff.has(id)) staff.set(id, ownerLabel(state, clip));
+  }
   return [
     facet("subPhase", "sub-phase", "sub-phases", videoAnalysisSubPhases.map(value => [value, value])),
     facet("playerId", "player", "players", (state.players || []).map(player => [player.id, player.name])),
     facet("miniGamePrincipleId", "MG principle", "MG principles", miniGamePrinciples.map(item => [item.id, item.label])),
     facet("outcome", "outcome", "outcomes", videoAnalysisOutcomes.map(value => [value, value])),
+    facet("ownerId", "staff", "staff", [...staff]),
   ].map(item => renderFacet(item, filters[item.key])).join("");
 }

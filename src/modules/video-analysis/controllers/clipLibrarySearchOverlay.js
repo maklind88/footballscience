@@ -30,7 +30,9 @@ function bindOverlay(root, wasOpen, focusedResult) {
 
   function position() {
     if (!popup || !open) return;
-    const { top, bottom } = bar.getBoundingClientRect();
+    const { top } = bar.getBoundingClientRect();
+    const { bottom } = (bar.closest(".video-analysis-clip-library-toolbar__fields") || bar).getBoundingClientRect();
+    popup.style.setProperty("--clip-filter-height", (bottom-top) + "px");
     const below = doc.documentElement.clientHeight - bottom - 14;
     const above = top - 14;
     const opensAbove = below < 180 && above > below;

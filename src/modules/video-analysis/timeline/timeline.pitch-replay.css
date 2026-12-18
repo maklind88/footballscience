@@ -1,0 +1,40 @@
+dialog.fs-pitch-replay {
+  box-sizing:border-box;
+  width:calc(100% - 16px);
+  height:calc(100dvh - 16px);
+  max-height:none;
+  max-width:none;
+  margin:auto;
+  padding:0;
+  border:0;
+  border-radius:8px;
+  font:600 13px/1.35 var(--font-family,system-ui);
+  color:#162638;
+}
+.fs-pitch-replay::backdrop { background:#06121ad9; }
+dialog.fs-pitch-replay[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+.fs-pitch-replay :is(header,footer,footer div,[role=group]) { display:flex; gap:8px; align-items:center; }
+.fs-pitch-replay :is(header,footer) { padding:10px 14px; flex-wrap:wrap; }
+.fs-pitch-replay header div:first-child { margin-right:auto; }
+.fs-pitch-replay strong { font-size:18px; }
+.fs-pitch-replay small { display:block; color:#566476; font-size:12px; }
+.fs-pitch-replay button { white-space:nowrap; display:grid; place-items:center; min-width:34px; height:34px; border-radius:5px; color:inherit; background:white; border:1px solid #ccd5de; cursor:pointer; padding:0 8px; font:inherit; }
+.fs-pitch-replay button:hover { background:#e3efff; }
+.fs-pitch-replay button[aria-pressed=true],.fs-pitch-replay [data-action=play] { color:#fff; background:#12614b; border-color:transparent; }
+.fs-pitch-replay main { position:relative; overflow:hidden; min-width:0; background:#0d382d; }
+.fs-pitch-replay main canvas { display:block; position:absolute; inset:0; }
+.fs-pitch-replay main :is(output,p) { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); color:white; background:#0b1d2ce6; border-radius:5px; padding:5px 10px; margin:0; font-variant-numeric:tabular-nums; }
+.fs-pitch-replay footer > div { flex:1 1 300px; min-width:0; }
+.fs-pitch-replay footer > div:last-child { flex:0 1 446px; }
+.fs-pitch-replay footer input { accent-color:#12614b; }
+.fs-pitch-replay input[type=range] { min-width:0; flex:1; width:auto; }
+.fs-pitch-replay label { display:flex; gap:4px; align-items:center; }
+.fs-pitch-replay time { min-width:62px; font-variant-numeric:tabular-nums; }
+@media (max-width:660px) {
+  .fs-pitch-replay :is(header,footer) { padding:8px; }
+  .fs-pitch-replay [role=group] { order:3; flex-basis:100%; justify-content:center; gap:4px; }
+  .fs-pitch-replay button { font-size:12px; padding:0 6px; }
+  .fs-pitch-replay footer > div:last-child { flex-wrap:wrap; gap:4px; }
+  .fs-pitch-replay footer input[type=range] { min-width:70px; }
+  .fs-pitch-replay header div:first-child { flex:1; }
+}

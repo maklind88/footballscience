@@ -103,7 +103,7 @@ function renderMomentHotkeys(template, issues) {
     </section>`;
 }
 
-function renderGroupReorderList(groups, selectedGroup, builder) {
+function renderGroupReorderList(groups, selectedGroup, builder, selectedId) {
   const index = groups.findIndex(group => group.label === selectedGroup);
   return `
     <section class="video-analysis-panel-builder-column video-analysis-panel-builder-groups" aria-labelledby="tag-editor-groups">
@@ -137,6 +137,13 @@ function renderGroupReorderList(groups, selectedGroup, builder) {
           <input type="text" data-video-analysis-template-builder-field="newGroupName" value="${escapeHtml(builder.newGroupName || "")}" placeholder="Group name">
         </label>
         <button type="button" data-video-analysis-add-button-group aria-label="Add group" title="Add group"${builder.newGroupName?.trim() ? "" : " disabled"}>${playerHeaderIcon("plus")}</button>
+      </div>
+      <div class="fs-panel-preview" data-tag-editor-scroll="preview" role="group" aria-label="Panel preview">
+        ${groups.flatMap(group => group.buttons).map(item => `<button type="button"
+          data-panel-preview-id="${escapeHtml(item.id)}" data-tag-editor-focus="preview:${escapeHtml(item.id)}"
+          aria-pressed="${item.id === selectedId}" style="--tint:${/^#[a-f0-9]{6}$/i.test(item.color) ? item.color : "#53677a"}">
+          ${escapeHtml(item.label)}${item.hotkey ? `<kbd>${escapeHtml(formatCodingHotkey(item.hotkey))}</kbd>` : ""}
+        </button>`).join("")}
       </div>
     </section>
   `;
@@ -339,7 +346,7 @@ export function renderPanelBuilderOverlay(state = {}, groups = []) {
         </header>
         ${renderTagPanelPicker(state, locked)}
         <div class="video-analysis-template-overlay__body" data-tag-editor-scroll="body"${busy ? " inert" : ""}>
-          ${renderGroupReorderList(groups, selectedGroup, builder)}
+          ${renderGroupReorderList(groups, selectedGroup, builder, selectedButton?.id)}
           ${renderButtonReorderList(selectedGroupModel, selectedButton?.id || "", template, momentIssues)}
           ${renderButtonInspector(state, selectedButton, selectedGroupModel.buttons || [])}
         </div>

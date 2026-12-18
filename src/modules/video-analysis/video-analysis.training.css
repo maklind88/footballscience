@@ -52,6 +52,8 @@ dialog.fs-training-editor button svg { width: 14px; height: 14px; flex: none; }
 #analysisRoomWorkspace [data-bib="Blue"] { --bib: #2666d9; }
 #analysisRoomWorkspace [data-bib="Red"] { --bib: #d13850; }
 #analysisRoomWorkspace [data-bib="Green"] { --bib: #068256; }
+#analysisRoomWorkspace [data-bib="Starting XI"] { --bib: #068256; }
+#analysisRoomWorkspace [data-bib="Bench"] { --bib: #79859b; }
 
 #analysisRoomWorkspace .fs-bibs button:not([data-bib=""])::before,
 #analysisRoomWorkspace .video-analysis-player-tag-button:not([data-bib=""])::after {
@@ -165,6 +167,25 @@ dialog.fs-training-editor button:disabled { opacity: .45; cursor: default; }
   cursor: pointer;
 }
 #analysisRoomWorkspace .video-analysis-media-secondary-feed.is-out-of-range video { visibility: hidden; }
+#analysisRoomWorkspace [data-split-angle] { position:absolute; right:8px; bottom:8px; max-width:60%; height:32px; z-index:3; border:1px solid #fff6; color:white; background:#102532ec; border-radius:5px; padding:4px; pointer-events:auto; }
+.fs-sync-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr)); gap:16px; }
+.fs-sync-grid video { width:100%; aspect-ratio:16/9; background:#131919; }
+.fs-sync-grid article { min-width:0; }
+.fs-sync-grid article > div { display:flex; align-items:center; gap:8px; font-size:13px; margin-top:6px; }
+.fs-sync-grid strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; margin-right:auto; }
+.fs-sync-grid output { flex:none; font-variant-numeric:tabular-nums; }
+.video-analysis-panel-builder-groups .fs-panel-preview { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; padding:10px; max-height:42%; overflow:auto; }
+.fs-panel-preview button { font-weight:600; font-size:11px; line-height:1.25; padding:6px 4px; background:color-mix(in srgb,var(--tint) 8%,white); color:#142033; border:1px solid #d1d8e1; border-radius:5px; overflow-wrap:anywhere; cursor:pointer; }
+.fs-panel-preview button[aria-pressed=true] { border-color:#175cc7; box-shadow:0 0 0 1px #175cc7; }
+.fs-panel-preview kbd { display:block; font-weight:700; margin-top:3px; }
+button[data-save-history] { position:relative; }
+button[data-save-history] b { position:absolute; top:-5px; right:-5px; min-width:16px; border-radius:10px; background:#904000; color:white; font-size:11px; }
+.fs-history-row { display:flex; justify-content:space-between; gap:10px; padding-block:8px; border-bottom:1px solid #e4e8ee; font-size:13px; }
+.fs-history-row svg { width:16px; height:16px; vertical-align:middle; }
+@media (max-width:800px) { .video-analysis-panel-builder-groups .fs-panel-preview { grid-template-columns:repeat(3,minmax(0,1fr)); max-height:140px; } }
+.fs-sync-grid b { display:block; margin-top:16px; color:#00755a; font-size:13px; }
+dialog.fs-training-editor .fs-sync-grid label { display:flex; align-items:center; flex:1; }
+dialog.fs-training-editor .fs-sync-grid input { min-width:0; flex:1; }
 #analysisRoomWorkspace .video-analysis-media-secondary-feed.is-out-of-range::after {
   content: "Outside recording";
   position: absolute;
@@ -225,6 +246,10 @@ dialog.fs-training-editor :is(input,select,textarea) {
   font: inherit;
 }
 .fs-bib-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px 20px; }
+dialog.fs-training-editor fieldset.fs-half { grid-template-columns: repeat(3,minmax(0,1fr)); }
+dialog.fs-training-editor :is(label.fs-starter, .fs-half label:first-child) { display:flex; align-items:center; gap:8px; padding:8px; cursor:pointer; }
+dialog.fs-training-editor label.fs-starter:has(:checked) { background:#edf9f3; color:#06593b; border-radius:5px; }
+dialog.fs-training-editor input[type=checkbox] { width:16px; height:16px; min-height:0; accent-color:#007559; }
 .fs-assignment { grid-template-columns: 1fr 96px; align-items: center; }
 .fs-observations article { padding: 10px 0; border-bottom: 1px solid #d9dfe5; }
 .fs-observations p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }

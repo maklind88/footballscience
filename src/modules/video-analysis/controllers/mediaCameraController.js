@@ -77,7 +77,8 @@ export function createMediaCameraController(options = {}) {
     previousVideo?.pause?.();
     options.updateState?.(value => ({
       ...value,
-      mediaProduction: { ...value.mediaProduction, activeAngleId: id, error: "" },
+      mediaProduction: { ...value.mediaProduction, activeAngleId: id, error: "",
+        splitAngleId: value.mediaProduction?.viewMode === "split" ? activeMediaAngle(current)?.id : value.mediaProduction?.splitAngleId },
     }));
     options.getWindow?.()?.requestAnimationFrame(() => {
       if (pendingSwitch !== selection) return;

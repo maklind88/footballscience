@@ -13,7 +13,7 @@ export const clipLibraryGroupModes = Object.freeze([
 ]);
 
 const browseFields = ["search", "phase", "subPhase", "playerId", "miniGamePrincipleId", "outcome", "unit", "descriptorValue", "tag", "ownerId"];
-const multiFields = new Set(["subPhase", "playerId", "miniGamePrincipleId", "outcome"]);
+const multiFields = new Set(["subPhase", "playerId", "miniGamePrincipleId", "outcome", "ownerId"]);
 const matchScope = /^match:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
 
 export function clipLibraryFacetValues(value) {
@@ -42,17 +42,19 @@ export function clipLibrarySavedSearchTitle(filters, state) {
   const names = (key, entries, label) => clipLibraryFacetValues(filters[key])
     .map(id => entries.find(entry => entry.id === id)?.[label] || id).join(", ");
   const source = filters.scope === "current" ? "Current video"
+    : filters.scope === "training" ? "Training" : filters.scope === "match" ? "Matches"
     : state.library?.matches?.find(match => `match:${match.id}` === filters.scope)?.title;
   return [filters.search.trim(), source, filters.phase, names("subPhase", [], ""),
     names("playerId", state.players || [], "name"), names("miniGamePrincipleId", miniGamePrinciples, "label"),
-    names("outcome", [], ""), filters.unit, filters.tag].filter(Boolean).join(" / ") || "Video analysis search";
+    names("outcome", [], ""), ...clipLibraryFacetValues(filters.ownerId).map(id => state.staff?.names?.get(id) || "Staff " + id.slice(0,6)),
+    filters.unit, filters.tag].filter(Boolean).join(" / ") || "Video analysis search";
 }
 
 export function normalizedClipLibraryFilters(filters = {}, state = {}) {
   const scope = String(filters.scope || "all");
   return {
     ...Object.fromEntries(browseFields.map(key => [key, normalizeBrowseField(key, filters[key])])),
-    scope: (scope === "current" && state.video?.id) || matchScope.test(scope) ? scope : "all",
+    scope: (scope === "current" && state.video?.id) || ["match","training"].includes(scope) || matchScope.test(scope) ? scope : "all",
   };
 }
 

@@ -589,7 +589,7 @@ async function listClips(query, actor) {
   if (!result.ok) return result;
   const pageSize = rowList(result).length;
   const stamp = timeline ? { viewerId: scope.actorId, versions: timelineVersions(rowList(result), actor) } : {};
-  if (timeline && query.training === "1" && !Number(query.offset)) {
+  if (timeline && (query.training === "1" || query.matchSetup === "1") && !Number(query.offset)) {
     const setup = await readTrainingSetup(query, scope);
     if (setup) {
       stamp.versions.push("training:" + setup.revision);
@@ -634,6 +634,21 @@ const clipRelations = clip => ({
 
 async function saveClip(payload, actor, { autoPhase = false } = {}) {
   const clip = normalizeClipPayload(payload, actor);
+  if (payload.retryViewer) {
+    const key = normalizeUuid(clip.metadata.recoveryKey);
+    if (!key || clip.id || payload.retryViewer !== clip.actorId) return { ok:false, status:403, reason:"Reopen the original staff account." };
+    // A response can be lost after the database has already committed the tag.
+    const params = buildTeamParams(clip);
+    params.set("created_by", "eq." + clip.actorId);
+    params.set("match_id", "eq." + clip.matchId);
+    params.set("video_id", "eq." + clip.videoId);
+    params.set("metadata->>recoveryKey", "eq." + key);
+    params.set("select", "id");
+    params.set("limit", "1");
+    const found = await selectRows("video_clip_instances", params);
+    if (!found.ok) return found;
+    if (found.payload?.length) return { ok:true, payload:{ clip:found.payload[0] } };
+  }
   autoPhase ||= !clip.id && clip.metadata.clipKind === "subPhase" && clip.metadata.source === "sub-phase-button";
   if (autoPhase && (payload.id || clip.metadata.clipKind !== "subPhase" || !clip.metadata.momentKey)) {
     return { ok: false, status: 400, reason: "A new sub-phase tag and its moment are required." };

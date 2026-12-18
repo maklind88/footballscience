@@ -4,6 +4,14 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { normalizeClipPayload, handleVideoAnalysisRequest } = require("../api/_lib/video-analysis-database.js");
 const { normalizeSetup, saveTrainingSetup } = require("../api/_lib/video-analysis-training.js");
+
+test("match metadata rejects excess starters and overlapping halves", () => {
+  const groups = Array.from({ length:12 }, (_,i) => ({ playerId: String(i), bib:"Starting XI" }));
+  expect(() => normalizeSetup({ exercises:[], groups }, 1000, true)).toThrow(/11 starters/);
+  const exercises = ["1st half", "2nd half"].map((name,i) => ({ name, id:"9b4454be-5ec1-46ce-8271-48232d507db" + i,
+    pitch:"Match", startMs:100*i, endMs:200+i }));
+  expect(() => normalizeSetup({ exercises, groups:[] }, 1000, true)).toThrow(/overlap/);
+});
 const matchId = crypto.randomUUID();
 const videoId = crypto.randomUUID();
 const actor = { id: "coach", clubId: "club", teamId: "team" };
@@ -44,6 +52,33 @@ async function mockDatabase(handler, run) {
     else process.env.SUPABASE_SERVICE_ROLE_KEY = original.key;
   }
 }
+
+test("recovery of a lost response reads only the actor's original tag, and rejects another viewer", async () => {
+  const recoveryKey = crypto.randomUUID(), id = crypto.randomUUID();
+  let reads = 0;
+  await mockDatabase((url, options) => {
+    expect(options.method || "GET").toBe("GET");
+    expect(url.pathname).toMatch(/video_clip_instances$/);
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      team_id:"eq.team", organization_id:"eq.club", match_id:"eq."+matchId, video_id:"eq."+videoId,
+      created_by:"eq.coach", "metadata->>recoveryKey":"eq."+recoveryKey,
+    });
+    reads++;
+    return Response.json([{ id }]);
+  }, async () => {
+    async function send(retryViewer) {
+      const clip = { matchId, videoId, startMs:0, endMs:1200, metadata:{ recoveryKey }, retryViewer };
+      const req = { method:"POST", url:"/api/video-analysis?action=save-clip",
+        async *[Symbol.asyncIterator]() { yield JSON.stringify({ action:"save-clip", clip }); } };
+      let body;
+      await handleVideoAnalysisRequest(req,{ setHeader() {}, end(value) { body = JSON.parse(value); } }, actor);
+      return body;
+    }
+    expect((await send(actor.id)).clip.id).toBe(id);
+    expect((await send("other")).ok).toBe(false);
+    expect(reads).toBe(1);
+  });
+});
 
 test("save scopes to team and recording, preserves metadata and rejects stale concurrent saves", async () => {
   let writes = 0;

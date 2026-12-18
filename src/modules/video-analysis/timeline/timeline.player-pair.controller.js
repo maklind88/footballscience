@@ -1,5 +1,7 @@
 import { inspectLocalTrackingProvider, trackLocalBodyMotion, trackLocalObjects } from "../services/localTrackingService.js";
-import { bodyMotionAt, BODY_MOTION_MAX_MS } from "../services/bodyMotionContract.mjs";
+import { BODY_MOTION_MAX_MS } from "../services/bodyMotionContract.mjs";
+import { bodyOverlay, pairReplayFrame } from "../services/replayFrames.js";
+import { openPitchReplay } from "./timeline.pitch-replay.js";
 import { getLocalVideoFile } from "../services/localVideoBridgeService.js";
 import { activeMediaAngle, activeMediaReference, matchTimeFromActiveVideoMs } from "../services/mediaProductionService.js";
 import { buildLocalVideoHandleIdentity } from "../services/localVideoSessionService.js";
@@ -43,6 +45,9 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
   const canvas = root.querySelector("canvas");
   const toggle = dialog.querySelector("[data-player-pair-toggle]");
   const bodyToggle = dialog.querySelector("[data-body-motion-toggle]");
+  const options = root.querySelector("[data-fs-body-options]");
+  const replay = dialog.querySelector("[data-fs-replay]");
+  let pitchDialog;
   const output = root.querySelector("[data-player-pair-status]");
   const retry = root.querySelector("[data-player-pair-retry]");
   const events = new win.AbortController();
@@ -99,8 +104,11 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     }) : null;
     const label = pairDistanceLabel(verified ?? estimate, verified === null);
     const visibleBoxes = job && Math.abs(atMs - promptAtMs) > 50 ? [] : boxes;
-    const joints = motion && !selecting && !job ? bodyMotionAt(motion, atMs) : null;
-    drawPlayerPair(canvas, video, { points, joints, boxes: visibleBoxes, distanceLabel: label });
+    if (options) options.hidden = !motion || selecting || !!job;
+    const { joints, trail } = motion && !selecting && !job
+      ? bodyOverlay(motion, atMs, options?.querySelector("select").value, options?.querySelector("input").checked)
+      : { joints:null };
+    drawPlayerPair(canvas, video, { points, joints, trail, boxes: visibleBoxes, distanceLabel: label });
     if (motion && !selecting && !job) status(joints ? "Body Motion" : "No reliable joints here");
     if (tracks && !selecting && !job) status(points ? label || "Calibration needed" : "Tracking unavailable here");
     output.title = label && verified === null ? "Estimated distance" : "";
@@ -245,6 +253,22 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     else void beginSelection();
   }
   listen(toggle, "click", () => activate(false));
+  if (options) listen(options, "change", paint);
+  if (replay) listen(replay, "click", () => {
+    video.pause();
+    const source = context();
+    const pair = source && cache?.get(source);
+    const range = getRange();
+    const at = matchTimeFromActiveVideoMs(getState(), video.currentTime * 1000);
+    pitchDialog = openPitchReplay(dialog.ownerDocument, {
+      range, at, hasTracks:!!pair, profile:pair && loadCalibration(pair[0]?.metadata?.localSourceSha256, win),
+      frame: (ms, profile) => {
+        const now = context();
+        return now?.key === source?.key && now?.file === source?.file && pair
+          ? pairReplayFrame(getState(), pair, profile, source.angle?.id || "", video, ms) : null;
+      },
+    });
+  });
   if (bodyToggle) listen(bodyToggle, "click", () => activate(true));
   listen(retry, "click", () => { void beginSelection(); });
   listen(root.querySelector("[data-player-pair-hide]"), "click", hide);
@@ -256,5 +280,5 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
   listen(video, "emptied", () => { if (enabled) { hide(); tracks = null; } });
   const observer = new win.ResizeObserver(paint);
   observer.observe(canvas);
-  return { dispose() { disposed = true; hide(); events.abort(); observer.disconnect(); } };
+  return { dispose() { disposed = true; pitchDialog?.close(); hide(); events.abort(); observer.disconnect(); } };
 }

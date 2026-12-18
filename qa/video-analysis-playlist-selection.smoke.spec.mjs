@@ -54,6 +54,46 @@ async function setup(page, { media = false, canEdit = true } = {}) {
   }
 }
 
+for (const width of [1418,390]) test("FS replay camera, rendered pixels and controls at " + width, async ({ page }, info) => {
+  await page.setViewportSize({width,height:758});
+  await setup(page);
+  await row(page,"High Press").dblclick();
+  if (width > 1000) {
+    await page.getByTitle("Playlist sidebar").click();
+    await expect.poll(() => queue(page).nth(1).evaluate(el => el.getBoundingClientRect().top > el.closest("ol").querySelector("button").getBoundingClientRect().top)).toBe(true);
+    await queue(page).nth(1).click();
+    await expect(queue(page).nth(1)).toHaveAttribute("aria-pressed","true");
+  }
+  await page.getByTitle("3D replay").click();
+  const panel = page.locator("dialog.fs-pitch-replay");
+  const canvas = panel.locator("canvas");
+  await expect(canvas).toBeVisible();
+  const sample = () => canvas.evaluate(el => {
+    const c = document.createElement("canvas");
+    c.width=160; c.height=100;
+    const ctx=c.getContext("2d");
+    ctx.drawImage(el,0,0,160,100);
+    const pixels = new Uint32Array(ctx.getImageData(0,0,160,100).data.buffer);
+    return [new Set(pixels).size, pixels.reduce((n,x) => (n*31+x)>>>0,0)];
+  });
+  const before = await sample();
+  expect(before[0]).toBeGreaterThan(20);
+  await panel.getByText("Behind goal").click();
+  expect((await sample())[1]).not.toBe(before[1]);
+  await panel.getByText("Overhead").click();
+  await panel.getByText("Distance").click();
+  await expect(panel.locator("output")).toContainText("Demo");
+  await panel.getByTitle("Play",{exact:true}).click();
+  const moving = (await sample())[1];
+  await expect.poll(async () => (await sample())[1]).not.toBe(moving);
+  await panel.getByTitle("Pause").click();
+  await panel.getByTitle("Reset view").click();
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({path:info.outputPath("pitch.png")});
+  await panel.getByTitle("Close 3D replay").click();
+  await expect(panel).toHaveCount(0);
+});
+
 test("CMD rows toggle selection and double-click opens every selected row", async ({ page }) => {
   await setup(page);
   await row(page, "High Press").click();
@@ -578,6 +618,10 @@ test("Clip Library shares from the row with the tagged player and the matching o
   await trigger.click();
   const share = page.getByRole("dialog", { name: "Share with a player" });
   await expect(share.getByRole("combobox", { name: "Player", exact: true })).toHaveValue("p1");
+  await share.getByText("Player app preview").click();
+  await share.locator("textarea").fill("Good positioning");
+  await expect(share.locator(".fs-delivery-preview")).toContainText("Alex Morgan");
+  await expect(share.locator(".fs-delivery-preview")).toContainText("Good positioning");
   await expect(share.getByRole("button", { name: "Share clip", exact: true })).toBeDisabled();
   const choose = async (file) => {
     const chooser = page.waitForEvent("filechooser");

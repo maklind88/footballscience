@@ -2,6 +2,11 @@ import { activeMediaAngle } from "./mediaProductionService.js";
 import { inferEventType } from "./videoLibraryService.js";
 
 export const bibs = ["Blue", "Red", "Green"];
+export const matchGroups = ["Starting XI", "Bench"];
+
+export function isMatch(state) {
+  return !!(state.match?.id && state.video?.id && !isTraining(state));
+}
 
 export function isTraining(state) {
   const m = state.match || {};
@@ -10,8 +15,8 @@ export function isTraining(state) {
 }
 
 export function setupFor(state) {
-  const saved = state.video?.metadata?.trainingSetup;
-  return isTraining(state) && saved ? saved : { revision: 0, groups: [], exercises: [] };
+  const saved = state.video?.metadata?.[isMatch(state) ? "matchSetup" : "trainingSetup"];
+  return saved || { revision: 0, groups: [], exercises: [] };
 }
 
 export function playerSelection(state) {
@@ -21,7 +26,8 @@ export function playerSelection(state) {
 }
 
 export function groupFor(state, id) {
-  return setupFor(state).groups.find(row => row.playerId === id)?.bib || "";
+  const groups = setupFor(state).groups;
+  return groups.find(row => row.playerId === id)?.bib || (isMatch(state) && groups.length ? "Bench" : "");
 }
 
 export function selectedExercise(state) {
@@ -31,6 +37,10 @@ export function selectedExercise(state) {
 
 export function inExercise(clip, ex, state) {
   if (!ex) return true;
+  if (isMatch(state)) {
+    const at = clip.metadata?.taggedAtMs ?? clip.startMs ?? clip.start_ms;
+    return at >= ex.startMs && at < ex.endMs;
+  }
   const reference = clip.metadata?.trainingExercise;
   if (reference?.id) return reference.id === ex.id;
   const at = clip.startMs ?? clip.start_ms;
@@ -54,7 +64,10 @@ export function withSessionContext(state, clip) {
     metadata.cameraAngleId = angle.id;
     metadata.cameraRole = angle.role;
   }
-  if (exercise && !metadata.observationOf) metadata.trainingExercise = { id: exercise.id, pitch: exercise.pitch, name: exercise.name };
+  if (exercise && !metadata.observationOf) {
+    if (isMatch(state)) metadata.matchHalf = exercise.name;
+    else metadata.trainingExercise = { id: exercise.id, pitch: exercise.pitch, name: exercise.name };
+  }
   return { ...clip, metadata };
 }
 
@@ -64,7 +77,8 @@ export function selectPlayers(state, patch) {
 
 export function updateSetup(state, videoId, setup) {
   if (!setup || !videoId || state.video?.id !== videoId || setup.revision <= setupFor(state).revision) return state;
-  const update = video => video?.id === videoId ? { ...video, metadata: { ...video.metadata, trainingSetup: setup } } : video;
+  const key = isMatch(state) ? "matchSetup" : "trainingSetup";
+  const update = video => video?.id === videoId ? { ...video, metadata: { ...video.metadata, [key]: setup } } : video;
   const matches = state.library?.matches?.map(m => m.id !== state.match?.id ? m : {
     ...m, latest_video: update(m.latest_video), latestVideo: update(m.latestVideo),
   });

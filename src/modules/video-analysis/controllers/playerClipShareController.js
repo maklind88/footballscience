@@ -61,6 +61,10 @@ function renderShareForm(recipients, unitRecipients, units, title, range, unavai
         <textarea name="coachMessage" rows="3" maxlength="${maximumCoachMessageLength}" placeholder="What should they look for?"></textarea>
       </label>
       <p data-player-clip-delivery-range ${range ? "" : "hidden"}>${escapeHtml(deliveryRangeText(range))}</p>
+      <details class="fs-delivery-preview">
+        <summary>Player app preview</summary>
+        <div><small></small><strong></strong><span></span><p></p></div>
+      </details>
       <p data-player-clip-source-status ${unavailable ? "" : "hidden"}>${escapeHtml(unavailable)}</p>
       ${canReconnect ? `<button type="button" data-player-clip-source-reconnect>Reconnect original video</button>
         <input type="file" data-player-clip-source-file accept="video/*,.mkv,.mov,.m4v" hidden>` : ""}
@@ -122,9 +126,20 @@ export function openPlayerClipShare({
     return unitRecipients.filter(({ id }) => selected.has(id));
   }
 
+  const preview = form.querySelector(".fs-delivery-preview");
+  function updatePreview(selection) {
+    preview.querySelector("small").textContent = selection.map(p => p.name).join(", ") || "No player selected";
+    preview.querySelector("strong").textContent = form.elements.title.value.trim();
+    preview.querySelector("span").textContent = deliveryRangeText(range);
+    preview.querySelector("p").textContent = form.elements.coachMessage.value.trim();
+  }
+  form.addEventListener("input", () => updatePreview(selectedRecipients()));
+
   function updateSubmit(selection = selectedRecipients()) {
     const unitPending = !inUnitMode && previous?.status === "uploading" && previous.shareMode === "unit";
     const canResume = previous?.status === "uploading" && !unitPending;
+    preview.hidden = canResume || delivered;
+    updatePreview(selection);
     sourceStatus.hidden = canResume || delivered || !sourceStatus.textContent;
     if (reconnect) {
       reconnect.hidden = canResume || delivered || canRenderPlayerClip(videoRef);

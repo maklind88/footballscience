@@ -18,6 +18,12 @@ export function createClipRepository(context = {}) {
     ...payload,
     ...(context.getCollaborationContext?.() || {}),
   });
+  const post = (clip, autoPhase, retryViewer = "") => {
+    const action = autoPhase ? "save-tag" : "save-clip";
+    return requestJson(buildVideoAnalysisApiUrl(action), {
+      method: "POST", body: JSON.stringify({ action, clip: withCollaboration({ ...clip, ...(retryViewer ? { retryViewer } : {}) }) }),
+    }, getAuthToken);
+  };
   return {
     list(filters = {}, { signal } = {}) {
       return requestJson(buildVideoAnalysisApiUrl("clips", filters), { method: "GET", signal }, getAuthToken);
@@ -39,13 +45,11 @@ export function createClipRepository(context = {}) {
       );
     },
     save(clip = {}, { autoPhase = false } = {}) {
-      const action = autoPhase ? "save-tag" : "save-clip";
       if (!clip.id && context.prepareNewTag) clip = context.prepareNewTag(clip);
-      return requestJson(
-        buildVideoAnalysisApiUrl(action),
-        { method: "POST", body: JSON.stringify({ action, clip: withCollaboration(clip) }) },
-        getAuthToken
-      );
+      return context.recovery ? context.recovery.send(clip, autoPhase, draft => post(draft, autoPhase)) : post(clip, autoPhase);
+    },
+    retryTag({ clip, autoPhase }, viewerId) {
+      return post(clip, autoPhase, viewerId);
     },
     trim(clip = {}) {
       return requestJson(

@@ -196,6 +196,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
   }
 
   function rememberDraft() {
+    dialog.querySelector("[data-fs-side-list]")?.setAttribute("aria-pressed", String(dialog.classList.contains("fs-side-list")));
     const draft = readClipEditorDraft(dialog);
     const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
     review?.remember(activeClip.id, draft, baseline);
@@ -236,6 +237,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     stage.innerHTML = renderClipEditor(clip, { laneMode: state.timeline?.laneMode, canEdit, canShare, title: editorTitle, review, playlist,
       returnToLibrary: Boolean(returnPlaylistKey), returnToClipLibrary: Boolean(returnLibraryTrigger), presenting });
     baseline = readClipEditorDraft(dialog);
+    dialog.querySelector("[data-fs-side-list]")?.setAttribute("aria-pressed", String(dialog.classList.contains("fs-side-list")));
     restoreDraft(review?.entries.find(entry => entry.clip.id === clip.id)?.draft);
     bindClipPrincipleSearch(dialog);
     for (const panel of [editDialog(), principlesDialog()]) {
@@ -515,6 +517,12 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
       if (event.target.closest("[data-video-analysis-timeline-edit-cancel]")) { requestClose(); return; }
       if (pending) return;
       const shareTrigger = event.target.closest("[data-player-clip-share]");
+      const sideList = event.target.closest("[data-fs-side-list]");
+      if (sideList) {
+        sideList.setAttribute("aria-pressed", String(dialog.classList.toggle("fs-side-list")));
+        dialog.querySelector('[data-clip-review-select][aria-pressed="true"]')?.scrollIntoView({ block:"nearest", inline:"nearest" });
+        return;
+      }
       if (shareTrigger) { shareClipWithPlayer(shareTrigger); return; }
       if (event.target.closest("[data-playlist-present]")) { setPresenting(true); return; }
       if (event.target.closest("[data-playlist-end-presentation]")) { setPresenting(false); return; }

@@ -1,7 +1,8 @@
 import { renderCameraLayouts, renderMediaProductionToggle } from "./MediaProductionPanel.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { observationButton } from "./MomentObservations.js";
-import { isTraining } from "../services/trainingSession.js";
+import { historyButton } from "./SaveHistory.js";
+import { isMatch, isTraining } from "../services/trainingSession.js";
 import { clipsForTimelineSelection } from "../services/clipEditingService.js";
 
 export function renderPlayerHeaderActions(state, options = {}) {
@@ -12,6 +13,9 @@ export function renderPlayerHeaderActions(state, options = {}) {
     <div class="video-analysis-player__actions">
       <input class="video-analysis-file-input" type="file" accept="video/*" data-video-analysis-file hidden>
       ${observationButton(state)}
+      ${historyButton(state)}
+      ${state.fsPlayer?.mode === "code" && state.canEdit && isMatch(state)
+        ? `<button type="button" class="video-analysis-player-header-button" data-fs-session="exercises" title="Match halves" aria-label="Match halves">${playerHeaderIcon("calendarDays")}</button>` : ""}
       ${state.fsPlayer?.mode === "code" && state.canEdit && isTraining(state)
         ? `<button type="button" class="video-analysis-player-header-button" data-fs-session="exercises" title="Exercises & pitches" aria-label="Exercises & pitches">${playerHeaderIcon("calendarDays")}</button>` : ""}
       ${hasVideo ? renderCameraLayouts(state) : ""}

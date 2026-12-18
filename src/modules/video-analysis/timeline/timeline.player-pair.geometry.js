@@ -60,7 +60,7 @@ function calibrationSupport(frame) {
 }
 
 // A fit at one instant must never masquerade as a camera-aware metre measurement.
-export function verifiedPairDistance(points, calibration, { atMs, sourceSha256, videoId, angleId } = {}) {
+export function verifiedPairPositions(points, calibration, { atMs, sourceSha256, videoId, angleId } = {}) {
   if (points?.length !== 2 || calibration?.status !== "verified" || !calibration.verifiedBy || !calibration.verifiedAt
     || !/^[a-f0-9]{64}$/.test(sourceSha256 || "") || calibration.metadata?.sourceSha256 !== sourceSha256
     || calibration.videoId !== videoId || calibration.metadata?.angleId !== angleId) return null;
@@ -74,5 +74,10 @@ export function verifiedPairDistance(points, calibration, { atMs, sourceSha256, 
   const projected = grounds.map(point => applyHomography(point, frame.imageToPitchMatrix));
   if (!projected.every(point => point && point.xM >= 0 && point.yM >= 0
     && point.xM <= calibration.pitchLengthM && point.yM <= calibration.pitchWidthM)) return null;
-  return pitchDistance(...projected);
+  return projected;
+}
+
+export function verifiedPairDistance(points, calibration, options) {
+  const projected = verifiedPairPositions(points, calibration, options);
+  return projected ? pitchDistance(...projected) : null;
 }

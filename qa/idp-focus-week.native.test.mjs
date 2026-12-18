@@ -44,12 +44,11 @@ test("Zero, missing and above-target reports stay distinct and the meter has bou
   assert.ok(many.length < 2500);
 });
 
-test("Only linked active goals are featured, with a path to Goals even if none are active", () => {
+test("The week row is omitted without an active linked goal", () => {
   const inactive = ["achieved", "paused", "archived", "draft"].map((status) => ({ ...goal, status }));
   const detail = { playerGoalAttempts: [report] };
-  const empty = renderFocusWeek(inactive, { detail, canEdit: true });
-  assert.match(empty, /data-idp-profile-view="goals"/);
-  assert.doesNotMatch(empty, /Dribble|data-idp-goal-checkin|role="meter"/);
+  assert.equal(renderFocusWeek([], { detail }), "");
+  assert.equal(renderFocusWeek(inactive, { detail, canEdit: true }), "");
   const other = { ...goal, goalRole: "primary", title: "Tackles", id: "g2" };
   const goals = Object.freeze([other, { ...goal, status: "at_risk" }]);
   const html = renderFocusWeek(goals, { detail, today: "2027-01-04" });

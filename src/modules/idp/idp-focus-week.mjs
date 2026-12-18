@@ -5,7 +5,6 @@ import { formatGoalDate, formatGoalValue, goalProgress, recentCoachCheckins } fr
 const teamDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" });
 const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const fullDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const goalsLink = '<button class="idp-week-goals" type="button" data-idp-profile-view="goals">View goals</button>';
 
 function reportPeriod({ weekStart, weekEnd }, today) {
   const start = Date.parse(weekStart);
@@ -69,9 +68,7 @@ export function renderFocusWeek(goals, { canEdit = false, detail = {}, today = t
   const trackingRank = (goal) => reports.has(goal.id) ? 0 : goal.playerTracksAttempts ? 1 : 2;
   const roleRank = (goal) => goal.goalRole === "primary" ? 0 : goal.goalRole === "leadership" ? 2 : 1;
   const [goal] = active.sort((a, b) => trackingRank(a) - trackingRank(b) || roleRank(a) - roleRank(b));
-  if (!goal) return `<div class="idp-focus-week is-empty">
-    <span>No active goal linked to the main focus</span>${goalsLink}
-  </div>`;
+  if (!goal) return "";
   const report = reports.get(goal.id);
   const heading = report && reportPeriod(report, today);
   const tracking = Boolean(report || goal.playerTracksAttempts);

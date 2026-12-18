@@ -62,9 +62,7 @@ async function expectEqualFocusColumns(overview) {
     expect(box.bottom).toBeCloseTo(boxes[0].bottom, 1);
     if (index) expect(box.left).toBeGreaterThan(boxes[index - 1].right);
   }
-  const week = await overview.locator(".idp-focus-week").boundingBox();
-  expect(week.y).toBeGreaterThan(boxes[0].bottom);
-  expect(week.width).toBeCloseTo(boxes[2].right - boxes[0].left, 0);
+  return boxes;
 }
 
 test("long main focus, supporting focus and empty personal slot share one row at 1180px", async ({ page }, testInfo) => {
@@ -76,6 +74,8 @@ test("long main focus, supporting focus and empty personal slot share one row at
   await page.locator("#idpWorkspace").evaluate((root) => { root.style.marginLeft = "88px"; });
   const overview = page.locator(".idp-focus-overview");
   await expectEqualFocusColumns(overview);
+  await expect(overview.locator(".idp-focus-week")).toHaveCount(0);
+  await expect(overview.getByRole("button", { name: "0 Goals", exact: true })).toBeVisible();
   await expect(overview.getByRole("button", { name: "Add focus (Personal focus)" })).toBeVisible();
   expect(await overview.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await overview.screenshot({ path: testInfo.outputPath("focus-row-1180.png") });
@@ -114,7 +114,12 @@ for (const width of [1280, 390]) {
     const weekly = page.locator(".idp-focus-week");
     await expect(weekly.getByRole("meter")).toHaveAttribute("aria-valuenow", "6");
     await expect(weekly.locator(".idp-week-checkin")).toContainText("2 attempts");
-    if (width === 1280) await expectEqualFocusColumns(page.locator(".idp-focus-overview"));
+    if (width === 1280) {
+      const boxes = await expectEqualFocusColumns(page.locator(".idp-focus-overview"));
+      const week = await weekly.boundingBox();
+      expect(week.y).toBeGreaterThan(boxes[0].bottom);
+      expect(week.width).toBeCloseTo(boxes[2].right - boxes[0].left, 0);
+    }
     await expect(page.locator(".idp-plan-exercise")).toContainText("Drive diagonally");
     await expect(page.locator(".idp-plan-pitch")).toBeVisible();
     expect(await page.locator(".idp-player-profile").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
@@ -321,6 +326,7 @@ for (const width of [1450, 768, 390]) {
     const overview = page.locator(".idp-focus-overview");
     const cards = overview.locator(".idp-focus-card");
     await expect(cards).toHaveCount(3);
+    await expect(overview.locator(".idp-focus-week")).toHaveCount(0);
     await expect(overview.locator('[data-idp-action="new-focus"]')).toHaveCount(0);
     for (const focus of focuses) {
       await expect(overview.getByRole("heading", { name: focus.title, exact: true })).toHaveCount(1);

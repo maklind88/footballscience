@@ -6,13 +6,16 @@ import { groupStartupModules, staticReferences } from "./build-startup-groups.mj
 const modulePath = /^\/src\/(?:[\w-]+\/)*[\w.-]+\.m?js$/;
 const noStore = /^\/src\/modules\/(?:leaderboard|presentation-mode)\//;
 
-// Follow only static relative imports used on every start. An unrecognised
-// import stays on the ordinary revalidating URL, as do lazy workspaces.
-export async function buildStartupModules(directory, buildId) {
-  const pending = new Set(["/app-runtime.js"]);
-  const files = {};
-  const sources = new Map();
+// Keep the existing public cache aliases for tools that left the startup
+// graph. Do not fetch them on unrelated pages or follow arbitrary imports.
+const onDemand = [
+  ["/src/modules/squad/squad-idp-status-feed.mjs", "/src/modules/idp/idp-actions.mjs"],
+  ["/src/modules/medical/medical-runtime-bindings.mjs", "/src/modules/medical/medical-field-editor.mjs"],
+];
+
+async function collectStaticImports(directory, sources, pending) {
   for (const specifier of pending) {
+    if (sources.has(specifier)) continue;
     const [path] = specifier.split("?");
     if (path !== "/app-runtime.js" && !modulePath.test(path)) continue;
     const source = await readFile(join(directory, path));
@@ -22,11 +25,20 @@ export async function buildStartupModules(directory, buildId) {
     if (!modulePath.test(specifier) || noStore.test(path)) continue;
     sources.set(path, source);
   }
+}
+
+export async function buildStartupModules(directory, buildId) {
+  const files = {};
+  const sources = new Map();
+  await collectStaticImports(directory, sources, new Set(["/app-runtime.js"]));
+  const startup = new Set(sources.keys());
+  const tools = onDemand.filter(([owner]) => startup.has(owner)).map(([, tool]) => tool);
+  await collectStaticImports(directory, sources, new Set(tools));
   await groupStartupModules(directory, sources);
   const branches = [];
   for (const [path, source] of sources) {
     const children = staticReferences(source);
-    if (children.size >= 4) branches.push({ path, count: children.size, bytes: source.length });
+    if (startup.has(path) && children.size >= 4) branches.push({ path, count: children.size, bytes: source.length });
     const hash = createHash("sha256").update(source).digest("hex");
     // Keep the original directory so relative imports, workers and asset URLs
     // still resolve against the same paths. Originals stay available too.

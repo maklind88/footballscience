@@ -1,6 +1,5 @@
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { bindMedicalDialogFocus } from "./medical-dialog-focus.mjs";
-import { mountMedicalFieldEditor } from "./medical-field-editor.mjs";
 import { medicalBoardFits } from "./medical-field-state.mjs";
 import { shareMedicalParticipation } from "./medical-player-participation.mjs";
 import { getMedicalRtpExercisesForProfile as getDefaultMedicalRtpExercisesForProfile } from "./medical-rtp-exercise-bank-data.mjs";
@@ -252,7 +251,9 @@ export function bindMedicalRuntimeBindings(deps = {}) {
   };
 
   let fieldEditor = null;
+  let editorRequest = 0;
   const closeMedicalBoardEditorOverlay = () => {
+    editorRequest += 1;
     fieldEditor?.destroy();
     fieldEditor = null;
     queryWorkspaceAll(workspaceElement, "[data-medical-board-editor-overlay]").forEach((overlay) => {
@@ -271,20 +272,37 @@ export function bindMedicalRuntimeBindings(deps = {}) {
     }) && fieldEditor === editor;
   };
 
-  const openMedicalBoardEditorOverlay = (planId) => {
+  const openMedicalBoardEditorOverlay = async (planId) => {
     const normalizedPlanId = String(planId || "").trim();
     const overlay =
       queryWorkspaceAll(workspaceElement, "[data-medical-board-editor-overlay]").find(
         (candidate) => candidate.dataset?.medicalBoardEditorOverlay === normalizedPlanId
       ) ?? null;
     if (!overlay) return false;
+    const request = ++editorRequest;
+    const generation = viewGeneration;
+    const session = win.platformSession;
+    const scope = win.footballScienceCentralState?.getReadScope?.();
+    const selected = getMedicalState(state).selectedMedicalBoardPlanId;
+    const isCurrent = () => request === editorRequest && generation === viewGeneration &&
+      session === win.platformSession && scope === win.footballScienceCentralState?.getReadScope?.() &&
+      selected === getMedicalState(state).selectedMedicalBoardPlanId &&
+      overlay.isConnected !== false && !workspaceElement.closest?.("[hidden], .workspace-view:not(.is-active)");
+    let editor;
+    try {
+      editor = await import("./medical-field-editor.mjs");
+    } catch {
+      if (isCurrent()) renderWorkspace("Could not load the board editor. Reload the page and try again.");
+      return false;
+    }
+    if (!isCurrent()) return false;
     closeMedicalRtpExerciseOverlay();
     closeMedicalRtpGuideDraftModal();
     closeMedicalRtpProfileModal();
     closeMedicalBoardEditorOverlay();
     overlay.hidden = false;
     overlay.removeAttribute?.("aria-hidden");
-    fieldEditor = mountMedicalFieldEditor({
+    fieldEditor = editor.mountMedicalFieldEditor({
       overlay, plan: getMedicalPlanById(normalizedPlanId), getPlan: getMedicalPlanById,
       getSelectedPlanId: () => getMedicalState(state).selectedMedicalBoardPlanId,
       win, escapeHtml, canEdit, close: closeMedicalBoardEditorOverlay,
@@ -879,6 +897,8 @@ ${renderRtpExerciseCards(profile, 3)}
   };
 
   const onClick = async (event) => {
+    // A slow first import must not replace a newer interaction or steal focus.
+    editorRequest += 1;
     const participationAction = event.target.closest("[data-medical-participation-action]");
     if (participationAction) {
       if (canEdit()) await shareMedicalParticipation(participationAction, win);
@@ -1204,8 +1224,7 @@ ${renderRtpExerciseCards(profile, 3)}
       event.stopPropagation();
       const planId = openBoardButton.dataset.medicalOpenBoardPlan;
       selectMedicalBoardPlan(planId);
-      openMedicalBoardEditorOverlay(planId);
-      return;
+      return openMedicalBoardEditorOverlay(planId);
     }
     if (event.target.closest("[data-medical-save-board]") && fieldEditor) {
       event.preventDefault();
@@ -1539,6 +1558,7 @@ ${renderRtpExerciseCards(profile, 3)}
   };
 
   const onKeydown = (event) => {
+    if (event.key === "Escape") editorRequest += 1;
     if (event.key === "Escape" && queryWorkspace(workspaceElement, "[data-medical-board-editor-overlay]:not([hidden])")) {
       if (fieldEditor && event.defaultPrevented) return;
       event.preventDefault();
@@ -1739,8 +1759,7 @@ ${renderRtpExerciseCards(profile, 3)}
       const title = String(values.title || "").trim();
       if (!planId || !title) {
         renderWorkspace("Add an exercise name first.");
-        openMedicalBoardEditorOverlay(planId);
-        return;
+        return openMedicalBoardEditorOverlay(planId);
       }
       const phase = String(values.phase || "").trim();
       const dose = String(values.dose || "").trim();

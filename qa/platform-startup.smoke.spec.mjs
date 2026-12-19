@@ -91,6 +91,7 @@ test("One signed-in start per build, with preload while the profile is checked a
   expect(configReads).toBe(1);
   expect(runtimeVersions()).toEqual([buildId]);
   expect(assets.some(url => url.pathname === "/src/modules/game-simulator/index.mjs")).toBe(false);
+  expect(assets.filter(url => /\/(idp-actions|medical-field-editor|timeline\.clip-classification)\./.test(url.pathname))).toEqual([]);
   expect(styles).toEqual(expect.arrayContaining(["/styles.css", "/platform-navigation.css"]));
   for (const path of styles) {
     expect(assets.filter(url => url.pathname === path), path).toHaveLength(1);
@@ -207,6 +208,14 @@ test("built entry points keep their public exports and the original-URL fallback
   await expectHome(page, buildId);
   expect(documents()).toBe(1);
   const grouped = await signatures();
+  for (const path of ["/src/modules/idp/idp-actions.mjs", "/src/modules/medical/medical-field-editor.mjs"]) {
+    expect(manifest.files[path]).toMatch(/^[a-f0-9]{64}$/);
+    expect(manifest.preload).not.toContain(path);
+    const alias = path.replace(".mjs", ".fs-" + manifest.files[path] + ".mjs");
+    expect(hashed).not.toContain(alias);
+    await page.evaluate(path => import(path).then(() => true), path);
+    expect(hashed.filter(file => file === alias)).toHaveLength(1);
+  }
   for (const entry of entries) {
     const alias = entry.replace(".mjs", ".fs-" + manifest.files[entry] + ".mjs");
     expect(hashed.filter(path => path === alias), entry).toHaveLength(1);

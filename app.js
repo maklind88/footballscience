@@ -20,8 +20,6 @@ for (const href of [
   "./src/core/workspace-runtime-composer.mjs",
   "./src/core/data-safety-runtime-service.mjs",
   "./src/modules/squad/player-profile-runtime-facade.mjs",
-  "./src/modules/idp/idp-actions.mjs",
-  "./src/modules/video-analysis/timeline/timeline.clip-classification.js",
   "./src/modules/session-planner/index.mjs",
   "./src/modules/medical/index.mjs",
   "./src/modules/presentation-mode/presentation-mode-controller.mjs",
@@ -61,8 +59,9 @@ function hintWorkspace() {
       !window.platformAuthStore.canPreviewWorkspaces?.(user)) return;
   hint("./" + entry[0] + versionQuery);
   hint("./" + entry[1] + versionQuery, true);
+  if (id === "idp" || id === "analysis-room") hint("./src/modules/video-analysis/timeline/timeline.clip-classification.js");
   if (id === "idp") {
-    for (const name of ["idp-renderer", "idp-player-board-runtime", "idp-player-board-renderer",
+    for (const name of ["idp-actions", "idp-renderer", "idp-player-board-runtime", "idp-player-board-renderer",
       "game-model/action-controller", "game-model/action-renderer", "idp-clip-preview-controller",
       "idp-staff-player-feedback"]) {
       hint("./src/modules/idp/" + name + ".mjs");

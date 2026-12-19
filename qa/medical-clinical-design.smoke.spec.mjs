@@ -480,6 +480,33 @@ for (const width of [1180, 820, 390, 320]) {
   });
 }
 
+test("a delayed first board load respects a newer dialog and can reopen", async ({ page }) => {
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const editor = /\/medical-field-editor(?:\.fs-[a-f0-9]+)?\.mjs/;
+  await page.route(editor, async route => { await pending; await route.continue(); });
+  await openMedical(page);
+  await page.locator('[data-medical-ops-tab="programs"]').click();
+  await page.locator('[data-medical-open-program-detail="qa-design-case"]').click();
+  const open = page.locator('[data-medical-board-edit-button="qa-design-case"]');
+  const requested = page.waitForRequest(editor);
+  await open.click();
+  const request = await requested;
+  const bank = page.locator(".medical-rtp-exercise-overlay-panel");
+  try {
+    await page.locator('.medical-program-workflow [data-medical-rtp-exercise-open="qa-design-case"]').click();
+    await expect(bank).toBeVisible();
+  } finally {
+    release();
+  }
+  await page.evaluate(url => import(url).then(() => true), request.url());
+  await expect(bank).toBeVisible();
+  await expect(page.locator("body")).not.toHaveClass(/medical-board-editor-open/);
+  await bank.locator("[data-medical-rtp-exercise-close]").click();
+  await open.click();
+  await expect(page.locator(".medical-board-editor-modal [data-session-tactical-canvas]")).toBeVisible();
+});
+
 test("Medical field editor uses IDP gestures without writing to IDP or changing a recommendation", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1180, height: 763 });
   const errors = [];

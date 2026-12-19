@@ -1,4 +1,3 @@
-import { getIdpDashboardStatuses } from "../idp/idp-actions.mjs";
 import { createIdpApiService } from "../idp/services/idp-api-service.mjs";
 
 const refreshIntervalMs = 30_000;
@@ -20,7 +19,7 @@ export function createSquadIdpStatusFeed({ getScope, getAuthToken, getSquadState
     if (feed.payload) {
       const state = getSquadState() || {};
       if (feed.squadPlayers !== state.players) {
-        feed.statuses = getIdpDashboardStatuses(feed.payload, state);
+        feed.statuses = feed.getStatuses(feed.payload, state);
         feed.squadPlayers = state.players;
       }
     }
@@ -32,8 +31,12 @@ export function createSquadIdpStatusFeed({ getScope, getAuthToken, getSquadState
     if (!feed.scope || feed.loading || (!force && Date.now() - feed.checkedAt < refreshIntervalMs)) return;
     feed.loading = true;
     try {
-      const payload = await api.loadDashboard();
+      const [payload, { getIdpDashboardStatuses }] = await Promise.all([
+        api.loadDashboard(),
+        import("../idp/idp-actions.mjs"),
+      ]);
       if (getScopedFeed() !== feed) return;
+      feed.getStatuses = getIdpDashboardStatuses;
       feed.payload = payload;
       feed.squadPlayers = null;
       onUpdate();

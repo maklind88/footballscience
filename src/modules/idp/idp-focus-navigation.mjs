@@ -96,7 +96,7 @@ export async function openFocusSource(activeRuntime, reference, access) {
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: "center", inline: "nearest" });
   };
-  const styles = root.ownerDocument.getElementById("idp-profile-focus-styles");
-  if (styles && !styles.sheet) styles.addEventListener("load", reveal, { once: true });
+  await activeRuntime.profileStylesReady;
+  if (!access.isCurrent()) return;
   win.requestAnimationFrame(() => win.requestAnimationFrame(reveal));
 }

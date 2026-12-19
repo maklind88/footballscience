@@ -122,7 +122,14 @@ function ensureIdpProfileStyles(activeRuntime = runtime) {
   for (const file of ["idp-board-toolbox.css", "idp-player-board-pitch.css", "idp-profile-focus.css"]) {
     if (loaded.has(file)) continue;
     const link = doc.createElement("link");
-    if (file === "idp-profile-focus.css") link.id = "idp-profile-focus-styles";
+    if (file === "idp-profile-focus.css") {
+      link.id = "idp-profile-focus-styles";
+      // link.sheet can exist before the imported profile layouts are applied.
+      activeRuntime.profileStylesReady = new Promise(resolve => {
+        link.addEventListener("load", () => resolve(), { once: true });
+        link.addEventListener("error", () => resolve(), { once: true });
+      });
+    }
     link.rel = "stylesheet";
     link.href = "src/modules/idp/" + file;
     doc.head.appendChild(link);

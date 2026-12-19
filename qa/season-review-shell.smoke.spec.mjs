@@ -49,6 +49,12 @@ async function fixture(page, { owner = true, workspace = "schedule", original = 
       metadata: { [key]: { revision: 2, organizationId: "set-pieces-org", moduleId: "schedule" } },
     } }) : route.fallback());
   }
+  if (reminder === true) {
+    // Make the destination require scrolling past other conversations.
+    for (let i = 0; i < 12; i++) review.followUps.push({
+      ...item, id: "other-" + i, dueDate: "2027-01-03", agreement: "Earlier " + i,
+    });
+  }
   if (reminder) review.followUps.push(item);
   const calls = { days: [], receipts: [], resolve: [], idpWrites: [], opens: 0, allow: true, available: true };
   await page.route("**/api/team-seasons", route => route.fulfill({
@@ -222,8 +228,17 @@ test("A private bookmark can open the exact linked IDP card on a fresh mobile se
   await root.getByRole("button", { name: "Reflections", exact: true }).click();
   await expect(root).toContainText(privateText);
   expect(await root.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-  await root.getByRole("button", { name: "Open IDP focus" }).click();
-  await expect(page.locator(focusSelector)).toHaveAttribute("aria-expanded", "true");
+  // Reproduce a fast profile response while an imported layout is still loading.
+  const styles = Promise.withResolvers();
+  await page.route("**/idp-position-ratings.css", async route => {
+    await styles.promise;
+    await route.continue();
+  });
+  try {
+    await root.getByRole("button", { name: "Open IDP focus" }).click();
+    await expect(page.locator(focusSelector)).toHaveAttribute("aria-expanded", "true");
+  } finally { styles.resolve(); }
+  await expect(page.locator(focusSelector)).toBeFocused();
   await expect(page.locator(focusSelector)).toBeInViewport();
   expect(calls.resolve).toHaveLength(1);
   await expect(root).toBeEmpty();
@@ -276,7 +291,9 @@ test("Only the owner's Home bell opens the exact due follow-up without marking i
   await expect(row).toContainText("Season Review · Only you · Due today");
   await expect(dialog).not.toContainText(privateText);
   await row.click();
-  await expect(root.locator('[data-sr-item="qa-private-follow"]')).toBeFocused();
+  const selected = root.locator('[data-sr-item="qa-private-follow"]');
+  await expect(selected).toBeFocused();
+  await expect(selected).toBeInViewport({ ratio: .8 });
   await expect(root.locator('[aria-current="page"]')).toHaveText("Follow-up");
   await expect(root.locator(".sr-heading")).toContainText("1 Jan 2027");
   expect(calls.resolve).toEqual([]);

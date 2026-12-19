@@ -122,7 +122,14 @@ export function mountSeasonReview(context) {
       const target = reminderSeason(model, reminder);
       changeSeason(state, target || home, target ? "follow" : "overview");
       render();
-      if (target) revealFollow(root, reminder.id);
+      if (target) {
+        // Let the shared shell finish restoring its saved scroll position first.
+        const content = root.querySelector(".sr-content");
+        win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
+          if (current() && !editor && state.season === target && state.page === "follow" &&
+              content === doc.activeElement) revealFollow(root, reminder.id);
+        }));
+      }
     } catch {
       if (current()) unavailable();
     } finally { busy = false; }

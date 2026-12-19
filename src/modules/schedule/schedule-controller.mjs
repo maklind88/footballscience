@@ -2177,6 +2177,23 @@ export function createScheduleWorkspaceController(options = {}) {
     ui.scheduleWeek.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
   }
 
+  function handleWeekNoteRequest(event) {
+    if (!weekOpen || !options.isActive?.()) return;
+    if (event.type === "keydown") {
+      if (handleNoteKeydown(event)) return;
+      if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+    }
+    if (plannerNoteDate || !canEdit()) return;
+    const day = getClosest(event.target, ".schedule-week-row-wrap")?.querySelector("[data-schedule-week-date]");
+    if (!day) return;
+    event.preventDefault();
+    const rect = day.getBoundingClientRect();
+    const anchor = event.type === "contextmenu" && (event.clientX || event.clientY)
+      ? { x: event.clientX, y: event.clientY }
+      : { x: rect.right - 18, y: rect.top + rect.height / 2 };
+    openPlannerNote(day.dataset.scheduleWeekDate, anchor);
+  }
+
   function bind() {
     if (isBound) {
       return;
@@ -2187,8 +2204,9 @@ export function createScheduleWorkspaceController(options = {}) {
       button.addEventListener("click", () => toggleWeek(button.dataset.scheduleMode === "week"));
     }
     ui.scheduleWeek?.addEventListener("click", handleWeekClick);
+    ui.scheduleWeek?.addEventListener("contextmenu", handleWeekNoteRequest);
     ui.scheduleWeek?.addEventListener("submit", handleNoteSubmit);
-    ui.scheduleWeek?.addEventListener("keydown", handleNoteKeydown);
+    ui.scheduleWeek?.addEventListener("keydown", handleWeekNoteRequest);
     bindScheduleAgenda(ui.scheduleWeek, options);
     ui.schedulePrevMonthButton?.addEventListener?.("click", () => {
       shiftWindow(-getScheduleNavigationStepForState(getState()));

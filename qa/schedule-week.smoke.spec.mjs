@@ -161,6 +161,58 @@ for (const [width, theme] of [[1418, "light"], [320, "dark"]]) {
   });
 }
 
+test("Week right-click adds a shared note to an empty day without changing the selected day", async ({ page }) => {
+  await boot(page);
+  await showWeek(page);
+  await page.locator("#scheduleNextMonthButton").click();
+  const date = "2027-01-24";
+  const day = weekDay(page, date);
+  const before = await savedPlans(page);
+  const dialog = page.getByRole("dialog", { name: "Day note" });
+  const field = dialog.getByRole("textbox");
+  const detail = page.locator("#scheduleWeekDetail time");
+  await expect(day.locator(".schedule-week-summary")).toBeEmpty();
+  await expect(detail).toHaveAttribute("datetime", "2027-01-21");
+  await day.click({ button: "right" });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  const text = "Meet at the east entrance";
+  await field.fill(text);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(detail).toHaveAttribute("datetime", "2027-01-21");
+  const note = page.getByRole("button", { name: "Day note for Sunday 24 January" });
+  await note.hover();
+  await expect(page.getByRole("tooltip")).toHaveText(text);
+  expect(await savedPlans(page)).toEqual({ ...before, dayNotes: { ...before.dayNotes, [date]: text } });
+  await day.click({ button: "right" });
+  await expect(field).toHaveValue(text);
+  await field.press("Escape");
+  await page.locator('[data-schedule-mode="month"]').click();
+  await monthDay(page, date).locator("[data-open-schedule-day-note]").click();
+  await expect(field).toHaveValue(text);
+});
+
+test("Week opens a note from an activity or keyboard and cancels without creating it", async ({ page }) => {
+  await boot(page, 320, "dark");
+  await showWeek(page);
+  const before = await savedPlans(page);
+  const day = weekDay(page, "2027-01-12");
+  const dialog = page.getByRole("dialog", { name: "Day note" });
+  const field = dialog.getByRole("textbox");
+  await day.getByText("Lift", { exact: true }).click({ button: "right" });
+  await expect(field).toBeFocused();
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await field.fill("Unsaved draft");
+  await field.press("Escape");
+  await expect(day).toBeFocused();
+  await day.press("Shift+F10");
+  await expect(field).toHaveValue("");
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(weekDay(page, training)).toHaveAttribute("aria-pressed", "true");
+  expect(await savedPlans(page)).toEqual(before);
+});
+
 test("Week edits the same day note as Month without changing the selected day, activities or plan", async ({ page }) => {
   await boot(page);
   const before = await savedPlans(page);

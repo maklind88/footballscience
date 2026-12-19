@@ -1,6 +1,7 @@
 import { escapeHtml as defaultEscapeHtml } from "../../core/runtime-ui-helpers.mjs";
 import { formatHomeDate, splitHomeFixture } from "./home-season-dates.mjs";
 import { homeIcon } from "./home-icons.mjs";
+import { isHomeClub, renderClubMark } from "./home-club-marks.mjs";
 import { resolveGameplanPresentationLineup } from "../gameplan/gameplan-presentation-adapter.mjs";
 
 function cleanText(value = "") {
@@ -142,7 +143,24 @@ function renderSelectionButton({
   `;
 }
 
-function renderHistoryItem(item = {}, escapeHtml = String) {
+function fixtureTeams(title, opponent, club) {
+  const names = title.split(/\s+(?:[-–—]|vs?\.?)\s+/i);
+  if (names.length === 2) return names;
+  return club.clubName && opponent ? [club.clubName, opponent] : [];
+}
+
+function renderFixtureMark(event, club, escapeHtml) {
+  const { title } = splitHomeFixture(cleanText(event.title || event.opponent));
+  const teams = fixtureTeams(title, event.opponent, club);
+  let opponent = title;
+  if (teams.length) {
+    const [home, away] = teams;
+    opponent = isHomeClub(home, club) ? away : isHomeClub(away, club) ? home : "";
+  }
+  return renderClubMark(opponent, club, escapeHtml, { lazy: true });
+}
+
+function renderHistoryItem(item, club, escapeHtml) {
   const actions = [];
   if (item.hasMatchSquad) {
     actions.push(
@@ -171,6 +189,7 @@ function renderHistoryItem(item = {}, escapeHtml = String) {
   return `
     <section class="dashboard-match-history-item" aria-label="${escapeHtml(item.title || "Previous match")}">
       <header>
+        ${renderFixtureMark(item, club, escapeHtml)}
         <strong>${escapeHtml(item.title || "Previous match")}</strong>
         <span>${escapeHtml(item.meta || item.dateLabel || "")}</span>
       </header>
@@ -183,12 +202,13 @@ function renderHistoryItem(item = {}, escapeHtml = String) {
   `;
 }
 
-function renderFixtures(lineup, homeDate, canAccessSchedule, escapeHtml) {
+function renderFixtures(lineup, homeDate, canAccessSchedule, club, escapeHtml) {
   const history = Array.isArray(lineup.history) ? lineup.history : [];
   const fixtures = canAccessSchedule && Array.isArray(lineup.fixtures) ? lineup.fixtures : [];
   const upcoming = fixtures.map((event) => `
     <button type="button" class="dashboard-match-fixture" data-home-match-day="${escapeHtml(event.date)}"
       aria-pressed="${event.date === homeDate}">
+      ${renderFixtureMark(event, club, escapeHtml)}
       <span>${escapeHtml(event.title || event.opponent || "Match")}</span>
       <small>${escapeHtml([formatHomeDate(event.date), event.time].filter(Boolean).join(" · "))}</small>
       ${homeIcon("right")}
@@ -201,7 +221,7 @@ function renderFixtures(lineup, homeDate, canAccessSchedule, escapeHtml) {
         ${upcoming ? `<h3>Upcoming matches</h3>${upcoming}` : ""}
         <h3>Previous matches</h3>
         ${history.length
-          ? history.map((item) => renderHistoryItem(item, escapeHtml)).join("")
+          ? history.map((item) => renderHistoryItem(item, club, escapeHtml)).join("")
           : '<p role="note">Saved squads and lineups will appear here after matchday.</p>'}
       </div>
     </details>
@@ -209,15 +229,9 @@ function renderFixtures(lineup, homeDate, canAccessSchedule, escapeHtml) {
 }
 
 function renderTeam(name, club, escapeHtml) {
-  const isClub = [club.clubName, club.initials].some((value) => cleanText(value).toLowerCase() === name.toLowerCase());
-  const initials = name.includes(" ") ? name.split(" ").map((word) => word[0]).join("") : name;
-  const badge = escapeHtml(initials.slice(0, 3).toUpperCase());
-  const logo = isClub && club.logoUrl
-    ? `<img src="${escapeHtml(club.logoUrl)}" alt="" onerror="this.hidden=true">`
-    : "";
   return `
     <span class="dashboard-match-team">
-      <span class="dashboard-match-mark" aria-hidden="true">${logo}<span>${badge}</span></span>
+      ${renderClubMark(name, club, escapeHtml)}
       <strong>${escapeHtml(name)}</strong>
     </span>
   `;
@@ -226,8 +240,7 @@ function renderTeam(name, club, escapeHtml) {
 function renderFixtureBanner(lineup, club, action, escapeHtml) {
   const { title: fixture, time: scheduledTime, label } = splitHomeFixture(cleanText(lineup.title), lineup.kickOff);
   const kickOff = label || scheduledTime || "TBD";
-  const names = fixture.split(/\s+(?:[-–—]|vs?\.?)\s+/i);
-  const teams = names.length === 2 ? names : club.clubName && lineup.opponent ? [club.clubName, lineup.opponent] : [];
+  const teams = fixtureTeams(fixture, lineup.opponent, club);
   const date = formatHomeDate(lineup.dateValue) || label;
   const time = `
     <span class="dashboard-match-time">
@@ -242,7 +255,7 @@ function renderFixtureBanner(lineup, club, action, escapeHtml) {
     // A standalone title can be a tournament or an opponent. Don't invent a second club.
     banner = `${renderTeam(club.initials, club, escapeHtml)}${time}
       <span class="dashboard-match-title">
-        <span class="dashboard-match-mark">${homeIcon("flag")}</span>
+        ${renderClubMark(fixture, club, escapeHtml)}
         <strong>${escapeHtml(fixture)}</strong>
       </span>`;
   }
@@ -290,6 +303,7 @@ function renderEmptyMatch(context) {
 
 export function renderHomeUpcomingLineupCard(context = {}, escapeHtml = defaultEscapeHtml) {
   const lineup = context.upcomingLineup || selectHomeUpcomingLineup();
+  const club = context.homeClub || {};
   const matchMeta = cleanText(lineup.meta || lineup.dateValue);
   const homeDate = context.homeDate || context.todayValue;
   const isMatchDay = lineup.hasMatch && Boolean(homeDate) && lineup.dateValue === homeDate;
@@ -307,10 +321,10 @@ export function renderHomeUpcomingLineupCard(context = {}, escapeHtml = defaultE
               : ""
           }</h2>
         </div>
-        ${renderFixtures(lineup, homeDate, context.canAccessSchedule, escapeHtml)}
+        ${renderFixtures(lineup, homeDate, context.canAccessSchedule, club, escapeHtml)}
       </header>
       ${lineup.hasMatch ? `
-        ${renderFixtureBanner(lineup, context.homeClub || {}, action, escapeHtml)}
+        ${renderFixtureBanner(lineup, club, action, escapeHtml)}
         ${renderMatchActions(lineup, escapeHtml)}
         ${action ? `<button type="button" class="dashboard-match-link" ${action}>
           ${homeIcon("flag")} ${isMatchDay ? "View match day schedule" : "Go to match day"} ${homeIcon("arrow")}

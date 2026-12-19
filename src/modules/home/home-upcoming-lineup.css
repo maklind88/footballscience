@@ -126,31 +126,38 @@ body.is-dark-mode .dashboard-upcoming-lineup-card {
 .dashboard-match-mark,
 .dashboard-match-mark > * {
   display: grid;
-  width: 2.75rem;
-  height: 3rem;
+  width: var(--mark-width, 2.75rem);
+  height: var(--mark-height, 3rem);
   place-items: center;
   object-fit: contain;
 }
 
-.dashboard-match-mark span {
-  background: #365d93;
-  font-size: .75rem;
-  font-weight: 740;
-  letter-spacing: .03em;
-  clip-path: polygon(5% 5%,95% 5%,95% 58%,81% 80%,50% 100%,19% 80%,5% 58%);
+.dashboard-match-banner .dashboard-match-mark img {
+  filter: drop-shadow(0 1px 2px #06142966);
 }
 
-.dashboard-match-team:last-child .dashboard-match-mark span {
-  background: #8356a2;
+.dashboard-match-shield {
+  position: relative;
+  isolation: isolate;
+  clip-path: polygon(50% 0, 96% 12%, 96% 49%, 91% 66%, 78% 82%, 50% 100%, 22% 82%, 9% 66%, 4% 49%, 4% 12%);
+  background: linear-gradient(145deg, #fff1ba, #d1a85f 60%, #ffedb4);
+  color: #fff;
+  font-size: .78rem;
+  font-weight: 720;
+  letter-spacing: .025em;
 }
 
-.dashboard-match-title .dashboard-match-mark svg {
-  width: 2rem;
-  height: 2rem;
-  color: #bed6fa;
+.dashboard-match-shield::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  clip-path: inherit;
+  background: linear-gradient(135deg, #345584 40%, #294976 40% 60%, #1d355a 60%);
 }
 
-.dashboard-match-mark img:not([hidden]) + span {
+.dashboard-match-mark img[hidden],
+.dashboard-match-mark img:not([hidden]) + .dashboard-match-shield {
   display: none;
 }
 
@@ -290,9 +297,9 @@ body.is-dark-mode .dashboard-upcoming-lineup-card {
 .dashboard-match-history-menu .dashboard-match-fixture,
 .dashboard-match-history-item header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: 1.75rem minmax(0, 1fr) auto;
   align-items: center;
-  gap: .25rem;
+  gap: .25rem .55rem;
   width: 100%;
   padding: .5rem;
   font-size: .79rem;
@@ -304,8 +311,21 @@ body.is-dark-mode .dashboard-upcoming-lineup-card {
   border-radius: .5rem;
 }
 
-.dashboard-match-fixture svg {
-  grid-column: 2;
+.dashboard-match-history-menu .dashboard-match-mark {
+  --mark-width: 1.75rem;
+  --mark-height: 1.875rem;
+}
+
+.dashboard-match-history-menu .dashboard-match-shield {
+  font-size: .55rem;
+}
+
+.dashboard-match-fixture .dashboard-match-mark {
+  grid-area: 1 / 1 / 3 / 2;
+}
+
+.dashboard-match-fixture > svg {
+  grid-column: 3;
   grid-row: 1 / 3;
 }
 

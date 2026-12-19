@@ -600,6 +600,36 @@ test("Home aligns single-title fixtures and shows only the published club slots 
   }
 });
 
+test("Home shows opponent crests in Fixtures and falls back to a shield if a crest fails", async ({ page, baseURL }, info) => {
+  const events = ["Louisville", "Orlando - NCC", "NCC - Carolina Ascent", "Playoff"].map((title, i) => ({
+    id: "match-" + i, date: "2026-12-" + (12 + i), type: "match", title,
+  }));
+  await openHome(page, baseURL, { schedule: JSON.stringify({ ...JSON.parse(defaultSchedule), events }) });
+  const banner = page.locator(".dashboard-match-banner");
+  const opponent = banner.locator(".dashboard-match-title");
+  const logo = opponent.locator("img");
+  await expect(logo).toHaveAttribute("src", /racing-louisville\.svg$/);
+  await expect.poll(() => logo.evaluate((el) => el.naturalWidth)).toBeGreaterThan(0);
+  await expect(opponent.locator(".dashboard-match-shield")).toBeHidden();
+  await banner.screenshot({ path: info.outputPath("louisville.png") });
+
+  await logo.evaluate((img) => { img.src = "data:image/png,broken"; });
+  await expect(logo).toBeHidden();
+  await expect(opponent.locator(".dashboard-match-shield")).toBeVisible();
+  await expect(opponent.locator(".dashboard-match-shield")).toHaveText("LOU");
+  await banner.screenshot({ path: info.outputPath("shield.png") });
+
+  await page.locator(".dashboard-match-history summary").click();
+  const fixtures = page.locator(".dashboard-match-fixture");
+  await expect(fixtures).toHaveCount(4);
+  await expect(fixtures.last().locator(".dashboard-match-shield")).toHaveText("✦");
+  await expect.poll(() => fixtures.locator("img").evaluateAll((images) => images.filter((img) => img.naturalWidth).length)).toBe(3);
+  await page.locator(".dashboard-match-history-menu").screenshot({ path: info.outputPath("fixtures.png") });
+  await fixtures.nth(1).click();
+  await expect(banner.locator("strong")).toHaveText(["Orlando", "TBD", "NCC"]);
+  await expect(banner.locator(".dashboard-match-team").first().locator("img")).toHaveAttribute("src", /orlando-pride\.svg$/);
+});
+
 test("Home keeps empty agenda days clear while the overview opens the planned training date", async ({ page, baseURL }, info) => {
   const schedule = JSON.parse(defaultSchedule);
   schedule.events = [

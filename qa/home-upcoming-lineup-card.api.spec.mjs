@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { existsSync } from "node:fs";
 import { homeIcon } from "../src/modules/home/home-icons.mjs";
 import {
   renderHomeUpcomingLineupCard,
@@ -229,6 +230,45 @@ test("Home keeps away fixtures in order and preserves imported time zones unless
   expect(single.indexOf("<strong>NCC</strong>")).toBeGreaterThan(0);
   expect(single.indexOf("<strong>NCC</strong>")).toBeLessThan(single.indexOf("<strong>TBD</strong>"));
   expect(single.indexOf("<strong>TBD</strong>")).toBeLessThan(single.indexOf("<strong>Orlando</strong>"));
+});
+
+test("Home resolves Courage schedule names, full names and past opponents to local crests", () => {
+  const homeClub = { clubName: "North Carolina Courage", initials: "NCC", logoUrl: "/club.svg" };
+  const matches = [
+    ["Orlando", "orlando-pride.svg"], ["Louisville", "racing-louisville.svg"],
+    ["Carolina Ascent", "carolina-ascent.png"], ["Boston", "boston-legacy.svg"],
+    ["NCC - Denver", "denver-summit.svg"], ["Gotham - NCC", "gotham.svg"],
+    ["Houston - NCC", "houston-dash.svg"], ["NCC - San Diego", "san-diego-wave.svg"],
+    ["Seattle - NCC", "seattle-reign.svg"], ["NCC - Utah", "utah-royals.svg"],
+    ["NCC - Portland", "portland-thorns.svg"], ["Kansas City - NCC", "kansas-city-current.svg"],
+    ["Washington - NCC", "washington-spirit.svg"], ["NCC - Bay FC", "bay-fc.svg"],
+    ["NCC - Angel City", "angel-city.svg"], ["Chicago - NCC", "chicago-stars.svg"],
+    ["Rosenborg - NCC", "rosenborg.png"], ["Brann - NCC", "brann.png"],
+    ["Racing Louisville FC vs NC Courage (7PM ET)", "racing-louisville.svg"],
+    ["NCC - Orlanda (8PM ET)", "orlando-pride.svg"], ["NCC - Gotham (PM ET)", "gotham.svg"],
+  ];
+  for (const [title, file] of matches) {
+    const match = { title, date: "2027-01-16", type: "match" };
+    const upcomingLineup = selectHomeUpcomingLineup({ nextMatch: match, fixtures: [match], history: [match] });
+    const html = renderHomeUpcomingLineupCard({ homeClub, upcomingLineup, canAccessSchedule: true });
+    const path = "assets/team-logos/opponents/" + file;
+    expect(existsSync(new URL("../" + path, import.meta.url)), file).toBe(true);
+    expect(html.split('src="' + path + '"').length - 1, title).toBe(3);
+    expect(html.match(/src="\/club.svg"/g), title).toHaveLength(1);
+  }
+});
+
+test("Home uses shields for unverified teams and neutral marks for undecided fixtures", () => {
+  const club = { clubName: "North Carolina Courage", initials: "NCC", logoUrl: "/club.svg" };
+  const render = (title, homeClub = club) => renderHomeUpcomingLineupCard({
+    homeClub, upcomingLineup: selectHomeUpcomingLineup({ nextMatch: { title, date: "2027-01-16" } }),
+  });
+  expect(render("NCC - Boys Academy")).toContain('class="dashboard-match-shield">BA</b>');
+  expect(render("Playoff")).toContain('class="dashboard-match-shield">✦</b>');
+  expect(render("Playoff")).not.toContain("team-logos/opponents");
+  expect(render("Louisville United")).not.toContain("racing-louisville.svg");
+  expect(render("Louisville", { ...club, clubName: "Another Club", initials: "AC" })).not.toContain("racing-louisville.svg");
+  expect(render("NCC - ../../Boston")).not.toContain("team-logos/opponents");
 });
 
 test("Home escapes untrusted fixture text in the banner, fixture list and accessible labels", () => {

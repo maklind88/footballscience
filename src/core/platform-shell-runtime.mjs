@@ -48,11 +48,36 @@ export function createPlatformShellRuntime(deps = {}) {
     }, 220);
   }
 
+  let waitingForInteraction = false;
   function queueCriticalWorkspacePreloads() {
-    queuePlatformIdleTask(() => {
-      queueWorkspaceModulePreload("scouting");
-    }, 600);
-    win.setTimeout(() => queuePlatformIdleTask(() => queueWorkspaceModulePreload("transfer-room"), 600), 1200);
+    if (waitingForInteraction || win.navigator?.connection?.saveData) return;
+    waitingForInteraction = true;
+    // Idle callbacks can fire while the selected view is still loading over
+    // the network. Wait for use of a control in the rendered view first.
+    const events = ["pointerdown", "keydown"];
+    const options = { capture: true, passive: true };
+    function onInteraction(event) {
+      const control = event.target?.closest?.("button, input, select, textarea, a, [role=button], [tabindex]");
+      const view = control?.closest(".workspace-view.is-active");
+      if (!view) return;
+      const active = documentRef.body.dataset.activeWorkspace;
+      const ready = () => !documentRef.hidden && active && documentRef.body.dataset.activeWorkspace === active &&
+        documentRef.body.classList.contains("is-authenticated") && !documentRef.body.classList.contains("is-booting") &&
+        view.isConnected && view.classList.contains("is-active") &&
+        !view.querySelector(".idp-loading-panel, .idp-notice.is-loading, .scouting-load-panel, .transfer-room-load-panel");
+      if (!ready()) return;
+      for (const type of events) documentRef.removeEventListener(type, onInteraction, options);
+      waitingForInteraction = false;
+      const schedule = id => {
+        if (id === view.dataset.workspaceView) return;
+        queuePlatformIdleTask(() => {
+          if (ready()) queueWorkspaceModulePreload(id);
+        }, 600);
+      };
+      schedule("scouting");
+      win.setTimeout(() => schedule("transfer-room"), 1200);
+    }
+    for (const type of events) documentRef.addEventListener(type, onInteraction, options);
   }
 
   function getPlatformColorSchemeMediaQuery() {

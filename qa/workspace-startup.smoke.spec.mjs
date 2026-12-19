@@ -56,3 +56,46 @@ test("direct Home takes precedence over the last workspace and never hints IDP",
   await measureWorkspaceStartup(page, baseURL, "home");
   await expect(page.locator('link[rel=modulepreload][href*="/idp/index.mjs"]')).toHaveCount(0);
 });
+
+for (const preview of [true, false]) {
+  test(`a slow IDP start precedes optional background work (preview access ${preview})`, async ({ page }) => {
+    const fixture = await installSetPiecesCentralFixture(page);
+    if (preview) {
+      await page.route("**/api/admin-users**", route =>
+        new URL(route.request().url()).searchParams.get("me") === "1"
+          ? route.fulfill({ json: { ok: true, user: fixture.actor, canPreviewWorkspaces: true } })
+          : route.fallback());
+    }
+    const requests = [];
+    page.on("request", request => {
+      const { pathname } = new URL(request.url());
+      if (["/scouting-workspace.js", "/transfer-room.js"].includes(pathname)) requests.push(pathname);
+    });
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    await page.route("**/src/modules/idp/index.mjs*", async route => {
+      await gate;
+      await route.continue();
+    });
+    await page.route("**/api/idp?*", route => route.fulfill({ json: { players: [], sync: { revision: 1 } } }));
+    try {
+      await page.goto("/?workspace=idp", { waitUntil: "domcontentloaded" });
+      await expect(page.locator("#idpWorkspace .idp-loading-panel")).toBeVisible();
+      // Let both legacy idle timers expire while the module is still pending.
+      await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 1500)));
+      expect(requests).toEqual([]);
+    } finally {
+      release();
+    }
+    await expect(page.locator("[data-idp-player], .idp-empty-row").first()).toBeVisible();
+    await expect(page.locator(".idp-notice.is-loading, .idp-notice.is-warning")).toHaveCount(0);
+    expect(requests).toEqual([]);
+    await page.locator("[data-idp-search]").click();
+    if (preview) {
+      await expect.poll(() => requests).toEqual(["/scouting-workspace.js", "/transfer-room.js"]);
+    } else {
+      await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 2100)));
+      expect(requests).toEqual([]);
+    }
+  });
+}

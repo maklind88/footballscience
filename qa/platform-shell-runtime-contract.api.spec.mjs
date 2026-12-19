@@ -53,7 +53,8 @@ function createRuntimeHarness(options = {}) {
       return query === "(prefers-color-scheme: dark)" ? mediaQuery : null;
     },
     requestIdleCallback(callback) {
-      callback();
+      if (options.idle) options.idle.push(callback);
+      else callback();
     },
     setTimeout(callback, delay) {
       timeouts.push(delay);
@@ -66,8 +67,16 @@ function createRuntimeHarness(options = {}) {
     },
     clearInterval() {},
   };
+  const view = {
+    dataset: { workspaceView: "home" }, isConnected: true,
+    classList: { contains: name => name === "is-active" }, querySelector: () => null,
+  };
+  const doc = Object.assign(new EventTarget(), {
+    body, documentElement: { dataset: { platformThemePolicy: options.policy } },
+    closest: () => ({ closest: () => view }),
+  });
   const runtime = createPlatformShellRuntime({
-    documentRef: { body, documentElement: { dataset: { platformThemePolicy: options.policy } } },
+    documentRef: doc,
     getUi: () => ui,
     platformModuleLoader: {
       loadStylesheet(key, href, attrs) {
@@ -80,7 +89,7 @@ function createRuntimeHarness(options = {}) {
     },
     win,
   });
-  return { body, intervals, hidden, mediaListeners, preloads, runtime, storage, stylesheets, timeouts, ui };
+  return { doc, view, body, intervals, hidden, mediaListeners, preloads, runtime, storage, stylesheets, timeouts, ui };
 }
 
 test("platform shell runtime owns theme and preload wiring outside app.js", () => {
@@ -126,9 +135,39 @@ test("platform shell runtime preserves theme modes and scheduled work", async ()
     { key: "dashboard-chat-experience", href: "dashboard-chat-experience.css", attrs: { id: "dashboardChatExperienceStylesheet" } },
   ]);
 
+  harness.body.dataset.activeWorkspace = "home";
+  harness.body.classList.toggle("is-authenticated", true);
   harness.runtime.queueCriticalWorkspacePreloads();
+  expect(harness.preloads).toEqual([]);
+  harness.doc.dispatchEvent(new Event("keydown"));
   expect(harness.preloads).toEqual(["scouting", "transfer-room"]);
   expect(harness.timeouts).toContain(1200);
+});
+
+test("background downloads wait for the active view and stop after navigation or sign-out", () => {
+  for (const stop of ["navigate", "logout", "hide", "neither"]) {
+    const idle = [];
+    const { doc, body, preloads, runtime, view } = createRuntimeHarness({ idle });
+    body.dataset.activeWorkspace = "idp";
+    body.classList.toggle("is-authenticated", true);
+    body.classList.toggle("is-booting", true);
+    runtime.queueCriticalWorkspacePreloads();
+    runtime.queueCriticalWorkspacePreloads();
+    doc.dispatchEvent(new Event("pointerdown"));
+    body.classList.toggle("is-booting", false);
+    view.querySelector = () => ({});
+    doc.dispatchEvent(new Event("keydown"));
+    expect(idle).toHaveLength(0);
+    view.querySelector = () => null;
+    doc.dispatchEvent(new Event("keydown"));
+    doc.dispatchEvent(new Event("pointerdown"));
+    expect(idle).toHaveLength(2);
+    if (stop === "navigate") body.dataset.activeWorkspace = "home";
+    if (stop === "logout") body.classList.toggle("is-authenticated", false);
+    if (stop === "hide") doc.hidden = true;
+    for (const callback of idle) callback();
+    expect(preloads).toEqual(stop === "neither" ? ["scouting", "transfer-room"] : []);
+  }
 });
 
 test("platform shell light-only ignores stored and requested dark modes without background work", () => {

@@ -77,6 +77,7 @@ function renderOutcomeBars(metrics = {}) {
     { label: "Positive", count: metrics.outcomes?.Positive || 0, className: "is-positive" },
     { label: "Development", count: metrics.outcomes?.Development || 0, className: "is-development" },
     { label: "Neutral", count: metrics.outcomes?.Neutral || 0, className: "is-neutral" },
+    ...(metrics.outcomes?.Mixed ? [{ label: "Mixed", count: metrics.outcomes.Mixed, className: "is-neutral" }] : []),
   ];
   const maximum = Math.max(1, ...outcomes.map((entry) => entry.count));
   return outcomes.map((entry) => `
@@ -92,12 +93,12 @@ function renderDrilldown(drilldown = {}) {
   return `
     <section class="video-analysis-intelligence-drilldown" aria-label="Matrix drilldown">
       <header>
-        <div><p class="video-analysis-kicker">Drilldown</p><strong>${escapeHtml(drilldown.title)}</strong></div>
+        <div><p class="video-analysis-kicker">${drilldown.matchCount} ${drilldown.matchCount === 1 ? "source" : "sources"}</p><strong>${escapeHtml(drilldown.title)}</strong></div>
         <div>
-          <span><strong>${drilldown.clipCount}</strong><small>Clips</small></span>
-          <span><strong>${escapeHtml(formatVideoTime(drilldown.durationMs))}</strong><small>Duration</small></span>
+          <span><strong>${drilldown.situationCount}</strong><small>Situations</small></span>
+          <span><strong>${drilldown.tagCount}</strong><small>Tags</small></span>
+          <span><strong>${escapeHtml(formatVideoTime(drilldown.durationMs))}</strong><small>Video time</small></span>
           <span><strong>${Math.round(drilldown.positiveRate * 100)}%</strong><small>Positive</small></span>
-          <span><strong>${drilldown.matchCount}</strong><small>Sources</small></span>
         </div>
       </header>
       <div class="video-analysis-intelligence-bars">${renderOutcomeBars(drilldown)}</div>
@@ -128,9 +129,10 @@ function renderComparison(comparison = null) {
       </header>
       <div class="video-analysis-intelligence-compare-table">
         <div class="video-analysis-intelligence-compare-row is-head"><span>Metric</span><strong>A</strong><strong>B</strong><em>Delta B-A</em></div>
-        ${comparisonMetric("Clips", String(comparison.a.clipCount), String(comparison.b.clipCount), signed(comparison.deltas.clipCount))}
+        ${comparisonMetric("Situations", String(comparison.a.situationCount), String(comparison.b.situationCount), signed(comparison.deltas.situationCount))}
+        ${comparisonMetric("Tags", String(comparison.a.tagCount), String(comparison.b.tagCount), signed(comparison.deltas.clipCount))}
         ${comparisonMetric("Sources", String(comparison.a.matchCount), String(comparison.b.matchCount), signed(comparison.deltas.matchCount))}
-        ${comparisonMetric("Duration", formatVideoTime(comparison.a.durationMs), formatVideoTime(comparison.b.durationMs), signed(comparison.deltas.durationMs / 1000, "s"))}
+        ${comparisonMetric("Video time", formatVideoTime(comparison.a.durationMs), formatVideoTime(comparison.b.durationMs), signed(comparison.deltas.durationMs / 1000, "s"))}
         ${comparisonMetric("Positive", `${Math.round(comparison.a.positiveRate * 100)}%`, `${Math.round(comparison.b.positiveRate * 100)}%`, signed(comparison.deltas.positiveRate * 100, " pp"))}
       </div>
     </section>
@@ -158,6 +160,7 @@ export function renderClipIntelligenceAdvanced(state) {
       ${renderClipIntelligenceSearchContext(intelligence, loading, { quick: false })}
       ${loading ? `<p class="video-analysis-intelligence-status" role="status">Loading analysis...</p>` : ""}
       ${intelligence.error ? `<p class="video-analysis-intelligence-error" role="status">${escapeHtml(intelligence.error)}</p>` : ""}
+      ${intelligence.corpusTruncated ? '<p class="video-analysis-intelligence-status" role="status">Partial results: loaded tags only.</p>' : ""}
       <div class="video-analysis-intelligence-advanced">
       <div class="video-analysis-intelligence-advanced__tools">
         ${renderClipSavedSearches(state.savedSearches || [], { analysis: true, canSave: Boolean(intelligence.queryText?.trim()) && !loading })}

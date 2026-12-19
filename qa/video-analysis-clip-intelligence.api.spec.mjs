@@ -84,9 +84,10 @@ test("advanced matrix supports metrics, drilldown and latest-match filters", asy
     columnAxis: "outcome",
     metric: "count",
     selectedRow: "Build Up",
-    selectedColumn: "Development",
+    selectedColumn: "Mixed",
   });
-  expect(drilldown).toMatchObject({ clipCount: 1, positiveRate: 0, matchCount: 1 });
+  expect(drilldown).toMatchObject({ clipCount: 2, situationCount: 1, positiveRate: 0, matchCount: 1 });
+  expect(drilldown.clipIds).toEqual(["clip-3", "clip-4"]);
 });
 
 test("cohort comparison and analysis report preserve compact evidence", async () => {
@@ -131,10 +132,18 @@ test("analysis facts endpoint is tenant-scoped and paginated fail-closed", async
   process.env.SUPABASE_URL = "https://analysis-test.supabase.co";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-test";
   const requests = [];
+  const ids = Array.from({ length: 3 }, () => crypto.randomUUID());
   try {
     global.fetch = async (url) => {
       requests.push(String(url));
-      return Response.json([clip({ id: "fact-1" }), clip({ id: "fact-2" }), clip({ id: "fact-3" })]);
+      if (String(url).includes("video_clip_instances?")) {
+        return Response.json([
+          { id: ids[0], created_by: "analyst-1", metadata: { momentKey: "key", visibility: "private", localPath: "secret",
+            trainingExercise: { id: "1", pitch: "A", name: "private name" } } },
+          { id: ids[1], created_by: "someone-else", metadata: { visibility: "private" } },
+        ]);
+      }
+      return Response.json(ids.map(id => clip({ id })));
     };
     const result = await database.listAnalysisFacts({ limit: 2 }, {
       id: "analyst-1",
@@ -142,8 +151,14 @@ test("analysis facts endpoint is tenant-scoped and paginated fail-closed", async
       teamId: "team-1",
       role: "analyst",
     });
-    expect(result.payload).toMatchObject({ pageSize: 2, hasMore: true, nextOffset: 2 });
-    expect(requests).toHaveLength(1);
+    expect(result.payload).toMatchObject({ pageSize: 1, hasMore: true, nextOffset: 2,
+      facts: [{ id: ids[0], metadata: { momentKey: "key", trainingExercise: { id: "1", pitch: "A" } } }] });
+    expect(JSON.stringify(result.payload)).not.toMatch(/secret|private name|someone-else/);
+    expect(requests).toHaveLength(2);
+    expect(requests[1]).toContain("/video_clip_instances?");
+    expect(requests[1]).toContain("organization_id=eq.club-1");
+    expect(requests[1]).toContain("team_id=eq.team-1");
+    expect(requests[1]).not.toContain(ids[2]);
     expect(requests[0]).toContain("/video_clip_analysis_facts?");
     expect(requests[0]).toContain("organization_id=eq.club-1");
     expect(requests[0]).toContain("team_id=eq.team-1");

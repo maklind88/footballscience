@@ -27,10 +27,11 @@ function renderComparison(report = {}) {
   return `
     <section class="video-analysis-report-comparison">
       <header><strong>${escapeHtml(comparison.a.label || "Cohort A")}</strong><strong>${escapeHtml(comparison.b.label || "Cohort B")}</strong></header>
-      <div><span>Clips</span><strong>${comparison.a.clipCount}</strong><strong>${comparison.b.clipCount}</strong></div>
+      ${comparison.a.situationCount == null ? "" : `<div><span>Situations</span><strong>${Number(comparison.a.situationCount)}</strong><strong>${Number(comparison.b.situationCount)}</strong></div>`}
+      <div><span>${comparison.a.situationCount == null ? "Clips" : "Tags"}</span><strong>${comparison.a.clipCount}</strong><strong>${comparison.b.clipCount}</strong></div>
       <div><span>Sources</span><strong>${comparison.a.matchCount}</strong><strong>${comparison.b.matchCount}</strong></div>
       <div><span>Positive</span><strong>${Math.round(comparison.a.positiveRate * 100)}%</strong><strong>${Math.round(comparison.b.positiveRate * 100)}%</strong></div>
-      <div><span>Average clip</span><strong>${escapeHtml(formatVideoTime(comparison.a.averageDurationMs))}</strong><strong>${escapeHtml(formatVideoTime(comparison.b.averageDurationMs))}</strong></div>
+      <div><span>${comparison.a.situationCount == null ? "Average clip" : "Avg. situation"}</span><strong>${escapeHtml(formatVideoTime(comparison.a.averageDurationMs))}</strong><strong>${escapeHtml(formatVideoTime(comparison.b.averageDurationMs))}</strong></div>
     </section>
   `;
 }
@@ -39,6 +40,7 @@ export function renderAnalysisReportSummary(presentation = {}) {
   const report = reportOf(presentation);
   if (!report) return "";
   const summary = report.summary || {};
+  const legacy = summary.situationCount == null;
   const principles = summary.distributions?.principles || [];
   const subPhases = summary.distributions?.subPhases || [];
   return `
@@ -52,12 +54,14 @@ export function renderAnalysisReportSummary(presentation = {}) {
         <button type="button" data-video-analysis-report-print>Print / PDF</button>
       </header>
       <div class="video-analysis-report-kpis">
-        ${renderKpi("Clips", String(summary.clipCount || 0))}
-        ${renderKpi("Sources", String(summary.matchCount || 0))}
-        ${renderKpi("Duration", formatVideoTime(summary.durationMs || 0))}
+        ${legacy ? renderKpi("Clips", String(summary.clipCount || 0)) : renderKpi("Situations", String(summary.situationCount))}
+        ${legacy ? renderKpi("Sources", String(summary.matchCount || 0)) : renderKpi("Tags", String(summary.tagCount))}
+        ${renderKpi(legacy ? "Duration" : "Video time", formatVideoTime(summary.durationMs || 0))}
         ${renderKpi("Positive", `${Math.round(Number(summary.positiveRate || 0) * 100)}%`)}
         ${renderKpi("Development", `${Math.round(Number(summary.developmentRate || 0) * 100)}%`)}
       </div>
+      ${summary.outcomes?.Mixed ? `<p>Mixed: ${Number(summary.outcomes.Mixed)}</p>` : ""}
+      ${report.source?.truncated ? "<p>Partial results: loaded tags only.</p>" : ""}
       ${report.interpretation?.length ? `
         <div class="video-analysis-report-query">
           ${report.interpretation.map((chip) => `<span><small>${escapeHtml(chip.type || "Filter")}</small>${escapeHtml(chip.label || "")}</span>`).join("")}

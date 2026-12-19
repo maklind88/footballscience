@@ -5,6 +5,7 @@ const {
   normalizeUuid,
   selectRows,
 } = require("./video-analysis-database-core.js");
+const { canActorViewClip } = require("./video-analysis-clip-sharing.js");
 
 const VIDEO_ANALYSIS_SCHEMA = "footballscience-video-analysis-v2";
 const DEFAULT_FACT_LIMIT = 500;
@@ -49,6 +50,37 @@ function buildFactParams(query = {}, scope = {}) {
   return { limit, offset, params };
 }
 
+// The read model lacks moment keys and visibility. Restrict the lookup to this
+// team's page, and never return the full clip metadata to the analysis client.
+async function visibleFacts(rows, scope, actor) {
+  const ids = rows.map(row => normalizeUuid(row.id)).filter(Boolean);
+  const metadataById = new Map();
+  for (let index = 0; index < ids.length; index += 150) {
+    const params = buildTeamParams(scope);
+    params.set("select", "id,created_by,metadata");
+    params.set("status", "eq.active");
+    params.set("id", `in.(${ids.slice(index, index + 150).join(",")})`);
+    const result = await selectRows("video_clip_instances", params);
+    if (!result.ok) return result;
+    for (const clip of result.payload) {
+      if (!canActorViewClip(clip, actor)) continue;
+      const metadata = clip.metadata || {};
+      const exercise = metadata.trainingExercise;
+      metadataById.set(clip.id, {
+        momentKey: normalizeText(metadata.momentKey || metadata.moment_key, 320),
+        ownerId: normalizeText(metadata.ownerId || metadata.owner_id || clip.created_by, 160),
+        clipKind: normalizeText(metadata.clipKind || metadata.clip_kind, 60),
+        observationOf: normalizeUuid(metadata.observationOf),
+        ...(exercise ? { trainingExercise: {
+          id: normalizeText(exercise.id, 160), pitch: normalizeText(exercise.pitch, 160),
+        } } : {}),
+      });
+    }
+  }
+  return { ok: true, payload: rows.filter(row => metadataById.has(row.id))
+    .map(row => ({ ...row, metadata: metadataById.get(row.id) })) };
+}
+
 async function listAnalysisFacts(query = {}, actor = {}) {
   const scope = actorScope(actor);
   const { limit, offset, params } = buildFactParams(query, scope);
@@ -56,7 +88,10 @@ async function listAnalysisFacts(query = {}, actor = {}) {
   if (!result.ok) return result;
   const rows = Array.isArray(result.payload) ? result.payload : [];
   const hasMore = rows.length > limit;
-  const facts = rows.slice(0, limit);
+  const page = rows.slice(0, limit);
+  const visible = await visibleFacts(page, scope, actor);
+  if (!visible.ok) return visible;
+  const facts = visible.payload;
   return {
     ok: true,
     payload: {
@@ -64,7 +99,7 @@ async function listAnalysisFacts(query = {}, actor = {}) {
       facts,
       pageSize: facts.length,
       offset,
-      nextOffset: hasMore ? offset + facts.length : null,
+      nextOffset: hasMore ? offset + page.length : null,
       hasMore,
     },
   };

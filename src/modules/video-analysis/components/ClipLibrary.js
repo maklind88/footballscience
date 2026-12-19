@@ -8,6 +8,7 @@ import {
   playerEntries,
 } from "../services/clipLibraryService.js";
 import { isPlayerOnlyClip } from "../services/clipInstanceService.js";
+import { clipSituations, situationStats } from "../services/clipSituations.js";
 import { clipMiniGamePrincipleLabels } from "../services/miniGamePrincipleService.js";
 import { clipMatchesActiveVideo } from "../services/clipAnalysisFactService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
@@ -113,12 +114,21 @@ function selectedClipIds(state = {}) {
     .filter(Boolean));
 }
 
-function renderOrganizer(count, clipCount, browse = {}) {
+function situationLabel({ situationCount }) {
+  return `${situationCount} ${situationCount === 1 ? "situation" : "situations"}`;
+}
+
+function tagSummary({ tagCount, durationMs }) {
+  return `${tagCount} ${tagCount === 1 ? "tag" : "tags"} · ${formatVideoTime(durationMs)} video`;
+}
+
+function renderOrganizer(count, stats, browse = {}) {
   const loading = browse.status === "loading";
   return `
     <section class="video-analysis-clip-library-organizer" aria-label="Clip organizer">
       <div class="video-analysis-clip-library-organizer__summary">
-        <strong role="status">${loading ? "Searching clips..." : `${clipCountLabel(clipCount)}${browse.hasMore || browse.truncated ? " loaded" : ""}`}</strong>
+        <strong role="status">${loading ? "Searching clips..." : `${situationLabel(stats)}${browse.hasMore || browse.truncated ? " loaded" : ""}`}</strong>
+        ${loading ? "" : `<span>${tagSummary(stats)}</span>`}
         <span${count ? ' class="has-selection"' : ""}>${count} selected</span>
       </div>
       <div>
@@ -283,7 +293,7 @@ function renderGroup(group, groupBy, state, selected) {
       ${groupBy === "none" ? "" : `<header>
         <div>
           <h3>${escapeHtml(group.label)}</h3>
-          <span>${clipCountLabel(group.clips.length)} · ${formatVideoTime(group.durationMs)}</span>
+          <span>${situationLabel(group)} · ${tagSummary(group)}</span>
         </div>
         <button
           type="button"
@@ -328,7 +338,7 @@ export function renderClipLibrary(state = {}) {
         </div>
       </section>
       ${state.intelligence?.advancedOpen === true ? renderClipIntelligenceAdvanced(state) : ""}
-      ${renderOrganizer(visibleSelected, clips.length, browse)}
+      ${renderOrganizer(visibleSelected, groupBy === "none" && groups.length ? groups[0] : situationStats(clipSituations(clips)), browse)}
       ${renderComparison(state, previewClips)}
       <section class="video-analysis-clip-library-groups">
         ${groups.length ? groups.map((group) => renderGroup(group, groupBy, state, selected)).join("") : `

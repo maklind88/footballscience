@@ -71,8 +71,7 @@ function analysisClips() {
   ];
 }
 
-async function openIntelligence(page) {
-  const clips = analysisClips();
+async function openIntelligence(page, clips = analysisClips()) {
   await page.addInitScript(({ clips, matchId, videoId }) => {
     window.__videoAnalysisSmokeClips = clips;
     window.__videoAnalysisInitialState = {
@@ -94,6 +93,26 @@ async function openIntelligence(page) {
   }, { clips, matchId, videoId });
   await page.goto("/qa/video-analysis-browser-smoke.html?workspace=1", { waitUntil: "domcontentloaded" });
 }
+
+test("Clip Library, matrix and report agree on a positive transition with two tags", async ({ page }) => {
+  const action = { ...analysisClips()[0], phase: "Offensive Transition", subPhase: "Offensive Transition",
+    metadata: { momentKey: "transition", clipKind: "subPhase" } };
+  const phase = { ...action, id: "transition-phase", outcome: "Neutral",
+    metadata: { momentKey: "transition", clipKind: "phase" } };
+  await openIntelligence(page, [action, phase]);
+  const organizer = page.getByRole("region", { name: "Clip organizer" });
+  await expect(organizer).toContainText("1 situation");
+  await expect(organizer).toContainText("2 tags · 0:00:15 video");
+  await page.getByRole("button", { name: "Advanced analysis", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Advanced analysis", exact: true });
+  await expect(panel.locator(".video-analysis-matrix-cell.has-value")).toHaveCount(1);
+  await panel.getByRole("button", { name: "Offensive Transition, Positive, 1" }).click();
+  const drilldown = panel.getByRole("region", { name: "Matrix drilldown" });
+  await expect(drilldown).toContainText("100%");
+  await panel.getByRole("button", { name: "Build analysis report" }).click();
+  const report = page.locator("[data-video-analysis-report-summary] .video-analysis-report-kpis");
+  await expect(report.locator("strong")).toHaveText(["1", "2", "0:00:15", "100%", "0%"]);
+});
 
 test("Clip Intelligence starts with search and opens actual clips without the matrix", async ({ page }, testInfo) => {
   await openIntelligence(page);

@@ -971,7 +971,8 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(firstClip.locator(".video-analysis-clip-library-card__start")).toHaveText("0:00:12");
   await expect(firstClip.locator(".video-analysis-clip-library-card__outcome")).toHaveText("Positive");
   await expect(firstClip.getByRole("button", { name: "Add to playlist" })).toBeVisible();
-  await expect(library.getByRole("region", { name: "Clip organizer" })).toContainText("2 clips");
+  await expect(library.getByRole("region", { name: "Clip organizer" })).toContainText("2 situations");
+  await expect(library.getByRole("region", { name: "Clip organizer" })).toContainText("2 tags · 0:00:30 video");
   await expect(page.locator("[data-video-analysis-clip-library-play-selected]")).toBeDisabled();
   await expect(page.locator(".video-analysis-clip-library-card").first()).toContainText("Match · Match #11 @ Angel City - May 31st · 31/05/2026");
   await expect(page.locator(".video-analysis-clip-library-group").first()).toContainText("Build Up");

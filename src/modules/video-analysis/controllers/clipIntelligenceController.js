@@ -17,7 +17,7 @@ const CORPUS_MAX_CLIPS = 20000;
 function currentClips(state = {}) {
   const intelligence = state.intelligence || {};
   return normalizeClipAnalysisFacts(intelligence.sourceScope === "team-corpus" || intelligence.corpus?.length
-    ? intelligence.corpus : state.clips || []);
+    ? intelligence.corpus : (state.allClips?.length ? state.allClips : state.clips || []));
 }
 
 function queryContext(state = {}, clips = []) {
@@ -66,7 +66,7 @@ export function createClipIntelligenceController(options = {}) {
         for (const clip of page) byId.set(clip.id, clip);
         hasMore = payload.hasMore === true;
         const nextOffset = Number(payload.nextOffset);
-        if (!page.length || !hasMore || !Number.isFinite(nextOffset) || nextOffset <= offset) break;
+        if (!hasMore || !Number.isFinite(nextOffset) || nextOffset <= offset) break;
         offset = nextOffset;
       }
       const corpus = [...byId.values()].slice(0, CORPUS_MAX_CLIPS);

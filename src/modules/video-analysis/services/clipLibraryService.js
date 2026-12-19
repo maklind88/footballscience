@@ -2,6 +2,7 @@ import { miniGamePrinciples } from "../constants/miniGamePrinciples.js";
 import { videoAnalysisOutcomes } from "../constants/outcomes.js";
 import { videoAnalysisSubPhases } from "../constants/subPhases.js";
 import { isPlayerOnlyClip } from "./clipInstanceService.js";
+import { clipSituations, situationStats } from "./clipSituations.js";
 import { clipMiniGamePrincipleLabels } from "./miniGamePrincipleService.js";
 
 export const clipLibraryGroupModes = Object.freeze([
@@ -148,7 +149,7 @@ function modeOrder(mode = "subPhase") {
 }
 
 export function buildClipLibraryGroups(clips = [], groupBy = "subPhase") {
-  if (groupBy === "none") return clips.length ? [{ label: "Clips", clips, durationMs: 0 }] : [];
+  if (groupBy === "none") return clips.length ? [{ label: "Clips", clips, ...situationStats(clipSituations(clips)) }] : [];
   const groups = new Map();
   for (const clip of clips) {
     for (const value of clipLibraryGroupValues(clip, groupBy)) {
@@ -162,7 +163,7 @@ export function buildClipLibraryGroups(clips = [], groupBy = "subPhase") {
     .map(([label, groupClips]) => ({
       label,
       clips: groupClips.slice().sort((a, b) => clipStartMs(a) - clipStartMs(b)),
-      durationMs: groupClips.reduce((total, clip) => total + clipDurationMs(clip), 0),
+      ...situationStats(clipSituations(groupClips)),
     }))
     .sort((a, b) => {
       const aOrder = order.has(a.label) ? order.get(a.label) : Number.MAX_SAFE_INTEGER;
@@ -189,7 +190,7 @@ export function buildClipLibraryClipOrder(clips = [], groupBy = "subPhase") {
 export function buildClipLibraryStats(clips = []) {
   return {
     clips: clips.length,
-    durationMs: clips.reduce((total, clip) => total + clipDurationMs(clip), 0),
+    ...situationStats(clipSituations(clips)),
     subPhases: uniqueClipValues(clips.map((clip) => (isPlayerOnlyClip(clip) ? "Player" : clip.subPhase || clip.sub_phase))).length,
     players: uniqueClipValues(clips.flatMap((clip) => playerEntries(clip).map((player) => player.label || player.id))).length,
     principles: uniqueClipValues(clips.flatMap((clip) => clipMiniGamePrincipleLabels(clip))).length,

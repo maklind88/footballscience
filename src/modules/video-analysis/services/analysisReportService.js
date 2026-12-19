@@ -6,7 +6,7 @@ import {
 import {
   buildCohortComparison,
   buildCohortMetrics,
-  buildMatrixDrilldown,
+  filterClipsForMatrix,
   filterClipsByAnalysisQuery,
 } from "./clipAnalyticsService.js";
 
@@ -29,12 +29,15 @@ function compactDistribution(values = []) {
 function compactMetrics(metrics = {}) {
   return {
     clipCount: Number(metrics.clipCount || 0),
+    tagCount: metrics.tagCount,
+    situationCount: metrics.situationCount,
     durationMs: Math.round(Number(metrics.durationMs || 0)),
     averageDurationMs: Math.round(Number(metrics.averageDurationMs || 0)),
     matchCount: Number(metrics.matchCount || 0),
     positiveRate: rounded(metrics.positiveRate),
     developmentRate: rounded(metrics.developmentRate),
     neutralRate: rounded(metrics.neutralRate),
+    mixedRate: rounded(metrics.mixedRate),
     outcomes: { ...(metrics.outcomes || {}) },
     distributions: Object.fromEntries(Object.entries(metrics.distributions || {}).map(([key, values]) => (
       [key, compactDistribution(values)]
@@ -77,16 +80,29 @@ function reportFinding(metrics = {}, comparison = null) {
     return `${comparison.b.label} has a ${direction} positive rate than ${comparison.a.label}.`;
   }
   if (!metrics.clipCount) return "No clips matched the analysis definition.";
-  return `${metrics.clipCount} clips across ${metrics.matchCount} sources, with ${Math.round(metrics.positiveRate * 100)}% positive outcomes.`;
+  return `${metrics.situationCount} ${metrics.situationCount === 1 ? "situation" : "situations"} across ${metrics.matchCount} ${metrics.matchCount === 1 ? "source" : "sources"}, with ${Math.round(metrics.positiveRate * 100)}% positive outcomes.`;
 }
 
-export function buildAnalysisReportSnapshot(state = {}, clips = []) {
+function reportSelection(state, clips) {
+  const selected = new Set((state.clipLibrary?.selectedClipIds || []).map(String));
+  if (selected.size) return { evidence: clips.filter(clip => selected.has(String(clip.id))) };
   const intelligence = state.intelligence || {};
   const matrix = state.matrix || {};
-  const queryClips = filterClipsByAnalysisQuery(clips, intelligence.querySpec || {});
-  const metrics = buildCohortMetrics(queryClips);
   const comparison = buildCohortComparison(clips, intelligence.cohortA, intelligence.cohortB);
-  const drilldown = buildMatrixDrilldown(queryClips, matrix);
+  const ids = comparison ? new Set([...comparison.a.clipIds, ...comparison.b.clipIds])
+    : intelligence.resultsResolved ? new Set(intelligence.resultClipIds || []) : null;
+  const results = ids ? clips.filter(clip => ids.has(clip.id)) : filterClipsByAnalysisQuery(clips, intelligence.querySpec || {});
+  if (matrix.selectedRow || matrix.selectedColumn) {
+    return { evidence: filterClipsForMatrix(results, matrix, matrix.selectedRow, matrix.selectedColumn) };
+  }
+  return { evidence: results, comparison };
+}
+
+export function buildAnalysisReportSnapshot(state = {}, clips = [], selection = reportSelection(state, clips)) {
+  const intelligence = state.intelligence || {};
+  const matrix = state.matrix || {};
+  const { evidence, comparison } = selection;
+  const metrics = buildCohortMetrics(evidence);
   return {
     schema: "football-science-analysis-report-v1",
     generatedAt: new Date().toISOString(),
@@ -104,7 +120,7 @@ export function buildAnalysisReportSnapshot(state = {}, clips = []) {
       metric: matrix.metric || "count",
       selectedRow: matrix.selectedRow || "",
       selectedColumn: matrix.selectedColumn || "",
-      drilldown: compactMetrics(drilldown),
+      drilldown: compactMetrics(metrics),
     },
     summary: compactMetrics(metrics),
     comparison: compactComparison(comparison),
@@ -112,21 +128,10 @@ export function buildAnalysisReportSnapshot(state = {}, clips = []) {
   };
 }
 
-function reportEvidenceClips(state = {}, clips = []) {
-  const selected = new Set((state.clipLibrary?.selectedClipIds || []).map(String));
-  const intelligence = state.intelligence || {};
-  const comparison = buildCohortComparison(clips, intelligence.cohortA, intelligence.cohortB);
-  if (selected.size) return clips.filter((clip) => selected.has(String(clip.id || ""))).slice(0, MAX_REPORT_CLIPS);
-  if (comparison) {
-    const ids = new Set([...comparison.a.clipIds, ...comparison.b.clipIds]);
-    return clips.filter((clip) => ids.has(String(clip.id || ""))).slice(0, MAX_REPORT_CLIPS);
-  }
-  return filterClipsByAnalysisQuery(clips, intelligence.querySpec || {}).slice(0, MAX_REPORT_CLIPS);
-}
-
 export function createAnalysisReportPresentation(state = {}, clips = []) {
-  const evidence = reportEvidenceClips(state, clips);
-  const snapshot = buildAnalysisReportSnapshot(state, clips);
+  const selection = reportSelection(state, clips);
+  const evidence = selection.evidence.slice(0, MAX_REPORT_CLIPS);
+  const snapshot = buildAnalysisReportSnapshot(state, clips, selection);
   let current = {
     ...createDefaultPresentation(),
     title: reportTitle(state.intelligence),
@@ -151,11 +156,10 @@ export function createAnalysisReportPresentation(state = {}, clips = []) {
     metadata: { reportSection: snapshot.comparison ? "cohort-b" : "player-evidence" },
   });
   if (snapshot.comparison) {
-    const comparison = buildCohortComparison(clips, state.intelligence?.cohortA, state.intelligence?.cohortB);
-    const aIds = new Set(comparison.a.clipIds);
-    const bIds = new Set(comparison.b.clipIds);
-    current = addClipsToPresentation(current, "team-focus", evidence.filter((clip) => aIds.has(clip.id)).slice(0, 40));
-    current = addClipsToPresentation(current, "player-focus", evidence.filter((clip) => bIds.has(clip.id)).slice(0, 40));
+    const aIds = new Set(selection.comparison.a.clipIds);
+    const bIds = new Set(selection.comparison.b.clipIds);
+    current = addClipsToPresentation(current, "team-focus", selection.evidence.filter((clip) => aIds.has(clip.id)).slice(0, 40));
+    current = addClipsToPresentation(current, "player-focus", selection.evidence.filter((clip) => bIds.has(clip.id)).slice(0, 40));
   } else {
     const playerEvidence = evidence.filter((clip) => Array.isArray(clip.players) && clip.players.length);
     const teamEvidence = evidence.filter((clip) => !Array.isArray(clip.players) || !clip.players.length);

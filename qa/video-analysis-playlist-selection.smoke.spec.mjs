@@ -745,7 +745,7 @@ test("Clip Library shares from the row with the tagged player and the matching o
       match: { id: matchId, title: "Home" }, video: { id: videoId, match_id: matchId },
       players: [{ id: "p1", name: "Alex Morgan" }],
     };
-    window.__videoAnalysisSmokeClips = [{ id: clipId, match_id: awayMatch, video_id: awayVideo, video_duration_ms: 30_000,
+    window.__videoAnalysisSmokeClips = [{ id: clipId, match_id: awayMatch, video_id: awayVideo, video_duration_ms: 0,
       video_source_identifier: sourceIdentifier, start_ms: 5000, end_ms: 30000, players: [{ player_id: "p1", player_label: "Alex Morgan" }] }];
     window.__videoAnalysisSmokeRequest = (url) => {
       const action = url.searchParams.get("action");

@@ -181,7 +181,8 @@ export function openPlayerClipShare({
     try {
       await action(isCurrent);
       if (!isCurrent()) return;
-      const next = sourceSession.read();
+      const next = await sourceSession.read();
+      if (!isCurrent()) return;
       ({ videoRef, sourceId, sourceDurationMs } = next);
       range = playerClipDeliveryRange(clip, sourceDurationMs);
       unavailable = sourceUnavailable(canRenderPlayerClip(videoRef), sourceId, range);

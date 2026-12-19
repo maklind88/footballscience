@@ -47,10 +47,11 @@ export function getMedicalExerciseBodyAreas(exercise = {}) {
   return areas[exercise.id] || exercise.bodyRegions || [];
 }
 
-export function renderMedicalExerciseMedia(exercise, escapeHtml, { detail = false } = {}) {
+export function renderMedicalExerciseMedia(exercise, escapeHtml, { detail = false, inlineId = "" } = {}) {
   const media = getMedicalExerciseDemonstration(exercise);
   if (!media) return `<div class="medical-exercise-media-empty"><span>${medicalIndividualProtocols[exercise.id] ? "Individual clinical plan" : "Demonstration pending review"}</span><small>${escapeHtml(medicalIndividualProtocols[exercise.id] || "No verified movement demonstration linked yet.")}</small></div>`;
-  return `<button type="button" class="medical-exercise-media" data-medical-exercise-${detail ? "play" : "watch"}="${escapeHtml(exercise.id)}" aria-label="Watch ${escapeHtml(media.title)}">
+  const disclosure = inlineId ? ` aria-expanded="false" aria-controls="${escapeHtml(inlineId)}"` : "";
+  return `<button type="button" class="medical-exercise-media" data-medical-exercise-${detail ? "play" : "watch"}="${escapeHtml(exercise.id)}" aria-label="Watch ${escapeHtml(media.title)}"${disclosure}>
 <img src="https://i.ytimg.com/vi/${media.videoId}/hqdefault.jpg" alt="${escapeHtml(media.title)} video preview" width="480" height="360" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
 <span class="medical-exercise-play" aria-hidden="true"></span><span class="medical-exercise-media-caption">Watch demonstration</span>
 </button>`;

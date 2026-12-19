@@ -396,6 +396,7 @@ export function createMedicalRuntimeRenderers(deps = {}) {
   const medicalPlayerModalRenderer = createMedicalPlayerModalRenderer({
     escapeHtml,
     getActiveMedicalInjuryPlan,
+    getClinicalReview: plan => getMedicalPlanReviewState(plan, getMedicalTodayValue()),
     canEditMedicalTeam,
     formatMedicalDateLabel,
     getLatestMedicalRecord,

@@ -100,3 +100,39 @@ test("Medical player modal renderer keeps edit and coach-safe modal contracts", 
   });
   expect(profileTabRenderer.renderPlayerModal()).toContain("data-rtp-program-card");
 });
+
+test("Player Rehab never mixes an old program with an active case or exposes private exercises to coaches", () => {
+  const exercises = Array.from({ length: 5 }, (_, index) => ({
+    title: `Movement ${index}`, phase: "Rehab", dose: "2 x 5", detail: "Check <response>",
+  }));
+  const plan = {
+    id: "case-1", injuryType: "Current case", medicalBoard: { exercises },
+    rtpProgramExercises: ["Movement 0 | Rehab | 2 x 5 | Check <response>", "Separate starter"],
+    rtpProgramNextSteps: ["Read <notes>"], rtpProgramTracker: { nextSteps: ["passed"] },
+  };
+  const render = (active, canEdit = true) => createMedicalPlayerModalRenderer({
+    getPlayerModalOpen: () => true, getPlayerModalTab: () => "rehab",
+    normalizeMedicalPlayerModalTab: value => value,
+    getSelectedMedicalPlayer: () => ({ id: "p1", name: "Test" }),
+    getSelectedDate: () => "2026-09-08", getLatestMedicalRecord: () => null,
+    getMedicalRecordStatus: () => ({ tone: "unset" }), getMedicalStatusOptionForDate: () => ({ label: "" }),
+    getMedicalRecommendationActivityContext: () => ({}), getMedicalPlayerSquadAvailabilityBlockReason: () => "",
+    getMedicalStatusForParticipation: () => "", getMedicalRtpPhaseForRecommendation: () => "",
+    formatMedicalDateLabel: value => value, renderMedicalPlayerAvatar: () => "",
+    getMedicalWindowDates: () => [], getMedicalCoachComment: () => "",
+    getActiveMedicalInjuryPlan: () => active, canEditMedicalTeam: () => canEdit,
+    renderMedicalRtpProgramCard: () => "Expired plan",
+  }).renderPlayerModal();
+  const active = render(plan);
+  expect(active).toContain('data-medical-open-program-detail="case-1"');
+  expect(active).toContain("Movement 4");
+  expect(active.match(/Movement 0/g)).toHaveLength(1);
+  expect(active).toContain("Separate starter");
+  expect(active).toContain("Read &lt;notes&gt;");
+  expect(active).not.toContain("<response>");
+  expect(active).toContain("1 of 1 passed");
+  expect(active).not.toContain("Expired plan");
+  expect(render({ id: "case-2" })).toContain("No exercises assigned");
+  expect(render(null)).not.toContain("Expired plan");
+  expect(render(plan, false)).not.toMatch(/Movement 0|Separate starter|Current case|Expired plan/);
+});

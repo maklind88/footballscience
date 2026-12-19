@@ -4,6 +4,26 @@ import { mountMedicalExerciseVideo, stopMedicalExerciseVideos } from "./medical-
 
 const phaseLabels = { rehab: "Rehab", modified: "Modified team", full: "Field exposure", match: "Match return" };
 
+// In the player dialog, keep the exercise and its dose in view while watching.
+function toggleRehabVideo(button, list) {
+  const expanded = button.getAttribute("aria-expanded") === "true";
+  for (const open of list.querySelectorAll('[data-medical-exercise-play][aria-expanded="true"]')) {
+    const slot = open.closest("li").querySelector("[data-medical-exercise-player]");
+    stopMedicalExerciseVideos(slot);
+    slot.replaceChildren();
+    slot.hidden = true;
+    open.setAttribute("aria-expanded", "false");
+    open.setAttribute("aria-label", open.dataset.watchLabel);
+  }
+  if (expanded) return null;
+  const slot = button.closest("li").querySelector("[data-medical-exercise-player]");
+  slot.hidden = false;
+  button.dataset.watchLabel = button.getAttribute("aria-label");
+  button.setAttribute("aria-label", "Close demonstration");
+  button.setAttribute("aria-expanded", "true");
+  return slot;
+}
+
 // Choosing a catalogue item prepares the existing plan form, never a clinical write.
 export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, selectPlan, closeBank, openBank, confirmReplace }) {
   const returnPoints = new WeakMap();
@@ -45,7 +65,8 @@ export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, sel
     if (play) {
       event.preventDefault();
       const exercise = getMedicalRtpExerciseCatalogItems().find(item => item.id === play.dataset.medicalExercisePlay);
-      const slot = play.closest("[data-medical-exercise-player]");
+      const list = play.closest(".medical-player-exercises");
+      const slot = list ? toggleRehabVideo(play, list) : play.closest("[data-medical-exercise-player]");
       if (exercise && slot) {
         const escape = value => String(value).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
         await mountMedicalExerciseVideo(slot, exercise, escape, workspace);

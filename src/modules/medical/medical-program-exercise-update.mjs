@@ -1,4 +1,5 @@
 const line = exercise => [exercise.title, exercise.phase, exercise.dose, exercise.focusArea, exercise.detail].filter(Boolean).join(" | ");
+export { line as medicalProgramExerciseLine };
 
 // Preserve the existing board and tracker contract when an exercise is edited.
 export function updateMedicalProgramExercise(board, plan, exercise, editingId = "") {

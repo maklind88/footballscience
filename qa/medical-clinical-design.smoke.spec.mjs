@@ -179,6 +179,89 @@ async function openMedical(page, { photoPath = "", emptyProgram = false, incompl
   await expect(page.locator(".medical-position-group-head").first()).toBeVisible();
 }
 
+async function openPlayerRehab(page, id) {
+  await page.locator(`.medical-roster-row[data-medical-select-player="${id}"] .medical-roster-player-cell`).click();
+  const dialog = page.locator(".medical-player-dialog");
+  await dialog.getByRole("tab", { name: "Rehab", exact: true }).click();
+  return dialog.getByRole("tabpanel", { name: "Rehab" });
+}
+
+for (const width of [1180, 820, 390, 320]) {
+  test(`Medical player Rehab shows assigned doses and opens the right plan without writes at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 763 });
+    await openMedical(page, { incomplete: true });
+    const panel = await openPlayerRehab(page, "qa-design-0");
+    const records = () => page.evaluate(() => {
+      const { injuryPlans, records } = JSON.parse(localStorage.getItem("football-medical-team-v1"));
+      return { injuryPlans, records };
+    });
+    const before = await records();
+    const assigned = panel.locator(".medical-player-exercises > li");
+    await expect(assigned).toHaveCount(2);
+    await expect(assigned.first()).toContainText("Dose missing");
+    await expect(assigned.last()).toContainText("2 x 5");
+    await expect(panel.getByText("Controlled strength exercise", { exact: true })).toHaveCount(1);
+    await expect(panel).not.toContainText(/Not set yet|No tracker items| \| /);
+    await expect(panel.getByRole("button", { name: "Set review criteria" })).toBeVisible();
+    await expect(panel.locator("iframe")).toHaveCount(0);
+    for (const dark of [false, true]) {
+      await setMedicalTheme(page, dark);
+      expect(await panel.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+      await expectShadowFreeControls(panel);
+      await page.screenshot({ path: testInfo.outputPath(`player-rehab-${width}-${dark}.png`) });
+    }
+    await panel.getByRole("button", { name: "Set review date" }).click();
+    const form = page.locator("#medicalInjuryPlanForm");
+    await expect(form.locator("[name=reviewDate]")).toBeFocused();
+    await page.getByRole("tab", { name: "Rehab", exact: true }).click();
+    await panel.getByRole("button", { name: "Open rehab program" }).click();
+    await expect(page.locator('[data-medical-rehab-program-panel="qa-design-case"]')).toBeVisible();
+    expect(await records()).toEqual(before);
+  });
+}
+
+for (const width of [1180, 320]) {
+  test(`Medical player Rehab plays and closes inline video without writes at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 763 });
+    await installMedicalVideoFixture(page);
+    await openMedical(page, { incomplete: true });
+    const panel = await openPlayerRehab(page, "qa-design-0");
+    const stored = await page.evaluate(() => localStorage.getItem("football-medical-team-v1"));
+    const row = panel.locator(".medical-player-exercises > li").last();
+    const media = row.locator("[data-medical-exercise-play]");
+    await media.press("Enter");
+    await expect(row.locator("iframe")).toHaveAttribute("src", /embed\/Pivfr1P-_qc/);
+    expect(await panel.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    await panel.getByRole("button", { name: "Play video" }).click();
+    await panel.getByRole("button", { name: "Close demonstration" }).click();
+    await expect(panel.locator("iframe")).toHaveCount(0);
+    await expect(media).toHaveAttribute("aria-expanded", "false");
+    expect(await page.evaluate(() => window.medicalVideoFixtures[0].calls)).toEqual(["play", "destroy"]);
+    expect(await page.evaluate(() => localStorage.getItem("football-medical-team-v1"))).toBe(stored);
+  });
+}
+
+test("Medical player Rehab prioritises holds and separates starters from assignments", async ({ page }, testInfo) => {
+  await openMedical(page, { severalPrograms: true });
+  const panel = await openPlayerRehab(page, "qa-design-10");
+  await expect(panel.locator(".player-rehab-hold")).toContainText("Review planned loading");
+  await expect(panel.locator(".player-rehab-hold")).toBeInViewport();
+  await expect(panel.locator(".player-rehab-date")).toContainText("Today");
+  await expect(panel.getByRole("progressbar")).toHaveAttribute("value", "1");
+  await page.screenshot({ path: testInfo.outputPath("player-rehab-hold.png") });
+  await panel.getByRole("button", { name: "Review progress" }).click();
+  await expect(page.locator("#medicalClearanceForm [name=planId]")).toHaveValue("qa-second");
+  await page.locator(".medical-player-dialog .medical-modal-close").click();
+  const empty = await openPlayerRehab(page, "qa-design-25");
+  await expect(empty).toContainText("No exercises assigned");
+  await expect(empty.locator("details")).toContainText("Controlled strength exercise");
+  await expect(empty.locator(".player-rehab-row")).toHaveCount(0);
+  await page.locator(".medical-player-dialog .medical-modal-close").click();
+  const noPlan = await openPlayerRehab(page, "qa-design-50");
+  await expect(noPlan.getByRole("button", { name: "Create medical plan" })).toBeVisible();
+  await expect(noPlan).not.toContainText("Controlled strength exercise");
+});
+
 for (const width of [1470, 1180, 820, 390, 320]) {
   test(`Medical Cases filters, plan and clearance stay in sync at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });

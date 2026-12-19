@@ -1,5 +1,6 @@
 import { canShareMedicalParticipation, renderMedicalParticipationSharing } from "./medical-player-participation.mjs";
 import { renderPlanNavigation } from "./medical-plan-navigation.mjs";
+import { renderPlayerRehab } from "./medical-player-rehab.mjs";
 
 const defaultEscapeHtml = (value) =>
   String(value ?? "")
@@ -32,6 +33,7 @@ export function createMedicalPlayerModalRenderer({
   medicalActualParticipationFallback = "not-logged",
   medicalPlayerModalTabOptions = [],
   getActiveMedicalInjuryPlan = () => null,
+  getClinicalReview = () => null,
   normalizeMedicalPlayerModalTab,
   renderMedicalActualPresets,
   renderMedicalClearanceChecklist,
@@ -247,13 +249,10 @@ ${canShareMedicalParticipation() ? renderMedicalParticipationSharing({
     const activeTabLabel = tabLabel(medicalPlayerModalTabOptions.find(tab => tab.key === activeTab) ?? { label: "Overview" }, options);
     const { player, canEdit } = context;
     if (activeTab === "history" || activeTab === "rehab") {
-      const plan = getActiveMedicalInjuryPlan(player.id);
-      const jump = plan ? `<button type="button" data-medical-open-program-detail="${escapeHtml(plan.id)}">Open rehab program</button>`
-        : '<button type="button" data-medical-modal-tab="plan">Create medical plan</button>';
+      const content = activeTab === "history" ? `<div class="medical-modal-main">${renderMedicalLogCard(player)}</div>`
+        : renderPlayerRehab(getActiveMedicalInjuryPlan(player.id), { escapeHtml, getClinicalReview, getMedicalRtpPhaseOption });
       return `<div id="medicalModalPanel" class="medical-modal-body medical-modal-single" role="tabpanel" aria-label="${escapeHtml(activeTabLabel)}">
-        <div class="medical-modal-main">${activeTab === "history" ? renderMedicalLogCard(player)
-          : `<div class="medical-workflow-action"><h3>${plan ? escapeHtml(plan.injuryType || "Current plan") : "No active plan"}</h3>${jump}</div>${renderMedicalRtpProgramCard(player)}`}
-        </div>
+        ${content}
       </div>`;
     }
     if (activeTab === "profile") {

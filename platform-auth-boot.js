@@ -502,11 +502,12 @@
       })
     );
   }
-  function notifyAuthChange(user) {
+  function notifyAuthChange(user, initialShell = false) {
     if (workspacePreviewOwnerId && user?.id !== workspacePreviewOwnerId) workspacePreviewOwnerId = "";
     reconcilePreparedSessionsOwner?.(user ? getSessionsOfflineOwner() : "").catch(() => {});
     window.platformSession = user;
-    window.dispatchEvent(new CustomEvent("platform:user-change", { detail: { user } }));
+    const detail = initialShell ? { user, initialShell } : { user };
+    window.dispatchEvent(new CustomEvent("platform:user-change", { detail }));
   }
   function getDevAuthUsers() {
     return [
@@ -2901,7 +2902,7 @@ async function getActiveAccessToken() {
     const profileMenu = document.getElementById("profileMenu");
     return Boolean(profileMenu && !profileMenu.hidden);
   }
-  function revealPlatformShell(user = authState.currentUser) {
+  function revealPlatformShell(user = authState.currentUser, initialShell = false) {
     document.body.classList.remove("is-auth-locked");
     document.body.classList.remove("is-booting");
     document.body.classList.add("is-authenticated");
@@ -2913,7 +2914,7 @@ async function getActiveAccessToken() {
     if (hubShell) {
       hubShell.hidden = false;
     }
-    notifyAuthChange(user);
+    notifyAuthChange(user, initialShell);
     window.dispatchEvent(new Event("resize"));
   }
   function showPlatform(user) {
@@ -2949,7 +2950,26 @@ async function getActiveAccessToken() {
       username.focus();
     }
   }
-  window.platformMarkAppReady=()=>{window.__footballScienceAppReady=true;if(authState.currentUser){document.getElementById("hubShell").hidden=false;requestAnimationFrame(()=>revealPlatformShell(authState.currentUser));}};
+  window.platformMarkAppReady = () => {
+    window.__footballScienceAppReady = true;
+    const user = authState.currentUser;
+    if (!user) return;
+    const { activeWorkspace, appReady } = document.body.dataset;
+    // The entry import has finished binding controls. Reveal the authorized
+    // shell in this frame even if the workspace is still fetching its list.
+    if (user === window.platformSession && appReady === "true" &&
+        document.body.classList.contains("is-authenticated") &&
+        (activeWorkspace === "home" || activeWorkspace === "idp") &&
+        document.querySelector("#workspaceList button:not([disabled])") &&
+        document.querySelector('.workspace-view.is-active[data-workspace-view="' + activeWorkspace + '"]')) {
+      revealPlatformShell(user, true);
+      return;
+    }
+    document.getElementById("hubShell").hidden = false;
+    requestAnimationFrame(() => {
+      if (authState.currentUser) revealPlatformShell(authState.currentUser);
+    });
+  };
   async function readSupabaseSession() {
     if (authSessionReadPromise) {
       return authSessionReadPromise;

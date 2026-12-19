@@ -37,8 +37,9 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
 
   let firstReady = true;
   let pendingReload = null;
+  let initialShell = null;
   const isIdp = () => getHubState()?.activeWorkspaceId === "idp" && !documentRef.hidden;
-  function idpReloadScope() {
+  function workspaceReadScope() {
     const user = getCurrentPlatformUser();
     const scope = getCentralStateBridge()?.getReadScope?.();
     if (!scope || !user?.id || user.status === "paused" || user.playerOnly || user.staffIdentityUnknown) return "";
@@ -50,14 +51,14 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
     const initial = firstReady;
     firstReady = false;
     const reload = () => deps.requestCentralizedAppStateReload?.();
-    if (pendingReload && isIdp() && pendingReload.scope === idpReloadScope()) return;
+    if (pendingReload && isIdp() && pendingReload.scope === workspaceReadScope()) return;
     pendingReload?.cancel();
     // Only the first local rebuild competes with the initial dashboard request.
     // Until IDP has started that request, keep Squad available for its fallback.
     if (!initial || !isIdp() || !win.requestAnimationFrame ||
         !ui.idpWorkspace?.querySelector?.(".idp-shell.is-overview-mode")) return reload();
 
-    const readScope = idpReloadScope();
+    const readScope = workspaceReadScope();
     if (!readScope) return reload();
     let frame;
     const cancel = () => {
@@ -67,7 +68,7 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
     };
     const finish = () => {
       cancel();
-      if (idpReloadScope() === readScope) reload();
+      if (workspaceReadScope() === readScope) reload();
     };
     const waitForDashboard = () => {
       if (!isIdp()) return finish();
@@ -123,7 +124,9 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
     deps.setProfileMenuOpen?.(false);
   });
 
-  win.addEventListener("platform:user-change", () => {
+  win.addEventListener("platform:user-change", (event) => {
+    const initial = initialShell;
+    initialShell = null;
     deps.syncPlatformUserFromAuth?.();
     deps.syncAccountMenu?.();
     deps.setProfileMenuOpen?.(false);
@@ -135,13 +138,18 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
     const hydrated = getCurrentPlatformUser() && getCentralStateBridge()?.isHydrated?.();
     // Profile refreshes can notify more than once after the same central read.
     // Account chrome was updated above. Coalesce only the identical pending rebuild.
-    if (pendingReload && hydrated && isIdp() && pendingReload.scope === idpReloadScope()) return;
+    if (pendingReload && hydrated && isIdp() && pendingReload.scope === workspaceReadScope()) return;
     pendingReload?.cancel();
     if (hydrated) {
       deps.reloadCentralizedAppStateFromStorage?.();
       return;
     }
     const hubState = getHubState();
+    // The initial reveal repeats the same user event after the hub rendered.
+    // Keep other subscribers informed and always honor new reads or users.
+    if (initial && event?.detail?.initialShell && event.detail.user === initial.user &&
+        initial.user === getCurrentPlatformUser() && initial.workspace === hubState?.activeWorkspaceId &&
+        initial.scope === workspaceReadScope()) return;
     if (hubState) {
       if (!getCurrentPlatformUser()) {
         setHubActiveWorkspaceId("home");
@@ -352,6 +360,11 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
 
   deps.refreshDataSafetyStatus?.();
   deps.initializeWorkspaceHub?.();
+  const workspace = getHubState()?.activeWorkspaceId;
+  if ((workspace === "home" || workspace === "idp") && !getCentralStateBridge()?.isHydrated?.()) {
+    const scope = workspaceReadScope();
+    if (scope) initialShell = { workspace, scope, user: getCurrentPlatformUser() };
+  }
   if (getCurrentPlatformUser() && getCentralStateBridge()?.isHydrated?.()) {
     deps.retryCentral?.();
     callAsync(deps.flushCentralStateWrites || asyncNoop);

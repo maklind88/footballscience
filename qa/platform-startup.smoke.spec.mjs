@@ -45,6 +45,18 @@ async function prepareStartup(page) {
 
 test("One signed-in start per build, with preload while the profile is checked and no duplicate styles", async ({ page }) => {
   const { assets, documents } = await prepareStartup(page);
+  await page.addInitScript(() => {
+    window.initialShellChecks = [];
+    window.addEventListener("platform:user-change", event => {
+      if (!event.detail?.initialShell) return;
+      window.initialShellChecks.push({
+        bound: window.__footballScienceAppReady,
+        user: event.detail.user === window.platformSession,
+        nav: !!document.querySelector("#workspaceList button:not([disabled])"),
+        visible: !document.getElementById("hubShell").hidden && !document.body.classList.contains("is-booting"),
+      });
+    });
+  });
   let buildId = "dpl_CurrentStartupVersion";
   let configReads = 0;
   await page.route("**/api/client-config*", route => {
@@ -87,6 +99,9 @@ test("One signed-in start per build, with preload while the profile is checked a
   }
 
   await expectHome(page, buildId);
+  expect(await page.evaluate(() => window.initialShellChecks)).toEqual([
+    { bound: true, user: true, nav: true, visible: true },
+  ]);
   expect(documents()).toBe(1);
   expect(configReads).toBe(1);
   expect(runtimeVersions()).toEqual([buildId]);

@@ -204,6 +204,38 @@ test("platform global runtime bindings reconcile state when central hydration fi
   expect(calls.indexOf("request-reload")).toBeGreaterThan(calls.indexOf("initialize-workspace"));
 });
 
+test("only the freshly rendered Home or IDP shell can reuse its first unhydrated render", () => {
+  for (const change of ["same", "user", "scope", "workspace", "hydrated", "refresh", "other", "missing", "preview", "logout"]) {
+    const win = createEventHub({ platformAuthStore: { canPreviewWorkspaces: () => state.preview } });
+    const state = { activeWorkspaceId: change === "other" ? "medical-team" : "home",
+      user: { id: "coach" }, scope: change === "missing" ? "" : "team", hydrated: false, preview: false };
+    const calls = [];
+    bindPlatformGlobalRuntimeEvents({
+      win, documentRef: createEventHub({ querySelectorAll: () => [] }),
+      getCurrentPlatformUser: () => state.user, getHubState: () => state,
+      getCentralStateBridge: () => ({ getReadScope: () => state.scope, isHydrated: () => state.hydrated }),
+      initializeWorkspaceHub: () => calls.push("initialize"),
+      syncAccountMenu: () => calls.push("account"),
+      reloadCentralizedAppStateFromStorage: () => calls.push("reload"),
+      renderWorkspaceChrome: () => calls.push("render"),
+    });
+    if (change === "user") state.user = { id: "coach" };
+    if (change === "logout") state.user = null;
+    if (change === "scope") state.scope = "team-2";
+    if (change === "workspace") state.activeWorkspaceId = "idp";
+    if (change === "hydrated") state.hydrated = true;
+    if (change === "preview") state.preview = true;
+    const event = { detail: { user: state.user, initialShell: change !== "refresh" } };
+    win.dispatch("platform:user-change", event);
+    expect(calls.slice(0, 2), change).toEqual(["initialize", "account"]);
+    expect(calls.slice(2), change).toEqual(change === "same" ? [] : [change === "hydrated" ? "reload" : "render"]);
+    if (change === "same") {
+      win.dispatch("platform:user-change", event);
+      expect(calls.slice(2)).toEqual(["account", "render"]);
+    }
+  }
+});
+
 function idpStartup({ hydrated = false, overview = true } = {}) {
   const calls = [];
   const frames = new Map(), timers = new Map();

@@ -44,7 +44,7 @@ function renderDaySummary({ events, hasUnscheduledSession }, escape) {
 
 function renderWeekNote({ date, value }) {
   return `<span class="schedule-week-note" data-week-note="${value}">
-    <button type="button" class="schedule-planner-note-indicator"
+    <button type="button" class="schedule-planner-note-indicator" data-open-schedule-day-note="${value}" aria-haspopup="dialog"
       aria-label="Day note for ${dayFormat.format(date)}" aria-describedby="week-note-${value}">i</button>
     <span role="tooltip" id="week-note-${value}" hidden></span>
   </span>`;
@@ -77,10 +77,8 @@ export function bindWeekNotePreviews(root, dayNotes) {
     anchor.addEventListener("pointerleave", () => {
       if (!button.matches(":focus-visible")) hide();
     });
-    button.addEventListener("focus", show);
-    button.addEventListener("click", () => {
-      button.focus({ preventScroll: true });
-      show();
+    button.addEventListener("focus", () => {
+      if (button.matches(":focus-visible")) show();
     });
     button.addEventListener("blur", hide);
     button.addEventListener("keydown", event => {

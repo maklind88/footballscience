@@ -219,6 +219,7 @@ export function createScheduleWorkspaceController(options = {}) {
     undoSnapshot = state
       ? {
           label,
+          weekNote: weekOpen && Boolean(plannerNoteDate),
           state: cloneScheduleState(state),
           editingEventId,
           plannerEditingEventId,
@@ -318,7 +319,7 @@ export function createScheduleWorkspaceController(options = {}) {
       portal.append?.(message);
     }
 
-    if (notice.canUndo && !weekOpen) {
+    if (notice.canUndo && canUndoFromNotice()) {
       const undoButton = doc.createElement?.("button");
       if (undoButton) {
         undoButton.type = "button";
@@ -337,6 +338,10 @@ export function createScheduleWorkspaceController(options = {}) {
       portal.append?.(closeButton);
     }
     scheduleNoticeDismissal(portal);
+  }
+
+  function canUndoFromNotice() {
+    return canEdit() && (!weekOpen || (undoSnapshot?.weekNote && !plannerNoteDate));
   }
 
   function undoLastScheduleChange() {
@@ -1101,7 +1106,8 @@ export function createScheduleWorkspaceController(options = {}) {
 
   function focusPlannerNoteEditor(dateValue) {
     const run = () => {
-      const input = ui.schedulePlannerGrid?.querySelector?.(`[data-schedule-day-note="${dateValue}"]`);
+      const root = weekOpen ? ui.scheduleWeek : ui.schedulePlannerGrid;
+      const input = root?.querySelector?.(`[data-schedule-day-note="${dateValue}"]`);
       input?.focus?.();
       input?.select?.();
     };
@@ -1153,7 +1159,7 @@ export function createScheduleWorkspaceController(options = {}) {
     const left = Math.min(Math.max(minLeft, preferredLeft), maxLeft);
     const top = Math.min(Math.max(minTop, preferredTop), maxTop);
     const arrowX = Math.min(Math.max(18, rawX - left), overlayWidth - 22);
-    const frame = getPlannerGridElement()?.closest?.(".schedule-board-card")?.getBoundingClientRect?.();
+    const frame = weekOpen ? null : getPlannerGridElement()?.closest?.(".schedule-board-card")?.getBoundingClientRect?.();
     const frameLeft = Number.isFinite(frame?.left) ? frame.left : 0;
     const frameTop = Number.isFinite(frame?.top) ? frame.top : 0;
 
@@ -1261,8 +1267,10 @@ export function createScheduleWorkspaceController(options = {}) {
     plannerNoteAnchor = getPlannerNoteAnchor(anchor);
     plannerMenu = null;
     dayPanelMode = "view";
-    state.selectedDate = dateValue;
-    writeState({ syncCentral: false });
+    if (!weekOpen) {
+      state.selectedDate = dateValue;
+      writeState({ syncCentral: false });
+    }
     render();
     focusPlannerNoteEditor(dateValue);
   }
@@ -1271,14 +1279,20 @@ export function createScheduleWorkspaceController(options = {}) {
     if (!plannerNoteDate) {
       return;
     }
+    const date = plannerNoteDate;
     plannerNoteDate = "";
     plannerNoteAnchor = null;
     render();
+    if (weekOpen) {
+      const target = ui.scheduleWeek.querySelector(`[data-open-schedule-day-note="${date}"]`)
+        || ui.scheduleWeek.querySelector(`[data-schedule-week-date="${date}"]`);
+      target?.focus({ preventScroll: true });
+    }
   }
 
   async function savePlannerNote(dateValue, note) {
     const state = getState();
-    if (!state || !canEdit() || !dateValue) {
+    if (!state || !canEdit() || !dateValue || dateValue !== plannerNoteDate) {
       return false;
     }
     const normalizedNote = String(note ?? "").replace(/\r\n?/g, "\n").trim();
@@ -1294,12 +1308,11 @@ export function createScheduleWorkspaceController(options = {}) {
     ) {
       return false;
     }
+    if (removesExistingNote && (!canEdit() || getState() !== state || plannerNoteDate !== dateValue)) return false;
     captureScheduleUndo("Edit note");
     const changed = setScheduleDayNote(state, dateValue, normalizedNote, {
       allowRemoval: removesExistingNote,
     });
-    plannerNoteDate = "";
-    plannerNoteAnchor = null;
     plannerMenu = null;
     if (changed) {
       setScheduleNotice(
@@ -1310,7 +1323,7 @@ export function createScheduleWorkspaceController(options = {}) {
     } else {
       undoSnapshot = null;
     }
-    render();
+    closePlannerNote();
     return changed;
   }
 
@@ -1704,6 +1717,69 @@ export function createScheduleWorkspaceController(options = {}) {
     void removeEvent(removeTrigger.dataset.removeScheduleEvent);
   }
 
+  function handleNoteClick(event) {
+    const closeNoteTrigger = getClosest(event.target, "[data-close-schedule-day-note]");
+    if (closeNoteTrigger) {
+      event.preventDefault?.();
+      closePlannerNote();
+      return true;
+    }
+
+    const clearNoteTrigger = getClosest(event.target, "[data-clear-schedule-day-note]");
+    if (clearNoteTrigger) {
+      event.preventDefault?.();
+      void clearPlannerNote(clearNoteTrigger.dataset.clearScheduleDayNote);
+      return true;
+    }
+
+    const openNoteTrigger = getClosest(event.target, "[data-open-schedule-day-note]");
+    if (openNoteTrigger) {
+      event.preventDefault?.();
+      closePlannerMenu({ shouldRender: false });
+      const rect = openNoteTrigger.getBoundingClientRect?.();
+      openPlannerNote(
+        openNoteTrigger.dataset.openScheduleDayNote,
+        rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null
+      );
+      return true;
+    }
+    return false;
+  }
+
+  function handleNoteSubmit(event) {
+    const noteForm = getClosest(event.target, "[data-schedule-day-note-form]");
+    if (noteForm) {
+      event.preventDefault?.();
+      const input = noteForm.querySelector?.("[name='dayNote']");
+      void savePlannerNote(noteForm.dataset.scheduleDayNoteForm, input?.value);
+      return true;
+    }
+    return false;
+  }
+
+  function handleNoteKeydown(event) {
+    const noteInput = getClosest(event.target, "[data-schedule-day-note]");
+    if (noteInput) {
+      if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+        event.preventDefault?.();
+        void savePlannerNote(noteInput.dataset.scheduleDayNote, noteInput.value);
+        return true;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault?.();
+        closePlannerNote();
+      }
+      return true;
+    }
+
+    if (event.key === "Escape" && plannerNoteDate) {
+      event.preventDefault?.();
+      closePlannerNote();
+      return true;
+    }
+    return false;
+  }
+
   function handlePlannerClick(event) {
     if (suppressPlannerClick) {
       event.preventDefault?.();
@@ -1762,31 +1838,7 @@ export function createScheduleWorkspaceController(options = {}) {
       return;
     }
 
-    const closeNoteTrigger = getClosest(event.target, "[data-close-schedule-day-note]");
-    if (closeNoteTrigger) {
-      event.preventDefault?.();
-      closePlannerNote();
-      return;
-    }
-
-    const clearNoteTrigger = getClosest(event.target, "[data-clear-schedule-day-note]");
-    if (clearNoteTrigger) {
-      event.preventDefault?.();
-      void clearPlannerNote(clearNoteTrigger.dataset.clearScheduleDayNote);
-      return;
-    }
-
-    const openNoteTrigger = getClosest(event.target, "[data-open-schedule-day-note]");
-    if (openNoteTrigger) {
-      event.preventDefault?.();
-      closePlannerMenu({ shouldRender: false });
-      const rect = openNoteTrigger.getBoundingClientRect?.();
-      openPlannerNote(
-        openNoteTrigger.dataset.openScheduleDayNote,
-        rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null
-      );
-      return;
-    }
+    if (handleNoteClick(event)) return;
 
     if (getClosest(event.target, ".schedule-planner-note-overlay, .schedule-planner-context-menu")) {
       return;
@@ -1886,13 +1938,7 @@ export function createScheduleWorkspaceController(options = {}) {
       return;
     }
 
-    const noteForm = getClosest(event.target, "[data-schedule-day-note-form]");
-    if (noteForm) {
-      event.preventDefault?.();
-      const input = noteForm.querySelector?.("[name='dayNote']");
-      void savePlannerNote(noteForm.dataset.scheduleDayNoteForm, input?.value);
-      return;
-    }
+    if (handleNoteSubmit(event)) return;
 
     const editForm = getClosest(event.target, "[data-schedule-planner-edit-event]");
     if (editForm) {
@@ -1971,25 +2017,7 @@ export function createScheduleWorkspaceController(options = {}) {
       return;
     }
 
-    const noteInput = getClosest(event.target, "[data-schedule-day-note]");
-    if (noteInput) {
-      if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
-        event.preventDefault?.();
-        void savePlannerNote(noteInput.dataset.scheduleDayNote, noteInput.value);
-        return;
-      }
-      if (event.key === "Escape") {
-        event.preventDefault?.();
-        closePlannerNote();
-      }
-      return;
-    }
-
-    if (event.key === "Escape" && plannerNoteDate) {
-      event.preventDefault?.();
-      closePlannerNote();
-      return;
-    }
+    if (handleNoteKeydown(event)) return;
 
     if (event.key === "Escape" && plannerMenu) {
       event.preventDefault?.();
@@ -2030,7 +2058,7 @@ export function createScheduleWorkspaceController(options = {}) {
     }
 
     const undoTrigger = getClosest(event.target, "[data-schedule-undo]");
-    if (undoTrigger && !weekOpen) {
+    if (undoTrigger && canUndoFromNotice()) {
       event.preventDefault?.();
       undoLastScheduleChange();
       return;
@@ -2142,6 +2170,7 @@ export function createScheduleWorkspaceController(options = {}) {
 
   function handleWeekClick(event) {
     if (!weekOpen || !options.isActive?.()) return;
+    if (handleNoteClick(event) || plannerNoteDate) return;
     const button = getClosest(event.target, "[data-schedule-week-date]");
     if (!button) return;
     selectDate(button.dataset.scheduleWeekDate, { plannerWindowMonths: getPlannerVisibleMonthCount() });
@@ -2158,6 +2187,8 @@ export function createScheduleWorkspaceController(options = {}) {
       button.addEventListener("click", () => toggleWeek(button.dataset.scheduleMode === "week"));
     }
     ui.scheduleWeek?.addEventListener("click", handleWeekClick);
+    ui.scheduleWeek?.addEventListener("submit", handleNoteSubmit);
+    ui.scheduleWeek?.addEventListener("keydown", handleNoteKeydown);
     bindScheduleAgenda(ui.scheduleWeek, options);
     ui.schedulePrevMonthButton?.addEventListener?.("click", () => {
       shiftWindow(-getScheduleNavigationStepForState(getState()));

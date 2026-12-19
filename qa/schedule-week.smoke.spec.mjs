@@ -143,13 +143,77 @@ for (const [width, theme] of [[1418, "light"], [320, "dark"]]) {
     await page.keyboard.press("Escape");
     await expect(tip).toBeHidden();
     await note.click();
-    await expect(tip).toBeVisible();
+    const dialog = week.getByRole("dialog", { name: "Day note" });
+    const field = dialog.getByRole("textbox");
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("Meet at the west entrance");
+    await expect(tip).toBeHidden();
+    await expect(dialog).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath("week-editor.png"), animations: "disabled" });
+    await field.fill("Discard this draft");
+    await field.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(note).toBeFocused();
     await expect(weekDay(page, training)).toHaveAttribute("aria-pressed", "true");
     await page.locator('[data-schedule-mode="month"]').click();
     await expect(tip).toHaveCount(0);
     expect(await savedPlans(page)).toEqual(before);
   });
 }
+
+test("Week edits the same day note as Month without changing the selected day, activities or plan", async ({ page }) => {
+  await boot(page);
+  const before = await savedPlans(page);
+  const date = "2027-01-16";
+  const note = page.getByRole("button", { name: "Day note for Saturday 16 January" });
+  const dialog = page.getByRole("dialog", { name: "Day note" });
+  const field = dialog.getByRole("textbox");
+  const updated = "Meet at <Gate B> & check in\nBring kit";
+  await showWeek(page);
+  await note.click();
+  await field.fill(updated);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("#scheduleWeekDetail time")).toHaveAttribute("datetime", training);
+  await note.hover();
+  await expect(page.getByRole("tooltip")).toHaveText(updated);
+  expect(await savedPlans(page)).toEqual({ ...before, dayNotes: { ...before.dayNotes, [date]: updated } });
+  await page.locator('[data-schedule-mode="month"]').click();
+  await monthDay(page, date).locator("[data-open-schedule-day-note]").click();
+  await expect(field).toHaveValue(updated);
+  await field.fill("Back at the west entrance");
+  await field.press("Control+Enter");
+  await showWeek(page);
+  await note.press("Enter");
+  await expect(field).toHaveValue("Back at the west entrance");
+  await field.fill(before.dayNotes[date]);
+  await field.press("Meta+Enter");
+  await expect(dialog).toBeHidden();
+  expect(await savedPlans(page)).toEqual(before);
+});
+
+test("Week confirms clearing a note and allows undo without changing the day", async ({ page }) => {
+  await boot(page);
+  const before = await savedPlans(page);
+  await showWeek(page);
+  const note = page.getByRole("button", { name: "Day note for Saturday 16 January" });
+  await note.click();
+  const dialog = page.getByRole("dialog", { name: "Day note" });
+  const confirm = page.locator("[data-platform-confirm-layer]");
+  await dialog.getByRole("button", { name: "Clear" }).click();
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog.getByRole("textbox")).toHaveValue(before.dayNotes["2027-01-16"]);
+  expect(await savedPlans(page)).toEqual(before);
+  await dialog.getByRole("textbox").fill("");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await confirm.getByRole("button", { name: "Clear note" }).click();
+  await expect(note).toHaveCount(0);
+  expect((await savedPlans(page)).dayNotes["2027-01-16"]).toBeUndefined();
+  await page.locator("#schedulePlannerFeedbackPortal [data-schedule-undo]").click();
+  await expect(note).toBeVisible();
+  await expect(weekDay(page, training)).toHaveAttribute("aria-pressed", "true");
+  expect(await savedPlans(page)).toEqual(before);
+});
 
 // Read styles in the same task as the lookup so a redraw cannot detach the chips.
 const activityColors = (page, selector) => page.evaluate(selector =>

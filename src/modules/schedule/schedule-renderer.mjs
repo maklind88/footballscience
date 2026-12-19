@@ -628,8 +628,8 @@ ${escapeHtml(eventType.label)}
       if (week) {
         const result = renderScheduleWeek(state, { ...context.weekSources, getEventsForDate: context.getEventsForDate }, escapeHtml);
         ui.scheduleMonthTitle.textContent = result.range;
-        ui.scheduleWeek.innerHTML = result.html;
-        bindWeekNotePreviews(ui.scheduleWeek, state.dayNotes);
+        ui.scheduleWeek.innerHTML = result.html + renderPlannerNoteOverlay(context);
+        if (!context.plannerNoteDate) bindWeekNotePreviews(ui.scheduleWeek, state.dayNotes);
         return;
       }
       ui.scheduleWeek.replaceChildren();

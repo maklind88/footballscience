@@ -60,7 +60,18 @@ function rankMatches(rows, needle, parts) {
   return matches.sort((a, b) => b.score - a.score).slice(0, 30).map(match => match.row);
 }
 
-export function getCoachResults(api, query = "") {
+export function getCoachSearchFilters(api) {
+  if (!api.getUser()?.id || api.getActive() !== "home") return [];
+  const ids = new Set(visibleWorkspaces(api).map(item => item.id));
+  if (!ids.has("home")) return [];
+  const filters = ["all"];
+  if (ids.has("player-profiles")) filters.push("player");
+  if (ids.has("schedule") && ids.has("session-planner")) filters.push("session");
+  if (ids.has("schedule")) filters.push("match");
+  return filters;
+}
+
+export function getCoachResults(api, query = "", filter = "all") {
   if (!api.getUser()?.id || api.getActive() !== "home") return [];
   const workspaces = visibleWorkspaces(api);
   const allowed = id => workspaces.some(item => item.id === id);
@@ -71,7 +82,8 @@ export function getCoachResults(api, query = "") {
   const parts = needle.split(" ").filter(Boolean);
   const shirt = parts.find(part => /^#\d+$/.test(part));
   const rows = [];
-  if (parts.length && allowed("player-profiles")) {
+  const all = filter === "all";
+  if ((filter === "player" || (all && parts.length)) && allowed("player-profiles")) {
     for (const player of api.getPlayers()) {
       if (!player?.name || !player.id || player.archived || player.archivedAt || player.deletedAt) continue;
       const number = String(player.number ?? "").trim().replace(/^#\s*/, "");
@@ -80,30 +92,51 @@ export function getCoachResults(api, query = "") {
       rows.push(makeRow("player", player.id, player.name, ["Squad Room", player.position, tag].filter(Boolean).join(" · "), tag));
     }
   }
-  if (shirt) return rankMatches(rows, needle, parts);
+  if (filter === "player" || shirt) {
+    return parts.length ? rankMatches(rows, needle, parts)
+      : rows.sort((a, b) => a.title.localeCompare(b.title)).slice(0, 30);
+  }
   const date = api.dashboard.getHomeDate();
   const season = api.dashboard.getHomeSeason();
-  for (const [type, name] of [["team", "Team Meeting"], ["technical", "Technical Staff Meeting"]]) {
-    if (api.meetingButton(type)) rows.push(makeRow("meeting", type, name, `Presentation · ${formatHomeDate(date)}`, dateTerms(date)));
+  if (all) {
+    for (const [type, name] of [["team", "Team Meeting"], ["technical", "Technical Staff Meeting"]]) {
+      if (api.meetingButton(type)) rows.push(makeRow("meeting", type, name, `Presentation · ${formatHomeDate(date)}`, dateTerms(date)));
+    }
+    if (api.leaderboardButton()) rows.push(makeRow("leaderboard", "current", "Leaderboard", "Current month"));
   }
-  if (api.leaderboardButton()) rows.push(makeRow("leaderboard", "current", "Leaderboard", "Current month"));
-  if (allowed("schedule")) {
+  if (allowed("schedule") && (all || filter === "match" || (filter === "session" && allowed("session-planner")))) {
     const selected = validDate(entered) ? entered : date;
-    if (validDate(selected) && isDateInHomeSeason(selected, season)) {
+    if (all && validDate(selected) && isDateInHomeSeason(selected, season)) {
       rows.push(makeRow("date", selected, formatHomeDate(selected), "Schedule", dateTerms(selected)));
     }
     const seen = new Set();
-    for (const event of scopedEvents(api, season)) {
-      if (!parts.length && event.date !== date) continue;
-      const isSession = allowed("session-planner") && api.isTraining(event);
-      const key = `${event.date}/${event.title}/${isSession}`;
+    const events = scopedEvents(api, season);
+    if (!all && !parts.length) {
+      // Browse upcoming dates first, followed by the most recent past dates.
+      const today = api.dashboard.getTodayValue();
+      events.sort((a, b) => {
+        if ((a.date < today) !== (b.date < today)) return a.date < today ? 1 : -1;
+        return (a.date < today ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date))
+          || (a.time || "").localeCompare(b.time || "");
+      });
+    }
+    for (const event of events) {
+      if (all && !parts.length && event.date !== date) continue;
+      const match = event.type === "match";
+      const isSession = !match && allowed("session-planner") && api.isTraining(event);
+      if ((filter === "match" && !match) || (filter === "session" && !isSession)) continue;
+      const key = `${event.date}/${event.title}/${event.type}/${event.time || ""}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      const title = event.title || (isSession ? "Training" : "Schedule");
+      const title = event.title || (match ? "Match" : isSession ? "Training" : "Schedule");
       const detail = [isSession ? "Sessions" : "Schedule", formatHomeDate(event.date), event.time].filter(Boolean).join(" · ");
-      rows.push(makeRow(isSession ? "session" : "date", event.date, title, detail, `${event.type} ${dateTerms(event.date)}`));
+      const row = makeRow(isSession ? "session" : "date", event.date, title, detail, `${event.type} ${dateTerms(event.date)}`);
+      if (match) row.eventType = "match";
+      rows.push(row);
+      if (!all && !parts.length && rows.length === 30) break;
     }
   }
+  if (!all) return parts.length ? rankMatches(rows, needle, parts) : rows;
   for (const item of workspaces) {
     if (!parts.length && item.id === "home") continue;
     rows.push(makeRow("workspace", item.id, api.getLabel(item), "Workspace", item.title));

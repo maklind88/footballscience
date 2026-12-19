@@ -1,4 +1,5 @@
-import { getCoachResults } from "./coach-search.mjs";
+import { getCoachResults, getCoachSearchFilters } from "./coach-search.mjs";
+import { homeIcon } from "../home/home-icons.mjs";
 
 export function bindHomeSearch({ api, scope, activate, resultContent }) {
   const { doc } = api;
@@ -7,11 +8,21 @@ export function bindHomeSearch({ api, scope, activate, resultContent }) {
   const root = input.closest(".home-search");
   const status = root.querySelector('[role="status"]');
   const clear = root.querySelector(".home-search-clear");
-  // The season label and sidebar can change the space available at the same viewport width.
-  const longHint = input.placeholder;
+  const filters = root.querySelector(".home-search-filters");
+  const hints = {
+    all: [input.placeholder, "Name, number or date"],
+    player: ["Search by name, position or #7", "Name or #7"],
+    session: ["Search by session or date", "Session or date"],
+    match: ["Search by opponent or date", "Opponent or date"],
+  };
+  let filter = "all";
+  let fieldWidth = input.clientWidth;
+  function showHint() {
+    input.placeholder = fieldWidth >= 276 ? hints[filter][0] : fieldWidth >= 165 ? hints[filter][1] : "Search";
+  }
   new ResizeObserver(([entry]) => {
-    const width = entry.contentRect.width;
-    input.placeholder = width >= 260 ? longHint : width >= 188 ? "Name, number or date" : "Search";
+    fieldWidth = entry.contentRect.width;
+    showHint();
   }).observe(input);
   root.querySelector("kbd").textContent = /Mac|iPad|iPhone/.test(doc.defaultView.navigator.platform) ? "⌘ K" : "Ctrl K";
   const homeScope = () => api.getActive() === "home" ? scope() : "";
@@ -21,6 +32,9 @@ export function bindHomeSearch({ api, scope, activate, resultContent }) {
 
   function close() {
     openedFor = "";
+    filter = "all";
+    filters.hidden = true;
+    showHint();
     active = -1;
     rows = [];
     input.value = "";
@@ -47,23 +61,35 @@ export function bindHomeSearch({ api, scope, activate, resultContent }) {
     if (!openedFor) return;
     if (openedFor !== homeScope()) return close();
     const term = input.value.trim();
-    rows = getCoachResults(api, term);
+    const available = getCoachSearchFilters(api);
+    if (!available.includes(filter)) filter = "all";
+    filters.hidden = available.length < 2;
+    for (const button of filters.children) {
+      button.hidden = !available.includes(button.dataset.searchFilter);
+      button.setAttribute("aria-pressed", String(filter === button.dataset.searchFilter));
+    }
+    showHint();
+    rows = getCoachResults(api, term, filter);
     const options = rows.map((row, index) => {
       const el = doc.createElement("div");
       el.id = "coach-result-" + index;
       el.dataset.choice = String(index);
+      el.dataset.kind = row.eventType || row.type;
       el.setAttribute("role", "option");
       el.setAttribute("aria-selected", "false");
       resultContent(el, row);
+      if (row.eventType === "match") el.querySelector("svg").outerHTML = homeIcon("flag");
+      if (row.type === "session") el.querySelector("svg").outerHTML = homeIcon("pitch");
       return el;
     });
     list.replaceChildren(...options);
     list.scrollTop = 0;
     clear.hidden = !input.value;
-    status.textContent = !rows.length ? "No matches. Try a name, number or date."
-      : !term ? "Quick links" : rows.length === 1 ? "1 result" : rows.length === 30 ? "Top 30 results" : rows.length + " results";
+    status.textContent = !rows.length ? (term ? "No results. Try a different search." : "No results in this category.")
+      : !term && filter === "all" ? "Quick links"
+      : rows.length === 1 ? "1 result" : rows.length === 30 ? "Top 30 results" : rows.length + " results";
     active = -1;
-    highlight(term && rows.length ? 0 : -1);
+    highlight((term || filter !== "all") && rows.length ? 0 : -1);
   }
 
   function open() {
@@ -83,7 +109,7 @@ export function bindHomeSearch({ api, scope, activate, resultContent }) {
     const row = rows[index];
     if (!row) return;
     // A team, permission or season can change while suggestions are visible.
-    const current = getCoachResults(api, input.value).find(item =>
+    const current = getCoachResults(api, input.value, filter).find(item =>
       item.type === row.type && item.id === row.id && item.title === row.title && item.detail === row.detail);
     if (!current) return refresh();
     close();
@@ -98,6 +124,14 @@ export function bindHomeSearch({ api, scope, activate, resultContent }) {
     }
   });
   input.addEventListener("input", () => openedFor ? refresh() : open());
+  filters.addEventListener("mousedown", event => event.preventDefault());
+  filters.addEventListener("click", event => {
+    const button = event.target.closest("[data-search-filter]");
+    if (!openedFor || !button || button.hidden) return;
+    filter = button.dataset.searchFilter;
+    input.focus({ preventScroll: true });
+    refresh();
+  });
   root.addEventListener("keydown", event => {
     if (event.isComposing || !["Escape", "ArrowUp", "ArrowDown", "Enter"].includes(event.key)) return;
     if (event.target !== input && event.key !== "Escape") return;
@@ -108,7 +142,7 @@ export function bindHomeSearch({ api, scope, activate, resultContent }) {
       return close();
     }
     open();
-    if (event.key === "Enter") return choose(Math.max(0, active));
+    if (event.key === "Enter") return choose(active);
     if (!rows.length) return;
     const next = event.key === "ArrowDown" ? active + 1 : active <= 0 ? rows.length - 1 : active - 1;
     highlight(next % rows.length);

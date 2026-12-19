@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { getCoachResults, getHomeReminders } from "../src/modules/platform/coach-search.mjs";
+import { getCoachResults, getCoachSearchFilters, getHomeReminders } from "../src/modules/platform/coach-search.mjs";
 import { createReminderHistory, reminderStorageKey } from "../src/modules/platform/coach-reminders.mjs";
 
 function setup(ids) {
@@ -61,6 +61,38 @@ test("Home search matches names across accents, punctuation and term order, and 
   expect(getCoachResults(api, "7")[0].id).toBe("target");
   expect(getCoachResults(api, "#0")[0].id).toBe("keeper");
   expect(getCoachResults(api, "#70")).toEqual([]);
+});
+
+test("Search filters browse accessible players and in-season dates before ranking or limiting results", () => {
+  const { api } = setup(["home", "schedule", "session-planner", "player-profiles"]);
+  api.dashboard.getTodayValue = () => "2027-01-01";
+  api.getPlayers = () => [
+    { id: "z", name: "Zara", number: 9 }, { id: "a", name: "Anna", number: 7 },
+    { id: "old", name: "Former", archived: true },
+  ];
+  expect(getCoachSearchFilters(api)).toEqual(["all", "player", "session", "match"]);
+  expect(getCoachResults(api, "", "player").map(row => row.id)).toEqual(["a", "z"]);
+  expect(getCoachResults(api, "#7", "player").map(row => row.id)).toEqual(["a"]);
+  expect(getCoachResults(api, "", "match").map(row => row.title)).toEqual(["Final Cup", "Summer Cup"]);
+  expect(getCoachResults(api, "cup", "session")).toEqual([]);
+  expect(getCoachResults(api, "", "session")).toMatchObject([{ type: "session", id: "2027-01-03" }]);
+  expect(getCoachResults(api, "2027-01-03", "match")).toEqual([]);
+  const training = Array.from({ length: 35 }, (_, i) => ({ date: "2027-01-01", title: "Red " + i, type: "training" }));
+  api.getSchedule = () => ({ events: [...training, { date: "2027-02-02", title: "Red United", type: "match" }] });
+  expect(getCoachResults(api, "Red", "match")).toMatchObject([{ id: "2027-02-02", eventType: "match", type: "date" }]);
+});
+
+test("Hidden or revoked categories never read the roster or calendar through filters", () => {
+  const { api, active } = setup(["home", "schedule"]);
+  active.workspaces.push({ id: "player-profiles", hiddenFromNav: true });
+  api.getPlayers = api.getSchedule = () => { throw Error("Unexpected read"); };
+  expect(getCoachSearchFilters(api)).toEqual(["all", "match"]);
+  expect(getCoachResults(api, "7", "player")).toEqual([]);
+  expect(getCoachResults(api, "", "session")).toEqual([]);
+  active.workspaces = [{ id: "home" }];
+  expect(getCoachResults(api, "cup", "match")).toEqual([]);
+  active.user = null;
+  expect(getCoachSearchFilters(api)).toEqual([]);
 });
 
 test("A full Home calendar cannot crowd direct name and workspace shortcuts out of the first results", () => {

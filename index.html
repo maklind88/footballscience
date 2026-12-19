@@ -403,15 +403,26 @@
                       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5"/></svg>
                       <input id="coachSearch" type="search" role="combobox" aria-label="Search Football Science"
                         aria-keyshortcuts="Meta+K Control+K" aria-controls="coachSearchResults" aria-expanded="false"
-                        aria-autocomplete="list" placeholder="Search players, sessions, matches…" autocomplete="off"
+                        aria-autocomplete="list" placeholder="Search players, sessions or matches…" autocomplete="off"
                         enterkeyhint="search" maxlength="96" spellcheck="false">
                       <kbd aria-hidden="true"></kbd>
                       <button type="button" class="home-search-clear" aria-label="Clear search" hidden>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
                       </button>
                     </div>
+                    <div class="home-search-filters" role="group" aria-label="Search in" hidden>
+                      <button type="button" data-search-filter="all" aria-pressed="true">All</button>
+                      <button type="button" data-search-filter="player" aria-pressed="false">Players</button>
+                      <button type="button" data-search-filter="session" aria-pressed="false">Sessions</button>
+                      <button type="button" data-search-filter="match" aria-pressed="false">Matches</button>
+                    </div>
                     <div class="home-search-feedback" role="status" aria-live="polite"></div>
                     <div id="coachSearchResults" role="listbox" aria-label="Search results" hidden></div>
+                    <div class="home-search-keys" aria-hidden="true">
+                      <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
+                      <span><kbd>↵</kbd> Open</span>
+                      <span><kbd>Esc</kbd> Close</span>
+                    </div>
                   </div>
                 </div>
               </section>

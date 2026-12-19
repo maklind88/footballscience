@@ -92,6 +92,11 @@ test("Staff tools share the active heading while scrolling, toggling shortcuts a
     await expect(search).toBeFocused();
     await expect(search).toHaveAttribute("aria-expanded", "true");
     await expect(results.getByRole("option").first()).toBeVisible();
+    const categories = header.getByRole("group", { name: "Search in" });
+    await expect(categories).toBeInViewport({ ratio: .99 });
+    expect(await categories.getByRole("button").evaluateAll(buttons => buttons.every(button =>
+      button.scrollWidth <= button.clientWidth + 1 && button.getBoundingClientRect().right <= innerWidth
+    ))).toBe(true);
     await expect(results).toBeInViewport({ ratio: .99 });
     await expect(page.locator(".coach-tools-dialog")).toBeHidden();
     const field = await search.boundingBox();

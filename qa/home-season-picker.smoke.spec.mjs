@@ -294,6 +294,51 @@ test("Home search filters in place, dismisses outside and opens the clicked matc
   await expect(search).toBeHidden();
 });
 
+test("Home search lets coaches browse categories, refine a query and open the selected result", async ({ page, baseURL }, info) => {
+  const data = JSON.parse(defaultSchedule);
+  data.events.push({ id: "session", date: "2026-12-08", type: "training", title: "Cup preparation", time: "10:00" });
+  await openHome(page, baseURL, { schedule: JSON.stringify(data) });
+  await page.setViewportSize({ width: 1470, height: 763 });
+  const field = page.getByRole("combobox", { name: "Search Football Science" });
+  const filters = page.getByRole("group", { name: "Search in" });
+  const results = page.locator("#coachSearchResults");
+  await field.click();
+  const matches = filters.getByRole("button", { name: "Matches" });
+  await matches.click();
+  await expect(matches).toHaveAttribute("aria-pressed", "true");
+  await matches.hover();
+  const selectedColors = await matches.evaluate(button => {
+    const style = getComputedStyle(button);
+    return [style.backgroundColor, style.color];
+  });
+  await filters.getByRole("button", { name: "All" }).hover();
+  await expect(matches).toHaveCSS("background-color", selectedColors[0]);
+  await expect(matches).toHaveCSS("color", selectedColors[1]);
+  await matches.hover();
+  await expect(field).toBeFocused();
+  await expect(results.getByRole("option")).toHaveText([/Winter Cup/, /Summer Cup/]);
+  await expect(results.getByRole("option", { selected: true })).toContainText("Winter Cup");
+  await page.screenshot({ path: info.outputPath("home-search-matches.png") });
+  await field.fill("Cup");
+  await filters.getByRole("button", { name: "Sessions" }).click();
+  await expect(field).toHaveValue("Cup");
+  await expect(results.getByRole("option")).toHaveText([/Cup preparation.*10:00/]);
+  await field.press("Escape");
+  await expect(filters).toBeHidden();
+  await field.click();
+  await expect(filters.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+  await field.press("Tab");
+  await expect(filters.getByRole("button", { name: "All" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(filters.getByRole("button", { name: "Players" })).toHaveAttribute("aria-pressed", "true");
+  await expect(field).toBeFocused();
+  await filters.getByRole("button", { name: "Sessions" }).click();
+  await field.press("Enter");
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "session-planner");
+  await expect(page.locator('[data-session-date="2026-12-08"]')).toHaveClass(/is-active|is-selected/);
+});
+
 test("Clubs & teams can switch Home seasons, show all dates and create a cross-year season", async ({ page, baseURL }, info) => {
   const { picker, calendar, matches, seasonControl, creations, selections } = await openHome(page, baseURL);
   await expect(matches).toContainText("Winter Cup");

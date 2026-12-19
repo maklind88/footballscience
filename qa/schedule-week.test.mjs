@@ -18,19 +18,27 @@ function render(events, sources = {}) {
   }, escapeHtml).html;
 }
 
-test("Empty days have no placeholder and a note-only day keeps its heading and text", () => {
+function detailOf(html) {
+  return html.split('<article id="scheduleWeekDetail"')[1];
+}
+
+test("Empty days have no placeholder and a note-only day keeps its indicator on the left", () => {
   const html = render([]);
-  assert.doesNotMatch(html, /No activities/);
+  assert.doesNotMatch(html, /No activities|private &amp; note|<private/);
   assert.match(html, /<strong>Day note<\/strong>\s*<\/span>/);
-  assert.match(html, /<h3>Day note<\/h3>/);
-  assert.match(html, /&lt;private &amp; note&gt;/);
+  assert.doesNotMatch(detailOf(html), /Day note/);
 });
 
-test("Schedule-only readers see events and notes without the Session link, minutes or drawing", () => {
-  const html = render([training], { renderVisual: () => assert.fail("Unexpected drawing") });
-  assert.match(html, /Activation/);
-  assert.match(html, /&lt;private &amp; note&gt;/);
-  assert.doesNotMatch(html, /data-schedule-open-session-date|Session plan|<private/);
+test("The selected day only supplies its date and agenda slot, independent of planner access or content", () => {
+  const detail = detailOf(render([]));
+  assert.match(detail, /<time datetime="2027-01-16">Saturday, 16 January 2027<\/time>/);
+  assert.match(detail, /data-schedule-agenda="2027-01-16" aria-label="Team agenda" hidden><\/section>/);
+  for (const events of [[training], [match, training], [{ ...match, note: "Local note" }]]) {
+    const html = render(events, { getSessionSnapshot: session, renderVisual: () => assert.fail("Unexpected drawing") });
+    assert.equal(detailOf(html), detail);
+    assert.equal(detailOf(render(events)), detail);
+    assert.doesNotMatch(html, /data-schedule-open-session-date|Session plan|Rondo|Local note/);
+  }
 });
 
 test("Week omits redundant category badges even when the matching activity comes second", () => {
@@ -39,20 +47,19 @@ test("Week omits redundant category badges even when the matching activity comes
   for (const events of [[plan], [lift, plan], [{ ...plan, title: "  TRAINING  " }]]) {
     const html = render(events);
     assert.doesNotMatch(html, /class="schedule-week-tag/);
-    assert.equal(html.replace(/<[^>]+>/g, "").match(/\bTraining\b/gi).length, 2);
+    assert.equal(html.replace(/<[^>]+>/g, "").match(/\bTraining\b/gi).length, 1);
   }
   assert.match(render([training]), /class="schedule-week-tag is-training">Training<\/span>/);
 });
 
-test("Week retains match-day badges in both panels when Training is already named", () => {
+test("Week retains match-day badges only on the left when Training is already named", () => {
   for (const md of ["MD-2", "MD", "MD+2"]) {
     const html = render([{ ...training, title: "Training" }], {
       getMatchDay: date => date === selectedDate ? md : "",
     });
-    for (const panel of html.split('<article id="scheduleWeekDetail"')) {
-      assert.ok(panel.includes(`class="schedule-week-tag is-training">${md}</span>`));
-      assert.equal(panel.match(/\bTraining\b/g).length, 1);
-    }
+    assert.ok(html.includes(`class="schedule-week-tag is-training">${md}</span>`));
+    assert.equal(html.match(/\bTraining\b/g).length, 1);
+    assert.doesNotMatch(detailOf(html), /schedule-week-tag|Training|MD/);
   }
 });
 
@@ -64,46 +71,34 @@ test("Week honours the Planner order ahead of time, title and activity priority"
   ], { getMatchDay: () => "Match Day +2" });
   const row = html.split('data-schedule-week-date="2027-01-16"')[1].split("</button>")[0];
   assert.match(row.replace(/<[^>]+>/g, "").replace(/\s+/g, " "), /Training 09:00 Lift 08:00 Home game 16:00 Note/);
-  const detail = html.split('<article id="scheduleWeekDetail"')[1];
-  assert.match(detail, /MD\+2/);
-  assert.match(detail, /<\/header>\s*<ol class="schedule-week-summary">/);
-  assert.match(detail, /Training.*09:00.*Pitch 2.*Lift.*08:00.*Home game.*16:00/s);
-  for (const value of ["Training", "Lift", "Home game", "09:00", "Pitch 2"]) {
-    assert.equal(detail.split(value).length - 1, 1, value);
-  }
+  assert.match(row, /MD\+2/);
+  assert.doesNotMatch(detailOf(html), /Training|Lift|Home game|09:00|Pitch 2|MD\+2/);
   assert.doesNotMatch(html, /\+2 more/);
 });
 
 test("Week keeps distinct sessions with the same title and different times", () => {
   const html = render([{ ...training, time: "15:00" }, training]);
-  const detail = html.split('<article id="scheduleWeekDetail"')[1];
-  assert.match(detail, /Activation.*09:00.*Activation.*15:00/s);
-  assert.equal(detail.match(/Activation/g).length, 2);
+  assert.match(html, /Activation.*09:00.*Activation.*15:00/s);
+  assert.equal(html.match(/Activation/g).length, 2);
 });
 
-test("A match with a morning practice follows time order and shows duration only on its session", () => {
+test("A match with morning practice follows time order without adding session details", () => {
   const html = render([training, match], { getSessionSnapshot: session });
-  const agenda = html.split('<ol class="schedule-week-summary">')[1].split("</ol>")[0];
-  assert.match(agenda.replace(/<[^>]+>/g, ""), /Activation.*Home game/s);
-  assert.doesNotMatch(html, /16:00 · 15 min/);
-  assert.match(html, /Session plan · 15 min/);
-  assert.match(html, /Rondo &lt;4v2&gt;/);
-  assert.match(html, /09:00/);
-  assert.match(html, /data-schedule-open-session-date="2027-01-16"/);
+  assert.match(html, /Activation.*09:00.*Home game.*16:00/s);
+  assert.doesNotMatch(html, /15 min|Rondo|data-schedule-open-session-date/);
 });
 
-test("Existing blocks remain accessible without implying a scheduled training", () => {
+test("Existing blocks never populate the team agenda on an unscheduled day", () => {
   const html = render([], { getSessionSnapshot: session });
   assert.match(html, /Unscheduled session/);
-  assert.match(html, /Session without scheduled training/);
-  assert.doesNotMatch(html, /is-training/);
+  assert.equal(detailOf(html), detailOf(render([])));
+  assert.doesNotMatch(html, /is-training|Session without scheduled training|Rondo/);
 });
 
-test("A planned session without blocks can still open without showing an empty plan", () => {
+test("A planned session keeps its MD badge without an empty plan or session link", () => {
   const html = render([training], { getSessionSnapshot: () => null, getMatchDay: () => "Match Day -2" });
-  assert.match(html, /Training · MD-2/);
-  assert.doesNotMatch(html, /No blocks planned yet|Session plan|schedule-week-blocks|schedule-week-picture/);
-  assert.match(html, /data-schedule-open-session-date="2027-01-16"/);
+  assert.match(html, /is-training">MD-2<\/span>/);
+  assert.doesNotMatch(html, /No blocks planned yet|Session plan|schedule-week-blocks|schedule-week-picture|data-schedule-open-session-date/);
 });
 
 test("Week navigation keeps the weekday across calendar boundaries and changes of clock", () => {

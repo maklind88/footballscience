@@ -629,12 +629,6 @@ ${escapeHtml(eventType.label)}
         const result = renderScheduleWeek(state, { ...context.weekSources, getEventsForDate: context.getEventsForDate }, escapeHtml);
         ui.scheduleMonthTitle.textContent = result.range;
         ui.scheduleWeek.innerHTML = result.html;
-        // Read-only thumbnails must not pick up the theme or focus behavior of editor buttons.
-        for (const marker of ui.scheduleWeek.querySelectorAll('.schedule-week-picture [role="button"]')) {
-          marker.removeAttribute("role");
-          marker.removeAttribute("aria-pressed");
-          marker.removeAttribute("tabindex");
-        }
         return;
       }
       ui.scheduleWeek.replaceChildren();

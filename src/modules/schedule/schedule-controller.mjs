@@ -2143,15 +2143,9 @@ export function createScheduleWorkspaceController(options = {}) {
   function handleWeekClick(event) {
     if (!weekOpen || !options.isActive?.()) return;
     const button = getClosest(event.target, "[data-schedule-week-date]");
-    if (button) {
-      selectDate(button.dataset.scheduleWeekDate, { plannerWindowMonths: getPlannerVisibleMonthCount() });
-      ui.scheduleWeek.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
-      return;
-    }
-    const session = getClosest(event.target, "[data-schedule-open-session-date]");
-    if (session && session.dataset.scheduleOpenSessionDate === getState()?.selectedDate) {
-      options.onOpenWeekSession?.(session.dataset.scheduleOpenSessionDate);
-    }
+    if (!button) return;
+    selectDate(button.dataset.scheduleWeekDate, { plannerWindowMonths: getPlannerVisibleMonthCount() });
+    ui.scheduleWeek.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
   }
 
   function bind() {

@@ -66,11 +66,10 @@ async function expectInlinePair(panel, order) {
   expect(second.x).toBeGreaterThan(first.x + first.width);
   const size = { width: first.width, height: first.height, font: first.font };
   expect(second).toMatchObject({ y: first.y, ...size });
-  return size;
 }
 
 for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
-  test(`Schedule Week shows real activities and opens the selected training at ${width}px`, async ({ page }, info) => {
+  test(`Schedule Week keeps activities on the left and the selected day free of training details at ${width}px`, async ({ page }, info) => {
     await boot(page, width, theme);
     const week = page.locator("#scheduleWeek");
     const before = await savedPlans(page);
@@ -80,43 +79,34 @@ for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
     await expect(weekDay(page, training)).toHaveAttribute("aria-pressed", "true");
     const pair = weekDay(page, "2027-01-12");
     const order = ["Training", "Lift"];
-    const size = await expectInlinePair(pair, order);
+    await expectInlinePair(pair, order);
     const matchDay = weekDay(page, "2027-01-16");
     await expect(matchDay.locator(".schedule-week-entry")).toHaveText(["Team bus 13:30", "Orlando 16:00"]);
     await expect(matchDay.locator(".schedule-week-summary > small")).toHaveText("Note");
-    await expect(week).toContainText("Passing warm-up");
-    await expect(week).toContainText("6v4 through the lines");
-    await expect(week).toContainText("8v8 plus goalkeepers");
-    await expect(week.locator(".session-visual-board")).toBeVisible();
-    await expect(week.locator('.schedule-week-picture [role="button"]')).toHaveCount(0);
-    await expect(week.locator(".session-tactical-blue-player").first()).not.toHaveCSS("border-color",
-      await week.locator(".session-tactical-red-player").first().evaluate(el => getComputedStyle(el).borderColor));
+    const detail = week.locator("#scheduleWeekDetail");
+    await expect(detail.locator("time")).toHaveAttribute("datetime", training);
+    await expect(detail).toHaveText("Thursday, 14 January 2027");
+    await expect(week).not.toContainText(/Passing warm-up|6v4 through the lines|8v8 plus goalkeepers|Open session/);
+    await expect(week.locator(".session-visual-board, .schedule-week-picture, [data-schedule-open-session-date]")).toHaveCount(0);
     await expect(weekDay(page, training)).toContainText("70 min");
     expect((await page.locator(".schedule-hero-card").boundingBox()).height).toBeLessThanOrEqual(136);
     if (width > 600) {
       expect((await week.boundingBox()).height).toBeLessThan(720);
-      await expect(week.locator("[data-schedule-open-session-date]")).toBeInViewport();
+      await expect(detail.locator("time")).toBeInViewport();
     }
     for (const panel of [page.locator(".schedule-hero-card"), week]) {
       expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     }
     await page.screenshot({ path: info.outputPath("schedule-week.png"), animations: "disabled", fullPage: true });
-    const detail = week.locator("#scheduleWeekDetail");
     await pair.click();
-    expect(await expectInlinePair(detail, order)).toEqual(size);
-    await detail.screenshot({ path: info.outputPath("week-pair.png"), animations: "disabled" });
+    await expect(detail).toHaveText("Tuesday, 12 January 2027");
     await matchDay.click();
-    await expect(detail.locator(".schedule-week-entry")).toHaveText(["Team bus 13:30 Meet by the lobby", "Orlando 16:00"]);
-    await expect(detail.locator(".schedule-week-activity")).toHaveText(["Team bus", "Orlando"]);
-    await expect(week).toContainText("Orlando");
-    await expect(week).toContainText("Team bus");
-    await expect(week).toContainText("Meet at the west entrance");
-    await expect(week).not.toContainText("Passing warm-up");
-    await expect(week.locator("[data-schedule-open-session-date]")).toHaveCount(0);
+    await expect(detail).toHaveText("Saturday, 16 January 2027");
+    await expect(detail.locator("[data-schedule-agenda]")).toHaveAttribute("data-schedule-agenda", "2027-01-16");
+    await expect(matchDay.locator(".schedule-week-activity")).toHaveText(["Team bus", "Orlando"]);
     await weekDay(page, training).click();
     expect(await savedPlans(page)).toEqual(before);
-    await week.locator(`[data-schedule-open-session-date="${training}"]`).click();
-    await expect(page.locator(`.session-date-strip .is-active[data-session-date="${training}"]`)).toBeVisible();
+    await expect(detail).toHaveText("Thursday, 14 January 2027");
   });
 }
 
@@ -130,7 +120,7 @@ const activityColors = (page, selector) => page.evaluate(selector =>
   })), selector);
 
 for (const theme of ["light", "dark"]) {
-  test(`Week rows and details use Month colors for each activity in ${theme} mode`, async ({ page }) => {
+  test(`Week rows alone use Month colors for each activity in ${theme} mode`, async ({ page }) => {
     await boot(page, 1418, theme, [
       { id: "idp", date: "2027-01-13", type: "training", title: "IDP" },
       { id: "meeting", date: "2027-01-15", type: "meeting", title: "Meeting" },
@@ -154,12 +144,12 @@ for (const theme of ["light", "dark"]) {
       const row = weekDay(page, date);
       await row.click();
       expect(await activityColors(page, `${weekDaySelector(date)} .schedule-week-activity`)).toEqual(expected);
-      expect(await activityColors(page, "#scheduleWeekDetail .schedule-week-activity")).toEqual(expected);
+      await expect(page.locator("#scheduleWeekDetail .schedule-week-activity")).toHaveCount(0);
     }
   });
 }
 
-test("Reordering in Month updates Week and shows each activity once in the day detail", async ({ page }) => {
+test("Reordering in Month updates Week without repeating the activities in the day program", async ({ page }) => {
   await boot(page);
   const date = "2027-01-12";
   const row = weekDay(page, date);
@@ -170,11 +160,9 @@ test("Reordering in Month updates Week and shows each activity once in the day d
     await showWeek(page);
     await row.click();
     const detail = page.locator("#scheduleWeekDetail");
-    const size = await expectInlinePair(row, order);
-    expect(await expectInlinePair(detail, order)).toEqual(size);
-    expect((await detail.innerText()).match(/\b(?:Training|Lift)\b/g)).toEqual(order);
-    await expect(page.locator("#scheduleWeekDetail .schedule-week-blocks")).toHaveCount(0);
-    await expect(page.locator(`[data-schedule-open-session-date="${date}"]`)).toBeVisible();
+    await expectInlinePair(row, order);
+    await expect(detail).toHaveText("Tuesday, 12 January 2027");
+    await expect(detail.locator(".schedule-week-blocks, [data-schedule-open-session-date]")).toHaveCount(0);
     expect(await savedPlans(page)).toEqual(before);
     if (order[0] === "Training") {
       await page.locator('[data-schedule-mode="month"]').click();
@@ -248,7 +236,10 @@ for (const [width, theme] of [[1418, "light"], [320, "dark"]]) {
     await expect(page.locator(".schedule-week-days")).not.toContainText("Morning briefing");
     expect(calls).toEqual([["GET", "?date=" + training, "Bearer synthetic"]]);
     expect(await agenda.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
-    await agenda.screenshot({ path: info.outputPath("agenda.png"), animations: "disabled" });
+    const detail = page.locator("#scheduleWeekDetail");
+    await expect(detail).not.toContainText(/Breaking the press|Passing warm-up|70 min|Open session/);
+    await expect(weekDay(page, training)).toContainText("Breaking the press");
+    await page.screenshot({ path: info.outputPath("agenda.png"), animations: "disabled", fullPage: true });
     entries = [{ ...entries[1], title: "New <b>time</b>" }];
     await page.clock.fastForward(301000);
     await expect(agenda.locator("li strong")).toHaveText(["New <b>time</b>"]);
@@ -257,7 +248,7 @@ for (const [width, theme] of [[1418, "light"], [320, "dark"]]) {
     await weekDay(page, "2027-01-16").click();
     await expect.poll(() => calls.at(-1)[1]).toBe("?date=2027-01-16");
     await expect(agenda).toBeHidden();
-    await expect(page.locator("#scheduleWeekDetail")).toContainText("Meet at the west entrance");
+    await expect(detail).toHaveText("Saturday, 16 January 2027");
     await page.locator('[data-schedule-mode="month"]').click();
     const count = calls.length;
     await page.clock.fastForward(301000);
@@ -323,7 +314,7 @@ test("Week clears the previous team's day on account change and can enable a new
   await expect(agenda).not.toContainText("Home meeting");
 });
 
-test("Without a configured calendar Week stays unchanged and stops polling", async ({ page }) => {
+test("Without a configured calendar Week shows only the date on the right and stops polling", async ({ page }) => {
   let calls = 0;
   await page.route("**/api/schedule-agenda**", route => {
     calls++;
@@ -336,6 +327,7 @@ test("Without a configured calendar Week stays unchanged and stops polling", asy
   await done;
   await weekDay(page, "2027-01-12").click();
   await expect(page.locator("#scheduleWeekDetail [data-schedule-agenda]")).toBeHidden();
-  await expectInlinePair(page.locator("#scheduleWeekDetail"), ["Training", "Lift"]);
+  await expectInlinePair(weekDay(page, "2027-01-12"), ["Training", "Lift"]);
+  await expect(page.locator("#scheduleWeekDetail")).toHaveText("Tuesday, 12 January 2027");
   expect(calls).toBe(1);
 });

@@ -250,8 +250,17 @@
   #analysisRoomWorkspace .fs-timeline-tools strong { width: 34px; }
 }
 @container fs-review (max-width: 620px) {
+  #analysisRoomWorkspace .is-code-mode .fs-review-bar { padding-block: 2px; row-gap: 2px; }
   #analysisRoomWorkspace .fs-review-bar .fs-review-actions { flex: 1 1 0; }
-  #analysisRoomWorkspace .fs-review-actions .fs-review-stats { flex-basis: 100%; white-space: normal; text-wrap: balance; }
+  #analysisRoomWorkspace .fs-review-actions .fs-review-stats {
+    flex-basis: 100%;
+    /* The selection label can wrap. Keep the timeline in place when choosing a clip. */
+    min-block-size: 2lh;
+    display: grid;
+    align-items: center;
+    white-space: normal;
+    text-wrap: balance;
+  }
 }
 @container fs-review (max-width: 325px) {
   #analysisRoomWorkspace .fs-review-bar button { padding-inline:3px; gap:2px; }

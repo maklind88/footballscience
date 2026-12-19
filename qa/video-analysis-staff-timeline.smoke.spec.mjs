@@ -138,6 +138,15 @@ test("history opens just my saved tag without changing a multi-tag selection", a
   expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "save-clip"))).toEqual([]);
 });
 
+async function captureCodeTimeline(page, path) {
+  // Entering Code mode can replace the timeline node while the screenshot is being taken.
+  const timeline = page.locator(".is-code-mode .video-analysis-fs-player-timeline");
+  await expect(timeline).toBeVisible();
+  const clip = await timeline.boundingBox();
+  expect(clip).not.toBeNull();
+  await page.screenshot({ clip, path });
+}
+
 test("timeline tools fit a small screen and Code mode even with a single clip selected", async ({ page }, info) => {
   await page.setViewportSize({ width:390, height:760 });
   await open(page);
@@ -152,7 +161,7 @@ test("timeline tools fit a small screen and Code mode even with a single clip se
   }
   await page.locator("[data-video-analysis-code-mode]").click();
   await expect(page.locator(".is-code-mode .video-analysis-clip-block")).toBeInViewport();
-  await page.locator(".video-analysis-fs-player-timeline").screenshot({ path:info.outputPath("code-timeline.png") });
+  await captureCodeTimeline(page, info.outputPath("code-timeline.png"));
 });
 
 test("mobile Code mode keeps selected clips visible below timeline tools", async ({ page }, info) => {
@@ -161,7 +170,7 @@ test("mobile Code mode keeps selected clips visible below timeline tools", async
   await page.locator(".video-analysis-clip-block").click();
   await page.locator("[data-video-analysis-code-mode]").click();
   await expect(page.locator(".is-code-mode .video-analysis-clip-block")).toBeInViewport({ratio:0.9});
-  await page.locator(".video-analysis-fs-player-timeline").screenshot({ path:info.outputPath("phone-code.png") });
+  await captureCodeTimeline(page, info.outputPath("phone-code.png"));
 });
 
 test("other staff tags at this time never change the timeline filter or unsaved note", async ({ page }) => {

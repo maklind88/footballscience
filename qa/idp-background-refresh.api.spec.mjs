@@ -110,6 +110,32 @@ test("an older refresh cannot overwrite a completed newer refresh", async () => 
   expect(store.getState().playerDetail.profile.playerName).toBe("Latest");
 });
 
+test("a background refresh cannot supersede the initial player read", async () => {
+  const f = fixture();
+  const selection = f.actions.selectPlayer("p1");
+  expect(f.store.getState().playerDetail.pending).toBe(true);
+  f.dashboard.resolve(f.dashboardPayload);
+  f.player.resolve(f.playerPayload);
+  expect(await f.actions.refreshSelectedPlayer({ background: true })).toBe(false);
+  await selection;
+  expect(f.store.getState().playerDetail.evidence[0].id).toBe("new");
+  expect(f.store.getState().playerDetail.pending).toBeFalsy();
+});
+
+test("the Squad fallback is available only after a failed player read", async () => {
+  const store = createIdpStore();
+  const player = deferred();
+  const actions = createIdpActions({ store, api: { loadPlayer: () => player.promise },
+    context: { getPlayerProfilesState: () => ({ players: [{ id: "p1", name: "Test Player" }] }) },
+  });
+  const selection = actions.selectPlayer("p1");
+  expect(store.getState().playerDetail.goals).toBeUndefined();
+  player.reject(new Error("Network error"));
+  await selection;
+  expect(store.getState().playerDetail).toMatchObject({ profile: { playerId: "p1" }, goals: [] });
+  expect(store.getState().playerDetail.pending).toBeFalsy();
+});
+
 test("a late player selection cannot replace the currently selected player", async () => {
   const store = createIdpStore();
   const oldPlayer = deferred();

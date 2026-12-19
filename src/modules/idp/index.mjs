@@ -351,6 +351,7 @@ async function boot(activeRuntime) {
   await activeRuntime.actions.loadDashboard();
   const state = activeRuntime.store.getState();
   const routedPlayer = route && state.dashboardPlayers.find((entry) => entry.profile.playerId === route.playerId);
+  // An early click on a Squad row already started its own player request.
   if (routedPlayer && !state.ui.selectedPlayerId) {
     const actionMode = !state.ui.error && routedPlayer.overallStatus === route.status ? route.actionMode : "";
     const detail = await activeRuntime.actions.selectPlayer(route.playerId, { profileView: route.profileView });
@@ -358,11 +359,6 @@ async function boot(activeRuntime) {
       scrollWorkspaceTop(activeRuntime);
       focusRoutedProfile(activeRuntime, actionMode, detail?.profile?.playerId === route.playerId ? detail : null);
     }
-    return;
-  }
-  const playerId = state.ui.selectedPlayerId || "";
-  if (playerId) {
-    await activeRuntime.actions.selectPlayer(playerId, { preserveProfileView: true });
   }
 }
 

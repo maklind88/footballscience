@@ -331,13 +331,15 @@ function renderWorkspaceHeader(state = {}, canEdit = false, options = {}) {
   if (hasSelectedPlayer && profile.playerId === ui.selectedPlayerId) {
     const idpInactive = isInactiveIdpProfile(profile);
     const focusId = focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
-    const ownerId = primaryOwnerId(profile, focus || {});
     const playerSummary = state.dashboardPlayers?.find((entry) => entry.profile?.playerId === profile.playerId);
+    const ownerId = detail.pending
+      ? primaryOwnerId(playerSummary?.profile || profile, playerSummary?.focus || {})
+      : primaryOwnerId(profile, focus || {});
     const status = idpInactive ? "No Active IDP"
       : playerSummary?.overallStatus || activeFocus(detail)?.status || "No Active Focus";
     const position = profilePositionLabel(profile);
     const ownerLabel = formatStaffName(ownerId, options);
-    const headerActions = [
+    const headerActions = detail.pending ? "" : [
       renderCoachAssist(detail, profile, focus, idpInactive, canEdit),
       renderStageQuickActions(canEdit, focusId, idpInactive),
     ].filter(Boolean).join("");
@@ -348,11 +350,11 @@ function renderWorkspaceHeader(state = {}, canEdit = false, options = {}) {
           <div class="workspace-top-card__copy">
             <div class="idp-profile-header-name">
               <h1 class="workspace-top-card__title">${escapeHtml(profile.playerName || "Player")}</h1>
-              ${renderPlayerStatusBadge(status, profile.playerName || "Player", { inProfile: true })}
+              ${ui.loading ? "" : renderPlayerStatusBadge(status, profile.playerName || "Player", { inProfile: true })}
             </div>
             <div class="idp-profile-header-meta">
               <span>${escapeHtml(position)}</span>
-              <span class="idp-profile-header-coach"><small>IDP Coach</small> <strong>${escapeHtml(ownerLabel)}</strong></span>
+              ${detail.pending && !ownerId ? "" : `<span class="idp-profile-header-coach"><small>IDP Coach</small> <strong>${escapeHtml(ownerLabel)}</strong></span>`}
             </div>
           </div>
         </div>
@@ -1510,14 +1512,19 @@ function renderProfileDevelopment(detail, ui, options, focus, canEdit, canShare,
 
 function renderPlayerProfile(state = {}, canEdit = false, options = {}) {
   const detail = state.playerDetail;
-  if (!detail?.profile?.playerId) {
-    return `<section class="idp-player-profile"><div class="idp-muted">Loading player profile.</div></section>`;
+  const ui = state.ui || {};
+  const profileView = normalizeProfileView(ui.profileView);
+  if (detail?.pending || !detail?.profile?.playerId) {
+    return `<section class="idp-player-profile idp-profile-experience">
+      ${renderProfileMenu(profileView)}
+      ${detail?.pending ? `<div class="idp-profile-loading" aria-busy="true">
+        <span role="status">Loading player profile…</span>
+      </div>` : '<div class="idp-muted">Return to Squad to reload this player.</div>'}
+    </section>`;
   }
   const profile = detail.profile;
   const focus = activeFocus(detail, state.ui?.selectedFocusId);
   const idpInactive = isInactiveIdpProfile(profile);
-  const ui = state.ui || {};
-  const profileView = normalizeProfileView(state.ui?.profileView || "");
   const canShare = canEdit && !idpInactive && canSharePlayerDevelopment(options);
   return `
     <section class="idp-player-profile idp-profile-experience">
@@ -1549,7 +1556,7 @@ export function renderIdpWorkspace(state = {}, options = {}) {
   return `
     <section class="idp-shell${hasSelectedPlayer ? " is-profile-mode" : " is-overview-mode"}">
       ${renderWorkspaceHeader(state, canEdit, options)}
-      ${ui.loading ? `<div class="idp-notice is-loading platform-inline-toast" role="status" aria-live="polite">Loading player development plans.</div>` : ""}
+      ${ui.loading && !hasSelectedPlayer ? `<div class="idp-notice is-loading platform-inline-toast" role="status" aria-live="polite">Loading player development plans.</div>` : ""}
       ${ui.error ? `<div class="idp-notice is-warning">${escapeHtml(ui.error)}</div>` : ""}
       ${ui.message ? `<div class="idp-notice platform-inline-toast is-success" role="status" aria-live="polite">${escapeHtml(ui.message)}</div>` : ""}
       ${hasSelectedPlayer ? renderPlayerProfile(state, canEdit, options) : renderOverviewBoard(state, ui, options)}

@@ -253,11 +253,13 @@ export function createIdpActions({ store, api, context = {} }) {
   async function selectPlayer(playerId, options = {}) {
     const generation = ++loadGeneration;
     const safePlayerId = normalizeText(playerId, 160);
-    const { ui: currentUi, playerDetail } = store.getState();
+    const { ui: currentUi, dashboardPlayers } = store.getState();
     const fallbackPlayer = findSquadPlayer(getSquadState(), safePlayerId);
     const fallbackDetail = fallbackPlayer ? buildLegacyPlayerDetail(fallbackPlayer) : null;
+    // Squad knows the identity, but its empty collections say nothing about the saved plan.
+    const profile = fallbackDetail?.profile || dashboardPlayers.find((entry) => entry.profile?.playerId === safePlayerId)?.profile;
     store.setState({
-      ...(fallbackDetail || playerDetail?.profile?.playerId !== safePlayerId ? { playerDetail: fallbackDetail } : {}),
+      playerDetail: safePlayerId ? { profile, pending: true } : null,
       ui: {
         openFilterMenu: "",
         selectedPlayerId: safePlayerId,
@@ -300,13 +302,17 @@ export function createIdpActions({ store, api, context = {} }) {
       return normalized;
     } catch (error) {
       if (generation !== loadGeneration || store.getState().ui.selectedPlayerId !== safePlayerId) return;
-      if (!fallbackPlayer) store.setState({ ui: { error: error.message || "Could not load player IDP." } });
+      store.setState({
+        playerDetail: fallbackDetail,
+        ui: { error: fallbackDetail ? "" : error.message || "Could not load player IDP." },
+      });
     }
   }
 
   async function refreshSelectedPlayer({ background = false } = {}) {
     const initial = store.getState();
     const playerId = selectedPlayerIdFromState(initial);
+    if (background && playerId && initial.playerDetail?.pending) return false;
     const generation = ++loadGeneration;
     const initialUi = JSON.stringify(initial.ui);
     const fallback = buildIdpDashboardFromSquadState(getSquadState());

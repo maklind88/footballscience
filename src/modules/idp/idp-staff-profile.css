@@ -1,4 +1,15 @@
-/* Each card owns its shortcuts. The weekly panel follows the main focus. */
+.idp-profile-loading {
+  display: grid;
+  place-items: center;
+  min-height: clamp(180px, 42vh, 380px);
+  color: var(--idp-profile-muted);
+  font-size: .875rem;
+}
+/* Only show a message for slower reads. Never delay the actual profile. */
+.idp-profile-loading > span { animation: idp-loading-label .25s step-end; }
+@keyframes idp-loading-label { from { opacity: 0; } to { opacity: 1; } }
+
+/* Each card owns its shortcuts. */
 .idp-focus-overview { container: idp-focus / inline-size; }
 .idp-focus-overview > .idp-focus-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .idp-focus-slot > .idp-development-slot-empty:has(> button) {

@@ -21,3 +21,38 @@ for (const workspace of ["home", "idp"]) {
     expect(await page.evaluate(() => window.__qaWorkspaceStart)).toEqual(times);
   });
 }
+
+test("IDP program files can arrive during startup without running the workspace early", async ({ page, baseURL }) => {
+  await installSetPiecesCentralFixture(page);
+  const paths = [];
+  const entry = "/src/modules/idp/index.mjs";
+  const sheet = "/src/modules/idp/idp.css";
+  page.on("request", request => paths.push(new URL(request.url())));
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route("**/app-runtime.js*", async route => {
+    await gate;
+    await route.continue();
+  });
+  await page.route("**/api/idp?*", route => route.fulfill({ json: { players: [], sync: { revision: 1 } } }));
+  try {
+    await page.goto(new URL("/?workspace=idp", baseURL).href, { waitUntil: "commit" });
+    await expect.poll(() => [entry, sheet].every(path => paths.some(url => url.pathname === path))).toBe(true);
+    expect(paths.some(url => url.pathname === "/api/idp")).toBe(false);
+    await expect(page.locator("#hubShell")).toBeHidden();
+  } finally {
+    release();
+  }
+  await expect(page.locator("[data-idp-search]")).toBeVisible();
+  const version = await page.evaluate(() => window.__assetVersion);
+  for (const path of [entry, sheet]) {
+    expect(paths.filter(url => url.pathname === path).map(url => url.searchParams.get("v"))).toEqual([version]);
+  }
+});
+
+test("direct Home takes precedence over the last workspace and never hints IDP", async ({ page, baseURL }) => {
+  await installSetPiecesCentralFixture(page);
+  await page.addInitScript(() => sessionStorage.setItem("football-workspace-last-active-local-v1", "idp"));
+  await measureWorkspaceStartup(page, baseURL, "home");
+  await expect(page.locator('link[rel=modulepreload][href*="/idp/index.mjs"]')).toHaveCount(0);
+});

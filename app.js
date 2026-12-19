@@ -25,12 +25,44 @@ for (const href of [
   "./src/modules/medical/index.mjs",
   "./src/modules/presentation-mode/presentation-mode-controller.mjs",
   "./src/modules/periodization/periodization-controller.mjs",
-]) {
+]) hint(href);
+
+// Hints may fetch public files only. The router still owns access and rendering.
+function hint(href, style = false) {
   const link = document.createElement("link");
-  link.rel = "modulepreload";
+  link.rel = style ? "preload" : "modulepreload";
+  if (style) link.as = "style";
   link.href = import.meta.resolve?.(href) ?? href;
   link.fetchPriority = "low";
   document.head.append(link);
+}
+
+function hintWorkspace() {
+  if (!window.platformAuthStore?.getCurrentUser?.() || navigator.connection?.saveData) return;
+  const params = new URLSearchParams(location.search);
+  let id = window.__pendingWorkspaceId || params.get("workspace") || params.get("space");
+  if (!id) {
+    const key = "football-workspace-last-active-local-v1";
+    try { id = sessionStorage.getItem(key) || localStorage.getItem(key); } catch { return; }
+  }
+  const entries = new Map([
+    ["idp", ["src/modules/idp/index.mjs", "src/modules/idp/idp.css"]],
+    ["analysis-room", ["src/modules/video-analysis/index.js", "src/modules/video-analysis/video-analysis.css"]],
+    ["gameplan", ["gameplan.js", "gameplan.css"]],
+    ["scouting", ["scouting-workspace.js", "scouting-workspace.css"]],
+    ["transfer-room", ["transfer-room.js", "transfer-room.css"]],
+  ]);
+  const entry = entries.get(id);
+  if (!entry) return;
+  hint("./" + entry[0] + versionQuery);
+  hint("./" + entry[1] + versionQuery, true);
+  if (id === "idp") {
+    for (const name of ["idp-renderer", "idp-player-board-runtime", "idp-player-board-renderer",
+      "game-model/action-controller", "game-model/action-renderer", "idp-clip-preview-controller",
+      "idp-staff-player-feedback"]) {
+      hint("./src/modules/idp/" + name + ".mjs");
+    }
+  }
 }
 
 const loadData = file => new Promise(resolve => {
@@ -44,4 +76,5 @@ await Promise.all([
   loadData("periodization-import-data.js"),
   loadData("schedule-import-data.js"),
 ]);
+hintWorkspace();
 await import(runtime);

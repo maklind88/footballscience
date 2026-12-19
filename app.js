@@ -38,7 +38,8 @@ function hint(href, style = false) {
 }
 
 function hintWorkspace() {
-  if (!window.platformAuthStore?.getCurrentUser?.() || navigator.connection?.saveData) return;
+  const user = window.platformAuthStore?.getCurrentUser?.();
+  if (!user || navigator.connection?.saveData) return;
   const params = new URLSearchParams(location.search);
   let id = window.__pendingWorkspaceId || params.get("workspace") || params.get("space");
   if (!id) {
@@ -54,6 +55,8 @@ function hintWorkspace() {
   ]);
   const entry = entries.get(id);
   if (!entry) return;
+  if (["scouting", "transfer-room", "gameplan"].includes(id) &&
+      !window.platformAuthStore.canPreviewWorkspaces?.(user)) return;
   hint("./" + entry[0] + versionQuery);
   hint("./" + entry[1] + versionQuery, true);
   if (id === "idp") {

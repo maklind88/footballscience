@@ -64,6 +64,18 @@ test("direct Home takes precedence over the last workspace and never hints IDP",
   await expect(page.locator('link[rel=modulepreload][href*="/idp/index.mjs"]')).toHaveCount(0);
 });
 
+test("a stale preview link never preloads an inaccessible workspace", async ({ page }) => {
+  await installSetPiecesCentralFixture(page);
+  const requests = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname.startsWith("/scouting-workspace.")) requests.push(request.url());
+  });
+  await page.goto("/?workspace=scouting", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "home");
+  await expect(page.locator("#dashboardSchedulePreview")).toBeVisible();
+  expect(requests).toEqual([]);
+});
+
 for (const preview of [true, false]) {
   test(`a slow IDP start precedes optional background work (preview access ${preview})`, async ({ page }) => {
     const fixture = await installSetPiecesCentralFixture(page);

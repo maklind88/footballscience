@@ -150,6 +150,24 @@ test("a single-position player shows only ST and staff can rate it directly", as
   expect(writes).toEqual([]);
 });
 
+test("the profile pitch grows on desktop while keeping the goalkeeper aligned and facts visible", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  await mount(page, { squadPlayer: { ...player, position: "Goalkeeper", primaryRole: "GK", secondaryRoles: [] } });
+  const pitch = page.getByRole("group", { name: "Rate positions" });
+  const keeper = visiblePins(page);
+  await expect(keeper).toHaveText(["GK"]);
+  const field = await pitch.boundingBox();
+  const pin = await keeper.boundingBox();
+  expect(field.width).toBeGreaterThan(335);
+  expect(field.height / field.width).toBeCloseTo(410 / 300, 2);
+  expect(pin.x + pin.width / 2).toBeCloseTo(field.x + field.width / 2, 0);
+  expect((pin.y + pin.height / 2 - field.y) / field.height).toBeCloseTo(.86, 2);
+  await expect(page.locator(".idp-bio-attributes")).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath("profile-goalkeeper.png"), fullPage: true });
+  await page.setViewportSize({ width: 1470, height: 960 });
+  expect((await pitch.boundingBox()).width).toBeGreaterThan(field.width);
+});
+
 test("the compact profile pitch keeps adjacent roles and both goals separated", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 763 });
   const roles = ["GK", "LB", "CB", "RB", "LWB", "RWB", "6", "8", "10", "LW", "ST", "RW"];

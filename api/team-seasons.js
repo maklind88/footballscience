@@ -4,7 +4,7 @@ const { resolvePlatformActorScope } = require("./_lib/platform-identity.js");
 const { membershipCoversTeam } = require("./_lib/leaderboard-scope.js");
 const { resolveSquadTeam } = require("./_lib/leaderboard-database.js");
 const { isUuid } = require("./_lib/leaderboard-contract.js");
-const { createTeamSeason, listTeamSeasons, renameTeamSeason } = require("./_lib/team-seasons-database.js");
+const { createTeamSeason, listTeamSeasons, renameTeamSeason, setTeamHomeSeason } = require("./_lib/team-seasons-database.js");
 const { hasModulePermission, normalizeRole, scopedAdminRoles } = require("../src/core/permission-matrix.cjs");
 
 const route = "/api/team-seasons";
@@ -55,6 +55,10 @@ function parseSeasonRename(body) {
   return { teamId, seasonId: seasonId.trim(), label };
 }
 
+function isHomeSeason(season, id) {
+  return season.id === id && isDate(season.startsOn) && isDate(season.endsOn) && season.startsOn <= season.endsOn;
+}
+
 function createTeamSeasonsHandler({
   readActor = getCurrentActor,
   readScope = resolvePlatformActorScope,
@@ -62,6 +66,7 @@ function createTeamSeasonsHandler({
   listSeasons = listTeamSeasons,
   saveSeason = createTeamSeason,
   renameSeason = renameTeamSeason,
+  setHomeSeason = setTeamHomeSeason,
 } = {}) {
   return async (req, res) => {
     sendCorsHeaders(res);
@@ -73,32 +78,42 @@ function createTeamSeasonsHandler({
     const fail = (status, reason) => sendJson(res, status, { ok: false, reason });
     if (!["GET", "POST", "PATCH"].includes(req.method)) return fail(405, "Method not allowed.");
     const action = req.method === "GET" ? "read" : "write";
-    const isRename = req.method === "PATCH";
+    const adminChange = req.method === "PATCH";
 
     try {
       const actor = await readActor(req.headers?.authorization || req.headers?.Authorization);
       const preflight = guardApiRequest(req, res, { route, moduleId, action, actor, requireAuth: true, enforcePermission: false });
       if (!preflight.ok) return;
 
-      const platform = await readScope(actor);
+      const platform = await readScope(actor, { includeHomeSeason: true });
       if (!platform.ok) return fail(platform.status || 503, "Platform team access could not be verified.");
       if (platform.actor?.id !== actor.id || platform.actor.status !== "active") return fail(403, "Active staff access is required.");
       const context = resolveSeasonTeam(platform, action);
       if (!context) return fail(403, "An active staff membership for the current team is required.");
       const { team, role, canCreate, renameRole } = context;
       const permission = enforceApiPermission(req, res, {
-        route, moduleId, action, actor: { id: actor.id, role: isRename ? renameRole : role },
-        permissionDeniedReason: isRename ? "An active administrator membership for the current team is required." : undefined,
+        route, moduleId, action, actor: { id: actor.id, role: adminChange ? renameRole : role },
+        permissionDeniedReason: adminChange ? "An active administrator membership for the current team is required." : undefined,
       });
       if (!permission.ok) return;
 
-      let season;
+      const canSetHomeSeason = Boolean(renameRole) && actor.canPreviewWorkspaces === true;
+      let season, homeSeasonId;
       if (action === "write") {
         const body = await parseJsonBody(req, { maxBytes: 4096 });
-        season = isRename ? parseSeasonRename(body) : parseSeason(body);
-        if (!season) return fail(400, isRename ? "Select a season and enter a valid season name."
-          : "Enter a season name and valid start and end dates in date order.");
-        if (season.teamId !== team.id) return fail(403, "The selected team has changed. Reload and try again.");
+        if (body && Object.hasOwn(body, "homeSeasonId")) {
+          if (!adminChange || !canSetHomeSeason) return fail(403, "Admin access is required to set the team's Home season.");
+          homeSeasonId = body.homeSeasonId;
+          if (Object.keys(body).length !== 2 || typeof body.teamId !== "string" || !isUuid(body.teamId)
+            || (homeSeasonId !== null && (typeof homeSeasonId !== "string" || !isUuid(homeSeasonId)))) {
+            return fail(400, "Select a valid Home season.");
+          }
+        } else {
+          season = adminChange ? parseSeasonRename(body) : parseSeason(body);
+          if (!season) return fail(400, adminChange ? "Select a season and enter a valid season name."
+            : "Enter a season name and valid start and end dates in date order.");
+        }
+        if (body.teamId !== team.id) return fail(403, "The selected team has changed. Reload and try again.");
       }
 
       const mapping = await readSquadTeam({ teamId: team.id, organizationId: team.organizationId });
@@ -111,7 +126,19 @@ function createTeamSeasonsHandler({
         return fail(409, "The Squad team mapping could not be verified.");
       }
 
-      if (isRename) {
+      if (homeSeasonId !== undefined) {
+        if (homeSeasonId !== null) {
+          const catalogue = await listSeasons(squadTeam);
+          if (!catalogue.ok) return fail(catalogue.status || 503, catalogue.reason);
+          if (!catalogue.seasons.some(entry => isHomeSeason(entry, homeSeasonId))) {
+            return fail(404, "This season is unavailable for the current team.");
+          }
+        }
+        const saved = await setHomeSeason(team, actor.id, homeSeasonId);
+        return saved.ok ? sendJson(res, 200, saved) : fail(saved.status || 503, saved.reason);
+      }
+
+      if (adminChange) {
         const result = await renameSeason(squadTeam, { seasonId: season.seasonId, label: season.label });
         return result.ok ? sendJson(res, 200, { ok: true, season: result.season }) : fail(result.status || 503, result.reason);
       }
@@ -122,6 +149,7 @@ function createTeamSeasonsHandler({
         ? sendJson(res, 201, { ok: true, season: result.season })
         : sendJson(res, 200, {
           ok: true, team: { id: team.id, name: team.name }, canCreate, canRename: Boolean(renameRole), seasons: result.seasons,
+          canSetHomeSeason, homeSeasonId: result.seasons.find(entry => isHomeSeason(entry, team.homeSeasonId))?.id ?? null,
         });
     } catch (error) {
       if (error?.code === "BODY_TOO_LARGE") return fail(413, "Request body is too large.");

@@ -88,6 +88,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
     getCurrentUser, getAuthToken: getSeasonAuthToken, canAccessSchedule, canAccessWorkspace,
     isHome: () => getActiveWorkspaceId() === "home",
     onNewDay: renderCards,
+    onRefreshSeason: () => syncTeamSeasons(getCurrentUser(), true),
     selectDate: (date, step) => {
       schedulePreviewMonthValue = date;
       schedulePreviewSelectedDate = date;
@@ -119,17 +120,17 @@ export function createDashboardRuntimeController(dependencies = {}) {
     },
   });
 
-  function syncTeamSeasons(user = getCurrentUser()) {
-    if (!user?.id || !canAccessWorkspace("admin")) {
+  function syncTeamSeasons(user = getCurrentUser(), revalidate = false) {
+    if (!user?.id) {
       seasonPicker.reset();
       return;
     }
-    seasonPicker.refresh(user.id, JSON.stringify([user.organizationId, user.clubId, user.teamId, user.role]));
+    seasonPicker.refresh(user.id, JSON.stringify([user.organizationId, user.clubId, user.teamId, user.role]), revalidate);
   }
 
   function mountTeamSeasons(host) {
-    if (!host || !seasonRoot) return seasonPicker.reset();
-    syncTeamSeasons();
+    if (!host || !seasonRoot || !canAccessWorkspace("admin")) return;
+    syncTeamSeasons(getCurrentUser(), getActiveWorkspaceId() === "admin");
     host.replaceChildren(seasonRoot);
   }
 

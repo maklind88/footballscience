@@ -41,7 +41,7 @@ export function createHomeSeasonPicker({
   root.innerHTML = `
     <div class="home-season-info">
       <strong>Team seasons<span data-home-season-owner></span></strong>
-      <small>Your selection filters Home and search on this device.</small>
+      <small>This selection filters Home and search for everyone on the team.</small>
     </div>
     <details class="home-season-disclosure">
       <summary class="home-season-trigger">
@@ -98,6 +98,7 @@ export function createHomeSeasonPicker({
   const renameButton = actions.querySelector("[data-home-season-rename]");
   const newButton = actions.querySelector("[data-home-season-new]");
   const loadError = root.querySelector(".home-season-load-error");
+  const errorText = loadError.querySelector("span");
   const retryButton = loadError.querySelector("button");
   const dialog = root.querySelector("dialog");
   const form = dialog.querySelector("form");
@@ -122,24 +123,16 @@ export function createHomeSeasonPicker({
   let seasonToRename = null;
   let canCreate = false;
   let canRename = false;
+  let canSetHomeSeason = false;
+  let selecting = false;
+  let selectionError = "";
   let saving = false;
 
-  function selectionKey() {
-    return `${selectionKeyPrefix}:${JSON.stringify([userId, team.id])}`;
-  }
-
-  function readSelection() {
+  // Private Season Review still reads this key. Home only trusts the team response.
+  function mirrorSelectionForReview() {
+    if (!canSetHomeSeason || !team) return;
     try {
-      const id = win.localStorage.getItem(selectionKey());
-      return seasons.find((season) => season.id === id) || null;
-    } catch {
-      return null;
-    }
-  }
-
-  function saveSelection() {
-    try {
-      const key = selectionKey();
+      const key = `${selectionKeyPrefix}:${JSON.stringify([userId, team.id])}`;
       if (selectedSeason) win.localStorage.setItem(key, selectedSeason.id);
       else win.localStorage.removeItem(key);
     } catch {}
@@ -148,15 +141,19 @@ export function createHomeSeasonPicker({
   function render() {
     root.hidden = !userId;
     owner.textContent = team?.name ? ` · ${team.name}` : "";
-    const label = selectedSeason?.label || "All seasons";
+    const busy = selecting || loadState === "loading";
+    const label = selecting ? "Saving…" : selectedSeason?.label || (busy && !team ? "Loading…" : "All seasons");
     currentLabel.textContent = label;
+    trigger.setAttribute("aria-busy", String(busy));
     trigger.setAttribute("aria-label", `Season: ${label}`);
     allButton.setAttribute("aria-pressed", String(!selectedSeason));
+    allButton.disabled = !canSetHomeSeason || busy;
     seasonList.replaceChildren(...seasons.map((season) => {
       const button = doc.createElement("button");
       const name = doc.createElement("strong");
       const range = doc.createElement("small");
       button.type = "button";
+      button.disabled = allButton.disabled;
       button.dataset.homeSeasonId = season.id;
       button.setAttribute("aria-pressed", String(season.id === selectedSeason?.id));
       name.textContent = season.label;
@@ -169,18 +166,41 @@ export function createHomeSeasonPicker({
     status.hidden = !message;
     newButton.hidden = !canCreate;
     renameButton.hidden = !canRename || !selectedSeason;
+    newButton.disabled = renameButton.disabled = busy;
     actions.hidden = newButton.hidden && renameButton.hidden;
-    loadError.hidden = loadState !== "error";
+    errorText.textContent = selectionError || "Could not load seasons.";
+    retryButton.hidden = Boolean(selectionError);
+    loadError.hidden = loadState !== "error" && !selectionError;
   }
 
-  function select(season) {
-    const changed = season !== selectedSeason;
-    selectedSeason = season;
-    if (team) saveSelection();
+  async function select(season, created = false) {
+    if (!team || !canSetHomeSeason || saving || selecting || loadPromise) return;
     disclosure.open = false;
-    render();
     trigger.focus();
-    if (changed) onSelect(selectedSeason);
+    if (season === selectedSeason && !selectionError) return;
+    const signal = scopeController.signal;
+    const homeSeasonId = season?.id ?? null;
+    selectionError = "";
+    selecting = true;
+    render();
+    try {
+      const saved = await request("PATCH", signal, { teamId: team.id, homeSeasonId });
+      if (signal.aborted) return;
+      if (saved.teamId !== team.id || saved.homeSeasonId !== homeSeasonId) {
+        throw new Error("Could not confirm the Home season. Reload and try again.");
+      }
+      selectedSeason = season;
+      mirrorSelectionForReview();
+      loadState = "ready";
+    } catch (error) {
+      if (signal.aborted) return;
+      selectionError = created
+        ? "Season created. Choose it again to apply it to the team's Home."
+        : error.message || "Could not save the Home season. Try again.";
+    }
+    selecting = false;
+    render();
+    if (!selectionError) onSelect(selectedSeason);
   }
 
   function showFormError(message = "") {
@@ -227,6 +247,9 @@ export function createHomeSeasonPicker({
     seasonToRename = null;
     canCreate = false;
     canRename = false;
+    canSetHomeSeason = false;
+    selecting = false;
+    selectionError = "";
     disclosure.open = false;
     if (dialog.open) dialog.close();
     form.reset();
@@ -244,14 +267,16 @@ export function createHomeSeasonPicker({
     const response = await fetchImpl(teamSeasonsPath, { method, signal, headers, body: body && JSON.stringify(body) });
     const payload = await response.json().catch(() => null);
     if (!response.ok || payload?.ok !== true) {
-      throw new Error(cleanText(payload?.reason).slice(0, 240) || "The season request failed. Try again.");
+      throw Object.assign(new Error(cleanText(payload?.reason).slice(0, 240) || "The season request failed. Try again."), { status: response.status });
     }
     return payload;
   }
 
   function loadSeasons() {
+    if (loadPromise || selecting || saving || dialog.open) return loadPromise;
     const signal = scopeController.signal;
     loadState = "loading";
+    selectionError = "";
     render();
     loadPromise = (async () => {
       try {
@@ -263,10 +288,17 @@ export function createHomeSeasonPicker({
         seasons = payload.seasons.map(normalizeSeason).filter(Boolean);
         canCreate = payload.canCreate === true;
         canRename = payload.canRename === true;
-        selectedSeason = readSelection();
+        canSetHomeSeason = payload.canSetHomeSeason === true;
+        selectedSeason = seasons.find(entry => entry.id === payload.homeSeasonId) ?? null;
+        mirrorSelectionForReview();
         loadState = "ready";
-      } catch {
+      } catch (error) {
         if (signal.aborted) return;
+        if ([401, 403].includes(error.status)) {
+          team = selectedSeason = null;
+          seasons = [];
+          canCreate = canRename = canSetHomeSeason = false;
+        }
         loadState = "error";
       }
       loadPromise = null;
@@ -282,14 +314,14 @@ export function createHomeSeasonPicker({
     onSelect(null);
   }
 
-  function refresh(nextUserId, nextScope = "") {
+  function refresh(nextUserId, nextScope = "", revalidate = false) {
     const nextId = cleanText(nextUserId);
-    if (nextId === userId && nextScope === scopeKey) return loadPromise;
     if (!nextId) return reset();
-    const previousSeason = selectedSeason;
+    if (nextId === userId && nextScope === scopeKey) return revalidate ? loadSeasons() : loadPromise;
+    const previousTeam = team;
     changeScope(nextId, nextScope);
     const pending = loadSeasons();
-    if (previousSeason) onSelect(null);
+    if (previousTeam) onSelect(null);
     return pending;
   }
 
@@ -383,7 +415,12 @@ export function createHomeSeasonPicker({
       ? seasons.map((entry) => entry.id === seasonId ? season : entry)
       : [season, ...seasons.filter((entry) => entry.id !== season.id)];
     dialog.close();
-    select(season);
+    if (!seasonId && canSetHomeSeason) return select(season, true);
+    if (seasonId) {
+      selectedSeason = season;
+      onSelect(season);
+    }
+    render();
   });
 
   render();

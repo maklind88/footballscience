@@ -215,6 +215,26 @@ test("platform identity database reads are scoped to the signed-in actor", async
     expect(membershipUrl).toContain("deleted_at=is.null");
     const teamUrl = new URL(seenUrls.find((url) => url.includes("/rest/v1/platform_teams?")));
     expect(teamUrl.searchParams.get("id")).toBe(`in.(${teamId},${requestedTeamId})`);
+    expect(teamUrl.searchParams.get("select")).not.toContain("metadata");
+
+    const homeSeasonId = "77777777-7777-4777-8777-777777777777";
+    const home = await platformIdentity.resolvePlatformActorScope({ id: userId }, {
+      includeHomeSeason: true,
+      fetchImpl: async value => {
+        const url = new URL(value);
+        const table = url.pathname.split("/").pop();
+        if (table === "platform_teams") {
+          expect(url.searchParams.get("select").split(",").filter(field => field.includes("metadata")))
+            .toEqual(["home_season_id:metadata->>homeSeasonId"]);
+          expect(url.searchParams.get("id")).toBe(`in.(${teamId})`);
+          return Response.json([{ ...rowsByTable.platform_teams[0], home_season_id: homeSeasonId }]);
+        }
+        if (table === userId) return Response.json({ id: userId, app_metadata: { role: "coach" } });
+        return Response.json(rowsByTable[table] || []);
+      },
+    });
+    expect(home.scope.teams).toMatchObject([{ id: teamId, homeSeasonId }]);
+    expect(home.scope.teams[0]).not.toHaveProperty("metadata");
   } finally {
     process.env.SUPABASE_URL = previousEnv.SUPABASE_URL;
     process.env.SUPABASE_SERVICE_ROLE_KEY = previousEnv.SUPABASE_SERVICE_ROLE_KEY;

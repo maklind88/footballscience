@@ -24,7 +24,7 @@ function update(root, html, doc) {
 
 export function createHomeDayController({
   win, doc, getGrid, selectors, getCurrentUser, getAuthToken, canAccessSchedule, canAccessWorkspace,
-  isHome, selectDate, onNewDay,
+  isHome, selectDate, onNewDay, onRefreshSeason,
 }) {
   let day, agenda, context, access, timer, scope, date, today, season;
   let teamZone = "";
@@ -105,6 +105,7 @@ export function createHomeDayController({
   function tick() {
     if (!visible()) return suspend();
     if (scope !== currentScope()) return refreshScope();
+    onRefreshSeason?.();
     if (today !== todayValue()) return onNewDay();
     draw();
   }
@@ -171,6 +172,7 @@ export function createHomeDayController({
       if (!grid()) return;
       if (!visible()) return suspend();
       if (currentScope() !== scope) return refreshScope();
+      onRefreshSeason?.();
       if (today !== todayValue()) return onNewDay();
       draw();
       if (access?.schedule) feed.sync(date);
@@ -181,6 +183,7 @@ export function createHomeDayController({
     doc.addEventListener("visibilitychange", refresh);
     win?.addEventListener?.("pagehide", suspend);
     win?.addEventListener?.("pageshow", refresh);
+    win?.addEventListener?.("online", refresh);
     win?.addEventListener?.("platform:user-change", () => {
       suspend();
       reset();

@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 
 const require = createRequire(import.meta.url);
 const { createTeamSeasonsHandler } = require("../api/team-seasons.js");
-const { createTeamSeason, listTeamSeasons, renameTeamSeason } = require("../api/_lib/team-seasons-database.js");
+const { createTeamSeason, listTeamSeasons, renameTeamSeason, setTeamHomeSeason } = require("../api/_lib/team-seasons-database.js");
 const { rateLimitBuckets } = require("../api/_lib/platform-security.js");
 const { apiRouteSecurity } = require("../src/core/permission-matrix.cjs");
 
@@ -19,19 +19,22 @@ const savedSeason = { id: "77777777-7777-4777-8777-777777777777", ...season };
 const clubId = "88888888-8888-4888-8888-888888888888";
 const staff = { organizationId, teamId, scope: "team", role: "coach", relationship: "staff", status: "active" };
 const rename = { teamId, seasonId: savedSeason.id, label: "2027/28 First Team" };
+const admin = { actor: { id: actorId, role: "admin", canPreviewWorkspaces: true }, membership: { ...staff, role: "team-admin" } };
+const selection = { teamId, homeSeasonId: savedSeason.id };
 
 test.beforeEach(() => rateLimitBuckets.clear());
 
-function setup({ membership = staff, actor = { id: actorId, role: "admin" }, primaryTeamId = teamId,
+function setup({ membership = staff, actor = { id: actorId, role: "admin" }, primaryTeamId = teamId, preference = {},
   extraTeams = [], extraMemberships = [], readSquadTeam, scopeStatus = "active", operations = {} } = {}) {
   const calls = [];
   const handler = createTeamSeasonsHandler({
     readActor: async () => actor,
-    readScope: async () => ({
+    readScope: async (_, options) => ({
       ok: true,
       actor: { id: actorId, status: scopeStatus, bootstrapRole: "admin", profile: { primaryTeamId } },
       scope: {
-        teams: [{ id: teamId, organizationId, clubId, status: "active", name: "First team" }, ...extraTeams],
+        teams: [{ id: teamId, organizationId, clubId, status: "active", name: "First team",
+          ...(options?.includeHomeSeason && preference) }, ...extraTeams],
         memberships: [membership, ...extraMemberships],
       },
     }),
@@ -41,7 +44,13 @@ function setup({ membership = staff, actor = { id: actorId, role: "admin" }, pri
     },
     listSeasons: async (scope) => {
       calls.push(["read", scope]);
-      return { ok: true, seasons: [savedSeason] };
+      return operations.listSeasons?.() || { ok: true, seasons: [savedSeason] };
+    },
+    setHomeSeason: async (team, user, homeSeasonId) => {
+      calls.push(["setHomeSeason", team.id, team.organizationId, user, homeSeasonId]);
+      if (operations.setHomeSeason) return operations.setHomeSeason();
+      preference.homeSeasonId = homeSeasonId;
+      return { ok: true, teamId: team.id, homeSeasonId };
     },
     saveSeason: async (scope, user, payload) => {
       calls.push(["write", scope, user, payload]);
@@ -84,6 +93,7 @@ test("The current team's view and create permission come from active staff membe
   expect(response.headers["Cache-Control"]).toBe("private, no-store");
   expect(response.payload).toEqual({
     ok: true, team: { id: teamId, name: "First team" }, canCreate: false, canRename: false, seasons: [savedSeason],
+    canSetHomeSeason: false, homeSeasonId: null,
   });
   expect(reader.calls).toEqual([["mapping", { teamId, organizationId }], ["read", squadTeam]]);
 
@@ -93,6 +103,79 @@ test("The current team's view and create permission come from active staff membe
   expect(received.statusCode).toBe(201);
   expect(received.payload).toEqual({ ok: true, season: savedSeason });
   expect(coach.calls.at(-1)).toEqual(["write", squadTeam, actorId, { teamId, ...season }]);
+});
+
+test("Admin selects or clears a platform team's Home season shared by staff in the mapped catalogue", async () => {
+  const preference = {};
+  const owner = setup({ ...admin, preference });
+  expect((await request(owner.handler)).payload.canSetHomeSeason).toBe(true);
+  for (const homeSeasonId of [savedSeason.id, null]) {
+    owner.calls.length = 0;
+    const response = await request(owner.handler, "PATCH", { teamId, homeSeasonId });
+    expect(response.statusCode).toBe(200);
+    expect(response.payload).toEqual({ ok: true, teamId, homeSeasonId });
+    expect(owner.calls).toEqual([
+      ["mapping", { teamId, organizationId }],
+      ...(homeSeasonId ? [["read", squadTeam]] : []),
+      ["setHomeSeason", teamId, organizationId, actorId, homeSeasonId],
+    ]);
+    for (const role of ["coach", "medical", "analyst", "performance", "scout"]) {
+      const reader = setup({ membership: { ...staff, role }, actor: { id: actorId, role }, preference });
+      expect((await request(reader.handler)).payload).toMatchObject({ ok: true, canSetHomeSeason: false, homeSeasonId });
+    }
+    expect((await request(setup().handler)).payload.homeSeasonId).toBeNull();
+  }
+});
+
+test("Sharing a Home season requires the account grant and active admin membership covering this team", async () => {
+  for (const overrides of [
+    { actor: { id: actorId, role: "admin" } },
+    { actor: { id: actorId, role: "admin", canPreviewWorkspaces: "true" } },
+    { membership: staff },
+    { membership: staff, extraMemberships: [{ ...admin.membership, teamId: otherTeamId }] },
+    { membership: staff, extraMemberships: [{ ...admin.membership, role: "admin", scope: "organization", organizationId: otherOrganizationId }] },
+    { membership: staff, extraMemberships: [{ ...admin.membership, status: "paused" }] },
+  ]) {
+    const app = setup({ ...admin, ...overrides });
+    expect((await request(app.handler)).payload.canSetHomeSeason).toBe(false);
+    app.calls.length = 0;
+    expect((await request(app.handler, "PATCH", selection)).statusCode).toBe(403);
+    expect((await request(app.handler, "PATCH", { teamId, homeSeasonId: null })).statusCode).toBe(403);
+    expect(app.calls).toEqual([]);
+  }
+});
+
+test("Invalid, mixed or cross-team Home choices cannot write either team preferences or Squad seasons", async () => {
+  const app = setup(admin);
+  for (const invalid of [
+    { homeSeasonId: "" }, { homeSeasonId: [savedSeason.id] }, { homeSeasonId: "invalid" },
+    { teamId: [teamId] }, rename, { status: "active" }, { startsOn: season.startsOn },
+  ]) {
+    expect((await request(app.handler, "PATCH", { ...selection, ...invalid })).statusCode).toBe(400);
+  }
+  expect((await request(app.handler, "POST", { ...selection, ...season })).statusCode).toBe(403);
+  expect((await request(app.handler, "PATCH", { ...selection, teamId: otherTeamId })).statusCode).toBe(403);
+  expect(app.calls).toEqual([]);
+
+  for (const seasons of [[], [{ ...savedSeason, endsOn: null }], [{ ...savedSeason, startsOn: "2029-01-01" }]]) {
+    const invalid = setup({ ...admin, preference: { homeSeasonId: savedSeason.id },
+      operations: { listSeasons: () => ({ ok: true, seasons }) } });
+    expect((await request(invalid.handler)).payload.homeSeasonId).toBeNull();
+    expect((await request(invalid.handler, "PATCH", selection)).statusCode).toBe(404);
+    expect(invalid.calls.at(-1)).toEqual(["read", squadTeam]);
+  }
+});
+
+test("Failed Home updates keep the previous team choice and return the public failure", async () => {
+  for (const [operation, status] of [["setHomeSeason", 409], ["listSeasons", 503]]) {
+    const preference = { homeSeasonId: null };
+    const app = setup({ ...admin, preference, operations: { [operation]: () => ({ ok: false, status, reason: "Public failure" }) } });
+    const response = await request(app.handler, "PATCH", selection);
+    expect(response.statusCode).toBe(status);
+    expect(response.payload).toEqual({ ok: false, reason: "Public failure" });
+    expect(preference.homeSeasonId).toBeNull();
+    if (operation === "listSeasons") expect(app.calls.at(-1)).toEqual(["read", squadTeam]);
+  }
 });
 
 test("Only active staff administrator memberships covering the current team can rename a season", async () => {
@@ -199,6 +282,62 @@ test("Only real date boundaries in ascending or same-day order reach the season 
   expect((await request(app.handler, "POST", { teamId, ...season, startsOn: "2028-02-29", endsOn: "2028-02-29" })).statusCode).toBe(201);
   expect((await request(app.handler, "PUT", {})).statusCode).toBe(405);
   expect((await request(app.handler, "POST", { teamId, ...season, label: "x".repeat(4200) })).statusCode).toBe(413);
+});
+
+test("Home selection updates one active platform team at the verified version and preserves other settings", async () => {
+  const team = { id: teamId, organizationId };
+  const metadata = { legacyTeamId: squadTeam.id, source: { imported: true } };
+  for (const homeSeasonId of [savedSeason.id, null]) {
+    const calls = [];
+    const result = await setTeamHomeSeason(team, actorId, homeSeasonId, {
+      config: { url: "https://synthetic.supabase.co", serviceRoleKey: "synthetic-key" },
+      fetchImpl: async (value, init) => {
+        calls.push({ url: new URL(value), init });
+        return init.method === "PATCH"
+          ? Response.json([{ id: teamId, home_season_id: homeSeasonId }])
+          : Response.json([{ row_version: 17, metadata }]);
+      },
+    });
+    expect(result).toEqual({ ok: true, teamId, homeSeasonId });
+    expect(calls.map(({ init }) => init.method ?? "GET")).toEqual(["GET", "PATCH"]);
+    for (const { url } of calls) {
+      expect(url.pathname).toBe("/rest/v1/platform_teams");
+      expect(Object.fromEntries(url.searchParams)).toMatchObject({
+        id: `eq.${teamId}`, organization_id: `eq.${organizationId}`, status: "eq.active", deleted_at: "is.null",
+      });
+    }
+    const write = calls[1];
+    expect(write.url.searchParams.get("row_version")).toBe("eq.17");
+    expect(write.init.headers.Prefer).toBe("return=representation");
+    expect(JSON.parse(write.init.body)).toEqual({ metadata: { ...metadata, homeSeasonId }, updated_by: actorId });
+    metadata.homeSeasonId = team.homeSeasonId = homeSeasonId;
+  }
+});
+
+test("Conflicts and unconfirmed writes never return a successful Home selection or expose database details", async () => {
+  const row = { row_version: 4, metadata: {} };
+  for (const { current, saved, status } of [
+    { current: [], status: 409 },
+    { current: [{ ...row, metadata: { homeSeasonId: otherTeamId } }], status: 409 },
+    { current: [{ ...row, metadata: null }], status: 503 },
+    { current: [row], saved: [], status: 409 },
+    { current: [row], saved: [{ id: teamId, home_season_id: null }], status: 503 },
+    { current: [row], saved: [{ id: otherTeamId, home_season_id: savedSeason.id }], status: 503 },
+    { current: [row], saved: { message: "private failure" }, status: 503 },
+  ]) {
+    const methods = [];
+    const result = await setTeamHomeSeason({ id: teamId, organizationId }, actorId, savedSeason.id, {
+      config: { url: "https://synthetic.supabase.co", serviceRoleKey: "synthetic-key" },
+      fetchImpl: async (_, init) => {
+        methods.push(init.method ?? "GET");
+        if (init.method !== "PATCH") return Response.json(current);
+        return Response.json(saved, { status: Array.isArray(saved) ? 200 : 500 });
+      },
+    });
+    expect(methods).toEqual(saved ? ["GET", "PATCH"] : ["GET"]);
+    expect(result).toMatchObject({ ok: false, status });
+    expect(JSON.stringify(result)).not.toContain("private failure");
+  }
 });
 
 test("The catalogue reads the mapped tenant and only inserts planned seasons, without replacing a conflicting name", async () => {

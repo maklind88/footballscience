@@ -57,9 +57,21 @@ async function fixture(page, { owner = true, workspace = "schedule", original = 
   }
   if (reminder) review.followUps.push(item);
   const calls = { days: [], receipts: [], resolve: [], idpWrites: [], opens: 0, allow: true, available: true };
-  await page.route("**/api/team-seasons", route => route.fulfill({
-    json: { ok: true, team: { id: teamId, name: review.teamName }, seasons: review.seasons },
-  }));
+  let homeSeasonId = "qa-season";
+  await page.route("**/api/team-seasons", route => {
+    const request = route.request();
+    if (request.method() === "PATCH") {
+      expect(owner).toBe(true);
+      const choice = request.postDataJSON();
+      expect(choice).toEqual({ teamId, homeSeasonId: "qa-next" });
+      homeSeasonId = choice.homeSeasonId;
+      return route.fulfill({ json: { ok: true, teamId, homeSeasonId } });
+    }
+    return route.fulfill({ json: {
+      ok: true, team: { id: teamId, name: review.teamName }, seasons: review.seasons,
+      homeSeasonId, canSetHomeSeason: owner,
+    } });
+  });
   await page.route("**/api/notification-receipts**", route => {
     if (route.request().method() === "POST") calls.receipts.push(...route.request().postDataJSON().receipts);
     return route.fulfill({ json: { ok: true, userId: actorId, teamId, receipts: calls.receipts } });
@@ -107,6 +119,7 @@ test("Season Review follows the club admin selection without duplicate controls"
   await expect(picker.locator("[data-home-season-current]")).toHaveText("QA season");
   await picker.locator("summary").click();
   await picker.getByRole("button", { name: /Next season/ }).click();
+  await expect(picker.locator("[data-home-season-current]")).toHaveText("Next season");
   await page.locator(".platform-nav-more-trigger").click();
   await page.locator('.platform-nav-more [data-open-workspace="season-review"]').click();
   await expect(root.locator(".sr-heading")).toContainText("QA Team · 1 Jan 2027 – 31 Dec 2027");

@@ -101,4 +101,48 @@ async function renameTeamSeason(squadTeam, { seasonId, label }, options) {
   return { ok: true, season: seasonPayload(result.rows[0]) };
 }
 
-module.exports = { createTeamSeason, listTeamSeasons, renameTeamSeason };
+// This preference belongs to the platform team. Never change Squad's operational season.
+async function setTeamHomeSeason(team, actorId, homeSeasonId, { config = readConfig(), fetchImpl = fetch } = {}) {
+  const unavailable = () => failure(503, "Could not save the Home season. Reload and try again.");
+  if (!config?.url || !config.serviceRoleKey) return unavailable();
+  if (![team?.id, team?.organizationId, actorId].every(isUuid)
+    || (homeSeasonId !== null && !isUuid(homeSeasonId))) return failure(400, "Invalid team season.");
+
+  const url = new URL(`${config.url}/rest/v1/platform_teams`);
+  url.search = new URLSearchParams({
+    select: "metadata,row_version", id: `eq.${team.id}`, organization_id: `eq.${team.organizationId}`,
+    status: "eq.active", deleted_at: "is.null",
+  }).toString();
+  const conflict = () => failure(409, "The team changed. Reload before choosing a season.");
+  try {
+    const response = await fetchImpl(url.toString(), {
+      headers: buildSupabaseKeyHeaders(config.serviceRoleKey), signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return unavailable();
+    const rows = await response.json();
+    if (!Array.isArray(rows) || rows.length !== 1) return conflict();
+    const { metadata, row_version: version } = rows[0];
+    if (!Number.isSafeInteger(version) || !metadata || typeof metadata !== "object" || Array.isArray(metadata)) return unavailable();
+    if ((metadata.homeSeasonId ?? null) !== (team.homeSeasonId ?? null)) return conflict();
+
+    // A concurrent edit to any other team setting must not be overwritten.
+    url.searchParams.set("row_version", `eq.${version}`);
+    url.searchParams.set("select", "id,home_season_id:metadata->>homeSeasonId");
+    const saved = await fetchImpl(url.toString(), {
+      method: "PATCH",
+      headers: { ...buildSupabaseKeyHeaders(config.serviceRoleKey, { contentType: "application/json" }), Prefer: "return=representation" },
+      body: JSON.stringify({ metadata: { ...metadata, homeSeasonId }, updated_by: actorId }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!saved.ok) return unavailable();
+    const updated = await saved.json();
+    if (Array.isArray(updated) && !updated.length) return conflict();
+    if (!Array.isArray(updated) || updated.length !== 1 || updated[0].id !== team.id
+      || updated[0].home_season_id !== homeSeasonId) return unavailable();
+    return { ok: true, teamId: team.id, homeSeasonId };
+  } catch {
+    return unavailable();
+  }
+}
+
+module.exports = { createTeamSeason, listTeamSeasons, renameTeamSeason, setTeamHomeSeason };

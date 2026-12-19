@@ -40,12 +40,14 @@ async function openClubSeasons(page) {
   await switchWorkspace(page, "admin");
   await page.locator('#adminWorkspace [data-admin-section="clubs"]').click();
   await expect(page.locator(`${clubsPanel} #homeSeasonPicker summary`)).toBeVisible();
+  await expect(page.locator(`${clubsPanel} [data-home-season-owner]`)).toContainText("QA Team");
   await expect(page.locator("#homeSeasonPicker")).toHaveCount(1);
 }
 
 async function openHome(page, baseURL, {
   role = "admin", canRename = true, renameConflict = false, schedule = defaultSchedule, agenda = [],
   workspace = "home", savedSeasonId = "", canPreviewWorkspaces = role === "admin",
+  selection = { homeSeasonId: null }, canSetHomeSeason = canPreviewWorkspaces,
 } = {}) {
   const origin = new URL(baseURL).origin;
   await page.setViewportSize({ width: 1418, height: 754 });
@@ -57,6 +59,7 @@ async function openHome(page, baseURL, {
   });
   const central = await installSetPiecesCentralFixture(page);
   central.actor.app_metadata.role = role;
+  if (role === "coach") central.actor.id = "qa-home-coach";
   await page.route("**/api/admin-users?me=1", route => route.fulfill({
     json: { ok: true, user: central.actor, canPreviewWorkspaces },
   }));
@@ -84,13 +87,27 @@ async function openHome(page, baseURL, {
   const seasons = [{ ...summerSeason }];
   const creations = [];
   const renames = [];
+  const selections = [];
   await page.route("**/api/team-seasons", (route) => {
     const request = route.request();
     if (request.method() === "GET") {
-      return route.fulfill({ json: { ok: true, team: { id: teamId, name: "QA Team" }, canCreate: true, canRename, seasons } });
+      return route.fulfill({ json: {
+        ok: true, team: { id: teamId, name: "QA Team" }, canCreate: true, canRename, seasons,
+        homeSeasonId: selection.homeSeasonId, canSetHomeSeason,
+      } });
     }
     if (request.method() === "PATCH") {
       const changes = request.postDataJSON();
+      if ("homeSeasonId" in changes) {
+        selections.push(changes);
+        if (!canSetHomeSeason || selection.reject) {
+          return route.fulfill({ status: 409, json: { ok: false, reason: "The team selection could not be saved." } });
+        }
+        expect(changes.teamId).toBe(teamId);
+        expect([null, ...seasons.map(s => s.id)]).toContain(changes.homeSeasonId);
+        selection.homeSeasonId = changes.homeSeasonId;
+        return route.fulfill({ json: { ok: true, teamId, homeSeasonId: selection.homeSeasonId } });
+      }
       renames.push(changes);
       if (!canRename) return route.fulfill({ status: 403, json: { ok: false, reason: "You cannot rename seasons." } });
       if (renameConflict && renames.length === 1) {
@@ -123,7 +140,7 @@ async function openHome(page, baseURL, {
   const calendar = page.locator("#dashboardSchedulePreview");
   const matches = page.locator(".dashboard-upcoming-lineup-card");
   const seasonControl = picker.locator("summary");
-  return { picker, calendar, matches, seasonControl, creations, renames, selectionKey };
+  return { picker, calendar, matches, seasonControl, creations, renames, selections, selectionKey };
 }
 
 test("Coach tools respect the selected season, reminders and keyboard navigation", async ({ page, baseURL }, info) => {
@@ -145,6 +162,7 @@ test("Coach tools respect the selected season, reminders and keyboard navigation
   await openClubSeasons(page);
   await seasonControl.click();
   await picker.getByRole("button", { name: /Summer 2026/ }).click();
+  await expect(seasonControl).toContainText(summerSeason.label);
   await switchWorkspace(page, "home");
   await search.click();
   await expect(search).toBeFocused();
@@ -277,7 +295,7 @@ test("Home search filters in place, dismisses outside and opens the clicked matc
 });
 
 test("Clubs & teams can switch Home seasons, show all dates and create a cross-year season", async ({ page, baseURL }, info) => {
-  const { picker, calendar, matches, seasonControl, creations } = await openHome(page, baseURL);
+  const { picker, calendar, matches, seasonControl, creations, selections } = await openHome(page, baseURL);
   await expect(matches).toContainText("Winter Cup");
   await expect(calendar.getByRole("heading", { name: "December 2026" })).toBeVisible();
   await openClubSeasons(page);
@@ -287,6 +305,7 @@ test("Clubs & teams can switch Home seasons, show all dates and create a cross-y
 
   await seasonControl.click();
   await picker.getByRole("button", { name: /Summer 2026/ }).click();
+  await expect(seasonControl).toContainText(summerSeason.label);
   await switchWorkspace(page, "home");
   await expect(calendar.getByRole("heading", { name: "August 2026" })).toBeVisible();
   await expect(page.locator(".dashboard-presentation-date")).toHaveText(["Mon 24 Aug 2026", "Mon 24 Aug 2026"]);
@@ -298,6 +317,7 @@ test("Clubs & teams can switch Home seasons, show all dates and create a cross-y
   await openClubSeasons(page);
   await seasonControl.click();
   await picker.getByRole("button", { name: "All seasons", exact: true }).click();
+  await expect(seasonControl).toContainText("All seasons");
   await switchWorkspace(page, "home");
   await expect(matches).toContainText("Winter Cup");
   const today = calendar.getByRole("button", { name: "Go to today" });
@@ -323,6 +343,11 @@ test("Clubs & teams can switch Home seasons, show all dates and create a cross-y
   await expect(dialog).toBeHidden();
   await expect(seasonControl).toContainText("2027–28");
   expect(creations).toEqual([{ teamId, label: "2027–28", startsOn: "2027-08-15", endsOn: "2028-05-22" }]);
+  expect(selections).toEqual([
+    { teamId, homeSeasonId: summerSeason.id },
+    { teamId, homeSeasonId: null },
+    { teamId, homeSeasonId: "995f945e-43ac-48ce-98fd-a2d2ec3c68b0" },
+  ]);
   await switchWorkspace(page, "home");
   await expect(calendar.getByRole("heading", { name: "August 2027" })).toBeVisible();
   await expect(page.locator(".dashboard-presentation-date")).toHaveText(["Sun 15 Aug 2027", "Sun 15 Aug 2027"]);
@@ -343,6 +368,7 @@ test("Clubs & teams renames the selected season without changing dates or the ac
   await seasonControl.click();
   await expect(rename).toBeHidden();
   await picker.getByRole("button", { name: /Summer 2026/ }).click();
+  await expect(seasonControl).toContainText(summerSeason.label);
   await switchWorkspace(page, "home");
   await expect(calendar.getByRole("heading", { name: "August" })).toBeVisible();
   await expect(matches).not.toContainText("Winter Cup");
@@ -390,6 +416,7 @@ test("Clubs & teams renames the selected season without changing dates or the ac
   await seasonControl.click();
   await expect(picker.getByRole("button", { name: /Summer Series/ }).locator("small")).toHaveText(range);
   await picker.getByRole("button", { name: "All seasons", exact: true }).click();
+  await expect(seasonControl).toContainText("All seasons");
   await seasonControl.click();
   await expect(rename).toBeHidden();
   await switchWorkspace(page, "home");
@@ -415,10 +442,59 @@ test("direct Admin launch shows the server team and respects canRename=false", a
   await expect(calendar.getByRole("heading", { name: "August 2026" })).toBeVisible();
 });
 
+test("An Admin selection reaches a different coach on Home and clearing it refreshes their open calendar", async ({ page, browser, baseURL }) => {
+  const selection = { homeSeasonId: null };
+  const { picker, seasonControl } = await openHome(page, baseURL, { selection, workspace: "admin" });
+  await page.locator('#adminWorkspace [data-admin-section="clubs"]').click();
+  await expect(picker.locator("[data-home-season-owner]")).toContainText("QA Team");
+  await seasonControl.click();
+  await picker.getByRole("button", { name: /Summer 2026/ }).click();
+  await expect(seasonControl).toContainText(summerSeason.label);
+
+  const coach = await browser.newPage({ baseURL, serviceWorkers: "block" });
+  try {
+    const { calendar, matches, selections } = await openHome(coach, baseURL, { selection, role: "coach", canRename: false });
+    await expect(coach.locator(".home-season-trigger")).toBeHidden();
+    await expect(calendar.getByRole("heading", { name: "August 2026" })).toBeVisible();
+    await expect(calendar.getByRole("button", { name: "Next month" })).toBeDisabled();
+    await expect(matches).not.toContainText("Winter Cup");
+    await coach.locator("#coachSearch").fill("Cup");
+    await expect(coach.locator("#coachSearchResults").getByRole("option")).toHaveText([/Summer Cup/]);
+    await coach.keyboard.press("Escape");
+
+    await seasonControl.click();
+    await picker.getByRole("button", { name: "All seasons", exact: true }).click();
+    await expect(seasonControl).toContainText("All seasons");
+    await coach.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(calendar.getByRole("heading", { name: "December 2026" })).toBeVisible();
+    await expect(matches).toContainText("Winter Cup");
+    expect(selections).toEqual([]);
+  } finally {
+    await coach.close();
+  }
+});
+
+test("A rejected team change keeps the confirmed Home season", async ({ page, baseURL }) => {
+  const selection = { homeSeasonId: summerSeason.id, reject: true };
+  const { picker, calendar, seasonControl, selections } = await openHome(page, baseURL, { selection });
+  await openClubSeasons(page);
+  await expect(seasonControl).toContainText(summerSeason.label);
+  await seasonControl.click();
+  await picker.getByRole("button", { name: "All seasons", exact: true }).click();
+  const error = picker.locator(".home-season-load-error");
+  await expect(error).toBeVisible();
+  await expect(error).toContainText("The team selection could not be saved.");
+  expect(selections).toEqual([{ teamId, homeSeasonId: null }]);
+  await expect(seasonControl).toContainText(summerSeason.label);
+  await switchWorkspace(page, "home");
+  await expect(calendar.getByRole("heading", { name: "August 2026" })).toBeVisible();
+});
+
 for (const role of ["coach", "admin"]) {
-  test(`${role} without Admin access sees all Home dates and retains their saved season preference`, async ({ page, baseURL }) => {
-    const { calendar, matches, selectionKey } = await openHome(page, baseURL, {
-      role, canPreviewWorkspaces: false, canRename: false, savedSeasonId: summerSeason.id,
+  test(`${role} without Admin access follows the team selection over their old local preference`, async ({ page, baseURL }) => {
+    const selection = { homeSeasonId: null };
+    const { calendar, matches, selectionKey, selections } = await openHome(page, baseURL, {
+      selection, role, canPreviewWorkspaces: false, canRename: false, savedSeasonId: summerSeason.id,
     });
     await expect(page.locator(".home-season-trigger")).toBeHidden();
     await expect(calendar.getByRole("heading", { name: "December 2026" })).toBeVisible();
@@ -429,6 +505,13 @@ for (const role of ["coach", "admin"]) {
     await expect(results).toContainText("Summer Cup");
     await expect(results).toContainText("Winter Cup");
     expect(await page.evaluate((key) => localStorage.getItem(key), selectionKey)).toBe(summerSeason.id);
+    await page.keyboard.press("Escape");
+    selection.homeSeasonId = summerSeason.id;
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitForHome(page);
+    await expect(calendar.getByRole("heading", { name: "August 2026" })).toBeVisible();
+    await expect(matches).not.toContainText("Winter Cup");
+    expect(selections).toEqual([]);
   });
 }
 

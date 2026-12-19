@@ -142,6 +142,32 @@ test("save scopes to team and recording, preserves metadata and rejects stale co
   });
 });
 
+test("library search finds a free tag after 1000 tag rows and returns all tags on its clip", async () => {
+  const clips = Array.from({ length: 120 }, () => ({
+    id: crypto.randomUUID(), video_id: videoId, match_id: matchId, created_by: actor.id,
+  }));
+  const tags = clips.flatMap((clip, index) => Array.from({ length: 9 }, (_, i) => ({
+    clip_instance_id: clip.id, tag: index === 119 && i === 8 ? "Counterpress" : "Tag " + i,
+  })));
+  const offsets = [];
+  await mockDatabase(url => {
+    if (url.pathname.endsWith("/video_clip_instances")) return Response.json(clips);
+    if (url.pathname.endsWith("/video_clip_tags")) {
+      const offset = Number(url.searchParams.get("offset"));
+      offsets.push(offset);
+      return Response.json(tags.slice(offset, offset + 1000));
+    }
+    return Response.json([]);
+  }, async () => {
+    const url = `/api/video-analysis?action=clips&matchId=${matchId}&videoId=${videoId}&searchMode=words&search=counterpress&limit=200`;
+    let body;
+    await handleVideoAnalysisRequest({ method: "GET", url }, { setHeader() {}, end(value) { body = JSON.parse(value); } }, actor);
+    expect(body.clips.map(clip => clip.id)).toEqual([clips.at(-1).id]);
+    expect(body.clips[0].tags).toHaveLength(9);
+    expect(offsets).toEqual([0, 1000]);
+  });
+});
+
 test("timeline reads beyond 1000 player links and includes the training revision", async () => {
   const clips = Array.from({ length: 36 }, () => ({ id: crypto.randomUUID(), video_id: videoId, match_id: matchId, created_by: actor.id }));
   const links = clips.flatMap(clip => Array.from({ length: 28 }, (_, i) => ({ clip_instance_id: clip.id, player_id: "p" + i })));

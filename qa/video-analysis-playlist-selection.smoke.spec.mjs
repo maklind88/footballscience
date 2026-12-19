@@ -54,8 +54,21 @@ async function setup(page, { media = false, canEdit = true } = {}) {
   }
 }
 
+// The default fixture advertises selected-frame analysis. These cases specifically
+// exercise an older Companion that only supports full-source object tracking.
+async function setupWithoutMotion(page) {
+  await page.addInitScript(() => {
+    window.__videoAnalysisSmokeRequest = url => {
+      if (url.origin === "http://127.0.0.1:47831" && url.pathname === "/capabilities") {
+        return Response.json({ ok: true, capabilities: ["track-object", "track-objects"] });
+      }
+    };
+  });
+  await setup(page, { media: true });
+}
+
 test("Body Motion opens at the playhead, seeks the entire original and never writes a tag", async ({ page }) => {
-  await setup(page, {media:true});
+  await setupWithoutMotion(page);
   const saves=()=>page.evaluate(()=>window.__videoAnalysisRequests.filter(r=>r.action?.startsWith("save")).length);
   const before=await saves();
   await page.locator("[data-video-analysis-video]").evaluate(v=>{v.pause();v.currentTime=2;});
@@ -169,7 +182,7 @@ test("3D never substitutes simulated players for a missing original video", asyn
 
 for (const width of [1418,390,320]) test("FS replay camera, rendered pixels and controls at " + width, async ({ page }, info) => {
   await page.setViewportSize({width,height:758});
-  await setup(page, {media:true});
+  await setupWithoutMotion(page);
   await row(page,"High Press").dblclick();
   if (width > 1000) {
     await page.getByTitle("Playlist sidebar").click();

@@ -454,7 +454,7 @@ async function attachClipRelations(clips, scope) {
     params.set("archived_at", "is.null");
     return params;
   };
-  // A page of clips with full-squad tags can exceed the REST row limit.
+  // A single page of clips can exceed the REST row limit in its child tables.
   async function readRelations(table) {
     const params = childParams("*");
     params.set("order", "created_at.asc,id.asc");
@@ -470,8 +470,8 @@ async function attachClipRelations(clips, scope) {
   }
   const [players, tags, notes, labels, descriptors, matches, videos] = await Promise.all([
     readRelations("video_clip_players"),
-    selectRows("video_clip_tags", childParams("*")),
-    selectRows("video_clip_notes", childParams("*")),
+    readRelations("video_clip_tags"),
+    readRelations("video_clip_notes"),
     readRelations("video_clip_labels"),
     readRelations("video_clip_descriptors"),
     selectSourceRows("video_matches", scope, clips.map((clip) => clip.match_id), "id,title,match_date,opponent,metadata"),

@@ -1,4 +1,5 @@
-import { categories, continuationSeasons, sources } from "./domain.mjs";
+import { categories, continuationSeasons, sources, directions } from "./domain.mjs";
+import { cadences } from "./cadence.mjs";
 import { renderNoteHistory } from "./summary.mjs";
 import { renderDocument } from "./document.mjs";
 import { areas, button, caption, dateRange, displayDate, e, frequency, nextReview, originNote, seasonDates, seasonLabel,
@@ -38,7 +39,7 @@ export function preview({ model, season }, parsed) {
     ${caption(parsed.headings.length + " headings", parsed.tables.length + " tables", parsed.checklist.length + " suggestions")}
     ${renderDocument(parsed)}
     <label class="sr-confirm"><input type="checkbox" name="confirmed" required>
-      I have reviewed Part B and confirmed the club, team, 2026 season and my account. Save this read-only original privately.
+      I have checked the text, team and season. Save this private original for ${e(season.label)}. It cannot be replaced.
     </label><small>No follow-ups will be created.</small>`, "Import privately");
 }
 
@@ -64,10 +65,11 @@ export function reflection({ model, season, parsed, today }, note, idp) {
         ${select("source", "Source", sources, note?.source, "Choose later")}
       </div>
     </details>
-    <details ${note?.decision || note?.rationale || note?.lesson ? "open" : ""}><summary>Decision and learning</summary>
+    <details ${note?.decision || note?.rationale || note?.lesson || note?.direction ? "open" : ""}><summary>Decision and learning</summary>
       ${text("decision", "What did I decide?", 2000, note?.decision, false, 2)}
       ${text("rationale", "Why did I make that choice?", 2000, note?.rationale, false, 2)}
       ${text("lesson", "What did I learn?", 2000, note?.lesson, false, 2)}
+      ${select("direction", "Season Summary", directions, note?.direction, "Choose later")}
     </details>
     ${note ? renderNoteHistory(note, areaNames) : ""}
     ${canPlan ? '<label class="sr-confirm"><input type="checkbox" name="plan">Plan a follow-up after saving</label>' : ""}`,
@@ -80,10 +82,20 @@ export function viewNote(note, archive, idpEnabled, model, parsed) {
     <p>${e(note.text)}</p>
     ${note.decision ? `<h3>Decision</h3><p>${e(note.decision)}</p>` : ""}
     ${note.rationale ? `<h3>Reason</h3><p>${e(note.rationale)}</p>` : ""}
+    ${note.direction ? caption("Season Summary", note.direction) : ""}
     ${note.lesson ? `<h3>Lesson</h3><p>${e(note.lesson)}</p>` : ""}
-    ${archive ? "" : renderNoteHistory(note, model?.document?.seasonId === note.seasonId ? parsed : null)}
+    ${archive ? "" : renderNoteHistory(note, model?.documents || model?.document?.seasonId === note.seasonId ? parsed : null)}
     ${!archive && note.idp && idpEnabled ? button("idp", "Open IDP focus", note.id, "sr-link") : ""}`,
     archive ? "Archive reflection" : "");
+}
+
+function repeatFields(item) {
+  const options = cadences.filter(c => !item || c !== "matches-5").map(c => [c, frequency({ cadence: c })]);
+  return `${select("cadence", "Repeat", options, item?.cadence, "Once")}
+    <label hidden>Number of days<input type="number" inputmode="numeric" name="intervalDays" min="1" step="1"
+      required disabled value="${e(item?.intervalDays)}"></label>
+    ${item ? "" : `<label hidden>First match number<input type="number" inputmode="numeric" name="firstMatch"
+      min="5" step="5" required disabled value="5"><small>Count from the season start. Choose 5, 10, 15 or later.</small></label>`}`;
 }
 
 function agreement(block, index, note) {
@@ -96,20 +108,21 @@ function agreement(block, index, note) {
     <blockquote>${e(block?.text || note.text)}</blockquote>
     <fieldset>${text("agreement", "Agreement", 1000, initial)}
       <div class="sr-fields">${select("category", "Category", categories, note?.category, "Choose category")}
+        <label>Follow up with<input name="contact" maxlength="160" placeholder="Name or role (optional)"></label>
+        ${repeatFields()}
         ${date("dueDate", "Next check-in")}</div>
-      <label>Follow up with<input name="contact" maxlength="160" placeholder="Name or role (optional)"></label>
     </fieldset></section>`;
 }
 
 export function activation({ model, season }, blocks, note) {
   const targets = targetSeasons(model, note, blocks.map(block => block.id));
-  if (!targets.length) return wrapper("Plan a follow-up", "<p>No season is available for this selection. Check existing follow-ups or add a later season on Home.</p>");
+  if (!targets.length) return wrapper("Plan a follow-up", "<p>No season is available for this selection. Check existing follow-ups or add a later season in Admin.</p>");
   const initial = note && targets.some(s => s.id === season.id) ? season.id : targets.length === 1 ? targets[0].id : "";
   const options = targets.map(s => [s.id, s.label]);
   return wrapper("Plan a follow-up", `
     ${select("target", "Follow-up season", options, initial, "Choose a season", true)}
     <small data-sr-target>${e(initial ? seasonDates(targets.find(s => s.id === initial)) : "")}</small>
-    <small>Names stay private. Nobody receives access, a task or a notification.</small>
+    <small>Reminders appear only in your Home bell. People you name are never notified.</small>
     ${note ? agreement(null, 0, note) : blocks.map((block, i) => agreement(block, i)).join("")}
     ${blocks.length > 1 ? "<small>Combined passages keep all original links and use the first agreement. Edit it to cover the full group.</small>" : ""}
     `, "Confirm follow-up");
@@ -125,9 +138,9 @@ export function reschedule({ model, season }, item) {
     ${caption(seasonDates(season))}`, "Confirm new date");
 }
 
-export function checkin({ model, parsed, today }, item, link) {
+export function checkin({ model, parsed, parsedBySeason, today }, item, link) {
   const note = originNote(model, item);
-  const passages = note ? [note] : sourceBlocks(parsed, item.blockIds);
+  const passages = note ? [note] : sourceBlocks(parsedBySeason ? parsedBySeason.get(item.sourceSeasonId) : parsed, item.blockIds);
   const season = model.seasons.find(s => s.id === item.seasonId);
   const earliest = item.history.at(-1)?.date || note?.date;
   const initialDate = todayInSeason(today, season, earliest);
@@ -141,7 +154,9 @@ export function checkin({ model, parsed, today }, item, link) {
     <details><summary>Source · ${e(seasonLabel(model, item.sourceSeasonId))}</summary>
       ${passages.map(block => `<blockquote>${e(block.text)}</blockquote>`).join("")}</details>
     ${item.history.length ? `<details><summary>Last check-in</summary><p>${e(item.history.at(-1).action)}</p>
-      <p>${e(item.history.at(-1).effect || "Effect unknown")}</p></details>` : ""}
+      <p>${e(item.history.at(-1).effect || "Effect unknown")}</p>
+      ${item.history.at(-1).rationale ? `<p>Why · ${e(item.history.at(-1).rationale)}</p>` : ""}</details>` : ""}
+    ${item.history.at(-1)?.nextFocus ? `<p><strong>Look for</strong> · ${e(item.history.at(-1).nextFocus)}</p>` : ""}
     ${link ? "<strong>Evidence · Linked IDP focus</strong>" : ""}
     ${!initialDate ? caption("Choose a date in this season", seasonDates(season)) : ""}
     ${date("date", "Check-in date", initialDate, season, earliest)}
@@ -149,8 +164,13 @@ export function checkin({ model, parsed, today }, item, link) {
     ${text("effect", "What difference did we see?", 2000, "", false)}
     <small>Leave blank if the effect is still unknown.</small>
     ${select("decision", "Decision", [["keep", "Keep"], ["adjust", "Adjust"], ["close", "Close"]], "", "Choose", true)}
+    <details><summary>Why and what to look for next</summary>
+      ${text("rationale", "Why did I make this decision?", 2000, "", false, 2)}
+      ${text("nextFocus", "What do I want to see next?", 2000, "", false, 2)}
+    </details>
     ${item.cadence === "matches-5" ? "" : `<div class="sr-fields">
       ${next.length ? select("nextSeasonId", "Next season", options, season.id) : ""}
+      ${repeatFields(item)}
       ${date("nextDate", "Next check-in", "", season)}</div>`}
     <small data-sr-continuation hidden></small>
     `, "Save check-in");
@@ -166,6 +186,7 @@ export function buildCommand(form, editor, state) {
   if (type === "reflection") return {
     type, id: note?.id, seasonId, date: value("date"), text: value("observation"),
     decision: value("decision"), rationale: value("rationale"), lesson: value("lesson"),
+    ...((note?.direction || value("direction")) && { direction: value("direction") }),
     source: value("source"), category: value("category"), area: value("area"), idp,
   };
   if (type === "reschedule") return {
@@ -173,6 +194,10 @@ export function buildCommand(form, editor, state) {
   };
   if (type === "checkin") return {
     type, id: item.id, seasonId: item.seasonId, date: value("date"), action: value("action"), effect: value("effect"),
+    ...(value("rationale") && { rationale: value("rationale") }),
+    ...(value("nextFocus") && { nextFocus: value("nextFocus") }),
+    ...(fields.has("cadence") && { nextCadence: value("cadence") }),
+    ...(value("cadence") === "custom" && { nextIntervalDays: Number(value("intervalDays")) }),
     ...(value("nextSeasonId") && value("nextSeasonId") !== item.seasonId && { nextSeasonId: value("nextSeasonId") }),
     decision: value("decision"), nextDate: value("nextDate"), link: idp,
   };
@@ -184,11 +209,15 @@ export function buildCommand(form, editor, state) {
       items.at(-1).blockIds.push(block.id);
       continue;
     }
-    const { agreement, category, contact, dueDate } = row.querySelector("fieldset").elements;
+    const { agreement, category, contact, dueDate, cadence, intervalDays, firstMatch } = row.querySelector("fieldset").elements;
     items.push({
       blockIds: block ? [block.id] : [], reflectionId: note?.id, agreement: agreement.value.trim(),
-      category: category.value, contact: contact.value.trim(), dueDate: dueDate.value,
+      category: category.value, contact: contact.value.trim(), dueDate: dueDate.disabled ? "" : dueDate.value,
+      ...(cadence.value && { cadence: cadence.value }),
+      ...(cadence.value === "custom" && { intervalDays: intervalDays.valueAsNumber }),
+      ...(cadence.value === "matches-5" && { firstMatch: firstMatch.valueAsNumber }),
     });
   }
-  return { type, seasonId: value("target"), items };
+  return { type, seasonId: value("target"), items,
+    ...(!note && Array.isArray(state.model.additionalOriginals) && { sourceSeasonId: seasonId }) };
 }

@@ -226,3 +226,31 @@ test("A note is editable and archivable without losing an active follow-up", () 
   assert.equal(archived.reflections[0].text,"Updated");
   assert.throws(() => applyReviewCommand(archived,{...note,id}));
 });
+
+test("Multiple originals require server support, the active team and a confirmed, unique season", async () => {
+  const original = { seasonId: first, text: source };
+  const modern = { ...state, document: original, additionalOriginals: [] };
+  const second = { ...addFile, seasonId: next, text: "# Next season 2027\n## Approach\nPlay through pressure" };
+  const api = mock(owner, modern);
+  const wrong = { ...second, text: "# Season 2025\nEarlier season" };
+  for (const invalid of [wrong, { ...second, seasonId: uuid(51) }, { ...second, confirmed: false },
+    { ...second, text: "# Part A\nInstructions\n# Part B\nDo not import both" }]) {
+    assert.equal(await api.send(invalid), 400);
+  }
+  assert.equal(await api.send(addFile), 409);
+  assert.equal(await api.send(second, { teamId: uuid(9) }), 403);
+  assert.ok(api.calls.every(c => !c.input));
+  assert.equal(await api.send(second), 200);
+  assert.deepEqual(api.calls.at(-1).input, { teamId, clubId, version: 0, action: "importSeason", seasonId: next,
+    startsOn: seasons[1].startsOn, endsOn: seasons[1].endsOn, body: second.text });
+  const future = { seasonId: next, text: second.text };
+  for (const invalid of [[future, future], [original], [{ ...future, seasonId: uuid(55) }],
+    [{ ...future, actorId: uuid(54) }], [{ ...future, teamId: uuid(54) }], [{ ...future, clubId: uuid(54) }]]) {
+    assert.equal(await mock(owner, { ...modern, additionalOriginals: invalid }).send(), 403);
+  }
+  const otherClub = mock(owner, { ...modern, document: null, importSeasonId: null });
+  assert.equal(await otherClub.send(second), 200);
+  const loaded = mock(owner, { ...modern, additionalOriginals: [future] });
+  assert.equal(await loaded.send(second), 409);
+  assert.deepEqual((await loaded.request({ url })).payload, { ok: true, teamId, actorId, clubId, reminders: [] });
+});

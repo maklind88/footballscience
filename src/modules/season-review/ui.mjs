@@ -2,8 +2,10 @@ export { calendarYear as includesYear, targetSeasons } from "./domain.mjs";
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 
 export const e = value => escapeHtml(value ?? "");
-const frequencies = { weekly: "Weekly", fortnightly: "Every 2 weeks", monthly: "Monthly", "matches-5": "Every 5 matches" };
-export const frequency = item => frequencies[item.cadence] || "";
+const frequencies = { weekly: "Weekly", fortnightly: "Every 2 weeks", monthly: "Monthly", "matches-5": "Every 5 matches", custom: "Custom" };
+export const frequency = item => item.cadence === "custom" && item.intervalDays
+  ? item.intervalDays === 1 ? "Daily" : "Every " + item.intervalDays + " days"
+  : frequencies[item.cadence] || "";
 export const nextReview = item => item.cadence === "matches-5"
   ? "After match " + item.nextMatch : "Due " + displayDate(item.dueDate);
 

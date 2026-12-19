@@ -4,7 +4,7 @@ const validDay = day => typeof day === "string" && /^\d{4}-\d\d-\d\d$/.test(day)
   Number.isFinite(Date.parse(day)) && new Date(day).toISOString().startsWith(day);
 
 // Schedule is a prompt to confirm a milestone, never proof that a game was played.
-function elapsedMatches(events, season, today) {
+export function elapsedMatches(events, season, today) {
   const matches = new Set();
   for (const event of events) {
     if (!event?.id || event.type !== "match" || !validDay(event.date) ||

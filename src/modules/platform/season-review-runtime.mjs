@@ -1,4 +1,4 @@
-import { bindSeasonReviewReminders } from "./season-review-reminders.mjs";
+import { bindSeasonReviewReminders, elapsedMatches } from "./season-review-reminders.mjs";
 
 const workspaceId = "season-review";
 const uuid = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
@@ -10,6 +10,7 @@ export function createSeasonReviewRuntime({
   getAuthToken, getSafeWorkspaceId, getHubState, setActiveWorkspace,
 }) {
   let active;
+  let home;
   let toReview;
   let toIdp;
   function scope() {
@@ -45,6 +46,7 @@ export function createSeasonReviewRuntime({
   }
 
   function bindReminders(options) {
+    home = options.api;
     return bindSeasonReviewReminders({
       ...options, win, scope, getAuthToken, getSafeWorkspaceId,
       open(key, reminder) {
@@ -130,6 +132,12 @@ export function createSeasonReviewRuntime({
       if (!current.isCurrent()) return;
       current.unmount = module.mountSeasonReview({
         root, getAuthToken, actorId: current.actorId, teamId: current.teamId,
+        matchCount(season, today, teamId) {
+          if (!current.isCurrent() || !home || getSafeWorkspaceId("schedule") !== "schedule") return null;
+          const confirmedTeam = home.dashboard.getHomeTeamId(current.actorId) || current.teamId;
+          if (!confirmedTeam || confirmedTeam !== teamId) return null;
+          return elapsedMatches(home.getSchedule()?.events || [], season, today);
+        },
         reminder: current.reminder, isCurrent: current.isCurrent, idp: current.idp, openIdp: (idp, scope) => openIdp(current, idp, scope),
       });
     } catch {

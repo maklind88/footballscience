@@ -13,11 +13,15 @@ function body(state, editor) {
     editor.blocks = note ? [] : sourceBlocks(state.parsed, [...state.selected]);
     return activation(state, editor.blocks, note);
   }
-  return viewNote(note, type === "archive", state.model.idpEnabled, state.model, state.parsed);
+  return viewNote(note, type === "archive", state.model.idpEnabled, state.model, state.parsedBySeason ? state.parsedBySeason.get(note.seasonId) : state.parsed);
+}
+
+function showField(input, visible) {
+  input.closest("label").hidden = input.disabled = !visible;
 }
 
 function updateCheckin(form, model, item) {
-  const { date, decision, nextDate, nextSeasonId } = form.elements;
+  const { date, decision, nextDate, nextSeasonId, cadence, intervalDays } = form.elements;
   const continuing = decision.value === "keep" || decision.value === "adjust";
   const hint = form.querySelector("[data-sr-continuation]");
   hint.hidden = !continuing;
@@ -26,12 +30,17 @@ function updateCheckin(form, model, item) {
     return;
   }
   nextDate.closest(".sr-fields").hidden = nextDate.disabled = !continuing;
+  cadence.disabled = !continuing;
+  showField(intervalDays, continuing && cadence.value === "custom");
   if (nextSeasonId) nextSeasonId.disabled = !continuing;
   const id = nextSeasonId?.value || item.seasonId;
   const target = model.seasons.find(s => s.id === id);
   Object.assign(nextDate, dateRange(target));
-  if (item.cadence && continuing && (!nextDate.value || nextDate.value === nextDate.dataset.suggestion)) {
-    const suggestion = id === item.seasonId ? suggestedNextDate(item, date.value, target) : "";
+  if (continuing && (!nextDate.value || nextDate.value === nextDate.dataset.suggestion)) {
+    // Keep any manually selected date. A new monthly pattern starts with the date the coach confirms.
+    const base = cadence.value === item.cadence ? item : { dueDate: item.dueDate };
+    const plan = { ...base, cadence: cadence.value, intervalDays: intervalDays.valueAsNumber };
+    const suggestion = id === item.seasonId ? suggestedNextDate(plan, date.value, target) : "";
     nextDate.dataset.suggestion = suggestion;
     nextDate.value = suggestion;
   }
@@ -53,7 +62,13 @@ function updateFields(form, field, model, editor) {
     const range = dateRange(chosen, editor.note?.date);
     for (const due of form.querySelectorAll("[name=dueDate]")) Object.assign(due, range);
   }
-  if (editor.type === "checkin" && ["decision", "date", "nextDate", "nextSeasonId"].includes(field.name)) {
+  if (editor.type === "activate" && field.name === "cadence") {
+    const { intervalDays, dueDate, firstMatch } = field.closest("fieldset").elements;
+    showField(intervalDays, field.value === "custom");
+    showField(dueDate, field.value !== "matches-5");
+    showField(firstMatch, field.value === "matches-5");
+  }
+  if (editor.type === "checkin" && ["decision", "date", "nextDate", "nextSeasonId", "cadence", "intervalDays"].includes(field.name)) {
     updateCheckin(form, model, editor.item);
   }
   if (field.name === "confirmed") form.querySelector("[type=submit]").disabled = !field.checked;
@@ -77,6 +92,9 @@ export function showDialog(root, state, editor, cancel, save) {
     cancel();
   });
   form.addEventListener("change", ({ target }) => update(target));
+  form.addEventListener("input", ({ target }) => {
+    if (target.name === "intervalDays") update(target);
+  });
   form.addEventListener("submit", event => {
     event.preventDefault();
     if (!form.inert && (editor.type !== "import" || form.elements.confirmed.checked)) save();

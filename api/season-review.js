@@ -40,6 +40,18 @@ function verifyState(state, actor) {
     idpScope.teamId === source.teamId && idpScope.organizationId === source.organizationId);
   if (model.document && (!model.importSeasonId || model.document.seasonId !== model.importSeasonId ||
       !model.seasons.some(s => s.id === model.document.seasonId))) fail(403);
+  // Presence of the scoped array signals multi-season support. Older snapshots
+  // retain their original single-season contract during a rolling deployment.
+  if (model.additionalOriginals !== undefined) {
+    if (!Array.isArray(model.additionalOriginals)) fail(503);
+    const seen = new Set(model.document ? [model.document.seasonId] : []);
+    for (const doc of model.additionalOriginals) {
+      if (!doc?.seasonId || typeof doc.text !== "string" || seen.has(doc.seasonId) ||
+          !model.seasons.some(s => s.id === doc.seasonId) ||
+          ["actorId", "teamId", "clubId"].some(key => key in doc && doc[key] !== model[key])) fail(403);
+      seen.add(doc.seasonId);
+    }
+  }
   return model;
 }
 
@@ -111,7 +123,8 @@ async function execute(actor, state, body, call) {
   const patch = applyReviewCommand(state, cmd);
   // The RPC's checkin action writes the validated followUps array as a whole.
   // Only the domain adds history, so a schedule change records no check-in.
-  const action = cmd.type === "reschedule" ? "checkin" : cmd.type;
+  const action = cmd.type === "import" && Array.isArray(state.additionalOriginals) ? "importSeason" :
+    cmd.type === "reschedule" ? "checkin" : cmd.type;
   const input = { teamId, clubId, version, action, ...seasonGuards(state, cmd, patch) };
   if (patch.document) input.body = patch.document.text;
   if (patch.reflections) input.reflections = patch.reflections;

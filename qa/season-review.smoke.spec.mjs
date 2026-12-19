@@ -33,7 +33,10 @@ async function show(page, width, { homeSeason = "2026", document = null, importS
       const body = request.postDataJSON();
       expect(body).toMatchObject({ version: state.version, actorId: "qa", teamId: "one", clubId: "abc" });
       commands.push(body.command);
-      Object.assign(state, applyReviewCommand(state, body.command), { version: state.version + 1 });
+      const patch = applyReviewCommand(state, body.command);
+      if (patch.document && Array.isArray(state.additionalOriginals)) state.additionalOriginals.push(patch.document);
+      else Object.assign(state, patch);
+      state.version++;
     }
     return route.fulfill({ json: state });
   });
@@ -473,4 +476,85 @@ test("Recurring reviews keep one private thread and only advance when confirmed"
   expect(state.followUps[0].dueDate).toBe("2027-02-03");
   expect(state.followUps[4].history[0].scheduledMatch).toBe(5);
   expect(state.document.text).toEqual(markdown);
+});
+
+test("A second original stays separate from an earlier season through preview, search and follow-up", async ({ page }, info) => {
+  const original = { seasonId: "2026", text: "# 2026 review\n## Plan\nEarlier source", createdAt: "2026-12-01" };
+  const { state, commands, click, dialog, field, fits } = await show(page, 390, {
+    homeSeason: "2027", document: original,
+    seed(model) {
+      model.additionalOriginals = [];
+      model.seasons.push({ id: "2028", label: "Season 2028", startsOn: "2028-01-01", endsOn: "2028-12-31" });
+    },
+  });
+  const file = text => page.locator("input[type=file]").setInputFiles({
+    name: "reflection.md", mimeType: "text/markdown", buffer: Buffer.from(text),
+  });
+  await page.getByText("Import season reflection", { exact: true }).click();
+  await file("# Wrong season 2026\nAnother source");
+  await expect(page.locator("[data-sr-message]")).toContainText("does not match Season 2027");
+  const body = "# Part B – 2027 review\n## Plan\nLater source";
+  await file("# Part A\nDo not keep this material\n" + body);
+  await expect(dialog).toContainText("Later source");
+  await expect(dialog).not.toContainText("Do not keep");
+  expect(commands).toEqual([]);
+  await fits();
+  await field("confirmed").check();
+  await click("Import privately");
+  await expect(dialog).toHaveCount(0);
+  expect(state.document).toEqual(original);
+  expect(state.additionalOriginals.map(d => d.text)).toEqual([body]);
+  await expect(page.locator("input[type=file]")).toHaveCount(0);
+  await click("Reflections");
+  await page.getByRole("searchbox").fill("source");
+  await page.locator("[name=allSeasons]").check();
+  const result = page.locator("[data-sr-results] article");
+  await expect(result).toHaveCount(2);
+  await result.filter({ hasText: "Earlier" }).getByRole("button", { name: "Open original" }).click();
+  await expect(page.locator("#sr-block-b3")).toBeFocused();
+  await expect(page.locator("#sr-block-b3")).toContainText("Earlier source");
+  await click("Back to search");
+  await result.filter({ hasText: "Later" }).getByRole("button", { name: "Open original" }).click();
+  await expect(page.locator("#sr-block-b3")).toContainText("Later source");
+  await click("Select for follow-up");
+  await page.locator('[data-sr-select="b3"]').check();
+  await click("Follow up in Season 2028");
+  await field("dueDate").fill("2028-01-14");
+  await click("Confirm follow-up");
+  await expect(dialog).toHaveCount(0);
+  expect(state.followUps[0].sourceSeasonId).toBe("2027");
+  await click("Check in");
+  await expect(dialog.locator("blockquote")).toHaveText("Later source");
+  await click("Cancel");
+  await page.locator('.sr-follow [data-sr-action="original"]').first().click();
+  await expect(page.locator("#sr-block-b3")).toContainText("Later source");
+  await fits();
+  await page.screenshot({ path: info.outputPath("reader.png"), fullPage: true });
+});
+
+test("A quick reflection feeds the six season topics and keeps the coach's rationale", async ({ page }, info) => {
+  const { state, click, field, fits } = await show(page, 1180, {
+    importSeasonId: null, seed(model) { model.additionalOriginals = []; },
+  });
+  await click("Add Reflection");
+  await field("observation").fill("Daily player-led clips");
+  await page.getByText("Decision and learning", { exact: true }).click();
+  await field("direction").selectOption("Keep");
+  await field("lesson").fill("Fewer clips made room for questions");
+  await field("rationale").fill("Players asked for this");
+  await click("Save reflection");
+  await expect(page.locator(".sr-content")).toContainText("Daily player-led clips");
+  await click("Overview");
+  const summary = page.locator(".sr-digest");
+  await expect(summary.locator(".sr-digest-section > summary > strong")).toHaveText([
+    "Keep", "Improve", "Stop", "Start", "Lessons learned", "Next season",
+  ]);
+  await expect(summary).toContainText("Fewer clips made room for questions");
+  expect(state.reflections[0].direction).toBe("Keep");
+  await page.screenshot({ path: info.outputPath("summary.png"), fullPage: true });
+  await summary.locator("summary").first().click();
+  await expect(summary.getByText("Players asked for this")).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 740 });
+  await fits();
+  await page.screenshot({ path: info.outputPath("narrow-summary.png"), fullPage: true });
 });

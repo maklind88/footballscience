@@ -1,4 +1,4 @@
-import { categories, sources } from "./domain.mjs";
+import { categories, sources, originalsOf } from "./domain.mjs";
 import { areaLabel, areas, button, caption, displayDate, e, select, targetSeasons } from "./ui.mjs";
 
 const pageSize = 10;
@@ -12,15 +12,19 @@ function inScope(model, row) {
     model[key] && (row[key] === undefined || row[key] === model[key]));
 }
 
-function context({ model, season, parsed, filters }) {
+function context({ model, season, parsed, parsedBySeason, filters }) {
   if (!model || !inScope(model, season)) return null;
   const seasons = new Map(model.seasons.filter(s => inScope(model, s)).map(s => [s.id, s]));
   if (!seasons.has(season.id)) return null;
-  const documentId = inScope(model, model.document) && model.document.seasonId;
-  const original = seasons.has(documentId) ? parsed : null;
+  const originals = new Map();
+  for (const doc of originalsOf(model)) {
+    if (!inScope(model, doc) || !seasons.has(doc.seasonId)) continue;
+    const data = parsedBySeason ? parsedBySeason.get(doc.seasonId) : parsed;
+    if (data) originals.set(doc.seasonId, data);
+  }
   return {
-    model, season, filters, seasons, original, documentId,
-    areaNames: id => id === documentId ? original : null,
+    model, season, filters, seasons, originals,
+    areaNames: id => originals.get(id),
     visible: id => seasons.has(id) && (filters.allSeasons || id === season.id),
     query: (filters.search || "").trim().normalize().toLowerCase(),
   };
@@ -87,7 +91,7 @@ function noteHits(scope, note, hits) {
     let match;
     if (query) {
       const fields = Object.fromEntries(Object.entries(noteFields).map(([key, label]) => [label, version[key]]));
-      match = findMatch({ ...fields, Category: version.category, Source: version.source,
+      match = findMatch({ ...fields, Direction: version.direction, Category: version.category, Source: version.source,
         Area: areaLabel(area, version.area), Season: seasons.get(note.seasonId).label }, query);
       if (!match || seen.has(match.text)) return;
       seen.add(match.text);
@@ -103,7 +107,11 @@ function noteHits(scope, note, hits) {
 }
 
 function originalHits(scope, hits) {
-  const { documentId, original, query, filters } = scope;
+  for (const [id, original] of scope.originals) collectBlocks(scope, id, original, hits);
+}
+
+function collectBlocks(scope, documentId, original, hits) {
+  const { query, filters } = scope;
   if (!original || !scope.visible(documentId) || filters.source || filters.category) return;
   const area = areaLabel(original, filters.area);
   for (const block of original.blocks) {
@@ -114,11 +122,12 @@ function originalHits(scope, hits) {
 }
 
 function followHits(scope, item, notes, hits) {
-  const { seasons, visible, query, model, filters, original } = scope;
+  const { seasons, visible, query, model, filters } = scope;
+  const original = scope.originals.get(item.sourceSeasonId);
   if (!inScope(model, item) || !seasons.has(item.seasonId) || !seasons.has(item.sourceSeasonId)) return;
   const note = notes.get(item.reflectionId);
   if (item.reflectionId && (!note || note.archivedAt || note.seasonId !== item.sourceSeasonId)) return;
-  if (!item.reflectionId && (!original || item.sourceSeasonId !== scope.documentId)) return;
+  if (!item.reflectionId && !original) return;
   if (filters.source && filters.source !== note?.source) return;
   if (filters.category && filters.category !== (item.category || note?.category)) return;
   if (filters.area && (note ? filters.area !== note.area : !original.blocks.some(block =>
@@ -138,7 +147,7 @@ function followHits(scope, item, notes, hits) {
       hits.push({ item, index, seasonId, match: agreement, date: record.scheduledFor || record.date });
       earlier = false;
     }
-    const match = findMatch({ Action: record.action, Effect: record.effect, Decision: record.decision }, query);
+    const match = findMatch({ Action: record.action, Effect: record.effect, Why: record.rationale, "Next time": record.nextFocus, Decision: record.decision }, query);
     if (match) hits.push({ item, index, seasonId, match, date: record.date });
   });
   if (earlier) {
@@ -203,11 +212,11 @@ function renderRow(scope, hit) {
       shortened = text.length > 450 || text.split("\n").length > 8;
     }
     metadata = caption(seasonLabel, revision !== undefined && "Earlier version", displayDate(date),
-      areaLabel(scope.areaNames(seasonId), version.area), version.category, version.source, note.archivedAt && "Archived");
+      areaLabel(scope.areaNames(seasonId), version.area), version.direction, version.category, version.source, note.archivedAt && "Archived");
     actions = noteActions(scope, hit, shortened);
   } else if (block) {
     metadata = caption(seasonLabel, "Original reflection", block.kind !== "heading" && block.area);
-    actions = button("search-block", "Open original", block.id);
+    actions = button("search-block", "Open original", scope.model.documents ? seasonId + "/" + block.id : block.id);
   } else {
     metadata = caption(seasonLabel, "Follow-up", displayDate(date), item.category);
     actions = button("search-follow", "Open follow-up", index === undefined ? item.id : item.id + "/" + index);

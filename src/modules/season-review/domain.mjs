@@ -1,6 +1,7 @@
-import { parseDocument, validateImport } from "./document.mjs";
-import { cadences } from "./cadence.mjs";
+import { parseDocument, validateImport, validateSeasonOriginal } from "./document.mjs";
+import { cadences, validIntervalDays } from "./cadence.mjs";
 
+export const directions = ["Keep", "Improve", "Stop", "Start", "Next season"];
 export const categories = ["Protect", "Improve", "Develop"];
 export const sources = ["My own reflection", "Player", "Captain", "Staff Member", "Department", "Leadership Group", "Other"];
 
@@ -46,21 +47,22 @@ export function wasInSeason(item, id) {
 
 // A continued follow-up still occupies its previous seasons. A later move
 // cannot make its original passages available for a second activation there.
-function usedSources(model, id) {
-  return new Set(model.followUps.filter(f => wasInSeason(f, id))
+function usedSources(model, id, sourceId) {
+  // Line numbers are stable within one immutable original, never across years.
+  return new Set(model.followUps.filter(f => wasInSeason(f, id) && (f.reflectionId || f.sourceSeasonId === sourceId))
     .flatMap(f => f.reflectionId ? [f.reflectionId] : f.blockIds));
 }
 
 const canFollow = (source, target, allowSame) =>
   (allowSame && target.id === source.id) || target.startsOn > source.endsOn;
 
-function eligibleSeasons(model, sourceId, allowSame, keys) {
+function eligibleSeasons(model, sourceId, allowSame, keys, originalId = sourceId) {
   const source = model.seasons.find(s => s.id === sourceId);
   if (!source) return [];
   return model.seasons.filter(s => {
     if (!canFollow(source, s, allowSame)) return false;
     if (!keys.length) return true;
-    const used = usedSources(model, s.id);
+    const used = usedSources(model, s.id, originalId);
     return !keys.some(id => used.has(id));
   }).sort((a, b) => a.startsOn.localeCompare(b.startsOn) || a.id.localeCompare(b.id));
 }
@@ -73,7 +75,7 @@ export function targetSeasons(model, note, blockIds = []) {
 
 export function continuationSeasons(model, item) {
   return item.status === "open" && item.cadence !== "matches-5" ? eligibleSeasons(model, item.seasonId, false,
-    item.reflectionId ? [item.reflectionId] : item.blockIds) : [];
+    item.reflectionId ? [item.reflectionId] : item.blockIds, item.sourceSeasonId) : [];
 }
 
 export function calendarYear(s, year) {
@@ -86,8 +88,24 @@ export function focusLink(value) {
   return { playerId: text(value.playerId, 160, true), focusId: value.focusId };
 }
 
+export function originalsOf(model) {
+  if (Array.isArray(model.documents)) return model.documents;
+  return [model.document, ...(model.additionalOriginals || [])].filter(Boolean);
+}
+
+export function canImportOriginal(model, season) {
+  return Boolean(season && !originalsOf(model).some(d => d.seasonId === season.id) &&
+    (Array.isArray(model.additionalOriginals) || (season.id === model.importSeasonId && calendarYear(season, "2026"))));
+}
+
 function importDocument(state, cmd, now) {
   const target = season(state, cmd.seasonId);
+  if (Array.isArray(state.additionalOriginals)) {
+    check(cmd.confirmed === true, "Confirm your private original.");
+    check(canImportOriginal(state, target), "An original already exists for this season.", 409);
+    try { validateSeasonOriginal(cmd.text, target); } catch { check(false, "Choose the original for this season."); }
+    return { seasonId: target.id, text: cmd.text, createdAt: now };
+  }
   check(cmd.confirmed === true && target.id === state.importSeasonId && calendarYear(target, "2026"),
     "Confirm the designated original and season.");
   check(!state.document, "The original is already saved.", 409);
@@ -99,14 +117,15 @@ function importDocument(state, cmd, now) {
 
 // Snapshot only the previous saved content. Neither client-supplied history nor
 // nested copies of earlier versions or IDP references belong in the timeline.
-const reflectionFields = ["date", "text", "area", "category", "source", "decision", "rationale", "lesson"];
+const reflectionFields = ["date", "text", "area", "category", "source", "decision", "rationale", "lesson", "direction"];
 
 function preserveVersions(existing, note, now) {
   const previous = Object.fromEntries(reflectionFields.map(key => [key, existing[key] ?? ""]));
-  if (reflectionFields.every(key => previous[key] === note[key])) {
+  if (reflectionFields.every(key => previous[key] === (note[key] ?? ""))) {
     if (existing.idp?.focusId === note.idp?.focusId && existing.idp?.playerId === note.idp?.playerId) return existing;
     return { ...existing, idp: note.idp, updatedAt: now };
   }
+  if (!previous.direction) delete previous.direction;
   const revision = { ...previous, createdAt: existing.createdAt,
     updatedAt: existing.updatedAt || existing.createdAt, replacedAt: now };
   return { ...note, revisions: [...(existing.revisions || []), revision] };
@@ -126,7 +145,7 @@ function changeReflection(state, cmd, now) {
     for (const item of state.followUps.filter(f => f.reflectionId === existing.id)) {
       const first = item.history[0];
       const dates = [first?.date, first?.scheduledFor, item.reschedules?.[0]?.scheduledFor].filter(Boolean);
-      if (!dates.length) dates.push(item.dueDate);
+      if (!dates.length && item.dueDate) dates.push(item.dueDate);
       check(dates.every(value => cmd.date <= value),
         "Keep the reflection on or before its first follow-up.");
     }
@@ -142,6 +161,7 @@ function changeReflection(state, cmd, now) {
     decision: text(cmd.decision ?? existing?.decision, 2000),
     rationale: text(cmd.rationale ?? existing?.rationale, 2000),
     lesson: text(cmd.lesson ?? existing?.lesson, 2000),
+    direction: choice(cmd.direction ?? existing?.direction, ["", ...directions]),
     ...(idp && { idp }),
   };
   if (!existing) return [...state.reflections, note];
@@ -153,11 +173,20 @@ function initialSchedule(item, target, reflection) {
   const focus = text(item.focus, 500);
   check(cadence || !focus);
   const details = { ...(cadence && { cadence }), ...(focus && { focus }) };
-  if (cadence === "matches-5") {
-    check(!reflection && (item.dueDate === undefined || item.dueDate === ""),
-      "Match milestones use the original season reflection and have no calendar date.");
-    return { ...details, dueDate: "", nextMatch: 5 };
+  check(cadence === "custom" || item.intervalDays === undefined);
+  if (cadence === "custom") {
+    check(validIntervalDays(item.intervalDays), "Enter a whole number of days greater than zero.");
+    details.intervalDays = item.intervalDays;
   }
+  if (cadence === "matches-5") {
+    check(item.dueDate === undefined || item.dueDate === "", "Match milestones have no calendar date.");
+    // Original plans started at five. A note can be written mid-season, so require an explicit milestone.
+    const first = item.firstMatch === undefined && !reflection ? 5 : item.firstMatch;
+    check(Number.isSafeInteger(first) && first > 0 && first % 5 === 0 && Number.isSafeInteger(first + 5),
+      "Choose a match number in steps of five.");
+    return { ...details, dueDate: "", nextMatch: first };
+  }
+  check(item.firstMatch === undefined);
   return { ...details, dueDate: seasonDate(item.dueDate, target, reflection?.date) };
 }
 
@@ -165,17 +194,19 @@ function activate(state, cmd, now) {
   const target = season(state, cmd.seasonId);
   check(Array.isArray(cmd.items) && cmd.items.length && cmd.items.length <= 100);
   let ids;
-  const used = usedSources(state, target.id);
+  const sourceId = cmd.sourceSeasonId ?? state.document?.seasonId;
+  const original = originalsOf(state).find(d => d.seasonId === sourceId);
+  const used = usedSources(state, target.id, sourceId);
   const additions = cmd.items.map(item => {
     check(item && Array.isArray(item.blockIds) && item.blockIds.length <= 100);
     const reflection = item.reflectionId && state.reflections.find(r => r.id === item.reflectionId && !r.archivedAt);
     if (item.reflectionId) check(reflection && !item.blockIds.length);
     else {
-      check(state.document && item.blockIds.length);
-      ids ??= new Set(parseDocument(state.document.text).blocks.map(b => b.id));
+      check(original && item.blockIds.length);
+      ids ??= new Set(parseDocument(original.text).blocks.map(b => b.id));
       check(item.blockIds.every(id => ids.has(id)));
     }
-    const source = season(state, reflection?.seasonId || state.document?.seasonId);
+    const source = season(state, reflection?.seasonId || original?.seasonId);
     check(canFollow(source, target, Boolean(reflection)),
       "Choose a later season that does not overlap the source.");
     for (const key of reflection ? [reflection.id] : item.blockIds) {
@@ -221,6 +252,12 @@ function updateFollowUp(state, cmd, now) {
     updated.status = record.decision === "close" ? "closed" : "open";
     updated.dueDate = record.nextDate;
     if (entry.cadence === "matches-5") updated.nextMatch = record.nextMatch;
+    if (record.nextCadence !== undefined) {
+      if (record.nextCadence) updated.cadence = record.nextCadence;
+      else delete updated.cadence;
+      if (record.nextIntervalDays) updated.intervalDays = record.nextIntervalDays;
+      else delete updated.intervalDays;
+    }
     updated.history.push(record);
   }
   return state.followUps.map(row => row === entry ? updated : row);
@@ -231,20 +268,37 @@ function checkIn(state, cmd, entry, current, target, now) {
   const earliest = entry.history.at(-1)?.date || note?.date;
   const close = cmd.decision === "close";
   const match = entry.cadence === "matches-5";
+  const rationale = text(cmd.rationale, 2000);
+  const nextFocus = text(cmd.nextFocus, 2000);
   if (match) {
     check(cmd.nextDate === undefined || cmd.nextDate === "", "Match milestones have no next calendar date.");
-    check(Number.isSafeInteger(entry.nextMatch) && entry.nextMatch > 0 && entry.nextMatch % 5 === 0);
+    check(Number.isSafeInteger(entry.nextMatch) && entry.nextMatch > 0 && entry.nextMatch % 5 === 0 &&
+      (close || Number.isSafeInteger(entry.nextMatch + 5)));
   }
   if (cmd.link) check(state.idpEnabled === true, "The linked source is unavailable.", 422);
   const record = {
     id: crypto.randomUUID(), createdAt: now, date: seasonDate(cmd.date, current, earliest), scheduledFor: entry.dueDate,
     seasonId: current.id, nextSeasonId: close ? "" : target.id,
     action: text(cmd.action, 2000, true), effect: text(cmd.effect, 2000),
+    ...(rationale && { rationale }), ...(nextFocus && { nextFocus }),
     decision: choice(cmd.decision, ["keep", "adjust", "close"]), nextDate: close || match ? "" : seasonDate(cmd.nextDate, target),
     ...(match && { scheduledMatch: entry.nextMatch, nextMatch: close ? null : entry.nextMatch + 5 }),
     ...(cmd.link && { link: focusLink(cmd.link) }),
   };
   check(close || match || record.nextDate > record.date, "Choose a later follow-up date.");
+  if (cmd.nextCadence !== undefined || cmd.nextIntervalDays !== undefined) {
+    check(!close && !match && typeof cmd.nextCadence === "string" && cmd.nextCadence !== "matches-5",
+      "Change the repeat interval only when continuing a calendar follow-up.");
+    const schedule = initialSchedule({
+      cadence: cmd.nextCadence, intervalDays: cmd.nextIntervalDays, dueDate: record.nextDate,
+    }, target);
+    if (schedule.cadence !== entry.cadence || schedule.intervalDays !== entry.intervalDays) {
+      record.previousCadence = entry.cadence || "";
+      record.nextCadence = schedule.cadence || "";
+      if (entry.intervalDays) record.previousIntervalDays = entry.intervalDays;
+      if (schedule.intervalDays) record.nextIntervalDays = schedule.intervalDays;
+    }
+  }
   return record;
 }
 

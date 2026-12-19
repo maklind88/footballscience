@@ -1,4 +1,5 @@
-export const cadences = Object.freeze(["weekly", "fortnightly", "monthly", "matches-5"]);
+export const cadences = Object.freeze(["weekly", "fortnightly", "monthly", "matches-5", "custom"]);
+export const validIntervalDays = days => Number.isSafeInteger(days) && days > 0;
 
 function validDay(value) {
   return typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) && !value.startsWith("0000") &&
@@ -7,7 +8,8 @@ function validDay(value) {
 
 function monthlyDay(item, after) {
   // Follow the original day through short months, including a move before the first check-in.
-  const firstDue = [item.history?.[0]?.scheduledFor, item.reschedules?.[0]?.scheduledFor]
+  const enteredMonthly = item.history?.findLast(record => record.nextCadence === "monthly");
+  const firstDue = enteredMonthly?.nextDate || [item.history?.[0]?.scheduledFor, item.reschedules?.[0]?.scheduledFor]
     .filter(validDay).sort()[0] || item.dueDate;
   const day = Number(firstDue.slice(-2));
   const candidate = new Date(after);
@@ -30,10 +32,13 @@ export function suggestedNextDate(item, checkInDate, season) {
   if (item.cadence === "monthly") {
     candidate = monthlyDay(item, after);
   } else {
-    const period = (item.cadence === "weekly" ? 7 : 14) * 86400000;
+    const days = item.cadence === "custom" ? item.intervalDays : item.cadence === "weekly" ? 7 : 14;
+    if (!validIntervalDays(days)) return "";
+    const period = days * 86400000;
     const due = Date.parse(item.dueDate);
     candidate = new Date(due + (Math.floor((Date.parse(after) - due) / period) + 1) * period);
   }
+  if (!Number.isFinite(candidate.getTime())) return "";
   const result = candidate.toISOString().slice(0, 10);
   return inSeason(result) && result > after ? result : "";
 }

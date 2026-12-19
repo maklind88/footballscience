@@ -107,13 +107,14 @@ export function navigate(root, state, control, render, message) {
     return top();
   }
   if (action === "original" || action === "search-block") {
-    const target = season(model.document?.seasonId);
+    const [sourceId, blockId] = ref.includes("/") ? ref.split("/") : [model.document?.seasonId, ref];
+    const target = state.parsedBySeason?.has(sourceId) ? season(sourceId) : null;
     if (!target) return message("This original is no longer available.");
     const point = state.returnTo || (state.page !== "overview" && returnPoint(root, state, control));
     changeSeason(state, target);
     state.returnTo = point;
     render();
-    return jump(root, ref || "index");
+    return jump(root, blockId || "index");
   }
   if (action === "search-follow" || action === "open-follow") {
     const [id, index] = ref.split("/");

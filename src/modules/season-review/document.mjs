@@ -128,6 +128,30 @@ export function validateImport(text) {
   return parsed;
 }
 
+// Keep the one-off Part B contract above for older servers. Future seasons
+// can use a plain Markdown reflection or a combined file with a separate Part B.
+export function extractSeasonOriginal(raw) {
+  if (typeof raw !== "string" || raw.length > 150000 || /[\0\uFFFD]/.test(raw)) invalid();
+  const source = raw.replace(/^\uFEFF/, "");
+  const sections = [...source.matchAll(/^[ \t]*#[ \t]+(?:Del|Part)[ \t]+B\b[^\r\n]*/gim)];
+  if (sections.length > 1) invalid();
+  const text = sections.length ? source.slice(sections[0].index).trimStart() : source.trimStart();
+  if (/^[ \t]*#+[ \t]+(?:Del|Part)[ \t]+A\b/im.test(text) || !/^# [^\s][^\r\n]*\r?\n/.test(text) ||
+      /^[ \t]*#[ \t]/m.test(text.slice(1))) invalid();
+  return text;
+}
+
+export function validateSeasonOriginal(text, season) {
+  if (extractSeasonOriginal(text) !== text) invalid();
+  const parsed = parseDocument(text);
+  if (!parsed.blocks.some(b => b.kind !== "heading" && b.text.trim())) invalid();
+  const years = [...parsed.headings[0].text.matchAll(/\b(?:19|20|21)\d{2}\b/g)].map(m => m[0]);
+  if (years.length && !years.some(y => y >= season.startsOn.slice(0, 4) && y <= season.endsOn.slice(0, 4))) {
+    throw new RangeError("The title year does not match this season.");
+  }
+  return parsed;
+}
+
 function contents(headings) {
   const chapters = [];
   for (const block of headings) {
@@ -135,7 +159,8 @@ function contents(headings) {
     else chapters.at(-1).children.push(block);
   }
   const link = heading => '<a href="#sr-block-' + heading.id + '">' + escape(heading.text) + '</a>';
-  const entries = chapters.filter(({ block }) => block.level !== 1).map(({ block, children }) =>
+  const sections = chapters.filter(({ block }) => block.level !== 1);
+  const entries = (sections.length ? sections : chapters).map(({ block, children }) =>
     '<li>' + link(block) + (children.length ? '<details><summary aria-label="Sections in ' + escape(block.text) +
       '"></summary><ol>' + children.map(h => '<li class="srd-level-' + h.level + '">' + link(h) + '</li>').join("") +
       '</ol></details>' : "") + '</li>');

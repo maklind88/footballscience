@@ -1,4 +1,5 @@
 @import "./summary.css";
+@import "./overview.css";
 @import "./search.css";
 
 .platform-content > [data-workspace-view="season-review"] {

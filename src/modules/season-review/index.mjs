@@ -1,11 +1,11 @@
 import { formatScheduleDateValue } from "../schedule/events.mjs";
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 import { createClient } from "./client.mjs";
-import { extractPartB, parseDocument, validateImport } from "./document.mjs";
+import { extractPartB, parseDocument, validateImport, extractSeasonOriginal, validateSeasonOriginal } from "./document.mjs";
 import { showDialog } from "./editor.mjs";
 import { buildCommand } from "./forms.mjs";
 import { button, targetSeasons } from "./ui.mjs";
-import { wasInSeason } from "./domain.mjs";
+import { wasInSeason, originalsOf, canImportOriginal } from "./domain.mjs";
 import { changeSeason, jump, navigate, reminderSeason, revealFollow, updateResults } from "./navigation.mjs";
 import { seasonSummary, selectionBar, workspace } from "./views.mjs";
 
@@ -23,7 +23,7 @@ function initialSeason(model, win, today) {
 function markActivated(root, model) {
   const targets = targetSeasons(model);
   if (!targets.length) return;
-  const used = targets.map(s => new Set(model.followUps.filter(f => wasInSeason(f, s.id)).flatMap(f => f.blockIds)));
+  const used = targets.map(s => new Set(model.followUps.filter(f => wasInSeason(f, s.id) && f.sourceSeasonId === model.document?.seasonId).flatMap(f => f.blockIds)));
   for (const input of root.querySelectorAll("[data-sr-select]")) {
     if (!used.every(ids => ids.has(input.dataset.srSelect))) continue;
     input.disabled = true;
@@ -56,6 +56,7 @@ export function mountSeasonReview(context) {
   const request = createClient(context, signal);
   const current = () => !signal.aborted && context.isCurrent();
   const state = { today: formatScheduleDateValue(new Date()), selected: new Set() };
+  state.matchCount = season => context.matchCount?.(season, state.today, state.model.teamId);
   let editor;
   let busy = false;
   let incoming = context.idp;
@@ -76,6 +77,10 @@ export function mountSeasonReview(context) {
     else root.querySelector("[data-sr-message]").textContent = text;
   }
   function render(notice = "") {
+    // The reader always follows the season on screen. A check-in can refer to
+    // another season, so its source is looked up independently by season ID.
+    state.model.document = state.model.documents.find(doc => doc.seasonId === state.season?.id);
+    state.parsed = state.parsedBySeason.get(state.season?.id);
     if (!header.isConnected) {
       header.innerHTML = renderWorkspaceTopCardIdentity({ title: "Season Review" });
       header.append(summary);
@@ -98,15 +103,22 @@ export function mountSeasonReview(context) {
     }
   }
   function install(model) {
-    state.model = model;
-    state.parsed = model.document ? parseDocument(model.document.text) : null;
+    const documents = originalsOf(model);
+    state.model = { ...model, documents };
+    state.parsedBySeason = new Map(documents.map(doc => {
+      const parsed = parseDocument(doc.text);
+      // Only the original structured template defined the six area names.
+      // Arbitrary numbered headings must never relabel a coach’s saved notes.
+      if (doc !== model.document) parsed.areas = [];
+      return [doc.seasonId, parsed];
+    }));
   }
   function unavailable() {
     close();
     headerSize.disconnect();
     header.remove();
     changeSeason(state, null);
-    state.model = state.parsed = null;
+    state.model = state.parsed = state.parsedBySeason = null;
     root.innerHTML = `<section class="sr-panel"><p role="alert">Could not open this workspace.</p>
       ${button("refresh", "Try again")}</section>`;
   }
@@ -174,7 +186,7 @@ export function mountSeasonReview(context) {
     }
   }
   async function previewFile(input) {
-    if (!state.season || state.season.id !== state.model.importSeasonId || state.model.document) return;
+    if (!canImportOriginal(state.model, state.season)) return;
     const file = input.files[0];
     input.value = "";
     if (!file) return;
@@ -182,14 +194,18 @@ export function mountSeasonReview(context) {
     root.inert = true;
     try {
       if (file.size > 160000) throw new Error();
-      const text = extractPartB(await file.text());
+      const general = Array.isArray(state.model.additionalOriginals);
+      const raw = await file.text();
       if (!current()) return;
-      const parsed = validateImport(text);
-      if (parsed.year !== "2026") throw new Error();
+      const text = general ? extractSeasonOriginal(raw) : extractPartB(raw);
+      const parsed = general ? validateSeasonOriginal(text, state.season) : validateImport(text);
+      if (!general && parsed.year !== "2026") throw new Error();
       root.inert = false;
       open({ type: "import", text, parsed });
-    } catch {
-      if (current()) message("Choose the original Markdown file with the complete 2026 reflection in Part B.");
+    } catch (error) {
+      if (current()) message(error instanceof RangeError
+        ? "The year in the Markdown title does not match " + state.season.label + ". Check the file or choose the season in Home."
+        : "Choose a Markdown file for this season with one # title and reflection text (up to 160 KB).");
     } finally {
       root.inert = false;
       busy = false;
@@ -269,7 +285,7 @@ export function mountSeasonReview(context) {
     controller.abort();
     close();
     changeSeason(state, null);
-    state.model = state.parsed = null;
+    state.model = state.parsed = state.parsedBySeason = null;
     headerSize.disconnect();
     host.replaceChildren();
   };

@@ -95,10 +95,14 @@ test("Existing blocks never populate the team agenda on an unscheduled day", () 
   assert.doesNotMatch(html, /is-training|Session without scheduled training|Rondo/);
 });
 
-test("A planned session keeps its MD badge without an empty plan or session link", () => {
-  const html = render([training], { getSessionSnapshot: () => null, getMatchDay: () => "Match Day -2" });
-  assert.match(html, /is-training">MD-2<\/span>/);
-  assert.doesNotMatch(html, /No blocks planned yet|Session plan|schedule-week-blocks|schedule-week-picture|data-schedule-open-session-date/);
+test("A training keeps its name, day note and MD badge without showing session minutes", () => {
+  for (const getSessionSnapshot of [session, () => null]) {
+    const html = render([training], { getSessionSnapshot, getMatchDay: () => "Match Day -2" });
+    assert.match(html, /is-training">Activation<\/span>/);
+    assert.match(html, /<small>Note<\/small>/);
+    assert.match(html, /is-training">MD-2<\/span>/);
+    assert.doesNotMatch(html, /15 min|No blocks planned yet|Session plan|schedule-week-blocks|schedule-week-picture|data-schedule-open-session-date/);
+  }
 });
 
 test("Week navigation keeps the weekday across calendar boundaries and changes of clock", () => {

@@ -91,7 +91,8 @@ for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
     await expect(detail).toHaveText("Thursday 14 January");
     await expect(week).not.toContainText(/Passing warm-up|6v4 through the lines|8v8 plus goalkeepers|Open session/);
     await expect(week.locator(".session-visual-board, .schedule-week-picture, [data-schedule-open-session-date]")).toHaveCount(0);
-    await expect(weekDay(page, training)).toContainText("70 min");
+    await expect(weekDay(page, training).locator(".schedule-week-summary")).toHaveText("Breaking the press");
+    await expect(weekDay(page, training).locator(".schedule-week-tag")).toHaveText("MD-2");
     expect((await page.locator(".schedule-hero-card").boundingBox()).height).toBeLessThanOrEqual(136);
     if (width > 600) {
       expect((await week.boundingBox()).height).toBeLessThan(720);

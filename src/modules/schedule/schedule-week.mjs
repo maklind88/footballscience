@@ -16,20 +16,15 @@ function readDay(date, state, sources) {
   const value = formatScheduleDateValue(date);
   const events = sortSchedulePlannerEvents(sources.getEventsForDate(value));
   const [main] = events;
-  const snapshot = sources.getSessionSnapshot?.(value);
-  const blocks = snapshot?.blocks || [];
-  const title = main?.title || (blocks.length ? "Unscheduled session" : "");
+  const hasUnscheduledSession = !events.length && sources.getSessionSnapshot?.(value)?.blocks?.length > 0;
   const note = state.dayNotes?.[value] || "";
   const type = main?.type || "";
-  // A session belongs to the day, not necessarily its first activity.
-  const singleTraining = events.length === 1 && type === "training";
-  const duration = singleTraining && snapshot?.minutes > 0 ? `${snapshot.minutes} min` : "";
   const tone = main ? getSchedulePlannerTone(main) : type;
   const typeLabel = scheduleEventTypes[type]?.label || "";
   const label = events.some(event => event.title?.trim().toLowerCase() === typeLabel.toLowerCase()) ? "" : typeLabel;
   const md = formatSessionPlannerMatchDayLabel(sources.getMatchDay?.(value));
   const badge = type === "match" || type === "off" ? label : md || label;
-  return { date, value, events, note, title, tone, badge, duration };
+  return { date, value, events, note, hasUnscheduledSession, tone, badge };
 }
 
 function renderActivity(event, escape) {
@@ -39,20 +34,12 @@ function renderActivity(event, escape) {
   return `<span class="schedule-week-activity is-${escape(getSchedulePlannerTone(event))}"${colorStyle}>${escape(event.title)}</span>`;
 }
 
-function renderEntryContent(event, info, escape) {
-  return `${renderActivity(event, escape)} ${info ? `<small>${escape(info)}</small>` : ""}`;
-}
-
-function renderDaySummary({ events, title, duration, note }, escape) {
-  if (!events.length) {
-    if (!title && !note) return "";
-    return `<strong>${escape(title || "Day note")}</strong>${title && note ? " <small>Note</small>" : ""}`;
-  }
-  const info = events.length === 1 ? [duration, note && "Note"].filter(Boolean).join(" · ") : "";
-  const entries = events.map(event => {
-    return `<span class="schedule-week-entry">${renderEntryContent(event, info, escape)}</span>`;
-  });
-  if (note && events.length > 1) entries.push("<small>Note</small>");
+function renderDaySummary({ events, hasUnscheduledSession, note }, escape) {
+  const entries = events.map(event =>
+    `<span class="schedule-week-entry">${renderActivity(event, escape)}</span>`
+  );
+  if (hasUnscheduledSession) entries.push("<strong>Unscheduled session</strong>");
+  if (note) entries.push(entries.length ? "<small>Note</small>" : "<strong>Day note</strong>");
   return entries.join(" ");
 }
 

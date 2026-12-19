@@ -32,3 +32,24 @@ test("startup aliases follow public static imports and invalidate only changed f
   expect(a[first]).toBe(b[first]);
   expect(a[child]).not.toBe(b[child]);
 });
+
+test("early hints are bounded, static, reusable branches of the current build only", async ({}, testInfo) => {
+  const root = testInfo.outputPath("branches");
+  await mkdir(join(root, "src/core"), { recursive: true });
+  await mkdir(join(root, "src/modules/presentation-mode"), { recursive: true });
+  const paths = Array.from({ length: 40 }, (_, i) => "/src/core/branch-" + i + ".mjs");
+  const leaves = ["a", "b", "c", "d", "e"];
+  for (const leaf of leaves) await writeFile(join(root, "src/core", leaf + ".mjs"), "export {};");
+  const branch = leaves.map(leaf => 'import "./' + leaf + '.mjs";').join(" ");
+  for (const path of paths) await writeFile(join(root, path), branch);
+  await writeFile(join(root, "src/modules/presentation-mode/no-store.mjs"), branch.replaceAll("./", "../../core/"));
+  await writeFile(join(root, "src/core/large.mjs"), branch + " ".repeat(850001));
+  await writeFile(join(root, "app-runtime.js"), [
+    'import "./src/modules/presentation-mode/no-store.mjs";',
+    'import "./src/core/large.mjs";', 'import("./src/core/later.mjs");',
+    ...paths.map(path => 'import ".' + path + '";'),
+  ].join(" "));
+  const { files, preload } = await buildStartupModules(root, "test");
+  expect(preload).toEqual(paths.slice(0, 36));
+  expect(preload.every(path => Object.hasOwn(files, path))).toBe(true);
+});

@@ -128,7 +128,8 @@ test("only a matching build reuses public modules, including preload and deep im
   const modules = ["/src/core/workspace-runtime-composer.mjs", "/src/modules/platform/workspace-top-card.mjs"];
   const hash = "a".repeat(64);
   const files = Object.fromEntries(modules.map(path => [path, hash]));
-  let manifest = { buildId, files };
+  const preload = [...modules, modules[0], "/api/untrusted", "https://example.invalid/a.js", "__proto__"];
+  let manifest = { buildId, files, preload };
   let retire = false;
   await page.route("**/platform-module-map.json", route => route.fulfill({ json: manifest }));
   await page.route("**/api/client-config*", route => route.fulfill({ json: {
@@ -150,10 +151,14 @@ test("only a matching build reuses public modules, including preload and deep im
     return assets.filter(url => url.pathname.includes(suffix)).map(url => url.pathname);
   };
   expect((await start()).sort()).toEqual(modules.map(path => path.replace(".mjs", suffix + ".mjs")).sort());
+  const earlyLinks = page.locator('link[rel=modulepreload][href*="' + suffix + '"]');
+  await expect(earlyLinks).toHaveCount(2);
+  await expect(page.locator('link[href*="untrusted"],link[href*="example.invalid"],link[href*="__proto__"]')).toHaveCount(0);
   expect(assets.filter(url => modules.includes(url.pathname))).toEqual([]);
   expect(assets.some(url => url.pathname === "/assets/football-science-logo.png")).toBe(false);
-  manifest = { buildId: "dpl_Stale", files };
+  manifest = { buildId: "dpl_Stale", files, preload };
   expect(await start()).toEqual([]);
+  await expect(earlyLinks).toHaveCount(0);
   manifest = { buildId, files: { ...files, "/api/client-config": hash } };
   expect(await start()).toEqual([]);
   expect(documents()).toBe(3);

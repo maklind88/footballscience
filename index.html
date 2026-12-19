@@ -1112,6 +1112,18 @@
             script.type = "importmap";
             script.textContent = JSON.stringify({ imports });
             document.head.append(script);
+            // Fetch only code in the validated static map. The app still runs
+            // after the existing session check and both data imports.
+            if (!navigator.connection?.saveData && Array.isArray(map.preload)) {
+              for (const path of new Set(map.preload.slice(0, 36))) {
+                if (typeof path !== "string" || !Object.hasOwn(imports, path)) continue;
+                const link = document.createElement("link");
+                link.rel = "modulepreload";
+                link.href = imports[path];
+                link.fetchPriority = "low";
+                document.head.append(link);
+              }
+            }
             return true;
           } catch {
             return false;

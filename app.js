@@ -7,6 +7,7 @@ const versionQuery = "?v=" + encodeURIComponent(appRuntimeVersion);
 const runtime = "./app-runtime.js" + versionQuery;
 
 // Only fetch static code here. Execution still waits for auth and both data imports.
+const early = new Set(Array.from(document.querySelectorAll('link[rel="modulepreload"]'), link => link.href));
 for (const href of [
   runtime,
   "./src/modules/exercise-library/library-save-bridge.mjs",
@@ -33,6 +34,7 @@ function hint(href, style = false) {
   link.rel = style ? "preload" : "modulepreload";
   if (style) link.as = "style";
   link.href = import.meta.resolve?.(href) ?? href;
+  if (!style && early.has(link.href)) return;
   link.fetchPriority = "low";
   document.head.append(link);
 }

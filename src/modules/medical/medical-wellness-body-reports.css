@@ -28,7 +28,6 @@
 
 .medical-wellness-title { margin-inline-end: auto; }
 .medical-wellness-mobile-date { display: none; }
-.medical-wellness-title h3 { font-size: 1.125rem; }
 .medical-wellness-title p, .medical-wellness-filter-status, .medical-wellness-history-head span {
   color: var(--medical-muted);
   font-size: var(--medical-text-label);
@@ -346,7 +345,6 @@
     gap: 0 .5rem;
   }
   .medical-wellness-mobile-date { display: block; grid-column: 2; grid-row: 1; font-weight: 600; }
-  .medical-wellness-title p { grid-column: 1 / -1; }
   .medical-wellness-record { border-left: 0; border-top: 1px solid var(--medical-line); }
   .medical-day-map { position: static; }
   .medical-day-figure { width: min(95%, 13rem); margin-block: -1.25rem; }

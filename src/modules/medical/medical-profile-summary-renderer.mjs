@@ -23,15 +23,11 @@ export function createMedicalProfileSummaryRenderer(options = {}) {
       ? `${formatMedicalDateLabel(summary.latestManualRecord.date)} / ${summary.latestManualRecord.participation}%`
       : "No manual log";
     return `
-<article class="medical-side-card medical-profile-summary-card">
-<div class="medical-card-headline">
-<h2>Medical Profile</h2>
-<span>${summary.currentRecord ? `${summary.currentRecord.participation}%` : "Not set"}</span>
-</div>
+<article class="medical-side-card medical-profile-summary-card" aria-label="Medical Profile">
 <div class="medical-profile-summary-grid">
 <div>
 <span>Current</span>
-<strong>${escapeHtml(summary.status?.label)}</strong>
+<strong>${summary.currentRecord ? `${escapeHtml(summary.currentRecord.participation)}% · ` : ""}${escapeHtml(summary.status?.label || "Not set")}</strong>
 </div>
 <div>
 <span>RTP phase</span>

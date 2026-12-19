@@ -17,13 +17,6 @@
   overflow: visible;
 }
 
-#medicalTeamWorkspace .medical-injury-plan-card > h2 {
-  margin: 0;
-  font-size: 1.35rem;
-  font-weight: 650;
-  letter-spacing: 0;
-}
-
 #medicalTeamWorkspace .medical-modal-body-plan :is(.medical-plan-case-section, .medical-plan-notes, .medical-profile-form) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -43,9 +36,20 @@
   letter-spacing: 0;
 }
 
-#medicalTeamWorkspace .medical-plan-case-section h3:first-child {
-  padding-top: .9rem;
+#medicalTeamWorkspace .medical-modal-body-plan .medical-plan-case-section h3:first-child {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .4rem;
+  margin: 0;
+  padding: 0;
   border: none;
+}
+#medicalTeamWorkspace .medical-plan-case-section h3 small {
+  color: var(--medical-muted);
+  font-size: var(--medical-text-label);
+  font-weight: 500;
 }
 
 #medicalTeamWorkspace .medical-plan-case-section .medical-plan-form-grid {

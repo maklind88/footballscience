@@ -7877,7 +7877,9 @@ test("Medical recommendations use match context and lock non-activity days", asy
   await expect(page.locator(".medical-modal-card")).not.toContainText("Save profile");
   await modalTabs.getByRole("tab", { name: "Medical Profile" }).click();
   await expect(modalTabs.getByRole("tab", { name: "Medical Profile" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator(".medical-modal-body-profile")).toContainText("Medical Profile");
+  const profile = page.locator(".medical-modal-body-profile .medical-profile-summary-card");
+  await expect(profile).toHaveAccessibleName("Medical Profile");
+  await expect(profile.locator(".medical-profile-summary-grid:first-child")).toBeVisible();
   await expect(page.locator(".medical-modal-body-profile")).toContainText("Medical Log");
   await expect(page.locator("[data-medical-recommendation-preview]")).toHaveCount(0);
   await modalTabs.getByRole("tab", { name: "Medical Plan" }).click();

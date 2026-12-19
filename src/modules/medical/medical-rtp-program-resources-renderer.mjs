@@ -70,13 +70,14 @@ export function caseFilterKeys(item) {
 
 export function renderRehabFilters(active, cases = false) {
   if (active.length < 2) return "";
+  const total = `${active.length} active ${cases ? "cases" : "programs"}`;
   const options = (cases ? caseFilters : programFilters).map(([key, label, match]) => {
     const count = active.filter(match).length;
     return count ? `<option value="${key}">${label} (${count})</option>` : "";
   }).join("");
   return `<div class="rehab-filters" role="search" aria-label="Filter ${cases ? "cases" : "rehab programs"}">
     <label class="medical-rehab-search"><input type="search" placeholder="Search player or injury" aria-label="Search player or injury"></label>
-    ${options ? `<select aria-label="${cases ? "Case status" : "Program status"}"><option value="">All ${cases ? "cases" : "programs"}</option>${options}</select>` : ""}
+    ${options ? `<select aria-label="${cases ? "Case status" : "Program status"}"><option value="">${total}</option>${options}</select>` : `<small>${total}</small>`}
     <button type="button" hidden>Clear filters</button>
     <span role="status"></span>
   </div>`;
@@ -175,18 +176,18 @@ export function createMedicalRtpProgramResourcesRenderer({
       const exercises = getMedicalBoardExercises(item.plan);
       return { ...item, tracker: getMedicalRtpTrackerSummary(item.plan), exercises, missingDose: exercises.some(exercise => !exerciseDose(exercise)) };
     });
-    return `<article class="medical-program-list-panel" data-medical-program-list-panel ${selectedPlanId ? "hidden" : ""}>
-      <header class="medical-rehab-toolbar">
-        <h2>Player programs</h2>
-        <small>${active.length} active</small>
-        <div class="medical-programs-resource-bar">
-          <button type="button" data-medical-subtab="rtp-library">RTP Library</button>
-          <button type="button" data-medical-rtp-exercise-open title="${text(exerciseCount)} exercises">Browse exercises</button>
-          ${starters.length ? '<button type="button" data-rehab-new aria-haspopup="dialog">Create program</button>' : ""}
-        </div>
-      </header>
+    return `<article class="medical-program-list-panel" aria-label="Player programs" data-medical-program-list-panel ${selectedPlanId ? "hidden" : ""}>
       <div class="medical-program-player-list medical-program-active-list" aria-label="Rehab programs">
-        ${renderRehabFilters(active)}
+        <div class="rehab-list-tools">
+          ${active.length === 1 ? "<small>1 active program</small>" : renderRehabFilters(active)}
+          <div class="medical-rehab-toolbar">
+            <div class="medical-programs-resource-bar">
+              <button type="button" data-medical-subtab="rtp-library">RTP Library</button>
+              <button type="button" data-medical-rtp-exercise-open title="${text(exerciseCount)} exercises">Browse exercises</button>
+              ${starters.length ? '<button type="button" data-rehab-new aria-haspopup="dialog">Create program</button>' : ""}
+            </div>
+          </div>
+        </div>
         ${active.length ? `<div class="medical-rehab-columns" aria-hidden="true">
           <span>Player</span><span>Injury &amp; dates</span><span>Training</span><span>Program</span><span>Next review</span>
         </div>${active.map(item => renderActiveRow(item, selectedPlanId)).join("")}`
@@ -208,7 +209,8 @@ export function mountProgramFilters(filters, previous) {
   const filter = filters.querySelector("select");
   const clear = filters.querySelector("button");
   const status = filters.querySelector("[role=status]");
-  const rows = Array.from(filters.parentElement.querySelectorAll("[data-rehab-filters]"), row => ({
+  const list = filters.closest(".medical-rtp-case-layout, .medical-program-active-list");
+  const rows = Array.from(list.querySelectorAll("[data-rehab-filters]"), row => ({
     row, terms: normalize([row.querySelector(".medical-program-player-identity, .medical-case-identity").textContent,
       row.querySelector(".medical-rehab-injury")?.textContent, "#" + row.dataset.rehabNumber].join(" ")),
   }));

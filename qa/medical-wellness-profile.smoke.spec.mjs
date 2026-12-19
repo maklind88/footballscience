@@ -72,7 +72,9 @@ async function openProfile(page, entries = reports, startInRoster = false) {
   await page.locator(`[data-medical-select-player="${playerId}"] .medical-roster-player-cell`).first().click();
   await page.locator('[data-medical-modal-tab="profile"]').click();
   const host = page.locator(".medical-wellness-profile");
-  await expect(host.getByRole("heading", { name: "Body reports" })).toBeVisible();
+  await expect(host).toHaveAccessibleName("Body reports");
+  await expect(host.locator(".medical-wellness-body")).toBeVisible();
+  await expect(host.getByRole("heading", { name: "Body reports" })).toHaveCount(0);
   return { host, writes };
 }
 
@@ -147,6 +149,7 @@ test("Medical follow-up keeps a draft tied to its report across filters and hist
 
 test("A player with no body reports keeps the Medical summary and log", async ({ page }) => {
   const { host } = await openProfile(page, []);
+  await expect(host.locator(".medical-wellness-heading")).toHaveCount(0);
   await expect(host).toContainText("hasn’t submitted");
   await expect(host.locator("img")).toHaveCount(0);
   await expect(page.locator(".medical-profile-summary-card")).toBeVisible();

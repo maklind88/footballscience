@@ -1,30 +1,4 @@
-#medicalTeamWorkspace .medical-operations-system:has(.medical-case-heading) { margin: 0; }
-
-#medicalTeamWorkspace .medical-case-heading {
-  flex-wrap: wrap;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .6rem;
-}
-
-#medicalTeamWorkspace .medical-case-heading h2 {
-  font-size: 1.35rem;
-  font-weight: 650;
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: .6rem;
-}
-
-#medicalTeamWorkspace .medical-case-heading h2 span {
-  padding: .1rem .5rem;
-  border-radius: 6px;
-  background: var(--medical-surface);
-  border: 1px solid var(--medical-line);
-  font-size: var(--medical-text-label);
-  font-variant-numeric: tabular-nums;
-}
+#medicalTeamWorkspace .medical-operations-system:has(> .medical-rtp-case-layout) { margin: 0; }
 
 #medicalTeamWorkspace .medical-rtp-case-layout.medical-ops-cases-table {
   min-width: 0;
@@ -183,7 +157,6 @@ body.is-dark-mode #medicalTeamWorkspace .medical-case-item :is(.is-due, .is-moni
   font-weight: 650;
 }
 
-#medicalTeamWorkspace .medical-case-heading small,
 #medicalTeamWorkspace .medical-case-item :is(small, dt, p) {
   display: block;
   font-size: var(--medical-text-label);
@@ -303,7 +276,7 @@ body.is-dark-mode #medicalTeamWorkspace .medical-case-item :is(.is-due, .is-moni
   #medicalTeamWorkspace .medical-case-details summary::after { position: absolute; top: 1rem; right: 1rem; }
   #medicalTeamWorkspace .medical-case-checks,
   #medicalTeamWorkspace .medical-case-reference { grid-template-columns: minmax(0, 1fr); }
-  #medicalTeamWorkspace .medical-rtp-case-layout .rehab-filters { padding: 1rem; }
+  #medicalTeamWorkspace .medical-rtp-case-layout .rehab-list-tools { padding: 1rem; }
   #medicalTeamWorkspace .medical-rtp-case-layout .rehab-filters :is(input[type="search"], select) { width: 100%; font-size: 1rem; }
 }
 

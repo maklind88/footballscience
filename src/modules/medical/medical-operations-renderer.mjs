@@ -344,7 +344,6 @@ ${renderOpsStat("Coach notes", String(items.length), "approved", items.length ? 
   };
 
   const renderPrivateSystem = (summary, activeTab, selectedDate) => {
-    const title = activeTab === "signals" ? "Inbox" : "";
     const body =
       activeTab === "signals"
         ? '<div data-medical-wellness-team="inbox" hidden></div><h3 class="medical-signal-title">Squad review</h3>' + renderSignals(summary)
@@ -360,8 +359,7 @@ ${renderOpsStat("Coach notes", String(items.length), "approved", items.length ? 
                   ? renderSeason(summary, selectedDate)
                 : renderSignals(summary);
     return `
-<section class="medical-operations-system" data-medical-operations-system aria-label="Medical operations intelligence board">
-${title ? `<header class="medical-view-heading"><h2>${title}</h2></header>` : ""}
+<section class="medical-operations-system" data-medical-operations-system aria-label="${activeTab === "signals" ? "Inbox" : "Medical operations intelligence board"}">
 ${body}
 </section>
 `;

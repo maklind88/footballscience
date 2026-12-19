@@ -328,8 +328,7 @@ ${renderProgramField({
     const shouldOpenRtpProgram = hasRtpLibraryStarter || (!focusReviewDate && isRtpFocusForDraft(draft, options));
     return `
 <article id="medicalPlanEditor" class="medical-modal-main-card medical-injury-plan-card">
-<h2>${isEditing ? "Edit Medical Plan" : "New Medical Plan"}</h2>
-<form id="medicalInjuryPlanForm" class="medical-profile-form">
+<form id="medicalInjuryPlanForm" class="medical-profile-form" aria-label="${isEditing ? "Edit Medical Plan" : "New Medical Plan"}">
 <input type="hidden" name="planId" value="${escapeHtml(draft.planId)}" />
 <input type="hidden" name="playerId" value="${escapeHtml(player.id)}" />
 <input type="hidden" name="rtpLibraryProfileId" value="${escapeHtml(draft.rtpLibraryProfileId)}" />
@@ -337,7 +336,7 @@ ${renderProgramField({
 <input type="hidden" name="rtpLibraryEvidenceLevel" value="${escapeHtml(draft.rtpLibraryEvidenceLevel)}" />
 <input type="hidden" name="rtpLibrarySummary" value="${escapeHtml(draft.rtpLibrarySummary)}" />
 <section class="medical-plan-case-section" aria-label="Case and availability">
-<h3>Injury &amp; dates</h3>
+<h3>Injury &amp; dates <small>${isEditing ? "Editing plan" : "New plan"}</small></h3>
 <div class="medical-form-grid medical-plan-form-grid">
 <label>
 <span>Injury / reason</span>

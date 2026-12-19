@@ -201,17 +201,13 @@ class="medical-rtp-library medical-rtp-library-v2"
 data-medical-rtp-library
 data-medical-rtp-library-limit="${MEDICAL_RTP_LIBRARY_PAGE_SIZE}"
 >
-<header class="medical-rtp-library-toolbar medical-rehab-toolbar">
-<button type="button" class="rehab-library-back" data-medical-subtab="programs" aria-label="Player programs" title="Player programs"></button>
-<h2>Injury guides</h2>
-<button type="button" data-medical-open-rtp-guide-draft>Guide template</button>
-</header>
 <div class="rehab-guide-list">
-<form class="medical-rtp-library-controls rehab-resource-controls" data-medical-rtp-library-controls>
+<form class="medical-rtp-library-controls rehab-resource-controls medical-rtp-library-toolbar medical-rehab-toolbar" data-medical-rtp-library-controls aria-label="Injury guides">
+<button type="button" class="rehab-library-back" data-medical-subtab="programs" aria-label="Player programs" title="Player programs"></button>
 <label class="medical-rtp-library-search">
 <span>Find an injury</span>
 <span class="medical-player-search"><span class="medical-player-search-icon" aria-hidden="true"></span>
-<input type="search" data-medical-rtp-library-search placeholder="Search injury or symptom" aria-label="Find an injury" /></span>
+<input type="search" data-medical-rtp-library-search placeholder="Search" aria-label="Find an injury" aria-description="Search by injury or symptom" /></span>
 </label>
 <label>
 <span>Body area</span>
@@ -228,6 +224,7 @@ ${movementDemandOptions
   .join("")}
 </select>
 </label>
+<button type="button" data-medical-open-rtp-guide-draft aria-label="Guide template" title="Guide template"><span>Guide template</span></button>
 </form>
 ${commonProfiles.length ? `
 <section class="medical-rtp-common-guides" aria-label="Common football guides">

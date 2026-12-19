@@ -81,6 +81,7 @@
   display: flex;
   gap: .55rem;
 }
+#medicalTeamWorkspace .medical-history-filter-actions button { transform: none; }
 #medicalTeamWorkspace .medical-report-history .medical-ops-history-search-button {
   min-width: 6rem;
   background: var(--medical-action) !important;

@@ -79,7 +79,7 @@ export function createMedicalRtpProgramRenderer({
     </div>`;
   }
 
-  function renderDetails({ plan, clearance, elapsedDays, daysRemaining }, action) {
+  function renderDetails({ plan, clearance, elapsedDays, daysRemaining, asOf }, action) {
     const signed = normalizeMedicalClearance(plan.clearance);
     const gates = normalizeMedicalLoadGates(plan.gates);
     const gateStatus = key => medicalGateOptions.find(option => option.key === gates[key])
@@ -89,6 +89,7 @@ export function createMedicalRtpProgramRenderer({
     return `<details class="medical-case-details">
       <summary>
         <strong>Clearance &amp; return to play</strong>
+        ${asOf ? `<span>${text(asOf)}</span>` : ""}
         <span>${text(clearance.signOffCount)}/${medicalClearanceRoles.length} sign-offs</span>
         <span>${text(clearance.gatePassCount)}/${medicalLoadGateOptions.length} checks passed</span>
         ${clearance.gateFailCount ? `<b class="is-urgent">${text(clearance.gateFailCount)} failed</b>` : ""}
@@ -133,16 +134,16 @@ export function createMedicalRtpProgramRenderer({
     // Keep the clinical case order and match each action to its plan, not just the player.
     const actions = getMedicalRtpActionQueueItems(activeCases, { limit: activeCases.length });
     const byPlan = new Map(actions.map(action => [action.planId, action]));
+    const asOf = clinicalDate ? `As of ${formatMedicalDateLabel(clinicalDate)}` : "";
     const rows = activeCases.map(item => {
       const action = byPlan.get(item.plan.id);
-      return { ...item, action, tracker: action?.tracker };
+      return { ...item, action, tracker: action?.tracker, asOf: activeCases.length === 1 ? asOf : "" };
     });
-    return `<header class="medical-view-heading medical-case-heading">
-      <h2>Active Cases <span>${activeCases.length}</span></h2>
-      ${clinicalDate ? `<small>As of ${text(formatMedicalDateLabel(clinicalDate))}</small>` : ""}
-    </header>
-    <div class="medical-rtp-case-layout medical-ops-cases-table">
-      ${renderRehabFilters(rows, true)}
+    return `<div class="medical-rtp-case-layout medical-ops-cases-table" role="region" aria-label="Active Cases">
+      ${rows.length > 1 ? `<div class="rehab-list-tools">
+        ${renderRehabFilters(rows, true)}
+        ${asOf ? `<small>${text(asOf)}</small>` : ""}
+      </div>` : ""}
       ${rows.length
         ? `<div class="medical-case-columns" aria-hidden="true">
             <span>Player</span><span>Injury &amp; dates</span><span>Training</span><span>Next review</span><span>Next step</span>

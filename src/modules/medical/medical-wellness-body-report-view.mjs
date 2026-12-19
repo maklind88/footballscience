@@ -197,16 +197,16 @@ function selectedReport(doc, report, getReview, fullCount, showFull) {
 
 export function buildMedicalWellnessView(doc, reports, { createReview, initialDate } = {}) {
   const wrapper = node(doc, "div", "medical-wellness-body");
-  const header = node(doc, "header", "medical-wellness-heading");
-  const title = node(doc, "div", "medical-wellness-title");
-  title.append(node(doc, "h3", "", "Body reports"), node(doc, "p", "", "Player-reported symptoms · Last 30 days"));
-  header.append(title);
-  wrapper.append(header);
   if (!reports.length) {
     wrapper.append(node(doc, "p", "medical-wellness-empty", "This player hasn’t submitted a body report in the last 30 days."));
     return wrapper;
   }
 
+  const header = node(doc, "header", "medical-wellness-heading");
+  const title = node(doc, "div", "medical-wellness-title");
+  title.append(node(doc, "p", "", "Player-reported symptoms · Last 30 days"));
+  header.append(title);
+  wrapper.append(header);
   const { filterBar, fields, reset } = filterPanel(doc, reports);
   const mobileDate = node(doc, "time", "medical-wellness-mobile-date");
   title.append(mobileDate);

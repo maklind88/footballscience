@@ -25,8 +25,9 @@ test("Medical profile summary renderer owns summary card markup", () => {
     cleared: false,
   });
 
-  expect(markup).toContain("Medical Profile");
-  expect(markup).toContain("75%");
+  expect(markup).toContain('aria-label="Medical Profile"');
+  expect(markup).not.toContain("medical-card-headline");
+  expect(markup).toContain("75% · Modified");
   expect(markup).toContain("Hamstring / Left");
   expect(markup).toContain("date:2026-06-10");
   expect(markup).toContain("2/3");

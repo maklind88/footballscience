@@ -25,17 +25,17 @@ test("Medical quick recommendations have accessible labels without hover explana
 });
 
 for (const width of [1418, 390, 320]) {
-  test(`Medical active program count sits beside its heading at ${width}px`, async ({ page }, testInfo) => {
+  test(`Medical active program count shares the tools without a separate heading at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
     await openMedical(page, { photoPath: "/assets/pwa/icon-192.png" });
     const rosterPhoto = page.locator('.medical-roster-row img[alt="Design Player 1"]');
     await expect.poll(() => rosterPhoto.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
     const rosterSrc = await rosterPhoto.getAttribute("src");
     await page.locator('[data-medical-ops-tab="programs"]').click();
-    const header = page.locator(".medical-program-list-panel > header");
-    const heading = header.getByText("Player programs", { exact: true });
-    const count = header.locator(":scope > small");
-    await expect(count).toHaveText("1 active");
+    const list = page.getByRole("article", { name: "Player programs", exact: true });
+    await expect(list.locator(":scope > header")).toHaveCount(0);
+    const count = list.locator(".rehab-list-tools > small");
+    await expect(count).toHaveText("1 active program");
     const photo = page.locator(".medical-program-active-list .medical-program-avatar img");
     await expect(photo).toHaveAttribute("alt", "Design Player 1");
     await expect(photo).toHaveAttribute("src", rosterSrc);
@@ -45,11 +45,18 @@ for (const width of [1418, 390, 320]) {
     await expect(starter.locator(".medical-program-avatar")).toHaveText("D2");
     for (const dark of [false, true]) {
       await setMedicalTheme(page, dark);
-      const titleBox = await heading.boundingBox();
+      const libraryBox = await list.getByRole("button", { name: "RTP Library" }).boundingBox();
       const countBox = await count.boundingBox();
-      expect(countBox.x - (titleBox.x + titleBox.width)).toBeGreaterThanOrEqual(4);
-      expect(countBox.x - (titleBox.x + titleBox.width)).toBeLessThanOrEqual(20);
-      expect(Math.abs((countBox.y + countBox.height) - (titleBox.y + titleBox.height))).toBeLessThanOrEqual(3);
+      if (width > 1000) {
+        expect(countBox.x + countBox.width).toBeLessThan(libraryBox.x);
+        expect(countBox.y).toBeGreaterThanOrEqual(libraryBox.y);
+        expect(countBox.y + countBox.height).toBeLessThanOrEqual(libraryBox.y + libraryBox.height);
+      } else {
+        const create = await list.getByRole("button", { name: "Create program" }).boundingBox();
+        expect(countBox.x + countBox.width).toBeLessThanOrEqual(create.x);
+        expect(countBox.y).toBeGreaterThanOrEqual(create.y);
+        expect(countBox.y + countBox.height).toBeLessThanOrEqual(create.y + create.height);
+      }
       expect(countBox.x + countBox.width).toBeLessThanOrEqual(width);
       await expectPageFits(page);
     }
@@ -271,6 +278,9 @@ for (const width of [1470, 1180, 820, 390, 320]) {
     const rows = list.locator(".medical-case-item:visible");
     const search = list.getByRole("searchbox");
     const filter = list.getByRole("combobox", { name: "Case status" });
+    await expect(page.locator(".medical-case-heading")).toHaveCount(0);
+    await expect(filter.locator("option:checked")).toHaveText("3 active cases");
+    await expect(list.locator(".rehab-list-tools > small")).toContainText("As of");
     const read = () => page.evaluate(() => {
       const { injuryPlans, records } = JSON.parse(localStorage.getItem("football-medical-team-v1"));
       return { injuryPlans, records };
@@ -301,6 +311,9 @@ for (const width of [1470, 1180, 820, 390, 320]) {
     await rows.locator(".medical-case-actions [data-medical-edit-injury-plan]").click();
     const dialog = page.locator(".medical-modal-card");
     const form = dialog.locator("#medicalInjuryPlanForm");
+    await expect(dialog.locator("#medicalPlanEditor > h2")).toHaveCount(0);
+    await expect(form).toHaveAccessibleName("Edit Medical Plan");
+    await expect(form.locator(".medical-plan-case-section h3").first()).toContainText("Editing plan");
     await expect(form.locator('[name="injuryType"]')).toHaveValue("Ankle injury");
     await expect(dialog.locator("#medicalClearanceForm [name=planId]")).toHaveValue("qa-second");
     await expect(dialog.locator(".medical-clearance-context")).toContainText("Ankle injury");
@@ -359,6 +372,11 @@ for (const width of [1418, 820, 390, 320]) {
     const rows = list.locator("[data-medical-select-board-plan]:visible");
     const search = list.getByRole("searchbox", { name: "Search player or injury" });
     const filter = list.getByRole("combobox", { name: "Program status" });
+    await expect(filter.locator("option:checked")).toHaveText("3 active programs");
+    if (width > 1000) {
+      const create = await list.getByRole("button", { name: "Create program" }).boundingBox();
+      expect(Math.abs((await search.boundingBox()).y - create.y)).toBeLessThanOrEqual(3);
+    }
     await expect(rows).toHaveCount(3);
     for (const row of await rows.all()) {
       const identity = await row.locator(".medical-program-player-identity").boundingBox();
@@ -1139,8 +1157,11 @@ for (const width of [1418, 390]) {
     await search.click();
     await expect(page.locator("[data-medical-history-row]:visible")).toHaveCount(1);
     await expect(page.locator("[data-medical-history-row]:visible")).toContainText("Design Player 2");
-    const resetBox = await form.getByRole("button", { name: "Clear filters" }).boundingBox();
-    const filteredSearchBox = await search.boundingBox();
+    await expect(form.getByRole("button", { name: "Clear filters" })).toBeVisible();
+    await search.hover();
+    // Compare the two positions in one frame, even during a view transition.
+    const [resetBox, filteredSearchBox] = await form.getByRole("button").evaluateAll(buttons =>
+      buttons.map(button => button.getBoundingClientRect().toJSON()));
     expect(resetBox.x + resetBox.width).toBeLessThanOrEqual(filteredSearchBox.x);
     expect(resetBox.y).toBeCloseTo(filteredSearchBox.y, 0);
     await expectPageFits(page);
@@ -1164,6 +1185,10 @@ for (const width of [1418, 390]) {
     await page.locator('[data-medical-ops-tab="programs"]').click();
     await page.locator('[data-medical-subtab="rtp-library"]').click();
     const library = page.locator("[data-medical-rtp-library]");
+    await expect(library.locator(":scope > header")).toHaveCount(0);
+    const tools = library.getByRole("form", { name: "Injury guides" });
+    await expect(tools.getByRole("button", { name: "Guide template" })).toBeVisible();
+    await expect(tools.getByRole("button", { name: "Player programs" })).toBeVisible();
     await expect(library.locator(".medical-player-search-icon")).toHaveCSS("mask-image", /search\.svg/);
     await library.getByLabel("Body area", { exact: true }).selectOption("knee");
     const cards = library.locator("[data-medical-rtp-profile]:visible");
@@ -1194,7 +1219,7 @@ for (const width of [1418, 390]) {
     await expect(cards).toHaveCount(0);
     await expect(library.locator("[data-medical-rtp-library-empty]")).toBeVisible();
     await library.getByRole("button", { name: "Player programs", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Player programs" })).toBeVisible();
+    await expect(page.getByRole("article", { name: "Player programs", exact: true })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("football-medical-team-v1"))).toBe(stored);
   });
 }
@@ -1491,6 +1516,8 @@ for (const width of [1470, 820, 390, 320]) {
         await page.locator(`[data-medical-ops-tab="${tab}"]`).click();
       }
       await expect(page.locator("[data-medical-operations-system]")).toBeVisible();
+      await expect(page.locator("[data-medical-operations-system] > header")).toHaveCount(0);
+      if (tab === "signals") await expect(room.getByRole("region", { name: "Inbox", exact: true })).toBeVisible();
       await expectPageFits(page);
       if (width < 640 && tab === "signals") {
         const label = room.locator(".medical-ops-table-row > [data-label='Player']").first();

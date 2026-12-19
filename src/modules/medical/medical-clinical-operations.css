@@ -225,14 +225,8 @@
   font-weight: 600;
 }
 
-#medicalTeamWorkspace .medical-view-heading h2 {
-  margin: 0;
-  color: var(--medical-ink);
-  font-size: 1.25rem;
-  font-weight: 650;
-  line-height: 1.4;
-  letter-spacing: 0;
-}
+#medicalTeamWorkspace .medical-operations-system:has(> [data-medical-wellness-team="inbox"]) { margin: 0; }
+#medicalTeamWorkspace [data-medical-wellness-team="inbox"][hidden] + .medical-signal-title { display: none; }
 
 #medicalTeamWorkspace .medical-ops-table {
   min-width: 0;

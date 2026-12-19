@@ -1,5 +1,4 @@
-import { calendarYear as includesYear } from "./domain.mjs";
-export { includesYear };
+export { calendarYear as includesYear, targetSeasons } from "./domain.mjs";
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 
 export const e = value => escapeHtml(value ?? "");
@@ -7,7 +6,8 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "sh
 export const displayDate = value => value ? dateFormat.format(new Date(value.slice(0, 10) + "T00:00:00Z")) : "";
 export const seasonLabel = (model, id) => model.seasons.find(s => s.id === id)?.label || "Season unavailable";
 export const seasonDates = s => [displayDate(s.startsOn), displayDate(s.endsOn)].join(" – ");
-export const areas = parsed => Array.from({ length: 6 }, (_, i) => [String(i + 1), parsed?.areas[i] || "Area " + (i + 1)]);
+const generalAreas = ["Leadership", "Staff and operations", "Team performance", "Training", "Player development", "Team culture"];
+export const areas = parsed => generalAreas.map((label, i) => [String(i + 1), parsed?.areas[i] || label]);
 export const areaLabel = (parsed, area) => area && areas(parsed).find(([id]) => id === area)?.[1];
 
 export function select(name, label, items, value, blank = "", required = false) {
@@ -34,8 +34,7 @@ export function originNote(model, follow) {
   return follow?.reflectionId && model.reflections.find(item => item.id === follow.reflectionId);
 }
 
-export function targetSeasons(model, note) {
-  const source = note && model.seasons.find(s => s.id === note.seasonId);
-  return model.seasons.filter(s => note ? source && s.startsOn >= source.startsOn &&
-    !model.followUps.some(f => f.reflectionId === note.id && f.seasonId === s.id) : includesYear(s, "2027"));
+export function dateRange(season, earliest = "") {
+  const min = season?.startsOn || "0001-01-01";
+  return { min: earliest > min ? earliest : min, max: season?.endsOn || "9999-12-31" };
 }

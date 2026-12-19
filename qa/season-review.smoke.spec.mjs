@@ -9,10 +9,11 @@ const markdown = [
   ...Array.from({ length: 22 }, (_, i) => "- [ ] Survey " + i + ". Se 1.1."),
 ].join("\n");
 
-async function show(page, width, { homeSeason = "2026", document = null } = {}) {
+async function show(page, width, { homeSeason = "2026", document = null, importSeasonId = "2026" } = {}) {
+  await page.clock.setFixedTime(new Date("2026-03-01T12:00:00Z"));
   const state = {
     ok: true, actorId: "qa", teamId: "one", actorName: "QA Reader", teamName: "Demo XI", clubId: "abc",
-    clubName: "Demo Club", reflections: [], followUps: [], version: 0, document,
+    clubName: "Demo Club", reflections: [], followUps: [], version: 0, document, importSeasonId,
     seasons: ["2026", "2027"].map(id => ({ id, label: "Season " + id, startsOn: id + "-01-01", endsOn: id + "-12-31" })),
   };
   const commands = [];
@@ -67,7 +68,7 @@ test("Opening a previous reflection keeps the Home season and offers a way back"
   await fits();
   await click("Back to Season 2027");
   await expect(page.locator(".sr-heading")).toContainText("1 Jan 2027");
-  await expect(page.locator('[aria-current="page"]')).toHaveText("Follow-up");
+  await expect(page.locator('[aria-current="page"]')).toHaveText("Overview");
   expect(await page.evaluate(() => localStorage.getItem('football-home-season-v1:["qa","one"]'))).toBe("2027");
   expect(commands).toEqual([]);
 });
@@ -93,7 +94,7 @@ test("Preview stays local until confirmed. Multiple sources can share one follow
   await click("Go to checklist");
   await page.locator(".srd-check input").first().check();
   await page.locator(".srd-check input").nth(1).check();
-  await click("Follow up in 2027");
+  await click("Follow up in Season 2027");
   await field("merge").check();
   await field("agreement").first().fill("Compare two plots");
   await field("category").first().selectOption("Improve");
@@ -202,4 +203,51 @@ test("Setting up a follow-up saves only the reflection until confirmed and handl
   await expect(dialog.getByRole("alert")).toContainText("reload the page");
   await expect(field("action")).toHaveValue("Observed the weather");
   expect(commands).toHaveLength(2);
+});
+
+test("A private decision survives a change of season and stays searchable without an import", async ({ page }, info) => {
+  const { state, click, field, dialog, fits } = await show(page, 390, { importSeasonId: null });
+  await expect(page.locator("main")).not.toContainText("2027");
+  await expect(page.locator("main input[type=file]")).toHaveCount(0);
+  await click("Add Reflection");
+  await field("observation").fill("Shorter passing drill");
+  await dialog.getByText("Decision and learning", { exact: true }).click();
+  await field("decision").fill("Use two pitches");
+  await field("rationale").fill("Reduce queues");
+  await field("lesson").fill("Groups stayed engaged");
+  await field("plan").check();
+  await click("Save reflection");
+  await field("dueDate").fill("2026-10-10");
+  await click("Confirm follow-up");
+  await click("Check in");
+  await field("date").fill("2026-10-10");
+  await field("action").fill("Rearranged cones");
+  await field("decision").selectOption("adjust");
+  await field("nextSeasonId").selectOption("2027");
+  await field("nextDate").fill("2027-01-14");
+  await click("Save check-in");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".sr-heading")).toContainText("1 Jan 2027");
+  await expect(page.locator(".sr-follow")).toContainText("Unknown");
+  await click("Overview");
+  await expect(page.locator(".sr-digest")).not.toContainText("Reduce queues");
+  await click("Reflections");
+  await page.getByRole("searchbox").fill("queues");
+  await expect(page.locator("[data-sr-results]")).not.toContainText("Reduce queues");
+  await page.getByLabel("Search across seasons").check();
+  await expect(page.locator("[data-sr-results]")).toContainText("Reduce queues");
+  await click("Open Season 2026");
+  await page.locator(".sr-digest-group > summary").click();
+  await page.locator(".sr-digest-follow > summary").click();
+  await expect(page.locator(".sr-digest")).toContainText("Groups stayed engaged");
+  await expect(page.locator(".sr-digest")).toContainText("Rearranged cones");
+  await fits();
+  await page.screenshot({path:info.outputPath("memory.png"),fullPage:true});
+  await click("Follow-up");
+  await expect(page.locator("main")).toContainText("Continued in later seasons");
+  await expect(page.locator("main")).toContainText("Open Season 2027");
+  await expect(page.locator('[data-sr-action="checkin"]')).toHaveCount(0);
+  expect(state.followUps).toHaveLength(1);
+  expect(state.followUps[0].history).toHaveLength(1);
+  expect(state.document).toBeNull();
 });

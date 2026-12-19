@@ -4,7 +4,8 @@ import { createClient } from "./client.mjs";
 import { extractPartB, parseDocument, validateImport } from "./document.mjs";
 import { showDialog } from "./editor.mjs";
 import { buildCommand } from "./forms.mjs";
-import { button, includesYear, targetSeasons } from "./ui.mjs";
+import { button, targetSeasons } from "./ui.mjs";
+import { wasInSeason } from "./domain.mjs";
 import { reflectionList, seasonSummary, selectionBar, workspace } from "./views.mjs";
 
 function initialSeason(model, win, today) {
@@ -13,14 +14,17 @@ function initialSeason(model, win, today) {
     const key = "football-home-season-v1:" + JSON.stringify([model.actorId, model.teamId]);
     id = win.localStorage.getItem(key);
   } catch {}
-  return model.seasons.find(s => s.id === id) || model.seasons.find(s => s.startsOn <= today && today <= s.endsOn);
+  if (id) return model.seasons.find(s => s.id === id);
+  const active = model.seasons.filter(s => s.startsOn <= today && today <= s.endsOn);
+  return active.length === 1 ? active[0] : undefined;
 }
 
 function changeSeason(state, season, page) {
   state.selected.clear();
   state.season = season;
   state.filters = {};
-  state.page = page || (season && includesYear(season, "2027") ? "follow" : "overview");
+  const pending = season && state.model.followUps.some(item => item.seasonId === season.id && item.status === "open");
+  state.page = page || (pending ? "follow" : "overview");
 }
 
 function jump(root, id) {
@@ -33,11 +37,11 @@ function jump(root, id) {
 function markActivated(root, model) {
   const targets = targetSeasons(model);
   if (!targets.length) return;
-  const used = targets.map(s => new Set(model.followUps.filter(f => f.seasonId === s.id).flatMap(f => f.blockIds)));
+  const used = targets.map(s => new Set(model.followUps.filter(f => wasInSeason(f, s.id)).flatMap(f => f.blockIds)));
   for (const input of root.querySelectorAll("[data-sr-select]")) {
     if (!used.every(ids => ids.has(input.dataset.srSelect))) continue;
     input.disabled = true;
-    input.title = "Already linked to a 2027 follow-up";
+    input.title = "Already linked in every available follow-up season";
     input.setAttribute("aria-label", input.title + " · " + input.getAttribute("aria-label"));
   }
 }
@@ -94,7 +98,8 @@ export function mountSeasonReview(context) {
     message(notice);
     root.querySelector(".sr-content").focus({ preventScroll: true });
     if (incoming && state.season) {
-      open({ type: "reflection", idp: incoming });
+      if (state.model.idpEnabled) open({ type: "reflection", idp: incoming });
+      else message("IDP is unavailable for this team. No link has been saved.");
       incoming = null;
     }
   }
@@ -138,8 +143,10 @@ export function mountSeasonReview(context) {
       if (!current()) return;
       close();
       install(model);
-      const season = model.seasons.find(s => s.id === (command.seasonId || state.season.id));
-      if (type === "activate") changeSeason(state, season, "follow");
+      const destination = type === "checkin" && model.followUps.find(f => f.id === command.id)?.seasonId;
+      const season = model.seasons.find(s => s.id === (destination || command.seasonId || state.season.id));
+      const moved = destination && destination !== state.season.id;
+      if (type === "activate" || moved) changeSeason(state, season, "follow");
       else state.season = season;
       if (type === "reflection") {
         state.filters = {};
@@ -147,7 +154,7 @@ export function mountSeasonReview(context) {
       }
       if (type === "import") state.page = "overview";
       render(type === "archive" ? "Reflection archived." : "Saved privately.");
-      if (type === "activate" || type === "reflection") host.scrollIntoView({ block: "start" });
+      if (type === "activate" || type === "reflection" || moved) host.scrollIntoView({ block: "start" });
       if (plan && type === "reflection") {
         const note = command.id ? model.reflections.find(n => n.id === command.id) : model.reflections.at(-1);
         open({ type: "activate", note });
@@ -162,6 +169,7 @@ export function mountSeasonReview(context) {
     }
   }
   async function previewFile(input) {
+    if (!state.season || state.season.id !== state.model.importSeasonId || state.model.document) return;
     const file = input.files[0];
     input.value = "";
     if (!file) return;
@@ -200,7 +208,7 @@ export function mountSeasonReview(context) {
   }
   function filter({ target }) {
     if (busy || !current() || !target.closest("[data-sr-filters]")) return;
-    state.filters[target.name] = target.value;
+    state.filters[target.name] = target.type === "checkbox" ? target.checked : target.value;
     root.querySelector("[data-sr-results]").innerHTML = reflectionList(state);
   }
   async function linkedFocus(ref, note) {
@@ -208,7 +216,8 @@ export function mountSeasonReview(context) {
     const link = note?.idp || state.model.followUps.find(f => f.id === id)?.history[index]?.link;
     busy = true;
     try {
-      if (!link || !await context.openIdp(link)) throw new Error();
+      const { idpEnabled, teamId, clubId, version } = state.model;
+      if (!link || !idpEnabled || !await context.openIdp(link, { teamId, clubId, version })) throw new Error();
     } catch {
       if (current()) message("This IDP focus is unavailable.");
     } finally { busy = false; }
@@ -238,8 +247,10 @@ export function mountSeasonReview(context) {
       return open({ type: "checkin", item, idp: editor?.idp });
     }
     if (action === "jump") return jump(root, ref);
-    if (action === "back") {
-      changeSeason(state, model.seasons.find(s => s.id === state.homeSeasonId));
+    if (action === "back" || action === "open-season") {
+      const target = model.seasons.find(s => s.id === (action === "back" ? state.homeSeasonId : ref));
+      if (!target) return message("This season is no longer available.");
+      changeSeason(state, target, action === "open-season" ? "overview" : undefined);
       render();
       return host.scrollIntoView({ block: "start" });
     }

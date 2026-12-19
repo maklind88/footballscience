@@ -63,7 +63,7 @@ export function createSeasonReviewRuntime({
     };
   }
 
-  async function openIdp(current, { playerId, focusId }) {
+  async function openIdp(current, { playerId, focusId }, { teamId, clubId, version }) {
     if (!playerId || !uuid.test(focusId) || !current.isCurrent()) return false;
     const idp = { playerId, focusId };
     try {
@@ -72,7 +72,7 @@ export function createSeasonReviewRuntime({
       const result = await win.fetch("/api/season-review", {
         method: "POST", cache: "no-store", redirect: "error", signal: current.controller.signal,
         headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-        body: JSON.stringify({ actorId: current.actorId, command: { type: "resolve", idp } }),
+        body: JSON.stringify({ actorId: current.actorId, teamId, clubId, version, command: { type: "resolve", idp } }),
       });
       if (!result.ok || (await result.json()).ok !== true || !current.isCurrent() ||
           getSafeWorkspaceId("idp") !== "idp") return false;
@@ -114,7 +114,7 @@ export function createSeasonReviewRuntime({
       if (!current.isCurrent()) return;
       current.unmount = module.mountSeasonReview({
         root, getAuthToken, actorId: current.actorId, teamId: current.teamId,
-        isCurrent: current.isCurrent, idp: current.idp, openIdp: idp => openIdp(current, idp),
+        isCurrent: current.isCurrent, idp: current.idp, openIdp: (idp, scope) => openIdp(current, idp, scope),
       });
     } catch {
       if (!current.isCurrent()) return;

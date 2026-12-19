@@ -13,7 +13,7 @@ async function fixture(page, { owner = true, workspace = "schedule" } = {}) {
   const actorId = server.actor.id;
   const review = {
     ok: true, actorId, teamId, clubId: "qa-club", actorName: "QA Coach", teamName: "QA Team",
-    clubName: "QA Club", version: 1, document: null, followUps: [],
+    clubName: "QA Club", version: 1, document: null, followUps: [], idpEnabled: true,
     seasons: [
       { id: "qa-season", label: "QA season", startsOn: "2026-01-01", endsOn: "2026-12-31" },
       { id: "qa-next", label: "Next season", startsOn: "2027-01-01", endsOn: "2027-12-31" },
@@ -64,9 +64,12 @@ test("Season Review follows the Home selection without duplicate controls", asyn
   await expect(root.locator(".sr-heading")).toContainText("QA Team · 1 Jan 2027 – 31 Dec 2027");
   await expect(root.locator(".sr-heading")).toContainText("Only you");
   await expect(root.locator(".sr-heading :is(select, button)")).toHaveCount(0);
-  await expect(root.locator('[aria-current="page"]')).toHaveText("Follow-up");
-  await root.getByRole("button", { name: "Overview", exact: true }).click();
-  await expect(root).toContainText("Choose the 2026 season on Home");
+  await expect(root.locator('[aria-current="page"]')).toHaveText("Overview");
+  await expect(root).toContainText("Season Summary");
+  await expect(root).not.toContainText("Part B");
+  await expect(root).not.toContainText(privateText);
+  await expect(root.getByRole("button", { name: "Open QA season" })).toBeVisible();
+  await expect(root.locator(".season-review [type=file]")).toHaveCount(0);
 });
 
 test("Season Review shares the club header and keeps notifications and chat on the right", async ({ page }, info) => {
@@ -153,7 +156,7 @@ test("Linking a focus passes only source IDs, checks access on return and never 
   const source = root.getByRole("button", { name: "Open IDP focus" });
   calls.allow = false;
   await source.click();
-  await expect.poll(() => calls.resolve).toEqual([{ actorId, command: { type: "resolve", idp: link } }]);
+  await expect.poll(() => calls.resolve).toEqual([{ actorId, teamId, clubId: "qa-club", version: 1, command: { type: "resolve", idp: link } }]);
   await expect(source).toBeVisible();
   calls.allow = true;
   await source.click();

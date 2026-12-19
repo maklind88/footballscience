@@ -9,9 +9,10 @@ import { hasModulePermission } from "../src/core/permission-matrix.cjs";
 beforeEach(() => rateLimitBuckets.clear());
 const uuid = n => "80000000-0000-4000-8000-" + String(n).padStart(12, "0");
 const [actorId, clubId, teamId, first, next, focusId] = [1, 2, 3, 4, 5, 6].map(uuid);
-const owner = { id: actorId, status: "active", role: "admin", appMetadataRole: "admin", canPreviewWorkspaces: true };
+const owner = { id: actorId, organizationId: uuid(8), teamId, status: "active", role: "admin", appMetadataRole: "admin", canPreviewWorkspaces: true };
 const seasons = [first,next].map((id,i) => ({ id, startsOn: (2026+i)+"-01-01", endsOn: (2026+i)+"-12-31" }));
-const state = { actorId, clubId, teamId, version: 0, seasons, reflections: [], followUps: [], document: null };
+const state = { actorId, clubId, teamId, version: 0, seasons, reflections: [], followUps: [], document: null,
+  idpScope: { organizationId: owner.organizationId, teamId }, idpEnabled: true, importSeasonId: first };
 const idp = { playerId: "sample-player", focusId };
 const note = { type: "reflection", text: "Sample", date: "2026-12-01", seasonId: first, idp };
 const source = ["# Del B – Fictional 2026", ...Array.from({length: 6}, (_, i) => "## "+(i+1)+". Sample"),
@@ -92,8 +93,31 @@ test("Links are validated on write and only previously saved references can reso
   assert.doesNotMatch(JSON.stringify(input),/Ignored|assignedTo|status/);
   const linked = mock(owner,{...state,reflections:input.reflections});
   assert.equal(await linked.send(resolve),200);
-  assert.deepEqual(linked.calls.at(-1).input,{ action:"resolve",link:idp });
+  assert.deepEqual(linked.calls.at(-1).input,{ action:"resolve",teamId,clubId,version:0,link:idp });
+  assert.equal(await linked.send(resolve, { teamId: uuid(9) }),403);
+  assert.equal(await linked.send(resolve, { version: 9 }),409);
+  assert.equal(await mock(owner, { ...state, idpScope: null }).send(note),422);
+  assert.equal(await mock(owner, { ...state, idpScope: { ...state.idpScope, teamId: uuid(9) } }).send(note),422);
   assert.equal(await linked.send({...resolve,idp:{...idp,playerId:"unknown"}}),422);
+});
+
+test("A workspace without the one-off binding supports notes but never a private import", async () => {
+  const api = mock(owner, { ...state, importSeasonId: null, idpScope: null });
+  assert.equal(await api.send(addFile), 400);
+  assert.equal(await api.send({ ...note, idp: undefined }), 200);
+  assert.equal(await mock(owner, { ...state, document: {seasonId: next} }).send(), 403);
+});
+
+test("The server derives the date checks for both sides of a season change", async () => {
+  const item = { id: "x", status: "open", seasonId: first, sourceSeasonId: first,
+    blockIds: [], reflectionId: "n", dueDate: "2026-12-20", history: [] };
+  const api = mock(owner, { ...state, reflections: [{ id:"n", seasonId:first, date:"2026-10-01" }], followUps: [item] });
+  assert.equal(await api.send({ type:"checkin", id:item.id, date:"2026-12-20", decision:"keep",
+    action:"Reviewed", seasonId:first, nextSeasonId:next, nextDate:"2027-01-05", seasonChecks:[] }), 200);
+  const input = api.calls.at(-1).input;
+  assert.equal(input.seasonId, first);
+  assert.deepEqual(input.seasonChecks, [{seasonId:next, startsOn:"2027-01-01", endsOn:"2027-12-31"}]);
+  assert.equal(input.followUps[0].seasonId, next);
 });
 
 test("Merging preserves every origin. Repeated activation is atomic. Unknown effect survives later decisions", () => {

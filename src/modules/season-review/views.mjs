@@ -1,5 +1,6 @@
 import { categories, sources } from "./domain.mjs";
 import { renderDocument } from "./document.mjs";
+import { renderSeasonSummary } from "./summary.mjs";
 import { areaLabel, areas, button, caption, displayDate, e, includesYear, originNote,
   seasonDates, seasonLabel, select, sourceBlocks, targetSeasons } from "./ui.mjs";
 
@@ -44,7 +45,7 @@ function overview(state) {
   const notes = model.reflections.filter(n => !n.archivedAt && n.seasonId === season.id)
     .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
   const showDocument = parsed && model.document.seasonId === season.id;
-  return `<div class="sr-grid">
+  const activity = !active.length && !notes.length ? "" : `<div class="sr-grid">
     <section class="sr-panel"><div class="sr-between">
       <h2>Next conversations</h2>${button("page", "All follow-ups", "follow", "sr-link")}</div>
       ${active.map(item => `<div class="sr-row sr-between"><div class="sr-grow">
@@ -55,7 +56,9 @@ function overview(state) {
       ${notes.map(n => `<button type="button" class="sr-row sr-note" data-sr-action="note" data-ref="${e(n.id)}">
         ${caption(displayDate(n.date), n.category, areaLabel(parsed, n.area))}<span class="sr-summary">${e(n.text)}</span>
       </button>`).join("") || empty("Add a short note while it’s fresh. You can organise it later.")}</section>
-    </div>
+    </div>`;
+  return `${activity}
+    ${!showDocument || notes.length ? renderSeasonSummary(state) : ""}
     ${showDocument ? `<section class="sr-panel sr-original"><div class="sr-between">
       <div><h2>Season reflection</h2>${caption("Original", displayDate(model.document.createdAt), "Read only")}</div>
       ${button("jump", "Go to checklist", parsed.checklist[0]?.id, "sr-link")}</div>
@@ -66,20 +69,31 @@ function overview(state) {
 }
 
 export function selectionBar({ model, selected }) {
+  const targets = targetSeasons(model, null, [...selected]);
+  const title = targets.length === 1 ? "Follow up in " + targets[0].label : "Plan follow-up";
   return `<strong>${selected.size} selected</strong>${button("clear", "Clear")}
-    ${targetSeasons(model).length ? button("activate", "Follow up in 2027", "", "sr-primary")
-      : "<span>Add the 2027 season on Home first.</span>"}`;
+    ${targets.length ? button("activate", title, "", "sr-primary")
+      : "<span>No later season is available for all selected passages. Check existing follow-ups or add a season on Home.</span>"}`;
 }
 
 function invitation(model, season) {
-  if (model.document) return `<div class="sr-panel sr-between"><h2>Previous season reflection</h2>
-    ${button("original", "Open " + seasonLabel(model, model.document.seasonId))}</div>`;
-  if (!includesYear(season, "2026")) return `<div class="sr-panel"><h2>2026 reflection</h2>
-    ${empty("Choose the 2026 season on Home to preview your original reflection.")}</div>`;
-  return `<section class="sr-panel sr-import"><div class="sr-between"><div class="sr-grow">
+  if (!model.document && season.id === model.importSeasonId && includesYear(season, "2026")) {
+    return `<section class="sr-panel sr-import"><div class="sr-between"><div class="sr-grow">
     <h2>Preview your 2026 reflection</h2>
     <p>Choose the Markdown file. Only Part B will appear, and it stays on this device until you confirm.</p>
     </div>${button("choose", "Choose file")}<input type="file" accept=".md,text/markdown" aria-label="Season reflection file" hidden></div></section>`;
+  }
+  const previous = model.seasons.filter(s => s.endsOn < season.startsOn && (
+    s.id === model.importSeasonId || model.reflections.some(n => n.seasonId === s.id && !n.archivedAt) ||
+    model.followUps.some(f => f.seasonId === s.id)
+  )).sort((a, b) => b.endsOn.localeCompare(a.endsOn))[0];
+  if (!previous) return "";
+  const saved = model.document?.seasonId === previous.id;
+  const count = model.reflections.filter(n => n.seasonId === previous.id && !n.archivedAt).length;
+  return `<section class="sr-panel sr-between">
+    <div class="sr-grow"><h2>Previous season</h2>
+      ${caption(seasonDates(previous), saved && "Original reflection", count && count + (count === 1 ? " reflection" : " reflections"))}
+    </div>${button("open-season", "Open " + previous.label, previous.id)}</section>`;
 }
 
 function empty(message) {
@@ -96,19 +110,29 @@ function reflections(state) {
       ${select("source", "Source", sources, filters.source, "All sources")}
       ${select("archive", "Show", [["active", "Active"], ["archived", "Archived"]], filters.archive)}
     </div>
+    ${state.model.seasons.length > 1 ? `<label class="sr-all-seasons" data-sr-filters>
+      <input type="checkbox" name="allSeasons" ${filters.allSeasons ? "checked" : ""}> Search across seasons</label>` : ""}
     <div data-sr-results>${reflectionList(state)}</div></section>`;
 }
 
 export function reflectionList({ model, season, parsed, filters }) {
   const query = (filters.search || "").trim().toLowerCase();
-  const notes = model.reflections.filter(n => n.seasonId === season.id &&
+  const visible = new Set(filters.allSeasons ? model.seasons.map(s => s.id) : [season.id]);
+  const notes = model.reflections.filter(n => visible.has(n.seasonId) &&
     !!n.archivedAt === (filters.archive === "archived") && ["area", "category", "source"].every(k => !filters[k] || filters[k] === n[k]) &&
-    [n.text, n.source, n.category, areaLabel(parsed, n.area)].join(" ").toLowerCase().includes(query)
+    [n.text, n.source, n.category, n.decision, n.rationale, n.lesson, areaLabel(parsed, n.area),
+      seasonLabel(model, n.seasonId)].join(" ").toLowerCase().includes(query)
   ).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
-  return notes.map(n => `<article class="sr-row">${caption(displayDate(n.date), areaLabel(parsed, n.area), n.category, n.source)}
+  return notes.map(n => `<article class="sr-row">${caption(filters.allSeasons && seasonLabel(model, n.seasonId),
+    displayDate(n.date), areaLabel(parsed, n.area), n.category, n.source)}
     <p>${e(n.text)}</p>
-    <div class="sr-tools">${n.idp ? button("idp", "Open IDP focus", n.id, "sr-link") : ""}
-    ${n.archivedAt ? "" : button("note", "Edit", n.id) + button("from-note", "Follow up", n.id) +
+    ${n.decision ? `<p><strong>Decision</strong> · ${e(n.decision)}</p>` : ""}
+    ${n.rationale ? `<p><strong>Why</strong> · ${e(n.rationale)}</p>` : ""}
+    ${n.lesson ? `<p><strong>Lesson</strong> · ${e(n.lesson)}</p>` : ""}
+    <div class="sr-tools">${model.idpEnabled && n.idp ? button("idp", "Open IDP focus", n.id, "sr-link") : ""}
+    ${n.seasonId !== season.id ? button("open-season", "Open " + seasonLabel(model, n.seasonId), n.seasonId)
+      : n.archivedAt ? "" : button("note", "Edit", n.id) +
+      (targetSeasons(model, n).length ? button("from-note", "Follow up", n.id) : "") +
       button("archive", "Archive", n.id, "sr-link")}</div>
   </article>`).join("") || empty("No reflections to show.");
 }
@@ -120,11 +144,15 @@ function due(item, today) {
 
 function follow(state) {
   const open = agenda(state);
+  const continued = state.model.followUps.filter(f => f.seasonId !== state.season.id &&
+    (f.sourceSeasonId === state.season.id || f.history.some(h => h.seasonId === state.season.id)));
   const closed = state.model.followUps.filter(f => f.seasonId === state.season.id && f.status === "closed")
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   return `<section class="sr-panel"><h2>Next conversations</h2>
-      ${open.map(f => followRow(state, f)).join("") || empty("Nothing scheduled. Choose a point from the season reflection or a note.")}
+      ${open.map(f => followRow(state, f)).join("") || empty("Nothing scheduled. Plan a follow-up from a reflection.")}
     </section>
+    ${continued.length ? `<section class="sr-panel"><h2>Continued in later seasons</h2>
+      ${continued.map(f => followRow(state, f)).join("")}</section>` : ""}
     <section class="sr-panel"><h2>Closed</h2>
       ${closed.map(f => followRow(state, f)).join("") || empty("No closed follow-ups.")}</section>`;
 }
@@ -143,7 +171,7 @@ function originLinks(parsed, blocks) {
   return [...links].map(([id, label]) => button("original", label, id, "sr-link")).join("");
 }
 
-function followRow({ model, parsed, today }, item) {
+function followRow({ model, parsed, today, season }, item) {
   const note = originNote(model, item);
   const blocks = sourceBlocks(parsed, item.blockIds);
   const open = item.status === "open";
@@ -152,17 +180,18 @@ function followRow({ model, parsed, today }, item) {
     <div class="sr-between"><div class="sr-grow">
       ${caption(item.category, (item.sourceSeasonId === item.seasonId ? "Added in " : "From ") + seasonLabel(model, item.sourceSeasonId))}
       <h3>${e(item.agreement)}</h3>${item.contact ? caption("With", item.contact) : ""}
-    </div>${open ? `<div class="sr-tools">${due(item, today)}${button("checkin", "Check in", item.id, "sr-primary")}</div>` : ""}</div>
+    </div>${item.seasonId !== season.id ? button("open-season", "Open " + seasonLabel(model, item.seasonId), item.seasonId)
+      : open ? `<div class="sr-tools">${due(item, today)}${button("checkin", "Check in", item.id, "sr-primary")}</div>` : ""}</div>
     <div class="sr-tools">${note ? button("source-note", "View reflection", note.id, "sr-link") : ""}
       ${originLinks(parsed, blocks)}
     </div>
     ${last ? `<p class="sr-summary"><strong>Latest effect</strong> · ${e(last.effect || "Unknown")}</p>
       <details><summary>Check-in history (${item.history.length})</summary>
         ${item.history.map((entry, i) => `<div class="sr-row">
-          ${caption(displayDate(entry.date), { keep: "Keep", adjust: "Adjust", close: "Close" }[entry.decision],
+          ${caption(seasonLabel(model, entry.seasonId || item.seasonId), displayDate(entry.date), { keep: "Keep", adjust: "Adjust", close: "Close" }[entry.decision],
             entry.nextDate && "Next check-in " + displayDate(entry.nextDate))}
           <p><strong>Action</strong> · ${e(entry.action)}</p><p><strong>Effect</strong> · ${e(entry.effect || "Unknown")}</p>
-          ${entry.link ? button("evidence", "Open IDP focus", item.id + "/" + i, "sr-link") : ""}
+          ${model.idpEnabled && entry.link ? button("evidence", "Open IDP focus", item.id + "/" + i, "sr-link") : ""}
         </div>`).reverse().join("")}
       </details>` : ""}
   </article>`;

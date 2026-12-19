@@ -1,6 +1,6 @@
 import { bindDictation } from "../sdp/dictation.mjs";
 import { activation, checkin, preview, reflection, viewNote } from "./forms.mjs";
-import { seasonDates, sourceBlocks } from "./ui.mjs";
+import { dateRange, seasonDates, sourceBlocks } from "./ui.mjs";
 
 function body(state, editor) {
   const { type, note, idp, item } = editor;
@@ -11,22 +11,39 @@ function body(state, editor) {
     editor.blocks = note ? [] : sourceBlocks(state.parsed, [...state.selected]);
     return activation(state, editor.blocks, note);
   }
-  return viewNote(note, type === "archive");
+  return viewNote(note, type === "archive", state.model.idpEnabled);
 }
 
-function updateFields(form, field) {
+function updateCheckin(form, model, item) {
+  const { date, decision, nextDate, nextSeasonId } = form.elements;
+  const continuing = decision.value === "keep" || decision.value === "adjust";
+  nextDate.closest(".sr-fields").hidden = nextDate.disabled = !continuing;
+  if (nextSeasonId) nextSeasonId.disabled = !continuing;
+  const id = nextSeasonId?.value || item.seasonId;
+  const target = model.seasons.find(s => s.id === id);
+  Object.assign(nextDate, dateRange(target));
+  nextDate.setCustomValidity(continuing && nextDate.value && nextDate.value <= date.value ? "Choose a later date." : "");
+  const hint = form.querySelector("[data-sr-continuation]");
+  hint.hidden = !continuing;
+  hint.textContent = id !== item.seasonId
+    ? "Continue this follow-up in " + target.label + ". Its source and earlier check-ins stay linked."
+    : "Choose a date in " + seasonDates(target) + (nextSeasonId ? " or select a later season." : ".");
+}
+
+function updateFields(form, field, model, editor) {
+  if (!field) return;
   if (field.name === "merge") {
     const fields = field.closest("[data-item]").querySelector("fieldset");
     fields.hidden = fields.disabled = field.checked;
   }
-  if (field.name === "decision") {
-    const next = form.elements.nextDate;
-    next.closest("label").hidden = next.disabled = field.value === "close";
+  if (field.name === "target") {
+    const chosen = model.seasons.find(s => s.id === field.value);
+    form.querySelector("[data-sr-target]").textContent = chosen ? seasonDates(chosen) : "";
+    const range = dateRange(chosen, editor.note?.date);
+    for (const due of form.querySelectorAll("[name=dueDate]")) Object.assign(due, range);
   }
-  if (["decision", "date", "nextDate"].includes(field.name) && form.elements.nextDate) {
-    const next = form.elements.nextDate;
-    const date = form.elements.date.value;
-    next.setCustomValidity(!next.disabled && next.value && next.value <= date ? "Choose a later date." : "");
+  if (editor.type === "checkin" && ["decision", "date", "nextDate", "nextSeasonId"].includes(field.name)) {
+    updateCheckin(form, model, editor.item);
   }
   if (field.name === "confirmed") form.querySelector("[type=submit]").disabled = !field.checked;
 }
@@ -38,7 +55,8 @@ export function showDialog(root, state, editor, cancel, save) {
   dialog.innerHTML = body(state, editor);
   root.append(dialog);
   const form = dialog.querySelector("form");
-  if (editor.type === "import") updateFields(form, form.elements.confirmed);
+  const update = field => updateFields(form, field, state.model, editor);
+  update(form.elements.confirmed || form.elements.target || form.elements.decision);
   const stop = editor.type === "reflection" ? bindDictation(dialog) : null;
   const signature = () => JSON.stringify(Array.from(new FormData(form)));
   const initial = signature();
@@ -47,13 +65,7 @@ export function showDialog(root, state, editor, cancel, save) {
     event.preventDefault();
     cancel();
   });
-  form.addEventListener("change", ({ target }) => {
-    if (target.name === "target") {
-      const chosen = state.model.seasons.find(s => s.id === target.value);
-      form.querySelector("[data-sr-target]").textContent = chosen ? seasonDates(chosen) : "";
-    }
-    updateFields(form, target);
-  });
+  form.addEventListener("change", ({ target }) => update(target));
   form.addEventListener("submit", event => {
     event.preventDefault();
     if (!form.inert && (editor.type !== "import" || form.elements.confirmed.checked)) save();

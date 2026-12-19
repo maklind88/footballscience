@@ -154,16 +154,12 @@
   justify-content: center;
 }
 
-.schedule-week-date,
-.schedule-team-agenda h4 {
+.schedule-week-date {
   color: var(--fs-text-muted);
   font-size: .72rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .06em;
-}
-
-.schedule-week-date {
   justify-items: center;
   gap: 0;
 }

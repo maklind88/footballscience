@@ -234,17 +234,19 @@ for (const [width, theme] of [[1418, "light"], [320, "dark"]]) {
       "08:00\u201308:30", "Morning briefing",
       "10:00\u201310:20", "Pre-training video",
     ]);
-    await expect(agenda.locator("h4")).toHaveText("Home \u00b7 New York");
+    await expect(agenda).not.toContainText(/Home|New York/);
     await expect(page.locator(".schedule-week-days")).not.toContainText("Morning briefing");
     expect(calls).toEqual([["GET", "?date=" + training, "Bearer synthetic"]]);
     expect(await agenda.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
     const detail = page.locator("#scheduleWeekDetail");
+    await expect(detail.getByRole("heading")).toHaveText(["Thursday, 14 January 2027"]);
     await expect(detail).not.toContainText(/Breaking the press|Passing warm-up|70 min|Open session/);
     await expect(weekDay(page, training)).toContainText("Breaking the press");
     await page.screenshot({ path: info.outputPath("agenda.png"), animations: "disabled", fullPage: true });
     entries = [{ ...entries[1], title: "New <b>time</b>" }];
     await page.clock.fastForward(301000);
     await expect(agenda.locator("li > *")).toHaveText(["08:00\u201308:30", "New <b>time</b>"]);
+    await expect(agenda).not.toContainText(/Home|New York/);
     await expect(agenda.locator("b")).toHaveCount(0);
     entries = [];
     await weekDay(page, "2027-01-16").click();
@@ -312,7 +314,7 @@ test("Week clears the previous team's day on account change and can enable a new
   await expect(agenda).toBeHidden();
   await switchAccount("Away");
   await expect(agenda).toContainText("Away meeting");
-  await expect(agenda).toContainText("Stockholm");
+  await expect(agenda).not.toContainText(/Stockholm|New York/);
   await expect(agenda).not.toContainText("Home meeting");
 });
 

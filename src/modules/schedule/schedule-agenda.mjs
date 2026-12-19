@@ -1,7 +1,7 @@
 const allowedAudiences = new Set(["TEAM", "STAFF", "ORG"]);
 const refreshMs = 5 * 60 * 1000;
 
-function renderAgenda(slot, { entries, teamName, timeZone }) {
+function renderAgenda(slot, { entries }) {
   const doc = slot.ownerDocument;
   const element = (tag, text) => {
     const node = doc.createElement(tag);
@@ -16,8 +16,7 @@ function renderAgenda(slot, { entries, teamName, timeZone }) {
     row.append(element("span", hours), element("strong", entry.title));
     list.append(row);
   }
-  const zone = timeZone.split("/").pop().replaceAll("_", " ");
-  if (list.childElementCount) slot.replaceChildren(element("h4", (teamName || "Team") + " \u00b7 " + zone), list);
+  if (list.childElementCount) slot.replaceChildren(list);
   else slot.replaceChildren();
   slot.hidden = !list.childElementCount;
 }

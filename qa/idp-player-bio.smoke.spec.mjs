@@ -135,11 +135,12 @@ test("a single-position player shows only ST until staff reveal the other positi
   const pins = visiblePins(page);
   await expect(pins).toHaveText(["ST"]);
   await page.screenshot({ path: info.outputPath("profile-striker.png"), fullPage: true });
-  await expect(pins).toHaveCSS("animation-name", "none");
+  const beforeHover = await pins.boundingBox();
   await pins.hover();
-  await expect(pins).not.toHaveCSS("animation-name", "none");
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(pins).toHaveCSS("outline-style", "solid");
   await expect(pins).toHaveCSS("animation-name", "none");
+  expect(await pins.evaluate((pin) => pin.getAnimations().some((a) => a.transitionProperty === "transform"))).toBe(false);
+  expect(await pins.boundingBox()).toEqual(beforeHover);
   await page.getByRole("button", { name: "Show all positions" }).press("Enter");
   await expect(pins).toHaveCount(12);
   await page.getByRole("button", { name: "Hide other positions" }).press("Space");

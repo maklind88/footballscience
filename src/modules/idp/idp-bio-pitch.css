@@ -23,7 +23,7 @@
 }
 .idp-bio-pitch > svg { display: block; width: 100%; height: auto; }
 .idp-bio-pitch image { filter: grayscale(1) brightness(.15); }
-.idp-bio-pin,
+.idp-bio-pitch .idp-bio-pin,
 .idp-bio-pitch-empty {
   position: absolute;
   transform: translate(-50%, -50%);

@@ -48,18 +48,6 @@
   outline-offset: 2px;
   z-index: 1;
 }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .idp-bio-pitch.is-interactive .idp-bio-pin:hover {
-    animation: idp-position-nudge 310ms ease-in-out;
-  }
-}
-@keyframes idp-position-nudge {
-  0%, 100% { translate: 0; }
-  20% { translate: -2px; }
-  40% { translate: 2px; }
-  60% { translate: -1px; }
-  80% { translate: 1px; }
-}
 .idp-bio-facts .idp-position-toggle {
   display: block;
   margin: 4px auto 0;

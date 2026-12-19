@@ -110,8 +110,7 @@
   background: var(--medical-surface);
   border-color: var(--medical-line);
 }
-#medicalTeamWorkspace .medical-programs-workspace :is(.rehab-icon, .rehab-edit-plan, .rehab-session > header button, .rehab-custom summary)::before,
-#medicalTeamWorkspace .medical-field-preview button::after {
+#medicalTeamWorkspace .medical-programs-workspace :is(.rehab-icon, .rehab-edit-plan, .rehab-session > header button, .rehab-custom summary)::before {
   content: "";
   display: block;
   position: static;

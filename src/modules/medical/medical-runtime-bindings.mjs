@@ -1180,6 +1180,24 @@ ${renderRtpExerciseCards(profile, 3)}
       selectMedicalBoardPlan(boardSelectionRow.dataset.medicalSelectBoardPlan);
       return;
     }
+    const previewField = event.target.closest("[data-medical-preview-field]");
+    if (previewField) {
+      const board = previewField.closest(".medical-field-preview");
+      const viewer = board.querySelector(".medical-field-viewer");
+      const picture = board.querySelector(".medical-field-picture");
+      // Move the read-only pitch so SVG markers keep their unique IDs.
+      const pitch = picture.firstElementChild;
+      if (!pitch || viewer.open) return;
+      viewer.append(pitch);
+      viewer.addEventListener("close", () => picture.append(pitch), { once: true });
+      viewer.showModal();
+      return;
+    }
+    const closePreview = event.target.closest("[data-medical-close-field-preview]");
+    if (closePreview) {
+      closePreview.closest("dialog").close();
+      return;
+    }
     const openBoardButton = event.target.closest("[data-medical-open-board-plan]");
     if (openBoardButton) {
       event.preventDefault();

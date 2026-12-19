@@ -76,10 +76,22 @@ ${element.type === "cone" ? `<i aria-hidden="true"></i>` : ""}
 
   function renderFieldPreview({ player, plan }) {
     const id = escapeHtml(plan.id);
+    const name = escapeHtml(player.name);
     return `<section class="medical-program-secondary-tool medical-field-preview" data-medical-board-plan-view="${id}">
-      <button type="button" data-medical-board-edit-button="${id}" data-medical-open-board-plan="${id}"
-        aria-label="Edit field board for ${escapeHtml(player.name)}" aria-haspopup="dialog">Field Board<span>Open editor</span></button>
-      ${renderPitch(player, plan, false)}
+      <header class="medical-field-heading">
+        <h3>Field Board</h3>
+        <button type="button" class="rehab-icon" data-medical-preview-field
+          aria-label="Preview field board for ${name}" aria-haspopup="dialog" title="Preview field board"></button>
+        <button type="button" class="rehab-icon rehab-edit" data-medical-board-edit-button="${id}" data-medical-open-board-plan="${id}"
+          aria-label="Edit field board for ${name}" aria-haspopup="dialog" title="Edit field board"></button>
+      </header>
+      <div class="medical-field-picture" data-medical-open-board-plan="${id}">${renderPitch(player, plan, false)}</div>
+      <dialog class="medical-field-viewer" aria-label="Field board preview for ${name}" closedby="any">
+        <header class="medical-field-heading">
+          <h3>${name}</h3>
+          <button type="button" class="rehab-icon" data-medical-close-field-preview aria-label="Close field board preview" title="Close preview" autofocus></button>
+        </header>
+      </dialog>
     </section>`;
   }
 

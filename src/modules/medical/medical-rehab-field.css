@@ -43,37 +43,45 @@
   padding: 0 var(--rehab-padding) var(--rehab-padding);
   display: block;
 }
-#medicalTeamWorkspace .medical-programs-workspace .medical-field-preview button[data-medical-board-edit-button] {
-  --rehab-icon: url("./icons/maximize-2.svg");
-  width: 100%;
+#medicalTeamWorkspace .medical-field-heading {
   display: flex;
   align-items: center;
-  justify-content: start;
-  gap: .45rem;
+  gap: .2rem;
   min-height: 4.5rem;
-  position: static;
-  padding: .8rem 0;
+}
+#medicalTeamWorkspace .medical-field-heading h3 {
+  margin-right: auto;
   font-size: 1.125rem;
-  font-weight: 650;
-  background: transparent;
-  border: 0;
-  color: var(--medical-ink);
+}
+#medicalTeamWorkspace .medical-field-heading button.rehab-icon {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+#medicalTeamWorkspace .medical-field-heading button.rehab-icon::before {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+#medicalTeamWorkspace [data-medical-preview-field] { --rehab-icon: url("./icons/eye.svg"); }
+#medicalTeamWorkspace [data-medical-close-field-preview] { --rehab-icon: url("./icons/x.svg"); }
+#medicalTeamWorkspace .medical-field-picture {
   cursor: pointer;
+  aspect-ratio: 105 / 65;
 }
-#medicalTeamWorkspace .medical-field-preview button::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 6;
+#medicalTeamWorkspace .medical-field-picture > * { pointer-events: none; }
+#medicalTeamWorkspace .medical-field-viewer {
+  margin: auto;
+  padding: 0 .875rem .875rem;
+  width: min(96vw, calc((100dvh - 6rem) * 105 / 65 + 1.75rem));
+  max-width: 96vw;
+  max-height: 96dvh;
+  overscroll-behavior: contain;
+  border: 1px solid var(--medical-line);
+  border-radius: 8px;
+  color: var(--medical-ink);
+  background: var(--medical-surface);
 }
-#medicalTeamWorkspace .medical-field-preview button span {
-  margin-left: auto;
-  color: var(--medical-action);
-  font-size: .875rem;
-  font-weight: 600;
-}
-#medicalTeamWorkspace .medical-field-preview button::after { color: var(--medical-action); }
-#medicalTeamWorkspace .rehab-detail .medical-field-preview:is(:hover, :focus-within) { border-color: var(--medical-action); }
+#medicalTeamWorkspace .medical-field-viewer::backdrop { background: rgb(0 0 0 / 55%); }
+#medicalTeamWorkspace .medical-field-viewer .medical-field-heading { min-height: 3.5rem; }
 #medicalTeamWorkspace .medical-field-preview .medical-board-editor-marker-cone b { display: none; }
 #medicalTeamWorkspace .medical-field-preview .medical-board-editor-marker-cone { padding: 0; background: transparent; }
 #medicalTeamWorkspace .medical-field-preview .medical-board-editor-marker b { max-width: 3rem; }

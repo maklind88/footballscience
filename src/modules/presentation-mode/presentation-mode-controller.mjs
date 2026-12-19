@@ -17,11 +17,11 @@ import { createPresentationMediaImport } from "./presentation-media-import.mjs";
 import { createStylePanel } from "./presentation-style-panel.mjs";
 import { createInlineTextTools } from "./presentation-inline-text.mjs";
 import { createColorPanel } from "./presentation-color-panel.mjs";
-import { shapeTypes, assetByType, hasVectorShape, renderAssetSvg } from "./presentation-asset-catalog.mjs";
+import { assetByType, hasVectorShape } from "./presentation-asset-catalog.mjs";
 import { handleAssetLibraryEvent } from "./presentation-asset-library.mjs";
 import { availableSlideTemplates, getSlideTemplateDefaults, slideTemplateOptions } from "./presentation-slide-templates.mjs";
 import { openPresentationSlideDialog } from "./presentation-slide-dialog.mjs";
-import { createLineupBoardPair, normalizeLineupBoard, resizeLineupBoardBounds } from "./presentation-lineup-board.mjs";
+import { createLineupBoardPair, normalizeLineupBoard } from "./presentation-lineup-board.mjs";
 import { normalizeBuildUp } from "./presentation-build-up.mjs";
 import { createPresentationSession } from "./presentation-session.mjs";
 import { sizePresentationStage, fitPresentationText } from "./presentation-stage-layout.mjs";
@@ -29,7 +29,7 @@ import { createLineupBoardEditor } from "./presentation-lineup-board-editor.mjs"
 import { selectedDeletionTarget, syncObjectDeleteControl } from "./presentation-object-deletion.mjs";
 import { normalizeMotion, createMotionPlayback } from "./presentation-motion.mjs";
 import { presentationPlayers, createObjectTools } from "./presentation-object-tools.mjs";
-import { imageBounds, resizeImageBounds } from "./presentation-image-bounds.mjs";
+import { imageBounds } from "./presentation-image-bounds.mjs";
 import {
   getPresentationThemePreset,
   normalizePresentationSlideStyle,
@@ -48,13 +48,22 @@ import {
   normalizePresentationLineupAssignments,
   normalizePresentationLineupFormation,
   normalizePresentationMatchSquadPlayerIds,
-  presentationLineupFormationOptions,
 } from "./presentation-lineup-contract.mjs";
-import { getSessionPlannerMedicalBlockRule } from "../session-planner/session-planner-medical-block-rules.mjs";
 import {
   createPresentationLocalMediaStore,
 } from "./presentation-local-media-store.mjs";
 import { createPresentationTextEditing, presentationTextDraftStorageKey } from "./presentation-text-editing.mjs";
+import {
+  buildLineupModel, buildMatchSquadModel, createPresentationPlayerModels,
+} from "./presentation-player-models.mjs";
+import {
+  clampShapePosition, clampTextBoxHeight, clampTextBoxPosition, clampTextBoxWidth,
+  clampTextFieldHeight, clampTextFieldWidth, getShapeDefaults, normalizeShapeSize, normalizeShapeType,
+  normalizeTextFieldHeight, normalizeTextFieldOffset, normalizeTextFieldWidth,
+} from "./presentation-canvas-geometry.mjs";
+import { createTextFieldGestures } from "./presentation-text-field-gestures.mjs";
+import { createBoxGestures } from "./presentation-box-gestures.mjs";
+import { createShapeGestures } from "./presentation-shape-gestures.mjs";
 export { presentationTextDraftStorageKey };
 
 export const dashboardPresentationStorageKey = "football-dashboard-presentation-mode-v1";
@@ -79,7 +88,6 @@ const maxTextBoxesPerSlide = 12;
 const maxShapesPerSlide = 24;
 const maxUndoHistory = 80;
 const textBoxKinds = new Set(["text", "symbol", "image", "video", "lineup"]);
-const resizeAxes = new Set(["n", "ne", "e", "se", "s", "sw", "w", "nw"]);
 const slideTemplateTypes = new Set(slideTemplateOptions.map(option => option.value));
 const localMediaKinds = new Set(["image", "video"]);
 const infoSlideMergeFields = [
@@ -107,7 +115,6 @@ const infoSlideMergeFields = [
   "mediaOffsetX",
   "mediaOffsetY",
 ];
-const lineupFormationOptions = presentationLineupFormationOptions;
 
 function noop() {}
 
@@ -178,28 +185,6 @@ function getMatchOpponentLabel(event = {}) {
 
 function isMatchScheduleEvent(event = {}) {
   return String(event?.type || "").trim().toLowerCase() === "match";
-}
-
-function normalizeTextFieldOffset(value = "", fallback = 0) {
-  const numericValue = Number(value);
-  const safeFallback = Number.isFinite(Number(fallback)) ? Number(fallback) : 0;
-  return Number(Math.min(96, Math.max(-96, Number.isFinite(numericValue) ? numericValue : safeFallback)).toFixed(2));
-}
-
-function normalizeTextFieldWidth(value = "") {
-  if (value === "" || value === null || value === undefined) {
-    return "";
-  }
-  const numericValue = Number(value);
-  return Number.isFinite(numericValue) ? Number(Math.min(92, Math.max(4, numericValue)).toFixed(2)) : "";
-}
-
-function normalizeTextFieldHeight(value = "") {
-  if (value === "" || value === null || value === undefined) {
-    return "";
-  }
-  const numericValue = Number(value);
-  return Number.isFinite(numericValue) ? Number(Math.min(88, Math.max(2, numericValue)).toFixed(2)) : "";
 }
 
 function normalizeInfoSlideFieldUpdatedAt(value = {}) {
@@ -281,19 +266,6 @@ function createDefaultInfoSlides(dateValue = "", meetingType = "team") {
 function normalizeSlideTemplate(value = "") {
   const template = String(value || "").trim();
   return slideTemplateTypes.has(template) ? template : "bullets";
-}
-
-
-function normalizeLineupFormation(value = "") {
-  return normalizePresentationLineupFormation(value);
-}
-
-function normalizeLineupAssignments(lineup = {}) {
-  return normalizePresentationLineupAssignments(lineup);
-}
-
-function normalizeMatchSquadPlayerIds(value = []) {
-  return normalizePresentationMatchSquadPlayerIds(value);
 }
 
 function normalizeSlideOrder(slideOrder = []) {
@@ -450,18 +422,6 @@ function normalizeTextBoxes(textBoxes = {}) {
   );
 }
 
-function normalizeShapeSize(type = "rect", width = 12, height = 12) {
-  const safeType = shapeTypes.has(String(type || "").trim()) ? String(type).trim() : "rect";
-  const fallbackWidth = safeType === "line" ? 24 : safeType === "arrow" ? 22 : 14;
-  const fallbackHeight = safeType === "line" ? 1.4 : safeType === "arrow" ? 8 : 14;
-  const minWidth = safeType === "line" ? 6 : 3;
-  const minHeight = safeType === "line" ? 1 : 2.5;
-  return {
-    width: Number(Math.min(88, Math.max(minWidth, Number(width) || fallbackWidth)).toFixed(2)),
-    height: Number(Math.min(84, Math.max(minHeight, Number(height) || fallbackHeight)).toFixed(2)),
-  };
-}
-
 function normalizeShapes(shapes = {}) {
   const slideShapes = shapes && typeof shapes === "object" && !Array.isArray(shapes) ? shapes : {};
   return Object.fromEntries(
@@ -472,7 +432,7 @@ function normalizeShapes(shapes = {}) {
           .slice(0, maxShapesPerSlide)
           .map((shape, index) => {
             const safeShape = shape && typeof shape === "object" && !Array.isArray(shape) ? shape : {};
-            const type = shapeTypes.has(String(safeShape.type || "").trim()) ? String(safeShape.type).trim() : "rect";
+            const type = normalizeShapeType(safeShape.type);
             const size = normalizeShapeSize(type, safeShape.width, safeShape.height);
             return {
               id: String(safeShape.id || `shape-${index + 1}`).trim(),
@@ -512,10 +472,10 @@ function normalizeInfoSlide(slide = {}, index = 0, dateValue = "", meetingType =
     textColor: normalizeHexColor(slide.textColor, fallback.textColor),
     matchSquadPlayerIds:
       layout === "match-squad"
-        ? normalizeMatchSquadPlayerIds(slide.matchSquadPlayerIds || slide.squadPlayerIds || slide.squad || slide.players)
+        ? normalizePresentationMatchSquadPlayerIds(slide.matchSquadPlayerIds || slide.squadPlayerIds || slide.squad || slide.players)
         : [],
-    formation: layout === "starting-xi" ? normalizeLineupFormation(slide.formation) : "",
-    lineup: layout === "starting-xi" ? normalizeLineupAssignments(slide.lineup) : {},
+    formation: layout === "starting-xi" ? normalizePresentationLineupFormation(slide.formation) : "",
+    lineup: layout === "starting-xi" ? normalizePresentationLineupAssignments(slide.lineup) : {},
     ...(layout === "build-up" ? { buildUp: normalizeBuildUp(slide.buildUp) } : {}),
     setPiecePlayId: layout === "set-piece" ? String(slide.setPiecePlayId || slide.playId || "").trim().slice(0, 120) : "",
     setPieceVariantId: layout === "set-piece" ? String(slide.setPieceVariantId || slide.variantId || "").trim().slice(0, 120) : "",
@@ -757,125 +717,6 @@ export function mergeDashboardPresentationStatePreservingLocalEdits(localValue, 
   );
 }
 
-function getBlockRule(block = {}, blockIndex = 0) {
-  return getSessionPlannerMedicalBlockRule(block, blockIndex + 1);
-}
-
-function isPlayerVisibleForRule(participation, rule) {
-  const value = Number(participation);
-  return Number.isFinite(value) && value > 0 && value >= rule.min;
-}
-
-function getDataObject(value) {
-  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
-}
-
-function normalizePlayerItem(item = {}, block = {}) {
-  const player = item.player || {};
-  const playerId = String(player.id || player.playerId || player.profileId || player.name || "").trim();
-  if (!playerId || !player.name) {
-    return null;
-  }
-  const colors = getDataObject(block.playerBoardColors);
-  return {
-    ...item,
-    player: {
-      ...player,
-      id: playerId,
-      name: String(player.name || "Player").trim(),
-    },
-    participation: Number.isFinite(Number(item.participation)) ? Number(item.participation) : null,
-    statusLabel: String(item.status?.label || item.statusLabel || "").trim(),
-    color: normalizeHexColor(colors[playerId], ""),
-  };
-}
-
-function sortPlannedPlayers(first, second) {
-  const firstColor = first.color || "";
-  const secondColor = second.color || "";
-  if (firstColor !== secondColor) return firstColor.localeCompare(secondColor);
-  const participationDelta = Number(second.participation || 0) - Number(first.participation || 0);
-  if (participationDelta) return participationDelta;
-  return String(first.player?.name || "").localeCompare(String(second.player?.name || ""));
-}
-
-function sortNonParticipants(first, second) {
-  const participationDelta = Number(first.participation || 0) - Number(second.participation || 0);
-  if (participationDelta) return participationDelta;
-  return String(first.player?.name || "").localeCompare(String(second.player?.name || ""));
-}
-
-function getMedicalPositionRank(player = {}) {
-  const position = String(
-    player.position || player.role || player.playerBoardRoleLabel || player.playerBoardPosition || ""
-  )
-    .trim()
-    .toLowerCase();
-  if (!position) return 99;
-  if (/\b(gk|goalkeeper|keeper|målvakt|malvakt)\b/.test(position)) return 1;
-  if (/\b(def|defender|back|centre back|center back|cb|lb|rb|lwb|rwb)\b/.test(position)) return 2;
-  if (/\b(mid|midfielder|mittfält|mittfalt|cm|dm|am|cdm|cam|lm|rm)\b/.test(position)) return 3;
-  if (/\b(fwd|forward|striker|attacker|winger|fw|st|cf|lw|rw)\b/.test(position)) return 4;
-  return 99;
-}
-
-function getMedicalParticipationSortValue(item = {}) {
-  const participation = item.participation;
-  if (participation === null || participation === undefined || participation === "") return 101;
-  const value = Number(participation);
-  return Number.isFinite(value) ? value : 101;
-}
-
-function isTemporaryMedicalRecommendation(item = {}) {
-  const player = item.player || {};
-  if (player.countsInSquad === false) return true;
-  const rosterType = String(player.rosterType || "").trim().toLowerCase();
-  return Boolean(rosterType && rosterType !== "squad");
-}
-
-function sortMedicalRecommendations(first, second) {
-  const firstParticipation = getMedicalParticipationSortValue(first);
-  const secondParticipation = getMedicalParticipationSortValue(second);
-  if (firstParticipation !== secondParticipation) return firstParticipation - secondParticipation;
-  const positionDelta = getMedicalPositionRank(first.player) - getMedicalPositionRank(second.player);
-  if (positionDelta) return positionDelta;
-  return String(first.player?.name || "").localeCompare(String(second.player?.name || ""));
-}
-
-function getLineupPlayerNumber(player = {}) {
-  const number = [
-    player.number,
-    player.jerseyNumber,
-    player.shirtNumber,
-    player.shirt_number,
-    player.squadNumber,
-    player.rosterNumber,
-    player.uniformNumber,
-  ]
-    .map((value) => String(value ?? "").trim().replace(/^#/, ""))
-    .find(Boolean);
-  return number || "";
-}
-
-function getLineupPlayerPhotoUrl(player = {}) {
-  return String(player.photoUrl || player.avatarUrl || player.imageUrl || player.headshotUrl || player.profileImageUrl || "").trim();
-}
-
-function getLineupPlayerPosition(player = {}) {
-  return String(player.position || player.role || player.primaryRole || player.playerBoardRoleLabel || player.playerBoardPosition || "").trim();
-}
-
-function sortLineupPlayerOptions(first, second) {
-  const positionDelta = getMedicalPositionRank(first) - getMedicalPositionRank(second);
-  if (positionDelta) return positionDelta;
-  const firstNumber = Number(first.number);
-  const secondNumber = Number(second.number);
-  if (Number.isFinite(firstNumber) && Number.isFinite(secondNumber) && firstNumber !== secondNumber) {
-    return firstNumber - secondNumber;
-  }
-  return String(first.name || "").localeCompare(String(second.name || ""));
-}
-
 export function createPresentationModeController(dependencies = {}) {
   const {
     documentRef = globalThis.document,
@@ -891,9 +732,6 @@ export function createPresentationModeController(dependencies = {}) {
     getScheduleMainEvent = (events = []) => events[0] || null,
     getScheduledSessionTitle = () => "",
     getPeriodizationDay = () => ({}),
-    getAvailabilityItems = () => [],
-    getCustomPeople = () => [],
-    createCustomPersonItem = () => null,
     getTeam = () => ({}),
     getTeamName = () => "Football Science",
     getTeamLogoUrl = () => "",
@@ -906,6 +744,9 @@ export function createPresentationModeController(dependencies = {}) {
     isEditableTarget = () => false,
     onDeckChange = noop,
   } = dependencies;
+  const {
+    getLineupPlayerOptions, getMedicalRecommendationsForDate, getPlayerSummaryForBlock,
+  } = createPresentationPlayerModels(dependencies);
   const localMediaStore = dependencies.localMediaStore || createPresentationLocalMediaStore({ win });
 
   const state = {
@@ -1394,45 +1235,6 @@ export function createPresentationModeController(dependencies = {}) {
     if (dateValue === state.dateValue && meetingType === state.meetingType) thumbnails.changed(nextDeck);
   }
 
-  function clampTextBoxPosition(x, y, width = 30, height = 12) {
-    const safeWidth = Math.min(70, Math.max(14, Number(width) || 30));
-    const safeHeight = clampTextBoxHeight(height);
-    return {
-      x: Number(Math.min(96 - safeWidth, Math.max(2, Number(x) || 2)).toFixed(2)),
-      y: Number(Math.min(96 - safeHeight, Math.max(2, Number(y) || 2)).toFixed(2)),
-    };
-  }
-
-  function clampTextBoxWidth(width = 30) {
-    return Number(Math.min(70, Math.max(14, Number(width) || 30)).toFixed(2));
-  }
-
-  function clampTextBoxHeight(height = 12) {
-    return Number(Math.min(84, Math.max(5, Number(height) || 12)).toFixed(2));
-  }
-
-  function clampTextFieldWidth(width = 24) {
-    return Number(Math.min(92, Math.max(4, Number(width) || 24)).toFixed(2));
-  }
-
-  function clampTextFieldHeight(height = 8) {
-    return Number(Math.min(88, Math.max(2, Number(height) || 8)).toFixed(2));
-  }
-
-  function clampShapePosition(x, y, width = 12, height = 12) {
-    const safeWidth = Math.min(88, Math.max(1, Number(width) || 12));
-    const safeHeight = Math.min(84, Math.max(1, Number(height) || 12));
-    return {
-      x: Number(Math.min(98 - safeWidth, Math.max(1, Number(x) || 1)).toFixed(2)),
-      y: Number(Math.min(96 - safeHeight, Math.max(2, Number(y) || 2)).toFixed(2)),
-    };
-  }
-
-  function getResizeAxis(element = null, fallback = "se") {
-    const axis = String(element?.dataset?.presentationResizeAxis || fallback || "se").trim().toLowerCase();
-    return resizeAxes.has(axis) ? axis : "se";
-  }
-
   function getTextBoxField(boxId = "") {
     return `textbox.${String(boxId || "").trim()}.text`;
   }
@@ -1547,141 +1349,6 @@ export function createPresentationModeController(dependencies = {}) {
       (total, block) => total + (Number(block?.minutes) || 0),
       0
     );
-  }
-
-  function getPlayerSummaryForBlock(dateValue, block = {}, blockIndex = 0) {
-    const rule = getBlockRule(block, blockIndex);
-    const availabilityItems = getAvailabilityItems(dateValue)
-      .map((item) => normalizePlayerItem(item, block))
-      .filter(Boolean);
-    const customItems = getCustomPeople(block)
-      .map((person) => createCustomPersonItem(person))
-      .map((item) => normalizePlayerItem(item, block))
-      .filter(Boolean);
-    const plannedFromAvailability = availabilityItems.filter(
-      (item) => (item.record || item.planningOnly) && isPlayerVisibleForRule(item.participation, rule)
-    );
-    const plannedIds = new Set(plannedFromAvailability.map((item) => item.player.id));
-    const nonParticipants = availabilityItems.filter(
-      (item) =>
-        !isTemporaryMedicalRecommendation(item) &&
-        item.record &&
-        !plannedIds.has(item.player.id) &&
-        Number.isFinite(Number(item.participation)) &&
-        !isPlayerVisibleForRule(item.participation, rule)
-    );
-    return {
-      rule,
-      plannedPlayers: [...plannedFromAvailability, ...customItems].sort(sortPlannedPlayers),
-      nonParticipants: nonParticipants.sort(sortNonParticipants),
-    };
-  }
-
-  function getMedicalRecommendationsForDate(dateValue) {
-    const seenPlayerIds = new Set();
-    return getAvailabilityItems(dateValue)
-      .map((item) => normalizePlayerItem(item))
-      .filter(Boolean)
-      .filter(
-        (item) =>
-          !isTemporaryMedicalRecommendation(item) ||
-          (Boolean(item.record) && Number(item.participation) > 0)
-      )
-      .filter((item) => {
-        const playerId = String(item.player?.id || "").trim();
-        if (!playerId || seenPlayerIds.has(playerId)) {
-          return false;
-        }
-        seenPlayerIds.add(playerId);
-        return true;
-      })
-      .sort(sortMedicalRecommendations);
-  }
-
-  function getLineupPlayerOptions(dateValue) {
-    const seenPlayerIds = new Set();
-    return getAvailabilityItems(dateValue)
-      .map((item) => normalizePlayerItem(item))
-      .filter(Boolean)
-      .filter((item) => !item.planningOnly)
-      .map((item) => {
-        const player = item.player || {};
-        return {
-          id: String(player.id || "").trim(),
-          name: String(player.name || "Player").trim(),
-          number: getLineupPlayerNumber(player),
-          position: getLineupPlayerPosition(player),
-          photoUrl: getLineupPlayerPhotoUrl(player),
-        };
-      })
-      .filter((player) => {
-        if (!player.id || !player.name || seenPlayerIds.has(player.id)) {
-          return false;
-        }
-        seenPlayerIds.add(player.id);
-        return true;
-      })
-      .sort(sortLineupPlayerOptions);
-  }
-
-  function getLineupFormationModel(formationId = "") {
-    return lineupFormationOptions.find((option) => option.id === normalizeLineupFormation(formationId)) || lineupFormationOptions[0];
-  }
-
-  function getDeckMatchSquadPlayerIds(deck = {}) {
-    const ids = (Array.isArray(deck.infoSlides) ? deck.infoSlides : [])
-      .filter((slide) => slide.layout === "match-squad")
-      .flatMap((slide) => normalizeMatchSquadPlayerIds(slide.matchSquadPlayerIds));
-    return [...new Set(ids)];
-  }
-
-  function buildMatchSquadModel(infoSlide = {}, playerOptions = [], matchContext = null) {
-    const selectedIds = normalizeMatchSquadPlayerIds(infoSlide.matchSquadPlayerIds);
-    const playerById = new Map(playerOptions.map((player) => [player.id, player]));
-    return {
-      matchContext,
-      playerOptions,
-      selectedIds,
-      selectedPlayers: selectedIds
-        .map((playerId) => playerById.get(playerId))
-        .filter(Boolean)
-        .sort(sortLineupPlayerOptions),
-    };
-  }
-
-  function buildLineupModel(infoSlide = {}, playerOptions = [], deck = {}, matchContext = null) {
-    const formation = getLineupFormationModel(infoSlide.formation);
-    const assignments = normalizeLineupAssignments(infoSlide.lineup);
-    const playerById = new Map(playerOptions.map((player) => [player.id, player]));
-    const matchSquadIds = getDeckMatchSquadPlayerIds(deck);
-    const matchSquadIdSet = new Set(matchSquadIds);
-    const assignedIds = new Set(Object.values(assignments).filter(Boolean));
-    const filteredPlayerOptions = matchSquadIds.length
-      ? playerOptions.filter((player) => matchSquadIdSet.has(player.id) || assignedIds.has(player.id))
-      : playerOptions;
-    return {
-      formationId: formation.id,
-      formationLabel: formation.label,
-      formationOptions: lineupFormationOptions.map((option) => ({ id: option.id, label: option.label })),
-      matchContext,
-      playerOptions: filteredPlayerOptions,
-      sourceLabel: matchSquadIds.length ? "Match Squad" : "Full squad",
-      slots: formation.slots.map((slot) => {
-        const playerId = assignments[slot.id] || "";
-        // Preserve assignment IDs while showing the team's one-6 / two-8s triangle.
-        const midfield = formation.id === '4-3-3' ? {
-          cm: { label: '6', x: 50, y: 55 },
-          lcm: { label: 'L8', x: 30, y: 41 },
-          rcm: { label: 'R8', x: 70, y: 41 },
-        }[slot.id] : null;
-        return {
-          ...slot,
-          ...midfield,
-          playerId,
-          player: playerById.get(playerId) || null,
-        };
-      }),
-    };
   }
 
   function buildSetPieceModel(infoSlide = {}, slideId = "") {
@@ -2564,7 +2231,7 @@ export function createPresentationModeController(dependencies = {}) {
         if (slide.id !== safeSlideId || slide.layout !== "match-squad") {
           return slide;
         }
-        const currentIds = normalizeMatchSquadPlayerIds(slide.matchSquadPlayerIds);
+        const currentIds = normalizePresentationMatchSquadPlayerIds(slide.matchSquadPlayerIds);
         const nextIds = selected
           ? [...currentIds.filter((id) => id !== safePlayerId), safePlayerId]
           : currentIds.filter((id) => id !== safePlayerId);
@@ -2593,7 +2260,7 @@ export function createPresentationModeController(dependencies = {}) {
           ? normalizeInfoSlide(
               {
                 ...slide,
-                formation: normalizeLineupFormation(formation),
+                formation: normalizePresentationLineupFormation(formation),
               },
               0,
               state.dateValue
@@ -2616,7 +2283,7 @@ export function createPresentationModeController(dependencies = {}) {
         if (slide.id !== safeSlideId || slide.layout !== "starting-xi") {
           return slide;
         }
-        const nextLineup = normalizeLineupAssignments({
+        const nextLineup = normalizePresentationLineupAssignments({
           ...slide.lineup,
           [safeSlotId]: String(playerId || "").trim(),
         });
@@ -3468,18 +3135,6 @@ export function createPresentationModeController(dependencies = {}) {
     focusActiveTextElement();
   }
 
-  function normalizeShapeType(type = "rect") {
-    return shapeTypes.has(String(type || "").trim()) ? String(type).trim() : "rect";
-  }
-
-  function getShapeDefaults(type = "rect") {
-    if (assetByType.get(type)?.icon) return { width: 10, height: 17.78 };
-    if (type === "line") return { width: 30, height: 1.4 };
-    if (type === "arrow") return { width: 26, height: 10 };
-    if (type === "triangle") return { width: 14, height: 13 };
-    return { width: 14, height: 14 };
-  }
-
   function addShape(type = "rect", bounds = null) {
     const safeType = normalizeShapeType(type);
     const currentSlide = buildModel().slides[state.slideIndex];
@@ -3677,49 +3332,6 @@ export function createPresentationModeController(dependencies = {}) {
     state.activeShapeTarget = null;
     syncTextToolbar();
     render();
-  }
-
-  function getSlidePoint(event, slideRect) {
-    return {
-      x: Number(Math.min(99, Math.max(1, ((event.clientX - slideRect.left) / slideRect.width) * 100)).toFixed(2)),
-      y: Number(Math.min(98, Math.max(2, ((event.clientY - slideRect.top) / slideRect.height) * 100)).toFixed(2)),
-    };
-  }
-
-  function getDrawnShapeBounds(draw, event) {
-    const point = getSlidePoint(event, draw.slideRect);
-    const moved = Math.abs(event.clientX - draw.startClientX) > 5 || Math.abs(event.clientY - draw.startClientY) > 5;
-    const defaults = getShapeDefaults(draw.type);
-    if (!moved) {
-      const size = normalizeShapeSize(draw.type, defaults.width, defaults.height);
-      return {
-        ...clampShapePosition(draw.startPoint.x - size.width / 2, draw.startPoint.y - size.height / 2, size.width, size.height),
-        ...size,
-      };
-    }
-    if (draw.type === "line") {
-      const size = normalizeShapeSize(draw.type, Math.abs(point.x - draw.startPoint.x), defaults.height);
-      const x = point.x < draw.startPoint.x ? draw.startPoint.x - size.width : draw.startPoint.x;
-      return {
-        ...clampShapePosition(x, draw.startPoint.y - size.height / 2, size.width, size.height),
-        ...size,
-      };
-    }
-    const size = normalizeShapeSize(draw.type, Math.abs(point.x - draw.startPoint.x), Math.abs(point.y - draw.startPoint.y));
-    const x = point.x < draw.startPoint.x ? draw.startPoint.x - size.width : draw.startPoint.x;
-    const y = point.y < draw.startPoint.y ? draw.startPoint.y - size.height : draw.startPoint.y;
-    return {
-      ...clampShapePosition(x, y, size.width, size.height),
-      ...size,
-    };
-  }
-
-  function applyShapeBounds(element, bounds = {}) {
-    if (!element) return;
-    element.style.left = `${bounds.x}%`;
-    element.style.top = `${bounds.y}%`;
-    element.style.width = `${bounds.width}%`;
-    element.style.height = `${bounds.height}%`;
   }
 
   function clearPresentationPrintMode() {
@@ -4150,789 +3762,6 @@ export function createPresentationModeController(dependencies = {}) {
     render();
   }
 
-  function beginTextFieldDrag(event, handle) {
-    if (event.button && event.button !== 0) {
-      return;
-    }
-    const textElement = handle?.closest?.("[data-presentation-text-field]");
-    const slideId = String(handle?.dataset.presentationSlideId || textElement?.dataset.presentationSlideId || "").trim();
-    const field = String(handle?.dataset.presentationDragTextField || textElement?.dataset.presentationTextField || "").trim();
-    const slideElement = textElement?.closest?.(".presentation-slide");
-    const slideRect = slideElement?.getBoundingClientRect?.();
-    const style = getDeckForDate().textFieldStyles?.[slideId]?.[field] || {};
-    if (!slideId || !field || !textElement || !slideRect?.width || !slideRect?.height || state.presenting) {
-      return;
-    }
-    event.preventDefault?.();
-    event.stopPropagation?.();
-    const startOffsetX = normalizeTextFieldOffset(style.offsetX);
-    const startOffsetY = normalizeTextFieldOffset(style.offsetY);
-    state.dragTextField = {
-      field,
-      slideId,
-      slideHeight: slideRect.height,
-      slideWidth: slideRect.width,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      startOffsetX,
-      startOffsetY,
-      nextOffsetX: startOffsetX,
-      nextOffsetY: startOffsetY,
-      textElement,
-    };
-    state.activeShapeTarget = null;
-    state.activeTextTarget = { field, infoId: String(textElement.dataset.presentationInfoId || "").trim(), slideId, textBoxId: "" };
-    textElement.setAttribute("data-presentation-active-text", "true");
-    documentRef.body?.classList?.add("is-presentation-text-field-dragging");
-    handle.setPointerCapture?.(event.pointerId);
-    syncTextToolbar();
-  }
-
-  function createVirtualTextFieldHandle(textElement = null, axis = "", mode = "drag") {
-    const field = String(textElement?.dataset.presentationTextField || "").trim();
-    const slideId = String(textElement?.dataset.presentationSlideId || "").trim();
-    return {
-      closest: (selector) => (selector === "[data-presentation-text-field]" ? textElement : textElement?.closest?.(selector)),
-      dataset: {
-        presentationDragTextField: field,
-        presentationResizeAxis: axis,
-        presentationResizeTextField: field,
-        presentationSlideId: slideId,
-      },
-      setPointerCapture: () => {},
-      type: mode,
-    };
-  }
-
-  function getTextFieldPointerHandle(event) {
-    if (state.presenting || !state.activeTextTarget?.slideId || !state.activeTextTarget.field || state.activeTextTarget.textBoxId) {
-      return null;
-    }
-    const textElement = getActiveTextElement();
-    if (!textElement) {
-      return null;
-    }
-    const rect = textElement.getBoundingClientRect?.();
-    if (!rect?.width || !rect?.height) {
-      return null;
-    }
-    const hitSize = 14;
-    const x = event.clientX;
-    const y = event.clientY;
-    const inOuterBounds = x >= rect.left - hitSize && x <= rect.right + hitSize && y >= rect.top - hitSize && y <= rect.bottom + hitSize;
-    if (!inOuterBounds) {
-      return null;
-    }
-    const nearLeft = Math.abs(x - rect.left) <= hitSize;
-    const nearRight = Math.abs(x - rect.right) <= hitSize;
-    const nearTop = Math.abs(y - rect.top) <= hitSize;
-    const nearBottom = Math.abs(y - rect.bottom) <= hitSize;
-    const cornerAxis =
-      nearLeft && nearTop
-        ? "nw"
-        : nearRight && nearTop
-          ? "ne"
-          : nearRight && nearBottom
-            ? "se"
-            : nearLeft && nearBottom
-              ? "sw"
-              : "";
-    if (cornerAxis) {
-      return createVirtualTextFieldHandle(textElement, cornerAxis, "resize");
-    }
-    if (nearLeft || nearRight || nearTop || nearBottom) {
-      return createVirtualTextFieldHandle(textElement, "", "drag");
-    }
-    return null;
-  }
-
-  function updateTextFieldDrag(event) {
-    const drag = state.dragTextField;
-    if (!drag) {
-      return;
-    }
-    event.preventDefault?.();
-    const offsetX = normalizeTextFieldOffset(drag.startOffsetX + ((event.clientX - drag.startClientX) / drag.slideWidth) * 100);
-    const offsetY = normalizeTextFieldOffset(drag.startOffsetY + ((event.clientY - drag.startClientY) / drag.slideHeight) * 100);
-    drag.nextOffsetX = offsetX;
-    drag.nextOffsetY = offsetY;
-    applyTextFieldLayoutStyle(drag.textElement, {
-      offsetX,
-      offsetY,
-    });
-  }
-
-  function finishTextFieldDrag(event) {
-    const drag = state.dragTextField;
-    if (!drag) {
-      return;
-    }
-    event.preventDefault?.();
-    documentRef.body?.classList?.remove("is-presentation-text-field-dragging");
-    state.dragTextField = null;
-    updateTextFieldLayout(drag.slideId, drag.field, {
-      offsetX: drag.nextOffsetX,
-      offsetY: drag.nextOffsetY,
-    });
-  }
-
-  function beginTextFieldResize(event, handle) {
-    if (event.button && event.button !== 0) {
-      return;
-    }
-    const textElement = handle?.closest?.("[data-presentation-text-field]");
-    const slideId = String(handle?.dataset.presentationSlideId || textElement?.dataset.presentationSlideId || "").trim();
-    const field = String(handle?.dataset.presentationResizeTextField || textElement?.dataset.presentationTextField || "").trim();
-    const axis = getResizeAxis(handle);
-    const slideElement = textElement?.closest?.(".presentation-slide");
-    const slideRect = slideElement?.getBoundingClientRect?.();
-    const elementRect = textElement?.getBoundingClientRect?.();
-    const style = getDeckForDate().textFieldStyles?.[slideId]?.[field] || {};
-    if (!slideId || !field || !textElement || !slideRect?.width || !slideRect?.height || !elementRect?.width || state.presenting) {
-      return;
-    }
-    event.preventDefault?.();
-    event.stopPropagation?.();
-    const startWidth = clampTextFieldWidth(style.width || (elementRect.width / slideRect.width) * 100);
-    const startHeight = clampTextFieldHeight(style.height || (elementRect.height / slideRect.height) * 100);
-    const startOffsetX = normalizeTextFieldOffset(style.offsetX);
-    const startOffsetY = normalizeTextFieldOffset(style.offsetY);
-    const startFontSize = Number(normalizeFontSize(style.fontSize || Number.parseFloat(getComputedStyle(textElement).fontSize) || "36"));
-    state.resizeTextField = {
-      axis,
-      field,
-      slideId,
-      slideHeight: slideRect.height,
-      slideWidth: slideRect.width,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      startFontSize,
-      startHeight,
-      startOffsetX,
-      startOffsetY,
-      startWidth,
-      nextLayout: {
-        fontSize: startFontSize,
-        height: startHeight,
-        offsetX: startOffsetX,
-        offsetY: startOffsetY,
-        width: startWidth,
-      },
-      textElement,
-    };
-    state.activeShapeTarget = null;
-    state.activeTextTarget = { field, infoId: String(textElement.dataset.presentationInfoId || "").trim(), slideId, textBoxId: "" };
-    documentRef.body?.classList?.add("is-presentation-text-field-resizing");
-    handle.setPointerCapture?.(event.pointerId);
-    syncTextToolbar();
-  }
-
-  function getResizedTextFieldLayout(resize, event) {
-    const axis = resize.axis || "se";
-    const deltaWidth = ((event.clientX - resize.startClientX) / resize.slideWidth) * 100;
-    const deltaHeight = ((event.clientY - resize.startClientY) / resize.slideHeight) * 100;
-    const rawWidth = resize.startWidth + (axis.includes("e") ? deltaWidth : axis.includes("w") ? -deltaWidth : 0);
-    const rawHeight = resize.startHeight + (axis.includes("s") ? deltaHeight : axis.includes("n") ? -deltaHeight : 0);
-    const width = axis.includes("e") || axis.includes("w") ? clampTextFieldWidth(rawWidth || resize.startWidth) : resize.startWidth;
-    const height = axis.includes("n") || axis.includes("s") ? clampTextFieldHeight(rawHeight || resize.startHeight) : resize.startHeight;
-    const widthScale = width / Math.max(1, resize.startWidth);
-    const heightScale = height / Math.max(1, resize.startHeight);
-    const axisScales = [
-      axis.includes("e") || axis.includes("w") ? widthScale : null,
-      axis.includes("n") || axis.includes("s") ? heightScale : null,
-    ].filter((scaleValue) => Number.isFinite(scaleValue));
-    const scale = Math.max(0.35, Math.min(2.6, axisScales.length > 1 ? Math.min(...axisScales) : axisScales[0] || 1));
-    const isExpanding =
-      (axis.includes("e") && deltaWidth > 0) ||
-      (axis.includes("w") && deltaWidth < 0) ||
-      (axis.includes("s") && deltaHeight > 0) ||
-      (axis.includes("n") && deltaHeight < 0);
-    const fontScale = isExpanding ? Math.max(1, scale) : scale;
-    const fontSize = Number(normalizeFontSize(Math.round(resize.startFontSize * fontScale)));
-    const widthChange = width - resize.startWidth;
-    const heightChange = height - resize.startHeight;
-    return {
-      fontSize,
-      height,
-      offsetX: normalizeTextFieldOffset(resize.startOffsetX + (axis.includes("w") ? -widthChange : 0)),
-      offsetY: normalizeTextFieldOffset(resize.startOffsetY + (axis.includes("n") ? -heightChange : 0)),
-      width,
-    };
-  }
-
-  function updateTextFieldResize(event) {
-    const resize = state.resizeTextField;
-    if (!resize) {
-      return;
-    }
-    event.preventDefault?.();
-    const layout = getResizedTextFieldLayout(resize, event);
-    resize.nextLayout = layout;
-    applyTextFieldLayoutStyle(resize.textElement, layout);
-  }
-
-  function finishTextFieldResize(event) {
-    const resize = state.resizeTextField;
-    if (!resize) {
-      return;
-    }
-    event.preventDefault?.();
-    documentRef.body?.classList?.remove("is-presentation-text-field-resizing");
-    state.resizeTextField = null;
-    updateTextFieldLayout(resize.slideId, resize.field, resize.nextLayout);
-  }
-
-  function applyInfoMediaLayoutStyle(panel, layout = {}) {
-    if (!panel) {
-      return;
-    }
-    panel.style.setProperty("--presentation-info-media-width", `${normalizeInfoMediaSize(layout.mediaWidth, 100)}%`);
-    panel.style.setProperty("--presentation-info-media-height", `${normalizeInfoMediaSize(layout.mediaHeight, 100)}%`);
-    const offsetX = normalizeInfoMediaOffset(layout.mediaOffsetX, 0);
-    const offsetY = normalizeInfoMediaOffset(layout.mediaOffsetY, 0);
-    panel.style.transform = `translate3d(calc(var(--presentation-slide-width, 1px) * ${offsetX / 100}), calc(var(--presentation-slide-height, 1px) * ${offsetY / 100}), 0)`;
-  }
-
-  function beginInfoMediaResize(event, handle) {
-    if (event.button && event.button !== 0) {
-      return;
-    }
-    const slideId = String(handle?.dataset.presentationResizeInfoMedia || "").trim();
-    const axis = getResizeAxis(handle);
-    const panel = handle?.closest?.("[data-presentation-info-media-panel]");
-    const slideElement = panel?.closest?.(".presentation-slide");
-    const slideRect = slideElement?.getBoundingClientRect?.();
-    const panelRect = panel?.getBoundingClientRect?.();
-    const infoSlide = getDeckForDate().infoSlides.find((slide) => slide.id === slideId && slide.mediaKind === "image");
-    if (
-      !slideId ||
-      !panel ||
-      !slideRect?.width ||
-      !slideRect?.height ||
-      !panelRect?.width ||
-      !panelRect?.height ||
-      !infoSlide ||
-      state.presenting
-    ) {
-      return;
-    }
-    event.preventDefault?.();
-    event.stopPropagation?.();
-    const startWidth = normalizeInfoMediaSize(infoSlide.mediaWidth, 100);
-    const startHeight = normalizeInfoMediaSize(infoSlide.mediaHeight, 100);
-    const startOffsetX = normalizeInfoMediaOffset(infoSlide.mediaOffsetX, 0);
-    const startOffsetY = normalizeInfoMediaOffset(infoSlide.mediaOffsetY, 0);
-    state.resizeInfoMedia = {
-      axis,
-      basePanelHeight: panelRect.height / (startHeight / 100),
-      basePanelWidth: panelRect.width / (startWidth / 100),
-      panel,
-      slideHeight: slideRect.height,
-      slideId,
-      slideWidth: slideRect.width,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      startHeight,
-      startOffsetX,
-      startOffsetY,
-      startWidth,
-      nextLayout: {
-        mediaHeight: startHeight,
-        mediaOffsetX: startOffsetX,
-        mediaOffsetY: startOffsetY,
-        mediaWidth: startWidth,
-      },
-    };
-    state.activeShapeTarget = null;
-    state.activeTextTarget = null;
-    panel.classList.add("is-resizing");
-    documentRef.body?.classList?.add("is-presentation-info-media-resizing");
-    handle.setPointerCapture?.(event.pointerId);
-  }
-
-  function getResizedInfoMediaLayout(resize, event) {
-    const axis = resize.axis || "se";
-    const deltaX = event.clientX - resize.startClientX;
-    const deltaY = event.clientY - resize.startClientY;
-    const widthDelta = (deltaX / resize.basePanelWidth) * 100;
-    const heightDelta = (deltaY / resize.basePanelHeight) * 100;
-    const mediaWidth =
-      axis.includes("e") || axis.includes("w")
-        ? normalizeInfoMediaSize(resize.startWidth + (axis.includes("e") ? widthDelta : -widthDelta), resize.startWidth)
-        : resize.startWidth;
-    const mediaHeight =
-      axis.includes("n") || axis.includes("s")
-        ? normalizeInfoMediaSize(resize.startHeight + (axis.includes("s") ? heightDelta : -heightDelta), resize.startHeight)
-        : resize.startHeight;
-    const widthChangePx = resize.basePanelWidth * ((mediaWidth - resize.startWidth) / 100);
-    const heightChangePx = resize.basePanelHeight * ((mediaHeight - resize.startHeight) / 100);
-    const mediaOffsetX = normalizeInfoMediaOffset(
-      resize.startOffsetX +
-        (axis.includes("e") ? widthChangePx / 2 : axis.includes("w") ? -widthChangePx / 2 : 0) /
-          resize.slideWidth *
-          100,
-      resize.startOffsetX
-    );
-    const mediaOffsetY = normalizeInfoMediaOffset(
-      resize.startOffsetY +
-        (axis.includes("s") ? heightChangePx / 2 : axis.includes("n") ? -heightChangePx / 2 : 0) /
-          resize.slideHeight *
-          100,
-      resize.startOffsetY
-    );
-    return { mediaHeight, mediaOffsetX, mediaOffsetY, mediaWidth };
-  }
-
-  function updateInfoMediaResize(event) {
-    const resize = state.resizeInfoMedia;
-    if (!resize) {
-      return;
-    }
-    event.preventDefault?.();
-    resize.nextLayout = getResizedInfoMediaLayout(resize, event);
-    applyInfoMediaLayoutStyle(resize.panel, resize.nextLayout);
-  }
-
-  function finishInfoMediaResize(event) {
-    const resize = state.resizeInfoMedia;
-    if (!resize) {
-      return;
-    }
-    event.preventDefault?.();
-    resize.panel.classList.remove("is-resizing");
-    documentRef.body?.classList?.remove("is-presentation-info-media-resizing");
-    state.resizeInfoMedia = null;
-    updateInfoMediaLayout(resize.slideId, resize.nextLayout);
-  }
-
-  function beginTextBoxDrag(event, handle) {
-    if (event.button && event.button !== 0) {
-      return;
-    }
-    const slideId = String(handle?.dataset.presentationSlideId || "").trim();
-    const boxId = String(handle?.dataset.presentationDragTextBox || "").trim();
-    const shell = handle?.closest?.("[data-presentation-text-box-shell]");
-    const slideElement = shell?.closest?.(".presentation-slide");
-    const slideRect = slideElement?.getBoundingClientRect?.();
-    const box = getDeckForDate().textBoxes?.[slideId]?.find((item) => item.id === boxId);
-    if (!slideId || !boxId || !shell || !slideRect?.width || !slideRect?.height || !box || state.presenting) {
-      return;
-    }
-    event.preventDefault?.();
-    textEditing.leave();
-    shell.focus?.({ preventScroll: true });
-    const position = box.kind === "image" ? imageBounds(box) : clampTextBoxPosition(box.x, box.y, box.width, box.height);
-    state.dragTextBox = {
-      kind: box.kind,
-      boxId,
-      shell,
-      slideId,
-      slideHeight: slideRect.height,
-      slideWidth: slideRect.width,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      startX: position.x,
-      startY: position.y,
-      nextX: position.x,
-      nextY: position.y,
-      width: box.width,
-      height: box.height,
-    };
-    state.activeTextTarget = { field: getTextBoxField(boxId), infoId: "", slideId, textBoxId: boxId };
-    shell.classList.add("is-dragging");
-    documentRef.body?.classList?.add("is-presentation-text-box-dragging");
-    handle.setPointerCapture?.(event.pointerId);
-    syncTextToolbar();
-  }
-
-  function updateTextBoxDrag(event) {
-    const drag = state.dragTextBox;
-    if (!drag) {
-      return;
-    }
-    event.preventDefault?.();
-    const positionForDrag = drag.kind === "image" ? (x, y, width, height) => imageBounds({ x, y, width, height }) : clampTextBoxPosition;
-    const nextPosition = positionForDrag(
-      drag.startX + ((event.clientX - drag.startClientX) / drag.slideWidth) * 100,
-      drag.startY + ((event.clientY - drag.startClientY) / drag.slideHeight) * 100,
-      drag.width,
-      drag.height
-    );
-    drag.nextX = nextPosition.x;
-    drag.nextY = nextPosition.y;
-    drag.shell.style.left = `${nextPosition.x}%`;
-    drag.shell.style.top = `${nextPosition.y}%`;
-  }
-
-  function finishTextBoxDrag(event) {
-    const drag = state.dragTextBox;
-    if (!drag) {
-      return;
-    }
-    event.preventDefault?.();
-    drag.shell.classList.remove("is-dragging");
-    documentRef.body?.classList?.remove("is-presentation-text-box-dragging");
-    state.dragTextBox = null;
-    updateTextBoxPosition(drag.slideId, drag.boxId, drag.nextX, drag.nextY);
-  }
-
-  function beginTextBoxResize(event, handle) {
-    if (event.button && event.button !== 0) {
-      return;
-    }
-    const slideId = String(handle?.dataset.presentationSlideId || "").trim();
-    const boxId = String(handle?.dataset.presentationResizeTextBox || "").trim();
-    const axis = getResizeAxis(handle);
-    const shell = handle?.closest?.("[data-presentation-text-box-shell]");
-    const slideElement = shell?.closest?.(".presentation-slide");
-    const slideRect = slideElement?.getBoundingClientRect?.();
-    const box = getDeckForDate().textBoxes?.[slideId]?.find((item) => item.id === boxId);
-    if (!slideId || !boxId || !shell || !slideRect?.width || !slideRect?.height || !box || state.presenting) {
-      return;
-    }
-    event.preventDefault?.();
-    event.stopPropagation?.();
-    const isImage = box.kind === "image" && Boolean(shell.querySelector("img"));
-    const rect = shell.getBoundingClientRect();
-    const startWidth = isImage ? rect.width / slideRect.width * 100 : clampTextBoxWidth(box.width);
-    const startHeight = isImage ? rect.height / slideRect.height * 100 : clampTextBoxHeight(box.height);
-    const startPosition = isImage ? imageBounds({ ...box, width: startWidth, height: startHeight }) : clampTextBoxPosition(box.x, box.y, startWidth, startHeight);
-    const startFontSize = Number(normalizeFontSize(getDeckForDate().textFieldStyles?.[slideId]?.[getTextBoxField(boxId)]?.fontSize || box.fontSize || "36"));
-    state.resizeTextBox = {
-      isImage,
-      isLineup: box.kind === "lineup",
-      boxId,
-      shell,
-      slideId,
-      slideHeight: slideRect.height,
-      slideWidth: slideRect.width,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      startFontSize,
-      startHeight,
-      startWidth,
-      startX: startPosition.x,
-      startY: startPosition.y,
-      axis,
-      nextBounds: {
-        x: startPosition.x,
-        y: startPosition.y,
-        width: startWidth,
-        height: startHeight,
-      },
-      nextFontSize: startFontSize,
-      nextHeight: startHeight,
-      nextWidth: startWidth,
-    };
-    state.activeShapeTarget = null;
-    state.activeTextTarget = { field: getTextBoxField(boxId), infoId: "", slideId, textBoxId: boxId };
-    shell.classList.add("is-resizing");
-    documentRef.body?.classList?.add("is-presentation-text-box-resizing");
-    handle.setPointerCapture?.(event.pointerId);
-    syncTextToolbar();
-  }
-
-  function getResizedTextBoxBounds(resize, event) {
-    if (resize.isLineup) return resizeLineupBoardBounds(resize, event);
-    if (resize.isImage) return resizeImageBounds(resize, event);
-    const axis = resize.axis || "se";
-    const deltaWidth = ((event.clientX - resize.startClientX) / resize.slideWidth) * 100;
-    const deltaHeight = ((event.clientY - resize.startClientY) / resize.slideHeight) * 100;
-    const rawWidth = resize.startWidth + (axis.includes("e") ? deltaWidth : axis.includes("w") ? -deltaWidth : 0);
-    const rawHeight = resize.startHeight + (axis.includes("s") ? deltaHeight : axis.includes("n") ? -deltaHeight : 0);
-    const maxWidth = axis.includes("w")
-      ? Math.max(14, resize.startX + resize.startWidth - 2)
-      : Math.max(14, 96 - resize.startX);
-    const maxHeight = axis.includes("n")
-      ? Math.max(5, resize.startY + resize.startHeight - 2)
-      : Math.max(5, 96 - resize.startY);
-    const nextWidth = axis.includes("e") || axis.includes("w")
-      ? clampTextBoxWidth(Math.min(maxWidth, rawWidth || resize.startWidth))
-      : resize.startWidth;
-    const nextHeight = axis.includes("n") || axis.includes("s")
-      ? clampTextBoxHeight(Math.min(maxHeight, rawHeight || resize.startHeight))
-      : resize.startHeight;
-    const widthScale = nextWidth / Math.max(1, resize.startWidth);
-    const heightScale = nextHeight / Math.max(1, resize.startHeight);
-    const axisScales = [
-      axis.includes("e") || axis.includes("w") ? widthScale : null,
-      axis.includes("n") || axis.includes("s") ? heightScale : null,
-    ].filter((scaleValue) => Number.isFinite(scaleValue));
-    const scale = Math.max(0.35, Math.min(2.8, axisScales.length > 1 ? Math.min(...axisScales) : axisScales[0] || 1));
-    const nextFontSize = Number(normalizeFontSize(Math.round(resize.startFontSize * scale)));
-    const widthChange = nextWidth - resize.startWidth;
-    const heightChange = nextHeight - resize.startHeight;
-    const nextX = axis.includes("w") ? resize.startX - widthChange : resize.startX;
-    const nextY = axis.includes("n") ? resize.startY - heightChange : resize.startY;
-    const position = clampTextBoxPosition(nextX, nextY, nextWidth, nextHeight);
-    return {
-      x: position.x,
-      y: position.y,
-      width: nextWidth,
-      height: nextHeight,
-      fontSize: nextFontSize,
-    };
-  }
-
-  function updateTextBoxResize(event) {
-    const resize = state.resizeTextBox;
-    if (!resize) {
-      return;
-    }
-    event.preventDefault?.();
-    const bounds = getResizedTextBoxBounds(resize, event);
-    resize.nextBounds = bounds;
-    resize.nextWidth = bounds.width;
-    resize.nextHeight = bounds.height;
-    resize.nextFontSize = bounds.fontSize;
-    resize.shell.style.left = `${bounds.x}%`;
-    resize.shell.style.top = `${bounds.y}%`;
-    resize.shell.style.width = `${bounds.width}%`;
-    resize.shell.style.height = `${bounds.height}%`;
-    const textElement = resize.shell.querySelector(".presentation-free-text-box");
-    if (textElement) {
-      textElement.style.height = "100%";
-      textElement.style.fontSize = `${Number((bounds.fontSize / 16).toFixed(3))}rem`;
-    }
-  }
-
-  function finishTextBoxResize(event) {
-    const resize = state.resizeTextBox;
-    if (!resize) {
-      return;
-    }
-    event.preventDefault?.();
-    resize.shell.classList.remove("is-resizing");
-    documentRef.body?.classList?.remove("is-presentation-text-box-resizing");
-    state.resizeTextBox = null;
-    updateTextBoxBounds(resize.slideId, resize.boxId, resize.nextBounds, resize.nextFontSize);
-  }
-
-  function beginShapeDraw(event, slideElement) {
-    const safeType = normalizeShapeType(state.shapeDrawTool);
-    const currentSlide = buildModel().slides[state.slideIndex];
-    const slideRect = slideElement?.getBoundingClientRect?.();
-    if (!currentSlide?.id || !slideRect?.width || !slideRect?.height || state.presenting) {
-      return;
-    }
-    event.preventDefault?.();
-    event.stopPropagation?.();
-    const previewElement = documentRef.createElement("div");
-    previewElement.className = `presentation-slide-shape is-${safeType}${hasVectorShape(safeType) ? " is-vector" : ""} is-drawing-preview`;
-    if (hasVectorShape(safeType)) previewElement.innerHTML = renderAssetSvg(safeType);
-    previewElement.setAttribute("aria-hidden", "true");
-    previewElement.style.setProperty("--presentation-shape-fill", "#38bdf8");
-    previewElement.style.setProperty("--presentation-shape-stroke", "#f8fafc");
-    slideElement.appendChild(previewElement);
-    state.drawShape = {
-      previewElement,
-      slideId: currentSlide.id,
-      slideRect,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      startPoint: getSlidePoint(event, slideRect),
-      type: safeType,
-      nextBounds: null,
-    };
-    documentRef.body?.classList?.add("is-presentation-shape-drawing");
-    slideElement.setPointerCapture?.(event.pointerId);
-    updateShapeDraw(event);
-  }
-
-  function updateShapeDraw(event) {
-    const draw = state.drawShape;
-    if (!draw) {
-      return;
-    }
-    event.preventDefault?.();
-    const bounds = getDrawnShapeBounds(draw, event);
-    draw.nextBounds = bounds;
-    applyShapeBounds(draw.previewElement, bounds);
-  }
-
-  function finishShapeDraw(event) {
-    const draw = state.drawShape;
-    if (!draw) {
-      return;
-    }
-    event.preventDefault?.();
-    const shouldCancel = event.type === "pointercancel";
-    const bounds = draw.nextBounds || getDrawnShapeBounds(draw, event);
-    draw.previewElement?.remove?.();
-    state.drawShape = null;
-    state.shapeDrawTool = null;
-    documentRef.body?.classList?.remove("is-presentation-shape-drawing");
-    if (!shouldCancel) {
-      addShape(draw.type, bounds);
-    } else {
-      render();
-    }
-  }
-
-  function beginShapeDrag(event, shapeElement) {
-    if (event.button && event.button !== 0) {
-      return;
-    }
-    const slideId = String(shapeElement?.dataset.presentationSlideId || "").trim();
-    const shapeId = String(shapeElement?.dataset.presentationShapeId || "").trim();
-    const slideElement = shapeElement?.closest?.(".presentation-slide");
-    const slideRect = slideElement?.getBoundingClientRect?.();
-    const shape = getDeckForDate().shapes?.[slideId]?.find((item) => item.id === shapeId);
-    if (!slideId || !shapeId || !slideRect?.width || !slideRect?.height || !shape || state.presenting) {
-      return;
-    }
-    event.preventDefault?.();
-    textEditing.leave();
-    documentRef.activeElement?.blur?.();
-    const position = clampShapePosition(shape.x, shape.y, shape.width, shape.height);
-    state.dragShape = {
-      shapeElement,
-      shapeId,
-      slideId,
-      slideHeight: slideRect.height,
-      slideWidth: slideRect.width,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      startX: position.x,
-      startY: position.y,
-      nextX: position.x,
-      nextY: position.y,
-      width: shape.width,
-      height: shape.height,
-    };
-    state.activeTextTarget = null;
-    state.activeShapeTarget = { shapeId, slideId };
-    shapeElement.classList.add("is-dragging");
-    documentRef.body?.classList?.add("is-presentation-shape-dragging");
-    shapeElement.setPointerCapture?.(event.pointerId);
-    syncTextToolbar();
-  }
-
-  function updateShapeDrag(event) {
-    const drag = state.dragShape;
-    if (!drag) {
-      return;
-    }
-    event.preventDefault?.();
-    const nextPosition = clampShapePosition(
-      drag.startX + ((event.clientX - drag.startClientX) / drag.slideWidth) * 100,
-      drag.startY + ((event.clientY - drag.startClientY) / drag.slideHeight) * 100,
-      drag.width,
-      drag.height
-    );
-    drag.nextX = nextPosition.x;
-    drag.nextY = nextPosition.y;
-    drag.shapeElement.style.left = `${nextPosition.x}%`;
-    drag.shapeElement.style.top = `${nextPosition.y}%`;
-  }
-
-  function finishShapeDrag(event) {
-    const drag = state.dragShape;
-    if (!drag) {
-      return;
-    }
-    event.preventDefault?.();
-    drag.shapeElement.classList.remove("is-dragging");
-    documentRef.body?.classList?.remove("is-presentation-shape-dragging");
-    state.dragShape = null;
-    updateShapePosition(drag.slideId, drag.shapeId, drag.nextX, drag.nextY);
-  }
-
-  function beginShapeResize(event, handle) {
-    if (event.button && event.button !== 0) {
-      return;
-    }
-    const slideId = String(handle?.dataset.presentationSlideId || "").trim();
-    const shapeId = String(handle?.dataset.presentationResizeShape || "").trim();
-    const axis = getResizeAxis(handle);
-    const shapeElement = handle?.closest?.("[data-presentation-shape]");
-    const slideElement = shapeElement?.closest?.(".presentation-slide");
-    const slideRect = slideElement?.getBoundingClientRect?.();
-    const shape = getDeckForDate().shapes?.[slideId]?.find((item) => item.id === shapeId);
-    if (!slideId || !shapeId || !shapeElement || !slideRect?.width || !slideRect?.height || !shape || state.presenting) {
-      return;
-    }
-    event.preventDefault?.();
-    event.stopPropagation?.();
-    const size = normalizeShapeSize(shape.type, shape.width, shape.height);
-    const position = clampShapePosition(shape.x, shape.y, size.width, size.height);
-    state.resizeShape = {
-      shapeElement,
-      shapeId,
-      slideId,
-      slideHeight: slideRect.height,
-      slideWidth: slideRect.width,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      startHeight: size.height,
-      startWidth: size.width,
-      startX: position.x,
-      startY: position.y,
-      axis,
-      type: shape.type,
-      nextBounds: {
-        ...position,
-        ...size,
-      },
-    };
-    state.activeTextTarget = null;
-    state.activeShapeTarget = { shapeId, slideId };
-    shapeElement.classList.add("is-resizing");
-    documentRef.body?.classList?.add("is-presentation-shape-resizing");
-    handle.setPointerCapture?.(event.pointerId);
-    syncTextToolbar();
-  }
-
-  function getResizedShapeBounds(resize, event) {
-    const axis = resize.axis || "se";
-    const deltaWidth = ((event.clientX - resize.startClientX) / resize.slideWidth) * 100;
-    const deltaHeight = ((event.clientY - resize.startClientY) / resize.slideHeight) * 100;
-    const rawWidth = resize.startWidth + (axis.includes("e") ? deltaWidth : axis.includes("w") ? -deltaWidth : 0);
-    const rawHeight = resize.startHeight + (axis.includes("s") ? deltaHeight : axis.includes("n") ? -deltaHeight : 0);
-    const maxWidth = axis.includes("w")
-      ? Math.max(1, resize.startX + resize.startWidth - 1)
-      : Math.max(1, 98 - resize.startX);
-    const maxHeight = axis.includes("n")
-      ? Math.max(1, resize.startY + resize.startHeight - 2)
-      : Math.max(1, 96 - resize.startY);
-    const size = normalizeShapeSize(
-      resize.type,
-      Math.min(maxWidth, rawWidth || resize.startWidth),
-      Math.min(maxHeight, rawHeight || resize.startHeight)
-    );
-    const nextX = axis.includes("w") ? resize.startX + resize.startWidth - size.width : resize.startX;
-    const nextY = axis.includes("n") ? resize.startY + resize.startHeight - size.height : resize.startY;
-    const position = clampShapePosition(nextX, nextY, size.width, size.height);
-    return {
-      x: position.x,
-      y: position.y,
-      ...size,
-    };
-  }
-
-  function updateShapeResize(event) {
-    const resize = state.resizeShape;
-    if (!resize) {
-      return;
-    }
-    event.preventDefault?.();
-    const bounds = getResizedShapeBounds(resize, event);
-    resize.nextBounds = bounds;
-    applyShapeBounds(resize.shapeElement, bounds);
-  }
-
-  function finishShapeResize(event) {
-    const resize = state.resizeShape;
-    if (!resize) {
-      return;
-    }
-    event.preventDefault?.();
-    resize.shapeElement.classList.remove("is-resizing");
-    documentRef.body?.classList?.remove("is-presentation-shape-resizing");
-    state.resizeShape = null;
-    updateShapeBounds(resize.slideId, resize.shapeId, resize.nextBounds);
-  }
-
   function closeContextMenu(options = {}) {
     if (!state.contextMenu) {
       return;
@@ -5292,41 +4121,41 @@ export function createPresentationModeController(dependencies = {}) {
     if (objectTools.down(event)) return;
     const infoMediaResizeHandle = event.target.closest("[data-presentation-resize-info-media]");
     if (infoMediaResizeHandle) {
-      beginInfoMediaResize(event, infoMediaResizeHandle);
+      boxGestures.beginInfoMediaResize(event, infoMediaResizeHandle);
       return;
     }
-    const pointerTextFieldHandle = getTextFieldPointerHandle(event);
+    const pointerTextFieldHandle = fieldGestures.getTextFieldPointerHandle(event);
     if (pointerTextFieldHandle?.type === "resize") {
-      beginTextFieldResize(event, pointerTextFieldHandle);
+      fieldGestures.beginTextFieldResize(event, pointerTextFieldHandle);
       return;
     }
     if (pointerTextFieldHandle?.type === "drag") {
-      beginTextFieldDrag(event, pointerTextFieldHandle);
+      fieldGestures.beginTextFieldDrag(event, pointerTextFieldHandle);
       return;
     }
     const resizeHandle = event.target.closest("[data-presentation-resize-text-box]");
     if (resizeHandle) {
-      beginTextBoxResize(event, resizeHandle);
+      boxGestures.beginTextBoxResize(event, resizeHandle);
       return;
     }
     const textFieldResizeHandle = event.target.closest("[data-presentation-resize-text-field]");
     if (textFieldResizeHandle) {
-      beginTextFieldResize(event, textFieldResizeHandle);
+      fieldGestures.beginTextFieldResize(event, textFieldResizeHandle);
       return;
     }
     const shapeResizeHandle = event.target.closest("[data-presentation-resize-shape]");
     if (shapeResizeHandle) {
-      beginShapeResize(event, shapeResizeHandle);
+      shapeGestures.beginShapeResize(event, shapeResizeHandle);
       return;
     }
     const dragHandle = event.target.closest("[data-presentation-drag-text-box]");
     if (dragHandle && !event.target.closest("[data-lineup-color], [data-lineup-formation], video, button")) {
-      beginTextBoxDrag(event, dragHandle);
+      boxGestures.beginTextBoxDrag(event, dragHandle);
       return;
     }
     const textFieldDragHandle = event.target.closest("[data-presentation-drag-text-field]");
     if (textFieldDragHandle) {
-      beginTextFieldDrag(event, textFieldDragHandle);
+      fieldGestures.beginTextFieldDrag(event, textFieldDragHandle);
       return;
     }
     const slideElement = event.target.closest(".presentation-slide");
@@ -5335,12 +4164,12 @@ export function createPresentationModeController(dependencies = {}) {
       slideElement &&
       !event.target.closest("[data-presentation-text-toolbar], [data-presentation-shape], [data-presentation-text-box-shell]")
     ) {
-      beginShapeDraw(event, slideElement);
+      shapeGestures.beginShapeDraw(event, slideElement);
       return;
     }
     const shapeElement = event.target.closest("[data-presentation-shape]");
     if (shapeElement) {
-      beginShapeDrag(event, shapeElement);
+      shapeGestures.beginShapeDrag(event, shapeElement);
       return;
     }
     if (event.target.closest("[data-presentation-text-field], [data-presentation-text-box-shell], .presentation-info-media-panel.is-image")) {
@@ -5470,6 +4299,17 @@ export function createPresentationModeController(dependencies = {}) {
       else updateTextOverride(context.slideId, context.field, value, context);
       syncHistoryControls();
     },
+  });
+
+  const gestureContext = { documentRef, state, getDeckForDate, syncTextToolbar };
+  const fieldGestures = createTextFieldGestures({
+    ...gestureContext, applyTextFieldLayoutStyle, updateTextFieldLayout, getActiveTextElement,
+  });
+  const boxGestures = createBoxGestures({
+    ...gestureContext, textEditing, getTextBoxField, updateInfoMediaLayout, updateTextBoxPosition, updateTextBoxBounds,
+  });
+  const shapeGestures = createShapeGestures({
+    ...gestureContext, textEditing, buildModel, render, addShape, updateShapePosition, updateShapeBounds,
   });
 
   function recordPresentationTextDraft(element) {
@@ -5690,7 +4530,8 @@ export function createPresentationModeController(dependencies = {}) {
         return;
       }
       if (state.drawShape) {
-        finishShapeDraw({ ...event, type: "pointercancel" });
+        event.preventDefault();
+        shapeGestures.cancelShapeDraw();
         return;
       }
       if (state.shapeDrawTool) {
@@ -5892,30 +4733,15 @@ export function createPresentationModeController(dependencies = {}) {
     documentRef.addEventListener("pointermove", event => objectTools.move(event), true);
     documentRef.addEventListener("pointerup", event => objectTools.up(event), true);
     documentRef.addEventListener("pointercancel", event => objectTools.up(event), true);
-    documentRef.addEventListener("pointermove", updateTextFieldDrag, true);
-    documentRef.addEventListener("pointermove", updateTextFieldResize, true);
-    documentRef.addEventListener("pointermove", updateInfoMediaResize, true);
-    documentRef.addEventListener("pointermove", updateTextBoxDrag, true);
-    documentRef.addEventListener("pointermove", updateTextBoxResize, true);
-    documentRef.addEventListener("pointermove", updateShapeDraw, true);
-    documentRef.addEventListener("pointermove", updateShapeDrag, true);
-    documentRef.addEventListener("pointermove", updateShapeResize, true);
-    documentRef.addEventListener("pointerup", finishTextFieldDrag, true);
-    documentRef.addEventListener("pointerup", finishTextFieldResize, true);
-    documentRef.addEventListener("pointerup", finishInfoMediaResize, true);
-    documentRef.addEventListener("pointerup", finishTextBoxDrag, true);
-    documentRef.addEventListener("pointerup", finishTextBoxResize, true);
-    documentRef.addEventListener("pointerup", finishShapeDraw, true);
-    documentRef.addEventListener("pointerup", finishShapeDrag, true);
-    documentRef.addEventListener("pointerup", finishShapeResize, true);
-    documentRef.addEventListener("pointercancel", finishTextFieldDrag, true);
-    documentRef.addEventListener("pointercancel", finishTextFieldResize, true);
-    documentRef.addEventListener("pointercancel", finishInfoMediaResize, true);
-    documentRef.addEventListener("pointercancel", finishTextBoxDrag, true);
-    documentRef.addEventListener("pointercancel", finishTextBoxResize, true);
-    documentRef.addEventListener("pointercancel", finishShapeDraw, true);
-    documentRef.addEventListener("pointercancel", finishShapeDrag, true);
-    documentRef.addEventListener("pointercancel", finishShapeResize, true);
+    for (const [move, finish] of [
+      ...fieldGestures.gestures,
+      ...boxGestures.gestures,
+      ...shapeGestures.gestures,
+    ]) {
+      documentRef.addEventListener("pointermove", move, true);
+      documentRef.addEventListener("pointerup", finish, true);
+      documentRef.addEventListener("pointercancel", finish, true);
+    }
     documentRef.addEventListener("click", handleClick);
     documentRef.addEventListener("contextmenu", openContextMenu);
     documentRef.addEventListener("focus", handleFocusin, true);

@@ -27,6 +27,27 @@ const name = page => page.getByRole('textbox', { name: 'Slide name', exact: true
 const create = page => page.getByRole('button', { name: 'Add slide', exact: false });
 const slides = page => page.evaluate(() => window.controller.getDeckForDate().infoSlides);
 
+test('Escape cancels a shape in progress before pointer release without saving it', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await open(page);
+  const saved = await page.evaluate(() => window.controller.getDeckForDate());
+  await page.locator('[data-presentation-shape-menu] summary').click();
+  await page.locator('[data-presentation-add-shape="circle"]').click();
+  const slide = page.locator('.presentation-slide').first();
+  await slide.hover({ position: { x: 70, y: 70 } });
+  await page.mouse.down();
+  const preview = slide.locator('.is-drawing-preview');
+  await expect(preview).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(preview).toHaveCount(0);
+  await page.mouse.up();
+  await expect(slide).toBeVisible();
+  await expect(slide.locator('[data-presentation-shape]')).toHaveCount(0);
+  expect(await page.evaluate(() => window.controller.getDeckForDate())).toEqual(saved);
+  expect(errors).toEqual([]);
+});
+
 test('New Slide works without browser prompts for every available layout and survives reopening and reload', async ({ page }) => {
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   await open(page);

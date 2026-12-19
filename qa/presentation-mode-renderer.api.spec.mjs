@@ -212,6 +212,20 @@ test("Team Meeting pins a read-only birthday slide after cover without persistin
   expect(writes).toHaveLength(0);
 });
 
+test("Presentation skips missing player records and unresolved guests without losing valid players", () => {
+  const { documentRef } = createDocumentHarness();
+  const controller = createPresentationModeController({
+    documentRef, win: {}, renderer: createPresentationModeRenderer(),
+    getSessionForDate: () => ({ blocks: [{ id: "warmup" }] }),
+    getAvailabilityItems: () => [null, { player: { id: "p1", name: "Ada" }, record: {}, participation: 100 }],
+    getCustomPeople: () => [{ id: "unresolved" }],
+  });
+  controller.open("2026-06-02");
+  const block = controller.buildModel().slides.find(slide => slide.type === "block");
+  expect(block.playerSummary.plannedPlayers.map(item => item.player.id)).toEqual(["p1"]);
+  expect(block.playerSummary.nonParticipants).toEqual([]);
+});
+
 test("Presentation Mode builds cover, info, overview and block slides from existing session data", () => {
   const storage = new Map();
   const exerciseVisualCalls = [];

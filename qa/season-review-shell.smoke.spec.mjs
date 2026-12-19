@@ -241,19 +241,26 @@ test("A private bookmark can open the exact linked IDP card on a fresh mobile se
   await root.getByRole("button", { name: "Reflections", exact: true }).click();
   await expect(root).toContainText(privateText);
   expect(await root.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-  // Reproduce a fast profile response while an imported layout is still loading.
+  // Hold the focus layouts and the nested ratings import until the data has rendered.
   const styles = Promise.withResolvers();
-  await page.route("**/idp-position-ratings.css", async route => {
-    await styles.promise;
-    await route.continue();
-  });
+  const pending = new Set(["idp-focus-overview.css", "idp-staff-profile.css", "idp-position-ratings.css"]);
+  for (const file of pending) {
+    await page.route("**/" + file, async route => {
+      pending.delete(file);
+      await styles.promise;
+      await route.continue();
+    });
+  }
+  const card = page.locator(focusSelector);
   try {
     await root.getByRole("button", { name: "Open IDP focus" }).click();
-    await expect(page.locator(focusSelector)).toHaveAttribute("aria-expanded", "true");
+    await expect(card).toHaveAttribute("aria-expanded", "true");
+    await expect.poll(() => [...pending]).toEqual([]);
   } finally { styles.resolve(); }
-  await expect(page.locator(focusSelector)).toBeFocused();
-  await expect(page.locator(focusSelector)).toBeInViewport();
+  await expect(card).toBeFocused();
+  await expect(card).toBeInViewport({ ratio: .95 });
   expect(calls.resolve).toHaveLength(1);
+  expect(calls.idpWrites).toEqual([]);
   await expect(root).toBeEmpty();
 });
 

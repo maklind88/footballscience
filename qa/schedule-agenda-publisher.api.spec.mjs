@@ -38,6 +38,7 @@ const settings = (...sources) => agendaConfig({ VERCEL_ENV: "production", SCHEDU
 function script(events) {
   const state = new Map();
   const posts = [];
+  const reads = [];
   const store = {
     setProperty: (key, value) => state.set(key, value), getProperty: key => state.get(key),
     deleteProperty: key => state.delete(key),
@@ -53,6 +54,7 @@ function script(events) {
       newBlob: () => ({ getDataAsString: () => JSON.stringify({ aud: source.clientId, sub: "owner" }) }),
     },
     Calendar: { Events: { list(id, options) {
+      reads.push(options.fields);
       expect(id).toBe(calendarId);
       expect(options.singleEvents).toBe(true);
       expect(options.fields).not.toMatch(/location|description|hangoutLink/);
@@ -73,8 +75,72 @@ function script(events) {
     } },
   };
   vm.runInNewContext(readFileSync(new URL("../scripts/schedule-agenda-google/Code.gs", import.meta.url), "utf8"), globals);
-  return { apps: globals, posts, state };
+  return { apps: globals, posts, state, reads };
 }
+
+test("Calendar-wide sharing requires an active owner opt-in, follows edits and never sends guest data", () => {
+  const events = [event, { ...event, id: "second", summary: "Lift @ Gym", visibility: "private",
+    attendees: [{ email: "sensitive" }], organizer: { self: false } },
+    { ...event, id: "third", summary: "All day", start: { date: "2027-01-04" }, end: { date: "2027-01-05" } }];
+  const { apps, posts, state, reads } = script(events);
+  expect(() => apps.shareAllBookings_()).toThrow(/Not connected/);
+  apps.connect_();
+  expect(posts.at(-1).entries).toEqual([]);
+  apps.shareAllBookings_();
+  expect(reads.at(-1)).not.toMatch(/attendees|organizer|description|location/);
+  expect(posts.at(-1).entries).toEqual([entry, { ...entry, title: "Lift at Gym" },
+    { ...entry, title: "All day", start: "2027-01-04", end: "2027-01-05" }]);
+  expect(JSON.stringify(posts)).not.toMatch(/sensitive|event1|guest/);
+  const review = apps.reviewDay(date);
+  expect(review.automatic).toBe(true);
+  expect(() => apps.setSharing(date, review.rows[0].fingerprint, "TEAM")).toThrow(/sharing is enabled/);
+  events[0] = { ...event, status: "cancelled" };
+  events[1].summary = "Revised";
+  events[1].start = { dateTime: date + "T13:00:00Z" };
+  events.pop();
+  events.push({ ...event, id: "fourth", summary: "New booking" });
+  apps.refresh_();
+  expect(posts.at(-1).entries).toEqual([{ ...entry, title: "Revised", start: date + "T13:00:00.000Z" },
+    { ...entry, title: "New booking" }]);
+  expect(JSON.stringify([...state])).not.toMatch(/Briefing|Revised|sensitive/);
+  apps.resumeApprovals_();
+  expect(posts.at(-1).entries).toEqual([]);
+  expect(apps.reviewDay(date).automatic).toBe(false);
+});
+
+test("Automatic sharing does not carry over to another pairing, a failed activation or a reconnect", () => {
+  const { apps, posts, state } = script([event]);
+  apps.connect_();
+  const send = apps.UrlFetchApp.fetch;
+  apps.UrlFetchApp.fetch = () => ({ getResponseCode: () => 403 });
+  expect(() => apps.shareAllBookings_()).toThrow(/not confirmed/);
+  expect(apps.reviewDay(date).automatic).toBe(false);
+  apps.UrlFetchApp.fetch = send;
+  apps.shareAllBookings_();
+  const active = state.get("active");
+  state.set("active", "another-pair");
+  expect(apps.reviewDay(date).automatic).toBe(false);
+  expect(() => apps.refresh_()).toThrow(/Not connected/);
+  state.set("active", active);
+  apps.disconnect_();
+  expect(posts.at(-1).entries).toEqual([]);
+  apps.connect_();
+  expect(apps.reviewDay(date).automatic).toBe(false);
+  expect(posts.at(-1).entries).toEqual([]);
+});
+
+test("Automatic sharing keeps unsafe titles neutral and never publishes a partial calendar", () => {
+  const events = Array.from({ length: 100 }, (_, i) => ({ ...event, id: "entry" + i,
+    summary: ["https://private.example", "person@example.com", "meet.google.com/secret", "", "Draft"][i] ?? "Meeting" }));
+  const { apps, posts } = script(events);
+  apps.connect_();
+  apps.shareAllBookings_();
+  expect(posts.at(-1).entries).toHaveLength(100);
+  expect(posts.at(-1).entries.slice(0, 4).every(row => row.title === "Calendar event")).toBe(true);
+  events.push(event);
+  expect(() => apps.refresh_()).toThrow(/limit/);
+  expect(posts).toHaveLength(2);
+});
 
 test("Private Google owner approves an instance, time follows, content changes require fresh consent", () => {
   const events = [{ ...event, recurringEventId: "series", originalStartTime: event.start },

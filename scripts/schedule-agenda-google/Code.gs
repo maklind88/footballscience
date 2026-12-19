@@ -2,6 +2,7 @@
 // are reachable from the browser. Never deploy for other users.
 const destination_ = "https://footballscience.xyz/api/schedule-agenda-publish";
 const fields_ = "nextPageToken,accessRole,timeZone,items(id,created,recurringEventId,originalStartTime,recurrence,status,visibility,privateCopy,eventType,organizer(self,email),attendeesOmitted,attendees(responseStatus),summary,start,end)";
+const calendarFields_ = "nextPageToken,accessRole,timeZone,items(id,created,recurringEventId,originalStartTime,recurrence,status,summary,start,end)";
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile("Review").setTitle("Schedule | Day programme");
@@ -23,7 +24,9 @@ function setup_() {
   if (!claims.aud || !claims.sub) throw new Error("Missing Google identity.");
   const pairing = { clientId: claims.aud, publisherHash: digest_(claims.sub), calendarHash: digest_(calendarId), timeZone };
   const key = digest_(JSON.stringify(pairing));
-  return { calendarId, timeZone, token, pairing, key, store: PropertiesService.getUserProperties() };
+  const store = PropertiesService.getUserProperties();
+  const automatic = store.getProperty("active") === key && store.getProperty("shareAll") === key;
+  return { calendarId, timeZone, token, pairing, key, store, automatic };
 }
 
 function shift_(date, days) {
@@ -35,12 +38,19 @@ function today_(config) {
   return Utilities.formatDate(new Date(), config.timeZone, "yyyy-MM-dd");
 }
 
+function calendarTitle_(summary) {
+  const title = String(summary || "").replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().replace(/\s+@(?=\s)/g, " at");
+  if (!title || /[<>@]|:\/\/|www\.|\b(?:mailto|tel):|\b[\w-]+\.[a-z]{2,}\b/iu.test(title)) return "Calendar event";
+  return title.length > 180 ? title.slice(0, 177).replace(/[\uD800-\uDBFF]$/, "") + "..." : title;
+}
+
 function candidate_(event, config) {
-  if (!event || !event.id || !event.created || event.status !== "confirmed" || event.eventType !== "default"
-    || event.privateCopy || event.recurrence || ![undefined, "default", "public"].includes(event.visibility)
+  if (!event || !event.id || !event.created || event.status !== "confirmed" || event.recurrence) return null;
+  if (!config.automatic && (event.eventType !== "default" || event.privateCopy
+    || ![undefined, "default", "public"].includes(event.visibility)
     || !event.organizer || event.organizer.self !== true || event.organizer.email !== config.calendarId
-    || event.attendeesOmitted || (event.attendees && event.attendees.length !== 0)) return null;
-  const title = typeof event.summary === "string" && event.summary.trim();
+    || event.attendeesOmitted || (event.attendees && event.attendees.length !== 0))) return null;
+  const title = config.automatic ? calendarTitle_(event.summary) : typeof event.summary === "string" && event.summary.trim();
   if (!title || title.length > 180 || /[\p{Cc}\p{Cf}<>@]|:\/\/|www\./iu.test(title)) return null;
   function stamp(time) {
     if (!time) return "";
@@ -62,7 +72,8 @@ function candidate_(event, config) {
 function candidates_(config, from, until) {
   const midnight = day => Utilities.parseDate(day, config.timeZone, "yyyy-MM-dd").toISOString();
   const options = { timeMin: midnight(from), timeMax: midnight(until), singleEvents: true,
-    showDeleted: false, orderBy: "startTime", timeZone: config.timeZone, fields: fields_, maxResults: 250 };
+    showDeleted: false, orderBy: "startTime", timeZone: config.timeZone,
+    fields: config.automatic ? calendarFields_ : fields_, maxResults: 250 };
   const rows = new Map();
   for (let page = 0; page < 10; page++) {
     const result = Calendar.Events.list(config.calendarId, options);
@@ -96,10 +107,10 @@ function reviewDay(date) {
   const approved = approvals_(config);
   const rows = Array.from(list.values(), row => ({
     fingerprint: row.fingerprint, title: row.title, start: row.start, end: row.end,
-    audience: approved[row.id]?.fingerprint === row.fingerprint ? approved[row.id].audience : "",
+    audience: config.automatic ? "STAFF" : approved[row.id]?.fingerprint === row.fingerprint ? approved[row.id].audience : "",
   }));
   return { ...range, timeZone: config.timeZone, rows, pairing: config.pairing,
-    active: config.store.getProperty("active") === config.key };
+    active: config.store.getProperty("active") === config.key, automatic: config.automatic };
 }
 
 function setSharing(date, fingerprint, audience) {
@@ -113,29 +124,42 @@ function setSharing(date, fingerprint, audience) {
   return reviewDay(date);
 }
 
-function sync_(change) {
+function sync_(change, mode) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const config = setup_();
     if (config.store.getProperty("active") !== config.key) throw new Error("Not connected.");
+    if (mode === "manual") {
+      config.store.deleteProperty("shareAll");
+      config.automatic = false;
+    }
+    if (mode === "all") config.automatic = true;
+    if (change && config.automatic) throw new Error("Calendar sharing is enabled.");
     const capturedMs = Date.now();
     const range = range_(config);
     const approved = approvals_(config);
     const events = candidates_(config, range.min, shift_(range.max, 1));
     if (change) change(config, events, approved);
     const entries = [];
-    for (const [id, approval] of Object.entries(approved)) {
-      const event = events.get(id);
-      if (!event || event.fingerprint !== approval.fingerprint) {
-        delete approved[id];
-        continue;
+    if (config.automatic) {
+      for (const { start, end, title } of events.values()) {
+        entries.push({ start, end, title, audience: "STAFF" });
       }
-      entries.push({ start: event.start, end: event.end, title: event.title, audience: approval.audience });
+      if (entries.length > 100) throw new Error("Calendar exceeds the Week limit.");
+    } else {
+      for (const [id, approval] of Object.entries(approved)) {
+        const event = events.get(id);
+        if (!event || event.fingerprint !== approval.fingerprint) {
+          delete approved[id];
+          continue;
+        }
+        entries.push({ start: event.start, end: event.end, title: event.title, audience: approval.audience });
+      }
+      // Stay within the single-property quota. Revocations survive a failed delivery.
+      if (entries.length > 45) throw new Error("Approval limit reached.");
+      config.store.setProperty("approvals:" + config.key, JSON.stringify(approved));
     }
-    // Stay within the single-property quota. Revocations survive a failed delivery.
-    if (entries.length > 45) throw new Error("Approval limit reached.");
-    config.store.setProperty("approvals:" + config.key, JSON.stringify(approved));
     const payload = JSON.stringify({ calendarHash: config.pairing.calendarHash, timeZone: config.timeZone, capturedMs, entries });
     const response = UrlFetchApp.fetch(destination_, {
       method: "post", contentType: "application/json", payload,
@@ -144,6 +168,7 @@ function sync_(change) {
     if (response.getResponseCode() !== 200 || JSON.parse(response.getContentText()).ok !== true) {
       throw new Error("Delivery not confirmed.");
     }
+    if (mode === "all") config.store.setProperty("shareAll", config.key);
   } finally {
     lock.releaseLock();
   }
@@ -153,10 +178,20 @@ function refresh_() {
   sync_();
 }
 
+// Owner-only editor actions, scoped to the active calendar and Google identity.
+function shareAllBookings_() {
+  sync_(null, "all");
+}
+
+function resumeApprovals_() {
+  sync_(null, "manual");
+}
+
 // Run manually in the private editor only AFTER pairing the matching team.
 function connect_() {
   const config = setup_();
   if (config.store.getProperty("active")) throw new Error("Already connected.");
+  config.store.deleteProperty("shareAll");
   config.store.deleteProperty("approvals:" + config.key);
   config.store.setProperty("active", config.key);
   try {
@@ -172,8 +207,9 @@ function disconnect_() {
   const config = setup_();
   if (config.store.getProperty("active") !== config.key) throw new Error("Check original pairing.");
   try {
-    sync_((_, events, approved) => Object.keys(approved).forEach(id => delete approved[id]));
+    sync_((_, events, approved) => Object.keys(approved).forEach(id => delete approved[id]), "manual");
   } finally {
+    config.store.deleteProperty("shareAll");
     config.store.deleteProperty("active");
     config.store.deleteProperty("approvals:" + config.key);
     for (const trigger of ScriptApp.getProjectTriggers()) {

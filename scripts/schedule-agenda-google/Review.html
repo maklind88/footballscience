@@ -63,6 +63,7 @@
     el('pairing').hidden = data.active;
     el('values').textContent = data.active ? '' : JSON.stringify(data.pairing, null, 2);
     statusLine.textContent = !data.active ? 'Not connected. Only you can see this preview.' :
+      data.automatic ? 'Automatic sharing is on. Confirmed bookings, including private ones, are shared with authorized team staff in Week.' :
       data.rows.length ? 'Shared bookings are visible to your team’s authorized staff.' : 'No eligible bookings.';
     const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: data.timeZone });
     list.replaceChildren();
@@ -71,6 +72,11 @@
       const info = document.createElement('div');
       const hours = row.start.length === 10 ? 'All day' : clock.format(new Date(row.start)) + ' – ' + clock.format(new Date(row.end));
       info.append(make('time', hours), make('strong', row.title));
+      if (data.automatic) {
+        item.append(info, make('small', 'Automatic'));
+        list.append(item);
+        continue;
+      }
       if (row.audience) info.append(make('small', 'Approved · ' + groups[row.audience]));
       const select = document.createElement('select');
       select.setAttribute('aria-label', 'Audience for ' + row.title + ', ' + hours);

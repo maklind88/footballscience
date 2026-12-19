@@ -2,7 +2,7 @@
 
 **Off by default.** Team onboarding is operator-managed, not a personal calendar preference. Configuration applies to one verified Platform organization/team pair. There is no global default or browser-supplied source selector. Everyone with active, direct staff access for that primary team can see the same agenda in Week. For an approved source only, the explicitly paired publisher can also be an active organization staff admin with matching primary organization, club and team. No player, guest or other team gets access.
 
-## Mixed Google calendars: explicit approval only
+## Mixed Google calendars: individual approval by default
 
 NC Courage uses its **existing** Google calendar. No Teamworks access, request, title changes, OAuth connection to Teamworks, public subscription URLs, or changes to the upstream sync. Do not configure a mixed calendar as the direct reader below.
 
@@ -30,6 +30,14 @@ NC Courage uses its **existing** Google calendar. No Teamworks access, request, 
 6. In the private view select one occurrence, choose Team, Staff or Club and confirm. All three mean **authorized staff of this team only**. No inferred approval. A later time change follows that same instance; a changed title, private or guest booking, missing occurrence or cancellation removes it on the next successful scan. No participant names, notes, locations, links, Google event IDs or unapproved titles are sent to Week. Choose Not shared and Withdraw to revoke. Approval describes the local decision, not delivery if the request failed.
 7. Verify with synthetic approved bookings first, including withdrawal, two staff roles and a different team. Check Month is unchanged. The window covers yesterday through 34 days ahead in the team's zone, up to 45 approvals. Snapshot updates replace the single row only if newer. Week refuses snapshots after 15 minutes without a successful refresh. This is a **display expiry**, not automatic database erasure. Normal visibility delay is up to two five-minute polling cycles plus provider delays.
 8. To disconnect, run `disconnect_` in the private editor, verify the empty snapshot, remove the team's server mapping and delete its snapshot via the operator. Revoke the app and disable its deployment. If Google is inaccessible, disconnect server-side and remove the snapshot first; never transfer an old pairing to another team.
+
+### Optional calendar-wide sharing for a paired owner
+
+Only with explicit permission to share confirmed bookings, including individual, invited and private ones, with the team's authorized staff, the owner may run `shareAllBookings_` in the private editor. Update the private web app to the matching version first. This publishes immediately. After acknowledgement the existing five-minute trigger follows additions, edits, time changes and cancellations. No new OAuth scopes or access for other teams. A new pairing starts in manual mode.
+
+Only titles and times are published with the Staff label; attendee lists, locations, descriptions and links are not included. Unsafe or empty titles become "Calendar event". No manual per-item changes are accepted while automatic sharing is on. The same rolling window and expiry apply. The server's 100-entry and 64 KiB limits still apply; a failed scan must never replace Week with a partial list.
+
+Run `resumeApprovals_` in the owner editor to stop automatic sharing and republish only still-valid manually approved items. Verify receipt and the selected date in Week. Never change another calendar's pairing, expose the private editor, or import these entries into Month.
 
 ## Optional Google group calendar connector
 

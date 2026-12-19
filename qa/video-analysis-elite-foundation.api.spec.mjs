@@ -207,10 +207,14 @@ test("multi-angle sync round-trips match time with offset and clock drift", asyn
   const angleTime = sync.matchTimeToAngleTime(60000, angle);
   expect(angleTime).toBe(61256);
   expect(sync.angleTimeToMatchTime(angleTime, angle)).toBe(60000);
-  expect(sync.correctedAngleSync(angle, 10000, 11200)).toMatchObject({
-    syncOffsetMs: 1200,
+  // At 100 ppm the secondary clock has already gained 1 ms at this marker.
+  const corrected = sync.correctedAngleSync(angle, 10000, 11200);
+  expect(corrected).toMatchObject({
+    syncOffsetMs: 1199,
     syncConfidence: 0.8,
   });
+  expect(sync.matchTimeToAngleTime(10000, corrected)).toBe(11200);
+  expect(sync.angleTimeToMatchTime(11200, corrected)).toBe(10000);
 });
 
 test("timeline workspaces support multiple timelines and batch row operations", async () => {

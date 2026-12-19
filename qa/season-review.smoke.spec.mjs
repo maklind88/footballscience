@@ -414,3 +414,63 @@ test("Overview prioritises this season and leaves a place for earlier work", asy
   await expect(page.locator(".sr-follow")).toHaveCount(6);
   expect(commands).toEqual([]);
 });
+
+test("Recurring reviews keep one private thread and only advance when confirmed", async ({ page }, info) => {
+  const { state, commands, click, field, dialog, fits } = await show(page, 375, {
+    homeSeason: "2027", document: { seasonId: "2026", text: markdown, createdAt: "2026-12-31" },
+    seed(model) {
+      const patterns = ["monthly", "weekly", "fortnightly", "weekly", "matches-5", "matches-5"];
+      const items = patterns.map((cadence, i) => ({
+        blockIds: ["b" + (i + 1)], agreement: "Practice " + (i + 1), category: "Improve",
+        focus: "Which change helped the most?", cadence, dueDate: i > 3 ? "" : "2027-01-0" + (i + 1),
+      }));
+      Object.assign(model, applyReviewCommand(model, { type: "activate", seasonId: "2027", items }));
+    },
+  });
+  const row = i => page.locator(".sr-follow").filter({ hasText: "Practice " + i });
+  const check = i => row(i).getByRole("button", { name: "Check in" }).click();
+  await expect(page.locator(".sr-content")).not.toContainText("Overdue");
+  await click("After match 5 · View match follow-ups");
+  await expect(row(5)).toBeFocused();
+  await expect(row(5)).toContainText("Every 5 matches");
+  await expect(row(5)).not.toContainText("Overdue");
+  await fits();
+  await page.screenshot({ path: info.outputPath("repeat.png") });
+  await check(5);
+  await expect(field("nextDate")).toHaveCount(0);
+  await click("Cancel");
+  expect(commands).toEqual([]);
+  await check(5);
+  await expect(dialog).toContainText("Which change helped the most?");
+  await field("date").fill("2027-04-20");
+  await field("action").fill("Reviewed five games");
+  await field("decision").selectOption("keep");
+  await expect(dialog).toContainText("Next review after match 10");
+  await fits();
+  await click("Save check-in");
+  await expect(row(5)).toContainText("After match 10");
+  await expect(row(6)).toContainText("After match 5");
+  await expect(row(5)).toContainText("Match 5");
+  await expect(row(1)).toContainText("Monthly");
+  await expect(row(2)).toContainText("Weekly");
+  await expect(row(3)).toContainText("Every 2 weeks");
+  for (const [i, nextDate] of [[1, "2027-02-01"], [2, "2027-01-09"], [3, "2027-01-17"]]) {
+    await check(i);
+    await field("date").fill("2027-01-04");
+    await field("action").fill("Reviewed a session");
+    await field("decision").selectOption("adjust");
+    await expect(field("nextDate")).toHaveValue(nextDate);
+    if (i === 1) {
+      await field("nextDate").fill("2027-02-03");
+      await field("decision").selectOption("keep");
+      await expect(field("nextDate")).toHaveValue("2027-02-03");
+    }
+    await click("Save check-in");
+    await expect(dialog).toHaveCount(0);
+  }
+  expect(commands).toHaveLength(4);
+  expect(state.followUps).toHaveLength(6);
+  expect(state.followUps[0].dueDate).toBe("2027-02-03");
+  expect(state.followUps[4].history[0].scheduledMatch).toBe(5);
+  expect(state.document.text).toEqual(markdown);
+});

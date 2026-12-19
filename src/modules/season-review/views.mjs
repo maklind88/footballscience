@@ -2,7 +2,7 @@ import { wasInSeason, continuationSeasons } from "./domain.mjs";
 import { reflections } from "./search.mjs";
 import { renderDocument } from "./document.mjs";
 import { renderSeasonSummary } from "./summary.mjs";
-import { areaLabel, button, caption, displayDate, e, includesYear, originNote,
+import { areaLabel, button, caption, displayDate, e, frequency, includesYear, nextReview, originNote,
   seasonDates, seasonLabel, sourceBlocks, targetSeasons } from "./ui.mjs";
 
 const pages = { overview: "Overview", reflections: "Reflections", follow: "Follow-up" };
@@ -36,9 +36,15 @@ function noSeason(model) {
     "Select a season on Home, then reopen Season Review." : "Set up a season for this team on Home, then reopen Season Review."}</p></section>`;
 }
 
+function byNextReview(a, b) {
+  if (a.cadence === "matches-5") return b.cadence === "matches-5" ? a.nextMatch - b.nextMatch : 1;
+  if (b.cadence === "matches-5") return -1;
+  return a.dueDate.localeCompare(b.dueDate);
+}
+
 function agenda({ model, season }) {
   return model.followUps.filter(item => item.seasonId === season.id && item.status === "open")
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    .sort(byNextReview);
 }
 
 function returnLink({ model, season, homeSeasonId, returnTo }) {
@@ -50,7 +56,7 @@ function returnLink({ model, season, homeSeasonId, returnTo }) {
 function earlierOpen({ model, season }) {
   const prior = new Set(model.seasons.filter(s => s.endsOn < season.startsOn).map(s => s.id));
   return model.followUps.filter(item => prior.has(item.seasonId) && item.status === "open")
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    .sort(byNextReview);
 }
 
 function nextConversations(state) {
@@ -59,6 +65,7 @@ function nextConversations(state) {
   if (!open.length && !older.length) return "";
   // Reserve room for an older agreement without pushing this season off the overview.
   const current = open.slice(0, older.length ? 2 : 3);
+  const milestone = open.find(f => f.cadence === "matches-5" && !current.includes(f));
   const active = [...current, ...older.slice(0, 3 - current.length)];
   return `<section class="sr-panel"><div class="sr-between">
     <h2>Next conversations</h2>${button("page", "All follow-ups", "follow", "sr-link")}</div>
@@ -66,6 +73,8 @@ function nextConversations(state) {
       ${due(item, state.today)}<p class="sr-summary">${e(item.agreement)}</p>
       ${caption(item.seasonId !== state.season.id && seasonLabel(state.model, item.seasonId), item.contact)}</div>
       ${nextAction(state, item)}</div>`).join("")}
+    ${milestone && !current.some(f => f.cadence === "matches-5")
+      ? button("open-follow", nextReview(milestone) + " · View match follow-ups", milestone.id, "sr-link") : ""}
     </section>`;
 }
 
@@ -154,8 +163,11 @@ function empty(message) {
 }
 
 function due(item, today) {
+  const cadence = frequency(item);
+  const repeat = cadence ? " · " + cadence : "";
+  if (item.cadence === "matches-5") return `<small class="sr-date">${e(nextReview(item) + repeat)}</small>`;
   const late = item.dueDate < today;
-  return `<small class="${late ? "sr-late" : "sr-date"}">${late ? "Overdue · " : item.dueDate === today ? "Today · " : ""}${displayDate(item.dueDate)}</small>`;
+  return `<small class="${late ? "sr-late" : "sr-date"}">${late ? "Overdue · " : item.dueDate === today ? "Today · " : ""}${displayDate(item.dueDate)}${e(repeat)}</small>`;
 }
 
 function follow(state) {
@@ -166,7 +178,10 @@ function follow(state) {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const section = (title, items) => items.length ? `<section class="sr-panel"><h2>${title}</h2>
     ${items.map(f => followRow(state, f)).join("")}</section>` : "";
-  return section("Next conversations", agenda(state)) + section("Still open from earlier seasons", earlierOpen(state))
+  const open = agenda(state);
+  return section("Next conversations", open.filter(f => f.cadence !== "matches-5"))
+    + section("Match follow-ups", open.filter(f => f.cadence === "matches-5"))
+    + section("Still open from earlier seasons", earlierOpen(state))
     + section("Continued in later seasons", continued) + section("Closed", closed)
     || `<section class="sr-panel"><h2>Next conversations</h2>
       ${empty("Nothing scheduled. Choose Follow up on a reflection, or plan a follow-up when you save a new one.")}
@@ -204,6 +219,7 @@ function followRow({ model, parsed, today, season }, item) {
       ${caption(item.category, (item.sourceSeasonId === item.seasonId ? "Added in " : "From ") + seasonLabel(model, item.sourceSeasonId))}
       <h3>${e(item.agreement)}</h3>${item.contact ? caption("With", item.contact) : ""}
     </div>${actions}</div>
+    ${item.focus ? `<p class="sr-prompt">${e(item.focus)}</p>` : ""}
     <div class="sr-tools">${note ? button("source-note", "View reflection", note.id, "sr-link") : ""}
       ${originLinks(parsed, blocks)}
     </div>
@@ -215,6 +231,7 @@ function followRow({ model, parsed, today, season }, item) {
       <details><summary>Check-in history (${item.history.length})</summary>
         ${item.history.map((entry, i) => `<div class="sr-row" data-sr-entry="${i}" tabindex="-1">
           ${caption(seasonLabel(model, entry.seasonId || item.seasonId), displayDate(entry.date), { keep: "Keep", adjust: "Adjust", close: "Close" }[entry.decision],
+            entry.scheduledMatch && "Match " + entry.scheduledMatch,
             entry.nextDate && "Next check-in " + displayDate(entry.nextDate))}
           <p><strong>Action</strong> · ${e(entry.action)}</p><p><strong>Effect</strong> · ${e(entry.effect || "Unknown")}</p>
           ${model.idpEnabled && entry.link ? button("evidence", "Open IDP focus", item.id + "/" + i, "sr-link") : ""}

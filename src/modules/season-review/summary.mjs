@@ -62,7 +62,7 @@ function timeline({ item, checks }, { seasons, idpEnabled }, showMoves) {
   const events = checks.map(({ entry, index, season }) => {
     const decision = { keep: "Keep", adjust: "Adjust", close: "Close" }[entry.decision];
     return { saved: entry.createdAt || entry.date, html: `<li>
-      ${caption(displayDate(entry.date), season.label, decision)}
+      ${caption(displayDate(entry.date), season.label, entry.scheduledMatch && "Match " + entry.scheduledMatch, decision)}
       <dl>${line("Action", entry.action)}${line("Effect", entry.effect || "Unknown")}</dl>
       ${idpEnabled && entry.link ? button("evidence", "Open IDP focus", item.id + "/" + index, "sr-link") : ""}
     </li>` };

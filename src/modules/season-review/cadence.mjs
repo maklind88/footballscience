@@ -1,0 +1,39 @@
+export const cadences = Object.freeze(["weekly", "fortnightly", "monthly", "matches-5"]);
+
+function validDay(value) {
+  return typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) && !value.startsWith("0000") &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+}
+
+function monthlyDay(item, after) {
+  // Follow the original day through short months, including a move before the first check-in.
+  const firstDue = [item.history?.[0]?.scheduledFor, item.reschedules?.[0]?.scheduledFor]
+    .filter(validDay).sort()[0] || item.dueDate;
+  const day = Number(firstDue.slice(-2));
+  const candidate = new Date(after);
+  function setMonth(offset) {
+    candidate.setUTCMonth(candidate.getUTCMonth() + offset + 1, 0);
+    candidate.setUTCDate(Math.min(day, candidate.getUTCDate()));
+  }
+  setMonth(item.dueDate.slice(0, 7) === after.slice(0, 7) ? 1 : 0);
+  if (candidate.getTime() <= Date.parse(after)) setMonth(1);
+  return candidate;
+}
+
+// Suggestions never create an entry. Only a confirmed check-in advances the schedule.
+export function suggestedNextDate(item, checkInDate, season) {
+  if (!season || !cadences.includes(item?.cadence) || item.cadence === "matches-5" || item.status === "closed") return "";
+  const inSeason = day => validDay(day) && day >= season.startsOn && day <= season.endsOn;
+  if (!inSeason(checkInDate) || !inSeason(item.dueDate)) return "";
+  const after = checkInDate > item.dueDate ? checkInDate : item.dueDate;
+  let candidate;
+  if (item.cadence === "monthly") {
+    candidate = monthlyDay(item, after);
+  } else {
+    const period = (item.cadence === "weekly" ? 7 : 14) * 86400000;
+    const due = Date.parse(item.dueDate);
+    candidate = new Date(due + (Math.floor((Date.parse(after) - due) / period) + 1) * period);
+  }
+  const result = candidate.toISOString().slice(0, 10);
+  return inSeason(result) && result > after ? result : "";
+}

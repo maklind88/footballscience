@@ -1,4 +1,5 @@
 import { parseDocument, validateImport } from "./document.mjs";
+import { cadences } from "./cadence.mjs";
 
 export const categories = ["Protect", "Improve", "Develop"];
 export const sources = ["My own reflection", "Player", "Captain", "Staff Member", "Department", "Leadership Group", "Other"];
@@ -71,7 +72,7 @@ export function targetSeasons(model, note, blockIds = []) {
 }
 
 export function continuationSeasons(model, item) {
-  return item.status === "open" ? eligibleSeasons(model, item.seasonId, false,
+  return item.status === "open" && item.cadence !== "matches-5" ? eligibleSeasons(model, item.seasonId, false,
     item.reflectionId ? [item.reflectionId] : item.blockIds) : [];
 }
 
@@ -147,6 +148,19 @@ function changeReflection(state, cmd, now) {
   return state.reflections.map(row => row === existing ? preserveVersions(existing, note, now) : row);
 }
 
+function initialSchedule(item, target, reflection) {
+  const cadence = choice(item.cadence, ["", ...cadences]);
+  const focus = text(item.focus, 500);
+  check(cadence || !focus);
+  const details = { ...(cadence && { cadence }), ...(focus && { focus }) };
+  if (cadence === "matches-5") {
+    check(!reflection && (item.dueDate === undefined || item.dueDate === ""),
+      "Match milestones use the original season reflection and have no calendar date.");
+    return { ...details, dueDate: "", nextMatch: 5 };
+  }
+  return { ...details, dueDate: seasonDate(item.dueDate, target, reflection?.date) };
+}
+
 function activate(state, cmd, now) {
   const target = season(state, cmd.seasonId);
   check(Array.isArray(cmd.items) && cmd.items.length && cmd.items.length <= 100);
@@ -173,7 +187,7 @@ function activate(state, cmd, now) {
       sourceSeasonId: source.id, seasonId: target.id,
       blockIds: item.blockIds.slice(), reflectionId: reflection?.id || "",
       agreement: text(item.agreement, 1000, true), category: choice(item.category, ["", ...categories]),
-      contact: text(item.contact, 160), dueDate: seasonDate(item.dueDate, target, reflection?.date),
+      contact: text(item.contact, 160), ...initialSchedule(item, target, reflection),
     };
   });
   return [...state.followUps, ...additions];
@@ -188,6 +202,7 @@ function updateFollowUp(state, cmd, now) {
   check(cmd.nextSeasonId === undefined || typeof cmd.nextSeasonId === "string");
   const target = cmd.nextSeasonId ? season(state, cmd.nextSeasonId) : current;
   if (reschedule || target.id !== current.id) {
+    check(entry.cadence !== "matches-5", "Match milestones belong to their original follow-up season.");
     check(cmd.decision !== "close" && canFollow(current, target, false), "Choose a later season that does not overlap this season.");
     check(continuationSeasons(state, entry).includes(target), "A source is already in use in that season.", 409);
   }
@@ -205,6 +220,7 @@ function updateFollowUp(state, cmd, now) {
     const record = checkIn(state, cmd, entry, current, target, now);
     updated.status = record.decision === "close" ? "closed" : "open";
     updated.dueDate = record.nextDate;
+    if (entry.cadence === "matches-5") updated.nextMatch = record.nextMatch;
     updated.history.push(record);
   }
   return state.followUps.map(row => row === entry ? updated : row);
@@ -214,15 +230,21 @@ function checkIn(state, cmd, entry, current, target, now) {
   const note = entry.reflectionId && state.reflections.find(n => n.id === entry.reflectionId);
   const earliest = entry.history.at(-1)?.date || note?.date;
   const close = cmd.decision === "close";
+  const match = entry.cadence === "matches-5";
+  if (match) {
+    check(cmd.nextDate === undefined || cmd.nextDate === "", "Match milestones have no next calendar date.");
+    check(Number.isSafeInteger(entry.nextMatch) && entry.nextMatch > 0 && entry.nextMatch % 5 === 0);
+  }
   if (cmd.link) check(state.idpEnabled === true, "The linked source is unavailable.", 422);
   const record = {
     id: crypto.randomUUID(), createdAt: now, date: seasonDate(cmd.date, current, earliest), scheduledFor: entry.dueDate,
     seasonId: current.id, nextSeasonId: close ? "" : target.id,
     action: text(cmd.action, 2000, true), effect: text(cmd.effect, 2000),
-    decision: choice(cmd.decision, ["keep", "adjust", "close"]), nextDate: close ? "" : seasonDate(cmd.nextDate, target),
+    decision: choice(cmd.decision, ["keep", "adjust", "close"]), nextDate: close || match ? "" : seasonDate(cmd.nextDate, target),
+    ...(match && { scheduledMatch: entry.nextMatch, nextMatch: close ? null : entry.nextMatch + 5 }),
     ...(cmd.link && { link: focusLink(cmd.link) }),
   };
-  check(close || record.nextDate > record.date, "Choose a later follow-up date.");
+  check(close || match || record.nextDate > record.date, "Choose a later follow-up date.");
   return record;
 }
 

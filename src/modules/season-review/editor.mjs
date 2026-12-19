@@ -1,3 +1,4 @@
+import { suggestedNextDate } from "./cadence.mjs";
 import { bindDictation } from "../sdp/dictation.mjs";
 import { activation, checkin, preview, reflection, reschedule, viewNote } from "./forms.mjs";
 import { dateRange, seasonDates, sourceBlocks } from "./ui.mjs";
@@ -18,14 +19,23 @@ function body(state, editor) {
 function updateCheckin(form, model, item) {
   const { date, decision, nextDate, nextSeasonId } = form.elements;
   const continuing = decision.value === "keep" || decision.value === "adjust";
+  const hint = form.querySelector("[data-sr-continuation]");
+  hint.hidden = !continuing;
+  if (item.cadence === "matches-5") {
+    hint.textContent = "Next review after match " + (item.nextMatch + 5) + " in this season.";
+    return;
+  }
   nextDate.closest(".sr-fields").hidden = nextDate.disabled = !continuing;
   if (nextSeasonId) nextSeasonId.disabled = !continuing;
   const id = nextSeasonId?.value || item.seasonId;
   const target = model.seasons.find(s => s.id === id);
   Object.assign(nextDate, dateRange(target));
+  if (item.cadence && continuing && (!nextDate.value || nextDate.value === nextDate.dataset.suggestion)) {
+    const suggestion = id === item.seasonId ? suggestedNextDate(item, date.value, target) : "";
+    nextDate.dataset.suggestion = suggestion;
+    nextDate.value = suggestion;
+  }
   nextDate.setCustomValidity(continuing && nextDate.value && nextDate.value <= date.value ? "Choose a later date." : "");
-  const hint = form.querySelector("[data-sr-continuation]");
-  hint.hidden = !continuing;
   hint.textContent = id !== item.seasonId
     ? "Continue this follow-up in " + target.label + ". Its source and earlier check-ins stay linked."
     : "Choose a date in " + seasonDates(target) + (nextSeasonId ? " or select a later season." : ".");

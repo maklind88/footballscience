@@ -1,7 +1,7 @@
 import { categories, continuationSeasons, sources } from "./domain.mjs";
 import { renderNoteHistory } from "./summary.mjs";
 import { renderDocument } from "./document.mjs";
-import { areas, button, caption, dateRange, displayDate, e, originNote, seasonDates, seasonLabel,
+import { areas, button, caption, dateRange, displayDate, e, frequency, nextReview, originNote, seasonDates, seasonLabel,
   select, sourceBlocks, targetSeasons } from "./ui.mjs";
 
 function text(name, label, max, value = "", required = true, rows = 3) {
@@ -134,8 +134,10 @@ export function checkin({ model, parsed, today }, item, link) {
   const next = continuationSeasons(model, item);
   const options = [season, ...next].map(s => [s.id, s.label + " · " + seasonDates(s)]);
   return wrapper("Check in", `
-    ${caption(season.label, item.contact, "Due " + displayDate(item.dueDate))}
+    ${caption(season.label, item.contact, frequency(item), nextReview(item))}
     <h3>${e(item.agreement)}</h3>
+    ${item.focus ? `<p>${e(item.focus)}</p>` : ""}
+    ${item.cadence === "matches-5" ? `<small>Confirm after match ${e(item.nextMatch)}. Use the date you actually reviewed it.</small>` : ""}
     <details><summary>Source · ${e(seasonLabel(model, item.sourceSeasonId))}</summary>
       ${passages.map(block => `<blockquote>${e(block.text)}</blockquote>`).join("")}</details>
     ${item.history.length ? `<details><summary>Last check-in</summary><p>${e(item.history.at(-1).action)}</p>
@@ -147,9 +149,9 @@ export function checkin({ model, parsed, today }, item, link) {
     ${text("effect", "What difference did we see?", 2000, "", false)}
     <small>Leave blank if the effect is still unknown.</small>
     ${select("decision", "Decision", [["keep", "Keep"], ["adjust", "Adjust"], ["close", "Close"]], "", "Choose", true)}
-    <div class="sr-fields">
+    ${item.cadence === "matches-5" ? "" : `<div class="sr-fields">
       ${next.length ? select("nextSeasonId", "Next season", options, season.id) : ""}
-      ${date("nextDate", "Next check-in", "", season)}</div>
+      ${date("nextDate", "Next check-in", "", season)}</div>`}
     <small data-sr-continuation hidden></small>
     `, "Save check-in");
 }

@@ -124,7 +124,7 @@ function followHits(scope, item, notes, hits) {
   if (filters.area && (note ? filters.area !== note.area : !original.blocks.some(block =>
     item.blockIds.includes(block.id) && block.area === areaLabel(original, filters.area)))) return;
 
-  const agreement = findMatch({ Agreement: item.agreement, With: item.contact }, query);
+  const agreement = findMatch({ Agreement: item.agreement, Focus: item.focus, With: item.contact }, query);
   const current = visible(item.seasonId);
   if (current && agreement) {
     hits.push({ item, seasonId: item.seasonId, match: agreement, date: item.dueDate || item.history.at(-1)?.date });

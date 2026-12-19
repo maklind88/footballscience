@@ -312,3 +312,6 @@ body:is(.is-dark-mode, [data-theme-mode="dark"]) .season-review {
   .season-review .sr-reader-tools .sr-tools { flex-wrap: nowrap; }
   .season-review .sr-reader-tools button { font-size: .78rem; text-wrap: balance; }
 }
+
+.season-review .sr-follow p.sr-prompt { color: var(--sr-muted); font-size: .92rem; max-width: 74ch; }
+.season-review .sr-follow .sr-date { font-weight: 630; }

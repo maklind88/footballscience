@@ -2,6 +2,11 @@ export { calendarYear as includesYear, targetSeasons } from "./domain.mjs";
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 
 export const e = value => escapeHtml(value ?? "");
+const frequencies = { weekly: "Weekly", fortnightly: "Every 2 weeks", monthly: "Monthly", "matches-5": "Every 5 matches" };
+export const frequency = item => frequencies[item.cadence] || "";
+export const nextReview = item => item.cadence === "matches-5"
+  ? "After match " + item.nextMatch : "Due " + displayDate(item.dueDate);
+
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 export const displayDate = value => value ? dateFormat.format(new Date(value.slice(0, 10) + "T00:00:00Z")) : "";
 export const seasonLabel = (model, id) => model.seasons.find(s => s.id === id)?.label || "Season unavailable";

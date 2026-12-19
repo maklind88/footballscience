@@ -72,7 +72,9 @@ export function createHomeAgenda({ win, getAuthToken, getCurrentUser, canAccessS
     if (!current(day) || response.status === 401 || response.status === 403) return null;
     if (!response.ok) throw new Error("Day agenda unavailable");
     const result = await response.json();
-    if (!current(day) || (result?.ok === true && result.enabled === false)) return null;
+    if (!current(day)) return null;
+    // Only the server can confirm that this team has no connected calendar.
+    if (result?.ok === true && result.enabled === false) return { date, enabled: false };
     const agenda = projectAgenda(result, date);
     if (result.remainingMs !== undefined) {
       const remaining = result.remainingMs - (Date.now() - started);
@@ -89,8 +91,9 @@ export function createHomeAgenda({ win, getAuthToken, getCurrentUser, canAccessS
     if (!current(day)) return;
     const value = await load(day).catch(() => ({ date: day.date, unavailable: true }));
     if (!current(day)) return;
-    if (value === null || value.unavailable) win.clearTimeout(day.expiry);
-    if (value !== null) day.timer = win.setTimeout(() => refresh(day), refreshMs);
+    const stop = value === null || value.enabled === false;
+    if (stop || value.unavailable) win.clearTimeout(day.expiry);
+    if (!stop) day.timer = win.setTimeout(() => refresh(day), refreshMs);
     notify(day, value);
   }
 

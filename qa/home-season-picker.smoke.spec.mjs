@@ -515,16 +515,32 @@ for (const role of ["coach", "admin"]) {
   });
 }
 
-test("Home aligns single-title fixtures and combines an untimed training label with the club slot", async ({ page, baseURL }, info) => {
+test("Home aligns single-title fixtures and shows only the published club slots in Day Schedule", async ({ page, baseURL }, info) => {
   const events = [
     { id: "training", date: "2026-12-04", type: "training", title: "Training" },
+    { id: "lift", date: "2026-12-04", type: "training", title: "Lift" },
+    { id: "idp", date: "2026-12-04", type: "training", title: "IDP" },
     { id: "game", date: "2026-12-12", type: "match", title: "Orlando" },
   ];
   const schedule = JSON.stringify({ ...JSON.parse(defaultSchedule), events });
   await openHome(page, baseURL, { schedule, agenda: [
+    { title: "Preseason Trip (IMG)", start: null, end: null, audience: "TEAM" },
     { title: "NCC Training", start: "11:00", end: "12:30", audience: "TEAM" },
+    { title: "Lift on field", start: "14:30", end: "15:30", audience: "TEAM" },
+    { title: "IDP on field", start: "14:30", end: "15:00", audience: "TEAM" },
   ] });
-  await expect(page.locator(".home-timeline .home-row")).toHaveText([/NCC Training.*11:00.*90 min/s]);
+  const rows = page.locator(".home-timeline .home-row");
+  await expect(rows).toHaveText([
+    /Preseason Trip \(IMG\).*All day/s, /NCC Training.*11:00.*90 min/s,
+    /Lift on field.*14:30.*60 min/s, /IDP on field.*14:30.*30 min/s,
+  ]);
+  await rows.nth(2).click();
+  const dialog = page.locator(".home-activity");
+  await expect(dialog).toContainText("14:30–15:30 · 60 min");
+  await dialog.getByRole("button", { name: /Next activity/ }).click();
+  await expect(dialog).toContainText("14:30–15:00 · 30 min");
+  await expect(dialog.getByRole("button", { name: /Next activity/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   const banner = page.locator(".dashboard-match-banner");
   await expect(banner.locator("strong")).toHaveText(["NCC", "TBD", "Orlando"]);
   for (const width of [1418, 390]) {
@@ -539,7 +555,7 @@ test("Home aligns single-title fixtures and combines an untimed training label w
   }
 });
 
-test("Home combines the team agenda with Schedule and opens the selected training date", async ({ page, baseURL }, info) => {
+test("Home keeps empty agenda days clear while the overview opens the planned training date", async ({ page, baseURL }, info) => {
   const schedule = JSON.parse(defaultSchedule);
   schedule.events = [
     { id: "first", date: "2026-12-04", type: "training", title: "Training", time: "10:00", note: "Pitch 1" },
@@ -562,8 +578,9 @@ test("Home combines the team agenda with Schedule and opens the selected trainin
   await expect(day.locator(".home-now")).toHaveText("Now · 10:00");
   await page.screenshot({ path: info.outputPath("home-timeline.png"), fullPage: true });
   await calendar.locator('[data-dashboard-select-schedule-date="2026-12-07"]').click();
-  await expect(day.locator(".home-row")).toHaveCount(1);
-  await expect(day.locator(".home-timing")).toHaveText("09:00");
+  await expect(day).toContainText("No scheduled activities");
+  await expect(day.locator(".home-row")).toHaveCount(0);
+  await expect(page.locator(".home-banner")).toContainText("09:00");
   await page.locator(".home-banner").getByRole("button", { name: "Open session" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "session-planner");
   await expect(page.locator('[data-session-date="2026-12-07"]')).toHaveClass(/is-active|is-selected/);

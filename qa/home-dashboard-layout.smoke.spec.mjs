@@ -182,6 +182,7 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Close activity" })).toBeFocused();
     await expect(dialog).toContainText("10:00–11:15 · 75 min");
+    await expect(dialog).not.toContainText("Pitch 1");
     await expect(dialog.locator(".is-pitch svg").first()).toBeVisible();
     await dialog.getByRole("button", { name: /Next activity/ }).click();
     await expect(page.getByRole("dialog", { name: "Team lunch" })).toContainText("12:00–12:45");

@@ -1,6 +1,6 @@
 import { splitHomeFixture } from "./home-season-dates.mjs";
 import {
-  scheduleEventTypes, selectScheduleEventsForDate, selectScheduleMainEvent,
+  scheduleEventTypes, scheduleMainEventPriority, selectScheduleEventsForDate, selectScheduleMainEvent,
 } from "../schedule/events.mjs";
 
 const minute = (value) => {
@@ -42,9 +42,9 @@ function symbol({ title, type }) {
   return { training: "pitch", match: "flag", meeting: "meeting", recovery: "cycle", travel: "in" }[type] || "cal";
 }
 
-function scheduleRows(state, date, agenda, clubInitials) {
+function scheduleRows(state, date) {
   const visible = state?.visibleEventTypes;
-  const rows = selectScheduleEventsForDate(state, date)
+  return selectScheduleEventsForDate(state, date)
     .filter(({ type }) => !Array.isArray(visible) || visible.includes(type))
     .map((event) => {
       const title = event.title || scheduleEventTypes[event.type]?.label || "Activity";
@@ -54,42 +54,50 @@ function scheduleRows(state, date, agenda, clubInitials) {
         note: event.note || "", source: "Schedule",
       };
     });
-  // A day label in Schedule may also have an exact slot in the team's calendar.
-  const key = (title) => title.trim().toLowerCase().replace(/\s+/g, " ");
-  const entries = agenda?.entries || [];
-  // A single untimed "Training" day label can refer to the club's named time slot.
-  // Keep separate times, named groups and double sessions intact.
-  const training = rows.filter((row) => row.type === "training");
-  const slots = entries.filter((entry) => agendaType(entry.title) === "training");
-  if (clubInitials && training.length === 1 && slots.length === 1
-    && training[0].start === null && minute(slots[0].start) !== null
-    && key(training[0].title) === "training" && key(slots[0].title) === key(clubInitials + " Training")) {
-    training[0].title = slots[0].title;
-  }
-  for (const entry of entries) {
-    const start = minute(entry.start);
-    const match = rows.find((item) => item.source === "Schedule" && key(item.title) === key(entry.title)
-      && item.start === start);
-    const unscheduled = !match && rows.find((item) => item.source === "Schedule" && item.start === null
-      && key(item.title) === key(entry.title));
-    const item = match || unscheduled || { title: entry.title, type: agendaType(entry.title) };
-    Object.assign(item, { start, end: minute(entry.end), allDay: entry.start === null, source: "Team agenda" });
-    if (!match && !unscheduled) rows.push(item);
-  }
-  return rows;
 }
 
-export function selectHomeDay({ state, date, agenda, sessionMinutes, clock, clubInitials }) {
-  if (agenda?.date !== date) agenda = null;
-  const items = scheduleRows(state, date, agenda, clubInitials);
+function platformDay({ state, date, sessionMinutes, clock }) {
+  const items = scheduleRows(state, date);
   const sessions = items.filter((row) => row.type === "training");
   const session = sessions[0];
-  if (sessions.length === 1 && session.source === "Schedule" && session.start !== null
+  if (sessions.length === 1 && session.start !== null
     && Number.isInteger(sessionMinutes) && sessionMinutes > 0 && session.start + sessionMinutes <= 1440) {
     session.end = session.start + sessionMinutes;
     session.planned = true;
   }
+  return formatDay(items, date, clock);
+}
 
+export function selectHomeDay(options) {
+  const { date, agenda, clock, clubInitials } = options;
+  const current = agenda?.date === date ? agenda : null;
+  const platform = platformDay(options);
+  // Keep standalone teams on their existing planner. Empty or failed feeds never select it.
+  if (current?.enabled === false) return { ...platform, overview: platform };
+
+  const source = clubInitials ? clubInitials + " Schedule" : "Team agenda";
+  const entries = current?.unavailable ? [] : current?.entries || [];
+  const items = entries.map(({ title, start, end }) => ({
+    title, type: agendaType(title), start: minute(start), end: minute(end), allDay: start === null, source,
+  }));
+  const day = formatDay(items, date, clock);
+  // Only the left card can use a higher-priority planned match or session.
+  // Keep the published list and its detail indices independent of that choice.
+  const priority = (item) => scheduleMainEventPriority[item?.type] ?? 99;
+  const platformOverview = priority(platform.main) < priority(day.main);
+  return {
+    ...day,
+    overview: {
+      date, platformOverview, main: platformOverview ? platform.main : day.main,
+      rows: [...day.rows, ...platform.rows],
+    },
+    zone: current?.timeZone || "",
+    loading: agenda === undefined,
+    unavailable: agenda !== undefined && (!current || Boolean(current.unavailable)),
+  };
+}
+
+function formatDay(items, date, clock) {
   const now = minute(clock.time);
   const today = date === clock.date;
   const order = (item) => item.allDay ? -1 : item.start ?? 1441;
@@ -105,8 +113,5 @@ export function selectHomeDay({ state, date, agenda, sessionMinutes, clock, club
   });
   const focus = today ? rows.find((row) => row.ongoing || (row.start !== null && row.start >= now)) : null;
   const main = selectScheduleMainEvent(rows);
-  return {
-    rows, main, date, today, time: clock.time, focus, zone: agenda?.timeZone || "",
-    unavailable: Boolean(agenda?.unavailable),
-  };
+  return { rows, main, date, today, time: clock.time, focus };
 }

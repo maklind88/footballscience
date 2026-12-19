@@ -38,7 +38,7 @@ export function createHomeDayController({
     onChange(value) {
       if (!visible() || (value && value.date !== date)) return;
       if (currentScope() !== scope) return refreshScope();
-      if (!agenda && !value) return;
+      if (agenda === null && value === null) return;
       agenda = value;
       if (value?.timeZone) teamZone = value.timeZone;
       if (today !== todayValue()) return onNewDay();
@@ -59,7 +59,8 @@ export function createHomeDayController({
     win?.clearTimeout?.(timer);
     feed.clear();
     closeActivity();
-    context = day = agenda = scope = null;
+    context = day = scope = null;
+    agenda = undefined;
     teamZone = "";
     remaining = false;
   }
@@ -80,7 +81,7 @@ export function createHomeDayController({
     if (!day || !root) return;
     const feature = root.querySelector(".home-feature");
     const timeline = root.querySelector(".home-timeline");
-    update(feature, renderHomeFeature(day, access), doc);
+    update(feature, renderHomeFeature(day.overview, access), doc);
     timeline.hidden = !access.schedule;
     if (access.schedule) update(timeline, renderHomeTimeline(day, remaining, season, today), doc);
     else update(timeline, "", doc);
@@ -124,7 +125,7 @@ export function createHomeDayController({
       closeActivity();
       if (date !== options.date) {
         remaining = false;
-        agenda = null;
+        agenda = undefined;
       }
     }
     scope = key;
@@ -156,7 +157,7 @@ export function createHomeDayController({
     feed.clear();
     closeActivity();
     if (day || agenda) {
-      agenda = null;
+      agenda = undefined;
       day = null;
       const root = grid();
       if (root) {

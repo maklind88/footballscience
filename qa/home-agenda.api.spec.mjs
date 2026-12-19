@@ -111,7 +111,7 @@ test("Home drops agenda data on a team change, disabled calendar, or lost permis
   expect(calls).toHaveLength(1);
   context.reply = () => response({ enabled: false });
   await sync(date);
-  expect(updates.at(-1)).toBeNull();
+  expect(updates.at(-1)).toEqual({ date, enabled: false });
   expect(timers.size).toBe(0);
   context.access = false;
   await sync("2027-01-17");

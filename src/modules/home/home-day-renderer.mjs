@@ -27,15 +27,16 @@ function meetingButton(day, technical) {
 function heroActions(day, access) {
   const { main, date } = day;
   const training = main?.type === "training";
+  const details = main && !day.platformOverview;
   const target = training && access.session ? `data-dashboard-open-session-date="${esc(date)}"`
-    : main ? `data-home-activity="${main.index}"` : access.schedule ? `data-dashboard-open-schedule-date="${esc(date)}"` : "";
+    : details ? `data-home-activity="${main.index}"` : access.schedule ? `data-dashboard-open-schedule-date="${esc(date)}"` : "";
   if (!target) return "";
   if (main?.type === "match" && access.matchDate === date) {
     return `<button type="button" data-home-pick="match-squad">${icon("staff")}Match squad ${icon("arrow")}</button>
       <button type="button" data-home-pick="starting-xi">Starting XI ${icon("right")}</button>`;
   }
   return `<button type="button" ${target}>${badge(main?.icon || "cal")}
-      ${training && access.session ? "Open session" : main ? "View activity" : "Day schedule"} ${icon("arrow")}</button>
+      ${training && access.session ? "Open session" : details ? "View activity" : main ? "Open Schedule" : "Day schedule"} ${icon("arrow")}</button>
     ${training && access.period ? `<button type="button" data-dashboard-open-periodization-date="${esc(date)}">Periodization ${icon("go")}</button>` : ""}`;
 }
 
@@ -87,7 +88,8 @@ export function renderHomeTimeline(day, remaining, season, todayValue) {
     const active = row === focus;
     return (active ? current : "") + renderRow(row, active);
   }).join("");
-  const empty = day.unavailable ? "Team agenda unavailable." : rows.length ? "No more activities today" : "No scheduled activities";
+  const empty = day.loading ? "Loading day schedule…" : day.unavailable ? "Team agenda unavailable."
+    : rows.length ? "No more activities today" : "No scheduled activities";
   return `<div class="home-timeline-head"><strong>Day schedule</strong>${controls}</div>
     <div class="home-timeline-date">
       <h2>${dayLabel.format(new Date(date + "T00:00:00Z")).replace(",", "")}</h2>
@@ -97,7 +99,6 @@ export function renderHomeTimeline(day, remaining, season, todayValue) {
     <div class="home-day-list">
       ${list}${today && !focus && rows.length ? current : ""}
       ${visible.length ? "" : `<p class="home-day-note">${empty}</p>`}
-      ${day.unavailable && visible.length ? '<p class="home-day-note">Team agenda unavailable.</p>' : ""}
     </div>`;
 }
 

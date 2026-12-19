@@ -5592,10 +5592,9 @@ test("Home keeps the day timeline below the calendar and opens the correct match
   await expect(matchDay).toHaveAttribute("aria-pressed", "true");
   await expect(matchDay).toHaveAccessibleName(/NCC - Boston/);
   await expect(calendar.locator(".dashboard-schedule-day-panel")).toHaveCount(0);
-  const matchRow = timeline.getByRole("button", { name: /NCC - Boston.*19:00/ });
-  await expect(matchRow).toBeVisible();
-  await expect(matchRow.locator(".home-symbol svg")).toBeVisible();
-  await expect(matchRow.locator(".home-timing")).toHaveText("19:00");
+  // The local fixture has a platform match but no authenticated team calendar.
+  await expect(timeline).toContainText("Team agenda unavailable.");
+  await expect(timeline.locator(".home-row")).toHaveCount(0);
   await expect(column.locator(".home-banner h2")).toHaveText("NCC - Boston");
   await birthdayCard.click();
   await expect(birthdayModal).toBeVisible();
@@ -5605,11 +5604,12 @@ test("Home keeps the day timeline below the calendar and opens the correct match
   await matchDay.press("Escape");
   await expect(matchDay).toHaveAttribute("aria-pressed", "false");
   await expect(matchDay).toBeFocused();
-  await expect(matchRow).toHaveCount(0);
+  await expect(timeline.locator(".home-row")).toHaveCount(0);
 
   await lineupPanel.getByRole("button", { name: "Go to match day" }).click();
   await expect(matchDay).toHaveAttribute("aria-pressed", "true");
-  await expect(matchRow).toBeVisible();
+  await expect(timeline).not.toContainText("NCC - Boston");
+  await expect(column.locator(".home-banner h2")).toHaveText("NCC - Boston");
   await lineupPanel.getByRole("button", { name: "View match day schedule" }).click();
   await expect(page.locator('[data-workspace-view="schedule"].is-active')).toBeVisible();
   await expect(page.locator("#scheduleOverviewViewButton")).toHaveCount(0);

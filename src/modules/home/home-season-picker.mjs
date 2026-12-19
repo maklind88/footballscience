@@ -387,5 +387,5 @@ export function createHomeSeasonPicker({
   });
 
   render();
-  return { refresh, reset };
+  return { refresh, reset, teamFor: id => id === userId ? team?.id : undefined };
 }

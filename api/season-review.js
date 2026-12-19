@@ -1,3 +1,4 @@
+const { createHash } = require("node:crypto");
 const { getCurrentActor, sendJson, sendCorsHeaders, parseJsonBody, readConfig, buildSupabaseKeyHeaders } = require("./_lib/supabase-admin.js");
 const { guardApiRequest } = require("./_lib/platform-security.js");
 const { isUuid } = require("./_lib/leaderboard-contract.js");
@@ -40,6 +41,49 @@ function verifyState(state, actor) {
   if (model.document && (!model.importSeasonId || model.document.seasonId !== model.importSeasonId ||
       !model.seasons.some(s => s.id === model.document.seasonId))) fail(403);
   return model;
+}
+
+function validDay(value) {
+  return typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) && !value.startsWith("0000") &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+}
+
+// An invalid bell request must never fall through to the full private workspace.
+function reminderDay(req) {
+  const params = new URL(req.url || policy.route, "https://footballscience.local").searchParams;
+  const query = req.query || {};
+  const count = Object.keys(query).length;
+  if (!params.size && !count) return "";
+  const today = params.get("today") ?? query.today;
+  if (req.method !== "GET" || !validDay(today) ||
+      (params.size && (params.size !== 2 || params.get("reminders") !== "1" || params.get("today") !== today)) ||
+      (count && (count !== 2 || query.reminders !== "1" || query.today !== today))) fail(400);
+  return today;
+}
+
+function reminderProjection({ actorId, teamId, clubId, seasons, followUps }, today) {
+  const started = new Map(seasons.filter(s => typeof s?.id === "string" && isUuid(s.id) &&
+    validDay(s.startsOn) && validDay(s.endsOn) && s.startsOn <= s.endsOn && s.startsOn <= today)
+    .map(s => [s.id, s]));
+  const reminders = [];
+  for (const item of followUps) {
+    const season = started.get(item?.seasonId);
+    if (!season || item.status !== "open" || typeof item.id !== "string" || !isUuid(item.id) ||
+        typeof item.agreement !== "string" || !item.agreement.trim()) continue;
+    const { id, seasonId, dueDate } = item;
+    const { startsOn, endsOn } = season;
+    const nextMatch = item.cadence === "matches-5" ? item.nextMatch : null;
+    if (item.cadence === "matches-5") {
+      // Home checks these candidates against the team's own match schedule.
+      if (dueDate !== "" || !Number.isSafeInteger(nextMatch) || nextMatch <= 0 || nextMatch % 5 !== 0) continue;
+    } else if (!validDay(dueDate) || dueDate < startsOn || dueDate > endsOn || dueDate > today) continue;
+    const occurrence = ["season-review-v1", actorId, teamId, clubId, seasonId, id, dueDate, nextMatch];
+    const receipt = createHash("sha256").update(JSON.stringify(occurrence)).digest("hex");
+    const summary = Array.from(item.agreement.trim().replace(/\s+/g, " "));
+    const title = summary.length > 96 ? summary.slice(0, 95).join("") + "…" : summary.join("");
+    reminders.push({ id, seasonId, startsOn, endsOn, dueDate, nextMatch, receipt, title });
+  }
+  return { actorId, teamId, clubId, reminders };
 }
 
 function hasSavedLink(state, link) {
@@ -120,6 +164,7 @@ function createSeasonReviewHandler({ readActor = getCurrentActor, call = snapsho
       // canPreviewWorkspaces is set exclusively from server configuration and verified Auth app metadata.
       if (!isUuid(actor?.id) || actor.canPreviewWorkspaces !== true || actor.appMetadataRole !== "admin" ||
           actor.status !== "active" || actor.playerOnly) fail(403);
+      const today = reminderDay(req);
       let body;
       if (req.method === "POST") {
         if (req.headers?.["content-type"]?.split(";")[0].trim() !== "application/json") fail(400);
@@ -128,6 +173,7 @@ function createSeasonReviewHandler({ readActor = getCurrentActor, call = snapsho
         if (Buffer.byteLength(JSON.stringify(body)) > maxBytes) fail(413);
       }
       const state = verifyState(await call(actor.id), actor);
+      if (today) return sendJson(res, 200, { ok: true, ...reminderProjection(state, today) });
       const data = body ? await execute(actor, state, body, call) : state;
       return sendJson(res, 200, { ...data, ok: true });
     } catch (error) {

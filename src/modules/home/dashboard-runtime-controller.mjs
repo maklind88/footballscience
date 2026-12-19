@@ -81,6 +81,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
   let schedulePreviewMonthValue = "";
   let schedulePreviewSelectedDate = "";
   let homeSeason = null;
+  let homeTeamId;
 
   const homeDay = createHomeDayController({
     win, doc: documentRef, getGrid: () => getUi().dashboardGrid, selectors: homeContextSelectors,
@@ -106,7 +107,10 @@ export function createDashboardRuntimeController(dependencies = {}) {
     doc: documentRef,
     win,
     onSelect: (season) => {
-      const sameRange = season?.id === homeSeason?.id && season?.startsOn === homeSeason?.startsOn && season?.endsOn === homeSeason?.endsOn;
+      const teamId = seasonPicker.teamFor?.(getCurrentUser()?.id);
+      const sameRange = teamId === homeTeamId && season?.id === homeSeason?.id &&
+        season?.startsOn === homeSeason?.startsOn && season?.endsOn === homeSeason?.endsOn;
+      homeTeamId = teamId;
       homeSeason = season;
       if (sameRange) return;
       schedulePreviewMonthValue = "";
@@ -779,6 +783,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
     getHomeContext,
     getHomeDate,
     getHomeSeason: () => homeSeason,
+    getHomeTeamId: userId => seasonPicker.teamFor?.(userId),
     getSessionPlannerState,
     getSessionTotalMinutes,
     getTodayValue,

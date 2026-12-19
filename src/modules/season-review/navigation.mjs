@@ -5,6 +5,15 @@ export function changeSeason(state, season, page = "overview") {
   Object.assign(state, { season, page, selecting: false, filters: {}, returnTo: null });
 }
 
+// A follow-up keeps its ID when a check-in moves it to the next date or match.
+export function reminderSeason(model, reminder) {
+  if (!reminder?.id || reminder.teamId !== model.teamId || reminder.clubId !== model.clubId) return;
+  const item = model.followUps.find(f => f.id === reminder.id);
+  if (item?.status !== "open" || item.seasonId !== reminder.seasonId ||
+      item.dueDate !== (reminder.dueDate ?? "") || (item.nextMatch ?? 0) !== (reminder.nextMatch ?? 0)) return;
+  return model.seasons.find(s => s.id === item.seasonId);
+}
+
 function reveal(element) {
   if (!element) return;
   element.focus({ preventScroll: true });

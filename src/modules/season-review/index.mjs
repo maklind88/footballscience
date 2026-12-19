@@ -6,7 +6,7 @@ import { showDialog } from "./editor.mjs";
 import { buildCommand } from "./forms.mjs";
 import { button, targetSeasons } from "./ui.mjs";
 import { wasInSeason } from "./domain.mjs";
-import { changeSeason, jump, navigate, revealFollow, updateResults } from "./navigation.mjs";
+import { changeSeason, jump, navigate, reminderSeason, revealFollow, updateResults } from "./navigation.mjs";
 import { seasonSummary, selectionBar, workspace } from "./views.mjs";
 
 function initialSeason(model, win, today) {
@@ -110,7 +110,7 @@ export function mountSeasonReview(context) {
     root.innerHTML = `<section class="sr-panel"><p role="alert">Could not open this workspace.</p>
       ${button("refresh", "Try again")}</section>`;
   }
-  async function load() {
+  async function load(reminder) {
     busy = true;
     root.innerHTML = '<p role="status">Loading…</p>';
     try {
@@ -119,8 +119,10 @@ export function mountSeasonReview(context) {
       install(model);
       const home = initialSeason(model, win, state.today);
       state.homeSeasonId = home?.id;
-      changeSeason(state, home);
+      const target = reminderSeason(model, reminder);
+      changeSeason(state, target || home, target ? "follow" : "overview");
       render();
+      if (target) revealFollow(root, reminder.id);
     } catch {
       if (current()) unavailable();
     } finally { busy = false; }
@@ -255,7 +257,7 @@ export function mountSeasonReview(context) {
   root.addEventListener("click", click, { signal });
   root.addEventListener("change", change, { signal });
   root.addEventListener("input", filter, { signal });
-  load();
+  load(context.reminder);
   return () => {
     controller.abort();
     close();

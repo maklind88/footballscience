@@ -1,3 +1,5 @@
+import { bindSeasonReviewReminders } from "./season-review-reminders.mjs";
+
 const workspaceId = "season-review";
 const uuid = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
 
@@ -39,6 +41,17 @@ export function createSeasonReviewRuntime({
     win.addEventListener("pagehide", reset);
     win.addEventListener("pageshow", event => {
       if (event.persisted) sync(getHubState()?.activeWorkspaceId);
+    });
+  }
+
+  function bindReminders(options) {
+    return bindSeasonReviewReminders({
+      ...options, win, scope, getAuthToken, getSafeWorkspaceId,
+      open(key, reminder) {
+        if (scope()?.key !== key || getHubState()?.activeWorkspaceId !== "home") return;
+        toReview = { key, reminder };
+        if (!setActiveWorkspace(workspaceId)) toReview = null;
+      },
     });
   }
 
@@ -95,7 +108,10 @@ export function createSeasonReviewRuntime({
     if (!current) return reset();
     if (active?.key === current.key) return;
     clear();
-    current.idp = toReview?.key === current.key ? toReview.idp : undefined;
+    if (toReview?.key === current.key) {
+      current.idp = toReview.idp;
+      current.reminder = toReview.reminder;
+    }
     toReview = null;
     current.controller = new AbortController();
     current.isCurrent = () => active === current && current.key === scope()?.key &&
@@ -114,7 +130,7 @@ export function createSeasonReviewRuntime({
       if (!current.isCurrent()) return;
       current.unmount = module.mountSeasonReview({
         root, getAuthToken, actorId: current.actorId, teamId: current.teamId,
-        isCurrent: current.isCurrent, idp: current.idp, openIdp: (idp, scope) => openIdp(current, idp, scope),
+        reminder: current.reminder, isCurrent: current.isCurrent, idp: current.idp, openIdp: (idp, scope) => openIdp(current, idp, scope),
       });
     } catch {
       if (!current.isCurrent()) return;
@@ -128,5 +144,5 @@ export function createSeasonReviewRuntime({
     }
   }
 
-  return { sync, idpAccess };
+  return { sync, idpAccess, bindReminders };
 }

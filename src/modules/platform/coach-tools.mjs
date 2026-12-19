@@ -5,6 +5,7 @@ import { createReminderAccount } from "./coach-reminder-account.mjs";
 import { dockWorkspaceTools } from "./workspace-top-card.mjs";
 
 const symbols = {
+  review: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3",
   meeting: "M3 3h18v13H3zM12 16v5M7 21h10M7 8h10M7 11h6",
   workspace: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   task: "M4 4h16v16H4zM8 12l3 3 6-6",
@@ -44,15 +45,20 @@ export function bindCoachTools(options) {
   let items = [];
   const history = createReminderHistory(doc.defaultView);
   const viewed = new Set();
+  const onChange = () => dialog.open ? render() : updateBell();
+  const review = api.bindReviewReminders?.({ api, owner: scope, onChange });
   const account = createReminderAccount({
     win: doc.defaultView, scope, history, today: () => api.dashboard.getTodayValue(),
-    onChange: () => dialog.open ? render() : updateBell(),
+    onChange,
   });
   function pending() {
     const current = scope();
     const rows = current ? getHomeReminders(api) : [];
+    // Private reminders never enter Home search, dashboard tasks or the schedule.
+    rows.unshift(...(review?.rows() || []));
     const unread = history.unread(current, rows);
-    return account.observe(current, rows) ? null : unread;
+    const receipts = rows.map(row => row.type === "review" ? { type: row.type, id: row.id, keywords: "" } : row);
+    return account.observe(current, receipts) || (!unread.length && review?.checking()) ? null : unread;
   }
   function updateBell(rows = pending()) {
     const unread = Boolean(rows?.length);
@@ -119,6 +125,7 @@ export function bindCoachTools(options) {
   function openNotifications() {
     if (!scope() || dialog.open || doc.querySelector("dialog[open]")) return;
     openedFor = scope();
+    review?.checkOnOpen();
     account.checkOnOpen();
     homeSearch.close();
     doc.querySelectorAll(".platform-nav-more[open], .home-season-disclosure[open]").forEach(el => el.open = false);
@@ -139,6 +146,7 @@ export function bindCoachTools(options) {
   function activate(row) {
     const go = id => api.setActive(id) !== false && api.getActive() === id;
     switch (row.type) {
+      case "review": review?.activate(row.id); break;
       case "date": if (go("schedule")) api.openDate(row.id); break;
       case "session": if (go("session-planner")) api.openSession(row.id); break;
       case "player": if (go("player-profiles")) api.openPlayer(row.id); break;
@@ -206,7 +214,8 @@ export function bindCoachTools(options) {
   const observer = new MutationObserver(() => {
     if (dialog.open && scope() !== openedFor) dialog.close();
     homeSearch.refresh();
-    updateBell();
+    if (dialog.open && items.some(row => row.type === "review")) render();
+    else updateBell();
   });
   observer.observe(hub, { attributes: true, attributeFilter: ["hidden"] });
   const grid = doc.getElementById("dashboardGrid");

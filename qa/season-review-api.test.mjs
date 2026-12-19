@@ -31,31 +31,99 @@ function mock(actor = owner, data = state, failWrite = false) {
       return input.action === "resolve" ? { ok: true } : { ...data, version: data.version+1 };
     },
   });
-  const send = async (command, extra) => {
+  const request = async (options = {}) => {
     const headers = {};
-    const req = { method: command ? "POST" : "GET", headers: { "content-type": "application/json" },
-      body: command && { actorId, clubId, teamId, version: data.version, command, ...extra } };
+    const req = { method: "GET", headers: { "content-type": "application/json" }, ...options };
     let payload;
     const res = { setHeader(key,value) { headers[key] = value; }, end(body) { payload = JSON.parse(body); } };
     await handler(req,res);
     assert.equal(headers["Cache-Control"], "private, no-store");
+    assert.equal(headers.Vary, "Authorization");
     if (res.statusCode !== 200) assert.doesNotMatch(JSON.stringify(payload), /PRIVATE ERROR|Sample|Fictional/);
-    return res.statusCode;
+    return { status: res.statusCode, payload };
   };
-  return { send, calls };
+  const send = async (command, extra) => (await request(command && {
+    method: "POST", body: { actorId, clubId, teamId, version: data.version, command, ...extra },
+  })).status;
+  return { send, calls, request };
 }
+
+const query = { reminders: "1", today: "2027-03-01" };
+const url = "/api/season-review?" + new URLSearchParams(query);
 
 test("Anonymous, player, another admin, paused owner and edited user metadata are denied before reads", async () => {
   for (const actor of [null, { ...owner, playerOnly: true }, { ...owner, id: uuid(7), canPreviewWorkspaces: false },
     { ...owner, status: "paused" }, { ...owner, appMetadataRole: "coach" }, { ...owner, role: "coach" }]) {
     const api = mock(actor);
     for (const cmd of [undefined, note, addFile]) assert.equal(await api.send(cmd), actor ? 403 : 401);
+    assert.equal((await api.request({ url })).status, actor ? 403 : 401);
     assert.equal(api.calls.length, 0);
   }
   assert.equal(hasModulePermission({ role: "admin" }, "season-review", "read"), false);
   assert.equal(hasModulePermission(owner, "season-review", "export"), false);
   assert.equal(await mock().send(), 200);
   assert.equal(await mock(owner,{...state,actorId:uuid(8)}).send(), 403);
+  assert.equal((await mock(owner,{...state,actorId:uuid(8)}).request({ query })).status, 403);
+});
+
+test("Malformed or ambiguous reminder requests cannot read or write the private workspace", async () => {
+  const api = mock();
+  for (const options of [
+    { url: "/api/season-review?reminders=1" }, { query: { today: query.today } },
+    { url: url + "&today=2027-02-01" }, { url: url + "&teamId=" + uuid(41) },
+    { query: { ...query, reminders: ["1"] } }, { query: { ...query, reminders: "0" } },
+    { query: { ...query, today: "2027-02-29" } }, { url, query: { ...query, today: "2027-03-02" } },
+    { url, method: "POST", body: { actorId, teamId, clubId, version: 0, command: note } },
+  ]) {
+    const { status, payload } = await api.request(options);
+    assert.equal(status, 400);
+    assert.deepEqual(Object.keys(payload).sort(), ["ok", "reason"]);
+  }
+  assert.equal(api.calls.length, 0);
+});
+
+const due = { id: uuid(20), seasonId: next, status: "open", agreement: "  Review\n  timing  ", dueDate: query.today,
+  history: [{ action: "PRIVATE ACTION" }], contact: "PRIVATE CONTACT", focus: "PRIVATE FOCUS" };
+const match = { ...due, id: uuid(21), cadence: "matches-5", nextMatch: 5, dueDate: "", agreement: "Review matches" };
+
+test("The bell gets only due open items and valid match candidates in started seasons, with no private source fields", async () => {
+  const excluded = [
+    { status: "closed" }, { seasonId: uuid(40) }, { dueDate: "2027-03-02" }, { dueDate: "2027-02-30" },
+    { dueDate: "2026-12-31" }, { dueDate: "" }, { agreement: "" }, { id: "wrong" },
+  ].map((patch, i) => ({ ...due, id: uuid(50+i), ...patch }));
+  const api = mock(owner, { ...state, document: { seasonId: first, text: source }, reflections: [note],
+    followUps: [due, match, ...excluded, { ...match, dueDate: query.today }, { ...match, status: "closed" },
+      ...[0, -5, 4, 5.5, "5", null].map(nextMatch => ({ ...match, nextMatch }))] });
+  const { status, payload } = await api.request({ url });
+  assert.equal(status, 200);
+  assert.deepEqual(api.calls, [{ id: actorId, input: undefined }]);
+  const { startsOn, endsOn } = seasons[1];
+  const [dateReceipt, matchReceipt] = payload.reminders.map(row => row.receipt);
+  for (const receipt of [dateReceipt, matchReceipt]) assert.match(receipt, /^[a-f0-9]{64}$/);
+  assert.deepEqual(payload, { ok: true, actorId, teamId, clubId, reminders: [
+    { id: due.id, seasonId: next, startsOn, endsOn, dueDate: query.today, nextMatch: null, receipt: dateReceipt, title: "Review timing" },
+    { id: match.id, seasonId: next, startsOn, endsOn, dueDate: "", nextMatch: 5, receipt: matchReceipt, title: "Review matches" },
+  ] });
+  assert.deepEqual((await api.request({ query })).payload, payload);
+  assert.deepEqual((await api.request({ url, query })).payload, payload);
+  assert.deepEqual((await api.request({ query: { ...query, today: "2026-12-31" } })).payload.reminders, []);
+});
+
+test("An overdue reminder keeps its receipt until the scheduled occurrence or scope changes", async () => {
+  const read = async (item, overrides = {}, today = "2028-01-01") => {
+    const api = mock(owner, { ...state, followUps: [item], ...overrides });
+    const { payload } = await api.request({ query: { ...query, today } });
+    return payload.reminders[0];
+  };
+  const { receipt } = await read(due, {}, query.today);
+  const edited = await read({ ...due, agreement: "A".repeat(200) }, { version: 2 });
+  assert.equal(edited.title.length, 96);
+  assert.equal(edited.receipt, receipt);
+  assert.notEqual((await read({ ...due, dueDate: "2027-03-02" })).receipt, receipt);
+  assert.notEqual((await read({ ...due, id: uuid(24) })).receipt, receipt);
+  assert.notEqual((await read(due, { clubId: uuid(30) })).receipt, receipt);
+  assert.notEqual((await read(due, { teamId: uuid(31) })).receipt, receipt);
+  assert.notEqual((await read(match)).receipt, (await read({ ...match, nextMatch: 10 })).receipt);
 });
 
 test("Owner and exact version, club and team are required on writes, errors do not echo content", async () => {

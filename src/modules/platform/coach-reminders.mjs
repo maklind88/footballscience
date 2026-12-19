@@ -2,7 +2,7 @@
 export const reminderStorageKey = scope => "fs-home-reminders-v1:" + scope;
 
 const legacyKey = row => JSON.stringify([row.type, row.id, row.keywords]);
-export const reminderKey = row => row.eventId
+export const reminderKey = row => row.type === "review" ? JSON.stringify(["private", row.id]) : row.eventId
   ? JSON.stringify([row.type, row.id, row.keywords, row.eventId])
   : legacyKey(row);
 

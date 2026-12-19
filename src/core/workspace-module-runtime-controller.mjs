@@ -602,6 +602,7 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
   }
 
   return Object.freeze({
+    bindReviewReminders: seasonReview.bindReminders,
     bindWorkspaceModuleEvents,
     canEditLeaderboard: leaderboardRuntime.canEdit,
     canViewLeaderboard: leaderboardRuntime.canView,

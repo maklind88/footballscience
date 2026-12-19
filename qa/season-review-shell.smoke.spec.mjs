@@ -8,7 +8,7 @@ const privateText = "A private note for the fixture.";
 const link = { playerId, focusId };
 const focusSelector = '[data-idp-select-focus="' + focusId + '"]';
 
-async function fixture(page, { owner = true, workspace = "schedule", original = false } = {}) {
+async function fixture(page, { owner = true, workspace = "schedule", original = false, reminder = false } = {}) {
   const { server } = await installSdpAppFixture(page, { canPreviewWorkspaces: owner });
   const actorId = server.actor.id;
   const review = {
@@ -31,14 +31,47 @@ async function fixture(page, { owner = true, workspace = "schedule", original = 
   await page.addInitScript(({ actorId, teamId }) => {
     localStorage.setItem("football-home-season-v1:" + JSON.stringify([actorId, teamId]), "qa-season");
   }, { actorId, teamId });
-  const calls = { resolve: [], idpWrites: [], opens: 0, allow: true, available: true };
+  const item = { id: "qa-private-follow", seasonId: "qa-next", sourceSeasonId: "qa-season",
+    status: "open", history: [], blockIds: [], reflectionId: "qa-note", agreement: "Private January conversation",
+    cadence: "weekly", dueDate: "2027-01-04" };
+  if (reminder === "match") {
+    Object.assign(item, { cadence: "matches-5", dueDate: "", nextMatch: 5 });
+    const key = "football-schedule-v1";
+    const schedule = JSON.stringify({
+      importVersion: "ncc-2026-numbers-v1", selectedDate: "2027-03-01", selectedYear: 2027, selectedMonthIndex: 2,
+      events: Array.from({ length: 5 }, (_, i) => ({
+        id: "match-" + i, date: "2027-02-0" + (i+1), type: "match", title: "QA Match " + (i+1),
+      })),
+    });
+    await page.addInitScript(({ key, schedule }) => localStorage.setItem(key, schedule), { key, schedule });
+    await page.route("**/api/app-state**", route => route.request().method() === "GET" ? route.fulfill({ json: {
+      ok: true, entries: { [key]: schedule },
+      metadata: { [key]: { revision: 2, organizationId: "set-pieces-org", moduleId: "schedule" } },
+    } }) : route.fallback());
+  }
+  if (reminder) review.followUps.push(item);
+  const calls = { days: [], receipts: [], resolve: [], idpWrites: [], opens: 0, allow: true, available: true };
   await page.route("**/api/team-seasons", route => route.fulfill({
     json: { ok: true, team: { id: teamId, name: review.teamName }, seasons: review.seasons },
   }));
+  await page.route("**/api/notification-receipts**", route => {
+    if (route.request().method() === "POST") calls.receipts.push(...route.request().postDataJSON().receipts);
+    return route.fulfill({ json: { ok: true, userId: actorId, teamId, receipts: calls.receipts } });
+  });
   await page.route("**/api/season-review**", route => {
     const request = route.request();
     expect(request.headers().authorization).toMatch(/^Bearer .+/);
     if (request.method() === "GET") {
+      const params = new URL(request.url()).searchParams;
+      if (params.has("reminders")) {
+        const today = params.get("today");
+        calls.days.push(today);
+        const { startsOn, endsOn } = review.seasons[1];
+        const { id, dueDate, seasonId } = item;
+        const reminders = reminder && today >= dueDate
+          ? [{ id, dueDate, seasonId, startsOn, endsOn, title: item.agreement, nextMatch: item.nextMatch ?? null, receipt: "d".repeat(64) }] : [];
+        return route.fulfill({ json: { ok: true, actorId, teamId, clubId: review.clubId, reminders } });
+      }
       calls.opens++;
       return route.fulfill({ json: review });
     }
@@ -131,6 +164,7 @@ test("Other administrators see no review, including on a direct link and inside 
   await page.locator(focusSelector).click();
   await expect(page.locator("[data-idp-review-season]")).toHaveCount(0);
   expect(calls.opens).toBe(0);
+  expect(calls.days).toEqual([]);
 });
 
 test("Verified owner sees Season Review only in More and sign-out clears the private surface", async ({ page }) => {
@@ -222,5 +256,60 @@ test("The original stays readable below the shared header on mobile and desktop"
     await expect(root.locator(".srd-body input")).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
+  expect(calls.resolve).toEqual([]);
+});
+
+test("Only the owner's Home bell opens the exact due follow-up without marking it complete", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2027-01-04T15:00:00Z"));
+  const { root, calls, actorId } = await fixture(page, { workspace: "home", reminder: true });
+  const bell = page.locator("#homeNotifications");
+  const dialog = page.getByRole("dialog", { name: "Notifications" });
+  const title = "Private January conversation";
+  const dismiss = page.locator("#dashboardModalRoot:not([hidden])").locator("[data-dashboard-tutorial-never], [data-dashboard-news-dismiss]").first();
+  if (await dismiss.isVisible()) await dismiss.click();
+  await expect.poll(() => calls.days).toContain("2027-01-04");
+  await expect(bell).toHaveAccessibleName("Notifications, unread");
+  expect(calls.opens).toBe(0);
+  await expect(page.locator("body")).not.toContainText(title);
+  await bell.click();
+  const row = dialog.getByRole("button", { name: new RegExp(title) });
+  await expect(row).toContainText("Season Review · Only you · Due today");
+  await expect(dialog).not.toContainText(privateText);
+  await row.click();
+  await expect(root.locator('[data-sr-item="qa-private-follow"]')).toBeFocused();
+  await expect(root.locator('[aria-current="page"]')).toHaveText("Follow-up");
+  await expect(root.locator(".sr-heading")).toContainText("1 Jan 2027");
+  expect(calls.resolve).toEqual([]);
+  expect(page.url()).not.toContain("qa-private-follow");
+  const key = "football-home-season-v1:" + JSON.stringify([actorId, teamId]);
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe("qa-season");
+  await expect.poll(() => calls.receipts.length).toBeGreaterThan(0);
+  expect(calls.receipts.every(hash => /^[0-9a-f]{64}$/.test(hash))).toBe(true);
+  const stored = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]));
+  expect(stored).not.toContain(title);
+  expect(stored).not.toContain("qa-private-follow");
+  await page.goBack();
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "home");
+  await bell.click();
+  await expect(dialog).not.toContainText("Checking notifications");
+  await expect(dialog).not.toContainText(title);
+});
+
+test("The mobile bell asks about match five and removes private rows on sign-out", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date("2027-03-01T15:00:00Z"));
+  const { calls } = await fixture(page, { workspace: "home", reminder: "match" });
+  const dismiss = page.locator("#dashboardModalRoot:not([hidden])").locator("[data-dashboard-tutorial-never], [data-dashboard-news-dismiss]").first();
+  if (await dismiss.isVisible()) await dismiss.click();
+  const bell = page.locator("#homeNotifications");
+  await expect(bell).toHaveAccessibleName("Notifications, unread");
+  await bell.click();
+  const dialog = page.getByRole("dialog", { name: "Notifications" });
+  await expect(dialog).toContainText("Season Review · Only you · Has match 5 been played?");
+  expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.evaluate(() => window.__qaSetPiecesAuth("SIGNED_OUT", null));
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("Private January conversation");
+  expect(calls.opens).toBe(0);
   expect(calls.resolve).toEqual([]);
 });

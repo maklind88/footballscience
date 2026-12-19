@@ -3291,6 +3291,7 @@ bindCoachTools({
   getSchedule: dashboardHomeContextSelectors.getScheduleState, isTraining: isScheduleSessionEvent,
   openDate: date => scheduleWorkspaceController?.selectDate(date), openSession: selectSessionPlannerDate,
   dashboard: dashboardRuntimeController, getTasks: readDashboardTasks,
+  bindReviewReminders: workspaceModuleRuntimeController.bindReviewReminders,
 });
 function closeChatMenus(x = null) {
   ui.dashboardChatWidgetRoot

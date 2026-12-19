@@ -184,6 +184,7 @@ async function recordAnalysisOperation(value = {}, actor = {}) {
   const collaborationSessionId = sessionResult?.ok ? requestedSessionId : null;
   const entityType = normalizeText(value.entityType || value.entity_type, 80);
   const operationType = normalizeText(value.operationType || value.operation_type, 120);
+  if (operationType === "bench.send") return { ok:false, status:403, reason:"Use the match bench." };
   if (!entityType || !operationType) {
     return { ok: false, status: 400, reason: "An operation type and entity type are required." };
   }

@@ -1,4 +1,5 @@
 const { createHash } = require("node:crypto");
+const { matchBench } = require("./video-analysis-bench.js");
 const { parseJsonBody, sendJson } = require("./supabase-admin.js");
 const {
   MAX_BODY_BYTES,
@@ -1001,6 +1002,14 @@ function statusPayload(actor) {
 
 async function handleVideoAnalysisRequest(req, res, actor) {
   const url = new URL(req.url || "/api/video-analysis", "https://footballscience.local");
+  if (["bench-inbox", "send-bench-clip"].includes(url.searchParams.get("action"))) {
+    res.setHeader("Cache-Control", "private, no-store");
+    const write = url.searchParams.get("action") === "send-bench-clip";
+    if (req.method !== (write ? "POST" : "GET")) return sendJson(res, 405, { ok:false, reason:"Method not allowed." });
+    const input = write ? await parseJsonBody(req, { maxBytes:4096 }) : Object.fromEntries(url.searchParams);
+    const result = await matchBench(input, actor, write);
+    return sendJson(res, result.ok ? 200 : result.status || 500, result.ok ? result.payload : { ok:false, reason:result.reason });
+  }
   if (url.searchParams.get("action") === "player-clip-history") {
     res.setHeader("Cache-Control", "private, no-store");
     if (req.method !== "GET") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });

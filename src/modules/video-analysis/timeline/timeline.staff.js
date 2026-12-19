@@ -166,6 +166,7 @@ export function renderStaffPicker(state) {
         </fieldset>
         <button type="button" data-staff-scope="apply" ${mine || !selected.length ? "disabled" : ""}>Apply</button>` : ""}
       ${timelineTools(state.timeline?.zoom)}
+      ${state.video?.id && state.match?.id ? '<button type="button" data-bench-inbox aria-haspopup="dialog">Bench inbox</button>' : ""}
     </div>`;
 }
 

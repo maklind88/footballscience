@@ -38,7 +38,7 @@ export function preserveTimelineViewport(root) {
   };
 }
 
-export function createTimelineClipEditor({ getState, getRoot, getContext, savePlaylist, playerClipRepository, pause, subscribe }) {
+export function createTimelineClipEditor({ getState, getRoot, getContext, savePlaylist, playerClipRepository, benchRepository, pause, subscribe }) {
   let dialog = null;
   let activeClip = null;
   let pending = false;
@@ -149,6 +149,10 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     if (returnLibraryTrigger) {
       const original = returnLibraryTrigger;
       returnLibraryTrigger = null;
+      if (original.matches("[data-bench-open]")) {
+        root?.querySelector("[data-staff-picker]")?.focus({ preventScroll:true });
+        return;
+      }
       const button = original.isConnected ? original : [...(root?.querySelectorAll("[data-clip-library-open-clip]") || [])]
         .find(item => item.dataset.clipLibraryOpenClip === returnClipId);
       (button || root?.querySelector("[data-clip-library-search] input"))?.focus({ preventScroll: true });
@@ -455,11 +459,11 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     restoreViewport = preserveTimelineViewport(getRoot());
     pause();
     originalContext = contextKey();
-    const openBench = createBenchQueue();
+    const openBench = createBenchQueue({ getState, repository: benchRepository });
     returnLane = trigger?.closest(".video-analysis-lane")?.querySelector("[data-video-analysis-timeline-category-label]")?.dataset.videoAnalysisTimelineCategoryLabel || "";
     returnToRow = Boolean(trigger?.matches("[data-video-analysis-timeline-category]"));
     returnPlaylistKey = trigger?.dataset.playlistLibraryOpen || "";
-    returnLibraryTrigger = trigger?.matches("[data-clip-library-open-clip]") ? trigger : null;
+    returnLibraryTrigger = trigger?.matches("[data-clip-library-open-clip], [data-bench-open]") ? trigger : null;
     returnClipId = clip.id;
     const doc = getRoot().ownerDocument;
     dialog = doc.createElement("dialog");
@@ -473,7 +477,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     review = createClipReview(exactPlaylist ? row.clipIds.map(id => playlistClipVersion(selectedClips.find(item => item.id === id), row.query.clipEdits?.[id])) : selectedClips, "Clips", { preserveOrder: Boolean(exactPlaylist) });
     dialog.className = `video-analysis-clip-editor${rowClips || selectedClips.length > 1 ? " is-row-review" : ""}`;
     dialog.setAttribute("aria-labelledby", "video-analysis-clip-editor-title");
-    editorTitle = returnLibraryTrigger?.textContent.trim() || savedPlaylist?.label
+    editorTitle = returnLibraryTrigger?.dataset.benchOpen || returnLibraryTrigger?.textContent.trim() || savedPlaylist?.label
       || trigger?.closest(".video-analysis-lane")?.querySelector(".video-analysis-lane__name")?.textContent || "";
     if (selectedClips.length > (rowClips?.length || 1)) editorTitle = "Selected clips";
     editorTitle ||= getClipPrimaryLabel(clip, getState().timeline?.laneMode || "all") || "Selected clip";
@@ -524,7 +528,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
           if (contextKey() !== originalContext) return;
           if (id === activeClip.id) preview?.restart();
           else selectReviewClip(id);
-        });
+        }, !row && !savedPlaylist && !review.hasDrafts());
         return;
       }
       const shareTrigger = event.target.closest("[data-player-clip-share]");

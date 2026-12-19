@@ -16,6 +16,7 @@ import { createTimelineClipEditor, preserveTimelineViewport } from "./timeline/t
 import { createTimelineRowOrderController } from "./timeline/timeline.row-order.controller.js";
 import { canChangeTag, handleStaffPicker, staffLanes, staffTimelineClips, paintStaffCheck } from "./timeline/timeline.staff.js";
 import { createStaffSync, timelineClipLimit } from "./timeline/timeline.staff-sync.js";
+import { openBenchInbox } from "./timeline/benchInbox.js";
 import { selectTimelineGroup, selectTimelineRows, selectedTimelineRowKeys } from "./timeline/timeline.selection.js";
 import { preserveClipBrowserFocus } from "./services/clipBrowserFocus.js";
 import { VIDEO_SHUTTLE_MIN_SPEED, VIDEO_SHUTTLE_MIN_DELTA_PX, VIDEO_SHUTTLE_IDLE_MS, VIDEO_SHUTTLE_MAX_FRAME_MS,
@@ -363,6 +364,7 @@ function timelineClipEditor(context = {}) {
       getState: () => run.store.getState(),
       getRoot: () => getRoot(run.context || context),
       playerClipRepository: run.mediaProduction,
+      benchRepository: run.timelines,
       subscribe: listener => run.store.subscribe(listener),
       savePlaylist: draft => run.timelineWorkspaceRuntime.savePlaylist(draft),
       pause: () => {
@@ -4552,6 +4554,12 @@ export function handleClick(event, context = {}) {
   const run = ensureRuntime(context);
   const target = eventElement(event);
   if (!target?.closest) return false;
+  if (target.closest("[data-bench-inbox]")) {
+    target.closest("[popover]")?.hidePopover();
+    openBenchInbox(target.ownerDocument, run, () => runtime === run && isFsPlayerInteractionActive(context, run.store.getState()),
+      (clip, button) => timelineClipEditor(context).open(clip, button));
+    return true;
+  }
   if (target.closest("[data-staff-refresh]")) {
     run.staffSync.checkNow();
     return true;

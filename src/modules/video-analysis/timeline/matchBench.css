@@ -1,4 +1,4 @@
-.video-analysis-clip-editor dialog.fs-bench {
+.video-analysis-clip-editor dialog.fs-bench, dialog.fs-bench.fs-inbox {
   box-sizing:border-box; width:min(396px,calc(100vw - 28px)); max-height:calc(100dvh - 40px);
   padding:0; margin:auto 18px auto auto; color:#152239; background:white;
   border:1px solid #d4dce5; border-radius:8px; font:600 13px/1.4 system-ui; overflow:auto;
@@ -30,3 +30,10 @@ dialog.fs-bench ol { list-style:none; padding:0; margin:0; }
 dialog.fs-bench li button:first-child { flex:1; text-align:left; justify-items:start; border:0; overflow-wrap:anywhere; }
 dialog.fs-bench button:hover { filter:brightness(.95); }
 dialog.fs-bench button svg { width:16px; height:16px; }
+dialog.fs-bench [hidden] { display:none; }
+dialog.fs-bench button:disabled { opacity:.65; cursor:default; }
+dialog.fs-bench.fs-inbox li button { gap:3px; padding:10px 5px; }
+dialog.fs-bench.fs-inbox li button:hover { background:#eff6f5; }
+dialog.fs-bench.fs-inbox li button:disabled { opacity:1; }
+dialog.fs-bench.fs-inbox [role=status] { color:#465873; font-size:12px; }
+dialog.fs-bench.fs-inbox header strong { flex:1; }

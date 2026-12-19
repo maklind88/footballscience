@@ -23,6 +23,16 @@ function idempotencyKey(timeline = {}) {
 export function createTimelineWorkspaceRepository(context = {}) {
   const getAuthToken = context.getAuthToken || (() => "");
   return {
+    sendBenchClip(message) {
+      return requestJson(buildVideoAnalysisApiUrl("send-bench-clip"), {
+        method: "POST", body: JSON.stringify(message), signal: AbortSignal.timeout(15000),
+      }, getAuthToken);
+    },
+    benchInbox(source, signal) {
+      return requestJson(buildVideoAnalysisApiUrl("bench-inbox", source), {
+        method: "GET", cache: "no-store", signal,
+      }, getAuthToken);
+    },
     list(matchId, limit = 40, offset = 0, timelineId = "") {
       return requestJson(
         buildVideoAnalysisApiUrl("timelines", { matchId, limit, offset, timelineId }),

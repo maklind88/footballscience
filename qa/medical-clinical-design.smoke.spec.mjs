@@ -700,10 +700,34 @@ for (const width of [1418, 820, 390, 320]) {
     await bank.getByRole("button", { name: "View Single-leg squat / step-down control", exact: true }).press("Enter");
     await expect(search).toBeHidden();
     await expect(target).toHaveValue("qa-design-case");
+    await expect(bank.locator(".medical-exercise-detail-notes [data-medical-exercise-target]")).toBeVisible();
+    const choice = await bank.getByRole("button", { name: "Choose for program" }).boundingBox();
+    const selectedProgram = await target.boundingBox();
+    expect(Math.abs(selectedProgram.width - choice.width)).toBeLessThanOrEqual(1);
+    expect(selectedProgram.y + selectedProgram.height).toBeLessThanOrEqual(choice.y);
     await bank.getByRole("button", { name: "Back to exercises", exact: true }).click();
     await expect(search).toHaveValue("step-down");
+    await expect(bank.getByRole("button", { name: "View Single-leg squat / step-down control", exact: true })).toBeFocused();
+    await search.fill("knee step down");
+    await expect(bank.locator("[data-medical-rtp-exercise-count]")).toHaveText("1");
     await search.fill("no-such-exercise-qa");
     await expect(bank.locator("[data-medical-rtp-exercise-empty]")).toBeVisible();
+    await bank.getByRole("button", { name: "Clear filters" }).click();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue("");
+    await expect(bank.getByLabel("Body area", { exact: true })).toHaveValue("all");
+    await expect(target).toHaveValue("qa-design-case");
+    await expect(bank.locator("[data-medical-rtp-exercise]:visible")).toHaveCount(72);
+    const scroller = bank.locator("[data-medical-rtp-exercise-overlay-body]");
+    const last = bank.locator("[data-medical-exercise-detail]").last();
+    await last.scrollIntoViewIfNeeded();
+    const before = await scroller.evaluate(node => node.scrollTop);
+    expect(before).toBeGreaterThan(0);
+    await last.click();
+    await expect(bank.locator("[data-medical-exercise-details]")).toContainText("Individual clinical plan");
+    await bank.getByRole("button", { name: "Back to exercises", exact: true }).click();
+    await expect(last).toBeFocused();
+    expect(Math.abs(await scroller.evaluate(node => node.scrollTop) - before)).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => localStorage.getItem("football-medical-team-v1"))).toBe(stored);
   });
 }
@@ -773,6 +797,9 @@ for (const width of [1418, 390]) {
     const dialog = page.locator("#medical-rtp-profile-dialog");
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('[data-medical-rtp-guide-group="decision"]')).toHaveText("Overview");
+    await expect(dialog.getByRole("heading", { name: "Red flags" })).toBeVisible();
+    await dialog.getByText("Exercise starters", { exact: true }).click();
+    await expect(dialog.locator(".rehab-guide-starters .medical-rtp-exercise-card").first()).toBeVisible();
     await dialog.getByRole("button", { name: "On the pitch", exact: true }).click();
     await expect(dialog.locator('[data-medical-rtp-guide-group-panel="field"]')).toBeVisible();
     await page.keyboard.press("Escape");
@@ -788,6 +815,8 @@ for (const width of [1418, 390]) {
     await library.locator("[data-medical-rtp-library-search]").fill("zzzzunmatched");
     await expect(cards).toHaveCount(0);
     await expect(library.locator("[data-medical-rtp-library-empty]")).toBeVisible();
+    await library.getByRole("button", { name: "Player programs", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Player programs" })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("football-medical-team-v1"))).toBe(stored);
   });
 }
@@ -986,6 +1015,7 @@ test("Medical exercise browsing never assigns without an explicit player and pre
   await expect(bank.locator("[data-medical-exercise-feedback]")).toHaveText("Select a player and injury first.");
   await expect(bank.getByLabel("Player / injury")).toBeFocused();
   await bank.getByLabel("Player / injury").selectOption("qa-design-case");
+  await expect(bank.locator("[data-medical-exercise-feedback]")).toBeEmpty();
   await bank.getByRole("button", { name: "Choose for program" }).click();
   const panel = page.locator('[data-medical-rehab-program-panel="qa-design-case"]');
   const form = panel.locator("[data-medical-board-exercise-form]");

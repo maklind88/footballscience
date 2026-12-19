@@ -104,16 +104,12 @@ ${renderTabs(parent, primary, "medical-ops-tabs-top")}
   };
 
   const renderSubmenu = activeTab => {
-    const items = activeTab === "rtp-library"
-      ? [["programs", "Player programs"], ["rtp-library", "RTP Library"]]
-      : ["season", "history", "recovery"].includes(activeTab)
-        ? [["season", "Summary"], ["history", "History"], ["recovery", "Recovery"]]
-        : [];
-    if (!items.length) return "";
+    if (!["season", "history", "recovery"].includes(activeTab)) return "";
+    const items = [["season", "Summary"], ["history", "History"], ["recovery", "Recovery"]];
     const menu = `<nav class="medical-submenu" aria-label="Medical sections">${items.map(([key, label]) =>
       `<button type="button" data-medical-subtab="${key}" aria-pressed="${activeTab === key}">${label}</button>`
     ).join("")}</nav>`;
-    return activeTab === "rtp-library" ? menu : `<div class="medical-reports-toolbar"><h2>Reports</h2>${menu}</div>`;
+    return `<div class="medical-reports-toolbar"><h2>Reports</h2>${menu}</div>`;
   };
 
   const rtpProgramRenderer = createMedicalRtpProgramRenderer({

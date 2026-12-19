@@ -9,10 +9,7 @@ import { createMedicalExerciseWorkflow } from "./medical-rtp-exercise-workflow.m
 import { stopMedicalExerciseVideos } from "./medical-exercise-video-controller.mjs";
 import { updateMedicalProgramExercise } from "./medical-program-exercise-update.mjs";
 import { MEDICAL_RTP_LIBRARY_PAGE_SIZE } from "./medical-rtp-library-renderer.mjs";
-import {
-  normalizeMedicalRtpClinicalQuery,
-  rankMedicalRtpClinicalCards,
-} from "./medical-rtp-library-search.mjs";
+import { rankMedicalRtpClinicalCards } from "./medical-rtp-library-search.mjs";
 
 function callOptional(fn, ...args) {
   return typeof fn === "function" ? fn(...args) : undefined;
@@ -170,11 +167,11 @@ export function bindMedicalRuntimeBindings(deps = {}) {
     if (count) count.textContent = String(matchingCards.length);
     const shown = library.querySelector("[data-medical-rtp-library-shown]");
     if (shown) shown.textContent = String(shownCount);
-    const orderLabel = library.querySelector("[data-medical-rtp-library-order]");
-    if (orderLabel) {
-      orderLabel.textContent = normalizeMedicalRtpClinicalQuery(query) ? "best matches" : "all injuries";
-    }
+    const pageSummary = library.querySelector("[data-rehab-page-summary]");
+    if (pageSummary) pageSummary.hidden = shownCount === matchingCards.length;
     const hasFilters = Boolean(query || Object.values(filters).some(value => value !== "all"));
+    const matches = library.querySelector("[data-rehab-matches]");
+    if (matches) matches.hidden = !hasFilters;
     const reset = library.querySelector("[data-medical-rtp-library-reset]");
     if (reset) reset.hidden = !hasFilters;
     const common = library.querySelector(".medical-rtp-common-guides");
@@ -192,14 +189,17 @@ export function bindMedicalRuntimeBindings(deps = {}) {
   const filterMedicalRtpExerciseCatalog = () => {
     const catalog = queryWorkspace(workspaceElement, "[data-medical-rtp-exercise-catalog]");
     if (!catalog) return;
-    const query = String(catalog.querySelector("[data-medical-rtp-exercise-search]")?.value || "").trim().toLowerCase();
+    const normalize = value => String(value || "").toLowerCase().replace(/[-/]+/g, " ").trim();
+    const query = catalog.querySelector("[data-medical-rtp-exercise-search]")?.value?.trim() || "";
+    const terms = normalize(query).split(/\s+/);
     const filters = Array.from(catalog.querySelectorAll("[data-medical-rtp-exercise-filter]")).reduce((acc, control) => {
       acc[control.dataset.medicalRtpExerciseFilter] = String(control.value || "all").toLowerCase();
       return acc;
     }, {});
     let visibleCount = 0;
     catalog.querySelectorAll("[data-medical-rtp-exercise]").forEach((card) => {
-      const matchesQuery = !query || String(card.dataset.search || "").toLowerCase().includes(query);
+      const text = normalize(card.dataset.search);
+      const matchesQuery = !query || terms.every(term => text.includes(term));
       const matchesPhase = !filters.phase || filters.phase === "all" || String(card.dataset.phase || "").toLowerCase().includes(filters.phase);
       const matchesTissue = !filters.tissue || filters.tissue === "all" || String(card.dataset.tissue || "").toLowerCase().includes(filters.tissue);
       const matchesRisk = !filters.risk || filters.risk === "all" || String(card.dataset.risk || "").toLowerCase() === filters.risk;
@@ -211,6 +211,8 @@ export function bindMedicalRuntimeBindings(deps = {}) {
     });
     const count = catalog.querySelector("[data-medical-rtp-exercise-count]");
     if (count) count.textContent = String(visibleCount);
+    const reset = catalog.querySelector("[data-medical-rtp-exercise-reset]");
+    if (reset) reset.hidden = !query && Object.values(filters).every(value => value === "all");
     const empty = catalog.querySelector("[data-medical-rtp-exercise-empty]");
     if (empty) empty.hidden = visibleCount !== 0;
   };
@@ -243,6 +245,7 @@ export function bindMedicalRuntimeBindings(deps = {}) {
     closeMedicalRtpProfileModal();
     overlay.hidden = false;
     overlay.removeAttribute?.("aria-hidden");
+    if (body) body.scrollTop = 0;
     win.document?.body?.classList?.add?.("medical-rtp-exercise-overlay-open");
     filterMedicalRtpExerciseCatalog();
     overlay.querySelector?.("[role='dialog']")?.focus?.();
@@ -649,11 +652,11 @@ ${Array.isArray(section.items) && section.items.length ? `<ul>${section.items.ma
 <h3>At a glance</h3>
 <p>${escapeHtml(profile.summary)}</p>
 </div>
-<div>
-<h3>Evidence</h3>
+<details>
+<summary>Evidence &amp; experience</summary>
 <p><strong>Evidence:</strong> ${escapeHtml(profile.evidence)}</p>
 <p><strong>Experience / consensus:</strong> ${escapeHtml(profile.experience)}</p>
-</div>
+</details>
 </section>
 <div class="medical-rtp-profile-tags">
 ${renderRtpGuideTags(profile.riskTags || [], 5)}
@@ -662,13 +665,11 @@ ${renderRtpProfileDecisionStrip(profile)}
 <div class="medical-rtp-profile-sections">
 ${renderRtpGuideList("Red flags", profile.redFlags || [], getRtpProfileAnchorId(profile.id, "red-flags"))}
 ${renderRtpGuideList("Progression criteria", profile.criteria || [], getRtpProfileAnchorId(profile.id, "criteria"))}
-<section id="${escapeHtml(getRtpProfileAnchorId(profile.id, "exercises"))}">
-<div class="medical-rtp-guide-section-heading">
-<h4>Exercise starters</h4>
+<details class="rehab-guide-starters" id="${escapeHtml(getRtpProfileAnchorId(profile.id, "exercises"))}">
+<summary>Exercise starters</summary>
 <small>Mapped from the professional Exercise Bank</small>
-</div>
 ${renderRtpExerciseCards(profile, 6)}
-</section>
+</details>
 ${renderRtpGuideList("Return-to-training checklist", profile.trainingChecklist || [], getRtpProfileAnchorId(profile.id, "training"))}
 ${renderRtpGuideList("Return-to-match checklist", profile.matchChecklist || [], getRtpProfileAnchorId(profile.id, "match"))}
 </div>
@@ -725,7 +726,7 @@ ${renderRtpSectionGroups(profile)}
 <div class="medical-rtp-profile-actions medical-rtp-profile-actions-info">
 <div>
 <strong>To build a player program</strong>
-<small>Use this guide in Active Cases or the player's Medical Plan, individualize it, then save the case-specific program.</small>
+<small>Select the guide in a player's Medical Plan. Review the exercises and dose before saving.</small>
 </div>
 <b>Knowledge only. No player data is stored or selected inside the Library.</b>
 </div>
@@ -1110,6 +1111,17 @@ ${renderRtpExerciseCards(profile, 3)}
     if (openExerciseOverlayButton) {
       event.preventDefault();
       openMedicalRtpExerciseOverlay(openExerciseOverlayButton.dataset?.medicalRtpExerciseOpen || "");
+      return;
+    }
+    const clearExerciseFilters = event.target.closest("[data-medical-rtp-exercise-reset]");
+    if (clearExerciseFilters) {
+      event.preventDefault();
+      const catalog = clearExerciseFilters.closest("[data-medical-rtp-exercise-catalog]");
+      const search = catalog.querySelector("[data-medical-rtp-exercise-search]");
+      search.value = "";
+      catalog.querySelectorAll("[data-medical-rtp-exercise-filter]").forEach(control => { control.value = "all"; });
+      filterMedicalRtpExerciseCatalog();
+      search.focus();
       return;
     }
     if (event.target.closest("[data-medical-exercise-detail], [data-medical-exercise-watch], [data-medical-exercise-play], [data-medical-exercise-back], [data-medical-exercise-use], [data-medical-exercise-edit]")) {
@@ -1559,6 +1571,11 @@ ${renderRtpExerciseCards(profile, 3)}
 
   const onChange = (event) => {
     viewGeneration += 1;
+    const target = event.target.closest("[data-medical-exercise-target]");
+    if (target?.value) {
+      target.closest("[data-medical-rtp-exercise-catalog]").querySelector("[data-medical-exercise-feedback]").textContent = "";
+      return;
+    }
     if (event.target.closest("[data-medical-rtp-library-filter]")) {
       filterMedicalRtpLibrary({ resetLimit: true });
       return;

@@ -47,9 +47,9 @@ aria-controls="medical-rtp-profile-dialog"
 >
 <span>
 <strong>${escapeHtml(profile.name)}</strong>
-<small>${escapeHtml(profile.bodyArea)} / ${escapeHtml(profile.system)}</small>
+<small>${escapeHtml(profile.bodyArea)}</small>
 </span>
-<b aria-hidden="true">›</b>
+<b class="rehab-resource-arrow" aria-hidden="true"></b>
 </button>
 `;
 
@@ -90,8 +90,9 @@ aria-controls="medical-rtp-profile-dialog"
 <span class="medical-rtp-profile-result-main">
 <strong>${escapeHtml(profile.name)}</strong>
 </span>
-<span class="medical-rtp-profile-result-meta">${escapeHtml(profile.system)} / ${escapeHtml(profile.bodyArea)}</span>
-<b aria-hidden="true">›</b>
+<span class="medical-rtp-profile-result-meta">${escapeHtml(profile.bodyArea)}</span>
+<span class="medical-rtp-profile-result-meta">${escapeHtml(profile.system)}</span>
+<b class="rehab-resource-arrow" aria-hidden="true"></b>
 </button>
 </article>
 `;
@@ -200,18 +201,17 @@ class="medical-rtp-library medical-rtp-library-v2"
 data-medical-rtp-library
 data-medical-rtp-library-limit="${MEDICAL_RTP_LIBRARY_PAGE_SIZE}"
 >
-<header class="medical-rtp-library-toolbar">
-<div>
-<span>RTP Library</span>
-<strong>Injury guides</strong>
-</div>
+<header class="medical-rtp-library-toolbar medical-rehab-toolbar">
+<button type="button" class="rehab-library-back" data-medical-subtab="programs" aria-label="Player programs" title="Player programs"></button>
+<h2>Injury guides</h2>
 <button type="button" data-medical-open-rtp-guide-draft>Guide template</button>
 </header>
-<form class="medical-rtp-library-controls" data-medical-rtp-library-controls>
+<div class="rehab-guide-list">
+<form class="medical-rtp-library-controls rehab-resource-controls" data-medical-rtp-library-controls>
 <label class="medical-rtp-library-search">
 <span>Find an injury</span>
 <span class="medical-player-search"><span class="medical-player-search-icon" aria-hidden="true"></span>
-<input type="search" data-medical-rtp-library-search placeholder="Search injury or symptom" /></span>
+<input type="search" data-medical-rtp-library-search placeholder="Search injury or symptom" aria-label="Find an injury" /></span>
 </label>
 <label>
 <span>Body area</span>
@@ -228,7 +228,6 @@ ${movementDemandOptions
   .join("")}
 </select>
 </label>
-<button type="button" class="medical-rtp-library-reset" data-medical-rtp-library-reset hidden>Clear filters</button>
 </form>
 ${commonProfiles.length ? `
 <section class="medical-rtp-common-guides" aria-label="Common football guides">
@@ -240,19 +239,22 @@ ${commonProfiles.map((profile) => renderGuideButton(profile, escapeHtml, "medica
 </div>
 </section>
 ` : ""}
-<div class="medical-rtp-library-meta">
-<span role="status" aria-live="polite"><strong data-medical-rtp-library-count>${profiles.length}</strong> guides</span>
-<span><strong data-medical-rtp-library-shown>${Math.min(MEDICAL_RTP_LIBRARY_PAGE_SIZE, profiles.length)}</strong> shown / <span data-medical-rtp-library-order>all injuries</span></span>
+<div class="rehab-resource-results">
+<span role="status"><span data-rehab-matches hidden><strong data-medical-rtp-library-count>${profiles.length}</strong> of </span><strong>${profiles.length}</strong> guides
+<span data-rehab-page-summary ${profiles.length <= MEDICAL_RTP_LIBRARY_PAGE_SIZE ? "hidden" : ""}>&middot; <strong data-medical-rtp-library-shown>${Math.min(MEDICAL_RTP_LIBRARY_PAGE_SIZE, profiles.length)}</strong> shown</span></span>
+<button type="button" data-medical-rtp-library-reset hidden>Clear filters</button>
 </div>
+<div class="rehab-guide-columns" aria-hidden="true"><span>Injury guide</span><span>Body area</span><span>System</span></div>
 <div class="medical-rtp-profile-grid" data-medical-rtp-library-results>
 ${profiles.map((profile, index) => renderProfileCard(profile, index, escapeHtml)).join("")}
 </div>
-<button type="button" class="medical-rtp-library-more" data-medical-rtp-library-more>
+<button type="button" class="medical-rtp-library-more" data-medical-rtp-library-more ${profiles.length <= MEDICAL_RTP_LIBRARY_PAGE_SIZE ? "hidden" : ""}>
 Load ${Math.min(MEDICAL_RTP_LIBRARY_PAGE_SIZE, Math.max(0, profiles.length - MEDICAL_RTP_LIBRARY_PAGE_SIZE))} more
 </button>
+<div class="medical-empty-inline medical-rtp-library-empty" data-medical-rtp-library-empty hidden>No matching injury guides</div>
+</div>
 ${renderProfileModal()}
 ${renderGuideAuthoringModal()}
-<div class="medical-empty-inline medical-rtp-library-empty" data-medical-rtp-library-empty hidden>No RTP injury guides match the current search and filters.</div>
 </div>
 `;
   };

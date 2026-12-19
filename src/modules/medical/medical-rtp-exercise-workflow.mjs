@@ -6,7 +6,7 @@ const phaseLabels = { rehab: "Rehab", modified: "Modified team", full: "Field ex
 
 // Choosing a catalogue item prepares the existing plan form, never a clinical write.
 export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, selectPlan, closeBank, openBank, confirmReplace }) {
-  let lastExerciseId = "";
+  const returnPoints = new WeakMap();
   const renderer = createMedicalRtpExerciseCatalogRenderer();
   const catalog = () => workspace.querySelector("[data-medical-rtp-exercise-catalog]");
   const feedback = message => {
@@ -59,14 +59,18 @@ export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, sel
       if (!view.closest("[data-medical-rtp-exercise-catalog]")) openBank?.();
       const root = catalog();
       if (!exercise || !root) return true;
-      lastExerciseId = exercise.id;
+      const scroller = root.closest(".medical-rtp-exercise-overlay-body");
+      if (root.contains(view)) returnPoints.set(root, { trigger: view, top: scroller.scrollTop });
       stopMedicalExerciseVideos(workspace);
       root.querySelector("[data-medical-exercise-browse]").hidden = true;
       const details = root.querySelector("[data-medical-exercise-details]");
-      details.innerHTML = renderer.renderExerciseDetails(exercise, { canEdit: canEdit() });
+      // Keep the same select node, so the explicit player choice survives both views.
+      const target = root.querySelector(".medical-exercise-target");
+      details.innerHTML = renderer.renderExerciseDetails(exercise, { canEdit: canEdit() && !target.querySelector("select").disabled });
+      details.querySelector("[data-medical-exercise-use]").before(target);
       details.hidden = false;
-      details.querySelector("h3").focus();
-      root.closest(".medical-rtp-exercise-overlay-body").scrollTop = 0;
+      details.querySelector("h3").focus({ preventScroll: true });
+      scroller.scrollTop = 0;
       feedback("");
       return true;
     }
@@ -76,10 +80,16 @@ export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, sel
       const root = catalog();
       root.querySelector("[data-medical-exercise-browse]").hidden = false;
       const details = root.querySelector("[data-medical-exercise-details]");
+      root.querySelector(".medical-exercise-toolbar").append(details.querySelector(".medical-exercise-target"));
       details.hidden = true;
       details.replaceChildren();
-      Array.from(root.querySelectorAll("[data-medical-exercise-detail]"))
-        .find(button => button.dataset.medicalExerciseDetail === lastExerciseId)?.focus();
+      feedback("");
+      const scroller = root.closest(".medical-rtp-exercise-overlay-body");
+      const returnTo = returnPoints.get(root);
+      scroller.scrollTop = returnTo?.top || 0;
+      const trigger = returnTo?.trigger || root.querySelector("[data-medical-rtp-exercise-search]");
+      trigger.focus({ preventScroll: true });
+      returnPoints.delete(root);
       return true;
     }
     const use = event.target.closest("[data-medical-exercise-use]");

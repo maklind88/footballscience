@@ -9,6 +9,7 @@ import {
 import { createSessionPlannerTacticalPlaybackController } from "../session-planner/session-planner-tactical-playback-controller.mjs";
 import { renderTacticalPlaybackControls } from "../session-planner/session-planner-tactical-playback-renderer.mjs";
 import { medicalFieldDetail, medicalDrawingFromBlock, normalizeFieldImage } from "./medical-field-state.mjs";
+import { arrangeMedicalFieldTools } from "./medical-field-tools.mjs";
 
 // Keep transport settings and keyboard focus while the IDP controller replaces the canvas.
 function bindTimeline(root, runtime, escapeHtml, win) {
@@ -125,6 +126,7 @@ export function mountMedicalFieldEditor({ overlay, plan, win, canEdit, escapeHtm
   const refresh = bindTimeline(root, runtime, escapeHtml, win);
   const events = new win.AbortController();
   const { signal } = events;
+  arrangeMedicalFieldTools(host, win, signal);
   exercises.addEventListener("click", () => {
     const show = overlay.classList.toggle("shows-field-exercises");
     exercises.setAttribute("aria-expanded", String(show));

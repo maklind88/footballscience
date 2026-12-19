@@ -6,6 +6,7 @@
 @import url("../idp/idp-player-board-pitch.css");
 @import url("../idp/idp-board-toolbox.css");
 @import url("./medical-rehab-field.css");
+@import url("./medical-field-tools.css");
 @import url("./medical-workflow.css");
 
 #medicalTeamWorkspace .medical-operations-system {

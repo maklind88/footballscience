@@ -61,14 +61,14 @@ function legacyFrame(board) {
   };
 }
 
-export function medicalFieldDetail(plan, playerName, { preview = false } = {}) {
+export function medicalFieldDetail(plan, playerName) {
   const board = plan.medicalBoard || {};
   const saved = board.fieldDrawing?.version === 1 ? board.fieldDrawing : null;
   const frames = saved?.tacticalFrames;
   const visualImage = inlineImage(saved?.visualImage);
   const mode = normalizeIdpPlayerBoardPitchMode(saved?.tacticalPitchMode || "full");
-  // A saved editor view stays editable in its original orientation. Never turn an uploaded image.
-  const rotate = preview && mode === "full-wide" && !visualImage;
+  // Preview and editor share the same working copy orientation. Never turn an uploaded image.
+  const rotate = mode === "full-wide" && !visualImage;
   const tacticalFrames = Array.isArray(frames) && frames.length ? frames.map(frame => ({
     id: frame?.id,
     label: frame?.label,

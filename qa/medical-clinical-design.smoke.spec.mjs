@@ -79,10 +79,10 @@ async function expectShadowFreeControls(container) {
   expect(shadows).toEqual([]);
 }
 
-async function openMedical(page, { photoPath = "", emptyProgram = false, incomplete = false, longHistory = false, severalPrograms = false } = {}) {
+async function openMedical(page, { photoPath = "", emptyProgram = false, incomplete = false, longHistory = false, severalPrograms = false, widePitch = false } = {}) {
   await page.emulateMedia({ colorScheme: "light" });
   await page.clock.setFixedTime(new Date("2026-09-08T16:00:00Z"));
-  await page.addInitScript(({ photoPath, emptyProgram, incomplete, longHistory, severalPrograms }) => {
+  await page.addInitScript(({ photoPath, emptyProgram, incomplete, longHistory, severalPrograms, widePitch }) => {
     if (localStorage.getItem("qa-medical-design-seeded")) return;
     localStorage.setItem("qa-medical-design-seeded", "true");
     const values = [0, 10, 25, 50, 75, 100];
@@ -120,6 +120,10 @@ async function openMedical(page, { photoPath = "", emptyProgram = false, incompl
         rtpProgramHoldRules: ["Review unexpected pain response"],
         medicalBoard: {
           pitchMode: "full-wide",
+          fieldDrawing: widePitch ? {
+            version: 1, tacticalPitchMode: "full-wide", tacticalActiveFrameId: "wide",
+            tacticalFrames: [{ id: "wide", elements: [{ id: "p", type: "red-player", playerNumber: "9", x: 80, y: 60 }] }],
+          } : undefined,
           elements: [{ id: "qa-zone", type: "zone", x: 20, y: 20, x2: 45, y2: 50, color: "#dc2626", label: "Work zone", createdAt: "2026-09-01T08:00:00.000Z" }],
           exercises: emptyProgram ? [] : [{ id: "qa-exercise", title: "Controlled strength exercise", phase: "Rehab", dose: "3 x 8", focusArea: "knee", detail: "Clinical review before progression.", createdAt: "2026-09-01T08:00:00.000Z" }],
         },
@@ -165,7 +169,7 @@ async function openMedical(page, { photoPath = "", emptyProgram = false, incompl
       importVersion: "qa-medical-design",
       events: [{ id: "qa-design-training", date: "2026-09-08", type: "training", title: "Training" }],
     }));
-  }, { photoPath, emptyProgram, incomplete, longHistory, severalPrograms });
+  }, { photoPath, emptyProgram, incomplete, longHistory, severalPrograms, widePitch });
   await page.goto("/?workspace=medical-team");
   await page.waitForFunction(() => window.__footballScienceAppReady && document.querySelector("#loginScreen")?.hidden);
   await page.evaluate(() => {
@@ -446,7 +450,13 @@ for (const width of [1180, 820, 390, 320]) {
     }
     expect(await readPlan()).toEqual(before);
     await page.screenshot({ path: testInfo.outputPath("board.png") });
-    await modal.getByRole("tab", { name: "Equipment" }).click();
+    if (width < 860) {
+      await modal.getByRole("tab", { name: "Equipment" }).click();
+    } else {
+      for (const name of ["Players", "Equipment", "Draw"]) {
+        await expect(modal.getByRole("group", { name, exact: true })).toBeVisible();
+      }
+    }
     await modal.locator('[data-session-tactical-tool="cone"]').click();
     const box = await canvas.boundingBox();
     await canvas.dblclick({ position: { x: box.width * .65, y: box.height * .3 } });
@@ -499,6 +509,57 @@ for (const width of [1180, 820, 390, 320]) {
     await expect(page.locator(".medical-program-list-panel")).toBeVisible();
   });
 }
+
+test("Medical field tools stay accessible on resize and a saved wide drawing opens upright without writes", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1180, height: 763 });
+  await openMedical(page, { widePitch: true });
+  const readBoard = () => page.evaluate(() => JSON.parse(localStorage.getItem("football-medical-team-v1")).injuryPlans[0].medicalBoard);
+  const before = await readBoard();
+  await page.locator('[data-medical-ops-tab="programs"]').click();
+  await page.locator('[data-medical-open-program-detail="qa-design-case"]').click();
+  await page.locator("[data-medical-board-edit-button]").click();
+  const modal = page.locator(".medical-board-editor-modal");
+  const canvas = modal.locator("[data-session-tactical-canvas]");
+  await expect(modal.locator("[data-session-tactical-pitch-mode]")).toHaveValue("full");
+  const box = await canvas.boundingBox();
+  expect(box.width / box.height).toBeCloseTo(65 / 105, 2);
+  const player = await canvas.locator(".session-tactical-red-player").boundingBox();
+  expect((player.x + player.width / 2 - box.x) / box.width).toBeCloseTo(.6, 1);
+  expect((player.y + player.height / 2 - box.y) / box.height).toBeCloseTo(.2, 1);
+  const arrow = modal.locator('[data-session-tactical-tool="arrow"]');
+  const stroke = modal.locator("[data-session-tactical-width]");
+  await expect(modal.locator("[data-session-tactical-tool]:visible")).toHaveCount(23);
+  await expect(modal.locator('[data-session-tactical-playback="play"]')).toBeHidden();
+  await arrow.click();
+  await expect(stroke).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("desktop-tools.png") });
+  for (const [width, height] of [[390, 763], [320, 763], [820, 763], [763, 390]]) {
+    await page.setViewportSize({ width, height });
+    await expect(modal.getByRole("tab", { name: "Draw" })).toHaveAttribute("aria-selected", "true");
+    await expect(arrow).toHaveAttribute("aria-pressed", "true");
+    await expect(modal.locator("[data-session-tactical-tool]:visible")).toHaveCount(12);
+    expect((await canvas.boundingBox()).height).toBeGreaterThan(190);
+    for (const button of await modal.locator("[data-session-tactical-tool]:visible").all()) {
+      await expect(button).toBeInViewport({ ratio: .99 });
+    }
+    const settings = modal.locator(".idp-board-settings-menu > summary");
+    await settings.click();
+    await expect(stroke).toBeInViewport();
+    await stroke.click({ trial: true });
+    await settings.press("Escape");
+    await expect(stroke).toBeHidden();
+    await expect(canvas).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("tools-" + width + ".png") });
+  }
+  await page.setViewportSize({ width: 1180, height: 763 });
+  await expect(stroke).toBeVisible();
+  await expect(arrow).toHaveAttribute("aria-pressed", "true");
+  await setMedicalTheme(page, true);
+  await page.screenshot({ path: testInfo.outputPath("desktop-tools-dark.png") });
+  await modal.locator("[data-medical-close-board-editor]").click();
+  await expect(modal).toBeHidden();
+  expect(await readBoard()).toEqual(before);
+});
 
 test("a delayed first board load respects a newer dialog and can reopen", async ({ page }) => {
   let release;
@@ -555,12 +616,11 @@ test("Medical field editor uses IDP gestures without writing to IDP or changing 
   await canvas.dblclick({ position: point(.7, .25) });
   const player = canvas.locator(".session-tactical-blue-player");
   await player.click();
-  await modal.locator(".idp-board-settings-menu summary").first().click();
   const number = modal.locator("[data-idp-board-player-number]");
+  await expect(number).toBeVisible();
   await number.fill("14");
   await number.press("Tab");
   await expect(player).toContainText("14");
-  await modal.locator(".idp-board-settings-menu summary").first().click();
   const start = await player.boundingBox();
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
   await page.mouse.down();
@@ -573,7 +633,7 @@ test("Medical field editor uses IDP gestures without writing to IDP or changing 
   });
   await expect(player).toContainText("14");
   await expect(modal).toBeVisible();
-  await modal.getByRole("tab", { name: "Draw" }).click();
+  await expect(modal.getByRole("group", { name: "Draw", exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("drawing-tools.png") });
   for (const name of ["arrow", "run", "pass", "curve", "line", "dashed-line", "freehand", "zone", "dashed-zone", "ellipse"]) {
     await tool(name).click();

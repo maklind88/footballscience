@@ -30,11 +30,11 @@ test("Medical plan and draft keep legacy drawings and exercises unchanged withou
 });
 
 test("The full pitch faces up in Rehab without rotating saved coordinates twice", () => {
-  const view = (board, preview = true) => buildIdpPlayerBoardBlock(
-    medicalFieldDetail({ ...plan, medicalBoard: board }, "Test player", { preview })
+  const view = board => buildIdpPlayerBoardBlock(
+    medicalFieldDetail({ ...plan, medicalBoard: board }, "Test player")
   );
   assert.equal(view({}).tacticalPitchMode, "full");
-  const portrait = medicalDrawingFromBlock(view(legacy, false));
+  const portrait = medicalDrawingFromBlock(view(legacy));
   assert.equal(portrait.tacticalPitchMode, "full");
   const zone = portrait.tacticalFrames[0].elements[0];
   assert.deepEqual([zone.x, zone.y, zone.x2, zone.y2], [20, 80, 50, 55]);
@@ -47,7 +47,10 @@ test("The full pitch faces up in Rehab without rotating saved coordinates twice"
   assert.equal(preview.tacticalPitchMode, "full");
   assert.deepEqual(preview.tacticalElements[0].points, [{ x: 45, y: 66 }, { x: 0, y: 3 }]);
   assert.equal(preview.tacticalFrames[0].elements[0].playerNumber, "12");
-  assert.equal(view(wide, false).tacticalPitchMode, "full-wide");
+  const reopened = view({ fieldDrawing: medicalDrawingFromBlock(preview) });
+  assert.deepEqual(reopened.tacticalFrames, preview.tacticalFrames);
+  const uploaded = { ...wide.fieldDrawing, visualImage: "data:image/png;base64,YQ==" };
+  assert.equal(view({ fieldDrawing: uploaded }).tacticalPitchMode, "full-wide");
   assert.deepEqual(wide, before);
 });
 

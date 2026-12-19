@@ -50,7 +50,7 @@ ${element.type === "cone" ? `<i aria-hidden="true"></i>` : ""}
 
   function renderPitch(player, plan, editor) {
     if (!editor && plan.medicalBoard?.fieldDrawing?.version === 1) {
-      const block = buildIdpPlayerBoardBlock(medicalFieldDetail(plan, player.name, { preview: true }));
+      const block = buildIdpPlayerBoardBlock(medicalFieldDetail(plan, player.name));
       return `<div class="idp-profile-player-board-page medical-field-drawing" inert aria-hidden="true">
         ${renderIdpPlayerBoardExerciseVisual(block)}
       </div>`;

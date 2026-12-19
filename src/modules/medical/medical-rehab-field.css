@@ -218,12 +218,6 @@
   color: var(--idp-ink);
   box-shadow: 0 1px 3px #10182829;
 }
-#medicalTeamWorkspace .has-field-editor .idp-board-tool-grid .session-tactical-tool-button { padding: 3px 5px; }
-#medicalTeamWorkspace .has-field-editor :is(.session-tactical-tool-button.is-active, .idp-board-icon-button[aria-pressed=true]) {
-  background: #e8f5f1;
-  border-color: #0f766e;
-  color: #075b53;
-}
 #medicalTeamWorkspace .has-field-editor .medical-board-editor-actions [data-medical-save-board] {
   background: var(--medical-action);
   color: var(--medical-action-ink);

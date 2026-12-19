@@ -27,6 +27,8 @@ test("recovery summary keeps clinical content out of the work view without delet
   await expect(page.locator("#recovery")).not.toContainText(draft.records[0].comment);
   await setMode(page, "full");
   await page.getByText(/^Copy from /).click();
+  await expect(page.locator("#recovery > header")).toHaveCount(0);
+  await expect(page.locator("#recovery .medical-recovery-group")).toContainText("Local copies do not confirm central saving.");
   await expect(page.locator("#recovery")).toContainText(draft.records[0].comment);
   expect(await list(page)).toEqual(before);
   expect(await leavingIsBlocked(page)).toBe(false);
@@ -88,7 +90,8 @@ test("unload warning is limited to the current authorized recovery scope", async
 test("empty recovery is explicit and never claims central saving", async ({ page }) => {
   await page.goto("/medical-merge.js"); await install(page);
   await setMode(page, "full");
-  await expect(page.locator("#recovery")).toHaveText("RecoveryNo recovery copies on this device.");
+  await expect(page.locator("#recovery")).toHaveText("No recovery copies on this device.");
+  await expect(page.locator("#recovery > .medical-recovery-empty:first-child")).toBeVisible();
   await setMode(page, "summary");
   await expect(page.locator("#recovery")).toBeHidden();
 });

@@ -1,12 +1,5 @@
 // Only render metadata until the scoped copy has been opened and read.
 export function renderRecoveryOverview(node, target, { message = "", unavailable = false, unsaved = 0, saved = 0 } = {}) {
-  const header = node("header");
-  header.className = "medical-report-section-heading";
-  const title = node("div");
-  title.append(node("h3", "Recovery"));
-  if (unsaved || saved) title.append(node("p", "Local copies do not confirm central saving."));
-  header.append(title);
-  target.append(header);
   if (message || unavailable) {
     const status = node("p", message);
     status.className = "medical-recovery-notice";
@@ -30,6 +23,8 @@ export function renderRecoveryGroup(node, label, count, urgent = false) {
   if (urgent) {
     heading.classList.add("is-urgent");
     heading.append(node("small", "Keep this tab open. These drafts will be lost if it closes."));
+  } else {
+    heading.append(node("small", "Local copies do not confirm central saving."));
   }
   return heading;
 }

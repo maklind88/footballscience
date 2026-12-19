@@ -10,21 +10,6 @@
   font-variant-numeric: tabular-nums;
   container: report / inline-size;
 }
-#medicalTeamWorkspace .medical-draft-recovery .medical-report-section-heading {
-  padding: var(--report-inset);
-  margin: 0;
-}
-#medicalTeamWorkspace .medical-draft-recovery .medical-report-section-heading h3 {
-  color: var(--medical-ink);
-  margin: 0;
-  font-size: 1.125rem;
-  font-weight: 650;
-  letter-spacing: 0;
-}
-#medicalTeamWorkspace .medical-draft-recovery .medical-report-section-heading p {
-  margin: 0.2rem 0 0;
-  line-height: 1.4;
-}
 #medicalTeamWorkspace :is(.medical-report-history, .medical-draft-recovery) :is(h4, h5) {
   font-size: var(--medical-text-label);
   font-weight: 600;
@@ -42,6 +27,8 @@
   margin: 0;
   color: var(--medical-muted);
   padding: 1.4rem var(--report-inset);
+}
+#medicalTeamWorkspace .medical-report-history .medical-history-empty {
   border-top: 1px solid var(--medical-line);
 }
 #medicalTeamWorkspace :is(.medical-report-history, .medical-recovery-actions) button:not(.medical-history-entry) {
@@ -165,7 +152,7 @@
 
 /* Recovery */
 #medicalTeamWorkspace .medical-draft-recovery .medical-recovery-notice {
-  margin: 0 var(--report-inset) 1rem;
+  margin: 1rem var(--report-inset);
   padding: 0.7rem 0.9rem;
   color: var(--medical-ink);
   background: var(--medical-surface-muted);
@@ -177,6 +164,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem 0.75rem;
+}
+#medicalTeamWorkspace .medical-draft-recovery .medical-recovery-group:first-child {
+  border-top: 0;
+  border-radius: 8px 8px 0 0;
 }
 #medicalTeamWorkspace .medical-recovery-group span { color: var(--medical-muted); }
 #medicalTeamWorkspace .medical-draft-recovery .medical-recovery-group.is-urgent {

@@ -3132,14 +3132,18 @@ async function getActiveAccessToken() {
     let clientConfigResponse = null;
     const cachedClientConfig = readCachedClientConfig();
     try {
-      const configResponse = await withTimeout(fetch(API_CLIENT_CONFIG,{credentials:"omit",cache:"no-store"}),12000,"Auth settings timed out.");
-      const configPayload = await readJsonResponse(configResponse);
+      const configPayload = await withTimeout(
+        fetch(API_CLIENT_CONFIG, { credentials: "omit", cache: "no-store" }).then(readJsonResponse),
+        12000, "Auth settings timed out."
+      );
       if (!configPayload?.ok || !configPayload.url || !configPayload.anonKey) {
         throw new Error(configPayload?.reason || "Supabase settings are not available.");
       }
+      resolveBuildId(configPayload.buildId || "");
       clientConfigResponse = configPayload;
       writeCachedClientConfig(clientConfigResponse);
     } catch (error) {
+      resolveBuildId("");
       if (cachedClientConfig) {
         clientConfigResponse = cachedClientConfig;
         toFormError("Using cached authentication configuration.", false);
@@ -3359,6 +3363,9 @@ async function getActiveAccessToken() {
   };
   window.footballScienceAudit={record:recordAuditEvent};
   window.footballScienceMedicalDatabase={record:recordMedicalDatabaseEvent};
+  // Share only the fresh build ID, before session and profile verification finish.
+  let resolveBuildId;
+  window.platformBuildIdPromise = new Promise(resolve => { resolveBuildId = resolve; });
   window.platformAuthReadyPromise=(async () => {
     const preparationKey = "football-science-sessions-offline-preparation-v1";
     try {
@@ -3371,5 +3378,5 @@ async function getActiveAccessToken() {
       try { window.localStorage.removeItem(preparationKey); } catch {}
     }
     return bootAuth();
-  })();
+  })().finally(() => resolveBuildId(""));
 })();

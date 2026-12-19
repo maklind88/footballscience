@@ -372,20 +372,12 @@ test("modular core skeleton exposes only explicitly approved production assets",
   expect(indexHtml).not.toContain("src/core/");
   expect(indexHtml).not.toMatch(/src\/modules\/[^"'`]+\.m?js/);
   expect(indexHtml.match(/src\/modules\/[^"'`]+/g) || []).toEqual([
+    "src/modules/session-planner/session-planner-tacticalboard.css",
     "src/modules/admin/admin-workspace.css",
     "src/modules/admin/admin-directory.css",
     "src/modules/admin/admin-structure.css",
     "src/modules/staff/player-account-requests.css",
     "src/modules/staff/team-workspace.css",
-    "src/modules/home/home-dashboard.css",
-    "src/modules/home/home-season-picker.css",
-    "src/modules/platform/workspace-top-card.css",
-    "src/modules/platform/sidebar-favorites.css",
-    "src/modules/platform/coach-tools.css",
-    "src/modules/platform/home-search.css",
-    "src/modules/platform/platform-masthead.css",
-    "src/modules/platform/floating-shortcuts.css",
-    "src/modules/session-planner/session-planner-tacticalboard.css",
     "src/modules/set-pieces-room/set-pieces-room.css",
     "src/modules/set-pieces-room/set-pieces-board.css",
     "src/modules/set-pieces-room/set-pieces-roster.css",
@@ -400,17 +392,19 @@ test("modular core skeleton exposes only explicitly approved production assets",
     "src/modules/set-pieces-room/set-pieces-present-responsive.css",
     "src/modules/presentation-mode/presentation-mode-set-pieces.css",
     "src/modules/presentation-mode/presentation-mode-leaderboard.css",
-    "src/modules/presentation-mode/presentation-birthday-slide.css",
     "src/modules/home/home-schedule-preview.css",
-    "src/modules/home/home-birthday.css",
     "src/modules/home/home-upcoming-lineup.css",
     "src/modules/home/home-leaderboard.css",
-    "src/modules/medical/medical-clinical-foundation.css",
-    "src/modules/medical/medical-clinical-roster.css",
-    "src/modules/medical/medical-clinical-operations.css",
-    "src/modules/medical/medical-clinical-modal.css",
-    "src/modules/medical/medical-clinical-profile.css",
-    "src/modules/medical/medical-clinical-plan.css",
+    "src/modules/presentation-mode/presentation-birthday-slide.css",
+    "src/modules/home/home-birthday.css",
+    "src/modules/home/home-dashboard.css",
+    "src/modules/home/home-season-picker.css",
+    "src/modules/platform/workspace-top-card.css",
+    "src/modules/platform/sidebar-favorites.css",
+    "src/modules/platform/coach-tools.css",
+    "src/modules/platform/home-search.css",
+    "src/modules/platform/platform-masthead.css",
+    "src/modules/platform/floating-shortcuts.css",
     "src/modules/medical/medical-clinical-foundation.css",
     "src/modules/medical/medical-clinical-roster.css",
     "src/modules/medical/medical-clinical-operations.css",
@@ -711,7 +705,8 @@ test("game simulator animation loop does not run globally outside the simulator 
   expect(appSource).not.toContain('from "./src/modules/game-simulator/model-data.mjs"');
   expect(appSource).not.toContain('from "./src/modules/game-simulator/engine-wiring.mjs"');
   expect(appSource).not.toContain('from "./src/modules/game-simulator/app-runtime-controller.mjs"');
-  expect(appSource).toContain('from "./src/modules/game-simulator/index.mjs"');
+  expect(appSource).toContain('from "./src/modules/game-simulator/lazy-runtime-bridge.mjs"');
+  expect(appSource).not.toContain('from "./src/modules/game-simulator/index.mjs"');
   expect(autopilotDecisionEngineSource).toContain('from "./autopilot-tempo-rhythm.mjs"');
   expect(autopilotTempoRhythmSource).toContain("createGameSimulatorAutopilotTempoRhythm");
   expect(autopilotDecisionEngineSource).toContain('from "./autopilot-chance-decisions.mjs"');

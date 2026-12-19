@@ -155,7 +155,7 @@ import {
   medicalWindowLength,
 } from "./src/modules/medical/index.mjs";
 import * as medicalRuntimeAccessors from "./src/modules/medical/medical-runtime-accessors.mjs";
-import { createGameSimulatorLazyRuntimeBridge } from "./src/modules/game-simulator/index.mjs";
+import { createGameSimulatorLazyRuntimeBridge } from "./src/modules/game-simulator/lazy-runtime-bridge.mjs";
 const {
 configurePlayerProfileRuntimeAccessors, getPlayerProfileAgeCacheEntry, getPlayerProfileChangeLog, getRecentPlayerProfileChangeLog,
 readPlayerProfilesState, ensurePlayerProfilesState, canEditPlayerProfiles, openPlayerProfileModal, closePlayerProfileModal, openPlayerProfileNewPlayerModal,

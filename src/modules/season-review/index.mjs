@@ -96,8 +96,9 @@ export function mountSeasonReview(context) {
       const model = await request(state.model);
       if (!current()) return;
       install(model);
-      const season = model.seasons.find(s => s.id === state.season?.id);
-      changeSeason(state, season || initialSeason(model, win, state.today), season && state.page);
+      const home = initialSeason(model, win, state.today);
+      state.homeSeasonId = home?.id;
+      changeSeason(state, home);
       render();
     } catch {
       if (current()) unavailable();
@@ -132,7 +133,7 @@ export function mountSeasonReview(context) {
     } catch (error) {
       if (!current()) return;
       if (!editor || error.status === 403) unavailable();
-      else message(error.status ? error.message : "Could not confirm this save. Refresh before trying again.");
+      else message(error.status ? error.message : "Could not confirm this save. Reload the page before trying again.");
     } finally {
       busy = false;
       form.inert = false;
@@ -162,10 +163,6 @@ export function mountSeasonReview(context) {
   function change({ target }) {
     if (busy || !current()) return;
     if (target.type === "file") return previewFile(target);
-    if (target.name === "season") {
-      changeSeason(state, state.model.seasons.find(s => s.id === target.value));
-      render();
-    }
     if (target.dataset.srSelect) {
       if (target.checked && state.selected.size >= 100) {
         target.checked = false;
@@ -219,6 +216,11 @@ export function mountSeasonReview(context) {
       return open({ type: "checkin", item, idp: editor?.idp });
     }
     if (action === "jump") return jump(root, ref);
+    if (action === "back") {
+      changeSeason(state, model.seasons.find(s => s.id === state.homeSeasonId));
+      render();
+      return root.scrollIntoView({ block: "start" });
+    }
     if (action === "original") {
       changeSeason(state, model.seasons.find(s => s.id === model.document.seasonId), "overview");
       render();

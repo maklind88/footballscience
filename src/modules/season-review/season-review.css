@@ -94,16 +94,6 @@ body:is(.is-dark-mode, [data-theme-mode="dark"]) .season-review {
 .season-review .sr-heading { padding: 1rem var(--sr-inset); background: #15263a; color: white; }
 .season-review .sr-heading .sr-private { color: #99e3ce; }
 .season-review .sr-heading small { color: #d5dfeb; }
-.season-review .sr-heading label { flex: 1; display: flex; align-items: center; gap: .5rem; color: #d5dfeb; }
-.season-review .sr-heading :is(select, button) {
-  background: #213955;
-  color: #fff;
-  border: 1px solid #425870;
-  color-scheme: dark;
-}
-.season-review .sr-heading :is(select, button):hover { background: #314961; }
-.season-review .sr-heading :is(select, button):focus-visible { outline-color: #99e3ce; }
-.season-review .sr-heading select { max-width: 15rem; width: auto; flex: 1; }
 .season-review .sr-navigation {
   padding-inline: var(--sr-inset);
   background: var(--sr-paper);
@@ -225,8 +215,6 @@ body:is(.is-dark-mode, [data-theme-mode="dark"]) .season-review {
 .season-review .sr-confirm input { flex: none; accent-color: var(--sr-accent); margin: 0; width: 1.1rem; height: 1.1rem; }
 @container (max-width: 42rem) {
   .season-review .sr-grid { grid-template-columns: minmax(0, 1fr); }
-  .season-review .sr-heading .sr-tools { width: 100%; }
-  .season-review .sr-heading select { max-width: none; }
   .season-review :is(input:not([type=checkbox]), select, textarea) { font-size: 1rem; }
 }
 @container (max-width: 31rem) {

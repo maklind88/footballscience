@@ -9,10 +9,10 @@ const markdown = [
   ...Array.from({ length: 22 }, (_, i) => "- [ ] Survey " + i + ". Se 1.1."),
 ].join("\n");
 
-async function show(page, width) {
+async function show(page, width, { homeSeason = "2026", document = null } = {}) {
   const state = {
     ok: true, actorId: "qa", teamId: "one", actorName: "QA Reader", teamName: "Demo XI", clubId: "abc",
-    clubName: "Demo Club", reflections: [], followUps: [], version: 0, document: null,
+    clubName: "Demo Club", reflections: [], followUps: [], version: 0, document,
     seasons: ["2026", "2027"].map(id => ({ id, label: "Season " + id, startsOn: id + "-01-01", endsOn: id + "-12-31" })),
   };
   const commands = [];
@@ -36,14 +36,14 @@ async function show(page, width) {
     return route.fulfill({ json: state });
   });
   await page.goto("/qa/isolated-season-review");
-  await page.evaluate(async () => {
+  await page.evaluate(async season => {
     const { mountSeasonReview } = await import("/src/modules/season-review/index.mjs");
-    localStorage.setItem('football-home-season-v1:["qa","one"]', "2026");
+    localStorage.setItem('football-home-season-v1:["qa","one"]', season);
     window.dispose = mountSeasonReview({
       root: document.querySelector("main"), actorId: "qa", teamId: "one",
       getAuthToken: () => "qa-token", isCurrent: () => true,
     });
-  });
+  }, homeSeason);
   const click = name => page.getByRole("button", { name, exact: true }).click();
   const dialog = page.getByRole("dialog");
   const field = name => dialog.locator('[name="' + name + '"]');
@@ -52,8 +52,25 @@ async function show(page, width) {
       .map(el => el.scrollWidth - el.clientWidth)))).toBeLessThanOrEqual(1);
   };
   await expect(page.getByRole("heading", { name: "Season Review" })).toBeVisible();
+  await expect(page.locator(".sr-heading")).toContainText(`Demo XI · 1 Jan ${homeSeason} – 31 Dec ${homeSeason}`);
+  await expect(page.locator(".sr-heading :is(select, button)")).toHaveCount(0);
   return { state, commands, click, dialog, field, fits };
 }
+
+test("Opening a previous reflection keeps the Home season and offers a way back", async ({ page }) => {
+  const { commands, click, fits } = await show(page, 375, {
+    homeSeason: "2027", document: { seasonId: "2026", text: markdown, createdAt: "2026-12-31" },
+  });
+  await click("Overview");
+  await click("Open Season 2026");
+  await expect(page.locator(".sr-heading")).toContainText("1 Jan 2026");
+  await fits();
+  await click("Back to Season 2027");
+  await expect(page.locator(".sr-heading")).toContainText("1 Jan 2027");
+  await expect(page.locator('[aria-current="page"]')).toHaveText("Follow-up");
+  expect(await page.evaluate(() => localStorage.getItem('football-home-season-v1:["qa","one"]'))).toBe("2027");
+  expect(commands).toEqual([]);
+});
 
 test("Preview stays local until confirmed. Multiple sources can share one follow-up and preserve history", async ({ page }) => {
   const { state, commands, click, dialog, field, fits } = await show(page, 1280);
@@ -86,6 +103,9 @@ test("Preview stays local until confirmed. Multiple sources can share one follow
   await expect(dialog).toHaveCount(0);
   expect(state.followUps).toHaveLength(1);
   expect(state.followUps[0].blockIds).toHaveLength(2);
+  await expect(page.locator(".sr-heading")).toContainText("1 Jan 2027");
+  await expect(page.getByRole("button", { name: "Back to Season 2026" })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('football-home-season-v1:["qa","one"]'))).toBe("2026");
   await click("Check in");
   await field("date").fill("2027-04-12");
   await field("action").fill("Counted leaves");
@@ -104,6 +124,8 @@ test("Preview stays local until confirmed. Multiple sources can share one follow
   expect(state.document.text).toBe(markdown);
   await click("§ 1.1");
   await expect(page.locator(".srd-heading:focus")).toHaveText("1.1 Climate");
+  await expect(page.locator(".sr-heading")).toContainText("1 Jan 2026");
+  await expect(page.getByRole("button", { name: "Back to Season 2026" })).toHaveCount(0);
   expect(page.url()).not.toContain("#");
   await fits();
 });
@@ -137,10 +159,15 @@ test("Mobile capture, search, edit and archive preserve privacy on dismissal and
   await fits();
   await click("Cancel");
   expect(commands.map(c => c.type)).toEqual(["reflection", "reflection", "archive"]);
-  await page.route("**/api/season-review", route => route.fulfill({ status: 403, json: { ok: false } }));
-  await click("Refresh");
+  await page.route("**/api/season-review", route => route.fulfill({ status: 403, json: { ok: false } }), { times: 1 });
+  await click("Add Reflection");
+  await field("observation").fill("Access revoked");
+  await click("Save reflection");
   await expect(page.getByRole("alert")).toBeVisible();
+  await expect(dialog).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText("frost");
+  await click("Try again");
+  await expect(page.locator(".sr-heading")).toContainText("1 Jan 2026");
   await page.evaluate(() => window.dispose());
   await expect(page.locator("main")).toBeEmpty();
 });
@@ -172,7 +199,7 @@ test("Setting up a follow-up saves only the reflection until confirmed and handl
   await field("nextDate").fill("2026-03-19");
   await page.route("**/api/season-review", route => route.fulfill({ status: 409, json: { ok: false } }));
   await click("Save check-in");
-  await expect(dialog.getByRole("alert")).toContainText("refresh");
+  await expect(dialog.getByRole("alert")).toContainText("reload the page");
   await expect(field("action")).toHaveValue("Observed the weather");
   expect(commands).toHaveLength(2);
 });

@@ -15,8 +15,8 @@ export function createClient(context, signal) {
     if (signal.aborted || !context.isCurrent()) throw denied();
     if (!response.ok || next?.ok !== true) {
       if ([401, 403, 404].includes(response.status)) throw denied();
-      const message = response.status === 409 ? "This review has changed. Cancel and refresh before trying again."
-        : [400, 422].includes(response.status) && next?.reason ? next.reason : "Could not confirm your changes. Refresh before trying again.";
+      const message = response.status === 409 ? "This review has changed. Copy your edits and reload the page before trying again."
+        : [400, 422].includes(response.status) && next?.reason ? next.reason : "Could not confirm your changes. Reload the page before trying again.";
       throw Object.assign(new Error(message), { status: response.status });
     }
     if (!next.actorId || next.actorId !== context.actorId || !next.teamId || !next.clubId ||

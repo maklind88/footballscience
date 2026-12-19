@@ -14,13 +14,19 @@ async function fixture(page, { owner = true, workspace = "schedule" } = {}) {
   const review = {
     ok: true, actorId, teamId, clubId: "qa-club", actorName: "QA Coach", teamName: "QA Team",
     clubName: "QA Club", version: 1, document: null, followUps: [],
-    seasons: [{ id: "qa-season", label: "QA season", startsOn: "2026-01-01", endsOn: "2026-12-31" }],
+    seasons: [
+      { id: "qa-season", label: "QA season", startsOn: "2026-01-01", endsOn: "2026-12-31" },
+      { id: "qa-next", label: "Next season", startsOn: "2027-01-01", endsOn: "2027-12-31" },
+    ],
     reflections: [{ id: "qa-note", seasonId: "qa-season", text: privateText, date: "2026-01-02", idp: link }],
   };
   await page.addInitScript(({ actorId, teamId }) => {
     localStorage.setItem("football-home-season-v1:" + JSON.stringify([actorId, teamId]), "qa-season");
   }, { actorId, teamId });
   const calls = { resolve: [], idpWrites: [], opens: 0, allow: true, available: true };
+  await page.route("**/api/team-seasons", route => route.fulfill({
+    json: { ok: true, team: { id: teamId, name: review.teamName }, seasons: review.seasons },
+  }));
   await page.route("**/api/season-review**", route => {
     const request = route.request();
     expect(request.headers().authorization).toMatch(/^Bearer .+/);
@@ -44,6 +50,24 @@ async function fixture(page, { owner = true, workspace = "schedule" } = {}) {
   await waitForStorageHealthApp(page);
   return { root: page.locator("#seasonReviewWorkspace"), calls, actorId };
 }
+
+test("Season Review follows the Home selection without duplicate controls", async ({ page }) => {
+  const { root } = await fixture(page, { workspace: "home" });
+  const picker = page.locator("#homeSeasonPicker");
+  await expect(picker.locator("[data-home-season-current]")).toHaveText("QA season");
+  const dismiss = page.locator("#dashboardModalRoot:not([hidden])").locator("[data-dashboard-tutorial-never], [data-dashboard-news-dismiss]").first();
+  if (await dismiss.isVisible()) await dismiss.click();
+  await picker.locator("summary").click();
+  await picker.getByRole("button", { name: /Next season/ }).click();
+  await page.locator(".platform-nav-more-trigger").click();
+  await page.locator('.platform-nav-more [data-open-workspace="season-review"]').click();
+  await expect(root.locator(".sr-heading")).toContainText("QA Team · 1 Jan 2027 – 31 Dec 2027");
+  await expect(root.locator(".sr-heading")).toContainText("Only you");
+  await expect(root.locator(".sr-heading :is(select, button)")).toHaveCount(0);
+  await expect(root.locator('[aria-current="page"]')).toHaveText("Follow-up");
+  await root.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(root).toContainText("Choose the 2026 season on Home");
+});
 
 test("Other administrators see no review, including on a direct link and inside IDP", async ({ page }) => {
   const { root, calls } = await fixture(page, { workspace: "season-review", owner: false });

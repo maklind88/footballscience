@@ -7,14 +7,12 @@ const pages = { overview: "Overview", reflections: "Reflections", follow: "Follo
 
 export function workspace(state) {
   const { model, page, season } = state;
-  const picker = select("season", "Season", model.seasons.map(s => [s.id, s.label]), season?.id,
-    season ? "" : "Choose a season");
-  return `<header class="sr-heading sr-between">
-    <div><h1>Season Review</h1><div class="sr-meta"><span class="sr-private">
+  const home = model.seasons.find(s => s.id === state.homeSeasonId);
+  return `<header class="sr-heading">
+    <h1>Season Review</h1><div class="sr-meta"><span class="sr-private">
       <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
         aria-hidden="true"><rect x="3" y="7" width="10" height="8" rx="2"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>
-      Only you</span>${caption(model.teamName, season && seasonDates(season))}</div></div>
-    <div class="sr-tools">${picker}${button("refresh", "Refresh")}</div>
+      Only you</span>${caption(model.teamName, season && seasonDates(season))}</div>
   </header>
   <div class="sr-between sr-navigation">
     <nav aria-label="Season Review">${Object.entries(pages).map(([key, label]) =>
@@ -23,13 +21,14 @@ export function workspace(state) {
     ${season ? button("add", "Add Reflection", "", "sr-primary") : ""}
   </div>
   <p role="status" data-sr-message tabindex="-1"></p>
-  <div class="sr-content" tabindex="-1">${!season ? noSeason(model) :
-    ({ overview, reflections, follow })[page](state)}</div>`;
+  <div class="sr-content" tabindex="-1">
+    ${home && season && home.id !== season.id ? `<div>${button("back", "Back to " + home.label, "", "sr-link")}</div>` : ""}
+    ${!season ? noSeason(model) : ({ overview, reflections, follow })[page](state)}</div>`;
 }
 
 function noSeason(model) {
   return `<section class="sr-panel"><h2>Choose a season</h2><p>${model.seasons.length ?
-    "Select a team season above to open the review." : "Set up a season for this team on Home, then refresh."}</p></section>`;
+    "Select a season on Home, then reopen Season Review." : "Set up a season for this team on Home, then reopen Season Review."}</p></section>`;
 }
 
 function agenda({ model, season }) {
@@ -74,7 +73,7 @@ function invitation(model, season) {
   if (model.document) return `<div class="sr-panel sr-between"><h2>Previous season reflection</h2>
     ${button("original", "Open " + seasonLabel(model, model.document.seasonId))}</div>`;
   if (!includesYear(season, "2026")) return `<div class="sr-panel"><h2>2026 reflection</h2>
-    ${empty("Choose the 2026 season to preview your original reflection.")}</div>`;
+    ${empty("Choose the 2026 season on Home to preview your original reflection.")}</div>`;
   return `<section class="sr-panel sr-import"><div class="sr-between"><div class="sr-grow">
     <h2>Preview your 2026 reflection</h2>
     <p>Choose the Markdown file. Only Part B will appear, and it stays on this device until you confirm.</p>

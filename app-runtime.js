@@ -995,15 +995,18 @@ const {
 isDateValueInYear,
 isPeriodizationOffDay,
 } = periodizationStateAdapter;
-function getPeriodizationInsightsScope() {
+function getPeriodizationCoachScope(source) {
   const user = getPlatformAuthStore()?.getCurrentUser?.();
   const scope = getCentralStateBridge()?.getReadScope?.();
   const workspace = hubState?.activeWorkspaceId;
   if (!scope || !user?.id || user.role !== "coach" || user.playerOnly || user.status !== "active" ||
     ![platformDefaultTeamId, "team-ncc-first"].includes(user.teamId) ||
     !["periodization", "session-planner"].includes(workspace) ||
-    !getWorkspaceById("periodization") || !getWorkspaceById("session-planner")) return "";
+    !getWorkspaceById("periodization") || !getWorkspaceById(source)) return "";
   return JSON.stringify([scope, user.id, user.teamId, workspace]);
+}
+function getPeriodizationInsightsScope() {
+  return getPeriodizationCoachScope("session-planner");
 }
 function getPeriodizationSessionPlannerState() {
 if (!sessionPlannerState) {
@@ -2906,6 +2909,8 @@ dashboardChatWidgetRuntimeFunctions = {
 const workspaceRuntimeComposition = createWorkspaceRuntimeComposition({
 getPeriodizationSaveState: () => readDataSafetyManifest()?.entries?.[periodizationStorageKey],
 periodizationReview: {
+  getDeliveryScope: () => hubState?.activeWorkspaceId === "periodization" && canEditPeriodizationWorkspace()
+    ? getPeriodizationCoachScope("schedule") : "",
   getInsightsScope: getPeriodizationInsightsScope,
   getScope: () => {
     const user = getCurrentPlatformUser();

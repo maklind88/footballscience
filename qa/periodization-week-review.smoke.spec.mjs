@@ -72,6 +72,7 @@ for (const width of [1418, 390]) {
     expect(requests).toHaveLength(0);
     await review.press("Enter");
     await expect(panel).toContainText("4 of 5 sessions comparable");
+    await expect(panel.locator("[data-delivery]")).toHaveCount(0);
     const rows = panel.locator("[data-week-session]");
     await expect(rows).toHaveCount(5);
     await expect(rows.nth(3)).toContainText("No linked GPS");
@@ -165,4 +166,125 @@ test("Weekly Review: disregard late GPS and hide sensitive content on scope chan
   await page.evaluate(() => window.dispatchEvent(new Event("platform:user-change")));
   await expect(panel).toBeHidden();
   await expect(panel).toBeEmpty();
+});
+
+async function deliveryFixture(page, width) {
+  const { focus, review, panel } = await seed(page, width);
+  const days = dates.map((date, i) => ({ date, md: "MD-" + (4 - i), ready: i < 3,
+    plan: [["Build Up"], ["High Press", "Defensive Transition"], [], ["Offensive Set Pieces"]][i],
+    review: null, history: [], multiple: i === 1 }));
+  const mock = { revision: 10, calls: [], writes: [], status: 200 };
+  await page.route("**/api/app-state?periodizationDelivery=*", async route => {
+    const request = route.request();
+    mock.calls.push(request.method());
+    if (mock.status !== 200) return route.fulfill({ status: mock.status, json: { ok: false } });
+    if (request.method() === "GET") return route.fulfill({ json: {
+      ok: true, start: week, revision: mock.revision, scheduleRevision: 5, days,
+    } });
+    const body = request.postDataJSON();
+    mock.writes.push(body);
+    const day = days.find(d => d.date === body.date);
+    const undo = body.action === "undo";
+    const result = undo ? day.history[1]?.result ?? null :
+      { status: body.action === "cancel" ? "cancelled" : String(body.delivered) === String(day.plan) ? "same" : "adjusted",
+        delivered: body.delivered || [] };
+    const review = { result, undo, at: "2027-01-24T15:00:00Z", name: "Sam <Coach>" };
+    day.history.unshift(review);
+    day.review = result && review;
+    day.canUndo = !undo;
+    return route.fulfill({ json: { ok: true, start: week, date: day.date, savedRevision: ++mock.revision, review } });
+  });
+  const prepare = async () => {
+    await page.evaluate(initial => {
+      window.platformAuthStore.getCurrentUser().role = "coach";
+      window.platformAuthStore.getAccessToken = async () => "synthetic-test";
+      const bridge = window.footballScienceCentralState;
+      const key = "football-periodization-v2";
+      let revision = initial;
+      bridge.getStatus = () => ({ metadata: { [key]: { revision } } });
+      bridge.isHydrated = () => true;
+      bridge.hydrate = async options => {
+        if (!options.fresh || String(options.keys) !== key) return false;
+        revision++;
+        window.dispatchEvent(new CustomEvent("footballscience:central-state-partial", { detail: { readKeys: [key] } }));
+        return true;
+      };
+    }, mock.revision);
+    await focus.click();
+    await review.click();
+  };
+  await prepare();
+  const toggle = panel.locator("[data-delivery-toggle]");
+  const root = panel.locator("[data-delivery-panel]");
+  const button = name => root.getByRole("button", { name, exact: true });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(mock.calls).toEqual([]);
+  await toggle.press("Enter");
+  await expect(root).toContainText("0 of 4 days reviewed");
+  return { mock, button, toggle, root, prepare };
+}
+
+for (const width of [1418, 390]) {
+  test("Delivery: review, amend, undo, cancel and reopen a training day at " + width, async ({ page }, info) => {
+    const { mock, button, toggle, root, prepare } = await deliveryFixture(page, width);
+    const stored = () => page.evaluate(() => localStorage.getItem("football-periodization-v2"));
+    const before = await stored();
+    const rows = root.locator("[data-delivery-day]");
+    await expect(rows).toHaveCount(4);
+    await expect(root.locator(width === 390 ? ".pd-mobile" : ".pd-labels")).toBeVisible();
+    await expect(root.locator(width === 390 ? ".pd-labels" : ".pd-mobile")).toBeHidden();
+    await button("As planned").click();
+    await expect(root).toContainText("1 of 4 days reviewed");
+    await rows.nth(1).click();
+    await expect(root).toContainText("All sessions");
+    await button("Adjusted").press("Enter");
+    await root.getByRole("checkbox", { name: /Defensive Transition/ }).uncheck();
+    await root.locator("select").selectOption({ label: "Box Defending" });
+    await expect(root).toContainText("Skipped");
+    await expect(root).toContainText("Added");
+    await button("Confirm delivery").click();
+    await expect(root).toContainText("2 of 4 days reviewed");
+    await expect(root.locator("coach")).toHaveCount(0);
+    expect(mock.writes[1]).toEqual({ action: "confirm", date: dates[1], revision: 11, scheduleRevision: 5,
+      delivered: ["High Press", "Box Defending"] });
+    await root.screenshot({ path: info.outputPath("tactical-review.png") });
+    expect(await root.evaluate(el => [el, ...el.querySelectorAll("button")].every(n => n.scrollWidth <= n.clientWidth + 1))).toBe(true);
+    await button("Edit review").click();
+    await button("Day cancelled").click();
+    expect(mock.writes).toHaveLength(2);
+    await button("Confirm cancellation").click();
+    await expect(rows.nth(1)).toContainText("Cancelled");
+    await button("Undo").click();
+    await expect(rows.nth(1)).toContainText("Adjusted");
+    await root.locator("summary").click();
+    await expect(root.locator(".pd-log")).toHaveCount(3);
+    await rows.nth(2).click();
+    await expect(button("As planned")).toHaveCount(0);
+    await rows.nth(3).click();
+    await expect(root).toContainText("Review after the last training session");
+    await expect(root.locator("[data-delivery-action]")).toHaveCount(0);
+    expect(await stored()).toEqual(before);
+    await page.reload();
+    await expect(page.locator('[data-periodization-week-start="' + week + '"]')).toBeVisible();
+    await prepare();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    await expect(rows.nth(1)).toContainText("Box Defending");
+    await page.evaluate(() => window.dispatchEvent(new Event("platform:user-change")));
+    await expect(root).toHaveCount(0);
+  });
+}
+
+test("Delivery: conflict, denied access and lost receipt never show success", async ({ page }) => {
+  const { root, toggle, button, mock } = await deliveryFixture(page, 1200);
+  for (const [status, text] of [[409, "Schedule or review changed"], [403, "access denied"], [503, "Save not confirmed"]]) {
+    mock.status = status;
+    await button("As planned").click();
+    await expect(root).toContainText(text);
+    await expect(root.locator("[data-delivery-day]")).toHaveCount(0);
+    mock.status = 200;
+    await toggle.click();
+    await toggle.click();
+    await expect(root).toContainText("0 of 4 days reviewed");
+  }
 });

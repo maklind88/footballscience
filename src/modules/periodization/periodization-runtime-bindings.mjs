@@ -76,6 +76,7 @@ export function createPeriodizationRuntimeBindings(options = {}) {
     canEdit,
     beforeRender: options.beforeRender,
     afterRender: () => periodizationWorkspaceController.refreshFeedback(),
+    resumeDelivery: (section, root) => periodizationWorkspaceController.resumeDelivery(section, root),
     getOverlayState: options.getOverlayState,
     setOverlayMode: options.setOverlayMode,
   });

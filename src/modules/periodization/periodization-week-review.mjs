@@ -2,6 +2,7 @@ import { isTeamTraining } from "./periodization-plan-check.mjs";
 import { weekDates } from "./periodization-templates.mjs";
 import { showCoverage } from "./periodization-coverage.mjs";
 import { insightFold } from "./periodization-insights.mjs";
+import { bindDeliveryReview } from "./periodization-delivery-panel.mjs";
 
 export function trainingWeek(start, getEvents) {
   const seen = new Set();
@@ -97,6 +98,7 @@ function setMode(section, mode) {
 
 export function bindWeekReview(board, options, win) {
   const views = new WeakMap();
+  const delivery = bindDeliveryReview(options, win);
   function reset(section) {
     if (!section) return;
     options.focusPlanner?.close(section);
@@ -112,11 +114,16 @@ export function bindWeekReview(board, options, win) {
     panel.firstElementChild.textContent = text;
   }
 
-  async function showReview(section) {
-    const panel = section.querySelector("[data-week-review]");
-    if (!panel.hidden) return;
+  async function showReview(section, retainedDelivery) {
+    const review = section.querySelector("[data-week-review]");
+    if (!review.hidden) return;
     views.delete(section);
     setMode(section, "review");
+    // GPS and notes may finish loading or switch metrics during a tactical review.
+    const panel = review.ownerDocument.createElement("div");
+    review.append(panel);
+    if (retainedDelivery) review.prepend(retainedDelivery);
+    else if (options.getDeliveryScope?.()) delivery.mount(review, section.dataset.weekFocus);
     const scope = options.getScope?.();
     if (!scope) {
       if (!showNotesOnly(section, panel, options)) message(panel, "Performance review is unavailable for this account.");
@@ -161,7 +168,11 @@ export function bindWeekReview(board, options, win) {
   });
   return {
     reset,
+    resume(section, root) {
+      if (delivery.belongsToCurrentCoach(root)) return showReview(section, root);
+    },
     click(target) {
+      if (target.closest("[data-delivery]")) return delivery.click(target);
       const section = target.closest("[data-week-focus]");
       const mode = target.closest("[data-week-mode]")?.dataset.weekMode;
       if (mode && mode !== "plan") options.focusPlanner?.close(section);
@@ -183,6 +194,7 @@ export function bindWeekReview(board, options, win) {
       showDetail(view, options);
     },
     change(select) {
+      if (select.closest("[data-delivery]")) return delivery.change(select);
       const section = select.closest("[data-week-focus]");
       const view = views.get(section);
       if (select.closest("[data-week-coverage]")) return view?.change?.();

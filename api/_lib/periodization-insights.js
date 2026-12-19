@@ -21,10 +21,8 @@ function projectNotes(entry, date) {
   });
 }
 
-// Sessions retains its own access policy. This narrower, date-only projection
-// requires a direct Coach membership in the team owning the legacy snapshots.
-async function sessionInsights(actor, date, { readAccess, canView, readSession }) {
-  if (!validDate(date)) return { ok: false, status: 400, reason: "Invalid training date." };
+// A direct Coach membership must cover the team owning the legacy snapshots.
+async function teamCoachAccess(actor, { readAccess, canView, canEdit }, source) {
   if (!actor?.id || actor.playerOnly || actor.status !== "active" || actor.role !== "coach") return denied();
   try {
     const platform = await resolvePlatformActorScope(actor);
@@ -40,10 +38,22 @@ async function sessionInsights(actor, date, { readAccess, canView, readSession }
       Number.isFinite(Date.parse(m.acceptedAt)));
     if (!member) return denied();
     const access = await readAccess();
-    for (const id of ["periodization", "session-planner"]) {
+    for (const id of ["periodization", source]) {
       if (!hasModulePermission(member, id, "read") || !canView(member, id, access)) return denied();
     }
-    const result = await readSession();
+    if (canEdit && (!canEdit(member, "periodization", access) || !hasModulePermission(member, "periodization", "write"))) return denied();
+    return { ok: true, teamId: owner.teamId, organizationId: owner.organizationId };
+  } catch {
+    return unavailable();
+  }
+}
+
+async function sessionInsights(actor, date, options) {
+  if (!validDate(date)) return { ok: false, status: 400, reason: "Invalid training date." };
+  const access = await teamCoachAccess(actor, options, "session-planner");
+  if (!access.ok) return access;
+  try {
+    const result = await options.readSession();
     if (!result.ok) return unavailable();
     return { ok: true, date, notes: projectNotes(result.entry, date) };
   } catch {
@@ -51,4 +61,4 @@ async function sessionInsights(actor, date, { readAccess, canView, readSession }
   }
 }
 
-module.exports = { sessionInsights };
+module.exports = { sessionInsights, teamCoachAccess };

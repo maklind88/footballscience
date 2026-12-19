@@ -353,7 +353,9 @@ export function createPeriodizationWorkspaceController(options = {}) {
   }
 
   function handleBoardChange(event) {
-    if (getClosest(event.target, "[data-week-metric], [data-week-coverage] select")) return weekReview?.change(event.target);
+    if (getClosest(event.target, "[data-week-metric], [data-week-coverage] select, [data-delivery] input, [data-delivery] select")) {
+      return weekReview?.change(event.target);
+    }
     if (getClosest(event.target, ".periodization-templates select, .periodization-templates input[type=checkbox]")) {
       return templates?.change(event.target);
     }
@@ -420,7 +422,9 @@ export function createPeriodizationWorkspaceController(options = {}) {
     bindSessionInsights(ui.periodizationBoard, options.review, options.win);
     bindSessionInsights(ui.sessionPlannerWorkspace, options.review, options.win);
     focusPlanner = bindFocusPlanner(ui.periodizationBoard, { ...planOptions, getEvents: options.review?.getEvents });
-    weekReview = bindWeekReview(ui.periodizationBoard, { ...options.review, getDay: options.getDay, focusPlanner }, options.win);
+    weekReview = bindWeekReview(ui.periodizationBoard, {
+      ...options.review, getDay: options.getDay, getSaveState: options.history?.getSaveState, focusPlanner,
+    }, options.win);
 
     ui.periodizationTodayButton?.addEventListener?.("click", handleTodayClick);
     ui.periodizationPrevMonthButton?.addEventListener?.("click", handlePreviousMonthClick);
@@ -438,6 +442,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
 
   return Object.freeze({
     bind,
+    resumeDelivery: (section, root) => weekReview?.resume(section, root),
     refreshFeedback,
     updateSyncStatus,
     closeOverlay,

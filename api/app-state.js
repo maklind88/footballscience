@@ -13,6 +13,7 @@ const { sessionInsights } = require("./_lib/periodization-insights.js");
 const { reuseValue } = require("./_lib/periodization-reuse.js");
 const weekTemplates = require("./_lib/periodization-templates.js");
 const { focusOperation } = require("./_lib/periodization-focus.js");
+const { deliveryWeek } = require("./_lib/periodization-delivery.js");
 const { appendSessionPlannerHistory, createSessionHistoryEntry } = require("./_lib/session-history.js");
 const { createAppStateWriteTiming } = require("./_lib/app-state-write-timing.js");
 const { decodeSessionStateValue, encodeSessionStateValue } = require("./_lib/session-state-transport.js");
@@ -874,6 +875,7 @@ async function protectPeriodizationStateValue(rawValue, context = {}) {
   }
 
   delete incomingState[weekTemplates.key];
+  delete incomingState[weekTemplates.deliveryKey];
   const incomingDays = getPeriodizationDays(incomingState);
   const existingEntry = context.previousEntry || await readStateObject(PERIODIZATION_KEY, { fresh: true });
   const existingState = parsePeriodizationStateValue(existingEntry?.value);
@@ -3758,6 +3760,30 @@ module.exports = async (req, res) => {
   }
 
   const params = new URL(req.url || "/", "http://localhost").searchParams;
+  if (params.has("periodizationDelivery")) {
+    if (params.size !== 1) return sendJson(res, 400, { ok: false, reason: "Expected a single week." });
+    if (!["GET", "POST"].includes(req.method)) return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+    if (!isAppStateDatabaseEnabled()) return sendJson(res, 503, { ok: false, reason: "Tactical review unavailable." });
+    try {
+      const result = await deliveryWeek({
+        actor, start: params.get("periodizationDelivery"), planKey: PERIODIZATION_KEY,
+        command: req.method === "POST" ? (await parseJsonBody(req, { maxBytes: 8192 })) ?? null : undefined,
+        readRecord: readAppStateRecord, readAccess: readPeriodizationAccess,
+        canView: canActorViewWorkspace, canEdit: canActorEditWorkspace,
+        write: async (previous, value) => {
+          const validation = validateCentralStateContent(PERIODIZATION_KEY, value, dataSafetyRegistry.requireByKey(PERIODIZATION_KEY));
+          if (!validation.ok) return { ok: false };
+          const entry = normalizeStateEntry(PERIODIZATION_KEY, value, actor, false, previous);
+          const saved = await writeStateObject(entry, measure);
+          if (saved.ok) await appendDataSafetyWriteAudit(actor, previous, saved.entry);
+          return saved;
+        },
+      });
+      return sendJson(res, result.status || 200, result);
+    } catch (error) {
+      return sendJson(res, error?.code === "BODY_TOO_LARGE" ? 413 : 503, { ok: false, reason: "Tactical review unavailable." });
+    }
+  }
   if (params.has("periodizationInsights")) {
     if (req.method !== "GET") return sendJson(res, 405, { ok: false, reason: "Read only." });
     if (params.size !== 1) return sendJson(res, 400, { ok: false, reason: "Expected a single date." });

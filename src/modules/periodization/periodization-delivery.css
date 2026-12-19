@@ -1,0 +1,133 @@
+[data-delivery] {
+  --pd-tint: color-mix(in srgb, var(--fs-control-action) 9%, var(--fs-panel-bg-strong));
+  border-block: 1px solid var(--fs-border);
+  font-variant-numeric: tabular-nums;
+}
+[data-week-focus] [data-delivery-toggle] {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  padding: .55rem 1rem;
+  min-height: 44px;
+  border-radius: 0;
+}
+[data-delivery-toggle] i {
+  width: .5rem;
+  height: .5rem;
+  border-bottom: 1.5px solid;
+  border-right: 1.5px solid;
+  transform: rotate(45deg);
+}
+[data-delivery-toggle][aria-expanded=true] i { transform: rotate(225deg); }
+[data-delivery-panel][aria-busy=true] { opacity: .7; }
+[data-delivery] :is(.pd-line, .pd-actions) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+[data-delivery] .pd-line { justify-content: space-between; }
+[data-delivery] .pd-head { padding: .65rem 1rem; }
+[data-delivery] :is(small, .pd-labels, .pd-muted, .pd-state) {
+  display: block;
+  font-size: .8rem;
+  font-weight: 550;
+  color: var(--fs-text-muted);
+}
+[data-delivery] .pd-row {
+  display: grid;
+  grid-template-columns: minmax(5rem, .75fr) repeat(2, minmax(0, 2fr)) 7rem;
+  gap: .85rem;
+  align-items: center;
+  width: 100%;
+  border-radius: 0;
+  border-bottom: 1px solid var(--fs-border);
+  text-align: left;
+  padding: .7rem 1rem;
+  white-space: normal;
+  line-height: 1.35;
+}
+[data-delivery] .pd-labels { background: var(--fs-control-muted); }
+[data-delivery] .pd-row[aria-pressed=true] {
+  background: var(--pd-tint);
+  box-shadow: inset 3px 0 var(--fs-control-action);
+}
+[data-delivery] .pd-same { color: #137056; }
+.is-dark-mode [data-delivery] .pd-same { color: #79dcba; }
+[data-delivery] .pd-adjusted { color: var(--fs-control-action); }
+[data-delivery] .pd-detail {
+  display: grid;
+  gap: .8rem;
+  padding: 1rem;
+}
+[data-delivery] .pd-diff {
+  display: grid;
+  gap: .45rem;
+  background: var(--fs-control-muted);
+  padding: .65rem .75rem;
+  border-radius: 7px;
+}
+[data-delivery] .pd-diff div { display: grid; grid-template-columns: 5rem 1fr; }
+[data-delivery] .pd-actions button {
+  border: 1px solid var(--fs-border);
+  border-radius: 7px;
+  padding: .5rem .8rem;
+  min-height: 38px;
+  white-space: normal;
+}
+[data-delivery] .pd-actions .pd-primary {
+  color: var(--fs-control-action-text);
+  background: var(--fs-control-action);
+}
+[data-delivery] .pd-actions .pd-primary:hover { background: var(--fs-control-action-hover); }
+[data-delivery] .pd-actions .pd-muted { margin-left: auto; border-color: transparent; }
+[data-delivery] fieldset { border: none; padding: 0; margin: 0; min-width: 0; }
+[data-delivery] legend { padding: 0 0 .55rem; font-size: .85rem; font-weight: 600; }
+[data-delivery] fieldset label {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-height: 44px;
+  border-top: 1px solid var(--fs-border);
+  cursor: pointer;
+}
+[data-delivery] label small { margin-left: auto; }
+[data-delivery] fieldset input[type=checkbox] {
+  appearance: auto;
+  accent-color: var(--fs-control-action);
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  margin: 0;
+}
+[data-delivery] fieldset select { width: auto; max-width: 100%; appearance: auto; margin-top: .45rem; }
+[data-delivery] details { font-size: .82rem; }
+[data-delivery] summary { color: var(--fs-text-muted); cursor: pointer; padding-block: .4rem; }
+[data-delivery] .pd-log { border-top: 1px solid var(--fs-border); padding-block: .5rem; }
+[data-delivery] .pd-mobile { display: none; }
+@container (max-width: 700px) {
+  [data-week-focus] [data-delivery-toggle], [data-delivery] :is(.pd-head, .pd-detail) { padding-inline: .75rem; }
+  [data-delivery] :is(.pd-labels, .pd-wide) { display: none; }
+  [data-delivery] .pd-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .45rem;
+    padding-inline: .75rem;
+  }
+  [data-delivery] button.pd-row {
+    grid-template-columns: 1fr;
+    gap: .25rem;
+    border: 1px solid var(--fs-border);
+    border-radius: 7px;
+    padding: .55rem;
+  }
+  [data-delivery] .pd-row[aria-pressed=true] { border-color: var(--fs-control-action); }
+  [data-delivery] .pd-row small { display: inline; margin-left: .3rem; }
+  [data-delivery] .pd-mobile { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+  [data-delivery] .pd-actions button { flex: auto; padding: .5rem; }
+  [data-delivery] fieldset select { font-size: 1rem; width: 100%; }
+}
+@media (pointer: coarse) {
+  [data-delivery] :is(.pd-actions button, fieldset select, summary) { min-height: 44px; }
+}

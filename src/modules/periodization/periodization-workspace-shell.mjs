@@ -64,12 +64,20 @@ export function createPeriodizationWorkspaceShell(options = {}) {
     if (ui.periodizationNextMonthButton) ui.periodizationNextMonthButton.disabled = rendered.nextDisabled;
     const expanded = Array.from(ui.periodizationBoard.querySelectorAll?.(".periodization-week-range button[aria-expanded=true]:not([data-week-templates])") || [],
       button => button.getAttribute("aria-controls"));
+    // A scoped central refresh can rebuild the board while checking a save
+    // receipt. Keep the open review only in the same week and Coach scope.
+    const reviews = new Map();
+    for (const toggle of ui.periodizationBoard.querySelectorAll?.("[data-delivery-toggle][aria-expanded=true]") || []) {
+      reviews.set(toggle.closest("[data-week-focus]").id, toggle.closest("[data-delivery]"));
+    }
     ui.periodizationBoard.innerHTML = rendered.bodyHtml;
     for (const id of expanded) {
       const toggle = ui.periodizationBoard.querySelector(`.periodization-week-range button[aria-controls="${id}"]`);
       if (!toggle) continue;
       toggle.setAttribute("aria-expanded", "true");
-      ui.periodizationBoard.querySelector("#" + id).hidden = false;
+      const section = ui.periodizationBoard.querySelector("#" + id);
+      section.hidden = false;
+      if (reviews.has(id) && section.querySelector("[data-week-review]")) options.resumeDelivery?.(section, reviews.get(id));
     }
     options.afterRender?.();
     if (previousOverlay.open && getOverlayState().open) {

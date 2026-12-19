@@ -397,6 +397,93 @@ const addFocus = { date, action: "add", revision: 10, scheduleRevision: 5, label
 const undoFocus = { date, action: "undo", revision: 11, scheduleRevision: 5 };
 const session = { type: "training", date, title: "Training", time: "10:00" };
 
+test("Delivery: freeze the first plan, isolate daily outcomes, audit corrections and undo without changing plan fields", () =>
+  withServer(async ({ call, context, row, save }) => {
+    const date = "2024-01-03", path = "/api/app-state?periodizationDelivery=2024-01-01";
+    const command = { date, revision: 10, scheduleRevision: 5, action: "confirm", delivered: ["High Press", "Box Defending"] };
+    const state = JSON.parse(row().value);
+    const plan = ["High Press", "Defensive Transition"];
+    state.days[date] = { daySchedule: "Training", subPhases: plan };
+    row().value = JSON.stringify(state);
+    const snapshot = () => JSON.parse(row().value);
+    context.events = [{ ...session, date }, { ...session, date, time: "12:30" }, { ...session, date: "2024-01-04", title: "Gym" }];
+    expect((await call(path)).days).toEqual([expect.objectContaining({ date, multiple: true, review: null, plan })]);
+    expect(await call(path, command)).toMatchObject({ savedRevision: 11, review: { name: "Sam Lee",
+      result: { status: "adjusted", delivered: command.delivered } } });
+    expect(snapshot().days).toEqual(state.days);
+    expect((await call(path, command)).status).toBe(409);
+    const undo = { action: "undo", date, revision: 11, scheduleRevision: 5 };
+    const stored = snapshot();
+    const record = stored.periodizationDeliveryV1.days[date];
+    const author = record.events[0].actorId;
+    record.events[0].actorId = "different";
+    row().value = JSON.stringify(stored);
+    expect((await call(path, undo)).status).toBe(409);
+    record.events[0].actorId = author;
+    row().value = JSON.stringify(stored);
+    expect(await call(path, undo)).toMatchObject({ savedRevision: 12, review: { undo: true, result: null } });
+    expect((await call(path)).days[0].review).toBeNull();
+    expect((await call(path, { ...command, delivered: plan, revision: 12 })).review.result.status).toBe("same");
+    expect(snapshot().days).toEqual(state.days);
+    const newer = JSON.parse(row().value);
+    newer.days[date].subPhases = ["Build Up"];
+    row().value = JSON.stringify(newer);
+    await save({ nutritionPlan: "Pasta" });
+    const changed = snapshot().days;
+    const cancelled = { ...undo, action: "cancel", revision: 14 };
+    expect((await call(path, cancelled)).review.result.status).toBe("cancelled");
+    expect((await call(path, { ...undo, revision: 15 })).review.result).toEqual({ status: "same", delivered: plan });
+    const result = await call(path);
+    expect(result.days[0]).toMatchObject({ plan, changed: true, canUndo: false });
+    expect(result.days[0].history).toHaveLength(5);
+    expect(JSON.stringify(result)).not.toMatch(/actorId|Pasta|hidden@/);
+    expect(snapshot().days).toEqual(changed);
+    expect(row().metadata.retained).toBe(true);
+    const privateReview = snapshot().periodizationDeliveryV1;
+    expect(privateReview.days[date].events).toHaveLength(5);
+    context.role = "performance";
+    const shared = await call("/api/app-state?fresh=1&keys=" + key);
+    expect(JSON.stringify(shared)).not.toMatch(/periodizationDelivery|Box Defending|Sam Lee/);
+    const forged = { ...JSON.parse(shared.entries[key]), periodizationDeliveryV1: { days: {} } };
+    const write = await call("/api/app-state", { key, value: JSON.stringify(forged), metadata: { revision: 16 } });
+    expect(write.status).toBe(200);
+    expect(JSON.stringify(write)).not.toMatch(/periodizationDelivery|Box Defending|Sam Lee/);
+    expect(snapshot().periodizationDeliveryV1).toEqual(privateReview);
+  }));
+
+test("Delivery: deny other roles, stale weeks, invalid inputs, unscheduled or future dates and concurrent writes", () =>
+  withServer(async ({ call, context, row }) => {
+    const path = "/api/app-state?periodizationDelivery=2024-01-01", date = "2024-01-03";
+    const command = { date, revision: 10, scheduleRevision: 5, action: "confirm", delivered: ["High Press"] };
+    const before = row().value;
+    context.events = [{ ...session, date }, { ...session, date: "2099-01-06" }];
+    for (const role of ["performance", "admin", "analyst", "guest", "team-admin"]) {
+      context.role = role;
+      expect((await call(path)).status).toBe(403);
+      expect((await call(path, command)).status).toBe(403);
+    }
+    context.role = "coach";
+    for (const membership of [{ team_id: org }, { accepted_at: null }, { status: "paused" }, { role: "performance" }]) {
+      context.membership = membership;
+      expect((await call(path, command)).status).toBe(403);
+    }
+    context.membership = {};
+    context.allowed = false;
+    expect((await call(path, command)).status).toBe(403);
+    context.allowed = true;
+    expect((await call(path + "&keys=" + key)).status).toBe(400);
+    expect((await call(path.replace("2024-01-01", "2099-01-05"), { ...command, date: "2099-01-06" })).status).toBe(400);
+    for (const patch of [{ delivered: ["Fake"] }, { delivered: ["High Press", "High Press"] }, { plan: [] },
+      { date: "2024-01-04" }, { action: "cancel" }, { action: "add" }]) {
+      expect((await call(path, { ...command, ...patch })).status).toBe(400);
+    }
+    expect((await call(path, { ...command, scheduleRevision: 4 })).status).toBe(409);
+    context.race = true;
+    expect((await call(path, command)).status).toBe(409);
+    expect(context.writes).toBe(0);
+    expect(row().value).toBe(before);
+  }));
+
 test("Focus: one date per double session, append and undo both phases with versioned history", () =>
   withServer(async ({ call, context, row }) => {
     context.events = [session, { ...session, time: "16:00" }, { type: "match", date: "2027-01-09" }];

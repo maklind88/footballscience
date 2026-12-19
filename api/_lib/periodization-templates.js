@@ -2,16 +2,18 @@ const { randomUUID } = require("node:crypto");
 const { recent, validDate } = require("./periodization-history.js");
 const { trainingCalendar, writeFields } = require("./periodization-reuse.js");
 const key = "microcycleTemplatesV1";
+const deliveryKey = "periodizationDeliveryV1";
 const invalid = reason => ({ ok: false, status: 400, reason: reason || "Invalid template selection." });
 const conflict = () => ({ ok: false, status: 409, reason: "The plan or Schedule changed. Refresh and review the week." });
 const oneMatch = "Choose a week with exactly one match in Schedule.";
 
 // Keep snapshots in the backed-up plan, but never include them in shared sync payloads.
 function sharedPlan(value) {
-  if (!value || !value.includes(key)) return value;
+  if (!value || (!value.includes(key) && !value.includes(deliveryKey))) return value;
   const plan = JSON.parse(value);
-  if (!plan || !Object.hasOwn(plan, key)) return value;
+  if (!plan || (!Object.hasOwn(plan, key) && !Object.hasOwn(plan, deliveryKey))) return value;
   delete plan[key];
+  delete plan[deliveryKey];
   return JSON.stringify(plan);
 }
 
@@ -89,4 +91,4 @@ async function weekOperation(entry, start, actor, command, readRecord) {
   return { ok: true, value: JSON.stringify(state), week: { start, action: command.action, patches } };
 }
 
-module.exports = { key, sharedPlan, weekOperation };
+module.exports = { key, deliveryKey, sharedPlan, weekOperation };

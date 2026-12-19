@@ -392,7 +392,7 @@ body.is-dark-mode .platform-periodization-view .periodization-day-card:is(.is-se
   gap: .4rem .8rem;
 }
 
-.periodization-shell :is([data-periodization-check], [data-periodization-undo], [data-periodization-review-tab]) {
+.periodization-shell :is([data-periodization-undo], [data-periodization-review-tab]) {
   background: transparent;
   color: var(--fs-text-muted);
   padding: .4rem .2rem;
@@ -409,7 +409,6 @@ body.is-dark-mode .platform-periodization-view .periodization-day-card:is(.is-se
   text-underline-offset: .3rem;
 }
 
-.periodization-shell [data-periodization-check]::after,
 .periodization-disclosure summary::after {
   content: "";
   display: inline-block;
@@ -421,7 +420,6 @@ body.is-dark-mode .platform-periodization-view .periodization-day-card:is(.is-se
   margin-inline: .55rem .2rem;
 }
 
-.periodization-shell [data-periodization-check][aria-expanded="true"]::after,
 .periodization-disclosure[open] summary::after {
   transform: translateY(.08rem) rotate(225deg);
 }
@@ -586,6 +584,18 @@ body.is-dark-mode .platform-periodization-view .periodization-day-card:is(.is-se
 }
 
 .periodization-shell .periodization-week-range button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  color: var(--fs-text-muted);
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  padding: 0 .3rem;
+  cursor: pointer;
   white-space: nowrap;
   letter-spacing: 0;
 }
@@ -599,18 +609,8 @@ body.is-dark-mode .platform-periodization-view .periodization-day-card:is(.is-se
   outline-offset: 1px;
 }
 
-.periodization-week-range :is([data-periodization-focus], [data-week-templates]) {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  color: var(--fs-text-muted);
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  box-shadow: none;
-  padding: 0;
-  cursor: pointer;
+.periodization-shell .periodization-week-range button:is(:hover, [aria-expanded=true]) {
+  background: var(--fs-panel-bg-strong);
 }
 
 .periodization-week-range svg {
@@ -621,10 +621,6 @@ body.is-dark-mode .platform-periodization-view .periodization-day-card:is(.is-se
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.periodization-week-range :is([data-periodization-focus], [data-week-templates]):is(:hover, [aria-expanded=true]) {
-  background: var(--fs-panel-bg-strong);
 }
 
 .periodization-check-count,
@@ -721,8 +717,7 @@ body.is-dark-mode .platform-periodization-view .periodization-day-card:is(.is-se
 }
 
 @media (max-width: 700px), (pointer: coarse) {
-  .periodization-week-range button { min-height: 44px; }
-  .periodization-week-range :is([data-periodization-focus], [data-week-templates]) { width: 44px; }
+  .periodization-shell .periodization-week-range button { min-width: 44px; min-height: 44px; }
 }
 
 @media (max-width: 700px) {

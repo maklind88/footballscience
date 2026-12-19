@@ -21,6 +21,9 @@ test("Periodization Plan Check uses named exercise blocks for exactly one team t
   const exact = { ...item, events: [{ ...event, time: "9:00\u201310:25" }, { ...event, title: "Lift" }] };
   const checks = checkWeekPlan([exact], sessions);
   expect(checks).toEqual({ trainingDays: 1, issues: [], unchecked: [] });
+  const clear = renderPlanCheck([exact], sessions, String);
+  expect(clear.button).toContain('aria-label="Plan Check"');
+  expect(clear.button).not.toContain("periodization-check-count");
   expect(JSON.stringify({ item, sessions })).toEqual(snapshot);
 });
 

@@ -54,7 +54,13 @@ export function renderPlanCheck(days, sessions, escape, renderIcon = () => "") {
   if (!trainingDays) return null;
   const id = "periodization-check-" + escape(days[0].dateValue);
   const badge = issues.length ? `<b class="periodization-check-count">${issues.length}</b>` : "";
-  const button = `<button type="button" data-periodization-check aria-controls="${id}" aria-expanded="false">Plan Check ${badge}</button>`;
+  const label = issues.length ? `Plan Check: ${issues.length} ${issues.length === 1 ? "item" : "items"} to review` : "Plan Check";
+  const button = `<button type="button" data-periodization-check aria-controls="${id}" aria-expanded="false"
+    aria-label="${label}" title="Plan Check">
+    <svg class="lucide lucide-list-checks" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>
+    </svg>${badge}
+  </button>`;
   const rows = issues.map(({ dateValue, label, icon, title, detail }) => `
     <button type="button" data-periodization-check-date="${escape(dateValue)}" id="${id}-${escape(dateValue)}-${icon}">
       <span class="periodization-check-icon" aria-hidden="true">${renderIcon(icon)}</span>

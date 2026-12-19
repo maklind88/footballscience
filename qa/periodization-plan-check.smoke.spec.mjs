@@ -36,7 +36,12 @@ for (const width of [1418, 390]) {
       JSON.parse(localStorage.getItem("football-periodization-v2")).days,
     ]);
     await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(button).toHaveAttribute("title", "Plan Check");
+    await expect(button).toHaveAccessibleName("Plan Check: 2 items to review");
+    await expect(button.locator("svg")).toBeVisible();
+    await expect(button).toHaveText("2");
     await expect(button.locator("b")).toHaveText("2");
+    await expect(button.locator("b")).toBeVisible();
     await expect(panel).toBeHidden();
     const before = await stored();
     await focus.click();
@@ -58,9 +63,10 @@ for (const width of [1418, 390]) {
     await day.getByRole("button", { name: "Close training day" }).click();
     await expect(row).toBeFocused();
     expect(await stored()).toEqual(before);
-    await button.click();
+    await button.locator("b").click();
     await expect(panel).toBeHidden();
-    await button.click();
+    await button.locator("svg").click();
+    await expect(panel).toBeVisible();
     await page.reload();
     await expect(button).toHaveAttribute("aria-expanded", "false");
     await expect(panel).toBeHidden();

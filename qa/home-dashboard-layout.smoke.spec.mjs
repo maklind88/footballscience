@@ -1,9 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-function expectCardBelow(card, anchor) {
+function expectNextRow(card, anchor) {
   const gap = card.top - anchor.bottom;
   expect(gap).toBeGreaterThanOrEqual(0);
   expect(gap).toBeLessThanOrEqual(16);
+}
+
+function expectCardBelow(card, anchor) {
+  expectNextRow(card, anchor);
   expect(Math.abs(card.left - anchor.left)).toBeLessThan(1);
   expect(Math.abs(card.width - anchor.width)).toBeLessThan(1);
 }
@@ -13,9 +17,9 @@ function expectSameRow(first, second) {
   expect(Math.abs(first.height - second.height)).toBeLessThan(1);
 }
 
-for (const width of [390, 800, 1180, 1440]) {
+for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
   test(`Home cards align and stay stable through date selection at ${width}px`, async ({ page }, info) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await page.setViewportSize({ width, height: width === 1470 ? 763 : 1000 });
     await page.route("**/__home_layout__", (route) => route.fulfill({
       contentType: "text/html",
       body: '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>',
@@ -99,12 +103,13 @@ for (const width of [390, 800, 1180, 1440]) {
     const measure = () => page.evaluate(() => {
       const rect = (selector) => {
         const box = document.querySelector(selector).getBoundingClientRect();
-        return { top: box.top + scrollY, bottom: box.bottom + scrollY, left: box.left, width: box.width, height: box.height };
+        return { top: box.top + scrollY, bottom: box.bottom + scrollY, left: box.left, right: box.right, width: box.width, height: box.height };
       };
       return {
         hero: rect(".home-feature"), timeline: rect(".home-timeline"),
         team: rect(".dashboard-presentation-card.is-team"), staff: rect(".dashboard-presentation-card.is-technical"),
         nextMatch: rect(".dashboard-upcoming-lineup-card"), calendar: rect("#dashboardSchedulePreview"),
+        leaderboard: rect(".dashboard-leaderboard-slot"), birthdays: rect("[data-dashboard-open-birthday-calendar]"),
         tools: rect(".home-club-tools"), overflow: document.documentElement.scrollWidth - innerWidth,
       };
     });
@@ -123,13 +128,32 @@ for (const width of [390, 800, 1180, 1440]) {
       const title = row.querySelector(".home-copy").getBoundingClientRect();
       return time.left > title.right && row.getBoundingClientRect().right - time.right < 16;
     }))).toBe(true);
+    const podium = page.getByRole("region", { name: "Top three players" });
+    await expect(podium).toBeVisible();
+    await expect(podium.getByRole("button")).toHaveCount(3);
+    for (const name of ["rank 1, Ada, 12 points", "rank 2, Bea, 11 points", "rank 3, Cleo, 10 points"]) {
+      await expect(podium.getByRole("button", { name, exact: true })).toBeVisible();
+    }
+    const [gold, silver, bronze] = await podium.locator(".leaderboard-podium-avatar").evaluateAll((items) =>
+      items.map(item => item.getBoundingClientRect().top));
+    expect(gold).toBeLessThan(silver);
+    expect(silver).toBeLessThan(bronze);
     const before = await measure();
     expect(before.overflow).toBeLessThanOrEqual(0);
     expectCardBelow(before.timeline, before.calendar);
-    expectCardBelow(before.tools, before.nextMatch);
+    expectCardBelow(before.birthdays, before.leaderboard);
+    if (width >= 1100) {
+      expectNextRow(before.tools, before.hero);
+      expect(Math.abs(before.tools.top - before.nextMatch.top)).toBeLessThan(1);
+      expect(Math.abs(before.tools.left - before.hero.left)).toBeLessThan(1);
+      expect(before.nextMatch.left).toBeGreaterThan(before.tools.right);
+      expect(Math.abs(before.nextMatch.right - before.hero.right)).toBeLessThan(1);
+    } else {
+      expectCardBelow(before.tools, before.nextMatch);
+    }
     if (width >= 900) {
-      expectCardBelow(before.nextMatch, before.hero);
-      expect(before.calendar.left).toBeGreaterThan(before.hero.left + before.hero.width);
+      if (width < 1100) expectCardBelow(before.nextMatch, before.hero);
+      expect(before.calendar.left).toBeGreaterThan(before.hero.right);
       expect(Math.abs(before.calendar.top - before.hero.top)).toBeLessThan(2);
     } else {
       expect(before.calendar.top).toBeGreaterThan(before.hero.bottom);
@@ -146,11 +170,14 @@ for (const width of [390, 800, 1180, 1440]) {
     await expect(timeline.locator(".home-check")).toHaveCount(3);
     await training.click();
     const dialog = page.getByRole("dialog", { name: "Training" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Close activity" })).toBeFocused();
     await expect(dialog).toContainText("10:00–11:15 · 75 min");
     await expect(dialog.locator(".is-pitch svg").first()).toBeVisible();
     await dialog.getByRole("button", { name: /Next activity/ }).click();
     await expect(page.getByRole("dialog", { name: "Team lunch" })).toContainText("12:00–12:45");
     await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Team lunch" })).toBeHidden();
     await expect(training).toBeFocused();
     await timeline.getByRole("button", { name: "Remaining" }).click();
     await expect(timeline.locator(".home-row")).toHaveCount(2);
@@ -213,5 +240,18 @@ for (const width of [390, 800, 1180, 1440]) {
     await expect(timeline.locator(".home-row")).toHaveCount(0);
     await expect(page.locator(".home-banner")).not.toContainText("Training");
     await expect(page.locator("[data-home-match-day]")).toHaveCount(0);
+
+    // Before the first award, no placeholder winners or disabled player cards.
+    await page.evaluate(async () => {
+      const { renderLeaderboardHomeSummary } = await import("/src/modules/leaderboard/leaderboard-summary-renderer.mjs");
+      const data = { roster: [{ playerId: "ada", displayName: "Ada" }], standings: [], access: { canView: true, canAward: true } };
+      document.getElementById("leaderboardSummary").innerHTML = renderLeaderboardHomeSummary({
+        month: "2026-05", status: "ready", data,
+      }, { getNow: () => new Date("2026-05-09T12:00:00Z") });
+    });
+    await expect(podium).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Award first points" })).toBeVisible();
+    await page.locator(".home-club-tools").screenshot({ path: info.outputPath("before-points.png") });
+    expect((await measure()).overflow).toBeLessThanOrEqual(0);
   });
 }

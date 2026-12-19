@@ -5515,8 +5515,10 @@ test("Home keeps the day timeline below the calendar and opens the correct match
   expect(Math.abs(teamBox.width - staffBox.width)).toBeLessThanOrEqual(1);
   expect(staffBox.x).toBeGreaterThanOrEqual(teamBox.x + teamBox.width - 1);
   expect(lineupBox.y).toBeGreaterThanOrEqual(staffBox.y + staffBox.height - 1);
-  expect(Math.abs(lineupBox.width - columnBox.width)).toBeLessThanOrEqual(1);
-  expect(clubBox.y).toBeGreaterThanOrEqual(lineupBox.y + lineupBox.height - 1);
+  expect(Math.abs(clubBox.x - columnBox.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(clubBox.y - lineupBox.y)).toBeLessThanOrEqual(1);
+  expect(lineupBox.x).toBeGreaterThan(clubBox.x + clubBox.width);
+  expect(Math.abs(lineupBox.x + lineupBox.width - columnBox.x - columnBox.width)).toBeLessThanOrEqual(1);
   const stableHomeCardLocator = column.locator(".dashboard-presentation-card, .dashboard-birthday-card, .dashboard-upcoming-lineup-card");
   const stableHomeCardHeightsBefore = await stableHomeCardLocator.evaluateAll((cards) =>
     cards.map((card) => card.getBoundingClientRect().height)

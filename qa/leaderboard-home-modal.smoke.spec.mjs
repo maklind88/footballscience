@@ -119,7 +119,9 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
   await expect(summary.locator(".leaderboard-podium-trophy.is-rank-3")).toHaveCount(1);
   await expect(summary.locator(".leaderboard-podium-trophy.is-rank-3 strong")).toHaveText("3");
   await expect(summary.locator(".leaderboard-home-standings")).toHaveCount(0);
-  await expect(summary.locator(".leaderboard-home-content")).toBeHidden();
+  await expect(summary.locator(".leaderboard-home-content")).toBeVisible();
+  await expect.poll(() => summary.locator(".leaderboard-podium-avatar img").evaluateAll((images) =>
+    images.every((image) => image.complete && image.naturalWidth > 0))).toBe(true);
   const openButton = summary.getByRole("button", { name: "Open", exact: true });
   await expect(openButton).toBeVisible();
   const [shortcut, birthday, opener] = await Promise.all([
@@ -127,11 +129,15 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
     page.locator(".home-club-tools [data-dashboard-open-birthday-calendar]").boundingBox(),
     openButton.boundingBox(),
   ]);
-  expect(Math.abs(shortcut.y - birthday.y)).toBeLessThanOrEqual(2);
+  expect(birthday.y).toBeGreaterThanOrEqual(shortcut.y + shortcut.height);
   expect(Math.abs(shortcut.width - birthday.width)).toBeLessThanOrEqual(2);
-  expect(shortcut.x + shortcut.width).toBeLessThanOrEqual(birthday.x + 1);
-  expect(opener.width).toBeGreaterThanOrEqual(shortcut.width - 4);
+  expect(Math.abs(shortcut.x - birthday.x)).toBeLessThanOrEqual(2);
+  expect(opener.width).toBeGreaterThanOrEqual(40);
   expect(opener.height).toBeGreaterThanOrEqual(40);
+  const [first, joint, third] = await summary.locator(".leaderboard-podium-card").evaluateAll((cards) =>
+    cards.map(card => card.getBoundingClientRect().top));
+  expect(Math.abs(first - joint)).toBeLessThan(1);
+  expect(first).toBeLessThan(third);
   await openButton.click();
   const outerDialog = page.locator(".leaderboard-home-dialog");
   await expect(outerDialog).toBeVisible();
@@ -269,6 +275,15 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
   expect(await page.locator("#app").evaluate((node) => node.inert)).toBe(false);
   expect(await page.locator("#appNav").getAttribute("aria-hidden")).toBe("false");
   expect(await page.locator("#outsideApp").getAttribute("aria-hidden")).toBe("false");
+
+  const homePlayer = summary.locator('[data-leaderboard-player-detail="p1"]');
+  await homePlayer.click();
+  await expect(page.getByRole("dialog", { name: "Alex Morgan" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Alex Morgan" })).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(outerDialog).toBeHidden();
+  await expect(homePlayer).toBeFocused();
 
   await openButton.press("Enter");
   await expect(outerDialog).toBeVisible();

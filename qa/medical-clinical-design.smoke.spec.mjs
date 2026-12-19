@@ -429,10 +429,19 @@ test("Medical History reveals only dates with visible entries across pages", asy
   const dates = page.locator(".medical-history-day time:visible");
   await expect(rows).toHaveCount(25);
   await expect(dates).toHaveCount(5);
-  await page.locator("[data-medical-history-show-more]").click();
+  const history = page.locator(".medical-report-history");
+  const more = history.locator("[data-medical-history-show-more]");
+  for (const width of [1418, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await history.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    const button = await more.boundingBox();
+    expect(button.x + button.width).toBeLessThanOrEqual(width);
+  }
+  await more.click();
   await expect(rows).toHaveCount(31);
   await expect(dates).toHaveCount(7);
   await expect(page.locator("[data-medical-history-page-status]")).toHaveText("Showing 31 of 31");
+  expect(await history.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
   await expectPageFits(page);
 });
 

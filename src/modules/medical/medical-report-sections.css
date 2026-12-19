@@ -145,6 +145,8 @@
 #medicalTeamWorkspace .medical-history-visibility.is-approved strong { color: var(--medical-accent); }
 #medicalTeamWorkspace .medical-report-history .medical-ops-history-pager {
   display: flex;
+  min-width: 0;
+  font-weight: 500;
   align-items: center;
   justify-content: space-between;
   padding: 0.8rem var(--report-inset);

@@ -3,6 +3,7 @@ import { BODY_MOTION_MAX_MS } from "../services/bodyMotionContract.mjs";
 import { bodyOverlay, bodyReplayFrame, bodyReplayPoint, pairReplayFrame } from "../services/replayFrames.js";
 import { drawReplayCrop } from "./replaySourceVideo.js";
 import { openPitchReplay } from "./timeline.pitch-replay.js";
+import { openMotionCalibration } from "./motionCalibrationDialog.js";
 import { getLocalVideoFile } from "../services/localVideoBridgeService.js";
 import { activeMediaAngle, activeMediaReference, matchTimeFromActiveVideoMs } from "../services/mediaProductionService.js";
 import { buildLocalVideoHandleIdentity } from "../services/localVideoSessionService.js";
@@ -52,6 +53,9 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
   const toggle = dialog.querySelector("[data-player-pair-toggle]");
   const bodyToggle = dialog.querySelector("[data-body-motion-toggle]");
   const options = root.querySelector("[data-fs-body-options]");
+  const calibrate = root.querySelector("[data-pair-calibrate]");
+  const spotlight = options?.querySelector("[data-body-spotlight]");
+  let registration, calibrationDialog;
   const detail = dialog.querySelector("[data-fs-motion-detail]");
   const jointsToggle = detail?.querySelector("[data-action=visibility]");
   const replay = dialog.querySelector("[data-fs-replay]");
@@ -81,6 +85,9 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     onBusy?.(false);
     checking = false; pointer = null; boxes = []; promptAtMs = null;
     calibration = null;
+    registration = null;
+    calibrationDialog?.close();
+    calibrationDialog = null;
     setSelecting(false);
   }
 
@@ -104,7 +111,11 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     }
     const state = getState();
     const atMs = matchTimeFromActiveVideoMs(state, video.currentTime * 1000);
-    const points = tracks && !selecting && !job ? playerPairAt(tracks, atMs) : null;
+    const points = tracks && !selecting && !job && !video.seeking ? playerPairAt(tracks, atMs) : null;
+    if (calibrate) {
+      calibrate.hidden = !tracks || selecting || !!job;
+      calibrate.disabled = !points || video.readyState < 2;
+    }
     const verified = points ? verifiedPairDistance(points, state.presentation?.spatial?.calibration, {
       atMs, sourceSha256: tracks[0]?.metadata?.localSourceSha256, videoId: state.video?.id,
       angleId: activeContext?.angle?.id || "",
@@ -113,24 +124,30 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
       sourceSha256: tracks[0]?.metadata?.localSourceSha256, sourceAtMs: video.currentTime * 1000,
       width: video.videoWidth, height: video.videoHeight,
     }) : null;
-    const label = pairDistanceLabel(verified ?? estimate, verified === null);
+    const manual = points && verified === null && estimate === null && registration?.(video)?.project(points);
+    const [a,b] = manual?.positions || [];
+    const metres = a && b ? Math.hypot(a[0]-b[0],a[1]-b[1]) : null;
+    const label = pairDistanceLabel(verified ?? estimate ?? metres, verified === null);
     const visibleBoxes = job && Math.abs(atMs - promptAtMs) > 50 ? [] : boxes;
     if (options) options.hidden = !motion || selecting || !!job;
     const { joints, trail } = motion && !selecting && !job && !video.seeking
-      ? bodyOverlay(motion.frames, atMs, options?.querySelector("select").value, options?.querySelector("input").checked)
+      ? bodyOverlay(motion.frames, atMs, options?.querySelector("select").value, options?.querySelector("[data-body-trail]").checked)
       : { joints:null };
     const hiddenJoints = jointsToggle?.getAttribute("aria-pressed") === "false";
+    const point = motion && !selecting && !job && !video.seeking && video.readyState >= 2
+      ? bodyReplayPoint(state, motion, activeContext.angle?.id || "", atMs) : null;
     if (detail) {
       detail.hidden = !motion || selecting || !!job;
       if (!detail.hidden) {
-        const point = bodyReplayPoint(state, motion, activeContext.angle?.id || "", atMs);
         drawReplayCrop(detail, !video.seeking && video.readyState >= 2 ? video : null,
           { point, joints: hiddenJoints ? null : joints, hiddenJoints });
       }
     }
-    drawPlayerPair(canvas, video, { points, joints: hiddenJoints ? null : joints, trail: hiddenJoints ? [] : trail, boxes: visibleBoxes, distanceLabel: label });
+    drawPlayerPair(canvas, video, { points, joints: hiddenJoints ? null : joints, trail: hiddenJoints ? [] : trail,
+      spotlight: spotlight?.checked && point?.groundPoint ? point : null, boxes: visibleBoxes, distanceLabel: label });
     if (motion && !selecting && !job) status(joints ? "Body Motion" : "No reliable joints here");
-    if (tracks && !selecting && !job) status(points ? label || "Calibration needed" : "Tracking unavailable here");
+    if (tracks && !selecting && !job) status(points ? label || (registration ? "Outside calibration" : "Calibration needed") : "Tracking unavailable here");
+    if (calibrate && label && !registration) calibrate.hidden = true;
     output.title = label && verified === null ? "Estimated distance" : "";
     retry.disabled = checking;
     const retryLabel = job ? "Cancel tracking and select again" : body ? "Select a player again" : "Select two players again";
@@ -319,6 +336,16 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     paint();
   });
   if (options) listen(options, "change", paint);
+  if (calibrate) listen(calibrate, "click", () => {
+    if (!tracks || video.seeking || video.readyState < 2 || !sameContext(context())) return;
+    video.pause();
+    const current = epoch;
+    calibrationDialog = openMotionCalibration(video, locate => {
+      if (current !== epoch || disposed || !sameContext(context())) return;
+      registration = locate;
+      paint();
+    });
+  });
   function showReplay(source, pair, single) {
     replayAfterSelection = false;
     video.pause();

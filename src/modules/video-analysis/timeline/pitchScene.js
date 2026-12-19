@@ -105,8 +105,13 @@ export function createPitchScene(host, length, width, training=false) {
       link.scale.x = Math.hypot(u-x,v-z);
     }
     renderer.render(scene,camera);
+    if (!link.visible) return;
     const point = a.copy(link.position).project(camera);
-    return { x:(point.x+1)*w/2, y:(1-point.y)*h/2 };
+    const x = (point.x+1)*w/2;
+    const ys = positions.map(([u,v]) => (1-a.set(u,0,v).project(camera).y)*h/2);
+    const top = Math.min(...ys), bottom = Math.max(...ys);
+    const y = bottom-top > 90 ? (top+bottom)/2 : top >= 60 ? top-36 : bottom+28;
+    return { x, y };
   }
   return { draw, dispose() {
     scene.traverse(obj => { obj.geometry?.dispose(); obj.material?.dispose(); });

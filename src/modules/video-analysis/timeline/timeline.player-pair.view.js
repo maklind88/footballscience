@@ -12,9 +12,11 @@ export function renderPlayerPairOverlay() {
     <canvas data-player-pair-canvas aria-label="Player tracking overlay"></canvas>
     <div class="video-analysis-player-pair__status">
       <output data-player-pair-status role="status"></output>
+      <button type="button" hidden data-pair-calibrate>Calibrate pitch</button>
       <div data-fs-body-options hidden>
         <select aria-label="Visible joints"><option value="full">Full body</option><option value="upper">Upper body</option><option value="lower">Lower body</option></select>
-        <label><input type="checkbox"> Movement trail</label>
+        <label><input type="checkbox" data-body-trail> Movement trail</label>
+        <label><input type="checkbox" data-body-spotlight> Spotlight</label>
         <span>Left</span><span>Right</span>
       </div>
       <button type="button" data-player-pair-retry aria-label="Select two players again" title="Select two players again">${playerHeaderIcon("pencil")}</button>
@@ -42,7 +44,7 @@ export function drawBodyMotion(ctx, joints, x, y) {
   }
 }
 
-export function drawPlayerPair(canvas, video, { points, joints, boxes = [], distanceLabel = "", trail = [] } = {}) {
+export function drawPlayerPair(canvas, video, { points, joints, boxes = [], distanceLabel = "", trail = [], spotlight } = {}) {
   const width = canvas.clientWidth, height = canvas.clientHeight;
   const ratio = Math.min(2, canvas.ownerDocument.defaultView.devicePixelRatio || 1);
   if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
@@ -57,6 +59,21 @@ export function drawPlayerPair(canvas, video, { points, joints, boxes = [], dist
   const y = value => rect.y + value * rect.height;
   ctx.lineWidth = 2;
   const colours = ["#51e6ef", "#ffe36b"];
+  if (spotlight) {
+    const radius = Math.max(9, spotlight.width * rect.width * .78);
+    const foot = spotlight.groundPoint;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(rect.x,rect.y,rect.width,rect.height);
+    ctx.clip();
+    ctx.beginPath();
+    ctx.ellipse(x(foot.x),y(foot.y),radius,radius * .32,0,0,Math.PI*2);
+    ctx.fillStyle = "rgba(255,226,82,.24)";
+    ctx.fill();
+    ctx.strokeStyle = "#18210fde"; ctx.lineWidth = 4; ctx.stroke();
+    ctx.strokeStyle = "#ffe35b"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
+  }
   if (trail.length) {
     ctx.strokeStyle = "#ffe36b";
     ctx.beginPath();

@@ -21,7 +21,7 @@ import {
   normalizedReplayRange,
   primaryMediaAngleForState,
 } from "../services/mediaProductionService.js";
-import { angleCoversMatchTime, matchTimeToAngleTime, relativePlaybackRate } from "../services/multiAngleSyncService.js";
+import { angleCoversMatchTime, matchTimeToAngleTime, relativePlaybackRate, secondaryClock } from "../services/multiAngleSyncService.js";
 import { isSameVideoSession } from "../services/localVideoSessionService.js";
 import { eventElement } from "../video-analysis.dom-events.js";
 import { createMediaCameraController } from "./mediaCameraController.js";
@@ -262,21 +262,26 @@ export function createMediaProductionController(options = {}) {
     const state = getState();
     const matchMs = options.getCurrentMatchMs?.() ?? state.timeline?.playheadMs ?? 0;
     const playing = Boolean(mainVideo && !mainVideo.paused && !mainVideo.ended);
-    getRoot()?.querySelectorAll?.("[data-video-analysis-media-secondary]").forEach((video) => {
-      const angle = mediaAnglesForState(state).find((entry) => entry.id === video.dataset.videoAnalysisMediaSecondary);
+    const videos = getRoot()?.querySelectorAll?.("[data-video-analysis-media-secondary]");
+    if (!videos?.length) return;
+    const angles = mediaAnglesForState(state);
+    const mainAngle = activeMediaAngle(state);
+    videos.forEach((video) => {
+      const angle = angles.find((entry) => entry.id === video.dataset.videoAnalysisMediaSecondary);
       if (!angle) return;
       const targetSeconds = matchTimeToAngleTime(matchMs, angle) / 1000;
-      const missing = !angleCoversMatchTime(matchMs, angle) || targetSeconds > video.duration;
+      const missing = !angleCoversMatchTime(matchMs, angle) || targetSeconds >= video.duration;
       video.parentElement?.classList.toggle("is-out-of-range", missing);
       if (missing) {
         video.pause?.();
         return;
       }
-      if (Math.abs(Number(video.currentTime || 0) - targetSeconds) > (playing ? 0.12 : 0.015)) {
+      const baseRate = relativePlaybackRate(mainVideo?.playbackRate, mainAngle, angle);
+      const { rate, seek } = secondaryClock(baseRate, targetSeconds - Number(video.currentTime || 0), playing);
+      if (seek) {
         try { video.currentTime = targetSeconds; } catch { /* Metadata may still be loading. */ }
       }
       video.muted = true;
-      const rate = relativePlaybackRate(mainVideo?.playbackRate, activeMediaAngle(state), angle);
       if (Math.abs(video.playbackRate - rate) > .000001) video.playbackRate = rate;
       if (playing) video.play?.().catch?.(() => {});
       else video.pause?.();

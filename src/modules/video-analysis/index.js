@@ -14,7 +14,7 @@ import { handleTagPanelEditorKeydown, preserveTagPanelEditor } from "./controlle
 import { renderFsPlayerWorkspace } from "./components/FsPlayerWorkspace.js";
 import { createTimelineClipEditor, preserveTimelineViewport } from "./timeline/timeline.clip-editor.controller.js";
 import { createTimelineRowOrderController } from "./timeline/timeline.row-order.controller.js";
-import { canChangeTag, handleStaffPicker, staffLanes, staffTimelineClips } from "./timeline/timeline.staff.js";
+import { canChangeTag, handleStaffPicker, staffLanes, staffTimelineClips, paintStaffCheck } from "./timeline/timeline.staff.js";
 import { createStaffSync, timelineClipLimit } from "./timeline/timeline.staff-sync.js";
 import { selectTimelineGroup, selectTimelineRows, selectedTimelineRowKeys } from "./timeline/timeline.selection.js";
 import { preserveClipBrowserFocus } from "./services/clipBrowserFocus.js";
@@ -272,7 +272,8 @@ function createRuntime(context = {}) {
       win: context.win || globalThis,
       list: clips.list,
       active: query => runtime?.store === store && canRefreshStaff(runtime, query),
-      refresh: () => loadClips(null, { background: true }),
+      refresh: expectedViewer => loadClips(null, { background: true, expectedViewer }),
+      onStatus: text => paintStaffCheck(getRoot(context), text),
     }),
     clipBrowser: createClipLibraryBrowseController({
       store, listClips: clips.list,
@@ -1856,6 +1857,7 @@ function paint(root, state) {
   if (runtime) runtime.disposeComparison = bindClipComparison(root, displayState,
     () => runtime?.store.getState() || {}, () => runtime?.context || context);
   runtime?.mediaRuntime?.controller.camera.afterPaint(cameraFocus);
+  runtime?.staffSync?.paint();
   if (activeTabId === "presentation") thumbnails(context).ensureThumbnails();
 }
 
@@ -1870,7 +1872,7 @@ function canRefreshStaff(run, query) {
     && !root.querySelector(".video-analysis-template-overlay, #fs-timeline-staff:popover-open, input:focus, textarea:focus, [role=dialog]:not([popover])");
 }
 
-async function loadClips(nextFilters = null, { background = false } = {}) {
+async function loadClips(nextFilters = null, { background = false, expectedViewer } = {}) {
   const run = runtime;
   if (!run) return;
   const state = run.store.getState();
@@ -1912,6 +1914,7 @@ async function loadClips(nextFilters = null, { background = false } = {}) {
         limit: CLIP_PAGE_LIMIT,
         offset,
       });
+      if (expectedViewer && payload.viewerId !== expectedViewer) throw new Error("Staff account changed. Reopen the video.");
       if (payload.viewerId && Array.isArray(payload.versions)) {
         if (!offset) trainingSetup = payload.trainingSetup;
         if (viewerId && viewerId !== payload.viewerId) throw new Error("Staff account changed. Reopen the video.");
@@ -4549,6 +4552,10 @@ export function handleClick(event, context = {}) {
   const run = ensureRuntime(context);
   const target = eventElement(event);
   if (!target?.closest) return false;
+  if (target.closest("[data-staff-refresh]")) {
+    run.staffSync.checkNow();
+    return true;
+  }
   if (handleStaffPicker(target, run.store)) {
     if (target.closest("[data-staff-scope]")) run.staffSync.checkNow();
     return true;

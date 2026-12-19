@@ -59,11 +59,21 @@ export function relativePlaybackRate(rate, main, secondary) {
   return Math.min(4, Math.max(.25, (rate || 1) * scale(secondary) / scale(main)));
 }
 
+// Small errors can be corrected without flushing the decoder. Paused frames
+// and large jumps still need a seek rather than a slow catch-up.
+export function secondaryClock(rate, errorSeconds, playing) {
+  const error = Math.abs(errorSeconds);
+  const seek = error > (playing ? .12 : .015);
+  if (seek || !playing || error <= .025) return { rate, seek };
+  const adjustment = Math.max(-.05, Math.min(.05, errorSeconds));
+  return { rate: Math.max(.25, Math.min(4, rate + adjustment)), seek };
+}
+
 export function correctedAngleSync(angleValue = {}, referenceMatchTimeMs = 0, observedAngleTimeMs = 0) {
   const angle = normalizeMediaAngle(angleValue);
   return {
     ...angle,
-    syncOffsetMs: Math.round(finiteNumber(observedAngleTimeMs) - finiteNumber(referenceMatchTimeMs)),
+    syncOffsetMs: Math.round(finiteNumber(observedAngleTimeMs) - finiteNumber(referenceMatchTimeMs) * (1 + angle.driftPpm / 1e6)),
     syncConfidence: Math.max(angle.syncConfidence, 0.8),
   };
 }

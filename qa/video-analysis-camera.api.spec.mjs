@@ -1,6 +1,31 @@
 import { test, expect } from "@playwright/test";
 import { createMediaCameraController } from "../src/modules/video-analysis/controllers/mediaCameraController.js";
-import { matchTimeToAngleTime, relativePlaybackRate, syncFromMarks } from "../src/modules/video-analysis/services/multiAngleSyncService.js";
+import { angleTimeToMatchTime, correctedAngleSync, matchTimeToAngleTime, relativePlaybackRate, secondaryClock, syncFromMarks } from "../src/modules/video-analysis/services/multiAngleSyncService.js";
+
+test("four independent continuous clocks stay aligned through extra time and recover after a seek", () => {
+  for (const [offset,ppm] of [[0,0],[8312,-325],[-10223,540],[61488,1200]]) {
+    const mark = sessionMs => ({sessionMs, cameraMs: Math.round(sessionMs * (1 + ppm/1e6)) + offset});
+    const angle = syncFromMarks(mark(60000),mark(7260000));
+    let worst = 0;
+    for (let ms=20000; ms<=7500000; ms+=1000) {
+      worst = Math.max(worst,Math.abs(matchTimeToAngleTime(ms,angle)-mark(ms).cameraMs),
+        Math.abs(angleTimeToMatchTime(mark(ms).cameraMs,angle)-ms));
+    }
+    expect(worst).toBeLessThanOrEqual(1);
+    const corrected = correctedAngleSync(angle,7200000,mark(7200000).cameraMs+30);
+    expect(corrected.syncOffsetMs).toBe(offset+30);
+  }
+  for (let error of [-.11,.11]) {
+    for (let i=0;i<20;i++) {
+      const step = secondaryClock(1,error,true);
+      expect(step.seek).toBe(false);
+      error -= (step.rate-1)*.25;
+    }
+    expect(Math.abs(error)).toBeLessThanOrEqual(.025);
+  }
+  expect(secondaryClock(1,.02,false).seek).toBe(true);
+  expect(secondaryClock(1,2,true).seek).toBe(true);
+});
 
 test("two local marks align a full recording and speed correction follows a camera swap", () => {
   const early = { sessionMs: 60000, cameraMs: 59780 };

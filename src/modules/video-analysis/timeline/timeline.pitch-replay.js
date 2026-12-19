@@ -36,6 +36,7 @@ export function openPitchReplay(doc, source) {
       <input type="range" aria-label="Rotate pitch" min="-180" max="180" value="0">
       <label><input type="checkbox" checked>Runs</label>
       ${source.single ? "" : '<label><input type="checkbox">Distance</label>'}
+      <label><input type="checkbox" data-loop>Loop</label>
     </div></footer>`;
   doc.body.append(panel);
   panel.showModal();
@@ -44,7 +45,8 @@ export function openPitchReplay(doc, source) {
   const original = panel.querySelector("[data-camera-view]");
   const cameraButton = panel.querySelector("[data-action=original]");
   const speed = panel.querySelector("select");
-  const [time, rotate, runs, distance] = panel.querySelectorAll("input");
+  const [time, rotate, runs, distance] = panel.querySelectorAll("input:not([data-loop])");
+  const loop = panel.querySelector("[data-loop]");
   const status = host.querySelector("p"), label = host.querySelector("output");
   const play = panel.querySelector('[data-action="play"]');
   let angle = portrait ? Math.PI/2 : 0, elevation = views[initial][1], zoom = 1, scene, profile, createScene, dimensions;
@@ -102,7 +104,7 @@ export function openPitchReplay(doc, source) {
       const [[x,z],[u,v]] = data.positions;
       label.textContent = pairDistanceLabel(Math.hypot(x-u,z-v),data.estimated);
       label.style.left = Math.min(host.clientWidth-60,Math.max(60,mid.x))+"px";
-      label.style.top = Math.min(host.clientHeight-22,Math.max(25,mid.y-15))+"px";
+      label.style.top = Math.min(host.clientHeight-22,Math.max(25,mid.y))+"px";
     }
     panel.querySelector("small").textContent = data.estimated ? "Estimated pitch position" : "Calibrated pitch position";
   }
@@ -173,6 +175,7 @@ export function openPitchReplay(doc, source) {
     createScene = module.createPitchScene;
     player = createReplayVideo(panel, source, {
       original,
+      looping: () => loop.checked,
       draw(ms,video) {
         if (!createScene) return;
         if (video) cameraButton.disabled = speed.disabled = play.disabled = time.disabled = false;

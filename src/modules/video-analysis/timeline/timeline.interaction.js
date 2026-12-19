@@ -218,7 +218,7 @@ export function createTimelineScrubController(options = {}) {
     const target = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
     if (!target?.closest || (event.button && event.button !== 0)) return false;
     // A context menu can overlap the rail. Its controls must receive their own click.
-    if (target.closest("[data-video-analysis-seek], [data-fs-session], [role=menu]")) return false;
+    if (target.closest("[data-video-analysis-seek], [data-fs-session], [role=menu], .video-analysis-timeline-view-select, .video-analysis-lane__label")) return false;
 
     const scrubHandle = target.closest("[data-video-analysis-timeline-scrub]");
     const track = target.closest("[data-video-analysis-timeline-track]");

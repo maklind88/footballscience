@@ -1,5 +1,6 @@
 import { escapeHtml } from "../components/renderHelpers.js";
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
+import { TIMELINE_MIN_ZOOM, TIMELINE_MAX_ZOOM } from "./timeline.constants.js";
 import { inExercise, selectedExercise, setupFor } from "../services/trainingSession.js";
 
 export function tagOwner(clip = {}) {
@@ -82,6 +83,51 @@ export function includeTagAuthor(state) {
   return ids?.length && viewer && !ids.includes(viewer) ? selectStaff(state, [...ids, viewer]) : state;
 }
 
+export function paintStaffCheck(root, text) {
+  const button = root?.querySelector?.("[data-staff-refresh]");
+  if (!button) return;
+  button.title = text ? "Refresh staff tags · " + text : "Refresh staff tags";
+  button.disabled = !text || text === "Reopen video";
+  button.dataset.warning = String(Boolean(text && !text.startsWith("Checked")));
+  const label = root.querySelector("[data-staff-status]");
+  if (label) label.textContent = text;
+}
+
+function timelineTools(zoom = 1) {
+  const tool = (action, label, icon, disabled) => `<button type="button" data-fs-scale="${action}"
+    title="${label}" aria-label="${label}" ${disabled ? "disabled" : ""}>${playerHeaderIcon(icon)}</button>`;
+  return `<div class="fs-timeline-tools" role="group" aria-label="Timeline zoom">
+    ${tool("out", "Zoom out", "minus", zoom <= TIMELINE_MIN_ZOOM)}
+    <strong>${Math.round(zoom * 100)}%</strong>
+    ${tool("in", "Zoom in", "plus", zoom >= TIMELINE_MAX_ZOOM)}
+    ${tool("center", "Center playhead", "focus")}
+    ${tool("fit", "Fit timeline", "minimize")}
+  </div>`;
+}
+
+function repositionTimeline(target, store, action) {
+  const doc = target.ownerDocument;
+  const scroll = doc.querySelector("[data-video-analysis-timeline-pan]");
+  const top = scroll.scrollTop;
+  target.closest("[popover]").hidePopover();
+  if (action !== "center") store.update(state => {
+    const current = state.timeline?.zoom || 1;
+    const next = action === "fit" ? 1 : current + (action === "in" ? 1 : -1);
+    const zoom = Math.max(TIMELINE_MIN_ZOOM, Math.min(TIMELINE_MAX_ZOOM, next));
+    return { ...state, timeline: { ...state.timeline, zoom } };
+  });
+  doc.defaultView.requestAnimationFrame(() => {
+    const pane = doc.querySelector("[data-video-analysis-timeline-pan]");
+    const marker = pane?.querySelector(".video-analysis-playhead");
+    if (!marker) return;
+    const labels = pane.querySelector(".video-analysis-timeline-view-select").offsetWidth;
+    const left = marker.getBoundingClientRect().left - pane.getBoundingClientRect().left;
+    pane.scrollTop = top;
+    pane.scrollLeft = action === "fit" ? 0 : pane.scrollLeft + left - (pane.clientWidth + labels) / 2;
+    pane.querySelector("[data-staff-picker]")?.focus({ preventScroll:true });
+  });
+}
+
 export function renderStaffPicker(state) {
   const viewer = state.staff?.viewerId;
   if (!viewer) return "<span>Timeline</span>";
@@ -101,12 +147,14 @@ export function renderStaffPicker(state) {
   return `
     <div class="fs-staff-line">
       <span>Timeline</span>
+      <button type="button" data-staff-refresh aria-label="Refresh staff tags" title="Refresh staff tags">${playerHeaderIcon("refreshCw")}</button>
       <button type="button" data-staff-picker aria-label="Timeline: ${escapeHtml(title)}" aria-haspopup="dialog"
         title="Tagged by: ${escapeHtml(title)}" popovertarget="fs-timeline-staff">
         <b>${escapeHtml(title)}</b>${playerHeaderIcon("chevronDown")}
       </button>
     </div>
     <div popover id="fs-timeline-staff" role="dialog" aria-label="Timeline staff">
+      <small data-staff-status></small>
       <button type="button" data-staff-scope="mine" aria-pressed="${mine}">My tags <small>${owners.get(viewer).count}</small></button>
       <button type="button" data-staff-scope="all" aria-pressed="${!selected.length}">All staff <small>${visible.length}</small></button>
       ${owners.size > 1 ? `
@@ -117,10 +165,16 @@ export function renderStaffPicker(state) {
             </label>`).join("")}
         </fieldset>
         <button type="button" data-staff-scope="apply" ${mine || !selected.length ? "disabled" : ""}>Apply</button>` : ""}
+      ${timelineTools(state.timeline?.zoom)}
     </div>`;
 }
 
 export function handleStaffPicker(target, store) {
+  const scale = target.closest("[data-fs-scale]");
+  if (scale) {
+    repositionTimeline(scale, store, scale.dataset.fsScale);
+    return true;
+  }
   const trigger = target.closest("[data-staff-picker]");
   if (trigger) {
     const menu = trigger.popoverTargetElement;

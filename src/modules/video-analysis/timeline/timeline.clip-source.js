@@ -14,6 +14,7 @@ export function clipSourceDuration(state, clip) {
 
 export function createClipReviewSources(win, getState, getContext) {
   const references = new Map();
+  let preferInput = false;
   const expectedIdentifier = (state, clip) => clip.videoSourceIdentifier || (matchesVideo(state, clip)
     ? state.video?.local_video_identifier || (state.source?.video_id === clip.videoId && state.source.local_video_identifier) || "" : "");
   const unavailable = { video: null, videoRef: null };
@@ -58,14 +59,22 @@ export function createClipReviewSources(win, getState, getContext) {
   }
 
   async function pick(clip, isCurrent, input) {
+    if (preferInput && isCurrent()) {
+      input.value = "";
+      input.click();
+      return;
+    }
     try {
       const selection = await pickLocalVideoFile(win);
       if (selection.usedFileSystemAccess) {
         if (selection.file) await connect(selection.file, clip, isCurrent, selection.handle);
+        else preferInput = true;
         return;
       }
     } catch (error) {
-      if (error?.name === "AbortError") return;
+      // Some embedded browsers expose the handle picker but dismiss it immediately.
+      // Respect cancellation; only offer the standard picker on another user click.
+      if (error?.name === "AbortError") { preferInput = true; return; }
       if (error?.name !== "NotAllowedError" && error?.name !== "SecurityError") throw error;
     }
     if (isCurrent()) { input.value = ""; input.click(); }

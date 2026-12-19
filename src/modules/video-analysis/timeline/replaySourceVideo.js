@@ -10,7 +10,7 @@ export function createReplayVideo(panel, source, controls) {
   const url = win.URL.createObjectURL(source.file);
   const events = new win.AbortController();
   const listen = (event, fn) => video.addEventListener(event, fn, {signal:events.signal});
-  let animation;
+  let animation, running = false;
   video.muted = true;
   video.playsInline = true;
   video.preload = "auto";
@@ -19,6 +19,7 @@ export function createReplayVideo(panel, source, controls) {
     controls.original.append(video);
   }
   function pause() {
+    running = false;
     video.pause();
     win.cancelAnimationFrame(animation);
     controls.playing(false);
@@ -34,6 +35,7 @@ export function createReplayVideo(panel, source, controls) {
     if (video.seeking || video.readyState < 2) return;
     const time = video.currentTime * 1000;
     if (time >= end) {
+      if (running && controls.looping?.()) return restart();
       pause();
       if (time > end + 2) return seek(endMs);
     }
@@ -47,11 +49,27 @@ export function createReplayVideo(panel, source, controls) {
     pause();
     controls.error("Original video unavailable. Reconnect the file.");
   }
+  function play() {
+    running = true;
+    video.play().catch(error => {
+      if (error.name !== "AbortError" && panel.open) fail();
+    });
+  }
+  function restart() {
+    if (!source.isCurrent() || !panel.open) return pause();
+    video.currentTime = start / 1000;
+    controls.draw(startMs, null);
+    if (video.paused) play();
+  }
   listen("loadedmetadata", () => seek(source.at));
   listen("loadeddata", update);
   listen("seeked", update);
   listen("error", fail);
-  listen("ended", pause);
+  listen("ended", () => {
+    if (!video.ended) return;
+    if (running && controls.looping?.()) restart();
+    else pause();
+  });
   listen("play", () => {
     controls.playing(true);
     win.cancelAnimationFrame(animation);
@@ -64,9 +82,7 @@ export function createReplayVideo(panel, source, controls) {
     toggle() {
       if (!video.paused) return pause();
       if (video.currentTime*1000 >= end-2) seek(startMs);
-      video.play().catch(error => {
-        if (error.name !== "AbortError" && panel.open) fail();
-      });
+      play();
     },
     dispose() {
       events.abort();

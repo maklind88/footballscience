@@ -150,5 +150,14 @@ export function registerMotionPlane(video,points,dimensions) {
   }
   const locate=lockMotionPlane(read(),w,h,points,dimensions);
   if (!locate) return null;
-  return current => current===video && !video.seeking && video.readyState>=2 ? locate(read()) : null;
+  // Repaints, toggles and the animation clock can request the same decoded frame.
+  let lastTime, lastPlane;
+  return current => {
+    if (current !== video || video.seeking || video.readyState < 2) return null;
+    if (lastTime !== video.currentTime) {
+      lastPlane = locate(read());
+      lastTime = video.currentTime;
+    }
+    return lastPlane;
+  };
 }

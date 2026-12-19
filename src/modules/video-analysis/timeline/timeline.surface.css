@@ -159,6 +159,32 @@
   cursor: default;
 }
 
+#analysisRoomWorkspace .fs-staff-line [data-staff-refresh] {
+  flex: none;
+  margin-right: auto;
+  color: var(--fs-timeline-muted);
+  background: transparent;
+}
+#analysisRoomWorkspace .fs-staff-line [data-staff-refresh][data-warning="true"] {
+  color: #984206;
+  background: #fff0d7;
+}
+#fs-timeline-staff [data-staff-status] {
+  display: block;
+  padding: 4px 8px;
+}
+#fs-timeline-staff .fs-timeline-tools {
+  display: grid;
+  grid-template-columns: 1fr 52px 1fr 1fr 1fr;
+  align-items: center;
+  border-top: 1px solid var(--fs-timeline-line);
+  padding-top: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+  text-align: center;
+}
+#fs-timeline-staff .fs-timeline-tools button { justify-content: center; }
+
 #analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-view-control select {
   display: block;
   block-size: 28px;

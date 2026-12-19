@@ -6,6 +6,10 @@
 .video-analysis-clip-editor .video-analysis-player-pair__status button { display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; min-height: 32px; padding: 0; color: #fff; border: 0; background: transparent; }
 .video-analysis-clip-editor .video-analysis-player-pair__status button:hover { background: #365046; }
 .video-analysis-player-pair__status { flex-wrap:wrap; }
+.video-analysis-player-pair__status button[data-pair-calibrate][hidden] { display:none; }
+.video-analysis-player-pair__status button[data-pair-calibrate]:not([hidden]) {
+  width:auto; flex:0 0 auto; padding:0 8px; background:#24493d; color:white; font-size:12px;
+}
 [data-fs-body-options]:not([hidden]) { display:flex; align-items:center; flex-wrap:wrap; gap:10px; font-size:12px; padding-inline:6px; }
 .video-analysis-clip-editor [data-fs-body-options] select { min-height:30px; width:auto; padding:3px; color:white; background:#254639; border:1px solid #799789; }
 .video-analysis-clip-editor [data-fs-body-options] label { display:flex; color:white; align-items:center; gap:5px; }

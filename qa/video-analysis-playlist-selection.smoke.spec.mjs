@@ -224,6 +224,16 @@ for (const width of [1418,390,320]) test("FS replay camera, rendered pixels and 
   await panel.getByTitle("Reset view").click();
   expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({path:info.outputPath("pitch.png")});
+  await panel.getByLabel("Loop").check();
+  await panel.getByLabel("Playback speed").selectOption("2");
+  await panel.getByLabel("Replay time").evaluate(input => {
+    input.value = "4600";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect.poll(() => panel.locator("video").evaluate(el=>!el.seeking && el.currentTime>4.5)).toBe(true);
+  await panel.getByTitle("Play",{exact:true}).click();
+  await expect.poll(() => panel.locator("video").evaluate(el=>!el.paused && el.currentTime>=.5 && el.currentTime<3)).toBe(true);
+  await panel.getByTitle("Pause").click();
   await panel.getByTitle("Close 3D replay").click();
   await expect(panel).toHaveCount(0);
 });
@@ -756,6 +766,11 @@ test("Clip Library shares from the row with the tagged player and the matching o
   await share.locator("textarea").fill("Good positioning");
   await expect(share.locator(".fs-delivery-preview")).toContainText("Alex Morgan");
   await expect(share.locator(".fs-delivery-preview")).toContainText("Good positioning");
+  await page.evaluate(() => {
+    Object.defineProperty(window, "showOpenFilePicker", { value: async () => { throw new DOMException("Dismissed", "AbortError"); } });
+  });
+  await share.getByRole("button", { name: "Reconnect original video" }).click();
+  await expect(share.getByRole("button", { name: "Reconnect original video" })).toBeEnabled();
   await expect(share.getByRole("button", { name: "Review & share", exact: true })).toBeDisabled();
   const choose = async (file) => {
     const chooser = page.waitForEvent("filechooser");

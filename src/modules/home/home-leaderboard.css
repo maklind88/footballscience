@@ -122,3 +122,79 @@ body.is-dark-mode .dashboard-leaderboard-load-error span {
     animation: none;
   }
 }
+/* Home shortcuts share a single compact strip. The full ranking opens in its existing dialog. */
+.home-club-tools { grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; grid-auto-flow: column; }
+.home-club-tools .dashboard-leaderboard-slot { grid-column: auto; width: 100%; }
+.home-club-tools .dashboard-leaderboard-slot:has([hidden].dashboard-leaderboard-summary-mount) { display: none; }
+.home-club-tools .dashboard-leaderboard-loading { display: block; min-height: 3.9rem; padding: .65rem; border: 0; }
+.home-club-tools .dashboard-leaderboard-loading span:first-child { display: block; min-height: 2.6rem; }
+.home-club-tools .dashboard-leaderboard-loading span:not(:first-child) { display: none; }
+
+.home-club-tools .dashboard-leaderboard-summary-mount .leaderboard-home-summary {
+  display: block;
+  position: relative;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none !important;
+}
+
+.home-club-tools .leaderboard-home-summary .leaderboard-home-content,
+.home-club-tools .leaderboard-home-copy p { display: none; }
+
+.home-club-tools .leaderboard-home-summary .leaderboard-home-head,
+.home-coach-day .home-club-tools button.dashboard-birthday-card {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: 1.3rem minmax(0, 1fr) 1rem;
+  align-items: center;
+  padding: .65rem 1.1rem;
+  min-height: 3.95rem;
+  gap: .62rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--home-paper);
+  color: var(--home-ink);
+  box-shadow: none !important;
+}
+
+.home-coach-day .home-club-tools .dashboard-leaderboard-slot + button { border-left: 1px solid var(--home-line); }
+.home-club-tools .leaderboard-home-head .leaderboard-home-visual {
+  width: 1.3rem;
+  height: 1.3rem;
+  background: transparent !important;
+  border: 0;
+  color: var(--home-muted);
+}
+
+.home-club-tools .leaderboard-home-visual svg { width: 1.2rem; height: 1.2rem; }
+.home-club-tools .leaderboard-home-copy { min-width: 0; display: grid; gap: .22rem; }
+.home-club-tools .leaderboard-home-copy h2 { margin: 0; font-size: .83rem; font-weight: 650; letter-spacing: -.01em; }
+.home-club-tools .leaderboard-home-copy > span { font-size: .73rem; font-weight: 450; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.home-club-tools .has-birthday-today small { color: #8c4900; font-weight: 650; }
+body.is-dark-mode .home-club-tools .has-birthday-today small { color: #ffbf73; }
+.home-club-tools .dashboard-birthday-card > svg:first-child { color: var(--home-muted); }
+
+.home-coach-day .home-club-tools .leaderboard-home-head .leaderboard-home-open {
+  position: absolute;
+  inset: 0;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  justify-content: end;
+  padding: 0 1.3rem;
+  font-size: 0;
+  background: transparent !important;
+  color: var(--home-muted) !important;
+  border-radius: 0;
+}
+
+.home-club-tools .leaderboard-home-open::after { width: .4rem; height: .4rem; }
+.home-club-tools .leaderboard-home-summary:hover, .home-coach-day .home-club-tools .dashboard-birthday-card:hover { background: var(--fs-button-bg-hover, #eff3fa) !important; }
+@media (max-width: 560px) {
+  .home-club-tools .leaderboard-home-summary .leaderboard-home-head,
+  .home-coach-day .home-club-tools button.dashboard-birthday-card { grid-template-columns: 1.1rem minmax(0, 1fr); padding: .45rem .6rem; gap: .4rem; }
+  .home-club-tools .leaderboard-home-open::after, .home-club-tools .dashboard-birthday-card > svg:last-child { display: none; }
+}

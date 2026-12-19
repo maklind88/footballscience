@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 function expectCardBelow(card, anchor) {
   const gap = card.top - anchor.bottom;
   expect(gap).toBeGreaterThanOrEqual(0);
-  expect(gap).toBeLessThan(12);
+  expect(gap).toBeLessThanOrEqual(16);
   expect(Math.abs(card.left - anchor.left)).toBeLessThan(1);
   expect(Math.abs(card.width - anchor.width)).toBeLessThan(1);
 }
@@ -14,16 +14,28 @@ function expectSameRow(first, second) {
 }
 
 for (const width of [390, 800, 1180, 1440]) {
-  test(`Home cards align and stay stable through date selection at ${width}px`, async ({ page }) => {
+  test(`Home cards align and stay stable through date selection at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.route("**/__home_layout__", (route) => route.fulfill({
       contentType: "text/html",
       body: '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>',
     }));
+    await page.clock.install({ time: new Date("2026-05-09T11:14:40Z") });
+    await page.route("**/api/schedule-agenda?*", (route) => {
+      const date = new URL(route.request().url()).searchParams.get("date");
+      const entries = date === "2026-05-09" ? [
+        { audience: "STAFF", title: "Technical Staff Meeting", start: "08:15", end: "08:45" },
+        { audience: "TEAM", title: "Team Meeting", start: "09:30", end: "09:45" },
+        { audience: "TEAM", title: "Training", start: "10:00", end: "11:15" },
+        { audience: "TEAM", title: "Team lunch", start: "12:00", end: "12:45" },
+        { audience: "TEAM", title: "Set pieces review", start: "13:30", end: "14:00" },
+      ] : [];
+      return route.fulfill({ json: { ok: true, enabled: true, timeZone: "UTC", entries, date } });
+    });
     await page.goto("/__home_layout__");
     await page.evaluate(async () => {
       await Promise.all([
-        "/styles.css", "/dashboard-chat.css", "/dashboard-meetings.css",
+        "/styles.css", "/platform-theme-foundation.css", "/dashboard-chat.css", "/dashboard-meetings.css",
         "/src/modules/home/home-schedule-preview.css",
         "/src/modules/home/home-upcoming-lineup.css",
         "/src/modules/home/home-leaderboard.css",
@@ -53,15 +65,22 @@ for (const width of [390, 800, 1180, 1440]) {
       const runtime = createDashboardRuntimeController({
         getUi: () => ({ dashboardGrid }),
         getCurrentUser: () => ({ id: "coach" }),
+        getActiveWorkspaceId: () => "home",
+        getSeasonAuthToken: () => "fake-test-token",
+        canAccessWorkspace: () => true,
         canViewLeaderboard: () => true,
-        canAccessSchedule: () => true,
+        canAccessSchedule: () => !dashboardGrid.hasAttribute("data-no-schedule"),
         setActiveWorkspace: (id) => { dashboardGrid.dataset.destination = id; },
         openScheduleDate: (date) => { dashboardGrid.dataset.openedDate = date; },
         homeContextSelectors: {
           getTodayValue: () => "2026-05-09",
+          getScheduleState: () => ({ events: [
+            { date: "2026-05-09", type: "training", title: "Training", time: "10:00", note: "Pitch 1" },
+            { date: "2026-05-16", type: "match", title: "NC Courage vs Boston", time: "19:00" },
+          ] }),
           getHomeContext: () => ({
             myOpenTasks: [], personalOpenTasks: [], delegatedOpenTasks: [], users: [], alerts: [],
-            upcomingLineup: { hasMatch: true, title: "NC Courage vs Boston", meta: "Sat 16 May · 19:00" },
+            upcomingLineup: { hasMatch: true, title: "NC Courage vs Boston", dateValue: "2026-05-16", kickOff: "19:00" },
           }),
         },
         homeCardsRenderer: createDashboardHomeCardsRenderer(),
@@ -82,39 +101,61 @@ for (const width of [390, 800, 1180, 1440]) {
         const box = document.querySelector(selector).getBoundingClientRect();
         return { top: box.top + scrollY, bottom: box.bottom + scrollY, left: box.left, width: box.width, height: box.height };
       };
-      const action = (cardSelector, buttonSelector) => {
-        const card = document.querySelector(cardSelector).getBoundingClientRect();
-        const button = document.querySelector(buttonSelector).getBoundingClientRect();
-        return { rightInset: card.right - button.right, topInset: button.top - card.top, width: button.width, height: button.height };
-      };
       return {
-        birthday: rect(".dashboard-birthday-card"),
-        leaderboard: rect(".leaderboard-home-summary"),
-        teamMeeting: rect('[data-dashboard-presentation-type="team"]'),
-        technicalMeeting: rect('[data-dashboard-presentation-type="technical"]'),
-        nextMatch: rect(".dashboard-upcoming-lineup-card"),
-        calendar: rect(".dashboard-schedule-month-card"),
-        teamOpen: action('[data-dashboard-presentation-type="team"]', '[data-dashboard-presentation-type="team"] [data-dashboard-open-presentation]'),
-        leaderboardOpen: action(".leaderboard-home-summary", "[data-leaderboard-home-open]"),
+        hero: rect(".home-feature"), timeline: rect(".home-timeline"),
+        team: rect(".dashboard-presentation-card.is-team"), staff: rect(".dashboard-presentation-card.is-technical"),
+        nextMatch: rect(".dashboard-upcoming-lineup-card"), calendar: rect("#dashboardSchedulePreview"),
+        tools: rect(".home-club-tools"), overflow: document.documentElement.scrollWidth - innerWidth,
       };
     });
-    await expect(page.locator(".leaderboard-home-summary .leaderboard-podium-card")).toHaveCount(3);
+    const timeline = page.locator(".home-timeline");
+    const training = timeline.getByRole("button", { name: /Training/ });
+    await expect(timeline.locator(".home-row")).toHaveCount(5);
+    await expect(timeline.locator(".home-check")).toHaveCount(2);
+    await expect(training).toHaveClass(/is-next/);
+    await expect(training.locator(".home-timing")).toHaveText("10:00 75 min");
+    await expect(training.locator(".home-symbol.is-pitch svg")).toBeVisible();
+    await expect(page.locator(".home-banner")).toContainText("10:00–11:15");
+    await expect(page.locator(".home-meetings .home-check")).toHaveCount(2);
+    await expect(page.locator(".home-actions")).toContainText("Open session");
+    expect(await timeline.locator(".home-row").evaluateAll(rows => rows.every(row => {
+      const time = row.querySelector(".home-timing, .home-check").getBoundingClientRect();
+      const title = row.querySelector(".home-copy").getBoundingClientRect();
+      return time.left > title.right && row.getBoundingClientRect().right - time.right < 16;
+    }))).toBe(true);
     const before = await measure();
-    expectCardBelow(before.birthday, before.calendar);
-    expectCardBelow(before.leaderboard, before.teamMeeting);
-    expectCardBelow(before.nextMatch, before.technicalMeeting);
-    for (const metric of ["rightInset", "width", "height"]) {
-      expect(Math.abs(before.teamOpen[metric] - before.leaderboardOpen[metric])).toBeLessThan(1);
-    }
-    if (width <= 560 || width >= 1280) {
-      expect(Math.abs(before.teamOpen.topInset - before.leaderboardOpen.topInset)).toBeLessThan(1);
-    }
-    if (width >= 720) {
-      expectSameRow(before.leaderboard, before.nextMatch);
+    expect(before.overflow).toBeLessThanOrEqual(0);
+    expectCardBelow(before.timeline, before.calendar);
+    expectCardBelow(before.tools, before.nextMatch);
+    if (width >= 900) {
+      expectCardBelow(before.nextMatch, before.hero);
+      expect(before.calendar.left).toBeGreaterThan(before.hero.left + before.hero.width);
+      expect(Math.abs(before.calendar.top - before.hero.top)).toBeLessThan(2);
     } else {
-      expectCardBelow(before.technicalMeeting, before.leaderboard);
+      expect(before.calendar.top).toBeGreaterThan(before.hero.bottom);
+      expect(before.nextMatch.top).toBeGreaterThan(before.timeline.bottom);
     }
-
+    if (width > 560) expectSameRow(before.team, before.staff);
+    else expectCardBelow(before.staff, before.team);
+    await page.screenshot({ path: info.outputPath("timeline.png"), fullPage: true });
+    await training.focus();
+    await page.clock.fastForward(22000);
+    await expect(training).toBeFocused();
+    await expect(training.locator(".home-check")).toBeVisible();
+    await expect(training.locator(".home-timing")).toHaveCount(0);
+    await expect(timeline.locator(".home-check")).toHaveCount(3);
+    await training.click();
+    const dialog = page.getByRole("dialog", { name: "Training" });
+    await expect(dialog).toContainText("10:00–11:15 · 75 min");
+    await expect(dialog.locator(".is-pitch svg").first()).toBeVisible();
+    await dialog.getByRole("button", { name: /Next activity/ }).click();
+    await expect(page.getByRole("dialog", { name: "Team lunch" })).toContainText("12:00–12:45");
+    await page.keyboard.press("Escape");
+    await expect(training).toBeFocused();
+    await timeline.getByRole("button", { name: "Remaining" }).click();
+    await expect(timeline.locator(".home-row")).toHaveCount(2);
+    await timeline.getByRole("button", { name: "Show full day" }).click();
+    await expect(timeline.locator(".home-row")).toHaveCount(5);
     const calendar = page.locator("#dashboardSchedulePreview");
     const meetingDates = page.locator(".dashboard-presentation-date");
     await expect(meetingDates).toHaveText(["Sat 9 May 2026", "Sat 9 May 2026"]);
@@ -130,7 +171,7 @@ for (const width of [390, 800, 1180, 1440]) {
     await expect(page.locator("#dashboardGrid")).toHaveAttribute("data-destination", "schedule");
     await expect(page.locator("#dashboardGrid")).toHaveAttribute("data-opened-date", "2026-05-10");
     await expect(inlineDay).toHaveCount(0);
-    expect(await measure()).toEqual(before);
+    expect((await measure()).hero).toEqual(before.hero);
     await page.locator('[data-dashboard-presentation-type="team"] [data-dashboard-open-presentation]').click();
     await expect(page.locator("#dashboardGrid")).toHaveAttribute("data-presented-date", "2026-05-10");
 
@@ -142,27 +183,35 @@ for (const width of [390, 800, 1180, 1440]) {
     await calendar.getByRole("button", { name: "Previous month" }).click();
     await expect(day).toHaveAttribute("aria-pressed", "false");
     await expect(inlineDay).toHaveCount(0);
-    expect(await measure()).toEqual(before);
+    expect((await measure()).hero).toEqual(before.hero);
 
     const today = calendar.getByRole("button", { name: "Go to today" });
     await today.click();
     await expect(today).toBeFocused();
-    await expect(calendar.getByRole("button", { name: "Saturday, 9 May 2026", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(calendar.getByRole("button", { name: "Saturday, 9 May 2026. Training", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(inlineDay).toHaveCount(0);
-    expect(await measure()).toEqual(before);
+    expect((await measure()).hero).toEqual(before.hero);
 
-    await page.locator(".dashboard-match-selection-actions").evaluate((actions) => { actions.style.minHeight = "24rem"; });
-    const taller = await measure();
-    expect(taller.nextMatch.height).toBeGreaterThan(before.nextMatch.height);
-    if (width >= 720) {
-      expectSameRow(taller.leaderboard, taller.nextMatch);
-    } else {
-      expect(taller.leaderboard).toEqual(before.leaderboard);
-    }
-    expectCardBelow(taller.birthday, taller.calendar);
-    if (width >= 1100) {
-      expect(taller.calendar).toEqual(before.calendar);
-      expect(taller.birthday).toEqual(before.birthday);
-    }
+    await calendar.locator('[data-dashboard-select-schedule-date="2026-05-31"]').click();
+    await timeline.getByRole("button", { name: "Next day" }).click();
+    await expect(calendar.getByRole("heading")).toHaveText("June 2026");
+    await expect(timeline.getByRole("heading")).toHaveText("Monday 1 June");
+    await timeline.getByRole("button", { name: "Previous day" }).click();
+    await expect(timeline.getByRole("heading")).toHaveText("Sunday 31 May");
+    await expect(timeline).toContainText("No scheduled activities");
+    await today.click();
+    await expect(timeline.locator(".home-row")).toHaveCount(5);
+    await expect(timeline.locator(".home-check")).toHaveCount(3);
+    await training.click();
+    await expect(dialog).toBeVisible();
+    await page.evaluate(() => {
+      document.getElementById("dashboardGrid").setAttribute("data-no-schedule", "");
+      window.dispatchEvent(new CustomEvent("platform:user-change"));
+    });
+    await expect(dialog).toHaveCount(0);
+    await expect(timeline).toBeHidden();
+    await expect(timeline.locator(".home-row")).toHaveCount(0);
+    await expect(page.locator(".home-banner")).not.toContainText("Training");
+    await expect(page.locator("[data-home-match-day]")).toHaveCount(0);
   });
 }

@@ -362,3 +362,159 @@ body.is-dark-mode .platform-home-club-mark {
     width: min(20rem, 100%);
   }
 }
+/* Month and selected day share one scroll-free date picker. */
+.home-coach-day .dashboard-calendar-stack {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  align-self: stretch;
+  gap: 0;
+}
+
+.home-coach-day .dashboard-schedule-preview {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.platform-home-view .home-coach-day .dashboard-schedule-month-card {
+  width: 100%;
+  padding: 1.1rem 1.15rem .72rem;
+  gap: .55rem;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none !important;
+}
+
+.home-coach-day .dashboard-schedule-month-card > header {
+  align-items: center;
+  border: 0;
+  padding: 0;
+}
+
+.home-coach-day .dashboard-schedule-month-card > header p { display: none; }
+.home-coach-day .dashboard-schedule-month-card > header h2 { letter-spacing: -.035em; }
+.home-coach-day .dashboard-schedule-controls { grid-template-columns: 1.8rem auto 1.8rem; }
+.home-coach-day .dashboard-schedule-controls button { height: 1.75rem; }
+.home-coach-day .dashboard-schedule-today-button { font-size: .7rem; }
+.home-coach-day .dashboard-schedule-weekdays span { font-size: .7rem; font-weight: 500; }
+.home-coach-day :is(.dashboard-schedule-day, .dashboard-schedule-day-spacer) {
+  position: relative;
+  aspect-ratio: auto;
+  height: 1.93rem;
+}
+
+.home-coach-day .dashboard-schedule-day {
+  border: 0;
+  border-radius: .55rem;
+  font-size: .82rem;
+  font-weight: 550;
+  color: var(--home-ink);
+}
+
+.home-coach-day .dashboard-schedule-day.has-event { padding-bottom: .38rem; font-weight: 660; color: #254f87; }
+.home-coach-day .dashboard-schedule-day.is-training { background: #edf3ff; }
+.home-coach-day .dashboard-schedule-day.is-match { color: #922e40; }
+.home-coach-day .dashboard-schedule-day.is-other { color: var(--schedule-other-color); background: var(--fs-control-muted); }
+.home-coach-day .dashboard-schedule-day.has-event::after {
+  content: "";
+  position: absolute;
+  bottom: .24rem;
+  width: .24rem;
+  height: .24rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.home-coach-day .dashboard-schedule-day:not(:disabled):hover { box-shadow: inset 0 0 0 1px var(--home-link); }
+.home-coach-day .dashboard-schedule-days > .dashboard-schedule-day-spacer:nth-child(36),
+.home-coach-day .dashboard-schedule-days > .dashboard-schedule-day-spacer:nth-child(36) ~ .dashboard-schedule-day-spacer { display: none; }
+.home-coach-day .dashboard-schedule-days:not(:has(.is-selected)) .is-today,
+.home-coach-day .dashboard-schedule-days .dashboard-schedule-day.is-selected {
+  color: white !important;
+  background: var(--home-navy) !important;
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--home-navy);
+}
+
+.home-coach-day .dashboard-schedule-legend {
+  padding-top: .48rem;
+  border-top: 1px solid var(--home-line);
+}
+
+.home-coach-day .dashboard-schedule-legend span { font-size: .71rem; font-weight: 500; color: var(--home-muted); }
+.home-coach-day .dashboard-schedule-legend .is-other i { background: #697489; }
+.home-coach-day .dashboard-schedule-shortcut { color: var(--home-link); }
+
+.home-timeline {
+  padding: .78rem 1.15rem 1rem;
+  border-top: 1px solid var(--home-line);
+  min-width: 0;
+  flex: 1;
+}
+
+.home-timeline-head, .home-timeline-date, .home-now {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+}
+
+.home-timeline-head { justify-content: space-between; min-height: 1.95rem; color: var(--home-link); }
+.home-timeline-head strong { font-size: .64rem; letter-spacing: .13em; text-transform: uppercase; }
+.home-coach-day .home-timeline-head button { font-size: .75rem; padding-inline: .2rem; gap: .3rem; }
+.home-timeline-head svg { width: .86rem; height: .86rem; }
+.home-timeline-date { margin-bottom: .45rem; }
+.home-timeline-date h2 {
+  margin: 0 auto 0 0;
+  font-size: 1.13rem;
+  line-height: 1.2;
+  color: var(--home-ink);
+  letter-spacing: -.04em;
+}
+
+.home-coach-day .home-timeline-date button {
+  border: 1px solid var(--home-line);
+  background: var(--fs-button-bg, #f7f9fc);
+  padding: .35rem;
+  border-radius: .45rem;
+  height: 1.85rem;
+  width: 1.85rem;
+}
+
+.home-timeline-date svg { width: .85rem; }
+.home-day-list { margin-inline: -.42rem; }
+.home-now { min-height: 1.95rem; font-size: .69rem; font-weight: 650; letter-spacing: .04em; color: var(--home-now); margin-inline: .45rem; }
+.home-now::before { content: ""; flex: 1; height: 1px; background: currentColor; opacity: .55; }
+.home-coach-day .home-timeline .home-row {
+  position: relative;
+  width: 100%;
+  min-height: 3.73rem;
+  padding: .53rem .55rem;
+  gap: .75rem;
+}
+
+.home-day-list .home-row + .home-row::before {
+  content: "";
+  position: absolute;
+  left: 1.55rem;
+  top: -.7rem;
+  height: 1.4rem;
+  width: 1px;
+  background: var(--home-line);
+}
+
+.home-row .home-copy strong { font-size: .86rem; }
+.home-row.is-ended .home-copy strong { font-weight: 500; color: var(--home-muted); }
+.home-timing { display: grid; text-align: right; gap: .12rem; font-size: .86rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.home-coach-day .home-timeline .home-row.is-next { color: white; background: var(--home-navy); }
+.home-coach-day .home-timeline .home-row.is-next:hover { background: #294468; }
+.home-row.is-next small { color: #e1eaf6; }
+.home-day-note { text-align: center; padding: 1.5rem .5rem; color: var(--home-muted); font-size: .86rem; }
+
+@media (max-width: 560px) {
+  .home-coach-day .dashboard-schedule-month-card, .home-timeline { padding-inline: .86rem; }
+  .home-coach-day .dashboard-schedule-day { height: 2.2rem; }
+  .home-timeline-date h2 { font-size: 1rem; }
+  .home-coach-day .home-timeline-date button { width: 2.15rem; height: 2.15rem; }
+  .home-coach-day .dashboard-schedule-controls button { height: 2rem; }
+}

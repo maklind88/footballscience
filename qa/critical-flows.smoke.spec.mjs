@@ -5362,7 +5362,7 @@ test("Schedule Today anchors Planner to the real current date", async ({ page })
     });
 });
 
-test("Home places compact meeting cards side by side and selects dates without expanding the calendar", async ({ page }) => {
+test("Home keeps the day timeline below the calendar and opens the correct match selections", async ({ page }) => {
   const lineupSlotIds = ["gk", "lb", "lcb", "rcb", "rb", "lcm", "cm", "rcm", "lw", "st", "rw"];
   const lineupPlayers = lineupSlotIds.map((slotId, index) => ({
     id: `home-lineup-${index + 1}`,
@@ -5477,19 +5477,12 @@ test("Home places compact meeting cards side by side and selects dates without e
   const presentationBand = page.locator(".dashboard-presentation-band");
   await expect(presentationBand.locator(".dashboard-presentation-card")).toHaveCount(2);
   await expect(presentationBand.locator("#dashboardSchedulePreview")).toBeVisible();
-  const birthdayCard = presentationBand.locator(".dashboard-birthday-card");
-  const birthdaySpotlight = birthdayCard.locator(".dashboard-birthday-spotlight");
-  await expect(birthdaySpotlight).toContainText("Avery Stone");
-  await expect(birthdaySpotlight).toContainText("May 12 · In 3 days");
-  await expect(birthdaySpotlight).not.toContainText("#1");
-  await expect(birthdaySpotlight).not.toContainText("Goalkeeper");
-  await expect(birthdayCard.locator("[data-dashboard-birthday-countdown]")).toHaveCount(0);
-  await expect(birthdayCard.locator(".dashboard-birthday-item")).toHaveCount(2);
-  await expect(birthdayCard).toContainText("Blake River");
-  await expect(birthdayCard).toContainText("Casey Vale");
-  await expect(birthdayCard).not.toContainText("Drew Lane");
-  await expect(birthdayCard.locator("[data-dashboard-open-birthday-calendar]")).toBeVisible();
-  await birthdayCard.locator("[data-dashboard-open-birthday-calendar]").click();
+  const birthdayCard = presentationBand.locator(".home-club-tools button.dashboard-birthday-card[data-dashboard-open-birthday-calendar]");
+  await expect(birthdayCard).toBeVisible();
+  await expect(birthdayCard).toContainText("Birthdays");
+  await expect(birthdayCard).toContainText("Next · May 12");
+  await expect(birthdayCard).not.toContainText(/Blake River|Casey Vale|Drew Lane/);
+  await birthdayCard.click();
   const birthdayModal = page.locator("[data-dashboard-birthday-modal]");
   await expect(birthdayModal).toBeVisible();
   await expect(birthdayModal).toContainText("Avery Stone");
@@ -5498,88 +5491,64 @@ test("Home places compact meeting cards side by side and selects dates without e
   await expect(birthdayModal).toContainText("Drew Lane");
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-dashboard-birthday-modal]")).toHaveCount(0);
-  const layoutBoxes = await presentationBand
-    .locator(".dashboard-presentation-stack > .dashboard-presentation-card, .dashboard-presentation-stack > .dashboard-upcoming-lineup-card, .dashboard-calendar-stack > .dashboard-schedule-preview")
-    .evaluateAll((columns) =>
-      columns.map((column) => {
-        const rect = column.getBoundingClientRect();
-        return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-      })
-    );
-  expect(layoutBoxes).toHaveLength(4);
-  const [teamMeeting, technicalMeeting, lineupCard, calendarBox] = layoutBoxes;
-  expect(Math.abs(teamMeeting.y - technicalMeeting.y)).toBeLessThanOrEqual(1);
-  expect(Math.abs(teamMeeting.width - technicalMeeting.width)).toBeLessThanOrEqual(1);
-  expect(technicalMeeting.x).toBeGreaterThan(teamMeeting.x + teamMeeting.width);
-  expect(calendarBox.x).toBeGreaterThan(technicalMeeting.x + technicalMeeting.width);
-  expect(Math.abs(lineupCard.x - technicalMeeting.x)).toBeLessThanOrEqual(1);
-  expect(Math.abs(lineupCard.width - technicalMeeting.width)).toBeLessThanOrEqual(1);
-  expect(lineupCard.y).toBeGreaterThanOrEqual(technicalMeeting.y + technicalMeeting.height);
-  expect(Math.abs(calendarBox.y - teamMeeting.y)).toBeLessThanOrEqual(1);
-  expect(calendarBox.height).toBeGreaterThan(teamMeeting.height * 1.9);
-  expect(teamMeeting.width).toBeGreaterThan(260);
-  expect(teamMeeting.width).toBeLessThan(calendarBox.width * 1.45);
+  const coachDay = presentationBand.locator(".home-coach-day");
+  const column = coachDay.locator(".home-coach-column");
+  const calendarStack = coachDay.locator(".dashboard-calendar-stack");
+  const timeline = calendarStack.locator(".home-timeline");
+  await expect(column.locator(".home-feature .home-banner")).toBeVisible();
+  await expect(timeline).toBeVisible();
+  await expect(timeline).toContainText(/Day schedule/i);
+  const calendar = calendarStack.locator("#dashboardSchedulePreview");
+  const [columnBox, calendarBox, timelineBox, teamBox, staffBox, lineupBox, clubBox] = await Promise.all([
+    column, calendar, timeline, column.locator(".dashboard-presentation-card.is-team"),
+    column.locator(".dashboard-presentation-card.is-technical"), column.locator(".dashboard-upcoming-lineup-card"),
+    column.locator(".home-club-tools"),
+  ].map((element) => element.boundingBox()));
+  expect(columnBox.width).toBeGreaterThan(calendarBox.width);
   expect(calendarBox.width).toBeGreaterThan(320);
-  expect(calendarBox.width).toBeLessThanOrEqual(352);
-  const stableHomeCardLocator = presentationBand.locator(
-    ".dashboard-presentation-stack > .dashboard-presentation-card, .dashboard-calendar-stack .dashboard-birthday-card, .dashboard-presentation-stack > .dashboard-upcoming-lineup-card"
-  );
+  expect(calendarBox.x).toBeGreaterThanOrEqual(columnBox.x + columnBox.width - 1);
+  expect(Math.abs(calendarBox.y - columnBox.y)).toBeLessThanOrEqual(3);
+  expect(Math.abs(calendarBox.x - timelineBox.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(calendarBox.width - timelineBox.width)).toBeLessThanOrEqual(1);
+  expect(timelineBox.y).toBeGreaterThanOrEqual(calendarBox.y + calendarBox.height - 1);
+  expect(Math.abs(teamBox.y - staffBox.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(teamBox.width - staffBox.width)).toBeLessThanOrEqual(1);
+  expect(staffBox.x).toBeGreaterThanOrEqual(teamBox.x + teamBox.width - 1);
+  expect(lineupBox.y).toBeGreaterThanOrEqual(staffBox.y + staffBox.height - 1);
+  expect(Math.abs(lineupBox.width - columnBox.width)).toBeLessThanOrEqual(1);
+  expect(clubBox.y).toBeGreaterThanOrEqual(lineupBox.y + lineupBox.height - 1);
+  const stableHomeCardLocator = column.locator(".dashboard-presentation-card, .dashboard-birthday-card, .dashboard-upcoming-lineup-card");
   const stableHomeCardHeightsBefore = await stableHomeCardLocator.evaluateAll((cards) =>
     cards.map((card) => card.getBoundingClientRect().height)
   );
   expect(stableHomeCardHeightsBefore).toHaveLength(4);
-  const meetingTitleBoxes = await presentationBand
-    .locator(".dashboard-presentation-copy h2")
-    .evaluateAll((titles) =>
-      titles.map((title) => {
-        const styles = window.getComputedStyle(title);
-        return {
-          clientWidth: title.clientWidth,
-          scrollWidth: title.scrollWidth,
-          clientHeight: title.clientHeight,
-          lineHeight: parseFloat(styles.lineHeight),
-          whiteSpace: styles.whiteSpace,
-        };
-      })
-    );
-  for (const titleBox of meetingTitleBoxes) {
-    expect(titleBox.whiteSpace).toBe("nowrap");
-    expect(titleBox.scrollWidth).toBeLessThanOrEqual(titleBox.clientWidth + 1);
-    expect(titleBox.clientHeight).toBeLessThanOrEqual(titleBox.lineHeight * 1.35);
-  }
-  const presentationButtonBoxes = await presentationBand
-    .locator(".dashboard-presentation-card")
-    .evaluateAll((cards) =>
-      cards.map((card) => {
-        const cardRect = card.getBoundingClientRect();
-        const buttonRect = card.querySelector("[data-dashboard-open-presentation]")?.getBoundingClientRect();
-        return {
-          cardLeft: cardRect.left,
-          cardRight: cardRect.right,
-          buttonLeft: buttonRect?.left ?? 0,
-          buttonRight: buttonRect?.right ?? 0,
-          buttonWidth: buttonRect?.width ?? 0,
-        };
-      })
-    );
-  for (const box of presentationButtonBoxes) {
-    expect(box.buttonWidth).toBeGreaterThan(48);
-    expect(box.buttonLeft).toBeGreaterThan(box.cardLeft);
-    expect(box.buttonRight).toBeLessThanOrEqual(box.cardRight - 1);
+  const meetingButtons = column.locator(".dashboard-presentation-card [data-dashboard-open-presentation]");
+  await expect(meetingButtons).toHaveCount(2);
+  for (const button of await meetingButtons.all()) {
+    await expect(button.locator("svg").first()).toBeVisible();
+    const bounds = await button.evaluate((node) => {
+      const card = node.closest(".dashboard-presentation-card").getBoundingClientRect();
+      const rect = node.getBoundingClientRect();
+      return {
+        fits: rect.left >= card.left - 1 && rect.right <= card.right + 1 && node.scrollWidth <= node.clientWidth + 1,
+        width: rect.width, height: rect.height,
+      };
+    });
+    expect(bounds.fits).toBe(true);
+    expect(bounds.width).toBeGreaterThan(48);
+    expect(bounds.height).toBeGreaterThanOrEqual(40);
   }
   const lineupPanel = presentationBand.locator(".dashboard-upcoming-lineup-card");
-  await expect(lineupPanel).toContainText("NCC - Boston");
+  await expect(lineupPanel.locator(".dashboard-match-team strong")).toHaveText(["NCC", "Boston"]);
+  await expect(lineupPanel.locator(".dashboard-match-time")).toContainText("Sat 16 May 2026");
+  await expect(lineupPanel.locator(".dashboard-match-time strong")).toHaveText("19:00");
   await expect(lineupPanel).toContainText("11 selected");
   await expect(lineupPanel).toContainText("11/11");
   await expect(lineupPanel).toContainText("4-3-3");
   await expect(lineupPanel.locator(".dashboard-lineup-pitch, .dashboard-lineup-slot")).toHaveCount(0);
   await expect(lineupPanel).not.toContainText("Avery Stone");
-  await expect(lineupPanel.locator(".dashboard-match-gateway-head h2")).toHaveText(
-    "NCC - Boston (Sat 16 May 2026 · 19:00)"
-  );
-  await expect(lineupPanel.locator(".dashboard-match-gateway-head > span")).toHaveCount(0);
-  await expect(lineupPanel.locator(".dashboard-match-gateway-summary")).toHaveCount(0);
-  await expect(lineupPanel).not.toContainText("Prepare the matchday squad");
+  await expect(lineupPanel.getByRole("heading", { name: /NCC - Boston.*Sat 16 May 2026.*19:00/ })).toHaveCount(1);
+  await expect(lineupPanel.locator(".dashboard-match-selection-actions")).not.toContainText(/\bMD\b|15 May|16 May|2026-/i);
   await expect(lineupPanel.locator(".dashboard-match-selection-actions [data-dashboard-open-match-selection]")).toHaveCount(2);
   await expect(
     lineupPanel.locator('.dashboard-match-selection-actions [data-match-selection-target="match-squad"]')
@@ -5587,13 +5556,10 @@ test("Home places compact meeting cards side by side and selects dates without e
   await expect(
     lineupPanel.locator('.dashboard-match-selection-actions [data-match-selection-target="starting-xi"]')
   ).toHaveAttribute("data-match-selection-date", "2026-05-15");
-  const calendarDaySize = await presentationBand.locator(".dashboard-schedule-day").first().evaluate((day) => {
-    const rect = day.getBoundingClientRect();
-    return { width: rect.width, height: rect.height };
-  });
-  expect(Math.abs(calendarDaySize.width - calendarDaySize.height)).toBeLessThanOrEqual(1);
+  const calendarDaySize = await calendar.locator(".dashboard-schedule-day").first().boundingBox();
+  expect(calendarDaySize.width).toBeGreaterThanOrEqual(24);
+  expect(calendarDaySize.height).toBeGreaterThanOrEqual(24);
 
-  const calendar = presentationBand.locator("#dashboardSchedulePreview");
   await expect(calendar.locator("[data-dashboard-schedule-prev]")).toBeVisible();
   await expect(calendar.locator("[data-dashboard-schedule-today]")).toBeVisible();
   await expect(calendar.locator("[data-dashboard-schedule-next]")).toBeVisible();
@@ -5620,7 +5586,12 @@ test("Home places compact meeting cards side by side and selects dates without e
   await expect(matchDay).toHaveAttribute("aria-pressed", "true");
   await expect(matchDay).toHaveAccessibleName(/NCC - Boston/);
   await expect(calendar.locator(".dashboard-schedule-day-panel")).toHaveCount(0);
-  await birthdayCard.locator("[data-dashboard-open-birthday-calendar]").click();
+  const matchRow = timeline.getByRole("button", { name: /NCC - Boston.*19:00/ });
+  await expect(matchRow).toBeVisible();
+  await expect(matchRow.locator(".home-symbol svg")).toBeVisible();
+  await expect(matchRow.locator(".home-timing")).toHaveText("19:00");
+  await expect(column.locator(".home-banner h2")).toHaveText("NCC - Boston");
+  await birthdayCard.click();
   await expect(birthdayModal).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(birthdayModal).toHaveCount(0);
@@ -5628,13 +5599,16 @@ test("Home places compact meeting cards side by side and selects dates without e
   await matchDay.press("Escape");
   await expect(matchDay).toHaveAttribute("aria-pressed", "false");
   await expect(matchDay).toBeFocused();
+  await expect(matchRow).toHaveCount(0);
 
-  await openWorkspace(page, "schedule");
+  await lineupPanel.getByRole("button", { name: "Go to match day" }).click();
+  await expect(matchDay).toHaveAttribute("aria-pressed", "true");
+  await expect(matchRow).toBeVisible();
+  await lineupPanel.getByRole("button", { name: "View match day schedule" }).click();
   await expect(page.locator('[data-workspace-view="schedule"].is-active')).toBeVisible();
   await expect(page.locator("#scheduleOverviewViewButton")).toHaveCount(0);
   await expect(page.locator("#schedulePlannerViewButton")).toHaveCount(0);
   await expect(page.locator("#schedulePlannerGrid")).toBeVisible();
-  await page.locator('.schedule-planner-date[data-schedule-date="2026-05-16"]').click();
   await expect(page.locator('.schedule-planner-day.is-selected[data-schedule-date="2026-05-16"]')).toBeVisible();
 
   await openWorkspace(page, "home");
@@ -5668,16 +5642,15 @@ test("Home places compact meeting cards side by side and selects dates without e
   expect(historyLayout.labelsFit).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileHistoryLayout = await measureHistoryLayout();
-  const mobileMatchHeadingFits = await homeLineupPanel.locator(".dashboard-match-gateway-head h2").evaluate((heading) => {
-    const headingRect = heading.getBoundingClientRect();
-    const cardRect = heading.closest(".dashboard-upcoming-lineup-card")?.getBoundingClientRect();
-    return Boolean(cardRect && headingRect.left >= cardRect.left && headingRect.right <= cardRect.right);
+  const mobileMatchFits = await homeLineupPanel.evaluate((panel) => {
+    const bounds = panel.getBoundingClientRect();
+    return bounds.left >= 0 && bounds.right <= innerWidth && panel.scrollWidth <= panel.clientWidth + 1;
   });
   expect(Math.abs(mobileHistoryLayout.firstTop - mobileHistoryLayout.secondTop)).toBeLessThanOrEqual(1);
   expect(Math.abs(mobileHistoryLayout.firstRight - mobileHistoryLayout.secondLeft)).toBeLessThanOrEqual(1);
   expect(Math.min(...mobileHistoryLayout.actionWidths)).toBeGreaterThan(120);
   expect(mobileHistoryLayout.labelsFit).toBe(true);
-  expect(mobileMatchHeadingFits).toBe(true);
+  expect(mobileMatchFits).toBe(true);
   await page.setViewportSize({ width: 1280, height: 720 });
   await pastMatch.locator('[data-match-selection-target="starting-xi"]').click();
   const presentation = page.locator("#presentationModeRoot");
@@ -5685,7 +5658,7 @@ test("Home places compact meeting cards side by side and selects dates without e
   await expect(presentation.locator(".presentation-lineup-layout")).toBeVisible();
   await expect(presentation).toContainText("Starting XI vs NCC - Orlando");
   await presentation.getByRole("button", { name: "Close presentation" }).click();
-  await homeLineupPanel.locator(".dashboard-match-history summary").click();
+  if (await pastMatch.isVisible()) await homeLineupPanel.locator(".dashboard-match-history summary").click();
 
   await homeLineupPanel
     .locator('.dashboard-match-selection-actions [data-match-selection-target="starting-xi"]')
@@ -5737,26 +5710,17 @@ test("Home highlights a birthday today and Team Meeting opens the generated birt
   await openWorkspace(page, "home");
 
   const birthdayCard = page.locator(".dashboard-birthday-card");
-  const spotlight = birthdayCard.locator(".dashboard-birthday-spotlight");
-  const age = spotlight.locator(".dashboard-birthday-age");
   await expect(birthdayCard).toHaveClass(/has-birthday-today/);
-  await expect(birthdayCard).toContainText("Birthday today");
-  await expect(spotlight).toContainText("Evelyn Ijeh");
-  await expect(spotlight).toContainText("Sep 12 · Today");
-  await expect(age).toContainText("25");
-  await expect(page.locator(".dashboard-birthday-cake")).toHaveCount(0);
-  const spotlightStyles = await spotlight.evaluate((element) => {
-    const spotlightStyle = window.getComputedStyle(element);
-    const ageStyle = window.getComputedStyle(element.querySelector(".dashboard-birthday-age"));
-    return {
-      backgroundImage: spotlightStyle.backgroundImage,
-      ageBackgroundImage: ageStyle.backgroundImage,
-      ageBorderRadius: ageStyle.borderRadius,
-    };
-  });
-  expect(spotlightStyles.backgroundImage).toBe("none");
-  expect(spotlightStyles.ageBackgroundImage).toBe("none");
-  expect(spotlightStyles.ageBorderRadius).toBe("0px");
+  await expect(birthdayCard).toContainText("Today · Evelyn Ijeh");
+  await birthdayCard.click();
+  const birthdayDialog = page.locator("[data-dashboard-birthday-modal]");
+  await expect(birthdayDialog).toBeVisible();
+  const today = birthdayDialog.locator(".dashboard-birthday-modal-item", { hasText: "Evelyn Ijeh" });
+  await expect(today).toContainText("Sep 12");
+  await expect(today).toContainText("Today");
+  await expect(today).toContainText("25 years");
+  await birthdayDialog.getByRole("button", { name: "Close birthdays" }).click();
+  await expect(birthdayDialog).toBeHidden();
 
   await page
     .locator('.dashboard-presentation-card[data-dashboard-presentation-type="team"] [data-dashboard-open-presentation]')
@@ -5780,18 +5744,18 @@ test("Home highlights a birthday today and Team Meeting opens the generated birt
   await presentation.getByRole("button", { name: "Close presentation" }).click();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const mobileBounds = await spotlight.evaluate((element) => {
-    const card = element.getBoundingClientRect();
-    const ageBox = element.querySelector(".dashboard-birthday-age")?.getBoundingClientRect();
-    return {
-      cardLeft: card.left,
-      cardRight: card.right,
-      ageLeft: ageBox?.left || 0,
-      ageRight: ageBox?.right || 0,
-    };
+  await birthdayCard.click();
+  await expect(today).toBeVisible();
+  const mobileBounds = await today.evaluate((element) => {
+    const row = element.getBoundingClientRect();
+    const age = element.querySelector(".dashboard-birthday-modal-age").getBoundingClientRect();
+    return { left: row.left, right: row.right, ageLeft: age.left, ageRight: age.right };
   });
-  expect(mobileBounds.ageLeft).toBeGreaterThan(mobileBounds.cardLeft);
-  expect(mobileBounds.ageRight).toBeLessThanOrEqual(mobileBounds.cardRight + 1);
+  expect(mobileBounds.ageLeft).toBeGreaterThan(mobileBounds.left);
+  expect(mobileBounds.ageRight).toBeLessThanOrEqual(mobileBounds.right + 1);
+  expect(mobileBounds.right).toBeLessThanOrEqual(390);
+  await page.keyboard.press("Escape");
+  await expect(birthdayDialog).toBeHidden();
 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page

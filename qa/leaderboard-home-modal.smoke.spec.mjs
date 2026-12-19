@@ -64,13 +64,13 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
     const home = createDashboardHomeCardsRenderer().render({
       myOpenTasks: [], delegatedOpenTasks: [], personalOpenTasks: [], users: [], alerts: [], canViewLeaderboard: true,
     });
-    document.body.innerHTML = `<div id="appShell"><nav id="appNav" aria-hidden="false">Navigation</nav><main id="app">${home}</main><div id="dialogHost"></div></div><aside id="outsideApp" aria-hidden="false">Outside app</aside>`;
+    document.body.innerHTML = `<div id="appShell"><nav id="appNav" aria-hidden="false">Navigation</nav><main id="app" class="platform-home-view is-active"><div id="dashboardGrid">${home}</div></main><div id="dialogHost"></div></div><aside id="outsideApp" aria-hidden="false">Outside app</aside>`;
+    const shell = new DOMParser().parseFromString(await (await fetch("/index.html")).text(), "text/html");
+    const homeStyles = [...shell.querySelectorAll('link[rel="stylesheet"][href*="src/modules/home/"]')];
     await Promise.all([
       "/styles.css",
       "/dashboard-meetings.css",
-      "/src/modules/home/home-schedule-preview.css",
-      "/src/modules/home/home-upcoming-lineup.css",
-      "/src/modules/home/home-leaderboard.css",
+      ...homeStyles.map((link) => link.getAttribute("href")),
       "/src/modules/leaderboard/leaderboard.css",
     ].map((href) => new Promise((resolve, reject) => {
       const stylesheet = document.createElement("link");
@@ -111,7 +111,6 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
   await expect(summary.locator(".leaderboard-team-mark")).toHaveCount(0);
   await expect(summary.locator(".leaderboard-podium-card")).toHaveCount(3);
   await expect(summary.locator(".leaderboard-podium-avatar img")).toHaveCount(3);
-  await expect.poll(() => summary.locator(".leaderboard-podium-avatar img").evaluateAll((images) => images.every((image) => image.complete && image.naturalWidth > 0))).toBe(true);
   await expect(summary.locator(".leaderboard-podium-copy small")).toHaveCount(0);
   await expect(summary.locator(".leaderboard-podium-trophy")).toHaveCount(3);
   await expect(summary.locator(".leaderboard-podium-trophy.is-rank-1")).toHaveCount(2);
@@ -120,52 +119,19 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
   await expect(summary.locator(".leaderboard-podium-trophy.is-rank-3")).toHaveCount(1);
   await expect(summary.locator(".leaderboard-podium-trophy.is-rank-3 strong")).toHaveText("3");
   await expect(summary.locator(".leaderboard-home-standings")).toHaveCount(0);
-  const homePodiumLayout = await summary.locator(".leaderboard-podium").evaluate((podium) => {
-    const first = podium.querySelector(".is-place-1").getBoundingClientRect();
-    const second = podium.querySelector(".is-place-2").getBoundingClientRect();
-    const third = podium.querySelector(".is-place-3").getBoundingClientRect();
-    return {
-      height: podium.getBoundingClientRect().height,
-      centerIsFirst: second.x < first.x && first.x < third.x,
-      firstIsRaised: first.height > second.height && first.height > third.height,
-    };
-  });
-  expect(homePodiumLayout).toEqual({ height: expect.any(Number), centerIsFirst: true, firstIsRaised: true });
-  expect(homePodiumLayout.height).toBeLessThan(112);
+  await expect(summary.locator(".leaderboard-home-content")).toBeHidden();
   const openButton = summary.getByRole("button", { name: "Open", exact: true });
   await expect(openButton).toBeVisible();
-  const homeWidths = await page.evaluate(() => ({
-    teamMeeting: document.querySelector(".dashboard-presentation-card.is-team")?.getBoundingClientRect().width || 0,
-    leaderboard: document.querySelector(".dashboard-leaderboard-slot")?.getBoundingClientRect().width || 0,
-  }));
-  expect(homeWidths.teamMeeting).toBeGreaterThan(0);
-  expect(Math.abs(homeWidths.leaderboard - homeWidths.teamMeeting)).toBeLessThanOrEqual(1);
-  const iconStyles = await page.evaluate(() => {
-    const homeIcon = document.querySelector(".leaderboard-home-visual");
-    const referenceIcon = document.querySelector(".dashboard-presentation-card.is-team .dashboard-presentation-visual");
-    const properties = ["width", "height", "borderRadius", "backgroundColor", "color", "borderTopWidth", "borderTopStyle", "borderTopColor"];
-    const values = (style) => Object.fromEntries(properties.map((property) => [property, style[property]]));
-    return { home: values(getComputedStyle(homeIcon)), reference: values(getComputedStyle(referenceIcon)) };
-  });
-  expect(iconStyles.home).toEqual(iconStyles.reference);
-  const expectedOpenButtonStyles = {
-    minHeight: "43.2px",
-    borderRadius: "7px",
-    backgroundColor: "rgb(29, 29, 31)",
-    color: "rgb(255, 255, 255)",
-    fontSize: "13.44px",
-    fontWeight: "650",
-    paddingLeft: "14.72px",
-    paddingRight: "14.72px",
-  };
-  await expect.poll(() => page.evaluate(() => {
-    const homeButton = document.querySelector("[data-leaderboard-home-open]");
-    const referenceButton = document.querySelector(".dashboard-presentation-card.is-team [data-dashboard-open-presentation]");
-    const properties = ["minHeight", "borderRadius", "backgroundColor", "color", "fontSize", "fontWeight", "paddingLeft", "paddingRight"];
-    const values = (style) => Object.fromEntries(properties.map((property) => [property, style[property]]));
-    return { home: values(getComputedStyle(homeButton)), reference: values(getComputedStyle(referenceButton)) };
-  })).toEqual({ home: expectedOpenButtonStyles, reference: expectedOpenButtonStyles });
-
+  const [shortcut, birthday, opener] = await Promise.all([
+    summary.boundingBox(),
+    page.locator(".home-club-tools [data-dashboard-open-birthday-calendar]").boundingBox(),
+    openButton.boundingBox(),
+  ]);
+  expect(Math.abs(shortcut.y - birthday.y)).toBeLessThanOrEqual(2);
+  expect(Math.abs(shortcut.width - birthday.width)).toBeLessThanOrEqual(2);
+  expect(shortcut.x + shortcut.width).toBeLessThanOrEqual(birthday.x + 1);
+  expect(opener.width).toBeGreaterThanOrEqual(shortcut.width - 4);
+  expect(opener.height).toBeGreaterThanOrEqual(40);
   await openButton.click();
   const outerDialog = page.locator(".leaderboard-home-dialog");
   await expect(outerDialog).toBeVisible();
@@ -200,6 +166,7 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
   })).toEqual({ fullTextInsideHeader: true, lineCount: 1, overflowX: "visible", textOverflow: "clip", whiteSpace: "normal" });
   const fullPodium = outerDialog.locator(".leaderboard-content > .leaderboard-podium");
   await expect(fullPodium.locator(".leaderboard-podium-avatar img")).toHaveCount(3);
+  await expect.poll(() => fullPodium.locator(".leaderboard-podium-avatar img").evaluateAll((images) => images.every((image) => image.complete && image.naturalWidth > 0))).toBe(true);
   await expect(fullPodium.locator(".leaderboard-podium-trophy")).toHaveCount(3);
   await expect(fullPodium.locator(".leaderboard-podium-trophy.is-rank-1")).toHaveCount(2);
   expect(await fullPodium.locator(".leaderboard-podium-trophy.is-rank-1").evaluateAll((trophies) => trophies.map((trophy) => getComputedStyle(trophy).color))).toEqual(["rgb(181, 132, 22)", "rgb(181, 132, 22)"]);
@@ -209,7 +176,18 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
     const style = getComputedStyle(node);
     return { backgroundColor: style.backgroundColor, borderRadius: style.borderRadius };
   })).toEqual({ backgroundColor: "rgb(255, 255, 255)", borderRadius: "999px" });
-  expect(await fullPodium.evaluate((podium) => podium.getBoundingClientRect().height)).toBeLessThan(125);
+  const podiumLayout = await fullPodium.evaluate((podium) => {
+    const first = podium.querySelector(".is-place-1").getBoundingClientRect();
+    const second = podium.querySelector(".is-place-2").getBoundingClientRect();
+    const third = podium.querySelector(".is-place-3").getBoundingClientRect();
+    return {
+      height: podium.getBoundingClientRect().height,
+      centerIsFirst: second.x < first.x && first.x < third.x,
+      firstIsRaised: first.height > second.height && first.height > third.height,
+    };
+  });
+  expect(podiumLayout).toEqual({ height: expect.any(Number), centerIsFirst: true, firstIsRaised: true });
+  expect(podiumLayout.height).toBeLessThan(125);
   await expect.poll(() => outerDialog.evaluate((dialog) => {
     const commandBar = dialog.querySelector(".leaderboard-command-bar");
     const podium = dialog.querySelector(".leaderboard-content > .leaderboard-podium");
@@ -292,8 +270,10 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
   expect(await page.locator("#appNav").getAttribute("aria-hidden")).toBe("false");
   expect(await page.locator("#outsideApp").getAttribute("aria-hidden")).toBe("false");
 
-  await summary.locator(".leaderboard-podium-card").first().click();
+  await openButton.press("Enter");
   await expect(outerDialog).toBeVisible();
+  const playerButton = fullPodium.locator('[data-leaderboard-player-detail="p1"]');
+  await playerButton.click();
   const playerDialog = page.getByRole("dialog", { name: "Alex Morgan" });
   await expect(playerDialog).toBeVisible();
   await expect(playerDialog).toHaveAttribute("aria-modal", "true");
@@ -304,12 +284,13 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
   await expect(playerDialog.getByRole("button", { name: "Close player detail" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(playerDialog).toBeHidden();
+  await expect(playerButton).toBeFocused();
   await expect(outerDialog).toHaveAttribute("aria-modal", "true");
   expect(await page.locator(".leaderboard-home-dialog-head").evaluate((node) => node.inert)).toBe(false);
   await expect(page.locator(".leaderboard-home-dialog-head")).not.toHaveAttribute("aria-hidden", "true");
   await page.keyboard.press("Escape");
   await expect(outerDialog).toBeHidden();
-  await expect.poll(() => page.evaluate(() => document.activeElement?.dataset?.leaderboardHomePlayer || document.activeElement?.dataset?.leaderboardPlayerDetail || "")).toBe("p1");
+  await expect(openButton).toBeFocused();
 
   const awardState = await page.evaluate(async () => {
     const before = window.leaderboardHomeModule.getLeaderboardRuntimeState().draft.idempotencyKey;
@@ -370,7 +351,7 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
   await expect(page.getByRole("dialog", { name: "Award Points" })).toHaveCount(0);
   await page.getByRole("button", { name: "Close Leaderboard" }).click();
 
-  await summary.getByRole("button", { name: "Open", exact: true }).click();
+  await openButton.click();
   const julyResponse = page.waitForResponse((response) => response.url().includes("month=2026-07"));
   await outerDialog.getByRole("button", { name: "Previous month" }).click();
   await julyResponse;
@@ -380,7 +361,7 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
   await page.getByRole("button", { name: "Close Leaderboard" }).click();
   expect(await page.evaluate(() => window.leaderboardHomeModule.getLeaderboardRuntimeState().month)).toBe("2026-08");
 
-  await summary.getByRole("button", { name: "Open", exact: true }).click();
+  await openButton.click();
   await page.evaluate(async () => {
     const runtime = (await import("/src/modules/leaderboard/leaderboard-runtime.mjs")).getActiveLeaderboardRuntime();
     runtime.store.setState({ ui: { reverseEventId: "e1", reverseReason: "Correction", pendingAction: "reverse" } });
@@ -408,7 +389,7 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
   expect(await page.evaluate(() => window.leaderboardHomeModule.getLeaderboardRuntimeState().ui.pendingAction)).toBe("");
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await summary.getByRole("button", { name: "Open", exact: true }).click();
+  await openButton.click();
   const bounds = await outerDialog.evaluate((node) => {
     const rect = node.getBoundingClientRect();
     return { width: rect.width, height: rect.height, viewportWidth: innerWidth, viewportHeight: innerHeight };

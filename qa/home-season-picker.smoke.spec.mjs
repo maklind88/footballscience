@@ -21,7 +21,7 @@ async function waitForHome(page) {
   await page.waitForFunction(() => window.__footballScienceAppReady && document.body.dataset.activeWorkspace === "home");
 }
 
-async function openHome(page, baseURL, { role = "admin", canRename = true, renameConflict = false, schedule = defaultSchedule } = {}) {
+async function openHome(page, baseURL, { role = "admin", canRename = true, renameConflict = false, schedule = defaultSchedule, agenda = [] } = {}) {
   const origin = new URL(baseURL).origin;
   await page.setViewportSize({ width: 1418, height: 754 });
   await page.route("**/*", (route) => {
@@ -79,6 +79,13 @@ async function openHome(page, baseURL, { role = "admin", canRename = true, renam
     return route.fulfill({ status: 201, json: { ok: true, season } });
   });
 
+  await page.route("**/api/schedule-agenda?*", (route) => {
+    const date = new URL(route.request().url()).searchParams.get("date");
+    return route.fulfill({ json: {
+      ok: true, enabled: true, timeZone: "America/New_York", date,
+      entries: date === "2026-12-04" ? agenda : [],
+    } });
+  });
   await page.goto("/?workspace=home", { waitUntil: "domcontentloaded" });
   await waitForHome(page);
   const picker = page.locator("#homeSeasonPicker");
@@ -354,4 +361,35 @@ test("a coach can create a season without being offered the rename action", asyn
   await expect(picker.getByRole("button", { name: "New season", exact: true })).toBeVisible();
   await expect(picker.getByRole("button", { name: "Rename season", exact: true })).toBeHidden();
   expect(renames).toEqual([]);
+});
+
+test("Home combines the team agenda with Schedule and opens the selected training date", async ({ page, baseURL }, info) => {
+  const schedule = JSON.parse(defaultSchedule);
+  schedule.events = [
+    { id: "first", date: "2026-12-04", type: "training", title: "Training", time: "10:00", note: "Pitch 1" },
+    { id: "second", date: "2026-12-07", type: "training", title: "Training", time: "09:00" },
+    { id: "game", date: "2026-12-12", type: "match", title: "NCC - Boston", time: "15:00" },
+  ];
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const { calendar } = await openHome(page, baseURL, { schedule: JSON.stringify(schedule), agenda: [
+    { title: "Technical Staff Meeting", start: "08:15", end: "08:45", audience: "STAFF" },
+    { title: "Team Meeting", start: "09:00", end: "09:25", audience: "TEAM" },
+    { title: "Training", start: "10:00", end: "11:15", audience: "TEAM" },
+    { title: "Team lunch", start: "12:00", end: "12:45", audience: "TEAM" },
+    { title: "Set pieces review", start: "13:30", end: "14:00", audience: "TEAM" },
+  ] });
+  const day = page.locator(".home-timeline");
+  await expect(day.locator(".home-row")).toHaveCount(5);
+  await expect(day.locator(".home-check")).toHaveCount(2);
+  await expect(day.locator(".is-next")).toContainText("Training");
+  await expect(day.locator(".home-now")).toHaveText("Now · 10:00");
+  await page.screenshot({ path: info.outputPath("home-timeline.png"), fullPage: true });
+  await calendar.locator('[data-dashboard-select-schedule-date="2026-12-07"]').click();
+  await expect(day.locator(".home-row")).toHaveCount(1);
+  await expect(day.locator(".home-timing")).toHaveText("09:00");
+  await page.locator(".home-banner").getByRole("button", { name: "Open session" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "session-planner");
+  await expect(page.locator('[data-session-date="2026-12-07"]')).toHaveClass(/is-active|is-selected/);
+  expect(errors).toEqual([]);
 });

@@ -350,12 +350,25 @@ export function createDashboardHomeContextSelectors(dependencies = {}) {
       presentationState,
       players,
       dateLabel: match?.date ? formatHomeDate(match.date) : "",
+      fixtures: getUpcomingMatchEvents(todayValue, visibleMatches),
       history,
     });
   }
 
-  function getHomeContext(currentUser, users, tasks, season = null) {
-    const todayValue = getTodayValue();
+  function getLineupForDate(lineup, date) {
+    const fixtures = lineup?.fixtures || [];
+    const match = fixtures.find((event) => event.date >= date);
+    if (!lineup || (!lineup.hasMatch && !match) || match?.date === lineup.dateValue) return lineup;
+    return selectHomeUpcomingLineup({
+      nextMatch: match, fixtures, history: lineup.history,
+      scheduleMatches: getScheduleMatches(),
+      presentationState: getPresentationState() || {},
+      players: getPlayerProfilesState()?.players || [],
+      dateLabel: match ? formatHomeDate(match.date) : "",
+    });
+  }
+
+  function getHomeContext(currentUser, users, tasks, season = null, todayValue = getTodayValue()) {
     getScheduleState();
     ensurePeriodizationState();
     const todayEvents = getScheduleEventsForDate(todayValue);
@@ -402,6 +415,7 @@ export function createDashboardHomeContextSelectors(dependencies = {}) {
     getBirthdayCalendar,
     getHomeContext,
     getLoadTone,
+    getLineupForDate,
     getMedicalAlert,
     getMicrocycle,
     getNextSession,

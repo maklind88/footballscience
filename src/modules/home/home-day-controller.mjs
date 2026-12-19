@@ -1,0 +1,232 @@
+import { homeClock, selectHomeDay } from "./home-day.mjs";
+import { renderActivity, renderHomeFeature, renderHomeTimeline } from "./home-day-renderer.mjs";
+import { createHomeAgenda } from "./home-agenda.mjs";
+import { renderHomeUpcomingLineupCard } from "./upcoming-lineup-card.mjs";
+import { isDateInHomeSeason } from "./home-season-dates.mjs";
+
+function stepDate(date, step) {
+  const value = new Date(date + "T00:00:00Z");
+  value.setUTCDate(value.getUTCDate() + step);
+  return value.toISOString().slice(0, 10);
+}
+
+const lastMarkup = new WeakMap();
+
+// Replace only the changing region. Preserve keyboard focus across a minute boundary.
+function update(root, html, doc) {
+  if (lastMarkup.get(root) === html) return;
+  lastMarkup.set(root, html);
+  const buttons = [...root.querySelectorAll("button")];
+  const focused = buttons.indexOf(doc.activeElement);
+  root.innerHTML = html;
+  if (focused >= 0) root.querySelectorAll("button")[focused]?.focus({ preventScroll: true });
+}
+
+export function createHomeDayController({
+  win, doc, getGrid, selectors, getCurrentUser, getAuthToken, canAccessSchedule, canAccessWorkspace,
+  isHome, selectDate, onNewDay,
+}) {
+  let day, agenda, context, access, timer, scope, date, today, season;
+  let teamZone = "";
+  let remaining = false;
+  let detail = null;
+  const grid = () => getGrid()?.querySelector?.(".home-coach-day");
+  const dialog = () => grid()?.querySelector(".home-activity");
+  const visible = () => !doc.hidden && isHome() && Boolean(getCurrentUser()?.id);
+  const feed = createHomeAgenda({
+    win, getAuthToken, getCurrentUser, canAccessSchedule,
+    onChange(value) {
+      if (!visible() || (value && value.date !== date)) return;
+      if (currentScope() !== scope) return refreshScope();
+      if (!agenda && !value) return;
+      agenda = value;
+      if (value?.timeZone) teamZone = value.timeZone;
+      if (today !== todayValue()) return onNewDay();
+      if (detail !== null) closeActivity();
+      draw();
+    },
+  });
+
+  function closeActivity() {
+    const node = dialog();
+    if (node?.open) node.close();
+    if (node) lastMarkup.delete(node);
+    node?.replaceChildren();
+    detail = null;
+  }
+
+  function reset() {
+    win?.clearTimeout?.(timer);
+    feed.clear();
+    closeActivity();
+    context = day = agenda = scope = null;
+    teamZone = "";
+    remaining = false;
+  }
+
+  function todayValue() {
+    if (teamZone && scope === currentScope()) return homeClock(new Date(), teamZone).date;
+    return selectors.getTodayValue?.();
+  }
+
+  function refreshScope() {
+    suspend();
+    reset();
+    if (visible()) onNewDay();
+  }
+
+  function renderRows() {
+    const root = grid();
+    if (!day || !root) return;
+    const feature = root.querySelector(".home-feature");
+    const timeline = root.querySelector(".home-timeline");
+    update(feature, renderHomeFeature(day, access), doc);
+    timeline.hidden = !access.schedule;
+    if (access.schedule) update(timeline, renderHomeTimeline(day, remaining, season, today), doc);
+    else update(timeline, "", doc);
+    if (dialog()?.open && day.rows[detail]) update(dialog(), renderActivity(day, day.rows[detail], access), doc);
+  }
+
+  function draw() {
+    if (!grid() || !context) return;
+    win.clearTimeout(timer);
+    const now = new Date();
+    const session = access.session && access.schedule ? selectors.getSessionForDate?.(date) : null;
+    day = selectHomeDay({
+      state: access.schedule ? selectors.getScheduleState?.() : null, date,
+      sessionMinutes: session && selectors.getSessionTotalMinutes?.(session),
+      agenda, clock: homeClock(now, teamZone),
+    });
+    renderRows();
+    if (visible()) timer = win.setTimeout(tick, 60000 - (now.valueOf() % 60000));
+  }
+
+  function tick() {
+    if (!visible()) return suspend();
+    if (scope !== currentScope()) return refreshScope();
+    if (today !== todayValue()) return onNewDay();
+    draw();
+  }
+
+  function currentScope() {
+    const user = getCurrentUser();
+    return JSON.stringify([user?.id, user?.teamId, user?.organizationId, user?.role, canAccessSchedule()]);
+  }
+
+  function sync(options) {
+    const root = grid();
+    if (!root) return;
+    const key = currentScope();
+    if (scope !== key) reset();
+    if (date !== options.date || options.context) {
+      closeActivity();
+      if (date !== options.date) {
+        remaining = false;
+        agenda = null;
+      }
+    }
+    scope = key;
+    date = options.date;
+    today = options.today;
+    season = options.season;
+    if (options.context) {
+      const { homeClub, upcomingLineup, todayValue, season } = options.context;
+      context = { homeClub, upcomingLineup, todayValue, season };
+    }
+    if (!context) return;
+    const upcomingLineup = canAccessSchedule() && selectors.getLineupForDate
+      ? selectors.getLineupForDate(context.upcomingLineup, date) : context.upcomingLineup;
+    access = {
+      schedule: canAccessSchedule(), matchDate: upcomingLineup?.dateValue,
+      session: canAccessWorkspace("session-planner"), period: canAccessWorkspace("periodization"),
+    };
+    if (!options.context || upcomingLineup !== context.upcomingLineup) {
+      root.querySelector(".dashboard-upcoming-lineup-card").outerHTML = renderHomeUpcomingLineupCard({
+        ...context, homeDate: date, upcomingLineup, canAccessSchedule: access.schedule,
+      });
+    }
+    draw();
+    if (access.schedule && visible()) feed.sync(date);
+  }
+
+  function suspend() {
+    win.clearTimeout(timer);
+    feed.clear();
+    closeActivity();
+    if (day || agenda) {
+      agenda = null;
+      day = null;
+      const root = grid();
+      if (root) {
+        update(root.querySelector(".home-timeline"), "", doc);
+        update(root.querySelector(".home-feature"), "", doc);
+      }
+    }
+  }
+
+  function bind() {
+    const root = getGrid()?.closest?.("[data-workspace-view]");
+    const refresh = () => {
+      if (!grid()) return;
+      if (!visible()) return suspend();
+      if (currentScope() !== scope) return refreshScope();
+      if (today !== todayValue()) return onNewDay();
+      draw();
+      if (access?.schedule) feed.sync(date);
+    };
+    if (root && win.MutationObserver) {
+      new win.MutationObserver(refresh).observe(root, { attributeFilter: ["class", "hidden"] });
+    }
+    doc.addEventListener("visibilitychange", refresh);
+    win?.addEventListener?.("pagehide", suspend);
+    win?.addEventListener?.("pageshow", refresh);
+    win?.addEventListener?.("platform:user-change", () => {
+      suspend();
+      reset();
+      if (grid()) win.queueMicrotask(() => { if (visible()) onNewDay(); });
+    });
+  }
+
+  function handleClick(target) {
+    const button = target.closest?.("button");
+    if (!day || !button || !grid()?.contains(button)) return false;
+    if (currentScope() !== scope) {
+      refreshScope();
+      return true;
+    }
+    const data = button.dataset;
+    if (data.homeActivity !== undefined) {
+      const index = Number(data.homeActivity);
+      if (!canAccessSchedule() || !day.rows[index]) return true;
+      detail = index;
+      const node = dialog();
+      update(node, renderActivity(day, day.rows[index], access), doc);
+      node.oncancel = () => { detail = null; lastMarkup.delete(node); node.replaceChildren(); };
+      if (!node.open) node.showModal();
+      else node.querySelector("[data-home-close]").focus();
+      return true;
+    }
+    if (dialog()?.open) closeActivity();
+    if (data.homeClose !== undefined) return true;
+    if (data.homeRemaining !== undefined) {
+      remaining = !remaining;
+      renderRows();
+      return true;
+    }
+    if (data.homePick) {
+      const choices = grid().querySelectorAll(".dashboard-match-selection-actions [data-match-selection-target]");
+      [...choices].find((choice) => choice.dataset.matchSelectionTarget === data.homePick)?.click();
+      return true;
+    }
+    if (data.homeStep || data.homeMatchDay) {
+      const next = data.homeMatchDay || stepDate(date, Number(data.homeStep));
+      if (/^\d{4}-\d\d-\d\d$/.test(next) && isDateInHomeSeason(next, season)) {
+        selectDate(next, data.homeStep);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  return { sync, bind, handleClick, reset, todayValue };
+}

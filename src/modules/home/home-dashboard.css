@@ -258,3 +258,301 @@ body.is-dark-mode .platform-home-view :is(button, [role="button"], summary):not(
     grid-row: 2;
   }
 }
+/* Coach day. Keep the global workspace header and tools intact. */
+.platform-home-view .dashboard-home-grid,
+.platform-home-view .dashboard-presentation-band {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.home-coach-day {
+  --home-ink: var(--fs-text-strong, #152234);
+  --home-muted: var(--fs-text-muted, #596474);
+  --home-line: var(--fs-border, #1522341a);
+  --home-paper: var(--fs-panel-bg-strong, #fff);
+  --home-link: #305386;
+  --home-now: #a54151;
+  --home-navy: #19273c;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(21rem, 1fr);
+  gap: .8rem;
+  color: var(--home-ink);
+  min-width: 0;
+}
+
+body.is-dark-mode .home-coach-day {
+  --home-link: #a9caff;
+  --home-now: #ff9bac;
+  --home-navy: #233f65;
+}
+
+.home-coach-column {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 48rem;
+  gap: .75rem;
+}
+
+.home-coach-day :is(.home-feature, .home-club-tools, .dashboard-calendar-stack, .home-activity) {
+  min-width: 0;
+  background: var(--home-paper);
+  color: var(--home-ink);
+  border: 1px solid var(--home-line);
+  border-radius: 1rem;
+  box-shadow: 0 2px 8px #10213a05;
+  overflow: hidden;
+}
+
+.home-coach-day :is(.home-feature, .home-club-tools, .home-timeline, .home-activity) button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .65rem;
+  background: transparent;
+  border: 0;
+  border-radius: .65rem;
+  box-shadow: none;
+  padding: .5rem .65rem;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 600;
+  text-align: start;
+  line-height: 1.25;
+  transform: none;
+}
+
+.home-coach-day button:disabled { opacity: .4; cursor: default; }
+.home-coach-day button:not(:disabled):hover { background-color: var(--fs-button-bg-hover, #eff3fa); }
+.home-coach-day :is(button, summary):focus-visible {
+  outline: 2px solid var(--fs-control-action, #0674db);
+  outline-offset: -2px;
+}
+
+.home-coach-day svg { flex-shrink: 0; }
+.home-coach-day .home-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.home-banner {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 13.25rem;
+  padding: 1.4rem 1.55rem;
+  color: #fff;
+  overflow: hidden;
+  background: linear-gradient(108deg, #131f37 5%, #1a2e51 58%, #2f4a75);
+}
+
+.home-banner .home-field {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: 51%;
+  height: 100%;
+  opacity: .93;
+  mask-image: linear-gradient(90deg, transparent, #000 32%);
+}
+
+.home-banner :is(.home-date, .home-feature-info, .home-actions) {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  color: #e4edff;
+  font-size: .81rem;
+  min-height: 1.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-banner .home-date { font-size: .78rem; font-weight: 600; }
+.home-banner :is(.home-date, .home-feature-info) svg { width: .9rem; }
+.home-banner .home-feature-info { min-height: 1.45rem; }
+.home-banner .home-feature-info small { font-size: .75rem; }
+.home-banner h2 {
+  margin: .75rem 0 .55rem;
+  color: #fff;
+  font-size: clamp(1.85rem, 3.4vw, 2.75rem);
+  line-height: 1.06;
+  font-weight: 700;
+  letter-spacing: -.04em;
+  max-width: 84%;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 10px #11244455;
+}
+
+.home-banner .home-actions { flex-wrap: wrap; margin-top: 1.3rem; }
+.home-coach-day .home-actions button { min-height: 2.6rem; padding: .5rem .8rem; color: white; }
+.home-coach-day .home-actions button:hover { background: #ffffff1f; }
+.home-coach-day .home-actions button:first-child { background: white; color: #152234; }
+.home-coach-day .home-actions button:first-child:hover { background: #e7f0ff; }
+.home-coach-day .home-actions button > svg { width: 1rem; }
+.home-actions .home-symbol { width: 1.5rem; height: 1.5rem; border-radius: .38rem; }
+
+.home-meetings, .home-club-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.home-meetings { padding: .55rem .45rem; }
+.home-coach-day .home-meetings .dashboard-presentation-card {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 .22rem;
+  border: none;
+  border-radius: 0;
+  box-shadow: none !important;
+}
+
+.home-coach-day .home-meetings .dashboard-presentation-card + .dashboard-presentation-card {
+  border-left: 1px solid var(--home-line);
+}
+
+.home-coach-day .home-meetings button {
+  width: 100%;
+  min-width: 0;
+  min-height: 3.4rem;
+}
+
+.home-copy {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: .22rem;
+  text-align: start;
+}
+
+.home-copy strong {
+  font-size: .83rem;
+  letter-spacing: -.01em;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.home-copy small, .home-timing small {
+  font-size: .73rem;
+  font-weight: 450;
+  color: var(--home-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-coach-day :is(.home-meetings, .home-club-tools) button > svg:last-child {
+  width: .92rem;
+  color: var(--home-muted);
+}
+
+.home-symbol, .home-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: .55rem;
+  background: #edf0f5;
+  color: #40566f;
+}
+
+.home-symbol:is(.is-staff, .is-meeting, .is-play) { background: #f1edf9; color: #674f8f; }
+.home-symbol:is(.is-pitch, .is-cycle) { background: #e9f1ff; color: #335890; }
+.home-symbol.is-flag { background: #fff0f1; color: #9d3747; }
+.home-symbol.is-meal { background: #fff3dd; color: #855710; }
+.home-check { border-radius: 50%; background: #e5f5ee; color: #20654c; width: 1.42rem; height: 1.42rem; }
+.home-check svg { width: .9rem; height: .9rem; stroke-width: 2.4; }
+
+.home-coach-day .home-activity {
+  width: min(26rem, calc(100% - 2rem));
+  margin: auto;
+  padding: 1.35rem;
+  overflow-y: auto;
+  box-shadow: 0 15px 70px #05172b26;
+}
+
+.home-activity::backdrop { background: #0c183e50; backdrop-filter: blur(3px); }
+.home-activity :is(header, p, footer, .home-day-hops) {
+  display: flex;
+  gap: .65rem;
+  align-items: center;
+}
+
+.home-activity header { padding-bottom: 1rem; border-bottom: 1px solid var(--home-line); }
+.home-activity header div { flex: 1; min-width: 0; }
+.home-activity h2 { margin: .25rem 0 0; font-size: 1.15rem; overflow-wrap: anywhere; }
+.home-activity small { font-size: .74rem; color: var(--home-muted); }
+.home-activity p { font-size: .88rem; margin-bottom: .45rem; flex-wrap: wrap; }
+.home-activity p strong { margin-left: auto; }
+.home-activity p.home-event-note { overflow-wrap: anywhere; white-space: pre-wrap; }
+.home-activity .home-day-hops { margin-top: 1rem; align-items: stretch; }
+.home-coach-day .home-day-hops button {
+  display: grid;
+  align-content: start;
+  justify-content: stretch;
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--home-line);
+}
+
+.home-day-hops button > :is(small,span) {
+  display: flex;
+  gap: .35rem;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.home-activity footer { margin-top: 1rem; flex-wrap: wrap; justify-content: flex-end; }
+.home-coach-day .home-activity footer button { color: var(--home-link); }
+
+@media (max-width: 899px) {
+  .home-coach-day { grid-template-columns: minmax(0, 1fr); }
+  .home-coach-column { display: contents; max-height: none; }
+  .home-feature { order: -1; }
+  .home-coach-day .dashboard-calendar-stack { order: 0; }
+  .home-coach-day .dashboard-upcoming-lineup-card { order: 1; min-height: 0; }
+  .home-club-tools { order: 2; }
+}
+
+@media (max-width: 1080px) {
+  .home-coach-day .home-meetings button { padding-inline: .35rem; gap: .45rem; }
+}
+
+@media (max-width: 560px) {
+  .home-banner { padding: 1.15rem; min-height: 12.5rem; }
+  .home-banner .home-field { opacity: .62; }
+  .home-banner .home-actions { gap: .25rem; }
+  .home-coach-day .home-actions button { font-size: .77rem; padding-inline: .5rem; gap: .35rem; }
+  .home-meetings { grid-template-columns: minmax(0, 1fr); padding-block: .3rem; }
+  .home-coach-day .home-meetings .dashboard-presentation-card + .dashboard-presentation-card {
+    border-left: 0;
+    border-top: 1px solid var(--home-line);
+  }
+  .home-coach-day .home-meetings button { min-height: 3rem; }
+  .home-coach-day .home-activity { padding: 1rem; }
+}
+
+@media (min-width: 900px) and (max-height: 820px) {
+  .home-banner { min-height: 11rem; padding-block: .95rem; }
+  .home-banner h2 { margin-block: .55rem .35rem; font-size: 2.25rem; }
+  .home-banner .home-actions { margin-top: .9rem; }
+  .home-meetings { padding-block: .28rem; }
+  .home-coach-day .dashboard-upcoming-lineup-card { min-height: 17rem; padding-block: .72rem; gap: .6rem; }
+  .home-coach-day .dashboard-match-banner { min-height: 7rem; padding-block: .65rem; }
+  .home-coach-day .dashboard-schedule-month-card { padding-block: .8rem .45rem; gap: .36rem; }
+  .home-coach-day :is(.dashboard-schedule-day, .dashboard-schedule-day-spacer) { height: 1.7rem; }
+  .home-coach-day .home-timeline { padding-block: .45rem .65rem; }
+  .home-coach-day .home-timeline .home-row { min-height: 3.16rem; padding-block: .37rem; }
+  .home-coach-day .home-now { min-height: 1.55rem; }
+  .home-coach-day .home-day-list .home-row + .home-row::before { height: .9rem; top: -.45rem; }
+}

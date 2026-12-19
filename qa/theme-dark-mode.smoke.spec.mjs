@@ -234,7 +234,7 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
     const schedule = sidebar.locator('.platform-nav-item[data-open-workspace="schedule"]');
     const legend = page.locator("#dashboardSchedulePreview .dashboard-schedule-legend");
     const home = page.locator(".platform-home-view.is-active");
-    const birthday = home.locator(".dashboard-birthday-spotlight.is-today");
+    const birthday = home.locator(".home-club-tools [data-dashboard-open-birthday-calendar]");
     const railBlue = [21, 34, 53];
     const railLight = [239, 246, 255];
     const indicator = [120, 181, 255];
@@ -263,21 +263,31 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
       await expectColor(home.locator(".platform-home-hero"), "background-color", isDark ? [16, 17, 18] : [245, 245, 247]);
       await expect(home.locator(".platform-home-hero")).toHaveCSS("box-shadow", "none");
       await expectColor(page.locator(".platform-content"), "background-color", isDark ? [16, 17, 18] : [245, 245, 247]);
-      await expect(home.locator(".dashboard-presentation-card .dashboard-card-kicker").first()).toHaveCSS(
-        "background-color", /^rgba\(0, 0, 0, 0\)$/
-      );
       for (const selector of [
-        ".dashboard-presentation-card", ".dashboard-birthday-card",
-        ".dashboard-upcoming-lineup-card", ".dashboard-schedule-month-card", ".leaderboard-home-summary",
+        ".dashboard-presentation-card", ".dashboard-upcoming-lineup-card",
+        ".dashboard-schedule-month-card", ".leaderboard-home-summary", ".home-timeline",
       ]) {
         const card = home.locator(selector).first();
-        await expectColor(card, "background-color", panel);
+        await expect(card).toBeVisible();
+        // Compact actions share a surface with their parent instead of painting a separate panel.
+        await expect.poll(() => card.evaluate((element) => {
+          for (let node = element; node; node = node.parentElement) {
+            const color = getComputedStyle(node).backgroundColor;
+            if (color !== "rgba(0, 0, 0, 0)") return color;
+          }
+        }), { message: selector + " panel colour" }).toBe("rgb(" + panel.join(", ") + ")");
         if (isDark) await expect(card).toHaveCSS("box-shadow", "none");
       }
       await expectColor(home.locator(".platform-home-hero .workspace-heading"), "color", isDark ? [255, 255, 255] : [17, 24, 39]);
       await expect(home.locator(".platform-home-welcome")).toHaveCount(0);
-      await expectColor(birthday, "border-left-color", isDark ? [245, 177, 80] : [154, 82, 8]);
-      await expectColor(birthday, "background-color", isDark ? [33, 29, 24] : [255, 250, 242]);
+      await expect(birthday).toBeVisible();
+      await expect(birthday).toContainText("Today · Avery Stone");
+      const todayStyles = await birthday.locator(".home-copy small").evaluate((text) => {
+        let node = text;
+        while (node.parentElement && getComputedStyle(node).backgroundColor === "rgba(0, 0, 0, 0)") node = node.parentElement;
+        return { text: getComputedStyle(text).color, background: getComputedStyle(node).backgroundColor };
+      });
+      expect(contrastRatio(parseRgb(todayStyles.text), parseRgb(todayStyles.background))).toBeGreaterThanOrEqual(4.5);
       await expect(home.locator(".dashboard-schedule-day.is-match").first()).toHaveCSS(
         "background-color", isDark ? /^rgba\(255, 59, 48, 0\.18\)$/ : /^rgba\(255, 59, 48, 0\.14\)$/
       );

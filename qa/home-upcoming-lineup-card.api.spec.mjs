@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { homeIcon } from "../src/modules/home/home-icons.mjs";
 import {
   renderHomeUpcomingLineupCard,
   selectHomeUpcomingLineup,
@@ -68,8 +69,11 @@ test("Home links the next match squad and Starting XI to their Presentation sour
   expect(html).not.toContain("<strong>NCC - Boston</strong>");
   expect(html).not.toContain("dashboard-match-gateway-summary");
   expect(html).not.toContain("Prepare the matchday squad");
-  expect(html).toContain("11 selected");
-  expect(html).toContain("11/11");
+  expect(html).toContain('<span class="dashboard-match-selection-state">11 selected</span>');
+  expect(html).toContain('<span class="dashboard-match-selection-state">11/11</span>');
+  expect(html).toContain("<small>4-3-3</small>");
+  expect(html).toContain("<strong>19:00</strong>");
+  expect(html).toContain("<small>Sat 29 Aug 2026</small>");
   expect(html).toContain('data-match-selection-target="match-squad"');
   expect(html).toContain('data-match-selection-target="starting-xi"');
   expect(html).toContain('data-match-selection-date="2026-08-27"');
@@ -108,7 +112,7 @@ test("Home routes separately saved squad and lineup selections to the correct me
   expect(model.routes.startingXi).toEqual({ dateValue: "2026-09-05", meetingType: "technical", target: "starting-xi" });
 });
 
-test("Home creates the match squad on matchday and Starting XI on MD-1", () => {
+test("Home preserves the presentation dates without adding deadlines to the two selection buttons", () => {
   const nextMatch = { id: "match-angel-city", date: "2026-08-26", type: "match", title: "NCC - Angel City" };
   const emptyModel = selectHomeUpcomingLineup({ nextMatch, scheduleMatches: [nextMatch], players });
 
@@ -131,8 +135,13 @@ test("Home creates the match squad on matchday and Starting XI on MD-1", () => {
   expect(squadOnlyModel.routes.startingXi.dateValue).toBe("2026-08-25");
 
   const html = renderHomeUpcomingLineupCard({ upcomingLineup: emptyModel }, (value) => String(value ?? ""));
-  expect(html).toContain("matchday squad");
-  expect(html).toContain("MD-1");
+  const actions = html.match(/<nav class="dashboard-match-selection-actions"[\s\S]+?<\/nav>/)?.[0] || "";
+  const [startingXi, squad] = actions.match(/<button[\s\S]+?<\/button>/g) || [];
+  expect(startingXi).toContain(homeIcon("pitch"));
+  expect(startingXi).toContain("<strong>Starting XI</strong>");
+  expect(squad).toContain(homeIcon("staff"));
+  expect(squad).toContain("<strong>Match squad</strong>");
+  expect(actions.replace(/<[^>]*>/g, "")).not.toMatch(/\bMD\b|matchday squad|2026|Aug/i);
   expect(html).toContain('data-match-selection-date="2026-08-26"');
   expect(html).toContain('data-match-selection-date="2026-08-25"');
 });
@@ -154,7 +163,7 @@ test("Home keeps Schedule and saved match history available when no future match
     },
   };
   const model = selectHomeUpcomingLineup({ history: [historyItem] });
-  const html = renderHomeUpcomingLineupCard({ upcomingLineup: model }, (value) => String(value ?? ""));
+  const html = renderHomeUpcomingLineupCard({ upcomingLineup: model, canAccessSchedule: true });
 
   expect(model).toMatchObject({ hasMatch: false, selectedCount: 0, status: "missing" });
   expect(html).toContain("No upcoming match");
@@ -166,4 +175,61 @@ test("Home keeps Schedule and saved match history available when no future match
   expect(html).toContain('data-match-selection-create="false"');
   expect(html).toContain('data-open-workspace="schedule"');
   expect(html).not.toContain('data-open-workspace="gameplan"');
+});
+
+test("Home fixture shortcuts jump to the day and only open Schedule with permission", () => {
+  const first = { id: "first", type: "match", date: "2027-01-16", title: "NCC - Orlando", time: "15:00" };
+  const second = { ...first, id: "second", date: "2027-01-23", title: "Louisville - NCC" };
+  const fixtures = [first, second];
+  const upcomingLineup = selectHomeUpcomingLineup({ nextMatch: first, scheduleMatches: fixtures, fixtures });
+  const context = { upcomingLineup, homeDate: "2027-01-15", canAccessSchedule: true };
+  const before = renderHomeUpcomingLineupCard(context);
+  expect(before).toContain("Fixtures");
+  expect(before).toContain("Upcoming matches");
+  expect(before).toContain("Louisville - NCC");
+  expect(before).toContain('data-home-match-day="2027-01-23"');
+  expect(before).toContain('class="dashboard-match-banner" data-home-match-day="2027-01-16"');
+  expect(before).toContain("Go to match day");
+  expect(before).not.toContain("data-dashboard-open-schedule-date");
+
+  const onMatchDay = { ...context, homeDate: first.date };
+  const selected = renderHomeUpcomingLineupCard(onMatchDay);
+  expect(selected).toContain('data-dashboard-open-schedule-date="2027-01-16"');
+  expect(selected).toContain("View match day schedule");
+  const restricted = renderHomeUpcomingLineupCard({ ...onMatchDay, canAccessSchedule: false });
+  expect(restricted).not.toContain("data-dashboard-open-schedule-date");
+  expect(restricted).not.toContain("View match day schedule");
+  expect(restricted).not.toContain("Louisville");
+  expect(restricted).not.toContain("data-home-match-day");
+  expect(restricted).toContain("<strong>15:00</strong>");
+  expect(renderHomeUpcomingLineupCard({ canAccessSchedule: false })).not.toContain('data-open-workspace="schedule"');
+});
+
+test("Home keeps away fixtures in order and preserves imported time zones unless Schedule sets a time", () => {
+  const match = { id: "away", type: "match", date: "2027-01-23", title: "Louisville - NCC (7:30 PM ET)" };
+  const homeClub = { clubName: "North Carolina Courage", initials: "NCC", logoUrl: "/club.svg" };
+  const render = (nextMatch) => renderHomeUpcomingLineupCard({
+    homeClub, upcomingLineup: selectHomeUpcomingLineup({ nextMatch, scheduleMatches: [nextMatch] }),
+  });
+  const imported = render(match);
+  expect(imported).toContain("<strong>Louisville</strong>");
+  expect(imported).toContain("<strong>7:30 PM ET</strong>");
+  expect(imported).toContain('<img src="/club.svg"');
+  expect(imported.indexOf("<strong>Louisville</strong>")).toBeLessThan(imported.indexOf("<strong>7:30 PM ET</strong>"));
+  expect(imported.indexOf("<strong>7:30 PM ET</strong>")).toBeLessThan(imported.indexOf('<img src="/club.svg"'));
+  expect(render({ ...match, time: "19:45" })).toContain("<strong>19:45</strong>");
+  const unnamed = render({ ...match, title: "Winter Cup" });
+  expect(unnamed).toContain("<strong>Winter Cup</strong>");
+  expect(unnamed).toContain("<strong>TBD</strong>");
+  expect(unnamed).not.toContain("dashboard-match-team");
+});
+
+test("Home escapes untrusted fixture text in the banner, fixture list and accessible labels", () => {
+  const match = { id: "cup", type: "match", date: "2027-01-16", title: 'NCC - <img src="x"> & Co' };
+  const upcomingLineup = selectHomeUpcomingLineup({ nextMatch: match, scheduleMatches: [match], fixtures: [match] });
+  const html = renderHomeUpcomingLineupCard({ upcomingLineup, canAccessSchedule: true });
+  expect(html).not.toContain("<img");
+  expect(html).toContain("<strong>&lt;img src=&quot;x&quot;&gt; &amp; Co</strong>");
+  expect(html).toContain("<span>NCC - &lt;img src=&quot;x&quot;&gt; &amp; Co</span>");
+  expect(html).toContain('aria-label="NCC - &lt;img src=&quot;x&quot;&gt; &amp; Co team selection"');
 });

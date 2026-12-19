@@ -82,23 +82,16 @@ test("home dashboard renderer emits top-level cards and keeps task ranking seman
   expect(rendered).toContain("Top 3");
   expect(rendered).toContain("Coach To-Do");
   expect(rendered).toContain("Player / Team Alerts");
-  expect(rendered).toContain("Upcoming birthdays");
-  expect(rendered).toContain("Ada Midfielder");
-  expect(rendered).toContain("Bea Defender");
-  expect(rendered).toContain("Clea Striker");
-  expect(rendered).not.toContain("Daria Winger");
-  expect(rendered).not.toContain("this month");
+  expect(rendered).toContain("Birthdays");
+  expect(rendered).toContain("Next · Jul 24");
   expect(rendered).toContain("data-dashboard-open-birthday-calendar");
-  expect(rendered).toContain("dashboard-birthday-spotlight");
-  expect(rendered).toContain("Jul 24 · In 2 days");
-  expect(rendered).toContain("<span>years</span>");
-  expect(rendered).toContain("26 years");
-  expect(rendered).toContain("(In 3 days)");
+  expect(rendered).not.toContain("Bea Defender");
+  expect(rendered).not.toContain("dashboard-birthday-spotlight");
   expect(rendered).not.toContain("dashboard-birthday-countdown");
   expect(rendered).toMatch(/data-dashboard-presentation-type="technical"[\s\S]*dashboard-upcoming-lineup-card/);
   expect(rendered).toContain('aria-label="Upcoming match selection"');
   expect(rendered).not.toContain("dashboard-lineup-pitch");
-  expect(rendered).toMatch(/class="dashboard-calendar-stack">\s*<aside\s+id="dashboardSchedulePreview"[^>]*><\/aside>\s*<section class="dashboard-birthday-strip"/);
+  expect(rendered).toMatch(/class="dashboard-calendar-stack">\s*<aside\s+id="dashboardSchedulePreview"[^>]*><\/aside>\s*<section class="home-timeline"/);
   expect(rendered).not.toContain('id="leaderboardSummary"');
 
   const renderedWithLeaderboard = renderer.render({ ...context, canViewLeaderboard: true });
@@ -113,137 +106,25 @@ test("home dashboard renderer emits top-level cards and keeps task ranking seman
   expect(ranked.map((task) => task.id)).toContain("2");
 });
 
-test("home dashboard renderer owns the compact birthday news card", () => {
-  const renderer = createDashboardHomeCardsRenderer({
-    escapeHtml: (value) => String(value ?? ""),
-    renderTaskList: () => "<div></div>",
-    resolveUserLabel: renderTestUserLabel,
-  });
-
-  const rendered = renderer.renderBirthdayNewsCard({
-    birthdayCalendar: {
-      items: [
-        {
-          id: "p8",
-          name: "Ada Midfielder",
-          number: "88",
-          primaryRole: "Central midfield",
-          dateLabel: "Jul 24",
-          relativeLabel: "Tomorrow",
-          turningAge: 25,
-          nextBirthday: "2026-07-24",
-          photoUrl: "https://example.com/ada.jpg",
-        },
-        {
-          id: "p9",
-          name: "Bea Defender",
-          number: "4",
-          primaryRole: "Centre back",
-          dateLabel: "Jul 25",
-          relativeLabel: "In 2 days",
-          turningAge: 26,
-          nextBirthday: "2026-07-25",
-        },
-        {
-          id: "p10",
-          name: "Clea Striker",
-          number: "9",
-          primaryRole: "Forward",
-          dateLabel: "Jul 28",
-          relativeLabel: "In 5 days",
-          turningAge: 22,
-          nextBirthday: "2026-07-28",
-        },
-        {
-          id: "p11",
-          name: "Daria Winger",
-          number: "11",
-          primaryRole: "Winger",
-          dateLabel: "Aug 2",
-          relativeLabel: "In 10 days",
-          turningAge: 24,
-          nextBirthday: "2026-08-02",
-        },
-      ],
-      thisMonthCount: 0,
-      trackedCount: 4,
-      withBirthDateCount: 4,
-      missingBirthDateCount: 1,
-    },
-  });
-
-  expect(rendered).toContain("Birthday Calendar");
-  expect(rendered).toContain("Upcoming birthdays");
-  expect(rendered).not.toContain("0 this month");
-  expect(rendered).not.toContain("dashboard-panel-count");
-  expect(rendered).toContain("Ada Midfielder");
-  expect(rendered).toContain("Bea Defender");
-  expect(rendered).toContain("Clea Striker");
-  expect(rendered).not.toContain("Daria Winger");
-  expect(rendered.match(/dashboard-birthday-item/g) || []).toHaveLength(2);
-  expect(rendered).toContain("dashboard-birthday-spotlight");
-  expect(rendered).not.toContain("dashboard-birthday-cake");
-  expect(rendered).toContain('src="https://example.com/ada.jpg"');
-  expect(rendered).toContain("Jul 24 · Tomorrow");
-  expect(rendered).not.toContain('data-dashboard-birthday-countdown');
-  expect(rendered).not.toContain('data-dashboard-birthday-unit="seconds"');
-  expect(rendered).not.toContain("#88");
-  expect(rendered).not.toContain("Central midfield");
-  expect(rendered).toContain(">25</strong>");
-  expect(rendered).toContain("<span>years</span>");
-  expect(rendered).toContain("26 years");
-  expect(rendered).toContain("(In 2 days)");
-  expect(rendered).toContain("22 years");
-  expect(rendered).toContain("(In 5 days)");
-  expect(rendered).not.toContain("1 missing dates");
-  expect(rendered).not.toContain("Squad profiles");
-  expect(rendered).not.toContain('data-open-workspace="player-profiles"');
-  expect(rendered).toContain("data-dashboard-open-birthday-calendar");
-});
-
-test("home dashboard makes a birthday today unmistakable without decorative badge UI", () => {
-  const renderer = createDashboardHomeCardsRenderer({
-    escapeHtml: (value) => String(value ?? ""),
-    renderTaskList: () => "<div></div>",
-    resolveUserLabel: renderTestUserLabel,
-  });
-
-  const rendered = renderer.renderBirthdayNewsCard({
-    birthdayCalendar: {
-      items: [
-        {
-          id: "p8",
-          name: "Evelyn Ijeh",
-          dateLabel: "Sep 12",
-          relativeLabel: "Today",
-          daysUntil: 0,
-          turningAge: 25,
-          nextBirthday: "2026-09-12",
-          photoUrl: "https://example.com/evelyn.jpg",
-        },
-        {
-          id: "p9",
-          name: "Maycee Bell",
-          dateLabel: "Sep 18",
-          relativeLabel: "In 6 days",
-          daysUntil: 6,
-          turningAge: 26,
-          nextBirthday: "2026-09-18",
-        },
-      ],
-      todayCount: 1,
-      thisMonthCount: 2,
-      trackedCount: 2,
-    },
-  });
-
+test("Home shows the birthday today in the shortcut, with player info in the calendar", () => {
+  const renderer = createDashboardHomeCardsRenderer();
+  const context = {
+    users: [], myOpenTasks: [], personalOpenTasks: [], delegatedOpenTasks: [],
+    birthdayCalendar: { items: [
+      { name: "Evelyn Ijeh", dateLabel: "Sep 12", relativeLabel: "Today", daysUntil: 0, turningAge: 25 },
+      { name: "Bea Defender", dateLabel: "Sep 18", relativeLabel: "In 6 days", turningAge: 26 },
+    ] },
+  };
+  const rendered = renderer.render(context);
   expect(rendered).toContain("has-birthday-today");
-  expect(rendered).toContain("Birthday today");
-  expect(rendered).toContain("dashboard-birthday-spotlight is-today");
-  expect(rendered).toContain('aria-label="Evelyn Ijeh turns 25 today"');
-  expect(rendered).toContain("Sep 12 · Today");
-  expect(rendered).not.toContain("dashboard-birthday-cake");
-  expect(rendered).not.toContain("<small>turns</small>");
+  expect(rendered).toContain("Today · Evelyn Ijeh");
+  expect(rendered).not.toContain("Bea Defender");
+  const modal = renderer.renderBirthdayCalendarModal(context);
+  expect(modal).toContain("Evelyn Ijeh");
+  expect(modal).toContain("25 years");
+  expect(modal).toContain("(Today)");
+  expect(modal).toContain("Bea Defender");
+  expect(modal).toContain("(In 6 days)");
 });
 
 test("home dashboard renderer owns the birthday calendar modal", () => {
@@ -393,7 +274,8 @@ test("home dashboard renderer avoids an empty work queue wrapper for presentatio
   expect(rendered).toContain("Team Meeting");
   expect(rendered).toContain("Technical Staff Meeting");
   expect(rendered).toContain("Team Selection");
-  expect(rendered).toContain("Starting XI");
+  expect(rendered).toContain("No upcoming match");
+  expect(rendered).not.toContain("Open schedule");
   expect(rendered).toContain('class="dashboard-panel dashboard-upcoming-lineup-card"');
   expect(rendered).not.toContain("data-dashboard-presentation-date");
   expect(rendered).not.toContain('aria-label="Work queue and alerts"');

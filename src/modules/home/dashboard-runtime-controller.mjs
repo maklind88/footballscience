@@ -1,5 +1,6 @@
 import { canViewHomeTask } from "./tasks.mjs";
-import { clampHomeSeasonDate, formatHomeDate } from "./home-season-dates.mjs";
+import { createHomeDayController } from "./home-day-controller.mjs";
+import { clampHomeSeasonDate } from "./home-season-dates.mjs";
 import { createHomeSeasonPicker } from "./home-season-picker.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 
@@ -64,6 +65,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
     confirm = (config) => confirmPlatformAction(config, { win }),
     openScheduleDate = noop,
     canAccessSchedule = () => false,
+    canAccessWorkspace = () => false,
     openPeriodizationDate = noop,
     openSessionDate = noop,
     openPresentationMode = noop,
@@ -79,6 +81,22 @@ export function createDashboardRuntimeController(dependencies = {}) {
   let schedulePreviewMonthValue = "";
   let schedulePreviewSelectedDate = "";
   let homeSeason = null;
+
+  const homeDay = createHomeDayController({
+    win, doc: documentRef, getGrid: () => getUi().dashboardGrid, selectors: homeContextSelectors,
+    getCurrentUser, getAuthToken: getSeasonAuthToken, canAccessSchedule, canAccessWorkspace,
+    isHome: () => getActiveWorkspaceId() === "home",
+    onNewDay: renderCards,
+    selectDate: (date, step) => {
+      schedulePreviewMonthValue = date;
+      schedulePreviewSelectedDate = date;
+      renderSchedulePreview();
+      const selector = step ? `[data-home-step="${step}"]` : `[data-dashboard-select-schedule-date="${date}"]`;
+      const grid = getUi().dashboardGrid;
+      const target = grid.querySelector(selector);
+      (target?.disabled ? grid.querySelector(".dashboard-schedule-day.is-selected") : target)?.focus();
+    },
+  });
 
   const seasonPicker = createHomeSeasonPicker({
     root: getElement("homeSeasonPicker"),
@@ -218,10 +236,10 @@ export function createDashboardRuntimeController(dependencies = {}) {
   }
 
   function getSessionPlannerState() { return homeContextSelectors.getSessionPlannerState(); }
-  function getTodayValue() { return homeContextSelectors.getTodayValue(); }
+  function getTodayValue() { return homeDay.todayValue(); }
   function getSessionTotalMinutes(session) { return homeContextSelectors.getSessionTotalMinutes(session); }
   function getHomeContext(currentUser, users, tasks, season) {
-    return homeContextSelectors.getHomeContext(currentUser, users, tasks, season);
+    return homeContextSelectors.getHomeContext(currentUser, users, tasks, season, getTodayValue());
   }
 
   function readAppearanceState() {
@@ -400,11 +418,6 @@ export function createDashboardRuntimeController(dependencies = {}) {
     }
     const todayValue = options.todayValue || getTodayValue();
     const homeDate = getHomeDate(todayValue);
-    const label = formatHomeDate(homeDate);
-    for (const time of getUi().dashboardGrid?.querySelectorAll?.(".dashboard-presentation-date") || []) {
-      time.dateTime = homeDate;
-      time.textContent = label;
-    }
     preview.innerHTML = scheduleMonthRenderer?.render?.({
       state: homeContextSelectors?.getScheduleState?.(),
       todayValue,
@@ -413,6 +426,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
       selectedDate: schedulePreviewSelectedDate,
       season: homeSeason,
     }) || "";
+    homeDay.sync({ date: homeDate, today: todayValue, context: options.context, season: homeSeason });
     if (options.focusSelector) {
       const target = preview.querySelector?.(options.focusSelector);
       const focusTarget = target?.disabled ? preview.querySelector("[data-dashboard-select-schedule-date]") : target;
@@ -439,6 +453,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
     }
     const currentUser = getCurrentUser();
     if (!currentUser) {
+      homeDay.reset();
       seasonPicker.reset();
       ui.dashboardGrid.innerHTML = "";
       if (schedulePreview) {
@@ -452,6 +467,9 @@ export function createDashboardRuntimeController(dependencies = {}) {
     const context = {
       ...getHomeContext(currentUser, users, readTasks(), homeSeason),
       canViewLeaderboard: Boolean(canViewLeaderboard()),
+      canAccessSchedule: canAccessSchedule(),
+      homeDate: getHomeDate(getTodayValue() || ""),
+      homeClub: getHomeClubIdentity(currentUser),
     };
     const appearance = readAppearanceState();
     const staffOptions = users
@@ -465,6 +483,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
     if (renderedSchedulePreview) {
       renderSchedulePreview({
         preview: renderedSchedulePreview,
+        context,
         todayValue: context.todayValue || homeContextSelectors?.getTodayValue?.(),
       });
     }
@@ -487,6 +506,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
 
   function handleDashboardGridClick(event) {
     const ui = getUi();
+    if (homeDay.handleClick(event.target)) return true;
     const readReceipt = event.target.closest("[data-dashboard-read-receipt]");
     if (readReceipt) {
       ui.dashboardGrid?.querySelectorAll("[data-dashboard-read-receipt][open]").forEach((receipt) => {
@@ -573,14 +593,16 @@ export function createDashboardRuntimeController(dependencies = {}) {
     }
     const periodizationDateButton = event.target.closest("[data-dashboard-open-periodization-date]");
     if (periodizationDateButton) {
+      if (!canAccessWorkspace("periodization")) return true;
       openPeriodizationDate(periodizationDateButton.dataset.dashboardOpenPeriodizationDate);
       setActiveWorkspace("periodization");
       return true;
     }
     const openSessionDateButton = event.target.closest("[data-dashboard-open-session-date]");
     if (openSessionDateButton) {
-      openSessionDate(openSessionDateButton.dataset.dashboardOpenSessionDate);
+      if (!canAccessWorkspace("session-planner")) return true;
       setActiveWorkspace("session-planner");
+      openSessionDate(openSessionDateButton.dataset.dashboardOpenSessionDate);
       return true;
     }
     const presentationButton = event.target.closest("[data-dashboard-open-presentation]");
@@ -721,6 +743,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
 
   function bindInteractions() {
     const ui = getUi();
+    homeDay.bind();
     ui.dashboardGrid?.addEventListener("click", handleDashboardGridClick);
     ui.dashboardGrid?.addEventListener("submit", handleDashboardGridSubmit);
     documentRef.addEventListener("click", handleModalClick);

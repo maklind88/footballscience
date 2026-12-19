@@ -3,6 +3,7 @@ import {
   getHomeAppearanceSections,
   getHomeSectionAppearance,
 } from "../../core/appearance-governance.mjs";
+import { renderHomeFeature, renderHomeTools } from "./home-day-renderer.mjs";
 import { renderHomeLeaderboardMount } from "./leaderboard-home-mount.mjs";
 import { renderHomeUpcomingLineupCard } from "./upcoming-lineup-card.mjs";
 
@@ -127,54 +128,22 @@ export function createDashboardHomeCardsRenderer(dependencies = {}) {
   `;
   }
 
-  function renderPresentationModeCard(birthdayStripMarkup = "", upcomingLineupMarkup = "", leaderboardMarkup = "") {
-    const cards = [
-      {
-        type: "team",
-        title: "Team Meeting",
-        icon: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M7.5 9.5h9M9 13h6"/>',
-      },
-      {
-        type: "technical",
-        title: "Technical Staff Meeting",
-        icon: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
-      },
-    ];
-
+  function renderPresentationModeCard(context = {}) {
+    const leaderboard = renderHomeLeaderboardMount({ visible: context.canViewLeaderboard });
+    const initialDay = { date: context.homeDate || context.todayValue || "", rows: [] };
     return `
-      <section class="dashboard-presentation-band" aria-label="Presentation Mode">
-        <div class="dashboard-meeting-grid">
-        ${cards
-          .map(
-            (card, index) => `
-        <div class="dashboard-presentation-stack is-${escapeHtml(card.type)}" data-dashboard-presentation-stack="${escapeHtml(card.type)}">
-          <article class="dashboard-panel dashboard-presentation-card is-${escapeHtml(card.type)}" data-dashboard-presentation-card data-dashboard-presentation-type="${escapeHtml(card.type)}">
-            <div class="dashboard-presentation-visual" aria-hidden="true">
-              <svg viewBox="0 0 24 24">${card.icon}</svg>
-            </div>
-            <div class="dashboard-presentation-copy">
-              <p class="dashboard-card-kicker">Presentation Mode</p>
-              <h2>${escapeHtml(card.title)}</h2>
-              <time class="dashboard-presentation-date"></time>
-            </div>
-            <div class="dashboard-presentation-action">
-              <button type="button" data-dashboard-open-presentation>Open</button>
-            </div>
-          </article>
-          ${index === 0 ? leaderboardMarkup : ""}
-          ${index === 1 ? upcomingLineupMarkup : ""}
-        </div>
-            `
-          )
-          .join("")}
-        </div>
-        <div class="dashboard-calendar-stack">
-          <aside
-            id="dashboardSchedulePreview"
-            class="dashboard-schedule-preview"
-            aria-label="Current month schedule"
-          ></aside>
-          ${birthdayStripMarkup}
+      <section class="dashboard-presentation-band" aria-label="Coach day">
+        <div class="home-coach-day">
+          <div class="home-coach-column">
+            <section class="home-feature">${renderHomeFeature(initialDay)}</section>
+            ${renderHomeUpcomingLineupCard(context, escapeHtml)}
+            ${renderHomeTools(context.birthdayCalendar, leaderboard)}
+          </div>
+          <div class="dashboard-calendar-stack">
+            <aside id="dashboardSchedulePreview" class="dashboard-schedule-preview" aria-label="Current month schedule"></aside>
+            <section class="home-timeline" aria-label="Day schedule"></section>
+          </div>
+          <dialog class="home-activity" aria-labelledby="homeActivityName"></dialog>
         </div>
       </section>
     `;
@@ -334,106 +303,10 @@ export function createDashboardHomeCardsRenderer(dependencies = {}) {
     return `${age} ${age === 1 ? "year" : "years"}`;
   }
 
-  function getBirthdayRelativeText(item = {}) {
-    const relativeLabel = String(item.relativeLabel || "").trim();
-    return relativeLabel ? `(${relativeLabel})` : "";
-  }
-
-  function isBirthdayToday(item = {}) {
-    return Number(item.daysUntil) === 0 || String(item.relativeLabel || "").trim().toLowerCase() === "today";
-  }
-
-  function renderBirthdaySpotlight(item = {}) {
-    const age = Number(item.turningAge);
-    const ageLabel = Number.isFinite(age) && age > 0 ? String(age) : "--";
-    const ageUnit = age === 1 ? "year" : "years";
-    const dateLabel = item.dateLabel || item.nextBirthday || "";
-    const timing = [dateLabel, item.relativeLabel].filter(Boolean).join(" · ");
-    const birthdayToday = isBirthdayToday(item);
-    return `
-      <section class="dashboard-birthday-spotlight${birthdayToday ? " is-today" : ""}" aria-label="${escapeHtml(birthdayToday ? `${item.name || "Player"} birthday today` : `${item.name || "Player"} birthday spotlight`)}">
-        ${renderBirthdayAvatar(item, "dashboard-birthday-avatar dashboard-birthday-avatar-large")}
-        <div class="dashboard-birthday-spotlight-copy">
-          <p>${birthdayToday ? "Birthday today" : "Next birthday"}</p>
-          <h3>${escapeHtml(item.name || "Player")}</h3>
-          <small>${escapeHtml(timing)}</small>
-        </div>
-        <div class="dashboard-birthday-age" aria-label="${escapeHtml(`${item.name || "Player"} turns ${ageLabel}${birthdayToday ? " today" : ""}`)}">
-          <strong>${escapeHtml(ageLabel)}</strong>
-          <span>${escapeHtml(ageUnit)}</span>
-        </div>
-      </section>
-    `;
-  }
-
-  function renderBirthdayNewsItem(item = {}) {
-    const ageText = getBirthdayAgeText(item);
-    const relativeText = getBirthdayRelativeText(item);
-    return `
-      <div class="dashboard-birthday-item">
-        ${renderBirthdayAvatar(item)}
-        <span class="dashboard-birthday-copy">
-          <strong>${escapeHtml(item.name || "Player")}</strong>
-          <small>${escapeHtml(item.dateLabel || item.nextBirthday || "Upcoming birthday")}</small>
-        </span>
-        <span class="dashboard-birthday-meta">
-          <strong>${escapeHtml(ageText)}</strong>
-          <small>${escapeHtml(relativeText)}</small>
-        </span>
-      </div>
-    `;
-  }
-
-  function renderBirthdayNewsCard(context) {
-    const calendar = context.birthdayCalendar || {};
-    const birthdayItems = getBirthdayCalendarItems(calendar, 12);
-    const birthdayToday = birthdayItems.find(isBirthdayToday) || null;
-    const orderedItems = birthdayToday
-      ? [birthdayToday, ...birthdayItems.filter((item) => getBirthdayItemKey(item) !== getBirthdayItemKey(birthdayToday))]
-      : birthdayItems;
-    const previewItems = orderedItems.slice(0, 3);
-    const todayCount = Math.max(
-      birthdayItems.filter(isBirthdayToday).length,
-      Math.max(0, Number(calendar.todayCount) || 0)
-    );
-    const trackedCount = Math.max(0, Number(calendar.trackedCount) || 0);
-    const nextBirthday = previewItems[0] || null;
-    const nextItems = previewItems.slice(1);
-    const headActions = birthdayItems.length > previewItems.length
-      ? `<button type="button" class="dashboard-birthday-view-all" data-dashboard-open-birthday-calendar>View all</button>`
-      : "";
-    const emptyText = trackedCount
-      ? "Add birth dates in player profiles to show upcoming birthdays."
-      : "Add players with birth dates to show upcoming birthdays.";
-
-    return `
-    <article class="dashboard-panel dashboard-birthday-card${todayCount ? " has-birthday-today" : ""}" aria-label="${todayCount ? "Player birthdays today" : "Upcoming player birthdays"}">
-      <header class="dashboard-panel-head">
-        <div>
-          <p class="dashboard-card-kicker">Birthday Calendar</p>
-          <h2>${todayCount === 1 ? "Birthday today" : todayCount > 1 ? "Birthdays today" : "Upcoming birthdays"}</h2>
-        </div>
-        ${headActions ? `<div class="dashboard-birthday-head-actions">${headActions}</div>` : ""}
-      </header>
-      ${
-        nextBirthday
-          ? `
-            ${renderBirthdaySpotlight(nextBirthday)}
-            ${nextItems.length ? `<div class="dashboard-birthday-list">${nextItems.map(renderBirthdayNewsItem).join("")}</div>` : ""}
-          `
-          : `<div class="dashboard-birthday-empty" role="note">
-              <strong>No birthdays to show</strong>
-              <span>${escapeHtml(emptyText)}</span>
-            </div>`
-      }
-    </article>
-  `;
-  }
-
   function renderBirthdayModalItem(item = {}) {
     const dateLabel = item.dateLabel || item.nextBirthday || "Upcoming";
     const ageText = getBirthdayAgeText(item, "--");
-    const relativeText = getBirthdayRelativeText(item) || "Upcoming";
+    const relativeText = item.relativeLabel ? `(${item.relativeLabel})` : "Upcoming";
     const detail = [
       item.number ? `#${item.number}` : "",
       item.primaryRole || "",
@@ -554,19 +427,12 @@ export function createDashboardHomeCardsRenderer(dependencies = {}) {
           </section>
         `
       : "";
-    const birthdayStripMarkup = `
-          <section class="dashboard-birthday-strip" aria-label="Player birthday news">
-            ${renderBirthdayNewsCard(context)}
-          </section>
-        `;
-    const upcomingLineupMarkup = renderHomeUpcomingLineupCard(context, escapeHtml);
-    const leaderboardMarkup = renderHomeLeaderboardMount({ visible: context.canViewLeaderboard });
     const workQueueMarkup = `${mainSections}${operationSectionsMarkup}`;
 
     return `
     <section class="dashboard-workspace-layout dashboard-home-ops dashboard-home-density-${escapeHtml(homeAppearance.density)} dashboard-home-theme-${escapeHtml(homeAppearance.theme)}" aria-label="Home dashboard">
       <section class="dashboard-home-grid" aria-label="Coach workspace">
-        ${renderPresentationModeCard(birthdayStripMarkup, upcomingLineupMarkup, leaderboardMarkup)}
+        ${renderPresentationModeCard(context)}
         ${
           workQueueMarkup
             ? `
@@ -587,7 +453,6 @@ export function createDashboardHomeCardsRenderer(dependencies = {}) {
     renderTopTasksRow,
     renderTodoCommand,
     renderAlertsCard,
-    renderBirthdayNewsCard,
     renderBirthdayCalendarModal,
     renderTutorialModal,
     getDashboardTopPriorityTasks,

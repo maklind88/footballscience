@@ -1,3 +1,6 @@
+import { escapeHtml as defaultEscapeHtml } from "../../core/runtime-ui-helpers.mjs";
+import { formatHomeDate, splitHomeFixture } from "./home-season-dates.mjs";
+import { homeIcon } from "./home-icons.mjs";
 import { resolveGameplanPresentationLineup } from "../gameplan/gameplan-presentation-adapter.mjs";
 
 function cleanText(value = "") {
@@ -47,6 +50,7 @@ export function selectHomeUpcomingLineup({
   players = [],
   dateLabel = "",
   relativeLabel = "",
+  fixtures = [],
   history = [],
 } = {}) {
   const match = nextMatch && typeof nextMatch === "object" ? nextMatch : null;
@@ -72,6 +76,8 @@ export function selectHomeUpcomingLineup({
     matchId: cleanText(match?.id),
     dateValue: cleanText(match?.date),
     title: matchTitle,
+    opponent: cleanText(match?.opponent),
+    kickOff: cleanText(match?.time),
     meta: matchMeta,
     formationLabel: lineup.formationLabel || "4-3-3",
     selectedCount: startingXiCount,
@@ -91,6 +97,7 @@ export function selectHomeUpcomingLineup({
       matchSquad: getSelectionRoute(lineup, match, "match-squad"),
       startingXi: getSelectionRoute(lineup, match, "starting-xi"),
     },
+    fixtures: Array.isArray(fixtures) ? fixtures : [],
     history: Array.isArray(history) ? history : [],
   };
 }
@@ -110,8 +117,9 @@ function renderSelectionButton({
   statusLabel = "",
   status = "missing",
   route = {},
+  icon = "",
   createIfMissing = false,
-  escapeHtml = String,
+  escapeHtml = defaultEscapeHtml,
 } = {}) {
   return `
     <button
@@ -123,12 +131,13 @@ function renderSelectionButton({
       data-match-selection-target="${escapeHtml(route.target || "")}"
       data-match-selection-create="${createIfMissing ? "true" : "false"}"
     >
+      ${icon ? homeIcon(icon) : ""}
       <span class="dashboard-match-selection-copy">
         <strong>${escapeHtml(label)}</strong>
-        <small>${escapeHtml(detail)}</small>
+        ${detail ? `<small>${escapeHtml(detail)}</small>` : ""}
       </span>
       <span class="dashboard-match-selection-state">${escapeHtml(statusLabel)}</span>
-      <span class="dashboard-match-selection-chevron" aria-hidden="true">&#8250;</span>
+      ${homeIcon("right")}
     </button>
   `;
 }
@@ -174,15 +183,23 @@ function renderHistoryItem(item = {}, escapeHtml = String) {
   `;
 }
 
-function renderHistoryMenu(history = [], escapeHtml = String) {
+function renderFixtures(lineup, homeDate, canAccessSchedule, escapeHtml) {
+  const history = Array.isArray(lineup.history) ? lineup.history : [];
+  const fixtures = canAccessSchedule && Array.isArray(lineup.fixtures) ? lineup.fixtures : [];
+  const upcoming = fixtures.map((event) => `
+    <button type="button" class="dashboard-match-fixture" data-home-match-day="${escapeHtml(event.date)}"
+      aria-pressed="${event.date === homeDate}">
+      <span>${escapeHtml(event.title || event.opponent || "Match")}</span>
+      <small>${escapeHtml([formatHomeDate(event.date), event.time].filter(Boolean).join(" · "))}</small>
+      ${homeIcon("right")}
+    </button>
+  `).join("");
   return `
     <details class="dashboard-match-history">
-      <summary>
-        <span>Previous matches</span>
-        <small>${history.length ? history.length : "None saved"}</small>
-        <span aria-hidden="true">&#8250;</span>
-      </summary>
+      <summary>Fixtures ${homeIcon("down")}</summary>
       <div class="dashboard-match-history-menu">
+        ${upcoming ? `<h3>Upcoming matches</h3>${upcoming}` : ""}
+        <h3>Previous matches</h3>
         ${history.length
           ? history.map((item) => renderHistoryItem(item, escapeHtml)).join("")
           : '<p role="note">Saved squads and lineups will appear here after matchday.</p>'}
@@ -191,58 +208,106 @@ function renderHistoryMenu(history = [], escapeHtml = String) {
   `;
 }
 
-export function renderHomeUpcomingLineupCard(context = {}, escapeHtml = String) {
-  const lineup = context.upcomingLineup || selectHomeUpcomingLineup();
-  const history = Array.isArray(lineup.history) ? lineup.history : [];
-  const matchMeta = cleanText(lineup.meta || lineup.dateValue);
-  const seasonHasEnded = Boolean(context.season && context.season.endsOn < context.todayValue);
+function renderTeam(name, club, escapeHtml) {
+  const isClub = [club.clubName, club.initials].some((value) => cleanText(value).toLowerCase() === name.toLowerCase());
+  const initials = name.includes(" ") ? name.split(" ").map((word) => word[0]).join("") : name;
+  const badge = escapeHtml(initials.slice(0, 3).toUpperCase());
+  const logo = isClub && club.logoUrl
+    ? `<img src="${escapeHtml(club.logoUrl)}" alt="" onerror="this.hidden=true">`
+    : "";
+  return `
+    <span class="dashboard-match-team">
+      <span class="dashboard-match-mark" aria-hidden="true">${logo}<span>${badge}</span></span>
+      <strong>${escapeHtml(name)}</strong>
+    </span>
+  `;
+}
 
+function renderFixtureBanner(lineup, club, action, escapeHtml) {
+  const { title: fixture, time: scheduledTime, label } = splitHomeFixture(cleanText(lineup.title), lineup.kickOff);
+  const kickOff = label || scheduledTime || "TBD";
+  const names = fixture.split(/\s+(?:[-–—]|vs?\.?)\s+/i);
+  const teams = names.length === 2 ? names : club.clubName && lineup.opponent ? [club.clubName, lineup.opponent] : [];
+  const date = formatHomeDate(lineup.dateValue) || label;
+  const time = `
+    <span class="dashboard-match-time">
+      <small>${escapeHtml(date)}</small>
+      <strong>${escapeHtml(kickOff)}</strong>
+      <small>Kick-off</small>
+    </span>`;
+  const banner = teams.length
+    ? `${renderTeam(teams[0], club, escapeHtml)}${time}${renderTeam(teams[1], club, escapeHtml)}`
+    : `<strong>${escapeHtml(fixture)}</strong>${time}`;
+  return action
+    ? `<button type="button" class="dashboard-match-banner" ${action}>${banner}</button>`
+    : `<div class="dashboard-match-banner">${banner}</div>`;
+}
+
+function renderMatchActions(lineup, escapeHtml) {
+  return `
+    <nav class="dashboard-match-selection-actions" aria-label="${escapeHtml(`${lineup.title} team selection`)}">
+      ${renderSelectionButton({
+        label: "Starting XI",
+        icon: "pitch",
+        detail: lineup.hasStartingXi ? lineup.formationLabel : "",
+        statusLabel: getStartingXiLabel(lineup),
+        status: lineup.startingXiStatus,
+        route: lineup.routes?.startingXi,
+        createIfMissing: true,
+        escapeHtml,
+      })}
+      ${renderSelectionButton({
+        label: "Match squad",
+        icon: "staff",
+        statusLabel: getMatchSquadLabel(lineup),
+        status: lineup.matchSquadStatus,
+        route: lineup.routes?.matchSquad,
+        createIfMissing: true,
+        escapeHtml,
+      })}
+    </nav>
+  `;
+}
+
+function renderEmptyMatch(context) {
+  const ended = Boolean(context.season && context.season.endsOn < context.todayValue);
+  return `
+    <div class="dashboard-match-gateway-empty">
+      <strong>${ended ? "This season has ended" : "No upcoming match"}</strong>
+      ${!ended && context.canAccessSchedule ? `
+        <span>Add the next fixture in Schedule to prepare its squad and Starting XI.</span>
+        <button type="button" class="dashboard-match-link" data-open-workspace="schedule">Open schedule ${homeIcon("arrow")}</button>` : ""}
+    </div>`;
+}
+
+export function renderHomeUpcomingLineupCard(context = {}, escapeHtml = defaultEscapeHtml) {
+  const lineup = context.upcomingLineup || selectHomeUpcomingLineup();
+  const matchMeta = cleanText(lineup.meta || lineup.dateValue);
+  const homeDate = context.homeDate || context.todayValue;
+  const isMatchDay = lineup.hasMatch && Boolean(homeDate) && lineup.dateValue === homeDate;
+  const target = isMatchDay ? "data-dashboard-open-schedule-date" : "data-home-match-day";
+  const action = lineup.dateValue && context.canAccessSchedule
+    ? `${target}="${escapeHtml(lineup.dateValue)}"` : "";
   return `
     <article class="dashboard-panel dashboard-upcoming-lineup-card" aria-label="Upcoming match selection">
       <header class="dashboard-match-gateway-head">
         <div>
-          <p class="dashboard-card-kicker">Next Match</p>
+          <p>${isMatchDay ? "Match day" : "Next Match"}</p>
           <h2>${escapeHtml(lineup.hasMatch ? lineup.title : "Team Selection")}${
             lineup.hasMatch && matchMeta
               ? ` <span class="dashboard-match-gateway-date">(${escapeHtml(matchMeta)})</span>`
               : ""
           }</h2>
         </div>
+        ${renderFixtures(lineup, homeDate, context.canAccessSchedule, escapeHtml)}
       </header>
-      ${lineup.hasMatch
-        ? `
-          <nav class="dashboard-match-selection-actions" aria-label="${escapeHtml(`${lineup.title} team selection`)}">
-            ${renderSelectionButton({
-              label: "Match squad",
-              detail: "Select the matchday squad",
-              statusLabel: getMatchSquadLabel(lineup),
-              status: lineup.matchSquadStatus,
-              route: lineup.routes?.matchSquad,
-              createIfMissing: true,
-              escapeHtml,
-            })}
-            ${renderSelectionButton({
-              label: "Starting XI",
-              detail: lineup.hasStartingXi ? `${lineup.formationLabel} · MD-1` : "Prepare the lineup on MD-1",
-              statusLabel: getStartingXiLabel(lineup),
-              status: lineup.startingXiStatus,
-              route: lineup.routes?.startingXi,
-              createIfMissing: true,
-              escapeHtml,
-            })}
-          </nav>
-        `
-        : `
-          <div class="dashboard-match-gateway-empty">
-            ${seasonHasEnded ? "<strong>This season has ended</strong>" : `
-            <strong>No upcoming match</strong>
-            <span>Add the next fixture in Schedule to prepare its squad and Starting XI.</span>
-            <button type="button" class="secondary dashboard-link-button" data-open-workspace="schedule">Open schedule</button>`}
-          </div>
-        `}
-      <footer class="dashboard-match-gateway-footer">
-        ${renderHistoryMenu(history, escapeHtml)}
-      </footer>
+      ${lineup.hasMatch ? `
+        ${renderFixtureBanner(lineup, context.homeClub || {}, action, escapeHtml)}
+        ${renderMatchActions(lineup, escapeHtml)}
+        ${action ? `<button type="button" class="dashboard-match-link" ${action}>
+          ${homeIcon("flag")} ${isMatchDay ? "View match day schedule" : "Go to match day"} ${homeIcon("arrow")}
+        </button>` : ""}
+      ` : renderEmptyMatch(context)}
     </article>
   `;
 }

@@ -612,6 +612,7 @@ getUi: () => ui,
 homeContextSelectors: dashboardHomeContextSelectors,
 homeCardsRenderer: dashboardHomeCardsRenderer,
 scheduleMonthRenderer: scheduleHomeMonthRenderer,
+canAccessWorkspace: (id) => canCurrentUserAccessWorkspace(getWorkspaceByIdFromPool(id)),
 canAccessSchedule: () => canCurrentUserAccessWorkspace(getWorkspaceByIdFromPool("schedule")),
 getSeasonAuthToken: getPlatformApiAccessToken,
 appearanceStorageKey: platformAppearanceStorageKey,
@@ -650,8 +651,7 @@ openPeriodizationDateForDashboard(dateValue);
 openSessionDate: (dateValue) => {
 if (dateValue) {
 dashboardHomeContextSelectors.getSessionPlannerState();
-sessionPlannerState.selectedDate = dateValue;
-writeSessionPlannerState();
+selectSessionPlannerDate(dateValue);
 }
 },
 openPresentationMode: (dateValue, meetingType = "team", options = {}) => {

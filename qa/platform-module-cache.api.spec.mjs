@@ -53,3 +53,36 @@ test("early hints are bounded, static, reusable branches of the current build on
   expect(preload).toEqual(paths.slice(0, 36));
   expect(preload.every(path => Object.hasOwn(files, path))).toBe(true);
 });
+
+test("only private code is combined, with shared imports, original files and invalidation preserved", async ({}, testInfo) => {
+  const entry = "/src/modules/admin/index.mjs";
+  const build = async (id, value, dynamic = false) => {
+    const root = testInfo.outputPath(id);
+    const folder = join(root, "src/modules/admin");
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(root, "app-runtime.js"), 'import "./src/modules/admin/index.mjs";');
+    const original = 'export { item } from "./private.mjs"; export { shared } from "./shared.mjs";';
+    await writeFile(join(folder, "index.mjs"), original);
+    await writeFile(join(folder, "private.mjs"), "export const item = " + (dynamic ? "import.meta.url" : value) + ";");
+    await writeFile(join(folder, "shared.mjs"), "export const shared = {};");
+    await writeFile(join(folder, "consumer.mjs"), 'export const open = () => import("./shared.mjs");');
+    const { files } = await buildStartupModules(root, id);
+    const alias = join(folder, "index.fs-" + files[entry] + ".mjs");
+    const bytes = await readFile(alias);
+    expect(files[entry]).toBe(createHash("sha256").update(bytes).digest("hex"));
+    expect(await readFile(join(folder, "index.mjs"), "utf8")).toBe(original);
+    expect(files["/src/modules/admin/shared.mjs"]).toBeTruthy();
+    if (dynamic) {
+      expect(bytes.toString()).toBe(original);
+      expect(files["/src/modules/admin/private.mjs"]).toBeTruthy();
+    } else {
+      expect(bytes.toString()).toContain("./shared.mjs");
+      expect(files["/src/modules/admin/private.mjs"]).toBeUndefined();
+      expect((await import(alias)).item).toBe(value);
+      expect((await import(alias)).shared).toBe((await import(join(folder, "shared.mjs"))).shared);
+    }
+    return files[entry];
+  };
+  expect(await build("first", 1)).not.toBe(await build("updated", 2));
+  await build("url-sensitive", 3, true);
+});

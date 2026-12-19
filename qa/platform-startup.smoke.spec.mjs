@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { copyFile, cp } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildStartupModules } from "../scripts/lib/build-startup-modules.mjs";
 import { installSetPiecesCentralFixture } from "./helpers/set-pieces-central-fixture.mjs";
 
 test.use({ serviceWorkers: "block" });
@@ -168,4 +171,58 @@ test("only a matching build reuses public modules, including preload and deep im
   expect((await start()).length).toBeGreaterThan(0);
   expect(documents()).toBe(5);
   expect(new URL(page.url()).searchParams.has("_plainModules")).toBe(false);
+});
+
+test("built entry points keep their public exports and the original-URL fallback", async ({ page }, info) => {
+  const buildId = "dpl_QaStartupGroups";
+  const root = info.outputPath("public");
+  const source = fileURLToPath(new URL("../", import.meta.url));
+  await cp(join(source, "src"), join(root, "src"), {
+    recursive: true,
+    filter: path => path !== join(source, "src/vendor") && !/\.(?:css|html|json)$/.test(path),
+  });
+  for (const name of ["app-runtime.js", "app.js"]) await copyFile(join(source, name), join(root, name));
+  const manifest = await buildStartupModules(root, buildId);
+  const { assets, documents } = await prepareStartup(page);
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.route("**/api/client-config*", route => route.fulfill({ json: {
+    ok: true, buildId, url: "https://qa.supabase.co", anonKey: "qa-public-key", hasServiceRoleKey: true,
+  } }));
+  await page.route("**/platform-module-map.json", route => route.fulfill({ json: manifest }));
+  const hashed = [];
+  await page.route(/\/src\/.*\.fs-[a-f0-9]{64}\.m?js$/, route => {
+    const path = new URL(route.request().url()).pathname;
+    hashed.push(path);
+    return route.fulfill({ path: join(root, path) });
+  });
+  const entries = ["admin/index", "exercise-library/index", "platform/coach-tools",
+    "session-planner/session-planner-tactical-controller", "set-pieces-room/index"]
+    .map(name => "/src/modules/" + name + ".mjs");
+  const signatures = () => page.evaluate(async paths => Promise.all(paths.map(async path => {
+    const module = await import(path);
+    return Object.keys(module).sort().map(key => [key, typeof module[key]]);
+  })), entries);
+  await page.goto(origin + "/?workspace=home");
+  await expectHome(page, buildId);
+  expect(documents()).toBe(1);
+  const grouped = await signatures();
+  for (const entry of entries) {
+    const alias = entry.replace(".mjs", ".fs-" + manifest.files[entry] + ".mjs");
+    expect(hashed.filter(path => path === alias), entry).toHaveLength(1);
+  }
+  expect(hashed.some(path => /\/(presentation-mode|leaderboard)\//.test(path))).toBe(false);
+  const members = ["admin-access-renderer", "coach-search", "exercise-library-ui-state",
+    "session-planner-tactical-transform-helpers", "board-clipboard"];
+  for (const name of members) {
+    expect([...hashed, ...assets.map(url => url.pathname)].some(path => path.includes("/" + name + ".")), name).toBe(false);
+  }
+  await page.getByRole("combobox", { name: "Search Football Science" }).fill("Schedule");
+  await expect(page.locator("#coachSearchResults")).toContainText("Schedule");
+  hashed.length = 0;
+  await page.goto(origin + "/?workspace=home&_plainModules=1");
+  await expectHome(page, buildId);
+  expect(await signatures()).toEqual(grouped);
+  expect(hashed).toEqual([]);
+  expect(errors).toEqual([]);
 });

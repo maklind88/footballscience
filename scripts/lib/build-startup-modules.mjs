@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join, posix } from "node:path";
+import { groupStartupModules, staticReferences } from "./build-startup-groups.mjs";
 
 const modulePath = /^\/src\/(?:[\w-]+\/)*[\w.-]+\.m?js$/;
 const noStore = /^\/src\/modules\/(?:leaderboard|presentation-mode)\//;
@@ -10,18 +11,21 @@ const noStore = /^\/src\/modules\/(?:leaderboard|presentation-mode)\//;
 export async function buildStartupModules(directory, buildId) {
   const pending = new Set(["/app-runtime.js"]);
   const files = {};
-  const branches = [];
+  const sources = new Map();
   for (const specifier of pending) {
     const [path] = specifier.split("?");
     if (path !== "/app-runtime.js" && !modulePath.test(path)) continue;
     const source = await readFile(join(directory, path));
-    const references = source.toString("utf8").matchAll(/\b(?:from|import)\s*["'](\.\.?\/[^"'\r\n]+\.m?js(?:\?[^"'\r\n]+)?)["']/g);
-    const children = new Set();
-    for (const [, reference] of references) {
-      children.add(reference);
+    for (const reference of staticReferences(source)) {
       pending.add(posix.resolve(posix.dirname(path), reference));
     }
     if (!modulePath.test(specifier) || noStore.test(path)) continue;
+    sources.set(path, source);
+  }
+  await groupStartupModules(directory, sources);
+  const branches = [];
+  for (const [path, source] of sources) {
+    const children = staticReferences(source);
     if (children.size >= 4) branches.push({ path, count: children.size, bytes: source.length });
     const hash = createHash("sha256").update(source).digest("hex");
     // Keep the original directory so relative imports, workers and asset URLs

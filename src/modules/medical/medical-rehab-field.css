@@ -39,39 +39,70 @@
 }
 #medicalTeamWorkspace .rehab-detail .medical-field-preview {
   --field-ratio: 65 / 105;
+  --field-width: min(100%, calc(clamp(25rem, 70dvh, 42rem) * var(--field-ratio)));
   position: relative;
-  padding: 0 var(--rehab-padding) var(--rehab-padding);
+  padding: .5rem .625rem;
   display: block;
 }
 #medicalTeamWorkspace .medical-field-preview:has(.session-visual-board-landscape) { --field-ratio: 105 / 65; }
 #medicalTeamWorkspace .medical-field-preview:has(.session-visual-board-mode-attacking-half, .session-visual-board-mode-defending-half) { --field-ratio: 65 / 52.5; }
 #medicalTeamWorkspace .medical-field-preview:has(.session-visual-board-mode-goalkeeper) { --field-ratio: 65 / 33; }
+#medicalTeamWorkspace .medical-field-actions {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  margin-left: auto;
+  display: flex;
+  gap: .25rem;
+}
+#medicalTeamWorkspace .medical-field-preview .medical-field-actions button.rehab-icon {
+  color: var(--medical-ink);
+  background: transparent;
+  border-color: transparent;
+  padding: var(--field-action-inset, 0) 0 0;
+}
+#medicalTeamWorkspace .medical-field-actions button.rehab-icon:focus-visible {
+  outline-offset: -2px;
+}
+#medicalTeamWorkspace .medical-field-actions button.rehab-icon:hover {
+  color: var(--medical-action);
+}
 #medicalTeamWorkspace .medical-field-heading {
   display: flex;
   align-items: center;
   gap: .2rem;
-  min-height: 4.5rem;
+  min-height: 3.5rem;
 }
 #medicalTeamWorkspace .medical-field-heading h3 {
   margin-right: auto;
   font-size: 1.125rem;
 }
-#medicalTeamWorkspace .medical-field-heading button.rehab-icon {
+#medicalTeamWorkspace :is(.medical-field-heading, .medical-field-actions) button.rehab-icon {
   width: 2.75rem;
   height: 2.75rem;
 }
-#medicalTeamWorkspace .medical-field-heading button.rehab-icon::before {
+#medicalTeamWorkspace :is(.medical-field-heading, .medical-field-actions) button.rehab-icon::before {
   width: 1.2rem;
   height: 1.2rem;
 }
 #medicalTeamWorkspace [data-medical-preview-field] { --rehab-icon: url("./icons/eye.svg"); }
 #medicalTeamWorkspace [data-medical-close-field-preview] { --rehab-icon: url("./icons/x.svg"); }
+/* Share only the goal runoff with the controls, never an uploaded image or the playing area. */
+#medicalTeamWorkspace .medical-field-preview:has(.session-visual-board-mode-full:not(.has-uploaded-image)) {
+  --field-action-inset: 1rem;
+  --field-runoff: calc(.08 * var(--field-width));
+}
 #medicalTeamWorkspace .medical-field-picture {
   cursor: pointer;
   margin-inline: auto;
-  width: min(100%, calc(clamp(22rem, 52dvh, 32rem) * var(--field-ratio)));
+  margin-top: calc(-1 * var(--field-runoff, 0px));
+  width: var(--field-width);
   aspect-ratio: var(--field-ratio);
 }
+#medicalTeamWorkspace .medical-field-picture .session-visual-board:not(.has-uploaded-image) {
+  background: var(--medical-surface);
+}
+body.is-dark-mode #medicalTeamWorkspace .medical-field-picture .session-pitch-goal-photo { filter: invert(1); }
 #medicalTeamWorkspace .medical-field-picture > * { pointer-events: none; }
 #medicalTeamWorkspace .medical-field-viewer {
   margin: auto;
@@ -86,7 +117,6 @@
   background: var(--medical-surface);
 }
 #medicalTeamWorkspace .medical-field-viewer::backdrop { background: rgb(0 0 0 / 55%); }
-#medicalTeamWorkspace .medical-field-viewer .medical-field-heading { min-height: 3.5rem; }
 #medicalTeamWorkspace .medical-field-preview .medical-board-editor-marker-cone b { display: none; }
 #medicalTeamWorkspace .medical-field-preview .medical-board-editor-marker-cone { padding: 0; background: transparent; }
 #medicalTeamWorkspace .medical-field-preview .medical-board-editor-marker b { max-width: 3rem; }

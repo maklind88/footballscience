@@ -227,7 +227,8 @@ test("Medical operations renderer owns operations tabs, private system, and coac
   expect(samePlayer).not.toContain("100% recommended");
   expect(samePlayer).not.toContain('data-medical-create-program="p1"');
   expect(programsMarkup).toContain("Create program");
-  expect(programsMarkup).toContain("Field Board");
+  expect(programsMarkup).not.toContain("<h3>Field Board</h3>");
+  expect(programsMarkup).toContain('aria-label="Field board for ');
   expect(programsMarkup).toContain("medical-field-preview");
   expect(programsMarkup).toContain("Mak Player");
   expect(programsMarkup).toContain("Case Player");

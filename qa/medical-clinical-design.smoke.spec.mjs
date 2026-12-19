@@ -406,6 +406,16 @@ for (const width of [1180, 820, 390, 320]) {
     const viewer = program.getByRole("dialog", { name: "Field board preview for Design Player 1" });
     const eyeRect = await eye.boundingBox();
     const pencilRect = await pencil.boundingBox();
+    const board = program.getByRole("region", { name: "Field board for Design Player 1" });
+    await expect(board.getByRole("heading", { name: "Field Board" })).toHaveCount(0);
+    const panel = await board.boundingBox();
+    const pitch = await preview.boundingBox();
+    const topGoal = await preview.locator(".session-pitch-goal-photo").evaluateAll(nodes =>
+      Math.min(...nodes.map(node => node.getBoundingClientRect().top)));
+    if (width === 1180) expect(pitch.height).toBeGreaterThan(450);
+    expect(panel.x + panel.width - pencilRect.x - pencilRect.width).toBeLessThan(18);
+    expect(eyeRect.y + eyeRect.height).toBeLessThanOrEqual(pitch.y + 1);
+    expect(eyeRect.y + eyeRect.height).toBeGreaterThan(topGoal);
     expect(eyeRect.x + eyeRect.width).toBeLessThanOrEqual(pencilRect.x);
     expect(eyeRect.y).toBeCloseTo(pencilRect.y, 0);
     await expect(pencil).toHaveText("");

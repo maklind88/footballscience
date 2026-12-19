@@ -77,14 +77,13 @@ ${element.type === "cone" ? `<i aria-hidden="true"></i>` : ""}
   function renderFieldPreview({ player, plan }) {
     const id = escapeHtml(plan.id);
     const name = escapeHtml(player.name);
-    return `<section class="medical-program-secondary-tool medical-field-preview" data-medical-board-plan-view="${id}">
-      <header class="medical-field-heading">
-        <h3>Field Board</h3>
+    return `<section class="medical-program-secondary-tool medical-field-preview" data-medical-board-plan-view="${id}" aria-label="Field board for ${name}">
+      <div class="medical-field-actions">
         <button type="button" class="rehab-icon" data-medical-preview-field
           aria-label="Preview field board for ${name}" aria-haspopup="dialog" title="Preview field board"></button>
         <button type="button" class="rehab-icon rehab-edit" data-medical-board-edit-button="${id}" data-medical-open-board-plan="${id}"
           aria-label="Edit field board for ${name}" aria-haspopup="dialog" title="Edit field board"></button>
-      </header>
+      </div>
       <div class="medical-field-picture" data-medical-open-board-plan="${id}">${renderPitch(player, plan, false)}</div>
       <dialog class="medical-field-viewer" aria-label="Field board preview for ${name}" closedby="any">
         <header class="medical-field-heading">

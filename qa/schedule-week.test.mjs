@@ -31,7 +31,7 @@ test("Empty days have no placeholder and a note-only day keeps its indicator on 
 
 test("The selected day only supplies its date and agenda slot, independent of planner access or content", () => {
   const detail = detailOf(render([]));
-  assert.match(detail, /<time datetime="2027-01-16">Saturday, 16 January 2027<\/time>/);
+  assert.match(detail, /<time datetime="2027-01-16">Saturday 16 January<\/time>/);
   assert.match(detail, /data-schedule-agenda="2027-01-16" aria-label="Team agenda" hidden><\/section>/);
   for (const events of [[training], [match, training], [{ ...match, note: "Local note" }]]) {
     const html = render(events, { getSessionSnapshot: session, renderVisual: () => assert.fail("Unexpected drawing") });

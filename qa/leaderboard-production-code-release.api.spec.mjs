@@ -69,7 +69,7 @@ test("baseline locks candidate, Files API, disabled production, and exact infra-
   expect(baseline.environments).toEqual({ plan: "leaderboard-production-code-release-plan", previewApply: "leaderboard-production-code-release-apply", reviewer: "maklind88", reviewerId: 279889782, externalOwnerAdminPredispatchAudit: { authority: "owner-admin-read-only", environmentSecrets: 0, environmentVariables: 0, runtimeVerified: false, status: "required-fresh-before-dispatch" } });
 });
 
-test("package delta permits only reviewed release, recovery, PDF, theme and Schedule changes", () => {
+test("package delta permits only reviewed release, recovery, PDF, theme, Schedule and startup changes", () => {
   const gitShow = (file) => execFileSync("git", ["-c", `safe.directory=${path.resolve(rootDir)}`, "show", `${baseline.candidate.sha}:${file}`], { cwd: rootDir, encoding: "utf8", env: { ...process.env, GIT_TEST_ASSUME_DIFFERENT_OWNER: "1" } });
   const candidate = JSON.parse(gitShow("package.json"));
   const additions = {
@@ -119,9 +119,12 @@ test("package delta permits only reviewed release, recovery, PDF, theme and Sche
     expect(without.dependencies[key]).toBe(version);
     delete without.dependencies[key];
   }
+  // Startup build ad0ec4593 adds the pinned Rollup build tool and its ESTree types.
+  expect(without.devDependencies["@rollup/wasm-node"]).toBe("4.62.0");
+  delete without.devDependencies["@rollup/wasm-node"];
   expect(without).toEqual(candidateWithout);
   expect(createHash("sha256").update(read("package-lock.json")).digest("hex"))
-    .toBe("5b69186b2b2efc79fbdc0bafeb6951968633583df29026e3d14a3d902838c40b");
+    .toBe("13064524183c91bac28b9cbf009c81beecf428cd30ca0403006781041ed4e7bc");
 });
 
 test("workflow is pinned, dispatch-only, PLAN then separately approved PREVIEW-APPLY", () => {

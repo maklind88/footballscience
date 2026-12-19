@@ -399,9 +399,6 @@ export function createPlatformRuntimeServices(deps = {}) {
         if (!deps.getPlayerProfilesState()) {
           setPlayerProfilesState(readPlayerProfilesState());
         }
-        if (!deps.getSessionPlannerExerciseLibrary?.()) {
-          setSessionPlannerExerciseLibrary(readSessionPlannerExerciseLibrary());
-        }
       },
       transferRoom: () => {
         workspaceDataRuntimeService.syncTransferRoomLinkedState();

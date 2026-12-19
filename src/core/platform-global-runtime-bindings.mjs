@@ -35,6 +35,51 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
   });
   const setTimeoutRef = typeof win.setTimeout === "function" ? win.setTimeout.bind(win) : setTimeout;
 
+  let firstReady = true;
+  let pendingReload = null;
+  const isIdp = () => getHubState()?.activeWorkspaceId === "idp" && !documentRef.hidden;
+  function idpReloadScope() {
+    const user = getCurrentPlatformUser();
+    const scope = getCentralStateBridge()?.getReadScope?.();
+    if (!scope || !user?.id || user.status === "paused" || user.playerOnly || user.staffIdentityUnknown) return "";
+    // Read scope covers the account, organization, club, team and role.
+    return JSON.stringify([scope, user.id, win.platformAuthStore?.canPreviewWorkspaces?.(user)]);
+  }
+
+  function requestReadyReload() {
+    const initial = firstReady;
+    firstReady = false;
+    const reload = () => deps.requestCentralizedAppStateReload?.();
+    if (pendingReload && isIdp() && pendingReload.scope === idpReloadScope()) return;
+    pendingReload?.cancel();
+    // Only the first local rebuild competes with the initial dashboard request.
+    // Until IDP has started that request, keep Squad available for its fallback.
+    if (!initial || !isIdp() || !win.requestAnimationFrame ||
+        !ui.idpWorkspace?.querySelector?.(".idp-shell.is-overview-mode")) return reload();
+
+    const readScope = idpReloadScope();
+    if (!readScope) return reload();
+    let frame;
+    const cancel = () => {
+      win.cancelAnimationFrame(frame);
+      win.clearTimeout(timer);
+      pendingReload = null;
+    };
+    const finish = () => {
+      cancel();
+      if (idpReloadScope() === readScope) reload();
+    };
+    const waitForDashboard = () => {
+      if (!isIdp()) return finish();
+      // Leave a paint between completion of the list and rebuilding other workspaces.
+      frame = win.requestAnimationFrame(ui.idpWorkspace.querySelector(".idp-notice.is-loading")
+        ? waitForDashboard : finish);
+    };
+    const timer = setTimeoutRef(finish, 1000);
+    frame = win.requestAnimationFrame(waitForDashboard);
+    pendingReload = { cancel, scope: readScope };
+  }
+
   deps.workspaceModuleRuntimeController?.bindWorkspaceModuleEvents?.();
 
   documentRef.addEventListener("keydown", (event) => {
@@ -87,7 +132,12 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
     } else {
       deps.stopDashboardPresenceRuntime?.();
     }
-    if (getCurrentPlatformUser() && getCentralStateBridge()?.isHydrated?.()) {
+    const hydrated = getCurrentPlatformUser() && getCentralStateBridge()?.isHydrated?.();
+    // Profile refreshes can notify more than once after the same central read.
+    // Account chrome was updated above. Coalesce only the identical pending rebuild.
+    if (pendingReload && hydrated && isIdp() && pendingReload.scope === idpReloadScope()) return;
+    pendingReload?.cancel();
+    if (hydrated) {
       deps.reloadCentralizedAppStateFromStorage?.();
       return;
     }
@@ -102,6 +152,7 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
   });
 
   win.addEventListener("footballscience:central-state-partial", (event) => {
+    pendingReload?.cancel();
     // Refresh verified reads; only Sessions' scoped journal can resume from its own read proof.
     deps.requestCentralizedAppStateReload?.();
     deps.refreshDataSafetyStatus?.();
@@ -120,7 +171,7 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
     deps.flushCentralStateWrites?.();
     deps.startDashboardPresenceRuntime?.();
     callAsync(deps.refreshDashboardPresence || asyncNoop, { forceRender: true });
-    deps.requestCentralizedAppStateReload?.();
+    requestReadyReload();
     deps.refreshDataSafetyStatus?.();
   });
 
@@ -304,7 +355,7 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
   if (getCurrentPlatformUser() && getCentralStateBridge()?.isHydrated?.()) {
     deps.retryCentral?.();
     callAsync(deps.flushCentralStateWrites || asyncNoop);
-    deps.requestCentralizedAppStateReload?.();
+    requestReadyReload();
     deps.refreshDataSafetyStatus?.();
   }
   deps.startDashboardPresenceRuntime?.();

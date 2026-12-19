@@ -63,8 +63,6 @@ function normalizeContext(context = {}) {
     getAuthToken: typeof context.getAuthToken === "function" ? context.getAuthToken : () => "",
     getPlayerProfilesState:
       typeof context.getPlayerProfilesState === "function" ? context.getPlayerProfilesState : () => ({}),
-    getExerciseLibrary:
-      typeof context.getExerciseLibrary === "function" ? context.getExerciseLibrary : () => [],
     canEdit: typeof context.canEdit === "function" ? context.canEdit : () => Boolean(context.canEdit),
   };
 }
@@ -268,7 +266,6 @@ function paint(activeRuntime = runtime) {
     playerFeedback: getIdpPlayerFeedback(activeRuntime, canEdit),
     squadFacts: getSquadFacts(renderState, activeRuntime.context),
     conversation: getConversation(activeRuntime, canEdit),
-    exerciseLibraryTemplates: activeRuntime.context.getExerciseLibrary?.() || [],
   });
   const uiSignature = JSON.stringify(renderState.ui);
   const previous = activeRuntime.lastPaint;

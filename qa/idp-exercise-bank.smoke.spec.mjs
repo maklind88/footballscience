@@ -30,7 +30,9 @@ for (const width of [1450, 390]) {
       const root = document.getElementById("idpWorkspace");
       root.addEventListener("click", module.handleClick);
       root.addEventListener("input", module.handleInput);
-      module.render({ ui: { idpWorkspace: root }, win: window, canEdit: () => true });
+      module.render({ ui: { idpWorkspace: root }, win: window, canEdit: () => true,
+        getExerciseLibrary() { throw new Error("The IDP board uses the player's interventions"); },
+      });
     });
     await page.locator('[data-idp-player="p1"]').click();
     await page.locator('.idp-profile-menu [data-idp-profile-view="player-board"]').click();

@@ -204,6 +204,100 @@ test("platform global runtime bindings reconcile state when central hydration fi
   expect(calls.indexOf("request-reload")).toBeGreaterThan(calls.indexOf("initialize-workspace"));
 });
 
+function idpStartup({ hydrated = false, overview = true } = {}) {
+  const calls = [];
+  const frames = new Map(), timers = new Map();
+  const state = { activeWorkspaceId: "idp", scope: "coach:team", loading: true, user: { id: "coach" }, preview: false };
+  let id = 0;
+  const win = createEventHub({
+    platformAuthStore: { canPreviewWorkspaces: () => state.preview },
+    requestAnimationFrame: fn => frames.set(++id, fn) && id,
+    cancelAnimationFrame: key => frames.delete(key),
+    setTimeout: (fn, ms) => timers.set(++id, { fn, ms }) && id,
+    clearTimeout: key => timers.delete(key),
+  });
+  bindPlatformGlobalRuntimeEvents({
+    win, documentRef: createEventHub({ querySelectorAll: () => [] }),
+    getHubState: () => state, getCurrentPlatformUser: () => state.user,
+    getCentralStateBridge: () => ({ getReadScope: () => state.scope, isHydrated: () => hydrated }),
+    ui: { idpWorkspace: { querySelector: selector => ({
+      ".idp-shell.is-overview-mode": overview, ".idp-notice.is-loading": state.loading,
+    })[selector] } },
+    retryCentral: () => calls.push("retry"),
+    flushCentralStateWrites: () => calls.push("flush"),
+    requestCentralizedAppStateReload: () => calls.push("rebuild"),
+    reloadCentralizedAppStateFromStorage: () => calls.push("direct"),
+    syncAccountMenu: () => calls.push("account"),
+  });
+  const frame = () => {
+    const queued = [...frames.values()];
+    frames.clear();
+    queued.forEach(fn => fn());
+  };
+  const ready = () => win.dispatch("footballscience:central-state-ready");
+  return { win, state, calls, timers, frames, frame, ready };
+}
+
+test("IDP lets the list paint before the first rebuild and never delays writes or later refreshes", () => {
+  for (const hydrated of [false, true]) {
+    const h = idpStartup({ hydrated });
+    if (!hydrated) h.ready();
+    expect(h.calls).toEqual(["retry", "flush"]);
+    h.ready();
+    h.frame();
+    h.state.loading = false;
+    h.frame();
+    expect(h.calls).toEqual(["retry", "flush", "retry", "flush"]);
+    h.frame();
+    expect(h.calls.filter(x => x === "rebuild")).toHaveLength(1);
+    expect(h.timers.size + h.frames.size).toBe(0);
+    h.ready();
+    expect(h.calls.slice(-3)).toEqual(["retry", "flush", "rebuild"]);
+  }
+});
+
+test("only repeated profile notifications for the same authorization share a pending IDP rebuild", () => {
+  for (const change of ["same", "account", "team", "paused", "player", "preview", "logout"]) {
+    const h = idpStartup({ hydrated: true });
+    h.win.dispatch("platform:user-change");
+    expect(h.calls).toEqual(["retry", "flush", "account"]);
+    if (change === "account") h.state.user.id = "other";
+    if (change === "team") h.state.scope = "coach:other-team";
+    if (change === "paused") h.state.user.status = "paused";
+    if (change === "player") h.state.user.playerOnly = true;
+    if (change === "preview") h.state.preview = true;
+    if (change === "logout") h.state.user = null;
+    h.win.dispatch("platform:user-change");
+    expect(h.calls.filter(x => x === "account")).toHaveLength(2);
+    expect(h.calls.filter(x => x === "direct"), change).toHaveLength(["same", "logout"].includes(change) ? 0 : 1);
+    h.state.loading = false;
+    h.frame();
+    h.frame();
+    expect(h.calls.filter(x => x === "rebuild"), change).toHaveLength(change === "same" ? 1 : 0);
+    expect(h.frames.size + h.timers.size).toBe(0);
+  }
+});
+
+test("startup cannot strand a rebuild or apply a previous account's delayed callback", () => {
+  for (const reason of ["timeout", "switch", "partial", "user", "scope", "import"]) {
+    const h = idpStartup({ overview: reason !== "import" });
+    h.ready();
+    if (reason === "timeout") {
+      const [timer] = h.timers.values();
+      expect(timer.ms).toBe(1000);
+      timer.fn();
+    }
+    if (reason === "switch") h.state.activeWorkspaceId = "session-planner";
+    if (reason === "partial") h.win.dispatch("footballscience:central-state-partial");
+    if (reason === "user") h.win.dispatch("platform:user-change");
+    if (reason === "scope") { h.state.scope = "coach:other-team"; h.state.loading = false; }
+    h.frame();
+    h.frame();
+    expect(h.calls.filter(x => x === "rebuild"), reason).toHaveLength(["scope", "user"].includes(reason) ? 0 : 1);
+    expect(h.frames.size + h.timers.size, reason).toBe(0);
+  }
+});
+
 test("reconnect reads first and partial events only resume verified Sessions", () => {
   const win = createEventHub({ setTimeout: () => 1, setInterval: () => 1 });
   const documentRef = createEventHub({ querySelectorAll: () => [] });

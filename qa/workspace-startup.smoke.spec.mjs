@@ -29,6 +29,49 @@ for (const workspace of ["home", "idp"]) {
   });
 }
 
+test("a central response during the first IDP request lets the player list paint before rebuilding", async ({ page }) => {
+  await installSetPiecesCentralFixture(page);
+  const central = Promise.withResolvers();
+  const dashboard = Promise.withResolvers();
+  await page.addInitScript(() => {
+    const order = window.__qaIdpOrder = [];
+    let reloading;
+    Object.defineProperty(window, "__footballScienceCentralReloading", {
+      get: () => reloading,
+      set(value) { reloading = value; if (value) order.push("rebuild"); },
+    });
+    window.addEventListener("footballscience:central-state-ready", () => order.push("ready"));
+    function observeList() {
+      if (document.querySelector('#idpWorkspace [data-idp-player="ordered"]')?.getClientRects().length) {
+        order.push("list");
+      } else requestAnimationFrame(observeList);
+    }
+    requestAnimationFrame(observeList);
+  });
+  await page.route("**/api/app-state**", async route => {
+    if (route.request().method() === "GET") await central.promise;
+    await route.fallback();
+  });
+  await page.route("**/api/idp?*", async route => {
+    await dashboard.promise;
+    await route.fulfill({ json: {
+      players: [{ profile: { playerId: "ordered", playerName: "QA Player" } }], sync: { revision: 1 },
+    } });
+  });
+  try {
+    await page.goto("/?workspace=idp", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("#idpWorkspace .idp-notice.is-loading")).toBeVisible();
+    central.resolve();
+    await page.waitForFunction(() => window.__qaIdpOrder.includes("ready"));
+    dashboard.resolve();
+    await page.waitForFunction(() => window.__qaIdpOrder.includes("rebuild") && window.__qaIdpOrder.includes("list"));
+    expect(await page.evaluate(() => window.__qaIdpOrder)).toEqual(["ready", "list", "rebuild"]);
+  } finally {
+    central.resolve();
+    dashboard.resolve();
+  }
+});
+
 test("IDP program files can arrive during startup without running the workspace early", async ({ page, baseURL }) => {
   await installSetPiecesCentralFixture(page);
   const paths = [];

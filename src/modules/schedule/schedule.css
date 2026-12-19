@@ -655,11 +655,13 @@ body .platform-schedule-view.is-active {
   border-color: var(--fs-border) !important;
 }
 
-.platform-schedule-view .schedule-workspace.is-planner-view .schedule-hero-card .schedule-toolbar {
+#hubShell .schedule-hero-card .schedule-actions .schedule-toolbar {
   display: grid;
-  grid-template-columns: 2.75rem 3.5rem 2.75rem 2.75rem;
+  grid-template-columns: minmax(0, 1fr) 2.75rem;
+  flex: none;
+  min-width: 0;
   align-items: center;
-  gap: .4rem;
+  gap: var(--schedule-control-gap);
   max-inline-size: 100%;
   border: 0;
   background: transparent !important;
@@ -673,15 +675,37 @@ body .platform-schedule-view.is-active {
   min-height: 2.75rem;
   padding: .25rem;
   border: 1px solid var(--fs-border);
-  border-radius: 6px;
+  border-radius: 8px;
   box-shadow: none;
   font-size: .88rem;
   font-weight: 650;
   transform: none;
 }
 
-.platform-schedule-view .schedule-workspace.is-planner-view .schedule-hero-card .schedule-nav-button {
-  font-size: 1.1rem;
+.schedule-stepper {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(3.75rem, 1fr) 2.75rem;
+  width: 10rem;
+}
+
+#scheduleWorkspace .schedule-stepper .schedule-nav-button {
+  display: grid;
+  place-items: center;
+  border-radius: 8px 0 0 8px;
+}
+
+#scheduleWorkspace .schedule-stepper .schedule-nav-button:last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+#scheduleWorkspace .schedule-stepper .schedule-today-button {
+  border-inline-width: 0;
+  border-radius: 0;
+}
+
+.schedule-stepper button:focus-visible {
+  position: relative;
+  z-index: 1;
 }
 
 .schedule-date-jump { position: relative; }
@@ -791,11 +815,22 @@ body.is-dark-mode .schedule-date-jump-navigation :is(input, select) { color-sche
   outline-offset: -2px;
 }
 
-@media (max-width: 540px) {
-  .platform-schedule-view .schedule-workspace.is-planner-view .schedule-hero-card .schedule-toolbar {
-    grid-template-columns: 2.75rem minmax(3.5rem, 1fr) 2.75rem 2.75rem;
-    width: 100%;
+@media (max-width: 1023px) {
+  #hubShell .schedule-hero-card > .schedule-actions {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: var(--schedule-control-gap);
   }
+}
+
+@media (max-width: 440px) {
+  #hubShell .schedule-hero-card > .schedule-actions { --schedule-control-gap: .5rem; }
+  #hubShell .schedule-hero-card .schedule-actions .schedule-toolbar { flex: 1 1 0; }
+  .schedule-stepper { width: 100%; }
+}
+
+@media (max-width: 370px) {
+  #hubShell .schedule-hero-card > .schedule-actions { --schedule-control-gap: .25rem; }
 }
 
 .platform-schedule-view .schedule-planner-month {

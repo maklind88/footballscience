@@ -7,7 +7,8 @@ const weekDaySelector = date => `#scheduleWeek [data-schedule-week-date="${date}
 const monthDaySelector = date => `.schedule-planner-day[data-schedule-date="${date}"]`;
 const weekDay = (page, date) => page.locator(weekDaySelector(date));
 const monthDay = (page, date) => page.locator(monthDaySelector(date));
-const showWeek = (page) => page.locator('[data-schedule-mode="week"]').click();
+const viewPicker = page => page.getByRole("combobox", { name: "Schedule view" });
+const showWeek = page => viewPicker(page).selectOption("week");
 const savedPlans = (page) => page.evaluate(() => {
   const { events, dayNotes, viewMode } = JSON.parse(localStorage.getItem("football-schedule-v1"));
   return { events, dayNotes, viewMode, planner: localStorage.getItem("football-session-planner-v3") };
@@ -75,7 +76,16 @@ for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
     await boot(page, width, theme);
     const week = page.locator("#scheduleWeek");
     const before = await savedPlans(page);
+    const controls = page.locator("#scheduleWorkspace .schedule-actions").locator("select[data-schedule-view], .schedule-stepper button, .schedule-date-jump-button");
+    const positions = () => controls.evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON()));
+    await expect(viewPicker(page)).toHaveValue("month");
+    const monthPositions = await positions();
+    expect(monthPositions).toHaveLength(5);
+    expect(new Set(monthPositions.map(box => box.y)).size).toBe(1);
+    expect(monthPositions.every(box => box.height >= 40 && box.x >= 0 && box.right <= width)).toBe(true);
     await showWeek(page);
+    await expect(viewPicker(page)).toHaveValue("week");
+    expect(await positions()).toEqual(monthPositions);
     await expect(page.locator("#schedulePlannerGrid")).toBeHidden();
     await expect(week.locator("[data-schedule-week-date]")).toHaveCount(7);
     await expect(week.locator(".schedule-week-agenda h2")).toHaveText("11\u201317 January");
@@ -144,6 +154,7 @@ for (const [width, theme] of [[1418, "light"], [320, "dark"]]) {
     await expect(tip).toBeHidden();
     await note.click();
     const dialog = week.getByRole("dialog", { name: "Day note" });
+    await expect(viewPicker(page)).toBeDisabled();
     const field = dialog.getByRole("textbox");
     await expect(field).toBeFocused();
     await expect(field).toHaveValue("Meet at the west entrance");
@@ -153,9 +164,10 @@ for (const [width, theme] of [[1418, "light"], [320, "dark"]]) {
     await field.fill("Discard this draft");
     await field.press("Escape");
     await expect(dialog).toBeHidden();
+    await expect(viewPicker(page)).toBeEnabled();
     await expect(note).toBeFocused();
     await expect(weekDay(page, training)).toHaveAttribute("aria-pressed", "true");
-    await page.locator('[data-schedule-mode="month"]').click();
+    await viewPicker(page).selectOption("month");
     await expect(tip).toHaveCount(0);
     expect(await savedPlans(page)).toEqual(before);
   });
@@ -188,7 +200,7 @@ test("Week right-click adds a shared note to an empty day without changing the s
   await day.click({ button: "right" });
   await expect(field).toHaveValue(text);
   await field.press("Escape");
-  await page.locator('[data-schedule-mode="month"]').click();
+  await viewPicker(page).selectOption("month");
   await monthDay(page, date).locator("[data-open-schedule-day-note]").click();
   await expect(field).toHaveValue(text);
 });
@@ -230,7 +242,7 @@ test("Week edits the same day note as Month without changing the selected day, a
   await note.hover();
   await expect(page.getByRole("tooltip")).toHaveText(updated);
   expect(await savedPlans(page)).toEqual({ ...before, dayNotes: { ...before.dayNotes, [date]: updated } });
-  await page.locator('[data-schedule-mode="month"]').click();
+  await viewPicker(page).selectOption("month");
   await monthDay(page, date).locator("[data-open-schedule-day-note]").click();
   await expect(field).toHaveValue(updated);
   await field.fill("Back at the west entrance");
@@ -322,7 +334,7 @@ test("Reordering in Month updates Week without repeating the activities in the d
     await expect(detail.locator(".schedule-week-blocks, [data-schedule-open-session-date]")).toHaveCount(0);
     expect(await savedPlans(page)).toEqual(before);
     if (order[0] === "Training") {
-      await page.locator('[data-schedule-mode="month"]').click();
+      await viewPicker(page).selectOption("month");
       await month.getByRole("button", { name: "Lift", exact: true }).press("Alt+ArrowLeft");
     }
   }
@@ -365,7 +377,7 @@ test("Week keeps month edits isolated, handles New Year, Today and date jump, an
   await page.locator("#scheduleTodayButton").click();
   await expect(weekDay(page, "2027-01-11")).toHaveAttribute("aria-pressed", "true");
   await weekDay(page, "2027-01-16").click();
-  await page.locator('[data-schedule-mode="month"]').click();
+  await viewPicker(page).selectOption("month");
   await expect(page.locator("#scheduleWeek")).toBeHidden();
   await expect(monthDay(page, "2027-01-16")).toHaveClass(/is-selected/);
   await expect(monthDay(page, "2027-01-16")).toContainText("Orlando");
@@ -418,7 +430,7 @@ for (const [width, theme] of [[1418, "light"], [320, "dark"]]) {
     await expect.poll(() => calls.at(-1)[1]).toBe("?date=2027-01-16");
     await expect(agenda).toBeHidden();
     await expect(detail).toHaveText("Saturday 16 January");
-    await page.locator('[data-schedule-mode="month"]').click();
+    await viewPicker(page).selectOption("month");
     const count = calls.length;
     await page.clock.fastForward(301000);
     expect(calls).toHaveLength(count);

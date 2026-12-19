@@ -1,45 +1,110 @@
-.schedule-workspace .schedule-actions,
-.schedule-workspace .schedule-modes {
+.schedule-workspace .schedule-actions {
+  --schedule-control-gap: .625rem;
   display: flex;
   align-items: center;
-  gap: .8rem;
+  gap: var(--schedule-control-gap);
 }
 
 .schedule-workspace .schedule-modes {
+  position: relative;
   flex: none;
-  gap: .15rem;
-  padding: .18rem;
-  background: color-mix(in srgb, var(--fs-text) 6%, var(--fs-panel-bg-strong));
-  border: 1px solid var(--fs-border);
-  border-radius: 8px;
+  width: 6.5rem;
 }
 
-.schedule-workspace .schedule-modes button {
-  padding: .4rem .8rem;
-  min-height: 2.25rem;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
+.schedule-modes > svg {
+  position: absolute;
+  inset-inline-end: .75rem;
+  top: 50%;
+  translate: 0 -50%;
   color: var(--fs-text-muted);
-  font-size: .84rem;
-  font-weight: 650;
+  pointer-events: none;
+}
+
+.schedule-workspace .schedule-modes select {
+  appearance: none;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 2.75rem;
+  padding: 0 2rem 0 .875rem;
+  border: 1px solid var(--fs-border) !important;
+  border-radius: 8px;
+  background: var(--fs-button-bg) !important;
+  color: var(--fs-text-strong) !important;
   box-shadow: none;
-  transform: none;
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  cursor: pointer;
 }
 
-.schedule-workspace .schedule-modes button[aria-pressed="true"] {
-  background: var(--fs-panel-bg-strong);
-  border-color: var(--fs-border);
-  color: var(--fs-text-strong);
-}
-
-.schedule-workspace .schedule-modes button:disabled {
+.schedule-modes select:disabled {
   opacity: .55;
+  cursor: default;
 }
 
-.schedule-workspace .schedule-modes button:enabled:hover {
-  color: var(--fs-text-strong);
-  border-color: var(--fs-border-strong);
+.schedule-workspace .schedule-modes select:enabled:hover {
+  border-color: var(--fs-border-strong) !important;
+  background: var(--fs-button-bg-hover) !important;
+}
+
+.schedule-workspace .schedule-modes select:focus-visible {
+  outline: 2px solid var(--fs-control-action);
+  outline-offset: 2px;
+}
+
+/* Keep the native mobile picker where customizable selects are unavailable. */
+@supports (appearance: base-select) {
+  .schedule-workspace .schedule-modes select,
+  .schedule-modes select::picker(select) {
+    appearance: base-select;
+  }
+
+  .schedule-workspace .schedule-modes select {
+    display: flex;
+    align-items: center;
+  }
+
+  .schedule-modes select::picker-icon { display: none; }
+  .schedule-modes select:open + svg { rotate: 180deg; }
+
+  .schedule-modes select::picker(select) {
+    min-width: 8.75rem;
+    padding: .25rem;
+    margin-block: .375rem;
+    border: 1px solid var(--fs-border);
+    border-radius: 8px;
+    background: var(--fs-panel-bg-strong);
+    color: var(--fs-text-strong);
+    box-shadow: var(--fs-shadow);
+  }
+
+  .schedule-modes option {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 2.5rem;
+    padding-inline: .625rem;
+    font-weight: 550;
+    border-radius: 5px;
+  }
+
+  .schedule-modes option::checkmark {
+    order: 1;
+    color: var(--fs-control-action);
+  }
+
+  .schedule-modes option:checked {
+    background: var(--fs-button-selected-bg);
+    color: var(--fs-text-strong);
+    font-weight: 650;
+  }
+
+  .schedule-modes option:is(:hover, :focus-visible) {
+    background: var(--fs-button-bg-hover);
+  }
 }
 
 .schedule-workspace :is(.schedule-layout, .schedule-week)[hidden] {
@@ -313,9 +378,7 @@
     align-items: center;
     gap: .6rem .3rem;
   }
-  .schedule-workspace .schedule-actions { display: contents; }
-  .schedule-workspace .schedule-toolbar { grid-column: 1 / -1; }
-  .schedule-workspace .schedule-modes button { padding-inline: .44rem; }
+  .schedule-workspace .schedule-actions { grid-column: 1 / -1; }
   .schedule-workspace .schedule-week { padding-bottom: 3.5rem; }
   .schedule-week .schedule-week-row { grid-template-columns: 2.15rem minmax(0, 1fr) auto; }
 }
@@ -333,8 +396,7 @@
     font-size: .75rem;
     line-height: 1.15;
   }
-  .schedule-workspace .schedule-modes button {
-    padding-inline: .28rem;
-    font-size: .77rem;
-  }
+  .schedule-workspace .schedule-modes { width: 5.5rem; }
+  .schedule-workspace .schedule-modes select { padding-inline: .625rem 1.5rem; }
+  .schedule-modes > svg { inset-inline-end: .45rem; }
 }

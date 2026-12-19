@@ -516,14 +516,26 @@
                   </div>
                 </div>
                 <div class="workspace-top-card__actions schedule-actions">
-                  <div class="schedule-modes" role="group" aria-label="Schedule view">
-                    <button type="button" data-schedule-mode="week" aria-pressed="false" aria-controls="scheduleWeek">Week</button>
-                    <button type="button" data-schedule-mode="month" aria-pressed="true" aria-controls="schedulePlannerGrid">Month</button>
+                  <!-- Lucide 0.468.0 (ISC), Copyright (c) Cole Bemis 2013-2022 and Lucide Contributors 2022.
+                    Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee
+                    is hereby granted, provided that the above copyright notice and this permission notice appear in all copies. -->
+                  <div class="schedule-modes">
+                    <select aria-label="Schedule view" aria-controls="scheduleWeek schedulePlannerGrid" data-schedule-view>
+                      <option value="week">Week</option>
+                      <option value="month" selected>Month</option>
+                    </select>
+                    <svg aria-hidden="true" class="lucide lucide-chevron-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m6 9 6 6 6-6" /> </svg>
                   </div>
                   <div class="schedule-toolbar" role="group" aria-label="Calendar navigation">
-                  <button id="schedulePrevMonthButton" type="button" class="schedule-nav-button" aria-label="Previous month">←</button>
-                  <button id="scheduleTodayButton" type="button" class="schedule-today-button">Today</button>
-                  <button id="scheduleNextMonthButton" type="button" class="schedule-nav-button" aria-label="Next month">→</button>
+                  <div class="schedule-stepper">
+                    <button id="schedulePrevMonthButton" type="button" class="schedule-nav-button" aria-label="Previous month">
+                      <svg aria-hidden="true" class="lucide lucide-arrow-left" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m12 19-7-7 7-7" /> <path d="M19 12H5" /> </svg>
+                    </button>
+                    <button id="scheduleTodayButton" type="button" class="schedule-today-button">Today</button>
+                    <button id="scheduleNextMonthButton" type="button" class="schedule-nav-button" aria-label="Next month">
+                      <svg aria-hidden="true" class="lucide lucide-arrow-right" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /> </svg>
+                    </button>
+                  </div>
                   <div class="schedule-date-jump" data-schedule-date-jump>
                     <button type="button" class="schedule-date-jump-button" aria-label="Go to date" title="Go to date" aria-haspopup="dialog" aria-expanded="false" aria-controls="scheduleDateJump">
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

@@ -101,7 +101,7 @@ export function createScheduleWorkspaceController(options = {}) {
   const doc = options.document || globalThis.document || null;
   ui.schedulePlannerGrid = ui.schedulePlannerGrid || doc?.getElementById?.("schedulePlannerGrid") || null;
   ui.scheduleWeek = ui.scheduleWorkspace?.querySelector?.("#scheduleWeek");
-  ui.scheduleModes = ui.scheduleWorkspace?.querySelectorAll?.("[data-schedule-mode]") || [];
+  ui.scheduleView = ui.scheduleWorkspace?.querySelector?.("[data-schedule-view]");
   // View choice is local to the workspace. Synced planning data always uses planner mode.
   let weekOpen = false;
   const renderer = options.renderer || createScheduleWorkspaceRenderer(options.rendererOptions);
@@ -2200,9 +2200,7 @@ export function createScheduleWorkspaceController(options = {}) {
     }
     isBound = true;
 
-    for (const button of ui.scheduleModes) {
-      button.addEventListener("click", () => toggleWeek(button.dataset.scheduleMode === "week"));
-    }
+    ui.scheduleView?.addEventListener("change", () => toggleWeek(ui.scheduleView.value === "week"));
     ui.scheduleWeek?.addEventListener("click", handleWeekClick);
     ui.scheduleWeek?.addEventListener("contextmenu", handleWeekNoteRequest);
     ui.scheduleWeek?.addEventListener("submit", handleNoteSubmit);

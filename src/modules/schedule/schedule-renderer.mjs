@@ -618,9 +618,9 @@ ${escapeHtml(eventType.label)}
       const layout = ui.schedulePlannerGrid.closest(".schedule-layout");
       layout.hidden = week;
       ui.scheduleWeek.hidden = !week;
-      for (const button of ui.scheduleModes) {
-        button.setAttribute("aria-pressed", String(button.dataset.scheduleMode === (week ? "week" : "month")));
-        button.disabled = Boolean(context.plannerNoteDate || context.plannerEditingDate ||
+      if (ui.scheduleView) {
+        ui.scheduleView.value = week ? "week" : "month";
+        ui.scheduleView.disabled = Boolean(context.plannerNoteDate || context.plannerEditingDate ||
           context.plannerEditingEventId || context.plannerMenu?.other);
       }
       ui.schedulePrevMonthButton?.setAttribute("aria-label", week ? "Previous week" : "Previous month");

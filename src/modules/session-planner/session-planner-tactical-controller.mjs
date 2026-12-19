@@ -411,6 +411,7 @@ export function createSessionPlannerTacticalController(deps = {}) {
   refreshSessionPlannerTacticalboardCanvas({ persist: true });
   }
   function removeSelectedSessionPlannerTacticalElement() {
+  if (!canEditSessionPlanner()) return;
   const selectedIds = getSessionPlannerTacticalSelectedElementIds();
   if (!selectedIds.length) {
   return;

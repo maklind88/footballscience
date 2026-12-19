@@ -4,7 +4,10 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   createSessionPlannerLeaderboardAwardAction,
+  createSessionPlannerTacticalController,
+  createSessionPlannerTacticalHelpers,
   createSessionPlannerWorkspaceController,
+  sessionPlannerRuntimeDelegateMethodNames,
 } from "../src/modules/session-planner/index.mjs";
 import { createSessionPlannerMedicalAvailabilitySelectors } from "../src/modules/session-planner/session-planner-medical-availability-selectors.mjs";
 
@@ -179,6 +182,40 @@ test("Session Planner workspace controller owns workspace UI flow without owning
   expect(appRuntimeComposer).toContain("runtimeStateService: sources.getSessionPlannerRuntimeStateService()");
   expect(accessors).toContain("function writeSessionPlannerState(...args)");
   expect(app).not.toContain("const previousDateControls = ui.sessionPlannerWorkspace.querySelector");
+});
+
+test("Session Planner exposes exactly the documented workspace methods including tactical controls", () => {
+  const { controller } = createWorkspaceNavigationHarness({ deps: { createSessionPlannerTacticalController } });
+  expect(Object.keys(controller).sort()).toEqual([...sessionPlannerRuntimeDelegateMethodNames].sort());
+  expect(Object.values(controller).every((method) => typeof method === "function")).toBe(true);
+});
+
+test("Deleting selected tactical drawings rechecks edit access before changing the draft", () => {
+  const tactical = createSessionPlannerTacticalHelpers();
+  let editable = true;
+  const { calls, controller } = createWorkspaceNavigationHarness({ deps: {
+    canEditSessionPlanner: () => editable,
+    createSessionPlannerTacticalController,
+    cloneSessionPlannerTacticalElement: tactical.cloneTacticalElement,
+    cloneSessionPlannerTacticalFrame: tactical.cloneTacticalFrame,
+    normalizeSessionPlannerTacticalFrames: tactical.normalizeTacticalFrames,
+  } });
+  const block = controller.getSessionPlannerSelectedBlock();
+  block.tacticalElements = [{ id: "ball", type: "ball", x: 20, y: 40 }];
+  controller.setSessionPlannerTacticalboardOpen(true);
+  controller.setSessionPlannerTacticalSelectedElements(["ball"]);
+
+  editable = false;
+  controller.removeSelectedSessionPlannerTacticalElement();
+  expect(controller.getSessionPlannerTacticalSelectedElementIds()).toEqual(["ball"]);
+  expect(block.tacticalElements).toHaveLength(1);
+  expect(calls).not.toContain("write");
+
+  editable = true;
+  controller.removeSelectedSessionPlannerTacticalElement();
+  expect(controller.getSessionPlannerTacticalSelectedElementIds()).toEqual([]);
+  expect(block.tacticalElements).toEqual([]);
+  expect(calls.filter((call) => call === "write")).toHaveLength(1);
 });
 
 test("Session Planner Leaderboard shortcut eligibility stays date-, content-, and permission-bound", () => {

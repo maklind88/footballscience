@@ -829,9 +829,23 @@ for (const width of [1418, 820, 390, 320]) {
     const playerCount = await page.locator(".medical-position-overview .medical-roster-row").count();
     await page.getByRole("button", { name: "Reports", exact: true }).click();
     const reports = page.locator("[data-medical-reports-workspace]");
-    const toolbar = page.locator(".medical-reports-toolbar");
-    await expect(toolbar.getByRole("heading", { name: "Reports", exact: true })).toBeVisible();
+    const navigation = page.locator(".medical-navigation-row");
+    const toolbar = navigation.getByRole("navigation", { name: "Medical sections" });
+    await expect(page.getByRole("heading", { name: "Reports", exact: true })).toHaveCount(0);
+    await expect(toolbar.getByRole("button")).toHaveText(["Summary", "History", "Recovery"]);
     await expect(toolbar.locator('[aria-pressed="true"]')).toHaveText("Summary");
+    const tabs = await navigation.locator(".medical-ops-top-menu").boundingBox();
+    const sections = await toolbar.boundingBox();
+    const row = await navigation.boundingBox();
+    expect(sections.x + sections.width).toBeCloseTo(row.x + row.width, 0);
+    if (width >= 820) {
+      expect(sections.x).toBeGreaterThan(tabs.x + tabs.width);
+      expect(Math.abs(sections.y - tabs.y)).toBeLessThanOrEqual(2);
+      expect(row.height).toBeLessThanOrEqual(Math.max(tabs.height, sections.height) + 1);
+    } else {
+      expect(sections.y).toBeGreaterThanOrEqual(tabs.y + tabs.height);
+      expect(sections.width).toBeCloseTo(row.width, 0);
+    }
     await expect(reports.locator(".medical-report-avatar img")).toHaveAttribute("alt", "Design Player 1");
     await expect(reports.locator(".medical-report-columns span")).toHaveText(["Recommendation", "Load", "Players"]);
     await expect(reports.locator(".medical-report-section")).toHaveCount(3);
@@ -875,6 +889,7 @@ for (const width of [1418, 820, 390, 320]) {
     await page.locator(".medical-modal-close").click();
     await reports.locator("[data-medical-remaining]").click();
     await expect(page.locator("[data-medical-availability-workspace] [data-medical-date-picker]")).toHaveValue("2026-09-07");
+    await expect(toolbar).toHaveCount(0);
     expect(await clinicalData()).toEqual(before);
   });
 }

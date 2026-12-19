@@ -75,9 +75,9 @@ ${showAvailabilityWorkspace ? rosterRenderer.renderDateStrip?.() ?? "" : ""}
 </header>
 <div class="medical-navigation-row">
 ${renderOperationsTopMenu()}
+${canViewPrivateDetails() ? deps.renderSubmenu?.(operationsTab) || "" : ""}
 ${canViewPrivateDetails() && !showRecoveryWorkspace ? `<section class="medical-draft-recovery is-summary" data-medical-draft-recovery data-medical-recovery-mode="summary" aria-label="Medical saving needs attention" hidden></section>` : ""}
 </div>
-${canViewPrivateDetails() ? deps.renderSubmenu?.(operationsTab) || "" : ""}
 ${showRecoveryWorkspace ? `<section class="medical-draft-recovery" data-medical-draft-recovery data-medical-recovery-mode="full" aria-label="Medical recovery copies" hidden></section>` : ""}
 ${
   showRecoveryWorkspace ? "" : showAvailabilityWorkspace

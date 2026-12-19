@@ -1,17 +1,20 @@
-#medicalTeamWorkspace .medical-reports-toolbar {
-  display: flex;
-  align-items: center;
+#medicalTeamWorkspace .medical-navigation-row:has(> .medical-submenu) {
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.5rem;
+  gap: .5rem 1rem;
 }
 
-#medicalTeamWorkspace .medical-reports-toolbar h2 {
-  margin: 0;
-  color: var(--medical-ink);
-  font-size: 1.35rem;
-  font-weight: 650;
-  letter-spacing: 0;
+#medicalTeamWorkspace .medical-navigation-row:has(> .medical-submenu) .medical-ops-top-menu {
+  flex-basis: max-content;
+}
+
+#medicalTeamWorkspace .medical-navigation-row > .medical-submenu {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+@media (max-width: 560px) {
+  #medicalTeamWorkspace .medical-navigation-row > .medical-submenu { width: 100%; }
+  #medicalTeamWorkspace .medical-navigation-row > .medical-submenu button { flex: 1; }
 }
 
 #medicalTeamWorkspace .medical-operations-system:has(> :is(.medical-reports-v2, .medical-report-history)) {

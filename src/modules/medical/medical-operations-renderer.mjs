@@ -106,10 +106,9 @@ ${renderTabs(parent, primary, "medical-ops-tabs-top")}
   const renderSubmenu = activeTab => {
     if (!["season", "history", "recovery"].includes(activeTab)) return "";
     const items = [["season", "Summary"], ["history", "History"], ["recovery", "Recovery"]];
-    const menu = `<nav class="medical-submenu" aria-label="Medical sections">${items.map(([key, label]) =>
+    return `<nav class="medical-submenu" aria-label="Medical sections">${items.map(([key, label]) =>
       `<button type="button" data-medical-subtab="${key}" aria-pressed="${activeTab === key}">${label}</button>`
     ).join("")}</nav>`;
-    return `<div class="medical-reports-toolbar"><h2>Reports</h2>${menu}</div>`;
   };
 
   const rtpProgramRenderer = createMedicalRtpProgramRenderer({

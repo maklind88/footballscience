@@ -69,6 +69,42 @@ test("Season Review follows the Home selection without duplicate controls", asyn
   await expect(root).toContainText("Choose the 2026 season on Home");
 });
 
+test("Season Review shares the club header and keeps notifications and chat on the right", async ({ page }, info) => {
+  const { root, calls } = await fixture(page, { workspace: "season-review" });
+  const card = root.locator(".workspace-top-card");
+  const bell = card.locator("#homeNotifications");
+  const chat = card.locator("#platformChatDock");
+  await expect(root.locator("h1")).toHaveText("Season Review");
+  await expect(card.locator(".workspace-top-card__club")).not.toBeEmpty();
+  await expect.poll(() => card.locator("[data-workspace-club-mark] img").evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  const tools = await card.locator(".platform-masthead").elementHandle();
+  for (const width of [1180, 390, 320]) {
+    await page.setViewportSize({ width, height: 763 });
+    await root.getByRole("button", { name: "Follow-up", exact: true }).click();
+    await expect(page.locator("#hubShell .platform-masthead")).toHaveCount(1);
+    expect(await card.evaluate((el, tools) => tools.parentElement === el, tools)).toBe(true);
+    await expect(bell).toBeInViewport({ ratio: 1 });
+    await expect(chat).toBeInViewport({ ratio: 1 });
+    await expect(root.locator(".season-review .platform-masthead")).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath("header-" + width + ".png") });
+    const box = await card.boundingBox();
+    const alerts = await bell.boundingBox();
+    const messages = await chat.boundingBox();
+    expect(messages.x).toBeGreaterThanOrEqual(alerts.x + alerts.width);
+    expect(Math.abs(box.x + box.width - messages.x - messages.width)).toBeLessThan(3);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  await bell.click();
+  await expect(page.getByRole("dialog", { name: "Notifications" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(bell).toBeFocused();
+  await chat.locator(".dashboard-chat-launcher").click();
+  await expect(page.locator(".dashboard-chat-widget-close")).toBeVisible();
+  await page.locator(".dashboard-chat-widget-close").click();
+  await expect(chat.locator(".dashboard-chat-launcher")).toBeVisible();
+  expect(calls.resolve).toEqual([]);
+});
+
 test("Other administrators see no review, including on a direct link and inside IDP", async ({ page }) => {
   const { root, calls } = await fixture(page, { workspace: "season-review", owner: false });
   await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "home");

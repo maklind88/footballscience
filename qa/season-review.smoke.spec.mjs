@@ -22,7 +22,7 @@ async function show(page, width, { homeSeason = "2026", document = null } = {}) 
     body: `<!doctype html><link rel="stylesheet" href="/styles.css">
       <link rel="stylesheet" href="/src/modules/season-review/season-review.css">
       <link rel="stylesheet" href="/src/modules/season-review/document.css">
-      <main class="season-review platform-module-shell"></main>`,
+      <main></main>`,
   }));
   await page.route("**/api/season-review", async route => {
     const request = route.request();

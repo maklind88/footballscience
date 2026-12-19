@@ -5,16 +5,18 @@ import { areaLabel, areas, button, caption, displayDate, e, includesYear, origin
 
 const pages = { overview: "Overview", reflections: "Reflections", follow: "Follow-up" };
 
+export function seasonSummary({ model, season }) {
+  const team = model.teamName !== model.clubName && model.teamName;
+  return `<span class="sr-private">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+        aria-hidden="true"><rect x="3" y="7" width="10" height="8" rx="2"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>
+      Only you</span>${caption(team, season && seasonDates(season))}`;
+}
+
 export function workspace(state) {
   const { model, page, season } = state;
   const home = model.seasons.find(s => s.id === state.homeSeasonId);
-  return `<header class="sr-heading">
-    <h1>Season Review</h1><div class="sr-meta"><span class="sr-private">
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
-        aria-hidden="true"><rect x="3" y="7" width="10" height="8" rx="2"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>
-      Only you</span>${caption(model.teamName, season && seasonDates(season))}</div>
-  </header>
-  <div class="sr-between sr-navigation">
+  return `<div class="sr-between sr-navigation">
     <nav aria-label="Season Review">${Object.entries(pages).map(([key, label]) =>
       `<button type="button" data-sr-action="page" data-ref="${key}" ${page === key ? 'aria-current="page"' : ""}>${label}</button>`
     ).join("")}</nav>

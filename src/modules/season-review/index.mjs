@@ -1,10 +1,11 @@
 import { formatScheduleDateValue } from "../schedule/events.mjs";
+import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 import { createClient } from "./client.mjs";
 import { extractPartB, parseDocument, validateImport } from "./document.mjs";
 import { showDialog } from "./editor.mjs";
 import { buildCommand } from "./forms.mjs";
 import { button, includesYear, targetSeasons } from "./ui.mjs";
-import { reflectionList, selectionBar, workspace } from "./views.mjs";
+import { reflectionList, seasonSummary, selectionBar, workspace } from "./views.mjs";
 
 function initialSeason(model, win, today) {
   let id;
@@ -42,8 +43,20 @@ function markActivated(root, model) {
 }
 
 export function mountSeasonReview(context) {
-  const { root } = context;
-  const win = root.ownerDocument.defaultView;
+  const { root: host } = context;
+  const doc = host.ownerDocument;
+  const win = doc.defaultView;
+  // The shared chat and its file inputs must stay outside the private review handlers.
+  const root = doc.createElement("div");
+  root.className = "season-review platform-module-shell";
+  host.replaceChildren(root);
+  const header = doc.createElement("header");
+  header.className = "workspace-top-card";
+  const summary = doc.createElement("div");
+  summary.className = "workspace-top-card__actions sr-heading";
+  const headerSize = new win.ResizeObserver(() => {
+    root.style.setProperty("--sr-header-height", header.offsetHeight + "px");
+  });
   const controller = new win.AbortController();
   const { signal } = controller;
   const request = createClient(context, signal);
@@ -69,6 +82,13 @@ export function mountSeasonReview(context) {
     else root.querySelector("[data-sr-message]").textContent = text;
   }
   function render(notice = "") {
+    if (!header.isConnected) {
+      header.innerHTML = renderWorkspaceTopCardIdentity({ title: "Season Review" });
+      header.append(summary);
+      host.prepend(header);
+      headerSize.observe(header);
+    }
+    summary.innerHTML = seasonSummary(state);
     root.innerHTML = workspace(state);
     if (state.model.document && state.page === "overview") markActivated(root, state.model);
     message(notice);
@@ -84,6 +104,8 @@ export function mountSeasonReview(context) {
   }
   function unavailable() {
     close();
+    headerSize.disconnect();
+    header.remove();
     state.model = state.parsed = null;
     state.selected.clear();
     root.innerHTML = `<section class="sr-panel"><p role="alert">Could not open this workspace.</p>
@@ -125,7 +147,7 @@ export function mountSeasonReview(context) {
       }
       if (type === "import") state.page = "overview";
       render(type === "archive" ? "Reflection archived." : "Saved privately.");
-      if (type === "activate" || type === "reflection") root.scrollIntoView({ block: "start" });
+      if (type === "activate" || type === "reflection") host.scrollIntoView({ block: "start" });
       if (plan && type === "reflection") {
         const note = command.id ? model.reflections.find(n => n.id === command.id) : model.reflections.at(-1);
         open({ type: "activate", note });
@@ -219,7 +241,7 @@ export function mountSeasonReview(context) {
     if (action === "back") {
       changeSeason(state, model.seasons.find(s => s.id === state.homeSeasonId));
       render();
-      return root.scrollIntoView({ block: "start" });
+      return host.scrollIntoView({ block: "start" });
     }
     if (action === "original") {
       changeSeason(state, model.seasons.find(s => s.id === model.document.seasonId), "overview");
@@ -231,7 +253,7 @@ export function mountSeasonReview(context) {
       root.querySelectorAll("[data-sr-select]:checked").forEach(box => { box.checked = false; });
       root.querySelector("[data-sr-selection]").hidden = true;
     }
-    if (action === "page") { state.page = ref; render(); root.scrollIntoView({ block: "start" }); }
+    if (action === "page") { state.page = ref; render(); host.scrollIntoView({ block: "start" }); }
   }
   root.addEventListener("click", click, { signal });
   root.addEventListener("change", change, { signal });
@@ -241,7 +263,7 @@ export function mountSeasonReview(context) {
     controller.abort();
     close();
     state.model = state.parsed = null;
-    root.replaceChildren();
-    root.inert = false;
+    headerSize.disconnect();
+    host.replaceChildren();
   };
 }

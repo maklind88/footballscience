@@ -174,6 +174,7 @@ export function createMedicalClinicalNormalizers(deps = {}) {
   function normalizeMedicalBoard(value = {}) {
     const source = value && typeof value === "object" ? value : {};
     return {
+      ...(source.fieldDrawing?.version === 1 ? { fieldDrawing: structuredClone(source.fieldDrawing) } : {}),
       pitchMode: String(source.pitchMode || "full-wide").trim() || "full-wide",
       elements: (Array.isArray(source.elements) ? source.elements : [])
         .map(normalizeMedicalBoardItem)

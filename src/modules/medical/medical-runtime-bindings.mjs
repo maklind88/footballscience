@@ -1,5 +1,7 @@
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { bindMedicalDialogFocus } from "./medical-dialog-focus.mjs";
+import { mountMedicalFieldEditor } from "./medical-field-editor.mjs";
+import { medicalBoardFits } from "./medical-field-state.mjs";
 import { shareMedicalParticipation } from "./medical-player-participation.mjs";
 import { getMedicalRtpExercisesForProfile as getDefaultMedicalRtpExercisesForProfile } from "./medical-rtp-exercise-bank-data.mjs";
 import { createMedicalRtpExerciseCatalogRenderer } from "./medical-rtp-exercise-catalog-renderer.mjs";
@@ -246,12 +248,24 @@ export function bindMedicalRuntimeBindings(deps = {}) {
     overlay.querySelector?.("[role='dialog']")?.focus?.();
   };
 
+  let fieldEditor = null;
   const closeMedicalBoardEditorOverlay = () => {
+    fieldEditor?.destroy();
+    fieldEditor = null;
     queryWorkspaceAll(workspaceElement, "[data-medical-board-editor-overlay]").forEach((overlay) => {
       overlay.hidden = true;
       overlay.setAttribute?.("aria-hidden", "true");
     });
     win.document?.body?.classList?.remove?.("medical-board-editor-open");
+  };
+
+  const allowBoardClose = async () => {
+    const editor = fieldEditor;
+    if (!editor?.dirty()) return true;
+    return await confirmPlatformAction({
+      win, title: "Discard board changes?", message: "Your saved board will stay unchanged.",
+      confirmLabel: "Discard changes", cancelLabel: "Keep editing",
+    }) && fieldEditor === editor;
   };
 
   const openMedicalBoardEditorOverlay = (planId) => {
@@ -267,6 +281,11 @@ export function bindMedicalRuntimeBindings(deps = {}) {
     closeMedicalBoardEditorOverlay();
     overlay.hidden = false;
     overlay.removeAttribute?.("aria-hidden");
+    fieldEditor = mountMedicalFieldEditor({
+      overlay, plan: getMedicalPlanById(normalizedPlanId), getPlan: getMedicalPlanById,
+      getSelectedPlanId: () => getMedicalState(state).selectedMedicalBoardPlanId,
+      win, escapeHtml, canEdit, close: closeMedicalBoardEditorOverlay,
+    });
     win.document?.body?.classList?.add?.("medical-board-editor-open");
     overlay.querySelector?.("[role='dialog']")?.focus?.();
     return true;
@@ -354,6 +373,7 @@ export function bindMedicalRuntimeBindings(deps = {}) {
   const getMedicalBoardFromPlan = (plan = {}) => {
     const source = plan.medicalBoard && typeof plan.medicalBoard === "object" ? plan.medicalBoard : {};
     return {
+      ...(source.fieldDrawing?.version === 1 ? { fieldDrawing: structuredClone(source.fieldDrawing) } : {}),
       pitchMode: source.pitchMode || "full-wide",
       elements: Array.isArray(source.elements) ? source.elements.map((item) => ({ ...item })) : [],
       exercises: Array.isArray(source.exercises) ? source.exercises.map((item) => ({ ...item })) : [],
@@ -367,18 +387,30 @@ export function bindMedicalRuntimeBindings(deps = {}) {
       return false;
     }
     const board = getMedicalBoardFromPlan(plan);
+    if (fieldEditor?.planId === plan.id) {
+      const drawing = fieldEditor.read();
+      if (!drawing) return false;
+      if (fieldEditor.dirty()) board.fieldDrawing = drawing;
+    }
     const result = updater(board, plan) || {};
     const nextBoard = {
       ...board,
       ...(result.medicalBoard || result.board || {}),
       updatedAt: new Date().toISOString(),
     };
+    if (nextBoard.fieldDrawing && !medicalBoardFits({ ...plan, ...result.values }, nextBoard)) {
+      const warning = "Board too large to save. Reduce the image or remove a frame.";
+      if (fieldEditor) fieldEditor.warn(warning);
+      else renderWorkspace(warning);
+      return false;
+    }
     const saved = actions.updateMedicalInjuryPlan?.({
       planId: plan.id,
       medicalBoard: nextBoard,
       ...(result.values || {}),
     });
     if (saved) {
+      if (fieldEditor?.planId === plan.id) closeMedicalBoardEditorOverlay();
       sourceForm?.reset?.();
       if (sourceForm?.dataset) delete sourceForm.dataset.medicalExerciseEditId;
       recordCanonicalSync("medical-board-updated", {
@@ -395,6 +427,7 @@ export function bindMedicalRuntimeBindings(deps = {}) {
       if (openEditor) openMedicalBoardEditorOverlay(saved.id);
       return true;
     }
+    fieldEditor?.warn("Could not save. Keep the board open and try again.");
     return false;
   };
 
@@ -1133,16 +1166,26 @@ ${renderRtpExerciseCards(profile, 3)}
       openMedicalBoardEditorOverlay(planId);
       return;
     }
+    if (event.target.closest("[data-medical-save-board]") && fieldEditor) {
+      event.preventDefault();
+      if (!fieldEditor.dirty()) {
+        closeMedicalBoardEditorOverlay();
+        return;
+      }
+      saveMedicalBoardForPlan(fieldEditor.planId, () => ({}),
+        "RTP Player Board drawing saved.", { openEditor: false });
+      return;
+    }
     const closeBoardButton = event.target.closest("[data-medical-close-board-editor]");
     if (closeBoardButton) {
       event.preventDefault();
-      closeMedicalBoardEditorOverlay();
+      if (await allowBoardClose()) closeMedicalBoardEditorOverlay();
       return;
     }
     const boardOverlay = event.target.closest("[data-medical-board-editor-overlay]");
     if (boardOverlay && event.target === boardOverlay) {
       event.preventDefault();
-      closeMedicalBoardEditorOverlay();
+      if (await allowBoardClose()) closeMedicalBoardEditorOverlay();
       return;
     }
     const boardToolButton = event.target.closest("[data-medical-board-tool]");
@@ -1396,6 +1439,7 @@ ${renderRtpExerciseCards(profile, 3)}
     }
     const editInjuryPlanButton = event.target.closest("[data-medical-edit-injury-plan]");
     if (editInjuryPlanButton && canEdit()) {
+      if (fieldEditor && !await allowBoardClose()) return;
       const planId = editInjuryPlanButton.dataset.medicalEditInjuryPlan;
       const medicalState = getMedicalState(state);
       const plan = medicalState.injuryPlans.find((entry) => entry.id === planId && !actions.isMedicalItemArchived?.(entry));
@@ -1455,8 +1499,10 @@ ${renderRtpExerciseCards(profile, 3)}
 
   const onKeydown = (event) => {
     if (event.key === "Escape" && queryWorkspace(workspaceElement, "[data-medical-board-editor-overlay]:not([hidden])")) {
+      if (fieldEditor && event.defaultPrevented) return;
       event.preventDefault();
-      closeMedicalBoardEditorOverlay();
+      if (!fieldEditor) closeMedicalBoardEditorOverlay();
+      else allowBoardClose().then(allowed => { if (allowed) closeMedicalBoardEditorOverlay(); });
       return;
     }
     if (event.key === "Escape" && queryWorkspace(workspaceElement, "[data-medical-rtp-exercise-overlay]:not([hidden])")) {

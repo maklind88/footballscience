@@ -205,7 +205,7 @@ for (const width of [1180, 820, 390, 320]) {
     const rect = await preview.boundingBox();
     await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
     const modal = page.locator(".medical-board-editor-modal");
-    const canvas = modal.locator("[data-medical-board-canvas]");
+    const canvas = modal.locator("[data-session-tactical-canvas]");
     await expect(canvas).toBeVisible();
     await expect(canvas.locator(".session-pitch-goal-photo image")).toHaveCount(2);
     await expect(canvas.locator(".session-pitch-diagram")).toHaveClass(await preview.getAttribute("class"));
@@ -215,20 +215,42 @@ for (const width of [1180, 820, 390, 320]) {
     }
     expect(await readPlan()).toEqual(before);
     await page.screenshot({ path: testInfo.outputPath("board.png") });
-    await modal.getByRole("button", { name: "Cone", exact: true }).click();
+    await modal.getByRole("tab", { name: "Equipment" }).click();
+    await modal.locator('[data-session-tactical-tool="cone"]').click();
     const box = await canvas.boundingBox();
-    await canvas.click({ position: { x: box.width * .65, y: box.height * .3 } });
-    await expect(canvas.locator(".medical-board-editor-marker-cone")).toBeVisible();
-    await modal.locator("[data-medical-close-board-editor]").click();
-    await expect(program.locator(".medical-board-editor-marker-cone")).toBeVisible();
+    await canvas.dblclick({ position: { x: box.width * .65, y: box.height * .3 } });
+    const marker = canvas.locator(".session-tactical-cone");
+    await expect(marker).toBeVisible();
+    await modal.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(marker).toHaveCount(0);
+    await modal.getByRole("button", { name: "Redo", exact: true }).click();
+    await expect(marker).toBeVisible();
+    await modal.locator("[data-session-add-tactical-frame]").click();
+    await expect(modal.locator("output")).toHaveText("Frame 2 / 2");
+    await modal.locator('[data-session-tactical-playback="play"]').click();
+    await expect(modal).toHaveClass(/is-previewing-animation/);
+    await modal.locator('[data-session-tactical-playback="stop"]').click();
+    await expect(modal).not.toHaveClass(/is-previewing-animation/);
+    expect(await readPlan()).toEqual(before);
+    await modal.locator("[data-medical-save-board]").click();
+    await expect(program.locator(".session-tactical-cone")).toBeVisible();
     const after = await readPlan();
     expect(after.medicalBoard.elements[0]).toEqual(before.medicalBoard.elements[0]);
-    const cone = after.medicalBoard.elements.at(-1);
+    const drawing = after.medicalBoard.fieldDrawing;
+    expect(drawing.tacticalFrames).toHaveLength(2);
+    expect(drawing.tacticalFrames[0].elements[0]).toMatchObject({ type: "dashed-zone", x: 20, y: 20, x2: 45, y2: 50 });
+    const cone = drawing.tacticalFrames[1].elements.at(-1);
     expect(cone.type).toBe("cone");
     expect(Math.abs(cone.x - 65)).toBeLessThan(1);
     expect(Math.abs(cone.y - 30)).toBeLessThan(1);
     expect(after.medicalBoard.exercises).toEqual(before.medicalBoard.exercises);
     expect(after.participation).toBe(before.participation);
+    await program.locator("[data-medical-board-edit-button]").click();
+    await expect(marker).toBeVisible();
+    await expect(modal.locator("output")).toHaveText("Frame 2 / 2");
+    await modal.locator("[data-medical-close-board-editor]").click();
+    await expect(modal).toBeHidden();
+    expect(await readPlan()).toEqual(after);
     await setMedicalTheme(page, true);
     await expectPageFits(page);
     await page.screenshot({ path: testInfo.outputPath("program-dark.png"), fullPage: true });
@@ -236,6 +258,80 @@ for (const width of [1180, 820, 390, 320]) {
     await expect(page.locator(".medical-program-list-panel")).toBeVisible();
   });
 }
+
+test("Medical field editor uses IDP gestures without writing to IDP or changing a recommendation", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1180, height: 763 });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("request", req => {
+    if (req.url().includes("/api/idp") && req.method() !== "GET") errors.push("Unexpected IDP write");
+  });
+  await openMedical(page);
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem("football-medical-team-v1")));
+  const before = await read();
+  await page.locator('[data-medical-ops-tab="programs"]').click();
+  await page.locator('[data-medical-open-program-detail="qa-design-case"]').click();
+  const open = page.locator('[data-medical-board-edit-button="qa-design-case"]');
+  await open.click();
+  const modal = page.locator(".medical-board-editor-modal");
+  const canvas = modal.locator("[data-session-tactical-canvas]");
+  const pitch = modal.locator("[data-session-tactical-pitch-mode]");
+  for (const mode of ["goalkeeper", "attacking-half", "defending-half", "full", "full-wide"]) {
+    await pitch.selectOption(mode);
+    await expect(canvas.locator(".session-pitch-diagram")).toHaveClass(new RegExp("mode-" + mode));
+  }
+  const box = await canvas.boundingBox();
+  const point = (x, y) => ({ x: box.width * x, y: box.height * y });
+  const tool = name => modal.locator('[data-session-tactical-tool="' + name + '"]');
+  await tool("blue-player").click();
+  await canvas.dblclick({ position: point(.7, .25) });
+  const player = canvas.locator(".session-tactical-blue-player");
+  await player.click();
+  await modal.locator(".idp-board-settings-menu summary").first().click();
+  const number = modal.locator("[data-idp-board-player-number]");
+  await number.fill("14");
+  await number.press("Tab");
+  await expect(player).toContainText("14");
+  await modal.locator(".idp-board-settings-menu summary").first().click();
+  const start = await player.boundingBox();
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 65, start.y + 65, { steps: 6 });
+  await page.mouse.up();
+  expect((await player.boundingBox()).x).toBeGreaterThan(start.x + 10);
+  await page.evaluate(async () => {
+    const { renderMedicalTeamWorkspace } = await import("/src/modules/medical/medical-runtime-accessors.mjs");
+    renderMedicalTeamWorkspace();
+  });
+  await expect(player).toContainText("14");
+  await expect(modal).toBeVisible();
+  await modal.getByRole("tab", { name: "Draw" }).click();
+  await page.screenshot({ path: testInfo.outputPath("drawing-tools.png") });
+  for (const name of ["arrow", "run", "pass", "curve", "line", "dashed-line", "freehand", "zone", "dashed-zone", "ellipse"]) {
+    await tool(name).click();
+    await page.mouse.move(box.x + box.width * .17, box.y + box.height * .82);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * .6, box.y + box.height * .88, { steps: 8 });
+    await page.mouse.up();
+    await expect(canvas.locator('[data-session-tactical-element-id]').first()).toBeVisible();
+    await expect(modal.locator("[data-idp-board-rendered-object-count]")).toHaveAttribute("data-idp-board-rendered-object-count", "3");
+    await modal.locator("[data-session-delete-tactical-selected]").click();
+  }
+  await modal.locator("[data-session-add-tactical-frame]").click();
+  await modal.locator("[data-session-tactical-frame-select]").selectOption({ index: 0 });
+  await expect(modal.locator("output")).toHaveText("Frame 1 / 2");
+  await modal.locator("[data-session-reset-tactical-animation]").click();
+  await page.locator("[data-platform-confirm-ok]").click();
+  await expect(modal.locator("output")).toHaveText("Frame 1 / 1");
+  await modal.locator("[data-medical-close-board-editor]").click();
+  await page.locator("[data-platform-confirm-ok]").click();
+  await expect(modal).toBeHidden();
+  await open.click();
+  await expect(player).toHaveCount(0);
+  expect((await read()).injuryPlans).toEqual(before.injuryPlans);
+  expect((await read()).records).toEqual(before.records);
+  expect(errors).toEqual([]);
+});
 
 async function expectDialogFits(page, dialog) {
   await expect(dialog).toBeVisible();
@@ -387,8 +483,10 @@ for (const width of [1470, 820, 390, 320]) {
     await page.locator('[data-medical-board-edit-button="qa-design-case"]').click();
     const board = page.locator(".medical-board-editor-modal");
     await expectDialogFits(page, board);
-    await expect(board.locator(".medical-board-editor-pitch")).toBeVisible();
-    await expect(board.locator("rect.medical-board-editor-shape-dashed-zone")).toHaveCount(1);
+    await expect(board.locator("[data-session-tactical-canvas]")).toBeVisible();
+    await expect(board.locator('rect.session-tactical-dashed-zone[data-session-tactical-element-id="qa-zone"]')).toHaveCount(1);
+    await expect(board.locator('rect.session-tactical-hit-target[data-session-tactical-element-id="qa-zone"]')).toHaveCount(1);
+    await board.getByRole("button", { name: "Player exercises", exact: true }).click();
     await expect(board.getByText("Controlled strength exercise", { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("field-board.png"), animations: "disabled" });
     await board.locator("[data-medical-close-board-editor]").click();

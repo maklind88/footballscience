@@ -441,6 +441,7 @@ export function createMedicalRuntimeActivitySelectors(deps = {}) {
   function normalizeMedicalBoardDraft(value = {}) {
     const source = value && typeof value === "object" ? value : {};
     return {
+      ...(source.fieldDrawing?.version === 1 ? { fieldDrawing: structuredClone(source.fieldDrawing) } : {}),
       pitchMode: String(source.pitchMode || "full-wide").trim() || "full-wide",
       elements: (Array.isArray(source.elements) ? source.elements : []).map((item) => ({ ...item })).slice(0, 40),
       exercises: (Array.isArray(source.exercises) ? source.exercises : []).map((item) => ({ ...item })).slice(0, 24),

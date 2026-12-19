@@ -1,4 +1,7 @@
 import { createSessionPlannerVisualRenderer } from "../session-planner/session-planner-visual-renderer.mjs";
+import { buildIdpPlayerBoardBlock } from "../idp/idp-player-board-helpers.mjs";
+import { renderIdpPlayerBoardExerciseVisual } from "../idp/idp-player-board-renderer.mjs";
+import { medicalFieldDetail } from "./medical-field-state.mjs";
 import { renderTacticalBoardArrowMarkerDef, renderTacticalBoardSvgElement } from "../tactical-board/index.mjs";
 
 const getPlayerInitials = (name = "") =>
@@ -46,6 +49,12 @@ ${element.type === "cone" ? `<i aria-hidden="true"></i>` : ""}
   };
 
   function renderPitch(player, plan, editor) {
+    if (!editor && plan.medicalBoard?.fieldDrawing?.version === 1) {
+      const block = buildIdpPlayerBoardBlock(medicalFieldDetail(plan, player.name));
+      return `<div class="idp-profile-player-board-page medical-field-drawing" inert aria-hidden="true">
+        ${renderIdpPlayerBoardExerciseVisual(block)}
+      </div>`;
+    }
     const elements = Array.isArray(plan.medicalBoard?.elements) ? plan.medicalBoard.elements.filter(Boolean) : [];
     const layer = editor ? "medical-board-editor" : "medical-board";
     const markerId = `${layer}-arrow-${String(plan.id).replace(/[^a-z0-9_-]/giu, "-")}`;
@@ -99,7 +108,7 @@ ${element.type === "cone" ? `<i aria-hidden="true"></i>` : ""}
     const phaseLabel = getMedicalRtpPhaseOption(plan.rtpPhase).label;
     const participation = Number(plan.participation ?? 0);
     return `
-<div class="medical-board-editor-overlay" data-medical-board-editor-overlay="${escapeHtml(plan.id)}" hidden aria-hidden="true">
+<div class="medical-board-editor-overlay" data-medical-board-editor-overlay="${escapeHtml(plan.id)}" data-player-id="${escapeHtml(player.id)}" data-player-name="${escapeHtml(player.name)}" hidden aria-hidden="true">
 <section class="medical-board-editor-modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(player.name || "Player")} RTP Player Board" tabindex="-1">
 <header class="medical-board-editor-header">
 <div class="medical-board-editor-player">
@@ -111,11 +120,15 @@ ${renderMedicalPlayerAvatar(player, "medical-program-avatar")}
 </div>
 </div>
 <div class="medical-board-editor-actions">
-<button type="button" data-medical-edit-injury-plan="${escapeHtml(plan.id)}">Open Medical Plan</button>
+<span data-medical-field-status role="status"></span>
+<button type="button" data-medical-toggle-board-exercises aria-expanded="false" aria-label="Player exercises"><span>Player </span>Exercises</button>
+<button type="button" data-medical-edit-injury-plan="${escapeHtml(plan.id)}" aria-label="Open Medical Plan"><span>Open Medical </span>Plan</button>
+<button type="button" data-medical-save-board aria-label="Save board">Save<span> board</span></button>
 <button type="button" data-medical-close-board-editor aria-label="Close RTP Player Board" title="Close RTP Player Board"><span class="medical-close-symbol" aria-hidden="true"></span></button>
 </div>
 </header>
 <div class="medical-board-editor-layout">
+<div data-medical-field-host></div>
 <div class="medical-field-workspace">
 <div class="medical-board-editor-tools" aria-label="RTP Player Board tools">
 <div>

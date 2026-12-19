@@ -1,7 +1,7 @@
 import { createSessionPlannerVisualRenderer } from "../session-planner/session-planner-visual-renderer.mjs";
 import { buildIdpPlayerBoardBlock } from "../idp/idp-player-board-helpers.mjs";
 import { renderIdpPlayerBoardExerciseVisual } from "../idp/idp-player-board-renderer.mjs";
-import { medicalFieldDetail } from "./medical-field-state.mjs";
+import { legacyPortraitElements, medicalFieldDetail } from "./medical-field-state.mjs";
 import { renderTacticalBoardArrowMarkerDef, renderTacticalBoardSvgElement } from "../tactical-board/index.mjs";
 
 const getPlayerInitials = (name = "") =>
@@ -18,7 +18,7 @@ export function createMedicalRehabFieldRenderer({
 }) {
   // Use the IDP board's pitch renderer without importing its player data or editor bindings.
   const { renderPitchDiagram } = createSessionPlannerVisualRenderer({ escapeHtml });
-  const diagram = renderPitchDiagram("empty", { pitchMode: "full-wide", landscape: true });
+  const diagram = renderPitchDiagram("empty", { pitchMode: "full" });
 
   const renderMedicalBoardElement = (element, markerId, classPrefix) => {
     if (!["arrow", "run", "zone", "dashed-zone", "ellipse"].includes(element.type)) return "";
@@ -50,18 +50,18 @@ ${element.type === "cone" ? `<i aria-hidden="true"></i>` : ""}
 
   function renderPitch(player, plan, editor) {
     if (!editor && plan.medicalBoard?.fieldDrawing?.version === 1) {
-      const block = buildIdpPlayerBoardBlock(medicalFieldDetail(plan, player.name));
+      const block = buildIdpPlayerBoardBlock(medicalFieldDetail(plan, player.name, { preview: true }));
       return `<div class="idp-profile-player-board-page medical-field-drawing" inert aria-hidden="true">
         ${renderIdpPlayerBoardExerciseVisual(block)}
       </div>`;
     }
-    const elements = Array.isArray(plan.medicalBoard?.elements) ? plan.medicalBoard.elements.filter(Boolean) : [];
+    const elements = legacyPortraitElements(plan.medicalBoard);
     const layer = editor ? "medical-board-editor" : "medical-board";
     const markerId = `${layer}-arrow-${String(plan.id).replace(/[^a-z0-9_-]/giu, "-")}`;
     const drawings = elements.map(element => renderMedicalBoardElement(element, markerId, `${layer}-shape`)).join("");
     const canvas = editor ? `data-medical-board-canvas="${escapeHtml(plan.id)}" aria-label="${escapeHtml(player.name)} board canvas"` : 'aria-hidden="true"';
     return `
-<div class="medical-field session-visual-board session-visual-board-landscape session-visual-board-mode-full-wide">
+<div class="medical-field session-visual-board session-visual-board-mode-full">
   <div class="session-visual-board-surface" ${canvas}>
     ${diagram}
     <svg class="${editor ? "medical-board-editor-pitch" : "medical-board-plan-svg"}" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">

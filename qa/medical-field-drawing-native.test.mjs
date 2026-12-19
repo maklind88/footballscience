@@ -29,6 +29,28 @@ test("Medical plan and draft keep legacy drawings and exercises unchanged withou
   assert.deepEqual(normalizeMedicalInjuryPlanDraft(structuredClone(plan)).medicalBoard, legacy);
 });
 
+test("The full pitch faces up in Rehab without rotating saved coordinates twice", () => {
+  const view = (board, preview = true) => buildIdpPlayerBoardBlock(
+    medicalFieldDetail({ ...plan, medicalBoard: board }, "Test player", { preview })
+  );
+  assert.equal(view({}).tacticalPitchMode, "full");
+  const portrait = medicalDrawingFromBlock(view(legacy, false));
+  assert.equal(portrait.tacticalPitchMode, "full");
+  const zone = portrait.tacticalFrames[0].elements[0];
+  assert.deepEqual([zone.x, zone.y, zone.x2, zone.y2], [20, 80, 50, 55]);
+  assert.deepEqual(view({ ...legacy, fieldDrawing: portrait }).tacticalElements[0], zone);
+  assert.equal(view({ fieldDrawing: drawing }).tacticalPitchMode, "goalkeeper");
+
+  const wide = { fieldDrawing: { ...drawing, tacticalPitchMode: "full-wide" } };
+  const before = structuredClone(wide);
+  const preview = view(wide);
+  assert.equal(preview.tacticalPitchMode, "full");
+  assert.deepEqual(preview.tacticalElements[0].points, [{ x: 45, y: 66 }, { x: 0, y: 3 }]);
+  assert.equal(preview.tacticalFrames[0].elements[0].playerNumber, "12");
+  assert.equal(view(wide, false).tacticalPitchMode, "full-wide");
+  assert.deepEqual(wide, before);
+});
+
 test("A second board version survives edit and reload alongside the untouched original", () => {
   const medicalBoard = { ...legacy, fieldDrawing: drawing };
   const saved = normalizeMedicalInjuryPlan(structuredClone({ ...plan, medicalBoard }));

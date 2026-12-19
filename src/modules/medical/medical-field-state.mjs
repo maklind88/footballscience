@@ -1,4 +1,4 @@
-import { createBoardStateFromBlock, normalizeIdpPlayerBoardPitchMode } from "../idp/idp-player-board-helpers.mjs";
+import { createBoardStateFromBlock, idpPlayerBoardHelpers, normalizeIdpPlayerBoardPitchMode } from "../idp/idp-player-board-helpers.mjs";
 import { createSessionPlannerVisualUploadHelpers } from "../session-planner/session-planner-visual-upload.mjs";
 
 const inlineImage = value => typeof value === "string" &&
@@ -22,12 +22,37 @@ export async function normalizeFieldImage(file) {
   throw new Error("The board image could not fit in the plan.");
 }
 
+// Map the right goal to the top without turning labels or changing stored coordinates.
+function portraitElement(item) {
+  const result = { ...item, x: item.y, y: 100 - item.x };
+  if (item.x2 != null && item.y2 != null) {
+    result.x2 = item.y2;
+    result.y2 = 100 - item.x2;
+  }
+  if (item.controlX != null && item.controlY != null) {
+    result.controlX = item.controlY;
+    result.controlY = 100 - item.controlX;
+  }
+  if (Array.isArray(item.points)) {
+    result.points = item.points.filter(Boolean).map(point => ({ x: point.y, y: 100 - point.x }));
+  }
+  if (idpPlayerBoardHelpers.isTacticalGoalType(item.type)) {
+    result.rotation = idpPlayerBoardHelpers.normalizeTacticalRotation((Number(item.rotation) || 0) - 90);
+  }
+  return result;
+}
+
+export function legacyPortraitElements(board = {}) {
+  const elements = Array.isArray(board.elements) ? board.elements.filter(Boolean) : [];
+  return board.pitchMode === "full" ? elements : elements.map(portraitElement);
+}
+
 // Map only a working copy. Legacy zones were outlined, not filled.
-function legacyFrame(elements) {
+function legacyFrame(board) {
   return {
     id: "medical-frame-1",
     label: "Frame 1",
-    elements: (elements || []).filter(Boolean).map(item => ({
+    elements: legacyPortraitElements(board).map(item => ({
       ...item,
       type: item.type === "zone" ? "dashed-zone" : item.type,
       lineStyle: item.type === "zone" ? "solid" : "dashed",
@@ -36,22 +61,26 @@ function legacyFrame(elements) {
   };
 }
 
-export function medicalFieldDetail(plan, playerName) {
+export function medicalFieldDetail(plan, playerName, { preview = false } = {}) {
   const board = plan.medicalBoard || {};
   const saved = board.fieldDrawing?.version === 1 ? board.fieldDrawing : null;
   const frames = saved?.tacticalFrames;
+  const visualImage = inlineImage(saved?.visualImage);
+  const mode = normalizeIdpPlayerBoardPitchMode(saved?.tacticalPitchMode || "full");
+  // A saved editor view stays editable in its original orientation. Never turn an uploaded image.
+  const rotate = preview && mode === "full-wide" && !visualImage;
   const tacticalFrames = Array.isArray(frames) && frames.length ? frames.map(frame => ({
     id: frame?.id,
     label: frame?.label,
     elements: (Array.isArray(frame?.elements) ? frame.elements : [])
       .filter(item => typeof item?.type === "string")
-      .map(item => ({ ...item, id: String(item.id || ""), label: String(item.label || ""), playerIdentity: null })),
-  })) : [legacyFrame(board.elements)];
+      .map(item => ({ ...(rotate ? portraitElement(item) : item), id: String(item.id || ""), label: String(item.label || ""), playerIdentity: null })),
+  })) : [legacyFrame(board)];
   const boardState = {
     tacticalFrames,
     tacticalActiveFrameId: saved?.tacticalActiveFrameId,
-    tacticalPitchMode: normalizeIdpPlayerBoardPitchMode(saved?.tacticalPitchMode || board.pitchMode || "full-wide"),
-    visualImage: inlineImage(saved?.visualImage),
+    tacticalPitchMode: rotate ? "full" : mode,
+    visualImage,
   };
   return {
     profile: { playerId: plan.playerId, playerName },

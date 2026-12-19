@@ -395,7 +395,7 @@ for (const width of [1180, 820, 390, 320]) {
     await expect(rule).toContainText("Not started");
     await expect(program.locator("[data-medical-rtp-exercise-open]")).toHaveCount(1);
     await expect(program.locator("[data-medical-rtp-focus=review]")).toHaveCount(1);
-    const preview = program.locator(".session-pitch-diagram-landscape");
+    const preview = program.locator(".session-pitch-diagram-mode-full");
     await expect(preview).toBeVisible();
     const eye = program.getByRole("button", { name: "Preview field board for Design Player 1" });
     const pencil = program.getByRole("button", { name: "Edit field board for Design Player 1" });
@@ -407,18 +407,32 @@ for (const width of [1180, 820, 390, 320]) {
     await expect(pencil).toHaveText("");
     await expect(eye).toHaveText("");
     await eye.click();
-    await expect(viewer.locator(".session-pitch-diagram-landscape")).toBeVisible();
+    await expect(viewer.locator(".session-pitch-diagram-mode-full")).toBeVisible();
+    const enlarged = await preview.boundingBox();
+    expect(enlarged.width / enlarged.height).toBeCloseTo(65 / 105, 2);
+    expect(enlarged.y + enlarged.height).toBeLessThan(763);
+    const goals = await preview.locator(".session-pitch-goal-photo").evaluateAll(nodes =>
+      nodes.map(node => node.getBoundingClientRect().y).sort((a, b) => a - b));
+    expect(goals).toHaveLength(2);
+    expect(goals[1] - goals[0]).toBeGreaterThan(enlarged.height * .9);
     await expect(viewer.getByRole("button")).toHaveCount(1);
     await expect(page.locator(".medical-board-editor-modal")).toBeHidden();
     await page.screenshot({ path: testInfo.outputPath(`preview-${width}.png`) });
     await page.keyboard.press("Escape");
     await expect(viewer).toBeHidden();
     await expect(eye).toBeFocused();
-    await expect(program.locator(".medical-field-picture .session-pitch-diagram-landscape")).toBeVisible();
+    await expect(program.locator(".medical-field-picture .session-pitch-diagram-mode-full")).toBeVisible();
     expect(await readPlan()).toEqual(before);
     await expectPageFits(page);
+    const picture = program.locator(".medical-field-picture");
+    await picture.scrollIntoViewIfNeeded();
+    await expect(picture).toBeInViewport({ ratio: .99 });
+    expect(await picture.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      return [box.top + 2, box.bottom - 2].every(y => node.contains(document.elementFromPoint(x, y)));
+    })).toBe(true);
     await page.screenshot({ path: testInfo.outputPath("program.png"), fullPage: true });
-    await preview.scrollIntoViewIfNeeded();
     const rect = await preview.boundingBox();
     await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
     const modal = page.locator(".medical-board-editor-modal");
@@ -428,7 +442,7 @@ for (const width of [1180, 820, 390, 320]) {
     await expect(canvas.locator(".session-pitch-diagram")).toHaveClass(await preview.getAttribute("class"));
     for (const field of [preview, canvas]) {
       const box = await field.boundingBox();
-      expect(box.width / box.height).toBeCloseTo(105 / 65, 1);
+      expect(box.width / box.height).toBeCloseTo(65 / 105, 2);
     }
     expect(await readPlan()).toEqual(before);
     await page.screenshot({ path: testInfo.outputPath("board.png") });
@@ -455,7 +469,8 @@ for (const width of [1180, 820, 390, 320]) {
     expect(after.medicalBoard.elements[0]).toEqual(before.medicalBoard.elements[0]);
     const drawing = after.medicalBoard.fieldDrawing;
     expect(drawing.tacticalFrames).toHaveLength(2);
-    expect(drawing.tacticalFrames[0].elements[0]).toMatchObject({ type: "dashed-zone", x: 20, y: 20, x2: 45, y2: 50 });
+    expect(drawing.tacticalPitchMode).toBe("full");
+    expect(drawing.tacticalFrames[0].elements[0]).toMatchObject({ type: "dashed-zone", x: 20, y: 80, x2: 50, y2: 55 });
     const cone = drawing.tacticalFrames[1].elements.at(-1);
     expect(cone.type).toBe("cone");
     expect(Math.abs(cone.x - 65)).toBeLessThan(1);
@@ -464,6 +479,11 @@ for (const width of [1180, 820, 390, 320]) {
     expect(after.participation).toBe(before.participation);
     await eye.click();
     await expect(viewer.locator(".session-tactical-cone")).toBeVisible();
+    await expect(viewer.locator(".session-pitch-diagram-mode-full")).toBeVisible();
+    const pitchBox = await viewer.locator(".session-pitch-diagram-mode-full").boundingBox();
+    const coneBox = await viewer.locator(".session-tactical-cone").boundingBox();
+    expect((coneBox.x + coneBox.width / 2 - pitchBox.x) / pitchBox.width).toBeCloseTo(.65, 1);
+    expect((coneBox.y + coneBox.height / 2 - pitchBox.y) / pitchBox.height).toBeCloseTo(.3, 1);
     await viewer.getByRole("button", { name: "Close field board preview" }).click();
     await expect(program.locator(".medical-field-picture .session-tactical-cone")).toBeVisible();
     await pencil.click();

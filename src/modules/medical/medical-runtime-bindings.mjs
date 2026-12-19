@@ -1268,7 +1268,9 @@ ${renderRtpExerciseCards(profile, 3)}
       saveMedicalBoardForPlan(planId, (board) => ({
         board: {
           ...board,
-          elements: [...board.elements, createMedicalBoardElement(tool, point)],
+          // The fallback canvas is portrait, but old boards still store landscape coordinates.
+          elements: [...board.elements, createMedicalBoardElement(tool, board.pitchMode === "full"
+            ? point : { x: 100 - point.y, y: point.x })],
         },
     }), "RTP Player Board drawing saved.");
       return;

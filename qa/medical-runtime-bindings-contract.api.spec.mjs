@@ -645,7 +645,7 @@ test("Medical runtime bindings save player-specific RTP Player Board drawings an
       return selector === "[data-medical-board-editor-overlay]" ? overlay : null;
     },
     getBoundingClientRect() {
-      return { left: 0, top: 0, width: 200, height: 100 };
+      return { left: 0, top: 0, width: 130, height: 210 };
     },
   };
   const { calls, mutable, workspace } = createHarness({
@@ -677,11 +677,12 @@ test("Medical runtime bindings save player-specific RTP Player Board drawings an
       "[data-medical-board-canvas]": canvas,
       "[data-medical-board-player-home]": null,
     },
-  }), { clientX: 100, clientY: 50 }));
+  }), { clientX: 26, clientY: 63 }));
+  // Portrait (20%, 30%) maps back to the legacy landscape storage format.
   expect(mutable.lastUpdatedPlanValues.medicalBoard.elements[0]).toMatchObject({
     type: "cone",
-    x: 50,
-    y: 50,
+    x: 70,
+    y: 20,
     label: "Cone",
   });
   expect(calls).toContainEqual(["sync", "medical-board-updated", expect.objectContaining({ planId: "plan-1", playerId: "p-1" })]);

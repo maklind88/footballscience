@@ -236,7 +236,8 @@ test("Medical operations renderer owns operations tabs, private system, and coac
   expect(programsMarkup).toContain("Return to train");
   expect(programsMarkup).toContain('data-medical-open-program-detail="plan-1"');
   expect(programsMarkup).toContain('data-medical-create-program="p3"');
-  expect(programsMarkup).toContain("session-pitch-diagram-mode-full-wide");
+  expect(programsMarkup).toContain('session-pitch-diagram-mode-full"');
+  expect(programsMarkup).not.toContain("session-pitch-diagram-landscape");
   expect(programsMarkup).toContain("session-pitch-goal-photo");
   expect(programsMarkup).toContain("medical-field-player");
   expect(programsMarkup).not.toContain("data-session-tactical-canvas");

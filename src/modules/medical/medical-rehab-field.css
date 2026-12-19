@@ -1,21 +1,20 @@
-/* Match IDP's full-wide surface: goals sit in the runoff, drawing points in the playing area. */
+/* Match Session Planner's full pitch: goals sit in the runoff above and below the field. */
 #medicalTeamWorkspace .medical-field {
   container-type: size;
   min-height: 0;
   width: 100%;
-  aspect-ratio: 105 / 65;
+  aspect-ratio: 65 / 105;
   border-radius: 6px;
 }
 #medicalTeamWorkspace .medical-field > .session-visual-board-surface {
-  --goal-inset: 8cqh;
-  inset: calc(var(--goal-inset) / (105 / 65)) var(--goal-inset);
+  --goal-inset: 8cqw;
+  inset: var(--goal-inset) calc(var(--goal-inset) * 65 / 105);
   width: auto;
   height: auto;
 }
 #medicalTeamWorkspace .medical-field .session-pitch-goal-photo {
-  width: auto;
-  height: calc(var(--session-pitch-goal-width) * 1.34);
-  aspect-ratio: 575 / 960;
+  height: auto;
+  aspect-ratio: 960 / 575;
 }
 #medicalTeamWorkspace .medical-field [data-medical-board-canvas] { cursor: crosshair; }
 #medicalTeamWorkspace .medical-field :is(.medical-board-editor-pitch, .medical-board-plan-svg, .medical-board-html-markers) {
@@ -39,10 +38,14 @@
   font-weight: 600;
 }
 #medicalTeamWorkspace .rehab-detail .medical-field-preview {
+  --field-ratio: 65 / 105;
   position: relative;
   padding: 0 var(--rehab-padding) var(--rehab-padding);
   display: block;
 }
+#medicalTeamWorkspace .medical-field-preview:has(.session-visual-board-landscape) { --field-ratio: 105 / 65; }
+#medicalTeamWorkspace .medical-field-preview:has(.session-visual-board-mode-attacking-half, .session-visual-board-mode-defending-half) { --field-ratio: 65 / 52.5; }
+#medicalTeamWorkspace .medical-field-preview:has(.session-visual-board-mode-goalkeeper) { --field-ratio: 65 / 33; }
 #medicalTeamWorkspace .medical-field-heading {
   display: flex;
   align-items: center;
@@ -65,13 +68,15 @@
 #medicalTeamWorkspace [data-medical-close-field-preview] { --rehab-icon: url("./icons/x.svg"); }
 #medicalTeamWorkspace .medical-field-picture {
   cursor: pointer;
-  aspect-ratio: 105 / 65;
+  margin-inline: auto;
+  width: min(100%, calc(clamp(22rem, 52dvh, 32rem) * var(--field-ratio)));
+  aspect-ratio: var(--field-ratio);
 }
 #medicalTeamWorkspace .medical-field-picture > * { pointer-events: none; }
 #medicalTeamWorkspace .medical-field-viewer {
   margin: auto;
   padding: 0 .875rem .875rem;
-  width: min(96vw, calc((100dvh - 6rem) * 105 / 65 + 1.75rem));
+  width: min(96vw, calc((96dvh - 5rem) * var(--field-ratio) + 1.75rem));
   max-width: 96vw;
   max-height: 96dvh;
   overscroll-behavior: contain;
@@ -100,7 +105,7 @@
   min-width: 0;
 }
 #medicalTeamWorkspace .medical-field-workspace .medical-field {
-  width: min(100%, max(29rem, calc((100dvh - 14rem) * 105 / 65)));
+  width: min(100%, max(15rem, calc((100dvh - 14rem) * 65 / 105)));
 }
 #medicalTeamWorkspace .medical-field-workspace .medical-board-editor-tools { width: min(100%, 22rem); }
 #medicalTeamWorkspace .medical-field-workspace button[data-medical-board-tool] {

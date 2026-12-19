@@ -588,34 +588,42 @@
                 </div>
                 <p id="periodizationHeading" class="workspace-top-card__status" role="status"></p>
                 <div class="periodization-toolbar workspace-top-card__actions" role="group" aria-label="Calendar navigation">
+                  <div class="periodization-month-picker">
+                    <span class="periodization-month-label" aria-hidden="true"></span>
+                    <select id="periodizationMonthSelect" class="periodization-month-select" aria-label="Periodization month" aria-controls="periodizationBoard">
+                      <option value="0">January</option>
+                      <option value="1">February</option>
+                      <option value="2">March</option>
+                      <option value="3">April</option>
+                      <option value="4">May</option>
+                      <option value="5">June</option>
+                      <option value="6">July</option>
+                      <option value="7">August</option>
+                      <option value="8">September</option>
+                      <option value="9">October</option>
+                      <option value="10">November</option>
+                      <option value="11">December</option>
+                    </select>
+                    <svg aria-hidden="true" class="lucide lucide-chevron-down" width="16" height="16" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+                  </div>
                   <div class="periodization-month-nav">
                     <button id="periodizationPrevMonthButton" type="button" aria-label="Previous periodization month" title="Previous month">
-                      <!-- Lucide chevron-right, ISC -->
-                      <svg aria-hidden="true" viewBox="0 0 24 24"><path id="periodizationChevron" d="m9 18 6-6-6-6" /></svg>
+                      <svg aria-hidden="true" class="lucide lucide-arrow-left" width="18" height="18" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
                     </button>
-                    <div class="periodization-month-picker">
-                      <span class="periodization-month-label" aria-hidden="true"></span>
-                      <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#periodizationChevron" /></svg>
-                      <select id="periodizationMonthSelect" class="periodization-month-select" aria-label="Periodization month">
-                        <option value="0">January</option>
-                        <option value="1">February</option>
-                        <option value="2">March</option>
-                        <option value="3">April</option>
-                        <option value="4">May</option>
-                        <option value="5">June</option>
-                        <option value="6">July</option>
-                        <option value="7">August</option>
-                        <option value="8">September</option>
-                        <option value="9">October</option>
-                        <option value="10">November</option>
-                        <option value="11">December</option>
-                      </select>
-                    </div>
+                    <button id="periodizationTodayButton" type="button">Today</button>
                     <button id="periodizationNextMonthButton" type="button" aria-label="Next periodization month" title="Next month">
-                      <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#periodizationChevron" /></svg>
+                      <svg aria-hidden="true" class="lucide lucide-arrow-right" width="18" height="18" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
                     </button>
                   </div>
-                  <button id="periodizationTodayButton" type="button">Today</button>
+                  <div class="periodization-date-jump">
+                    <button type="button" class="periodization-date-button" aria-label="Go to date" title="Go to date" aria-controls="periodizationBoard">
+                      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                        <path d="M8 2v4M16 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>
+                        <rect width="18" height="18" x="3" y="4" rx="2"/>
+                      </svg>
+                    </button>
+                    <input type="date" aria-label="Periodization date" min="1000-01-01" max="9999-12-31" tabindex="-1" />
+                  </div>
                 </div>
               </header>
               <section class="periodization-layout">

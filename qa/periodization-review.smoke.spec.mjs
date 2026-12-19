@@ -80,15 +80,15 @@ for (const width of [1418, 390]) {
     await expect(page.locator("#periodizationHeading")).toHaveText("December 2026");
     const label = page.locator(".periodization-month-label");
     const picker = page.locator("#periodizationMonthSelect");
-    await expect(label).toHaveText("December");
+    await expect(label).toHaveText("Dec");
     await expect(picker).toHaveAttribute("title", "December 2026");
     await page.locator("#periodizationNextMonthButton").click();
     await expect(page.locator("#periodizationMonthSelect option:checked")).toHaveText("January 2027");
-    await expect(label).toHaveText("January");
+    await expect(label).toHaveText("Jan");
     const today = page.locator("#periodizationTodayButton");
     const position = await today.boundingBox();
     await picker.selectOption("8");
-    await expect(label).toHaveText("September");
+    await expect(label).toHaveText("Sep");
     await expect(picker).toHaveAttribute("title", "September 2027");
     await expect(page.locator("#periodizationHeading")).toHaveText("September 2027");
     expect(await today.boundingBox()).toEqual(position);
@@ -96,9 +96,30 @@ for (const width of [1418, 390]) {
     expect(await toolbar.evaluate(el => {
       const label = el.querySelector(".periodization-month-label").getBoundingClientRect();
       const picker = el.querySelector("select").getBoundingClientRect();
-      return label.left >= picker.left && label.right <= picker.right && el.scrollWidth <= el.clientWidth + 1;
+      const arrow = el.querySelector(".periodization-month-picker svg").getBoundingClientRect();
+      return label.left >= picker.left && label.right <= arrow.left && el.scrollWidth <= el.clientWidth + 1;
     })).toBe(true);
     await page.locator(".periodization-hero-card").screenshot({ path: testInfo.outputPath("navigation.png") });
+    const controls = toolbar.locator("select, button");
+    expect(await controls.evaluateAll(nodes => nodes.map(node => node.id || node.title))).toEqual([
+      "periodizationMonthSelect", "periodizationPrevMonthButton", "periodizationTodayButton",
+      "periodizationNextMonthButton", "Go to date",
+    ]);
+    const jump = toolbar.getByRole("button", { name: "Go to date" });
+    const date = toolbar.locator('input[type="date"]');
+    await date.evaluate(input => { input.showPicker = undefined; });
+    await jump.press("Enter");
+    await expect(date).toBeFocused();
+    await expect(date).toHaveValue("2027-09-01");
+    await date.press("Escape");
+    await expect(jump).toBeFocused();
+    await jump.click();
+    await date.fill("2028-02-29");
+    await expect(picker).toHaveAttribute("title", "February 2028");
+    const selected = page.locator('[data-periodization-date="2028-02-29"]');
+    await expect(selected).toBeFocused();
+    await expect(selected).toBeInViewport();
+    await expect(panel).toHaveCount(0);
     await page.locator("#periodizationTodayButton").click();
     await expect(panel).toHaveCount(0);
     await expect(page.locator('[data-periodization-date="2027-01-01"]')).toHaveClass(/is-selected/);

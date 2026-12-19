@@ -187,6 +187,38 @@ export function createPeriodizationWorkspaceController(options = {}) {
     options.setMonth?.(Number(event.target?.value));
   }
 
+  function bindDateJump() {
+    const root = ui.periodizationShell?.querySelector?.(".periodization-date-jump");
+    if (!root) return;
+    const trigger = root.querySelector("button");
+    const input = root.querySelector("input");
+    trigger.addEventListener("click", () => {
+      input.value = selectedDate();
+      if (typeof input.showPicker === "function") {
+        try {
+          input.showPicker();
+          return;
+        } catch {
+          // Embedded browsers may disallow programmatic pickers.
+        }
+      }
+      input.focus();
+    });
+    input.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        trigger.focus();
+      }
+    });
+    input.addEventListener("change", () => {
+      if (!input.value || !input.validity.valid) return;
+      options.selectDate?.(input.value, false);
+      const day = ui.periodizationBoard.querySelector(".periodization-day-card.is-selected");
+      day?.focus({ preventScroll: true });
+      day?.scrollIntoView({ block: "center", inline: "nearest" });
+    });
+  }
+
   function handlePickerClick(event) {
     const monthTrigger = getClosest(event.target, "[data-periodization-month]");
     if (!monthTrigger) {
@@ -430,6 +462,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
     ui.periodizationPrevMonthButton?.addEventListener?.("click", handlePreviousMonthClick);
     ui.periodizationNextMonthButton?.addEventListener?.("click", handleNextMonthClick);
     ui.periodizationMonthSelect?.addEventListener?.("change", handleMonthSelectChange);
+    bindDateJump();
     ui.periodizationPickerGrid?.addEventListener?.("click", handlePickerClick);
     ui.periodizationBoard?.addEventListener?.("click", handleBoardClick);
     ui.periodizationBoard?.addEventListener?.("keydown", handleBoardKeydown);

@@ -34,11 +34,10 @@ import {
   toggleClipPreviewPlayback,
   toggleClipBankSelection,
 } from "./idp-clip-preview-controller.mjs";
-import { handleIdpClipSharingClick } from "./idp-clip-sharing.mjs";
 import { syncIdpClipDeliveries } from "./idp-clip-delivery-status.mjs";
 import { idpClipBankPageSize } from "./constants/idp-options.mjs";
 import { createIdpApiService } from "./services/idp-api-service.mjs";
-import { canSharePlayerDevelopment, handleIdpPlayerSharingClick } from "./idp-player-sharing.mjs";
+import { canSharePlayerDevelopment, handleIdpClipSharingClick, handleIdpPlayerSharingClick } from "./idp-player-sharing.mjs";
 import { syncIdpShareStatus } from "./idp-player-share-status.mjs";
 import { handleIdpStaffPlayerFeedbackClick, syncStaffPlayerFeedbackStatus } from "./idp-staff-player-feedback.mjs";
 import { getIdpPlayerFeedback, syncIdpPlayerFeedback } from "./idp-history-feedback.mjs";

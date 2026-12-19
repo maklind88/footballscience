@@ -24,6 +24,35 @@ export function canSharePlayerDevelopment(options = {}) {
     && /north carolina courage/i.test(options.teamName || "");
 }
 
+// Keep the export and video analysis dependencies out of the player list and preview.
+export function handleIdpClipSharingClick(event, runtime) {
+  const trigger = event?.target?.closest?.("[data-idp-clip-share], [data-idp-clip-share-selected]");
+  if (!trigger) return false;
+  event.preventDefault();
+  const scope = idpShareStatusScope(runtime);
+  if (!scope || runtime.pendingClipShare === trigger) return true;
+  const selection = () => trigger.hasAttribute("data-idp-clip-share-selected")
+    ? JSON.stringify(runtime.store.getState().ui.selectedClipBankIds) : trigger.dataset.idpClipShare;
+  const requested = selection();
+  runtime.pendingClipShare = trigger;
+  trigger.setAttribute("aria-busy", "true");
+  runtime.runAction(async () => {
+    const current = () => runtime.pendingClipShare === trigger && trigger.getClientRects().length
+      && runtime.context.ui.idpWorkspace?.contains(trigger) && idpShareStatusScope(runtime) === scope
+      && runtime.context.canEdit() && canSharePlayerDevelopment(runtime.context) && selection() === requested;
+    try {
+      const { openIdpClipSharing } = await import("./idp-clip-sharing.mjs");
+      if (current()) openIdpClipSharing(trigger, runtime);
+    } catch {
+      if (current()) throw new Error("Clip sharing could not open. Reload IDP and try again.");
+    } finally {
+      if (runtime.pendingClipShare === trigger) runtime.pendingClipShare = null;
+      trigger.removeAttribute("aria-busy");
+    }
+  });
+  return true;
+}
+
 export function renderPlayerShareIcon() {
   return `${shareIcon}<span class="idp-share-tooltip" aria-hidden="true">Share with player</span><span data-idp-share-seen-mark hidden aria-hidden="true"></span>`;
 }

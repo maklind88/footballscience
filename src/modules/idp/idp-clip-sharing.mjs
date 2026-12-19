@@ -407,19 +407,14 @@ function openQueuedClip(trigger, runtime, queue, startIndex) {
   return false;
 }
 
-export function handleIdpClipSharingClick(event, runtime) {
-  const trigger = event?.target?.closest?.("[data-idp-clip-share], [data-idp-clip-share-selected]");
-  if (!trigger) return false;
-  event.preventDefault();
+export function openIdpClipSharing(trigger, runtime) {
   if (trigger.hasAttribute("data-idp-clip-share-selected")) {
     const { playerDetail } = runtime.store.getState();
     const selected = new Set(selectedClipIds(runtime));
     const ids = sortClipBankItems(playerDetail?.clipBank || [])
       .filter((clip) => clip.clipInstanceId && selected.has(clip.id)).map((clip) => clip.id);
-    openQueuedClip(trigger, runtime, { ids }, 0);
-    return true;
+    return openQueuedClip(trigger, runtime, { ids }, 0);
   }
   const selection = selectedClip(runtime, trigger.dataset.idpClipShare);
   if (selection) openShareDialog(trigger, runtime, selection.clip, selection.profile);
-  return true;
 }

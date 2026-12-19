@@ -626,7 +626,49 @@ for (const width of [1450, 768, 390]) {
   });
 }
 
+test("a delayed clip share cannot follow a player, workspace or permission change", async ({ page }) => {
+  await page.route("**/__idp-share-test", route => route.fulfill({
+    contentType: "text/html", body: '<main><button data-idp-clip-share="clip">Share</button></main>',
+  }));
+  await page.route("**/idp-clip-sharing.mjs*", route => route.fulfill({
+    contentType: "text/javascript", body: "export function openIdpClipSharing() { window.opens++; }",
+  }));
+  await page.goto("/__idp-share-test");
+  const result = await page.evaluate(async () => {
+    const { handleIdpClipSharingClick } = await import("/src/modules/idp/idp-player-sharing.mjs");
+    const root = document.querySelector("main");
+    const trigger = root.querySelector("button");
+    window.opens = 0;
+    const counts = [];
+    for (const change of ["player", "workspace", "permission", "team", "none"]) {
+      let open;
+      let playerId = "first";
+      const context = { ui: { idpWorkspace: root }, teamName: "North Carolina Courage",
+        team: { id: "one" }, currentUser: { role: "coach", id: "coach" }, canEdit: () => true };
+      const runtime = { context, runAction: action => { open = action; }, store: {
+        getState: () => ({ ui: { selectedPlayerId: playerId }, playerDetail: { profile: { playerId } } }),
+      } };
+      handleIdpClipSharingClick({ target: trigger, preventDefault() {} }, runtime);
+      const pending = open();
+      if (change === "player") playerId = "second";
+      if (change === "workspace") root.hidden = true;
+      if (change === "permission") context.canEdit = () => false;
+      if (change === "team") context.team.id = "two";
+      await pending;
+      counts.push(window.opens);
+      root.hidden = false;
+    }
+    return counts;
+  });
+  expect(result).toEqual([0, 0, 0, 0, 1]);
+});
+
 test("retries a previewed Clip Bank upload and resumes a selected clip without cutting another copy", async ({ page }) => {
+  const sharingRequests = [];
+  page.on("request", request => {
+    const file = new URL(request.url()).pathname.split("/").pop();
+    if (["idp-clip-sharing.mjs", "playerClipDeliveryService.js"].includes(file)) sharingRequests.push(file);
+  });
   await page.setViewportSize({ width: 390, height: 756 });
   const profile = { playerId: "test-player", playerName: "Test Player" };
   const uuid = (last) => `829a87bc-9a8d-4205-966e-fccaa83b624${last}`;
@@ -799,9 +841,12 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
   const third = rows.filter({ has: page.locator('[data-idp-clip-play="unit-row"]') });
   await expect(second.getByRole("button", { name: "Resume clip sharing" })).toBeVisible();
   const trigger = first.getByRole("button", { name: "Share clip with player" });
-  await trigger.click();
+  expect(sharingRequests).toEqual([]);
+  await trigger.evaluate(button => { button.click(); button.click(); });
   const dialog = page.getByRole("dialog", { name: "Share clip", exact: true });
   await expect(dialog.getByText("Preview for Test Player")).toBeVisible();
+  expect(sharingRequests).toEqual(["idp-clip-sharing.mjs", "playerClipDeliveryService.js"]);
+  await expect(trigger).not.toHaveAttribute("aria-busy", "true");
   const message = dialog.getByRole("textbox", { name: "Message to player (optional)" });
   await expect(message).toHaveAttribute("maxlength", "1000");
   await message.fill("Unsent draft");

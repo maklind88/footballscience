@@ -41,7 +41,9 @@ test("IDP program files can arrive during startup without running the workspace 
     await gate;
     await route.continue();
   });
-  await page.route("**/api/idp?*", route => route.fulfill({ json: { players: [], sync: { revision: 1 } } }));
+  await page.route("**/api/idp?*", route => route.fulfill({ json: {
+    players: [{ profile: { playerId: "startup-test", playerName: "QA Player" } }], sync: { revision: 1 },
+  } }));
   try {
     await page.goto(new URL("/?workspace=idp", baseURL).href, { waitUntil: "commit" });
     await expect.poll(() => [entry, sheet].every(path => paths.some(url => url.pathname === path))).toBe(true);
@@ -51,6 +53,8 @@ test("IDP program files can arrive during startup without running the workspace 
     release();
   }
   await expect(page.locator("[data-idp-search]")).toBeVisible();
+  await expect(page.locator('#idpWorkspace [data-idp-player="startup-test"]')).toBeVisible();
+  expect(paths.filter(url => /\/(idp-clip-sharing\.mjs|playerClipDeliveryService\.js|trackingBenchmarkStateService\.js)$/.test(url.pathname))).toEqual([]);
   const version = await page.evaluate(() => window.__assetVersion);
   for (const path of [entry, sheet]) {
     expect(paths.filter(url => url.pathname === path).map(url => url.searchParams.get("v"))).toEqual([version]);

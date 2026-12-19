@@ -79,14 +79,14 @@ jobs:
           printf '%s\n' 'deb [signed-by=/usr/share/keyrings/fs-recovery-pgdg.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/fs-recovery-pgdg.list > /dev/null
           sudo apt-get update -qq
           sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-17 postgresql-client-17
+      - name: Install project dependencies for the API and browser tests
+        run: npm ci
       - name: Parse migrations, export, restore and test concurrent saves without live credentials
         env:
           FS_RECOVERY_PG_BIN: /usr/lib/postgresql/17/bin
         run: node --test --test-concurrency=1 qa/session-save-backup-pages-native.test.mjs qa/session-save-receipts-native.test.mjs qa/session-save-receipts-integration-native.test.mjs
       - name: Prepare isolated browser
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium
       - name: Prove save and independent read through the Sessions editor and PostgreSQL
         env:
           FS_RECOVERY_PG_BIN: /usr/lib/postgresql/17/bin

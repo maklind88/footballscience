@@ -136,7 +136,7 @@ test("the storage inventory counts rescue copies without clinical content or del
 });
 
 for (const rescueUnavailable of [false, true, "real-form"]) {
-test(`full Medical app quota failure (rescue unavailable: ${rescueUnavailable}) preserves honest recovery and central state`, async ({ page }) => {
+test(`full Medical app quota failure (rescue unavailable: ${rescueUnavailable}) preserves honest recovery and central state`, async ({ page }, testInfo) => {
   await installSetPiecesCentralFixture(page);
   const day = "2026-10-09", marker = "Synthetic full-app rescue";
   // Keep the actual form on the fixture training day as calendar time advances.
@@ -228,6 +228,9 @@ test(`full Medical app quota failure (rescue unavailable: ${rescueUnavailable}) 
     await expect(page.locator("[data-medical-draft-recovery]")).toContainText("could not be saved on this device");
     expect(await page.evaluate(key => localStorage.getItem(key), key)).not.toContain(marker);
     await page.getByText(/^Unsaved in this tab from /).click();
+    await expect(page.locator(".medical-recovery-group.is-urgent")).toContainText("Keep this tab open");
+    await expect(page.locator(".medical-recovery-actions")).toContainText("Protect this draft");
+    await expect(page.locator(".medical-recovery-actions").getByRole("button", { name: "Retry central saving" })).toHaveCount(0);
     await expect(page.locator("[data-medical-draft-recovery]")).toContainText("will be lost if it closes");
     await expect(page.locator("[data-medical-draft-recovery]")).toContainText(marker);
     const downloading = page.waitForEvent("download");
@@ -254,6 +257,21 @@ test(`full Medical app quota failure (rescue unavailable: ${rescueUnavailable}) 
   await openMedicalReportSection(page, "Recovery");
   await page.locator("[data-medical-draft-recovery] summary").first().click();
   await expect(page.locator("[data-medical-draft-recovery]")).toContainText(marker);
+  const recovery = page.locator('[data-medical-recovery-mode="full"]');
+  await expect(recovery.locator(".medical-recovery-group")).toContainText("Saved on this device");
+  await expect(recovery.locator(".medical-recovery-scroll")).toContainText(marker);
+  await expect(recovery.getByRole("button", { name: "Check against central copy" })).toBeVisible();
+  await expect(recovery.getByRole("button", { name: "Remove this verified local copy" })).toBeHidden();
+  for (const width of [1440, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 850 });
+    expect(await recovery.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    const actions = await recovery.locator(".medical-recovery-actions").boundingBox();
+    const preview = await recovery.locator(".medical-recovery-preview").boundingBox();
+    if (width === 1440) expect(actions.x + actions.width).toBeLessThanOrEqual(preview.x);
+    else expect(actions.y + actions.height).toBeLessThanOrEqual(preview.y);
+    await page.screenshot({ path: testInfo.outputPath(`recovery-review-${width}.png`) });
+  }
+  await page.setViewportSize({ width: 1440, height: 850 });
   expect(await page.evaluate(async () => (await import("/src/modules/medical/medical-runtime-accessors.mjs")).ensureMedicalState().records.find(row => row.id === "rescue-record").comment)).toBe("Central baseline");
   expect(posts).toBeGreaterThan(0);
   await page.locator("[data-medical-draft-recovery]").screenshot({ path: "/private/tmp/fs-medical-recovery-panel.png" });

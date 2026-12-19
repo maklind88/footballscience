@@ -3,6 +3,7 @@ import { mountMedicalDraftVerification } from "./medical-draft-verification.mjs"
 import { createMedicalDraftStore } from "./medical-draft-store.mjs";
 import { mountMedicalDraftRetry } from "./medical-draft-retry.mjs";
 import { medicalRecoveryFailureMessage } from "./medical-recovery-failure.mjs";
+import { renderRecoveryOverview, renderRecoveryGroup, renderRecoveryPreview } from "./medical-recovery-view.mjs";
 
 // Historical rescue copies remain review-only. New opted-in copies can be retried
 // explicitly through the strict central revision protocol; retirement is separate.
@@ -27,7 +28,9 @@ export function createMedicalDraftRecovery({ win = globalThis, key = "football-m
   };
 
   function addCopy(container, row, scope) {
-    const item = node("details"), title = node("summary", `${row.memoryOnly ? "Unsaved in this tab" : "Copy"} from ${new Date(row.createdAt).toLocaleString()}`);
+    const timestamp = new Date(row.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "medium" });
+    const item = node("details"), title = node("summary", `${row.memoryOnly ? "Unsaved in this tab" : "Copy"} from ${timestamp}`);
+    item.className = row.memoryOnly ? "medical-recovery-copy is-unsaved" : "medical-recovery-copy";
     item.append(title); container.append(item);
     const selectionKey = copyKey(row);
     item.open = openedCopies.has(selectionKey);
@@ -52,21 +55,13 @@ export function createMedicalDraftRecovery({ win = globalThis, key = "football-m
       if (!state || typeof state !== "object") {
         item.append(node("p", "This recovery copy could not be displayed. Contact an administrator; the stored copy is preserved.")); return;
       }
-      const players = new Map((Array.isArray(state.players) ? state.players : []).filter(Boolean).map(player => [player.id, player.name]));
-      const text = node("p", row.memoryOnly
-        ? "Not saved on this device. This working draft exists only in this open tab and will be lost if it closes. Download it now or retry saving a recovery copy. It may differ from central work."
-        : "Retained after a browser save failed. This copy may differ from central work. Review it before making changes in Medical.");
-      const table = node("table"), heading = node("tr");
-      for (const label of ["Date", "Player", "Participation", "Comment"]) heading.append(node("th", label));
-      table.append(heading);
-      for (const record of (Array.isArray(state.records) ? state.records : []).filter(Boolean).slice(0, 200)) {
-        const tr = node("tr");
-        for (const value of [record.date, players.get(record.playerId) || record.playerId,
-          record.participation === undefined ? "" : `${record.participation}%`, record.comment || record.coachComment || ""]) {
-          tr.append(node("td", String(value ?? "")));
-        }
-        table.append(tr);
-      }
+      const content = node("div"), actions = node("div");
+      content.className = "medical-recovery-body";
+      actions.className = "medical-recovery-actions";
+      const preview = renderRecoveryPreview(node, state);
+      actions.append(node("h5", row.memoryOnly ? "Protect this draft" : "Review this copy"), node("p", row.memoryOnly
+        ? "This draft exists only in this tab and will be lost if it closes. Download it now or retry saving a recovery copy."
+        : "This copy may differ from central work. Check it before making changes in Medical."));
       const full = node("details"); full.append(node("summary", "All retained content"));
       full.addEventListener("toggle", () => {
         if (!current(scope)) { host?.replaceChildren(); return; }
@@ -82,16 +77,21 @@ export function createMedicalDraftRecovery({ win = globalThis, key = "football-m
         const link = node("a"); link.href = url; link.download = `medical-recovery-${row.id}.json`;
         link.click(); win.setTimeout(() => win.URL.revokeObjectURL(url), 1000);
       });
-      item.append(text, table, node("p", "The table shows up to 200 recommendations. All retained content and the download include the complete copy."), full, download);
+      preview.append(full);
+      content.append(actions, preview);
+      item.append(content);
       if (row.memoryOnly) {
         const retry = node("button", "Retry saving recovery copy"); retry.type = "button";
         retry.addEventListener("click", () => {
           if (current(scope)) void persistRow(row, ++generation);
         });
-        item.append(retry);
+        actions.append(download, retry);
         return;
       }
-      mountMedicalDraftRetry({ win, container: item, copy: row, store,
+      const comparison = node("div");
+      comparison.className = "medical-recovery-compare";
+      actions.append(comparison, download);
+      mountMedicalDraftRetry({ win, container: actions, copy: row, store,
         isCurrent: activeItem, getGeneration: () => generation,
         acquire: () => { if (retryBusy) return false; retryBusy = true; return true; },
         release: () => { retryBusy = false; },
@@ -101,7 +101,7 @@ export function createMedicalDraftRecovery({ win = globalThis, key = "football-m
           // Use the normal scoped read rules; never force over a newer pending edit.
           Promise.resolve(win.footballScienceCentralState?.hydrate?.({ fresh: true, keys: [key] })).catch(() => {});
         } });
-      mountMedicalDraftVerification({ win, container: item, copy: row, store,
+      mountMedicalDraftVerification({ win, container: comparison, preview, copy: row, store,
         isCurrent: () => current(scope) && host === container && container.contains(item),
         getGeneration: () => generation,
         onRemoved: () => {
@@ -129,7 +129,7 @@ export function createMedicalDraftRecovery({ win = globalThis, key = "football-m
     if (!rows.length && !volatile.length && !message && !unavailable) {
       if (target.dataset.medicalRecoveryMode === "full") {
         target.hidden = false;
-        target.append(node("h2", "Recovery"), node("p", "No recovery copies on this device."));
+        renderRecoveryOverview(node, target);
       }
       return;
     }
@@ -149,12 +149,10 @@ export function createMedicalDraftRecovery({ win = globalThis, key = "football-m
       target.append(status, open);
       return;
     }
-    target.append(node("h2", "Medical recovery copies"));
-    const status = node("p", message || (unavailable
-      ? "Recovery storage could not be checked. Keep this page open; any working drafts shown below are not saved on this device."
-      : "Local copies are available for review. Central saving is not confirmed by these copies."));
-    status.setAttribute("role", "status"); target.append(status);
+    renderRecoveryOverview(node, target, { message, unavailable, unsaved: volatile.length, saved: rows.length });
+    if (volatile.length) target.append(renderRecoveryGroup(node, "Unsaved in this tab", volatile.length, true));
     for (const row of volatile) addCopy(target, row, scope);
+    if (rows.length) target.append(renderRecoveryGroup(node, "Saved on this device", rows.length));
     for (const row of rows) addCopy(target, row, scope);
   }
 

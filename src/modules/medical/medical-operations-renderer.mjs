@@ -4,6 +4,7 @@ import { createMedicalRtpLibraryRenderer } from "./medical-rtp-library-renderer.
 import { createMedicalRtpProgramWorkspaceRenderer } from "./medical-rtp-program-workspace-renderer.mjs";
 import { createMedicalRtpProgramRenderer } from "./medical-rtp-program-renderer.mjs";
 import { createMedicalReportsRenderer } from "./medical-reports-renderer.mjs";
+import { createMedicalHistoryRenderer } from "./medical-history-renderer.mjs";
 
 const defaultEscapeHtml = (value) =>
   String(value ?? "")
@@ -315,138 +316,10 @@ ${signals.length
 
   const renderRtpLibrary = () => rtpLibraryRenderer.renderRtpLibrary();
 
-  const normalizeHistoryFilterText = (value) =>
-    String(value ?? "")
-      .trim()
-      .toLowerCase();
-
-  const getHistoryDateOptions = (events) =>
-    Array.from(new Set(events.map((event) => event.date).filter(Boolean))).sort((first, second) => second.localeCompare(first));
-
-  const getHistoryPlayerOptions = (events) =>
-    Array.from(
-      events
-        .filter((event) => event.player?.id)
-        .reduce((players, event) => players.set(event.player.id, event.player), new Map())
-        .values()
-    ).sort((first, second) => String(first.name || "").localeCompare(String(second.name || "")));
-
-  const eventMatchesHistorySearch = (event, query) => {
-    if (!query) return true;
-    const haystack = [
-      event.date,
-      formatMedicalDateLabel(event.date),
-      event.player?.name,
-      event.player?.position,
-      event.type,
-      event.title,
-      event.detail,
-      event.coachShared ? "approved coach-safe" : "private medical only",
-    ]
-      .map(normalizeHistoryFilterText)
-      .join(" ");
-    return haystack.includes(query);
-  };
-
-  const renderHistoryFilters = ({ dateOptions, playerOptions, selectedDate, selectedPlayerId, searchQuery }) => `
-<form class="medical-ops-history-controls" id="medicalHistoryFilterForm" data-medical-history-filter-form aria-label="Filter medical history">
-<label class="medical-ops-history-search">
-<span>Search</span>
-<span class="medical-player-search">
-<span class="medical-player-search-icon" aria-hidden="true"></span>
-<input type="search" name="historySearch" value="${escapeHtml(searchQuery)}" placeholder="Search medical history" data-medical-history-search>
-</span>
-</label>
-<label>
-<span>Date</span>
-<select name="historyDate" data-medical-history-date-filter>
-<option value="all"${selectedDate === "all" ? " selected" : ""}>All dates</option>
-${dateOptions.map((date) => `<option value="${escapeHtml(date)}"${date === selectedDate ? " selected" : ""}>${escapeHtml(formatMedicalDateLabel(date))}</option>`).join("")}
-</select>
-</label>
-<label>
-<span>Player</span>
-<select name="historyPlayer" data-medical-history-player-filter>
-<option value="all"${selectedPlayerId === "all" ? " selected" : ""}>All players</option>
-${playerOptions.map((player) => `<option value="${escapeHtml(player.id)}"${player.id === selectedPlayerId ? " selected" : ""}>${escapeHtml(player.name)}</option>`).join("")}
-</select>
-</label>
-<button type="submit" class="medical-ops-history-search-button">Search</button>
-</form>
-`;
-
-  const renderHistory = () => {
-    const historyPageSize = 25;
-    const allEvents = getMedicalHistoryEvents(300);
-    const dateOptions = getHistoryDateOptions(allEvents);
-    const playerOptions = getHistoryPlayerOptions(allEvents);
-    const selectedDateCandidate = String(getMedicalHistoryDateFilter() || "all");
-    const selectedPlayerCandidate = String(getMedicalHistoryPlayerFilter() || "all");
-    const selectedDate = selectedDateCandidate === "all" || dateOptions.includes(selectedDateCandidate) ? selectedDateCandidate : "all";
-    const selectedPlayerId =
-      selectedPlayerCandidate === "all" || playerOptions.some((player) => player.id === selectedPlayerCandidate) ? selectedPlayerCandidate : "all";
-    const searchQuery = String(getMedicalHistorySearchQuery() || "");
-    const normalizedQuery = normalizeHistoryFilterText(searchQuery);
-    const filteredEvents = allEvents
-      .filter((event) => selectedDate === "all" || event.date === selectedDate)
-      .filter((event) => selectedPlayerId === "all" || event.player?.id === selectedPlayerId)
-      .filter((event) => eventMatchesHistorySearch(event, normalizedQuery));
-    const initialVisibleCount = Math.min(filteredEvents.length, historyPageSize);
-    return `
-${renderHistoryFilters({
-  dateOptions,
-  playerOptions,
-  selectedDate,
-  selectedPlayerId,
-  searchQuery,
-  visibleCount: filteredEvents.length,
-  totalCount: allEvents.length,
-})}
-<div class="medical-workflow-action medical-history-result">
-  <span role="status">${filteredEvents.length} of ${allEvents.length} recent entries</span>
-  ${normalizedQuery || selectedDate !== "all" || selectedPlayerId !== "all" ? '<button type="button" data-medical-history-reset>Clear filters</button>' : ""}
-</div>
-<div class="medical-ops-table medical-ops-history-table" data-medical-history-table data-medical-history-page-size="${historyPageSize}">
-<div class="medical-ops-table-head" aria-hidden="true">
-<span>Date</span>
-<span>Player</span>
-<span>Type</span>
-<span>Detail</span>
-<span>Share</span>
-</div>
-${filteredEvents.length
-  ? filteredEvents
-      .map(
-        (event, index) => `
-<button
-type="button"
-data-medical-select-player="${escapeHtml(event.player.id)}"
-data-medical-history-row
-data-medical-history-row-visible="${index < initialVisibleCount ? "true" : "false"}"
-class="medical-ops-table-row"
-${index < initialVisibleCount ? "" : "hidden"}
->
-<span data-label="Date">${escapeHtml(formatMedicalDateLabel(event.date))}</span>
-<strong data-label="Player">${escapeHtml(event.player.name)}<small>${escapeHtml(event.player.position || "Position")}</small></strong>
-<span data-label="Type">${escapeHtml(event.type)}</span>
-<span data-label="Detail">${escapeHtml(event.title)}<small>${escapeHtml(event.detail)}</small></span>
-<strong data-label="Visibility">${event.coachShared ? "Approved" : "Private"}<small>${event.coachShared ? "coach-safe" : "medical only"}</small></strong>
-</button>
-`
-      )
-      .join("")
-  : `<div class="medical-empty-inline">${allEvents.length ? "No medical history matches the current filters." : "No medical history yet."}</div>`}
-${filteredEvents.length > historyPageSize
-  ? `
-<div class="medical-ops-history-pager" data-medical-history-pager>
-<span data-medical-history-page-status aria-live="polite">Showing ${initialVisibleCount} of ${filteredEvents.length}</span>
-<button type="button" data-medical-history-show-more data-medical-history-page-size="${historyPageSize}">Show 25 more</button>
-</div>
-`
-  : ""}
-</div>
-`;
-  };
+  const renderHistory = createMedicalHistoryRenderer({
+    escapeHtml, formatMedicalDateLabel, getMedicalHistoryEvents, getMedicalHistorySearchQuery,
+    getMedicalHistoryDateFilter, getMedicalHistoryPlayerFilter, renderMedicalPlayerAvatar,
+  });
 
   const renderSeason = createMedicalReportsRenderer({
     escapeHtml, formatMedicalDateLabel, getMedicalDailyStats,
@@ -476,7 +349,7 @@ ${renderOpsStat("Coach notes", String(items.length), "approved", items.length ? 
   };
 
   const renderPrivateSystem = (summary, activeTab, selectedDate) => {
-    const title = { signals: "Inbox", history: "History" }[activeTab];
+    const title = activeTab === "signals" ? "Inbox" : "";
     const body =
       activeTab === "signals"
         ? '<div data-medical-wellness-team="inbox" hidden></div><h3 class="medical-signal-title">Squad review</h3>' + renderSignals(summary)

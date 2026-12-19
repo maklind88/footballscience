@@ -79,10 +79,10 @@ async function expectShadowFreeControls(container) {
   expect(shadows).toEqual([]);
 }
 
-async function openMedical(page, { photoPath = "", emptyProgram = false, incomplete = false } = {}) {
+async function openMedical(page, { photoPath = "", emptyProgram = false, incomplete = false, longHistory = false } = {}) {
   await page.emulateMedia({ colorScheme: "light" });
   await page.clock.setFixedTime(new Date("2026-09-08T16:00:00Z"));
-  await page.addInitScript(({ photoPath, emptyProgram, incomplete }) => {
+  await page.addInitScript(({ photoPath, emptyProgram, incomplete, longHistory }) => {
     if (localStorage.getItem("qa-medical-design-seeded")) return;
     localStorage.setItem("qa-medical-design-seeded", "true");
     const values = [0, 10, 25, 50, 75, 100];
@@ -125,6 +125,14 @@ async function openMedical(page, { photoPath = "", emptyProgram = false, incompl
         },
       }],
     }));
+    if (longHistory) {
+      const medical = JSON.parse(localStorage.getItem("football-medical-team-v1"));
+      const records = medical.records.slice(0, 5);
+      for (const day of [7, 6, 5, 4, 3]) {
+        medical.records.push(...records.map(row => ({ ...row, id: row.id + "-" + day, date: "2026-09-0" + day })));
+      }
+      localStorage.setItem("football-medical-team-v1", JSON.stringify(medical));
+    }
     if (incomplete) {
       const medical = JSON.parse(localStorage.getItem("football-medical-team-v1"));
       const plan = medical.injuryPlans[0];
@@ -143,7 +151,7 @@ async function openMedical(page, { photoPath = "", emptyProgram = false, incompl
       importVersion: "qa-medical-design",
       events: [{ id: "qa-design-training", date: "2026-09-08", type: "training", title: "Training" }],
     }));
-  }, { photoPath, emptyProgram, incomplete });
+  }, { photoPath, emptyProgram, incomplete, longHistory });
   await page.goto("/?workspace=medical-team");
   await page.waitForFunction(() => window.__footballScienceAppReady && document.querySelector("#loginScreen")?.hidden);
   await page.evaluate(() => {
@@ -412,6 +420,22 @@ async function expectDialogFits(page, dialog) {
   expect(await dialog.evaluate(node => node.contains(document.activeElement))).toBe(true);
 }
 
+test("Medical History reveals only dates with visible entries across pages", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 840 });
+  await openMedical(page, { longHistory: true });
+  await page.locator('[data-medical-ops-tab="season"]').click();
+  await page.locator('[data-medical-subtab="history"]').click();
+  const rows = page.locator("[data-medical-history-row]:visible");
+  const dates = page.locator(".medical-history-day time:visible");
+  await expect(rows).toHaveCount(25);
+  await expect(dates).toHaveCount(5);
+  await page.locator("[data-medical-history-show-more]").click();
+  await expect(rows).toHaveCount(31);
+  await expect(dates).toHaveCount(7);
+  await expect(page.locator("[data-medical-history-page-status]")).toHaveText("Showing 31 of 31");
+  await expectPageFits(page);
+});
+
 for (const width of [1418, 820, 390, 320]) {
   test(`Medical Reports separates dates, participation and plans at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
@@ -615,9 +639,21 @@ for (const width of [1418, 820, 390, 320]) {
 for (const width of [1418, 390]) {
   test(`Medical History search stays last and works at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
-    await openMedical(page);
+    await openMedical(page, { photoPath: "/assets/pwa/icon-192.png" });
     await page.locator('[data-medical-ops-tab="season"]').click();
     await page.locator('[data-medical-subtab="history"]').click();
+    const history = page.locator(".medical-report-history");
+    const groups = history.locator(".medical-history-day:visible");
+    await expect(groups).toHaveCount(2);
+    await expect(groups.first().locator("time")).toHaveText("Tue 8 Sept 2026");
+    await expect(groups.first().locator(".medical-report-avatar img")).toHaveAttribute("alt", "Design Player 1");
+    for (const dark of [false, true]) {
+      await setMedicalTheme(page, dark);
+      await expectShadowFreeControls(history);
+      await expectPageFits(page);
+      await page.screenshot({ path: testInfo.outputPath(`history-all-${width}-${dark ? "dark" : "light"}.png`) });
+    }
+    await setMedicalTheme(page, false);
     const form = page.locator("#medicalHistoryFilterForm");
     const input = form.locator("[data-medical-history-search]");
     const search = form.getByRole("button", { name: "Search", exact: true });
@@ -638,6 +674,13 @@ for (const width of [1418, 390]) {
     await input.fill("no matching player");
     await input.press("Enter");
     await expect(page.locator("[data-medical-history-row]:visible")).toHaveCount(0);
+    await expect(groups).toHaveCount(0);
+    await history.getByRole("button", { name: "Clear filters" }).click();
+    await expect(groups).toHaveCount(2);
+    await history.locator("[data-medical-history-date-filter]").selectOption("2026-09-01");
+    await expect(groups).toHaveCount(1);
+    await groups.first().locator("[data-medical-history-row]").click();
+    await expect(page.locator(".medical-modal-card")).toContainText("Design Player 1");
   });
 
   test(`Medical Library browses by body area and opens a guide at ${width}px`, async ({ page }, testInfo) => {

@@ -1,5 +1,5 @@
 import { createMedicalRehabFieldRenderer } from "./medical-rehab-field-renderer.mjs";
-import { getMedicalRtpTrackerSummary } from "./medical-rtp-tracker-helpers.mjs";
+import { getMedicalRtpActionQueueItems, getMedicalRtpTrackerSummary } from "./medical-rtp-tracker-helpers.mjs";
 import { createMedicalRtpProgramResourcesRenderer, dateLabel } from "./medical-rtp-program-resources-renderer.mjs";
 import { getMedicalRtpExerciseCatalogItems } from "./medical-rtp-exercise-bank-data.mjs";
 import { createMedicalDisplayHelpers } from "./medical-display-helpers.mjs";
@@ -125,19 +125,22 @@ export function createMedicalRtpProgramWorkspaceRenderer({
     const id = escapeHtml(plan.id);
     const dates = [dateLabel(plan.startDate), dateLabel(plan.endDate)].filter(Boolean).join(" &ndash; ");
     const area = normalizeFocusText(plan.injuryType).includes(normalizeFocusText(plan.bodyArea)) ? "" : plan.bodyArea;
-    const subtitle = [player.position, plan.injuryType, area].filter(Boolean).map(escapeHtml).join(" &middot; ");
+    const injury = [plan.injuryType, area].filter(Boolean).map(escapeHtml).join(" &middot; ");
     return `<div class="rehab-identity" data-medical-board-name-option="${id}" ${selected ? "" : "hidden"}>
       ${renderMedicalPlayerAvatar(player, "medical-program-avatar")}
       <div class="rehab-person">
         <h2><span class="rehab-sr">Medical RTP program: </span>${escapeHtml(player.name || "Player")}</h2>
-        <span>${subtitle}</span>
+        ${player.position ? `<span>${escapeHtml(player.position)}</span>` : ""}
+      </div>
+      <div class="rehab-injury">
+        <strong>${injury || "Medical plan"}</strong>
+        ${dates ? `<span class="rehab-dates">${dates}</span>` : ""}
       </div>
       <div class="rehab-training">
         <strong>${escapeHtml(getMedicalRtpPhaseOption(plan.rtpPhase).label)}</strong>
         <span>${plan.participation == null ? "Not set" : escapeHtml(plan.participation) + "% recommended"}</span>
       </div>
       <button type="button" class="rehab-edit-plan" data-medical-edit-injury-plan="${id}">Edit plan</button>
-      ${dates ? `<span class="rehab-dates">${dates}</span>` : ""}
     </div>`;
   }
 
@@ -155,32 +158,35 @@ export function createMedicalRtpProgramWorkspaceRenderer({
   };
 
   function renderExercise(exercise, plan, index) {
-    const dose = String(exercise.dose || exercise.data || "").trim();
+    const dose = String(exercise.dose ?? "").trim() || String(exercise.data ?? "").trim();
     const detail = String(exercise.detail || "").trim();
     const catalogExercise = getMedicalRtpExerciseCatalogItems().find(item => item.name === exercise.title);
     const id = escapeHtml(exercise.id);
     const planId = escapeHtml(plan.id);
     const title = escapeHtml(exercise.title);
+    const edit = `data-medical-exercise-edit="${id}" data-medical-exercise-plan="${planId}"`;
     const focus = getRehabFocusArea(exercise.focusArea, exercise.focus, plan.bodyArea).label;
     return `
 <article class="medical-rehab-program-row rehab-exercise">
   <div class="medical-program-exercise-visual">${catalogExercise && getMedicalExerciseDemonstration(catalogExercise)
     ? renderMedicalExerciseMedia(catalogExercise, escapeHtml)
-    : `<span class="medical-program-exercise-number">${index + 1}</span>`}</div>
+    : '<span class="rehab-custom-visual" aria-hidden="true"></span>'}</div>
   <div class="rehab-movement">
-    <strong>${title}</strong>
+    <strong><span class="rehab-sr">Exercise ${index + 1}: </span>${title}</strong>
     <small>${escapeHtml([exercise.phase || "Rehab", focus].join(" / "))}</small>
     ${detail ? `<p>${escapeHtml(detail)}</p>` : ""}
   </div>
-  <div class="rehab-volume"><small>Dose</small><span class="medical-rehab-program-dose">${escapeHtml(dose || "Not set")}</span></div>
+  <div class="rehab-volume">${dose
+    ? `<small>Dose</small><span class="medical-rehab-program-dose">${escapeHtml(dose)}</span>`
+    : `<button type="button" ${edit} aria-label="Set dose for ${title}">Set dose</button>`}</div>
   <div class="rehab-row-tools">
-    <button type="button" class="rehab-icon rehab-edit" data-medical-exercise-edit="${id}" data-medical-exercise-plan="${planId}" aria-label="Edit ${title}" title="Edit exercise"></button>
+    <button type="button" class="rehab-icon rehab-edit" ${edit} aria-label="Edit ${title}" title="Edit exercise"></button>
     <button type="button" class="rehab-icon rehab-remove" data-medical-remove-board-exercise="${planId}:${id}" aria-label="Remove ${title}" title="Remove exercise"></button>
   </div>
 </article>`;
   }
 
-  function renderFollowUp({ plan, review }, tracker) {
+  function renderFollowUp({ plan, review }, tracker, action) {
     const renderGroup = (key, label) => {
       const items = tracker.items.filter(item => item.groupKey === key);
       return !items.length ? "" : `<section class="rehab-checks">
@@ -189,15 +195,28 @@ export function createMedicalRtpProgramWorkspaceRenderer({
       </section>`;
     };
     const hasCriteria = tracker.items.some(item => ["gateCriteria", "nextSteps"].includes(item.groupKey));
-    const date = dateLabel(plan.reviewDate) || (plan.reviewDate ? escapeHtml(formatMedicalDateLabel(plan.reviewDate)) : "Not scheduled");
+    const date = dateLabel(plan.reviewDate) || (plan.reviewDate ? escapeHtml(formatMedicalDateLabel(plan.reviewDate)) : "");
+    const planId = escapeHtml(plan.id);
+    const timing = review?.key === "overdue" ? '<b class="is-overdue">Overdue</b>'
+      : review?.daysUntil === 0 && review.key === "due" ? "<b>Today</b>" : "";
     return `<section class="rehab-review" aria-label="Clinical program decisions">
       <div class="rehab-review-heading">
-        <div><h3>Next review</h3><span>${date}</span>${review?.key === "overdue" ? " <b>Overdue</b>" : ""}</div>
-        <button type="button" data-medical-edit-injury-plan="${escapeHtml(plan.id)}" data-medical-rtp-focus="review">Review progress</button>
-      </div>
-      <div class="rehab-next${tracker.counts.hold ? " is-hold" : ""}">
-        <div><strong>Next step</strong>${tracker.total ? `<small>${escapeHtml(tracker.completionLabel)}</small>` : ""}</div>
-        <p>${tracker.total ? escapeHtml(tracker.nextDecision) : "Set review criteria"}</p>
+        <div class="rehab-review-date">
+          <h3>Next review</h3>
+          <button type="button" data-medical-edit-injury-plan="${planId}" data-medical-rtp-focus="review-date"
+            ${date ? `aria-label="Edit review date: ${date}"` : ""}>${date || "Set review date"}</button>
+          ${date ? timing : ""}
+        </div>
+        ${tracker.total ? `<div class="rehab-next${tracker.counts.hold ? " is-hold" : ""}">
+          <div><strong>Next step</strong><small>${escapeHtml(tracker.completionLabel)}</small></div>
+          <p>${escapeHtml(tracker.nextDecision)}</p>
+        </div>
+        <button type="button" data-medical-edit-injury-plan="${planId}" data-medical-rtp-focus="${escapeHtml(action?.key || "review")}"
+          data-medical-rtp-focus-group="${escapeHtml(action?.focusGroupKey || "")}" data-medical-rtp-focus-index="${escapeHtml(action?.focusIndex || "")}">Review progress</button>`
+          : `<div class="rehab-next">
+            <strong>Next step</strong>
+            <button type="button" data-medical-edit-injury-plan="${planId}" data-medical-rtp-focus="setup">Set review criteria</button>
+          </div>`}
       </div>
       ${renderGroup("holdRules", "Stop or review if")}
       ${hasCriteria ? `<details${tracker.items.some(item => item.status === "hold" && item.groupKey !== "holdRules") ? " open" : ""}>
@@ -212,13 +231,18 @@ export function createMedicalRtpProgramWorkspaceRenderer({
     const { player, plan } = item;
     const exercises = getMedicalBoardExercises(plan);
     const defaultFocusKey = getRehabFocusArea(plan.bodyArea, plan.injuryType).key;
-    const tracker = getMedicalRtpTrackerSummary(plan);
+    const [action] = getMedicalRtpActionQueueItems([item]);
+    const tracker = action?.tracker ?? getMedicalRtpTrackerSummary(plan);
+    const reviewFirst = tracker.counts.hold > 0 || item.review?.key === "overdue" || item.review?.daysUntil === 0;
+    const followUp = renderFollowUp(item, tracker, action);
     return `
 <section class="medical-rehab-program-panel rehab-detail" data-medical-rehab-program-panel="${escapeHtml(plan.id)}" ${selected ? "" : "hidden"}>
   <div class="medical-program-workflow">
+  <div class="rehab-program-content">
+  ${reviewFirst ? followUp : ""}
   <div class="rehab-session">
     <header>
-      <h3>Individual rehab program</h3>
+      <h3><span class="rehab-sr">Individual rehab program: </span>Exercises <small>${exercises.length}</small></h3>
       <button type="button" data-medical-rtp-exercise-open="${escapeHtml(plan.id)}" title="Add from Exercise Bank">Choose exercises</button>
     </header>
     <div role="group" aria-label="${escapeHtml(player.name || "Player")} exercises">
@@ -227,7 +251,7 @@ export function createMedicalRtpProgramWorkspaceRenderer({
         : '<p class="rehab-empty">No exercises assigned</p>'}
     </div>
     <details class="medical-program-add-exercise rehab-custom">
-      <summary>Custom exercise</summary>
+      <summary><span>Custom exercise</span><span>Edit exercise</span></summary>
       <form class="medical-rehab-program-form medical-board-exercise-form" data-medical-board-exercise-form="${escapeHtml(plan.id)}">
       <label>
       <span>Exercise</span>
@@ -260,10 +284,9 @@ export function createMedicalRtpProgramWorkspaceRenderer({
       </form>
     </details>
   </div>
-  <aside class="rehab-follow-up">
-    ${renderFollowUp(item, tracker)}
-    ${renderFieldPreview(item)}
-  </aside>
+  ${reviewFirst ? "" : followUp}
+  </div>
+  ${renderFieldPreview(item)}
   </div>
 </section>`;
   }

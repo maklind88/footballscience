@@ -43,7 +43,7 @@
 }
 #medicalTeamWorkspace .rehab-detail .medical-field-preview {
   position: relative;
-  padding: 0 .85rem .85rem;
+  padding: 0 var(--rehab-padding) var(--rehab-padding);
   display: block;
 }
 #medicalTeamWorkspace .medical-programs-workspace .medical-field-preview button[data-medical-board-edit-button] {
@@ -51,10 +51,12 @@
   width: 100%;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: start;
+  gap: .45rem;
+  min-height: 4.5rem;
   position: static;
   padding: .8rem 0;
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 650;
   background: transparent;
   border: 0;
@@ -66,6 +68,12 @@
   position: absolute;
   inset: 0;
   z-index: 6;
+}
+#medicalTeamWorkspace .medical-field-preview button span {
+  margin-left: auto;
+  color: var(--medical-action);
+  font-size: .875rem;
+  font-weight: 600;
 }
 #medicalTeamWorkspace .medical-field-preview button::after { color: var(--medical-action); }
 #medicalTeamWorkspace .rehab-detail .medical-field-preview:is(:hover, :focus-within) { border-color: var(--medical-action); }

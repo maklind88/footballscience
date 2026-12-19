@@ -78,7 +78,7 @@ ${element.type === "cone" ? `<i aria-hidden="true"></i>` : ""}
     const id = escapeHtml(plan.id);
     return `<section class="medical-program-secondary-tool medical-field-preview" data-medical-board-plan-view="${id}">
       <button type="button" data-medical-board-edit-button="${id}" data-medical-open-board-plan="${id}"
-        aria-label="Edit field board for ${escapeHtml(player.name)}" aria-haspopup="dialog">Field Board</button>
+        aria-label="Edit field board for ${escapeHtml(player.name)}" aria-haspopup="dialog">Field Board<span>Open editor</span></button>
       ${renderPitch(player, plan, false)}
     </section>`;
   }

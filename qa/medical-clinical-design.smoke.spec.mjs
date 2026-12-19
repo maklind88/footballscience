@@ -79,10 +79,10 @@ async function expectShadowFreeControls(container) {
   expect(shadows).toEqual([]);
 }
 
-async function openMedical(page, { photoPath = "", emptyProgram = false } = {}) {
+async function openMedical(page, { photoPath = "", emptyProgram = false, incomplete = false } = {}) {
   await page.emulateMedia({ colorScheme: "light" });
   await page.clock.setFixedTime(new Date("2026-09-08T16:00:00Z"));
-  await page.addInitScript(({ photoPath, emptyProgram }) => {
+  await page.addInitScript(({ photoPath, emptyProgram, incomplete }) => {
     if (localStorage.getItem("qa-medical-design-seeded")) return;
     localStorage.setItem("qa-medical-design-seeded", "true");
     const values = [0, 10, 25, 50, 75, 100];
@@ -125,12 +125,25 @@ async function openMedical(page, { photoPath = "", emptyProgram = false } = {}) 
         },
       }],
     }));
+    if (incomplete) {
+      const medical = JSON.parse(localStorage.getItem("football-medical-team-v1"));
+      const plan = medical.injuryPlans[0];
+      plan.reviewDate = "";
+      plan.rtpProgramGateCriteria = [];
+      plan.rtpProgramNextSteps = [];
+      plan.rtpProgramHoldRules = [];
+      plan.medicalBoard.exercises[0].dose = "";
+      plan.medicalBoard.exercises.push({
+        id: "qa-video", title: "Single-leg squat / step-down control", phase: "Rehab", focusArea: "knee", dose: "2 x 5",
+      });
+      localStorage.setItem("football-medical-team-v1", JSON.stringify(medical));
+    }
     localStorage.setItem("football-schedule-v1", JSON.stringify({
       selectedYear: 2026, selectedMonthIndex: 8, selectedDate: "2026-09-08", viewMode: "month",
       importVersion: "qa-medical-design",
       events: [{ id: "qa-design-training", date: "2026-09-08", type: "training", title: "Training" }],
     }));
-  }, { photoPath, emptyProgram });
+  }, { photoPath, emptyProgram, incomplete });
   await page.goto("/?workspace=medical-team");
   await page.waitForFunction(() => window.__footballScienceAppReady && document.querySelector("#loginScreen")?.hidden);
   await page.evaluate(() => {
@@ -181,6 +194,46 @@ for (const width of [1418, 320]) {
   });
 }
 
+for (const width of [1470, 390, 320]) {
+  test(`Medical incomplete program opens the right dose and review date without writing at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 763 });
+    await openMedical(page, { incomplete: true });
+    await page.locator('[data-medical-ops-tab="programs"]').click();
+    await page.locator('[data-medical-open-program-detail="qa-design-case"]').click();
+    const panel = page.locator('[data-medical-rehab-program-panel="qa-design-case"]');
+    const read = () => page.evaluate(() => localStorage.getItem("football-medical-team-v1"));
+    const before = await read();
+    await expect(panel.locator(".rehab-session > header h3 small")).toHaveText("2");
+    await expect(panel.locator(".rehab-program-content > :first-child")).toHaveClass("rehab-session");
+    await expect(panel.locator(".medical-rehab-program-dose")).toHaveText("2 x 5");
+    const session = await panel.locator(".rehab-session").boundingBox();
+    const board = await panel.locator(".medical-field-preview").boundingBox();
+    if (width === 1470) {
+      expect(board.width).toBeGreaterThan(500);
+      expect(board.y).toBeCloseTo(session.y, 0);
+      expect(board.x).toBeGreaterThan(session.x + session.width);
+    } else {
+      expect(board.y).toBeGreaterThan(session.y + session.height);
+    }
+    for (const dark of [false, true]) {
+      await setMedicalTheme(page, dark);
+      await expectPageFits(page);
+      await page.screenshot({ path: testInfo.outputPath(`incomplete-${width}-${dark ? "dark" : "light"}.png`) });
+    }
+    await panel.getByRole("button", { name: "Set review criteria" }).click();
+    await expect(page.locator("#medicalInjuryPlanForm [data-medical-rtp-focus-target]")).toContainText("Set RTP tracker");
+    await page.locator(".medical-modal-close").click();
+    await panel.getByRole("button", { name: "Set dose for Controlled strength exercise" }).click();
+    const form = panel.locator("[data-medical-board-exercise-form]");
+    await expect(form.locator('[name="title"]')).toHaveValue("Controlled strength exercise");
+    await expect(form.locator('[name="dose"]')).toBeFocused();
+    await expect(form.getByRole("button", { name: "Save changes" })).toBeVisible();
+    await panel.getByRole("button", { name: "Set review date" }).click();
+    await expect(page.locator('#medicalInjuryPlanForm [name="reviewDate"]')).toBeFocused();
+    expect(await read()).toBe(before);
+  });
+}
+
 for (const width of [1180, 820, 390, 320]) {
   test(`Medical player program and field share one pitch at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 763 });
@@ -192,6 +245,7 @@ for (const width of [1180, 820, 390, 320]) {
     const before = await readPlan();
     await expect(program.locator("h2")).toContainText("Design Player 1");
     await expect(program.locator(".rehab-training")).toContainText("0% recommended");
+    await expect(program.locator(".rehab-program-content > :first-child .is-overdue")).toHaveText("Overdue");
     const rule = program.locator(".rehab-checks li").filter({ hasText: "Review unexpected pain response" });
     await expect(rule).toBeVisible();
     await expect(rule).toContainText("Not started");

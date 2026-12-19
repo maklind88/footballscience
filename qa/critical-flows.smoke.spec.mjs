@@ -8208,7 +8208,9 @@ test("Medical operations board separates signals, cases, history and season view
   const selectedRehab = operations.locator('[data-medical-rehab-program-panel="qa-long-term-case"]');
   await expect(selectedRehab).toContainText("Next step");
   await expect(selectedRehab).toContainText("Set review criteria");
-  await expect(selectedRehab.locator(".medical-program-secondary-tool")).toContainText("Field Board");
+  const fieldBoard = selectedRehab.getByRole("region", { name: "Field board for QA Long Term ACL" });
+  await expect(fieldBoard.getByRole("button", { name: "Preview field board for QA Long Term ACL" })).toBeVisible();
+  await expect(fieldBoard.getByRole("button", { name: "Edit field board for QA Long Term ACL" })).toBeVisible();
   await expect(operations.locator("[data-medical-board-plan-view]:visible")).toHaveCount(1);
   await operations.locator("[data-medical-programs-back]").click();
   await expect(programsLayout).toHaveAttribute("data-medical-program-view", "list");

@@ -10,18 +10,18 @@
   font-variant-numeric: tabular-nums;
   container: report / inline-size;
 }
-#medicalTeamWorkspace :is(.medical-report-history, .medical-draft-recovery) .medical-report-section-heading {
+#medicalTeamWorkspace .medical-draft-recovery .medical-report-section-heading {
   padding: var(--report-inset);
   margin: 0;
 }
-#medicalTeamWorkspace :is(.medical-report-history, .medical-draft-recovery) .medical-report-section-heading h3 {
+#medicalTeamWorkspace .medical-draft-recovery .medical-report-section-heading h3 {
   color: var(--medical-ink);
   margin: 0;
   font-size: 1.125rem;
   font-weight: 650;
   letter-spacing: 0;
 }
-#medicalTeamWorkspace :is(.medical-report-history, .medical-draft-recovery) .medical-report-section-heading p {
+#medicalTeamWorkspace .medical-draft-recovery .medical-report-section-heading p {
   margin: 0.2rem 0 0;
   line-height: 1.4;
 }
@@ -78,15 +78,21 @@
 #medicalTeamWorkspace .medical-report-history .medical-ops-history-controls {
   border: 0;
   padding: 0;
-  margin: 0 var(--report-inset) 1.15rem;
+  margin: 1.15rem var(--report-inset);
+  grid-template-columns: minmax(0, 1fr) minmax(0, .42fr) minmax(0, .52fr) auto;
   gap: 0.8rem;
   background: transparent;
   box-shadow: none;
 }
+#medicalTeamWorkspace .medical-report-history .medical-ops-history-search { grid-column: auto; }
 #medicalTeamWorkspace .medical-report-history .medical-ops-history-controls :is(input, select) {
   min-height: 2.75rem;
   width: 100%;
   font-size: var(--medical-text-body);
+}
+#medicalTeamWorkspace .medical-history-filter-actions {
+  display: flex;
+  gap: .55rem;
 }
 #medicalTeamWorkspace .medical-report-history .medical-ops-history-search-button {
   min-width: 6rem;
@@ -284,7 +290,8 @@
 @container report (max-width: 44rem) {
   #medicalTeamWorkspace .medical-report-history .medical-ops-history-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
   #medicalTeamWorkspace .medical-report-history .medical-ops-history-search { grid-column: 1 / -1; }
-  #medicalTeamWorkspace .medical-report-history .medical-ops-history-search-button { grid-column: 1 / -1; justify-self: stretch; }
+  #medicalTeamWorkspace .medical-history-filter-actions { grid-column: 1 / -1; }
+  #medicalTeamWorkspace .medical-history-filter-actions button { flex: 1; }
   #medicalTeamWorkspace .medical-report-history .medical-history-entry:not([hidden]) {
     grid-template-columns: minmax(0, 1fr) auto 1rem;
     grid-template-areas: "player visibility arrow" "type type type" "detail detail detail";

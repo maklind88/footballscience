@@ -1110,7 +1110,9 @@ for (const width of [1418, 390]) {
     await openMedical(page, { photoPath: "/assets/pwa/icon-192.png" });
     await page.locator('[data-medical-ops-tab="season"]').click();
     await page.locator('[data-medical-subtab="history"]').click();
-    const history = page.locator(".medical-report-history");
+    const history = page.getByRole("region", { name: "Medical history", exact: true });
+    await expect(history.locator(":scope > header")).toHaveCount(0);
+    await expect(history.locator(":scope > :first-child")).toHaveId("medicalHistoryFilterForm");
     const groups = history.locator(".medical-history-day:visible");
     await expect(groups).toHaveCount(2);
     await expect(groups.first().locator("time")).toHaveText("Tue 8 Sept 2026");
@@ -1125,7 +1127,7 @@ for (const width of [1418, 390]) {
     const form = page.locator("#medicalHistoryFilterForm");
     const input = form.locator("[data-medical-history-search]");
     const search = form.getByRole("button", { name: "Search", exact: true });
-    await expect(form.locator(":scope > :last-child")).toHaveClass("medical-ops-history-search-button");
+    await expect(form.getByRole("button").last()).toHaveClass("medical-ops-history-search-button");
     await expect(form.locator(".medical-player-search-icon")).toHaveCSS("mask-image", /search\.svg/);
     const playerBox = await form.locator("[data-medical-history-player-filter]").boundingBox();
     const buttonBox = await search.boundingBox();
@@ -1137,6 +1139,10 @@ for (const width of [1418, 390]) {
     await search.click();
     await expect(page.locator("[data-medical-history-row]:visible")).toHaveCount(1);
     await expect(page.locator("[data-medical-history-row]:visible")).toContainText("Design Player 2");
+    const resetBox = await form.getByRole("button", { name: "Clear filters" }).boundingBox();
+    const filteredSearchBox = await search.boundingBox();
+    expect(resetBox.x + resetBox.width).toBeLessThanOrEqual(filteredSearchBox.x);
+    expect(resetBox.y).toBeCloseTo(filteredSearchBox.y, 0);
     await expectPageFits(page);
     await page.screenshot({ path: testInfo.outputPath(`history-${width}.png`) });
     await input.fill("no matching player");

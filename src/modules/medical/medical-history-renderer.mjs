@@ -72,7 +72,7 @@ export function createMedicalHistoryRenderer({
     return haystack.includes(query);
   };
 
-  const renderHistoryFilters = ({ dateOptions, playerOptions, selectedDate, selectedPlayerId, searchQuery }) => `
+  const renderHistoryFilters = ({ dateOptions, playerOptions, selectedDate, selectedPlayerId, searchQuery, filtered }) => `
 <form class="medical-ops-history-controls" id="medicalHistoryFilterForm" data-medical-history-filter-form aria-label="Filter medical history">
 <label class="medical-ops-history-search">
 <span>Search</span>
@@ -95,7 +95,10 @@ ${dateOptions.map((date) => `<option value="${escapeHtml(date)}"${date === selec
 ${playerOptions.map((player) => `<option value="${escapeHtml(player.id)}"${player.id === selectedPlayerId ? " selected" : ""}>${escapeHtml(player.name)}</option>`).join("")}
 </select>
 </label>
-<button type="submit" class="medical-ops-history-search-button">Search</button>
+<div class="medical-history-filter-actions">
+  ${filtered ? '<button type="button" data-medical-history-reset>Clear filters</button>' : ""}
+  <button type="submit" class="medical-ops-history-search-button">Search</button>
+</div>
 </form>
 `;
 
@@ -118,14 +121,8 @@ ${playerOptions.map((player) => `<option value="${escapeHtml(player.id)}"${playe
     const initialVisibleCount = Math.min(filteredEvents.length, historyPageSize);
     const filtered = normalizedQuery || selectedDate !== "all" || selectedPlayerId !== "all";
     return `
-<section class="medical-report-history" aria-labelledby="medical-history-title">
-  <header class="medical-report-section-heading">
-    <div><h3 id="medical-history-title">Medical history</h3>
-      <p role="status">${filtered ? `${filteredEvents.length} of ` : ""}${allEvents.length} recent ${allEvents.length === 1 ? "entry" : "entries"}</p>
-    </div>
-    ${filtered ? '<button type="button" data-medical-history-reset>Clear filters</button>' : ""}
-  </header>
-  ${renderHistoryFilters({ dateOptions, playerOptions, selectedDate, selectedPlayerId, searchQuery })}
+<section class="medical-report-history" aria-label="Medical history">
+  ${renderHistoryFilters({ dateOptions, playerOptions, selectedDate, selectedPlayerId, searchQuery, filtered })}
   <div class="medical-ops-history-table" data-medical-history-table data-medical-history-page-size="${historyPageSize}">
     ${filteredEvents.length
       ? renderDays(filteredEvents, initialVisibleCount)

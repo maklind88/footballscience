@@ -1,6 +1,9 @@
 import { createMedicalRehabFieldRenderer } from "./medical-rehab-field-renderer.mjs";
 import { getMedicalRtpActionQueueItems, getMedicalRtpTrackerSummary } from "./medical-rtp-tracker-helpers.mjs";
-import { createMedicalRtpProgramResourcesRenderer, dateLabel } from "./medical-rtp-program-resources-renderer.mjs";
+import {
+  createMedicalRtpProgramResourcesRenderer, dateLabel, exerciseDose, programDates,
+  programInjury, programTraining, reviewTiming, trackerProgress,
+} from "./medical-rtp-program-resources-renderer.mjs";
 import { getMedicalRtpExerciseCatalogItems } from "./medical-rtp-exercise-bank-data.mjs";
 import { createMedicalDisplayHelpers } from "./medical-display-helpers.mjs";
 import { getMedicalExerciseDemonstration, renderMedicalExerciseMedia } from "./medical-rtp-exercise-media.mjs";
@@ -16,47 +19,12 @@ const defaultEscapeHtml = (value) =>
 const defaultFormatMedicalDateLabel = (value) => String(value || "-");
 const defaultGetMedicalRtpPhaseOption = (value) => ({ label: String(value || "Not set") });
 
-const getParticipationTone = (participation) => {
-  const value = Number(participation);
-  if (!Number.isFinite(value)) return "neutral";
-  if (value <= 0) return "unavailable";
-  if (value < 100) return "modified";
-  return "full";
-};
-
-const getProgramPlayerItems = (summary = {}) => {
-  const signals = Array.isArray(summary.signals) ? summary.signals : [];
-  const items = signals
-    .map((signal) => {
-      const plan = signal.activePlan || null;
-      return {
-        player: signal.player || {},
-        plan,
-        signal,
-        tracker: plan ? getMedicalRtpTrackerSummary(plan) : null,
-      };
-    });
-  const playerIds = new Set(items.map((item) => String(item.player?.id || "")).filter(Boolean));
-  (Array.isArray(summary.activeCases) ? summary.activeCases : []).forEach(({ player = {}, plan = {} } = {}) => {
-    const playerId = String(player.id || "");
-    if (!playerId || !plan?.id || playerIds.has(playerId)) return;
-    playerIds.add(playerId);
-    items.push({
-      player,
-      plan,
-      signal: { player, activePlan: plan, primaryActionDriver: plan.injuryType || "Active RTP case" },
-      tracker: getMedicalRtpTrackerSummary(plan),
-    });
-  });
-  return items.sort((first, second) => {
-      const firstActive = first.plan ? 1 : 0;
-      const secondActive = second.plan ? 1 : 0;
-      if (firstActive !== secondActive) return secondActive - firstActive;
-      const firstParticipation = Number(first.plan?.participation ?? 101);
-      const secondParticipation = Number(second.plan?.participation ?? 101);
-      if (firstParticipation !== secondParticipation) return firstParticipation - secondParticipation;
-      return String(first.player.name || "").localeCompare(String(second.player.name || ""));
-    });
+// Active rows and their detail views share plan IDs. Only the new-program picker is per player.
+const getStarters = (signals, boardItems) => {
+  const active = new Set(boardItems.map(({ player }) => player.id));
+  return (Array.isArray(signals) ? signals : [])
+    .filter(({ player, activePlan }) => player?.id && !activePlan && !active.has(player.id))
+    .sort((a, b) => String(a.player.name || "").localeCompare(String(b.player.name || "")));
 };
 
 const getBoardItems = (summary = {}) =>
@@ -114,7 +82,7 @@ export function createMedicalRtpProgramWorkspaceRenderer({
   getMedicalRtpPhaseOption = defaultGetMedicalRtpPhaseOption,
 } = {}) {
   const { renderList, renderExerciseBankOverlay } = createMedicalRtpProgramResourcesRenderer({
-    escapeHtml, renderMedicalPlayerAvatar, getMedicalRtpPhaseOption, getMedicalBoardExercises, getParticipationTone,
+    escapeHtml, renderMedicalPlayerAvatar, getMedicalRtpPhaseOption, getMedicalBoardExercises,
   });
 
   const { renderFieldPreview, renderFieldEditor } = createMedicalRehabFieldRenderer({
@@ -123,9 +91,7 @@ export function createMedicalRtpProgramWorkspaceRenderer({
 
   function renderProgramHeader({ player, plan }, selected) {
     const id = escapeHtml(plan.id);
-    const dates = [dateLabel(plan.startDate), dateLabel(plan.endDate)].filter(Boolean).join(" &ndash; ");
-    const area = normalizeFocusText(plan.injuryType).includes(normalizeFocusText(plan.bodyArea)) ? "" : plan.bodyArea;
-    const injury = [plan.injuryType, area].filter(Boolean).map(escapeHtml).join(" &middot; ");
+    const dates = programDates(plan);
     return `<div class="rehab-identity" data-medical-board-name-option="${id}" ${selected ? "" : "hidden"}>
       ${renderMedicalPlayerAvatar(player, "medical-program-avatar")}
       <div class="rehab-person">
@@ -133,12 +99,12 @@ export function createMedicalRtpProgramWorkspaceRenderer({
         ${player.position ? `<span>${escapeHtml(player.position)}</span>` : ""}
       </div>
       <div class="rehab-injury">
-        <strong>${injury || "Medical plan"}</strong>
+        <strong>${escapeHtml(programInjury(plan))}</strong>
         ${dates ? `<span class="rehab-dates">${dates}</span>` : ""}
       </div>
       <div class="rehab-training">
         <strong>${escapeHtml(getMedicalRtpPhaseOption(plan.rtpPhase).label)}</strong>
-        <span>${plan.participation == null ? "Not set" : escapeHtml(plan.participation) + "% recommended"}</span>
+        <span>${programTraining(plan)}</span>
       </div>
       <button type="button" class="rehab-edit-plan" data-medical-edit-injury-plan="${id}">Edit plan</button>
     </div>`;
@@ -158,7 +124,7 @@ export function createMedicalRtpProgramWorkspaceRenderer({
   };
 
   function renderExercise(exercise, plan, index) {
-    const dose = String(exercise.dose ?? "").trim() || String(exercise.data ?? "").trim();
+    const dose = exerciseDose(exercise);
     const detail = String(exercise.detail || "").trim();
     const catalogExercise = getMedicalRtpExerciseCatalogItems().find(item => item.name === exercise.title);
     const id = escapeHtml(exercise.id);
@@ -197,18 +163,16 @@ export function createMedicalRtpProgramWorkspaceRenderer({
     const hasCriteria = tracker.items.some(item => ["gateCriteria", "nextSteps"].includes(item.groupKey));
     const date = dateLabel(plan.reviewDate) || (plan.reviewDate ? escapeHtml(formatMedicalDateLabel(plan.reviewDate)) : "");
     const planId = escapeHtml(plan.id);
-    const timing = review?.key === "overdue" ? '<b class="is-overdue">Overdue</b>'
-      : review?.daysUntil === 0 && review.key === "due" ? "<b>Today</b>" : "";
     return `<section class="rehab-review" aria-label="Clinical program decisions">
       <div class="rehab-review-heading">
         <div class="rehab-review-date">
           <h3>Next review</h3>
           <button type="button" data-medical-edit-injury-plan="${planId}" data-medical-rtp-focus="review-date"
             ${date ? `aria-label="Edit review date: ${date}"` : ""}>${date || "Set review date"}</button>
-          ${date ? timing : ""}
+          ${date ? reviewTiming(review) : ""}
         </div>
         ${tracker.total ? `<div class="rehab-next${tracker.counts.hold ? " is-hold" : ""}">
-          <div><strong>Next step</strong><small>${escapeHtml(tracker.completionLabel)}</small></div>
+          <strong>Next step</strong>
           <p>${escapeHtml(tracker.nextDecision)}</p>
         </div>
         <button type="button" data-medical-edit-injury-plan="${planId}" data-medical-rtp-focus="${escapeHtml(action?.key || "review")}"
@@ -218,6 +182,7 @@ export function createMedicalRtpProgramWorkspaceRenderer({
             <button type="button" data-medical-edit-injury-plan="${planId}" data-medical-rtp-focus="setup">Set review criteria</button>
           </div>`}
       </div>
+      ${trackerProgress(tracker)}
       ${renderGroup("holdRules", "Stop or review if")}
       ${hasCriteria ? `<details${tracker.items.some(item => item.status === "hold" && item.groupKey !== "holdRules") ? " open" : ""}>
         <summary>Progression criteria</summary>
@@ -292,8 +257,8 @@ export function createMedicalRtpProgramWorkspaceRenderer({
   }
 
   const renderRtpProgramsWorkspace = (summary = {}, exerciseCount = 0) => {
-    const playerItems = getProgramPlayerItems(summary);
     const boardItems = getBoardItems(summary);
+    const starters = getStarters(summary.signals, boardItems);
     const requestedSelectedPlanId = String(summary.selectedMedicalBoardPlanId || "");
     const selectedPlanId = boardItems.some((item) => item.plan?.id === requestedSelectedPlanId)
       ? requestedSelectedPlanId
@@ -302,7 +267,7 @@ export function createMedicalRtpProgramWorkspaceRenderer({
     return `
 <div class="medical-rtp-programs-workspace medical-programs-workspace">
 <section class="medical-programs-layout medical-programs-layout-${escapeHtml(programView)}" data-medical-programs-layout data-medical-program-view="${escapeHtml(programView)}" aria-label="Medical programs workspace">
-${renderList(playerItems, boardItems, selectedPlanId, exerciseCount)}
+${renderList(starters, boardItems, selectedPlanId, exerciseCount)}
 ${renderMedicalBoard(boardItems, selectedPlanId)}
 </section>
 ${boardItems.map(renderFieldEditor).join("")}

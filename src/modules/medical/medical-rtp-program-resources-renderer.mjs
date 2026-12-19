@@ -1,3 +1,5 @@
+import { getMedicalRtpTrackerSummary } from "./medical-rtp-tracker-helpers.mjs";
+
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
 });
@@ -7,8 +9,56 @@ export function dateLabel(value) {
   return Number.isFinite(time) ? dateFormat.format(time) : "";
 }
 
+export function programDates(plan) {
+  const start = dateLabel(plan.startDate);
+  const end = dateLabel(plan.endDate);
+  if (start && end) return `${start} &ndash; ${end}`;
+  return start ? `From ${start}` : end ? `Until ${end}` : "";
+}
+
+export function programTraining({ participation }) {
+  const value = Number(participation);
+  return String(participation ?? "").trim() && Number.isFinite(value)
+    ? `${value}% recommended` : "Not set";
+}
+
+export function exerciseDose(exercise) {
+  return String(exercise.dose ?? "").trim() || String(exercise.data ?? "").trim();
+}
+
+export function programInjury(plan) {
+  const injury = String(plan.injuryType || "Medical plan");
+  const area = String(plan.bodyArea || "");
+  return !area || injury.toLowerCase().includes(area.toLowerCase()) ? injury : `${injury} · ${area}`;
+}
+
+export function reviewTiming(review) {
+  if (review?.key === "overdue") return '<b class="is-overdue">Overdue</b>';
+  if (review?.key === "due" && review.daysUntil === 0) return '<b class="is-today">Today</b>';
+  return "";
+}
+
+export function trackerProgress(tracker) {
+  if (!tracker.total) return "";
+  const { passed } = tracker.counts;
+  return `<div class="rehab-progress">
+    <small>${passed}/${tracker.total} ${tracker.total === 1 ? "step" : "steps"} passed</small>
+    <span class="medical-report-track" aria-hidden="true"><span style="width:${100 * passed / tracker.total}%"></span></span>
+  </div>`;
+}
+
+const programFilters = [
+  ["hold", "On hold", item => item.tracker.counts.hold > 0],
+  ["overdue", "Overdue", item => item.review?.key === "overdue"],
+  ["today", "Due today", item => item.review?.daysUntil === 0],
+  ["upcoming", "Next 7 days", item => item.review?.key === "due" && item.review.daysUntil > 0],
+  ["unscheduled", "No review date", item => !item.plan.reviewDate],
+  ["empty", "No exercises", item => !item.exercises.length],
+  ["dose", "Missing dose", item => item.missingDose],
+];
+
 export function createMedicalRtpProgramResourcesRenderer({
-  escapeHtml: text, renderMedicalPlayerAvatar, getMedicalRtpPhaseOption, getMedicalBoardExercises, getParticipationTone,
+  escapeHtml: text, renderMedicalPlayerAvatar, getMedicalRtpPhaseOption, getMedicalBoardExercises,
 }) {
   const renderExerciseBankOverlay = () => `
 <div class="medical-rtp-exercise-overlay" data-medical-rtp-exercise-overlay hidden aria-hidden="true">
@@ -52,40 +102,38 @@ export function createMedicalRtpProgramResourcesRenderer({
 
   function renderReview(plan, review) {
     const date = dateLabel(plan.reviewDate);
-    const overdue = review?.key === "overdue";
-    const label = overdue ? "Overdue" : review?.key === "due" && review.daysUntil === 0 ? "Today" : "";
     return `<div class="medical-rehab-review">
       <span class="medical-rehab-label">Next review</span>
-      ${date ? `<strong>${date}</strong>` : "<small>Not scheduled</small>"}
-      ${date && label ? `<small class="${overdue ? "is-overdue" : "is-today"}">${label}</small>` : ""}
+      ${date ? `<strong>${date}</strong>${reviewTiming(review)}` : "<small>Not scheduled</small>"}
     </div>`;
   }
 
-  function renderActiveRow({ player, plan, tracker, signal }, review, selectedPlanId) {
-    const participation = Number(plan.participation ?? signal.record?.participation ?? 100);
-    const count = getMedicalBoardExercises(plan).length;
-    const dates = [dateLabel(plan.startDate), dateLabel(plan.endDate)].filter(Boolean).join(" &ndash; ");
-    const hold = tracker.counts.hold > 0;
+  function renderActiveRow(item, selectedPlanId) {
+    const { player, plan, tracker, review, exercises, missingDose } = item;
+    const count = exercises.length;
+    const dates = programDates(plan);
     const id = text(plan.id);
-    const injury = plan.injuryType || signal.primaryDriver || signal.primaryActionDriver || "Medical plan";
-    return `<article class="medical-program-player-row medical-program-player-row-${getParticipationTone(participation)}"
+    const injury = programInjury(plan);
+    const filters = programFilters.filter(([, , match]) => match(item)).map(([key]) => key);
+    return `<article class="medical-program-player-row" data-rehab-filters="${filters.join(" ")}"
+      data-rehab-number="${text(player.number ?? "")}"
       data-medical-select-board-plan="${id}" aria-selected="${plan.id === selectedPlanId}">
       ${renderIdentity(player)}
       <div class="medical-rehab-injury">
         <strong>${text(injury)}</strong>
-        ${plan.bodyArea ? `<small>${text(plan.bodyArea)}</small>` : ""}
         ${dates ? `<small>${dates}</small>` : ""}
       </div>
       <div class="medical-rehab-stage">
         <span class="medical-rehab-label">Training</span>
         <strong>${text(getMedicalRtpPhaseOption(plan.rtpPhase).label)}</strong>
-        <small>${Number.isFinite(participation) ? participation + "% recommended" : "Not set"}</small>
+        <small>${programTraining(plan)}</small>
       </div>
       <div class="medical-rehab-exercises">
+        <span class="medical-rehab-label">Program</span>
         ${count ? `<strong>${count} exercise${count === 1 ? "" : "s"}</strong>`
           : `<button type="button" data-medical-rtp-exercise-open="${id}" aria-label="Add exercises for ${text(player.name)}">Add exercises</button>`}
-        ${hold ? '<small class="is-overdue">On hold</small>' : tracker.total
-          ? `<small>${tracker.counts.passed}/${tracker.total} ${tracker.total === 1 ? "step" : "steps"} passed</small>` : ""}
+        ${tracker.counts.hold ? '<b class="is-overdue">On hold</b>' : trackerProgress(tracker)}
+        ${missingDose ? '<b class="is-missing">Missing dose</b>' : ""}
       </div>
       ${renderReview(plan, review)}
       <button type="button" class="medical-program-row-action" data-medical-open-program-detail="${id}"
@@ -93,10 +141,25 @@ export function createMedicalRtpProgramResourcesRenderer({
     </article>`;
   }
 
-  function renderList(items, boardItems, selectedPlanId, exerciseCount) {
-    const active = items.filter(item => item.plan);
-    const starters = items.filter(item => !item.plan);
-    const reviews = new Map(boardItems.map(item => [item.plan.id, item.review]));
+  function renderFilters(active) {
+    if (active.length < 2) return "";
+    const options = programFilters.map(([key, label, match]) => {
+      const count = active.filter(match).length;
+      return count ? `<option value="${key}">${label} (${count})</option>` : "";
+    }).join("");
+    return `<div class="rehab-filters" role="search" aria-label="Filter rehab programs">
+      <label class="medical-rehab-search"><input type="search" placeholder="Search player or injury" aria-label="Search player or injury"></label>
+      ${options ? `<select aria-label="Program status"><option value="">All programs</option>${options}</select>` : ""}
+      <button type="button" hidden>Clear filters</button>
+      <span role="status"></span>
+    </div>`;
+  }
+
+  function renderList(starters, boardItems, selectedPlanId, exerciseCount) {
+    const active = boardItems.map(item => {
+      const exercises = getMedicalBoardExercises(item.plan);
+      return { ...item, tracker: getMedicalRtpTrackerSummary(item.plan), exercises, missingDose: exercises.some(exercise => !exerciseDose(exercise)) };
+    });
     return `<article class="medical-program-list-panel" data-medical-program-list-panel ${selectedPlanId ? "hidden" : ""}>
       <header class="medical-rehab-toolbar">
         <h2>Player programs</h2>
@@ -108,9 +171,10 @@ export function createMedicalRtpProgramResourcesRenderer({
         </div>
       </header>
       <div class="medical-program-player-list medical-program-active-list" aria-label="Rehab programs">
+        ${renderFilters(active)}
         ${active.length ? `<div class="medical-rehab-columns" aria-hidden="true">
           <span>Player</span><span>Injury &amp; dates</span><span>Training</span><span>Program</span><span>Next review</span>
-        </div>${active.map(item => renderActiveRow(item, reviews.get(item.plan.id), selectedPlanId)).join("")}`
+        </div>${active.map(item => renderActiveRow(item, selectedPlanId)).join("")}`
           : '<div class="medical-empty-inline">No active programs</div>'}
       </div>
       ${starters.length ? renderPicker(starters) : ""}
@@ -120,12 +184,45 @@ export function createMedicalRtpProgramResourcesRenderer({
   return { renderList, renderExerciseBankOverlay };
 }
 
+const normalize = value => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+
+function mountProgramFilters(filters) {
+  if (!filters) return;
+  const search = filters.querySelector("input");
+  const filter = filters.querySelector("select");
+  const clear = filters.querySelector("button");
+  const status = filters.querySelector("[role=status]");
+  const rows = Array.from(filters.parentElement.querySelectorAll("[data-rehab-filters]"), row => ({
+    row, terms: normalize([row.querySelector(".medical-program-player-identity").textContent,
+      row.querySelector(".medical-rehab-injury").textContent, "#" + row.dataset.rehabNumber].join(" ")),
+  }));
+  const apply = () => {
+    const query = normalize(search.value);
+    const key = filter?.value;
+    let shown = 0;
+    for (const { row, terms } of rows) {
+      row.hidden = !terms.includes(query) || Boolean(key && !row.dataset.rehabFilters.split(" ").includes(key));
+      if (!row.hidden) shown++;
+    }
+    clear.hidden = !query && !key;
+    status.textContent = !shown ? "No matching programs" : clear.hidden ? "" : `${shown} of ${rows.length} programs`;
+  };
+  search.addEventListener("input", apply);
+  filter?.addEventListener("change", apply);
+  clear.addEventListener("click", () => {
+    search.value = "";
+    if (filter) filter.value = "";
+    apply();
+    search.focus();
+  });
+}
+
 export function mountMedicalProgramPicker(workspace) {
+  mountProgramFilters(workspace.querySelector?.(".rehab-filters"));
   const dialog = workspace.querySelector?.(".medical-program-squad-starters");
   if (!dialog) return;
   const input = dialog.querySelector("input");
   const options = Array.from(dialog.querySelectorAll("[data-medical-create-program]"));
-  const normalize = value => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
   const filter = () => {
     const query = normalize(input.value);
     for (const option of options) option.hidden = !normalize(option.textContent).includes(query);

@@ -79,10 +79,10 @@ async function expectShadowFreeControls(container) {
   expect(shadows).toEqual([]);
 }
 
-async function openMedical(page, { photoPath = "", emptyProgram = false, incomplete = false, longHistory = false } = {}) {
+async function openMedical(page, { photoPath = "", emptyProgram = false, incomplete = false, longHistory = false, severalPrograms = false } = {}) {
   await page.emulateMedia({ colorScheme: "light" });
   await page.clock.setFixedTime(new Date("2026-09-08T16:00:00Z"));
-  await page.addInitScript(({ photoPath, emptyProgram, incomplete, longHistory }) => {
+  await page.addInitScript(({ photoPath, emptyProgram, incomplete, longHistory, severalPrograms }) => {
     if (localStorage.getItem("qa-medical-design-seeded")) return;
     localStorage.setItem("qa-medical-design-seeded", "true");
     const values = [0, 10, 25, 50, 75, 100];
@@ -125,6 +125,20 @@ async function openMedical(page, { photoPath = "", emptyProgram = false, incompl
         },
       }],
     }));
+    if (severalPrograms) {
+      const medical = JSON.parse(localStorage.getItem("football-medical-team-v1"));
+      const [plan] = medical.injuryPlans;
+      plan.medicalBoard.exercises[0].dose = "";
+      medical.injuryPlans.push({
+        ...plan, id: "qa-second", playerId: players[1].id, injuryType: "Ankle injury", bodyArea: "Left ankle",
+        reviewDate: "2026-09-08", rtpProgramTracker: { gateCriteria: ["passed"], nextSteps: ["hold"] },
+        medicalBoard: { exercises: [{ ...plan.medicalBoard.exercises[0], dose: "2 x 5" }] },
+      }, {
+        ...plan, id: "qa-third", playerId: players[2].id, injuryType: "Shoulder injury",
+        bodyArea: "Right shoulder", reviewDate: "", medicalBoard: { exercises: [] },
+      });
+      localStorage.setItem("football-medical-team-v1", JSON.stringify(medical));
+    }
     if (longHistory) {
       const medical = JSON.parse(localStorage.getItem("football-medical-team-v1"));
       const records = medical.records.slice(0, 5);
@@ -151,7 +165,7 @@ async function openMedical(page, { photoPath = "", emptyProgram = false, incompl
       importVersion: "qa-medical-design",
       events: [{ id: "qa-design-training", date: "2026-09-08", type: "training", title: "Training" }],
     }));
-  }, { photoPath, emptyProgram, incomplete, longHistory });
+  }, { photoPath, emptyProgram, incomplete, longHistory, severalPrograms });
   await page.goto("/?workspace=medical-team");
   await page.waitForFunction(() => window.__footballScienceAppReady && document.querySelector("#loginScreen")?.hidden);
   await page.evaluate(() => {
@@ -159,6 +173,55 @@ async function openMedical(page, { photoPath = "", emptyProgram = false, incompl
     window.dispatchEvent(new CustomEvent("platform:open-workspace", { detail: { workspaceId: "medical-team" } }));
   });
   await expect(page.locator(".medical-position-group-head").first()).toBeVisible();
+}
+
+for (const width of [1418, 820, 390, 320]) {
+  test(`Medical Rehab filters keep the correct program and don't write at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openMedical(page, { severalPrograms: true });
+    const read = () => page.evaluate(() => localStorage.getItem("football-medical-team-v1"));
+    await page.getByRole("button", { name: "Rehab", exact: true }).click();
+    const before = await read();
+    const list = page.locator("[data-medical-program-list-panel]");
+    const rows = list.locator("[data-medical-select-board-plan]:visible");
+    const search = list.getByRole("searchbox", { name: "Search player or injury" });
+    const filter = list.getByRole("combobox", { name: "Program status" });
+    await expect(rows).toHaveCount(3);
+    for (const row of await rows.all()) {
+      const identity = await row.locator(".medical-program-player-identity").boundingBox();
+      const open = await row.locator("[data-medical-open-program-detail]").boundingBox();
+      expect(identity.x + identity.width).toBeLessThanOrEqual(open.x);
+    }
+    expect(await list.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: testInfo.outputPath("programs.png"), fullPage: true });
+    for (const [key, planId] of [
+      ["overdue", "qa-design-case"], ["unscheduled", "qa-third"], ["today", "qa-second"],
+      ["empty", "qa-third"], ["dose", "qa-design-case"], ["hold", "qa-second"],
+    ]) {
+      await filter.selectOption(key);
+      await expect(rows).toHaveCount(1);
+      await expect(rows).toHaveAttribute("data-medical-select-board-plan", planId);
+    }
+    await search.fill("knee");
+    await expect(rows).toHaveCount(0);
+    await expect(list.getByText("No matching programs")).toBeVisible();
+    await list.getByRole("button", { name: "Clear filters" }).click();
+    await expect(search).toBeFocused();
+    await expect(rows).toHaveCount(3);
+    await search.fill("Ankle");
+    await expect(rows).toHaveCount(1);
+    await rows.getByRole("button", { name: /Open program/ }).click();
+    const detail = page.locator("[data-medical-rehab-program-panel]:visible");
+    await expect(detail).toHaveAttribute("data-medical-rehab-program-panel", "qa-second");
+    await expect(detail.locator(".rehab-progress")).toContainText("1/3 steps passed");
+    await expect(detail.locator(".rehab-checks .is-hold")).toBeVisible();
+    await expectPageFits(page);
+    await page.screenshot({ path: testInfo.outputPath("program-hold.png"), fullPage: true });
+    await page.getByRole("button", { name: "Player programs", exact: true }).click();
+    await expect(search).toHaveValue("Ankle");
+    await expect(rows).toHaveCount(1);
+    expect(await read()).toBe(before);
+  });
 }
 
 for (const width of [1418, 320]) {
@@ -1021,10 +1084,19 @@ for (const width of [1470, 820, 390, 320]) {
       }
       await expect(page.locator("[data-medical-operations-system]")).toBeVisible();
       await expectPageFits(page);
-      if (width < 640 && ["signals", "history"].includes(tab)) {
+      if (width < 640 && tab === "signals") {
         const label = room.locator(".medical-ops-table-row > [data-label='Player']").first();
         await expect(label).toBeVisible();
         await expect(label).toHaveCSS("grid-column", "1 / -1");
+      }
+      if (width < 640 && tab === "history") {
+        const row = room.locator("[data-medical-history-row]:visible").first();
+        const identity = row.locator(".medical-history-identity");
+        await expect(identity).toBeVisible();
+        await expect(identity).toContainText("Design Player");
+        const player = await identity.boundingBox();
+        const detail = await row.locator(".medical-history-detail").boundingBox();
+        expect(player.y + player.height).toBeLessThanOrEqual(detail.y);
       }
       if (width < 640 && tab === "cases") {
         const identity = room.getByRole("button", { name: "Open Design Player 1: Knee injury", exact: true });
@@ -1051,7 +1123,10 @@ for (const width of [1470, 820, 390, 320]) {
         await expect(room.locator("[data-medical-program-list-panel]")).toBeVisible();
       }
     }
-    await expect(page.locator(".medical-metrics-grid")).toBeVisible();
+    const summary = room.locator("[data-medical-reports-workspace]");
+    await expect(summary.locator(".medical-report-daily")).toBeVisible();
+    await expect(summary.locator(".medical-report-daily .medical-metric-card:visible")).toHaveCount(4);
+    await expect(summary.locator(".medical-report-participation .medical-metric-card:visible")).toHaveCount(2);
   });
 }
 

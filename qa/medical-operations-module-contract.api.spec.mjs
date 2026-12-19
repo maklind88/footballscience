@@ -216,6 +216,16 @@ test("Medical operations renderer owns operations tabs, private system, and coac
   expect(programsMarkup).not.toContain('data-medical-create-program="p1"');
   expect(programsMarkup).not.toContain('data-medical-create-program="p2"');
   expect(programsMarkup).toContain("2 active");
+  const samePlayer = renderer.renderPrivateSystem({
+    ...summary,
+    activeCases: [...summary.activeCases, {
+      player: signal.player, plan: { id: "another-plan", injuryType: "Shoulder" },
+    }],
+  }, "programs", "2026-05-31");
+  expect(samePlayer).toContain("3 active");
+  expect(samePlayer).toContain('data-medical-open-program-detail="another-plan"');
+  expect(samePlayer).not.toContain("100% recommended");
+  expect(samePlayer).not.toContain('data-medical-create-program="p1"');
   expect(programsMarkup).toContain("Create program");
   expect(programsMarkup).toContain("Field Board");
   expect(programsMarkup).toContain("medical-field-preview");

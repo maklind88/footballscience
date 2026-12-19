@@ -9,6 +9,10 @@
   color: var(--idp-profile-ink);
 }
 .idp-bio-conversation { min-width: 0; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 761px) {
+  .idp-player-bio:has(.idp-bio-private) { align-items: stretch; }
+  .idp-bio-conversation > article { align-content: center; }
+}
 .idp-player-bio > article,
 .idp-bio-conversation > article {
   min-width: 0;

@@ -150,6 +150,12 @@ test("a single-position player shows only ST and staff can rate it directly", as
   expect(writes).toEqual([]);
 });
 
+async function expectAlignedProfileCards(page) {
+  const pitchCard = await page.locator(".idp-bio-facts").boundingBox();
+  const staffNotes = await page.locator(".idp-bio-private").boundingBox();
+  expect(Math.abs(pitchCard.y + pitchCard.height - (staffNotes.y + staffNotes.height))).toBeLessThan(1);
+}
+
 test("the profile pitch grows on desktop while keeping the goalkeeper aligned and facts visible", async ({ page }, info) => {
   await page.setViewportSize({ width: 1470, height: 763 });
   await mount(page, { squadPlayer: { ...player, position: "Goalkeeper", primaryRole: "GK", secondaryRoles: [] } });
@@ -163,9 +169,26 @@ test("the profile pitch grows on desktop while keeping the goalkeeper aligned an
   expect(pin.x + pin.width / 2).toBeCloseTo(field.x + field.width / 2, 0);
   expect((pin.y + pin.height / 2 - field.y) / field.height).toBeCloseTo(.86, 2);
   await expect(page.locator(".idp-bio-attributes")).toBeInViewport({ ratio: 1 });
+  await expectAlignedProfileCards(page);
   await page.screenshot({ path: info.outputPath("profile-goalkeeper.png"), fullPage: true });
   await page.setViewportSize({ width: 1470, height: 960 });
   expect((await pitch.boundingBox()).width).toBeGreaterThan(field.width);
+  await expectAlignedProfileCards(page);
+});
+
+test("staff notes and the pitch stay aligned as notes expand and stack on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 763 });
+  await mount(page, { initialProfile: response("Focus on quick distribution.\n".repeat(12), 1) });
+  const notes = page.getByText("Show notes");
+  await notes.click();
+  await expect(page.locator(".idp-bio-notes")).toBeVisible();
+  await expectAlignedProfileCards(page);
+  await notes.click();
+  await expectAlignedProfileCards(page);
+  await page.setViewportSize({ width: 390, height: 763 });
+  const card = await page.locator(".idp-bio-facts").boundingBox();
+  const conversation = await page.locator(".idp-bio-conversation").boundingBox();
+  expect(conversation.y).toBeGreaterThan(card.y + card.height);
 });
 
 test("the compact profile pitch keeps adjacent roles and both goals separated", async ({ page }, info) => {

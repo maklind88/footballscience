@@ -3,7 +3,6 @@
 .idp-bio-facts {
   --bio-primary: #108348;
   --bio-alternate: #fac34b;
-  align-self: start;
 }
 .idp-bio-pitch-layout {
   display: grid;

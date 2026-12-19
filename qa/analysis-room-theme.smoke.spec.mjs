@@ -145,7 +145,8 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
           await search.clear();
         }
         if (name === "FS Player") {
-          await expectContrast(room.locator(".video-analysis-timeline-view-select").getByText("Timeline", { exact: true }));
+          await expectContrast(room.getByRole("combobox", { name: "Timeline view", exact: true }));
+          await expectContrast(room.getByRole("group", { name: "Timeline staff filter" }).getByRole("button", { name: /^My tags/ }));
           await expectContrast(room.getByRole("button", { name: "Load local match video", exact: true }));
           if (dark) {
             await expect(room.locator(".video-analysis-lane__label").first()).toHaveCSS("box-shadow", "none");

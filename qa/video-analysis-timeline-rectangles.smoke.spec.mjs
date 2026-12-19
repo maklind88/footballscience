@@ -195,6 +195,12 @@ for (const width of [1470, 390]) {
       expect(block.markerWidth).toBeCloseTo(Math.max(6, block.width), 1);
     }
     expect(code.blocks.find(block => block.id === "tiny").width).toBeCloseTo(code.width * 100 / 120000, 1);
+    // A taller timeline alone can leave the code window on top of the lane labels.
+    const dock = page.locator('[data-video-analysis-code-pip="code-window"]');
+    const timelinePanel = page.locator('[data-video-analysis-code-pip="timeline"]');
+    const [dockBox, panelBox] = await Promise.all([dock.boundingBox(), timelinePanel.boundingBox()]);
+    const [upper, lower] = width < 720 ? [panelBox, dockBox] : [dockBox, panelBox];
+    expect(upper.y + upper.height).toBeLessThanOrEqual(lower.y + 1);
     await category.click();
     await expectSelectedContrast(category);
     if (width === 390) {

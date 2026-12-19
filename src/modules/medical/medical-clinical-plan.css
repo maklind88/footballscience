@@ -3,6 +3,7 @@
 @import url("./medical-clinical-dialogs.css");
 @import url("./medical-rtp-workflow.css");
 @import url("./medical-rehab-resources.css");
+@import url("./medical-exercise-bank.css");
 @import url("./medical-plan-workspace.css");
 
 #medicalTeamWorkspace .medical-modal-body-plan :is(.medical-modal-main, .medical-modal-side) {

@@ -188,13 +188,17 @@ export function bindMedicalRuntimeBindings(deps = {}) {
   const filterMedicalRtpExerciseCatalog = () => {
     const catalog = queryWorkspace(workspaceElement, "[data-medical-rtp-exercise-catalog]");
     if (!catalog) return;
+    const scroller = catalog.closest?.("[data-medical-rtp-exercise-overlay-body]");
+    if (scroller) scroller.scrollTop = 0;
     const normalize = value => String(value || "").toLowerCase().replace(/[-/]+/g, " ").trim();
     const query = catalog.querySelector("[data-medical-rtp-exercise-search]")?.value?.trim() || "";
     const terms = normalize(query).split(/\s+/);
     const filters = Array.from(catalog.querySelectorAll("[data-medical-rtp-exercise-filter]")).reduce((acc, control) => {
+      if (control.type === "radio" && !control.checked) return acc;
       acc[control.dataset.medicalRtpExerciseFilter] = String(control.value || "all").toLowerCase();
       return acc;
     }, {});
+    const formatCounts = { all: 0, video: 0, protocol: 0 };
     let visibleCount = 0;
     catalog.querySelectorAll("[data-medical-rtp-exercise]").forEach((card) => {
       const text = normalize(card.dataset.search);
@@ -204,9 +208,17 @@ export function bindMedicalRuntimeBindings(deps = {}) {
       const matchesRisk = !filters.risk || filters.risk === "all" || String(card.dataset.risk || "").toLowerCase() === filters.risk;
       const matchesBody = !filters.body || filters.body === "all" || String(card.dataset.body || "").split("|").includes(filters.body);
       const matchesMedia = !filters.media || filters.media === "all" || card.dataset.media === filters.media;
-      const isVisible = matchesQuery && matchesPhase && matchesTissue && matchesRisk && matchesBody && matchesMedia;
+      const matchesFilters = matchesQuery && matchesPhase && matchesTissue && matchesRisk && matchesBody;
+      if (matchesFilters) {
+        formatCounts.all++;
+        if (card.dataset.media === "video" || card.dataset.media === "protocol") formatCounts[card.dataset.media]++;
+      }
+      const isVisible = matchesFilters && matchesMedia;
       card.hidden = !isVisible;
       visibleCount += isVisible ? 1 : 0;
+    });
+    catalog.querySelectorAll("[data-exercise-format-count]").forEach(node => {
+      node.textContent = String(formatCounts[node.dataset.exerciseFormatCount]);
     });
     const count = catalog.querySelector("[data-medical-rtp-exercise-count]");
     if (count) count.textContent = String(visibleCount);
@@ -244,7 +256,6 @@ export function bindMedicalRuntimeBindings(deps = {}) {
     closeMedicalRtpProfileModal();
     overlay.hidden = false;
     overlay.removeAttribute?.("aria-hidden");
-    if (body) body.scrollTop = 0;
     win.document?.body?.classList?.add?.("medical-rtp-exercise-overlay-open");
     filterMedicalRtpExerciseCatalog();
     overlay.querySelector?.("[role='dialog']")?.focus?.();
@@ -1139,7 +1150,10 @@ ${renderRtpExerciseCards(profile, 3)}
       const catalog = clearExerciseFilters.closest("[data-medical-rtp-exercise-catalog]");
       const search = catalog.querySelector("[data-medical-rtp-exercise-search]");
       search.value = "";
-      catalog.querySelectorAll("[data-medical-rtp-exercise-filter]").forEach(control => { control.value = "all"; });
+      catalog.querySelectorAll("[data-medical-rtp-exercise-filter]").forEach(control => {
+        if (control.type === "radio") control.checked = control.value === "all";
+        else control.value = "all";
+      });
       filterMedicalRtpExerciseCatalog();
       search.focus();
       return;
@@ -1627,7 +1641,7 @@ ${renderRtpExerciseCards(profile, 3)}
       filterMedicalRtpLibrary({ resetLimit: true });
       return;
     }
-    if (event.target.closest("[data-medical-rtp-exercise-filter]")) {
+    if (event.target.closest("[data-medical-rtp-exercise-filter], .exercise-bank-views")) {
       filterMedicalRtpExerciseCatalog();
       return;
     }

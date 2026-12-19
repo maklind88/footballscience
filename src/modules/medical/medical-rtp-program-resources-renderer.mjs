@@ -92,6 +92,10 @@ export function createMedicalRtpProgramResourcesRenderer({
 <div>
 <strong id="medical-rtp-exercise-bank-title">RTP Exercise Bank</strong>
 </div>
+<div class="exercise-bank-segments exercise-bank-views" role="radiogroup" aria-label="Exercise layout">
+<label title="Gallery view"><input type="radio" name="exercise-layout" value="gallery" aria-label="Gallery view" checked></label>
+<label title="List view"><input type="radio" name="exercise-layout" value="list" aria-label="List view"></label>
+</div>
 <button type="button" class="medical-rtp-exercise-close-button" data-medical-rtp-exercise-close aria-label="Close Exercise Bank" title="Close Exercise Bank"><span class="medical-close-symbol" aria-hidden="true"></span></button>
 </header>
 <div class="medical-rtp-exercise-overlay-body" data-medical-rtp-exercise-overlay-body>

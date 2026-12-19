@@ -976,7 +976,7 @@ async function expectPageFits(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 }
 
-for (const width of [1418, 820, 390, 320]) {
+for (const width of [1418, 1180, 821, 820, 390, 320]) {
   test(`Medical exercise bank toolbar and cards stay clear at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
     await openMedical(page);
@@ -986,6 +986,11 @@ for (const width of [1418, 820, 390, 320]) {
     const stored = await page.evaluate(() => localStorage.getItem("football-medical-team-v1"));
     const search = bank.getByRole("searchbox", { name: "Search exercises" });
     const target = bank.getByLabel("Player / injury");
+    const gallery = bank.getByRole("radio", { name: "Gallery view" });
+    const list = bank.getByRole("radio", { name: "List view" });
+    const scroller = bank.locator("[data-medical-rtp-exercise-overlay-body]");
+    await expect(gallery).toBeChecked();
+    await expect(bank.locator("[data-exercise-format-count]")).toHaveText(["72", "46", "26"]);
     for (const dark of [false, true]) {
       await setMedicalTheme(page, dark);
       await expectDialogFits(page, bank);
@@ -997,14 +1002,21 @@ for (const width of [1418, 820, 390, 320]) {
       const poster = bank.locator(".medical-rtp-exercise-catalog-card > .medical-exercise-media").first();
       const bounds = await poster.boundingBox();
       expect(Math.abs(bounds.width / bounds.height - 16 / 9)).toBeLessThan(0.02);
+      expect(bounds.width).toBeGreaterThan(180);
       await expect(poster.locator(".medical-exercise-media-caption")).toBeHidden();
-      await search.scrollIntoViewIfNeeded();
+      await scroller.evaluate(node => { node.scrollTop = 0; });
       await expect.poll(() => poster.locator("img").evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath(`exercise-bank-${width}-${dark ? "dark" : "light"}.png`) });
     }
     await target.selectOption("qa-design-case");
+    await scroller.evaluate(node => { node.scrollTop = node.scrollHeight; });
     await search.fill("step-down");
+    expect(await scroller.evaluate(node => node.scrollTop)).toBe(0);
     await bank.getByLabel("Body area", { exact: true }).selectOption("knee");
+    await expect(bank.locator("[data-exercise-format-count]")).toHaveText(["1", "1", "0"]);
+    await gallery.press("ArrowRight");
+    await expect(list).toBeChecked();
+    expect((await bank.locator(".medical-rtp-exercise-catalog-card:visible > .medical-exercise-media").boundingBox()).width).toBeLessThan(150);
     await expect(bank.locator("[data-medical-rtp-exercise-count]")).toHaveText("1");
     await bank.getByRole("button", { name: "View Single-leg squat / step-down control", exact: true }).press("Enter");
     await expect(search).toBeHidden();
@@ -1016,6 +1028,7 @@ for (const width of [1418, 820, 390, 320]) {
     expect(selectedProgram.y + selectedProgram.height).toBeLessThanOrEqual(choice.y);
     await bank.getByRole("button", { name: "Back to exercises", exact: true }).click();
     await expect(search).toHaveValue("step-down");
+    await expect(list).toBeChecked();
     await expect(bank.getByRole("button", { name: "View Single-leg squat / step-down control", exact: true })).toBeFocused();
     await search.fill("knee step down");
     await expect(bank.locator("[data-medical-rtp-exercise-count]")).toHaveText("1");
@@ -1027,7 +1040,12 @@ for (const width of [1418, 820, 390, 320]) {
     await expect(bank.getByLabel("Body area", { exact: true })).toHaveValue("all");
     await expect(target).toHaveValue("qa-design-case");
     await expect(bank.locator("[data-medical-rtp-exercise]:visible")).toHaveCount(72);
-    const scroller = bank.locator("[data-medical-rtp-exercise-overlay-body]");
+    await bank.getByRole("radio", { name: "Clinical plans" }).check();
+    await expect(bank.locator("[data-medical-rtp-exercise]:visible")).toHaveCount(26);
+    await bank.getByRole("button", { name: "Clear filters" }).click();
+    await expect(bank.getByRole("radio", { name: "All", exact: true })).toBeChecked();
+    await expect(list).toBeChecked();
+    await gallery.check();
     const last = bank.locator("[data-medical-exercise-detail]").last();
     await last.scrollIntoViewIfNeeded();
     const before = await scroller.evaluate(node => node.scrollTop);
@@ -1144,7 +1162,7 @@ for (const width of [1418, 390]) {
     await panel.getByRole("button", { name: "Choose exercises" }).click();
     const bank = page.locator(".medical-rtp-exercise-overlay-panel");
     await expect(bank.getByLabel("Player / injury")).toHaveValue("qa-design-case");
-    await bank.getByLabel("Demonstration", { exact: true }).selectOption("video");
+    await bank.getByRole("radio", { name: "Videos" }).check();
     await expect(bank.locator("[data-medical-rtp-exercise]:visible")).toHaveCount(46);
     await page.screenshot({ path: testInfo.outputPath(`rtp-bank-${width}.png`) });
     await bank.getByRole("searchbox", { name: "Search exercises" }).fill("step-down");
@@ -1206,13 +1224,13 @@ for (const width of [1418, 390, 320]) {
     await page.locator(".medical-programs-resource-bar [data-medical-rtp-exercise-open]").click();
     const bank = page.locator(".medical-rtp-exercise-overlay-panel");
     const stored = await page.evaluate(() => localStorage.getItem("football-medical-team-v1"));
-    await bank.getByLabel("Demonstration", { exact: true }).selectOption("protocol");
+    await bank.getByRole("radio", { name: "Clinical plans" }).check();
     await expect(bank.locator("[data-medical-rtp-exercise]:visible")).toHaveCount(26);
     await bank.locator('[data-medical-rtp-exercise="surgical-protected-rom"] [data-medical-exercise-detail]').click();
     await expect(bank.locator("[data-medical-exercise-details]")).toContainText("Individual clinical plan");
     await expect(bank.locator("[data-medical-exercise-play]")).toHaveCount(0);
     await bank.getByRole("button", { name: "Back to exercises", exact: true }).click();
-    await bank.getByLabel("Demonstration", { exact: true }).selectOption("video");
+    await bank.getByRole("radio", { name: "Videos" }).check();
     await bank.getByRole("searchbox", { name: "Search exercises" }).fill("step-down");
     await bank.locator('[data-medical-exercise-watch="single-leg-step-down-control"]').click();
     await expect(bank.locator("iframe")).toHaveCount(0);

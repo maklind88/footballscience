@@ -53,7 +53,7 @@
   background: var(--medical-surface);
 }
 #medicalTeamWorkspace .medical-rtp-library-v2 .rehab-resource-controls,
-#medicalTeamWorkspace .medical-rtp-exercise-catalog :is(.medical-exercise-toolbar, .medical-rtp-exercise-controls) {
+#medicalTeamWorkspace .medical-rtp-exercise-catalog .medical-exercise-toolbar {
   display: grid;
   align-items: end;
   grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
@@ -67,11 +67,6 @@
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   padding: 0;
 }
-#medicalTeamWorkspace .medical-rtp-exercise-catalog .medical-rtp-exercise-controls {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: .75rem 0 0;
-}
-#medicalTeamWorkspace .medical-rtp-exercise-catalog:has([data-medical-exercise-details]:not([hidden])) .medical-exercise-toolbar { display: none; }
 #medicalTeamWorkspace .rehab-resource-controls label { display: grid; gap: .35rem; min-width: 0; }
 #medicalTeamWorkspace .rehab-resource-controls label > span {
   color: var(--medical-muted);
@@ -277,6 +272,4 @@
   #medicalTeamWorkspace .medical-rtp-exercise-catalog-body .rehab-exercise-name small { display: none; }
   #medicalTeamWorkspace .medical-rtp-library-v2 .medical-rtp-profile-trigger .rehab-resource-arrow,
   #medicalTeamWorkspace .medical-rtp-exercise-catalog-body .rehab-resource-arrow { grid-column: 2; grid-row: 1 / 4; }
-  #medicalTeamWorkspace .medical-rtp-exercise-catalog .medical-rtp-exercise-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #medicalTeamWorkspace .medical-rtp-exercise-controls label:last-child { grid-column: 1 / -1; }
 }

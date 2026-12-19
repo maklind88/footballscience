@@ -202,7 +202,6 @@ for (const width of [1450, 768, 390]) {
         ["Time / Length", play.locator(".idp-clip-bank-row__timing")],
         ["Sub-Phase", subPhaseValue],
         ["Principles", play.getByText("Third Player", { exact: true })],
-        ["Sharing", viewed],
       ]) {
         const heading = await columns.getByText(label, { exact: true }).evaluate((element) => {
           const { left, bottom } = element.getBoundingClientRect();
@@ -212,6 +211,13 @@ for (const width of [1450, 768, 390]) {
         expect(heading.textLeft, label).toBeCloseTo(cellBox.x);
         expect(heading.bottom, label).toBeLessThan(cellBox.y);
       }
+      const sharing = await columns.getByText("Sharing", { exact: true }).boundingBox();
+      const share = await viewedShare.boundingBox();
+      expect(sharing.x + sharing.width / 2).toBeCloseTo(share.x + share.width / 2);
+      expect(sharing.y + sharing.height).toBeLessThan(share.y);
+      const stamp = await viewed.locator("time").boundingBox();
+      expect(receiptBox.width).toBeCloseTo(stamp.width);
+      expect(stamp.x + stamp.width).toBeLessThan(share.x);
     }
     const playBox = await play.boundingBox();
     const detailsBox = await play.locator(".idp-clip-bank-row__details").boundingBox();
@@ -595,6 +601,22 @@ for (const width of [1450, 768, 390]) {
     await expect(rows.filter({ has: page.locator('[data-idp-clip-play="clip-1"]') }).getByText("Shared", { exact: true })).toBeVisible();
     await expect(rows.filter({ has: page.locator('[data-idp-clip-play="clip-2"]') }).getByText("Viewed", { exact: true })).toBeVisible();
     await expect(rows.filter({ has: page.locator('[data-idp-clip-play="clip-3"]') }).locator("[data-idp-clip-receipt]")).toBeHidden();
+    if (width === 1450) {
+      await page.setViewportSize({ width: 1180, height: 763 });
+      const heading = columns.getByText("Sharing", { exact: true });
+      const principles = columns.getByText("Principles", { exact: true });
+      const withReceipts = await principles.boundingBox();
+      const before = await heading.boundingBox();
+      await bank.getByRole("searchbox").fill("Training session 3 —");
+      await expect(rows).toHaveCount(1);
+      const share = await rows.getByRole("button", { name: "Share clip with player" }).boundingBox();
+      const after = await heading.boundingBox();
+      const available = await principles.boundingBox();
+      expect(after.x).toBeCloseTo(before.x);
+      expect(after.x + after.width / 2).toBeCloseTo(share.x + share.width / 2);
+      expect(available.width).toBeGreaterThan(withReceipts.width + 50);
+      expect(share.x - available.x - available.width).toBeLessThan(30);
+    }
     await bank.getByRole("searchbox").fill("Development");
     await expect(rows).toHaveCount(1);
     await expect(rows.first().locator("[data-idp-clip-play]")).toHaveAttribute("data-idp-clip-play", "clip-1");

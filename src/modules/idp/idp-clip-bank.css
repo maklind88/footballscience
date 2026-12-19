@@ -107,6 +107,8 @@
 }
 
 .idp-clip-bank-list {
+  --clip-action-size: 36px;
+  --clip-action-gap: 4px;
   container: idp-clip-list / inline-size;
   display: grid;
   grid-template-columns: 26px minmax(0, 1fr) auto auto;
@@ -277,7 +279,7 @@
 }
 
 .idp-clip-bank-row:has(.idp-clip-bank-row__delivery:not([hidden])) {
-  grid-template-columns: 26px minmax(0, 1fr) 132px auto;
+  grid-template-columns: 26px minmax(0, 1fr) max-content auto;
 }
 
 .idp-clip-bank-row__delivery:not([hidden]) {
@@ -311,13 +313,13 @@
 .idp-clip-bank-row__actions {
   align-items: center;
   display: flex;
-  gap: 4px;
+  gap: var(--clip-action-gap);
   justify-content: flex-end;
 }
 
 .idp-clip-bank-row__actions button {
-  height: 36px;
-  width: 36px;
+  height: var(--clip-action-size);
+  width: var(--clip-action-size);
 }
 
 .idp-clip-bank-row__actions .idp-clip-bank-share:is([data-idp-clip-delivery-status="uploading"], [data-idp-clip-delivery-status="failed"]) {
@@ -727,9 +729,19 @@
     .idp-clip-bank-column-timing { grid-area: timing; }
     .idp-clip-bank-column-principles { grid-area: meta; }
 
-    .idp-clip-bank-column-sharing,
-    .idp-clip-bank-row__delivery { grid-column: 3; min-width: 132px; }
+    .idp-clip-bank-row__delivery:not([hidden]) { grid-column: 3; justify-items: end; }
     .idp-clip-bank-row__actions { grid-column: 4; }
+    /* Keep the heading over Share even when receipts arrive after the rows. */
+    .idp-clip-bank-column-sharing {
+      grid-column: 4;
+      justify-self: end;
+      display: grid;
+      justify-content: center;
+      width: var(--clip-action-size);
+    }
+    .idp-clip-bank-list:has(.idp-clip-bank-remove) .idp-clip-bank-column-sharing {
+      margin-inline-end: calc(var(--clip-action-size) + var(--clip-action-gap));
+    }
     .idp-clip-bank-row__sub-phase > small { display: none; }
   }
 }

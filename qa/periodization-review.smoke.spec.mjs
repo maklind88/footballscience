@@ -18,7 +18,24 @@ for (const width of [1418, 390]) {
     }, storageKey);
     await page.goto("/?workspace=periodization");
     const week = page.locator('[data-periodization-week-start="2026-12-28"]');
-    await week.getByRole("button", { name: "Weekly Focus" }).click();
+    const header = week.locator(".periodization-microcycle-head");
+    const title = header.locator(".periodization-week-title");
+    await expect(title.locator("strong")).toHaveText("Week 53");
+    await expect(title.locator("p")).toHaveText("Dec 28 - Jan 3");
+    const focus = header.getByRole("button", { name: "Weekly Focus" });
+    for (const name of ["Weekly Focus", "Microcycle templates"]) {
+      const toggle = header.getByRole("button", { name });
+      await expect(toggle).toHaveAttribute("title", name);
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await expect(toggle).toHaveText("");
+      await expect(toggle.locator("svg")).toBeVisible();
+      const bounds = await toggle.boundingBox();
+      expect(Math.min(bounds.width, bounds.height)).toBeGreaterThanOrEqual(width === 390 ? 44 : 36);
+    }
+    expect(await header.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await header.screenshot({ path: testInfo.outputPath("week-header.png") });
+    await focus.press("Enter");
+    await expect(focus).toHaveAttribute("aria-expanded", "true");
     await expect(week.locator(".periodization-week-focus")).toContainText("In Possession");
     await week.locator('[data-periodization-date="2026-12-31"]').click();
     await expect(week.locator(".periodization-week-focus")).toBeVisible();

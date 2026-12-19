@@ -731,16 +731,20 @@ ${renderActionIcon("pencil")}
     return `
     <section class="periodization-microcycle-card" data-periodization-week-start="${escapeHtml(formatDateValue(weekDates[0]))}">
       <header class="periodization-microcycle-head">
-        <div>
-          <span>Microcycle</span>
+        <div class="periodization-week-title">
           <strong>Week ${weekNumber}</strong>
-        </div>
-        <div class="periodization-week-range">
           <p>${escapeHtml(model.rangeLabel)}</p>
-          ${focus ? `<button type="button" data-periodization-focus aria-controls="periodization-focus-${escapeHtml(model.days[0].dateValue)}" aria-expanded="false">Weekly Focus</button>` : ""}
-          ${check?.button || ""}
+        </div>
+        <div class="periodization-week-range" role="group" aria-label="Week ${weekNumber} actions">
+          ${focus ? `<button type="button" data-periodization-focus aria-controls="periodization-focus-${escapeHtml(model.days[0].dateValue)}"
+            aria-expanded="false" aria-label="Weekly Focus" title="Weekly Focus">
+            <svg class="lucide lucide-target" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>
+            </svg>
+          </button>` : ""}
           ${templates ? `<button type="button" data-week-templates aria-controls="${templates}" aria-expanded="false"
             aria-label="Microcycle templates" title="Microcycle templates">${renderActionIcon("paste")}</button>` : ""}
+          ${check?.button || ""}
         </div>
         ${renderMicrocycleLoadRail(model)}
       </header>

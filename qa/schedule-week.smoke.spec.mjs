@@ -56,13 +56,14 @@ async function boot(page, width = 1418, theme = "light", extraEvents = []) {
   await expect(monthDay(page, training)).toBeVisible();
 }
 
-async function expectInlinePair(panel, order) {
-  const chips = panel.locator(".schedule-week-activity");
-  await expect(chips).toHaveText(order);
-  const [first, second] = await chips.evaluateAll(elements => elements.map(el => {
+async function expectInlinePair(page, date, order) {
+  const selector = `${weekDaySelector(date)} .schedule-week-activity`;
+  await expect(page.locator(selector)).toHaveText(order);
+  const [first, second] = await page.evaluate(selector => Array.from(document.querySelectorAll(selector), el => {
     const { x, y, width, height } = el.getBoundingClientRect();
     return { x, y, width, height, font: getComputedStyle(el).fontSize };
-  }));
+  }), selector);
+  expect(first.width).toBeGreaterThan(0);
   expect(second.x).toBeGreaterThan(first.x + first.width);
   const size = { width: first.width, height: first.height, font: first.font };
   expect(second).toMatchObject({ y: first.y, ...size });
@@ -76,10 +77,11 @@ for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
     await showWeek(page);
     await expect(page.locator("#schedulePlannerGrid")).toBeHidden();
     await expect(week.locator("[data-schedule-week-date]")).toHaveCount(7);
+    await expect(week.locator(".schedule-week-agenda h2")).toHaveText("11\u201317 January");
     await expect(weekDay(page, training)).toHaveAttribute("aria-pressed", "true");
     const pair = weekDay(page, "2027-01-12");
     const order = ["Training", "Lift"];
-    await expectInlinePair(pair, order);
+    await expectInlinePair(page, "2027-01-12", order);
     const matchDay = weekDay(page, "2027-01-16");
     await expect(matchDay.locator(".schedule-week-entry")).toHaveText(["Team bus 13:30", "Orlando 16:00"]);
     await expect(matchDay.locator(".schedule-week-summary > small")).toHaveText("Note");
@@ -160,7 +162,7 @@ test("Reordering in Month updates Week without repeating the activities in the d
     await showWeek(page);
     await row.click();
     const detail = page.locator("#scheduleWeekDetail");
-    await expectInlinePair(row, order);
+    await expectInlinePair(page, date, order);
     await expect(detail).toHaveText("Tuesday 12 January");
     await expect(detail.locator(".schedule-week-blocks, [data-schedule-open-session-date]")).toHaveCount(0);
     expect(await savedPlans(page)).toEqual(before);
@@ -194,6 +196,7 @@ test("Week keeps month edits isolated, handles New Year, Today and date jump, an
   await weekDay(page, "2027-01-01").click();
   await expect(weekDay(page, "2026-12-28")).toBeVisible();
   await expect(weekDay(page, "2027-01-03")).toBeVisible();
+  await expect(page.locator(".schedule-week-agenda h2")).toHaveText("28 December \u2013 3 January");
   await page.locator("#scheduleNextMonthButton").click();
   await expect(weekDay(page, "2027-01-08")).toHaveAttribute("aria-pressed", "true");
   await page.locator("#schedulePrevMonthButton").click();
@@ -332,7 +335,7 @@ test("Without a configured calendar Week shows only the date on the right and st
   await done;
   await weekDay(page, "2027-01-12").click();
   await expect(page.locator("#scheduleWeekDetail [data-schedule-agenda]")).toBeHidden();
-  await expectInlinePair(weekDay(page, "2027-01-12"), ["Training", "Lift"]);
+  await expectInlinePair(page, "2027-01-12", ["Training", "Lift"]);
   await expect(page.locator("#scheduleWeekDetail")).toHaveText("Tuesday 12 January");
   expect(calls).toBe(1);
 });

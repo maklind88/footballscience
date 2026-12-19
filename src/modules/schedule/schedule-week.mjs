@@ -4,7 +4,7 @@ import { formatSessionPlannerMatchDayLabel } from "../session-planner/session-pl
 import { formatScheduleDateValue, getSchedulePlannerTone, normalizeScheduleOtherColor,
   parseScheduleDateValue, scheduleEventTypes, scheduleOtherColors, sortSchedulePlannerEvents } from "./events.mjs";
 
-const weekFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const weekFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });
 const dayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" });
 const weekdayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short" });
 
@@ -79,7 +79,11 @@ export function renderScheduleWeek(state, sources, escape) {
   const days = dates.map(date => readDay(date, state, sources));
   const selected = days.find(day => day.value === state.selectedDate) || days[0];
   const today = formatScheduleDateValue(new Date());
-  const range = weekFormat.formatRange(dates[0], dates[6]);
+  const start = dates[0];
+  const end = dates[6];
+  const range = start.getMonth() === end.getMonth()
+    ? `${start.getDate()}\u2013${weekFormat.format(end)}`
+    : `${weekFormat.format(start)} \u2013 ${weekFormat.format(end)}`;
   const rows = days.map(day => renderDay(day, day === selected, day.value === today, escape)).join("");
   return {
     range,

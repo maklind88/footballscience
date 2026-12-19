@@ -2,7 +2,7 @@ import { renderDashboardChatDirectCreate } from "./chat-direct-create.mjs";
 import { renderDashboardChatGroupCreateForm } from "./chat-group-create.mjs";
 import { createDashboardChatDetailsRenderer } from "./chat-details-renderer.mjs";
 import { createDashboardChatSavedTasksRenderer } from "./chat-saved-tasks-renderer.mjs";
-import { getDashboardChatMessageDisplayText } from "./chat-attachment-renderer.mjs";
+import { createDashboardChatAttachmentViews, getDashboardChatMessageDisplayText } from "./chat-attachment-renderer.mjs";
 import { renderDashboardChatConversationMenuItem } from "./chat-conversation-menu.mjs";
 import { renderChatBoardPreview } from "./chat-board-share.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
@@ -18,16 +18,6 @@ const chatNavIconMarkup = `
     </g>
   </svg>
 `;
-
-const attachmentMenuIconPaths = {
-  document: '<path d="M13.5 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8.5L13.5 3Z"/><path d="M13.5 3v5.5H19M8.5 13h7M8.5 16.5h7"/>',
-  image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9" r="1.5"/><path d="m3.5 16.5 4.2-3.8a1 1 0 0 1 1.4.1l2.2 2.2 4.1-4a1 1 0 0 1 1.4 0l4.2 4.2"/>',
-  camera: '<path d="M4.5 7H7l1.2-2a1 1 0 0 1 .9-.5h5.8a1 1 0 0 1 .9.5L17 7h2.5A1.5 1.5 0 0 1 21 8.5V18a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V8.5A1.5 1.5 0 0 1 4.5 7Z"/><circle cx="12" cy="13.25" r="3.2"/>',
-};
-
-function renderAttachmentMenuIcon(kind) {
-  return `<svg class="dashboard-chat-attachment-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${attachmentMenuIconPaths[kind]}</svg>`;
-}
 
 function defaultEscapeHtml(value) {
   return String(value ?? "");
@@ -169,41 +159,6 @@ function isUnreadForCurrentUser(message = {}, currentUser = null) {
 
 function getFirstUnreadMessageId(messages = [], currentUser = null) {
   return String((Array.isArray(messages) ? messages : []).find((message) => isUnreadForCurrentUser(message, currentUser))?.id || "");
-}
-
-function formatFileSize(value) {
-  const bytes = Number(value || 0);
-  if (!Number.isFinite(bytes) || bytes <= 0) {
-    return "";
-  }
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
-  if (bytes < 1024 * 1024) {
-    return `${Math.round(bytes / 1024)} KB`;
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function getAttachmentDraftIcon(attachmentDraft = {}) {
-  const mimeType = String(attachmentDraft.metadata?.mimeType || attachmentDraft.mimeType || attachmentDraft.mime_type || "").toLowerCase();
-  const fileName = String(attachmentDraft.metadata?.fileName || attachmentDraft.file_name || "").toLowerCase();
-  if (mimeType.startsWith("image/") || /\.(png|jpe?g|webp|gif|svg)$/.test(fileName)) {
-    return "IMG";
-  }
-  if (mimeType.includes("pdf") || fileName.endsWith(".pdf")) {
-    return "PDF";
-  }
-  if (mimeType.includes("spreadsheet") || /\.(xlsx?|csv)$/.test(fileName)) {
-    return "XLS";
-  }
-  if (mimeType.includes("word") || /\.(docx?|rtf)$/.test(fileName)) {
-    return "DOC";
-  }
-  if (mimeType.startsWith("video/")) {
-    return "VID";
-  }
-  return "FILE";
 }
 
 export function renderDashboardChatTextPartWithSearchHighlight(part = "", searchQuery = "", escapeHtml = defaultEscapeHtml) {
@@ -450,11 +405,9 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const priority = normalizePriority(lastMessage.priority);
     const priorityOption = priorityOptions.find((option) => option.key === priority);
     const priorityPrefix = priority === "normal" ? "" : `${priorityOption?.label || priority}: `;
-    const attachmentCount = getMessageAttachmentCount(lastMessage);
-    const attachmentSuffix = attachmentCount
-      ? ` · ${attachmentCount} attachment${attachmentCount === 1 ? "" : "s"}`
-      : "";
-    const previewText = shortText || (attachmentCount ? "Attachment" : "Message");
+    const attachmentLabel = getMessageAttachmentLabel(lastMessage);
+    const attachmentSuffix = attachmentLabel ? ` · ${attachmentLabel}` : "";
+    const previewText = shortText || (attachmentLabel ? "Attachment" : "Message");
 
     return lastMessage.mentionedUserIds?.includes(currentUser?.id)
       ? `${priorityPrefix}Mentioned you: ${previewText}${attachmentSuffix}`
@@ -465,12 +418,9 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     return thread?.lastMessage || thread?.apiThread?.lastMessage || thread?.apiThread?.last_message || null;
   }
 
-  function getMessageAttachmentCount(message = {}) {
-    return Array.isArray(message?.attachments) ? message.attachments.length : 0;
-  }
-
-  function getThreadAttachmentCount(thread = {}) {
-    return getMessageAttachmentCount(thread.lastMessage || thread.apiThread?.lastMessage || thread.apiThread?.last_message || null);
+  function getMessageAttachmentLabel(message) {
+    const count = Array.isArray(message?.attachments) ? message.attachments.length : 0;
+    return count ? `${count} attachment${count === 1 ? "" : "s"}` : "";
   }
 
   function getThreadKindLabel(thread = {}) {
@@ -921,12 +871,12 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     const threadStatus = getThreadStatus(thread, users);
     const threadKindLabel = getThreadKindLabel(thread);
     const threadSettings = thread.settings || {};
-    const attachmentCount = getThreadAttachmentCount(thread);
+    const attachmentLabel = getMessageAttachmentLabel(getThreadLastMessage(thread));
     const unreadCount = Number(isUnread || 0) || 0;
     const unreadLabel = unreadCount > 99 ? "99+" : String(unreadCount);
     const signalMarkup = [
-      attachmentCount
-        ? `<span class="dashboard-chat-thread-signal is-attachment" title="${escapeHtml(`${attachmentCount} attachment${attachmentCount === 1 ? "" : "s"}`)}" aria-label="${escapeHtml(`${attachmentCount} attachment${attachmentCount === 1 ? "" : "s"}`)}">&#128206;</span>`
+      attachmentLabel
+        ? `<span class="dashboard-chat-thread-signal is-attachment" title="${escapeHtml(attachmentLabel)}" aria-label="${escapeHtml(attachmentLabel)}">&#128206;</span>`
         : "",
       threadSettings.pinned ? `<span class="dashboard-chat-thread-signal is-pinned" title="Pinned conversation" aria-label="Pinned conversation">&#9733;</span>` : "",
       threadSettings.muted ? `<span class="dashboard-chat-thread-signal is-muted" title="Muted conversation" aria-label="Muted conversation">&#128263;</span>` : "",
@@ -953,7 +903,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     return `
     <button
       type="button"
-      class="dashboard-chat-thread-item${isSelected ? " is-active" : ""}${unreadCount ? " is-unread" : ""}${thread.mentionCount ? " is-mentioned" : ""}${attachmentCount ? " has-attachment" : ""}${threadSettings.pinned ? " is-thread-pinned" : ""}${threadSettings.muted ? " is-thread-muted" : ""}"
+      class="dashboard-chat-thread-item${isSelected ? " is-active" : ""}${unreadCount ? " is-unread" : ""}${thread.mentionCount ? " is-mentioned" : ""}${attachmentLabel ? " has-attachment" : ""}${threadSettings.pinned ? " is-thread-pinned" : ""}${threadSettings.muted ? " is-thread-muted" : ""}"
       data-dashboard-chat-thread="${escapeHtml(thread.threadId)}"
       data-dashboard-chat-search="${escapeHtml(searchText)}"
       title="${escapeHtml(`${threadLabel} - ${preview}`)}"
@@ -1145,103 +1095,8 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     }) || null;
   }
 
-  function getThreadFiles(messages = [], activeThreadId = teamThreadId) {
-    return messages
-      .filter((message) => message.threadId === activeThreadId)
-      .flatMap((message) =>
-        (Array.isArray(message.attachments) ? message.attachments : []).map((attachment) => ({
-          attachment,
-          message,
-        }))
-      )
-      .slice(-8)
-      .reverse();
-  }
-
-  function getAttachmentDisplayName(attachment = {}) {
-    return String(
-      attachment.metadata?.fileName ||
-        attachment.metadata?.filename ||
-        attachment.fileName ||
-        attachment.file_name ||
-        attachment.name ||
-        "Attachment"
-    ).trim();
-  }
-
-  function getAttachmentMimeType(attachment = {}) {
-    return String(attachment.metadata?.mimeType || attachment.mimeType || attachment.mime_type || "").toLowerCase();
-  }
-
-  function getThreadLinks(messages = [], activeThreadId = teamThreadId) {
-    const urlPattern = /\bhttps?:\/\/[^\s<>"']+/gi;
-    const seen = new Set();
-    return messages
-      .filter((message) => message.threadId === activeThreadId)
-      .flatMap((message) => Array.from(String(message.text || "").matchAll(urlPattern)).map((match) => String(match[0] || "").replace(/[),.;]+$/, "")))
-      .filter((url) => {
-        if (!url || seen.has(url)) {
-          return false;
-        }
-        seen.add(url);
-        return true;
-      })
-      .slice(-12)
-      .reverse();
-  }
-
-  function getLinkLabel(url = "") {
-    try {
-      const parsed = new URL(url);
-      return parsed.hostname.replace(/^www\./, "") || url;
-    } catch {
-      return url;
-    }
-  }
-
-  function renderAttachmentLibraryItem(entry = {}) {
-    const attachment = entry.attachment || {};
-    const name = getAttachmentDisplayName(attachment);
-    const size = formatFileSize(attachment.metadata?.byteSize || attachment.byte_size || attachment.size);
-    const { key, url: cachedUrl } = getAttachmentPreviewTarget(attachment);
-    const url = cachedUrl || attachment.signedUrl || attachment.url || "";
-    return `
-      <button type="button" data-dashboard-chat-attachment-preview data-dashboard-chat-attachment-key="${escapeHtml(key)}" data-dashboard-chat-attachment-url="${escapeHtml(url)}" data-dashboard-chat-attachment-name="${escapeHtml(name)}" data-dashboard-chat-attachment-mime="${escapeHtml(getAttachmentMimeType(attachment))}" ${url ? "" : "disabled"}>
-        <span aria-hidden="true">${escapeHtml(getAttachmentDraftIcon(attachment))}</span>
-        <small>${escapeHtml(name)}${size ? ` · ${escapeHtml(size)}` : ""}</small>
-      </button>
-    `;
-  }
-
-  function renderLinkLibraryItem(url = "") {
-    return `
-      <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">
-        <span aria-hidden="true">&#8599;</span>
-        <small>${escapeHtml(getLinkLabel(url))}</small>
-      </a>
-    `;
-  }
-
-  function renderAttachmentLibrary(attachments, links) {
-    if (!attachments.length && !links.length) return "";
-    return `
-      <div class="dashboard-chat-attachment-library">
-        ${attachments.length ? `
-          <div class="dashboard-chat-details-section">
-            <strong>Files</strong>
-            <div class="dashboard-chat-details-library-items">${attachments.map(renderAttachmentLibraryItem).join("")}</div>
-          </div>
-        ` : ""}
-        ${links.length ? `
-          <div class="dashboard-chat-details-section">
-            <strong>Links</strong>
-            <div class="dashboard-chat-details-library-items">${links.map(renderLinkLibraryItem).join("")}</div>
-          </div>
-        ` : ""}
-      </div>
-    `;
-  }
-
+  const { getThreadFiles, getThreadLinks, renderAttachmentLibrary, renderAttachmentDraft, attachmentMenuMarkup } =
+    createDashboardChatAttachmentViews({ teamThreadId, escapeHtml, getAttachmentPreviewTarget });
   const { renderThreadDetailsPanel } = createDashboardChatDetailsRenderer({
     escapeHtml,
     formatUserName,
@@ -1429,18 +1284,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
       (attachmentDraft?.board && ["review", "failed"].includes(attachmentDraft.status));
     const attachmentDraftMarkup = attachmentDraft?.board
       ? renderChatBoardPreview(attachmentDraft, activeThreadLabel, escapeHtml)
-      : attachmentDraft
-      ? `
-          <div class="dashboard-chat-attachment-draft is-${escapeHtml(attachmentDraft.status || "pending")}">
-            <span class="dashboard-chat-attachment-draft-icon" aria-hidden="true">${escapeHtml(attachmentDraft.status === "uploading" ? "..." : attachmentDraft.status === "failed" ? "!" : getAttachmentDraftIcon(attachmentDraft))}</span>
-            <span class="dashboard-chat-attachment-draft-copy">
-              <strong>${escapeHtml(attachmentDraft.metadata?.fileName || "Attachment")}</strong>
-              <small>${escapeHtml(attachmentDraft.status === "failed" ? attachmentDraft.error || "Upload failed" : attachmentDraft.status === "uploading" ? "Uploading" : formatFileSize(attachmentDraft.metadata?.byteSize || attachmentDraft.byte_size) || "Ready")}</small>
-            </span>
-            <button type="button" data-dashboard-chat-attachment-clear aria-label="Remove attachment">&times;</button>
-          </div>
-        `
-      : "";
+      : renderAttachmentDraft(attachmentDraft);
     const replyState = resolveReplyDraft(replyDraft, activeThreadId, messages);
     const replyComposerMarkup = replyState.activeReplyMessage
       ? renderReplyReference(replyState.activeReplyMessage, users, { cancelable: true })
@@ -1698,23 +1542,7 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
             </div>
           ` : ""}
           <form class="dashboard-chat-form" data-dashboard-chat-form data-dashboard-chat-composer-thread="${escapeHtml(activeThreadId)}"${attachmentDraft ? " data-dashboard-chat-attachment-draft" : ""}${attachmentReady ? " data-dashboard-chat-attachment-ready" : ""}>
-            <details class="dashboard-chat-attachment-menu dashboard-chat-more-menu dashboard-chat-compose-more">
-              <summary class="dashboard-chat-attachment-button" aria-label="Add attachment" title="Add attachment">
-                <span aria-hidden="true">+</span>
-              </summary>
-              <div class="dashboard-chat-more-menu-panel dashboard-chat-compose-more-panel" role="group" aria-label="Add attachment">
-                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-attachment-trigger="document">
-                  ${renderAttachmentMenuIcon("document")}<span>Attach document</span>
-                </button>
-                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-attachment-trigger="image">
-                  ${renderAttachmentMenuIcon("image")}<span>Upload image</span>
-                </button>
-                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-take-photo>
-                  ${renderAttachmentMenuIcon("camera")}<span>Take photo</span>
-                </button>
-              </div>
-            </details>
-            <input type="file" data-dashboard-chat-attachment-input hidden />
+            ${attachmentMenuMarkup}
             <div class="dashboard-chat-input-shell">
               ${
                 replyState.activeReplyMessage || (attachmentDraft && !attachmentDraft.board) || priorityDraft !== "normal"

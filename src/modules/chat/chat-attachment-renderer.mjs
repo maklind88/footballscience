@@ -4,14 +4,14 @@ function getStorageRef(attachment = {}) {
   return bucket && path ? { bucket, path } : null;
 }
 
-function getAttachmentName(attachment = {}) {
+function getAttachmentName(attachment = {}, fallback = "") {
   return String(
     attachment.metadata?.fileName ||
       attachment.metadata?.filename ||
       attachment.fileName ||
       attachment.file_name ||
       attachment.name ||
-      ""
+      fallback
   ).trim();
 }
 
@@ -39,6 +39,10 @@ function getAttachmentKind(attachment = {}) {
   if (mimeType.includes("spreadsheet") || /\.(csv|xlsx?)$/.test(name)) return { key: "sheet", label: "Sheet" };
   if (mimeType.includes("document") || /\.(docx?|pptx?)$/.test(name)) return { key: "doc", label: "Doc" };
   return { key: "file", label: "File" };
+}
+
+function renderAttachmentPreviewAttributes({ key, url, name, mimeType }, escapeHtml) {
+  return `data-dashboard-chat-attachment-preview data-dashboard-chat-attachment-key="${escapeHtml(key)}" data-dashboard-chat-attachment-url="${escapeHtml(url)}" data-dashboard-chat-attachment-name="${escapeHtml(name)}" data-dashboard-chat-attachment-mime="${escapeHtml(mimeType)}" ${url ? "" : "disabled"}`;
 }
 
 export function createDashboardChatAttachmentRenderer({ escapeHtml, getSupabaseClient }) {
@@ -106,7 +110,7 @@ export function createDashboardChatAttachmentRenderer({ escapeHtml, getSupabaseC
       const kind = getAttachmentKind(attachment);
       const { key, url: signedUrl } = getAttachmentPreviewTarget(attachment);
       if (signedUrl) queueAttachmentTargetUpdate(attachment);
-      const previewAttributes = `data-dashboard-chat-attachment-preview data-dashboard-chat-attachment-key="${escapeHtml(key)}" data-dashboard-chat-attachment-url="${escapeHtml(signedUrl)}" data-dashboard-chat-attachment-name="${escapeHtml(name)}" data-dashboard-chat-attachment-mime="${escapeHtml(mimeType)}" ${signedUrl ? "" : "disabled"}`;
+      const previewAttributes = renderAttachmentPreviewAttributes({ key, url: signedUrl, name, mimeType }, escapeHtml);
       const loadingClass = signedUrl ? "" : " is-loading";
       if (kind.key === "audio") {
         return `<button type="button" class="dashboard-chat-voice-attachment${loadingClass}" aria-label="Play voice message" title="${escapeHtml(name)}" ${previewAttributes}>
@@ -138,4 +142,162 @@ export function createDashboardChatAttachmentRenderer({ escapeHtml, getSupabaseC
     }).join("")}</div>`;
   };
   return { getAttachmentPreviewTarget, queueSignedUrls, renderMessageAttachments };
+}
+
+const attachmentMenuIconPaths = {
+  document: '<path d="M13.5 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8.5L13.5 3Z"/><path d="M13.5 3v5.5H19M8.5 13h7M8.5 16.5h7"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9" r="1.5"/><path d="m3.5 16.5 4.2-3.8a1 1 0 0 1 1.4.1l2.2 2.2 4.1-4a1 1 0 0 1 1.4 0l4.2 4.2"/>',
+  camera: '<path d="M4.5 7H7l1.2-2a1 1 0 0 1 .9-.5h5.8a1 1 0 0 1 .9.5L17 7h2.5A1.5 1.5 0 0 1 21 8.5V18a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V8.5A1.5 1.5 0 0 1 4.5 7Z"/><circle cx="12" cy="13.25" r="3.2"/>',
+};
+
+function renderAttachmentMenuIcon(kind) {
+  return `<svg class="dashboard-chat-attachment-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${attachmentMenuIconPaths[kind]}</svg>`;
+}
+
+const attachmentMenuMarkup = `<details class="dashboard-chat-attachment-menu dashboard-chat-more-menu dashboard-chat-compose-more">
+              <summary class="dashboard-chat-attachment-button" aria-label="Add attachment" title="Add attachment">
+                <span aria-hidden="true">+</span>
+              </summary>
+              <div class="dashboard-chat-more-menu-panel dashboard-chat-compose-more-panel" role="group" aria-label="Add attachment">
+                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-attachment-trigger="document">
+                  ${renderAttachmentMenuIcon("document")}<span>Attach document</span>
+                </button>
+                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-attachment-trigger="image">
+                  ${renderAttachmentMenuIcon("image")}<span>Upload image</span>
+                </button>
+                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-take-photo>
+                  ${renderAttachmentMenuIcon("camera")}<span>Take photo</span>
+                </button>
+              </div>
+            </details>
+            <input type="file" data-dashboard-chat-attachment-input hidden />`;
+
+function getAttachmentDraftMimeType(attachment = {}) {
+  return String(attachment.metadata?.mimeType || attachment.mimeType || attachment.mime_type || "").toLowerCase();
+}
+
+function formatFileSize(value) {
+  const bytes = Number(value || 0);
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    return "";
+  }
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${Math.round(bytes / 1024)} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function getAttachmentDraftIcon(attachment, mimeType = getAttachmentDraftMimeType(attachment)) {
+  const fileName = String(attachment.metadata?.fileName || attachment.file_name || "").toLowerCase();
+  if (mimeType.startsWith("image/") || /\.(png|jpe?g|webp|gif|svg)$/.test(fileName)) return "IMG";
+  if (mimeType.includes("pdf") || fileName.endsWith(".pdf")) return "PDF";
+  if (mimeType.includes("spreadsheet") || /\.(xlsx?|csv)$/.test(fileName)) return "XLS";
+  if (mimeType.includes("word") || /\.(docx?|rtf)$/.test(fileName)) return "DOC";
+  if (mimeType.startsWith("video/")) return "VID";
+  return "FILE";
+}
+
+export function createDashboardChatAttachmentViews({ teamThreadId, escapeHtml, getAttachmentPreviewTarget }) {
+  function renderAttachmentDraft(draft) {
+    if (!draft) return "";
+    const failed = draft.status === "failed";
+    const uploading = draft.status === "uploading";
+    const icon = uploading ? "..." : failed ? "!" : getAttachmentDraftIcon(draft);
+    const detail = failed ? draft.error || "Upload failed" : uploading ? "Uploading" :
+      formatFileSize(draft.metadata?.byteSize || draft.byte_size) || "Ready";
+    return `
+          <div class="dashboard-chat-attachment-draft is-${escapeHtml(draft.status || "pending")}">
+            <span class="dashboard-chat-attachment-draft-icon" aria-hidden="true">${escapeHtml(icon)}</span>
+            <span class="dashboard-chat-attachment-draft-copy">
+              <strong>${escapeHtml(draft.metadata?.fileName || "Attachment")}</strong>
+              <small>${escapeHtml(detail)}</small>
+            </span>
+            <button type="button" data-dashboard-chat-attachment-clear aria-label="Remove attachment">&times;</button>
+          </div>
+        `;
+  }
+
+  function getThreadFiles(messages = [], activeThreadId = teamThreadId) {
+    return messages
+      .filter((message) => message.threadId === activeThreadId)
+      .flatMap((message) => Array.isArray(message.attachments) ? message.attachments : [])
+      .slice(-8)
+      .reverse();
+  }
+
+  function getThreadLinks(messages = [], activeThreadId = teamThreadId) {
+    const urlPattern = /\bhttps?:\/\/[^\s<>"']+/gi;
+    const seen = new Set();
+    return messages
+      .filter((message) => message.threadId === activeThreadId)
+      .flatMap((message) => Array.from(String(message.text || "").matchAll(urlPattern)).map((match) => String(match[0] || "").replace(/[),.;]+$/, "")))
+      .filter((url) => {
+        if (!url || seen.has(url)) {
+          return false;
+        }
+        seen.add(url);
+        return true;
+      })
+      .slice(-12)
+      .reverse();
+  }
+
+  function getLinkLabel(url = "") {
+    try {
+      const parsed = new URL(url);
+      return parsed.hostname.replace(/^www\./, "") || url;
+    } catch {
+      return url;
+    }
+  }
+
+  function renderAttachmentLibraryItem(value) {
+    const attachment = value || {};
+    const name = getAttachmentName(attachment, "Attachment");
+    const size = formatFileSize(attachment.metadata?.byteSize || attachment.byte_size || attachment.size);
+    const { key, url: cachedUrl } = getAttachmentPreviewTarget(attachment);
+    const url = cachedUrl || attachment.signedUrl || attachment.url || "";
+    const mimeType = getAttachmentDraftMimeType(attachment);
+    const previewAttributes = renderAttachmentPreviewAttributes({ key, url, name, mimeType }, escapeHtml);
+    return `
+      <button type="button" ${previewAttributes}>
+        <span aria-hidden="true">${escapeHtml(getAttachmentDraftIcon(attachment, mimeType))}</span>
+        <small>${escapeHtml(name)}${size ? ` · ${escapeHtml(size)}` : ""}</small>
+      </button>
+    `;
+  }
+
+  function renderLinkLibraryItem(url = "") {
+    return `
+      <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">
+        <span aria-hidden="true">&#8599;</span>
+        <small>${escapeHtml(getLinkLabel(url))}</small>
+      </a>
+    `;
+  }
+
+  function renderAttachmentLibrary(attachments, links) {
+    if (!attachments.length && !links.length) return "";
+    return `
+      <div class="dashboard-chat-attachment-library">
+        ${attachments.length ? `
+          <div class="dashboard-chat-details-section">
+            <strong>Files</strong>
+            <div class="dashboard-chat-details-library-items">${attachments.map(renderAttachmentLibraryItem).join("")}</div>
+          </div>
+        ` : ""}
+        ${links.length ? `
+          <div class="dashboard-chat-details-section">
+            <strong>Links</strong>
+            <div class="dashboard-chat-details-library-items">${links.map(renderLinkLibraryItem).join("")}</div>
+          </div>
+        ` : ""}
+      </div>
+    `;
+  }
+
+  return { getThreadFiles, getThreadLinks, renderAttachmentLibrary, renderAttachmentDraft, attachmentMenuMarkup };
 }

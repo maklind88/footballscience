@@ -112,11 +112,23 @@ function getDocument(activeRuntime) {
 function ensureIdpProfileStyles(activeRuntime = runtime) {
   const doc = getDocument(activeRuntime);
   if (!doc?.head || doc.getElementById("idp-profile-focus-styles")) return;
-  const link = doc.createElement("link");
-  link.id = "idp-profile-focus-styles";
-  link.rel = "stylesheet";
-  link.href = "src/modules/idp/idp-profile-focus.css";
-  doc.head.appendChild(link);
+  // The full shell already loads the shared pitch and tools for Medical.
+  // Keep standalone boards independent, including when a shell import failed.
+  const loaded = new Set();
+  try {
+    const sheet = doc.querySelector?.('link[href$="medical-clinical-operations.css"]')?.sheet;
+    for (const rule of sheet?.cssRules || []) {
+      if (rule.styleSheet?.cssRules.length) loaded.add(rule.href.split("/").pop());
+    }
+  } catch { /* An inaccessible stylesheet is not a reliable provider. */ }
+  for (const file of ["idp-board-toolbox.css", "idp-player-board-pitch.css", "idp-profile-focus.css"]) {
+    if (loaded.has(file)) continue;
+    const link = doc.createElement("link");
+    if (file === "idp-profile-focus.css") link.id = "idp-profile-focus-styles";
+    link.rel = "stylesheet";
+    link.href = "src/modules/idp/" + file;
+    doc.head.appendChild(link);
+  }
 }
 
 function scrollWorkspaceTop(activeRuntime = runtime) {

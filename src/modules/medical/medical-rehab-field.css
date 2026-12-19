@@ -1,6 +1,3 @@
-@import url("../idp/idp-player-board-pitch.css");
-@import url("../idp/idp-board-toolbox.css");
-
 /* Match IDP's full-wide surface: goals sit in the runoff, drawing points in the playing area. */
 #medicalTeamWorkspace .medical-field {
   container-type: size;

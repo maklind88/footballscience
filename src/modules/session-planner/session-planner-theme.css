@@ -1,11 +1,3 @@
-@import url("./session-planner-exercise-cards.css");
-@import url("./session-planner-add-menu.css");
-@import url("./session-goalkeeper-plan.css");
-@import url("./session-goalkeeper-availability.css");
-@import url("./session-goalkeeper-design.css");
-@import url("./session-goalkeeper-print.css");
-@import url("./session-planner-player-focus.css");
-
 .platform-session-view #sessionPlannerWorkspace {
   --module-shadow: none;
   grid-template-columns: minmax(0, 1fr);

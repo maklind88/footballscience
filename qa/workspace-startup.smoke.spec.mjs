@@ -11,6 +11,11 @@ for (const workspace of ["home", "idp"]) {
       players: [{ profile: { playerId: "test", playerName: "QA Player" }, overallStatus: "On Track" }],
       sync: { revision: 1 },
     } }));
+    const boards = [];
+    page.on("request", request => {
+      const file = new URL(request.url()).pathname.split("/").pop();
+      if (["idp-player-board-pitch.css", "idp-board-toolbox.css"].includes(file)) boards.push(file);
+    });
     const times = await measureWorkspaceStartup(page, baseURL, workspace);
     expect(Object.keys(times).sort()).toEqual(["app", "data", "shell", "together", "view", "workspace"]);
     expect(times.workspace).toBe(workspace);
@@ -18,6 +23,8 @@ for (const workspace of ["home", "idp"]) {
     expect(times.together).toBeGreaterThanOrEqual(Math.max(times.app, times.view, times.data));
     await expect(page.locator(".platform-boot-screen")).toBeHidden();
     await expect(page.locator(workspace === "home" ? "#dashboardSchedulePreview" : "[data-idp-player='test']")).toBeVisible();
+    if (workspace === "idp") await expect(page.locator("#idp-profile-focus-styles")).toHaveJSProperty("rel", "stylesheet");
+    expect(boards.sort()).toEqual(["idp-board-toolbox.css", "idp-player-board-pitch.css"]);
     expect(await page.evaluate(() => window.__qaWorkspaceStart)).toEqual(times);
   });
 }

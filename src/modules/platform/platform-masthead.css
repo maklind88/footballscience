@@ -71,8 +71,7 @@
 /* The dark theme also matches each workspace-top-card__* class as a card. */
 #hubShell .workspace-top-card :is(.workspace-top-card__identity, .workspace-top-card__copy, .workspace-top-card__title, .workspace-top-card__club),
 #hubShell .workspace-top-card .workspace-top-card__mark.has-logo,
-#hubShell .workspace-top-card .platform-masthead-actions,
-#hubShell .workspace-top-card .platform-home-hero-actions {
+#hubShell .workspace-top-card .platform-masthead-actions {
   background: transparent !important;
   box-shadow: none !important;
 }
@@ -132,7 +131,7 @@
     max-width: 100%;
     margin-inline-start: auto;
   }
-  #hubShell .workspace-view .workspace-top-card > .workspace-top-card__actions:not(.platform-home-hero-actions):not(.squad-command-actions):not(.scouting-settings-menu) {
+  #hubShell .workspace-view .workspace-top-card > .workspace-top-card__actions:not(.squad-command-actions):not(.scouting-settings-menu) {
     flex-basis: 100%;
   }
   #hubShell .workspace-top-card > :is(.schedule-actions, .spr-header-controls) {

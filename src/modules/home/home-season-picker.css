@@ -1,18 +1,32 @@
-.platform-home-hero-actions {
-  display: flex;
+.home-season-picker:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  gap: .75rem;
   min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--fs-border);
+  border-radius: .875rem;
+  background: var(--fs-panel-bg-strong);
+  color: var(--fs-text-strong);
 }
 
-.home-season-picker {
-  position: relative;
-  min-width: 0;
-  max-width: 100%;
-  color: var(--fs-text-strong);
+.home-season-info {
+  display: grid;
+  gap: .25rem;
+  font-size: .93rem;
+  overflow-wrap: anywhere;
+}
+
+.home-season-info small {
+  color: var(--fs-text-muted);
+  font-size: .8rem;
+  line-height: 1.4;
 }
 
 .home-season-disclosure {
   position: relative;
+  min-width: 0;
 }
 
 .home-season-trigger {
@@ -145,6 +159,7 @@
 
 .home-season-load-error {
   display: flex;
+  grid-column: 1 / -1;
   align-items: center;
   flex-wrap: wrap;
   gap: .13rem .34rem;
@@ -265,35 +280,25 @@
   outline-offset: 2px;
 }
 
-@media (min-width: 1024px) {
-  .home-season-picker {
-    display: flex;
-    flex-direction: row-reverse;
-    align-items: center;
-    gap: .625rem;
+@media (max-width: 720px) {
+  .home-season-picker:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .home-season-load-error {
-    margin-top: 0;
+  .home-season-trigger::after {
+    margin-inline-start: auto;
   }
-}
 
-@media (max-width: 680px) {
   .home-season-trigger > strong {
-    max-width: min(55vw, 16rem);
+    max-width: none;
   }
 
   .home-season-options {
-    inset-inline-start: 0;
-    inset-inline-end: auto;
+    width: 100%;
   }
 }
 
 @media (max-width: 400px) {
-  .home-season-trigger > span {
-    display: none;
-  }
-
   .home-season-dates {
     grid-template-columns: minmax(0, 1fr);
   }

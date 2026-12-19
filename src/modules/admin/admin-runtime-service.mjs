@@ -274,6 +274,7 @@ export function createAdminRuntimeService(deps = {}) {
     }
     if (!call("isCurrentPlatformUserAdmin")) {
       ui.adminWorkspace.innerHTML = adminWorkspaceRenderer.renderNotAdmin();
+      call("mountTeamSeasons", null);
       return;
     }
     const allUsers = call("getPlatformUsers");
@@ -352,6 +353,7 @@ export function createAdminRuntimeService(deps = {}) {
       structure,
       users,
     });
+    call("mountTeamSeasons", workspace.querySelector?.("[data-admin-team-seasons]"));
     if (adminSearchQuery) filterAdminUsers(workspace, adminSearchQuery);
     if (searchHadFocus) workspace.querySelector("[data-admin-user-search-input]")?.focus({ preventScroll: true });
   }

@@ -1777,6 +1777,7 @@ function canOpenPlayerApp() {
 }
 adminRuntimeService = createAdminRuntimeService({
 adminWorkspaceRenderer,
+mountTeamSeasons: dashboardRuntimeController.mountTeamSeasons,
 canOpenPlayerApp,
 buildPlatformTemporaryLoginMessage,
 buildPlatformUserCredentialMessage,

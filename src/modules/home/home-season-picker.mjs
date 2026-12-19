@@ -36,7 +36,13 @@ export function createHomeSeasonPicker({
 } = {}) {
   if (!root) return { refresh() {}, reset() {} };
 
+  root.id = "homeSeasonPicker";
+  root.className = "home-season-picker";
   root.innerHTML = `
+    <div class="home-season-info">
+      <strong>Team seasons<span data-home-season-owner></span></strong>
+      <small>Your selection filters Home and search on this device.</small>
+    </div>
     <details class="home-season-disclosure">
       <summary class="home-season-trigger">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
@@ -81,6 +87,7 @@ export function createHomeSeasonPicker({
       </form>
     </dialog>`;
 
+  const owner = root.querySelector("[data-home-season-owner]");
   const disclosure = root.querySelector("details");
   const trigger = disclosure.querySelector("summary");
   const currentLabel = disclosure.querySelector("[data-home-season-current]");
@@ -105,6 +112,7 @@ export function createHomeSeasonPicker({
   const formControls = form.querySelectorAll("input, button");
 
   let userId = "";
+  let scopeKey = "";
   let scopeController = null;
   let loadPromise = null;
   let loadState = "idle";
@@ -139,6 +147,7 @@ export function createHomeSeasonPicker({
 
   function render() {
     root.hidden = !userId;
+    owner.textContent = team?.name ? ` · ${team.name}` : "";
     const label = selectedSeason?.label || "All seasons";
     currentLabel.textContent = label;
     trigger.setAttribute("aria-label", `Season: ${label}`);
@@ -165,7 +174,7 @@ export function createHomeSeasonPicker({
   }
 
   function select(season) {
-    const changed = season?.id !== selectedSeason?.id;
+    const changed = season !== selectedSeason;
     selectedSeason = season;
     if (team) saveSelection();
     disclosure.open = false;
@@ -205,10 +214,11 @@ export function createHomeSeasonPicker({
     if (season) labelInput.select();
   }
 
-  function changeScope(nextUserId) {
+  function changeScope(nextUserId, nextScope = "") {
     scopeController?.abort();
     scopeController = nextUserId ? new AbortController() : null;
     userId = nextUserId;
+    scopeKey = nextScope;
     loadPromise = null;
     loadState = "idle";
     team = null;
@@ -267,16 +277,17 @@ export function createHomeSeasonPicker({
   }
 
   function reset() {
+    if (!userId) return;
     changeScope("");
     onSelect(null);
   }
 
-  function refresh(nextUserId) {
+  function refresh(nextUserId, nextScope = "") {
     const nextId = cleanText(nextUserId);
-    if (nextId === userId) return loadPromise;
+    if (nextId === userId && nextScope === scopeKey) return loadPromise;
     if (!nextId) return reset();
     const previousSeason = selectedSeason;
-    changeScope(nextId);
+    changeScope(nextId, nextScope);
     const pending = loadSeasons();
     if (previousSeason) onSelect(null);
     return pending;

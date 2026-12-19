@@ -4,7 +4,7 @@ import { installSetPiecesCentralFixture, setPiecesKey } from "./helpers/set-piec
 
 const workspaces = [
   ["medical-team", "Medical Room", ".medical-header-dates button"],
-  ["home", "Home", ".home-season-trigger"],
+  ["home", "Home"],
   ["schedule", "Schedule", "#scheduleTodayButton"],
   ["periodization", "Periodization", "#periodizationMonthSelect"],
   ["session-planner", "Session Planner", ".session-date-strip button"],
@@ -209,6 +209,7 @@ for (const [mode, width] of [["light", 1418], ["dark", 1024], ["dark", 390]]) {
         }
         await expect(header.locator(":scope > .platform-masthead")).toHaveCount(1);
         await expect(header.locator("#coachSearch")).toHaveCount(id === "home" ? 1 : 0);
+        if (id === "home") await expect(header.locator("#homeSeasonPicker, .home-season-trigger")).toHaveCount(0);
         await expect(page.locator("#coachSearch:visible")).toHaveCount(id === "home" ? 1 : 0);
         await expect.poll(() => measureHeader(page)).toMatchObject({
           identityInside: true, controlsInside: true, toolsInside: true, toolsClear: true,

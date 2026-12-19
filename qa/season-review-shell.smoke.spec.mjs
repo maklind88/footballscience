@@ -59,12 +59,13 @@ async function fixture(page, { owner = true, workspace = "schedule", original = 
   return { root: page.locator("#seasonReviewWorkspace"), calls, actorId };
 }
 
-test("Season Review follows the Home selection without duplicate controls", async ({ page }) => {
-  const { root } = await fixture(page, { workspace: "home" });
-  const picker = page.locator("#homeSeasonPicker");
-  await expect(picker.locator("[data-home-season-current]")).toHaveText("QA season");
+test("Season Review follows the club admin selection without duplicate controls", async ({ page }) => {
+  const { root } = await fixture(page, { workspace: "admin" });
   const dismiss = page.locator("#dashboardModalRoot:not([hidden])").locator("[data-dashboard-tutorial-never], [data-dashboard-news-dismiss]").first();
   if (await dismiss.isVisible()) await dismiss.click();
+  await page.locator('#adminWorkspace [data-admin-section="clubs"]').click();
+  const picker = page.locator('#adminWorkspace [data-admin-panel="clubs"] #homeSeasonPicker');
+  await expect(picker.locator("[data-home-season-current]")).toHaveText("QA season");
   await picker.locator("summary").click();
   await picker.getByRole("button", { name: /Next season/ }).click();
   await page.locator(".platform-nav-more-trigger").click();

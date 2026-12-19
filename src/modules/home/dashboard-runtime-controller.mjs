@@ -98,19 +98,36 @@ export function createDashboardRuntimeController(dependencies = {}) {
     },
   });
 
+  // Keep one picker across Admin renders so Home can restore its filter on direct entry.
+  const seasonRoot = documentRef?.createElement?.("div");
   const seasonPicker = createHomeSeasonPicker({
-    root: getElement("homeSeasonPicker"),
+    root: seasonRoot,
     getAuthToken: getSeasonAuthToken,
     doc: documentRef,
     win,
     onSelect: (season) => {
-      if (season?.id === homeSeason?.id && season?.startsOn === homeSeason?.startsOn && season?.endsOn === homeSeason?.endsOn) return;
+      const sameRange = season?.id === homeSeason?.id && season?.startsOn === homeSeason?.startsOn && season?.endsOn === homeSeason?.endsOn;
       homeSeason = season;
+      if (sameRange) return;
       schedulePreviewMonthValue = "";
       schedulePreviewSelectedDate = "";
       if (getActiveWorkspaceId() === "home") Promise.resolve().then(renderCards).catch(noop);
     },
   });
+
+  function syncTeamSeasons(user = getCurrentUser()) {
+    if (!user?.id || !canAccessWorkspace("admin")) {
+      seasonPicker.reset();
+      return;
+    }
+    seasonPicker.refresh(user.id, JSON.stringify([user.organizationId, user.clubId, user.teamId, user.role]));
+  }
+
+  function mountTeamSeasons(host) {
+    if (!host || !seasonRoot) return seasonPicker.reset();
+    syncTeamSeasons();
+    host.replaceChildren(seasonRoot);
+  }
 
   function getHomeClubIdentity(currentUser) {
     const structure = getPlatformStructureState();
@@ -461,7 +478,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
       }
       return;
     }
-    if (getActiveWorkspaceId() === "home") seasonPicker.refresh(currentUser.id);
+    if (getActiveWorkspaceId() === "home") syncTeamSeasons(currentUser);
     syncHomeClubIdentity(currentUser);
     const users = getUsers().filter((user) => user.status === "active");
     const context = {
@@ -744,6 +761,10 @@ export function createDashboardRuntimeController(dependencies = {}) {
   function bindInteractions() {
     const ui = getUi();
     homeDay.bind();
+    win?.addEventListener?.("platform:user-change", () => {
+      if (["home", "admin"].includes(getActiveWorkspaceId())) syncTeamSeasons();
+      else seasonPicker.reset();
+    });
     ui.dashboardGrid?.addEventListener("click", handleDashboardGridClick);
     ui.dashboardGrid?.addEventListener("submit", handleDashboardGridSubmit);
     documentRef.addEventListener("click", handleModalClick);
@@ -762,6 +783,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
     getSessionTotalMinutes,
     getTodayValue,
     markNewsSeen,
+    mountTeamSeasons,
     readAppearanceState,
     readTasks,
     refreshSurfaces,

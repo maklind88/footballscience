@@ -137,10 +137,11 @@
     width: min(35%, 25rem);
   }
   #hubShell .platform-home-hero > .workspace-top-card__identity { max-width: 30%; }
-  #hubShell .platform-home-hero.workspace-top-card > .platform-home-hero-actions {
-    margin-inline-start: auto;
-    max-width: calc(32.5% - 7.25rem);
-  }
+}
+#hubShell .platform-home-hero.workspace-top-card .platform-masthead-actions {
+  margin-inline-start: auto;
+  padding-inline-start: 0;
+  border-inline-start: 0;
 }
 @media (max-width: 1023px) {
   #hubShell .workspace-view .platform-home-hero.workspace-top-card > .workspace-top-card__identity {
@@ -152,14 +153,6 @@
     flex: 1 1 40%;
     max-width: none;
     margin: 0;
-  }
-  #hubShell .platform-home-hero.workspace-top-card > .platform-home-hero-actions {
-    align-self: flex-start;
-    max-width: 47%;
-    margin-left: .5rem;
-  }
-  .platform-home-hero-actions .home-season-options {
-    inset-inline: auto 0;
   }
   .home-search.is-searching .home-search-surface { width: 100cqi; }
   .home-search-field kbd { display: none; }

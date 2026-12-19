@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { createStaffSync } from "../src/modules/video-analysis/timeline/timeline.staff-sync.js";
+import { staffTimelineClips } from "../src/modules/video-analysis/timeline/timeline.staff.js";
 import { overlappingStaffTags } from "../src/modules/video-analysis/components/StaffMoment.js";
 
 const require = createRequire(import.meta.url);
@@ -59,6 +60,24 @@ test("staff sync compares setup separately beyond 1000 clips and coalesces rapid
   sync.stop();
   win.dispatchEvent(new Event("online"));
   expect(timers.size).toBe(0);
+});
+
+test("sharing an older tag exposes it to All staff, not My tags or the player app", () => {
+  const owner = { id: "coach-a" };
+  const peer = { id: "coach-b" };
+  const existing = { id: "old", created_by: owner.id, metadata: { ownerId: owner.id, visibility: "private", clipKind: "phase" } };
+  const shared = sharing.attachClipSharingState({
+    ...existing, metadata: sharing.buildClipSharingMetadata({ existing, actor: owner, payload: { visibility: "team" } }),
+  });
+  expect(shared).toMatchObject({ owner_id: owner.id, visibility: "team", idp_shared: false });
+  expect(sharing.canActorViewClip(shared, peer)).toBe(true);
+  expect(sharing.canActorMutateClip(shared, peer)).toBe(false);
+  const other = sharing.attachClipSharingState({ ...existing, id: "other" });
+  expect(sharing.canActorViewClip(other, peer)).toBe(false);
+  const state = { staff: { viewerId: peer.id }, clips: [shared, other] };
+  expect(staffTimelineClips(state)).toEqual([]);
+  expect(staffTimelineClips({ ...state, timeline: { staffIds: [] } })).toEqual([shared]);
+  expect(staffTimelineClips({ ...state, staff: { viewerId: owner.id } })).toEqual([shared, other]);
 });
 
 test("staff can review team and player clips without permission to mutate the original", () => {

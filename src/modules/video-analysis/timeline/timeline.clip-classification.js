@@ -3,10 +3,6 @@ import { videoAnalysisSubPhases } from "../constants/subPhases.js";
 import { phaseForSubPhase } from "../services/footballLanguageService.js";
 
 const classificationKey = value => String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
-const tacticalSubPhases = [
-  ...videoAnalysisSubPhases,
-  ...videoAnalysisPhases.filter(phase => phaseForSubPhase(phase) === phase),
-];
 const phaseOrLabelKeys = new Set([
   ...videoAnalysisPhases.map(classificationKey),
   "phase", "player", "unit", "outcome", "mg principle", "mini-game principle",
@@ -25,7 +21,7 @@ export function clipEditorClassification(clip = {}) {
 
 export function clipEditorSubPhases(phase, clip) {
   const original = clipEditorClassification(clip);
-  const choices = tacticalSubPhases.filter(value => phaseForSubPhase(value) === phase);
+  const choices = videoAnalysisSubPhases.filter(value => phaseForSubPhase(value) === phase);
   if (original.phase === phase && original.subPhase && !choices.includes(original.subPhase)) {
     choices.push(original.subPhase);
   }

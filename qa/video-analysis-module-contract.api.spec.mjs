@@ -513,7 +513,7 @@ test("video player transport time follows timeline duration and live video time 
   expect(timelineInteraction).toContain("data-video-analysis-player-duration-time");
 });
 
-test("video analysis workstation keeps controls out of the video player", () => {
+test("video analysis workstation keeps controls out of the video player", async () => {
   const shell = read("src/modules/video-analysis/index.js");
   const templateBuilder = read("src/modules/video-analysis/components/CodingTemplateBuilder.js");
   const panelBuilderOverlay = read("src/modules/video-analysis/components/PanelBuilderOverlay.js");
@@ -596,8 +596,10 @@ test("video analysis workstation keeps controls out of the video player", () => 
   expect(timeline).not.toContain("renderTimelineStatus");
   expect(timeline).not.toContain("video-analysis-timeline-status");
   expect(timeline).not.toContain("${clipCount} clip");
-  expect(timeline).toContain("${renderStaffPicker(state)}\n              ${renderLaneSelector(laneMode, density.clipCount, laneModeCounts, state.clipLoadStatus)}\n            </div>\n            ${renderTimelineRuler(ticks, timelineWindow)}");
-  expect(timeline).not.toContain("</div>\n          ${renderTimelineRuler(ticks, timelineWindow)}");
+  const { renderTimeline } = await import(pathToFileURL(path.join(moduleDir, "timeline/timeline.renderer.js")).href);
+  const markup = renderTimeline({ staff: { viewerId: "coach" } });
+  expect(markup).toMatch(/data-staff-switch="mine".*?data-staff-switch="all".*?data-video-analysis-timeline-pan/s);
+  expect(markup).toMatch(/video-analysis-timeline-toolbar.*?video-analysis-timeline-view-select.*?<\/div>\s*<div\s+class="video-analysis-timeline-ruler"/s);
   const timelineStyles = read("src/modules/video-analysis/video-analysis.css");
   expect(timelineStyles).not.toContain("video-analysis-timeline-status");
   expect(timelineStyles).toContain(".video-analysis-timeline-toolbar .video-analysis-timeline-ruler");

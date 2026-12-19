@@ -59,10 +59,11 @@ export function inferredTimelineClipKind(clip = {}) {
   const phase = String(clipValue(clip, "phase", "phase") || "").trim();
   const subPhase = String(clipValue(clip, "subPhase", "sub_phase") || "").trim();
   if (subPhase === "Player" && playerLaneLabels(clip).length) return "player";
-  if (subPhaseLabels.has(subPhase)) return "subPhase";
+  // Older phase-only rows can repeat the phase in sub_phase without a clipKind.
   if (phaseLabels.has(phase) && (!subPhase || subPhase === "Phase" || subPhase === phase || phaseLabels.has(subPhase))) {
     return "phase";
   }
+  if (subPhaseLabels.has(subPhase)) return "subPhase";
   return "";
 }
 

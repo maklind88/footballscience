@@ -32,6 +32,7 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
 
   let recommendationFeedback = null;
   let renderedScope;
+  let availabilityReportDate = "";
   function renderMedicalTeamWorkspace(message, options = {}) {
     const workspace = getWorkspace();
     if (!workspace) {
@@ -58,6 +59,13 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
       const bridge = workspace.ownerDocument?.defaultView?.footballScienceCentralState;
       const readScope = bridge?.getReadScope?.() || "";
       const sameScope = renderedScope === readScope && (Boolean(readScope) || typeof bridge?.getReadScope !== "function");
+      // Keep a manual date only for this visit to Reports, never in the saved roster state.
+      if (!sameScope || showAvailabilityWorkspace || !["season", "history", "recovery"].includes(operationsTab)) {
+        availabilityReportDate = "";
+      }
+      if (operationsTab === "season" && options.availabilityReportDate !== undefined) {
+        availabilityReportDate = options.availabilityReportDate;
+      }
       const exerciseDrafts = sameScope ? captureMedicalExerciseForms(workspace) : [];
       const showCases = operationsTab === "cases" && !showAvailabilityWorkspace;
       const caseFilters = showCases && sameScope && workspace.querySelector?.(".medical-rtp-case-layout .rehab-filters");
@@ -82,7 +90,7 @@ ${showRecoveryWorkspace ? `<section class="medical-draft-recovery" data-medical-
 ${
   showRecoveryWorkspace ? "" : showAvailabilityWorkspace
     ? rosterRenderer.renderAvailabilityWorkspace(message)
-    : `${message ? `<div class="medical-message platform-inline-toast" role="status" aria-live="polite">${escapeHtml(message)}</div>` : ""}${renderOperationsSystem()}`
+    : `${message ? `<div class="medical-message platform-inline-toast" role="status" aria-live="polite">${escapeHtml(message)}</div>` : ""}${renderOperationsSystem(availabilityReportDate)}`
 }
 ${showAvailabilityWorkspace && deps.canMountWellnessReports?.() === true ? '<div data-medical-wellness-team="compact" hidden></div>' : ""}
 ${playerModalRenderer.renderPlayerModal({ ...options, showBodyReports: deps.canMountWellnessReports?.() === true })}

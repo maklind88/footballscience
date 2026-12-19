@@ -817,6 +817,36 @@ test("Medical History reveals only dates with visible entries across pages", asy
   await expectPageFits(page);
 });
 
+test("Medical Reports starts today independently of Availability and keeps only an explicit report date during the visit", async ({ page }) => {
+  await openMedical(page);
+  const availabilityDate = page.locator("[data-medical-date-picker]");
+  const reportDate = page.getByLabel("Report date", { exact: true });
+  const reports = page.locator('[data-medical-ops-tab="season"]');
+  const availability = page.locator('[data-medical-ops-tab="availability"]');
+  await availabilityDate.fill("2026-09-01");
+  await reports.click();
+  await expect(reportDate).toHaveValue("2026-09-08");
+  await expect(page.locator(".medical-report-coverage")).toContainText("6 of");
+  await reportDate.fill("2026-08-31");
+  await expect(page.locator(".medical-report-coverage")).toContainText("0 of");
+  await reportDate.fill("2026-09-07");
+  await expect(page.locator(".medical-report-coverage")).toContainText("1 of");
+  for (const tab of ["history", "recovery", "season"]) {
+    await page.locator(`[data-medical-subtab="${tab}"]`).click();
+  }
+  await expect(reportDate).toHaveValue("2026-09-07");
+  await reportDate.fill("");
+  await expect(reportDate).toHaveValue("2026-09-08");
+  await reportDate.fill("2026-09-06");
+  await availability.click();
+  await expect(availabilityDate).toHaveValue("2026-09-01");
+  await page.clock.setFixedTime(new Date("2026-09-09T16:00:00Z"));
+  await reports.click();
+  await expect(reportDate).toHaveValue("2026-09-09");
+  await page.locator("[data-medical-remaining]").click();
+  await expect(availabilityDate).toHaveValue("2026-09-09");
+});
+
 for (const width of [1418, 820, 390, 320]) {
   test(`Medical Reports separates dates, participation and plans at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });

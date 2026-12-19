@@ -24,7 +24,7 @@ export function createMedicalReportsRenderer({
   <section class="medical-report-section medical-report-availability" aria-labelledby="medical-report-day-title">
     <header class="medical-report-section-heading">
       <div><span>Availability report</span><h3 id="medical-report-day-title">${dateLabel(reportDate)}</h3></div>
-      <input class="medical-report-date" type="date" value="${escapeHtml(reportDate)}" data-medical-date-picker aria-label="Report date" />
+      <input class="medical-report-date" type="date" value="${escapeHtml(reportDate)}" data-medical-report-date-picker aria-label="Report date" />
     </header>
     <div class="medical-report-distribution">
       <div class="medical-report-ring" aria-hidden="true" style="--full:${share(full)}%;--modified:${share(full + modified)}%;--recorded:${share(recorded)}%">
@@ -42,7 +42,7 @@ export function createMedicalReportsRenderer({
       <div><strong>${recorded} of ${total} players</strong> with a recommendation
         <p class="medical-report-note">Not set is not an absence.</p>
       </div>
-      ${remaining ? `<button type="button" data-medical-remaining aria-label="Review missing recommendations (${remaining})">Review missing (${remaining})</button>` : ""}
+      ${remaining ? `<button type="button" data-medical-remaining="${escapeHtml(reportDate)}" aria-label="Review missing recommendations (${remaining})">Review missing (${remaining})</button>` : ""}
     </div>
   </section>`;
   }
@@ -70,7 +70,7 @@ export function createMedicalReportsRenderer({
     <p class="medical-report-note">Only logged participation in planned sessions counts.</p>
     <div class="medical-report-participation">
       ${renderPeriod("Month average", month.averageParticipation, monthPeriod, sample)}
-      ${renderPeriod("5-session average", getMedicalWindowAverage(), `Through ${dateLabel(reportDate)}`, "Up to 5 recent planned sessions", "planned sessions")}
+      ${renderPeriod("5-session average", getMedicalWindowAverage(reportDate), `Through ${dateLabel(reportDate)}`, "Up to 5 recent planned sessions", "planned sessions")}
     </div>
   </section>`;
   }
@@ -122,7 +122,7 @@ export function createMedicalReportsRenderer({
 
   return (summary, selectedDate = "") => {
     const clinicalDate = summary.clinicalDate || "";
-    const reportDate = selectedDate || summary.selectedDate || clinicalDate;
+    const reportDate = selectedDate || clinicalDate;
     return `
 <div class="medical-reports-workspace medical-reports-v2" data-medical-reports-workspace>
   <div class="medical-report-squad">

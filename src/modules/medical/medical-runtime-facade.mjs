@@ -194,7 +194,7 @@ export function createMedicalRuntimeFacade(deps = {}) {
   });
 
   function getMedicalDailyStats(dateValue = getMedicalState()?.selectedDate) { return deps.medicalCommandSelectors.getMedicalDailyStats(dateValue); }
-  function getMedicalWindowAverage() { return deps.medicalCommandSelectors.getMedicalWindowAverage(); }
+  function getMedicalWindowAverage(dateValue) { return deps.medicalCommandSelectors.getMedicalWindowAverage(dateValue); }
   function getMedicalParticipationAverageForDates(dateValues = []) { return deps.medicalCommandSelectors.getMedicalParticipationAverageForDates(dateValues); }
   function getMedicalMonthAverageStats() { return deps.medicalCommandSelectors.getMedicalMonthAverageStats(); }
   function getMedicalAttentionPlayers(dateValue = getMedicalState()?.selectedDate) { return deps.medicalCommandSelectors.getMedicalAttentionPlayers(dateValue); }
@@ -231,10 +231,12 @@ export function createMedicalRuntimeFacade(deps = {}) {
     deps.setMedicalOperationsTab(deps.normalizeMedicalOperationsTab(deps.getMedicalOperationsTab()));
     return deps.medicalOperationsRenderer.renderTopMenu(deps.getMedicalOperationsTab(), deps.medicalOperationsTabOptions);
   }
-  function renderMedicalOperationsSystem() {
+  function renderMedicalOperationsSystem(availabilityReportDate = "") {
     if (!deps.canViewPrivateMedicalDetails()) return deps.medicalOperationsRenderer.renderCoachSafeSummary(getMedicalState().selectedDate);
     deps.setMedicalOperationsTab(deps.normalizeMedicalOperationsTab(deps.getMedicalOperationsTab()));
-    return deps.medicalOperationsRenderer.renderPrivateSystem(getMedicalOperationsSummary(getMedicalState().selectedDate), deps.getMedicalOperationsTab(), getMedicalState().selectedDate);
+    const summary = getMedicalOperationsSummary();
+    const reportDate = deps.isDateValue(availabilityReportDate) ? availabilityReportDate : summary.clinicalDate;
+    return deps.medicalOperationsRenderer.renderPrivateSystem(summary, deps.getMedicalOperationsTab(), reportDate);
   }
 
   const wellnessMountDeps = {

@@ -920,7 +920,9 @@ ${renderRtpExerciseCards(profile, 3)}
       setStateValue(state, "MedicalOperationsTab", "availability");
       setStateValue(state, "MedicalStatusFilter", remaining.getAttribute("aria-pressed") === "true" ? "all" : "not-set");
       setStateValue(state, "MedicalRosterSearchQuery", "");
-      renderWorkspace();
+      const reportDate = remaining.dataset.medicalRemaining;
+      if (reportDate && reportDate !== getMedicalState(state).selectedDate) actions.setMedicalSelectedDate(reportDate);
+      else renderWorkspace();
       workspaceElement.querySelector?.("[data-medical-remaining]")?.focus({ preventScroll: true });
       return;
     }
@@ -1648,6 +1650,11 @@ ${renderRtpExerciseCards(profile, 3)}
     const planRtpGuide = event.target.closest("[data-medical-plan-rtp-guide]");
     if (planRtpGuide) {
       updateMedicalPlanGuidePreview(planRtpGuide);
+    }
+    const reportPicker = event.target.closest("[data-medical-report-date-picker]");
+    if (reportPicker) {
+      renderWorkspace(undefined, { availabilityReportDate: reportPicker.value });
+      return;
     }
     const datePicker = event.target.closest("[data-medical-date-picker]");
     if (datePicker) {

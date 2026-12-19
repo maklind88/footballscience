@@ -100,9 +100,9 @@ export function createMedicalCommandSelectors({
     };
   }
 
-  function getMedicalWindowAverage() {
+  function getMedicalWindowAverage(dateValue = getSelectedDate()) {
     ensureMedicalState();
-    return getMedicalParticipationAverageForDates(getMedicalPastWindowDates()).averageParticipation;
+    return getMedicalParticipationAverageForDates(getMedicalPastWindowDates(dateValue)).averageParticipation;
   }
 
   function getMedicalMonthAverageStats() {

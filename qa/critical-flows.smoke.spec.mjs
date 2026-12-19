@@ -7650,6 +7650,10 @@ test("Medical metrics use current-month and planned-session averages", async ({ 
   await expect(page.locator("[data-medical-reports-workspace]")).toBeVisible();
 
   const metricCards = page.locator("[data-medical-reports-workspace] .medical-metric-card");
+  const reportDate = page.getByLabel("Report date", { exact: true });
+  await expect(reportDate).toHaveValue("2026-05-15");
+  await expect(metricCards.filter({ hasText: "5-session average" })).toContainText("63%");
+  await reportDate.fill("2026-05-14");
   await expect(metricCards.filter({ hasText: "Month average" })).toContainText("40%");
   await expect(metricCards.filter({ hasText: "Month average" })).not.toContainText("filled");
   await expect(metricCards.filter({ hasText: "5-session average" })).toContainText("38%");
@@ -8415,6 +8419,7 @@ test("Medical availability list keeps participation states after overview remova
   await operationsMenu.locator('[data-medical-ops-tab="season"]').click();
   const reports = page.locator("[data-medical-reports-workspace]");
   await expect(reports).toBeVisible();
+  await reports.getByLabel("Report date").fill("2026-05-15");
   await expect(reports.locator("#medical-report-day-title")).toHaveText("Fri 15 May");
   const reportMetrics = reports.locator(".medical-metric-card");
   await expect(reportMetrics.filter({ hasText: "Full" }).locator("strong")).toHaveText("1");

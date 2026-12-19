@@ -471,7 +471,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     stage.className = "video-analysis-clip-editor__stage";
     dialog.appendChild(stage);
     presentationFullscreen = createClipPresentationFullscreen(stage, () => setPresenting(false));
-    const reviewSelection = trigger?.dataset?.fsReviewSelection !== undefined;
+    const reviewSelection = trigger?.matches("[data-fs-review-selection], [data-fs-history-open]");
     const selectedClips = returnLibraryTrigger ? [clip] : savedPlaylist || reviewSelection
       ? rowClips || [clip] : timelineReviewSelection(getState(), rowClips || [clip]);
     const row = savedPlaylist || playlistRowFromTrigger(getState(), trigger);

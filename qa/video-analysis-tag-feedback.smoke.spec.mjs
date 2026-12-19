@@ -32,7 +32,8 @@ async function expectConfirmedThenNeutral(page, selector) {
   const feedback = button.locator('.video-analysis-tag-feedback[data-feedback-state="confirmed"]');
   await expect(feedback).toHaveCount(1);
   await expect.poll(() => feedback.evaluate(el => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0);
-  await expect.poll(async () => (await feedback.count()) ? feedback.evaluate(el => Number(getComputedStyle(el).opacity)) : 0).toBe(0);
+  // A repaint can remove the confirmation between a count and a separate style read.
+  await expect.poll(() => feedback.evaluateAll(([el]) => el ? Number(getComputedStyle(el).opacity) : 0)).toBe(0);
   await expect(button).not.toHaveClass(/is-active/);
 }
 
@@ -105,6 +106,42 @@ for (const width of [1470, 390]) {
     await expect(page.locator(`${panel} .video-analysis-tag-feedback`)).toHaveCount(0);
     await page.locator(panel).screenshot({ path: testInfo.outputPath(`tag-panel-${width}.png`) });
     expect(errors).toEqual([]);
+  });
+}
+
+for (const fails of [false, true]) {
+  test(`rapid outcome stays bound to a ${fails ? "failed" : "slow"} sub-phase save`, async ({ page }) => {
+    await openPlayer(page);
+    await page.evaluate(fails => {
+      const original = window.fetch;
+      const gate = new Promise(resolve => { window.finishTag = resolve; });
+      window.fetch = async (...args) => {
+        if (String(args[0]).includes("action=save-tag")) {
+          await gate;
+          if (fails) return Response.json({ ok: false, reason: "Tag rejected" }, { status: 409 });
+        }
+        return original(...args);
+      };
+    }, fails);
+    await page.locator(buildUp).click();
+    await page.keyboard.press("1");
+    await expect(page.locator(".video-analysis-notifications")).toContainText("Saving Build Up · Positive");
+    await page.locator(outcome).click();
+    await expect(page.locator(".video-analysis-notifications")).toContainText("Saving Build Up · Development");
+    expect(await writes(page)).toEqual([]);
+    await page.evaluate(() => window.finishTag());
+    if (fails) {
+      await expect(page.locator(".video-analysis-notifications")).toContainText("Tag rejected");
+      await expect(page.locator("[data-feedback-state=pending]")).toHaveCount(0);
+      expect(await writes(page)).toEqual([]);
+      return;
+    }
+    await expect(page.locator(".video-analysis-notifications")).toContainText("Build Up · Development saved.");
+    const actions = await writes(page);
+    expect(actions.map(r => r.action)).toEqual(["save-tag", "save-clip"]);
+    expect(actions[1].body.clip).toMatchObject({ expectedRevision: 1, subPhase: "Build Up", outcome: "Development",
+      startMs: 121000, metadata: { clipKind: "subPhase" } });
+    expect(await taggedKinds(page)).toEqual(["subPhase", "phase"]);
   });
 }
 

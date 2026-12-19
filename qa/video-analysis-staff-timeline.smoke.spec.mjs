@@ -78,24 +78,63 @@ test("quick staff views show authors, review distinct clips and clear without wr
   await expect(all).toHaveAttribute("aria-pressed", "true");
   await expect(timeline.locator(".fs-lane-author")).toHaveText(["My tags","Sam","Unassigned"]);
   await blocks.nth(1).click();
-  await expect(bar).toContainText("1 clip · 0:15");
+  await expect(bar).toContainText("1 situation · 1 tag · 0:15 video");
   await bar.locator("[data-timeline-observe]").click();
   const dialog = page.getByRole("dialog", { name:"Observations" });
   await expect(dialog).toContainText("Sam");
   await dialog.getByText("Cancel").click();
   await blocks.nth(0).click({ modifiers:["ControlOrMeta"] });
-  await expect(bar).toContainText("2 clips · 0:30");
+  await expect(bar).toContainText("1 situation · 2 tags · 0:15 video");
   await expect(bar.locator("[data-timeline-observe]")).toHaveCount(0);
   await timeline.screenshot({ path:info.outputPath("review.png") });
   await review.click();
   await expect(page.locator(".video-analysis-clip-review li")).toHaveCount(2);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("region", {name:"Clip preview"})).toBeHidden();
+  await bar.getByLabel("Skip repeats").check();
+  await expect(review).toContainText("Review 1");
+  await review.click();
+  await expect(page.getByRole("dialog", { name:"High Press", exact:true })).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("Clip", { exact:true })).toBeVisible();
+  await expect(page.locator(".video-analysis-clip-review li")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(timeline.locator('.video-analysis-clip-block[aria-pressed=true]')).toHaveCount(2);
   await bar.getByRole("button", { name:"Clear selection" }).click();
   await expect(timeline.locator('.video-analysis-clip-block[aria-pressed=true]')).toHaveCount(0);
   await expect(review).toBeDisabled();
   await mine.click();
   await expect(blocks).toHaveCount(1);
+  expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "save-clip"))).toEqual([]);
+});
+
+test("history opens just my saved tag without changing a multi-tag selection", async ({ page }, info) => {
+  await open(page);
+  const bar = page.getByRole("group", { name: "Timeline tools" });
+  await bar.locator("[data-staff-switch=all]").click();
+  await expect(bar).toContainText("2 situations · 3 tags · 0:30 video");
+  const view = page.getByLabel("Timeline view", { exact:true });
+  await view.selectOption("player");
+  await expect(bar).toContainText("0 situations · 0 tags · 0:00 video");
+  await view.selectOption("all");
+  await expect(bar).toContainText("2 situations · 3 tags · 0:30 video");
+  const blocks = page.locator(".video-analysis-clip-block");
+  await blocks.nth(0).click();
+  await blocks.nth(1).click({ modifiers: ["ControlOrMeta"] });
+  for (const width of [320, 390, 768, 960, 1080, 1418]) {
+    await page.setViewportSize({ width, height: 760 });
+    expect(await bar.evaluate(el => [el, ...el.querySelectorAll("button")].every(b => b.scrollWidth <= b.clientWidth + 1)), String(width)).toBe(true);
+    if (width === 390) await bar.screenshot({ path: info.outputPath("selected-mobile.png") });
+  }
+  await page.getByTitle("Save history").click();
+  const dialog = page.getByRole("dialog", { name:"Save history" });
+  await expect(dialog.locator("[data-fs-history-open]")).toHaveCount(1);
+  await dialog.screenshot({ path: info.outputPath("history.png") });
+  await dialog.getByTitle("Open High Press at 0:00:11").click();
+  await expect(page.locator('dialog[data-video-analysis-clip-editor="a"]')).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("Clip", { exact:true })).toBeVisible();
+  await expect(page.locator(".video-analysis-clip-review li")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(bar).toContainText("1 situation · 2 tags");
   expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "save-clip"))).toEqual([]);
 });
 

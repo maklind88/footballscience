@@ -35,6 +35,35 @@ test("review action counts shared rows once, uses current times and excludes oth
   expect(selectedReviewClips(state)).toEqual([other]);
 });
 
+test("review skips only identical ranges within one situation, keeping the sub-phase and parallel drills", async () => {
+  const { timelineReviewPlan } = await import("../src/modules/video-analysis/timeline/timeline.selection.js");
+  const phase = { id:"phase", ownerId:"me", videoId, matchId, startMs:1000, endMs:16000,
+    metadata:{ momentKey:"moment", clipKind:"phase", trainingExercise:{ id:"A" } } };
+  const sub = { ...phase, id:"sub", metadata:{ ...phase.metadata, clipKind:"subPhase" } };
+  const cut = { ...sub, id:"cut", endMs:18000 };
+  const parallel = { ...sub, id:"parallel", metadata:{ ...sub.metadata, trainingExercise:{ id:"B" } } };
+  const hidden = { ...sub, id:"private", ownerId:"peer", visibility:"private" };
+  const clips = [phase, sub, cut, parallel, hidden];
+  const state = { staff:{ viewerId:"me" }, clips, timeline:{ staffIds:[], selectedClipIds:clips.map(c => c.id) } };
+  const plan = timelineReviewPlan(state);
+  expect(plan).toMatchObject({ situationCount:2, tagCount:4, durationMs:17000 });
+  expect(plan.unique.map(c => c.id)).toEqual(["sub", "parallel", "cut"]);
+  expect(plan.selected.map(c => c.id)).toEqual(["phase", "sub", "parallel", "cut"]);
+  expect(state.timeline.selectedClipIds).toEqual(["phase", "sub", "cut", "parallel", "private"]);
+});
+
+test("a queued outcome cannot follow a stale revision, archive, different coach or session", async () => {
+  const { waitForPendingTag } = await import("../src/modules/video-analysis/services/pendingTagOutcome.js");
+  const saved = { id:"sub", ownerId:"me", matchId, videoId, revision:1 };
+  const state = { staff:{ viewerId:"me" }, match:{ id:matchId }, video:{ id:videoId }, clips:[saved],
+    sessionRevision:1, draft:{ subPhase:"Build Up" } };
+  for (const change of [{ clips:[{ ...saved, revision:2 }] }, { clips:[{ ...saved, ownerId:"peer" }] },
+    { timeline:{ pendingArchiveClipIds:["sub"] } }, { staff:{ viewerId:"peer" } }, { sessionRevision:2 }, { canEdit:false }]) {
+    const store = { setState(){}, getState:() => ({ ...state, ...change }) };
+    expect(await waitForPendingTag({ store }, { state, promise:Promise.resolve(saved) }, "Positive")).toBeNull();
+  }
+});
+
 test("staff sync compares setup separately beyond 1000 clips and coalesces rapid checks", async () => {
   const timers = new Map();
   const win = Object.assign(new EventTarget(), { document:new EventTarget(),

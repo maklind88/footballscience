@@ -17,7 +17,7 @@ import { createTimelineRowOrderController } from "./timeline/timeline.row-order.
 import { canChangeTag, handleStaffPicker, staffLanes, staffTimelineClips, paintStaffCheck } from "./timeline/timeline.staff.js";
 import { createStaffSync, timelineClipLimit } from "./timeline/timeline.staff-sync.js";
 import { openBenchInbox } from "./timeline/benchInbox.js";
-import { selectTimelineGroup, selectTimelineRows, selectedTimelineRowKeys, selectedReviewClips } from "./timeline/timeline.selection.js";
+import { selectTimelineGroup, selectTimelineRows, selectedTimelineRowKeys, timelineReviewPlan } from "./timeline/timeline.selection.js";
 import { preserveClipBrowserFocus } from "./services/clipBrowserFocus.js";
 import { VIDEO_SHUTTLE_MIN_SPEED, VIDEO_SHUTTLE_MIN_DELTA_PX, VIDEO_SHUTTLE_IDLE_MS, VIDEO_SHUTTLE_MAX_FRAME_MS,
   videoShuttleHorizontalDelta, videoShuttleHasHorizontalIntent, videoShuttleSpeedFromDelta } from "./services/videoShuttleGesture.js";
@@ -50,6 +50,7 @@ import { preservePlayerRoster } from "./components/PlayerRoster.js";
 import { exerciseAt, isTraining, playerSelection, selectedExercise, setupFor, updateSetup, withSessionContext } from "./services/trainingSession.js";
 import { handlePlan } from "./components/TrainingPlan.js";
 import { createTagRecovery } from "./services/tagRecovery.js";
+import { pendingOutcomeFor, sameTagSession, waitForPendingTag } from "./services/pendingTagOutcome.js";
 import { showHistory } from "./components/SaveHistory.js";
 import { handleObservations } from "./components/MomentObservations.js";
 import { createClipIntelligenceRepository } from "./repositories/clipIntelligenceRepository.js";
@@ -691,7 +692,9 @@ function codeModeDefaultLayout(context = {}) {
   const codeRatio = viewportWidth >= 1800 ? 0.18 : viewportWidth >= 1280 ? 0.21 : 0.27;
   const codeWidth = Math.round(clampNumber(viewportWidth * codeRatio, 260, 390));
   const pitches = new Set(setupFor(runtime?.store.getState() || {}).exercises.map(ex => ex.pitch.toLowerCase()));
-  const timelineHeight = Math.round(clampNumber(viewportHeight * 0.16, 104, 168)) + Math.min(2, pitches.size) * 32;
+  // Leave two full lanes below the review bar and sticky ruler, including when the bar wraps.
+  const minTimelineHeight = viewportWidth <= 940 ? 172 : 144;
+  const timelineHeight = Math.max(minTimelineHeight, Math.round(Math.min(viewportHeight * 0.16, 168))) + Math.min(2, pitches.size) * 32;
   const upperHeight = Math.max(CODE_PIP_MIN_HEIGHT, viewportHeight - timelineHeight - edge);
   const deckX = edge + codeWidth + gutter;
   const deckWidth = Math.max(CODE_PIP_MIN_WIDTH, viewportWidth - deckX - edge);
@@ -3454,13 +3457,16 @@ async function handleFileSelection(file, context = {}, options = {}) {
 async function saveDraftClip(context = {}, stateOverride = null, { autoPhase = false } = {}) {
   const run = ensureRuntime(context);
   const state = stateOverride || run.store.getState();
+  const isCurrent = () => runtime === run && sameTagSession(state, run.store.getState());
   try {
     const clip = buildClipPayload(state);
-    run.store.setState({ status: "saving-clip", message: "", error: "" });
+    run.store.setState({ status: "saving-clip", message: autoPhase ? `Saving ${clip.subPhase}...` : "", error: "" });
     const payload = await run.clips.save(toApiClipPayload(clip), { autoPhase });
+    if (!isCurrent()) return false;
     const savedClip = normalizeClipInstance(payload?.clip || clip);
+    if (autoPhase && run.pendingOutcome?.state === state) run.pendingOutcome.savedId = savedClip.id;
     const nextDurationMs = Math.max(1000, Number(state.template?.defaultClipDurationMs || state.codingSession?.defaultClipDurationMs || 15000));
-    run.store.update((current) => ({
+    if (!autoPhase || run.store.getState().draft?.metadata === state.draft.metadata) run.store.update((current) => ({
       ...current,
       draft: { ...current.draft, startMs: clip.endMs, endMs: clip.endMs + nextDurationMs, tags: "", note: "", miniGamePrincipleId: "", miniGamePrincipleIds: [] },
       codingSession: {
@@ -3478,12 +3484,12 @@ async function saveDraftClip(context = {}, stateOverride = null, { autoPhase = f
         ...(current.timeline || {}),
         playheadMs: clip.startMs,
       },
-      message: "Clip saved.",
+      message: autoPhase ? `${savedClip.subPhase} saved.` : "Clip saved.",
     }));
     await loadClips();
     return savedClip;
   } catch (error) {
-    run.store.setState({ status: "error", message: "", error: error.message || "Could not save clip." });
+    if (isCurrent()) run.store.setState({ status: "error", message: "", error: error.message || "Could not save clip." });
     return false;
   }
 }
@@ -4295,19 +4301,23 @@ async function createUnitTagFromCapture(unit = "", context = {}) {
 async function saveClipOutcome(outcome, context) {
   const run = ensureRuntime(context);
   const state = run.store.getState();
-  if (!videoAnalysisOutcomes.includes(outcome) || state.status === "saving-clip") return false;
-  const target = resolveOutcomeTargetClip(state, currentPlayheadMs(context, state));
+  if (!videoAnalysisOutcomes.includes(outcome) || state.canEdit === false) return false;
+  const playhead = currentPlayheadMs(context, state);
+  const pending = pendingOutcomeFor(run, state, playhead);
+  if (!pending && state.status === "saving-clip") return false;
+  const target = pending ? await waitForPendingTag(run, pending, outcome) : resolveOutcomeTargetClip(state, playhead);
+  if (runtime !== run || !sameTagSession(state, run.store.getState()) || (pending && !target)) return false;
   if (!target) {
     run.store.setState({ message: "", error: "Select a clip or move the playhead onto a clip to set its outcome." });
     return false;
   }
-  const message = `Clip marked ${outcome}.`;
+  const message = pending ? `${target.subPhase} · ${outcome} saved.` : `Clip marked ${outcome}.`;
   if (target.outcome === outcome) {
     run.store.setState({ status: "ready", message, error: "" });
     return true;
   }
   const nextClip = { ...target, outcome };
-  const isCurrent = () => isSameVideoSession(state, run.store.getState());
+  const isCurrent = () => runtime === run && sameTagSession(state, run.store.getState());
   run.store.setState({ status: "saving-clip", message: "", error: "" });
   try {
     const payload = await run.clips.save(toApiClipPayload(nextClip));
@@ -4407,12 +4417,14 @@ async function applyCodeButton(buttonId = "", context = {}) {
           },
         },
       };
+      run.pendingOutcome = { state: subPhaseState, promise: pendingSave.promise };
       try {
         run.store.update(() => subPhaseState);
         const savedSubPhaseClip = await saveDraftClip(context, subPhaseState, { autoPhase: true });
         pendingSave.resolve(savedSubPhaseClip || false);
         return Boolean(savedSubPhaseClip);
       } finally {
+        if (run.pendingOutcome?.state === subPhaseState) run.pendingOutcome = null;
         pendingSubPhaseTagSaves.delete(subPhaseActionKey);
         inFlightSubPhaseTagKeys.delete(subPhaseActionKey);
       }
@@ -4567,7 +4579,9 @@ export function handleClick(event, context = {}) {
   }
   const reviewSelection = target.closest("[data-fs-review-selection]");
   if (reviewSelection) {
-    const clips = selectedReviewClips(run.store.getState());
+    const state = run.store.getState();
+    const plan = timelineReviewPlan(state);
+    const clips = state.timeline?.skipRepeats ? plan.unique : plan.selected;
     if (clips.length) timelineClipEditor(context).openRow(clips, reviewSelection);
     return true;
   }
@@ -4581,7 +4595,8 @@ export function handleClick(event, context = {}) {
     return true;
   }
   if (target.closest("[data-save-history]")) {
-    showHistory(target.ownerDocument, run, loadClips, () => undoTimelineAction(context));
+    showHistory(target.ownerDocument, run, loadClips, () => undoTimelineAction(context),
+      (clip, button) => timelineClipEditor(context).open(clip, button));
     return true;
   }
   if (handleObservations(target, run, loadClips)) return true;
@@ -6216,6 +6231,13 @@ export function handleChange(event, context = {}) {
   const run = ensureRuntime(context);
   const target = eventElement(event);
   if (!target?.closest) return false;
+  if (target.matches("[data-fs-skip-repeats]")) {
+    const restore = preserveTimelineViewport(getRoot(context));
+    run.store.update(state => ({ ...state, timeline: { ...state.timeline, skipRepeats: target.checked } }));
+    restore();
+    getRoot(context).querySelector("[data-fs-skip-repeats]")?.focus({ preventScroll: true });
+    return true;
+  }
   if (target.matches("[data-clip-library-saved-filter]")) {
     const saved = clipLibrarySavedFilterEntries(run.store.getState()).find(item => item.id === target.value);
     if (saved) {

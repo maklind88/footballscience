@@ -27,7 +27,7 @@ import { timelineClipHitInsets } from "./timeline.clip-targets.js";
 import { orderTimelineLanes } from "./timeline.row-order.js";
 import { renderStaffPicker, staffLanes, staffTimelineClips } from "./timeline.staff.js";
 import { trainingRows } from "../components/TrainingPlan.js";
-import { selectedReviewClips, selectedTimelineRowKeys } from "./timeline.selection.js";
+import { timelineReviewPlan, selectedTimelineRowKeys } from "./timeline.selection.js";
 import { observationButton } from "../components/MomentObservations.js";
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
 
@@ -315,15 +315,19 @@ function renderTimelineCategoryTray(lane = null, laneMode = "phase", timeline = 
   `;
 }
 
-function reviewActions(state, clips) {
-  const selected = selectedReviewClips(state, clips);
-  const duration = selected.reduce((sum, clip) => sum + Math.max(0, getClipEndMs(clip) - getClipStartMs(clip)), 0);
-  const total = formatVideoTime(duration).replace(/^0:0?/, "");
+function reviewActions(state, clips, visible) {
+  const { selected, unique, situationCount, tagCount, durationMs } = timelineReviewPlan(state, clips, visible);
+  const total = formatVideoTime(durationMs).replace(/^0:0?/, "");
   const count = selected.length;
+  const summary = `${situationCount} ${situationCount === 1 ? "situation" : "situations"} · ${tagCount} ${tagCount === 1 ? "tag" : "tags"} · ${total} video`;
+  const skip = state.timeline?.skipRepeats && count > unique.length;
   return `<div class="fs-review-actions" role="group" aria-label="Selected clips">
-    <strong>${count} ${count === 1 ? "clip" : "clips"}${count ? `<span> · ${total}</span>` : ""}</strong>
+    <strong class="fs-review-stats${count ? " is-selected" : ""}" role="status"
+      title="${count ? "Selected" : "Visible"}: ${summary}">${count ? "Selected: " : ""}${summary}</strong>
+    ${count > unique.length ? `<label class="fs-skip-repeats" title="Review ${unique.length} instead of ${count} clips">
+      <input type="checkbox" data-fs-skip-repeats ${skip ? "checked" : ""}>Skip repeats</label>` : ""}
     <button type="button" data-fs-review-selection title="Review selected clips" aria-label="Review selected clips" ${count ? "" : "disabled"}>
-      ${playerHeaderIcon("play")}<span>Review</span>
+      ${playerHeaderIcon("play")}<span>Review${count > unique.length ? " " + (skip ? unique.length : count) : ""}</span>
     </button>
     ${count === 1 ? observationButton(state, true) : ""}
     <button type="button" data-video-analysis-timeline-clear-selection title="Clear selection" aria-label="Clear selection" ${count ? "" : "disabled"}>
@@ -360,7 +364,7 @@ export function renderTimeline(state = {}) {
       data-video-analysis-timeline-density="${density.isDense ? "dense" : "normal"}"
       data-video-analysis-timeline-clip-count="${escapeHtml(density.clipCount)}"
     >
-      ${state.staff?.viewerId ? renderStaffPicker(state, reviewActions(state, clips)) : ""}
+      ${state.staff?.viewerId ? renderStaffPicker(state, reviewActions(state, clips, timelineIndex.clipsById.values())) : ""}
       <div class="video-analysis-timeline-scroll" data-video-analysis-timeline-pan>
         <div class="video-analysis-timeline-canvas" style="${timelineCanvasStyle(zoom)}${guideStep}">
           <div class="video-analysis-timeline-toolbar">

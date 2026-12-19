@@ -1,6 +1,7 @@
 import { timelineSelectedClipIds, clipsForTimelineSelection } from "../services/clipEditingService.js";
 import { staffTimelineClips } from "./timeline.staff.js";
 import { getClipStartMs, getClipEndMs } from "./timeline.selectors.js";
+import { clipSituations, situationStats } from "../services/clipSituations.js";
 
 // Use the current staff/exercise projection. A remote removal must not be
 // resurrected from the row snapshot saved when the selection was made.
@@ -9,6 +10,29 @@ export function selectedReviewClips(state, clips = staffTimelineClips(state)) {
   if (!remaining.size) return [];
   return clips.filter(clip => remaining.delete(clip.id))
     .sort((a, b) => getClipStartMs(a) - getClipStartMs(b) || getClipEndMs(a) - getClipEndMs(b));
+}
+
+// Playback may skip an identical range within a situation, never a different
+// cut, another exercise or an overlapping moment. Keep the original selection.
+export function timelineReviewPlan(state, clips = staffTimelineClips(state), visible = clips) {
+  const selected = selectedReviewClips(state, clips);
+  const situations = clipSituations(selected.length ? selected : visible);
+  const stats = situationStats(situations);
+  const keep = new Set();
+  if (selected.length) {
+    for (const { tags } of situations) {
+      const ranges = new Map();
+      for (const clip of tags) {
+        const range = getClipStartMs(clip) + ":" + getClipEndMs(clip);
+        const previous = ranges.get(range);
+        if (!previous || (previous.metadata?.clipKind !== "subPhase" && clip.metadata?.clipKind === "subPhase")) {
+          ranges.set(range, clip);
+        }
+      }
+      for (const clip of ranges.values()) keep.add(clip);
+    }
+  }
+  return { ...stats, selected, unique: selected.filter(clip => keep.has(clip)) };
 }
 
 export function selectTimelineGroup(state, clips, { toggle = false, category = null } = {}) {

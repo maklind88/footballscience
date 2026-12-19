@@ -2,6 +2,7 @@ import { sessionDialog } from "./TrainingPlan.js";
 import { escapeHtml as html } from "./renderHelpers.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { tagOwner } from "../timeline/timeline.staff.js";
+import { isSameVideoSession } from "../services/localVideoSessionService.js";
 import { playerHeaderIcon as icon } from "./playerHeaderIcons.js";
 
 export function historyButton(state) {
@@ -12,15 +13,25 @@ export function historyButton(state) {
 }
 
 function row(clip, pending) {
-  const name = clip.players?.map(p => p.playerName || p.player_name || p.name).filter(Boolean).join(", ") || clip.subPhase || clip.phase || "Tag";
-  return `<div class="fs-history-row"><span>${icon(pending ? "clock" : "check")} ${html(name)}</span>
-    <time>${formatVideoTime(clip.startMs ?? clip.start_ms)}</time></div>`;
+  const players = clip.players?.map(p => p.player_label || p.playerLabel || p.playerName || p.player_name || p.name).filter(Boolean).join(", ");
+  const label = clip.subPhase || clip.sub_phase || clip.phase;
+  const name = [label === "Player" && players ? "" : label, players].filter(Boolean).join(" · ") || "Tag";
+  const time = formatVideoTime(clip.startMs ?? clip.start_ms);
+  if (pending) return `<div class="fs-history-row"><span>${icon("clock")} ${html(name)}</span><time>${time}</time></div>`;
+  return `<button type="button" class="fs-history-row" data-fs-history-open="${html(clip.id)}"
+    title="Open ${html(name)} at ${time}">${icon("check")}<span>${html(name)}</span>
+    <small>${html(clip.outcome || "Neutral")}</small><time>${time}</time>${icon("chevronRight")}</button>`;
 }
 
-export function showHistory(doc, run, reload, undo) {
+function ownTag(state, clip) {
+  return clip.id && clip.videoId === state.video?.id && clip.matchId === state.match?.id
+    && tagOwner(clip) === state.staff.viewerId && !state.timeline?.pendingArchiveClipIds?.includes(clip.id);
+}
+
+export function showHistory(doc, run, reload, undo, preview) {
   const state = run.store.getState();
   const pending = run.recovery.list(state);
-  const saved = (state.clips || []).filter(clip => tagOwner(clip) === state.staff.viewerId)
+  const saved = (state.clips || []).filter(clip => ownTag(state, clip))
     .sort((a,b) => String(b.createdAt || b.created_at || "").localeCompare(String(a.createdAt || a.created_at || ""))).slice(0,15);
   const last = state.timeline?.history?.at(-1);
   const dialog = sessionDialog(doc, "Save history", `<strong>${pending.length ? pending.length + " pending in this tab" : "No pending tags"}</strong>
@@ -33,6 +44,18 @@ export function showHistory(doc, run, reload, undo) {
         await run.recovery.sync(run.clips, reload);
       }
     });
+  dialog.addEventListener("click", event => {
+    const button = event.target.closest("[data-fs-history-open]");
+    if (!button || dialog.querySelector("[type=submit]").disabled) return;
+    const current = run.store.getState();
+    const clip = current.clips.find(item => item.id === button.dataset.fsHistoryOpen);
+    if (!isSameVideoSession(state, current) || state.staff.viewerId !== current.staff.viewerId || !clip || !ownTag(current, clip)) {
+      dialog.querySelector("[role=alert]").textContent = "Tag unavailable. Reopen Save history.";
+      return;
+    }
+    dialog.close();
+    preview(clip, button);
+  });
   const btn = dialog.querySelector("[data-undo]");
   if (btn) btn.onclick = () => {
     dialog.close();

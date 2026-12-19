@@ -1,6 +1,7 @@
 import { escapeHtml as html } from "./renderHelpers.js";
 import { playerHeaderIcon as icon } from "./playerHeaderIcons.js";
 import { playerChoice } from "./PlayerSelection.js";
+import { lastGroupButton, trainingPitches } from "./TrainingQuickPick.js";
 import { renderTagButtonFeedback } from "../services/tagButtonFeedbackService.js";
 import { bibs, exerciseAt, groupFor, isMatch, matchGroups, playerSelection, sessionGroups, setupFor } from "../services/trainingSession.js";
 
@@ -48,16 +49,16 @@ export function renderPlayerRoster(state) {
     data-bib="${value}" aria-pressed="${value === bib}" ${disabled}>${label(value)} <small>${buckets.get(value).length}</small></button>`).join("");
   const select = `<button type="button" data-fs-session="${multi ? "all" : "select-group"}"
     ${eligible.length ? disabled : "disabled"}>${multi && full ? "Deselect" : "Select"} ${html(bib === "Starting XI" ? "on pitch" : bib || "all")}</button>`;
-  return `<section class="fs-roster" data-video-analysis-code-window data-video="${html(state.video.id)}" data-filter="${html(bib)}">
+  return `<section class="fs-roster" data-video-analysis-code-window data-video="${html(state.video.id)}" data-filter="${html(bib)}" data-exercise="${html(current?.id || "")}">
     <header><strong>Players <small>${state.players.length}</small></strong>
       <button type="button" data-fs-session="groups" ${disabled}>${match ? "Lineup" : "Groups"}</button>
       <button type="button" data-fs-session="roster" ${disabled}>${icon("chevronLeft")} Tags</button>
     </header>
-    ${current ? `<div class="fs-roster-drill">${html(match ? current.name : current.name + " · " + current.pitch)}</div>` : ""}
+    ${match && current ? `<div class="fs-roster-drill">${html(current.name)}</div>` : trainingPitches(state)}
     ${groups.length ? `<div class="fs-bibs" role="group" aria-label="Filter players">${filters}</div>` : ""}
     <label>${icon("search")}<input type="search" aria-label="Find player by name or shirt number" placeholder="Name or shirt number" autocomplete="off"></label>
     <div class="fs-roster-actions">
-      ${select}
+      ${select}${lastGroupButton(state)}
       <button type="button" data-fs-session="multi" aria-pressed="${multi}" ${disabled}>${multi ? "Cancel" : "Multi-select"}</button>
       ${multi ? `<button type="button" class="fs-primary" data-fs-session="tag" ${ids.length ? disabled : "disabled"}>
         ${state.savingPlayers ? "Saving..." : "Tag " + ids.length + (ids.length === 1 ? " player" : " players")}</button>`
@@ -93,7 +94,8 @@ export function preservePlayerRoster(root) {
     if (!panel) return;
     const input = panel.querySelector("input");
     const grid = panel.querySelector(".fs-roster-grid");
-    if (previous?.dataset.video === panel.dataset.video && previous.dataset.filter === panel.dataset.filter) {
+    if (previous?.dataset.video === panel.dataset.video && previous.dataset.filter === panel.dataset.filter
+      && previous.dataset.exercise === panel.dataset.exercise) {
       input.value = field.value;
       filterRoster(panel, input.value);
       grid.scrollTop = scroll;

@@ -106,6 +106,37 @@
 }
 #analysisRoomWorkspace .fs-player-select > div { flex-wrap: wrap; }
 #analysisRoomWorkspace .fs-player-select > div + div button { flex: 1; }
+#analysisRoomWorkspace .fs-player-select > .fs-quick-groups {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#analysisRoomWorkspace .fs-player-select .fs-quick-groups button[data-fs-session] {
+  gap: 3px;
+  padding-inline: 2px;
+  font-size: 11px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+#analysisRoomWorkspace .fs-quick-groups button small { color: inherit; font-size: 10px; }
+#analysisRoomWorkspace .fs-quick-groups button[aria-pressed=mixed] { border-style: dashed; border-color: #4181cb; }
+#analysisRoomWorkspace .fs-player-select button[data-fs-session="last-group"] { flex: 0 0 auto; }
+#analysisRoomWorkspace .fs-player-select button[data-fs-session="tag"] { flex: 1 0 auto; }
+#analysisRoomWorkspace :is(.fs-roster,.fs-player-select) .fs-training-pitches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 108px),1fr));
+  gap: 4px;
+}
+#analysisRoomWorkspace .fs-training-pitches strong { grid-column: 1 / -1; font-size: 11px; }
+#analysisRoomWorkspace .fs-training-pitches button[data-fs-session] {
+  min-width: 0;
+  font-size: 11px;
+  padding: 4px 6px;
+}
+#analysisRoomWorkspace .fs-training-pitches button span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 
 #analysisRoomWorkspace button[data-fs-session],
 #analysisRoomWorkspace .fs-layouts button,
@@ -175,6 +206,18 @@ dialog.fs-training-editor button:hover { border-color: #1561c5; }
 dialog.fs-training-editor button:disabled { opacity: .45; cursor: default; }
 
 @media (min-width: 1181px) {
+  #analysisRoomWorkspace .video-analysis-fs-player-workstation:not(.is-code-mode,.is-fullscreen)
+    .video-analysis-code-window-dock:has(.fs-player-select.is-training) {
+    .video-analysis-panel-header { padding-block: 4px; min-height: 0; align-items: center; }
+    .video-analysis-template-scroll { padding-block: 4px; gap: 3px; }
+    .video-analysis-code-grid { row-gap: 3px; }
+    .video-analysis-code-group { gap: 3px; }
+    .video-analysis-code-button:not(.video-analysis-outcome-tag-button) { min-height: 26px; padding-block: 2px; }
+    :is(.video-analysis-player-tag-panel,.video-analysis-moment-tag-row) { padding-top: 4px; }
+    .video-analysis-player-tag-panel { gap: 3px; }
+    .fs-player-select { gap: 3px; }
+    .video-analysis-player-tag-grid:not(:has(> :nth-child(29))) { grid-auto-rows: 31px; }
+  }
   #analysisRoomWorkspace [data-video-analysis-fs-player-workstation]:not(.is-code-mode, .is-fullscreen) .video-analysis-code-window-dock .video-analysis-player-tag-grid:not(:has(> :nth-child(29))) {
     grid-template-columns: repeat(7, minmax(0, 1fr));
     grid-auto-rows: 36px;
@@ -359,6 +402,7 @@ dialog.fs-training-editor :is(input,select,textarea) {
 }
 .fs-bib-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px 20px; }
 dialog.fs-training-editor fieldset.fs-half { grid-template-columns: repeat(3,minmax(0,1fr)); }
+dialog.fs-training-editor fieldset.fs-exercise { grid-template-columns: 2fr 1.5fr 1fr 1fr auto auto; }
 dialog.fs-training-editor :is(label.fs-starter, .fs-half label:first-child) { display:flex; align-items:center; gap:8px; padding:8px; cursor:pointer; }
 dialog.fs-training-editor label.fs-starter:has(:checked) { background:#edf9f3; color:#06593b; border-radius:5px; }
 dialog.fs-training-editor input[type=checkbox] { width:16px; height:16px; min-height:0; accent-color:#007559; }
@@ -432,6 +476,13 @@ dialog.fs-training-editor .fs-moment-heading button[aria-pressed=true] {
 .fs-moment-list p { margin:2px 0; white-space:pre-wrap; flex-basis:100%; }
 
 @media (max-width: 760px) {
+  dialog.fs-training-editor fieldset.fs-exercise { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; }
+  dialog.fs-training-editor fieldset.fs-exercise label:nth-child(2) { grid-area: 2 / 1 / 3 / 3; }
+  dialog.fs-training-editor fieldset.fs-exercise label:nth-child(3) { grid-area: 3 / 1; }
+  dialog.fs-training-editor fieldset.fs-exercise label:nth-child(4) { grid-area: 3 / 2; }
+  dialog.fs-training-editor fieldset.fs-exercise [data-remove] { grid-area: 1 / 3; }
+  dialog.fs-training-editor fieldset.fs-exercise [data-parallel] { grid-area: 3 / 3; }
+  dialog.fs-training-editor .fs-exercise + .fs-exercise { border-top: 1px solid #d9dfe5; padding-top: 8px; }
   .fs-bib-list { grid-template-columns: 1fr; }
   .fs-bib-palette { grid-template-columns: repeat(2,minmax(0,1fr)); }
   dialog.fs-training-editor fieldset { grid-template-columns: 1fr 1fr auto; }

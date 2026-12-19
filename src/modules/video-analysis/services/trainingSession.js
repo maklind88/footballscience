@@ -3,6 +3,7 @@ import { inferEventType } from "./videoLibraryService.js";
 
 export const bibs = ["Blue", "Red", "Green"];
 export const matchGroups = ["Starting XI", "Bench"];
+export const pitchRequired = "Choose a pitch before tagging.";
 
 export function isMatch(state) {
   return !!(state.match?.id && state.video?.id && !isTraining(state));
@@ -23,6 +24,32 @@ export function playerSelection(state) {
   const selection = state.playerSelection;
   if (selection?.videoId !== state.video?.id || !selection) return { ids: [], bib: "", multi: false };
   return selection;
+}
+
+function groupKey(state) {
+  const exercise = exerciseAt(state, state.timeline?.playheadMs ?? 0);
+  return JSON.stringify([state.staff?.viewerId, state.video.id, setupFor(state).revision, exercise?.id]);
+}
+
+// In-memory only. Reuse a confirmed group on its own drill, never a partial roster.
+export function lastTrainingGroup(state) {
+  const groups = playerSelection(state).lastGroups;
+  if (!groups || !isTraining(state) || needsPitch(state, state.timeline?.playheadMs ?? 0)) return null;
+  const ids = groups[groupKey(state)];
+  if (!ids) return null;
+  const squad = new Set(state.players.map(p => p.id));
+  return ids.every(id => squad.has(id)) ? ids : null;
+}
+
+export function afterPlayerTag(state, ids, confirmed) {
+  const selection = playerSelection(state);
+  // A previous tag can finish while the coach prepares another selection.
+  if (selection.ids !== ids) return state.playerSelection;
+  const next = { ...selection, ids: [] };
+  if (confirmed && isTraining(state) && ids.length > 1) {
+    next.lastGroups = { ...selection.lastGroups, [groupKey(state)]: [...ids] };
+  }
+  return next;
 }
 
 export function sessionGroups(state, ms = state.timeline?.playheadMs ?? 0) {
@@ -47,12 +74,23 @@ export function sessionBoundary(state, ms) {
   const previous = state.timeline?.playheadMs ?? 0;
   const setup = setupFor(state);
   if (setup.substitutions?.some(s => (s.atMs <= ms) !== (s.atMs <= previous))) return true;
-  return !!setup.exercises.length && isTraining(state) && exerciseAt(state, ms)?.id !== exerciseAt(state, previous)?.id;
+  // An overlap can start or end while the selected pitch stays the same.
+  return !!setup.exercises.length && isTraining(state) && setup.exercises.some(ex =>
+    (ms >= ex.startMs && ms < ex.endMs) !== (previous >= ex.startMs && previous < ex.endMs));
 }
 
 export function moveSessionClock(state, ms) {
-  const next = sessionBoundary(state, ms)
-    ? selectPlayers(state, { ids: [], bib: isMatch(state) ? playerSelection(state).bib : "" }) : state;
+  let next = state;
+  if (sessionBoundary(state, ms)) {
+    if (isMatch(state)) next = selectPlayers(state, { ids: [] });
+    else {
+      const current = exerciseAt(state, ms);
+      const selected = selectedExercise(state);
+      if (!current || current.id !== exerciseAt(state, state.timeline?.playheadMs ?? 0)?.id) {
+        next = selectPlayers(state, { ids: [], bib: "", exerciseId: current?.id === selected?.id ? selected?.id : "" });
+      }
+    }
+  }
   return { ...next, timeline: { ...next.timeline, playheadMs: ms } };
 }
 
@@ -74,17 +112,29 @@ export function inExercise(clip, ex, state) {
     !setupFor(state).exercises.some(other => other.id !== ex.id && at >= other.startMs && at < other.endMs);
 }
 
+export function exercisesAt(state, ms) {
+  return setupFor(state).exercises.filter(ex => ms >= ex.startMs && ms < ex.endMs);
+}
+
 export function exerciseAt(state, ms) {
-  const matches = setupFor(state).exercises.filter(ex => ms >= ex.startMs && ms < ex.endMs);
+  const matches = exercisesAt(state, ms);
   const selected = selectedExercise(state);
   // Time alone cannot tell two concurrent pitches apart.
   return matches.find(ex => ex.id === selected?.id) || (matches.length === 1 ? matches[0] : null);
 }
 
+export function needsPitch(state, ms) {
+  return isTraining(state) && exercisesAt(state, ms).length > 1 && !exerciseAt(state, ms);
+}
+
 export function withSessionContext(state, clip) {
   if (clip.id || !clip.videoId || clip.videoId !== state.video?.id || clip.matchId !== state.match?.id) return clip;
   const angle = activeMediaAngle(state);
-  const exercise = exerciseAt(state, clip.metadata?.taggedAtMs ?? clip.startMs);
+  const at = clip.metadata?.taggedAtMs ?? clip.startMs;
+  if (!clip.metadata?.observationOf && needsPitch(state, at)) {
+    throw new Error(pitchRequired);
+  }
+  const exercise = exerciseAt(state, at);
   const metadata = { ...clip.metadata };
   if (angle && !state.mediaProduction?.portable?.playback?.active) {
     metadata.cameraAngleId = angle.id;
@@ -109,5 +159,6 @@ export function updateSetup(state, videoId, setup) {
     ...m, latest_video: update(m.latest_video), latestVideo: update(m.latestVideo),
   });
   return selectPlayers({ ...state, video: update(state.video), library: matches ? { ...state.library, matches } : state.library },
-    { ids: [], bib: "" });
+    { ids: [], bib: "", lastGroups: null,
+      exerciseId: setup.exercises.some(ex => ex.id === playerSelection(state).exerciseId) ? playerSelection(state).exerciseId : "" });
 }

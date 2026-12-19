@@ -1,6 +1,6 @@
 import { escapeHtml as html } from "./renderHelpers.js";
 import { playerHeaderIcon as icon } from "./playerHeaderIcons.js";
-import { isMatch, isTraining, selectedExercise, selectPlayers, setupFor, updateSetup } from "../services/trainingSession.js";
+import { exercisesAt, isMatch, isTraining, pitchRequired, selectedExercise, selectPlayers, setupFor, updateSetup } from "../services/trainingSession.js";
 import { bindDrillGroups, bindLineup, drillGroupFields, lineupFields } from "./SessionAssignments.js";
 import { selectStaff } from "../timeline/timeline.staff.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
@@ -30,11 +30,12 @@ export function trainingRows(state, durationMs) {
 }
 
 function exerciseFields(ex) {
-  return `<fieldset data-id="${html(ex.id)}">
+  return `<fieldset class="fs-exercise" data-id="${html(ex.id)}">
     <label>Exercise<input required name="name" maxlength="60" value="${html(ex.name)}"></label>
     <label>Pitch<input required name="pitch" maxlength="32" value="${html(ex.pitch)}"></label>
     <label>Start (s)<input required type="number" name="start" min="0" value="${Math.round(ex.startMs / 1000)}"></label>
     <label>End (s)<input required type="number" name="end" min="1" value="${Math.round(ex.endMs / 1000)}"></label>
+    <button type="button" data-parallel title="Add parallel exercise">${icon("plus")} Parallel</button>
     <button type="button" data-remove title="Remove exercise" aria-label="Remove exercise">${icon("x")}</button>
   </fieldset>`;
 }
@@ -132,7 +133,22 @@ function editPlan(doc, run, groups, ms, addSub = false) {
     }));
     add.previousElementSibling.querySelector("input").focus();
   };
-  dialog.addEventListener("click", event => event.target.closest("[data-remove]")?.closest("fieldset")?.remove());
+  dialog.addEventListener("click", event => {
+    event.target.closest("[data-remove]")?.closest("fieldset")?.remove();
+    const row = event.target.closest("[data-parallel]")?.closest("fieldset");
+    if (!row) return;
+    const start = row.elements.namedItem("start");
+    const end = row.elements.namedItem("end");
+    if (!start.reportValidity() || !end.reportValidity()) return;
+    const used = new Set([...dialog.querySelectorAll("[name=pitch]")].map(el => el.value.trim().toLowerCase()));
+    let number = 1;
+    while (used.has("pitch " + number)) number++;
+    row.insertAdjacentHTML("afterend", exerciseFields({
+      name: "", pitch: "Pitch " + number, id: doc.defaultView.crypto.randomUUID(),
+      startMs: start.valueAsNumber * 1000, endMs: end.valueAsNumber * 1000,
+    }));
+    row.nextElementSibling.querySelector("input").focus();
+  });
   if (!exercises.length) add.click();
 }
 
@@ -154,11 +170,23 @@ export function handlePlan(target, run, getTime, seek) {
     editPlan(node.ownerDocument, run, action === "groups", getTime());
     return true;
   }
+  if (action === "switch-pitch" && isTraining(state)) {
+    const ms = getTime();
+    const next = exercisesAt(state, ms).find(ex => ex.id === node.dataset.id);
+    if (!next || state.savingPlayers || selectedExercise(state)?.id === next.id) return true;
+    run.store.update(current => {
+      const scoped = selectStaff(current, current.timeline?.staffIds);
+      return selectPlayers({ ...scoped, timeline: { ...scoped.timeline, playheadMs: ms },
+        error: current.error === pitchRequired ? "" : current.error },
+      { exerciseId: next.id, ids: [], bib: "" });
+    });
+    return true;
+  }
   if (action !== "focus" && action !== "clear") return false;
   const ex = setupFor(state).exercises.find(e => e.id === node.dataset.id && e.id !== selectedExercise(state)?.id);
   run.store.update(current => selectPlayers(selectStaff(current, current.timeline?.staffIds), {
     exerciseId: ex?.id || "", ids: [], bib: "",
   }));
-  if (ex) seek(ex.startMs);
+  if (ex && (isMatch(state) || !exercisesAt(state, getTime()).includes(ex))) seek(ex.startMs);
   return true;
 }

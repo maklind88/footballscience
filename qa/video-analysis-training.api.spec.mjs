@@ -18,6 +18,48 @@ const actor = { id: "coach", clubId: "club", teamId: "team" };
 const drill = { id: crypto.randomUUID(), pitch: "North", name: "Rondo", startMs: 0, endMs: 60000 };
 const setup = { exercises: [drill], groups: [{ playerId: "p1", bib: "Blue" }] };
 
+test("the training clock reacts to overlaps, keeps a chosen drill and clears players when it ends", async () => {
+  const { moveSessionClock, sessionBoundary, needsPitch, withSessionContext } =
+    await import("../src/modules/video-analysis/services/trainingSession.js");
+  const second = { ...drill, id:"second", pitch:"South", startMs:10000, endMs:80000 };
+  const trainingSetup = { ...setup, exercises:[drill, second] };
+  const state = { video:{ id:videoId, metadata:{ trainingSetup } }, match:{ id:matchId, event_type:"training" },
+    playerSelection:{ videoId, ids:["p1"], exerciseId:drill.id }, timeline:{ playheadMs:5000 } };
+  expect(sessionBoundary(state, 9999)).toBe(false);
+  expect(sessionBoundary(state, 10000)).toBe(true);
+  const parallel = moveSessionClock(state, 10000);
+  expect(parallel.playerSelection.ids).toEqual(["p1"]);
+  const tag = { matchId, videoId, startMs:3000, metadata:{ taggedAtMs:10000 } };
+  expect(withSessionContext(parallel, tag).metadata.trainingExercise.pitch).toBe("North");
+  const idle = { ...parallel, playerSelection:null };
+  expect(needsPitch(idle, 10000)).toBe(true);
+  expect(() => withSessionContext(idle, tag)).toThrow(/Choose a pitch/);
+  expect(withSessionContext(idle, { ...tag, id:"saved" }).metadata).toEqual(tag.metadata);
+  const next = moveSessionClock(parallel, 60000);
+  expect(next.playerSelection).toMatchObject({ ids:[], exerciseId:"" });
+  expect(needsPitch(next, 60000)).toBe(false);
+  expect(sessionBoundary({ ...idle, timeline:{ playheadMs:85000 } }, 10000)).toBe(true);
+});
+
+test("last groups stay in their own drill and disappear on setup, squad or staff changes", async () => {
+  const { afterPlayerTag, lastTrainingGroup, updateSetup } = await import("../src/modules/video-analysis/services/trainingSession.js");
+  const trainingSetup = { ...setup, revision:2, exercises:[drill,{ ...drill, id:"b", pitch:"South" }] };
+  const state = { video:{ id:videoId, metadata:{ trainingSetup } }, match:{ id:matchId, event_type:"training" },
+    staff:{viewerId:"a"}, players:["1","2","3"].map(id => ({ id })), playerSelection:{ videoId, ids:["1","2"], exerciseId:drill.id } };
+  const save = () => { state.playerSelection = afterPlayerTag(state, state.playerSelection.ids, true); };
+  save();
+  expect(lastTrainingGroup(state)).toEqual(["1","2"]);
+  state.playerSelection = { ...state.playerSelection, exerciseId:"b", ids:["2","3"] };
+  expect(lastTrainingGroup(state)).toBeNull();
+  save();
+  expect(lastTrainingGroup(state)).toEqual(["2","3"]);
+  state.playerSelection.exerciseId = drill.id;
+  expect(lastTrainingGroup(state)).toEqual(["1","2"]);
+  expect(lastTrainingGroup({ ...state, staff:{ viewerId:"b" } })).toBeNull();
+  expect(lastTrainingGroup({ ...state, players:state.players.slice(1) })).toBeNull();
+  expect(lastTrainingGroup(updateSetup(state, videoId, { ...trainingSetup, revision:3 }))).toBeNull();
+});
+
 test("drill overrides survive old edits, allow empty groups and reset to inheritance", () => {
   const plan = groups => ({ ...setup, exercises: [{ ...drill, groups }] });
   const custom = plan([{ playerId: "p2", bib: "Red" }]);

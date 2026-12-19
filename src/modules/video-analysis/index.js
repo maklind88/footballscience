@@ -47,7 +47,8 @@ import { tagPanelId } from "./services/tagPanelCatalogService.js";
 import { createClipRepository } from "./repositories/clipRepository.js";
 import { handleSelection } from "./components/PlayerSelection.js";
 import { preservePlayerRoster } from "./components/PlayerRoster.js";
-import { exerciseAt, isTraining, playerSelection, selectedExercise, setupFor, updateSetup, withSessionContext } from "./services/trainingSession.js";
+import { afterPlayerTag, exerciseAt, isTraining, moveSessionClock, needsPitch, pitchRequired,
+  selectedExercise, setupFor, updateSetup, withSessionContext } from "./services/trainingSession.js";
 import { handlePlan } from "./components/TrainingPlan.js";
 import { createTagRecovery } from "./services/tagRecovery.js";
 import { pendingOutcomeFor, sameTagSession, waitForPendingTag } from "./services/pendingTagOutcome.js";
@@ -4351,6 +4352,10 @@ async function applyCodeButton(buttonId = "", context = {}) {
   const targetField = canonicalCodingTargetField(button.targetField || button.type || "");
   if (targetField === "outcome") return applyMomentAction(button.value, context);
   const currentMs = currentPlayheadMs(context, state);
+  if (needsPitch(state, currentMs)) {
+    run.store.setState({ error: pitchRequired, message: "" });
+    return false;
+  }
   const action = buildCodingButtonAction(state, button, currentMs);
   if (!action.shouldCreateClip && button.appliesLabel) {
     const savedOnClip = await saveButtonLabelOnClip(button, action, context, state, currentMs);
@@ -4465,6 +4470,14 @@ async function applyPlayerQuickTag(playerId = "", context = {}) {
   }
 
   const currentMs = currentPlayheadMs(context, state);
+  if (needsPitch(state, currentMs)) {
+    run.store.setState({ error: pitchRequired, message: "" });
+    return false;
+  }
+  if (isTraining(state) && exerciseAt(state, currentMs)?.id !== exerciseAt(state, state.timeline?.playheadMs ?? 0)?.id) {
+    run.store.update(current => ({ ...moveSessionClock(current, currentMs), message: "", error: "Exercise changed. Select players again." }));
+    return false;
+  }
   const durationMs = Math.max(1000, Number(state.template?.defaultClipDurationMs || state.codingSession?.defaultClipDurationMs || 15000));
   const momentKey = momentKeyForTagAction(state, currentMs);
   let playerClip = null;
@@ -4491,18 +4504,16 @@ async function applyPlayerQuickTag(playerId = "", context = {}) {
       ...(current.timeline || {}),
       playheadMs: currentMs,
     },
-    message: `${label} tagged.`,
+    message: `Saving ${label}...`,
     error: "",
   }));
   try {
     const payload = await run.clips.save(toApiClipPayload(playerClip));
-    if (run.store.getState().video?.id !== state.video.id) return true;
+    if (runtime !== run || !sameTagSession(state, run.store.getState())) return true;
     const savedClip = normalizeClipInstance(payload?.clip || playerClip);
     run.store.update((current) => ({
       ...replaceClipInState(current, savedClip),
-      // A previous tag may finish while the coach is selecting the next group.
-      playerSelection: playerSelection(current).ids === ids
-        ? { ...playerSelection(current), ids: [] } : current.playerSelection,
+      playerSelection: afterPlayerTag(current, ids, payload?.clip?.id),
       status: "ready",
       selectedClipId: savedClip.id || current.selectedClipId,
       codingSession: {
@@ -4520,7 +4531,9 @@ async function applyPlayerQuickTag(playerId = "", context = {}) {
     await loadClips();
     return true;
   } catch (error) {
-    run.store.setState({ status: "error", message: "", error: error.message || "Could not tag player for this moment." });
+    if (runtime === run && sameTagSession(state, run.store.getState())) {
+      run.store.setState({ status: "error", message: "", error: error.message || "Could not tag player for this moment." });
+    }
     return false;
   }
 }

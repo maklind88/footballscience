@@ -1,16 +1,17 @@
 import { expect, test } from "@playwright/test";
 
-async function open(page, width = 1418, eventType = "training") {
+async function open(page, width = 1418, eventType = "training", setup = null) {
   await page.setViewportSize({ width, height: 758 });
-  await page.addInitScript(eventType => {
+  await page.addInitScript(({ eventType, setup }) => {
     const matchId = "2a4e615e-f3e7-4fc7-bb70-a02db63c9152";
     const videoId = "26c70a43-5ee1-43f7-9e56-8e1c1be3a725";
     const clips = [{ id: "other", matchId, videoId, phase: "Out of Possession", subPhase: "High Press",
       startMs: 10000, endMs: 25000, metadata: { clipKind: "subPhase" }, ownerId: "b", ownerName: "Ben", visibility: "team" }];
-    let trainingSetup = { revision: 0, groups: [], exercises: [] };
+    let trainingSetup = setup || { revision: 0, groups: [], exercises: [] };
     window.__videoAnalysisInitialState = {
       view: "workspace", match: { id: matchId, event_type: eventType }, video: { id: videoId, match_id: matchId, duration_ms: 600000 },
       videoRef: { durationMs: 600000, displayName: "Training" },
+      timeline: { playheadMs: setup ? 42000 : 0 },
       players: Array.from({ length: 28 }, (_, i) => ({ id: "p" + i, number: String(i), name: "Player " + i })),
     };
     window.__videoAnalysisSmokeRequest = (url, options) => {
@@ -30,7 +31,7 @@ async function open(page, width = 1418, eventType = "training") {
         return Response.json({ clip });
       }
     };
-  }, eventType);
+  }, { eventType, setup });
   await page.goto("/qa/video-analysis-browser-smoke.html");
   await expect(page.locator("[data-staff-picker]")).toHaveAttribute("aria-label", "Timeline: My tags");
 }
@@ -214,10 +215,120 @@ test("select all 28, then a bib group, with one save per selection", async ({ pa
   await editor.locator("select").last().selectOption("Blue");
   await editor.getByText("Save groups").click();
   await page.locator('.fs-bibs [data-bib="Blue"]').click();
-  await page.getByText("Select Blue", { exact: true }).click();
+  await expect(page.locator('[data-video-analysis-player-tag][aria-pressed=true]')).toHaveCount(2);
   await page.getByText("Tag 2 players", { exact: true }).click();
   await expect.poll(() => saves(page)).toHaveLength(2);
   expect((await saves(page))[1].players.map(p => p.playerId)).toEqual(["p0","p27"]);
+});
+
+const groups = Array.from({ length:28 }, (_,i) => ({ playerId:"p"+i, bib:i < 9 ? "Blue" : i < 18 ? "Red" : "Green" }));
+const parallelSetup = { revision:1, groups, exercises:[
+  { id:"a", name:"Rondo", pitch:"Pitch 1", startMs:0, endMs:120000 },
+  { id:"b", name:"Press", pitch:"Pitch 2", startMs:10000, endMs:120000,
+    groups:[{ playerId:"p27", bib:"Blue" }] },
+] };
+
+test("quick groups combine, adjust and recall only a confirmed selection on the same pitch", async ({ page }, info) => {
+  await open(page, 1418, "training", parallelSetup);
+  const chip = color => page.locator('[data-fs-session=pick-group][data-bib="'+color+'"]');
+  const pitch = key => page.locator('[data-fs-session=switch-pitch][data-id="'+key+'"]');
+  const tag = page.locator("[data-fs-session=tag]");
+  const last = page.locator("[data-fs-session=last-group]");
+  const pressed = page.locator('[data-video-analysis-player-tag][aria-pressed=true]');
+  await page.locator("[data-video-analysis-player-tag=p0]").click();
+  await expect(page.getByText("Choose a pitch before tagging.", {exact:true})).toBeVisible();
+  expect(await saves(page)).toHaveLength(0);
+  await pitch("a").click();
+  await chip("Blue").click();
+  await chip("Red").click();
+  await expect(tag).toHaveText("Tag 18 players");
+  await chip("Red").click();
+  await expect(pressed).toHaveCount(9);
+  await page.locator("[data-video-analysis-player-tag=p0]").click();
+  await expect(chip("Blue")).toHaveAttribute("aria-pressed", "mixed");
+  await expect(tag).toHaveText("Tag 8 players");
+  await expect(last).toHaveCount(0);
+  await tag.click();
+  await expect(last).toHaveText("Last 8");
+  await expect(tag).toBeDisabled();
+  await last.click();
+  await expect(pressed).toHaveCount(8);
+  await expect(page.locator('[data-video-analysis-player-tag=p0]')).toHaveAttribute("aria-pressed", "false");
+  await chip("Blue").click();
+  await expect(pressed).toHaveCount(9);
+  await chip("").click();
+  await expect(pressed).toHaveCount(28);
+  const controls = page.locator(".fs-player-select");
+  await controls.screenshot({path:info.outputPath("training-quick.png")});
+  await page.locator(".video-analysis-code-window-dock").screenshot({path:info.outputPath("training-dock.png")});
+  const dockBounds = await page.locator(".video-analysis-code-window-dock").boundingBox();
+  const lastPlayer = await page.locator("[data-video-analysis-player-tag=p27]").boundingBox();
+  expect(lastPlayer.y + lastPlayer.height).toBeLessThanOrEqual(dockBounds.y + dockBounds.height);
+  for (const width of [1418, 960, 390, 320]) {
+    await page.setViewportSize({width, height:758});
+    expect(await controls.evaluate(el => [el,...el.querySelectorAll("button")].every(node =>
+      node.scrollWidth <= node.clientWidth + 1)), String(width)).toBe(true);
+  }
+  await pitch("b").click();
+  await expect(pressed).toHaveCount(0);
+  await expect(last).toHaveCount(0);
+  await chip("Blue").click();
+  await expect(tag).toHaveText("Tag 1 player");
+  await tag.click();
+  await expect.poll(async () => (await saves(page)).length).toBe(2);
+  const results = await saves(page);
+  expect(results.map(c => [c.startMs,c.metadata.trainingExercise.id])).toEqual([[42000,"a"], [42000,"b"]]);
+  expect(results[0].players.map(p => p.playerId)).toEqual(groups.slice(1,9).map(g => g.playerId));
+  expect(results[1].players.map(p => p.playerId)).toEqual(["p27"]);
+  await pitch("a").click();
+  await last.click();
+  await expect(pressed).toHaveCount(8);
+  await page.getByTitle("Open player list").click();
+  const roster = page.locator(".fs-roster");
+  await expect(roster.locator("[data-fs-session=tag]")).toHaveText("Tag 8 players");
+  await roster.getByRole("searchbox").fill("25");
+  await pitch("b").click();
+  await expect(roster.getByRole("searchbox")).toHaveValue("");
+  await expect(roster.locator("[data-fs-session=tag]")).toBeDisabled();
+  expect(await saves(page)).toHaveLength(2);
+});
+
+test("a rejected training group stays selected and never becomes a last group", async ({ page }) => {
+  await open(page, 1418, "training", parallelSetup);
+  await page.evaluate(() => {
+    const request = window.__videoAnalysisSmokeRequest;
+    window.__videoAnalysisSmokeRequest = (url, options) => url.searchParams.get("action") === "save-clip"
+      ? Response.json({ ok:false, reason:"Group rejected" }, { status:409 }) : request(url, options);
+  });
+  await page.locator("[data-fs-session=switch-pitch][data-id=a]").click();
+  await page.locator("[data-fs-session=pick-group][data-bib=Blue]").click();
+  const tag = page.locator("[data-fs-session=tag]");
+  await tag.click();
+  await expect(page.getByText("Group rejected", { exact:true })).toBeVisible();
+  await expect(tag).toHaveText("Tag 9 players");
+  await expect(tag).toBeEnabled();
+  await expect(page.locator("[data-fs-session=last-group]")).toHaveCount(0);
+});
+
+test("parallel exercise copies only time and starts on a separate pitch", async ({ page }, info) => {
+  await open(page);
+  await page.locator('[data-fs-session="exercises"]').click();
+  const editor = page.getByRole("dialog", { name:"Exercises & pitches" });
+  await editor.locator("[name=name]").fill("Rondo");
+  await editor.locator("[name=start]").fill("20");
+  await editor.locator("[name=end]").fill("95");
+  await editor.locator("[data-parallel]").click();
+  await expect(editor.locator("[name=name]").last()).toBeFocused();
+  await editor.locator("[name=name]").last().fill("Finishing");
+  await expect(editor.locator("[name=start]").last()).toHaveValue("20");
+  await expect(editor.locator("[name=end]").last()).toHaveValue("95");
+  await expect(editor.locator("[name=pitch]").last()).toHaveValue("Pitch 2");
+  await editor.screenshot({path:info.outputPath("training-parallel.png")});
+  await page.setViewportSize({width:320,height:710});
+  expect(await editor.locator("section").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await editor.getByText("Save exercises").click();
+  await expect(page.locator(".fs-drill-row")).toHaveCount(2);
+  expect(await saves(page)).toEqual([]);
 });
 
 test("parallel drills keep tags on the selected pitch, clearing shows both", async ({ page }) => {

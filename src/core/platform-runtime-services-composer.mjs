@@ -293,6 +293,7 @@ export function createPlatformRuntimeServices(deps = {}) {
   }
 
   const workspaceModuleRuntimeController = createWorkspaceModuleRuntimeController({
+    setActiveWorkspace,
     ui,
     win,
     platformModuleLoader,

@@ -1,0 +1,136 @@
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { createSeasonReviewHandler } from "../api/season-review.js";
+import { rateLimitBuckets } from "../api/_lib/platform-security.js";
+import { applyReviewCommand } from "../src/modules/season-review/domain.mjs";
+import { parseDocument } from "../src/modules/season-review/document.mjs";
+import { hasModulePermission } from "../src/core/permission-matrix.cjs";
+
+beforeEach(() => rateLimitBuckets.clear());
+const uuid = n => "80000000-0000-4000-8000-" + String(n).padStart(12, "0");
+const [actorId, clubId, teamId, first, next, focusId] = [1, 2, 3, 4, 5, 6].map(uuid);
+const owner = { id: actorId, status: "active", role: "admin", appMetadataRole: "admin", canPreviewWorkspaces: true };
+const seasons = [first,next].map((id,i) => ({ id, startsOn: (2026+i)+"-01-01", endsOn: (2026+i)+"-12-31" }));
+const state = { actorId, clubId, teamId, version: 0, seasons, reflections: [], followUps: [], document: null };
+const idp = { playerId: "sample-player", focusId };
+const note = { type: "reflection", text: "Sample", date: "2026-12-01", seasonId: first, idp };
+const source = ["# Del B – Fictional 2026", ...Array.from({length: 6}, (_, i) => "## "+(i+1)+". Sample"),
+  ...Array.from({length: 78}, (_, i) => "### Sample "+i),
+  ...Array(20).fill("| A | B |\n|---|---|\n| X | Y |\n"),
+  ...Array(22).fill("- [ ] Example. Se 1.")].join("\n");
+const addFile = { type: "import", seasonId: first, confirmed: true, text: source };
+function mock(actor = owner, data = state, failWrite = false) {
+  const calls = [];
+  const handler = createSeasonReviewHandler({
+    readActor: async () => actor,
+    call: async (id, input) => {
+      calls.push({ id, input });
+      if (!input) return data;
+      if (failWrite) throw Object.assign(new Error("PRIVATE ERROR"), { status: 409 });
+      return input.action === "resolve" ? { ok: true } : { ...data, version: data.version+1 };
+    },
+  });
+  const send = async (command, extra) => {
+    const headers = {};
+    const req = { method: command ? "POST" : "GET", headers: { "content-type": "application/json" },
+      body: command && { actorId, clubId, teamId, version: data.version, command, ...extra } };
+    let payload;
+    const res = { setHeader(key,value) { headers[key] = value; }, end(body) { payload = JSON.parse(body); } };
+    await handler(req,res);
+    assert.equal(headers["Cache-Control"], "private, no-store");
+    if (res.statusCode !== 200) assert.doesNotMatch(JSON.stringify(payload), /PRIVATE ERROR|Sample|Fictional/);
+    return res.statusCode;
+  };
+  return { send, calls };
+}
+
+test("Anonymous, player, another admin, paused owner and edited user metadata are denied before reads", async () => {
+  for (const actor of [null, { ...owner, playerOnly: true }, { ...owner, id: uuid(7), canPreviewWorkspaces: false },
+    { ...owner, status: "paused" }, { ...owner, appMetadataRole: "coach" }, { ...owner, role: "coach" }]) {
+    const api = mock(actor);
+    for (const cmd of [undefined, note, addFile]) assert.equal(await api.send(cmd), actor ? 403 : 401);
+    assert.equal(api.calls.length, 0);
+  }
+  assert.equal(hasModulePermission({ role: "admin" }, "season-review", "read"), false);
+  assert.equal(hasModulePermission(owner, "season-review", "export"), false);
+  assert.equal(await mock().send(), 200);
+  assert.equal(await mock(owner,{...state,actorId:uuid(8)}).send(), 403);
+});
+
+test("Owner and exact version, club and team are required on writes, errors do not echo content", async () => {
+  const api = mock();
+  for (const extra of [{ teamId: uuid(9) }, { actorId: uuid(9) }, { clubId: uuid(9) }]) {
+    assert.equal(await api.send(note,extra),403);
+  }
+  assert.equal(await api.send(note,{version:1}),409);
+  assert.equal(await api.send({ ...note, seasonId: "all" }),400);
+  assert.equal(await api.send({ ...note, date: "2026-02-31" }),400);
+  assert.ok(api.calls.every(call => !call.input));
+  assert.equal(await mock(owner,state,true).send(note),409);
+});
+
+test("Only an explicitly confirmed complete 2026 source can be inserted, without tasks or follow-ups", async () => {
+  const api = mock();
+  for (const change of [{confirmed:false},{seasonId:next},{text:"# Del A\n"+source},{text:source.slice(0,-24)}]) {
+    assert.equal(await api.send({...addFile,...change}),400);
+  }
+  assert.ok(api.calls.every(call => !call.input));
+  assert.equal(await api.send(addFile),200);
+  assert.deepEqual(api.calls.at(-1).input, { action:"import",clubId,teamId,version:0,seasonId:first,
+    startsOn:seasons[0].startsOn,endsOn:seasons[0].endsOn,body:source });
+  const saved = {...state,...applyReviewCommand(state,addFile)};
+  assert.equal(await mock(owner,saved).send(addFile),409);
+});
+
+test("Links are validated on write and only previously saved references can resolve via the source gate", async () => {
+  const api = mock();
+  const resolve = { type:"resolve",idp };
+  assert.equal(await api.send(resolve),422);
+  assert.equal(await api.send({...note, idp:{...idp, title:"Ignored"}, assignedTo:"someone", status:"done"}),200);
+  const input = api.calls.at(-1).input;
+  assert.deepEqual(input.link,idp);
+  assert.doesNotMatch(JSON.stringify(input),/Ignored|assignedTo|status/);
+  const linked = mock(owner,{...state,reflections:input.reflections});
+  assert.equal(await linked.send(resolve),200);
+  assert.deepEqual(linked.calls.at(-1).input,{ action:"resolve",link:idp });
+  assert.equal(await linked.send({...resolve,idp:{...idp,playerId:"unknown"}}),422);
+});
+
+test("Merging preserves every origin. Repeated activation is atomic. Unknown effect survives later decisions", () => {
+  const imported = {...state,...applyReviewCommand(state,addFile)};
+  const ids = parseDocument(source).checklist.slice(0,2).map(b => b.id);
+  const item = { blockIds: ids, dueDate:"2027-02-01", agreement:"Review together",contact:"Colleague",category:"Improve" };
+  const command = { type:"activate",seasonId:next,items:[item] };
+  const run = (s,c) => ({...s,...applyReviewCommand(s,c)});
+  assert.throws(() => run(imported,{...command,items:[item,item]}));
+  assert.throws(() => run(imported,{...command,seasonId:first}));
+  assert.throws(() => run(imported,{...command,items:[{...item,blockIds:["bad"]}]}));
+  const saved = run(imported,command);
+  assert.throws(() => run(saved,command));
+  const [follow] = saved.followUps;
+  assert.deepEqual(follow.blockIds,ids);
+  assert.equal(follow.sourceSeasonId,first);
+  const check = { type:"checkin",date:item.dueDate,id:follow.id,action:"Spoke",effect:"",decision:"adjust",nextDate:"2027-03-01",link:idp };
+  assert.throws(() => run(saved,{...check,nextDate:item.dueDate}));
+  const revised = run(saved,check);
+  const final = run(revised,{...check,date:check.nextDate,decision:"close",effect:"Observed"});
+  assert.equal(final.followUps[0].status,"closed");
+  assert.deepEqual(final.followUps[0].history.map(h=>h.effect),["","Observed"]);
+  assert.throws(() => run(final,check));
+  assert.equal(final.document.text,source);
+  assert.equal(saved.followUps[0].history.length,0);
+});
+
+test("A note is editable and archivable without losing an active follow-up", () => {
+  const add = applyReviewCommand(state,note);
+  const { id } = add.reflections[0];
+  const s = {...state,...add};
+  const updated = {...s,...applyReviewCommand(s,{...note,id,text:"Updated"})};
+  const linked = {...updated,...applyReviewCommand(updated,{type:"activate",seasonId:first,
+    items:[{ reflectionId:id,blockIds:[],dueDate:"2026-12-15",agreement:"Check" }]})};
+  const archived = {...linked,...applyReviewCommand(linked,{type:"archive",id})};
+  assert.ok(archived.reflections[0].archivedAt);
+  assert.equal(archived.followUps[0].reflectionId,id);
+  assert.equal(archived.reflections[0].text,"Updated");
+  assert.throws(() => applyReviewCommand(archived,{...note,id}));
+});

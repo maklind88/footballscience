@@ -1,0 +1,244 @@
+.platform-content > [data-workspace-view="season-review"] { padding: 0; }
+.season-review.platform-module-shell {
+  --sr-ink: var(--fs-text-strong, #172940);
+  --sr-paper: var(--fs-panel-bg-strong, #fff);
+  --sr-muted: var(--fs-text-muted, #53647a);
+  --sr-border: var(--fs-border, #dce4eb);
+  --sr-wash: var(--fs-page-bg, #f4f7f9);
+  --sr-accent: #006e59;
+  --sr-primary: #142a44;
+  --sr-contrast: #fff;
+  --sr-tint: color-mix(in srgb, var(--sr-accent) 9%, var(--sr-paper));
+  --sr-inset: clamp(1rem, 2.5vw, 2rem);
+  --sr-alert: #a32c22;
+  width: min(100%, 79rem);
+  max-width: 79rem;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 0 0 6rem;
+  background: var(--sr-wash);
+  color: var(--sr-ink);
+  font-size: .96rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+body:is(.is-dark-mode, [data-theme-mode="dark"]) .season-review {
+  --sr-accent: #81ddc4;
+  --sr-contrast: #112e30;
+  --sr-primary: #bceade;
+  --sr-alert: #ffada0;
+}
+.season-review *, .season-review *::before, .season-review *::after { box-sizing: border-box; min-width: 0; }
+.season-review [hidden] { display: none !important; }
+.season-review :where(h1, h2, h3, p) { margin: 0; font: inherit; color: inherit; }
+.season-review :where(h1, h2, h3) { letter-spacing: -.025em; line-height: 1.25; font-size: 1.18rem; font-weight: 680; }
+.season-review .sr-heading h1 { font-size: clamp(1.3rem, 2.4vw, 1.72rem); margin-bottom: .28rem; color: #fff; }
+.season-review :where(h3) { font-size: 1.05rem; white-space: pre-line; }
+.season-review :where(small, .sr-help, .sr-empty) { font-size: .86rem; color: var(--sr-muted); }
+.season-review .sr-empty { padding-block: 1rem .35rem; }
+.season-review .sr-content:focus { outline: 0; }
+.season-review :is(.sr-between, .sr-tools, .sr-meta, .sr-private, .sr-selection) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .62rem;
+}
+.season-review .sr-between { justify-content: space-between; }
+.season-review .sr-meta { gap: .75rem; }
+.season-review .sr-grow { flex: 1 1 12rem; }
+.season-review.platform-module-shell :where(input:not([type=checkbox]), textarea, select, button) {
+  font: inherit;
+  font-size: .93rem;
+  font-weight: 435;
+  margin: 0;
+  width: 100%;
+  max-width: 100%;
+  min-height: 2.6rem;
+  padding: .55rem .75rem;
+  border-radius: .65rem;
+  border: 1px solid var(--sr-border);
+  background: var(--sr-paper);
+  color: var(--sr-ink);
+  letter-spacing: normal;
+  box-shadow: none;
+  text-transform: none;
+}
+.season-review textarea { resize: vertical; }
+.season-review.platform-module-shell button {
+  width: auto;
+  font-size: .86rem;
+  font-weight: 610;
+  cursor: pointer;
+  white-space: normal;
+  line-height: 1.35;
+  transition: background .13s;
+}
+.season-review button:hover { background: var(--sr-wash); transform: none; box-shadow: none; }
+.season-review button.sr-primary { color: var(--sr-contrast); background: var(--sr-primary); border-color: transparent; }
+.season-review button.sr-primary:hover { opacity: .89; }
+.season-review button.sr-link { background: transparent; color: var(--sr-accent); border-color: transparent; padding-inline: .1rem; }
+.season-review button.sr-link:hover { text-decoration: underline; text-underline-offset: .25rem; }
+.season-review button:disabled { cursor: not-allowed; opacity: .55; }
+.season-review :is(button, select, input, textarea, summary):focus-visible { outline: 3px solid var(--sr-accent); outline-offset: 2px; }
+.season-review label {
+  display: grid;
+  gap: .32rem;
+  align-content: start;
+  font-size: .85rem;
+  font-weight: 600;
+  color: var(--sr-ink);
+}
+.season-review summary { cursor: pointer; color: var(--sr-accent); font-size: .88rem; font-weight: 590; padding: .56rem 0; }
+.season-review .sr-private { color: var(--sr-accent); gap: .25rem; font-size: .82rem; font-weight: 640; }
+.season-review .sr-heading { padding: 1rem var(--sr-inset); background: #15263a; color: white; }
+.season-review .sr-heading .sr-private { color: #99e3ce; }
+.season-review .sr-heading small { color: #d5dfeb; }
+.season-review .sr-heading label { flex: 1; display: flex; align-items: center; gap: .5rem; color: #d5dfeb; }
+.season-review .sr-heading :is(select, button) {
+  background: #213955;
+  color: #fff;
+  border: 1px solid #425870;
+  color-scheme: dark;
+}
+.season-review .sr-heading :is(select, button):hover { background: #314961; }
+.season-review .sr-heading :is(select, button):focus-visible { outline-color: #99e3ce; }
+.season-review .sr-heading select { max-width: 15rem; width: auto; flex: 1; }
+.season-review .sr-navigation {
+  padding-inline: var(--sr-inset);
+  background: var(--sr-paper);
+  border-bottom: 1px solid var(--sr-border);
+}
+.season-review .sr-navigation nav { display: flex; gap: clamp(.5rem, 2.5vw, 2rem); }
+.season-review .sr-navigation nav button {
+  padding: 0;
+  background: transparent;
+  min-height: 3.55rem;
+  border: 0;
+  color: var(--sr-muted);
+  border-radius: 0;
+}
+.season-review .sr-navigation nav :is(button:hover, button[aria-current]) {
+  color: var(--sr-ink);
+  box-shadow: inset 0 -3px var(--sr-accent);
+}
+.season-review [data-sr-message]:not(:empty) {
+  padding: .75rem 1rem;
+  margin: 1rem var(--sr-inset) 0;
+  border-radius: .75rem;
+  background: var(--sr-tint);
+}
+.season-review :is(.sr-content, .sr-grid, .sr-fields, .sr-filters, .sr-preview-scope) {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.season-review .sr-content { padding: var(--sr-inset); }
+.season-review :is(.sr-grid, .sr-fields) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.season-review .sr-filters { grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); margin-bottom: 1rem; }
+.season-review .sr-panel {
+  padding: clamp(1rem, 2vw, 1.65rem);
+  background: var(--sr-paper);
+  border-radius: 1rem;
+}
+.season-review .sr-row {
+  width: 100%;
+  text-align: left;
+  padding: 1rem 0;
+  margin-top: .55rem;
+  border: none;
+  border-top: 1px solid var(--sr-border);
+  border-radius: 0;
+}
+.season-review .sr-row:last-child { padding-bottom: 0; }
+.season-review .sr-row :is(p, h3), .season-review .sr-body > p { margin-block: .3rem; white-space: pre-wrap; }
+.season-review .sr-note { display: block; font: inherit; }
+.season-review .sr-note:hover { background: var(--sr-tint); }
+.season-review .sr-late, .season-review [data-sr-error] { color: var(--sr-alert); font-weight: 650; }
+.season-review .sr-date { color: var(--sr-accent); font-weight: 600; }
+.season-review .sr-summary { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.season-review .sr-import { border-inline-start: .3rem solid var(--sr-accent); }
+.season-review .sr-import p { font-size: .94rem; margin-top: .3rem; color: var(--sr-muted); }
+.season-review .sr-voice:has([data-dictate][hidden]) { display: none; }
+.season-review .sr-selection {
+  position: sticky;
+  bottom: 1rem;
+  z-index: 4;
+  justify-content: space-between;
+  background: var(--sr-paper);
+  border: 1px solid var(--sr-border);
+  padding: .8rem 1rem;
+  border-radius: 1rem;
+  box-shadow: 0 .4rem 2.25rem #1729402e;
+}
+.season-review .sr-selection strong { margin-right: auto; }
+.season-review dialog.sr-editor {
+  margin: auto;
+  width: min(36rem, calc(100% - 1.5rem));
+  max-width: none;
+  max-height: none;
+  color: var(--sr-ink);
+  background: var(--sr-paper);
+  border: 0;
+  border-radius: 1.2rem;
+  box-shadow: 0 1rem 4rem #0b203738;
+  padding: 0;
+  overflow: hidden;
+}
+.season-review dialog.sr-preview { width: min(76rem, calc(100% - 1.5rem)); }
+.season-review .sr-editor::backdrop { background: rgb(12 29 49 / 53%); }
+.season-review .sr-editor form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(100dvh - 2rem);
+}
+.season-review .sr-editor form > :is(header, footer) { padding: 1rem var(--sr-inset); border-bottom: 1px solid var(--sr-border); }
+.season-review .sr-editor form > footer { border: 0; border-top: 1px solid var(--sr-border); }
+.season-review .sr-editor form > footer .sr-tools { justify-content: flex-end; }
+.season-review [data-sr-error]:not(:empty) { padding-bottom: .75rem; }
+.season-review .sr-body {
+  padding: 1.2rem var(--sr-inset);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.season-review .sr-body:focus { outline-offset: -2px; }
+.season-review .sr-body > small { display: block; }
+.season-review .sr-body > :not([hidden], :empty) + *:not(:empty) { margin-top: .88rem; }
+.season-review .sr-preview-scope {
+  background: var(--sr-tint);
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  border-radius: .8rem;
+  padding: .9rem 1rem;
+}
+.season-review .sr-preview-scope small { display: block; }
+.season-review .sr-proposal { padding-top: 1rem; border-top: 1px solid var(--sr-border); }
+.season-review .sr-proposal fieldset { display: grid; gap: .75rem; padding: 0; border: 0; margin: 0; }
+.season-review :is(.sr-proposal, .sr-editor details) blockquote {
+  border-inline-start: 2px solid var(--sr-accent);
+  padding: .35rem .8rem;
+  color: var(--sr-muted);
+  margin: .6rem 0 .95rem;
+  font-size: .9rem;
+  white-space: pre-line;
+}
+.season-review .sr-body label.sr-confirm { display: flex; align-items: center; gap: .6rem; min-height: 2.65rem; }
+.season-review .sr-confirm input { flex: none; accent-color: var(--sr-accent); margin: 0; width: 1.1rem; height: 1.1rem; }
+@container (max-width: 42rem) {
+  .season-review .sr-grid { grid-template-columns: minmax(0, 1fr); }
+  .season-review .sr-heading .sr-tools { width: 100%; }
+  .season-review .sr-heading select { max-width: none; }
+  .season-review :is(input:not([type=checkbox]), select, textarea) { font-size: 1rem; }
+}
+@container (max-width: 31rem) {
+  .season-review .sr-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+  .season-review .sr-filters label:first-child { grid-column: 1 / -1; }
+  .season-review .sr-navigation { padding-block: .5rem; }
+  .season-review .sr-navigation nav { width: 100%; justify-content: space-between; }
+  .season-review .sr-navigation nav button { min-height: 2.6rem; }
+  .season-review .sr-navigation .sr-primary { width: 100%; }
+  .season-review .sr-fields { grid-template-columns: minmax(0, 1fr); }
+  .season-review .sr-selection { padding: .56rem; font-size: .85rem; }
+  .season-review .sr-selection .sr-primary { flex-grow: 1; }
+  .season-review .sr-selection button { font-size: .8rem; padding-inline: .45rem; }
+  .season-review .sr-editor form > footer { padding: .75rem; }
+}

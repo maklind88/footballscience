@@ -209,3 +209,26 @@ test("Workspace access runtime preserves hub storage, remembered workspace, safe
   expect(service.getWorkspaceViewId("leaderboard")).toBe("home");
   expect(service.getWorkspaceViewId("transfer-room")).toBe("home");
 });
+
+test("Season Review requires the verified owner and is absent from persisted settings and quick switches", () => {
+  const currentUser = { id: "preview-owner", role: "admin" };
+  const { service, state, win } = createService({ currentUser });
+  const id = "season-review";
+  expect(service.getSafeWorkspaceId(id)).toBe(id);
+  expect(service.getWorkspaceViewId(id)).toBe(id);
+  state.hubState.activeWorkspaceId = id;
+  expect(service.repairWorkspaceState().activeWorkspaceId).toBe(id);
+  expect(service.getAccessibleWorkspacePool().map(item => item.id)).not.toContain(id);
+  service.rememberActiveWorkspaceId(id);
+  expect(service.readRememberedWorkspaceId()).toBeNull();
+  service.writeWorkspaceHubState();
+  expect(win.localStorage.getItem("workspace-hub-test")).not.toContain(id);
+  win.platformAuthStore.isDevMode = () => true;
+  expect(service.getSafeWorkspaceId(id)).toBeNull();
+  win.platformAuthStore.isDevMode = () => false;
+  currentUser.id = "another-admin";
+  state.hubState.workspaceAccess[id] = { view: ["admin"], edit: ["admin"] };
+  expect(service.canUserEditWorkspace(id)).toBe(false);
+  expect(service.getWorkspaceById(id)).toBeNull();
+  expect(service.repairWorkspaceState().activeWorkspaceId).toBe("home");
+});

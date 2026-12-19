@@ -1,5 +1,6 @@
 import { createGameModelCatalogClient } from "../modules/game-model/catalog-client.mjs";
 import { createGameModelWorkspaceRuntime } from "../modules/game-model/workspace-runtime.mjs";
+import { createSeasonReviewRuntime } from "../modules/platform/season-review-runtime.mjs";
 import { createStaffDevelopmentRuntime } from "../modules/sdp/runtime.mjs";
 import { createLeaderboardSurfaceRuntime } from "./leaderboard-surface-runtime.mjs";
 
@@ -105,6 +106,12 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
     positionFocusRuntime.render(selectedDate);
     if (positionFocusRoot.parentElement !== slot) slot.replaceChildren(positionFocusRoot);
   }
+
+  const seasonReview = createSeasonReviewRuntime({
+    root: ui.seasonReviewWorkspace, win, platformModuleLoader, getAssetVersion,
+    getCurrentUser, getActivePlatformTeam, getAuthToken, getSafeWorkspaceId,
+    getHubState, setActiveWorkspace: deps.setActiveWorkspace,
+  });
 
   const staffDevelopment = createStaffDevelopmentRuntime({
     root: ui.sdpWorkspace, win, platformModuleLoader, getAssetVersion,
@@ -265,6 +272,7 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
       getGameModelCatalog: gameModelCatalog.getSnapshot,
       renderPlayerProfileScoutingSpider,
       canEdit: canEditIdp,
+      seasonReview: seasonReview.idpAccess(),
     };
   }
 
@@ -491,6 +499,7 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
 
   function hydrateWorkspaceModuleState(workspaceId = getHubState()?.activeWorkspaceId) {
     const viewId = getWorkspaceViewId(workspaceId || workspaceHubDefaultActiveWorkspaceId);
+    seasonReview.sync(viewId);
     staffDevelopment.sync(viewId);
     if (viewId === "schedule") {
       hydrateState.schedule?.();

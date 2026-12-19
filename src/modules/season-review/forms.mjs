@@ -1,0 +1,148 @@
+import { categories, sources } from "./domain.mjs";
+import { renderDocument } from "./document.mjs";
+import { areas, button, caption, displayDate, e, originNote, seasonDates, seasonLabel,
+  select, sourceBlocks, targetSeasons } from "./ui.mjs";
+
+function text(name, label, max, value = "", required = true, rows = 3) {
+  return `<label>${e(label)}<textarea name="${name}" maxlength="${max}" rows="${rows}" ${required ? "required" : ""}>${e(value)}</textarea></label>`;
+}
+
+function date(name, label, value = "") {
+  return `<label>${label}<input type="date" name="${name}" required value="${e(value)}" min="0001-01-01" max="9999-12-31"></label>`;
+}
+
+function wrapper(title, body, save) {
+  return `<form autocomplete="off" method="dialog">
+    <header class="sr-between"><h2 id="sr-title">${e(title)}</h2><span class="sr-private">Only you</span></header>
+    <div class="sr-body">${body}</div>
+    <footer><p role="alert" data-sr-error></p>
+      <div class="sr-tools">${button("cancel", save ? "Cancel" : "Close")}
+      ${save ? `<button type="submit" class="sr-primary">${e(save)}</button>` : ""}</div>
+    </footer></form>`;
+}
+
+export function preview({ model, season }, parsed) {
+  return wrapper("Private preview", `
+    <div class="sr-preview-scope">
+      <div>${caption("Club and team")}<strong>${e(model.clubName)} · ${e(model.teamName)}</strong></div>
+      <div>${caption("Season")}<strong>${e(season.label)}</strong>${caption(seasonDates(season))}</div>
+      <div>${caption("Account")}<strong>${e(model.actorName)}</strong></div>
+    </div>
+    ${caption(parsed.headings.length + " headings", parsed.tables.length + " tables", parsed.checklist.length + " suggestions")}
+    ${renderDocument(parsed)}
+    <label class="sr-confirm"><input type="checkbox" name="confirmed" required>
+      I have reviewed Part B and confirmed the club, team, 2026 season and my account. Save this read-only original privately.
+    </label><small>No follow-ups will be created.</small>`, "Import privately");
+}
+
+export function reflection({ model, season, parsed, today }, note, idp) {
+  const open = model.followUps.filter(f => f.status === "open" && f.seasonId === season.id);
+  const linked = idp || note?.idp;
+  return wrapper(note ? "Edit reflection" : "Add Reflection", `
+    ${caption(season.label, model.actorName)}
+    ${linked ? '<strong>Linked to IDP focus</strong><small>Only a reference is saved. Nothing is sent to IDP.</small>' : ""}
+    ${idp && open.length ? `<div class="sr-tools">${select("attach", "Use as evidence for a check-in", open.map(f => [f.id, f.agreement]), "", "Choose a follow-up")}
+      ${button("attach", "Open check-in")}</div>` : ""}
+    ${text("observation", "Reflection", 4000, note?.text, true, 4)}
+    <div class="sr-tools sr-voice"><button type="button" hidden data-dictate>Dictate</button><small data-speech-status></small></div>
+    <details ${note ? "open" : ""}><summary>Date, area, category and source</summary>
+      <div class="sr-fields">
+        ${date("date", "Date", note?.date || today)}
+        ${select("area", "Area", areas(parsed), note?.area, "Choose later")}
+        ${select("category", "Category", categories, note?.category, "Choose later")}
+        ${select("source", "Source", sources, note?.source, "Choose later")}
+      </div>
+    </details>
+    <label class="sr-confirm"><input type="checkbox" name="plan">Plan a follow-up after saving</label>`,
+    note ? "Save changes" : "Save reflection");
+}
+
+export function viewNote(note, archive) {
+  return wrapper(archive ? "Archive reflection?" : "Original reflection", `
+    ${caption(displayDate(note.date), note.category, note.source, note.archivedAt && "Archived")}
+    <p>${e(note.text)}</p>
+    ${!archive && note.idp ? button("idp", "Open IDP focus", note.id, "sr-link") : ""}`,
+    archive ? "Archive reflection" : "");
+}
+
+function agreement(block, index, note) {
+  const label = block ? block.area || block.section : displayDate(note.date);
+  const initial = (block?.text || note.text).slice(0, 1000);
+  return `<section class="sr-proposal" data-item="${index}">
+    <div class="sr-between"><strong>${e(label)}</strong>
+      ${index ? `<label class="sr-confirm"><input type="checkbox" name="merge">Merge with previous</label>` : ""}
+    </div>
+    <blockquote>${e(block?.text || note.text)}</blockquote>
+    <fieldset>${text("agreement", "Agreement", 1000, initial)}
+      <div class="sr-fields">${select("category", "Category", categories, note?.category, "Choose category")}
+        ${date("dueDate", "Next check-in")}</div>
+      <label>Follow up with<input name="contact" maxlength="160" placeholder="Name or role (optional)"></label>
+    </fieldset></section>`;
+}
+
+export function activation({ model, season }, blocks, note) {
+  const targets = targetSeasons(model, note);
+  if (!targets.length) return wrapper("Plan a follow-up", "<p>No new season is available. Check existing follow-ups or set up the next season on Home.</p>");
+  const initial = note && targets.includes(season) ? season.id : targets.length === 1 ? targets[0].id : "";
+  const options = targets.map(s => [s.id, s.label]);
+  return wrapper(note ? "Plan a follow-up" : "Follow up in 2027", `
+    ${select("target", "Follow-up season", options, initial, "Choose a season", true)}
+    <small data-sr-target>${e(initial ? seasonDates(targets.find(s => s.id === initial)) : "")}</small>
+    <small>Names stay private. Nobody receives access, a task or a notification.</small>
+    ${note ? agreement(null, 0, note) : blocks.map((block, i) => agreement(block, i)).join("")}
+    ${blocks.length > 1 ? "<small>Combined passages keep all original links and use the first agreement. Edit it to cover the full group.</small>" : ""}
+    `, "Confirm follow-up");
+}
+
+export function checkin({ model, parsed, today }, item, link) {
+  const note = originNote(model, item);
+  const passages = note ? [note] : sourceBlocks(parsed, item.blockIds);
+  return wrapper("Check in", `
+    ${caption(item.contact, "Due " + displayDate(item.dueDate))}
+    <h3>${e(item.agreement)}</h3>
+    <details><summary>Source · ${e(seasonLabel(model, item.sourceSeasonId))}</summary>
+      ${passages.map(block => `<blockquote>${e(block.text)}</blockquote>`).join("")}</details>
+    ${item.history.length ? `<details><summary>Last check-in</summary><p>${e(item.history.at(-1).action)}</p>
+      <p>${e(item.history.at(-1).effect || "Effect unknown")}</p></details>` : ""}
+    ${link ? "<strong>Evidence · Linked IDP focus</strong>" : ""}
+    ${date("date", "Check-in date", today)}
+    ${text("action", "What did we do?", 2000)}
+    ${text("effect", "What difference did we see?", 2000, "", false)}
+    <small>Leave blank if the effect is still unknown.</small>
+    <div class="sr-fields">
+      ${select("decision", "Decision", [["keep", "Keep"], ["adjust", "Adjust"], ["close", "Close"]], "", "Choose", true)}
+      ${date("nextDate", "Next check-in")}</div>
+    `, "Save check-in");
+}
+
+export function buildCommand(form, editor, state) {
+  const fields = new FormData(form);
+  const { type, note, idp, item, blocks } = editor;
+  const seasonId = state.season.id;
+  const value = key => String(fields.get(key) || "").trim();
+  if (type === "import") return { type, seasonId, text: editor.text, confirmed: fields.get("confirmed") === "on" };
+  if (type === "archive") return { type, id: note.id };
+  if (type === "reflection") return {
+    type, id: note?.id, seasonId, date: value("date"), text: value("observation"),
+    source: value("source"), category: value("category"), area: value("area"), idp,
+  };
+  if (type === "checkin") return {
+    type, id: item.id, date: value("date"), action: value("action"), effect: value("effect"),
+    decision: value("decision"), nextDate: value("nextDate"), link: idp,
+  };
+  if (type !== "activate") throw new Error("No action available.");
+  const items = [];
+  for (const row of form.querySelectorAll("[data-item]")) {
+    const block = blocks[Number(row.dataset.item)];
+    if (row.querySelector("[name=merge]")?.checked) {
+      items.at(-1).blockIds.push(block.id);
+      continue;
+    }
+    const { agreement, category, contact, dueDate } = row.querySelector("fieldset").elements;
+    items.push({
+      blockIds: block ? [block.id] : [], reflectionId: note?.id, agreement: agreement.value.trim(),
+      category: category.value, contact: contact.value.trim(), dueDate: dueDate.value,
+    });
+  }
+  return { type, seasonId: value("target"), items };
+}

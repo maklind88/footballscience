@@ -40,6 +40,7 @@ test("Workspace defaults expose stable hub workspaces and navigation order", () 
     "transfer-room",
     "staff",
     "sdp",
+    "season-review",
     "admin",
   ]);
   expect(placeholderWorkspaceContent).toEqual({});

@@ -2,7 +2,7 @@ import { openIdpClipPrinciples } from "./idp-clip-principles-dialog.mjs";
 import { openIdpClipFocus } from "./idp-clip-focus-dialog.mjs";
 import { openIdpClipEditor } from "./idp-clip-edit-dialog.mjs";
 import { handleGameModelChange, handleGameModelClick } from "./game-model/action-controller.mjs";
-import { handleIdpFocusLinkClick, handleProfileShortcut } from "./idp-focus-navigation.mjs";
+import { handleIdpFocusLinkClick, handleProfileShortcut, openFocusSource } from "./idp-focus-navigation.mjs";
 import { archiveIdpFocusFromEditor, mountIdpFocusDialog, restoreIdpActionTrigger, saveIdpFocusForm } from "./idp-focus-controls.mjs";
 import { mountIdpFormDialog, saveIdpDialogForm } from "./idp-form-dialog.mjs";
 import { createIdpActions } from "./idp-actions.mjs";
@@ -44,7 +44,7 @@ import { getIdpPlayerFeedback, syncIdpPlayerFeedback } from "./idp-history-feedb
 import { getSquadFacts } from "./idp-bio-pitch.mjs";
 import { getConversation, saveConversation, syncConversation } from "./idp-profile-conversation.mjs";
 import { getIdpPlayerRoute } from "./idp-player-route.mjs";
-import { activeFocusStatuses, selectIdpFocus } from "./domain/idp-focus-selection.mjs";
+import { activeFocusStatuses, activeProfileFocuses, selectIdpFocus } from "./domain/idp-focus-selection.mjs";
 
 let runtime = null;
 const IDP_SYNC_INTERVAL_MS = 30000;
@@ -60,6 +60,7 @@ function normalizeContext(context = {}) {
     teamName: context.teamName || context.team?.name || context.currentUser?.teamName || context.currentUser?.team || "",
     teamLogoUrl: context.teamLogoUrl || context.team?.logoUrl || context.team?.logo_url || context.currentUser?.teamLogoUrl || "",
     getGameModelCatalog: context.getGameModelCatalog,
+    seasonReview: context.seasonReview,
     getAuthToken: typeof context.getAuthToken === "function" ? context.getAuthToken : () => "",
     getPlayerProfilesState:
       typeof context.getPlayerProfilesState === "function" ? context.getPlayerProfilesState : () => ({}),
@@ -257,6 +258,7 @@ function paint(activeRuntime = runtime) {
   };
   const markup = renderMarkup(renderState, {
     canEdit: canEdit(activeRuntime.context),
+    canReviewSeason: activeRuntime.context.seasonReview?.isCurrent() === true,
     currentUser: activeRuntime.context.currentUser,
     users: activeRuntime.context.users,
     formatUserName: activeRuntime.context.formatUserName,
@@ -432,7 +434,9 @@ export function render(context = {}) {
   paint(activeRuntime);
   startAutoSync(activeRuntime);
   bindClipPreviewKeyboardEvents(activeRuntime);
-  runAction(() => boot(activeRuntime));
+  const access = activeRuntime.context.seasonReview;
+  const reference = access?.takeFocus();
+  runAction(() => reference ? openFocusSource(activeRuntime, reference, access) : boot(activeRuntime));
 }
 
 export function handleInput(event) {
@@ -473,6 +477,16 @@ export function handleChange(event) {
 }
 
 export function handleClick(event) {
+  const review = event?.target?.closest?.("[data-idp-review-season]");
+  if (review && runtime) {
+    const { playerDetail, ui } = runtime.store.getState();
+    const focusId = review.dataset.idpReviewSeason;
+    if (ui.selectedPlayerId === playerDetail?.profile?.playerId && ui.expandedFocusId === focusId &&
+        activeProfileFocuses(playerDetail).some(item => item.id === focusId)) {
+      runtime.context.seasonReview?.add({ playerId: ui.selectedPlayerId, focusId });
+    }
+    return;
+  }
   if (runtime && event?.target?.closest?.("[data-idp-retry-conversation]")) {
     void syncConversation(runtime, canEdit, { retry: true });
     return;

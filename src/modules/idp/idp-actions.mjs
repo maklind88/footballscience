@@ -254,7 +254,7 @@ export function createIdpActions({ store, api, context = {} }) {
     const generation = ++loadGeneration;
     const safePlayerId = normalizeText(playerId, 160);
     const { ui: currentUi, dashboardPlayers } = store.getState();
-    const fallbackPlayer = findSquadPlayer(getSquadState(), safePlayerId);
+    const fallbackPlayer = options.requiredFocusId ? null : findSquadPlayer(getSquadState(), safePlayerId);
     const fallbackDetail = fallbackPlayer ? buildLegacyPlayerDetail(fallbackPlayer) : null;
     // Squad knows the identity, but its empty collections say nothing about the saved plan.
     const profile = fallbackDetail?.profile || dashboardPlayers.find((entry) => entry.profile?.playerId === safePlayerId)?.profile;
@@ -293,6 +293,18 @@ export function createIdpActions({ store, api, context = {} }) {
       const payload = await api.loadPlayer(safePlayerId);
       if (generation !== loadGeneration || store.getState().ui.selectedPlayerId !== safePlayerId) return;
       const normalized = normalizePlayerPayload(payload, fallbackDetail);
+      // A source link must resolve its exact saved focus, never a Squad fallback or a different focus.
+      if (options.requiredFocusId) {
+        const focus = normalized.focuses.find(item => item.id === options.requiredFocusId);
+        if (!options.isCurrent() || normalized.profile.playerId !== safePlayerId || isInactiveIdpProfile(normalized.profile)
+            || !focus || focus.playerId !== safePlayerId || focus.status === "Archived") {
+          throw new Error("This linked focus is unavailable.");
+        }
+        store.setState({ playerDetail: normalized, ui: {
+          selectedFocusId: focus.id, expandedFocusId: focus.id, linkedFocusId: "", error: "", message: "",
+        } });
+        return normalized;
+      }
       if (!normalized.profile.playerId && fallbackPlayer) {
         store.setState({ playerDetail: fallbackDetail, ui: { error: "" } });
         return;
@@ -302,6 +314,12 @@ export function createIdpActions({ store, api, context = {} }) {
       return normalized;
     } catch (error) {
       if (generation !== loadGeneration || store.getState().ui.selectedPlayerId !== safePlayerId) return;
+      if (options.requiredFocusId) {
+        store.setState({ playerDetail: null, ui: {
+          selectedPlayerId: "", expandedFocusId: "", message: "", error: "This linked focus is unavailable.",
+        } });
+        return;
+      }
       store.setState({
         playerDetail: fallbackDetail,
         ui: { error: fallbackDetail ? "" : error.message || "Could not load player IDP." },

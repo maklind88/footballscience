@@ -1501,7 +1501,7 @@ function renderProfileDevelopment(detail, ui, options, focus, canEdit, canShare,
   const noteFocus = noteFocuses.find((item) => item.id === focus?.id) || noteFocuses[0];
   return `
     <section class="idp-development-board is-focus-only">
-      ${renderFocusOverview(detail, { selectedId: focus?.id, expandedId: ui.expandedFocusId, canEdit, canShare, inactive, summary: buildFocusAreaSummary, strengths, main, links })}
+      ${renderFocusOverview(detail, { canReviewSeason: options.canReviewSeason, selectedId: focus?.id, expandedId: ui.expandedFocusId, canEdit, canShare, inactive, summary: buildFocusAreaSummary, strengths, main, links })}
     </section>
     <section class="idp-workflow-board">
       ${renderProfileSignalStream(detail, canEdit, canShare, ui.observationType, noteFocus?.id)}

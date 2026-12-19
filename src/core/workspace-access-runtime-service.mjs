@@ -2,6 +2,10 @@ import { createWorkspaceHubStateHelpers } from "./workspace-hub-state.mjs";
 import { platformSidebarMoreOrder } from "./workspace-defaults.mjs";
 
 const ownerPreviewWorkspaces = new Set(platformSidebarMoreOrder);
+// A personal workspace has no shared settings, hub record or role override.
+const seasonReview = Object.freeze({
+  id: "season-review", kind: "season-review", title: "Season Review", meta: "Private", status: "",
+});
 const playerBriefWorkspace = Object.freeze({ id: "player-brief", kind: "player-brief", title: "Player Brief", status: "" });
 
 export function createWorkspaceAccessRuntimeService(options = {}) {
@@ -90,6 +94,9 @@ accessConfig = getWorkspaceAccessConfig()
 if (!workspace) {
 return false;
 }
+if (workspace.id === seasonReview.id) {
+return !win.platformAuthStore?.isDevMode?.() && win.platformAuthStore?.canPreviewWorkspaces?.(user) === true;
+}
 if (ownerPreviewWorkspaces.has(workspace.id)) {
 return win.platformAuthStore?.canPreviewWorkspaces?.(user) === true;
 }
@@ -118,6 +125,7 @@ accessConfig = getWorkspaceAccessConfig()
 if (workspaceId === "performance-room" || workspaceId === "player-brief") {
 return false;
 }
+if (workspaceId === seasonReview.id) return canUserAccessWorkspace(seasonReview, user, accessConfig);
 if (ownerPreviewWorkspaces.has(workspaceId)) {
 return win.platformAuthStore?.canPreviewWorkspaces?.(user) === true;
 }
@@ -203,6 +211,7 @@ function repairWorkspaceState(candidateState = getHubState()) {
   );
   const accessConfig = getWorkspaceAccessConfig(repairedState);
   const activeExists = (repairedState.activeWorkspaceId === playerBriefWorkspace.id && isPlayerBriefLink()) ||
+    (repairedState.activeWorkspaceId === seasonReview.id && canUserAccessWorkspace(seasonReview)) ||
     mergedWorkspaces.some(
     (workspace) =>
       workspace.id === repairedState.activeWorkspaceId &&
@@ -236,7 +245,7 @@ return null;
 }
 function rememberActiveWorkspaceId(workspaceId) {
 const safeWorkspaceId = typeof workspaceId === "string" ? workspaceId.trim() : "";
-if (!safeWorkspaceId) {
+if (!safeWorkspaceId || safeWorkspaceId === seasonReview.id) {
 return;
 }
 try {
@@ -294,6 +303,7 @@ function isPlayerBriefLink() {
     (params.get("gameplan") || params.get("plan")) && params.get("player")));
 }
 function getWorkspaceById(workspaceId) {
+if (workspaceId === seasonReview.id) return canUserAccessWorkspace(seasonReview) ? seasonReview : null;
 if (workspaceId === playerBriefWorkspace.id) return isPlayerBriefLink() ? playerBriefWorkspace : null;
 const workspaces = getAccessibleWorkspacePool();
 return workspaces.find((workspace) => workspace.id === workspaceId) ?? null;
@@ -303,6 +313,7 @@ const workspaces = getAllWorkspacePool(sourceState);
 return workspaces.find((workspace) => workspace.id === workspaceId) ?? null;
 }
 function getSafeWorkspaceId(workspaceId, sourceState = getHubState()) {
+if (workspaceId === seasonReview.id) return canUserAccessWorkspace(seasonReview) ? seasonReview.id : null;
 if ((workspaceId === playerBriefWorkspace.id || workspaceId === "gameplan") && isPlayerBriefLink()) {
 return playerBriefWorkspace.id;
 }
@@ -343,6 +354,7 @@ return "medical-team";
 if (workspace.kind === "player-profiles") {
 return "player-profiles";
 }
+if (workspace === seasonReview) return seasonReview.id;
 if (workspace.kind === "sdp") return "sdp";
 if (workspace.kind === "idp") {
 return "idp";

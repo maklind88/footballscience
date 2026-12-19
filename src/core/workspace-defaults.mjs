@@ -224,6 +224,7 @@ export const platformSidebarMoreOrder = [
   "transfer-room",
   "staff",
   "sdp",
+  "season-review",
   "admin",
 ];
 

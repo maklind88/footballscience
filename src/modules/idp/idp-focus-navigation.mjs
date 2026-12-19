@@ -71,3 +71,32 @@ export function handleIdpFocusLinkClick(event, runtime) {
   target.scrollIntoView({ block: "center", inline: "nearest" });
   return true;
 }
+
+export async function openFocusSource(activeRuntime, reference, access) {
+  if (!activeRuntime.initialized) {
+    activeRuntime.initialized = true;
+    await activeRuntime.actions.loadDashboard();
+    if (activeRuntime.store.getState().ui.selectedPlayerId) return;
+  }
+  if (!access.isCurrent()) return;
+  const { playerId, focusId } = reference;
+  const detail = await activeRuntime.actions.selectPlayer(playerId, {
+    requiredFocusId: focusId,
+    isCurrent: access.isCurrent,
+  });
+  if (!detail || !access.isCurrent()) return;
+  // The shell restores its previous offset over two frames. On a cold visit
+  // the profile stylesheet may also finish after the data request.
+  const root = activeRuntime.context.ui.idpWorkspace;
+  const { win } = activeRuntime.context;
+  const reveal = () => {
+    const { ui } = activeRuntime.store.getState();
+    if (!access.isCurrent() || ui.selectedPlayerId !== playerId || ui.expandedFocusId !== focusId || ui.actionMode) return;
+    const target = root.querySelector('[data-idp-select-focus="' + focusId + '"]');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "center", inline: "nearest" });
+  };
+  const styles = root.ownerDocument.getElementById("idp-profile-focus-styles");
+  if (styles && !styles.sheet) styles.addEventListener("load", reveal, { once: true });
+  win.requestAnimationFrame(() => win.requestAnimationFrame(reveal));
+}

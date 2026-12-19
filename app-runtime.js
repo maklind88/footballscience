@@ -2486,7 +2486,7 @@ const dashboardChatPresenceRuntime = createDashboardChatPresenceRuntime({
   dashboardPresenceAwayTtlMs,
   getCurrentPlatformUser,
   getPlatformAuthStore,
-  getHubState: () => hubState,
+  getHubState: () => hubState?.activeWorkspaceId === "season-review" ? null : hubState,
   escapeHtml,
   renderUserAvatar,
   win,

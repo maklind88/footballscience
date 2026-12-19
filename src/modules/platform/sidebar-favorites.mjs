@@ -2,7 +2,7 @@ export const sidebarPinLimit = 3;
 
 // Preserve the owner-only More entry and its module-managed reminder.
 export function canPinSidebarItem(id) {
-  return id !== "sdp" && id !== "home";
+  return !["sdp", "season-review", "home"].includes(id);
 }
 
 export function sidebarSections(workspaces) {
@@ -14,7 +14,7 @@ export function sidebarSections(workspaces) {
     let group = "Coaching";
     if (["player-profiles", "medical-team", "performance-room", "idp", "analysis-room"].includes(id)) group = "Squad & performance";
     if (["scouting", "transfer-room"].includes(id)) group = "Recruitment";
-    if (["staff", "sdp", "admin"].includes(id)) group = "Club";
+    if (["staff", "sdp", "season-review", "admin"].includes(id)) group = "Club";
     groups.get(group).push(workspace);
   }
   return [...groups].filter(([, items]) => items.length);

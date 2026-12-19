@@ -1,0 +1,123 @@
+import { expect, test } from "@playwright/test";
+import { installSdpAppFixture, waitForStorageHealthApp } from "./helpers/sdp-app-fixture.mjs";
+
+const playerId = "qa-review-player";
+const focusId = "498c9110-6b3f-4d11-8f84-273c02f77319";
+const teamId = "e1a8143f-f35d-4691-9521-f835223af35a";
+const privateText = "A private note for the fixture.";
+const link = { playerId, focusId };
+const focusSelector = '[data-idp-select-focus="' + focusId + '"]';
+
+async function fixture(page, { owner = true, workspace = "schedule" } = {}) {
+  const { server } = await installSdpAppFixture(page, { canPreviewWorkspaces: owner });
+  const actorId = server.actor.id;
+  const review = {
+    ok: true, actorId, teamId, clubId: "qa-club", actorName: "QA Coach", teamName: "QA Team",
+    clubName: "QA Club", version: 1, document: null, followUps: [],
+    seasons: [{ id: "qa-season", label: "QA season", startsOn: "2026-01-01", endsOn: "2026-12-31" }],
+    reflections: [{ id: "qa-note", seasonId: "qa-season", text: privateText, date: "2026-01-02", idp: link }],
+  };
+  await page.addInitScript(({ actorId, teamId }) => {
+    localStorage.setItem("football-home-season-v1:" + JSON.stringify([actorId, teamId]), "qa-season");
+  }, { actorId, teamId });
+  const calls = { resolve: [], idpWrites: [], opens: 0, allow: true, available: true };
+  await page.route("**/api/season-review**", route => {
+    const request = route.request();
+    expect(request.headers().authorization).toMatch(/^Bearer .+/);
+    if (request.method() === "GET") {
+      calls.opens++;
+      return route.fulfill({ json: review });
+    }
+    calls.resolve.push(request.postDataJSON());
+    return route.fulfill({ status: calls.allow ? 200 : 403, json: { ok: calls.allow } });
+  });
+  const profile = { playerId, playerName: "QA Forward", status: "active", position: "CF" };
+  const main = { id: "main", playerId, status: "Active", title: "QA main" };
+  const extra = { id: focusId, playerId, status: "Active", title: "QA second", focusLevel: "secondary" };
+  await page.route("**/api/idp**", route => {
+    if (route.request().method() !== "GET") calls.idpWrites.push(route.request().method());
+    const action = new URL(route.request().url()).searchParams.get("action");
+    if (action === "dashboard") return route.fulfill({ json: { players: [{ profile, focus: main }] } });
+    return route.fulfill({ json: { profile, focuses: calls.available ? [main, extra] : [main] } });
+  });
+  await page.goto("/?workspace=" + workspace);
+  await waitForStorageHealthApp(page);
+  return { root: page.locator("#seasonReviewWorkspace"), calls, actorId };
+}
+
+test("Other administrators see no review, including on a direct link and inside IDP", async ({ page }) => {
+  const { root, calls } = await fixture(page, { workspace: "season-review", owner: false });
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "home");
+  await expect(page.locator('[data-open-workspace="season-review"]')).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("platform:open-workspace", {
+    detail: { workspaceId: "season-review" },
+  })));
+  await expect(root).toBeEmpty();
+  await page.locator('#workspaceList [data-open-workspace="idp"]').click();
+  await page.locator('[data-idp-player="' + playerId + '"]').click();
+  await page.locator(focusSelector).click();
+  await expect(page.locator("[data-idp-review-season]")).toHaveCount(0);
+  expect(calls.opens).toBe(0);
+});
+
+test("Verified owner sees Season Review only in More and sign-out clears the private surface", async ({ page }) => {
+  const { root, calls } = await fixture(page);
+  await page.locator(".platform-nav-more-trigger").click();
+  await expect(page.locator('[data-sidebar-pin="season-review"]')).toHaveCount(0);
+  expect(calls.opens).toBe(0);
+  await page.locator('.platform-nav-more [data-open-workspace="season-review"]').click();
+  await expect(root.getByRole("heading", { name: "Season Review" })).toBeVisible();
+  await root.getByRole("button", { name: "Reflections", exact: true }).click();
+  await expect(root).toContainText(privateText);
+  const away = page.waitForRequest(req => new URL(req.url()).pathname === "/api/presence" &&
+    req.method() === "POST" && req.postDataJSON().status === "away");
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  expect((await away).postDataJSON().workspaceId).toBe("");
+  expect(await page.evaluate(text => [localStorage, sessionStorage].some(storage =>
+    Object.values(storage).some(value => value.includes(text))), privateText)).toBe(false);
+  await page.evaluate(() => window.__qaSetPiecesAuth("SIGNED_OUT", null));
+  await expect(root).toBeEmpty();
+  await expect(page.locator('[data-open-workspace="season-review"]')).toHaveCount(0);
+});
+
+test("Linking a focus passes only source IDs, checks access on return and never opens a substitute focus", async ({ page }) => {
+  const { root, calls, actorId } = await fixture(page, { workspace: "idp" });
+  await page.locator('[data-idp-player="' + playerId + '"]').click();
+  await page.locator(focusSelector).click();
+  await page.getByRole("button", { name: "Add to Season Review" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Linked to IDP focus");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(page.url()).not.toContain(playerId);
+  expect(page.url()).not.toContain(focusId);
+  await root.getByRole("button", { name: "Reflections", exact: true }).click();
+  const source = root.getByRole("button", { name: "Open IDP focus" });
+  calls.allow = false;
+  await source.click();
+  await expect.poll(() => calls.resolve).toEqual([{ actorId, command: { type: "resolve", idp: link } }]);
+  await expect(source).toBeVisible();
+  calls.allow = true;
+  await source.click();
+  await expect(page.locator(focusSelector)).toHaveAttribute("aria-expanded", "true");
+  await expect(root).toBeEmpty();
+  await expect(page.locator("body")).not.toContainText(privateText);
+  await page.goBack();
+  await root.getByRole("button", { name: "Reflections", exact: true }).click();
+  calls.available = false;
+  await source.click();
+  await expect(page.locator("#idpWorkspace")).toContainText("This linked focus is unavailable.");
+  await expect(page.locator("[data-idp-select-focus]")).toHaveCount(0);
+  expect(calls.idpWrites).toEqual([]);
+});
+
+test("A private bookmark can open the exact linked IDP card on a fresh mobile session", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { root, calls } = await fixture(page, { workspace: "season-review" });
+  await root.getByRole("button", { name: "Reflections", exact: true }).click();
+  await expect(root).toContainText(privateText);
+  expect(await root.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  await root.getByRole("button", { name: "Open IDP focus" }).click();
+  await expect(page.locator(focusSelector)).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(focusSelector)).toBeInViewport();
+  expect(calls.resolve).toHaveLength(1);
+  await expect(root).toBeEmpty();
+});

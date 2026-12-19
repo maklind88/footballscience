@@ -75,7 +75,7 @@ const priorityIcons = {
   personal: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
 };
 
-function renderCard(focus, detail, selectedId, expandedId, canEdit, canShare, summary, links) {
+function renderCard(focus, detail, selectedId, expandedId, canEdit, canShare, summary, links, canReviewSeason) {
   const id = escape(focus.id);
   const expanded = focus.id === expandedId;
   const level = focusLevel(focus);
@@ -100,13 +100,15 @@ function renderCard(focus, detail, selectedId, expandedId, canEdit, canShare, su
     ${links ? renderShortcuts(id, links) : ""}
     </div>
     <div class="idp-focus-card-detail" id="idp-focus-detail-${id}" ${expanded ? "" : "hidden"}>
+      ${expanded && links && canReviewSeason && /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(focus.id)
+        ? `<div class="idp-focus-links-group"><button type="button" data-idp-review-season="${id}">Add to Season Review</button></div>` : ""}
       ${renderLinkedGameModelAction(focus.gameModelAction)}
       ${expanded ? renderFocusLinks(detail, focus.id) : ""}
     </div>
   </article>`;
 }
 
-export function renderFocusOverview(detail, { selectedId = "", expandedId = "", canEdit = false, canShare = false, inactive = false, summary = (focus) => focus.description || "", strengths = [], main, links } = {}) {
+export function renderFocusOverview(detail, { canReviewSeason = false, selectedId = "", expandedId = "", canEdit = false, canShare = false, inactive = false, summary = (focus) => focus.description || "", strengths = [], main, links } = {}) {
   const focuses = orderedFocuses(detail);
   const isPrevious = (focus) => ["Completed", "Archived"].includes(focus.status);
   const active = focuses.filter((focus) => !isPrevious(focus));
@@ -114,7 +116,7 @@ export function renderFocusOverview(detail, { selectedId = "", expandedId = "", 
   const linkable = new Set(inactive ? [] : activeProfileFocuses(detail));
   const card = (focus) => {
     const items = linkable.has(focus) ? (main === focus && links) || linkedFocusItems(detail, focus.id) : null;
-    return renderCard(focus, detail, selectedId, expandedId, canEdit && !inactive, canShare && !inactive, summary, items);
+    return renderCard(focus, detail, selectedId, expandedId, canEdit && !inactive, canShare && !inactive, summary, items, canReviewSeason);
   };
   const available = canEdit && !inactive ? availableFocusLevels(detail) : [];
   const slots = Object.keys(focusLevels).map((level) => ({ level, focuses: [] }));

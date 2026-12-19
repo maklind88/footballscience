@@ -15,3 +15,5 @@ reference-copy.mp4
 reference-video.mp4
 supabase/.temp
 test-results
+
+supabase/migrations/*_private_season_review.sql

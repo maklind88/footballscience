@@ -446,6 +446,15 @@ body.is-dark-mode .platform-home-club-mark {
 .home-coach-day .dashboard-schedule-legend .is-other i { background: #697489; }
 .home-coach-day .dashboard-schedule-shortcut { color: var(--home-link); }
 
+@media (min-width: 1100px) {
+  .home-coach-day .dashboard-schedule-month-card {
+    min-height: var(--home-top-height);
+    grid-template-rows: auto auto 1fr auto;
+  }
+  .home-coach-day .dashboard-schedule-days { grid-auto-rows: minmax(1.6rem, 1fr); }
+  .home-coach-day .dashboard-schedule-days :is(.dashboard-schedule-day, .dashboard-schedule-day-spacer) { height: auto; }
+}
+
 .home-timeline {
   padding: .78rem 1.15rem 1rem;
   border-top: 1px solid var(--home-line);

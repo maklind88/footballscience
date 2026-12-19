@@ -293,22 +293,27 @@ body.is-dark-mode .home-coach-day {
   gap: .75rem;
 }
 
-/* Keep the two meeting shortcuts aligned with their columns below. */
+/* The month sets the scale for the two equal cards beside it. */
 @media (min-width: 1100px) {
   .home-coach-day {
-    grid-template-columns: minmax(0, 2fr) minmax(21rem, 1fr);
+    --home-top-height: clamp(20rem, 40svh, 21rem);
+    grid-template-columns: minmax(0, 1fr) clamp(21rem, 24vw, 22rem);
   }
   .home-coach-column {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto 1fr;
+    grid-template-rows: minmax(var(--home-top-height), auto) 1fr;
     align-self: start;
     width: 100%;
     min-height: clamp(34rem, 100svh - 9rem, 42rem);
   }
-  .home-feature { grid-column: 1 / -1; }
-  .home-coach-column .home-club-tools { grid-area: 2 / 1; }
-  .home-coach-column .dashboard-upcoming-lineup-card { grid-area: 2 / 2; }
+  .home-feature {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    container: home-activity / inline-size;
+  }
+  .home-feature .home-banner h2 { font-size: clamp(1.65rem, 2.35vw, 2.4rem); }
+  .home-coach-column .home-club-tools { grid-column: 1 / -1; }
   .home-coach-day .home-coach-column .dashboard-match-banner { min-height: clamp(7rem, 18svh, 9rem); }
 }
 
@@ -426,6 +431,7 @@ body.is-dark-mode .home-coach-day {
 
 .home-coach-day .home-meetings .dashboard-presentation-card {
   display: flex;
+  align-self: stretch;
   min-width: 0;
   min-height: 0;
   padding: 0 .22rem;
@@ -544,6 +550,16 @@ body.is-dark-mode .home-coach-day {
 
 @media (max-width: 1080px) {
   .home-coach-day .home-meetings button { padding-inline: .35rem; gap: .45rem; }
+}
+
+@container home-activity (max-width: 33rem) {
+  .home-coach-day .home-meetings button { padding-inline: .22rem; gap: .36rem; }
+  .home-meetings .home-copy strong { font-size: .77rem; }
+}
+
+@container home-activity (max-width: 28rem) {
+  .home-banner { padding-inline: 1rem; }
+  .home-coach-day .home-actions button { padding-inline: .48rem; gap: .35rem; }
 }
 
 @media (max-width: 560px) {

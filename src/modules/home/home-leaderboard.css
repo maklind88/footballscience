@@ -317,6 +317,10 @@ body.is-dark-mode .home-club-tools .has-birthday-today small { color: #ffbf73; }
   padding-right: 36%;
 }
 
+@container home-ranking (min-width: 36rem) {
+  #leaderboardSummary .leaderboard-home-state.is-empty { background-size: auto 92%, cover; }
+}
+
 #leaderboardSummary .leaderboard-home-state.is-empty strong { color: #fff; }
 #leaderboardSummary .leaderboard-home-state.is-empty span { color: #e0ebff; line-height: 1.35; }
 #leaderboardSummary .leaderboard-home-state button { min-height: 2.2rem; padding-inline: .7rem; font-size: .78rem; }

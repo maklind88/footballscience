@@ -5514,10 +5514,14 @@ test("Home keeps the day timeline below the calendar and opens the correct match
   expect(Math.abs(teamBox.y - staffBox.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(teamBox.width - staffBox.width)).toBeLessThanOrEqual(1);
   expect(staffBox.x).toBeGreaterThanOrEqual(teamBox.x + teamBox.width - 1);
-  expect(lineupBox.y).toBeGreaterThanOrEqual(staffBox.y + staffBox.height - 1);
+  const activityBox = await column.locator(".home-feature").boundingBox();
+  expect(Math.abs(lineupBox.y - activityBox.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(lineupBox.width - activityBox.width)).toBeLessThanOrEqual(1);
+  expect(lineupBox.x).toBeGreaterThan(activityBox.x + activityBox.width);
+  expect(calendarBox.x).toBeGreaterThan(lineupBox.x + lineupBox.width);
   expect(Math.abs(clubBox.x - columnBox.x)).toBeLessThanOrEqual(1);
-  expect(Math.abs(clubBox.y - lineupBox.y)).toBeLessThanOrEqual(1);
-  expect(lineupBox.x).toBeGreaterThan(clubBox.x + clubBox.width);
+  expect(clubBox.y).toBeGreaterThan(lineupBox.y + lineupBox.height);
+  expect(Math.abs(clubBox.width - columnBox.width)).toBeLessThanOrEqual(1);
   expect(Math.abs(lineupBox.x + lineupBox.width - columnBox.x - columnBox.width)).toBeLessThanOrEqual(1);
   const stableHomeCardLocator = column.locator(".dashboard-presentation-card, .dashboard-birthday-card, .dashboard-upcoming-lineup-card");
   const stableHomeCardHeightsBefore = await stableHomeCardLocator.evaluateAll((cards) =>

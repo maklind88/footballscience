@@ -64,6 +64,8 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
       ]);
       document.body.innerHTML = '<main class="platform-home-view is-active"><div id="dashboardGrid"></div></main>';
       const dashboardGrid = document.getElementById("dashboardGrid");
+      // Reserve the desktop sidebar space missing from this isolated renderer.
+      if (innerWidth >= 1100) dashboardGrid.style.marginLeft = "66px";
       const roster = [{ playerId: "ada", displayName: "Ada" }, { playerId: "bea", displayName: "Bea" }, { playerId: "cleo", displayName: "Cleo" }];
       const standings = roster.map((player, index) => ({ playerId: player.playerId, points: 12 - index, rank: index + 1 }));
       const runtime = createDashboardRuntimeController({
@@ -80,6 +82,8 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
           getTodayValue: () => "2026-05-09",
           getScheduleState: () => ({ events: [
             { date: "2026-05-09", type: "training", title: "Training", time: "10:00", note: "Pitch 1" },
+            { date: "2026-05-14", type: "other", title: "December Protected Period" },
+            { date: "2026-05-15", type: "travel", title: "Away travel" },
             { date: "2026-05-16", type: "match", title: "NC Courage vs Boston", time: "19:00" },
           ] }),
           getHomeContext: () => ({
@@ -143,11 +147,16 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
     expectCardBelow(before.timeline, before.calendar);
     expectCardBelow(before.birthdays, before.leaderboard);
     if (width >= 1100) {
+      expectSameRow(before.hero, before.nextMatch);
+      expect(Math.abs(before.hero.width - before.nextMatch.width)).toBeLessThan(1);
+      expect(before.nextMatch.left).toBeGreaterThan(before.hero.right);
+      expect(before.calendar.left).toBeGreaterThan(before.nextMatch.right);
+      expect(before.calendar.width / before.calendar.height).toBeGreaterThan(.9);
+      expect(before.calendar.width / before.calendar.height).toBeLessThan(1.15);
+      if (width >= 1440) expect(before.calendar.width).toBeLessThan(before.nextMatch.width);
       expectNextRow(before.tools, before.hero);
-      expect(Math.abs(before.tools.top - before.nextMatch.top)).toBeLessThan(1);
       expect(Math.abs(before.tools.left - before.hero.left)).toBeLessThan(1);
-      expect(before.nextMatch.left).toBeGreaterThan(before.tools.right);
-      expect(Math.abs(before.nextMatch.right - before.hero.right)).toBeLessThan(1);
+      expect(Math.abs(before.tools.right - before.nextMatch.right)).toBeLessThan(1);
     } else {
       expectCardBelow(before.tools, before.nextMatch);
     }
@@ -187,6 +196,14 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
     const meetingDates = page.locator(".dashboard-presentation-date");
     await expect(meetingDates).toHaveText(["Sat 9 May 2026", "Sat 9 May 2026"]);
     await expect(calendar.getByRole("heading")).toHaveText("May 2026");
+    if (width >= 1100) {
+      await calendar.locator('[data-dashboard-select-schedule-date="2026-05-14"]').click();
+      await expect(page.locator(".home-banner h2")).toHaveText("December Protected Period");
+      const longTitle = await measure();
+      expectSameRow(longTitle.hero, longTitle.nextMatch);
+      expect(longTitle.overflow).toBeLessThanOrEqual(0);
+      await page.screenshot({ path: info.outputPath("long-activity.png") });
+    }
     const day = calendar.getByRole("button", { name: "Sunday, 10 May 2026", exact: true });
     const inlineDay = calendar.locator(".dashboard-schedule-day-panel");
     await expect(day).toHaveAttribute("aria-pressed", "false");

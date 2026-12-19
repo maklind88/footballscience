@@ -70,7 +70,7 @@ test("Week honours the Planner order ahead of time, title and activity priority"
     { ...training, title: "Training", note: "Pitch 2", plannerOrder: 1 },
   ], { getMatchDay: () => "Match Day +2" });
   const row = html.split('data-schedule-week-date="2027-01-16"')[1].split("</button>")[0];
-  assert.match(row.replace(/<[^>]+>/g, "").replace(/\s+/g, " "), /Training 09:00 Lift 08:00 Home game 16:00 Note/);
+  assert.match(row.replace(/<[^>]+>/g, "").replace(/\s+/g, " "), /Training Lift Home game Note/);
   assert.match(row, /MD\+2/);
   assert.doesNotMatch(detailOf(html), /Training|Lift|Home game|09:00|Pitch 2|MD\+2/);
   assert.doesNotMatch(html, /\+2 more/);
@@ -78,14 +78,14 @@ test("Week honours the Planner order ahead of time, title and activity priority"
 
 test("Week keeps distinct sessions with the same title and different times", () => {
   const html = render([{ ...training, time: "15:00" }, training]);
-  assert.match(html, /Activation.*09:00.*Activation.*15:00/s);
+  assert.doesNotMatch(html, /09:00|15:00/);
   assert.equal(html.match(/Activation/g).length, 2);
 });
 
 test("A match with morning practice follows time order without adding session details", () => {
   const html = render([training, match], { getSessionSnapshot: session });
-  assert.match(html, /Activation.*09:00.*Home game.*16:00/s);
-  assert.doesNotMatch(html, /15 min|Rondo|data-schedule-open-session-date/);
+  assert.match(html, /Activation.*Home game/s);
+  assert.doesNotMatch(html, /09:00|16:00|15 min|Rondo|data-schedule-open-session-date/);
 });
 
 test("Existing blocks never populate the team agenda on an unscheduled day", () => {

@@ -83,7 +83,8 @@ for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
     const order = ["Training", "Lift"];
     await expectInlinePair(page, "2027-01-12", order);
     const matchDay = weekDay(page, "2027-01-16");
-    await expect(matchDay.locator(".schedule-week-entry")).toHaveText(["Team bus 13:30", "Orlando 16:00"]);
+    await expect(week.locator(".schedule-week-days")).not.toContainText(/\d{1,2}:\d{2}/);
+    await expect(matchDay.locator(".schedule-week-entry")).toHaveText(["Team bus", "Orlando"]);
     await expect(matchDay.locator(".schedule-week-summary > small")).toHaveText("Note");
     const detail = week.locator("#scheduleWeekDetail");
     await expect(detail.locator("time")).toHaveAttribute("datetime", training);

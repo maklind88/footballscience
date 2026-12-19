@@ -94,6 +94,7 @@ export function createHomeDayController({
     const session = access.session && access.schedule ? selectors.getSessionForDate?.(date) : null;
     day = selectHomeDay({
       state: access.schedule ? selectors.getScheduleState?.() : null, date,
+      clubInitials: context.homeClub?.initials,
       sessionMinutes: session && selectors.getSessionTotalMinutes?.(session),
       agenda, clock: homeClock(now, teamZone),
     });

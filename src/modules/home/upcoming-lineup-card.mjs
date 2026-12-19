@@ -235,9 +235,17 @@ function renderFixtureBanner(lineup, club, action, escapeHtml) {
       <strong>${escapeHtml(kickOff)}</strong>
       <small>Kick-off</small>
     </span>`;
-  const banner = teams.length
-    ? `${renderTeam(teams[0], club, escapeHtml)}${time}${renderTeam(teams[1], club, escapeHtml)}`
-    : `<strong>${escapeHtml(fixture)}</strong>${time}`;
+  let banner = `<strong>${escapeHtml(fixture)}</strong>${time}`;
+  if (teams.length) {
+    banner = `${renderTeam(teams[0], club, escapeHtml)}${time}${renderTeam(teams[1], club, escapeHtml)}`;
+  } else if (club.initials && club.clubName && club.clubName !== "Football Science") {
+    // A standalone title can be a tournament or an opponent. Don't invent a second club.
+    banner = `${renderTeam(club.initials, club, escapeHtml)}${time}
+      <span class="dashboard-match-title">
+        <span class="dashboard-match-mark">${homeIcon("flag")}</span>
+        <strong>${escapeHtml(fixture)}</strong>
+      </span>`;
+  }
   return action
     ? `<button type="button" class="dashboard-match-banner" ${action}>${banner}</button>`
     : `<div class="dashboard-match-banner">${banner}</div>`;

@@ -42,7 +42,7 @@ function symbol({ title, type }) {
   return { training: "pitch", match: "flag", meeting: "meeting", recovery: "cycle", travel: "in" }[type] || "cal";
 }
 
-function scheduleRows(state, date, agenda) {
+function scheduleRows(state, date, agenda, clubInitials) {
   const visible = state?.visibleEventTypes;
   const rows = selectScheduleEventsForDate(state, date)
     .filter(({ type }) => !Array.isArray(visible) || visible.includes(type))
@@ -56,7 +56,17 @@ function scheduleRows(state, date, agenda) {
     });
   // A day label in Schedule may also have an exact slot in the team's calendar.
   const key = (title) => title.trim().toLowerCase().replace(/\s+/g, " ");
-  for (const entry of agenda?.entries || []) {
+  const entries = agenda?.entries || [];
+  // A single untimed "Training" day label can refer to the club's named time slot.
+  // Keep separate times, named groups and double sessions intact.
+  const training = rows.filter((row) => row.type === "training");
+  const slots = entries.filter((entry) => agendaType(entry.title) === "training");
+  if (clubInitials && training.length === 1 && slots.length === 1
+    && training[0].start === null && minute(slots[0].start) !== null
+    && key(training[0].title) === "training" && key(slots[0].title) === key(clubInitials + " Training")) {
+    training[0].title = slots[0].title;
+  }
+  for (const entry of entries) {
     const start = minute(entry.start);
     const match = rows.find((item) => item.source === "Schedule" && key(item.title) === key(entry.title)
       && item.start === start);
@@ -69,9 +79,9 @@ function scheduleRows(state, date, agenda) {
   return rows;
 }
 
-export function selectHomeDay({ state, date, agenda, sessionMinutes, clock }) {
+export function selectHomeDay({ state, date, agenda, sessionMinutes, clock, clubInitials }) {
   if (agenda?.date !== date) agenda = null;
-  const items = scheduleRows(state, date, agenda);
+  const items = scheduleRows(state, date, agenda, clubInitials);
   const sessions = items.filter((row) => row.type === "training");
   const session = sessions[0];
   if (sessions.length === 1 && session.source === "Schedule" && session.start !== null

@@ -363,6 +363,30 @@ test("a coach can create a season without being offered the rename action", asyn
   expect(renames).toEqual([]);
 });
 
+test("Home aligns single-title fixtures and combines an untimed training label with the club slot", async ({ page, baseURL }, info) => {
+  const events = [
+    { id: "training", date: "2026-12-04", type: "training", title: "Training" },
+    { id: "game", date: "2026-12-12", type: "match", title: "Orlando" },
+  ];
+  const schedule = JSON.stringify({ ...JSON.parse(defaultSchedule), events });
+  await openHome(page, baseURL, { schedule, agenda: [
+    { title: "NCC Training", start: "11:00", end: "12:30", audience: "TEAM" },
+  ] });
+  await expect(page.locator(".home-timeline .home-row")).toHaveText([/NCC Training.*11:00.*90 min/s]);
+  const banner = page.locator(".dashboard-match-banner");
+  await expect(banner.locator("strong")).toHaveText(["NCC", "TBD", "Orlando"]);
+  for (const width of [1418, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const offset = await banner.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const clock = node.querySelector(".dashboard-match-time").getBoundingClientRect();
+      return Math.abs(clock.left + clock.width / 2 - box.left - box.width / 2);
+    });
+    expect(offset).toBeLessThan(1);
+    await banner.screenshot({ path: info.outputPath("home-single-" + width + ".png") });
+  }
+});
+
 test("Home combines the team agenda with Schedule and opens the selected training date", async ({ page, baseURL }, info) => {
   const schedule = JSON.parse(defaultSchedule);
   schedule.events = [

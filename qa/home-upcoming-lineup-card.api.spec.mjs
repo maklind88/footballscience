@@ -221,7 +221,14 @@ test("Home keeps away fixtures in order and preserves imported time zones unless
   const unnamed = render({ ...match, title: "Winter Cup" });
   expect(unnamed).toContain("<strong>Winter Cup</strong>");
   expect(unnamed).toContain("<strong>TBD</strong>");
-  expect(unnamed).not.toContain("dashboard-match-team");
+  expect(unnamed.match(/class="dashboard-match-team"/g)).toHaveLength(1);
+  expect(unnamed).toContain('class="dashboard-match-title"');
+  expect(unnamed).toContain('<img src="/club.svg"');
+  expect(unnamed).not.toContain("<span>WC</span>");
+  const single = render({ ...match, title: "Orlando" });
+  expect(single.indexOf("<strong>NCC</strong>")).toBeGreaterThan(0);
+  expect(single.indexOf("<strong>NCC</strong>")).toBeLessThan(single.indexOf("<strong>TBD</strong>"));
+  expect(single.indexOf("<strong>TBD</strong>")).toBeLessThan(single.indexOf("<strong>Orlando</strong>"));
 });
 
 test("Home escapes untrusted fixture text in the banner, fixture list and accessible labels", () => {

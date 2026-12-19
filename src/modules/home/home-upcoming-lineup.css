@@ -101,11 +101,12 @@ body.is-dark-mode .dashboard-upcoming-lineup-card {
   filter: brightness(1.1);
 }
 
-.dashboard-match-banner:has(> strong) {
-  grid-template-columns: 1fr;
+.dashboard-upcoming-lineup-card .dashboard-match-banner:has(> strong) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   justify-items: center;
 }
 
+.dashboard-match-title,
 .dashboard-match-team,
 .dashboard-match-time {
   display: flex;
@@ -115,6 +116,7 @@ body.is-dark-mode .dashboard-upcoming-lineup-card {
   min-width: 0;
 }
 
+.dashboard-match-title strong,
 .dashboard-match-team strong {
   font-size: .94rem;
   font-weight: 650;
@@ -140,6 +142,12 @@ body.is-dark-mode .dashboard-upcoming-lineup-card {
 
 .dashboard-match-team:last-child .dashboard-match-mark span {
   background: #8356a2;
+}
+
+.dashboard-match-title .dashboard-match-mark svg {
+  width: 2rem;
+  height: 2rem;
+  color: #bed6fa;
 }
 
 .dashboard-match-mark img:not([hidden]) + span {
@@ -360,6 +368,7 @@ body.is-dark-mode .dashboard-upcoming-lineup-card {
   }
 
   .dashboard-match-selection-copy,
+  .dashboard-match-title strong,
   .dashboard-match-team strong {
     font-size: .82rem;
   }

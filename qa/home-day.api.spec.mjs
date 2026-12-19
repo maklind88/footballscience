@@ -78,6 +78,23 @@ test("One agenda slot enriches a matching Schedule event without losing its note
   }
 });
 
+test("A single untimed training label inherits its own club's agenda slot only when unambiguous", () => {
+  const event = { ...training, time: "", note: "Pitch 2" };
+  const entry = { ...slot, title: "NCC Training" };
+  const rows = (events, entries, clubInitials = "NCC") => selectHomeDay({
+    date, state: { events }, clubInitials, agenda: { date, entries }, clock: { date, time: "11:15" },
+  }).rows;
+  expect(rows([event], [entry])).toMatchObject([
+    { title: "NCC Training", note: "Pitch 2", range: "10:00–11:15", ended: true },
+  ]);
+  expect(rows([event], [entry], "ABC")).toHaveLength(2);
+  expect(rows([event], [{ ...entry, title: "NCC Training U21" }])).toHaveLength(2);
+  expect(rows([{ ...event, time: "08:00" }], [entry])).toHaveLength(2);
+  expect(rows([event], [entry, { ...entry, start: "13:00", end: "14:15" }])).toHaveLength(3);
+  expect(rows([event, { ...event, title: "Strength" }], [entry])).toHaveLength(3);
+  expect(rows([event], [{ ...entry, start: null, end: null }])).toHaveLength(2);
+});
+
 test("The timeline replaces the time at the end minute, preserving the original interval in details", () => {
   const entries = [slot, { ...slot, title: "Lunch", start: "12:00", end: "12:45" }];
   const before = select({ entries, clock: { date, time: "11:14" } });

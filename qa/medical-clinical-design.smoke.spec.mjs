@@ -1256,7 +1256,16 @@ for (const width of [1470, 820, 390, 320]) {
         await expect(identity.getByText("Design Player 1", { exact: true })).toBeVisible();
         const injury = identity.locator(":scope > span").filter({ hasText: "Knee injury" });
         await expect(injury).toBeVisible();
-        await expect(injury).toHaveCSS("grid-column", "1 / -1");
+        // The mobile grid has one column. Verify the actual full-width second
+        // row, including when the browser places that column automatically.
+        const name = await identity.getByText("Design Player 1", { exact: true }).boundingBox();
+        const detail = await injury.boundingBox();
+        const available = await identity.evaluate(button => {
+          const style = getComputedStyle(button);
+          return button.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        });
+        expect(detail.y).toBeGreaterThanOrEqual(name.y + name.height);
+        expect(Math.abs(detail.width - available)).toBeLessThanOrEqual(1);
       }
       await page.screenshot({ path: testInfo.outputPath(`${tab}.png`), animations: "disabled" });
       await setMedicalTheme(page, true);

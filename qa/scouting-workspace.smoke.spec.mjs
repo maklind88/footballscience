@@ -1431,6 +1431,22 @@ test("Scouting mobile database, Lists creation, and profile remain unobstructed"
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+test("Escape returns to the original player after the full Scouting profile replaces its preview", async ({ page }) => {
+  await seedScoutingAccess(page, { activeTab: "database" });
+  const boot = await bootApp(page);
+  await openWorkspace(page, "scouting");
+  const player = await loadScoutingDatabase(page);
+  await player.press("Enter");
+  const profile = page.locator("[data-scouting-profile-modal]");
+  await expect(profile).toBeVisible();
+  await expect(profile).not.toHaveAttribute("aria-busy", "true");
+  await expect(profile).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(profile).toBeHidden();
+  await expect(player).toBeFocused();
+  expect(boot.pageErrors).toEqual([]);
+});
+
 for (const width of [390, 1440]) {
   test(`Scouting profile keyboard focus survives deferred rendering at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });

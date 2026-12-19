@@ -8745,38 +8745,34 @@ function renderScoutingProfileModalIntoDom(recordId, options = {}) {
   if (!workspace) {
     return false;
   }
-  const focusSnapshot = getScoutingFocusSnapshot();
-  const scrollSnapshot = options.resetScroll ? null : getScoutingScrollSnapshot();
-  const disclosureSnapshot = getScoutingDisclosureSnapshot();
+  const existingBackdrop = workspace.querySelector(".scouting-profile-backdrop");
   state.selectedRecordId = normalizedId;
   const modalMarkup = renderScoutingProfileModal(options);
   if (!modalMarkup) {
-    const existingBackdrop = workspace.querySelector(".scouting-profile-backdrop");
-    if (existingBackdrop) {
-      existingBackdrop.remove();
-    }
+    existingBackdrop?.remove();
     return false;
   }
-  const existingBackdrop = workspace.querySelector(".scouting-profile-backdrop");
+  const parser = document.createElement("template");
+  parser.innerHTML = modalMarkup;
+  const nextBackdrop = parser.content.firstElementChild;
+  if (!nextBackdrop) return false;
+  // Opening a profile leaves the results grid intact. Only a replacement
+  // needs to restore the existing dialog's controls and scroll position.
   if (existingBackdrop) {
-    const parser = document.createElement("template");
-    parser.innerHTML = modalMarkup;
-    const nextBackdrop = parser.content.firstElementChild;
-    if (!nextBackdrop) {
-      return false;
-    }
+    const dialogFocused = document.activeElement === existingBackdrop.querySelector("[data-scouting-profile-modal]");
+    const focusSnapshot = getScoutingFocusSnapshot();
+    const scrollSnapshot = options.resetScroll ? null : getScoutingScrollSnapshot();
+    const disclosureSnapshot = getScoutingDisclosureSnapshot();
     existingBackdrop.replaceWith(nextBackdrop);
+    restoreScoutingDisclosureSnapshot(disclosureSnapshot);
+    if (dialogFocused) focusScoutingProfileModal();
+    else restoreScoutingFocus(focusSnapshot);
+    if (options.resetScroll) resetScoutingProfileModalScroll();
+    else restoreScoutingScrollSnapshot(scrollSnapshot);
   } else {
-    workspace.insertAdjacentHTML("beforeend", modalMarkup);
+    workspace.append(nextBackdrop);
   }
-  bindScoutingRecordMiniRadarShells();
-  restoreScoutingDisclosureSnapshot(disclosureSnapshot);
-  restoreScoutingFocus(focusSnapshot);
-  if (options.resetScroll) {
-    resetScoutingProfileModalScroll();
-  } else {
-    restoreScoutingScrollSnapshot(scrollSnapshot);
-  }
+  scoutingMiniRadarService.bindShells(nextBackdrop);
   queueScoutingVersionedProfile(normalizedId);
   return true;
 }

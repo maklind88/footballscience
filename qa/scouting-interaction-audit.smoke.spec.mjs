@@ -95,16 +95,15 @@ async function openScouting(page, results) {
     1200,
     () => clickScoutingWorkspace(page),
     async () => {
-      await expect(page.locator('[data-workspace-view="scouting"].is-active')).toBeVisible({ timeout: 10_000 });
+      const workspace = page.locator('[data-workspace-view="scouting"].is-active');
+      await expect(workspace.locator('.scouting-tab[data-scouting-tab="database"]')).toBeVisible({ timeout: 10_000 });
     }
   );
 }
 
 async function clickScoutingTab(page, results, tabId, budgetMs = 1000, options = {}) {
   const tab = page.locator(`.scouting-tab[data-scouting-tab="${tabId}"]`).first();
-  if ((await tab.count()) === 0) {
-    return;
-  }
+  await expect(tab).toBeVisible();
   const label = options.label || `${options.phase ? `${options.phase}:` : ""}tab:${tabId}`;
   await measure(
     page,
@@ -116,6 +115,7 @@ async function clickScoutingTab(page, results, tabId, budgetMs = 1000, options =
     },
     async () => {
       await expect(tab).toHaveClass(/is-active/, { timeout: 8000 });
+      await expect(tab).toHaveAttribute("aria-selected", "true");
     }
   );
 }
@@ -179,7 +179,7 @@ test("Scouting interaction audit covers broad module clicks", async ({ page }) =
   await bootApp(page, browserErrors);
   await openScouting(page, results);
 
-  for (const tabId of ["shadow-xi", "my-team", "database", "lists", "comparison", "reports", "opposition"]) {
+  for (const tabId of ["shadow-xi", "my-team", "database", "lists", "comparison", "reports"]) {
     await clickScoutingTab(page, results, tabId, 1000, { phase: "first" });
   }
 
@@ -205,7 +205,15 @@ test("Scouting interaction audit covers broad module clicks", async ({ page }) =
     () => expect(page.locator("[data-scouting-intelligence-brief]")).toBeVisible()
   );
 
-  const firstRecord = page.locator('[data-workspace-view="scouting"].is-active [data-scouting-record-grid] [data-open-scouting-record]:visible').first();
+  const grid = page.locator('[data-workspace-view="scouting"].is-active [data-scouting-record-grid]');
+  const firstRecord = grid.locator(".scouting-record-name-button[data-open-scouting-record]").first();
+  const recordId = await firstRecord.getAttribute("data-open-scouting-record");
+  expect(recordId).toBeTruthy();
+  const profile = page.locator("[data-scouting-profile-modal]");
+  const favorite = profile.locator(".scouting-profile-favorite-star");
+  // Advanced filters can push the results below the fold. Time the click on a visible row.
+  await firstRecord.scrollIntoViewIfNeeded();
+  await expect(firstRecord).toBeInViewport();
   await measure(
     page,
     results,
@@ -215,14 +223,16 @@ test("Scouting interaction audit covers broad module clicks", async ({ page }) =
       await firstRecord.click();
     },
     async () => {
-      await expect(page.locator("[data-scouting-profile-modal]").first()).toBeVisible({ timeout: 10_000 });
+      await expect(profile).toBeVisible({ timeout: 10_000 });
+      await expect(favorite).toHaveAttribute("data-toggle-scouting-favorite", recordId);
     }
   );
+  await expect(profile).not.toHaveAttribute("aria-busy", "true");
+  await expect(favorite).toHaveAttribute("data-toggle-scouting-favorite", recordId);
   for (const profileTab of ["overview", "performance", "squad", "reports", "contacts", "history", "market"]) {
-    const trigger = page.locator(`[data-scouting-profile-tab="${profileTab}"]`).first();
-    if ((await trigger.count()) && (await trigger.isVisible().catch(() => false))) {
-      await measure(page, results, `profile tab:${profileTab}`, 900, async () => trigger.click());
-    }
+    const trigger = profile.locator(`[data-scouting-profile-tab="${profileTab}"]`);
+    await measure(page, results, `profile tab:${profileTab}`, 900, () => trigger.click(),
+      () => expect(trigger).toHaveAttribute("aria-selected", "true"));
   }
   await measure(
     page,
@@ -233,7 +243,9 @@ test("Scouting interaction audit covers broad module clicks", async ({ page }) =
       await page.locator(".scouting-profile-close").first().click();
     },
     async () => {
-      await expect(page.locator("[data-scouting-profile-modal]").first()).toBeHidden({ timeout: 5000 });
+      await expect(profile).toBeHidden({ timeout: 5000 });
+      await expect(firstRecord).toBeFocused();
+      await expect(firstRecord).toBeInViewport();
     }
   );
 

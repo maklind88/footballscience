@@ -465,14 +465,6 @@ export function handleChange(event) {
 }
 
 export function handleClick(event) {
-  if (runtime && event?.target?.closest?.("[data-idp-toggle-positions]")) {
-    const profile = getConversation(runtime, canEdit);
-    if (profile?.status !== "ready") return;
-    profile.showAllPositions = !profile.showAllPositions;
-    paint(runtime);
-    getRoot(runtime.context)?.querySelector("[data-idp-toggle-positions]")?.focus({ preventScroll: true });
-    return;
-  }
   if (runtime && event?.target?.closest?.("[data-idp-retry-conversation]")) {
     void syncConversation(runtime, canEdit, { retry: true });
     return;

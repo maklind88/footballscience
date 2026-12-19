@@ -67,25 +67,22 @@ function renderPitch(primary, others, ratings, positions) {
   </div>`;
 }
 
-export function renderBioPitch(profile, squad, strongFoot = "", ratings = null, expanded = false) {
+export function renderBioPitch(profile, squad, strongFoot = "", ratings = null) {
   const position = normalizeRole(profile.position);
   const primary = normalizeRole(profile.role) || (isPitchRole(position) ? position : "");
   const others = [...new Set((squad?.secondaryRoles || []).map(normalizeRole))]
     .filter((role) => role && role !== primary);
   const playerPositions = pitchPositions.filter(({ role }) =>
     role === primary || others.includes(role) || ratings?.[role]);
-  const canExpand = ratings && playerPositions.length < pitchPositions.length;
   const fact = (label, value) => `<div><dt>${label}</dt><dd>${escapeHtml(value || "—")}</dd></div>`;
   return `<article class="idp-bio-facts" aria-label="Player details">
     <div class="idp-bio-pitch-layout">
-      ${renderPitch(primary, others, ratings, canExpand && expanded ? pitchPositions : playerPositions)}
+      ${renderPitch(primary, others, ratings, playerPositions)}
       <div>
         <dl class="idp-bio-role-key">
           ${fact("Primary", primary)}
           ${others.length ? fact("Also plays", others.join(", ")) : ""}
         </dl>
-        ${canExpand ? `<button type="button" class="idp-position-toggle" data-idp-toggle-positions
-          aria-controls="idp-profile-positions" aria-expanded="${expanded}">${expanded ? "Hide other positions" : "Show all positions"}</button>` : ""}
         ${ratings ? renderPositionSummary(ratings) : ""}
         <dl class="idp-bio-attributes">
           ${fact("Age", squad?.age)}

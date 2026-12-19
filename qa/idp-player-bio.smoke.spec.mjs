@@ -128,7 +128,7 @@ for (const width of [1180, 390]) {
   });
 }
 
-test("a single-position player shows only ST until staff reveal the other positions", async ({ page }, info) => {
+test("a single-position player shows only ST and staff can rate it directly", async ({ page }, info) => {
   await page.setViewportSize({ width: 1180, height: 763 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const { writes } = await mount(page, { squadPlayer: { ...player, position: "Forward", primaryRole: "ST", secondaryRoles: [] } });
@@ -141,9 +141,11 @@ test("a single-position player shows only ST until staff reveal the other positi
   await expect(pins).toHaveCSS("animation-name", "none");
   expect(await pins.evaluate((pin) => pin.getAnimations().some((a) => a.transitionProperty === "transform"))).toBe(false);
   expect(await pins.boundingBox()).toEqual(beforeHover);
-  await page.getByRole("button", { name: "Show all positions" }).press("Enter");
-  await expect(pins).toHaveCount(12);
-  await page.getByRole("button", { name: "Hide other positions" }).press("Space");
+  await expect(page.getByRole("button", { name: "Show all positions" })).toHaveCount(0);
+  await pins.press("Enter");
+  await expect(ratingControls(page).dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(pins).toBeFocused();
   await expect(pins).toHaveText(["ST"]);
   expect(writes).toEqual([]);
 });
@@ -180,9 +182,9 @@ const ratingWrite = (rowVersion, role, rating) => ({
 });
 
 for (const width of [1180, 390]) {
-  test(`Coaches can rate both assigned and other positions at ${width}px`, async ({ page }, info) => {
+  test(`Coaches can rate assigned and previously rated positions at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 763 });
-    const { writes } = await mount(page);
+    const { writes } = await mount(page, { initialProfile: { ...response("", 1), positionRatings: { "10": 2 } } });
     const { dialog, pin, choice, save } = ratingControls(page);
     await pin("LB").press("Enter");
     await expect(dialog.getByRole("heading")).toHaveText("Left back (LB)");
@@ -196,8 +198,8 @@ for (const width of [1180, 390]) {
     await save.press("Enter");
     await expect(pin("LB")).toHaveAttribute("data-rating", "5");
     await expect(pin("LB")).toBeFocused();
-    await expect(pin("10")).toBeHidden();
-    await page.getByRole("button", { name: "Show all positions" }).click();
+    await expect(page.getByRole("button", { name: "Show all positions" })).toHaveCount(0);
+    await expect(pin("10")).toHaveAttribute("data-rating", "2");
     await pin("10").click();
     await expect(dialog.getByRole("heading")).toHaveText("Attacking midfielder (10)");
     await choice("Competent").check();
@@ -210,10 +212,20 @@ for (const width of [1180, 390]) {
     await expect(pin("10")).not.toHaveCSS("background-color", await pin("LB").evaluate((el) => getComputedStyle(el).backgroundColor));
     await expect(page.locator(".idp-bio-role-key dd")).toHaveText(["LB", "CB, RB"]);
     await expect(page.locator(".idp-pitch-ratings dd")).toHaveText(["LB", "10"]);
-    expect(writes).toEqual([ratingWrite(0, "LB", 5), ratingWrite(1, "10", 3)]);
+    expect(writes).toEqual([ratingWrite(1, "LB", 5), ratingWrite(2, "10", 3)]);
     await page.screenshot({ path: info.outputPath(`profile-ratings-${width}.png`), fullPage: true });
   });
 }
+
+test("Removing a previously rated extra position returns focus to a remaining marker", async ({ page }) => {
+  await mount(page, { initialProfile: { ...response("", 1), positionRatings: { "10": 3 } } });
+  const { pin, choice, save } = ratingControls(page);
+  await pin("10").press("Enter");
+  await choice("Remove rating").check();
+  await save.press("Enter");
+  await expect(visiblePins(page)).toHaveText(["LB", "CB", "RB"]);
+  await expect(pin("LB")).toBeFocused();
+});
 
 test("Position edits, cancellation and removal stay scoped to one player and one role", async ({ page }) => {
   const initialProfile = { ...response("Private note", 2), positionRatings: { LB: 5, CB: 3 },

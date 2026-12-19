@@ -80,12 +80,12 @@ export function restoreIdpActionTrigger(root, trigger) {
     && element.closest("details")?.className === menu
     && element.dataset.idpActionDefault === trigger.dataset.idpActionDefault);
   const closedMenu = next?.closest("details:not([open])");
-  const activeTab = !next && attribute === "data-idp-edit-goal"
+  const removedPosition = !next && trigger.dataset.idpAction === "position-rating";
+  const remainingPin = removedPosition ? root.querySelector('[data-idp-action="position-rating"]') : null;
+  const activeTab = !next && (attribute === "data-idp-edit-goal" || removedPosition)
     ? root.querySelector('.idp-profile-menu [data-idp-profile-view][aria-pressed="true"]')
     : null;
-  const positionToggle = !next && trigger.dataset.idpAction === "position-rating"
-    ? root.querySelector("[data-idp-toggle-positions]") : null;
-  (closedMenu?.querySelector("summary") || next || activeTab || positionToggle)?.focus({ preventScroll: true });
+  (closedMenu?.querySelector("summary") || next || remainingPin || activeTab)?.focus({ preventScroll: true });
 }
 
 export async function archiveIdpFocusFromEditor(trigger, runtime, confirm) {

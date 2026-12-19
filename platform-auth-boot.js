@@ -334,6 +334,7 @@
           .toLowerCase() || "user",
       role: DEFAULT_ROLES.includes(role) ? role : "coach",
       playerOnly: appMeta.role === "player-portal" || user.playerOnly === true,
+      ...(user.fsPlayerLibrary === "ncc-first" && { fsPlayerLibrary: "ncc-first" }),
       staffIdentityUnknown: role === "guest" && appMeta.role !== "player-portal" &&
         user.playerOnly !== true && (user.staffIdentityUnknown === true || user.playerOnly !== false),
       title: String(meta.title || user.title || "Coach").trim(),

@@ -25,6 +25,22 @@ test("Admin workspace renderer owns non-admin shell", () => {
   expect(markup).toContain("admin-shell");
 });
 
+test("only a platform administrator can opt another NCC staff member into the shared FS Player library", () => {
+  const currentUser = { id: "a", role: "admin" };
+  const member = { id: "b", role: "analyst", teamId: "team-north-carolina-courage", clubId: "club-north-carolina-courage" };
+  const render = (user = {}, context = {}) => renderer.renderWorkspace({
+    currentUser, selectedUser: { ...member, ...user }, adminUserEditorOpen: true, canManageSelectedUser: true,
+    ...context,
+  });
+  expect(render()).toContain('name="fsPlayerLibrary"');
+  expect(render()).not.toContain('value="ncc-first" selected');
+  expect(render({ fsPlayerLibrary: "ncc-first" })).toContain('value="ncc-first" selected');
+  for (const html of [render({ teamId: "other" }), render({ role: "guest" }), render({ playerOnly:true }),
+    render({}, { selectedUserIsSelf:true }), render({}, { currentUser:{ role:"team-admin" } })]) {
+    expect(html).not.toContain('name="fsPlayerLibrary"');
+  }
+});
+
 test("Admin workspace renderer owns admin layout, modals, and platform admin panels", () => {
   const currentUser = { id: "admin-1", firstName: "Mak", lastName: "Lind", role: "admin" };
   const selectedUser = { id: "coach-1", firstName: "Scout", lastName: "One", email: "scout@example.com", username: "scout", role: "scout", status: "active" };

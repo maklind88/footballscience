@@ -153,6 +153,10 @@ body.is-dark-mode .admin-edit-user-modal {
   grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.6fr);
 }
 
+.admin-edit-access-fields:has([name="fsPlayerLibrary"]) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
 .admin-edit-user-modal .admin-edit-fields label {
   color: var(--fs-text-muted);
   font-weight: 600;

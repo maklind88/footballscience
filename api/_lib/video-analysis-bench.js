@@ -128,4 +128,4 @@ async function matchBench(body, actor, write = false) {
   return write ? send(scope, source, body) : inbox(scope, source);
 }
 
-module.exports = { matchBench };
+module.exports = { matchBench, verifiedStaff };

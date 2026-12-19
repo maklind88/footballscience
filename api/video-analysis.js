@@ -5,6 +5,7 @@ const {
 } = require("./_lib/supabase-admin.js");
 const { guardApiRequest } = require("./_lib/platform-security.js");
 const { handleVideoAnalysisRequest } = require("./_lib/video-analysis-database.js");
+const { videoActor } = require("./_lib/video-analysis-staff-library.js");
 
 module.exports = async (req, res) => {
   sendCorsHeaders(res);
@@ -30,7 +31,9 @@ module.exports = async (req, res) => {
   }
 
   try {
-    return await handleVideoAnalysisRequest(req, res, actor);
+    const staff = videoActor(actor);
+    if (!staff) return sendJson(res, 403, { ok: false, reason: "Check your FS Player team assignment." });
+    return await handleVideoAnalysisRequest(req, res, staff);
   } catch (error) {
     if (error?.code === "BODY_TOO_LARGE" || error?.status === 413) {
       return sendJson(res, 413, { ok: false, reason: error.message || "Request body is too large." });

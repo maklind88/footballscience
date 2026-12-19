@@ -295,6 +295,80 @@ test("admin cannot accidentally remove their own admin role or pause their own a
   }
 });
 
+test("FS Player library assignment is admin-only, team verified, reversible and independent of user-editable metadata", async () => {
+  const { videoActor } = require("../api/_lib/video-analysis-staff-library.js");
+  const env = snapshotEnv(supabaseEnvKeys);
+  const fetchSnapshot = globalThis.fetch;
+  Object.assign(process.env, {
+    SUPABASE_URL:"https://library.example.test", SUPABASE_ANON_KEY:"anon-test", SUPABASE_SERVICE_ROLE_KEY:"service-test",
+  });
+  const uuid = () => crypto.randomUUID();
+  const manager = { ...createAuthUser(), id:uuid() };
+  const clubId = "club-north-carolina-courage", teamId = "team-north-carolina-courage";
+  const staff = { ...createAuthUser({ clubId, teamId, fsPlayerLibrary:"ncc-first" }), id:uuid(),
+    app_metadata:{ role:"analyst", status:"active" } };
+  const team = { id:uuid(), club_id:uuid(), organization_id:uuid(), legacy_team_id:teamId, status:"active" };
+  const org = { id:team.organization_id, status:"active", metadata:{ legacyOrganization:"football-science-live" } };
+  const membership = { id:uuid(), organization_id:org.id, status:"active", scope:"organization", role:"admin", accepted_at:"2026-01-01" };
+  const rows = {
+    platform_memberships:[membership], platform_user_profiles:[{ status:"active", primary_team_id:team.id, primary_club_id:team.club_id }],
+    platform_organizations:[org], platform_teams:[team], platform_module_migration_checkpoints:[],
+    platform_clubs:[{ id:team.club_id, organization_id:org.id, status:"active" }],
+  };
+  const writes = [];
+  let caller = manager;
+  globalThis.fetch = async (url, options = {}) => {
+    const { pathname } = new URL(url);
+    const table = pathname.split("/").pop();
+    if (pathname === "/auth/v1/user") return Response.json(caller);
+    if (pathname.startsWith("/auth/v1/admin/users/")) {
+      if (options.method === "PUT") {
+        expect(table).toBe(staff.id);
+        writes.push(JSON.parse(options.body));
+        Object.assign(staff, writes.at(-1));
+      }
+      return Response.json(table === staff.id ? staff : manager);
+    }
+    if (rows[table]) return Response.json(rows[table]);
+    if (table === "performance_player_accounts" || table.includes("audit")) return Response.json([]);
+    throw new Error("Unexpected fixture route " + pathname);
+  };
+  const save = (values = { fsPlayerLibrary:"ncc-first" }) => callHandler(adminUsersHandler, {
+    method:"PUT", url:"/api/admin-users?id=" + staff.id,
+    headers:{ authorization:"Bearer test-" + uuid() }, body:JSON.stringify(values),
+  });
+  const actor = () => ({ ...normalizePlatformUser(staff), appMetadataRole:staff.app_metadata.role });
+  try {
+    expect(videoActor(actor()).teamId).toBe(teamId);
+    caller = staff;
+    expect((await save()).status).toBe(403);
+    caller = manager;
+    for (const invalid of [{ fsPlayerLibrary:"unrelated" }, { fsPlayerLibrary:"ncc-first", role:"guest" },
+      { fsPlayerLibrary:"ncc-first", teamId:"other" }]) expect((await save(invalid)).status).toBe(403);
+    membership.accepted_at = null;
+    expect((await save()).status).toBe(403);
+    membership.accepted_at = "2026-01-01";
+    org.metadata.legacyOrganization = "another";
+    expect((await save()).status).toBe(403);
+    org.metadata.legacyOrganization = "football-science-live";
+    expect(writes).toHaveLength(0);
+    expect((await save()).status).toBe(200);
+    expect(actor().teamId).toBe(teamId);
+    expect(videoActor(actor())).toMatchObject({ id:staff.id, teamId:"team-ncc-first", clubId:"club-ncc" });
+    expect(videoActor({ ...actor(), playerOnly:true })).toBeNull();
+    expect(videoActor({ ...actor(), teamId:"foreign" })).toBeNull();
+    expect(videoActor({ ...actor(), status:"paused" })).toBeNull();
+    expect((await save({ fsPlayerLibrary:"default" })).status).toBe(200);
+    expect(videoActor(actor()).teamId).toBe(teamId);
+    await save();
+    expect((await save({ teamId:"another" })).status).toBe(200);
+    expect(actor().fsPlayerLibrary).toBeUndefined();
+  } finally {
+    globalThis.fetch = fetchSnapshot;
+    restoreEnv(env);
+  }
+});
+
 test("the staff directory classifies native and legacy player identities and rechecks the type before staff login actions", async () => {
   const envSnapshot = snapshotEnv(supabaseEnvKeys);
   const fetchSnapshot = globalThis.fetch;

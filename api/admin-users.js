@@ -15,6 +15,7 @@ const {
 } = require("./_lib/supabase-admin.js");
 const { appendAuditLog } = require("./_lib/audit-log.js");
 const { guardApiRequest } = require("./_lib/platform-security.js");
+const { staffLibraryChange } = require("./_lib/video-analysis-staff-library.js");
 
 function getTargetId(query, body) {
   return body?.id || query.get("id") || query.get("userId") || "";
@@ -157,6 +158,7 @@ function userAuditSnapshot(user = {}) {
     teamId: user.teamId || "",
     teamName: user.teamName || "",
     team: user.team || "",
+    fsPlayerLibrary: user.fsPlayerLibrary || "default",
     status: user.status || "",
   };
 }
@@ -166,7 +168,7 @@ function userAuditName(user = {}) {
 }
 
 function getChangedUserFields(before = {}, after = {}) {
-  const fields = ["firstName", "lastName", "email", "username", "role", "status", "title", "department", "clubId", "clubName", "teamId", "teamName", "team"];
+  const fields = ["firstName", "lastName", "email", "username", "role", "status", "title", "department", "clubId", "clubName", "teamId", "teamName", "team", "fsPlayerLibrary"];
   return fields
     .filter((field) => String(before?.[field] || "") !== String(after?.[field] || ""))
     .map((field) => ({
@@ -349,7 +351,9 @@ module.exports = async (req, res) => {
       nextPayload.status = target.status;
     }
 
-    const result = await updateAuthUser(targetId, nextPayload);
+    const library = await staffLibraryChange(actor, target, nextPayload);
+    if (!library.ok) return sendJson(res, library.status, { ok: false, reason: library.reason });
+    const result = await updateAuthUser(targetId, nextPayload, library.assignment);
     if (!result.ok) {
       return sendJson(res, 400, { ok: false, reason: result.reason || "User could not be updated." });
     }

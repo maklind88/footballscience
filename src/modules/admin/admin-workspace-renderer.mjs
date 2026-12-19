@@ -52,6 +52,9 @@ export function createAdminWorkspaceRenderer(options = {}) {
     const userId = escapeHtml(selectedUser.id);
     const userName = escapeHtml(formatUserName(selectedUser));
     const accessDisabled = selectedUserIsSelf || !canManageSelectedUser ? "disabled" : "";
+    const canLinkLibrary = !accessDisabled && currentUser?.role === "admin" && !selectedUser.playerOnly
+      && ["coach", "analyst"].includes(selectedUser.role) && selectedUser.clubId === "club-north-carolina-courage"
+      && selectedUser.teamId === "team-north-carolina-courage";
     return `
       <div class="admin-user-editor-overlay admin-edit-user-overlay" data-admin-user-editor-overlay>
         <article class="admin-card admin-user-editor-modal admin-edit-user-modal" role="dialog" aria-modal="true" aria-label="Edit ${userName}">
@@ -84,6 +87,10 @@ export function createAdminWorkspaceRenderer(options = {}) {
                   <label><span>Role</span><select name="role" ${accessDisabled}>${roleOptions}</select></label>
                   <label><span>Status</span><select name="status" ${accessDisabled}>${statusOptions}</select></label>
                   <label><span>Team scope</span><select name="teamId" ${accessDisabled}>${renderAdminTeamOptions(currentUser, structure, context.selectedUserTeamId)}</select></label>
+                  ${canLinkLibrary ? `<label><span>FS Player</span><select name="fsPlayerLibrary">
+                    <option value="default">Default library</option>
+                    <option value="ncc-first" ${selectedUser.fsPlayerLibrary === "ncc-first" ? "selected" : ""}>First team · shared timeline</option>
+                  </select></label>` : ""}
                 </div>
                 ${selectedUserIsSelf ? '<p class="admin-edit-note">Your own role, status and team scope are protected.</p>' : ""}
               </section>

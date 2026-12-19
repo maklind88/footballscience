@@ -245,6 +245,7 @@ function normalizePlatformUser(user) {
     teamName: normalizeProfileValue(metadata?.teamName || metadata?.team_name || metadata?.team || "North Carolina Courage", MAX_METADATA_FIELD_LENGTH),
     team: normalizeProfileValue(metadata?.team || metadata?.teamName || metadata?.team_name || "North Carolina Courage", MAX_METADATA_FIELD_LENGTH),
     status: normalizeStatus(appMetadata?.status),
+    ...(appMetadata.fs_player_library === "ncc-first" && { fsPlayerLibrary: "ncc-first" }),
     profileImageUrl: normalizeProfileImageValue(
       metadata?.profileImageUrl || metadata?.profile_image_url || metadata?.avatarUrl || metadata?.avatar_url,
       { allowDataUrl: true }
@@ -805,7 +806,7 @@ async function createAuthUser(values = {}) {
   };
 }
 
-async function updateAuthUser(id, values = {}) {
+async function updateAuthUser(id, values = {}, libraryAssignment) {
   const rawCurrentUser = await getRawAuthUserById(id);
   const currentUser = rawCurrentUser ? normalizePlatformUser(rawCurrentUser) : null;
   const metadataSource = currentUser && typeof currentUser === "object"
@@ -840,6 +841,11 @@ async function updateAuthUser(id, values = {}) {
 
   const metadata = normalizeProfilePayload(nextValues);
   const isPlayerPortal = appMetadataSource.role === "player-portal";
+  if (libraryAssignment === "ncc-first" && (isPlayerPortal || !["coach", "analyst"].includes(appMetadataSource.role)
+    || !["coach", "analyst"].includes(metadata.role) || metadata.clubId !== "club-north-carolina-courage"
+    || metadata.teamId !== "team-north-carolina-courage")) {
+    return { ok: false, status: 403, reason: "Invalid FS Player staff assignment." };
+  }
   const payload = {
     user_metadata: metadata,
     app_metadata: {
@@ -849,6 +855,14 @@ async function updateAuthUser(id, values = {}) {
     },
   };
 
+  // Only the validated admin action can grant a library. A move to another
+  // team or a role change must not carry the previous grant along.
+  if (libraryAssignment === "ncc-first") {
+    payload.app_metadata.fs_player_library = libraryAssignment;
+  } else if (appMetadataSource.fs_player_library && (libraryAssignment === "default" ||
+    metadata.clubId !== currentUser.clubId || metadata.teamId !== currentUser.teamId || metadata.role !== currentUser.role)) {
+    payload.app_metadata.fs_player_library = null;
+  }
   const email = normalizeProfileValue(values.email).toLowerCase();
   if (isPlayerPortal && email && email !== currentUser.email) {
     return { ok: false, status: 400, reason: "This player account is tied to its verified request email." };

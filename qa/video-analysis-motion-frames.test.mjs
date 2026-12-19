@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { motionTimes } from "../src/modules/video-analysis/services/motionFrames.js";
+import { inspectLocalTrackingProvider } from "../src/modules/video-analysis/services/localTrackingService.js";
 import { MOTION_FRAMES, MOTION_FRAME_BYTES } from "../src/modules/video-analysis/services/bodyMotionContract.mjs";
 import { createLocalVideoServer } from "../desktop/local-video-app/local-video-server/server.mjs";
 import { createLocalVideoServerConfig } from "../desktop/local-video-app/local-video-server/config.mjs";
@@ -38,7 +39,7 @@ test("temporary inputs disappear on success, failure and cancellation, including
   const cacheDir = await mkdtemp(path.join(os.tmpdir(), "fs-motion-test-"));
   const config = { ...createLocalVideoServerConfig({}, { homeDir: cacheDir }), cacheDir, maxConcurrentJobs: 1 };
   const local = createLocalVideoServer({
-    config, trackingEngine: { available: () => true },
+    config, trackingEngine: { available: () => false },
     bodyMotion: {
       available: async () => true,
       async selection(input, targets, signal) {
@@ -56,6 +57,20 @@ test("temporary inputs disappear on success, failure and cancellation, including
   const origin = "https://footballscience.xyz";
   const session = await (await fetch(base+"/session", { method: "POST", headers: { origin } })).json();
   const headers = { origin, "x-football-science-session": session.sessionToken };
+  const provider = await inspectLocalTrackingProvider({
+    FOOTBALL_SCIENCE_LOCAL_VIDEO_BRIDGE_URL: base,
+    fetch: (url, init) => fetch(url, { ...init, headers: { ...init.headers, origin } }),
+  });
+  assert.equal(provider.motionFramesAvailable, true);
+  assert.equal(provider.available, false);
+  assert.equal(provider.bodyMotionAvailable, false);
+  assert.equal(provider.batchAvailable, false);
+  const original = await fetch(base+"/jobs/track-object", {
+    method: "POST", body: "original", headers: {
+      ...headers, "x-football-science-tracking-prompt": Buffer.from(JSON.stringify({ ...prompt, motionFrames: undefined })).toString("base64url"),
+    },
+  });
+  assert.equal(original.status, 501);
   async function post(id, pair = false) {
     const p = { ...prompt, id, bodyMotion: !pair };
     const suffix = pair ? "s" : "";

@@ -165,7 +165,7 @@ export async function inspectLocalTrackingProvider(win = window) {
       available,
       batchAvailable: available && (payload.capabilities || []).includes("track-objects"),
       bodyMotionAvailable: available && (payload.capabilities || []).includes(BODY_MOTION_CAPABILITY),
-      motionFramesAvailable: available && (payload.capabilities || []).includes(MOTION_FRAMES),
+      motionFramesAvailable: (payload.capabilities || []).includes(MOTION_FRAMES),
       id: String(provider.engineName || ""),
       name: String(provider.displayName || provider.engineName || "Football Science SAM 2.1 Object Tracker"),
       version: String(provider.engineVersion || ""),
@@ -413,12 +413,12 @@ async function runLocalTrackingJob(options = {}, values = {}) {
   if (!file && !requestedSourceId) throw new Error("Reconnect the original local video before tracking objects.");
   const baseUrl = localVideoBridgeBaseUrl(win);
   const { session, payload: capabilityPayload } = await readTrackingCapabilities(baseUrl, fetcher, options.signal);
-  if (!(capabilityPayload.capabilities || []).includes(values.capability)) {
+  if (!options.motionOnly && !(capabilityPayload.capabilities || []).includes(values.capability)) {
     throw new Error("No approved local tracking provider is installed. Use manual keyframes or install the tracking engine.");
   }
   let windowData;
   if (options.motionOnly) {
-    if (!file || requestedSourceId || !capabilityPayload.capabilities.includes(MOTION_FRAMES)) {
+    if (!file || requestedSourceId || !(capabilityPayload.capabilities || []).includes(MOTION_FRAMES)) {
       throw new Error("Update FS Companion for selected-frame analysis.");
     }
     const targets = values.prompts || [values.prompt];

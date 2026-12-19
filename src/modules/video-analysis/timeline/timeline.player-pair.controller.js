@@ -199,7 +199,7 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
     if (disposed || !enabled || current !== epoch) return;
     checking = false;
     if (!sameContext(context())) { status("Video or clip range changed"); paint(); return; }
-    if (!(body ? provider.bodyMotionAvailable : provider.batchAvailable)) {
+    if (!provider.motionFramesAvailable && !(body ? provider.bodyMotionAvailable : provider.batchAvailable)) {
       status(provider.status === "offline" ? "Open FS Companion, then retry"
         : body ? "Body Motion is not installed in FS Companion" : "Tracking engine unavailable");
       paint(); return;

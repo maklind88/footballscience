@@ -356,7 +356,7 @@ export function createLocalVideoServer(options = {}) {
       const [cache, trackingRegistries, bodyMotionAvailable] = await Promise.all([
         inspectCache(config.cacheDir),
         trackingStageRuntime.inspect(),
-        trackingEngine.available() && bodyMotion.available(),
+        bodyMotion.available(),
       ]);
       const { providerRegistry, candidateRegistry } = trackingRegistries;
       sendJson(request, response, config, 200, {
@@ -375,7 +375,7 @@ export function createLocalVideoServer(options = {}) {
           "create-proxy",
           "replay-buffer",
           ...(trackingEngine.available() ? ["track-object", "track-objects"] : []),
-          ...(bodyMotionAvailable ? [BODY_MOTION_CAPABILITY] : []),
+          ...(trackingEngine.available() && bodyMotionAvailable ? [BODY_MOTION_CAPABILITY] : []),
           ...(bodyMotionAvailable && bodyMotion.selection ? [MOTION_FRAMES] : []),
           "evaluate-tracking-benchmark",
           "tracking-provider-registry",

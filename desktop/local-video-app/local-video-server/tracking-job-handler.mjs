@@ -144,10 +144,6 @@ export function createTrackingJobHandler(options = {}) {
   async function createJob(request, response, batch = false) {
     const session = options.authorizeSession(request, response);
     if (!session) return null;
-    if (!options.trackingEngine.available()) {
-      options.sendJson(request, response, options.config, 501, { ok: false, error: "Install an approved local tracking provider first." });
-      return null;
-    }
     if (options.jobs.stats().queued >= options.config.maxQueuedJobs) {
       options.sendJson(request, response, options.config, 429, { ok: false, error: "The local processing queue is full." }, { "retry-after": "5" });
       return null;
@@ -160,6 +156,10 @@ export function createTrackingJobHandler(options = {}) {
       const sourceId = requestedTrackingSourceId(request);
       const bytes = Number(request.headers["content-length"] || 0);
       const selection = isMotionSelection(prompts || [prompt], sourceId, bytes);
+      // Only validated frame packets use the independent pose engine.
+      if (!selection && !options.trackingEngine.available()) {
+        throw Object.assign(new Error("Install an approved local tracking provider first."), { statusCode: 501 });
+      }
       if ((bodyMotion || selection) && Math.max(prompt.sourceEndMs - prompt.sourceStartMs, prompt.endMs - prompt.startMs) > BODY_MOTION_MAX_MS) {
         throw Object.assign(new Error("Body Motion supports clips up to 30 seconds."), { statusCode: 400 });
       }

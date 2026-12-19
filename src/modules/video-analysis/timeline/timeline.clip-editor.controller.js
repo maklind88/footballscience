@@ -471,7 +471,9 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     stage.className = "video-analysis-clip-editor__stage";
     dialog.appendChild(stage);
     presentationFullscreen = createClipPresentationFullscreen(stage, () => setPresenting(false));
-    const selectedClips = returnLibraryTrigger ? [clip] : savedPlaylist ? rowClips || [clip] : timelineReviewSelection(getState(), rowClips || [clip]);
+    const reviewSelection = trigger?.dataset?.fsReviewSelection !== undefined;
+    const selectedClips = returnLibraryTrigger ? [clip] : savedPlaylist || reviewSelection
+      ? rowClips || [clip] : timelineReviewSelection(getState(), rowClips || [clip]);
     const row = savedPlaylist || playlistRowFromTrigger(getState(), trigger);
     const exactPlaylist = row && row.clipIds.length === selectedClips.length && row.clipIds.every(id => selectedClips.some(item => item.id === id));
     review = createClipReview(exactPlaylist ? row.clipIds.map(id => playlistClipVersion(selectedClips.find(item => item.id === id), row.query.clipEdits?.[id])) : selectedClips, "Clips", { preserveOrder: Boolean(exactPlaylist) });
@@ -479,7 +481,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     dialog.setAttribute("aria-labelledby", "video-analysis-clip-editor-title");
     editorTitle = returnLibraryTrigger?.dataset.benchOpen || returnLibraryTrigger?.textContent.trim() || savedPlaylist?.label
       || trigger?.closest(".video-analysis-lane")?.querySelector(".video-analysis-lane__name")?.textContent || "";
-    if (selectedClips.length > (rowClips?.length || 1)) editorTitle = "Selected clips";
+    if ((reviewSelection && selectedClips.length > 1) || selectedClips.length > (rowClips?.length || 1)) editorTitle = "Selected clips";
     editorTitle ||= getClipPrimaryLabel(clip, getState().timeline?.laneMode || "all") || "Selected clip";
     review.title = editorTitle || "Clips";
     playlist = returnLibraryTrigger ? null : createReviewPlaylist(review, exactPlaylist ? row : null, getState());

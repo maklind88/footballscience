@@ -30,7 +30,7 @@ async function open(page, actor, clips, messages = []) {
     };
   }, {matchId,videoId});
   await page.goto("/qa/video-analysis-browser-smoke.html");
-  await expect(page.locator("[data-staff-picker]")).toHaveText("My tags");
+  await expect(page.locator("[data-staff-picker]")).toHaveAttribute("aria-label", "Timeline: My tags");
 }
 
 const tag = page => page.locator("[data-video-analysis-player-tag]").first().click();
@@ -66,14 +66,13 @@ test("bench sends only an explicit team reference, and opens it without changing
     await inbox.getByText("Look at <line 2>").click();
     await expect(peer.getByRole("region", { name:"Clip preview" })).toBeVisible();
     await expect(peer.locator("[data-match-bench]")).toHaveCount(0);
-    await expect(peer.locator("[data-staff-picker]")).toHaveText("My tags");
+    await expect(peer.locator("[data-staff-picker]")).toHaveAttribute("aria-label", "Timeline: My tags");
     await expect(blocks(peer)).toHaveCount(0);
   } finally { await peer.close(); }
 });
 
 async function all(page) {
-  await menu(page);
-  await page.locator("[data-staff-scope=all]").click();
+  await page.locator("[data-staff-switch=all]").click();
 }
 
 test("two isolated staff views tag concurrently, recover a queued tag once and check the same match", async ({page,browser,baseURL}) => {
@@ -96,7 +95,7 @@ test("two isolated staff views tag concurrently, recover a queued tag once and c
     await expect.poll(() => clips.length).toBe(3);
     await page.context().setOffline(false);
     await page.reload();
-    await expect(page.locator("[data-staff-picker]")).toHaveText("My tags");
+    await expect(page.locator("[data-staff-picker]")).toHaveAttribute("aria-label", "Timeline: My tags");
     await page.getByTitle("Save history").click();
     await page.getByText("Sync pending tags").click();
     await expect.poll(() => clips.length).toBe(4);
@@ -105,10 +104,30 @@ test("two isolated staff views tag concurrently, recover a queued tag once and c
   } finally { await peer.close(); }
 });
 
+test("a colleague's new tag updates the count while I search the roster, without switching my view", async ({page,browser,baseURL}) => {
+  const peer = await browser.newPage({baseURL});
+  const clips = [];
+  try {
+    await Promise.all([open(page,"Alex",clips),open(peer,"Sam",clips)]);
+    await page.getByTitle("Open player list").click();
+    const search = page.getByRole("searchbox", {name:"Find player by name or shirt number"});
+    await search.fill("Tes");
+    await tag(peer);
+    await expect(page.locator("[data-staff-switch=all]")).toHaveText("All staff 1");
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue("Tes");
+    await expect(page.locator("[data-staff-switch=mine]")).toHaveAttribute("aria-pressed","true");
+    await expect(blocks(page)).toHaveCount(0);
+    await all(page);
+    await expect(blocks(page)).toHaveCount(1);
+    await expect(page.locator(".fs-lane-author")).toHaveText("Sam");
+    expect(clips).toHaveLength(1);
+  } finally { await peer.close(); }
+});
+
 test("timeline tools change the viewport without changing tags or staff", async ({page}, info) => {
   const clips = [];
   await open(page,"Alex",clips);
-  await menu(page);
   await expect(page.locator("[data-staff-status]")).toContainText("Checked");
   await page.screenshot({path:info.outputPath("timeline.png")});
   const pane = page.locator("[data-video-analysis-timeline-pan]");
@@ -117,12 +136,10 @@ test("timeline tools change the viewport without changing tags or staff", async 
   await page.locator("[data-fs-scale=in]").click();
   await expect.poll(width).toBeGreaterThan(before);
   await pane.evaluate(el => el.scrollLeft = el.scrollWidth);
-  await menu(page);
   await page.locator("[data-fs-scale=center]").click();
   await expect.poll(()=>pane.evaluate(el=>el.scrollLeft)).toBe(0);
-  await menu(page);
   await page.locator("[data-fs-scale=fit]").click();
   await expect.poll(width).toBe(before);
-  await expect(page.locator("[data-staff-picker]")).toHaveText("My tags");
+  await expect(page.locator("[data-staff-picker]")).toHaveAttribute("aria-label", "Timeline: My tags");
   expect(clips).toHaveLength(0);
 });

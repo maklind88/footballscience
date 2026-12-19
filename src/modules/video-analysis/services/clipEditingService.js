@@ -109,11 +109,10 @@ export function clearTimelineClipSelection(state = {}) {
     timeline: {
       ...(state.timeline || {}),
       selectedClipIds: [],
+      selectedReviewClips: {},
+      rowSelection: null,
       editorOpen: false,
-      selectedCategory: {
-        ...(state.timeline?.selectedCategory || {}),
-        activeClipId: "",
-      },
+      selectedCategory: {},
     },
   };
 }

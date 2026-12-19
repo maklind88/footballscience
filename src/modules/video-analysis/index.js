@@ -17,7 +17,7 @@ import { createTimelineRowOrderController } from "./timeline/timeline.row-order.
 import { canChangeTag, handleStaffPicker, staffLanes, staffTimelineClips, paintStaffCheck } from "./timeline/timeline.staff.js";
 import { createStaffSync, timelineClipLimit } from "./timeline/timeline.staff-sync.js";
 import { openBenchInbox } from "./timeline/benchInbox.js";
-import { selectTimelineGroup, selectTimelineRows, selectedTimelineRowKeys } from "./timeline/timeline.selection.js";
+import { selectTimelineGroup, selectTimelineRows, selectedTimelineRowKeys, selectedReviewClips } from "./timeline/timeline.selection.js";
 import { preserveClipBrowserFocus } from "./services/clipBrowserFocus.js";
 import { VIDEO_SHUTTLE_MIN_SPEED, VIDEO_SHUTTLE_MIN_DELTA_PX, VIDEO_SHUTTLE_IDLE_MS, VIDEO_SHUTTLE_MAX_FRAME_MS,
   videoShuttleHorizontalDelta, videoShuttleHasHorizontalIntent, videoShuttleSpeedFromDelta } from "./services/videoShuttleGesture.js";
@@ -1874,7 +1874,7 @@ function canRefreshStaff(run, query) {
     && state.status === "ready" && !state.timeline?.pendingArchiveClipIds?.length
     && !run.timelineClipEditor?.isOpen() && !run.codePipInteraction
     && root && !root.ownerDocument.hidden
-    && !root.querySelector(".video-analysis-template-overlay, #fs-timeline-staff:popover-open, input:focus, textarea:focus, [role=dialog]:not([popover])");
+    && !root.querySelector(".video-analysis-template-overlay, #fs-timeline-staff:popover-open, input:focus:not(.fs-roster input), textarea:focus, [role=dialog]:not([popover])");
 }
 
 async function loadClips(nextFilters = null, { background = false, expectedViewer } = {}) {
@@ -4565,8 +4565,19 @@ export function handleClick(event, context = {}) {
     run.staffSync.checkNow();
     return true;
   }
+  const reviewSelection = target.closest("[data-fs-review-selection]");
+  if (reviewSelection) {
+    const clips = selectedReviewClips(run.store.getState());
+    if (clips.length) timelineClipEditor(context).openRow(clips, reviewSelection);
+    return true;
+  }
+  const changingStaff = target.closest("[data-staff-scope], [data-staff-switch]");
+  const restoreStaffView = changingStaff && preserveTimelineViewport(getRoot(context));
   if (handleStaffPicker(target, run.store)) {
-    if (target.closest("[data-staff-scope]")) run.staffSync.checkNow();
+    if (changingStaff) {
+      restoreStaffView();
+      run.staffSync.checkNow();
+    }
     return true;
   }
   if (target.closest("[data-save-history]")) {
@@ -5192,7 +5203,9 @@ export function handleClick(event, context = {}) {
     return true;
   }
   if (target.closest("[data-video-analysis-timeline-clear-selection]")) {
+    const restore = preserveTimelineViewport(getRoot(context));
     run.store.update((state) => clearTimelineClipSelection(state));
+    restore();
     return true;
   }
   const timelineNudgeButton = target.closest("[data-video-analysis-timeline-nudge]");

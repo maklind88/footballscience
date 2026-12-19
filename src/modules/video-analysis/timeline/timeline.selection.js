@@ -1,4 +1,15 @@
 import { timelineSelectedClipIds, clipsForTimelineSelection } from "../services/clipEditingService.js";
+import { staffTimelineClips } from "./timeline.staff.js";
+import { getClipStartMs, getClipEndMs } from "./timeline.selectors.js";
+
+// Use the current staff/exercise projection. A remote removal must not be
+// resurrected from the row snapshot saved when the selection was made.
+export function selectedReviewClips(state, clips = staffTimelineClips(state)) {
+  const remaining = new Set(timelineSelectedClipIds(state));
+  if (!remaining.size) return [];
+  return clips.filter(clip => remaining.delete(clip.id))
+    .sort((a, b) => getClipStartMs(a) - getClipStartMs(b) || getClipEndMs(a) - getClipEndMs(b));
+}
 
 export function selectTimelineGroup(state, clips, { toggle = false, category = null } = {}) {
   const ids = [...new Set(clips.map(clip => clip.id).filter(Boolean))];

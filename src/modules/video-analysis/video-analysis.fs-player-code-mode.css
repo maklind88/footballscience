@@ -228,7 +228,7 @@
 /* Below the floating panels' minimum combined width, keep all tools in document order. */
 @media (max-width: 719px) {
   #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode {
-    grid-template: "deck" max-content "timeline" minmax(7rem, 25dvh) "code" max-content / minmax(0, 1fr);
+    grid-template: "deck" max-content "timeline" minmax(10rem, 25dvh) "code" max-content / minmax(0, 1fr);
     gap: 6px;
     align-content: start;
     padding: 6px;
@@ -248,7 +248,7 @@
   }
 
   #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-deck { grid-area: deck; }
-  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-timeline { grid-area: timeline; }
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-timeline { grid-area: timeline; align-self: stretch; }
   #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock { grid-area: code; }
   #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-pip-resize { display: none; }
   #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player .video-analysis-player__bar { padding-right: 10px; }

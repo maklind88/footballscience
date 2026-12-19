@@ -32,7 +32,7 @@ async function open(page, width = 1418, eventType = "training") {
     };
   }, eventType);
   await page.goto("/qa/video-analysis-browser-smoke.html");
-  await expect(page.locator("[data-staff-picker]")).toHaveText("My tags");
+  await expect(page.locator("[data-staff-picker]")).toHaveAttribute("aria-label", "Timeline: My tags");
 }
 
 const saves = page => page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "save-clip").map(r => r.body.clip));

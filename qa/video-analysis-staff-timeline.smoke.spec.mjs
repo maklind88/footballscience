@@ -24,7 +24,7 @@ async function open(page, actor = "coach-a", type = "match") {
     };
   }, { actor, type });
   await page.goto("/qa/video-analysis-browser-smoke.html");
-  await expect(page.locator("[data-staff-picker]")).toHaveText("My tags");
+  await expect(page.locator("[data-staff-picker]")).toHaveAttribute("aria-label", "Timeline: My tags");
 }
 
 test("staff filters isolate rows and selection and refresh without changing clips", async ({ page }, info) => {
@@ -62,6 +62,69 @@ test("staff filters isolate rows and selection and refresh without changing clip
     && !["saved-searches"].includes(item.action)))).toEqual([]);
 });
 
+test("quick staff views show authors, review distinct clips and clear without writes", async ({ page }, info) => {
+  await page.setViewportSize({ width:1418, height:758 });
+  await open(page);
+  const bar = page.getByRole("group", { name:"Timeline tools" });
+  const mine = bar.locator("[data-staff-switch=mine]");
+  const all = bar.locator("[data-staff-switch=all]");
+  const review = bar.getByRole("button", { name:"Review selected clips" });
+  const timeline = page.locator("[data-video-analysis-timeline-module]");
+  const blocks = page.locator(".video-analysis-clip-block");
+  await expect(mine).toHaveText("My tags 1");
+  await expect(all).toHaveText("All staff 3");
+  await expect(review).toBeDisabled();
+  await all.click();
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect(timeline.locator(".fs-lane-author")).toHaveText(["My tags","Sam","Unassigned"]);
+  await blocks.nth(1).click();
+  await expect(bar).toContainText("1 clip · 0:15");
+  await bar.locator("[data-timeline-observe]").click();
+  const dialog = page.getByRole("dialog", { name:"Observations" });
+  await expect(dialog).toContainText("Sam");
+  await dialog.getByText("Cancel").click();
+  await blocks.nth(0).click({ modifiers:["ControlOrMeta"] });
+  await expect(bar).toContainText("2 clips · 0:30");
+  await expect(bar.locator("[data-timeline-observe]")).toHaveCount(0);
+  await timeline.screenshot({ path:info.outputPath("review.png") });
+  await review.click();
+  await expect(page.locator(".video-analysis-clip-review li")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("region", {name:"Clip preview"})).toBeHidden();
+  await bar.getByRole("button", { name:"Clear selection" }).click();
+  await expect(timeline.locator('.video-analysis-clip-block[aria-pressed=true]')).toHaveCount(0);
+  await expect(review).toBeDisabled();
+  await mine.click();
+  await expect(blocks).toHaveCount(1);
+  expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "save-clip"))).toEqual([]);
+});
+
+test("timeline tools fit a small screen and Code mode even with a single clip selected", async ({ page }, info) => {
+  await page.setViewportSize({ width:390, height:760 });
+  await open(page);
+  await page.locator(".video-analysis-clip-block").click();
+  const bar = page.getByRole("group", { name:"Timeline tools" });
+  for (const width of [320, 390, 768, 1418]) {
+    await page.setViewportSize({width, height:760});
+    await expect(bar).toBeVisible();
+    expect(await bar.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(width + 1);
+    expect(await bar.evaluate(el => [...el.querySelectorAll("button"), el].every(b => b.scrollWidth <= b.clientWidth + 1))).toBe(true);
+    if (width === 390) await bar.screenshot({path:info.outputPath("phone.png")});
+  }
+  await page.locator("[data-video-analysis-code-mode]").click();
+  await expect(page.locator(".is-code-mode .video-analysis-clip-block")).toBeInViewport();
+  await page.locator(".video-analysis-fs-player-timeline").screenshot({ path:info.outputPath("code-timeline.png") });
+});
+
+test("mobile Code mode keeps selected clips visible below timeline tools", async ({ page }, info) => {
+  await page.setViewportSize({width:390, height:760});
+  await open(page);
+  await page.locator(".video-analysis-clip-block").click();
+  await page.locator("[data-video-analysis-code-mode]").click();
+  await expect(page.locator(".is-code-mode .video-analysis-clip-block")).toBeInViewport({ratio:0.9});
+  await page.locator(".video-analysis-fs-player-timeline").screenshot({ path:info.outputPath("phone-code.png") });
+});
+
 test("other staff tags at this time never change the timeline filter or unsaved note", async ({ page }) => {
   await page.setViewportSize({ width:390, height:760 });
   await open(page);
@@ -77,7 +140,7 @@ test("other staff tags at this time never change the timeline filter or unsaved 
   await expect(modal.locator("textarea")).toHaveValue("My unfinished note");
   expect(await modal.locator("section").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.keyboard.press("Escape");
-  await expect(page.locator("[data-staff-picker]")).toHaveText("My tags");
+  await expect(page.locator("[data-staff-picker]")).toHaveAttribute("aria-label", "Timeline: My tags");
   await expect(page.locator(".video-analysis-clip-block")).toHaveCount(1);
   expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(r=>r.action === "save-clip"))).toEqual([]);
 });
@@ -93,6 +156,6 @@ test("training starts in the current staff member's own view even if it is empty
   await all.click();
   await expect(page.locator(".video-analysis-clip-block")).toHaveCount(3);
   await page.reload();
-  await expect(picker).toHaveText("My tags");
+  await expect(picker).toHaveAttribute("aria-label", "Timeline: My tags");
   await expect(page.locator(".video-analysis-clip-block")).toHaveCount(0);
 });

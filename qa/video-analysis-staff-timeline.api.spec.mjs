@@ -18,6 +18,22 @@ test("overlap excludes the next moment, other pitches, private tags and observat
   expect(overlappingStaffTags(state, source).map(c=>c.id)).toEqual(["t0"]);
 });
 
+test("review action counts shared rows once, uses current times and excludes other views and stale tags", async () => {
+  const { selectedReviewClips } = await import("../src/modules/video-analysis/timeline/timeline.selection.js");
+  const mine = {id:"mine", ownerId:"me", startMs:4000, endMs:19000};
+  const other = {id:"other", ownerId:"peer", startMs:2000, endMs:17000};
+  const hidden = {...other, id:"hidden", visibility:"private"};
+  const state = {staff:{viewerId:"me"}, clips:[mine, other, hidden, mine], timeline:{
+    selectedClipIds:["mine","other","mine","hidden","removed"],
+    selectedReviewClips:{mine:{...mine, startMs:0}, removed:{...other, id:"removed"}}
+  }};
+  expect(selectedReviewClips(state)).toEqual([mine]);
+  state.timeline.staffIds = [];
+  expect(selectedReviewClips(state)).toEqual([other, mine]);
+  state.timeline.staffIds = ["peer"];
+  expect(selectedReviewClips(state)).toEqual([other]);
+});
+
 test("staff sync compares setup separately beyond 1000 clips and coalesces rapid checks", async () => {
   const timers = new Map();
   const win = Object.assign(new EventTarget(), { document:new EventTarget(),

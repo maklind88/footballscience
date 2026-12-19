@@ -17,10 +17,13 @@ function thread(state, id) {
     && c.metadata?.clipKind === "observation" && c.metadata.observationOf === id);
 }
 
-export function observationButton(state) {
+export function observationButton(state, inline = false) {
   const clip = selected(state);
   if (!state.canEdit || state.mediaProduction?.portable?.playback?.active) return "";
   const count = clip ? thread(state, clip.metadata?.observationOf || clip.id).length : 0;
+  if (inline) return clip ? `<button type="button" data-timeline-observe
+    title="Observations for selected clip" aria-label="Clip observations (${count})">
+    ${playerHeaderIcon("messageSquare")}${count || ""}</button>` : "";
   // Keep the toolbar's height stable between the two clicks on a timeline row.
   return `<button type="button" class="video-analysis-player-header-button" data-fs-session="observations"
     title="Observations for selected clip" aria-label="Observations${count ? " (" + count + ")" : ""}" ${clip ? "" : "disabled"}>
@@ -37,7 +40,7 @@ function entries(state, id) {
 }
 
 export function handleObservations(target, run, reload) {
-  if (!target.closest('[data-fs-session="observations"]')) return false;
+  if (!target.closest('[data-fs-session="observations"],[data-timeline-observe]')) return false;
   const state = run.store.getState();
   const clip = selected(state);
   if (!clip || !state.canEdit) return true;

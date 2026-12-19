@@ -35,7 +35,9 @@ for (const width of [1388, 390]) {
     await expect(page.locator("[data-video-analysis-workspace-timeline-add]")).toHaveCount(0);
     await expect(page.locator("[data-video-analysis-workspace-save]")).toHaveCount(0);
     await expect(page.locator("[data-video-analysis-workspace-collaboration]")).toHaveCount(0);
-    await expect(timeline.locator(":scope > :first-child")).toHaveClass("video-analysis-timeline-scroll");
+    await expect(timeline.locator(":scope > :first-child")).toHaveClass("fs-review-bar");
+    await expect(timeline.locator(":scope > .video-analysis-timeline-scroll")).toHaveCount(1);
+    await expect(timeline.locator(":scope > .fs-review-bar ~ .video-analysis-timeline-scroll")).toBeVisible();
     await expect(timeline.locator(".video-analysis-timeline-window-controls")).toHaveCount(0);
     await expect(timeline.locator("[data-video-analysis-timeline-view], [data-video-analysis-timeline-zoom], [data-video-analysis-timeline-undo]")).toHaveCount(0);
     await expect(timeline.locator("[data-video-analysis-timeline-ruler]")).toBeVisible();

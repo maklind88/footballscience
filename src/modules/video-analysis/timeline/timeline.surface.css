@@ -1,3 +1,7 @@
+#analysisRoomWorkspace :is(.analysis-room-shell, .analysis-room-tab-panel, .video-analysis-shell):has(.fs-review-bar) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 #analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline {
   --fs-timeline-paper: var(--fs-code-panel, var(--fs-panel-bg-strong, #fff));
   --fs-timeline-ink: var(--fs-code-text, var(--fs-text-strong, #101828));
@@ -41,40 +45,75 @@
   position: relative;
 }
 
-#analysisRoomWorkspace .fs-staff-line {
+#analysisRoomWorkspace .video-analysis-timeline-module:has(> .fs-review-bar) {
+  container: fs-review / inline-size;
+}
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-timeline .video-analysis-timeline-module:has(> .fs-review-bar) {
+  grid-template-rows: auto minmax(0,1fr) auto;
+}
+#analysisRoomWorkspace .fs-review-bar,
+#analysisRoomWorkspace .fs-review-bar > div {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   min-width: 0;
   gap: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fs-timeline-ink);
 }
-
-#analysisRoomWorkspace .fs-staff-line > span {
-  color: var(--fs-timeline-muted);
+#analysisRoomWorkspace .fs-review-bar {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--fs-timeline-line);
+  background: var(--fs-timeline-paper);
 }
-
-#analysisRoomWorkspace .fs-staff-line button {
+#analysisRoomWorkspace .fs-review-bar button {
   display: flex;
   align-items: center;
-  gap: 3px;
+  justify-content: center;
+  gap: 5px;
   min-width: 0;
-  min-height: 21px;
-  padding: 1px 4px;
-  border: 0;
-  border-radius: 4px;
-  background: var(--fs-timeline-selection);
-  color: var(--fs-timeline-accent);
-  font-size: 11px;
+  height: 29px;
+  padding: 0 8px;
+  border: 1px solid var(--fs-timeline-line);
+  border-radius: 5px;
+  background: var(--fs-timeline-paper);
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  white-space: nowrap;
   cursor: pointer;
 }
-
+#analysisRoomWorkspace .fs-review-bar button:disabled { opacity: .5; cursor: default; }
+#analysisRoomWorkspace .fs-review-bar button[aria-pressed=true] {
+  background: var(--fs-timeline-selection);
+  color: var(--fs-timeline-accent);
+  border-color: color-mix(in srgb, var(--fs-timeline-accent) 45%, var(--fs-timeline-paper));
+}
+#analysisRoomWorkspace .fs-review-bar button:enabled:hover { border-color: var(--fs-timeline-accent); }
+#analysisRoomWorkspace .fs-review-bar .fs-review-actions { margin-left: auto; flex: none; }
+#analysisRoomWorkspace .fs-review-actions strong { margin-inline: 4px; white-space: nowrap; }
+#analysisRoomWorkspace .fs-review-actions [data-fs-review-selection]:enabled {
+  background: #065ebf;
+  color: white;
+  border-color: transparent;
+}
+#analysisRoomWorkspace .fs-review-actions [data-fs-review-selection]:enabled:hover { background: #064993; }
+#analysisRoomWorkspace .fs-timeline-tools {
+  border-left: 1px solid var(--fs-timeline-line);
+  margin-left: 6px;
+  padding-left: 9px;
+  flex: none;
+}
+#analysisRoomWorkspace .fs-timeline-tools strong { width: 42px; text-align: center; }
+#analysisRoomWorkspace .fs-review-bar .fs-timeline-tools button { padding: 0; width: 29px; }
+#analysisRoomWorkspace .fs-staff-line [data-staff-picker] { max-width: 130px; }
 .fs-staff-line button b {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.fs-staff-line button svg {
+.fs-review-bar button svg {
   flex: none;
   width: 14px;
   height: 14px;
@@ -164,26 +203,36 @@
   margin-right: auto;
   color: var(--fs-timeline-muted);
   background: transparent;
+  font-size: 11px;
+  border-color: transparent;
 }
+#analysisRoomWorkspace [data-staff-refresh][data-warning="false"]:enabled svg { color: #078361; }
 #analysisRoomWorkspace .fs-staff-line [data-staff-refresh][data-warning="true"] {
   color: #984206;
   background: #fff0d7;
 }
-#fs-timeline-staff [data-staff-status] {
-  display: block;
-  padding: 4px 8px;
+@container fs-review (max-width: 955px) {
+  .fs-review-bar [data-staff-status] { display:none; }
+  #analysisRoomWorkspace .fs-review-bar button { padding-inline: 5px; }
 }
-#fs-timeline-staff .fs-timeline-tools {
-  display: grid;
-  grid-template-columns: 1fr 52px 1fr 1fr 1fr;
-  align-items: center;
-  border-top: 1px solid var(--fs-timeline-line);
-  padding-top: 6px;
-  margin-top: 6px;
-  font-size: 12px;
-  text-align: center;
+@container fs-review (max-width: 805px) {
+  .fs-review-actions span { display: none; }
+  #analysisRoomWorkspace .fs-staff-line [data-staff-picker] { max-width: 86px; }
 }
-#fs-timeline-staff .fs-timeline-tools button { justify-content: center; }
+@container fs-review (max-width: 667px) {
+  #analysisRoomWorkspace .fs-review-bar { flex-wrap:wrap; padding:4px; }
+  #analysisRoomWorkspace .fs-review-bar .fs-staff-line { width:100%; }
+  #analysisRoomWorkspace .fs-review-bar .fs-review-actions { margin-left:0; }
+  #analysisRoomWorkspace .fs-review-bar .fs-timeline-tools { margin-left:auto; padding-left:3px; }
+  #analysisRoomWorkspace .fs-review-bar > div { gap: 3px; font-size: 11px; }
+  #analysisRoomWorkspace .fs-review-bar .fs-timeline-tools button { width: 25px; }
+  #analysisRoomWorkspace .fs-timeline-tools strong { width: 34px; }
+}
+@container fs-review (max-width: 325px) {
+  #analysisRoomWorkspace .fs-review-bar button { padding-inline:3px; gap:2px; }
+  #analysisRoomWorkspace .fs-review-bar .fs-review-actions strong { margin:0; }
+  .fs-timeline-tools strong { display:none; }
+}
 
 #analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-view-control select {
   display: block;
@@ -319,6 +368,29 @@
 
 #analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-lane__label .video-analysis-lane__name {
   color: var(--fs-timeline-ink);
+}
+.video-analysis-lane__name:has(.fs-lane-author) {
+  display:flex;
+  align-items:center;
+  gap:4px;
+}
+#analysisRoomWorkspace .video-analysis-lane__name:has(.fs-lane-author) > span {
+  min-width:0;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  color:inherit;
+  font:inherit;
+}
+#analysisRoomWorkspace .video-analysis-lane__name:has(.fs-lane-author) > .fs-lane-author {
+  flex:none;
+  max-width:46%;
+  color:var(--fs-timeline-accent);
+  background:var(--fs-timeline-selection);
+  border-radius:4px;
+  padding:2px 4px;
+  font-size:10px;
+  line-height:1.2;
 }
 
 #analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-lane__label .video-analysis-lane__count,

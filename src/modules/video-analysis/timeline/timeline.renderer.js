@@ -27,7 +27,8 @@ import { timelineClipHitInsets } from "./timeline.clip-targets.js";
 import { orderTimelineLanes } from "./timeline.row-order.js";
 import { renderStaffPicker, staffLanes, staffTimelineClips } from "./timeline.staff.js";
 import { trainingRows } from "../components/TrainingPlan.js";
-import { selectedTimelineRowKeys } from "./timeline.selection.js";
+import { selectedReviewClips, selectedTimelineRowKeys } from "./timeline.selection.js";
+import { observationButton } from "../components/MomentObservations.js";
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
 
 function outcomeClass(outcome = "") {
@@ -203,6 +204,9 @@ function renderTimelineLanes(lanes = [], window = {}, laneMode = "phase", select
   return visibleLanes.map(({ lane, visibleClips }) => {
     const selected = selectedRows?.has(lane.id) ?? (lane.clips.length > 0 && lane.clips.every(clip => selectedClipIds.has(clip.id)));
     const hitInsets = timelineClipHitInsets(visibleClips, window);
+    const caption = laneDisplayLabel(lane.baseLabel || lane.label, laneMode);
+    const author = lane.staffSuffix || lane.taggedBy;
+    const display = [caption, author].filter(Boolean).join(" / ");
     const countLabel = window.mode === "focus" && visibleClips.length !== lane.clips.length
       ? `${visibleClips.length}/${lane.clips.length}`
       : String(lane.clips.length);
@@ -218,10 +222,12 @@ function renderTimelineLanes(lanes = [], window = {}, laneMode = "phase", select
           data-video-analysis-row-drag="${escapeHtml(lane.id)}"
           aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
           aria-pressed="${selected ? "true" : "false"}"
-          title="${escapeHtml(`${laneDisplayLabel(lane.label, laneMode)}: drag to reorder`)}"
+          title="${escapeHtml(`${display}: drag to reorder`)}"
         >
           <span class="video-analysis-row-grip" data-video-analysis-row-grip aria-hidden="true">${playerHeaderIcon("gripVertical")}</span>
-          <strong><span class="video-analysis-lane__name">${escapeHtml([laneDisplayLabel(lane.label, laneMode), lane.taggedBy].filter(Boolean).join(" / "))}</span> <span class="video-analysis-lane__count">(${escapeHtml(countLabel)})</span></strong>
+          <strong><span class="video-analysis-lane__name">${author
+            ? `<span>${escapeHtml(caption)}</span> <span class="fs-lane-author">${escapeHtml(author)}</span>`
+            : escapeHtml(caption)}</span> <span class="video-analysis-lane__count">(${escapeHtml(countLabel)})</span></strong>
           ${density.isDense && lane.clipCount ? `<span>${escapeHtml(`${formatVideoTime(lane.firstStartMs)} - ${formatVideoTime(lane.lastEndMs)}`)}</span>` : ""}
         </button>
         <div
@@ -233,7 +239,7 @@ function renderTimelineLanes(lanes = [], window = {}, laneMode = "phase", select
           ${visibleClips.map((clip, index) => renderClipBlock(
             clip,
             window,
-            [laneDisplayLabel(lane.label, laneMode), lane.taggedBy].filter(Boolean).join(" / "),
+            display,
             selectedClipIds,
             hitInsets[index],
             selected,
@@ -309,6 +315,23 @@ function renderTimelineCategoryTray(lane = null, laneMode = "phase", timeline = 
   `;
 }
 
+function reviewActions(state, clips) {
+  const selected = selectedReviewClips(state, clips);
+  const duration = selected.reduce((sum, clip) => sum + Math.max(0, getClipEndMs(clip) - getClipStartMs(clip)), 0);
+  const total = formatVideoTime(duration).replace(/^0:0?/, "");
+  const count = selected.length;
+  return `<div class="fs-review-actions" role="group" aria-label="Selected clips">
+    <strong>${count} ${count === 1 ? "clip" : "clips"}${count ? `<span> · ${total}</span>` : ""}</strong>
+    <button type="button" data-fs-review-selection title="Review selected clips" aria-label="Review selected clips" ${count ? "" : "disabled"}>
+      ${playerHeaderIcon("play")}<span>Review</span>
+    </button>
+    ${count === 1 ? observationButton(state, true) : ""}
+    <button type="button" data-video-analysis-timeline-clear-selection title="Clear selection" aria-label="Clear selection" ${count ? "" : "disabled"}>
+      ${playerHeaderIcon("x")}
+    </button>
+  </div>`;
+}
+
 export function renderTimeline(state = {}) {
   const clips = staffTimelineClips(state);
   const allClips = state.allClips?.length ? state.allClips : state.clips || [];
@@ -337,11 +360,12 @@ export function renderTimeline(state = {}) {
       data-video-analysis-timeline-density="${density.isDense ? "dense" : "normal"}"
       data-video-analysis-timeline-clip-count="${escapeHtml(density.clipCount)}"
     >
+      ${state.staff?.viewerId ? renderStaffPicker(state, reviewActions(state, clips)) : ""}
       <div class="video-analysis-timeline-scroll" data-video-analysis-timeline-pan>
         <div class="video-analysis-timeline-canvas" style="${timelineCanvasStyle(zoom)}${guideStep}">
           <div class="video-analysis-timeline-toolbar">
             <div class="video-analysis-timeline-view-select">
-              ${renderStaffPicker(state)}
+              ${state.staff?.viewerId ? "" : "<span>Timeline</span>"}
               ${renderLaneSelector(laneMode, density.clipCount, laneModeCounts, state.clipLoadStatus)}
             </div>
             ${renderTimelineRuler(ticks, timelineWindow)}

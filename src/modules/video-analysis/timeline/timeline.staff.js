@@ -23,10 +23,16 @@ export function staffIdentity(context = {}) {
   return { viewerId, names };
 }
 
+function scopedTags(state) {
+  const exercise = selectedExercise(state);
+  return (state.clips || []).filter(clip =>
+    (clip.visibility !== "private" || !state.staff?.viewerId || tagOwner(clip) === state.staff.viewerId)
+    && (!exercise || inExercise(clip, exercise, state)));
+}
+
 // Only the timeline is projected. Library, playlists and the original clips stay intact.
 export function staffTimelineClips(state) {
-  const exercise = selectedExercise(state);
-  const clips = exercise ? (state.clips || []).filter(clip => inExercise(clip, exercise, state)) : state.clips || [];
+  const clips = scopedTags(state);
   const viewer = state.staff?.viewerId;
   const ids = state.timeline?.staffIds ?? (viewer ? [viewer] : []);
   if (!ids.length) return clips;
@@ -63,6 +69,7 @@ export function staffLanes(state, lanes) {
       const name = names[index];
       const suffix = names.indexOf(name) === names.lastIndexOf(name) ? name : `${name} (${index + 1})`;
       return { ...lane, id: JSON.stringify([lane.id, id]), label: `${lane.label} / ${suffix}`,
+        baseLabel: lane.label, staffSuffix: suffix,
         clips, clipCount: clips.length, clipIds: clips.map(clip => clip.id),
         firstStartMs: clips[0].startMs, lastEndMs: Math.max(...clips.map(clip => clip.endMs)) };
     });
@@ -109,7 +116,6 @@ function repositionTimeline(target, store, action) {
   const doc = target.ownerDocument;
   const scroll = doc.querySelector("[data-video-analysis-timeline-pan]");
   const top = scroll.scrollTop;
-  target.closest("[popover]").hidePopover();
   if (action !== "center") store.update(state => {
     const current = state.timeline?.zoom || 1;
     const next = action === "fit" ? 1 : current + (action === "in" ? 1 : -1);
@@ -124,17 +130,18 @@ function repositionTimeline(target, store, action) {
     const left = marker.getBoundingClientRect().left - pane.getBoundingClientRect().left;
     pane.scrollTop = top;
     pane.scrollLeft = action === "fit" ? 0 : pane.scrollLeft + left - (pane.clientWidth + labels) / 2;
-    pane.querySelector("[data-staff-picker]")?.focus({ preventScroll:true });
+    const bar = pane.closest("[data-video-analysis-timeline-module]");
+    const tool = bar?.querySelector(`[data-fs-scale="${action}"]:enabled`) || bar?.querySelector("[data-fs-scale=center]");
+    tool?.focus({ preventScroll: true });
   });
 }
 
-export function renderStaffPicker(state) {
+export function renderStaffPicker(state, review = "") {
   const viewer = state.staff?.viewerId;
   if (!viewer) return "<span>Timeline</span>";
   const selected = state.timeline?.staffIds ?? [viewer];
   const owners = new Map([[viewer, { label: "My tags", count: 0 }]]);
-  const exercise = selectedExercise(state);
-  const visible = exercise ? state.clips.filter(clip => inExercise(clip, exercise, state)) : state.clips || [];
+  const visible = scopedTags(state);
   for (const clip of visible) {
     const id = tagOwner(clip);
     if (!owners.has(id)) owners.set(id, { label: ownerLabel(state, clip), count: 0 });
@@ -143,18 +150,25 @@ export function renderStaffPicker(state) {
   const title = !selected.length ? "All staff" : selected.length > 1 ? `${selected.length} selected`
     : owners.get(selected[0])?.label || "Selected staff";
   const mine = selected.length === 1 && selected[0] === viewer;
+  const custom = !mine && selected.length > 0;
   const rows = [...owners].sort((a, b) => a[1].label.localeCompare(b[1].label));
   return `
-    <div class="fs-staff-line">
-      <span>Timeline</span>
-      <button type="button" data-staff-refresh aria-label="Refresh staff tags" title="Refresh staff tags">${playerHeaderIcon("refreshCw")}</button>
-      <button type="button" data-staff-picker aria-label="Timeline: ${escapeHtml(title)}" aria-haspopup="dialog"
+    <div class="fs-review-bar" role="group" aria-label="Timeline tools">
+      <div class="fs-staff-line" role="group" aria-label="Timeline staff filter">
+      <button type="button" data-staff-switch="mine" aria-pressed="${mine}">My tags <b>${owners.get(viewer).count}</b></button>
+      <button type="button" data-staff-switch="all" aria-pressed="${!selected.length}">All staff <b>${visible.length}</b></button>
+      <button type="button" data-staff-picker aria-label="Timeline: ${escapeHtml(title)}" aria-pressed="${custom}" aria-haspopup="dialog"
         title="Tagged by: ${escapeHtml(title)}" popovertarget="fs-timeline-staff">
-        <b>${escapeHtml(title)}</b>${playerHeaderIcon("chevronDown")}
+        <b>${custom ? escapeHtml(title) : "Staff"}</b>${playerHeaderIcon("chevronDown")}
       </button>
+      <button type="button" data-staff-refresh aria-label="Refresh staff tags" title="Refresh staff tags">
+        ${playerHeaderIcon("refreshCw")}<span data-staff-status></span>
+      </button>
+      </div>
+      ${review}
+      ${timelineTools(state.timeline?.zoom)}
     </div>
     <div popover id="fs-timeline-staff" role="dialog" aria-label="Timeline staff">
-      <small data-staff-status></small>
       <button type="button" data-staff-scope="mine" aria-pressed="${mine}">My tags <small>${owners.get(viewer).count}</small></button>
       <button type="button" data-staff-scope="all" aria-pressed="${!selected.length}">All staff <small>${visible.length}</small></button>
       ${owners.size > 1 ? `
@@ -165,12 +179,20 @@ export function renderStaffPicker(state) {
             </label>`).join("")}
         </fieldset>
         <button type="button" data-staff-scope="apply" ${mine || !selected.length ? "disabled" : ""}>Apply</button>` : ""}
-      ${timelineTools(state.timeline?.zoom)}
       ${state.video?.id && state.match?.id ? '<button type="button" data-bench-inbox aria-haspopup="dialog">Bench inbox</button>' : ""}
     </div>`;
 }
 
 export function handleStaffPicker(target, store) {
+  const shortcut = target.closest("[data-staff-switch]");
+  if (shortcut) {
+    if (shortcut.getAttribute("aria-pressed") !== "true") {
+      const scope = shortcut.dataset.staffSwitch;
+      store.update(state => selectStaff(state, scope === "mine" ? null : []));
+      shortcut.ownerDocument.querySelector(`[data-staff-switch="${scope}"]`)?.focus({ preventScroll: true });
+    }
+    return true;
+  }
   const scale = target.closest("[data-fs-scale]");
   if (scale) {
     repositionTimeline(scale, store, scale.dataset.fsScale);

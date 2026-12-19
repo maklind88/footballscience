@@ -1,4 +1,5 @@
 import { categories, continuationSeasons, sources } from "./domain.mjs";
+import { renderNoteHistory } from "./summary.mjs";
 import { renderDocument } from "./document.mjs";
 import { areas, button, caption, dateRange, displayDate, e, originNote, seasonDates, seasonLabel,
   select, sourceBlocks, targetSeasons } from "./ui.mjs";
@@ -45,18 +46,20 @@ export function reflection({ model, season, parsed, today }, note, idp) {
   const open = model.followUps.filter(f => f.status === "open" && f.seasonId === season.id);
   const linked = idp || note?.idp;
   const initialDate = note?.date || todayInSeason(today, season);
+  const areaNames = model.document?.seasonId === season.id ? parsed : null;
   const canPlan = !note || targetSeasons(model, note).length > 0;
   return wrapper(note ? "Edit reflection" : "Add Reflection", `
-    ${caption(season.label, model.actorName, !initialDate && seasonDates(season))}
+    ${caption(season.label, !initialDate && seasonDates(season))}
     ${linked ? '<strong>Linked to IDP focus</strong><small>Only a reference is saved. Nothing is sent to IDP.</small>' : ""}
     ${idp && open.length ? `<div class="sr-tools">${select("attach", "Use as evidence for a check-in", open.map(f => [f.id, f.agreement]), "", "Choose a follow-up")}
       ${button("attach", "Open check-in")}</div>` : ""}
-    ${text("observation", "Reflection", 4000, note?.text, true, 4)}
+    ${text("observation", "What are you reflecting on?", 4000, note?.text, true, 4)}
     <div class="sr-tools sr-voice"><button type="button" hidden data-dictate>Dictate</button><small data-speech-status></small></div>
-    <details ${note || !initialDate ? "open" : ""}><summary>Date, area, category and source</summary>
+    ${!initialDate ? date("date", "Date", "", season) : ""}
+    <details ${note ? "open" : ""}><summary>Add details</summary>
       <div class="sr-fields">
-        ${date("date", "Date", initialDate, season)}
-        ${select("area", "Area", areas(parsed), note?.area, "Choose later")}
+        ${initialDate ? date("date", "Date", initialDate, season) : ""}
+        ${select("area", "Area", areas(areaNames), note?.area, "Choose later")}
         ${select("category", "Category", categories, note?.category, "Choose later")}
         ${select("source", "Source", sources, note?.source, "Choose later")}
       </div>
@@ -66,17 +69,19 @@ export function reflection({ model, season, parsed, today }, note, idp) {
       ${text("rationale", "Why did I make that choice?", 2000, note?.rationale, false, 2)}
       ${text("lesson", "What did I learn?", 2000, note?.lesson, false, 2)}
     </details>
+    ${note ? renderNoteHistory(note, areaNames) : ""}
     ${canPlan ? '<label class="sr-confirm"><input type="checkbox" name="plan">Plan a follow-up after saving</label>' : ""}`,
     note ? "Save changes" : "Save reflection");
 }
 
-export function viewNote(note, archive, idpEnabled) {
+export function viewNote(note, archive, idpEnabled, model, parsed) {
   return wrapper(archive ? "Archive reflection?" : "Original reflection", `
-    ${caption(displayDate(note.date), note.category, note.source, note.archivedAt && "Archived")}
+    ${caption(model && seasonLabel(model, note.seasonId), displayDate(note.date), note.category, note.source, note.archivedAt && "Archived")}
     <p>${e(note.text)}</p>
     ${note.decision ? `<h3>Decision</h3><p>${e(note.decision)}</p>` : ""}
     ${note.rationale ? `<h3>Reason</h3><p>${e(note.rationale)}</p>` : ""}
     ${note.lesson ? `<h3>Lesson</h3><p>${e(note.lesson)}</p>` : ""}
+    ${archive ? "" : renderNoteHistory(note, model?.document?.seasonId === note.seasonId ? parsed : null)}
     ${!archive && note.idp && idpEnabled ? button("idp", "Open IDP focus", note.id, "sr-link") : ""}`,
     archive ? "Archive reflection" : "");
 }
@@ -108,6 +113,16 @@ export function activation({ model, season }, blocks, note) {
     ${note ? agreement(null, 0, note) : blocks.map((block, i) => agreement(block, i)).join("")}
     ${blocks.length > 1 ? "<small>Combined passages keep all original links and use the first agreement. Edit it to cover the full group.</small>" : ""}
     `, "Confirm follow-up");
+}
+
+export function reschedule({ model, season }, item) {
+  return wrapper("Reschedule follow-up", `
+    ${caption(seasonLabel(model, item.seasonId), "Due " + displayDate(item.dueDate))}
+    <h3>${e(item.agreement)}</h3>
+    <p>Move this follow-up to <strong>${e(season.label)}</strong>. Its original date and history stay linked.
+      No check-in will be recorded.</p>
+    ${date("nextDate", "New check-in date", "", season)}
+    ${caption(seasonDates(season))}`, "Confirm new date");
 }
 
 export function checkin({ model, parsed, today }, item, link) {
@@ -150,6 +165,9 @@ export function buildCommand(form, editor, state) {
     type, id: note?.id, seasonId, date: value("date"), text: value("observation"),
     decision: value("decision"), rationale: value("rationale"), lesson: value("lesson"),
     source: value("source"), category: value("category"), area: value("area"), idp,
+  };
+  if (type === "reschedule") return {
+    type, id: item.id, seasonId: item.seasonId, nextSeasonId: seasonId, nextDate: value("nextDate"),
   };
   if (type === "checkin") return {
     type, id: item.id, seasonId: item.seasonId, date: value("date"), action: value("action"), effect: value("effect"),

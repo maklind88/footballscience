@@ -39,7 +39,8 @@ function season(state, id) {
 }
 
 export function wasInSeason(item, id) {
-  return item.seasonId === id || item.history.some(record => record.seasonId === id);
+  return item.seasonId === id || item.history.some(record => record.seasonId === id) ||
+    (item.reschedules || []).some(move => move.seasonId === id);
 }
 
 // A continued follow-up still occupies its previous seasons. A later move
@@ -95,6 +96,21 @@ function importDocument(state, cmd, now) {
   return { seasonId: target.id, text: cmd.text, createdAt: now };
 }
 
+// Snapshot only the previous saved content. Neither client-supplied history nor
+// nested copies of earlier versions or IDP references belong in the timeline.
+const reflectionFields = ["date", "text", "area", "category", "source", "decision", "rationale", "lesson"];
+
+function preserveVersions(existing, note, now) {
+  const previous = Object.fromEntries(reflectionFields.map(key => [key, existing[key] ?? ""]));
+  if (reflectionFields.every(key => previous[key] === note[key])) {
+    if (existing.idp?.focusId === note.idp?.focusId && existing.idp?.playerId === note.idp?.playerId) return existing;
+    return { ...existing, idp: note.idp, updatedAt: now };
+  }
+  const revision = { ...previous, createdAt: existing.createdAt,
+    updatedAt: existing.updatedAt || existing.createdAt, replacedAt: now };
+  return { ...note, revisions: [...(existing.revisions || []), revision] };
+}
+
 function changeReflection(state, cmd, now) {
   const existing = state.reflections.find(row => row.id === cmd.id);
   if (cmd.id || cmd.type === "archive") {
@@ -108,7 +124,9 @@ function changeReflection(state, cmd, now) {
   if (existing && cmd.date !== existing.date) {
     for (const item of state.followUps.filter(f => f.reflectionId === existing.id)) {
       const first = item.history[0];
-      check(first ? cmd.date <= first.date && cmd.date <= first.scheduledFor : cmd.date <= item.dueDate,
+      const dates = [first?.date, first?.scheduledFor, item.reschedules?.[0]?.scheduledFor].filter(Boolean);
+      if (!dates.length) dates.push(item.dueDate);
+      check(dates.every(value => cmd.date <= value),
         "Keep the reflection on or before its first follow-up.");
     }
   }
@@ -117,15 +135,16 @@ function changeReflection(state, cmd, now) {
   const note = {
     id: existing?.id || crypto.randomUUID(), createdAt: existing?.createdAt || now, updatedAt: now,
     seasonId: target.id, date: seasonDate(cmd.date, target), text: text(cmd.text, 4000, true),
-    area: choice(cmd.area, ["", "1", "2", "3", "4", "5", "6"]),
-    category: choice(cmd.category, ["", ...categories]), source: choice(cmd.source, ["", ...sources]),
+    area: choice(cmd.area ?? existing?.area, ["", "1", "2", "3", "4", "5", "6"]),
+    category: choice(cmd.category ?? existing?.category, ["", ...categories]),
+    source: choice(cmd.source ?? existing?.source, ["", ...sources]),
     decision: text(cmd.decision ?? existing?.decision, 2000),
     rationale: text(cmd.rationale ?? existing?.rationale, 2000),
     lesson: text(cmd.lesson ?? existing?.lesson, 2000),
     ...(idp && { idp }),
   };
   if (!existing) return [...state.reflections, note];
-  return state.reflections.map(row => row === existing ? note : row);
+  return state.reflections.map(row => row === existing ? preserveVersions(existing, note, now) : row);
 }
 
 function activate(state, cmd, now) {
@@ -160,20 +179,41 @@ function activate(state, cmd, now) {
   return [...state.followUps, ...additions];
 }
 
-function checkIn(state, cmd, now) {
+function updateFollowUp(state, cmd, now) {
   const entry = state.followUps.find(row => row.id === cmd.id);
   check(entry?.status === "open", "Refresh to see the current follow-up.", 409);
   const current = season(state, entry.seasonId);
-  check(cmd.seasonId === undefined || cmd.seasonId === current.id, "The follow-up has changed season.", 409);
+  const reschedule = cmd.type === "reschedule";
+  check(cmd.seasonId === current.id || (!reschedule && cmd.seasonId === undefined), "The follow-up has changed season.", 409);
+  check(cmd.nextSeasonId === undefined || typeof cmd.nextSeasonId === "string");
+  const target = cmd.nextSeasonId ? season(state, cmd.nextSeasonId) : current;
+  if (reschedule || target.id !== current.id) {
+    check(cmd.decision !== "close" && canFollow(current, target, false), "Choose a later season that does not overlap this season.");
+    check(continuationSeasons(state, entry).includes(target), "A source is already in use in that season.", 409);
+  }
+  // Before season moves were supported every check-in belonged to its parent's season.
+  const history = entry.history.map(h => h.seasonId ? h : { ...h, seasonId: current.id, nextSeasonId: current.id });
+  const updated = { ...entry, seasonId: target.id, updatedAt: now, history };
+  if (reschedule) {
+    const move = {
+      seasonId: current.id, nextSeasonId: target.id, scheduledFor: entry.dueDate,
+      nextDate: seasonDate(cmd.nextDate, target, entry.dueDate), createdAt: now,
+    };
+    updated.dueDate = move.nextDate;
+    updated.reschedules = [...(entry.reschedules || []), move];
+  } else {
+    const record = checkIn(state, cmd, entry, current, target, now);
+    updated.status = record.decision === "close" ? "closed" : "open";
+    updated.dueDate = record.nextDate;
+    updated.history.push(record);
+  }
+  return state.followUps.map(row => row === entry ? updated : row);
+}
+
+function checkIn(state, cmd, entry, current, target, now) {
   const note = entry.reflectionId && state.reflections.find(n => n.id === entry.reflectionId);
   const earliest = entry.history.at(-1)?.date || note?.date;
   const close = cmd.decision === "close";
-  check(cmd.nextSeasonId === undefined || typeof cmd.nextSeasonId === "string");
-  const target = cmd.nextSeasonId ? season(state, cmd.nextSeasonId) : current;
-  if (target.id !== current.id) {
-    check(!close && canFollow(current, target, false), "Choose a later season that does not overlap this season.");
-    check(continuationSeasons(state, entry).includes(target), "A source is already in use in that season.", 409);
-  }
   if (cmd.link) check(state.idpEnabled === true, "The linked source is unavailable.", 422);
   const record = {
     id: crypto.randomUUID(), createdAt: now, date: seasonDate(cmd.date, current, earliest), scheduledFor: entry.dueDate,
@@ -183,12 +223,7 @@ function checkIn(state, cmd, now) {
     ...(cmd.link && { link: focusLink(cmd.link) }),
   };
   check(close || record.nextDate > record.date, "Choose a later follow-up date.");
-  // Before season moves were supported every check-in belonged to its parent's season.
-  const history = entry.history.map(h => h.seasonId ? h : { ...h, seasonId: current.id, nextSeasonId: current.id });
-  return state.followUps.map(row => row === entry ? {
-    ...row, seasonId: target.id, updatedAt: now, status: close ? "closed" : "open", dueDate: record.nextDate,
-    history: [...history, record],
-  } : row);
+  return record;
 }
 
 // Produce only fields owned by this command. The original is never resubmitted on edits.
@@ -199,7 +234,8 @@ export function applyReviewCommand(state, cmd, now = new Date().toISOString()) {
     case "reflection":
     case "archive": return { reflections: changeReflection(state, cmd, now) };
     case "activate": return { followUps: activate(state, cmd, now) };
-    case "checkin": return { followUps: checkIn(state, cmd, now) };
+    case "reschedule":
+    case "checkin": return { followUps: updateFollowUp(state, cmd, now) };
     default: check(false);
   }
 }

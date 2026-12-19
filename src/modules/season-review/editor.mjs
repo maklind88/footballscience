@@ -1,17 +1,18 @@
 import { bindDictation } from "../sdp/dictation.mjs";
-import { activation, checkin, preview, reflection, viewNote } from "./forms.mjs";
+import { activation, checkin, preview, reflection, reschedule, viewNote } from "./forms.mjs";
 import { dateRange, seasonDates, sourceBlocks } from "./ui.mjs";
 
 function body(state, editor) {
   const { type, note, idp, item } = editor;
   if (type === "import") return preview(state, editor.parsed);
   if (type === "reflection") return reflection(state, note, idp);
+  if (type === "reschedule") return reschedule(state, item);
   if (type === "checkin") return checkin(state, item, idp);
   if (type === "activate") {
     editor.blocks = note ? [] : sourceBlocks(state.parsed, [...state.selected]);
     return activation(state, editor.blocks, note);
   }
-  return viewNote(note, type === "archive", state.model.idpEnabled);
+  return viewNote(note, type === "archive", state.model.idpEnabled, state.model, state.parsed);
 }
 
 function updateCheckin(form, model, item) {
@@ -72,6 +73,14 @@ export function showDialog(root, state, editor, cancel, save) {
   });
   dialog.showModal();
   form.elements.observation?.focus();
+  if (editor.revision !== undefined) {
+    const row = form.querySelector(`[data-sr-revision="${Number(editor.revision)}"]`);
+    if (row) {
+      row.closest("details").open = true;
+      row.focus({ preventScroll: true });
+      row.scrollIntoView({ block: "start" });
+    }
+  }
   return {
     ...editor, form, canDiscard,
     message(text) { form.querySelector("[data-sr-error]").textContent = text; },

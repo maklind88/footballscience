@@ -1,0 +1,25 @@
+.season-review .sr-search-bar {
+  display: grid;
+  align-items: end;
+  gap: .25rem 1.25rem;
+}
+.season-review .sr-search summary { width: fit-content; }
+.season-review .sr-search .sr-filters label:first-child { grid-column: auto; }
+.season-review .sr-search [data-sr-results] {
+  scroll-margin-top: calc(var(--sr-header-height, 0px) + 1rem);
+}
+.season-review .sr-search [data-sr-results]:focus { outline: none; }
+.season-review .sr-search mark {
+  background: color-mix(in srgb, var(--sr-accent) 18%, var(--sr-paper));
+  color: var(--sr-ink);
+  font-weight: 640;
+  border-radius: .15em;
+}
+.season-review .sr-search .sr-tools { margin-top: .7rem; }
+.season-review .sr-search-pages {
+  border-top: 1px solid var(--sr-border);
+  padding-top: 1rem;
+}
+@container (min-width: 38rem) {
+  .season-review .sr-search-bar { grid-template-columns: minmax(0, 1fr) auto; }
+}

@@ -65,7 +65,10 @@ async function execute(actor, state, body, call) {
   }
   if (cmd.type === "import" && cmd.confirmed !== true) fail(400);
   const patch = applyReviewCommand(state, cmd);
-  const input = { teamId, clubId, version, action: cmd.type, ...seasonGuards(state, cmd, patch) };
+  // The RPC's checkin action writes the validated followUps array as a whole.
+  // Only the domain adds history, so a schedule change records no check-in.
+  const action = cmd.type === "reschedule" ? "checkin" : cmd.type;
+  const input = { teamId, clubId, version, action, ...seasonGuards(state, cmd, patch) };
   if (patch.document) input.body = patch.document.text;
   if (patch.reflections) input.reflections = patch.reflections;
   if (patch.followUps) input.followUps = patch.followUps;
@@ -82,7 +85,7 @@ async function execute(actor, state, body, call) {
 // The RPC locks the dates we actually validated, including both sides of a move.
 function seasonGuards(state, cmd, patch) {
   const ids = new Set();
-  if (cmd.type === "checkin") {
+  if (cmd.type === "checkin" || cmd.type === "reschedule") {
     ids.add(state.followUps.find(item => item.id === cmd.id).seasonId);
     ids.add(patch.followUps.find(item => item.id === cmd.id).seasonId);
   } else if (cmd.type === "archive") {

@@ -47,7 +47,7 @@ test("Quick capture uses today's date only inside the selected season and keeps 
   const state = { model, season: current, today: day };
   assert.match(reflection(state), /name="date" required value="2029-12-05"/);
   const past = reflection({ ...state, season: previous });
-  assert.match(past, /<details open><summary>Date/);
+  assert.match(past, /<label>Date<input[^>]*><\/label>\s*<details[^>]*><summary>Add details/);
   assert.match(past, /name="date" required value="" min="2028-09-01" max="2029-03-31"/);
   assert.equal(new Set(areas().map(([, title]) => title)).size, 6);
   assert.doesNotMatch(reflection(state), /Area [1-6]/);

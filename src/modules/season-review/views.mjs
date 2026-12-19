@@ -1,8 +1,9 @@
-import { categories, sources } from "./domain.mjs";
+import { wasInSeason, continuationSeasons } from "./domain.mjs";
+import { reflections } from "./search.mjs";
 import { renderDocument } from "./document.mjs";
 import { renderSeasonSummary } from "./summary.mjs";
-import { areaLabel, areas, button, caption, displayDate, e, includesYear, originNote,
-  seasonDates, seasonLabel, select, sourceBlocks, targetSeasons } from "./ui.mjs";
+import { areaLabel, button, caption, displayDate, e, includesYear, originNote,
+  seasonDates, seasonLabel, sourceBlocks, targetSeasons } from "./ui.mjs";
 
 const pages = { overview: "Overview", reflections: "Reflections", follow: "Follow-up" };
 
@@ -16,7 +17,8 @@ export function seasonSummary({ model, season }) {
 
 export function workspace(state) {
   const { model, page, season } = state;
-  const home = model.seasons.find(s => s.id === state.homeSeasonId);
+  const reader = page === "overview" && season && model.document?.seasonId === season.id;
+  const back = returnLink(state);
   return `<div class="sr-between sr-navigation">
     <nav aria-label="Season Review">${Object.entries(pages).map(([key, label]) =>
       `<button type="button" data-sr-action="page" data-ref="${key}" ${page === key ? 'aria-current="page"' : ""}>${label}</button>`
@@ -25,7 +27,7 @@ export function workspace(state) {
   </div>
   <p role="status" data-sr-message tabindex="-1"></p>
   <div class="sr-content" tabindex="-1">
-    ${home && season && home.id !== season.id ? `<div>${button("back", "Back to " + home.label, "", "sr-link")}</div>` : ""}
+    ${back && !reader ? `<div class="sr-return">${back}</div>` : ""}
     ${!season ? noSeason(model) : ({ overview, reflections, follow })[page](state)}</div>`;
 }
 
@@ -39,33 +41,80 @@ function agenda({ model, season }) {
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 }
 
-function overview(state) {
-  const { model, season, parsed, selected } = state;
-  const active = agenda(state).slice(0, 3);
+function returnLink({ model, season, homeSeasonId, returnTo }) {
+  if (returnTo) return button("return", returnTo.page === "reflections" ? "Back to search" : "Back to follow-up", "", "sr-link");
+  const home = model.seasons.find(s => s.id === homeSeasonId);
+  return home && season && home.id !== season.id ? button("back", "Back to " + home.label, "", "sr-link") : "";
+}
+
+function earlierOpen({ model, season }) {
+  const prior = new Set(model.seasons.filter(s => s.endsOn < season.startsOn).map(s => s.id));
+  return model.followUps.filter(item => prior.has(item.seasonId) && item.status === "open")
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+}
+
+function nextConversations(state) {
+  const open = agenda(state);
+  const older = earlierOpen(state);
+  if (!open.length && !older.length) return "";
+  // Reserve room for an older agreement without pushing this season off the overview.
+  const current = open.slice(0, older.length ? 2 : 3);
+  const active = [...current, ...older.slice(0, 3 - current.length)];
+  return `<section class="sr-panel"><div class="sr-between">
+    <h2>Next conversations</h2>${button("page", "All follow-ups", "follow", "sr-link")}</div>
+    ${active.map(item => `<div class="sr-row sr-between"><div class="sr-grow">
+      ${due(item, state.today)}<p class="sr-summary">${e(item.agreement)}</p>
+      ${caption(item.seasonId !== state.season.id && seasonLabel(state.model, item.seasonId), item.contact)}</div>
+      ${nextAction(state, item)}</div>`).join("")}
+    </section>`;
+}
+
+function nextAction({ model, season }, item) {
+  if (item.seasonId === season.id) return button("checkin", "Check in", item.id, "sr-primary");
+  if (continuationSeasons(model, item).some(s => s.id === season.id)) return button("reschedule", "Reschedule", item.id);
+  return button("open-follow", "Open " + seasonLabel(model, item.seasonId), item.id);
+}
+
+function latest({ model, season, parsed }) {
   const notes = model.reflections.filter(n => !n.archivedAt && n.seasonId === season.id)
-    .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || "").localeCompare(a.createdAt || "")).slice(0, 3);
+  if (!notes.length) return "";
+  const areas = model.document?.seasonId === season.id ? parsed : null;
+  return `<section class="sr-panel"><div class="sr-between">
+    <h2>Latest reflections</h2>${button("page", "View all", "reflections", "sr-link")}</div>
+    ${notes.map(n => `<button type="button" class="sr-row sr-note" data-sr-action="note" data-ref="${e(n.id)}">
+      ${caption(displayDate(n.date), n.category, areaLabel(areas, n.area))}<span class="sr-summary">${e(n.text)}</span>
+    </button>`).join("")}</section>`;
+}
+
+function overview(state) {
+  const { model, season, parsed } = state;
   const showDocument = parsed && model.document.seasonId === season.id;
-  const activity = !active.length && !notes.length ? "" : `<div class="sr-grid">
-    <section class="sr-panel"><div class="sr-between">
-      <h2>Next conversations</h2>${button("page", "All follow-ups", "follow", "sr-link")}</div>
-      ${active.map(item => `<div class="sr-row sr-between"><div class="sr-grow">
-        ${due(item, state.today)}<p class="sr-summary">${e(item.agreement)}</p>${caption(item.contact)}</div>
-        ${button("checkin", "Check in", item.id)}</div>`).join("") || empty("No check-ins scheduled.")}</section>
-    <section class="sr-panel"><div class="sr-between">
-      <h2>Latest reflections</h2>${button("page", "View all", "reflections", "sr-link")}</div>
-      ${notes.map(n => `<button type="button" class="sr-row sr-note" data-sr-action="note" data-ref="${e(n.id)}">
-        ${caption(displayDate(n.date), n.category, areaLabel(parsed, n.area))}<span class="sr-summary">${e(n.text)}</span>
-      </button>`).join("") || empty("Add a short note while it’s fresh. You can organise it later.")}</section>
-    </div>`;
-  return `${activity}
-    ${!showDocument || notes.length ? renderSeasonSummary(state) : ""}
-    ${showDocument ? `<section class="sr-panel sr-original"><div class="sr-between">
-      <div><h2>Season reflection</h2>${caption("Original", displayDate(model.document.createdAt), "Read only")}</div>
-      ${button("jump", "Go to checklist", parsed.checklist[0]?.id, "sr-link")}</div>
-      <p class="sr-help">Select passages or checklist items to plan a follow-up. Only confirmed items carry over.</p>
-      ${renderDocument(parsed, { selectable: true, selected: [...selected] })}
-      </section><div class="sr-selection" data-sr-selection ${selected.size ? "" : "hidden"}>${selectionBar(state)}</div>`
-      : invitation(model, season)}`;
+  const next = nextConversations(state);
+  const notes = latest(state);
+  const prior = invitation(state);
+  const start = !showDocument && !next && !notes ? `<section class="sr-panel sr-start">
+    <h2>What’s worth remembering?</h2>
+    <p>Use <strong>Add Reflection</strong> to capture one thought from training, a match or a conversation.</p>
+    </section>` : "";
+  const activity = next + prior + (notes || start) + renderSeasonSummary(state);
+  return showDocument ? reader(state, activity) : activity;
+}
+
+function reader(state, activity) {
+  const { parsed, selected, selecting } = state;
+  const mode = selecting ? "Read" : "Select for follow-up" + (selected.size ? " (" + selected.size + ")" : "");
+  return `<div class="sr-between sr-reader-tools">
+      ${returnLink(state) || button("jump", "Contents", "index", "sr-link")}
+      <div class="sr-tools">${parsed.checklist.length ? button("jump", "Go to checklist", parsed.checklist[0].id, "sr-link") : ""}
+        ${button("select-mode", mode, "", selecting ? "sr-primary" : "")}</div>
+    </div>
+    ${activity}
+    <section class="sr-panel sr-original">
+    <div class="sr-reader-title"><h2>Season reflection</h2>
+      ${caption("Original", displayDate(state.model.document.createdAt), "Read only")}</div>
+    ${renderDocument(parsed, { selectable: selecting, selected: [...selected] })}
+    </section><div class="sr-selection" data-sr-selection ${selecting && selected.size ? "" : "hidden"}>${selectionBar(state)}</div>`;
 }
 
 export function selectionBar({ model, selected }) {
@@ -76,65 +125,32 @@ export function selectionBar({ model, selected }) {
       : "<span>No later season is available for all selected passages. Check existing follow-ups or add a season on Home.</span>"}`;
 }
 
-function invitation(model, season) {
+function invitation({ model, season, parsed }) {
   if (!model.document && season.id === model.importSeasonId && includesYear(season, "2026")) {
     return `<section class="sr-panel sr-import"><div class="sr-between"><div class="sr-grow">
     <h2>Preview your 2026 reflection</h2>
     <p>Choose the Markdown file. Only Part B will appear, and it stays on this device until you confirm.</p>
     </div>${button("choose", "Choose file")}<input type="file" accept=".md,text/markdown" aria-label="Season reflection file" hidden></div></section>`;
   }
+  const originalSeason = model.document?.seasonId || model.importSeasonId;
   const previous = model.seasons.filter(s => s.endsOn < season.startsOn && (
-    s.id === model.importSeasonId || model.reflections.some(n => n.seasonId === s.id && !n.archivedAt) ||
-    model.followUps.some(f => f.seasonId === s.id)
+    s.id === originalSeason || model.reflections.some(n => n.seasonId === s.id && !n.archivedAt) ||
+    model.followUps.some(f => wasInSeason(f, s.id))
   )).sort((a, b) => b.endsOn.localeCompare(a.endsOn))[0];
   if (!previous) return "";
   const saved = model.document?.seasonId === previous.id;
   const count = model.reflections.filter(n => n.seasonId === previous.id && !n.archivedAt).length;
-  return `<section class="sr-panel sr-between">
-    <div class="sr-grow"><h2>Previous season</h2>
+  const skipped = model.seasons.some(s => s.endsOn > previous.endsOn && s.endsOn < season.startsOn);
+  return `<section class="sr-panel sr-between sr-prior">
+    <div class="sr-grow"><h2>${skipped ? "From an earlier season" : "From last season"}</h2>
       ${caption(seasonDates(previous), saved && "Original reflection", count && count + (count === 1 ? " reflection" : " reflections"))}
-    </div>${button("open-season", "Open " + previous.label, previous.id)}</section>`;
+    </div><div class="sr-tools">${button("open-season", "Open " + previous.label, previous.id)}
+      ${saved && parsed?.checklist.length ? button("original", "Go to checklist", parsed.checklist[0].id, "sr-link") : ""}
+    </div></section>`;
 }
 
 function empty(message) {
   return `<p class="sr-empty">${message}</p>`;
-}
-
-function reflections(state) {
-  const { parsed, filters } = state;
-  return `<section class="sr-panel">
-    <div class="sr-filters" data-sr-filters>
-      <label>Search<input name="search" type="search" autocomplete="off" value="${e(filters.search)}" placeholder="Find a reflection"></label>
-      ${select("area", "Area", areas(parsed), filters.area, "All areas")}
-      ${select("category", "Category", categories, filters.category, "All categories")}
-      ${select("source", "Source", sources, filters.source, "All sources")}
-      ${select("archive", "Show", [["active", "Active"], ["archived", "Archived"]], filters.archive)}
-    </div>
-    ${state.model.seasons.length > 1 ? `<label class="sr-all-seasons" data-sr-filters>
-      <input type="checkbox" name="allSeasons" ${filters.allSeasons ? "checked" : ""}> Search across seasons</label>` : ""}
-    <div data-sr-results>${reflectionList(state)}</div></section>`;
-}
-
-export function reflectionList({ model, season, parsed, filters }) {
-  const query = (filters.search || "").trim().toLowerCase();
-  const visible = new Set(filters.allSeasons ? model.seasons.map(s => s.id) : [season.id]);
-  const notes = model.reflections.filter(n => visible.has(n.seasonId) &&
-    !!n.archivedAt === (filters.archive === "archived") && ["area", "category", "source"].every(k => !filters[k] || filters[k] === n[k]) &&
-    [n.text, n.source, n.category, n.decision, n.rationale, n.lesson, areaLabel(parsed, n.area),
-      seasonLabel(model, n.seasonId)].join(" ").toLowerCase().includes(query)
-  ).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
-  return notes.map(n => `<article class="sr-row">${caption(filters.allSeasons && seasonLabel(model, n.seasonId),
-    displayDate(n.date), areaLabel(parsed, n.area), n.category, n.source)}
-    <p>${e(n.text)}</p>
-    ${n.decision ? `<p><strong>Decision</strong> · ${e(n.decision)}</p>` : ""}
-    ${n.rationale ? `<p><strong>Why</strong> · ${e(n.rationale)}</p>` : ""}
-    ${n.lesson ? `<p><strong>Lesson</strong> · ${e(n.lesson)}</p>` : ""}
-    <div class="sr-tools">${model.idpEnabled && n.idp ? button("idp", "Open IDP focus", n.id, "sr-link") : ""}
-    ${n.seasonId !== season.id ? button("open-season", "Open " + seasonLabel(model, n.seasonId), n.seasonId)
-      : n.archivedAt ? "" : button("note", "Edit", n.id) +
-      (targetSeasons(model, n).length ? button("from-note", "Follow up", n.id) : "") +
-      button("archive", "Archive", n.id, "sr-link")}</div>
-  </article>`).join("") || empty("No reflections to show.");
 }
 
 function due(item, today) {
@@ -143,18 +159,22 @@ function due(item, today) {
 }
 
 function follow(state) {
-  const open = agenda(state);
-  const continued = state.model.followUps.filter(f => f.seasonId !== state.season.id &&
-    (f.sourceSeasonId === state.season.id || f.history.some(h => h.seasonId === state.season.id)));
-  const closed = state.model.followUps.filter(f => f.seasonId === state.season.id && f.status === "closed")
+  const { model, season } = state;
+  const continued = model.followUps.filter(f => f.seasonId !== season.id &&
+    (f.sourceSeasonId === season.id || wasInSeason(f, season.id)));
+  const closed = model.followUps.filter(f => f.seasonId === season.id && f.status === "closed")
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  return `<section class="sr-panel"><h2>Next conversations</h2>
-      ${open.map(f => followRow(state, f)).join("") || empty("Nothing scheduled. Plan a follow-up from a reflection.")}
-    </section>
-    ${continued.length ? `<section class="sr-panel"><h2>Continued in later seasons</h2>
-      ${continued.map(f => followRow(state, f)).join("")}</section>` : ""}
-    <section class="sr-panel"><h2>Closed</h2>
-      ${closed.map(f => followRow(state, f)).join("") || empty("No closed follow-ups.")}</section>`;
+  const section = (title, items) => items.length ? `<section class="sr-panel"><h2>${title}</h2>
+    ${items.map(f => followRow(state, f)).join("")}</section>` : "";
+  return section("Next conversations", agenda(state)) + section("Still open from earlier seasons", earlierOpen(state))
+    + section("Continued in later seasons", continued) + section("Closed", closed)
+    || `<section class="sr-panel"><h2>Next conversations</h2>
+      ${empty("Nothing scheduled. Choose Follow up on a reflection, or plan a follow-up when you save a new one.")}
+      <div class="sr-tools">
+        ${model.reflections.some(n => n.seasonId === season.id && !n.archivedAt) ? button("page", "View reflections", "reflections") : ""}
+        ${state.parsed?.checklist.length && targetSeasons(model).some(s => s.id === season.id)
+          ? button("original", "Go to checklist", state.parsed.checklist[0].id, "sr-link") : ""}
+      </div></section>`;
 }
 
 function originLinks(parsed, blocks) {
@@ -176,18 +196,24 @@ function followRow({ model, parsed, today, season }, item) {
   const blocks = sourceBlocks(parsed, item.blockIds);
   const open = item.status === "open";
   const last = item.history.at(-1);
-  return `<article class="sr-row sr-follow">
+  const earlier = model.seasons.some(s => s.id === item.seasonId && s.endsOn < season.startsOn);
+  const actions = item.seasonId !== season.id && !earlier ? nextAction({ model, season }, item)
+    : open ? `<div class="sr-tools">${due(item, today)}${nextAction({ model, season }, item)}</div>` : "";
+  return `<article class="sr-row sr-follow" data-sr-item="${e(item.id)}" tabindex="-1">
     <div class="sr-between"><div class="sr-grow">
       ${caption(item.category, (item.sourceSeasonId === item.seasonId ? "Added in " : "From ") + seasonLabel(model, item.sourceSeasonId))}
       <h3>${e(item.agreement)}</h3>${item.contact ? caption("With", item.contact) : ""}
-    </div>${item.seasonId !== season.id ? button("open-season", "Open " + seasonLabel(model, item.seasonId), item.seasonId)
-      : open ? `<div class="sr-tools">${due(item, today)}${button("checkin", "Check in", item.id, "sr-primary")}</div>` : ""}</div>
+    </div>${actions}</div>
     <div class="sr-tools">${note ? button("source-note", "View reflection", note.id, "sr-link") : ""}
       ${originLinks(parsed, blocks)}
     </div>
+    ${item.reschedules?.length ? `<details><summary>Rescheduled (${item.reschedules.length})</summary>
+      ${item.reschedules.map(move => `<p>${caption(seasonLabel(model, move.seasonId), displayDate(move.scheduledFor))}
+        → ${caption(seasonLabel(model, move.nextSeasonId), displayDate(move.nextDate))}</p>`).reverse().join("")}
+    </details>` : ""}
     ${last ? `<p class="sr-summary"><strong>Latest effect</strong> · ${e(last.effect || "Unknown")}</p>
       <details><summary>Check-in history (${item.history.length})</summary>
-        ${item.history.map((entry, i) => `<div class="sr-row">
+        ${item.history.map((entry, i) => `<div class="sr-row" data-sr-entry="${i}" tabindex="-1">
           ${caption(seasonLabel(model, entry.seasonId || item.seasonId), displayDate(entry.date), { keep: "Keep", adjust: "Adjust", close: "Close" }[entry.decision],
             entry.nextDate && "Next check-in " + displayDate(entry.nextDate))}
           <p><strong>Action</strong> · ${e(entry.action)}</p><p><strong>Effect</strong> · ${e(entry.effect || "Unknown")}</p>

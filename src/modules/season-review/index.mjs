@@ -6,7 +6,8 @@ import { showDialog } from "./editor.mjs";
 import { buildCommand } from "./forms.mjs";
 import { button, targetSeasons } from "./ui.mjs";
 import { wasInSeason } from "./domain.mjs";
-import { reflectionList, seasonSummary, selectionBar, workspace } from "./views.mjs";
+import { changeSeason, jump, navigate, revealFollow, updateResults } from "./navigation.mjs";
+import { seasonSummary, selectionBar, workspace } from "./views.mjs";
 
 function initialSeason(model, win, today) {
   let id;
@@ -17,21 +18,6 @@ function initialSeason(model, win, today) {
   if (id) return model.seasons.find(s => s.id === id);
   const active = model.seasons.filter(s => s.startsOn <= today && today <= s.endsOn);
   return active.length === 1 ? active[0] : undefined;
-}
-
-function changeSeason(state, season, page) {
-  state.selected.clear();
-  state.season = season;
-  state.filters = {};
-  const pending = season && state.model.followUps.some(item => item.seasonId === season.id && item.status === "open");
-  state.page = page || (pending ? "follow" : "overview");
-}
-
-function jump(root, id) {
-  if (!/^(index|b\d+)$/.test(id)) return;
-  const element = root.querySelector("#sr-block-" + id);
-  element?.focus({ preventScroll: true });
-  element?.scrollIntoView({ block: "start" });
 }
 
 function markActivated(root, model) {
@@ -58,9 +44,13 @@ export function mountSeasonReview(context) {
   header.className = "workspace-top-card";
   const summary = doc.createElement("div");
   summary.className = "workspace-top-card__actions sr-heading";
-  const headerSize = new win.ResizeObserver(() => {
-    root.style.setProperty("--sr-header-height", header.offsetHeight + "px");
-  });
+  function measure() {
+    const sticky = win.getComputedStyle(header).position === "sticky";
+    root.style.setProperty("--sr-header-height", (sticky ? header.offsetHeight : 0) + "px");
+    const tools = root.querySelector(".sr-reader-tools");
+    if (tools) root.style.setProperty("--sr-reader-height", tools.offsetHeight + "px");
+  }
+  const headerSize = new win.ResizeObserver(measure);
   const controller = new win.AbortController();
   const { signal } = controller;
   const request = createClient(context, signal);
@@ -90,11 +80,15 @@ export function mountSeasonReview(context) {
       header.innerHTML = renderWorkspaceTopCardIdentity({ title: "Season Review" });
       header.append(summary);
       host.prepend(header);
-      headerSize.observe(header);
     }
     summary.innerHTML = seasonSummary(state);
     root.innerHTML = workspace(state);
-    if (state.model.document && state.page === "overview") markActivated(root, state.model);
+    if (state.selecting && state.page === "overview") markActivated(root, state.model);
+    headerSize.disconnect();
+    headerSize.observe(header);
+    const tools = root.querySelector(".sr-reader-tools");
+    if (tools) headerSize.observe(tools);
+    measure();
     message(notice);
     root.querySelector(".sr-content").focus({ preventScroll: true });
     if (incoming && state.season) {
@@ -111,8 +105,8 @@ export function mountSeasonReview(context) {
     close();
     headerSize.disconnect();
     header.remove();
+    changeSeason(state, null);
     state.model = state.parsed = null;
-    state.selected.clear();
     root.innerHTML = `<section class="sr-panel"><p role="alert">Could not open this workspace.</p>
       ${button("refresh", "Try again")}</section>`;
   }
@@ -143,18 +137,20 @@ export function mountSeasonReview(context) {
       if (!current()) return;
       close();
       install(model);
-      const destination = type === "checkin" && model.followUps.find(f => f.id === command.id)?.seasonId;
+      const destination = ["checkin", "reschedule"].includes(type) && model.followUps.find(f => f.id === command.id)?.seasonId;
       const season = model.seasons.find(s => s.id === (destination || command.seasonId || state.season.id));
       const moved = destination && destination !== state.season.id;
-      if (type === "activate" || moved) changeSeason(state, season, "follow");
+      if (type === "activate" || type === "reschedule" || moved) changeSeason(state, season, "follow");
       else state.season = season;
       if (type === "reflection") {
+        state.returnTo = null;
         state.filters = {};
         state.page = "reflections";
       }
       if (type === "import") state.page = "overview";
       render(type === "archive" ? "Reflection archived." : "Saved privately.");
       if (type === "activate" || type === "reflection" || moved) host.scrollIntoView({ block: "start" });
+      if (type === "reschedule") revealFollow(root, command.id);
       if (plan && type === "reflection") {
         const note = command.id ? model.reflections.find(n => n.id === command.id) : model.reflections.at(-1);
         open({ type: "activate", note });
@@ -209,7 +205,8 @@ export function mountSeasonReview(context) {
   function filter({ target }) {
     if (busy || !current() || !target.closest("[data-sr-filters]")) return;
     state.filters[target.name] = target.type === "checkbox" ? target.checked : target.value;
-    root.querySelector("[data-sr-results]").innerHTML = reflectionList(state);
+    state.filters.page = 1;
+    updateResults(root, state);
   }
   async function linkedFocus(ref, note) {
     const [id, index] = ref.split("/");
@@ -237,6 +234,8 @@ export function mountSeasonReview(context) {
     if (action === "choose") return root.querySelector("[type=file]").click();
     if (action === "idp" || action === "evidence") return linkedFocus(ref, note);
     if (action === "add" || action === "note") return open({ type: "reflection", note });
+    if (action === "search-note") return open({ type: "source-note", note, revision: control.dataset.revision });
+    if (action === "reschedule") return open({ type: action, item: model.followUps.find(f => f.id === ref) });
     if (action === "archive" || action === "source-note") return open({ type: action, note });
     if (action === "from-note" || action === "activate") return open({ type: "activate", note });
     if (action === "attach" || action === "checkin") {
@@ -246,25 +245,12 @@ export function mountSeasonReview(context) {
       if (editor?.form.elements.observation.value && !editor.canDiscard()) return;
       return open({ type: "checkin", item, idp: editor?.idp });
     }
-    if (action === "jump") return jump(root, ref);
-    if (action === "back" || action === "open-season") {
-      const target = model.seasons.find(s => s.id === (action === "back" ? state.homeSeasonId : ref));
-      if (!target) return message("This season is no longer available.");
-      changeSeason(state, target, action === "open-season" ? "overview" : undefined);
-      render();
-      return host.scrollIntoView({ block: "start" });
-    }
-    if (action === "original") {
-      changeSeason(state, model.seasons.find(s => s.id === model.document.seasonId), "overview");
-      render();
-      return jump(root, ref || "index");
-    }
     if (action === "clear") {
       state.selected.clear();
       root.querySelectorAll("[data-sr-select]:checked").forEach(box => { box.checked = false; });
       root.querySelector("[data-sr-selection]").hidden = true;
     }
-    if (action === "page") { state.page = ref; render(); host.scrollIntoView({ block: "start" }); }
+    navigate(root, state, control, render, message);
   }
   root.addEventListener("click", click, { signal });
   root.addEventListener("change", change, { signal });
@@ -273,6 +259,7 @@ export function mountSeasonReview(context) {
   return () => {
     controller.abort();
     close();
+    changeSeason(state, null);
     state.model = state.parsed = null;
     headerSize.disconnect();
     host.replaceChildren();

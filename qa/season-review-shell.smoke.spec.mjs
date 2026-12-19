@@ -8,7 +8,7 @@ const privateText = "A private note for the fixture.";
 const link = { playerId, focusId };
 const focusSelector = '[data-idp-select-focus="' + focusId + '"]';
 
-async function fixture(page, { owner = true, workspace = "schedule" } = {}) {
+async function fixture(page, { owner = true, workspace = "schedule", original = false } = {}) {
   const { server } = await installSdpAppFixture(page, { canPreviewWorkspaces: owner });
   const actorId = server.actor.id;
   const review = {
@@ -20,6 +20,14 @@ async function fixture(page, { owner = true, workspace = "schedule" } = {}) {
     ],
     reflections: [{ id: "qa-note", seasonId: "qa-season", text: privateText, date: "2026-01-02", idp: link }],
   };
+  if (original) {
+    review.importSeasonId = "qa-season";
+    review.document = { seasonId: "qa-season", createdAt: "2026-12-31", text: [
+      "# Del B – A year of coaching 2026", "## 1. Set pieces", "### 1.1 Defending corners",
+      ...Array.from({ length: 70 }, (_, i) => "Exercise " + i + ": defend a corner and recover into shape.\n"),
+      "## 2. Checklist", ...Array.from({ length: 22 }, (_, i) => "- [ ] Review routine " + (i + 1) + ". Se 1.1."),
+    ].join("\n") };
+  }
   await page.addInitScript(({ actorId, teamId }) => {
     localStorage.setItem("football-home-season-v1:" + JSON.stringify([actorId, teamId]), "qa-season");
   }, { actorId, teamId });
@@ -65,7 +73,8 @@ test("Season Review follows the Home selection without duplicate controls", asyn
   await expect(root.locator(".sr-heading")).toContainText("Only you");
   await expect(root.locator(".sr-heading :is(select, button)")).toHaveCount(0);
   await expect(root.locator('[aria-current="page"]')).toHaveText("Overview");
-  await expect(root).toContainText("Season Summary");
+  await expect(root).not.toContainText("Season Summary");
+  await expect(root).toContainText("From last season");
   await expect(root).not.toContainText("Part B");
   await expect(root).not.toContainText(privateText);
   await expect(root.getByRole("button", { name: "Open QA season" })).toBeVisible();
@@ -183,4 +192,34 @@ test("A private bookmark can open the exact linked IDP card on a fresh mobile se
   await expect(page.locator(focusSelector)).toBeInViewport();
   expect(calls.resolve).toHaveLength(1);
   await expect(root).toBeEmpty();
+});
+
+test("The original stays readable below the shared header on mobile and desktop", async ({ page }, info) => {
+  const { root, calls } = await fixture(page, { workspace: "season-review", original: true });
+  const button = name => root.getByRole("button", { name, exact: true });
+  const first = root.locator(".srd-check").first();
+  for (const width of [1180, 390, 320]) {
+    await page.setViewportSize({ width, height: 763 });
+    await button("Overview").click();
+    await expect(root.locator(".sr-digest")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("overview-" + width + ".png") });
+    await button("Go to checklist").click();
+    await expect(first).toBeFocused();
+    const tools = root.locator(".sr-reader-tools");
+    await expect(tools).toBeInViewport({ ratio: .98 });
+    await expect(first).toBeInViewport({ ratio: .98 });
+    const positions = await Promise.all([tools.boundingBox(), first.boundingBox()]);
+    expect(positions[1].y).toBeGreaterThanOrEqual(positions[0].y + positions[0].height);
+    await page.screenshot({ path: info.outputPath("checklist-" + width + ".png") });
+    await button("Select for follow-up").click();
+    await expect(first.locator("input")).toBeInViewport();
+    await first.locator("input").check();
+    await expect(root.locator("[data-sr-selection]")).toBeInViewport();
+    await page.screenshot({ path: info.outputPath("choose-" + width + ".png") });
+    await button("Clear").click();
+    await button("Read").click();
+    await expect(root.locator(".srd-body input")).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  expect(calls.resolve).toEqual([]);
 });

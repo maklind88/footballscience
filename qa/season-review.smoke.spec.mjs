@@ -9,13 +9,14 @@ const markdown = [
   ...Array.from({ length: 22 }, (_, i) => "- [ ] Survey " + i + ". Se 1.1."),
 ].join("\n");
 
-async function show(page, width, { homeSeason = "2026", document = null, importSeasonId = "2026" } = {}) {
+async function show(page, width, { homeSeason = "2026", document = null, importSeasonId = "2026", seed } = {}) {
   await page.clock.setFixedTime(new Date("2026-03-01T12:00:00Z"));
   const state = {
     ok: true, actorId: "qa", teamId: "one", actorName: "QA Reader", teamName: "Demo XI", clubId: "abc",
     clubName: "Demo Club", reflections: [], followUps: [], version: 0, document, importSeasonId,
     seasons: ["2026", "2027"].map(id => ({ id, label: "Season " + id, startsOn: id + "-01-01", endsOn: id + "-12-31" })),
   };
+  seed?.(state);
   const commands = [];
   await page.setViewportSize({ width, height: 812 });
   await page.route("**/qa/isolated-season-review", route => route.fulfill({
@@ -91,7 +92,11 @@ test("Preview stays local until confirmed. Multiple sources can share one follow
   await expect(dialog).toHaveCount(0);
   expect(commands).toEqual([{ type: "import", seasonId: "2026", confirmed: true, text: markdown }]);
   expect(state.followUps).toEqual([]);
+  await expect(page.locator(".srd-body input")).toHaveCount(0);
   await click("Go to checklist");
+  await expect(page.locator(".srd-check").first()).toBeFocused();
+  await click("Select for follow-up");
+  await expect(page.locator(".srd-check").first()).toBeInViewport();
   await page.locator(".srd-check input").first().check();
   await page.locator(".srd-check input").nth(1).check();
   await click("Follow up in Season 2027");
@@ -151,6 +156,7 @@ test("Mobile capture, search, edit and archive preserve privacy on dismissal and
   await click("Archive");
   await click("Archive reflection");
   await expect(page.locator("[data-sr-results]")).not.toContainText("frost");
+  await page.getByText("Filters", { exact: true }).click();
   await page.locator("select[name=archive]").selectOption("archived");
   await expect(page.locator("[data-sr-results]")).toContainText("frost");
   await fits();
@@ -230,12 +236,17 @@ test("A private decision survives a change of season and stays searchable withou
   await expect(page.locator(".sr-heading")).toContainText("1 Jan 2027");
   await expect(page.locator(".sr-follow")).toContainText("Unknown");
   await click("Overview");
-  await expect(page.locator(".sr-digest")).not.toContainText("Reduce queues");
+  await expect(page.locator(".sr-digest")).toHaveCount(0);
   await click("Reflections");
   await page.getByRole("searchbox").fill("queues");
   await expect(page.locator("[data-sr-results]")).not.toContainText("Reduce queues");
   await page.getByLabel("Search across seasons").check();
   await expect(page.locator("[data-sr-results]")).toContainText("Reduce queues");
+  await click("Open reflection");
+  await expect(dialog).toContainText("Reduce queues");
+  await click("Close");
+  await expect(page.getByRole("searchbox")).toHaveValue("queues");
+  await click("Overview");
   await click("Open Season 2026");
   await page.locator(".sr-digest-group > summary").click();
   await page.locator(".sr-digest-follow > summary").click();
@@ -250,4 +261,156 @@ test("A private decision survives a change of season and stays searchable withou
   expect(state.followUps).toHaveLength(1);
   expect(state.followUps[0].history).toHaveLength(1);
   expect(state.document).toBeNull();
+});
+
+test("A missed conversation moves only on confirmation and keeps its real check-in date", async ({ page }, info) => {
+  const { state, commands, click, field, dialog, fits } = await show(page, 375, {
+    homeSeason: "2027", importSeasonId: null,
+    seed(model) {
+      const apply = cmd => Object.assign(model, applyReviewCommand(model, cmd));
+      apply({ type: "reflection", seasonId: "2026", date: "2026-11-04", text: "Testing corners" });
+      apply({ type: "activate", seasonId: "2026", items: [{ reflectionId: model.reflections[0].id,
+        agreement: "Review corner routines", dueDate: "2026-11-20", blockIds: [] }] });
+    },
+  });
+  await expect(page.locator('[aria-current="page"]')).toHaveText("Overview");
+  await expect(page.locator(".sr-content h2")).toHaveText(["Next conversations", "From last season"]);
+  await fits();
+  await page.screenshot({ path: info.outputPath("missed.png") });
+  await click("Reschedule");
+  await expect(field("nextDate")).toHaveValue("");
+  await expect(field("nextDate")).toHaveAttribute("min", "2027-01-01");
+  await click("Cancel");
+  expect(commands).toEqual([]);
+  expect(state.followUps[0].seasonId).toBe("2026");
+  await click("Follow-up");
+  await expect(page.locator(".sr-follow")).toContainText("20 Nov 2026");
+  await click("Reschedule");
+  await field("nextDate").fill("2027-02-12");
+  await click("Confirm new date");
+  await expect(dialog).toHaveCount(0);
+  expect(commands).toHaveLength(1);
+  expect(state.followUps[0].seasonId).toBe("2027");
+  expect(state.followUps[0].history).toEqual([]);
+  await page.getByText("Rescheduled (1)").click();
+  await expect(page.locator(".sr-follow details")).toContainText("20 Nov 2026");
+  await expect(page.locator(".sr-follow details")).toContainText("12 Feb 2027");
+  await click("Check in");
+  await field("date").fill("2027-02-11");
+  await field("action").fill("Compared set pieces");
+  await field("effect").fill("Better spacing");
+  await field("decision").selectOption("close");
+  await click("Save check-in");
+  await expect(dialog).toHaveCount(0);
+  expect(state.followUps[0].history[0].date).toBe("2027-02-11");
+  await click("Reflections");
+  await page.getByRole("searchbox").fill("spacing");
+  await click("Open follow-up");
+  await expect(page.locator("[data-sr-entry]")).toBeFocused();
+  await expect(page.locator("[data-sr-entry]")).toContainText("Compared set pieces");
+  await click("Back to search");
+  await expect(page.getByRole("searchbox")).toHaveValue("spacing");
+  await expect(page.getByRole("button", { name: "Open follow-up" })).toBeFocused();
+  await fits();
+});
+
+test("Search opens the matching historic reason and keeps the new decision intact", async ({ page }, info) => {
+  const { state, click, field, dialog, fits } = await show(page, 320, { importSeasonId: null });
+  await click("Add Reflection");
+  await expect(field("date")).toHaveValue("2026-03-01");
+  await expect(field("category")).toBeHidden();
+  await field("observation").fill("Adjust the first exercise");
+  await fits();
+  await page.screenshot({ path: info.outputPath("note.png") });
+  await dialog.getByText("Decision and learning").click();
+  await field("rationale").fill("Earlier kick-off");
+  await click("Save reflection");
+  await click("Edit");
+  await field("rationale").fill("Adjust workload");
+  await click("Save changes");
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("searchbox").fill("kick-off");
+  await click("Open reflection");
+  await expect(dialog.locator("[data-sr-revision]")).toBeFocused();
+  await expect(dialog.locator("[data-sr-revision]")).toContainText("Earlier kick-off");
+  await fits();
+  await click("Close");
+  await expect(page.getByRole("searchbox")).toHaveValue("kick-off");
+  expect(state.reflections[0].rationale).toBe("Adjust workload");
+  expect(state.reflections[0].revisions).toHaveLength(1);
+});
+
+test("Read and select preserve position. Document search returns to the exact result page", async ({ page }, info) => {
+  const { commands, click, fits } = await show(page, 390, {
+    homeSeason: "2027", document: { seasonId: "2026", text: markdown, createdAt: "2026-12-31" },
+  });
+  await page.screenshot({ path: info.outputPath("overview.png") });
+  await click("Go to checklist");
+  const first = page.locator(".srd-check").first();
+  await expect(first).toBeFocused();
+  await expect(page.locator(".srd-body input")).toHaveCount(0);
+  const before = (await first.boundingBox()).y;
+  await page.screenshot({ path: info.outputPath("read.png") });
+  await click("Select for follow-up");
+  await expect(page.locator(".srd-check input")).toHaveCount(22);
+  expect(Math.abs((await first.boundingBox()).y - before)).toBeLessThan(15);
+  await first.locator("input").check();
+  await click("Read");
+  await expect(page.locator(".sr-selection")).toBeHidden();
+  await click("Select for follow-up (1)");
+  await expect(first.locator("input")).toBeChecked();
+  await fits();
+  await click("Back to Season 2027");
+  await click("Reflections");
+  await page.getByRole("searchbox").fill("survey");
+  await expect(page.locator("[data-sr-results] article")).toHaveCount(0);
+  await page.getByLabel("Search across seasons").check();
+  await click("Next");
+  const selected = page.getByRole("button", { name: "Open original" }).nth(6);
+  await selected.scrollIntoViewIfNeeded();
+  const offset = (await selected.boundingBox()).y;
+  await selected.click();
+  await expect(page.locator(".srd-check:focus")).toContainText("Survey 16.");
+  await expect(page.locator(".srd-body input")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Back to search" })).toBeInViewport();
+  await click("Back to search");
+  await expect(page.getByRole("searchbox")).toHaveValue("survey");
+  await expect(page.getByLabel("Search across seasons")).toBeChecked();
+  await expect(selected).toBeFocused();
+  expect(Math.abs((await selected.boundingBox()).y - offset)).toBeLessThan(5);
+  await expect(page.locator(".sr-heading")).toContainText("1 Jan 2027");
+  expect(page.url()).not.toContain("survey");
+  expect(commands).toEqual([]);
+});
+
+test("Overview prioritises this season and leaves a place for earlier work", async ({ page }, info) => {
+  const { commands, click, fits } = await show(page, 1180, {
+    homeSeason: "2027", importSeasonId: null,
+    seed(model) {
+      const apply = cmd => Object.assign(model, applyReviewCommand(model, cmd));
+      for (const seasonId of ["2026", "2027"]) {
+        for (const day of ["12", "04", "17"]) {
+          const date = seasonId + "-02-" + day;
+          const text = { "04": "Review our pressing triggers", "12": "Plan the first recovery session", "17": "Check our set pieces" }[day];
+          apply({ type: "reflection", seasonId, date, text, category: "Improve" });
+          apply({ type: "activate", seasonId, items: [{ reflectionId: model.reflections.at(-1).id,
+            agreement: text, dueDate: date, blockIds: [] }] });
+        }
+      }
+    },
+  });
+  await expect(page.locator('[aria-current="page"]')).toHaveText("Overview");
+  await expect(page.locator(".sr-content h2")).toHaveText([
+    "Next conversations", "From last season", "Latest reflections", "Season Summary",
+  ]);
+  const rows = page.locator(".sr-panel").first().locator(".sr-row");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText("4 Feb 2027");
+  await expect(rows.nth(1)).toContainText("12 Feb 2027");
+  await expect(rows.nth(2)).toContainText("4 Feb 2026");
+  await fits();
+  await page.screenshot({ path: info.outputPath("busy.png"), fullPage: true });
+  await click("All follow-ups");
+  await expect(page.locator(".sr-follow")).toHaveCount(6);
+  expect(commands).toEqual([]);
 });

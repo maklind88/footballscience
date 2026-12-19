@@ -1,71 +1,108 @@
+import { createMedicalDisplayHelpers } from "./medical-display-helpers.mjs";
+
 export function createMedicalReportsRenderer({
   escapeHtml, formatMedicalDateLabel, getMedicalDailyStats,
   getMedicalMonthAverageStats, getMedicalWindowAverage, renderReportMetric,
+  renderMedicalPlayerAvatar = createMedicalDisplayHelpers({ escapeHtml }).renderMedicalPlayerAvatar,
 }) {
   const number = (value) => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0;
-  const percent = (value) => value === null || value === undefined ? "-" : `${value}%`;
-  const count = (label, value, detail) => `
+  const dateLabel = (value) => value ? escapeHtml(formatMedicalDateLabel(value)) : "Current date";
+  const count = (label, value, detail = "") => `
     <div class="medical-report-count"><dt>${escapeHtml(label)}</dt>
-    <dd>${escapeHtml(value)}</dd><small>${escapeHtml(detail)}</small></div>`;
+    <dd>${number(value)}${detail ? `<small>${escapeHtml(detail)}</small>` : ""}</dd></div>`;
 
-  return (summary, selectedDate = "") => {
-    const season = summary.season;
-    const reportDate = selectedDate || summary.selectedDate || summary.clinicalDate || "";
-    const clinicalDate = summary.clinicalDate || "";
+  function renderAvailability(reportDate) {
     const stats = getMedicalDailyStats(reportDate);
-    const month = getMedicalMonthAverageStats();
-    const recent = getMedicalWindowAverage();
-    const total = [stats.fullCount, stats.modifiedCount, stats.unavailableCount, stats.unloggedCount].reduce((sum, value) => sum + number(value), 0);
-    const recorded = total - number(stats.unloggedCount);
-    const dateLabel = (value) => value ? formatMedicalDateLabel(value) : "Current date";
-    const monthLabel = clinicalDate ? new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${clinicalDate}T12:00:00Z`)) : "Current month";
+    const full = number(stats.fullCount);
+    const modified = number(stats.modifiedCount);
+    const unavailable = number(stats.unavailableCount);
+    const remaining = number(stats.unloggedCount);
+    const recorded = full + modified + unavailable;
+    const total = recorded + remaining;
+    const share = (n) => total ? 100 * n / total : 0;
     return `
-<div class="medical-reports-workspace medical-reports-v2" data-medical-reports-workspace>
-  <header class="medical-report-title"><div><h2>Reports</h2><p>Availability, participation and medical plans</p></div></header>
-  <section class="medical-report-section" aria-labelledby="medical-report-day-title">
+  <section class="medical-report-section medical-report-availability" aria-labelledby="medical-report-day-title">
     <header class="medical-report-section-heading">
-      <div><span>Availability report</span><h3 id="medical-report-day-title">${escapeHtml(dateLabel(reportDate))}</h3></div>
-      <label class="medical-report-date">Report date<input type="date" value="${escapeHtml(reportDate)}" data-medical-date-picker aria-label="Report date" /></label>
+      <div><span>Availability report</span><h3 id="medical-report-day-title">${dateLabel(reportDate)}</h3></div>
+      <input class="medical-report-date" type="date" value="${escapeHtml(reportDate)}" data-medical-date-picker aria-label="Report date" />
     </header>
-    <div class="medical-report-coverage"><strong>${recorded} of ${total} players</strong><span>with a recommendation</span>
-      ${stats.unloggedCount > 0 ? `<button type="button" data-medical-remaining>${number(stats.unloggedCount)} not set</button>` : ""}
+    <div class="medical-report-distribution">
+      <div class="medical-report-ring" aria-hidden="true" style="--full:${share(full)}%;--modified:${share(full + modified)}%;--recorded:${share(recorded)}%">
+        <div><strong>${total}</strong>${total === 1 ? "Player" : "Players"}</div>
+      </div>
+      <div class="medical-report-daily">
+        <div class="medical-report-columns"><span>Recommendation</span><span>Load</span><span>Players</span></div>
+        ${renderReportMetric("Full", String(full), "100%", "full")}
+        ${renderReportMetric("Modified", String(modified), "10-75%", "modified")}
+        ${renderReportMetric("Unavailable", String(unavailable), "0%", "unavailable")}
+        ${renderReportMetric("Not set", String(remaining), "no entry")}
+      </div>
     </div>
-    <div class="medical-metrics-grid medical-report-daily" aria-label="Medical availability summary">
-      ${renderReportMetric("Full", String(stats.fullCount), "100%", "full")}
-      ${renderReportMetric("Modified", String(stats.modifiedCount), "10-75%", "modified")}
-      ${renderReportMetric("Unavailable", String(stats.unavailableCount), "0%", "unavailable")}
-      ${renderReportMetric("Not set", String(stats.unloggedCount), "no entry")}
+    <div class="medical-report-coverage">
+      <div><strong>${recorded} of ${total} players</strong> with a recommendation
+        <p class="medical-report-note">Not set is not an absence.</p>
+      </div>
+      ${remaining ? `<button type="button" data-medical-remaining aria-label="Review missing recommendations (${remaining})">Review missing (${remaining})</button>` : ""}
     </div>
-    <p class="medical-report-note">Recommendations for this date. Not set is not an absence.</p>
-  </section>
-  <section class="medical-report-section" aria-labelledby="medical-report-participation-title">
-    <header class="medical-report-section-heading"><div><span>Through ${escapeHtml(dateLabel(clinicalDate))}</span><h3 id="medical-report-participation-title">Recorded participation</h3><p>Planned sessions only. Unrecorded participation is excluded.</p></div></header>
+  </section>`;
+  }
+
+  function renderPeriod(label, value, period, sample, meta = "") {
+    const logged = value !== null && value !== undefined && Number.isFinite(value);
+    return `
+      <div class="medical-report-period">
+        ${renderReportMetric(label, logged ? `${value}%` : "-", meta)}
+        <div class="medical-report-track" aria-hidden="true">${logged ? `<span style="width:${Math.min(100, number(value))}%"></span>` : ""}</div>
+        <span class="medical-report-period-label">${period}</span>
+        <small>${logged ? sample : "No recorded participation"}</small>
+      </div>`;
+  }
+
+  function renderParticipation(clinicalDate, reportDate) {
+    const month = getMedicalMonthAverageStats();
+    const monthLabel = clinicalDate ? new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })
+      .format(new Date(`${clinicalDate}T12:00:00Z`)) : "Current month";
+    const monthPeriod = clinicalDate ? `${monthLabel} · through ${dateLabel(clinicalDate)}` : monthLabel;
+    const sample = Number.isFinite(month.loggedCount) ? `${month.loggedCount} player-session entries` : "Recorded player-session entries";
+    return `
+  <section class="medical-report-section medical-report-actuals" aria-labelledby="medical-report-participation-title">
+    <h3 id="medical-report-participation-title">Recorded participation</h3>
+    <p class="medical-report-note">Only logged participation in planned sessions counts.</p>
     <div class="medical-report-participation">
-      <div class="medical-report-period">
-        <span class="medical-report-period-label">${escapeHtml(monthLabel)}${clinicalDate ? ` · through ${escapeHtml(dateLabel(clinicalDate))}` : " · month to date"}</span>
-        ${renderReportMetric("Month average", percent(month.averageParticipation))}
-        <small>${Number.isFinite(month.loggedCount) ? `${month.loggedCount} player-session entries` : "Recorded player-session entries"}</small>
-      </div>
-      <div class="medical-report-period">
-        <span class="medical-report-period-label">Through ${escapeHtml(dateLabel(reportDate))}</span>
-        ${renderReportMetric("5-session average", percent(recent), "planned sessions")}
-        <small>${recent === null ? "No recorded participation" : "Up to 5 recent planned sessions"}</small>
-      </div>
+      ${renderPeriod("Month average", month.averageParticipation, monthPeriod, sample)}
+      ${renderPeriod("5-session average", getMedicalWindowAverage(), `Through ${dateLabel(reportDate)}`, "Up to 5 recent planned sessions", "planned sessions")}
     </div>
-  </section>
-  <section class="medical-report-section" aria-labelledby="medical-report-plans-title">
-    <header class="medical-report-section-heading"><div><span>Season summary</span><h3 id="medical-report-plans-title">Medical plans</h3></div><p>${clinicalDate ? `1 Jan ${escapeHtml(clinicalDate.slice(0, 4))} – ${escapeHtml(dateLabel(clinicalDate))}` : "Year to date"}</p></header>
+  </section>`;
+  }
+
+  function renderPlayers(players) {
+    if (!players.length) return `<p class="medical-empty-inline">No medical plans in this period.</p>`;
+    const maximum = Math.max(1, ...players.map(({ days }) => number(days)));
+    return `<div class="medical-report-player-list">${players.map(({player, days}, index) => `
+      <button type="button" class="medical-report-player" data-medical-select-player="${escapeHtml(player.id)}" aria-label="Open ${escapeHtml(player.name)} medical profile" aria-describedby="medical-report-days-${index}">
+        ${renderMedicalPlayerAvatar(player, "medical-report-avatar")}
+        <span class="medical-report-name"><strong>${escapeHtml(player.name)}</strong><small>${escapeHtml(player.position || "Player")}</small></span>
+        <span class="medical-report-track" aria-hidden="true"><span style="width:${100 * number(days) / maximum}%"></span></span>
+        <span class="medical-report-days" id="medical-report-days-${index}"><strong>${number(days)}</strong> ${number(days) === 1 ? "day" : "days"}</span>
+      </button>`).join("")}</div>`;
+  }
+
+  function renderPlans(season, clinicalDate) {
+    return `
+  <section class="medical-report-section medical-report-plans" aria-labelledby="medical-report-plans-title">
+    <header class="medical-report-section-heading">
+      <div><span>Season summary</span><h3 id="medical-report-plans-title">Medical plans</h3></div>
+      <p>${clinicalDate ? `1 Jan ${escapeHtml(clinicalDate.slice(0, 4))} – ${dateLabel(clinicalDate)}` : "Year to date"}</p>
+    </header>
     <dl class="medical-report-plan-counts">
-      ${count("Total plans", season.plans.length, "Overlapping this year")}
-      ${count("Active now", season.activeCount, "Current plan window")}
+      ${count("Total plans", season.plans.length)}
+      ${count("Active now", season.activeCount)}
       ${count("Plan window ended", season.returnedCount, "Not a return-to-play clearance")}
     </dl>
     <div class="medical-report-player-days">
-      <h4>Plan days by player</h4><p class="medical-report-note">Up to five highest totals. Elapsed calendar days, summed across plans. Not missed training sessions.</p>
-      ${season.topPlayerDays.length ? `<div class="medical-report-player-list">${season.topPlayerDays.map(({player, days}) => `
-        <button type="button" class="medical-report-player" data-medical-select-player="${escapeHtml(player.id)}" aria-label="Open ${escapeHtml(player.name)} medical profile">
-          <span><strong>${escapeHtml(player.name)}</strong><small>${escapeHtml(player.position || "Player")}</small></span><span class="medical-report-days"><strong>${number(days)}</strong> days<span aria-hidden="true">›</span></span>
-        </button>`).join("")}</div>` : `<p class="medical-empty-inline">No medical plans in this period.</p>`}
+      <h4>Plan days by player</h4>
+      <p class="medical-report-note">Calendar days since each plan started, not missed sessions. Up to five players.</p>
+      ${renderPlayers(season.topPlayerDays)}
     </div>
     <details class="medical-report-details"><summary>Plan totals and classification</summary>
       <dl class="medical-report-plan-counts">
@@ -80,7 +117,19 @@ export function createMedicalReportsRenderer({
         ${count("Light", season.light, "Remaining plans")}
       </dl>
     </details>
-  </section>
+  </section>`;
+  }
+
+  return (summary, selectedDate = "") => {
+    const clinicalDate = summary.clinicalDate || "";
+    const reportDate = selectedDate || summary.selectedDate || clinicalDate;
+    return `
+<div class="medical-reports-workspace medical-reports-v2" data-medical-reports-workspace>
+  <div class="medical-report-squad">
+    ${renderAvailability(reportDate)}
+    ${renderParticipation(clinicalDate, reportDate)}
+  </div>
+  ${renderPlans(summary.season, clinicalDate)}
 </div>`;
   };
 }

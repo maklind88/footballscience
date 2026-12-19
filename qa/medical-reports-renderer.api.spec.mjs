@@ -18,6 +18,10 @@ test("Reports preserves source values and distinguishes selected date from clini
   const markup = render(summary, "2026-09-05");
   expect(calls).toEqual(["2026-09-05"]);
   expect(markup).toContain("26 of 31 players");
+  expect(markup).toContain("Review missing recommendations (5)");
+  expect(markup).toContain(`--full:${100 * 15 / 31}%;--modified:${100 * 16 / 31}%;--recorded:${100 * 26 / 31}%`);
+  expect(markup).toContain('style="width:10%"');
+  expect(markup).toContain('style="width:82%"');
   expect(markup).toContain("Month average:10%:");
   expect(markup).toContain("5-session average:82%:planned sessions");
   expect(markup).toContain("December 2026");
@@ -41,6 +45,10 @@ test("Reports distinguishes missing participation from recorded zero", () => {
   });
   const markup = render({season: {...season, plans: [], topPlayerDays: []}, clinicalDate: "2026-12-02"});
   expect(markup).toContain("0 of 0 players");
+  expect(markup).not.toContain("data-medical-remaining");
+  expect(markup).toContain("--full:0%;--modified:0%;--recorded:0%");
+  expect(markup.match(/No recorded participation/g)).toHaveLength(1);
+  expect(markup.match(/style="width:0%"/g)).toHaveLength(1);
   expect(markup).toContain("Month average:-");
   expect(markup).toContain("5-session average:0%");
   expect(markup).toContain("No medical plans in this period.");

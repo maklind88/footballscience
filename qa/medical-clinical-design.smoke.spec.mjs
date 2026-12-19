@@ -415,7 +415,7 @@ async function expectDialogFits(page, dialog) {
 for (const width of [1418, 820, 390, 320]) {
   test(`Medical Reports separates dates, participation and plans at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
-    await openMedical(page);
+    await openMedical(page, { photoPath: "/assets/pwa/icon-192.png" });
     const clinicalData = () => page.evaluate(() => {
       const { records, injuryPlans } = JSON.parse(localStorage.getItem("football-medical-team-v1"));
       return { records, injuryPlans };
@@ -424,7 +424,11 @@ for (const width of [1418, 820, 390, 320]) {
     const playerCount = await page.locator(".medical-position-overview .medical-roster-row").count();
     await page.getByRole("button", { name: "Reports", exact: true }).click();
     const reports = page.locator("[data-medical-reports-workspace]");
-    await expect(reports.getByRole("heading", { name: "Reports", exact: true })).toBeVisible();
+    const toolbar = page.locator(".medical-reports-toolbar");
+    await expect(toolbar.getByRole("heading", { name: "Reports", exact: true })).toBeVisible();
+    await expect(toolbar.locator('[aria-pressed="true"]')).toHaveText("Summary");
+    await expect(reports.locator(".medical-report-avatar img")).toHaveAttribute("alt", "Design Player 1");
+    await expect(reports.locator(".medical-report-columns span")).toHaveText(["Recommendation", "Load", "Players"]);
     await expect(reports.locator(".medical-report-section")).toHaveCount(3);
     await expect(reports.locator(".medical-report-coverage")).toContainText(`6 of ${playerCount} players`);
     await expect(reports.locator(".medical-report-daily .medical-metric-card")).toHaveCount(4);
@@ -435,6 +439,16 @@ for (const width of [1418, 820, 390, 320]) {
     for (const dark of [false, true]) {
       await setMedicalTheme(page, dark);
       expect(await reports.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+      await expectPageFits(page);
+      const plans = await reports.locator(".medical-report-plans").boundingBox();
+      const availability = await reports.locator(".medical-report-availability").boundingBox();
+      if (width === 1418) {
+        expect(plans.y).toBeCloseTo(availability.y);
+        expect(plans.x).toBeGreaterThan(availability.x + availability.width - 1);
+        await expect(reports.locator(".medical-report-ring")).toBeVisible();
+      } else {
+        expect(plans.y).toBeGreaterThan(availability.y + availability.height);
+      }
       await expectShadowFreeControls(reports);
       await page.screenshot({ path: testInfo.outputPath(`reports-${width}-${dark ? "dark" : "light"}.png`), fullPage: true });
     }
@@ -444,14 +458,18 @@ for (const width of [1418, 820, 390, 320]) {
     await expect(reports.locator(".medical-report-period").first()).toContainText("September 2026");
     await expect(reports.locator(".medical-report-period").first()).toContainText("Tue 8 Sept");
     await expect(reports.locator(".medical-report-period").last()).toContainText("Mon 7 Sept");
+    await page.screenshot({ path: testInfo.outputPath(`reports-${width}-missing.png`), fullPage: true });
     const details = reports.locator(".medical-report-details");
     await details.locator("summary").focus();
     await page.keyboard.press("Enter");
     await expect(details).toHaveAttribute("open", "");
     await expect(details.getByText("Elapsed plan days", { exact: true })).toBeVisible();
+    await expectPageFits(page);
     await reports.getByRole("button", { name: "Open Design Player 1 medical profile", exact: true }).click();
     await expect(page.locator(".medical-modal-card")).toBeVisible();
     await page.locator(".medical-modal-close").click();
+    await reports.locator("[data-medical-remaining]").click();
+    await expect(page.locator("[data-medical-availability-workspace] [data-medical-date-picker]")).toHaveValue("2026-09-07");
     expect(await clinicalData()).toEqual(before);
   });
 }

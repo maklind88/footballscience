@@ -109,9 +109,10 @@ ${renderTabs(parent, primary, "medical-ops-tabs-top")}
         ? [["season", "Summary"], ["history", "History"], ["recovery", "Recovery"]]
         : [];
     if (!items.length) return "";
-    return `<nav class="medical-submenu" aria-label="Medical sections">${items.map(([key, label]) =>
+    const menu = `<nav class="medical-submenu" aria-label="Medical sections">${items.map(([key, label]) =>
       `<button type="button" data-medical-subtab="${key}" aria-pressed="${activeTab === key}">${label}</button>`
     ).join("")}</nav>`;
+    return activeTab === "rtp-library" ? menu : `<div class="medical-reports-toolbar"><h2>Reports</h2>${menu}</div>`;
   };
 
   const rtpProgramRenderer = createMedicalRtpProgramRenderer({
@@ -449,7 +450,7 @@ ${filteredEvents.length > historyPageSize
 
   const renderSeason = createMedicalReportsRenderer({
     escapeHtml, formatMedicalDateLabel, getMedicalDailyStats,
-    getMedicalMonthAverageStats, getMedicalWindowAverage, renderReportMetric,
+    getMedicalMonthAverageStats, getMedicalWindowAverage, renderReportMetric, renderMedicalPlayerAvatar,
   });
 
   const renderCoachSafeSummary = (selectedDate) => {

@@ -1,6 +1,7 @@
 @import url("./src/modules/periodization/periodization-coverage.css");
 @import url("./src/modules/periodization/periodization-focus.css");
 @import url("./src/modules/periodization/periodization-delivery.css");
+@import url("./src/modules/periodization/periodization-month-nav.css");
 
 .periodization-day-view-hero {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
@@ -200,7 +201,7 @@ body .platform-periodization-view .periodization-shell :is(
 }
 
 .platform-periodization-view .periodization-shell :is(
-  .periodization-toolbar, .periodization-microcycle-head, .periodization-day-view-hero > div,
+  .periodization-microcycle-head, .periodization-day-view-hero > div,
   .periodization-view-section, .periodization-view-item, .periodization-form-section,
   .periodization-edit-context .periodization-microcycle-metric,
   .periodization-day-detail:not(.is-empty)
@@ -290,17 +291,13 @@ body .platform-periodization-view .periodization-shell :is(
   }
 }
 
-.platform-periodization-view .periodization-shell :is(
-  .periodization-toolbar button, .periodization-day-edit, .periodization-overlay-close
-) {
+.platform-periodization-view .periodization-shell :is(.periodization-day-edit, .periodization-overlay-close) {
   background: var(--fs-button-bg) !important;
   border-color: var(--fs-border) !important;
   color: var(--fs-text-strong) !important;
 }
 
-.platform-periodization-view .periodization-shell :is(
-  .periodization-toolbar button, .periodization-day-edit, .periodization-overlay-close
-):hover:not(:disabled) {
+.platform-periodization-view .periodization-shell :is(.periodization-day-edit, .periodization-overlay-close):hover:not(:disabled) {
   background: var(--fs-button-bg-hover) !important;
 }
 
@@ -314,7 +311,7 @@ body .platform-periodization-view .periodization-shell :is(
 }
 
 .platform-periodization-view .periodization-shell :is(
-  .periodization-month-select, .periodization-multi-trigger,
+  .periodization-multi-trigger,
   .periodization-field :is(input:not([type=checkbox]), select, textarea)
 ) {
   background: var(--fs-input-bg) !important;
@@ -380,21 +377,6 @@ body.is-dark-mode .platform-periodization-view .periodization-day-card:is(.is-se
     align-items: stretch;
     flex-direction: column;
     padding: 1rem;
-  }
-
-  .platform-periodization-view .periodization-toolbar {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    gap: .3rem;
-    padding: .3rem;
-  }
-
-  .platform-periodization-view .periodization-month-select {
-    width: 100%;
-    min-width: 0;
-    padding-inline: .6rem;
-    font-size: .82rem;
-    text-overflow: ellipsis;
   }
 
   .platform-periodization-view .periodization-week-grid {

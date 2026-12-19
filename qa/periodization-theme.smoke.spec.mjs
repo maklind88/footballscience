@@ -105,6 +105,7 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
         await expectFlat(today);
         await page.keyboard.press("Tab");
         await month.focus();
+        await expect(period.locator(".periodization-month-picker")).toHaveCSS("outline-style", "solid");
         await expect(month).toHaveCSS("outline-color", focusColor);
         await expect(month).toHaveCSS("outline-style", "solid");
         await expectFlat(month);

@@ -61,8 +61,27 @@ for (const width of [1418, 390]) {
     await page.reload();
     await page.locator("#periodizationPrevMonthButton").click();
     await expect(page.locator("#periodizationHeading")).toHaveText("December 2026");
+    const label = page.locator(".periodization-month-label");
+    const picker = page.locator("#periodizationMonthSelect");
+    await expect(label).toHaveText("December");
+    await expect(picker).toHaveAttribute("title", "December 2026");
     await page.locator("#periodizationNextMonthButton").click();
     await expect(page.locator("#periodizationMonthSelect option:checked")).toHaveText("January 2027");
+    await expect(label).toHaveText("January");
+    const today = page.locator("#periodizationTodayButton");
+    const position = await today.boundingBox();
+    await picker.selectOption("8");
+    await expect(label).toHaveText("September");
+    await expect(picker).toHaveAttribute("title", "September 2027");
+    await expect(page.locator("#periodizationHeading")).toHaveText("September 2027");
+    expect(await today.boundingBox()).toEqual(position);
+    const toolbar = page.locator(".periodization-toolbar");
+    expect(await toolbar.evaluate(el => {
+      const label = el.querySelector(".periodization-month-label").getBoundingClientRect();
+      const picker = el.querySelector("select").getBoundingClientRect();
+      return label.left >= picker.left && label.right <= picker.right && el.scrollWidth <= el.clientWidth + 1;
+    })).toBe(true);
+    await page.locator(".periodization-hero-card").screenshot({ path: testInfo.outputPath("navigation.png") });
     await page.locator("#periodizationTodayButton").click();
     await expect(panel).toHaveCount(0);
     await expect(page.locator('[data-periodization-date="2027-01-01"]')).toHaveClass(/is-selected/);

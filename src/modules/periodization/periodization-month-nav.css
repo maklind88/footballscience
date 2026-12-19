@@ -1,0 +1,106 @@
+#periodizationShell .periodization-toolbar {
+  --month-control: 2.375rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: .5rem;
+  padding: 0;
+  background: transparent !important;
+  border: none;
+  box-shadow: none !important;
+  color: var(--fs-text-strong);
+  font-size: .875rem;
+}
+
+#periodizationShell .periodization-month-nav,
+#periodizationShell #periodizationTodayButton {
+  background: var(--fs-panel-bg-strong) !important;
+  border: 1px solid var(--fs-border);
+  border-radius: 8px;
+}
+
+#periodizationShell .periodization-month-nav {
+  display: grid;
+  grid-template-columns: var(--month-control) minmax(0, 1fr) var(--month-control);
+  width: 12.5rem;
+  min-width: 0;
+}
+
+#periodizationShell .periodization-toolbar button,
+#periodizationShell .periodization-month-picker {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: var(--month-control);
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--fs-text-strong) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+#periodizationShell .periodization-month-picker {
+  position: relative;
+  gap: .35rem;
+}
+
+/* Keep the native select over the full label and chevron. */
+#periodizationShell .periodization-month-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+  border-radius: inherit;
+  opacity: 0;
+  font: inherit;
+  letter-spacing: 0;
+}
+
+#periodizationShell .periodization-month-picker:has(:focus-visible) {
+  outline: 2px solid var(--fs-control-action);
+  outline-offset: -2px;
+}
+
+#periodizationShell .periodization-toolbar svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+  flex: none;
+}
+
+#periodizationPrevMonthButton svg { transform: rotate(180deg); }
+#periodizationShell .periodization-month-picker svg {
+  width: .875rem;
+  height: .875rem;
+  transform: rotate(90deg);
+  color: var(--fs-text-muted);
+}
+
+#periodizationShell #periodizationTodayButton {
+  height: calc(var(--month-control) + 2px);
+  padding-inline: .9rem;
+}
+
+#periodizationShell .periodization-toolbar :is(button:enabled, .periodization-month-picker):hover,
+#periodizationShell #periodizationTodayButton:hover {
+  background: var(--fs-button-bg-hover) !important;
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+  #periodizationShell .periodization-toolbar { --month-control: 2.75rem; }
+  #periodizationShell .periodization-month-select { font-size: 1rem; }
+}
+
+@media (max-width: 760px) {
+  #periodizationShell .periodization-month-nav { flex: 1; }
+}

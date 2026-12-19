@@ -58,6 +58,10 @@ export function createPeriodizationWorkspaceShell(options = {}) {
         option.textContent = `${periodizationMonthNames[option.value]} ${rendered.selectedYear}`;
       }
       ui.periodizationMonthSelect.value = String(rendered.selectedMonthIndex);
+      // Keep the year in the native list and announced selection.
+      ui.periodizationMonthSelect.title = ui.periodizationHeading.textContent;
+      const label = ui.periodizationShell.querySelector?.(".periodization-month-label");
+      if (label) label.textContent = rendered.selectedMonthName;
     }
     if (ui.periodizationWindowLabel) ui.periodizationWindowLabel.textContent = `${rendered.selectedMonthName} ${rendered.selectedYear}`;
     if (ui.periodizationPrevMonthButton) ui.periodizationPrevMonthButton.disabled = rendered.prevDisabled;

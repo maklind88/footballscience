@@ -89,6 +89,12 @@
   gap: 2px;
 }
 
+.schedule-week-row-wrap {
+  display: grid;
+  position: relative;
+  min-width: 0;
+}
+
 .schedule-week .schedule-week-row {
   display: grid;
   grid-template-columns: 2.6rem minmax(0, 1fr) auto;
@@ -108,7 +114,7 @@
   transform: none;
 }
 
-.schedule-week-row + .schedule-week-row {
+.schedule-week-row-wrap + .schedule-week-row-wrap .schedule-week-row {
   border-top-color: color-mix(in srgb, var(--fs-border) 72%, transparent);
 }
 
@@ -122,7 +128,7 @@
   border-color: color-mix(in srgb, var(--fs-control-action) 62%, var(--fs-border));
 }
 
-.schedule-week-row[aria-pressed="true"] + .schedule-week-row {
+.schedule-week-row-wrap:has([aria-pressed="true"]) + .schedule-week-row-wrap .schedule-week-row {
   border-top-color: transparent;
 }
 
@@ -179,11 +185,57 @@
   color: var(--fs-control-action-text);
 }
 
-.schedule-week small {
-  font-size: .82rem;
-  line-height: 1.45;
-  font-weight: 500;
-  color: var(--fs-text-muted);
+@media (min-width: 601px) {
+  .schedule-week-days:has(.schedule-week-note) .schedule-week-row {
+    padding-right: 2.75rem;
+  }
+}
+
+.schedule-week-row-wrap:has(.schedule-week-note) .schedule-week-row {
+  padding-right: 2.75rem;
+}
+
+.schedule-week-note {
+  position: absolute;
+  right: .5rem;
+  top: 50%;
+  margin-top: -.875rem;
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.schedule-week-note .schedule-planner-note-indicator::before {
+  content: "";
+  position: absolute;
+  inset: -.375rem;
+}
+
+.schedule-week-note .schedule-planner-note-indicator::after {
+  content: none;
+}
+
+.schedule-week-note [role="tooltip"] {
+  position: absolute;
+  z-index: 10;
+  right: 0;
+  bottom: 100%;
+  width: max-content;
+  box-sizing: border-box;
+  padding: .6rem .8rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 8px;
+  background: #1d1d1f;
+  color: #fff;
+  font-size: .875rem;
+  line-height: 1.4;
+  box-shadow: 0 5px 20px #0002;
+}
+
+.schedule-week-note [role="tooltip"].is-below {
+  top: 100%;
+  bottom: auto;
 }
 
 .schedule-week-activity {
@@ -254,6 +306,7 @@
 }
 
 @media (max-width: 600px) {
+  .schedule-week-note { right: .2rem; }
   body .platform-content .platform-schedule-view .schedule-hero-card.workspace-top-card {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

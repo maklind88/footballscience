@@ -34,23 +34,72 @@ function renderActivity(event, escape) {
   return `<span class="schedule-week-activity is-${escape(getSchedulePlannerTone(event))}"${colorStyle}>${escape(event.title)}</span>`;
 }
 
-function renderDaySummary({ events, hasUnscheduledSession, note }, escape) {
+function renderDaySummary({ events, hasUnscheduledSession }, escape) {
   const entries = events.map(event =>
     `<span class="schedule-week-entry">${renderActivity(event, escape)}</span>`
   );
   if (hasUnscheduledSession) entries.push("<strong>Unscheduled session</strong>");
-  if (note) entries.push(entries.length ? "<small>Note</small>" : "<strong>Day note</strong>");
   return entries.join(" ");
+}
+
+function renderWeekNote({ date, value }) {
+  return `<span class="schedule-week-note" data-week-note="${value}">
+    <button type="button" class="schedule-planner-note-indicator"
+      aria-label="Day note for ${dayFormat.format(date)}" aria-describedby="week-note-${value}">i</button>
+    <span role="tooltip" id="week-note-${value}" hidden></span>
+  </span>`;
+}
+
+export function bindWeekNotePreviews(root, dayNotes) {
+  for (const anchor of root.querySelectorAll("[data-week-note]")) {
+    const button = anchor.querySelector("button");
+    const preview = anchor.querySelector('[role="tooltip"]');
+    const hide = () => {
+      preview.hidden = true;
+      preview.textContent = "";
+    };
+    const show = () => {
+      const text = dayNotes?.[anchor.dataset.weekNote];
+      if (!text) return;
+      const rect = anchor.getBoundingClientRect();
+      const below = root.ownerDocument.defaultView.innerHeight - rect.bottom - 12;
+      // Leave space for the sticky header when opening upwards.
+      const above = rect.top - 80;
+      preview.classList.toggle("is-below", below > above);
+      preview.style.maxHeight = Math.max(0, above, below) + "px";
+      preview.style.maxWidth = "min(20rem, " + Math.max(0, rect.right - 12) + "px)";
+      preview.textContent = text;
+      preview.hidden = false;
+    };
+    anchor.addEventListener("pointerenter", event => {
+      if (event.pointerType !== "touch") show();
+    });
+    anchor.addEventListener("pointerleave", () => {
+      if (!button.matches(":focus-visible")) hide();
+    });
+    button.addEventListener("focus", show);
+    button.addEventListener("click", () => {
+      button.focus({ preventScroll: true });
+      show();
+    });
+    button.addEventListener("blur", hide);
+    button.addEventListener("keydown", event => {
+      if (event.key === "Escape") hide();
+    });
+  }
 }
 
 function renderDay(day, selected, today, escape) {
   const { date, value, tone, badge } = day;
-  return `<button type="button" class="schedule-week-row" data-schedule-week-date="${value}"
+  return `<div class="schedule-week-row-wrap">
+  <button type="button" class="schedule-week-row" data-schedule-week-date="${value}"
     aria-pressed="${selected}" ${today ? 'aria-current="date"' : ""} aria-controls="scheduleWeekDetail">
     <span class="schedule-week-date">${weekdayFormat.format(date)}<b>${date.getDate()}</b></span>
     <span class="schedule-week-summary">${renderDaySummary(day, escape)}</span>
     ${badge ? `<span class="schedule-week-tag is-${escape(tone)}">${escape(badge)}</span>` : ""}
-  </button>`;
+  </button>
+  ${day.note ? renderWeekNote(day) : ""}
+  </div>`;
 }
 
 function renderDetail({ date, value }) {

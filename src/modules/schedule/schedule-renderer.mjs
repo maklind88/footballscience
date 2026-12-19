@@ -12,7 +12,7 @@ import {
   sortSchedulePlannerEvents,
 } from "./events.mjs";
 
-import { renderScheduleWeek } from "./schedule-week.mjs";
+import { bindWeekNotePreviews, renderScheduleWeek } from "./schedule-week.mjs";
 
 function defaultEscapeHtml(value) {
   return String(value ?? "")
@@ -629,6 +629,7 @@ ${escapeHtml(eventType.label)}
         const result = renderScheduleWeek(state, { ...context.weekSources, getEventsForDate: context.getEventsForDate }, escapeHtml);
         ui.scheduleMonthTitle.textContent = result.range;
         ui.scheduleWeek.innerHTML = result.html;
+        bindWeekNotePreviews(ui.scheduleWeek, state.dayNotes);
         return;
       }
       ui.scheduleWeek.replaceChildren();

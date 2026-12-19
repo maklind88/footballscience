@@ -25,8 +25,10 @@ function detailOf(html) {
 test("Empty days have no placeholder and a note-only day keeps its indicator on the left", () => {
   const html = render([]);
   assert.doesNotMatch(html, /No activities|private &amp; note|<private/);
-  assert.match(html, /<strong>Day note<\/strong>\s*<\/span>/);
-  assert.doesNotMatch(detailOf(html), /Day note/);
+  assert.match(html, /data-week-note="2027-01-16"/);
+  assert.equal(html.match(/data-week-note=/g).length, 1);
+  assert.doesNotMatch(html, />(Day )?[Nn]ote</);
+  assert.doesNotMatch(detailOf(html), /data-week-note/);
 });
 
 test("The selected day only supplies its date and agenda slot, independent of planner access or content", () => {
@@ -70,7 +72,8 @@ test("Week honours the Planner order ahead of time, title and activity priority"
     { ...training, title: "Training", note: "Pitch 2", plannerOrder: 1 },
   ], { getMatchDay: () => "Match Day +2" });
   const row = html.split('data-schedule-week-date="2027-01-16"')[1].split("</button>")[0];
-  assert.match(row.replace(/<[^>]+>/g, "").replace(/\s+/g, " "), /Training Lift Home game Note/);
+  assert.match(row.replace(/<[^>]+>/g, "").replace(/\s+/g, " "), /Training Lift Home game/);
+  assert.equal(html.match(/data-week-note=/g).length, 1);
   assert.match(row, /MD\+2/);
   assert.doesNotMatch(detailOf(html), /Training|Lift|Home game|09:00|Pitch 2|MD\+2/);
   assert.doesNotMatch(html, /\+2 more/);
@@ -99,7 +102,7 @@ test("A training keeps its name, day note and MD badge without showing session m
   for (const getSessionSnapshot of [session, () => null]) {
     const html = render([training], { getSessionSnapshot, getMatchDay: () => "Match Day -2" });
     assert.match(html, /is-training">Activation<\/span>/);
-    assert.match(html, /<small>Note<\/small>/);
+    assert.match(html, /data-week-note="2027-01-16"/);
     assert.match(html, /is-training">MD-2<\/span>/);
     assert.doesNotMatch(html, /15 min|No blocks planned yet|Session plan|schedule-week-blocks|schedule-week-picture|data-schedule-open-session-date/);
   }

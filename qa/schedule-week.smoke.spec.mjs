@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 
 const training = "2027-01-14";
+const longDayNote = "First line\n<Gate A> & " + "entrance".repeat(60);
 const weekDaySelector = date => `#scheduleWeek [data-schedule-week-date="${date}"]`;
 const monthDaySelector = date => `.schedule-planner-day[data-schedule-date="${date}"]`;
 const weekDay = (page, date) => page.locator(weekDaySelector(date));
@@ -17,13 +18,13 @@ async function boot(page, width = 1418, theme = "light", extraEvents = []) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.setFixedTime(new Date("2027-01-11T12:00:00"));
   await enableSelectablePlatformTheme(page);
-  await page.addInitScript(({ theme, date, extraEvents }) => {
+  await page.addInitScript(({ theme, date, extraEvents, longDayNote }) => {
     if (localStorage.getItem("football-schedule-v1")) return;
     localStorage.setItem("football-platform-theme-mode-v1", theme);
     localStorage.setItem("football-schedule-v1", JSON.stringify({
       selectedYear: 2027, selectedMonthIndex: 0, selectedDate: date, viewMode: "planner",
       importVersion: "ncc-2026-numbers-v1",
-      dayNotes: { "2027-01-16": "Meet at the west entrance" },
+      dayNotes: { "2027-01-16": "Meet at the west entrance", "2027-01-01": longDayNote },
       events: [
         { id: "a", date: "2027-01-11", type: "recovery", title: "Recovery", time: "10:30" },
         { id: "lift", date: "2027-01-12", type: "training", title: "Lift", plannerOrder: 2 },
@@ -49,7 +50,7 @@ async function boot(page, width = 1418, theme = "light", extraEvents = []) {
         { id: "third", label: "Block 3", title: "8v8 plus goalkeepers", minutes: 30 },
       ] } },
     }));
-  }, { theme, date: training, extraEvents });
+  }, { theme, date: training, extraEvents, longDayNote });
   await page.goto("/?workspace=schedule");
   await page.waitForFunction(() => window.__footballScienceAppReady && document.querySelector("#loginScreen")?.hidden);
   await expect(page.locator("body")).toHaveAttribute("data-theme-mode", theme);
@@ -85,7 +86,8 @@ for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
     const matchDay = weekDay(page, "2027-01-16");
     await expect(week.locator(".schedule-week-days")).not.toContainText(/\d{1,2}:\d{2}/);
     await expect(matchDay.locator(".schedule-week-entry")).toHaveText(["Team bus", "Orlando"]);
-    await expect(matchDay.locator(".schedule-week-summary > small")).toHaveText("Note");
+    await expect(matchDay.locator(".schedule-week-summary")).not.toContainText("Note");
+    await expect(week.getByRole("button", { name: "Day note for Saturday 16 January" })).toBeVisible();
     const detail = week.locator("#scheduleWeekDetail");
     await expect(detail.locator("time")).toHaveAttribute("datetime", training);
     await expect(detail).toHaveText("Thursday 14 January");
@@ -111,6 +113,41 @@ for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
     await weekDay(page, training).click();
     expect(await savedPlans(page)).toEqual(before);
     await expect(detail).toHaveText("Thursday 14 January");
+  });
+}
+
+for (const [width, theme] of [[1418, "light"], [320, "dark"]]) {
+  test("Week previews day notes without selecting or changing the day at " + width + "px", async ({ page }, info) => {
+    await boot(page, width, theme);
+    const before = await savedPlans(page);
+    await showWeek(page);
+    const week = page.locator("#scheduleWeek");
+    const note = week.getByRole("button", { name: "Day note for Saturday 16 January" });
+    const tip = week.getByRole("tooltip");
+    await expect(week.locator(".schedule-planner-note-indicator")).toHaveCount(1);
+    const days = week.locator(".schedule-week-days");
+    const height = (await days.boundingBox()).height;
+    expect(height).toBeLessThan(600);
+    await note.hover();
+    await expect(tip).toHaveText("Meet at the west entrance");
+    expect((await days.boundingBox()).height).toBe(height);
+    await expect(tip).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath("week-note.png"), animations: "disabled" });
+    await weekDay(page, training).hover();
+    await expect(tip).toBeHidden();
+    await weekDay(page, "2027-01-16").focus();
+    await page.keyboard.press("Tab");
+    await expect(note).toBeFocused();
+    await expect(note).toHaveAccessibleDescription("Meet at the west entrance");
+    await expect(tip).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(tip).toBeHidden();
+    await note.click();
+    await expect(tip).toBeVisible();
+    await expect(weekDay(page, training)).toHaveAttribute("aria-pressed", "true");
+    await page.locator('[data-schedule-mode="month"]').click();
+    await expect(tip).toHaveCount(0);
+    expect(await savedPlans(page)).toEqual(before);
   });
 }
 
@@ -191,6 +228,12 @@ test("Week keeps month edits isolated, handles New Year, Today and date jump, an
   await expect(weekDay(page, "2027-01-01")).toHaveAttribute("aria-pressed", "true");
   await expect(weekDay(page, "2027-01-01")).toBeFocused();
   await expect(weekDay(page, "2027-01-01").locator(".schedule-week-summary")).toHaveText("");
+  const dayNote = page.getByRole("button", { name: "Day note for Friday 1 January" });
+  await dayNote.hover();
+  const preview = page.locator("#scheduleWeek").getByRole("tooltip");
+  await expect(preview).toHaveText(longDayNote);
+  await expect(preview).toBeInViewport({ ratio: 1 });
+  expect(await preview.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await weekDay(page, "2027-01-03").click();
   await expect(page.locator("#scheduleWeekDetail time")).toHaveAttribute("datetime", "2027-01-03");
   await expect(page.locator("#scheduleWeekDetail time")).toHaveText("Sunday 3 January");

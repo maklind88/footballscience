@@ -229,9 +229,11 @@ for (const [width, theme] of [[1418, "light"], [320, "dark"]]) {
     await page.clock.install({ time: new Date("2027-01-11T12:00:00") });
     await showWeek(page);
     const agenda = page.locator("#scheduleWeekDetail [data-schedule-agenda]");
-    await expect(agenda.locator("li strong")).toHaveText(["Community day", "Morning briefing", "Pre-training video"]);
-    await expect(agenda.locator("li span")).toHaveText(["All day", "08:00\u201308:30", "10:00\u201310:20"]);
-    await expect(agenda.locator("li small")).toHaveText(["Club", "Staff", "Team"]);
+    await expect(agenda.locator("li > *")).toHaveText([
+      "All day", "Community day",
+      "08:00\u201308:30", "Morning briefing",
+      "10:00\u201310:20", "Pre-training video",
+    ]);
     await expect(agenda.locator("h4")).toHaveText("Home \u00b7 New York");
     await expect(page.locator(".schedule-week-days")).not.toContainText("Morning briefing");
     expect(calls).toEqual([["GET", "?date=" + training, "Bearer synthetic"]]);
@@ -242,7 +244,7 @@ for (const [width, theme] of [[1418, "light"], [320, "dark"]]) {
     await page.screenshot({ path: info.outputPath("agenda.png"), animations: "disabled", fullPage: true });
     entries = [{ ...entries[1], title: "New <b>time</b>" }];
     await page.clock.fastForward(301000);
-    await expect(agenda.locator("li strong")).toHaveText(["New <b>time</b>"]);
+    await expect(agenda.locator("li > *")).toHaveText(["08:00\u201308:30", "New <b>time</b>"]);
     await expect(agenda.locator("b")).toHaveCount(0);
     entries = [];
     await weekDay(page, "2027-01-16").click();

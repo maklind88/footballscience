@@ -1,4 +1,4 @@
-const labels = { TEAM: "Team", STAFF: "Staff", ORG: "Club" };
+const allowedAudiences = new Set(["TEAM", "STAFF", "ORG"]);
 const refreshMs = 5 * 60 * 1000;
 
 function renderAgenda(slot, { entries, teamName, timeZone }) {
@@ -10,10 +10,10 @@ function renderAgenda(slot, { entries, teamName, timeZone }) {
   };
   const list = doc.createElement("ol");
   for (const entry of entries) {
-    if (!Object.hasOwn(labels, entry.audience) || !entry.title) continue;
+    if (!allowedAudiences.has(entry.audience) || !entry.title) continue;
     const row = doc.createElement("li");
     const hours = entry.start === null ? "All day" : entry.start + "\u2013" + entry.end;
-    row.append(element("span", hours), element("strong", entry.title), element("small", labels[entry.audience]));
+    row.append(element("span", hours), element("strong", entry.title));
     list.append(row);
   }
   const zone = timeZone.split("/").pop().replaceAll("_", " ");

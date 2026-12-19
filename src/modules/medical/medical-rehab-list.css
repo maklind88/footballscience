@@ -103,7 +103,7 @@
 #medicalTeamWorkspace .medical-program-active-list:not(:has([data-rehab-filters]:not([hidden]))) .medical-rehab-columns {
   display: none;
 }
-#medicalTeamWorkspace .medical-program-active-list .rehab-filters {
+#medicalTeamWorkspace .rehab-filters {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -112,13 +112,13 @@
   border-bottom: 1px solid var(--medical-line);
 }
 #medicalTeamWorkspace .rehab-filters .medical-rehab-search { flex: 1 1 14rem; min-width: 0; }
-#medicalTeamWorkspace .medical-program-active-list .rehab-filters select {
+#medicalTeamWorkspace .rehab-filters select {
   width: min(14rem, 100%);
   appearance: auto;
   cursor: pointer;
 }
-#medicalTeamWorkspace .medical-program-active-list .rehab-filters :is(input, select, button) { min-height: 2.75rem; }
-#medicalTeamWorkspace .medical-program-active-list .rehab-filters button {
+#medicalTeamWorkspace .rehab-filters :is(input, select, button) { min-height: 2.75rem; }
+#medicalTeamWorkspace .rehab-filters button {
   font-weight: 600;
   color: var(--medical-action);
   background: transparent;
@@ -267,14 +267,14 @@
   pointer-events: none;
 }
 
-#medicalTeamWorkspace .medical-program-list-panel .medical-rehab-search input[type="search"] {
+#medicalTeamWorkspace .medical-rehab-search input[type="search"] {
   width: 100%;
   padding-left: 2.35rem;
   font-size: var(--medical-text-body);
   font-weight: 400;
 }
 @container rehab (max-width: 52rem) {
-  #medicalTeamWorkspace .medical-program-list-panel .medical-rehab-search input[type="search"] { font-size: 1rem; }
+  #medicalTeamWorkspace .medical-rehab-search input[type="search"] { font-size: 1rem; }
 }
 
 #medicalTeamWorkspace .medical-rehab-options {
@@ -371,7 +371,7 @@
     padding-inline: .15rem;
     gap: .25rem;
   }
-  #medicalTeamWorkspace .medical-program-active-list .rehab-filters select { width: 100%; font-size: 1rem; }
-  #medicalTeamWorkspace .medical-program-active-list .rehab-filters button { padding: 0; }
-  #medicalTeamWorkspace .medical-program-active-list .rehab-filters [role=status] { margin-left: auto; }
+  #medicalTeamWorkspace .rehab-filters select { width: 100%; font-size: 1rem; }
+  #medicalTeamWorkspace .rehab-filters button { padding: 0; }
+  #medicalTeamWorkspace .rehab-filters [role=status] { margin-left: auto; }
 }

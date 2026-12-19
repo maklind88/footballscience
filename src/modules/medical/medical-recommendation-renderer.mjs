@@ -184,8 +184,8 @@ ${
 </section>
 `;
 
-  const renderRtpProgramSummaryCard = (player) => {
-    const plan = getPlayerRtpProgramPlan(player);
+  const renderRtpProgramSummaryCard = (player, plan = getPlayerRtpProgramPlan(player)) => {
+    if (plan && !hasRtpProgram(plan)) return "";
     const trackerSummary = plan ? getMedicalRtpTrackerSummary(plan) : null;
     return `
 <article class="medical-side-card medical-rtp-program-summary-card">
@@ -264,7 +264,7 @@ ${
     const activeCount = getMedicalPlayerInjuryPlans(player.id).length;
     const archivedCount = getMedicalPlayerInjuryPlans(player.id, { includeArchived: true }).filter(isMedicalItemArchived).length;
     return `
-<article class="medical-side-card medical-plan-list-card">
+<article id="medicalSavedPlans" class="medical-side-card medical-plan-list-card">
 <div class="medical-card-headline">
 <h2>Medical Plans</h2>
 <span>${activeCount}${archivedCount ? ` / ${archivedCount} archived` : ""}</span>

@@ -175,6 +175,79 @@ async function openMedical(page, { photoPath = "", emptyProgram = false, incompl
   await expect(page.locator(".medical-position-group-head").first()).toBeVisible();
 }
 
+for (const width of [1470, 1180, 820, 390, 320]) {
+  test(`Medical Cases filters, plan and clearance stay in sync at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openMedical(page, { severalPrograms: true });
+    await page.locator('[data-medical-ops-tab="cases"]').click();
+    const list = page.locator(".medical-rtp-case-layout");
+    const rows = list.locator(".medical-case-item:visible");
+    const search = list.getByRole("searchbox");
+    const filter = list.getByRole("combobox", { name: "Case status" });
+    const read = () => page.evaluate(() => {
+      const { injuryPlans, records } = JSON.parse(localStorage.getItem("football-medical-team-v1"));
+      return { injuryPlans, records };
+    });
+    const before = await read();
+    await expect(rows).toHaveCount(3);
+    const order = await rows.evaluateAll(nodes => nodes.map(node => node.ariaLabel));
+    for (const dark of [false, true]) {
+      await setMedicalTheme(page, dark);
+      await expectPageFits(page);
+      expect(await list.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: testInfo.outputPath(`cases-${width}-${dark}.png`), fullPage: true });
+    }
+    for (const [key, injury] of [["overdue", "Knee"], ["unscheduled", "Shoulder"], ["today", "Ankle"], ["hold", "Ankle"]]) {
+      await filter.selectOption(key);
+      await expect(rows).toHaveCount(1);
+      await expect(rows).toContainText(injury);
+    }
+    await search.fill("#1");
+    await expect(list.getByRole("status")).toHaveText("No matching cases");
+    await list.getByRole("button", { name: "Clear filters" }).click();
+    await expect(search).toBeFocused();
+    expect(await rows.evaluateAll(nodes => nodes.map(node => node.ariaLabel))).toEqual(order);
+    await search.fill("ankle");
+    await rows.locator("summary").click();
+    await expect(rows.locator(".medical-case-checks")).toBeVisible();
+    await expectPageFits(page);
+    await rows.locator(".medical-case-actions [data-medical-edit-injury-plan]").click();
+    const dialog = page.locator(".medical-modal-card");
+    const form = dialog.locator("#medicalInjuryPlanForm");
+    await expect(form.locator('[name="injuryType"]')).toHaveValue("Ankle injury");
+    await expect(dialog.locator("#medicalClearanceForm [name=planId]")).toHaveValue("qa-second");
+    await expect(dialog.locator(".medical-clearance-context")).toContainText("Ankle injury");
+    for (const dark of [false, true]) {
+      await setMedicalTheme(page, dark);
+      await expect(form.getByRole("button", { name: "Update plan" })).toBeInViewport();
+      await page.screenshot({ path: testInfo.outputPath(`edit-plan-${width}-${dark}.png`) });
+    }
+    await expectDialogFits(page, dialog);
+    await form.locator("[data-medical-duration-preset]").first().click();
+    await expect(form.locator('[name="duration"]')).toHaveValue("2");
+    await form.locator('[name="duration"]').fill("7");
+    await expect(form.locator(".medical-duration-presets .is-selected")).toHaveCount(0);
+    if (width <= 820) {
+      await dialog.getByRole("button", { name: "Clearance", exact: true }).click();
+      await expect(dialog.locator(".medical-clearance-context")).toBeInViewport();
+      await dialog.getByRole("button", { name: "Back to plan" }).click();
+      await expect(form.locator('[name="injuryType"]')).toBeInViewport();
+      await dialog.getByRole("button", { name: "Saved plans", exact: true }).click();
+      await expect(dialog.locator(".medical-plan-list-card")).toBeInViewport();
+      await dialog.getByRole("button", { name: "Back to plan" }).click();
+      await dialog.getByRole("button", { name: "RTP program", exact: true }).click();
+      await expect(dialog.locator(".medical-plan-program-section > summary")).toBeInViewport();
+      await expect(form.locator('[name="duration"]')).toHaveValue("7");
+    }
+    await dialog.locator(".medical-modal-close").click();
+    await expect(search).toHaveValue("ankle");
+    await rows.locator(".medical-case-step").click();
+    await expect(form.locator("[data-medical-rtp-focus-target]")).toContainText("Blocked by hold rule");
+    await expect(form.locator("[data-medical-rtp-focus-target]")).toBeFocused();
+    expect(await read()).toEqual(before);
+  });
+}
+
 for (const width of [1418, 820, 390, 320]) {
   test(`Medical Rehab filters keep the correct program and don't write at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });

@@ -954,6 +954,17 @@ ${renderRtpExerciseCards(profile, 3)}
       }
       return;
     }
+    const jump = event.target.closest("[data-medical-plan-jump]");
+    if (jump) {
+      const section = jump.closest(".medical-modal-body-plan")?.querySelector("#" + jump.getAttribute("aria-controls"));
+      if (section) {
+        if (section.tagName === "DETAILS") section.open = true;
+        section.tabIndex = -1;
+        section.focus({ preventScroll: true });
+        section.scrollIntoView({ block: "start" });
+      }
+      return;
+    }
     const durationPreset = event.target.closest("[data-medical-duration-preset]");
     if (durationPreset) {
       const form = durationPreset.closest("#medicalInjuryPlanForm");
@@ -1464,7 +1475,7 @@ ${renderRtpExerciseCards(profile, 3)}
         setStateValue(state, "MedicalPlayerModalOpen", true);
         setStateValue(state, "MedicalPlayerModalTab", "plan");
         const rtpFocusKey = editInjuryPlanButton.dataset.medicalRtpFocus || "";
-        renderWorkspace("Medical plan ready to edit.", rtpFocusKey ? {
+        renderWorkspace("", rtpFocusKey ? {
           focusMedicalRtpPlan: true,
           rtpFocusPlanId: plan.id,
           rtpFocusKey,
@@ -1558,6 +1569,13 @@ ${renderRtpExerciseCards(profile, 3)}
     }
     const injuryPlanForm = event.target.closest("#medicalInjuryPlanForm");
     if (injuryPlanForm) {
+      if (event.target.name === "duration" || event.target.name === "durationUnit") {
+        const { duration, durationUnit } = injuryPlanForm.elements;
+        injuryPlanForm.querySelectorAll("[data-medical-duration-preset]").forEach(button => {
+          button.classList.toggle("is-selected", button.dataset.medicalDuration === duration.value &&
+            button.dataset.medicalDurationUnit === durationUnit.value);
+        });
+      }
       actions.persistMedicalInjuryPlanDraftFromForm?.(injuryPlanForm);
       return;
     }

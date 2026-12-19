@@ -270,15 +270,17 @@ ${renderMedicalLogCard(player)}
 `;
     }
     if (activeTab === "plan") {
+      const savedProgram = renderMedicalRtpProgramCard(player, true);
       return `
 <div id="medicalModalPanel" class="medical-modal-body medical-modal-body-plan" role="tabpanel" aria-label="${escapeHtml(activeTabLabel)}">
 <div class="medical-modal-main">
 ${renderMedicalInjuryPlanForm(player, canEdit, options)}
 </div>
-<aside class="medical-modal-side">
-${renderMedicalRtpProgramCard(player)}
+<aside class="medical-modal-side" aria-label="Saved plans and clearance">
 ${renderMedicalClearanceChecklist(player, canEdit)}
+${savedProgram ? `<details class="medical-saved-program"><summary>Saved RTP program</summary>${savedProgram}</details>` : ""}
 ${renderMedicalPlanListCard(player)}
+<button class="medical-plan-return" type="button" data-medical-plan-jump aria-controls="medicalPlanEditor">Back to plan</button>
 </aside>
 </div>
 `;

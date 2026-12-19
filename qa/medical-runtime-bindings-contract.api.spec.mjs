@@ -300,7 +300,7 @@ test("Medical runtime bindings preserve quick recommendation, clear, archive, an
   expect(mutable.modalTab).toBe("plan");
   expect(calls).toContainEqual([
     "render",
-    "Medical plan ready to edit.",
+    "",
     expect.objectContaining({
       focusMedicalRtpPlan: true,
       rtpFocusPlanId: "plan-1",

@@ -1,6 +1,28 @@
 import { expect, test } from "@playwright/test";
 import { createMedicalPlanFormRenderer } from "../src/modules/medical/index.mjs";
 
+test("Medical clearance stays with the edited plan and never substitutes another case after archival", () => {
+  const player = { id: "p1" };
+  const first = { id: "one", injuryType: "Knee" };
+  const second = { id: "two", injuryType: "Ankle" };
+  const plans = [first, second];
+  const renderer = createMedicalPlanFormRenderer({
+    getActiveMedicalInjuryPlan: () => first,
+    getMedicalInjuryPlanDraft: () => ({ planId: second.id }),
+    getMedicalPlayerInjuryPlans: id => id === player.id ? plans : [],
+    normalizeMedicalClearance: () => ({}),
+    normalizeMedicalLoadGates: () => ({}),
+    isMedicalPlanCleared: () => false,
+    renderMedicalRtpPhaseOptions: () => "",
+  });
+  const html = renderer.renderClearanceChecklist(player, true);
+  expect(html).toContain('name="planId" value="two"');
+  expect(html).toContain("Ankle");
+  expect(html).not.toContain("Knee");
+  plans.pop();
+  expect(renderer.renderClearanceChecklist(player, true)).not.toContain("medicalClearanceForm");
+});
+
 test("Medical plan form renderer keeps injury plan and clearance form contracts", () => {
   const player = { id: "p1", name: "Mak Player" };
   const plan = {

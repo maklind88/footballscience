@@ -2,6 +2,7 @@ import {
   getMedicalRtpActionQueueItems,
   hasMedicalRtpProgramStarter,
 } from "./medical-rtp-tracker-helpers.mjs";
+import { caseFilterKeys, dateLabel, programDates, programTraining, renderRehabFilters } from "./medical-rtp-program-resources-renderer.mjs";
 
 export function createMedicalRtpProgramRenderer({
   escapeHtml,
@@ -15,13 +16,7 @@ export function createMedicalRtpProgramRenderer({
   medicalGateOptions = [],
 } = {}) {
   const text = escapeHtml;
-  const planDate = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "UTC", day: "numeric", month: "short", year: "numeric",
-  });
-  function displayDate(value) {
-    const time = Date.parse(value);
-    return Number.isFinite(time) ? planDate.format(time) : "Not set";
-  }
+  const displayDate = value => dateLabel(value) || "Not set";
 
   function renderReview({ review, plan }) {
     if (review.key === "overdue") {
@@ -84,7 +79,7 @@ export function createMedicalRtpProgramRenderer({
     </div>`;
   }
 
-  function renderDetails({ plan, clearance }, action) {
+  function renderDetails({ plan, clearance, elapsedDays, daysRemaining }, action) {
     const signed = normalizeMedicalClearance(plan.clearance);
     const gates = normalizeMedicalLoadGates(plan.gates);
     const gateStatus = key => medicalGateOptions.find(option => option.key === gates[key])
@@ -99,6 +94,7 @@ export function createMedicalRtpProgramRenderer({
         ${clearance.gateFailCount ? `<b class="is-urgent">${text(clearance.gateFailCount)} failed</b>` : ""}
         ${action?.tracker.total ? `<span>Tracker: ${text(action.tracker.completionLabel)}</span>` : ""}
       </summary>
+      <p class="medical-case-window">Day ${text(elapsedDays)} &middot; ${daysRemaining === 1 ? "Last day" : `${text(daysRemaining)} days left`}</p>
       <div class="medical-case-checks">
         ${checklist("Sign-offs", medicalClearanceRoles, roleStatus)}
         ${checklist("Return-to-play checks", medicalLoadGateOptions, gateStatus)}
@@ -107,31 +103,28 @@ export function createMedicalRtpProgramRenderer({
     </details>`;
   }
 
-  function renderCase(item, action) {
-    const { player, plan, severity, elapsedDays, daysRemaining } = item;
+  function renderCase(item) {
+    const { player, plan, severity, action } = item;
     const injury = plan.injuryType || "Medical plan";
-    return `<article class="medical-case-item" aria-label="${text(player.name)}: ${text(injury)}">
-      <header>
+    return `<article class="medical-case-item" aria-label="${text(player.name)}: ${text(injury)}"
+      data-rehab-number="${text(player.number ?? "")}" data-rehab-filters="${caseFilterKeys(item)}">
+      <div class="medical-case-row">
         <button type="button" class="medical-case-identity" data-medical-select-player="${text(player.id)}"
           aria-label="Open ${text(player.name)}: ${text(injury)}">
           <span aria-hidden="true">${renderMedicalPlayerAvatar(player, "medical-case-photo")}</span>
           <span><strong>${text(player.name)}</strong><small>${text(player.position)}</small></span>
-          <span><strong>${text(injury)}</strong><small>${text([plan.bodyArea, severity.label].filter(Boolean).join(" / "))}</small></span>
+          <span><strong>${text(injury)}</strong><small>${text([plan.bodyArea, severity.label].filter(Boolean).join(" / "))}</small>
+            <small>${programDates(plan) || "Dates not set"}</small></span>
         </button>
+        <div><span class="case-label">Training</span><strong>${programTraining(plan)}</strong>
+          <small>${text(getMedicalRtpPhaseOption(plan.rtpPhase).label)}</small></div>
+        <div><span class="case-label">Next review</span>${renderReview(item)}</div>
+        <div><span class="case-label">Next step</span>${renderNextStep(item, action)}</div>
         <div class="medical-case-actions">
           <button type="button" data-medical-edit-injury-plan="${text(plan.id)}" aria-label="Medical plan for ${text(player.name)}">Medical plan</button>
           <button type="button" data-medical-open-program-detail="${text(plan.id)}" aria-label="Rehab for ${text(player.name)}">Rehab</button>
         </div>
-      </header>
-      <dl class="medical-case-facts">
-        <div><dt>Training</dt>
-          <dd><strong>${text(plan.participation)}% recommended</strong><small>${text(getMedicalRtpPhaseOption(plan.rtpPhase).label)}</small></dd></div>
-        <div><dt>Plan dates</dt>
-          <dd><strong>${displayDate(plan.startDate)} &ndash; ${displayDate(plan.endDate)}</strong>
-            <small>Day ${text(elapsedDays)} &middot; ${daysRemaining === 1 ? "Last day" : `${text(daysRemaining)} days left`}</small></dd></div>
-        <div><dt>Next review</dt><dd>${renderReview(item)}</dd></div>
-        <div><dt>Next step</dt><dd>${renderNextStep(item, action)}</dd></div>
-      </dl>
+      </div>
       ${renderDetails(item, action)}
     </article>`;
   }
@@ -140,13 +133,20 @@ export function createMedicalRtpProgramRenderer({
     // Keep the clinical case order and match each action to its plan, not just the player.
     const actions = getMedicalRtpActionQueueItems(activeCases, { limit: activeCases.length });
     const byPlan = new Map(actions.map(action => [action.planId, action]));
+    const rows = activeCases.map(item => {
+      const action = byPlan.get(item.plan.id);
+      return { ...item, action, tracker: action?.tracker };
+    });
     return `<header class="medical-view-heading medical-case-heading">
       <h2>Active Cases <span>${activeCases.length}</span></h2>
       ${clinicalDate ? `<small>As of ${text(formatMedicalDateLabel(clinicalDate))}</small>` : ""}
     </header>
     <div class="medical-rtp-case-layout medical-ops-cases-table">
-      ${activeCases.length
-        ? activeCases.map(item => renderCase(item, byPlan.get(item.plan.id))).join("")
+      ${renderRehabFilters(rows, true)}
+      ${rows.length
+        ? `<div class="medical-case-columns" aria-hidden="true">
+            <span>Player</span><span>Injury &amp; dates</span><span>Training</span><span>Next review</span><span>Next step</span>
+          </div>${rows.map(renderCase).join("")}`
         : '<div class="medical-empty-inline">No active clinical cases today.</div>'}
     </div>`;
   }

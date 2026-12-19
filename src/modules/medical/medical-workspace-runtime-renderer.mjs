@@ -1,6 +1,6 @@
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 import { captureMedicalExerciseForms, restoreMedicalExerciseForms } from "./medical-exercise-form-drafts.mjs";
-import { mountMedicalProgramPicker } from "./medical-rtp-program-resources-renderer.mjs";
+import { mountMedicalProgramPicker, mountProgramFilters } from "./medical-rtp-program-resources-renderer.mjs";
 
 export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
   const getWorkspace = typeof deps.getWorkspace === "function" ? deps.getWorkspace : () => null;
@@ -56,8 +56,10 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
       const showRecoveryWorkspace = canViewPrivateDetails() && operationsTab === "recovery";
       const bridge = workspace.ownerDocument?.defaultView?.footballScienceCentralState;
       const readScope = bridge?.getReadScope?.() || "";
-      const exerciseDrafts = renderedScope === readScope && (Boolean(readScope) || typeof bridge?.getReadScope !== "function")
-        ? captureMedicalExerciseForms(workspace) : [];
+      const sameScope = renderedScope === readScope && (Boolean(readScope) || typeof bridge?.getReadScope !== "function");
+      const exerciseDrafts = sameScope ? captureMedicalExerciseForms(workspace) : [];
+      const showCases = operationsTab === "cases" && !showAvailabilityWorkspace;
+      const caseFilters = showCases && sameScope && workspace.querySelector?.(".medical-rtp-case-layout .rehab-filters");
       renderedScope = readScope;
       deps.mountWellnessReports?.(null);
       deps.mountWellnessTeam?.(null);
@@ -86,6 +88,7 @@ ${playerModalRenderer.renderPlayerModal({ ...options, showBodyReports: deps.canM
 </div>
 `;
       restoreMedicalExerciseForms(workspace, exerciseDrafts);
+      if (showCases) mountProgramFilters(workspace.querySelector?.(".rehab-filters"), caseFilters);
       if (operationsTab === "programs" && !showAvailabilityWorkspace) mountMedicalProgramPicker(workspace);
       deps.mountDraftRecovery?.(workspace.querySelector("[data-medical-draft-recovery]"));
       const wellnessHost = workspace.querySelector?.("[data-medical-wellness-player]");

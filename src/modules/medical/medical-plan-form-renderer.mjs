@@ -51,7 +51,6 @@ export function createMedicalPlanFormRenderer({
 <label class="medical-rtp-program-field${isWide ? " is-wide" : ""}">
 <span>${escapeHtml(label)}</span>
 <textarea name="${escapeHtml(name)}" rows="${rows}" placeholder="${escapeHtml(placeholder)}" ${canEdit ? "" : "disabled"}>${escapeHtml(getProgramText(items))}</textarea>
-<small>One item per line. Medical-only unless separately summarized as coach-safe.</small>
 </label>
 `;
 
@@ -250,6 +249,7 @@ ${renderRtpGuideProgramLoader(draft, canEdit)}
 </details>
 <details class="medical-rtp-template-tools" ${hasProgram ? "" : "open"}>
 <summary>Goals, loading and progression</summary>
+<small>One item per line. Medical-only unless separately summarized as coach-safe.</small>
 <div class="medical-rtp-program-editor-grid">
 ${renderProgramField({
   name: "rtpProgramPhases",
@@ -327,11 +327,13 @@ ${renderProgramField({
     const focusReviewDate = options.rtpFocusKey === "review-date" && isRtpFocusForDraft(draft, options);
     const shouldOpenRtpProgram = hasRtpLibraryStarter || (!focusReviewDate && isRtpFocusForDraft(draft, options));
     return `
-<article class="medical-modal-main-card medical-injury-plan-card">
-<div class="medical-card-headline">
-<h2>${isEditing ? "Edit Medical Plan" : "Medical Plan"}</h2>
-<span>${isEditing ? "Case, restriction and RTP" : "New case, restriction and RTP"}</span>
-</div>
+<article id="medicalPlanEditor" class="medical-modal-main-card medical-injury-plan-card">
+<h2>${isEditing ? "Edit Medical Plan" : "New Medical Plan"}</h2>
+<nav class="medical-plan-jumps" aria-label="Medical plan sections">
+<button type="button" data-medical-plan-jump aria-controls="medicalPlanRtp">RTP program</button>
+<button type="button" data-medical-plan-jump aria-controls="medicalPlanClearance">Clearance</button>
+<button type="button" data-medical-plan-jump aria-controls="medicalSavedPlans">Saved plans</button>
+</nav>
 <form id="medicalInjuryPlanForm" class="medical-profile-form">
 <input type="hidden" name="planId" value="${escapeHtml(draft.planId)}" />
 <input type="hidden" name="playerId" value="${escapeHtml(player.id)}" />
@@ -340,10 +342,7 @@ ${renderProgramField({
 <input type="hidden" name="rtpLibraryEvidenceLevel" value="${escapeHtml(draft.rtpLibraryEvidenceLevel)}" />
 <input type="hidden" name="rtpLibrarySummary" value="${escapeHtml(draft.rtpLibrarySummary)}" />
 <section class="medical-plan-case-section" aria-label="Case and availability">
-<header>
-<span>Case and availability</span>
-<strong>${isEditing ? "Current medical plan" : "New medical plan"}</strong>
-</header>
+<h3>Injury &amp; dates</h3>
 <div class="medical-form-grid medical-plan-form-grid">
 <label>
 <span>Injury / reason</span>
@@ -354,43 +353,17 @@ ${renderProgramField({
 <input name="bodyArea" value="${escapeHtml(draft.bodyArea)}" placeholder="Knee" ${canEdit ? "" : "disabled"} />
 </label>
 <label>
-<span>Start</span>
+<span>Start date</span>
 <input name="startDate" type="date" value="${escapeHtml(draft.startDate)}" ${canEdit ? "" : "disabled"} />
 </label>
 <label>
 <span>Duration</span>
 <div class="medical-duration-fields">
 <input name="duration" type="number" min="1" value="${escapeHtml(draft.duration)}" ${canEdit ? "" : "disabled"} />
-<select name="durationUnit" ${canEdit ? "" : "disabled"}>
+<select name="durationUnit" aria-label="Duration unit" ${canEdit ? "" : "disabled"}>
 ${renderMedicalDurationUnitOptions(draft.durationUnit)}
 </select>
 </div>
-</label>
-<label>
-<span>Status</span>
-<select name="status" ${canEdit ? "" : "disabled"}>
-${renderMedicalInjuryPlanStatusOptions(draft.status)}
-</select>
-</label>
-<label>
-<span>RTP phase</span>
-<select name="rtpPhase" data-medical-plan-rtp-phase ${canEdit ? "" : "disabled"}>
-${renderMedicalRtpPhaseOptions(draft.rtpPhase)}
-</select>
-</label>
-<label>
-<span>Recommended</span>
-<select name="participation" data-medical-plan-participation ${canEdit ? "" : "disabled"}>
-${renderMedicalParticipationOptions(draft.participation)}
-</select>
-</label>
-<label>
-<span>Review date</span>
-<input name="reviewDate" type="date" value="${escapeHtml(draft.reviewDate)}" ${focusReviewDate ? "data-medical-rtp-focus-target" : ""} ${canEdit ? "" : "disabled"} />
-</label>
-<label>
-<span>Treatment note</span>
-<input name="phase" value="${escapeHtml(draft.phase)}" placeholder="Week 1-4 protected rehab" ${canEdit ? "" : "disabled"} />
 </label>
 </div>
 <div class="medical-duration-presets" aria-label="Duration presets">
@@ -409,14 +382,59 @@ ${canEdit ? "" : "disabled"}
   )
   .join("")}
 </div>
+<h3>Availability &amp; review</h3>
+<div class="medical-form-grid medical-plan-form-grid">
+<label>
+<span>Status</span>
+<select name="status" ${canEdit ? "" : "disabled"}>
+${renderMedicalInjuryPlanStatusOptions(draft.status)}
+</select>
+</label>
+<label>
+<span>RTP phase</span>
+<select name="rtpPhase" data-medical-plan-rtp-phase ${canEdit ? "" : "disabled"}>
+${renderMedicalRtpPhaseOptions(draft.rtpPhase)}
+</select>
+</label>
+<label>
+<span>Recommended participation</span>
+<select name="participation" data-medical-plan-participation ${canEdit ? "" : "disabled"}>
+${renderMedicalParticipationOptions(draft.participation)}
+</select>
+</label>
+<label>
+<span>Review date</span>
+<input name="reviewDate" type="date" value="${escapeHtml(draft.reviewDate)}" ${focusReviewDate ? "data-medical-rtp-focus-target" : ""} ${canEdit ? "" : "disabled"} />
+</label>
+</div>
 </section>
-<details class="medical-plan-program-section" ${shouldOpenRtpProgram ? "open" : ""}>
+<section class="medical-plan-notes" aria-label="Medical notes and sharing">
+<h3>Medical notes</h3>
+<label>
+<span>Treatment note</span>
+<input name="phase" value="${escapeHtml(draft.phase)}" placeholder="Week 1-4 protected rehab" ${canEdit ? "" : "disabled"} />
+</label>
+<label>
+<span>Internal clinical note (private)</span>
+<textarea name="comment" rows="3" ${canEdit ? "" : "disabled"}>${escapeHtml(draft.comment)}</textarea>
+</label>
+<h3>Coach sharing</h3>
+<label>
+<span>Coach-safe comment</span>
+<textarea name="coachNote" rows="2" placeholder="Shared note for coaches" ${canEdit ? "" : "disabled"}>${escapeHtml(draft.coachNote)}</textarea>
+</label>
+<label class="medical-inline-check">
+<input type="checkbox" name="shareWithCoach" ${draft.shareWithCoach ? "checked" : ""} ${canEdit ? "" : "disabled"} />
+<span>Approved to share with coaching staff</span>
+</label>
+</section>
+<details id="medicalPlanRtp" class="medical-plan-program-section" ${shouldOpenRtpProgram ? "open" : ""}>
 <summary>
 <span>
 <strong>RTP program</strong>
-<small>Guide, progression criteria, exercises and hold rules</small>
+<small>${trackerSummary.total ? escapeHtml(trackerSummary.nextDecision) : "Progress checks, exercises and hold rules"}</small>
 </span>
-<b>${hasRtpLibraryStarter ? "Configured" : "Optional"}</b>
+<b>${trackerSummary.total ? escapeHtml(trackerSummary.completionLabel) : hasRtpLibraryStarter ? "Configured" : "Optional"}</b>
 </summary>
 <div class="medical-plan-program-content">
 ${hasRtpLibraryStarter ? `
@@ -434,21 +452,9 @@ ${renderRtpProgramTracker(draft, canEdit, options)}
 ${renderRtpProgramBuilder(draft, canEdit)}
 </div>
 </details>
-<label>
-<span>Internal clinical note</span>
-<textarea name="comment" rows="3" ${canEdit ? "" : "disabled"}>${escapeHtml(draft.comment)}</textarea>
-</label>
-<label>
-<span>Coach-safe comment</span>
-<textarea name="coachNote" rows="2" placeholder="Shared note for coaches" ${canEdit ? "" : "disabled"}>${escapeHtml(draft.coachNote)}</textarea>
-</label>
-<label class="medical-inline-check">
-<input type="checkbox" name="shareWithCoach" ${draft.shareWithCoach ? "checked" : ""} ${canEdit ? "" : "disabled"} />
-<span>Approved to share with coaching staff</span>
-</label>
 <div class="medical-form-actions">
-<button type="submit" ${canEdit ? "" : "disabled"}>${isEditing ? "Update plan" : "Create plan"}</button>
 ${isEditing ? `<button type="button" class="secondary medical-secondary-button" data-medical-cancel-injury-plan-edit ${canEdit ? "" : "disabled"}>Cancel edit</button>` : ""}
+<button type="submit" ${canEdit ? "" : "disabled"}>${isEditing ? "Update plan" : "Create plan"}</button>
 </div>
 </form>
 <datalist id="medicalInjuryTypes">
@@ -464,16 +470,23 @@ ${isEditing ? `<button type="button" class="secondary medical-secondary-button" 
 `;
   };
 
+  function getSavedPlan(player) {
+    const planId = getMedicalInjuryPlanDraft?.(player.id)?.planId;
+    // Never substitute another case for a plan that was archived during editing.
+    if (planId) return getMedicalPlayerInjuryPlans(player.id).find(plan => plan.id === planId) ?? null;
+    return getActiveMedicalInjuryPlan(player.id, getMedicalClinicalDateValue()) ?? getMedicalPlayerInjuryPlans(player.id)[0] ?? null;
+  }
+
   const renderClearanceChecklist = (player, canEdit) => {
-    const plan = getActiveMedicalInjuryPlan(player.id, getMedicalClinicalDateValue()) ?? getMedicalPlayerInjuryPlans(player.id)[0] ?? null;
+    const plan = getSavedPlan(player);
     if (!plan) {
       return `
-<article class="medical-side-card medical-clearance-card">
+<article id="medicalPlanClearance" class="medical-side-card medical-clearance-card">
 <div class="medical-card-headline">
 <h2>Clearance Checklist</h2>
 <span>No plan</span>
 </div>
-<div class="medical-empty-inline">Create an availability plan before collecting sign-off and load gates.</div>
+<div class="medical-empty-inline">No saved plan selected for clearance.</div>
 </article>
 `;
     }
@@ -481,31 +494,34 @@ ${isEditing ? `<button type="button" class="secondary medical-secondary-button" 
     const gates = normalizeMedicalLoadGates(plan.gates);
     const cleared = isMedicalPlanCleared(plan);
     return `
-<article class="medical-side-card medical-clearance-card">
+<article id="medicalPlanClearance" class="medical-side-card medical-clearance-card">
 <div class="medical-card-headline">
 <h2>Clearance Checklist</h2>
 <span class="${cleared ? "is-cleared" : "is-pending"}">${cleared ? "Cleared" : "Pending"}</span>
 </div>
+<p class="medical-clearance-context">${escapeHtml(plan.injuryType || "Medical plan")}<small>${escapeHtml([plan.bodyArea, plan.startDate].filter(Boolean).join(" / "))}</small></p>
 <form id="medicalClearanceForm" class="medical-profile-form">
 <input type="hidden" name="planId" value="${escapeHtml(plan.id)}" />
 <label>
-<span>RTP phase</span>
+<span>RTP phase at clearance</span>
 <select name="rtpPhase" ${canEdit ? "" : "disabled"}>
 ${renderMedicalRtpPhaseOptions(plan.rtpPhase)}
 </select>
 </label>
+<h3>Sign-offs</h3>
 <div class="medical-check-grid">
 ${medicalClearanceRoles
   .map(
     (role) => `
 <label class="medical-check-row">
 <input type="checkbox" name="clearance.${escapeHtml(role.key)}" ${clearance[role.key] ? "checked" : ""} ${canEdit ? "" : "disabled"} />
-<span>${escapeHtml(role.label)} sign-off</span>
+<span>${escapeHtml(role.label)}</span>
 </label>
 `
   )
   .join("")}
 </div>
+<h3>Return-to-play checks</h3>
 <div class="medical-gate-grid">
 ${medicalLoadGateOptions
   .map(
@@ -527,6 +543,7 @@ ${renderMedicalGateOptions(gates[gate.key])}
   };
 
   return {
+    getSavedPlan,
     renderClearanceChecklist,
     renderInjuryPlanForm,
   };

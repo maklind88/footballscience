@@ -1,4 +1,5 @@
 import { canShareMedicalParticipation, renderMedicalParticipationSharing } from "./medical-player-participation.mjs";
+import { renderPlanNavigation } from "./medical-plan-navigation.mjs";
 
 const defaultEscapeHtml = (value) =>
   String(value ?? "")
@@ -273,15 +274,18 @@ ${renderMedicalLogCard(player)}
       const savedProgram = renderMedicalRtpProgramCard(player, true);
       return `
 <div id="medicalModalPanel" class="medical-modal-body medical-modal-body-plan" role="tabpanel" aria-label="${escapeHtml(activeTabLabel)}">
+${renderPlanNavigation()}
+<div class="medical-plan-scroll">
 <div class="medical-modal-main">
 ${renderMedicalInjuryPlanForm(player, canEdit, options)}
 </div>
 <aside class="medical-modal-side" aria-label="Saved plans and clearance">
 ${renderMedicalClearanceChecklist(player, canEdit)}
-${savedProgram ? `<details class="medical-saved-program"><summary>Saved RTP program</summary>${savedProgram}</details>` : ""}
 ${renderMedicalPlanListCard(player)}
+${savedProgram ? `<details class="medical-saved-program"><summary>Saved RTP program</summary>${savedProgram}</details>` : ""}
 <button class="medical-plan-return" type="button" data-medical-plan-jump aria-controls="medicalPlanEditor">Back to plan</button>
 </aside>
+</div>
 </div>
 `;
     }
@@ -320,19 +324,19 @@ ${renderRecommendationModalCard(context)}
     return `
 <div class="medical-modal-layer" role="presentation">
 <button type="button" class="medical-modal-backdrop" data-medical-close-modal aria-label="Close recommendation"></button>
-<section class="medical-modal-card" role="dialog" aria-modal="true" aria-labelledby="medicalModalTitle">
+<section class="medical-modal-card medical-player-dialog" role="dialog" aria-modal="true" aria-labelledby="medicalModalTitle">
 <header class="medical-modal-header">
 <div class="medical-modal-player">
 ${renderMedicalPlayerAvatar(player, "medical-modal-avatar")}
 <div>
-<p class="placeholder-tag">${escapeHtml(formatMedicalDateLabel(getSelectedDate()))}</p>
 <h2 id="medicalModalTitle">${escapeHtml(player.name)}</h2>
-<span>${player.number ? `#${escapeHtml(player.number)} / ` : ""}${escapeHtml(player.position || "Position")}</span>
+<span>${player.number ? `#${escapeHtml(player.number)} &middot; ` : ""}${escapeHtml(player.position || "Position")}</span>
 </div>
 </div>
 <div class="medical-modal-current medical-tone-${escapeHtml(status.tone)}">
+<time datetime="${escapeHtml(selectedDate)}"><span>Recommendation</span> ${escapeHtml(formatMedicalDateLabel(selectedDate))}</time>
 <strong>${record ? `${record.participation}%` : "Not set"}</strong>
-<span>${escapeHtml(status.label)}</span>
+${record ? `<span>${escapeHtml(status.label)}</span>` : ""}
 </div>
 <button type="button" class="medical-modal-close" data-medical-close-modal aria-label="Close recommendation" title="Close recommendation"><span class="medical-close-symbol" aria-hidden="true"></span></button>
 </header>

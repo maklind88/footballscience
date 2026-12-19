@@ -3,11 +3,7 @@
 @import url("./medical-clinical-dialogs.css");
 @import url("./medical-rtp-workflow.css");
 @import url("./medical-rehab-resources.css");
-
-#medicalTeamWorkspace .medical-modal-body-plan {
-  grid-template-columns: minmax(0, 1fr) minmax(21rem, 34%);
-  scroll-padding-bottom: 5rem;
-}
+@import url("./medical-plan-workspace.css");
 
 #medicalTeamWorkspace .medical-modal-body-plan :is(.medical-modal-main, .medical-modal-side) {
   padding: 1.25rem 1.5rem;
@@ -89,9 +85,6 @@
   border-color: var(--medical-action);
 }
 
-#medicalTeamWorkspace .medical-plan-jumps,
-#medicalTeamWorkspace .medical-modal-body-plan .medical-plan-return { display: none; }
-
 #medicalTeamWorkspace .medical-injury-plan-card .medical-form-actions {
   position: sticky;
   bottom: 0;
@@ -164,29 +157,6 @@
 #medicalTeamWorkspace .medical-plan-program-section > summary b { margin-left: auto; }
 
 @media (max-width: 880px) {
-  #medicalTeamWorkspace .medical-plan-jumps {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 .9rem;
-    border-bottom: 1px solid var(--medical-line);
-  }
-  #medicalTeamWorkspace .medical-modal-body-plan [data-medical-plan-jump] {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: .8125rem;
-    padding: 0;
-    border: 0;
-    min-height: 2.75rem;
-    background: transparent !important;
-    color: var(--medical-action) !important;
-    font-weight: 550;
-    cursor: pointer;
-    box-shadow: none;
-  }
-  #medicalTeamWorkspace .medical-modal-body-plan {
-    grid-template-columns: minmax(0, 1fr);
-  }
   #medicalTeamWorkspace .medical-modal-body-plan :is(.medical-modal-main, .medical-modal-side) {
     padding: 1rem;
   }

@@ -974,17 +974,6 @@ ${renderRtpExerciseCards(profile, 3)}
       }
       return;
     }
-    const jump = event.target.closest("[data-medical-plan-jump]");
-    if (jump) {
-      const section = jump.closest(".medical-modal-body-plan")?.querySelector("#" + jump.getAttribute("aria-controls"));
-      if (section) {
-        if (section.tagName === "DETAILS") section.open = true;
-        section.tabIndex = -1;
-        section.focus({ preventScroll: true });
-        section.scrollIntoView({ block: "start" });
-      }
-      return;
-    }
     const durationPreset = event.target.closest("[data-medical-duration-preset]");
     if (durationPreset) {
       const form = durationPreset.closest("#medicalInjuryPlanForm");

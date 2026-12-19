@@ -1,6 +1,7 @@
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 import { captureMedicalExerciseForms, restoreMedicalExerciseForms } from "./medical-exercise-form-drafts.mjs";
 import { mountMedicalProgramPicker, mountProgramFilters } from "./medical-rtp-program-resources-renderer.mjs";
+import { mountPlanNavigation } from "./medical-plan-navigation.mjs";
 
 export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
   const getWorkspace = typeof deps.getWorkspace === "function" ? deps.getWorkspace : () => null;
@@ -88,6 +89,7 @@ ${playerModalRenderer.renderPlayerModal({ ...options, showBodyReports: deps.canM
 </div>
 `;
       restoreMedicalExerciseForms(workspace, exerciseDrafts);
+      mountPlanNavigation(workspace.querySelector?.(".medical-modal-body-plan"));
       if (showCases) mountProgramFilters(workspace.querySelector?.(".rehab-filters"), caseFilters);
       if (operationsTab === "programs" && !showAvailabilityWorkspace) mountMedicalProgramPicker(workspace);
       deps.mountDraftRecovery?.(workspace.querySelector("[data-medical-draft-recovery]"));

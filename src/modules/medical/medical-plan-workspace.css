@@ -1,0 +1,277 @@
+/* The saved daily recommendation belongs to the selected date, not the plan's start date. */
+#medicalTeamWorkspace .medical-player-dialog .medical-modal-header {
+  padding: .85rem 1.25rem;
+  border: 0;
+}
+#medicalTeamWorkspace .medical-player-dialog .medical-modal-avatar {
+  width: 3.25rem;
+  height: 3.25rem;
+  flex-basis: 3.25rem;
+  border-radius: 50%;
+}
+#medicalTeamWorkspace .medical-player-dialog .medical-modal-player h2 {
+  font-size: 1.25rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#medicalTeamWorkspace .medical-player-dialog .medical-modal-current {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 .6rem;
+  border: none;
+  background: transparent;
+  gap: .4rem;
+}
+#medicalTeamWorkspace .medical-player-dialog .medical-modal-current time {
+  padding-right: .9rem;
+  margin-right: .5rem;
+  border-right: 1px solid var(--medical-line);
+  color: var(--medical-muted);
+  font-size: var(--medical-text-label);
+}
+#medicalTeamWorkspace .medical-player-dialog .medical-modal-current time span {
+  display: block;
+  font-size: var(--medical-text-small);
+}
+#medicalTeamWorkspace .medical-player-dialog .medical-modal-current strong { font-size: 1rem; }
+#medicalTeamWorkspace .medical-player-dialog .medical-modal-current span { font-size: var(--medical-text-label); }
+#medicalTeamWorkspace .medical-player-dialog .medical-tone-unavailable.medical-modal-current strong { color: var(--medical-danger); }
+#medicalTeamWorkspace .medical-player-dialog .medical-tone-full.medical-modal-current strong { color: var(--medical-accent); }
+#medicalTeamWorkspace .medical-player-dialog .medical-modal-tabs {
+  gap: 1.5rem;
+  padding-inline: 1.25rem;
+}
+
+#medicalTeamWorkspace .medical-player-dialog .medical-modal-body-plan {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  overflow: hidden;
+}
+#medicalTeamWorkspace .medical-plan-jumps {
+  display: flex;
+  flex-direction: column;
+  gap: .2rem;
+  background: var(--medical-surface-muted);
+  border-right: 1px solid var(--medical-line);
+  padding: 1.25rem .75rem;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#medicalTeamWorkspace .medical-plan-jumps label { display: none; }
+#medicalTeamWorkspace .medical-plan-scroll select {
+  appearance: auto;
+  cursor: pointer;
+}
+#medicalTeamWorkspace .medical-plan-jumps strong {
+  font-size: .75rem;
+  font-weight: 550;
+  color: var(--medical-muted);
+  padding: .25rem .75rem .35rem;
+}
+#medicalTeamWorkspace .medical-plan-jumps button + strong {
+  margin-top: .75rem;
+  border-top: 1px solid var(--medical-line);
+  padding-top: 1.15rem;
+}
+#medicalTeamWorkspace .medical-modal-body-plan button[data-medical-plan-jump] {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  border: 0;
+  background: transparent;
+  color: var(--medical-ink);
+  padding: .6rem .75rem;
+  min-height: 2.75rem;
+  font-size: .875rem;
+  line-height: 1.25;
+  font-weight: 500;
+  border-radius: 6px;
+  text-align: left;
+  box-shadow: none;
+  cursor: pointer;
+}
+#medicalTeamWorkspace .medical-plan-jumps button::before {
+  content: "";
+  width: 1.1rem;
+  height: 1.1rem;
+  background: currentColor;
+  mask: var(--plan-symbol) center / contain no-repeat;
+  flex-shrink: 0;
+}
+.medical-plan-jumps [aria-controls="medicalPlanEditor"] { --plan-symbol: url("./icons/clipboard-list.svg"); }
+.medical-plan-jumps [aria-controls="medicalPlanAvailability"] { --plan-symbol: url("./icons/calendar-days.svg"); }
+.medical-plan-jumps [aria-controls="medicalPlanNotes"] { --plan-symbol: url("./icons/notebook-pen.svg"); }
+.medical-plan-jumps [aria-controls="medicalPlanRtp"] { --plan-symbol: url("./icons/dumbbell.svg"); }
+.medical-plan-jumps [aria-controls="medicalPlanClearance"] { --plan-symbol: url("./icons/shield-check.svg"); }
+.medical-plan-jumps [aria-controls="medicalSavedPlans"] { --plan-symbol: url("./icons/folder-open.svg"); }
+#medicalTeamWorkspace .medical-modal-body-plan button[data-medical-plan-jump]:hover {
+  color: var(--medical-action);
+  background: var(--medical-surface);
+}
+#medicalTeamWorkspace .medical-plan-jumps button[data-medical-plan-jump][aria-current] {
+  color: var(--medical-action);
+  background: color-mix(in srgb, var(--medical-action) 10%, var(--medical-surface));
+  font-weight: 600;
+}
+#medicalTeamWorkspace .medical-modal-body-plan [data-medical-plan-jump]:focus-visible {
+  outline: 2px solid var(--medical-action);
+  outline-offset: -2px;
+}
+#medicalTeamWorkspace .medical-plan-scroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 1.25rem 5rem;
+}
+#medicalTeamWorkspace .medical-plan-scroll .medical-modal-side {
+  background: var(--medical-surface);
+  border: none;
+  border-top: 1px solid var(--medical-line);
+}
+#medicalTeamWorkspace .medical-plan-scroll .medical-modal-main { padding-bottom: 0; }
+#medicalTeamWorkspace .medical-plan-scroll .medical-clearance-card {
+  overflow: visible;
+}
+#medicalTeamWorkspace .medical-plan-scroll .medical-form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 0;
+  padding-block: .85rem;
+  background: var(--medical-surface);
+}
+#medicalTeamWorkspace .medical-plan-scroll .medical-modal-side .medical-card-headline h2 {
+  font-size: 1.2rem;
+}
+#medicalTeamWorkspace .medical-plan-scroll .medical-plan-list-card { padding-block: 1rem; }
+#medicalTeamWorkspace .medical-plan-scroll .medical-plan-return[data-medical-plan-jump] {
+  justify-self: start;
+  color: var(--medical-action);
+  padding-inline: 0;
+}
+#medicalTeamWorkspace .medical-plan-window {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(17rem, 1.45fr);
+  align-items: end;
+  gap: .85rem 1rem;
+}
+#medicalTeamWorkspace .medical-plan-window :is(.medical-plan-length,.medical-plan-shortcuts) {
+  display: grid;
+  gap: .28rem;
+  min-width: 0;
+}
+#medicalTeamWorkspace .medical-plan-shortcuts > span {
+  font-size: var(--medical-text-label);
+  color: var(--medical-muted);
+  font-weight: 500;
+}
+#medicalTeamWorkspace .medical-plan-window .medical-plan-shortcuts .medical-duration-presets {
+  gap: .2rem;
+}
+#medicalTeamWorkspace .medical-plan-window .medical-duration-presets button:not(.is-selected) {
+  background: var(--medical-surface-muted);
+  border: 1px solid transparent;
+  font-weight: 550;
+}
+#medicalTeamWorkspace .medical-plan-window .medical-duration-presets button:hover {
+  color: var(--medical-action);
+  border-color: var(--medical-action);
+}
+#medicalTeamWorkspace .medical-plan-scroll .medical-plan-notes > div {
+  display: grid;
+  gap: .8rem;
+  align-content: start;
+  min-width: 0;
+}
+#medicalTeamWorkspace .medical-modal-body-plan .medical-plan-scroll .medical-plan-notes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+#medicalTeamWorkspace .medical-plan-scroll .medical-plan-notes [name="coachNote"] {
+  min-height: 7rem;
+}
+#medicalTeamWorkspace .medical-plan-scroll .medical-clearance-card .medical-check-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#medicalTeamWorkspace .medical-plan-scroll .medical-clearance-card .medical-gate-grid {
+  gap: 0;
+}
+#medicalTeamWorkspace .medical-plan-scroll .medical-clearance-card .medical-gate-grid label {
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 36%);
+  padding-block: .45rem;
+  border-bottom: 1px solid var(--medical-line);
+}
+@media (max-width: 1020px) {
+  #medicalTeamWorkspace .medical-plan-window { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #medicalTeamWorkspace .medical-plan-window .medical-plan-shortcuts { grid-column: 1 / -1; }
+}
+@media (max-width: 880px) {
+  #medicalTeamWorkspace .medical-player-dialog .medical-modal-body-plan {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  #medicalTeamWorkspace .medical-plan-jumps {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding: .35rem;
+    border: none;
+    border-bottom: 1px solid var(--medical-line);
+  }
+  #medicalTeamWorkspace .medical-plan-jumps strong,
+  #medicalTeamWorkspace .medical-plan-jumps button::before { display: none; }
+  #medicalTeamWorkspace .medical-plan-jumps button[data-medical-plan-jump] {
+    justify-content: center;
+    padding: .2rem;
+    text-align: center;
+    font-size: .8rem;
+    white-space: normal;
+  }
+}
+@media (max-width: 650px) {
+  #medicalTeamWorkspace .medical-player-dialog .medical-modal-tabs { gap: .85rem; padding-inline: .75rem; }
+  #medicalTeamWorkspace .medical-modal-body-plan .medical-plan-scroll .medical-plan-notes { grid-template-columns: minmax(0, 1fr); }
+  #medicalTeamWorkspace .medical-player-dialog .medical-modal-header { gap: .5rem; padding: .65rem .9rem; }
+  #medicalTeamWorkspace .medical-player-dialog .medical-modal-current { padding: 0; }
+  #medicalTeamWorkspace .medical-player-dialog .medical-modal-current time { margin: 0; padding-right: .5rem; }
+  #medicalTeamWorkspace .medical-player-dialog .medical-modal-current time span { display: none; }
+  #medicalTeamWorkspace .medical-player-dialog .medical-modal-player h2 { font-size: 1.1rem; }
+}
+@media (max-width: 540px) {
+  #medicalTeamWorkspace .medical-plan-window,
+  #medicalTeamWorkspace .medical-plan-scroll .medical-clearance-card .medical-check-grid { grid-template-columns: minmax(0, 1fr); }
+  #medicalTeamWorkspace .medical-plan-scroll .medical-form-actions {
+    padding: .65rem 0 max(.65rem, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 650px), (max-height: 500px) and (max-width: 880px) {
+  #medicalTeamWorkspace .medical-plan-jumps {
+    display: block;
+    padding: .25rem 1rem;
+  }
+  #medicalTeamWorkspace .medical-plan-jumps button[data-medical-plan-jump] { display: none; }
+  #medicalTeamWorkspace .medical-plan-jumps label {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    color: var(--medical-muted);
+    font-size: var(--medical-text-label);
+    font-weight: 550;
+  }
+  #medicalTeamWorkspace .medical-plan-jumps label select {
+    appearance: auto;
+    padding-inline: .6rem;
+    width: 100%;
+    min-height: 2.75rem;
+    color: var(--medical-ink);
+  }
+}
+body.is-dark-mode #medicalTeamWorkspace .medical-plan-jumps button[data-medical-plan-jump][aria-current] {
+  background: color-mix(in srgb, var(--medical-action) 15%, var(--medical-surface)) !important;
+  color: var(--medical-action) !important;
+}

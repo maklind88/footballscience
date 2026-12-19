@@ -329,11 +329,6 @@ ${renderProgramField({
     return `
 <article id="medicalPlanEditor" class="medical-modal-main-card medical-injury-plan-card">
 <h2>${isEditing ? "Edit Medical Plan" : "New Medical Plan"}</h2>
-<nav class="medical-plan-jumps" aria-label="Medical plan sections">
-<button type="button" data-medical-plan-jump aria-controls="medicalPlanRtp">RTP program</button>
-<button type="button" data-medical-plan-jump aria-controls="medicalPlanClearance">Clearance</button>
-<button type="button" data-medical-plan-jump aria-controls="medicalSavedPlans">Saved plans</button>
-</nav>
 <form id="medicalInjuryPlanForm" class="medical-profile-form">
 <input type="hidden" name="planId" value="${escapeHtml(draft.planId)}" />
 <input type="hidden" name="playerId" value="${escapeHtml(player.id)}" />
@@ -352,20 +347,23 @@ ${renderProgramField({
 <span>Body area</span>
 <input name="bodyArea" value="${escapeHtml(draft.bodyArea)}" placeholder="Knee" ${canEdit ? "" : "disabled"} />
 </label>
+</div>
+<div class="medical-plan-window">
 <label>
 <span>Start date</span>
 <input name="startDate" type="date" value="${escapeHtml(draft.startDate)}" ${canEdit ? "" : "disabled"} />
 </label>
-<label>
-<span>Duration</span>
+<div class="medical-plan-length">
+<label for="medicalPlanDuration"><span>Duration</span></label>
 <div class="medical-duration-fields">
-<input name="duration" type="number" min="1" value="${escapeHtml(draft.duration)}" ${canEdit ? "" : "disabled"} />
+<input id="medicalPlanDuration" name="duration" type="number" min="1" value="${escapeHtml(draft.duration)}" ${canEdit ? "" : "disabled"} />
 <select name="durationUnit" aria-label="Duration unit" ${canEdit ? "" : "disabled"}>
 ${renderMedicalDurationUnitOptions(draft.durationUnit)}
 </select>
 </div>
-</label>
 </div>
+<div class="medical-plan-shortcuts">
+<span>Quick duration</span>
 <div class="medical-duration-presets" aria-label="Duration presets">
 ${medicalInjuryDurationPresets
   .map(
@@ -382,7 +380,9 @@ ${canEdit ? "" : "disabled"}
   )
   .join("")}
 </div>
-<h3>Availability &amp; review</h3>
+</div>
+</div>
+<h3 id="medicalPlanAvailability">Availability &amp; review</h3>
 <div class="medical-form-grid medical-plan-form-grid">
 <label>
 <span>Status</span>
@@ -408,7 +408,8 @@ ${renderMedicalParticipationOptions(draft.participation)}
 </label>
 </div>
 </section>
-<section class="medical-plan-notes" aria-label="Medical notes and sharing">
+<section id="medicalPlanNotes" class="medical-plan-notes" aria-label="Medical notes and sharing">
+<div>
 <h3>Medical notes</h3>
 <label>
 <span>Treatment note</span>
@@ -418,6 +419,8 @@ ${renderMedicalParticipationOptions(draft.participation)}
 <span>Internal clinical note (private)</span>
 <textarea name="comment" rows="3" ${canEdit ? "" : "disabled"}>${escapeHtml(draft.comment)}</textarea>
 </label>
+</div>
+<div>
 <h3>Coach sharing</h3>
 <label>
 <span>Coach-safe comment</span>
@@ -427,6 +430,7 @@ ${renderMedicalParticipationOptions(draft.participation)}
 <input type="checkbox" name="shareWithCoach" ${draft.shareWithCoach ? "checked" : ""} ${canEdit ? "" : "disabled"} />
 <span>Approved to share with coaching staff</span>
 </label>
+</div>
 </section>
 <details id="medicalPlanRtp" class="medical-plan-program-section" ${shouldOpenRtpProgram ? "open" : ""}>
 <summary>
@@ -536,7 +540,9 @@ ${renderMedicalGateOptions(gates[gate.key])}
   )
   .join("")}
 </div>
+<div class="medical-form-actions">
 <button type="submit" ${canEdit ? "" : "disabled"}>Save clearance</button>
+</div>
 </form>
 </article>
 `;

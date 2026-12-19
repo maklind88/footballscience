@@ -231,18 +231,31 @@ for (const width of [1470, 1180, 820, 390, 320]) {
     await expect(form.locator('[name="duration"]')).toHaveValue("2");
     await form.locator('[name="duration"]').fill("7");
     await expect(form.locator(".medical-duration-presets .is-selected")).toHaveCount(0);
-    if (width <= 820) {
-      await dialog.getByRole("button", { name: "Clearance", exact: true }).click();
-      await expect(dialog.locator(".medical-clearance-context")).toBeInViewport();
-      await dialog.getByRole("button", { name: "Back to plan" }).click();
-      await expect(form.locator('[name="injuryType"]')).toBeInViewport();
-      await dialog.getByRole("button", { name: "Saved plans", exact: true }).click();
-      await expect(dialog.locator(".medical-plan-list-card")).toBeInViewport();
-      await dialog.getByRole("button", { name: "Back to plan" }).click();
-      await dialog.getByRole("button", { name: "RTP program", exact: true }).click();
-      await expect(dialog.locator(".medical-plan-program-section > summary")).toBeInViewport();
-      await expect(form.locator('[name="duration"]')).toHaveValue("7");
-    }
+    const sections = dialog.getByRole("navigation", { name: "Medical plan sections" });
+    const jump = async label => {
+      if (width <= 650) await sections.getByRole("combobox").selectOption({ label });
+      else await sections.getByRole("button", { name: label, exact: true }).click();
+      await expect(sections.locator('[aria-current="location"]')).toHaveText(label);
+    };
+    await jump("Availability");
+    await expect(form.locator('[name="reviewDate"]')).toBeInViewport();
+    await jump("Notes & sharing");
+    await expect(form.locator('[name="comment"]')).toBeInViewport();
+    await form.locator('[name="comment"]').fill("Private test draft");
+    await jump("Clearance");
+    await expect(dialog.locator(".medical-clearance-context")).toBeInViewport();
+    await expect(dialog.getByRole("button", { name: "Save clearance" })).toBeInViewport();
+    await expect(form.getByRole("button", { name: "Update plan" })).not.toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath(`clearance-${width}.png`) });
+    await dialog.getByRole("button", { name: "Back to plan" }).click();
+    await expect(form.locator('[name="injuryType"]')).toBeInViewport();
+    await jump("Saved plans");
+    await expect(dialog.locator(".medical-plan-list-card")).toBeInViewport();
+    await dialog.getByRole("button", { name: "Back to plan" }).click();
+    await jump("RTP program");
+    await expect(dialog.locator(".medical-plan-program-section > summary")).toBeInViewport();
+    await expect(form.locator('[name="duration"]')).toHaveValue("7");
+    await expect(form.locator('[name="comment"]')).toHaveValue("Private test draft");
     await dialog.locator(".medical-modal-close").click();
     await expect(search).toHaveValue("ankle");
     await rows.locator(".medical-case-step").click();

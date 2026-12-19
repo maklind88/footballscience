@@ -1,4 +1,5 @@
 import { getLineupBoardFormation } from './presentation-lineup-formations.mjs';
+import { withPresentationStyles } from "./presentation-styles.mjs";
 import { openPresentationDatePicker } from "./presentation-date-picker.mjs";
 import { navigateEditingTools } from "./presentation-toolbar-navigation.mjs";
 import { createSlideThumbnails } from "./presentation-slide-thumbnails.mjs";
@@ -2375,7 +2376,9 @@ export function createPresentationModeController(dependencies = {}) {
     return { copiedSlideId: copied.copiedSlideId, dateValue: targetDate, ok: true };
   }
 
+  let cancelOpening;
   function open(dateValue = "", meetingType = "team", options = {}) {
+    cancelOpening?.();
     slideFinder?.close();
     cancelDatePicker?.();
     playbackSession.reset();
@@ -2402,7 +2405,6 @@ export function createPresentationModeController(dependencies = {}) {
     state.meetingType = normalizePresentationMeetingType(meetingType);
     state.slideIndex = 0;
     state.editorOpen = false;
-    state.isOpen = true;
     clearLeaderboardRefresh();
     leaderboardRefreshAttempts = 0;
     resetUndoHistory();
@@ -2415,11 +2417,15 @@ export function createPresentationModeController(dependencies = {}) {
       }
       state.slideIndex = slideIndex >= 0 ? slideIndex : 0;
     }
-    render();
-    ensureRoot().querySelector("[data-presentation-stage]")?.focus?.();
+    cancelOpening = withPresentationStyles(documentRef, () => {
+      state.isOpen = true;
+      render();
+      ensureRoot().querySelector("[data-presentation-stage]")?.focus?.();
+    });
   }
 
   function close() {
+    cancelOpening?.();
     slideFinder?.close();
     cancelDatePicker?.();
     playbackSession.reset();

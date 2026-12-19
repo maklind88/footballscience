@@ -67,7 +67,7 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
     document.body.innerHTML = `<div id="appShell"><nav id="appNav" aria-hidden="false">Navigation</nav><main id="app">${home}</main><div id="dialogHost"></div></div><aside id="outsideApp" aria-hidden="false">Outside app</aside>`;
     await Promise.all([
       "/styles.css",
-      "/presentation-mode.css",
+      "/dashboard-meetings.css",
       "/src/modules/home/home-schedule-preview.css",
       "/src/modules/home/home-upcoming-lineup.css",
       "/src/modules/home/home-leaderboard.css",

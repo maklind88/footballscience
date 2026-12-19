@@ -23,7 +23,7 @@ for (const width of [390, 800, 1180, 1440]) {
     await page.goto("/__home_layout__");
     await page.evaluate(async () => {
       await Promise.all([
-        "/styles.css", "/dashboard-chat.css", "/presentation-mode.css",
+        "/styles.css", "/dashboard-chat.css", "/dashboard-meetings.css",
         "/src/modules/home/home-schedule-preview.css",
         "/src/modules/home/home-upcoming-lineup.css",
         "/src/modules/home/home-leaderboard.css",

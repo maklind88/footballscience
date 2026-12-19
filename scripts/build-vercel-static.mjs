@@ -2,6 +2,7 @@ import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } f
 import { basename, join, matchesGlob, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSessionsOfflinePackage } from "./build-sessions-offline-package.mjs";
+import { buildStartupModules } from "./lib/build-startup-modules.mjs";
 import { copyChatPdfAssets } from "./lib/chat-pdf-static-assets.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -51,6 +52,7 @@ try {
     await cp(join(root, entry.name), join(staging, entry.name), { recursive: true, filter: include });
   }
   await copyChatPdfAssets(staging);
+  await buildStartupModules(staging, process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || "local");
   const { manifest } = await buildSessionsOfflinePackage({ directory: staging });
   await writeFile(join(staging, manifestName), JSON.stringify(manifest, null, 2) + "\n", { flag: "wx" });
   await rm(output, { recursive: true, force: true });

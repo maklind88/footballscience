@@ -100,6 +100,7 @@ for (const { label, width, height = 840, theme, motion } of [
     }
 
     await expect(login).toBeVisible();
+    await expect.poll(() => login.locator(".platform-auth-logo").evaluate(img => img.naturalWidth)).toBe(900);
     await expect(login.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
     await expect(screen).toBeHidden();
     expect(await screen.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);

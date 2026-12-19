@@ -611,7 +611,7 @@
       document.head.appendChild(script);
     });
   }
-  async function readJsonResponse(response) {
+  async function readJsonResponse(response, { throwOnReadError = false } = {}) {
     if (!response) {
       return null;
     }
@@ -625,7 +625,8 @@
       } catch {
         return { message: text.slice(0, 400) };
       }
-    } catch {
+    } catch (error) {
+      if (throwOnReadError) throw error;
       return null;
     }
   }
@@ -736,10 +737,20 @@ async function getActiveAccessToken() {
         cache: "no-store",
         signal: fetchOptions.signal || controller?.signal,
       });
+      // Fetch resolves at headers. Keep the same deadline through the entire body.
+      if (isCurrent && !isCurrent()) return { ok: false, status: 0, payload: { reason: "Account or team changed. Local changes were retained." } };
+      const payload = await readJsonResponse(response, { throwOnReadError: true });
+      if (isCurrent && !isCurrent()) return { ok: false, status: 0, payload: { reason: "Account or team changed. Local changes were retained." } };
+      return {
+        ok: response.ok,
+        status: response.status,
+        payload: payload || {},
+      };
     } catch (error) {
       return {
         ok: false,
-        status: 0,
+        // Keep HTTP decisions such as 401 even if the server never finishes the body.
+        status: response?.status || 0,
         payload: {
           reason:
             error?.name === "AbortError"
@@ -752,14 +763,6 @@ async function getActiveAccessToken() {
         window.clearTimeout(timeoutId);
       }
     }
-    if (isCurrent && !isCurrent()) return { ok: false, status: 0, payload: { reason: "Account or team changed. Local changes were retained." } };
-    const payload = await readJsonResponse(response);
-    if (isCurrent && !isCurrent()) return { ok: false, status: 0, payload: { reason: "Account or team changed. Local changes were retained." } };
-    return {
-      ok: response.ok,
-      status: response.status,
-      payload: payload || {},
-    };
   }
   function isCentralStateKey(key) {
     return CENTRAL_STATE_KEYS.has(String(key || ""));
@@ -3133,7 +3136,7 @@ async function getActiveAccessToken() {
     const cachedClientConfig = readCachedClientConfig();
     try {
       const configPayload = await withTimeout(
-        fetch(API_CLIENT_CONFIG, { credentials: "omit", cache: "no-store" }).then(readJsonResponse),
+        (window.platformConfigRequest ?? fetch(API_CLIENT_CONFIG, { credentials: "omit", cache: "no-store" })).then(readJsonResponse),
         12000, "Auth settings timed out."
       );
       if (!configPayload?.ok || !configPayload.url || !configPayload.anonKey) {

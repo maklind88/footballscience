@@ -28,7 +28,7 @@ for (const href of [
 ]) {
   const link = document.createElement("link");
   link.rel = "modulepreload";
-  link.href = href;
+  link.href = import.meta.resolve?.(href) ?? href;
   link.fetchPriority = "low";
   document.head.append(link);
 }

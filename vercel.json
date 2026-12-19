@@ -29,6 +29,18 @@
   ],
   "headers": [
     {
+      "source": "/platform-module-map.json",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
+      "source": "/src/(.*\\.fs-[a-f0-9]{64}\\.m?js)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
       "source": "/player",
       "headers": [
         { "key": "Cache-Control", "value": "no-store" }

@@ -18,6 +18,22 @@
     <link rel=icon type=image/png href=assets/football-science-mark.png>
     <link rel=apple-touch-icon sizes=180x180 href=assets/pwa/apple-touch-icon-180.png>
     <link rel=manifest href=manifest.webmanifest>
+    <link rel=preconnect href="https://cdn.jsdelivr.net">
+    <script>
+      // Start the one public settings request while the browser is reading the styles.
+      if (/^https?:$/.test(location.protocol) && !/(^|\.)localhost$|^127\.0\.0\.1$|^\[::1\]$/i.test(location.hostname)) {
+        window.platformConfigRequest = fetch("/api/client-config", {
+          credentials: "omit", cache: "no-store", signal: AbortSignal.timeout?.(12000),
+        }).catch(() => null);
+        if (HTMLScriptElement.supports?.("importmap") && !new URL(location.href).searchParams.has("_plainModules")) {
+          // Optional. Never delay auth or startup if this file is slow or unavailable.
+          fetch("/platform-module-map.json", {
+            credentials: "omit", cache: "no-store", signal: AbortSignal.timeout?.(5000),
+          }).then(response => response.ok ? response.json() : null)
+            .then(map => { window.platformStartupMap = map; }).catch(() => {});
+        }
+      }
+    </script>
     <style>
       body.is-booting { overflow: hidden; }
       .platform-boot-screen {
@@ -140,8 +156,8 @@
     <link id=sg rel=stylesheet href="src/modules/set-pieces-room/set-pieces-present.css">
     <link id=sj rel=stylesheet href="src/modules/set-pieces-room/set-pieces-present-fullscreen.css">
     <link id=sh rel=stylesheet href="src/modules/set-pieces-room/set-pieces-present-responsive.css">
-    <link id=ps rel=stylesheet href="src/modules/presentation-mode/presentation-mode-set-pieces.css">
-    <link id=pl rel=stylesheet href="src/modules/presentation-mode/presentation-mode-leaderboard.css">
+    <template data-presentation-styles><link id=ps rel=stylesheet href="src/modules/presentation-mode/presentation-mode-set-pieces.css"></template>
+    <template data-presentation-styles><link id=pl rel=stylesheet href="src/modules/presentation-mode/presentation-mode-leaderboard.css"></template>
     <link id=hm rel=stylesheet href="src/modules/home/home-schedule-preview.css">
     <link id=r rel=stylesheet href="platform-theme-foundation.css">
     <link id=u rel=stylesheet href="squad-profile-panels.css">
@@ -149,11 +165,12 @@
     <link id=sd rel=stylesheet href="squad-profile-dialog.css">
     <link id=si rel=stylesheet href="squad-profile-information.css">
     <link id=i rel=stylesheet href="platform-install-app.css">
-    <link id=z rel=stylesheet href="presentation-mode.css">
+    <link id=dm rel=stylesheet href="dashboard-meetings.css">
+    <template data-presentation-styles><link id=z rel=stylesheet href="presentation-mode.css"></template>
     <link id=hl rel=stylesheet href="src/modules/home/home-upcoming-lineup.css">
     <link id=hk rel=stylesheet href="src/modules/home/home-leaderboard.css">
     <link id=l rel=stylesheet href="platform-team-logo.css">
-    <link id=pb rel=stylesheet href="src/modules/presentation-mode/presentation-birthday-slide.css">
+    <template data-presentation-styles><link id=pb rel=stylesheet href="src/modules/presentation-mode/presentation-birthday-slide.css"></template>
     <link id=hb rel=stylesheet href="src/modules/home/home-birthday.css">
     <link rel="stylesheet" href="src/modules/home/home-dashboard.css">
     <link rel="stylesheet" href="src/modules/home/home-season-picker.css">
@@ -252,7 +269,8 @@
             class="platform-auth-logo"
             src="assets/football-science-logo.png"
             alt="Football Science"
-            loading="eager"
+            width="900" height="610"
+            loading="lazy" decoding="async"
           />
         </div>
         <p class="login-kicker">Coaching Platform</p>
@@ -1075,9 +1093,30 @@
     <div id="platformInstallPromptHost" data-install-app-surface="prompt" hidden></div>
     <div id="platformInstallGuideHost"></div>
     <script src=medical-merge.js></script>
-    <script src=platform-auth-boot.js?v=startup-2 data-auth-ready=platformAuthReadyPromise data-auth-contract="refreshAccessToken,getSupabaseClient"></script>
-    <script type="module">
+    <script src=platform-auth-boot.js?v=startup-3 data-auth-ready=platformAuthReadyPromise data-auth-contract="refreshAccessToken,getSupabaseClient"></script>
+    <script>
       (async () => {
+        function installStartupMap(build) {
+          const map = window.platformStartupMap;
+          if (!build || map?.buildId !== build || !map.files) return false;
+          try {
+            // Prepared Sessions devices may have imported code before auth ran.
+            if (localStorage.getItem("football-science-sessions-offline-preparation-v1") !== null) return false;
+            const imports = {};
+            for (const [path, hash] of Object.entries(map.files)) {
+              if (!/^\/src\/(?!modules\/(?:leaderboard|presentation-mode)\/)(?:[\w-]+\/)*[\w.-]+\.m?js$/.test(path) ||
+                  typeof hash !== "string" || !/^[a-f0-9]{64}$/.test(hash)) return false;
+              imports[path] = path.replace(/(\.m?js)$/, ".fs-" + hash + "$1");
+            }
+            const script = document.createElement("script");
+            script.type = "importmap";
+            script.textContent = JSON.stringify({ imports });
+            document.head.append(script);
+            return true;
+          } catch {
+            return false;
+          }
+        }
         const local = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname);
         const versionKey = "footballscience-build-version";
         const normalize = value => typeof value === "string" ? value.trim().slice(0, 80) : "";
@@ -1087,6 +1126,7 @@
         // The document is always served no-store. A previous visit is not an update to this page.
         let runningBuild = normalize(await window.platformBuildIdPromise);
         if (runningBuild) remember(runningBuild);
+        const mapped = installStartupMap(runningBuild);
         window.__assetVersion = runningBuild || String(Date.now());
         const versionQuery = "?v=" + encodeURIComponent(window.__assetVersion);
         const entry = "./app.js" + versionQuery;
@@ -1123,11 +1163,24 @@
         try {
           await import(entry);
           window.platformMarkAppReady?.();
+          const url = new URL(location.href);
+          if (url.searchParams.has("_plainModules")) {
+            url.searchParams.delete("_plainModules");
+            history.replaceState(history.state, "", url);
+          }
           if (!local && !window.platformAuthStore?.isDevMode?.()) {
             setInterval(checkForUpdate, 60000);
             addEventListener("visibilitychange", checkForUpdate);
           }
         } catch (error) {
+          // A deploy between the settings read and module requests can retire an
+          // alias. Retry only a failed module fetch, at most once, on original URLs.
+          if (mapped && error instanceof TypeError && /(?:fetch dynamically imported module|load.*module script|importing a module script)/i.test(error.message)) {
+            const url = new URL(location.href);
+            url.searchParams.set("_plainModules", "1");
+            location.replace(url);
+            return;
+          }
           document.body.dataset.appLoadError = error?.message || "Load failed";
           console.error(error);
         }

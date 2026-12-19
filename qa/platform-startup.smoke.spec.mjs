@@ -50,6 +50,13 @@ test("One signed-in start per build, with preload while the profile is checked a
       anonKey: "qa-public-key", hasServiceRoleKey: true } });
   });
 
+  let releaseStyles;
+  const styleGate = new Promise(resolve => { releaseStyles = resolve; });
+  await page.route("**/styles.css", async route => {
+    await styleGate;
+    await route.fallback();
+  });
+
   let release;
   let checkingProfile = false;
   let styles;
@@ -62,6 +69,9 @@ test("One signed-in start per build, with preload while the profile is checked a
   const runtimeVersions = () => assets.filter(url => url.pathname === "/app-runtime.js").map(url => url.searchParams.get("v"));
   try {
     await page.goto(origin + "/?workspace=home", { waitUntil: "commit" });
+    await expect.poll(() => configReads).toBe(1);
+    expect(checkingProfile).toBe(false);
+    releaseStyles();
     await expect.poll(() => checkingProfile && runtimeVersions()).toEqual([buildId]);
     await expect(page.locator(".platform-boot-screen")).toBeVisible();
     await expect(page.locator("#hubShell")).toBeHidden();
@@ -69,6 +79,7 @@ test("One signed-in start per build, with preload while the profile is checked a
       links => links.map(link => new URL(link.href).pathname));
     expect(await page.evaluate(() => Boolean(window.__footballScienceAppReady || window.footballScienceDataSafety))).toBe(false);
   } finally {
+    releaseStyles();
     release();
   }
 
@@ -109,4 +120,47 @@ test("a config outage does not block session restore or turn a cached build into
   expect(await page.evaluate(() => window.__assetVersion)).not.toBe("dpl_CachedOnly");
   expect(documents()).toBe(1);
   expect(reads).toBe(1);
+});
+
+test("only a matching build reuses public modules, including preload and deep imports", async ({ page }) => {
+  const { assets, documents } = await prepareStartup(page);
+  const buildId = "dpl_TestWithAssets";
+  const modules = ["/src/core/workspace-runtime-composer.mjs", "/src/modules/platform/workspace-top-card.mjs"];
+  const hash = "a".repeat(64);
+  const files = Object.fromEntries(modules.map(path => [path, hash]));
+  let manifest = { buildId, files };
+  let retire = false;
+  await page.route("**/platform-module-map.json", route => route.fulfill({ json: manifest }));
+  await page.route("**/api/client-config*", route => route.fulfill({ json: {
+    ok: true, buildId, url: "https://qa.supabase.co", anonKey: "qa-public-key", hasServiceRoleKey: true,
+  } }));
+  const suffix = ".fs-" + hash;
+  await page.route("**/*" + suffix + ".mjs", route => {
+    const path = new URL(route.request().url()).pathname;
+    assets.push(new URL(route.request().url()));
+    if (retire) return route.fulfill({ status: 404, body: "" });
+    const file = path.replace(suffix, "");
+    if (!modules.includes(file)) return route.abort();
+    return route.fulfill({ path: fileURLToPath(new URL(".." + file, import.meta.url)) });
+  });
+  const start = async () => {
+    assets.length = 0;
+    await page.goto(origin + "/?workspace=home");
+    await expectHome(page, buildId);
+    return assets.filter(url => url.pathname.includes(suffix)).map(url => url.pathname);
+  };
+  expect((await start()).sort()).toEqual(modules.map(path => path.replace(".mjs", suffix + ".mjs")).sort());
+  expect(assets.filter(url => modules.includes(url.pathname))).toEqual([]);
+  expect(assets.some(url => url.pathname === "/assets/football-science-logo.png")).toBe(false);
+  manifest = { buildId: "dpl_Stale", files };
+  expect(await start()).toEqual([]);
+  manifest = { buildId, files: { ...files, "/api/client-config": hash } };
+  expect(await start()).toEqual([]);
+  expect(documents()).toBe(3);
+
+  manifest = { buildId, files };
+  retire = true;
+  expect((await start()).length).toBeGreaterThan(0);
+  expect(documents()).toBe(5);
+  expect(new URL(page.url()).searchParams.has("_plainModules")).toBe(false);
 });

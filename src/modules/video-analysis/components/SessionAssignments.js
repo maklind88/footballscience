@@ -13,7 +13,10 @@ export function drillGroupFields(state, ms) {
     <label>Groups for<select data-scope><option value="">Session defaults</option>${exercises.map(ex =>
       `<option value="${html(ex.id)}" ${current?.id === ex.id ? "selected" : ""}>${html(ex.name + " · " + ex.pitch)}</option>`).join("")}
     </select></label><button type="button" data-inherit>Use session defaults</button></div>` : ""}
-    <div class="fs-bib-list"></div>`;
+    <div class="fs-bib-palette" role="group" aria-label="Assign bib">
+      ${[...bibs, ""].map(bib => `<button type="button" data-bib="${bib}" aria-pressed="${bib === bibs[0]}">
+        ${bib || "None"} <span></span></button>`).join("")}
+    </div><div class="fs-bib-list"></div>`;
 }
 
 export function bindDrillGroups(dialog, state) {
@@ -23,8 +26,22 @@ export function bindDrillGroups(dialog, state) {
   const scope = dialog.querySelector("[data-scope]");
   const reset = dialog.querySelector("[data-inherit]");
   const list = dialog.querySelector(".fs-bib-list");
+  const palette = dialog.querySelector(".fs-bib-palette");
+  const colors = [...palette.querySelectorAll("button")];
+  let color = bibs[0];
   const key = () => scope?.value || "";
   const refresh = () => {
+    const totals = new Map();
+    for (const select of list.querySelectorAll("select")) {
+      const row = select.closest(".fs-assignment");
+      row.dataset.bib = select.value;
+      row.querySelector("button").title = (color || "No bib") + ": " + select.getAttribute("aria-label");
+      totals.set(select.value, (totals.get(select.value) || 0) + 1);
+    }
+    for (const button of colors) {
+      button.setAttribute("aria-pressed", String(button.dataset.bib === color));
+      button.querySelector("span").textContent = String(totals.get(button.dataset.bib) || 0);
+    }
     if (reset) {
       reset.hidden = !key();
       reset.disabled = !draft.has(key());
@@ -34,18 +51,33 @@ export function bindDrillGroups(dialog, state) {
     const rows = draft.get(key()) || draft.get("");
     list.innerHTML = state.players.map(p => {
       const bib = rows.find(r => r.playerId === p.id)?.bib || "";
-      return `<label class="fs-assignment"><span>${playerName(p)}</span>
-        <select data-id="${html(p.id)}">${["", ...bibs].map(b =>
-          `<option value="${b}" ${bib === b ? "selected" : ""}>${b || "None"}</option>`).join("")}</select></label>`;
+      return `<div class="fs-assignment"><button type="button" data-assign-player>${playerName(p)}</button>
+        <select data-id="${html(p.id)}" aria-label="${playerName(p)}">${["", ...bibs].map(b =>
+          `<option value="${b}" ${bib === b ? "selected" : ""}>${b || "None"}</option>`).join("")}</select></div>`;
     }).join("");
     refresh();
   };
-  list.onchange = ({ target }) => {
+  const assign = target => {
     const playerId = target.dataset.id;
     const rows = (draft.get(key()) || draft.get("")).filter(g => g.playerId !== playerId);
     if (target.value) rows.push({ playerId, bib: target.value });
     draft.set(key(), rows);
     refresh();
+  };
+  list.onchange = event => assign(event.target);
+  palette.onclick = event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    color = button.dataset.bib;
+    refresh();
+  };
+  list.onclick = event => {
+    const button = event.target.closest("[data-assign-player]");
+    if (!button) return;
+    const select = button.closest(".fs-assignment").querySelector("select");
+    if (select.value === color) return;
+    select.value = color;
+    assign(select);
   };
   if (scope) scope.onchange = render;
   if (reset) reset.onclick = () => { draft.delete(key()); render(); };

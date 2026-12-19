@@ -2,6 +2,12 @@ import { escapeHtml } from "./renderHelpers.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { bibs, exerciseAt, groupFor, isMatch, isTraining, matchGroups, playerSelection, sessionGroups, setupFor } from "../services/trainingSession.js";
 
+export function rosterButton(state) {
+  if (!state.canEdit || !state.players?.length || !state.video?.id || !state.match?.id) return "";
+  const count = state.fsPlayer?.mode === "code" ? " " + state.players.length : "";
+  return `<button type="button" data-fs-session="roster" title="Open player list">Players${count}</button>`;
+}
+
 export function selectionControls(state) {
   const { multi, ids, bib } = playerSelection(state);
   const eligible = state.players.filter(p => !bib || groupFor(state, p.id) === bib);
@@ -10,7 +16,7 @@ export function selectionControls(state) {
   const exercise = isTraining(state) && exerciseAt(state, state.timeline?.playheadMs ?? 0);
   const hasSubs = setupFor(state).substitutions?.length;
   return `<div class="fs-player-select">
-    <div><strong>Players <small>${state.players.length}</small></strong>
+    <div>${(state.fsPlayer?.mode === "code" && rosterButton(state)) || `<strong>Players <small>${state.players.length}</small></strong>`}
     ${isTraining(state) && state.canEdit ? `<button type="button" data-fs-session="groups" title="Edit training groups">Groups ${playerHeaderIcon("pencil")}</button>` : ""}
     ${isMatch(state) && state.canEdit ? `<button type="button" data-fs-session="groups" title="Edit match lineup">Lineup ${playerHeaderIcon("pencil")}</button>` : ""}
     <button type="button" data-fs-session="multi" aria-pressed="${multi}">${multi ? "Cancel" : "Multi-select"}</button></div>
@@ -43,9 +49,10 @@ export function handleSelection(target, run, save) {
     if (!state.savingPlayers) change({ ids: ids.includes(playerId) ? ids.filter(id => id !== playerId) : [...ids, playerId] });
     return true;
   }
-  if (!node || !["multi","bib","all","select-group","tag"].includes(node.dataset.fsSession)) return false;
+  if (!node || !["multi","bib","all","select-group","tag","roster"].includes(node.dataset.fsSession)) return false;
   if (state.savingPlayers) return true;
   switch (node.dataset.fsSession) {
+    case "roster": change({ roster: !playerSelection(state).roster }); break;
     case "multi": change({ multi: !multi, ids: [] }); break;
     case "bib": change({ bib: node.dataset.bib }); break;
     case "select-group":

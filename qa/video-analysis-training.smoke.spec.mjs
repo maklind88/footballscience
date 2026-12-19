@@ -37,6 +37,132 @@ async function open(page, width = 1418, eventType = "training") {
 
 const saves = page => page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "save-clip").map(r => r.body.clip));
 
+test("match roster searches safely, tags by number and offers a substitution without changing the lineup on cancel", async ({ page }, info) => {
+  await open(page, 1418, "match");
+  await page.getByTitle("Open player list").click();
+  const roster = page.locator(".fs-roster");
+  const find = roster.getByRole("searchbox");
+  await find.pressSequentially("gm");
+  await expect(find).toHaveValue("gm");
+  await expect(roster.getByText("No matching players")).toBeVisible();
+  await find.fill("Player");
+  await find.press("Enter");
+  expect(await saves(page)).toHaveLength(0);
+  await find.fill("0");
+  await expect(roster.locator("[data-video-analysis-player-tag]:visible")).toHaveCount(1);
+  await find.press("Enter");
+  await expect.poll(async () => (await saves(page))[0]?.players[0]?.playerId).toBe("p0");
+  await roster.getByText("Lineup").click();
+  for (let i = 0; i < 11; i++) await page.locator(".fs-starter input").nth(i).check();
+  await page.getByText("Save lineup").click();
+  await roster.locator('[data-bib="Starting XI"][data-fs-session]').click();
+  await expect(roster.locator("[data-video-analysis-player-tag]")).toHaveCount(11);
+  await page.screenshot({ clip: await roster.boundingBox(), path: info.outputPath("lineup.png") });
+  await roster.getByTitle("Substitution at video time").click();
+  await expect(page.locator(".fs-sub [name=at]")).toHaveValue("0");
+  await page.locator(".fs-sub [name=outId]").selectOption("p0");
+  await page.locator(".fs-sub [name=inId]").selectOption("p27");
+  await page.getByRole("dialog").getByText("Cancel").click();
+  await expect(roster.locator("[data-video-analysis-player-tag=p0]")).toHaveCount(1);
+  await expect(roster.locator("[data-video-analysis-player-tag=p27]")).toHaveCount(0);
+  await roster.getByText("Tags").click();
+  await expect(page.getByTitle("Open player list")).toBeVisible();
+  expect(await saves(page)).toHaveLength(1);
+});
+
+test("roster tags all 28 exactly once, keeps selections when searching and fits narrow panels", async ({ page }, info) => {
+  await open(page);
+  await page.getByTitle("Open player list").click();
+  const roster = page.locator(".fs-roster");
+  await roster.getByText("Select all").click();
+  const find = roster.getByRole("searchbox");
+  await find.fill("27");
+  await expect(roster.getByText("Deselect all")).toBeHidden();
+  await find.press("Enter");
+  await expect(roster.getByText("Tag 27 players")).toBeVisible();
+  await roster.locator("[data-video-analysis-player-tag=p27]").click();
+  await expect(roster.locator("[data-video-analysis-player-tag][aria-pressed=true]")).toHaveCount(28);
+  expect(await roster.locator(".fs-roster-grid").evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+  await roster.screenshot({ path: info.outputPath("roster.png") });
+  await page.setViewportSize({ width: 390, height: 758 });
+  expect(await roster.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await roster.getByText("Tag 28 players").click();
+  await expect.poll(() => saves(page)).toHaveLength(1);
+  expect(new Set((await saves(page))[0].players.map(p => p.playerId)).size).toBe(28);
+});
+
+test("roster bib picker counts all 28, discards cancelled edits and tags just the chosen group", async ({ page }, info) => {
+  await open(page);
+  await page.getByTitle("Open player list").click();
+  const roster = page.locator(".fs-roster");
+  const editor = page.getByRole("dialog", { name: "Training groups" });
+  const swatch = color => editor.locator('.fs-bib-palette [data-bib="' + color + '"]');
+  const names = editor.locator("[data-assign-player]");
+  await roster.getByText("Groups").click();
+  await names.first().click();
+  await editor.getByText("Cancel").click();
+  await roster.getByText("Groups").click();
+  await expect(swatch("")).toHaveText("None 28");
+  for (const [index, color] of ["Blue", "Red", "Green"].entries()) {
+    await swatch(color).click();
+    for (let i = 0; i < 7; i++) await names.nth(index * 7 + i).click();
+    await expect(swatch(color)).toHaveText(color + " 7");
+  }
+  await expect(swatch("")).toHaveText("None 7");
+  await editor.locator("section").evaluate(el => el.scrollTop = 0);
+  await editor.screenshot({ path: info.outputPath("groups.png") });
+  await editor.getByText("Save groups").click();
+  await expect(roster.locator('.fs-bibs [data-bib="Red"]')).toHaveText("Red 7");
+  await page.screenshot({ clip: await roster.boundingBox(), path: info.outputPath("groups-roster.png") });
+  await roster.locator('.fs-bibs [data-bib="Red"]').click();
+  await expect(roster.locator("[data-video-analysis-player-tag]")).toHaveCount(7);
+  await roster.getByText("Select Red").click();
+  await roster.getByText("Tag 7 players").click();
+  await expect.poll(() => saves(page)).toHaveLength(1);
+  await expect(roster.getByText("Tag 0 players")).toBeDisabled();
+  expect((await saves(page))[0].players.map(p => p.playerId)).toEqual(["p7","p8","p9","p10","p11","p12","p13"]);
+});
+
+test("a slow individual save does not clear the next selection or its search", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const request = window.__videoAnalysisSmokeRequest;
+    window.__videoAnalysisSmokeRequest = async (url, options) => {
+      if (url.searchParams.get("action") === "save-clip") {
+        await new Promise(resolve => { window.releaseTag = resolve; });
+      }
+      return request(url, options);
+    };
+  });
+  await page.getByTitle("Open player list").click();
+  const roster = page.locator(".fs-roster");
+  await roster.locator("[data-video-analysis-player-tag=p0]").click();
+  await expect(roster.locator('[data-feedback-state="pending"]')).toHaveCount(1);
+  await roster.getByText("Multi-select").click();
+  await roster.locator("[data-video-analysis-player-tag=p2]").click();
+  await roster.getByRole("searchbox").fill("27");
+  await page.evaluate(() => window.releaseTag());
+  await expect(page.locator(".video-analysis-clip-block")).toHaveCount(1);
+  await expect(roster.getByText("Tag 1 player", { exact: true })).toBeEnabled();
+  await expect(roster.getByRole("searchbox")).toHaveValue("27");
+  await expect(roster.getByRole("searchbox")).toBeFocused();
+});
+
+test("Code mode offers the same player list while the tag panel header is hidden", async ({ page }, info) => {
+  await open(page);
+  await page.locator("[data-video-analysis-code-mode]").click();
+  const dock = page.locator(".is-code-mode .video-analysis-code-window-dock");
+  await dock.getByTitle("Open player list").click();
+  await expect(dock.locator(".fs-roster [data-video-analysis-player-tag]")).toHaveCount(28);
+  await dock.getByText("Select all", { exact: true }).click();
+  await expect(dock.getByText("Tag 28 players")).toBeVisible();
+  await page.screenshot({ clip: await dock.boundingBox(), path: info.outputPath("code-players.png") });
+  await dock.getByText("Cancel").click();
+  await dock.getByText("Tags", { exact: true }).click();
+  await expect(dock.getByTitle("Open player list")).toBeVisible();
+  expect(await saves(page)).toEqual([]);
+});
+
 test("queue a new tag offline, reload and sync in the same staff session", async ({ page }) => {
   await open(page);
   await page.evaluate(() => Object.defineProperty(navigator, "onLine", { value:false, configurable:true }));

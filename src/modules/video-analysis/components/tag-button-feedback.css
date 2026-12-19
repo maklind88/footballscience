@@ -2,7 +2,7 @@
   position: relative;
 }
 
-.video-analysis-template-builder .video-analysis-tag-feedback {
+:is(.video-analysis-template-builder, .fs-roster) .video-analysis-tag-feedback {
   position: absolute;
   z-index: 1;
   inset: 0;
@@ -13,7 +13,7 @@
   pointer-events: none;
 }
 
-.video-analysis-template-builder .video-analysis-tag-feedback svg {
+:is(.video-analysis-template-builder, .fs-roster) .video-analysis-tag-feedback svg {
   width: 16px;
   height: 16px;
   stroke-width: 2.5;

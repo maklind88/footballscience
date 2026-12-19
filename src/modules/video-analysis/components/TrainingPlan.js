@@ -88,7 +88,7 @@ export function sessionDialog(doc, title, content, submitText, save) {
   return dialog;
 }
 
-function editPlan(doc, run, groups, ms) {
+function editPlan(doc, run, groups, ms, addSub = false) {
   const state = run.store.getState();
   const { revision, exercises, groups: assignments, substitutions } = setupFor(state);
   let readAssignments;
@@ -118,6 +118,7 @@ function editPlan(doc, run, groups, ms) {
     });
   if (groups) {
     readAssignments = match ? bindLineup(dialog, state, ms) : bindDrillGroups(dialog, state, ms);
+    if (addSub) dialog.querySelector("[data-add-sub]")?.click();
     return;
   }
   if (match) return bindMatchFields(dialog);
@@ -141,6 +142,13 @@ export function handlePlan(target, run, getTime, seek) {
   const state = run.store.getState();
   const action = node.dataset.fsSession;
   if (!isTraining(state) && !isMatch(state)) return false;
+  if (action === "sub" && isMatch(state)) {
+    if (!state.canEdit) return true;
+    const ms = getTime();
+    node.closest("[data-video-analysis-fs-player-workstation]")?.querySelector("[data-video-analysis-video]")?.pause();
+    editPlan(node.ownerDocument, run, true, ms, true);
+    return true;
+  }
   if (action === "groups" || action === "exercises") {
     if (!state.canEdit) return true;
     editPlan(node.ownerDocument, run, action === "groups", getTime());

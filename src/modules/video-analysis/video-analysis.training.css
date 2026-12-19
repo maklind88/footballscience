@@ -18,6 +18,92 @@
 }
 
 #analysisRoomWorkspace .fs-player-select small { color: #626b75; }
+#analysisRoomWorkspace .fs-roster {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  padding: 6px 8px;
+  gap: 4px;
+  background: #fff;
+  color: #142033;
+  border: 1px solid #d9dfe5;
+  border-radius: 8px;
+  box-sizing: border-box;
+  font-size: 12px;
+  overflow: auto;
+}
+#analysisRoomWorkspace .fs-roster :is(header, .fs-bibs, .fs-roster-actions) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#analysisRoomWorkspace .fs-roster header { padding-bottom: 4px; border-bottom: 1px solid #dfe4ea; }
+#analysisRoomWorkspace .fs-roster header strong { margin-right: auto; font-size: 15px; }
+#analysisRoomWorkspace .fs-roster header small { font-size: 11px; color: #52647b; }
+#analysisRoomWorkspace .fs-roster .fs-roster-drill { font-weight: 650; overflow-wrap: anywhere; }
+#analysisRoomWorkspace .fs-roster :is(.fs-bibs,.fs-roster-actions) button[data-fs-session] {
+  flex: 1 0 auto;
+  font-size: 11px;
+  padding: 4px;
+  min-height: 26px;
+  gap: 3px;
+}
+#analysisRoomWorkspace .fs-roster label { position: relative; display: block; }
+#analysisRoomWorkspace .fs-roster label svg { position: absolute; left: 8px; top: 8px; width: 15px; height: 15px; color: #5d6876; }
+#analysisRoomWorkspace .fs-roster input {
+  width: 100%;
+  min-width: 0;
+  height: 31px;
+  padding: 0 8px 0 29px;
+  background: #fff;
+  color: #142033;
+  border-radius: 5px;
+  border: 1px solid #ccd5df;
+  font: inherit;
+  box-sizing: border-box;
+}
+#analysisRoomWorkspace .fs-roster-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 1px 4px;
+  flex: 1;
+  min-height: 60px;
+  overflow: auto;
+  align-content: start;
+  grid-auto-rows: minmax(24px,42px);
+  overscroll-behavior: contain;
+}
+#analysisRoomWorkspace .fs-roster-grid button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  position: relative;
+  cursor: pointer;
+  border: 1px solid #d9dfe5;
+  border-radius: 5px;
+  padding: 1px 6px 1px 3px;
+  background: #fff;
+  color: #142033;
+  font: inherit;
+  font-weight: 650;
+  max-height: 43px;
+}
+#analysisRoomWorkspace .fs-roster-grid button:is(:hover,:focus-visible) { border-color: #1561c5; background: #f3f8ff; }
+#analysisRoomWorkspace .fs-roster-grid button[aria-pressed=true] { background: #e9f2ff; border-color: #1561c5; color: #064c9d; }
+#analysisRoomWorkspace .fs-roster-grid button > svg { height: 14px; width: 14px; flex: none; }
+#analysisRoomWorkspace .fs-roster-grid b { width: 22px; flex: none; text-align: center; font-variant-numeric: tabular-nums; }
+#analysisRoomWorkspace .fs-roster-grid i { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--bib, transparent); }
+#analysisRoomWorkspace .fs-roster-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-right: auto; }
+#analysisRoomWorkspace .fs-roster-grid p { grid-column: 1 / -1; text-align: center; }
+#analysisRoomWorkspace .fs-roster [hidden] { display: none !important; }
+#analysisRoomWorkspace .is-code-mode .fs-roster { color: #f3f7fb; background: #182229; }
+#analysisRoomWorkspace .is-code-mode .fs-roster header small { color: #d1dae3; }
+@media (pointer: coarse) {
+  #analysisRoomWorkspace .fs-roster-grid { grid-auto-rows: 40px; }
+}
 #analysisRoomWorkspace .fs-player-select > div { flex-wrap: wrap; }
 #analysisRoomWorkspace .fs-player-select > div + div button { flex: 1; }
 
@@ -49,9 +135,9 @@ dialog.fs-training-editor button svg { width: 14px; height: 14px; flex: none; }
   padding: 3px 6px;
 }
 
-#analysisRoomWorkspace [data-bib="Blue"] { --bib: #2666d9; }
-#analysisRoomWorkspace [data-bib="Red"] { --bib: #d13850; }
-#analysisRoomWorkspace [data-bib="Green"] { --bib: #068256; }
+:is(#analysisRoomWorkspace,dialog.fs-training-editor) [data-bib="Blue"] { --bib: #2666d9; }
+:is(#analysisRoomWorkspace,dialog.fs-training-editor) [data-bib="Red"] { --bib: #d13850; }
+:is(#analysisRoomWorkspace,dialog.fs-training-editor) [data-bib="Green"] { --bib: #068256; }
 #analysisRoomWorkspace [data-bib="Starting XI"] { --bib: #068256; }
 #analysisRoomWorkspace [data-bib="Bench"] { --bib: #79859b; }
 
@@ -258,8 +344,43 @@ dialog.fs-training-editor fieldset.fs-half { grid-template-columns: repeat(3,min
 dialog.fs-training-editor :is(label.fs-starter, .fs-half label:first-child) { display:flex; align-items:center; gap:8px; padding:8px; cursor:pointer; }
 dialog.fs-training-editor label.fs-starter:has(:checked) { background:#edf9f3; color:#06593b; border-radius:5px; }
 dialog.fs-training-editor input[type=checkbox] { width:16px; height:16px; min-height:0; accent-color:#007559; }
-.fs-assignment { grid-template-columns: 1fr 96px; align-items: center; }
-.fs-assignment span, .fs-active-drill { overflow-wrap: anywhere; }
+.fs-bib-palette {
+  position: sticky;
+  top: -16px;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 6px;
+  background: white;
+  padding-block: 10px;
+  margin-block: -10px;
+  border-bottom: 1px solid #d9dfe5;
+}
+dialog.fs-training-editor .fs-bib-palette button[aria-pressed=true] {
+  background: #eff5ff;
+  border-color: #1561c5;
+  box-shadow: inset 0 0 0 1px #1561c5;
+}
+.fs-bib-palette span { font-variant-numeric: tabular-nums; color: #52647b; }
+.fs-bib-palette button::before, .fs-assignment button::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--bib, #d9dfe5);
+}
+.fs-assignment { display: grid; grid-template-columns: minmax(0,1fr) 90px; gap: 5px; align-items: center; }
+dialog.fs-training-editor .fs-assignment button {
+  justify-content: start;
+  text-align: left;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--bib, #6e7d92) 7%, white);
+}
+dialog.fs-training-editor .fs-assignment button:hover { border-color: #1561c5; }
+.fs-active-drill { overflow-wrap: anywhere; }
 .fs-active-drill { font-size: 12px; font-weight: 650; }
 .fs-group-scope, .fs-sub-header { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
 .fs-group-scope label { flex: 1 1 220px; }
@@ -294,6 +415,7 @@ dialog.fs-training-editor .fs-moment-heading button[aria-pressed=true] {
 
 @media (max-width: 760px) {
   .fs-bib-list { grid-template-columns: 1fr; }
+  .fs-bib-palette { grid-template-columns: repeat(2,minmax(0,1fr)); }
   dialog.fs-training-editor fieldset { grid-template-columns: 1fr 1fr auto; }
   dialog.fs-training-editor fieldset label:first-child { grid-column: span 2; }
   dialog.fs-training-editor fieldset label:nth-child(3) { grid-column: 1; }

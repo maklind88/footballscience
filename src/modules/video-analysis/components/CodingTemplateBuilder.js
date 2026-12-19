@@ -1,6 +1,8 @@
 import { canonicalCodingTargetField, groupCodingTemplateButtons } from "../services/codingTemplateService.js";
 import { renderTagButtonFeedback } from "../services/tagButtonFeedbackService.js";
-import { playerChoice, selectionControls } from "./PlayerSelection.js";
+import { playerChoice, rosterButton, selectionControls } from "./PlayerSelection.js";
+import { renderPlayerRoster } from "./PlayerRoster.js";
+import { playerSelection } from "../services/trainingSession.js";
 import { renderMiniGamePrincipleLauncher, renderMiniGamePrinciplePicker } from "./MiniGamePrinciplePicker.js";
 import { renderPanelBuilderOverlay } from "./PanelBuilderOverlay.js";
 import { renderTagPanelSelect } from "./TagPanelPicker.js";
@@ -64,7 +66,7 @@ function playerDisplayName(player = {}) {
 
 function playerInitials(player = {}) {
   const name = playerDisplayName(player);
-  const number = String(player.number || "").trim();
+  const number = String(player.number ?? "").trim();
   if (!name) return number || "P";
   const parts = name.split(/\s+/).filter(Boolean);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
@@ -75,7 +77,7 @@ function renderPlayerButton(player = {}, state = {}) {
   const id = String(player.id || player.playerId || player.player_id || "").trim();
   if (!id) return "";
   const name = playerDisplayName(player) || id;
-  const number = String(player.number || "").trim();
+  const number = String(player.number ?? "").trim();
   const position = String(player.position || "").trim();
   const numberText = number ? `<span class="video-analysis-player-tag-button__number">${escapeHtml(number)}</span>` : "";
   return `
@@ -120,6 +122,10 @@ function renderMomentTagLaunchers(state = {}) {
 export function renderCodingTemplateBuilder(state = {}) {
   const template = state.template || {};
   const editing = state.codingSession?.panelMode === "edit";
+  const roster = rosterButton(state);
+  if (roster && !editing && playerSelection(state).roster) {
+    return renderPlayerRoster(state) + renderMiniGamePrinciplePicker(state) + renderUnitPicker(state);
+  }
   const groups = groupCodingTemplateButtons(template).filter((group) => isTagPanelGroup(group.label));
   const groupEntries = groups.map((group) => [group.label, group.buttons]);
   const codingState = editing
@@ -133,6 +139,7 @@ export function renderCodingTemplateBuilder(state = {}) {
           ${savedTagPanels(state).length > 1 && !editing ? renderTagPanelSelect(state, "code") : `<h3>${escapeHtml(template.title || "Football Science Coding")}</h3>`}
         </div>
         <div class="video-analysis-template-actions">
+          ${state.fsPlayer?.mode === "code" ? "" : roster}
           <button type="button" class="video-analysis-code-window-edit" data-video-analysis-panel-mode="edit" aria-haspopup="dialog" title="Edit tag panel">
             ${playerHeaderIcon("pencil")} Edit
           </button>

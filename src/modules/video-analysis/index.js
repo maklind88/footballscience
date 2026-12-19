@@ -46,6 +46,7 @@ import { createTagPanelCatalogController } from "./controllers/tagPanelCatalogCo
 import { tagPanelId } from "./services/tagPanelCatalogService.js";
 import { createClipRepository } from "./repositories/clipRepository.js";
 import { handleSelection } from "./components/PlayerSelection.js";
+import { preservePlayerRoster } from "./components/PlayerRoster.js";
 import { exerciseAt, isTraining, playerSelection, selectedExercise, setupFor, updateSetup, withSessionContext } from "./services/trainingSession.js";
 import { handlePlan } from "./components/TrainingPlan.js";
 import { createTagRecovery } from "./services/tagRecovery.js";
@@ -1686,6 +1687,7 @@ function withVideoLibraryDate(state, calendarMonth, date = "") {
 function paint(root, state) {
   const context = runtime?.context || {};
   const restoreTagPanelEditor = preserveTagPanelEditor(root);
+  const restorePlayerRoster = preservePlayerRoster(root);
   const restoreVideoLibrarySearch = preserveVideoLibrarySearch(root);
   const restoreClipLibrarySearch = preserveClipLibrarySearchOverlay(root);
   const restoreClipLibraryFacet = preserveClipLibraryFacet(root);
@@ -1822,6 +1824,7 @@ function paint(root, state) {
       nextFocus.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
     }
   } else restoreClipBrowserFocus();
+  restorePlayerRoster();
   restoreVideoLibrarySearch(matchId => renderLibraryDayLink(displayState, matchId));
   restoreClipLibrarySearch();
   restoreClipLibraryFacet();
@@ -4485,7 +4488,9 @@ async function applyPlayerQuickTag(playerId = "", context = {}) {
     const savedClip = normalizeClipInstance(payload?.clip || playerClip);
     run.store.update((current) => ({
       ...replaceClipInState(current, savedClip),
-      playerSelection: { ...playerSelection(current), ids: [] },
+      // A previous tag may finish while the coach is selecting the next group.
+      playerSelection: playerSelection(current).ids === ids
+        ? { ...playerSelection(current), ids: [] } : current.playerSelection,
       status: "ready",
       selectedClipId: savedClip.id || current.selectedClipId,
       codingSession: {
@@ -4494,10 +4499,6 @@ async function applyPlayerQuickTag(playerId = "", context = {}) {
         activePlayerId: id,
         lastPlayerTagId: id,
         lastClipId: savedClip.id || current.codingSession?.lastClipId || "",
-      },
-      timeline: {
-        ...(current.timeline || {}),
-        playheadMs: currentMs,
       },
       message: payload.idpClipBank?.failed || payload.idpClipBank?.ok === false
         ? "Tag saved. Some player clip banks could not be updated."
@@ -6370,6 +6371,7 @@ export function handleKeydown(event, context = {}) {
     return true;
   }
   if (handlePlayerHeaderKeydown(event, root)) return true;
+  if (eventElement(event)?.closest?.(".fs-roster input")) return false;
   const state = run.store.getState();
   const fsPlayerShortcutsActive = isFsPlayerInteractionActive(context, state);
   if (fsPlayerShortcutsActive && run.mediaRuntime.controller.camera.handleShortcut(event)) return true;

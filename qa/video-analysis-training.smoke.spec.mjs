@@ -3,17 +3,17 @@ import { execFileSync } from "node:child_process";
 import ffmpegPath from "ffmpeg-static";
 import { sessionPlannerPlayerBoardColorOptions as palette } from "../src/modules/session-planner/session-planner-options.mjs";
 
-async function open(page, width = 1418, eventType = "training", setup = null, media = "") {
+async function open(page, width = 1418, eventType = "training", setup = null, media = "", durationMs = 600000) {
   await page.setViewportSize({ width, height: 758 });
-  await page.addInitScript(({ eventType, setup, media }) => {
+  await page.addInitScript(({ eventType, setup, media, durationMs }) => {
     const matchId = "2a4e615e-f3e7-4fc7-bb70-a02db63c9152";
     const videoId = "26c70a43-5ee1-43f7-9e56-8e1c1be3a725";
     const clips = [{ id: "other", matchId, videoId, phase: "Out of Possession", subPhase: "High Press",
       startMs: 10000, endMs: 25000, metadata: { clipKind: "subPhase" }, ownerId: "b", ownerName: "Ben", visibility: "team" }];
     let trainingSetup = setup || { revision: 0, groups: [], exercises: [] };
     window.__videoAnalysisInitialState = {
-      view: "workspace", match: { id: matchId, event_type: eventType }, video: { id: videoId, match_id: matchId, duration_ms: 600000 },
-      videoRef: { durationMs: 600000, displayName: "Training" },
+      view: "workspace", match: { id: matchId, event_type: eventType }, video: { id: videoId, match_id: matchId, duration_ms: durationMs },
+      videoRef: { durationMs, displayName: "Training" },
       timeline: { playheadMs: setup ? 42000 : 0 },
       players: Array.from({ length: 28 }, (_, i) => ({ id: "p" + i, number: String(i), name: "Player " + i })),
     };
@@ -27,7 +27,7 @@ async function open(page, width = 1418, eventType = "training", setup = null, me
     }
     window.__videoAnalysisSmokeRequest = (url, options) => {
       const action = url.searchParams.get("action");
-      if (action === "clips") return Response.json({ clips, trainingSetup, viewerId: "a", pageSize: clips.length,
+      if (action === "clips") return Response.json({ clips: durationMs ? clips : [], trainingSetup, viewerId: "a", pageSize: clips.length,
         versions: [String(clips.length), String(trainingSetup.revision)] });
       if (action === "save-training-setup") {
         const body = JSON.parse(options.body);
@@ -42,12 +42,107 @@ async function open(page, width = 1418, eventType = "training", setup = null, me
         return Response.json({ clip });
       }
     };
-  }, { eventType, setup, media });
+  }, { eventType, setup, media, durationMs });
   await page.goto("/qa/video-analysis-browser-smoke.html");
   await expect(page.locator("[data-staff-picker]")).toHaveAttribute("aria-label", "Timeline: My tags");
 }
 
 const saves = page => page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "save-clip").map(r => r.body.clip));
+
+test("training without media uses the 75-minute plan for seeking and keeps one timed bib on the correct exercise", async ({page}) => {
+  const times = [0,720,2100,3300,4500];
+  const exercises = ["Possession (4v4+3)", "Game Exercise", "Possession (Find Zone 3)", "Mid Sized Games"].map((name,i) => ({
+    id:crypto.randomUUID(), name, pitch:"Pitch 1", startMs:times[i]*1000, endMs:times[i+1]*1000,
+    groups:Array.from({length:28},(_,j)=>({playerId:"p"+j,bib:palette[(j+i)%6].label})),
+  }));
+  await open(page,1418,"training",{revision:1,groups:[],exercises},"",0);
+  const btn = name => page.getByRole("button",{name,exact:true});
+  const roster = page.locator("[data-video-analysis-player-tag]");
+  const verify = async (i, changed = false) => {
+    const expected = exercises[i].groups.map(g => changed && g.playerId==="p14" ? "Red" : g.bib);
+    await expect.poll(()=>roster.evaluateAll(els=>els.map(el=>el.dataset.bib))).toEqual(expected);
+  };
+  await expect(page.locator("[data-video-analysis-player-duration-time]")).toContainText("1:15:00");
+  await expect(btn("Play")).toBeDisabled();
+  await verify(0);
+  const ruler = page.locator("[data-video-analysis-timeline-ruler]");
+  await ruler.hover({trial:true});
+  const bounds = await ruler.boundingBox();
+  await page.mouse.click(bounds.x+bounds.width*0.30,bounds.y+bounds.height/2);
+  await verify(1);
+  await btn("Groups").click();
+  const dialog = page.getByRole("dialog",{name:"Training groups"});
+  await expect(dialog.getByRole("button",{name:/^From 22:/})).toHaveAttribute("aria-pressed","true");
+  await dialog.locator('[data-id="p14"]').selectOption("Red");
+  await btn("Save groups").click();
+  await verify(1,true);
+  const sent = await page.evaluate(()=>window.__videoAnalysisRequests.find(r=>r.action==="save-training-setup").body.setup);
+  expect(sent.exercises.flatMap(ex=>ex.bibChanges)).toEqual([{playerId:"p14",atMs:expect.any(Number),bib:"Red"}]);
+  await btn("Back five seconds").click();
+  await verify(1);
+  await btn("Forward five seconds").click();
+  await verify(1,true);
+  await btn("Forward five seconds").click();
+  await verify(1,true);
+  for (const i of [2,3,0,1]) {
+    await btn(exercises[i].name).click();
+    await verify(i);
+  }
+  expect(await saves(page)).toEqual([]);
+});
+
+test("exercise edges leave a genuine break, preserve the next block and protect existing bib changes", async ({page},info)=>{
+  const [first,second] = ["Possession","Game"].map((name,i)=>({
+    id:crypto.randomUUID(),name,pitch:"Pitch 1",startMs:i?720000:0,endMs:i?2100000:720000,
+    groups:[{playerId:"p0",bib:i?"Green":"Blue"}],
+    bibChanges:i?[]:[{playerId:"p0",atMs:600000,bib:"Red"}],
+  }));
+  await open(page,1418,"training",{revision:1,groups:[{playerId:"p0",bib:"Black"}],exercises:[first,second]},"",0);
+  const button = name => page.getByRole("button",{name,exact:true});
+  const editor = page.getByRole("dialog",{name:"Exercises"});
+  const row = page.locator(".fs-drill-row");
+  const ruler = page.locator("[data-video-analysis-timeline-ruler]");
+  const moveEdge = async (name,edge,seconds) => {
+    const handle = button(name).locator(`[data-exercise-edge=${edge}]`);
+    await handle.hover({trial:true});
+    const box = await handle.boundingBox();
+    const track = await ruler.boundingBox();
+    const x = box.x + box.width/2;
+    const y = box.y + box.height/2;
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.mouse.move(x+seconds*track.width/2100,y,{steps:6});
+    await page.mouse.up();
+    await expect(editor).toBeVisible();
+  };
+  await moveEdge("Game","start",80);
+  await expect(editor.locator("[name=end]").first()).toHaveValue("720");
+  await expect(editor.locator("[name=end]").last()).toHaveValue("2100");
+  expect(Number(await editor.locator("[name=start]").last().inputValue())).toBeCloseTo(800,-1);
+  await editor.locator("[name=start]").last().fill("800");
+  await editor.screenshot({path:info.outputPath("exercise-edges.png")});
+  await button("Save exercises").click();
+  await expect(editor).toBeHidden();
+  await button("Game").hover({trial:true});
+  const bounds = await ruler.boundingBox();
+  await page.mouse.click(bounds.x+bounds.width*760/2100,bounds.y+bounds.height/2);
+  await expect(row.locator("[aria-current=time]")).toHaveCount(0);
+  await expect(page.locator(".fs-active-drill")).toHaveCount(0);
+  await expect(page.locator("[data-video-analysis-player-tag=p0]")).not.toHaveAttribute("data-bib",/Blue|Red|Green|Black/);
+  await row.screenshot({path:info.outputPath("exercise-break.png")});
+  await moveEdge("Possession","end",25);
+  await expect(editor.locator("[name=start]").last()).toHaveValue("800");
+  await editor.locator("[data-at-clock=end]").first().click();
+  expect(Number(await editor.locator("[name=end]").first().inputValue())).toBeCloseTo(760,-1);
+  await button("Cancel").click();
+  await moveEdge("Possession","end",-140);
+  await button("Save exercises").click();
+  await expect(editor.getByRole("alert")).toContainText("bib change");
+  await button("Cancel").click();
+  expect(await page.evaluate(()=>window.__videoAnalysisRequests.filter(r=>r.action==="save-training-setup"))).toHaveLength(1);
+  await button("Game").click();
+  await expect(page.locator("[data-video-analysis-player-tag=p0]")).toHaveAttribute("data-bib","Green");
+});
 
 async function plannedTraining(page, trainingCount = 1) {
   const colors = Object.fromEntries(Array.from({length:28}, (_,i) => ["p" + i, palette[i % palette.length].value]));

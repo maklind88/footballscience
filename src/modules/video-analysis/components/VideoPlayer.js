@@ -1,6 +1,6 @@
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { activeMediaAngle, activeMediaReference } from "../services/mediaProductionService.js";
-import { getTimelineDurationMs } from "../timeline/timeline.service.js";
+import { getTimelineDurationMs, trainingTimelineEndMs } from "../timeline/timeline.service.js";
 import { renderMediaSecondaryFeeds } from "./MediaProductionPanel.js";
 import { escapeHtml } from "./renderHelpers.js";
 import { renderPlayerHeaderActions } from "./PlayerHeaderActions.js";
@@ -79,6 +79,7 @@ export function renderVideoPlayer(state = {}) {
   const portablePlayback = Boolean(state.mediaProduction?.portable?.playback?.active);
   const canDisconnect = state.canEdit && state.match?.id && state.video?.id && activeAngle?.primary && !portablePlayback;
   const currentMs = Math.max(0, Math.round(Number(state.timeline?.playheadMs || 0)));
+  const canSeek = hasVideo || trainingTimelineEndMs(state) > 0;
   const durationMs = Math.max(0, Math.round(Number(ref?.durationMs || 0)), Math.round(Number(getTimelineDurationMs(state) || 0)));
   const codeModeActive = state.fsPlayer?.mode === "code";
   const fullscreenActive = state.fsPlayer?.fullscreen === true;
@@ -120,7 +121,7 @@ export function renderVideoPlayer(state = {}) {
               `).join("")}
             </select>
           </label>
-          <button type="button" class="video-analysis-player-nudge" data-video-analysis-player-nudge="-5000" ${hasVideo ? "" : "disabled"} aria-label="Back five seconds" title="Back 5 seconds">
+          <button type="button" class="video-analysis-player-nudge" data-video-analysis-player-nudge="-5000" ${canSeek ? "" : "disabled"} aria-label="Back five seconds" title="Back 5 seconds">
             <span class="video-analysis-player-nudge__glyph is-back" aria-hidden="true">
               <span class="video-analysis-player-nudge__arrow">&#8634;</span>
               <span class="video-analysis-player-nudge__amount">5</span>
@@ -130,7 +131,7 @@ export function renderVideoPlayer(state = {}) {
             <span class="video-analysis-player-play__icon" data-video-analysis-play-icon aria-hidden="true">&#9654;</span>
             <span data-video-analysis-play-label>Play</span>
           </button>
-          <button type="button" class="video-analysis-player-nudge" data-video-analysis-player-nudge="5000" ${hasVideo ? "" : "disabled"} aria-label="Forward five seconds" title="Forward 5 seconds">
+          <button type="button" class="video-analysis-player-nudge" data-video-analysis-player-nudge="5000" ${canSeek ? "" : "disabled"} aria-label="Forward five seconds" title="Forward 5 seconds">
             <span class="video-analysis-player-nudge__glyph is-forward" aria-hidden="true">
               <span class="video-analysis-player-nudge__arrow">&#8635;</span>
               <span class="video-analysis-player-nudge__amount">5</span>

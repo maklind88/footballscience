@@ -71,7 +71,11 @@ export function groupsAt(exercise, defaults, ms) {
 
 export function sessionGroups(state, ms = state.timeline?.playheadMs ?? 0) {
   const setup = setupFor(state);
-  if (isTraining(state)) return groupsAt(exerciseAt(state, ms), setup.groups, ms);
+  if (isTraining(state)) {
+    const current = exerciseAt(state, ms);
+    if (!current && setup.exercises.length && !exercisesAt(state, ms).length) return [];
+    return groupsAt(current, setup.groups, ms);
+  }
   if (!setup.substitutions?.length) return setup.groups;
   const lineup = new Map(setup.groups.map(g => [g.playerId, g.bib]));
   for (const sub of setup.substitutions) {

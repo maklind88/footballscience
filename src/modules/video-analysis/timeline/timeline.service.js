@@ -11,6 +11,7 @@ import {
   getClipStartMs,
   getTimelineLaneValues,
 } from "./timeline.selectors.js";
+import { isTraining, setupFor } from "../services/trainingSession.js";
 
 function clampPercent(value = 0) {
   return Math.min(100, Math.max(0, Number(value || 0)));
@@ -296,6 +297,12 @@ export function buildTimelineWindowTicks(window = {}, tickCountOrOptions = TIMEL
   }));
 }
 
+export function trainingTimelineEndMs(state = {}) {
+  if (!isTraining(state)) return 0;
+  return (setupFor(state).exercises || []).reduce((end, exercise) =>
+    Number.isSafeInteger(exercise.endMs) ? Math.max(end, exercise.endMs) : end, 0);
+}
+
 export function getTimelineDurationMs(state = {}) {
   const clips = Array.isArray(state.allClips) && state.allClips.length
     ? state.allClips
@@ -303,7 +310,9 @@ export function getTimelineDurationMs(state = {}) {
       ? state.clips
       : [];
   const inferredClipEndMs = clips.reduce((maxEndMs, clip) => Math.max(maxEndMs, getClipEndMs(clip)), 0);
-  return Math.max(1, Number(state.videoRef?.durationMs || state.video?.duration_ms || 0), inferredClipEndMs);
+  // A planned timeline is a navigation range, never a measured media duration.
+  const duration = Number(state.videoRef?.durationMs) || Number(state.video?.duration_ms);
+  return Math.max(1, duration > 0 ? duration : trainingTimelineEndMs(state), inferredClipEndMs);
 }
 
 export function timelineMsFromClientX(clientX = 0, rect = {}, durationMs = 1, startMs = 0) {

@@ -5,6 +5,7 @@ import { createSessionPlannerPlayerInsights } from "../src/modules/session-plann
 import { sessionPlannerImport } from "../src/modules/video-analysis/services/sessionPlannerImport.js";
 import { sessionGroups, sessionBoundary, moveSessionClock, withSessionContext } from "../src/modules/video-analysis/services/trainingSession.js";
 import { createWorkspaceModuleRuntimeController } from "../src/core/workspace-module-runtime-controller.mjs";
+import { getTimelineDurationMs } from "../src/modules/video-analysis/timeline/timeline.service.js";
 
 const { normalizeSetup } = createRequire(import.meta.url)("../api/_lib/video-analysis-training.js");
 const date = "2026-06-02";
@@ -14,6 +15,16 @@ const plan = { palette, trainingCount:1, blocks:[
   {title:"Press", minutes:1, playerBoardColors:{source1:"#1D8BFF", guest:"#ff4f4f", duplicate:"#ffffff",p2:"#22c55e"}},
   {title:"Game", minutes:2, playerBoardColors:{p1:"#ffffff"}},
 ] };
+
+test("planned duration is for navigation only, respects measured video, clips, parallel exercises and match scope", () => {
+  const video = {id:"v",metadata:{trainingSetup:{exercises:[{endMs:4500000},{endMs:720000}]}}};
+  expect(getTimelineDurationMs({...state,video})).toBe(4500000);
+  expect(getTimelineDurationMs({...state,video,clips:[{endMs:4600000}]})).toBe(4600000);
+  expect(getTimelineDurationMs({...state,video,videoRef:{durationMs:100000}})).toBe(100000);
+  expect(getTimelineDurationMs({...state,video:{...video,duration_ms:700000}})).toBe(700000);
+  expect(getTimelineDurationMs({...state,video,match:{id:"m",event_type:"match"}})).toBe(1);
+  expect(video.duration_ms).toBeUndefined();
+});
 
 test("only visible squad colours follow the training date and block, not the open Planner date or stale saved bibs", () => {
   const blocks = Array.from({length:4}, (_,i)=>({

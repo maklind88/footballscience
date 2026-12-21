@@ -25,7 +25,8 @@ export function trainingRows(state, durationMs) {
       ${match || overlapsExercise(ex, exercises) ? `aria-pressed="${ex.id === selected?.id}"` : ""}
       ${ex.id === current?.id ? 'aria-current="time"' : ""}
       title="${html(ex.name)}${!match && overlapsExercise(ex, exercises) ? " · " + html(ex.pitch) : ""} · ${formatVideoTime(ex.startMs)} - ${formatVideoTime(ex.endMs)}"
-      class="${match ? "fs-drill-color-" + j%4 : "fs-exercise-segment"}" style="left:${percent(ex.startMs)}%;width:${percent(ex.endMs)-percent(ex.startMs)}%">${html(ex.name)}</button>`).join("")}</div>
+      class="${match ? "fs-drill-color-" + j%4 : "fs-exercise-segment"}" style="left:${percent(ex.startMs)}%;width:${percent(ex.endMs)-percent(ex.startMs)}%">${html(ex.name)}${!match && state.canEdit ?
+        '<span data-exercise-edge="start" title="Adjust start"></span><span data-exercise-edge="end" title="Adjust end"></span>' : ""}</button>`).join("")}</div>
   </div>`).join("");
 }
 
@@ -37,12 +38,19 @@ function bibSummary(groups) {
     `<span data-bib="${html(bib)}" title="${html(bib)}" aria-label="${html(bib)} ${count}">${count}</span>`).join("")}</span>`;
 }
 
+function timeField(ex, key, label) {
+  const ms = ex[key + "Ms"];
+  return `<div class="fs-exercise-time"><label>${label} (s)
+    <input required type="number" name="${key}" min="${key === "start" ? 0 : 1}" value="${ms == null ? "" : Math.round(ms / 1000)}">
+    </label><button type="button" data-at-clock="${key}" aria-label="Set ${key} at playhead" title="Set ${key} at playhead">${icon("clock")}</button></div>`;
+}
+
 function exerciseFields(ex) {
   return `<fieldset class="fs-exercise" data-id="${html(ex.id)}">
     <label><span class="fs-plan-name">Exercise ${bibSummary(ex.groups)}</span><input required name="name" maxlength="60" value="${html(ex.name)}"></label>
     <label hidden>Pitch<input disabled required name="pitch" maxlength="32" value="${html(ex.pitch)}"></label>
-    <label>Start (s)<input required type="number" name="start" min="0" value="${ex.startMs == null ? "" : Math.round(ex.startMs / 1000)}"></label>
-    <label>End (s)<input required type="number" name="end" min="1" value="${ex.endMs == null ? "" : Math.round(ex.endMs / 1000)}"></label>
+    ${timeField(ex, "start", "Start")}
+    ${timeField(ex, "end", "End")}
     <button type="button" data-parallel title="Add parallel exercise">${icon("plus")} Parallel</button>
     <button type="button" data-remove title="Remove exercise" aria-label="Remove exercise">${icon("x")}</button>
   </fieldset>`;
@@ -121,7 +129,7 @@ function plannerBar(plan, loaded) {
   </div>`;
 }
 
-function editPlan(doc, run, groups, ms, addSub = false) {
+function editPlan(doc, run, groups, ms, addSub = false, adjustment = null) {
   const state = run.store.getState();
   const { revision, exercises, groups: assignments, substitutions } = setupFor(state);
   let readAssignments;
@@ -160,6 +168,8 @@ function editPlan(doc, run, groups, ms, addSub = false) {
       if (!match && setup.exercises.some(ex => !ex.name || ex.name.length > 60 || ex.endMs <= ex.startMs || ex.endMs > clipEnd)) {
         throw new Error("Check exercise names and times against the recording.");
       }
+      const clipped = setup.exercises.find(ex => ex.bibChanges?.some(c => c.atMs < ex.startMs || c.atMs >= ex.endMs));
+      if (clipped) throw new Error(`A bib change would fall outside ${clipped.name}. Check the exercise times.`);
       const result = await run.clips.saveTrainingSetup({
         matchId: state.match.id, videoId: state.video.id, expectedRevision: revision, setup, ...(match ? { matchSetup: true } : {}),
       });
@@ -173,6 +183,17 @@ function editPlan(doc, run, groups, ms, addSub = false) {
   }
   if (match) return bindMatchFields(dialog);
   const refresh = () => refreshParallelFields(dialog);
+  const setEdge = (row, edge, atMs) => {
+    const input = row.elements.namedItem(edge);
+    input.value = Math.round(atMs / 1000);
+    input.focus();
+    input.select();
+    refresh();
+  };
+  if (adjustment) {
+    const row = [...dialog.querySelectorAll(".fs-exercise")].find(el => el.dataset.id === adjustment.id);
+    if (row) setEdge(row, adjustment.edge, adjustment.atMs);
+  }
   dialog.addEventListener("input", event => { if (event.target.type === "number") refresh(); });
   refresh();
   const add = dialog.querySelector("[data-add]");
@@ -220,6 +241,8 @@ function editPlan(doc, run, groups, ms, addSub = false) {
     add.previousElementSibling.querySelector("input").focus();
   };
   dialog.addEventListener("click", event => {
+    const clock = event.target.closest("[data-at-clock]");
+    if (clock) return setEdge(clock.closest("fieldset"), clock.dataset.atClock, ms);
     if (event.target.closest("[data-remove]")) {
       event.target.closest("fieldset").remove();
       return refresh();
@@ -242,7 +265,12 @@ function editPlan(doc, run, groups, ms, addSub = false) {
   if (!draft.length) add.click();
 }
 
+export function reviewExerciseTime(doc, run, ms, adjustment) {
+  editPlan(doc, run, false, ms, false, adjustment);
+}
+
 export function handlePlan(target, run, getTime, seek) {
+  if (target.closest("[data-exercise-edge]")) return true;
   const node = target.closest("[data-fs-session]");
   if (!node) return false;
   const state = run.store.getState();

@@ -1,5 +1,6 @@
 import { readSessionPlannerSource } from "./helpers/session-planner-source.mjs";
 import { expect, test } from "@playwright/test";
+import { createSessionPlannerPlayerInsights } from "../src/modules/session-planner/session-planner-player-insights.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -50,9 +51,31 @@ test("Session Planner Player Board hides Squad-unavailable roster players", () =
   expect(availabilitySource).toContain("record: createMedicalRecordFromSquadAvailabilityBlock(player, dateValue)");
   expect(availabilitySource).toContain("participation: record ? record.participation : 100");
   expect(availabilitySource).toContain(".filter((item) => !isMedicalPlayerBlockedBySquadAvailability(item.player, dateValue))");
-  expect(workspaceControllerSource).toContain(
-    ".filter((item) => !isMedicalPlayerBlockedBySquadAvailability(item.player, local.sessionPlannerState?.selectedDate))"
-  );
+
+  const firstDay = "2026-09-28";
+  const secondDay = "2026-09-29";
+  const local = { sessionPlannerState: { selectedDate: firstDay } };
+  const block = { id: "block-1" };
+  const planner = createSessionPlannerPlayerInsights({
+    local,
+    deps: {
+      ensurePlayerProfilesState: () => ({ players: [] }),
+      normalizeSessionPlannerPlayerBoardCustomPeople: () => [],
+      isMedicalPlayerBlockedBySquadAvailability: (player, date) => player.unavailableOn === date,
+    },
+    getSessionPlannerSelectedSession: () => ({ blocks: [block] }),
+    getSessionPlannerAvailabilityItems: date => {
+      expect(date).toBe(local.sessionPlannerState.selectedDate);
+      return [
+        { player: { id: "a", unavailableOn: firstDay }, participation: 100, record: {} },
+        { player: { id: "b", unavailableOn: secondDay }, participation: 100, record: {} },
+      ];
+    },
+  });
+  const visibleIds = () => planner.getSessionPlannerPlayerBoardPlayers(block).map(item => item.player.id);
+  expect(visibleIds()).toEqual(["b"]);
+  local.sessionPlannerState.selectedDate = secondDay;
+  expect(visibleIds()).toEqual(["a"]);
 });
 
 test("Session Planner Player Board ranks by role, squad status, and career phase", () => {

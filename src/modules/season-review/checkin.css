@@ -31,7 +31,8 @@
 .season-review .sr-last-checkin summary { padding-block: .3rem; }
 .season-review .sr-follow .sr-last-checkin { margin-top: .75rem; }
 .season-review .sr-checkin-notes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.season-review .sr-checkin fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.season-review .sr-checkin-notes > label:only-child { grid-column: 1 / -1; }
+.season-review :is(.sr-checkin, .sr-include-summary) fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .season-review .sr-decision legend {
   padding: 0;
   margin-bottom: .32rem;

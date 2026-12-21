@@ -1,4 +1,4 @@
-import { wasInSeason, canImportOriginal, originalsOf } from "./domain.mjs";
+import { canSelectCheckin, wasInSeason, canImportOriginal, originalsOf } from "./domain.mjs";
 import { overviewActivity, nextAction, agenda, earlierOpen } from "./overview.mjs";
 import { reflections } from "./search.mjs";
 import { renderDocument } from "./document.mjs";
@@ -199,6 +199,9 @@ function followRow({ model, parsedBySeason, parsed: current, today, season }, it
           ${entry.rationale ? `<p><strong>Why</strong> · ${e(entry.rationale)}</p>` : ""}
           ${entry.nextFocus ? `<p><strong>Next time</strong> · ${e(entry.nextFocus)}</p>` : ""}
           ${savedSummary(model, entry) ? `<p><strong>${e(entry.summary.topic)}</strong> · ${e(entry.summary.text)}</p>` : ""}
+          ${canSelectCheckin(model, item, entry) ? button("checkin-summary",
+            savedSummary(model, entry) ? "Edit Season Summary" : "Include in Season Summary",
+            item.id + "/" + entry.id, "sr-link") : ""}
           ${model.idpEnabled && entry.link ? button("evidence", "Open IDP focus", item.id + "/" + i, "sr-link") : ""}
         </div>`).reverse().join("")}
       </details>` : ""}

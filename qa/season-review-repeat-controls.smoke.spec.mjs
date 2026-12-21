@@ -54,9 +54,18 @@ test("A custom interval stays editable. A reason and next focus survive reopenin
   await page.screenshot({ path: info.outputPath("custom.png") });
   await button("Confirm follow-up").click();
   await expect(page.locator("dialog")).toHaveCount(0);
-  await page.evaluate(() => window.checkIn(0));
+  await page.evaluate(() => {
+    window.saved[0].focus = "Watch all runs";
+    window.checkIn(0);
+  });
+  await expect(page.getByText("Watch all runs")).toBeVisible();
   await field("action").fill("Changed the training area");
+  await expect(field("nextFocus")).toBeHidden();
   await page.getByRole("radio", { name: "Adjust", exact: true }).check();
+  await expect(field("nextFocus")).toBeVisible();
+  await expect(field("nextFocus")).toHaveAccessibleName("What will I change?");
+  await expect(field("rationale")).toBeHidden();
+  await field("nextFocus").fill("Track <second> runs");
   await expect(field("nextDate")).toHaveValue("2030-08-21");
   await page.getByText("Change schedule", { exact: true }).click();
   await field("intervalDays").fill("10");
@@ -66,10 +75,9 @@ test("A custom interval stays editable. A reason and next focus survive reopenin
   await field("nextDate").fill("2030-08-25");
   await field("cadence").selectOption("monthly");
   await expect(field("nextDate")).toHaveValue("2030-08-25");
-  await expect(field("nextFocus")).toBeHidden();
-  await page.getByText("Why and what to look for next", { exact: true }).click();
+  await page.getByText("Why this decision?", { exact: true }).click();
   await field("rationale").fill("Make room for a third player");
-  await field("nextFocus").fill("Track <second> runs");
+  await expect(field("nextFocus")).toHaveValue("Track <second> runs");
   await fits();
   await button("Save check-in").click();
   await expect(page.locator("dialog")).toHaveCount(0);
@@ -79,11 +87,39 @@ test("A custom interval stays editable. A reason and next focus survive reopenin
       rationale: "Make room for a third player", nextFocus: "Track <second> runs" }],
   });
   await page.evaluate(() => window.checkIn(0));
-  await expect(page.locator("dialog")).toContainText("Track <second> runs");
+  await expect(page.locator(".sr-last-checkin")).toHaveText(/Planned change · Track <second> runs[\s\S]*Action · Changed the training area/);
+  await expect(page.getByText("Watch all runs")).toBeHidden();
+  await page.locator(".sr-checkin-source summary").click();
+  await expect(page.getByText("Watch all runs")).toBeVisible();
   await page.getByRole("radio", { name: "Close", exact: true }).check();
   await expect(field("cadence")).toBeHidden();
   await expect(field("nextDate")).toBeHidden();
   await fits();
+});
+
+test("A single optional focus follows the decision and keeps text visible when switching back", async ({ page }) => {
+  const { field, button, fits } = await show(page, 1180);
+  await field("cadence").selectOption("matches-5");
+  await button("Confirm follow-up").click();
+  await page.evaluate(() => window.checkIn(0));
+  const choose = name => page.getByRole("radio", { name, exact: true }).check();
+  await choose("Adjust");
+  await expect(field("nextFocus")).toBeVisible();
+  await expect(field("nextFocus")).not.toHaveAttribute("required");
+  await field("nextFocus").fill("Start with player feedback");
+  for (const decision of ["Keep", "Adjust", "Close", "Adjust"]) {
+    await choose(decision);
+    await expect(field("nextFocus")).toHaveCount(1);
+    await expect(field("nextFocus")).toBeVisible();
+    await expect(field("nextFocus")).toHaveAccessibleName(decision === "Adjust" ? "What will I change?" : "What do I want to see next?");
+    await expect(field("nextFocus")).toHaveValue("Start with player feedback");
+  }
+  await field("action").fill("Reviewed the last five matches");
+  await fits();
+  await button("Save check-in").click();
+  expect(await page.evaluate(() => window.saved[0])).toMatchObject({
+    nextMatch: 10, history: [{ decision: "adjust", nextFocus: "Start with player feedback" }],
+  });
 });
 
 test("Changing a note plan to matches drops its provisional date and uses the selected first match", async ({ page }) => {

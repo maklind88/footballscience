@@ -1,6 +1,6 @@
 import { suggestedNextDate } from "./cadence.mjs";
 import { bindDictation } from "../sdp/dictation.mjs";
-import { activation, checkin, preview, reflection, reschedule, viewNote } from "./forms.mjs";
+import { activation, checkin, historySummary, preview, reflection, reschedule, viewNote } from "./forms.mjs";
 import { dateRange, frequency, seasonDates, sourceBlocks } from "./ui.mjs";
 
 function body(state, editor) {
@@ -8,6 +8,7 @@ function body(state, editor) {
   if (type === "import") return preview(state, editor.parsed);
   if (type === "reflection") return reflection(state, note, idp);
   if (type === "reschedule") return reschedule(state, item);
+  if (type === "checkin-summary") return historySummary(state, editor);
   if (type === "checkin") return checkin(state, item, idp);
   if (type === "activate") {
     editor.blocks = note ? [] : sourceBlocks(state.parsed, [...state.selected]);
@@ -18,6 +19,24 @@ function body(state, editor) {
 
 function showField(input, visible) {
   input.closest("label").hidden = input.disabled = !visible;
+}
+
+function updateFocusPrompt(form) {
+  const { decision, nextFocus, rationale } = form.elements;
+  const label = nextFocus.closest("label");
+  const details = rationale.closest("details");
+  const adjusting = decision.value === "adjust";
+  // Move the same field so the coach can change decisions without losing the draft.
+  if (adjusting) {
+    form.querySelector(".sr-decision").after(label);
+    label.replaceChildren("What will I change?", nextFocus);
+    details.querySelector("summary").textContent = "Why this decision?";
+  } else if (!details.contains(label)) {
+    rationale.closest("label").after(label);
+    label.replaceChildren("What do I want to see next?", nextFocus);
+    details.querySelector("summary").textContent = "Why and what to look for next";
+    if (nextFocus.value.trim()) details.open = true;
+  }
 }
 
 function updateCheckin(form, model, item) {
@@ -63,6 +82,11 @@ function updateSummary(form, field) {
 
 function updateFields(form, field, model, editor) {
   if (!field) return;
+  if (editor.type === "checkin-summary" && field.name === "removeSelection") {
+    const fields = form.querySelector("fieldset");
+    fields.disabled = fields.hidden = field.checked;
+    form.querySelector("[type=submit]").textContent = field.checked ? "Remove selection" : "Save to summary";
+  }
   if (field.name === "merge") {
     const fields = field.closest("[data-item]").querySelector("fieldset");
     fields.hidden = fields.disabled = field.checked;
@@ -83,6 +107,7 @@ function updateFields(form, field, model, editor) {
     updateSummary(form, field);
   }
   if (editor.type === "checkin" && ["decision", "date", "nextDate", "nextSeasonId", "cadence", "intervalDays"].includes(field.name)) {
+    if (field.name === "decision") updateFocusPrompt(form);
     updateCheckin(form, model, editor.item);
   }
   if (field.name === "confirmed") form.querySelector("[type=submit]").disabled = !field.checked;

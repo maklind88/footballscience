@@ -329,3 +329,64 @@ test("Even an owner response is refused when stored review content belongs to an
     assert.equal(api.calls.filter(c=>c.input).length,0);
   }
 });
+
+test("A private summary selection changes only its own check-in, preserving the original year, IDP link and reminder", async () => {
+  const entry = { id: uuid(41), seasonId: first, date: "2026-12-20", nextSeasonId: next, nextDate: "2027-01-07",
+    action: "Held a discussion", effect: "More questions", decision: "adjust", nextFocus: "Try pairs", link: idp };
+  const current = { id: uuid(42), seasonId: next, date: "2027-01-07", nextDate: "2027-01-14",
+    action: "Tried pairs", decision: "keep" };
+  const item = { id: uuid(40), seasonId: next, sourceSeasonId: first, status: "open", reflectionId: uuid(43),
+    agreement: "Team meetings", cadence: "weekly", dueDate: current.nextDate, history: [entry, current] };
+  const data = { ...state, version: 5, reflections: [{ ...note, id: item.reflectionId }], followUps: [item] };
+  const before = structuredClone(data);
+  const summary = { topic: "Lessons learned", text: "Leave more time for questions" };
+  const command = { type: "checkin-summary", id: item.id, entryId: entry.id, seasonId: first,
+    summary: { ...summary, text: "  " + summary.text, clubId: uuid(70) },
+    link: {}, decision: "close", nextDate: "2027-04-02", history: [], action: "Ignore me" };
+  const api = mock(owner, data);
+  const reminders = (await api.request({url})).payload;
+  assert.equal(await api.send(command), 200);
+  const input = api.calls.at(-1).input;
+  assert.deepEqual(input, { teamId, clubId, version: 5, action: "checkin", seasonId: first,
+    startsOn: seasons[0].startsOn, endsOn: seasons[0].endsOn,
+    followUps: [{ ...item, history: [{ ...entry, summary }, current] }] });
+  assert.deepEqual(data, before);
+  const after = { ...data, followUps: input.followUps, version: 6 };
+  assert.deepEqual((await mock(owner, after).request({url})).payload, reminders);
+  const closed = { ...after, followUps: [{ ...after.followUps[0], status: "closed", dueDate: "" }] };
+  const edit = mock(owner, closed);
+  assert.equal(await edit.send({ ...command, summary: { topic: "Keep", text: "Try again" } }), 200);
+  assert.deepEqual(edit.calls.at(-1).input.followUps[0].history[0], { ...entry, summary: { topic: "Keep", text: "Try again" } });
+  assert.equal(await edit.send({ ...command, summary: null }), 200);
+  assert.deepEqual(edit.calls.at(-1).input.followUps, [{ ...item, status: "closed", dueDate: "" }]);
+});
+
+test("Invalid, stale or out-of-scope selections fail before any private write", async () => {
+  const entry = { id: uuid(51), date: "2027-01-10", action: "Sample", decision: "close" };
+  const item = { id: uuid(50), sourceSeasonId: first, seasonId: next, status: "closed", history: [entry], blockIds: ["b2"] };
+  const data = { ...state, document: { seasonId: first, text: source }, followUps: [item] };
+  const command = { type: "checkin-summary", id: item.id, entryId: entry.id, seasonId: next,
+    summary: { topic: "Improve", text: "A lesson" } };
+  const api = mock(owner, data);
+  assert.equal(await api.send(command), 200);
+  assert.equal(api.calls.at(-1).input.followUps[0].history[0].seasonId, undefined);
+  const blocked = mock(owner, data);
+  for (const summary of [undefined, [], {}, { topic: "Invalid", text: "Test" }, { topic: "Improve", text: " " },
+    { topic: "Improve", text: "a".repeat(2001) }]) assert.equal(await blocked.send({ ...command, summary }), 400);
+  for (const change of [{ entryId: undefined }, { id: uuid(54) }, { entryId: uuid(53) }, { seasonId: first },
+    { summary: null }]) assert.equal(await blocked.send({ ...command, ...change }), 409);
+  assert.equal(await blocked.send(command, { version: 2 }), 409);
+  for (const field of ["actorId", "clubId", "teamId"]) {
+    assert.equal(await blocked.send(command, { [field]: uuid(72) }), 403);
+  }
+  assert.ok(blocked.calls.every(call => !call.input));
+  for (const overrides of [{ document: null }, { followUps: [{ ...item, archivedAt: "2027-01-11" }] },
+    { followUps: [{ ...item, history: [{ ...entry, archivedAt: "2027-01-11" }] }] }]) {
+    const unavailable = mock(owner, { ...data, ...overrides });
+    assert.equal(await unavailable.send(command), 409);
+    assert.ok(unavailable.calls.every(call => !call.input));
+  }
+  const stranger = mock({ ...owner, id: uuid(74) }, data);
+  assert.equal(await stranger.send(command), 403);
+  assert.ok(stranger.calls.every(call => !call.input));
+});

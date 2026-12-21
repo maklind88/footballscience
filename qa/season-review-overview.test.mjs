@@ -56,6 +56,38 @@ test("A full preview keeps the match shortcut and never repeats visible items", 
   assert.match(html, /All follow-ups/);
 });
 
+test("Show all expands just the six due items, with no duplicate milestone or change to the plan", () => {
+  const view = state([
+    follow("old", prior.endsOn, { seasonId: prior.id }),
+    follow("first-upcoming", "2031-02-02"), follow("second-upcoming", "2031-02-03"),
+    follow("closed", today, { status: "closed" }), follow("today", today), match,
+    ...[4, 3, 1, 2].map(day => follow("day" + day, "2031-01-0" + day)),
+  ]);
+  const before = structuredClone(view);
+  const render = showAllDue => overviewActivity({ ...view, showAllDue, matchCount: () => 10 });
+  const preview = render(false);
+  assert.match(preview, /data-sr-action="toggle-due" aria-expanded="false" aria-controls="sr-due-rows">Show all 6/);
+  assert.equal(preview.match(/data-sr-action="checkin"/g).length, 2);
+  assert.match(preview, /View match follow-ups/);
+  const full = render(true);
+  assert.match(full, /aria-expanded="true" aria-controls="sr-due-rows">Show less/);
+  assert.deepEqual([...full.matchAll(/data-sr-action="checkin" data-ref="([^"]+)"/g)].map(m => m[1]),
+    ["day1", "day2", "day3", "day4", "today", "match-plan"]);
+  assert.doesNotMatch(full, /View match follow-ups|second-upcoming|closed/);
+  assert.equal(full.slice(full.indexOf("sr-agenda-upcoming")), preview.slice(preview.indexOf("sr-agenda-upcoming")));
+  assert.deepEqual(view, before);
+});
+
+test("A due-only preview fits three items without a toggle and shrinks after check-in", () => {
+  const view = state([1, 2, 3, 4].map(i => follow("day" + i, today)));
+  assert.match(overviewActivity(view), /Show all 4/);
+  view.showAllDue = true;
+  view.model.followUps[0].status = "closed";
+  const html = overviewActivity(view);
+  assert.doesNotMatch(html, /toggle-due|Show less|day1/);
+  assert.equal(html.match(/data-sr-action="checkin"/g).length, 3);
+});
+
 test("Latest reflections show three active notes from the selected season with safely escaped titles", () => {
   const note = { seasonId: season.id, date: today, category: "Protect" };
   const view = state([follow("x", today, { agreement: "<svg>", contact: "<ref>" })], [

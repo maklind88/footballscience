@@ -1,8 +1,9 @@
 import { reflectionList } from "./search.mjs";
+import { toggleDue } from "./overview.mjs";
 
 export function changeSeason(state, season, page = "overview") {
   state.selected.clear();
-  Object.assign(state, { season, page, selecting: false, filters: {}, returnTo: null });
+  Object.assign(state, { season, page, selecting: false, showAllDue: false, filters: {}, returnTo: null });
 }
 
 // A follow-up keeps its ID when a check-in moves it to the next date or match.
@@ -93,6 +94,7 @@ export function navigate(root, state, control, render, message) {
   const top = () => root.parentElement.scrollIntoView({ block: "start" });
   const season = id => model.seasons.find(s => s.id === id);
   if (action === "select-mode") return toggleReader(root, state, render);
+  if (action === "toggle-due") return toggleDue(root, state);
   if (action === "jump") return jump(root, ref);
   if (action === "return" && state.returnTo) return restore(root, state, render);
   if (action === "search-page") {

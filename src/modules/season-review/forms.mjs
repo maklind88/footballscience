@@ -1,6 +1,6 @@
 import { categories, continuationSeasons, sources, directions, summaryTopics } from "./domain.mjs";
 import { cadences } from "./cadence.mjs";
-import { renderNoteHistory } from "./summary.mjs";
+import { renderNoteHistory, savedSummary } from "./summary.mjs";
 import { renderDocument } from "./document.mjs";
 import { areas, button, caption, dateRange, displayDate, e, frequency, nextReview, originNote, seasonDates, seasonLabel,
   select, sourceBlocks, targetSeasons } from "./ui.mjs";
@@ -170,12 +170,13 @@ export function lastCheckin(item) {
     if (chars.length > 140) more.push([label, value]);
     return `<div><strong>${label}</strong> · ${e(chars.length > 140 ? chars.slice(0, 139).join("").trimEnd() + "…" : value)}</div>`;
   }
-  const lines = line("Action", last.action) + line("Last outcome", last.effect || "Unknown") + line("Look for", last.nextFocus);
+  const focus = line(last.decision === "adjust" ? "Planned change" : "Look for", last.nextFocus);
+  const lines = line("Action", last.action) + line("Last outcome", last.effect || "Unknown");
   if (last.rationale) more.push(["Why", last.rationale]);
   return `<div class="sr-last-checkin">
     <div class="sr-between"><strong>Last decision · ${e(decisions[last.decision] || "Unknown")}</strong>
       ${caption(displayDate(last.date))}</div>
-    ${lines}
+    ${last.decision === "adjust" ? focus + lines : lines + focus}
     ${more.length ? `<details><summary>More from last check-in</summary>
       ${more.map(([label, value]) => `<p><strong>${label}</strong> · ${e(value)}</p>`).join("")}</details>` : ""}
   </div>`;
@@ -202,30 +203,52 @@ function checkinSchedule(model, season, item) {
   </section>`;
 }
 
+function summaryFields(summary) {
+  return `<fieldset ${summary ? "" : "hidden disabled"}>
+    ${select("summaryTopic", "Topic", summaryTopics, summary?.topic || "", "Choose a topic", true)}
+    ${text("summaryText", "What should I remember?", 2000, summary?.text || "", true, summary ? 4 : 2)}
+  </fieldset>`;
+}
+
 function checkinSummary() {
   return `<div class="sr-include-summary">
     <label class="sr-confirm"><input name="includeSummary" type="checkbox">Include in Season Summary</label>
-    <fieldset hidden disabled>
-      ${select("summaryTopic", "Topic", summaryTopics, "", "Choose a topic", true)}
-      ${text("summaryText", "What should I remember?", 2000, "", true, 2)}
-    </fieldset></div>`;
+    ${summaryFields()}
+  </div>`;
+}
+
+export function historySummary({ model }, { item, entry }) {
+  const saved = savedSummary(model, entry);
+  const year = seasonLabel(model, entry.seasonId || item.seasonId);
+  return wrapper("Season Summary", `
+    ${caption(year, displayDate(entry.date))}
+    <h3>${e(item.agreement)}</h3>
+    <div class="sr-include-summary">
+      ${summaryFields(saved || { text: entry.effect || entry.action })}
+      ${saved ? `<label class="sr-confirm"><input name="removeSelection" type="checkbox">
+        Remove from this topic</label>` : ""}
+    </div>
+    <small>Your original check-in stays in history.</small>`, "Save to summary");
 }
 
 export function checkin({ model, parsed, parsedBySeason, today }, item, link) {
   const note = originNote(model, item);
   const passages = note ? [note] : sourceBlocks(parsedBySeason ? parsedBySeason.get(item.sourceSeasonId) : parsed, item.blockIds);
   const season = model.seasons.find(s => s.id === item.seasonId);
-  const earliest = item.history.at(-1)?.date || note?.date;
+  const last = item.history.at(-1);
+  const hasPlan = last?.decision === "adjust" && last.nextFocus;
+  const earliest = last?.date || note?.date;
   const initialDate = todayInSeason(today, season, earliest);
   return wrapper("Check in", `
     <div class="sr-checkin">
       <div class="sr-checkin-heading">
         <div>${caption(season.label, item.contact, frequency(item), nextReview(item))}
           <h3>${e(item.agreement)}</h3>
-          ${item.focus ? `<p>${e(item.focus)}</p>` : ""}
+          ${item.focus && !hasPlan ? `<p>${e(item.focus)}</p>` : ""}
           ${item.cadence === "matches-5" ? `<small>Confirm after match ${e(item.nextMatch)}. Use the date you actually reviewed it.</small>` : ""}
           ${link ? "<strong>Evidence · Linked IDP focus</strong>" : ""}
           <details class="sr-checkin-source"><summary>Source · ${e(seasonLabel(model, item.sourceSeasonId))}</summary>
+            ${item.focus && hasPlan ? `<p><strong>Original focus</strong> · ${e(item.focus)}</p>` : ""}
             ${passages.map(block => `<blockquote>${e(block.text)}</blockquote>`).join("")}</details>
         </div>
         <div>${date("date", "Check-in date", initialDate, season, earliest)}
@@ -268,6 +291,10 @@ export function buildCommand(form, editor, state) {
   }
   if (type === "reschedule") return {
     type, id: item.id, seasonId: item.seasonId, nextSeasonId: seasonId, nextDate: value("nextDate"),
+  };
+  if (type === "checkin-summary") return {
+    type, id: item.id, entryId: editor.entry.id, seasonId: editor.entry.seasonId || item.seasonId,
+    summary: fields.has("removeSelection") ? null : { topic: value("summaryTopic"), text: value("summaryText") },
   };
   if (type === "checkin") return {
     type, id: item.id, seasonId: item.seasonId, date: value("date"), action: value("action"), effect: value("effect"),

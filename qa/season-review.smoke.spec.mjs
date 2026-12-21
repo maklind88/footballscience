@@ -688,3 +688,93 @@ test("Carry forward previews selected existing and new plans, resets consent on 
   await click("Cancel");
   expect(commands).toHaveLength(1);
 });
+
+test("Show all due on a narrow Overview keeps keyboard focus, upcoming plans and private data intact", async ({ page }) => {
+  const { commands, fits } = await show(page, 320, { seed(model) {
+    for (let n = 1; n <= 7; n++) {
+      Object.assign(model, applyReviewCommand(model, { type: "reflection", seasonId: "2026", date: "2026-02-01", text: "Note " + n }));
+    }
+    Object.assign(model, applyReviewCommand(model, { type: "activate", seasonId: "2026",
+      items: model.reflections.map((note, i) => ({ reflectionId: note.id, blockIds: [], cadence: "weekly",
+        agreement: "Plan " + (i + 1), dueDate: i < 6 ? "2026-02-2" + i : "2026-03-02" })),
+    }));
+  } });
+  const rows = page.locator(".sr-agenda-due .sr-row");
+  const showAll = page.getByRole("button", { name: "Show all 6" });
+  await expect(rows).toHaveCount(2);
+  await showAll.press("Enter");
+  await expect(page.getByRole("button", { name: "Show less" })).toBeFocused();
+  await expect(rows).toHaveCount(6);
+  await expect(rows.last()).toContainText("Plan 6");
+  await expect(page.locator(".sr-agenda-upcoming")).toContainText("Plan 7");
+  await fits();
+  await page.keyboard.press("Space");
+  await expect(showAll).toBeFocused();
+  await expect(rows).toHaveCount(2);
+  expect(commands).toEqual([]);
+});
+
+test("Add, revise and remove a lesson in history without changing the check-in or the viewed season", async ({ page }, info) => {
+  const entry = { id: "march", date: "2026-03-01", action: "Try shorter meetings",
+    effect: "More discussion", decision: "adjust", nextFocus: "Try pairs", seasonId: "2026" };
+  const later = { id: "jan", date: "2027-01-02", action: "Test in pairs", decision: "close", seasonId: "2027" };
+  const follow = { id: "agenda", agreement: "Team meetings", sourceSeasonId: "2026", blockIds: ["b2"],
+    seasonId: "2027", status: "closed", dueDate: "", history: [entry, later] };
+  const { click, dialog, field, commands, state, fits } = await show(page, 320, {
+    homeSeason: "2027", document: { seasonId: "2026", text: markdown },
+    seed(model) { model.followUps.push(structuredClone(follow)); },
+  });
+  await click("Follow-up");
+  await page.getByText("Check-in history (2)").click();
+  const first = page.locator('[data-sr-entry="0"]');
+  const second = page.locator('[data-sr-entry="1"]');
+  const include = { name: "Include in Season Summary", exact: true };
+  await second.getByRole("button", include).click();
+  await expect(field("summaryText")).toHaveValue(later.action);
+  await click("Cancel");
+  await first.getByRole("button", include).click();
+  await expect(dialog).toContainText("Season 2026");
+  await expect(field("summaryText")).toHaveValue(entry.effect);
+  await expect(field("summaryTopic")).toHaveValue("");
+  await click("Save to summary");
+  await expect(dialog).toBeVisible();
+  expect(commands).toHaveLength(0);
+  await field("summaryTopic").selectOption("Lessons learned");
+  await field("summaryText").fill("Invite <more> questions");
+  await fits();
+  await page.screenshot({ path: info.outputPath("history-summary-mobile.png") });
+  await click("Save to summary");
+  await expect(first).toBeFocused();
+  await expect(first).toContainText("Invite <more> questions");
+  await expect(page.locator(".sr-heading")).toContainText("1 Jan 2027");
+  expect(commands).toEqual([{ type: "checkin-summary", id: follow.id, entryId: entry.id, seasonId: "2026",
+    summary: { topic: "Lessons learned", text: "Invite <more> questions" } }]);
+  await click("Edit Season Summary");
+  await expect(field("summaryText")).toHaveValue("Invite <more> questions");
+  await field("summaryTopic").selectOption("Improve");
+  await field("summaryText").fill("Listen first");
+  await click("Save to summary");
+  await expect(first).toContainText("Improve · Listen first");
+  await click("Overview");
+  await expect(page.locator(".sr-digest")).not.toContainText("Listen first");
+  await click("Open Season 2026");
+  await page.locator(".sr-digest-topic > summary").filter({ hasText: "Improve" }).click();
+  await expect(page.locator(".sr-digest-takeaway")).toHaveText("Listen first");
+  await click("View check-in");
+  await expect(first).toBeFocused();
+  await click("Edit Season Summary");
+  await field("removeSelection").check();
+  await expect(field("summaryText")).toBeHidden();
+  await field("removeSelection").uncheck();
+  await expect(field("summaryText")).toHaveValue("Listen first");
+  await field("removeSelection").check();
+  await fits();
+  await click("Remove selection");
+  await expect(first.getByRole("button", include)).toBeVisible();
+  expect(commands.at(-1).summary).toBeNull();
+  expect(state.followUps).toEqual([follow]);
+  await click("Overview");
+  await click("Open Season 2026");
+  await expect(page.locator(".sr-digest-takeaway")).toHaveCount(0);
+  await expect(page.locator(".sr-digest")).toContainText(entry.effect);
+});

@@ -7,7 +7,7 @@ import { showCarryDialog } from "./carry-editor.mjs";
 import { showDialog } from "./editor.mjs";
 import { buildCommand } from "./forms.mjs";
 import { button, targetSeasons } from "./ui.mjs";
-import { wasInSeason, originalsOf, canImportOriginal } from "./domain.mjs";
+import { canSelectCheckin, wasInSeason, originalsOf, canImportOriginal } from "./domain.mjs";
 import { changeSeason, jump, navigate, reminderSeason, revealFollow, updateResults } from "./navigation.mjs";
 import { seasonSummary, selectionBar, workspace } from "./views.mjs";
 
@@ -160,6 +160,14 @@ export function mountSeasonReview(context) {
       if (!current()) return;
       close();
       install(model);
+      if (type === "checkin-summary") {
+        // Keep the viewed season even when the selected check-in belongs to an earlier year.
+        state.season = model.seasons.find(s => s.id === state.season.id);
+        render(command.summary ? "Season Summary updated." : "Selection removed. Check-in kept.");
+        const item = model.followUps.find(f => f.id === command.id);
+        revealFollow(root, item.id, item.history.findIndex(h => h.id === command.entryId));
+        return;
+      }
       const destination = type === "carry" ? command.nextSeasonId :
         ["checkin", "reschedule"].includes(type) && model.followUps.find(f => f.id === command.id)?.seasonId;
       const season = model.seasons.find(s => s.id === (destination || command.seasonId || state.season.id));
@@ -279,6 +287,13 @@ export function mountSeasonReview(context) {
       input.value = ref;
       input.focus();
       return;
+    }
+    if (action === "checkin-summary") {
+      const [id, entryId] = ref.split("/");
+      const item = model.followUps.find(f => f.id === id);
+      const entry = item?.history.find(h => h.id === entryId);
+      if (!canSelectCheckin(model, item, entry)) return message("This check-in is no longer available.");
+      return open({ type: action, item, entry });
     }
     if (action === "reschedule") return open({ type: action, item: model.followUps.find(f => f.id === ref) });
     if (action === "archive" || action === "source-note") return open({ type: action, note });

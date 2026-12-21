@@ -55,15 +55,18 @@ function conversation(state, item, group) {
 
 function group(state, key, title, items, limit) {
   if (!items.length) return "";
-  const shown = items.slice(0, limit);
-  const hidden = items.length - shown.length;
+  const expandable = key === "due" && items.length > limit;
+  const expanded = expandable && Boolean(state.showAllDue);
+  const shown = expanded ? items : items.slice(0, limit);
+  const control = expandable
+    ? `<button type="button" class="sr-link" data-sr-action="toggle-due" aria-expanded="${expanded}" aria-controls="sr-due-rows">${expanded ? "Show less" : "Show all " + items.length}</button>`
+    : items.length > limit ? caption(`Showing ${shown.length} of ${items.length}`) : "";
   const milestone = key !== "earlier" && items.find(item => item.cadence === "matches-5");
   const shortcut = milestone && !shown.includes(milestone)
     ? button("open-follow", matchPrompt(milestone, key === "due") + " · View match follow-ups", milestone.id, "sr-link") : "";
   return `<section class="sr-agenda-group sr-agenda-${key}">
-    <div class="sr-agenda-heading"><h3>${title}</h3>
-      ${hidden ? caption(`Showing ${shown.length} of ${items.length}`) : ""}</div>
-    ${shown.map(item => conversation(state, item, key)).join("")}${shortcut}
+    <div class="sr-agenda-heading"><h3>${title}</h3>${control}</div>
+    <div${expandable ? ' id="sr-due-rows"' : ""}>${shown.map(item => conversation(state, item, key)).join("")}${shortcut}</div>
   </section>`;
 }
 
@@ -90,6 +93,12 @@ function nextConversations(state) {
     ${group(state, "upcoming", "Upcoming", upcoming, futureLimit)}
     ${group(state, "earlier", "Still open from earlier seasons", older, Math.max(1, 3 - open.length))}
   </section>`;
+}
+
+export function toggleDue(root, state) {
+  state.showAllDue = !state.showAllDue;
+  root.querySelector(".sr-agenda").outerHTML = nextConversations(state);
+  root.querySelector("[data-sr-action=toggle-due]")?.focus({ preventScroll: true });
 }
 
 function latest({ model, season, parsed }) {

@@ -17,6 +17,7 @@
   background: var(--sr-tint);
 }
 .season-review .sr-agenda-due h3 { color: var(--sr-accent); }
+.season-review .sr-agenda-due .sr-agenda-heading { align-items: center; justify-content: space-between; }
 .season-review .sr-agenda-due + .sr-agenda-group { border: 0; padding-top: .65rem; }
 .season-review .sr-agenda-group .sr-row {
   margin: 0;

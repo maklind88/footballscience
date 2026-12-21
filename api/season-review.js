@@ -135,7 +135,7 @@ async function execute(actor, state, body, call) {
   // The RPC's checkin action writes the validated followUps array as a whole.
   // Only the domain adds history, so a schedule change records no check-in.
   const action = cmd.type === "import" && Array.isArray(state.additionalOriginals) ? "importSeason" :
-    ["reschedule", "rebook", "carry"].includes(cmd.type) ? "checkin" : cmd.type;
+    ["reschedule", "rebook", "carry", "checkin-summary"].includes(cmd.type) ? "checkin" : cmd.type;
   const input = { teamId, clubId, version, action, ...seasonGuards(state, cmd, patch) };
   if (patch.document) input.body = patch.document.text;
   if (patch.reflections) input.reflections = patch.reflections;

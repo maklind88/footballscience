@@ -327,6 +327,38 @@ function updateFollowUp(state, cmd, now) {
   return state.followUps.map(row => row === entry ? updated : row);
 }
 
+function summarySelection(summary) {
+  check(summary && typeof summary === "object" && !Array.isArray(summary));
+  return { topic: choice(summary.topic, summaryTopics), text: text(summary.text, 2000, true) };
+}
+
+// A moved follow-up still contributes to the year in which the check-in was made.
+export function canSelectCheckin(model, item, entry) {
+  const active = row => inReviewScope(model, row) && !row.archivedAt;
+  if (!item?.id || !entry?.id || !active(item) || !active(entry) ||
+      (entry.summary && !active(entry.summary))) return false;
+  const ids = [item.seasonId, item.sourceSeasonId, entry.seasonId || item.seasonId];
+  if (!ids.every(id => model.seasons.some(s => s.id === id && active(s)))) return false;
+  const source = item.reflectionId ? model.reflections.find(n => n.id === item.reflectionId)
+    : item.blockIds?.length && originalsOf(model).find(doc => doc.seasonId === item.sourceSeasonId);
+  return Boolean(active(source) && source.seasonId === item.sourceSeasonId);
+}
+
+function changeCheckinSummary(state, cmd) {
+  const item = state.followUps.find(row => row.id === cmd.id);
+  const entry = item?.history.find(row => row.id === cmd.entryId);
+  check(canSelectCheckin(state, item, entry) && cmd.seasonId === (entry.seasonId || item.seasonId),
+    "Refresh to see the current check-in.", 409);
+  seasonDate(entry.date, season(state, cmd.seasonId));
+  const selected = { ...entry };
+  if (cmd.summary === null) {
+    check(entry.summary, "This check-in is no longer selected.", 409);
+    delete selected.summary;
+  } else selected.summary = summarySelection(cmd.summary);
+  const history = item.history.map(row => row === entry ? selected : row);
+  return state.followUps.map(row => row === item ? { ...item, history } : row);
+}
+
 function checkIn(state, cmd, entry, current, target, now) {
   const note = entry.reflectionId && state.reflections.find(n => n.id === entry.reflectionId);
   const earliest = entry.history.at(-1)?.date || note?.date;
@@ -339,14 +371,13 @@ function checkIn(state, cmd, entry, current, target, now) {
     check(Number.isSafeInteger(entry.nextMatch) && entry.nextMatch > 0 && entry.nextMatch % 5 === 0 &&
       (close || Number.isSafeInteger(entry.nextMatch + 5)));
   }
-  const summary = cmd.summary;
-  if (summary !== undefined) check(summary && typeof summary === "object" && !Array.isArray(summary));
+  const summary = cmd.summary === undefined ? undefined : summarySelection(cmd.summary);
   if (cmd.link) check(state.idpEnabled === true, "The linked source is unavailable.", 422);
   const record = {
     id: crypto.randomUUID(), createdAt: now, date: seasonDate(cmd.date, current, earliest), scheduledFor: entry.dueDate,
     seasonId: current.id, nextSeasonId: close ? "" : target.id,
     action: text(cmd.action, 2000, true), effect: text(cmd.effect, 2000),
-    ...(summary && { summary: { topic: choice(summary.topic, summaryTopics), text: text(summary.text, 2000, true) } }),
+    ...(summary && { summary }),
     ...(rationale && { rationale }), ...(nextFocus && { nextFocus }),
     decision: choice(cmd.decision, ["keep", "adjust", "close"]), nextDate: close || match ? "" : seasonDate(cmd.nextDate, target),
     ...(match && { scheduledMatch: entry.nextMatch, nextMatch: close ? null : entry.nextMatch + 5 }),
@@ -379,6 +410,7 @@ export function applyReviewCommand(state, cmd, now = new Date().toISOString()) {
     case "activate": return { followUps: activate(state, cmd, now) };
     case "carry": return { followUps: carryForward(state, cmd, now) };
     case "rebook": return { followUps: rebook(state, cmd, now) };
+    case "checkin-summary": return { followUps: changeCheckinSummary(state, cmd) };
     case "reschedule":
     case "checkin": return { followUps: updateFollowUp(state, cmd, now) };
     default: check(false);

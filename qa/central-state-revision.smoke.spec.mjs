@@ -1965,6 +1965,16 @@ async function writeRevisionValue(page, title) {
   );
 }
 
+async function waitForHydratedReadScope(page, userId, organizationId) {
+  await page.waitForFunction(({ userId, organizationId }) => {
+    const bridge = window.footballScienceCentralState;
+    const scope = bridge?.getReadScope?.();
+    if (!scope || !bridge.isHydrated() || bridge.getStatus().hydrating) return false;
+    const [actor, organization] = JSON.parse(scope);
+    return actor === userId && organization === organizationId;
+  }, { userId, organizationId }, { timeout: 15_000 });
+}
+
 async function closeCentralStateContext(context) {
   // Trace finalization must finish before Playwright starts the next test.
   await context.close();
@@ -3533,13 +3543,7 @@ test(`a replacement Medical draft is never adopted after an organization switch 
     await tab.page.reload({ waitUntil: "domcontentloaded" });
     // DOM readiness can precede auth and the protected storage hooks. Check
     // the replacement only once the new organization has actually hydrated.
-    await tab.page.waitForFunction(() => {
-      const bridge = window.footballScienceCentralState;
-      const scope = bridge?.getReadScope?.();
-      if (!scope || !bridge.isHydrated() || bridge.getStatus().hydrating) return false;
-      const [userId, organizationId] = JSON.parse(scope);
-      return userId === "new-org-actor" && organizationId === "org-b";
-    }, undefined, { timeout: 15_000 });
+    await waitForHydratedReadScope(tab.page, "new-org-actor", "org-b");
     await expect.poll(() => tab.page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "{}").records?.map((record) => record.id), medicalTeamStateKey)).toEqual(["org-b-central"]);
     await expect.poll(() => tab.page.evaluate(() => window.footballScienceCentralState.getStatus().hydrating)).toBe(false);
     if (manifestQuota) expect(await tab.page.evaluate((key) => window.footballScienceCentralState.getCachedValueInfo(key).source, medicalTeamStateKey)).toBe("central-readonly-baseline");
@@ -3919,6 +3923,21 @@ test(`Schedule pending ownership survives account changes and the owner can retr
     },
     initScript: () => { window.__qaNativeGetItem = Storage.prototype.getItem; },
   });
+  // Dispatch once and keep the pending callback in the page. A reload loses
+  // the result and fails the test instead of replaying the account switch.
+  async function signIn(token) {
+    await tab.page.evaluate(({ user, token }) => {
+      window.__qaSession = { access_token: token, user };
+      const change = {};
+      window.__qaSignIn = change;
+      change.pending = window.__qaAuthStateCallback("SIGNED_IN", window.__qaSession).then(
+        () => { change.result = { ok: true }; },
+        (error) => { change.result = { ok: false, error: String(error) }; },
+      );
+    }, { user: profile, token });
+    const result = await tab.page.waitForFunction(() => window.__qaSignIn?.result);
+    expect(await result.jsonValue()).toEqual({ ok: true });
+  }
   try {
     const privateEvent = cloneScheduleEvent({ id: "private-org-a", date: "2026-09-28", title: "Private A", type: "training" });
     const draft = await tab.page.evaluate(({ key, privateEvent }) => {
@@ -3944,10 +3963,7 @@ test(`Schedule pending ownership survives account changes and the owner can retr
     store.metadataEntries[scheduleStateKey] = createMetadata(10, store.entries[scheduleStateKey]);
     store.absentKeys = [];
     holdB = true;
-    await tab.page.evaluate(async (user) => {
-      window.__qaSession = { access_token: "org-b-token", user };
-      await window.__qaAuthStateCallback("SIGNED_IN", window.__qaSession);
-    }, profile);
+    await signIn("org-b-token");
     await expect.poll(() => heldB).toBe(true);
     releaseA();
     await tab.page.waitForFunction(() => window.__qaASyncSettled === true);
@@ -3956,7 +3972,8 @@ test(`Schedule pending ownership survives account changes and the owner can retr
     await tab.page.waitForFunction(() => typeof window.footballScienceDataSafety?.createBackup === "function");
     // Finish boot before measuring read isolation; module initialization can still block the page.
     await tab.page.waitForFunction(() => window.__footballScienceAppReady && document.body.dataset.appReady === "true");
-    await expect.poll(() => tab.page.evaluate((key) => !window.footballScienceCentralState.getStatus().hydrating && JSON.parse(localStorage.getItem(key) || "{}").events?.[0]?.id, scheduleStateKey)).toBe("org-b-central");
+    await waitForHydratedReadScope(tab.page, "org-b-actor", "org-b");
+    await expect.poll(() => tab.page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "{}").events?.[0]?.id, scheduleStateKey)).toBe("org-b-central");
     await tab.page.evaluate(() => window.footballScienceCentralState.hydrate({ fresh: true }));
     const retained = await tab.page.evaluate(({ key, manifestKey }) => ({ raw: window.__qaNativeGetItem.call(localStorage, key),
       entry: JSON.parse(localStorage.getItem(manifestKey)).entries[key] }), { key: scheduleStateKey, manifestKey: dataSafetyManifestKey });
@@ -3974,10 +3991,7 @@ test(`Schedule pending ownership survives account changes and the owner can retr
       delete store.entries[scheduleStateKey]; delete store.metadataEntries[scheduleStateKey]; store.absentKeys = [scheduleStateKey];
     }
     acknowledgeA = true;
-    await tab.page.evaluate(async (user) => {
-      window.__qaSession = { access_token: "org-a-return-token", user };
-      await window.__qaAuthStateCallback("SIGNED_IN", window.__qaSession);
-    }, profile);
+    await signIn("org-a-return-token");
     await expect.poll(() => tab.page.evaluate(() => window.footballScienceCentralState.getReadScope())).toBe(aEntry.principalScope);
     await expect.poll(() => tab.page.evaluate((key) => window.footballScienceCentralState.getCachedValueInfo(key).source, scheduleStateKey)).not.toBe("central-readonly-baseline");
     await expect.poll(() => requests.length).toBe(2);

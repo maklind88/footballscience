@@ -1,12 +1,12 @@
 #analysisRoomWorkspace dialog.video-analysis-media-production {
-  --camera-text: #f1f4f2;
-  --camera-muted: #b2bdb9;
-  --camera-line: #3b4745;
-  --camera-control: #232c2c;
-  --camera-select: #1a3833;
-  --camera-accent: #9be0c5;
+  --camera-text: #f7f9fb;
+  --camera-muted: #bbc5ce;
+  --camera-line: #39454d;
+  --camera-control: #232e36;
+  --camera-select: #173530;
+  --camera-accent: #93e7ce;
   box-sizing: border-box;
-  width: min(720px, calc(100% - 24px));
+  width: min(760px, calc(100% - 24px));
   max-width: none;
   max-height: calc(100dvh - 24px);
   margin: auto;
@@ -16,8 +16,9 @@
   border: 1px solid var(--camera-line);
   border-radius: 8px;
   box-shadow: 0 20px 60px #0008;
-  background: #171e1e;
+  background: #161e24;
   color: var(--camera-text);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 13px;
   letter-spacing: 0;
   color-scheme: dark;
@@ -31,7 +32,7 @@
   flex-direction: row;
   align-items: center;
   min-height: 60px;
-  padding: 12px 18px;
+  padding: 18px 20px 10px;
 }
 
 #analysisRoomWorkspace .video-analysis-camera-heading {
@@ -44,13 +45,12 @@
 #analysisRoomWorkspace dialog.video-analysis-media-production h2 {
   margin: 0;
   color: var(--camera-text);
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 700;
   overflow-wrap: anywhere;
 }
 
-#analysisRoomWorkspace .video-analysis-camera-heading p,
-#analysisRoomWorkspace .video-analysis-camera-list-header p {
+#analysisRoomWorkspace .video-analysis-camera-heading p {
   margin: 3px 0 0;
   color: var(--camera-muted);
   font-size: 12px;
@@ -68,28 +68,31 @@
 
 #analysisRoomWorkspace dialog.video-analysis-media-production > nav {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  margin: 0 18px 12px;
-  padding: 3px;
-  border: 1px solid var(--camera-line);
-  background: #111717;
+  grid-template-columns: 1.45fr repeat(5, minmax(0, 1fr));
+  margin: 0 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 #analysisRoomWorkspace dialog.video-analysis-media-production > nav button {
-  min-height: 34px;
+  min-height: 40px;
   padding: 0 4px;
+  border-radius: 0;
+  color: var(--camera-muted);
   font-size: 12px;
 }
 
 #analysisRoomWorkspace dialog.video-analysis-media-production > nav button.is-active {
-  background: var(--camera-control);
-  color: var(--camera-text);
-  box-shadow: inset 0 0 0 1px var(--camera-line);
+  background: transparent;
+  color: var(--camera-accent);
+  box-shadow: inset 0 -2px var(--camera-accent);
   font-weight: 700;
 }
 
 #analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-production__body {
-  padding: 16px 18px 18px;
+  padding: 16px 20px 20px;
+  border-color: var(--camera-line);
 }
 
 #analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-angles-panel {
@@ -106,14 +109,27 @@
   flex-wrap: wrap;
 }
 
-#analysisRoomWorkspace .video-analysis-camera-list-header h3 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--camera-text);
+#analysisRoomWorkspace .video-analysis-camera-list-header > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  flex: 1;
 }
 
-#analysisRoomWorkspace dialog.video-analysis-media-production :is(.video-analysis-camera-add, .video-analysis-media-angle__reconnect, [data-video-analysis-media-action="angle-settings"]) {
+#analysisRoomWorkspace dialog.video-analysis-media-production [data-video-analysis-media-action="refresh-frames"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--camera-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+#analysisRoomWorkspace dialog.video-analysis-media-production :is(.video-analysis-camera-add, .video-analysis-media-angle__reconnect, .video-analysis-camera-sync, .video-analysis-camera-settings) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -125,7 +141,8 @@
   white-space: nowrap;
 }
 
-#analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-camera-add {
+#analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-angles-panel:not(.is-offline) .video-analysis-camera-add,
+#analysisRoomWorkspace dialog.video-analysis-media-production .is-offline .video-analysis-media-angle__reconnect {
   color: #102721;
   background: var(--camera-accent);
   border-color: var(--camera-accent);
@@ -133,7 +150,11 @@
 
 #analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-angle-strip {
   display: grid;
-  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  max-height: max(180px, calc(100dvh - 300px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -143,10 +164,14 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  padding-right: 8px;
+  padding-right: 12px;
   border: 1px solid var(--camera-line);
   border-radius: 6px;
-  background: #1d2525;
+  background: var(--camera-control);
+}
+
+#analysisRoomWorkspace .video-analysis-media-angle:has(> button:first-child:enabled:hover) {
+  border-color: var(--camera-accent);
 }
 
 #analysisRoomWorkspace .video-analysis-media-angle.is-active {
@@ -156,11 +181,11 @@
 
 #analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-angle > button:first-child {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  padding: 8px;
-  min-height: 52px;
+  gap: 12px;
+  padding: 10px;
+  min-height: 72px;
   border: 0;
   background: transparent;
   text-align: left;
@@ -176,44 +201,68 @@
   width: 32px;
   height: 32px;
   place-items: center;
-  color: var(--camera-muted);
-  background: #303b39;
+  color: var(--camera-accent);
+  background: var(--camera-select);
   border-radius: 6px;
 }
 
-#analysisRoomWorkspace .video-analysis-media-angle.is-active .video-analysis-camera-glyph,
+#analysisRoomWorkspace .video-analysis-camera-frame {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #10171d;
+  color: var(--camera-muted);
+  border-radius: 4px;
+}
+
+#analysisRoomWorkspace .video-analysis-camera-frame > * {
+  grid-area: 1 / 1;
+}
+
+#analysisRoomWorkspace .video-analysis-camera-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 #analysisRoomWorkspace .video-analysis-media-angle.is-active .video-analysis-camera-status {
   color: var(--camera-accent);
-  background: #23483e;
 }
 
 #analysisRoomWorkspace .video-analysis-camera-source {
   display: grid;
-  gap: 2px;
+  gap: 5px;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
 #analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-angle strong {
-  font-size: 13px;
+  font-size: 14px;
 }
 
 #analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-angle small {
   color: var(--camera-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 #analysisRoomWorkspace .video-analysis-camera-status {
   display: inline-flex;
   gap: 4px;
   align-items: center;
+  max-width: 9em;
   padding: 3px 6px;
   border-radius: 4px;
-  color: var(--camera-muted);
-  font-size: 11px;
+  color: var(--camera-text);
+  font-size: 12px;
+  font-weight: 650;
   line-height: 1.2;
 }
 
-#analysisRoomWorkspace .video-analysis-media-angle svg:not(.video-analysis-camera-glyph svg),
+#analysisRoomWorkspace .video-analysis-media-angle svg:not(.video-analysis-camera-frame svg),
+#analysisRoomWorkspace [data-video-analysis-media-action="refresh-frames"] svg,
+#analysisRoomWorkspace .video-analysis-camera-sync svg,
 #analysisRoomWorkspace .video-analysis-camera-add svg,
 #analysisRoomWorkspace .video-analysis-camera-settings svg {
   width: 14px;
@@ -222,16 +271,33 @@
 }
 
 #analysisRoomWorkspace .video-analysis-camera-footer {
-  display: grid;
-  gap: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--camera-line);
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
 }
 
-#analysisRoomWorkspace .video-analysis-camera-settings {
-  justify-self: end;
+#analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-view-toggle {
+  margin-right: auto;
+}
+
+#analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-view-toggle button {
+  flex: 1;
+  min-height: 30px;
+  padding: 0 14px;
+  color: var(--camera-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+#analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-view-toggle button[aria-pressed="true"] {
+  color: #111c21;
+  background: #e8edf0;
+}
+
+#analysisRoomWorkspace .video-analysis-camera-settings:first-child {
+  margin-left: auto;
 }
 
 #analysisRoomWorkspace .video-analysis-camera-settings[aria-expanded="true"] svg:last-child {
@@ -240,7 +306,7 @@
 
 #analysisRoomWorkspace .video-analysis-media-angle-editor {
   display: grid;
-  grid-column: 1 / -1;
+  flex-basis: 100%;
   width: 100%;
   gap: 8px;
   grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
@@ -252,6 +318,7 @@
 
 #analysisRoomWorkspace .video-analysis-media-angle-editor label {
   display: grid;
+  min-width: 0;
   gap: 4px;
   color: var(--camera-muted);
 }
@@ -284,23 +351,54 @@
   outline-offset: 2px;
 }
 
-@media (max-width: 480px) {
+#analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-angle > button:first-child:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (max-width: 620px) {
+  #analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-view-toggle {
+    width: 100%;
+  }
+
+  #analysisRoomWorkspace .video-analysis-camera-frame {
+    width: 72px;
+  }
+
+  #analysisRoomWorkspace .video-analysis-media-angle-editor {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
   #analysisRoomWorkspace dialog.video-analysis-media-production > header,
   #analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-production__body {
     padding-inline: 12px;
   }
 
   #analysisRoomWorkspace dialog.video-analysis-media-production > nav {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: 1.35fr 1fr 1fr;
     margin-inline: 12px;
   }
 
-  #analysisRoomWorkspace .video-analysis-media-angle > button:first-child:disabled .video-analysis-camera-status {
-    grid-column: 2;
-    padding: 0;
+  #analysisRoomWorkspace .video-analysis-media-angle {
+    padding-right: 0;
   }
 
-  #analysisRoomWorkspace .video-analysis-media-angle-editor {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  #analysisRoomWorkspace .video-analysis-camera-status {
+    max-width: 6em;
+  }
+
+  #analysisRoomWorkspace dialog.video-analysis-media-production .video-analysis-media-angle > button:first-child {
+    gap: 6px;
+    grid-column: 1 / -1;
+  }
+
+  #analysisRoomWorkspace .video-analysis-media-angle__reconnect {
+    grid-column: 1 / -1;
+    margin: 0 10px 10px;
+  }
+
+  #analysisRoomWorkspace .video-analysis-camera-footer > button {
+    flex: 1 0 auto;
   }
 }

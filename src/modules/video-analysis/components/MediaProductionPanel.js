@@ -10,7 +10,7 @@ import { selectedPresentationItem } from "../services/presentationService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { escapeHtml } from "./renderHelpers.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
-import { renderCameraAnglePicker } from "./CameraAnglePicker.js";
+import { renderCameraAnglePicker, renderCameraLayoutButtons } from "./CameraAnglePicker.js";
 
 const EXPORT_PRESETS = [
   { id: "review-720p", label: "Review 720p" },
@@ -307,12 +307,7 @@ function renderPanelBody(state = {}) {
 export function renderCameraLayouts(state) {
   const count = connectedAngles(state).length;
   if (count < 2 || state.mediaProduction?.portable?.playback?.active) return "";
-  const current = state.mediaProduction?.viewMode || "single";
-  const modes = [["single", "Single"], ["split", "Split"]];
-  if (count > 2) modes.push(["compare", "Multi"]);
-  return `<span class="fs-layouts" role="group" aria-label="Video layout">${modes.map(([mode, title]) =>
-    `<button type="button" data-video-analysis-media-action="view-${mode}"
-      aria-pressed="${current === mode || (count === 2 && current === "compare" && mode === "split")}">${title}</button>`).join("")}
+  return `<span class="fs-layouts" role="group" aria-label="Video layout">${renderCameraLayoutButtons(state, count)}
       ${state.canEdit ? '<button type="button" data-video-analysis-media-action="sync" title="Camera sync">Sync</button>' : ""}</span>`;
 }
 
@@ -359,7 +354,11 @@ export function renderMediaProductionPanel(state = {}) {
         <button type="button" class="video-analysis-camera-close" data-video-analysis-media-action="close" aria-label="Close cameras and media" title="Close" autofocus>${playerHeaderIcon("x")}</button>
       </header>
       <nav aria-label="Media production">
-        ${["angles", "capture", "proxy", "replay", "export", "share"].map((panel) => `<button type="button" class="${media.panel === panel ? "is-active" : ""}" data-video-analysis-media-panel="${panel}" aria-pressed="${media.panel === panel}">${panel[0].toUpperCase()}${panel.slice(1)}</button>`).join("")}
+        ${["angles", "capture", "proxy", "replay", "export", "share"].map((panel) => {
+          const selected = (media.panel || "angles") === panel;
+          const label = panel === "angles" ? "Camera angles" : panel[0].toUpperCase() + panel.slice(1);
+          return `<button type="button" class="${selected ? "is-active" : ""}" data-video-analysis-media-panel="${panel}" aria-pressed="${selected}">${label}</button>`;
+        }).join("")}
       </nav>
       ${media.panelOpen ? `<div class="video-analysis-media-production__body">${renderPanelBody(state)}${media.error ? `<p class="video-analysis-media-warning" role="alert">${escapeHtml(media.error)}</p>` : ""}</div>` : ""}
     </dialog>

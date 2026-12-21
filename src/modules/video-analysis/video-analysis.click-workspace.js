@@ -158,6 +158,14 @@ export function handlePlaybackClick({ target, context, run }) {
     void libraryController().disconnectVideo(context);
     return true;
   }
+  if (target.closest('[data-video-analysis-media-action="load-primary"]')) {
+    // Another angle may already be playing, with no empty-player button to click.
+    const permissionNeeded = run.store.getState().localFileStatus === "permission-needed";
+    run.mediaRuntime.controller.camera.close();
+    if (permissionNeeded) restoreLocalVideoHandle(context, { requestPermission: true });
+    else openLocalVideoPicker(context, { reconnect: true });
+    return true;
+  }
   const loadVideo = target.closest("[data-video-analysis-load]");
   if (loadVideo) {
     openLocalVideoPicker(context, { reconnect: loadVideo.dataset.videoAnalysisLoad === "reconnect" });

@@ -196,22 +196,30 @@ function waitForEvent(target, eventName, timeoutMs = 5000) {
 }
 
 export async function generateClipThumbnail(videoRef = {}, clip = {}, win = window) {
+  return generateFrameThumbnail(videoRef, clipThumbnailTimeMs(clip), win);
+}
+
+export async function generateFrameThumbnail(videoRef, timestampMs, win = window) {
   if (!videoRef?.objectUrl || !win?.document?.createElement) return "";
-  const timestampMs = clipThumbnailTimeMs(clip);
   const video = win.document.createElement("video");
   video.muted = true;
   video.playsInline = true;
   video.preload = "metadata";
   video.src = videoRef.objectUrl;
-  await waitForEvent(video, "loadedmetadata", 6000);
-  const durationSeconds = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
-  video.currentTime = durationSeconds ? Math.min(durationSeconds - 0.05, timestampMs / 1000) : timestampMs / 1000;
-  await waitForEvent(video, "seeked", 6000);
-  const canvas = win.document.createElement("canvas");
-  canvas.width = 240;
-  canvas.height = 135;
-  const context = canvas.getContext("2d");
-  if (!context) return "";
-  context.drawImage(video, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.72);
+  try {
+    await waitForEvent(video, "loadedmetadata", 6000);
+    const end = Number.isFinite(video.duration) ? Math.max(0, video.duration - 0.001) : Infinity;
+    video.currentTime = Math.min(end, timestampMs / 1000);
+    await waitForEvent(video, "seeked", 6000);
+    const canvas = win.document.createElement("canvas");
+    canvas.width = 240;
+    canvas.height = 135;
+    const context = canvas.getContext("2d");
+    if (!context) return "";
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.72);
+  } finally {
+    video.removeAttribute("src");
+    video.load();
+  }
 }

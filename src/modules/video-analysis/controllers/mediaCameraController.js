@@ -1,5 +1,6 @@
 import { shouldIgnoreShortcutTarget } from "../services/codingTemplateService.js";
 import { angleCoversMatchTime } from "../services/multiAngleSyncService.js";
+import { generateFrameThumbnail } from "../services/localThumbnailCacheService.js";
 import { activeMediaAngle, mediaAnglesForState, mediaReferenceForAngle } from "../services/mediaProductionService.js";
 
 const PANEL = "[data-video-analysis-media-production]";
@@ -10,6 +11,35 @@ export function createMediaCameraController(options = {}) {
   const root = () => options.getRoot?.();
   let pendingSwitch = null;
   let cancelMetadata = () => {};
+  const snapshots = new Map();
+
+  function showSnapshots(dialog) {
+    const frames = dialog.querySelectorAll("[data-camera-frame]");
+    if (!frames.length) {
+      snapshots.clear();
+      return;
+    }
+    const current = state();
+    const angles = mediaAnglesForState(current);
+    for (const img of frames) {
+      const id = img.closest("[data-video-analysis-media-angle]").dataset.videoAnalysisMediaAngle;
+      const angle = angles.find(entry => entry.id === id);
+      const ref = angle && mediaReferenceForAngle(current, angle);
+      if (!ref?.objectUrl?.startsWith("blob:")) continue;
+      const ms = Number(img.dataset.cameraFrame);
+      // Reuse the same frame across modal repaints, never across files or offsets.
+      const cached = snapshots.get(id);
+      if (cached?.url !== ref.objectUrl || cached.ms !== ms) {
+        const frame = generateFrameThumbnail(ref, ms, dialog.ownerDocument.defaultView).catch(() => "");
+        snapshots.set(id, { url: ref.objectUrl, ms, frame });
+      }
+      snapshots.get(id).frame.then(src => {
+        if (!src || !img.isConnected) return;
+        img.src = src;
+        img.hidden = false;
+      });
+    }
+  }
 
   function close() {
     options.updateState?.(current => ({
@@ -28,12 +58,17 @@ export function createMediaCameraController(options = {}) {
       value: focused.matches("input:not([type=file]), textarea") ? focused.value : undefined,
       start: focused.selectionStart, end: focused.selectionEnd,
       scrollTop: dialog.scrollTop,
+      listScroll: dialog.querySelector(".video-analysis-media-angle-strip")?.scrollTop,
     };
   }
 
   function afterPaint(previousFocus) {
     const dialog = root()?.querySelector(PANEL);
-    if (!dialog || !state().mediaProduction?.panelOpen) return;
+    if (!dialog || !state().mediaProduction?.panelOpen) {
+      snapshots.clear();
+      return;
+    }
+    showSnapshots(dialog);
     if (!dialog.open) {
       dialog.addEventListener("cancel", event => { event.preventDefault(); close(); }, { once: true });
       dialog.showModal();
@@ -47,6 +82,8 @@ export function createMediaCameraController(options = {}) {
       focus.focus({ preventScroll: true });
       if (Number.isInteger(previousFocus.start)) focus.setSelectionRange?.(previousFocus.start, previousFocus.end);
       dialog.scrollTop = previousFocus.scrollTop;
+      const list = dialog.querySelector(".video-analysis-media-angle-strip");
+      if (list && previousFocus.listScroll) list.scrollTop = previousFocus.listScroll;
     } else {
       (dialog.querySelector('[data-video-analysis-media-action="select-angle"][aria-pressed="true"]:not(:disabled)')
         || dialog.querySelector('[data-video-analysis-media-action="load-primary"]:not(:disabled)')
@@ -125,6 +162,6 @@ export function createMediaCameraController(options = {}) {
     return true;
   }
 
-  function dispose() { pendingSwitch = null; cancelMetadata(); }
+  function dispose() { pendingSwitch = null; cancelMetadata(); snapshots.clear(); }
   return { afterPaint, beforePaint, close, dispose, handleShortcut, selectAngle };
 }

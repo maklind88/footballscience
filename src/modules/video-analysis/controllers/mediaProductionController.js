@@ -93,9 +93,11 @@ export function createMediaProductionController(options = {}) {
   }
 
   function openPanel(panel = "angles") {
+    const anglePreviewMs = options.getCurrentMatchMs?.() ?? getState().timeline?.playheadMs ?? 0;
     updateState((state) => mediaPatch(state, {
       panelOpen: panel === "toggle" ? !state.mediaProduction?.panelOpen : true,
       panel: panel === "toggle" ? "angles" : panel,
+      anglePreviewMs,
       angleSettingsOpen: false,
       error: "",
     }));
@@ -396,8 +398,10 @@ export function createMediaProductionController(options = {}) {
     if (action === "sync") {
       const state = getState();
       if (!state.canEdit || state.mediaProduction?.portable?.playback?.active) return true;
+      const at = options.getCurrentMatchMs?.() ?? state.timeline?.playheadMs ?? 0;
       getVideoElement()?.pause();
-      openCameraSync(target.ownerDocument, state, options.getCurrentMatchMs?.() || 0, async (angle, syncOffsetMs, driftPpm) => {
+      if (state.mediaProduction?.panelOpen) camera.close();
+      openCameraSync(target.ownerDocument, state, at, async (angle, syncOffsetMs, driftPpm) => {
         if (!isSameVideoSession(state, getState())) throw new Error("Recording changed.");
         const saved = await persistAngle({ ...angle, syncOffsetMs, driftPpm, syncConfidence: .8 });
         updateState(current => isSameVideoSession(state, current) ? replaceMediaAngle(current, saved) : current);
@@ -407,9 +411,9 @@ export function createMediaProductionController(options = {}) {
       });
       return true;
     }
-    if (action === "load-primary") {
-      camera.close();
-      getRoot()?.querySelector?.(".video-analysis-empty-video__button")?.click();
+    if (action === "refresh-frames") {
+      const anglePreviewMs = options.getCurrentMatchMs?.() ?? getState().timeline?.playheadMs ?? 0;
+      updateState(state => mediaPatch(state, { anglePreviewMs }));
       return true;
     }
     if (action === "angle-settings") {

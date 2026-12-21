@@ -52,14 +52,7 @@ export function markNativePlaybackReady(video) {
   const nextStatus = preparedPlayback ? "prepared" : "native-ready";
   updateVideoDurationFromElement(video);
   if (angle && !angle.primary) {
-    if (state.status !== "ready" || state.error || state.mediaProduction?.error) {
-      runtime?.store.update((current) => ({
-        ...current,
-        status: "ready",
-        error: "",
-        mediaProduction: { ...(current.mediaProduction || {}), error: "" },
-      }));
-    }
+    // A ready secondary feed says nothing about a pending or failed file connection.
     runtime?.mediaRuntime?.controller.syncSecondaryVideos(video);
     return;
   }

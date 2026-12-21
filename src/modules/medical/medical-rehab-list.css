@@ -224,8 +224,8 @@
 
 #medicalTeamWorkspace dialog.medical-program-squad-starters[open] {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
-  gap: .8rem;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: .5rem;
 }
 
 #medicalTeamWorkspace dialog.medical-program-squad-starters::backdrop {
@@ -236,12 +236,12 @@
 #medicalTeamWorkspace .medical-program-squad-starters header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: .5rem;
 }
 
-#medicalTeamWorkspace .medical-program-squad-starters h3 {
-  margin: 0;
-  font-size: 1.1rem;
+#medicalTeamWorkspace .medical-program-squad-starters .medical-rehab-search {
+  flex: 1;
+  min-width: 0;
 }
 
 #medicalTeamWorkspace .medical-rehab-search {

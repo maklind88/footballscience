@@ -77,6 +77,11 @@ test("Medical player modal renderer keeps edit and coach-safe modal contracts", 
   const coachModal = coachRenderer.renderPlayerModal();
   expect(coachModal).toContain("medical-coach-modal");
   expect(coachModal).toContain("Approved Share");
+  expect(coachModal).not.toContain("Coach Availability");
+  expect(coachModal).not.toContain("medical-coach-safe-grid");
+  expect(coachModal).toContain("medical-modal-current");
+  expect(coachModal).toContain("RTP:");
+  expect(coachModal).toContain("Next 7 Days");
   expect(coachModal).toContain("Limit sprinting");
 
   const selectedPanel = editRenderer.renderSelectedPanel();

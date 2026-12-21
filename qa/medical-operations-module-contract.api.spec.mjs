@@ -322,7 +322,8 @@ test("Medical operations renderer owns operations tabs, private system, and coac
   expect(rtpMarkup).not.toContain('data-medical-rtp-exercise-filter="phase"');
   expect(rtpMarkup).not.toContain('data-medical-rtp-exercise-filter="risk"');
   expect(rtpMarkup).toContain("Create guide draft");
-  expect(rtpMarkup).toContain("Medical authoring");
+  expect(rtpMarkup).not.toContain("Medical authoring");
+  expect(rtpMarkup).toContain("Template only. Custom guide saving is not available.");
   expect(rtpMarkup).toContain("Copy guide template");
   expect(rtpMarkup).toContain('data-medical-rtp-library-filter="body"');
   expect(rtpMarkup).toContain("24</strong> shown");

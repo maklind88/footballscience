@@ -43,12 +43,12 @@
   justify-content: space-between;
   align-items: center;
   gap: .75rem;
-  padding: clamp(.8rem, 2.7vw, 1.25rem);
+  padding: .5rem 1rem;
   border-bottom: 1px solid var(--heat-line);
 }
 
-.medical-wellness-heatmap-heading { display: grid; gap: .18rem; }
-.medical-wellness-heatmap-title { font-size: clamp(1.16rem, 3vw, 1.5rem); line-height: 1.18; letter-spacing: -.025em; }
+.medical-wellness-heatmap-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: .2rem .85rem; }
+.medical-wellness-heatmap-title { font-size: 1.125rem; line-height: 1.3; letter-spacing: 0; }
 .medical-wellness-heatmap-date { color: var(--heat-muted); font-variant-numeric: tabular-nums; }
 .medical-wellness-heatmap-date:empty { display: none; }
 
@@ -87,10 +87,10 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: clamp(.7rem, 2.7vw, 1.25rem);
+  padding: .75rem 1rem;
 }
 
-.medical-wellness-heatmap-description { color: var(--heat-muted); padding-bottom: .8rem; }
+.medical-wellness-heatmap-description { color: var(--heat-muted); padding-bottom: .55rem; }
 
 .medical-wellness-heatmap-layout {
   display: grid;

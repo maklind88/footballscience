@@ -274,15 +274,15 @@ ${
 `;
   };
 
-  const renderLogCard = (player) => {
+  const renderLogCard = (player, { standalone = false } = {}) => {
     const activeCount = getMedicalPlayerRestrictedLogRecords(player.id).length;
     const archivedCount = getMedicalPlayerRestrictedLogRecords(player.id, { includeArchived: true }).filter(isMedicalItemArchived).length;
+    const archived = archivedCount ? ` / ${archivedCount} archived` : "";
     return `
-<article class="medical-side-card medical-log-card">
-<div class="medical-card-headline">
-<h2>Medical Log</h2>
-<span>${activeCount}${archivedCount ? ` / ${archivedCount} archived` : ""}</span>
-</div>
+<article class="medical-side-card medical-log-card" aria-label="Medical Log">
+${standalone
+    ? activeCount || archivedCount ? `<small>${activeCount} restricted ${activeCount === 1 ? "recommendation" : "recommendations"}${archived}</small>` : ""
+    : `<div class="medical-card-headline"><h2>Medical Log</h2><span>${activeCount}${archived}</span></div>`}
 <div class="medical-log-list">${renderLog(player)}</div>
 </article>
 `;

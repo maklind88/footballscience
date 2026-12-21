@@ -70,8 +70,11 @@ ${renderSelect("Stage", "phase", medicalRtpExerciseBankFilterOptions.phases)}
   const renderExerciseDetails = (exercise, { canEdit = false } = {}) => {
     const media = getMedicalExerciseDemonstration(exercise);
     const list = values => `<ul>${values.map(value => `<li>${e(value)}</li>`).join("")}</ul>`;
-    return `<button type="button" class="medical-exercise-back" data-medical-exercise-back>Back to exercises</button>
-<header class="medical-exercise-detail-heading"><h3 tabindex="-1">${e(exercise.name)}</h3><p>${e(exercise.intent)}</p></header>
+    return `<header class="medical-exercise-detail-heading">
+<button type="button" class="medical-exercise-back" data-medical-exercise-back aria-label="Back to exercises" title="Back to exercises"></button>
+<h3 tabindex="-1">${e(exercise.name)}</h3>
+${exercise.intent ? `<p>${e(exercise.intent)}</p>` : ""}
+</header>
 <div class="medical-exercise-detail-layout"><div><div data-medical-exercise-player>${renderMedicalExerciseMedia(exercise, e, { detail: true })}</div>
 <dl class="medical-exercise-facts"><dt>Body area</dt><dd>${e(getMedicalExerciseBodyAreas(exercise).map(labelFor).join(" / "))}</dd><dt>Equipment</dt><dd>${e(exercise.equipment.join(", ") || "None specified")}</dd><dt>Training stage</dt><dd>${e(exercise.phases.map(labelFor).join(" / "))}</dd></dl>
 </div><div class="medical-exercise-detail-notes">

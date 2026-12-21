@@ -1,12 +1,12 @@
 /* The saved daily recommendation belongs to the selected date, not the plan's start date. */
 #medicalTeamWorkspace .medical-player-dialog .medical-modal-header {
-  padding: .85rem 1.25rem;
+  padding: .5rem 1.25rem .25rem;
   border: 0;
 }
 #medicalTeamWorkspace .medical-player-dialog .medical-modal-avatar {
-  width: 3.25rem;
-  height: 3.25rem;
-  flex-basis: 3.25rem;
+  width: 2.875rem;
+  height: 2.875rem;
+  flex-basis: 2.875rem;
   border-radius: 50%;
 }
 #medicalTeamWorkspace .medical-player-dialog .medical-modal-player h2 {
@@ -57,7 +57,7 @@
   gap: .2rem;
   background: var(--medical-surface-muted);
   border-right: 1px solid var(--medical-line);
-  padding: 1.25rem .75rem;
+  padding: .75rem;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -142,13 +142,13 @@
   bottom: 0;
   z-index: 2;
   margin: 0;
-  padding-block: .85rem;
+  padding-block: .6rem;
   background: var(--medical-surface);
 }
 #medicalTeamWorkspace .medical-plan-scroll .medical-modal-side .medical-card-headline h2 {
   font-size: 1.2rem;
 }
-#medicalTeamWorkspace .medical-plan-scroll .medical-plan-list-card { padding-block: 1rem; }
+#medicalTeamWorkspace .medical-plan-scroll .medical-plan-list-card { padding-block: .25rem; }
 #medicalTeamWorkspace .medical-plan-scroll .medical-plan-return[data-medical-plan-jump] {
   justify-self: start;
   color: var(--medical-action);
@@ -236,7 +236,7 @@
 @media (max-width: 650px) {
   #medicalTeamWorkspace .medical-player-dialog .medical-modal-tabs { gap: .85rem; padding-inline: .75rem; }
   #medicalTeamWorkspace .medical-modal-body-plan .medical-plan-scroll .medical-plan-notes { grid-template-columns: minmax(0, 1fr); }
-  #medicalTeamWorkspace .medical-player-dialog .medical-modal-header { gap: .5rem; padding: .65rem .9rem; }
+  #medicalTeamWorkspace .medical-player-dialog .medical-modal-header { gap: .35rem .5rem; padding: .5rem .75rem .25rem; }
   #medicalTeamWorkspace .medical-player-dialog .medical-modal-current { padding: 0; }
   #medicalTeamWorkspace .medical-player-dialog .medical-modal-current time { margin: 0; padding-right: .5rem; }
   #medicalTeamWorkspace .medical-player-dialog .medical-modal-current time span { display: none; }

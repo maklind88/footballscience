@@ -125,7 +125,6 @@ ${element.type === "cone" ? `<i aria-hidden="true"></i>` : ""}
 <div class="medical-board-editor-player">
 ${renderMedicalPlayerAvatar(player, "medical-program-avatar")}
 <div>
-<span>RTP Player Board</span>
 <h3>${escapeHtml(player.name || "Player")}</h3>
 <small>${escapeHtml([player.position, plan.injuryType, `${participation}%`, phaseLabel].filter(Boolean).join(" / "))}</small>
 </div>

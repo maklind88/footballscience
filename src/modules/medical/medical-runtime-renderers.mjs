@@ -422,7 +422,7 @@ export function createMedicalRuntimeRenderers(deps = {}) {
     renderMedicalActualPresets: (selectedValue, canEdit) => medicalRecommendationRenderer.renderActualPresets(selectedValue, canEdit),
     renderMedicalClearanceChecklist: (player, canEdit) => medicalPlanFormRenderer.renderClearanceChecklist(player, canEdit),
     renderMedicalInjuryPlanForm: (player, canEdit, options) => medicalPlanFormRenderer.renderInjuryPlanForm(player, canEdit, options),
-    renderMedicalLogCard: (player) => medicalRecommendationRenderer.renderLogCard(player),
+    renderMedicalLogCard: medicalRecommendationRenderer.renderLogCard,
     renderMedicalLog: (player) => medicalRecommendationRenderer.renderLog(player),
     renderMedicalNewPlayerCard: () => medicalRosterRenderer.renderNewPlayerCard(),
     renderMedicalPlanListCard: (player) => medicalRecommendationRenderer.renderPlanListCard(player),

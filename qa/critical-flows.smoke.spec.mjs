@@ -8282,12 +8282,12 @@ test("Medical operations board separates signals, cases, history and season view
   await expect(rtpModal).toBeHidden();
   await rtpTrigger.click();
   await expect(rtpModal).toBeVisible();
-  await expect(rtpModal).toContainText("At a glance");
+  await expect(rtpModal.getByRole("region", { name: "At a glance" })).toBeVisible();
   await expect(rtpModal).toContainText("Evidence");
   await expect(rtpModal).toContainText("Next training step");
   await expect(rtpModal).toContainText("Exercise starters");
   await expect(rtpModal).not.toContainText("Gold Standard Template");
-  await expect(rtpModal).toContainText("37 sections");
+  await expect(rtpModal.locator('[data-medical-rtp-guide-group-panel="clinical"]')).toHaveAttribute("aria-description", "8 of 37 sections");
   await expect(rtpModal).toContainText("Reviewed");
   await expect(rtpModal).toContainText("To build a player program");
   await expect(rtpModal).toContainText("Knowledge only");

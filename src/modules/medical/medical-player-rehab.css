@@ -30,7 +30,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1.25rem var(--rehab-space);
+  padding: .75rem var(--rehab-space);
   border-bottom: 1px solid var(--medical-line);
 }
 #medicalTeamWorkspace .player-rehab > header h3 { font-size: 1.25rem; }
@@ -62,7 +62,7 @@
   justify-items: center;
   align-content: center;
   gap: 1rem;
-  padding: 3rem var(--rehab-space);
+  padding: 1.25rem var(--rehab-space);
 }
 #medicalTeamWorkspace .player-rehab-hold {
   padding: .8rem var(--rehab-space);
@@ -77,13 +77,13 @@
 }
 #medicalTeamWorkspace .player-rehab-body > * {
   min-width: 0;
-  padding: 1.25rem var(--rehab-space);
+  padding: .8rem var(--rehab-space);
 }
 #medicalTeamWorkspace .player-rehab-work > h3 {
   display: flex;
   align-items: center;
   gap: .55rem;
-  padding-bottom: .95rem;
+  padding-bottom: .6rem;
   border-bottom: 1px solid var(--medical-line);
 }
 #medicalTeamWorkspace .player-rehab-work h3 span {
@@ -199,7 +199,7 @@ body.is-dark-mode #medicalTeamWorkspace .player-rehab-row { background: transpar
   #medicalTeamWorkspace .player-rehab-body aside { border-left: 0; border-top: 1px solid var(--medical-line); }
   #medicalTeamWorkspace .player-rehab-body aside.is-priority { grid-row: 1; border-top: 0; border-bottom: 1px solid var(--medical-line); }
   #medicalTeamWorkspace .player-rehab-body aside > button { display: flex; }
-  #medicalTeamWorkspace .player-rehab > header { align-items: stretch; flex-direction: column; gap: .75rem; }
+  #medicalTeamWorkspace .player-rehab > header { align-items: stretch; flex-direction: column; gap: .5rem; }
   #medicalTeamWorkspace .player-rehab > header h3 { font-size: 1.1rem; }
-  #medicalTeamWorkspace .player-rehab > header, #medicalTeamWorkspace .player-rehab-body > * { padding-block: 1rem; }
+  #medicalTeamWorkspace .player-rehab > header, #medicalTeamWorkspace .player-rehab-body > * { padding-block: .65rem; }
 }

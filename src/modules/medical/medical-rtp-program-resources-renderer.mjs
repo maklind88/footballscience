@@ -114,12 +114,11 @@ export function createMedicalRtpProgramResourcesRenderer({
   }
 
   function renderPicker(starters) {
-    return `<dialog class="medical-program-squad-starters" aria-labelledby="medical-rehab-pick-heading">
+    return `<dialog class="medical-program-squad-starters" aria-label="Choose a player">
       <header>
-        <h3 id="medical-rehab-pick-heading">Choose a player</h3>
+        <label class="medical-rehab-search"><input type="search" placeholder="Find a player" aria-label="Find a player" aria-description="Name, number or position" autofocus></label>
         <button type="button" data-rehab-close aria-label="Close player list"><span class="medical-close-symbol" aria-hidden="true"></span></button>
       </header>
-      <label class="medical-rehab-search"><input type="search" placeholder="Name, # or position" aria-label="Find a player" autofocus></label>
       <div class="medical-rehab-options">
         ${starters.map(({ player }) => `<button type="button" data-medical-create-program="${text(player.id)}">
           ${renderIdentity(player)}

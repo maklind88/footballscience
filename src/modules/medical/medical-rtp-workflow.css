@@ -99,9 +99,17 @@ body[data-theme-mode="dark"] #medicalTeamWorkspace .medical-exercise-search-fiel
   outline: 2px solid var(--medical-action, #0066cc);
   outline-offset: 3px;
 }
-#medicalTeamWorkspace .medical-exercise-detail-heading { display: block; margin: .6rem 0 1.25rem; padding: 0; border: 0; }
-#medicalTeamWorkspace .medical-exercise-detail-heading h3 { font-size: 1.35rem; margin: 0.35rem 0 0.6rem; }
-#medicalTeamWorkspace .medical-exercise-detail-heading p { max-width: 48rem; }
+#medicalTeamWorkspace .medical-exercise-detail-heading {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  align-items: center;
+  gap: .25rem .5rem;
+  margin: 0 0 .75rem;
+  padding: 0;
+  border: 0;
+}
+#medicalTeamWorkspace .medical-exercise-detail-heading h3 { font-size: 1.125rem; margin: 0; overflow-wrap: anywhere; }
+#medicalTeamWorkspace .medical-exercise-detail-heading p { grid-column: 1 / -1; margin: 0; max-width: 48rem; }
 #medicalTeamWorkspace .medical-exercise-detail-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.5rem; }
 #medicalTeamWorkspace .medical-exercise-detail-layout > * { min-width: 0; }
 #medicalTeamWorkspace .medical-exercise-detail-notes section { border-bottom: 1px solid var(--medical-line); padding: 0 0 1rem; }
@@ -157,8 +165,10 @@ body[data-theme-mode="dark"] #medicalTeamWorkspace .medical-exercise-search-fiel
 #medicalTeamWorkspace .medical-rtp-exercise-catalog .medical-exercise-back {
   display: inline-flex;
   align-items: center;
-  gap: .5rem;
-  padding: .5rem 0;
+  justify-content: center;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
   color: var(--medical-action);
   border: none;
   cursor: pointer;

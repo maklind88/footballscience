@@ -510,7 +510,8 @@ test("Medical runtime bindings open and close RTP Library profile overlays", () 
   expect(modal["aria-hidden"]).toBeUndefined();
   expect(calls).toContain("focus-dialog");
   expect(content.innerHTML).toContain("Hamstring Strain");
-  expect(content.innerHTML).toContain("Medical RTP guide");
+  expect(content.innerHTML).toContain('id="medical-rtp-profile-title">Hamstring Strain');
+  expect(content.innerHTML).not.toContain("medical-rtp-guide-group-heading");
   expect(content.innerHTML).toContain("Reviewed");
   expect(content.innerHTML).toContain("No player data is stored or selected inside the Library.");
   expect(content.innerHTML).toContain("To build a player program");

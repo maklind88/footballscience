@@ -71,10 +71,11 @@
   display: flex;
   align-items: center;
   gap: .2rem;
-  min-height: 3.5rem;
+  min-height: 2.875rem;
 }
 #medicalTeamWorkspace .medical-field-heading h3 {
-  margin-right: auto;
+  margin: 0 auto 0 0;
+  overflow-wrap: anywhere;
   font-size: 1.125rem;
 }
 #medicalTeamWorkspace :is(.medical-field-heading, .medical-field-actions) button.rehab-icon {
@@ -107,7 +108,7 @@ body.is-dark-mode #medicalTeamWorkspace .medical-field-picture .session-pitch-go
 #medicalTeamWorkspace .medical-field-viewer {
   margin: auto;
   padding: 0 .875rem .875rem;
-  width: min(96vw, calc((96dvh - 5rem) * var(--field-ratio) + 1.75rem));
+  width: min(96vw, calc((96dvh - 4rem) * var(--field-ratio) + 1.75rem));
   max-width: 96vw;
   max-height: 96dvh;
   overscroll-behavior: contain;
@@ -224,6 +225,7 @@ body.is-dark-mode #medicalTeamWorkspace .medical-field-picture .session-pitch-go
   gap: 6px;
 }
 #medicalTeamWorkspace .has-field-editor .medical-board-editor-player { flex: 1 1 16rem; }
+#medicalTeamWorkspace .medical-board-editor-header [data-medical-field-status]:empty { display: none; }
 #medicalTeamWorkspace .has-field-editor .medical-board-editor-actions { width: auto; max-width: 100%; gap: 6px; }
 #medicalTeamWorkspace .has-field-editor .medical-board-editor-actions button { flex: 0 0 auto; }
 #medicalTeamWorkspace .has-field-editor .session-tactical-playback select {

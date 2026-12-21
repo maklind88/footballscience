@@ -249,7 +249,7 @@
     gap: .5rem;
   }
   #medicalTeamWorkspace .rehab-resource-controls .medical-rtp-library-search { grid-column: 2 / 4; }
-  #medicalTeamWorkspace .rehab-resource-controls label:not(.medical-rtp-library-search) { grid-column: span 2; }
+  #medicalTeamWorkspace .medical-rtp-library-toolbar > label:not(.medical-rtp-library-search) { grid-column: span 2; }
   #medicalTeamWorkspace .medical-rtp-library-toolbar [data-medical-open-rtp-guide-draft] {
     grid-area: 1 / 4;
     width: 2.75rem;

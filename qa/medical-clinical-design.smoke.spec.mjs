@@ -435,6 +435,8 @@ for (const width of [1418, 320]) {
     await expect(picker.locator('[data-medical-create-program="qa-design-0"]')).toHaveCount(0);
     const search = picker.getByRole("searchbox");
     await expect(search).toBeFocused();
+    await expect(picker.getByRole("heading")).toHaveCount(0);
+    await expectSameRow(search, picker.getByRole("button", { name: "Close player list" }));
     await search.fill("not-a-player");
     await expect(picker.getByText("No players found")).toBeVisible();
     await search.fill("#2");
@@ -977,6 +979,13 @@ test("Medical player close button uses one centered icon and a stable touch targ
   }
 });
 
+async function expectSameRow(left, right) {
+  const a = await left.boundingBox();
+  const b = await right.boundingBox();
+  expect(a.x + a.width).toBeLessThanOrEqual(b.x + 1);
+  expect(Math.min(a.y + a.height, b.y + b.height)).toBeGreaterThan(Math.max(a.y, b.y));
+}
+
 for (const width of [1470, 820, 390, 320]) {
   test(`Medical library and tool dialogs remain usable at ${width}px`, async ({ page }, testInfo) => {
     test.setTimeout(150_000);
@@ -992,6 +1001,7 @@ for (const width of [1470, 820, 390, 320]) {
       await guide.locator(`[data-medical-rtp-guide-group="${group}"]`).click();
       const panel = guide.locator(`[data-medical-rtp-guide-group-panel="${group}"]`);
       await expect(panel).toBeVisible();
+      await expect(panel.locator(".medical-rtp-guide-group-heading, .medical-rtp-profile-summary h3")).toHaveCount(0);
       expect(await guide.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
       await page.screenshot({ path: testInfo.outputPath(`guide-${group}.png`), animations: "disabled" });
     }
@@ -1009,6 +1019,7 @@ for (const width of [1470, 820, 390, 320]) {
     await page.locator("[data-medical-open-rtp-guide-draft]").click();
     const template = page.locator("#medical-rtp-guide-draft-dialog");
     await expectDialogFits(page, template);
+    await expectSameRow(template.locator("header h3"), template.locator("button[data-medical-close-rtp-guide-draft]"));
     await page.screenshot({ path: testInfo.outputPath("guide-template.png"), animations: "disabled" });
     await template.locator("button[data-medical-close-rtp-guide-draft]").click();
 
@@ -1039,7 +1050,7 @@ async function expectPageFits(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 }
 
-for (const width of [1418, 1180, 821, 820, 390, 320]) {
+for (const width of [1418, 1180, 1001, 1000, 821, 820, 390, 320]) {
   test(`Medical exercise bank toolbar and cards stay clear at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
     await openMedical(page);
@@ -1082,6 +1093,7 @@ for (const width of [1418, 1180, 821, 820, 390, 320]) {
     expect((await bank.locator(".medical-rtp-exercise-catalog-card:visible > .medical-exercise-media").boundingBox()).width).toBeLessThan(150);
     await expect(bank.locator("[data-medical-rtp-exercise-count]")).toHaveText("1");
     await bank.getByRole("button", { name: "View Single-leg squat / step-down control", exact: true }).press("Enter");
+    await expectSameRow(bank.getByRole("button", { name: "Back to exercises" }), bank.locator(".medical-exercise-detail-heading h3"));
     await expect(search).toBeHidden();
     await expect(target).toHaveValue("qa-design-case");
     await expect(bank.locator(".medical-exercise-detail-notes [data-medical-exercise-target]")).toBeVisible();
@@ -1493,6 +1505,23 @@ for (const width of [1470, 820, 390, 320]) {
       expect(await dialog.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
       const body = dialog.locator("#medicalModalPanel");
       await body.evaluate(node => { node.scrollTop = 0; });
+      if (tab === "availability") {
+        await expect(body.locator(".medical-card-headline")).toHaveCount(0);
+        await expect(body.locator(".medical-recommendation-label [data-medical-recommendation-preview]")).toBeVisible();
+        await expect(dialog.locator(".medical-modal-current time")).toBeVisible();
+        const internal = body.locator('[name="comment"]');
+        const shared = body.locator('[name="coachNote"]');
+        await expect(body.locator('.medical-coach-sharing [name="shareWithCoach"]')).toBeVisible();
+        const rows = selector => body.locator(selector).evaluateAll(buttons =>
+          new Set(buttons.map(button => button.offsetTop)).size);
+        expect(await rows(".medical-preset-button")).toBe(width > 820 ? 1 : 2);
+        expect(await rows(".medical-actual-button")).toBe(width > 820 ? 1 : 2);
+        if (width >= 820) await expectSameRow(internal, shared);
+        else expect((await shared.boundingBox()).y).toBeGreaterThan((await internal.boundingBox()).y);
+      } else if (tab === "history") {
+        await expect(body.locator(".medical-log-card .medical-card-headline")).toHaveCount(0);
+        await expect(body.getByRole("article", { name: "Medical Log" })).toBeVisible();
+      }
       expect(await body.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
       expect(await dialog.evaluate(node => {
         const rect = node.getBoundingClientRect();

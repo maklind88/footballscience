@@ -63,7 +63,6 @@ export function createMedicalPlayerModalRenderer({
 <div class="medical-modal-player">
 ${renderMedicalPlayerAvatar(player, "medical-modal-avatar")}
 <div>
-<p class="placeholder-tag">Coach Availability</p>
 <h2 id="medicalModalTitle">${escapeHtml(player.name)}</h2>
 <span>${player.number ? `#${escapeHtml(player.number)} / ` : ""}${escapeHtml(player.position || "Position")}</span>
 </div>
@@ -75,22 +74,16 @@ ${renderMedicalPlayerAvatar(player, "medical-modal-avatar")}
 <button type="button" class="medical-modal-close" data-medical-close-modal aria-label="Close recommendation" title="Close recommendation"><span class="medical-close-symbol" aria-hidden="true"></span></button>
 </header>
 <div class="medical-coach-safe-body">
-<article class="medical-modal-main-card">
+<article class="medical-modal-main-card" aria-label="Approved Share">
 <div class="medical-card-headline">
-<h2>Approved Share</h2>
-<span>${escapeHtml(formatMedicalDateLabel(getSelectedDate()))}</span>
-</div>
-<div class="medical-coach-safe-grid">
-<div><span>Availability</span><strong>${record ? `${record.participation}%` : "Not set"}</strong></div>
-<div><span>Status</span><strong>${escapeHtml(status.label)}</strong></div>
-<div><span>RTP</span><strong>${escapeHtml(phase?.label ?? "Not set")}</strong></div>
+<h2>${escapeHtml(formatMedicalDateLabel(getSelectedDate()))}</h2>
+<span>RTP: ${escapeHtml(phase?.label ?? "Not set")}</span>
 </div>
 ${coachComment ? `<p class="medical-coach-note">${escapeHtml(coachComment)}</p>` : `<p class="medical-empty-inline">No coach-approved comment for this player.</p>`}
 </article>
 <article class="medical-modal-main-card">
 <div class="medical-card-headline">
 <h2>Next 7 Days</h2>
-<span>Availability</span>
 </div>
 <div class="medical-coach-window">
 ${getMedicalWindowDates()
@@ -193,10 +186,6 @@ aria-controls="medicalModalPanel"
         : "");
     return `
 <article class="medical-modal-main-card">
-<div class="medical-card-headline">
-<h2>${escapeHtml(activityContext.recommendationLabel)}</h2>
-<span data-medical-recommendation-preview>${formParticipation}% / ${escapeHtml(formStatusLabel)}</span>
-</div>
 ${lockMessage ? `<div class="medical-activity-lock">${escapeHtml(lockMessage)}</div>` : ""}
 <form id="medicalRecommendationForm" class="medical-profile-form medical-recommendation-form" data-medical-recommendation-form>
 <input type="hidden" name="playerId" value="${escapeHtml(player.id)}" />
@@ -215,15 +204,23 @@ ${renderMedicalRtpPhaseOptions(formRtpPhase)}
 </select>
 </label>
 </div>
+<div class="medical-form-block">
+<div class="medical-recommendation-label">
+<strong>${escapeHtml(activityContext.recommendationLabel)}</strong>
+<span data-medical-recommendation-preview>${formParticipation}% / ${escapeHtml(formStatusLabel)}</span>
+</div>
 ${renderMedicalRecommendationPresets(formParticipation, canRecommend)}
+</div>
 <div class="medical-form-block">
 <span>Actual participation</span>
 ${renderMedicalActualPresets(formActual, canRecommend)}
 </div>
+<div class="medical-recommendation-notes">
 <label>
 <span>Internal medical note</span>
-<textarea name="comment" rows="4" ${canRecommend ? "" : "disabled"}>${escapeHtml(record?.comment ?? "")}</textarea>
+<textarea name="comment" rows="2" ${canRecommend ? "" : "disabled"}>${escapeHtml(record?.comment ?? "")}</textarea>
 </label>
+<div class="medical-coach-sharing">
 <label>
 <span>Coach-safe comment</span>
 <textarea name="coachNote" rows="2" ${canRecommend ? "" : "disabled"}>${escapeHtml(record?.coachNote ?? "")}</textarea>
@@ -232,6 +229,8 @@ ${renderMedicalActualPresets(formActual, canRecommend)}
 <input type="checkbox" name="shareWithCoach" ${record?.shareWithCoach ? "checked" : ""} ${canRecommend ? "" : "disabled"} />
 <span>Approved to share with coaching staff</span>
 </label>
+</div>
+</div>
 <div class="medical-form-actions">
 <button type="submit" ${canRecommend ? "" : "disabled"}>Save status</button>
 <button type="button" class="secondary medical-secondary-button" data-medical-close-modal>Close</button>
@@ -249,7 +248,7 @@ ${canShareMedicalParticipation() ? renderMedicalParticipationSharing({
     const activeTabLabel = tabLabel(medicalPlayerModalTabOptions.find(tab => tab.key === activeTab) ?? { label: "Overview" }, options);
     const { player, canEdit } = context;
     if (activeTab === "history" || activeTab === "rehab") {
-      const content = activeTab === "history" ? `<div class="medical-modal-main">${renderMedicalLogCard(player)}</div>`
+      const content = activeTab === "history" ? `<div class="medical-modal-main">${renderMedicalLogCard(player, { standalone: true })}</div>`
         : renderPlayerRehab(getActiveMedicalInjuryPlan(player.id), { escapeHtml, getClinicalReview, getMedicalRtpPhaseOption });
       return `<div id="medicalModalPanel" class="medical-modal-body medical-modal-single" role="tabpanel" aria-label="${escapeHtml(activeTabLabel)}">
         ${content}

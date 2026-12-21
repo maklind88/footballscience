@@ -112,9 +112,7 @@ tabindex="-1"
 <div class="medical-rtp-profile-dialog-content" data-medical-rtp-profile-dialog-content>
 <header>
 <div>
-<span>RTP guide</span>
 <h3 id="medical-rtp-profile-title">RTP injury guide</h3>
-<small>Select a guide from the library.</small>
 </div>
 <button type="button" class="medical-rtp-profile-modal-close" data-medical-close-rtp-profile aria-label="Close RTP guide" title="Close guide"><span class="medical-close-symbol" aria-hidden="true"></span></button>
 </header>
@@ -139,7 +137,6 @@ tabindex="-1"
 >
 <header>
 <div>
-<span>Medical authoring</span>
 <h3 id="medical-rtp-guide-draft-title">Create guide draft</h3>
 <small>Template only. Custom guide saving is not available.</small>
 </div>
@@ -173,13 +170,9 @@ tabindex="-1"
 <span>Medical / Performance notes</span>
 </div>
 </section>
-<section class="medical-rtp-guide-authoring-panel">
-<h4>Authoring template</h4>
 <div class="medical-rtp-guide-actions">
 <button type="button" data-medical-copy-rtp-guide-template>Copy guide template</button>
-<small>No custom guide is saved from the browser in this phase.</small>
 </div>
-</section>
 </div>
 </div>
 </section>

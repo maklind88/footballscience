@@ -608,6 +608,7 @@ ${exercises
 <span>${escapeHtml(profile.system || "System")}</span>
 <span>${escapeHtml(profile.bodyArea || "Body area")}</span>
 <span>${escapeHtml(profile.evidenceLevel || "Evidence level not set")}</span>
+<small>Reviewed ${escapeHtml(profile.researchAuditReviewedAt || "date not set")}</small>
 </div>
 `;
 
@@ -676,9 +677,8 @@ ${Array.isArray(section.items) && section.items.length ? `<ul>${section.items.ma
 
   const renderRtpDecisionGroup = (profile = {}) => `
 <section class="medical-rtp-guide-group-panel" data-medical-rtp-guide-group-panel="decision">
-<section class="medical-rtp-profile-summary" id="${escapeHtml(getRtpProfileAnchorId(profile.id, "summary"))}">
+<section class="medical-rtp-profile-summary" aria-label="At a glance" id="${escapeHtml(getRtpProfileAnchorId(profile.id, "summary"))}">
 <div>
-<h3>At a glance</h3>
 <p>${escapeHtml(profile.summary)}</p>
 </div>
 <details>
@@ -713,14 +713,10 @@ ${renderRtpGuideList("Return-to-match checklist", profile.matchChecklist || [], 
 <section
 class="medical-rtp-guide-group-panel"
 data-medical-rtp-guide-group-panel="${escapeHtml(key)}"
+aria-label="${escapeHtml(label)}"
+aria-description="${indexes.length} of 37 sections"
 hidden
 >
-<header class="medical-rtp-guide-group-heading">
-<div>
-<h3>${escapeHtml(label)}</h3>
-</div>
-<small>${indexes.length} of 37 sections</small>
-</header>
 ${renderRtpGoldStandardSections(profile.goldStandardSections || [], indexes)}
 </section>
 `
@@ -731,10 +727,8 @@ ${renderRtpGoldStandardSections(profile.goldStandardSections || [], indexes)}
     return `
 <header>
 <div>
-<span>Medical RTP guide</span>
 <h3 id="medical-rtp-profile-title">${escapeHtml(profile.name || "RTP injury guide")}</h3>
 ${renderRtpProfileHeaderMeta(profile)}
-<small>Reviewed ${escapeHtml(profile.researchAuditReviewedAt || "date not set")}</small>
 </div>
 <div class="medical-rtp-profile-header-actions">
 <button

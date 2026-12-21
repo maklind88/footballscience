@@ -4,8 +4,9 @@
   --bank-pad: 1.25rem;
 }
 #medicalTeamWorkspace .medical-rtp-exercise-overlay-panel .medical-rtp-exercise-overlay-header {
-  padding: .6rem var(--bank-pad);
+  padding: .4rem var(--bank-pad);
   gap: .7rem;
+  flex-wrap: nowrap;
 }
 #medicalTeamWorkspace .medical-rtp-exercise-overlay-header .medical-rtp-exercise-close-button {
   border-radius: 50%;
@@ -17,16 +18,16 @@
 }
 #medicalTeamWorkspace .exercise-bank-tools {
   background: var(--medical-surface);
-  padding: .9rem 0 1rem;
+  padding: .65rem 0;
   border-bottom: 1px solid var(--medical-line);
-  margin-bottom: 1rem;
+  margin-bottom: .75rem;
 }
 #medicalTeamWorkspace .exercise-bank-filters {
   display: grid;
   grid-template-columns: minmax(max-content, 1.35fr) repeat(2, minmax(0, .5fr));
   align-items: center;
   gap: .75rem;
-  margin: .8rem 0 0;
+  margin: .55rem 0 0;
 }
 #medicalTeamWorkspace .exercise-bank-segments {
   display: flex;
@@ -178,7 +179,7 @@
   aspect-ratio: 1.35;
   flex: none;
 }
-#medicalTeamWorkspace [data-medical-exercise-details] { padding-top: .75rem; }
+#medicalTeamWorkspace [data-medical-exercise-details] { padding-top: .45rem; }
 #medicalTeamWorkspace .medical-exercise-detail-layout .medical-exercise-media img { object-fit: cover; }
 
 /* Legacy dark button styles otherwise paint a separate box behind every caption. */

@@ -227,8 +227,12 @@
 
 /* Below the floating panels' minimum combined width, keep all tools in document order. */
 @media (max-width: 719px) {
+  /* Keep a clip lane visible below the wrapped tools, ruler and session rows. */
+  #analysisRoomWorkspace .is-code-mode:has(.fs-drill-row) { --fs-timeline-min-height: 13.5rem; }
+  #analysisRoomWorkspace .is-code-mode:has(.fs-drill-row + .fs-drill-row) { --fs-timeline-min-height: 15.5rem; }
+
   #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode {
-    grid-template: "deck" max-content "timeline" minmax(10rem, 25dvh) "code" max-content / minmax(0, 1fr);
+    grid-template: "deck" max-content "timeline" minmax(var(--fs-timeline-min-height, 10rem), 25dvh) "code" max-content / minmax(0, 1fr);
     gap: 6px;
     align-content: start;
     padding: 6px;

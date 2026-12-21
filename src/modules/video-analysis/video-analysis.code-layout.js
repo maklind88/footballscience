@@ -85,7 +85,7 @@ function codeModeDefaultLayout(context = {}) {
   const codeWidth = Math.round(clampNumber(viewportWidth * codeRatio, 260, 390));
   const exerciseRows = exerciseLanes(setupFor(runtime?.store.getState() || {}).exercises);
   // Leave two full lanes below the review bar and sticky ruler, including when the bar wraps.
-  const minTimelineHeight = viewportWidth <= 940 ? 172 : 144;
+  const minTimelineHeight = viewportWidth <= 940 ? 172 : 140;
   const timelineHeight = Math.max(minTimelineHeight, Math.round(Math.min(viewportHeight * 0.16, 168))) + Math.min(2, exerciseRows.length) * 32;
   const upperHeight = Math.max(CODE_PIP_MIN_HEIGHT, viewportHeight - timelineHeight - edge);
   const deckX = edge + codeWidth + gutter;

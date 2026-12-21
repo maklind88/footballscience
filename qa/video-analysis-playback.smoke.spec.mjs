@@ -609,6 +609,8 @@ test("Video Analysis renders the FS Player Timeline module with lanes and clip b
         title: "Match #11 @ Angel City - May 31st - Angle 1.mp4",
       },
       video: {
+        // Use a measured short recording. A match without media has a 105-minute planning range.
+        duration_ms: 20000,
         id: "26c70a43-5ee1-43f7-9e56-8e1c1be3a725",
         match_id: "2a4e615e-f3e7-4fc7-bb70-a02db63c9152",
       },

@@ -464,6 +464,7 @@ test("match halves start at 45/15/45 and resize or move without moving tags or s
 
 test("match halves work without media and keep the selected half when first saved", async ({page}) => {
   await open(page,1470,"match",null,"",0);
+  await expect(page.locator(".video-analysis-timeline-tick b").last()).toHaveText("1:45:00");
   const second = page.getByRole("button",{name:"2nd half",exact:true});
   await second.click();
   await expect(page.locator("[data-video-analysis-player-current-time]")).toHaveText("1:00:00");
@@ -551,6 +552,18 @@ const parallelSetup = { revision:1, groups, exercises:[
   { id:"b", name:"Press", pitch:"Pitch 2", startMs:10000, endMs:120000,
     groups:[{ playerId:"p27", bib:"Blue" }] },
 ] };
+
+test("mobile Code mode keeps the selected clip visible below two parallel exercises", async ({ page }) => {
+  await open(page, 390, "training", parallelSetup, "", 120000);
+  await page.locator("[data-staff-picker]").click();
+  await page.locator('[data-staff-scope="all"]').click();
+  const clip = page.locator('[data-video-analysis-seek="other"]');
+  await clip.click();
+  await page.locator("[data-video-analysis-code-mode]").click();
+  await expect(page.locator(".is-code-mode .fs-drill-row")).toHaveCount(2);
+  await expect(clip).toHaveAttribute("aria-pressed", "true");
+  await expect(clip).toBeInViewport({ ratio: 0.9 });
+});
 
 test("successive exercises use one timeline row, seek and tag the right group without a pitch choice", async ({ page }, info) => {
   await open(page, 1418, "training", { ...parallelSetup, exercises:[

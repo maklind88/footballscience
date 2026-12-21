@@ -1,17 +1,24 @@
 import { expect, test } from "@playwright/test";
 import { localVideoIdentifierForFile } from "../src/modules/video-analysis/services/localVideoBridgeService.js";
+import { sharePlayerClip } from "../src/modules/video-analysis/services/playerClipDeliveryService.js";
 import {
   prepareLocalPlayerClipSource,
   renderLocalMediaExport,
 } from "../src/modules/video-analysis/services/localMediaExportService.js";
 
 let bridgeNumber = 0;
+const reuse = "reuse-clip-export-source";
+const reuse1080 = "reuse-clip-export-source-1080p";
 
 function sourceId(index) {
   return `80000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
 }
 
-async function mockBridge({ reuse = true, onRegister = () => {}, onPoll = () => null } = {}) {
+function exportSpec(request) {
+  return JSON.parse(Buffer.from(request.headers.get("x-football-science-export-spec"), "base64url"));
+}
+
+async function mockBridge({ capabilities = [reuse, reuse1080], onRegister = () => {}, onPoll = () => null } = {}) {
   const calls = [];
   const failures = [];
   let registrations = 0;
@@ -27,7 +34,7 @@ async function mockBridge({ reuse = true, onRegister = () => {}, onPoll = () => 
         return Response.json({ sessionToken: "test-session", expiresAt: "2099-01-01T00:00:00Z" });
       }
       if (pathname === "/capabilities") {
-        return Response.json({ capabilities: reuse ? ["render-export", "reuse-clip-export-source"] : ["render-export"] });
+        return Response.json({ capabilities: ["render-export", ...capabilities] });
       }
       if (pathname === "/sources/clip-export") {
         const number = ++registrations;
@@ -52,12 +59,48 @@ async function mockBridge({ reuse = true, onRegister = () => {}, onPoll = () => 
   const manifest = {
     exportId: "player-clip-test",
     range: { startMs: 50_000, endMs: 75_000 },
-    preset: "review-720p",
+    preset: "analysis-1080p",
     source: { localVideoIdentifier },
   };
   const requests = (pathname) => calls.filter((request) => request.pathname === pathname);
   return { calls, failures, options: { win, videoRef, manifest }, file, requests };
 }
+
+test("player and unit shares request 1080p throughout rendering, registration and reservation", async () => {
+  const clip = { id: sourceId(10), matchId: sourceId(11), videoId: sourceId(12) };
+  for (const share of [
+    { recipientId: "player-a" },
+    { recipientId: "player-a", coachMessage: "Watch the run" },
+    { unitRecipientIds: ["player-a", "player-b"] },
+    { unitRecipientIds: ["player-a"], coachMessage: "Watch the run" },
+  ]) {
+    const { options: { win, videoRef }, requests } = await mockBridge({
+      capabilities: [reuse, reuse1080, "exact-player-clip-range"],
+      onPoll: () => ({ status: "succeeded", result: { sizeBytes: 10_000, fileName: "clip.mp4", sha256: "f".repeat(64) } }),
+    });
+    const range = { startMs: 3_000, endMs: 15_000 };
+    await sharePlayerClip({
+      ...share, clip, title: "Match clip", range, sourceId: sourceId(13), videoRef, win, onStage() {},
+      repository: {
+        async saveExportManifest(input) {
+          expect(input.preset).toBe("analysis-1080p");
+          return { exportManifest: { id: sourceId(14) } };
+        },
+        async reservePortableMedia(input) {
+          expect(input.manifest.preset).toBe("analysis-1080p");
+          return { asset: {
+            id: sourceId(15), clipId: clip.id, status: "ready", visibility: "targets",
+            targetCount: input.shareTargets.length, manifest: { delivery: input.delivery, shareMode: input.shareMode },
+          } };
+        },
+      },
+    });
+    const jobs = requests("/jobs/render-export");
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].headers.get("x-football-science-source-id")).toBe(sourceId(1));
+    expect(exportSpec(jobs[0])).toMatchObject({ ...range, preset: "analysis-1080p" });
+  }
+});
 
 test("player clip warmup and rendering share one verified original per session", async () => {
   const allowRegistration = Promise.withResolvers();
@@ -72,7 +115,7 @@ test("player clip warmup and rendering share one verified original per session",
   const warmupWaiting = Promise.withResolvers();
   const renderWaiting = Promise.withResolvers();
   const progress = [];
-  const warming = prepareLocalPlayerClipSource({ ...options, onProgress: warmupWaiting.resolve });
+  const warming = prepareLocalPlayerClipSource({ win: options.win, videoRef: options.videoRef, onProgress: warmupWaiting.resolve });
   const rendering = renderLocalMediaExport({ ...options, onProgress(update) {
     progress.push(update);
     if (update.stage === "preparing-source") renderWaiting.resolve();
@@ -96,8 +139,9 @@ test("player clip warmup and rendering share one verified original per session",
     expect(job.body).toBeUndefined();
     expect(job.headers.get("x-football-science-source-id")).toBe(sourceId(1));
     expect(job.headers.get("x-football-science-session")).toBe("test-session");
-    expect(JSON.parse(Buffer.from(job.headers.get("x-football-science-export-spec"), "base64url"))).toMatchObject({
-      exportId: "player-clip-test", startMs: 50_000, endMs: 75_000, sourceIdentifier: options.videoRef.localVideoIdentifier,
+    expect(exportSpec(job)).toMatchObject({
+      exportId: "player-clip-test", preset: "analysis-1080p", startMs: 50_000, endMs: 75_000,
+      sourceIdentifier: options.videoRef.localVideoIdentifier,
     });
   }
   expect(progress).toEqual([
@@ -144,21 +188,39 @@ test("registrations for different originals wait for the same companion", async 
   ]);
 });
 
-test("older companions and general exports keep the binary render path", async () => {
-  const oldBridge = await mockBridge({ reuse: false });
-  expect(await prepareLocalPlayerClipSource(oldBridge.options)).toBe(false);
-  await renderLocalMediaExport(oldBridge.options);
-  const currentBridge = await mockBridge();
-  await renderLocalMediaExport({
-    ...currentBridge.options,
-    manifest: { ...currentBridge.options.manifest, exportId: "staff-review" },
-  });
-  for (const { file, requests } of [oldBridge, currentBridge]) {
+test("without both reuse capabilities, 1080p verifies the original and sends it only once", async () => {
+  for (const capabilities of [[], [reuse], [reuse, "exact-player-clip-range"], [reuse1080]]) {
+    const { options, file, requests } = await mockBridge({ capabilities });
+    expect(await prepareLocalPlayerClipSource({ win: options.win, videoRef: options.videoRef })).toBe(false);
+    const mismatch = { ...options.manifest, source: { localVideoIdentifier: "wrong-original" } };
+    await expect(renderLocalMediaExport({ ...options, manifest: mismatch })).rejects.toThrow("does not match the clip’s original video");
+    expect(requests("/jobs/render-export")).toHaveLength(0);
+    await renderLocalMediaExport(options);
     expect(requests("/sources/clip-export")).toHaveLength(0);
+    expect(requests("/jobs/render-export")).toHaveLength(1);
     const [request] = requests("/jobs/render-export");
     expect(request.body).toBe(file);
     expect(request.headers.has("x-football-science-source-id")).toBe(false);
+    expect(exportSpec(request).preset).toBe("analysis-1080p");
   }
+});
+
+test("an explicit 720p player export still reuses a prepared source on older companions", async () => {
+  const { options, requests } = await mockBridge({ capabilities: [reuse] });
+  await renderLocalMediaExport({ ...options, manifest: { ...options.manifest, preset: "review-720p" } });
+  const [job] = requests("/jobs/render-export");
+  expect(job.headers.get("x-football-science-source-id")).toBe(sourceId(1));
+  expect(job.body).toBeUndefined();
+  expect(exportSpec(job).preset).toBe("review-720p");
+});
+
+test("general exports keep the binary render path", async () => {
+  const { options, file, requests } = await mockBridge();
+  await renderLocalMediaExport({ ...options, manifest: { ...options.manifest, exportId: "staff-review" } });
+  expect(requests("/sources/clip-export")).toHaveLength(0);
+  const [job] = requests("/jobs/render-export");
+  expect(job.body).toBe(file);
+  expect(job.headers.has("x-football-science-source-id")).toBe(false);
 });
 
 test("source validation failures never queue a render or fall back to a second upload", async () => {

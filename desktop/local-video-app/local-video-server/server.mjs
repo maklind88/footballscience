@@ -369,6 +369,7 @@ export function createLocalVideoServer(options = {}) {
           "cancel",
           "render-export",
           "reuse-clip-export-source",
+          "reuse-clip-export-source-1080p",
           "exact-player-clip-range",
           "render-overlay",
           "publish-export",

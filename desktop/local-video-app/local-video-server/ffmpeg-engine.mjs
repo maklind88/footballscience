@@ -137,7 +137,8 @@ export function createFfmpegEngine(options = {}) {
       const composited = Boolean(specification.overlayPath);
       const playerClip = !composited && String(specification.exportId || "").startsWith("player-clip-");
       // Leave room for audio, MP4 overhead and one VBV buffer under the 32 MiB player limit.
-      const clipRate = Math.min(6000, Math.max(1500, Math.floor(230_000 / (durationMs / 1000 + 1)) - 192));
+      const clipRateCeiling = height === 1080 ? 8000 : 6000;
+      const clipRate = Math.min(clipRateCeiling, Math.max(1500, Math.floor(230_000 / (durationMs / 1000 + 1)) - 192));
       const input = ["-i", inputPath];
       const seek = ["-ss", (startMs / 1000).toFixed(3)];
       // Re-encoding preserves accurate cuts when FFmpeg seeks before decoding the input.

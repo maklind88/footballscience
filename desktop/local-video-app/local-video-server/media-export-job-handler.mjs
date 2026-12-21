@@ -26,6 +26,10 @@ function decodeSpecification(request = {}, maximumDurationMs = 2 * 60 * 60 * 100
   } catch {
     throw Object.assign(new Error("The export specification is invalid."), { statusCode: 400 });
   }
+  // A prepared original may only use an explicit player preset, never the generic export fallback.
+  if (request.headers["x-football-science-source-id"] && !["review-720p", "analysis-1080p"].includes(value?.preset)) {
+    throw Object.assign(new Error("A prepared player clip requires a 720p or 1080p preset."), { statusCode: 400 });
+  }
   const startMs = Math.max(0, Math.round(Number(value.startMs) || 0));
   const endMs = Math.max(startMs + 1, Math.round(Number(value.endMs) || startMs + 5000));
   if (endMs - startMs > maximumDurationMs) {
@@ -80,7 +84,7 @@ function decodeSpecification(request = {}, maximumDurationMs = 2 * 60 * 60 * 100
 
 function validatePreparedClipExport(request, specification) {
   const duration = specification.endMs - specification.startMs;
-  if (!specification.exportId.startsWith("player-clip-") || specification.preset !== "review-720p"
+  if (!specification.exportId.startsWith("player-clip-")
     || specification.overlayAssetId || specification.analysis.compositeMode !== "source-only"
     || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(specification.analysis.clipId)
     || duration < 1_000 || duration > 120_000) {

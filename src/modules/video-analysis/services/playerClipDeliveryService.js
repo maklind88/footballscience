@@ -1,5 +1,5 @@
 import { playerEntries } from "./clipLibraryService.js";
-import { cancelLocalMediaExport, renderLocalMediaExport } from "./localMediaExportService.js";
+import { cancelLocalMediaExport, playerClipExportPreset, renderLocalMediaExport } from "./localMediaExportService.js";
 import { publishLocalMediaExport } from "./localPortableMediaService.js";
 import { getLocalVideoFile } from "./localVideoBridgeService.js";
 import { manifestSha256 } from "./mediaProductionService.js";
@@ -203,7 +203,7 @@ export async function sharePlayerClip({
     exportId,
     title,
     range,
-    preset: "review-720p",
+    preset: playerClipExportPreset,
     source: {
       matchId: clip.matchId, videoId: clip.videoId, sourceId,
       localVideoIdentifier: videoRef.localVideoIdentifier,

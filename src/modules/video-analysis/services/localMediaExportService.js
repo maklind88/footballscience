@@ -14,6 +14,16 @@ import {
 } from "./localPlayerClipSourceService.js";
 import { manifestSha256 } from "./mediaProductionService.js";
 
+export const playerClipExportPreset = "analysis-1080p";
+
+function canReuseClipSource(connection, preset = playerClipExportPreset) {
+  const capabilities = connection?.capabilities;
+  if (!capabilities?.includes(reuseLocalPlayerClipSource)) return false;
+  // Earlier Companions support Full HD only when sent the original file directly.
+  return preset === "review-720p"
+    || (preset === "analysis-1080p" && capabilities.includes("reuse-clip-export-source-1080p"));
+}
+
 const knownPlayerClipConnections = new WeakMap();
 const pendingPlayerClipConnections = new WeakMap();
 const localAppUnavailable = "Could not reach the Football Science local video app. Open it on this computer and try again.";
@@ -104,7 +114,7 @@ export async function prepareLocalPlayerClipSource(options = {}) {
   if (!file) return false;
   try {
     const connection = await playerClipConnection(win, fetcher, options);
-    if (!connection?.capabilities.includes(reuseLocalPlayerClipSource)) return false;
+    if (!canReuseClipSource(connection, options.manifest?.preset)) return false;
     const identifier = await verifyLocalPlayerClipSource(file, options.videoRef);
     await localPlayerClipSource(connection, { ...options, file, identifier, fileName: localExportFileName(file, options.videoRef) });
     return true;
@@ -228,10 +238,9 @@ export async function renderLocalMediaExport(options = {}) {
     signal: options.signal,
   });
   let response;
-  const reuse = clipConnection?.capabilities.includes(reuseLocalPlayerClipSource);
+  const reuse = canReuseClipSource(clipConnection, specification.preset);
   const duration = specification.endMs - specification.startMs;
-  // Older Companions accept exact cuts only through their original-file export route.
-  const identifier = reuse ? await verifyLocalPlayerClipSource(file, options.videoRef, manifest.source?.localVideoIdentifier || "") : "";
+  const identifier = playerClip ? await verifyLocalPlayerClipSource(file, options.videoRef, manifest.source?.localVideoIdentifier || "") : "";
   if (reuse && (clipConnection.capabilities.includes("exact-player-clip-range") || (duration >= 20_000 && duration <= 30_000))) {
     const sourceOptions = { file, fileName, identifier, signal: options.signal, onProgress: options.onProgress };
     const source = await localPlayerClipSource(clipConnection, sourceOptions);

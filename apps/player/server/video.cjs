@@ -10,15 +10,17 @@ const { PLAYER_CLIP_DELIVERY, PLAYER_CLIP_SCOPE, PORTABLE_MEDIA_BUCKET, normaliz
 const { createPortablePlaybackUrl } = require("../../../api/_lib/video-analysis-portable-storage.js");
 const { authorizationHeader, playerRoute, readBoundPlayer, rejectPlayer } = require("./player-access.cjs");
 const { relayAuth } = require("./session-relay.cjs");
+const { libraryDetails, libraryOwner } = require("./video-library.cjs");
 
 const unavailable = "Player videos are temporarily unavailable. Try again.";
 const assetTable = "video_portable_media_assets";
 const targetTable = "video_portable_media_share_targets";
 const clipBankMetadataWaitMs = 2_000;
 
-function videoParams(playerId, id, publicationWindow) {
+function videoParams(playerId, id, publicationWindow, library = false) {
   const query = buildTeamParams(PLAYER_CLIP_SCOPE);
-  const recipientColumns = "asset_id,organization_id,team_id,target_type,target_id,status,access_level";
+  const recipientColumns = "asset_id,organization_id,team_id,target_type,target_id,status,access_level"
+    + (library ? ",player_viewed_at" : "");
   const columns = ["id", "organization_id", "team_id", "clip_id", "match_id", "export_manifest_id", "title", "published_at",
     "status", "visibility", "manifest", `recipient:${targetTable}!inner(${recipientColumns})`];
   if (id || publicationWindow) columns.push("storage_bucket", "storage_path");
@@ -161,7 +163,10 @@ function createVideoHandler({ playback = false, config, bind = readBoundPlayer, 
   return playerRoute(["GET"], async (req, res, target) => {
     const fail = (status, reason) => sendJson(res, status, { ok: false, reason });
     const url = new URL(req.url, "http://localhost");
-    const id = playback ? url.searchParams.get("id") : null;
+    const library = !playback && url.searchParams.get("library") === "1";
+    if (library && !relayAuth(req.headers?.["x-football-science-session-relay"], secret())) return fail(403, unavailable);
+    const id = playback || library ? url.searchParams.get("id") : null;
+    if (library && id !== null && (!isUuid(id) || url.searchParams.getAll("id").length !== 1)) return fail(400, "Choose a valid video.");
     if (playback) {
       if (!relayAuth(req.headers?.["x-football-science-session-relay"], secret())) return fail(403, unavailable);
       if (!isUuid(id) || url.searchParams.getAll("id").length !== 1) return fail(400, "Choose a valid video.");
@@ -172,9 +177,20 @@ function createVideoHandler({ playback = false, config, bind = readBoundPlayer, 
     const notFound = () => fail(404, "This video is unavailable.");
     if (demo) return playback ? notFound() : sendJson(res, 200, { ok: true, videos: [] });
     if (!(await readRoster()).some((player) => player.id === playerId)) return rejectPlayer(res);
-    const read = await queryRows(assetTable, videoParams(playerId, id));
+    const read = await queryRows(assetTable, videoParams(playerId, id, undefined, library));
     if (!read.ok || !Array.isArray(read.payload)) return fail(503, unavailable);
-    const eligible = read.payload.filter((row) => isPlayerClip(row, playerId));
+    const eligible = read.payload.filter((row) => (!id || row.id === id) && isPlayerClip(row, playerId));
+    if (library) {
+      // Only the authenticated Sites relay receives the account / recipient pair.
+      const [metadata, details] = id ? [new Map(), new Map()] : await Promise.all([
+        readClipBankMetadata(eligible, playerId, actor.id, queryRows, rpc),
+        libraryDetails(eligible, playerId, queryRows),
+      ]);
+      const videos = eligible.map(row => ({
+        ...playerVideoMetadata(row, metadata.get(row.clip_id)), ...details.get(row.id),
+      }));
+      return sendJson(res, 200, { ok: true, videoOwner: libraryOwner(actor, playerId), videos });
+    }
     if (!playback) {
       const metadata = await readClipBankMetadata(eligible, playerId, actor.id, queryRows, rpc);
       return sendJson(res, 200, { ok: true, videos: eligible.map((row) => playerVideoMetadata(row, metadata.get(row.clip_id))) });

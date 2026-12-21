@@ -54,8 +54,9 @@ function renderShareForm(recipients, unitRecipients, units, title, range, unavai
       ${renderClipRecipients(unitRecipients, recipients, units, startInUnitMode)}
       <label data-player-clip-title><span>Clip title</span><input name="title" value="${escapeHtml(title)}" maxlength="120" required></label>
       <label data-player-clip-message><span>Message to players (optional)</span>
-        <textarea name="coachMessage" rows="3" maxlength="${maximumCoachMessageLength}" placeholder="What should they look for?"></textarea>
+        <textarea name="coachMessage" rows="3" maxlength="${maximumCoachMessageLength}" aria-describedby="player-clip-cue-tip" placeholder="0:04 Watch the defender’s first step"></textarea>
       </label>
+      <small id="player-clip-cue-tip">Start with a clip time like 0:04 to let players jump to that moment.</small>
       <p data-player-clip-delivery-range ${range ? "" : "hidden"}>${escapeHtml(deliveryRangeText(range))}</p>
       <details class="fs-delivery-preview">
         <summary>Player app preview</summary>
@@ -164,6 +165,7 @@ export function openPlayerClipShare({
     titleField.hidden = canResume || delivered;
     form.elements.title.disabled = canResume || delivered;
     messageField.hidden = (canResume && !reservedHere) || delivered;
+    form.querySelector("#player-clip-cue-tip").hidden = canResume || delivered;
     form.elements.coachMessage.readOnly = canResume && reservedHere;
     messageField.querySelector("span").textContent = selection.length > 1 ? "Message to players (optional)" : "Message to player (optional)";
     if (recipientCount) recipientCount.textContent = `${selection.length} selected`;
@@ -297,7 +299,15 @@ export function openPlayerClipShare({
       showStatus("Enter a clip title.");
       return;
     }
-    const summary = { selection: chosen, title: requestedTitle, message: form.elements.coachMessage.value.trim(), time: deliveryRangeText(range) };
+    const message = form.elements.coachMessage.value.trim();
+    const cue = message.match(/^(\d{1,2}):(\d{2})(?!\s*(?:am|pm)\b)(?=\s|$|[-–—])/i);
+    if (range && previous?.status !== "uploading" && cue
+        && (Number(cue[2]) > 59 || (Number(cue[1]) * 60 + Number(cue[2])) * 1000 >= range.endMs - range.startMs)) {
+      showStatus("Choose a time within the shared clip, starting at 0:00.");
+      form.elements.coachMessage.focus();
+      return;
+    }
+    const summary = { selection: chosen, title: requestedTitle, message, time: deliveryRangeText(range) };
     if (previous?.status !== "uploading" && reviewed !== JSON.stringify(summary)) {
       setReview(summary);
       return;

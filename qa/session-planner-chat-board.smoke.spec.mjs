@@ -14,7 +14,11 @@ test("an authenticated staff member can preview a Sessions board in compact Chat
   });
   await page.addLocatorHandler(page.locator('#platformInstallPromptHost [data-install-app-action="dismiss"]'), button => button.click());
   const server = await installSetPiecesCentralFixture(page, { viewport: { width: 1280, height: 760 } });
-  const date = new Date().toISOString().slice(0, 10);
+  // Sessions opens on the browser's calendar day, which can differ from the UTC date.
+  const date = await page.evaluate(() => {
+    const now = new Date();
+    return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+  });
   const block = {
     id: "qa-block", title: "Pressing and transition", label: "Block 1", minutes: 15,
     diagram: "empty", tacticalPitchMode: "full-wide",

@@ -24,12 +24,14 @@ function prepareMenu(root) {
     menu.style.setProperty("--player-menu-height", `${menu.getBoundingClientRect().height}px`);
     menu.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
     const lifetime = new AbortController(), signal = lifetime.signal;
-    menu.addEventListener("toggle", () => {
-      if (!menu.matches(":popover-open")) lifetime.abort();
-    }, { signal });
+    menu.addEventListener("beforetoggle", () => lifetime.abort(), { signal, once: true });
     const win = root.ownerDocument.defaultView;
+    const { scrollX, scrollY } = win;
     win.addEventListener("resize", () => closeMenu(root), { signal, once: true });
-    win.addEventListener("scroll", () => closeMenu(root), { signal, once: true });
+    win.addEventListener("scroll", () => {
+      // A dialog can queue a scroll event before this menu opens.
+      if (win.scrollX !== scrollX || win.scrollY !== scrollY) closeMenu(root);
+    }, { signal });
   };
 }
 

@@ -120,3 +120,21 @@ test("camera and settings remain reachable in code mode", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Cameras and media" })).toBeHidden();
   await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
 });
+
+test("a queued scroll cannot dismiss newly opened settings, but scrolling the page does", async ({ page }) => {
+  await openPlayer(page);
+  await page.evaluate(() => { document.body.style.minHeight = "200vh"; });
+  const menu = page.getByRole("menu", { name: "Player settings" });
+  const settings = page.getByRole("button", { name: "Settings", exact: true });
+  await settings.click();
+  const firstItem = menu.getByRole("menuitem", { name: "Reconnect local file" });
+  await expect(firstItem).toBeFocused();
+
+  // A previous dialog can leave a scroll notification queued after the viewport has settled.
+  await page.evaluate(() => window.dispatchEvent(new Event("scroll")));
+  await expect(firstItem).toBeFocused();
+  await expect(settings).toHaveAttribute("aria-expanded", "true");
+  await page.evaluate(() => window.scrollBy(0, 32));
+  await expect(menu).toBeHidden();
+  await expect(settings).toHaveAttribute("aria-expanded", "false");
+});

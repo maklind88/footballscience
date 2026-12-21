@@ -1,0 +1,293 @@
+import { createGameSimulatorAutopilotOffballWideEntryTargets } from "./autopilot-offball-wide-entry-targets.mjs";
+import { createGameSimulatorAutopilotOffballBasePositioningTargets } from "./autopilot-offball-base-positioning-targets.mjs";
+import { createGameSimulatorAutopilotOffballStructureTargets } from "./autopilot-offball-structure-targets.mjs";
+import { createGameSimulatorAutopilotOffballSpaceOccupationTargets } from "./autopilot-offball-space-occupation-targets.mjs";
+import { createGameSimulatorAutopilotOffballPositionalPlayTargets } from "./autopilot-offball-positional-play-targets.mjs";
+import { createGameSimulatorAutopilotOffballPossessionRouteTargets } from "./autopilot-offball-possession-route-targets.mjs";
+import { createGameSimulatorAutopilotOffballFormationIdentityTargets } from "./autopilot-offball-formation-identity-targets.mjs";
+import { createGameSimulatorAutopilotOffballHighValueSpaceTargets } from "./autopilot-offball-high-value-space-targets.mjs";
+import { createGameSimulatorAutopilotOffballPrincipleSupportTargets } from "./autopilot-offball-principle-support-targets.mjs";
+import { createGameSimulatorAutopilotOffballTargetHelpers } from "./autopilot-offball-target-helpers.mjs";
+
+export function createOffballStructureTargets({
+  addPointNoise, clamp, clampToPitch, cloneVector, distance, gameRoleProfiles, getAttackDirectionSign,
+  getAttackingDepth, getAttackingGameSpaceProfile, getAutoPilotPossessionPlan,
+  getAutoPilotPossessionRouteStage, getAutoPilotRoleStrength, getCornerDeliveryTarget,
+  getDefensiveAutopilotLineKey, getDepthX, getFormationPositions, getLaneCenterY, getOffensiveRoleKey,
+  getOpponentBlockReadProfile, getOpponentLineDepthsForAttackingTeam, getOpponentPenaltySpot,
+  getPitchLaneIndex, getPitchLaneKey, getPitchSpaceProfile, getPitchThreatProfile, getPlayerById,
+  getPlayerMagnetLabel, getPlayerTendency, getPossessionRhythmContext, getSecondLastOpponentLineX,
+  getSideLaneKeys, getWideOverlapPrincipleFit, getWideOverlapRunTarget, getWideSideSign,
+  isFrontLineRole, isGoalkeeper, isTransitionAttackStyle, isWidePrincipleZone, lerp, pitch,
+  teamRosterOrder, teams, uniquePrincipleLabels, state,
+}) {
+  const autoPilotOffballTargetHelpers = createGameSimulatorAutopilotOffballTargetHelpers({
+    clampToPitch,
+    distance,
+    getAutoPilotRoleStrength,
+    getDepthX,
+    getOffensiveRoleKey,
+    getWideSideSign,
+    pitch,
+    state,
+    teams,
+  });
+  const {
+    getMovableAutopilotPlayerByRoles,
+    getMovableAutopilotPlayerByRolesOnSide,
+    setAutopilotPrincipleTarget,
+    getDepthPoint,
+  } = autoPilotOffballTargetHelpers;
+  const autoPilotOffballWideEntryTargets = createGameSimulatorAutopilotOffballWideEntryTargets({
+    clamp,
+    distance,
+    getAttackDirectionSign,
+    getAttackingDepth,
+    getAutoPilotRoleStrength,
+    getOffensiveRoleKey,
+    getPlayerById,
+    getPlayerMagnetLabel,
+    getPlayerTendency,
+    getWideOverlapPrincipleFit,
+    getWideOverlapRunTarget,
+    getWideSideSign,
+    isWidePrincipleZone,
+    state,
+    teams,
+  });
+  const {
+    getSameSideWideBacks,
+    chooseWideOverlapRunner,
+    getWideEntryPrincipleContext,
+    getOffensiveActionPrinciple,
+  } = autoPilotOffballWideEntryTargets;
+  const autoPilotOffballBasePositioningTargets = createGameSimulatorAutopilotOffballBasePositioningTargets({
+    clamp,
+    clampToPitch,
+    cloneVector,
+    distance,
+    gameRoleProfiles,
+    getAttackDirectionSign,
+    getAttackingDepth,
+    getDepthX,
+    getFormationPositions,
+    getLaneCenterY,
+    getOffensiveRoleKey,
+    getPlayerTendency,
+    getSecondLastOpponentLineX,
+    getSideLaneKeys,
+    getWideSideSign,
+    isFrontLineRole,
+    isGoalkeeper,
+    lerp,
+    pitch,
+    state,
+    teamRosterOrder,
+    teams,
+  });
+  const {
+    getPlayerRoleModel,
+    getOffensiveLaneY,
+    shouldSkipOffensiveAutopilotPlayer,
+    getOffensiveAutopilotTarget,
+    chooseOffensiveAutopilotRunner,
+    enforceOffensiveTargetSpacing,
+    getOffensiveOnsideLineContext,
+    enforceOffensiveOnsideLineAwareness,
+    enforceOffensiveOccupationZones,
+  } = autoPilotOffballBasePositioningTargets;
+  const autoPilotOffballStructureTargets = createGameSimulatorAutopilotOffballStructureTargets({
+    addPointNoise,
+    clamp,
+    clampToPitch,
+    distance,
+    getAttackDirectionSign,
+    getAttackingDepth,
+    getDefensiveAutopilotLineKey,
+    getDepthPoint,
+    getLaneCenterY,
+    getOffensiveRoleKey,
+    getPitchLaneKey,
+    getPitchSpaceProfile,
+    getWideSideSign,
+    isGoalkeeper,
+    isWidePrincipleZone,
+    lerp,
+    pitch,
+    state,
+    teams,
+    uniquePrincipleLabels,
+  });
+  const {
+    getOffensiveStructureBalanceTarget,
+    getStructureBalanceCandidates,
+    enforceOffensiveStructureBalance,
+    getFiveLaneOccupationSlotTarget,
+    getFiveLaneOccupationCandidates,
+    enforceOffensiveFiveLaneOccupation,
+    getAutopilotTargetVariationRadius,
+    applyAutopilotTargetVariation,
+  } = autoPilotOffballStructureTargets;
+  const autoPilotOffballSpaceOccupationTargets = createGameSimulatorAutopilotOffballSpaceOccupationTargets({
+    clamp,
+    clampToPitch,
+    getAttackDirectionSign,
+    getAttackingDepth,
+    getAttackingGameSpaceProfile,
+    getDepthPoint,
+    getMovableAutopilotPlayerByRoles,
+    getMovableAutopilotPlayerByRolesOnSide,
+    getOpponentBlockReadProfile,
+    getOpponentLineDepthsForAttackingTeam,
+    getPitchThreatProfile,
+    getWideSideSign,
+    isTransitionAttackStyle,
+    isWidePrincipleZone,
+    lerp,
+    pitch,
+    setAutopilotPrincipleTarget,
+    uniquePrincipleLabels,
+  });
+  const {
+    getOpponentBlockOccupationTarget,
+    applyOpponentBlockResponsiveTargets,
+    getGameSpaceOffBallTarget,
+    applyGameSpaceOffBallPrincipleTargets,
+  } = autoPilotOffballSpaceOccupationTargets;
+  const autoPilotOffballPositionalPlayTargets = createGameSimulatorAutopilotOffballPositionalPlayTargets({
+    clamp,
+    clampToPitch,
+    getAttackDirectionSign,
+    getAttackingDepth,
+    getDepthPoint,
+    getMovableAutopilotPlayerByRoles,
+    getMovableAutopilotPlayerByRolesOnSide,
+    getPitchSpaceProfile,
+    getWideSideSign,
+    isWidePrincipleZone,
+    lerp,
+    pitch,
+    setAutopilotPrincipleTarget,
+    state,
+  });
+  const {
+    getPositionalPlayOccupationTarget,
+    applyPositionalPlayOccupationTargets,
+  } = autoPilotOffballPositionalPlayTargets;
+  const autoPilotOffballPossessionRouteTargets = createGameSimulatorAutopilotOffballPossessionRouteTargets({
+    clamp,
+    clampToPitch,
+    getAttackDirectionSign,
+    getAttackingDepth,
+    getAutoPilotPossessionPlan,
+    getAutoPilotPossessionRouteStage,
+    getDepthPoint,
+    getLaneCenterY,
+    getMovableAutopilotPlayerByRoles,
+    getMovableAutopilotPlayerByRolesOnSide,
+    getPitchLaneIndex,
+    getPitchLaneKey,
+    getPossessionRhythmContext,
+    getWideSideSign,
+    lerp,
+    pitch,
+    setAutopilotPrincipleTarget,
+    state,
+    uniquePrincipleLabels,
+  });
+  const {
+    getPossessionRouteOccupationTarget,
+    applyPossessionRoutePrincipleTargets,
+  } = autoPilotOffballPossessionRouteTargets;
+  const autoPilotOffballFormationIdentityTargets = createGameSimulatorAutopilotOffballFormationIdentityTargets({
+    clamp,
+    clampToPitch,
+    getAttackDirectionSign,
+    getAttackingDepth,
+    getDepthPoint,
+    getMovableAutopilotPlayerByRoles,
+    getMovableAutopilotPlayerByRolesOnSide,
+    getOffensiveRoleKey,
+    getPlayerById,
+    getWideSideSign,
+    isWidePrincipleZone,
+    lerp,
+    pitch,
+    setAutopilotPrincipleTarget,
+    teams,
+  });
+  const {
+    getFormationIdentityTarget,
+    applyFormationIdentityPrincipleTargets,
+  } = autoPilotOffballFormationIdentityTargets;
+  const autoPilotOffballHighValueSpaceTargets = createGameSimulatorAutopilotOffballHighValueSpaceTargets({
+    clamp,
+    clampToPitch,
+    getAttackDirectionSign,
+    getAttackingDepth,
+    getDepthPoint,
+    getMovableAutopilotPlayerByRoles,
+    getPitchThreatProfile,
+    getPlayerById,
+    getWideSideSign,
+    lerp,
+    pitch,
+    setAutopilotPrincipleTarget,
+  });
+  const {
+    getHighValueAttackTarget,
+    applyHighValueSpacePrincipleTargets,
+  } = autoPilotOffballHighValueSpaceTargets;
+  const autoPilotOffballPrincipleSupportTargets = createGameSimulatorAutopilotOffballPrincipleSupportTargets({
+    clamp,
+    clampToPitch,
+    getAttackDirectionSign,
+    getAttackingDepth,
+    getCornerDeliveryTarget,
+    getDepthPoint,
+    getFormationIdentityTarget,
+    getHighValueAttackTarget,
+    getMovableAutopilotPlayerByRoles,
+    getMovableAutopilotPlayerByRolesOnSide,
+    getOpponentPenaltySpot,
+    getPlayerById,
+    getWideSideSign,
+    isGoalkeeper,
+    isWidePrincipleZone,
+    lerp,
+    pitch,
+    setAutopilotPrincipleTarget,
+    state,
+  });
+  const {
+    getSupportUnderBallTarget,
+    getThirdManRunnerTarget,
+    getBoxOccupationTarget,
+    applyCornerDeliveryPrincipleTargets,
+    getGoalkeeperBuildOutSupportTarget,
+    applyGoalkeeperBuildOutPrincipleTargets,
+    applyBoxOccupationPrincipleTargets,
+    applyBetweenLinesPrincipleTargets,
+  } = autoPilotOffballPrincipleSupportTargets;
+
+  return {
+    getMovableAutopilotPlayerByRoles, getMovableAutopilotPlayerByRolesOnSide,
+    setAutopilotPrincipleTarget, getDepthPoint, getSameSideWideBacks, chooseWideOverlapRunner,
+    getWideEntryPrincipleContext, getOffensiveActionPrinciple, getPlayerRoleModel, getOffensiveLaneY,
+    shouldSkipOffensiveAutopilotPlayer, getOffensiveAutopilotTarget, chooseOffensiveAutopilotRunner,
+    enforceOffensiveTargetSpacing, getOffensiveOnsideLineContext, enforceOffensiveOnsideLineAwareness,
+    enforceOffensiveOccupationZones, getOffensiveStructureBalanceTarget, getStructureBalanceCandidates,
+    enforceOffensiveStructureBalance, getFiveLaneOccupationSlotTarget, getFiveLaneOccupationCandidates,
+    enforceOffensiveFiveLaneOccupation, getAutopilotTargetVariationRadius,
+    applyAutopilotTargetVariation, getOpponentBlockOccupationTarget,
+    applyOpponentBlockResponsiveTargets, getGameSpaceOffBallTarget,
+    applyGameSpaceOffBallPrincipleTargets, getPositionalPlayOccupationTarget,
+    applyPositionalPlayOccupationTargets, getPossessionRouteOccupationTarget,
+    applyPossessionRoutePrincipleTargets, getFormationIdentityTarget,
+    applyFormationIdentityPrincipleTargets, getHighValueAttackTarget,
+    applyHighValueSpacePrincipleTargets, getSupportUnderBallTarget, getThirdManRunnerTarget,
+    getBoxOccupationTarget, applyCornerDeliveryPrincipleTargets, getGoalkeeperBuildOutSupportTarget,
+    applyGoalkeeperBuildOutPrincipleTargets, applyBoxOccupationPrincipleTargets,
+    applyBetweenLinesPrincipleTargets,
+  };
+}

@@ -1,0 +1,178 @@
+import { createGameSimulatorAutopilotDefensiveChanceDenialTargets } from "./autopilot-defensive-chance-denial-targets.mjs";
+import { createGameSimulatorAutopilotDefensiveBoxDeliveryChainTargets } from "./autopilot-defensive-box-delivery-chain-targets.mjs";
+import { createGameSimulatorAutopilotDefensiveLineBreakAdvantageTargets } from "./autopilot-defensive-line-break-advantage-targets.mjs";
+import { createGameSimulatorAutopilotDefensiveEmergencyCoverTargets } from "./autopilot-defensive-emergency-cover-targets.mjs";
+import { createGameSimulatorAutopilotDefensiveSecondBallAnticipationTargets } from "./autopilot-defensive-second-ball-anticipation-targets.mjs";
+
+export function createDefensiveChanceTargets({
+  clamp, clampToPitch, cloneVector, distance, getActionSpaceValue, getAttackDirectionSign,
+  getAttackingDepth, getAutoPilotShotTarget, getDefendingDirectionSign, getDepthX,
+  getDistanceFromOwnGoal, getOffensiveAutopilotProfile, getOpponentGoalCenter, getOpponentPenaltySpot,
+  getOpponentPressureAtPoint, getOtherTeamId, getOwnGoalCenter, getPitchThreatProfile, getPlayerById,
+  getPlayerPressureLoad, getRecentPossessionSteps, getSecondBallAnticipationContext,
+  getShotWindowProfile, getWideSideSign, isGoalkeeper, isWidePrincipleZone, lerp, pitch,
+  uniquePrincipleLabels, state, pickDefensiveAutopilotPlayer, getDefensiveRunnerThreats,
+  getDefensiveRunnerTrackingTarget, getDribblePressureReference, defensiveCentralAccessGateTargets,
+}) {
+  const {
+    getDefensiveCentralAccessGateContext,
+    getDefensiveCentralAccessGateTarget,
+    applyDefensiveCentralAccessGateTargets,
+  } = defensiveCentralAccessGateTargets;
+  const defensiveChanceDenialTargets = createGameSimulatorAutopilotDefensiveChanceDenialTargets({
+    clamp,
+    clampToPitch,
+    cloneVector,
+    distance,
+    getActionSpaceValue,
+    getAttackDirectionSign,
+    getAutoPilotShotTarget,
+    getDefendingDirectionSign,
+    getDistanceFromOwnGoal,
+    getDribblePressureReference,
+    getOpponentGoalCenter,
+    getOpponentPenaltySpot,
+    getOpponentPressureAtPoint,
+    getOtherTeamId,
+    getOwnGoalCenter,
+    getPitchThreatProfile,
+    getPlayerById,
+    getPlayerPressureLoad,
+    getShotWindowProfile,
+    getWideSideSign,
+    isGoalkeeper,
+    lerp,
+    pickDefensiveAutopilotPlayer,
+    pitch,
+    state,
+    uniquePrincipleLabels,
+  });
+  const {
+    getDefensiveChanceDenialContext,
+    getDefensiveChanceDenialTarget,
+    applyDefensiveChanceDenialTargets,
+  } = defensiveChanceDenialTargets;
+  const defensiveBoxDeliveryChainTargets = createGameSimulatorAutopilotDefensiveBoxDeliveryChainTargets({
+    clamp,
+    clampToPitch,
+    cloneVector,
+    distance,
+    getActionSpaceValue,
+    getAttackDirectionSign,
+    getAttackingDepth,
+    getDefendingDirectionSign,
+    getDistanceFromOwnGoal,
+    getDribblePressureReference,
+    getOpponentPenaltySpot,
+    getOtherTeamId,
+    getPitchThreatProfile,
+    getWideSideSign,
+    isGoalkeeper,
+    isWidePrincipleZone,
+    lerp,
+    pickDefensiveAutopilotPlayer,
+    pitch,
+    state,
+    uniquePrincipleLabels,
+  });
+  const {
+    getDefensiveBoxDeliveryChainContext,
+    getDefensiveBoxDeliveryChainTarget,
+    applyDefensiveBoxDeliveryChainTargets,
+  } = defensiveBoxDeliveryChainTargets;
+  const defensiveLineBreakAdvantageTargets = createGameSimulatorAutopilotDefensiveLineBreakAdvantageTargets({
+    clamp,
+    clampToPitch,
+    cloneVector,
+    distance,
+    getActionSpaceValue,
+    getAttackDirectionSign,
+    getDefendingDirectionSign,
+    getDepthX,
+    getDistanceFromOwnGoal,
+    getDribblePressureReference,
+    getOpponentGoalCenter,
+    getOpponentPenaltySpot,
+    getOpponentPressureAtPoint,
+    getOtherTeamId,
+    getOwnGoalCenter,
+    getPitchThreatProfile,
+    getPlayerById,
+    getPlayerPressureLoad,
+    getRecentPossessionSteps,
+    getWideSideSign,
+    isGoalkeeper,
+    isWidePrincipleZone,
+    lerp,
+    pickDefensiveAutopilotPlayer,
+    pitch,
+    state,
+    uniquePrincipleLabels,
+  });
+  const {
+    getDefensiveLineBreakAdvantageContext,
+    getDefensiveLineBreakAdvantageTarget,
+    applyDefensiveLineBreakAdvantageCollapseTargets,
+  } = defensiveLineBreakAdvantageTargets;
+  const defensiveEmergencyCoverTargets = createGameSimulatorAutopilotDefensiveEmergencyCoverTargets({
+    clamp,
+    clampToPitch,
+    cloneVector,
+    distance,
+    getActionSpaceValue,
+    getAttackDirectionSign,
+    getAttackingDepth,
+    getDefendingDirectionSign,
+    getDefensiveRunnerThreats,
+    getDefensiveRunnerTrackingTarget,
+    getDepthX,
+    getDistanceFromOwnGoal,
+    getDribblePressureReference,
+    getOffensiveAutopilotProfile,
+    getOtherTeamId,
+    getOwnGoalCenter,
+    getWideSideSign,
+    isGoalkeeper,
+    isWidePrincipleZone,
+    lerp,
+    pickDefensiveAutopilotPlayer,
+    pitch,
+    state,
+    uniquePrincipleLabels,
+  });
+  const {
+    getDefensiveEmergencyCoverContext,
+    getDefensiveEmergencyCoverTarget,
+    applyDefensiveEmergencyCoverTargets,
+  } = defensiveEmergencyCoverTargets;
+  const defensiveSecondBallAnticipationTargets = createGameSimulatorAutopilotDefensiveSecondBallAnticipationTargets({
+    clamp,
+    clampToPitch,
+    getDefendingDirectionSign,
+    getOffensiveAutopilotProfile,
+    getOtherTeamId,
+    getOwnGoalCenter,
+    getSecondBallAnticipationContext,
+    lerp,
+    pickDefensiveAutopilotPlayer,
+    pitch,
+    state,
+    uniquePrincipleLabels,
+  });
+  const {
+    getDefensiveSecondBallAnticipationTarget,
+    applyDefensiveSecondBallAnticipationTargets,
+  } = defensiveSecondBallAnticipationTargets;
+
+  return {
+    getDefensiveCentralAccessGateContext, getDefensiveCentralAccessGateTarget,
+    applyDefensiveCentralAccessGateTargets, getDefensiveChanceDenialContext,
+    getDefensiveChanceDenialTarget, applyDefensiveChanceDenialTargets,
+    getDefensiveBoxDeliveryChainContext, getDefensiveBoxDeliveryChainTarget,
+    applyDefensiveBoxDeliveryChainTargets, getDefensiveLineBreakAdvantageContext,
+    getDefensiveLineBreakAdvantageTarget, applyDefensiveLineBreakAdvantageCollapseTargets,
+    getDefensiveEmergencyCoverContext, getDefensiveEmergencyCoverTarget,
+    applyDefensiveEmergencyCoverTargets, getDefensiveSecondBallAnticipationTarget,
+    applyDefensiveSecondBallAnticipationTargets,
+  };
+}

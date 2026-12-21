@@ -1,3 +1,4 @@
+import { readSessionPlannerSource } from "./helpers/session-planner-source.mjs";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -147,7 +148,7 @@ test("Session Planner workspace controller owns workspace UI flow without owning
   const workspaceComposer = readProjectFile("src/core/workspace-runtime-composer.mjs");
   const composer = readProjectFile("src/modules/session-planner/session-planner-runtime-service-composer.mjs");
   const runtimeService = readProjectFile("src/modules/session-planner/session-planner-runtime-service.mjs");
-  const controller = readProjectFile("src/modules/session-planner/session-planner-workspace-controller.mjs");
+  const controller = readSessionPlannerSource("workspace-controller");
   const delegates = readProjectFile("src/modules/session-planner/session-planner-runtime-delegates.mjs");
 
   expect(typeof createSessionPlannerWorkspaceController).toBe("function");

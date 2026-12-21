@@ -128,7 +128,10 @@ test("game simulator autopilot offball principle support targets use injected co
 });
 
 test("game simulator autopilot offball targets delegate principle support to a focused module", () => {
-  const offballTargets = readProjectFile("src/modules/game-simulator/autopilot-offball-targets.mjs");
+  const offballTargets = [
+    readProjectFile("src/modules/game-simulator/autopilot-offball-targets.mjs"),
+    readProjectFile("src/modules/game-simulator/offball-structure-targets.mjs"),
+  ].join("\n");
   const principleSupport = readProjectFile("src/modules/game-simulator/autopilot-offball-principle-support-targets.mjs");
 
   expect(offballTargets).toContain('from "./autopilot-offball-principle-support-targets.mjs"');

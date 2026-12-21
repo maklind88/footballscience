@@ -1,3 +1,4 @@
+import { readSessionPlannerSource } from "./helpers/session-planner-source.mjs";
 import { expect, test } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
@@ -13,7 +14,7 @@ function readProjectFile(relativePath) {
 test("Session Planner Player Board includes active temporary Squad profiles", () => {
   const appSource = readProjectFile("app-runtime.js");
   const runtimeRenderersSource = readProjectFile("src/modules/session-planner/session-planner-runtime-renderers.mjs");
-  const workspaceControllerSource = readProjectFile("src/modules/session-planner/session-planner-workspace-controller.mjs");
+  const workspaceControllerSource = readSessionPlannerSource("workspace-controller");
   const runtimeSource = `${appSource}\n${runtimeRenderersSource}\n${workspaceControllerSource}`;
   const availabilitySource = readProjectFile("src/modules/session-planner/session-planner-medical-availability-selectors.mjs");
 
@@ -31,7 +32,7 @@ test("Session Planner Player Board hides Squad-unavailable roster players", () =
   const appSource = readProjectFile("app-runtime.js");
   const medicalRuntimeHelpersSource = readProjectFile("src/modules/medical/medical-runtime-helpers.mjs");
   const runtimeRenderersSource = readProjectFile("src/modules/session-planner/session-planner-runtime-renderers.mjs");
-  const workspaceControllerSource = readProjectFile("src/modules/session-planner/session-planner-workspace-controller.mjs");
+  const workspaceControllerSource = readSessionPlannerSource("workspace-controller");
   const runtimeSource = `${appSource}\n${runtimeRenderersSource}\n${workspaceControllerSource}`;
   const availabilitySource = readProjectFile("src/modules/session-planner/session-planner-medical-availability-selectors.mjs");
 
@@ -70,9 +71,9 @@ test("Session Planner Player Board ranks by role, squad status, and career phase
 test("Session Planner Player Board can copy team setup from another block", () => {
   const appSource = readProjectFile("app-runtime.js");
   const accessorsSource = readProjectFile("src/modules/session-planner/session-planner-runtime-accessors.mjs");
-  const workspaceControllerSource = readProjectFile("src/modules/session-planner/session-planner-workspace-controller.mjs");
+  const workspaceControllerSource = readSessionPlannerSource("workspace-controller");
   const runtimeSource = `${appSource}\n${accessorsSource}\n${workspaceControllerSource}`;
-  const playerBoardRendererSource = readProjectFile("src/modules/session-planner/session-planner-player-board-renderer.mjs");
+  const playerBoardRendererSource = readSessionPlannerSource("player-board-renderer");
   const styleSource = readProjectFile("styles.css");
 
   expect(playerBoardRendererSource).toContain("function renderSessionPlannerPlayerBoardCopyTools");
@@ -93,10 +94,10 @@ test("Session Planner Player Board can add manual people directly on a block", (
   const accessorsSource = readProjectFile("src/modules/session-planner/session-planner-runtime-accessors.mjs");
   const runtimeBindingsSource = readProjectFile("src/modules/session-planner/session-planner-runtime-bindings.mjs");
   const formControllerSource = readProjectFile("src/modules/session-planner/session-planner-workspace-form-controller.mjs");
-  const workspaceControllerSource = readProjectFile("src/modules/session-planner/session-planner-workspace-controller.mjs");
+  const workspaceControllerSource = readSessionPlannerSource("workspace-controller");
   const runtimeSource = `${appSource}\n${accessorsSource}\n${runtimeBindingsSource}\n${formControllerSource}\n${workspaceControllerSource}`;
   const playerBoardHelperSource = readProjectFile("src/modules/session-planner/session-planner-player-board-helpers.mjs");
-  const playerBoardRendererSource = readProjectFile("src/modules/session-planner/session-planner-player-board-renderer.mjs");
+  const playerBoardRendererSource = readSessionPlannerSource("player-board-renderer");
 
   expect(runtimeSource).toContain("\"playerBoardCustomPeople\"");
   expect(playerBoardHelperSource).toContain("function normalizePlayerBoardCustomPeople");
@@ -114,10 +115,10 @@ test("Session Planner Player Board can add manual people directly on a block", (
 test("Session Planner Player Board spaces compact print and preview tokens for readability", () => {
   const appSource = readProjectFile("app-runtime.js");
   const accessorsSource = readProjectFile("src/modules/session-planner/session-planner-runtime-accessors.mjs");
-  const workspaceControllerSource = readProjectFile("src/modules/session-planner/session-planner-workspace-controller.mjs");
+  const workspaceControllerSource = readSessionPlannerSource("workspace-controller");
   const runtimeSource = `${appSource}\n${accessorsSource}\n${workspaceControllerSource}`;
-  const playerBoardRendererSource = readProjectFile("src/modules/session-planner/session-planner-player-board-renderer.mjs");
-  const printRendererSource = readProjectFile("src/modules/session-planner/session-planner-print-renderer.mjs");
+  const playerBoardRendererSource = readSessionPlannerSource("player-board-renderer");
+  const printRendererSource = readSessionPlannerSource("print-renderer");
 
   expect(runtimeSource).toContain("function getSessionPlannerPlayerBoardReadableSpacing");
   expect(runtimeSource).toContain("function getSessionPlannerReadablePlayerBoardPositions");
@@ -132,10 +133,10 @@ test("Session Planner Player Board can tidy selected player tokens without chang
   const accessorsSource = readProjectFile("src/modules/session-planner/session-planner-runtime-accessors.mjs");
   const runtimeBindingsSource = readProjectFile("src/modules/session-planner/session-planner-runtime-bindings.mjs");
   const delegatesSource = readProjectFile("src/modules/session-planner/session-planner-runtime-delegates.mjs");
-  const workspaceControllerSource = readProjectFile("src/modules/session-planner/session-planner-workspace-controller.mjs");
+  const workspaceControllerSource = readSessionPlannerSource("workspace-controller");
   const tidyHelpersSource = readProjectFile("src/modules/session-planner/session-planner-player-board-tidy-helpers.mjs");
   const clickControllerSource = readProjectFile("src/modules/session-planner/session-planner-workspace-click-controller.mjs");
-  const playerBoardRendererSource = readProjectFile("src/modules/session-planner/session-planner-player-board-renderer.mjs");
+  const playerBoardRendererSource = readSessionPlannerSource("player-board-renderer");
   const overrideSource = readProjectFile("session-planner-overrides.css");
   const playerBoardStylePath = "src/modules/session-planner/session-planner-player-board.css";
   const playerBoardStyleSource = readProjectFile(playerBoardStylePath);

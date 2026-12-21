@@ -1,0 +1,142 @@
+import { createSessionPlannerLeaderboardAwardAction } from "./session-planner-leaderboard-award.mjs";
+export function createSessionPlannerWorkspaceView({
+  canEditWarmUp, deps, getGoalkeeperPlanningData,
+  getSessionPlannerDateLabel, getSessionPlannerHistoryPanelContext, getSessionPlannerSelectedBlock,
+  getSessionPlannerSelectedSession, goalkeeperPlan, loadSessionPlannerHistory, local,
+  readonlyPlaybackController, resizeSessionPlannerTextareas, syncSessionPlannerDateStripState,
+  tacticalPlaybackController, tacticalRosterController,
+}) {
+  const {
+    canEditLeaderboard = () => false, canEditSessionPlanner, ensurePeriodizationState,
+    getDashboardSessionTotalMinutes, getNow = () => new Date(), getPeriodizationDay,
+    getPeriodizationMatchDayLabel, getScheduledSessionTitleForDate, isCurrentPlatformUserAdmin,
+    readSessionPlannerState, mountSessionPlayerAppFocus, renderSessionPlannerToast,
+    sessionPlannerWorkspaceRenderer, ui, win,
+  } = deps;
+
+  function renderSessionPlannerWorkspace(options = {}) {
+    if (!ui.sessionPlannerWorkspace) {
+      return;
+    }
+    if (!local.sessionPlannerState) {
+      local.sessionPlannerState = readSessionPlannerState();
+    }
+    const retainedTacticalOverlay = local.sessionPlannerTacticalboardOpen ? tacticalPlaybackController.retainOverlay() : null;
+    if (!retainedTacticalOverlay) tacticalPlaybackController.stop();
+    const retainedTacticalFocus = retainedTacticalOverlay?.contains(document.activeElement) ? document.activeElement : null;
+    const previousDateControls = ui.sessionPlannerWorkspace.querySelector(".session-date-controls");
+    const previousRenderedSelectedDate =
+  previousDateControls?.dataset.sessionSelectedDate ??
+  previousDateControls?.querySelector(".session-date-pill.is-active")?.dataset.sessionDate ?? "";
+    const canReuseDateControls =
+  !options.resetDateStrip && Boolean(previousDateControls) && previousRenderedSelectedDate === local.sessionPlannerState?.selectedDate;
+    ensurePeriodizationState();
+    const session = getSessionPlannerSelectedSession();
+    const block = getSessionPlannerSelectedBlock();
+    const isAdmin = canEditSessionPlanner();
+    const retainedPreview = readonlyPlaybackController.retain(
+      local.sessionPlannerVisualPreviewOpen ? block : null,
+  `${local.sessionPlannerState.selectedDate}:${block?.id}`,
+    );
+    const retainedPreviewFocus = retainedPreview?.contains(document.activeElement) ? document.activeElement : null;
+    const selectedDateLabel = getSessionPlannerDateLabel(local.sessionPlannerState.selectedDate, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    });
+    const sessionMatchDayLabel = getPeriodizationMatchDayLabel(getPeriodizationDay(local.sessionPlannerState.selectedDate).matchDay);
+    const sessionTitle =
+  session.title && session.title.toLowerCase() !== "no session planned"
+    ? session.title
+    : getScheduledSessionTitleForDate(local.sessionPlannerState.selectedDate) || "Session";
+    const sessionTotalMinutes = getDashboardSessionTotalMinutes(session);
+    let canAwardLeaderboardPoints = false;
+    try {
+      canAwardLeaderboardPoints = Boolean(canEditLeaderboard());
+    } catch {
+      // Missing or stale runtime context must leave the cross-module shortcut fail-closed.
+    }
+    const leaderboardAwardAction = createSessionPlannerLeaderboardAwardAction({
+      canEdit: canAwardLeaderboardPoints,
+      getNow,
+      selectedDate: local.sessionPlannerState.selectedDate,
+      session,
+      sessionTitle: block?.title || block?.label || "Exercise",
+    });
+    if (
+      isCurrentPlatformUserAdmin() &&
+  local.sessionPlannerHistoryOpen &&
+  local.sessionPlannerHistoryLoadedDate !== local.sessionPlannerState.selectedDate &&
+  !local.sessionPlannerHistoryLoading
+    ) {
+      loadSessionPlannerHistory(local.sessionPlannerState.selectedDate).catch(() => {});
+    }
+    const previousGKFocus = ui.sessionPlannerWorkspace.querySelector("[data-gk-focus-date]");
+    // The save acknowledgement can redraw the stepper again after the initial click.
+    const focusedGKRequest = previousRenderedSelectedDate === session.date
+      ? ui.sessionPlannerWorkspace.querySelector("[data-session-team-gk-count]:focus")?.dataset : null;
+    const focusSlot = ui.sessionPlannerWorkspace.querySelector("[data-session-player-app-focus]");
+    const focusedControl = focusSlot?.contains(document.activeElement) ? document.activeElement : null;
+    const previousPlayerBoardDialog = ui.sessionPlannerWorkspace.querySelector(".session-player-board-modal");
+    const focusPlayerBoard = local.sessionPlannerPlayerBoardOpen &&
+    (!previousPlayerBoardDialog || previousPlayerBoardDialog.contains(document.activeElement));
+    ui.sessionPlannerWorkspace.innerHTML = sessionPlannerWorkspaceRenderer.renderWorkspace({
+      addMenuOpen: local.sessionPlannerAddMenuOpen,
+      block,
+      historyContext: getSessionPlannerHistoryPanelContext(),
+      isAdmin,
+      canManageWarmUp: canEditWarmUp(),
+      ...getGoalkeeperPlanningData(session, goalkeeperPlan.getMode() === "gk"),
+      leaderboardAwardAction,
+      selectedDate: local.sessionPlannerState.selectedDate,
+      selectedDateLabel,
+      session,
+      trainingMode: goalkeeperPlan.getMode(),
+      selectedGoalkeeperBlockId: goalkeeperPlan.selectedBlockId(session),
+      sessionMatchDayLabel,
+      sessionTitle,
+      sessionTotalMinutes,
+    });
+    if (previousGKFocus?.open && previousGKFocus.dataset.gkFocusDate === local.sessionPlannerState.selectedDate) {
+      const nextGKFocus = ui.sessionPlannerWorkspace.querySelector("[data-gk-focus-date]");
+      if (nextGKFocus) nextGKFocus.open = true;
+    }
+    if (focusedGKRequest && !ui.sessionPlannerWorkspace.querySelector('[role="dialog"]')) {
+      const nextControl = [...ui.sessionPlannerWorkspace.querySelectorAll("[data-session-team-gk-count]")].find(
+        ({ dataset }) => dataset.sessionTeamGkCount === focusedGKRequest.sessionTeamGkCount &&
+        dataset.sessionTeamGkDelta === focusedGKRequest.sessionTeamGkDelta
+      );
+      nextControl?.focus({ preventScroll: true });
+    }
+    mountSessionPlayerAppFocus?.(
+      ui.sessionPlannerWorkspace.querySelector("[data-session-player-app-focus]"),
+      local.sessionPlannerState.selectedDate,
+    );
+    if (focusedControl?.isConnected) focusedControl.focus({ preventScroll: true });
+    if (focusPlayerBoard) {
+      ui.sessionPlannerWorkspace.querySelector(".session-player-board-modal")?.focus({ preventScroll: true });
+    } else if (!local.sessionPlannerPlayerBoardOpen && previousPlayerBoardDialog) {
+      ui.sessionPlannerWorkspace.querySelector("[data-session-open-player-board]")?.focus({ preventScroll: true });
+    }
+    if (retainedTacticalOverlay) {
+      ui.sessionPlannerWorkspace.querySelector("[data-session-tacticalboard-overlay]")?.replaceWith(retainedTacticalOverlay);
+      retainedTacticalFocus?.focus({ preventScroll: true });
+    }
+    tacticalPlaybackController.mount();
+    tacticalRosterController.mount();
+    if (retainedPreview) {
+      ui.sessionPlannerWorkspace.querySelector("[data-session-readonly-playback]")?.replaceWith(retainedPreview);
+      retainedPreviewFocus?.focus({ preventScroll: true });
+    }
+    readonlyPlaybackController.mount();
+    if (canReuseDateControls) {
+      const nextDateControls = ui.sessionPlannerWorkspace.querySelector(".session-date-controls");
+      nextDateControls?.replaceWith(previousDateControls);
+      syncSessionPlannerDateStripState(previousDateControls);
+    }
+    win.requestAnimationFrame(resizeSessionPlannerTextareas);
+    renderSessionPlannerToast();
+  }
+
+  return { renderSessionPlannerWorkspace };
+}

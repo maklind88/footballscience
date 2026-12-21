@@ -88,7 +88,10 @@ test("game simulator autopilot role responsibility decisions reward connector li
 });
 
 test("game simulator autopilot decision engine delegates role responsibility to a focused module", () => {
-  const decisionEngine = readProjectFile("src/modules/game-simulator/autopilot-decision-engine.mjs");
+  const decisionEngine = [
+    readProjectFile("src/modules/game-simulator/autopilot-decision-engine.mjs"),
+    readProjectFile("src/modules/game-simulator/autopilot-possession-decisions.mjs"),
+  ].join("\n");
   const roleResponsibility = readProjectFile("src/modules/game-simulator/autopilot-role-responsibility-decisions.mjs");
 
   expect(decisionEngine).toContain('from "./autopilot-role-responsibility-decisions.mjs"');

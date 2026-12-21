@@ -1,63 +1,27 @@
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { formatScheduleDateValue, parseScheduleDateValue } from "../schedule/events.mjs";
 import { getSessionPlannerWeekDates } from "./session-planner-date-navigation.mjs";
-import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
-import { formatSessionPlannerMatchDayLabel } from "./session-planner-matchday-label.mjs";
-import { renderSetPieceToolIcon } from "../set-pieces-room/tool-icons.mjs";
-import { renderSessionPlannerAddMenu } from "./session-planner-add-menu-renderer.mjs";
 import { getReadonlyTacticalView } from "./session-planner-readonly-playback-renderer.mjs";
-import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
+import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
+import { renderSetPieceToolIcon } from "../set-pieces-room/tool-icons.mjs";
 import { newWarmUpTitle } from "./session-planner-warm-up-write.mjs";
-import { renderGoalkeeperAvailability } from "./session-goalkeeper-availability.mjs";
+import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
+import {
+  getGoalkeeperPlanView,
+  formatGoalkeeperHandoverTime,
+  renderSessionPlannerModeSwitch,
+  renderGoalkeeperExerciseList,
+  renderGoalkeeperExerciseEditor,
+  renderGoalkeeperTimingPanel,
+} from "./session-goalkeeper-plan-renderer.mjs";
 import { getTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
 import { renderTeamGoalkeeperRequest } from "./session-goalkeeper-request-renderer.mjs";
-import {
-  formatGoalkeeperHandoverTime,
-  getGoalkeeperPlanView,
-  renderGoalkeeperExerciseEditor,
-  renderGoalkeeperExerciseList,
-  renderGoalkeeperTimingPanel,
-  renderSessionPlannerModeSwitch,
-} from "./session-goalkeeper-plan-renderer.mjs";
+import { formatSessionPlannerMatchDayLabel } from "./session-planner-matchday-label.mjs";
+import { renderSessionPlannerAddMenu } from "./session-planner-add-menu-renderer.mjs";
+import { renderGoalkeeperAvailability } from "./session-goalkeeper-availability.mjs";
+import { renderSessionPlannerBuilderFields } from "./session-planner-builder-fields.mjs";
 
-const BUILDER_TEXT_ROWS = 3;
-const BUILDER_MATERIAL_ROWS = 2;
-
-export function renderSessionPlannerBuilderFields(renderField, block, periodizationOptionLibrary = {}, { editable, isWarmUp = false } = {}) {
-  const field = (key, label, options) => renderField(block, key, label, { ...options, editable });
-  return `
-${isWarmUp ? "" : `
-  ${field("phase", "Phase", { long: false, listOptions: periodizationOptionLibrary.matchPhases })}
-  ${field("subPhase", "Sub Phase", { long: false, listOptions: periodizationOptionLibrary.subPhases })}
-`}
-${field("objective", "Objective", { rows: BUILDER_TEXT_ROWS })}
-${field("why", "Why", { rows: BUILDER_TEXT_ROWS })}
-${field("organization", "Organization", { rows: BUILDER_TEXT_ROWS })}
-${field("material", "Measure & Material", { rows: BUILDER_MATERIAL_ROWS })}
-${isWarmUp ? "" : field("principles", "Principles & Coaching Points", { rows: 5 })}
-  `;
-}
-
-export function refreshSessionPlannerWarmUpOverview(workspace, session, block) {
-  const row = workspace.querySelector(".session-block-row.is-warm-up.is-active");
-  if (!row || !block) return;
-  const button = row.querySelector(".session-block-button");
-  const title = block.title || block.label;
-  const label = button.querySelector("span");
-  if (title === block.label) {
-    label?.remove();
-  } else if (!label) {
-    const marker = workspace.ownerDocument.createElement("span");
-    marker.textContent = block.label;
-    button.prepend(marker);
-  }
-  button.title = title;
-  button.querySelector("strong").textContent = title;
-  button.querySelector("small").textContent = block.minutes ? `${block.minutes} min` : "Ready to build";
-  row.querySelector("[data-session-delete-block]")?.setAttribute("aria-label", `Delete ${title}`);
-  const total = session.blocks.reduce((minutes, exercise) => minutes + (Number(exercise.minutes) || 0), 0);
-  workspace.querySelector(".session-total-time-chip b").textContent = `${total} min`;
-}
+export { renderSessionPlannerBuilderFields, refreshSessionPlannerWarmUpOverview } from "./session-planner-builder-fields.mjs";
 
 export function createSessionPlannerWorkspaceRenderer({
   escapeHtml = defaultEscapeHtml,

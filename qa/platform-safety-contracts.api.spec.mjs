@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import fs from "node:fs";
+import { readSessionPlannerSource } from "./helpers/session-planner-source.mjs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -165,7 +166,7 @@ test("protected product data remains covered by client safety, central state, an
   const exerciseLibraryStateSource = readProjectFile("src/modules/exercise-library/exercise-library-state.mjs");
   const sessionPlannerAutosaveSource = readProjectFile("src/modules/session-planner/session-planner-autosave.mjs");
   const sessionPlannerRendererSource = readProjectFile("src/modules/session-planner/session-planner-renderer.mjs");
-  const sessionPlannerVisualRendererSource = readProjectFile("src/modules/session-planner/session-planner-visual-renderer.mjs");
+  const sessionPlannerVisualRendererSource = readSessionPlannerSource("visual-renderer");
   const sessionPlannerPlayerBoardRendererSource = readProjectFile("src/modules/session-planner/session-planner-player-board-renderer.mjs");
   const sessionPlannerPrintRendererSource = readProjectFile("src/modules/session-planner/session-planner-print-renderer.mjs");
   const clientSafetySource = `${appSource}\n${appRuntimeConstantsSource}\n${homeRuntimeControllerSource}\n${presentationModeControllerSource}\n${exerciseLibraryActionsSource}\n${exerciseLibraryRendererSource}\n${exerciseLibraryStateSource}\n${sessionPlannerAutosaveSource}\n${sessionPlannerRendererSource}\n${sessionPlannerVisualRendererSource}\n${sessionPlannerPlayerBoardRendererSource}\n${sessionPlannerPrintRendererSource}`;
@@ -630,18 +631,31 @@ test("core module contracts are covered by dedicated QA", () => {
   expect(gameSimulatorKeyboardStateSpec).toContain("game simulator keyboard state");
 });
 
+function readSimulatorSource(entry, parts) {
+  const read = name => readProjectFile(`src/modules/game-simulator/${name}.mjs`);
+  const source = read(entry);
+  for (const part of parts) expect(source).toContain(`from "./${part}.mjs"`);
+  return [source, ...parts.map(read)].join("\n");
+}
+
 test("game simulator animation loop does not run globally outside the simulator workspace", () => {
   const packageJson = readJson("package.json");
   const appSource = readProjectFile("app-runtime.js");
   const actionSpaceMetricsSource = readProjectFile("src/modules/game-simulator/action-space-metrics.mjs");
-  const appRuntimeControllerSource = readProjectFile("src/modules/game-simulator/app-runtime-controller.mjs");
+  const appRuntimeControllerSource = readSimulatorSource("app-runtime-controller", [
+    "app-runtime-animation",
+  ]);
   const ballResolutionEngineSource = readProjectFile("src/modules/game-simulator/ball-resolution-engine.mjs");
   const autopilotLiveEngineSource = readProjectFile("src/modules/game-simulator/autopilot-live-engine.mjs");
   const controllersSource = readProjectFile("src/modules/game-simulator/controllers.mjs");
   const controlBindingsSource = readProjectFile("src/modules/game-simulator/control-bindings.mjs");
   const fullscreenSource = readProjectFile("src/modules/game-simulator/fullscreen.mjs");
   const autopilotCandidatesSource = readProjectFile("src/modules/game-simulator/autopilot-candidates.mjs");
-  const autopilotDecisionEngineSource = readProjectFile("src/modules/game-simulator/autopilot-decision-engine.mjs");
+  const autopilotDecisionEngineSource = readSimulatorSource("autopilot-decision-engine", [
+    "autopilot-possession-decisions",
+    "autopilot-flow-scoring",
+    "autopilot-advantage-scoring",
+  ]);
   const autopilotChanceDecisionsSource = readProjectFile("src/modules/game-simulator/autopilot-chance-decisions.mjs");
   const autopilotAdvantageDecisionsSource = readProjectFile("src/modules/game-simulator/autopilot-advantage-decisions.mjs");
   const autopilotTempoRhythmSource = readProjectFile("src/modules/game-simulator/autopilot-tempo-rhythm.mjs");
@@ -654,7 +668,12 @@ test("game simulator animation loop does not run globally outside the simulator 
   const autopilotDefensiveThrowInSource = readProjectFile("src/modules/game-simulator/autopilot-defensive-throw-in-targets.mjs");
   const autopilotDefensiveNegativeTransitionSource = readProjectFile("src/modules/game-simulator/autopilot-defensive-negative-transition-targets.mjs");
   const autopilotDefensiveLooseBallSource = readProjectFile("src/modules/game-simulator/autopilot-defensive-loose-ball-targets.mjs");
-  const autopilotDefensiveTargetsSource = readProjectFile("src/modules/game-simulator/autopilot-defensive-targets.mjs");
+  const autopilotDefensiveTargetsSource = readSimulatorSource("autopilot-defensive-targets", [
+    "defensive-restart-targets",
+    "defensive-transition-targets",
+    "defensive-cover-targets",
+    "defensive-chance-targets",
+  ]);
   const autopilotOffballTargetsSource = readProjectFile("src/modules/game-simulator/autopilot-offball-targets.mjs");
   const autopilotTargetsSource = readProjectFile("src/modules/game-simulator/autopilot-targets.mjs");
   const commandEngineSource = readProjectFile("src/modules/game-simulator/command-engine.mjs");
@@ -767,7 +786,7 @@ test("game simulator animation loop does not run globally outside the simulator 
 test("Session Planner print mode keeps the coach sheet visible for browser printing", () => {
   const appSource = readProjectFile("app-runtime.js");
   const centralReloadSource = readProjectFile("src/core/central-app-state-reload-service.mjs");
-  const workspaceControllerSource = readProjectFile("src/modules/session-planner/session-planner-workspace-controller.mjs");
+  const workspaceControllerSource = readSessionPlannerSource("workspace-controller");
   const indexSource = readProjectFile("index.html");
   const printOverrideSource = readProjectFile("session-print-overrides.css");
   const sessionPlannerPrintSource = `${appSource}\n${centralReloadSource}\n${workspaceControllerSource}`;
@@ -848,11 +867,11 @@ test("Session Planner tactical board keeps selection controls simple and explici
   const arrangeClipboardSource = readProjectFile(
     "src/modules/session-planner/session-planner-tactical-arrange-clipboard-controller.mjs"
   );
-  const tacticalControllerSource = readProjectFile("src/modules/session-planner/session-planner-tactical-controller.mjs");
+  const tacticalControllerSource = readSessionPlannerSource("tactical-controller");
   const tacticalInteractionSource = readProjectFile(
     "src/modules/session-planner/session-planner-tactical-interaction-controller.mjs"
   );
-  const visualRendererSource = readProjectFile("src/modules/session-planner/session-planner-visual-renderer.mjs");
+  const visualRendererSource = readSessionPlannerSource("visual-renderer");
   const tacticalBoardSource = `${appSource}\n${appRuntimeComposerSource}\n${arrangeClipboardSource}\n${tacticalControllerSource}\n${tacticalInteractionSource}\n${visualRendererSource}`;
 
   expect(localUiStateSource).toContain("sessionPlannerTacticalSnapEnabled: false");

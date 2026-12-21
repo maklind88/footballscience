@@ -1,5 +1,7 @@
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { renderTacticalPlaybackIcon } from "./session-planner-tactical-playback-renderer.mjs";
+import { createSessionPlannerPlayerBoardBridge } from "./session-planner-player-board-bridge.mjs";
+import { createSessionPlannerPlayerBoardProfiles } from "./session-planner-player-board-profiles.mjs";
 
 function defaultNoop() {
   return "";
@@ -74,236 +76,17 @@ export function createSessionPlannerPlayerBoardRenderer(options = {}) {
   const formatDateLabel = typeof options.formatDateLabel === "function" ? options.formatDateLabel : (value) => String(value || "");
   const renderPlayerAvatar = typeof options.renderPlayerAvatar === "function" ? options.renderPlayerAvatar : defaultNoop;
 
-function renderSessionPlannerSquadBridgeStrip(boardPlayers = []) {
-const summary = getBridgeSummary(boardPlayers);
-if (!summary.totalCount) {
-return "";
-}
-return `
-    <div class="session-squad-bridge-strip">
-      <span>Squad Bridge</span>
-      <strong>${summary.linkedCount}/${summary.totalCount} linked</strong>
-      <small>${escapeHtml(`${summary.roleSummary || "No Squad role data yet"}${summary.temporaryCount ? ` / ${summary.temporaryCount} temporary` : ""}`)}</small>
-    </div>
-  `;
-}
-function renderSessionPlannerSquadBridgePanel(boardPlayers = []) {
-const summary = getBridgeSummary(boardPlayers);
-const topMatches = summary.linkedItems
-.map((item) => ({
-item,
-matches: getBridgeBestMatches(item.player, 2),
-}))
-.filter((entry) => entry.matches.length)
-.slice(0, 6);
-return `
-    <section class="session-squad-bridge-panel" aria-label="Squad Bridge">
-      <header>
-        <div>
-          <span>Squad Bridge</span>
-          <strong>Read-only Player Profiles</strong>
-        </div>
-        <small>${summary.linkedCount}/${summary.totalCount} linked from Squad</small>
-      </header>
-      <div class="session-squad-bridge-metrics">
-        <span><strong>${summary.linkedCount}</strong><small>Linked</small></span>
-        <span><strong>${summary.roleDnaCount}</strong><small>Role DNA</small></span>
-        <span><strong>${summary.temporaryCount}</strong><small>Temporary</small></span>
-        <span><strong>${summary.totalCount - summary.linkedCount}</strong><small>Fallback</small></span>
-      </div>
-      <div class="session-squad-bridge-role-list">
-        ${
-          topMatches.length
-            ? topMatches
-                .map(({ item, matches }) => `
-<button type="button" data-session-squad-bridge-player="${escapeHtml(item.player.id)}">
-<strong>${escapeHtml(item.player.name)}</strong>
-<span>${matches.map((match) => `${match.role} ${match.score}%`).join(" / ")}</span>
-</button>
-`)
-                .join("")
-            : `<span class="session-squad-bridge-empty">Squad profiles will appear here when players are linked.</span>`
-        }
-      </div>
-    </section>
-  `;
-}
-function renderSessionPlannerPlayerBoardSquadProfile(contract) {
-if (!contract) {
-return `
-      <div class="session-player-board-profile-squad is-empty">
-        <span>Squad Bridge</span>
-        <p>No linked Squad profile yet. Session Planner is using the existing medical/player fallback.</p>
-      </div>
-    `;
-}
-const bestMatches = Object.entries(contract.roleFit || {})
-.filter(([role, score]) => getPlayerProfileRoleOptions().includes(role) && Number.isFinite(Number(score)))
-.sort((first, second) => Number(second[1]) - Number(first[1]))
-.slice(0, 4);
-const secondaryRoles = Array.isArray(contract.secondaryRoles) ? contract.secondaryRoles : [];
-return `
-    <div class="session-player-board-profile-squad">
-      <span>Squad Bridge</span>
-      <div class="session-player-board-squad-roles">
-        <strong>${escapeHtml(contract.primaryRole || "No primary role")}</strong>
-        <small>${escapeHtml(secondaryRoles.length ? secondaryRoles.join(" / ") : "No secondary roles")}</small>
-      </div>
-      <div class="session-player-board-squad-fit">
-        ${bestMatches
-          .map(([role, score]) => `
-<span>
-<strong>${escapeHtml(role)}</strong>
-<small>${Math.round(Number(score))}%</small>
-</span>
-`)
-          .join("")}
-      </div>
-      <p>${escapeHtml(contract.idp?.primaryFocus || "No IDP focus set for this player.")}</p>
-    </div>
-  `;
-}
-function renderSessionPlannerSelectionAssistantPanel(block, boardPlayers = [], options = {}) {
-const assistant = buildSelectionAssistant(block, boardPlayers);
-if (!boardPlayers.length) {
-return "";
-}
-const withCloseButton = Boolean(options.withCloseButton);
-return `
-    <section class="session-selection-assistant-panel" aria-label="Selection Assistant">
-      <header>
-        <div>
-          <span>Selection Assistant</span>
-          <strong>${escapeHtml(assistant.profile.label)}</strong>
-          <small>${escapeHtml(assistant.profile.detail)}</small>
-        </div>
-        <div class="session-selection-assistant-actions">
-          <button
-            type="button"
-            data-session-selection-assistant-apply
-            ${assistant.suggestions.length ? "" : "disabled"}
-          >Select ${assistant.suggestions.length}</button>
-          ${
-            withCloseButton
-              ? `<button type="button" class="session-selection-assistant-close" data-session-selection-assistant-close>Close</button>`
-              : ""
-          }
-        </div>
-      </header>
-      <div class="session-selection-assistant-coverage">
-        ${assistant.selectedRoleCoverage
-          .map((entry) => `
-<span class="${entry.covered ? "is-covered" : "is-missing"}">
-<strong>${escapeHtml(entry.role)}</strong>
-<small>${entry.covered ? `${entry.score}%` : "gap"}</small>
-</span>
-`)
-          .join("")}
-      </div>
-      <div class="session-selection-assistant-list">
-        ${assistant.suggestions
-          .slice(0, 8)
-          .map((suggestion, index) => `
-<button
-type="button"
-data-session-squad-bridge-player="${escapeHtml(suggestion.item.player.id)}"
->
-<b>${index + 1}</b>
-<span>
-<strong>${escapeHtml(suggestion.item.player.name)}</strong>
-<small>${escapeHtml(suggestion.reason)}</small>
-</span>
-<em>${suggestion.score}%</em>
-</button>
-`)
-          .join("")}
-      </div>
-      ${
-        assistant.missingRoles.length
-          ? `<p class="session-selection-assistant-note">Coverage gaps: ${escapeHtml(assistant.missingRoles.map((entry) => entry.role).join(", "))}</p>`
-          : `<p class="session-selection-assistant-note is-clear">Role coverage looks balanced for this block.</p>`
-      }
-    </section>
-  `;
-}
-function renderSessionPlannerSelectionAssistantOverlay(block, boardPlayers = []) {
-if (!getState().assistantOpen || !boardPlayers.length) {
-return "";
-}
-return `
-    <div class="session-selection-assistant-overlay" data-session-selection-assistant-overlay>
-      <section class="session-selection-assistant-dialog" role="dialog" aria-modal="true" aria-label="Selection Assistant">
-        ${renderSessionPlannerSquadBridgePanel(boardPlayers)}
-        ${renderSessionPlannerSelectionAssistantPanel(block, boardPlayers, { withCloseButton: true })}
-      </section>
-    </div>
-  `;
-}
-function renderSessionPlannerPlayerBoardWarnings(block, options = {}) {
-const warnings = getPlayerBoardWarnings(block, getState().selectedDate);
-if (!warnings.hasWarnings && options.compact) {
-return "";
-}
-const rows = [
-{
-key: "below",
-label: `Below ${warnings.rule.valueLabel}`,
-count: warnings.belowLimit.length,
-detail: formatPlayerWarningNames(warnings.belowLimit),
-},
-{
-key: "out",
-label: "0% unavailable",
-count: warnings.unavailable.length,
-detail: formatPlayerWarningNames(warnings.unavailable),
-},
-{
-key: "unset",
-label: "Not set",
-count: warnings.unconfirmed.length,
-detail: formatPlayerWarningNames(warnings.unconfirmed),
-},
-].filter((row) => row.count > 0);
-if (!rows.length) {
-return `
-      <div class="session-player-board-warnings is-clear">
-        <strong>${escapeHtml(warnings.available.length)} match block rule</strong>
-        <span>${escapeHtml(warnings.rule.label)} / ${escapeHtml(warnings.rule.valueLabel)}</span>
-      </div>
-    `;
-}
-return `
-    <div class="session-player-board-warnings${options.compact ? " is-compact" : ""}">
-      ${rows
-        .map(
-          (row) => {
-            const summary = row.key === "out"
-              ? `${row.count} ${row.count === 1 ? "Player out" : "Players out"}`
-              : options.compact ? `${row.count} ${row.label.toLowerCase()}` : row.count;
-            return `
-<div class="session-player-board-warning-row is-${escapeHtml(row.key)}">
-  <strong>${escapeHtml(summary)}</strong>
-  ${options.compact ? "" : `<span>${escapeHtml(row.label)}</span>`}
-  <small title="${escapeHtml(row.detail)}">${escapeHtml(row.detail)}</small>
-</div>
-`;
-          }
-        )
-        .join("")}
-    </div>
-  `;
-}
-function renderSessionPlannerPlayerBoardLines() {
-return `
+  function renderSessionPlannerPlayerBoardLines() {
+    return `
     <div class="session-player-board-lines" aria-hidden="true">
       <span></span>
       <span></span>
       <span></span>
     </div>
   `;
-}
-function renderSessionPlannerPlayerBoardPositionLabels() {
-return `
+  }
+  function renderSessionPlannerPlayerBoardPositionLabels() {
+    return `
     <div class="session-player-board-position-labels" aria-hidden="true">
       ${getPositionGroups()
         .map(
@@ -317,20 +100,20 @@ return `
         .join("")}
     </div>
   `;
-}
-function renderSessionPlannerPlayerBoardToken(item, index, block, total, labelMap, selectedPlayerIds = new Set(), boardPlayers = []) {
-const position = getPlayerBoardPosition(block, item, index, boardPlayers);
-const tone = getPlayerBoardTone(item.participation);
-const label = labelMap.get(item.player.id) ?? getPlayerInitials(item.player);
-const customColor = getPlayerBoardCustomColor(block, item.player.id);
-const colorStyle = getPlayerBoardColorStyle(customColor);
-const bridgeRole = getBridgeRoleLabel(item.player);
-const customRole = item.player.playerBoardCustom ? item.player.playerBoardRoleLabel || item.player.position || "" : "";
-const secondaryRole = bridgeRole || customRole;
-const bridgeTitle = bridgeRole ? ` · Squad role ${bridgeRole}` : "";
-const customTitle = item.player.playerBoardCustom ? " · Manual board person" : "";
-const temporaryTitle = isTemporaryPlayer(item.player) ? ` · ${getRosterLabel(item.player)}` : "";
-return `
+  }
+  function renderSessionPlannerPlayerBoardToken(item, index, block, total, labelMap, selectedPlayerIds = new Set(), boardPlayers = []) {
+    const position = getPlayerBoardPosition(block, item, index, boardPlayers);
+    const tone = getPlayerBoardTone(item.participation);
+    const label = labelMap.get(item.player.id) ?? getPlayerInitials(item.player);
+    const customColor = getPlayerBoardCustomColor(block, item.player.id);
+    const colorStyle = getPlayerBoardColorStyle(customColor);
+    const bridgeRole = getBridgeRoleLabel(item.player);
+    const customRole = item.player.playerBoardCustom ? item.player.playerBoardRoleLabel || item.player.position || "" : "";
+    const secondaryRole = bridgeRole || customRole;
+    const bridgeTitle = bridgeRole ? ` · Squad role ${bridgeRole}` : "";
+    const customTitle = item.player.playerBoardCustom ? " · Manual board person" : "";
+    const temporaryTitle = isTemporaryPlayer(item.player) ? ` · ${getRosterLabel(item.player)}` : "";
+    return `
     <button
       type="button"
       class="session-player-board-token is-${escapeHtml(tone)}${customColor ? " has-custom-color" : ""}${selectedPlayerIds.has(item.player.id) ? " is-selected" : ""}${isTemporaryPlayer(item.player) ? " is-temporary" : ""}${item.player.playerBoardCustom ? " is-custom-person" : ""}"
@@ -344,144 +127,18 @@ return `
       ${secondaryRole ? `<span>${escapeHtml(secondaryRole)}</span>` : ""}
     </button>
   `;
-}
-function renderSessionPlannerPlayerBoardProfile(item, block, rule, totalPlayers) {
-if (!item) {
-return `
-      <aside class="session-player-board-profile">
-        <div class="session-player-board-profile-empty">
-          <strong>No players for this block</strong>
-          <span>Add medical availability for this date to place players on the board.</span>
-        </div>
-      </aside>
-    `;
-}
-const { player, record, status, participation } = item;
-const actualParticipation = normalizeActualParticipation(record?.actualParticipation ?? medicalActualParticipationFallback);
-const actualLabel = actualParticipation === medicalActualParticipationFallback ? "Not logged" : `${actualParticipation}%`;
-const rtpPhase = record?.rtpPhase ? getRtpPhaseOption(record.rtpPhase).label : "Not set";
-const coachNote = getCoachComment(record);
-const sourceLabel = player.playerBoardCustom
-? "Manual board person"
-: item.planningOnly
-? "Planning guest"
-: record?.source === "injury-plan"
-? "Availability plan"
-: "Daily medical log";
-const dateLabel = formatDateLabel(getState().selectedDate, "long");
-const squadContract = getBridgeContract(player);
-const squadPrimaryRole = squadContract?.primaryRole || getBridgeRoleLabel(player) || "Not linked";
-const squadBestMatch = squadContract
-? Object.entries(squadContract.roleFit || {})
-.filter(([role, score]) => getPlayerProfileRoleOptions().includes(role) && Number.isFinite(Number(score)))
-.sort((first, second) => Number(second[1]) - Number(first[1]))[0]
-: null;
-return `
-    <aside class="session-player-board-profile">
-      <header class="session-player-board-profile-head">
-        ${renderPlayerAvatar(player, "session-player-board-profile-avatar")}
-        <div>
-          <span>${escapeHtml(sourceLabel)}</span>
-          <strong>${escapeHtml(player.name)}</strong>
-          <small>${player.number ? `#${escapeHtml(player.number)} / ` : ""}${escapeHtml(player.position || "Position")}</small>
-        </div>
-      </header>
-      <div class="session-player-board-profile-kpis">
-        <span>
-          <strong>${participation}%</strong>
-          <small>Planned today</small>
-        </span>
-        <span>
-          <strong>${escapeHtml(actualLabel)}</strong>
-          <small>Actual</small>
-        </span>
-        <span>
-          <strong>${escapeHtml(squadPrimaryRole)}</strong>
-          <small>Squad role</small>
-        </span>
-        <span>
-          <strong>${squadBestMatch ? `${Math.round(Number(squadBestMatch[1]))}%` : "Fallback"}</strong>
-          <small>Role DNA</small>
-        </span>
-      </div>
-      <dl class="session-player-board-profile-list">
-        <div>
-          <dt>Status</dt>
-          <dd>${escapeHtml(status?.label ?? "Not set")}</dd>
-        </div>
-        <div>
-          <dt>RTP phase</dt>
-          <dd>${escapeHtml(rtpPhase)}</dd>
-        </div>
-        <div>
-          <dt>Training date</dt>
-          <dd>${escapeHtml(dateLabel)}</dd>
-        </div>
-        <div>
-          <dt>Roster type</dt>
-          <dd>${escapeHtml(isTemporaryPlayer(player) ? getRosterLabel(player) : "Squad player")}</dd>
-        </div>
-        <div>
-          <dt>Board rule</dt>
-          <dd>${escapeHtml(rule.label)} shows ${escapeHtml(rule.valueLabel)}</dd>
-        </div>
-        <div>
-          <dt>Squad roles</dt>
-          <dd>${escapeHtml(
-            squadContract
-              ? [
-                  squadContract.primaryRole,
-                  ...(Array.isArray(squadContract.secondaryRoles) ? squadContract.secondaryRoles : []),
-                ].filter(Boolean).join(" / ") || "No roles set"
-              : "No Squad profile linked"
-          )}</dd>
-        </div>
-        <div>
-          <dt>Preferred side</dt>
-          <dd>${escapeHtml(squadContract?.preferredSide || "Not set")}</dd>
-        </div>
-      </dl>
-      ${renderSessionPlannerPlayerBoardSquadProfile(squadContract)}
-      <div class="session-player-board-profile-note">
-        <span>Coach note</span>
-        <p>${escapeHtml(coachNote || "No coach note shared.")}</p>
-      </div>
-      <p class="session-player-board-profile-foot">
-        ${escapeHtml(player.name)} is one of ${totalPlayers} player${totalPlayers === 1 ? "" : "s"} visible for this block.
-      </p>
-    </aside>
-  `;
-}
-function renderSessionPlannerPlayerBoardProfileOverlay(selectedItem, block, rule, totalPlayers) {
-if (!selectedItem) {
-return "";
-}
-return `
-    <div class="session-player-board-profile-overlay" data-session-player-board-profile-overlay>
-      <section class="session-player-board-profile-dialog" role="dialog" aria-modal="true" aria-label="Player availability profile">
-        <header class="session-player-board-profile-dialog-head">
-          <div>
-            <span>Player profile</span>
-            <strong>${escapeHtml(selectedItem.player.name)}</strong>
-          </div>
-          <button type="button" class="session-library-close-button" data-session-close-player-board-profile aria-label="Close player profile">Close</button>
-        </header>
-        ${renderSessionPlannerPlayerBoardProfile(selectedItem, block, rule, totalPlayers)}
-      </section>
-    </div>
-  `;
-}
-function renderSessionPlannerPlayerBoardCopyTools(block) {
-const sourceBlocks = getSourceBlocks(block);
-const sourceOptions = sourceBlocks
-.map(({ block: sourceBlock, index }) => {
-const colors = Object.keys(getDataObject(sourceBlock.playerBoardColors)).length;
-const positions = Object.keys(getDataObject(sourceBlock.playerBoardPositions)).length;
-const detail = [colors ? `${colors} colours` : "", positions ? `${positions} positions` : ""].filter(Boolean).join(", ");
-return `<option value="${escapeHtml(sourceBlock.id)}">${escapeHtml(`${getSourceLabel(sourceBlock, index)}${detail ? ` (${detail})` : ""}`)}</option>`;
-})
-.join("");
-return `
+  }
+  function renderSessionPlannerPlayerBoardCopyTools(block) {
+    const sourceBlocks = getSourceBlocks(block);
+    const sourceOptions = sourceBlocks
+      .map(({ block: sourceBlock, index }) => {
+        const colors = Object.keys(getDataObject(sourceBlock.playerBoardColors)).length;
+        const positions = Object.keys(getDataObject(sourceBlock.playerBoardPositions)).length;
+        const detail = [colors ? `${colors} colours` : "", positions ? `${positions} positions` : ""].filter(Boolean).join(", ");
+        return `<option value="${escapeHtml(sourceBlock.id)}">${escapeHtml(`${getSourceLabel(sourceBlock, index)}${detail ? ` (${detail})` : ""}`)}</option>`;
+      })
+      .join("");
+    return `
       <form class="session-player-board-copy-tools" data-session-player-board-copy-form>
         <label>
           <span>Copy teams</span>
@@ -492,10 +149,10 @@ return `
         <button type="submit" class="session-player-board-tool-button is-copy" data-session-player-board-copy-teams ${sourceBlocks.length ? "" : "disabled"}>Copy</button>
 	      </form>
 	  `;
-}
-function renderSessionPlannerPlayerBoardAlignButton() {
-const selectedCount = getSelectedColorIds().length;
-return `
+  }
+  function renderSessionPlannerPlayerBoardAlignButton() {
+    const selectedCount = getSelectedColorIds().length;
+    return `
         <button
           type="button"
           class="session-player-board-tool-button is-tidy"
@@ -507,18 +164,18 @@ return `
           Smart Align
         </button>
 	  `;
-}
-function renderPlayerBoardTeams(playerCount, selectedCount) {
-  const teamCount = normalizeTeamCount(getState().teamCount);
-  const autoMode = normalizeAutoMode(getState().autoMode);
-  const teamOptions = Array.from({ length: getMaxTeamCount() }, (_, index) => index + 1)
-    .map((count) => `<option value="${count}"${count === teamCount ? " selected" : ""}>${count}</option>`)
-    .join("");
-  const autoModeOptions = getAutoModeOptions()
-    .map((option) => `<option value="${escapeHtml(option.key)}"${option.key === autoMode ? " selected" : ""}>${escapeHtml(option.label)}</option>`)
-    .join("");
+  }
+  function renderPlayerBoardTeams(playerCount, selectedCount) {
+    const teamCount = normalizeTeamCount(getState().teamCount);
+    const autoMode = normalizeAutoMode(getState().autoMode);
+    const teamOptions = Array.from({ length: getMaxTeamCount() }, (_, index) => index + 1)
+      .map((count) => `<option value="${count}"${count === teamCount ? " selected" : ""}>${count}</option>`)
+      .join("");
+    const autoModeOptions = getAutoModeOptions()
+      .map((option) => `<option value="${escapeHtml(option.key)}"${option.key === autoMode ? " selected" : ""}>${escapeHtml(option.label)}</option>`)
+      .join("");
 
-  return `
+    return `
     <section class="session-player-board-tool-group" aria-label="Teams">
       <h3>Teams</h3>
       <div class="session-player-board-tool-row">
@@ -531,10 +188,10 @@ function renderPlayerBoardTeams(playerCount, selectedCount) {
       </div>
     </section>
   `;
-}
+  }
 
-function renderPlayerBoardFormation(selectedDisabled) {
-  return `
+  function renderPlayerBoardFormation(selectedDisabled) {
+    return `
     <section class="session-player-board-tool-group" aria-label="Formation">
       <h3>Formation</h3>
       <form class="session-player-board-formation-tools" data-session-player-board-formation-form>
@@ -544,17 +201,17 @@ function renderPlayerBoardFormation(selectedDisabled) {
       </form>
     </section>
   `;
-}
+  }
 
-function renderPlayerBoardColours(selectedDisabled) {
-  const colourButtons = getColorOptions().map((option) => {
-    const value = escapeHtml(option.value);
-    const text = escapeHtml(getPlayerBoardTextColor(option.value));
-    const label = escapeHtml(option.label);
-    const accessibleLabel = escapeHtml(`Set selected players ${option.label}`);
-    return `<button type="button" class="session-player-board-color-button" data-session-player-board-color="${value}" style="--session-player-board-color: ${value}; --session-player-board-text: ${text};" title="${label}" aria-label="${accessibleLabel}" ${selectedDisabled}></button>`;
-  }).join("");
-  return `
+  function renderPlayerBoardColours(selectedDisabled) {
+    const colourButtons = getColorOptions().map((option) => {
+      const value = escapeHtml(option.value);
+      const text = escapeHtml(getPlayerBoardTextColor(option.value));
+      const label = escapeHtml(option.label);
+      const accessibleLabel = escapeHtml(`Set selected players ${option.label}`);
+      return `<button type="button" class="session-player-board-color-button" data-session-player-board-color="${value}" style="--session-player-board-color: ${value}; --session-player-board-text: ${text};" title="${label}" aria-label="${accessibleLabel}" ${selectedDisabled}></button>`;
+    }).join("");
+    return `
     <section class="session-player-board-tool-group" aria-label="Player board colours">
       <h3>Colour</h3>
       <div class="session-player-board-color-tools">
@@ -563,29 +220,29 @@ function renderPlayerBoardColours(selectedDisabled) {
       </div>
     </section>
   `;
-}
+  }
 
-function renderPlayerBoardAvailableCount(boardPlayers, block, { parenthesized = false } = {}) {
-  const players = boardPlayers.filter((item) =>
-    !item.player?.playerBoardCustom || getPlayerBoardCustomPerson(block, item.player.id)?.kind !== "staff"
-  );
-  const goalkeepers = players.filter((item) => getPlayerRoleProfile(item.player).roleKey === "goalkeeper").length;
-  const outfield = players.length - goalkeepers;
-  const count = `${outfield} + ${goalkeepers}`;
-  return `<span class="session-player-board-available-count" aria-label="${outfield} outfield players + ${goalkeepers} goalkeepers available" title="Outfield players + goalkeepers">${parenthesized ? `(${count})` : count}</span>`;
-}
+  function renderPlayerBoardAvailableCount(boardPlayers, block, { parenthesized = false } = {}) {
+    const players = boardPlayers.filter((item) =>
+      !item.player?.playerBoardCustom || getPlayerBoardCustomPerson(block, item.player.id)?.kind !== "staff"
+    );
+    const goalkeepers = players.filter((item) => getPlayerRoleProfile(item.player).roleKey === "goalkeeper").length;
+    const outfield = players.length - goalkeepers;
+    const count = `${outfield} + ${goalkeepers}`;
+    return `<span class="session-player-board-available-count" aria-label="${outfield} outfield players + ${goalkeepers} goalkeepers available" title="Outfield players + goalkeepers">${parenthesized ? `(${count})` : count}</span>`;
+  }
 
-function renderSessionPlannerPlayerBoard(block, { awardAction = "" } = {}) {
-const { boardPlayers, rule } = getPlayerBoardSummary(block);
-const labelMap = getInitialLabelMap(boardPlayers);
-const previewDensityClass =
-boardPlayers.length > 28 ? " is-ultra-dense" : boardPlayers.length > 18 ? " is-dense" : "";
-const previewPositions = getReadablePlayerBoardPositions(
-block,
-boardPlayers,
-getReadableSpacing(boardPlayers.length, "preview")
-);
-return `
+  function renderSessionPlannerPlayerBoard(block, { awardAction = "" } = {}) {
+    const { boardPlayers, rule } = getPlayerBoardSummary(block);
+    const labelMap = getInitialLabelMap(boardPlayers);
+    const previewDensityClass =
+      boardPlayers.length > 28 ? " is-ultra-dense" : boardPlayers.length > 18 ? " is-dense" : "";
+    const previewPositions = getReadablePlayerBoardPositions(
+      block,
+      boardPlayers,
+      getReadableSpacing(boardPlayers.length, "preview")
+    );
+    return `
     <section class="session-tool-panel session-player-board-panel" aria-labelledby="sessionPlayerBoardPanelTitle">
       <header class="session-player-board-panel-heading">
         <div class="session-player-board-panel-identity">
@@ -626,19 +283,19 @@ style="left: ${position.x}%; top: ${position.y}%; ${colorStyle}"
       ${renderSessionPlannerPlayerBoardWarnings(block, { compact: true })}
     </section>
   `;
-}
-function renderSessionPlannerPlayerBoardCustomPersonEditor(block) {
-const editor = getState().customPersonEditor;
-if (!editor) {
-return "";
-}
-const person = editor.personId ? getPlayerBoardCustomPerson(block, editor.personId) : null;
-const isEdit = Boolean(person);
-const title = isEdit ? "Edit manual person" : "Add player or staff";
-const name = person?.name || "";
-const role = person?.role || "";
-const kind = person?.kind === "staff" ? "staff" : "player";
-return `
+  }
+  function renderSessionPlannerPlayerBoardCustomPersonEditor(block) {
+    const editor = getState().customPersonEditor;
+    if (!editor) {
+      return "";
+    }
+    const person = editor.personId ? getPlayerBoardCustomPerson(block, editor.personId) : null;
+    const isEdit = Boolean(person);
+    const title = isEdit ? "Edit manual person" : "Add player or staff";
+    const name = person?.name || "";
+    const role = person?.role || "";
+    const kind = person?.kind === "staff" ? "staff" : "player";
+    return `
       <form
         class="session-player-board-person-editor"
         data-session-player-board-person-editor
@@ -674,18 +331,18 @@ return `
         </div>
       </form>
   `;
-}
-function renderSessionPlannerPlayerBoardOverlay(block, { awardAction = "" } = {}) {
-if (!getState().playerBoardOpen || !block) {
-return "";
-}
-const { boardPlayers, rule } = getPlayerBoardSummary(block);
-const selectedItem = syncSelection(block);
-const labelMap = getInitialLabelMap(boardPlayers);
-const selectedIds = new Set(getState().selectedPlayerIds);
-const selectedCount = getSelectedColorIds().length;
-const selectedDisabled = selectedCount ? "" : "disabled";
-return `
+  }
+  function renderSessionPlannerPlayerBoardOverlay(block, { awardAction = "" } = {}) {
+    if (!getState().playerBoardOpen || !block) {
+      return "";
+    }
+    const { boardPlayers, rule } = getPlayerBoardSummary(block);
+    const selectedItem = syncSelection(block);
+    const labelMap = getInitialLabelMap(boardPlayers);
+    const selectedIds = new Set(getState().selectedPlayerIds);
+    const selectedCount = getSelectedColorIds().length;
+    const selectedDisabled = selectedCount ? "" : "disabled";
+    return `
     <div class="session-library-overlay session-player-board-overlay" data-session-player-board-overlay>
       <section class="session-library-modal session-player-board-modal" role="dialog" aria-modal="true" aria-label="Player Board" tabindex="-1">
         <header class="session-library-modal-head">
@@ -760,7 +417,24 @@ return `
       </section>
     </div>
   `;
-}
+  }
+
+  const {
+    renderSessionPlannerPlayerBoardSquadProfile, renderSessionPlannerPlayerBoardWarnings,
+    renderSessionPlannerSelectionAssistantOverlay, renderSessionPlannerSelectionAssistantPanel,
+    renderSessionPlannerSquadBridgePanel, renderSessionPlannerSquadBridgeStrip,
+  } = createSessionPlannerPlayerBoardBridge({
+    buildSelectionAssistant, escapeHtml, formatPlayerWarningNames, getBridgeBestMatches, getBridgeSummary,
+    getPlayerBoardWarnings, getPlayerProfileRoleOptions, getState,
+  });
+  const {
+    renderSessionPlannerPlayerBoardProfile, renderSessionPlannerPlayerBoardProfileOverlay,
+  } = createSessionPlannerPlayerBoardProfiles({
+    escapeHtml, formatDateLabel, getBridgeContract, getBridgeRoleLabel, getCoachComment,
+    getPlayerProfileRoleOptions, getRosterLabel, getRtpPhaseOption, getState, isTemporaryPlayer,
+    medicalActualParticipationFallback, normalizeActualParticipation, renderPlayerAvatar,
+    renderSessionPlannerPlayerBoardSquadProfile,
+  });
 
   return {
     renderSquadBridgeStrip: renderSessionPlannerSquadBridgeStrip,

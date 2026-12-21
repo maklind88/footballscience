@@ -1,7 +1,5 @@
+import { readSessionPlannerSource } from "./helpers/session-planner-source.mjs";
 import { expect, test } from "@playwright/test";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   applyTacticalBoardSvgElementGeometry,
   getTacticalBoardKeyboardNudge,
@@ -16,8 +14,6 @@ import {
   createSessionPlannerTacticalHelpers,
   sessionPlannerTacticalPitchModeOptions,
 } from "../src/modules/session-planner/index.mjs";
-
-const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function createHelpers(overrides = {}) {
   return createSessionPlannerTacticalHelpers({
@@ -125,10 +121,7 @@ test("Session Planner tactical helpers preserve pitch mode and line element beha
 });
 
 test("Session Planner tactical SVG rendering uses the shared Tactical Board core", () => {
-  const visualRendererSource = fs.readFileSync(
-    path.join(rootDir, "src/modules/session-planner/session-planner-visual-renderer.mjs"),
-    "utf8",
-  );
+  const visualRendererSource = readSessionPlannerSource("visual-renderer");
 
   expect(visualRendererSource).toContain("renderTacticalBoardSvgElement");
   expect(visualRendererSource).toContain("getTacticalBoardElementEndpointCoordinates");

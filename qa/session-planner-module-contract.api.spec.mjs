@@ -1,3 +1,4 @@
+import { readSessionPlannerSource } from "./helpers/session-planner-source.mjs";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -722,12 +723,12 @@ test("Session Planner app integration delegates autosave policy and block render
   const app = readProjectFile("app-runtime.js");
   const appRuntimeComposer = readProjectFile("src/modules/session-planner/session-planner-app-runtime-composer.mjs");
   const workspaceRuntimeComposer = readProjectFile("src/core/workspace-runtime-composer.mjs");
-  const workspaceController = readProjectFile("src/modules/session-planner/session-planner-workspace-controller.mjs");
+  const workspaceController = readSessionPlannerSource("workspace-controller");
   const runtimeRenderers = readProjectFile("src/modules/session-planner/session-planner-runtime-renderers.mjs");
   const runtimeService = readProjectFile("src/modules/session-planner/session-planner-runtime-service.mjs");
   const runtimeServiceComposer = readProjectFile("src/modules/session-planner/session-planner-runtime-service-composer.mjs");
   const runtimeStateService = readProjectFile("src/modules/session-planner/session-planner-runtime-state-service.mjs");
-  const printRenderer = readProjectFile("src/modules/session-planner/session-planner-print-renderer.mjs");
+  const printRenderer = readSessionPlannerSource("print-renderer");
   const runtimeSource = `${app}\n${workspaceRuntimeComposer}\n${workspaceController}\n${runtimeRenderers}\n${runtimeService}\n${runtimeStateService}`;
 
   expect(app).toContain("./src/modules/session-planner/index.mjs");

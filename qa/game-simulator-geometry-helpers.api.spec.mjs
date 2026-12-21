@@ -13,12 +13,15 @@ function readProjectFile(path) {
 test("game simulator geometry helpers own pure pitch math and personality weighting", () => {
   const app = readProjectFile("app-runtime.js");
   const engineWiring = readProjectFile("src/modules/game-simulator/engine-wiring.mjs");
-  const helpers = readProjectFile("src/modules/game-simulator/geometry-helpers.mjs");
+  const helpers = [
+    readProjectFile("src/modules/game-simulator/geometry-helpers.mjs"),
+    readProjectFile("src/modules/game-simulator/decision-variation.mjs"),
+  ].join("\n");
 
   expect(typeof createGameSimulatorGeometryHelpers).toBe("function");
   expect(app).not.toContain("createGameSimulatorGeometryHelpers");
   expect(engineWiring).toContain("createGameSimulatorGeometryHelpers");
-  expect(engineWiring).toContain("} = createGameSimulatorGeometryHelpers({");
+  expect(engineWiring).toContain("const geometry = createGameSimulatorGeometryHelpers({");
   expect(app).not.toContain("function chooseScoredCandidateWithVariation(candidates, profile = {}, options = {})");
   expect(helpers).toContain("function chooseScoredCandidateWithVariation(candidates, profile = {}, options = {})");
   expect(helpers).toContain("function getAutoPilotDecisionPersonalityWeight(candidate, profile = {}, options = {})");

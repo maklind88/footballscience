@@ -132,7 +132,10 @@ test("game simulator autopilot live defensive line control softens protected pla
 });
 
 test("game simulator autopilot live defensive line control is split out of the live engine", () => {
-  const liveEngineSource = readProjectFile("src/modules/game-simulator/autopilot-live-engine.mjs");
+  const liveEngineSource = [
+    readProjectFile("src/modules/game-simulator/autopilot-live-engine.mjs"),
+    readProjectFile("src/modules/game-simulator/autopilot-live-support.mjs"),
+  ].join("\n");
   const lineControlSource = readProjectFile("src/modules/game-simulator/autopilot-live-defensive-line-control.mjs");
 
   expect(liveEngineSource).toContain('from "./autopilot-live-defensive-line-control.mjs"');

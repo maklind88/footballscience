@@ -12,7 +12,15 @@ function readProjectFile(path) {
 
 test("game simulator app runtime controller owns simulator runtime wiring", () => {
   const app = readProjectFile("app-runtime.js");
-  const controller = readProjectFile("src/modules/game-simulator/app-runtime-controller.mjs");
+  const controller = [
+    readProjectFile("src/modules/game-simulator/app-runtime-controller.mjs"),
+    readProjectFile("src/modules/game-simulator/app-runtime-scenario.mjs"),
+    readProjectFile("src/modules/game-simulator/app-runtime-animation.mjs"),
+    readProjectFile("src/modules/game-simulator/app-runtime-playback.mjs"),
+    readProjectFile("src/modules/game-simulator/app-runtime-controls.mjs"),
+    readProjectFile("src/modules/game-simulator/app-runtime-setup.mjs"),
+    readProjectFile("src/modules/game-simulator/app-runtime-events.mjs"),
+  ].join("\n");
   const facade = readProjectFile("src/modules/game-simulator/runtime-facade.mjs");
   const lazyBridge = readProjectFile("src/modules/game-simulator/lazy-runtime-bridge.mjs");
   const runtimeEntry = readProjectFile("src/modules/game-simulator/runtime-entry.mjs");
@@ -168,4 +176,26 @@ test("simulator launch and pause preserve unsaved steps while switching workspac
   runtime.resetUnsavedSimulatorSession();
   expect(runtime.hasUnsavedSimulatorWork()).toBe(false);
   expect(state.sequence.steps).toHaveLength(0);
+});
+
+test("separate simulator instances keep their session state and controls independent", () => {
+  const left = createRuntime();
+  const right = createRuntime();
+  left.runtime.loadLowBlockPressExample();
+  left.runtime.markSequenceDirty();
+  const leftState = left.runtime.getState();
+  const steps = leftState.sequence.steps.length;
+  expect(steps).toBeGreaterThan(0);
+
+  right.ui.resetButton.click();
+  expect(right.runtime.getState().sequence.steps).toEqual([]);
+  expect(left.runtime.getState()).toBe(leftState);
+  expect(leftState.sequence.steps).toHaveLength(steps);
+  expect(left.runtime.hasUnsavedSimulatorWork()).toBe(true);
+
+  left.documentRef.fullscreenElement = left.ui.pitchStage;
+  left.runtime.ensureMetricTooltipLayer();
+  right.runtime.ensureMetricTooltipLayer();
+  expect(left.ui.metricTooltip.parentElement).toBe(left.ui.pitchStage);
+  expect(right.ui.metricTooltip.parentElement).toBe(right.documentRef.body);
 });

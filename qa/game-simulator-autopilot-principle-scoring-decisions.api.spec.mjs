@@ -113,7 +113,10 @@ test("game simulator autopilot principle scoring decisions reward clean valuable
 });
 
 test("game simulator autopilot decision engine delegates principle scoring to a focused module", () => {
-  const decisionEngine = readProjectFile("src/modules/game-simulator/autopilot-decision-engine.mjs");
+  const decisionEngine = [
+    readProjectFile("src/modules/game-simulator/autopilot-decision-engine.mjs"),
+    readProjectFile("src/modules/game-simulator/autopilot-advantage-scoring.mjs"),
+  ].join("\n");
   const principleScoring = readProjectFile("src/modules/game-simulator/autopilot-principle-scoring-decisions.mjs");
 
   expect(decisionEngine).toContain('from "./autopilot-principle-scoring-decisions.mjs"');

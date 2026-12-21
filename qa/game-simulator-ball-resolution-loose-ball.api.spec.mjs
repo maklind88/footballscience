@@ -180,7 +180,10 @@ test("game simulator ball resolution loose ball creates second-ball context for 
 });
 
 test("game simulator ball resolution loose ball is split out of the engine", () => {
-  const engineSource = readProjectFile("src/modules/game-simulator/ball-resolution-engine.mjs");
+  const engineSource = [
+    readProjectFile("src/modules/game-simulator/ball-resolution-engine.mjs"),
+    readProjectFile("src/modules/game-simulator/ball-execution-outcomes.mjs"),
+  ].join("\n");
   const looseBallSource = readProjectFile("src/modules/game-simulator/ball-resolution-loose-ball.mjs");
 
   expect(engineSource).toContain('from "./ball-resolution-loose-ball.mjs"');

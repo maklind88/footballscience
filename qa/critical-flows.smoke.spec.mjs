@@ -6314,7 +6314,8 @@ test("Periodization Today opens the real current date", async ({ page }) => {
   await expect(page.locator("#periodizationHeading")).toHaveText("May 2026");
   const selectedCard = page.locator('[data-periodization-date="2026-05-09"]');
   await expect(selectedCard).toHaveClass(/is-selected/);
-  await expect(selectedCard.locator(".periodization-day-md")).toHaveText("Match Day +1");
+  await expect(selectedCard.locator(".periodization-day-md")).toHaveText("MD +1");
+  await expect(selectedCard.locator(".periodization-day-md")).toHaveAttribute("title", "Match Day +1");
   await expect(selectedCard.locator(".periodization-day-main")).toHaveText("Matchday");
   const cardContentPositions = await selectedCard.evaluate((element) => ({
     activityY: element.querySelector(".periodization-day-main")?.getBoundingClientRect().y,
@@ -6459,10 +6460,10 @@ test("Periodization derives match day tags from schedule while preserving manual
   await bootApp(page);
   await openWorkspace(page, "periodization");
 
-  await expect(page.locator('[data-periodization-date="2026-05-08"] .periodization-day-md')).toHaveText("Match Day -2");
-  await expect(page.locator('[data-periodization-date="2026-05-07"] .periodization-day-md')).toHaveText("Match Day +3");
+  await expect(page.locator('[data-periodization-date="2026-05-08"] .periodization-day-md')).toHaveText("MD -2");
+  await expect(page.locator('[data-periodization-date="2026-05-07"] .periodization-day-md')).toHaveText("MD +3");
   await expect(page.locator('[data-periodization-date="2026-05-11"] .periodization-day-md')).toHaveCount(0);
-  await expect(page.locator('[data-periodization-date="2026-05-12"] .periodization-day-md')).toHaveText("Match Day +2");
+  await expect(page.locator('[data-periodization-date="2026-05-12"] .periodization-day-md')).toHaveText("MD +2");
 
   await page.locator('[data-periodization-date="2026-05-08"]').click();
   await expect(page.locator("[data-periodization-overlay]")).toBeVisible();
@@ -6486,7 +6487,7 @@ test("Periodization derives match day tags from schedule while preserving manual
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForPlatformShell(page);
   await openWorkspace(page, "periodization");
-  await expect(page.locator('[data-periodization-date="2026-05-08"] .periodization-day-md')).toHaveText("Match Day +1");
+  await expect(page.locator('[data-periodization-date="2026-05-08"] .periodization-day-md')).toHaveText("MD +1");
 });
 
 test("Periodization day notes persist after refresh", async ({ page }) => {

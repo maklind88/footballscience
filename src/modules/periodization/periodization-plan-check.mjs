@@ -2,12 +2,14 @@ import { getSchedulePlannerTone } from "../schedule/events.mjs";
 import { plannedSessionBlocks } from "./periodization-day-details.mjs";
 
 // Sessions are keyed by date, not by Schedule event. Never infer an end from the next activity.
-function slotMinutes(time) {
+export function trainingSlot(time) {
   const range = /^(\d{1,2}):([0-5]\d)\s*[-\u2013\u2014]\s*(\d{1,2}):([0-5]\d)$/.exec(String(time ?? "").trim());
-  if (!range) return 0;
+  if (!range) return null;
   const [, startHour, startMinute, endHour, endMinute] = range.map(Number);
-  if (startHour > 23 || endHour > 23) return 0;
-  return Math.max(0, (endHour - startHour) * 60 + endMinute - startMinute);
+  const start = startHour * 60 + startMinute;
+  const end = endHour * 60 + endMinute;
+  if (startHour > 23 || endHour > 23 || end <= start) return null;
+  return { start, end, minutes: end - start };
 }
 
 export function isTeamTraining(event) {
@@ -30,7 +32,7 @@ export function checkWeekPlan(days, sessions) {
     trainingDays++;
     const label = date.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" });
     const report = (icon, title, detail) => issues.push({ dateValue, label, icon, title, detail });
-    const slot = training.length === 1 ? slotMinutes(training[0].time) : 0;
+    const slot = training.length === 1 ? trainingSlot(training[0].time)?.minutes : 0;
     const session = sessions[dateValue];
     const blocks = plannedSessionBlocks(session);
     if (session && (!Array.isArray(session.blocks) || (session.date && session.date !== dateValue))) {
@@ -72,5 +74,6 @@ export function renderPlanCheck(days, sessions, escape, renderIcon = () => "") {
   const panel = `<div class="periodization-plan-check" id="${id}" hidden>
     ${rows || `<p>${empty}</p>`}${note}
   </div>`;
-  return { button, panel };
+  const missingLoad = new Set(issues.filter(issue => issue.icon === "performance-room").map(issue => issue.dateValue));
+  return { button, panel, missingLoad };
 }

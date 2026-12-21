@@ -6,7 +6,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 const days = {
-  "2026-05-04": { daySchedule: "Training", physicalLoad: "Hard", pitchSize: "SSG", matchPhases: ["In Possession"] },
+  "2026-05-04": { daySchedule: "Training", physicalLoad: "Hard", pitchSize: "SSG", matchPhases: ["In Possession"],
+    preTrainingVideo: "Set pieces", teamPrinciples: ["Break the press"] },
   "2026-05-05": { daySchedule: "Travel", physicalLoad: "Moderate" },
   "2026-05-06": { daySchedule: "Match", sessionType: "Match", physicalLoad: "Match" },
   "2026-05-07": { daySchedule: "Recovery", physicalLoad: "Low" },
@@ -14,8 +15,8 @@ const days = {
 };
 
 const calendarTones = {
-  light: { match: [255, 59, 48, .17], travel: [255, 149, 0, .16], recovery: [48, 176, 199, .13], off: [142, 142, 147, .26] },
-  dark: { match: [150, 37, 37, .26], travel: [190, 125, 35, .26], off: [95, 108, 125, .24] },
+  light: { travel: [255, 149, 0, .16], recovery: [48, 176, 199, .13] },
+  dark: { travel: [190, 125, 35, .26] },
 };
 
 function cssColor(values) {
@@ -45,7 +46,16 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
         localStorage.setItem("football-schedule-v1", JSON.stringify({
           selectedYear: 2026, selectedMonthIndex: 4, selectedDate: "2026-05-03",
           importVersion: "ncc-2026-numbers-v1",
-          events: [{ id: "period-theme-match", type: "match", date: "2026-05-06", title: "QA Match" }],
+          events: [
+            { id: "period-theme-training", type: "training", date: "2026-05-04", title: "Training", time: "09:30-10:10" },
+            { id: "period-theme-match", type: "match", date: "2026-05-06", title: "QA Match" },
+          ],
+        }));
+        localStorage.setItem("football-session-planner-v3", JSON.stringify({
+          selectedDate: "2026-05-04", sessions: { "2026-05-04": { date: "2026-05-04", blocks: [
+            { id: "block-1", label: "Block 1", title: "Pressing", minutes: 15 },
+            { id: "block-2", label: "Block 2", title: "Passing game", minutes: 25 },
+          ] } },
         }));
       }, { mode, days });
 
@@ -77,6 +87,7 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
         else expect(rect.left).toBeGreaterThanOrEqual(rects[index].right - 1);
       }
       await expect(training.locator(".pw-focus")).toHaveText("In Possession");
+      await expect(training.locator(".pw-video svg")).toBeVisible();
       await expect(training.locator(".periodization-load-gauge")).toBeVisible();
       await expect(training.locator(".periodization-pitch-icon")).toBeVisible();
       await week.screenshot({ path: testInfo.outputPath("periodization-week.png") });
@@ -85,7 +96,13 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
         expect(image).toContain(cssColor(values));
       }
       await expect(matchTag).toHaveText("QA Match");
-      await expect(matchTag).toHaveCSS("background-color", cssColor([255, 59, 48, .13]));
+      await expect(matchTag).toHaveCSS("background-color", cssColor([0, 0, 0, 0]));
+      await expect(off).toHaveCSS("background-color", cssColor(dark ? [27, 29, 33] : [246, 247, 249]));
+      const match = week.locator(".periodization-day-card.is-match");
+      await expect(match).toHaveCSS(layout === "mobile" ? "border-left-width" : "border-top-width", "3px");
+      const relative = training.locator(".periodization-day-md");
+      await expect(relative).toHaveText("MD -2");
+      expect(await relative.evaluate(el => getComputedStyle(el).color)).not.toBe(await matchTag.evaluate(el => getComputedStyle(el).color));
       const rail = week.locator('[aria-label="Microcycle load rhythm"]');
       const matchBar = rail.locator(".periodization-microcycle-load-day.is-match i");
       const offBar = rail.locator(".periodization-microcycle-load-day.is-off i").first();
@@ -107,7 +124,7 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
       await expect(training.locator(".periodization-pitch-icon")).toHaveCSS("background-color", cssColor([34, 131, 75]));
 
       if (dark) {
-        await expect(matchTag).toHaveCSS("color", cssColor([255, 154, 146]));
+        await expect(match).toHaveCSS(layout === "mobile" ? "border-left-color" : "border-top-color", cssColor([255, 154, 146]));
         await expect(off.locator(".periodization-day-main")).toHaveCSS("color", cssColor([196, 201, 209]));
         await expectFlat(period);
         await today.hover();
@@ -129,6 +146,15 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
       await expect(panel.locator(".periodization-load-gauge")).toBeVisible();
       await expect(panel.locator(".periodization-pitch-icon")).toBeVisible();
       await expect(panel.locator(".pv-priorities")).toContainText("In Possession");
+      await expect(panel.locator(".pv-order time")).toHaveText(["09:30", "09:45"]);
+      await expect(panel.locator(".pv-order strong")).toHaveText(["Pressing", "Passing game"]);
+      await expect(panel.locator(".pv-order li > small")).toHaveText(["15 min", "25 min"]);
+      await expect(panel.getByText("Break the press")).toBeHidden();
+      await expect(panel.getByText("Set pieces")).toBeHidden();
+      const preparation = panel.locator("summary").filter({ hasText: "Preparation" });
+      await preparation.press("Enter");
+      await expect(panel.getByText("Set pieces")).toBeVisible();
+      await preparation.press("Enter");
       expect(await panel.evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
       await expect(edit).toBeVisible();
       await expect(edit).toHaveText("");

@@ -161,14 +161,72 @@ test("The week and day only summarize accessible plans for this date and preserv
   available = true;
   const view = day();
   expect(overview()).toContain('class="pw-plan">2 blocks · 40 min');
-  expect(view).toContain("2 blocks · 40 min");
+  expect(view).toContain("Session Planner · 2 blocks");
+  expect(view).toContain("40 min");
   expect(view).toMatch(/Block 3<\/span>\s*<strong>Finish &amp; shoot/);
   expect(view).not.toMatch(/Block 2|Warmup exercise|Private/);
   expect(view.match(/Build Up/g)).toHaveLength(1);
-  expect(view.indexOf("Lunch")).toBeLessThan(view.indexOf("Training Blocks"));
-  expect(view.indexOf("Training Blocks")).toBeLessThan(view.indexOf("Video preview"));
+  expect(view.indexOf("Lunch")).toBeLessThan(view.indexOf("Session plan"));
+  expect(view.indexOf("Session plan")).toBeLessThan(view.indexOf("Video preview"));
   session.date = "2026-08-27";
   expect(overview() + day()).not.toMatch(/Pressing|Finish &amp; shoot|40 min/);
+});
+
+test("Session order times require one complete plan, including any warm-up, for the selected date", () => {
+  const date = "2026-08-26";
+  const day = { daySchedule: "Training", physicalLoad: "Hard" };
+  const event = { date, type: "training", title: "Training", time: "09:20-10:00" };
+  const warmUp = { label: "Warm Up", title: "Mobility", minutes: 10 };
+  const one = { label: "Block 1", title: "Press", minutes: 15 };
+  const two = { label: "Block 2", title: "Finish", minutes: 15 };
+  function show({ events = [event], blocks = [warmUp, one, two], overrides = {} } = {}) {
+    return createPeriodizationRenderer({
+      canCheckWeekPlan: () => true,
+      getSessionPlannerState: () => ({ sessions: { [date]: { date, blocks } } }),
+      getDay: () => ({ ...day, ...overrides }),
+      getScheduleEventsForDate: () => events,
+    }).renderDayOverlay(date, "view");
+  }
+  const html = show();
+  expect(html).toContain("09:30 – 10:00 · 30 min");
+  expect(html).toContain('<time datetime="09:45">09:45</time>');
+  expect(html).not.toContain("Mobility");
+  for (const ambiguous of [
+    { events: [] },
+    { events: [event, { ...event, time: "15:00-16:00" }] },
+    { events: [{ ...event, time: "09:20" }] },
+    { events: [{ ...event, time: "09:20-10:30" }] },
+    { events: [{ ...event, time: "09:20-09:50" }] },
+    { blocks: [{ ...warmUp, minutes: 0 }, one, two] },
+    { blocks: [warmUp, { ...one, time: "09:40" }, two] },
+    { blocks: [warmUp, two, one] },
+    { blocks: [warmUp, one, { ...two, label: "Block 3" }] },
+    { overrides: { daySchedule: "Off" } },
+  ]) {
+    const untimed = show(ambiguous);
+    expect(untimed).not.toContain("<time ");
+    expect(untimed).toContain("Finish");
+  }
+  const partial = show({ blocks: [one, { ...two, minutes: 0 }] });
+  expect(partial).not.toMatch(/<time |0 min|<small>15 min<\/small><\/h3>/);
+  expect(partial).toContain("15 min");
+  const manual = show({ overrides: { block1: "<replacement>" } });
+  expect(manual).not.toContain("<time ");
+  expect(manual).toContain("&lt;replacement&gt;");
+  expect(manual.match(/15 min/g)).toHaveLength(1);
+});
+
+test("Missing load is shown only with the corresponding Plan Check issue", () => {
+  let allowed = false;
+  const renderer = createPeriodizationRenderer({
+    canCheckWeekPlan: () => allowed, getSessionPlannerState: () => ({ sessions: {} }),
+    formatDateValue: date => date.toISOString().slice(0, 10),
+    getDay: date => ({ daySchedule: date === "2026-08-26" ? "Training" : "Off" }),
+  });
+  const week = () => renderer.renderWorkspace({ selectedYear: 2026, selectedMonthIndex: 7 }).bodyHtml;
+  expect(week()).not.toContain("pw-load-missing");
+  allowed = true;
+  expect(week().match(/pw-load-missing/g)).toHaveLength(1);
 });
 
 test("Read-only Periodization hides empty fields and all destructive actions without affecting Sessions", () => {

@@ -31,32 +31,43 @@ export function plannedSessionBlocks(session) {
   return exerciseBlocks(session).filter(hasExercise);
 }
 
-export function dayBlockTitles(day, session) {
-  const titles = new Map();
+export function blockMinutes(block) {
+  const raw = block?.minutes;
+  if (typeof raw !== "number" && typeof raw !== "string") return 0;
+  const value = Number(raw);
+  return Number.isSafeInteger(value) && value > 0 ? value : 0;
+}
+
+export function dayBlockRows(day, session) {
+  const exercises = new Map();
   // Resolve the slot before dropping placeholders, so a gap never shifts the next exercise.
   exerciseBlocks(session).forEach((block, index) => {
     if (!hasExercise(block)) return;
     const { blockNumber } = getSessionPlannerMedicalBlockRule(block, index + 1);
-    titles.set(blockNumber, String(block.title).trim());
+    exercises.set(blockNumber, block);
   });
   return [1, 2, 3, 4].map(number => {
     const manual = String(day["block" + number] ?? "").trim();
-    return manual && manual.toLowerCase() !== "not set" ? manual : titles.get(number);
-  });
+    const exercise = exercises.get(number);
+    const name = String(exercise?.title || "").trim();
+    const title = manual && manual.toLowerCase() !== "not set" ? manual : name;
+    const source = name && title === name ? exercise : null;
+    return { number, title, source, minutes: blockMinutes(source) };
+  }).filter(row => row.title);
 }
 
 export function sessionPlanSummary(session) {
   const blocks = plannedSessionBlocks(session);
   if (!blocks.length) return "";
-  const minutes = blocks.reduce((total, block) => total + Math.max(0, Number(block.minutes) || 0), 0);
+  const minutes = blocks.every(blockMinutes) ? blocks.reduce((total, block) => total + blockMinutes(block), 0) : 0;
   return `${blocks.length} ${blocks.length === 1 ? "block" : "blocks"}${minutes > 0 ? " · " + minutes + " min" : ""}`;
 }
 
-export function renderFold(label, items, summary = "") {
+export function renderFold(label, items) {
   const content = items.filter(Boolean);
   if (!content.length) return "";
   return `<details class="periodization-disclosure">
-    <summary><h3>${label}</h3><small>${summary || content.length}</small></summary>
+    <summary><h3>${label}</h3></summary>
     <div class="periodization-view-list">${content.join("")}</div>
   </details>`;
 }

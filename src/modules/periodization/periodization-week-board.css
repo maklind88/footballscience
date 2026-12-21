@@ -46,6 +46,21 @@
   box-shadow: none;
 }
 
+#periodizationBoard .periodization-day-card.is-off {
+  background: var(--fs-control-muted) !important;
+}
+
+#periodizationBoard .periodization-day-card.is-low {
+  background: var(--fs-panel-bg-strong) !important;
+}
+
+#periodizationBoard .periodization-day-card.is-match {
+  background: color-mix(in srgb, var(--fs-danger) 5%, var(--fs-panel-bg-strong)) !important;
+  border-color: var(--fs-danger) !important;
+  border-block-start: 3px solid var(--fs-danger);
+  padding-block-start: calc(.65rem - 3px);
+}
+
 #periodizationBoard .periodization-day-card:is(:focus-visible, .is-selected) {
   outline: 2px solid var(--fs-control-action);
   outline-offset: -2px;
@@ -121,18 +136,25 @@
 
 #periodizationBoard .periodization-day-md-row {
   grid-row: 3;
-  margin-block: .15rem .25rem;
+  margin-block: .1rem .35rem;
 }
 
 #periodizationBoard .periodization-day-md {
   display: inline-block;
-  padding: .2rem .4rem;
+  padding: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--fs-danger) 83%, var(--fs-text-strong));
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.3;
   font-weight: 650;
-  font-size: .72rem;
-  border-radius: 6px;
+  font-size: .8125rem;
+}
+
+#periodizationBoard .periodization-day-md.is-offset {
+  font-weight: 550;
+  font-size: .78rem;
+  color: color-mix(in srgb, var(--fs-text-muted) 85%, var(--fs-text-strong));
 }
 
 #periodizationBoard :is(.pw-focus, .pw-video) {
@@ -144,7 +166,7 @@
   overflow: hidden;
 }
 
-#periodizationBoard .pw-focus { grid-row: 4; font-weight: 600; }
+#periodizationBoard .pw-focus { grid-row: 4; font-weight: 650; font-size: .875rem; }
 #periodizationBoard .pw-plan,
 #periodizationBoard .pw-video {
   color: var(--fs-text-muted);
@@ -154,7 +176,16 @@
 
 #periodizationBoard .pw-plan { grid-row: 5; margin-top: .2rem; }
 #periodizationBoard .pw-video { grid-row: 6; }
-#periodizationBoard .pw-video b { color: var(--fs-text); font-weight: 600; }
+#periodizationBoard .pw-video svg {
+  width: 14px;
+  height: 14px;
+  margin-right: .3rem;
+  vertical-align: -.16rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
 
 #periodizationBoard :is(.pw-load, .pw-pitch) {
   min-width: 0;
@@ -165,6 +196,11 @@
 }
 
 #periodizationBoard .pw-load { grid-row: 7; padding-top: .85rem; }
+#periodizationBoard .pw-load-missing {
+  font-weight: 550;
+  color: var(--fs-text-muted);
+  font-size: .8rem;
+}
 #periodizationBoard .pw-pitch { grid-row: 8; padding-top: .55rem; }
 #periodizationBoard .pw-pitch .periodization-pitch-icon { flex-basis: 2.72rem; }
 #periodizationBoard .pw-load .periodization-load-label {
@@ -203,6 +239,12 @@
   }
 
   #periodizationBoard .periodization-day-card:has(+ .periodization-day-edit) { padding-right: 3.15rem; }
+  #periodizationBoard .periodization-day-card.is-match {
+    border-block-start: 0;
+    border-inline-start: 3px solid var(--fs-danger);
+    padding-block-start: .7rem;
+    padding-inline-start: calc(.85rem - 3px);
+  }
   #periodizationBoard .periodization-day-edit {
     width: 44px;
     height: 44px;
@@ -241,7 +283,9 @@
     padding-inline: .45rem;
   }
   #periodizationBoard .periodization-day-card:has(+ .periodization-day-edit) { padding-right: 2.85rem; }
-  #periodizationBoard .periodization-day-md { font-size: .7rem; padding-inline: .25rem; }
+  #periodizationBoard .periodization-day-card.is-match { padding-inline-start: calc(.45rem - 3px); }
+  #periodizationBoard .periodization-day-md { font-size: .78rem; }
+  #periodizationBoard .pw-focus { font-size: .8125rem; }
   #periodizationBoard .pw-load .periodization-load-label { font-size: .72rem; }
   #periodizationBoard .pw-plan { font-size: .7rem; }
 }

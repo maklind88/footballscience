@@ -1745,7 +1745,6 @@ ${renderRtpExerciseCards(profile, 3)}
     const injuryPlanForm = event.target.closest("#medicalInjuryPlanForm");
     if (injuryPlanForm) {
       actions.persistMedicalInjuryPlanDraftFromForm?.(injuryPlanForm);
-      return;
     }
   };
 

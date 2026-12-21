@@ -24,8 +24,11 @@ function copy(item, today) {
   const players = count + " player" + plural;
   const day = date === today ? "Today" : formatHomeDate(date);
   switch (kind) {
-    case "training-review": return [date === today ? "Review today’s training" : "Review training · " + day,
-      item.start && item.end ? "NCC Training · " + item.start + "–" + item.end : "Team training · Reflection due"];
+    case "training-review": {
+      const pending = !item.teamPending ? "Your reflection due" : !item.personalPending ? "Team reflection due" : "Team and personal reflections due";
+      return [date === today ? "Review today’s training" : "Review training · " + day,
+        item.start && item.end ? pending + " · " + item.start + "–" + item.end : pending];
+    }
     case "reflections": return [players + " shared feedback", "FS Player · Unread reflections"];
     case "idp-reviews": return [count + " IDP review" + plural + " due", "Player development"];
     case "availability": return ["Player availability updated", "Squad · " + players];

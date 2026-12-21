@@ -116,12 +116,15 @@ test("A failed agenda cannot suppress an outstanding training review, and comple
   const ctx = await context("coach", { loadAgenda: denied });
   ctx.deps.checkCoach = async () => ({ ok: false, status: 403 });
   const completed = new Set();
-  const sources = { coach: async () => [], schedule: denied, completed: async () => completed };
+  const personal = new Set();
+  const sources = { coach: async () => [], schedule: denied, completed: async () => completed, personal: async () => personal };
   const pending = await collect(ctx, sources);
   expect(pending).toMatchObject({ canReflect: true, partial: true,
     notices: [{ kind: "training-review", date, start: "11:00", end: "12:30", revision }] });
   expect(await collect(ctx, sources)).toEqual(pending);
   completed.add(date);
+  expect((await collect(ctx, sources)).notices).toMatchObject([{ teamPending: false, personalPending: true }]);
+  personal.add(date);
   expect((await collect(ctx, sources)).notices).toEqual([]);
 });
 

@@ -6,7 +6,8 @@ const { coachNotices } = require("./_lib/home-coach-notices.js");
 const { healthNotices } = require("./_lib/home-health-notices.js");
 const { scheduleNotices } = require("./_lib/home-schedule-notices.js");
 const { trainingAccess, trainingNotices } = require("./_lib/home-training-notices.js");
-const { completedDates } = require("./_lib/session-reflections.js");
+const { completedDates, personalDates } = require("./_lib/session-reflections.js");
+const { canReadCoaches } = require("./_lib/reflection-readers.js");
 
 const coachRoles = new Set(["admin", "club-admin", "team-admin", "coach"]);
 const source = {
@@ -35,6 +36,9 @@ function project(ctx, row) {
       if (row[key]) item[key] = row[key];
     }
   } else if (kind === "training-review") {
+    item.teamPending = row.teamPending === true;
+    item.personalPending = row.personalPending === true;
+    if (!item.teamPending && !item.personalPending) return null;
     if (row.start && row.end) Object.assign(item, { start: row.start, end: row.end });
   } else {
     if (!Number.isSafeInteger(row.count) || row.count < 1) return null;
@@ -49,7 +53,7 @@ function project(ctx, row) {
 
 async function collect(ctx, {
   coach = coachNotices, health = healthNotices, training = trainingNotices,
-  access = trainingAccess, completed = completedDates, schedule = scheduleNotices,
+  access = trainingAccess, completed = completedDates, personal = personalDates, schedule = scheduleNotices,
 } = {}) {
   let canReflect = false;
   const deps = ctx.canView("player-profiles") ? ctx.deps : { ...ctx.deps, participation: async () => null };
@@ -60,7 +64,8 @@ async function collect(ctx, {
     if (ctx.canView("session-planner")) operations.push(async () => {
       canReflect = await access(ctx, ctx.deps);
       if (!canReflect) return [];
-      return training({ ...ctx, completedDates: await completed(ctx) }, ctx.deps);
+      const [completedDates, personalDates] = await Promise.all([completed(ctx), personal(ctx)]);
+      return training({ ...ctx, completedDates, personalDates }, ctx.deps);
     });
   } else if ((ctx.role === "medical" && ctx.canView("medical-team")) ||
       (ctx.role === "performance" && ctx.canView("performance-room"))) {
@@ -71,7 +76,7 @@ async function collect(ctx, {
     notices: results.flatMap(r => r.value || []) };
 }
 
-function createHandler({ readActor = getCurrentActor, context = staffContext, sources } = {}) {
+function createHandler({ readActor = getCurrentActor, context = staffContext, sources, readers = canReadCoaches } = {}) {
   return async (req, res) => {
     sendCorsHeaders(res);
     res.setHeader("Cache-Control", "private, no-store");
@@ -85,14 +90,16 @@ function createHandler({ readActor = getCurrentActor, context = staffContext, so
       if (query.size !== 1 || !query.get("teamId")) return fail(400, "Choose one team.");
       const ctx = await context(actor, query.get("teamId"));
       if (!ctx) return fail(403, "Active staff required.");
-      const feed = await collect(ctx, sources);
+      const [feed, reviewAccess] = await Promise.all([
+        collect(ctx, sources), Promise.resolve().then(() => readers(ctx)).catch(() => false),
+      ]);
       const ttl = ctx.agenda ? Math.max(0, Math.min(ctx.agenda.remainingMs - (Date.now() - ctx.now), 120000)) : 120000;
       if (!ttl) {
         feed.notices = feed.notices.filter(item => item.kind !== "schedule-change");
         feed.partial = true;
       }
       return sendJson(res, 200, { ok: true, userId: actor.id, teamId: ctx.team.id, role: ctx.role,
-        today: ctx.date, refreshMs: ttl, ...feed });
+        today: ctx.date, refreshMs: ttl, canReadCoaches: reviewAccess === true, ...feed });
     } catch {
       return fail(503, "Staff notifications unavailable.");
     }

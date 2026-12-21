@@ -74,33 +74,54 @@ async function installStaffFeed(page, actor, feed) {
     expect(new URL(request.url()).searchParams.get("teamId")).toBeTruthy();
     return route.fulfill({ json: {
       ...identity, role: actor.app_metadata.role, today, canReflect: Boolean(feed.canReflect),
+      canReadCoaches: Boolean(feed.readers),
       refreshMs: 120000, partial: false, notices: feed.notices,
     } });
   });
-  if (!feed.canReflect) return;
+  if (!feed.canReflect && !feed.readers) return;
   const days = ["2026-12-03", "2026-12-02"];
   const entries = new Map();
+  const mine = new Map();
   await page.route("**/api/session-reflections**", route => {
     const request = route.request();
     expect(request.headers().authorization).toBe("Bearer " + token);
     const query = new URL(request.url()).searchParams;
     const date = query.get("date") || days[0];
     expect(days).toContain(date);
+    if (query.has("view")) {
+      expect(request.method()).toBe("GET");
+      expect(query.get("view")).toBe("coaches");
+      feed.reads++;
+      if (!feed.readers) return route.fulfill({ status: 403, json: { ok: false } });
+      return route.fulfill({ json: { ...identity, date, days: days.map(date => ({ date })), view: "coaches",
+        coaches: [{ name: "Coach A", entries: [{ at: Date.parse(today), observed: "Team spacing", performance: "My feedback was clear", next: "Listen first" }] }] } });
+    }
+    expect(feed.canReflect).toBe(true);
     const saved = entries.get(date) || [];
+    const own = mine.get(date) || [];
     if (request.method() === "POST") {
       const body = request.postDataJSON();
-      const { worked, adjust, next } = body;
-      expect(body).toEqual({ date, teamId, revision: saved.length, worked, adjust, next });
+      const { worked, adjust, next, scope, performance, observed } = body;
+      const personal = scope === "personal";
+      expect(body).toEqual(personal ? { date, teamId, scope, revision: own.length, observed, performance, next }
+        : { date, teamId, scope: "team", revision: saved.length, worked, adjust, next });
       feed.writes.push(body);
       if (feed.rejectFirst && feed.writes.length === 1) {
         return route.fulfill({ status: 503, json: { ok: false, reason: "Save could not be confirmed." } });
       }
-      entries.set(date, [{ at: Date.parse(today), mine: true, worked, adjust, next }, ...saved]);
-      feed.notices = feed.notices.filter(row => row.kind !== "training-review" || row.date !== date);
-      return route.fulfill({ json: { ...identity, date, saved: true } });
+      if (personal) mine.set(date, [{ at: Date.parse(today), observed, performance, next }, ...own]);
+      else entries.set(date, [{ at: Date.parse(today), mine: true, worked, adjust, next }, ...saved]);
+      feed.notices = feed.notices.filter(row => {
+        if (row.kind !== "training-review" || row.date !== date) return true;
+        row.teamPending = !entries.has(date);
+        row.personalPending = !mine.has(date);
+        return row.teamPending || row.personalPending;
+      });
+      return route.fulfill({ json: { ...identity, date, scope, saved: true } });
     }
     return route.fulfill({ json: {
-      ...identity, date, revision: saved.length, entries: saved, days: days.map(day => ({ date: day, saved: entries.has(day) })),
+      ...identity, date, revision: saved.length, entries: saved, personal: { revision: own.length, entries: own },
+      days: days.map(day => ({ date: day, saved: entries.has(day), personalSaved: mine.has(day) })),
       notes: [{ label: "Pressing", note: "Move the line earlier" }],
     } });
   });
@@ -418,10 +439,10 @@ for (const [role, kinds, sticky] of [
   });
 }
 
-test("Training feedback survives dismissal, reload and failed saves until all three answers are saved", async ({ page, baseURL }, info) => {
+test("Training feedback survives dismissal, reload and failed saves until the team and personal reflections are saved", async ({ page, baseURL }, info) => {
   const date = "2026-12-03";
   const feed = { canReflect: true, writes: [], rejectFirst: true, notices: [
-    { kind: "training-review", date, time: "13:30", start: "11:00", end: "12:30", revision: "b".repeat(64) },
+    { kind: "training-review", date, teamPending: true, personalPending: true, time: "13:30", start: "11:00", end: "12:30", revision: "b".repeat(64) },
   ] };
   await openHome(page, baseURL, { role: "coach", feed });
   const card = page.locator("[data-home-notifications]");
@@ -457,7 +478,22 @@ test("Training feedback survives dismissal, reload and failed saves until all th
   await expect(review).toHaveCount(1);
   await submit.click();
   await expect(reflection.locator(".reflection-success")).toBeVisible();
-  expect(feed.writes[1]).toEqual({ ...answers, date, teamId, revision: 0 });
+  expect(feed.writes[1]).toEqual({ ...answers, scope: "team", date, teamId, revision: 0 });
+  await expect(reflection.locator('[data-switch="coaches"]')).toHaveCount(0);
+  await reflection.locator("[data-close]").click();
+  await expect(review).toContainText("Your reflection due");
+  await expect(bell).toHaveAttribute("data-unread");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForHome(page);
+  await review.click();
+  await expect(reflection.locator('[name="performance"]')).toBeVisible();
+  await expect(reflection).toContainText("readers selected in Admin");
+  await reflection.screenshot({ path: info.outputPath("my-reflection.png") });
+  const thoughts = { observed: "The press was late", performance: "I waited too long", next: "Coach earlier" };
+  for (const [key, value] of Object.entries(thoughts)) await reflection.locator('[name="' + key + '"]').fill(value);
+  await submit.click();
+  await expect(reflection.locator(".reflection-success")).toBeVisible();
+  expect(feed.writes[2]).toEqual({ ...thoughts, scope: "personal", date, teamId, revision: 0 });
   await reflection.locator("[data-close]").click();
   await expect(card.getByRole("status")).toContainText("up to date");
   await expect(bell).not.toHaveAttribute("data-unread");
@@ -465,14 +501,41 @@ test("Training feedback survives dismissal, reload and failed saves until all th
   await waitForHome(page);
   await card.locator("[data-reflections]").click();
   await expect(reflection.locator(".reflection-history")).toContainText(answers.worked);
+  await expect(reflection).not.toContainText(thoughts.performance);
   await reflection.screenshot({ path: info.outputPath("training-history.png") });
   await day.selectOption("2026-12-02");
   await expect(reflection.locator('[name="worked"]')).toHaveValue("");
   await day.selectOption(date);
   await expect(reflection.locator(".reflection-history")).toContainText(answers.next);
+  await reflection.locator('.reflection-modes [data-switch="personal"]').click();
+  await expect(reflection.locator(".reflection-history")).toContainText(thoughts.performance);
   await reflection.locator("[data-close]").click();
   await expect(review).toHaveCount(0);
 });
+
+for (const role of ["admin", "performance"]) {
+  test("Individual reflections for an authorized reader are separate and read-only · " + role, async ({ page, baseURL }, info) => {
+    const feed = { readers: true, reads: 0, canReflect: role === "admin", writes: [], notices: [] };
+    await openHome(page, baseURL, { role, feed });
+    await page.locator("[data-reflections]").click();
+    const dialog = page.locator(".home-reflections");
+    if (role === "admin") {
+      await expect(dialog.locator('[name="worked"]')).toBeVisible();
+      expect(feed.reads).toBe(0);
+      await dialog.locator('[data-switch="coaches"]').click();
+    }
+    await dialog.getByText("Coach A", { exact: false }).first().click();
+    await expect(dialog.getByText("My feedback was clear")).toBeVisible();
+    await expect(dialog.locator("textarea, [data-add], [type=submit]")).toHaveCount(0);
+    await dialog.screenshot({ path: info.outputPath("reader-" + role + ".png") });
+    feed.readers = false;
+    await dialog.getByRole("combobox", { name: "Training day" }).selectOption("2026-12-02");
+    await expect(dialog).toContainText("Access to this view is no longer available");
+    await expect(dialog).not.toContainText("My feedback was clear");
+    expect(feed.writes).toHaveLength(0);
+    expect(feed.reads).toBe(2);
+  });
+}
 
 test("Home search filters in place, dismisses outside and opens the clicked match", async ({ page, baseURL }, info) => {
   await openHome(page, baseURL);

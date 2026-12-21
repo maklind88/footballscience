@@ -17,7 +17,6 @@ const planKey = "football-periodization-v2";
 const sessionsKey = "football-session-planner-v3";
 const minute = 60_000;
 const coachRoles = new Set(["admin", "club-admin", "team-admin", "coach"]);
-const finished = new Set(["same", "adjusted", "cancelled"]);
 
 async function stateRecord(read, key) {
   const result = await read(key);
@@ -149,7 +148,11 @@ async function getEligibleDays(ctx, deps = {}) {
 async function trainingNotices(ctx, deps = {}) {
   const auth = await permissions(ctx, deps);
   if (!auth) return [];
-  const rows = (await dueDays(ctx, auth.read)).filter(day => !ctx.completedDates?.has(day.date));
+  // A tactical report does not answer either reflection. Only a cancelled
+  // training day can retire both without the coaching staff submitting them.
+  const rows = (await dueDays(ctx, auth.read)).map(day => ({
+    ...day, teamPending: !ctx.completedDates?.has(day.date), personalPending: !ctx.personalDates?.has(day.date),
+  })).filter(day => day.teamPending || day.personalPending);
   if (!rows.length || !await tacticalAccess(ctx, auth.access, deps)) return rows;
   const store = (await stateRecord(auth.read, planKey))?.[deliveryKey];
   if (!store) return rows;
@@ -157,7 +160,7 @@ async function trainingNotices(ctx, deps = {}) {
     throw new Error("Invalid team review.");
   }
   // The most recent event is authoritative, including an undo with a null result.
-  return rows.filter(day => !finished.has(store.days[day.date]?.events?.[0]?.result?.status));
+  return rows.filter(day => store.days[day.date]?.events?.[0]?.result?.status !== "cancelled");
 }
 
 async function trainingContext(ctx, date, deps = {}) {

@@ -1,5 +1,6 @@
 import { filterAdminUsers } from "./admin-workspace-view.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
+import { createAdminReflectionReaders } from "./admin-reflection-readers.mjs";
 
 export function createAdminRuntimeService(deps = {}) {
   const {
@@ -33,6 +34,7 @@ export function createAdminRuntimeService(deps = {}) {
   const getCurrentUser = () => call("getCurrentPlatformUser");
   const getStructure = () => call("getPlatformStructureState");
   const renderAdmin = (message = "") => service.renderAdminWorkspace(message);
+  const mountReflectionReaders = createAdminReflectionReaders(deps);
 
   async function openCredentialsMailto(user, temporaryPassword = "") {
     const body = buildPlatformUserCredentialMessage(user, temporaryPassword);
@@ -275,6 +277,7 @@ export function createAdminRuntimeService(deps = {}) {
     if (!call("isCurrentPlatformUserAdmin")) {
       ui.adminWorkspace.innerHTML = adminWorkspaceRenderer.renderNotAdmin();
       call("mountTeamSeasons", null);
+      mountReflectionReaders(null);
       return;
     }
     const allUsers = call("getPlatformUsers");
@@ -354,6 +357,7 @@ export function createAdminRuntimeService(deps = {}) {
       users,
     });
     call("mountTeamSeasons", workspace.querySelector?.("[data-admin-team-seasons]"));
+    mountReflectionReaders(workspace.querySelector?.("[data-admin-reflection-readers]"));
     if (adminSearchQuery) filterAdminUsers(workspace, adminSearchQuery);
     if (searchHadFocus) workspace.querySelector("[data-admin-user-search-input]")?.focus({ preventScroll: true });
   }

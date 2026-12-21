@@ -366,7 +366,7 @@ const platformPermissionMatrix = Object.freeze([
     admin: scopedAdminRoles,
     observe: scopedAdminRoles,
   }, {
-    routes: ["/api/admin-users", "/api/player-account-requests", "/api/send-reset", "/api/user-lookup"],
+    routes: ["/api/admin-users", "/api/reflection-readers", "/api/player-account-requests", "/api/send-reset", "/api/user-lookup"],
   }),
   moduleContract("profile", "Profile", "user", {
     read: allAuthenticatedRoles,
@@ -424,6 +424,12 @@ const apiRouteSecurity = Object.freeze({
     actions: Object.freeze({ GET: "read", POST: "write", PUT: "write", PATCH: "write", DELETE: "delete" }),
     rateLimits: Object.freeze({ read: 80, write: 30, delete: 10 }),
     enforcePermission: false,
+  }),
+  "/api/reflection-readers": Object.freeze({
+    moduleId: "admin-users",
+    actions: Object.freeze({ GET: "admin", POST: "admin" }),
+    rateLimits: Object.freeze({ admin: 30 }),
+    enforcePermission: true,
   }),
   "/api/player-account-requests": Object.freeze({
     moduleId: "admin-users",

@@ -87,6 +87,30 @@ body.is-dark-mode dialog.home-reflections {
 .home-reflections button[data-reload] { padding: .3rem .25rem; color: var(--reflection-link); }
 .home-reflections :is(button, summary):hover { background: var(--fs-button-bg-hover, #eff3fa); }
 .home-reflections :disabled { opacity: .65; cursor: wait; }
+.home-reflections header div { flex: 1; }
+.home-reflections header p { line-height: 1.35; margin-top: .15rem; }
+.home-reflections .reflection-modes:not([hidden]) {
+  display: flex;
+  margin: 0 var(--reflection-space) .7rem;
+  padding: .22rem;
+  border-radius: .8rem;
+  background: color-mix(in srgb, var(--reflection-muted) 11%, var(--reflection-paper));
+}
+.home-reflections .reflection-modes button {
+  padding: .5rem .25rem;
+  font-size: .82rem;
+  color: var(--reflection-muted);
+  flex: 1 1 auto;
+  gap: .24rem;
+}
+.home-reflections .reflection-modes [aria-pressed="true"] {
+  background: var(--reflection-paper);
+  color: var(--reflection-ink);
+  box-shadow: 0 1px 4px #0a182024;
+}
+.home-reflections .reflection-modes span { display: flex; color: var(--reflection-success); }
+.home-reflections .reflection-modes svg { width: .9rem; height: .9rem; stroke-width: 2.4; }
+.home-reflections .reflection-history + .reflection-history { border-top: 1px solid var(--reflection-line); }
 
 .home-reflections .reflection-day {
   position: relative;
@@ -167,7 +191,10 @@ body.is-dark-mode dialog.home-reflections {
 }
 .home-reflections footer > button { background: var(--reflection-save); color: #fff; }
 .home-reflections footer > button:hover { background: #345986; }
+.home-reflections footer [data-add]:has(+ button) { color: var(--reflection-link); background: none; margin-left: auto; }
+.home-reflections footer [data-switch] { gap: .45rem; }
 @media (max-width: 480px) {
+  .home-reflections .reflection-modes button { font-size: .76rem; white-space: normal; }
   dialog.home-reflections { max-height: calc(100dvh - 1rem); }
   .home-reflections header span { display: none; }
   .home-reflections footer { flex-wrap: wrap; }

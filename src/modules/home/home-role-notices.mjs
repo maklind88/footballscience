@@ -20,12 +20,13 @@ export function createRoleNotices({ api, scope, onChange }) {
     reflections.reset();
   }
 
-  async function request(state, path, date, body) {
+  async function request(state, path, date, body, readers = false) {
     if (!isCurrent(state)) throw new Error("Account changed");
     const token = await auth().getAccessToken();
     if (!token || !isCurrent(state)) throw new Error("Account changed");
     const query = new URLSearchParams({ teamId: state.localTeamId });
     if (date) query.set("date", date);
+    if (readers) query.set("view", "coaches");
     const response = await win.fetch(path + "?" + query, {
       method: body ? "POST" : "GET", cache: "no-store", credentials: "omit", redirect: "error",
       signal: AbortSignal.any([state.controller.signal, AbortSignal.timeout(18000)]),
@@ -41,10 +42,14 @@ export function createRoleNotices({ api, scope, onChange }) {
 
   const reflections = createHomeReflections({
     doc,
-    request: (date, body) => request(current, "/api/session-reflections", date, body),
-    onSaved(date) {
+    request: (date, body, readers) => request(current, "/api/session-reflections", date, body, readers),
+    onSaved(date, mode) {
       if (!isCurrent(current)) return;
-      current.notices = current.notices.filter(row => row.kind !== "training-review" || row.date !== date);
+      current.notices = current.notices.filter(row => {
+        if (row.kind !== "training-review" || row.date !== date) return true;
+        row[mode === "personal" ? "personalPending" : "teamPending"] = false;
+        return row.personalPending || row.teamPending;
+      });
       current.version++;
       onChange();
       void refresh();
@@ -67,15 +72,18 @@ export function createRoleNotices({ api, scope, onChange }) {
       state.today = data.today;
       state.notices = data.notices;
       state.canReflect = data.canReflect === true;
-      if (!state.canReflect) reflections.reset();
+      state.canReadCoaches = data.canReadCoaches === true;
+      reflections.syncAccess(access());
       state.partial = Boolean(data.partial);
       delay = Math.min(delay, Number(data.refreshMs) || delay);
     } catch (error) {
       if (!isCurrent(state)) return;
+      state.canReadCoaches = false;
       if ([401, 403].includes(error.status)) {
         state.canReflect = false;
         reflections.reset();
       }
+      reflections.syncAccess(access());
       state.notices = state.canReflect ? state.notices.filter(row => row.kind === "training-review") : [];
       state.partial = true;
       delay = 45000;
@@ -110,8 +118,10 @@ export function createRoleNotices({ api, scope, onChange }) {
     return noticeRows(current, api);
   }
 
-  function canReflect() {
-    return Boolean(isCurrent(current) && current.canReflect && api.getWorkspaces().some(w => w.id === "session-planner"));
+  function access() {
+    if (!isCurrent(current)) return {};
+    return { write: current.canReflect && api.getWorkspaces().some(w => w.id === "session-planner"),
+      read: current.canReadCoaches };
   }
   win.addEventListener("platform:user-change", () => {
     if (!isCurrent(current)) reset();
@@ -124,7 +134,13 @@ export function createRoleNotices({ api, scope, onChange }) {
   });
   return {
     rows, checkOnOpen: () => refresh(15000),
-    status: () => ({ canReflect: canReflect(), loading: current?.loading, partial: current?.partial }),
-    reflect: date => { if (canReflect()) return reflections.open(date); },
+    status() {
+      const { read, write } = access();
+      return { canReflect: read || write, loading: current?.loading, partial: current?.partial };
+    },
+    reflect(date) {
+      const permissions = access();
+      if (permissions.write || permissions.read) return reflections.open(date, permissions);
+    },
   };
 }

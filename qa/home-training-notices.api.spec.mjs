@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 const { trainingAccess, trainingNotices, trainingContext, getEligibleDays } =
   createRequire(import.meta.url)("../api/_lib/home-training-notices.js");
 const date = "2027-01-21";
+const pending = { teamPending: true, personalPending: true };
 const training = { type: "training", title: "Training", date, time: "11:00–12:30" };
 const owner = {
   teamId: "cc288be1-053e-4282-aa72-d9766b725575",
@@ -44,12 +45,12 @@ test("Home review opens after lunch or 30 minutes after the final team training 
   const { ctx, deps, schedule } = fixture();
   expect(await trainingNotices({ ...ctx, now: now("13:29") }, deps)).toEqual([]);
   expect(await trainingNotices(ctx, deps)).toEqual([
-    { kind: "training-review", date, time: "13:30", start: "11:00", end: "12:30" },
+    { kind: "training-review", date, time: "13:30", start: "11:00", end: "12:30", ...pending },
   ]);
   schedule.events.push({ ...training, time: "16:00-17:15" });
   expect(await trainingNotices({ ...ctx, now: now("17:44") }, deps)).toEqual([]);
   expect(await trainingNotices({ ...ctx, now: now("17:45") }, deps)).toEqual([
-    { kind: "training-review", date, time: "17:45", start: "16:00", end: "17:15" },
+    { kind: "training-review", date, time: "17:45", start: "16:00", end: "17:15", ...pending },
   ]);
 });
 
@@ -61,25 +62,32 @@ test("Home uses approved NCC times without leaking agenda details or waiting for
     ...["Lift on field", "IDP on field", "Training review"].map(title => ({ ...approved, title, end: date + "T21:00:00.000Z" })),
   ] };
   expect(await trainingNotices(ctx, deps)).toEqual([
-    { kind: "training-review", date, time: "13:30", start: "11:00", end: "12:30" },
+    { kind: "training-review", date, time: "13:30", start: "11:00", end: "12:30", ...pending },
   ]);
   ctx.agenda.entries.push({ ...approved, start: date + "T20:00:00.000Z", end: date + "T21:30:00.000Z" });
   expect(await trainingNotices(ctx, deps)).toEqual([]);
   expect(await trainingNotices({ ...ctx, now: now("17:00") }, deps)).toMatchObject([{ time: "17:00" }]);
 });
 
-test("Persist unfinished days across midnight, including undo. Exercise notes and read receipts never complete a review", async () => {
+test("Both reviews persist across midnight and tactical changes. Only cancellation suppresses unfinished work", async () => {
   const { ctx, deps, plan, schedule } = fixture();
   const previous = "2026-12-21";
   schedule.events.push({ ...training, date: previous, time: "" }, { ...training, date: "2026-12-20" });
   const rows = () => trainingNotices(ctx, deps).then(list => list.map(row => row.date));
   expect(await rows()).toEqual([date, previous]);
   ctx.completedDates = new Set([previous]);
-  expect(await rows()).toEqual([date]);
-  for (const status of ["same", "adjusted", "cancelled"]) {
+  ctx.personalDates = new Set([date]);
+  expect(await trainingNotices(ctx, deps)).toMatchObject([
+    { date, teamPending: true, personalPending: false },
+    { date: previous, teamPending: false, personalPending: true },
+  ]);
+  ctx.personalDates.add(previous);
+  for (const status of ["same", "adjusted"]) {
     plan.days[date] = { events: [{ result: { status } }] };
-    expect(await rows()).toEqual([]);
+    expect(await rows()).toEqual([date]);
   }
+  plan.days[date].events.unshift({ result: { status: "cancelled" } });
+  expect(await rows()).toEqual([]);
   plan.days[date].events.unshift({ undo: true, result: null });
   expect(await rows()).toEqual([date]);
   ctx.completedDates.add(date);
@@ -95,7 +103,7 @@ test("Only eligible team trainings generate a review and a start-only time uses 
   expect(await trainingNotices(ctx, deps)).toEqual([]);
   schedule.events.push({ ...training, time: "15:00" });
   expect(await trainingNotices({ ...ctx, now: now("16:59") }, deps)).toEqual([]);
-  expect(await trainingNotices({ ...ctx, now: now("17:00") }, deps)).toEqual([{ kind: "training-review", date, time: "17:00" }]);
+  expect(await trainingNotices({ ...ctx, now: now("17:00") }, deps)).toEqual([{ kind: "training-review", date, time: "17:00", ...pending }]);
 });
 
 test("Review context separates per-block and keeper notes from a date-matched authorized tactical review", async () => {

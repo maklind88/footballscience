@@ -125,6 +125,7 @@ export function createAdminStructureRenderer(options = {}) {
       <section class="admin-organization" aria-labelledby="adminOrganizationTitle">
         <h2 id="adminOrganizationTitle">Clubs &amp; teams</h2>
         <div data-admin-team-seasons></div>
+        <div data-admin-reflection-readers hidden></div>
         ${renderSetup(clubs, canCreateClub, canCreateTeam, setupOpen)}
         ${groups.join("") || '<p class="admin-organization-empty">No clubs or teams in your scope.</p>'}
       </section>

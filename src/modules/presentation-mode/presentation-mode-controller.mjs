@@ -1120,6 +1120,31 @@ export function createPresentationModeController(dependencies = {}) {
     state.redoStack = [];
   }
 
+  function resetEditorInteractions() {
+    state.drawShape = null;
+    state.dragSlideIndex = null;
+    state.dragShape = null;
+    state.dragTextField = null;
+    state.dragTextBox = null;
+    state.resizeShape = null;
+    state.resizeInfoMedia = null;
+    state.resizeTextField = null;
+    state.resizeTextBox = null;
+    state.shapeDrawTool = null;
+    state.contextMenu = null;
+  }
+
+  function clearEditorInteractionClasses() {
+    documentRef.body?.classList?.remove("is-presentation-shape-drawing");
+    documentRef.body?.classList?.remove("is-presentation-text-field-dragging");
+    documentRef.body?.classList?.remove("is-presentation-text-field-resizing");
+    documentRef.body?.classList?.remove("is-presentation-text-box-dragging");
+    documentRef.body?.classList?.remove("is-presentation-text-box-resizing");
+    documentRef.body?.classList?.remove("is-presentation-shape-dragging");
+    documentRef.body?.classList?.remove("is-presentation-shape-resizing");
+    documentRef.body?.classList?.remove("is-presentation-info-media-resizing");
+  }
+
   function restoreHistorySnapshot(snapshot = {}) {
     const dateValue = normalizeDateValue(snapshot.dateValue, state.dateValue);
     const meetingType = normalizePresentationMeetingType(snapshot.meetingType || state.meetingType);
@@ -1145,25 +1170,8 @@ export function createPresentationModeController(dependencies = {}) {
     state.meetingType = meetingType;
     state.activeShapeTarget = clonePlain(snapshot.state?.activeShapeTarget);
     state.activeTextTarget = clonePlain(snapshot.state?.activeTextTarget);
-    state.drawShape = null;
-    state.dragSlideIndex = null;
-    state.dragShape = null;
-    state.dragTextField = null;
-    state.dragTextBox = null;
-    state.resizeShape = null;
-    state.resizeInfoMedia = null;
-    state.resizeTextField = null;
-    state.resizeTextBox = null;
-    state.shapeDrawTool = null;
-    state.contextMenu = null;
-    documentRef.body?.classList?.remove("is-presentation-shape-drawing");
-    documentRef.body?.classList?.remove("is-presentation-text-field-dragging");
-    documentRef.body?.classList?.remove("is-presentation-text-field-resizing");
-    documentRef.body?.classList?.remove("is-presentation-text-box-dragging");
-    documentRef.body?.classList?.remove("is-presentation-text-box-resizing");
-    documentRef.body?.classList?.remove("is-presentation-shape-dragging");
-    documentRef.body?.classList?.remove("is-presentation-shape-resizing");
-    documentRef.body?.classList?.remove("is-presentation-info-media-resizing");
+    resetEditorInteractions();
+    clearEditorInteractionClasses();
     const slideCount = buildModel().slides.length;
     state.slideIndex = Math.min(Math.max(0, Number(snapshot.state?.slideIndex) || 0), Math.max(0, slideCount - 1));
     render();
@@ -2023,17 +2031,7 @@ export function createPresentationModeController(dependencies = {}) {
     fullscreenIntent = false;
     state.activeShapeTarget = null;
     state.activeTextTarget = null;
-    state.drawShape = null;
-    state.dragSlideIndex = null;
-    state.dragShape = null;
-    state.dragTextField = null;
-    state.dragTextBox = null;
-    state.resizeShape = null;
-    state.resizeInfoMedia = null;
-    state.resizeTextField = null;
-    state.resizeTextBox = null;
-    state.shapeDrawTool = null;
-    state.contextMenu = null;
+    resetEditorInteractions();
     state.dateValue = normalizeDateValue(dateValue, getTodayValue());
     state.meetingType = normalizePresentationMeetingType(meetingType);
     state.slideIndex = 0;
@@ -2073,17 +2071,7 @@ export function createPresentationModeController(dependencies = {}) {
     fullscreenIntent = false;
     state.activeShapeTarget = null;
     state.activeTextTarget = null;
-    state.drawShape = null;
-    state.dragSlideIndex = null;
-    state.dragShape = null;
-    state.dragTextField = null;
-    state.dragTextBox = null;
-    state.resizeShape = null;
-    state.resizeInfoMedia = null;
-    state.resizeTextField = null;
-    state.resizeTextBox = null;
-    state.shapeDrawTool = null;
-    state.contextMenu = null;
+    resetEditorInteractions();
     state.isOpen = false;
     thumbnails.reset();
     renderedModel = null;
@@ -2103,14 +2091,7 @@ export function createPresentationModeController(dependencies = {}) {
     }
     disconnectStageMetrics();
     documentRef.body.classList.remove("is-presentation-mode-open");
-    documentRef.body?.classList?.remove("is-presentation-shape-drawing");
-    documentRef.body?.classList?.remove("is-presentation-text-field-dragging");
-    documentRef.body?.classList?.remove("is-presentation-text-field-resizing");
-    documentRef.body?.classList?.remove("is-presentation-text-box-dragging");
-    documentRef.body?.classList?.remove("is-presentation-text-box-resizing");
-    documentRef.body?.classList?.remove("is-presentation-shape-dragging");
-    documentRef.body?.classList?.remove("is-presentation-shape-resizing");
-    documentRef.body?.classList?.remove("is-presentation-info-media-resizing");
+    clearEditorInteractionClasses();
   }
 
   function goToSlide(index) {
@@ -2123,25 +2104,8 @@ export function createPresentationModeController(dependencies = {}) {
     state.editorOpen = false;
     state.activeShapeTarget = null;
     state.activeTextTarget = null;
-    state.drawShape = null;
-    state.dragSlideIndex = null;
-    state.dragShape = null;
-    state.dragTextField = null;
-    state.dragTextBox = null;
-    state.resizeShape = null;
-    state.resizeInfoMedia = null;
-    state.resizeTextField = null;
-    state.resizeTextBox = null;
-    state.shapeDrawTool = null;
-    state.contextMenu = null;
-    documentRef.body?.classList?.remove("is-presentation-shape-drawing");
-    documentRef.body?.classList?.remove("is-presentation-text-field-dragging");
-    documentRef.body?.classList?.remove("is-presentation-text-field-resizing");
-    documentRef.body?.classList?.remove("is-presentation-text-box-dragging");
-    documentRef.body?.classList?.remove("is-presentation-text-box-resizing");
-    documentRef.body?.classList?.remove("is-presentation-shape-dragging");
-    documentRef.body?.classList?.remove("is-presentation-shape-resizing");
-    documentRef.body?.classList?.remove("is-presentation-info-media-resizing");
+    resetEditorInteractions();
+    clearEditorInteractionClasses();
     render();
   }
 
@@ -3731,27 +3695,10 @@ export function createPresentationModeController(dependencies = {}) {
     if (fullscreenIntent) currentRoot.requestFullscreen?.().catch?.(noop);
     state.activeShapeTarget = null;
     state.activeTextTarget = null;
-    state.drawShape = null;
-    state.dragSlideIndex = null;
-    state.dragShape = null;
-    state.dragTextField = null;
-    state.dragTextBox = null;
-    state.resizeShape = null;
-    state.resizeInfoMedia = null;
-    state.resizeTextField = null;
-    state.resizeTextBox = null;
-    state.shapeDrawTool = null;
-    state.contextMenu = null;
+    resetEditorInteractions();
     state.presenting = true;
     state.editorOpen = false;
-    documentRef.body?.classList?.remove("is-presentation-shape-drawing");
-    documentRef.body?.classList?.remove("is-presentation-text-field-dragging");
-    documentRef.body?.classList?.remove("is-presentation-text-field-resizing");
-    documentRef.body?.classList?.remove("is-presentation-text-box-dragging");
-    documentRef.body?.classList?.remove("is-presentation-text-box-resizing");
-    documentRef.body?.classList?.remove("is-presentation-shape-dragging");
-    documentRef.body?.classList?.remove("is-presentation-shape-resizing");
-    documentRef.body?.classList?.remove("is-presentation-info-media-resizing");
+    clearEditorInteractionClasses();
     render();
   }
 
@@ -4185,6 +4132,35 @@ export function createPresentationModeController(dependencies = {}) {
     }
   }
 
+  function handleActiveStyleControl(target) {
+    const activeTextSize = target.closest("[data-presentation-active-font-size]");
+    if (activeTextSize) {
+      updateActiveTextStyle("fontSize", activeTextSize.value);
+      return true;
+    }
+    const activeTextColor = target.closest("[data-presentation-active-text-color]");
+    if (activeTextColor) {
+      updateActiveTextStyle("textColor", activeTextColor.value);
+      return true;
+    }
+    const activeShapeFill = target.closest("[data-presentation-active-shape-fill]");
+    if (activeShapeFill) {
+      updateActiveShapeStyle("fillColor", activeShapeFill.value);
+      return true;
+    }
+    const activeShapeStroke = target.closest("[data-presentation-active-shape-stroke]");
+    if (activeShapeStroke) {
+      updateActiveShapeStyle("strokeColor", activeShapeStroke.value);
+      return true;
+    }
+    const activeShapeOpacity = target.closest("[data-presentation-active-shape-opacity]");
+    if (activeShapeOpacity) {
+      updateActiveShapeStyle("opacity", activeShapeOpacity.value);
+      return true;
+    }
+    return false;
+  }
+
   function handleInput(event) {
     if (!state.isOpen || !root?.contains(event.target)) {
       return;
@@ -4207,31 +4183,7 @@ export function createPresentationModeController(dependencies = {}) {
       setPiecePlayback.seek(setPieceScrubber.value);
       return;
     }
-    const activeTextSize = event.target.closest("[data-presentation-active-font-size]");
-    if (activeTextSize) {
-      updateActiveTextStyle("fontSize", activeTextSize.value);
-      return;
-    }
-    const activeTextColor = event.target.closest("[data-presentation-active-text-color]");
-    if (activeTextColor) {
-      updateActiveTextStyle("textColor", activeTextColor.value);
-      return;
-    }
-    const activeShapeFill = event.target.closest("[data-presentation-active-shape-fill]");
-    if (activeShapeFill) {
-      updateActiveShapeStyle("fillColor", activeShapeFill.value);
-      return;
-    }
-    const activeShapeStroke = event.target.closest("[data-presentation-active-shape-stroke]");
-    if (activeShapeStroke) {
-      updateActiveShapeStyle("strokeColor", activeShapeStroke.value);
-      return;
-    }
-    const activeShapeOpacity = event.target.closest("[data-presentation-active-shape-opacity]");
-    if (activeShapeOpacity) {
-      updateActiveShapeStyle("opacity", activeShapeOpacity.value);
-      return;
-    }
+    if (handleActiveStyleControl(event.target)) return;
     const infoField = event.target.closest("[data-presentation-info-field]");
     if (infoField) {
       // Keep typed copy as an in-place draft. It is committed on blur or an
@@ -4355,31 +4307,7 @@ export function createPresentationModeController(dependencies = {}) {
     if (commitPresentationTextField(event.target)) {
       return;
     }
-    const activeTextSize = event.target.closest("[data-presentation-active-font-size]");
-    if (activeTextSize) {
-      updateActiveTextStyle("fontSize", activeTextSize.value);
-      return;
-    }
-    const activeTextColor = event.target.closest("[data-presentation-active-text-color]");
-    if (activeTextColor) {
-      updateActiveTextStyle("textColor", activeTextColor.value);
-      return;
-    }
-    const activeShapeFill = event.target.closest("[data-presentation-active-shape-fill]");
-    if (activeShapeFill) {
-      updateActiveShapeStyle("fillColor", activeShapeFill.value);
-      return;
-    }
-    const activeShapeStroke = event.target.closest("[data-presentation-active-shape-stroke]");
-    if (activeShapeStroke) {
-      updateActiveShapeStyle("strokeColor", activeShapeStroke.value);
-      return;
-    }
-    const activeShapeOpacity = event.target.closest("[data-presentation-active-shape-opacity]");
-    if (activeShapeOpacity) {
-      updateActiveShapeStyle("opacity", activeShapeOpacity.value);
-      return;
-    }
+    if (handleActiveStyleControl(event.target)) return;
     const styleField = event.target.closest("[data-presentation-style-field]");
     if (styleField) {
       updateCurrentSlideStyle(styleField.dataset.presentationStyleField, styleField.value);
@@ -4425,30 +4353,13 @@ export function createPresentationModeController(dependencies = {}) {
     }
     state.activeTextTarget = null;
     state.activeShapeTarget = null;
-    state.drawShape = null;
-    state.dragSlideIndex = null;
-    state.dragShape = null;
-    state.dragTextField = null;
-    state.dragTextBox = null;
-    state.resizeShape = null;
-    state.resizeInfoMedia = null;
-    state.resizeTextField = null;
-    state.resizeTextBox = null;
-    state.shapeDrawTool = null;
-    state.contextMenu = null;
+    resetEditorInteractions();
     textEditing.leave();
     state.dateValue = nextDate;
     state.slideIndex = 0;
     state.editorOpen = false;
     resetUndoHistory();
-    documentRef.body?.classList?.remove("is-presentation-shape-drawing");
-    documentRef.body?.classList?.remove("is-presentation-text-field-dragging");
-    documentRef.body?.classList?.remove("is-presentation-text-field-resizing");
-    documentRef.body?.classList?.remove("is-presentation-text-box-dragging");
-    documentRef.body?.classList?.remove("is-presentation-text-box-resizing");
-    documentRef.body?.classList?.remove("is-presentation-shape-dragging");
-    documentRef.body?.classList?.remove("is-presentation-shape-resizing");
-    documentRef.body?.classList?.remove("is-presentation-info-media-resizing");
+    clearEditorInteractionClasses();
     render();
   }
 

@@ -140,7 +140,7 @@ test("XML preview matches existing clips, validates times and seeks without savi
   await page.locator("[data-video-analysis-player-settings]").click();
   await page.getByRole("menuitem",{name:"Import events"}).click();
   const modal = page.getByRole("dialog",{name:"Import events"});
-  const input = modal.locator("input");
+  const input = modal.locator("input[type=file]");
   const load = xml => input.setInputFiles({ name:"match.xml", mimeType:"application/xml", buffer:Buffer.from(xml) });
   const row = (code,start,end,label="") => `<instance><code>${code}</code><start>${start}</start><end>${end}</end>${label}</instance>`;
   const entry = row("Build &amp; Go", "2.4", 3, "<label><group>Player</group><text>&lt;img src=x&gt;</text></label>");
@@ -166,10 +166,105 @@ test("XML preview rejects invalid, unsupported and oversized files", async ({pag
   const modal = page.getByRole("dialog",{name:"Import events"});
   for (const [xml,expected] of [["<file>","Invalid XML"],["<file/>","No Sportscode"],
     ["<!DOCTYPE file><file/>","plain event XML"],["x".repeat(5242881),"Maximum file size"]]) {
-    await modal.locator("input").setInputFiles({name:"events.xml",mimeType:"application/xml",buffer:Buffer.from(xml)});
+    await modal.locator("input[type=file]").setInputFiles({name:"events.xml",mimeType:"application/xml",buffer:Buffer.from(xml)});
     await expect(modal.locator("output")).toContainText(expected);
     await expect(modal.getByTitle("Go to event")).toHaveCount(0);
   }
+});
+
+async function previewXml(page, rows) {
+  await page.evaluate(() => {
+    if (window.xmlViewer) return;
+    window.xmlViewer = "smoke-analyst";
+    const original = window.fetch;
+    window.fetch = async (url, options) => {
+      const response = await original(url,options);
+      if (!String(url).includes("timeline=load")) return response;
+      return Response.json({ ...await response.json(), viewerId:window.xmlViewer, versions:[] });
+    };
+  });
+  await page.locator("[data-video-analysis-player-settings]").click();
+  await page.getByRole("menuitem", { name:"Import events" }).click();
+  const dialog = page.getByRole("dialog", { name:"Import events" });
+  const instances = rows.map(([code,start,end]) => `<instance><code>${code}</code><start>${start}</start><end>${end}</end>
+    <label><group>Player</group><text>QA Player</text></label></instance>`);
+  await dialog.locator("input[type=file]").setInputFiles({
+    name:"training.xml", mimeType:"application/xml",
+    buffer:Buffer.from(`<file><ALL_INSTANCES>${instances.join("")}</ALL_INSTANCES></file>`),
+  });
+  await expect(dialog.locator("output")).toContainText("new");
+  return dialog;
+}
+
+const xmlWrites = page => page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "save-clip").map(r => r.body.clip));
+
+test("XML import saves only selected rows, supports editing the original timeline and skips reimports", async ({ page }, testInfo) => {
+  await setup(page);
+  const rows = [["block defending",1.234,3],["block defending",1.234,3],["Build Up",2,4],["Corner",3,5],["Bad",4,3]];
+  const dialog = await previewXml(page,rows);
+  await expect(dialog.locator("output")).toHaveText("3 new · 1 duplicate · 1 invalid");
+  await expect(dialog.locator("[data-save]")).toBeDisabled();
+  await dialog.getByLabel("Phase for custom tags").selectOption("Set Pieces");
+  await dialog.getByLabel("Select row 3: Build Up").uncheck();
+  expect(await xmlWrites(page)).toHaveLength(0);
+  await dialog.screenshot({ path:testInfo.outputPath("xml-import.png") });
+  await dialog.getByRole("button",{name:"Save 2 to timeline"}).click();
+  await expect(dialog).toHaveCount(0);
+  const imported = page.locator('[data-video-analysis-seek="clip-5"]');
+  await expect(imported).toBeVisible();
+  await expect(page.locator('[data-video-analysis-timeline-category-label="Tag / Corner"]')).toBeVisible();
+  expect(await xmlWrites(page)).toMatchObject([
+    { startMs:1234, endMs:3000, phase:"Out of Possession", subPhase:"Block Defending", players:[], note:"Players: QA Player", videoId, matchId },
+    { startMs:3000, endMs:5000, phase:"Set Pieces", tags:["Corner"], videoId, matchId },
+  ]);
+  await imported.dblclick();
+  await page.getByRole("button", { name:"Edit clip", exact:true }).click();
+  await field(page,"note").fill("Updated original");
+  await field(page,"startMs").fill("2");
+  await field(page,"subPhase").selectOption("High Press vs GK");
+  await page.locator("#video-analysis-clip-edit-dialog").screenshot({ path:testInfo.outputPath("xml-edit.png") });
+  await page.getByRole("button",{name:"Update timeline"}).click();
+  await expect(page.locator("#video-analysis-clip-edit-dialog")).not.toBeVisible();
+  await popup(page).getByRole("button",{name:"Close",exact:true}).click();
+  await expect(popup(page)).toHaveCount(0);
+  await expect(imported).toHaveAttribute("title", /High Press vs GK/);
+  expect((await xmlWrites(page)).at(-1)).toMatchObject({ id:"clip-5", expectedRevision:1, startMs:2000, subPhase:"High Press vs GK", note:"Updated original" });
+  expect(await writes(page)).toEqual([]);
+  await previewXml(page,rows);
+  await expect(dialog.locator("output")).toHaveText("1 new · 3 duplicates · 1 invalid");
+  await dialog.getByRole("button",{name:"Cancel"}).click();
+  expect(await xmlWrites(page)).toHaveLength(3);
+});
+
+test("XML import refuses to write when another staff account becomes active", async ({ page }) => {
+  await setup(page);
+  const modal = await previewXml(page,[["Build Up",1,2]]);
+  await page.evaluate(() => { window.xmlViewer = "another-analyst"; });
+  await modal.locator("[data-save]").click();
+  await expect(modal.getByRole("alert")).toContainText("0 of 1 saved");
+  expect(await xmlWrites(page)).toHaveLength(0);
+});
+
+test("XML import stops between saves and resumes without duplicating saved events", async ({ page }) => {
+  await setup(page);
+  const modal = await previewXml(page,[["Build Up",1,2],["High Press",3,4]]);
+  await page.evaluate(() => {
+    const original = window.fetch;
+    window.fetch = async (url,options) => {
+      if (String(url).includes("action=save-clip") && !window.finishFirstEvent) {
+        await new Promise(resolve => { window.finishFirstEvent = resolve; });
+      }
+      return original(url,options);
+    };
+  });
+  await modal.locator("[data-save]").click();
+  await expect.poll(() => page.evaluate(() => Boolean(window.finishFirstEvent))).toBe(true);
+  await modal.getByRole("button",{name:"Stop",exact:true}).click();
+  await page.evaluate(() => window.finishFirstEvent());
+  await expect(modal.getByRole("alert")).toContainText("1 of 2 saved");
+  await modal.getByRole("button",{name:"Save 1 to timeline"}).click();
+  await expect(modal).toHaveCount(0);
+  expect((await xmlWrites(page)).map(clip => clip.startMs)).toEqual([1000,3000]);
 });
 
 test("3D never substitutes simulated players for a missing original video", async ({ page }) => {

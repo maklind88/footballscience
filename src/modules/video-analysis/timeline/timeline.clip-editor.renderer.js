@@ -32,7 +32,7 @@ export function clipEditorSubPhaseOptions(phase, current, clip) {
   return `<option value="">${placeholder}</option>${optionList(clipEditorSubPhases(phase, clip), current)}`;
 }
 
-export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false, canShare = false, title = "", review = null, playlist = null, returnToLibrary = false, returnToClipLibrary = false, presenting = false } = {}) {
+export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false, canShare = false, canUpdateEvent = false, title = "", review = null, playlist = null, returnToLibrary = false, returnToClipLibrary = false, presenting = false } = {}) {
   const start = getClipStartMs(clip);
   const end = getClipEndMs(clip);
   const timing = formatClipTiming(clip);
@@ -57,7 +57,7 @@ export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false,
       </div>
       </div>
       <button type="button" class="video-analysis-clip-editor__close" data-video-analysis-timeline-edit-cancel aria-label="Close" aria-description="Return to ${returnLabel === "timeline" ? "the timeline" : returnLabel}" title="Close and return to ${returnLabel}">${playerHeaderIcon("x")}</button>
-      ${canShare ? '<span class="video-analysis-clip-review__notice" data-clip-review-notice role="status"></span>' : ""}
+      ${canShare || canUpdateEvent ? '<span class="video-analysis-clip-review__notice" data-clip-review-notice role="status"></span>' : ""}
     </header>
     <form data-video-analysis-timeline-editor novalidate>
       <div class="video-analysis-clip-editor__layout">
@@ -124,7 +124,8 @@ export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false,
       </div>
       <footer>
         <button type="button" data-clip-edit-back>Back</button>
-        ${canEdit ? '<button type="button" class="video-analysis-clip-editor__delete" data-video-analysis-clip-editor-delete>Remove</button>' : ""}
+        ${canUpdateEvent ? '<button type="button" data-update-imported-event>Update timeline</button>'
+          : canEdit ? '<button type="button" class="video-analysis-clip-editor__delete" data-video-analysis-clip-editor-delete>Remove</button>' : ""}
         ${canEdit ? '<button type="submit" class="video-analysis-clip-editor__save" data-video-analysis-timeline-edit-save>Done</button>' : ""}
       </footer>
       </dialog>

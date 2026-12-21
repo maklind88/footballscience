@@ -15,6 +15,7 @@ import { createVideoAnalysisMediaRuntime } from "./video-analysis.media-runtime.
 import { createTagRecovery } from "./services/tagRecovery.js";
 import { createClipRepository } from "./repositories/clipRepository.js";
 import { withSessionContext } from "./services/trainingSession.js";
+import { updateImportedEvent } from "./services/eventTimelineImport.js";
 import { createTagPanelCatalogController } from "./controllers/tagPanelCatalogController.js";
 import { createCodingTemplateRepository } from "./repositories/codingTemplateRepository.js";
 import { createStaffSync } from "./timeline/timeline.staff-sync.js";
@@ -199,6 +200,7 @@ export function timelineClipEditor(context = {}) {
       benchRepository: run.timelines,
       subscribe: listener => run.store.subscribe(listener),
       savePlaylist: draft => run.timelineWorkspaceRuntime.savePlaylist(draft),
+      updateEvent: draft => updateImportedEvent(run, draft, loadClips, () => runtime === run),
       pause: () => {
         const video = videoElement(run.context || context);
         video?.pause();

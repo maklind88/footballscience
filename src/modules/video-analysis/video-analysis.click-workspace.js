@@ -71,7 +71,11 @@ export function handleWorkspaceClick({ event, target, context, run }) {
   if (target.closest("[data-fs-event-import]") && run.store.getState().canEdit) {
     const root = getRoot(context);
     root.querySelector("[data-video-analysis-video]")?.pause();
-    openEventImport(root, run.store, ms => timelineController(context).seekToMs(ms, { commit: true }));
+    openEventImport(root, run.store, ms => timelineController(context).seekToMs(ms, { commit: true }), {
+      repository: run.clips,
+      reload: () => loadClips({}, { expectedViewer: run.store.getState().staff?.viewerId || undefined }),
+      active: () => runtime === run && isFsPlayerInteractionActive(context, run.store.getState()),
+    });
     return true;
   }
   if (target.closest("[data-fs-motion]")) {

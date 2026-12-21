@@ -25,7 +25,7 @@ import { getClipPrimaryLabel } from "./timeline.selectors.js";
 
 export { preserveTimelineViewport };
 
-export function createTimelineClipEditor({ getState, getRoot, getContext, savePlaylist, playerClipRepository, benchRepository, pause, subscribe }) {
+export function createTimelineClipEditor({ getState, getRoot, getContext, savePlaylist, updateEvent, playerClipRepository, benchRepository, pause, subscribe }) {
   let dialog = null;
   let activeClip = null;
   let pending = false;
@@ -35,6 +35,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
   let returnPlaylistKey = "";
   let returnLibraryTrigger = null;
   let returnClipId = "";
+  let directEvent = false;
   let preview = null;
   let reviewSources = null;
   let playerPair = null;
@@ -166,6 +167,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     const canShare = state.canEdit && playerClipRepository && (playerClipRecipients(clip, state.players).length > 0
       || playerUnitClipRecipients(clip, state.players).length > 0);
     stage.innerHTML = renderClipEditor(clip, { laneMode: state.timeline?.laneMode, canEdit, canShare, title: editorTitle, review, playlist,
+      canUpdateEvent: directEvent && canEdit && !playlist?.saved && canChangeTag(state, clip),
       returnToLibrary: Boolean(returnPlaylistKey), returnToClipLibrary: Boolean(returnLibraryTrigger), presenting });
     captureBaseline();
     dialog.querySelector("[data-fs-side-list]")?.setAttribute("aria-pressed", String(dialog.classList.contains("fs-side-list")));
@@ -328,6 +330,8 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     const selectedClips = returnLibraryTrigger ? [clip] : savedPlaylist || reviewSelection
       ? rowClips || [clip] : timelineReviewSelection(getState(), rowClips || [clip]);
     const row = savedPlaylist || playlistRowFromTrigger(getState(), trigger);
+    directEvent = Boolean(updateEvent && !row && !rowClips && selectedClips.length === 1
+      && trigger?.matches("[data-video-analysis-seek]") && clip.metadata?.source === "sportscode-xml");
     const exactPlaylist = row && row.clipIds.length === selectedClips.length && row.clipIds.every(id => selectedClips.some(item => item.id === id));
     review = createClipReview(exactPlaylist ? row.clipIds.map(id => playlistClipVersion(selectedClips.find(item => item.id === id), row.query.clipEdits?.[id])) : selectedClips, "Clips", { preserveOrder: Boolean(exactPlaylist) });
     dialog.className = `video-analysis-clip-editor${rowClips || selectedClips.length > 1 ? " is-row-review" : ""}`;
@@ -338,24 +342,24 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     editorTitle ||= getClipPrimaryLabel(clip, getState().timeline?.laneMode || "all") || "Selected clip";
     review.title = editorTitle || "Clips";
     playlist = returnLibraryTrigger ? null : createReviewPlaylist(review, exactPlaylist ? row : null, getState());
-    saveReview = playlist ? bindReviewPlaylist({ dialog, review, playlist, getState, save: savePlaylist, applyDrafts: applyReviewDrafts,
-      busy: () => pending || editorOpen(), presenting: () => presenting, refresh: refreshReviewNav,
-      setPending(value) {
-        pending = value;
-        if (value) {
-          for (const control of dialog.querySelectorAll("button, input, select, textarea, fieldset")) {
-            disabledControls.set(control, control.disabled);
-            control.disabled = true;
-          }
-        } else {
-          for (const [control, disabled] of disabledControls) control.disabled = disabled;
-          disabledControls.clear();
+    function setPending(value) {
+      pending = value;
+      if (value) {
+        for (const control of dialog.querySelectorAll("button, input, select, textarea, fieldset")) {
+          disabledControls.set(control, control.disabled);
+          control.disabled = true;
         }
-        preview?.setBusy(value || editorOpen());
-        if (value) drawing?.dismiss();
-        else drawing?.refresh();
-        if (!value && contextKey() !== originalContext) close();
-      },
+      } else {
+        for (const [control, disabled] of disabledControls) control.disabled = disabled;
+        disabledControls.clear();
+      }
+      preview?.setBusy(value || editorOpen());
+      if (value) drawing?.dismiss();
+      else drawing?.refresh();
+      if (!value && contextKey() !== originalContext) close();
+    }
+    saveReview = playlist ? bindReviewPlaylist({ dialog, review, playlist, getState, save: savePlaylist, applyDrafts: applyReviewDrafts,
+      busy: () => pending || editorOpen(), presenting: () => presenting, refresh: refreshReviewNav, setPending,
     }) : null;
     dialog.addEventListener("cancel", event => {
       event.preventDefault();
@@ -404,6 +408,24 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
       if (event.target.closest("[data-clip-principles-cancel]")) { setEditingOpen(false, true, true); return; }
       if (event.target.closest("[data-clip-edit-open], [data-clip-details-open]")) { setEditingOpen(true, true); return; }
       if (event.target.closest("[data-clip-edit-back]")) { setEditingOpen(false, true); return; }
+      if (event.target.closest("[data-update-imported-event]") && directEvent && !playlist?.saved && editDialog()?.open) {
+        try {
+          const [draft] = validatedDrafts();
+          if (!draft) { setEditingOpen(false, true); return; }
+          setPending(true);
+          const saved = await updateEvent(draft);
+          setPending(false);
+          if (!dialog) return;
+          review.saved(saved);
+          renderCurrentClip(saved);
+          dialog.querySelector("[data-clip-review-notice]").textContent = "Timeline updated.";
+          dialog.querySelector("[data-clip-edit-open]")?.focus();
+        } catch (error) {
+          if (pending) setPending(false);
+          if (dialog) showError(error.message);
+        }
+        return;
+      }
       if (event.target.closest("[data-clip-review-discard]")) { close(); return; }
       if (event.target.closest("[data-clip-review-keep]")) {
         dialog.querySelector("[data-clip-review-close-confirm]").hidden = true;

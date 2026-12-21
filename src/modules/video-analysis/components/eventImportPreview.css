@@ -26,3 +26,18 @@ dialog.fs-event-preview {
 .fs-event-preview .fs-event-rows span { flex:none; color:#465873; font:500 12px system-ui; font-variant-numeric:tabular-nums; }
 .fs-event-preview button:hover { background:#edf6f4; }
 .fs-event-preview p { color:#a32618; margin:6px 0; }
+.fs-event-preview [hidden] { display:none; }
+.fs-event-preview .fs-event-rows { max-height:min(32dvh,300px); overflow:auto; }
+.fs-event-preview .fs-event-select, .fs-event-preview .fs-event-rows > div {
+  display:grid; grid-template-columns:18px minmax(0,1fr); align-items:center; gap:8px;
+}
+.fs-event-preview input[type=checkbox] {
+  width:16px; height:16px; min-height:0; padding:0; margin:0; accent-color:#135ef6;
+}
+.fs-event-preview .fs-event-actions {
+  display:flex; gap:8px; justify-content:flex-end; border-top:1px solid #dce2e7; padding-top:12px;
+}
+.fs-event-preview .fs-event-actions button { padding-inline:12px; }
+.fs-event-preview [data-save] { background:#135ef6; border-color:#135ef6; color:white; }
+.fs-event-preview [data-save]:hover { background:#0e4dd3; }
+.fs-event-preview :disabled { opacity:.55; cursor:default; }

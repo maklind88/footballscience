@@ -5,13 +5,12 @@ import {
   scheduleMainEventPriority,
 } from "./schedule-state.mjs";
 import {
-  getScheduleMonthGridDates,
   getSchedulePlannerTone,
   normalizeScheduleOtherColor,
   scheduleOtherColors,
   sortSchedulePlannerEvents,
 } from "./events.mjs";
-
+import { formatScheduleBlockSummary, formatScheduleMonthName, getScheduleMainEvent } from "./schedule-selectors.mjs";
 import { bindWeekNotePreviews, renderScheduleWeek } from "./schedule-week.mjs";
 
 function defaultEscapeHtml(value) {
@@ -20,12 +19,6 @@ function defaultEscapeHtml(value) {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-}
-
-function formatScheduleMonthLabel(date) {
-  return new Intl.DateTimeFormat("en-GB", {
-    month: "long",
-  }).format(date);
 }
 
 function formatSchedulePlannerWeekday(date) {
@@ -62,11 +55,6 @@ function defaultSelectedDayContext() {
   };
 }
 
-function defaultFormatBlockSummary(blockCount, minutes = 0) {
-  const blockLabel = `${blockCount} block${blockCount === 1 ? "" : "s"}`;
-  return minutes ? `${blockLabel} / ${minutes} min` : blockLabel;
-}
-
 function defaultIsSessionEvent(event = {}) {
   const title = String(event.title || "").toLowerCase();
   return event.type === "training" || title.includes("training");
@@ -75,16 +63,6 @@ function defaultIsSessionEvent(event = {}) {
 export function createScheduleWorkspaceRenderer(options = {}) {
   const escapeHtml = typeof options.escapeHtml === "function" ? options.escapeHtml : defaultEscapeHtml;
   const getNow = typeof options.getNow === "function" ? options.getNow : () => new Date();
-
-  function renderEventPill(event) {
-    const eventType = scheduleEventTypes[event.type] ?? scheduleEventTypes.training;
-    return `
-    <span class="schedule-event-pill is-${escapeHtml(eventType.tone)}">
-      ${event.time ? `<small>${escapeHtml(event.time)}</small>` : ""}
-      ${escapeHtml(event.title)}
-    </span>
-  `;
-  }
 
   function renderOverviewLegend(events = []) {
     const types = getScheduleLegendTypes(events);
@@ -108,97 +86,13 @@ ${escapeHtml(eventType.label)}
   `;
   }
 
-  function renderMonthDay(context, date, isCompact = false, visibleMonthIndex = context.state?.selectedMonthIndex) {
-    const { state, getEventsForDate, getVisibleEvents = (events) => events } = context;
-    if (!state) {
-      return "";
-    }
-    const dateValue = formatScheduleDateValue(date);
-    const selectedDateValue = state.selectedDate;
-    const todayValue = formatScheduleDateValue(getNow());
-    const isCurrentMonth = date.getMonth() === visibleMonthIndex;
-    const canHighlight = !isCompact || isCurrentMonth;
-    const isSelected = canHighlight && dateValue === selectedDateValue;
-    const isToday = canHighlight && dateValue === todayValue;
-    const allEvents = getEventsForDate(dateValue);
-    const events = getVisibleEvents(allEvents);
-    const mainEvent = getMainEvent(events);
-    const mainTone = mainEvent ? scheduleEventTypes[mainEvent.type]?.tone || "training" : "";
-    const eventToneClass = mainTone ? ` is-main-${mainTone}` : "";
-    const ariaLabel = getScheduleDateLabel(dateValue);
-
-    if (isCompact) {
-      if (!isCurrentMonth) {
-        return `<span class="schedule-overview-day-spacer" aria-hidden="true"></span>`;
-      }
-      const compactTitle = context.canEdit ? `${ariaLabel}. Click to select. Double-click to edit.` : `${ariaLabel}. Click to select.`;
-      return `
-      <button
-        type="button"
-        class="schedule-overview-day${isSelected ? " is-selected" : ""}${isToday ? " is-today" : ""}${events.length ? ` has-events${eventToneClass}` : ""}"
-        data-schedule-date="${escapeHtml(dateValue)}"
-        aria-label="${escapeHtml(ariaLabel)}"
-        title="${escapeHtml(compactTitle)}"
-      >
-        <span>${date.getDate()}</span>
-      </button>
-    `;
-    }
-
-    const visibleEvents = mainEvent ? renderEventPill(mainEvent) : "";
-    const overflow = events.length > 1 ? `<span class="schedule-more-pill">+${events.length - 1}</span>` : "";
-    return `
-    <button
-      type="button"
-      class="schedule-day-button${isCurrentMonth ? "" : " is-muted"}${isSelected ? " is-selected" : ""}${isToday ? " is-today" : ""}${events.length ? ` has-events${eventToneClass}` : ""}"
-      data-schedule-date="${escapeHtml(dateValue)}"
-      aria-label="${escapeHtml(ariaLabel)}"
-      title="${escapeHtml(context.canEdit ? `${ariaLabel}. Click to select. Double-click to edit.` : `${ariaLabel}. Click to select.`)}"
-    >
-      <span class="schedule-day-number">${date.getDate()}</span>
-      <span class="schedule-day-events">${visibleEvents}${overflow}</span>
-    </button>
-  `;
-  }
-
-  function getMainEvent(events = []) {
-    return [...events].sort((a, b) => {
-      const priorityA = scheduleMainEventPriority[a.type] ?? 99;
-      const priorityB = scheduleMainEventPriority[b.type] ?? 99;
-      if (priorityA !== priorityB) {
-        return priorityA - priorityB;
-      }
-      return `${a.time || "99:99"} ${a.title}`.localeCompare(`${b.time || "99:99"} ${b.title}`);
-    })[0];
-  }
-
-  function renderOverviewMonth(context, monthDate) {
-    const monthLabel = formatScheduleMonthLabel(monthDate);
-    const dates = getScheduleMonthGridDates(monthDate.getFullYear(), monthDate.getMonth());
-    const monthEvents = context.getVisibleMonthEvents(monthDate.getFullYear(), monthDate.getMonth());
-    return `
-    <article class="schedule-overview-month">
-      <header>
-        <h3>${escapeHtml(monthLabel)}</h3>
-      </header>
-      <div class="schedule-overview-weekdays" aria-hidden="true">
-        <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
-      </div>
-      <div class="schedule-overview-days">
-        ${dates.map((date) => renderMonthDay(context, date, true, monthDate.getMonth())).join("")}
-      </div>
-      ${renderOverviewLegend(monthEvents)}
-    </article>
-  `;
-  }
-
   function getScheduleMonthDates(year, monthIndex) {
     const monthLength = new Date(year, monthIndex + 1, 0).getDate();
     return Array.from({ length: monthLength }, (_, index) => new Date(year, monthIndex, index + 1));
   }
 
   function inferPlannerTone(events = []) {
-    const mainEvent = getMainEvent(events);
+    const mainEvent = getScheduleMainEvent(events);
     return mainEvent ? scheduleEventTypes[mainEvent.type]?.tone || "training" : "";
   }
 
@@ -315,7 +209,7 @@ ${escapeHtml(eventType.label)}
   }
 
   function renderPlannerMonth(context, monthDate) {
-    const monthLabel = formatScheduleMonthLabel(monthDate);
+    const monthLabel = formatScheduleMonthName(monthDate);
     const dates = getScheduleMonthDates(monthDate.getFullYear(), monthDate.getMonth());
     const monthEvents = context.getVisibleMonthEvents(monthDate.getFullYear(), monthDate.getMonth());
     return `
@@ -502,7 +396,7 @@ ${escapeHtml(eventType.label)}
     const isSessionEvent =
       typeof context.isSessionEvent === "function" ? context.isSessionEvent : defaultIsSessionEvent;
     const formatBlockSummary =
-      typeof context.formatBlockSummary === "function" ? context.formatBlockSummary : defaultFormatBlockSummary;
+      typeof context.formatBlockSummary === "function" ? context.formatBlockSummary : formatScheduleBlockSummary;
     const safeDayContext = dayContext || defaultSelectedDayContext();
     const isLinkedSession = Boolean(safeDayContext.sessionSnapshot?.hasSession && isSessionEvent(event));
     const sessionSummary = isLinkedSession
@@ -549,22 +443,13 @@ ${escapeHtml(eventType.label)}
   `;
   }
 
-  function getOverviewLabel(state) {
-    if (!state) {
-      return "Season Overview";
-    }
-    const startDate = new Date(state.selectedYear, state.selectedMonthIndex, 1);
-    const endDate = new Date(state.selectedYear, state.selectedMonthIndex + state.overviewSpan - 1, 1);
-    return `${formatScheduleMonthLabel(startDate)} - ${formatScheduleMonthLabel(endDate)}`;
-  }
-
   function getPlannerLabel(state, monthCount = 3) {
     if (!state) {
       return "Planner";
     }
     const startDate = new Date(state.selectedYear, state.selectedMonthIndex, 1);
     const endDate = new Date(state.selectedYear, state.selectedMonthIndex + Math.max(1, monthCount) - 1, 1);
-    return `${formatScheduleMonthLabel(startDate)} - ${formatScheduleMonthLabel(endDate)}`;
+    return `${formatScheduleMonthName(startDate)} - ${formatScheduleMonthName(endDate)}`;
   }
 
   function renderTeamIdentity(ui, identity = {}) {
@@ -610,7 +495,6 @@ ${escapeHtml(eventType.label)}
     const isEditingDay = dayPanelMode === "edit" && canEdit;
     const editingEvent = state.events.find((event) => event.id === editingEventId) ?? null;
 
-    ui.scheduleWorkspace?.classList.remove("is-overview-view");
     ui.scheduleWorkspace?.classList.add("is-planner-view");
     renderTeamIdentity(ui, context.teamIdentity);
     if (ui.scheduleWeek) {
@@ -711,16 +595,11 @@ ${escapeHtml(eventType.label)}
   }
 
   return Object.freeze({
-    getMonthGridDates: getScheduleMonthGridDates,
-    getOverviewLabel,
     getPlannerLabel,
     getPlannerMonthCountForWidth,
     renderDayInsights,
     renderEventCard,
-    renderEventPill,
-    renderMonthDay,
     renderOverviewLegend,
-    renderOverviewMonth,
     renderPlannerDay,
     renderPlannerMonth,
     renderWorkspace,

@@ -594,7 +594,6 @@ export function createScheduleWorkspaceController(options = {}) {
 
   function jumpToToday() {
     selectDate(formatScheduleDateValue(new Date()), {
-      keepOverviewWindow: false,
       keepPlannerWindow: false,
       scrollIntoView: true,
     });

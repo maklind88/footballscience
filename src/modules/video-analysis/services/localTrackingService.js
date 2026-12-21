@@ -496,10 +496,6 @@ export async function trackLocalBodyReplay(options = {}) {
   return { frames: bodyMotion.frames, track: normalizedLocalTrack(tracking, prompt, result, options, requestedSourceId) };
 }
 
-export async function trackLocalBodyMotion(options = {}) {
-  return (await trackLocalBodyReplay(options)).frames;
-}
-
 export async function trackLocalObjects(options = {}) {
   if (!Array.isArray(options.prompts) || options.prompts.length < 2 || options.prompts.length > 8) {
     throw new Error("Select 2-8 targets for one local tracking batch.");

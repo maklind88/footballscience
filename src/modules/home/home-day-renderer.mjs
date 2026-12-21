@@ -59,11 +59,12 @@ function renderRow(item, focus) {
   const status = item.ended ? "Ended" : item.ongoing ? "In progress" : focus ? "Up next" : "";
   const time = item.ended ? tick : `<span class="home-timing">${esc(item.time || item.range)}
     ${item.duration ? `<small>${item.duration} min</small>` : ""}</span>`;
-  const sub = item.ongoing ? "In progress" : item.note || (item.planned ? "Planned session" : item.source);
+  const location = item.location || "";
   return `<button type="button" class="home-row${focus ? " is-next" : ""}${item.ended ? " is-ended" : ""}"
       data-home-activity="${item.index}" aria-haspopup="dialog"
-      aria-label="${esc([item.title, item.range, status].filter(Boolean).join(" · "))}">
-    ${badge(item.icon)}<span class="home-copy"><strong>${esc(item.title)}</strong><small>${esc(sub)}</small></span>${time}
+      aria-label="${esc([item.title, item.range, location, status].filter(Boolean).join(" · "))}">
+    ${badge(item.icon)}<span class="home-copy"><strong>${esc(item.title)}</strong>
+      ${location ? `<small>${esc(location)}</small>` : ""}</span>${time}
   </button>`;
 }
 
@@ -114,6 +115,7 @@ export function renderActivity(day, item, access) {
     <p>${icon("clock")} ${item.ended ? "Ended" : item.ongoing ? "In progress" : item.planned ? "Planned" : "Time"}
       <strong>${esc(item.range)}${item.duration ? ` · ${item.duration} min` : ""}</strong></p>
     ${day.zone ? `<small>${esc(day.zone)}</small>` : ""}
+    ${item.location ? `<p class="home-event-location">${icon("pin")}${esc(item.location)}</p>` : ""}
     ${item.note ? `<p class="home-event-note">${esc(item.note)}</p>` : ""}
     <div class="home-day-hops">${jump(day.rows[item.index - 1], "Earlier")}${jump(day.rows[item.index + 1], "Next activity")}</div>
     <footer>

@@ -247,7 +247,7 @@ body.is-dark-mode .home-coach-day {
 @media (min-width: 1100px) {
   .home-coach-day {
     --home-top-height: clamp(20rem, 40svh, 21rem);
-    grid-template-columns: minmax(0, 1fr) clamp(21rem, 24vw, 22rem);
+    grid-template-columns: minmax(0, 1fr) clamp(21rem, 27% - .42rem, 22.8rem);
   }
   .home-coach-column {
     display: grid;
@@ -263,15 +263,13 @@ body.is-dark-mode .home-coach-day {
     container: home-activity / inline-size;
   }
   .home-feature .home-banner h2 { font-size: clamp(1.65rem, 2.35vw, 2.4rem); }
-  .home-coach-column .home-club-tools { grid-column: 1; }
-  .home-coach-column:not(:has(.home-club-tools)) {
-    grid-template-rows: minmax(var(--home-top-height), auto);
-    min-height: 0;
-  }
+  .home-coach-column .home-club-tools { grid-area: 2 / 1; }
+  .home-coach-column .home-notifications { grid-area: 2 / 2; }
+  .home-coach-column:not(:has(.home-club-tools)) .home-notifications { grid-column: 1 / -1; }
   .home-coach-day .home-coach-column .dashboard-match-banner { min-height: clamp(7rem, 18svh, 9rem); }
 }
 
-.home-coach-day :is(.home-feature, .dashboard-calendar-stack, .home-activity) {
+.home-coach-day :is(.home-feature, .dashboard-schedule-preview, .home-timeline, .home-notifications, .home-activity) {
   min-width: 0;
   background: var(--home-paper);
   color: var(--home-ink);
@@ -281,7 +279,7 @@ body.is-dark-mode .home-coach-day {
   overflow: hidden;
 }
 
-.home-coach-day :is(.home-feature, .home-timeline, .home-activity) button {
+.home-coach-day :is(.home-feature, .home-timeline, .home-activity, .home-notifications) button {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -473,6 +471,7 @@ body.is-dark-mode .home-coach-day {
 .home-activity p { font-size: .88rem; margin-bottom: .45rem; flex-wrap: wrap; }
 .home-activity p strong { margin-left: auto; }
 .home-activity p.home-event-note { overflow-wrap: anywhere; white-space: pre-wrap; }
+.home-activity .home-event-location { overflow-wrap: anywhere; }
 .home-activity .home-day-hops { margin-top: 1rem; align-items: stretch; }
 .home-coach-day .home-day-hops button {
   display: grid;
@@ -499,7 +498,8 @@ body.is-dark-mode .home-coach-day {
   .home-feature { order: -1; }
   .home-coach-day .dashboard-calendar-stack { order: 0; }
   .home-coach-day .dashboard-upcoming-lineup-card { order: 1; min-height: 0; }
-  .home-club-tools { order: 2; }
+  .home-notifications { order: 2; }
+  .home-club-tools { order: 3; }
 }
 
 @media (max-width: 1080px) {

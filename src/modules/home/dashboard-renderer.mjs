@@ -7,6 +7,7 @@ import { renderHomeFeature } from "./home-day-renderer.mjs";
 import { getBirthdayCalendarItems, renderBirthdayAvatar } from "./home-birthdays.mjs";
 import { formatHomeDate } from "./home-season-dates.mjs";
 import { renderHomeLeaderboardMount } from "./leaderboard-home-mount.mjs";
+import { renderHomeNotificationMount } from "./home-notifications.mjs";
 import { renderHomeUpcomingLineupCard } from "./upcoming-lineup-card.mjs";
 
 export function createDashboardHomeCardsRenderer(dependencies = {}) {
@@ -139,6 +140,7 @@ export function createDashboardHomeCardsRenderer(dependencies = {}) {
           <div class="home-coach-column">
             <section class="home-feature">${renderHomeFeature(initialDay)}</section>
             ${renderHomeUpcomingLineupCard(context, escapeHtml)}
+            ${renderHomeNotificationMount()}
             ${leaderboard ? `<div class="home-club-tools">${leaderboard}</div>` : ""}
           </div>
           <div class="dashboard-calendar-stack">

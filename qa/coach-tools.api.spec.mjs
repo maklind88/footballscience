@@ -184,9 +184,13 @@ test("The bell remembers individual events and preserves old acknowledgements wi
   expect(unread()).toEqual([]);
   event.time = "16:00";
   expect(unread().map(row => row.eventId)).toEqual(["one"]);
+  const preview = owner => history.unread(owner, getHomeReminders(api), { highlightTimeChanges: true });
+  expect(preview(scope)[0]).toMatchObject({ eventId: "one", changed: true });
+  expect(preview("other-team").some(row => row.changed)).toBe(false);
   history.acknowledge(scope, unread(), event.date);
   events.push({ ...event, id: "three", time: "14:00", title: "New entry" });
   expect(unread().map(row => row.eventId)).toEqual(["three"]);
+  expect(preview(scope)[0].changed).toBeFalsy();
   expect(localStorage.getItem(reminderStorageKey(scope))).not.toContain("training");
 });
 

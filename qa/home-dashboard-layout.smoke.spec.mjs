@@ -45,6 +45,7 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
         "/src/modules/home/home-leaderboard.css",
         "/src/modules/home/home-birthday.css",
         "/src/modules/home/home-dashboard.css",
+        "/src/modules/home/home-notifications.css",
         "/src/modules/leaderboard/leaderboard.css",
       ].map((href) => new Promise((resolve, reject) => {
         const link = document.createElement("link");
@@ -117,6 +118,7 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
         hero: rect(".home-feature"), timeline: rect(".home-timeline"),
         team: rect(".dashboard-presentation-card.is-team"), staff: rect(".dashboard-presentation-card.is-technical"),
         nextMatch: rect(".dashboard-upcoming-lineup-card"), calendar: rect("#dashboardSchedulePreview"),
+        notices: rect(".home-notifications"),
         leaderboard: rect("#leaderboardSummary .leaderboard-home-summary"),
         tools: rect(".home-club-tools"), overflow: document.documentElement.scrollWidth - innerWidth,
       };
@@ -168,9 +170,13 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
       expect(before.calendar.width / before.calendar.height).toBeLessThan(1.15);
       if (width >= 1440) expect(before.calendar.width).toBeLessThan(before.nextMatch.width);
       expectCardBelow(before.leaderboard, before.hero);
+      expectCardBelow(before.notices, before.nextMatch);
+      expectSameRow(before.notices, before.leaderboard);
+      expect(Math.abs(before.timeline.top - before.notices.top)).toBeLessThan(3);
       expect(before.tools.right).toBeLessThan(before.nextMatch.left);
     } else {
-      expectCardBelow(before.tools, before.nextMatch);
+      expectCardBelow(before.notices, before.nextMatch);
+      expectCardBelow(before.tools, before.notices);
     }
     if (width >= 900) {
       if (width < 1100) expectCardBelow(before.nextMatch, before.hero);

@@ -17,7 +17,8 @@ function projectAgenda(result, date) {
     const allDay = start === null && end === null;
     const timed = typeof start === "string" && clock.test(start)
       && typeof end === "string" && (clock.test(end) || end === "24:00");
-    if (title && (allDay || timed)) entries.push({ title, start, end, audience });
+    const location = typeof entry.location === "string" ? entry.location.trim() : "";
+    if (title && (allDay || timed)) entries.push({ title, start, end, audience, ...(location && { location }) });
   }
   return { date, entries, timeZone: result.timeZone };
 }

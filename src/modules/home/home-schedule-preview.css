@@ -354,13 +354,13 @@ body.is-dark-mode .dashboard-schedule-day.is-today {
     width: min(20rem, 100%);
   }
 }
-/* Month and selected day share one scroll-free date picker. */
+/* Keep the month directly above its selected day. */
 .home-coach-day .dashboard-calendar-stack {
   display: flex;
   flex-direction: column;
   width: 100%;
   align-self: stretch;
-  gap: 0;
+  gap: .75rem;
 }
 
 .home-coach-day .dashboard-schedule-preview {
@@ -440,7 +440,7 @@ body.is-dark-mode .dashboard-schedule-day.is-today {
 
 @media (min-width: 1100px) {
   .home-coach-day .dashboard-schedule-month-card {
-    min-height: var(--home-top-height);
+    min-height: calc(var(--home-top-height) - 2px);
     grid-template-rows: auto auto 1fr auto;
   }
   .home-coach-day .dashboard-schedule-days { grid-auto-rows: minmax(1.6rem, 1fr); }
@@ -449,7 +449,6 @@ body.is-dark-mode .dashboard-schedule-day.is-today {
 
 .home-timeline {
   padding: .78rem 1.15rem 1rem;
-  border-top: 1px solid var(--home-line);
   min-width: 0;
   flex: 1;
 }

@@ -3,6 +3,7 @@ import { getHomeReminders } from "./coach-search.mjs";
 import { createReminderHistory, reminderKey, reminderStorageKey } from "./coach-reminders.mjs";
 import { createReminderAccount } from "./coach-reminder-account.mjs";
 import { dockWorkspaceTools } from "./workspace-top-card.mjs";
+import { createHomeNotifications } from "../home/home-notifications.mjs";
 
 const symbols = {
   review: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3",
@@ -44,6 +45,17 @@ export function bindCoachTools(options) {
   let openedFor = "";
   let items = [];
   const history = createReminderHistory(doc.defaultView);
+  const updateHome = createHomeNotifications({
+    doc, openAll: openNotifications,
+    onRead(owner, item, open) {
+      if (!owner || scope() !== owner || api.getActive() !== "home") return updateBell();
+      const row = pending()?.find(row => (row.type === "date" || row.type === "task")
+        && reminderKey(row) === item.key && row.title === item.title && row.detail === item.detail);
+      if (!row) return updateBell();
+      acknowledge([row], owner);
+      if (open && row.type === "date") activate(row);
+    },
+  });
   const viewed = new Set();
   const onChange = () => dialog.open ? render() : updateBell();
   const review = api.bindReviewReminders?.({ api, owner: scope, onChange });
@@ -56,7 +68,7 @@ export function bindCoachTools(options) {
     const rows = current ? getHomeReminders(api) : [];
     // Private reminders never enter Home search, dashboard tasks or the schedule.
     rows.unshift(...(review?.rows() || []));
-    const unread = history.unread(current, rows);
+    const unread = history.unread(current, rows, { highlightTimeChanges: api.getActive() === "home" });
     const receipts = rows.map(row => row.type === "review" ? { type: row.type, id: row.id, keywords: "" } : row);
     return account.observe(current, receipts) || (!unread.length && review?.checking()) ? null : unread;
   }
@@ -64,6 +76,14 @@ export function bindCoachTools(options) {
     const unread = Boolean(rows?.length);
     bell.toggleAttribute("data-unread", unread);
     bell.setAttribute("aria-label", unread ? "Notifications, unread" : "Notifications");
+    // Only the bell dialog may display private follow-ups.
+    const owner = scope();
+    const visible = owner && api.getActive() === "home";
+    const publicRows = visible ? rows?.filter(row => row.type === "task" || row.type === "date") : [];
+    updateHome(visible ? owner : "", publicRows?.map(row => ({
+      type: row.type, title: row.title, detail: row.detail, key: reminderKey(row),
+      changed: row.changed,
+    })));
   }
   // Only count rows actually shown in this snapshot. New arrivals and rows below the fold stay unread.
   function rememberVisible() {
@@ -76,9 +96,9 @@ export function bindCoachTools(options) {
       if (rect.height && visible >= rect.height / 2) viewed.add(row);
     });
   }
-  function acknowledge(rows) {
-    if (!openedFor || scope() !== openedFor || !rows.length) return;
-    history.acknowledge(openedFor, rows, api.dashboard.getTodayValue());
+  function acknowledge(rows, owner = openedFor) {
+    if (!owner || scope() !== owner || !rows.length) return;
+    history.acknowledge(owner, rows, api.dashboard.getTodayValue());
     account.push();
     updateBell();
   }
@@ -98,7 +118,7 @@ export function bindCoachTools(options) {
     const ready = pending();
     items = ready || [];
     viewed.clear();
-    updateBell(items);
+    updateBell(ready);
     results.replaceChildren();
     footer.hidden = !items.length;
     if (!items.length) {

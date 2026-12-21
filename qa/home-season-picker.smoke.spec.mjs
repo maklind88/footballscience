@@ -192,6 +192,41 @@ test("Coach tools respect the selected season, reminders and keyboard navigation
   await expect(dialog).toBeHidden();
 });
 
+test("Home preview under Next Match reads one reminder only on confirmation and opens the shared bell", async ({ page, baseURL }, info) => {
+  const data = JSON.parse(defaultSchedule);
+  data.events.push(
+    { id: "drill-1", date: "2026-12-13", time: "11:00", type: "training", title: "First training" },
+    { id: "drill-2", date: "2026-12-14", time: "11:00", type: "training", title: "Second training" },
+  );
+  await openHome(page, baseURL, { schedule: JSON.stringify(data) });
+  const card = page.locator("[data-home-notifications]");
+  const bell = page.locator("#homeNotifications");
+  const dialog = page.locator(".coach-tools-dialog");
+  await expect(card).not.toContainText(/Since last visit/i);
+  await expect(card.locator(".home-notice-count")).toHaveText("3");
+  await expect(card.locator(".home-notice")).toHaveCount(3);
+  await page.locator(".home-coach-day").screenshot({ path: info.outputPath("notices.png") });
+  await expect(card).not.toContainText("Summer Cup");
+  await card.getByRole("button", { name: /First training/ }).click();
+  await card.locator("[data-notice-back]").click();
+  await expect(card.locator(".home-notice-count")).toHaveText("3");
+  await card.getByRole("button", { name: /First training/ }).click();
+  await card.getByRole("button", { name: "Mark as read" }).click();
+  await expect(card.locator(".home-notice-count")).toHaveText("2");
+  await expect(bell).toHaveAttribute("data-unread");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForHome(page);
+  await expect(card.locator(".home-notice")).toHaveCount(2);
+  await card.getByRole("button", { name: "View all" }).click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Second training");
+  await expect(dialog).not.toContainText("First training");
+  await dialog.locator("[data-ack]").click();
+  await page.keyboard.press("Escape");
+  await expect(card.getByRole("status")).toContainText("up to date");
+  await expect(bell).not.toHaveAttribute("data-unread");
+});
+
 test("Bell only shows new items across tabs, reloads and workspace changes", async ({ page, baseURL, context }) => {
   await openHome(page, baseURL);
   const second = await context.newPage();
@@ -570,8 +605,8 @@ test("Home aligns single-title fixtures and shows only the published club slots 
   const schedule = JSON.stringify({ ...JSON.parse(defaultSchedule), events });
   await openHome(page, baseURL, { schedule, agenda: [
     { title: "Preseason Trip (IMG)", start: null, end: null, audience: "TEAM" },
-    { title: "NCC Training", start: "11:00", end: "12:30", audience: "TEAM" },
-    { title: "Lift on field", start: "14:30", end: "15:30", audience: "TEAM" },
+    { title: "NCC Training", start: "11:00", end: "12:30", audience: "TEAM", location: "Pitch 1" },
+    { title: "Lift on field", start: "14:30", end: "15:30", audience: "TEAM", location: "Locker room" },
     { title: "IDP on field", start: "14:30", end: "15:00", audience: "TEAM" },
   ] });
   const rows = page.locator(".home-timeline .home-row");
@@ -582,13 +617,19 @@ test("Home aligns single-title fixtures and shows only the published club slots 
   await expect(rows.nth(1).locator(".is-pitch svg")).toBeVisible();
   await expect(rows.nth(2).locator(".is-lift svg")).toBeVisible();
   await expect(rows.nth(3).locator(".is-idp svg")).toBeVisible();
+  await expect(rows.nth(1).locator(".home-copy small")).toHaveText("Pitch 1");
+  await expect(rows.nth(2).locator(".home-copy small")).toHaveText("Locker room");
+  await expect(rows.nth(3).locator(".home-copy small")).toHaveCount(0);
+  await expect(page.locator(".home-day-list")).not.toContainText(/Team agenda|NCC Schedule/);
   await rows.nth(2).click();
   const dialog = page.locator(".home-activity");
   await expect(dialog.locator("header .is-lift svg")).toBeVisible();
+  await expect(dialog.locator(".home-event-location")).toHaveText("Locker room");
   await expect(dialog.locator(".home-day-hops .is-idp svg")).toBeVisible();
   await expect(dialog).toContainText("14:30–15:30 · 60 min");
   await dialog.getByRole("button", { name: /Next activity/ }).click();
   await expect(dialog.locator("header .is-idp svg")).toBeVisible();
+  await expect(dialog.locator(".home-event-location")).toHaveCount(0);
   await expect(dialog.locator(".home-day-hops .is-lift svg")).toBeVisible();
   await expect(dialog).toContainText("14:30–15:00 · 30 min");
   await expect(dialog.getByRole("button", { name: /Next activity/ })).toHaveCount(0);

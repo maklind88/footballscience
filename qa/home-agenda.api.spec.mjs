@@ -69,6 +69,19 @@ test("Home requests the selected day once and keeps only allowed calendar fields
   expect(timers.size).toBe(0);
 });
 
+test("Only an explicit agenda location can supply the space below a Home activity", async () => {
+  const { sync, updates, context, clear } = setup();
+  context.reply = () => response({ entries: [
+    { ...training, location: "  Pitch 1  ", note: "Other" }, { ...training, location: "Locker room" },
+    { ...training, location: "   ", description: "Pitch 2" }, { ...training, location: { name: "Gym" } },
+  ] });
+  await sync(date);
+  expect(updates[0].entries).toEqual([
+    { ...training, location: "Pitch 1" }, { ...training, location: "Locker room" }, training, training,
+  ]);
+  clear();
+});
+
 test("Home aborts a previous date and rejects its late response even after returning to that date", async () => {
   const { sync, clear, calls, updates, context } = setup();
   let release;

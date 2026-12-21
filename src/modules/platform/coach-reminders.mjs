@@ -29,7 +29,7 @@ export function createReminderHistory(win) {
     }
   }
 
-  function unread(scope, rows) {
+  function unread(scope, rows, { highlightTimeChanges = false } = {}) {
     if (!scope) return [];
     const known = read(scope);
     // Upgrade each old date/time receipt once. A later event in that slot is new.
@@ -46,7 +46,18 @@ export function createReminderHistory(win) {
       const key = reminderKey(row);
       if (!known.has(key)) pending.set(key, row);
     }
-    return [...pending.values()];
+    const result = [...pending.values()];
+    if (!highlightTimeChanges || !result.some(row => row.eventId)) return result;
+    // Only compare previously seen times for the same occurrence in this account and team.
+    const previous = new Set();
+    for (const key of known) {
+      try {
+        const [type, date, , eventId] = JSON.parse(key);
+        if (type === "date" && eventId) previous.add(JSON.stringify([date, eventId]));
+      } catch { /* Ignore malformed local receipts. */ }
+    }
+    return result.map(row => row.type === "date" && row.eventId && previous.has(JSON.stringify([row.id, row.eventId]))
+      ? { ...row, changed: true } : row);
   }
 
   function acknowledge(scope, rows, today) {

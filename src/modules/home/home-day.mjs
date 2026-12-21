@@ -79,7 +79,8 @@ export function selectHomeDay(options) {
 
   const source = clubInitials ? clubInitials + " Schedule" : "Team agenda";
   const entries = current?.unavailable ? [] : current?.entries || [];
-  const items = entries.map(({ title, start, end }) => ({
+  const items = entries.map(({ title, start, end, location }) => ({
+    location: typeof location === "string" ? location.trim() : "",
     title, type: agendaType(title), start: minute(start), end: minute(end), allDay: start === null, source,
   }));
   const day = formatDay(items, date, clock);

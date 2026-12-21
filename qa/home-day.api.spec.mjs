@@ -95,6 +95,18 @@ test("Day Schedule keeps published slots and never borrows platform titles, note
   expect(renderActivity(day, day.rows[3], {})).not.toContain("Next activity");
 });
 
+test("Location remains visible during training and in details, with no guessed or fallback subtitle", () => {
+  const day = select({ entries: [{ ...slot, location: "Pitch 1" },
+    { ...slot, title: "Lift on field", location: " " }, { ...slot, title: "IDP", location: 'A & B <img>' }] });
+  const html = renderHomeTimeline(day, false, null, date);
+  expect(html).toContain("<small>Pitch 1</small>");
+  expect(html).toContain("A &amp; B &lt;img&gt;");
+  expect(html).not.toMatch(/<img>|Team agenda|NCC Schedule|<small>In progress/);
+  expect(html).toMatch(/Lift on field<\/strong>\s*<\/span>/);
+  expect(renderActivity(day, day.rows[0], {})).toContain("Pitch 1");
+  expect(renderActivity(day, day.rows[1], {})).not.toContain("home-event-location");
+});
+
 test("Pending, unavailable, stale and empty agendas cannot fall back to platform activities", () => {
   for (const agenda of [undefined, null, { date, unavailable: true }, { date: tomorrow, entries: [slot] }, { date, entries: [] }]) {
     const day = selectHomeDay({ date, clock: { date, time: "09:00" }, agenda, state: { events: [training] } });

@@ -4,7 +4,7 @@ dialog.fs-event-preview {
   border:1px solid #d4dce5; border-radius:8px; font:600 13px/1.4 system-ui;
 }
 .fs-event-preview::backdrop { background:#0d182866; }
-.fs-event-preview :is(header,footer,section) { padding:12px 16px; }
+.fs-event-preview :is(header,section) { padding:12px 16px; }
 .fs-event-preview header { display:flex; align-items:center; justify-content:space-between; font-size:17px; border-bottom:1px solid #dce2e7; }
 .fs-event-preview section { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
 .fs-event-preview fieldset { margin:0; padding:0; border:0; min-width:0; }
@@ -17,7 +17,7 @@ dialog.fs-event-preview {
 }
 .fs-event-preview header button { width:34px; display:grid; place-items:center; }
 .fs-event-preview header svg { width:16px; height:16px; }
-.fs-event-preview :is(output,footer) { background:#eef3f8; color:#465873; padding:10px 16px; }
+.fs-event-preview output { background:#eef3f8; color:#465873; padding:10px 16px; }
 .fs-event-preview :is(output,.fs-event-rows):empty { display:none; }
 .fs-event-preview .fs-event-rows button {
   display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%;

@@ -19,8 +19,7 @@ export function openEventImport(root, store, seek) {
       <output role="status"></output>
       <div class="fs-event-rows"></div>
       <button type="button" data-more hidden>Show more</button>
-    </section>
-    <footer>Preview only · No tags are written</footer>`;
+    </section>`;
   const find = selector => panel.querySelector(selector);
   const file = find("input"), mapping = find("fieldset"), player = find("[name=label]");
   const list = find(".fs-event-rows"), status = find("output"), more = find("[data-more]");

@@ -1,3 +1,5 @@
+import { normalizeServiceText as normalizeAdapterText } from "./scouting-text-helpers.mjs";
+
 export const defaultScoutingRecordIndex = Object.freeze({
   id: 0,
   player: 1,
@@ -23,13 +25,6 @@ export const defaultScoutingRecordIndex = Object.freeze({
   metricQuality: 21,
   dateOfBirth: 22,
 });
-
-function normalizeAdapterText(value = "", maxLength = 160, normalizeText = null) {
-  if (typeof normalizeText === "function") {
-    return normalizeText(value, maxLength);
-  }
-  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, maxLength);
-}
 
 function normalizeAdapterDateValue(value = "", normalizeDateValue = null) {
   if (typeof normalizeDateValue === "function") {

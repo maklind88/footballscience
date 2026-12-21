@@ -1,3 +1,5 @@
+import { normalizeServiceText as normalizePolicyText } from "./scouting-text-helpers.mjs";
+
 export const SCOUTING_DATABASE_FILTER_SOURCES = Object.freeze({
   scouting: "scouting",
   footballScienceDb: "fsdb",
@@ -14,13 +16,6 @@ export const SCOUTING_FSDB_GENDER_SEGMENT_OPTIONS = Object.freeze([
   { id: "women", label: "Women's players", shortLabel: "Women's" },
   { id: "men", label: "Men's players", shortLabel: "Men's" },
 ]);
-
-function normalizePolicyText(value = "", maxLength = 160, normalizeText = null) {
-  if (typeof normalizeText === "function") {
-    return normalizeText(value, maxLength);
-  }
-  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, maxLength);
-}
 
 function getSourceValue(sourceOrDatabase = "") {
   return sourceOrDatabase && typeof sourceOrDatabase === "object" && !Array.isArray(sourceOrDatabase)

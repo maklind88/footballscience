@@ -1,3 +1,4 @@
+import { getClosest } from "./scouting-browser-helpers.mjs";
 import {
   clearScoutingMyTeamDropPreview,
   getScoutingDragPayload,
@@ -20,10 +21,6 @@ function setScoutingDragState(nextState = null, event = null, dragImage = null, 
 
 function resetScoutingDragState() {
   scoutingDragState = null;
-}
-
-function getClosest(target, selector) {
-  return target && typeof target.closest === "function" ? target.closest(selector) : null;
 }
 
 function getRectPercentPosition(event, element) {

@@ -1,3 +1,4 @@
+import { createDefaultChatThreadIdNormalizer } from "./chat-api-records.mjs";
 import { createChatApiViewState } from "./chat-api-view-state.mjs";
 import { createChatApiRealtime } from "./chat-api-realtime.mjs";
 import { createChatApiPayload } from "./chat-api-payload.mjs";
@@ -6,11 +7,7 @@ import { createChatApiHistory } from "./chat-api-history.mjs";
 export function createDashboardChatApiRuntime(dependencies = {}) {
   const {
     dashboardChatTeamThreadId = "team",
-    normalizeDashboardChatThreadId = (threadId, fallbackThreadId) => {
-      const normalized = String(threadId || "").trim();
-      const fallback = String(fallbackThreadId || dashboardChatTeamThreadId).trim() || dashboardChatTeamThreadId;
-      return normalized || fallback;
-    },
+    normalizeDashboardChatThreadId = createDefaultChatThreadIdNormalizer(dashboardChatTeamThreadId),
     dashboardChatApiPageLimit = 40,
     dashboardChatModerationDefaultFilters = { action: "all", userId: "", threadId: "", from: "", to: "" },
     canFallbackDashboardChatApiResult = () => false,

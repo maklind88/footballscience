@@ -1,3 +1,6 @@
+import { getProfileState, getShadowRoles } from "./scouting-profile-selectors.mjs";
+import { createScoutingTextHelpers } from "./scouting-text-helpers.mjs";
+
 const CONTRACT_STATUS_OPTIONS = Object.freeze([
   { value: "unknown", label: "Unknown / unverified" },
   { value: "under-contract", label: "Under contract" },
@@ -21,34 +24,12 @@ const MARKET_COMPLETENESS_FIELDS = Object.freeze([
   "roleTranslation",
 ]);
 
-function normalizeServiceText(value = "", limit = 160, normalizeText = null) {
-  if (typeof normalizeText === "function") {
-    return normalizeText(value, limit);
-  }
-  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
-}
-
-function getServiceState(deps = {}) {
-  const state = deps.ensureState?.();
-  return state && typeof state === "object" ? state : {};
-}
-
 function isFiniteNumber(value) {
   return Number.isFinite(value);
 }
 
-function getShadowRoles(deps = {}, state = {}, recordId = "") {
-  const slots = Array.isArray(deps.getShadowSlots?.()) ? deps.getShadowSlots() : [];
-  return slots.filter((slot) => {
-    const recordIds = deps.getShadowSlotRecordIds?.(slot.id, state);
-    return Array.isArray(recordIds) && recordIds.includes(recordId);
-  });
-}
-
 export function createScoutingProfileMarketService(deps = {}) {
-  function normalizeText(value = "", limit = 160) {
-    return normalizeServiceText(value, limit, deps.normalizeText);
-  }
+  const { normalizeText } = createScoutingTextHelpers(deps);
 
   function getContractStatusOptions() {
     return CONTRACT_STATUS_OPTIONS.map((option) => ({ ...option }));
@@ -82,7 +63,7 @@ export function createScoutingProfileMarketService(deps = {}) {
     };
   }
 
-  function getMarketInfo(recordId, state = getServiceState(deps)) {
+  function getMarketInfo(recordId, state = getProfileState(deps)) {
     const id = normalizeText(recordId, 160);
     const records = state.marketIntel && typeof state.marketIntel === "object" ? state.marketIntel : {};
     return normalizeMarketInfo(id, records[id] || {});
@@ -96,7 +77,7 @@ export function createScoutingProfileMarketService(deps = {}) {
     return Math.round((completed / (MARKET_COMPLETENESS_FIELDS.length + 1)) * 100);
   }
 
-  function getMarketIntelligence(record, state = getServiceState(deps)) {
+  function getMarketIntelligence(record, state = getProfileState(deps)) {
     const recordId = normalizeText(deps.getRecordId?.(record), 160);
     const roleFitScore = deps.getRoleFitScore?.(record);
     const age = deps.getRecordAge?.(record);
@@ -209,7 +190,7 @@ export function createScoutingProfileMarketService(deps = {}) {
     };
   }
 
-  function getProfileReportDraft(record, state = getServiceState(deps)) {
+  function getProfileReportDraft(record, state = getProfileState(deps)) {
     const playerRows = (deps.getRecordsForPlayer?.(record) || []).slice(0, 10);
     const recommendation = deps.getProfileRecommendation?.(record, state) || {};
     const intelligence = deps.getIntelligenceProfile?.(record, state) || {};

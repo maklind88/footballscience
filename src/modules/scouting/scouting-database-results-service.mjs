@@ -1,11 +1,6 @@
-function normalizeServiceText(value = "", maxLength = 160, normalizeText = null) {
-  if (typeof normalizeText === "function") {
-    return normalizeText(value, maxLength);
-  }
-  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, maxLength);
-}
+import { normalizeServiceText } from "./scouting-text-helpers.mjs";
 
-function normalizePageNumber(value, fallback = 0) {
+export function normalizePageNumber(value, fallback = 0) {
   const number = Math.floor(Number(value));
   return Number.isFinite(number) ? number : fallback;
 }

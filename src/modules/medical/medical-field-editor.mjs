@@ -4,7 +4,7 @@ import { buildIdpPlayerBoardBlock, getIdpPlayerBoardUiState } from "../idp/idp-p
 import { createIdpPlayerBoardVisualRenderer, renderIdpPlayerBoardExerciseVisual } from "../idp/idp-player-board-renderer.mjs";
 import {
   bindIdpPlayerBoardEvents, handleIdpPlayerBoardChange, handleIdpPlayerBoardClick, handleIdpPlayerBoardInput,
-  getIdpPlayerBoardRuntimeUi, persistIdpPlayerBoardDraft,
+  persistIdpPlayerBoardDraft,
 } from "../idp/idp-player-board-runtime.mjs";
 import { createSessionPlannerTacticalPlaybackController } from "../session-planner/session-planner-tactical-playback-controller.mjs";
 import { renderTacticalPlaybackControls } from "../session-planner/session-planner-tactical-playback-renderer.mjs";

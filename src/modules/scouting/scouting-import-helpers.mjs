@@ -1,6 +1,4 @@
-function defaultNormalizeText(value = "", maxLength = 160) {
-  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, maxLength);
-}
+import { normalizeScoutingText as defaultNormalizeText } from "./scouting-text-helpers.mjs";
 
 const defaultIsolatedSheetNames = ["NWSL (Statsbomb)"];
 

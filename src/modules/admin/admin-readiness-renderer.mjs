@@ -1,3 +1,4 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { formatAdminDateTime } from "./admin-display-helpers.mjs";
 
 const readinessStatusLabels = Object.freeze({
@@ -5,14 +6,6 @@ const readinessStatusLabels = Object.freeze({
   warning: "Needs attention",
   missing: "Missing",
 });
-
-const defaultEscapeHtml = (value) =>
-  String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
 
 export function createAdminReadinessRenderer({
   escapeHtml = defaultEscapeHtml,

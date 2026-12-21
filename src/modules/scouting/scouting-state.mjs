@@ -1,3 +1,4 @@
+import { normalizeScoutingText } from "./scouting-text-helpers.mjs";
 import { normalizeScoutingCountryFilters } from "./scouting-player-country.mjs";
 import {
   defaultScoutingState,
@@ -7,9 +8,6 @@ import {
   scoutingTabs,
 } from "./scouting-defaults.mjs";
 
-function normalizeScoutingText(value, maxLength = 160) {
-return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, maxLength);
-}
 function normalizeScoutingStatus(value) {
 const status = normalizeScoutingText(value, 40);
 return scoutingStatusOptions.some((option) => option.value === status) ? status : "new";

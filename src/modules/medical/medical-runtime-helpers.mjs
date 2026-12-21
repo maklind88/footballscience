@@ -1,3 +1,6 @@
+import {
+  defaultAddCalendarDays, defaultFormatDateValue, defaultParseDateValue, normalizeMedicalTimestamp,
+} from "./medical-selector-helpers.mjs";
 import { createMedicalClinicalNormalizers } from "./medical-clinical-normalizers.mjs";
 
 function defaultNormalizeText(value = "") {
@@ -10,14 +13,10 @@ function defaultCreateId(prefix = "medical") {
 
 export function createMedicalRuntimeHelpers(deps = {}) {
   const {
-    addCalendarDays = (date, days) => {
-      const nextDate = new Date(date);
-      nextDate.setDate(nextDate.getDate() + Number(days || 0));
-      return nextDate;
-    },
+    addCalendarDays = defaultAddCalendarDays,
     clamp = (value, min, max) => Math.min(max, Math.max(min, value)),
     createId = defaultCreateId,
-    formatDateValue = (date) => new Date(date).toISOString().slice(0, 10),
+    formatDateValue = defaultFormatDateValue,
     getActivityContext = () => ({ type: "training" }),
     getCurrentUser = () => null,
     getPlayerProfilesState = () => null,
@@ -32,7 +31,7 @@ export function createMedicalRuntimeHelpers(deps = {}) {
     medicalPositionOrder = {},
     medicalRtpPhaseOptions = [],
     medicalStatusOptions = [],
-    parseDateValue = (value) => new Date(value),
+    parseDateValue = defaultParseDateValue,
     playerProfileStatusOptions = [],
     normalizePlayerProfileName = defaultNormalizeText,
     normalizePlayerProfileRole = (value, fallback = "") => String(value || fallback || "").trim(),
@@ -270,11 +269,6 @@ export function createMedicalRuntimeHelpers(deps = {}) {
       }
     }
     return "Midfielder";
-  }
-
-  function normalizeMedicalTimestamp(value) {
-    const cleanValue = String(value ?? "").trim().slice(0, 40);
-    return Number.isFinite(Date.parse(cleanValue)) ? cleanValue : "";
   }
 
   function normalizeMedicalPlayer(player = {}) {

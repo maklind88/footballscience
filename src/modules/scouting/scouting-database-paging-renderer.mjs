@@ -1,3 +1,5 @@
+import { normalizePageNumber } from "./scouting-database-results-service.mjs";
+
 function escapeMarkup(deps = {}, value = "") {
   if (typeof deps.escapeHtml === "function") {
     return deps.escapeHtml(value);
@@ -8,11 +10,6 @@ function escapeMarkup(deps = {}, value = "") {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
-}
-
-function normalizePageNumber(value, fallback = 0) {
-  const number = Math.floor(Number(value));
-  return Number.isFinite(number) ? number : fallback;
 }
 
 function renderPageArrow(direction, attributes, disabled) {

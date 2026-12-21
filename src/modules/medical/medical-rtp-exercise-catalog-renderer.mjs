@@ -1,8 +1,8 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { getMedicalRtpExerciseBankSearchText, getMedicalRtpExerciseCatalogItems, medicalRtpExerciseBankFilterOptions } from "./medical-rtp-exercise-bank-data.mjs";
 import { getMedicalExerciseDemonstration, getMedicalExerciseBodyAreas, renderMedicalExerciseMedia } from "./medical-rtp-exercise-media.mjs";
 import { medicalIndividualProtocols } from "./medical-exercise-demonstration-additions.mjs";
 
-const defaultEscapeHtml = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
 const phaseLabels = { rehab: "Rehabilitation", modified: "Modified training", full: "Full training", match: "Match preparation" };
 const allLabels = { body: "All body areas", phase: "All stages" };
 const labelFor = value => phaseLabels[value] || value.charAt(0).toUpperCase() + value.slice(1);

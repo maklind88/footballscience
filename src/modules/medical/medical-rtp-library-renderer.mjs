@@ -1,3 +1,4 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import {
   getMedicalRtpLibraryClinicalSearchGroups,
   getMedicalRtpLibraryClinicalSearchText,
@@ -7,14 +8,6 @@ import {
 import { medicalRtpBodyGroups, getMedicalRtpBodyGroups } from "./medical-rtp-library-browse.mjs";
 
 export const MEDICAL_RTP_LIBRARY_PAGE_SIZE = 24;
-
-const defaultEscapeHtml = (value) =>
-  String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
 
 const movementDemandOptions = Object.freeze([
   { label: "All demands", value: "all" },

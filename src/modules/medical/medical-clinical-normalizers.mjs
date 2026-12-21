@@ -1,15 +1,14 @@
-import { normalizeMedicalRtpProgramTracker } from "./medical-rtp-tracker-helpers.mjs";
+import {
+  defaultAddCalendarDays, defaultFormatDateValue, defaultParseDateValue, normalizeMedicalTimestamp as defaultNormalizeTimestamp,
+} from "./medical-selector-helpers.mjs";
+import { normalizeMedicalRtpProgramLists, normalizeMedicalRtpProgramTracker } from "./medical-rtp-tracker-helpers.mjs";
 
 export function createMedicalClinicalNormalizers(deps = {}) {
   const {
-    addCalendarDays = (date, days) => {
-      const nextDate = new Date(date);
-      nextDate.setDate(nextDate.getDate() + Number(days || 0));
-      return nextDate;
-    },
+    addCalendarDays = defaultAddCalendarDays,
     clamp = (value, min, max) => Math.min(max, Math.max(min, value)),
     createId = (prefix = "medical") => `${prefix}-${Date.now()}`,
-    formatDateValue = (date) => new Date(date).toISOString().slice(0, 10),
+    formatDateValue = defaultFormatDateValue,
     getActivityContext = () => ({ type: "training" }),
     getCurrentUser = () => null,
     getMedicalRtpPhaseForRecommendation = () => "",
@@ -25,11 +24,8 @@ export function createMedicalClinicalNormalizers(deps = {}) {
     normalizeMedicalActualParticipation = (value) => value,
     normalizeMedicalParticipation = (value, fallback = 100) => (Number.isFinite(Number(value)) ? Number(value) : fallback),
     normalizeMedicalShareValue = (value) => value === true || value === "true" || value === "on" || value === "1",
-    normalizeMedicalTimestamp = (value) => {
-      const cleanValue = String(value ?? "").trim().slice(0, 40);
-      return Number.isFinite(Date.parse(cleanValue)) ? cleanValue : "";
-    },
-    parseDateValue = (value) => new Date(value),
+    normalizeMedicalTimestamp = defaultNormalizeTimestamp,
+    parseDateValue = defaultParseDateValue,
   } = deps;
 
   function normalizeMedicalClearance(clearance = {}) {
@@ -118,24 +114,6 @@ export function createMedicalClinicalNormalizers(deps = {}) {
     return formatDateValue(addCalendarDays(startDate, cleanDuration * 7 - 1));
   }
 
-  function normalizeMedicalTextList(value = []) {
-    if (Array.isArray(value)) {
-      return value.map((item) => String(item ?? "").trim()).filter(Boolean).slice(0, 12);
-    }
-    const text = String(value ?? "").trim();
-    if (!text) {
-      return [];
-    }
-    try {
-      const parsed = JSON.parse(text);
-      if (Array.isArray(parsed)) {
-        return normalizeMedicalTextList(parsed);
-      }
-    } catch {
-    }
-    return text.split(/\n|;/u).map((item) => item.trim()).filter(Boolean).slice(0, 12);
-  }
-
   function normalizeMedicalBoardItem(item = {}, index = 0) {
     const type = ["arrow", "run", "zone", "cone", "text"].includes(item.type) ? item.type : "cone";
     const clampBoardNumber = (value, fallback) => {
@@ -206,24 +184,7 @@ export function createMedicalClinicalNormalizers(deps = {}) {
     const status = medicalInjuryPlanStatusOptions.some((option) => option.key === plan.status) ? plan.status : phaseOption.status;
     const createdAt = normalizeMedicalTimestamp(plan.createdAt) || new Date().toISOString();
     const archivedAt = normalizeMedicalTimestamp(plan.archivedAt || plan.deletedAt);
-    const rtpProgramPhases = normalizeMedicalTextList(plan.rtpProgramPhases);
-    const rtpProgramLoadText = normalizeMedicalTextList(plan.rtpProgramLoadText);
-    const rtpProgramRiskFactors = normalizeMedicalTextList(plan.rtpProgramRiskFactors);
-    const rtpProgramWarningPoints = normalizeMedicalTextList(plan.rtpProgramWarningPoints);
-    const rtpProgramGateCriteria = normalizeMedicalTextList(plan.rtpProgramGateCriteria);
-    const rtpProgramExercises = normalizeMedicalTextList(plan.rtpProgramExercises);
-    const rtpProgramNextSteps = normalizeMedicalTextList(plan.rtpProgramNextSteps);
-    const rtpProgramHoldRules = normalizeMedicalTextList(plan.rtpProgramHoldRules);
-    const rtpProgramSource = {
-      rtpProgramPhases,
-      rtpProgramLoadText,
-      rtpProgramRiskFactors,
-      rtpProgramWarningPoints,
-      rtpProgramGateCriteria,
-      rtpProgramExercises,
-      rtpProgramNextSteps,
-      rtpProgramHoldRules,
-    };
+    const rtpProgramSource = normalizeMedicalRtpProgramLists(plan);
     return {
       id: plan.id || createId("medical-injury-plan"),
       playerId,
@@ -247,14 +208,7 @@ export function createMedicalClinicalNormalizers(deps = {}) {
       rtpLibraryProfileName: String(plan.rtpLibraryProfileName ?? "").trim(),
       rtpLibraryEvidenceLevel: String(plan.rtpLibraryEvidenceLevel ?? "").trim(),
       rtpLibrarySummary: String(plan.rtpLibrarySummary ?? "").trim(),
-      rtpProgramPhases,
-      rtpProgramLoadText,
-      rtpProgramRiskFactors,
-      rtpProgramWarningPoints,
-      rtpProgramGateCriteria,
-      rtpProgramExercises,
-      rtpProgramNextSteps,
-      rtpProgramHoldRules,
+      ...rtpProgramSource,
       rtpProgramTracker: normalizeMedicalRtpProgramTracker(plan.rtpProgramTracker || plan, rtpProgramSource),
       medicalBoard: normalizeMedicalBoard(plan.medicalBoard),
       createdAt,

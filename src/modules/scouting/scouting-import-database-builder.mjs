@@ -1,24 +1,7 @@
-function defaultYieldWork() {
-  if (typeof globalThis.scheduler?.yield === "function") return globalThis.scheduler.yield();
-  return new Promise((resolve) => globalThis.setTimeout(resolve, 0));
-}
+import { defaultYieldWork, getRecordMergeKey } from "./scouting-import-record-helpers.mjs";
 
 export function createScoutingImportDatabaseBuilder(deps = {}) {
   const yieldWork = deps.yieldWork || defaultYieldWork;
-
-  function getRecordMergeKey(record) {
-    const personIdentityKey =
-      deps.getRecordStrongPersonKey(record) ||
-      deps.getRecordCanonicalPersonKey(record) ||
-      deps.getRecordPlayerIdentityId(record);
-    return deps.getImportMergeKey(
-      deps.normalizeText(record?.[deps.recordIndex.sourceSystem], 40) || "file-import",
-      personIdentityKey,
-      deps.getRecordSeason(record),
-      deps.getRecordLeague(record),
-      deps.getRecordTeam(record)
-    );
-  }
 
   function preferRecord(nextRecord, currentRecord) {
     if (!currentRecord) return nextRecord;
@@ -157,7 +140,7 @@ export function createScoutingImportDatabaseBuilder(deps = {}) {
         if (options.signal?.aborted) throw new DOMException("Scouting import preparation was cancelled.", "AbortError");
         const record = buildRecord(rows[rowIndex], rowIndex, sheetContext);
         if (record) {
-          const mergeKey = getRecordMergeKey(record);
+          const mergeKey = getRecordMergeKey(deps, record);
           if (recordsByMergeKey.has(mergeKey)) {
             incomingDuplicates += 1;
             if (duplicateSamples.length < 6) {

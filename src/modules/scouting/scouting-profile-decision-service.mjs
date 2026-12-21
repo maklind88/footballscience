@@ -1,38 +1,12 @@
-function normalizeDecisionText(value = "", limit = 160, normalizeText = null) {
-  if (typeof normalizeText === "function") {
-    return normalizeText(value, limit);
-  }
-  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
-}
-
-function escapeDecisionHtml(value = "", escapeHtml = null) {
-  if (typeof escapeHtml === "function") {
-    return escapeHtml(value);
-  }
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function getDecisionState(deps = {}) {
-  const state = deps.ensureState?.();
-  return state && typeof state === "object" ? state : {};
-}
+import { getProfileState } from "./scouting-profile-selectors.mjs";
+import { createScoutingTextHelpers } from "./scouting-text-helpers.mjs";
 
 function getKnownMarketCount(market = {}) {
   return (Array.isArray(market.dueDiligence) ? market.dueDiligence : []).filter((item) => item.status === "known").length;
 }
 
 export function createScoutingProfileDecisionService(deps = {}) {
-  function normalizeText(value = "", limit = 160) {
-    return normalizeDecisionText(value, limit, deps.normalizeText);
-  }
-
-  function escapeHtml(value = "") {
-    return escapeDecisionHtml(value, deps.escapeHtml);
-  }
+  const { normalizeText, escapeHtml } = createScoutingTextHelpers(deps);
 
   function getDataReadinessStatus(score) {
     if (score >= 82) {
@@ -47,7 +21,7 @@ export function createScoutingProfileDecisionService(deps = {}) {
     return "Data light";
   }
 
-  function getPlayerDataReadiness(record, state = getDecisionState(deps), roleProfileId = "") {
+  function getPlayerDataReadiness(record, state = getProfileState(deps), roleProfileId = "") {
     const intelligence = deps.getIntelligenceProfile?.(record, state, roleProfileId) || {};
     const market = deps.getMarketIntelligence?.(record, state) || {};
     const marketKnown = getKnownMarketCount(market);
@@ -111,7 +85,7 @@ export function createScoutingProfileDecisionService(deps = {}) {
     };
   }
 
-  function getDecisionGate(record, state = getDecisionState(deps), roleProfileId = "") {
+  function getDecisionGate(record, state = getProfileState(deps), roleProfileId = "") {
     const intelligence = deps.getIntelligenceProfile?.(record, state, roleProfileId) || {};
     const readiness = getPlayerDataReadiness(record, state, roleProfileId);
     const market = deps.getMarketIntelligence?.(record, state) || {};
@@ -185,7 +159,7 @@ export function createScoutingProfileDecisionService(deps = {}) {
     };
   }
 
-  function renderDecisionGateCard(record, state = getDecisionState(deps), roleProfileId = "") {
+  function renderDecisionGateCard(record, state = getProfileState(deps), roleProfileId = "") {
     const gate = getDecisionGate(record, state, roleProfileId);
     return `
     <article class="scouting-decision-gate is-${escapeHtml(gate.tone)}">

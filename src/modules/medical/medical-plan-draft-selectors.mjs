@@ -1,7 +1,7 @@
 import {
   createMedicalRtpLibraryStarterDraft, getMedicalRtpLibraryProfileById,
 } from "./medical-rtp-library-data.mjs";
-import { normalizeMedicalRtpProgramTracker } from "./medical-rtp-tracker-helpers.mjs";
+import { normalizeMedicalRtpProgramLists, normalizeMedicalRtpProgramTracker } from "./medical-rtp-tracker-helpers.mjs";
 
 export function createMedicalPlanDraftSelectors({
   formatDateValue, getFormValues, getMedicalRtpPhaseOption, getMedicalState, isDateValue,
@@ -42,24 +42,6 @@ export function createMedicalPlanDraftSelectors({
     };
   }
 
-  function normalizeMedicalTextList(value = []) {
-    if (Array.isArray(value)) {
-      return value.map((item) => String(item ?? "").trim()).filter(Boolean).slice(0, 12);
-    }
-    const text = String(value ?? "").trim();
-    if (!text) {
-      return [];
-    }
-    try {
-      const parsed = JSON.parse(text);
-      if (Array.isArray(parsed)) {
-        return normalizeMedicalTextList(parsed);
-      }
-    } catch {
-    }
-    return text.split(/\n|;/u).map((item) => item.trim()).filter(Boolean).slice(0, 12);
-  }
-
   function normalizeMedicalBoardDraft(value = {}) {
     const source = value && typeof value === "object" ? value : {};
     return {
@@ -77,24 +59,7 @@ export function createMedicalPlanDraftSelectors({
     const rtpPhase = getMedicalRtpPhaseOption(draft.rtpPhase || defaults.rtpPhase);
     const status = medicalInjuryPlanStatusOptions.some((option) => option.key === draft.status) ? draft.status : rtpPhase.status;
     const durationUnit = ["days", "weeks", "months"].includes(draft.durationUnit) ? draft.durationUnit : defaults.durationUnit;
-    const rtpProgramPhases = normalizeMedicalTextList(draft.rtpProgramPhases ?? defaults.rtpProgramPhases);
-    const rtpProgramLoadText = normalizeMedicalTextList(draft.rtpProgramLoadText ?? defaults.rtpProgramLoadText);
-    const rtpProgramRiskFactors = normalizeMedicalTextList(draft.rtpProgramRiskFactors ?? defaults.rtpProgramRiskFactors);
-    const rtpProgramWarningPoints = normalizeMedicalTextList(draft.rtpProgramWarningPoints ?? defaults.rtpProgramWarningPoints);
-    const rtpProgramGateCriteria = normalizeMedicalTextList(draft.rtpProgramGateCriteria ?? defaults.rtpProgramGateCriteria);
-    const rtpProgramExercises = normalizeMedicalTextList(draft.rtpProgramExercises ?? defaults.rtpProgramExercises);
-    const rtpProgramNextSteps = normalizeMedicalTextList(draft.rtpProgramNextSteps ?? defaults.rtpProgramNextSteps);
-    const rtpProgramHoldRules = normalizeMedicalTextList(draft.rtpProgramHoldRules ?? defaults.rtpProgramHoldRules);
-    const rtpProgramSource = {
-      rtpProgramPhases,
-      rtpProgramLoadText,
-      rtpProgramRiskFactors,
-      rtpProgramWarningPoints,
-      rtpProgramGateCriteria,
-      rtpProgramExercises,
-      rtpProgramNextSteps,
-      rtpProgramHoldRules,
-    };
+    const rtpProgramSource = normalizeMedicalRtpProgramLists(draft, defaults);
     return {
       ...defaults,
       planId: String(draft.planId ?? draft.id ?? defaults.planId).trim(),
@@ -116,14 +81,7 @@ export function createMedicalPlanDraftSelectors({
       rtpLibraryProfileName: String(draft.rtpLibraryProfileName ?? defaults.rtpLibraryProfileName).trim(),
       rtpLibraryEvidenceLevel: String(draft.rtpLibraryEvidenceLevel ?? defaults.rtpLibraryEvidenceLevel).trim(),
       rtpLibrarySummary: String(draft.rtpLibrarySummary ?? defaults.rtpLibrarySummary).trim(),
-      rtpProgramPhases,
-      rtpProgramLoadText,
-      rtpProgramRiskFactors,
-      rtpProgramWarningPoints,
-      rtpProgramGateCriteria,
-      rtpProgramExercises,
-      rtpProgramNextSteps,
-      rtpProgramHoldRules,
+      ...rtpProgramSource,
       rtpProgramTracker: normalizeMedicalRtpProgramTracker(draft.rtpProgramTracker || draft, rtpProgramSource),
       medicalBoard: normalizeMedicalBoardDraft(draft.medicalBoard ?? defaults.medicalBoard),
     };

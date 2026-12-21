@@ -1,24 +1,7 @@
-function defaultYieldWork() {
-  if (typeof globalThis.scheduler?.yield === "function") return globalThis.scheduler.yield();
-  return new Promise((resolve) => globalThis.setTimeout(resolve, 0));
-}
+import { defaultYieldWork, getRecordMergeKey } from "./scouting-import-record-helpers.mjs";
 
 export function createScoutingImportPreviewService(deps = {}) {
   const yieldWork = deps.yieldWork || defaultYieldWork;
-
-  function getRecordMergeKey(record) {
-    const personIdentityKey =
-      deps.getRecordStrongPersonKey(record) ||
-      deps.getRecordCanonicalPersonKey(record) ||
-      deps.getRecordPlayerIdentityId(record);
-    return deps.getImportMergeKey(
-      deps.normalizeText(record?.[deps.recordIndex.sourceSystem], 40) || "file-import",
-      personIdentityKey,
-      deps.getRecordSeason(record),
-      deps.getRecordLeague(record),
-      deps.getRecordTeam(record)
-    );
-  }
 
   function recordsAreEquivalent(first, second, metricIds = []) {
     if (!first || !second) return false;
@@ -71,7 +54,7 @@ export function createScoutingImportPreviewService(deps = {}) {
     for (let index = 0; index < existingRecords.length; index += 1) {
       if (options.signal?.aborted) throw new DOMException("Scouting import preview was cancelled.", "AbortError");
       const record = existingRecords[index];
-      const key = getRecordMergeKey(record);
+      const key = getRecordMergeKey(deps, record);
       if (key) existingByMergeKey.set(key, record);
       const identityId = deps.getRecordPlayerIdentityId(record);
       if (identityId) {
@@ -114,7 +97,7 @@ export function createScoutingImportPreviewService(deps = {}) {
     for (let index = 0; index < incomingRecords.length; index += 1) {
       if (options.signal?.aborted) throw new DOMException("Scouting import preview was cancelled.", "AbortError");
       const record = incomingRecords[index];
-      const key = getRecordMergeKey(record);
+      const key = getRecordMergeKey(deps, record);
       const existing = key ? existingByMergeKey.get(key) : null;
       const operation = !existing ? "new" : recordsAreEquivalent(existing, record, metricIds) ? "unchanged" : "replace";
       operationsByMergeKey[key] = operation;

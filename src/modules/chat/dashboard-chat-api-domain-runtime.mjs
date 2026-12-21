@@ -1,4 +1,4 @@
-import { createChatApiRecords } from "./chat-api-records.mjs";
+import { createChatApiRecords, createDefaultChatThreadIdNormalizer } from "./chat-api-records.mjs";
 
 function isLocalHost(hostname = "") {
   const normalized = String(hostname).trim().toLowerCase();
@@ -19,11 +19,7 @@ export function createDashboardChatApiDomainRuntime(dependencies = {}) {
     getDashboardChatThreadParticipants,
     getDashboardChatTeamChatTitle = () => "Team Chat",
     getCurrentPlatformUser = () => null,
-    normalizeDashboardChatThreadId = (threadId, fallbackThreadId) => {
-      const normalized = String(threadId || "").trim();
-      const fallback = String(fallbackThreadId || dashboardChatTeamThreadId).trim() || dashboardChatTeamThreadId;
-      return normalized || fallback;
-    },
+    normalizeDashboardChatThreadId = createDefaultChatThreadIdNormalizer(dashboardChatTeamThreadId),
     normalizeDashboardMessage = (message = {}) => message,
     getDashboardMessageIdentityKeys = () => [],
     getDashboardMessageCreatedAtMs = () => 0,
@@ -229,7 +225,7 @@ export function createDashboardChatApiDomainRuntime(dependencies = {}) {
 
   async function sendDashboardChatApiAction(payload = {}) {
     const isTyping = payload.action === "setTyping";
-    let token = "";
+    let token;
     try {
       token = await withUiTimeout(
         getDashboardChatApiAccessToken(),

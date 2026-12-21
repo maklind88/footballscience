@@ -1,15 +1,8 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { createMedicalPlanProgramRenderer } from "./medical-plan-program-renderer.mjs";
 import { getMedicalRtpTrackerSummary } from "./medical-rtp-tracker-helpers.mjs";
 import { getMedicalRtpExercisesForProfile as getDefaultMedicalRtpExercisesForProfile } from "./medical-rtp-exercise-bank-data.mjs";
 import { getMedicalRtpLibraryProfiles as getDefaultMedicalRtpLibraryProfiles } from "./medical-rtp-library-data.mjs";
-
-const defaultEscapeHtml = (value) =>
-  String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
 
 export function createMedicalPlanFormRenderer({
   escapeHtml = defaultEscapeHtml,

@@ -1,9 +1,6 @@
-const normalizeArray = (value = []) =>
-  (Array.isArray(value) ? value : [value]).map((item) => String(item ?? "").trim()).filter(Boolean);
+import { includesAny, normalizeArray } from "./medical-rtp-text-helpers.mjs";
 
 const uniqueArray = (value = []) => Array.from(new Set(normalizeArray(value)));
-
-const includesAny = (text = "", fragments = []) => fragments.some((fragment) => text.includes(fragment));
 
 const compactText = (value = "", maxLength = 500) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, maxLength);
 

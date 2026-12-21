@@ -1,20 +1,4 @@
-function normalizeControllerText(value = "", limit = 160, normalizeText = null) {
-  if (typeof normalizeText === "function") {
-    return normalizeText(value, limit);
-  }
-  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
-}
-
-function escapeControllerHtml(value = "", escapeHtml = null) {
-  if (typeof escapeHtml === "function") {
-    return escapeHtml(value);
-  }
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
+import { createScoutingTextHelpers } from "./scouting-text-helpers.mjs";
 
 function getScheduler(deps = {}) {
   const windowRef = deps.windowRef || (typeof globalThis !== "undefined" ? globalThis.window : null);
@@ -31,13 +15,7 @@ function getScheduler(deps = {}) {
 export function createScoutingProfileOverviewController(deps = {}) {
   const inProgress = new Set();
 
-  function normalizeText(value = "", limit = 160) {
-    return normalizeControllerText(value, limit, deps.normalizeText);
-  }
-
-  function escapeHtml(value = "") {
-    return escapeControllerHtml(value, deps.escapeHtml);
-  }
+  const { normalizeText, escapeHtml } = createScoutingTextHelpers(deps);
 
   function getState() {
     return deps.ensureState?.() || {};

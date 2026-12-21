@@ -1,3 +1,4 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { createMedicalRehabFieldRenderer } from "./medical-rehab-field-renderer.mjs";
 import { getMedicalRtpActionQueueItems, getMedicalRtpTrackerSummary } from "./medical-rtp-tracker-helpers.mjs";
 import {
@@ -7,14 +8,6 @@ import {
 import { getMedicalRtpExerciseCatalogItems } from "./medical-rtp-exercise-bank-data.mjs";
 import { createMedicalDisplayHelpers } from "./medical-display-helpers.mjs";
 import { getMedicalExerciseDemonstration, renderMedicalExerciseMedia } from "./medical-rtp-exercise-media.mjs";
-
-const defaultEscapeHtml = (value) =>
-  String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
 
 const defaultFormatMedicalDateLabel = (value) => String(value || "-");
 const defaultGetMedicalRtpPhaseOption = (value) => ({ label: String(value || "Not set") });

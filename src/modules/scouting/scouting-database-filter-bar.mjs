@@ -1,9 +1,6 @@
+import { normalizeScoutingText as normalizeText } from "./scouting-text-helpers.mjs";
 import { defaultScoutingState } from "./scouting-defaults.mjs";
 import { normalizeScoutingCountryFilters } from "./scouting-player-country.mjs";
-
-function normalizeText(value = "", maxLength = 160) {
-  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, maxLength);
-}
 
 function escapeMarkup(value = "") {
   return String(value ?? "")

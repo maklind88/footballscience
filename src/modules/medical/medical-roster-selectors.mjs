@@ -1,3 +1,5 @@
+import { compareMedicalPositionGroups } from "./medical-selector-helpers.mjs";
+
 export function createMedicalRosterSelectors({
   compareMedicalPlayers = () => 0,
   getLatestMedicalRecord = () => null,
@@ -20,10 +22,7 @@ export function createMedicalRosterSelectors({
         group.players.push(player);
         groups.set(position, group);
       });
-    return Array.from(groups.values()).sort((first, second) => {
-      const positionComparison = (medicalPositionOrder[first.position] ?? 99) - (medicalPositionOrder[second.position] ?? 99);
-      return positionComparison || first.position.localeCompare(second.position);
-    });
+    return Array.from(groups.values()).sort((first, second) => compareMedicalPositionGroups(first, second, medicalPositionOrder));
   }
 
   function getMedicalRosterPositionStats(players = []) {

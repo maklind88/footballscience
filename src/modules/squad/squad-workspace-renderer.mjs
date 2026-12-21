@@ -1,13 +1,5 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { renderSquadAvailabilityPopover } from "./squad-availability-period-controls.mjs";
-
-function defaultEscapeHtml(value = "") {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
-}
 
 export function createSquadWorkspaceRenderer(options = {}) {
   const escapeHtml = typeof options.escapeHtml === "function" ? options.escapeHtml : defaultEscapeHtml;

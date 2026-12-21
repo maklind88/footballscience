@@ -1,7 +1,4 @@
-function normalizeTabId(value = "") {
-  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
-}
-
+import { normalizeScoutingText } from "./scouting-text-helpers.mjs";
 function hasTab(tabs = [], tabId = "") {
   return Array.isArray(tabs) && tabs.some((tab) => tab?.id === tabId);
 }
@@ -30,7 +27,7 @@ export function createScoutingTabController(deps = {}) {
 
   function setActiveTab(tabId, options = {}) {
     const state = options.state || deps.ensureState?.();
-    const nextTabId = normalizeTabId(tabId);
+    const nextTabId = normalizeScoutingText(tabId, 80);
     if (!state || !hasTab(getTabs(), nextTabId)) {
       return { changed: false, status: "invalid-tab" };
     }

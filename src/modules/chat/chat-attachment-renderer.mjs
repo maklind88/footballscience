@@ -1,8 +1,4 @@
-function getStorageRef(attachment = {}) {
-  const bucket = String(attachment.bucket || attachment.storage_bucket || "").trim();
-  const path = String(attachment.path || attachment.storage_path || "").trim();
-  return bucket && path ? { bucket, path } : null;
-}
+import { getAttachmentStorageRef } from "./chat-attachment-storage.mjs";
 
 function getAttachmentName(attachment = {}, fallback = "") {
   return String(
@@ -48,7 +44,7 @@ function renderAttachmentPreviewAttributes({ key, url, name, mimeType }, escapeH
 export function createDashboardChatAttachmentRenderer({ escapeHtml, getSupabaseClient }) {
   const signedUrlCache = new Map();
   const cacheKey = (attachment = {}) => {
-    const storageRef = getStorageRef(attachment);
+    const storageRef = getAttachmentStorageRef(attachment);
     return storageRef ? `${storageRef.bucket}:${storageRef.path}` : "";
   };
   const selectorValue = (value) => (globalThis.CSS?.escape ? globalThis.CSS.escape(value) : String(value).replace(/["\\]/g, "\\$&"));
@@ -88,7 +84,7 @@ export function createDashboardChatAttachmentRenderer({ escapeHtml, getSupabaseC
       .flatMap((message) => (Array.isArray(message.attachments) ? message.attachments : []))
       .filter((attachment) => String(attachment.status || "ready").toLowerCase() === "ready")
       .forEach((attachment) => {
-        const storageRef = getStorageRef(attachment);
+        const storageRef = getAttachmentStorageRef(attachment);
         const key = cacheKey(attachment);
         const cached = key ? signedUrlCache.get(key) : null;
         if (!storageRef || !key || cached?.pending || (cached?.url && Date.now() < Number(cached.expiresAt || 0))) return;

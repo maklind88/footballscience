@@ -1,10 +1,5 @@
-function normalizeFallback(value = "", maxLength = 160) {
-  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, maxLength);
-}
-
-function getClosest(target, selector) {
-  return target && typeof target.closest === "function" ? target.closest(selector) : null;
-}
+import { getClosest } from "./scouting-browser-helpers.mjs";
+import { normalizeScoutingText as normalizeFallback } from "./scouting-text-helpers.mjs";
 
 function closeRecordMoreMenus(root, currentMenu = null) {
   root?.querySelectorAll?.(".scouting-record-more-menu[open]")?.forEach((openMenu) => {

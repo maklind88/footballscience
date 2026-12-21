@@ -1,14 +1,7 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { renderSquadAvailabilityTrigger } from "./squad-availability-period-controls.mjs";
 import { coachLabel, statusTone } from "../idp/idp-status-presentation.mjs";
 import { getIdpAttentionLink } from "../idp/idp-player-route.mjs";
-
-const defaultEscapeHtml = (value) =>
-  String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
 
 function getExpectedReturnLabel(statusKey, medicalSnapshot) {
   return statusKey === "injured" ? String(medicalSnapshot?.returnLabel || "").trim() : "";

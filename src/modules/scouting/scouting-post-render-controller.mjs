@@ -1,15 +1,12 @@
+import { normalizeScoutingText } from "./scouting-text-helpers.mjs";
 const DRAG_DROP_TABS = new Set(["database", "shadow-xi", "my-team", "reports"]);
-
-function normalizeTabId(value = "") {
-  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
-}
 
 export function createScoutingPostRenderController(deps = {}) {
   function run(state = deps.ensureState?.()) {
     if (!state) {
       return { status: "skipped" };
     }
-    const activeTab = normalizeTabId(state.activeTab);
+    const activeTab = normalizeScoutingText(state.activeTab, 80);
 
     if (DRAG_DROP_TABS.has(activeTab)) {
       deps.bindDragAndDrop?.();

@@ -1,18 +1,10 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import {
   formatAdminDateTime,
   formatAuditActionLabel,
   formatAuditActor,
   formatAuditTarget,
 } from "./admin-display-helpers.mjs";
-
-function defaultEscapeHtml(value = "") {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
-}
 
 export function getAdminActiveUserCount(users = []) {
   return users.filter((user) => user.status !== "paused").length;

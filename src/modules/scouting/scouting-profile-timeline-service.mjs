@@ -1,52 +1,18 @@
-function normalizeTimelineText(value = "", limit = 160, normalizeText = null) {
-  if (typeof normalizeText === "function") {
-    return normalizeText(value, limit);
-  }
-  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
-}
-
-function escapeTimelineHtml(value = "", escapeHtml = null) {
-  if (typeof escapeHtml === "function") {
-    return escapeHtml(value);
-  }
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function getTimelineState(deps = {}) {
-  const state = deps.ensureState?.();
-  return state && typeof state === "object" ? state : {};
-}
+import { getProfileState, getShadowRoles } from "./scouting-profile-selectors.mjs";
+import { createScoutingTextHelpers, normalizeServiceText } from "./scouting-text-helpers.mjs";
 
 function getNowIso(deps = {}) {
-  return normalizeTimelineText(deps.now?.() || new Date().toISOString(), 40, deps.normalizeText) || new Date().toISOString();
+  return normalizeServiceText(deps.now?.() || new Date().toISOString(), 40, deps.normalizeText) || new Date().toISOString();
 }
 
 function findOptionLabel(options = [], value = "", fallback = "") {
   return options.find((option) => option.value === value)?.label || fallback;
 }
 
-function getShadowRoles(deps = {}, state = {}, recordId = "") {
-  const slots = Array.isArray(deps.getShadowSlots?.()) ? deps.getShadowSlots() : [];
-  return slots.filter((slot) => {
-    const recordIds = deps.getShadowSlotRecordIds?.(slot.id, state);
-    return Array.isArray(recordIds) && recordIds.includes(recordId);
-  });
-}
-
 export function createScoutingProfileTimelineService(deps = {}) {
-  function normalizeText(value = "", limit = 160) {
-    return normalizeTimelineText(value, limit, deps.normalizeText);
-  }
+  const { normalizeText, escapeHtml } = createScoutingTextHelpers(deps);
 
-  function escapeHtml(value = "") {
-    return escapeTimelineHtml(value, deps.escapeHtml);
-  }
-
-  function getTimelineForRecord(record, state = getTimelineState(deps)) {
+  function getTimelineForRecord(record, state = getProfileState(deps)) {
     const recordId = normalizeText(deps.getRecordId?.(record), 160);
     const target = deps.findTargetByRecordId?.(recordId, state) || null;
     const market = deps.getMarketInfo?.(recordId, state) || {};
@@ -109,7 +75,7 @@ export function createScoutingProfileTimelineService(deps = {}) {
     return items.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
   }
 
-  function renderTimeline(record, state = getTimelineState(deps)) {
+  function renderTimeline(record, state = getProfileState(deps)) {
     const items = getTimelineForRecord(record, state);
     return `
     <section class="scouting-profile-timeline">
@@ -138,7 +104,7 @@ export function createScoutingProfileTimelineService(deps = {}) {
   `;
   }
 
-  function renderContactsTab(record, state = getTimelineState(deps)) {
+  function renderContactsTab(record, state = getProfileState(deps)) {
     const recordId = normalizeText(deps.getRecordId?.(record), 160);
     const contacts = deps.getContactLogForRecord?.(recordId, state) || [];
     const canEdit = deps.canEdit?.() === true;

@@ -61,6 +61,19 @@ const normalizeTrackerTextList = (value = []) => {
   return text.split(/\n|;/u).map((item) => item.trim()).filter(Boolean).slice(0, 12);
 };
 
+export function normalizeMedicalRtpProgramLists(plan, defaults = {}) {
+  return {
+    rtpProgramPhases: normalizeTrackerTextList(plan.rtpProgramPhases ?? defaults.rtpProgramPhases),
+    rtpProgramLoadText: normalizeTrackerTextList(plan.rtpProgramLoadText ?? defaults.rtpProgramLoadText),
+    rtpProgramRiskFactors: normalizeTrackerTextList(plan.rtpProgramRiskFactors ?? defaults.rtpProgramRiskFactors),
+    rtpProgramWarningPoints: normalizeTrackerTextList(plan.rtpProgramWarningPoints ?? defaults.rtpProgramWarningPoints),
+    rtpProgramGateCriteria: normalizeTrackerTextList(plan.rtpProgramGateCriteria ?? defaults.rtpProgramGateCriteria),
+    rtpProgramExercises: normalizeTrackerTextList(plan.rtpProgramExercises ?? defaults.rtpProgramExercises),
+    rtpProgramNextSteps: normalizeTrackerTextList(plan.rtpProgramNextSteps ?? defaults.rtpProgramNextSteps),
+    rtpProgramHoldRules: normalizeTrackerTextList(plan.rtpProgramHoldRules ?? defaults.rtpProgramHoldRules),
+  };
+}
+
 export function normalizeMedicalRtpTrackerStatus(value = "") {
   const key = String(value || "").trim();
   return medicalRtpTrackerStatusOptions.some((option) => option.key === key) ? key : "not-started";

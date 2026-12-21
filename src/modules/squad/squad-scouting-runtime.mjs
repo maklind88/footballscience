@@ -97,14 +97,14 @@ export function createSquadScoutingRuntime(deps = {}) {
   }
 
   function getStoredPlayerProfileScoutingDatabase() {
-    let raw = null;
+    let raw;
     try {
       raw = win.localStorage?.getItem(playerProfileScoutingDatabaseStorageKey) || null;
     } catch {
       raw = null;
     }
     if (raw === storedDatabaseCache.raw) return storedDatabaseCache.database;
-    let database = null;
+    let database;
     try {
       const parsed = raw ? JSON.parse(raw) : null;
       database = isPlayerProfileScoutingDatabase(parsed) ? parsed : null;

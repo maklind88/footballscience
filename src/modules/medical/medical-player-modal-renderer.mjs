@@ -1,14 +1,7 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { canShareMedicalParticipation, renderMedicalParticipationSharing } from "./medical-player-participation.mjs";
 import { renderPlanNavigation } from "./medical-plan-navigation.mjs";
 import { renderPlayerRehab } from "./medical-player-rehab.mjs";
-
-const defaultEscapeHtml = (value) =>
-  String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
 
 export function createMedicalPlayerModalRenderer({
   escapeHtml = defaultEscapeHtml,

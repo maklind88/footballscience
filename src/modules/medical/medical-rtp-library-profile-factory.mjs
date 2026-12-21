@@ -1,17 +1,10 @@
+import { includesAny, list, sentence } from "./medical-rtp-text-helpers.mjs";
 import { createMedicalRtpClinicalTemplate } from "./medical-rtp-library-clinical-templates.mjs";
 
 const DEFAULT_LEVEL = ["professional", "elite", "international"];
 const DEFAULT_SEX = ["female", "male", "all"];
 const DEFAULT_SEASON = ["pre-season", "in-season", "congested", "post-season"];
 const ALL_OUTFIELD_POSITIONS = ["centre back", "full back", "central midfielder", "attacking midfielder", "winger", "striker"];
-
-const list = (value = []) => {
-  if (Array.isArray(value)) return value.filter(Boolean);
-  return String(value || "")
-    .split("|")
-    .map((item) => item.trim())
-    .filter(Boolean);
-};
 
 const slugify = (value = "") =>
   String(value || "")
@@ -63,12 +56,6 @@ const inferStarter = (seed = {}) => {
   };
 };
 
-const sentence = (items = []) => {
-  const clean = list(items);
-  if (clean.length <= 1) return clean[0] || "";
-  return `${clean.slice(0, -1).join(", ")} and ${clean.at(-1)}`;
-};
-
 const uniqueList = (items = []) => Array.from(new Set(list(items)));
 
 const appendSentence = (base = "", addition = "") => {
@@ -99,8 +86,6 @@ const section = (title, content, items = []) => ({
   content,
   items: list(items),
 });
-
-const includesAny = (text = "", fragments = []) => fragments.some((fragment) => text.includes(fragment));
 
 const buildClinicalSpecificity = (profile = {}) => {
   const symptoms = list(profile.symptoms);

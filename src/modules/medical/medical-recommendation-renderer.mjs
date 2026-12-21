@@ -1,12 +1,5 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { getMedicalRtpTrackerSummary } from "./medical-rtp-tracker-helpers.mjs";
-
-const defaultEscapeHtml = (value) =>
-  String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
 
 export function createMedicalRecommendationRenderer({
   escapeHtml = defaultEscapeHtml,

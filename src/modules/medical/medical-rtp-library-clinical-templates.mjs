@@ -1,18 +1,4 @@
-const list = (value = []) => {
-  if (Array.isArray(value)) return value.filter(Boolean);
-  return String(value || "")
-    .split("|")
-    .map((item) => item.trim())
-    .filter(Boolean);
-};
-
-const sentence = (items = []) => {
-  const clean = list(items);
-  if (clean.length <= 1) return clean[0] || "";
-  return `${clean.slice(0, -1).join(", ")} and ${clean.at(-1)}`;
-};
-
-const textIncludes = (text = "", fragments = []) => fragments.some((fragment) => text.includes(fragment));
+import { includesAny as textIncludes, sentence } from "./medical-rtp-text-helpers.mjs";
 
 const inferClinicalFamily = (seed = {}) => {
   const text = `${seed.family || ""} ${seed.system || ""} ${seed.name || ""} ${seed.bodyArea || ""}`.toLowerCase();

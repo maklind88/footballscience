@@ -1,3 +1,11 @@
+export function createDefaultChatThreadIdNormalizer(dashboardChatTeamThreadId) {
+  return (threadId, fallbackThreadId) => {
+    const normalized = String(threadId || "").trim();
+    const fallback = String(fallbackThreadId || dashboardChatTeamThreadId).trim() || dashboardChatTeamThreadId;
+    return normalized || fallback;
+  };
+}
+
 export function createChatApiRecords({
   dashboardChatTeamThreadId, getDashboardChatTeamChatTitle, normalizeDashboardChatThreadId,
   normalizeDashboardMessage, getAdvancedThreadTemplates, getThreadSettingsStore,

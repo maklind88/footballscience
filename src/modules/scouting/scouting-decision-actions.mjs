@@ -3,6 +3,7 @@ import {
   cloneScoutingList,
   normalizeScoutingMyTeamSlots,
   normalizeScoutingRecordIds,
+  normalizeScoutingShadowSlotRecordIds,
   normalizeScoutingText,
 } from "./scouting-state.mjs";
 
@@ -21,10 +22,6 @@ function normalizeScoutingDecisionLists(state = {}) {
 
 function getScoutingDecisionShadowMetaKey(slotId = "", recordId = "") {
   return `${normalizeScoutingText(slotId, 40)}:${normalizeScoutingText(recordId, 160)}`;
-}
-
-function normalizeScoutingDecisionSlotRecordIds(value) {
-  return normalizeScoutingRecordIds(Array.isArray(value) ? value : value ? [value] : []);
 }
 
 export function toggleScoutingFavoriteRecordId(state = {}, recordId = "") {
@@ -94,7 +91,7 @@ export function addScoutingRecordIdToShadowSlot(state = {}, options = {}) {
   }
   const shadowXi = state.shadowXi && typeof state.shadowXi === "object" ? state.shadowXi : {};
   const currentSlots = shadowXi.slots && typeof shadowXi.slots === "object" ? shadowXi.slots : {};
-  const currentRecordIds = normalizeScoutingDecisionSlotRecordIds(currentSlots[slotId]);
+  const currentRecordIds = normalizeScoutingShadowSlotRecordIds(currentSlots[slotId]);
   const nextRecordIds = [id, ...currentRecordIds.filter((candidateId) => candidateId !== id)];
   const metaKey = getScoutingDecisionShadowMetaKey(slotId, id);
   const currentMeta = shadowXi.meta && typeof shadowXi.meta === "object" ? shadowXi.meta : {};
@@ -128,7 +125,7 @@ export function reorderScoutingRecordIdInShadowSlot(state = {}, options = {}) {
   const shadowXi = state.shadowXi && typeof state.shadowXi === "object" ? state.shadowXi : {};
   const currentSlots = shadowXi.slots && typeof shadowXi.slots === "object" ? shadowXi.slots : {};
   const sourceSlotId =
-    Object.keys(currentSlots).find((currentSlotId) => normalizeScoutingDecisionSlotRecordIds(currentSlots[currentSlotId]).includes(id)) || "";
+    Object.keys(currentSlots).find((currentSlotId) => normalizeScoutingShadowSlotRecordIds(currentSlots[currentSlotId]).includes(id)) || "";
   if (!sourceSlotId || (sourceSlotId === slotId && beforeId === id)) {
     return { changed: false, recordId: id, slotId, sourceSlotId, reason: "unchanged" };
   }
@@ -136,7 +133,7 @@ export function reorderScoutingRecordIdInShadowSlot(state = {}, options = {}) {
   const nextSlots = {};
   Object.entries(currentSlots).forEach(([currentSlotId, recordIds]) => {
     const normalizedSlotId = normalizeScoutingText(currentSlotId, 40);
-    const filteredIds = normalizeScoutingDecisionSlotRecordIds(recordIds).filter((recordId) => recordId !== id);
+    const filteredIds = normalizeScoutingShadowSlotRecordIds(recordIds).filter((recordId) => recordId !== id);
     if (slotIds.has(normalizedSlotId) && filteredIds.length) {
       nextSlots[normalizedSlotId] = filteredIds;
     }
@@ -162,7 +159,7 @@ export function removeScoutingRecordIdFromShadowSlot(state = {}, options = {}) {
   }
   const shadowXi = state.shadowXi && typeof state.shadowXi === "object" ? state.shadowXi : {};
   const currentSlots = shadowXi.slots && typeof shadowXi.slots === "object" ? shadowXi.slots : {};
-  const currentRecordIds = normalizeScoutingDecisionSlotRecordIds(currentSlots[slotId]);
+  const currentRecordIds = normalizeScoutingShadowSlotRecordIds(currentSlots[slotId]);
   const nextRecordIds = currentRecordIds.filter((recordId) => recordId !== id);
   const nextSlots = { ...currentSlots };
   if (nextRecordIds.length) {

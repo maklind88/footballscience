@@ -1,11 +1,5 @@
+import { normalizeServiceText as normalizeModelText } from "./scouting-text-helpers.mjs";
 import { getFootballScienceDbReadiness } from "./scouting-football-science-db-adapter.mjs";
-
-function normalizeModelText(value = "", maxLength = 160, normalizeText = null) {
-  if (typeof normalizeText === "function") {
-    return normalizeText(value, maxLength);
-  }
-  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, maxLength);
-}
 
 function normalizeModelList(items = [], mapper = (item) => item) {
   return (Array.isArray(items) ? items : []).map(mapper).filter(Boolean);

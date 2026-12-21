@@ -1,31 +1,12 @@
+import { normalizeText, getActionState, startActionPerformance } from "./scouting-action-helpers.mjs";
 import {
   assignScoutingMyTeamPlayerIdToSlot,
   removeScoutingMyTeamPlayerIdFromAllSlots,
   removeScoutingMyTeamPlayerIdFromSlot,
 } from "./scouting-decision-actions.mjs";
 
-function createNoopPerformance() {
-  return { end() {} };
-}
-
-function startActionPerformance(deps = {}, label = "", detail = {}) {
-  return deps.startPerformance?.(label, detail) || createNoopPerformance();
-}
-
-function normalizeText(deps = {}, value = "", limit = 160) {
-  if (typeof deps.normalizeText === "function") {
-    return deps.normalizeText(value, limit);
-  }
-  return String(value || "").trim().slice(0, limit);
-}
-
 function canMutate(deps = {}) {
   return deps.canEdit?.() === true;
-}
-
-function getActionState(deps = {}) {
-  const state = deps.ensureState?.();
-  return state && typeof state === "object" ? state : null;
 }
 
 function finishWrite(deps = {}, refresh = "local") {

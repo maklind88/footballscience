@@ -1,10 +1,4 @@
-function getTimerApi(deps = {}) {
-  const windowRef = deps.windowRef || (typeof globalThis !== "undefined" ? globalThis.window : null);
-  return {
-    clearTimeout: deps.clearTimeout || windowRef?.clearTimeout?.bind(windowRef) || globalThis.clearTimeout,
-    setTimeout: deps.setTimeout || windowRef?.setTimeout?.bind(windowRef) || globalThis.setTimeout,
-  };
-}
+import { getTimerApi } from "./scouting-browser-helpers.mjs";
 
 function getRequestError(message = "") {
   return new Error(message || "Scouting player database worker failed.");

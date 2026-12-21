@@ -12,6 +12,11 @@ const defaultCreateId = (prefix = "player-profile") => `${prefix}-${Date.now()}`
 const defaultNow = () => new Date().toISOString();
 const defaultComparePlayers = (first = {}, second = {}) => String(first?.name || "").localeCompare(String(second?.name || ""));
 
+export function normalizePlayerProfileNumber(value, fallback = 3) {
+  const numericValue = Number(value);
+  return Number.isFinite(numericValue) ? Math.max(1, Math.min(5, Math.round(numericValue))) : fallback;
+}
+
 export function createPlayerProfileHelpers(options = {}) {
   const createId = typeof options.createId === "function" ? options.createId : defaultCreateId;
   const getNow = typeof options.getNow === "function" ? options.getNow : defaultNow;
@@ -198,11 +203,6 @@ export function createPlayerProfileHelpers(options = {}) {
       activeInjuryLabel: String(summary.activeInjuryLabel ?? "").trim(),
       medicalSource: String(summary.medicalSource ?? "").trim(),
     };
-  }
-
-  function normalizePlayerProfileNumber(value, fallback = 3) {
-    const numericValue = Number(value);
-    return Number.isFinite(numericValue) ? Math.max(1, Math.min(5, Math.round(numericValue))) : fallback;
   }
 
   function normalizePlayerProfileAttributeRatings(ratings = {}) {

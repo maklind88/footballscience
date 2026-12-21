@@ -1,16 +1,9 @@
-function normalizeControllerText(value = "", limit = 160, normalizeText = null) {
-  if (typeof normalizeText === "function") {
-    return normalizeText(value, limit);
-  }
-  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
-}
+import { createScoutingTextHelpers } from "./scouting-text-helpers.mjs";
 
 export function createScoutingMyTeamSpiderController(deps = {}) {
   const hydrationInFlight = new Set();
 
-  function normalizeText(value = "", limit = 160) {
-    return normalizeControllerText(value, limit, deps.normalizeText);
-  }
+  const { normalizeText } = createScoutingTextHelpers(deps);
 
   function getWorkerSearchQuery(player = {}) {
     return (

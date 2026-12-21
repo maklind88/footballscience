@@ -1,9 +1,5 @@
+import { normalizePlayerProfileNumber } from "./player-profile-helpers.mjs";
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
-
-const defaultNormalizeNumber = (value, fallback = 3) => {
-  const numericValue = Number(value);
-  return Number.isFinite(numericValue) ? Math.max(1, Math.min(5, Math.round(numericValue))) : fallback;
-};
 
 function getProfileFormData(form) {
   return form && typeof form.get === "function" && typeof form.getAll === "function" ? form : new FormData(form);
@@ -18,7 +14,7 @@ function profileFormHasField(form, formData, name) {
 
 export function createPlayerProfileFormValueReader(options = {}) {
   const attributeGroups = Array.isArray(options.attributeGroups) ? options.attributeGroups : [];
-  const normalizeNumber = typeof options.normalizeNumber === "function" ? options.normalizeNumber : defaultNormalizeNumber;
+  const normalizeNumber = typeof options.normalizeNumber === "function" ? options.normalizeNumber : normalizePlayerProfileNumber;
 
   return function getPlayerProfileFormValues(form) {
     const data = getProfileFormData(form);

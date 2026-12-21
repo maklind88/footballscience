@@ -1,17 +1,5 @@
-function normalizeControllerText(value = "", limit = 160, normalizeText = null) {
-  if (typeof normalizeText === "function") {
-    return normalizeText(value, limit);
-  }
-  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
-}
-
-function getTimerApi(deps = {}) {
-  const windowRef = deps.windowRef || (typeof globalThis !== "undefined" ? globalThis.window : null);
-  return {
-    clearTimeout: deps.clearTimeout || windowRef?.clearTimeout?.bind(windowRef) || globalThis.clearTimeout,
-    setTimeout: deps.setTimeout || windowRef?.setTimeout?.bind(windowRef) || globalThis.setTimeout,
-  };
-}
+import { getTimerApi } from "./scouting-browser-helpers.mjs";
+import { createScoutingTextHelpers } from "./scouting-text-helpers.mjs";
 
 export function createScoutingProfileModalController(deps = {}) {
   const timers = getTimerApi(deps);
@@ -23,9 +11,7 @@ export function createScoutingProfileModalController(deps = {}) {
   let postOpenGuardListener = null;
   let returnPosition = null;
 
-  function normalizeText(value = "", limit = 160) {
-    return normalizeControllerText(value, limit, deps.normalizeText);
-  }
+  const { normalizeText } = createScoutingTextHelpers(deps);
 
   function getState() {
     return deps.ensureState?.() || {};

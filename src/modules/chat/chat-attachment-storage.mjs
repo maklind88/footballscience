@@ -1,4 +1,4 @@
-function getAttachmentStorageRef(attachment = {}) {
+export function getAttachmentStorageRef(attachment = {}) {
   const bucket = String(attachment.bucket || attachment.storage_bucket || "").trim();
   const path = String(attachment.path || attachment.storage_path || "").trim();
   return bucket && path ? { bucket, path } : null;

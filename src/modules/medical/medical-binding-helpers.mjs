@@ -24,11 +24,4 @@ export function queryWorkspaceAll(workspaceElement, selector) {
   return Array.from(workspaceElement?.querySelectorAll?.(selector) ?? []);
 }
 
-export function escapeHtml(value) {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
-}
+export { defaultEscapeHtml as escapeHtml } from "../../core/default-escape-html.mjs";

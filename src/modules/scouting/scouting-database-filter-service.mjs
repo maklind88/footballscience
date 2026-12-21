@@ -172,37 +172,28 @@ export function createScoutingDatabaseFilterService(deps = {}) {
       });
       return simpleRecords;
     }
+
+    function matchesTeamAndPosition(record) {
+      return (filters.league === "all" || getScoutingRecordLeague(record) === filters.league)
+        && (filters.team === "all" || getScoutingRecordTeam(record) === filters.team)
+        && (filters.season === "all" || getScoutingRecordSeason(record) === filters.season)
+        && (filters.position === "all" || scoutingPositionMatchesFilter(record, filters.position));
+    }
+
+    function matchesMinutesAndAge(recordMinutes, recordAge) {
+      if (hasMinMinutes && recordMinutes < minMinutes) return false;
+      if (hasMaxMinutes && recordMinutes > maxMinutes) return false;
+      if (hasMinAge && (!Number.isFinite(recordAge) || recordAge < minAge)) return false;
+      if (hasMaxAge && (!Number.isFinite(recordAge) || recordAge > maxAge)) return false;
+      return true;
+    }
+
     if (isLocalSimplePageView) {
       const sortBy = sortMetricId === "matches" ? "matches" : "minutes";
       const nextRecords = [...records]
         .filter((record) => {
-          if (filters.league !== "all" && getScoutingRecordLeague(record) !== filters.league) {
-            return false;
-          }
-          if (filters.team !== "all" && getScoutingRecordTeam(record) !== filters.team) {
-            return false;
-          }
-          if (filters.season !== "all" && getScoutingRecordSeason(record) !== filters.season) {
-            return false;
-          }
-          if (filters.position !== "all" && !scoutingPositionMatchesFilter(record, filters.position)) {
-            return false;
-          }
-          const recordMinutes = getScoutingRecordMinutes(record);
-          const recordAge = getScoutingRecordAge(record);
-          if (hasMinMinutes && recordMinutes < minMinutes) {
-            return false;
-          }
-          if (hasMaxMinutes && recordMinutes > maxMinutes) {
-            return false;
-          }
-          if (hasMinAge && (!Number.isFinite(recordAge) || recordAge < minAge)) {
-            return false;
-          }
-          if (hasMaxAge && (!Number.isFinite(recordAge) || recordAge > maxAge)) {
-            return false;
-          }
-          return true;
+          return matchesTeamAndPosition(record)
+            && matchesMinutesAndAge(getScoutingRecordMinutes(record), getScoutingRecordAge(record));
         })
         .sort((a, b) => (getScoutingMetricValue(b, sortBy) || 0) - (getScoutingMetricValue(a, sortBy) || 0));
       const groupedRecords = groupScoutingDatabaseRecordsByPerson(nextRecords, filters);
@@ -290,36 +281,10 @@ export function createScoutingDatabaseFilterService(deps = {}) {
         if (selectedRoleCategory && selectedRoleCategory !== group) {
           return false;
         }
-        if (filters.league !== "all" && getScoutingRecordLeague(record) !== filters.league) {
-          return false;
-        }
-        if (filters.team !== "all" && getScoutingRecordTeam(record) !== filters.team) {
-          return false;
-        }
-        if (filters.season !== "all" && getScoutingRecordSeason(record) !== filters.season) {
-          return false;
-        }
-        if (filters.position !== "all" && !scoutingPositionMatchesFilter(record, filters.position)) {
-          return false;
-        }
+        if (!matchesTeamAndPosition(record)) return false;
         const recordMinutes = getScoutingRecordMinutes(record);
         const recordAge = getScoutingRecordAge(record);
-        if (hasMinMinutes && recordMinutes < minMinutes) {
-          return false;
-        }
-        if (hasMaxMinutes && recordMinutes > maxMinutes) {
-          return false;
-        }
-        if (hasMinAge) {
-          if (!Number.isFinite(recordAge) || recordAge < minAge) {
-            return false;
-          }
-        }
-        if (hasMaxAge) {
-          if (!Number.isFinite(recordAge) || recordAge > maxAge) {
-            return false;
-          }
-        }
+        if (!matchesMinutesAndAge(recordMinutes, recordAge)) return false;
         const roleFitScore = needsRoleFit ? getCachedRoleFit(record) : null;
         if (shouldApplyLocalMetricFilter) {
           const passesSelectedMetrics = metricFilterIds.some((selectedMetricId) => {

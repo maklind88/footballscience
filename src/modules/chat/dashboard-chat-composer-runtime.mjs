@@ -168,6 +168,49 @@ export function createDashboardChatComposerRuntime({
     errorElement.hidden = !normalizedMessage;
   }
 
+  function prepareCreatedThread(apiPayload, legacyThreadId, participantIds, defaults) {
+    const rawCreatedThread = apiPayload.thread || {};
+    const createdThreadCreatedAt = String(rawCreatedThread.createdAt || rawCreatedThread.created_at || new Date().toISOString()).trim();
+    const createdThreadId = normalizeDashboardChatThreadId(
+      rawCreatedThread.threadId || rawCreatedThread.legacyThreadId || rawCreatedThread.metadata?.legacyThreadId || legacyThreadId,
+      legacyThreadId
+    );
+    const fallbackParticipants = participantIds.map((userId, index) => ({
+      userId,
+      id: userId,
+      participantRole: index === 0 ? "owner" : "member",
+      role: index === 0 ? "owner" : "member",
+    }));
+    const createdThread = {
+      ...rawCreatedThread,
+      threadId: createdThreadId,
+      legacyThreadId: createdThreadId,
+      type: rawCreatedThread.type || defaults.type,
+      title: rawCreatedThread.title || defaults.title,
+      visibility: rawCreatedThread.visibility || defaults.visibility,
+      createdAt: createdThreadCreatedAt,
+      created_at: rawCreatedThread.created_at || createdThreadCreatedAt,
+      participants: Array.isArray(rawCreatedThread.participants) && rawCreatedThread.participants.length
+        ? rawCreatedThread.participants
+        : fallbackParticipants,
+      permissions: rawCreatedThread.permissions || defaults.permissions,
+      metadata: {
+        ...(rawCreatedThread.metadata || {}),
+        legacyThreadId: createdThreadId,
+      },
+    };
+    const payloadThreads = Array.isArray(apiPayload.threads)
+      ? apiPayload.threads.filter((thread) => {
+          const threadId = normalizeDashboardChatThreadId(
+            thread?.threadId || thread?.legacyThreadId || thread?.metadata?.legacyThreadId || "",
+            ""
+          );
+          return threadId !== createdThreadId;
+        })
+      : [];
+    return { createdThread, createdThreadId, payloadThreads };
+  }
+
   async function openDashboardChatDirectThread(picker, recipient) {
     if (!picker?.contains(recipient) || picker.dataset.busy === "true") {
       return null;
@@ -243,45 +286,12 @@ export function createDashboardChatComposerRuntime({
 
       if (getCurrentPlatformUser()?.id !== currentUser.id) return null;
       const apiPayload = result.result || {};
-      const rawCreatedThread = apiPayload.thread || {};
-      const createdThreadCreatedAt = String(rawCreatedThread.createdAt || rawCreatedThread.created_at || new Date().toISOString()).trim();
-      const createdThreadId = normalizeDashboardChatThreadId(
-        rawCreatedThread.threadId || rawCreatedThread.legacyThreadId || rawCreatedThread.metadata?.legacyThreadId || legacyThreadId,
-        legacyThreadId
-      );
-      const fallbackParticipants = participantIds.map((userId, index) => ({
-        userId,
-        id: userId,
-        participantRole: index === 0 ? "owner" : "member",
-        role: index === 0 ? "owner" : "member",
-      }));
-      const createdThread = {
-        ...rawCreatedThread,
-        threadId: createdThreadId,
-        legacyThreadId: createdThreadId,
-        type: rawCreatedThread.type || "dm",
-        title: rawCreatedThread.title || "Direct message",
-        visibility: rawCreatedThread.visibility || "private",
-        createdAt: createdThreadCreatedAt,
-        created_at: rawCreatedThread.created_at || createdThreadCreatedAt,
-        participants: Array.isArray(rawCreatedThread.participants) && rawCreatedThread.participants.length
-          ? rawCreatedThread.participants
-          : fallbackParticipants,
-        permissions: rawCreatedThread.permissions || {},
-        metadata: {
-          ...(rawCreatedThread.metadata || {}),
-          legacyThreadId: createdThreadId,
-        },
-      };
-      const payloadThreads = Array.isArray(apiPayload.threads)
-        ? apiPayload.threads.filter((thread) => {
-            const threadId = normalizeDashboardChatThreadId(
-              thread?.threadId || thread?.legacyThreadId || thread?.metadata?.legacyThreadId || "",
-              ""
-            );
-            return threadId !== createdThreadId;
-          })
-        : [];
+      const { createdThread, createdThreadId, payloadThreads } = prepareCreatedThread(apiPayload, legacyThreadId, participantIds, {
+        type: "dm",
+        title: "Direct message",
+        visibility: "private",
+        permissions: {},
+      });
 
       applyDashboardChatApiPayload(
         {
@@ -389,51 +399,18 @@ export function createDashboardChatComposerRuntime({
       }
 
       const apiPayload = result.result || {};
-      const rawCreatedThread = apiPayload.thread || {};
-      const createdThreadCreatedAt = String(rawCreatedThread.createdAt || rawCreatedThread.created_at || new Date().toISOString()).trim();
-      const createdThreadId = normalizeDashboardChatThreadId(
-        rawCreatedThread.threadId || rawCreatedThread.legacyThreadId || rawCreatedThread.metadata?.legacyThreadId || legacyThreadId,
-        legacyThreadId
-      );
-      const fallbackParticipants = participantIds.map((userId, index) => ({
-        userId,
-        id: userId,
-        participantRole: index === 0 ? "owner" : "member",
-        role: index === 0 ? "owner" : "member",
-      }));
-      const createdThread = {
-        ...rawCreatedThread,
-        threadId: createdThreadId,
-        legacyThreadId: createdThreadId,
-        type: rawCreatedThread.type || "group",
-        title: rawCreatedThread.title || title,
-        visibility: rawCreatedThread.visibility || "members",
-        createdAt: createdThreadCreatedAt,
-        created_at: rawCreatedThread.created_at || createdThreadCreatedAt,
-        participants: Array.isArray(rawCreatedThread.participants) && rawCreatedThread.participants.length
-          ? rawCreatedThread.participants
-          : fallbackParticipants,
-        permissions: rawCreatedThread.permissions || { canManageParticipants: true },
-        metadata: {
-          ...(rawCreatedThread.metadata || {}),
-          legacyThreadId: createdThreadId,
-        },
-      };
-      const payloadThreads = Array.isArray(apiPayload.threads)
-        ? apiPayload.threads.filter((thread) => {
-            const threadId = normalizeDashboardChatThreadId(
-              thread?.threadId || thread?.legacyThreadId || thread?.metadata?.legacyThreadId || "",
-              ""
-            );
-            return threadId !== createdThreadId;
-          })
-        : [];
+      const { createdThread, createdThreadId, payloadThreads } = prepareCreatedThread(apiPayload, legacyThreadId, participantIds, {
+        type: "group",
+        title,
+        visibility: "members",
+        permissions: { canManageParticipants: true },
+      });
       if (dashboardChatThreadSettings?.write) {
         dashboardChatThreadSettings.write(createdThreadId, {
           customTitle: title,
           avatarLabel: createdThread.metadata?.avatarLabel || "",
           avatarUrl: createdThread.metadata?.avatarUrl || "",
-          createdAt: createdThreadCreatedAt,
+          createdAt: createdThread.createdAt,
         });
       }
       applyDashboardChatApiPayload(

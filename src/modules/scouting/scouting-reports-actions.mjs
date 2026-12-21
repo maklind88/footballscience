@@ -1,21 +1,7 @@
-function normalizeText(deps = {}, value = "", limit = 160) {
-  if (typeof deps.normalizeText === "function") {
-    return deps.normalizeText(value, limit);
-  }
-  return String(value || "").trim().slice(0, limit);
-}
+import { normalizeText, getActionState, nowIso, getTargets, getTargetRecordId, findTargetByRecordId } from "./scouting-action-helpers.mjs";
 
 function canMutate(deps = {}) {
   return deps.canEdit?.() === true;
-}
-
-function getActionState(deps = {}) {
-  const state = deps.ensureState?.();
-  return state && typeof state === "object" ? state : null;
-}
-
-function nowIso(deps = {}) {
-  return normalizeText(deps, deps.now?.() || new Date().toISOString(), 40) || new Date().toISOString();
 }
 
 function createId(deps = {}, prefix = "scouting-item") {
@@ -25,21 +11,8 @@ function createId(deps = {}, prefix = "scouting-item") {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-function getTargets(deps = {}, state = getActionState(deps)) {
-  return Array.isArray(deps.getTargets?.(state)) ? deps.getTargets(state) : Array.isArray(state?.targets) ? state.targets : [];
-}
-
 function getReports(deps = {}, state = getActionState(deps)) {
   return Array.isArray(deps.getReports?.(state)) ? deps.getReports(state) : Array.isArray(state?.reports) ? state.reports : [];
-}
-
-function getTargetRecordId(deps = {}, target = {}) {
-  return normalizeText(deps, target?.recordId, 160);
-}
-
-function findTargetByRecordId(deps = {}, recordId = "", state = getActionState(deps)) {
-  const id = normalizeText(deps, recordId, 160);
-  return getTargets(deps, state).find((target) => getTargetRecordId(deps, target) === id) || null;
 }
 
 function findTargetById(deps = {}, targetId = "", state = getActionState(deps)) {

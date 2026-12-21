@@ -1,14 +1,4 @@
-function defaultCompareMedicalPlayers(first = {}, second = {}) {
-  return String(first.name || "").localeCompare(String(second.name || ""));
-}
-
-function defaultFormatDateValue(date) {
-  return new Date(date).toISOString().slice(0, 10);
-}
-
-function defaultParseDateValue(dateValue) {
-  return new Date(dateValue);
-}
+import { defaultCompareMedicalPlayers, defaultFormatDateValue, defaultParseDateValue } from "./medical-selector-helpers.mjs";
 
 function defaultStatus(record) {
   return record ? { key: record.status || "modified", label: record.status || "Modified" } : { key: "not-set", label: "Not set" };

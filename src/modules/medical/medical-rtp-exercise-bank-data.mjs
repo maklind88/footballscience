@@ -1,3 +1,4 @@
+import { normalizeArray } from "./medical-rtp-text-helpers.mjs";
 import {
   medicalRtpExerciseBankFields,
   medicalRtpExerciseBankRows,
@@ -9,13 +10,8 @@ import {
   getMedicalRtpExerciseCatalogSearchText,
 } from "./medical-rtp-exercise-bank-professional-fields.mjs";
 
-const normalizeArray = (value = []) => (Array.isArray(value) ? value : [value]).map((item) => String(item ?? "").trim()).filter(Boolean);
-
 const compactTextList = (items = [], limit = 12) =>
-  (Array.isArray(items) ? items : [items])
-    .map((item) => String(item ?? "").trim())
-    .filter(Boolean)
-    .slice(0, limit);
+  normalizeArray(items).slice(0, limit);
 
 const defaultExercise = {
   id: "",

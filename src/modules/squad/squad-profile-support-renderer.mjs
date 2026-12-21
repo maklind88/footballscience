@@ -1,3 +1,4 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { playerProfileRoleFamilies } from "./player-profile-options.mjs";
 import { createSquadPlayerHistoryTimeline } from "./squad-player-history-timeline.mjs";
 import { renderSquadPlayerHistory } from "./squad-profile-history-renderer.mjs";
@@ -10,14 +11,6 @@ const profileTabIcons = {
   notes: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h5"/>',
   history: '<path d="M4 11a8 8 0 1 1 2 6m-2-6V5m0 6h6m2-3v5l3 2"/>',
 };
-
-const defaultEscapeHtml = (value) =>
-  String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
 
 export function createSquadProfileSupportRenderer({
   escapeHtml = defaultEscapeHtml,

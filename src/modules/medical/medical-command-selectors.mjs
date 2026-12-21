@@ -1,14 +1,7 @@
-function defaultCompareMedicalPlayers(first = {}, second = {}) {
-  return String(first.name || "").localeCompare(String(second.name || ""));
-}
-
-function defaultFormatDateValue(date) {
-  return new Date(date).toISOString().slice(0, 10);
-}
-
-function defaultParseDateValue(dateValue) {
-  return new Date(dateValue);
-}
+import {
+  compareMedicalPositionGroups, defaultCompareMedicalPlayers, defaultFormatDateValue,
+  defaultParseDateValue, getMedicalActualParticipation,
+} from "./medical-selector-helpers.mjs";
 
 function getMedicalRecordComparisonValue(record) {
   if (!record) {
@@ -42,20 +35,6 @@ export function createMedicalCommandSelectors({
   normalizeMedicalPlayerPosition = (position) => position || "Other",
   parseDateValue = defaultParseDateValue,
 } = {}) {
-  function getMedicalActualParticipation(record = {}) {
-    const sourceRecord = record && typeof record === "object" ? record : {};
-    const hasActual = Object.prototype.hasOwnProperty.call(sourceRecord, "actualParticipation");
-    if (!record) {
-      return null;
-    }
-    if (hasActual && sourceRecord.actualParticipation === medicalActualParticipationFallback) {
-      return null;
-    }
-    const value = hasActual ? sourceRecord.actualParticipation : sourceRecord.participation;
-    const participation = Number(value);
-    return Number.isFinite(participation) ? Math.max(0, Math.min(100, Math.round(participation))) : null;
-  }
-
   function getMedicalDailyStats(dateValue = getSelectedDate()) {
     ensureMedicalState();
     const availabilityItems = getMedicalAvailabilityItems(dateValue);
@@ -85,7 +64,7 @@ export function createMedicalCommandSelectors({
     dateValues.forEach((dateValue) => {
       activePlayers.forEach((player) => {
         const record = getLatestMedicalRecord(player.id, dateValue);
-        const actualParticipation = getMedicalActualParticipation(record);
+        const actualParticipation = getMedicalActualParticipation(record, medicalActualParticipationFallback);
         if (record && actualParticipation !== null) {
           records.push({ ...record, actualParticipationValue: actualParticipation });
         }
@@ -166,10 +145,7 @@ export function createMedicalCommandSelectors({
         ...summary,
         average: summary.logged ? Math.round(summary.totalParticipation / summary.logged) : null,
       }))
-      .sort((first, second) => {
-        const positionComparison = (medicalPositionOrder[first.position] ?? 99) - (medicalPositionOrder[second.position] ?? 99);
-        return positionComparison || first.position.localeCompare(second.position);
-      });
+      .sort((first, second) => compareMedicalPositionGroups(first, second, medicalPositionOrder));
   }
 
   function getMedicalDailyHuddle(dateValue = getSelectedDate()) {

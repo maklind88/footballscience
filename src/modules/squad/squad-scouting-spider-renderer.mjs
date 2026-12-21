@@ -1,11 +1,4 @@
-function defaultEscapeHtml(value = "") {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
-}
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 
 export function formatPlayerProfileScoutingNumber(value) {
   const number = Number(value);

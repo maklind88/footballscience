@@ -1,13 +1,7 @@
+import { getTimerApi } from "./scouting-browser-helpers.mjs";
+
 function normalizeDelay(value = 0) {
   return Math.max(0, Math.floor(Number(value) || 0));
-}
-
-function getTimerApi(deps = {}) {
-  const windowRef = deps.windowRef || (typeof globalThis !== "undefined" ? globalThis.window : null);
-  return {
-    clearTimeout: deps.clearTimeout || windowRef?.clearTimeout?.bind(windowRef) || globalThis.clearTimeout,
-    setTimeout: deps.setTimeout || windowRef?.setTimeout?.bind(windowRef) || globalThis.setTimeout,
-  };
 }
 
 export function createScoutingDatabaseBackgroundController(deps = {}) {

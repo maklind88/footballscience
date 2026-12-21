@@ -1,19 +1,8 @@
+import { normalizeText, getActionState } from "./scouting-action-helpers.mjs";
 import { resetAllScoutingDatabaseFilters } from "./scouting-database-filter-bar.mjs";
-
-function normalizeText(deps = {}, value = "", limit = 160) {
-  if (typeof deps.normalizeText === "function") {
-    return deps.normalizeText(value, limit);
-  }
-  return String(value || "").trim().slice(0, limit);
-}
 
 function normalizeFilters(deps = {}, value = {}) {
   return deps.normalizeDatabaseFilters?.(value) || { ...(value || {}) };
-}
-
-function getActionState(deps = {}) {
-  const state = deps.ensureState?.();
-  return state && typeof state === "object" ? state : null;
 }
 
 function clearFilteredCache(deps = {}) {
@@ -118,8 +107,8 @@ export function createScoutingDatabaseActions(deps = {}) {
     }
     const liveQuery = deps.getDatabaseLiveSearchQuery?.(currentFilters.query) || "";
     const stack = Array.isArray(currentFilters.fsdbCursorStack) ? currentFilters.fsdbCursorStack.slice() : [];
-    let nextCursor = currentFilters.fsdbCursor || "";
-    let nextStack = stack;
+    let nextCursor;
+    let nextStack;
     if (direction === "next") {
       const incomingCursor = normalizeText(deps, cursor || deps.getDatabasePage?.()?.nextCursor, 400);
       if (!incomingCursor) {

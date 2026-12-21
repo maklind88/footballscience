@@ -1,12 +1,5 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { formatSecondaryRoles, squadSecondaryRolePopoverId } from "./squad-secondary-role-popover.mjs";
-
-const defaultEscapeHtml = (value) =>
-  String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
 
 const overviewIcons = {
   player: '<circle cx="12" cy="8" r="3"/><path d="M6 19v-1.5a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V19"/>',

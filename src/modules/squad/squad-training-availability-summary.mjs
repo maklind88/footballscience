@@ -92,19 +92,7 @@ function isPreferredRecord(candidate = {}, existing = {}) {
 }
 
 function getActivityType(record = {}, getActivityContext = () => null) {
-  const explicitType = String(record.activityType || record.eventType || record.sessionType || "").trim().toLowerCase();
-  if (explicitType.includes("match")) {
-    return "match";
-  }
-  if (explicitType.includes("training")) {
-    return "training";
-  }
-  const context = getActivityContext(record.date) || {};
-  const contextType = String(context.type || context.rawType || "").trim().toLowerCase();
-  if (contextType === "match" || contextType === "training") {
-    return contextType;
-  }
-  return "training";
+  return getExplicitOrContextActivityType(record, getActivityContext) || "training";
 }
 
 function getLatestRecordMapByDate(records = []) {

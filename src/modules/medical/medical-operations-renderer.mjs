@@ -1,3 +1,4 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { medicalRtpExerciseBank } from "./medical-rtp-exercise-bank-data.mjs";
 import { medicalRtpLibraryProfiles as defaultMedicalRtpLibraryProfiles } from "./medical-rtp-library-data.mjs";
 import { createMedicalRtpLibraryRenderer } from "./medical-rtp-library-renderer.mjs";
@@ -5,14 +6,6 @@ import { createMedicalRtpProgramWorkspaceRenderer } from "./medical-rtp-program-
 import { createMedicalRtpProgramRenderer } from "./medical-rtp-program-renderer.mjs";
 import { createMedicalReportsRenderer } from "./medical-reports-renderer.mjs";
 import { createMedicalHistoryRenderer } from "./medical-history-renderer.mjs";
-
-const defaultEscapeHtml = (value) =>
-  String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
 
 export function createMedicalOperationsRenderer({
   escapeHtml = defaultEscapeHtml,

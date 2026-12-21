@@ -1,6 +1,4 @@
-function normalizeFallback(value = "", maxLength = 160) {
-  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, maxLength);
-}
+import { normalizeScoutingText as normalizeFallback } from "./scouting-text-helpers.mjs";
 
 export function getScoutingDragPayload(event, currentDragState = null) {
   if (currentDragState) {

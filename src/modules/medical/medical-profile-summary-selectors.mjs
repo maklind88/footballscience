@@ -1,3 +1,5 @@
+import { getMedicalActualParticipation } from "./medical-selector-helpers.mjs";
+
 export function createMedicalProfileSummarySelectors({
   getActiveMedicalInjuryPlan = () => null,
   getLatestMedicalRecord = () => null,
@@ -16,20 +18,6 @@ export function createMedicalProfileSummarySelectors({
   normalizeMedicalClearance = () => ({}),
   normalizeMedicalLoadGates = () => ({}),
 } = {}) {
-  function getMedicalActualParticipation(record = {}) {
-    const sourceRecord = record && typeof record === "object" ? record : {};
-    const hasActual = Object.prototype.hasOwnProperty.call(sourceRecord, "actualParticipation");
-    if (!record) {
-      return null;
-    }
-    if (hasActual && sourceRecord.actualParticipation === medicalActualParticipationFallback) {
-      return null;
-    }
-    const value = hasActual ? sourceRecord.actualParticipation : sourceRecord.participation;
-    const participation = Number(value);
-    return Number.isFinite(participation) ? Math.max(0, Math.min(100, Math.round(participation))) : null;
-  }
-
   function getMedicalPlayerProfileSummary(player, dateValue = "") {
     const currentRecord = getLatestMedicalRecord(player.id, dateValue);
     const manualRecords = getMedicalPlayerRecords(player.id);
@@ -40,7 +28,7 @@ export function createMedicalProfileSummarySelectors({
     const windowRecords = getMedicalPastWindowDates(dateValue)
       .map((windowDate) => getLatestMedicalRecord(player.id, windowDate))
       .map((record) => {
-        const actualParticipation = getMedicalActualParticipation(record);
+        const actualParticipation = getMedicalActualParticipation(record, medicalActualParticipationFallback);
         return record && actualParticipation !== null ? { ...record, actualParticipationValue: actualParticipation } : null;
       })
       .filter(Boolean);

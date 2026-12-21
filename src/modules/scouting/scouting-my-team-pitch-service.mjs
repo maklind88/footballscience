@@ -1,3 +1,5 @@
+import { createScoutingTextHelpers } from "./scouting-text-helpers.mjs";
+
 const MY_TEAM_PITCH_LAYOUTS = {
   "4-3-3": {
     GK: [50, 90],
@@ -66,17 +68,8 @@ const MY_TEAM_PITCH_LAYOUTS = {
   },
 };
 
-function normalizeControllerText(value = "", limit = 160, normalizeText = null) {
-  if (typeof normalizeText === "function") {
-    return normalizeText(value, limit);
-  }
-  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
-}
-
 export function createScoutingMyTeamPitchService(deps = {}) {
-  function normalizeText(value = "", limit = 160) {
-    return normalizeControllerText(value, limit, deps.normalizeText);
-  }
+  const { normalizeText } = createScoutingTextHelpers(deps);
 
   function normalizeFormation(value = "") {
     return deps.normalizeFormation?.(value) || "4-3-3";

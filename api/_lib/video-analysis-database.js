@@ -78,6 +78,7 @@ const {
 const { listPlayerClipDeliveryStatus } = require("./video-analysis-player-delivery-database.js");
 const { listPlayerClipHistory } = require("./video-analysis-player-clip-history.js");
 const { listAnalysisFacts } = require("./video-analysis-intelligence-database.js");
+const { storagePhase, displayedPhase, filterPhase } = require("./video-analysis-player-phase.js");
 const {
   attachClipSharingState,
   buildClipSharingMetadata,
@@ -103,7 +104,7 @@ function buildClipSearchParams(query = {}, scope = actorScope()) {
   if (matchId) params.set("match_id", `eq.${matchId}`);
   else if (matchIds.length) params.set("match_id", `in.(${matchIds.join(",")})`);
   if (normalizeUuid(query.videoId || query.video_id)) params.set("video_id", `eq.${normalizeUuid(query.videoId || query.video_id)}`);
-  if (normalizeText(query.phase, 80)) params.set("phase", `eq.${normalizeText(query.phase, 80)}`);
+  filterPhase(params, normalizeText(query.phase, 80));
   if (normalizeText(query.subPhase || query.sub_phase, 80)) params.set("sub_phase", `eq.${normalizeText(query.subPhase || query.sub_phase, 80)}`);
   if (normalizeText(query.outcome, 40)) params.set("outcome", `eq.${normalizeOutcome(query.outcome)}`);
   if (normalizeText(query.teamPrincipleId || query.team_principle_id || query.principleId, 120)) {
@@ -433,6 +434,7 @@ function clipSourceMetadata(clip = {}, matchMap = new Map(), videoMap = new Map(
     ? normalizeVideoEventType(explicitType)
     : (normalizeText(match.opponent || metadata.opponent, 180) || /\bmatch\b|\s@\s|\svs\.?\s/i.test(title) ? "match" : "training");
   return {
+    phase: displayedPhase(clip),
     match_title: title,
     match_date: normalizeText(match.match_date || metadata.matchDate || metadata.match_date, 20),
     event_type: inferredType,
@@ -601,7 +603,8 @@ async function listClips(query, actor) {
   const search = normalizeText(query.search || query.q, 120).toLowerCase();
   const words = query.searchMode === "words" ? searchWords(search) : null;
   const facets = parseClipLibraryFacets(query);
-  clips = clips.filter((clip) => canActorViewClip(clip, actor) && clipMatchesSearch(clip, search, words)
+  const phase = normalizeText(query.phase, 80);
+  clips = clips.filter((clip) => (!phase || clip.phase === phase) && canActorViewClip(clip, actor) && clipMatchesSearch(clip, search, words)
     && clipMatchesFilters(clip, query) && clipMatchesLibraryFacets(clip, facets));
   return { ok: true, payload: { schema: VIDEO_ANALYSIS_SCHEMA, clips, pageSize, ...stamp } };
 }
@@ -671,7 +674,7 @@ async function saveClip(payload, actor, { autoPhase = false } = {}) {
     start_ms: clip.startMs,
     end_ms: clip.endMs,
     period: clip.period,
-    phase: clip.phase,
+    phase: storagePhase(clip),
     sub_phase: clip.subPhase,
     team_principle_id: clip.teamPrincipleId,
     mini_game_principle_id: clip.miniGamePrincipleId,

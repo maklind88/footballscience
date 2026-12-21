@@ -109,6 +109,32 @@ test("28 player tags survive client and server normalization as one clip", async
   expect(() => normalizeClipPayload({ ...draft, players: Array(65).fill(players[0]) }, actor)).toThrow(/at most/);
 });
 
+test("player labels stay separate from possession in the library and analysis facts", async () => {
+  const { listAnalysisFacts } = require("../api/_lib/video-analysis-intelligence-database.js");
+  const player = { id: crypto.randomUUID(), phase: "In Possession", sub_phase: "Player", created_by: actor.id,
+    match_id: matchId, video_id: videoId, metadata: { clipKind: "player", trainingExercise: drill } };
+  const build = { ...player, id: crypto.randomUUID(), sub_phase: "Build Up", metadata: { clipKind: "subPhase" } };
+  await mockDatabase(url => {
+    const rows = [player, build];
+    if (url.pathname.endsWith("/video_clip_instances")) return Response.json(rows);
+    if (url.pathname.endsWith("/video_clip_analysis_facts")) {
+      return Response.json(rows.map(({ id, phase, sub_phase }) => ({ id, phase, sub_phase })));
+    }
+    return Response.json([]);
+  }, async () => {
+    for (const [phase, expected] of [["Player", player.id], ["In Possession", build.id]]) {
+      const url = "/api/video-analysis?action=clips&phase=" + encodeURIComponent(phase);
+      let body;
+      await handleVideoAnalysisRequest({ method: "GET", url }, { setHeader() {}, end(value) { body = JSON.parse(value); } }, actor);
+      const { payload } = await listAnalysisFacts({ phase }, actor);
+      for (const rows of [body.clips, payload.facts]) {
+        expect(rows).toMatchObject([{ id: expected, phase }]);
+        if (phase === "Player") expect(rows[0].metadata.trainingExercise.pitch).toBe(drill.pitch);
+      }
+    }
+  });
+});
+
 test("a drill must fit the recording, overlap requires separate pitches", () => {
   const parallel = { ...drill, id: crypto.randomUUID(), pitch: "South" };
   expect(normalizeSetup({ ...setup, exercises: [drill, parallel] }, 60000).exercises).toHaveLength(2);

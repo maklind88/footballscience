@@ -105,6 +105,23 @@ test("creating a tag saves all its relations and the automatic phase or saves no
       assert.equal(db.sql("select count(*) from video_clip_instances where start_ms = 554000"), "2");
       assert.deepEqual([original(), savedPlaylist()], before);
     });
+    await t.test("parallel training tags persist each roster on its chosen pitch without a phase tag", async () => {
+      const { buildPlayerOnlyClipPayload, toApiClipPayload } = await import("../src/modules/video-analysis/services/clipInstanceService.js");
+      const state = { match: { id: matchId }, video: { id: videoId } };
+      const squad = Array.from({ length: 28 }, (_, i) => ({ id: "p" + i, name: "Player " + i }));
+      for (const [pitch, group] of [[1, squad.slice(0, 9)], [2, squad.slice(9, 18)], [1, squad.slice(18)]]) {
+        const trainingExercise = { id: "ex-" + pitch, pitch: "Pitch " + pitch, name: pitch === 1 ? "Rondo" : "Press" };
+        const draft = buildPlayerOnlyClipPayload(state, group, 2000, 15000, { metadata: { trainingExercise } });
+        const saved = await request({ action: "save-clip", clip: toApiClipPayload(draft) });
+        assert.equal(saved.status, 200, JSON.stringify(saved.body));
+        assert.equal(saved.body.clip.phase, "Player");
+        const row = JSON.parse(db.sql(`select app_private.video_analysis_clip_snapshot('${saved.body.clip.id}', 'test-club', 'test-team')`));
+        assert.deepEqual(row.metadata.trainingExercise, trainingExercise);
+        assert.deepEqual(row.players.map(p => p.player_id).sort(), group.map(p => p.id).sort());
+        assert.ok(!row.labels.some(label => label.label_type === "phase"));
+      }
+      assert.deepEqual([original(), savedPlaylist()], before);
+    });
   } finally {
     global.fetch = previousFetch;
     if (oldUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = oldUrl;

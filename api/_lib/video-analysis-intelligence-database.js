@@ -6,6 +6,7 @@ const {
   selectRows,
 } = require("./video-analysis-database-core.js");
 const { canActorViewClip } = require("./video-analysis-clip-sharing.js");
+const { displayedPhase, filterPhase } = require("./video-analysis-player-phase.js");
 
 const VIDEO_ANALYSIS_SCHEMA = "footballscience-video-analysis-v2";
 const DEFAULT_FACT_LIMIT = 500;
@@ -36,7 +37,7 @@ function buildFactParams(query = {}, scope = {}) {
   const eventType = normalizeText(query.eventType || query.event_type, 40).toLowerCase();
   if (matchId) params.set("match_id", `eq.${matchId}`);
   if (videoId) params.set("video_id", `eq.${videoId}`);
-  if (phase) params.set("phase", `eq.${phase}`);
+  filterPhase(params, phase);
   if (subPhase) params.set("sub_phase", `eq.${subPhase}`);
   if (outcome) params.set("outcome", `eq.${outcome}`);
   if (["match", "training"].includes(eventType)) params.set("event_type", `eq.${eventType}`);
@@ -78,7 +79,10 @@ async function visibleFacts(rows, scope, actor) {
     }
   }
   return { ok: true, payload: rows.filter(row => metadataById.has(row.id))
-    .map(row => ({ ...row, metadata: metadataById.get(row.id) })) };
+    .map(row => {
+      const metadata = metadataById.get(row.id);
+      return { ...row, phase: displayedPhase(row, metadata), metadata };
+    }) };
 }
 
 async function listAnalysisFacts(query = {}, actor = {}) {
@@ -91,7 +95,8 @@ async function listAnalysisFacts(query = {}, actor = {}) {
   const page = rows.slice(0, limit);
   const visible = await visibleFacts(page, scope, actor);
   if (!visible.ok) return visible;
-  const facts = visible.payload;
+  const phase = normalizeText(query.phase, 80);
+  const facts = phase ? visible.payload.filter(row => row.phase === phase) : visible.payload;
   return {
     ok: true,
     payload: {

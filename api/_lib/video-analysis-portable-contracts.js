@@ -1,4 +1,5 @@
 const { createHash } = require("node:crypto");
+const { playerClipAdaptiveIndex } = require("./video-analysis-player-adaptive.js");
 const {
   actorScope,
   normalizeText,
@@ -192,6 +193,15 @@ function normalizePortableReservation(payload = {}, actor = {}) {
       throw error;
     }
     manifest.delivery = PLAYER_CLIP_DELIVERY;
+    if (payload.adaptive !== undefined) {
+      const adaptive = playerClipAdaptiveIndex(payload.adaptive, sizeBytes, playerClipDurationMs(manifest.range));
+      if (!adaptive) {
+        const error = new Error("The video quality levels do not match the rendered clip. Render the clip again.");
+        error.status = 400;
+        throw error;
+      }
+      manifest.adaptive = adaptive;
+    }
     if (unit) manifest.shareMode = PLAYER_UNIT_SHARE_MODE;
     const coachMessage = normalizePlayerClipCoachMessage(payload.coachMessage);
     if (coachMessage === null) {

@@ -5,9 +5,10 @@ const { projectPlayerModules } = require("../../../api/_lib/player-profile.js");
 const { guardApiRequest } = require("../../../api/_lib/platform-security.js");
 const { sendJson } = require("../../../api/_lib/supabase-admin.js");
 const { buildTeamParams, selectRows } = require("../../../api/_lib/video-analysis-database-core.js");
-const { PLAYER_CLIP_DELIVERY, PLAYER_CLIP_SCOPE, PORTABLE_MEDIA_BUCKET, normalizePlayerClipCoachMessage, playerClipDurationMs, portableStoragePath } =
+const { MAX_PLAYER_CLIP_BYTES, PLAYER_CLIP_DELIVERY, PLAYER_CLIP_SCOPE, PORTABLE_MEDIA_BUCKET, normalizePlayerClipCoachMessage, playerClipDurationMs, portableStoragePath } =
   require("../../../api/_lib/video-analysis-portable-contracts.js");
 const { createPortablePlaybackUrl } = require("../../../api/_lib/video-analysis-portable-storage.js");
+const { playerClipAdaptiveIndex } = require("../../../api/_lib/video-analysis-player-adaptive.js");
 const { authorizationHeader, playerRoute, readBoundPlayer, rejectPlayer } = require("./player-access.cjs");
 const { relayAuth } = require("./session-relay.cjs");
 const { libraryDetails, libraryOwner } = require("./video-library.cjs");
@@ -22,7 +23,7 @@ function videoParams(playerId, id, publicationWindow, library = false) {
   const recipientColumns = "asset_id,organization_id,team_id,target_type,target_id,status,access_level"
     + (library ? ",player_viewed_at" : "");
   const columns = ["id", "organization_id", "team_id", "clip_id", "match_id", "export_manifest_id", "title", "published_at",
-    "status", "visibility", "manifest", `recipient:${targetTable}!inner(${recipientColumns})`];
+    "status", "visibility", "size_bytes", "manifest", `recipient:${targetTable}!inner(${recipientColumns})`];
   if (id || publicationWindow) columns.push("storage_bucket", "storage_path");
   if (publicationWindow) columns.push("owner_id");
   query.set("select", columns.join(","));
@@ -129,6 +130,13 @@ async function readClipBankMetadata(assets, playerId, userId, queryRows, rpc) {
   return metadata;
 }
 
+function videoQuality(row) {
+  // Recheck the stored projection. An old or damaged index must not hide the playable MP4.
+  if (row.size_bytes > MAX_PLAYER_CLIP_BYTES) return {};
+  const adaptive = playerClipAdaptiveIndex(row.manifest.adaptive, row.size_bytes, playerClipDurationMs(row.manifest.range));
+  return adaptive ? { adaptive } : {};
+}
+
 function playerVideoMetadata(row, { principles, focusId, match } = {}) {
   const coachMessage = normalizePlayerClipCoachMessage(row.manifest.coachMessage);
   return {
@@ -136,6 +144,7 @@ function playerVideoMetadata(row, { principles, focusId, match } = {}) {
     title: row.title.trim().slice(0, 180),
     sharedAt: new Date(row.published_at).toISOString(),
     durationSeconds: Math.round(playerClipDurationMs(row.manifest.range) / 1000),
+    ...videoQuality(row),
     ...(coachMessage ? { coachMessage } : {}),
     ...(principles?.length ? { principles } : {}),
     ...(focusId ? { focusId } : {}),
@@ -200,7 +209,7 @@ function createVideoHandler({ playback = false, config, bind = readBoundPlayer, 
     const path = row.storage_path;
     const signed = await sign(path, 60, false);
     if (!signed.ok) return fail(503, unavailable);
-    return sendJson(res, 200, { ok: true, url: playbackUrl(signed.payload?.url, path, target) });
+    return sendJson(res, 200, { ok: true, url: playbackUrl(signed.payload?.url, path, target), ...videoQuality(row) });
   }, { config });
 }
 

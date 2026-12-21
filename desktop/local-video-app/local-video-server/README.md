@@ -17,7 +17,13 @@ The preparation path is intentionally conservative:
 
 The bridge is not an open localhost upload endpoint. Browser clients must originate from an approved Football Science or local development origin, open an ephemeral session, and send that session token with protected requests. Playback URLs use separate expiring capability tokens.
 
-No match video is uploaded to Supabase or any cloud service.
+The source match stays on this computer. An explicit share uploads only the exported excerpt.
+
+## FS Player adaptive clips
+
+Restart the local server from this version to advertise `adaptive-player-clip-v1`. New plain player shares above 360p can include keyframe-aligned fMP4 renditions up to the smaller of the source height and the chosen export preset. The total file limit is 32 MiB. The encoder varies the number of levels with duration and available bitrate. A single ordinary MP4 is the fallback for unsupported inputs and older installations.
+
+The leading rendition is the progressive video. An ISO BMFF free box holds the other renditions. The companion returns a versioned index of absolute byte ranges before the file is hashed. Staff validates this index, then stores it with the existing private asset. FS Player serves playlists and ranges only after checking the player's current access. Removal and revocation use the same lifecycle as existing shares. Earlier single-quality files stay unchanged.
 
 ## Start
 

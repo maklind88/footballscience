@@ -125,6 +125,8 @@ async function reserveExcerpt({ repository, clip, recipientIds, unit, manifest, 
     sizeBytes: delivery.rendered.sizeBytes,
     sha256: delivery.rendered.sha256,
     sourceManifestSha256: delivery.rendered.manifestSha256,
+    // The range index describes the finished file, not the source export request.
+    ...(delivery.rendered.adaptive ? { adaptive: delivery.rendered.adaptive } : {}),
     manifest,
     shareTargets: recipientIds.map((targetId) => ({ targetType: "player", targetId, accessLevel: "view" })),
   });

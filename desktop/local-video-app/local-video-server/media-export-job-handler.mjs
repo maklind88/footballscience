@@ -200,6 +200,7 @@ export function createMediaExportJobHandler(options = {}) {
             fileName: `${specification.title}.mp4`,
             sizeBytes: stat.size,
             sha256,
+            ...(render.adaptive ? { adaptive: render.adaptive } : {}),
             expiresAt: new Date(access.expiresAtMs).toISOString(),
           };
         } catch (error) {

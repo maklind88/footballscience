@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { promises as fs } from "node:fs";
+import { renderAdaptiveClip } from "./player-adaptive-export.mjs";
 import ffmpegStaticPath from "ffmpeg-static";
 
 function abortError() {
@@ -134,6 +135,7 @@ export function createFfmpegEngine(options = {}) {
       const height = [720, 1080, 2160].includes(Number(specification.height))
         ? Number(specification.height)
         : 1080;
+      const crf = Math.max(14, Math.min(28, Math.round(Number(specification.crf) || 18)));
       const composited = Boolean(specification.overlayPath);
       const playerClip = !composited && String(specification.exportId || "").startsWith("player-clip-");
       // Leave room for audio, MP4 overhead and one VBV buffer under the 32 MiB player limit.
@@ -160,7 +162,7 @@ export function createFfmpegEngine(options = {}) {
         "-vf", filters.join(","),
         "-c:v", "libx264",
         "-preset", playerClip ? "veryfast" : "medium",
-        "-crf", String(Math.max(14, Math.min(28, Math.round(Number(specification.crf) || 18)))),
+        "-crf", String(crf),
         ...(playerClip ? ["-maxrate", `${clipRate}k`, "-bufsize", `${clipRate}k`] : []),
         "-profile:v", "high",
         "-pix_fmt", "yuv420p",
@@ -170,23 +172,35 @@ export function createFfmpegEngine(options = {}) {
         "-metadata", `title=${String(specification.title || "Football Science export").slice(0, 180)}`,
         temporaryOutputPath,
       ];
+      const rendering = {
+        ...runOptions,
+        onProgress(progress = {}) {
+          const processedMs = Math.max(0, Number(progress.processedMs) || 0);
+          runOptions.onProgress?.({
+            ...progress,
+            ratio: Math.min(0.98, processedMs / Math.max(1, durationMs)),
+          });
+        },
+      };
+
+      const result = { startMs, endMs, durationMs, height, codec: "h264", container: "mp4", composited };
+      if (playerClip) {
+        try {
+          const adaptive = await renderAdaptiveClip({ run, source, outputPath, height, durationMs, crf, options: rendering });
+          if (adaptive) return { ...result, adaptive };
+        } catch (error) {
+          if (runOptions.signal?.aborted || error.code === "ABORT_ERR") throw abortError();
+          // Older FFmpeg builds and out-of-budget clips use the original progressive export.
+        }
+      }
       try {
-        await run(args, {
-          ...runOptions,
-          onProgress(progress = {}) {
-            const processedMs = Math.max(0, Number(progress.processedMs) || 0);
-            runOptions.onProgress?.({
-              ...progress,
-              ratio: Math.min(0.98, processedMs / Math.max(1, durationMs)),
-            });
-          },
-        });
+        await run(args, rendering);
         await fs.rename(temporaryOutputPath, outputPath);
       } catch (error) {
         await fs.rm(temporaryOutputPath, { force: true });
         throw error;
       }
-      return { startMs, endMs, durationMs, height, codec: "h264", container: "mp4", composited };
+      return result;
     },
     async createProxy(inputPath, outputPath, specification = {}, runOptions = {}) {
       const height = specification.preset === "review-720p" ? 720 : 540;

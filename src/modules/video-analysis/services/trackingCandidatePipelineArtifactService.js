@@ -1,3 +1,4 @@
+import { deepFreeze, canonicalJson, createTrackingKeyValidator } from "./trackingValues.js";
 import { normalizeObjectTrack, trackingPoints } from "../domain/tracking.model.js";
 import { createTrackingBenchmarkWorkspaceScope } from "./trackingBenchmarkWorkspaceService.js";
 import {
@@ -29,11 +30,7 @@ function invalid(message, code) {
   throw new TrackingCandidatePipelineArtifactError(message, code);
 }
 
-function exactKeys(value, allowed, label) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) invalid(`${label} must be an object.`);
-  const unexpected = Object.keys(value).filter((key) => !allowed.includes(key));
-  if (unexpected.length) invalid(`${label} contains unsupported field ${unexpected[0]}.`);
-}
+const exactKeys = createTrackingKeyValidator(invalid);
 
 function text(value, label, maximum = 160) {
   const result = String(value || "").trim();
@@ -81,25 +78,11 @@ function sync(value = {}) {
   return { angleId: identifier(value.angleId, "candidate angle id"), syncOffsetMs, driftPpm };
 }
 
-function canonicalJson(value) {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  if (value && typeof value === "object") {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
-}
-
 async function digest(value, cryptoApi) {
   if (!cryptoApi?.subtle) invalid("Secure candidate evidence hashing is unavailable.");
   const bytes = new TextEncoder().encode(canonicalJson(value));
   const result = await cryptoApi.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(result)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-function deepFreeze(value) {
-  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
-  Object.values(value).forEach(deepFreeze);
-  return Object.freeze(value);
 }
 
 function provider(value = {}, stage = "") {

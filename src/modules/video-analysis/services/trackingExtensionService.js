@@ -1,3 +1,4 @@
+import { trackingIdentityKey } from "./trackingValues.js";
 import {
   normalizeObjectTrack,
   normalizeTrackingPoint,
@@ -45,10 +46,6 @@ function pointBox(point = {}) {
   const left = clamp(Number(point.x) - (width / 2), 0, 1 - width);
   const top = clamp(Number(point.y) - (height / 2), 0, 1 - height);
   return { left, top, width, height };
-}
-
-function identityKey(track = {}) {
-  return String(track.playerId || track.playerLabel || "").trim().toLowerCase();
 }
 
 function extensionError(message, code = "TRACK_EXTENSION_INVALID") {
@@ -213,8 +210,8 @@ export function trackingExtensionPrompt(trackValue = {}, rangeValue = {}, direct
 export function mergeTrackingExtension(baseValue = {}, extensionValue = {}, direction = "later", options = {}) {
   const base = normalizeObjectTrack(baseValue);
   const extension = normalizeObjectTrack(extensionValue);
-  const baseIdentity = identityKey(base);
-  const extensionIdentity = identityKey(extension);
+  const baseIdentity = trackingIdentityKey(base);
+  const extensionIdentity = trackingIdentityKey(extension);
   if (baseIdentity && extensionIdentity && baseIdentity !== extensionIdentity) {
     throw extensionError("The continuation belongs to a different player identity.", "TRACK_EXTENSION_IDENTITY_BREAK");
   }

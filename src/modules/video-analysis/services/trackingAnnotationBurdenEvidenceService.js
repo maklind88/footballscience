@@ -1,10 +1,10 @@
+import { deepFreeze, sameRange, createTrackingFingerprintValidator } from "./trackingValues.js";
 import { normalizeObjectTrack, trackingPoints } from "../domain/tracking.model.js";
 
 export const TRACKING_ANNOTATION_BURDEN_EVIDENCE_PROTOCOL =
   "football-science-tracking-annotation-burden-evidence-v1";
 export const TRACKING_ANNOTATION_BURDEN_EVIDENCE_VERSION = 1;
 
-const fingerprintPattern = /^[a-f0-9]{64}$/;
 const maximumCounter = 10_000_000;
 const maximumRangeMs = 2 * 60 * 1000;
 const correctionTypes = Object.freeze([
@@ -37,18 +37,14 @@ function invalid(message) {
   throw new TrackingAnnotationBurdenEvidenceError(message);
 }
 
+const fingerprint = createTrackingFingerprintValidator(invalid);
+
 function exactKeys(value, allowed, label) {
   if (!value || typeof value !== "object" || Array.isArray(value)) invalid(`${label} must be an object.`);
   const unexpected = Object.keys(value).find((key) => !allowed.includes(key));
   const missing = allowed.find((key) => !Object.hasOwn(value, key));
   if (unexpected) invalid(`${label} contains unsupported field ${unexpected}.`);
   if (missing) invalid(`${label} is missing ${missing}.`);
-}
-
-function fingerprint(value, label) {
-  const text = String(value || "").trim().toLowerCase();
-  if (!fingerprintPattern.test(text)) invalid(`Invalid ${label}.`);
-  return text;
 }
 
 function identifier(value, label) {
@@ -167,18 +163,8 @@ function checkpointCount(reviewEvidence = {}) {
   return Math.max(0, Number(reviewEvidence.sceneReview?.reviewedSampleCount) || 0);
 }
 
-function sameRange(first = {}, second = {}) {
-  return Number(first.startMs) === Number(second.startMs) && Number(first.endMs) === Number(second.endMs);
-}
-
 function sameSummary(value = {}, expected = {}, fields = []) {
   return fields.every((field) => Number(value[field]) === Number(expected[field]));
-}
-
-function deepFreeze(value) {
-  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
-  Object.values(value).forEach(deepFreeze);
-  return Object.freeze(value);
 }
 
 export function createTrackingAnnotationBurdenEvidence(value = {}) {

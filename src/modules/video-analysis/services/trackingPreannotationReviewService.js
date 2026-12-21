@@ -1,3 +1,4 @@
+import { canonicalJson } from "./trackingValues.js";
 import { normalizeObjectTrack } from "../domain/tracking.model.js";
 import { normalizeTrackingPreannotationCampaign } from "./trackingPreannotationCampaignService.js";
 
@@ -46,14 +47,6 @@ function finite(value, label, minimum, maximum) {
   const number = Number(value);
   if (!Number.isFinite(number) || number < minimum || number > maximum) invalid(`Invalid ${label}.`);
   return number;
-}
-
-function canonicalJson(value) {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  if (value && typeof value === "object") {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
 }
 
 function bytes(value, label, maximumBytes) {

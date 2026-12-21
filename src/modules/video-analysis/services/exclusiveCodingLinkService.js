@@ -1,6 +1,4 @@
-function stringValue(value = "") {
-  return String(value || "").trim();
-}
+import { stringValue } from "../domain/videoValues.js";
 
 function canonicalTargetField(button = {}) {
   return stringValue(button.targetField || button.target_field || button.type || button.buttonType);

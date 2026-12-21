@@ -40,10 +40,6 @@ function labelText(entry = {}) {
   return String(entry.label || entry.labelText || entry.label_text || "").trim();
 }
 
-export function isMiniGamePrincipleId(value = "") {
-  return principleById.has(String(value || "").trim());
-}
-
 export function miniGamePrincipleLabel(value = "") {
   const text = String(value || "").trim();
   if (!text) return "";

@@ -1,4 +1,7 @@
+import { stringValue, nonnegativeInteger as numberValue } from "../domain/videoValues.js";
 import { normalizeDrawingGeometry } from "./presentationLayerGeometryService.js";
+
+export { stringValue };
 
 export const presentationModes = Object.freeze([
   { id: "overview", label: "Library" },
@@ -25,15 +28,6 @@ const defaultSections = Object.freeze([
 
 export function localId(prefix = "local") {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 8)}`;
-}
-
-export function stringValue(value = "") {
-  return String(value || "").trim();
-}
-
-function numberValue(value, fallback = 0) {
-  const number = Math.round(Number(value));
-  return Number.isFinite(number) && number >= 0 ? number : fallback;
 }
 
 export function booleanValue(value, fallback = false) {

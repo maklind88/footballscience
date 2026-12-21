@@ -1,14 +1,7 @@
+import { finiteNumber, stringValue } from "./videoValues.js";
+
 const mediaAngleRoles = new Set(["primary", "tactical", "broadcast", "end-zone", "bench", "custom"]);
 const mediaAngleStatuses = new Set(["available", "needs-local-file", "offline", "archived"]);
-
-function finiteNumber(value, fallback = 0) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : fallback;
-}
-
-function stringValue(value = "") {
-  return String(value || "").trim();
-}
 
 export function normalizeMediaAngle(value = {}, fallbackIndex = 0) {
   const role = stringValue(value.role || value.angleRole || value.angle_role).toLowerCase();

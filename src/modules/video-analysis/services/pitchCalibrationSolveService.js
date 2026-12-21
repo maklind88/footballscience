@@ -1,3 +1,4 @@
+import { finiteNumber as finite } from "../domain/videoValues.js";
 import { applyHomography } from "./spatialAnalysisService.js";
 
 export const pitchLandmarks = Object.freeze([
@@ -15,11 +16,6 @@ export const pitchLandmarks = Object.freeze([
   { id: "away-box-left", label: "Away penalty box left", xM: 88.5, yM: 13.84 },
   { id: "away-box-right", label: "Away penalty box right", xM: 88.5, yM: 54.16 },
 ]);
-
-function finite(value, fallback = 0) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : fallback;
-}
 
 function clamp(value, minimum = 0, maximum = 1) {
   return Math.min(maximum, Math.max(minimum, finite(value, minimum)));

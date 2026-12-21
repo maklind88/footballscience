@@ -1,3 +1,4 @@
+import { deepFreeze } from "./trackingValues.js";
 import {
   TRACKING_GROUND_TRUTH_MAX_SAMPLE_GAP_MS, groundTruthReadiness, TrackingGroundTruthError,
   selectedTracks, TRACKING_GROUND_TRUTH_REVIEW_PROTOCOL, TRACKING_GROUND_TRUTH_PROTOCOL,
@@ -13,7 +14,7 @@ import {
 import {
   TRACKING_BENCHMARK_TYPE_MULTI_OBJECT, trackingGroundTruthProfileForType,
   trackingGroundTruthArtifactBenchmarkType, TRACKING_BENCHMARK_TYPE_SELECTED_OBJECT,
-  TRACKING_SELECTED_OBJECT_PROFILE,
+  TRACKING_SELECTED_OBJECT_PROFILE, trackingGroundTruthEntry,
 } from "./trackingGroundTruthProfileService.js";
 import { normalizeGroundTruthReferenceEvidence } from "./trackingGroundTruthReferenceEvidenceService.js";
 import {
@@ -126,12 +127,6 @@ function safeTrack(trackValue = {}, range = {}, index = 0, includeConfidence = f
       })),
     } : {}),
   };
-}
-
-function deepFreeze(value) {
-  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
-  Object.values(value).forEach(deepFreeze);
-  return Object.freeze(value);
 }
 
 export function createGroundTruthArtifact(value = {}, options = {}) {
@@ -428,4 +423,8 @@ export function buildSelectedObjectCaseFromGroundTruth(artifactValue = {}, optio
   };
   assertBenchmarkEnvelope(benchmarkCase);
   return benchmarkCase;
+}
+
+export function groundTruthState(state = {}, itemId = "") {
+  return trackingGroundTruthEntry(state.presentation?.tracking?.groundTruth || {}, itemId);
 }

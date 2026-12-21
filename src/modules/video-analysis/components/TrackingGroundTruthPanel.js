@@ -3,7 +3,7 @@ import {
   TRACKING_BENCHMARK_TYPE_SELECTED_OBJECT,
   groundTruthReadiness,
   trackingGroundTruthArtifactBenchmarkType,
-  trackingGroundTruthEntry,
+  groundTruthState,
 } from "../services/trackingGroundTruthService.js";
 import {
   TRACKING_BENCHMARK_SCENARIOS,
@@ -13,10 +13,6 @@ import { escapeHtml } from "./renderHelpers.js";
 import { trackingGroundTruthSceneReviewProgress } from "../services/trackingGroundTruthSceneReviewService.js";
 import { trackingGroundTruthCheckpointDiagnostics } from "../services/trackingGroundTruthCheckpointService.js";
 import { normalizeTrackingReviewerIdentity } from "../services/trackingReviewerIdentityService.js";
-
-function groundTruthState(state = {}, itemId = "") {
-  return trackingGroundTruthEntry(state.presentation?.tracking?.groundTruth || {}, itemId);
-}
 
 function shortFingerprint(value = "") {
   const fingerprint = String(value || "");

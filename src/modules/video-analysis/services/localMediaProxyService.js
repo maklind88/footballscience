@@ -109,12 +109,5 @@ export async function createLocalReplayBuffer(options = {}) {
   return pollJob(queued.statusUrl, context.session.sessionToken, { ...options, ...context });
 }
 
-export async function cancelLocalMediaJob(job = {}, win = window) {
-  if (!job.statusUrl || !job.sessionToken) return false;
-  const fetcher = win.fetch?.bind(win) || fetch;
-  const response = await fetcher(job.statusUrl, {
-    method: "DELETE",
-    headers: { "x-football-science-session": job.sessionToken },
-  });
-  return response.ok;
-}
+
+export { cancelLocalBridgeJob as cancelLocalMediaJob } from "./localPlaybackTranscodeService.js";

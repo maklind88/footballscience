@@ -1,7 +1,4 @@
-function numberValue(value, fallback = 0) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : fallback;
-}
+import { finiteNumber as numberValue } from "../domain/videoValues.js";
 
 export const MAX_FREEHAND_POINTS = 256;
 

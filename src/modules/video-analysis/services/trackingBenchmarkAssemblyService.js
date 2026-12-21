@@ -1,3 +1,4 @@
+import { deepFreeze } from "./trackingValues.js";
 import {
   MAX_TRACKING_BENCHMARK_SUITE_BYTES,
   TRACKING_BENCHMARK_SCHEMA_VERSION,
@@ -159,12 +160,6 @@ export function trackingProviderBenchmarkThresholds(capabilities = []) {
     threshold,
     required.has(threshold) ? capabilityThresholdOverrides[threshold] : null,
   ]).filter(([, value]) => value !== undefined));
-}
-
-function deepFreeze(value) {
-  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
-  Object.values(value).forEach(deepFreeze);
-  return Object.freeze(value);
 }
 
 export function assembleTrackingBenchmarkSuite(groundTruthValue = {}, runSuiteValue = {}, options = {}) {

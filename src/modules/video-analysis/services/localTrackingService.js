@@ -1,6 +1,7 @@
 import { optionalNumber, boundedText, readTrackingCapabilities } from "./localTrackingCapabilities.js";
 import { fetchTrackingJobStatus } from "./trackingJobStatusService.js";
 import {
+  cancelLocalBridgeJob as cancelLocalTrackingJob,
   waitForBridgePoll, localVideoBridgeBaseUrl, openLocalBridgeSession, encodeBridgeHeader,
   readBridgeResponse,
 } from "./localPlaybackTranscodeService.js";
@@ -58,16 +59,6 @@ async function pollTrackingJob(statusUrl, sessionToken, options = {}) {
     await waitForBridgePoll(450, win);
   }
   throw new Error("Local tracking timed out before the provider completed.");
-}
-
-export async function cancelLocalTrackingJob(job = {}, win = window) {
-  if (!job.statusUrl || !job.sessionToken) return false;
-  const fetcher = win.fetch?.bind(win) || fetch;
-  const response = await fetcher(job.statusUrl, {
-    method: "DELETE",
-    headers: { "x-football-science-session": job.sessionToken },
-  });
-  return response.ok;
 }
 
 function validStageArtifact(value = {}, provider = {}) {
@@ -375,3 +366,5 @@ export async function trackLocalObjects(options = {}) {
     local.requestedSourceId,
   ));
 }
+
+export { cancelLocalTrackingJob };

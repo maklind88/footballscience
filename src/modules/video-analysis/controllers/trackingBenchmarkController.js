@@ -4,7 +4,7 @@ import {
   trackingBenchmarkEvidenceSetJson,
   trackingBenchmarkWorkflowSourceSignature,
 } from "../services/trackingBenchmarkWorkflowService.js";
-import { emptyTrackingBenchmarkEvaluation } from "../services/trackingBenchmarkStateService.js";
+import { emptyTrackingBenchmarkEvaluation, trackingBenchmarkAbortError } from "../services/trackingBenchmarkStateService.js";
 import { patchTrackingState } from "./trackingControllerHelpers.js";
 
 const benchmarkActions = new Set([
@@ -48,13 +48,8 @@ function cancelled(error = {}) {
   return error?.name === "AbortError" || error?.code === "ABORT_ERR";
 }
 
-function abortError() {
-  if (typeof DOMException === "function") return new DOMException("Benchmark was cancelled.", "AbortError");
-  return Object.assign(new Error("Benchmark was cancelled."), { name: "AbortError" });
-}
-
 function throwIfAborted(signal) {
-  if (signal?.aborted) throw abortError();
+  if (signal?.aborted) throw trackingBenchmarkAbortError();
 }
 
 function inputsChangedError(options = {}) {

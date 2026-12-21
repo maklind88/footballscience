@@ -134,3 +134,13 @@ export async function createPlayableLocalCopy(reference = {}, win = window) {
     },
   });
 }
+
+export async function cancelLocalBridgeJob(job = {}, win = window) {
+  if (!job.statusUrl || !job.sessionToken) return false;
+  const fetcher = win.fetch?.bind(win) || fetch;
+  const response = await fetcher(job.statusUrl, {
+    method: "DELETE",
+    headers: { "x-football-science-session": job.sessionToken },
+  });
+  return response.ok;
+}

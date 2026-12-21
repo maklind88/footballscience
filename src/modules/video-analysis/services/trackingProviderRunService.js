@@ -1,3 +1,4 @@
+import { deepFreeze } from "./trackingValues.js";
 import {
   MAX_TRACKING_BENCHMARK_SUITE_BYTES, normalizeBenchmarkFingerprint, normalizeBenchmarkFrame,
   normalizeBenchmarkRange, normalizeBenchmarkTracks, benchmarkBoundedString,
@@ -19,12 +20,6 @@ export const MAX_TRACKING_PROVIDER_RUNS_PER_ITEM = 32;
 export const MAX_TRACKING_PROVIDER_RUNS_PER_WORKSPACE = 128;
 
 export const MAX_TRACKING_PROVIDER_RUN_WORKSPACE_BYTES = 2 * MAX_TRACKING_BENCHMARK_SUITE_BYTES;
-
-function deepFreeze(value) {
-  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
-  Object.values(value).forEach(deepFreeze);
-  return Object.freeze(value);
-}
 
 function normalizedRun(value = {}, options = {}) {
   const provider = providerIdentity(value.provider);

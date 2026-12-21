@@ -165,7 +165,7 @@ export async function applyPlayerQuickTag(playerId = "", context = {}) {
   }
   const durationMs = Math.max(1000, Number(state.template?.defaultClipDurationMs || state.codingSession?.defaultClipDurationMs || 15000));
   const momentKey = momentKeyForTagAction(state, currentMs);
-  let playerClip = null;
+  let playerClip;
   try {
     playerClip = buildPlayerOnlyClipPayload(state, players, currentMs, durationMs, {
       momentKey,

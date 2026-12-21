@@ -1,20 +1,16 @@
 import { pointerPercent } from "../services/presentationLayerGeometryService.js";
-import { selectedPresentationItem, updatePresentationItem } from "../services/presentationService.js";
+import { currentPresentationItem as selectedTrackingItem, selectedPresentationItem } from "../services/presentationService.js";
+import { trackingItemRange } from "../domain/tracking.model.js";
 import { trackingPrompt } from "../services/trackingReviewService.js";
 import { getVideoCurrentMs } from "../services/videoPlaybackService.js";
+
+export { selectedTrackingItem, trackingItemRange };
+export { replacePresentationItem } from "../services/presentationService.js";
 
 const trackingRangeFields = new Set(["startSeconds", "endSeconds"]);
 
 export function trackingLocalId(prefix = "graphic") {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 10)}`;
-}
-
-export function selectedTrackingItem(state = {}) {
-  return selectedPresentationItem(
-    state.presentation?.current,
-    state.presentation?.selectedItemId,
-    state.presentation?.selectedClipId,
-  );
 }
 
 export function trackingItemById(state = {}, itemId = "") {
@@ -27,16 +23,6 @@ export function patchTrackingState(state = {}, patch = {}) {
     presentation: {
       ...(state.presentation || {}),
       tracking: { ...(state.presentation?.tracking || {}), ...patch },
-    },
-  };
-}
-
-export function replacePresentationItem(state = {}, itemId = "", patch = {}) {
-  return {
-    ...state,
-    presentation: {
-      ...(state.presentation || {}),
-      current: updatePresentationItem(state.presentation?.current, itemId, patch),
     },
   };
 }
@@ -55,13 +41,6 @@ export function trackingPromptBox(start = {}, end = {}) {
     width: Math.max(0.02, Math.abs(end.x - start.x)),
     height: Math.max(0.04, Math.abs(end.y - start.y)),
   };
-}
-
-export function trackingItemRange(item = {}) {
-  const clip = item.clip || {};
-  const startMs = Math.max(0, Math.round(Number(item.startMs ?? clip.startMs ?? clip.start_ms) || 0));
-  const endMs = Math.max(startMs + 1, Math.round(Number(item.endMs ?? clip.endMs ?? clip.end_ms) || startMs + 5000));
-  return { startMs, endMs };
 }
 
 export function currentTrackingAtMs(getVideoElement, state = {}, getCurrentMatchMs = null) {

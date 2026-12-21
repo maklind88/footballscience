@@ -1,19 +1,15 @@
+import { finiteNumber as sortNumber } from "../domain/videoValues.js";
 import { codingButtonsForHotkey, codingHotkeyIssue, formatCodingHotkey, normalizeCodingHotkey } from "./codingHotkeys.js";
 
 export { reservedCodingHotkeys } from "./codingHotkeys.js";
 
-function slug(value = "") {
+export function slug(value = "") {
   return String(value || "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase();
 }
 
-function normalizeGroupName(value = "") {
+export function normalizeGroupName(value = "") {
   const group = String(value || "").trim().replace(/\s+/g, " ");
   return group || "Custom";
-}
-
-function sortNumber(value, fallback = 0) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : fallback;
 }
 
 function compareByOrderThenIndex(left, right) {
@@ -22,7 +18,7 @@ function compareByOrderThenIndex(left, right) {
   return leftOrder === rightOrder ? left.index - right.index : leftOrder - rightOrder;
 }
 
-function findTemplateButton(template = {}, buttonId = "") {
+export function findTemplateButton(template = {}, buttonId = "") {
   return (template.buttons || []).find((item) => item.id === buttonId) || null;
 }
 

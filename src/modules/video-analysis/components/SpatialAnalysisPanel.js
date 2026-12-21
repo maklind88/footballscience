@@ -7,18 +7,10 @@ import {
   projectTrackToPitch,
   unitMetricsAt,
 } from "../services/spatialAnalysisService.js";
-import { escapeHtml } from "./renderHelpers.js";
-
-function currentMs(state = {}) {
-  return Math.max(0, Math.round(Number(state.timeline?.playheadMs) || 0));
-}
+import { currentPlayheadMs, escapeHtml, percent } from "./renderHelpers.js";
 
 function currentPoints(spatial = {}) {
   return spatial.draftPoints || spatial.calibration?.frames?.[0]?.controlPoints || [];
-}
-
-function percent(value) {
-  return Math.max(0, Math.min(100, Number(value || 0) * 100));
 }
 
 function itemRange(item = {}) {
@@ -70,7 +62,7 @@ function spatialMetrics(state = {}, item = {}) {
   const spatial = state.presentation?.spatial || {};
   const calibration = spatial.calibration || {};
   const tracks = (item.objectTracks || []).filter((track) => track.status !== "archived");
-  const atMs = currentMs(state);
+  const atMs = currentPlayheadMs(state);
   const pair = selectedTracks(state, tracks);
   const pairPoints = pair.slice(0, 2).map((track) => projectTrackToPitch(track, calibration, atMs));
   const distanceM = pairPoints.length === 2 && pairPoints.every(Boolean) ? pitchDistance(pairPoints[0], pairPoints[1]) : null;
@@ -99,10 +91,10 @@ export function renderSpatialStage(state = {}) {
   const spatial = state.presentation?.spatial || {};
   if (spatial.panel !== "spatial") return "";
   const points = currentPoints(spatial);
-  const geometry = pitchOverlayGeometry(spatial.calibration || {}, currentMs(state));
+  const geometry = pitchOverlayGeometry(spatial.calibration || {}, currentPlayheadMs(state));
   const lines = geometry.lines.map((line) => line.map((point) => `${Math.round(point.x * 1000)},${Math.round(point.y * 1000)}`).join(" "));
   return `
-    <div class="video-analysis-spatial-stage${calibrationAt(spatial.calibration, currentMs(state)).ready ? " is-ready" : " is-draft"}${spatial.captureLandmarkId ? " is-capturing" : ""}">
+    <div class="video-analysis-spatial-stage${calibrationAt(spatial.calibration, currentPlayheadMs(state)).ready ? " is-ready" : " is-draft"}${spatial.captureLandmarkId ? " is-capturing" : ""}">
       ${lines.length ? `<svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">${lines.map((line) => `<polyline points="${escapeHtml(line)}"></polyline>`).join("")}</svg>` : ""}
       ${points.map((point, index) => `<span class="video-analysis-calibration-point" style="left:${percent(point.imageX)}%;top:${percent(point.imageY)}%" title="${escapeHtml(point.label)}">${index + 1}</span>`).join("")}
       ${spatial.captureLandmarkId ? `<span class="video-analysis-calibration-capture">Click the selected landmark on the pitch</span>` : ""}
@@ -123,7 +115,7 @@ function renderTrackAssignments(metrics = {}, spatial = {}, selectedIds = []) {
 export function renderSpatialSidebar(state = {}, item = {}) {
   const spatial = state.presentation?.spatial || {};
   const points = currentPoints(spatial);
-  const readiness = calibrationAt(spatial.calibration, currentMs(state));
+  const readiness = calibrationAt(spatial.calibration, currentPlayheadMs(state));
   const frame = readiness.frame || spatial.calibration?.frames?.[0] || {};
   const metrics = spatialMetrics(state, item || {});
   const selectedIds = state.presentation?.tracking?.selectedTrackIds || [];

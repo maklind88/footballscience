@@ -4,7 +4,6 @@
 .video-analysis-intelligence,
 .video-analysis-clip-list,
 .video-analysis-presentation,
-.video-analysis-presentation-sessions,
 .video-analysis-drawer {
   border: 1px solid #d8ded7;
   border-radius: 8px;
@@ -41,8 +40,7 @@
   line-height: 1.25;
 }
 
-.video-analysis-player__actions,
-.video-analysis-clip__actions {
+.video-analysis-player__actions {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -50,9 +48,7 @@
 }
 
 .video-analysis-icon-button,
-.video-analysis-clip button,
-.video-analysis-filters button,
-.video-analysis-presentation-item button {
+.video-analysis-filters button {
   min-height: 34px;
   border: 1px solid #bcc7c0;
   border-radius: 7px;
@@ -64,8 +60,7 @@
   cursor: pointer;
 }
 
-.video-analysis-icon-button:disabled,
-.video-analysis-clip button:disabled {
+.video-analysis-icon-button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
 }

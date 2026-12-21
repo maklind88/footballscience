@@ -1,3 +1,4 @@
+import { canonicalJsonWithNulls as canonicalJson } from "./trackingValues.js";
 import {
   MAX_LOCAL_TRACKING_CORRECTIONS_PER_SCOPE,
   MAX_LOCAL_TRACKING_CORRECTION_SCOPE_BYTES,
@@ -17,14 +18,6 @@ import {
   localTrackingTransaction,
   openLocalTrackingDatabase,
 } from "./localTrackingWorkspaceDatabase.js";
-
-function canonicalJson(value) {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  if (value && typeof value === "object") {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
-  }
-  return JSON.stringify(value ?? null);
-}
 
 export async function saveLocalTrackingCorrection(scopeValue = {}, correctionValue = {}, options = {}) {
   const scope = createLocalTrackingWorkspaceScope(scopeValue);

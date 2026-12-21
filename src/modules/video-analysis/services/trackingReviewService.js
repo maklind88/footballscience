@@ -1,4 +1,5 @@
 import {
+  segmentWithPoint,
   normalizeObjectTrack,
   normalizeTrackingPoint,
   trackingCoverage,
@@ -105,17 +106,6 @@ export function createManualPromptTrack(value = {}) {
     }],
     metadata: value.metadata || {},
   });
-}
-
-function segmentWithPoint(segment = {}, point = {}) {
-  const points = [...(segment.points || []).filter((entry) => entry.atMs !== point.atMs), point]
-    .sort((first, second) => first.atMs - second.atMs);
-  return {
-    ...segment,
-    startMs: Math.min(segment.startMs, point.atMs),
-    endMs: Math.max(segment.endMs, point.atMs),
-    points,
-  };
 }
 
 export function applyManualTrackingCorrection(trackValue = {}, correction = {}) {

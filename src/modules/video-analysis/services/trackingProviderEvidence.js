@@ -1,3 +1,4 @@
+import { createTrackingKeyValidator } from "./trackingValues.js";
 import { benchmarkBoundedString } from "./trackingBenchmarkContract.js";
 import { normalizeObjectTrack, trackingPoints } from "../domain/tracking.model.js";
 
@@ -32,11 +33,7 @@ export function invalid(message, code, options) {
   throw new TrackingProviderRunError(message, code, options);
 }
 
-export function exactKeys(value, allowed, label) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) invalid(`${label} must be an object.`);
-  const unexpected = Object.keys(value).filter((key) => !allowed.includes(key));
-  if (unexpected.length) invalid(`${label} contains unsupported field ${unexpected[0]}.`);
-}
+export const exactKeys = createTrackingKeyValidator(invalid);
 
 function sha256(value, label) {
   const normalized = benchmarkBoundedString(value, label, 64).toLowerCase();

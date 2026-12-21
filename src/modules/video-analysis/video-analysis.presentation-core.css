@@ -112,8 +112,7 @@
 
 #analysisRoomWorkspace .video-analysis-presentation-actions,
 #analysisRoomWorkspace .video-analysis-presentation-stage-v2__actions,
-#analysisRoomWorkspace .video-analysis-selected-clip__actions,
-#analysisRoomWorkspace .video-analysis-presenter-controls {
+#analysisRoomWorkspace .video-analysis-selected-clip__actions {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -162,7 +161,6 @@
 #analysisRoomWorkspace .video-analysis-drawing-actions button,
 #analysisRoomWorkspace .video-analysis-drawing-form button,
 #analysisRoomWorkspace .video-analysis-drawing-layer-list button,
-#analysisRoomWorkspace .video-analysis-presenter-controls button,
 #analysisRoomWorkspace .video-analysis-load-more-clips {
   min-height: 34px;
   border: 1px solid rgba(195, 206, 199, 0.95);

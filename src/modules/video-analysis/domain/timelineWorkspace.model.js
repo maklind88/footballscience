@@ -1,3 +1,5 @@
+import { stringValue } from "./videoValues.js";
+
 const rowKinds = new Set([
   "phase",
   "sub_phase",
@@ -15,10 +17,6 @@ const timelineStatuses = new Set(["active", "archived"]);
 const requestStatuses = new Set(["idle", "loading", "saving", "ready", "error", "conflict"]);
 const collaborationStatuses = new Set(["disconnected", "connecting", "connected", "error"]);
 const fallbackRowColors = ["#2f855a", "#2563eb", "#b45309", "#be123c", "#6d28d9", "#0f766e"];
-
-function stringValue(value = "") {
-  return String(value || "").trim();
-}
 
 function colorValue(value, fallback) {
   const color = stringValue(value);

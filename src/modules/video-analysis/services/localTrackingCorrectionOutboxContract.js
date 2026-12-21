@@ -1,3 +1,4 @@
+import { deepFreeze } from "./trackingValues.js";
 import {
   assertBenchmarkMetadataOnly,
   benchmarkSerializedBytes,
@@ -97,12 +98,6 @@ function serializedRecordSize(record) {
   }
   record.serializedSize = size;
   return benchmarkSerializedBytes(record, "Local tracking correction");
-}
-
-function deepFreeze(value) {
-  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
-  Object.values(value).forEach(deepFreeze);
-  return Object.freeze(value);
 }
 
 export function localTrackingCorrectionRecordId(scopeValue = {}, operationId = "") {

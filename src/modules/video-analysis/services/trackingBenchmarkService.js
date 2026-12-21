@@ -1,4 +1,5 @@
 import {
+  thresholdFailures,
   MAX_TRACKING_BENCHMARK_SUITE_BYTES,
   TRACKING_BENCHMARK_EVALUATOR_VERSION,
   TRACKING_BENCHMARK_SCHEMA_VERSION,
@@ -175,19 +176,6 @@ function metricSummary(samples, truth, prediction, range, frame, performance = {
   };
 }
 
-function thresholdFailures(metrics, thresholds) {
-  return thresholdRules.flatMap(([thresholdName, metricName, direction]) => {
-    const threshold = thresholds[thresholdName];
-    if (threshold === null) return [];
-    const actual = metrics[metricName];
-    if (actual === null || actual === undefined) {
-      return [{ metric: metricName, threshold: thresholdName, expected: threshold, actual: null, reason: "missing-metric" }];
-    }
-    const passes = direction === "minimum" ? actual >= threshold : actual <= threshold;
-    return passes ? [] : [{ metric: metricName, threshold: thresholdName, expected: threshold, actual, reason: direction }];
-  });
-}
-
 function worstSamples(samples = []) {
   return samples.filter((sample) => sample.matched)
     .sort((first, second) => first.iou - second.iou || second.centerError - first.centerError)
@@ -213,7 +201,7 @@ export function evaluateTrackingBenchmarkCase(value = {}) {
   const prediction = normalizeBenchmarkTrack(value.prediction?.track, range, "prediction track", true);
   const samples = benchmarkSamples(groundTruth, prediction, range, frame, profile.sampling);
   const metrics = metricSummary(samples, groundTruth, prediction, range, frame, value.performance);
-  const failures = thresholdFailures(metrics, profile.thresholds);
+  const failures = thresholdFailures(metrics, profile.thresholds, thresholdRules);
 
   return {
     schemaVersion: TRACKING_BENCHMARK_SCHEMA_VERSION,

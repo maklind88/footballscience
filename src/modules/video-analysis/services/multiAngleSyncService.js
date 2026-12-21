@@ -1,9 +1,5 @@
-import { normalizeMediaAngle, normalizeMediaAngleSet } from "../domain/mediaAngle.model.js";
-
-function finiteNumber(value, fallback = 0) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : fallback;
-}
+import { finiteNumber } from "../domain/videoValues.js";
+import { normalizeMediaAngle } from "../domain/mediaAngle.model.js";
 
 function rawAngleTime(matchTimeMs, angle) {
   const matchMs = Math.max(0, finiteNumber(matchTimeMs));
@@ -26,18 +22,6 @@ export function angleTimeToMatchTime(angleTimeMs = 0, angleValue = {}) {
   const angleMs = Math.max(0, finiteNumber(angleTimeMs));
   const driftScale = 1 + (angle.driftPpm / 1_000_000);
   return Math.max(0, Math.round((angleMs - angle.syncOffsetMs) / driftScale));
-}
-
-export function synchronizedAnglePositions(matchTimeMs = 0, angleValues = []) {
-  return normalizeMediaAngleSet(angleValues).map((angle) => ({
-    angle,
-    timeMs: matchTimeToAngleTime(matchTimeMs, angle),
-    inRange: angleCoversMatchTime(matchTimeMs, angle),
-  }));
-}
-
-export function syncErrorMs(referenceMatchTimeMs = 0, angleTimeMs = 0, angleValue = {}) {
-  return Math.round(angleTimeToMatchTime(angleTimeMs, angleValue) - finiteNumber(referenceMatchTimeMs));
 }
 
 export function syncFromMarks(first, second) {

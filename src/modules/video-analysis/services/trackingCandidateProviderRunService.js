@@ -1,3 +1,4 @@
+import { deepFreeze } from "./trackingValues.js";
 import { normalizeObjectTrack } from "../domain/tracking.model.js";
 import { createTrackingProviderRunArtifact } from "./trackingProviderRunService.js";
 import { candidateStageTracks } from "./trackingCandidateTrackService.js";
@@ -54,12 +55,6 @@ function performance(run = {}) {
     modelResident: execution.modelResident,
     workerReused: execution.workerReused,
   };
-}
-
-function deepFreeze(value) {
-  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
-  Object.values(value).forEach(deepFreeze);
-  return Object.freeze(value);
 }
 
 export function createTrackingCandidateProviderRuns(result = {}, options = {}) {

@@ -1,3 +1,4 @@
+import { deepFreeze, canonicalJson } from "./trackingValues.js";
 import { normalizeObjectTrack } from "../domain/tracking.model.js";
 import { runLocalTrackingCandidateStage } from "./localTrackingService.js";
 import {
@@ -27,12 +28,6 @@ function invalid(message, code = "TRACKING_CANDIDATE_PIPELINE_INVALID") {
   const error = new Error(message);
   error.code = code;
   throw error;
-}
-
-function deepFreeze(value) {
-  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
-  Object.values(value).forEach(deepFreeze);
-  return Object.freeze(value);
 }
 
 function sha256(value, label) {
@@ -143,14 +138,6 @@ function stageResult(value = {}, provider = {}, sourceFingerprint = "", range = 
     sourceArtifactId: String(value.sourceArtifactId || ""),
     execution: evidence.execution,
   };
-}
-
-function canonicalJson(value) {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  if (value && typeof value === "object") {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
 }
 
 async function digest(value, cryptoApi) {

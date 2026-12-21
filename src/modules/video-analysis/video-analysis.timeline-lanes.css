@@ -327,37 +327,6 @@
   transform: translateX(-50%);
 }
 
-.video-analysis-timeline-selection {
-  justify-content: space-between;
-  min-height: 44px;
-  padding: 9px 12px;
-  color: #58645d;
-  font-size: 12px;
-  font-weight: 750;
-}
-
-.video-analysis-timeline-selection.is-active {
-  color: #1c2a22;
-}
-
-.video-analysis-timeline-selection strong {
-  color: #112018;
-  font-size: 13px;
-}
-
-.video-analysis-timeline-selection button {
-  min-height: 30px;
-  border: 1px solid #143522;
-  border-radius: 7px;
-  padding: 0 10px;
-  color: #ffffff;
-  background: #143522;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
 .video-analysis-timeline-category-tray {
   display: grid;
   position: fixed;

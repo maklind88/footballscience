@@ -1,4 +1,9 @@
 import {
+  clipSourceLine,
+  clipSourceTitle,
+  formatSourceDate,
+  clipOutcome,
+  primaryPlayerLabel,
   buildClipLibraryGroups,
   clipLibraryBrowseFilters,
   clipLibraryGroupBy,
@@ -18,25 +23,13 @@ import { renderAdvancedAnalysisToggle, renderClipIntelligenceAdvanced } from "./
 import { renderClipLibraryFacets } from "./ClipLibraryFacets.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { playerClipRecipients, playerUnitClipRecipients } from "../services/playerClipDeliveryService.js";
-import { escapeHtml, optionList } from "./renderHelpers.js";
-
-function primaryPlayerLabel(clip = {}) {
-  return playerEntries(clip)[0]?.label || "Unit";
-}
+import { clipCountLabel, escapeHtml, optionList } from "./renderHelpers.js";
 
 function clipTitle(clip = {}) {
   if (isPlayerOnlyClip(clip)) return primaryPlayerLabel(clip);
   const phase = String(clip.phase || "Uncoded").trim();
   const subPhase = String(clip.subPhase || clip.sub_phase || "").trim();
   return [...new Set([subPhase, phase].filter(Boolean))].join(" / ") || "Uncoded clip";
-}
-
-function clipOutcome(clip = {}) {
-  return String(clip.outcome || "Neutral").trim() || "Neutral";
-}
-
-function clipCountLabel(count) {
-  return `${count} ${count === 1 ? "clip" : "clips"}`;
 }
 
 function clipNotes(clip = {}) {
@@ -213,37 +206,6 @@ function renderShareClipAction(clip, state) {
   return `<button type="button" class="video-analysis-clip-library-icon-button" aria-label="Share with player"
     title="${canShare ? "Share with player" : "No eligible players for this clip"}" aria-haspopup="dialog"
     data-clip-library-share="${escapeHtml(clip.id)}" ${canShare ? "" : "disabled"}>${playerHeaderIcon("share2")}</button>`;
-}
-
-function formatSourceDate(value = "") {
-  const text = String(value || "").slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return "";
-  const [year, month, day] = text.split("-");
-  return `${day}/${month}/${year}`;
-}
-
-function sourceTypeLabel(value = "") {
-  return String(value || "").toLowerCase() === "training" ? "Training" : "Match";
-}
-
-function clipSourceTitle(clip = {}, state = {}) {
-  return String(
-    clip.matchTitle
-    || clip.match_title
-    || clip.match?.title
-    || clip.videoTitle
-    || clip.video_title
-    || state.match?.title
-    || state.videoRef?.displayName
-    || "Source not linked"
-  ).trim();
-}
-
-function clipSourceLine(clip = {}, state = {}) {
-  const type = sourceTypeLabel(clip.eventType || clip.event_type || state.match?.eventType || state.match?.event_type);
-  const title = clipSourceTitle(clip, state);
-  const date = formatSourceDate(clip.matchDate || clip.match_date || state.match?.matchDate || state.match?.match_date);
-  return [type, title, date].filter(Boolean).join(" · ");
 }
 
 function renderClip(clip, state, selected) {

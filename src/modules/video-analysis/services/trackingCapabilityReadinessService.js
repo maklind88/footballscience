@@ -157,5 +157,3 @@ export function trackingCapabilityReadiness(tracking = {}) {
     ],
   };
 }
-
-export const TRACKING_CAPABILITY_READINESS_GROUPS = groups;

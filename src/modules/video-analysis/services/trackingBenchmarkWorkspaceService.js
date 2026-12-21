@@ -1,3 +1,4 @@
+import { deepFreeze, createTrackingKeyValidator } from "./trackingValues.js";
 import {
   MAX_TRACKING_BENCHMARK_SUITE_BYTES,
   TRACKING_BENCHMARK_SCHEMA_VERSION,
@@ -42,11 +43,7 @@ function invalid(message, code, options) {
   throw new TrackingBenchmarkWorkspaceError(message, code, options);
 }
 
-function exactKeys(value, allowed, label) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) invalid(`${label} must be an object.`);
-  const unexpected = Object.keys(value).filter((key) => !allowed.includes(key));
-  if (unexpected.length) invalid(`${label} contains unsupported field ${unexpected[0]}.`);
-}
+const exactKeys = createTrackingKeyValidator(invalid);
 
 function boundedText(value, label, maximum = 160, optional = false) {
   const text = String(value || "").trim();
@@ -213,12 +210,6 @@ function safeProviderRunWorkspace(value = {}) {
     downloadedAt: optionalIso(workspace.downloadedAt, "provider-run download time"),
     error: "",
   };
-}
-
-function deepFreeze(value) {
-  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
-  Object.values(value).forEach(deepFreeze);
-  return Object.freeze(value);
 }
 
 export function createTrackingBenchmarkWorkspaceScope(value = {}) {

@@ -1,14 +1,10 @@
+import { trackingBenchmarkAbortError } from "./trackingBenchmarkStateService.js";
 import {
   localVideoBridgeBaseUrl,
   openLocalBridgeSession,
   readBridgeResponse,
   waitForBridgePoll,
 } from "./localPlaybackTranscodeService.js";
-
-function abortError() {
-  if (typeof DOMException === "function") return new DOMException("Benchmark was cancelled.", "AbortError");
-  return Object.assign(new Error("Benchmark was cancelled."), { name: "AbortError" });
-}
 
 async function cancelBenchmarkJob(job = {}, fetcher = fetch) {
   if (!job.statusUrl || !job.sessionToken) return false;
@@ -24,7 +20,7 @@ async function pollJob(statusUrl, sessionToken, options = {}) {
   const fetcher = options.fetcher || win.fetch?.bind(win) || fetch;
   const deadline = Date.now() + Math.max(60_000, Number(options.timeoutMs) || 10 * 60 * 1000);
   while (Date.now() < deadline) {
-    if (options.signal?.aborted) throw abortError();
+    if (options.signal?.aborted) throw trackingBenchmarkAbortError();
     const response = await fetcher(statusUrl, {
       headers: { "x-football-science-session": sessionToken },
       signal: options.signal,
@@ -85,7 +81,7 @@ export async function evaluateLocalTrackingBenchmark(benchmark = {}, options = {
   };
   if (options.signal?.aborted) {
     await cancelBenchmarkJob(job, fetcher).catch(() => false);
-    throw abortError();
+    throw trackingBenchmarkAbortError();
   }
   options.onQueued?.(job);
   try {

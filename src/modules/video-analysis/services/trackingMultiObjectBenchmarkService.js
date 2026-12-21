@@ -1,4 +1,5 @@
 import {
+  thresholdFailures,
   MAX_TRACKING_BENCHMARK_SUITE_BYTES,
   TRACKING_BENCHMARK_EVALUATOR_VERSION,
   TRACKING_BENCHMARK_SCHEMA_VERSION,
@@ -151,19 +152,6 @@ function assertRequiredEntities(tracks = [], profile = {}) {
   }
 }
 
-function thresholdFailures(metrics, thresholds) {
-  return thresholdRules.flatMap(([thresholdName, metricName, direction]) => {
-    const threshold = thresholds[thresholdName];
-    if (threshold === null) return [];
-    const actual = metrics[metricName];
-    if (actual === null || actual === undefined) {
-      return [{ metric: metricName, threshold: thresholdName, expected: threshold, actual: null, reason: "missing-metric" }];
-    }
-    const passes = direction === "minimum" ? actual >= threshold : actual <= threshold;
-    return passes ? [] : [{ metric: metricName, threshold: thresholdName, expected: threshold, actual, reason: direction }];
-  });
-}
-
 function performanceMetrics(value = {}, range = {}) {
   const processingMs = value.processingMs === undefined
     ? null
@@ -230,7 +218,7 @@ export function evaluateMultiObjectTrackingBenchmarkCase(value = {}) {
     range,
     value.performance,
   );
-  const failures = thresholdFailures(metrics, profile.thresholds);
+  const failures = thresholdFailures(metrics, profile.thresholds, thresholdRules);
   return {
     schemaVersion: TRACKING_BENCHMARK_SCHEMA_VERSION,
     evaluatorVersion: TRACKING_BENCHMARK_EVALUATOR_VERSION,

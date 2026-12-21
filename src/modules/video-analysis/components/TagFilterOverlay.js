@@ -1,8 +1,5 @@
+import { stringValue as normalizeText } from "../domain/videoValues.js";
 import { escapeHtml } from "./renderHelpers.js";
-
-function normalizeText(value = "") {
-  return String(value || "").trim();
-}
 
 function shortOwnerId(ownerId = "") {
   const value = normalizeText(ownerId);

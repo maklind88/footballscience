@@ -1,3 +1,4 @@
+import { deepFreeze, sameRange, createTrackingFingerprintValidator } from "./trackingValues.js";
 import {
   normalizeTrackingPreannotationReviewEffort,
   summarizeTrackingPreannotationReviewEffort,
@@ -9,7 +10,6 @@ export const TRACKING_REVIEW_WORKLOAD_EVIDENCE_VERSION = 1;
 
 const maximumSuggestions = 25_000;
 const maximumRangeMs = 2 * 60 * 1000;
-const fingerprintPattern = /^[a-f0-9]{64}$/;
 const evidenceFields = Object.freeze([
   "version", "protocol", "kind", "sourceFingerprint", "workspaceSha256", "packId", "caseId",
   "angleId", "range", "outcome", "effort", "metrics",
@@ -38,6 +38,8 @@ function invalid(message) {
   throw new TrackingReviewWorkloadEvidenceError(message);
 }
 
+const fingerprint = createTrackingFingerprintValidator(invalid);
+
 function exactKeys(value, allowed, label) {
   if (!value || typeof value !== "object" || Array.isArray(value)) invalid(`${label} must be an object.`);
   const keys = Object.keys(value);
@@ -50,12 +52,6 @@ function exactKeys(value, allowed, label) {
 function identifier(value, label) {
   const text = String(value || "").trim();
   if (!text || text.length > 160 || !/^[a-z0-9][a-z0-9._:-]*$/i.test(text)) invalid(`Invalid ${label}.`);
-  return text;
-}
-
-function fingerprint(value, label) {
-  const text = String(value || "").trim().toLowerCase();
-  if (!fingerprintPattern.test(text)) invalid(`Invalid ${label}.`);
   return text;
 }
 
@@ -76,18 +72,8 @@ function range(value = {}, requireExactKeys = false) {
   return { startMs, endMs };
 }
 
-function sameRange(first = {}, second = {}) {
-  return Number(first.startMs) === Number(second.startMs) && Number(first.endMs) === Number(second.endMs);
-}
-
 function sameMetrics(value = {}, expected = {}) {
   return metricFields.every((field) => Number(value[field]) === Number(expected[field]));
-}
-
-function deepFreeze(value) {
-  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
-  Object.values(value).forEach(deepFreeze);
-  return Object.freeze(value);
 }
 
 function canonicalEvidence(value = {}, options = {}, requireEvidenceEnvelope = false) {

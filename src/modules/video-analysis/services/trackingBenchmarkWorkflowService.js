@@ -1,3 +1,4 @@
+import { canonicalJsonWithNulls as canonicalJson } from "./trackingValues.js";
 import {
   MAX_TRACKING_BENCHMARK_SUITE_BYTES,
   assertBenchmarkMetadataOnly,
@@ -34,14 +35,6 @@ export class TrackingBenchmarkWorkflowError extends Error {
 
 function invalid(message, code, options) {
   throw new TrackingBenchmarkWorkflowError(message, code, options);
-}
-
-function canonicalJson(value) {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  if (value && typeof value === "object") {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
-  }
-  return JSON.stringify(value ?? null);
 }
 
 async function sha256Text(value = "", cryptoApi = globalThis.crypto) {

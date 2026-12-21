@@ -1,22 +1,11 @@
 import { buildVideoAnalysisApiUrl } from "../video-analysis.routes.js";
-
-async function requestJson(url, options = {}, getAuthToken = () => "") {
-  const headers = { "Content-Type": "application/json" };
-  const token = await getAuthToken?.();
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const response = await fetch(url, { ...options, headers: { ...headers, ...(options.headers || {}) } });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok || payload?.ok === false) {
-    throw new Error(payload?.reason || `Video Analysis request failed (${response.status}).`);
-  }
-  return payload;
-}
+import { createVideoRequest } from "./videoRequest.js";
 
 export function createVideoRepository(context = {}) {
-  const getAuthToken = context.getAuthToken || (() => "");
+  const requestJson = createVideoRequest("Video Analysis", context.getAuthToken);
   return {
     status() {
-      return requestJson(buildVideoAnalysisApiUrl("status"), { method: "GET" }, getAuthToken);
+      return requestJson(buildVideoAnalysisApiUrl("status"), { method: "GET" });
     },
     createLocalVideoSource(reference = {}) {
       return requestJson(
@@ -24,20 +13,19 @@ export function createVideoRepository(context = {}) {
         {
           method: "POST",
           body: JSON.stringify({ action: "create-local-video-source", ...reference }),
-        },
-        getAuthToken
+        }
       );
     },
     listMatches(options = {}) {
       const params = typeof options === "number" ? { limit: options } : options;
-      return requestJson(buildVideoAnalysisApiUrl("matches", params), { method: "GET" }, getAuthToken);
+      return requestJson(buildVideoAnalysisApiUrl("matches", params), { method: "GET" });
     },
     disconnectVideoLink({ matchId, videoId }) {
       const action = "disconnect-video-link";
       return requestJson(buildVideoAnalysisApiUrl(action), {
         method: "POST",
         body: JSON.stringify({ action, matchId, videoId }),
-      }, getAuthToken);
+      });
     },
     updateMatchLink(payload = {}) {
       return requestJson(
@@ -45,8 +33,7 @@ export function createVideoRepository(context = {}) {
         {
           method: "POST",
           body: JSON.stringify({ action: "update-match-link", ...payload }),
-        },
-        getAuthToken
+        }
       );
     },
   };

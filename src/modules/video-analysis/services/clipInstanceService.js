@@ -1,3 +1,4 @@
+import { canonicalCodingTargetField as canonicalClipTargetField } from "../constants/codingTargetFields.js";
 import { normalizeClipInstance, normalizeMs } from "../domain/clipInstance.model.js";
 import { descriptorApiKeys } from "../constants/descriptors.js";
 import { isValidCodingSelection, splitTags } from "./taggingService.js";
@@ -10,31 +11,6 @@ const subPhaseClipKind = "subPhase";
 const miniGamePrincipleClipKind = "miniGamePrinciple";
 const unitOnlyClipKind = "unit";
 const outcomeOnlyClipKind = "outcome";
-const canonicalTargetFields = Object.freeze({
-  sub_phase: "subPhase",
-  team_principle: "teamPrincipleId",
-  team_principle_id: "teamPrincipleId",
-  mini_game_principle: "miniGamePrincipleId",
-  mini_game_principle_id: "miniGamePrincipleId",
-  player: "playerId",
-  player_id: "playerId",
-  pitch_zone: "pitchZone",
-});
-
-function canonicalClipTargetField(value = "") {
-  const field = String(value || "").trim();
-  return canonicalTargetFields[field] || field;
-}
-
-export function createClipDraftFromPlayerTime(draft = {}, videoElement) {
-  const currentMs = normalizeMs((videoElement?.currentTime || 0) * 1000);
-  return {
-    ...draft,
-    startMs: currentMs,
-    endMs: currentMs + 5000,
-  };
-}
-
 export function buildClipPayload(state = {}) {
   const draft = state.draft || {};
   const session = state.codingSession || {};

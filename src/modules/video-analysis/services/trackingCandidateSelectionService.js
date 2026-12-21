@@ -110,6 +110,4 @@ export function trackingCandidatePipelineReadiness(tracking = {}) {
   });
 }
 
-export const TRACKING_CANDIDATE_STAGE_REQUIREMENTS = requirements;
-export const TRACKING_CANDIDATE_ROLE_AWARE_STAGE_REQUIREMENTS = roleAwareRequirements;
 export const _private = Object.freeze({ compareCandidateVersions });

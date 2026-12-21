@@ -101,7 +101,6 @@
 .video-analysis-drawing-actions button,
 .video-analysis-drawing-form button,
 .video-analysis-drawing-layer-list button,
-.video-analysis-presenter-controls button,
 .video-analysis-presenter-queue-item {
   min-height: 34px;
   border: 1px solid #c3cec7;
@@ -118,8 +117,7 @@
 .video-analysis-presentation-actions button:disabled,
 .video-analysis-presentation-source-filters button:disabled,
 .video-analysis-drawing-actions button:disabled,
-.video-analysis-drawing-form button:disabled,
-.video-analysis-presenter-controls button:disabled {
+.video-analysis-drawing-form button:disabled {
   cursor: not-allowed;
   opacity: 0.48;
 }
@@ -130,21 +128,6 @@
   border-color: #123522;
   color: #ffffff;
   background: #123522;
-}
-
-.video-analysis-presentation-notes {
-  display: block;
-  width: calc(100% - 24px);
-  min-height: 54px;
-  margin: 0 12px 10px;
-  border: 1px solid #d7e0da;
-  border-radius: 8px;
-  padding: 10px 12px;
-  color: #334039;
-  background: #fbfcfb;
-  font: inherit;
-  font-size: 13px;
-  resize: vertical;
 }
 
 .video-analysis-presentation-builder,
@@ -228,14 +211,6 @@
   color: #657269;
   font-size: 11px;
   font-weight: 750;
-}
-
-.video-analysis-presentation-source-clip__time {
-  border: 0;
-  padding: 0;
-  color: #123522;
-  background: transparent;
-  font-weight: 900;
 }
 
 .video-analysis-presentation-outline-list {

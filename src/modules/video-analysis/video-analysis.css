@@ -132,24 +132,13 @@
     margin-left: 58px;
   }
 
-  .video-analysis-workstation,
-  .video-analysis-overview-hero,
-  .video-analysis-overview-grid,
-  .video-analysis-work-queue,
-  .video-analysis-library__toolbar,
   .video-analysis-filters,
   .video-analysis-presentation-topbar,
   .video-analysis-presentation-builder,
-  .video-analysis-presentation-board,
-  .video-analysis-presentation-sections,
-  .video-analysis-presentation-stage,
   .video-analysis-drawing-builder,
   .video-analysis-presenter-mode,
   .video-analysis-presenter-notes,
-  .video-analysis-fs-player-workstation,
-  .video-analysis-draw-room,
-  .video-analysis-deliver-room,
-  .video-analysis-deliver-sections {
+  .video-analysis-fs-player-workstation {
     grid-template-columns: 1fr;
   }
 
@@ -183,19 +172,6 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .video-analysis-overview-hero {
-    align-items: stretch;
-  }
-
-  .video-analysis-overview-actions {
-    justify-content: flex-start;
-  }
-
-  .video-analysis-library__header {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
   .video-analysis-video-frame,
   .video-analysis-empty-video {
     min-height: 220px;
@@ -213,11 +189,6 @@
 
   .video-analysis-player-view-actions {
     justify-self: start;
-  }
-
-  .video-analysis-clip,
-  .video-analysis-presentation-item {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -346,14 +317,6 @@
 
   .analysis-room-tab {
     min-height: 34px;
-  }
-
-  .video-analysis-overview-metrics {
-    grid-template-columns: 1fr;
-  }
-
-  .video-analysis-calendar-strip {
-    grid-auto-columns: minmax(170px, 78%);
   }
 }
 

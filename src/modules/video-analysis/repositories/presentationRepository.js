@@ -1,69 +1,52 @@
 import { buildVideoAnalysisApiUrl } from "../video-analysis.routes.js";
-
-async function requestJson(url, options = {}, getAuthToken = () => "") {
-  const headers = { "Content-Type": "application/json" };
-  const token = await getAuthToken?.();
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const response = await fetch(url, { ...options, headers: { ...headers, ...(options.headers || {}) } });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok || payload?.ok === false) {
-    throw new Error(payload?.reason || `Presentation request failed (${response.status}).`);
-  }
-  return payload;
-}
+import { createVideoRequest } from "./videoRequest.js";
 
 export function createPresentationRepository(context = {}) {
-  const getAuthToken = context.getAuthToken || (() => "");
+  const requestJson = createVideoRequest("Presentation", context.getAuthToken);
   return {
     list(limit = 40, offset = 0) {
-      return requestJson(buildVideoAnalysisApiUrl("list-presentations", { limit, offset }), { method: "GET" }, getAuthToken);
+      return requestJson(buildVideoAnalysisApiUrl("list-presentations", { limit, offset }), { method: "GET" });
     },
     get(id = "") {
-      return requestJson(buildVideoAnalysisApiUrl("get-presentation", { id }), { method: "GET" }, getAuthToken);
+      return requestJson(buildVideoAnalysisApiUrl("get-presentation", { id }), { method: "GET" });
     },
     listClips(filters = {}) {
-      return requestJson(buildVideoAnalysisApiUrl("list-presentation-clips", filters), { method: "GET" }, getAuthToken);
+      return requestJson(buildVideoAnalysisApiUrl("list-presentation-clips", filters), { method: "GET" });
     },
     save(presentation = {}) {
       return requestJson(
         buildVideoAnalysisApiUrl("save-presentation"),
-        { method: "POST", body: JSON.stringify({ action: "save-presentation", presentation }) },
-        getAuthToken
+        { method: "POST", body: JSON.stringify({ action: "save-presentation", presentation }) }
       );
     },
     archive(id = "") {
       return requestJson(
         buildVideoAnalysisApiUrl("archive-presentation"),
-        { method: "PATCH", body: JSON.stringify({ action: "archive-presentation", id }) },
-        getAuthToken
+        { method: "PATCH", body: JSON.stringify({ action: "archive-presentation", id }) }
       );
     },
     saveSmartCollection(smartCollection = {}) {
       return requestJson(
         buildVideoAnalysisApiUrl("save-smart-collection"),
-        { method: "POST", body: JSON.stringify({ action: "save-smart-collection", smartCollection }) },
-        getAuthToken
+        { method: "POST", body: JSON.stringify({ action: "save-smart-collection", smartCollection }) }
       );
     },
     saveDrawingLayer(drawingLayer = {}) {
       return requestJson(
         buildVideoAnalysisApiUrl("save-drawing-layer"),
-        { method: "POST", body: JSON.stringify({ action: "save-drawing-layer", drawingLayer }) },
-        getAuthToken
+        { method: "POST", body: JSON.stringify({ action: "save-drawing-layer", drawingLayer }) }
       );
     },
     saveShareTargets(presentationId = "", targets = []) {
       return requestJson(
         buildVideoAnalysisApiUrl("save-share-targets"),
-        { method: "POST", body: JSON.stringify({ action: "save-share-targets", presentationId, targets }) },
-        getAuthToken
+        { method: "POST", body: JSON.stringify({ action: "save-share-targets", presentationId, targets }) }
       );
     },
     saveSmartCollectionShareTargets(collectionId = "", targets = []) {
       return requestJson(
         buildVideoAnalysisApiUrl("save-smart-collection-share-targets"),
-        { method: "POST", body: JSON.stringify({ action: "save-smart-collection-share-targets", collectionId, targets }) },
-        getAuthToken
+        { method: "POST", body: JSON.stringify({ action: "save-smart-collection-share-targets", collectionId, targets }) }
       );
     },
   };

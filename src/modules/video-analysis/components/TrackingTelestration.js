@@ -1,5 +1,5 @@
 import { normalizeDynamicGraphic } from "../domain/dynamicGraphic.model.js";
-import { normalizeObjectTrack } from "../domain/tracking.model.js";
+import { normalizeObjectTrack, trackingItemRange as itemRange } from "../domain/tracking.model.js";
 import { resolveDynamicGraphics } from "../services/dynamicGraphicRenderService.js";
 import { trackingGraphicBindingSelection } from "../services/trackingGraphicBindingService.js";
 import {
@@ -9,7 +9,7 @@ import {
 import { trackingPointAt } from "../services/trackingGeometryService.js";
 import { formatTrackingDuration } from "../services/trackingProgressService.js";
 import { trackingReviewSummary } from "../services/trackingReviewService.js";
-import { escapeHtml } from "./renderHelpers.js";
+import { escapeHtml, percent } from "./renderHelpers.js";
 import { renderTrackingGroundTruthPanel } from "./TrackingGroundTruthPanel.js";
 import { renderTrackingGroundTruthReviewStudio } from "./TrackingGroundTruthReviewStudio.js";
 import { renderTrackingBenchmarkSuitePanel } from "./TrackingBenchmarkSuitePanel.js";
@@ -30,10 +30,6 @@ const trackingTools = Object.freeze([
   { id: "distance", label: "Distance" },
 ]);
 
-function percent(value) {
-  return Math.max(0, Math.min(100, Number(value || 0) * 100));
-}
-
 function playheadMs(state = {}) {
   return Math.max(0, Math.round(Number(state.timeline?.playheadMs ?? state.draft?.startMs) || 0));
 }
@@ -43,13 +39,6 @@ function currentItemTracking(item = {}) {
     tracks: (item.objectTracks || []).map(normalizeObjectTrack),
     graphics: (item.dynamicGraphics || []).map(normalizeDynamicGraphic),
   };
-}
-
-function itemRange(item = {}) {
-  const clip = item.clip || {};
-  const startMs = Math.max(0, Math.round(Number(item.startMs ?? clip.startMs ?? clip.start_ms) || 0));
-  const endMs = Math.max(startMs + 1, Math.round(Number(item.endMs ?? clip.endMs ?? clip.end_ms) || startMs + 5000));
-  return { startMs, endMs };
 }
 
 function trackedObjectLabel(track = {}) {

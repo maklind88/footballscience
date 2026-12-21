@@ -1,4 +1,5 @@
 import {
+  currentPresentationItem as selectedItem,
   addDrawingLayerToItem,
   normalizeDrawingLayer,
   removeDrawingLayerFromItem,
@@ -25,14 +26,6 @@ function currentPlayheadMs(getVideoElement = () => null, state = {}, getCurrentM
   const videoMs = getVideoCurrentMs(video);
   const videoReady = Number(video.readyState || 0) > 0 || videoMs > 0;
   return videoReady ? videoMs : timelineMs;
-}
-
-function selectedItem(state = {}) {
-  return selectedPresentationItem(
-    state.presentation?.current,
-    state.presentation?.selectedItemId,
-    state.presentation?.selectedClipId
-  );
 }
 
 function drawingLayerById(item = {}, layerId = "") {

@@ -1,3 +1,4 @@
+import { nonnegativeInteger as safeNumber } from "../domain/videoValues.js";
 import {
   presentationQueue,
   selectedPresentationItem,
@@ -5,17 +6,7 @@ import {
 import { thumbnailCacheKey } from "../services/localThumbnailCacheService.js";
 import { layerStyle } from "../services/presentationLayerGeometryService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
-import { escapeHtml } from "./renderHelpers.js";
-
-function safeNumber(value, fallback = 0) {
-  const number = Math.round(Number(value));
-  return Number.isFinite(number) && number >= 0 ? number : fallback;
-}
-
-function itemTitle(item = {}) {
-  const clip = item.clip || {};
-  return item.customTitle || `${clip.phase || "Clip"} / ${clip.outcome || "Neutral"}`;
-}
+import { escapeHtml, itemTitle } from "./renderHelpers.js";
 
 function clipStartMs(item = {}) {
   const clip = item.clip || {};

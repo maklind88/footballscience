@@ -1,4 +1,3 @@
-#analysisRoomWorkspace .video-analysis-code-pip-grip,
 #analysisRoomWorkspace .video-analysis-code-pip-resize {
   position: absolute;
   z-index: 6;
@@ -38,32 +37,6 @@
 #analysisRoomWorkspace .video-analysis-code-pip-resize--code-window {
   right: 5px;
   bottom: 5px;
-}
-
-#analysisRoomWorkspace .video-analysis-code-pip-grip {
-  top: 10px;
-  right: 28px;
-  left: auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  width: 52px;
-  height: 18px;
-  border-radius: 999px;
-  cursor: grab;
-  transform: none;
-}
-
-#analysisRoomWorkspace .video-analysis-code-pip-grip:active {
-  cursor: grabbing;
-}
-
-#analysisRoomWorkspace .video-analysis-code-pip-grip span {
-  width: 5px;
-  height: 5px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
 }
 
 #analysisRoomWorkspace .video-analysis-code-pip-resize {
@@ -159,7 +132,6 @@
   content: none;
 }
 
-#analysisRoomWorkspace .video-analysis-code-pip-grip:focus-visible,
 #analysisRoomWorkspace .video-analysis-code-pip-resize:focus-visible {
   outline: 2px solid rgba(91, 141, 255, 0.92);
   outline-offset: 2px;

@@ -138,7 +138,7 @@ export function createTimelineWorkspaceController(dependencies = {}) {
       workspace.dirtyTimelineIds.includes(timeline.id)
     ));
     if (resolutionMode === "reload" && dirtyTimelines.length) {
-      let confirmed = false;
+      let confirmed;
       try {
         confirmed = await confirmDiscard("Discard local timeline changes and use the team version?") === true;
       } catch {
@@ -165,7 +165,7 @@ export function createTimelineWorkspaceController(dependencies = {}) {
         },
       };
     });
-    let loaded = null;
+    let loaded;
     try {
       loaded = await reloadWorkspace({ force: true, reason: "collaboration-conflict" });
     } catch (error) {

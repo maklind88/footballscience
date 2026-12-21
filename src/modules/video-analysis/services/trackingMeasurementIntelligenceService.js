@@ -476,5 +476,3 @@ export function trackingMeasurementIntelligence(evaluation = {}, state = {}) {
     },
   };
 }
-
-export const TRACKING_MEASUREMENT_METRICS = metricDefinitions;

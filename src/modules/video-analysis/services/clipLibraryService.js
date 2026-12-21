@@ -202,3 +202,42 @@ export function clipMatchesLibraryGroup(clip = {}, groupBy = "subPhase", value =
   if (!target) return false;
   return clipLibraryGroupValues(clip, groupBy).includes(target);
 }
+
+export function primaryPlayerLabel(clip = {}) {
+  return playerEntries(clip)[0]?.label || "Unit";
+}
+
+export function clipOutcome(clip = {}) {
+  return String(clip.outcome || "Neutral").trim() || "Neutral";
+}
+
+export function formatSourceDate(value = "") {
+  const text = String(value || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return "";
+  const [year, month, day] = text.split("-");
+  return `${day}/${month}/${year}`;
+}
+
+function sourceTypeLabel(value = "") {
+  return String(value || "").toLowerCase() === "training" ? "Training" : "Match";
+}
+
+export function clipSourceTitle(clip = {}, state = {}) {
+  return String(
+    clip.matchTitle
+    || clip.match_title
+    || clip.match?.title
+    || clip.videoTitle
+    || clip.video_title
+    || state.match?.title
+    || state.videoRef?.displayName
+    || "Source not linked"
+  ).trim();
+}
+
+export function clipSourceLine(clip = {}, state = {}) {
+  const type = sourceTypeLabel(clip.eventType || clip.event_type || state.match?.eventType || state.match?.event_type);
+  const title = clipSourceTitle(clip, state);
+  const date = formatSourceDate(clip.matchDate || clip.match_date || state.match?.matchDate || state.match?.match_date);
+  return [type, title, date].filter(Boolean).join(" · ");
+}

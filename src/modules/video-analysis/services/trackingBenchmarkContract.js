@@ -310,3 +310,16 @@ export function trackingClassificationAccuracy(truth = "", prediction = "") {
   if (!expected) return null;
   return expected === normalizedTrackingIdentity(prediction) ? 1 : 0;
 }
+
+export function thresholdFailures(metrics, thresholds, thresholdRules) {
+  return thresholdRules.flatMap(([thresholdName, metricName, direction]) => {
+    const threshold = thresholds[thresholdName];
+    if (threshold === null) return [];
+    const actual = metrics[metricName];
+    if (actual === null || actual === undefined) {
+      return [{ metric: metricName, threshold: thresholdName, expected: threshold, actual: null, reason: "missing-metric" }];
+    }
+    const passes = direction === "minimum" ? actual >= threshold : actual <= threshold;
+    return passes ? [] : [{ metric: metricName, threshold: thresholdName, expected: threshold, actual, reason: direction }];
+  });
+}

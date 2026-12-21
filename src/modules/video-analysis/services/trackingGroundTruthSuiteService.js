@@ -1,3 +1,4 @@
+import { deepFreeze } from "./trackingValues.js";
 import {
   MAX_TRACKING_BENCHMARK_SUITE_BYTES,
   TRACKING_BENCHMARK_SCHEMA_VERSION,
@@ -32,12 +33,6 @@ export const TRACKING_GROUND_TRUTH_SUITE_RECOMMENDED_MAX_DURATION_MS = 20 * 60 *
 export const TRACKING_GROUND_TRUTH_SUITE_MIN_CASES = 5;
 
 const requiredScenarioIds = TRACKING_BENCHMARK_SCENARIOS.filter((entry) => entry.required).map((entry) => entry.id);
-
-function deepFreeze(value) {
-  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
-  Object.values(value).forEach(deepFreeze);
-  return Object.freeze(value);
-}
 
 function issue(code, message, caseId = "") {
   return { code, message, ...(caseId ? { caseId } : {}) };

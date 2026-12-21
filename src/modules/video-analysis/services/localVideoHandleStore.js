@@ -1,10 +1,8 @@
+import { stringValue as text } from "../domain/videoValues.js";
+
 const databaseName = "football-science-video-handles";
 const storeName = "videoHandles";
 const databaseVersion = 2;
-
-function text(value = "") {
-  return String(value || "").trim();
-}
 
 function identityId(criteria = {}) {
   return [

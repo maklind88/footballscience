@@ -173,6 +173,24 @@ export function presentationQueue(presentation = {}) {
   ));
 }
 
+export function currentPresentationItem(state = {}) {
+  return selectedPresentationItem(
+    state.presentation?.current,
+    state.presentation?.selectedItemId,
+    state.presentation?.selectedClipId,
+  );
+}
+
+export function replacePresentationItem(state = {}, itemId = "", patch = {}) {
+  return {
+    ...state,
+    presentation: {
+      ...(state.presentation || {}),
+      current: updatePresentationItem(state.presentation?.current, itemId, patch),
+    },
+  };
+}
+
 export function selectedPresentationItem(presentation = {}, selectedItemId = "", selectedClipId = "") {
   const queue = presentationQueue(presentation);
   return queue.find((item) => item.id === selectedItemId)

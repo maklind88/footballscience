@@ -26,10 +26,6 @@ export function getClipEndMs(clip = {}) {
   return Math.max(startMs + 100, endMs);
 }
 
-export function getClipDurationMs(clip = {}) {
-  return Math.max(100, getClipEndMs(clip) - getClipStartMs(clip));
-}
-
 export function firstPlayerLabel(clip = {}) {
   const player = Array.isArray(clip.players) ? clip.players[0] : null;
   return player?.player_label || player?.playerLabel || player?.player_id || player?.playerId || "Unit";
@@ -162,8 +158,4 @@ export function getClipSecondaryLabel(clip = {}) {
   const subPhase = clipValue(clip, "subPhase", "sub_phase") || "";
   const player = firstPlayerLabel(clip);
   return [phase, subPhase, player].filter(Boolean).join(" / ");
-}
-
-export function getSelectedClip(clips = [], selectedClipId = "") {
-  return clips.find((clip) => clip.id === selectedClipId) || null;
 }

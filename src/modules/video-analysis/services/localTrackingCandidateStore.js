@@ -1,3 +1,4 @@
+import { createTrackingFingerprintValidator } from "./trackingValues.js";
 import { createTrackingBenchmarkWorkspaceScope } from "./trackingBenchmarkWorkspaceService.js";
 import {
   trackingCandidatePipelineSummary,
@@ -24,15 +25,11 @@ function invalid(message, code = "TRACKING_CANDIDATE_WORKSPACE_INVALID") {
   throw error;
 }
 
+const sha256 = createTrackingFingerprintValidator(invalid);
+
 function identifier(value, label) {
   const text = String(value || "").trim();
   if (!text || text.length > 200 || /[\r\n]/.test(text)) invalid(`Invalid ${label}.`);
-  return text;
-}
-
-function sha256(value, label) {
-  const text = String(value || "").trim().toLowerCase();
-  if (!/^[a-f0-9]{64}$/.test(text)) invalid(`Invalid ${label}.`);
   return text;
 }
 

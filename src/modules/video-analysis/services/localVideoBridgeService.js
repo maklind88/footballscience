@@ -92,7 +92,7 @@ async function detectPlaybackCompatibility(file, win = window) {
   const extension = fileExtension(file.name);
   const mimeType = String(file.type || "");
   const container = containerFromExtension(extension, mimeType);
-  let codec = "";
+  let codec;
   try {
     codec = detectCodecFromText(await readCodecProbeText(file));
   } catch {

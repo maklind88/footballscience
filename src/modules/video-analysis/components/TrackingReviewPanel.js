@@ -10,11 +10,7 @@ import {
   trackingSplitReadiness,
 } from "../services/trackingStructuralCorrectionService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
-import { escapeHtml } from "./renderHelpers.js";
-
-function currentPlayheadMs(state = {}) {
-  return Math.max(0, Math.round(Number(state.timeline?.playheadMs) || 0));
-}
+import { currentPlayheadMs, escapeHtml } from "./renderHelpers.js";
 
 function nearestReviewEvent(events = [], atMs = 0) {
   return events.reduce((nearest, entry) => (

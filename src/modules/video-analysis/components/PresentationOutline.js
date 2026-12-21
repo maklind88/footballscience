@@ -1,11 +1,6 @@
 import { thumbnailCacheKey } from "../services/localThumbnailCacheService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
-import { escapeHtml } from "./renderHelpers.js";
-
-function itemTitle(item = {}) {
-  const clip = item.clip || {};
-  return item.customTitle || `${clip.phase || "Clip"} / ${clip.outcome || "Neutral"}`;
-}
+import { escapeHtml, itemTitle } from "./renderHelpers.js";
 
 function itemInitial(item = {}) {
   const clip = item.clip || {};

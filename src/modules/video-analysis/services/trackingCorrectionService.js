@@ -1,4 +1,5 @@
 import {
+  segmentWithPoint,
   normalizeObjectTrack,
   normalizeTrackingPoint,
   trackingPoints,
@@ -93,17 +94,6 @@ export function adjacentTrackingReviewEvent(events = [], atMs = 0, direction = "
     return [...sorted].reverse().find((entry) => entry.atMs < target - 1) || sorted.at(-1);
   }
   return sorted.find((entry) => entry.atMs > target + 1) || sorted[0];
-}
-
-function segmentWithPoint(segment = {}, point = {}) {
-  const points = [...(segment.points || []).filter((entry) => entry.atMs !== point.atMs), point]
-    .sort((first, second) => first.atMs - second.atMs);
-  return {
-    ...segment,
-    startMs: Math.min(segment.startMs, point.atMs),
-    endMs: Math.max(segment.endMs, point.atMs),
-    points,
-  };
 }
 
 function groundDistance(first = {}, second = {}) {

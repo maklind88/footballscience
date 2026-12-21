@@ -1,3 +1,4 @@
+import { createTrackingKeyValidator, createTrackingFingerprintValidator } from "./trackingValues.js";
 import { createLocalTrackingWorkspaceScope } from "./localTrackingWorkspaceContract.js";
 import { normalizeTrackingPreannotationReviewEffort } from "./trackingPreannotationReviewEffortService.js";
 
@@ -26,16 +27,12 @@ function invalid(message, code) {
   throw new LocalTrackingPreannotationCampaignError(message, code);
 }
 
+const sha256 = createTrackingFingerprintValidator(invalid);
+
 function identifier(value, label, maximum = 240) {
   const text = String(value || "").trim();
   if (!text || text.length > maximum || /[\x00-\x1f\\/]/.test(text)
     || /^(?:file|blob|data|https?):/i.test(text)) invalid(`Invalid ${label}.`);
-  return text;
-}
-
-function sha256(value, label) {
-  const text = String(value || "").trim().toLowerCase();
-  if (!/^[a-f0-9]{64}$/.test(text)) invalid(`Invalid ${label}.`);
   return text;
 }
 
@@ -78,11 +75,7 @@ export function localTrackingPreannotationCampaignId(scopeValue = {}, workspaceS
     .map(encodeURIComponent).join("::");
 }
 
-function exactKeys(value, allowed, label) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) invalid(`${label} must be an object.`);
-  const unexpected = Object.keys(value).filter((key) => !allowed.includes(key));
-  if (unexpected.length) invalid(`${label} contains unsupported field ${unexpected[0]}.`);
-}
+const exactKeys = createTrackingKeyValidator(invalid);
 
 export function createLocalTrackingPreannotationCampaignCase(value = {}, options = {}) {
   const scope = scopeIdentity(value.scope);

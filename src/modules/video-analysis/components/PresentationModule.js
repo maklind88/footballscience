@@ -14,14 +14,10 @@ import { renderPresentationSources } from "./PresentationSources.js";
 import { renderPresenterMode } from "./PresenterMode.js";
 import { renderSelectedClipInspector } from "./SelectedClipInspector.js";
 import { renderAnalysisReportSummary } from "./AnalysisReportSummary.js";
-import { escapeHtml, optionList } from "./renderHelpers.js";
+import { escapeHtml, optionList, renderPlayerTargetOptions, itemTitle } from "./renderHelpers.js";
 
 function renderPresentationOption(presentation = {}, activeId = "") {
   return `<option value="${escapeHtml(presentation.id || "")}" ${presentation.id === activeId ? "selected" : ""}>${escapeHtml(presentation.title || "Untitled presentation")}</option>`;
-}
-
-function renderPlayerTargetOptions(players = [], selected = "") {
-  return optionList(players, selected, (player) => player.id, (player) => `${player.name}${player.position ? ` / ${player.position}` : ""}`);
 }
 
 function renderPresentationShareTarget(target = {}) {
@@ -71,11 +67,6 @@ function renderPresentationShareSettings(state = {}, current = {}) {
       </div>
     </details>
   `;
-}
-
-function itemTitle(item = {}) {
-  const clip = item.clip || {};
-  return item.customTitle || `${clip.phase || "Clip"} / ${clip.outcome || "Neutral"}`;
 }
 
 function stageStatus(state = {}, item = null) {

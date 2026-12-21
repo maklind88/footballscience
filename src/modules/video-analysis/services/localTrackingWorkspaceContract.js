@@ -1,3 +1,4 @@
+import { deepFreeze, createTrackingKeyValidator } from "./trackingValues.js";
 import {
   normalizeObjectTrack,
   trackingPoints,
@@ -31,11 +32,7 @@ function invalid(message, code, options) {
   throw new LocalTrackingWorkspaceError(message, code, options);
 }
 
-function exactKeys(value, allowed, label) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) invalid(`${label} must be an object.`);
-  const unexpected = Object.keys(value).filter((key) => !allowed.includes(key));
-  if (unexpected.length) invalid(`${label} contains unsupported field ${unexpected[0]}.`);
-}
+const exactKeys = createTrackingKeyValidator(invalid);
 
 function boundedText(value, label, maximum = 200, optional = false) {
   const text = String(value || "").trim();
@@ -57,12 +54,6 @@ function isoTimestamp(value, label) {
   const text = String(value || "").trim();
   if (!text || !Number.isFinite(Date.parse(text))) invalid(`Invalid ${label}.`);
   return text;
-}
-
-function deepFreeze(value) {
-  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
-  Object.values(value).forEach(deepFreeze);
-  return Object.freeze(value);
 }
 
 function transientFreeMetadata(value = {}) {

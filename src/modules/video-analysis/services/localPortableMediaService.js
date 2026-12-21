@@ -1,4 +1,5 @@
 import {
+  cancelLocalBridgeJob as cancelLocalPortablePublish,
   localVideoBridgeBaseUrl,
   openLocalBridgeSession,
   readBridgeResponse,
@@ -33,16 +34,6 @@ async function pollPublishJob(statusUrl, sessionToken, options = {}) {
     await waitForBridgePoll(500, win);
   }
   throw new Error("Portable review publishing timed out.");
-}
-
-export async function cancelLocalPortablePublish(job = {}, win = window) {
-  if (!job.statusUrl || !job.sessionToken) return false;
-  const fetcher = win.fetch?.bind(win) || fetch;
-  const response = await fetcher(job.statusUrl, {
-    method: "DELETE",
-    headers: { "x-football-science-session": job.sessionToken },
-  });
-  return response.ok;
 }
 
 async function startLocalPortablePublish(result, upload, options, win, fetcher) {
@@ -97,3 +88,5 @@ export async function publishLocalMediaExport(result = {}, upload = {}, options 
     throw error;
   }
 }
+
+export { cancelLocalPortablePublish };

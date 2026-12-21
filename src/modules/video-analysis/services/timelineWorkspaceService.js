@@ -1,13 +1,9 @@
+import { stringValue } from "../domain/videoValues.js";
 import {
-  activeAnalysisTimeline,
   normalizeAnalysisTimeline,
   normalizeTimelineRow,
   normalizeTimelineWorkspace,
 } from "../domain/timelineWorkspace.model.js";
-
-function stringValue(value = "") {
-  return String(value || "").trim();
-}
 
 function uniqueId(baseId = "item", existingIds = new Set()) {
   const base = stringValue(baseId) || "item";
@@ -31,18 +27,6 @@ export function addAnalysisTimeline(workspaceValue = {}, timelineValue = {}) {
     timelines: [...workspace.timelines, { ...timeline, id }],
     activeTimelineId: id,
   };
-}
-
-export function reorderTimelineRows(timelineValue = {}, orderedRowIds = []) {
-  const timeline = normalizeAnalysisTimeline(timelineValue);
-  const requested = orderedRowIds.map(stringValue).filter(Boolean);
-  const requestedSet = new Set(requested);
-  const byId = new Map(timeline.rows.map((row) => [row.id, row]));
-  const rows = [
-    ...requested.map((id) => byId.get(id)).filter(Boolean),
-    ...timeline.rows.filter((row) => !requestedSet.has(row.id)),
-  ].map((row, index) => ({ ...row, sortOrder: index }));
-  return { ...timeline, rows };
 }
 
 export function duplicateTimelineRows(timelineValue = {}, rowIds = []) {
@@ -155,56 +139,4 @@ export function moveTimelineRowByStep(timelineValue = {}, rowId = "", direction 
   const [row] = rows.splice(currentIndex, 1);
   rows.splice(targetIndex, 0, row);
   return { ...timeline, rows: rows.map((entry, index) => ({ ...entry, sortOrder: index })) };
-}
-
-function clipField(clip = {}, camelKey = "", snakeKey = "") {
-  return clip[camelKey] ?? clip[snakeKey] ?? "";
-}
-
-function clipPlayers(clip = {}) {
-  return (clip.players || []).map((player) => stringValue(player.playerId || player.player_id || player.id));
-}
-
-function clipDescriptors(clip = {}, type = "") {
-  return (clip.descriptors || [])
-    .filter((descriptor) => stringValue(descriptor.type || descriptor.descriptor_type) === type)
-    .map((descriptor) => stringValue(descriptor.value || descriptor.descriptor_value));
-}
-
-function queryMatchesClip(query = {}, clip = {}) {
-  const entries = [
-    ["phase", stringValue(clipField(clip, "phase", "phase"))],
-    ["subPhase", stringValue(clipField(clip, "subPhase", "sub_phase"))],
-    ["outcome", stringValue(clipField(clip, "outcome", "outcome"))],
-    ["teamPrincipleId", stringValue(clipField(clip, "teamPrincipleId", "team_principle_id"))],
-    ["miniGamePrincipleId", stringValue(clipField(clip, "miniGamePrincipleId", "mini_game_principle_id"))],
-  ];
-  const filters = entries.filter(([field]) => stringValue(query[field]));
-  if (filters.some(([field, value]) => stringValue(query[field]) !== value)) return false;
-  if (stringValue(query.playerId) && !clipPlayers(clip).includes(stringValue(query.playerId))) return false;
-  if (stringValue(query.unit) && !clipDescriptors(clip, "unit").includes(stringValue(query.unit))) return false;
-  if (stringValue(query.tag) && !(clip.tags || []).map(stringValue).includes(stringValue(query.tag))) return false;
-  return filters.length > 0 || ["playerId", "unit", "tag"].some((field) => stringValue(query[field]));
-}
-
-export function timelineWorkspaceLanes(workspaceValue = {}, clips = []) {
-  const timeline = activeAnalysisTimeline(workspaceValue);
-  if (!timeline?.rows?.length) return [];
-  return timeline.rows.filter((row) => !row.hidden).map((row) => {
-    const explicitIds = new Set(row.clipIds || []);
-    const rowClips = clips.filter((clip) => explicitIds.has(stringValue(clip.id)) || queryMatchesClip(row.query, clip));
-    const starts = rowClips.map((clip) => Number(clip.startMs ?? clip.start_ms ?? 0));
-    const ends = rowClips.map((clip) => Number(clip.endMs ?? clip.end_ms ?? 0));
-    return {
-      id: row.id,
-      key: row.id,
-      label: row.label,
-      color: row.color,
-      locked: row.locked,
-      clipCount: rowClips.length,
-      firstStartMs: starts.length ? Math.min(...starts) : 0,
-      lastEndMs: ends.length ? Math.max(...ends) : 0,
-      clips: rowClips,
-    };
-  });
 }

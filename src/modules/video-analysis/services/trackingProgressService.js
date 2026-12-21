@@ -1,11 +1,4 @@
-function finiteNumber(value, fallback = 0) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : fallback;
-}
-
-function clamp(value, minimum = 0, maximum = 1) {
-  return Math.min(maximum, Math.max(minimum, finiteNumber(value, minimum)));
-}
+import { finiteNumber, clamp } from "../domain/videoValues.js";
 
 function timeValue(value, fallback = 0) {
   if (Number.isFinite(Number(value))) return Math.max(0, Number(value));

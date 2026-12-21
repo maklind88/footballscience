@@ -1,23 +1,12 @@
+import { finiteNumber, clamp, stringValue } from "./videoValues.js";
+
 const calibrationStatuses = new Set(["uncalibrated", "draft", "calibrated", "verified", "archived"]);
 const calibrationSources = new Set(["manual", "automatic", "hybrid"]);
 const matrixInputSpaces = new Set(["normalized-image", "image-pixels"]);
 
-function finiteNumber(value, fallback = 0) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : fallback;
-}
-
 function positiveNumber(value, fallback) {
   const number = finiteNumber(value, fallback);
   return number > 0 ? number : fallback;
-}
-
-function clamp(value, minimum = 0, maximum = 1) {
-  return Math.min(maximum, Math.max(minimum, finiteNumber(value, minimum)));
-}
-
-function stringValue(value = "") {
-  return String(value || "").trim();
 }
 
 export function normalizeHomography(value) {

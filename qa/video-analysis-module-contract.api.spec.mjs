@@ -48,10 +48,10 @@ test("video analysis module keeps the required isolated file structure", () => {
     "src/modules/video-analysis/components/AnalysisRoomShell.js",
     "src/modules/video-analysis/components/FsPlayerWorkspace.js",
     "src/modules/video-analysis/components/VideoLibrary.js",
-    "src/modules/video-analysis/components/CodingPanel.js",
+    "src/modules/video-analysis/components/PlayerClipRecipients.js",
     "src/modules/video-analysis/components/Timeline.js",
-    "src/modules/video-analysis/components/ClipList.js",
-    "src/modules/video-analysis/components/ClipFilters.js",
+    "src/modules/video-analysis/components/ClipLibrary.js",
+    "src/modules/video-analysis/components/ClipLibraryFacets.js",
     "src/modules/video-analysis/components/ClipIntelligence.js",
     "src/modules/video-analysis/components/CodingTemplateBuilder.js",
     "src/modules/video-analysis/components/UnitOutcomeTags.js",
@@ -61,8 +61,8 @@ test("video analysis module keeps the required isolated file structure", () => {
     "src/modules/video-analysis/components/SelectedClipInspector.js",
     "src/modules/video-analysis/components/DrawingCanvas.js",
     "src/modules/video-analysis/components/PresenterMode.js",
-    "src/modules/video-analysis/components/PlaylistBuilder.js",
-    "src/modules/video-analysis/components/PlayerClipDrawer.js",
+    "src/modules/video-analysis/components/PresentationOverview.js",
+    "src/modules/video-analysis/components/ClipLibraryPreview.js",
     "src/modules/video-analysis/components/MediaProductionPanel.js",
     "src/modules/video-analysis/components/TrackingGroundTruthPanel.js",
     "src/modules/video-analysis/components/TrackingBenchmarkSuitePanel.js",
@@ -74,7 +74,7 @@ test("video analysis module keeps the required isolated file structure", () => {
     "src/modules/video-analysis/services/codingInteractionService.js",
     "src/modules/video-analysis/services/footballLanguageService.js",
     "src/modules/video-analysis/services/taggingService.js",
-    "src/modules/video-analysis/services/playlistService.js",
+    "src/modules/video-analysis/services/clipAnalyticsService.js",
     "src/modules/video-analysis/services/localVideoBridgeService.js",
     "src/modules/video-analysis/services/localVideoHandleStore.js",
     "src/modules/video-analysis/services/localVideoSessionService.js",
@@ -134,8 +134,8 @@ test("video analysis module keeps the required isolated file structure", () => {
     "src/modules/video-analysis/repositories/playlistRepository.js",
     "src/modules/video-analysis/repositories/presentationRepository.js",
     "src/modules/video-analysis/domain/clipInstance.model.js",
-    "src/modules/video-analysis/domain/codingSchema.model.js",
-    "src/modules/video-analysis/domain/playlist.model.js",
+    "src/modules/video-analysis/domain/mediaAngle.model.js",
+    "src/modules/video-analysis/domain/timelineWorkspace.model.js",
     "src/modules/video-analysis/domain/videoSource.model.js",
     "src/modules/video-analysis/timeline/index.js",
     "src/modules/video-analysis/timeline/timeline.constants.js",
@@ -265,10 +265,44 @@ test("video player stays playback-only and components avoid direct data access",
   expect(read("src/modules/video-analysis/video-analysis.library-controller.js")).toContain("updateMatchLink");
   for (const file of fs.readdirSync(path.join(moduleDir, "repositories")).filter((entry) => entry.endsWith(".js"))) {
     const source = read(`src/modules/video-analysis/repositories/${file}`);
-    if (file !== "playlistRepository.js") {
-      expect(source, file).toContain("buildVideoAnalysisApiUrl");
+    if (file === "videoRequest.js") {
       expect(source, file).toContain("fetch(");
+    } else {
+      expect(source, file).toContain("buildVideoAnalysisApiUrl");
+      expect(source, file).toContain("createVideoRequest(");
+      expect(source, file).not.toContain("fetch(");
     }
+  }
+});
+
+test("video requests refresh credentials per call, preserve headers and respect repository error policies", async () => {
+  const { createVideoRequest } = await import("../src/modules/video-analysis/repositories/videoRequest.js");
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let token = "initial";
+  try {
+    globalThis.fetch = async (url, options) => {
+      calls.push({ url, ...options });
+      return new Response(JSON.stringify({ ok: true }));
+    };
+    const request = createVideoRequest("Clip", async () => token);
+    await request("/clips", { method: "GET" });
+    token = "refreshed";
+    await request("/save", { method: "POST", body: "{}", headers: { "X-Request": "clip" } });
+    expect(calls).toEqual([
+      { url: "/clips", method: "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer initial" } },
+      { url: "/save", method: "POST", body: "{}", headers: { "Content-Type": "application/json", Authorization: "Bearer refreshed", "X-Request": "clip" } },
+    ]);
+
+    const media = createVideoRequest("Media production", undefined, { includeStatus: true, checkAbort: true });
+    globalThis.fetch = async () => new Response("Unavailable", { status: 503 });
+    await expect(request("/clips")).rejects.toThrow("Clip request failed (503).");
+    await expect(media("/media")).rejects.toMatchObject({ status: 503, message: "Media production request failed (503)." });
+    globalThis.fetch = async () => new Response(JSON.stringify({ ok: false, reason: "Unavailable" }));
+    await expect(request("/clips")).rejects.toThrow("Unavailable");
+    await expect(media("/media", { signal: AbortSignal.abort() })).rejects.toMatchObject({ name: "AbortError" });
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });
 

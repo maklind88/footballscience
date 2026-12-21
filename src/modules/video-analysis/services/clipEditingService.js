@@ -1,12 +1,9 @@
+import { stringValue } from "../domain/videoValues.js";
 import { normalizeClipInstance } from "../domain/clipInstance.model.js";
 import { phaseForSubPhase } from "./footballLanguageService.js";
 import { withMiniGamePrinciples } from "./miniGamePrincipleService.js";
 
 const timelineHistoryLimit = 20;
-
-function stringValue(value = "") {
-  return String(value || "").trim();
-}
 
 function clipId(clip = {}) {
   return stringValue(clip.id || clip.clipId || clip.clip_id);

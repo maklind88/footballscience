@@ -49,7 +49,6 @@
 }
 
 .video-analysis-mode-toggle button,
-.video-analysis-saved-searches button,
 .video-analysis-presentation .video-analysis-panel-header button {
   min-height: 30px;
   border: 1px solid #c3cbc8;
@@ -92,7 +91,6 @@
 }
 
 .video-analysis-mode-toggle .is-active,
-.video-analysis-presentation-section.is-active .video-analysis-presentation-section__header,
 .video-analysis-code-button.is-active,
 .video-analysis-matrix-cell.is-active {
   border-color: #1e5eff;
@@ -237,19 +235,6 @@
   text-align: center;
 }
 
-
-.video-analysis-descriptor-panel {
-  display: grid;
-  gap: 7px;
-  border-top: 1px solid #e4e9e6;
-  padding-top: 10px;
-}
-
-.video-analysis-descriptor-grid {
-  display: grid;
-  gap: 10px;
-}
-
 .video-analysis-player-tag-panel {
   display: grid;
   gap: 8px;
@@ -359,20 +344,4 @@
   background: #f7faf8;
   font-size: 11px;
   font-weight: 700;
-}
-
-@media (max-width: 860px) {
-  .video-analysis-panel-builder {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-.video-analysis-descriptor-button-grid {
-  grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
-}
-
-.video-analysis-descriptor-button-grid .video-analysis-code-button {
-  min-height: 38px;
-  border-left-width: 3px;
-  font-size: 11px;
 }

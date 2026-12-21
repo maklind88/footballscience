@@ -1,3 +1,4 @@
+import { stringValue as text } from "../domain/videoValues.js";
 import { createLocalVideoReference, revokeLocalVideoReference } from "./localVideoBridgeService.js";
 import {
   getVideoHandle,
@@ -7,10 +8,6 @@ import {
   saveVideoHandle,
   verifyPermission,
 } from "./localVideoHandleStore.js";
-
-function text(value = "") {
-  return String(value || "").trim();
-}
 
 function firstText(...values) {
   for (const value of values) {
@@ -208,19 +205,6 @@ export async function restoreLocalVideoHandleForState({ state = {}, context = {}
       reason: "permission-needed",
       record,
       patch: localVideoStatusPatch("permission-needed", "Local file permission needed", {
-        localFileHandleIdentity: identity,
-        nativePlaybackReady: false,
-        bridgeFallbackRecommended: false,
-      }),
-    };
-  }
-
-  if (typeof record.handle.getFile !== "function") {
-    return {
-      ok: false,
-      reason: "missing-file",
-      record,
-      patch: localVideoStatusPatch("linked-unavailable", "Reconnect local file on this device", {
         localFileHandleIdentity: identity,
         nativePlaybackReady: false,
         bridgeFallbackRecommended: false,

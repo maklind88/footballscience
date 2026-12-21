@@ -1,3 +1,4 @@
+import { trackingIdentityKey } from "./trackingValues.js";
 import {
   normalizeObjectTrack,
   normalizeTrackingPoint,
@@ -166,10 +167,6 @@ function joinSegments(before = [], after = []) {
   ];
 }
 
-function identityKey(track = {}) {
-  return String(track.playerId || track.playerLabel || "").trim().toLowerCase();
-}
-
 function normalizedIdentityField(value = "") {
   return String(value || "").trim().toLowerCase();
 }
@@ -320,7 +317,7 @@ export function trackingIdentitySwapReadiness(firstValue = {}, secondValue = {},
     if (first.clipId !== second.clipId || first.videoId !== second.videoId) {
       structuralError("Both player tracks must belong to the same clip.", "TRACKING_REVIEW_SWAP_SCOPE");
     }
-    if (!identityKey(first) || !identityKey(second) || identityKey(first) === identityKey(second)) {
+    if (!trackingIdentityKey(first) || !trackingIdentityKey(second) || trackingIdentityKey(first) === trackingIdentityKey(second)) {
       structuralError("Both tracks need different confirmed player identities.", "TRACKING_REVIEW_SWAP_IDENTITY");
     }
     const requestedAtMs = Math.max(0, Math.round(Number(atMs) || 0));
@@ -348,7 +345,7 @@ export function trackingMergeReadiness(firstValue = {}, secondValue = {}, option
       structuralError("Both trajectories must belong to the same clip.", "TRACKING_REVIEW_MERGE_SCOPE");
     }
     if (first.entityType === "player") {
-      compatibleIdentityField(identityKey(first), identityKey(second), "player identity");
+      compatibleIdentityField(trackingIdentityKey(first), trackingIdentityKey(second), "player identity");
       compatibleIdentityField(first.teamSide, second.teamSide, "team side");
       compatibleIdentityField(first.shirtNumber, second.shirtNumber, "shirt number");
     }

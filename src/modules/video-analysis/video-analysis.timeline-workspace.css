@@ -187,21 +187,6 @@
   background: #fff1f2;
 }
 
-.video-analysis-timeline-workspace-label {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  min-height: 32px;
-  padding: 0 10px;
-  overflow: hidden;
-  color: #26312c;
-  font-size: 12px;
-  font-weight: 750;
-  letter-spacing: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .video-analysis-lane[style*="--video-analysis-lane-color"] .video-analysis-lane__label {
   box-shadow: inset 3px 0 0 var(--video-analysis-lane-color);
 }

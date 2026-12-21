@@ -25,3 +25,29 @@ export function codingHotkeyMarkup(hotkey) {
     badge: shortcut ? `<span class="video-analysis-code-button__meta"><kbd>${escapeHtml(formatCodingHotkey(hotkey))}</kbd></span>` : "",
   };
 }
+
+export function renderPlayerTargetOptions(players = [], selected = "") {
+  return optionList(players, selected, (player) => player.id, (player) => `${player.name}${player.position ? ` / ${player.position}` : ""}`);
+}
+
+export function secondsFromMs(value = 0, fallback = 15) {
+  const seconds = Math.round(Number(value || 0) / 1000);
+  return Number.isFinite(seconds) ? seconds : fallback;
+}
+
+export function itemTitle(item = {}) {
+  const clip = item.clip || {};
+  return item.customTitle || `${clip.phase || "Clip"} / ${clip.outcome || "Neutral"}`;
+}
+
+export function clipCountLabel(count) {
+  return `${count} ${count === 1 ? "clip" : "clips"}`;
+}
+
+export function percent(value) {
+  return Math.max(0, Math.min(100, Number(value || 0) * 100));
+}
+
+export function currentPlayheadMs(state = {}) {
+  return Math.max(0, Math.round(Number(state.timeline?.playheadMs) || 0));
+}

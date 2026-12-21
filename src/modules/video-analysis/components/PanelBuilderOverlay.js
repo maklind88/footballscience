@@ -1,6 +1,6 @@
 import { templateHotkeyIssues } from "../services/codingTemplateService.js";
 import { formatCodingHotkey, momentHotkeyActions, momentHotkeyIssues, momentHotkeysForTemplate } from "../services/codingHotkeys.js";
-import { escapeHtml } from "./renderHelpers.js";
+import { escapeHtml, secondsFromMs } from "./renderHelpers.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { renderTagPanelPicker } from "./TagPanelPicker.js";
 import { tagPanelNameIssue } from "../services/tagPanelCatalogService.js";
@@ -34,11 +34,6 @@ const colorPresets = [
   ["#dc2626", "Red"],
   ["#334155", "Slate"],
 ];
-
-function secondsFromMs(value = 0, fallback = 15) {
-  const seconds = Math.round(Number(value || 0) / 1000);
-  return Number.isFinite(seconds) ? seconds : fallback;
-}
 
 function leadSecondsFromMs(value = 0) {
   return Math.max(0, -secondsFromMs(value, 0));

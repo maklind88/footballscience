@@ -68,7 +68,7 @@ function localVideoSourcePayloadFromReference(reference = {}, state = {}) {
 export async function ensureMetadataForRestoredReference(run, context = {}, reference = {}, record = {}) {
   const state = run.store.getState();
   if (hasVideoAnalysisMetadata(state) || !reference?.localVideoIdentifier) return {};
-  let payload = null;
+  let payload;
   try {
     payload = await run.videos.createLocalVideoSource(localVideoSourcePayloadFromReference(reference, state));
   } catch {

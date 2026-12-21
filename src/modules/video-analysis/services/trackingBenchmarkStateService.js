@@ -16,3 +16,8 @@ export function emptyTrackingBenchmarkEvaluation(overrides = {}) {
     ...overrides,
   };
 }
+
+export function trackingBenchmarkAbortError() {
+  if (typeof DOMException === "function") return new DOMException("Benchmark was cancelled.", "AbortError");
+  return Object.assign(new Error("Benchmark was cancelled."), { name: "AbortError" });
+}

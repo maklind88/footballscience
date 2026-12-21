@@ -1,8 +1,5 @@
+import { stringValue as text } from "../domain/videoValues.js";
 import { clipMiniGamePrincipleIds, miniGamePrincipleLabel } from "./miniGamePrincipleService.js";
-
-function text(value = "") {
-  return String(value || "").trim();
-}
 
 function number(value, fallback = 0) {
   const numeric = Math.round(Number(value));

@@ -3,13 +3,9 @@ import { isPlayerOnlyClip } from "../services/clipInstanceService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { renderClipIntelligenceSearch, renderClipIntelligenceSearchContext } from "./ClipIntelligenceSearch.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
-import { escapeHtml } from "./renderHelpers.js";
+import { clipCountLabel, escapeHtml } from "./renderHelpers.js";
 
 const previewLimit = 8;
-
-function clipCountLabel(count) {
-  return `${count} ${count === 1 ? "clip" : "clips"}`;
-}
 
 function renderResult(clip) {
   const players = clip.players.map(({ player_label }) => player_label).filter(Boolean);

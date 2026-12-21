@@ -14,6 +14,7 @@ import {
 import { buildMediaOverlaySpec } from "../services/mediaOverlayExportService.js";
 import {
   activeMediaAngle,
+  mediaPatch,
   buildMediaExportManifest,
   manifestSha256,
   mediaAnglesForState,
@@ -29,13 +30,6 @@ import { openCameraSync } from "../components/CameraSync.js";
 
 function localId(prefix = "angle") {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 10)}`;
-}
-
-function mediaPatch(state = {}, patch = {}) {
-  return {
-    ...state,
-    mediaProduction: { ...(state.mediaProduction || {}), ...patch },
-  };
 }
 
 export function createMediaProductionController(options = {}) {
@@ -316,7 +310,6 @@ export function createMediaProductionController(options = {}) {
       range: draftManifest.range,
       preset: draftManifest.preset,
     });
-    let manifest = draftManifest;
     exportAbort = new AbortController();
     activeJob = null;
     updateState((current) => mediaPatch(current, { export: { ...draft, id: draftManifest.exportId, status: "rendering", stage: "compositing", progress: 0.01, result: null, error: "" }, error: "" }));
@@ -324,7 +317,7 @@ export function createMediaProductionController(options = {}) {
       const overlaySha256 = overlaySpec.primitives.length
         ? await manifestSha256(overlaySpec, win()?.crypto || globalThis.crypto)
         : "";
-      manifest = {
+      const manifest = {
         ...draftManifest,
         analysis: {
           ...draftManifest.analysis,

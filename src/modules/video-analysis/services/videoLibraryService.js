@@ -1,6 +1,4 @@
-function text(value = "") {
-  return String(value || "").trim();
-}
+import { stringValue as text } from "../domain/videoValues.js";
 
 function dateValue(value = "") {
   const candidate = text(value).slice(0, 10);

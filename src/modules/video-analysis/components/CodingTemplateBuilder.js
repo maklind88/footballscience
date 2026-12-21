@@ -9,13 +9,8 @@ import { renderTagPanelSelect } from "./TagPanelPicker.js";
 import { savedTagPanels } from "../services/tagPanelCatalogService.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { ariaCodingHotkey, codingHotkeyIssue, formatCodingHotkey, isTagPanelGroup, momentHotkeysForTemplate } from "../services/codingHotkeys.js";
-import { escapeHtml } from "./renderHelpers.js";
+import { escapeHtml, secondsFromMs } from "./renderHelpers.js";
 import { renderOutcomeTagLauncher, renderUnitLauncher, renderUnitPicker } from "./UnitOutcomeTags.js";
-
-function secondsFromMs(value = 0, fallback = 15) {
-  const seconds = Math.round(Number(value || 0) / 1000);
-  return Number.isFinite(seconds) ? seconds : fallback;
-}
 
 function renderButton(item = {}, state = {}) {
   const active = state.codingSession?.openTag?.buttonId === item.id;

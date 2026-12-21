@@ -5,7 +5,7 @@ import {
   createGroundTruthArtifact,
   groundTruthArtifactJson,
   normalizeTrackingGroundTruthBenchmarkType,
-  trackingGroundTruthEntry,
+  groundTruthState,
 } from "../services/trackingGroundTruthService.js";
 import {
   addGroundTruthSuiteCase,
@@ -56,10 +56,6 @@ const groundTruthActions = new Set([
   "ground-truth-scene-next",
   "ground-truth-scene-reset",
 ]);
-
-function groundTruthState(state = {}, itemId = "") {
-  return trackingGroundTruthEntry(state.presentation?.tracking?.groundTruth || {}, itemId);
-}
 
 function patchGroundTruth(state = {}, itemId = "", patch = {}) {
   const workspace = state.presentation?.tracking?.groundTruth || {};

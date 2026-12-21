@@ -74,17 +74,3 @@ export async function getLocalTrackingBenchmarkWorkspace(scopeValue = {}, win = 
     db.close?.();
   }
 }
-
-export async function removeLocalTrackingBenchmarkWorkspace(scopeValue = {}, win = globalThis.window) {
-  const scope = createTrackingBenchmarkWorkspaceScope(scopeValue);
-  const db = await openDatabase(win);
-  try {
-    const transaction = db.transaction(storeName, "readwrite");
-    const completed = transactionDone(transaction);
-    await requestPromise(transaction.objectStore(storeName).delete(scope.id));
-    await completed;
-    return true;
-  } finally {
-    db.close?.();
-  }
-}

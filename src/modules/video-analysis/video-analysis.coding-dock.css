@@ -165,22 +165,6 @@
   font-size: 9px;
 }
 
-.video-analysis-code-window-dock .video-analysis-descriptor-panel {
-  padding-top: 5px;
-}
-
-.video-analysis-code-window-dock .video-analysis-descriptor-grid {
-  gap: 5px;
-}
-
-.video-analysis-code-window-dock .video-analysis-descriptor-button-grid {
-  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
-}
-
-.video-analysis-code-window-dock .video-analysis-descriptor-button-grid .video-analysis-code-button {
-  min-height: 26px;
-}
-
 .video-analysis-code-window-dock .video-analysis-player-tag-panel {
   gap: 6px;
 }

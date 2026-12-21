@@ -1,3 +1,5 @@
+import { finiteNumber, clamp, stringValue } from "./videoValues.js";
+
 const graphicTypes = new Set([
   "arrow",
   "circle",
@@ -11,19 +13,6 @@ const graphicTypes = new Set([
 ]);
 const graphicSources = new Set(["static", "tracking", "spatial"]);
 const anchorTypes = new Set(["center", "ground", "top", "left", "right"]);
-
-function finiteNumber(value, fallback = 0) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : fallback;
-}
-
-function clamp(value, minimum = 0, maximum = 1) {
-  return Math.min(maximum, Math.max(minimum, finiteNumber(value, minimum)));
-}
-
-function stringValue(value = "") {
-  return String(value || "").trim();
-}
 
 function normalizeBinding(value = {}, fallbackIndex = 0) {
   const anchor = stringValue(value.anchor).toLowerCase();

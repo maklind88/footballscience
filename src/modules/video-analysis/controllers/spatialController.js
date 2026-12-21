@@ -3,7 +3,7 @@ import { normalizeDynamicGraphic } from "../domain/dynamicGraphic.model.js";
 import { calibrationAt } from "../services/spatialAnalysisService.js";
 import { pointerPercent } from "../services/presentationLayerGeometryService.js";
 import { buildPitchCalibration, pitchLandmarks } from "../services/pitchCalibrationSolveService.js";
-import { selectedPresentationItem, updatePresentationItem } from "../services/presentationService.js";
+import { currentPresentationItem as selectedItem, replacePresentationItem as replaceItem } from "../services/presentationService.js";
 import { eventElement } from "../video-analysis.dom-events.js";
 
 function localId(prefix = "spatial") {
@@ -25,24 +25,6 @@ function mediaIdentity(state = {}) {
     matchId: state.match?.id || state.video?.match_id || state.source?.match_id || "",
     videoId: state.video?.id || state.source?.video_id || "",
     sourceId: state.source?.id || "",
-  };
-}
-
-function selectedItem(state = {}) {
-  return selectedPresentationItem(
-    state.presentation?.current,
-    state.presentation?.selectedItemId,
-    state.presentation?.selectedClipId,
-  );
-}
-
-function replaceItem(state = {}, itemId = "", patch = {}) {
-  return {
-    ...state,
-    presentation: {
-      ...(state.presentation || {}),
-      current: updatePresentationItem(state.presentation?.current, itemId, patch),
-    },
   };
 }
 

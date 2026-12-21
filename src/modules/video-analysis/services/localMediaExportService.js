@@ -274,16 +274,6 @@ export async function renderLocalMediaExport(options = {}) {
   return { ...result, manifest, manifestSha256: specification.manifestSha256 };
 }
 
-export async function cancelLocalMediaExport(job = {}, win = window) {
-  if (!job.statusUrl || !job.sessionToken) return false;
-  const fetcher = win.fetch?.bind(win) || fetch;
-  const response = await fetcher(job.statusUrl, {
-    method: "DELETE",
-    headers: { "x-football-science-session": job.sessionToken },
-  });
-  return response.ok;
-}
-
 export function downloadLocalMediaExport(result = {}, win = window) {
   if (!result.downloadUrl) return false;
   const anchor = win.document?.createElement?.("a");
@@ -305,3 +295,5 @@ export function downloadLocalMediaManifest(result = {}, win = window) {
   anchor.click();
   return true;
 }
+
+export { cancelLocalBridgeJob as cancelLocalMediaExport } from "./localPlaybackTranscodeService.js";

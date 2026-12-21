@@ -1,12 +1,10 @@
+import { stringValue as text } from "../domain/videoValues.js";
+
 const databaseName = "football-science-video-thumbnails";
 const storeName = "clipThumbnails";
 const databaseVersion = 1;
 const thumbnailCacheMaxItems = 600;
 const thumbnailCacheMaxBytes = 35 * 1024 * 1024;
-
-function text(value = "") {
-  return String(value || "").trim();
-}
 
 function hasIndexedDb(win = window) {
   return Boolean(win?.indexedDB?.open);

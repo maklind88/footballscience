@@ -1,11 +1,20 @@
+import { canonicalCodingTargetField } from "../constants/codingTargetFields.js";
 import { videoAnalysisOutcomes } from "../constants/outcomes.js";
 import { videoAnalysisSubPhases } from "../constants/subPhases.js";
-import { groupCodingTemplateButtons, rebuildTemplateFromGroups } from "./codingTemplateLayoutService.js";
+import {
+  findTemplateButton,
+  groupCodingTemplateButtons,
+  normalizeGroupName,
+  rebuildTemplateFromGroups,
+  slug,
+} from "./codingTemplateLayoutService.js";
 import { withPhaseForSubPhase } from "./footballLanguageService.js";
 import { clearExclusiveCodingValues } from "./exclusiveCodingLinkService.js";
 import { codingButtonsForHotkey, codingHotkeyIssue, normalizeCodingHotkey } from "./codingHotkeys.js";
 
+export { canonicalCodingTargetField };
 export {
+  findTemplateButton,
   groupCodingTemplateButtons,
   moveCodingButtonByStep,
   moveCodingButtonInTemplate,
@@ -36,21 +45,6 @@ const buttonTypeByField = Object.freeze({
   teamPrincipleId: "team_principle",
   miniGamePrincipleId: "mini_game_principle",
 });
-const canonicalTargetFields = Object.freeze({
-  sub_phase: "subPhase",
-  team_principle: "teamPrincipleId",
-  team_principle_id: "teamPrincipleId",
-  mini_game_principle: "miniGamePrincipleId",
-  mini_game_principle_id: "miniGamePrincipleId",
-  player: "playerId",
-  player_id: "playerId",
-  pitch_zone: "pitchZone",
-});
-
-function slug(value = "") {
-  return String(value || "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase();
-}
-
 function normalizeColor(value = "", fallback = "#143522") {
   const color = String(value || "").trim();
   return /^#[0-9a-f]{6}$/i.test(color) ? color : fallback;
@@ -58,16 +52,6 @@ function normalizeColor(value = "", fallback = "#143522") {
 
 function behaviorSettings(behavior = defaultButtonBehavior) {
   return buttonBehaviorSettings[behavior] || buttonBehaviorSettings.create_tag;
-}
-
-export function canonicalCodingTargetField(value = "") {
-  const field = String(value || "").trim();
-  return canonicalTargetFields[field] || field;
-}
-
-function normalizeGroupName(value = "") {
-  const group = String(value || "").trim().replace(/\s+/g, " ");
-  return group || "Custom";
 }
 
 function nextSortOrder(buttons = []) {
@@ -292,10 +276,6 @@ export function updateCodingButtonMsField(template = {}, buttonId = "", fieldNam
       ...(fieldName === "defaultDurationMs" ? { endOffsetMs: milliseconds } : {}),
     } : item),
   };
-}
-
-export function findTemplateButton(template = {}, buttonId = "") {
-  return (template.buttons || []).find((item) => item.id === buttonId) || null;
 }
 
 export function findButtonByHotkey(template = {}, key = "") {

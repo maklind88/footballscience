@@ -6,7 +6,7 @@ import {
   smartCollectionShareLabel,
 } from "../services/presentationService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
-import { escapeHtml, optionList } from "./renderHelpers.js";
+import { escapeHtml, optionList, renderPlayerTargetOptions } from "./renderHelpers.js";
 
 function clipTitle(clip = {}) {
   return clip.customTitle || `${clip.phase || "Clip"} / ${clip.outcome || "Neutral"}`;
@@ -107,10 +107,6 @@ function renderSmartCollection(collection = {}, state = {}) {
       ${state.presentation?.sharePanelTargetId === normalized.id ? renderSmartCollectionSharePanel(normalized, state) : ""}
     </article>
   `;
-}
-
-function renderPlayerTargetOptions(players = [], selected = "") {
-  return optionList(players, selected, (player) => player.id, (player) => `${player.name}${player.position ? ` / ${player.position}` : ""}`);
 }
 
 function renderShareTarget(target = {}, collectionId = "") {

@@ -155,11 +155,6 @@
   background: rgba(255, 255, 255, 0.86);
 }
 
-#analysisRoomWorkspace .video-analysis-descriptor-panel {
-  border-top: 1px solid rgba(24, 34, 29, 0.08);
-  margin-top: 2px;
-}
-
 #analysisRoomWorkspace :is(.video-analysis-player-tag-panel, .video-analysis-moment-tag-row) {
   border-top: 1px solid rgba(24, 34, 29, 0.08);
   margin-top: 2px;
@@ -230,27 +225,6 @@
 #analysisRoomWorkspace .video-analysis-tag-filter-chip.is-active {
   border-color: var(--fs-apple-blue);
   background: var(--fs-apple-blue);
-}
-
-#analysisRoomWorkspace .video-analysis-presentation-library {
-  padding: 14px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(246, 248, 247, 0.94)),
-    #ffffff;
-}
-
-#analysisRoomWorkspace .video-analysis-presentation-library-hero,
-#analysisRoomWorkspace .video-analysis-presentation-library-toolbar,
-#analysisRoomWorkspace .video-analysis-presentation-library-card {
-  border-color: rgba(24, 34, 29, 0.1);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.82);
-  box-shadow: var(--fs-apple-shadow-soft);
-}
-
-#analysisRoomWorkspace .video-analysis-presentation-library-hero h2 {
-  color: var(--fs-apple-text);
-  font-weight: 900;
 }
 
 #analysisRoomWorkspace .video-analysis-presenter-mode {

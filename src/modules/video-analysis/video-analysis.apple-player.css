@@ -87,7 +87,6 @@
 #analysisRoomWorkspace .video-analysis-fs-player-deck,
 #analysisRoomWorkspace .video-analysis-fs-player-timeline,
 #analysisRoomWorkspace .video-analysis-template-builder,
-#analysisRoomWorkspace .video-analysis-presentation-library,
 #analysisRoomWorkspace .video-analysis-presentation-builder-v2,
 #analysisRoomWorkspace .video-analysis-presenter-mode {
   border-color: var(--fs-apple-line);
@@ -161,8 +160,7 @@
 
 #analysisRoomWorkspace .video-analysis-icon-button,
 #analysisRoomWorkspace .video-analysis-player-controls button,
-#analysisRoomWorkspace .video-analysis-player-view-button,
-#analysisRoomWorkspace .video-analysis-presentation-library button {
+#analysisRoomWorkspace .video-analysis-player-view-button {
   border-color: rgba(24, 34, 29, 0.14);
   border-radius: 8px;
   background:

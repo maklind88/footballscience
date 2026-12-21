@@ -1,17 +1,9 @@
+import { stringValue as text, nonnegativeInteger as boundedMs } from "../domain/videoValues.js";
 import { normalizeMediaAngle, normalizeMediaAngleSet } from "../domain/mediaAngle.model.js";
 import { selectedPresentationItem } from "./presentationService.js";
 import { angleTimeToMatchTime, matchTimeToAngleTime } from "./multiAngleSyncService.js";
 
 const EXPORT_PRESETS = new Set(["review-720p", "analysis-1080p", "master-2160p"]);
-
-function text(value = "") {
-  return String(value || "").trim();
-}
-
-function boundedMs(value, fallback = 0) {
-  const number = Math.round(Number(value));
-  return Number.isFinite(number) && number >= 0 ? number : fallback;
-}
 
 function localId(prefix = "media") {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 10)}`;
@@ -309,4 +301,8 @@ export async function manifestSha256(manifest = {}, cryptoApi = globalThis.crypt
   const bytes = new TextEncoder().encode(stableManifestJson(manifest));
   const digest = await cryptoApi.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export function mediaPatch(state = {}, patch = {}) {
+  return { ...state, mediaProduction: { ...(state.mediaProduction || {}), ...patch } };
 }

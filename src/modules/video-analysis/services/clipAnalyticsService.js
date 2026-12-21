@@ -128,10 +128,6 @@ export function resolveMatrixConfig(value = "phase-outcome") {
   return { rowAxis, columnAxis, metric };
 }
 
-export function clipAxisValues(clip = {}, axis = "") {
-  return factAxisValues(normalizeClipAnalysisFact(clip), axis);
-}
-
 function factAxisValues(fact, axis) {
   if (axis === "player") return unique(fact.players.map((player) => player.player_label || player.player_id)).length
     ? unique(fact.players.map((player) => player.player_label || player.player_id)) : ["No player"];

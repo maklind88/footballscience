@@ -5,15 +5,12 @@ import {
 } from "../services/localMediaProxyService.js";
 import {
   activeMediaAngle,
+  mediaPatch,
   mediaReferenceForAngle,
   normalizedReplayRange,
 } from "../services/mediaProductionService.js";
 import { matchTimeToAngleTime } from "../services/multiAngleSyncService.js";
 import { eventElement } from "../video-analysis.dom-events.js";
-
-function mediaPatch(state = {}, patch = {}) {
-  return { ...state, mediaProduction: { ...(state.mediaProduction || {}), ...patch } };
-}
 
 function proxyEntry(state = {}, angleId = "") {
   return state.mediaProduction?.proxy?.byAngleId?.[angleId] || {};

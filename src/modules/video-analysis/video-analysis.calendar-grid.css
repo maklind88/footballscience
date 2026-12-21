@@ -27,20 +27,6 @@
   background: transparent;
 }
 
-.video-analysis-library__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.video-analysis-library__header h2 {
-  margin: 0;
-  color: #122018;
-  font-size: 18px;
-  line-height: 1.15;
-}
-
 .video-analysis-calendar-overview {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

@@ -1,52 +1,14 @@
-import { clipEndMs, clipStartMs, playerEntries } from "../services/clipLibraryService.js";
+import { clipEndMs, clipStartMs, primaryPlayerLabel, clipOutcome, clipSourceLine } from "../services/clipLibraryService.js";
 import { isPlayerOnlyClip } from "../services/clipInstanceService.js";
 import { clipMiniGamePrincipleLabels } from "../services/miniGamePrincipleService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { escapeHtml } from "./renderHelpers.js";
 
 function previewTitle(clip = {}) {
-  if (isPlayerOnlyClip(clip)) return previewPlayerLabel(clip);
+  if (isPlayerOnlyClip(clip)) return primaryPlayerLabel(clip);
   const phase = String(clip.phase || "Uncoded").trim();
   const subPhase = String(clip.subPhase || clip.sub_phase || "").trim();
   return [subPhase, phase].filter(Boolean).join(" / ") || "Uncoded clip";
-}
-
-function previewPlayerLabel(clip = {}) {
-  return playerEntries(clip)[0]?.label || "Unit";
-}
-
-function previewOutcome(clip = {}) {
-  return String(clip.outcome || "Neutral").trim() || "Neutral";
-}
-
-function formatSourceDate(value = "") {
-  const text = String(value || "").slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return "";
-  const [year, month, day] = text.split("-");
-  return `${day}/${month}/${year}`;
-}
-
-function sourceTypeLabel(value = "") {
-  return String(value || "").toLowerCase() === "training" ? "Training" : "Match";
-}
-
-function sourceTitle(clip = {}, state = {}) {
-  return String(
-    clip.matchTitle
-    || clip.match_title
-    || clip.match?.title
-    || clip.videoTitle
-    || clip.video_title
-    || state.match?.title
-    || state.videoRef?.displayName
-    || "Source not linked"
-  ).trim();
-}
-
-function sourceLine(clip = {}, state = {}) {
-  const type = sourceTypeLabel(clip.eventType || clip.event_type || state.match?.eventType || state.match?.event_type);
-  const date = formatSourceDate(clip.matchDate || clip.match_date || state.match?.matchDate || state.match?.match_date);
-  return [type, sourceTitle(clip, state), date].filter(Boolean).join(" · ");
 }
 
 function renderPrinciples(clip = {}) {
@@ -88,13 +50,13 @@ export function renderClipPreviewOverlay(state = {}, clips = []) {
           <div>
             <p class="video-analysis-kicker">${queueLabel ? `Organizer · ${escapeHtml(queueLabel)}` : "Clip Preview"}</p>
             <h3>${escapeHtml(previewTitle(clip))}</h3>
-            <span>${escapeHtml(sourceLine(clip, state))}</span>
+            <span>${escapeHtml(clipSourceLine(clip, state))}</span>
           </div>
           <button type="button" data-video-analysis-clip-library-preview-close aria-label="Close clip preview">Close</button>
         </header>
         <div class="video-analysis-clip-library-preview__meta">
           <strong>${escapeHtml(`${formatVideoTime(startMs)} - ${formatVideoTime(endMs)}`)}</strong>
-          <span>${escapeHtml(previewPlayerLabel(clip))} · ${escapeHtml(previewOutcome(clip))}</span>
+          <span>${escapeHtml(primaryPlayerLabel(clip))} · ${escapeHtml(clipOutcome(clip))}</span>
           ${renderPrinciples(clip)}
         </div>
         ${

@@ -1,15 +1,8 @@
+import { finiteNumber, clamp, stringValue } from "./videoValues.js";
+
 const trackingEntityTypes = new Set(["person", "player", "ball", "referee", "area", "unknown"]);
 const trackingStatuses = new Set(["draft", "processing", "review", "verified", "archived"]);
 const trackingPointSources = new Set(["automatic", "manual", "interpolated"]);
-
-function finiteNumber(value, fallback = 0) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : fallback;
-}
-
-function clamp(value, minimum = 0, maximum = 1) {
-  return Math.min(maximum, Math.max(minimum, finiteNumber(value, minimum)));
-}
 
 function normalizeAtMs(value, fallback = 0) {
   return Math.max(0, Math.round(finiteNumber(value, fallback)));
@@ -18,10 +11,6 @@ function normalizeAtMs(value, fallback = 0) {
 function normalizePointCoordinate(value, fallback = 0) {
   const number = Number(value);
   return Number.isFinite(number) ? clamp(number, 0, 1) : clamp(fallback, 0, 1);
-}
-
-function stringValue(value = "") {
-  return String(value || "").trim();
 }
 
 export function normalizeTrackingPoint(value = {}, fallbackAtMs = 0) {
@@ -161,4 +150,22 @@ export function trackingCoverage(track = {}) {
     pointCount: normalized.segments.reduce((total, segment) => total + segment.points.length, 0),
     segmentCount: normalized.segments.length,
   };
+}
+
+export function segmentWithPoint(segment = {}, point = {}) {
+  const points = [...(segment.points || []).filter((entry) => entry.atMs !== point.atMs), point]
+    .sort((first, second) => first.atMs - second.atMs);
+  return {
+    ...segment,
+    startMs: Math.min(segment.startMs, point.atMs),
+    endMs: Math.max(segment.endMs, point.atMs),
+    points,
+  };
+}
+
+export function trackingItemRange(item = {}) {
+  const clip = item.clip || {};
+  const startMs = Math.max(0, Math.round(Number(item.startMs ?? clip.startMs ?? clip.start_ms) || 0));
+  const endMs = Math.max(startMs + 1, Math.round(Number(item.endMs ?? clip.endMs ?? clip.end_ms) || startMs + 5000));
+  return { startMs, endMs };
 }

@@ -186,7 +186,7 @@ export async function createUnitTagFromCapture(unit = "", context = {}) {
   const startMs = Math.max(0, Math.round(Number(capture.startMs || 0)));
   const durationMs = Math.max(1000, Number(capture.durationMs || defaultMomentTagDurationMs(state)));
   const momentKey = momentKeyForTagAction(state, startMs);
-  let unitClip = null;
+  let unitClip;
   try {
     unitClip = buildUnitOnlyClipPayload({
       ...state,

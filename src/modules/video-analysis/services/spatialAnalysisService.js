@@ -1,12 +1,8 @@
+import { finiteNumber } from "../domain/videoValues.js";
 import { calibrationReadiness, normalizePitchCalibration } from "../domain/pitchCalibration.model.js";
 import { trackingAnchorAt } from "./trackingGeometryService.js";
 
 const denominatorEpsilon = 1e-9;
-
-function finiteNumber(value, fallback = 0) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : fallback;
-}
 
 function mean(values = []) {
   return values.length ? values.reduce((total, value) => total + value, 0) / values.length : 0;

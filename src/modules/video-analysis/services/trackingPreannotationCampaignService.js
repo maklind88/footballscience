@@ -1,3 +1,4 @@
+import { deepFreeze, createTrackingFingerprintValidator } from "./trackingValues.js";
 import {
   normalizeTrackingPreannotationReviewEffort,
   summarizeTrackingPreannotationReviewEffort,
@@ -7,7 +8,6 @@ const maximumCases = 100;
 const maximumSuggestionsPerCase = 25_000;
 const maximumCampaignSuggestions = 100_000;
 const entityTypes = new Set(["player", "ball", "referee"]);
-const fingerprintPattern = /^[a-f0-9]{64}$/;
 
 export class TrackingPreannotationCampaignError extends Error {
   constructor(message, code = "TRACKING_PREANNOTATION_CAMPAIGN_INVALID") {
@@ -20,6 +20,8 @@ export class TrackingPreannotationCampaignError extends Error {
 function invalid(message) {
   throw new TrackingPreannotationCampaignError(message);
 }
+
+const sha256 = createTrackingFingerprintValidator(invalid);
 
 function identifier(value, label) {
   const text = String(value || "").trim();
@@ -36,18 +38,6 @@ function integer(value, label, maximum = maximumSuggestionsPerCase) {
   const number = Number(value);
   if (!Number.isSafeInteger(number) || number < 0 || number > maximum) invalid(`Invalid ${label}.`);
   return number;
-}
-
-function sha256(value, label) {
-  const text = String(value || "").trim().toLowerCase();
-  if (!fingerprintPattern.test(text)) invalid(`Invalid ${label}.`);
-  return text;
-}
-
-function deepFreeze(value) {
-  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
-  Object.values(value).forEach(deepFreeze);
-  return Object.freeze(value);
 }
 
 function campaignCase(value = {}) {

@@ -195,6 +195,17 @@ function selectedReport(doc, report, getReview, fullCount, showFull) {
   return { map: map.panel, section };
 }
 
+export function buildReadOnlyMedicalReport(doc, report) {
+  const wrapper = node(doc, "div", "medical-wellness-body");
+  const results = node(doc, "div", "medical-wellness-results");
+  const right = node(doc, "div", "medical-wellness-record");
+  const { map, section } = selectedReport(doc, report, null, report.sensations.length);
+  right.append(section);
+  results.append(map, right);
+  wrapper.append(results);
+  return wrapper;
+}
+
 export function buildMedicalWellnessView(doc, reports, { createReview, initialDate } = {}) {
   const wrapper = node(doc, "div", "medical-wellness-body");
   if (!reports.length) {

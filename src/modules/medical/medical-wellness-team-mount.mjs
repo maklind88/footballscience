@@ -2,6 +2,7 @@ import { readIdentity, resolveMedicalWellnessTeam } from "./medical-wellness-mod
 import { createMedicalWellnessInbox } from "./medical-wellness-inbox.mjs";
 import { createMedicalWellnessHeatmap } from "./medical-wellness-heatmap.mjs";
 import { renderMedicalWellnessPolicy } from "./medical-wellness-policy-view.mjs";
+import { mountInboxReader } from "./medical-wellness-reader.mjs";
 
 function summary(doc, label) {
   const element = doc.createElement("summary");
@@ -34,6 +35,10 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
     const workspaceTeamId = getWorkspaceTeamId();
     const workspace = host.closest('[data-workspace-view="medical-team"]');
     const win = host.ownerDocument.defaultView;
+    if (currentUser?.role === "admin" && host.dataset.medicalWellnessTeam === "inbox") {
+      dispose = mountInboxReader(host, { workspace, win, getCurrentUser, getWorkspaceTeamId, request });
+      return;
+    }
     if (currentUser?.role !== "medical" || !host.isConnected || workspace?.hidden
       || !workspace?.classList.contains("is-active") || !win?.MutationObserver) return;
     const controller = new AbortController();

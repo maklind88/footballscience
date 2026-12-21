@@ -17,7 +17,7 @@ function entry(date, sensations) {
 const reports = [entry(day, [knee, calf]), entry("2026-12-15", []), entry("2026-12-13", [calf]),
   entry("2026-12-10", [{ ...knee, intensity: 0, note: "", status: "resolved", development: "better" }])];
 
-async function openProfile(page, entries = reports, startInRoster = false) {
+async function openProfile(page, entries = reports, startInRoster = false, role = "medical") {
   const writes = [];
   await enableSelectablePlatformTheme(page);
   await page.route("**/api/medical?*wellness-body-inbox*", route => {
@@ -28,11 +28,11 @@ async function openProfile(page, entries = reports, startInRoster = false) {
   });
   await page.route("**/api/platform-identity", route => route.fulfill({ json: {
     ok: true, schema: "footballscience-platform-identity-scope-v1",
-    actor: { id: actor, role: "medical", status: "active" },
+    actor: { id: actor, role, status: "active", profile: { primaryTeamId: teamId } },
     scope: {
       organizations: [{ id: organizationId, status: "active" }],
       teams: [{ id: teamId, slug: "north-carolina-courage", organizationId, status: "active" }],
-      memberships: [{ role: "medical", status: "active", scope: "team", organizationId, teamId }],
+      memberships: [{ role, status: "active", scope: "team", organizationId, teamId }],
     },
   } }));
   await page.route("**/api/performance-load-plan?*wellness-body-reports*", route => route.fulfill({ json: {
@@ -59,15 +59,15 @@ async function openProfile(page, entries = reports, startInRoster = false) {
   }, playerId);
   await page.goto("/?workspace=medical-team");
   await page.waitForFunction(() => window.__footballScienceAppReady && document.querySelector("#loginScreen")?.hidden);
-  await page.evaluate(id => {
+  await page.evaluate(({ id, role }) => {
     document.querySelector("#dashboardModalRoot button[data-dashboard-modal-close]")?.click();
     const store = window.platformAuthStore;
-    const staff = { ...store.getCurrentUser(), id, role: "medical", status: "active" };
+    const staff = { ...store.getCurrentUser(), id, role, status: "active" };
     window.platformAuthStore = { ...store, getAccessToken: async () => "wellness.fixture" };
     store.writeUsers([staff, ...store.getUsers().filter(user => user.id !== id)]);
     store.setCurrentUser(id);
     window.dispatchEvent(new CustomEvent("platform:open-workspace", { detail: { workspaceId: "medical-team" } }));
-  }, actor);
+  }, { id: actor, role });
   if (startInRoster) return { writes };
   await page.locator(`[data-medical-select-player="${playerId}"] .medical-roster-player-cell`).first().click();
   await page.locator('[data-medical-modal-tab="profile"]').click();
@@ -76,6 +76,44 @@ async function openProfile(page, entries = reports, startInRoster = false) {
   await expect(host.locator(".medical-wellness-body")).toBeVisible();
   await expect(host.getByRole("heading", { name: "Body reports" })).toHaveCount(0);
   return { host, writes };
+}
+
+for (const width of [1418, 820, 390]) {
+  test("Inbox reader can view a reviewed report without clinical controls at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 820 });
+    let permitted = true;
+    const methods = [];
+    await page.route("**/api/medical?view=wellness-body-reader*", route => {
+      methods.push(route.request().method());
+      const query = new URL(route.request().url()).searchParams;
+      expect(query.get("teamId")).toBe(teamId);
+      if (!permitted) return route.fulfill({ status: 403, json: { ok: false } });
+      if (!query.has("player")) return route.fulfill({ json: {
+        ok: true, today: day, queue: [{ date: day, playerId, playerName: "Alex Morganfield", state: "reviewed" }],
+      } });
+      expect([query.get("player"), query.get("date")]).toEqual([playerId, day]);
+      return route.fulfill({ json: { ok: true, playerId, reports: [reports[0]] } });
+    });
+    const { writes } = await openProfile(page, reports, true, "admin");
+    await page.locator('[data-medical-ops-tab="signals"]').click();
+    const host = page.locator('[data-medical-wellness-team="inbox"]');
+    const row = host.locator(".medical-inbox-entry");
+    await expect(row).toContainText("Reviewed");
+    await row.click();
+    await expect(host.locator(".medical-wellness-note")).toContainText(knee.note);
+    await expect.poll(() => host.locator(".medical-day-athlete").evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(host.locator(".medical-wellness-review, .medical-wellness-policy, form, textarea")).toHaveCount(0);
+    await expect(page.locator(".medical-modal-card")).toHaveCount(0);
+    expect(await host.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await host.getByRole("button", { name: "Back to reports" }).click();
+    await expect(row).toBeVisible();
+    permitted = false;
+    await row.click();
+    await expect(host).toBeHidden();
+    await expect(host).toBeEmpty();
+    expect(methods).toEqual(["GET", "GET", "GET", "GET"]);
+    expect(writes).toEqual([]);
+  });
 }
 
 async function fits(page) {

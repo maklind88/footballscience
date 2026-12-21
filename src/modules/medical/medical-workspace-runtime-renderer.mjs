@@ -103,7 +103,7 @@ ${playerModalRenderer.renderPlayerModal({ ...options, showBodyReports: deps.canM
       deps.mountDraftRecovery?.(workspace.querySelector("[data-medical-draft-recovery]"));
       const wellnessHost = workspace.querySelector?.("[data-medical-wellness-player]");
       if (wellnessHost) void deps.mountWellnessReports?.(wellnessHost);
-      const teamWellnessHost = deps.canMountWellnessReports?.() && workspace.querySelector?.("[data-medical-wellness-team]");
+      const teamWellnessHost = workspace.querySelector?.("[data-medical-wellness-team]");
       if (teamWellnessHost) void deps.mountWellnessTeam?.(teamWellnessHost);
       if (options.focusRosterSearch) {
         const searchInput = workspace.querySelector("[data-medical-roster-search]");

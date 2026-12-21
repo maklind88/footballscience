@@ -1,10 +1,4 @@
-const defaultEscapeHtml = (value) =>
-  String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
+import { defaultEscapeHtml } from "./default-escape-html.mjs";
 
 export function createPasswordRevealInputRenderer({ escapeHtml = defaultEscapeHtml } = {}) {
   return function renderPasswordRevealInput(name, placeholder, autocomplete = "new-password", value = "") {

@@ -1,15 +1,7 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
 import { renderGoalkeeperPrintDocument } from "./session-goalkeeper-print-renderer.mjs";
 import { getReadonlyTacticalView } from "./session-planner-readonly-playback-renderer.mjs";
-
-function defaultEscapeHtml(value = "") {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
-}
 
 function defaultState() {
   return {

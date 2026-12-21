@@ -1,3 +1,4 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { formatScheduleDateValue, parseScheduleDateValue } from "../schedule/events.mjs";
 import { getSessionPlannerWeekDates } from "./session-planner-date-navigation.mjs";
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
@@ -18,14 +19,6 @@ import {
   renderGoalkeeperTimingPanel,
   renderSessionPlannerModeSwitch,
 } from "./session-goalkeeper-plan-renderer.mjs";
-
-const defaultEscapeHtml = (value) =>
-  String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
 
 const BUILDER_TEXT_ROWS = 3;
 const BUILDER_MATERIAL_ROWS = 2;

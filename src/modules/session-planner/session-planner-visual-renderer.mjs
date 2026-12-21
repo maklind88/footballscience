@@ -1,3 +1,4 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import {
   getTacticalBoardElementEndpointCoordinates,
   renderTacticalBoardSvgElement,
@@ -57,15 +58,6 @@ const tacticalToolGroups = [
   },
 ];
 const tacticalToolLabels = new Map(tacticalToolGroups.flatMap(({ tools }) => tools));
-
-function defaultEscapeHtml(value = "") {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
-}
 
 function defaultClamp(value, min, max) {
   const number = Number(value);

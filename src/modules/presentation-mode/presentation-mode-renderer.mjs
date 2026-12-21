@@ -1,3 +1,4 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { createPresentationBlockRenderer } from "./presentation-block-renderer.mjs";
 import { createPresentationObjectsRenderer } from "./presentation-objects-renderer.mjs";
 import { createPresentationControlsRenderer } from "./presentation-controls-renderer.mjs";
@@ -14,15 +15,6 @@ import {
 } from "./presentation-mode-themes.mjs";
 import { renderPresentationSetPieceBody } from "./presentation-mode-set-pieces.mjs";
 import { renderPresentationLeaderboardBody } from "./presentation-leaderboard-slide.mjs";
-
-function defaultEscapeHtml(value = "") {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
-}
 
 function getParticipationTone(participation) {
   if (participation === null || participation === undefined || participation === "") return "unset";

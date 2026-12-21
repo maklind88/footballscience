@@ -1,11 +1,4 @@
-function defaultEscapeHtml(value = "") {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
-}
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 
 function clamp(value, min, max) {
   const number = Number(value);
@@ -251,8 +244,7 @@ export function getTacticalBoardSvgElementTagName(element = {}) {
   return "";
 }
 
-export function getTacticalBoardSvgElementGeometryAttributes(element = {}, markerId = "tactical-board-arrow", options = {}) {
-  const localClamp = typeof options.clamp === "function" ? options.clamp : clamp;
+function getTacticalBoardDrawing(element, options, localClamp) {
   const normalizeColor =
     typeof options.normalizeColor === "function"
       ? options.normalizeColor
@@ -287,6 +279,18 @@ export function getTacticalBoardSvgElementGeometryAttributes(element = {}, marke
   const color = normalizeColor(element.color, getDefaultColor(element.type));
   const lineWidth = getRenderStrokeWidth(element.lineWidth);
   const dashArray = getStrokeDasharray(element.lineStyle || getDefaultLineStyle(element.type));
+  function getControlPoint() {
+    return element.type === "curve"
+      ? getCurveControlPoint(element, { x, y, x2, y2 })
+      : getDefaultCurveControlPoint({ x, y }, { x: x2, y: y2 });
+  }
+  return { x, y, x2, y2, color, lineWidth, dashArray, getControlPoint };
+}
+
+export function getTacticalBoardSvgElementGeometryAttributes(element = {}, markerId = "tactical-board-arrow", options = {}) {
+  const localClamp = typeof options.clamp === "function" ? options.clamp : clamp;
+  const { x, y, x2, y2, color, lineWidth, dashArray, getControlPoint } =
+    getTacticalBoardDrawing(element, options, localClamp);
   const markerEnd = `url(#${String(markerId || "tactical-board-arrow")})`;
   const baseLineAttributes = {
     stroke: color,
@@ -311,9 +315,7 @@ export function getTacticalBoardSvgElementGeometryAttributes(element = {}, marke
     };
   }
   if (element.type === "curve" || element.type === "run") {
-    const controlPoint = element.type === "curve"
-      ? getCurveControlPoint(element, { x, y, x2, y2 })
-      : getDefaultCurveControlPoint({ x, y }, { x: x2, y: y2 });
+    const controlPoint = getControlPoint();
     const attributes = {
       d: `M ${x} ${y} Q ${controlPoint.x} ${controlPoint.y} ${x2} ${y2}`,
       fill: "none",
@@ -373,29 +375,6 @@ export function renderTacticalBoardSvgElement(element = {}, markerId = "tactical
   const escapeHtml = typeof options.escapeHtml === "function" ? options.escapeHtml : defaultEscapeHtml;
   const localClamp = typeof options.clamp === "function" ? options.clamp : clamp;
   const isSelected = typeof options.isSelected === "function" ? options.isSelected : () => false;
-  const normalizeColor =
-    typeof options.normalizeColor === "function"
-      ? options.normalizeColor
-      : (value, fallback = "#111827") => {
-        const color = String(value || "").trim();
-        return /^#[0-9a-f]{3,8}$/i.test(color) ? color : fallback;
-      };
-  const getDefaultColor =
-    typeof options.getDefaultColor === "function" ? options.getDefaultColor : () => "#111827";
-  const getRenderStrokeWidth =
-    typeof options.getRenderStrokeWidth === "function" ? options.getRenderStrokeWidth : (value) => localClamp(Number(value) || 1.1, 0.16, 3.15);
-  const getStrokeDasharray =
-    typeof options.getStrokeDasharray === "function" ? options.getStrokeDasharray : () => "";
-  const getDefaultLineStyle =
-    typeof options.getDefaultLineStyle === "function" ? options.getDefaultLineStyle : () => "solid";
-  const getDefaultCurveControlPoint =
-    typeof options.getDefaultCurveControlPoint === "function"
-      ? options.getDefaultCurveControlPoint
-      : tacticalBoardDefaultCurveControlPoint;
-  const getCurveControlPoint =
-    typeof options.getCurveControlPoint === "function"
-      ? options.getCurveControlPoint
-      : (candidate = {}, coordinates = null) => getDefaultCurveControlPoint(candidate, coordinates || candidate);
   const dataAttributeName = String(options.dataAttributeName || "data-tactical-board-element-id");
   const classPrefix = String(options.classPrefix || "tactical-board");
   const hitTargetClassName = String(options.hitTargetClassName || `${classPrefix}-hit-target`);
@@ -403,17 +382,8 @@ export function renderTacticalBoardSvgElement(element = {}, markerId = "tactical
   const idAttribute = `${dataAttributeName}="${escapeHtml(element.id)}"`;
   const selectedClass = isSelected(element.id) ? " is-selected" : "";
   const previewClass = element.preview ? " is-preview" : "";
-  const coordinates = getTacticalBoardElementEndpointCoordinates(element, {
-    clamp: localClamp,
-    getCurveControlPoint,
-  });
-  const x = coordinates?.x ?? tacticalBoardSvgNumber(element.x, 50, localClamp);
-  const y = coordinates?.y ?? tacticalBoardSvgNumber(element.y, 50, localClamp);
-  const x2 = coordinates?.x2 ?? localClamp(x + 10, 0, 100);
-  const y2 = coordinates?.y2 ?? y;
-  const color = normalizeColor(element.color, getDefaultColor(element.type));
-  const lineWidth = getRenderStrokeWidth(element.lineWidth);
-  const dashArray = getStrokeDasharray(element.lineStyle || getDefaultLineStyle(element.type));
+  const { x, y, x2, y2, color, lineWidth, dashArray, getControlPoint } =
+    getTacticalBoardDrawing(element, options, localClamp);
   const dashAttribute = dashArray ? `stroke-dasharray="${escapeHtml(dashArray)}"` : "";
   const elementAttributes = tacticalBoardAttributes(element, "element", options);
   const hitTargetAttributes = tacticalBoardAttributes(element, "hit-target", options);
@@ -443,9 +413,7 @@ export function renderTacticalBoardSvgElement(element = {}, markerId = "tactical
     `;
   }
   if (element.type === "curve" || element.type === "run") {
-    const controlPoint = element.type === "curve"
-      ? getCurveControlPoint(element, { x, y, x2, y2 })
-      : getDefaultCurveControlPoint({ x, y }, { x: x2, y: y2 });
+    const controlPoint = getControlPoint();
     const controlX = controlPoint.x;
     const controlY = controlPoint.y;
     return `

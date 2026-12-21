@@ -1,16 +1,8 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
 import { unsetWarmUpMinutes } from "./session-planner-warm-up-write.mjs";
 import { getTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
 import { renderTeamGoalkeeperRequest } from "./session-goalkeeper-request-renderer.mjs";
-
-function defaultEscapeHtml(value = "") {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
-}
 
 function defaultNormalizeMultiValue(value) {
   if (Array.isArray(value)) {

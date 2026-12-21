@@ -1,13 +1,5 @@
+import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { renderTacticalPlaybackIcon } from "./session-planner-tactical-playback-renderer.mjs";
-
-function defaultEscapeHtml(value = "") {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
-}
 
 function defaultNoop() {
   return "";

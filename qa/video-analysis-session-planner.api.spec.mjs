@@ -1,0 +1,60 @@
+import { expect, test } from "@playwright/test";
+import { createRequire } from "node:module";
+import { sessionPlannerPlayerBoardColorOptions as palette } from "../src/modules/session-planner/session-planner-options.mjs";
+import { sessionPlannerImport } from "../src/modules/video-analysis/services/sessionPlannerImport.js";
+import { sessionGroups, sessionBoundary, moveSessionClock, withSessionContext } from "../src/modules/video-analysis/services/trainingSession.js";
+import { createWorkspaceModuleRuntimeController } from "../src/core/workspace-module-runtime-controller.mjs";
+
+const { normalizeSetup } = createRequire(import.meta.url)("../api/_lib/video-analysis-training.js");
+const date = "2026-06-02";
+const state = {canEdit:true, video:{id:"v"}, match:{id:"m",event_type:"training",match_date:date},
+  players:[{id:"p1"},{id:"p2"}], timeline:{playheadMs:9000}};
+const plan = { palette, trainingCount:1, blocks:[
+  {title:"Press", minutes:1, playerBoardColors:{source1:"#1D8BFF", guest:"#ff4f4f", duplicate:"#ffffff",p2:"#22c55e"}},
+  {title:"Game", minutes:2, playerBoardColors:{p1:"#ffffff"}},
+] };
+
+test("the bridge scopes each read to the current staff user and refuses ambiguous or missing player identities", () => {
+  let user = {id:"coach", teamId:"team"};
+  const runtime = createWorkspaceModuleRuntimeController({
+    getCurrentUser:()=>user, canEditVideoAnalysis:()=>true,
+    getTrainingPlanForVideo:key=>key === date ? plan : null,
+    getPlayerProfilesStateForVideoAnalysis:()=>({players:[
+      {id:"p1", medicalPlayerId:"source1", sourceId:"duplicate"}, {id:"p2",sourceId:"duplicate"},
+    ]}),
+  });
+  const context = runtime.getVideoAnalysisContext();
+  const snapshot = JSON.stringify(plan);
+  const result = sessionPlannerImport(state,context);
+  expect(result.skipped).toBe(2);
+  expect(result.exercises[0].groups).toEqual([{playerId:"p1",bib:"Blue"},{playerId:"p2",bib:"Green"}]);
+  expect(result.exercises[1]).toMatchObject({name:"Game",startMs:60000,endMs:180000});
+  result.exercises[0].groups[0].bib = "Red";
+  expect(JSON.stringify(plan)).toEqual(snapshot);
+  expect(sessionPlannerImport({...state,canEdit:false},context)).toBeNull();
+  expect(sessionPlannerImport({...state,match:{...state.match,event_type:"match"}},context)).toBeNull();
+  expect(sessionPlannerImport({...state,match:{...state.match,match_date:""}},context)).toBeNull();
+  user = {...user,teamId:"other"};
+  expect(sessionPlannerImport(state,context)).toBeNull();
+});
+
+test("bib history is validated, survives older editors, clears selections on seeks and snapshots tagged players only", () => {
+  const exercise = {id:crypto.randomUUID(),name:"Press",pitch:"Pitch 1",startMs:0,endMs:60000,
+    groups:palette.map((item,i)=>({playerId:"p"+i,bib:item.label}))};
+  const change = {playerId:"p1",atMs:10000,bib:"White"};
+  const save = bibChanges=>normalizeSetup({groups:[],exercises:[{...exercise,bibChanges}]},60000);
+  for (const invalid of [{atMs:60000},{atMs:-1},{bib:"invalid"},{playerId:""}]) {
+    expect(()=>save([{...change,...invalid}])).toThrow();
+  }
+  expect(()=>save([change,change])).toThrow();
+  const setup = save([{...change,atMs:20000,bib:""},change]);
+  expect(normalizeSetup({groups:[],exercises:[exercise]},60000,false,setup)).toEqual(setup);
+  const active = {...state,video:{id:"v",metadata:{trainingSetup:setup}},playerSelection:{videoId:"v",ids:["p1"]}};
+  expect(sessionBoundary(active,9999)).toBe(false);
+  const next = moveSessionClock(active,10000);
+  expect(next.playerSelection.ids).toEqual([]);
+  const bib = ms=>sessionGroups(next,ms).find(g=>g.playerId==="p1")?.bib;
+  expect([bib(10000),bib(9999),bib(20000),bib(60000)]).toEqual(["White","Red",undefined,undefined]);
+  const clip = {matchId:"m",videoId:"v",startMs:4000,metadata:{taggedAtMs:10000},players:[{player_id:"p1"}]};
+  expect(withSessionContext(next,clip).metadata.trainingExercise.groups).toEqual([{playerId:"p1",bib:"White"}]);
+});

@@ -1014,6 +1014,14 @@ sessionPlannerState = readSessionPlannerState();
 }
 return sessionPlannerState;
 }
+function canReadScheduledPlan() {
+  if (!getWorkspaceById("schedule") || !getWorkspaceById("session-planner")) return false;
+  const bridge = getCentralStateBridge();
+  if (!bridge?.getReadScope?.()) return false;
+  if (win.platformAuthStore?.isDevMode?.()) return true;
+  return Boolean(bridge.isHydrated?.() &&
+    (bridge.isKeyHydrated?.(sessionPlannerStorageKey) || bridge.getStatus?.()?.metadata?.[sessionPlannerStorageKey]));
+}
 const periodizationRenderer = createPeriodizationRenderer({
 escapeHtml,
 formatDateValue: formatScheduleDateValue,
@@ -1026,14 +1034,7 @@ isOffDay: isPeriodizationOffDay,
 getScheduleEventsForDate,
 getSessionPlannerState: getPeriodizationSessionPlannerState,
 getInsightsScope: getPeriodizationInsightsScope,
-canCheckWeekPlan: () => {
-  if (!getWorkspaceById("schedule") || !getWorkspaceById("session-planner")) return false;
-  const bridge = getCentralStateBridge();
-  if (!bridge?.getReadScope?.()) return false;
-  if (win.platformAuthStore?.isDevMode?.()) return true;
-  return Boolean(bridge.isHydrated?.() &&
-    (bridge.isKeyHydrated?.(sessionPlannerStorageKey) || bridge.getStatus?.()?.metadata?.[sessionPlannerStorageKey]));
-},
+canCheckWeekPlan: canReadScheduledPlan,
 getPlanCheckIcon: source => source === "clock" ? renderSessionPlannerActionIcon("clock") : getTopIconSvg(source),
 getMultiSelectOpenField: getPeriodizationMultiSelectOpenField,
 renderActionIcon: renderSessionPlannerActionIcon,
@@ -1969,6 +1970,16 @@ getScoutingStateForTransferRoom: () => scoutingState || readScoutingState(),
 getSessionPlannerExerciseLibrary: () => sessionPlannerExerciseLibrary,
 getSessionPlannerExerciseLibraryFolders: () => sessionPlannerExerciseLibraryFolders,
 getSessionPlannerState: () => sessionPlannerState,
+getTrainingPlanForVideo: date => {
+  if (!canReadScheduledPlan() || !getWorkspaceById("analysis-room")) return null;
+  const blocks = getPeriodizationSessionPlannerState()?.sessions?.[date]?.blocks;
+  if (!Array.isArray(blocks) || !blocks.length) return null;
+  return {
+    trainingCount: getScheduleEventsForDate(date).filter(isScheduleSessionEvent).length,
+    palette: sessionPlannerPlayerBoardColorOptions,
+    blocks: blocks.map(({ title, label, minutes, playerBoardColors }) => ({ title, label, minutes, playerBoardColors })),
+  };
+},
 getTransferRoomState: () => transferRoomState,
 getUserTeamId,
 getUserTeamName,

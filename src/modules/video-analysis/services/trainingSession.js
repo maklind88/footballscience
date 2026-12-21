@@ -1,7 +1,7 @@
 import { activeMediaAngle } from "./mediaProductionService.js";
 import { inferEventType } from "./videoLibraryService.js";
 
-export const bibs = ["Blue", "Red", "Green"];
+export const bibs = ["Blue", "Red", "Green", "Yellow", "Black", "White"];
 export const matchGroups = ["Starting XI", "Bench"];
 export const pitchRequired = "Choose an exercise before tagging.";
 
@@ -26,9 +26,14 @@ export function playerSelection(state) {
   return selection;
 }
 
+export function trainingGroupKey(state, ms = state.timeline?.playheadMs ?? 0) {
+  const exercise = exerciseAt(state, ms);
+  const last = exercise?.bibChanges?.findLast(change => change.atMs <= ms);
+  return JSON.stringify([exercise?.id, last?.atMs]);
+}
+
 function groupKey(state) {
-  const exercise = exerciseAt(state, state.timeline?.playheadMs ?? 0);
-  return JSON.stringify([state.staff?.viewerId, state.video.id, setupFor(state).revision, exercise?.id]);
+  return JSON.stringify([state.staff?.viewerId, state.video.id, setupFor(state).revision, trainingGroupKey(state)]);
 }
 
 // In-memory only. Reuse a confirmed group on its own drill, never a partial roster.
@@ -52,9 +57,21 @@ export function afterPlayerTag(state, ids, confirmed) {
   return next;
 }
 
+export function groupsAt(exercise, defaults, ms) {
+  const rows = exercise?.groups ?? defaults;
+  if (!exercise?.bibChanges?.length) return rows;
+  const active = new Map(rows.map(row => [row.playerId, row.bib]));
+  for (const { atMs, playerId, bib } of exercise.bibChanges) {
+    if (atMs > ms) break;
+    if (bib) active.set(playerId, bib);
+    else active.delete(playerId);
+  }
+  return [...active].map(([playerId, bib]) => ({ playerId, bib }));
+}
+
 export function sessionGroups(state, ms = state.timeline?.playheadMs ?? 0) {
   const setup = setupFor(state);
-  if (isTraining(state)) return exerciseAt(state, ms)?.groups ?? setup.groups;
+  if (isTraining(state)) return groupsAt(exerciseAt(state, ms), setup.groups, ms);
   if (!setup.substitutions?.length) return setup.groups;
   const lineup = new Map(setup.groups.map(g => [g.playerId, g.bib]));
   for (const sub of setup.substitutions) {
@@ -76,7 +93,8 @@ export function sessionBoundary(state, ms) {
   if (setup.substitutions?.some(s => (s.atMs <= ms) !== (s.atMs <= previous))) return true;
   // An overlap can start or end while the selected pitch stays the same.
   return !!setup.exercises.length && isTraining(state) && setup.exercises.some(ex =>
-    (ms >= ex.startMs && ms < ex.endMs) !== (previous >= ex.startMs && previous < ex.endMs));
+    (ms >= ex.startMs && ms < ex.endMs) !== (previous >= ex.startMs && previous < ex.endMs) ||
+    (ms >= ex.startMs && ms < ex.endMs && ex.bibChanges?.some(c => (ms >= c.atMs) !== (previous >= c.atMs))));
 }
 
 export function moveSessionClock(state, ms) {
@@ -85,7 +103,7 @@ export function moveSessionClock(state, ms) {
     if (isMatch(state)) next = selectPlayers(state, { ids: [] });
     else {
       const current = exerciseAt(state, ms);
-      const changed = !current || current.id !== exerciseAt(state, state.timeline?.playheadMs ?? 0)?.id;
+      const changed = !current || trainingGroupKey(state, ms) !== trainingGroupKey(state);
       const parallel = exercisesAt(state, ms).length > 1;
       next = selectPlayers(state, {
         ...(changed ? { ids: [], bib: "" } : {}),
@@ -165,7 +183,11 @@ export function withSessionContext(state, clip) {
   }
   if (exercise && !metadata.observationOf) {
     if (isMatch(state)) metadata.matchHalf = exercise.name;
-    else metadata.trainingExercise = { id: exercise.id, pitch: exercise.pitch, name: exercise.name };
+    else {
+      metadata.trainingExercise = { id: exercise.id, pitch: exercise.pitch, name: exercise.name };
+      const ids = new Set((clip.players || []).map(p => p.playerId || p.player_id));
+      if (ids.size) metadata.trainingExercise.groups = sessionGroups(state, at).filter(g => ids.has(g.playerId));
+    }
   }
   return { ...clip, metadata };
 }

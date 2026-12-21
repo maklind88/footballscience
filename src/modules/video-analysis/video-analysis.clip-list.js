@@ -2,6 +2,7 @@ import { getRoot, isFsPlayerInteractionActive, runtime } from "./video-analysis.
 import { isSameVideoSession } from "./services/localVideoSessionService.js";
 import { shouldLoadMetadata, shouldPreservePlaybackPreparation } from "./video-analysis.media-access.js";
 import { isTraining, updateSetup } from "./services/trainingSession.js";
+import { plannerPreview } from "./services/sessionPlannerImport.js";
 import { timelineClipLimit } from "./timeline/timeline.staff-sync.js";
 import { normalizeClipInstance } from "./domain/clipInstance.model.js";
 import { clipHasTag, clipMatchesOwner } from "./services/tagPanelStateService.js";
@@ -92,6 +93,7 @@ export async function loadClips(nextFilters = null, { background = false, expect
     if (filters.tag) clips = clips.filter((clip) => clipHasTag(clip, filters.tag));
     if (filters.ownerId) clips = clips.filter((clip) => clipMatchesOwner(clip, filters.ownerId));
     const restore = background && preserveTimelineViewport(getRoot(run.context));
+    const plan = plannerPreview(run.store.getState(), run.context);
     run.store.update((current) => {
       const preservePlaybackPreparation = shouldPreservePlaybackPreparation(current);
       const pendingArchiveIds = new Set(uniqueClipIds(current.timeline?.pendingArchiveClipIds || []));
@@ -100,6 +102,7 @@ export async function loadClips(nextFilters = null, { background = false, expect
         : clips;
       return {
         ...updateSetup(current, query.videoId, trainingSetup),
+        plannerPreview: plan,
         staff: viewerId ? { ...current.staff, viewerId } : current.staff,
         pendingTagVideo: query.videoId,
         pendingTagCount: run.recovery.list(viewerId ? { ...current, staff: { ...current.staff, viewerId } } : current).length,

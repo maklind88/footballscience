@@ -34,7 +34,7 @@ export function renderPlayerRoster(state) {
   const { multi, ids, bib } = playerSelection(state);
   const match = isMatch(state);
   const groups = sessionGroups(state);
-  const labels = match ? matchGroups : bibs;
+  const labels = match ? matchGroups : bibs.filter(bib => groups.some(row => row.bib === bib));
   const buckets = new Map(labels.map(label => [label, []]));
   for (const p of state.players) buckets.get(groupFor(state, p.id))?.push(p);
   buckets.set("", state.players);

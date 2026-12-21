@@ -1,10 +1,11 @@
 import { escapeHtml as html } from "./renderHelpers.js";
 import { playerHeaderIcon as icon } from "./playerHeaderIcons.js";
-import { exerciseAt, exerciseLanes, exercisesAt, isMatch, isTraining, overlapsExercise, pitchRequired,
+import { exerciseAt, exerciseLanes, exercisesAt, isMatch, isTraining, moveSessionClock, overlapsExercise, pitchRequired,
   selectedExercise, selectPlayers, setupFor, updateSetup } from "../services/trainingSession.js";
 import { bindDrillGroups, bindLineup, drillGroupFields, lineupFields } from "./SessionAssignments.js";
 import { selectStaff } from "../timeline/timeline.staff.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
+import { sessionPlannerImport, trainingDate } from "../services/sessionPlannerImport.js";
 
 export function trainingRows(state, durationMs) {
   const match = isMatch(state);
@@ -28,12 +29,20 @@ export function trainingRows(state, durationMs) {
   </div>`).join("");
 }
 
+function bibSummary(groups) {
+  if (!groups?.length) return "";
+  const totals = new Map();
+  for (const { bib } of groups) totals.set(bib, (totals.get(bib) || 0) + 1);
+  return `<span class="fs-plan-totals">${[...totals].map(([bib, count]) =>
+    `<span data-bib="${html(bib)}" title="${html(bib)}" aria-label="${html(bib)} ${count}">${count}</span>`).join("")}</span>`;
+}
+
 function exerciseFields(ex) {
   return `<fieldset class="fs-exercise" data-id="${html(ex.id)}">
-    <label>Exercise<input required name="name" maxlength="60" value="${html(ex.name)}"></label>
+    <label><span class="fs-plan-name">Exercise ${bibSummary(ex.groups)}</span><input required name="name" maxlength="60" value="${html(ex.name)}"></label>
     <label hidden>Pitch<input disabled required name="pitch" maxlength="32" value="${html(ex.pitch)}"></label>
-    <label>Start (s)<input required type="number" name="start" min="0" value="${Math.round(ex.startMs / 1000)}"></label>
-    <label>End (s)<input required type="number" name="end" min="1" value="${Math.round(ex.endMs / 1000)}"></label>
+    <label>Start (s)<input required type="number" name="start" min="0" value="${ex.startMs == null ? "" : Math.round(ex.startMs / 1000)}"></label>
+    <label>End (s)<input required type="number" name="end" min="1" value="${ex.endMs == null ? "" : Math.round(ex.endMs / 1000)}"></label>
     <button type="button" data-parallel title="Add parallel exercise">${icon("plus")} Parallel</button>
     <button type="button" data-remove title="Remove exercise" aria-label="Remove exercise">${icon("x")}</button>
   </fieldset>`;
@@ -101,6 +110,17 @@ export function sessionDialog(doc, title, content, submitText, save) {
   return dialog;
 }
 
+function plannerBar(plan, loaded) {
+  if (!plan) return "";
+  return `<div class="fs-plan-bar">
+    <strong>Session Planner · ${html(plan.date)} · ${plan.exercises.length} exercises</strong>
+    ${plan.ambiguous ? "<span>Multiple sessions on this date</span>" : ""}
+    ${plan.skipped ? `<span>Unmatched bibs: ${plan.skipped}</span>` : ""}
+    ${loaded ? '<span>Planned times</span><button type="button" data-manual>Start empty</button>' :
+      '<button type="button" data-import>Use plan for this video</button>'}
+  </div>`;
+}
+
 function editPlan(doc, run, groups, ms, addSub = false) {
   const state = run.store.getState();
   const { revision, exercises, groups: assignments, substitutions } = setupFor(state);
@@ -108,22 +128,38 @@ function editPlan(doc, run, groups, ms, addSub = false) {
   const clipEnd = state.video.duration_ms || state.videoRef?.durationMs || 86400000;
   const button = `<button type="button" data-add>${icon("plus")} Add exercise</button>`;
   const match = isMatch(state);
+  let plan;
+  if (!match && !groups) {
+    try { plan = sessionPlannerImport(state, run.context); }
+    catch { plan = null; }
+  }
+  const draft = [...exercises];
+  const planned = () => plan.exercises.map(ex => ({ ...ex, id: doc.defaultView.crypto.randomUUID() }));
+  let loaded = Boolean(plan && !plan.ambiguous && !revision && !draft.length && !assignments.length);
+  if (loaded) draft.push(...planned());
   const dialog = sessionDialog(doc, match ? (groups ? "Match lineup" : "Match halves") : groups ? "Training groups" : "Exercises",
-    groups ? (match ? lineupFields(state) : drillGroupFields(state, ms)) : match ? matchFields(exercises) : exercises.map(exerciseFields).join("") + button,
+    groups ? (match ? lineupFields(state) : drillGroupFields(state, ms)) : match ? matchFields(exercises) :
+      plannerBar(plan, loaded) + draft.map(exerciseFields).join("") + button,
     match ? (groups ? "Save lineup" : "Save halves") : groups ? "Save groups" : "Save exercises", async form => {
       const setup = { groups: assignments, exercises, ...(match ? { substitutions } : {}) };
       if (groups) {
         Object.assign(setup, readAssignments());
       } else {
         setup.exercises = [...form.querySelectorAll("fieldset")].filter(row => !match || row.elements.namedItem("half").checked).map(row => ({
-          ...exercises.find(ex => ex.id === row.dataset.id),
+          ...draft.find(ex => ex.id === row.dataset.id),
           id: row.dataset.id || doc.defaultView.crypto.randomUUID(),
           name: row.elements.namedItem(match ? "half" : "name").value.trim(),
           pitch: match ? "Match" : row.elements.namedItem("pitch").value.trim() || "Pitch 1",
           startMs: row.elements.namedItem("start").valueAsNumber * 1000, endMs: row.elements.namedItem("end").valueAsNumber * 1000,
         }));
       }
-      if (run.store.getState().video?.id !== state.video.id) throw new Error("Session changed.");
+      const current = run.store.getState();
+      if (!current.canEdit || current.video?.id !== state.video.id || current.match?.id !== state.match.id ||
+        (loaded && trainingDate(current) !== plan.date)) throw new Error("Session changed.");
+      if (loaded && !run.context.getTrainingPlan(plan.date)) throw new Error("Plan unavailable. Reopen the video.");
+      if (!match && setup.exercises.some(ex => !ex.name || ex.name.length > 60 || ex.endMs <= ex.startMs || ex.endMs > clipEnd)) {
+        throw new Error("Check exercise names and times against the recording.");
+      }
       const result = await run.clips.saveTrainingSetup({
         matchId: state.match.id, videoId: state.video.id, expectedRevision: revision, setup, ...(match ? { matchSetup: true } : {}),
       });
@@ -140,6 +176,39 @@ function editPlan(doc, run, groups, ms, addSub = false) {
   dialog.addEventListener("input", event => { if (event.target.type === "number") refresh(); });
   refresh();
   const add = dialog.querySelector("[data-add]");
+  const manual = dialog.querySelector("[data-manual]");
+  if (manual) manual.onclick = () => {
+    dialog.querySelectorAll("fieldset").forEach(row => row.remove());
+    manual.closest(".fs-plan-bar").remove();
+    loaded = false;
+    add.click();
+  };
+  const use = dialog.querySelector("[data-import]");
+  if (use) use.onclick = () => {
+    const rows = [...dialog.querySelectorAll("fieldset")];
+    const incoming = planned();
+    // Never replace saved timing, assignments, IDs or changes. Fill only unique matches.
+    for (const row of rows) {
+      const name = row.elements.namedItem("name").value.trim();
+      const saved = draft.find(ex => ex.id === row.dataset.id);
+      if (!saved && !name && rows.length === 1) row.remove();
+      if (!saved || saved.groups || saved.bibChanges?.length || !name) continue;
+      const matches = incoming.filter(ex => ex.name === name);
+      if (matches.length !== 1 || rows.filter(other => other.elements.namedItem("name").value.trim() === name).length !== 1) continue;
+      const groups = matches[0].groups;
+      if (!groups.length) continue;
+      draft[draft.indexOf(saved)] = { ...saved, groups };
+      row.querySelector(".fs-plan-name").insertAdjacentHTML("beforeend", bibSummary(groups));
+    }
+    const names = new Set(rows.map(row => row.elements.namedItem("name").value.trim()));
+    for (const ex of incoming.filter(ex => !names.has(ex.name))) {
+      draft.push(ex);
+      add.insertAdjacentHTML("beforebegin", exerciseFields(ex));
+    }
+    loaded = true;
+    use.replaceWith("Planned times · Existing exercises kept");
+    refresh();
+  };
   add.onclick = () => {
     const ends = [...dialog.querySelectorAll("[name=end]")].map(el => el.valueAsNumber).filter(Number.isFinite);
     const startMs = (ends.length ? Math.max(...ends) : Math.floor(ms / 1000)) * 1000;
@@ -170,7 +239,7 @@ function editPlan(doc, run, groups, ms, addSub = false) {
     refresh();
     row.nextElementSibling.querySelector("input").focus();
   });
-  if (!exercises.length) add.click();
+  if (!draft.length) add.click();
 }
 
 export function handlePlan(target, run, getTime, seek) {
@@ -188,7 +257,12 @@ export function handlePlan(target, run, getTime, seek) {
   }
   if (action === "groups" || action === "exercises") {
     if (!state.canEdit) return true;
-    editPlan(node.ownerDocument, run, action === "groups", getTime());
+    const ms = getTime();
+    if (isTraining(state)) {
+      node.closest("[data-video-analysis-fs-player-workstation]")?.querySelector("[data-video-analysis-video]")?.pause();
+      run.store.update(current => moveSessionClock(current, ms));
+    }
+    editPlan(node.ownerDocument, run, action === "groups", ms);
     return true;
   }
   if ((action === "switch-pitch" || action === "focus") && isTraining(state)) {

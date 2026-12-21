@@ -1,9 +1,15 @@
 import { escapeHtml as html } from "./renderHelpers.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
-import { bibs, exerciseAt, exercisesAt, isTraining, lastTrainingGroup, playerSelection, sessionGroups } from "../services/trainingSession.js";
+import { bibs, exerciseAt, exercisesAt, isTraining, lastTrainingGroup, playerSelection, sessionGroups, setupFor } from "../services/trainingSession.js";
+import { trainingDate } from "../services/sessionPlannerImport.js";
 
 export function activeTrainingExercise(state) {
   if (!isTraining(state)) return "";
+  const plan = state.plannerPreview;
+  if (state.canEdit && plan?.videoId === state.video.id && plan.date === trainingDate(state) && !setupFor(state).exercises.length) {
+    return `<button class="fs-plan-preview" type="button" data-fs-session="exercises" title="Review Session Planner exercises">
+      Session Planner · ${plan.count}</button>`;
+  }
   const current = exerciseAt(state, state.timeline?.playheadMs ?? 0);
   if (!current) return "";
   const time = ms => formatVideoTime(ms).replace(/^0:/, "");
@@ -41,7 +47,7 @@ export function lastGroupButton(state) {
 export function trainingGroupButtons(state) {
   if (!state.canEdit || !sessionGroups(state).length) return "";
   const selected = new Set(playerSelection(state).ids);
-  const buttons = ["", ...bibs].map(bib => {
+  const buttons = ["", ...bibs.filter(bib => members(state, bib).length)].map(bib => {
     const ids = members(state, bib);
     const count = ids.filter(id => selected.has(id)).length;
     const checked = count === 0 ? "false" : count === ids.length ? "true" : "mixed";

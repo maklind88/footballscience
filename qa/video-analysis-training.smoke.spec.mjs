@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import ffmpegPath from "ffmpeg-static";
+import { sessionPlannerPlayerBoardColorOptions as palette } from "../src/modules/session-planner/session-planner-options.mjs";
 
 async function open(page, width = 1418, eventType = "training", setup = null, media = "") {
   await page.setViewportSize({ width, height: 758 });
@@ -16,6 +17,7 @@ async function open(page, width = 1418, eventType = "training", setup = null, me
       timeline: { playheadMs: setup ? 42000 : 0 },
       players: Array.from({ length: 28 }, (_, i) => ({ id: "p" + i, number: String(i), name: "Player " + i })),
     };
+    if (window.__videoAnalysisTrainingPlans) window.__videoAnalysisInitialState.match.schedule_day_key = "2026-06-02";
     if (media) {
       const state = window.__videoAnalysisInitialState;
       state.timeline.playheadMs = 0;
@@ -46,6 +48,69 @@ async function open(page, width = 1418, eventType = "training", setup = null, me
 }
 
 const saves = page => page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "save-clip").map(r => r.body.clip));
+
+async function plannedTraining(page, trainingCount = 1) {
+  const colors = Object.fromEntries(Array.from({length:28}, (_,i) => ["p" + i, palette[i % palette.length].value]));
+  await page.addInitScript(plan => { window.__videoAnalysisTrainingPlans = {"2026-06-02":plan}; }, {
+    palette, trainingCount, blocks:[
+      {title:"Rondo", minutes:4, playerBoardColors:colors},
+      {title:"Press", minutes:6, playerBoardColors:{p0:"#fbbf24"}},
+    ],
+  });
+  await open(page, 1418, "training", {revision:0, exercises:[], groups:[]});
+}
+
+test("Session Planner prefills 28 players and six colors, with a timed correction only in this exercise", async ({page}, info) => {
+  await plannedTraining(page);
+  await page.getByTitle("Review Session Planner exercises").click();
+  const editor = page.getByRole("dialog", {name:"Exercises"});
+  await expect(editor.locator("[name=name]").first()).toHaveValue("Rondo");
+  await expect(editor.locator("[name=start]").last()).toHaveValue("240");
+  await expect(editor.locator("[name=end]").last()).toHaveValue("600");
+  await editor.screenshot({path:info.outputPath("planner-import.png")});
+  await editor.getByText("Save exercises").click();
+  const players = page.locator("[data-video-analysis-player-tag]");
+  const player = page.locator("[data-video-analysis-player-tag=p0]");
+  await expect(player).toHaveAttribute("data-bib","Blue");
+  expect(await players.evaluateAll(buttons => buttons.map(button => button.dataset.bib))).toEqual(
+    Array.from({length:28}, (_,i) => palette[i % palette.length].label));
+  const groups = page.locator("[data-fs-session=groups]");
+  await groups.click();
+  const dialog = page.getByRole("dialog",{name:"Training groups"});
+  await expect(dialog.getByText("From 00:42")).toHaveAttribute("aria-pressed","true");
+  await dialog.locator('[data-id="p0"]').selectOption("Red");
+  await dialog.screenshot({path:info.outputPath("timed-bibs.png")});
+  await page.setViewportSize({width:390,height:758});
+  expect(await dialog.locator("section").evaluate(el=>el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.setViewportSize({width:1418,height:758});
+  await dialog.getByText("Save groups").click();
+  await expect(player).toHaveAttribute("data-bib","Red");
+  await player.click();
+  await expect.poll(async () => (await saves(page))[0]?.metadata?.trainingExercise?.groups).toEqual([{playerId:"p0",bib:"Red"}]);
+  await page.locator(".fs-drill-row").getByText("Rondo").click();
+  await expect(player).toHaveAttribute("data-bib","Blue");
+  await page.locator(".fs-drill-row").getByText("Press").click();
+  await expect(player).toHaveAttribute("data-bib","Yellow");
+  await page.locator(".video-analysis-clip-block").first().click();
+  await expect(player).toHaveAttribute("data-bib","Red");
+  await groups.click();
+  await dialog.getByRole("button",{name:/Remove change/}).click();
+  await dialog.getByText("Save groups").click();
+  await expect(player).toHaveAttribute("data-bib","Blue");
+  expect((await saves(page)).length).toBe(1);
+});
+
+test("two sessions on one date require an explicit plan choice and cancel leaves the setup untouched", async ({page}) => {
+  await plannedTraining(page, 2);
+  await page.getByTitle("Review Session Planner exercises").click();
+  const editor = page.getByRole("dialog", {name:"Exercises"});
+  await expect(editor.locator("[name=name]")).toHaveValue("");
+  await editor.getByText("Use plan for this video").click();
+  await expect(editor.locator("[name=name]").first()).toHaveValue("Rondo");
+  await editor.getByText("Cancel").click();
+  await expect(page.locator(".fs-exercise-segment")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "save-training-setup"))).toEqual([]);
+});
 
 test("match roster searches safely, tags by number and offers a substitution without changing the lineup on cancel", async ({ page }, info) => {
   await open(page, 1418, "match");

@@ -247,19 +247,42 @@ dialog.fs-training-editor input[type=checkbox] { width:16px; height:16px; min-he
   margin-block: -10px;
   border-bottom: 1px solid #d9dfe5;
 }
-dialog.fs-training-editor .fs-bib-palette button[aria-pressed=true] {
+dialog.fs-training-editor :is(.fs-bib-scope, .fs-bib-palette) button[aria-pressed=true] {
   background: #eff5ff;
   border-color: #1561c5;
   box-shadow: inset 0 0 0 1px #1561c5;
 }
 .fs-bib-palette span { font-variant-numeric: tabular-nums; color: #52647b; }
-.fs-bib-palette button::before, .fs-assignment button::before {
+.fs-bib-palette button::before, .fs-assignment button::before, .fs-plan-totals [data-bib]::before {
   content: "";
   flex: none;
   width: 9px;
   height: 9px;
   border-radius: 50%;
   background: var(--bib, #d9dfe5);
+  box-shadow: inset 0 0 0 1px #15233338;
+}
+.fs-bib-scope, .fs-bib-history, .fs-plan-bar, .fs-plan-name, .fs-plan-totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+dialog.fs-training-editor .fs-bib-scope[hidden], .fs-bib-history:empty { display: none; }
+.fs-plan-totals { margin-left: auto; color: #475569; }
+.fs-plan-totals [data-bib] { display: inline-flex; align-items: center; gap: 3px; }
+.fs-plan-bar, #analysisRoomWorkspace button.fs-plan-preview {
+  padding: 8px 10px;
+  color: #075f53;
+  background: #e4f6f0;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.fs-plan-bar strong { margin-right: auto; }
+dialog.fs-training-editor .fs-bib-history button { overflow-wrap: anywhere; white-space: normal; max-width: 100%; }
+@media (min-width: 761px) {
+  .fs-bib-palette { grid-template-columns: repeat(7,minmax(0,1fr)); }
+  dialog.fs-training-editor .fs-bib-palette button { padding-inline: 3px; gap: 4px; }
 }
 .fs-assignment { display: grid; grid-template-columns: minmax(0,1fr) 90px; gap: 5px; align-items: center; }
 dialog.fs-training-editor .fs-assignment button {
@@ -329,7 +352,7 @@ dialog.fs-training-editor .fs-moment-heading button[aria-pressed=true] {
   dialog.fs-training-editor fieldset.fs-exercise [data-parallel] { grid-area: auto / 3; }
   dialog.fs-training-editor .fs-exercise + .fs-exercise { border-top: 1px solid #d9dfe5; padding-top: 8px; }
   .fs-bib-list { grid-template-columns: 1fr; }
-  .fs-bib-palette { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .fs-bib-palette { grid-template-columns: repeat(auto-fit, minmax(94px,1fr)); }
   dialog.fs-training-editor fieldset { grid-template-columns: 1fr 1fr auto; }
   dialog.fs-training-editor fieldset label:first-child { grid-column: span 2; }
   dialog.fs-training-editor fieldset label:nth-child(3) { grid-column: 1; }

@@ -166,9 +166,15 @@ dialog.fs-training-editor button svg { width: 14px; height: 14px; flex: none; }
   padding: 3px 6px;
 }
 
-:is(#analysisRoomWorkspace,dialog.fs-training-editor) [data-bib="Blue"] { --bib: #2666d9; }
-:is(#analysisRoomWorkspace,dialog.fs-training-editor) [data-bib="Red"] { --bib: #d13850; }
-:is(#analysisRoomWorkspace,dialog.fs-training-editor) [data-bib="Green"] { --bib: #068256; }
+:is(#analysisRoomWorkspace,dialog.fs-training-editor) [data-bib="Blue"] { --bib: #1d8bff; }
+:is(#analysisRoomWorkspace,dialog.fs-training-editor) [data-bib="Red"] { --bib: #ff4f4f; }
+:is(#analysisRoomWorkspace,dialog.fs-training-editor) [data-bib="Green"] { --bib: #22c55e; }
+:is(#analysisRoomWorkspace,dialog.fs-training-editor) [data-bib="Yellow"] { --bib: #fbbf24; }
+:is(#analysisRoomWorkspace,dialog.fs-training-editor) [data-bib="Black"] { --bib: #1d1d1f; }
+:is(#analysisRoomWorkspace,dialog.fs-training-editor) [data-bib="White"] { --bib: #fff; }
+#analysisRoomWorkspace .fs-roster-grid [data-bib="White"] i,
+#analysisRoomWorkspace .fs-bibs [data-bib="White"]::before,
+#analysisRoomWorkspace .video-analysis-player-tag-button[data-bib="White"]::after { box-shadow: 0 0 0 1px #8996a5; }
 #analysisRoomWorkspace [data-bib="Starting XI"] { --bib: #068256; }
 #analysisRoomWorkspace [data-bib="Bench"] { --bib: #79859b; }
 

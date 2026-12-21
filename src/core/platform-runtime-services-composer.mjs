@@ -307,6 +307,7 @@ export function createPlatformRuntimeServices(deps = {}) {
     getPlatformTeamLogoUrl,
     getScheduleStateForGameplan,
     getScheduleStateForVideoAnalysis: () => deps.getScheduleState?.() || readScheduleState(),
+    getTrainingPlanForVideo: deps.getTrainingPlanForVideo,
     getPlayerProfilesStateForGameplan,
     openPresentationMode,
     getPlayerProfilesStateForVideoAnalysis: () => deps.getPlayerProfilesState?.() || readPlayerProfilesState(),

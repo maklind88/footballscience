@@ -15,6 +15,7 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
     formatUserName = null,
     getScheduleStateForGameplan = () => ({}),
     getScheduleStateForVideoAnalysis = getScheduleStateForGameplan,
+    getTrainingPlanForVideo = () => null,
     getPlayerProfilesStateForGameplan = () => ({}),
     getPlayerProfilesStateForVideoAnalysis = getPlayerProfilesStateForGameplan,
     getPlayerProfilesStateForIdp = getPlayerProfilesStateForVideoAnalysis,
@@ -241,6 +242,12 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
       teamLogoUrl: getPlatformTeamLogoUrl(team),
       getAuthToken,
       getScheduleState: getScheduleStateForVideoAnalysis,
+      getTrainingPlan: date => {
+        const user = getCurrentUser();
+        if (!user?.id || currentUser?.id !== user.id || currentUser.teamId !== user.teamId ||
+          !canEditVideoAnalysis() || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+        return getTrainingPlanForVideo(date);
+      },
       getPlayerProfilesState: getPlayerProfilesStateForVideoAnalysis,
       canEdit: canEditVideoAnalysis,
     };

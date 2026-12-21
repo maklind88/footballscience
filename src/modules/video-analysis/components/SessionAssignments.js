@@ -1,6 +1,6 @@
 import { escapeHtml as html } from "./renderHelpers.js";
 import { playerHeaderIcon as icon } from "./playerHeaderIcons.js";
-import { bibs, exerciseAt, overlapsExercise, setupFor } from "../services/trainingSession.js";
+import { bibs, exerciseAt, groupsAt, overlapsExercise, setupFor } from "../services/trainingSession.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 
 function playerName(player) {
@@ -14,24 +14,35 @@ export function drillGroupFields(state, ms) {
     <label>Groups for<select data-scope><option value="">Session defaults</option>${exercises.map(ex =>
       `<option value="${html(ex.id)}" ${current?.id === ex.id ? "selected" : ""}>${html(ex.name + " · " +
         (overlapsExercise(ex, exercises) ? ex.pitch : formatVideoTime(ex.startMs)))}</option>`).join("")}
-    </select></label><button type="button" data-inherit>Use session defaults</button></div>` : ""}
+    </select></label><button type="button" data-inherit>Use session defaults</button></div>
+    <div class="fs-bib-scope" role="group" aria-label="Apply to" hidden>
+      <strong>Apply to</strong><button type="button" data-whole>Whole exercise</button>
+      <button type="button" data-from>From ${formatVideoTime(ms).replace(/^0:/, "")}</button>
+    </div><div class="fs-bib-history"></div>` : ""}
     <div class="fs-bib-palette" role="group" aria-label="Assign bib">
       ${[...bibs, ""].map(bib => `<button type="button" data-bib="${bib}" aria-pressed="${bib === bibs[0]}">
         ${bib || "None"} <span></span></button>`).join("")}
     </div><div class="fs-bib-list"></div>`;
 }
 
-export function bindDrillGroups(dialog, state) {
+export function bindDrillGroups(dialog, state, ms) {
   const { groups, exercises } = setupFor(state);
   const draft = new Map([["", groups]]);
   for (const ex of exercises) if (ex.groups) draft.set(ex.id, ex.groups);
   const scope = dialog.querySelector("[data-scope]");
+  const choice = dialog.querySelector(".fs-bib-scope");
+  const history = dialog.querySelector(".fs-bib-history");
+  const changes = new Map(exercises.map(ex => [ex.id, [...(ex.bibChanges || [])]]));
+  let timed = true;
   const reset = dialog.querySelector("[data-inherit]");
   const list = dialog.querySelector(".fs-bib-list");
   const palette = dialog.querySelector(".fs-bib-palette");
   const colors = [...palette.querySelectorAll("button")];
   let color = bibs[0];
   const key = () => scope?.value || "";
+  const active = () => exercises.find(ex => ex.id === key());
+  const canTime = () => active()?.startMs < ms && ms < active().endMs;
+  const timedEdit = () => timed && canTime();
   const refresh = () => {
     const totals = new Map();
     for (const select of list.querySelectorAll("select")) {
@@ -46,11 +57,20 @@ export function bindDrillGroups(dialog, state) {
     }
     if (reset) {
       reset.hidden = !key();
-      reset.disabled = !draft.has(key());
+      reset.disabled = !draft.has(key()) && !changes.get(key())?.length;
+      choice.hidden = !canTime();
+      choice.querySelector("[data-whole]").setAttribute("aria-pressed", String(!timedEdit()));
+      choice.querySelector("[data-from]").setAttribute("aria-pressed", String(timedEdit()));
+      history.innerHTML = (changes.get(key()) || []).map(({playerId, atMs, bib}, index) => {
+        const name = state.players.find(p => p.id === playerId)?.name || "Player";
+        const label = formatVideoTime(atMs).replace(/^0:/, "") + " · " + name + " · " + (bib || "None");
+        return `<button type="button" data-undo-bib="${index}" aria-label="Remove change: ${html(label)}">
+          ${html(label)} ${icon("x")}</button>`;
+      }).join("");
     }
   };
   const render = () => {
-    const rows = draft.get(key()) || draft.get("");
+    const rows = groupsAt({groups:draft.get(key()), bibChanges:changes.get(key())}, draft.get(""), timedEdit() ? ms : -1);
     list.innerHTML = state.players.map(p => {
       const bib = rows.find(r => r.playerId === p.id)?.bib || "";
       return `<div class="fs-assignment"><button type="button" data-assign-player>${playerName(p)}</button>
@@ -61,6 +81,16 @@ export function bindDrillGroups(dialog, state) {
   };
   const assign = target => {
     const playerId = target.dataset.id;
+    if (timedEdit()) {
+      const next = changes.get(key()).filter(c => c.playerId !== playerId || c.atMs !== ms);
+      const before = groupsAt({groups:draft.get(key()), bibChanges:next}, draft.get(""), ms);
+      if ((before.find(row => row.playerId === playerId)?.bib || "") !== target.value) {
+        next.push({ playerId, atMs:ms, bib:target.value });
+      }
+      changes.set(key(), next.sort((a,b) => a.atMs - b.atMs));
+      return refresh();
+    }
+    if (key()) changes.set(key(), changes.get(key()).filter(c => c.playerId !== playerId));
     const rows = (draft.get(key()) || draft.get("")).filter(g => g.playerId !== playerId);
     if (target.value) rows.push({ playerId, bib: target.value });
     draft.set(key(), rows);
@@ -81,12 +111,22 @@ export function bindDrillGroups(dialog, state) {
     select.value = color;
     assign(select);
   };
-  if (scope) scope.onchange = render;
-  if (reset) reset.onclick = () => { draft.delete(key()); render(); };
+  if (scope) {
+    scope.onchange = () => { timed = true; render(); };
+    choice.querySelector("[data-whole]").onclick = () => { timed = false; render(); };
+    choice.querySelector("[data-from]").onclick = () => { timed = true; render(); };
+    history.onclick = event => {
+      const remove = event.target.closest("[data-undo-bib]");
+      if (!remove) return;
+      changes.get(key()).splice(Number(remove.dataset.undoBib), 1);
+      render();
+    };
+    reset.onclick = () => { draft.delete(key()); changes.set(key(), []); render(); };
+  }
   render();
   return () => ({
     groups: draft.get(""),
-    exercises: exercises.map(ex => ({ ...ex, groups: draft.get(ex.id) ?? null })),
+    exercises: exercises.map(ex => ({ ...ex, groups: draft.get(ex.id) ?? null, bibChanges:changes.get(ex.id) })),
   });
 }
 

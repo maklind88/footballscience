@@ -116,6 +116,7 @@ export function createPlatformAppRuntimeServices(deps = {}) {
     getSessionPlannerExerciseLibrary: deps.getSessionPlannerExerciseLibrary,
     getSessionPlannerExerciseLibraryFolders: deps.getSessionPlannerExerciseLibraryFolders,
     getSessionPlannerState: deps.getSessionPlannerState,
+    getTrainingPlanForVideo: deps.getTrainingPlanForVideo,
     getTransferRoomState: deps.getTransferRoomState,
     getUniqueScheduleEvents,
     getUserTeamId: deps.getUserTeamId,

@@ -5,15 +5,33 @@ function field(value, max) {
   return value.trim();
 }
 
+const trainingBibs = new Set(["Blue", "Red", "Green", "Yellow", "Black", "White"]);
+
 function normalizeGroups(rows, match = false) {
   if (!Array.isArray(rows) || rows.length > 64) throw new Error("Invalid group list.");
   const groups = rows.map(({ playerId, bib }) => {
-    if (!(match ? ["Starting XI", "Bench"] : ["Blue", "Red", "Green"]).includes(bib)) throw new Error("Invalid group.");
+    if (!(match ? ["Starting XI", "Bench"].includes(bib) : trainingBibs.has(bib))) throw new Error("Invalid group.");
     return { playerId: field(playerId, 160), bib };
   });
   if (match && groups.filter(g => g.bib === "Starting XI").length > 11) throw new Error("Select up to 11 starters.");
   if (new Set(groups.map(g => g.playerId)).size !== groups.length) throw new Error("Duplicate players.");
   return groups;
+}
+
+function normalizeBibChanges(rows, exercise) {
+  if (!Array.isArray(rows) || rows.length > 512) throw new Error("Invalid bib changes.");
+  const seen = new Set();
+  return rows.map(({ atMs, playerId, bib }) => {
+    if (!Number.isSafeInteger(atMs) || atMs < exercise.startMs || atMs >= exercise.endMs) {
+      throw new Error("A bib change falls outside " + exercise.name + ". Check the exercise times.");
+    }
+    if (bib !== "" && !trainingBibs.has(bib)) throw new Error("Invalid bib color.");
+    const id = field(playerId, 160);
+    const key = atMs + ":" + id;
+    if (seen.has(key)) throw new Error("Duplicate bib change.");
+    seen.add(key);
+    return { atMs, playerId: id, bib };
+  }).sort((a,b) => a.atMs - b.atMs);
 }
 
 function normalizeSubs(rows, groups, durationMs) {
@@ -42,7 +60,7 @@ function normalizeSubs(rows, groups, durationMs) {
 function normalizeSetup(input, durationMs, match = false, previous = {}) {
   if (!Array.isArray(input?.exercises) || input.exercises.length > 80) throw new Error("Invalid training plan.");
   const groups = normalizeGroups(input.groups, match);
-  const exercises = input.exercises.map(({ id, name, pitch, startMs, endMs, groups: override }) => {
+  const exercises = input.exercises.map(({ id, name, pitch, startMs, endMs, groups: override, bibChanges }) => {
     if (match && (pitch !== "Match" || !["1st half", "2nd half"].includes(name))) throw new Error("Invalid half.");
     if (!normalizeUuid(id) || !Number.isInteger(startMs) || !Number.isInteger(endMs)
         || startMs < 0 || endMs <= startMs || endMs > (durationMs || 86400000)) {
@@ -51,8 +69,11 @@ function normalizeSetup(input, durationMs, match = false, previous = {}) {
     const ex = { id: normalizeUuid(id), name: field(name, 60), pitch: field(pitch, 32), startMs, endMs };
     // Older editors omit drill assignments. Only an explicit null restores inheritance.
     if (!match) {
-      const rows = override === undefined ? previous.exercises?.find(e => e.id === ex.id)?.groups : override;
+      const saved = previous.exercises?.find(e => e.id === ex.id);
+      const rows = override === undefined ? saved?.groups : override;
       if (rows != null) ex.groups = normalizeGroups(rows);
+      const changes = bibChanges === undefined ? saved?.bibChanges : bibChanges;
+      if (changes !== undefined) ex.bibChanges = normalizeBibChanges(changes, ex);
     }
     return ex;
   }).sort((a, b) => a.startMs - b.startMs);

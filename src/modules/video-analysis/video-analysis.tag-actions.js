@@ -12,7 +12,7 @@ import {
 } from "./services/codingTemplateService.js";
 import { currentPlayheadMs, runtime } from "./video-analysis.context.js";
 import {
-  needsPitch, pitchRequired, exerciseAt, isTraining, moveSessionClock, afterPlayerTag,
+  needsPitch, pitchRequired, exerciseAt, isTraining, moveSessionClock, afterPlayerTag, trainingGroupKey,
 } from "./services/trainingSession.js";
 import { buildPlayerOnlyClipPayload, toApiClipPayload } from "./services/clipInstanceService.js";
 import { sameTagSession } from "./services/pendingTagOutcome.js";
@@ -159,8 +159,8 @@ export async function applyPlayerQuickTag(playerId = "", context = {}) {
     run.store.setState({ error: pitchRequired, message: "" });
     return false;
   }
-  if (isTraining(state) && exerciseAt(state, currentMs)?.id !== exerciseAt(state, state.timeline?.playheadMs ?? 0)?.id) {
-    run.store.update(current => ({ ...moveSessionClock(current, currentMs), message: "", error: "Exercise changed. Select players again." }));
+  if (isTraining(state) && trainingGroupKey(state, currentMs) !== trainingGroupKey(state)) {
+    run.store.update(current => ({ ...moveSessionClock(current, currentMs), message: "", error: "Training group changed. Select players again." }));
     return false;
   }
   const durationMs = Math.max(1000, Number(state.template?.defaultClipDurationMs || state.codingSession?.defaultClipDurationMs || 15000));

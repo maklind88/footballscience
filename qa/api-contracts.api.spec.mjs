@@ -9,16 +9,19 @@ const require = createRequire(import.meta.url);
 const { encodeSessionStateValue, decodeSessionStateValue } = require("../api/_lib/session-state-transport.js");
 const authHealthHandler = require("../api/auth-health.js");
 const clientConfigHandler = require("../api/client-config.js");
-const appStateHandler = require("../api/app-state.js");
 const appStateBackupHandler = require("../api/app-state-backup.js");
 const sessionHistoryHandler = require("../api/session-history.js");
 const { getCurrentActor } = require("../api/_lib/supabase-admin.js");
 const { dataSafetyRegistry } = require("../src/core/data-safety-contracts.cjs");
 const { rateLimitBuckets } = require("../api/_lib/platform-security.js");
 
-// Independent cases share a worker, not one actor's accumulated traffic window.
-// The production rate limiter remains active for every request within a case.
-test.beforeEach(() => rateLimitBuckets.clear());
+// Each case has its own storage mock. Keep the read cache and rate limits
+// intact across requests in a case and isolate them from previous fixtures.
+let appStateHandler;
+test.beforeEach(() => {
+  rateLimitBuckets.clear();
+  appStateHandler = loadFreshAppStateHandler();
+});
 
 function loadFreshAppStateHandler() {
   const modulePath = require.resolve("../api/app-state.js");

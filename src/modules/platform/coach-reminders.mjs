@@ -68,7 +68,7 @@ export function createReminderHistory(win) {
     for (const key of known) {
       try {
         const [type, date] = JSON.parse(key);
-        if (type === "date" && date < today) known.delete(key);
+        if ((type === "date" || type === "update") && date < today) known.delete(key);
       } catch { known.delete(key); }
     }
     save(scope, known);

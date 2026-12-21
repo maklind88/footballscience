@@ -22,6 +22,9 @@
 
 .home-notifications .is-bell svg { width: 1.25rem; height: 1.25rem; }
 .home-notifications .is-task { background: #f1edf9; color: #674f8f; }
+.home-notifications .is-hot { background: #ffedef; color: #b62d48; }
+.home-notifications .is-due { background: #fff3db; color: #9b5807; }
+.home-notifications .is-update { background: #e9f1ff; color: #2c5895; }
 .home-notice-count:not([hidden]) {
   display: grid;
   place-items: center;
@@ -44,6 +47,9 @@
 }
 
 .home-notifications header button svg { width: .92rem; }
+.home-coach-day .home-notifications [data-reflections] + button { margin-left: .15rem; }
+.home-notice-detail ul { list-style: none; padding: 0; margin: 0; width: 100%; max-height: 10rem; overflow: auto; }
+.home-notice-detail li button { width: 100%; justify-content: space-between; text-align: left; }
 .home-notice-body { display: grid; flex: 1; min-width: 0; }
 .home-notice-body:has(.home-notice) { align-content: start; grid-auto-rows: minmax(3.8rem, auto); }
 .home-coach-day .home-notifications .home-notice {
@@ -70,15 +76,8 @@
   overflow: hidden;
 }
 
-.home-notice-dot { width: .48rem; height: .48rem; border-radius: 50%; background: var(--home-link); flex: none; }
-.home-notice-change {
-  padding: .28rem .42rem;
-  border-radius: .4rem;
-  font-size: .72rem;
-  background: color-mix(in srgb, var(--home-link) 10%, var(--home-paper));
-  color: var(--home-link);
-  flex: none;
-}
+.home-notice time { color: var(--home-muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
+.home-notice > svg { flex: none; width: .96rem; color: var(--home-muted); }
 
 .home-notice-body p {
   display: grid;
@@ -102,7 +101,8 @@
 .home-notice-detail button svg { width: 1rem; }
 @container home-notices (max-width: 21rem) {
   .home-coach-day .home-notifications .home-notice { gap: .55rem; }
-  .home-notice-change { max-width: 3.2rem; text-align: center; }
+  .home-notifications header { gap: .4rem; flex-wrap: wrap; }
+  .home-notifications [data-reflections] svg { display: none; }
 }
 @media (pointer: coarse) {
   .home-coach-day .home-notifications button { min-height: 44px; }

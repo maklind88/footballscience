@@ -40,6 +40,21 @@ async function openDevice(page, baseURL, account, token) {
   });
   await page.addInitScript(({ key, schedule }) => localStorage.setItem(key, schedule),
     { key: scheduleKey, schedule: account.schedule });
+  await page.route("**/api/home-notices**", route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    expect(url.origin).toBe(origin);
+    expect(url.pathname).toBe("/api/home-notices");
+    expect(request.method()).toBe("GET");
+    expect(url.searchParams.get("teamId")).toBe(teamId);
+    expect(request.headers().authorization).toBe(`Bearer ${token}`);
+    account.noticeReads.add(token);
+    return route.fulfill({ json: {
+      ok: true, userId: qaCoach.id, teamId, role: fixture.actor.app_metadata.role, canReflect: false,
+      notices: [{ kind: "schedule-change", date: account.date, start: "14:00", previous: "13:30",
+        title: eventTitle, revision: "a".repeat(64) }],
+    } });
+  });
   await page.route("**/api/notification-receipts**", route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -63,6 +78,7 @@ async function openDevice(page, baseURL, account, token) {
   await page.waitForFunction(() => window.__footballScienceAppReady && window.footballScienceCentralState?.isHydrated()
     && document.body.dataset.activeWorkspace === "home");
   await expect.poll(() => account.reads.has(token)).toBe(true);
+  await expect.poll(() => account.noticeReads.has(token)).toBe(true);
   const dismiss = page.locator("#dashboardModalRoot:not([hidden])").locator("[data-dashboard-tutorial-never], [data-dashboard-news-dismiss]").first();
   if (await dismiss.isVisible()) await dismiss.click();
   return { bell: page.locator("#homeNotifications"), dialog: page.getByRole("dialog", { name: "Notifications" }) };
@@ -82,9 +98,12 @@ test("Bell receipts follow the signed-in coach across active devices and a fresh
   const schedule = JSON.stringify({
     importVersion: "ncc-2026-numbers-v1", selectedDate: date,
     selectedYear: Number(date.slice(0, 4)), selectedMonthIndex: Number(date.slice(5, 7)) - 1,
-    events: [{ id: eventId, date, time: "14:00", type: "match", title: eventTitle }],
+    events: [
+      { id: eventId, date, time: "14:00", type: "match", title: "QA regular match" },
+      { id: "qa-training", date, time: "10:00", type: "training", title: "QA regular training" },
+    ],
   });
-  const account = { schedule, receipts: new Set(), reads: new Set(), writes: [] };
+  const account = { schedule, date, receipts: new Set(), reads: new Set(), noticeReads: new Set(), writes: [] };
   const second = await browser.newContext({ baseURL, serviceWorkers: "block" });
   const fresh = await browser.newContext({ baseURL, serviceWorkers: "block" });
   try {
@@ -96,6 +115,8 @@ test("Bell receipts follow the signed-in coach across active devices and a fresh
     expect(account.writes).toEqual([]);
     await first.bell.click();
     await expect(first.dialog).toContainText(eventTitle);
+    await expect(first.dialog).toContainText("14:00");
+    await expect(first.dialog).not.toContainText(/QA regular (match|training)/);
     await first.dialog.getByRole("button", { name: "Close" }).click();
     await expect(first.bell).not.toHaveAttribute("data-unread");
     await expect.poll(() => account.writes).toEqual(["qa-first"]);

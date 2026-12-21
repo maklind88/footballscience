@@ -78,6 +78,9 @@ async function fixture(page, { owner = true, workspace = "schedule", original = 
       homeSeasonId, canSetHomeSeason: owner,
     } });
   });
+  await page.route("**/api/home-notices**", route => route.fulfill({ json: {
+    ok: true, userId: actorId, teamId, role: server.actor.app_metadata.role, notices: [], canReflect: false,
+  } }));
   await page.route("**/api/notification-receipts**", route => {
     if (route.request().method() === "POST") calls.receipts.push(...route.request().postDataJSON().receipts);
     return route.fulfill({ json: { ok: true, userId: actorId, teamId, receipts: calls.receipts } });

@@ -1,0 +1,130 @@
+import { noticeRows } from "./home-notice-rows.mjs";
+import { createHomeReflections } from "./home-reflections.mjs";
+
+const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+
+// Private previews live only in this login. No clinical or reflection text goes to storage.
+export function createRoleNotices({ api, scope, onChange }) {
+  const { doc } = api;
+  const win = doc.defaultView;
+  const auth = () => win.platformAuthStore;
+  let current;
+  const isCurrent = state => state && state === current && scope() === state.owner
+    && api.getUser()?.role === state.role && auth()?.getCurrentUser?.()?.id === state.userId;
+
+  function reset() {
+    if (!current) return;
+    win.clearTimeout(current.timer);
+    current.controller.abort();
+    current = null;
+    reflections.reset();
+  }
+
+  async function request(state, path, date, body) {
+    if (!isCurrent(state)) throw new Error("Account changed");
+    const token = await auth().getAccessToken();
+    if (!token || !isCurrent(state)) throw new Error("Account changed");
+    const query = new URLSearchParams({ teamId: state.localTeamId });
+    if (date) query.set("date", date);
+    const response = await win.fetch(path + "?" + query, {
+      method: body ? "POST" : "GET", cache: "no-store", credentials: "omit", redirect: "error",
+      signal: AbortSignal.any([state.controller.signal, AbortSignal.timeout(18000)]),
+      headers: { Authorization: "Bearer " + token, ...(body && { "Content-Type": "application/json" }) },
+      ...(body && { body: JSON.stringify({ ...body, teamId: state.teamId, date }) }),
+    });
+    if (!response.ok) throw Object.assign(new Error("Service unavailable"), { status: response.status });
+    const data = await response.json();
+    if (!isCurrent(state) || !data?.ok || data.userId !== state.userId || !data.teamId
+      || (state.teamId && data.teamId !== state.teamId)) throw new Error("Unconfirmed team");
+    return data;
+  }
+
+  const reflections = createHomeReflections({
+    doc,
+    request: (date, body) => request(current, "/api/session-reflections", date, body),
+    onSaved(date) {
+      if (!isCurrent(current)) return;
+      current.notices = current.notices.filter(row => row.kind !== "training-review" || row.date !== date);
+      current.version++;
+      onChange();
+      void refresh();
+    },
+  });
+
+  async function refresh(minAge = 0) {
+    const state = current;
+    if (!isCurrent(state) || state.busy || Date.now() - state.started < minAge) return;
+    state.busy = true;
+    const version = state.version;
+    state.started = Date.now();
+    win.clearTimeout(state.timer);
+    let delay = 120000;
+    try {
+      const data = await request(state, "/api/home-notices");
+      if (version !== state.version) return;
+      if (data.role !== state.role || !Array.isArray(data.notices)) throw new Error("Role changed");
+      state.teamId = data.teamId;
+      state.today = data.today;
+      state.notices = data.notices;
+      state.canReflect = data.canReflect === true;
+      if (!state.canReflect) reflections.reset();
+      state.partial = Boolean(data.partial);
+      delay = Math.min(delay, Number(data.refreshMs) || delay);
+    } catch (error) {
+      if (!isCurrent(state)) return;
+      if ([401, 403].includes(error.status)) {
+        state.canReflect = false;
+        reflections.reset();
+      }
+      state.notices = state.canReflect ? state.notices.filter(row => row.kind === "training-review") : [];
+      state.partial = true;
+      delay = 45000;
+    } finally {
+      if (isCurrent(state)) {
+        state.busy = state.loading = false;
+        if (state.version !== version) void refresh();
+        else {
+          state.timer = win.setTimeout(() => {
+            if (!doc.hidden && isCurrent(state)) void refresh();
+          }, Math.max(5000, delay));
+          onChange();
+        }
+      }
+    }
+  }
+
+  function rows() {
+    if (!isCurrent(current)) reset();
+    const owner = scope();
+    if (!owner || !auth()?.getAccessToken || auth().isDevMode?.()) return [];
+    if (!current) {
+      const [userId, localTeamId] = JSON.parse(owner);
+      if (!localTeamId || auth().getCurrentUser?.()?.id !== userId) return [];
+      current = { owner, userId, localTeamId, role: api.getUser().role, version: 0, loading: true, notices: [],
+        teamId: uuid.test(localTeamId) ? localTeamId : null, controller: new AbortController(), started: 0 };
+      void refresh();
+    }
+    const active = api.getActive();
+    if (active === "home" && current.active && current.active !== active) void refresh();
+    current.active = active;
+    return noticeRows(current, api);
+  }
+
+  function canReflect() {
+    return Boolean(isCurrent(current) && current.canReflect && api.getWorkspaces().some(w => w.id === "session-planner"));
+  }
+  win.addEventListener("platform:user-change", () => {
+    if (!isCurrent(current)) reset();
+    queueMicrotask(onChange);
+  });
+  win.addEventListener("online", () => refresh());
+  win.addEventListener("focus", () => refresh(10000));
+  doc.addEventListener("visibilitychange", () => {
+    if (!doc.hidden) void refresh(2000);
+  });
+  return {
+    rows, checkOnOpen: () => refresh(15000),
+    status: () => ({ canReflect: canReflect(), loading: current?.loading, partial: current?.partial }),
+    reflect: date => { if (canReflect()) return reflections.open(date); },
+  };
+}

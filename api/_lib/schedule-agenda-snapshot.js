@@ -56,11 +56,17 @@ async function snapshotRequest(source, body, { request = fetch, credentials = re
   return rows[0];
 }
 
-async function readApprovedAgenda(source, date, { load = snapshotRequest, now = Date.now } = {}) {
+async function readApprovedWindow(source, { load = snapshotRequest, now = Date.now } = {}) {
   const snapshot = await load(source);
   const remainingMs = snapshot?.captured_ms + maxAgeMs - now();
   if (!Number.isSafeInteger(snapshot?.captured_ms) || !(remainingMs > 0 && remainingMs <= maxAgeMs + 10_000)
     || !validEntries(snapshot.entries)) throw new Error("No recent agenda.");
+  return { entries: snapshot.entries, timeZone: source.timeZone, remainingMs };
+}
+
+async function readApprovedAgenda(source, date, deps) {
+  const snapshot = await readApprovedWindow(source, deps);
+  const remainingMs = snapshot.remainingMs;
   const day = dayBounds(date, source.timeZone);
   const stamp = value => value.length === 10 ? { date: value } : { dateTime: value };
   const entries = snapshot.entries
@@ -70,4 +76,4 @@ async function readApprovedAgenda(source, date, { load = snapshotRequest, now = 
   return { entries, remainingMs };
 }
 
-module.exports = { validSnapshot, snapshotRequest, readApprovedAgenda };
+module.exports = { validSnapshot, snapshotRequest, readApprovedAgenda, readApprovedWindow };

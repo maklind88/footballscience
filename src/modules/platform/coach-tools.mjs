@@ -4,6 +4,9 @@ import { createReminderHistory, reminderKey, reminderStorageKey } from "./coach-
 import { createReminderAccount } from "./coach-reminder-account.mjs";
 import { dockWorkspaceTools } from "./workspace-top-card.mjs";
 import { createHomeNotifications } from "../home/home-notifications.mjs";
+import { createRoleNotices } from "../home/home-role-notices.mjs";
+import { openNoticeDestination } from "../home/home-notice-destinations.mjs";
+import { homeIcon } from "../home/home-icons.mjs";
 
 const symbols = {
   review: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3",
@@ -48,17 +51,22 @@ export function bindCoachTools(options) {
   const history = createReminderHistory(doc.defaultView);
   const updateHome = createHomeNotifications({
     doc, openAll: openNotifications,
-    onRead(owner, item, open) {
+    onHistory(owner) {
+      if (owner && scope() === owner && api.getActive() === "home") feed.reflect();
+    },
+    onRead(owner, item, open, playerId) {
       if (!owner || scope() !== owner || api.getActive() !== "home") return updateBell();
-      const row = pending().unread?.find(row => (row.type === "date" || row.type === "task")
+      const row = pending().unread?.find(row => row.type !== "review"
         && reminderKey(row) === item.key && row.title === item.title && row.detail === item.detail);
       if (!row) return updateBell();
-      acknowledge([row], owner);
-      if (open && row.type === "date") activate(row);
+      if (playerId && !row.players?.some(player => player.id === playerId)) return updateBell();
+      if (!row.sticky) acknowledge([row], owner);
+      if (open && row.kind) activate({ ...row, playerId });
     },
   });
   const viewed = new Set();
   const onChange = () => dialog.open ? render() : updateBell();
+  const feed = createRoleNotices({ api, scope, onChange });
   const review = api.bindReviewReminders?.({ api, owner: scope, onChange });
   const account = createReminderAccount({
     win: doc.defaultView, scope, history, today: () => api.dashboard.getTodayValue(),
@@ -66,14 +74,19 @@ export function bindCoachTools(options) {
   });
   function pending() {
     const current = scope();
-    const rows = current ? getHomeReminders(api) : [];
+    const actions = feed.rows();
+    const rows = [...actions.filter(row => !row.sticky), ...(current ? getHomeReminders(api) : [])];
     // Private reminders never enter Home search, dashboard tasks or the schedule.
     const due = review?.rows() || [];
     rows.unshift(...due);
-    const unread = history.unread(current, rows, { highlightTimeChanges: api.getActive() === "home" });
+    const unread = history.unread(current, rows);
     const receipts = rows.map(row => row.type === "review" ? { type: row.type, id: row.id, keywords: "" } : row);
-    const waiting = account.observe(current, receipts) || (!unread.length && review?.checking());
-    return { unread: waiting ? null : unread, due };
+    const waiting = account.observe(current, receipts);
+    const visible = actions.filter(row => row.sticky);
+    if (!waiting) visible.push(...unread);
+    const checking = !visible.length && (waiting || review?.checking() || feed.status().loading);
+    visible.sort((a, b) => (a.priority ?? 6) - (b.priority ?? 6));
+    return { unread: checking ? null : visible, due: waiting ? [] : due };
   }
   function updateBell(rows = pending().unread) {
     const unread = Boolean(rows?.length);
@@ -82,11 +95,10 @@ export function bindCoachTools(options) {
     // Only the bell dialog may display private follow-ups.
     const owner = scope();
     const visible = owner && api.getActive() === "home";
-    const publicRows = visible ? rows?.filter(row => row.type === "task" || row.type === "date") : [];
+    const publicRows = visible ? rows?.filter(row => row.type !== "review") : [];
     updateHome(visible ? owner : "", publicRows?.map(row => ({
-      type: row.type, title: row.title, detail: row.detail, key: reminderKey(row),
-      changed: row.changed,
-    })));
+      ...row, key: reminderKey(row),
+    })), visible ? feed.status() : {});
   }
   // Only count rows actually shown in this snapshot. New arrivals and rows below the fold stay unread.
   function rememberVisible() {
@@ -94,13 +106,14 @@ export function bindCoachTools(options) {
     const viewport = results.getBoundingClientRect();
     const notifications = results.querySelectorAll("[data-unread]");
     items.forEach((row, index) => {
-      if (viewed.has(row)) return;
+      if (row.sticky || viewed.has(row)) return;
       const rect = notifications[index].getBoundingClientRect();
       const visible = Math.min(rect.bottom, viewport.bottom) - Math.max(rect.top, viewport.top);
       if (rect.height && visible >= rect.height / 2) viewed.add(row);
     });
   }
   function acknowledge(rows, owner = openedFor) {
+    rows = rows.filter(row => !row.sticky);
     if (!owner || scope() !== owner || !rows.length) return;
     history.acknowledge(owner, rows, api.dashboard.getTodayValue());
     account.push();
@@ -113,8 +126,12 @@ export function bindCoachTools(options) {
   }
   function resultContent(el, row) {
     el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${symbols[row.type]}"/></svg>
-      <span><strong></strong><small></small></span>${row.type === "task" ? "" : '<span aria-hidden="true">›</span>'}`;
+      <span><strong></strong><small></small></span>${row.type === "task" || (row.kind && !row.action) ? "" : '<span aria-hidden="true">›</span>'}`;
     el.querySelector("strong").textContent = row.title;
+    if (row.kind) {
+      el.dataset.noticeKind = row.kind;
+      el.querySelector("svg").outerHTML = homeIcon(row.icon);
+    }
     el.querySelector("small").textContent = row.detail;
   }
   function render() {
@@ -125,7 +142,7 @@ export function bindCoachTools(options) {
     viewed.clear();
     updateBell(ready);
     results.replaceChildren();
-    footer.hidden = !items.length;
+    footer.hidden = !items.some(row => !row.sticky);
     reviewGroups.forEach((group, index) => {
       const button = doc.createElement("button");
       button.type = "button";
@@ -140,11 +157,11 @@ export function bindCoachTools(options) {
     if (!items.length && !reviewGroups.length) {
       const empty = doc.createElement("p");
       empty.setAttribute("role", "status");
-      empty.textContent = ready ? "No new notifications" : "Checking notifications…";
+      empty.textContent = !ready ? "Checking notifications…" : feed.status().partial ? "Some notifications are unavailable" : "No new notifications";
       results.append(empty);
     }
     items.forEach((row, index) => {
-      const passive = row.type === "task";
+      const passive = row.type === "task" || (row.kind && !row.action);
       const el = doc.createElement(passive ? "div" : "button");
       el.className = "coach-tool-result";
       if (!passive) {
@@ -162,6 +179,7 @@ export function bindCoachTools(options) {
     if (!scope() || dialog.open || doc.querySelector("dialog[open]")) return;
     openedFor = scope();
     review?.checkOnOpen();
+    feed.checkOnOpen();
     account.checkOnOpen();
     homeSearch.close();
     doc.querySelectorAll(".platform-nav-more[open], .home-season-disclosure[open]").forEach(el => el.open = false);
@@ -189,6 +207,15 @@ export function bindCoachTools(options) {
   }
   function activate(row) {
     const go = id => api.setActive(id) !== false && api.getActive() === id;
+    if (row.kind === "training-review") return feed.reflect(row.date);
+    if (row.kind === "schedule-change") {
+      if (api.getActive() === "home" || go("home")) api.dashboard.selectHomeDay(row.date);
+      return;
+    }
+    if (row.kind) {
+      if (row.action && go(row.workspace)) openNoticeDestination(row, api);
+      return;
+    }
     switch (row.type) {
       case "review": review?.activate(row.id); break;
       case "date": if (go("schedule")) api.openDate(row.id); break;

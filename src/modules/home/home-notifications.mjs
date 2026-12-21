@@ -13,15 +13,15 @@ export function renderHomeNotificationMount() {
 }
 
 function badge(row) {
-  const icon = row.type === "task" ? "task" : row.detail.startsWith("Match") ? "flag" : "pitch";
-  return `<span class="home-symbol is-${icon}">${homeIcon(icon)}</span>`;
+  const icon = row.icon || "task";
+  return `<span class="home-symbol is-${row.tone || icon}">${homeIcon(icon)}</span>`;
 }
 
 function entry(row, index) {
-  return `<button type="button" class="home-notice" data-notice-index="${index}">
+  return `<button type="button" class="home-notice" data-notice-index="${index}" data-notice-kind="${row.kind || "task"}">
     ${badge(row)}
     <span class="home-copy"><strong>${esc(row.title)}</strong><small>${esc(row.detail)}</small></span>
-    ${row.changed ? '<span class="home-notice-change">New time</span>' : '<span class="home-notice-dot" aria-hidden="true"></span>'}
+    ${row.time ? `<time>${esc(row.time)}</time>` : ""}${homeIcon("right")}
   </button>`;
 }
 
@@ -29,23 +29,26 @@ function details(row) {
   return `<div class="home-notice-detail">
     <button type="button" data-notice-back>${homeIcon("prev")}Back</button>
     <div>${badge(row)}<strong>${esc(row.title)}</strong></div>
-    <small>${esc(row.detail)}</small>
+    <small>${row.changed ? esc(row.changed) + " · " : ""}${esc(row.detail)}</small>
+    ${row.players?.length ? `<ul>${row.players.map((player, i) =>
+      `<li><button type="button" data-notice-open data-player-index="${i}">${esc(player.name)} ${homeIcon("right")}</button></li>`).join("")}</ul>` : ""}
     <footer>
-      <button type="button" data-notice-read>${homeIcon("check")}${row.changed ? "Confirm" : "Mark as read"}</button>
-      ${row.type === "date" ? `<button type="button" data-notice-open>Open Schedule ${homeIcon("go")}</button>` : ""}
+      ${row.sticky ? "" : `<button type="button" data-notice-read>${homeIcon("check")}${row.changed ? "Confirm" : "Mark as read"}</button>`}
+      ${row.action ? `<button type="button" data-notice-open>${esc(row.action)} ${homeIcon("go")}</button>` : ""}
     </footer>
   </div>`;
 }
 
 // The bell owns permissions, read receipts and navigation. A preview never marks a row read.
-export function createHomeNotifications({ doc, openAll, onRead }) {
-  let root, selected, owner, lastMarkup;
+export function createHomeNotifications({ doc, openAll, onRead, onHistory }) {
+  let root, selected, owner, lastMarkup, partial;
   let preview = [];
 
   function show() {
     const html = selected ? details(selected)
       : preview === null ? '<p role="status">Checking notifications…</p>'
       : preview.length ? preview.map(entry).join("")
+      : partial ? '<p role="status">Some notifications are unavailable</p>'
       : `<p role="status">${homeIcon("check")}You’re up to date</p>`;
     if (lastMarkup === html) return;
     lastMarkup = html;
@@ -56,8 +59,14 @@ export function createHomeNotifications({ doc, openAll, onRead }) {
     const button = event.target.closest("button");
     if (!button || !root?.contains(button)) return;
     if (button.hasAttribute("data-notices-all")) return openAll();
+    if (button.hasAttribute("data-reflections")) return onHistory(owner);
     if (button.hasAttribute("data-notice-index")) {
       selected = preview?.[Number(button.dataset.noticeIndex)];
+      if (selected?.kind === "training-review") {
+        const row = selected;
+        selected = null;
+        return onRead(owner, row, true);
+      }
       show();
       root.querySelector("[data-notice-back]")?.focus();
       return;
@@ -67,14 +76,15 @@ export function createHomeNotifications({ doc, openAll, onRead }) {
     const index = preview.indexOf(row);
     selected = null;
     if (!button.hasAttribute("data-notice-back")) {
-      onRead(owner, row, button.hasAttribute("data-notice-open"));
+      const player = row.players?.[Number(button.dataset.playerIndex)];
+      onRead(owner, row, button.hasAttribute("data-notice-open"), player?.id);
       if (button.hasAttribute("data-notice-open")) return;
     }
     show();
     (root.querySelector(`[data-notice-index="${index}"]`) || root.querySelector("[data-notices-all]")).focus();
   }
 
-  return function update(scope, rows) {
+  return function update(scope, rows, status = {}) {
     const next = doc.querySelector("#dashboardGrid [data-home-notifications]");
     if (next !== root) {
       root?.removeEventListener("click", click);
@@ -84,8 +94,13 @@ export function createHomeNotifications({ doc, openAll, onRead }) {
     }
     if (scope !== owner) selected = null;
     owner = scope;
+    partial = status.partial;
     preview = rows?.slice(0, 3) ?? null;
     if (!root) return;
+    const history = root.querySelector("[data-reflections]");
+    if (!status.canReflect) history?.remove();
+    else if (!history) root.querySelector("[data-notices-all]").insertAdjacentHTML("beforebegin",
+      `<button type="button" data-reflections aria-haspopup="dialog">${homeIcon("history")}Reflections</button>`);
     if (selected) selected = preview?.find(row => row.key === selected.key && row.title === selected.title);
     const count = root.querySelector(".home-notice-count");
     count.hidden = !rows?.length;

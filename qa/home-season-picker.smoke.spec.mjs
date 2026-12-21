@@ -36,6 +36,76 @@ async function switchWorkspace(page, workspaceId) {
 
 const clubsPanel = '#adminWorkspace [data-admin-panel="clubs"]';
 
+const today = "2026-12-04";
+function scheduleChanges() {
+  return ["Team briefing", "Pitch review", "Staff meeting"].map((title, index) => ({
+    kind: "schedule-change", date: "2026-12-" + (12 + index), title,
+    previous: "13:30", start: "14:00", location: "Pitch 1", revision: "abc"[index].repeat(64),
+  }));
+}
+
+async function installStaffFeed(page, actor, feed) {
+  actor.user_metadata.teamId = teamId;
+  const token = "qa-feed-" + actor.id;
+  const identity = { ok: true, userId: actor.id, teamId };
+  const receipts = new Set();
+  await page.route("**/npm/@supabase/supabase-js@2/**", route => route.fulfill({
+    contentType: "text/javascript",
+    body: `
+      const session = ${JSON.stringify({ access_token: token, user: actor })};
+      window.supabase = { createClient: () => ({ auth: {
+        getSession: async () => ({ data: { session }, error: null }),
+        refreshSession: async () => ({ data: { session }, error: null }),
+        getUser: async () => ({ data: { user: session.user }, error: null }),
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+      } }) };`,
+  }));
+  await page.route("**/api/notification-receipts**", route => {
+    const request = route.request();
+    if (request.method() === "POST") {
+      for (const id of request.postDataJSON().receipts) receipts.add(id);
+    }
+    return route.fulfill({ json: { ...identity, receipts: [...receipts] } });
+  });
+  await page.route("**/api/home-notices**", route => {
+    const request = route.request();
+    expect(request.method()).toBe("GET");
+    expect(request.headers().authorization).toBe("Bearer " + token);
+    expect(new URL(request.url()).searchParams.get("teamId")).toBeTruthy();
+    return route.fulfill({ json: {
+      ...identity, role: actor.app_metadata.role, today, canReflect: Boolean(feed.canReflect),
+      refreshMs: 120000, partial: false, notices: feed.notices,
+    } });
+  });
+  if (!feed.canReflect) return;
+  const days = ["2026-12-03", "2026-12-02"];
+  const entries = new Map();
+  await page.route("**/api/session-reflections**", route => {
+    const request = route.request();
+    expect(request.headers().authorization).toBe("Bearer " + token);
+    const query = new URL(request.url()).searchParams;
+    const date = query.get("date") || days[0];
+    expect(days).toContain(date);
+    const saved = entries.get(date) || [];
+    if (request.method() === "POST") {
+      const body = request.postDataJSON();
+      const { worked, adjust, next } = body;
+      expect(body).toEqual({ date, teamId, revision: saved.length, worked, adjust, next });
+      feed.writes.push(body);
+      if (feed.rejectFirst && feed.writes.length === 1) {
+        return route.fulfill({ status: 503, json: { ok: false, reason: "Save could not be confirmed." } });
+      }
+      entries.set(date, [{ at: Date.parse(today), mine: true, worked, adjust, next }, ...saved]);
+      feed.notices = feed.notices.filter(row => row.kind !== "training-review" || row.date !== date);
+      return route.fulfill({ json: { ...identity, date, saved: true } });
+    }
+    return route.fulfill({ json: {
+      ...identity, date, revision: saved.length, entries: saved, days: days.map(day => ({ date: day, saved: entries.has(day) })),
+      notes: [{ label: "Pressing", note: "Move the line earlier" }],
+    } });
+  });
+}
+
 async function openClubSeasons(page) {
   await switchWorkspace(page, "admin");
   await page.locator('#adminWorkspace [data-admin-section="clubs"]').click();
@@ -47,7 +117,7 @@ async function openClubSeasons(page) {
 async function openHome(page, baseURL, {
   role = "admin", canRename = true, renameConflict = false, schedule = defaultSchedule, agenda = [],
   workspace = "home", savedSeasonId = "", canPreviewWorkspaces = role === "admin",
-  selection = { homeSeasonId: null }, canSetHomeSeason = canPreviewWorkspaces,
+  selection = { homeSeasonId: null }, canSetHomeSeason = canPreviewWorkspaces, feed,
 } = {}) {
   const origin = new URL(baseURL).origin;
   await page.setViewportSize({ width: 1418, height: 754 });
@@ -60,6 +130,7 @@ async function openHome(page, baseURL, {
   const central = await installSetPiecesCentralFixture(page);
   central.actor.app_metadata.role = role;
   if (role === "coach") central.actor.id = "qa-home-coach";
+  if (feed) await installStaffFeed(page, central.actor, feed);
   await page.route("**/api/admin-users?me=1", route => route.fulfill({
     json: { ok: true, user: central.actor, canPreviewWorkspaces },
   }));
@@ -144,7 +215,7 @@ async function openHome(page, baseURL, {
 }
 
 test("Coach tools respect the selected season, reminders and keyboard navigation", async ({ page, baseURL }, info) => {
-  const { picker, seasonControl } = await openHome(page, baseURL);
+  const { picker, seasonControl } = await openHome(page, baseURL, { feed: { notices: [] } });
   const search = page.getByRole("combobox", { name: "Search Football Science" });
   const results = page.locator("#coachSearchResults");
   const dialog = page.locator(".coach-tools-dialog");
@@ -152,8 +223,6 @@ test("Coach tools respect the selected season, reminders and keyboard navigation
   await expect(search).toHaveAttribute("aria-controls", "coachSearchResults");
   await page.screenshot({ path: info.outputPath("varsam-home.png") });
   await page.locator("#homeNotifications").click();
-  await expect(dialog).toContainText("Winter Cup");
-  await dialog.locator("[data-ack]").click();
   await expect(dialog.locator("[data-ack]")).toBeHidden();
   await expect(dialog.getByRole("status")).toHaveText("No new notifications");
   await expect(dialog).not.toContainText("Winter Cup");
@@ -198,7 +267,7 @@ test("Home preview under Next Match reads one reminder only on confirmation and 
     { id: "drill-1", date: "2026-12-13", time: "11:00", type: "training", title: "First training" },
     { id: "drill-2", date: "2026-12-14", time: "11:00", type: "training", title: "Second training" },
   );
-  await openHome(page, baseURL, { schedule: JSON.stringify(data) });
+  await openHome(page, baseURL, { schedule: JSON.stringify(data), role: "coach", feed: { notices: scheduleChanges() } });
   const card = page.locator("[data-home-notifications]");
   const bell = page.locator("#homeNotifications");
   const dialog = page.locator(".coach-tools-dialog");
@@ -206,12 +275,16 @@ test("Home preview under Next Match reads one reminder only on confirmation and 
   await expect(card.locator(".home-notice-count")).toHaveText("3");
   await expect(card.locator(".home-notice")).toHaveCount(3);
   await page.locator(".home-coach-day").screenshot({ path: info.outputPath("notices.png") });
-  await expect(card).not.toContainText("Summer Cup");
-  await card.getByRole("button", { name: /First training/ }).click();
+  await expect(card).not.toContainText(/Summer Cup|Winter Cup|First training|Second training/);
+  await card.getByRole("button", { name: /Pitch review/ }).click();
+  await expect(card.locator(".home-notice-detail")).toContainText(/13:30.*14:00/);
+  await expect(card.locator(".home-notice-detail")).toContainText("Pitch 1");
+  await expect(card.locator("[data-notice-open]")).toHaveAccessibleName(/Open Schedule/);
   await card.locator("[data-notice-back]").click();
   await expect(card.locator(".home-notice-count")).toHaveText("3");
-  await card.getByRole("button", { name: /First training/ }).click();
-  await card.getByRole("button", { name: "Mark as read" }).click();
+  await card.getByRole("button", { name: /Pitch review/ }).click();
+  await expect(card.locator("[data-notice-read]")).toHaveAccessibleName("Confirm");
+  await card.locator("[data-notice-read]").click();
   await expect(card.locator(".home-notice-count")).toHaveText("2");
   await expect(bell).toHaveAttribute("data-unread");
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -219,8 +292,8 @@ test("Home preview under Next Match reads one reminder only on confirmation and 
   await expect(card.locator(".home-notice")).toHaveCount(2);
   await card.getByRole("button", { name: "View all" }).click();
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText("Second training");
-  await expect(dialog).not.toContainText("First training");
+  await expect(dialog).toContainText("Staff meeting");
+  await expect(dialog).not.toContainText("Pitch review");
   await dialog.locator("[data-ack]").click();
   await page.keyboard.press("Escape");
   await expect(card.getByRole("status")).toContainText("up to date");
@@ -228,15 +301,16 @@ test("Home preview under Next Match reads one reminder only on confirmation and 
 });
 
 test("Bell only shows new items across tabs, reloads and workspace changes", async ({ page, baseURL, context }) => {
-  await openHome(page, baseURL);
+  const options = { role: "coach", feed: { notices: scheduleChanges().slice(0, 1) } };
+  await openHome(page, baseURL, options);
   const second = await context.newPage();
-  await openHome(second, baseURL);
+  await openHome(second, baseURL, options);
   const bell = page.locator("#homeNotifications");
   const dialog = page.getByRole("dialog", { name: "Notifications" });
   await expect(bell).toHaveAttribute("data-unread");
   await expect(second.locator("#homeNotifications")).toHaveAttribute("data-unread");
   await bell.click();
-  await expect(dialog).toContainText("Winter Cup");
+  await expect(dialog).toContainText("Team briefing");
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(bell).toHaveAccessibleName("Notifications");
   await expect(second.locator("#homeNotifications")).not.toHaveAttribute("data-unread");
@@ -255,41 +329,149 @@ test("Bell only shows new items across tabs, reloads and workspace changes", asy
 });
 
 test("Closing the bell leaves reminders below the visible part of the list unread", async ({ page, baseURL }) => {
-  const data = JSON.parse(defaultSchedule);
-  data.events.push(
-    { id: "training-1", date: "2026-12-13", type: "training", title: "First training" },
-    { id: "training-2", date: "2026-12-14", type: "training", title: "Last training" },
-  );
-  await openHome(page, baseURL, { schedule: JSON.stringify(data) });
+  await openHome(page, baseURL, { role: "coach", feed: { notices: scheduleChanges() } });
   await page.setViewportSize({ width: 844, height: 225 });
   const bell = page.locator("#homeNotifications");
   const dialog = page.getByRole("dialog", { name: "Notifications" });
+  await expect(bell).toHaveAttribute("data-unread");
   await bell.press("Enter");
-  await expect(dialog.getByText("Winter Cup", { exact: true })).toBeInViewport();
-  const last = dialog.getByRole("button", { name: /Last training/ });
+  const rows = dialog.locator("[data-notice-kind=schedule-change]");
+  await expect(rows).toHaveCount(3);
+  const title = async row => {
+    const text = await row.innerText();
+    return scheduleChanges().find(item => text.includes(item.title)).title;
+  };
+  const firstTitle = await title(rows.first());
+  const last = rows.last();
+  const lastTitle = await title(last);
+  await expect(rows.first()).toBeInViewport();
   await expect(last).toHaveCount(1);
   await expect(last).not.toBeInViewport();
   await page.keyboard.press("Escape");
   await expect(bell).toHaveAccessibleName("Notifications, unread");
   await bell.press("Enter");
-  await expect(dialog).not.toContainText("Winter Cup");
-  await expect(dialog).toContainText("Last training");
+  await expect(dialog).not.toContainText(firstTitle);
+  await expect(dialog).toContainText(lastTitle);
   await dialog.locator("[data-ack]").click();
   await expect(dialog.getByRole("status")).toHaveText("No new notifications");
 });
 
-test("Choosing a bell reminder opens its date once and leaves the event in Schedule", async ({ page, baseURL }) => {
-  await openHome(page, baseURL);
+test("Choosing a schedule change opens its date once on Home and leaves the event in Schedule", async ({ page, baseURL }) => {
+  const { calendar } = await openHome(page, baseURL, { role: "coach", feed: { notices: scheduleChanges().slice(0, 2) } });
   const bell = page.locator("#homeNotifications");
   const dialog = page.getByRole("dialog", { name: "Notifications" });
+  const card = page.locator("[data-home-notifications]");
+  await card.getByRole("button", { name: /Pitch review/ }).click();
+  await card.locator("[data-notice-open]").click();
+  await expect(calendar.locator('[data-dashboard-select-schedule-date="2026-12-13"]')).toHaveClass(/is-selected/);
+  await expect(bell).toHaveAttribute("data-unread");
   await bell.click();
-  await dialog.getByRole("button", { name: /Winter Cup/ }).click();
-  const day = page.locator('.schedule-planner-day[data-schedule-date="2026-12-12"]');
-  await expect(day).toHaveClass(/is-selected/);
-  await expect(day).toContainText("Winter Cup");
+  await expect(dialog).not.toContainText("Pitch review");
+  await dialog.getByRole("button", { name: /Team briefing/ }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "home");
+  await expect(calendar.locator('[data-dashboard-select-schedule-date="2026-12-12"]')).toHaveClass(/is-selected/);
   await expect(bell).not.toHaveAttribute("data-unread");
   await bell.click();
   await expect(dialog.getByRole("status")).toHaveText("No new notifications");
+  await page.keyboard.press("Escape");
+  await switchWorkspace(page, "schedule");
+  await expect(page.locator('.schedule-planner-day[data-schedule-date="2026-12-12"]')).toContainText("Winter Cup");
+});
+
+for (const [role, kinds, sticky] of [
+  ["coach", ["reflections", "idp-reviews", "availability"], ["reflections", "idp-reviews"]],
+  ["medical", ["body-medical", "medical-followup", "rtp-review"], ["body-medical", "medical-followup", "rtp-review"]],
+  ["performance", ["body-performance", "rpe-missing", "wellness-complete"], ["rpe-missing"]],
+]) {
+  test(`Home shows ${role} updates and keeps outstanding work after closing the bell`, async ({ page, baseURL }, info) => {
+    const notices = kinds.map((kind, i) => ({
+      kind, date: today, count: kind === "wellness-complete" ? 22 : i + 1, total: 22, revision: "def"[i].repeat(64),
+    }));
+    // A mismatched source must be filtered even if the server accidentally includes one.
+    const foreign = role === "medical" ? "reflections" : "body-medical";
+    notices.push(scheduleChanges()[0], { kind: foreign, date: today, count: 1, revision: "0".repeat(64) });
+    await openHome(page, baseURL, { role, feed: { notices, canReflect: role === "coach" } });
+    const card = page.locator("[data-home-notifications]");
+    await expect(card.locator(".home-notice-count")).toHaveText("4");
+    await expect(card.locator(".home-notice")).toHaveCount(3);
+    await expect(card.locator("[data-reflections]")).toHaveCount(role === "coach" ? 1 : 0);
+    await card.screenshot({ path: info.outputPath(`home-${role}-notifications.png`) });
+    const dialog = page.getByRole("dialog", { name: "Notifications" });
+    await card.locator("[data-notices-all]").click();
+    await expect(dialog.locator("[data-notice-kind]")).toHaveCount(4);
+    await expect(dialog.locator(`[data-notice-kind="${foreign}"]`)).toHaveCount(0);
+    for (const kind of [...kinds, "schedule-change"]) {
+      await expect(dialog.locator(`[data-notice-kind="${kind}"]`)).toHaveCount(1);
+    }
+    await expect(dialog).not.toContainText("Winter Cup");
+    await dialog.locator("[data-close]").click();
+    await expect(page.locator("#homeNotifications")).toHaveAttribute("data-unread");
+    for (const kind of sticky) {
+      const row = card.locator(`.home-notice[data-notice-kind="${kind}"]`);
+      await expect(row).toBeVisible();
+      await row.click();
+      await expect(card.locator("[data-notice-back]")).toBeVisible();
+      await expect(card.locator("[data-notice-read]")).toHaveCount(0);
+      if (role === "performance") await expect(card.locator("[data-notice-open]")).toHaveCount(0);
+      await card.locator("[data-notice-back]").click();
+    }
+  });
+}
+
+test("Training feedback survives dismissal, reload and failed saves until all three answers are saved", async ({ page, baseURL }, info) => {
+  const date = "2026-12-03";
+  const feed = { canReflect: true, writes: [], rejectFirst: true, notices: [
+    { kind: "training-review", date, time: "13:30", start: "11:00", end: "12:30", revision: "b".repeat(64) },
+  ] };
+  await openHome(page, baseURL, { role: "coach", feed });
+  const card = page.locator("[data-home-notifications]");
+  const review = card.locator('.home-notice[data-notice-kind="training-review"]');
+  const bell = page.locator("#homeNotifications");
+  const notifications = page.getByRole("dialog", { name: "Notifications" });
+  const reflection = page.locator(".home-reflections");
+  const day = reflection.getByRole("combobox", { name: "Training day" });
+  await expect(review).toBeVisible();
+  await bell.click();
+  await expect(notifications.locator("[data-ack]")).toBeHidden();
+  await notifications.locator("[data-close]").click();
+  await review.click();
+  await expect(day).toHaveValue(date);
+  await reflection.screenshot({ path: info.outputPath("training-reflection.png") });
+  await reflection.locator("[data-close]").click();
+  await expect(bell).toHaveAttribute("data-unread");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForHome(page);
+  await review.click();
+  await reflection.getByText(/Exercise notes/).click();
+  await expect(reflection.getByText("Move the line earlier")).toBeVisible();
+  const submit = reflection.locator('button[type="submit"]');
+  const answers = { worked: "Early pressure", adjust: "Distances", next: "Build-up" };
+  await reflection.locator('[name="worked"]').fill(answers.worked);
+  await submit.click();
+  expect(feed.writes).toHaveLength(0);
+  await reflection.locator('[name="adjust"]').fill(answers.adjust);
+  await reflection.locator('[name="next"]').fill(answers.next);
+  await submit.click();
+  await expect(reflection.locator("[data-message]")).toContainText("Save not confirmed");
+  await expect(reflection.locator('[name="next"]')).toHaveValue(answers.next);
+  await expect(review).toHaveCount(1);
+  await submit.click();
+  await expect(reflection.locator(".reflection-success")).toBeVisible();
+  expect(feed.writes[1]).toEqual({ ...answers, date, teamId, revision: 0 });
+  await reflection.locator("[data-close]").click();
+  await expect(card.getByRole("status")).toContainText("up to date");
+  await expect(bell).not.toHaveAttribute("data-unread");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForHome(page);
+  await card.locator("[data-reflections]").click();
+  await expect(reflection.locator(".reflection-history")).toContainText(answers.worked);
+  await reflection.screenshot({ path: info.outputPath("training-history.png") });
+  await day.selectOption("2026-12-02");
+  await expect(reflection.locator('[name="worked"]')).toHaveValue("");
+  await day.selectOption(date);
+  await expect(reflection.locator(".reflection-history")).toContainText(answers.next);
+  await reflection.locator("[data-close]").click();
+  await expect(review).toHaveCount(0);
 });
 
 test("Home search filters in place, dismisses outside and opens the clicked match", async ({ page, baseURL }, info) => {

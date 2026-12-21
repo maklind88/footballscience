@@ -9,7 +9,8 @@ async function digest(win, state, key) {
 
 function canImport(key, today) {
   try {
-    const [type, id, , eventId] = JSON.parse(key);
+    const [type, id, revision, eventId] = JSON.parse(key);
+    if (type === "update") return id >= today && /^[a-f0-9]{64}$/.test(revision);
     if (type === "private") return typeof id === "string" && /^[a-f0-9]{64}$/.test(id);
     // Old date-only keys are upgraded locally when their event first becomes visible.
     return Boolean(id) && (type === "task" || (type === "date" && id >= today && eventId));

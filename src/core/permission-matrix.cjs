@@ -85,7 +85,7 @@ const platformPermissionMatrix = Object.freeze([
     admin: ["admin"],
     observe: ["admin", "coach"],
   }, {
-    routes: ["/api/notification-receipts"],
+    routes: ["/api/notification-receipts", "/api/home-notices"],
     storageKeys: [
       "football-dashboard-tasks-v1",
       "football-dashboard-notification-seen-v1",
@@ -230,7 +230,7 @@ const platformPermissionMatrix = Object.freeze([
     observe: ["admin", "coach"],
   }, {
     storageKeys: ["football-session-planner-v3"],
-    routes: ["/api/session-history"],
+    routes: ["/api/session-history", "/api/session-reflections"],
   }),
   moduleContract("periodization", "Periodization", "team", {
     read: staffRoles,
@@ -514,6 +514,18 @@ const apiRouteSecurity = Object.freeze({
     moduleId: "leaderboard",
     actions: Object.freeze({ GET: "read", POST: "write" }),
     rateLimits: Object.freeze({ read: 90, write: 30 }),
+    enforcePermission: true,
+  }),
+  "/api/home-notices": Object.freeze({
+    moduleId: "home",
+    actions: Object.freeze({ GET: "read" }),
+    rateLimits: Object.freeze({ read: 30 }),
+    enforcePermission: true,
+  }),
+  "/api/session-reflections": Object.freeze({
+    moduleId: "session-planner",
+    actions: Object.freeze({ GET: "read", POST: "write" }),
+    rateLimits: Object.freeze({ read: 45, write: 15 }),
     enforcePermission: true,
   }),
   "/api/notification-receipts": Object.freeze({

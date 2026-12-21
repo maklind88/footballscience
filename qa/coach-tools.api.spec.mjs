@@ -143,13 +143,15 @@ test("Unread chat never creates a reminder, even with access to the shared bell 
   }
 });
 
-test("The bell reads assigned open staff tasks and upcoming visible events independently of chat", () => {
+test("The bell reads only assigned open staff tasks, excluding normal training, matches and chat", () => {
   const { api, active } = setup(["home", "schedule"]);
   const task = { id: "a", title: "Review clips", status: "open", assignedTo: "coach", createdBy: "staff", scope: "team" };
-  api.getTasks = () => [task, { ...task, assignedTo: "other" }, { ...task, status: "done" }, { ...task, scope: "personal" }];
+  api.getTasks = () => [task, { ...task, assignedTo: "other" }, { ...task, status: "done" },
+    { ...task, scope: "personal" }, { ...task, createdBy: "coach" }];
   api.chatBadge = () => { throw Error("The bell must not read chat state"); };
-  const expected = ["Review clips", "Summer Cup", "Team training", "Final Cup"];
+  const expected = ["Review clips"];
   expect(getHomeReminders(api).map(r => r.title)).toEqual(expected);
+  api.getSchedule = () => { throw Error("The bell must not read the local calendar"); };
   api.getActive = () => "schedule";
   expect(getHomeReminders(api).map(r => r.title)).toEqual(expected);
   active.workspaces = [{ id: "schedule" }];
@@ -167,49 +169,45 @@ function reminderFixture() {
   return { localStorage, scope, history };
 }
 
-test("The bell remembers individual events and preserves old acknowledgements without silencing a replacement", () => {
-  const { api } = setup(["home", "schedule"]);
+test("Legacy event receipts distinguish replacements and changed times on the same day", () => {
   const { localStorage, scope, history } = reminderFixture();
-  const event = { id: "one", date: "2026-08-15", time: "14:00", type: "training", title: "Staff training" };
-  const events = [event, { ...event, id: "two", title: "Other training" }];
-  api.getSchedule = () => ({ events });
-  const previous = JSON.stringify(["date", event.date, event.time]);
+  const event = { type: "date", id: "2026-08-15", eventId: "one", keywords: "14:00", title: "Staff training" };
+  const events = [event, { ...event, eventId: "two", title: "Other training" }];
+  const previous = JSON.stringify(["date", event.id, event.keywords]);
   localStorage.setItem(reminderStorageKey(scope), JSON.stringify([previous, previous]));
-  const unread = () => history.unread(scope, getHomeReminders(api));
+  const unread = () => history.unread(scope, events);
   expect(unread().map(row => row.eventId)).toEqual(["two"]);
-  history.acknowledge(scope, unread(), event.date);
+  history.acknowledge(scope, unread(), event.id);
   expect(unread()).toEqual([]);
   event.title = "Edited title";
   events.reverse();
   expect(unread()).toEqual([]);
-  event.time = "16:00";
+  event.keywords = "16:00";
   expect(unread().map(row => row.eventId)).toEqual(["one"]);
-  const preview = owner => history.unread(owner, getHomeReminders(api), { highlightTimeChanges: true });
+  const preview = owner => history.unread(owner, events, { highlightTimeChanges: true });
   expect(preview(scope)[0]).toMatchObject({ eventId: "one", changed: true });
   expect(preview("other-team").some(row => row.changed)).toBe(false);
-  history.acknowledge(scope, unread(), event.date);
-  events.push({ ...event, id: "three", time: "14:00", title: "New entry" });
+  history.acknowledge(scope, unread(), event.id);
+  events.push({ ...event, eventId: "three", keywords: "14:00", title: "New entry" });
   expect(unread().map(row => row.eventId)).toEqual(["three"]);
   expect(preview(scope)[0].changed).toBeFalsy();
   expect(localStorage.getItem(reminderStorageKey(scope))).not.toContain("training");
 });
 
-test("Reading the next three does not page through the calendar or mark later arrivals", () => {
-  const { api } = setup(["home", "schedule"]);
+test("Reading visible updates leaves later arrivals unread and stores only opaque receipt IDs", () => {
   const { scope, history } = reminderFixture();
-  const events = [16, 17, 18, 19].map(day => ({
-    id: String(day), date: "2026-08-" + day, title: "Training", type: "training",
+  const rows = ["a", "b", "c"].map(letter => ({
+    type: "review", id: letter.repeat(64), title: "Private update", keywords: "14:00",
   }));
-  api.getSchedule = () => ({ events });
-  const unread = () => history.unread(scope, getHomeReminders(api));
+  const unread = () => history.unread(scope, rows);
   const visible = unread();
   expect(visible).toHaveLength(3);
-  events.push({ ...events[0], id: "new", date: "2026-08-15" });
+  const arrival = { ...rows[0], id: "d".repeat(64) };
+  rows.push(arrival);
   history.acknowledge(scope, visible, "2026-08-15");
-  expect(unread().map(row => row.eventId)).toEqual(["new"]);
+  expect([...history.read(scope)].map(key => JSON.parse(key))).toEqual(visible.map(row => ["private", row.id]));
+  expect(unread()).toEqual([arrival]);
   history.acknowledge(scope, unread(), "2026-08-15");
-  expect(unread()).toEqual([]);
-  events.pop();
   expect(unread()).toEqual([]);
 });
 

@@ -1,0 +1,70 @@
+import { formatHomeDate, isDateInHomeSeason } from "./home-season-dates.mjs";
+
+const coach = ["admin", "coach", "team-admin", "club-admin"];
+// Only informational changes have a read receipt. Actions follow their source's completion state.
+const kinds = new Map([
+  ["reflections", [coach, "idp", "feedback", "hot", "Open IDP", true, 0]],
+  ["training-review", [coach, "session-planner", "review", "due", "Reflect", true, 1]],
+  ["idp-reviews", [coach, "idp", "idp", "due", "Open IDP", true, 4]],
+  ["availability", [coach, "player-profiles", "staff", "update", "Open Squad", false, 3]],
+  ["body-medical", [["medical"], "medical-team", "body", "hot", "Open Medical inbox", true, 0]],
+  ["medical-followup", [["medical"], "medical-team", "clock", "due", "Open Medical inbox", true, 1]],
+  ["rtp-review", [["medical"], "medical-team", "cycle", "due", "Open cases", true, 3]],
+  ["body-performance", [["performance"], "performance-room", "body", "hot", "Open Performance", false, 0]],
+  ["rpe-missing", [["performance"], "performance-room", "pulse", "due", "Open RPE", true, 1]],
+  ["session-load", [["performance"], "performance-room", "pulse", "update", "Review session", false, 3]],
+  ["wellness-complete", [["performance"], "performance-room", "check", "update", "Open Wellness", false, 5]],
+  ["participation", [["performance"], "player-profiles", "staff", "update", "Open Squad", false, 4]],
+  ["schedule-change", [null, "schedule", "cal", "update", "Open Schedule", false, 2]],
+]);
+
+function copy(item, today) {
+  const { count, date, kind, total } = item;
+  const plural = count === 1 ? "" : "s";
+  const players = count + " player" + plural;
+  const day = date === today ? "Today" : formatHomeDate(date);
+  switch (kind) {
+    case "training-review": return [date === today ? "Review today’s training" : "Review training · " + day,
+      item.start && item.end ? "NCC Training · " + item.start + "–" + item.end : "Team training · Reflection due"];
+    case "reflections": return [players + " shared feedback", "FS Player · Unread reflections"];
+    case "idp-reviews": return [count + " IDP review" + plural + " due", "Player development"];
+    case "availability": return ["Player availability updated", "Squad · " + players];
+    case "participation": return ["Participation plan updated", players + " · " + day];
+    case "body-medical": case "body-performance": return [count + " new body map report" + plural,
+      "FS Player · " + (kind === "body-medical" ? "Awaiting medical review" : "Review training load")];
+    case "medical-followup": return [count + " follow-up" + plural + " due", "Medical · " + day];
+    case "rtp-review": return [count + " return-to-play review" + plural + " due", "Medical · " + day];
+    case "rpe-missing": return [count + " RPE response" + plural + " missing", "NCC Training · " + (total - count) + " of " + total + " received"];
+    case "session-load": return ["Session load above plan", "Team distance · " + item.value + "% above target"];
+    case "wellness-complete": return ["Morning check-ins complete", "Wellness · " + count + " of " + total + " received"];
+    case "schedule-change": return [item.title, [day, item.previous ? item.previous + " → " + item.start : item.start,
+      item.location].filter(Boolean).join(" · ")];
+  }
+}
+
+export function noticeRows(feed, api) {
+  const allowed = new Set(api.getWorkspaces().map(w => w.id));
+  if (!allowed.has("home")) return [];
+  const rows = [];
+  for (const item of feed.notices) {
+    if (!kinds.has(item?.kind) || !/^[a-f0-9]{64}$/.test(item.revision) || !/^\d{4}-\d\d-\d\d$/.test(item.date)) continue;
+    const [roles, workspace, icon, tone, action, sticky, priority] = kinds.get(item.kind);
+    if (roles && !roles.includes(feed.role)) continue;
+    // The staff API authorizes these aggregate counts. Performance Room itself
+    // is still a preview workspace for some accounts, so never link into it there.
+    const summaryOnly = workspace === "performance-room" && !allowed.has(workspace);
+    if (!summaryOnly && !allowed.has(workspace)) continue;
+    if (item.kind === "schedule-change" && (!item.title || !isDateInHomeSeason(item.date, api.dashboard.getHomeSeason()))) continue;
+    const [title, detail] = copy(item, feed.today);
+    const row = { title, detail, workspace, icon, tone, action: summaryOnly ? "" : action, sticky, priority, kind: item.kind, time: item.time,
+      type: sticky ? "notice" : "update", id: item.date, date: item.date, keywords: item.revision };
+    if (item.kind === "schedule-change") row.changed = item.previous ? "New time" : "New location";
+    if (item.kind === "reflections" && Array.isArray(item.playerIds) && allowed.has("player-profiles")) {
+      const assigned = new Set(item.playerIds);
+      row.players = api.getPlayers().filter(p => p?.name && !p.archived && !p.archivedAt && !p.deletedAt && assigned.has(p.id))
+        .map(({ id, name }) => ({ id, name }));
+    }
+    rows.push(row);
+  }
+  return rows.sort((a, b) => a.priority - b.priority);
+}

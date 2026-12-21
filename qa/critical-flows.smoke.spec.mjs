@@ -874,7 +874,7 @@ async function expectChatBadgeInCorner(launcher) {
   expect(count.y + count.height).toBeLessThan(dots.y);
 }
 
-async function installUnreadTeamChat(page, { count = 1, withMatch = true } = {}) {
+async function installUnreadTeamChat(page, { count = 1, withTask = true } = {}) {
   const timestamp = Date.now();
   const chatActions = [];
   const serverMessages = Array.from({ length: count }, (_, index) => {
@@ -898,16 +898,23 @@ async function installUnreadTeamChat(page, { count = 1, withMatch = true } = {})
     };
   });
 
-  await page.addInitScript(({ key, withMatch }) => {
+  await page.addInitScript(({ key, withTask, userId }) => {
     const date = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    localStorage.setItem("football-dashboard-tasks-v1", JSON.stringify(withTask ? [{
+      id: "qa-bell-task", title: "QA review clips", assignedTo: userId, createdBy: "qa-colleague",
+      status: "open", scope: "team",
+    }] : []));
     localStorage.setItem(key, JSON.stringify({
       importVersion: "ncc-2026-numbers-v1",
       selectedDate: date,
       selectedYear: Number(date.slice(0, 4)),
       selectedMonthIndex: Number(date.slice(5, 7)) - 1,
-      events: withMatch ? [{ id: "qa-bell-match", date, type: "match", title: "QA bell match" }] : [],
+      events: [
+        { id: "qa-bell-match", date, type: "match", title: "QA bell match" },
+        { id: "qa-bell-training", date, type: "training", title: "QA bell training" },
+      ],
     }));
-  }, { key: scheduleKey, withMatch });
+  }, { key: scheduleKey, withTask, userId: qaChatCurrentUserId });
   await installQaChatApiAuth(page);
   await installQaChatNativeNotificationProbe(page);
   await page.route("**/api/chat**", async (route) => {
@@ -970,7 +977,8 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
   await bell.press("Enter");
   const reminders = page.getByRole("dialog", { name: "Notifications" });
   await expect(reminders).toBeVisible();
-  await expect(reminders).toContainText("QA bell match");
+  await expect(reminders).toContainText("QA review clips");
+  await expect(reminders).not.toContainText(/QA bell (match|training)/);
   await expect(reminders).not.toContainText("Team chat");
   await reminders.getByRole("button", { name: "Mark reminders as read" }).click();
   await page.keyboard.press("Escape");
@@ -1005,8 +1013,8 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
   expect(serverMessages[0].readBy.includes(qaChatCurrentUserId)).toBe(true);
 });
 
-test("Chat launcher alone shows 99+ while the bell stays empty", async ({ page }) => {
-  await installUnreadTeamChat(page, { count: 100, withMatch: false });
+test("Chat launcher alone shows 99+ while the bell stays empty despite normal training and matches", async ({ page }) => {
+  await installUnreadTeamChat(page, { count: 100, withTask: false });
   await bootApp(page);
   const launcher = await expectDockedChatLauncher(page);
   await expect(launcher.locator(".dashboard-chat-header-badge")).toHaveText("99+");
@@ -1020,7 +1028,7 @@ test("Chat launcher alone shows 99+ while the bell stays empty", async ({ page }
   await expect(reminders.getByRole("button", { name: "Mark reminders as read" })).toBeHidden();
 });
 
-test("Chat launcher reading 99+ messages leaves the Schedule reminder unread", async ({ page }) => {
+test("Chat launcher reading 99+ messages leaves the assigned task unread in Schedule", async ({ page }) => {
   const { serverMessages } = await installUnreadTeamChat(page, { count: 100 });
   await bootApp(page);
   await openWorkspace(page, "schedule");
@@ -1038,7 +1046,8 @@ test("Chat launcher reading 99+ messages leaves the Schedule reminder unread", a
   await expect(bell).toHaveAccessibleName("Notifications, unread");
   await bell.press("Enter");
   const reminders = page.getByRole("dialog", { name: "Notifications" });
-  await expect(reminders).toContainText("QA bell match");
+  await expect(reminders).toContainText("QA review clips");
+  await expect(reminders).not.toContainText(/QA bell (match|training)/);
   await expect(reminders).not.toContainText("Team chat");
   await page.keyboard.press("Escape");
   await expect(bell).not.toHaveAttribute("data-unread");

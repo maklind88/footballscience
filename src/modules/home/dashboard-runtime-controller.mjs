@@ -289,6 +289,10 @@ export function createDashboardRuntimeController(dependencies = {}) {
     getHomeContext,
     getHomeDate,
     getHomeSeason: () => homeSeason,
+    selectHomeDay(date) {
+      previewState.monthValue = previewState.selectedDate = date;
+      renderSchedulePreview({ focusSelector: ".dashboard-schedule-day.is-selected" });
+    },
     getHomeTeamId: userId => seasonPicker.teamFor?.(userId),
     getSessionPlannerState,
     getSessionTotalMinutes,

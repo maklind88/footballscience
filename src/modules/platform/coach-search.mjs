@@ -154,17 +154,5 @@ export function getHomeReminders(api) {
     if (task.status !== "open" || task.assignedTo !== user.id || task.createdBy === user.id || task.scope !== "team") continue;
     reminders.push(makeRow("task", task.id, task.title, "Assigned to you"));
   }
-  if (workspaces.some(w => w.id === "schedule")) {
-    const today = api.dashboard.getTodayValue();
-    const events = scopedEvents(api, api.dashboard.getHomeSeason())
-      .filter(event => event.date >= today && (event.type === "match" || api.isTraining(event)))
-      .sort((a, b) => a.date.localeCompare(b.date) || (a.time || "").localeCompare(b.time || ""));
-    for (const event of events.slice(0, 3)) {
-      const detail = [event.type === "match" ? "Match" : "Training", formatHomeDate(event.date), event.time].filter(Boolean).join(" · ");
-      // The date is the navigation target. Several different events can share it and the time.
-      const row = makeRow("date", event.date, event.title || "Schedule", detail, event.time || "");
-      reminders.push({ ...row, eventId: event.id });
-    }
-  }
   return reminders;
 }

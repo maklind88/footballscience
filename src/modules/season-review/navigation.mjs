@@ -1,7 +1,6 @@
 import { reflectionList } from "./search.mjs";
-import { toggleDue } from "./overview.mjs";
 
-export function changeSeason(state, season, page = "overview") {
+export function changeSeason(state, season, page = "reflections") {
   state.selected.clear();
   Object.assign(state, { season, page, selecting: false, showAllDue: false, filters: {}, returnTo: null });
 }
@@ -58,7 +57,7 @@ function returnPoint(root, state, control) {
   const { page, filters, season } = state;
   const { srAction, ref } = control.dataset;
   const expanded = root.querySelector("[data-sr-filters] details")?.open;
-  return { page, filters, seasonId: season.id, srAction, ref, expanded, scroll: scrollParent(root).scrollTop };
+  return { page, filters, seasonId: season.id, srAction, ref, expanded, showAllDue: state.showAllDue, scroll: scrollParent(root).scrollTop };
 }
 
 function restore(root, state, render) {
@@ -66,11 +65,13 @@ function restore(root, state, render) {
   const season = state.model.seasons.find(s => s.id === point.seasonId);
   changeSeason(state, season, point.page);
   state.filters = point.filters;
+  state.showAllDue = point.showAllDue;
   render();
   const details = root.querySelector("[data-sr-filters] details");
   if (details) details.open = point.expanded;
   const control = [...root.querySelectorAll("[data-sr-action]")].find(el =>
     el.dataset.srAction === point.srAction && el.dataset.ref === point.ref);
+  if (control?.closest("details")) control.closest("details").open = true;
   control?.focus({ preventScroll: true });
   scrollParent(root).scrollTop = point.scroll;
 }
@@ -102,7 +103,12 @@ export function navigate(root, state, control, render, message) {
   const top = () => root.parentElement.scrollIntoView({ block: "start" });
   const season = id => model.seasons.find(s => s.id === id);
   if (action === "select-mode") return toggleReader(root, state, render);
-  if (action === "toggle-due") return toggleDue(root, state);
+  if (action === "toggle-due") {
+    state.showAllDue = !state.showAllDue;
+    render();
+    root.querySelector("[data-sr-action=toggle-due]")?.focus({ preventScroll: true });
+    return;
+  }
   if (action === "jump") return jump(root, ref);
   if (action === "return" && state.returnTo) return restore(root, state, render);
   if (action === "search-page") {
@@ -112,7 +118,7 @@ export function navigate(root, state, control, render, message) {
   if (action === "back" || action === "open-season") {
     const target = season(action === "back" ? state.homeSeasonId : ref);
     if (!target) return message("This season is no longer available.");
-    changeSeason(state, target);
+    changeSeason(state, target, state.page === "reflections" ? "reflections" : "summary");
     render();
     return top();
   }
@@ -120,11 +126,11 @@ export function navigate(root, state, control, render, message) {
     const [sourceId, blockId] = ref.includes("/") ? ref.split("/") : [model.document?.seasonId, ref];
     const target = state.parsedBySeason?.has(sourceId) ? season(sourceId) : null;
     if (!target) return message("This original is no longer available.");
-    const point = state.returnTo || (state.page !== "overview" && returnPoint(root, state, control));
-    changeSeason(state, target);
+    const point = state.returnTo || returnPoint(root, state, control);
+    changeSeason(state, target, "reader");
     state.returnTo = point;
     render();
-    return jump(root, blockId || "index");
+    return blockId && blockId !== "index" ? jump(root, blockId) : top();
   }
   if (action === "search-follow" || action === "open-follow") {
     const [id, index] = ref.split("/");
@@ -133,11 +139,16 @@ export function navigate(root, state, control, render, message) {
     if (!target) return message("This follow-up is no longer available.");
     const point = action === "search-follow" ? returnPoint(root, state, control) : state.returnTo;
     changeSeason(state, target, "follow");
+    state.showAllDue = true;
     state.returnTo = point;
     render();
     return revealFollow(root, id, index);
   }
   if (action === "page") {
+    if (state.page === "reader") {
+      state.selecting = false;
+      state.selected.clear();
+    }
     state.page = ref;
     state.returnTo = null;
     render();

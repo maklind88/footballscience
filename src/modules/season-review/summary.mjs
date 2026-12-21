@@ -28,13 +28,13 @@ function lesson(note) {
 }
 
 // Snapshots stay in the private reflection dialog. The summary uses only the current version.
-export function renderNoteHistory(note, parsed = null) {
+export function renderNoteHistory(note) {
   if (!note?.revisions?.length) return "";
   const versions = note.revisions.map((version, index) => {
     const saved = Date.parse(version.updatedAt || version.createdAt);
     return `<li tabindex="-1" data-sr-revision="${index}">
       <strong>${Number.isFinite(saved) ? "Saved " + e(savedTime.format(saved)) : "Version " + (index + 1)}</strong>
-      ${caption(displayDate(version.date), version.direction, version.category, areaLabel(parsed, version.area), version.source)}
+      ${caption(displayDate(version.date), version.direction, version.category, areaLabel(version.area), version.source)}
       ${reasoning(version)}${lesson(version)}
     </li>`;
   });
@@ -113,7 +113,7 @@ function reflection(note, context) {
   return `<article class="sr-digest-note">
     <div class="sr-digest-source">
       <strong>${displayDate(note.date)}</strong>
-      ${caption(directions.includes(note.direction) && note.category, note.source, areaLabel(context.parsed, note.area))}
+      ${caption(directions.includes(note.direction) && note.category, note.source, areaLabel(note.area))}
       ${button("source-note", "View reflection", note.id, "sr-link")}
     </div>
     <div>
@@ -131,7 +131,7 @@ function highlight(notes, linked) {
   if (effect) return ["Recorded effect", effect.effect];
   const decision = notes.find(n => n.decision);
   if (decision) return ["Latest decision", decision.decision];
-  return [notes[0].source || "Reflection", notes[0].text];
+  return [notes[0].source, notes[0].text];
 }
 
 function lead([label, text]) {
@@ -153,29 +153,18 @@ function group(title, preview, total, body, topic = false) {
 function byCategory(notes, context) {
   const other = notes.filter(n => !directions.includes(n.direction));
   if (!other.length) return "";
+  if (!other.some(note => categories.includes(note.category))) {
+    return group("Reflections", highlight(other, context.linked), count(other.length, "reflection"),
+      other.map(note => reflection(note, context)).join(""));
+  }
   const groups = [...categories, ""].map(category => ({
-    title: category || "Uncategorised",
+    title: category || "Notes",
     entries: other.filter(n => category ? n.category === category : !categories.includes(n.category)),
   })).filter(g => g.entries.length);
   const body = groups.map(({ title, entries }) => `
     <div class="sr-digest-category"><h3>${e(title)}</h3>${lead(highlight(entries, context.linked))}</div>
     ${entries.map(note => reflection(note, context)).join("")}`).join("");
-  return group("Other reflections", ["", groups.map(g => g.title).join(" · ")], count(other.length, "reflection"), body);
-}
-
-const prompts = {
-  Keep: "What worked well enough to repeat?",
-  Improve: "What could we do better?",
-  Stop: "What should we leave behind?",
-  Start: "What should we try for the first time?",
-  "Lessons learned": "What did this season teach you?",
-  "Next season": "What do you want to carry forward?",
-};
-
-function emptyTopic(title) {
-  const hint = title === "Lessons learned" ? "Add a lesson in a reflection or choose “Lessons learned” at check-in."
-    : `Choose “${title}” in a reflection or at check-in.`;
-  return group(title, ["", prompts[title]], "", `<p class="sr-digest-hint">${hint}</p>`, true);
+  return group("Reflections", ["", groups.map(g => g.title).join(" · ")], count(other.length, "reflection"), body);
 }
 
 // A short index links back to the full decision and its timeline.
@@ -226,7 +215,7 @@ function topic(title, notes, context) {
   const entries = notes.filter(note => lessons ? note.lesson : note.direction === title);
   const checks = context.selected.filter(check => check.summary.topic === title);
   const bookings = title === "Next season" ? [...context.bookings] : [];
-  if (!entries.length && !bookings.length && !checks.length) return emptyTopic(title);
+  if (!entries.length && !bookings.length && !checks.length) return "";
   const rows = entries.map(note => ({
     date: note.date, preview: lessons ? ["Latest lesson", note.lesson]
       : note.decision ? ["Decision", note.decision] : ["Reflection", note.text],
@@ -296,7 +285,7 @@ function collectFollowUps(model, season, seasons, originals, active, linked) {
   return { confirmed, selected, scheduled };
 }
 
-export function renderSeasonSummary({ model, season, parsed }, actions = "") {
+export function renderSeasonSummary({ model, season }, actions = "") {
   if (!model || !inReviewScope(model, season)) return "";
   const seasons = new Map(model.seasons.filter(s => inReviewScope(model, s)).map(s => [s.id, s]));
   if (!seasons.has(season.id)) return "";
@@ -309,13 +298,12 @@ export function renderSeasonSummary({ model, season, parsed }, actions = "") {
   const nextNotes = new Set(notes.filter(n => n.direction === "Next season").map(n => n.id));
   const bookings = nextBookings({ seasons, scheduled, season: seasons.get(season.id), nextNotes });
   if (!notes.length && !confirmed.length && !selected.length && !bookings.length) return "";
-  const context = { model, linked, seasons, selected, bookings, idpEnabled: model.idpEnabled,
-    parsed: originals.has(season.id) && (!model.document || model.document.seasonId === season.id) ? parsed : null };
+  const context = { model, linked, seasons, selected, bookings, idpEnabled: model.idpEnabled };
   const sections = summaryTopics.map(title => topic(title, notes, context)).join("");
   return `<section class="sr-panel sr-digest">
     <div class="sr-between">
       <h2>Season Summary</h2>
-      ${caption(seasons.get(season.id).label, notes.length && count(notes.length, "reflection"),
+      ${caption(seasons.get(season.id).label, sections && notes.length && count(notes.length, "reflection"),
         selected.length && count(selected.length, "selected check-in"))}
       ${actions}
     </div>

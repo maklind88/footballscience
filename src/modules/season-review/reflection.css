@@ -1,0 +1,41 @@
+.season-review .sr-compose,
+.season-review .sr-compose-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .85rem;
+}
+.season-review .sr-compose-date label {
+  grid-template-columns: auto minmax(0, auto);
+  align-items: center;
+  gap: .7rem;
+}
+.season-review .sr-compose-date input {
+  border: 0;
+  background: var(--sr-wash);
+  min-height: 2.35rem;
+  padding: .38rem .62rem;
+  font-variant-numeric: tabular-nums;
+}
+.season-review .sr-compose textarea[name="observation"] {
+  font-size: 1rem;
+  line-height: 1.6;
+  padding: .85rem 1rem;
+  min-height: 7.5rem;
+  height: clamp(8rem, 29dvh, 16rem);
+}
+.season-review .sr-compose textarea::placeholder { color: var(--sr-muted); }
+.season-review .sr-compose-actions { display: flow-root; }
+.season-review .sr-compose-actions .sr-confirm {
+  float: inline-start;
+  margin-inline-end: .65rem;
+}
+.season-review .sr-compose-actions summary {
+  margin-inline-start: auto;
+  width: fit-content;
+  padding-block: .65rem;
+}
+.season-review .sr-compose-options { clear: both; padding-top: .5rem; }
+@container (max-width: 23rem) {
+  .season-review .sr-compose-actions .sr-confirm { float: none; margin: 0; }
+  .season-review .sr-compose-actions summary { margin: 0; }
+}

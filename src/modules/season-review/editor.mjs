@@ -14,7 +14,7 @@ function body(state, editor) {
     editor.blocks = note ? [] : sourceBlocks(state.parsed, [...state.selected]);
     return activation(state, editor.blocks, note);
   }
-  return viewNote(note, type === "archive", state.model.idpEnabled, state.model, state.parsedBySeason ? state.parsedBySeason.get(note.seasonId) : state.parsed);
+  return viewNote(note, type === "archive", state.model.idpEnabled, state.model);
 }
 
 function showField(input, visible) {

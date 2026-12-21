@@ -40,7 +40,8 @@ function results(search = "", filters = {}, extra = {}) {
 }
 
 test("Reflections opens on this season's notes with optional filters and no full-document dump", () => {
-  const html = reflections({ model, season: seasons[1], filters: {}, parsed });
+  const parsedBySeason = { get() { assert.fail("Opening the journal must not parse a document"); } };
+  const html = reflections({ model, season: seasons[1], filters: {}, parsedBySeason });
   assert.match(html, /type="search"/);
   assert.match(html, /<summary>Filters<\/summary>/);
   assert.match(html, /Search across seasons/);
@@ -138,6 +139,6 @@ test("Long matches are shown in context, escaped as text, and paged without chan
   assert.equal(rows[0].id, "id-0");
   const blank = results("", {}, extra);
   assert.equal(blank.match(/<article/g).length, 10);
-  assert.doesNotMatch(blank, /Late match/);
-  assert.match(blank, /data-sr-action="source-note" data-ref="id-20"/);
+  assert.match(blank, /<details>[\s\S]*sr-entry-text[^>]*>[^<]*&lt;img src=&quot;x&quot;&gt; Late match 20<\/span><\/summary>/);
+  assert.doesNotMatch(blank, /<img|Read reflection/);
 });

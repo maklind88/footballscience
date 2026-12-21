@@ -82,7 +82,8 @@ export function mountSeasonReview(context) {
     // The reader always follows the season on screen. A check-in can refer to
     // another season, so its source is looked up independently by season ID.
     state.model.document = state.model.documents.find(doc => doc.seasonId === state.season?.id);
-    state.parsed = state.parsedBySeason.get(state.season?.id);
+    state.parsed = state.page === "summary" || state.page === "reader"
+      ? state.parsedBySeason.get(state.season?.id) : null;
     if (!header.isConnected) {
       header.innerHTML = renderWorkspaceTopCardIdentity({ title: "Season Review" });
       header.append(summary);
@@ -90,7 +91,7 @@ export function mountSeasonReview(context) {
     }
     summary.innerHTML = seasonSummary(state);
     root.innerHTML = workspace(state);
-    if (state.selecting && state.page === "overview") markActivated(root, state.model);
+    if (state.selecting && state.page === "reader") markActivated(root, state.model);
     headerSize.disconnect();
     headerSize.observe(header);
     const tools = root.querySelector(".sr-reader-tools");
@@ -107,13 +108,16 @@ export function mountSeasonReview(context) {
   function install(model) {
     const documents = originalsOf(model);
     state.model = { ...model, documents };
-    state.parsedBySeason = new Map(documents.map(doc => {
-      const parsed = parseDocument(doc.text);
-      // Only the original structured template defined the six area names.
-      // Arbitrary numbered headings must never relabel a coach’s saved notes.
-      if (doc !== model.document) parsed.areas = [];
-      return [doc.seasonId, parsed];
-    }));
+    // Keep the journal independent of the size and structure of saved documents.
+    const sources = new Map(documents.map(doc => [doc.seasonId, doc]));
+    const parsed = new Map();
+    state.parsedBySeason = {
+      has: id => sources.has(id),
+      get(id) {
+        if (sources.has(id) && !parsed.has(id)) parsed.set(id, parseDocument(sources.get(id).text));
+        return parsed.get(id);
+      },
+    };
   }
   function unavailable() {
     close();
@@ -134,9 +138,9 @@ export function mountSeasonReview(context) {
       const home = initialSeason(model, win, state.today);
       state.homeSeasonId = home?.id;
       const target = reminderSeason(model, reminder);
-      const page = target && !reminder.overview ? "follow" : "overview";
+      const page = target ? "follow" : "reflections";
       changeSeason(state, target || home, page);
-      state.showAllDue = Boolean(target && reminder.overview);
+      state.showAllDue = Boolean(target);
       render();
       if (target) {
         // Let the shared shell finish restoring its saved scroll position first.
@@ -175,7 +179,7 @@ export function mountSeasonReview(context) {
         ["checkin", "reschedule"].includes(type) && model.followUps.find(f => f.id === command.id)?.seasonId;
       const season = model.seasons.find(s => s.id === (destination || command.seasonId || state.season.id));
       const moved = destination && destination !== state.season.id;
-      const stayOnDue = state.page === "overview" && state.showAllDue && command.type === "rebook";
+      const stayOnDue = state.page === "follow" && state.showAllDue && command.type === "rebook";
       if (type === "activate" || (type === "reschedule" && !stayOnDue) || moved) changeSeason(state, season, "follow");
       else state.season = season;
       if (type === "reflection") {
@@ -183,13 +187,13 @@ export function mountSeasonReview(context) {
         state.filters = {};
         state.page = "reflections";
       }
-      if (type === "import") state.page = "overview";
+      if (type === "import") changeSeason(state, season, "reader");
       const count = command.items?.length;
       const notice = type === "carry" ? count + (count === 1 ? " follow-up" : " follow-ups") + " scheduled privately for " + season.label + "."
         : type === "reschedule" ? "Reminder moved. No check-in recorded."
         : type === "archive" ? "Reflection archived." : "Saved privately.";
       render(notice);
-      if (type === "activate" || type === "reflection" || moved) host.scrollIntoView({ block: "start" });
+      if (type === "activate" || type === "reflection" || type === "import" || moved) host.scrollIntoView({ block: "start" });
       if (stayOnDue) revealDue(root);
       else if (type === "reschedule") revealFollow(root, command.id);
       if (plan && type === "reflection") {
@@ -217,7 +221,10 @@ export function mountSeasonReview(context) {
       const general = Array.isArray(state.model.additionalOriginals);
       const raw = await file.text();
       if (!current()) return;
-      const text = general ? extractSeasonOriginal(raw) : extractPartB(raw);
+      const plain = general && /\.txt$/i.test(file.name) && !/^[ \t]*#[ \t]/m.test(raw.trimStart());
+      if (plain && /^[ \t]*(?:Del|Part)[ \t]+[AB]\b/im.test(raw)) throw new Error();
+      const source = plain ? "# Season reflection\n" + raw.replace(/^\uFEFF/, "") : raw;
+      const text = general ? extractSeasonOriginal(source) : extractPartB(source);
       const parsed = general ? validateSeasonOriginal(text, state.season) : validateImport(text);
       if (!general && parsed.year !== "2026") throw new Error();
       root.inert = false;
@@ -225,7 +232,7 @@ export function mountSeasonReview(context) {
     } catch (error) {
       if (current()) message(error instanceof RangeError
         ? "The year in the Markdown title does not match " + state.season.label + ". Check the file or select the season in Admin → Clubs & teams."
-        : "Choose a Markdown file for this season with one # title and reflection text (up to 160 KB).");
+        : "Choose a season reflection up to 160 KB. For Markdown, use one # title followed by your text.");
     } finally {
       root.inert = false;
       busy = false;
@@ -273,6 +280,18 @@ export function mountSeasonReview(context) {
     if (!control) return;
     const { srAction: action, ref } = control.dataset;
     if (action === "refresh") return load();
+    if (action === "find") {
+      const search = root.querySelector("[data-sr-filters]");
+      search.hidden = !search.hidden;
+      control.setAttribute("aria-expanded", String(!search.hidden));
+      if (!search.hidden) search.querySelector("[name=search]").focus();
+      else {
+        state.filters = {};
+        render();
+        root.querySelector("[data-sr-action=find]")?.focus({ preventScroll: true });
+      }
+      return;
+    }
     const { model } = state;
     const note = model.reflections.find(n => n.id === ref);
     if (action === "cancel") return cancel();

@@ -23,6 +23,10 @@ test("Season Summary waits for the first entry and only renders a season in the 
   assert.match(html, /Season Summary/);
   assert.match(html, /Autumn to spring/);
   assert.match(html, /1 reflection/);
+  assert.equal(html.match(/1 reflection/g).length, 1);
+  assert.doesNotMatch(html, /<span>Reflection<\/span>/);
+  assert.match(html, /<strong>Reflections<\/strong>[\s\S]*data-sr-action="source-note" data-ref="first"/);
+  assert.doesNotMatch(html, /sr-digest-topic|sr-digest-category|Uncategorised|Other reflections/);
   assert.doesNotMatch(html, /Add Reflection|import|20(26|27)/i);
   for (const key of ["actorId", "clubId", "teamId"]) assert.equal(render({ ...model, [key]: "" }), "");
   assert.equal(render(model, null), "");
@@ -40,7 +44,9 @@ test("The summary groups original observations, reasons, decisions and lessons w
   const before = structuredClone(model);
   const html = render(model);
   assert.match(html, /5 reflections/);
-  assert.match(html, /Protect[\s\S]*Improve[\s\S]*Develop[\s\S]*Uncategorised/);
+  assert.deepEqual([...html.matchAll(/<h3>(.*?)<\/h3>/g)].map(match => match[1]),
+    ["Protect", "Improve", "Develop", "Notes"]);
+  assert.doesNotMatch(html, /Uncategorised/);
   assert.match(html, /Latest lesson<\/span> Final insight/);
   assert.match(html, /Latest decision<\/span> Keep the small groups/);
   assert.match(html, /Staff Member<\/span> First observation/);

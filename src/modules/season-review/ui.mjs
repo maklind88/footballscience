@@ -14,8 +14,9 @@ export const displayDate = value => value ? dateFormat.format(new Date(value.sli
 export const seasonLabel = (model, id) => model.seasons.find(s => s.id === id)?.label || "Season unavailable";
 export const seasonDates = s => [displayDate(s.startsOn), displayDate(s.endsOn)].join(" – ");
 const generalAreas = ["Leadership", "Staff and operations", "Team performance", "Training", "Player development", "Team culture"];
-export const areas = parsed => generalAreas.map((label, i) => [String(i + 1), parsed?.areas[i] || label]);
-export const areaLabel = (parsed, area) => area && areas(parsed).find(([id]) => id === area)?.[1];
+// Document headings belong to the reader, never to the journal.
+export const areas = () => generalAreas.map((label, i) => [String(i + 1), label]);
+export const areaLabel = area => area && areas().find(([id]) => id === area)?.[1];
 
 export function select(name, label, items, value, blank = "", required = false) {
   const options = items.map(item => Array.isArray(item) ? item : [item, item]);

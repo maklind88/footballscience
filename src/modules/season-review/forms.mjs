@@ -36,47 +36,56 @@ export function preview({ model, season }, parsed) {
       <div>${caption("Season")}<strong>${e(season.label)}</strong>${caption(seasonDates(season))}</div>
       <div>${caption("Account")}<strong>${e(model.actorName)}</strong></div>
     </div>
-    ${caption(parsed.headings.length + " headings", parsed.tables.length + " tables", parsed.checklist.length + " suggestions")}
     ${renderDocument(parsed)}
     <label class="sr-confirm"><input type="checkbox" name="confirmed" required>
       I have checked the text, team and season. Save this private original for ${e(season.label)}. It cannot be replaced.
     </label><small>No follow-ups will be created.</small>`, "Import privately");
 }
 
-export function reflection({ model, season, parsed, today }, note, idp) {
-  const open = model.followUps.filter(f => f.status === "open" && f.seasonId === season.id);
-  const linked = idp || note?.idp;
-  const initialDate = note?.date || todayInSeason(today, season);
-  const areaNames = model.document?.seasonId === season.id ? parsed : null;
-  const canPlan = !note || targetSeasons(model, note).length > 0;
-  return wrapper(note ? "Edit reflection" : "Add Reflection", `
-    ${caption(season.label, !initialDate && seasonDates(season))}
-    ${linked ? '<strong>Linked to IDP focus</strong><small>Only a reference is saved. Nothing is sent to IDP.</small>' : ""}
-    ${idp && open.length ? `<div class="sr-tools">${select("attach", "Use as evidence for a check-in", open.map(f => [f.id, f.agreement]), "", "Choose a follow-up")}
-      ${button("attach", "Open check-in")}</div>` : ""}
-    ${text("observation", "What are you reflecting on?", 4000, note?.text, true, 4)}
-    <div class="sr-tools sr-voice"><button type="button" hidden data-dictate>Dictate</button><small data-speech-status></small></div>
-    ${!initialDate ? date("date", "Date", "", season) : ""}
-    <details ${note ? "open" : ""}><summary>Add details</summary>
-      <div class="sr-fields">
-        ${initialDate ? date("date", "Date", initialDate, season) : ""}
-        ${select("area", "Area", areas(areaNames), note?.area, "Choose later")}
-        ${select("category", "Category", categories, note?.category, "Choose later")}
-        ${select("source", "Source", sources, note?.source, "Choose later")}
-      </div>
-    </details>
-    <details ${note?.decision || note?.rationale || note?.lesson || note?.direction ? "open" : ""}><summary>Decision and learning</summary>
-      ${text("decision", "What did I decide?", 2000, note?.decision, false, 2)}
-      ${text("rationale", "Why did I make that choice?", 2000, note?.rationale, false, 2)}
-      ${text("lesson", "What did I learn?", 2000, note?.lesson, false, 2)}
-      ${select("direction", "Season Summary", directions, note?.direction, "Choose later")}
-    </details>
-    ${note ? renderNoteHistory(note, areaNames) : ""}
-    ${canPlan ? '<label class="sr-confirm"><input type="checkbox" name="plan">Plan a follow-up after saving</label>' : ""}`,
-    note ? "Save changes" : "Save reflection");
+// Older notes may already have classifications. They stay editable without
+// turning a new reflection into a form based on the imported season document.
+function savedClassifications(note) {
+  if (!note?.area && !note?.category && !note?.source) return "";
+  return `<div class="sr-fields">
+    ${note.area ? select("area", "Area", areas(), note.area, "No area") : ""}
+    ${note.category ? select("category", "Category", categories, note.category, "No category") : ""}
+    ${note.source ? select("source", "Source", sources, note.source, "No source") : ""}
+  </div>`;
 }
 
-export function viewNote(note, archive, idpEnabled, model, parsed) {
+export function reflection({ model, season, today }, note, idp) {
+  const initialDate = note?.date || todayInSeason(today, season);
+  const open = idp && model.followUps.filter(f => f.status === "open" && f.seasonId === season.id);
+  const canPlan = !note || targetSeasons(model, note).length > 0;
+  const hasDetails = note?.decision || note?.rationale || note?.lesson || note?.direction;
+  return wrapper(note ? "Edit reflection" : "Add Reflection", `
+    <div class="sr-compose">
+      <div class="sr-between sr-compose-date">
+        ${date("date", "Date", initialDate, season)}
+        ${caption(season.label, !initialDate && seasonDates(season))}
+      </div>
+      ${idp || note?.idp ? '<small>Linked to IDP focus · Nothing is sent to IDP.</small>' : ""}
+      ${open?.length ? `<div class="sr-tools">${select("attach", "Use as evidence for a check-in", open.map(f => [f.id, f.agreement]), "", "Choose a follow-up")}
+        ${button("attach", "Open check-in")}</div>` : ""}
+      <label>Reflection<textarea name="observation" placeholder="What do you want to remember?" maxlength="4000" rows="7" required>${e(note?.text)}</textarea></label>
+      <div class="sr-compose-actions">
+        ${canPlan ? '<label class="sr-confirm"><input type="checkbox" name="plan">Plan a follow-up</label>' : ""}
+        <details ${hasDetails ? "open" : ""}><summary>More options</summary>
+          <div class="sr-compose-options">
+            <div class="sr-tools sr-voice"><button type="button" hidden data-dictate>Dictate</button><small role="status" data-speech-status></small></div>
+            ${text("decision", "Decision", 2000, note?.decision, false, 2)}
+            ${text("rationale", "Why", 2000, note?.rationale, false, 2)}
+            ${text("lesson", "Lesson", 2000, note?.lesson, false, 2)}
+            ${select("direction", "Season summary", directions, note?.direction, "No topic")}
+            ${savedClassifications(note)}
+          </div>
+        </details>
+      </div>
+      ${note ? renderNoteHistory(note) : ""}
+    </div>`, note ? "Save changes" : "Save reflection");
+}
+
+export function viewNote(note, archive, idpEnabled, model) {
   return wrapper(archive ? "Archive reflection?" : "Original reflection", `
     ${caption(model && seasonLabel(model, note.seasonId), displayDate(note.date), note.category, note.source, note.archivedAt && "Archived")}
     <p>${e(note.text)}</p>
@@ -84,7 +93,7 @@ export function viewNote(note, archive, idpEnabled, model, parsed) {
     ${note.rationale ? `<h3>Reason</h3><p>${e(note.rationale)}</p>` : ""}
     ${note.direction ? caption("Season Summary", note.direction) : ""}
     ${note.lesson ? `<h3>Lesson</h3><p>${e(note.lesson)}</p>` : ""}
-    ${archive ? "" : renderNoteHistory(note, model?.documents || model?.document?.seasonId === note.seasonId ? parsed : null)}
+    ${archive ? "" : renderNoteHistory(note)}
     ${!archive && note.idp && idpEnabled ? button("idp", "Open IDP focus", note.id, "sr-link") : ""}`,
     archive ? "Archive reflection" : "");
 }
@@ -99,15 +108,23 @@ export function repeatFields(item) {
 }
 
 function agreement(block, index, note) {
-  const label = block ? block.area || block.section : displayDate(note.date);
   const initial = (block?.text || note.text).slice(0, 1000);
+  if (note) {
+    return `<section class="sr-proposal" data-item="${index}">
+      <fieldset>${text("agreement", "What do you want to follow up?", 1000, initial, true, 2)}
+        <div class="sr-fields">${date("dueDate", "Next check-in")}${repeatFields()}</div>
+        <details><summary>Add a person</summary>
+          <label>Follow up with<input name="contact" maxlength="160" placeholder="Name or role"></label>
+        </details>
+      </fieldset></section>`;
+  }
   return `<section class="sr-proposal" data-item="${index}">
-    <div class="sr-between"><strong>${e(label)}</strong>
+    <div class="sr-between"><strong>${e(block.area || block.section)}</strong>
       ${index ? `<label class="sr-confirm"><input type="checkbox" name="merge">Merge with previous</label>` : ""}
     </div>
-    <blockquote>${e(block?.text || note.text)}</blockquote>
+    <blockquote>${e(block.text)}</blockquote>
     <fieldset>${text("agreement", "Agreement", 1000, initial)}
-      <div class="sr-fields">${select("category", "Category", categories, note?.category, "Choose category")}
+      <div class="sr-fields">${select("category", "Category", categories, "", "Choose category")}
         <label>Follow up with<input name="contact" maxlength="160" placeholder="Name or role (optional)"></label>
         ${repeatFields()}
         ${date("dueDate", "Next check-in")}</div>
@@ -120,7 +137,9 @@ export function activation({ model, season }, blocks, note) {
   const initial = note && targets.some(s => s.id === season.id) ? season.id : targets.length === 1 ? targets[0].id : "";
   const options = targets.map(s => [s.id, s.label]);
   return wrapper("Plan a follow-up", `
-    ${select("target", "Follow-up season", options, initial, "Choose a season", true)}
+    ${note && targets.length === 1
+      ? `<input type="hidden" name="target" value="${e(initial)}"><strong>${e(targets[0].label)}</strong>`
+      : select("target", "Follow-up season", options, initial, "Choose a season", true)}
     <small data-sr-target>${e(initial ? seasonDates(targets.find(s => s.id === initial)) : "")}</small>
     <small>Reminders appear only in your Home bell. People you name are never notified.</small>
     ${note ? agreement(null, 0, note) : blocks.map((block, i) => agreement(block, i)).join("")}
@@ -284,7 +303,9 @@ export function buildCommand(form, editor, state) {
     type, id: note?.id, seasonId, date: value("date"), text: value("observation"),
     decision: value("decision"), rationale: value("rationale"), lesson: value("lesson"),
     ...((note?.direction || value("direction")) && { direction: value("direction") }),
-    source: value("source"), category: value("category"), area: value("area"), idp,
+    ...(fields.has("source") && { source: value("source") }),
+    ...(fields.has("category") && { category: value("category") }),
+    ...(fields.has("area") && { area: value("area") }), idp,
   };
   if (type === "reschedule" && item.seasonId === seasonId) {
     return { type: "rebook", id: item.id, seasonId, nextDate: value("nextDate") };
@@ -317,7 +338,7 @@ export function buildCommand(form, editor, state) {
     const { agreement, category, contact, dueDate, cadence, intervalDays, firstMatch } = row.querySelector("fieldset").elements;
     items.push({
       blockIds: block ? [block.id] : [], reflectionId: note?.id, agreement: agreement.value.trim(),
-      category: category.value, contact: contact.value.trim(), dueDate: dueDate.disabled ? "" : dueDate.value,
+      category: category?.value ?? note?.category ?? "", contact: contact.value.trim(), dueDate: dueDate.disabled ? "" : dueDate.value,
       ...(cadence.value && { cadence: cadence.value }),
       ...(cadence.value === "custom" && { intervalDays: intervalDays.valueAsNumber }),
       ...(cadence.value === "matches-5" && { firstMatch: firstMatch.valueAsNumber }),

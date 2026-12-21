@@ -13,7 +13,7 @@ const render = (changes = {}, parsed) => renderSeasonSummary({ model: { ...snaps
 const sections = html => html.split(/(?=<details class="sr-digest-section )/).slice(1);
 const find = (html, title) => sections(html).find(s => s.includes("<strong>" + title + "</strong>"));
 
-test("The six questions appear in order. Only the coach's current choices classify a reflection", () => {
+test("Populated topics appear in order. Only the coach's current choices classify a reflection", () => {
   const reflections = titles.filter(title => title !== "Lessons learned").map((direction, i) => ({
     ...note, id: "r" + i, direction, text: "Entry " + i, category: "Improve", decision: "Choice " + i,
     revisions: [{ ...note, text: "Outdated", direction: "Stop" }],
@@ -40,11 +40,9 @@ test("Legacy categories remain readable without turning agreement status, a chec
       { date: "2032-06-03", decision: "close", action: "Second action", effect: "All players attended" },
     ] };
   const html = render({ reflections: [reflection], followUps: [follow] });
-  for (const title of titles) {
-    assert.match(find(html, title), /sr-digest-hint/);
-    assert.doesNotMatch(find(html, title), /Observed in training|Training review|First action|Second action/);
-  }
-  const other = find(html, "Other reflections");
+  assert.equal(sections(html).length, 1);
+  for (const title of titles) assert.equal(find(html, title), undefined);
+  const other = find(html, "Reflections");
   assert.match(other, /Protect[\s\S]*Observed in training[\s\S]*First action[\s\S]*Why &lt;now&gt;\?[\s\S]*One &amp; two[\s\S]*Second action/);
   assert.match(other, /data-sr-action="open-follow" data-ref="case"/);
   assert.doesNotMatch(html, /<now>/);
@@ -60,9 +58,9 @@ test("Next season links only to an outstanding booking explicitly confirmed for 
   assert.match(upcoming(), /Booked 4 Jan 2033[\s\S]*data-sr-action="open-follow" data-ref="new"/);
   for (const patch of [{ status: "closed" }, { dueDate: "2033-03-01" }, { history: [] },
     { history: [{ ...entry, nextSeasonId: season.id }] }, { history: [{ ...entry, decision: "close" }] }]) {
-    assert.doesNotMatch(upcoming(patch), /winter timetable|open-follow/);
+    assert.equal(upcoming(patch), undefined);
   }
-  assert.doesNotMatch(upcoming({}, { seasons: [...seasons, { ...future, id: "overlap" }] }), /winter timetable/);
+  assert.equal(upcoming({}, { seasons: [...seasons, { ...future, id: "overlap" }] }), undefined);
   const chosen = upcoming({}, { reflections: [{ ...note, direction: "Next season" }] });
   assert.equal((chosen.match(/winter timetable/g) || []).length, 1);
 });
@@ -77,9 +75,9 @@ test("Confirmed agreements retain their own original and check-in index across m
   const changes = { document: documents[1], reflections: [{ ...note, area: "1" }], followUps: [follow] };
   for (const docs of [{ documents }, { additionalOriginals: [documents[0]] }]) {
     const html = render({ ...changes, ...docs }, { areas: ["Current heading"] });
-    assert.match(html, /Current heading/);
+    assert.match(find(html, "Reflections"), /Leadership[\s\S]*Observed in training/);
     assert.match(find(html, "From season reflection"), /Season 2031[\s\S]*data-ref="review\/1"[\s\S]*Current action[\s\S]*Training load[\s\S]*Transitions/);
-    assert.doesNotMatch(html, /Earlier action|Private passage/);
+    assert.doesNotMatch(html, /Earlier action|Private passage|Current heading/);
   }
   assert.doesNotMatch(render({ ...changes, documents: [documents[1]] }), /Review film|Current action/);
 });

@@ -43,15 +43,19 @@ test("Quick capture works before import and reasoning can be added or cleared la
   }
 });
 
-test("Quick capture uses today's date only inside the selected season and keeps imported area names", () => {
-  const state = { model, season: current, today: day };
+test("Quick capture uses today's date only in season and never adopts an imported outline", () => {
+  const state = { model, season: current, today: day, parsed: { areas: ["1. Sample"] } };
   assert.match(reflection(state), /name="date" required value="2029-12-05"/);
   const past = reflection({ ...state, season: previous });
-  assert.match(past, /<label>Date<input[^>]*><\/label>\s*<details[^>]*><summary>Add details/);
+  assert.match(past, /<label>Date<input[^>]*><\/label>[\s\S]*<label>Reflection<textarea name="observation"[^>]*required>/);
+  assert.match(past, /<details\s*><summary>More options<\/summary>[\s\S]*name="direction"/);
   assert.match(past, /name="date" required value="" min="2028-09-01" max="2029-03-31"/);
   assert.equal(new Set(areas().map(([, title]) => title)).size, 6);
-  assert.doesNotMatch(reflection(state), /Area [1-6]/);
-  assert.equal(areas({ areas: ["1. Sample"] })[0][1], "1. Sample");
+  assert.doesNotMatch(reflection(state), /name="(?:area|category|source)"|1\. Sample/);
+  assert.deepEqual(areas(state.parsed), areas());
+  const edit = reflection({ ...state, model: source }, { ...origin, area: "1" });
+  assert.match(edit, /name="area"[\s\S]*value="1" selected>Leadership/);
+  assert.doesNotMatch(edit, /1\. Sample|name="(?:category|source)"/);
   const form = checkin({ model: planned, today: next.endsOn }, item);
   assert.match(form, /name="date" required value="" min="2029-12-05" max="2030-03-15"/);
   assert.match(form, /name="nextSeasonId"/);

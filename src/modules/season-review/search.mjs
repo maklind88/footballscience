@@ -13,26 +13,38 @@ function context({ model, season, parsed, parsedBySeason, filters }) {
   const seasons = new Map(model.seasons.filter(s => inScope(model, s)).map(s => [s.id, s]));
   if (!seasons.has(season.id)) return null;
   const originals = new Map();
+  const query = (filters.search || "").trim().normalize().toLowerCase();
+  let hasOriginal = false;
   for (const doc of originalsOf(model)) {
     if (!inScope(model, doc) || doc.archivedAt || !seasons.has(doc.seasonId)) continue;
+    hasOriginal = true;
+    if (!query) continue;
     const data = parsedBySeason ? parsedBySeason.get(doc.seasonId) : parsed;
     if (data) originals.set(doc.seasonId, data);
   }
   return {
-    model, season, filters, seasons, originals,
-    areaNames: id => originals.get(id),
+    model, season, filters, seasons, originals, hasOriginal, query,
     visible: id => seasons.has(id) && (filters.allSeasons || id === season.id),
-    query: (filters.search || "").trim().normalize().toLowerCase(),
   };
 }
 
-export function reflections(state) {
+export function reflections(state, empty) {
   const scope = context(state);
   if (!scope) return "";
-  const { filters, seasons, season, areaNames } = scope;
+  const { model, filters, seasons, season } = scope;
   const filtered = filterKeys.some(key => filters[key]) || filters.archive === "archived";
+  const finding = !!(filters.search || filters.allSeasons || filtered);
+  const searchable = !empty || model.reflections.some(n => inScope(model, n)) ||
+    model.followUps.some(f => inScope(model, f)) || scope.hasOriginal;
+  const legacy = model.reflections.some(note => inScope(model, note) && (note.area || note.category || note.source));
   return `<section class="sr-panel sr-search">
-    <div data-sr-filters>
+    <div class="sr-between sr-journal-head">
+      <h2>${e(season.label)}</h2>
+      ${searchable ? `<button type="button" class="sr-link" data-sr-action="find" aria-expanded="${finding}" aria-controls="sr-find">
+        <svg viewBox="0 0 24 24" aria-hidden="true" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="10.5" cy="10.5" r="7"></circle><path d="M16 16l5 5"></path></svg>Search</button>` : ""}
+    </div>
+    <div id="sr-find" data-sr-filters ${finding ? "" : "hidden"}>
       <div class="sr-search-bar">
         <label>Search<input name="search" type="search" autocomplete="off" spellcheck="false"
           value="${e(filters.search)}" placeholder="Reflections, decisions, follow-ups…"></label>
@@ -42,13 +54,22 @@ export function reflections(state) {
       <details ${filtered ? "open" : ""}>
         <summary>Filters</summary>
         <div class="sr-filters">
-          ${select("area", "Area", areas(areaNames(season.id)), filters.area, "All areas")}
-          ${select("category", "Category", categories, filters.category, "All categories")}
-          ${select("source", "Source", sources, filters.source, "All sources")}
+          ${legacy ? ` ${select("area", "Area", areas(), filters.area, "All areas")}
+            ${select("category", "Category", categories, filters.category, "All categories")}
+            ${select("source", "Source", sources, filters.source, "All sources")}` : ""}
           ${select("archive", "Show", [["active", "Active"], ["archived", "Archived"]], filters.archive)}
         </div>
       </details>
     </div>
+    ${empty ? `<div class="sr-first-note">
+      <svg viewBox="0 0 32 32" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 6V4H6a2 2 0 0 0-2 2v20a2 2 0 0 0 2 2h17a2 2 0 0 0 2-2v-9M9 4v24"/>
+        <path d="M14 21l1-5L26 5a2.7 2.7 0 0 1 4 4L19 20zM24 7l4 4"/>
+      </svg>
+      <h3>What’s worth remembering?</h3>
+      <p>Jot down a thought from training, a match or a conversation.</p>
+      ${button("add", "Add Reflection", "", "sr-primary")}
+    </div>` : ""}
     <div data-sr-results tabindex="-1" role="region" aria-label="Search results">${renderResults(scope)}</div>
   </section>`;
 }
@@ -78,9 +99,8 @@ function excerpt({ text, start }, query) {
 }
 
 function noteHits(scope, note, hits) {
-  const { query, filters, areaNames, seasons, model } = scope;
+  const { query, filters, seasons, model } = scope;
   if (!scope.visible(note.seasonId) || Boolean(note.archivedAt) !== (filters.archive === "archived")) return;
-  const area = areaNames(note.seasonId);
   const seen = new Set();
   function add(version, revision) {
     if (!inScope(model, version) || filterKeys.some(k => filters[k] && filters[k] !== version[k])) return;
@@ -88,7 +108,7 @@ function noteHits(scope, note, hits) {
     if (query) {
       const fields = Object.fromEntries(Object.entries(noteFields).map(([key, label]) => [label, version[key]]));
       match = findMatch({ ...fields, Direction: version.direction, Category: version.category, Source: version.source,
-        Area: areaLabel(area, version.area), Season: seasons.get(note.seasonId).label }, query);
+        Area: areaLabel(version.area), Season: seasons.get(note.seasonId).label }, query);
       if (!match || seen.has(match.text)) return;
       seen.add(match.text);
     }
@@ -109,7 +129,8 @@ function originalHits(scope, hits) {
 function collectBlocks(scope, documentId, original, hits) {
   const { query, filters } = scope;
   if (!original || !scope.visible(documentId) || filters.source || filters.category) return;
-  const area = areaLabel(original, filters.area);
+  const area = filters.area && original.areas[Number(filters.area) - 1];
+  if (filters.area && !area) return;
   for (const block of original.blocks) {
     if (area && area !== block.area) continue;
     const match = findMatch({ [blockLabels[block.kind] || "Passage"]: block.text }, query);
@@ -127,7 +148,7 @@ function followHits(scope, item, notes, hits) {
   if (filters.source && filters.source !== note?.source) return;
   if (filters.category && filters.category !== (item.category || note?.category)) return;
   if (filters.area && (note ? filters.area !== note.area : !original.blocks.some(block =>
-    item.blockIds.includes(block.id) && block.area === areaLabel(original, filters.area)))) return;
+    item.blockIds.includes(block.id) && block.area && block.area === original.areas[Number(filters.area) - 1]))) return;
 
   const agreement = findMatch({ Agreement: item.agreement, Focus: item.focus, With: item.contact }, query);
   const current = visible(item.seasonId);
@@ -170,13 +191,12 @@ function collect(scope) {
     || (b.date || "").localeCompare(a.date || "") || (b.saved || "").localeCompare(a.saved || ""));
 }
 
-function noteActions({ model, season, seasons, query }, { note, revision }, shortened) {
+function noteActions({ model, season, seasons, query }, { note, revision }) {
   if (revision !== undefined) {
     return `<button type="button" data-sr-action="search-note" data-ref="${e(note.id)}"
       data-revision="${revision}">Open reflection</button>`;
   }
-  const open = query ? button("search-note", "Open reflection", note.id)
-    : shortened ? button("source-note", "Read reflection", note.id) : "";
+  const open = query ? button("search-note", "Open reflection", note.id) : "";
   const focus = model.idpEnabled && note.idp ? button("idp", "Open IDP focus", note.id, "sr-link") : "";
   if (note.seasonId !== season.id) {
     return open + (query ? "" : button("open-season", "Open " + seasons.get(note.seasonId).label, note.seasonId)) + focus;
@@ -192,29 +212,20 @@ function preview(text) {
   return `<p class="sr-summary">${e(plain.length > 200 ? Array.from(plain).slice(0, 199).join("") + "…" : plain)}</p>`;
 }
 
-function contents({ note, version, item, match }, query, shortened) {
-  if (match) {
-    const lead = version ? version.text : item?.agreement;
-    const context = lead && !["Reflection", "Agreement"].includes(match.label) ? preview(lead) : "";
-    return context + `<p><strong>${e(match.label)}</strong> · ${excerpt(match, query)}</p>`;
-  }
-  if (shortened) return preview(note.text);
-  return Object.entries(noteFields).map(([key, label]) => note[key] ?
-    `<p>${key === "text" ? "" : `<strong>${label}</strong> · `}${e(note[key])}</p>` : "").join("");
+function contents({ version, item, match }, query) {
+  const lead = version ? version.text : item?.agreement;
+  const context = lead && !["Reflection", "Agreement"].includes(match.label) ? preview(lead) : "";
+  return context + `<p><strong>${e(match.label)}</strong> · ${excerpt(match, query)}</p>`;
 }
 
 function renderRow(scope, hit) {
   const { note, version, revision, item, index, block, date, seasonId, match } = hit;
   const seasonLabel = scope.filters.allSeasons && scope.seasons.get(seasonId).label;
-  let metadata, actions, shortened;
+  let metadata, actions;
   if (note) {
-    if (!match) {
-      const text = Object.keys(noteFields).map(key => note[key]).join("\n");
-      shortened = text.length > 450 || text.split("\n").length > 8;
-    }
     metadata = caption(seasonLabel, revision !== undefined && "Earlier version", displayDate(date),
-      areaLabel(scope.areaNames(seasonId), version.area), version.direction, version.category, version.source, note.archivedAt && "Archived");
-    actions = noteActions(scope, hit, shortened);
+      areaLabel(version.area), version.direction, version.category, version.source, note.archivedAt && "Archived");
+    actions = noteActions(scope, hit);
   } else if (block) {
     metadata = caption(seasonLabel, "Original reflection", block.kind !== "heading" && block.area);
     actions = button("search-block", "Open original", scope.model.documents ? seasonId + "/" + block.id : block.id);
@@ -222,7 +233,19 @@ function renderRow(scope, hit) {
     metadata = caption(seasonLabel, "Follow-up", displayDate(date), item.category);
     actions = button("search-follow", "Open follow-up", index === undefined ? item.id : item.id + "/" + index);
   }
-  return `<article class="sr-row">${metadata}${contents(hit, scope.query, shortened)}
+  if (note && !scope.query) {
+    const extra = ["decision", "rationale", "lesson"].map(key => note[key] ?
+      `<p><strong>${noteFields[key]}</strong> · ${e(note[key])}</p>` : "").join("");
+    return `<article class="sr-row sr-journal-note"><details>
+      <summary><span class="sr-note-date">${caption(seasonLabel, displayDate(date))}</span>
+        <span class="sr-entry-text">${e(note.text)}</span></summary>
+      <div class="sr-note-body">
+        ${note.direction || note.category || note.source || note.area || note.archivedAt
+          ? caption(note.direction, note.category, note.source, areaLabel(note.area), note.archivedAt && "Archived") : ""}
+        ${extra}${actions ? `<div class="sr-tools">${actions}</div>` : ""}
+      </div></details></article>`;
+  }
+  return `<article class="sr-row">${metadata}${contents(hit, scope.query)}
     ${actions ? `<div class="sr-tools">${actions}</div>` : ""}</article>`;
 }
 
@@ -234,10 +257,12 @@ function renderResults(scope) {
   const start = (page - 1) * pageSize;
   const noun = query ? "match" + (hits.length === 1 ? "" : "es") : "reflection" + (hits.length === 1 ? "" : "s");
   const hint = query && !filters.allSeasons && seasons.size > 1 ? " Turn on Search across seasons to look further back." : "";
+  if (!hits.length && !query && !filters.allSeasons && !filterKeys.some(k => filters[k]) && filters.archive !== "archived") return "";
   const count = hits.length ? hits.length + " " + noun : "No " + noun + "." + hint;
-  const active = [areaLabel(scope.areaNames(scope.season.id), filters.area), filters.category, filters.source,
+  const active = [areaLabel(filters.area), filters.category, filters.source,
     filters.archive === "archived" && "Archived"];
-  return `<p role="status">${caption(count, ...active)}</p>
+  const showCount = query || filters.allSeasons || active.some(Boolean) || pages > 1;
+  return `${showCount ? `<p role="status">${caption(count, ...active)}</p>` : ""}
     ${hits.slice(start, start + pageSize).map(hit => renderRow(scope, hit)).join("")}
     ${pages > 1 ? `<nav class="sr-between sr-search-pages" aria-label="Result pages">
       ${page > 1 ? button("search-page", "Previous", page - 1) : ""}

@@ -27,9 +27,6 @@
 .season-review .sr-digest-section[open] > summary::after { transform: rotate(225deg); }
 .season-review .sr-digest-section > summary strong { color: var(--sr-accent); font-weight: 650; }
 .season-review .sr-digest-section > summary:hover strong { text-decoration: underline; text-underline-offset: .2rem; }
-.season-review .sr-digest-section > summary:has(small:empty) .sr-digest-lead,
-.season-review .sr-digest-hint { color: var(--sr-muted); font-size: .88rem; }
-.season-review .sr-digest-hint { padding-bottom: .85rem; }
 .season-review .sr-digest-category {
   display: grid;
   grid-template-columns: minmax(9rem, 21%) minmax(0, 1fr);

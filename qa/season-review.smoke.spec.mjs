@@ -62,23 +62,93 @@ async function show(page, width, { homeSeason = "2026", document = null, importS
   return { state, commands, click, dialog, field, fits };
 }
 
+test("An entire season document cannot set the layout or questions of the journal", async ({ page }, info) => {
+  const { commands, click, field, fits, dialog, state } = await show(page, 1180, {
+    document: { seasonId: "2026", text: markdown, createdAt: "2026-03-01" },
+    seed(model) { model.additionalOriginals = []; },
+  });
+  await expect(page.locator('[aria-current="page"]')).toHaveText("Reflections");
+  await expect(page.locator(".sr-digest, .sr-follow, .sr-document, .sr-import")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add Reflection" })).toHaveCount(1);
+  await expect(page.getByRole("searchbox")).toBeHidden();
+  await click("Add Reflection");
+  await expect(dialog.locator("textarea:visible")).toHaveCount(1);
+  await expect(field("date")).toHaveValue("2026-03-01");
+  await expect(dialog.locator('[name="area"], [name="category"], [name="source"]')).toHaveCount(0);
+  await expect(dialog).not.toContainText("River");
+  const text = "The players solved the press when I gave them time.";
+  await field("observation").fill(text);
+  await click("Save reflection");
+  await expect(page.locator(".sr-journal-note summary")).toContainText(text);
+  await expect(page.locator(".sr-journal-note button:visible")).toHaveCount(0);
+  await expect(page.locator(".sr-content")).not.toContainText("Sample journal");
+  await expect(page.locator(".sr-content")).not.toContainText("Uncategorised");
+  await fits();
+  await click("Summary");
+  await expect(page.locator(".sr-digest-section")).toHaveCount(1);
+  await expect(page.locator(".sr-digest-section")).toContainText(text);
+  await expect(page.locator(".srd-body")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("separate-document.png") });
+  await click("Open document");
+  await expect(page.locator(".srd-check")).toHaveCount(22);
+  expect(state.document.text).toBe(markdown);
+  expect(commands.map(c => c.type)).toEqual(["reflection"]);
+});
+
+test("Plain text can be previewed privately without a template or a write", async ({ page }) => {
+  const { commands, click, fits, dialog, state } = await show(page, 375, {
+    homeSeason: "2027", importSeasonId: null,
+    seed(model) { model.additionalOriginals = []; },
+  });
+  await click("Summary");
+  await page.getByText("Import season reflection").click();
+  const file = page.getByLabel("Season reflection file");
+  const upload = text => file.setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
+  await upload("Part A – Instructions\nShould not be imported");
+  await expect(page.locator("[data-sr-message]")).toContainText("Choose a season reflection");
+  await expect(dialog).toHaveCount(0);
+  const text = "What worked for us\nMake room for player questions.";
+  await upload(text);
+  await expect(dialog.locator(".sr-document")).toContainText("Make room for player questions.");
+  await expect(dialog.getByRole("button", { name: "Import privately" })).toBeDisabled();
+  await fits();
+  await click("Cancel");
+  expect(commands).toEqual([]);
+  await upload(text);
+  await dialog.locator("[name=confirmed]").check();
+  await click("Import privately");
+  await expect(dialog).toHaveCount(0);
+  expect(state.additionalOriginals[0].text).toBe("# Season reflection\n" + text);
+  await click("Reflections");
+  await expect(page.locator(".sr-first-note")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("Make room");
+  expect(state.followUps).toEqual([]);
+  expect(state.reflections).toEqual([]);
+});
+
 test("Opening a previous reflection keeps the Home season and offers a way back", async ({ page }) => {
   const { commands, click, fits } = await show(page, 375, {
     homeSeason: "2027", document: { seasonId: "2026", text: markdown, createdAt: "2026-12-31" },
   });
-  await click("Overview");
+  await click("Summary");
   await click("Open Season 2026");
   await expect(page.locator(".sr-heading")).toContainText("1 Jan 2026");
+  await expect(page.locator(".srd-body")).toHaveCount(0);
+  await click("Open document");
+  await expect(page.locator(".srd-check")).toHaveCount(22);
+  await click("Back to summary");
   await fits();
   await click("Back to Season 2027");
   await expect(page.locator(".sr-heading")).toContainText("1 Jan 2027");
-  await expect(page.locator('[aria-current="page"]')).toHaveText("Overview");
+  await expect(page.locator('[aria-current="page"]')).toHaveText("Summary");
   expect(await page.evaluate(() => localStorage.getItem('football-home-season-v1:["qa","one"]'))).toBe("2027");
   expect(commands).toEqual([]);
 });
 
 test("Preview stays local until confirmed. Multiple sources can share one follow-up and preserve history", async ({ page }) => {
   const { state, commands, click, dialog, field, fits } = await show(page, 1280);
+  await click("Summary");
+  await page.getByText("Import season reflection").click();
   const file = { name: "example.md", mimeType: "text/markdown", buffer: Buffer.from("# Omit these instructions\n" + markdown) };
   await page.locator("[type=file]").setInputFiles(file);
   await expect(dialog).toContainText("Demo Club");
@@ -131,6 +201,7 @@ test("Preview stays local until confirmed. Multiple sources can share one follow
   await expect(page.locator(".sr-follow")).toContainText("Twice as many");
   expect(state.followUps[0].history).toHaveLength(2);
   expect(state.document.text).toBe(markdown);
+  await page.locator(".sr-follow-detail > summary").click();
   await click("§ 1.1");
   await expect(page.locator(".srd-heading:focus")).toHaveText("1.1 Climate");
   await expect(page.locator(".sr-heading")).toContainText("1 Jan 2026");
@@ -148,13 +219,18 @@ test("Mobile capture, search, edit and archive preserve privacy on dismissal and
   await fits();
   await click("Save reflection");
   await expect(dialog).toHaveCount(0);
+  await page.locator(".sr-journal-note summary").click();
   await click("Edit");
-  await field("category").selectOption("Protect");
+  await dialog.getByText("More options").click();
+  await field("decision").fill("Protect");
   await click("Save changes");
   await expect(dialog).toHaveCount(0);
+  await click("Search");
   await page.getByRole("searchbox").fill("No match");
   await expect(page.locator("[data-sr-results]")).not.toContainText("frost");
   await page.getByRole("searchbox").fill("frost");
+  await expect(page.locator("[data-sr-results] mark")).toHaveText("frost");
+  await page.getByRole("searchbox").fill("Protect");
   await expect(page.locator("[data-sr-results]")).toContainText("Protect");
   await click("Archive");
   await click("Archive reflection");
@@ -163,7 +239,8 @@ test("Mobile capture, search, edit and archive preserve privacy on dismissal and
   await page.locator("select[name=archive]").selectOption("archived");
   await expect(page.locator("[data-sr-results]")).toContainText("frost");
   await fits();
-  await click("Overview");
+  await click("Summary");
+  await page.getByText("Import season reflection").click();
   await page.locator("[type=file]").setInputFiles({ name: "example.md", mimeType: "text/markdown", buffer: Buffer.from(markdown) });
   await expect(dialog.locator(".sr-document")).toBeVisible();
   await fits();
@@ -189,12 +266,18 @@ test("Setting up a follow-up saves only the reflection until confirmed and handl
   await field("plan").check();
   await click("Save reflection");
   await expect(field("agreement")).toHaveValue("Cloud cover");
+  await expect(dialog.locator("blockquote, [name=category]")).toHaveCount(0);
+  await expect(field("contact")).toBeHidden();
+  await dialog.getByText("Add a person").click();
+  await field("contact").fill("Coach");
   expect(commands).toHaveLength(1);
   expect(state.followUps).toEqual([]);
   await field("dueDate").fill("2026-03-12");
   await click("Confirm follow-up");
   await expect(dialog).toHaveCount(0);
   expect(state.followUps[0].reflectionId).toBe(state.reflections[0].id);
+  expect(state.followUps[0].contact).toBe("Coach");
+  await page.locator(".sr-follow-detail > summary").click();
   await click("View reflection");
   await expect(dialog).toContainText("Cloud cover");
   await click("Close");
@@ -220,7 +303,7 @@ test("A private decision survives a change of season and stays searchable withou
   await expect(page.locator("main input[type=file]")).toHaveCount(0);
   await click("Add Reflection");
   await field("observation").fill("Shorter passing drill");
-  await dialog.getByText("Decision and learning", { exact: true }).click();
+  await dialog.getByText("More options", { exact: true }).click();
   await field("decision").fill("Use two pitches");
   await field("rationale").fill("Reduce queues");
   await field("lesson").fill("Groups stayed engaged");
@@ -239,9 +322,10 @@ test("A private decision survives a change of season and stays searchable withou
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".sr-heading")).toContainText("1 Jan 2027");
   await expect(page.locator(".sr-follow")).toContainText("Unknown");
-  await click("Overview");
+  await click("Summary");
   await expect(page.locator(".sr-digest")).toHaveCount(0);
   await click("Reflections");
+  await click("Search");
   await page.getByRole("searchbox").fill("queues");
   await expect(page.locator("[data-sr-results]")).not.toContainText("Reduce queues");
   await page.getByLabel("Search across seasons").check();
@@ -250,7 +334,7 @@ test("A private decision survives a change of season and stays searchable withou
   await expect(dialog).toContainText("Reduce queues");
   await click("Close");
   await expect(page.getByRole("searchbox")).toHaveValue("queues");
-  await click("Overview");
+  await click("Summary");
   await click("Open Season 2026");
   await page.locator(".sr-digest-group > summary").click();
   await page.locator(".sr-digest-follow > summary").click();
@@ -277,8 +361,9 @@ test("A missed conversation moves only on confirmation and keeps its real check-
         agreement: "Review corner routines", dueDate: "2026-11-20", blockIds: [] }] });
     },
   });
-  await expect(page.locator('[aria-current="page"]')).toHaveText("Overview");
-  await expect(page.locator(".sr-content h2")).toHaveText(["Next conversations", "From last season"]);
+  await expect(page.locator('[aria-current="page"]')).toHaveText("Reflections");
+  await click("Follow-up");
+  await expect(page.locator(".sr-content h2")).toHaveText(["Still open from earlier seasons"]);
   await fits();
   await page.screenshot({ path: info.outputPath("missed.png") });
   await click("Reschedule");
@@ -296,7 +381,8 @@ test("A missed conversation moves only on confirmation and keeps its real check-
   expect(commands).toHaveLength(1);
   expect(state.followUps[0].seasonId).toBe("2027");
   expect(state.followUps[0].history).toEqual([]);
-  await page.getByText("Rescheduled (1)").click();
+  await page.locator(".sr-follow-detail > summary").click();
+  await expect(page.getByText("Rescheduled (1)")).toBeVisible();
   await expect(page.locator(".sr-follow details")).toContainText("20 Nov 2026");
   await expect(page.locator(".sr-follow details")).toContainText("12 Feb 2027");
   await click("Check in");
@@ -308,6 +394,7 @@ test("A missed conversation moves only on confirmation and keeps its real check-
   await expect(dialog).toHaveCount(0);
   expect(state.followUps[0].history[0].date).toBe("2027-02-11");
   await click("Reflections");
+  await click("Search");
   await page.getByRole("searchbox").fill("spacing");
   await click("Open follow-up");
   await expect(page.locator("[data-sr-entry]")).toBeFocused();
@@ -326,13 +413,15 @@ test("Search opens the matching historic reason and keeps the new decision intac
   await field("observation").fill("Adjust the first exercise");
   await fits();
   await page.screenshot({ path: info.outputPath("note.png") });
-  await dialog.getByText("Decision and learning").click();
+  await dialog.getByText("More options").click();
   await field("rationale").fill("Earlier kick-off");
   await click("Save reflection");
+  await page.locator(".sr-journal-note summary").click();
   await click("Edit");
   await field("rationale").fill("Adjust workload");
   await click("Save changes");
   await expect(dialog).toHaveCount(0);
+  await click("Search");
   await page.getByRole("searchbox").fill("kick-off");
   await click("Open reflection");
   await expect(dialog.locator("[data-sr-revision]")).toBeFocused();
@@ -348,7 +437,10 @@ test("Read and select preserve position. Document search returns to the exact re
   const { commands, click, fits } = await show(page, 390, {
     homeSeason: "2027", document: { seasonId: "2026", text: markdown, createdAt: "2026-12-31" },
   });
-  await page.screenshot({ path: info.outputPath("overview.png") });
+  await page.screenshot({ path: info.outputPath("empty-journal.png") });
+  await click("Summary");
+  await click("Open Season 2026");
+  await click("Open document");
   await click("Go to checklist");
   const first = page.locator(".srd-check").first();
   await expect(first).toBeFocused();
@@ -364,8 +456,10 @@ test("Read and select preserve position. Document search returns to the exact re
   await click("Select for follow-up (1)");
   await expect(first.locator("input")).toBeChecked();
   await fits();
+  await click("Back to summary");
   await click("Back to Season 2027");
   await click("Reflections");
+  await click("Search");
   await page.getByRole("searchbox").fill("survey");
   await expect(page.locator("[data-sr-results] article")).toHaveCount(0);
   await page.getByLabel("Search across seasons").check();
@@ -387,7 +481,7 @@ test("Read and select preserve position. Document search returns to the exact re
   expect(commands).toEqual([]);
 });
 
-test("Overview prioritises this season and leaves a place for earlier work", async ({ page }, info) => {
+test("The journal separates this season’s notes from upcoming and older bookings", async ({ page }, info) => {
   const { commands, click, fits } = await show(page, 1180, {
     homeSeason: "2027", importSeasonId: null,
     seed(model) {
@@ -403,19 +497,23 @@ test("Overview prioritises this season and leaves a place for earlier work", asy
       }
     },
   });
-  await expect(page.locator('[aria-current="page"]')).toHaveText("Overview");
-  await expect(page.locator(".sr-content h2")).toHaveText([
-    "Next conversations", "From last season", "Latest reflections", "Season Summary",
-  ]);
-  const rows = page.locator(".sr-panel").first().locator(".sr-row");
+  await expect(page.locator('[aria-current="page"]')).toHaveText("Reflections");
+  const notes = page.locator(".sr-journal-note");
+  await expect(notes).toHaveCount(3);
+  await expect(notes.first()).toContainText("17 Feb 2027");
+  await expect(notes.last()).toContainText("4 Feb 2027");
+  await expect(page.locator(".sr-digest, .sr-follow, .sr-original")).toHaveCount(0);
+  await fits();
+  await page.screenshot({ path: info.outputPath("journal.png"), fullPage: true });
+  await click("Follow-up");
+  await expect(page.locator(".sr-follow")).toHaveCount(6);
+  const rows = page.locator(".sr-agenda-upcoming .sr-follow");
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0)).toContainText("4 Feb 2027");
-  await expect(rows.nth(1)).toContainText("12 Feb 2027");
-  await expect(rows.nth(2)).toContainText("4 Feb 2026");
+  await expect(rows.first()).toContainText("4 Feb 2027");
+  await expect(rows.last()).toContainText("17 Feb 2027");
+  await expect(page.locator(".sr-follow").nth(3)).toContainText("4 Feb 2026");
   await fits();
   await page.screenshot({ path: info.outputPath("busy.png"), fullPage: true });
-  await click("All follow-ups");
-  await expect(page.locator(".sr-follow")).toHaveCount(6);
   expect(commands).toEqual([]);
 });
 
@@ -433,9 +531,15 @@ test("Recurring reviews keep one private thread and only advance when confirmed"
   });
   const row = i => page.locator(".sr-follow").filter({ hasText: "Practice " + i });
   const check = i => row(i).getByRole("button", { name: "Check in" }).click();
+  await click("Follow-up");
   await expect(page.locator(".sr-content")).not.toContainText("Overdue");
-  await click("After match 5 · View match follow-ups");
-  await expect(row(5)).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Match follow-ups" })).toBeVisible();
+  const milestone = row(5).locator("summary");
+  await expect(milestone).toContainText("After match 5");
+  await expect(row(5).locator(".sr-follow-body")).toBeHidden();
+  await milestone.press("Enter");
+  await expect(milestone).toBeFocused();
+  await expect(row(5).locator(".sr-follow-body")).toBeVisible();
   await expect(page.locator("[data-sr-action=carry]")).toHaveCount(0);
   await page.getByText("Carry forward", { exact: true }).click();
   await expect(page.locator(".sr-carry-help small")).toContainText("Admin → Clubs & teams");
@@ -495,6 +599,7 @@ test("A second original stays separate from an earlier season through preview, s
   const file = text => page.locator("input[type=file]").setInputFiles({
     name: "reflection.md", mimeType: "text/markdown", buffer: Buffer.from(text),
   });
+  await click("Summary");
   await page.getByText("Import season reflection", { exact: true }).click();
   await file("# Wrong season 2026\nAnother source");
   await expect(page.locator("[data-sr-message]")).toContainText("does not match Season 2027");
@@ -509,8 +614,11 @@ test("A second original stays separate from an earlier season through preview, s
   await expect(dialog).toHaveCount(0);
   expect(state.document).toEqual(original);
   expect(state.additionalOriginals.map(d => d.text)).toEqual([body]);
+  await click("Back to summary");
+  await expect(page.getByRole("button", { name: "Open document" })).toBeVisible();
   await expect(page.locator("input[type=file]")).toHaveCount(0);
   await click("Reflections");
+  await click("Search");
   await page.getByRole("searchbox").fill("source");
   await page.locator("[name=allSeasons]").check();
   const result = page.locator("[data-sr-results] article");
@@ -531,29 +639,29 @@ test("A second original stays separate from an earlier season through preview, s
   await click("Check in");
   await expect(dialog.locator("blockquote")).toHaveText("Later source");
   await click("Cancel");
+  await page.locator(".sr-follow-detail > summary").click();
   await page.locator('.sr-follow [data-sr-action="original"]').first().click();
   await expect(page.locator("#sr-block-b3")).toContainText("Later source");
   await fits();
   await page.screenshot({ path: info.outputPath("reader.png"), fullPage: true });
 });
 
-test("A quick reflection feeds the six season topics and keeps the coach's rationale", async ({ page }, info) => {
+test("A quick reflection shows only populated season topics and keeps the coach's rationale", async ({ page }, info) => {
   const { state, click, field, fits } = await show(page, 1180, {
     importSeasonId: null, seed(model) { model.additionalOriginals = []; },
   });
   await click("Add Reflection");
   await field("observation").fill("Daily player-led clips");
-  await page.getByText("Decision and learning", { exact: true }).click();
+  await page.getByText("More options", { exact: true }).click();
+  for (const name of ["category", "source", "area"]) await expect(field(name)).toHaveCount(0);
   await field("direction").selectOption("Keep");
   await field("lesson").fill("Fewer clips made room for questions");
   await field("rationale").fill("Players asked for this");
   await click("Save reflection");
   await expect(page.locator(".sr-content")).toContainText("Daily player-led clips");
-  await click("Overview");
+  await click("Summary");
   const summary = page.locator(".sr-digest");
-  await expect(summary.locator(".sr-digest-section > summary > strong")).toHaveText([
-    "Keep", "Improve", "Stop", "Start", "Lessons learned", "Next season",
-  ]);
+  await expect(summary.locator(".sr-digest-section > summary > strong")).toHaveText(["Keep", "Lessons learned"]);
   await expect(summary).toContainText("Fewer clips made room for questions");
   expect(state.reflections[0].direction).toBe("Keep");
   await page.screenshot({ path: info.outputPath("summary.png"), fullPage: true });
@@ -573,6 +681,7 @@ test("Same-season rescheduling moves just the reminder, then one selected outcom
       ] }));
     },
   });
+  await click("Follow-up");
   await expect(page.locator(".sr-agenda-due")).toContainText("Review warm up");
   await fits();
   await click("Reschedule");
@@ -592,6 +701,7 @@ test("Same-season rescheduling moves just the reminder, then one selected outcom
   await expect(dialog).toHaveCount(0);
   expect(commands[0]).toMatchObject({ type:"rebook", nextDate:"2026-03-03", seasonId:"2026" });
   expect(state.followUps[0]).toMatchObject({ dueDate:"2026-03-03", history:[], cadence:"weekly" });
+  await page.locator(".sr-follow-detail > summary").click();
   await expect(page.locator(".sr-follow")).toContainText("Rescheduled (1)");
   await click("Check in");
   await field("action").fill("Tried two groups");
@@ -605,7 +715,7 @@ test("Same-season rescheduling moves just the reminder, then one selected outcom
   await click("Save check-in");
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".sr-last-checkin")).toContainText("Shorter queues");
-  await click("Overview");
+  await click("Summary");
   const digest = page.locator(".sr-digest");
   await digest.locator("summary").filter({hasText:"Lessons learned"}).first().click();
   await expect(digest).toContainText("Two groups cut waiting time");
@@ -633,6 +743,7 @@ test("Carry forward previews selected existing and new plans, resets consent on 
   });
   const id = state.followUps[0].id;
   const before = structuredClone(state);
+  await click("Follow-up");
   await click("Carry forward to Season 2027");
   await expect(field("pick")).toHaveCount(3);
   await expect(dialog.getByRole("button",{ name:"Preview" })).toBeDisabled();
@@ -673,7 +784,9 @@ test("Carry forward previews selected existing and new plans, resets consent on 
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".sr-heading")).toContainText("1 Jan 2027");
   await expect(page.locator(".sr-follow")).toHaveCount(2);
-  await expect(page.locator(".sr-content")).toContainText("Changed timing");
+  await page.locator(".sr-follow-detail > summary").filter({ hasText: "Review timing" }).click();
+  await expect(page.locator(".sr-last-checkin")).toBeVisible();
+  await expect(page.locator(".sr-last-checkin")).toContainText("Changed timing");
   expect(commands).toHaveLength(1);
   expect(commands[0].type).toBe("carry");
   expect(commands[0].items).toHaveLength(2);
@@ -689,8 +802,8 @@ test("Carry forward previews selected existing and new plans, resets consent on 
   expect(commands).toHaveLength(1);
 });
 
-test("Show all due on a narrow Overview keeps keyboard focus, upcoming plans and private data intact", async ({ page }) => {
-  const { commands, fits } = await show(page, 320, { seed(model) {
+test("Show all due on a narrow Follow-up page keeps keyboard focus, upcoming plans and private data intact", async ({ page }) => {
+  const { commands, fits, click } = await show(page, 320, { seed(model) {
     for (let n = 1; n <= 7; n++) {
       Object.assign(model, applyReviewCommand(model, { type: "reflection", seasonId: "2026", date: "2026-02-01", text: "Note " + n }));
     }
@@ -699,9 +812,10 @@ test("Show all due on a narrow Overview keeps keyboard focus, upcoming plans and
         agreement: "Plan " + (i + 1), dueDate: i < 6 ? "2026-02-2" + i : "2026-03-02" })),
     }));
   } });
+  await click("Follow-up");
   const rows = page.locator(".sr-agenda-due .sr-row");
   const showAll = page.getByRole("button", { name: "Show all 6" });
-  await expect(rows).toHaveCount(2);
+  await expect(rows).toHaveCount(3);
   await showAll.press("Enter");
   await expect(page.getByRole("button", { name: "Show less" })).toBeFocused();
   await expect(rows).toHaveCount(6);
@@ -710,7 +824,7 @@ test("Show all due on a narrow Overview keeps keyboard focus, upcoming plans and
   await fits();
   await page.keyboard.press("Space");
   await expect(showAll).toBeFocused();
-  await expect(rows).toHaveCount(2);
+  await expect(rows).toHaveCount(3);
   expect(commands).toEqual([]);
 });
 
@@ -725,7 +839,8 @@ test("Add, revise and remove a lesson in history without changing the check-in o
     seed(model) { model.followUps.push(structuredClone(follow)); },
   });
   await click("Follow-up");
-  await page.getByText("Check-in history (2)").click();
+  await page.locator(".sr-follow-detail > summary").click();
+  await expect(page.getByText("Check-in history (2)")).toBeVisible();
   const first = page.locator('[data-sr-entry="0"]');
   const second = page.locator('[data-sr-entry="1"]');
   const include = { name: "Include in Season Summary", exact: true };
@@ -755,7 +870,7 @@ test("Add, revise and remove a lesson in history without changing the check-in o
   await field("summaryText").fill("Listen first");
   await click("Save to summary");
   await expect(first).toContainText("Improve · Listen first");
-  await click("Overview");
+  await click("Summary");
   await expect(page.locator(".sr-digest")).not.toContainText("Listen first");
   await click("Open Season 2026");
   await page.locator(".sr-digest-topic > summary").filter({ hasText: "Improve" }).click();
@@ -773,7 +888,7 @@ test("Add, revise and remove a lesson in history without changing the check-in o
   await expect(first.getByRole("button", include)).toBeVisible();
   expect(commands.at(-1).summary).toBeNull();
   expect(state.followUps).toEqual([follow]);
-  await click("Overview");
+  await click("Summary");
   await click("Open Season 2026");
   await expect(page.locator(".sr-digest-takeaway")).toHaveCount(0);
   await expect(page.locator(".sr-digest")).toContainText(entry.effect);

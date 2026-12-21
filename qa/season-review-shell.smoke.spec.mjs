@@ -132,8 +132,16 @@ async function fixture(page, { owner = true, workspace = "schedule", original = 
   return { root: page.locator("#seasonReviewWorkspace"), calls, actorId };
 }
 
+async function expandLinkedNote(root) {
+  await expect(root.locator('[aria-current="page"]')).toHaveText("Reflections");
+  const note = root.locator("article.sr-row > details").filter({ hasText: privateText });
+  await expect(note.getByRole("button", { name: "Open IDP focus" })).toBeHidden();
+  await note.locator(":scope > summary").click();
+  await expect(note.getByRole("button", { name: "Open IDP focus" })).toBeVisible();
+}
+
 test("Season Review follows the club admin selection without duplicate controls", async ({ page }) => {
-  const { root } = await fixture(page, { workspace: "admin" });
+  const { root, calls } = await fixture(page, { workspace: "admin", original: true });
   const dismiss = page.locator("#dashboardModalRoot:not([hidden])").locator("[data-dashboard-tutorial-never], [data-dashboard-news-dismiss]").first();
   if (await dismiss.isVisible()) await dismiss.click();
   await page.locator('#adminWorkspace [data-admin-section="clubs"]').click();
@@ -147,13 +155,21 @@ test("Season Review follows the club admin selection without duplicate controls"
   await expect(root.locator(".sr-heading")).toContainText("QA Team · 1 Jan 2027 – 31 Dec 2027");
   await expect(root.locator(".sr-heading")).toContainText("Only you");
   await expect(root.locator(".sr-heading :is(select, button)")).toHaveCount(0);
-  await expect(root.locator('[aria-current="page"]')).toHaveText("Overview");
-  await expect(root).not.toContainText("Season Summary");
-  await expect(root).toContainText("From last season");
-  await expect(root).not.toContainText("Part B");
+  await expect(root.locator('[aria-current="page"]')).toHaveText("Reflections");
+  await expect(root.getByRole("button", { name: "Add Reflection", exact: true })).toBeVisible();
+  await expect(root.locator(".sr-digest, .sr-original, .sr-reader-tools")).toHaveCount(0);
+  await expect(root).not.toContainText(/Part B|Del B|Set pieces|Defending corners/);
   await expect(root).not.toContainText(privateText);
-  await expect(root.getByRole("button", { name: "Open QA season" })).toBeVisible();
   await expect(root.locator(".season-review [type=file]")).toHaveCount(0);
+  await root.getByRole("button", { name: "Summary", exact: true }).click();
+  await expect(root).not.toContainText(privateText);
+  await expect(root.getByRole("button", { name: "Open document" })).toHaveCount(0);
+  await root.getByRole("button", { name: "Open QA season" }).click();
+  await expect(root.locator(".sr-heading")).toContainText("1 Jan 2026 – 31 Dec 2026");
+  await expect(root.locator(".sr-original")).toHaveCount(0);
+  await root.getByRole("button", { name: "Open document" }).click();
+  await expect(root.locator(".sr-original")).toContainText("Defending corners");
+  expect(calls.resolve).toEqual([]);
 });
 
 test("Season Review shares the club header and keeps notifications and chat on the right", async ({ page }, info) => {
@@ -215,7 +231,7 @@ test("Verified owner sees Season Review only in More and sign-out clears the pri
   expect(calls.opens).toBe(0);
   await page.locator('.platform-nav-more [data-open-workspace="season-review"]').click();
   await expect(root.getByRole("heading", { name: "Season Review" })).toBeVisible();
-  await root.getByRole("button", { name: "Reflections", exact: true }).click();
+  await expect(root.locator('[aria-current="page"]')).toHaveText("Reflections");
   await expect(root).toContainText(privateText);
   const away = page.waitForRequest(req => new URL(req.url()).pathname === "/api/presence" &&
     req.method() === "POST" && req.postDataJSON().status === "away");
@@ -233,11 +249,16 @@ test("Linking a focus passes only source IDs, checks access on return and never 
   await page.locator('[data-idp-player="' + playerId + '"]').click();
   await page.locator(focusSelector).click();
   await page.getByRole("button", { name: "Add to Season Review" }).click();
-  await expect(page.getByRole("dialog")).toContainText("Linked to IDP focus");
+  const composer = page.getByRole("dialog");
+  await expect(composer).toContainText("Linked to IDP focus");
+  await expect(composer.getByLabel("Reflection", { exact: true })).toBeVisible();
+  await expect(composer.locator('[name="decision"]')).toBeHidden();
+  await composer.getByText("More options", { exact: true }).click();
+  await expect(composer.locator('[name="decision"]')).toBeVisible();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(page.url()).not.toContain(playerId);
   expect(page.url()).not.toContain(focusId);
-  await root.getByRole("button", { name: "Reflections", exact: true }).click();
+  await expandLinkedNote(root);
   const source = root.getByRole("button", { name: "Open IDP focus" });
   calls.allow = false;
   await source.click();
@@ -249,7 +270,7 @@ test("Linking a focus passes only source IDs, checks access on return and never 
   await expect(root).toBeEmpty();
   await expect(page.locator("body")).not.toContainText(privateText);
   await page.goBack();
-  await root.getByRole("button", { name: "Reflections", exact: true }).click();
+  await expandLinkedNote(root);
   calls.available = false;
   await source.click();
   await expect(page.locator("#idpWorkspace")).toContainText("This linked focus is unavailable.");
@@ -260,8 +281,7 @@ test("Linking a focus passes only source IDs, checks access on return and never 
 test("A private bookmark can open the exact linked IDP card on a fresh mobile session", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { root, calls } = await fixture(page, { workspace: "season-review" });
-  await root.getByRole("button", { name: "Reflections", exact: true }).click();
-  await expect(root).toContainText(privateText);
+  await expandLinkedNote(root);
   expect(await root.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   // Hold the focus layouts and the nested ratings import until the data has rendered.
   const styles = Promise.withResolvers();
@@ -286,15 +306,22 @@ test("A private bookmark can open the exact linked IDP card on a fresh mobile se
   await expect(root).toBeEmpty();
 });
 
-test("The original stays readable below the shared header on mobile and desktop", async ({ page }, info) => {
+test("Reflections opens without the imported document, which remains readable on demand on mobile and desktop", async ({ page }, info) => {
   const { root, calls } = await fixture(page, { workspace: "season-review", original: true });
   const button = name => root.getByRole("button", { name, exact: true });
   const first = root.locator(".srd-check").first();
+  await expect(root.locator('[aria-current="page"]')).toHaveText("Reflections");
   for (const width of [1180, 390, 320]) {
     await page.setViewportSize({ width, height: 763 });
-    await button("Overview").click();
+    await expect(root).toContainText(privateText);
+    await expect(root.locator(".sr-original, .sr-reader-tools, .sr-digest")).toHaveCount(0);
+    await expect(root).not.toContainText(/Set pieces|Defending corners|Review routine/);
+    await page.screenshot({ path: info.outputPath("reflections-" + width + ".png") });
+    await button("Summary").click();
     await expect(root.locator(".sr-digest")).toBeVisible();
-    await page.screenshot({ path: info.outputPath("overview-" + width + ".png") });
+    await expect(root.locator(".sr-original")).toHaveCount(0);
+    await button("Open document").click();
+    await expect(root.locator(".sr-original")).toBeVisible();
     await button("Go to checklist").click();
     await expect(first).toBeFocused();
     const tools = root.locator(".sr-reader-tools");
@@ -312,6 +339,7 @@ test("The original stays readable below the shared header on mobile and desktop"
     await button("Read").click();
     await expect(root.locator(".srd-body input")).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await button("Reflections").click();
   }
   expect(calls.resolve).toEqual([]);
 });
@@ -336,7 +364,7 @@ test("Only the owner's Home bell opens the exact due follow-up without marking i
   const selected = root.locator('[data-sr-item="qa-private-follow"]');
   await expect(selected).toBeFocused();
   await expect(selected).toBeInViewport({ ratio: .8 });
-  await expect(root.locator('[aria-current="page"]')).toHaveText("Follow-up");
+  await expect(root.locator('[aria-current="page"]')).toHaveAccessibleName("Follow-up");
   await expect(root.locator(".sr-heading")).toContainText("1 Jan 2027");
   expect(calls.resolve).toEqual([]);
   expect(page.url()).not.toContain("qa-private-follow");
@@ -409,15 +437,19 @@ test("A private due count outlives read receipts and opens all due items until h
   await group.click();
   await expect(root.locator(".sr-agenda-due h3")).toBeFocused();
   await expect(root.locator(".sr-agenda-due h3")).toBeInViewport();
-  await expect(root.locator('[aria-current="page"]')).toHaveText("Overview");
-  await expect(root.locator(".sr-agenda-due .sr-row")).toHaveCount(4);
+  await expect(root.locator('[aria-current="page"]')).toHaveAccessibleName("Follow-up");
+  const rows = root.locator(".sr-agenda-due .sr-follow[data-sr-item]");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.locator("details.sr-follow-detail[open]")).toHaveCount(0);
   await expect(root.locator(".sr-agenda-upcoming")).toContainText("Topic 09");
   const key = "football-home-season-v1:" + JSON.stringify([actorId, teamId]);
   expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe("qa-season");
   expect(page.url()).not.toContain("qa-private-follow");
   expect(calls.resolve).toHaveLength(0);
-  const rows = root.locator(".sr-agenda-due .sr-row");
   const button = (container, name) => container.getByRole("button", { name, exact: true });
+  await expect(button(rows.first(), "View reflection")).toBeHidden();
+  await rows.first().locator("details.sr-follow-detail > summary").click();
+  await expect(button(rows.first(), "View reflection")).toBeVisible();
   await button(rows.first(), "Reschedule").click();
   await button(root, "Tomorrow").click();
   await button(root, "Confirm new date").click();

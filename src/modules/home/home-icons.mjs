@@ -3,6 +3,9 @@ const icons = {
   cal: "M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18m-13 4h.2m3.8 0h.2m3.8 0h.2M8 17h.2m3.8 0h.2",
   cycle: "M3 10A9 9 0 0 1 19 6l2 3m0-5v5h-5M21 14A9 9 0 0 1 5 18l-2-3m0 5v-5h5M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
   pitch: "M2 5h20v14H2ZM12 5v14M2 9h3v6H2m20-6h-3v6h3M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+  lift: "M5 6h3v12H5zM16 6h3v12h-3zM2 9v6m20-6v6M2 12h3m3 0h8m3 0h3",
+  // Same player, plus and arrow as the IDP navigation icon in top-icons.js.
+  idp: "M11 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M4.5 21v-1.8a4.2 4.2 0 0 1 4.2-4.2H10M12.4 18.4 17 13.8l2 2 2.5-5.3-5.3 2.5 2 2-4.6 4.6M13 8.5h4.5M15.3 6.2v4.6",
   flag: "M5 22V3q3-2 7 0t8 0v10q-3 2-7 0t-8 0M2 21h6",
   meeting: "M4 4h16q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM12 17v4m-4 0h8M7 9h10M7 12h6",
   down: "m6 9 6 6 6-6",

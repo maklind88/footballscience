@@ -117,7 +117,7 @@ export function renderActivity(day, item, access) {
     ${item.note ? `<p class="home-event-note">${esc(item.note)}</p>` : ""}
     <div class="home-day-hops">${jump(day.rows[item.index - 1], "Earlier")}${jump(day.rows[item.index + 1], "Next activity")}</div>
     <footer>
-      ${item.type === "training" && access.session ? `<button type="button" data-dashboard-open-session-date="${esc(day.date)}">${icon("pitch")}Open session</button>` : ""}
+      ${item.type === "training" && access.session ? `<button type="button" data-dashboard-open-session-date="${esc(day.date)}">${icon(item.icon || "pitch")}Open session</button>` : ""}
       ${access.schedule ? `<button type="button" data-dashboard-open-schedule-date="${esc(day.date)}">${icon("cal")}Schedule ${icon("go")}</button>` : ""}
     </footer>`;
 }

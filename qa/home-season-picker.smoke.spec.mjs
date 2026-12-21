@@ -579,10 +579,17 @@ test("Home aligns single-title fixtures and shows only the published club slots 
     /Preseason Trip \(IMG\).*All day/s, /NCC Training.*11:00.*90 min/s,
     /Lift on field.*14:30.*60 min/s, /IDP on field.*14:30.*30 min/s,
   ]);
+  await expect(rows.nth(1).locator(".is-pitch svg")).toBeVisible();
+  await expect(rows.nth(2).locator(".is-lift svg")).toBeVisible();
+  await expect(rows.nth(3).locator(".is-idp svg")).toBeVisible();
   await rows.nth(2).click();
   const dialog = page.locator(".home-activity");
+  await expect(dialog.locator("header .is-lift svg")).toBeVisible();
+  await expect(dialog.locator(".home-day-hops .is-idp svg")).toBeVisible();
   await expect(dialog).toContainText("14:30–15:30 · 60 min");
   await dialog.getByRole("button", { name: /Next activity/ }).click();
+  await expect(dialog.locator("header .is-idp svg")).toBeVisible();
+  await expect(dialog.locator(".home-day-hops .is-lift svg")).toBeVisible();
   await expect(dialog).toContainText("14:30–15:00 · 30 min");
   await expect(dialog.getByRole("button", { name: /Next activity/ })).toHaveCount(0);
   await page.keyboard.press("Escape");

@@ -88,6 +88,7 @@ test("Day Schedule keeps published slots and never borrows platform titles, note
   expect(day.focus).toMatchObject({ title: "NCC Training", index: 1, duration: 90, source: "NCC Schedule" });
   const html = renderHomeTimeline(day, false, null, date);
   expect(html).not.toMatch(/Time TBD|Platform pitch|Planned/);
+  expect(day.rows.map(row => row.icon)).toEqual(["cal", "pitch", "lift", "idp"]);
   const details = renderActivity(day, day.rows[1], {});
   expect(details).not.toContain("Platform pitch");
   expect(details).toContain("Lift on field");

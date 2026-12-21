@@ -445,7 +445,7 @@ body.is-dark-mode .home-coach-day {
 }
 
 .home-symbol:is(.is-staff, .is-meeting, .is-play) { background: #f1edf9; color: #674f8f; }
-.home-symbol:is(.is-pitch, .is-cycle) { background: #e9f1ff; color: #335890; }
+.home-symbol:is(.is-pitch, .is-cycle, .is-lift, .is-idp) { background: #e9f1ff; color: #335890; }
 .home-symbol.is-flag { background: #fff0f1; color: #9d3747; }
 .home-symbol.is-meal { background: #fff3dd; color: #855710; }
 .home-check { border-radius: 50%; background: #e5f5ee; color: #20654c; width: 1.42rem; height: 1.42rem; }

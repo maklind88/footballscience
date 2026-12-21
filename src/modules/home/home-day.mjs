@@ -39,6 +39,8 @@ function symbol({ title, type }) {
   if (/\b(arrival|arrive|ankomst|check-in)\b/i.test(title)) return "in";
   if (/\b(warm[- ]?up|uppvärmning)\b/i.test(title)) return "cycle";
   if (type === "meeting" && /staff|technical|ledar/i.test(title)) return "staff";
+  if (/\blift\b/i.test(title)) return "lift";
+  if (/\bidp\b/i.test(title)) return "idp";
   return { training: "pitch", match: "flag", meeting: "meeting", recovery: "cycle", travel: "in" }[type] || "cal";
 }
 

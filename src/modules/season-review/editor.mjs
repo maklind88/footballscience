@@ -1,7 +1,7 @@
 import { suggestedNextDate } from "./cadence.mjs";
 import { bindDictation } from "../sdp/dictation.mjs";
 import { activation, checkin, preview, reflection, reschedule, viewNote } from "./forms.mjs";
-import { dateRange, seasonDates, sourceBlocks } from "./ui.mjs";
+import { dateRange, frequency, seasonDates, sourceBlocks } from "./ui.mjs";
 
 function body(state, editor) {
   const { type, note, idp, item } = editor;
@@ -24,12 +24,12 @@ function updateCheckin(form, model, item) {
   const { date, decision, nextDate, nextSeasonId, cadence, intervalDays } = form.elements;
   const continuing = decision.value === "keep" || decision.value === "adjust";
   const hint = form.querySelector("[data-sr-continuation]");
-  hint.hidden = !continuing;
+  form.querySelector(".sr-next-checkin").hidden = !continuing;
   if (item.cadence === "matches-5") {
     hint.textContent = "Next review after match " + (item.nextMatch + 5) + " in this season.";
     return;
   }
-  nextDate.closest(".sr-fields").hidden = nextDate.disabled = !continuing;
+  nextDate.disabled = !continuing;
   cadence.disabled = !continuing;
   showField(intervalDays, continuing && cadence.value === "custom");
   if (nextSeasonId) nextSeasonId.disabled = !continuing;
@@ -45,9 +45,20 @@ function updateCheckin(form, model, item) {
     nextDate.value = suggestion;
   }
   nextDate.setCustomValidity(continuing && nextDate.value && nextDate.value <= date.value ? "Choose a later date." : "");
+  const repeat = frequency({ cadence: cadence.value, intervalDays: intervalDays.valueAsNumber });
+  const change = repeat === frequency(item) ? "" : "Repeat · " + (repeat || "Once");
   hint.textContent = id !== item.seasonId
     ? "Continue this follow-up in " + target.label + ". Its source and earlier check-ins stay linked."
-    : "Choose a date in " + seasonDates(target) + (nextSeasonId ? " or select a later season." : ".");
+    : nextDate.value ? change : "Choose a date in " + seasonDates(target) + (nextSeasonId ? " or select a later season." : ".");
+}
+
+// Use the coach’s own words until they write a separate summary.
+function updateSummary(form, field) {
+  const { includeSummary, summaryText, action, effect } = form.elements;
+  if (field.name === "summaryText") summaryText.dataset.edited = "true";
+  const box = summaryText.closest("fieldset");
+  box.disabled = box.hidden = !includeSummary.checked;
+  if (!box.disabled && !summaryText.dataset.edited) summaryText.value = effect.value.trim() || action.value.trim();
 }
 
 function updateFields(form, field, model, editor) {
@@ -68,6 +79,9 @@ function updateFields(form, field, model, editor) {
     showField(dueDate, field.value !== "matches-5");
     showField(firstMatch, field.value === "matches-5");
   }
+  if (editor.type === "checkin" && ["includeSummary", "summaryText", "action", "effect"].includes(field.name)) {
+    updateSummary(form, field);
+  }
   if (editor.type === "checkin" && ["decision", "date", "nextDate", "nextSeasonId", "cadence", "intervalDays"].includes(field.name)) {
     updateCheckin(form, model, editor.item);
   }
@@ -77,12 +91,14 @@ function updateFields(form, field, model, editor) {
 export function showDialog(root, state, editor, cancel, save) {
   const dialog = root.ownerDocument.createElement("dialog");
   dialog.className = editor.type === "import" ? "sr-editor sr-preview" : "sr-editor";
+  if (editor.type === "checkin") dialog.classList.add("sr-checkin-dialog");
   dialog.setAttribute("aria-labelledby", "sr-title");
   dialog.innerHTML = body(state, editor);
   root.append(dialog);
   const form = dialog.querySelector("form");
   const update = field => updateFields(form, field, state.model, editor);
-  update(form.elements.confirmed || form.elements.target || form.elements.decision);
+  if (editor.type === "checkin") updateCheckin(form, state.model, editor.item);
+  else update(form.elements.confirmed || form.elements.target);
   const stop = editor.type === "reflection" ? bindDictation(dialog) : null;
   const signature = () => JSON.stringify(Array.from(new FormData(form)));
   const initial = signature();
@@ -93,8 +109,12 @@ export function showDialog(root, state, editor, cancel, save) {
   });
   form.addEventListener("change", ({ target }) => update(target));
   form.addEventListener("input", ({ target }) => {
-    if (target.name === "intervalDays") update(target);
+    if (["intervalDays", "summaryText", "action", "effect"].includes(target.name)) update(target);
   });
+  form.addEventListener("invalid", ({ target }) => {
+    const details = target.closest("details");
+    if (details) details.open = true;
+  }, true);
   form.addEventListener("submit", event => {
     event.preventDefault();
     if (!form.inert && (editor.type !== "import" || form.elements.confirmed.checked)) save();

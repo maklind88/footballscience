@@ -1,4 +1,5 @@
-import { categories, sources, originalsOf } from "./domain.mjs";
+import { categories, sources, originalsOf, inReviewScope as inScope } from "./domain.mjs";
+import { savedSummary } from "./summary.mjs";
 import { areaLabel, areas, button, caption, displayDate, e, select, targetSeasons } from "./ui.mjs";
 
 const pageSize = 10;
@@ -7,18 +8,13 @@ const blockLabels = { heading: "Heading", check: "Checklist", table: "Table" };
 const filterKeys = ["area", "category", "source"];
 
 // Use only the verified, in-memory snapshot. No second index or search history.
-function inScope(model, row) {
-  return row && ["actorId", "clubId", "teamId"].every(key =>
-    model[key] && (row[key] === undefined || row[key] === model[key]));
-}
-
 function context({ model, season, parsed, parsedBySeason, filters }) {
   if (!model || !inScope(model, season)) return null;
   const seasons = new Map(model.seasons.filter(s => inScope(model, s)).map(s => [s.id, s]));
   if (!seasons.has(season.id)) return null;
   const originals = new Map();
   for (const doc of originalsOf(model)) {
-    if (!inScope(model, doc) || !seasons.has(doc.seasonId)) continue;
+    if (!inScope(model, doc) || doc.archivedAt || !seasons.has(doc.seasonId)) continue;
     const data = parsedBySeason ? parsedBySeason.get(doc.seasonId) : parsed;
     if (data) originals.set(doc.seasonId, data);
   }
@@ -124,10 +120,10 @@ function collectBlocks(scope, documentId, original, hits) {
 function followHits(scope, item, notes, hits) {
   const { seasons, visible, query, model, filters } = scope;
   const original = scope.originals.get(item.sourceSeasonId);
-  if (!inScope(model, item) || !seasons.has(item.seasonId) || !seasons.has(item.sourceSeasonId)) return;
+  if (!inScope(model, item) || item.archivedAt || !seasons.has(item.seasonId) || !seasons.has(item.sourceSeasonId)) return;
   const note = notes.get(item.reflectionId);
   if (item.reflectionId && (!note || note.archivedAt || note.seasonId !== item.sourceSeasonId)) return;
-  if (!item.reflectionId && !original) return;
+  if (!item.reflectionId && (!original || !item.blockIds?.length)) return;
   if (filters.source && filters.source !== note?.source) return;
   if (filters.category && filters.category !== (item.category || note?.category)) return;
   if (filters.area && (note ? filters.area !== note.area : !original.blocks.some(block =>
@@ -141,13 +137,18 @@ function followHits(scope, item, notes, hits) {
   let earlier = !current && agreement;
   item.history.forEach((record, index) => {
     const seasonId = record.seasonId || item.seasonId;
-    if (!inScope(model, record) || !visible(seasonId)) return;
+    if (!inScope(model, record) || record.archivedAt || !visible(seasonId)) return;
     // A continued agreement remains discoverable in the season it was checked in.
     if (earlier) {
       hits.push({ item, index, seasonId, match: agreement, date: record.scheduledFor || record.date });
       earlier = false;
     }
-    const match = findMatch({ Action: record.action, Effect: record.effect, Why: record.rationale, "Next time": record.nextFocus, Decision: record.decision }, query);
+    const summary = savedSummary(model, record);
+    const match = findMatch({
+      ...(summary && { [summary.topic]: summary.text, "Season Summary": summary.topic }),
+      Action: record.action, Effect: record.effect, Why: record.rationale, "Next time": record.nextFocus,
+      Decision: record.decision,
+    }, query);
     if (match) hits.push({ item, index, seasonId, match, date: record.date });
   });
   if (earlier) {

@@ -9,7 +9,9 @@ function validDay(value) {
 function monthlyDay(item, after) {
   // Follow the original day through short months, including a move before the first check-in.
   const enteredMonthly = item.history?.findLast(record => record.nextCadence === "monthly");
-  const firstDue = enteredMonthly?.nextDate || [item.history?.[0]?.scheduledFor, item.reschedules?.[0]?.scheduledFor]
+  const carried = item.reschedules?.findLast(move => move.carried && move.nextCadence === "monthly");
+  const pattern = carried && (!enteredMonthly || carried.nextDate > enteredMonthly.nextDate) ? carried : enteredMonthly;
+  const firstDue = pattern?.nextDate || [item.history?.[0]?.scheduledFor, item.reschedules?.[0]?.scheduledFor]
     .filter(validDay).sort()[0] || item.dueDate;
   const day = Number(firstDue.slice(-2));
   const candidate = new Date(after);

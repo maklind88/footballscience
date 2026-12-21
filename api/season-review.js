@@ -35,6 +35,14 @@ function verifyState(state, actor) {
   if (!Number.isSafeInteger(state.version) || !Array.isArray(state.seasons) ||
       !Array.isArray(state.reflections) || !Array.isArray(state.followUps)) fail(503);
   const { idpScope, ...model } = state;
+  // Refuse the entire response if a stored row declares another account, team or club.
+  // The bell and the full workspace share this guard, including after a write.
+  const outside = row => !row || typeof row !== "object" ||
+    ["actorId", "teamId", "clubId"].some(key => key in row && row[key] !== model[key]);
+  if (model.seasons.some(outside) || (model.document && outside(model.document)) ||
+      model.reflections.some(n => outside(n) || n.revisions?.some(outside)) ||
+      model.followUps.some(f => outside(f) || f.reschedules?.some(outside) ||
+        f.history?.some(h => outside(h) || (h.summary && outside(h.summary))))) fail(403);
   const source = actorScope(actor);
   model.idpEnabled = Boolean(idpScope && hasModulePermission(actor, "idp", "read") &&
     idpScope.teamId === source.teamId && idpScope.organizationId === source.organizationId);
@@ -48,7 +56,7 @@ function verifyState(state, actor) {
     for (const doc of model.additionalOriginals) {
       if (!doc?.seasonId || typeof doc.text !== "string" || seen.has(doc.seasonId) ||
           !model.seasons.some(s => s.id === doc.seasonId) ||
-          ["actorId", "teamId", "clubId"].some(key => key in doc && doc[key] !== model[key])) fail(403);
+          outside(doc)) fail(403);
       seen.add(doc.seasonId);
     }
   }
@@ -90,6 +98,9 @@ function reminderProjection({ actorId, teamId, clubId, seasons, followUps }, tod
       if (dueDate !== "" || !Number.isSafeInteger(nextMatch) || nextMatch <= 0 || nextMatch % 5 !== 0) continue;
     } else if (!validDay(dueDate) || dueDate < startsOn || dueDate > endsOn || dueDate > today) continue;
     const occurrence = ["season-review-v1", actorId, teamId, clubId, seasonId, id, dueDate, nextMatch];
+    // A move back to a previously dismissed date is a new reminder. Existing receipts stay valid.
+    const moves = item.reschedules?.filter(move => move.seasonId === seasonId && move.nextSeasonId === seasonId).length;
+    if (moves) occurrence.push(moves);
     const receipt = createHash("sha256").update(JSON.stringify(occurrence)).digest("hex");
     const summary = Array.from(item.agreement.trim().replace(/\s+/g, " "));
     const title = summary.length > 96 ? summary.slice(0, 95).join("") + "…" : summary.join("");
@@ -124,7 +135,7 @@ async function execute(actor, state, body, call) {
   // The RPC's checkin action writes the validated followUps array as a whole.
   // Only the domain adds history, so a schedule change records no check-in.
   const action = cmd.type === "import" && Array.isArray(state.additionalOriginals) ? "importSeason" :
-    cmd.type === "reschedule" ? "checkin" : cmd.type;
+    ["reschedule", "rebook", "carry"].includes(cmd.type) ? "checkin" : cmd.type;
   const input = { teamId, clubId, version, action, ...seasonGuards(state, cmd, patch) };
   if (patch.document) input.body = patch.document.text;
   if (patch.reflections) input.reflections = patch.reflections;
@@ -145,6 +156,12 @@ function seasonGuards(state, cmd, patch) {
   if (cmd.type === "checkin" || cmd.type === "reschedule") {
     ids.add(state.followUps.find(item => item.id === cmd.id).seasonId);
     ids.add(patch.followUps.find(item => item.id === cmd.id).seasonId);
+  } else if (cmd.type === "carry") {
+    ids.add(cmd.seasonId);
+    ids.add(cmd.nextSeasonId);
+    patch.followUps.forEach((item, i) => {
+      if (state.followUps[i] !== item) ids.add(item.sourceSeasonId);
+    });
   } else if (cmd.type === "archive") {
     ids.add(state.reflections.find(note => note.id === cmd.id).seasonId);
   } else {

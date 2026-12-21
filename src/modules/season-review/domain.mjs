@@ -1,7 +1,12 @@
 import { parseDocument, validateImport, validateSeasonOriginal } from "./document.mjs";
+import { originalsOf, inReviewScope, wasInSeason } from "./scope.mjs";
+import { carryPlan } from "./carry.mjs";
 import { cadences, validIntervalDays } from "./cadence.mjs";
+export { originalsOf, inReviewScope, wasInSeason };
 
-export const directions = ["Keep", "Improve", "Stop", "Start", "Next season"];
+export const summaryTopics = ["Keep", "Improve", "Stop", "Start", "Lessons learned", "Next season"];
+export const directions = summaryTopics.filter(topic => topic !== "Lessons learned");
+
 export const categories = ["Protect", "Improve", "Develop"];
 export const sources = ["My own reflection", "Player", "Captain", "Staff Member", "Department", "Leadership Group", "Other"];
 
@@ -38,11 +43,6 @@ function season(state, id) {
   const found = state.seasons.find(s => s.id === id);
   check(found, "Select an available season.");
   return found;
-}
-
-export function wasInSeason(item, id) {
-  return item.seasonId === id || item.history.some(record => record.seasonId === id) ||
-    (item.reschedules || []).some(move => move.seasonId === id);
 }
 
 // A continued follow-up still occupies its previous seasons. A later move
@@ -86,11 +86,6 @@ export function focusLink(value) {
   check(value && typeof value === "object" && typeof value.focusId === "string" &&
     /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value.focusId));
   return { playerId: text(value.playerId, 160, true), focusId: value.focusId };
-}
-
-export function originalsOf(model) {
-  if (Array.isArray(model.documents)) return model.documents;
-  return [model.document, ...(model.additionalOriginals || [])].filter(Boolean);
 }
 
 export function canImportOriginal(model, season) {
@@ -144,8 +139,8 @@ function changeReflection(state, cmd, now) {
   if (existing && cmd.date !== existing.date) {
     for (const item of state.followUps.filter(f => f.reflectionId === existing.id)) {
       const first = item.history[0];
-      const dates = [first?.date, first?.scheduledFor, item.reschedules?.[0]?.scheduledFor].filter(Boolean);
-      if (!dates.length && item.dueDate) dates.push(item.dueDate);
+      const dates = [first?.date, first?.scheduledFor, item.dueDate,
+        ...(item.reschedules || []).flatMap(move => [move.scheduledFor, move.nextDate])].filter(Boolean);
       check(dates.every(value => cmd.date <= value),
         "Keep the reflection on or before its first follow-up.");
     }
@@ -224,6 +219,75 @@ function activate(state, cmd, now) {
   return [...state.followUps, ...additions];
 }
 
+function taggedHistory(item) {
+  return item.history.map(h => h.seasonId ? h : { ...h, seasonId: item.seasonId, nextSeasonId: item.seasonId });
+}
+
+function plannedContinuation(candidate, target, chosen, from, now) {
+  const { item, note, title } = candidate;
+  check(typeof chosen.cadence === "string" && (chosen.cadence !== "matches-5" || chosen.firstMatch !== undefined));
+  const schedule = initialSchedule({
+    cadence: chosen.cadence, dueDate: chosen.dueDate, intervalDays: chosen.intervalDays, firstMatch: chosen.firstMatch,
+  }, target, note);
+  const plan = { ...schedule, seasonId: target.id, carriedFromSeasonId: from, updatedAt: now, status: "open" };
+  if (item?.status === "open") {
+    // One active thread, with the old occurrence retained as a scheduling event.
+    const move = { seasonId: from, nextSeasonId: target.id, createdAt: now, carried: true,
+      scheduledFor: item.dueDate, nextDate: schedule.dueDate,
+      previousCadence: item.cadence || "", nextCadence: schedule.cadence || "",
+      ...(item.intervalDays && { previousIntervalDays: item.intervalDays }),
+      ...(schedule.intervalDays && { nextIntervalDays: schedule.intervalDays }),
+      ...(item.nextMatch && { scheduledMatch: item.nextMatch }),
+      ...(schedule.nextMatch && { nextMatch: schedule.nextMatch }) };
+    const updated = { ...item, ...plan, history: taggedHistory(item),
+      reschedules: [...(item.reschedules || []), move] };
+    for (const key of ["cadence", "intervalDays", "nextMatch"]) if (!(key in schedule)) delete updated[key];
+    return updated;
+  }
+  // Closed records stay closed. Link a fresh plan back without copying their check-ins.
+  return { ...plan, id: crypto.randomUUID(), createdAt: now, history: [],
+    sourceSeasonId: item?.sourceSeasonId || note.seasonId, reflectionId: item ? item.reflectionId : note.id,
+    blockIds: item?.blockIds || [], agreement: text(title, 4000, true),
+    category: item?.category || note?.category || "", contact: item?.contact || "",
+    ...(item?.focus && { focus: item.focus }), ...(item && { previousFollowId: item.id }) };
+}
+
+function carryForward(state, cmd, now) {
+  check(cmd.confirmed === true && Array.isArray(cmd.items) && cmd.items.length > 0 && cmd.items.length <= 100,
+    "Review and confirm your selection.");
+  const { candidates, target } = carryPlan(state, cmd.seasonId);
+  check(target && target.id === cmd.nextSeasonId, "Check the next season and try again.", 409);
+  const available = new Map(candidates.map(row => [row.key, row]));
+  const changes = new Map(), additions = [];
+  for (const chosen of cmd.items) {
+    const candidate = available.get(chosen?.key);
+    check(candidate, "This selection is no longer available.", 409);
+    available.delete(chosen.key);
+    const entry = plannedContinuation(candidate, target, chosen, cmd.seasonId, now);
+    if (candidate.item?.status === "open") changes.set(entry.id, entry);
+    else additions.push(entry);
+  }
+  return state.followUps.map(entry => changes.get(entry.id) || entry).concat(additions);
+}
+
+function rebook(state, cmd, now) {
+  const item = state.followUps.find(row => row.id === cmd.id);
+  check(item?.status === "open" && item.seasonId === cmd.seasonId &&
+    inReviewScope(state, item), "Refresh to see this follow-up.", 409);
+  const target = season(state, item.seasonId);
+  check(inReviewScope(state, target) && !cmd.nextSeasonId && item.cadence !== "matches-5" && item.dueDate);
+  const note = item.reflectionId && state.reflections.find(n => n.id === item.reflectionId);
+  const dueDate = seasonDate(cmd.nextDate, target, note?.date);
+  check(dueDate !== item.dueDate, "Choose a different date.");
+  const last = item.history.at(-1)?.date;
+  check(!last || dueDate > last, "Choose a date after the last check-in.");
+  const move = { seasonId: target.id, nextSeasonId: target.id, createdAt: now,
+    scheduledFor: item.dueDate, nextDate: dueDate };
+  return state.followUps.map(row => row !== item ? row : {
+    ...row, dueDate, updatedAt: now, reschedules: [...(row.reschedules || []), move],
+  });
+}
+
 function updateFollowUp(state, cmd, now) {
   const entry = state.followUps.find(row => row.id === cmd.id);
   check(entry?.status === "open", "Refresh to see the current follow-up.", 409);
@@ -238,7 +302,7 @@ function updateFollowUp(state, cmd, now) {
     check(continuationSeasons(state, entry).includes(target), "A source is already in use in that season.", 409);
   }
   // Before season moves were supported every check-in belonged to its parent's season.
-  const history = entry.history.map(h => h.seasonId ? h : { ...h, seasonId: current.id, nextSeasonId: current.id });
+  const history = taggedHistory(entry);
   const updated = { ...entry, seasonId: target.id, updatedAt: now, history };
   if (reschedule) {
     const move = {
@@ -275,11 +339,14 @@ function checkIn(state, cmd, entry, current, target, now) {
     check(Number.isSafeInteger(entry.nextMatch) && entry.nextMatch > 0 && entry.nextMatch % 5 === 0 &&
       (close || Number.isSafeInteger(entry.nextMatch + 5)));
   }
+  const summary = cmd.summary;
+  if (summary !== undefined) check(summary && typeof summary === "object" && !Array.isArray(summary));
   if (cmd.link) check(state.idpEnabled === true, "The linked source is unavailable.", 422);
   const record = {
     id: crypto.randomUUID(), createdAt: now, date: seasonDate(cmd.date, current, earliest), scheduledFor: entry.dueDate,
     seasonId: current.id, nextSeasonId: close ? "" : target.id,
     action: text(cmd.action, 2000, true), effect: text(cmd.effect, 2000),
+    ...(summary && { summary: { topic: choice(summary.topic, summaryTopics), text: text(summary.text, 2000, true) } }),
     ...(rationale && { rationale }), ...(nextFocus && { nextFocus }),
     decision: choice(cmd.decision, ["keep", "adjust", "close"]), nextDate: close || match ? "" : seasonDate(cmd.nextDate, target),
     ...(match && { scheduledMatch: entry.nextMatch, nextMatch: close ? null : entry.nextMatch + 5 }),
@@ -310,6 +377,8 @@ export function applyReviewCommand(state, cmd, now = new Date().toISOString()) {
     case "reflection":
     case "archive": return { reflections: changeReflection(state, cmd, now) };
     case "activate": return { followUps: activate(state, cmd, now) };
+    case "carry": return { followUps: carryForward(state, cmd, now) };
+    case "rebook": return { followUps: rebook(state, cmd, now) };
     case "reschedule":
     case "checkin": return { followUps: updateFollowUp(state, cmd, now) };
     default: check(false);

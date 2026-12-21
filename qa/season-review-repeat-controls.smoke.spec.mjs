@@ -56,8 +56,9 @@ test("A custom interval stays editable. A reason and next focus survive reopenin
   await expect(page.locator("dialog")).toHaveCount(0);
   await page.evaluate(() => window.checkIn(0));
   await field("action").fill("Changed the training area");
-  await field("decision").selectOption("adjust");
+  await page.getByRole("radio", { name: "Adjust", exact: true }).check();
   await expect(field("nextDate")).toHaveValue("2030-08-21");
+  await page.getByText("Change schedule", { exact: true }).click();
   await field("intervalDays").fill("10");
   await expect(field("nextDate")).toHaveValue("2030-08-22");
   await field("cadence").selectOption("weekly");
@@ -79,7 +80,7 @@ test("A custom interval stays editable. A reason and next focus survive reopenin
   });
   await page.evaluate(() => window.checkIn(0));
   await expect(page.locator("dialog")).toContainText("Track <second> runs");
-  await field("decision").selectOption("close");
+  await page.getByRole("radio", { name: "Close", exact: true }).check();
   await expect(field("cadence")).toBeHidden();
   await expect(field("nextDate")).toBeHidden();
   await fits();
@@ -102,7 +103,7 @@ test("Changing a note plan to matches drops its provisional date and uses the se
   await expect(page.locator("dialog")).toContainText("Confirm after match 15");
   await expect(field("nextDate")).toHaveCount(0);
   await field("action").fill("Reviewed the last five matches");
-  await field("decision").selectOption("keep");
+  await page.getByRole("radio", { name: "Keep", exact: true }).check();
   await expect(page.locator("dialog")).toContainText("Next review after match 20");
   await button("Save check-in").click();
   expect(await page.evaluate(() => window.saved[0])).toMatchObject({

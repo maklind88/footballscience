@@ -1,0 +1,107 @@
+.season-review dialog.sr-editor.sr-checkin-dialog { width: min(42rem, calc(100% - 1.5rem)); }
+.season-review .sr-checkin,
+.season-review .sr-checkin-heading,
+.season-review .sr-checkin-notes,
+.season-review .sr-include-summary fieldset {
+  display: grid;
+  gap: .85rem;
+  align-items: start;
+}
+.season-review .sr-checkin-heading { grid-template-columns: minmax(0, 1fr) minmax(11rem, auto); }
+.season-review .sr-checkin-heading h3 { margin-top: .25rem; }
+.season-review .sr-checkin-heading p {
+  white-space: pre-line;
+  margin-top: .25rem;
+  font-size: .92rem;
+}
+.season-review .sr-checkin-source summary { padding-bottom: 0; }
+.season-review .sr-last-checkin {
+  display: grid;
+  gap: .22rem;
+  background: var(--sr-tint);
+  border-radius: .75rem;
+  padding: .75rem 1rem;
+  color: var(--sr-ink);
+  font-size: .88rem;
+  line-height: 1.45;
+}
+.season-review .sr-last-checkin > .sr-between { gap: .15rem 1rem; }
+.season-review .sr-last-checkin > .sr-between strong { color: var(--sr-accent); }
+.season-review .sr-last-checkin details p { white-space: pre-wrap; margin: .25rem 0; }
+.season-review .sr-last-checkin summary { padding-block: .3rem; }
+.season-review .sr-follow .sr-last-checkin { margin-top: .75rem; }
+.season-review .sr-checkin-notes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.season-review .sr-checkin fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.season-review .sr-decision legend {
+  padding: 0;
+  margin-bottom: .32rem;
+  font-size: .85rem;
+  font-weight: 600;
+}
+.season-review .sr-decision > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .35rem;
+}
+.season-review .sr-decision label { position: relative; }
+.season-review .sr-decision input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.season-review .sr-decision span {
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  border: 1px solid var(--sr-border);
+  border-radius: .65rem;
+  font-size: .93rem;
+}
+.season-review .sr-decision label:hover span { border-color: var(--sr-accent); }
+.season-review .sr-decision input:checked + span {
+  background: var(--sr-primary);
+  color: var(--sr-contrast);
+  border-color: var(--sr-primary);
+  font-weight: 680;
+}
+.season-review .sr-decision input:focus-visible + span { outline: 3px solid var(--sr-accent); outline-offset: 2px; }
+@media (forced-colors: active) {
+  .season-review .sr-decision input:checked + span { border: 3px solid Highlight; text-decoration: underline; }
+}
+.season-review .sr-next-checkin {
+  display: grid;
+  gap: .25rem 1rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+}
+.season-review .sr-next-checkin details[open],
+.season-review .sr-next-checkin small { grid-column: 1 / -1; }
+.season-review .sr-next-checkin small:empty { display: none; }
+.season-review .sr-checkin-options { border-top: 1px solid var(--sr-border); }
+@container (min-width: 34rem) {
+  .season-review .sr-checkin-options:not(:has(details[open], input:checked)) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .75rem;
+  }
+}
+@media (max-height: 820px) {
+  .season-review .sr-checkin-dialog .sr-body { padding-block: .9rem .6rem; }
+  .season-review .sr-checkin { gap: .7rem; }
+  .season-review .sr-checkin .sr-last-checkin { gap: .13rem; padding-block: .6rem; }
+  .season-review .sr-checkin-source summary { padding-top: .2rem; }
+}
+.season-review .sr-include-summary fieldset { padding-top: .25rem; }
+@container (max-width: 32rem) {
+  .season-review .sr-checkin { gap: .65rem; }
+  .season-review .sr-checkin-heading,
+  .season-review .sr-next-checkin,
+  .season-review .sr-checkin-notes { grid-template-columns: minmax(0, 1fr); }
+  .season-review .sr-checkin-heading { gap: .5rem; }
+  .season-review .sr-checkin-heading label { grid-template-columns: 1fr minmax(10rem, auto); align-items: center; }
+  .season-review .sr-last-checkin { padding: .7rem .8rem; }
+}

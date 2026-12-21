@@ -37,7 +37,11 @@
 }
 .season-review .sr-agenda-group .sr-when small { display: block; font-weight: 450; }
 .season-review .sr-agenda-group .sr-summary { margin: 0; font-weight: 550; }
-.season-review .sr-agenda-group .sr-row > button { max-width: 12rem; }
+.season-review .sr-agenda-group .sr-due-actions { flex-direction: column; align-items: stretch; gap: 0; }
+.season-review .sr-transfer { justify-content: flex-end; }
+.season-review .sr-carry-help { max-width: 38rem; }
+.season-review .sr-carry-help[open] { flex-basis: 100%; }
+.season-review .sr-agenda-group .sr-row > :is(button, .sr-due-actions) { max-width: 12rem; }
 .season-review.platform-module-shell .sr-recent .sr-note {
   display: grid;
   grid-template-columns: minmax(10rem, 24%) 1fr;
@@ -53,14 +57,15 @@
     grid-template-columns: 1fr auto;
     gap: .2rem .75rem;
   }
-  .season-review .sr-agenda-group .sr-row > button { grid-area: 1 / 2 / 3; max-width: 7.5rem; }
+  .season-review .sr-agenda-group .sr-row > :is(button, .sr-due-actions) { grid-area: 1 / 2 / 3; max-width: 7.5rem; }
   .season-review .sr-agenda-group .sr-when small { display: inline; margin-left: .5rem; }
   .season-review.platform-module-shell .sr-recent .sr-note { grid-template-columns: 1fr; gap: .2rem; }
 }
 @container (max-width: 30rem) {
+  .season-review .sr-agenda-group .sr-due-actions { flex-direction: row; gap: .4rem; }
   .season-review .sr-agenda-due { padding: .85rem; margin-inline: -.35rem; }
   .season-review .sr-agenda-group .sr-row { grid-template-columns: 1fr; }
-  .season-review .sr-agenda-group .sr-row > button {
+  .season-review .sr-agenda-group .sr-row > :is(button, .sr-due-actions) {
     grid-area: auto;
     max-width: 100%;
     margin-top: .35rem;

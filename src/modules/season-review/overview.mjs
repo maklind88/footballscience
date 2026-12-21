@@ -18,8 +18,13 @@ export function earlierOpen({ model, season }) {
     .sort(byNextReview);
 }
 
-export function nextAction({ model, season }, item) {
-  if (item.seasonId === season.id) return button("checkin", "Check in", item.id, "sr-primary");
+export function nextAction({ model, season, today }, item) {
+  if (item.seasonId === season.id) {
+    const primary = button("checkin", "Check in", item.id, "sr-primary");
+    const allowMove = item.cadence !== "matches-5" && item.dueDate && today <= season.endsOn &&
+      item.history.at(-1)?.date !== season.endsOn && !(today === season.endsOn && item.dueDate === today);
+    return allowMove ? `<div class="sr-tools sr-due-actions">${primary}${button("reschedule", "Reschedule", item.id, "sr-link")}</div>` : primary;
+  }
   if (continuationSeasons(model, item).some(s => s.id === season.id)) return button("reschedule", "Reschedule", item.id);
   return button("open-follow", "Open " + seasonLabel(model, item.seasonId), item.id);
 }

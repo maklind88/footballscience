@@ -1,6 +1,8 @@
 @import "./summary.css";
 @import "./overview.css";
 @import "./search.css";
+@import "./checkin.css";
+@import "./carry-editor.css";
 
 .platform-content > [data-workspace-view="season-review"] {
   padding: var(--platform-page-pad-y) var(--platform-page-pad-x);

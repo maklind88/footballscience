@@ -66,6 +66,8 @@
   gap: .2rem;
 }
 .season-review .sr-digest-source strong { font-weight: 620; }
+.season-review .sr-digest-takeaway { white-space: pre-wrap; }
+.season-review small + .sr-digest-takeaway { margin-top: .3rem; }
 .season-review :is(.sr-digest, .sr-note-history) dl {
   display: grid;
   grid-template-columns: 6rem minmax(0, 1fr);

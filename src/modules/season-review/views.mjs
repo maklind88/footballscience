@@ -2,7 +2,9 @@ import { wasInSeason, canImportOriginal, originalsOf } from "./domain.mjs";
 import { overviewActivity, nextAction, agenda, earlierOpen } from "./overview.mjs";
 import { reflections } from "./search.mjs";
 import { renderDocument } from "./document.mjs";
-import { renderSeasonSummary } from "./summary.mjs";
+import { lastCheckin } from "./forms.mjs";
+import { carryPlan } from "./carry.mjs";
+import { renderSeasonSummary, savedSummary } from "./summary.mjs";
 import { button, caption, displayDate, e, frequency, nextReview, originNote,
   seasonDates, seasonLabel, sourceBlocks, targetSeasons } from "./ui.mjs";
 
@@ -43,9 +45,20 @@ function returnLink({ model, season, homeSeasonId, returnTo }) {
   return home && season && home.id !== season.id ? button("back", "Back to " + home.label, "", "sr-link") : "";
 }
 
+function carryAction({ model, season }) {
+  const { target, candidates } = carryPlan(model, season.id);
+  if (candidates.length) return button("carry", "Carry forward to " + target.label, "", "sr-link");
+  if (target || !model.followUps.some(f => f.seasonId === season.id) &&
+      !model.reflections.some(n => n.seasonId === season.id && !n.archivedAt)) return "";
+  const ambiguous = model.seasons.some(s => s.startsOn > season.endsOn);
+  const hint = ambiguous ? "Check the start dates of the next team seasons in Admin → Clubs & teams."
+    : "Set up the next team season in Admin → Clubs & teams. Then select the points you want to carry forward and review the plan privately.";
+  return `<details class="sr-carry-help"><summary>Carry forward</summary><small>${hint}</small></details>`;
+}
+
 function overview(state) {
   const { model, season } = state;
-  const activity = overviewActivity(state, invitation(state)) + renderSeasonSummary(state);
+  const activity = overviewActivity(state, invitation(state)) + renderSeasonSummary(state, carryAction(state));
   if (state.parsed && model.document?.seasonId === season.id) return reader(state, activity);
   if (!canImportOriginal(model, season)) return activity;
   return activity + `<details class="sr-panel sr-import"><summary>Import season reflection</summary>
@@ -123,7 +136,9 @@ function follow(state) {
   const open = agenda(state);
   const checklist = model.seasons.filter(s => s.endsOn < season.startsOn && state.parsedBySeason?.get(s.id)?.checklist.length)
     .sort((a,b) => b.endsOn.localeCompare(a.endsOn))[0];
-  return section("Next conversations", open.filter(f => f.cadence !== "matches-5"))
+  const carry = carryAction(state);
+  const transfer = carry ? `<div class="sr-tools sr-transfer">${carry}</div>` : "";
+  return (section("Next conversations", open.filter(f => f.cadence !== "matches-5"))
     + section("Match follow-ups", open.filter(f => f.cadence === "matches-5"))
     + section("Still open from earlier seasons", earlierOpen(state))
     + section("Continued in later seasons", continued) + section("Closed", closed)
@@ -133,7 +148,7 @@ function follow(state) {
         ${model.reflections.some(n => n.seasonId === season.id && !n.archivedAt) ? button("page", "View reflections", "reflections") : ""}
         ${checklist
           ? button("original", "Go to checklist", checklist.id + "/" + state.parsedBySeason.get(checklist.id).checklist[0].id, "sr-link") : ""}
-      </div></section>`;
+      </div></section>`) + transfer;
 }
 
 function originLinks(parsed, blocks, sourceId) {
@@ -156,9 +171,10 @@ function followRow({ model, parsedBySeason, parsed: current, today, season }, it
   const blocks = sourceBlocks(parsed, item.blockIds);
   const open = item.status === "open";
   const last = item.history.at(-1);
+  const prior = item.previousFollowId && model.followUps.find(row => row.id === item.previousFollowId);
   const earlier = model.seasons.some(s => s.id === item.seasonId && s.endsOn < season.startsOn);
-  const actions = item.seasonId !== season.id && !earlier ? nextAction({ model, season }, item)
-    : open ? `<div class="sr-tools">${due(item, today)}${nextAction({ model, season }, item)}</div>` : "";
+  const actions = item.seasonId !== season.id && !earlier ? nextAction({ model, season, today }, item)
+    : open ? `<div class="sr-tools">${due(item, today)}${nextAction({ model, season, today }, item)}</div>` : "";
   return `<article class="sr-row sr-follow" data-sr-item="${e(item.id)}" tabindex="-1">
     <div class="sr-between"><div class="sr-grow">
       ${caption(item.category, (item.sourceSeasonId === item.seasonId ? "Added in " : "From ") + seasonLabel(model, item.sourceSeasonId))}
@@ -166,13 +182,14 @@ function followRow({ model, parsedBySeason, parsed: current, today, season }, it
     </div>${actions}</div>
     ${item.focus ? `<p class="sr-prompt">${e(item.focus)}</p>` : ""}
     <div class="sr-tools">${note ? button("source-note", "View reflection", note.id, "sr-link") : ""}
+      ${prior ? button("open-follow", "Previous follow-up · " + seasonLabel(model, prior.seasonId), prior.id, "sr-link") : ""}
       ${originLinks(parsed, blocks, item.sourceSeasonId)}
     </div>
     ${item.reschedules?.length ? `<details><summary>Rescheduled (${item.reschedules.length})</summary>
-      ${item.reschedules.map(move => `<p>${caption(seasonLabel(model, move.seasonId), displayDate(move.scheduledFor))}
-        → ${caption(seasonLabel(model, move.nextSeasonId), displayDate(move.nextDate))}</p>`).reverse().join("")}
+      ${item.reschedules.map(move => `<p>${caption(seasonLabel(model, move.seasonId), move.scheduledMatch ? "Match " + move.scheduledMatch : displayDate(move.scheduledFor))}
+        → ${caption(seasonLabel(model, move.nextSeasonId), move.nextMatch ? "Match " + move.nextMatch : displayDate(move.nextDate))}</p>`).reverse().join("")}
     </details>` : ""}
-    ${last ? `<p class="sr-summary"><strong>Latest effect</strong> · ${e(last.effect || "Unknown")}</p>
+    ${last ? `${lastCheckin(item)}
       <details><summary>Check-in history (${item.history.length})</summary>
         ${item.history.map((entry, i) => `<div class="sr-row" data-sr-entry="${i}" tabindex="-1">
           ${caption(seasonLabel(model, entry.seasonId || item.seasonId), displayDate(entry.date), { keep: "Keep", adjust: "Adjust", close: "Close" }[entry.decision],
@@ -181,6 +198,7 @@ function followRow({ model, parsedBySeason, parsed: current, today, season }, it
           <p><strong>Action</strong> · ${e(entry.action)}</p><p><strong>Effect</strong> · ${e(entry.effect || "Unknown")}</p>
           ${entry.rationale ? `<p><strong>Why</strong> · ${e(entry.rationale)}</p>` : ""}
           ${entry.nextFocus ? `<p><strong>Next time</strong> · ${e(entry.nextFocus)}</p>` : ""}
+          ${savedSummary(model, entry) ? `<p><strong>${e(entry.summary.topic)}</strong> · ${e(entry.summary.text)}</p>` : ""}
           ${model.idpEnabled && entry.link ? button("evidence", "Open IDP focus", item.id + "/" + i, "sr-link") : ""}
         </div>`).reverse().join("")}
       </details>` : ""}

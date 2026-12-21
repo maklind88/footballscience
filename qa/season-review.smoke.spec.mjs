@@ -118,7 +118,7 @@ test("Preview stays local until confirmed. Multiple sources can share one follow
   await click("Check in");
   await field("date").fill("2027-04-12");
   await field("action").fill("Counted leaves");
-  await field("decision").selectOption("adjust");
+  await page.getByRole("radio", { name: "Adjust", exact: true }).check();
   await field("nextDate").fill("2027-05-04");
   await click("Save check-in");
   await expect(page.locator(".sr-follow")).toContainText("Unknown");
@@ -126,7 +126,7 @@ test("Preview stays local until confirmed. Multiple sources can share one follow
   await field("date").fill("2027-05-04");
   await field("action").fill("Inspected leaves");
   await field("effect").fill("Twice as many green leaves");
-  await field("decision").selectOption("close");
+  await page.getByRole("radio", { name: "Close", exact: true }).check();
   await click("Save check-in");
   await expect(page.locator(".sr-follow")).toContainText("Twice as many");
   expect(state.followUps[0].history).toHaveLength(2);
@@ -201,7 +201,7 @@ test("Setting up a follow-up saves only the reflection until confirmed and handl
   await click("Check in");
   await field("date").fill("2026-03-12");
   await field("action").fill("Observed the weather");
-  await field("decision").selectOption("keep");
+  await page.getByRole("radio", { name: "Keep", exact: true }).check();
   await field("nextDate").fill("2026-03-11");
   await click("Save check-in");
   await expect(field("nextDate")).toBeFocused();
@@ -231,7 +231,8 @@ test("A private decision survives a change of season and stays searchable withou
   await click("Check in");
   await field("date").fill("2026-10-10");
   await field("action").fill("Rearranged cones");
-  await field("decision").selectOption("adjust");
+  await page.getByRole("radio", { name: "Adjust", exact: true }).check();
+  await page.getByText("Change schedule", { exact: true }).click();
   await field("nextSeasonId").selectOption("2027");
   await field("nextDate").fill("2027-01-14");
   await click("Save check-in");
@@ -302,7 +303,7 @@ test("A missed conversation moves only on confirmation and keeps its real check-
   await field("date").fill("2027-02-11");
   await field("action").fill("Compared set pieces");
   await field("effect").fill("Better spacing");
-  await field("decision").selectOption("close");
+  await page.getByRole("radio", { name: "Close", exact: true }).check();
   await click("Save check-in");
   await expect(dialog).toHaveCount(0);
   expect(state.followUps[0].history[0].date).toBe("2027-02-11");
@@ -435,6 +436,10 @@ test("Recurring reviews keep one private thread and only advance when confirmed"
   await expect(page.locator(".sr-content")).not.toContainText("Overdue");
   await click("After match 5 · View match follow-ups");
   await expect(row(5)).toBeFocused();
+  await expect(page.locator("[data-sr-action=carry]")).toHaveCount(0);
+  await page.getByText("Carry forward", { exact: true }).click();
+  await expect(page.locator(".sr-carry-help small")).toContainText("Admin → Clubs & teams");
+  await page.getByText("Carry forward", { exact: true }).click();
   await expect(row(5)).toContainText("Every 5 matches");
   await expect(row(5)).not.toContainText("Overdue");
   await fits();
@@ -447,7 +452,7 @@ test("Recurring reviews keep one private thread and only advance when confirmed"
   await expect(dialog).toContainText("Which change helped the most?");
   await field("date").fill("2027-04-20");
   await field("action").fill("Reviewed five games");
-  await field("decision").selectOption("keep");
+  await page.getByRole("radio", { name: "Keep", exact: true }).check();
   await expect(dialog).toContainText("Next review after match 10");
   await fits();
   await click("Save check-in");
@@ -461,11 +466,11 @@ test("Recurring reviews keep one private thread and only advance when confirmed"
     await check(i);
     await field("date").fill("2027-01-04");
     await field("action").fill("Reviewed a session");
-    await field("decision").selectOption("adjust");
+    await page.getByRole("radio", { name: "Adjust", exact: true }).check();
     await expect(field("nextDate")).toHaveValue(nextDate);
     if (i === 1) {
       await field("nextDate").fill("2027-02-03");
-      await field("decision").selectOption("keep");
+      await page.getByRole("radio", { name: "Keep", exact: true }).check();
       await expect(field("nextDate")).toHaveValue("2027-02-03");
     }
     await click("Save check-in");
@@ -557,4 +562,129 @@ test("A quick reflection feeds the six season topics and keeps the coach's ratio
   await page.setViewportSize({ width: 320, height: 740 });
   await fits();
   await page.screenshot({ path: info.outputPath("narrow-summary.png"), fullPage: true });
+});
+
+test("Same-season rescheduling moves just the reminder, then one selected outcome links back from the summary", async ({page}, info) => {
+  const { state, click, dialog, field, commands, fits } = await show(page, 360, {
+    seed(model) {
+      Object.assign(model, applyReviewCommand(model, { type:"reflection", seasonId:"2026", date:"2026-02-22", text:"Warm up" }));
+      Object.assign(model, applyReviewCommand(model, { type:"activate", seasonId:"2026", items:[
+        { reflectionId:model.reflections[0].id, blockIds:[], agreement:"Review warm up", dueDate:"2026-02-28", cadence:"weekly" },
+      ] }));
+    },
+  });
+  await expect(page.locator(".sr-agenda-due")).toContainText("Review warm up");
+  await fits();
+  await click("Reschedule");
+  await click("Tomorrow");
+  await expect(field("nextDate")).toHaveValue("2026-03-02");
+  await click("Next week");
+  await expect(field("nextDate")).toHaveValue("2026-03-08");
+  await fits();
+  await page.screenshot({path:info.outputPath("rebook.png")});
+  page.once("dialog", prompt => prompt.accept());
+  await click("Cancel");
+  await expect(dialog).toHaveCount(0);
+  expect(commands).toEqual([]);
+  await click("Reschedule");
+  await field("nextDate").fill("2026-03-03");
+  await click("Confirm new date");
+  await expect(dialog).toHaveCount(0);
+  expect(commands[0]).toMatchObject({ type:"rebook", nextDate:"2026-03-03", seasonId:"2026" });
+  expect(state.followUps[0]).toMatchObject({ dueDate:"2026-03-03", history:[], cadence:"weekly" });
+  await expect(page.locator(".sr-follow")).toContainText("Rescheduled (1)");
+  await click("Check in");
+  await field("action").fill("Tried two groups");
+  await field("effect").fill("Shorter queues");
+  await page.getByRole("radio", {name:"Keep"}).check();
+  await expect(field("nextDate")).toHaveValue("2026-03-10");
+  await field("includeSummary").check();
+  await field("summaryTopic").selectOption("Lessons learned");
+  await expect(field("summaryText")).toHaveValue("Shorter queues");
+  await field("summaryText").fill("Two groups cut waiting time");
+  await click("Save check-in");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".sr-last-checkin")).toContainText("Shorter queues");
+  await click("Overview");
+  const digest = page.locator(".sr-digest");
+  await digest.locator("summary").filter({hasText:"Lessons learned"}).first().click();
+  await expect(digest).toContainText("Two groups cut waiting time");
+  await click("View check-in");
+  await expect(page.locator("[data-sr-entry]")).toBeFocused();
+  await expect(page.locator("[data-sr-entry]")).toContainText("Two groups cut waiting time");
+  expect(state.reflections).toHaveLength(1);
+  expect(commands).toHaveLength(2);
+  await fits();
+});
+
+test("Carry forward previews selected existing and new plans, resets consent on Back and saves one private batch", async ({page}, info) => {
+  const { state, click, commands, dialog, field, fits } = await show(page, 1180, {
+    seed(model) {
+      const apply = cmd => Object.assign(model, applyReviewCommand(model, cmd));
+      for (const text of ["Change warm up", "Plan passing", "Omit this one"]) {
+        apply({ type:"reflection", seasonId:"2026", date:"2026-02-23", text });
+      }
+      apply({ type:"activate", seasonId:"2026", items:[{
+        reflectionId:model.reflections[0].id, blockIds:[], agreement:"Review timing", dueDate:"2026-02-28", cadence:"weekly",
+      }] });
+      apply({ type:"checkin", id:model.followUps[0].id, date:"2026-03-01", action:"Changed timing", decision:"adjust",
+        nextDate:"2026-03-08", summary:{topic:"Next season", text:"Try earlier training"} });
+    },
+  });
+  const id = state.followUps[0].id;
+  const before = structuredClone(state);
+  await click("Carry forward to Season 2027");
+  await expect(field("pick")).toHaveCount(3);
+  await expect(dialog.getByRole("button",{ name:"Preview" })).toBeDisabled();
+  await dialog.getByRole("checkbox",{ name:"Review timing" }).check();
+  const row = name => dialog.locator("[data-carry-row]").filter({hasText:name});
+  const first = row("Review timing");
+  await expect(first.locator("[name=cadence]")).toHaveValue("weekly");
+  await first.locator("[name=cadence]").selectOption("custom");
+  await first.locator("[name=intervalDays]").fill("10");
+  await first.locator("[name=dueDate]").fill("2027-01-08");
+  await dialog.getByRole("checkbox",{name:"Plan passing"}).check();
+  const second = row("Plan passing");
+  await second.locator("[name=cadence]").selectOption("matches-5");
+  await second.locator("[name=firstMatch]").fill("10");
+  await fits();
+  await page.screenshot({path:info.outputPath("picker.png")});
+  await click("Preview");
+  const preview = dialog.locator("[data-carry-preview]");
+  await expect(preview).toContainText("Every 10 days");
+  await expect(preview).toContainText("After match 10");
+  await expect(preview).not.toContainText("Omit this one");
+  await field("confirmed").check();
+  await click("Back");
+  await expect(first.locator("[name=intervalDays]")).toHaveValue("10");
+  await first.locator("[name=dueDate]").fill("2027-01-09");
+  await page.setViewportSize({width:320,height:700});
+  await fits();
+  await click("Preview");
+  await expect(field("confirmed")).not.toBeChecked();
+  await expect(dialog.getByRole("button",{name:"Confirm follow-ups"})).toBeDisabled();
+  await expect(preview).toContainText("9 Jan 2027");
+  await fits();
+  await page.screenshot({path:info.outputPath("preview.png")});
+  expect(state).toEqual(before);
+  expect(commands).toEqual([]);
+  await field("confirmed").check();
+  await click("Confirm follow-ups");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".sr-heading")).toContainText("1 Jan 2027");
+  await expect(page.locator(".sr-follow")).toHaveCount(2);
+  await expect(page.locator(".sr-content")).toContainText("Changed timing");
+  expect(commands).toHaveLength(1);
+  expect(commands[0].type).toBe("carry");
+  expect(commands[0].items).toHaveLength(2);
+  expect(state.followUps[0]).toMatchObject({ id, seasonId:"2027", dueDate:"2027-01-09", intervalDays:10, history:before.followUps[0].history });
+  expect(state.followUps[1]).toMatchObject({ seasonId:"2027", nextMatch:10, cadence:"matches-5" });
+  expect(state.reflections).toEqual(before.reflections);
+  await fits();
+  await click("Back to Season 2026");
+  await click("Carry forward to Season 2027");
+  await expect(field("pick")).toHaveCount(1);
+  await expect(dialog.getByRole("checkbox", {name:"Omit this one"})).toBeVisible();
+  await click("Cancel");
+  expect(commands).toHaveLength(1);
 });

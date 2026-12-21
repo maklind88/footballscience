@@ -2,6 +2,8 @@ import { formatScheduleDateValue } from "../schedule/events.mjs";
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 import { createClient } from "./client.mjs";
 import { extractPartB, parseDocument, validateImport, extractSeasonOriginal, validateSeasonOriginal } from "./document.mjs";
+import { carryPlan } from "./carry.mjs";
+import { showCarryDialog } from "./carry-editor.mjs";
 import { showDialog } from "./editor.mjs";
 import { buildCommand } from "./forms.mjs";
 import { button, targetSeasons } from "./ui.mjs";
@@ -153,12 +155,13 @@ export function mountSeasonReview(context) {
     busy = true;
     form.inert = true;
     try {
-      const command = buildCommand(form, editor, state);
+      const command = editor.command ? editor.command() : buildCommand(form, editor, state);
       const model = await request(state.model, command);
       if (!current()) return;
       close();
       install(model);
-      const destination = ["checkin", "reschedule"].includes(type) && model.followUps.find(f => f.id === command.id)?.seasonId;
+      const destination = type === "carry" ? command.nextSeasonId :
+        ["checkin", "reschedule"].includes(type) && model.followUps.find(f => f.id === command.id)?.seasonId;
       const season = model.seasons.find(s => s.id === (destination || command.seasonId || state.season.id));
       const moved = destination && destination !== state.season.id;
       if (type === "activate" || type === "reschedule" || moved) changeSeason(state, season, "follow");
@@ -169,7 +172,11 @@ export function mountSeasonReview(context) {
         state.page = "reflections";
       }
       if (type === "import") state.page = "overview";
-      render(type === "archive" ? "Reflection archived." : "Saved privately.");
+      const count = command.items?.length;
+      const notice = type === "carry" ? count + (count === 1 ? " follow-up" : " follow-ups") + " scheduled privately for " + season.label + "."
+        : type === "reschedule" ? "Reminder moved. No check-in recorded."
+        : type === "archive" ? "Reflection archived." : "Saved privately.";
+      render(notice);
       if (type === "activate" || type === "reflection" || moved) host.scrollIntoView({ block: "start" });
       if (type === "reschedule") revealFollow(root, command.id);
       if (plan && type === "reflection") {
@@ -204,7 +211,7 @@ export function mountSeasonReview(context) {
       open({ type: "import", text, parsed });
     } catch (error) {
       if (current()) message(error instanceof RangeError
-        ? "The year in the Markdown title does not match " + state.season.label + ". Check the file or choose the season in Home."
+        ? "The year in the Markdown title does not match " + state.season.label + ". Check the file or select the season in Admin → Clubs & teams."
         : "Choose a Markdown file for this season with one # title and reflection text (up to 160 KB).");
     } finally {
       root.inert = false;
@@ -260,6 +267,19 @@ export function mountSeasonReview(context) {
     if (action === "idp" || action === "evidence") return linkedFocus(ref, note);
     if (action === "add" || action === "note") return open({ type: "reflection", note });
     if (action === "search-note") return open({ type: "source-note", note, revision: control.dataset.revision });
+    if (action === "carry") {
+      const plan = carryPlan(model, state.season.id);
+      if (!plan.candidates.length) return message("No items available to carry forward.");
+      close();
+      editor = showCarryDialog(root, state, plan, cancel, save);
+      return;
+    }
+    if (action === "quick-date" && editor?.type === "reschedule") {
+      const input = editor.form.elements.nextDate;
+      input.value = ref;
+      input.focus();
+      return;
+    }
     if (action === "reschedule") return open({ type: action, item: model.followUps.find(f => f.id === ref) });
     if (action === "archive" || action === "source-note") return open({ type: action, note });
     if (action === "from-note" || action === "activate") return open({ type: "activate", note });

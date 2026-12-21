@@ -1,4 +1,5 @@
-import { categories, directions, originalsOf } from "./domain.mjs";
+import { categories, directions, inReviewScope, originalsOf, summaryTopics } from "./domain.mjs";
+import { nextSeason } from "./carry.mjs";
 import { areaLabel, button, caption, displayDate, e, nextReview } from "./ui.mjs";
 
 const count = (n, word) => n + " " + word + (n === 1 ? "" : "s");
@@ -43,10 +44,21 @@ export function renderNoteHistory(note, parsed = null) {
   </details>`;
 }
 
-// Keep the original check-in index for IDP evidence, even when only one season is shown.
-function checkIns(item, seasons, selectedId) {
-  return item.history.map((entry, index) => ({ entry, index, season: seasons.get(entry.seasonId || item.seasonId) }))
-    .filter(({ season }) => season && (!selectedId || season.id === selectedId));
+// The coach explicitly selects a topic. Neither the decision nor the result implies one.
+export function savedSummary(model, entry) {
+  if (!inReviewScope(model, entry) || entry.archivedAt) return;
+  const summary = entry.summary;
+  if (inReviewScope(model, summary) && summaryTopics.includes(summary.topic) &&
+      typeof summary.text === "string" && summary.text.trim() && summary.text.length <= 2000) return summary;
+}
+
+// Preserve the original check-in index for links, even after a move to another season.
+function checkIns(model, item, seasons) {
+  return item.history.flatMap((entry, index) => {
+    if (!inReviewScope(model, entry) || entry.archivedAt) return [];
+    const season = seasons.get(entry.seasonId || item.seasonId);
+    return season ? [{ entry, index, season, summary: item.id && savedSummary(model, entry) }] : [];
+  });
 }
 
 function latestEffect(checks) {
@@ -58,7 +70,7 @@ function latestEffect(checks) {
 }
 
 // Keep changes to the schedule separate from observations. Neither moving a date nor closing implies an effect.
-function timeline({ item, checks }, { seasons, idpEnabled }, showMoves) {
+function timeline({ item, checks }, { model, seasons, idpEnabled }, showMoves) {
   const events = checks.map(({ entry, index, season }) => {
     const decision = { keep: "Keep", adjust: "Adjust", close: "Close" }[entry.decision];
     return { saved: entry.createdAt || entry.date, html: `<li>
@@ -70,9 +82,11 @@ function timeline({ item, checks }, { seasons, idpEnabled }, showMoves) {
   });
   if (showMoves) {
     for (const move of item.reschedules || []) {
-      if (!seasons.has(move.seasonId) || !seasons.has(move.nextSeasonId)) continue;
+      if (!inReviewScope(model, move) || !seasons.has(move.seasonId) || !seasons.has(move.nextSeasonId)) continue;
+      const before = move.scheduledMatch ? "Match " + move.scheduledMatch : displayDate(move.scheduledFor);
+      const after = move.nextMatch ? "Match " + move.nextMatch : displayDate(move.nextDate);
       events.push({ saved: move.createdAt, html: `<li class="sr-digest-move">
-        ${caption(displayDate(move.createdAt), "Rescheduled", displayDate(move.scheduledFor) + " → " + displayDate(move.nextDate))}
+        ${caption(displayDate(move.createdAt), move.carried ? "Carried forward" : "Rescheduled", before + " → " + after)}
       </li>` });
     }
     events.sort((a, b) => a.saved.localeCompare(b.saved));
@@ -159,52 +173,83 @@ const prompts = {
 };
 
 function emptyTopic(title) {
-  const hint = title === "Lessons learned" ? "Record what you learned in a reflection to see it here."
-    : `Choose “${title}” when writing or editing a reflection.`;
+  const hint = title === "Lessons learned" ? "Add a lesson in a reflection or choose “Lessons learned” at check-in."
+    : `Choose “${title}” in a reflection or at check-in.`;
   return group(title, ["", prompts[title]], "", `<p class="sr-digest-hint">${hint}</p>`, true);
 }
 
-// Lessons are a short index. The complete decision and its timeline stay together in one place.
-function lessons(notes) {
-  const entries = notes.filter(note => note.lesson);
-  if (!entries.length) return emptyTopic("Lessons learned");
-  const body = entries.map(note => `<article class="sr-digest-note">
+// A short index links back to the full decision and its timeline.
+function savedLesson(note) {
+  return `<article class="sr-digest-note">
     <div class="sr-digest-source"><strong>${displayDate(note.date)}</strong>
       ${button("search-note", "View reflection", note.id, "sr-link")}</div>
-    <p>${e(excerpt(note.lesson))}</p></article>`).join("");
-  return group("Lessons learned", ["Latest lesson", entries[0].lesson], count(entries.length, "lesson"), body, true);
+    <p>${e(excerpt(note.lesson))}</p></article>`;
+}
+
+const bookingDate = item => item.cadence === "matches-5" ? "Match " + item.nextMatch : displayDate(item.dueDate);
+
+function selectedCheckIn({ item, entry, index, summary }, booking) {
+  return `<article class="sr-digest-note">
+    <div class="sr-digest-source">
+      <strong>${displayDate(entry.date)}</strong>
+      ${booking ? caption("Booked " + bookingDate(booking)) : ""}
+      ${button("open-follow", "View check-in", item.id + "/" + index, "sr-link")}
+    </div>
+    <div>${item.agreement && item.agreement !== summary.text ? caption(excerpt(item.agreement)) : ""}
+      <p class="sr-digest-takeaway">${e(summary.text)}</p>
+    </div>
+  </article>`;
 }
 
 // Only show a confirmed booking that is still current and belongs to the immediately following season.
-function nextBookings({ seasons, linked, confirmed, season, nextNotes }) {
-  const future = [...seasons.values()].filter(s => s.startsOn > season.endsOn)
-    .sort((a, b) => a.startsOn.localeCompare(b.startsOn));
-  const next = future[0];
-  if (!next || future[1]?.startsOn === next.startsOn) return [];
-  return [...confirmed, ...[...linked.values()].flat()].filter(({ item }) => {
+function nextBookings({ seasons, scheduled, season, nextNotes }) {
+  const next = nextSeason([...seasons.values()], season);
+  if (!next) return [];
+  return scheduled.filter(item => {
+    if (!item.id || item.status !== "open" || item.seasonId !== next.id || nextNotes.has(item.reflectionId)) return false;
+    const carried = item.carriedFromSeasonId === season.id;
+    if (item.cadence === "matches-5") {
+      return carried && Number.isSafeInteger(item.nextMatch) && item.nextMatch > 0 && item.nextMatch % 5 === 0;
+    }
     const last = item.history.at(-1);
-    return item.id && item.status === "open" && item.seasonId === next.id && last?.seasonId === season.id &&
-      last.nextSeasonId === next.id && ["keep", "adjust"].includes(last.decision) && last.nextDate === item.dueDate &&
-      item.dueDate >= next.startsOn && item.dueDate <= next.endsOn && !nextNotes.has(item.reflectionId);
-  }).map(({ item }) => item).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    const booked = last?.seasonId === season.id && last.nextSeasonId === next.id &&
+      ["keep", "adjust"].includes(last.decision) && last.nextDate === item.dueDate;
+    return (carried || booked) && item.dueDate >= next.startsOn && item.dueDate <= next.endsOn;
+  }).sort((a, b) => {
+    if (a.cadence === "matches-5") return b.cadence === "matches-5" ? a.nextMatch - b.nextMatch : 1;
+    return b.cadence === "matches-5" ? -1 : a.dueDate.localeCompare(b.dueDate);
+  });
 }
 
 function topic(title, notes, context) {
-  if (title === "Lessons learned") return lessons(notes);
-  const entries = notes.filter(note => note.direction === title);
-  const bookings = title === "Next season"
-    ? nextBookings({ ...context, nextNotes: new Set(entries.map(n => n.id)) }) : [];
-  if (!entries.length && !bookings.length) return emptyTopic(title);
-  const first = entries[0];
-  const preview = first ? (first.decision ? ["Decision", first.decision] : ["Reflection", first.text])
-    : ["Booked " + displayDate(bookings[0].dueDate), bookings[0].agreement];
-  const totals = [entries.length && count(entries.length, "reflection"), bookings.length && count(bookings.length, "follow-up")];
+  const lessons = title === "Lessons learned";
+  const entries = notes.filter(note => lessons ? note.lesson : note.direction === title);
+  const checks = context.selected.filter(check => check.summary.topic === title);
+  const bookings = title === "Next season" ? [...context.bookings] : [];
+  if (!entries.length && !bookings.length && !checks.length) return emptyTopic(title);
+  const rows = entries.map(note => ({
+    date: note.date, preview: lessons ? ["Latest lesson", note.lesson]
+      : note.decision ? ["Decision", note.decision] : ["Reflection", note.text],
+    html: lessons ? savedLesson(note) : reflection(note, context),
+  }));
+  // Show a confirmed booking once, alongside its most recent selected check-in.
+  for (const check of checks) {
+    const index = bookings.findIndex(item => item === check.item || item.previousFollowId === check.item.id);
+    const booking = index < 0 ? null : bookings.splice(index, 1)[0];
+    rows.push({ date: check.entry.date, preview: [lessons ? "Latest lesson" : "Check-in", check.summary.text],
+      html: selectedCheckIn(check, booking) });
+  }
+  rows.sort((a, b) => b.date.localeCompare(a.date));
+  const preview = rows[0]?.preview || ["Booked " + bookingDate(bookings[0]), bookings[0].agreement];
+  const totals = lessons ? [count(rows.length, "lesson")] : [
+    entries.length && count(entries.length, "reflection"), checks.length && count(checks.length, "check-in"),
+    bookings.length && count(bookings.length, "follow-up"),
+  ];
   const booked = bookings.map(item => `<article class="sr-digest-note">
-    <div class="sr-digest-source"><strong>${displayDate(item.dueDate)}</strong>
+    <div class="sr-digest-source"><strong>${e(bookingDate(item))}</strong>
       ${button("open-follow", "View follow-up", item.id, "sr-link")}</div>
     <p>${e(item.agreement)}</p></article>`).join("");
-  return group(title, preview, totals.filter(Boolean).join(" · "),
-    entries.map(note => reflection(note, context)).join("") + booked, true);
+  return group(title, preview, totals.filter(Boolean).join(" · "), rows.map(row => row.html).join("") + booked, true);
 }
 
 function agreements(items, context) {
@@ -223,36 +268,56 @@ function agreements(items, context) {
   return group("From season reflection", lead, count(items.length, "agreement"), rows.join(""));
 }
 
-// Only an explicit link to an active reflection can bring later results into its original season.
-// Document agreements contribute check-ins from the selected season only, never the original passages.
-export function renderSeasonSummary({ model, season, parsed }) {
-  if (!model?.actorId || !model.clubId || !model.teamId || !season) return "";
-  const seasons = new Map(model.seasons.map(s => [s.id, s]));
+// A note keeps its full timeline. Explicit takeaways belong to the season of
+// the check-in, even if the original or the next appointment is in another year.
+function collectFollowUps(model, season, seasons, originals, active, linked) {
+  const confirmed = [], selected = [], scheduled = [];
+  for (const item of model.followUps) {
+    if (!inReviewScope(model, item) || item.archivedAt || !seasons.has(item.seasonId) || !seasons.has(item.sourceSeasonId)) continue;
+    if (item.reflectionId) {
+      if (active.get(item.reflectionId)?.seasonId !== item.sourceSeasonId) continue;
+    } else if (!item.blockIds?.length || !originals.has(item.sourceSeasonId)) continue;
+    const checks = checkIns(model, item, seasons);
+    const current = checks.filter(check => check.season.id === season.id);
+    const chosen = current.filter(check => check.summary);
+    for (const check of chosen) selected.push({ ...check, item });
+    if (item.reflectionId) {
+      linked.get(item.reflectionId)?.push({ item, checks });
+      if (!linked.has(item.reflectionId) && !chosen.length && item.carriedFromSeasonId !== season.id) continue;
+    } else {
+      // Tagged entries already link to the full check-in. Keep untagged results in their usual group.
+      const remaining = current.filter(check => !check.summary);
+      if (remaining.length) confirmed.push({ item, checks: remaining });
+    }
+    if (item.carriedFromSeasonId === season.id || current.at(-1)?.index === item.history.length - 1) scheduled.push(item);
+  }
+  selected.sort((a, b) => b.entry.date.localeCompare(a.entry.date) ||
+    (b.entry.createdAt || "").localeCompare(a.entry.createdAt || "") || b.index - a.index);
+  return { confirmed, selected, scheduled };
+}
+
+export function renderSeasonSummary({ model, season, parsed }, actions = "") {
+  if (!model || !inReviewScope(model, season)) return "";
+  const seasons = new Map(model.seasons.filter(s => inReviewScope(model, s)).map(s => [s.id, s]));
   if (!seasons.has(season.id)) return "";
-  const notes = model.reflections.filter(note => !note.archivedAt && note.seasonId === season.id)
+  const active = new Map(model.reflections.filter(n => inReviewScope(model, n) && !n.archivedAt).map(n => [n.id, n]));
+  const notes = [...active.values()].filter(note => note.seasonId === season.id)
     .sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || "").localeCompare(a.createdAt || ""));
   const linked = new Map(notes.map(note => [note.id, []]));
-  const originals = new Set(originalsOf(model).map(doc => doc.seasonId));
-  const confirmed = [];
-  for (const item of model.followUps) {
-    if (item.archivedAt || !seasons.has(item.seasonId) || !seasons.has(item.sourceSeasonId)) continue;
-    if (item.reflectionId) {
-      if (item.sourceSeasonId === season.id && linked.has(item.reflectionId)) {
-        linked.get(item.reflectionId).push({ item, checks: checkIns(item, seasons) });
-      }
-    } else if (item.blockIds?.length && originals.has(item.sourceSeasonId)) {
-      const checks = checkIns(item, seasons, season.id);
-      if (checks.length) confirmed.push({ item, checks });
-    }
-  }
-  if (!notes.length && !confirmed.length) return "";
-  const context = { linked, seasons, season: seasons.get(season.id), confirmed, idpEnabled: model.idpEnabled,
+  const originals = new Set(originalsOf(model).filter(doc => inReviewScope(model, doc) && !doc.archivedAt).map(doc => doc.seasonId));
+  const { confirmed, selected, scheduled } = collectFollowUps(model, season, seasons, originals, active, linked);
+  const nextNotes = new Set(notes.filter(n => n.direction === "Next season").map(n => n.id));
+  const bookings = nextBookings({ seasons, scheduled, season: seasons.get(season.id), nextNotes });
+  if (!notes.length && !confirmed.length && !selected.length && !bookings.length) return "";
+  const context = { model, linked, seasons, selected, bookings, idpEnabled: model.idpEnabled,
     parsed: originals.has(season.id) && (!model.document || model.document.seasonId === season.id) ? parsed : null };
-  const sections = Object.keys(prompts).map(title => topic(title, notes, context)).join("");
+  const sections = summaryTopics.map(title => topic(title, notes, context)).join("");
   return `<section class="sr-panel sr-digest">
     <div class="sr-between">
       <h2>Season Summary</h2>
-      ${caption(seasons.get(season.id).label, notes.length && count(notes.length, "reflection"))}
+      ${caption(seasons.get(season.id).label, notes.length && count(notes.length, "reflection"),
+        selected.length && count(selected.length, "selected check-in"))}
+      ${actions}
     </div>
     ${sections}${byCategory(notes, context)}${agreements(confirmed, context)}
   </section>`;

@@ -254,3 +254,78 @@ test("Multiple originals require server support, the active team and a confirmed
   assert.equal(await loaded.send(second), 409);
   assert.deepEqual((await loaded.request({ url })).payload, { ok: true, teamId, actorId, clubId, reminders: [] });
 });
+
+test("Owner-only check-ins and date changes keep lesson content and prior reminders out of the bell", async () => {
+  const data = {...state, followUps:[{...due, sourceSeasonId:first,history:[],blockIds:["b2"]}]};
+  const command = {type:"rebook",seasonId:next,id:due.id,nextDate:"2027-03-04"};
+  const api = mock(owner,data);
+  assert.equal(await api.send(command),200);
+  const change = api.calls[1].input;
+  assert.equal(change.action,"checkin");
+  assert.equal(change.seasonId,next);
+  assert.deepEqual(change.followUps[0].history,[]);
+  const moved = {...data,followUps:change.followUps};
+  const read = async (model, today=query.today) => (await mock(owner,model).request({query:{...query,today}})).payload.reminders;
+  assert.deepEqual(await read(moved),[]);
+  assert.equal((await read(moved,command.nextDate)).length,1);
+  const restored = {...moved,...applyReviewCommand(moved,{...command,nextDate:due.dueDate})};
+  assert.notEqual((await read(restored))[0].receipt,(await read(data))[0].receipt);
+  const visit = {type:"checkin", id:due.id, date:command.nextDate, action:"Discussed privately", decision:"keep",
+    nextDate:"2027-03-11",summary:{topic:"Stop",text:"Private insight"}};
+  const visited = mock(owner,moved);
+  assert.equal(await visited.send(visit),200);
+  const followUps = visited.calls[1].input.followUps;
+  assert.deepEqual(followUps[0].history[0].summary, visit.summary);
+  assert.doesNotMatch(JSON.stringify(await read({...data,followUps},visit.nextDate)),/insight|privately|Stop|PRIVATE/);
+  for (const actor of [null, {...owner, id:uuid(12),canPreviewWorkspaces:false}]) {
+    const denied = mock(actor,moved);
+    for (const cmd of [command,visit,{type:"carry",confirmed:true}]) assert.equal(await denied.send(cmd),actor?403:401);
+    assert.equal(denied.calls.length,0);
+  }
+});
+
+test("Carry validates source, current and next seasons, and writes once using the private version guard", async () => {
+  const third = uuid(20);
+  const data = { ...state, document:{seasonId:first,text:source}, seasons:[...seasons,
+    {id:third,startsOn:"2028-01-01",endsOn:"2028-12-31"}] };
+  Object.assign(data, applyReviewCommand(data,{type:"activate",seasonId:next,items:[
+    {blockIds:["b2"],agreement:"Timing",dueDate:"2027-02-01"},
+    {blockIds:["b3"],agreement:"Quality",dueDate:"2027-02-02"},
+  ]}));
+  const items = data.followUps.map(item=>({key:"follow/"+item.id,cadence:"weekly",dueDate:"2028-02-02",agreement:"Forged"}));
+  const cmd = { type:"carry",confirmed:true,seasonId:next,nextSeasonId:third,items,seasonChecks:[],history:[{action:"Forged"}] };
+  const api = mock(owner,data);
+  assert.equal(await api.send(cmd,{version:99}),409);
+  assert.equal(await api.send(cmd,{actorId:uuid(12)}),403);
+  assert.equal(await api.send(cmd,{teamId:uuid(22)}),403);
+  assert.equal(await api.send({...cmd,confirmed:false}),400);
+  assert.equal(await api.send({...cmd,items:[items[0],{...items[1],key:"missing"}]}),409);
+  assert.equal(api.calls.filter(c=>c.input).length,0);
+  assert.equal(await api.send(cmd),200);
+  const writes = api.calls.filter(c=>c.input);
+  assert.equal(writes.length,1);
+  const { input } = writes[0];
+  assert.equal(input.action,"checkin");
+  assert.equal(input.seasonId,next);
+  assert.deepEqual(input.seasonChecks.map(s=>s.seasonId),[third,first]);
+  assert.deepEqual(input.followUps.map(f=>f.seasonId),[third,third]);
+  assert.equal(input.version,data.version);
+  assert.doesNotMatch(JSON.stringify(input),/Forged/);
+  assert.equal(await mock(owner,data,true).send(cmd),409);
+});
+
+test("Even an owner response is refused when stored review content belongs to another scope", async () => {
+  for (const patch of [
+    {followUps:[{...due, actorId:uuid(30)}]},
+    {followUps:[{...due, history:[{summary:{topic:"Keep",text:"Never show this",clubId:uuid(17)}}]}]},
+    {followUps:[{...due,reschedules:[{teamId:uuid(20)}]}]},
+    {reflections:[{...note, revisions:[{actorId:uuid(77)}]}]},
+    {document:{seasonId:first,text:source,teamId:uuid(22)}},
+  ]) {
+    const api = mock(owner,{...state,...patch});
+    assert.equal(await api.send(),403);
+    assert.equal((await api.request({query})).status,403);
+    assert.equal(await api.send({type:"carry",confirmed:true}),403);
+    assert.equal(api.calls.filter(c=>c.input).length,0);
+  }
+});

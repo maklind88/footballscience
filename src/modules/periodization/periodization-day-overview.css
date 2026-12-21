@@ -1,26 +1,32 @@
-/* Only the board's reading panel. The edit form and the Sessions overlay stay independent. */
+/* The board shares its day heading and summary between reading and editing. */
 #periodizationBoard .periodization-day-view-panel {
   container-type: inline-size;
   grid-template-columns: minmax(0, 1fr);
-  gap: .9rem;
+  gap: 1rem;
   border-radius: 16px;
-  padding: 1.25rem 1.5rem;
+  padding: 1rem 1.5rem;
   overscroll-behavior: contain;
 }
 
-#periodizationBoard .periodization-day-view-panel .periodization-day-panel-head {
+#periodizationBoard .periodization-day-panel-head {
   margin-bottom: 0;
   gap: .5rem;
   align-items: center;
 }
 
-#periodizationBoard .periodization-day-view-panel h2 {
-  font-size: 1.65rem;
+#periodizationBoard .periodization-day-panel-head > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#periodizationBoard .periodization-day-panel-head h2 {
+  font-size: 1.45rem;
+  margin-top: .15rem;
   font-weight: 700;
   line-height: 1.2;
 }
 
-#periodizationBoard .periodization-day-view-panel :is(.periodization-day-panel-head > div:first-child > span, .periodization-day-view-hero > div > span:first-child, .periodization-view-item > span) {
+#periodizationBoard :is(.periodization-day-panel-head > div:first-child > span, .periodization-day-view-hero > div > span:first-child, .periodization-view-item > span) {
   font-weight: 550;
   font-size: .8rem;
   letter-spacing: 0;
@@ -29,19 +35,22 @@
 }
 
 #periodizationBoard .periodization-day-view-hero {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  --pv-icon: 3.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: 0;
   background: var(--fs-control-muted);
   border-radius: 8px;
-  padding-block: .8rem;
+  padding-block: .75rem;
 }
 
 #periodizationBoard .periodization-day-view-hero > div {
   border: 0;
   border-radius: 0;
-  gap: .35rem;
-  padding: .25rem .8rem;
-  align-content: center;
+  gap: .3rem;
+  padding: 0 .6rem;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
   justify-items: center;
   text-align: center;
   overflow-wrap: anywhere;
@@ -52,13 +61,40 @@
 }
 
 #periodizationBoard .periodization-day-view-hero strong {
-  font-size: 1.06rem;
+  font-size: 1rem;
   font-weight: 700;
   line-height: 1.25;
 }
 
+#periodizationBoard .pv-identity {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .1rem .45rem;
+  max-width: 100%;
+}
+
+#periodizationBoard .periodization-day-view-hero :is(.periodization-load-meter.is-large, .periodization-view-pitch strong) {
+  min-height: 0;
+  height: auto;
+  gap: .5rem;
+}
+
+#periodizationBoard .periodization-day-view-hero :is(.periodization-load-gauge, .periodization-pitch-icon) {
+  width: var(--pv-icon);
+  height: calc(var(--pv-icon) * .56);
+}
+
+#periodizationBoard .periodization-day-view-hero .periodization-load-needle { height: calc(var(--pv-icon) * .44); }
+#periodizationBoard .periodization-view-pitch .periodization-pitch-icon::after {
+  width: calc(var(--pv-icon) * .26);
+  height: calc(var(--pv-icon) * .26);
+}
+
 #periodizationBoard .periodization-day-view-hero .periodization-load-label {
   color: var(--fs-text-strong) !important;
+  font-size: .94rem;
   font-weight: 650;
   white-space: normal;
 }
@@ -70,7 +106,7 @@
   column-gap: .15rem;
   background: transparent !important;
   padding: 0;
-  height: 2.2rem;
+  height: 2rem;
   border-radius: 0;
 }
 
@@ -110,8 +146,8 @@
 
 #periodizationBoard .periodization-view-section,
 #periodizationBoard .pv-priorities {
-  padding: .95rem 0;
-  gap: .7rem;
+  padding: .8rem 0;
+  gap: .45rem;
 }
 
 #periodizationBoard .periodization-view-section:not(:first-child) {
@@ -149,7 +185,7 @@
   display: grid;
   grid-template-columns: 5rem minmax(0, 1fr) auto;
   gap: .75rem;
-  padding-block: .65rem;
+  padding-block: .55rem;
   align-items: baseline;
   font-size: .9rem;
   overflow-wrap: anywhere;
@@ -184,7 +220,14 @@
 }
 
 #periodizationBoard .pv-priorities .periodization-view-item strong {
-  font-size: 1rem;
+  font-size: .94rem;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+#periodizationBoard .pv-priorities { padding-top: 0; }
+#periodizationBoard .pv-priorities .pv-focus strong {
+  font-size: 1.1rem;
   font-weight: 650;
 }
 
@@ -193,37 +236,44 @@
 }
 #periodizationBoard .periodization-disclosure[open] { padding-bottom: .75rem; }
 
-@media (max-width: 760px) {
+@media (max-width: 700px) {
   #periodizationBoard .periodization-day-view-panel {
-    padding: 1rem;
+    padding: .75rem 1rem;
     width: 100%;
     min-width: 0;
     gap: .65rem;
   }
 }
 
-@container (max-width: 50rem) {
+@container (max-width: 44rem) {
   #periodizationBoard .periodization-day-view-hero {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: .8rem;
   }
   #periodizationBoard .periodization-day-view-hero > div:nth-child(odd) { border-inline-start: none; }
   #periodizationBoard .periodization-view-microcycle:nth-child(odd) { grid-column: 1 / -1; }
-  #periodizationBoard .periodization-day-view-panel h2 { font-size: 1.35rem; }
-  #periodizationBoard .periodization-day-view-panel .periodization-overlay-actions { gap: 0; }
+  #periodizationBoard .periodization-day-panel-head h2 { font-size: 1.3rem; }
+  #periodizationBoard .periodization-day-panel-head .periodization-overlay-actions { gap: 0; }
 }
 
 @container (max-width: 32rem) {
+  #periodizationBoard .periodization-day-panel-head {
+    flex-wrap: wrap;
+    gap: .2rem;
+  }
+  #periodizationBoard .periodization-day-panel-head > div:first-child { flex-basis: 100%; }
+  #periodizationBoard .periodization-day-panel-head .periodization-overlay-actions { margin-left: auto; }
+  #periodizationBoard .periodization-day-view-hero {
+    --pv-icon: 2.85rem;
+    padding-block: .6rem;
+    row-gap: .6rem;
+  }
   #periodizationBoard .periodization-day-view-hero > div { padding: .1rem .35rem; }
   #periodizationBoard .periodization-day-view-hero :is(.periodization-load-meter.is-large, .periodization-view-pitch strong) {
-    height: auto;
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    gap: .4rem;
-    font-size: .95rem;
+    gap: .35rem;
   }
-  #periodizationBoard .periodization-day-view-hero .periodization-view-microcycle strong { font-size: .85rem; }
-  #periodizationBoard .periodization-day-view-hero .periodization-load-label { font-size: .95rem; }
+  #periodizationBoard .periodization-day-view-hero strong { font-size: .94rem; }
+  #periodizationBoard .periodization-day-view-hero .periodization-load-label { font-size: .86rem; }
   #periodizationBoard :is(.pv-priorities, .periodization-view-list) {
     grid-template-columns: minmax(0, 1fr);
     gap: .65rem;
@@ -239,6 +289,10 @@
 }
 
 @container (max-width: 20rem) {
+  #periodizationBoard .periodization-day-view-hero :is(.periodization-load-meter.is-large, .periodization-view-pitch strong) {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
   #periodizationBoard .periodization-view-microcycle .periodization-microcycle-load-rail { column-gap: 1px; }
   #periodizationBoard .periodization-view-microcycle .periodization-microcycle-load-day small {
     text-transform: none;

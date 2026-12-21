@@ -37,6 +37,7 @@ test("Periodization coach editor keeps open sections and active text across a re
     window.refreshEditor();
   });
   const panel = page.locator(".periodization-coach-edit");
+  await expect(panel.locator(".pe-week .periodization-microcycle-metric strong").first()).toHaveText("0");
   await panel.locator('[data-edit-section="blocks"] summary').click();
   const notes = panel.locator('[data-periodization-field="sessionNotes"]');
   await notes.fill("Still typing");
@@ -137,6 +138,10 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
         else expect(rect.left).toBeGreaterThanOrEqual(rects[index].right - 1);
       }
       await expect(training.locator(".pw-focus")).toHaveText("In Possession");
+      expect(await training.evaluate(day => {
+        const size = selector => parseFloat(getComputedStyle(day.querySelector(selector)).fontSize);
+        return size(".pw-focus") > size(".periodization-day-main");
+      })).toBe(true);
       await expect(training.locator(".pw-video svg")).toBeVisible();
       await expect(training.locator(".periodization-load-gauge")).toBeVisible();
       await expect(training.locator(".periodization-pitch-icon")).toBeVisible();
@@ -196,6 +201,11 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
       await expect(panel.locator(".periodization-load-gauge")).toBeVisible();
       await expect(panel.locator(".periodization-pitch-icon")).toBeVisible();
       await expect(panel.locator(".pv-priorities")).toContainText("In Possession");
+      const heading = panel.locator(".periodization-day-panel-head > div:first-child");
+      const summary = panel.locator(".periodization-day-view-hero");
+      const viewHeading = await heading.innerText();
+      const viewSummary = await summary.innerText();
+      await expect(summary.locator(".periodization-day-md")).toHaveText("MD -2");
       await expect(panel.locator(".pv-order time")).toHaveText(["09:30", "09:45"]);
       await expect(panel.locator(".pv-order strong")).toHaveText(["Pressing", "Passing game"]);
       await expect(panel.locator(".pv-order li > small")).toHaveText(["15 min", "25 min"]);
@@ -223,6 +233,9 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
       await page.screenshot({ path: testInfo.outputPath("periodization-edit-icon.png") });
       if (dark) await expectFlat(edit);
       await edit.click();
+      await expect(heading).toHaveText(viewHeading, { useInnerText: true });
+      await expect(summary).toHaveText(viewSummary, { useInnerText: true });
+      await expect(panel.getByRole("group", { name: "Weekly summary" })).toContainText("Weekly load");
       await expect(panel.locator("[data-edit-section] > :is(h3,summary)")).toHaveText([
         "Day setup", "Tactical focus", "Preparation", "Training blocks", "Links",
       ]);
@@ -251,7 +264,10 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
       await panel.locator("[data-periodization-field=physicalLoad]").fill("Low");
       await expect(panel.locator(".pe-preview .is-level-2")).toBeVisible();
       await panel.locator("[data-periodization-field=pitchSize]").fill("MSG");
+      await expect(summary.locator(".periodization-load-label")).toHaveText("Low");
       await expect(panel.locator(".pe-preview .is-msg")).toBeVisible();
+      await panel.locator("[data-periodization-field=pitchSize]").blur();
+      await expect(summary.locator(".periodization-view-pitch .is-msg")).toBeVisible();
       await panel.locator("[data-periodization-field=pitchSize]").fill("Gym / Recovery");
       const pitch = panel.locator("[data-periodization-field=pitchSize]");
       expect(await pitch.evaluate(input => input.scrollWidth <= input.clientWidth + 1)).toBe(true);

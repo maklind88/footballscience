@@ -213,6 +213,9 @@ title="${escapeHtml(`${item.date.toLocaleDateString("en-US", { weekday: "short",
     const tone = matchTitle ? "match" : getDayTone(day);
     const pitch = getPitchLabel(day.pitchSize);
     const focus = day.mainFocus || formatCardList(day.subPhases) || formatCardList(day.matchPhases);
+    const leadFocus = focus && !matchTitle && isTrainingDay(day);
+    const heading = activity ? `<span class="periodization-day-main">${escapeHtml(activity)}</span>` : "";
+    const matchLabel = match ? `<span class="periodization-day-md-row">${renderMatchLabel(match)}</span>` : "";
     const plan = session && (!session.date || session.date === dateValue) && isTrainingDay(day)
       ? sessionPlanSummary(session) : "";
     const meter = renderLoadMeter(day.physicalLoad);
@@ -231,9 +234,11 @@ title="${escapeHtml(`${item.date.toLocaleDateString("en-US", { weekday: "short",
           <strong>${escapeHtml(date.toLocaleDateString("en-US", { weekday: "short" }))}</strong>
           <span>${date.getDate()}</span>
         </span>
-        ${activity ? `<span class="periodization-day-main">${escapeHtml(activity)}</span>` : ""}
-        ${match ? `<span class="periodization-day-md-row">${renderMatchLabel(match)}</span>` : ""}
-        ${focus ? `<span class="pw-focus" title="${escapeHtml(focus)}">${escapeHtml(focus)}</span>` : ""}
+        ${leadFocus ? `<span class="pw-context">${heading}${matchLabel}</span>` : heading}
+        ${matchLabel || focus ? `<span class="pw-subject${leadFocus || matchTitle ? " is-primary" : ""}">
+          ${leadFocus ? "" : matchLabel}
+          ${focus ? `<span class="pw-focus" title="${escapeHtml(focus)}">${escapeHtml(focus)}</span>` : ""}
+        </span>` : ""}
         ${plan ? `<span class="pw-plan">${escapeHtml(plan)}</span>` : ""}
         ${day.preTrainingVideo ? `<span class="pw-video" title="Video: ${escapeHtml(day.preTrainingVideo)}">
           <svg class="lucide lucide-video" role="img" aria-label="Video" viewBox="0 0 24 24">

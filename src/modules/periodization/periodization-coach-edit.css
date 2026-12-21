@@ -22,22 +22,9 @@
   flex-wrap: wrap;
 }
 
-#periodizationBoard .periodization-coach-edit .periodization-day-panel-head {
-  align-items: center;
-  gap: .5rem;
-  margin: 0;
-  padding: 1rem 0;
-}
+#periodizationBoard .periodization-coach-edit .periodization-day-panel-head { padding: 1rem 0; }
 
-#periodizationBoard .periodization-coach-edit h2 {
-  margin-top: .15rem;
-  font-size: 1.45rem;
-  font-weight: 700;
-  line-height: 1.2;
-  text-wrap: balance;
-}
-
-#periodizationBoard .periodization-coach-edit :is(.periodization-day-panel-head > div:first-child > span, .periodization-microcycle-metric small, .periodization-field > span:first-child) {
+#periodizationBoard .periodization-coach-edit :is(.periodization-microcycle-metric small, .periodization-field > span:first-child) {
   font-size: .8rem;
   font-weight: 550;
   color: var(--fs-text-muted);
@@ -85,59 +72,38 @@
 }
 
 #periodizationBoard .periodization-coach-edit .periodization-edit-context {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: .65rem 1.25rem;
+  display: block;
   margin: 0;
-  padding: .7rem .9rem;
+  padding: 0;
   border-radius: 8px;
   background: var(--fs-control-muted);
 }
 
-#periodizationBoard .periodization-coach-edit .periodization-microcycle-metric {
+#periodizationBoard .pe-week {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--fs-border);
+  padding: .5rem .65rem;
+  gap: .35rem 1rem;
+}
+
+#periodizationBoard .pe-week .periodization-microcycle-metric {
+  display: flex;
   flex: 0 1 auto;
+  align-items: baseline;
   padding: 0;
-  gap: .15rem;
+  gap: .35rem;
+  min-width: 0;
   max-width: 100%;
 }
 
-#periodizationBoard .periodization-coach-edit .periodization-microcycle-metric strong {
+#periodizationBoard .pe-week .periodization-microcycle-metric strong {
   font-size: .86rem;
   font-weight: 620;
   line-height: 1.25;
   white-space: normal;
   overflow-wrap: anywhere;
-}
-
-#periodizationBoard .periodization-coach-edit .periodization-microcycle-load-rail {
-  flex: 1 0 10rem;
-  max-width: 13rem;
-  height: 2.35rem;
-  margin-inline-start: auto;
-  padding: 0;
-  background: transparent !important;
-}
-
-#periodizationBoard .periodization-coach-edit .periodization-microcycle-load-day small {
-  font-size: .68rem;
-  font-weight: 600;
-  color: var(--fs-text-muted) !important;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-#periodizationBoard .periodization-coach-edit .periodization-microcycle-load-day i {
-  width: min(100%, 1.05rem);
-  min-height: 3px;
-  justify-self: center;
-  border-radius: 3px;
-  box-shadow: none;
-}
-
-#periodizationBoard .periodization-coach-edit .periodization-microcycle-load-day:is(.is-score-0, .is-off) i {
-  background: var(--fs-text-muted);
-  opacity: .55;
 }
 
 #periodizationBoard .periodization-coach-edit .periodization-form-grid {
@@ -304,14 +270,11 @@
 @container (max-width: 42rem) {
   #periodizationBoard [data-edit-section] .periodization-field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #periodizationBoard [data-edit-section="tactical"] > div > label { grid-column: 1 / -1; }
-  #periodizationBoard .periodization-coach-edit .periodization-microcycle-load-rail { max-width: none; }
-  #periodizationBoard .periodization-coach-edit .periodization-edit-context { gap: .5rem 1rem; }
 }
 
 @media (max-width: 700px) {
   #periodizationBoard .periodization-coach-edit { padding-inline: 1rem; scroll-padding-top: 9rem; }
-  #periodizationBoard .periodization-coach-edit .periodization-day-panel-head { padding-block: .7rem; }
-  #periodizationBoard .periodization-coach-edit h2 { font-size: 1.22rem; }
+  #periodizationBoard .periodization-coach-edit .periodization-day-panel-head { padding-block: .75rem .65rem; }
   #periodizationBoard [data-edit-section] :is(input:not([type=checkbox]), textarea, .periodization-multi-trigger) {
     min-height: 44px;
     font-size: 16px !important;
@@ -321,23 +284,8 @@
 }
 
 @container (max-width: 33rem) {
-  #periodizationBoard .periodization-coach-edit .periodization-day-panel-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
   #periodizationBoard .periodization-coach-edit .periodization-overlay-action { padding-inline: .5rem; }
-  #periodizationBoard .periodization-coach-edit .periodization-overlay-action svg { display: none; }
-  #periodizationBoard .periodization-coach-edit .periodization-edit-context {
-    display: grid;
-    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, .8fr);
-    gap: .55rem .35rem;
-    padding-inline: .65rem;
-  }
-  #periodizationBoard .periodization-coach-edit .periodization-microcycle-metric:nth-last-child(2):nth-child(4),
-  #periodizationBoard .periodization-coach-edit .periodization-microcycle-load-rail {
-    grid-column: 1 / -1;
-    margin: 0;
-  }
+  #periodizationBoard .pe-week { gap: .35rem .75rem; }
   #periodizationBoard [data-edit-section] .periodization-field-grid { gap: .75rem .6rem; }
   #periodizationBoard [data-edit-section="setup"] label:has([data-periodization-field="matchDay"], [data-periodization-field="seasonPhase"]),
   #periodizationBoard [data-edit-section="tactical"] .periodization-field,
@@ -356,13 +304,6 @@
 
 @container (max-width: 19.5rem) {
   #periodizationBoard [data-edit-section="setup"] .periodization-field { grid-column: 1 / -1; }
-  #periodizationBoard .periodization-coach-edit .periodization-day-panel-head {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .2rem;
-    padding-block: .5rem;
-  }
-  #periodizationBoard .periodization-coach-edit h2 { font-size: 1.1rem; }
 }
 
 @media (max-height: 480px) {

@@ -64,9 +64,11 @@ export function sessionPlannerImport(state, context) {
 }
 
 export function plannerPreview(state, context) {
+  const date = trainingDate(state);
+  if (!date || !state.canEdit || !isTraining(state)) return null;
   try {
-    const plan = sessionPlannerImport(state, context);
-    return plan && { videoId: state.video.id, date: plan.date, count: plan.exercises.length };
+    const preview = context?.getTrainingPlan?.(date, true);
+    return preview?.count ? { videoId: state.video.id, date, count: preview.count } : null;
   } catch {
     // A missing planner must not prevent the coaching staff from opening a video.
     return null;

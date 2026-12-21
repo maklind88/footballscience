@@ -156,7 +156,7 @@ function editPlan(doc, run, groups, ms, addSub = false) {
       const current = run.store.getState();
       if (!current.canEdit || current.video?.id !== state.video.id || current.match?.id !== state.match.id ||
         (loaded && trainingDate(current) !== plan.date)) throw new Error("Session changed.");
-      if (loaded && !run.context.getTrainingPlan(plan.date)) throw new Error("Plan unavailable. Reopen the video.");
+      if (loaded && !run.context.getTrainingPlan(plan.date, true)) throw new Error("Plan unavailable. Reopen the video.");
       if (!match && setup.exercises.some(ex => !ex.name || ex.name.length > 60 || ex.endMs <= ex.startMs || ex.endMs > clipEnd)) {
         throw new Error("Check exercise names and times against the recording.");
       }

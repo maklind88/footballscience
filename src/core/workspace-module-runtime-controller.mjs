@@ -242,11 +242,11 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
       teamLogoUrl: getPlatformTeamLogoUrl(team),
       getAuthToken,
       getScheduleState: getScheduleStateForVideoAnalysis,
-      getTrainingPlan: date => {
+      getTrainingPlan: (date, previewOnly = false) => {
         const user = getCurrentUser();
         if (!user?.id || currentUser?.id !== user.id || currentUser.teamId !== user.teamId ||
           !canEditVideoAnalysis() || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
-        return getTrainingPlanForVideo(date);
+        return getTrainingPlanForVideo(date, previewOnly);
       },
       getPlayerProfilesState: getPlayerProfilesStateForVideoAnalysis,
       canEdit: canEditVideoAnalysis,

@@ -112,6 +112,7 @@ export const {
   getSessionPlannerPlayerBoardBridgeSummary,
   getSessionPlannerPlayerBoardCustomPerson,
   getSessionPlannerPlayerBoardPlayers,
+  getSessionPlannerVideoBlocks,
   getSessionPlannerPlayerBoardSummary,
   getSessionPlannerPlayerBoardWarnings,
   syncSessionPlannerPlayerBoardSelection,

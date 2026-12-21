@@ -157,6 +157,7 @@ export function createSessionPlannerWorkspaceController(deps = {}) {
     return sessionPlannerMedicalAvailabilitySelectors.getMedicalAvailability(dateValue);
   }
   const {
+    getSessionPlannerVideoBlocks,
     compareSessionPlannerPlayerBoardItems, createSessionPlannerPlayerBoardCustomItem,
     getSessionPlannerBlockNumber, getSessionPlannerPlayerBoardBridgeBestMatches,
     getSessionPlannerPlayerBoardBridgeContract, getSessionPlannerPlayerBoardBridgeRoleLabel,
@@ -414,6 +415,7 @@ export function createSessionPlannerWorkspaceController(deps = {}) {
     getSessionPlannerPlayerBoardCustomPeople,
     getSessionPlannerPlayerBoardCustomPerson,
     createSessionPlannerPlayerBoardCustomItem,
+    getSessionPlannerVideoBlocks,
     getSessionPlannerPlayerBoardPlayers,
     getSessionPlannerPlayerBoardSummary,
     getSessionPlannerPlayerBoardWarnings,

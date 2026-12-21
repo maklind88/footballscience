@@ -25,6 +25,7 @@ export const sessionPlannerRuntimeDelegateMethodNames = Object.freeze([
   "getSessionPlannerPlayerBoardBridgeSummary",
   "getSessionPlannerPlayerBoardCustomPerson",
   "getSessionPlannerPlayerBoardPlayers",
+  "getSessionPlannerVideoBlocks",
   "getSessionPlannerPlayerBoardSummary",
   "getSessionPlannerPlayerBoardWarnings",
   "syncSessionPlannerPlayerBoardSelection",

@@ -663,7 +663,10 @@
         formatUserName: (user) => user?.name || "Smoke Analyst",
         canEdit: () => true,
         videoAnalysisInitialState: initialStateFromQuery,
-        getTrainingPlan: date => window.__videoAnalysisTrainingPlans?.[date],
+        getTrainingPlan: (date, previewOnly) => {
+          const plan = window.__videoAnalysisTrainingPlans?.[date];
+          return previewOnly && plan ? { count: plan.blocks.length } : plan;
+        },
         getScheduleState: () => ({
           events: [
             { id: "schedule-match-1", date: "2026-05-31", type: "match", title: "Angel City away" },

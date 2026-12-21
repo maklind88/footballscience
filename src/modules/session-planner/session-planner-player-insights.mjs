@@ -18,8 +18,7 @@ export function createSessionPlannerPlayerInsights({
     playerProfileRoleOptions,
   } = deps;
 
-  function getSessionPlannerBlockNumber(block = getSessionPlannerSelectedBlock()) {
-    const session = getSessionPlannerSelectedSession();
+  function getSessionPlannerBlockNumber(block = getSessionPlannerSelectedBlock(), session = getSessionPlannerSelectedSession()) {
     const index = session?.blocks?.findIndex((candidate) => candidate.id === block?.id) ?? -1;
     if (index < 0 || isSessionPlannerWarmUpBlock(block)) {
       return 1;
@@ -29,8 +28,8 @@ export function createSessionPlannerPlayerInsights({
       session.blocks.slice(0, index + 1).filter((candidate) => !isSessionPlannerWarmUpBlock(candidate)).length
     );
   }
-  function getSessionPlannerPlayerBoardRule(block = getSessionPlannerSelectedBlock()) {
-    const blockNumber = getSessionPlannerBlockNumber(block);
+  function getSessionPlannerPlayerBoardRule(block = getSessionPlannerSelectedBlock(), session) {
+    const blockNumber = getSessionPlannerBlockNumber(block, session);
     return getSessionPlannerMedicalBlockRule(block, blockNumber);
   }
   function getSessionPlannerPlayerBoardProfileState() {
@@ -268,11 +267,29 @@ export function createSessionPlannerPlayerInsights({
       status: { label: kind === "staff" ? "Staff added" : "Added manually" },
     };
   }
+  function visibleBoardItems(items, date, rule) {
+    return items
+      .filter((item) => !isMedicalPlayerBlockedBySquadAvailability(item.player, date))
+      .filter((item) => (item.record || item.planningOnly) && isSessionPlannerPlayerVisibleForBoard(item.participation, rule));
+  }
+
+  // Stored colours outlive roster changes. Export only this day's visible squad,
+  // without navigating the planner or exposing the records behind the board.
+  function getSessionPlannerVideoBlocks(date) {
+    const session = local.sessionPlannerState?.sessions?.[date];
+    if (!session?.blocks?.length) return [];
+    const items = getSessionPlannerAvailabilityItems(date).filter(({player}) => !isTemporaryPlayerProfile(player));
+    return session.blocks.map(block => {
+      const rule = getSessionPlannerPlayerBoardRule(block, session);
+      const ids = new Set(visibleBoardItems(items, date, rule).map(({player}) => String(player.id)));
+      const colors = Object.entries(block.playerBoardColors || {}).filter(([id]) => ids.has(id));
+      return { title: block.title, label: block.label, minutes: block.minutes, playerBoardColors: Object.fromEntries(colors) };
+    });
+  }
+
   function getSessionPlannerPlayerBoardPlayers(block = getSessionPlannerSelectedBlock()) {
-    const rule = getSessionPlannerPlayerBoardRule(block);
-    const availabilityItems = getSessionPlannerAvailabilityItems(local.sessionPlannerState?.selectedDate)
-      .filter((item) => !isMedicalPlayerBlockedBySquadAvailability(item.player, local.sessionPlannerState?.selectedDate))
-      .filter((item) => (item.record || item.planningOnly) && isSessionPlannerPlayerVisibleForBoard(item.participation, rule))
+    const date = local.sessionPlannerState?.selectedDate;
+    const availabilityItems = visibleBoardItems(getSessionPlannerAvailabilityItems(date), date, getSessionPlannerPlayerBoardRule(block))
       .map((item) => ({
         ...item,
         player: getSessionPlannerPlayerBoardSyncedPlayer(item.player),
@@ -408,6 +425,7 @@ export function createSessionPlannerPlayerInsights({
   }
 
   return {
+    getSessionPlannerVideoBlocks,
     compareSessionPlannerPlayerBoardItems, createSessionPlannerPlayerBoardCustomItem,
     getSessionPlannerBlockNumber, getSessionPlannerPlayerBoardBridgeBestMatches,
     getSessionPlannerPlayerBoardBridgeContract, getSessionPlannerPlayerBoardBridgeRoleLabel,

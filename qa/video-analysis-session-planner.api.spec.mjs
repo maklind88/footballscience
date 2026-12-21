@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { sessionPlannerPlayerBoardColorOptions as palette } from "../src/modules/session-planner/session-planner-options.mjs";
+import { createSessionPlannerPlayerInsights } from "../src/modules/session-planner/session-planner-player-insights.mjs";
 import { sessionPlannerImport } from "../src/modules/video-analysis/services/sessionPlannerImport.js";
 import { sessionGroups, sessionBoundary, moveSessionClock, withSessionContext } from "../src/modules/video-analysis/services/trainingSession.js";
 import { createWorkspaceModuleRuntimeController } from "../src/core/workspace-module-runtime-controller.mjs";
@@ -13,6 +14,35 @@ const plan = { palette, trainingCount:1, blocks:[
   {title:"Press", minutes:1, playerBoardColors:{source1:"#1D8BFF", guest:"#ff4f4f", duplicate:"#ffffff",p2:"#22c55e"}},
   {title:"Game", minutes:2, playerBoardColors:{p1:"#ffffff"}},
 ] };
+
+test("only visible squad colours follow the training date and block, not the open Planner date or stale saved bibs", () => {
+  const blocks = Array.from({length:4}, (_,i)=>({
+    id:"b"+i, title:"Exercise "+i, label:"Block "+(i+1), minutes:5,
+    playerBoardColors:{a:"#fbbf24",b:"#fbbf24",c:"#fbbf24",guest:"#ffffff",former:"#22c55e",blocked:"#ff4f4f"},
+  }));
+  const local = {sessionPlannerState:{selectedDate:"2026-01-01", sessions:{[date]:{blocks}}}};
+  const original = JSON.stringify(local);
+  const reads = [];
+  const planner = createSessionPlannerPlayerInsights({
+    local,
+    deps:{
+      isTemporaryPlayerProfile:player=>player.id === "guest",
+      isMedicalPlayerBlockedBySquadAvailability:player=>player.id === "blocked",
+    },
+    getSessionPlannerAvailabilityItems:key=>{
+      reads.push(key);
+      return ["a","b","c","guest","blocked"].map(id=>({
+        player:{id}, participation:id==="c"?75:100, record:{private:true},
+      }));
+    },
+  });
+  const result = planner.getSessionPlannerVideoBlocks(date);
+  expect(reads).toEqual([date]);
+  expect(result[2].playerBoardColors).toEqual({a:"#fbbf24",b:"#fbbf24",c:"#fbbf24"});
+  expect(result[3]).toEqual({title:"Exercise 3",label:"Block 4",minutes:5,playerBoardColors:{a:"#fbbf24",b:"#fbbf24"}});
+  expect(planner.getSessionPlannerVideoBlocks("2026-01-01")).toEqual([]);
+  expect(JSON.stringify(local)).toEqual(original);
+});
 
 test("the bridge scopes each read to the current staff user and refuses ambiguous or missing player identities", () => {
   let user = {id:"coach", teamId:"team"};

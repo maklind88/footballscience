@@ -1,0 +1,378 @@
+.idp-stage-identity {
+  align-self: center;
+  display: grid;
+  gap: 3px;
+  padding-top: 0;
+}
+
+.idp-stage-watermark {
+  display: none;
+}
+
+.idp-profile-experience .idp-section-kicker,
+.idp-profile-experience .idp-snapshot-label {
+  color: var(--idp-profile-muted);
+}
+
+.idp-stage-identity h2 {
+  color: #101828;
+  font-size: clamp(1.25rem, 2vw, 1.72rem);
+  letter-spacing: 0;
+  line-height: 1;
+  margin: 0;
+}
+
+.idp-stage-identity p {
+  color: #475467;
+  font-size: .78rem;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.idp-stage-tags {
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.idp-stage-tags > span:not(.idp-status-pill) {
+  background: rgba(255, 255, 255, .76);
+  border-color: rgba(17, 24, 39, .08);
+  color: #475467;
+  font-size: .63rem;
+  min-height: 20px;
+  padding: 0 7px;
+}
+
+.idp-stage-tags .idp-status-pill {
+  font-size: .63rem;
+  min-height: 20px;
+  padding: 0 7px;
+}
+
+.idp-stage-actions {
+  align-self: center;
+  justify-self: end;
+  position: relative;
+  z-index: 5;
+}
+
+.idp-stage-actions summary {
+  align-items: center;
+  background: #101828;
+  border: 1px solid rgba(17, 24, 39, .14);
+  border-radius: 8px;
+  color: #fff;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: .8125rem;
+  font-weight: 720;
+  gap: 6px;
+  justify-content: center;
+  line-height: 1;
+  list-style: none;
+  min-height: 40px;
+  padding: 0 12px;
+  transition: background .16s ease;
+}
+
+.idp-stage-actions-icon {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.idp-stage-actions summary::-webkit-details-marker {
+  display: none;
+}
+
+.idp-stage-actions summary::marker {
+  content: "";
+}
+
+.idp-stage-actions summary:hover,
+.idp-stage-actions[open] summary {
+  background: #0f766e;
+}
+
+.idp-stage-actions summary:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+.idp-stage-actions-menu {
+  background: rgba(255, 255, 255, .96);
+  border: 1px solid rgba(17, 24, 39, .09);
+  border-radius: 8px;
+  box-shadow: 0 24px 60px rgba(16, 24, 40, .18);
+  display: grid;
+  gap: 4px;
+  min-width: 196px;
+  padding: 6px;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+}
+
+.idp-stage-actions-menu button {
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  color: #101828;
+  cursor: pointer;
+  font: inherit;
+  font-size: .84rem;
+  font-weight: 780;
+  min-height: 34px;
+  padding: 0 10px;
+  text-align: left;
+  transition: background .14s ease, color .14s ease;
+}
+
+.idp-stage-actions-menu button:hover,
+.idp-stage-actions-menu button:focus-visible {
+  background: rgba(15, 118, 110, .1);
+  color: #0f766e;
+  outline: none;
+}
+
+.idp-stage-actions-menu button:disabled {
+  color: #98a2b3;
+  cursor: not-allowed;
+}
+
+.idp-development-board {
+  align-items: start;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1.16fr) minmax(360px, .84fr);
+}
+
+.idp-development-board.is-focus-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.idp-focus-story,
+.idp-coach-board,
+.idp-signal-radar,
+.idp-filmstrip-panel,
+.idp-signal-stream-panel,
+.idp-river-panel {
+  background: var(--idp-profile-card);
+  border: 1px solid var(--idp-profile-line);
+  box-shadow: 0 16px 42px rgba(16, 24, 40, .06);
+}
+
+.idp-focus-story {
+  padding: 20px;
+}
+
+.idp-focus-story::before {
+  background: #0f766e;
+  opacity: .72;
+  width: 4px;
+}
+
+.idp-focus-story h3 {
+  color: #101828;
+  font-size: clamp(1.7rem, 2.7vw, 2.4rem);
+  letter-spacing: 0;
+}
+
+.idp-focus-story > p,
+.idp-profile-experience .idp-development-objective {
+  color: #23324a;
+}
+
+.idp-profile-experience .idp-development-objective {
+  background: rgba(248, 250, 252, .76);
+  border: 1px solid var(--idp-profile-soft-line);
+  border-radius: 8px;
+  font-size: 1.04rem;
+  line-height: 1.44;
+  max-width: 900px;
+  padding: 12px 14px;
+}
+
+.idp-profile-experience .idp-strength-row span {
+  background: rgba(15, 118, 110, .08);
+  border-color: rgba(15, 118, 110, .14);
+  color: #0f766e;
+}
+
+.idp-criteria-node {
+  background: rgba(248, 250, 252, .74);
+  border-color: var(--idp-profile-soft-line);
+  min-height: 104px;
+  padding: 11px;
+}
+
+.idp-criteria-node::after {
+  background: rgba(17, 24, 39, .09);
+}
+
+.idp-criteria-node span {
+  background: #1d2939;
+  height: 24px;
+}
+
+.idp-criteria-node strong {
+  color: #1d2939;
+}
+
+.idp-coach-board {
+  background: rgba(255, 255, 255, .72);
+  color: var(--idp-profile-ink);
+  gap: 8px;
+  padding: 10px;
+}
+
+.idp-pulse-orb,
+.idp-next-decision,
+.idp-latest-signal {
+  background: rgba(248, 250, 252, .82);
+  border: 1px solid var(--idp-profile-soft-line);
+  color: #101828;
+  min-height: 0;
+  padding: 13px;
+}
+
+.idp-pulse-orb {
+  min-height: 132px;
+}
+
+.idp-pulse-orb span,
+.idp-next-decision span,
+.idp-latest-signal span,
+.idp-pulse-orb small,
+.idp-next-decision small,
+.idp-latest-signal small {
+  color: var(--idp-profile-muted);
+}
+
+.idp-pulse-orb strong,
+.idp-next-decision strong,
+.idp-latest-signal strong {
+  color: #101828;
+}
+
+.idp-pulse-orb .idp-pulse-meter {
+  background: rgba(17, 24, 39, .08);
+}
+
+.idp-workflow-board {
+  gap: 12px;
+}
+
+.idp-signal-radar,
+.idp-filmstrip-panel,
+.idp-signal-stream-panel,
+.idp-river-panel {
+  padding: 15px;
+}
+
+.idp-compass-cell,
+.idp-empty-signal,
+.idp-owner-mini-grid div,
+.idp-action-context span {
+  background: rgba(248, 250, 252, .74);
+  border-color: var(--idp-profile-soft-line);
+}
+
+.idp-compass-cell.is-primary {
+  background: #eef8f6;
+  border-color: rgba(15, 118, 110, .16);
+  color: #0f766e;
+}
+
+.idp-compass-cell.is-primary span,
+.idp-compass-cell.is-primary small {
+  color: #667085;
+}
+
+.idp-signal-bar i {
+  background: rgba(17, 24, 39, .08);
+}
+
+.idp-signal-bar b {
+  background: #0f766e;
+}
+
+.idp-film-frame {
+  background: #f8fafc;
+  border: 1px solid var(--idp-profile-soft-line);
+  color: #101828;
+}
+
+.idp-film-frame::after {
+  border-color: rgba(17, 24, 39, .07);
+}
+
+.idp-film-frame span,
+.idp-film-frame small {
+  color: #667085;
+}
+
+.idp-section-head button:not(:where(.idp-feedback-icon-button)) {
+  background: #101828;
+  color: #fff;
+}
+
+.idp-action-layer {
+  background: rgba(15, 23, 42, .18);
+  backdrop-filter: blur(16px);
+}
+
+.idp-action-dialog {
+  background: #f5f7fb;
+  border-left: 1px solid rgba(17, 24, 39, .08);
+  box-shadow: -24px 0 70px rgba(16, 24, 40, .16);
+}
+
+.idp-action-dialog header {
+  background: rgba(255, 255, 255, .86);
+  border: 1px solid var(--idp-profile-line);
+  color: #101828;
+}
+
+.idp-action-dialog header span,
+.idp-action-dialog p {
+  color: #667085;
+}
+
+.idp-dialog-close {
+  background: #f2f4f7;
+  color: #344054;
+}
+
+body.is-dark-mode .idp-profile-experience,
+body.is-dark-mode .idp-shell.is-profile-mode,
+body.is-dark-mode .idp-shell.is-profile-mode .idp-header,
+body.is-dark-mode .idp-stage-actions-menu,
+body.is-dark-mode .idp-coach-board,
+body.is-dark-mode .idp-action-dialog {
+  background: #f5f7fb;
+  color: #111827;
+}
+
+body.is-dark-mode .idp-shell.is-profile-mode {
+  --idp-ink: #111827;
+  --idp-muted: #667085;
+  --idp-line: rgba(17, 24, 39, .08);
+  --idp-panel: rgba(255, 255, 255, .86);
+  --idp-subtle: rgba(245, 247, 250, .82);
+}
+
+body.is-dark-mode .idp-focus-story,
+body.is-dark-mode .idp-signal-radar,
+body.is-dark-mode .idp-filmstrip-panel,
+body.is-dark-mode .idp-signal-stream-panel,
+body.is-dark-mode .idp-river-panel,
+body.is-dark-mode .idp-pulse-orb,
+body.is-dark-mode .idp-next-decision,
+body.is-dark-mode .idp-latest-signal,
+body.is-dark-mode .idp-profile-experience .idp-development-objective,
+body.is-dark-mode .idp-criteria-node,
+body.is-dark-mode .idp-stage-tags > span:not(.idp-status-pill),
+body.is-dark-mode .idp-stage-actions-menu button,
+body.is-dark-mode .idp-goal-card {
+  background: rgba(255, 255, 255, .84);
+  color: #111827;
+}

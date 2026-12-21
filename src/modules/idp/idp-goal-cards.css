@@ -1,0 +1,217 @@
+.idp-goals-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.idp-goal-card {
+  background: rgba(255, 255, 255, .88);
+  border: 1px solid rgba(17, 24, 39, .08);
+  border-radius: 8px;
+  box-shadow: 0 10px 26px rgba(16, 24, 40, .055);
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+
+.idp-goal-card.is-leadership {
+  border-color: rgba(15, 118, 110, .24);
+  box-shadow: 0 12px 30px rgba(15, 118, 110, .08);
+}
+
+.idp-goal-card header {
+  align-items: center;
+  display: grid;
+  gap: 6px 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.idp-goal-card header > strong {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.idp-goal-footer {
+  border-top: 1px solid rgba(17, 24, 39, .09);
+  padding-top: 14px;
+}
+
+.idp-goal-card .idp-goal-footer > small {
+  font-size: .82rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.idp-goal-meta {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.idp-goal-meta > span,
+.idp-goal-card small {
+  color: #667085;
+  font-size: .7rem;
+  font-weight: 850;
+}
+
+.idp-goal-meta > span {
+  text-transform: uppercase;
+}
+
+.idp-goal-card strong {
+  color: #101828;
+  font-size: 1.08rem;
+  line-height: 1.4;
+}
+
+.idp-goal-card p {
+  color: #475467;
+  font-size: .9rem;
+  font-weight: 500;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.idp-goal-details { display: grid; gap: 12px; }
+
+.idp-goal-status {
+  background: #eef2f6;
+  border-radius: 999px;
+  color: #344054;
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  text-transform: uppercase;
+}
+
+.idp-goal-status.is-good {
+  background: rgba(15, 118, 110, .12);
+  color: #0f766e;
+}
+
+.idp-goal-status.is-warning {
+  background: rgba(180, 83, 9, .12);
+  color: #92400e;
+}
+
+.idp-goal-meter {
+  background: rgba(16, 24, 40, .08);
+  border-radius: 999px;
+  height: 7px;
+  overflow: hidden;
+}
+
+.idp-goal-meter span {
+  background: linear-gradient(90deg, #0f766e, #2563eb);
+  border-radius: inherit;
+  display: block;
+  height: 100%;
+}
+
+.idp-goal-metrics {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  padding: 14px 0;
+  border-top: 1px solid rgba(17, 24, 39, .09);
+}
+
+.idp-goal-metrics span {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+}
+
+.idp-goal-metrics small {
+  color: #667085;
+  font-size: .64rem;
+  font-weight: 880;
+  text-transform: uppercase;
+}
+
+.idp-goal-metrics strong {
+  color: #101828;
+  font-size: .9rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.idp-goal-actions {
+  display: flex;
+  gap: 2px;
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.idp-goal-actions button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--idp-muted);
+  cursor: pointer;
+  display: grid;
+  height: 34px;
+  padding: 0;
+  place-items: center;
+  width: 34px;
+}
+
+.idp-goal-actions button > svg {
+  fill: none;
+  height: 17px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+  width: 17px;
+}
+
+.idp-goal-actions button:is(:hover, :focus-visible) {
+  background: rgb(15 118 110 / 10%);
+  color: var(--idp-teal);
+}
+
+.idp-goal-actions button:focus-visible {
+  outline: 2px solid var(--idp-teal);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .idp-goal-actions button {
+    height: 44px;
+    width: 44px;
+  }
+}
+
+.idp-profile-subsection-head button:hover,
+.idp-profile-subsection-head button:focus-visible {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: #fff;
+  outline: none;
+}
+
+.idp-goals-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.idp-goals-board > section {
+  container: idp-goal-slot / inline-size;
+  min-width: 0;
+}
+
+@container idp-goal-slot (max-width: 410px) {
+  .idp-goal-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .idp-goal-metrics > span:first-child { grid-column: 1 / -1; }
+}
+
+.idp-profile-clip-bank-page .idp-clip-bank-organizer {
+  min-height: 0;
+}

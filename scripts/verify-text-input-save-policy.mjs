@@ -43,7 +43,7 @@ const playerProfileInput = functionSource(read("src/modules/squad/player-profile
 requireText(playerProfileInput, "recordTextDraft(event.target)", "Player Profiles text input must record a local draft.");
 forbidText(playerProfileInput, "queuePlayerProfileAutosave", "Player Profiles text input must not centrally save per keystroke.");
 
-const presentationInput = functionSource(read("src/modules/presentation-mode/presentation-mode-controller.mjs"), "handleInput");
+const presentationInput = functionSource(read("src/modules/presentation-mode/presentation-text-input.mjs"), "handleInput");
 requireText(presentationInput, "recordPresentationTextDraft", "Presentation text input must record a local draft.");
 forbidText(presentationInput, "updateInfoSlideField", "Presentation text input must not centrally save per keystroke.");
 forbidText(presentationInput, "updateTextOverride", "Presentation text input must not centrally save per keystroke.");

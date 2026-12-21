@@ -1,0 +1,413 @@
+/* Player Development Overview: Apple-inspired refinement */
+.idp-overview-board {
+  --idp-ink: #172033;
+  --idp-muted: #667085;
+  --idp-line: rgba(23, 32, 51, .1);
+  --idp-soft-card: rgba(255, 255, 255, .78);
+  --idp-soft-fill: rgba(245, 247, 250, .82);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .96), rgba(247, 248, 251, .94));
+  border-color: rgba(23, 32, 51, .08);
+  box-shadow: 0 18px 50px rgba(16, 24, 40, .07);
+  color: var(--idp-ink);
+  gap: 12px;
+  padding: 14px;
+}
+
+.idp-overview-head {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(248, 250, 252, .8));
+  border: 1px solid rgba(23, 32, 51, .08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8);
+  color: var(--idp-ink);
+  min-height: 92px;
+  padding: 18px;
+}
+
+.idp-overview-head::after {
+  display: none;
+}
+
+.idp-overview-head p {
+  color: #667085;
+  font-size: .7rem;
+  margin-bottom: 4px;
+}
+
+.idp-overview-head h2 {
+  font-size: clamp(1.9rem, 3vw, 2.7rem);
+  font-weight: 860;
+  line-height: 1;
+}
+
+.idp-overview-head span:not(.idp-sidebar-count) {
+  color: #667085;
+  font-size: .86rem;
+  font-weight: 650;
+  margin-top: 7px;
+}
+
+.idp-overview-head .idp-sidebar-count {
+  background: rgba(255, 255, 255, .72);
+  border: 1px solid rgba(23, 32, 51, .1);
+  color: #344054;
+  min-height: 32px;
+}
+
+.idp-overview-insights {
+  gap: 8px;
+}
+
+.idp-overview-insight {
+  background: var(--idp-soft-card);
+  border-color: rgba(23, 32, 51, .08);
+  box-shadow: 0 8px 24px rgba(16, 24, 40, .045);
+  gap: 2px;
+  min-height: 68px;
+  padding: 10px 12px;
+}
+
+.idp-overview-insight::before {
+  height: 6px;
+  right: 12px;
+  top: 12px;
+  width: 24px;
+}
+
+.idp-overview-insight span {
+  color: #667085;
+  font-size: .66rem;
+}
+
+.idp-overview-insight strong {
+  font-size: 1.42rem;
+  font-weight: 820;
+}
+
+.idp-overview-insight small {
+  color: #667085;
+  font-size: .72rem;
+}
+
+.idp-overview-command {
+  background: linear-gradient(135deg, rgba(255, 255, 255, .84), rgba(248, 250, 252, .68));
+  border: 1px solid rgba(23, 32, 51, .07);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .88), 0 8px 20px rgba(16, 24, 40, .035);
+  gap: 8px;
+  grid-template-columns: 1fr;
+  padding: 5px;
+}
+
+.idp-status-segments {
+  background: rgba(242, 244, 247, .76);
+  border-color: rgba(23, 32, 51, .08);
+  gap: 4px;
+  min-height: 44px;
+  padding: 4px;
+}
+
+.idp-status-segments button {
+  border-radius: 7px;
+  color: #667085;
+  font-size: .74rem;
+  min-height: 34px;
+  padding: 0 10px;
+}
+
+.idp-status-segments button:hover,
+.idp-status-segments button.is-active {
+  background: #fff;
+  border-color: rgba(23, 32, 51, .1);
+  box-shadow: 0 6px 16px rgba(16, 24, 40, .08);
+  color: #172033;
+}
+
+.idp-toolbar {
+  gap: 8px;
+}
+
+.idp-control-select,
+.idp-search-box {
+  background: rgba(255, 255, 255, .82);
+  border-color: rgba(23, 32, 51, .08);
+  padding: 4px 8px;
+}
+
+.idp-overview-rows {
+  gap: 6px;
+}
+
+.idp-overview-row {
+  background: rgba(255, 255, 255, .84);
+  border-color: rgba(23, 32, 51, .08);
+  box-shadow: 0 5px 18px rgba(16, 24, 40, .045);
+  gap: var(--idp-overview-column-gap);
+  min-height: 66px;
+  padding: 8px var(--idp-overview-inline-padding);
+}
+
+.idp-overview-row::before {
+  opacity: .68;
+  width: 3px;
+}
+
+.idp-overview-row[data-idp-player]:is(:hover, :has(.idp-overview-player-button:focus-visible)) {
+  background-color: #eff5fc;
+  border-color: rgba(36, 87, 166, .24);
+  box-shadow: 0 10px 28px rgba(16, 24, 40, .075);
+}
+
+@supports selector(:has(*)) {
+  .idp-overview-player-button:focus-visible { outline: none; }
+
+  .idp-overview-row:has(.idp-overview-player-button:focus-visible) {
+    outline: 2px solid var(--idp-cobalt);
+    outline-offset: -1px;
+  }
+}
+
+.idp-overview-row.is-active {
+  border-color: rgba(15, 118, 110, .3);
+  box-shadow: 0 10px 28px rgba(15, 118, 110, .1);
+}
+
+.idp-overview-row.is-header {
+  min-height: 24px;
+  padding: 0 var(--idp-overview-inline-padding);
+}
+
+.idp-overview-row .idp-player-avatar {
+  background: rgba(235, 240, 255, .72);
+  border-color: rgba(36, 87, 166, .12);
+  border-radius: 7px;
+  flex: 0 0 34px;
+  height: 34px;
+  width: 34px;
+}
+
+.idp-overview-player strong,
+.idp-overview-focus strong {
+  font-size: .9rem;
+  font-weight: 820;
+}
+
+.idp-overview-focus {
+  gap: 2px;
+}
+
+.idp-overview-focus em {
+  color: #667085;
+  font-size: .72rem;
+}
+
+.idp-status-pill {
+  font-size: .62rem;
+  min-height: 22px;
+}
+
+body.is-dark-mode .idp-overview-board {
+  --idp-ink: #172033;
+  --idp-muted: #667085;
+  --idp-line: rgba(23, 32, 51, .1);
+  --idp-soft-card: rgba(255, 255, 255, .78);
+  --idp-soft-fill: rgba(245, 247, 250, .82);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .96), rgba(247, 248, 251, .94));
+  border-color: rgba(255, 255, 255, .28);
+  color: #172033;
+}
+
+body.is-dark-mode .idp-overview-head,
+body.is-dark-mode .idp-overview-insight,
+body.is-dark-mode .idp-overview-command,
+body.is-dark-mode .idp-status-segments,
+body.is-dark-mode .idp-control-select,
+body.is-dark-mode .idp-search-box,
+body.is-dark-mode .idp-overview-row {
+  background-color: rgba(255, 255, 255, .78);
+  color: #172033;
+}
+
+body.is-dark-mode .idp-overview-head {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(248, 250, 252, .8));
+}
+
+body.is-dark-mode .idp-status-segments button.is-active,
+body.is-dark-mode .idp-status-segments button:hover {
+  background: #fff;
+  color: #172033;
+}
+
+body.is-dark-mode .idp-filter-menu {
+  background: rgba(255, 255, 255, .92);
+  color: #172033;
+}
+
+body.is-dark-mode .idp-filter-option,
+body.is-dark-mode .idp-filter-button {
+  color: #172033;
+}
+
+body.is-dark-mode .idp-filter-option small {
+  color: #667085;
+}
+
+body.is-dark-mode .idp-overview-focus em,
+body.is-dark-mode .idp-overview-insight small,
+body.is-dark-mode .idp-overview-insight span,
+body.is-dark-mode .idp-overview-head p,
+body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
+  color: #667085;
+}
+
+@media (width > 980px) {
+  .idp-overview-command {
+    padding-inline: var(--idp-overview-inline-padding);
+  }
+
+  .idp-toolbar {
+    column-gap: var(--idp-overview-column-gap);
+    grid-template-columns: var(--idp-overview-columns);
+  }
+
+  .idp-toolbar > .idp-search-box {
+    grid-column: 1 / 4;
+  }
+
+  .idp-toolbar > [data-idp-filter-shell="owner"] {
+    grid-column: 4;
+  }
+}
+
+@media (max-width: 980px) {
+  .idp-overview-row {
+    grid-template-columns: minmax(0, 1fr) min(150px, 38%);
+    min-height: 0;
+    padding: 9px;
+  }
+
+  .idp-overview-player {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .idp-overview-status {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .idp-overview-focus {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .idp-overview-coach {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .idp-overview-coach small {
+    display: block;
+  }
+}
+
+@media (max-width: 760px) {
+  .idp-header {
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .idp-team-mark {
+    height: 48px;
+    width: 48px;
+  }
+
+  .idp-title-lockup {
+    gap: 10px;
+  }
+
+  .idp-title-lockup h1 {
+    font-size: 1.34rem;
+  }
+
+  .idp-summary-chip {
+    min-height: 42px;
+    padding: 6px;
+  }
+
+  .idp-summary-chip strong {
+    font-size: 1rem;
+  }
+
+  .idp-summary-chip span {
+    font-size: .58rem;
+  }
+
+  .idp-overview-board {
+    padding: 10px;
+  }
+
+  .idp-overview-head {
+    padding: 14px;
+  }
+
+  .idp-overview-head h2 {
+    font-size: 1.72rem;
+  }
+
+  .idp-overview-head span:not(.idp-sidebar-count) {
+    display: none;
+  }
+
+  .idp-overview-head .idp-sidebar-count {
+    justify-self: start;
+    margin-top: 4px;
+    min-height: 28px;
+  }
+
+  .idp-overview-insights {
+    display: none;
+  }
+
+  .idp-overview-command {
+    padding: 6px;
+  }
+
+  .idp-status-segments {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    overflow-x: auto;
+  }
+
+  .idp-status-segments button {
+    min-width: 74px;
+  }
+
+  .idp-toolbar {
+    gap: 6px;
+  }
+
+  .idp-control-select,
+  .idp-search-box {
+    padding: 6px 8px;
+  }
+
+  .idp-filter-menu {
+    max-height: 240px;
+  }
+
+  .idp-overview-row {
+    gap: 5px 8px;
+    padding: 8px;
+  }
+
+  .idp-overview-row .idp-player-avatar {
+    flex-basis: 30px;
+    height: 30px;
+    width: 30px;
+  }
+
+  .idp-overview-player-button {
+    gap: 8px;
+  }
+}

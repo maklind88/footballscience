@@ -1,0 +1,255 @@
+body.is-dark-mode .idp-stage-identity h2,
+body.is-dark-mode .idp-pulse-orb strong,
+body.is-dark-mode .idp-next-decision strong,
+body.is-dark-mode .idp-latest-signal strong,
+body.is-dark-mode .idp-focus-story h3,
+body.is-dark-mode .idp-goal-card strong,
+body.is-dark-mode .idp-profile-subsection-head strong,
+body.is-dark-mode .idp-profile-experience .idp-development-objective,
+body.is-dark-mode .idp-criteria-node strong {
+  color: #101828;
+}
+
+body.is-dark-mode .idp-profile-experience .idp-section-kicker,
+body.is-dark-mode .idp-profile-experience .idp-snapshot-label,
+body.is-dark-mode .idp-stage-identity p,
+body.is-dark-mode .idp-pulse-orb span,
+body.is-dark-mode .idp-next-decision span,
+body.is-dark-mode .idp-latest-signal span,
+body.is-dark-mode .idp-pulse-orb small,
+body.is-dark-mode .idp-next-decision small,
+body.is-dark-mode .idp-latest-signal small {
+  color: #667085;
+}
+
+body.is-dark-mode .idp-stage-actions-menu button:hover,
+body.is-dark-mode .idp-stage-actions-menu button:focus-visible {
+  background: rgba(15, 118, 110, .1);
+  color: #0f766e;
+}
+
+@media (max-width: 900px) {
+  .idp-development-board,
+  .idp-workflow-board {
+    grid-template-columns: 1fr;
+  }
+
+  .idp-workflow-board > article {
+    min-height: auto;
+  }
+
+  .player-profile-scouting-radar-tools {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    top: 0;
+  }
+
+  .player-profile-scouting-radar-meta {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 760px) {
+  .idp-profile-experience {
+    padding: 10px;
+  }
+
+  .idp-header.is-player-context {
+    padding: 12px;
+  }
+
+  .idp-header.is-player-context .idp-title-lockup {
+    flex-basis: 100%;
+    gap: 10px;
+  }
+
+  .idp-header.is-player-context .idp-title-lockup h1 {
+    font-size: clamp(1.24rem, 5vw, 1.62rem);
+  }
+
+  .idp-profile-header-meta {
+    font-size: .76rem;
+  }
+
+  .idp-profile-header-coach {
+    border: 0;
+    padding: 0;
+  }
+
+  .idp-header.is-player-context .idp-stage-toolbar summary {
+    min-height: 44px;
+  }
+
+  .idp-player-profile-mark {
+    height: 48px;
+    width: 48px;
+  }
+
+  .idp-profile-subpage-actions,
+  .idp-profile-subsection-head {
+    justify-content: flex-start;
+  }
+
+  .idp-goal-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .idp-goal-metrics > span:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .idp-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .idp-stage-identity {
+    padding-top: 0;
+  }
+
+  .idp-stage-watermark {
+    font-size: 5.4rem;
+    right: 12px;
+    top: 42px;
+  }
+
+  .idp-stage-identity h2 {
+    font-size: 1.22rem;
+  }
+
+  .idp-stage-tags {
+    flex-wrap: nowrap;
+    margin-top: 4px;
+    overflow-x: auto;
+  }
+
+  .idp-stage-actions-menu {
+    min-width: min(204px, calc(100vw - 28px));
+  }
+
+  .idp-focus-story,
+  .idp-signal-radar,
+  .idp-filmstrip-panel,
+  .idp-signal-stream-panel,
+  .idp-river-panel {
+    padding: 13px;
+  }
+
+  .idp-focus-story h3 {
+    font-size: 1.55rem;
+  }
+
+  .idp-profile-experience .idp-criteria-node {
+    min-height: 116px;
+  }
+
+  .idp-profile-experience .idp-criteria-node strong {
+    font-size: .8rem;
+  }
+}
+
+/* IDP profile workflow: keep the active work cards visually symmetric. */
+.idp-player-profile .idp-workflow-board {
+  align-items: stretch;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.idp-player-profile .idp-workflow-board > article {
+  align-content: stretch;
+  display: grid;
+  gap: 12px;
+  grid-template-rows: minmax(48px, auto) minmax(0, 1fr);
+  height: 100%;
+  min-height: clamp(220px, 18vw, 280px);
+  min-width: 0;
+}
+
+.idp-player-profile .idp-workflow-board > .idp-profile-goal-panel {
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: none;
+}
+
+.idp-player-profile .idp-workflow-board .idp-section-head {
+  align-items: flex-start;
+  min-height: 48px;
+}
+
+.idp-player-profile .idp-workflow-board .idp-section-head > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.idp-player-profile .idp-workflow-board .idp-section-head strong {
+  font-size: .96rem;
+  line-height: 1.2;
+}
+
+.idp-player-profile .idp-signal-stream,
+.idp-player-profile .idp-workflow-mini-list {
+  align-content: start;
+  display: grid;
+  gap: 10px;
+  grid-auto-rows: max-content;
+  min-height: 0;
+}
+
+.idp-player-profile .idp-workflow-board .idp-empty-signal {
+  align-items: center;
+  min-height: 64px;
+}
+
+.idp-player-profile .idp-workflow-board .idp-stream-item,
+.idp-player-profile .idp-workflow-board .idp-workflow-text-item {
+  min-height: 48px;
+}
+
+@media (max-width: 900px) {
+  .idp-player-profile .idp-workflow-board {
+    grid-template-columns: 1fr;
+  }
+
+  .idp-player-profile .idp-workflow-board > article {
+    min-height: 0;
+  }
+}
+.idp-tactical-inspector-card {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .06)),
+    rgba(255, 255, 255, .06);
+  border: 1px solid rgba(45, 212, 191, .2);
+  border-radius: 13px;
+  display: grid;
+  gap: 4px;
+  padding: 11px;
+}
+
+.idp-tactical-inspector-card span {
+  color: rgba(226, 232, 240, .58);
+  font-size: .66rem;
+  font-weight: 950;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.idp-tactical-inspector-card strong {
+  color: #fff;
+  font-size: 1.02rem;
+  line-height: 1.1;
+}
+
+.idp-tactical-inspector-card small {
+  color: #a7f3d0;
+  font-size: .72rem;
+  font-weight: 850;
+  line-height: 1.15;
+}
+.idp-tactical-inspector-card p {
+  color: rgba(226, 232, 240, .7);
+  font-size: .76rem;
+  font-weight: 760;
+  line-height: 1.22;
+  margin: 0;
+}

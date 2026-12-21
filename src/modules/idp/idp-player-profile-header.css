@@ -1,0 +1,227 @@
+.idp-player-panel {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  position: relative;
+}
+
+.idp-player-profile {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  position: relative;
+}
+
+.idp-profile-hero {
+  align-items: center;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: auto minmax(0, 1fr) minmax(260px, .5fr);
+  overflow: hidden;
+  padding: 16px;
+  position: relative;
+}
+
+.idp-profile-hero::before {
+  background: rgba(15, 118, 110, .08);
+  content: "";
+  inset: 0 0 auto;
+  height: 5px;
+  position: absolute;
+}
+
+.idp-profile-nav {
+  align-items: start;
+  display: grid;
+  gap: 10px;
+}
+
+.idp-back-button {
+  align-items: center;
+  background: rgba(20, 32, 51, .08);
+  border: 1px solid var(--idp-line);
+  border-radius: 7px;
+  color: var(--idp-ink);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 900;
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+.idp-profile-title {
+  align-items: center;
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+}
+
+.idp-profile-title h2 {
+  font-size: 2rem;
+  line-height: 1.02;
+  overflow-wrap: anywhere;
+}
+
+.idp-profile-title div > span {
+  color: var(--idp-muted);
+  display: block;
+  font-size: .86rem;
+  margin-top: 4px;
+}
+
+.idp-profile-command {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.idp-profile-command > div {
+  background: rgba(248, 250, 252, .82);
+  border: 1px solid var(--idp-line);
+  border-radius: 8px;
+  display: grid;
+  gap: 5px;
+  min-height: 64px;
+  padding: 10px;
+}
+
+.idp-profile-command span {
+  color: var(--idp-muted);
+  font-size: .68rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.idp-profile-command strong {
+  font-size: .92rem;
+  line-height: 1.15;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+}
+
+.idp-player-hero {
+  align-items: center;
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+  padding: 15px;
+}
+
+.idp-selected-player {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+}
+
+.idp-selected-player h2 {
+  font-size: 1.45rem;
+  line-height: 1.08;
+}
+
+.idp-player-hero-actions {
+  align-items: end;
+  display: grid;
+  gap: 10px;
+  justify-items: end;
+}
+
+.idp-action-rail button,
+.idp-list-item button,
+.idp-action-form button {
+  background: var(--idp-teal);
+  border: 0;
+  border-radius: 7px;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 850;
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+.idp-action-rail {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.idp-action-rail button {
+  align-items: start;
+  background: #0f766e;
+  border: 1px solid rgba(255, 255, 255, .45);
+  box-shadow: 0 14px 28px rgba(15, 118, 110, .16);
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  min-height: 78px;
+  padding: 12px;
+  text-align: left;
+}
+
+.idp-action-rail button span {
+  background: rgba(255, 255, 255, .18);
+  border-radius: 999px;
+  font-size: .68rem;
+  font-weight: 950;
+  padding: 3px 7px;
+}
+
+.idp-action-rail button strong {
+  font-size: .94rem;
+  line-height: 1.1;
+}
+
+.idp-action-rail button small {
+  color: rgba(255, 255, 255, .78);
+  font-size: .72rem;
+  font-weight: 850;
+}
+
+.idp-action-rail button:nth-child(3),
+.idp-list-item button {
+  background: var(--idp-cobalt);
+}
+
+.idp-action-rail button:nth-child(4) {
+  background: var(--idp-gold);
+}
+
+.idp-action-rail button:disabled,
+.idp-action-form button:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+
+.idp-player-overview-grid,
+.idp-detail-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.idp-profile-core,
+.idp-profile-cockpit {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(240px, 1.45fr) minmax(210px, 1fr) minmax(120px, .45fr) minmax(120px, .45fr);
+}
+
+.idp-profile-cockpit {
+  grid-template-columns: minmax(220px, .95fr) minmax(320px, 1.45fr) minmax(190px, .8fr) minmax(190px, .8fr);
+}
+
+.idp-profile-intelligence,
+.idp-profile-work {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.idp-profile-intelligence {
+  grid-template-columns: minmax(320px, 1.1fr) minmax(240px, .8fr) minmax(210px, .72fr) minmax(240px, .85fr);
+}

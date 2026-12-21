@@ -1,0 +1,287 @@
+/* Player Development Profile v2 */
+
+.idp-stage-identity {
+  min-width: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.idp-stage-watermark {
+  color: rgba(255, 255, 255, .08);
+  font-size: 9rem;
+  font-weight: 950;
+  line-height: .78;
+  position: absolute;
+  right: 0;
+  top: -40px;
+  user-select: none;
+}
+
+.idp-section-kicker {
+  color: rgba(255, 255, 255, .72);
+  font-size: .74rem;
+  font-weight: 900;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.idp-snapshot-label {
+  color: rgba(255, 255, 255, .62);
+  display: block;
+  font-size: .78rem;
+  font-weight: 820;
+  margin-top: 5px;
+}
+
+.idp-stage-identity h2 {
+  max-width: 760px;
+  overflow-wrap: anywhere;
+  position: relative;
+  z-index: 1;
+}
+
+.idp-stage-identity p {
+  font-weight: 800;
+}
+
+.idp-stage-tags {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.idp-stage-tags > span:not(.idp-status-pill) {
+  align-items: center;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 999px;
+  display: inline-flex;
+  font-weight: 850;
+}
+
+.idp-development-board {
+  display: grid;
+}
+
+.idp-focus-story,
+.idp-coach-board,
+.idp-signal-radar,
+.idp-filmstrip-panel,
+.idp-signal-stream-panel,
+.idp-river-panel {
+  background: rgba(255, 255, 255, .94);
+  border: 1px solid rgba(20, 32, 51, .1);
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.idp-focus-story {
+  display: grid;
+  gap: 14px;
+  overflow: hidden;
+  position: relative;
+}
+
+.idp-focus-story::before {
+  content: "";
+  inset: 0 auto 0 0;
+  position: absolute;
+}
+
+.idp-focus-story .idp-section-kicker,
+.idp-signal-radar .idp-section-kicker {
+  color: var(--idp-muted);
+}
+
+.idp-focus-story h3 {
+  font-size: 2.05rem;
+  line-height: 1.02;
+  margin: 0;
+  max-width: 880px;
+  overflow-wrap: anywhere;
+}
+
+.idp-focus-story > p {
+  font-size: .92rem;
+  font-weight: 800;
+  margin: 0;
+}
+
+.idp-profile-experience .idp-development-objective {
+  border: 0;
+  font-weight: 760;
+}
+
+.idp-criteria-node {
+  border: 1px solid rgba(20, 32, 51, .1);
+  border-radius: 8px;
+  display: grid;
+  gap: 9px;
+  position: relative;
+}
+
+.idp-criteria-node::after {
+  content: "";
+  height: 2px;
+  left: 32px;
+  position: absolute;
+  right: -18px;
+  top: 22px;
+}
+
+.idp-criteria-node:last-child::after {
+  display: none;
+}
+
+.idp-criteria-node span {
+  align-items: center;
+  border-radius: 999px;
+  color: #fff;
+  display: inline-flex;
+  font-size: .68rem;
+  font-weight: 950;
+  justify-content: center;
+  position: relative;
+  width: 34px;
+  z-index: 1;
+}
+
+.idp-criteria-node.is-done span {
+  background: #0f766e;
+}
+
+.idp-criteria-node.is-watch span {
+  background: #a16207;
+}
+
+.idp-criteria-node strong {
+  font-size: .86rem;
+  line-height: 1.28;
+}
+
+.idp-coach-board {
+  color: #fff;
+  display: grid;
+}
+
+.idp-pulse-orb,
+.idp-next-decision,
+.idp-latest-signal {
+  border: 1px solid rgba(255, 255, 255, .13);
+  border-radius: 8px;
+  display: grid;
+  gap: 7px;
+}
+
+.idp-pulse-orb span,
+.idp-next-decision span,
+.idp-latest-signal span {
+  color: rgba(255, 255, 255, .68);
+  font-size: .72rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.idp-pulse-orb strong,
+.idp-next-decision strong,
+.idp-latest-signal strong {
+  font-size: 1.15rem;
+  line-height: 1.15;
+}
+
+.idp-pulse-orb small,
+.idp-next-decision small,
+.idp-latest-signal small {
+  color: rgba(255, 255, 255, .68);
+  font-size: .82rem;
+  line-height: 1.3;
+}
+
+.idp-pulse-orb .idp-pulse-meter {
+  margin-top: auto;
+}
+
+.idp-signal-radar {
+  display: grid;
+  gap: 12px;
+}
+
+.idp-compass-grid {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.idp-compass-cell {
+  border: 1px solid rgba(20, 32, 51, .1);
+  border-radius: 8px;
+  display: grid;
+  gap: 2px;
+  min-height: 80px;
+  padding: 11px;
+}
+
+.idp-compass-cell span {
+  color: var(--idp-muted);
+  font-size: .74rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.idp-compass-cell strong,
+.idp-signal-radar > strong {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.idp-compass-cell small,
+.idp-signal-radar > span {
+  color: var(--idp-muted);
+  font-size: .8rem;
+  font-weight: 760;
+}
+
+.idp-signal-bars {
+  display: grid;
+  gap: 9px;
+}
+
+.idp-signal-bar {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(70px, .75fr) 28px;
+}
+
+.idp-signal-bar small {
+  font-size: .78rem;
+  font-weight: 850;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.idp-signal-bar i {
+  border-radius: 999px;
+  display: block;
+  height: 8px;
+  overflow: hidden;
+}
+
+.idp-signal-bar b {
+  border-radius: inherit;
+  display: block;
+  height: 100%;
+}
+
+.idp-signal-bar b.is-level-1 { width: 20%; }
+.idp-signal-bar b.is-level-2 { width: 40%; }
+.idp-signal-bar b.is-level-3 { width: 60%; }
+.idp-signal-bar b.is-level-4 { width: 80%; }
+.idp-signal-bar b.is-level-5 { width: 100%; }
+
+.idp-signal-bar em {
+  color: var(--idp-muted);
+  font-size: .78rem;
+  font-style: normal;
+  font-weight: 900;
+  text-align: right;
+}

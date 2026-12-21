@@ -1,3 +1,4 @@
+import { readSessionPlannerSource } from "./helpers/session-planner-source.mjs";
 import { expect, test } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
@@ -147,7 +148,7 @@ test("idp player board interventions remain server-owned and isolated from Sessi
   const apiService = read("src/modules/idp/services/idp-api-service.mjs");
   const databaseSource = read("api/_lib/idp-database.js");
   const migration = read("supabase/migrations/20260621230015_add_idp_development_interventions.sql");
-  const domainModels = read("src/modules/idp/domain/idp.models.mjs");
+  const domainModels = read("src/modules/idp/domain/idp-board-state.mjs");
   const idpRenderer = read("src/modules/idp/idp-renderer.mjs");
   const idpRuntime = read("src/modules/idp/index.mjs");
   const boardHelpers = read("src/modules/idp/idp-player-board-helpers.mjs");
@@ -202,7 +203,7 @@ test("idp player board interventions remain server-owned and isolated from Sessi
   expect(boardRenderer).toContain("data-idp-board-delete");
   expect(boardRenderer).not.toContain("idp-player-board-editor-details");
   expect(boardRenderer).toContain("idp-player-board-exercise-bank");
-  expect(boardRuntime).toContain("createSessionPlannerTacticalController");
+  expect(read("src/modules/idp/idp-board-session.mjs")).toContain("createSessionPlannerTacticalController");
   expect(boardRuntime).toContain("data-idp-board-select");
   expect(boardRuntime).toContain("persistIdpPlayerBoardDraft");
   expect(boardRuntime).toContain("savePlayerBoard");
@@ -214,7 +215,7 @@ test("idp player board interventions remain server-owned and isolated from Sessi
   expect(boardHelpers).toContain("idpPlayerBoardOpen");
   expect(idpState).toContain("idpPlayerBoardClipboard");
   expect(read("src/modules/session-planner/session-planner-renderer.mjs")).not.toContain("idpPlayerBoard");
-  expect(read("src/modules/session-planner/session-planner-workspace-controller.mjs")).not.toContain("idpPlayerBoard");
+  expect(readSessionPlannerSource("workspace-controller")).not.toContain("idpPlayerBoard");
 });
 
 test("idp player board tactical modal places objects only after Session Planner-style double-click without page repainting transient state", () => {
@@ -1289,9 +1290,10 @@ test("idp development goals are IDP-owned, measurable and server-versioned", () 
   expect(databaseSource).toContain("OPTIONAL_MIGRATION_TABLES");
   expect(databaseSource).toContain("development_goal.checkin_added");
   expect(renderer).toContain('data-idp-profile-view="goals"');
-  expect(renderer).toContain("renderGoalSlots");
-  expect(renderer).toContain("data-idp-save-goal");
-  expect(renderer).toContain("data-idp-add-goal-checkin");
+  expect(read("src/modules/idp/idp-profile-goals.mjs")).toContain("renderGoalSlots");
+  const dialogs = read("src/modules/idp/idp-profile-dialogs.mjs");
+  expect(dialogs).toContain("data-idp-save-goal");
+  expect(dialogs).toContain("data-idp-add-goal-checkin");
   expect(idpRuntime).toContain("data-idp-edit-goal");
   expect(idpRuntime).toContain("data-idp-goal-checkin");
 });
@@ -2432,10 +2434,9 @@ test("idp single clip preview keeps clip context and reconnect when the local fi
 });
 
 test("idp clip bank search preserves typed spaces through workspace rerenders", () => {
-  const indexSource = read("src/modules/idp/index.mjs");
   const clipBankSource = read("src/modules/idp/idp-clip-bank-renderer.mjs");
 
-  expect(indexSource).toContain("preserveValue: isClipSearch");
+  expect(read("src/modules/idp/idp-workspace-runtime.mjs")).toContain("preserveValue: isClipSearch");
   expect(clipBankSource).toContain('<input type="search" data-idp-clip-search');
   expect(clipBankSource).toContain('autocomplete="off"');
   expect(clipBankSource).toContain('spellcheck="false"');
@@ -2980,7 +2981,7 @@ test("idp search keeps focus and cursor position while filtering rerenders the o
 });
 
 test("idp runtime checks central sync while mounted and when the browser becomes active", () => {
-  const indexSource = read("src/modules/idp/index.mjs");
+  const indexSource = read("src/modules/idp/idp-workspace-runtime.mjs");
   const apiSource = read("src/modules/idp/services/idp-api-service.mjs");
   expect(indexSource).toContain("IDP_SYNC_INTERVAL_MS");
   expect(indexSource).toContain("checkForExternalUpdates");

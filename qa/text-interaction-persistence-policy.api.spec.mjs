@@ -25,7 +25,7 @@ test("text input handlers stay draft-only until a clear commit boundary", () => 
   const periodizationSource = readProjectFile("src/modules/periodization/periodization-controller.mjs");
   const periodizationBridgeSource = readProjectFile("src/modules/periodization/periodization-session-bridge.mjs");
   const squadSource = readProjectFile("src/modules/squad/player-profile-runtime-bindings.mjs");
-  const presentationSource = readProjectFile("src/modules/presentation-mode/presentation-mode-controller.mjs");
+  const presentationSource = readProjectFile("src/modules/presentation-mode/presentation-text-input.mjs");
 
   const sessionInput = functionSource(sessionSource, "handleInput");
   expect(sessionInput).not.toContain("updateSelectedBlockField");

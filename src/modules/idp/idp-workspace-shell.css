@@ -1,0 +1,281 @@
+.idp-workspace {
+  min-height: 100%;
+  width: 100%;
+}
+
+.idp-shell {
+  --idp-ink: #142033;
+  --idp-muted: #667085;
+  --idp-line: rgba(20, 32, 51, .12);
+  --idp-panel: rgba(255, 255, 255, .94);
+  --idp-subtle: rgba(248, 250, 252, .9);
+  --idp-teal: #0f766e;
+  --idp-cobalt: #2457a6;
+  --idp-gold: #a16207;
+  --idp-red: #b42318;
+  --idp-shadow: 0 18px 48px rgba(15, 23, 42, .09);
+  color: var(--idp-ink);
+  display: grid;
+  gap: 14px;
+  min-height: 100%;
+  padding: var(--platform-page-pad-y, 14px) var(--platform-page-pad-x, 16px) 18px;
+  width: 100%;
+}
+
+.idp-header,
+.idp-sidebar,
+.idp-player-hero,
+.idp-overview-board,
+.idp-profile-hero,
+.idp-panel,
+.idp-loading-panel {
+  background: var(--idp-panel);
+  border: 1px solid var(--idp-line);
+  border-radius: 8px;
+  box-shadow: var(--idp-shadow);
+}
+
+.idp-header {
+  align-items: center;
+  display: flex;
+  gap: 18px;
+  justify-content: space-between;
+  padding: 12px 16px;
+}
+
+.idp-title-lockup {
+  align-items: center;
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+}
+
+.idp-title-lockup > div {
+  min-width: 0;
+}
+
+.idp-team-mark {
+  align-items: center;
+  background: #f8fafc;
+  border: 1px solid rgba(36, 87, 166, .18);
+  border-radius: 8px;
+  color: var(--idp-cobalt);
+  display: inline-flex;
+  flex: 0 0 auto;
+  height: 52px;
+  justify-content: center;
+  overflow: hidden;
+  width: 52px;
+}
+
+.idp-team-mark.has-logo {
+  background: transparent;
+  border-color: transparent;
+}
+
+.idp-team-mark img {
+  box-sizing: border-box;
+  display: block;
+  height: 100%;
+  object-fit: contain;
+  padding: 4px;
+  width: 100%;
+}
+
+.idp-team-mark strong {
+  font-size: 1rem;
+  font-weight: 900;
+}
+
+.idp-title-lockup p,
+.idp-sidebar-head p,
+.idp-player-hero p,
+.idp-panel p,
+.idp-action-dialog p {
+  color: var(--idp-muted);
+  font-size: .76rem;
+  font-weight: 850;
+  letter-spacing: 0;
+  margin: 0 0 5px;
+  text-transform: uppercase;
+}
+
+.idp-title-lockup h1,
+.idp-sidebar-head h2,
+.idp-overview-head h2,
+.idp-player-hero h2,
+.idp-profile-hero h2,
+.idp-panel h3,
+.idp-action-dialog h2 {
+  letter-spacing: 0;
+  margin: 0;
+}
+
+.idp-title-lockup h1 {
+  font-size: 1.86rem;
+  line-height: 1.02;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.idp-title-lockup > div > span {
+  color: var(--idp-muted);
+  display: block;
+  font-size: .88rem;
+  margin-top: 4px;
+}
+
+.idp-summary-chip {
+  background: var(--idp-subtle);
+  border: 1px solid var(--idp-line);
+  border-radius: 8px;
+  display: grid;
+  gap: 2px;
+  min-height: 48px;
+  padding: 7px 10px;
+}
+
+.idp-summary-chip strong {
+  font-size: 1.18rem;
+  line-height: 1;
+}
+
+.idp-summary-chip span {
+  color: var(--idp-muted);
+  font-size: .72rem;
+  font-weight: 800;
+}
+
+.idp-shell.is-overview-mode .idp-header {
+  justify-content: flex-start;
+}
+
+.idp-shell.is-overview-mode .idp-title-lockup {
+  flex: 1 1 auto;
+}
+
+.idp-shell.is-overview-mode .idp-title-lockup h1 {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.idp-notice {
+  background: rgba(15, 118, 110, .1);
+  border: 1px solid rgba(15, 118, 110, .22);
+  border-radius: 8px;
+  color: #115e59;
+  font-weight: 750;
+  padding: 10px 12px;
+}
+
+.idp-notice.is-warning {
+  background: rgba(180, 83, 9, .1);
+  border-color: rgba(180, 83, 9, .22);
+  color: #92400e;
+}
+
+.idp-shell > .idp-notice:not(.is-warning) {
+  align-items: start !important;
+  animation: platformToastLifecycle 3.2s ease both !important;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  background: linear-gradient(180deg, #fffffff5, #f2fbf6f0) !important;
+  border: 1px solid #c8ead8 !important;
+  border-radius: 999px !important;
+  bottom: auto !important;
+  box-shadow: 0 18px 48px #0f172a1f, 0 1px 0 #ffffff inset !important;
+  box-sizing: border-box;
+  color: #145f49 !important;
+  column-gap: .5rem;
+  display: grid !important;
+  font-size: .74rem !important;
+  font-weight: 850 !important;
+  grid-template-columns: auto minmax(0, 1fr);
+  left: auto !important;
+  line-height: 1.16 !important;
+  margin: 0 !important;
+  max-width: min(21rem, calc(100vw - 2rem)) !important;
+  min-height: 2.05rem !important;
+  min-width: 0 !important;
+  overflow-wrap: anywhere;
+  padding: .52rem .74rem !important;
+  pointer-events: none;
+  position: fixed !important;
+  right: max(1rem, env(safe-area-inset-right)) !important;
+  row-gap: .18rem;
+  top: max(5.35rem, calc(env(safe-area-inset-top, 0px) + 1rem)) !important;
+  transform: translate3d(0, 0, 0);
+  width: max-content !important;
+  z-index: 720 !important;
+}
+
+.idp-shell > .idp-notice:not(.is-warning)::before {
+  background: #1f8f65;
+  border-radius: 999px;
+  box-shadow: 0 0 0 .18rem #1f8f6521;
+  content: "";
+  grid-column: 1;
+  grid-row: 1;
+  height: .52rem;
+  margin-top: .16rem;
+  width: .52rem;
+}
+
+.idp-shell > .idp-notice:not(.is-warning) > * {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.idp-shell > .idp-notice.is-loading {
+  background: linear-gradient(180deg, #fffffff5, #f5f8fff0) !important;
+  border-color: rgba(36, 87, 166, .2) !important;
+  color: #1d4f91 !important;
+}
+
+.idp-shell > .idp-notice.is-loading::before {
+  background: #2f6fed;
+  box-shadow: 0 0 0 .18rem rgba(47, 111, 237, .14);
+}
+
+.idp-workbench {
+  align-items: start;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(380px, 440px) minmax(0, 1fr);
+}
+
+.idp-sidebar {
+  display: grid;
+  gap: 9px;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  max-height: calc(100vh - 145px);
+  min-height: 0;
+  overflow: hidden;
+  padding: 12px;
+  position: sticky;
+  top: 12px;
+}
+
+.idp-sidebar-head {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.idp-sidebar-count {
+  align-items: center;
+  background: rgba(36, 87, 166, .1);
+  border-radius: 999px;
+  color: var(--idp-cobalt);
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: .72rem;
+  font-weight: 900;
+  min-height: 24px;
+  padding: 0 9px;
+  white-space: nowrap;
+}

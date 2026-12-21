@@ -1,0 +1,458 @@
+/* Player Development Profile: Apple-inspired refinement */
+.idp-profile-experience {
+  --idp-profile-ink: #111827;
+  --idp-profile-muted: #667085;
+  --idp-profile-line: rgba(17, 24, 39, .08);
+  --idp-profile-soft-line: rgba(17, 24, 39, .05);
+  --idp-profile-card: rgba(255, 255, 255, .84);
+  --idp-profile-card-solid: #fff;
+  --idp-profile-soft: rgba(245, 247, 250, .82);
+  background: #f5f7fb;
+  border: 1px solid rgba(17, 24, 39, .07);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .88);
+  color: var(--idp-profile-ink);
+  gap: 12px;
+  padding: 12px;
+}
+
+.idp-shell.is-profile-mode {
+  --idp-ink: #111827;
+  --idp-muted: #667085;
+  --idp-line: rgba(17, 24, 39, .08);
+  --idp-panel: rgba(255, 255, 255, .86);
+  --idp-subtle: rgba(245, 247, 250, .82);
+}
+
+.idp-shell.is-profile-mode .idp-header {
+  background: rgba(255, 255, 255, .86);
+  border-color: rgba(17, 24, 39, .08);
+  box-shadow: 0 18px 48px rgba(16, 24, 40, .07);
+  color: #111827;
+}
+
+.idp-shell.is-profile-mode .idp-team-mark {
+  background: var(--fs-control-muted, #f8fafc);
+  border-color: rgba(17, 24, 39, .08);
+  color: #2457a6;
+}
+
+.idp-shell.is-profile-mode .idp-team-mark.has-logo {
+  background: transparent;
+  border-color: transparent;
+}
+
+.idp-shell.is-profile-mode .idp-summary-chip span {
+  color: #667085;
+}
+
+.idp-shell.is-profile-mode .idp-title-lockup h1,
+.idp-shell.is-profile-mode .idp-summary-chip strong {
+  color: #101828;
+}
+
+.idp-shell.is-profile-mode .idp-summary-chip {
+  background: rgba(248, 250, 252, .84);
+  border-color: rgba(17, 24, 39, .08);
+}
+
+.idp-header.is-player-context {
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  overflow: visible;
+  padding: 14px 16px;
+}
+
+.idp-header.is-player-context .idp-title-lockup {
+  flex: 1 1 auto;
+  max-width: 100%;
+}
+
+.idp-profile-header-name,
+.idp-profile-header-meta {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
+
+.idp-header.is-player-context .idp-title-lockup h1 {
+  font-size: clamp(1.45rem, 2.35vw, 2rem);
+  line-height: 1.12;
+  max-width: 100%;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.idp-profile-header-status {
+  font-size: .7rem;
+  line-height: 1.2;
+  max-width: 100%;
+  min-height: 22px;
+  padding: 3px 8px;
+  white-space: normal;
+}
+
+.idp-profile-header-meta {
+  color: #475467;
+  font-size: .82rem;
+  line-height: 1.35;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+
+.idp-profile-header-coach {
+  border-inline-start: 1px solid var(--idp-line);
+  padding-inline-start: 10px;
+}
+
+.idp-profile-header-coach small {
+  color: #667085;
+  font-size: inherit;
+  margin-inline-end: 3px;
+}
+
+.idp-profile-header-coach strong {
+  font-weight: 700;
+}
+
+.idp-header.is-player-context .idp-stage-toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+  position: relative;
+}
+
+.idp-player-profile-mark {
+  height: 58px;
+  position: relative;
+  width: 58px;
+}
+
+.idp-player-profile-mark.has-photo img {
+  inset: 0;
+  position: absolute;
+  z-index: 2;
+  object-fit: cover;
+}
+
+.idp-player-profile-mark-initials {
+  position: relative;
+  z-index: 1;
+}
+
+.idp-player-profile-mark.has-photo .idp-player-profile-mark-initials {
+  opacity: 0;
+}
+
+.idp-player-profile-mark.is-initials .idp-player-profile-mark-initials {
+  opacity: 1;
+}
+
+.idp-profile-subpage {
+  display: grid;
+  gap: 12px;
+}
+
+.player-profile-scouting-radar-meta {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  gap: 6px;
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.player-profile-scouting-radar-meta span {
+  background: rgba(255, 255, 255, .74);
+  border: 1px solid rgba(16, 24, 40, .08);
+  border-radius: 999px;
+  color: #475467;
+  display: inline-flex;
+  font-size: .7rem;
+  font-weight: 900;
+  line-height: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  white-space: nowrap;
+}
+
+.player-profile-scouting-radar-meta span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.player-profile-scouting-season-picker {
+  align-items: center;
+  background: rgba(255, 255, 255, .86);
+  border: 1px solid rgba(16, 24, 40, .08);
+  border-radius: 999px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 8px 0 10px;
+}
+
+.player-profile-scouting-season-picker span {
+  color: #667085;
+  font-size: .66rem;
+  font-weight: 950;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.player-profile-scouting-season-picker select {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: #101828;
+  cursor: pointer;
+  font-size: .74rem;
+  font-weight: 950;
+  min-width: 4.1rem;
+  outline: none;
+  padding: 0 10px 0 0;
+}
+
+.player-profile-scouting-season-picker:focus-within {
+  border-color: rgba(15, 118, 110, .28);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, .09);
+}
+
+.player-profile-scouting-radar-tools {
+  align-items: center;
+  align-self: start;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  justify-content: flex-end;
+  justify-self: stretch;
+  min-width: 0;
+  position: relative;
+  top: 26px;
+}
+
+.player-profile-scouting-metric-picker {
+  flex: 0 0 auto;
+  position: relative;
+}
+
+.player-profile-scouting-metric-picker summary {
+  align-items: center;
+  background: rgba(255, 255, 255, .86);
+  border: 1px solid rgba(17, 24, 39, .08);
+  border-radius: 999px;
+  color: #344054;
+  cursor: pointer;
+  display: inline-flex;
+  gap: 7px;
+  list-style: none;
+  min-height: 28px;
+  padding: 0 10px;
+  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.player-profile-scouting-metric-picker summary::-webkit-details-marker {
+  display: none;
+}
+
+.player-profile-scouting-metric-picker summary:hover,
+.player-profile-scouting-metric-picker summary:focus-visible {
+  background: #fff;
+  border-color: rgba(15, 118, 110, .2);
+  box-shadow: 0 10px 24px rgba(16, 24, 40, .1);
+  outline: none;
+}
+
+.player-profile-scouting-metric-picker summary span {
+  font-size: .68rem;
+  font-weight: 950;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.player-profile-scouting-metric-picker summary strong {
+  color: #0f766e;
+  font-size: .72rem;
+  line-height: 1;
+}
+
+.player-profile-scouting-metric-picker-menu {
+  background: rgba(255, 255, 255, .98);
+  border: 1px solid rgba(17, 24, 39, .1);
+  border-radius: 8px;
+  box-shadow: 0 18px 44px rgba(16, 24, 40, .16);
+  display: grid;
+  gap: 7px;
+  max-height: min(420px, 56vh);
+  min-width: min(420px, calc(100vw - 40px));
+  overflow: auto;
+  padding: 10px;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 20;
+}
+
+.player-profile-scouting-metric-search {
+  display: grid;
+  gap: 5px;
+}
+
+.player-profile-scouting-metric-search span,
+.player-profile-scouting-metric-picker-hint {
+  color: #667085;
+  font-size: .66rem;
+  font-weight: 950;
+  letter-spacing: 0;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.player-profile-scouting-metric-search input {
+  background: rgba(248, 250, 252, .96);
+  border: 1px solid rgba(16, 24, 40, .1);
+  border-radius: 999px;
+  color: #101828;
+  font-size: .8rem;
+  font-weight: 760;
+  min-height: 36px;
+  outline: none;
+  padding: 0 13px;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+  width: 100%;
+}
+
+.player-profile-scouting-metric-search input:focus {
+  background: #fff;
+  border-color: rgba(15, 118, 110, .28);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, .09);
+}
+
+.player-profile-scouting-metric-option {
+  align-items: center;
+  border-radius: 7px;
+  color: #344054;
+  cursor: pointer;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 58px;
+  padding: 8px 9px;
+}
+
+.player-profile-scouting-metric-option:hover {
+  background: rgba(15, 118, 110, .06);
+}
+
+.player-profile-scouting-metric-option input {
+  accent-color: #0f766e;
+}
+
+.player-profile-scouting-metric-option span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.player-profile-scouting-metric-option .player-profile-scouting-metric-name {
+  color: #101828;
+  display: block;
+  font-size: .78rem;
+  font-weight: 950;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-profile-scouting-metric-option span small,
+.player-profile-scouting-metric-option span em {
+  color: #667085;
+  font-size: .69rem;
+  font-style: normal;
+  font-weight: 760;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-profile-scouting-metric-option span em {
+  color: #475467;
+}
+
+.player-profile-scouting-metric-option b {
+  background: rgba(15, 118, 110, .08);
+  border-radius: 999px;
+  color: #0f766e;
+  font-size: .68rem;
+  font-weight: 950;
+  padding: 4px 7px;
+}
+
+.player-profile-scouting-metric-picker-empty {
+  background: rgba(248, 250, 252, .92);
+  border: 1px dashed rgba(16, 24, 40, .12);
+  border-radius: 7px;
+  color: #667085;
+  font-size: .76rem;
+  font-weight: 800;
+  padding: 11px;
+  text-align: center;
+}
+
+.idp-profile-subpage-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.idp-profile-subsection-head {
+  align-items: end;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.idp-profile-subsection-head > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.idp-profile-subsection-head span {
+  color: var(--idp-profile-muted);
+  font-size: .72rem;
+  font-weight: 950;
+  text-transform: uppercase;
+}
+
+.idp-profile-subsection-head strong {
+  color: #101828;
+  font-size: 1rem;
+  line-height: 1.1;
+}
+
+.idp-profile-subsection-head button {
+  appearance: none;
+  background: #101828;
+  border: 1px solid rgba(16, 24, 40, .12);
+  border-radius: 999px;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: .74rem;
+  font-weight: 900;
+  min-height: 32px;
+  padding: 0 12px;
+}

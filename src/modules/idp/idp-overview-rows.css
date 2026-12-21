@@ -1,0 +1,328 @@
+.idp-overview-board {
+  --idp-overview-columns: minmax(168px, .68fr) minmax(132px, .56fr) minmax(0, 2.11fr) minmax(150px, .8fr);
+  --idp-overview-column-gap: 10px;
+  --idp-overview-inline-padding: 10px;
+  display: grid;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+}
+
+.idp-overview-head {
+  align-items: center;
+  border-radius: 8px;
+  color: #fff;
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+  overflow: hidden;
+  position: relative;
+}
+
+.idp-overview-head::after {
+  background:
+    linear-gradient(90deg, transparent 0 11%, rgba(255, 255, 255, .13) 11% 11.25%, transparent 11.25% 88.75%, rgba(255, 255, 255, .13) 88.75% 89%, transparent 89%),
+    linear-gradient(0deg, transparent 0 49.7%, rgba(255, 255, 255, .16) 49.7% 50.3%, transparent 50.3%);
+  content: "";
+  inset: 0;
+  opacity: .3;
+  pointer-events: none;
+  position: absolute;
+}
+
+.idp-overview-head > * {
+  position: relative;
+  z-index: 1;
+}
+
+.idp-overview-head p {
+  font-weight: 850;
+  letter-spacing: 0;
+  margin: 0 0 5px;
+  text-transform: uppercase;
+}
+
+.idp-profile-title p {
+  color: var(--idp-muted);
+  font-size: .76rem;
+  font-weight: 850;
+  letter-spacing: 0;
+  margin: 0 0 5px;
+  text-transform: uppercase;
+}
+
+.idp-overview-head span:not(.idp-sidebar-count) {
+  display: block;
+}
+
+.idp-overview-head .idp-sidebar-count {
+  padding: 0 12px;
+}
+
+.idp-overview-insights {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.idp-overview-insight {
+  background: rgba(248, 250, 252, .92);
+  border: 1px solid rgba(20, 32, 51, .1);
+  border-radius: 8px;
+  display: grid;
+  position: relative;
+}
+
+.idp-overview-insight::before {
+  border-radius: 999px;
+  content: "";
+  position: absolute;
+}
+
+.idp-overview-insight.is-good::before { background: #0f766e; }
+.idp-overview-insight.is-warning::before { background: #a16207; }
+.idp-overview-insight.is-info::before { background: #2457a6; }
+.idp-overview-insight.is-neutral::before { background: #667085; }
+
+.idp-overview-insight span {
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.idp-overview-insight strong {
+  line-height: 1;
+}
+
+.idp-overview-insight small {
+  font-weight: 760;
+  line-height: 1.25;
+}
+
+.idp-overview-command {
+  align-items: start;
+  display: grid;
+}
+
+.idp-status-segments {
+  align-items: center;
+  border: 1px solid rgba(20, 32, 51, .1);
+  border-radius: 8px;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.idp-status-segments button {
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 900;
+}
+
+.idp-overview-table {
+  border: 0;
+  min-width: 0;
+  overflow: visible;
+}
+
+.idp-overview-rows {
+  display: grid;
+  min-height: 0;
+  overflow: visible;
+}
+
+.idp-overview-row {
+  align-items: center;
+  appearance: none;
+  border: 1px solid rgba(20, 32, 51, .1);
+  border-radius: 8px;
+  box-sizing: border-box;
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  font: inherit;
+  gap: 12px;
+  grid-template-columns: var(--idp-overview-columns);
+  overflow: hidden;
+  padding: 12px;
+  position: relative;
+  text-align: left;
+  width: 100%;
+}
+
+.idp-overview-row::before {
+  background: #667085;
+  content: "";
+  inset: 0 auto 0 0;
+  position: absolute;
+}
+
+.idp-overview-row.is-good::before { background: #0f766e; }
+.idp-overview-row.is-warning::before { background: #a16207; }
+.idp-overview-row.is-info::before { background: #2457a6; }
+
+.idp-overview-row.is-header {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--idp-muted);
+  cursor: default;
+  font-size: .7rem;
+  font-weight: 900;
+  padding: 0 12px;
+  text-transform: uppercase;
+  transform: none;
+}
+
+.idp-overview-row.is-header::before {
+  display: none;
+}
+
+.idp-overview-coach-heading,
+.idp-overview-coach {
+  text-align: right;
+}
+
+.idp-overview-row .idp-player-avatar {
+  font-size: .66rem;
+}
+
+.idp-overview-player {
+  min-width: 0;
+}
+
+.idp-overview-player-button {
+  align-items: center;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: 10px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0;
+  text-align: inherit;
+}
+
+.idp-overview-player-button:focus-visible,
+.idp-status-pill[data-idp-clip-status]:focus-visible {
+  outline: 2px solid var(--idp-cobalt);
+  outline-offset: 2px;
+}
+
+.idp-overview-focus {
+  align-items: start;
+  display: grid;
+  min-width: 0;
+}
+
+.idp-overview-player strong,
+.idp-overview-focus strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.idp-overview-focus em {
+  font-style: normal;
+  font-weight: 760;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.idp-overview-coach {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.idp-overview-coach strong {
+  font-size: .8rem;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.idp-overview-coach small {
+  color: var(--idp-muted);
+  display: none;
+  font-size: .625rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.idp-status-pill {
+  align-items: center;
+  border-radius: 999px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-weight: 900;
+  justify-content: center;
+  padding: 0 7px;
+  white-space: nowrap;
+}
+
+.idp-overview-status {
+  display: flex;
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.idp-overview-status .idp-status-pill {
+  box-sizing: border-box;
+  line-height: 1.25;
+  max-width: 100%;
+  min-height: 24px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 2px 8px;
+  text-align: start;
+  white-space: normal;
+}
+
+.idp-status-pill.is-good {
+  background: rgba(15, 118, 110, .14);
+  color: #115e59;
+}
+
+.idp-status-pill.is-warning {
+  background: rgba(161, 98, 7, .14);
+  color: var(--idp-gold);
+}
+
+.idp-status-pill.is-info {
+  background: rgba(36, 87, 166, .13);
+  color: var(--idp-cobalt);
+}
+
+.idp-status-pill[data-idp-clip-status] {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  gap: 5px;
+  min-height: 24px;
+}
+
+.idp-status-pill[data-idp-clip-status]::after {
+  border-block-start: 1px solid currentColor;
+  border-inline-end: 1px solid currentColor;
+  content: "";
+  flex: 0 0 5px;
+  height: 5px;
+  transform: rotate(45deg);
+}
+
+.idp-status-pill[data-idp-clip-status]:hover {
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+.idp-status-pill.is-neutral {
+  background: rgba(102, 112, 133, .13);
+  color: #475467;
+}

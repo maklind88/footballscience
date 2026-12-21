@@ -537,11 +537,8 @@ ${values
     const activeDays = days.filter((item) => !item.isOffDay);
     const totalLoad = days.reduce((sum, item) => sum + item.loadScore, 0);
     const peakLoad = days.reduce((peak, item) => Math.max(peak, item.loadScore), 0);
-    const highLoadCount = days.filter((item) => item.loadScore >= 4).length;
-    const matchDays = days.filter((item) => item.isMatchDay);
     const focusValues = getMostCommonValues(days.map((item) => item.day.matchPhases), 2);
     const subFocusValues = getMostCommonValues(days.map((item) => item.day.subPhases), 2);
-    const pitchValues = [...new Set(days.map((item) => getPitchLabel(item.day.pitchSize)).filter(Boolean))];
     const rangeLabel = days.length
       ? `${days[0].date.toLocaleDateString("en-US", { month: "short", day: "numeric" })} - ${days[
           days.length - 1
@@ -551,13 +548,9 @@ ${values
       days,
       activeDays,
       totalLoad,
-      averageLoad: activeDays.length ? totalLoad / activeDays.length : 0,
       peakLoad,
-      highLoadCount,
-      matchDays,
       focusLabel: focusValues.length ? focusValues.join(" / ") : "",
       subFocusLabel: subFocusValues.length ? subFocusValues.join(" / ") : "",
-      pitchLabel: pitchValues.slice(0, 3).join(" / "),
       rangeLabel,
     };
   }

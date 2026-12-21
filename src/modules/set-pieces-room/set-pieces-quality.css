@@ -290,9 +290,6 @@ body.is-dark-mode .spr-notice {
 
 @media (max-width: 680px) {
   .spr-header {
-    grid-template-areas:
-      "identity identity"
-      "mode save";
     grid-template-columns: minmax(0, 1fr) auto;
     gap: .5rem .75rem;
     padding-block: .55rem;

@@ -141,9 +141,9 @@ body.is-dark-mode .spr-phase-card b {
 }
 
 @media (max-width: 980px) {
-  .spr-layout { height: auto; grid-template-columns: minmax(0, 1fr); }
-  .spr-editor { grid-template-rows: auto auto minmax(360px, 1fr) auto auto; overflow: visible; }
-  .spr-library { max-height: 178px; border-right: 0; border-bottom: 1px solid var(--spr-line); }
+  .spr-layout { height: auto; }
+  .spr-editor { overflow: visible; }
+  .spr-library { border-right: 0; border-bottom: 1px solid var(--spr-line); }
   .spr-play-list { grid-auto-flow: column; grid-auto-columns: 170px; overflow-x: auto; }
   .spr-inspector { border-top: 1px solid var(--spr-line); border-left: 0; }
   .spr-inspector { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
@@ -152,7 +152,7 @@ body.is-dark-mode .spr-phase-card b {
 @media (max-width: 680px) {
   .spr-header { padding-inline: .7rem; }
   .spr-board-row { grid-template-columns: minmax(0, 1fr); min-height: 0; }
-  .spr-tool-rail { grid-auto-flow: column; grid-auto-columns: 40px; overflow-x: auto; }
+  .spr-tool-rail { grid-auto-flow: column; grid-auto-columns: 40px; }
   .spr-board-row.is-full-pitch .spr-board-stage,
   .spr-board-row.is-half-pitch .spr-board-stage {
     width: 100%;

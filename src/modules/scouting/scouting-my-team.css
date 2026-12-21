@@ -169,9 +169,7 @@
 
 #scoutingWorkspace .scouting-my-team-side .scouting-unassigned-squad {
   gap: 6px;
-  padding: 10px 0 0;
   border: 0;
-  border-top: 1px solid var(--scout-line);
   border-radius: 0;
   background: transparent;
   box-shadow: none;

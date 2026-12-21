@@ -9,9 +9,7 @@
 
 #analysisRoomWorkspace .video-analysis-presentation-stage-v2__header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
-  align-items: start;
 }
 
 #analysisRoomWorkspace .video-analysis-presentation-stage-v2__header h3 {

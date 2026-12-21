@@ -234,7 +234,7 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
     const schedule = sidebar.locator('.platform-nav-item[data-open-workspace="schedule"]');
     const legend = page.locator("#dashboardSchedulePreview .dashboard-schedule-legend");
     const home = page.locator(".platform-home-view.is-active");
-    const birthday = home.locator(".home-club-tools [data-dashboard-open-birthday-calendar]");
+    const birthday = home.locator(".home-timeline .home-birthday-row");
     const railBlue = [21, 34, 53];
     const railLight = [239, 246, 255];
     const indicator = [120, 181, 255];
@@ -281,7 +281,9 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
       await expectColor(home.locator(".platform-home-hero .workspace-heading"), "color", isDark ? [255, 255, 255] : [17, 24, 39]);
       await expect(home.locator(".platform-home-welcome")).toHaveCount(0);
       await expect(birthday).toBeVisible();
-      await expect(birthday).toContainText("Today · Avery Stone");
+      await expect(birthday).toContainText("Avery Stone");
+      await expect(birthday).toContainText("Turns 25");
+      await expect(home.locator(".home-day-list")).not.toContainText("Blake River");
       const todayStyles = await birthday.locator(".home-copy small").evaluate((text) => {
         let node = text;
         while (node.parentElement && getComputedStyle(node).backgroundColor === "rgba(0, 0, 0, 0)") node = node.parentElement;

@@ -1,6 +1,7 @@
 import { escapeHtml as esc } from "../../core/runtime-ui-helpers.mjs";
 import { formatHomeDate, isDateInHomeSeason } from "./home-season-dates.mjs";
 import { homeField, homeIcon as icon } from "./home-icons.mjs";
+import { renderDayBirthdays } from "./home-birthdays.mjs";
 
 const dayLabel = new Intl.DateTimeFormat("en-GB", {
   weekday: "long", month: "long", day: "numeric", timeZone: "UTC",
@@ -54,17 +55,6 @@ export function renderHomeFeature(day, access = {}) {
     <div class="home-meetings">${meetingButton(day, false)}${meetingButton(day, true)}</div>`;
 }
 
-export function renderHomeTools(calendar, leaderboard) {
-  const birthday = calendar?.next || calendar?.items?.[0];
-  const today = Number(birthday?.daysUntil) === 0 || birthday?.relativeLabel === "Today";
-  const label = today ? `Today · ${birthday.name || "Player"}`
-    : birthday ? `Next · ${birthday.dateLabel || birthday.nextBirthday}` : "View calendar";
-  return `<div class="home-club-tools">${leaderboard}
-    <button type="button" class="dashboard-birthday-card${today ? " has-birthday-today" : ""}" data-dashboard-open-birthday-calendar>
-      ${icon("cake")}<span class="home-copy"><strong>Birthdays</strong><small>${esc(label)}</small></span>${icon("right")}
-    </button></div>`;
-}
-
 function renderRow(item, focus) {
   const status = item.ended ? "Ended" : item.ongoing ? "In progress" : focus ? "Up next" : "";
   const time = item.ended ? tick : `<span class="home-timing">${esc(item.time || item.range)}
@@ -77,7 +67,7 @@ function renderRow(item, focus) {
   </button>`;
 }
 
-export function renderHomeTimeline(day, remaining, season, todayValue) {
+export function renderHomeTimeline(day, remaining, season, todayValue, birthdays = []) {
   const { date, today, rows, focus, time, zone } = day;
   const visible = remaining && today ? rows.filter((row) => !row.ended) : rows;
   const current = `<div class="home-now" title="${esc(zone || "Local time")}">Now · ${time}</div>`;
@@ -90,15 +80,22 @@ export function renderHomeTimeline(day, remaining, season, todayValue) {
   }).join("");
   const empty = day.loading ? "Loading day schedule…" : day.unavailable ? "Team agenda unavailable."
     : rows.length ? "No more activities today" : "No scheduled activities";
-  return `<div class="home-timeline-head"><strong>Day schedule</strong>${controls}</div>
+  const showNote = !visible.length && (!birthdays.length || day.loading || day.unavailable || rows.length);
+  return `<div class="home-timeline-head">
+      <strong>Day schedule</strong>
+      <button type="button" class="home-birthday-calendar" data-dashboard-open-birthday-calendar
+        aria-label="Upcoming birthdays" title="Upcoming birthdays" aria-haspopup="dialog">${icon("cake")}</button>
+      ${controls}
+    </div>
     <div class="home-timeline-date">
       <h2>${dayLabel.format(new Date(date + "T00:00:00Z")).replace(",", "")}</h2>
       <button type="button" data-home-step="-1" aria-label="Previous day" ${date === season?.startsOn ? "disabled" : ""}>${icon("prev")}</button>
       <button type="button" data-home-step="1" aria-label="Next day" ${date === season?.endsOn ? "disabled" : ""}>${icon("right")}</button>
     </div>
     <div class="home-day-list">
+      ${renderDayBirthdays(birthdays, date < todayValue)}
       ${list}${today && !focus && rows.length ? current : ""}
-      ${visible.length ? "" : `<p class="home-day-note">${empty}</p>`}
+      ${showNote ? `<p class="home-day-note">${empty}</p>` : ""}
     </div>`;
 }
 

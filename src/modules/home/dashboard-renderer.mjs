@@ -3,7 +3,9 @@ import {
   getHomeAppearanceSections,
   getHomeSectionAppearance,
 } from "../../core/appearance-governance.mjs";
-import { renderHomeFeature, renderHomeTools } from "./home-day-renderer.mjs";
+import { renderHomeFeature } from "./home-day-renderer.mjs";
+import { getBirthdayCalendarItems, renderBirthdayAvatar } from "./home-birthdays.mjs";
+import { formatHomeDate } from "./home-season-dates.mjs";
 import { renderHomeLeaderboardMount } from "./leaderboard-home-mount.mjs";
 import { renderHomeUpcomingLineupCard } from "./upcoming-lineup-card.mjs";
 
@@ -137,7 +139,7 @@ export function createDashboardHomeCardsRenderer(dependencies = {}) {
           <div class="home-coach-column">
             <section class="home-feature">${renderHomeFeature(initialDay)}</section>
             ${renderHomeUpcomingLineupCard(context, escapeHtml)}
-            ${renderHomeTools(context.birthdayCalendar, leaderboard)}
+            ${leaderboard ? `<div class="home-club-tools">${leaderboard}</div>` : ""}
           </div>
           <div class="dashboard-calendar-stack">
             <aside id="dashboardSchedulePreview" class="dashboard-schedule-preview" aria-label="Current month schedule"></aside>
@@ -238,63 +240,6 @@ export function createDashboardHomeCardsRenderer(dependencies = {}) {
   `;
   }
 
-  function getBirthdayInitials(item = {}) {
-    return (
-      String(item.name || "Player")
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((part) => part[0])
-        .join("")
-        .slice(0, 2)
-        .toUpperCase() || "P"
-    );
-  }
-
-  function renderBirthdayAvatar(item = {}, className = "dashboard-birthday-avatar") {
-    const photoUrl = String(item.photoUrl || "").trim();
-    const safeClassName = escapeHtml(className);
-    const initials = escapeHtml(getBirthdayInitials(item));
-    return `
-      <span class="${safeClassName}${photoUrl ? " has-photo" : " is-initials"}" aria-label="${escapeHtml(`${item.name || "Player"} profile image`)}">
-        ${
-          photoUrl
-            ? `<img src="${escapeHtml(photoUrl)}" alt="" loading="lazy" onerror="this.hidden=true;this.closest('.dashboard-birthday-avatar')?.classList.remove('has-photo');this.closest('.dashboard-birthday-avatar')?.classList.add('is-initials');">`
-            : `<strong>${initials}</strong>`
-        }
-        ${photoUrl ? `<strong>${initials}</strong>` : ""}
-      </span>
-    `;
-  }
-
-  function getBirthdayItemKey(item = {}) {
-    const birthdayItem = item || {};
-    return `${birthdayItem.id || ""}|${birthdayItem.nextBirthday || ""}|${birthdayItem.name || ""}`;
-  }
-
-  function getBirthdayCalendarItems(calendar = {}, limit = 20) {
-    const items = Array.isArray(calendar.items) ? calendar.items : [];
-    const nextBirthday = calendar.next || items[0] || null;
-    const seen = new Set();
-    const birthdayItems = [];
-    const addItem = (item) => {
-      if (!item) {
-        return;
-      }
-      const key = getBirthdayItemKey(item);
-      if (seen.has(key)) {
-        return;
-      }
-      seen.add(key);
-      birthdayItems.push(item);
-    };
-    const matchingNextItem = nextBirthday
-      ? items.find((item) => getBirthdayItemKey(item) === getBirthdayItemKey(nextBirthday))
-      : null;
-    addItem(matchingNextItem || nextBirthday);
-    items.forEach(addItem);
-    return birthdayItems.slice(0, limit);
-  }
-
   function getBirthdayAgeText(item = {}, fallback = "") {
     const age = Number(item.turningAge);
     if (!Number.isFinite(age) || age <= 0) {
@@ -306,7 +251,7 @@ export function createDashboardHomeCardsRenderer(dependencies = {}) {
   function renderBirthdayModalItem(item = {}) {
     const dateLabel = item.dateLabel || item.nextBirthday || "Upcoming";
     const ageText = getBirthdayAgeText(item, "--");
-    const relativeText = item.relativeLabel ? `(${item.relativeLabel})` : "Upcoming";
+    const relativeText = item.relativeLabel ? `(${item.relativeLabel})` : "";
     const detail = [
       item.number ? `#${item.number}` : "",
       item.primaryRole || "",
@@ -321,7 +266,7 @@ export function createDashboardHomeCardsRenderer(dependencies = {}) {
         </span>
         <span class="dashboard-birthday-modal-age">
           <strong>${escapeHtml(ageText)}</strong>
-          <small>${escapeHtml(relativeText)}</small>
+          ${relativeText ? `<small>${escapeHtml(relativeText)}</small>` : ""}
         </span>
       </div>
     `;
@@ -329,7 +274,11 @@ export function createDashboardHomeCardsRenderer(dependencies = {}) {
 
   function renderBirthdayCalendarModal(context = {}) {
     const calendar = context.birthdayCalendar || {};
+    const date = context.birthdayDate;
     const birthdayItems = getBirthdayCalendarItems(calendar, 12);
+    const count = birthdayItems.length;
+    const heading = date ? formatHomeDate(date) : "Upcoming birthdays";
+    const summary = count ? `${count} ${date ? "" : "upcoming "}${count === 1 ? "birthday" : "birthdays"}` : "No birthdays to show";
     return `
     <div class="dashboard-modal-backdrop" data-dashboard-modal-close></div>
     <section
@@ -342,8 +291,8 @@ export function createDashboardHomeCardsRenderer(dependencies = {}) {
       <header class="dashboard-modal-head">
         <div>
           <p class="dashboard-modal-kicker">Birthday Calendar</p>
-          <h2 id="dashboardBirthdayCalendarTitle">Upcoming birthdays</h2>
-          <small>${escapeHtml(birthdayItems.length ? `${birthdayItems.length} upcoming birthdays` : "No birthdays to show")}</small>
+          <h2 id="dashboardBirthdayCalendarTitle">${escapeHtml(heading)}</h2>
+          <small>${escapeHtml(summary)}</small>
         </div>
         <button type="button" class="dashboard-modal-close" data-dashboard-modal-close aria-label="Close birthdays">x</button>
       </header>

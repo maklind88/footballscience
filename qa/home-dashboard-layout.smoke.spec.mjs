@@ -80,6 +80,10 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
         openScheduleDate: (date) => { dashboardGrid.dataset.openedDate = date; },
         homeContextSelectors: {
           getTodayValue: () => "2026-05-09",
+          getBirthdayCalendar: (date) => ({ items: date === "2026-05-09" ? [
+            { name: "Avery Stone", turningAge: 25, nextBirthday: date, photoUrl: "/assets/pwa/icon-192.png" },
+            { name: "Blake River", turningAge: 26, nextBirthday: date, photoUrl: "data:image/png,broken" },
+          ] : [] }),
           getScheduleState: () => ({ events: [
             { date: "2026-05-09", type: "training", title: "Training", time: "10:00", note: "Pitch 1" },
             { date: "2026-05-14", type: "other", title: "December Protected Period" },
@@ -113,11 +117,19 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
         hero: rect(".home-feature"), timeline: rect(".home-timeline"),
         team: rect(".dashboard-presentation-card.is-team"), staff: rect(".dashboard-presentation-card.is-technical"),
         nextMatch: rect(".dashboard-upcoming-lineup-card"), calendar: rect("#dashboardSchedulePreview"),
-        leaderboard: rect(".dashboard-leaderboard-slot"), birthdays: rect("[data-dashboard-open-birthday-calendar]"),
+        leaderboard: rect(".dashboard-leaderboard-slot"),
         tools: rect(".home-club-tools"), overflow: document.documentElement.scrollWidth - innerWidth,
       };
     });
     const timeline = page.locator(".home-timeline");
+    const birthdays = timeline.locator(".home-birthday-row");
+    await expect(birthdays).toHaveCount(2);
+    await expect(timeline.locator(".home-day-list > :first-child")).toContainText("Avery Stone");
+    await expect(timeline.locator(".home-day-list > :nth-child(2)")).toContainText("Blake River");
+    await expect.poll(() => birthdays.first().locator("img").evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(birthdays.last().locator(".is-initials strong")).toBeVisible();
+    await expect(birthdays.last().locator(".is-initials strong")).toHaveText("BR");
+    await expect(birthdays.locator(".home-check")).toHaveCount(0);
     const training = timeline.getByRole("button", { name: /Training/ });
     await expect(timeline.locator(".home-row")).toHaveCount(5);
     await expect(timeline.locator(".home-check")).toHaveCount(2);
@@ -145,7 +157,8 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
     const before = await measure();
     expect(before.overflow).toBeLessThanOrEqual(0);
     expectCardBelow(before.timeline, before.calendar);
-    expectCardBelow(before.birthdays, before.leaderboard);
+    await expect(page.locator(".dashboard-birthday-card")).toHaveCount(0);
+    expect(Math.abs(before.leaderboard.width - before.tools.width)).toBeLessThan(1);
     if (width >= 1100) {
       expectSameRow(before.hero, before.nextMatch);
       expect(Math.abs(before.hero.width - before.nextMatch.width)).toBeLessThan(1);
@@ -190,6 +203,7 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
     await expect(page.getByRole("dialog", { name: "Team lunch" })).toBeHidden();
     await expect(training).toBeFocused();
     await timeline.getByRole("button", { name: "Remaining" }).click();
+    await expect(birthdays).toHaveCount(2);
     await expect(timeline.locator(".home-row")).toHaveCount(2);
     await timeline.getByRole("button", { name: "Show full day" }).click();
     await expect(timeline.locator(".home-row")).toHaveCount(5);
@@ -209,6 +223,7 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
     const inlineDay = calendar.locator(".dashboard-schedule-day-panel");
     await expect(day).toHaveAttribute("aria-pressed", "false");
     await day.press("Enter");
+    await expect(birthdays).toHaveCount(0);
     await expect(day).toHaveAttribute("aria-pressed", "true");
     await expect(day).toBeFocused();
     await expect(meetingDates).toHaveText(["Sun 10 May 2026", "Sun 10 May 2026"]);
@@ -233,6 +248,7 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
     const today = calendar.getByRole("button", { name: "Go to today" });
     await today.click();
     await expect(today).toBeFocused();
+    await expect(birthdays).toHaveCount(2);
     await expect(calendar.getByRole("button", { name: "Saturday, 9 May 2026. Training", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(inlineDay).toHaveCount(0);
     expect((await measure()).hero).toEqual(before.hero);
@@ -255,6 +271,7 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
     });
     await expect(dialog).toHaveCount(0);
     await expect(timeline).toBeHidden();
+    await expect(birthdays).toHaveCount(0);
     await expect(timeline.locator(".home-row")).toHaveCount(0);
     await expect(page.locator(".home-banner")).not.toContainText("Training");
     await expect(page.locator("[data-home-match-day]")).toHaveCount(0);

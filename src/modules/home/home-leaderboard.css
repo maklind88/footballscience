@@ -143,8 +143,7 @@ body.is-dark-mode .dashboard-leaderboard-load-error span {
 .home-club-tools .dashboard-leaderboard-summary-mount:not([hidden]) { display: grid; }
 .home-club-tools .dashboard-leaderboard-loading { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
-.home-club-tools .dashboard-leaderboard-summary-mount .leaderboard-home-summary,
-.home-coach-day .home-club-tools button.dashboard-birthday-card {
+.home-club-tools .dashboard-leaderboard-summary-mount .leaderboard-home-summary {
   display: grid;
   align-items: center;
   min-width: 0;
@@ -155,34 +154,6 @@ body.is-dark-mode .dashboard-leaderboard-load-error span {
   border-radius: 1rem;
   padding: .88rem 1rem;
   box-shadow: 0 2px 8px #10213a05;
-}
-
-.home-coach-day .home-club-tools button.dashboard-birthday-card {
-  grid-template-columns: 2.2rem minmax(0, 1fr) 1rem;
-  gap: .72rem;
-  min-height: 4.15rem;
-  cursor: pointer;
-  font: inherit;
-  line-height: 1.25;
-  transform: none;
-}
-
-.home-coach-day .home-club-tools button.dashboard-birthday-card:hover {
-  background: var(--fs-button-bg-hover, #eff3fa) !important;
-}
-
-.home-club-tools .dashboard-birthday-card > svg:first-child {
-  width: 2.2rem;
-  height: 2.2rem;
-  padding: .48rem;
-  color: #825998;
-  background: #f4edfb;
-  border-radius: .7rem;
-}
-
-.home-club-tools .has-birthday-today small { color: #8c4900; font-weight: 650; }
-body.is-dark-mode .home-club-tools .has-birthday-today small { color: #ffbf73; }
-.home-club-tools .dashboard-leaderboard-summary-mount .leaderboard-home-summary {
   grid-template-rows: auto 1fr;
   gap: .65rem;
   min-height: 13.2rem;

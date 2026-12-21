@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createDashboardHomeCardsRenderer } from "../src/modules/home/dashboard-renderer.mjs";
+import { birthdaysOn } from "../src/modules/home/home-birthdays.mjs";
+import { renderHomeTimeline } from "../src/modules/home/home-day-renderer.mjs";
 import { buildPlatformAppearanceConfigFromForm, normalizePlatformAppearanceConfig } from "../src/core/appearance-governance.mjs";
 
 function normalizeUserId(userId) {
@@ -82,9 +84,9 @@ test("home dashboard renderer emits top-level cards and keeps task ranking seman
   expect(rendered).toContain("Top 3");
   expect(rendered).toContain("Coach To-Do");
   expect(rendered).toContain("Player / Team Alerts");
-  expect(rendered).toContain("Birthdays");
-  expect(rendered).toContain("Next · Jul 24");
-  expect(rendered).toContain("data-dashboard-open-birthday-calendar");
+  expect(rendered).not.toContain("dashboard-birthday-card");
+  expect(rendered).not.toContain("Next · Jul 24");
+  expect(rendered).not.toContain("home-club-tools");
   expect(rendered).not.toContain("Bea Defender");
   expect(rendered).not.toContain("dashboard-birthday-spotlight");
   expect(rendered).not.toContain("dashboard-birthday-countdown");
@@ -106,18 +108,23 @@ test("home dashboard renderer emits top-level cards and keeps task ranking seman
   expect(ranked.map((task) => task.id)).toContain("2");
 });
 
-test("Home shows the birthday today in the shortcut, with player info in the calendar", () => {
+test("Home shows just the selected day's birthdays in the timeline and keeps the upcoming calendar", () => {
   const renderer = createDashboardHomeCardsRenderer();
+  const date = "2026-09-12";
   const context = {
     users: [], myOpenTasks: [], personalOpenTasks: [], delegatedOpenTasks: [],
     birthdayCalendar: { items: [
-      { name: "Evelyn Ijeh", dateLabel: "Sep 12", relativeLabel: "Today", daysUntil: 0, turningAge: 25 },
-      { name: "Bea Defender", dateLabel: "Sep 18", relativeLabel: "In 6 days", turningAge: 26 },
+      { name: "Evelyn Ijeh", dateLabel: "Sep 12", nextBirthday: date, relativeLabel: "Today", daysUntil: 0, turningAge: 25 },
+      { name: "Bea Defender", dateLabel: "Sep 18", nextBirthday: "2026-09-18", relativeLabel: "In 6 days", turningAge: 26 },
     ] },
   };
-  const rendered = renderer.render(context);
-  expect(rendered).toContain("has-birthday-today");
-  expect(rendered).toContain("Today · Evelyn Ijeh");
+  const birthdays = birthdaysOn(context.birthdayCalendar, date);
+  const rendered = renderHomeTimeline({ date, rows: [] }, false, null, date, birthdays);
+  expect(rendered).toContain("home-birthday-row");
+  expect(rendered).toContain("Evelyn Ijeh");
+  expect(rendered).toContain("Turns 25");
+  expect(rendered).not.toContain("No scheduled activities");
+  expect(renderHomeTimeline({ date, rows: [] }, false, null, "2026-09-13", birthdays)).toContain("Turned 25");
   expect(rendered).not.toContain("Bea Defender");
   const modal = renderer.renderBirthdayCalendarModal(context);
   expect(modal).toContain("Evelyn Ijeh");
@@ -125,6 +132,21 @@ test("Home shows the birthday today in the shortcut, with player info in the cal
   expect(modal).toContain("(Today)");
   expect(modal).toContain("Bea Defender");
   expect(modal).toContain("(In 6 days)");
+});
+
+test("Birthday rows handle shared dates, duplicate entries and escaped profile fields", () => {
+  const date = "2027-01-10";
+  const first = { id: "1", name: "Alex <B>", nextBirthday: date, photoUrl: '/image" onload="bad' };
+  const second = { id: "2", name: "Alex B", nextBirthday: date, turningAge: 24 };
+  const birthdays = birthdaysOn({ next: first, items: [first, second] }, date);
+  const html = renderHomeTimeline({ date, rows: [], unavailable: true }, false, null, date, birthdays);
+  expect(html.match(/class="home-birthday-row"/g)).toHaveLength(2);
+  expect(html).toContain("Alex &lt;B&gt;");
+  expect(html).not.toContain(' onload="bad');
+  expect(html).not.toContain("Turns 0");
+  expect(html).toContain("Turns 24");
+  expect(html).toContain("Team agenda unavailable");
+  expect(html).not.toContain("data-home-activity");
 });
 
 test("home dashboard renderer owns the birthday calendar modal", () => {

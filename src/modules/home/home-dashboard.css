@@ -25,7 +25,6 @@ body .platform-home-view.is-active {
 .platform-home-view :is(
   .platform-home-hero,
   .dashboard-presentation-card,
-  .dashboard-birthday-card,
   .dashboard-upcoming-lineup-card,
   .dashboard-schedule-month-card,
   .leaderboard-home-summary,
@@ -39,7 +38,6 @@ body .platform-home-view.is-active {
 .platform-home-view :is(
   .platform-home-hero,
   .dashboard-presentation-card,
-  .dashboard-birthday-card:not(.has-birthday-today),
   .dashboard-upcoming-lineup-card,
   .dashboard-schedule-month-card,
   .leaderboard-home-summary,
@@ -76,8 +74,6 @@ body.is-dark-mode.has-dashboard-chat-widget.is-dashboard-chat-closed[data-active
   .platform-home-hero .workspace-heading,
   .dashboard-panel-head h2,
   .dashboard-presentation-copy h2,
-  .dashboard-birthday-spotlight-copy h3,
-  .dashboard-birthday-copy strong,
   .dashboard-birthday-empty strong,
   .dashboard-match-gateway-head h2,
   .dashboard-match-gateway-empty strong,
@@ -92,11 +88,8 @@ body.is-dark-mode.has-dashboard-chat-widget.is-dashboard-chat-closed[data-active
 .platform-home-view :is(
   .platform-home-hero .workspace-date,
   .platform-home-hero .dashboard-welcome,
-  .dashboard-panel:not(.has-birthday-today) .dashboard-card-kicker,
+  .dashboard-panel .dashboard-card-kicker,
   .dashboard-panel-count,
-  .dashboard-birthday-spotlight:not(.is-today) .dashboard-birthday-spotlight-copy p,
-  .dashboard-birthday-spotlight-copy small,
-  .dashboard-birthday-copy small,
   .dashboard-birthday-empty span,
   .dashboard-match-gateway-date,
   .dashboard-match-gateway-empty span,
@@ -116,8 +109,6 @@ body.is-dark-mode.has-dashboard-chat-widget.is-dashboard-chat-closed[data-active
 .platform-home-view :is(
   .dashboard-presentation-visual,
   .leaderboard-home-visual,
-  .dashboard-birthday-spotlight:not(.is-today),
-  .dashboard-birthday-item,
   .dashboard-birthday-empty,
   .dashboard-match-history-item header,
   .dashboard-top-task-row,
@@ -314,6 +305,10 @@ body.is-dark-mode .home-coach-day {
   }
   .home-feature .home-banner h2 { font-size: clamp(1.65rem, 2.35vw, 2.4rem); }
   .home-coach-column .home-club-tools { grid-column: 1 / -1; }
+  .home-coach-column:not(:has(.home-club-tools)) {
+    grid-template-rows: minmax(var(--home-top-height), auto);
+    min-height: 0;
+  }
   .home-coach-day .home-coach-column .dashboard-match-banner { min-height: clamp(7rem, 18svh, 9rem); }
 }
 
@@ -474,7 +469,7 @@ body.is-dark-mode .home-coach-day {
   text-overflow: ellipsis;
 }
 
-.home-coach-day :is(.home-meetings, .home-club-tools) button > svg:last-child {
+.home-coach-day .home-meetings button > svg:last-child {
   width: .92rem;
   color: var(--home-muted);
 }

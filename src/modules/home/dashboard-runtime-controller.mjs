@@ -1,5 +1,6 @@
 import { canViewHomeTask } from "./tasks.mjs";
 import { createHomeDayController } from "./home-day-controller.mjs";
+import { birthdaysOn } from "./home-birthdays.mjs";
 import { clampHomeSeasonDate } from "./home-season-dates.mjs";
 import { createHomeSeasonPicker } from "./home-season-picker.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
@@ -375,18 +376,25 @@ export function createDashboardRuntimeController(dependencies = {}) {
     }
   }
 
-  function showBirthdayCalendarModal() {
+  function showBirthdayCalendarModal(trigger) {
     if (documentRef.body?.dataset.activeWorkspace && documentRef.body.dataset.activeWorkspace !== "home") {
       return;
     }
     const currentUser = getCurrentUser();
-    if (!currentUser) {
+    if (!currentUser || !canAccessSchedule()) {
       return;
     }
     const root = getModalRoot();
-    const users = getUsers().filter((user) => user.status === "active");
-    const context = getHomeContext(currentUser, users, readTasks());
-    root.innerHTML = homeCardsRenderer.renderBirthdayCalendarModal(context);
+    const today = getTodayValue();
+    const birthdayDate = trigger?.dataset.dashboardOpenBirthdayCalendar === "day" ? getHomeDate(today) : "";
+    const calendar = homeContextSelectors.getBirthdayCalendar(birthdayDate || today);
+    const birthdayCalendar = birthdayDate ? {
+      items: birthdaysOn(calendar, birthdayDate).map((item) => ({
+        ...item, relativeLabel: birthdayDate === today ? "Today" : "",
+      })),
+    } : calendar;
+    root.innerHTML = homeCardsRenderer.renderBirthdayCalendarModal({ birthdayCalendar, birthdayDate });
+    modalAfterClose = () => trigger?.focus({ preventScroll: true });
     root.hidden = false;
     root.querySelector("[data-dashboard-modal-close]")?.focus();
   }
@@ -477,6 +485,8 @@ export function createDashboardRuntimeController(dependencies = {}) {
     if (!currentUser) {
       homeDay.reset();
       seasonPicker.reset();
+      schedulePreviewMonthValue = "";
+      schedulePreviewSelectedDate = "";
       ui.dashboardGrid.innerHTML = "";
       if (schedulePreview) {
         schedulePreview.innerHTML = "";
@@ -542,8 +552,9 @@ export function createDashboardRuntimeController(dependencies = {}) {
       showTutorialModal();
       return true;
     }
-    if (event.target.closest("[data-dashboard-open-birthday-calendar]")) {
-      showBirthdayCalendarModal();
+    const birthdayButton = event.target.closest("[data-dashboard-open-birthday-calendar]");
+    if (birthdayButton) {
+      showBirthdayCalendarModal(birthdayButton);
       return true;
     }
     const schedulePreviousButton = event.target.closest("[data-dashboard-schedule-prev]");

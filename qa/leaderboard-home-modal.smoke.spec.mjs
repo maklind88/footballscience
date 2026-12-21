@@ -124,14 +124,14 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
     images.every((image) => image.complete && image.naturalWidth > 0))).toBe(true);
   const openButton = summary.getByRole("button", { name: "Open", exact: true });
   await expect(openButton).toBeVisible();
-  const [shortcut, birthday, opener] = await Promise.all([
+  const [shortcut, tools, opener] = await Promise.all([
     summary.boundingBox(),
-    page.locator(".home-club-tools [data-dashboard-open-birthday-calendar]").boundingBox(),
+    page.locator(".home-club-tools").boundingBox(),
     openButton.boundingBox(),
   ]);
-  expect(birthday.y).toBeGreaterThanOrEqual(shortcut.y + shortcut.height);
-  expect(Math.abs(shortcut.width - birthday.width)).toBeLessThanOrEqual(2);
-  expect(Math.abs(shortcut.x - birthday.x)).toBeLessThanOrEqual(2);
+  await expect(page.locator(".home-club-tools [data-dashboard-open-birthday-calendar]")).toHaveCount(0);
+  expect(Math.abs(shortcut.width - tools.width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(shortcut.x - tools.x)).toBeLessThanOrEqual(2);
   expect(opener.width).toBeGreaterThanOrEqual(40);
   expect(opener.height).toBeGreaterThanOrEqual(40);
   const [first, joint, third] = await summary.locator(".leaderboard-podium-card").evaluateAll((cards) =>

@@ -5477,12 +5477,9 @@ test("Home keeps the day timeline below the calendar and opens the correct match
   const presentationBand = page.locator(".dashboard-presentation-band");
   await expect(presentationBand.locator(".dashboard-presentation-card")).toHaveCount(2);
   await expect(presentationBand.locator("#dashboardSchedulePreview")).toBeVisible();
-  const birthdayCard = presentationBand.locator(".home-club-tools button.dashboard-birthday-card[data-dashboard-open-birthday-calendar]");
-  await expect(birthdayCard).toBeVisible();
-  await expect(birthdayCard).toContainText("Birthdays");
-  await expect(birthdayCard).toContainText("Next · May 12");
-  await expect(birthdayCard).not.toContainText(/Blake River|Casey Vale|Drew Lane/);
-  await birthdayCard.click();
+  await expect(presentationBand.locator(".dashboard-birthday-card, .home-birthday-row")).toHaveCount(0);
+  const birthdayCalendar = presentationBand.getByRole("button", { name: "Upcoming birthdays" });
+  await birthdayCalendar.click();
   const birthdayModal = page.locator("[data-dashboard-birthday-modal]");
   await expect(birthdayModal).toBeVisible();
   await expect(birthdayModal).toContainText("Avery Stone");
@@ -5523,11 +5520,11 @@ test("Home keeps the day timeline below the calendar and opens the correct match
   expect(clubBox.y).toBeGreaterThan(lineupBox.y + lineupBox.height);
   expect(Math.abs(clubBox.width - columnBox.width)).toBeLessThanOrEqual(1);
   expect(Math.abs(lineupBox.x + lineupBox.width - columnBox.x - columnBox.width)).toBeLessThanOrEqual(1);
-  const stableHomeCardLocator = column.locator(".dashboard-presentation-card, .dashboard-birthday-card, .dashboard-upcoming-lineup-card");
+  const stableHomeCardLocator = column.locator(".dashboard-presentation-card, .dashboard-upcoming-lineup-card");
   const stableHomeCardHeightsBefore = await stableHomeCardLocator.evaluateAll((cards) =>
     cards.map((card) => card.getBoundingClientRect().height)
   );
-  expect(stableHomeCardHeightsBefore).toHaveLength(4);
+  expect(stableHomeCardHeightsBefore).toHaveLength(3);
   const meetingButtons = column.locator(".dashboard-presentation-card [data-dashboard-open-presentation]");
   await expect(meetingButtons).toHaveCount(2);
   for (const button of await meetingButtons.all()) {
@@ -5586,6 +5583,18 @@ test("Home keeps the day timeline below the calendar and opens the correct match
   stableHomeCardHeightsAfter.forEach((height, index) => {
     expect(Math.abs(height - stableHomeCardHeightsBefore[index])).toBeLessThanOrEqual(1.5);
   });
+  const birthday = timeline.locator(".home-day-list > .home-birthday-row:first-child");
+  await calendar.locator('[data-dashboard-select-schedule-date="2026-05-12"]').click();
+  await expect(birthday).toContainText("Avery Stone");
+  await expect(birthday).toContainText("Turns 25");
+  await birthday.click();
+  await expect(birthdayModal).toContainText("Tue 12 May 2026");
+  await expect(birthdayModal).not.toContainText(/Today|Blake River/);
+  await page.keyboard.press("Escape");
+  await expect(birthday).toBeFocused();
+  await calendar.locator('[data-dashboard-select-schedule-date="2026-05-14"]').click();
+  await expect(birthday).toContainText("Blake River");
+  await expect(birthday).toContainText("Turns 26");
   const matchDay = calendar.locator('[data-dashboard-select-schedule-date="2026-05-16"]');
   await matchDay.click();
   await expect(page.locator('[data-workspace-view="home"].is-active')).toBeVisible();
@@ -5596,7 +5605,8 @@ test("Home keeps the day timeline below the calendar and opens the correct match
   await expect(timeline).toContainText("Team agenda unavailable.");
   await expect(timeline.locator(".home-row")).toHaveCount(0);
   await expect(column.locator(".home-banner h2")).toHaveText("NCC - Boston");
-  await birthdayCard.click();
+  await expect(birthday).toHaveCount(0);
+  await birthdayCalendar.click();
   await expect(birthdayModal).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(birthdayModal).toHaveCount(0);
@@ -5715,9 +5725,10 @@ test("Home highlights a birthday today and Team Meeting opens the generated birt
   await bootApp(page);
   await openWorkspace(page, "home");
 
-  const birthdayCard = page.locator(".dashboard-birthday-card");
-  await expect(birthdayCard).toHaveClass(/has-birthday-today/);
-  await expect(birthdayCard).toContainText("Today · Evelyn Ijeh");
+  const birthdayCard = page.locator(".home-day-list > .home-birthday-row:first-child");
+  await expect(birthdayCard).toContainText("Evelyn Ijeh");
+  await expect(birthdayCard).toContainText("Turns 25");
+  await expect(birthdayCard.locator(".dashboard-birthday-avatar")).toHaveText("EI");
   await birthdayCard.click();
   const birthdayDialog = page.locator("[data-dashboard-birthday-modal]");
   await expect(birthdayDialog).toBeVisible();

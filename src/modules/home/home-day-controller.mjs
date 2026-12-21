@@ -1,6 +1,7 @@
 import { homeClock, selectHomeDay } from "./home-day.mjs";
 import { renderActivity, renderHomeFeature, renderHomeTimeline } from "./home-day-renderer.mjs";
 import { createHomeAgenda } from "./home-agenda.mjs";
+import { birthdaysOn } from "./home-birthdays.mjs";
 import { renderHomeUpcomingLineupCard } from "./upcoming-lineup-card.mjs";
 import { isDateInHomeSeason } from "./home-season-dates.mjs";
 
@@ -28,6 +29,7 @@ export function createHomeDayController({
 }) {
   let day, agenda, context, access, timer, scope, date, today, season;
   let teamZone = "";
+  let birthdays = [];
   let remaining = false;
   let detail = null;
   const grid = () => getGrid()?.querySelector?.(".home-coach-day");
@@ -62,6 +64,7 @@ export function createHomeDayController({
     context = day = scope = null;
     agenda = undefined;
     teamZone = "";
+    birthdays = [];
     remaining = false;
   }
 
@@ -83,7 +86,7 @@ export function createHomeDayController({
     const timeline = root.querySelector(".home-timeline");
     update(feature, renderHomeFeature(day.overview, access), doc);
     timeline.hidden = !access.schedule;
-    if (access.schedule) update(timeline, renderHomeTimeline(day, remaining, season, today), doc);
+    if (access.schedule) update(timeline, renderHomeTimeline(day, remaining, season, today, birthdays), doc);
     else update(timeline, "", doc);
     if (dialog()?.open && day.rows[detail]) update(dialog(), renderActivity(day, day.rows[detail], access), doc);
   }
@@ -143,6 +146,10 @@ export function createHomeDayController({
       schedule: canAccessSchedule(), matchDate: upcomingLineup?.dateValue,
       session: canAccessWorkspace("session-planner"), period: canAccessWorkspace("periodization"),
     };
+    // Resolve against the selected day, even outside today's upcoming birthday window.
+    // Keep profile events out of the agenda indices used by activity navigation.
+    const calendar = date === today ? options.context?.birthdayCalendar : null;
+    birthdays = access.schedule ? birthdaysOn(calendar ?? selectors.getBirthdayCalendar?.(date), date) : [];
     if (!options.context || upcomingLineup !== context.upcomingLineup) {
       root.querySelector(".dashboard-upcoming-lineup-card").outerHTML = renderHomeUpcomingLineupCard({
         ...context, homeDate: date, upcomingLineup, canAccessSchedule: access.schedule,

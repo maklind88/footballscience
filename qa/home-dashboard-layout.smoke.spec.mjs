@@ -117,7 +117,7 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
         hero: rect(".home-feature"), timeline: rect(".home-timeline"),
         team: rect(".dashboard-presentation-card.is-team"), staff: rect(".dashboard-presentation-card.is-technical"),
         nextMatch: rect(".dashboard-upcoming-lineup-card"), calendar: rect("#dashboardSchedulePreview"),
-        leaderboard: rect(".dashboard-leaderboard-slot"),
+        leaderboard: rect("#leaderboardSummary .leaderboard-home-summary"),
         tools: rect(".home-club-tools"), overflow: document.documentElement.scrollWidth - innerWidth,
       };
     });
@@ -167,9 +167,8 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
       expect(before.calendar.width / before.calendar.height).toBeGreaterThan(.9);
       expect(before.calendar.width / before.calendar.height).toBeLessThan(1.15);
       if (width >= 1440) expect(before.calendar.width).toBeLessThan(before.nextMatch.width);
-      expectNextRow(before.tools, before.hero);
-      expect(Math.abs(before.tools.left - before.hero.left)).toBeLessThan(1);
-      expect(Math.abs(before.tools.right - before.nextMatch.right)).toBeLessThan(1);
+      expectCardBelow(before.leaderboard, before.hero);
+      expect(before.tools.right).toBeLessThan(before.nextMatch.left);
     } else {
       expectCardBelow(before.tools, before.nextMatch);
     }
@@ -287,6 +286,8 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
     await expect(podium).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Award first points" })).toBeVisible();
     await page.locator(".home-club-tools").screenshot({ path: info.outputPath("before-points.png") });
-    expect((await measure()).overflow).toBeLessThanOrEqual(0);
+    const empty = await measure();
+    expect(empty.overflow).toBeLessThanOrEqual(0);
+    if (width >= 1100) expectCardBelow(empty.leaderboard, empty.hero);
   });
 }

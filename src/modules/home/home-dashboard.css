@@ -304,7 +304,7 @@ body.is-dark-mode .home-coach-day {
     container: home-activity / inline-size;
   }
   .home-feature .home-banner h2 { font-size: clamp(1.65rem, 2.35vw, 2.4rem); }
-  .home-coach-column .home-club-tools { grid-column: 1 / -1; }
+  .home-coach-column .home-club-tools { grid-column: 1; }
   .home-coach-column:not(:has(.home-club-tools)) {
     grid-template-rows: minmax(var(--home-top-height), auto);
     min-height: 0;

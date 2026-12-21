@@ -2,6 +2,8 @@
 @import url("./src/modules/periodization/periodization-focus.css");
 @import url("./src/modules/periodization/periodization-delivery.css");
 @import url("./src/modules/periodization/periodization-month-nav.css");
+@import url("./src/modules/periodization/periodization-week-board.css");
+@import url("./src/modules/periodization/periodization-day-overview.css");
 
 .periodization-day-view-hero {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
@@ -371,16 +373,6 @@ body.is-dark-mode .platform-periodization-view .periodization-day-card:is(.is-se
     align-items: stretch;
     flex-direction: column;
     padding: 1rem;
-  }
-
-  .platform-periodization-view .periodization-week-grid {
-    grid-template-columns: repeat(7, minmax(8rem, 1fr));
-    overflow-x: auto;
-  }
-
-  .platform-periodization-view .periodization-day-md {
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
 }
 

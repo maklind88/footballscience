@@ -67,10 +67,19 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
         await expect(panel).toHaveCSS("background-image", "none");
       }
       const weekGrid = week.locator(".periodization-week-grid");
-      if (layout === "mobile") {
-        await expect(weekGrid).toHaveCSS("overflow-x", "auto");
-        expect(await weekGrid.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+      await expect(weekGrid.locator('[aria-current="date"]')).toHaveAttribute("data-periodization-date", "2026-05-06");
+      const cards = weekGrid.locator(".periodization-day-card");
+      await expect(cards).toHaveCount(7);
+      expect(await weekGrid.evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+      const rects = await cards.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+      for (const [index, rect] of rects.slice(1).entries()) {
+        if (layout === "mobile") expect(rect.top).toBeGreaterThanOrEqual(rects[index].bottom - 1);
+        else expect(rect.left).toBeGreaterThanOrEqual(rects[index].right - 1);
       }
+      await expect(training.locator(".pw-focus")).toHaveText("In Possession");
+      await expect(training.locator(".periodization-load-gauge")).toBeVisible();
+      await expect(training.locator(".periodization-pitch-icon")).toBeVisible();
+      await week.screenshot({ path: testInfo.outputPath("periodization-week.png") });
       for (const [tone, values] of Object.entries(calendarTones[mode])) {
         const image = await week.locator(`.periodization-day-card.is-${tone}`).first().evaluate((e) => getComputedStyle(e).backgroundImage);
         expect(image).toContain(cssColor(values));
@@ -117,6 +126,10 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
       const panel = period.getByRole("complementary", { name: "Selected training day" });
       const edit = panel.getByRole("button", { name: "Edit training day" });
       await expect(panel).toHaveCSS("background-color", panelColor);
+      await expect(panel.locator(".periodization-load-gauge")).toBeVisible();
+      await expect(panel.locator(".periodization-pitch-icon")).toBeVisible();
+      await expect(panel.locator(".pv-priorities")).toContainText("In Possession");
+      expect(await panel.evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
       await expect(edit).toBeVisible();
       await expect(edit).toHaveText("");
       await expect(edit).toHaveAttribute("title", "Edit training day");

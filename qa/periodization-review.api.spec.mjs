@@ -140,6 +140,37 @@ test("Session access alone cannot reveal local block notes, a Coach gets only a 
   expect(panel).not.toContain("private");
 });
 
+test("The week and day only summarize accessible plans for this date and preserve missing block numbers", () => {
+  const date = "2026-08-26";
+  let available = false;
+  const session = { date, blocks: [
+    { label: "Warm Up", title: "Warmup exercise", minutes: 10 },
+    { label: "Block 1", title: "Pressing", minutes: 15 },
+    { label: "Block 3", title: "Finish & shoot", minutes: 25, postSessionNotes: "Private" },
+  ] };
+  const renderer = createPeriodizationRenderer({
+    canCheckWeekPlan: () => available,
+    getDay: () => ({ daySchedule: "Training", subPhases: ["Build Up"], nutritionPlan: "Lunch", preTrainingVideo: "Video preview" }),
+    parseDateValue: value => new Date(value + "T12:00:00"),
+    formatDateValue: value => value.toISOString().slice(0, 10),
+    getSessionPlannerState: () => ({ sessions: { [date]: session } }),
+  });
+  const overview = () => renderer.renderWorkspace({ selectedYear: 2026, selectedMonthIndex: 7 }).bodyHtml;
+  const day = () => renderer.renderDayOverlay(date, "view");
+  expect(overview() + day()).not.toMatch(/Pressing|Finish &amp; shoot|40 min/);
+  available = true;
+  const view = day();
+  expect(overview()).toContain('class="pw-plan">2 blocks · 40 min');
+  expect(view).toContain("2 blocks · 40 min");
+  expect(view).toMatch(/Block 3<\/span>\s*<strong>Finish &amp; shoot/);
+  expect(view).not.toMatch(/Block 2|Warmup exercise|Private/);
+  expect(view.match(/Build Up/g)).toHaveLength(1);
+  expect(view.indexOf("Lunch")).toBeLessThan(view.indexOf("Training Blocks"));
+  expect(view.indexOf("Training Blocks")).toBeLessThan(view.indexOf("Video preview"));
+  session.date = "2026-08-27";
+  expect(overview() + day()).not.toMatch(/Pressing|Finish &amp; shoot|40 min/);
+});
+
 test("Read-only Periodization hides empty fields and all destructive actions without affecting Sessions", () => {
   const renderer = createPeriodizationRenderer({
     parseDateValue: date => new Date(date + "T12:00:00"),

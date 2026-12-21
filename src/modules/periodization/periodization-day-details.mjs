@@ -1,4 +1,4 @@
-import { isSessionPlannerWarmUpBlock } from "../session-planner/session-planner-medical-block-rules.mjs";
+import { getSessionPlannerMedicalBlockRule, isSessionPlannerWarmUpBlock } from "../session-planner/session-planner-medical-block-rules.mjs";
 
 export function renderDayNavigation(date, shift, format, escape) {
   return [-1, 1].map(offset => {
@@ -18,12 +18,31 @@ export function renderFeedback() {
   </div>`;
 }
 
+function exerciseBlocks(session) {
+  return Array.isArray(session?.blocks) ? session.blocks.filter(block => !isSessionPlannerWarmUpBlock(block)) : [];
+}
+
+function hasExercise(block) {
+  const name = String(block?.title || "").trim().toLowerCase();
+  return name && !["new exercise", "empty block", "not set"].includes(name);
+}
+
 export function plannedSessionBlocks(session) {
-  return Array.isArray(session?.blocks) ? session.blocks.filter(block => {
-    const name = String(block?.title || "").trim().toLowerCase();
-    return name && !["new exercise", "empty block", "not set"].includes(name)
-      && !isSessionPlannerWarmUpBlock(block);
-  }) : [];
+  return exerciseBlocks(session).filter(hasExercise);
+}
+
+export function dayBlockTitles(day, session) {
+  const titles = new Map();
+  // Resolve the slot before dropping placeholders, so a gap never shifts the next exercise.
+  exerciseBlocks(session).forEach((block, index) => {
+    if (!hasExercise(block)) return;
+    const { blockNumber } = getSessionPlannerMedicalBlockRule(block, index + 1);
+    titles.set(blockNumber, String(block.title).trim());
+  });
+  return [1, 2, 3, 4].map(number => {
+    const manual = String(day["block" + number] ?? "").trim();
+    return manual && manual.toLowerCase() !== "not set" ? manual : titles.get(number);
+  });
 }
 
 export function sessionPlanSummary(session) {

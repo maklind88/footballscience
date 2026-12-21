@@ -10,7 +10,7 @@ import { gameModelSubPhases } from "../game-model/catalog.mjs";
 import { getIsoWeekNumber, renderDayReview, renderWeeklyFocus } from "./periodization-review.mjs";
 import { isTeamTraining, renderPlanCheck } from "./periodization-plan-check.mjs";
 import { isTrainingDay } from "./periodization-reuse.mjs";
-import { renderDayNavigation, renderFeedback, renderFold, sessionPlanSummary } from "./periodization-day-details.mjs";
+import { dayBlockTitles, renderDayNavigation, renderFeedback, renderFold, sessionPlanSummary } from "./periodization-day-details.mjs";
 import { insightFold } from "./periodization-insights.mjs";
 
 const subPhaseIdByLabel = new Map(gameModelSubPhases.map(({ id, label }) => [label, id]));
@@ -601,62 +601,44 @@ title="${escapeHtml(`${item.date.toLocaleDateString("en-US", { weekday: "short",
   `;
   }
 
-  function renderDayCard(date, monthIndex, item) {
+  function renderDayCard(date, monthIndex, item, session, today) {
     const dateValue = formatDateValue(date);
     const day = item?.day ?? getDay(dateValue);
-    const state = getState();
-    const isSelected = state?.selectedDate === dateValue;
-    const isOutsideMonth = date.getMonth() !== monthIndex;
-    const dayTone = getDayTone(day);
-    const loadTone = getLoadTone(day.physicalLoad);
-    const offDay = isOffDay(day);
-    const dayScheduleLabel = getDayScheduleLabel(day);
-    const matchDayLabel = getMatchDayDisplayLabel(dateValue, day, item?.events);
-    const loadLabel = offDay && loadTone === "off" ? "" : day.physicalLoad;
-    const pitchLabel = getPitchLabel(day.pitchSize);
-    const preTrainingVideoLabel = day.preTrainingVideo || "";
-    const phaseParts = [formatCardList(day.matchPhases), formatCardList(day.subPhases)].filter(Boolean);
-    const phaseLabel = phaseParts.join(" · ");
-    const pitchValue = pitchLabel ? `${renderPitchIcon(day.pitchSize)}${escapeHtml(pitchLabel)}` : "";
+    const isSelected = getState()?.selectedDate === dateValue;
+    const activity = getDayScheduleLabel(day);
+    const match = getMatchDayDisplayLabel(dateValue, day, item?.events);
+    const pitch = getPitchLabel(day.pitchSize);
+    const focus = day.mainFocus || formatCardList(day.subPhases) || formatCardList(day.matchPhases);
+    const plan = session && (!session.date || session.date === dateValue) && isTrainingDay(day)
+      ? sessionPlanSummary(session) : "";
+    const meter = renderLoadMeter(day.physicalLoad);
+    const fullDate = date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
     return `
-    <article
-      class="periodization-day-card is-${escapeHtml(dayTone)}${isSelected ? " is-selected" : ""}${
-        isOutsideMonth ? " is-outside-month" : ""
-      }"
-      ${matchDayLabel ? `style="grid-template-rows:auto minmax(2.35rem,auto) auto 1fr"` : ""}
-      data-periodization-date="${escapeHtml(dateValue)}"
-      role="button"
-      tabindex="0"
-    >
-      ${
-        canEdit()
-          ? `
-<button
-type="button"
-class="periodization-day-edit"
-data-periodization-edit-date="${escapeHtml(dateValue)}"
-aria-label="Edit ${escapeHtml(date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }))}"
->
-${renderActionIcon("pencil")}
-</button>
-`
-          : ""
-      }
-      <span class="periodization-day-topline"${matchDayLabel ? ` style="grid-row:1"` : ""}>
-        <strong>${escapeHtml(date.toLocaleDateString("en-US", { weekday: "short" }))}</strong>
-        <span>${date.getDate()}</span>
-      </span>
-      <span class="periodization-day-main${dayScheduleLabel ? "" : " is-empty"}"${matchDayLabel ? ` style="grid-row:2"` : ""}>
-        ${escapeHtml(dayScheduleLabel)}
-      </span>
-      ${matchDayLabel ? `<span class="periodization-day-md-row" style="grid-row:3"><i class="periodization-day-md">${escapeHtml(matchDayLabel)}</i></span>` : ""}
-      <span class="periodization-day-details"${matchDayLabel ? ` style="grid-row:4"` : ""}>
-        ${renderCardDetail("Video", escapeHtml(preTrainingVideoLabel))}
-        ${renderCardDetail("Phase", escapeHtml(phaseLabel))}
-        ${renderCardDetail("Load", renderLoadMeter(loadLabel), "is-load")}
-        ${renderCardDetail("Pitch", pitchValue, "is-pitch")}
-      </span>
-    </article>
+    <div class="periodization-day-slot">
+      <article
+        class="periodization-day-card is-${escapeHtml(getDayTone(day))}${isSelected ? " is-selected" : ""}${
+          date.getMonth() !== monthIndex ? " is-outside-month" : ""
+        }"
+        data-periodization-date="${escapeHtml(dateValue)}"
+        ${today && today === dateValue ? 'aria-current="date"' : ""}
+        role="button" tabindex="0"
+      >
+        <span class="periodization-day-topline">
+          <strong>${escapeHtml(date.toLocaleDateString("en-US", { weekday: "short" }))}</strong>
+          <span>${date.getDate()}</span>
+        </span>
+        ${activity ? `<span class="periodization-day-main">${escapeHtml(activity)}</span>` : ""}
+        ${match ? `<span class="periodization-day-md-row"><i class="periodization-day-md">${escapeHtml(match)}</i></span>` : ""}
+        ${focus ? `<span class="pw-focus" title="${escapeHtml(focus)}">${escapeHtml(focus)}</span>` : ""}
+        ${plan ? `<span class="pw-plan">${escapeHtml(plan)}</span>` : ""}
+        ${day.preTrainingVideo ? `<span class="pw-video" title="${escapeHtml(day.preTrainingVideo)}"><b>Video</b> ${escapeHtml(day.preTrainingVideo)}</span>` : ""}
+        ${meter ? `<span class="pw-load">${meter}</span>` : ""}
+        ${pitch ? `<span class="pw-pitch">${renderPitchIcon(day.pitchSize)}<span>${escapeHtml(pitch)}</span></span>` : ""}
+      </article>
+      ${canEdit() ? `<button type="button" class="periodization-day-edit"
+        data-periodization-edit-date="${escapeHtml(dateValue)}" aria-label="Edit ${escapeHtml(fullDate)}"
+        title="Edit training day">${renderActionIcon("pencil")}</button>` : ""}
+    </div>
   `;
   }
 
@@ -721,7 +703,7 @@ ${renderActionIcon("pencil")}
     return config ? renderMultiField(config.label, key, config.value, config.values, config.className) : "";
   }
 
-  function renderWeek(weekDates, monthIndex, sessions) {
+  function renderWeek(weekDates, monthIndex, sessions, today) {
     const weekNumber = getIsoWeekNumber(weekDates[0]);
     const model = getMicrocycleModel(weekDates);
     const days = model.days.map(item => ({ ...item, events: getScheduleEventsForDate(item.dateValue) }));
@@ -752,7 +734,7 @@ ${renderActionIcon("pencil")}
       ${check?.panel || ""}
       ${templates ? `<section id="${templates}" class="periodization-templates" aria-label="Microcycle templates" hidden></section>` : ""}
       <div class="periodization-week-grid">
-        ${days.map(item => renderDayCard(item.date, monthIndex, item)).join("")}
+        ${days.map(item => renderDayCard(item.date, monthIndex, item, sessions?.[item.dateValue], today)).join("")}
       </div>
     </section>
   `;
@@ -798,86 +780,66 @@ ${renderActionIcon("pencil")}
     return hasViewValue(value) ? renderViewItem(label, renderViewValue(value), className) : "";
   }
 
-  function isUnsetTrainingBlockValue(value) {
-    const text = String(value ?? "").trim().toLowerCase();
-    return !text || text === "not set";
-  }
-
-  function isPlannedExerciseTitle(value) {
-    const text = String(value ?? "").trim().toLowerCase();
-    return Boolean(text && text !== "new exercise" && text !== "empty block");
-  }
-
-  function getSessionPlannerBlockForPeriodizationLabel(dateValue, label) {
-    const blocks = getSessionPlannerState()?.sessions?.[dateValue]?.blocks;
-    if (!Array.isArray(blocks) || !blocks.length) {
-      return null;
-    }
-    const normalizedLabel = String(label || "").trim().toLowerCase();
-    if (normalizedLabel === "warm up") {
-      return blocks.find((block) => String(block?.label || "").trim().toLowerCase() === "warm up") || blocks[0] || null;
-    }
-    const blockMatch = normalizedLabel.match(/^block\s+(\d+)$/);
-    if (!blockMatch) {
-      return null;
-    }
-    const blockNumber = Number(blockMatch[1]);
-    const exactLabel = `block ${blockNumber}`;
-    const labeledBlock = blocks.find((block) => String(block?.label || "").trim().toLowerCase() === exactLabel);
-    if (labeledBlock) {
-      return labeledBlock;
-    }
-    const exerciseBlocks = blocks.filter((block) => /^block\s+\d+$/i.test(String(block?.label || "").trim()));
-    const plannedBlocks = blocks.filter((block) => String(block?.label || "").trim().toLowerCase() !== "warm up");
-    return exerciseBlocks[blockNumber - 1] || plannedBlocks[blockNumber - 1] || blocks[blockNumber] || null;
-  }
-
-  function getTrainingBlockViewValue(dateValue, label, periodizationValue) {
-    if (!isUnsetTrainingBlockValue(periodizationValue)) {
-      return periodizationValue;
-    }
-    const sessionPlannerTitle = getSessionPlannerBlockForPeriodizationLabel(dateValue, label)?.title;
-    return isPlannedExerciseTitle(sessionPlannerTitle) ? String(sessionPlannerTitle).trim() : "";
-  }
-
-  function renderViewSection(title, items, wide = false) {
-    const renderedItems = items.filter(Boolean);
-    if (!renderedItems.length) {
-      return "";
-    }
+  function renderViewSection(title, items, { className = "", summary = "" } = {}) {
+    const content = items.filter(Boolean).join("");
+    if (!content) return "";
     return `
-    <section class="periodization-view-section${wide ? " is-wide" : ""}">
-      <h3>${escapeHtml(title)}</h3>
-      <div class="periodization-view-list">
-        ${renderedItems.join("")}
-      </div>
+    <section class="periodization-view-section${className ? " " + className : ""}">
+      <h3>${escapeHtml(title)}${summary ? `<small>${escapeHtml(summary)}</small>` : ""}</h3>
+      <div class="periodization-view-list">${content}</div>
     </section>
   `;
+  }
+
+  function renderDaySummary(day, matchDayLabel, week, board) {
+    const activity = getDayScheduleLabel(day);
+    const meter = renderLoadMeter(day.physicalLoad, "is-large");
+    const pitch = getPitchLabel(day.pitchSize);
+    const type = String(day.sessionType || "").trim();
+    const sessionType = board && type.toLowerCase() !== activity.toLowerCase() ? type : "";
+    return `
+      <div class="periodization-day-view-hero">
+        ${!board || activity || matchDayLabel || sessionType ? `<div class="pv-schedule">
+          <span>Day schedule</span>
+          <strong>${escapeHtml(activity || sessionType)}</strong>
+          ${activity && sessionType ? `<small>${escapeHtml(sessionType)}</small>` : ""}
+          ${board && matchDayLabel ? `<i class="periodization-day-md">${escapeHtml(matchDayLabel)}</i>` : ""}
+        </div>` : ""}
+        ${!board || meter ? `<div class="periodization-view-load"><span>Physical load</span>${meter}</div>` : ""}
+        ${!board || pitch ? `<div class="periodization-view-pitch"><span>Pitch size</span>
+          <strong>${pitch ? renderPitchIcon(day.pitchSize) + escapeHtml(pitch) : "Not set"}</strong></div>` : ""}
+        <div class="periodization-view-microcycle">
+          <span>Microcycle</span><strong>${escapeHtml(week.rangeLabel)}</strong>
+          ${renderMicrocycleLoadRail(week)}
+        </div>
+      </div>
+    `;
   }
 
   function renderDayViewPanel(dateValue, { isOverlay = false, board = false } = {}) {
     const date = parseDateValue(dateValue);
     const day = getDay(dateValue);
     const matchDayLabel = getMatchDayDisplayLabel(dateValue, day);
-    const item = (label, value) => board ? renderViewItemIfSet(label, value) : renderViewItem(label, renderViewValue(value));
-    const pitchLabel = getPitchLabel(day.pitchSize);
+    const item = board ? renderViewItemIfSet : (label, value) => renderViewItem(label, renderViewValue(value));
     const microcycleModel = getMicrocycleModel(getWeekDatesForDate(date));
-    const trainingBlocks = [
-      ["Block 1", day.block1],
-      ["Block 2", day.block2],
-      ["Block 3", day.block3],
-      ["Block 4", day.block4],
-    ];
-    const blocks = trainingBlocks.map(([label, value]) =>
-      renderViewItemIfSet(label, getTrainingBlockViewValue(dateValue, label, value))).filter(Boolean);
+    const candidate = !board || options.canCheckWeekPlan?.() ? getSessionPlannerState()?.sessions?.[dateValue] : null;
+    const session = candidate?.date && candidate.date !== dateValue ? null : candidate;
+    const blocks = dayBlockTitles(day, session).map((title, i) => renderViewItemIfSet("Block " + (i + 1), title));
+    const phases = normalizePeriodizationMultiValue(day.matchPhases);
+    const subPhases = normalizePeriodizationMultiValue(day.subPhases);
+    const highlightSubPhase = board && !day.mainFocus && subPhases.length > 0;
+    const highlightPhase = board && !day.mainFocus && !highlightSubPhase;
+    const focus = highlightSubPhase ? item("Sub Phase(s)", subPhases)
+      : highlightPhase ? item("Match Phase(s)", phases) : item("Main Focus", day.mainFocus);
+    const priorities = board ? focus + item("Nutrition Plan", day.nutritionPlan) : "";
     const notes = options.getInsightsScope?.() ? insightFold(dateValue, escapeHtml, "Block reflections") : "";
     const ownNote = renderViewItemIfSet("Session Notes", day.sessionNotes);
-    const planned = sessionPlanSummary(getSessionPlannerState()?.sessions?.[dateValue]);
+    const planned = sessionPlanSummary(session);
     return `
     <aside class="periodization-day-panel periodization-day-view-panel${isOverlay ? " is-overlay" : ""}" aria-label="Selected training day">
       <header class="periodization-day-panel-head">
         <div>
-          <span>Training Day${board ? " · " + date.getFullYear() : ""}</span>
+          <span>${board ? escapeHtml([day.seasonPhase, date.getFullYear()].filter(Boolean).join(" · ")) : "Training Day"}</span>
           <h2>${escapeHtml(date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }))}</h2>
         </div>
         <div class="periodization-overlay-actions">
@@ -890,32 +852,15 @@ ${renderActionIcon("pencil")}
       </header>
       ${board && canEdit() ? renderFeedback() : ""}
       ${board ? '<section id="periodizationHistory" aria-label="Change History" hidden></section>' : ""}
-      <div class="periodization-day-view-hero">
-        <div>
-          <span>Day schedule</span>
-          <strong>${escapeHtml(getDayScheduleLabel(day))}</strong>
-        </div>
-        <div class="periodization-view-load">
-          <span>Physical load</span>
-          ${renderLoadMeter(day.physicalLoad, "is-large")}
-        </div>
-        <div class="periodization-view-pitch">
-          <span>Pitch size</span>
-          <strong>${pitchLabel ? `${renderPitchIcon(day.pitchSize)}${escapeHtml(pitchLabel)}` : board ? "" : "Not set"}</strong>
-        </div>
-        <div class="periodization-view-microcycle">
-          <span>Microcycle</span>
-          <strong>${escapeHtml(microcycleModel.rangeLabel)}</strong>
-          ${renderMicrocycleLoadRail(microcycleModel)}
-        </div>
-      </div>
+      ${renderDaySummary(day, matchDayLabel, microcycleModel, board)}
       <div class="periodization-day-view-grid">
-        ${renderViewSection("Day Setup", [
+        ${board ? (priorities ? `<div class="pv-priorities">${priorities}</div>` : "") : renderViewSection("Day Setup", [
           item("Season Phase", day.seasonPhase),
           item("Session Type", day.sessionType),
-          item("Match Day", matchDayLabel || (board ? "" : "Not match day")),
+          item("Match Day", matchDayLabel || "Not match day"),
           item("Nutrition Plan", day.nutritionPlan),
         ])}
+        ${board ? renderViewSection("Training Blocks", blocks, { className: "pv-blocks", summary: planned }) : ""}
         ${renderViewSection("Preparation", [
           item("Pre-Training Video", day.preTrainingVideo),
           item("Psychological Focus", day.psychologicalFocus),
@@ -923,15 +868,13 @@ ${renderActionIcon("pencil")}
           item("Psychological Notes", day.psychologicalNotes),
         ])}
         ${renderViewSection("Tactical Focus", [
-          board && item("Main Focus", day.mainFocus),
-          item("Match Phase(s)", normalizePeriodizationMultiValue(day.matchPhases)),
-          item("Sub Phase(s)", normalizePeriodizationMultiValue(day.subPhases)),
+          !highlightPhase && item("Match Phase(s)", phases),
+          !highlightSubPhase && item("Sub Phase(s)", subPhases),
           item("GK Focus", day.gkFocus),
           item("Team Principles", normalizePeriodizationMultiValue(day.teamPrinciples)),
           item("Mini-Game Principles", normalizePeriodizationMultiValue(day.miniGamePrinciples)),
-        ], board)}
-        ${board ? renderFold("Training Blocks", blocks, planned) : renderViewSection("Training Blocks", [...blocks, ownNote])}
-        ${board ? renderFold("Session Notes", [ownNote]) : ""}
+        ])}
+        ${board ? renderFold("Session Notes", [ownNote]) : renderViewSection("Training Blocks", [...blocks, ownNote])}
         ${notes}
         ${board ? renderDayReview({ dateValue, days: getState()?.days, escape: escapeHtml, planned, physicalLoad: day.physicalLoad }) : ""}
       </div>
@@ -1042,6 +985,7 @@ ${renderActionIcon("pencil")}
     const selectedMonthName = periodizationMonthNames[state.selectedMonthIndex];
     const selectedYear = state.selectedYear;
     const weeks = getWeeksForMonth(selectedYear, state.selectedMonthIndex);
+    const today = formatDateValue(new Date());
     const sessions = options.canCheckWeekPlan?.() ? getSessionPlannerState()?.sessions : null;
     return {
       selectedMonthName,
@@ -1052,7 +996,7 @@ ${renderActionIcon("pencil")}
       bodyHtml: `
     <div class="periodization-board-grid">
       <main class="periodization-week-stack">
-        ${weeks.map((week) => renderWeek(week, state.selectedMonthIndex, sessions)).join("")}
+        ${weeks.map((week) => renderWeek(week, state.selectedMonthIndex, sessions, today)).join("")}
       </main>
     </div>
     ${view.overlayOpen ? renderDayOverlay(state.selectedDate, view.overlayMode) : ""}

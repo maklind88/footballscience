@@ -1,0 +1,428 @@
+/* Database: one toolbar, one table, no stacked-card chrome. */
+#scoutingWorkspace .scouting-database-toolbar {
+  overflow: visible;
+  border: 0;
+  border-bottom: 1px solid var(--scout-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#scoutingWorkspace .scouting-database-toolbar .scouting-database-results-header,
+#scoutingWorkspace .scouting-database-toolbar .scouting-database-controls {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#scoutingWorkspace .scouting-database-toolbar .scouting-database-results-header {
+  min-height: 52px;
+  padding: 0 0 6px;
+}
+
+#scoutingWorkspace .scouting-database-results-title {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+#scoutingWorkspace .scouting-database-results-title h2 {
+  margin: 0;
+  color: var(--scout-strong);
+  font-size: 20px;
+  font-weight: 650;
+}
+
+#scoutingWorkspace .scouting-database-toolbar .scouting-database-controls {
+  padding: 0 0 12px;
+}
+
+#scoutingWorkspace .scouting-database-results-actions,
+#scoutingWorkspace .scouting-database-paging {
+  gap: 8px;
+}
+
+#scoutingWorkspace .scouting-database-paging :where(button, input) {
+  min-height: 38px !important;
+}
+
+#scoutingWorkspace .scouting-saved-views-trigger {
+  min-height: 38px;
+}
+
+#scoutingWorkspace .scouting-record-table-head {
+  min-height: 36px;
+  padding-inline: 10px;
+}
+
+#scoutingWorkspace .scouting-record-head-cell {
+  font-size: 12px;
+  font-weight: 650;
+  text-transform: none;
+}
+
+#scoutingWorkspace .scouting-record-card {
+  min-height: var(--scout-product-row);
+  padding: 7px 10px;
+}
+
+#scoutingWorkspace .scouting-record-card:focus-visible {
+  position: relative;
+  z-index: 2;
+  outline: 0;
+  box-shadow: inset 0 0 0 2px var(--scout-green);
+}
+
+#scoutingWorkspace .scouting-record-name-cell strong {
+  font-size: 14px;
+  font-weight: 680;
+}
+
+#scoutingWorkspace .scouting-record-table-cell,
+#scoutingWorkspace .scouting-record-card-meta-cell strong {
+  font-size: 12px;
+}
+
+#scoutingWorkspace .scouting-record-card-meta-cell span,
+#scoutingWorkspace .scouting-record-card-recommendation span {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: none;
+}
+
+#scoutingWorkspace .scouting-record-card-recommendation-badge {
+  height: 26px;
+  border-radius: 7px;
+  font-weight: 650;
+}
+
+#scoutingWorkspace .scouting-record-mini-radar-popover {
+  pointer-events: none;
+}
+
+#scoutingWorkspace .scouting-country-field {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+#scoutingWorkspace .scouting-country-field > span {
+  color: var(--scout-muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+#scoutingWorkspace .scouting-country-picker {
+  position: relative;
+  min-width: 0;
+}
+
+#scoutingWorkspace .scouting-country-picker[open] {
+  z-index: 6;
+}
+
+#scoutingWorkspace .scouting-country-picker > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--scout-line-strong);
+  border-radius: 8px;
+  background: var(--scout-panel-strong);
+  color: var(--scout-strong);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+#scoutingWorkspace .scouting-country-picker > summary > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#scoutingWorkspace .scouting-country-picker > summary svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+#scoutingWorkspace .scouting-country-picker > summary:focus-visible {
+  outline: 2px solid var(--fs-control-action);
+  outline-offset: 2px;
+}
+
+#scoutingWorkspace .scouting-country-menu {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto auto;
+  display: grid;
+  gap: 8px;
+  width: max(100%, 258px);
+  padding: 10px;
+  border: 1px solid var(--scout-line-strong);
+  border-radius: 8px;
+  background: var(--scout-panel-strong);
+  box-shadow: var(--scout-shadow);
+}
+
+#scoutingWorkspace .scouting-country-options {
+  max-height: min(244px, 29dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+#scoutingWorkspace .scouting-country-options label:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding-inline: 6px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+#scoutingWorkspace .scouting-country-options [hidden] {
+  display: none;
+}
+
+#scoutingWorkspace .scouting-country-options label:hover {
+  background: var(--fs-control-muted);
+}
+
+#scoutingWorkspace .scouting-country-options input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--fs-control-action);
+}
+
+#scoutingWorkspace .scouting-country-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  #scoutingWorkspace .scouting-country-menu {
+    position: static;
+    width: 100%;
+    margin-top: 6px;
+  }
+}
+
+/* Tactical boards: restrained pitch materials and quieter placement cards. */
+#scoutingWorkspace :where(.scouting-shadow-pitch, .scouting-my-team-pitch) {
+  border: 1px solid rgba(18, 74, 52, 0.2);
+  background-color: #1e7557;
+  box-shadow: none;
+}
+
+#scoutingWorkspace .scouting-pitch-toolbar {
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(19, 56, 43, 0.94);
+  box-shadow: none;
+}
+
+#scoutingWorkspace .scouting-pitch-toolbar :where(label, span) {
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: none;
+}
+
+#scoutingWorkspace .scouting-pitch-toolbar select {
+  min-height: 36px;
+  border-radius: 7px;
+}
+
+#scoutingWorkspace :where(.scouting-my-team-slot-card, .scouting-my-team-drop-card) {
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(8, 30, 21, 0.12);
+}
+
+#scoutingWorkspace .scouting-my-team-slot-card {
+  padding: 6px;
+}
+
+#scoutingWorkspace .scouting-my-team-slot-role {
+  min-width: 28px;
+  height: 20px;
+  border-radius: 6px;
+  font-size: 10px;
+  letter-spacing: 0;
+}
+
+#scoutingWorkspace .scouting-my-team-slot-head small {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: none;
+}
+
+#scoutingWorkspace .scouting-shadow-empty {
+  min-height: 42px;
+  border-radius: 7px;
+}
+
+#scoutingWorkspace .scouting-shadow-empty strong {
+  font-size: 11px;
+}
+
+#scoutingWorkspace .scouting-shadow-empty span {
+  font-size: 10px;
+}
+
+#scoutingWorkspace .scouting-my-team-add-to-slot {
+  min-height: 30px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: none;
+}
+
+#scoutingWorkspace :where(.scouting-shadow-side, .scouting-my-team-side) {
+  gap: 10px;
+}
+
+#scoutingWorkspace .scouting-shadow-card {
+  padding: 12px;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+#scoutingWorkspace .scouting-shadow-card-head p {
+  font-size: 12px;
+  font-weight: 650;
+  text-transform: none;
+}
+
+/* Lists: compact collection management with useful empty states. */
+#scoutingWorkspace .scouting-lists-panel {
+  gap: 16px;
+  padding: 2px 0 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#scoutingWorkspace .scouting-list-create {
+  position: relative;
+}
+
+#scoutingWorkspace .scouting-list-create summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 14px;
+  white-space: nowrap;
+}
+
+#scoutingWorkspace .scouting-list-create .scouting-list-form {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto auto;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  width: min(320px, calc(100vw - 40px));
+  padding: 12px;
+  border: 1px solid var(--scout-line-strong);
+  border-radius: 8px;
+  background: var(--scout-panel-strong);
+  box-shadow: var(--scout-shadow);
+}
+
+#scoutingWorkspace .scouting-list-form label {
+  grid-column: 1 / -1;
+  color: var(--scout-muted);
+  font-size: 12px;
+}
+
+#scoutingWorkspace .scouting-list-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px 24px;
+}
+
+#scoutingWorkspace .scouting-list-card,
+#scoutingWorkspace .scouting-list-card.is-featured {
+  min-height: 96px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--scout-line);
+  border-radius: 8px;
+  background: var(--fs-panel-bg-strong);
+  box-shadow: none;
+}
+
+#scoutingWorkspace .scouting-list-card .scouting-list-players {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: none;
+  overflow: visible;
+}
+
+#scoutingWorkspace .scouting-list-players [data-scouting-list-more] {
+  justify-content: center;
+  color: var(--fs-accent);
+  background: transparent;
+  min-height: 42px;
+}
+
+#scoutingWorkspace .scouting-list-players .scouting-list-player-row > button:first-child {
+  min-width: 0;
+  display: flex;
+  justify-content: start;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 2px;
+  border-color: transparent;
+  background: transparent;
+}
+
+#scoutingWorkspace .scouting-list-player-row .scouting-list-identity,
+#scoutingWorkspace .scouting-compare-favorites button > span:last-child {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  text-align: left;
+}
+
+#scoutingWorkspace :is(.scouting-list-identity, .scouting-compare-favorites button > span:last-child) > * {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--scout-muted);
+}
+
+#scoutingWorkspace :is(.scouting-list-identity, .scouting-compare-favorites button) strong {
+  color: var(--scout-strong);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+#scoutingWorkspace .scouting-list-players .scouting-list-player-row > button:first-child:hover {
+  background: var(--fs-control-muted);
+}
+
+#scoutingWorkspace .scouting-list-card h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+#scoutingWorkspace .scouting-list-empty {
+  margin: 6px 0 0;
+  color: var(--scout-muted);
+  font-size: 13px;
+}
+
+#scoutingWorkspace .scouting-lists-panel .scouting-section-head {
+  flex-direction: row;
+  align-items: center;
+}

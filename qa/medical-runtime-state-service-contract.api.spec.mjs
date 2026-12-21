@@ -173,7 +173,8 @@ test("Medical runtime state service owns protected storage and sanitizer bodies 
   expect(service).toContain("function cloneMedicalState(source = {})");
   expect(service).toContain("win.localStorage.setItem");
   expect(service).toContain("rawDataSafetySetItem");
-  expect(service).toContain("lastClinicalChangeAt");
+  expect(service).toContain('from "./medical-roster-sync.mjs"');
+  expect(readProjectFile("src/modules/medical/medical-roster-sync.mjs")).toContain("lastClinicalChangeAt");
   expect(service).not.toContain("renderDashboardChatWidget");
   expect(index).toContain('export * from "./medical-runtime-state-service.mjs";');
 });

@@ -2,15 +2,11 @@ import { createPlayerProfileRuntimeImportService } from "./player-profile-runtim
 import { createPlayerProfileRuntimeMedicalSyncService } from "./player-profile-runtime-medical-sync-service.mjs";
 import { createPlayerProfileRuntimeStateService } from "./player-profile-runtime-state-service.mjs";
 import { createPlayerProfileRuntimeWriteService } from "./player-profile-runtime-write-service.mjs";
-import { playerProfileSaveFailureMessage } from "./player-profile-feedback.mjs";
 import { createSquadMedicalStatusService } from "./squad-medical-status-service.mjs";
 import { createSquadRosterRuntimeController } from "./squad-roster-runtime-controller.mjs";
-import { createSquadIdpStatusFeed } from "./squad-idp-status-feed.mjs";
-import { createSquadPlayerActivityFeed } from "./squad-player-activity-feed.mjs";
-import { replaceSquadHistoryPanel } from "./squad-profile-history-renderer.mjs";
-import { createSquadTrainingAvailabilityCard } from "./squad-profile-training-availability.mjs";
-import { createSquadPlayerWellnessMount } from "./squad-player-wellness.mjs";
-import { createSquadPlayerPerformanceMount } from "./squad-player-performance.mjs";
+import { createPlayerProfileEditor } from "./player-profile-editor.mjs";
+import { createPlayerProfileFeeds } from "./player-profile-feeds.mjs";
+
 export function createPlayerProfileRuntimeFacade(deps = {}) {
   const win = deps.win ?? globalThis;
   const ui = deps.ui ?? {};
@@ -19,12 +15,8 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
   let ageHydrationTimer = 0;
   let ageHydrationPending = false;
   let ageHydrationLastFingerprint = "";
-  let autosaveTimer = 0;
-  let autosaveLastSignature = "";
-  let failedEdit = null;
   let importUndoHistory = [];
   let lastImportSnapshot = null;
-  let newPlayerDraft = {};
   let pendingImportPlan = null;
   let runtimeImportService = null;
   let runtimeMedicalSyncService = null;
@@ -37,13 +29,6 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
   const getMedicalState = () => call("getMedicalState") || null;
   const setMedicalState = (nextState) => call("setMedicalState", nextState);
   const getNow = () => new Date().toISOString();
-  function getPlayerProfileFormSignature(form) {
-    try {
-      return form ? JSON.stringify(call("getPlayerProfileFormValues", form)) : "";
-    } catch {
-      return "";
-    }
-  }
 
   function getEditScope() {
     const user = deps.getCurrentPlatformUser?.();
@@ -51,155 +36,29 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     return JSON.stringify([user?.id, team?.clubId || user?.clubId, team?.id || user?.teamId]);
   }
 
-  const mountPlayerWellness = createSquadPlayerWellnessMount({
-    getCurrentUser: deps.getCurrentPlatformUser,
-    getTeamId: () => deps.getPlatformTeamDisplayTeam?.(
-      deps.getCurrentPlatformUser?.(), deps.getPlatformStructureState?.()
-    )?.id,
-    getAccessToken: deps.getPlatformApiAccessToken,
-    fetchImpl: deps.fetchRef,
+  const {
+    flushPlayerProfileAutosave,
+    getPlayerProfileFormSignature,
+    queuePlayerProfileAutosave,
+    readPlayerProfileNewPlayerDraft,
+    resetNewPlayerDraft,
+    savePlayerProfileEditForm,
+    setPlayerProfileAutosaveLastSignature,
+    shouldKeepFailedEdit,
+  } = createPlayerProfileEditor({
+    deps, win, ui, call, getProfilesState, getEditScope, canEditPlayerProfiles, updatePlayerProfile,
   });
-
-  const mountPlayerPerformance = createSquadPlayerPerformanceMount({
-    getCurrentUser: deps.getCurrentPlatformUser,
-    getScope: getEditScope,
-    getTeamId: (user) => user.teamId || user.team_id
-      || deps.getPlatformTeamDisplayTeam?.(user, deps.getPlatformStructureState?.())?.id,
-    getAccessToken: deps.getPlatformApiAccessToken,
-    fetchImpl: deps.fetchRef,
+  const {
+    historyFeed,
+    idpStatusFeed,
+    mountPlayerPerformance,
+    mountPlayerWellness,
+    trainingAvailabilityCard,
+    wireActivityHistoryControls,
+  } = createPlayerProfileFeeds({
+    deps, win, ui, getProfilesState, getNow, getEditScope, getSelectedPlayerProfile,
+    getPlayerTrainingAvailability: (...args) => squadMedicalStatusService.getPlayerTrainingAvailability(...args),
   });
-
-  const trainingAvailabilityCard = createSquadTrainingAvailabilityCard({
-    getToday: () => deps.formatDateValue?.(new Date()) || getNow().slice(0, 10),
-    getHistory: (playerId, dateValue) => squadMedicalStatusService.getPlayerTrainingAvailability(playerId, dateValue, {
-      includeTrainingAvailabilityHistory: true,
-    }).history || [],
-  });
-
-  const historyFeed = createSquadPlayerActivityFeed({
-    getScope: () => {
-      const user = deps.getCurrentPlatformUser?.();
-      return user?.id ? JSON.stringify([getEditScope(), user.role, user.status]) : "";
-    },
-    getAuthToken: deps.getPlatformApiAccessToken,
-    onChange: updateActivityHistory,
-  });
-
-  function wireActivityHistoryControls(panel) {
-    panel?.querySelector("[data-squad-history-more]")?.addEventListener("click", historyFeed.loadOlder);
-    panel?.querySelector("[data-squad-history-retry]")?.addEventListener("click", historyFeed.retry);
-  }
-
-  function updateActivityHistory(playerId) {
-    const workspace = ui.playerProfilesWorkspace;
-    const panel = workspace?.querySelector(".squad-profile-history");
-    if (!panel || !workspace.closest('[data-workspace-view="player-profiles"]')?.classList.contains("is-active")) return;
-    const player = getSelectedPlayerProfile();
-    if (player?.id !== playerId) return;
-    const markup = deps.squadProfileSupportRenderer.renderHistoryPanel(player, historyFeed.snapshot(playerId));
-    wireActivityHistoryControls(replaceSquadHistoryPanel(panel, markup));
-  }
-
-  const idpStatusFeed = createSquadIdpStatusFeed({
-    getScope: () => deps.canViewIdp?.() && deps.getCurrentPlatformUser?.()?.id ? getEditScope() : "",
-    getAuthToken: deps.getPlatformApiAccessToken,
-    getSquadState: getProfilesState,
-    onUpdate: updateRosterIdpCells,
-  });
-
-  function updateRosterIdpCells() {
-    const workspace = ui.playerProfilesWorkspace;
-    if (!workspace?.closest?.('[data-workspace-view="player-profiles"]')?.classList.contains("is-active")) return;
-    const statuses = idpStatusFeed.getStatuses();
-    const players = new Map((getProfilesState()?.players || []).map((player) => [player.id, player]));
-    for (const row of workspace.querySelectorAll(".squad-player-row")) {
-      const player = players.get(row.dataset.playerProfileSelect);
-      const cell = row.querySelector(".squad-table-idp");
-      if (!player || !cell) continue;
-      const status = statuses.get(player.id) || "";
-      if (cell.firstElementChild?.dataset.squadIdpStatus === status) continue;
-      const linkHadFocus = cell.contains(win.document?.activeElement);
-      cell.innerHTML = deps.squadRosterRenderer.renderIdpCell(player, status);
-      if (linkHadFocus) (cell.querySelector("a") || row).focus({ preventScroll: true });
-    }
-  }
-
-  win.addEventListener?.("pageshow", (event) => {
-    if (event.persisted && ui.playerProfilesWorkspace?.closest?.('[data-workspace-view="player-profiles"]')?.classList.contains("is-active")) {
-      void idpStatusFeed.refresh({ force: true });
-      const performance = ui.playerProfilesWorkspace.querySelector("[data-squad-performance]");
-      if (performance) mountPlayerPerformance(performance, getSelectedPlayerProfile()?.id);
-    }
-  });
-
-  function updateEditSaveFeedback(form, failedPlayerId = "") {
-    const feedback = form.querySelector?.("[data-player-profile-save-feedback]");
-    failedEdit = failedPlayerId ? { form, scope: getEditScope(), playerId: failedPlayerId } : null;
-    if (!feedback) return;
-    feedback.hidden = !failedPlayerId;
-    feedback.querySelector("p").textContent = failedPlayerId ? playerProfileSaveFailureMessage : "";
-  }
-
-  function savePlayerProfileEditForm(form) {
-    if (!form || !canEditPlayerProfiles()) return null;
-    if (failedEdit?.form === form && failedEdit.scope !== getEditScope()) return null;
-    const values = call("getPlayerProfileFormValues", form);
-    if (!values.playerId) return null;
-    const signature = JSON.stringify(values);
-    if (signature && signature === autosaveLastSignature) {
-      updateEditSaveFeedback(form);
-      return { ok: true, skipped: true };
-    }
-    const result = updatePlayerProfile(values);
-    if (result?.ok) {
-      autosaveLastSignature = getPlayerProfileFormSignature(form);
-      updateEditSaveFeedback(form);
-    } else if (result?.saveFailed) {
-      updateEditSaveFeedback(form, values.playerId);
-    }
-    return result;
-  }
-
-  function queuePlayerProfileAutosave(form, delayMs = 420) {
-    if (!form || !canEditPlayerProfiles()) return;
-    const editScope = getEditScope();
-    win.clearTimeout(autosaveTimer);
-    autosaveTimer = win.setTimeout(() => {
-      autosaveTimer = 0;
-      if (form.isConnected !== false && editScope === getEditScope()) savePlayerProfileEditForm(form);
-    }, delayMs);
-  }
-
-  function flushPlayerProfileAutosave() {
-    const form = ui.playerProfilesWorkspace?.querySelector("#playerProfileEditForm");
-    win.clearTimeout(autosaveTimer);
-    autosaveTimer = 0;
-    return savePlayerProfileEditForm(form);
-  }
-
-  function readPlayerProfileNewPlayerDraft() {
-    const form = ui.playerProfilesWorkspace?.querySelector("#playerProfileNewPlayerForm");
-    if (!form) {
-      return newPlayerDraft;
-    }
-    try {
-      const data = new win.FormData(form);
-      newPlayerDraft = {
-        name: String(data.get("name") ?? "").trim(),
-        number: String(data.get("number") ?? "").trim(),
-        birthDate: String(data.get("birthDate") ?? "").trim(),
-        position: String(data.get("position") ?? "").trim(),
-        primaryRole: String(data.get("primaryRole") ?? "").trim(),
-        rosterType: String(data.get("rosterType") ?? "").trim(),
-        temporaryGroup: String(data.get("temporaryGroup") ?? "").trim(),
-        temporaryFrom: String(data.get("temporaryFrom") ?? "").trim(),
-        temporaryTo: String(data.get("temporaryTo") ?? "").trim(),
-      };
-    } catch {
-      return newPlayerDraft;
-    }
-    return newPlayerDraft;
-  }
 
   runtimeStateService = createPlayerProfileRuntimeStateService({
     canCurrentUserEditWorkspace: deps.canCurrentUserEditWorkspace,
@@ -268,9 +127,7 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     setPlayerProfileAgeHydrationTimer: (nextTimer) => {
       ageHydrationTimer = nextTimer;
     },
-    setPlayerProfileAutosaveLastSignature: (nextSignature) => {
-      autosaveLastSignature = nextSignature;
-    },
+    setPlayerProfileAutosaveLastSignature,
     setPlayerProfileModalOpen: deps.setPlayerProfileModalOpen,
     setPlayerProfileNewPlayerModalOpen: deps.setPlayerProfileNewPlayerModalOpen,
     setPlayerProfilesState: setProfilesState,
@@ -383,15 +240,7 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     if (!ui.playerProfilesWorkspace) {
       return;
     }
-    if (failedEdit) {
-      // Keep the form available for a retry when a background refresh arrives.
-      if (failedEdit.playerId === getProfilesState()?.selectedPlayerId &&
-          failedEdit.form === ui.playerProfilesWorkspace.querySelector("#playerProfileEditForm") &&
-          failedEdit.scope === getEditScope() && deps.getPlayerProfileModalOpen() &&
-          renderOptions.canEdit !== false && canEditPlayerProfiles()) return;
-      failedEdit = null;
-      autosaveLastSignature = "";
-    }
+    if (shouldKeepFailedEdit(renderOptions)) return;
     const { generation: hydrationGeneration } = squadRosterRuntimeController.beginWorkspaceRender();
     ensurePlayerProfilesState();
     deps.ensureMedicalState();
@@ -529,11 +378,11 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
   function openPlayerProfileModal(...args) { return method(runtimeStateService, "openPlayerProfileModal", ...args); }
   function closePlayerProfileModal(...args) { return method(runtimeStateService, "closePlayerProfileModal", ...args); }
   function openPlayerProfileNewPlayerModal(...args) {
-    newPlayerDraft = {};
+    resetNewPlayerDraft();
     return method(runtimeStateService, "openPlayerProfileNewPlayerModal", ...args);
   }
   function closePlayerProfileNewPlayerModal(...args) {
-    newPlayerDraft = {};
+    resetNewPlayerDraft();
     return method(runtimeStateService, "closePlayerProfileNewPlayerModal", ...args);
   }
   function buildPlayerProfileImportFeedback(...args) { return method(runtimeImportService, "buildPlayerProfileImportFeedback", ...args); }
@@ -620,7 +469,7 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     renderSquadRosterSections,
     savePlayerProfileEditForm,
     setPendingPlayerProfileImportPlan: (nextPlan) => { pendingImportPlan = nextPlan; },
-    setPlayerProfileAutosaveLastSignature: (nextSignature) => { autosaveLastSignature = nextSignature; },
+    setPlayerProfileAutosaveLastSignature,
     syncMedicalPlayersFromPlayerProfiles,
     syncPlayerProfilesFromMedicalTrainingGuests,
     updatePlayerProfile,

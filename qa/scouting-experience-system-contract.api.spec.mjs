@@ -13,7 +13,10 @@ function readProjectFile(pathname) {
 test("Scouting experience system keeps compact responsive navigation and progressive filters", () => {
   const experience = readProjectFile("src/modules/scouting/scouting-experience.css");
   const responsive = readProjectFile("src/modules/scouting/scouting-experience-responsive.css");
-  const workflow = readProjectFile("src/modules/scouting/scouting-database-workflow.css");
+  const workflow = [
+    readProjectFile("src/modules/scouting/scouting-database-workflow.css"),
+    readProjectFile("src/modules/scouting/scouting-database-filters.css"),
+  ].join("\n");
   const workspace = readProjectFile("scouting-workspace.js");
 
   expect(experience).toContain("--scout-radius-lg: 8px");
@@ -36,7 +39,7 @@ test("Scouting experience system keeps compact responsive navigation and progres
 
 test("Scouting database readiness is explicit and uses a restrained progress state", () => {
   const controller = readProjectFile("src/modules/scouting/scouting-database-background-controller.mjs");
-  const databaseRenderer = readProjectFile("src/modules/scouting/scouting-database.mjs");
+  const databaseRenderer = readProjectFile("src/modules/scouting/scouting-database-view.mjs");
   const workspace = readProjectFile("scouting-workspace.js");
 
   expect(controller).toContain("scheduleAutoLoad(delayMs = 320)");
@@ -65,9 +68,13 @@ test("Scouting mobile boards stack without absolute-position overlap", () => {
 });
 
 test("Scouting product layer keeps premium surfaces restrained and mobile controls complete", () => {
-  const product = readProjectFile("src/modules/scouting/scouting-product.css");
+  const product = [
+    readProjectFile("src/modules/scouting/scouting-product.css"),
+    readProjectFile("src/modules/scouting/scouting-workbench-layout.css"),
+    readProjectFile("src/modules/scouting/scouting-database-and-lists.css"),
+  ].join("\n");
   const responsive = readProjectFile("src/modules/scouting/scouting-product-responsive.css");
-  const database = readProjectFile("src/modules/scouting/scouting-database.mjs");
+  const database = readProjectFile("src/modules/scouting/scouting-database-view.mjs");
   const lists = readProjectFile("src/modules/scouting/scouting-lists.mjs");
   const comparison = readProjectFile("src/modules/scouting/scouting-comparison.mjs");
   const reports = readProjectFile("src/modules/scouting/scouting-reports.mjs");

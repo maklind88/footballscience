@@ -1,19 +1,12 @@
 import {
-  playerProfileAttributeGroups,
-  playerProfileCareerPhaseOptions,
-  playerProfileChangeFieldDefinitions,
-  playerProfileIdpStatusOptions,
-  playerProfilePreferredSideOptions,
-  playerProfileRoleFamilies,
-  playerProfileRoleGroupOptions,
-  playerProfileRoleOptions,
-  playerProfileRosterTypeAliases,
-  playerProfileRosterTypeOptions,
-  playerProfileSquadStatusOptions,
-  playerProfileStatusOptions,
-  playerProfileTabOptions,
+  playerProfileAttributeGroups, playerProfileCareerPhaseOptions, playerProfileIdpStatusOptions,
+  playerProfilePreferredSideOptions, playerProfileRoleFamilies, playerProfileRoleGroupOptions,
+  playerProfileRoleOptions, playerProfileRosterTypeAliases, playerProfileRosterTypeOptions,
+  playerProfileSquadStatusOptions, playerProfileStatusOptions, playerProfileTabOptions,
 } from "./player-profile-options.mjs";
 import { createPlayerProfileAgeHelpers } from "./player-profile-age-helpers.mjs";
+import { createPlayerProfileChangeHistory } from "./player-profile-change-history.mjs";
+import { createPlayerProfileOrdering } from "./player-profile-ordering.mjs";
 
 const defaultCreateId = (prefix = "player-profile") => `${prefix}-${Date.now()}`;
 const defaultNow = () => new Date().toISOString();
@@ -355,119 +348,21 @@ export function createPlayerProfileHelpers(options = {}) {
     return { ok: !errors.length, status: errors.length ? "error" : "success", errors, warnings, player, duplicates };
   }
 
-  function normalizePlayerProfileChangeLogEntry(entry = {}) {
-    const createdAt = Date.parse(entry.createdAt) ? entry.createdAt : getNow();
-    const changes = Array.isArray(entry.changes)
-      ? entry.changes.map((change) => ({ field: String(change?.field ?? "").trim(), from: String(change?.from ?? "").trim(), to: String(change?.to ?? "").trim() })).filter((change) => change.field || change.from || change.to)
-      : [];
-    return {
-      id: String(entry.id || createId("squad-change")),
-      type: String(entry.type || "profile-updated").trim(),
-      playerId: String(entry.playerId ?? "").trim(),
-      playerName: String(entry.playerName ?? "").trim(),
-      actor: String(entry.actor ?? "Football Science").trim(),
-      summary: String(entry.summary ?? "").trim(),
-      changes,
-      createdAt,
-    };
-  }
-
-  function normalizePlayerProfileChangeLog(entries = []) {
-    return (Array.isArray(entries) ? entries : []).map(normalizePlayerProfileChangeLogEntry).sort((first, second) => new Date(second.createdAt) - new Date(first.createdAt)).slice(0, changeLogLimit);
-  }
-
-  function getNestedPlayerProfileValue(source = {}, path = "") {
-    return path.split(".").reduce((value, key) => (value && typeof value === "object" ? value[key] : undefined), source);
-  }
-
-  function formatPlayerProfileChangeValue(value, definition = {}) {
-    if (Array.isArray(value)) return value.length ? value.join(" / ") : "-";
-    if (definition.options) {
-      const option = getPlayerProfileOption(definition.options, value, null);
-      return option ? option.label : String(value ?? "").trim() || "-";
-    }
-    return String(value ?? "").trim() || "-";
-  }
-
-  function getPlayerProfileChangeDiffs(previousPlayer = {}, nextPlayer = {}) {
-    return playerProfileChangeFieldDefinitions.map((definition) => {
-      const formattedPrevious = formatPlayerProfileChangeValue(getNestedPlayerProfileValue(previousPlayer, definition.key), definition);
-      const formattedNext = formatPlayerProfileChangeValue(getNestedPlayerProfileValue(nextPlayer, definition.key), definition);
-      return formattedPrevious === formattedNext ? null : { field: definition.label, from: formattedPrevious, to: formattedNext };
-    }).filter(Boolean);
-  }
-
-  function formatPlayerProfileChangeTime(value) {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return "";
-    return new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(date);
-  }
-
-  function getPlayerProfileSquadSortGroup(player = {}) {
-    const role = normalizePlayerProfileRole(player.primaryRole, "");
-    if (role === "GK") return 0;
-    if (["LB", "RB", "LWB", "RWB"].includes(role)) return 1;
-    if (role === "CB") return 2;
-    if (["6", "8", "10"].includes(role)) return 3;
-    if (["LW", "RW"].includes(role)) return 4;
-    if (role === "ST") return 5;
-
-    const position = String(player.position || "").trim().toLowerCase();
-    if (position.includes("goal")) return 0;
-    if (position.includes("fullback") || position.includes("full back") || position.includes("wingback") || position.includes("wing back")) return 1;
-    if (position.includes("centre back") || position.includes("center back") || position.includes("central defender")) return 2;
-    if (position.includes("def") || position.includes("back")) return 2;
-    if (position.includes("wing") || position.includes("wide")) return 4;
-    if (position.includes("mid")) return 3;
-    if (position.includes("for") || position.includes("strik")) return 5;
-    return 9;
-  }
-
-  function getPlayerProfileRoleSortIndex(player = {}) {
-    const role = normalizePlayerProfileRole(player.primaryRole, "");
-    const sortOrder = {
-      GK: 0,
-      LB: 10,
-      RB: 11,
-      LWB: 12,
-      RWB: 13,
-      CB: 20,
-      6: 30,
-      8: 31,
-      10: 32,
-      LW: 40,
-      RW: 41,
-      ST: 50,
-    };
-    return sortOrder[role] ?? playerProfileRoleOptions.length * 10;
-  }
-
-  function comparePlayerProfiles(first, second) {
-    const groupComparison = getPlayerProfileSquadSortGroup(first) - getPlayerProfileSquadSortGroup(second);
-    if (groupComparison !== 0) {
-      return groupComparison;
-    }
-    const roleComparison = getPlayerProfileRoleSortIndex(first) - getPlayerProfileRoleSortIndex(second);
-    if (roleComparison !== 0) {
-      return roleComparison;
-    }
-    const firstName = String(first?.name || "").trim();
-    const secondName = String(second?.name || "").trim();
-    const nameComparison = firstName.localeCompare(secondName);
-    if (nameComparison !== 0) {
-      return nameComparison;
-    }
-    const firstId = String(first?.id || "").trim();
-    const secondId = String(second?.id || "").trim();
-    if (firstId !== secondId) {
-      return firstId.localeCompare(secondId);
-    }
-    return comparePlayers(first, second);
-  }
-
   function normalizePlayerProfileRemovedIds(value = []) {
     return Array.from(new Set((Array.isArray(value) ? value : []).map((id) => String(id || "").trim()).filter(Boolean))).slice(0, 1000);
   }
+
+  const {
+    normalizePlayerProfileChangeLogEntry, normalizePlayerProfileChangeLog, getNestedPlayerProfileValue,
+    formatPlayerProfileChangeValue, getPlayerProfileChangeDiffs, formatPlayerProfileChangeTime,
+  } = createPlayerProfileChangeHistory({
+    createId, getNow, changeLogLimit, getPlayerProfileOption,
+  });
+  const {
+    getPlayerProfileSquadSortGroup, getPlayerProfileRoleSortIndex, comparePlayerProfiles,
+  } = createPlayerProfileOrdering({
+    comparePlayers, normalizePlayerProfileRole,
+  });
 
   return {
     comparePlayerProfiles,

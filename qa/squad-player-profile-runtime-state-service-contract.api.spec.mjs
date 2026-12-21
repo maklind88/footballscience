@@ -211,6 +211,7 @@ test("Squad player profile runtime state service owns state/cache/modal bodies o
   const workspaceComposer = readProjectFile("src/core/workspace-runtime-composer.mjs");
   const facade = readProjectFile("src/modules/squad/player-profile-runtime-facade.mjs");
   const service = readProjectFile("src/modules/squad/player-profile-runtime-state-service.mjs");
+  const ageHydration = readProjectFile("src/modules/squad/player-profile-age-hydration.mjs");
   const index = readProjectFile("src/modules/squad/index.mjs");
 
   expect(typeof createPlayerProfileRuntimeStateService).toBe("function");
@@ -225,7 +226,9 @@ test("Squad player profile runtime state service owns state/cache/modal bodies o
   expect(app).not.toContain("function readPlayerProfilesState(...args)");
   expect(app).not.toContain("function hydratePlayerProfileAgesOnce() {\nif (playerProfileAgeHydrationPending");
   expect(service).toContain("function readPlayerProfilesState()");
-  expect(service).toContain("function hydratePlayerProfileAgesOnce()");
+  expect(service).toContain("createPlayerProfileAgeHydration({");
+  expect(ageHydration).toContain("function hydratePlayerProfileAgesOnce()");
+  expect(ageHydration).not.toContain("createDashboardChat");
   expect(service).toContain("rawDataSafetySetItem");
   expect(service).not.toContain("createDashboardChat");
   expect(index).toContain('export * from "./player-profile-runtime-state-service.mjs";');

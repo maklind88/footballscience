@@ -1,3 +1,4 @@
+import { createGameSimulatorEngineStateProxy } from "./engine-state-proxy.mjs";
 import { createGameSimulatorBallResolutionAerialContest } from "./ball-resolution-aerial-contest.mjs";
 import { createGameSimulatorBallResolutionDribbleChallenges } from "./ball-resolution-dribble-challenges.mjs";
 import { createGameSimulatorBallResolutionLandingBounce } from "./ball-resolution-landing-bounce.mjs";
@@ -82,36 +83,7 @@ export function createGameSimulatorBallResolutionEngine(deps = {}) {
     ui,
     getState,
   } = deps;
-  const state = new Proxy({}, {
-    get(_target, property) {
-      return getState?.()?.[property];
-    },
-    set(_target, property, value) {
-      const currentState = getState?.();
-      if (currentState) {
-        currentState[property] = value;
-      }
-      return true;
-    },
-    has(_target, property) {
-      return property in (getState?.() ?? {});
-    },
-    ownKeys() {
-      return Reflect.ownKeys(getState?.() ?? {});
-    },
-    getOwnPropertyDescriptor(_target, property) {
-      const currentState = getState?.() ?? {};
-      if (!Object.prototype.hasOwnProperty.call(currentState, property)) {
-        return undefined;
-      }
-      return {
-        configurable: true,
-        enumerable: true,
-        writable: true,
-        value: currentState[property],
-      };
-    },
-  });
+  const state = createGameSimulatorEngineStateProxy(getState);
 
 function applyBallExecutionProfile(actionType, initiator, target, ballProfile = null) {
 const laneClarity =

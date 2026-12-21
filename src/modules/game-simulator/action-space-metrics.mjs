@@ -1,3 +1,4 @@
+import { createGameSimulatorEngineStateProxy } from "./engine-state-proxy.mjs";
 import { createGameSimulatorActionSpaceActionValueMetrics } from "./action-space-action-value-metrics.mjs";
 import { createGameSimulatorActionSpaceGameSpaceAdjustments } from "./action-space-game-space-adjustments.mjs";
 import { createGameSimulatorActionSpaceForwardProgressionMetrics } from "./action-space-forward-progression-metrics.mjs";
@@ -74,36 +75,7 @@ export function createGameSimulatorActionSpaceMetrics(deps = {}) {
     weatherPresets,
     getState,
   } = deps;
-  const state = new Proxy({}, {
-    get(_target, property) {
-      return getState?.()?.[property];
-    },
-    set(_target, property, value) {
-      const currentState = getState?.();
-      if (currentState) {
-        currentState[property] = value;
-      }
-      return true;
-    },
-    has(_target, property) {
-      return property in (getState?.() ?? {});
-    },
-    ownKeys() {
-      return Reflect.ownKeys(getState?.() ?? {});
-    },
-    getOwnPropertyDescriptor(_target, property) {
-      const currentState = getState?.() ?? {};
-      if (!Object.prototype.hasOwnProperty.call(currentState, property)) {
-        return undefined;
-      }
-      return {
-        configurable: true,
-        enumerable: true,
-        writable: true,
-        value: currentState[property],
-      };
-    },
-  });
+  const state = createGameSimulatorEngineStateProxy(getState);
 
 function getRemainingBallDistance() {
 if (state.ball.trackDistanceTotal > 0 && (state.ball.actionType !== "dribble" || state.ball.dribblePath)) {

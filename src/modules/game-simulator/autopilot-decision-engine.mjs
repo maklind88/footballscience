@@ -1,3 +1,4 @@
+import { createGameSimulatorEngineStateProxy } from "./engine-state-proxy.mjs";
 import { createGameSimulatorAutopilotPossessionPlanner } from "./autopilot-possession-planner.mjs";
 import { createGameSimulatorAutopilotPossessionIntentDecisions } from "./autopilot-possession-intent-decisions.mjs";
 import { createGameSimulatorAutopilotPossessionLoopDecisions } from "./autopilot-possession-loop-decisions.mjs";
@@ -99,36 +100,7 @@ export function createGameSimulatorAutopilotDecisionEngine(deps = {}) {
     resolveBallActionProfile,
     teams,
   } = deps;
-  const state = new Proxy({}, {
-    get(_target, property) {
-      return getState?.()?.[property];
-    },
-    set(_target, property, value) {
-      const currentState = getState?.();
-      if (currentState) {
-        currentState[property] = value;
-      }
-      return true;
-    },
-    has(_target, property) {
-      return property in (getState?.() ?? {});
-    },
-    ownKeys() {
-      return Reflect.ownKeys(getState?.() ?? {});
-    },
-    getOwnPropertyDescriptor(_target, property) {
-      const currentState = getState?.() ?? {};
-      if (!Object.prototype.hasOwnProperty.call(currentState, property)) {
-        return undefined;
-      }
-      return {
-        configurable: true,
-        enumerable: true,
-        writable: true,
-        value: currentState[property],
-      };
-    },
-  });
+  const state = createGameSimulatorEngineStateProxy(getState);
 
 const autoPilotDecisionContextHelpers = createGameSimulatorAutopilotDecisionContextHelpers({
   clamp,

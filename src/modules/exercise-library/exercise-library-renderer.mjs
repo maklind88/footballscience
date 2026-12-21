@@ -75,20 +75,6 @@ export function createExerciseLibraryRenderer(options = {}) {
     }).format(new Date(timestamp));
   }
 
-  function formatDateTime(value = "") {
-    const timestamp = normalizeTimestamp(value);
-    if (!timestamp) {
-      return "";
-    }
-    return new Intl.DateTimeFormat("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(new Date(timestamp));
-  }
-
   function formatTags(value) {
     return normalizeTags(value).join(", ");
   }
@@ -402,18 +388,6 @@ Archive
       ` : ""}
       ${renderArchivedFolders()}
     </aside>
-  `;
-  }
-
-  function renderTagChips(tags) {
-    const normalizedTags = normalizeTags(tags);
-    if (!normalizedTags.length) {
-      return "";
-    }
-    return `
-    <div class="session-library-custom-tags" aria-label="Exercise tags">
-      ${normalizedTags.map((tag) => `<span>#${escapeHtml(tag)}</span>`).join("")}
-    </div>
   `;
   }
 
@@ -784,7 +758,6 @@ Archive
 
   return Object.freeze({
     formatDate,
-    formatDateTime,
     getCountLabel,
     renderArchiveTabs,
     renderEditDialog,
@@ -798,7 +771,6 @@ Archive
     renderResults,
     renderSaveConflictOverlay,
     renderSortControl,
-    renderTagChips,
     renderViewDialog,
   });
 }

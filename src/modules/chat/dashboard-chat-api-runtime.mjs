@@ -546,6 +546,18 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
     }
   }
 
+  function getMessageSummarySignature() {
+    return JSON.stringify(
+      getDashboardMessages().map((message) => [
+        message?.id,
+        message?.threadId,
+        message?.text,
+        message?.createdAt,
+        Array.isArray(message?.readBy) ? message.readBy.join(",") : "",
+      ])
+    );
+  }
+
   async function refreshDashboardChatThreadSummariesFromApi(options = {}) {
     if (!canRunDashboardChatNetworkRefresh(options)) {
       return createDashboardChatHiddenTabResult();
@@ -555,15 +567,7 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
     }
     const requestSequence = ++threadSummaryRequestSequence;
     const previousThreadSummarySignature = JSON.stringify(getApiThreads());
-    const previousMessageSummarySignature = JSON.stringify(
-      getDashboardMessages().map((message) => [
-        message?.id,
-        message?.threadId,
-        message?.text,
-        message?.createdAt,
-        Array.isArray(message?.readBy) ? message.readBy.join(",") : "",
-      ])
-    );
+    const previousMessageSummarySignature = getMessageSummarySignature();
     setChatApiSyncingStatus("threads");
     const result = await fetchDashboardChatApi({
       view: "threads",
@@ -589,15 +593,7 @@ export function createDashboardChatApiRuntime(dependencies = {}) {
     applyDashboardChatApiPayload(result.result || {}, { replaceThreadList: true });
     syncDashboardChatWidgetNotificationCursor();
     const nextThreadSummarySignature = JSON.stringify(getApiThreads());
-    const nextMessageSummarySignature = JSON.stringify(
-      getDashboardMessages().map((message) => [
-        message?.id,
-        message?.threadId,
-        message?.text,
-        message?.createdAt,
-        Array.isArray(message?.readBy) ? message.readBy.join(",") : "",
-      ])
-    );
+    const nextMessageSummarySignature = getMessageSummarySignature();
     if (options.render !== false) {
       if (
         previousThreadSummarySignature !== nextThreadSummarySignature ||

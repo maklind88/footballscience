@@ -488,10 +488,6 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
     );
   }
 
-  function clearDashboardMessages() {
-    writeDashboardMessages([]);
-  }
-
   function clearDashboardMessagesForThread(threadId, options = {}) {
     const normalizedThreadId = normalizeDashboardChatThreadId(threadId, dashboardChatTeamThreadId);
     const clearedAtMs = Date.parse(options.clearedAt);
@@ -585,7 +581,6 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
     toggleDashboardMessagePinWithApi,
     toggleDashboardMessageReaction,
     toggleDashboardMessageReactionWithApi,
-    clearDashboardMessages,
     clearDashboardMessagesForThread,
     clearDashboardMessagesForThreadWithApi,
     setDashboardChatReplyDraft: setDashboardChatReplyDraftAction,

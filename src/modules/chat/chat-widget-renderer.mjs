@@ -379,16 +379,6 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
   const renderSavedTasks = createDashboardChatSavedTasksRenderer({ escapeHtml, formatUserName, formatTime });
   const isStaffChatRecipient = (user) => Boolean(user?.id && isStaffPlatformAccount(user) && isPlatformStaffUser(user));
 
-  function renderMessagePriority(message, normalizedPriority = "") {
-    const priority = normalizedPriority || normalizePriority(message?.priority);
-    if (priority === "normal") {
-      return "";
-    }
-
-    const option = priorityOptions.find((candidate) => candidate.key === priority);
-    return `<span class="dashboard-chat-priority is-${escapeHtml(priority)}">${escapeHtml(option?.label || priority)}</span>`;
-  }
-
   function getThreadPreview(thread, users, currentUser) {
     const lastMessage = getThreadLastMessage(thread);
     if (!lastMessage) {
@@ -650,23 +640,6 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
         <strong>${escapeHtml(labels[filter])}</strong>
       </div>
     `;
-  }
-
-  function renderAvatarStack(users = [], className = "dashboard-chat-avatar-stack") {
-    const visibleUsers = users.filter(Boolean).slice(0, 3);
-    if (!visibleUsers.length) {
-      return `
-      <span class="${className}" aria-hidden="true">
-        <span class="dashboard-chat-stack-avatar is-team">T</span>
-      </span>
-    `;
-    }
-
-    return `
-    <span class="${className}" aria-hidden="true">
-      ${visibleUsers.map((user) => renderPresenceAvatar(user, "dashboard-chat-stack-avatar")).join("")}
-    </span>
-  `;
   }
 
   function getThreadAvatarLabel(thread = null) {
@@ -1587,11 +1560,9 @@ export function createDashboardChatWidgetRenderer(dependencies = {}) {
     render,
     renderMessage,
     renderThreadItem,
-    renderAvatarStack,
     renderConfirmDialog,
     getThreadPreview,
     getLatestThread,
     getThreadStatus,
-    renderMessagePriority,
   });
 }

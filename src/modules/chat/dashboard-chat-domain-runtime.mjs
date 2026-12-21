@@ -188,10 +188,6 @@ export function createDashboardChatDomainRuntime(dependencies = {}) {
     return formatDashboardChatThreadLabel(threadId, currentUser, users);
   }
 
-  function getDashboardChatActiveToastThreadId() {
-    return normalizeDashboardChatThreadId(readDashboardChatWidgetState().selectedThreadId, dashboardChatTeamThreadId);
-  }
-
   function readDashboardChatWidgetState() {
     return widgetState.read();
   }
@@ -561,7 +557,6 @@ export function createDashboardChatDomainRuntime(dependencies = {}) {
     isGenericDashboardChatThreadTitle,
     getDashboardChatThreadParticipants,
     getDashboardChatThreadLabel,
-    getDashboardChatActiveToastThreadId,
     readDashboardChatWidgetState,
     writeDashboardChatWidgetState,
     readDashboardChatWidgetNotificationState,

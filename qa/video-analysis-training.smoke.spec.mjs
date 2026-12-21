@@ -546,6 +546,14 @@ test("quick groups combine, adjust and recall only a confirmed selection on the 
   await expect(page.getByText("Choose an exercise before tagging.", {exact:true})).toBeVisible();
   expect(await saves(page)).toHaveLength(0);
   await pitch("a").click();
+  const header = page.locator(".fs-player-select > div:first-child");
+  await expect(header.getByRole("button",{name:"All 28"})).toHaveCount(1);
+  expect(await header.evaluate(el => {
+    const all = el.querySelector('[data-fs-session="pick-group"]').getBoundingClientRect();
+    const title = el.querySelector("strong").getBoundingClientRect();
+    return all.right <= title.left && title.top >= all.top && title.bottom <= all.bottom;
+  })).toBe(true);
+  await expect(page.locator(".fs-quick-groups [data-bib='']")).toHaveCount(0);
   await chip("Blue").click();
   await chip("Red").click();
   await expect(tag).toHaveText("Tag 18 players");

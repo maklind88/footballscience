@@ -45,9 +45,9 @@ export function lastGroupButton(state) {
 }
 
 export function trainingGroupButtons(state) {
-  if (!state.canEdit || !sessionGroups(state).length) return "";
+  if (!state.canEdit || !sessionGroups(state).length) return null;
   const selected = new Set(playerSelection(state).ids);
-  const buttons = ["", ...bibs.filter(bib => members(state, bib).length)].map(bib => {
+  const [all, ...colors] = ["", ...bibs.filter(bib => members(state, bib).length)].map(bib => {
     const ids = members(state, bib);
     const count = ids.filter(id => selected.has(id)).length;
     const checked = count === 0 ? "false" : count === ids.length ? "true" : "mixed";
@@ -56,7 +56,7 @@ export function trainingGroupButtons(state) {
       title="${checked === "true" ? "Deselect" : "Select"} ${label} (${ids.length})" ${state.savingPlayers || !ids.length ? "disabled" : ""}>
       ${html(label)} <small>${ids.length}</small></button>`;
   });
-  return `<div class="fs-bibs fs-quick-groups" role="group" aria-label="Select training groups">${buttons.join("")}</div>`;
+  return { all, row: `<div class="fs-bibs fs-quick-groups" role="group" aria-label="Select training groups">${colors.join("")}</div>` };
 }
 
 export function quickGroupSelection(state, node) {

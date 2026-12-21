@@ -108,17 +108,17 @@
 #analysisRoomWorkspace .fs-player-select > div + div button { flex: 1; }
 #analysisRoomWorkspace .fs-player-select > .fs-quick-groups {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 68px), 1fr));
 }
-#analysisRoomWorkspace .fs-player-select .fs-quick-groups button[data-fs-session] {
+#analysisRoomWorkspace .fs-player-select button[data-fs-session="pick-group"] {
   gap: 3px;
-  padding-inline: 2px;
   font-size: 11px;
   min-width: 0;
   font-variant-numeric: tabular-nums;
 }
-#analysisRoomWorkspace .fs-quick-groups button small { color: inherit; font-size: 10px; }
-#analysisRoomWorkspace .fs-quick-groups button[aria-pressed=mixed] { border-style: dashed; border-color: #4181cb; }
+#analysisRoomWorkspace .fs-player-select .fs-quick-groups button[data-fs-session] { padding-inline: 2px; }
+#analysisRoomWorkspace .fs-player-select button[data-fs-session="pick-group"] small { color: inherit; font-size: 10px; }
+#analysisRoomWorkspace .fs-player-select button[data-fs-session="pick-group"][aria-pressed=mixed] { border-style: dashed; border-color: #4181cb; }
 #analysisRoomWorkspace .fs-player-select button[data-fs-session="last-group"] { flex: 0 0 auto; }
 #analysisRoomWorkspace .fs-player-select button[data-fs-session="tag"] { flex: 1 0 auto; }
 #analysisRoomWorkspace :is(.fs-roster,.fs-player-select) .fs-training-pitches {

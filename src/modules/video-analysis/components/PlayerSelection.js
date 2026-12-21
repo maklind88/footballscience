@@ -18,12 +18,12 @@ export function selectionControls(state) {
   const last = lastGroupButton(state);
   const hasSubs = setupFor(state).substitutions?.length;
   return `<div class="fs-player-select${isTraining(state) ? " is-training" : ""}">
-    <div>${(state.fsPlayer?.mode === "code" && rosterButton(state)) || `<strong>Players <small>${state.players.length}</small></strong>`}
+    <div>${quickGroups?.all || ""}${(state.fsPlayer?.mode === "code" && rosterButton(state)) || `<strong>Players <small>${state.players.length}</small></strong>`}
     ${isTraining(state) && state.canEdit ? `<button type="button" data-fs-session="groups" title="Edit training groups">Groups ${playerHeaderIcon("pencil")}</button>` : ""}
     ${isMatch(state) && state.canEdit ? `<button type="button" data-fs-session="groups" title="Edit match lineup">Lineup ${playerHeaderIcon("pencil")}</button>` : ""}
     <button type="button" data-fs-session="multi" aria-pressed="${multi}">${multi ? "Cancel" : "Multi-select"}</button></div>
     ${trainingPitches(state)}
-    ${quickGroups || (groups.length && isMatch(state) ? `<div class="fs-bibs">${["", ...matchGroups].map(value => `<button type="button"
+    ${quickGroups?.row || (groups.length && isMatch(state) ? `<div class="fs-bibs">${["", ...matchGroups].map(value => `<button type="button"
       data-fs-session="bib" data-bib="${value}" aria-pressed="${bib === value}">${hasSubs && value === "Starting XI" ? "On pitch" : value || "All"}</button>`).join("")}</div>` : "")}
     ${!multi && !quickGroups && state.canEdit && eligible.length > 1 ? `<div><button type="button" data-fs-session="select-group">Select ${hasSubs && bib === "Starting XI" ? "on pitch" : escapeHtml(bib || "all")} (${eligible.length})</button>${last}</div>` : ""}
     ${!multi && quickGroups && last ? `<div>${last}</div>` : ""}

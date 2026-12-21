@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-async function show(page, width) {
+async function show(page, width, options = {}) {
   await page.setViewportSize({ width, height: 760 });
   await page.route("**/qa/review-checkin", route => route.fulfill({
     contentType: "text/html",
@@ -9,25 +9,26 @@ async function show(page, width) {
       '<main class="season-review platform-module-shell"></main>',
   }));
   await page.goto("/qa/review-checkin");
-  await page.evaluate(async () => {
+  await page.evaluate(async ({ endsOn, later, today }) => {
     const { showDialog } = await import("/src/modules/season-review/editor.mjs");
     const { buildCommand } = await import("/src/modules/season-review/forms.mjs");
     const root = document.querySelector("main");
-    const season = { id: "s", label: "Test season", startsOn: "2031-01-01", endsOn: "2031-12-31" };
+    const season = { id: "s", label: "Test season", startsOn: "2031-01-01", endsOn: endsOn || "2031-12-31" };
     const note = { id: "n", seasonId: "s", date: "2031-01-04", text: "Plan a shorter meeting" };
     const item = { id: "f", seasonId: "s", sourceSeasonId: "s", agreement: "Team meetings", reflectionId: "n",
-      cadence: "weekly", dueDate: "2031-01-11", status: "open", blockIds: [], history: [
+      cadence: "weekly", dueDate: today || "2031-01-11", status: "open", blockIds: [], history: [
         { id: "c", decision: "adjust", action: "Cut the agenda", effect: "More questions",
           rationale: "Give the team time", nextFocus: "Look for <new> voices", date: note.date, seasonId: "s" },
       ] };
     const model = { seasons: [season], reflections: [note], followUps: [item] };
-    const state = { model, season, today: "2031-01-11" };
+    if (later) model.seasons.push(later);
+    const state = { model, season, today: today || "2031-01-11" };
     window.commands = [];
     const editor = showDialog(root, state, { type: "checkin", item }, () => editor.close(), () => {
       window.commands.push(buildCommand(editor.form, editor, state));
       editor.close();
     });
-  });
+  }, options);
   const dialog = page.getByRole("dialog");
   const field = name => dialog.locator('[name="' + name + '"]');
   const decision = name => dialog.getByRole("radio", { name, exact: true });
@@ -94,4 +95,69 @@ test("Unchecking the summary and closing omits private draft and schedule fields
   expect(commands[0]).not.toHaveProperty("summary");
   expect(commands[0]).not.toHaveProperty("nextCadence");
   expect(JSON.stringify(commands)).not.toContain("Unconfirmed draft");
+});
+
+test("A missing next season explains the boundary and keeps earlier dates and Close available", async ({ page }, info) => {
+  const { field, decision, dialog, save, fits } = await show(page, 320, { today: "2031-12-28" });
+  const hint = dialog.locator("[data-sr-continuation]");
+  await field("action").fill("Discussed in pairs");
+  await decision("Keep").check();
+  await expect(hint).toContainText("4 Jan 2032");
+  await expect(hint).toContainText("Admin → Clubs & teams");
+  await expect(hint).toContainText("31 Dec 2031");
+  await expect(field("nextDate")).toHaveValue("");
+  await expect(field("nextSeasonId")).toHaveCount(0);
+  await fits();
+  await hint.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("last-week.png") });
+  await field("nextDate").fill("2031-12-30");
+  await expect(hint).toBeHidden();
+  await expect(field("nextDate")).toHaveValue("2031-12-30");
+  await field("date").fill("2031-12-31");
+  await expect(hint).toContainText("Admin → Clubs & teams");
+  await expect(hint).not.toContainText("choose a date by");
+  await expect(field("nextDate")).toBeHidden();
+  await expect(dialog.getByRole("button", { name: "Save check-in" })).toBeDisabled();
+  expect(await page.evaluate(() => window.commands)).toHaveLength(0);
+  await decision("Close").check();
+  await expect(hint).toBeHidden();
+  await save();
+  expect(await page.evaluate(() => window.commands)).toMatchObject([{ decision: "close", nextDate: "" }]);
+});
+
+test("At a June season boundary, only an explicit season choice can offer a later date", async ({ page }, info) => {
+  const later = { id: "later", label: "Autumn", startsOn: "2031-07-01", endsOn: "2031-12-31" };
+  const { field, decision, dialog, save, fits } = await show(page, 320, { today: "2031-06-30", endsOn: "2031-06-30", later });
+  await field("action").fill("Reviewed the final block");
+  await decision("Adjust").check();
+  await field("nextFocus").fill("Ask for feedback");
+  await expect(field("nextSeasonId")).toBeVisible();
+  await expect(field("nextSeasonId")).toHaveValue("s");
+  await expect(dialog.locator("[data-sr-continuation]")).toContainText("7 Jul 2031");
+  await expect(field("nextDate")).toBeDisabled();
+  await field("nextSeasonId").scrollIntoViewIfNeeded();
+  await fits();
+  await page.screenshot({ path: info.outputPath("choose-season.png") });
+  await field("nextSeasonId").selectOption(later.id);
+  await expect(field("nextDate")).toHaveValue("2031-07-07");
+  await expect(field("nextDate")).toHaveAttribute("min", later.startsOn);
+  await field("nextDate").fill("2031-07-08");
+  await decision("Keep").check();
+  await expect(field("nextDate")).toHaveValue("2031-07-08");
+  await decision("Adjust").check();
+  expect(await page.evaluate(() => window.commands)).toHaveLength(0);
+  await save();
+  expect(await page.evaluate(() => window.commands)).toMatchObject([{ decision: "adjust", nextFocus: "Ask for feedback",
+    seasonId: "s", nextSeasonId: "later", nextDate: "2031-07-08" }]);
+});
+
+test("A gap between seasons requires a date inside the selected season", async ({ page }) => {
+  const later = { id: "later", label: "Autumn", startsOn: "2031-09-01", endsOn: "2031-12-31" };
+  const { field, decision, dialog } = await show(page, 1180, { today: "2031-06-27", endsOn: "2031-06-30", later });
+  await decision("Keep").check();
+  await expect(field("nextSeasonId")).toBeVisible();
+  await field("nextSeasonId").selectOption("later");
+  await expect(field("nextDate")).toHaveValue("");
+  await expect(dialog.locator("[data-sr-continuation]")).toContainText(/1 Sept? 2031/);
+  await expect(field("nextDate")).toHaveAttribute("min", later.startsOn);
 });

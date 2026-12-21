@@ -16,7 +16,10 @@
   border-radius: .75rem;
   background: var(--sr-tint);
 }
-.season-review .sr-agenda-due h3 { color: var(--sr-accent); }
+.season-review .sr-agenda-due h3 {
+  color: var(--sr-accent);
+  scroll-margin-block-start: calc(var(--sr-header-height, 0px) + var(--sr-reader-height, 0px) + 4.5rem);
+}
 .season-review .sr-agenda-due .sr-agenda-heading { align-items: center; justify-content: space-between; }
 .season-review .sr-agenda-due + .sr-agenda-group { border: 0; padding-top: .65rem; }
 .season-review .sr-agenda-group .sr-row {

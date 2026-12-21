@@ -141,6 +141,9 @@ test("Changing a note plan to matches drops its provisional date and uses the se
   await field("action").fill("Reviewed the last five matches");
   await page.getByRole("radio", { name: "Keep", exact: true }).check();
   await expect(page.locator("dialog")).toContainText("Next review after match 20");
+  await expect(page.locator("dialog")).not.toContainText("Carry forward");
+  await field("date").fill("2031-06-30");
+  await expect(page.locator("dialog")).toContainText("Carry forward after saving");
   await button("Save check-in").click();
   expect(await page.evaluate(() => window.saved[0])).toMatchObject({
     cadence: "matches-5", nextMatch: 20, dueDate: "", history: [{ scheduledMatch: 15, nextMatch: 20 }],

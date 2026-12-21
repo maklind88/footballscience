@@ -8,7 +8,7 @@ import { showDialog } from "./editor.mjs";
 import { buildCommand } from "./forms.mjs";
 import { button, targetSeasons } from "./ui.mjs";
 import { canSelectCheckin, wasInSeason, originalsOf, canImportOriginal } from "./domain.mjs";
-import { changeSeason, jump, navigate, reminderSeason, revealFollow, updateResults } from "./navigation.mjs";
+import { changeSeason, jump, navigate, reminderSeason, revealDue, revealFollow, updateResults } from "./navigation.mjs";
 import { seasonSummary, selectionBar, workspace } from "./views.mjs";
 
 function initialSeason(model, win, today) {
@@ -134,14 +134,17 @@ export function mountSeasonReview(context) {
       const home = initialSeason(model, win, state.today);
       state.homeSeasonId = home?.id;
       const target = reminderSeason(model, reminder);
-      changeSeason(state, target || home, target ? "follow" : "overview");
+      const page = target && !reminder.overview ? "follow" : "overview";
+      changeSeason(state, target || home, page);
+      state.showAllDue = Boolean(target && reminder.overview);
       render();
       if (target) {
         // Let the shared shell finish restoring its saved scroll position first.
         const content = root.querySelector(".sr-content");
         win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
-          if (current() && !editor && state.season === target && state.page === "follow" &&
-              content === doc.activeElement) revealFollow(root, reminder.id);
+          if (!current() || editor || state.season !== target || state.page !== page || content !== doc.activeElement) return;
+          if (reminder.overview) revealDue(root);
+          else revealFollow(root, reminder.id);
         }));
       }
     } catch {
@@ -172,7 +175,8 @@ export function mountSeasonReview(context) {
         ["checkin", "reschedule"].includes(type) && model.followUps.find(f => f.id === command.id)?.seasonId;
       const season = model.seasons.find(s => s.id === (destination || command.seasonId || state.season.id));
       const moved = destination && destination !== state.season.id;
-      if (type === "activate" || type === "reschedule" || moved) changeSeason(state, season, "follow");
+      const stayOnDue = state.page === "overview" && state.showAllDue && command.type === "rebook";
+      if (type === "activate" || (type === "reschedule" && !stayOnDue) || moved) changeSeason(state, season, "follow");
       else state.season = season;
       if (type === "reflection") {
         state.returnTo = null;
@@ -186,7 +190,8 @@ export function mountSeasonReview(context) {
         : type === "archive" ? "Reflection archived." : "Saved privately.";
       render(notice);
       if (type === "activate" || type === "reflection" || moved) host.scrollIntoView({ block: "start" });
-      if (type === "reschedule") revealFollow(root, command.id);
+      if (stayOnDue) revealDue(root);
+      else if (type === "reschedule") revealFollow(root, command.id);
       if (plan && type === "reflection") {
         const note = command.id ? model.reflections.find(n => n.id === command.id) : model.reflections.at(-1);
         open({ type: "activate", note });

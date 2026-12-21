@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { applyReviewCommand } from "../src/modules/season-review/domain.mjs";
 import { installSdpAppFixture, waitForStorageHealthApp } from "./helpers/sdp-app-fixture.mjs";
 
 const playerId = "qa-review-player";
@@ -56,6 +57,11 @@ async function fixture(page, { owner = true, workspace = "schedule", original = 
     });
   }
   if (reminder) review.followUps.push(item);
+  if (reminder === "group") {
+    for (const day of ["01", "02", "03", "09"]) {
+      review.followUps.push({ ...item, id: "other-" + day, dueDate: "2027-01-" + day, agreement: "Topic " + day });
+    }
+  }
   const calls = { days: [], receipts: [], resolve: [], idpWrites: [], opens: 0, allow: true, available: true };
   let homeSeasonId = "qa-season";
   await page.route("**/api/team-seasons", route => {
@@ -86,11 +92,24 @@ async function fixture(page, { owner = true, workspace = "schedule", original = 
         calls.days.push(today);
         const { startsOn, endsOn } = review.seasons[1];
         const { id, dueDate, seasonId } = item;
-        const reminders = reminder && today >= dueDate
+        const reminders = reminder === "group"
+          ? review.followUps.filter(f => f.status === "open" && f.dueDate <= today).map(f => ({
+            id: f.id, dueDate: f.dueDate, seasonId, startsOn, endsOn, title: f.agreement,
+            receipt: String(review.followUps.indexOf(f)).repeat(64),
+          }))
+          : reminder && today >= dueDate
           ? [{ id, dueDate, seasonId, startsOn, endsOn, title: item.agreement, nextMatch: item.nextMatch ?? null, receipt: "d".repeat(64) }] : [];
         return route.fulfill({ json: { ok: true, actorId, teamId, clubId: review.clubId, reminders } });
       }
       calls.opens++;
+      return route.fulfill({ json: review });
+    }
+    if (reminder === "group") {
+      const body = request.postDataJSON();
+      expect(body.version).toBe(review.version);
+      Object.assign(review, applyReviewCommand(review, body.command));
+      review.version++;
+      calls.resolve.push(body.command);
       return route.fulfill({ json: review });
     }
     calls.resolve.push(request.postDataJSON());
@@ -330,6 +349,13 @@ test("Only the owner's Home bell opens the exact due follow-up without marking i
   await bell.click();
   await expect(dialog).not.toContainText("Checking notifications");
   await expect(dialog).not.toContainText(title);
+  await expect(dialog.locator("[data-review-group]")).toContainText("1 follow-up due");
+  await expect(dialog.locator("[data-review-group]")).not.toHaveAttribute("data-unread", "");
+  await expect(dialog.locator("[data-ack]")).toBeHidden();
+  await expect(bell).toHaveAccessibleName("Notifications");
+  await page.evaluate(() => window.__qaSetPiecesAuth("SIGNED_OUT", null));
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator("[data-review-group]")).toHaveCount(0);
 });
 
 test("The mobile bell asks about match five and removes private rows on sign-out", async ({ page }) => {
@@ -349,4 +375,68 @@ test("The mobile bell asks about match five and removes private rows on sign-out
   await expect(page.locator("body")).not.toContainText("Private January conversation");
   expect(calls.opens).toBe(0);
   expect(calls.resolve).toEqual([]);
+});
+
+test("A private due count outlives read receipts and opens all due items until handled", async ({ page }, info) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.clock.setFixedTime(new Date("2027-01-04T15:00:00Z"));
+  const { root, calls, actorId } = await fixture(page, { workspace: "home", reminder: "group" });
+  const dismiss = page.locator("#dashboardModalRoot:not([hidden])").locator("[data-dashboard-tutorial-never], [data-dashboard-news-dismiss]").first();
+  if (await dismiss.isVisible()) await dismiss.click();
+  const bell = page.locator("#homeNotifications");
+  const dialog = page.getByRole("dialog", { name: "Notifications" });
+  const group = dialog.locator("[data-review-group]");
+  await bell.click();
+  await expect(group).toContainText("4 follow-ups due");
+  await expect(dialog.getByRole("button", { name: /Private January/ })).toBeVisible();
+  await expect(page.locator("[data-home-notifications]")).not.toContainText(/follow-ups due|Season Review|Private January/);
+  await dialog.getByRole("button", { name: "Mark reminders as read" }).click();
+  await expect(dialog.locator("[data-unread]")).toHaveCount(0);
+  await expect(group).toContainText("Only you");
+  await expect(dialog).not.toContainText("No new notifications");
+  await expect(bell).toHaveAccessibleName("Notifications");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(page.locator("body")).not.toContainText("4 follow-ups due");
+  await expect.poll(() => new Set(calls.receipts).size).toBe(4);
+  await bell.click();
+  await expect(group).toContainText("4 follow-ups due");
+  await expect(dialog).not.toContainText("Private January");
+  expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: info.outputPath("due-count.png") });
+  await group.click();
+  await expect(root.locator(".sr-agenda-due h3")).toBeFocused();
+  await expect(root.locator(".sr-agenda-due h3")).toBeInViewport();
+  await expect(root.locator('[aria-current="page"]')).toHaveText("Overview");
+  await expect(root.locator(".sr-agenda-due .sr-row")).toHaveCount(4);
+  await expect(root.locator(".sr-agenda-upcoming")).toContainText("Topic 09");
+  const key = "football-home-season-v1:" + JSON.stringify([actorId, teamId]);
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe("qa-season");
+  expect(page.url()).not.toContain("qa-private-follow");
+  expect(calls.resolve).toHaveLength(0);
+  const rows = root.locator(".sr-agenda-due .sr-row");
+  const button = (container, name) => container.getByRole("button", { name, exact: true });
+  await button(rows.first(), "Reschedule").click();
+  await button(root, "Tomorrow").click();
+  await button(root, "Confirm new date").click();
+  await expect(rows).toHaveCount(3);
+  await page.goBack();
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "home");
+  await bell.click();
+  await expect(group).toContainText("3 follow-ups due");
+  await group.click();
+  await expect(root.locator(".sr-agenda-due h3")).toBeFocused();
+  for (const remaining of [2, 1, 0]) {
+    await button(rows.first(), "Check in").click();
+    await root.locator('[name=action]').fill("Reviewed");
+    await root.getByRole("radio", { name: remaining ? "Close" : "Keep", exact: true }).check();
+    await button(root, "Save check-in").click();
+    await expect(rows).toHaveCount(remaining);
+  }
+  await page.goBack();
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "home");
+  await bell.click();
+  await expect(dialog.getByRole("status")).toHaveText("No new notifications");
+  await expect(group).toHaveCount(0);
+  expect(calls.resolve.map(c => c.type)).toEqual(["rebook", "checkin", "checkin", "checkin"]);
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toMatch(/qa-private-follow|Private January|follow-ups due/);
 });

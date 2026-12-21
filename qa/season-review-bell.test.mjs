@@ -132,3 +132,50 @@ test("Closing the bell on pagehide cannot start another private request, and ret
   await settle();
   assert.equal(state.requests.length, 2);
 });
+
+test("Read reminders keep a private season link without putting titles or synthetic rows in receipts", async () => {
+  const { review, state, payload } = fixture();
+  review.rows();
+  await settle();
+  state.requests[0].finish({ ...payload, reminders: [dated, match, { ...dated }, { ...dated, receipt: "f".repeat(64), dueDate: "2027-05-01" }] });
+  await settle();
+  const due = review.rows();
+  const unread = review.groups(due, due);
+  assert.equal(unread.length, 1);
+  assert.match(unread[0].detail, /2 follow-ups due/);
+  assert.deepEqual(review.groups(due, []), unread);
+  assert.doesNotMatch(JSON.stringify(unread), /coaching point|follow-up"|2027-03-01/);
+  state.schedule = false;
+  const calendar = review.rows();
+  assert.deepEqual(review.groups(calendar, calendar), []);
+  const [group] = review.groups(calendar, []);
+  assert.match(group.detail, /1 follow-up due/);
+  review.activate(group.id, true);
+  assert.deepEqual(state.opened.target, { id: dated.id, seasonId: dated.seasonId, teamId: "team",
+    clubId: "club", dueDate: dated.dueDate, nextMatch: null, overview: true });
+  delete state.opened;
+  state.actorId = "another";
+  assert.deepEqual(review.groups(due, []), []);
+  review.activate(group.id, true);
+  assert.equal(state.opened, undefined);
+});
+
+test("Carry-over reminders are grouped and opened in their own season, never counted as this year's work", async () => {
+  const { review, state, payload } = fixture();
+  const older = { ...dated, id: "previous", receipt: "e".repeat(64), seasonId: "prior", dueDate: "2026-02-02",
+    startsOn: "2025-07-01", endsOn: "2026-06-30" };
+  review.rows();
+  await settle();
+  state.requests[0].finish({ ...payload, reminders: [older, dated, match] });
+  await settle();
+  const groups = review.groups(review.rows(), []);
+  assert.equal(groups.length, 2);
+  assert.match(groups[0].detail, /2 follow-ups due/);
+  assert.match(groups[0].title, /2027/);
+  assert.match(groups[1].detail, /1 follow-up due/);
+  assert.match(groups[1].title, /2025.*2026/);
+  review.activate(groups[1].id, true);
+  assert.equal(state.opened.target.seasonId, "prior");
+  state.home = false;
+  assert.deepEqual(review.groups(review.rows(), []), []);
+});

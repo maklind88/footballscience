@@ -44,12 +44,13 @@ export function bindCoachTools(options) {
   const footer = dialog.querySelector("footer");
   let openedFor = "";
   let items = [];
+  let reviewGroups = [];
   const history = createReminderHistory(doc.defaultView);
   const updateHome = createHomeNotifications({
     doc, openAll: openNotifications,
     onRead(owner, item, open) {
       if (!owner || scope() !== owner || api.getActive() !== "home") return updateBell();
-      const row = pending()?.find(row => (row.type === "date" || row.type === "task")
+      const row = pending().unread?.find(row => (row.type === "date" || row.type === "task")
         && reminderKey(row) === item.key && row.title === item.title && row.detail === item.detail);
       if (!row) return updateBell();
       acknowledge([row], owner);
@@ -67,12 +68,14 @@ export function bindCoachTools(options) {
     const current = scope();
     const rows = current ? getHomeReminders(api) : [];
     // Private reminders never enter Home search, dashboard tasks or the schedule.
-    rows.unshift(...(review?.rows() || []));
+    const due = review?.rows() || [];
+    rows.unshift(...due);
     const unread = history.unread(current, rows, { highlightTimeChanges: api.getActive() === "home" });
     const receipts = rows.map(row => row.type === "review" ? { type: row.type, id: row.id, keywords: "" } : row);
-    return account.observe(current, receipts) || (!unread.length && review?.checking()) ? null : unread;
+    const waiting = account.observe(current, receipts) || (!unread.length && review?.checking());
+    return { unread: waiting ? null : unread, due };
   }
-  function updateBell(rows = pending()) {
+  function updateBell(rows = pending().unread) {
     const unread = Boolean(rows?.length);
     bell.toggleAttribute("data-unread", unread);
     bell.setAttribute("aria-label", unread ? "Notifications, unread" : "Notifications");
@@ -89,9 +92,10 @@ export function bindCoachTools(options) {
   function rememberVisible() {
     if (!dialog.open || !items.length) return;
     const viewport = results.getBoundingClientRect();
+    const notifications = results.querySelectorAll("[data-unread]");
     items.forEach((row, index) => {
       if (viewed.has(row)) return;
-      const rect = results.children[index].getBoundingClientRect();
+      const rect = notifications[index].getBoundingClientRect();
       const visible = Math.min(rect.bottom, viewport.bottom) - Math.max(rect.top, viewport.top);
       if (rect.height && visible >= rect.height / 2) viewed.add(row);
     });
@@ -115,13 +119,25 @@ export function bindCoachTools(options) {
   }
   function render() {
     if (!openedFor || openedFor !== scope()) return dialog.close();
-    const ready = pending();
+    const { unread: ready, due } = pending();
     items = ready || [];
+    reviewGroups = ready && due.length ? review.groups(due, ready) : [];
     viewed.clear();
     updateBell(ready);
     results.replaceChildren();
     footer.hidden = !items.length;
-    if (!items.length) {
+    reviewGroups.forEach((group, index) => {
+      const button = doc.createElement("button");
+      button.type = "button";
+      button.className = "coach-tool-result";
+      button.dataset.reviewGroup = String(index);
+      resultContent(button, group);
+      const link = doc.createElement("small");
+      link.textContent = "View follow-ups";
+      button.querySelector("span").append(link);
+      results.append(button);
+    });
+    if (!items.length && !reviewGroups.length) {
       const empty = doc.createElement("p");
       empty.setAttribute("role", "status");
       empty.textContent = ready ? "No new notifications" : "Checking notifications…";
@@ -158,10 +174,18 @@ export function bindCoachTools(options) {
     const row = items[index];
     if (!row || !openedFor || scope() !== openedFor) return dialog.close();
     // Check current permissions and record visibility again, even for an already open dialog.
-    if (!pending()?.some(item => reminderKey(item) === reminderKey(row) && item.title === row.title)) return render();
+    if (!pending().unread?.some(item => reminderKey(item) === reminderKey(row) && item.title === row.title)) return render();
     viewed.add(row);
     dismiss();
     activate(row);
+  }
+  function openReviewGroup(index) {
+    const group = reviewGroups[index];
+    if (!group || !openedFor || scope() !== openedFor) return dialog.close();
+    const { due, unread } = pending();
+    if (!unread || !review.groups(due, unread).some(row => row.id === group.id && row.detail === group.detail)) return render();
+    dismiss();
+    review.activate(group.id, true);
   }
   function activate(row) {
     const go = id => api.setActive(id) !== false && api.getActive() === id;
@@ -199,6 +223,7 @@ export function bindCoachTools(options) {
       return;
     }
     if (button.hasAttribute("data-close")) return dismiss();
+    if (button.hasAttribute("data-review-group")) return openReviewGroup(Number(button.dataset.reviewGroup));
     if (button.hasAttribute("data-ack")) {
       if (!openedFor || openedFor !== scope()) return dialog.close();
       acknowledge(items);
@@ -211,6 +236,7 @@ export function bindCoachTools(options) {
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
     items = [];
+    reviewGroups = [];
     viewed.clear();
     openedFor = "";
     results.replaceChildren();
@@ -234,7 +260,7 @@ export function bindCoachTools(options) {
   const observer = new MutationObserver(() => {
     if (dialog.open && scope() !== openedFor) dialog.close();
     homeSearch.refresh();
-    if (dialog.open && items.some(row => row.type === "review")) render();
+    if (dialog.open && (reviewGroups.length || items.some(row => row.type === "review"))) render();
     else updateBell();
   });
   observer.observe(hub, { attributes: true, attributeFilter: ["hidden"] });

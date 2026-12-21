@@ -75,6 +75,14 @@ function restore(root, state, render) {
   scrollParent(root).scrollTop = point.scroll;
 }
 
+export function revealDue(root) {
+  const heading = root.querySelector(".sr-agenda-due h3");
+  if (heading) {
+    heading.tabIndex = -1;
+    reveal(heading);
+  }
+}
+
 export function revealFollow(root, id, index) {
   const row = [...root.querySelectorAll("[data-sr-item]")].find(el => el.dataset.srItem === id);
   const entry = row?.querySelector(`[data-sr-entry="${Number(index)}"]`);

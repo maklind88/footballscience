@@ -1,7 +1,7 @@
 import { suggestedNextDate } from "./cadence.mjs";
 import { bindDictation } from "../sdp/dictation.mjs";
 import { activation, checkin, historySummary, preview, reflection, reschedule, viewNote } from "./forms.mjs";
-import { dateRange, frequency, seasonDates, sourceBlocks } from "./ui.mjs";
+import { dateRange, displayDate, frequency, seasonDates, sourceBlocks } from "./ui.mjs";
 
 function body(state, editor) {
   const { type, note, idp, item } = editor;
@@ -39,36 +39,66 @@ function updateFocusPrompt(form) {
   }
 }
 
+function seasonEndHint(model, current, repeatDate, lastDay, canMove) {
+  const when = repeatDate ? displayDate(repeatDate) + " falls after this season." : "This is the last day of the season.";
+  const option = lastDay ? "" : " Or choose a date by " + displayDate(current.endsOn) + ".";
+  const action = canMove ? "Choose a later season."
+    : model.seasons.some(s => s.startsOn > current.endsOn) ? "This point is already linked in a later season."
+    : "Set up the next season in Admin → Clubs & teams.";
+  return when + " " + action + option;
+}
+
 function updateCheckin(form, model, item) {
   const { date, decision, nextDate, nextSeasonId, cadence, intervalDays } = form.elements;
   const continuing = decision.value === "keep" || decision.value === "adjust";
   const hint = form.querySelector("[data-sr-continuation]");
-  form.querySelector(".sr-next-checkin").hidden = !continuing;
+  const schedule = form.querySelector(".sr-next-checkin");
+  schedule.hidden = !continuing;
+  const current = model.seasons.find(s => s.id === item.seasonId);
+  const lastDay = date.value === current.endsOn;
   if (item.cadence === "matches-5") {
-    hint.textContent = "Next review after match " + (item.nextMatch + 5) + " in this season.";
+    hint.textContent = "Next review after match " + (item.nextMatch + 5) + " in this season." +
+      (lastDay ? " To restart next season, use Carry forward after saving." : "");
     return;
   }
-  nextDate.disabled = !continuing;
   cadence.disabled = !continuing;
   showField(intervalDays, continuing && cadence.value === "custom");
   if (nextSeasonId) nextSeasonId.disabled = !continuing;
   const id = nextSeasonId?.value || item.seasonId;
   const target = model.seasons.find(s => s.id === id);
+  const later = target !== current;
+  const mustMove = lastDay && !later;
+  showField(nextDate, continuing && !mustMove);
+  form.querySelector("[type=submit]").disabled = continuing && mustMove;
   Object.assign(nextDate, dateRange(target));
+  // The coach must select the destination before an out-of-season date can be offered.
+  const base = cadence.value === item.cadence ? item : { dueDate: item.dueDate };
+  const plan = { ...base, cadence: cadence.value, intervalDays: intervalDays.valueAsNumber };
+  const repeatDate = suggestedNextDate(plan, date.value, current, { previewBeyondSeason: true });
+  const boundary = lastDay || repeatDate > current.endsOn;
+  if (nextSeasonId) {
+    const label = nextSeasonId.closest("label");
+    if (boundary && label.parentElement !== schedule) schedule.prepend(label);
+    if (!boundary && label.parentElement === schedule) schedule.querySelector(".sr-fields").append(label);
+  }
   if (continuing && (!nextDate.value || nextDate.value === nextDate.dataset.suggestion)) {
-    // Keep any manually selected date. A new monthly pattern starts with the date the coach confirms.
-    const base = cadence.value === item.cadence ? item : { dueDate: item.dueDate };
-    const plan = { ...base, cadence: cadence.value, intervalDays: intervalDays.valueAsNumber };
-    const suggestion = id === item.seasonId ? suggestedNextDate(plan, date.value, target) : "";
+    const suggestion = repeatDate >= target.startsOn && repeatDate <= target.endsOn ? repeatDate : "";
     nextDate.dataset.suggestion = suggestion;
     nextDate.value = suggestion;
   }
   nextDate.setCustomValidity(continuing && nextDate.value && nextDate.value <= date.value ? "Choose a later date." : "");
-  const repeat = frequency({ cadence: cadence.value, intervalDays: intervalDays.valueAsNumber });
-  const change = repeat === frequency(item) ? "" : "Repeat · " + (repeat || "Once");
-  hint.textContent = id !== item.seasonId
-    ? "Continue this follow-up in " + target.label + ". Its source and earlier check-ins stay linked."
-    : nextDate.value ? change : "Choose a date in " + seasonDates(target) + (nextSeasonId ? " or select a later season." : ".");
+  if (later) {
+    hint.textContent = nextDate.value && nextDate.validity.valid
+      ? "Continue this follow-up in " + target.label + ". Its source and earlier check-ins stay linked."
+      : "Choose a date in " + seasonDates(target) + ".";
+  } else if (boundary && (mustMove || !nextDate.value || !nextDate.validity.valid)) {
+    hint.textContent = seasonEndHint(model, current, repeatDate, lastDay, nextSeasonId);
+  } else if (!nextDate.value) {
+    hint.textContent = "Choose a date in " + seasonDates(target) + (nextSeasonId ? " or select a later season." : ".");
+  } else {
+    const repeat = frequency(plan);
+    hint.textContent = repeat === frequency(item) ? "" : "Repeat · " + (repeat || "Once");
+  }
 }
 
 // Use the coach’s own words until they write a separate summary.

@@ -40,6 +40,27 @@ export function reviewRows(items, today, events) {
   return rows;
 }
 
+// Only the individual occurrences have read receipts. A season shortcut stays
+// available after those receipts sync, until the underlying work is settled.
+function dueGroups(items, due, unread) {
+  const remaining = new Set(due.map(row => row.id));
+  const fresh = new Set(unread.filter(row => row.type === "review").map(row => row.id));
+  const seasons = new Map();
+  for (const item of items) {
+    if (!remaining.delete(item?.receipt)) continue;
+    if (!seasons.has(item.seasonId)) seasons.set(item.seasonId, { item, count: 0 });
+    seasons.get(item.seasonId).count++;
+  }
+  return [...seasons.values()].sort((a, b) => b.item.startsOn.localeCompare(a.item.startsOn))
+    .flatMap(({ item, count }) => {
+      // A single new reminder already has its own direct link.
+      if (count === 1 && fresh.has(item.receipt)) return [];
+      const dates = seasons.size > 1 ? " · " + formatHomeDate(item.startsOn) + " – " + formatHomeDate(item.endsOn) : "";
+      return [{ type: "review", id: item.receipt, title: "Season Review" + dates,
+        detail: count + (count === 1 ? " follow-up due" : " follow-ups due") + " · Only you" }];
+    });
+}
+
 // Keep private data only while the authenticated owner is on Home. The Home
 // picker supplies the canonical team UUID even for legacy local team aliases.
 export function bindSeasonReviewReminders({ win, scope, getAuthToken, getSafeWorkspaceId, open, api, owner, onChange }) {
@@ -117,16 +138,20 @@ export function bindSeasonReviewReminders({ win, scope, getAuthToken, getSafeWor
   });
   return {
     rows,
+    groups(due, unread) {
+      return current && live(current) ? dueGroups(current.items, due, unread) : [];
+    },
     checking: () => current?.checking,
     checkOnOpen() {
       if (!current?.checking) clear();
     },
-    activate(receipt) {
+    activate(receipt, overview = false) {
       if (!current || !live(current)) return;
       const item = current.items.find(entry => entry?.receipt === receipt);
       if (!item) return;
       const { id, seasonId, dueDate, nextMatch } = item;
-      open(current.key, { id, seasonId, dueDate, nextMatch, teamId: current.teamId, clubId: current.clubId });
+      open(current.key, { id, seasonId, dueDate, nextMatch, teamId: current.teamId, clubId: current.clubId,
+        ...(overview && { overview: true }) });
     },
   };
 }

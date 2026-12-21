@@ -24,8 +24,8 @@ function monthlyDay(item, after) {
   return candidate;
 }
 
-// Suggestions never create an entry. Only a confirmed check-in advances the schedule.
-export function suggestedNextDate(item, checkInDate, season) {
+// The preview may explain a later date, but a suggestion stays within the chosen season.
+export function suggestedNextDate(item, checkInDate, season, { previewBeyondSeason = false } = {}) {
   if (!season || !cadences.includes(item?.cadence) || item.cadence === "matches-5" || item.status === "closed") return "";
   const inSeason = day => validDay(day) && day >= season.startsOn && day <= season.endsOn;
   if (!inSeason(checkInDate) || !inSeason(item.dueDate)) return "";
@@ -42,5 +42,5 @@ export function suggestedNextDate(item, checkInDate, season) {
   }
   if (!Number.isFinite(candidate.getTime())) return "";
   const result = candidate.toISOString().slice(0, 10);
-  return inSeason(result) && result > after ? result : "";
+  return result > after && (previewBeyondSeason ? validDay(result) : inSeason(result)) ? result : "";
 }

@@ -197,7 +197,7 @@ function checkinSchedule(model, season, item) {
       ${date("nextDate", "Next check-in", "", season)}
       <details><summary>Change schedule</summary><div class="sr-fields">
         ${repeatFields(item)}
-        ${next.length ? select("nextSeasonId", "Next season", options, season.id) : ""}
+        ${next.length ? select("nextSeasonId", "Season for next check-in", options, season.id) : ""}
       </div></details>`}
     <small data-sr-continuation aria-live="polite"></small>
   </section>`;

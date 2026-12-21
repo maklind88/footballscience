@@ -80,6 +80,8 @@
 }
 .season-review .sr-next-checkin details[open],
 .season-review .sr-next-checkin small { grid-column: 1 / -1; }
+.season-review .sr-next-checkin > label:has([name=nextSeasonId]) { grid-column: 1 / -1; min-width: 0; }
+.season-review .sr-next-checkin select { min-width: 0; }
 .season-review .sr-next-checkin small:empty { display: none; }
 .season-review .sr-checkin-options { border-top: 1px solid var(--sr-border); }
 @container (min-width: 34rem) {

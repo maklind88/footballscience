@@ -55,6 +55,7 @@ body.is-dark-mode .platform-home-view :is(
   .dashboard-panel,
   .dashboard-schedule-month-card,
   .dashboard-match-history-menu,
+  .home-timeline,
   .leaderboard-home-summary
 ),
 body.is-dark-mode .platform-home-view :is(button, [role="button"], summary):not(.dashboard-schedule-day) {

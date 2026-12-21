@@ -182,7 +182,7 @@ ${escapeHtml(plan.principles || "")}</textarea>
       <span>Principles &amp; Coaching Points</span><p>${escapeHtml(plan.principles)}</p>
     </div>` : "";
   return fields || principles ? `
-    <details class="session-detail-card session-post-notes-card session-gk-focus" data-gk-focus-date="${escapeHtml(date)}">
+    <details class="session-detail-card session-post-notes-card session-gk-focus" data-gk-panel-date="${escapeHtml(date)}">
       <summary>
         <span class="session-post-notes-summary-copy">
           <b>Session focus</b>
@@ -200,7 +200,7 @@ function renderReflections({ plan, date, editable }) {
   const notes = plan.postSessionNotes || "";
   if (!editable && !notes) return "";
   return `
-    <details class="session-detail-card session-post-notes-card session-gk-notes">
+    <details class="session-detail-card session-post-notes-card session-gk-notes" data-gk-panel-date="${escapeHtml(date)}">
       <summary>
         <span class="session-post-notes-summary-copy">
           <b>Post-Session Notes</b>

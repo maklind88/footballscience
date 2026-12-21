@@ -71,7 +71,10 @@ export function createSessionPlannerWorkspaceView({
     ) {
       loadSessionPlannerHistory(local.sessionPlannerState.selectedDate).catch(() => {});
     }
-    const previousGKFocus = ui.sessionPlannerWorkspace.querySelector("[data-gk-focus-date]");
+    const openGKPanels = [".session-gk-focus", ".session-gk-notes"].filter((selector) => {
+      const panel = ui.sessionPlannerWorkspace.querySelector(selector);
+      return panel?.open && panel.dataset.gkPanelDate === local.sessionPlannerState.selectedDate;
+    });
     // The save acknowledgement can redraw the stepper again after the initial click.
     const focusedGKRequest = previousRenderedSelectedDate === session.date
       ? ui.sessionPlannerWorkspace.querySelector("[data-session-team-gk-count]:focus")?.dataset : null;
@@ -97,9 +100,9 @@ export function createSessionPlannerWorkspaceView({
       sessionTitle,
       sessionTotalMinutes,
     });
-    if (previousGKFocus?.open && previousGKFocus.dataset.gkFocusDate === local.sessionPlannerState.selectedDate) {
-      const nextGKFocus = ui.sessionPlannerWorkspace.querySelector("[data-gk-focus-date]");
-      if (nextGKFocus) nextGKFocus.open = true;
+    for (const selector of openGKPanels) {
+      const panel = ui.sessionPlannerWorkspace.querySelector(selector);
+      if (panel) panel.open = true;
     }
     if (focusedGKRequest && !ui.sessionPlannerWorkspace.querySelector('[role="dialog"]')) {
       const nextControl = [...ui.sessionPlannerWorkspace.querySelectorAll("[data-session-team-gk-count]")].find(

@@ -536,14 +536,23 @@ test("GK session focus, reflections and exercise diagrams survive reload and pri
   ]);
   await expect(field("phase")).toBeHidden();
   await summary.click();
-  await root.locator(".session-gk-notes summary").click();
+  const notesSummary = root.locator(".session-gk-notes summary");
+  await notesSummary.click();
+  // Switching exercises redraws the planner, just as a delayed save acknowledgement can.
+  const secondExercise = root.locator('[data-session-gk-block="keeper-1"]');
+  await secondExercise.click();
+  await expect(secondExercise).toHaveAttribute("aria-pressed", "true");
+  await expect(field("phase")).toBeVisible();
+  await expect(field("postSessionNotes")).toBeVisible();
+  await root.locator('[data-session-gk-block="keeper-0"]').click();
+  await expect(secondExercise).toHaveAttribute("aria-pressed", "false");
   await field("postSessionNotes").fill("Internal reflections");
   await field("postSessionNotes").blur();
   await expect.poll(plan).toMatchObject({
     phase: "Defending the Goal", subPhase: "1v1: Block/Spread/Smother", possessionFocus: "Playing Through",
     principles: "Stay balanced.\nRecover early.", postSessionNotes: "Internal reflections",
   });
-  await root.locator(".session-gk-notes summary").click();
+  await notesSummary.click();
   await edit.click();
   await expect(pitch).toHaveAttribute("data-gk-pitch", "box");
   await action("Green grass").click();
@@ -593,11 +602,15 @@ test("GK session focus, reflections and exercise diagrams survive reload and pri
   await expect(root.locator(".session-gk-visual text")).toHaveCount(0);
   await expect(field("phase")).toBeVisible();
   await expect(field("phase")).toHaveValue("Defending the Goal");
+  await expect(field("postSessionNotes")).toBeHidden();
+  await notesSummary.click();
+  await expect(field("postSessionNotes")).toBeVisible();
   await root.locator(`[data-session-date="${otherDate}"]`).click();
   await expect(field("phase")).toHaveValue("");
   await expect(field("phase")).toBeHidden();
   await expect(focus.locator(".session-gk-focus-chips")).toBeEmpty();
   await expect(field("postSessionNotes")).toHaveValue("");
+  await expect(field("postSessionNotes")).toBeHidden();
   await open();
   await expect(root.locator(".session-gk-visual text")).toHaveText(["GK", "S", "9", "7", "11"]);
   await expect(field("postSessionNotes")).toHaveValue("Internal reflections");

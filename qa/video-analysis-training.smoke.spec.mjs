@@ -425,6 +425,82 @@ test("queue a new tag offline, reload and sync in the same staff session", async
   await expect(page.locator("[data-save-history] b")).toHaveCount(0);
 });
 
+test("match halves start at 45/15/45 and resize or move without moving tags or substitutions", async ({page},info) => {
+  const groups = [{playerId:"p0",bib:"Starting XI"},{playerId:"p1",bib:"Bench"}];
+  const substitutions = [{outId:"p0",inId:"p1",atMs:3900000}];
+  await open(page,1470,"match",{revision:3,groups,substitutions,exercises:[]},"",9000000);
+  const row = page.locator(".fs-drill-row");
+  const halves = row.locator(".fs-half-segment");
+  await expect(halves).toHaveCount(2);
+  await expect(row.locator(".fs-half-time")).toHaveText("HT · 15:00");
+  await expect(halves.first()).toHaveAttribute("title",/0:00:00 - 0:45:00/);
+  await expect(halves.last()).toHaveAttribute("title",/1:00:00 - 1:45:00/);
+  await row.screenshot({ path:info.outputPath("match-default.png") });
+  await dragDrill(page,"1st half","end",0.02,true);
+  expect(await planWrites(page)).toEqual([]);
+  await dragDrill(page,"1st half","end",0.02);
+  await dragDrill(page,"2nd half","move",0.03);
+  await dragDrill(page,"2nd half","start",-0.01);
+  await dragDrill(page,"2nd half","end",0.02);
+  await expect(page.locator(".fs-training-editor")).toHaveCount(0);
+  await expect(page.locator("[data-video-analysis-player-current-time]")).toHaveText("0:00:42");
+  const writes = await planWrites(page);
+  expect(writes.map(w => w.expectedRevision)).toEqual([3,4,5,6]);
+  for (const w of writes) {
+    expect(w.matchSetup).toBe(true);
+    expect(w.setup.groups).toEqual(groups);
+    expect(w.setup.substitutions).toEqual(substitutions);
+    expect(w.setup.exercises.map(ex=>ex.id)).toEqual(writes[0].setup.exercises.map(ex=>ex.id));
+  }
+  const [first,second] = writes.at(-1).setup.exercises;
+  expect(first.endMs/1000).toBeCloseTo(2880,-2);
+  expect(second.startMs/1000).toBeCloseTo(3780,-2);
+  expect(second.endMs/1000).toBeCloseTo(6750,-2);
+  await dragDrill(page,"1st half","end",0.3);
+  await expect(row.locator(".fs-half-time")).toHaveCount(0);
+  expect((await planWrites(page)).at(-1).setup.exercises[0].endMs).toBe(second.startMs);
+  expect(await saves(page)).toEqual([]);
+});
+
+test("match halves work without media and keep the selected half when first saved", async ({page}) => {
+  await open(page,1470,"match",null,"",0);
+  const second = page.getByRole("button",{name:"2nd half",exact:true});
+  await second.click();
+  await expect(page.locator("[data-video-analysis-player-current-time]")).toHaveText("1:00:00");
+  await dragDrill(page,"2nd half","end",-0.04);
+  await expect(second).toHaveAttribute("aria-pressed","true");
+  await expect(page.locator(".fs-half-time")).toHaveText("HT · 15:00");
+  await page.getByTitle("Edit halves").click();
+  const first = page.locator(".fs-half").first();
+  await first.locator("[data-at-clock=end]").click();
+  await expect(first.locator("[name=end]")).toHaveValue("3600");
+  await page.getByText("Cancel",{exact:true}).click();
+  expect(await planWrites(page)).toHaveLength(1);
+});
+
+test("match halves can add, edit and tag extra time on the recording", async ({page},info) => {
+  await open(page,1470,"match",null,"",9000000);
+  await page.getByTitle("Edit halves").click();
+  const dialog = page.getByRole("dialog",{name:"Match halves"});
+  await dialog.getByText("Add extra time").click();
+  const extras = dialog.locator(".fs-half");
+  await expect(extras).toHaveCount(4);
+  await expect(extras.last().locator("[name=end]")).toHaveValue("8100");
+  await dialog.screenshot({ path:info.outputPath("match-editor.png") });
+  await page.setViewportSize({width:320,height:640});
+  expect(await dialog.locator("section").evaluate(s=>s.scrollWidth<=s.clientWidth)).toBe(true);
+  await page.setViewportSize({width:1470,height:763});
+  await dialog.getByText("Save halves").click();
+  await dragDrill(page,"Extra time 2","move",0.02);
+  const periods = (await planWrites(page)).at(-1).setup.exercises;
+  expect(periods[3].endMs-periods[3].startMs).toBe(900000);
+  expect(periods[3].startMs).toBeGreaterThan(periods[2].endMs);
+  await page.locator(".fs-drill-row").screenshot({path:info.outputPath("match-extra.png")});
+  await page.getByRole("button",{name:"Extra time 2",exact:true}).click();
+  await page.locator("[data-video-analysis-player-tag]:enabled").first().click();
+  await expect.poll(async () => (await saves(page))[0]?.metadata.matchHalf).toBe("Extra time 2");
+});
+
 test("match lineup and standalone second half", async ({ page }) => {
   await open(page, 1418, "match");
   await page.getByText("Lineup", { exact: true }).click();
@@ -437,6 +513,7 @@ test("match lineup and standalone second half", async ({ page }) => {
   await page.getByText("Starting XI", { exact: true }).click();
   await expect(page.locator("[data-video-analysis-player-tag]:enabled")).toHaveCount(11);
   await page.getByTitle("Edit halves").click();
+  await page.locator(".fs-half").first().locator("[type=checkbox]").uncheck();
   const half = page.locator(".fs-half").last();
   await half.locator("[type=checkbox]").check();
   await half.locator("[name=start]").fill("0");

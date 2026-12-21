@@ -18,6 +18,34 @@ const actor = { id: "coach", clubId: "club", teamId: "team" };
 const drill = { id: crypto.randomUUID(), pitch: "North", name: "Rondo", startMs: 0, endMs: 60000 };
 const setup = { exercises: [drill], groups: [{ playerId: "p1", bib: "Blue" }] };
 
+test("match defaults leave half time unassigned, honour saved periods and fit the recording", async () => {
+  const { setupFor, withSessionContext } = await import("../src/modules/video-analysis/services/trainingSession.js");
+  const { matchSetupForSave } = await import("../src/modules/video-analysis/services/matchPeriods.js");
+  const state = {match:{id:matchId,event_type:"match"},video:{id:videoId}};
+  const at = startMs => withSessionContext(state,{videoId,matchId,startMs}).metadata.matchHalf;
+  expect([0,2699999,2700000,3599999,3600000,6299999,6300000].map(at))
+    .toEqual(["1st half","1st half",undefined,undefined,"2nd half","2nd half",undefined]);
+  expect(state.video.metadata).toBeUndefined();
+  const initial = setupFor(state);
+  const persisted = normalizeSetup(matchSetupForSave(initial), 6300000, true);
+  expect(persisted.exercises.map(ex => ex.name)).toEqual(["1st half","2nd half"]);
+  const short = setupFor({...state,videoRef:{durationMs:2701000}});
+  expect(short.exercises.map(ex => ex.endMs)).toEqual([2700000]);
+  expect(setupFor({...state,videoRef:{durationMs:5400000}}).exercises.at(-1).endMs).toBe(5400000);
+  const cleared = normalizeSetup(matchSetupForSave({groups:[],exercises:[]}),6300000,true);
+  expect(setupFor({...state,video:{id:videoId,metadata:{matchSetup:cleared}}}).exercises).toEqual([]);
+});
+
+test("extra time supports two distinct periods in order, with gaps and no overlap", () => {
+  const periods = ["1st half","2nd half","Extra time 1","Extra time 2"].map((name,i) =>
+    ({name,id:crypto.randomUUID(),pitch:"Match",startMs:i*10000,endMs:i*10000+9000}));
+  const save = exercises => normalizeSetup({groups:[],exercises},40000,true);
+  expect(save(periods).exercises).toEqual(periods);
+  for (const invalid of [{name:"Extra time 1"},{name:"Bogus"},{startMs:28000},{endMs:40001}]) {
+    expect(() => save([...periods.slice(0,3), {...periods[3],...invalid}])).toThrow();
+  }
+});
+
 test("the training clock reacts to overlaps, keeps a chosen drill and clears players when it ends", async () => {
   const { moveSessionClock, sessionBoundary, needsPitch, withSessionContext } =
     await import("../src/modules/video-analysis/services/trainingSession.js");

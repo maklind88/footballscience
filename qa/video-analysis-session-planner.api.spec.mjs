@@ -44,7 +44,8 @@ test("planned duration is for navigation only, respects measured video, clips, p
   expect(getTimelineDurationMs({...state,video,clips:[{endMs:4600000}]})).toBe(4600000);
   expect(getTimelineDurationMs({...state,video,videoRef:{durationMs:100000}})).toBe(100000);
   expect(getTimelineDurationMs({...state,video:{...video,duration_ms:700000}})).toBe(700000);
-  expect(getTimelineDurationMs({...state,video,match:{id:"m",event_type:"match"}})).toBe(1);
+  // The training plan must not leak into a match. Its own default is 45 + 15 + 45.
+  expect(getTimelineDurationMs({...state,video,match:{id:"m",event_type:"match"}})).toBe(105 * 60000);
   expect(video.duration_ms).toBeUndefined();
 });
 

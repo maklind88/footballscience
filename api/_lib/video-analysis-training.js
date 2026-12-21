@@ -6,6 +6,7 @@ function field(value, max) {
 }
 
 const trainingBibs = new Set(["Blue", "Red", "Green", "Yellow", "Black", "White"]);
+const matchPeriods = ["1st half", "2nd half", "Extra time 1", "Extra time 2"];
 
 function normalizeGroups(rows, match = false) {
   if (!Array.isArray(rows) || rows.length > 64) throw new Error("Invalid group list.");
@@ -61,7 +62,7 @@ function normalizeSetup(input, durationMs, match = false, previous = {}) {
   if (!Array.isArray(input?.exercises) || input.exercises.length > 80) throw new Error("Invalid training plan.");
   const groups = normalizeGroups(input.groups, match);
   const exercises = input.exercises.map(({ id, name, pitch, startMs, endMs, groups: override, bibChanges }) => {
-    if (match && (pitch !== "Match" || !["1st half", "2nd half"].includes(name))) throw new Error("Invalid half.");
+    if (match && (pitch !== "Match" || !matchPeriods.includes(name))) throw new Error("Invalid half.");
     if (!normalizeUuid(id) || !Number.isInteger(startMs) || !Number.isInteger(endMs)
         || startMs < 0 || endMs <= startMs || endMs > (durationMs || 86400000)) {
       throw new Error("Check start and end times against the recording.");
@@ -79,8 +80,10 @@ function normalizeSetup(input, durationMs, match = false, previous = {}) {
   }).sort((a, b) => a.startMs - b.startMs);
   if (new Set(exercises.map(e => e.id)).size !== exercises.length) throw new Error("Duplicate exercises.");
   const ends = new Map();
-  if (match && (exercises.length > 2 || (exercises.length === 2 &&
-    (exercises[0].name !== "1st half" || exercises[1].name !== "2nd half")))) throw new Error("Check the order of the halves.");
+  if (match && exercises.some((ex, index) => index &&
+    matchPeriods.indexOf(ex.name) <= matchPeriods.indexOf(exercises[index - 1].name))) {
+    throw new Error("Check the order of the halves.");
+  }
   for (const ex of exercises) {
     if (match && ends.get("match") > ex.startMs) throw new Error("Halves cannot overlap.");
     const key = ex.pitch.toLowerCase();
@@ -88,7 +91,9 @@ function normalizeSetup(input, durationMs, match = false, previous = {}) {
     ends.set(key, ex.endMs);
   }
   const subs = input.substitutions === undefined ? previous.substitutions : input.substitutions;
-  return match ? { groups, exercises, substitutions: normalizeSubs(subs === undefined ? [] : subs, groups, durationMs) }
+  const cleared = !exercises.length && (input.halvesConfigured === true || previous.halvesConfigured === true);
+  return match ? { groups, exercises, substitutions: normalizeSubs(subs === undefined ? [] : subs, groups, durationMs),
+    ...(cleared ? { halvesConfigured:true } : {}) }
     : { groups, exercises };
 }
 

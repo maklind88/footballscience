@@ -1,6 +1,6 @@
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { activeMediaAngle, activeMediaReference } from "../services/mediaProductionService.js";
-import { getTimelineDurationMs, trainingTimelineEndMs } from "../timeline/timeline.service.js";
+import { getTimelineDurationMs, sessionTimelineEndMs } from "../timeline/timeline.service.js";
 import { renderMediaSecondaryFeeds } from "./MediaProductionPanel.js";
 import { escapeHtml } from "./renderHelpers.js";
 import { renderPlayerHeaderActions } from "./PlayerHeaderActions.js";
@@ -79,7 +79,7 @@ export function renderVideoPlayer(state = {}) {
   const portablePlayback = Boolean(state.mediaProduction?.portable?.playback?.active);
   const canDisconnect = state.canEdit && state.match?.id && state.video?.id && activeAngle?.primary && !portablePlayback;
   const currentMs = Math.max(0, Math.round(Number(state.timeline?.playheadMs || 0)));
-  const canSeek = hasVideo || trainingTimelineEndMs(state) > 0;
+  const canSeek = hasVideo || sessionTimelineEndMs(state) > 0;
   const durationMs = Math.max(0, Math.round(Number(ref?.durationMs || 0)), Math.round(Number(getTimelineDurationMs(state) || 0)));
   const codeModeActive = state.fsPlayer?.mode === "code";
   const fullscreenActive = state.fsPlayer?.fullscreen === true;

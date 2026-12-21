@@ -138,6 +138,40 @@ dialog.fs-training-editor button:disabled { opacity: .45; cursor: default; }
 #analysisRoomWorkspace .fs-drill-color-1 { --drill: #d4f1e4; }
 #analysisRoomWorkspace .fs-drill-color-2 { --drill: #fff0d3; }
 #analysisRoomWorkspace .fs-drill-color-3 { --drill: #fbe3eb; }
+#analysisRoomWorkspace .fs-half-segment,
+#analysisRoomWorkspace .fs-half-time {
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+}
+#analysisRoomWorkspace .fs-half-range {
+  display: none;
+  margin-left: 8px;
+  font-weight: 500;
+}
+#analysisRoomWorkspace .fs-half-time {
+  position: absolute;
+  inset-block: 0;
+  display: grid;
+  place-items: center;
+  color: #516275;
+  font-size: 11px;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#analysisRoomWorkspace .fs-half-time span { display: none; }
+@container (min-width: 76px) {
+  #analysisRoomWorkspace .fs-half-time span { display: inline; }
+}
+@container (min-width: 200px) {
+  #analysisRoomWorkspace .fs-half-range { display: inline; }
+}
+#analysisRoomWorkspace .fs-half-segment.is-dragging .fs-half-range,
+#analysisRoomWorkspace .fs-half-time:has(~ .is-dragging) { visibility: hidden; }
+#analysisRoomWorkspace .fs-drill-row button.fs-half-segment[aria-pressed="true"] {
+  --drill: #08776b;
+  color: white;
+}
 
 #analysisRoomWorkspace .is-code-mode :is(.fs-drill-row > div, .fs-layouts button, button[data-fs-session]:not(.fs-primary, [data-fs-session="focus"])) {
   background: #252d33;
@@ -272,6 +306,10 @@ dialog.fs-training-editor :is(input,select,textarea) {
 }
 .fs-bib-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px 20px; }
 dialog.fs-training-editor fieldset.fs-half { grid-template-columns: repeat(3,minmax(0,1fr)); }
+@media (max-width: 520px) {
+  dialog.fs-training-editor fieldset.fs-half { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  dialog.fs-training-editor .fs-half > label { grid-column: 1 / -1; }
+}
 dialog.fs-training-editor fieldset.fs-exercise { grid-template-columns: 2fr 1.5fr 1fr 1fr auto auto; }
 dialog.fs-training-editor .fs-exercise label[hidden] { display: none; }
 dialog.fs-training-editor .fs-exercise-time { position: relative; min-width: 0; }
@@ -290,7 +328,7 @@ dialog.fs-training-editor .fs-exercise-time button:hover { background: #dceeff; 
 @media (min-width: 761px) {
   dialog.fs-training-editor fieldset.fs-exercise:has(label[hidden]) { grid-template-columns: 3.5fr 1fr 1fr auto auto; }
 }
-dialog.fs-training-editor :is(label.fs-starter, .fs-half label:first-child) { display:flex; align-items:center; gap:8px; padding:8px; cursor:pointer; }
+dialog.fs-training-editor :is(label.fs-starter, .fs-half > label:first-child) { display:flex; align-items:center; gap:8px; padding:8px; cursor:pointer; }
 dialog.fs-training-editor label.fs-starter:has(:checked) { background:#edf9f3; color:#06593b; border-radius:5px; }
 dialog.fs-training-editor input[type=checkbox] { width:16px; height:16px; min-height:0; accent-color:#007559; }
 .fs-bib-palette {

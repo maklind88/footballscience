@@ -1,5 +1,6 @@
 import { activeMediaAngle } from "./mediaProductionService.js";
 import { inferEventType } from "./videoLibraryService.js";
+import { matchSetupFor } from "./matchPeriods.js";
 
 export const bibs = ["Blue", "Red", "Green", "Yellow", "Black", "White"];
 export const matchGroups = ["Starting XI", "Bench"];
@@ -23,7 +24,8 @@ export function trainingDate(state) {
 }
 
 export function setupFor(state) {
-  const saved = state.video?.metadata?.[isMatch(state) ? "matchSetup" : "trainingSetup"];
+  if (isMatch(state)) return matchSetupFor(state, state.video.metadata?.matchSetup);
+  const saved = state.video?.metadata?.trainingSetup;
   const plan = state.plannerPreview;
   if (!saved?.revision && !saved?.exercises?.length && !saved?.groups?.length && plan?.setup &&
       state.canEdit && isTraining(state) && plan.videoId === state.video.id &&
@@ -218,7 +220,10 @@ export function updateSetup(state, videoId, setup) {
   const matches = state.library?.matches?.map(m => m.id !== state.match?.id ? m : {
     ...m, latest_video: update(m.latest_video), latestVideo: update(m.latestVideo),
   });
+  // Suggested halves receive their permanent IDs on the first timing edit.
+  const selected = selectedExercise(state);
+  const kept = selected && setup.exercises.find(ex => ex.id === selected.id ||
+    (key === "matchSetup" && ex.name === selected.name));
   return selectPlayers({ ...state, video: update(state.video), library: matches ? { ...state.library, matches } : state.library },
-    { ids: [], bib: "", lastGroups: null,
-      exerciseId: setup.exercises.some(ex => ex.id === playerSelection(state).exerciseId) ? playerSelection(state).exerciseId : "" });
+    { ids: [], bib: "", lastGroups: null, exerciseId: kept?.id || "" });
 }

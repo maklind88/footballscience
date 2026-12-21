@@ -6,6 +6,18 @@ import { bindDrillGroups, bindLineup, drillGroupFields, lineupFields } from "./S
 import { selectStaff } from "../timeline/timeline.staff.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { sessionPlannerImport, trainingDate } from "../services/sessionPlannerImport.js";
+import { halfNames, extraTimeNames, matchSetupForSave, recordingLimit } from "../services/matchPeriods.js";
+
+const clock = ms => formatVideoTime(ms).replace(/^0:/, "");
+
+function halfTime(list, percent) {
+  const first = list.find(ex => ex.name === halfNames[0]);
+  const second = list.find(ex => ex.name === halfNames[1]);
+  if (!first || !second || second.startMs <= first.endMs) return "";
+  const left = percent(first.endMs);
+  return `<span class="fs-half-time" style="left:${left}%;width:${percent(second.startMs)-left}%">
+    <span>HT · ${clock(second.startMs - first.endMs)}</span></span>`;
+}
 
 export function trainingRows(state, durationMs) {
   const match = isMatch(state);
@@ -21,11 +33,12 @@ export function trainingRows(state, durationMs) {
     <div><button type="button" data-fs-session="exercises" title="${match ? 'Edit halves' : 'Edit exercises'}" ${state.canEdit ? "" : "disabled"}>
       ${icon("calendarDays")} ${match ? "Halves" : i ? "Parallel" : "Exercises"} ${icon(list.length ? "pencil" : "plus")}</button>
       ${!i && selected ? `<button type="button" data-fs-session="clear" title="Show all ${match ? "halves" : "exercises"}">All</button>` : ""}</div>
-    <div>${list.map((ex,j) => `<button type="button" data-fs-session="focus" data-id="${html(ex.id)}"
+    <div>${match ? halfTime(list, percent) : ""}${list.map((ex,j) => `<button type="button" data-fs-session="focus" data-id="${html(ex.id)}"
       ${match || overlapsExercise(ex, exercises) ? `aria-pressed="${ex.id === selected?.id}"` : ""}
       ${ex.id === current?.id ? 'aria-current="time"' : ""}
       title="${html(ex.name)}${!match && overlapsExercise(ex, exercises) ? " · " + html(ex.pitch) : ""} · ${formatVideoTime(ex.startMs)} - ${formatVideoTime(ex.endMs)}"
-      class="${match ? "fs-drill-color-" + j%4 : "fs-exercise-segment"}" style="left:${percent(ex.startMs)}%;width:${percent(ex.endMs)-percent(ex.startMs)}%">${html(ex.name)}${!match && state.canEdit ?
+      class="fs-exercise-segment${match ? " fs-half-segment fs-drill-color-" + j%4 : ""}" style="left:${percent(ex.startMs)}%;width:${percent(ex.endMs)-percent(ex.startMs)}%">${html(ex.name)}${match ?
+        `<span aria-hidden="true" class="fs-half-range">${clock(ex.startMs)} - ${clock(ex.endMs)}</span>` : ""}${state.canEdit ?
         '<span data-exercise-edge="start" title="Adjust start"></span><span data-exercise-edge="end" title="Adjust end"></span>' : ""}</button>`).join("")}</div>
   </div>`).join("");
 }
@@ -69,23 +82,57 @@ function refreshParallelFields(dialog) {
   }
 }
 
-function matchFields(exercises) {
-  return ["1st half", "2nd half"].map(name => {
+function periodFields(exercises, names) {
+  return names.map(name => {
     const half = exercises.find(ex => ex.name === name);
     return `<fieldset class="fs-half" data-id="${html(half?.id || "")}">
       <label><input type="checkbox" name="half" value="${name}" ${half ? "checked" : ""}> ${name}</label>
-      ${["start","end"].map(key => `<label>${key === "start" ? "Start" : "End"} (s)<input required type="number" min="0"
-        name="${key}" value="${half ? half[key + "Ms"] / 1000 : ""}"></label>`).join("")}
+      ${timeField(half || {}, "start", "Start")}
+      ${timeField(half || {}, "end", "End")}
     </fieldset>`;
   }).join("");
 }
 
-function bindMatchFields(dialog) {
+function matchFields(exercises) {
+  const hasExtra = exercises.some(ex => extraTimeNames.includes(ex.name));
+  return periodFields(exercises, halfNames) + (hasExtra ? periodFields(exercises, extraTimeNames)
+    : `<button type="button" data-extra-time>${icon("plus")} Add extra time</button>`);
+}
+
+function bindMatchFields(dialog, playhead, limit) {
   const refresh = () => {
     for (const row of dialog.querySelectorAll("fieldset")) {
-      for (const input of row.querySelectorAll("[type=number]")) input.disabled = !row.querySelector("[name=half]").checked;
+      for (const input of row.querySelectorAll("[type=number], [data-at-clock]")) input.disabled = !row.querySelector("[name=half]").checked;
     }
   };
+  dialog.addEventListener("click", event => {
+    const clockButton = event.target.closest("[data-at-clock]");
+    if (clockButton) {
+      const input = clockButton.closest(".fs-half").elements.namedItem(clockButton.dataset.atClock);
+      input.value = Math.min(Math.round(playhead / 1000), Math.floor(limit / 1000));
+      input.focus();
+      input.select();
+      return;
+    }
+    const add = event.target.closest("[data-extra-time]");
+    if (!add) return;
+    const checked = [...dialog.querySelectorAll(".fs-half [name=half]:checked")];
+    const last = checked.at(-1)?.closest("fieldset").elements.namedItem("end");
+    if (last && !last.reportValidity()) return;
+    let startMs = (last?.valueAsNumber || 0) * 1000;
+    const extra = [];
+    for (const name of extraTimeNames) {
+      const endMs = Math.min(startMs + 900000, Math.floor(limit / 1000) * 1000);
+      if (startMs >= endMs) break;
+      extra.push({ name, startMs, endMs });
+      startMs = endMs;
+    }
+    dialog.querySelector("[role=alert]").textContent = extra.length ? "" : "No time left in this recording. Adjust the previous end time first.";
+    if (!extra.length) return;
+    add.insertAdjacentHTML("beforebegin", periodFields(extra, extraTimeNames));
+    add.remove();
+    refresh();
+  });
   dialog.addEventListener("change", refresh);
   refresh();
 }
@@ -153,6 +200,8 @@ function editPlan(doc, run, groups, ms, addSub = false) {
       const setup = { groups: assignments, exercises, ...(match ? { substitutions } : {}) };
       if (groups) {
         Object.assign(setup, readAssignments());
+        // A lineup edit must not lock suggested times to a disconnected recording.
+        if (match) setup.exercises = state.video.metadata?.matchSetup?.exercises || [];
       } else {
         setup.exercises = [...form.querySelectorAll("fieldset")].filter(row => !match || row.elements.namedItem("half").checked).map(row => ({
           ...draft.find(ex => ex.id === row.dataset.id),
@@ -172,7 +221,8 @@ function editPlan(doc, run, groups, ms, addSub = false) {
       const clipped = setup.exercises.find(ex => ex.bibChanges?.some(c => c.atMs < ex.startMs || c.atMs >= ex.endMs));
       if (clipped) throw new Error(`A bib change would fall outside ${clipped.name}. Check the exercise times.`);
       const result = await run.clips.saveTrainingSetup({
-        matchId: state.match.id, videoId: state.video.id, expectedRevision: revision, setup, ...(match ? { matchSetup: true } : {}),
+        matchId: state.match.id, videoId: state.video.id, expectedRevision: revision,
+        setup: match && !groups ? matchSetupForSave(setup) : setup, ...(match ? { matchSetup: true } : {}),
       });
       run.store.update(current => current.video?.id === state.video.id
         ? selectPlayers(updateSetup(current, state.video.id, result.setup), groups ? { bib: "", ids: [] } : { exerciseId: "" }) : current);
@@ -182,7 +232,7 @@ function editPlan(doc, run, groups, ms, addSub = false) {
     if (addSub) dialog.querySelector("[data-add-sub]")?.click();
     return;
   }
-  if (match) return bindMatchFields(dialog);
+  if (match) return bindMatchFields(dialog, ms, recordingLimit(state));
   const refresh = () => refreshParallelFields(dialog);
   const setEdge = (row, edge, atMs) => {
     const input = row.elements.namedItem(edge);
@@ -279,8 +329,8 @@ export function handlePlan(target, run, getTime, seek) {
   if (action === "groups" || action === "exercises") {
     if (!state.canEdit) return true;
     const ms = getTime();
+    node.closest("[data-video-analysis-fs-player-workstation]")?.querySelector("[data-video-analysis-video]")?.pause();
     if (isTraining(state)) {
-      node.closest("[data-video-analysis-fs-player-workstation]")?.querySelector("[data-video-analysis-video]")?.pause();
       run.store.update(current => moveSessionClock(current, ms));
     }
     editPlan(node.ownerDocument, run, action === "groups", ms);

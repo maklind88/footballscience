@@ -9,7 +9,7 @@ import {
   describeVideoPlaybackError, toggleVideoPlayback, getVideoCurrentMs,
 } from "./services/videoPlaybackService.js";
 import { ensureRuntime, timelineController } from "./video-analysis.runtime.js";
-import { trainingTimelineEndMs } from "./timeline/timeline.service.js";
+import { sessionTimelineEndMs } from "./timeline/timeline.service.js";
 import { createPlayableLocalCopy } from "./services/localPlaybackTranscodeService.js";
 
 const PLAYBACK_RATE_OPTIONS = [0.5, 1, 1.5, 2, 3];
@@ -129,7 +129,7 @@ export function setPlaybackRate(context = {}, value = 1) {
 export function nudgePlayer(context = {}, deltaMs = 0) {
   const video = videoElement(context);
   const state = ensureRuntime(context).store.getState();
-  if (!video && !trainingTimelineEndMs(state)) return false;
+  if (!video && !sessionTimelineEndMs(state)) return false;
   const at = video ? matchTimeFromActiveVideoMs(state, getVideoCurrentMs(video)) : state.timeline?.playheadMs || 0;
   const nextMs = Math.max(0, at + Math.round(Number(deltaMs || 0)));
   timelineController(context).seekToMs(nextMs, { commit: true });

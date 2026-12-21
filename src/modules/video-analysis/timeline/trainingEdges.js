@@ -1,4 +1,5 @@
-import { exerciseLanes, isTraining, setupFor, trainingDate, updateSetup } from "../services/trainingSession.js";
+import { exerciseLanes, isMatch, isTraining, setupFor, trainingDate, updateSetup } from "../services/trainingSession.js";
+import { matchSetupForSave, recordingLimit } from "../services/matchPeriods.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { getTimelineDurationMs } from "./timeline.service.js";
 import { preserveTimelineViewport } from "./timeline.viewport.js";
@@ -36,9 +37,11 @@ export function shiftExercise(exercise, edge, atMs) {
 
 async function commitDrag(run, state, setup, next, segment) {
   const root = segment.closest("#analysisRoomWorkspace");
+  const match = isMatch(state);
   const current = () => {
     const now = run.store.getState();
     return now.canEdit && now.video?.id === state.video.id && now.match?.id === state.match.id &&
+      isMatch(now) === match && now.staff?.viewerId === state.staff?.viewerId &&
       setupFor(now).revision === setup.revision;
   };
   if (!current()) return;
@@ -47,9 +50,11 @@ async function commitDrag(run, state, setup, next, segment) {
     if (state.plannerPreview?.setup === setup && !run.context.getTrainingPlan(trainingDate(state), true)) {
       throw new Error("Plan unavailable. Reopen the video.");
     }
+    const exercises = setup.exercises.map(ex => ex.id === next.id ? next : ex);
     const result = await run.clips.saveTrainingSetup({
       videoId: state.video.id, matchId: state.match.id, expectedRevision: setup.revision,
-      setup: { groups: setup.groups, exercises: setup.exercises.map(ex => ex.id === next.id ? next : ex) },
+      ...(match ? { matchSetup: true } : {}),
+      setup: match ? matchSetupForSave({ ...setup, exercises }) : { groups: setup.groups, exercises },
     });
     if (!current()) return;
     const restore = preserveTimelineViewport(root);
@@ -58,7 +63,7 @@ async function commitDrag(run, state, setup, next, segment) {
   } catch (error) {
     if (current()) {
       const restore = preserveTimelineViewport(root);
-      run.store.setState({ error: error.message || "Could not save exercise times." });
+      run.store.setState({ error: error.message || (match ? "Could not save match times." : "Could not save exercise times.") });
       restore();
     }
   } finally {
@@ -83,7 +88,7 @@ function suppressDragClick(segment) {
 
 export function startTrainingDrag(event, segment, run) {
   const state = run.store.getState();
-  if (event.button !== 0 || !event.isPrimary || !state.canEdit || !isTraining(state)) return false;
+  if (event.button !== 0 || !event.isPrimary || !state.canEdit || !(isTraining(state) || isMatch(state))) return false;
   if (run.trainingDrag) return true;
   const handle = event.target.closest("[data-exercise-edge]") || segment;
   const edge = handle.dataset.exerciseEdge || "move";
@@ -93,7 +98,8 @@ export function startTrainingDrag(event, segment, run) {
   const exercise = setup.exercises.find(e => e.id === segment.dataset.id);
   if (!width || !exercise) return false;
   const duration = getTimelineDurationMs(state);
-  const limit = Number(state.video?.duration_ms) || Number(state.videoRef?.durationMs) || 86400000;
+  const limit = isMatch(state) ? recordingLimit(state)
+    : Number(state.video?.duration_ms) || Number(state.videoRef?.durationMs) || 86400000;
   const { min, max } = dragBounds(setup.exercises, exercise, edge, limit);
   if (max < min) return false;
   event.stopPropagation();

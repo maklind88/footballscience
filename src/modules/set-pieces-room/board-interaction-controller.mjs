@@ -739,6 +739,12 @@ export function createSetPiecesBoardInteractionController(options = {}) {
       if (options.pasteSelection?.()) event.preventDefault();
       return;
     }
+    const direction = {
+      arrowleft: { x: -1, y: 0 },
+      arrowright: { x: 1, y: 0 },
+      arrowup: { x: 0, y: -1 },
+      arrowdown: { x: 0, y: 1 },
+    }[key];
     if (focusedMarker && !options.ui.presentationMode) {
       const elementId = focusedMarker.dataset.elementId;
       const { phase, play } = options.getContext();
@@ -754,12 +760,6 @@ export function createSetPiecesBoardInteractionController(options = {}) {
         root?.querySelector?.(`[data-element-id="${CSS.escape(elementId)}"]`)?.focus?.();
         return;
       }
-      const direction = {
-        arrowleft: { x: -1, y: 0 },
-        arrowright: { x: 1, y: 0 },
-        arrowup: { x: 0, y: -1 },
-        arrowdown: { x: 0, y: 1 },
-      }[key];
       if (direction && options.canEdit()) {
         event.preventDefault();
         const distance = event.shiftKey ? 5 : 1;
@@ -791,12 +791,6 @@ export function createSetPiecesBoardInteractionController(options = {}) {
         root?.querySelector?.(`[data-drawing-id="${CSS.escape(drawingId)}"]`)?.focus?.();
         return;
       }
-      const direction = {
-        arrowleft: { x: -1, y: 0 },
-        arrowright: { x: 1, y: 0 },
-        arrowup: { x: 0, y: -1 },
-        arrowdown: { x: 0, y: 1 },
-      }[key];
       if (direction && options.canEdit()) {
         event.preventDefault();
         const distance = event.shiftKey ? 5 : 1;

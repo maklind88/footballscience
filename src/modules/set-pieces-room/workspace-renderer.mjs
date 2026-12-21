@@ -209,7 +209,7 @@ function renderAssignmentPicker(slotId, play, variant, roster, ui, canEdit) {
   </div>`;
 }
 
-function renderAssignmentsOverview(play, variant, roster, canEdit) {
+function renderAssignmentsOverview(play, variant, roster) {
   const labels = createSetPiecePlayerLabelMap(roster.map((entry) => entry.player));
   return `<div class="spr-inspector-section spr-assignments-overview">
     <div class="spr-inspector-title"><div><p>Routine</p><strong>Assignments</strong></div><div class="spr-inline-actions"><button type="button" class="spr-icon-button" data-set-piece-action="show-plan" aria-label="Back to plan" title="Back to plan">←</button>${renderInspectorCloseButton()}</div></div>
@@ -454,7 +454,7 @@ function renderInspector(play, variant, phase, roster, ui, canEdit, canDelete) {
   const selectedElement = phase.elements.find((element) => ui.selectedElementIds.has(element.id));
   const selectedDrawing = phase.drawings.find((drawing) => drawing.id === ui.selectedDrawingId);
   const content = ui.showAssignments
-    ? renderAssignmentsOverview(play, variant, roster, canEdit)
+    ? renderAssignmentsOverview(play, variant, roster)
     : selectionCount > 1
       ? renderGroupInspector(selectionCount, canDelete)
     : selectedElement

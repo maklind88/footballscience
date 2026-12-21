@@ -32,7 +32,7 @@ function normalizeText(value) {
   return String(value ?? "").trim();
 }
 
-function normalizeNoteText(value) {
+export function normalizeScheduleNoteText(value) {
   return String(value ?? "").replace(/\r\n?/g, "\n").trim();
 }
 
@@ -133,10 +133,10 @@ function getScheduleEventDedupKey(event = {}) {
   ].join("::");
 }
 
-function selectUniqueScheduleEvents(events = []) {
+export function selectUniqueScheduleEvents(events = [], keyForEvent = getScheduleEventDedupKey) {
   const seen = new Set();
   return events.filter((event) => {
-    const key = getScheduleEventDedupKey(event);
+    const key = keyForEvent(event);
     if (seen.has(key)) {
       return false;
     }
@@ -152,7 +152,7 @@ function normalizeScheduleDayNotes(dayNotes = {}) {
   return Object.freeze(
     Object.fromEntries(
       Object.entries(dayNotes)
-        .map(([dateValue, note]) => [normalizeText(dateValue), normalizeNoteText(note)])
+        .map(([dateValue, note]) => [normalizeText(dateValue), normalizeScheduleNoteText(note)])
         .filter(([dateValue, note]) => dateValue && note)
     )
   );
@@ -169,7 +169,7 @@ export function normalizeScheduleEvent(event = {}, options = {}) {
     time: normalizeText(event?.time),
     type,
     title: normalizeText(event?.title),
-    note: normalizeNoteText(event?.note),
+    note: normalizeScheduleNoteText(event?.note),
     ...getSchedulePlannerOrderFields(event),
     ...(type === "other" ? { color: normalizeScheduleOtherColor(event?.color) } : {}),
   });

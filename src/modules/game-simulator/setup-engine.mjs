@@ -188,32 +188,10 @@ export function createGameSimulatorSetupEngine(deps = {}) {
       openingKey: openingProfile.key,
       openingLabel: openingProfile.label,
     };
-    targetState.ball.position = cloneVector(kickoffSpot);
-    targetState.ball.startPosition = cloneVector(kickoffSpot);
-    targetState.ball.target = cloneVector(kickoffSpot);
-    targetState.ball.currentSpeed = 0;
-    targetState.ball.launchSpeed = 0;
-    targetState.ball.finalSpeed = 0;
-    targetState.ball.deceleration = 0;
-    targetState.ball.profileKey = null;
-    targetState.ball.profileLabel = null;
-    targetState.ball.profileMode = targetState.ballSpeedMode ?? "auto";
-    targetState.ball.targetKind = null;
-    targetState.ball.firstTouchMode = targetState.firstTouchMode ?? "auto";
-    targetState.ball.flightStyle = "ground";
-    targetState.ball.height = 0;
-    targetState.ball.inTransit = false;
-    targetState.ball.elapsedTravelTime = 0;
-    targetState.ball.actionType = null;
-    targetState.ball.ownerPlayerId = taker?.id ?? null;
-    targetState.ball.initiatorPlayerId = null;
-    targetState.ball.carrierPlayerId = null;
-    targetState.ball.receiverPlayerId = null;
-    targetState.ball.securePossession = null;
-    invalidateAutoPilotPossessionPlan(targetState);
+    resetRestartBall(targetState, kickoffSpot, taker);
   }
   const {
-    getGoalKickTakerId, getGoalKickSpot, applyGoalKickSetup, getCornerKickSpot, getCornerKickTakerId,
+    resetRestartBall, getGoalKickTakerId, getGoalKickSpot, applyGoalKickSetup, getCornerKickSpot, getCornerKickTakerId,
     applyCornerSetup, getRestartTakerId, applyFreeKickSetup, applyPenaltySetup, getThrowInSpot,
     getThrowInTakerId, applyThrowInSetup,
   } = createSetupRestarts({

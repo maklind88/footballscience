@@ -219,7 +219,7 @@ protectedIds: new Set(),
 }
 const labels = [];
 const assignedIds = new Set(groups.gk.map((goalkeeper) => goalkeeper.id));
-let presser = null;
+let presser;
 const outlets = getNegativeTransitionOutletOptions(context);
 const assign = (slot, lineKeys, preferLabels, label, outlet = null) => {
 const target = getNegativeTransitionTarget(teamId, context, slot, outlet);

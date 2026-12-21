@@ -190,8 +190,8 @@ const pressure = getPlayerPressureLoad(player, point);
 const label = getPlayerMagnetLabel(player);
 const roleKey = getOffensiveRoleKey(player, teams[player.team]?.formation);
 const contextProfile = getPlayerDecisionContext(player).profile;
-let facingAngle = getTeamAttackAngle(player.team);
-let touchDistance = 0.75;
+let facingAngle;
+let touchDistance;
 if (isAttacking) {
 const goal = getOpponentGoalCenter(player.team);
 const penaltySpot = getOpponentPenaltySpot(player.team);

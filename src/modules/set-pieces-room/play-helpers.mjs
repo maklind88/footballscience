@@ -21,15 +21,13 @@ export function cloneSetPiecePlay(play, actorId = "") {
       });
     });
   });
-  cloned.assignments = (cloned.assignments || []).map((assignment) => ({
+  const remapAssignment = (assignment) => ({
     ...assignment,
     slotId: elementIds.get(assignment.slotId) || assignment.slotId,
-  }));
+  });
+  cloned.assignments = (cloned.assignments || []).map(remapAssignment);
   cloned.variants.forEach((variant) => {
-    variant.assignmentOverrides = (variant.assignmentOverrides || []).map((assignment) => ({
-      ...assignment,
-      slotId: elementIds.get(assignment.slotId) || assignment.slotId,
-    }));
+    variant.assignmentOverrides = (variant.assignmentOverrides || []).map(remapAssignment);
   });
 
   const oldActiveVariantId = cloned.activeVariantId;

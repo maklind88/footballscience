@@ -20,13 +20,10 @@ function shouldIgnoreTextOrModifierTarget(event) {
   );
 }
 
-export function shouldIgnoreHotkey(event) {
-  return shouldIgnoreTextOrModifierTarget(event);
-}
-
-export function shouldIgnoreSpaceAutopilotHotkey(event) {
-  return shouldIgnoreTextOrModifierTarget(event);
-}
+export {
+  shouldIgnoreTextOrModifierTarget as shouldIgnoreHotkey,
+  shouldIgnoreTextOrModifierTarget as shouldIgnoreSpaceAutopilotHotkey,
+};
 
 export function createSimulatorKeyboardStateController(options = {}) {
   const getInteractionTimestamp =

@@ -1,6 +1,8 @@
 import { createSessionPlannerPlayerBoardDisplayHelpers } from "./session-planner-player-board-display-helpers.mjs";
 import {
   createSessionPlannerPlayerBoardProfileHelpers,
+  defaultGetPlayerInitials,
+  defaultGetNumericPriorityValue as getNumericPriorityValue,
   normalizeSessionPlannerPlayerBoardProfileKey,
   sessionPlannerPlayerBoardPositionGroups,
 } from "./session-planner-player-board-profile-helpers.mjs";
@@ -12,14 +14,6 @@ export {
 
 function defaultClamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
-}
-
-function defaultGetPlayerInitials(player = {}) {
-  const words = String(player?.name ?? "").trim().split(/\s+/).filter(Boolean);
-  if (!words.length) {
-    return "P";
-  }
-  return `${words[0][0] ?? ""}${words.length > 1 ? words[words.length - 1][0] ?? "" : ""}`.toUpperCase();
 }
 
 export function createSessionPlannerPlayerBoardHelpers(options = {}) {
@@ -79,14 +73,6 @@ export function createSessionPlannerPlayerBoardHelpers(options = {}) {
       developing: 54,
     };
     return priorityByPhase[normalizeSessionPlannerPlayerBoardProfileKey(phaseKey)] ?? null;
-  }
-
-  function getNumericPriorityValue(value) {
-    if (value === "" || value === null || value === undefined) {
-      return null;
-    }
-    const numericValue = Number(value);
-    return Number.isFinite(numericValue) ? numericValue : null;
   }
 
   function getRolePriorityKeys(slot = {}) {

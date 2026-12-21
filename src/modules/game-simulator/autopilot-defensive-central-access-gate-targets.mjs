@@ -1,3 +1,5 @@
+import { goalSideOf } from "./autopilot-target-geometry.mjs";
+
 export function createGameSimulatorAutopilotDefensiveCentralAccessGateTargets(deps = {}) {
   const {
     clamp,
@@ -212,10 +214,6 @@ const lanePoint = (ratio) => ({
 x: lerp(context.startPoint.x, target.x, ratio),
 y: lerp(context.startPoint.y, target.y, ratio),
 });
-const goalSideOf = (point, meters) => ({
-x: point.x - sign * meters,
-y: point.y,
-});
 const gateDepth = clamp(
 context.ballFromOwnGoal + (context.targetThreat.box >= 0.14 ? 2.6 : 5.4),
 context.ballFromOwnGoal <= 34 ? 13 : 20,
@@ -234,7 +232,7 @@ context.mode === "carryGate"
 : 0.66;
 const points = {
 frontGate: {
-...goalSideOf(context.mode === "carryGate" ? lanePoint(0.66) : target, context.mode === "carryGate" ? 1.6 : 1.25),
+...goalSideOf(sign, context.mode === "carryGate" ? lanePoint(0.66) : target, context.mode === "carryGate" ? 1.6 : 1.25),
 y: lerp(target.y, pitch.width / 2, context.targetThreat.centralPocket >= 0.24 ? 0.16 : 0.08),
 },
 centralScreen: {
@@ -250,7 +248,7 @@ pitch.width - 6
 ),
 },
 bounceLock: {
-...goalSideOf(lanePoint(context.actionType === "pass" ? 0.36 : 0.48), 2.6),
+...goalSideOf(sign, lanePoint(context.actionType === "pass" ? 0.36 : 0.48), 2.6),
 y: lerp(lanePoint(0.42).y, pitch.width / 2, 0.64),
 },
 backScreen: {

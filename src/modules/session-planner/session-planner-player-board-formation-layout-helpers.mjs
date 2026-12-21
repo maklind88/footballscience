@@ -1,3 +1,6 @@
+import {
+  defaultClamp, defaultGetPlayerRoleProfile, getRoleOrder as defaultGetRoleOrder,
+} from "./session-planner-player-board-profile-helpers.mjs";
 import { formationPositionKeys } from "./session-planner-position-selection.mjs";
 
 const twoTeam433Positions = {
@@ -12,14 +15,6 @@ export function getTwoTeam433Position(slot) {
   return x === undefined ? { x: slot.x, y: slot.y } : { x: x + slot.teamIndex * 50, y };
 }
 
-function defaultClamp(value, min, max) {
-  return Math.min(max, Math.max(min, Number(value)));
-}
-
-function defaultGetPlayerRoleProfile() {
-  return { roleKey: "midfielder", roleOrder: 2, side: "center" };
-}
-
 export function createSessionPlannerPlayerBoardFormationLayoutHelpers(options = {}) {
   const maxTeamCount = Number.isFinite(Number(options.maxTeamCount)) ? Number(options.maxTeamCount) : 6;
   const clamp = typeof options.clamp === "function" ? options.clamp : defaultClamp;
@@ -29,10 +24,7 @@ export function createSessionPlannerPlayerBoardFormationLayoutHelpers(options = 
     typeof options.getPositionGroup === "function"
       ? options.getPositionGroup
       : () => ({ key: "midfielder", x: 58 });
-  const getRoleOrder = typeof options.getRoleOrder === "function" ? options.getRoleOrder : (roleKey) => {
-    const orderByRole = { goalkeeper: 0, defender: 1, midfielder: 2, forward: 3 };
-    return orderByRole[roleKey] ?? 2;
-  };
+  const getRoleOrder = typeof options.getRoleOrder === "function" ? options.getRoleOrder : defaultGetRoleOrder;
 
   function getDefaultGridPosition(index, total) {
     const playerTotal = Math.max(Number(total) || 1, 1);

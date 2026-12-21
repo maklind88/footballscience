@@ -5,6 +5,32 @@ export function createSetupRestarts({
   teams, state, getKickoffSpot, placePlayerWithControlPoint, getPlayerTeamId,
   setTeamFormationOnPlayers,
 }) {
+  function resetRestartBall(targetState, spot, taker) {
+    targetState.ball.position = cloneVector(spot);
+    targetState.ball.startPosition = cloneVector(spot);
+    targetState.ball.target = cloneVector(spot);
+    targetState.ball.currentSpeed = 0;
+    targetState.ball.launchSpeed = 0;
+    targetState.ball.finalSpeed = 0;
+    targetState.ball.deceleration = 0;
+    targetState.ball.profileKey = null;
+    targetState.ball.profileLabel = null;
+    targetState.ball.profileMode = targetState.ballSpeedMode ?? "auto";
+    targetState.ball.targetKind = null;
+    targetState.ball.firstTouchMode = targetState.firstTouchMode ?? "auto";
+    targetState.ball.flightStyle = "ground";
+    targetState.ball.height = 0;
+    targetState.ball.inTransit = false;
+    targetState.ball.elapsedTravelTime = 0;
+    targetState.ball.actionType = null;
+    targetState.ball.ownerPlayerId = taker?.id ?? null;
+    targetState.ball.initiatorPlayerId = null;
+    targetState.ball.carrierPlayerId = null;
+    targetState.ball.receiverPlayerId = null;
+    targetState.ball.securePossession = null;
+    invalidateAutoPilotPossessionPlan(targetState);
+  }
+
   function getGoalKickTakerId(teamId = "home", players = state.players) {
     const roster = teamRosterOrder[teamId] ?? [];
     return (
@@ -41,29 +67,7 @@ export function createSetupRestarts({
       teamId,
       label: setPiecePhaseProfiles.goalKick.label,
     };
-    targetState.ball.position = cloneVector(goalKickSpot);
-    targetState.ball.startPosition = cloneVector(goalKickSpot);
-    targetState.ball.target = cloneVector(goalKickSpot);
-    targetState.ball.currentSpeed = 0;
-    targetState.ball.launchSpeed = 0;
-    targetState.ball.finalSpeed = 0;
-    targetState.ball.deceleration = 0;
-    targetState.ball.profileKey = null;
-    targetState.ball.profileLabel = null;
-    targetState.ball.profileMode = targetState.ballSpeedMode ?? "auto";
-    targetState.ball.targetKind = null;
-    targetState.ball.firstTouchMode = targetState.firstTouchMode ?? "auto";
-    targetState.ball.flightStyle = "ground";
-    targetState.ball.height = 0;
-    targetState.ball.inTransit = false;
-    targetState.ball.elapsedTravelTime = 0;
-    targetState.ball.actionType = null;
-    targetState.ball.ownerPlayerId = taker?.id ?? null;
-    targetState.ball.initiatorPlayerId = null;
-    targetState.ball.carrierPlayerId = null;
-    targetState.ball.receiverPlayerId = null;
-    targetState.ball.securePossession = null;
-    invalidateAutoPilotPossessionPlan(targetState);
+    resetRestartBall(targetState, goalKickSpot, taker);
   }
   function getCornerKickSpot(teamId = "home", sideY = 0) {
     return {
@@ -109,29 +113,7 @@ export function createSetupRestarts({
       label: setPiecePhaseProfiles.corner.label,
       sideY: cornerSpot.y,
     };
-    targetState.ball.position = cloneVector(cornerSpot);
-    targetState.ball.startPosition = cloneVector(cornerSpot);
-    targetState.ball.target = cloneVector(cornerSpot);
-    targetState.ball.currentSpeed = 0;
-    targetState.ball.launchSpeed = 0;
-    targetState.ball.finalSpeed = 0;
-    targetState.ball.deceleration = 0;
-    targetState.ball.profileKey = null;
-    targetState.ball.profileLabel = null;
-    targetState.ball.profileMode = targetState.ballSpeedMode ?? "auto";
-    targetState.ball.targetKind = null;
-    targetState.ball.firstTouchMode = targetState.firstTouchMode ?? "auto";
-    targetState.ball.flightStyle = "ground";
-    targetState.ball.height = 0;
-    targetState.ball.inTransit = false;
-    targetState.ball.elapsedTravelTime = 0;
-    targetState.ball.actionType = null;
-    targetState.ball.ownerPlayerId = taker?.id ?? null;
-    targetState.ball.initiatorPlayerId = null;
-    targetState.ball.carrierPlayerId = null;
-    targetState.ball.receiverPlayerId = null;
-    targetState.ball.securePossession = null;
-    invalidateAutoPilotPossessionPlan(targetState);
+    resetRestartBall(targetState, cornerSpot, taker);
   }
   function getRestartTakerId(teamId = "home", point = getKickoffSpot(), players = state.players, preferredLabels = []) {
     const roster = teamRosterOrder[teamId] ?? [];
@@ -176,29 +158,7 @@ export function createSetupRestarts({
       label: setPiecePhaseProfiles.freeKick.label,
       point: cloneVector(freeKickSpot),
     };
-    targetState.ball.position = cloneVector(freeKickSpot);
-    targetState.ball.startPosition = cloneVector(freeKickSpot);
-    targetState.ball.target = cloneVector(freeKickSpot);
-    targetState.ball.currentSpeed = 0;
-    targetState.ball.launchSpeed = 0;
-    targetState.ball.finalSpeed = 0;
-    targetState.ball.deceleration = 0;
-    targetState.ball.profileKey = null;
-    targetState.ball.profileLabel = null;
-    targetState.ball.profileMode = targetState.ballSpeedMode ?? "auto";
-    targetState.ball.targetKind = null;
-    targetState.ball.firstTouchMode = targetState.firstTouchMode ?? "auto";
-    targetState.ball.flightStyle = "ground";
-    targetState.ball.height = 0;
-    targetState.ball.inTransit = false;
-    targetState.ball.elapsedTravelTime = 0;
-    targetState.ball.actionType = null;
-    targetState.ball.ownerPlayerId = taker?.id ?? null;
-    targetState.ball.initiatorPlayerId = null;
-    targetState.ball.carrierPlayerId = null;
-    targetState.ball.receiverPlayerId = null;
-    targetState.ball.securePossession = null;
-    invalidateAutoPilotPossessionPlan(targetState);
+    resetRestartBall(targetState, freeKickSpot, taker);
   }
   function applyPenaltySetup(targetState = state, { teamId = "home", resetFormations = false } = {}) {
     if (resetFormations) {
@@ -222,29 +182,7 @@ export function createSetupRestarts({
       teamId,
       label: setPiecePhaseProfiles.penalty.label,
     };
-    targetState.ball.position = cloneVector(penaltySpot);
-    targetState.ball.startPosition = cloneVector(penaltySpot);
-    targetState.ball.target = cloneVector(penaltySpot);
-    targetState.ball.currentSpeed = 0;
-    targetState.ball.launchSpeed = 0;
-    targetState.ball.finalSpeed = 0;
-    targetState.ball.deceleration = 0;
-    targetState.ball.profileKey = null;
-    targetState.ball.profileLabel = null;
-    targetState.ball.profileMode = targetState.ballSpeedMode ?? "auto";
-    targetState.ball.targetKind = null;
-    targetState.ball.firstTouchMode = targetState.firstTouchMode ?? "auto";
-    targetState.ball.flightStyle = "ground";
-    targetState.ball.height = 0;
-    targetState.ball.inTransit = false;
-    targetState.ball.elapsedTravelTime = 0;
-    targetState.ball.actionType = null;
-    targetState.ball.ownerPlayerId = taker?.id ?? null;
-    targetState.ball.initiatorPlayerId = null;
-    targetState.ball.carrierPlayerId = null;
-    targetState.ball.receiverPlayerId = null;
-    targetState.ball.securePossession = null;
-    invalidateAutoPilotPossessionPlan(targetState);
+    resetRestartBall(targetState, penaltySpot, taker);
   }
   function getThrowInSpot(point = state.ball.position, sideY = point?.y ?? 0) {
     const touchlineY = sideY <= pitch.width / 2 ? 0.65 : pitch.width - 0.65;
@@ -305,33 +243,11 @@ export function createSetupRestarts({
       point: cloneVector(throwSpot),
       sideY: throwSpot.y,
     };
-    targetState.ball.position = cloneVector(throwSpot);
-    targetState.ball.startPosition = cloneVector(throwSpot);
-    targetState.ball.target = cloneVector(throwSpot);
-    targetState.ball.currentSpeed = 0;
-    targetState.ball.launchSpeed = 0;
-    targetState.ball.finalSpeed = 0;
-    targetState.ball.deceleration = 0;
-    targetState.ball.profileKey = null;
-    targetState.ball.profileLabel = null;
-    targetState.ball.profileMode = targetState.ballSpeedMode ?? "auto";
-    targetState.ball.targetKind = null;
-    targetState.ball.firstTouchMode = targetState.firstTouchMode ?? "auto";
-    targetState.ball.flightStyle = "ground";
-    targetState.ball.height = 0;
-    targetState.ball.inTransit = false;
-    targetState.ball.elapsedTravelTime = 0;
-    targetState.ball.actionType = null;
-    targetState.ball.ownerPlayerId = taker?.id ?? null;
-    targetState.ball.initiatorPlayerId = null;
-    targetState.ball.carrierPlayerId = null;
-    targetState.ball.receiverPlayerId = null;
-    targetState.ball.securePossession = null;
-    invalidateAutoPilotPossessionPlan(targetState);
+    resetRestartBall(targetState, throwSpot, taker);
   }
 
   return {
-    getGoalKickTakerId, getGoalKickSpot, applyGoalKickSetup, getCornerKickSpot, getCornerKickTakerId,
+    resetRestartBall, getGoalKickTakerId, getGoalKickSpot, applyGoalKickSetup, getCornerKickSpot, getCornerKickTakerId,
     applyCornerSetup, getRestartTakerId, applyFreeKickSetup, applyPenaltySetup, getThrowInSpot,
     getThrowInTakerId, applyThrowInSetup,
   };

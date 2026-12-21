@@ -38,13 +38,6 @@
   font-size: .72rem;
 }
 
-.spr-tool-symbol {
-  width: 18px;
-  flex: 0 0 18px;
-  font-size: .9rem;
-  text-align: center;
-}
-
 .spr-tool-name {
   display: none;
   min-width: 0;
@@ -180,13 +173,7 @@ body.is-dark-mode .spr-plan-title input {
 
   .spr-library .spr-panel-heading { grid-area: heading; }
   .spr-library .spr-search-field { grid-area: search; margin: 0; }
-  .spr-library .spr-segmented { grid-area: filters; margin: 0; }
   .spr-library .spr-play-list { grid-area: plans; }
-
-  .spr-shell.is-inspector-collapsed .spr-layout,
-  .spr-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
 
   .spr-editor {
     grid-template-rows: auto auto auto minmax(360px, 1fr) auto;
@@ -236,13 +223,8 @@ body.is-dark-mode .spr-plan-title input {
     padding-inline: .38rem;
   }
 
-  .spr-roster-picker span,
   .spr-editor-toolbar label.spr-board-toggle span {
     display: inline;
-  }
-
-  .spr-roster-picker {
-    max-width: 270px;
   }
 
   .spr-player-picker {

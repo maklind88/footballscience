@@ -1,3 +1,5 @@
+import { goalSideOf } from "./autopilot-target-geometry.mjs";
+
 export function createGameSimulatorAutopilotDefensivePostRecoveryResponseTargets(deps = {}) {
   const {
     clamp,
@@ -247,10 +249,6 @@ export function createGameSimulatorAutopilotDefensivePostRecoveryResponseTargets
     const ball = context.targetPoint;
     const start = context.startPoint;
     const sideSign = context.sideSign || 1;
-    const goalSideOf = (point, meters) => ({
-      x: point.x - sign * meters,
-      y: point.y,
-    });
     const routePoint = (ratio) => ({
       x: lerp(start.x, ball.x, ratio),
       y: lerp(start.y, ball.y, ratio),
@@ -260,7 +258,7 @@ export function createGameSimulatorAutopilotDefensivePostRecoveryResponseTargets
     const outletPoint = outlet?.position ?? outlet?.point ?? ball;
     const points = {
       delayCarrier: {
-        ...goalSideOf(context.actionType === "dribble" ? routePoint(0.74) : ball, context.transitionThreat ? 1.35 : 1.85),
+        ...goalSideOf(sign, context.actionType === "dribble" ? routePoint(0.74) : ball, context.transitionThreat ? 1.35 : 1.85),
         y: lerp(ball.y, pitch.width / 2, context.targetThreat.centralPocket >= 0.24 ? 0.28 : 0.16),
       },
       jumpFirstPass: {
@@ -276,7 +274,7 @@ export function createGameSimulatorAutopilotDefensivePostRecoveryResponseTargets
         y: lerp(ball.y, pitch.width / 2, context.targetThreat.centralPocket >= 0.24 ? 0.82 : 0.62),
       },
       firstOutletLock: {
-        ...goalSideOf({
+        ...goalSideOf(sign, {
           x: lerp(outletPoint.x, ball.x, 0.22),
           y: lerp(outletPoint.y, pitch.width / 2, 0.14),
         }, context.transitionThreat ? 1.55 : 1.1),

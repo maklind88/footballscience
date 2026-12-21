@@ -1,3 +1,4 @@
+import { defaultParseTimestampMs } from "./session-planner-defaults.mjs";
 import { compareSessionPlannerWarmUpOrder } from "./session-planner-medical-block-rules.mjs";
 import { normalizeGoalkeeperPlan } from "./session-goalkeeper-plan.mjs";
 import { preserveOmittedTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
@@ -7,11 +8,6 @@ function defaultFormatDateValue(value = new Date()) {
     return value.toISOString().slice(0, 10);
   }
   return String(value || "").slice(0, 10);
-}
-
-function defaultParseTimestampMs(value) {
-  const timestamp = typeof value === "number" ? value : new Date(value || 0).getTime();
-  return Number.isFinite(timestamp) ? timestamp : 0;
 }
 
 function defaultCloneValue(value) {
@@ -111,10 +107,7 @@ export function createSessionPlannerStateMergeHelpers(options = {}) {
     };
   }
 
-  function parseSessionPlannerBlockReductionGuardTime(value) {
-    const timestamp = typeof value === "number" ? value : new Date(value || 0).getTime();
-    return Number.isFinite(timestamp) ? timestamp : 0;
-  }
+  const parseSessionPlannerBlockReductionGuardTime = defaultParseTimestampMs;
 
   function normalizeSessionPlannerBlockReductionGuard(source = {}) {
     const guard = source?.[blockReductionGuardKey];

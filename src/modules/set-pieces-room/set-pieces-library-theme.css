@@ -81,8 +81,6 @@ body.is-dark-mode .spr-board-stage {
   box-shadow: 0 8px 24px #0000004d;
 }
 
-body.is-dark-mode .spr-segmented,
-body.is-dark-mode .spr-segmented button.is-active,
 body.is-dark-mode .spr-play-item.is-active,
 body.is-dark-mode .spr-variant-select select {
   color: var(--spr-ink);
@@ -135,7 +133,6 @@ body.is-dark-mode .spr-phase-card b {
 
 @media (max-width: 1240px) {
   .spr-layout { grid-template-columns: 190px minmax(480px, 1fr) 238px; }
-  .spr-roster-picker span,
   .spr-editor-toolbar label:not(.spr-roster-picker) span { display: none; }
   .spr-editor-toolbar label.spr-board-toggle span { display: inline; }
 }
@@ -160,7 +157,6 @@ body.is-dark-mode .spr-phase-card b {
     min-height: 0;
   }
   .spr-editor-toolbar { flex-wrap: wrap; }
-  .spr-roster-picker,
   .spr-player-picker { min-width: 70%; }
   .spr-inspector { display: block; }
   .spr-field-grid { grid-template-columns: minmax(0, 1fr); }

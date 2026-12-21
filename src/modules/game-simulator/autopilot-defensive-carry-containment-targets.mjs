@@ -1,3 +1,5 @@
+import { goalSideOf } from "./autopilot-target-geometry.mjs";
+
 export function createGameSimulatorAutopilotDefensiveCarryContainmentTargets(deps = {}) {
   const {
     clamp,
@@ -241,13 +243,9 @@ y: lerp(startPoint.y, targetPoint.y, ratio),
 });
 const delayPoint = lanePoint(context.finalThirdCarry ? 0.42 : 0.36);
 const secondPressurePoint = lanePoint(context.finalThirdCarry ? 0.64 : 0.58);
-const goalSideOf = (point, meters) => ({
-x: point.x - sign * meters,
-y: point.y,
-});
 const points = {
 delayCarrier: {
-...goalSideOf(delayPoint, context.openGrassCarry ? 1.45 : 1.1),
+...goalSideOf(sign, delayPoint, context.openGrassCarry ? 1.45 : 1.1),
 y: lerp(delayPoint.y, pitch.width / 2, context.isWideCarry ? 0.12 : 0.24),
 },
 insideContain: {

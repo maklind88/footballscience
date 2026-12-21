@@ -1,15 +1,13 @@
-import { requestWeek } from "./periodization-week-request.mjs";
+import { createWeekSaveChecks, periodizationKey as key, requestWeek } from "./periodization-week-request.mjs";
 import { renderDelivery } from "./periodization-delivery-view.mjs";
 
-const key = "football-periodization-v2";
 const stale = "The plan, Schedule or review changed. Refresh and check the week.";
 const saved = "Review saved centrally. Refresh to see the latest week.";
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export function bindDeliveryReview(options, win) {
   const views = new WeakMap();
-  const bridge = () => win?.footballScienceCentralState;
-  const revision = () => bridge()?.getStatus?.()?.metadata?.[key]?.revision;
+  const { bridge, revision } = createWeekSaveChecks(options, win);
   function ready() {
     const state = options.getSaveState?.();
     return bridge()?.isHydrated?.() && !state?.localWritePrepared && !state?.pendingCentralSync;

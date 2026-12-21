@@ -1,7 +1,6 @@
 import { captureSlots, templateGroups, templateFields, weekPatches } from "./periodization-templates.mjs";
-import { requestWeek } from "./periodization-week-request.mjs";
+import { createWeekSaveChecks, periodizationKey as key, requestWeek } from "./periodization-week-request.mjs";
 
-const key = "football-periodization-v2";
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const label = date => new Date(date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", day: "numeric" });
 const cancel = '<button type="button" data-wt="cancel">Cancel</button>';
@@ -59,15 +58,9 @@ function picker(view, escape) {
 
 export function bindWeekTemplates(board, options) {
   const { win, getScope, canEdit, getToken, escape, getDay } = options;
-  const bridge = () => win?.footballScienceCentralState;
-  const revision = () => bridge()?.getStatus?.()?.metadata?.[key]?.revision;
+  const { bridge, revision, pending } = createWeekSaveChecks(options, win);
   let active, busy = false;
   const current = view => view && view === active && view.panel.isConnected && view.scope === getScope() && canEdit();
-  function pending() {
-    const state = options.getSaveState?.();
-    return state?.localWritePrepared || state?.pendingCentralSync || !bridge()?.isHydrated?.();
-  }
-
   function close(focus = true) {
     if (!active) return;
     active.panel.hidden = true;

@@ -1,17 +1,4 @@
-function getClosest(target, selector) {
-  return target?.closest?.(selector) || null;
-}
-
-function noop() {}
-
-function isTextEditingField(field) {
-  if (!field) return false;
-  if (field.tagName === "TEXTAREA") return true;
-  if (field.tagName !== "INPUT") return false;
-  return !new Set(["checkbox", "color", "date", "file", "number", "radio", "range", "time"]).has(
-    String(field.type || "text").toLowerCase()
-  );
-}
+import { getClosest, isTextEditingField, noop } from "./periodization-input-helpers.mjs";
 
 function shouldCommitTextFieldOnEnter(event, field) {
   if (event?.key !== "Enter" || !isTextEditingField(field)) return false;

@@ -167,7 +167,6 @@ export function createGameSimulatorAutopilotLiveEngine(deps = {}) {
     }
     const { targets, runner, profile, principle } = buildOffensiveAutopilotTargets(possessionTeamId, ballPoint);
     let movedPlayers = 0;
-    let autoV2RelationshipLabels = [];
     const autoV2DecisionTriggers = scanAutoV2DecisionTriggers(
       possessionTeamId,
       ballPoint,
@@ -206,7 +205,7 @@ export function createGameSimulatorAutopilotLiveEngine(deps = {}) {
       );
       plannedPositions.set(player.id, reachableTarget);
     });
-    autoV2RelationshipLabels = applyOffensiveAutoV2RelationshipLayer(
+    const autoV2RelationshipLabels = applyOffensiveAutoV2RelationshipLayer(
       possessionTeamId,
       plannedPositions,
       profile,

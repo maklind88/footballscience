@@ -122,8 +122,8 @@ export function createDecisionVariation({
   targetThreat.value >= 0.62 ||
   targetThreat.centralPocket >= 0.42 ||
   actionSpace.spacePriority?.score >= 0.62;
-    let fit = 0;
-    let tendencyFit = 0;
+    let fit;
+    let tendencyFit;
     if (candidate.actionType === "dribble") {
       fit =
   getAutoPilotRoleStrength(carrier, "dribbler") * 0.58 +

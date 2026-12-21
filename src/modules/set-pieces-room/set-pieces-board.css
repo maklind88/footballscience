@@ -132,13 +132,6 @@
   pointer-events: all;
 }
 
-.spr-home-token {
-  fill: #141414;
-  stroke: #141414;
-  stroke-width: .4;
-  vector-effect: non-scaling-stroke;
-}
-
 .spr-home-avatar-frame {
   fill: #141414;
   stroke: #141414;

@@ -1,4 +1,4 @@
-import { sessionPlannerLibrarySortOptions } from "./exercise-library-state.mjs";
+import { normalizeExerciseLibraryTimestamp, sessionPlannerLibrarySortOptions } from "./exercise-library-state.mjs";
 import { createExerciseLibraryFolderRenderer } from "./exercise-library-folder-renderer.mjs";
 import { createExerciseLibraryDetailsRenderer } from "./exercise-library-details-renderer.mjs";
 
@@ -11,11 +11,6 @@ function defaultEscapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
-function defaultNormalizeTimestamp(value) {
-  const timestamp = typeof value === "number" ? value : new Date(value || 0).getTime();
-  return Number.isFinite(timestamp) && timestamp ? new Date(timestamp).toISOString() : "";
-}
-
 function defaultNormalizeList(value) {
   return Array.isArray(value) ? value : [];
 }
@@ -23,7 +18,7 @@ function defaultNormalizeList(value) {
 export function createExerciseLibraryRenderer(options = {}) {
   const escapeHtml = typeof options.escapeHtml === "function" ? options.escapeHtml : defaultEscapeHtml;
   const normalizeTimestamp =
-    typeof options.normalizeTimestamp === "function" ? options.normalizeTimestamp : defaultNormalizeTimestamp;
+    typeof options.normalizeTimestamp === "function" ? options.normalizeTimestamp : normalizeExerciseLibraryTimestamp;
   const normalizeTags = typeof options.normalizeTags === "function" ? options.normalizeTags : defaultNormalizeList;
   const normalizeFolderExerciseIds =
     typeof options.normalizeFolderExerciseIds === "function" ? options.normalizeFolderExerciseIds : defaultNormalizeList;

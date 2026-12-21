@@ -1,12 +1,5 @@
+import { defaultClamp } from "./session-planner-defaults.mjs";
 import { getTacticalPlayerIdentityFields, normalizeTacticalPlayerLabel } from "./session-planner-tactical-player-identity.mjs";
-
-function defaultClamp(value, min, max) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) {
-    return min;
-  }
-  return Math.min(max, Math.max(min, number));
-}
 
 function createDefaultLineState() {
   return {

@@ -8,21 +8,7 @@ import { bindWeekReview } from "./periodization-week-review.mjs";
 import { bindSessionInsights } from "./periodization-insights.mjs";
 import { bindFocusPlanner } from "./periodization-focus-panel.mjs";
 import { isTrainingDay } from "./periodization-reuse.mjs";
-
-function getClosest(target, selector) {
-  return target?.closest?.(selector) || null;
-}
-
-function noop() {}
-
-function isTextEditingField(field) {
-  if (!field) return false;
-  if (field.tagName === "TEXTAREA") return true;
-  if (field.tagName !== "INPUT") return false;
-  return !new Set(["checkbox", "color", "date", "file", "number", "radio", "range", "time"]).has(
-    String(field.type || "text").toLowerCase()
-  );
-}
+import { getClosest, isTextEditingField, noop } from "./periodization-input-helpers.mjs";
 
 export function createPeriodizationWorkspaceController(options = {}) {
   const ui = options.ui || {};

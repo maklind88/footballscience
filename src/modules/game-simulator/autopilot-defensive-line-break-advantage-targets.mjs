@@ -1,3 +1,5 @@
+import { goalSideOf } from "./autopilot-target-geometry.mjs";
+
 export function createGameSimulatorAutopilotDefensiveLineBreakAdvantageTargets(deps = {}) {
   const {
     clamp,
@@ -197,10 +199,6 @@ const lanePoint = (ratio) => ({
 x: lerp(context.startPoint.x, target.x, ratio),
 y: lerp(context.startPoint.y, target.y, ratio),
 });
-const goalSideOf = (point, meters) => ({
-x: point.x - sign * meters,
-y: point.y,
-});
 const penaltySpot = getOpponentPenaltySpot(context.attackingTeamId);
 const lastLineDepth = clamp(
 context.ballFromOwnGoal - (context.dangerScore >= 0.8 ? 5.4 : 4.2),
@@ -210,7 +208,7 @@ context.ballFromOwnGoal <= 28 ? 24 : 35
 const screenDepth = clamp(context.ballFromOwnGoal + 3.8, 16, 42);
 const points = {
 delayBall: {
-...goalSideOf(lanePoint(context.actionType === "dribble" ? 0.52 : 0.74), context.isShotCue ? 0.85 : 1.25),
+...goalSideOf(sign, lanePoint(context.actionType === "dribble" ? 0.52 : 0.74), context.isShotCue ? 0.85 : 1.25),
 y: lerp(target.y, pitch.width / 2, context.isWideCue ? 0.18 : 0.3),
 },
 lastLineSeal: {

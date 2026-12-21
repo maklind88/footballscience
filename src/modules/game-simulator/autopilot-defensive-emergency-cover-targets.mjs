@@ -1,3 +1,5 @@
+import { goalSideOf } from "./autopilot-target-geometry.mjs";
+
 export function createGameSimulatorAutopilotDefensiveEmergencyCoverTargets(deps = {}) {
   const {
     clamp,
@@ -184,10 +186,6 @@ const lanePoint = (ratio) => ({
 x: lerp(context.startPoint.x, target.x, ratio),
 y: lerp(context.startPoint.y, target.y, ratio),
 });
-const goalSideOf = (point, meters) => ({
-x: point.x - sign * meters,
-y: point.y,
-});
 const pressurePoint = lanePoint(context.actionType === "dribble" ? 0.6 : 0.72);
 const lastLineDepth = clamp(
 context.ballFromOwnGoal - (context.isFinalThirdThreat ? 4.8 : 7.2),
@@ -206,7 +204,7 @@ context.ballFromOwnGoal + 2.5,
 );
 const points = {
 firstDelay: {
-...goalSideOf(pressurePoint, context.isRunway ? 1.65 : 1.3),
+...goalSideOf(sign, pressurePoint, context.isRunway ? 1.65 : 1.3),
 y: lerp(pressurePoint.y, pitch.width / 2, context.isWideThreat ? 0.22 : 0.36),
 },
 lastLineCover: {

@@ -1,30 +1,9 @@
+import {
+  defaultClamp, defaultGetPlayerInitials, defaultGetNumericPriorityValue, defaultGetPlayerRoleProfile, getRoleOrder as defaultGetRoleOrder,
+} from "./session-planner-player-board-profile-helpers.mjs";
 import { createPositionSelection, createMyTeamSlots, getMyTeamFormation, refinePositionTeams } from "./session-planner-position-selection.mjs";
 import { createSessionPlannerPlayerBoardFormationLayoutHelpers, getTwoTeam433Position } from "./session-planner-player-board-formation-layout-helpers.mjs";
 import { placePlayerBoardPositionReserves } from "./session-planner-player-board-reserves.mjs";
-
-function defaultClamp(value, min, max) {
-  return Math.min(max, Math.max(min, Number(value)));
-}
-
-function defaultGetPlayerInitials(player = {}) {
-  const words = String(player?.name ?? "").trim().split(/\s+/).filter(Boolean);
-  if (!words.length) {
-    return "P";
-  }
-  return `${words[0][0] ?? ""}${words.length > 1 ? words[words.length - 1][0] ?? "" : ""}`.toUpperCase();
-}
-
-function defaultGetNumericPriorityValue(value) {
-  if (value === "" || value === null || value === undefined) {
-    return null;
-  }
-  const numericValue = Number(value);
-  return Number.isFinite(numericValue) ? numericValue : null;
-}
-
-function defaultGetPlayerRoleProfile() {
-  return { roleKey: "midfielder", roleOrder: 2, side: "center" };
-}
 
 export function createSessionPlannerPlayerBoardFormationHelpers(options = {}) {
   const autoModeOptions = Array.isArray(options.autoModeOptions) ? options.autoModeOptions : [{ key: "balanced" }];
@@ -46,10 +25,7 @@ export function createSessionPlannerPlayerBoardFormationHelpers(options = {}) {
       ? options.getPlayerBoardPositionById
       : () => ({ x: 50, y: 50 });
   const getPriorityScore = typeof options.getPriorityScore === "function" ? options.getPriorityScore : () => 0;
-  const getRoleOrder = typeof options.getRoleOrder === "function" ? options.getRoleOrder : (roleKey) => {
-    const orderByRole = { goalkeeper: 0, defender: 1, midfielder: 2, forward: 3 };
-    return orderByRole[roleKey] ?? 2;
-  };
+  const getRoleOrder = typeof options.getRoleOrder === "function" ? options.getRoleOrder : defaultGetRoleOrder;
   const getRolePriorityValue =
     typeof options.getRolePriorityValue === "function" ? options.getRolePriorityValue : () => null;
   const getMyTeam = typeof options.getMyTeam === "function" ? options.getMyTeam : () => null;

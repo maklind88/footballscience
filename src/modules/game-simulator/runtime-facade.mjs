@@ -1,3 +1,5 @@
+import { readSavedSequenceLibraryFallback } from "./sequence-library-reader.mjs";
+
 const runtimeMethodNames = Object.freeze([
   "canEditScenario",
   "applyTeamFormation",
@@ -139,17 +141,7 @@ export function createGameSimulatorRuntimeFacade(deps = {}) {
     if (controller?.readSavedSequenceLibrary) {
       return controller.readSavedSequenceLibrary(...args);
     }
-    try {
-      const raw = win.localStorage?.getItem(sequenceLibraryStorageKey);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return [];
-      return parsed
-        .filter((entry) => entry && entry.id && entry.name && entry.sequence?.steps)
-        .sort((a, b) => new Date(b.savedAt ?? 0) - new Date(a.savedAt ?? 0));
-    } catch {
-      return [];
-    }
+    return readSavedSequenceLibraryFallback(win, sequenceLibraryStorageKey);
   }
 
   function cloneTeamIdentity(identity) {

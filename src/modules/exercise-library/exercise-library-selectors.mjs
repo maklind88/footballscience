@@ -1,4 +1,4 @@
-import { normalizeExerciseLibraryMultiValue } from "./exercise-library-state.mjs";
+import { normalizeExerciseLibraryTimestamp, normalizeExerciseLibraryMultiValue } from "./exercise-library-state.mjs";
 
 export const sessionPlannerDefaultExerciseLibrary = Object.freeze([
   Object.freeze({
@@ -58,15 +58,10 @@ export const sessionPlannerDefaultExerciseLibrary = Object.freeze([
   }),
 ]);
 
-function defaultNormalizeTimestamp(value) {
-  const timestamp = typeof value === "number" ? value : new Date(value || 0).getTime();
-  return Number.isFinite(timestamp) && timestamp ? new Date(timestamp).toISOString() : "";
-}
-
 export function createExerciseLibrarySelectors(dependencies = {}) {
   const {
     normalizeMultiValue = normalizeExerciseLibraryMultiValue,
-    normalizeTimestamp = defaultNormalizeTimestamp,
+    normalizeTimestamp = normalizeExerciseLibraryTimestamp,
     sortOptions = [],
   } = dependencies;
 

@@ -1,3 +1,5 @@
+import { goalSideOf } from "./autopilot-target-geometry.mjs";
+
 export function createGameSimulatorAutopilotDefensiveChanceDenialTargets(deps = {}) {
   const {
     clamp,
@@ -185,21 +187,17 @@ const defendingSign = getDefendingDirectionSign(teamId);
 const attackSign = getAttackDirectionSign(context.attackingTeamId);
 const penaltySpot = getOpponentPenaltySpot(context.attackingTeamId);
 const sideSign = context.sideSign || 1;
-const goalSideOf = (point, meters) => ({
-x: point.x - defendingSign * meters,
-y: point.y,
-});
 const shotLinePoint = (ratio) => ({
 x: lerp(context.threatPoint.x, context.shotTarget.x, ratio),
 y: lerp(context.threatPoint.y, context.shotTarget.y, ratio),
 });
 const points = {
 closeShot: {
-...goalSideOf(context.threatPoint, context.isShotCue ? 1.25 : 1.75),
+...goalSideOf(defendingSign, context.threatPoint, context.isShotCue ? 1.25 : 1.75),
 y: lerp(context.threatPoint.y, pitch.width / 2, context.isCutbackCue ? 0.22 : 0.1),
 },
 shotBlock: {
-...goalSideOf(shotLinePoint(context.goalDistance <= 23 ? 0.34 : 0.26), 0.85),
+...goalSideOf(defendingSign, shotLinePoint(context.goalDistance <= 23 ? 0.34 : 0.26), 0.85),
 y: lerp(shotLinePoint(0.32).y, pitch.width / 2, 0.08),
 },
 penaltySpotGuard: {

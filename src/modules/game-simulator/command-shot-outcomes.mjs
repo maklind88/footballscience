@@ -277,6 +277,34 @@ export function createGameSimulatorCommandShotOutcomes(deps = {}) {
     };
   }
 
+  function clearBallAction() {
+    state.ball.actionType = null;
+    state.ball.initiatorPlayerId = null;
+    state.ball.receiverPlayerId = null;
+  }
+
+  function finishLiveAction() {
+    clearBallAction();
+    finalizeCurrentActionStep();
+    state.isRunning = false;
+    ui.playPauseButton.textContent = "Start";
+  }
+
+  function clearPlaybackAction() {
+    clearBallAction();
+    state.sequence.phase = null;
+    state.sequence.actionTargets = null;
+  }
+
+  function restorePlaybackStep() {
+    clearPlaybackAction();
+    const step = state.sequence.steps[state.sequence.playbackIndex];
+    if (step?.afterSnapshot) {
+      applyCommittedSnapshot(step.afterSnapshot);
+      state.sequence.currentFrameIndex = state.sequence.playbackIndex;
+    }
+  }
+
   function completeGoalkeeperSave(saveOutcome, completedTravelTime) {
     const savedGoalkeeperPosition = cloneVector(saveOutcome.goalkeeper.position);
     const isCornerRestart = saveOutcome.kind === "corner";
@@ -288,11 +316,7 @@ export function createGameSimulatorCommandShotOutcomes(deps = {}) {
     state.ball.inTransit = false;
     state.ball.height = 0;
     if (state.sequence.isPlaying) {
-      state.ball.actionType = null;
-      state.ball.initiatorPlayerId = null;
-      state.ball.receiverPlayerId = null;
-      state.sequence.phase = null;
-      state.sequence.actionTargets = null;
+      clearPlaybackAction();
       const step = state.sequence.steps[state.sequence.playbackIndex];
       if (step) {
         const afterSnapshot = cloneSnapshot(captureSnapshot());
@@ -330,12 +354,7 @@ export function createGameSimulatorCommandShotOutcomes(deps = {}) {
       };
       state.draftStep.target = cloneVector(saveOutcome.point);
     }
-    state.ball.actionType = null;
-    state.ball.initiatorPlayerId = null;
-    state.ball.receiverPlayerId = null;
-    finalizeCurrentActionStep();
-    state.isRunning = false;
-    ui.playPauseButton.textContent = "Start";
+    finishLiveAction();
     if (isCornerRestart) {
       logEvent(
         `${saveOutcome.goalkeeper.shortLabel} ${saveOutcome.goalkeeper.role} saves and turns the shot behind for a corner after ${formatTime(completedTravelTime)}.`
@@ -360,16 +379,7 @@ export function createGameSimulatorCommandShotOutcomes(deps = {}) {
     state.ball.height = 0;
     state.ball.inTransit = false;
     if (state.sequence.isPlaying) {
-      state.ball.actionType = null;
-      state.ball.initiatorPlayerId = null;
-      state.ball.receiverPlayerId = null;
-      state.sequence.phase = null;
-      state.sequence.actionTargets = null;
-      const step = state.sequence.steps[state.sequence.playbackIndex];
-      if (step?.afterSnapshot) {
-        applyCommittedSnapshot(step.afterSnapshot);
-        state.sequence.currentFrameIndex = state.sequence.playbackIndex;
-      }
+      restorePlaybackStep();
       logEvent(
         `GOAL: ${teams[goalInfo.scoringTeamId]?.name ?? "Team"} scores. ${teams[goalInfo.concedingTeamId]?.name ?? "Opponent"} restart with kick-off.`
       );
@@ -381,12 +391,7 @@ export function createGameSimulatorCommandShotOutcomes(deps = {}) {
       state.draftStep.goal = cloneGoalEvent(goalInfo);
       state.draftStep.target = cloneVector(goalInfo.point);
     }
-    state.ball.actionType = null;
-    state.ball.initiatorPlayerId = null;
-    state.ball.receiverPlayerId = null;
-    finalizeCurrentActionStep();
-    state.isRunning = false;
-    ui.playPauseButton.textContent = "Start";
+    finishLiveAction();
     logEvent(
       `GOAL: ${teams[goalInfo.scoringTeamId]?.name ?? "Team"} scores after ${formatTime(completedTravelTime)}. ${teams[goalInfo.concedingTeamId]?.name ?? "Opponent"} restart with kick-off.`
     );
@@ -401,16 +406,7 @@ export function createGameSimulatorCommandShotOutcomes(deps = {}) {
     state.ball.height = 0;
     state.ball.inTransit = false;
     if (state.sequence.isPlaying) {
-      state.ball.actionType = null;
-      state.ball.initiatorPlayerId = null;
-      state.ball.receiverPlayerId = null;
-      state.sequence.phase = null;
-      state.sequence.actionTargets = null;
-      const step = state.sequence.steps[state.sequence.playbackIndex];
-      if (step?.afterSnapshot) {
-        applyCommittedSnapshot(step.afterSnapshot);
-        state.sequence.currentFrameIndex = state.sequence.playbackIndex;
-      }
+      restorePlaybackStep();
       logEvent(`Shot misses after ${formatTime(completedTravelTime)}. ${restartTeamName} restart with a goal-kick.`);
       queueNextSequenceStep();
       return;
@@ -424,12 +420,7 @@ export function createGameSimulatorCommandShotOutcomes(deps = {}) {
       };
       state.draftStep.target = cloneVector(outInfo.point);
     }
-    state.ball.actionType = null;
-    state.ball.initiatorPlayerId = null;
-    state.ball.receiverPlayerId = null;
-    finalizeCurrentActionStep();
-    state.isRunning = false;
-    ui.playPauseButton.textContent = "Start";
+    finishLiveAction();
     logEvent(`Shot misses after ${formatTime(completedTravelTime)}. ${restartTeamName} restart with a goal-kick.`);
     scheduleAutoPilotContinuation(null, "shot");
   }
@@ -443,16 +434,7 @@ export function createGameSimulatorCommandShotOutcomes(deps = {}) {
     state.ball.height = 0;
     state.ball.inTransit = false;
     if (state.sequence.isPlaying) {
-      state.ball.actionType = null;
-      state.ball.initiatorPlayerId = null;
-      state.ball.receiverPlayerId = null;
-      state.sequence.phase = null;
-      state.sequence.actionTargets = null;
-      const step = state.sequence.steps[state.sequence.playbackIndex];
-      if (step?.afterSnapshot) {
-        applyCommittedSnapshot(step.afterSnapshot);
-        state.sequence.currentFrameIndex = state.sequence.playbackIndex;
-      }
+      restorePlaybackStep();
       logEvent(`${actionLabel} goes out after ${formatTime(completedTravelTime)}. ${restartTeamName} restart with a throw-in.`);
       queueNextSequenceStep();
       return;
@@ -468,12 +450,7 @@ export function createGameSimulatorCommandShotOutcomes(deps = {}) {
       };
       state.draftStep.target = cloneVector(outInfo.point);
     }
-    state.ball.actionType = null;
-    state.ball.initiatorPlayerId = null;
-    state.ball.receiverPlayerId = null;
-    finalizeCurrentActionStep();
-    state.isRunning = false;
-    ui.playPauseButton.textContent = "Start";
+    finishLiveAction();
     logEvent(`${actionLabel} goes out after ${formatTime(completedTravelTime)}. ${restartTeamName} restart with a throw-in.`);
     scheduleAutoPilotContinuation(null, outInfo.type);
   }

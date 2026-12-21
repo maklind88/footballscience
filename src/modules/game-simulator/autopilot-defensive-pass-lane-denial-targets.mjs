@@ -1,3 +1,5 @@
+import { goalSideOf } from "./autopilot-target-geometry.mjs";
+
 export function createGameSimulatorAutopilotDefensivePassLaneDenialTargets(deps = {}) {
   const {
     clamp,
@@ -95,25 +97,21 @@ export function createGameSimulatorAutopilotDefensivePassLaneDenialTargets(deps 
       x: lerp(context.startPoint.x, context.targetPoint.x, ratio),
       y: lerp(context.startPoint.y, context.targetPoint.y, ratio),
     });
-    const goalSideOf = (point, meters) => ({
-      x: point.x - sign * meters,
-      y: point.y,
-    });
     const sideSign = context.sideSign || 1;
     const nearLane = lanePoint(context.passDistance >= 22 ? 0.34 : 0.42);
     const midLane = lanePoint(0.58);
     const lateLane = lanePoint(context.passDistance >= 22 ? 0.72 : 0.68);
     const points = {
       carrierShadow: {
-        ...goalSideOf(nearLane, context.phaseKey === "highPress" ? 1.15 : 1.8),
+        ...goalSideOf(sign, nearLane, context.phaseKey === "highPress" ? 1.15 : 1.8),
         y: lerp(nearLane.y, pitch.width / 2, context.isWidePass ? 0.22 : 0.36),
       },
       centralLaneScreen: {
-        ...goalSideOf(midLane, context.laneDanger ? 3.4 : 2.4),
+        ...goalSideOf(sign, midLane, context.laneDanger ? 3.4 : 2.4),
         y: lerp(midLane.y, pitch.width / 2, context.isWidePass ? 0.42 : 0.68),
       },
       receiverShadow: {
-        ...goalSideOf(lateLane, context.targetThreat.box >= 0.16 ? 2.2 : 1.7),
+        ...goalSideOf(sign, lateLane, context.targetThreat.box >= 0.16 ? 2.2 : 1.7),
         y: lerp(lateLane.y, pitch.width / 2, context.isWidePass ? 0.18 : 0.32),
       },
       outsideTrap: {

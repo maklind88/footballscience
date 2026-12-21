@@ -18,13 +18,7 @@ export function clampSetPieceCoordinate(value, min, max) {
 }
 
 export function normalizeSetPiecePoint(point = {}) {
-  const bounds = getSetPiecePitchBounds("full");
-  const x = Number(point.x);
-  const y = Number(point.y);
-  return {
-    x: clampSetPieceCoordinate(Number.isFinite(x) ? x : 0, bounds.minX, bounds.maxX),
-    y: clampSetPieceCoordinate(Number.isFinite(y) ? y : 0, bounds.minY, bounds.maxY),
-  };
+  return normalizeSetPiecePointForPitchView(point);
 }
 
 export function normalizeSetPiecePointForPitchView(point = {}, pitchView = "full", inset = 0) {
@@ -162,15 +156,6 @@ export function isSetPiecePointInsideRect(point = {}, rect = {}) {
   return point.x >= minX && point.x <= maxX && point.y >= minY && point.y <= maxY;
 }
 
-export function interpolateSetPieceValue(from, to, progress) {
-  const start = Number(from || 0);
-  const end = Number(to || 0);
-  const amount = clampSetPieceCoordinate(progress, 0, 1);
-  const eased = amount < 0.5 ? 2 * amount * amount : 1 - Math.pow(-2 * amount + 2, 2) / 2;
-  return start + (end - start) * eased;
-}
-
-export const setPiecePitchSize = Object.freeze({ length: PITCH_LENGTH, width: PITCH_WIDTH });
 export const setPiecePitchCanvas = Object.freeze({
   x: -PITCH_GOAL_LINE_SURROUND,
   y: -PITCH_TOUCH_LINE_SURROUND,

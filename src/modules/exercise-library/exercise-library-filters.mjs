@@ -1,4 +1,4 @@
-import { isWarmUpLibraryExercise } from "./exercise-library-state.mjs";
+import { isWarmUpLibraryExercise, normalizeExerciseLibraryTitle as normalizeSessionPlannerLibraryTitle } from "./exercise-library-state.mjs";
 
 export function createExerciseLibraryFilters({
   options, stateAdapter, selectors, getUi, setUiState, renderWorkspace, getLibraryUserId,
@@ -207,10 +207,6 @@ export function createExerciseLibraryFilters({
     if (folderId === "team") return "Team";
     if (folderId === "mine") return "Mine";
     return getSessionPlannerLibraryFolderById(folderId)?.name || "Folder";
-  }
-
-  function normalizeSessionPlannerLibraryTitle(title = "") {
-    return String(title || "").trim().replace(/\s+/g, " ").toLowerCase();
   }
 
   function getUniqueSessionPlannerLibraryFolderName(baseName = "Untitled Folder", excludeFolderId = "") {

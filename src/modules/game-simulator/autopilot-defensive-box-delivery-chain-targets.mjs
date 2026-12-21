@@ -1,3 +1,5 @@
+import { goalSideOf } from "./autopilot-target-geometry.mjs";
+
 export function createGameSimulatorAutopilotDefensiveBoxDeliveryChainTargets(deps = {}) {
   const {
     clamp,
@@ -185,10 +187,6 @@ const lanePoint = (ratio) => ({
 x: lerp(delivery.x, target.x, ratio),
 y: lerp(delivery.y, target.y, ratio),
 });
-const goalSideOf = (point, meters) => ({
-x: point.x - defendingSign * meters,
-y: point.y,
-});
 const cutbackPull = context.deliveryKind === "cutback" ? 1.4 : 0;
 const points = {
 deliveryPressure: {
@@ -196,7 +194,7 @@ x: delivery.x - defendingSign * 1.4,
 y: clamp(delivery.y - sideSign * 1.7, 3.2, pitch.width - 3.2),
 },
 lowLaneBlock: {
-...goalSideOf(lanePoint(context.deliveryKind === "cutback" ? 0.52 : 0.42), 0.9),
+...goalSideOf(defendingSign, lanePoint(context.deliveryKind === "cutback" ? 0.52 : 0.42), 0.9),
 y: lerp(lanePoint(0.5).y, pitch.width / 2, context.deliveryKind === "cross" ? 0.22 : 0.1),
 },
 nearPostCover: {

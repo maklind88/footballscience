@@ -124,7 +124,7 @@ export function createSessionPlannerWorkspaceRenderer({
       return "";
     }
     const visibleEntries = entries.filter((entry) => entry.date === selectedDate).slice(0, 6);
-    let body = "";
+    let body;
     if (isLoading && loadedDate !== selectedDate) {
       body = `<p class="session-history-empty">Loading versions...</p>`;
     } else if (loadError) {

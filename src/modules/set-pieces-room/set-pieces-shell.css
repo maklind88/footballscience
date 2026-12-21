@@ -217,7 +217,6 @@
 .spr-field input,
 .spr-field select,
 .spr-field textarea,
-.spr-roster-picker select,
 .spr-editor-toolbar select,
 .spr-speed-control select {
   width: 100%;
@@ -242,37 +241,6 @@
   border-color: #2d7d60;
   box-shadow: 0 0 0 3px #2d7d6028;
   outline: 0;
-}
-
-.spr-segmented {
-  min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 2px;
-  margin: .65rem 0;
-  padding: 2px;
-  border-radius: 6px;
-  background: #eceef0;
-}
-
-.spr-segmented button {
-  min-width: 0;
-  min-height: 28px;
-  overflow: hidden;
-  border: 0;
-  border-radius: 4px;
-  padding: 0 .2rem;
-  background: transparent;
-  cursor: pointer;
-  font-size: .66rem;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.spr-segmented button.is-active {
-  background: #fff;
-  box-shadow: 0 1px 3px #00000012;
 }
 
 .spr-play-list {

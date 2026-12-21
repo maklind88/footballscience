@@ -1,3 +1,4 @@
+import { defaultClamp } from "./session-planner-defaults.mjs";
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { normalizeTacticalPlayerLabel } from "./session-planner-tactical-player-identity.mjs";
 import { renderTacticalFootball } from "./session-planner-tactical-symbols.mjs";
@@ -60,14 +61,6 @@ const tacticalToolGroups = [
   },
 ];
 const tacticalToolLabels = new Map(tacticalToolGroups.flatMap(({ tools }) => tools));
-
-function defaultClamp(value, min, max) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) {
-    return min;
-  }
-  return Math.min(max, Math.max(min, number));
-}
 
 function defaultNoop() {
   return "";

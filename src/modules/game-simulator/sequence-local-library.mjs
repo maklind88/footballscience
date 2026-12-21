@@ -1,3 +1,5 @@
+import { readSavedSequenceLibraryFallback } from "./sequence-library-reader.mjs";
+
 export function createSequenceLocalLibrary({
   defaultScenarioInfo, logEvent, sequenceLibraryStorageKey, sequenceStorageKey, win, state,
 }) {
@@ -20,21 +22,7 @@ export function createSequenceLocalLibrary({
     state.sequence.dirty = false;
   }
   function readSavedSequenceLibrary() {
-    try {
-      const raw = win.localStorage.getItem(sequenceLibraryStorageKey);
-      if (!raw) {
-        return [];
-      }
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) {
-        return [];
-      }
-      return parsed
-        .filter((entry) => entry && entry.id && entry.name && entry.sequence?.steps)
-        .sort((a, b) => new Date(b.savedAt ?? 0) - new Date(a.savedAt ?? 0));
-    } catch {
-      return [];
-    }
+    return readSavedSequenceLibraryFallback(win, sequenceLibraryStorageKey);
   }
   function writeSavedSequenceLibrary(entries) {
     const sortedEntries = [...entries].sort(

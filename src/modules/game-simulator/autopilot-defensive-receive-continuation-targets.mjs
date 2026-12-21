@@ -1,3 +1,5 @@
+import { goalSideOf } from "./autopilot-target-geometry.mjs";
+
 export function createGameSimulatorAutopilotDefensiveReceiveContinuationTargets(deps = {}) {
   const {
     clamp,
@@ -232,17 +234,13 @@ const nextLaneMidpoint = {
 x: lerp(target.x, nextPoint.x, 0.6),
 y: lerp(target.y, nextPoint.y, 0.6),
 };
-const goalSideOf = (point, meters) => ({
-x: point.x - sign * meters,
-y: point.y,
-});
 const points = {
 receiverPress: {
-...goalSideOf(target, context.intent === "finish" ? 0.65 : 1.05),
+...goalSideOf(sign, target, context.intent === "finish" ? 0.65 : 1.05),
 y: lerp(target.y, pitch.width / 2, context.targetIsWide ? 0.1 : 0.17),
 },
 turnLock: {
-...goalSideOf(nextLaneMidpoint, context.intent === "turn" ? 2.1 : 2.8),
+...goalSideOf(sign, nextLaneMidpoint, context.intent === "turn" ? 2.1 : 2.8),
 y: lerp(nextLaneMidpoint.y, pitch.width / 2, context.targetIsWide ? 0.48 : 0.66),
 },
 thirdManScreen: {

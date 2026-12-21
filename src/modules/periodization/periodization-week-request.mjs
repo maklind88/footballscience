@@ -1,3 +1,15 @@
+export const periodizationKey = "football-periodization-v2";
+
+export function createWeekSaveChecks(options, win) {
+  const bridge = () => win?.footballScienceCentralState;
+  const revision = () => bridge()?.getStatus?.()?.metadata?.[periodizationKey]?.revision;
+  function pending() {
+    const state = options.getSaveState?.();
+    return state?.localWritePrepared || state?.pendingCentralSync || !bridge()?.isHydrated?.();
+  }
+  return { bridge, revision, pending };
+}
+
 export async function requestWeek(operation, start, token, body) {
   const response = await fetch("/api/app-state?" + new URLSearchParams({ [operation]: start }), {
     method: body ? "POST" : "GET", cache: "no-store", signal: AbortSignal.timeout(18000),

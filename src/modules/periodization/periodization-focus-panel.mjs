@@ -1,9 +1,8 @@
 import { coverageMatrix, priorTrainingWeeks } from "./periodization-coverage.mjs";
 import { focusAddition, focusOptions, focusWeek } from "./periodization-focus.mjs";
 import { renderFocusPlanner } from "./periodization-focus-view.mjs";
-import { requestWeek } from "./periodization-week-request.mjs";
+import { createWeekSaveChecks, periodizationKey as key, requestWeek } from "./periodization-week-request.mjs";
 
-const key = "football-periodization-v2";
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const samePatch = (patch, expected) => patch && Object.keys(patch).length === Object.keys(expected).length &&
   Object.entries(expected).every(([field, value]) => same(patch[field], value));
@@ -17,15 +16,10 @@ function visible(panel, selector) {
 
 export function bindFocusPlanner(board, options) {
   const { win, getScope, canEdit, getToken, getDay, getEvents, escape } = options;
-  const bridge = () => win?.footballScienceCentralState;
-  const revision = () => bridge()?.getStatus?.()?.metadata?.[key]?.revision;
+  const { bridge, revision, pending } = createWeekSaveChecks(options, win);
   const localDays = start => focusWeek(start, getDay, getEvents);
   let active, busy = false;
   const current = view => view && view === active && view.scope === getScope() && canEdit();
-  function pending() {
-    const state = options.getSaveState?.();
-    return state?.localWritePrepared || state?.pendingCentralSync || !bridge()?.isHydrated?.();
-  }
   function close(section, focus = false) {
     if (!active || (section && !section.contains(active.trigger))) return;
     const { panel, trigger } = active;

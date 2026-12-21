@@ -339,8 +339,8 @@ export function createPeriodizationStateAdapter(options = {}) {
   }
 
   function mergePeriodizationStatePreservingLocalUi(localValue, centralValue) {
-    let localState = null;
-    let centralStateValue = null;
+    let localState;
+    let centralStateValue;
     try {
       localState = localValue ? JSON.parse(localValue) : null;
       centralStateValue = centralValue ? JSON.parse(centralValue) : null;

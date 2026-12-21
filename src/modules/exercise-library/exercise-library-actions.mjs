@@ -1,5 +1,5 @@
 import {
-  isWarmUpLibraryExercise, warmUpExerciseKind, warmUpTemplateLimits,
+  clampExerciseLibraryValue, isWarmUpLibraryExercise, normalizeExerciseLibraryTitle, warmUpExerciseKind, warmUpTemplateLimits,
 } from "./exercise-library-state.mjs";
 import { newWarmUpTitle, warmUpTemplateFields } from "../session-planner/session-planner-warm-up-write.mjs";
 import { createExerciseLibraryFolderActions } from "./exercise-library-folder-actions.mjs";
@@ -24,13 +24,6 @@ function defaultCloneExercise(exercise = {}) {
   return JSON.parse(JSON.stringify(exercise || {}));
 }
 
-function defaultNormalizeTitle(title = "") {
-  return String(title || "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toLowerCase();
-}
-
 function defaultNormalizeMultiValue(value) {
   if (Array.isArray(value)) {
     return value.map((item) => String(item || "").trim()).filter(Boolean);
@@ -43,14 +36,6 @@ function defaultNormalizeMultiValue(value) {
 
 function defaultFormatMultiValue(value) {
   return defaultNormalizeMultiValue(value).join(", ");
-}
-
-function defaultNormalizeTags(value) {
-  return defaultNormalizeMultiValue(value);
-}
-
-function defaultClamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
 }
 
 function defaultGetUiState() {
@@ -82,12 +67,12 @@ export function createExerciseLibraryActions(options = {}) {
     typeof options.normalizeFolderExerciseIds === "function" ? options.normalizeFolderExerciseIds : defaultNormalizeMultiValue;
   const isFolderArchived = typeof options.isFolderArchived === "function" ? options.isFolderArchived : () => false;
   const isExerciseArchived = typeof options.isExerciseArchived === "function" ? options.isExerciseArchived : () => false;
-  const normalizeTitle = typeof options.normalizeTitle === "function" ? options.normalizeTitle : defaultNormalizeTitle;
+  const normalizeTitle = typeof options.normalizeTitle === "function" ? options.normalizeTitle : normalizeExerciseLibraryTitle;
   const normalizeMultiValue =
     typeof options.normalizeMultiValue === "function" ? options.normalizeMultiValue : defaultNormalizeMultiValue;
   const formatMultiValue = typeof options.formatMultiValue === "function" ? options.formatMultiValue : defaultFormatMultiValue;
-  const normalizeTags = typeof options.normalizeTags === "function" ? options.normalizeTags : defaultNormalizeTags;
-  const clamp = typeof options.clamp === "function" ? options.clamp : defaultClamp;
+  const normalizeTags = typeof options.normalizeTags === "function" ? options.normalizeTags : defaultNormalizeMultiValue;
+  const clamp = typeof options.clamp === "function" ? options.clamp : clampExerciseLibraryValue;
   const cloneExercise = typeof options.cloneExercise === "function" ? options.cloneExercise : defaultCloneExercise;
   const createVersionSnapshot =
     typeof options.createVersionSnapshot === "function" ? options.createVersionSnapshot : (exercise) => cloneExercise(exercise);

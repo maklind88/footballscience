@@ -1,3 +1,5 @@
+import { goalSideOf } from "./autopilot-target-geometry.mjs";
+
 export function createGameSimulatorAutopilotDefensiveSwitchLandingLockTargets(deps = {}) {
   const {
     clamp,
@@ -164,10 +166,6 @@ const ownGoal = getOwnGoalCenter(teamId);
 const ball = context.actionStart;
 const threat = context.threatPoint;
 const sideSign = context.sideSign || 1;
-const goalSideOf = (point, meters) => ({
-x: point.x - sign * meters,
-y: point.y,
-});
 const ballToThreat = {
 x: lerp(ball.x, threat.x, context.actionType === "dribble" ? 0.45 : 0.62),
 y: lerp(ball.y, threat.y, context.actionType === "dribble" ? 0.45 : 0.62),
@@ -175,7 +173,7 @@ y: lerp(ball.y, threat.y, context.actionType === "dribble" ? 0.45 : 0.62),
 const lineCoverRatio = context.finalThirdCue ? 0.45 : 0.34;
 const points = {
 firstPressure: {
-...goalSideOf(ball, context.targetIsWide ? 1.25 : 1.55),
+...goalSideOf(sign, ball, context.targetIsWide ? 1.25 : 1.55),
 y: lerp(ball.y, pitch.width / 2, context.targetIsWide ? 0.1 : 0.2),
 },
 outsideContain: {

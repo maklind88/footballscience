@@ -1,12 +1,5 @@
+import { defaultClamp, defaultParseTimestampMs as parseSessionPlannerTimestampMs } from "./session-planner-defaults.mjs";
 import { normalizeTeamGoalkeeperRequirement } from "./session-goalkeeper-requirements.mjs";
-
-function defaultClamp(value, min, max) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) {
-    return min;
-  }
-  return Math.min(max, Math.max(min, number));
-}
 
 function defaultFormatMultiValue(value) {
   if (Array.isArray(value)) {
@@ -52,11 +45,6 @@ export function createSessionPlannerBlockHelpers(options = {}) {
   const normalizeTacticalPitchMode = typeof options.normalizeTacticalPitchMode === "function"
     ? options.normalizeTacticalPitchMode
     : defaultNormalizeTacticalPitchMode;
-
-  function parseSessionPlannerTimestampMs(value) {
-    const timestamp = typeof value === "number" ? value : new Date(value || 0).getTime();
-    return Number.isFinite(timestamp) ? timestamp : 0;
-  }
 
   function normalizeSessionPlannerTimestamp(value) {
     const timestamp = parseSessionPlannerTimestampMs(value);

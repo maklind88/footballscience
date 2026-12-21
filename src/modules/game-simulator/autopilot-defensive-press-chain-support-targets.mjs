@@ -1,3 +1,5 @@
+import { goalSideOf } from "./autopilot-target-geometry.mjs";
+
 export function createGameSimulatorAutopilotDefensivePressChainSupportTargets(deps = {}) {
   const {
     clamp,
@@ -145,10 +147,6 @@ const sign = getDefendingDirectionSign(teamId);
 const ownGoal = getOwnGoalCenter(teamId);
 const ball = context.targetPoint;
 const sideSign = context.sideSign || 1;
-const goalSideOf = (point, meters) => ({
-x: point.x - sign * meters,
-y: point.y,
-});
 const outletPoint = outlet?.point ?? ball;
 const supportDepth =
 context.phaseKey === "highPress"
@@ -158,7 +156,7 @@ context.phaseKey === "highPress"
 : 5.8;
 const points = {
 secondWave: {
-...goalSideOf(ball, supportDepth),
+...goalSideOf(sign, ball, supportDepth),
 y: lerp(ball.y, pitch.width / 2, context.isWidePress ? 0.72 : 0.82),
 },
 insideGate: {
@@ -170,7 +168,7 @@ x: ball.x - sign * (context.phaseKey === "highPress" ? 2.8 : 3.8),
 y: clamp(ball.y + sideSign * 5.2, 3.5, pitch.width - 3.5),
 },
 outletLock: {
-...goalSideOf({
+...goalSideOf(sign, {
 x: lerp(outletPoint.x, ball.x, 0.24),
 y: lerp(outletPoint.y, pitch.width / 2, outlet?.threat?.centralPocket >= 0.22 ? 0.24 : 0.1),
 }, outlet?.threat?.value >= 0.34 ? 1.65 : 1.1),

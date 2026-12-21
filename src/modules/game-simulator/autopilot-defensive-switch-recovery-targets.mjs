@@ -1,3 +1,5 @@
+import { goalSideOf } from "./autopilot-target-geometry.mjs";
+
 export function createGameSimulatorAutopilotDefensiveSwitchRecoveryTargets(deps = {}) {
   const {
     clamp,
@@ -138,10 +140,6 @@ const sign = getDefendingDirectionSign(teamId);
 const ownGoal = getOwnGoalCenter(teamId);
 const target = context.targetPoint;
 const targetSide = context.targetSide || 1;
-const goalSideOf = (point, meters) => ({
-x: point.x - sign * meters,
-y: point.y,
-});
 const pressureDistance =
 context.phaseKey === "highPress"
 ? 1.2
@@ -156,7 +154,7 @@ context.finalThirdSwitch
 : 0.28;
 const points = {
 firstPressure: {
-...goalSideOf(target, pressureDistance),
+...goalSideOf(sign, target, pressureDistance),
 y: lerp(target.y, pitch.width / 2, context.targetIsWide ? 0.08 : 0.18),
 },
 wideLock: {

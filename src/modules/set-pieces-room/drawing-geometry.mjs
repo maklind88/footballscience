@@ -7,7 +7,7 @@ import {
 const MIN_ZONE_SIZE = 3;
 const MAX_CURVE = 36;
 
-export function getSetPieceDrawingControlPoint(drawing = {}) {
+function drawingAxis(drawing) {
   const startX = Number(drawing.startX || 0);
   const startY = Number(drawing.startY || 0);
   const endX = Number(drawing.endX || 0);
@@ -15,10 +15,17 @@ export function getSetPieceDrawingControlPoint(drawing = {}) {
   const dx = endX - startX;
   const dy = endY - startY;
   const distance = Math.max(1, Math.hypot(dx, dy));
+  const midpointX = (startX + endX) / 2;
+  const midpointY = (startY + endY) / 2;
+  return { dx, dy, distance, midpointX, midpointY };
+}
+
+export function getSetPieceDrawingControlPoint(drawing = {}) {
+  const { dx, dy, distance, midpointX, midpointY } = drawingAxis(drawing);
   const curve = Number(drawing.curve || 0);
   return {
-    x: (startX + endX) / 2 - (dy / distance) * curve,
-    y: (startY + endY) / 2 + (dx / distance) * curve,
+    x: midpointX - (dy / distance) * curve,
+    y: midpointY + (dx / distance) * curve,
   };
 }
 
@@ -61,15 +68,7 @@ function resizeZone(drawing, handle, point, pitchView) {
 
 function curveFromPoint(drawing, point, pitchView) {
   const normalized = normalizeSetPiecePointForPitchView(point, pitchView);
-  const startX = Number(drawing.startX || 0);
-  const startY = Number(drawing.startY || 0);
-  const endX = Number(drawing.endX || 0);
-  const endY = Number(drawing.endY || 0);
-  const dx = endX - startX;
-  const dy = endY - startY;
-  const distance = Math.max(1, Math.hypot(dx, dy));
-  const midpointX = (startX + endX) / 2;
-  const midpointY = (startY + endY) / 2;
+  const { dx, dy, distance, midpointX, midpointY } = drawingAxis(drawing);
   const curve = ((normalized.x - midpointX) * (-dy) + (normalized.y - midpointY) * dx) / distance;
   return { curve: clampSetPieceCoordinate(curve, -MAX_CURVE, MAX_CURVE) };
 }

@@ -1,5 +1,7 @@
 import {
   getSchedulePlannerOrderFields,
+  normalizeScheduleNoteText,
+  selectUniqueScheduleEvents,
   formatScheduleDateValue,
   normalizeScheduleEventType,
   normalizeScheduleOtherColor,
@@ -27,10 +29,6 @@ export const scheduleViewModes = Object.freeze(["planner"]);
 
 function normalizeText(value) {
   return String(value ?? "").trim();
-}
-
-function normalizeNoteText(value) {
-  return String(value ?? "").replace(/\r\n?/g, "\n").trim();
 }
 
 function createScheduleEventId() {
@@ -63,7 +61,7 @@ export function cloneScheduleEvent(event = {}, options = {}) {
     time: normalizeText(event.time),
     type,
     title: normalizeText(event.title),
-    note: normalizeNoteText(event.note),
+    note: normalizeScheduleNoteText(event.note),
     ...getSchedulePlannerOrderFields(event),
     ...(type === "other" ? { color: normalizeScheduleOtherColor(event.color) } : {}),
   };
@@ -75,7 +73,7 @@ export function normalizeScheduleDayNotes(dayNotes = {}) {
   }
   return Object.fromEntries(
     Object.entries(dayNotes)
-      .map(([dateValue, note]) => [normalizeText(dateValue), normalizeNoteText(note)])
+      .map(([dateValue, note]) => [normalizeText(dateValue), normalizeScheduleNoteText(note)])
       .filter(([dateValue, note]) => dateValue && note)
   );
 }
@@ -94,15 +92,7 @@ export function getScheduleEventDedupKey(event = {}) {
 }
 
 export function getUniqueScheduleEvents(events = []) {
-  const seen = new Set();
-  return events.filter((event) => {
-    const key = getScheduleEventDedupKey(event);
-    if (seen.has(key)) {
-      return false;
-    }
-    seen.add(key);
-    return true;
-  });
+  return selectUniqueScheduleEvents(events, getScheduleEventDedupKey);
 }
 
 export function cloneScheduleState(source = createDefaultScheduleState(), options = {}) {
@@ -164,8 +154,8 @@ export function mergeImportedScheduleEvents(state, options = {}) {
 }
 
 export function mergeScheduleStatePreservingLocalUi(localValue, centralValue) {
-  let localState = null;
-  let centralStateValue = null;
+  let localState;
+  let centralStateValue;
 
   try {
     localState = localValue ? JSON.parse(localValue) : null;

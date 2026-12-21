@@ -5,6 +5,40 @@ export const sessionPlannerPlayerBoardPositionGroups = [
   { key: "forward", label: "Forwards", shortLabel: "FWD", order: 4, x: 82 },
 ];
 
+export function defaultClamp(value, min, max) {
+  return Math.min(max, Math.max(min, Number(value)));
+}
+
+export function defaultGetPlayerInitials(player = {}) {
+  const words = String(player?.name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (!words.length) {
+    return "P";
+  }
+  return `${words[0][0] ?? ""}${words.length > 1 ? words[words.length - 1][0] ?? "" : ""}`.toUpperCase();
+}
+
+export function defaultGetNumericPriorityValue(value) {
+  if (value === "" || value === null || value === undefined) {
+    return null;
+  }
+  const numericValue = Number(value);
+  return Number.isFinite(numericValue) ? numericValue : null;
+}
+
+export function defaultGetPlayerRoleProfile() {
+  return { roleKey: "midfielder", roleOrder: 2, side: "center" };
+}
+
+export function getRoleOrder(roleKey) {
+  const orderByRole = {
+    goalkeeper: 0,
+    defender: 1,
+    midfielder: 2,
+    forward: 3,
+  };
+  return orderByRole[roleKey] ?? 2;
+}
+
 function defaultNormalizePlayerProfileRole(value = "") {
   return String(value || "").trim();
 }
@@ -195,16 +229,6 @@ export function createSessionPlannerPlayerBoardProfileHelpers(options = {}) {
       return sessionPlannerPlayerBoardPositionGroups[3];
     }
     return sessionPlannerPlayerBoardPositionGroups[2];
-  }
-
-  function getRoleOrder(roleKey) {
-    const orderByRole = {
-      goalkeeper: 0,
-      defender: 1,
-      midfielder: 2,
-      forward: 3,
-    };
-    return orderByRole[roleKey] ?? 2;
   }
 
   function getPlayerRoleProfile(player = {}) {

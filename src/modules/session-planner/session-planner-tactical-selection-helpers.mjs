@@ -36,32 +36,37 @@ export function createSessionPlannerTacticalSelectionHelpers(options = {}) {
     };
   }
 
+  function addPoint(points, x, y) {
+    const pointX = Number(x);
+    const pointY = Number(y);
+    if (hasSessionPlannerTacticalPoint(x, y)) {
+      points.push({
+        x: clamp(pointX, 0, 100),
+        y: clamp(pointY, 0, 100),
+      });
+    }
+  }
+
+  function addPathPoints(points, element) {
+    if (element.type === "curve") {
+      const coordinates = getEndpointCoordinates(element);
+      addPoint(points, coordinates?.controlX, coordinates?.controlY);
+    }
+    if (element.type === "freehand" && Array.isArray(element.points)) {
+      element.points.forEach((point) => addPoint(points, point.x, point.y));
+    }
+  }
+
   function getElementBounds(element) {
     if (!element) {
       return null;
     }
     const points = [];
-    const addPoint = (x, y) => {
-      const pointX = Number(x);
-      const pointY = Number(y);
-      if (hasSessionPlannerTacticalPoint(x, y)) {
-        points.push({
-          x: clamp(pointX, 0, 100),
-          y: clamp(pointY, 0, 100),
-        });
-      }
-    };
-    addPoint(element.x, element.y);
+    addPoint(points, element.x, element.y);
     if (isStrokeElement(element)) {
-      addPoint(element.x2, element.y2);
+      addPoint(points, element.x2, element.y2);
     }
-    if (element.type === "curve") {
-      const coordinates = getEndpointCoordinates(element);
-      addPoint(coordinates?.controlX, coordinates?.controlY);
-    }
-    if (element.type === "freehand" && Array.isArray(element.points)) {
-      element.points.forEach((point) => addPoint(point.x, point.y));
-    }
+    addPathPoints(points, element);
     if (!points.length) {
       return null;
     }
@@ -105,38 +110,23 @@ export function createSessionPlannerTacticalSelectionHelpers(options = {}) {
       return [];
     }
     const points = [];
-    const addPoint = (x, y) => {
-      const pointX = Number(x);
-      const pointY = Number(y);
-      if (hasSessionPlannerTacticalPoint(x, y)) {
-        points.push({
-          x: clamp(pointX, 0, 100),
-          y: clamp(pointY, 0, 100),
-        });
-      }
-    };
-    addPoint(element.x, element.y);
+    addPoint(points, element.x, element.y);
     // Markers render only x/y. Ignore stray endpoints from older copy/drag operations.
     if (!isStrokeElement(element)) {
       return points;
     }
     if (hasSessionPlannerTacticalPoint(element.x2, element.y2)) {
-      addPoint(element.x2, element.y2);
+      addPoint(points, element.x2, element.y2);
       addPoint(
+        points,
         (Number(element.x) + Number(element.x2)) / 2,
         (Number(element.y) + Number(element.y2)) / 2
       );
     }
-    if (element.type === "curve") {
-      const coordinates = getEndpointCoordinates(element);
-      addPoint(coordinates?.controlX, coordinates?.controlY);
-    }
-    if (element.type === "freehand" && Array.isArray(element.points)) {
-      element.points.forEach((point) => addPoint(point.x, point.y));
-    }
+    addPathPoints(points, element);
     const bounds = getElementBounds(element);
     if (bounds) {
-      addPoint((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2);
+      addPoint(points, (bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2);
     }
     return points;
   }

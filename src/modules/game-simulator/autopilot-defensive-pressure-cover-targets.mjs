@@ -1,3 +1,5 @@
+import { goalSideOf } from "./autopilot-target-geometry.mjs";
+
 export function createGameSimulatorAutopilotDefensivePressureCoverTargets(deps = {}) {
   const {
     clamp,
@@ -87,11 +89,7 @@ const sign = getDefendingDirectionSign(teamId);
 const ownGoal = getOwnGoalCenter(teamId);
 const ball = context.targetPoint;
 const sideSign = context.sideSign || 1;
-const goalSideOf = (point, meters) => ({
-x: point.x - sign * meters,
-y: point.y,
-});
-const presserTarget = context.presserTarget ?? goalSideOf(ball, 1.8);
+const presserTarget = context.presserTarget ?? goalSideOf(sign, ball, 1.8);
 const supportDepth =
 context.phaseKey === "highPress"
 ? 4.6
@@ -106,7 +104,7 @@ context.isWidePressure
 : 4.2;
 const points = {
 insideCover: {
-...goalSideOf(presserTarget, supportDepth),
+...goalSideOf(sign, presserTarget, supportDepth),
 y: lerp(
 presserTarget.y,
 pitch.width / 2,

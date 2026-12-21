@@ -1,3 +1,5 @@
+import { goalSideOf } from "./autopilot-target-geometry.mjs";
+
 export function createGameSimulatorAutopilotDefensiveLocalOverloadTargets(deps = {}) {
   const {
     clamp,
@@ -232,13 +234,9 @@ const ownGoal = getOwnGoalCenter(teamId);
 const ball = context.targetPoint;
 const sideSign = context.sideSign || 1;
 const supportPoint = support?.point ?? support?.player?.position ?? ball;
-const goalSideOf = (point, meters) => ({
-x: point.x - sign * meters,
-y: point.y,
-});
 const points = {
 pressHub: {
-...goalSideOf(ball, context.phaseKey === "highPress" ? 1.2 : 1.8),
+...goalSideOf(sign, ball, context.phaseKey === "highPress" ? 1.2 : 1.8),
 y: lerp(ball.y, pitch.width / 2, context.wideRisk ? 0.12 : 0.2),
 },
 underScreen: {
@@ -254,7 +252,7 @@ x: ball.x - sign * (context.phaseKey === "highPress" ? 1.4 : 2.2),
 y: clamp(ball.y + sideSign * 4.6, 3.5, pitch.width - 3.5),
 },
 outletDeny: {
-...goalSideOf({
+...goalSideOf(sign, {
 x: lerp(supportPoint.x, ball.x, 0.22),
 y: lerp(supportPoint.y, pitch.width / 2, support?.threat?.centralPocket >= 0.2 ? 0.18 : 0.08),
 }, support?.threat?.value >= 0.34 ? 1.4 : 1.0),

@@ -1,6 +1,6 @@
+import { createWeekSaveChecks, periodizationKey as key } from "./periodization-week-request.mjs";
 import { previousPlans } from "./periodization-reuse.mjs";
 
-const key = "football-periodization-v2";
 const dateLabel = (date, year = false) => new Date(date + "T12:00:00")
   .toLocaleDateString("en-US", { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) });
 const labels = { matchPhases: "Match Phases", subPhases: "Sub Phases", teamPrinciples: "Team Principles",
@@ -49,8 +49,7 @@ async function submit(date, token, body) {
 
 export function bindPlanReuse(board, options) {
   const { win, getState, getDay, getScope, getToken, canEdit, escape } = options;
-  const bridge = () => win?.footballScienceCentralState;
-  const revision = () => bridge()?.getStatus?.()?.metadata?.[key]?.revision;
+  const { bridge, revision, pending } = createWeekSaveChecks(options, win);
   let active, busy = false;
   const current = view => view && view === active && view.panel.isConnected && view.scope === getScope() &&
     view.date === getState()?.selectedDate && canEdit();
@@ -103,11 +102,6 @@ export function bindPlanReuse(board, options) {
     const view = active = { trigger, panel: board.querySelector("#periodizationReuse"), date, scope: getScope(),
       target: getDay(date), revision: revision(), plans: previousPlans(getState(), getDay) };
     choose(view);
-  }
-
-  function pending() {
-    const state = options.getSaveState?.();
-    return state?.localWritePrepared || state?.pendingCentralSync || !bridge()?.isHydrated?.();
   }
 
   function changed(view) {

@@ -4,7 +4,7 @@ import {
   scheduleEventTypes,
   scheduleMainEventPriority,
 } from "./schedule-state.mjs";
-import { normalizeScheduleOtherColor, scheduleOtherColors } from "./events.mjs";
+import { getScheduleMonthGridDates, normalizeScheduleOtherColor, scheduleOtherColors } from "./events.mjs";
 import { clampHomeSeasonDate, formatHomeDate, isDateInHomeSeason } from "../home/home-season-dates.mjs";
 
 function defaultEscapeHtml(value) {
@@ -13,17 +13,6 @@ function defaultEscapeHtml(value) {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-}
-
-function getMonthGridDates(year, monthIndex) {
-  const firstDay = new Date(year, monthIndex, 1);
-  const mondayOffset = (firstDay.getDay() + 6) % 7;
-  const gridStart = new Date(year, monthIndex, 1 - mondayOffset);
-  return Array.from({ length: 42 }, (_, index) => {
-    const date = new Date(gridStart);
-    date.setDate(gridStart.getDate() + index);
-    return date;
-  });
 }
 
 function getMainEvent(events = []) {
@@ -168,7 +157,7 @@ export function createScheduleHomeMonthRenderer(options = {}) {
           <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
         </div>
         <div class="dashboard-schedule-days">
-          ${getMonthGridDates(year, monthIndex)
+          ${getScheduleMonthGridDates(year, monthIndex)
             .map((date) => renderDay(date, monthIndex, todayValue, selectedDate, eventsByDate, season))
             .join("")}
         </div>

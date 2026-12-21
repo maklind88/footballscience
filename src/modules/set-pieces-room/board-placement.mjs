@@ -33,10 +33,11 @@ export function createBoardPlacement(options, { getSelectedDrawingIds, clearDraw
     if (!player) return;
     ui.selectedRosterId = player.id;
     const assignedSlot = getSetPieceAssignedSlot(play, variant, player.id);
-    const existing = phase.elements.find((element) => (
+    const matchesPlayer = (element) => (
       element.kind === "home-player" &&
       (element.profileId === player.id || element.id === assignedSlot?.slotId)
-    ));
+    );
+    const existing = phase.elements.find(matchesPlayer);
     if (existing && variant.phases.every((candidatePhase) => candidatePhase.elements.some((element) => element.id === existing.id))) {
       ui.selectedElementIds = new Set([existing.id]);
       clearDrawingSelection();
@@ -52,10 +53,7 @@ export function createBoardPlacement(options, { getSelectedDrawingIds, clearDraw
       const phaseTemplates = variant.phases
         .map((candidatePhase, index) => ({
           index,
-          element: candidatePhase.elements.find((element) => (
-            element.kind === "home-player" &&
-            (element.profileId === player.id || element.id === assignedSlot?.slotId)
-          )),
+          element: candidatePhase.elements.find(matchesPlayer),
         }))
         .filter((entry) => entry.element);
       const template = phaseTemplates[0]?.element;

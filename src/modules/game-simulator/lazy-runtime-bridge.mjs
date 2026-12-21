@@ -1,3 +1,5 @@
+import { readSavedSequenceLibraryFallback } from "./sequence-library-reader.mjs";
+
 export function createGameSimulatorLazyRuntimeBridge(deps = {}) {
   const {
     canEditGameSimulatorWorkspace,
@@ -14,20 +16,6 @@ export function createGameSimulatorLazyRuntimeBridge(deps = {}) {
 
   let runtime = null;
   let runtimePromise = null;
-
-  function readSavedSequenceLibraryFallback() {
-    try {
-      const raw = win.localStorage?.getItem(sequenceLibraryStorageKey);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return [];
-      return parsed
-        .filter((entry) => entry && entry.id && entry.name && entry.sequence?.steps)
-        .sort((a, b) => new Date(b.savedAt ?? 0) - new Date(a.savedAt ?? 0));
-    } catch {
-      return [];
-    }
-  }
 
   function logRuntimeError(error) {
     console.error("Game simulator runtime failed to load.", error);
@@ -118,7 +106,7 @@ export function createGameSimulatorLazyRuntimeBridge(deps = {}) {
     queueGameSimulatorControllersLoad: (...args) => invokeRuntimeAsync("queueGameSimulatorControllersLoad", args).catch(logRuntimeError),
     queueGameSimulatorRuntimeLoad: queueRuntimeLoad,
     readSavedSequenceLibrary: (...args) =>
-      runtime?.readSavedSequenceLibrary ? runtime.readSavedSequenceLibrary(...args) : readSavedSequenceLibraryFallback(),
+      runtime?.readSavedSequenceLibrary ? runtime.readSavedSequenceLibrary(...args) : readSavedSequenceLibraryFallback(win, sequenceLibraryStorageKey),
     render: (...args) => invokeRuntime("render", args),
     resetGameSimulatorIntro,
     resetUnsavedSimulatorSession: (...args) => runtime?.resetUnsavedSimulatorSession?.(...args),

@@ -17,11 +17,15 @@ export const sessionPlannerLibrarySortOptions = Object.freeze([
   Object.freeze({ value: "phase", label: "Phase" }),
 ]);
 
-function defaultClamp(value, min, max) {
+export function normalizeExerciseLibraryTitle(title = "") {
+  return String(title || "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+export function clampExerciseLibraryValue(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-function defaultNormalizeTimestamp(value) {
+export function normalizeExerciseLibraryTimestamp(value) {
   const timestamp = typeof value === "number" ? value : new Date(value || 0).getTime();
   return Number.isFinite(timestamp) && timestamp ? new Date(timestamp).toISOString() : "";
 }
@@ -54,7 +58,7 @@ function defaultCreateBlock(source = {}) {
     subPhase: defaultFormatMultiValue(source.subPhase),
     minutes: Number.isFinite(Number(source.minutes)) ? Math.max(0, Number(source.minutes)) : 0,
     time: String(source.time || "").trim(),
-    intensity: Number.isFinite(Number(source.intensity)) ? defaultClamp(Number(source.intensity), 1, 5) : 3,
+    intensity: Number.isFinite(Number(source.intensity)) ? clampExerciseLibraryValue(Number(source.intensity), 1, 5) : 3,
     pitchSize: String(source.pitchSize || "").trim(),
     material: String(source.material || "").trim(),
     objective: String(source.objective || "").trim(),
@@ -62,8 +66,8 @@ function defaultCreateBlock(source = {}) {
     organization: String(source.organization || "").trim(),
     principles: String(source.principles || "").trim(),
     diagram: String(source.diagram || "").trim() || "empty",
-    createdAt: defaultNormalizeTimestamp(source.createdAt) || new Date().toISOString(),
-    updatedAt: defaultNormalizeTimestamp(source.updatedAt) || defaultNormalizeTimestamp(source.createdAt) || "",
+    createdAt: normalizeExerciseLibraryTimestamp(source.createdAt) || new Date().toISOString(),
+    updatedAt: normalizeExerciseLibraryTimestamp(source.updatedAt) || normalizeExerciseLibraryTimestamp(source.createdAt) || "",
   };
 }
 
@@ -80,8 +84,12 @@ export function isWarmUpLibraryExercise(exercise) {
 }
 
 export function normalizeExerciseLibraryTags(value) {
+  return normalizeTagList(normalizeExerciseLibraryMultiValue(value));
+}
+
+function normalizeTagList(tags) {
   const seenTags = new Set();
-  return normalizeExerciseLibraryMultiValue(value)
+  return tags
     .map((tag) => String(tag || "").replace(/^#+/, "").trim().replace(/\s+/g, " "))
     .filter(Boolean)
     .filter((tag) => {
@@ -99,14 +107,14 @@ export function createExerciseLibraryStateAdapter(options = {}) {
   const createBlock = typeof options.createBlock === "function" ? options.createBlock : defaultCreateBlock;
   const createStableId = typeof options.createStableId === "function" ? options.createStableId : defaultCreateStableId;
   const normalizeTimestamp =
-    typeof options.normalizeTimestamp === "function" ? options.normalizeTimestamp : defaultNormalizeTimestamp;
+    typeof options.normalizeTimestamp === "function" ? options.normalizeTimestamp : normalizeExerciseLibraryTimestamp;
   const getNow = typeof options.getNow === "function" ? options.getNow : () => new Date().toISOString();
   const getUserId = typeof options.getUserId === "function" ? options.getUserId : () => "";
   const normalizeMultiValue =
     typeof options.normalizeMultiValue === "function" ? options.normalizeMultiValue : defaultNormalizeMultiValue;
   const formatMultiValue =
     typeof options.formatMultiValue === "function" ? options.formatMultiValue : defaultFormatMultiValue;
-  const clamp = typeof options.clamp === "function" ? options.clamp : defaultClamp;
+  const clamp = typeof options.clamp === "function" ? options.clamp : clampExerciseLibraryValue;
   const normalizeTacticalPitchMode =
     typeof options.normalizeTacticalPitchMode === "function" ? options.normalizeTacticalPitchMode : () => "full";
   const normalizeReviewNotes =
@@ -128,19 +136,7 @@ export function createExerciseLibraryStateAdapter(options = {}) {
     : sessionPlannerExerciseLibraryVersionLimit;
 
   function normalizeTags(value) {
-    const seenTags = new Set();
-    return normalizeMultiValue(value)
-      .map((tag) => String(tag || "").replace(/^#+/, "").trim().replace(/\s+/g, " "))
-      .filter(Boolean)
-      .filter((tag) => {
-        const normalizedTag = tag.toLowerCase();
-        if (seenTags.has(normalizedTag)) {
-          return false;
-        }
-        seenTags.add(normalizedTag);
-        return true;
-      })
-      .slice(0, 24);
+    return normalizeTagList(normalizeMultiValue(value));
   }
 
   function normalizeVersions(sourceVersions = []) {

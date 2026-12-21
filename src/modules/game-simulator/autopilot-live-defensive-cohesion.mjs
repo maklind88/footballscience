@@ -95,7 +95,6 @@ export function createAutopilotLiveDefensiveCohesion({
     const { targets, presser, profile, protectionLabels, focusPoint } = buildDefensiveAutopilotTargets(defensiveTeamId, ballPoint);
     const orientationPoint = focusPoint ?? ballPoint;
     let movedPlayers = 0;
-    let autoV2RelationshipLabels = [];
     if (state.draftStep) {
       state.draftStep.defensiveAutopilot = {
         teamId: defensiveTeamId,
@@ -129,7 +128,7 @@ export function createAutopilotLiveDefensiveCohesion({
       ballPoint,
       presser?.id ?? null
     );
-    autoV2RelationshipLabels = applyDefensiveAutoV2RelationshipLayer(
+    const autoV2RelationshipLabels = applyDefensiveAutoV2RelationshipLayer(
       defensiveTeamId,
       plannedPositions,
       profile,

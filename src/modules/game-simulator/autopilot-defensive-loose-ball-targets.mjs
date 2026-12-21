@@ -1,3 +1,5 @@
+import { goalSideOf } from "./autopilot-target-geometry.mjs";
+
 export function createGameSimulatorAutopilotDefensiveLooseBallTargets(deps = {}) {
   const {
     clamp,
@@ -113,10 +115,6 @@ const attackSign = getAttackDirectionSign(context.attackingTeamId);
 const ownGoal = getOwnGoalCenter(teamId);
 const ball = context.targetPoint;
 const sideSign = context.sideSign || 1;
-const goalSideOf = (point, meters) => ({
-x: point.x - sign * meters,
-y: point.y,
-});
 const underPassPoint = {
 x: ball.x - attackSign * (8.5 + context.counterPressIntent * 2.2),
 y: lerp(ball.y, pitch.width / 2, 0.36),
@@ -132,23 +130,23 @@ y: clamp(pitch.width / 2 + sideSign * lerp(22, 30, context.attackingWidth), 4, p
 const pressDistance = context.mode === "counterPressRecovery" ? 0.75 : 1.75;
 const points = {
 pressCollector: {
-...goalSideOf(ball, pressDistance),
+...goalSideOf(sign, ball, pressDistance),
 y: lerp(ball.y, pitch.width / 2, context.mode === "counterPressRecovery" ? 0.1 : 0.22),
 },
 insideCover: {
-...goalSideOf(ball, context.mode === "counterPressRecovery" ? 4.2 : 6.2),
+...goalSideOf(sign, ball, context.mode === "counterPressRecovery" ? 4.2 : 6.2),
 y: lerp(ball.y, pitch.width / 2, 0.72),
 },
 underPassLock: {
-...goalSideOf(underPassPoint, 1.15),
+...goalSideOf(sign, underPassPoint, 1.15),
 y: lerp(underPassPoint.y, pitch.width / 2, 0.32),
 },
 forwardOutletLock: {
-...goalSideOf(forwardOutletPoint, context.threat.behindLine >= 0.18 ? 2.1 : 1.3),
+...goalSideOf(sign, forwardOutletPoint, context.threat.behindLine >= 0.18 ? 2.1 : 1.3),
 y: lerp(forwardOutletPoint.y, pitch.width / 2, 0.18),
 },
 widthExitLock: {
-...goalSideOf(widthExitPoint, 1.2),
+...goalSideOf(sign, widthExitPoint, 1.2),
 y: clamp(widthExitPoint.y - sideSign * 2.4, 3.5, pitch.width - 3.5),
 },
 restCover: {

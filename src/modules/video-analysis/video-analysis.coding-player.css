@@ -1,0 +1,298 @@
+#analysisRoomWorkspace .video-analysis-code-pip-grip,
+#analysisRoomWorkspace .video-analysis-code-pip-resize {
+  position: absolute;
+  z-index: 6;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(12, 18, 15, 0.68);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+  touch-action: none;
+  user-select: none;
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode [data-video-analysis-code-pip] {
+  cursor: grab;
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode [data-video-analysis-code-pip]:active {
+  cursor: grabbing;
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode [data-video-analysis-code-pip] button,
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode [data-video-analysis-code-pip] a {
+  cursor: pointer;
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode [data-video-analysis-code-pip] input,
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode [data-video-analysis-code-pip] textarea,
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode [data-video-analysis-code-pip] select,
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode [data-video-analysis-timeline-module],
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode [data-video-analysis-timeline-pan],
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode [data-video-analysis-timeline-ruler],
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode [data-video-analysis-timeline-track],
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode [data-video-analysis-timeline-lane-select],
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode [data-video-analysis-timeline-scrub],
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode [data-video-analysis-timeline-scrub-surface] {
+  cursor: auto;
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-resize--code-window {
+  right: 5px;
+  bottom: 5px;
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-grip {
+  top: 10px;
+  right: 28px;
+  left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 52px;
+  height: 18px;
+  border-radius: 999px;
+  cursor: grab;
+  transform: none;
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-grip:active {
+  cursor: grabbing;
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-grip span {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-resize {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  opacity: 0;
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-resize--n,
+#analysisRoomWorkspace .video-analysis-code-pip-resize--s {
+  left: 16px;
+  right: 16px;
+  height: 12px;
+  cursor: ns-resize;
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-resize--n {
+  top: 0;
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-resize--s {
+  bottom: 0;
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-resize--e,
+#analysisRoomWorkspace .video-analysis-code-pip-resize--w {
+  top: 16px;
+  bottom: 16px;
+  width: 12px;
+  cursor: ew-resize;
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-resize--e {
+  right: 0;
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-resize--w {
+  left: 0;
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-resize--ne,
+#analysisRoomWorkspace .video-analysis-code-pip-resize--nw,
+#analysisRoomWorkspace .video-analysis-code-pip-resize--se,
+#analysisRoomWorkspace .video-analysis-code-pip-resize--sw {
+  width: 24px;
+  height: 24px;
+  border-radius: 0;
+  opacity: 0;
+  background: transparent;
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-resize--ne {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-resize--nw {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-resize--se {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-resize--sw {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-resize::before {
+  position: absolute;
+  inset: 5px;
+  border: 1.5px solid rgba(255, 255, 255, 0.74);
+  border-radius: 4px;
+  content: "";
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-resize--ne::before,
+#analysisRoomWorkspace .video-analysis-code-pip-resize--nw::before,
+#analysisRoomWorkspace .video-analysis-code-pip-resize--se::before,
+#analysisRoomWorkspace .video-analysis-code-pip-resize--sw::before,
+#analysisRoomWorkspace .video-analysis-code-pip-resize--n::before,
+#analysisRoomWorkspace .video-analysis-code-pip-resize--s::before,
+#analysisRoomWorkspace .video-analysis-code-pip-resize--e::before,
+#analysisRoomWorkspace .video-analysis-code-pip-resize--w::before {
+  content: none;
+}
+
+#analysisRoomWorkspace .video-analysis-code-pip-grip:focus-visible,
+#analysisRoomWorkspace .video-analysis-code-pip-resize:focus-visible {
+  outline: 2px solid rgba(91, 141, 255, 0.92);
+  outline-offset: 2px;
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-panel-header {
+  display: none;
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-kicker,
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-code-group__header {
+  color: rgba(238, 245, 241, 0.58);
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-panel-header h3 {
+  color: #f5faf7;
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-template-scroll {
+  overflow: auto;
+  scrollbar-color: rgba(236, 242, 238, 0.34) transparent;
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-player-tag-grid {
+  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-code-button {
+  min-height: 34px;
+  padding: 5px 6px;
+}
+
+@container video-analysis-code-window (max-width: 285px) {
+  #analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-template-scroll {
+    --video-analysis-tag-column-gap: 4px;
+    gap: 4px;
+    padding: 5px;
+  }
+
+  #analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-code-grid {
+    gap: 4px;
+  }
+
+  #analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-code-button {
+    min-height: 31px;
+    border-radius: 6px;
+    padding: 4px 5px;
+    font-size: 9px;
+  }
+
+  #analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-player-tag-grid {
+    grid-template-columns: repeat(auto-fit, minmax(39px, 1fr));
+    gap: 4px;
+  }
+
+  #analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-player-tag-button {
+    min-height: 40px;
+    border-radius: 9px;
+  }
+}
+
+@container video-analysis-code-window (min-width: 380px) {
+  #analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-code-grid {
+    gap: 6px;
+  }
+
+  #analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-code-button {
+    min-height: 39px;
+    font-size: 11px;
+  }
+
+  #analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-player-tag-grid {
+    grid-template-columns: repeat(auto-fit, minmax(54px, 1fr));
+  }
+
+  #analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-player-tag-button {
+    min-height: 50px;
+  }
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-template-builder.is-coding .video-analysis-code-button:not(.is-active),
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-player-tag-button {
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #122018;
+  background:
+    linear-gradient(180deg, rgba(250, 253, 251, 0.98), rgba(234, 241, 236, 0.93)),
+    color-mix(in srgb, var(--video-analysis-button-color, #143522) 8%, #f8fbf9);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 8px 18px rgba(0, 0, 0, 0.18);
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-template-builder.is-coding .video-analysis-code-button.is-active {
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 14px 28px color-mix(in srgb, var(--video-analysis-button-color, #143522) 34%, transparent);
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-code-button__meta small,
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-code-button kbd {
+  border-color: rgba(18, 32, 24, 0.08);
+  background: rgba(255, 255, 255, 0.82);
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock :is(.video-analysis-player-tag-panel, .video-analysis-moment-tag-row) {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-player-tag-button {
+  border-color: rgba(255, 255, 255, 0.14);
+  background:
+    linear-gradient(180deg, rgba(253, 255, 254, 0.98), rgba(235, 242, 238, 0.94)),
+    #f8fbf9;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 10px 20px rgba(0, 0, 0, 0.18);
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-player-tag-button:hover {
+  border-color: rgba(197, 224, 211, 0.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 14px 28px rgba(0, 0, 0, 0.24);
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-player-tag-button.is-active {
+  border-color: rgba(195, 234, 214, 0.72);
+  color: #ffffff;
+  background:
+    linear-gradient(180deg, rgba(31, 83, 54, 0.98), rgba(15, 48, 32, 0.98)),
+    #143522;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 14px 30px rgba(0, 0, 0, 0.28);
+}

@@ -1,45 +1,33 @@
-import { normalizeObjectTrack } from "../domain/tracking.model.js";
-import { createTrackingContinuationController } from "./trackingContinuationController.js";
-import {
-  createTrackingBatchController,
-  trackingBatchTargets,
-} from "./trackingBatchController.js";
-import { createTrackingGroundTruthController } from "./trackingGroundTruthController.js";
-import { createTrackingGroundTruthPreannotationBridgeController } from "./trackingGroundTruthPreannotationBridgeController.js";
 import { createTrackingBenchmarkController } from "./trackingBenchmarkController.js";
-import {
-  createTrackingProviderRunController,
-} from "./trackingProviderRunController.js";
-import { createTrackingGraphicController } from "./trackingGraphicController.js";
-import { createTrackingReviewController } from "./trackingReviewController.js";
-import { createTrackingCandidateController } from "./trackingCandidateController.js";
-import { createTrackingPreannotationReviewController } from "./trackingPreannotationReviewController.js";
-import { createTrackingGroundTruthHandoffController } from "./trackingGroundTruthHandoffController.js";
-import { createTrackingTrackLifecycleController } from "./trackingTrackLifecycleController.js";
+import { createTrackingProviderRunController } from "./trackingProviderRunController.js";
 import { createTrackingJobSession } from "../services/trackingJobSessionService.js";
-import { normalizeTrackingJobProgress } from "../services/trackingProgressService.js";
+import { createTrackingGroundTruthController } from "./trackingGroundTruthController.js";
 import {
-  initialTrackingPromptChunk,
-  mergeTrackingExtension,
-  trackingContinuationProgress,
-  trackingExtensionCorrection,
-  trackingTargetRange,
+  createTrackingGroundTruthPreannotationBridgeController,
+} from "./trackingGroundTruthPreannotationBridgeController.js";
+import { createTrackingTrackLifecycleController } from "./trackingTrackLifecycleController.js";
+import { createTrackingReviewController } from "./trackingReviewController.js";
+import { createTrackingGraphicController } from "./trackingGraphicController.js";
+import { createTrackingBatchController, trackingBatchTargets } from "./trackingBatchController.js";
+import { createTrackingCandidateController } from "./trackingCandidateController.js";
+import { createTrackingGroundTruthHandoffController } from "./trackingGroundTruthHandoffController.js";
+import { createTrackingPreannotationReviewController } from "./trackingPreannotationReviewController.js";
+import {
+  patchTrackingState as trackingPatch, toggleTrackingTrackSelection, updateTrackingPromptField,
+  selectedTrackingItem as selectedItem, trackingItemRange as itemRange, trackingItemById,
+  replacePresentationItem as replaceItem,
+} from "./trackingControllerHelpers.js";
+import { createTrackingCapture } from "./trackingCaptureController.js";
+import { normalizeObjectTrack } from "../domain/tracking.model.js";
+import {
+  trackingTargetRange, initialTrackingPromptChunk, trackingContinuationProgress,
+  mergeTrackingExtension, trackingExtensionCorrection,
 } from "../services/trackingExtensionService.js";
 import { trackingPrompt } from "../services/trackingReviewService.js";
-import { blockTrackingPreannotationPreview } from "../services/trackingPreannotationReviewGuard.js";
+import { normalizeTrackingJobProgress } from "../services/trackingProgressService.js";
+import { createTrackingContinuationController } from "./trackingContinuationController.js";
 import { eventElement } from "../video-analysis.dom-events.js";
-import {
-  currentTrackingAtMs as currentAtMs,
-  normalizedTrackingPointer as normalizedPointer,
-  patchTrackingState as trackingPatch,
-  replacePresentationItem as replaceItem,
-  selectedTrackingItem as selectedItem,
-  trackingItemById,
-  trackingItemRange as itemRange,
-  trackingPromptBox as promptBox,
-  toggleTrackingTrackSelection,
-  updateTrackingPromptField,
-} from "./trackingControllerHelpers.js";
+import { blockTrackingPreannotationPreview } from "../services/trackingPreannotationReviewGuard.js";
 
 export { preserveTrackingProviderEvidenceIdentity } from "./trackingProviderRunController.js";
 
@@ -74,7 +62,6 @@ export function createTrackingController(options = {}) {
     if (!options.trackObject) throw new Error("No local tracking provider is configured.");
     return options.trackObject(request);
   });
-  let activeInteraction = null;
   const groundTruth = createTrackingGroundTruthController({
     getState,
     updateState,
@@ -206,23 +193,10 @@ export function createTrackingController(options = {}) {
       || groundTruth.handleShortcut(event);
   }
 
-  function beginCapture(captureMode = "prompt", target = null) {
-    target?.closest?.(".video-analysis-drawing-builder")
-      ?.querySelector?.("[data-video-analysis-drawing-surface]")
-      ?.scrollIntoView?.({ block: "nearest" });
-    const batchAnchorAtMs = captureMode === "prompt" ? batchController.anchorAtMs() : NaN;
-    if (Number.isFinite(batchAnchorAtMs)) options.seekToMatchMs?.(batchAnchorAtMs);
-    updateState((state) => {
-      const item = selectedItem(state);
-      const prompt = state.presentation?.tracking?.prompt || trackingPrompt(itemRange(item || {}));
-      return trackingPatch(state, {
-        captureMode,
-        prompt: captureMode === "prompt" ? { ...prompt, box: null } : prompt,
-        error: "",
-      });
-    });
-    return true;
-  }
+  const { beginCapture, startInteraction, updateInteraction, finishInteraction } = createTrackingCapture({
+    getState, updateState, getVideoElement, getCurrentMatchMs, batchController, reviewController,
+    seekToMatchMs: (...args) => options.seekToMatchMs?.(...args),
+  });
 
   function updateField(field = "", value = "") {
     updateState((state) => updateTrackingPromptField(state, field, value));
@@ -354,75 +328,6 @@ export function createTrackingController(options = {}) {
     runTracking,
     setError: (error) => updateState((state) => trackingPatch(state, { error })),
   });
-
-  function startInteraction(event, surface) {
-    const state = getState();
-    const captureMode = state.presentation?.tracking?.captureMode;
-    if (!captureMode) return false;
-    const start = normalizedPointer(event, surface);
-    activeInteraction = { captureMode, start, surface, pointerId: event.pointerId, itemId: selectedItem(state)?.id };
-    event.preventDefault?.();
-    surface?.setPointerCapture?.(event.pointerId);
-    return true;
-  }
-
-  function interactionSurface(interaction) {
-    const state = getState();
-    if (selectedItem(state)?.id !== interaction.itemId
-      || state.presentation?.tracking?.captureMode !== interaction.captureMode) return null;
-    const surface = interaction.surface;
-    // Autosave can repaint the canvas during capture; detached nodes have zero bounds.
-    return surface?.isConnected === false
-      ? surface.ownerDocument?.querySelector?.("[data-video-analysis-drawing-surface]") || null
-      : surface;
-  }
-
-  function updateInteraction(event) {
-    if (!activeInteraction) return false;
-    const surface = interactionSurface(activeInteraction);
-    if (!surface) return false;
-    activeInteraction.end = normalizedPointer(event, surface);
-    event.preventDefault?.();
-    return true;
-  }
-
-  function finishInteraction(event) {
-    if (!activeInteraction) return false;
-    const interaction = activeInteraction;
-    activeInteraction = null;
-    const surface = interactionSurface(interaction);
-    if (!surface) return true;
-    const end = normalizedPointer(event, surface);
-    const state = getState();
-    const item = selectedItem(state);
-    const current = state.presentation?.tracking?.prompt || trackingPrompt(itemRange(item || {}));
-    const batchAnchorAtMs = batchController.anchorAtMs();
-    const prompt = {
-      ...current,
-      box: promptBox(interaction.start, end),
-      promptAtMs: Number.isFinite(batchAnchorAtMs)
-        ? batchAnchorAtMs
-        : currentAtMs(getVideoElement, state, getCurrentMatchMs),
-    };
-    if (interaction.captureMode === "correction") {
-      const trackId = state.presentation?.tracking?.selectedTrackIds?.[0] || "";
-      const track = (item?.objectTracks || []).find((entry) => entry.id === trackId);
-      if (track && item) {
-        const atMs = currentAtMs(getVideoElement, state, getCurrentMatchMs);
-        reviewController.applyPositionCorrection({ ...prompt, atMs });
-        updateState((currentState) => trackingPatch(currentState, {
-          prompt: { ...prompt, box: null },
-          captureMode: "",
-          interaction: null,
-          error: "",
-        }));
-      }
-    } else {
-      updateState((currentState) => trackingPatch(currentState, { prompt, captureMode: "", interaction: null, error: "" }));
-    }
-    event.preventDefault?.();
-    return true;
-  }
 
   function handleClick(event) {
     const target = eventElement(event);

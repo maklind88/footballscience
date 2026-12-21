@@ -10,6 +10,13 @@ function read(relativePath) {
   return fs.readFileSync(path.join(rootDir, relativePath), "utf8");
 }
 
+function readShellSources() {
+  return fs.readdirSync(moduleDir)
+    .filter(file => file.endsWith(".js"))
+    .map(file => read(`src/modules/video-analysis/${file}`))
+    .join("\n");
+}
+
 test("video analysis module keeps the required isolated file structure", () => {
   for (const relativePath of [
     "src/modules/video-analysis/index.js",
@@ -165,9 +172,9 @@ test("analysis room shell owns pure navigation and alternate workspace rendering
   expect(moduleCss).toContain('@import url("./video-analysis.shell.css");');
   expect(moduleCss).not.toMatch(/^\.analysis-room-header \{/m);
 
-  const indexSource = read("src/modules/video-analysis/index.js");
-  expect(indexSource).toContain('from "./components/AnalysisRoomShell.js"');
-  expect(indexSource).not.toContain("const analysisRoomTabs");
+  expect(read("src/modules/video-analysis/index.js")).toContain('from "./video-analysis.paint.js"');
+  expect(read("src/modules/video-analysis/video-analysis.paint.js")).toContain('from "./components/AnalysisRoomShell.js"');
+  expect(readShellSources()).not.toContain("const analysisRoomTabs");
 });
 
 test("FS Player workstation renderer owns code-mode layout markup", async () => {
@@ -197,9 +204,8 @@ test("FS Player workstation renderer owns code-mode layout markup", async () => 
   expect(html.match(/data-video-analysis-code-pip-resize=/g)).toHaveLength(24);
   expect(rendererSource).not.toMatch(/fetch\(|supabase|\/api\/video-analysis/i);
 
-  const indexSource = read("src/modules/video-analysis/index.js");
-  expect(indexSource).toContain('from "./components/FsPlayerWorkspace.js"');
-  expect(indexSource).not.toContain("function renderFsPlayerWorkspace");
+  expect(read("src/modules/video-analysis/video-analysis.paint.js")).toContain('from "./components/FsPlayerWorkspace.js"');
+  expect(readShellSources()).not.toContain("function renderFsPlayerWorkspace");
 });
 
 test("tag panel state service owns deterministic picker and capture state", async () => {
@@ -236,9 +242,8 @@ test("tag panel state service owns deterministic picker and capture state", asyn
   expect(service.clipMatchesOwner({ owner_id: "analyst-1" }, "analyst-1")).toBe(true);
   expect(source).not.toMatch(/fetch\(|supabase|\/api\/video-analysis/i);
 
-  const indexSource = read("src/modules/video-analysis/index.js");
-  expect(indexSource).toContain('from "./services/tagPanelStateService.js"');
-  expect(indexSource).not.toContain("function buildMiniGamePrincipleCapture");
+  expect(read("src/modules/video-analysis/video-analysis.principles.js")).toContain('from "./services/tagPanelStateService.js"');
+  expect(readShellSources()).not.toContain("function buildMiniGamePrincipleCapture");
 });
 
 test("video player stays playback-only and components avoid direct data access", () => {
@@ -523,7 +528,7 @@ test("video analysis workstation keeps controls out of the video player", async 
   const timelineWrapper = read("src/modules/video-analysis/components/Timeline.js");
   const timeline = read("src/modules/video-analysis/timeline/timeline.renderer.js");
   const intelligence = read("src/modules/video-analysis/components/ClipIntelligenceAdvanced.js");
-  expect(shell).not.toContain("renderCodingPanel");
+  expect(readShellSources()).not.toContain("renderCodingPanel");
   expect(templateBuilder).toContain("data-video-analysis-code-button");
   expect(templateBuilder).toContain("data-video-analysis-panel-mode");
   expect(templateBuilder).toContain("renderPanelBuilderOverlay");
@@ -600,7 +605,9 @@ test("video analysis workstation keeps controls out of the video player", async 
   const markup = renderTimeline({ staff: { viewerId: "coach" } });
   expect(markup).toMatch(/data-staff-switch="mine".*?data-staff-switch="all".*?data-video-analysis-timeline-pan/s);
   expect(markup).toMatch(/video-analysis-timeline-toolbar.*?video-analysis-timeline-view-select.*?<\/div>\s*<div\s+class="video-analysis-timeline-ruler"/s);
-  const timelineStyles = read("src/modules/video-analysis/video-analysis.css");
+  const sheet = read("src/modules/video-analysis/video-analysis.css");
+  const timelineStyles = [sheet, ...Array.from(sheet.matchAll(/@import url\("\.\/(video-analysis\.[\w-]+\.css)"\);/g),
+    ([, name]) => read(`src/modules/video-analysis/${name}`))].join("\n");
   expect(timelineStyles).not.toContain("video-analysis-timeline-status");
   expect(timelineStyles).toContain(".video-analysis-timeline-toolbar .video-analysis-timeline-ruler");
   expect(timelineStyles).toContain("text-transform: none");
@@ -1187,17 +1194,19 @@ test("coding template persistence stays behind repositories and API actions", ()
   const repository = read("src/modules/video-analysis/repositories/codingTemplateRepository.js");
   const catalog = read("src/modules/video-analysis/controllers/tagPanelCatalogController.js");
   const clipRepository = read("src/modules/video-analysis/repositories/clipRepository.js");
-  const shell = read("src/modules/video-analysis/index.js");
+  const shell = readShellSources();
+  const runtime = read("src/modules/video-analysis/video-analysis.runtime.js");
+  const tagActions = read("src/modules/video-analysis/video-analysis.tag-actions.js");
   const api = read("api/_lib/video-analysis-database.js");
   const templateApi = read("api/_lib/video-analysis-coding-template-database.js");
 
   expect(repository).toContain("coding-templates");
   expect(repository).toContain("save-coding-template");
   expect(repository).toContain("buildVideoAnalysisApiUrl");
-  expect(shell).toContain("createCodingTemplateRepository");
-  expect(shell).toContain("createTagPanelCatalogController");
-  expect(shell).toContain("run.tagPanels.load(");
-  expect(shell).toContain("run.tagPanels.save(");
+  expect(runtime).toContain("createCodingTemplateRepository");
+  expect(runtime).toContain("createTagPanelCatalogController");
+  expect(read("src/modules/video-analysis/index.js")).toContain("run.tagPanels.load(");
+  expect(read("src/modules/video-analysis/video-analysis.click-tags.js")).toContain("run.tagPanels.save(");
   expect(catalog).toContain("repository.list(");
   expect(catalog).toContain("repository.save(");
   expect(api).toContain("listCodingTemplates");
@@ -1231,13 +1240,13 @@ test("coding template persistence stays behind repositories and API actions", ()
   expect(templateApi).toContain("defaultDurationMs: button.defaultDurationMs");
   expect(templateApi).toContain("CANONICAL_CODING_TARGET_FIELDS");
   expect(templateApi).toContain('sub_phase: "subPhase"');
-  expect(shell).toContain("momentKeyForTagAction");
+  expect(tagActions).toContain("momentKeyForTagAction");
   expect(clipRepository).toContain("save-tag");
   expect(api).toContain("/rpc/video_analysis_create_clip");
   expect(shell).not.toContain("buildPhaseOnlyClipPayload");
   expect(shell).not.toContain("playerIdsFromSameMomentClips");
   expect(shell).not.toContain("nextCodedClips");
-  expect(shell).toContain("canonicalCodingTargetField(button.targetField || button.type || \"\")");
+  expect(tagActions).toContain("canonicalCodingTargetField(button.targetField || button.type || \"\")");
   expect(shell).not.toContain("linked to player tag");
   expect(api).toContain("clipKindValue");
   expect(api).toContain('clipKind === "player"');
@@ -1253,7 +1262,7 @@ test("coding template persistence stays behind repositories and API actions", ()
 });
 
 test("analysis room tabs use icons without status labels", () => {
-  const source = read("src/modules/video-analysis/index.js");
+  const source = readShellSources();
   const shell = read("src/modules/video-analysis/components/AnalysisRoomShell.js");
   const presentation = read("src/modules/video-analysis/components/PresentationModule.js");
   const clipLibrary = read("src/modules/video-analysis/components/ClipLibrary.js");
@@ -1281,7 +1290,7 @@ test("analysis room tabs use icons without status labels", () => {
   expect(shell).toContain("Presentation");
   expect(shell).toContain("Clip Library");
   expect(shell).toContain("renderClipLibrary");
-  expect(source).toContain("clipMatchesLibraryGroup");
+  expect(read("src/modules/video-analysis/video-analysis.click-library.js")).toContain("clipMatchesLibraryGroup");
   expect(shell).not.toContain("Briefs");
   expect(source).not.toContain("renderPlaylistBuilder");
   expect(clipLibrary).toContain("data-video-analysis-clip-library");
@@ -1292,7 +1301,7 @@ test("analysis room tabs use icons without status labels", () => {
   expect(clipLibrary).toContain("data-video-analysis-clip-library-play-selected");
   expect(clipLibraryPreview).toContain("data-video-analysis-clip-library-preview");
   expect(clipLibraryPreview).toContain("data-video-analysis-clip-library-video");
-  expect(source).toContain("setupClipLibraryPreview");
+  expect(read("src/modules/video-analysis/video-analysis.paint.js")).toContain("setupClipLibraryPreview");
   expect(clipLibraryService).toContain("buildClipLibraryGroups");
   expect(clipLibraryService).toContain("buildClipLibraryClipOrder");
   expect(clipLibraryService).toContain("clipMatchesLibraryGroup");

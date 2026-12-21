@@ -1,3 +1,5 @@
+export const UNHANDLED_CLICK = Symbol("unhandled-click");
+
 const rootContexts = new WeakMap();
 const fallbackBoundRoots = new WeakSet();
 const wheelBoundSurfaces = new WeakSet();

@@ -1,33 +1,28 @@
-import { normalizeObjectTrack } from "../domain/tracking.model.js";
 import { importTrackingPreannotationReviewCase } from "../services/trackingPreannotationReviewService.js";
 import {
-  createTrackingPreannotationReviewBatch,
-  findTrackingPreannotationReviewBatchIndex,
-  prioritizeTrackingPreannotationReviewEntries,
-  summarizeTrackingPreannotationReviewPriorities,
-} from "../services/trackingPreannotationReviewPriorityService.js";
-import { trackingSourceFingerprint } from "../services/trackingSourceIdentityService.js";
-import { shouldIgnoreShortcutTarget } from "../services/codingTemplateService.js";
-import {
-  acceptedTrackingPreannotationTrack as acceptedTrack,
-  currentTrackingPreannotationReview as currentReview,
-  normalizeTrackingPreannotationReviewState as reviewState,
-  previewTrackingPreannotationTrack as previewTrack,
-  replaceTrackingPreannotationReviewTracks as replaceReviewTracks,
-  selectTrackingPreannotationReviewFiles,
+  selectTrackingPreannotationReviewFiles, normalizeTrackingPreannotationReviewState as reviewState,
   summarizeTrackingPreannotationReviewSession,
-  TRACKING_PREANNOTATION_SHORTCUT_ACTIONS,
+  replaceTrackingPreannotationReviewTracks as replaceReviewTracks,
+  previewTrackingPreannotationTrack as previewTrack,
+  currentTrackingPreannotationReview as currentReview,
+  acceptedTrackingPreannotationTrack as acceptedTrack, TRACKING_PREANNOTATION_SHORTCUT_ACTIONS,
 } from "./trackingPreannotationReviewControllerHelpers.js";
-import { createTrackingPreannotationContextReplayController } from "./trackingPreannotationContextReplayController.js";
 import {
   createTrackingPreannotationReviewDraftController,
-  restoreTrackingPreannotationReviewDecisions,
 } from "./trackingPreannotationReviewDraftController.js";
 import { createTrackingPreannotationCampaignController } from "./trackingPreannotationCampaignController.js";
 import {
-  patchTrackingState,
-  selectedTrackingItem,
-} from "./trackingControllerHelpers.js";
+  createTrackingPreannotationContextReplayController,
+} from "./trackingPreannotationContextReplayController.js";
+import { patchTrackingState, selectedTrackingItem } from "./trackingControllerHelpers.js";
+import {
+  findTrackingPreannotationReviewBatchIndex, createTrackingPreannotationReviewBatch,
+  prioritizeTrackingPreannotationReviewEntries, summarizeTrackingPreannotationReviewPriorities,
+} from "../services/trackingPreannotationReviewPriorityService.js";
+import { trackingSourceFingerprint } from "../services/trackingSourceIdentityService.js";
+import { restoreReviewSession } from "./trackingPreannotationReviewSession.js";
+import { normalizeObjectTrack } from "../domain/tracking.model.js";
+import { shouldIgnoreShortcutTarget } from "../services/codingTemplateService.js";
 
 function invalid(message) {
   throw new Error(message);
@@ -190,6 +185,17 @@ export function createTrackingPreannotationReviewController(options = {}) {
       });
       return false;
     }
+    function requireCurrentItem() {
+      const currentState = getState();
+      const currentItem = selectedTrackingItem(currentState);
+      if (currentItem?.id !== item.id
+        || String(currentItem?.clipId || currentItem?.clip?.id || "") !== clipId
+        || String(currentState.mediaProduction?.activeAngleId || "primary") !== angleId
+        || trackingSourceFingerprint(currentState) !== sourceSha256) {
+        invalid("The selected clip or video source changed while preannotation was opening.");
+      }
+      return currentItem;
+    }
     patchReview({ status: "loading", error: "" });
     try {
       const files = await pickFiles({ sourceSha256 });
@@ -200,14 +206,7 @@ export function createTrackingPreannotationReviewController(options = {}) {
         clipId,
         angleId,
       }, { cryptoApi: getWindow()?.crypto || globalThis.crypto });
-      const currentState = getState();
-      const currentItem = selectedTrackingItem(currentState);
-      if (currentItem?.id !== item.id
-        || String(currentItem?.clipId || currentItem?.clip?.id || "") !== clipId
-        || String(currentState.mediaProduction?.activeAngleId || "primary") !== angleId
-        || trackingSourceFingerprint(currentState) !== sourceSha256) {
-        invalid("The selected clip or video source changed while preannotation was opening.");
-      }
+      requireCurrentItem();
       const entries = prioritizeTrackingPreannotationReviewEntries([
         ...imported.tracks.map((track) => ({ track, associationStatus: "associated" })),
         ...imported.queue.map((entry) => ({ track: entry.track, associationStatus: "unassociated" })),
@@ -223,16 +222,7 @@ export function createTrackingPreannotationReviewController(options = {}) {
       };
       const restored = await draftController.restore(identity);
       const scope = restored.scope;
-      let restoredDraft = restored.draft;
-      let draftError = restored.error;
-      const latestState = getState();
-      const latestItem = selectedTrackingItem(latestState);
-      if (latestItem?.id !== item.id
-        || String(latestItem?.clipId || latestItem?.clip?.id || "") !== clipId
-        || String(latestState.mediaProduction?.activeAngleId || "primary") !== angleId
-        || trackingSourceFingerprint(latestState) !== sourceSha256) {
-        invalid("The selected clip or video source changed while preannotation was opening.");
-      }
+      const latestItem = requireCurrentItem();
       const previousSession = session;
       if (previousSession?.currentId) {
         updateState((current) => replaceReviewTracks(
@@ -242,50 +232,11 @@ export function createTrackingPreannotationReviewController(options = {}) {
           [],
         ));
       }
-      const savedTracks = (latestItem.objectTracks || []).filter((track) => (
-        track.metadata?.preannotationWorkspaceSha256 === imported.workspaceSha256
-        && track.metadata?.preannotationCaseId === imported.caseId
-        && track.metadata?.preannotationReviewState === "saved-review"
-      ));
-      const savedSuggestionIds = new Set(savedTracks.map((track) => track.metadata?.preannotationSuggestionId));
-      const existingSavedIds = new Set(entries.filter((entry) => (
-        savedTracks.some((track) => track.id === entry.track.id)
-        || savedSuggestionIds.has(entry.track.metadata?.preannotationSuggestionId)
-      )).map((entry) => entry.track.id));
-      let decisionRestore;
-      try {
-        decisionRestore = restoreTrackingPreannotationReviewDecisions(entries, existingSavedIds, restoredDraft);
-      } catch (error) {
-        restoredDraft = null;
-        decisionRestore = restoreTrackingPreannotationReviewDecisions(entries, existingSavedIds, null);
-        draftError = error?.message || "Saved review progress could not be matched to this workspace.";
-      }
-      const batch = createTrackingPreannotationReviewBatch(entries, decisionRestore.decisions);
-      session = {
-        itemId: item.id,
-        clipId,
-        angleId,
-        scope,
-        sourceSha256: imported.sourceSha256,
-        workspaceSha256: imported.workspaceSha256,
-        caseId: imported.caseId,
-        campaign: imported.campaign || null,
-        entries,
-        decisions: decisionRestore.decisions,
-        history: decisionRestore.history,
-        ...batch,
-        currentId: "",
-        draftRevision: 0,
-      };
+      const review = restoreReviewSession({ latestItem, imported, entries, identity, restored });
+      session = review.session;
+      const { restoredDraft, draftError, restoredDecisionCount } = review;
       const campaign = await campaignController.open(session, counts());
-      const openedState = getState();
-      const openedItem = selectedTrackingItem(openedState);
-      if (openedItem?.id !== item.id
-        || String(openedItem?.clipId || openedItem?.clip?.id || "") !== clipId
-        || String(openedState.mediaProduction?.activeAngleId || "primary") !== angleId
-        || trackingSourceFingerprint(openedState) !== sourceSha256) {
-        invalid("The selected clip or video source changed while preannotation was opening.");
-      }
+      requireCurrentItem();
       patchReview({
         status: "review",
         caseId: imported.caseId,
@@ -296,7 +247,7 @@ export function createTrackingPreannotationReviewController(options = {}) {
         ...counts(),
         draftStatus: scope ? draftError ? "error" : restoredDraft ? "restored" : "ready" : "session-only",
         draftError: draftError || (scope ? "" : "Sign in to keep review progress after this browser session."),
-        restoredDecisionCount: decisionRestore.restoredDecisionCount,
+        restoredDecisionCount,
         campaign,
         current: null,
         error: "",

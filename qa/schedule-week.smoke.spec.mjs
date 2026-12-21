@@ -135,12 +135,15 @@ for (const [width, theme] of [[1418, "light"], [320, "dark"]]) {
     const note = week.getByRole("button", { name: "Day note for Saturday 16 January" });
     const tip = week.getByRole("tooltip");
     await expect(week.locator(".schedule-planner-note-indicator")).toHaveCount(1);
-    const days = week.locator(".schedule-week-days");
-    const height = (await days.boundingBox()).height;
+    // A refresh can replace the days. Find and measure them in the same browser turn.
+    const daysHeight = () => week.evaluate(root => root.querySelector(".schedule-week-days").getBoundingClientRect().height);
+    await expect(week.locator(".schedule-week-days")).toBeVisible();
+    const height = await daysHeight();
+    expect(height).toBeGreaterThan(0);
     expect(height).toBeLessThan(600);
     await note.hover();
     await expect(tip).toHaveText("Meet at the west entrance");
-    expect((await days.boundingBox()).height).toBe(height);
+    expect(await daysHeight()).toBe(height);
     await expect(tip).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: info.outputPath("week-note.png"), animations: "disabled" });
     await weekDay(page, training).hover();

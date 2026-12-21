@@ -32,6 +32,21 @@ function isValidSquadPlayerForIdp(player = {}) {
   return Boolean(playerId && hasMeaningfulPlayerName(playerName));
 }
 
+function legacyPlayerProfile(player, playerId, idp) {
+  return normalizeIdpProfile({
+    id: `legacy-profile-${playerId}`,
+    playerId,
+    playerName: player.name,
+    squadNumber: player.number || player.shirtNumber || player.shirt_number,
+    position: player.position,
+    role: player.primaryRole,
+    photoUrl: player.photoUrl || player.photo_url,
+    status: idp.status || "active",
+    reviewDate: idp.reviewDate,
+    strengths: idp.strengths ? String(idp.strengths).split(",") : [],
+  });
+}
+
 export function buildIdpDashboardFromSquadState(playerProfilesState = {}) {
   return asPlayerList(playerProfilesState)
     .filter((player) => player && player.countsInSquad !== false)
@@ -40,18 +55,7 @@ export function buildIdpDashboardFromSquadState(playerProfilesState = {}) {
       const playerId = normalizeText(player.id || player.playerId || player.profileId, 160);
       const idp = player.idp || {};
       const idpInactive = idp.status === "none";
-      const profile = normalizeIdpProfile({
-        id: `legacy-profile-${playerId}`,
-        playerId,
-        playerName: player.name,
-        squadNumber: player.number || player.shirtNumber || player.shirt_number,
-        position: player.position,
-        role: player.primaryRole,
-        photoUrl: player.photoUrl || player.photo_url,
-        status: idp.status || "active",
-        reviewDate: idp.reviewDate,
-        strengths: idp.strengths ? String(idp.strengths).split(",") : [],
-      });
+      const profile = legacyPlayerProfile(player, playerId, idp);
       return {
         profile,
         focus: null,
@@ -68,18 +72,7 @@ export function buildLegacyPlayerDetail(player = {}) {
   if (!isValidSquadPlayerForIdp(player)) return null;
   const idp = player.idp || {};
   const idpInactive = idp.status === "none";
-  const profile = normalizeIdpProfile({
-    id: `legacy-profile-${playerId}`,
-    playerId,
-    playerName: player.name,
-    squadNumber: player.number || player.shirtNumber || player.shirt_number,
-    position: player.position,
-    role: player.primaryRole,
-    photoUrl: player.photoUrl || player.photo_url,
-    status: idp.status || "active",
-    reviewDate: idp.reviewDate,
-    strengths: idp.strengths ? String(idp.strengths).split(",") : [],
-  });
+  const profile = legacyPlayerProfile(player, playerId, idp);
   return {
     profile,
     focuses: [],

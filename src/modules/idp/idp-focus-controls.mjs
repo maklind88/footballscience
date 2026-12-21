@@ -1,8 +1,5 @@
+import { escapeHtml as escape } from "./idp-view-helpers.mjs";
 import { availableFocusLevels, focusLevel, focusLevels, orderedFocuses } from "./domain/idp-focus-selection.mjs";
-
-function escape(value = "") {
-  return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-}
 
 function focusOptionLabel(focus) {
   return `${focus.title} · ${focusLevels[focusLevel(focus)]}`;

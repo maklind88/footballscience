@@ -183,12 +183,12 @@ export function createPresentationDeckHistory(editor) {
     return true;
   }
 
-  function undoDeckChange() {
-    if (state.presenting || documentRef.fullscreenElement || state.undoStack.length === 0) {
+  function moveHistory(source, destination) {
+    if (state.presenting || documentRef.fullscreenElement || source.length === 0) {
       return false;
     }
-    const snapshot = state.undoStack.pop();
-    state.redoStack.push({
+    const snapshot = source.pop();
+    destination.push({
       dateValue: state.dateValue,
       deck: getHistoryDeckSnapshot(getDeckForDate(), state.dateValue, state.meetingType),
       meetingType: state.meetingType,
@@ -198,19 +198,12 @@ export function createPresentationDeckHistory(editor) {
     return true;
   }
 
+  function undoDeckChange() {
+    return moveHistory(state.undoStack, state.redoStack);
+  }
+
   function redoDeckChange() {
-    if (state.presenting || documentRef.fullscreenElement || state.redoStack.length === 0) {
-      return false;
-    }
-    const snapshot = state.redoStack.pop();
-    state.undoStack.push({
-      dateValue: state.dateValue,
-      deck: getHistoryDeckSnapshot(getDeckForDate(), state.dateValue, state.meetingType),
-      meetingType: state.meetingType,
-      state: getHistoryStateSnapshot(),
-    });
-    restoreHistorySnapshot(snapshot);
-    return true;
+    return moveHistory(state.redoStack, state.undoStack);
   }
 
   function isUndoShortcut(event) {

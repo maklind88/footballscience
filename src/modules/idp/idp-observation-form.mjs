@@ -1,3 +1,4 @@
+import { escapeHtml as escape } from "./idp-view-helpers.mjs";
 import { idpEvidenceTypes, maxObservationNoteLength } from "./constants/idp-options.mjs";
 import { activeProfileFocuses, focusLevel, focusLevels } from "./domain/idp-focus-selection.mjs";
 
@@ -6,10 +7,6 @@ const shortcuts = [
   ["Training Observation", "Training", '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M12 5v14M2 9h4v6H2m20-6h-4v6h4"/><circle cx="12" cy="12" r="2.5"/>'],
   ["Match Observation", "Match", '<path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2v2q0 5 5 5m11-7h4v2q0 5-5 5M12 14v6m-4 1h8"/>'],
 ];
-
-function escape(value = "") {
-  return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-}
 
 function icon(shape) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true">${shape}</svg>`;

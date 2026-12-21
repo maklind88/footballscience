@@ -4,7 +4,7 @@ import { videoAnalysisOutcomes } from "../video-analysis/constants/outcomes.js";
 import { videoAnalysisPhases } from "../video-analysis/constants/phases.js";
 import { clipEditorSubPhases } from "../video-analysis/timeline/timeline.clip-classification.js";
 import { idpClipClassification } from "./domain/idp-clip-classification.mjs";
-import { activePreviewClip } from "./idp-clip-preview-controller.mjs";
+import { activePreviewClip, isCurrentPreviewClip } from "./idp-clip-preview-controller.mjs";
 import { canEditIdpClipPrinciples } from "./idp-clip-principles.mjs";
 
 const triggerSelector = "[data-idp-clip-edit-open]";
@@ -101,8 +101,7 @@ export function openIdpClipEditor(trigger, runtime) {
 
   const video = panel.querySelector("[data-idp-clip-preview-video]");
   const wasPlaying = video && !video.paused;
-  const stillCurrent = () => panel.isConnected && activePreviewClip(runtime)?.id === clip.id
-    && runtime.store.getState().ui.selectedPlayerId === clip.playerId;
+  const stillCurrent = () => isCurrentPreviewClip(runtime, panel, clip);
   const dialog = doc.createElement("dialog");
   dialog.className = "idp-clip-tool-dialog idp-clip-edit-dialog";
   dialog.setAttribute("aria-labelledby", "idp-clip-edit-title");

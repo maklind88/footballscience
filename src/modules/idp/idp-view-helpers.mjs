@@ -280,3 +280,7 @@ export function renderWorkflowMore(items = [], renderItem = () => "") {
     </details>
   `;
 }
+
+export function getDocument(activeRuntime = {}) {
+  return activeRuntime?.context?.win?.document || globalThis.document || null;
+}

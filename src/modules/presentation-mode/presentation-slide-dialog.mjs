@@ -1,3 +1,4 @@
+import { escapeLineupHtml as escape } from './presentation-lineup-board.mjs';
 import { renderLayoutPreview } from './presentation-layout-gallery.mjs';
 
 const footballLayouts = new Set(['match-squad', 'starting-xi', 'lineups', 'build-up', 'set-piece', 'leaderboard']);
@@ -17,7 +18,6 @@ const guidance = {
   'set-piece': 'A live link to your saved routine and variant.',
   leaderboard: 'Current standings for the presentation month.',
 };
-const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // Kept outside the rendered slide tree: background refreshes must not discard
 // the selected layout, source reference, or a name the coach is still typing.

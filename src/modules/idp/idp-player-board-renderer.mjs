@@ -1,3 +1,4 @@
+import { escapeHtml } from "./idp-view-helpers.mjs";
 import { createSessionPlannerVisualRenderer } from "../session-planner/session-planner-visual-renderer.mjs";
 import { renderIdpBoardEquipmentIcon } from "./idp-board-equipment.mjs";
 import { renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
@@ -7,24 +8,12 @@ import {
   IDP_PLAYER_BOARD_NEW_EXERCISE_ID,
   getIdpPlayerBoardUiState,
   idpPlayerBoardHelpers,
+  normalizeBoardText as normalizeText,
   idpPlayerBoardPitchModeOptions,
   listIdpPlayerBoardInterventions,
 } from "./idp-player-board-helpers.mjs";
 
 const exerciseBankPageSize = 3;
-
-function escapeHtml(value = "") {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
-}
-
-function normalizeText(value = "", fallback = "") {
-  return String(value || fallback).replace(/\s+/g, " ").trim();
-}
 
 function getRendererState(ui = {}) {
   const state = getIdpPlayerBoardUiState(ui);

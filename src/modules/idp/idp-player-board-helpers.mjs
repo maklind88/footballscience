@@ -1,7 +1,6 @@
 import {
   createSessionPlannerTacticalHelpers,
 } from "../session-planner/session-planner-tactical-helpers.mjs";
-import { selectIdpFocus } from "./domain/idp-focus-selection.mjs";
 
 export const idpPlayerBoardPitchModeOptions = Object.freeze([
   { key: "full", label: "Full pitch", dimensions: { x: 65, y: 105 }, landscape: false },
@@ -55,6 +54,8 @@ export function normalizePositiveInteger(value, fallback = 1) {
   return Number.isFinite(numeric) && Number.isInteger(numeric) && numeric > 0 ? numeric : fallback;
 }
 
+export { normalizeText as normalizeBoardText };
+
 function normalizeText(value = "", fallback = "") {
   return String(value || fallback).replace(/\s+/g, " ").trim();
 }
@@ -75,10 +76,6 @@ export function getIdpPlayerBoardUiState(ui = {}) {
       ? ui.idpPlayerBoardClipboard
       : [],
   };
-}
-
-export function activeIdpFocus(detail = {}) {
-  return selectIdpFocus(detail);
 }
 
 export function listIdpPlayerBoardInterventions(detail = {}) {

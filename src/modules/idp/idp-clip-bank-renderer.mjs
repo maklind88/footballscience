@@ -1,3 +1,4 @@
+import { escapeHtml, normalizeText } from "./idp-view-helpers.mjs";
 import { playerHeaderIcon } from "../video-analysis/components/playerHeaderIcons.js";
 import { activeFocusStatuses } from "./domain/idp-focus-selection.mjs";
 import { idpClipClassification } from "./domain/idp-clip-classification.mjs";
@@ -5,19 +6,6 @@ import { idpClipBankPrincipleSelection } from "./domain/idp.models.mjs";
 import { canEditIdpClipPrinciples, idpClipPrincipleTitles } from "./idp-clip-principles.mjs";
 import { renderPlayerShareIcon } from "./idp-player-sharing.mjs";
 import { idpClipBankPageSize } from "./constants/idp-options.mjs";
-
-function escapeHtml(value = "") {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
-
-function normalizeText(value = "", fallback = "") {
-  return String(value || fallback).trim();
-}
 
 function timeValue(value = 0) {
   const number = Number(value);

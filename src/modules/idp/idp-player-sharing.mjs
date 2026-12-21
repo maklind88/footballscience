@@ -1,3 +1,4 @@
+import { escapeHtml } from "./idp-view-helpers.mjs";
 import { idpShareStatusScope, playerSeenLabel, syncIdpShareStatus } from "./idp-player-share-status.mjs";
 
 const publisherRoles = new Set(["admin", "club-admin", "team-admin", "coach"]);
@@ -12,12 +13,6 @@ const shareIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"
   <path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"></path>
   <path class="idp-share-slash" d="M3 3 21 21"></path>
 </svg>`;
-
-function escapeHtml(value = "") {
-  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-  })[character]);
-}
 
 export function canSharePlayerDevelopment(options = {}) {
   return publisherRoles.has(options.currentUser?.role)

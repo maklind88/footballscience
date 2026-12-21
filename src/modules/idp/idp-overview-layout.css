@@ -4,7 +4,6 @@
   --idp-muted: #667085;
   --idp-line: rgba(23, 32, 51, .1);
   --idp-soft-card: rgba(255, 255, 255, .78);
-  --idp-soft-fill: rgba(245, 247, 250, .82);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, .96), rgba(247, 248, 251, .94));
   border-color: rgba(23, 32, 51, .08);
@@ -211,7 +210,6 @@ body.is-dark-mode .idp-overview-board {
   --idp-muted: #667085;
   --idp-line: rgba(23, 32, 51, .1);
   --idp-soft-card: rgba(255, 255, 255, .78);
-  --idp-soft-fill: rgba(245, 247, 250, .82);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, .96), rgba(247, 248, 251, .94));
   border-color: rgba(255, 255, 255, .28);

@@ -1,3 +1,4 @@
+import { getDocument } from "./idp-view-helpers.mjs";
 import { createSessionPlannerVisualUploadHelpers } from "../session-planner/session-planner-visual-upload.mjs";
 import {
   getIdpPlayerBoardUiState,
@@ -87,10 +88,6 @@ export function getRoot(activeRuntime = {}) {
   return activeRuntime?.context?.win?.document?.getElementById?.("idpWorkspace")
     || globalThis.document?.getElementById?.("idpWorkspace")
     || configuredRoot;
-}
-
-function getDocument(activeRuntime = {}) {
-  return activeRuntime?.context?.win?.document || globalThis.document || null;
 }
 
 export function getRuntimeLocalUi(activeRuntime = {}) {

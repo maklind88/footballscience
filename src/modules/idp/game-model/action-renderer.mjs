@@ -1,9 +1,6 @@
+import { escapeHtml as escape } from "../idp-view-helpers.mjs";
 import { actionSubPhases } from "./action-catalog.mjs";
 import { actionPositions, suggestedGameModelPosition } from "./action-selection.mjs";
-
-function escape(value = "") {
-  return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
-}
 
 export function renderLinkedGameModelAction(action) {
   if (!action) return "";

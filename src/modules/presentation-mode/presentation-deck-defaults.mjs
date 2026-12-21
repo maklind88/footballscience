@@ -50,6 +50,10 @@ export const infoSlideMergeFields = [
 
 export function noop() {}
 
+export function getDataObject(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+
 export function clonePlain(value) {
   return JSON.parse(JSON.stringify(value ?? null));
 }

@@ -1,3 +1,6 @@
+import { getDataObject } from "./presentation-deck-defaults.mjs";
+import { normalizeSlideOrder } from "./presentation-deck-normalization.mjs";
+
 const slideScopedFields = [
   "shapes",
   "slideStyles",
@@ -10,14 +13,6 @@ const slideScopedFields = [
 function clonePlain(value) {
   if (value === undefined) return undefined;
   return JSON.parse(JSON.stringify(value));
-}
-
-function getObject(value) {
-  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
-}
-
-function normalizeSlideOrder(slideOrder = []) {
-  return [...new Set((Array.isArray(slideOrder) ? slideOrder : []).map((id) => String(id || "").trim()).filter(Boolean))];
 }
 
 function createCopiedSlideId(targetDateValue = "", layout = "slide", existingIds = new Set(), timestamp = Date.now()) {
@@ -67,9 +62,9 @@ function appendCopy(source, slide, destination, used, date, timestamp) {
   used.add(id);
   destination.infoSlides.push({ ...clonePlain(slide), id });
   for (const field of slideScopedFields) {
-    const bucket = getObject(source[field]);
+    const bucket = getDataObject(source[field]);
     if (!Object.hasOwn(bucket, slide.id)) continue;
-    destination[field] = getObject(destination[field]);
+    destination[field] = getDataObject(destination[field]);
     destination[field][id] = clonePlain(bucket[slide.id]);
   }
   return id;
@@ -100,7 +95,7 @@ export function removePresentationSlides(deck, keys) {
     slideOrder: normalizeSlideOrder(deck.slideOrder).filter(id => !keys.has(id)),
   };
   for (const field of slideScopedFields) {
-    next[field] = Object.fromEntries(Object.entries(getObject(deck[field])).filter(([id]) => !keys.has(id)));
+    next[field] = Object.fromEntries(Object.entries(getDataObject(deck[field])).filter(([id]) => !keys.has(id)));
   }
   return next;
 }

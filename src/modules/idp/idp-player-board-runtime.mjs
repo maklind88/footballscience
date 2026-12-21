@@ -202,6 +202,10 @@ export function handleIdpPlayerBoardInput(event, activeRuntime = {}) {
     }
     return true;
   }
+  return updateBoardLineStyle(target, controller);
+}
+
+function updateBoardLineStyle(target, controller) {
   const styleField = target?.closest?.("[data-session-tactical-style]");
   if (styleField) {
     controller.updateSessionPlannerTacticalLineStyle(styleField.value);
@@ -247,12 +251,7 @@ export function handleIdpPlayerBoardChange(event, activeRuntime = {}) {
     controller.setSessionPlannerTacticalPitchMode(pitchModeField.value);
     return true;
   }
-  const styleField = target?.closest?.("[data-session-tactical-style]");
-  if (styleField) {
-    controller.updateSessionPlannerTacticalLineStyle(styleField.value);
-    return true;
-  }
-  return false;
+  return updateBoardLineStyle(target, controller);
 }
 
 function handleIdpPlayerBoardCanvasClick(event, activeRuntime = {}, canvas = null, controller = getController(activeRuntime)) {

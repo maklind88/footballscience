@@ -4,6 +4,16 @@ import {
   normalizeTextOverrides, markTextOverrideUpdatedAt, normalizeTextBoxes, normalizeInfoSlide,
 } from "./presentation-deck-normalization.mjs";
 
+function localMediaFields(file, mediaId, mediaName) {
+  return {
+    mediaId,
+    mediaLocal: true,
+    mediaMimeType: String(file.type || "").trim(),
+    mediaName,
+    mediaSize: Math.max(0, Number(file.size) || 0),
+  };
+}
+
 export function createPresentationLocalMediaActions(editor) {
   const {
     documentRef, win, localMediaStore, state, localMediaAttachments, localMediaFileIds, view,
@@ -77,11 +87,7 @@ export function createPresentationLocalMediaActions(editor) {
       textColor: "#f8fafc",
       x: (100 - width) / 2,
       y: (100 - height) / 2,
-      mediaId,
-      mediaLocal: true,
-      mediaMimeType: String(file.type || "").trim(),
-      mediaName,
-      mediaSize: Math.max(0, Number(file.size) || 0),
+      ...localMediaFields(file, mediaId, mediaName),
     });
   }
 
@@ -104,11 +110,7 @@ export function createPresentationLocalMediaActions(editor) {
                 ...slide,
                 layout: slide.layout === "video" || slide.layout === "split" || slide.layout === "media" ? slide.layout : safeKind === "video" ? "video" : "media",
                 mediaKind: safeKind,
-                mediaId,
-                mediaLocal: true,
-                mediaMimeType: String(file.type || "").trim(),
-                mediaName,
-                mediaSize: Math.max(0, Number(file.size) || 0),
+                ...localMediaFields(file, mediaId, mediaName),
               }, ["layout", "mediaKind", "mediaId", "mediaLocal", "mediaMimeType", "mediaName", "mediaSize"], updatedAt),
               0,
               state.dateValue,
@@ -143,11 +145,7 @@ export function createPresentationLocalMediaActions(editor) {
                 ...box,
                 kind: safeKind,
                 text: mediaName,
-                mediaId,
-                mediaLocal: true,
-                mediaMimeType: String(file.type || "").trim(),
-                mediaName,
-                mediaSize: Math.max(0, Number(file.size) || 0),
+                ...localMediaFields(file, mediaId, mediaName),
               }
             : box
         ),

@@ -81,18 +81,3 @@ export const idpGoalStatuses = Object.freeze([
   "paused",
   "archived",
 ]);
-
-export const idpMilestoneTypes = Object.freeze([
-  "IDP Started",
-  "First IDP Meeting Completed",
-  "Current Focus Created",
-  "First Video Clip Linked",
-  "First Evidence Added",
-  "First Review Completed",
-  "Focus Completed",
-  "New Role Added",
-  "Leadership Moment Added",
-  "Return From Injury Milestone",
-  "National Team Call-Up",
-  "Contract Extension",
-]);

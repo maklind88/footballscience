@@ -4,7 +4,7 @@ export function renderLayoutPreview(kind) {
   const line = (y,w=95,x=16) => rect(x,y,w,3,'#aab7b1');
   const heading = rect(16,19,92,7,'#243b32');
   const photo = (x,y,w,h) => `${rect(x,y,w,h,'#c8ded1',3)}<path d="M${x+4} ${y+h-4}l${w*.3} -${h*.5} ${w*.2} ${h*.25} ${w*.2} -${h*.4} ${w*.23} ${h*.65}z" fill="#75a48c"/>`;
-  let content = '';
+  let content;
   switch(kind) {
     case 'title': content=rect(25,38,110,9,'#243b32');break;
     case 'title-subtitle': content=rect(25,32,110,8,'#243b32')+line(48,75,25);break;

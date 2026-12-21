@@ -1,6 +1,6 @@
 import { playerHeaderIcon } from "../video-analysis/components/playerHeaderIcons.js";
 import { isClipFocusOption } from "./idp-clip-bank-renderer.mjs";
-import { activePreviewClip } from "./idp-clip-preview-controller.mjs";
+import { activePreviewClip, isCurrentPreviewClip } from "./idp-clip-preview-controller.mjs";
 import { canEditIdpClipPrinciples } from "./idp-clip-principles.mjs";
 
 export function openIdpClipFocus(trigger, runtime) {
@@ -9,8 +9,7 @@ export function openIdpClipFocus(trigger, runtime) {
   const doc = trigger.ownerDocument;
   if (!clip?.rowVersion || !panel || !runtime.context.canEdit?.() || clip.status === "Marked As Evidence"
     || !canEditIdpClipPrinciples(clip.status) || doc.querySelector("dialog.idp-clip-tool-dialog[open]")) return;
-  const stillCurrent = () => panel.isConnected && activePreviewClip(runtime)?.id === clip.id
-    && runtime.store.getState().ui.selectedPlayerId === clip.playerId;
+  const stillCurrent = () => isCurrentPreviewClip(runtime, panel, clip);
   if (!stillCurrent()) return;
   const choices = (runtime.store.getState().playerDetail.focuses || [])
     .filter((focus) => isClipFocusOption(focus) && focus.playerId === clip.playerId);

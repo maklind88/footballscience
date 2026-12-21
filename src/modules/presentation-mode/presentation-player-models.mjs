@@ -1,3 +1,4 @@
+import { getDataObject } from "./presentation-deck-defaults.mjs";
 import { normalizeHexColor } from "./presentation-style-values.mjs";
 import {
   getPresentationLineupFormation,
@@ -10,10 +11,6 @@ import { getSessionPlannerMedicalBlockRule } from "../session-planner/session-pl
 function isPlayerVisibleForRule(participation, rule) {
   const value = Number(participation);
   return Number.isFinite(value) && value > 0 && value >= rule.min;
-}
-
-function getDataObject(value) {
-  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 
 function normalizePlayerItem(item = {}, block = {}) {

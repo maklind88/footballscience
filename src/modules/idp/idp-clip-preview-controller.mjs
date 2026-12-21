@@ -1,3 +1,4 @@
+import { getDocument } from "./idp-view-helpers.mjs";
 import { sortClipBankItems } from "./idp-clip-bank-renderer.mjs";
 import { linkedFocusItems } from "./idp-focus-overview.mjs";
 import { createLocalVideoReference, revokeLocalVideoReference } from "../video-analysis/services/localVideoBridgeService.js";
@@ -9,10 +10,6 @@ import {
 
 function getRoot(activeRuntime = {}) {
   return activeRuntime?.context?.ui?.idpWorkspace || null;
-}
-
-function getDocument(activeRuntime = {}) {
-  return activeRuntime?.context?.win?.document || globalThis.document || null;
 }
 
 function clipId(clip = {}) {
@@ -39,6 +36,11 @@ export function activePreviewClip(activeRuntime = {}) {
   const queueIds = state.ui?.clipPreviewQueueIds || [];
   const index = Math.max(0, Math.min(Number(state.ui?.clipPreviewActiveIndex || 0), Math.max(0, queueIds.length - 1)));
   return findClipBankItem(queueIds[index], activeRuntime);
+}
+
+export function isCurrentPreviewClip(runtime, panel, clip) {
+  return panel.isConnected && activePreviewClip(runtime)?.id === clip.id
+    && runtime.store.getState().ui.selectedPlayerId === clip.playerId;
 }
 
 function setPreviewError(activeRuntime = {}, message = "Could not open local video.") {

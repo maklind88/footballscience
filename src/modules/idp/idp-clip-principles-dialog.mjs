@@ -3,7 +3,7 @@ import { playerHeaderIcon } from "../video-analysis/components/playerHeaderIcons
 import { miniGamePrincipleGroups, miniGamePrinciplePickerGroups } from "../video-analysis/constants/miniGamePrinciples.js";
 import { idpClipBankPrincipleSelection } from "./domain/idp.models.mjs";
 import { actionSubPhases } from "./game-model/action-catalog.mjs";
-import { activePreviewClip } from "./idp-clip-preview-controller.mjs";
+import { activePreviewClip, isCurrentPreviewClip } from "./idp-clip-preview-controller.mjs";
 import { canEditIdpClipPrinciples, idpClipPrinciples, MAX_IDP_CLIP_PRINCIPLES } from "./idp-clip-principles.mjs";
 
 function searchKey(value) {
@@ -176,8 +176,7 @@ export function openIdpClipPrinciples(trigger, runtime) {
   dialog.setAttribute("aria-labelledby", "idp-clip-principles-title");
   const selected = idpClipBankPrincipleSelection(clip);
   dialog.innerHTML = renderForm(new Set(selected), canEdit);
-  const stillCurrent = () => panel.isConnected && activePreviewClip(runtime)?.id === clip.id
-    && runtime.store.getState().ui.selectedPlayerId === clip.playerId;
+  const stillCurrent = () => isCurrentPreviewClip(runtime, panel, clip);
 
   bindFilters(dialog);
   bindSave(dialog, runtime, clip, selected, stillCurrent, canEdit);

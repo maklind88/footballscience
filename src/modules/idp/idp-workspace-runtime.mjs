@@ -1,3 +1,4 @@
+import { getDocument } from "./idp-view-helpers.mjs";
 import { syncIdpShareStatus } from "./idp-player-share-status.mjs";
 import { syncIdpClipDeliveries } from "./idp-clip-delivery-status.mjs";
 import { syncStaffPlayerFeedbackStatus } from "./idp-staff-player-feedback.mjs";
@@ -79,10 +80,6 @@ export function resolvePlayerBoardInterventionRowVersion(activeRuntime = runtime
 
 export function getRoot(context = {}) {
   return context.ui?.idpWorkspace || null;
-}
-
-function getDocument(activeRuntime) {
-  return activeRuntime?.context?.win?.document || globalThis.document || null;
 }
 
 function ensureIdpProfileStyles(activeRuntime = runtime) {

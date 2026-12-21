@@ -18,7 +18,7 @@ import {
   normalizeTextFieldWidth,
 } from "./presentation-canvas-geometry.mjs";
 import {
-  presentationSchema, maxTextOverrideLength, maxTextBoxesPerSlide, maxShapesPerSlide,
+  getDataObject, presentationSchema, maxTextOverrideLength, maxTextBoxesPerSlide, maxShapesPerSlide,
   textBoxKinds, slideTemplateTypes, localMediaKinds, normalizeInfoSlideFieldUpdatedAt,
   createDefaultInfoSlide, createDefaultInfoSlides,
 } from "./presentation-deck-defaults.mjs";
@@ -33,7 +33,7 @@ export function normalizeSlideOrder(slideOrder = []) {
 }
 
 function normalizeSlideStyles(slideStyles = {}) {
-  const styles = slideStyles && typeof slideStyles === "object" && !Array.isArray(slideStyles) ? slideStyles : {};
+  const styles = getDataObject(slideStyles);
   return Object.fromEntries(
     Object.entries(styles)
       .map(([slideId, style]) => [String(slideId || "").trim(), normalizePresentationSlideStyle(style)])
@@ -41,47 +41,31 @@ function normalizeSlideStyles(slideStyles = {}) {
   );
 }
 
-export function normalizeTextOverrides(textOverrides = {}) {
-  const overrides = textOverrides && typeof textOverrides === "object" && !Array.isArray(textOverrides) ? textOverrides : {};
+function normalizeSlideFields(source, normalizeFields) {
   return Object.fromEntries(
-    Object.entries(overrides)
-      .map(([slideId, fields]) => {
-        const slideFields = fields && typeof fields === "object" && !Array.isArray(fields) ? fields : {};
-        return [
-          String(slideId || "").trim(),
-          Object.fromEntries(
-            Object.entries(slideFields)
-              .map(([field, value]) => [
-                String(field || "").trim(),
-                String(value ?? "").slice(0, maxTextOverrideLength),
-              ])
-              .filter(([field]) => field)
-          ),
-        ];
-      })
+    Object.entries(getDataObject(source))
+      .map(([slideId, fields]) => [
+        String(slideId || "").trim(),
+        Object.fromEntries(normalizeFields(Object.entries(getDataObject(fields)))),
+      ])
       .filter(([slideId, fields]) => slideId && Object.keys(fields).length)
   );
 }
 
+export function normalizeTextOverrides(textOverrides = {}) {
+  return normalizeSlideFields(textOverrides, (fields) => fields
+    .map(([field, value]) => [
+      String(field || "").trim(),
+      String(value ?? "").slice(0, maxTextOverrideLength),
+    ])
+    .filter(([field]) => field)
+  );
+}
+
 export function normalizeTextOverrideUpdatedAt(textOverrideUpdatedAt = {}) {
-  const updatedAt =
-    textOverrideUpdatedAt && typeof textOverrideUpdatedAt === "object" && !Array.isArray(textOverrideUpdatedAt)
-      ? textOverrideUpdatedAt
-      : {};
-  return Object.fromEntries(
-    Object.entries(updatedAt)
-      .map(([slideId, fields]) => {
-        const slideFields = fields && typeof fields === "object" && !Array.isArray(fields) ? fields : {};
-        return [
-          String(slideId || "").trim(),
-          Object.fromEntries(
-            Object.entries(slideFields)
-              .map(([field, value]) => [String(field || "").trim(), String(value || "").trim()])
-              .filter(([field, value]) => field && value)
-          ),
-        ];
-      })
-      .filter(([slideId, fields]) => slideId && Object.keys(fields).length)
+  return normalizeSlideFields(textOverrideUpdatedAt, (fields) => fields
+    .map(([field, value]) => [String(field || "").trim(), String(value || "").trim()])
+    .filter(([field, value]) => field && value)
   );
 }
 
@@ -101,41 +85,29 @@ export function markTextOverrideUpdatedAt(deck = {}, slideId = "", field = "", u
 }
 
 export function normalizeTextFieldStyles(textFieldStyles = {}) {
-  const styles = textFieldStyles && typeof textFieldStyles === "object" && !Array.isArray(textFieldStyles) ? textFieldStyles : {};
-  return Object.fromEntries(
-    Object.entries(styles)
-      .map(([slideId, fields]) => {
-        const slideFields = fields && typeof fields === "object" && !Array.isArray(fields) ? fields : {};
-        return [
-          String(slideId || "").trim(),
-          Object.fromEntries(
-            Object.entries(slideFields)
-              .map(([field, style]) => {
-                const textStyle = style && typeof style === "object" && !Array.isArray(style) ? style : {};
-                const normalized = {
-                  motion: normalizeMotion(textStyle.motion),
-                  fontSize: textStyle.fontSize ? normalizeFontSize(textStyle.fontSize) : "",
-                  fontWeight: ["400", "700"].includes(textStyle.fontWeight) ? textStyle.fontWeight : "",
-                  textAlign: ["left", "center", "right"].includes(textStyle.textAlign) ? textStyle.textAlign : "",
-                  textColor: textStyle.textColor ? normalizeHexColor(textStyle.textColor, "") : "",
-                  textColorExplicit: textStyle.textColorExplicit === true ? true : "",
-                  offsetX: normalizeTextFieldOffset(textStyle.offsetX),
-                  offsetY: normalizeTextFieldOffset(textStyle.offsetY),
-                  width: normalizeTextFieldWidth(textStyle.width),
-                  height: normalizeTextFieldHeight(textStyle.height),
-                };
-                return [String(field || "").trim(), Object.fromEntries(Object.entries(normalized).filter(([, value]) => value !== "" && value !== 0 && (!Array.isArray(value) || value.length)))];
-              })
-              .filter(([field, style]) => field && Object.keys(style).length)
-          ),
-        ];
-      })
-      .filter(([slideId, fields]) => slideId && Object.keys(fields).length)
+  return normalizeSlideFields(textFieldStyles, (fields) => fields
+    .map(([field, style]) => {
+      const textStyle = getDataObject(style);
+      const normalized = {
+        motion: normalizeMotion(textStyle.motion),
+        fontSize: textStyle.fontSize ? normalizeFontSize(textStyle.fontSize) : "",
+        fontWeight: ["400", "700"].includes(textStyle.fontWeight) ? textStyle.fontWeight : "",
+        textAlign: ["left", "center", "right"].includes(textStyle.textAlign) ? textStyle.textAlign : "",
+        textColor: textStyle.textColor ? normalizeHexColor(textStyle.textColor, "") : "",
+        textColorExplicit: textStyle.textColorExplicit === true ? true : "",
+        offsetX: normalizeTextFieldOffset(textStyle.offsetX),
+        offsetY: normalizeTextFieldOffset(textStyle.offsetY),
+        width: normalizeTextFieldWidth(textStyle.width),
+        height: normalizeTextFieldHeight(textStyle.height),
+      };
+      return [String(field || "").trim(), Object.fromEntries(Object.entries(normalized).filter(([, value]) => value !== "" && value !== 0 && (!Array.isArray(value) || value.length)))];
+    })
+    .filter(([field, style]) => field && Object.keys(style).length)
   );
 }
 
 export function normalizeTextBoxes(textBoxes = {}) {
-  const boxes = textBoxes && typeof textBoxes === "object" && !Array.isArray(textBoxes) ? textBoxes : {};
+  const boxes = getDataObject(textBoxes);
   return Object.fromEntries(
     Object.entries(boxes)
       .map(([slideId, slideBoxes]) => [
@@ -143,7 +115,7 @@ export function normalizeTextBoxes(textBoxes = {}) {
         (Array.isArray(slideBoxes) ? slideBoxes : [])
           .slice(0, maxTextBoxesPerSlide)
           .map((box, index) => {
-            const safeBox = box && typeof box === "object" && !Array.isArray(box) ? box : {};
+            const safeBox = getDataObject(box);
             const id = String(safeBox.id || `textbox-${index + 1}`).trim();
             const kind = textBoxKinds.has(String(safeBox.kind || "").trim()) ? String(safeBox.kind).trim() : "text";
             const width = Math.min(70, Math.max(14, Number(safeBox.width) || 28));
@@ -183,7 +155,7 @@ export function normalizeTextBoxes(textBoxes = {}) {
 }
 
 export function normalizeShapes(shapes = {}) {
-  const slideShapes = shapes && typeof shapes === "object" && !Array.isArray(shapes) ? shapes : {};
+  const slideShapes = getDataObject(shapes);
   return Object.fromEntries(
     Object.entries(slideShapes)
       .map(([slideId, items]) => [
@@ -191,7 +163,7 @@ export function normalizeShapes(shapes = {}) {
         (Array.isArray(items) ? items : [])
           .slice(0, maxShapesPerSlide)
           .map((shape, index) => {
-            const safeShape = shape && typeof shape === "object" && !Array.isArray(shape) ? shape : {};
+            const safeShape = getDataObject(shape);
             const type = normalizeShapeType(safeShape.type);
             const size = normalizeShapeSize(type, safeShape.width, safeShape.height);
             return {

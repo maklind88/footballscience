@@ -1,3 +1,4 @@
+import { escapeHtml as escape } from "./idp-view-helpers.mjs";
 import { renderLinkedGameModelAction } from "./game-model/action-renderer.mjs";
 import { renderFocusWeek } from "./idp-focus-week.mjs";
 import { formatIdpClipLinkLabel } from "./idp-clip-bank-renderer.mjs";
@@ -5,10 +6,6 @@ import { renderEmptyDevelopmentSlot } from "./idp-development-slot.mjs";
 import { isPersistedIdpPlayerBoardInterventionId } from "./idp-player-board-helpers.mjs";
 import { renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
 import { activeFocusStatuses, activeProfileFocuses, availableFocusLevels, focusLevel, focusLevels, orderedFocuses } from "./domain/idp-focus-selection.mjs";
-
-function escape(value = "") {
-  return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
-}
 
 export function mainProfileFocus(detail) {
   return activeProfileFocuses(detail).find((item) => focusLevel(item) === "main");

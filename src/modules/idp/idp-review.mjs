@@ -1,3 +1,4 @@
+import { escapeHtml as escape } from "./idp-view-helpers.mjs";
 import { activeFocusStatuses } from "./domain/idp-focus-selection.mjs";
 import { renderFormFocus, renderFocusSelect } from "./idp-focus-controls.mjs";
 
@@ -9,10 +10,6 @@ const dateFormatter = new Intl.DateTimeFormat("en-GB", {
 function dateLabel(value) {
   const time = Date.parse(value);
   return Number.isFinite(time) ? dateFormatter.format(time) : "";
-}
-
-function escape(value = "") {
-  return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
 export function reviewContext(detail, focusId) {

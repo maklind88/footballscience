@@ -1,7 +1,7 @@
 import { escapeHtml } from "../components/renderHelpers.js";
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
 import { TIMELINE_MIN_ZOOM, TIMELINE_MAX_ZOOM } from "./timeline.constants.js";
-import { inExercise, selectedExercise, setupFor } from "../services/trainingSession.js";
+import { exerciseLanes, inExercise, selectedExercise, setupFor } from "../services/trainingSession.js";
 
 export function tagOwner(clip = {}) {
   return String(clip.ownerId || clip.owner_id || clip.metadata?.ownerId || clip.metadata?.owner_id
@@ -52,7 +52,7 @@ export function ownerLabel(state, clip) {
 export function staffLanes(state, lanes) {
   const showOwners = state.timeline?.staffIds && state.timeline.staffIds.length !== 1;
   const pitches = new Map(setupFor(state).exercises.map(ex => [ex.id, ex.pitch]));
-  const showPitches = !selectedExercise(state) && new Set(pitches.values()).size > 1;
+  const showPitches = !selectedExercise(state) && exerciseLanes(setupFor(state).exercises).length > 1;
   if (!showOwners && !showPitches) return lanes;
   const pitch = clip => showPitches ? pitches.get(clip.metadata?.trainingExercise?.id) || "" : "";
   const suffixFor = clip => [pitch(clip), showOwners && ownerLabel(state, clip)].filter(Boolean).join(" / ");

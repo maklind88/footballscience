@@ -3,7 +3,7 @@ import { inferEventType } from "./videoLibraryService.js";
 
 export const bibs = ["Blue", "Red", "Green"];
 export const matchGroups = ["Starting XI", "Bench"];
-export const pitchRequired = "Choose a pitch before tagging.";
+export const pitchRequired = "Choose an exercise before tagging.";
 
 export function isMatch(state) {
   return !!(state.match?.id && state.video?.id && !isTraining(state));
@@ -85,10 +85,13 @@ export function moveSessionClock(state, ms) {
     if (isMatch(state)) next = selectPlayers(state, { ids: [] });
     else {
       const current = exerciseAt(state, ms);
-      const selected = selectedExercise(state);
-      if (!current || current.id !== exerciseAt(state, state.timeline?.playheadMs ?? 0)?.id) {
-        next = selectPlayers(state, { ids: [], bib: "", exerciseId: current?.id === selected?.id ? selected?.id : "" });
-      }
+      const changed = !current || current.id !== exerciseAt(state, state.timeline?.playheadMs ?? 0)?.id;
+      const parallel = exercisesAt(state, ms).length > 1;
+      next = selectPlayers(state, {
+        ...(changed ? { ids: [], bib: "" } : {}),
+        exerciseId: parallel && current ? current.id : "",
+      });
+      if (!parallel && next.error === pitchRequired) next.error = "";
     }
   }
   return { ...next, timeline: { ...next.timeline, playheadMs: ms } };
@@ -99,6 +102,11 @@ export function selectedExercise(state) {
   return id ? setupFor(state).exercises.find(ex => ex.id === id) : null;
 }
 
+// Coding follows the clock; a timeline visibility filter is only an explicit choice.
+export function taggingExercise(state, ms = state.timeline?.playheadMs ?? 0) {
+  return isTraining(state) ? exerciseAt(state, ms) : selectedExercise(state);
+}
+
 export function inExercise(clip, ex, state) {
   if (!ex) return true;
   if (isMatch(state)) {
@@ -107,9 +115,24 @@ export function inExercise(clip, ex, state) {
   }
   const reference = clip.metadata?.trainingExercise;
   if (reference?.id) return reference.id === ex.id;
-  const at = clip.startMs ?? clip.start_ms;
+  const at = clip.metadata?.taggedAtMs ?? clip.startMs ?? clip.start_ms;
   return at >= ex.startMs && at < ex.endMs &&
     !setupFor(state).exercises.some(other => other.id !== ex.id && at >= other.startMs && at < other.endMs);
+}
+
+export function overlapsExercise(ex, list) {
+  return list.some(other => other !== ex && other.startMs < ex.endMs && ex.startMs < other.endMs);
+}
+
+// Successive exercises share a lane, even if older sessions used different pitch names.
+export function exerciseLanes(exercises) {
+  const lanes = [];
+  for (const ex of [...exercises].sort((a, b) => a.startMs - b.startMs)) {
+    const lane = lanes.find(row => row.at(-1).endMs <= ex.startMs);
+    if (lane) lane.push(ex);
+    else lanes.push([ex]);
+  }
+  return lanes;
 }
 
 export function exercisesAt(state, ms) {

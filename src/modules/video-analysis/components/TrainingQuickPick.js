@@ -1,18 +1,28 @@
 import { escapeHtml as html } from "./renderHelpers.js";
+import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { bibs, exerciseAt, exercisesAt, isTraining, lastTrainingGroup, playerSelection, sessionGroups } from "../services/trainingSession.js";
+
+export function activeTrainingExercise(state) {
+  if (!isTraining(state)) return "";
+  const current = exerciseAt(state, state.timeline?.playheadMs ?? 0);
+  if (!current) return "";
+  const time = ms => formatVideoTime(ms).replace(/^0:/, "");
+  const range = time(current.startMs) + " - " + time(current.endMs);
+  return `<span class="fs-active-drill" role="status" title="${html(current.name)} · ${range}">
+    <strong>${html(current.name)}</strong><small>${range}</small></span>`;
+}
 
 export function trainingPitches(state) {
   if (!isTraining(state)) return "";
   const ms = state.timeline?.playheadMs ?? 0;
   const active = exercisesAt(state, ms);
-  if (!active.length) return "";
+  if (active.length < 2) return "";
   const current = exerciseAt(state, ms);
-  if (active.length === 1) return `<div class="fs-active-drill">${html(current.name + " · " + current.pitch)}</div>`;
-  return `<div class="fs-training-pitches" role="group" aria-label="Active pitches">
-    ${current ? "" : "<strong>Choose pitch</strong>"}
+  return `<div class="fs-training-pitches" role="group" aria-label="Active exercises">
+    ${current ? "" : "<strong>Choose exercise</strong>"}
     ${active.map(ex => `<button type="button" data-fs-session="switch-pitch" data-id="${html(ex.id)}"
-      aria-pressed="${ex.id === current?.id}" title="${html(ex.pitch + " · " + ex.name)}"
-      ${state.savingPlayers ? "disabled" : ""}><span>${html(ex.pitch)} · ${html(ex.name)}</span></button>`).join("")}
+      aria-pressed="${ex.id === current?.id}" title="${html(ex.name + " · " + ex.pitch)}"
+      ${state.savingPlayers ? "disabled" : ""}><span>${html(ex.name)} · ${html(ex.pitch)}</span></button>`).join("")}
     </div>`;
 }
 

@@ -1,7 +1,7 @@
 import { getTimelineLaneValues } from "../timeline/timeline.selectors.js";
 import { isOutcomeOnlyClip } from "./clipInstanceService.js";
 import { tagOwner } from "../timeline/timeline.staff.js";
-import { inExercise, selectedExercise } from "./trainingSession.js";
+import { exercisesAt, inExercise, isTraining, setupFor, taggingExercise } from "./trainingSession.js";
 
 const defaultTargetToleranceMs = 250;
 export const sameMomentTagWindowMs = 2000;
@@ -32,7 +32,7 @@ export function clipContainsPlayhead(clip = {}, playheadMs = 0, toleranceMs = de
   return currentMs >= codingClipStartMs(clip) - tolerance && currentMs <= codingClipEndMs(clip) + tolerance;
 }
 
-export function codingClipsFromState(state = {}) {
+export function codingClipsFromState(state = {}, playheadMs = currentCodingPlayheadMs(state)) {
   const shown = state.timeline?.staffIds;
   if (shown?.length && state.staff?.viewerId && !shown.includes(state.staff.viewerId)) return [];
   const clips = [
@@ -40,10 +40,14 @@ export function codingClipsFromState(state = {}) {
     ...(Array.isArray(state.allClips) ? state.allClips : []),
   ];
   const seen = new Set();
-  const exercise = selectedExercise(state);
+  const exercise = taggingExercise(state, playheadMs);
+  const unassigned = !exercise && isTraining(state) && setupFor(state).exercises.length > 0;
+  if (unassigned && exercisesAt(state, playheadMs).length) return [];
   return clips.filter((clip) => {
     const id = clipId(clip);
     if (clip.metadata?.clipKind === "observation" || !inExercise(clip, exercise, state)) return false;
+    if (unassigned && (clip.metadata?.trainingExercise?.id ||
+      exercisesAt(state, clip.metadata?.taggedAtMs ?? codingClipStartMs(clip)).length)) return false;
     if (state.staff?.viewerId && tagOwner(clip) !== state.staff.viewerId) return false;
     if (!id || seen.has(id)) return false;
     seen.add(id);
@@ -82,7 +86,7 @@ export function findReusableSameCategoryClip(state = {}, options = {}) {
   const excludeIds = new Set((Array.isArray(options.excludeIds) ? options.excludeIds : [])
     .map((id) => String(id || "").trim())
     .filter(Boolean));
-  return codingClipsFromState(state)
+  return codingClipsFromState(state, options.taggedAtMs ?? startMs)
     .filter((clip) => (
       clipId(clip)
       && !excludeIds.has(clipId(clip))
@@ -101,7 +105,7 @@ function compareSpecificClip(a = {}, b = {}) {
 }
 
 export function resolveCodingTargetClip(state = {}, playheadMs = 0, options = {}) {
-  const clips = codingClipsFromState(state);
+  const clips = codingClipsFromState(state, playheadMs);
   const toleranceMs = options.toleranceMs ?? defaultTargetToleranceMs;
   const clipsById = new Map(clips.map((clip) => [clipId(clip), clip]));
   const priorityIds = [
@@ -123,7 +127,7 @@ export function resolveCodingTargetClip(state = {}, playheadMs = 0, options = {}
 export function resolveSameMomentCodingTargetClips(state = {}, playheadMs = 0, options = {}) {
   const targetClip = resolveCodingTargetClip(state, playheadMs, options);
   if (!targetClip) return [];
-  const clips = codingClipsFromState(state);
+  const clips = codingClipsFromState(state, playheadMs);
   const toleranceMs = options.toleranceMs ?? defaultTargetToleranceMs;
   const sameMomentToleranceMs = Math.max(
     0,
@@ -147,7 +151,7 @@ export function resolveOutcomeTargetClip(state = {}, playheadMs = 0) {
   const selected = state.selectedClipId && state.clips?.find(clip => clip.id === state.selectedClipId);
   if (selected && state.staff?.viewerId && tagOwner(selected) !== state.staff.viewerId && clipContainsPlayhead(selected, playheadMs)) return null;
   const pendingArchive = new Set(state.timeline?.pendingArchiveClipIds || []);
-  const clips = codingClipsFromState(state).filter(clip =>
+  const clips = codingClipsFromState(state, playheadMs).filter(clip =>
     (clip.matchId || clip.match_id) === state.match.id
     && (clip.videoId || clip.video_id) === state.video.id
     && !pendingArchive.has(clipId(clip))

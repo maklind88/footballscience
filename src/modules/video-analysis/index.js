@@ -47,8 +47,8 @@ import { tagPanelId } from "./services/tagPanelCatalogService.js";
 import { createClipRepository } from "./repositories/clipRepository.js";
 import { handleSelection } from "./components/PlayerSelection.js";
 import { preservePlayerRoster } from "./components/PlayerRoster.js";
-import { afterPlayerTag, exerciseAt, isTraining, moveSessionClock, needsPitch, pitchRequired,
-  selectedExercise, setupFor, updateSetup, withSessionContext } from "./services/trainingSession.js";
+import { afterPlayerTag, exerciseAt, exerciseLanes, isTraining, moveSessionClock, needsPitch, pitchRequired,
+  setupFor, taggingExercise, updateSetup, withSessionContext } from "./services/trainingSession.js";
 import { handlePlan } from "./components/TrainingPlan.js";
 import { createTagRecovery } from "./services/tagRecovery.js";
 import { pendingOutcomeFor, sameTagSession, waitForPendingTag } from "./services/pendingTagOutcome.js";
@@ -692,10 +692,10 @@ function codeModeDefaultLayout(context = {}) {
   const gutter = Math.round(clampNumber(viewportWidth * 0.003, 2, 6));
   const codeRatio = viewportWidth >= 1800 ? 0.18 : viewportWidth >= 1280 ? 0.21 : 0.27;
   const codeWidth = Math.round(clampNumber(viewportWidth * codeRatio, 260, 390));
-  const pitches = new Set(setupFor(runtime?.store.getState() || {}).exercises.map(ex => ex.pitch.toLowerCase()));
+  const exerciseRows = exerciseLanes(setupFor(runtime?.store.getState() || {}).exercises);
   // Leave two full lanes below the review bar and sticky ruler, including when the bar wraps.
   const minTimelineHeight = viewportWidth <= 940 ? 172 : 144;
-  const timelineHeight = Math.max(minTimelineHeight, Math.round(Math.min(viewportHeight * 0.16, 168))) + Math.min(2, pitches.size) * 32;
+  const timelineHeight = Math.max(minTimelineHeight, Math.round(Math.min(viewportHeight * 0.16, 168))) + Math.min(2, exerciseRows.length) * 32;
   const upperHeight = Math.max(CODE_PIP_MIN_HEIGHT, viewportHeight - timelineHeight - edge);
   const deckX = edge + codeWidth + gutter;
   const deckWidth = Math.max(CODE_PIP_MIN_WIDTH, viewportWidth - deckX - edge);
@@ -1100,14 +1100,7 @@ function nudgePlayer(context = {}, deltaMs = 0) {
   if (!video) return false;
   const state = ensureRuntime(context).store.getState();
   const nextMs = Math.max(0, matchTimeFromActiveVideoMs(state, getVideoCurrentMs(video)) + Math.round(Number(deltaMs || 0)));
-  timelineController(context).seekToMs(nextMs, { commit: false });
-  ensureRuntime(context).store.update((state) => ({
-    ...state,
-    timeline: {
-      ...(state.timeline || {}),
-      playheadMs: nextMs,
-    },
-  }));
+  timelineController(context).seekToMs(nextMs, { commit: true });
   return true;
 }
 
@@ -1126,13 +1119,7 @@ function videoShuttleCurrentMs(state = {}, video = null) {
 function commitVideoShuttlePlayhead(context = {}, video = null) {
   const state = ensureRuntime(context).store.getState();
   const currentMs = matchTimeFromActiveVideoMs(state, getVideoCurrentMs(video));
-  ensureRuntime(context).store.update((state) => ({
-    ...state,
-    timeline: {
-      ...(state.timeline || {}),
-      playheadMs: currentMs,
-    },
-  }));
+  ensureRuntime(context).store.update(current => moveSessionClock(current, currentMs));
 }
 
 function stopVideoShuttle(frame = null, context = {}) {
@@ -2873,7 +2860,7 @@ function selectTimelineClip(context = {}, clip = {}, laneMode = "", label = "") 
   const startMs = clipStartMs(clip);
   seekVideoToMs(videoElement(context), activeVideoTimeFromMatchMs(run.store.getState(), startMs));
   run.store.update((current) => ({
-    ...current,
+    ...moveSessionClock(current, startMs),
     selectedClipId: clip.id,
     timeline: {
       ...(current.timeline || {}),
@@ -2904,7 +2891,7 @@ function selectTimelineCategoryClip(context = {}, laneMode = "", label = "", dir
   const startMs = clip.startMs ?? clip.start_ms ?? 0;
   seekVideoToMs(videoElement(context), activeVideoTimeFromMatchMs(state, startMs));
   run.store.update((current) => ({
-    ...current,
+    ...moveSessionClock(current, startMs),
     selectedClipId: clip.id,
     timeline: {
       ...(current.timeline || {}),
@@ -3483,7 +3470,7 @@ async function saveDraftClip(context = {}, stateOverride = null, { autoPhase = f
       selectedClipId: savedClip.id || current.selectedClipId,
       timeline: {
         ...(current.timeline || {}),
-        playheadMs: clip.startMs,
+        playheadMs: isTraining(current) ? current.timeline.playheadMs : clip.startMs,
       },
       message: autoPhase ? `${savedClip.subPhase} saved.` : "Clip saved.",
     }));
@@ -3590,14 +3577,14 @@ function subPhaseTagActionKey(state = {}, button = {}, startMs = 0, endMs = 0, m
   ].join(":");
 }
 
-function reusableSubPhaseClipForTag(state = {}, subPhase = "", startMs = 0, endMs = 0, excludeIds = []) {
+function reusableSubPhaseClipForTag(state = {}, subPhase = "", startMs = 0, endMs = 0) {
   return findReusableSameCategoryClip(state, {
     laneMode: "subPhase",
     label: subPhase,
     startMs,
     endMs,
     toleranceMs: sameMomentTagWindowMs,
-    excludeIds,
+    taggedAtMs: state.timeline?.playheadMs,
   });
 }
 
@@ -3610,7 +3597,7 @@ function pendingSubPhaseTagForMoment(state = {}, subPhase = "", startMs = 0) {
   return [...pendingSubPhaseTagSaves.values()].find((entry) => (
     entry
     && entry.subPhase === label
-    && entry.exerciseId === selectedExercise(state)?.id
+    && entry.exerciseId === taggingExercise(state)?.id
     && (!matchId || !entry.matchId || entry.matchId === matchId)
     && (!videoId || !entry.videoId || entry.videoId === videoId)
     && Math.abs(entry.startMs - targetStartMs) <= sameMomentTagWindowMs
@@ -3629,7 +3616,7 @@ function registerPendingSubPhaseTagSave(key = "", state = {}, subPhase = "", sta
     matchId: String(state.match?.id || state.matchId || state.match_id || "").trim(),
     videoId: String(state.video?.id || state.videoId || state.video_id || "").trim(),
     subPhase: String(subPhase || "").trim(),
-    exerciseId: selectedExercise(state)?.id,
+    exerciseId: taggingExercise(state)?.id,
     startMs: Math.max(0, Math.round(Number(startMs || 0))),
     endMs: Math.max(0, Math.round(Number(endMs || 0))),
   };
@@ -3648,7 +3635,7 @@ function selectReusableSubPhaseClipState(current = {}, clip = {}, startMs = 0, m
     },
     timeline: {
       ...(current.timeline || {}),
-      playheadMs: Math.max(0, Math.round(Number(startMs || clipStartMs(clip) || 0))),
+      playheadMs: isTraining(current) ? current.timeline.playheadMs : Math.max(0, Math.round(Number(startMs || clipStartMs(clip) || 0))),
     },
     message,
     error: "",
@@ -4363,7 +4350,9 @@ async function applyCodeButton(buttonId = "", context = {}) {
   }
   const nextState = {
     ...state,
-    draft: action.nextDraft,
+    draft: action.shouldCreateClip && isTraining(state)
+      ? { ...action.nextDraft, metadata: { ...action.nextDraft.metadata, taggedAtMs: currentMs } }
+      : action.nextDraft,
     codingSession: action.nextSession,
     timeline: {
       ...(state.timeline || {}),
@@ -4376,9 +4365,9 @@ async function applyCodeButton(buttonId = "", context = {}) {
     if (targetField === "subPhase") {
       const startMs = Math.max(0, Math.round(Number(action.nextDraft?.startMs ?? currentMs)));
       const endMs = Math.max(startMs + 1000, Math.round(Number(action.nextDraft?.endMs ?? startMs + 15000)));
-      const momentKey = momentKeyForTagAction(state, exerciseAt(state, currentMs) ? currentMs : startMs);
+      const momentKey = momentKeyForTagAction(state, isTraining(state) || exerciseAt(state, currentMs) ? currentMs : startMs);
       const subPhaseActionKey = subPhaseTagActionKey(state, button, startMs, endMs, momentKey);
-      const reusableSubPhaseClip = reusableSubPhaseClipForTag(state, action.nextDraft?.subPhase, startMs, endMs);
+      const reusableSubPhaseClip = reusableSubPhaseClipForTag(nextState, action.nextDraft?.subPhase, startMs, endMs);
       if (reusableSubPhaseClip?.id) {
         run.store.update((current) => selectReusableSubPhaseClipState(
           current,
@@ -4388,7 +4377,7 @@ async function applyCodeButton(buttonId = "", context = {}) {
         ));
         return true;
       }
-      const pendingSubPhaseTag = pendingSubPhaseTagForMoment(state, action.nextDraft?.subPhase, startMs);
+      const pendingSubPhaseTag = pendingSubPhaseTagForMoment(nextState, action.nextDraft?.subPhase, startMs);
       if (pendingSubPhaseTag?.promise) {
         const savedPendingClip = await pendingSubPhaseTag.promise;
         if (savedPendingClip?.id) {
@@ -4406,7 +4395,7 @@ async function applyCodeButton(buttonId = "", context = {}) {
         return true;
       }
       inFlightSubPhaseTagKeys.add(subPhaseActionKey);
-      const pendingSave = registerPendingSubPhaseTagSave(subPhaseActionKey, state, action.nextDraft?.subPhase, startMs, endMs);
+      const pendingSave = registerPendingSubPhaseTagSave(subPhaseActionKey, nextState, action.nextDraft?.subPhase, startMs, endMs);
       const subPhaseState = {
         ...nextState,
         draft: {
@@ -4484,7 +4473,7 @@ async function applyPlayerQuickTag(playerId = "", context = {}) {
   try {
     playerClip = buildPlayerOnlyClipPayload(state, players, currentMs, durationMs, {
       momentKey,
-      metadata: { source: "player-button" },
+      metadata: { source: "player-button", ...(isTraining(state) ? { taggedAtMs: currentMs } : {}) },
     });
   } catch (error) {
     run.store.setState({ status: "error", message: "", error: error.message || "Could not tag player." });
@@ -5281,7 +5270,7 @@ export function handleClick(event, context = {}) {
           : updateTimelineClipSelection(current, clip.id, { toggle: toggleSelection })
         : current;
       return {
-        ...selectedState,
+        ...moveSessionClock(selectedState, startMs),
         timeline: {
         ...(selectedState.timeline || {}),
         playheadMs: Math.max(0, Math.round(Number(startMs || 0))),

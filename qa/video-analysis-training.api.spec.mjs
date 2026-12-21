@@ -33,12 +33,34 @@ test("the training clock reacts to overlaps, keeps a chosen drill and clears pla
   expect(withSessionContext(parallel, tag).metadata.trainingExercise.pitch).toBe("North");
   const idle = { ...parallel, playerSelection:null };
   expect(needsPitch(idle, 10000)).toBe(true);
-  expect(() => withSessionContext(idle, tag)).toThrow(/Choose a pitch/);
+  expect(() => withSessionContext(idle, tag)).toThrow(/Choose an exercise/);
+  const back = moveSessionClock(parallel, 5000);
+  expect(back.playerSelection.exerciseId).toBe("");
+  expect(back.playerSelection.ids).toEqual(["p1"]);
   expect(withSessionContext(idle, { ...tag, id:"saved" }).metadata).toEqual(tag.metadata);
   const next = moveSessionClock(parallel, 60000);
   expect(next.playerSelection).toMatchObject({ ids:[], exerciseId:"" });
   expect(needsPitch(next, 60000)).toBe(false);
   expect(sessionBoundary({ ...idle, timeline:{ playheadMs:85000 } }, 10000)).toBe(true);
+});
+
+test("time selects the drill at the tag instant, excludes gaps and never reuses a previous drill's moment", async () => {
+  const { exerciseLanes, moveSessionClock, withSessionContext } = await import("../src/modules/video-analysis/services/trainingSession.js");
+  const { resolveCodingTargetClip } = await import("../src/modules/video-analysis/services/codingInteractionService.js");
+  const next = { ...drill, id:"second", name:"Finishing", pitch:"South", startMs:60000, endMs:90000 };
+  const trainingSetup = { ...setup, exercises:[next, drill] };
+  const state = { video:{ id:videoId, metadata:{ trainingSetup } }, match:{ id:matchId, event_type:"training" },
+    playerSelection:{ videoId, ids:["p1"] }, timeline:{ playheadMs:59999 } };
+  const tag = taggedAtMs => withSessionContext(state, { matchId, videoId, startMs:55000, endMs:70000, metadata:{ taggedAtMs } });
+  expect(exerciseLanes(trainingSetup.exercises)).toEqual([[drill,next]]);
+  const previous = { ...tag(59999), id:"first-clip" };
+  expect(previous.metadata.trainingExercise.id).toBe(drill.id);
+  expect(tag(60000).metadata.trainingExercise.id).toBe(next.id);
+  expect(tag(90000).metadata.trainingExercise).toBeUndefined();
+  const moved = moveSessionClock({ ...state, clips:[previous] }, 60000);
+  expect(moved.playerSelection.ids).toEqual([]);
+  expect(resolveCodingTargetClip(moved, 60000)).toBeNull();
+  expect(resolveCodingTargetClip(moved, 59999)?.id).toBe(previous.id);
 });
 
 test("last groups stay in their own drill and disappear on setup, squad or staff changes", async () => {

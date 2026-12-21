@@ -1,6 +1,6 @@
 import { isSameVideoSession } from "./localVideoSessionService.js";
 import { codingClipsFromState } from "./codingInteractionService.js";
-import { selectedExercise } from "./trainingSession.js";
+import { taggingExercise } from "./trainingSession.js";
 
 export function sameTagSession(before, after) {
   return isSameVideoSession(before, after) && before.staff?.viewerId === after.staff?.viewerId;
@@ -12,7 +12,7 @@ export function pendingOutcomeFor(run, state, playheadMs) {
   const pending = run.pendingOutcome;
   if (!pending || !sameTagSession(pending.state, state)
     || pending.state.draft.metadata !== state.draft?.metadata
-    || selectedExercise(pending.state)?.id !== selectedExercise(state)?.id
+    || taggingExercise(pending.state)?.id !== taggingExercise(state, playheadMs)?.id
     || (pending.state.selectedClipId !== state.selectedClipId && state.selectedClipId !== pending.savedId)) return null;
   const { startMs, endMs, metadata } = pending.state.draft;
   if (playheadMs < startMs - 250 || playheadMs > Math.max(endMs, metadata.taggedAtMs) + 250) return null;

@@ -1,6 +1,7 @@
 import { escapeHtml as html } from "./renderHelpers.js";
 import { playerHeaderIcon as icon } from "./playerHeaderIcons.js";
-import { exercisesAt, isMatch, isTraining, pitchRequired, selectedExercise, selectPlayers, setupFor, updateSetup } from "../services/trainingSession.js";
+import { exerciseAt, exerciseLanes, exercisesAt, isMatch, isTraining, overlapsExercise, pitchRequired,
+  selectedExercise, selectPlayers, setupFor, updateSetup } from "../services/trainingSession.js";
 import { bindDrillGroups, bindLineup, drillGroupFields, lineupFields } from "./SessionAssignments.js";
 import { selectStaff } from "../timeline/timeline.staff.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
@@ -11,33 +12,44 @@ export function trainingRows(state, durationMs) {
   const { exercises } = setupFor(state);
   if (!exercises.length && state.fsPlayer?.mode === "code") return "";
   const selected = selectedExercise(state);
-  const pitches = new Map();
-  for (const ex of exercises) {
-    const key = ex.pitch.toLowerCase();
-    if (!pitches.has(key)) pitches.set(key, []);
-    pitches.get(key).push(ex);
-  }
-  if (!pitches.size) pitches.set("", []);
+  const current = !match && exerciseAt(state, state.timeline?.playheadMs ?? 0);
+  const lanes = exerciseLanes(exercises);
+  if (!lanes.length) lanes.push([]);
   const percent = ms => Math.min(100, Math.max(0, ms / Math.max(1, durationMs) * 100));
-  return [...pitches.values()].map((list, i) => `<div class="fs-drill-row">
+  return lanes.map((list, i) => `<div class="fs-drill-row">
     <div><button type="button" data-fs-session="exercises" title="${match ? 'Edit halves' : 'Edit exercises'}" ${state.canEdit ? "" : "disabled"}>
-      ${icon("calendarDays")} ${match ? "Halves" : html(list[0]?.pitch || "Exercises")} ${icon(list.length ? "pencil" : "plus")}</button>
+      ${icon("calendarDays")} ${match ? "Halves" : i ? "Parallel" : "Exercises"} ${icon(list.length ? "pencil" : "plus")}</button>
       ${!i && selected ? `<button type="button" data-fs-session="clear" title="Show all ${match ? "halves" : "exercises"}">All</button>` : ""}</div>
     <div>${list.map((ex,j) => `<button type="button" data-fs-session="focus" data-id="${html(ex.id)}"
-      aria-pressed="${ex.id === selected?.id}" title="${html(ex.name)} · ${formatVideoTime(ex.startMs)} - ${formatVideoTime(ex.endMs)}"
-      class="fs-drill-color-${j%4}" style="left:${percent(ex.startMs)}%;width:${percent(ex.endMs)-percent(ex.startMs)}%">${html(ex.name)}</button>`).join("")}</div>
+      ${match || overlapsExercise(ex, exercises) ? `aria-pressed="${ex.id === selected?.id}"` : ""}
+      ${ex.id === current?.id ? 'aria-current="time"' : ""}
+      title="${html(ex.name)}${!match && overlapsExercise(ex, exercises) ? " · " + html(ex.pitch) : ""} · ${formatVideoTime(ex.startMs)} - ${formatVideoTime(ex.endMs)}"
+      class="${match ? "fs-drill-color-" + j%4 : "fs-exercise-segment"}" style="left:${percent(ex.startMs)}%;width:${percent(ex.endMs)-percent(ex.startMs)}%">${html(ex.name)}</button>`).join("")}</div>
   </div>`).join("");
 }
 
 function exerciseFields(ex) {
   return `<fieldset class="fs-exercise" data-id="${html(ex.id)}">
     <label>Exercise<input required name="name" maxlength="60" value="${html(ex.name)}"></label>
-    <label>Pitch<input required name="pitch" maxlength="32" value="${html(ex.pitch)}"></label>
+    <label hidden>Pitch<input disabled required name="pitch" maxlength="32" value="${html(ex.pitch)}"></label>
     <label>Start (s)<input required type="number" name="start" min="0" value="${Math.round(ex.startMs / 1000)}"></label>
     <label>End (s)<input required type="number" name="end" min="1" value="${Math.round(ex.endMs / 1000)}"></label>
     <button type="button" data-parallel title="Add parallel exercise">${icon("plus")} Parallel</button>
     <button type="button" data-remove title="Remove exercise" aria-label="Remove exercise">${icon("x")}</button>
   </fieldset>`;
+}
+
+function refreshParallelFields(dialog) {
+  const intervals = [...dialog.querySelectorAll(".fs-exercise")].map(row => ({
+    row, startMs: row.elements.namedItem("start").valueAsNumber * 1000,
+    endMs: row.elements.namedItem("end").valueAsNumber * 1000,
+  })).filter(ex => ex.startMs < ex.endMs);
+  for (const row of dialog.querySelectorAll(".fs-exercise")) {
+    const interval = intervals.find(ex => ex.row === row);
+    const pitch = row.elements.namedItem("pitch");
+    pitch.disabled = !interval || !overlapsExercise(interval, intervals);
+    pitch.closest("label").hidden = pitch.disabled;
+  }
 }
 
 function matchFields(exercises) {
@@ -96,7 +108,7 @@ function editPlan(doc, run, groups, ms, addSub = false) {
   const clipEnd = state.video.duration_ms || state.videoRef?.durationMs || 86400000;
   const button = `<button type="button" data-add>${icon("plus")} Add exercise</button>`;
   const match = isMatch(state);
-  const dialog = sessionDialog(doc, match ? (groups ? "Match lineup" : "Match halves") : groups ? "Training groups" : "Exercises & pitches",
+  const dialog = sessionDialog(doc, match ? (groups ? "Match lineup" : "Match halves") : groups ? "Training groups" : "Exercises",
     groups ? (match ? lineupFields(state) : drillGroupFields(state, ms)) : match ? matchFields(exercises) : exercises.map(exerciseFields).join("") + button,
     match ? (groups ? "Save lineup" : "Save halves") : groups ? "Save groups" : "Save exercises", async form => {
       const setup = { groups: assignments, exercises, ...(match ? { substitutions } : {}) };
@@ -106,7 +118,8 @@ function editPlan(doc, run, groups, ms, addSub = false) {
         setup.exercises = [...form.querySelectorAll("fieldset")].filter(row => !match || row.elements.namedItem("half").checked).map(row => ({
           ...exercises.find(ex => ex.id === row.dataset.id),
           id: row.dataset.id || doc.defaultView.crypto.randomUUID(),
-          name: row.elements.namedItem(match ? "half" : "name").value.trim(), pitch: match ? "Match" : row.elements.namedItem("pitch").value.trim(),
+          name: row.elements.namedItem(match ? "half" : "name").value.trim(),
+          pitch: match ? "Match" : row.elements.namedItem("pitch").value.trim() || "Pitch 1",
           startMs: row.elements.namedItem("start").valueAsNumber * 1000, endMs: row.elements.namedItem("end").valueAsNumber * 1000,
         }));
       }
@@ -123,18 +136,25 @@ function editPlan(doc, run, groups, ms, addSub = false) {
     return;
   }
   if (match) return bindMatchFields(dialog);
+  const refresh = () => refreshParallelFields(dialog);
+  dialog.addEventListener("input", event => { if (event.target.type === "number") refresh(); });
+  refresh();
   const add = dialog.querySelector("[data-add]");
   add.onclick = () => {
-    const last = [...dialog.querySelectorAll("fieldset")].at(-1);
-    const startMs = last ? last.elements.namedItem("end").valueAsNumber * 1000 : Math.floor(ms / 1000) * 1000;
+    const ends = [...dialog.querySelectorAll("[name=end]")].map(el => el.valueAsNumber).filter(Number.isFinite);
+    const startMs = (ends.length ? Math.max(...ends) : Math.floor(ms / 1000)) * 1000;
     add.insertAdjacentHTML("beforebegin", exerciseFields({
-      name: "", pitch: last?.elements.namedItem("pitch").value || "Pitch 1", id: doc.defaultView.crypto.randomUUID(),
+      name: "", pitch: "Pitch 1", id: doc.defaultView.crypto.randomUUID(),
       startMs, endMs: Math.min(Math.floor(clipEnd/1000)*1000, startMs + 300000),
     }));
+    refresh();
     add.previousElementSibling.querySelector("input").focus();
   };
   dialog.addEventListener("click", event => {
-    event.target.closest("[data-remove]")?.closest("fieldset")?.remove();
+    if (event.target.closest("[data-remove]")) {
+      event.target.closest("fieldset").remove();
+      return refresh();
+    }
     const row = event.target.closest("[data-parallel]")?.closest("fieldset");
     if (!row) return;
     const start = row.elements.namedItem("start");
@@ -147,6 +167,7 @@ function editPlan(doc, run, groups, ms, addSub = false) {
       name: "", pitch: "Pitch " + number, id: doc.defaultView.crypto.randomUUID(),
       startMs: start.valueAsNumber * 1000, endMs: end.valueAsNumber * 1000,
     }));
+    refresh();
     row.nextElementSibling.querySelector("input").focus();
   });
   if (!exercises.length) add.click();
@@ -170,10 +191,18 @@ export function handlePlan(target, run, getTime, seek) {
     editPlan(node.ownerDocument, run, action === "groups", getTime());
     return true;
   }
-  if (action === "switch-pitch" && isTraining(state)) {
-    const ms = getTime();
-    const next = exercisesAt(state, ms).find(ex => ex.id === node.dataset.id);
-    if (!next || state.savingPlayers || selectedExercise(state)?.id === next.id) return true;
+  if ((action === "switch-pitch" || action === "focus") && isTraining(state)) {
+    const next = setupFor(state).exercises.find(ex => ex.id === node.dataset.id);
+    if (!next || state.savingPlayers) return true;
+    let ms = getTime();
+    const active = exercisesAt(state, ms);
+    if (active.length < 2 || !active.includes(next)) {
+      if (action !== "focus") return true;
+      ms = next.startMs;
+      seek(ms);
+      if (exercisesAt(state, ms).length < 2) return true;
+    }
+    if (selectedExercise(state)?.id === next.id) return true;
     run.store.update(current => {
       const scoped = selectStaff(current, current.timeline?.staffIds);
       return selectPlayers({ ...scoped, timeline: { ...scoped.timeline, playheadMs: ms },

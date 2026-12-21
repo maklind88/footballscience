@@ -4,6 +4,7 @@ import { getTimelineDurationMs } from "../timeline/timeline.service.js";
 import { renderMediaSecondaryFeeds } from "./MediaProductionPanel.js";
 import { escapeHtml } from "./renderHelpers.js";
 import { renderPlayerHeaderActions } from "./PlayerHeaderActions.js";
+import { activeTrainingExercise } from "./TrainingQuickPick.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 
 const PLAYBACK_RATES = [0.5, 1, 1.5, 2, 3];
@@ -90,6 +91,7 @@ export function renderVideoPlayer(state = {}) {
           <p class="video-analysis-kicker">FS Player</p>
           <h2>${escapeHtml(title)}</h2>
         </div>
+        ${activeTrainingExercise(state)}
         ${renderPlayerHeaderActions(state, { hasVideo, showPermissionReconnect, needsReconnect, loadLabel, needsPrepare, showPrepared, canDisconnect })}
       </div>
       <div class="video-analysis-video-frame${feeds ? " is-media-compare" : ""}" data-video-analysis-video-shuttle>

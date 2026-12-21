@@ -17,7 +17,7 @@ export function renderPlayerHeaderActions(state, options = {}) {
       ${state.fsPlayer?.mode === "code" && state.canEdit && isMatch(state)
         ? `<button type="button" class="video-analysis-player-header-button" data-fs-session="exercises" title="Match halves" aria-label="Match halves">${playerHeaderIcon("calendarDays")}</button>` : ""}
       ${state.fsPlayer?.mode === "code" && state.canEdit && isTraining(state)
-        ? `<button type="button" class="video-analysis-player-header-button" data-fs-session="exercises" title="Exercises & pitches" aria-label="Exercises & pitches">${playerHeaderIcon("calendarDays")}</button>` : ""}
+        ? `<button type="button" class="video-analysis-player-header-button" data-fs-session="exercises" title="Exercises" aria-label="Exercises">${playerHeaderIcon("calendarDays")}</button>` : ""}
       ${hasVideo ? `<button type="button" class="video-analysis-player-header-button" data-fs-motion title="Body Motion &amp; 3D" aria-label="Body Motion &amp; 3D" aria-haspopup="dialog">${playerHeaderIcon("personStanding")}</button>` : ""}
       ${hasVideo ? renderCameraLayouts(state) : ""}
       ${renderMediaProductionToggle(state)}

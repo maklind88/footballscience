@@ -1,6 +1,7 @@
 import { escapeHtml as html } from "./renderHelpers.js";
 import { playerHeaderIcon as icon } from "./playerHeaderIcons.js";
-import { bibs, exerciseAt, setupFor } from "../services/trainingSession.js";
+import { bibs, exerciseAt, overlapsExercise, setupFor } from "../services/trainingSession.js";
+import { formatVideoTime } from "../services/videoPlaybackService.js";
 
 function playerName(player) {
   return html([player.number, player.name].filter(v => v || v === 0).join(" · "));
@@ -11,7 +12,8 @@ export function drillGroupFields(state, ms) {
   const current = exerciseAt(state, ms);
   return `${exercises.length ? `<div class="fs-group-scope">
     <label>Groups for<select data-scope><option value="">Session defaults</option>${exercises.map(ex =>
-      `<option value="${html(ex.id)}" ${current?.id === ex.id ? "selected" : ""}>${html(ex.name + " · " + ex.pitch)}</option>`).join("")}
+      `<option value="${html(ex.id)}" ${current?.id === ex.id ? "selected" : ""}>${html(ex.name + " · " +
+        (overlapsExercise(ex, exercises) ? ex.pitch : formatVideoTime(ex.startMs)))}</option>`).join("")}
     </select></label><button type="button" data-inherit>Use session defaults</button></div>` : ""}
     <div class="fs-bib-palette" role="group" aria-label="Assign bib">
       ${[...bibs, ""].map(bib => `<button type="button" data-bib="${bib}" aria-pressed="${bib === bibs[0]}">

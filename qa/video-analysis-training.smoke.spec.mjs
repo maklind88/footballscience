@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import ffmpegPath from "ffmpeg-static";
 
-async function open(page, width = 1418, eventType = "training", setup = null) {
+async function open(page, width = 1418, eventType = "training", setup = null, media = "") {
   await page.setViewportSize({ width, height: 758 });
-  await page.addInitScript(({ eventType, setup }) => {
+  await page.addInitScript(({ eventType, setup, media }) => {
     const matchId = "2a4e615e-f3e7-4fc7-bb70-a02db63c9152";
     const videoId = "26c70a43-5ee1-43f7-9e56-8e1c1be3a725";
     const clips = [{ id: "other", matchId, videoId, phase: "Out of Possession", subPhase: "High Press",
@@ -14,6 +16,13 @@ async function open(page, width = 1418, eventType = "training", setup = null) {
       timeline: { playheadMs: setup ? 42000 : 0 },
       players: Array.from({ length: 28 }, (_, i) => ({ id: "p" + i, number: String(i), name: "Player " + i })),
     };
+    if (media) {
+      const state = window.__videoAnalysisInitialState;
+      state.timeline.playheadMs = 0;
+      state.video.duration_ms = state.videoRef.durationMs = 20000;
+      state.videoRef.objectUrl = URL.createObjectURL(new Blob([Uint8Array.from(atob(media), c => c.charCodeAt(0))], {type:"video/mp4"}));
+      state.videoRef.playbackCompatibility = { status:"supported", canPlay:true };
+    }
     window.__videoAnalysisSmokeRequest = (url, options) => {
       const action = url.searchParams.get("action");
       if (action === "clips") return Response.json({ clips, trainingSetup, viewerId: "a", pageSize: clips.length,
@@ -31,7 +40,7 @@ async function open(page, width = 1418, eventType = "training", setup = null) {
         return Response.json({ clip });
       }
     };
-  }, { eventType, setup });
+  }, { eventType, setup, media });
   await page.goto("/qa/video-analysis-browser-smoke.html");
   await expect(page.locator("[data-staff-picker]")).toHaveAttribute("aria-label", "Timeline: My tags");
 }
@@ -228,6 +237,66 @@ const parallelSetup = { revision:1, groups, exercises:[
     groups:[{ playerId:"p27", bib:"Blue" }] },
 ] };
 
+test("successive exercises use one timeline row, seek and tag the right group without a pitch choice", async ({ page }, info) => {
+  await open(page, 1418, "training", { ...parallelSetup, exercises:[
+    { ...parallelSetup.exercises[0], endMs:60000 },
+    { ...parallelSetup.exercises[1], startMs:60000, endMs:240000 },
+  ] });
+  const row = page.locator(".fs-drill-row");
+  const active = page.locator(".video-analysis-player__bar .fs-active-drill");
+  const blue = page.locator('[data-fs-session=pick-group][data-bib="Blue"]');
+  await expect(row).toHaveCount(1);
+  await expect(active).toContainText("Rondo");
+  await expect(page.locator(".fs-training-pitches")).toHaveCount(0);
+  await row.locator("[data-fs-session=exercises]").click();
+  const editor = page.getByRole("dialog", { name:"Exercises" });
+  await expect(editor.locator("[name=pitch]:visible")).toHaveCount(0);
+  await editor.screenshot({path:info.outputPath("training-editor.png")});
+  await editor.getByText("Cancel").click();
+  await blue.click();
+  await expect(page.locator("[data-fs-session=tag]")).toHaveText("Tag 9 players");
+  await row.getByText("Press", {exact:true}).click();
+  await expect(active).toContainText("Press");
+  await expect(row.locator("[aria-current=time]")).toHaveText("Press");
+  await expect(row.locator("[data-fs-session=clear]")).toHaveCount(0);
+  await expect(page.locator("[data-video-analysis-player-tag][aria-pressed=true]")).toHaveCount(0);
+  await expect(blue).toHaveText("Blue 1");
+  await blue.click();
+  await page.locator("[data-fs-session=tag]").click();
+  await expect.poll(() => saves(page)).toHaveLength(1);
+  expect((await saves(page))[0]).toMatchObject({players:[{playerId:"p27"}], metadata:{trainingExercise:{id:"b"}, taggedAtMs:60000}});
+  await page.screenshot({path:info.outputPath("training-clock.png")});
+  await row.getByText("Rondo", {exact:true}).click();
+  await expect(active).toContainText("Rondo");
+  await expect(blue).toHaveText("Blue 9");
+  await expect(page.locator(".video-analysis-clip-block")).toHaveCount(1);
+  await blue.click();
+  await page.locator(".video-analysis-clip-block").click();
+  await expect(active).toContainText("Press");
+  await expect(page.locator("[data-video-analysis-player-tag][aria-pressed=true]")).toHaveCount(0);
+});
+
+test("playing through a change, a break and a backwards seek updates the current exercise", async ({ page }) => {
+  const media = execFileSync(ffmpegPath, ["-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=10",
+    "-t", "20", "-c:v", "libx264", "-g", "10", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"]).toString("base64");
+  await open(page, 1418, "training", { ...parallelSetup, exercises:[
+    { ...parallelSetup.exercises[0], endMs:2000 },
+    { ...parallelSetup.exercises[1], startMs:2000, endMs:12000 },
+  ] }, media);
+  const video = page.locator("[data-video-analysis-video]");
+  const header = page.locator(".fs-active-drill");
+  await expect(header).toContainText("Rondo");
+  await video.evaluate(el => el.play());
+  await expect(header).toContainText("Press", {timeout:8000});
+  await expect.poll(() => video.evaluate(el => !el.paused && el.currentTime > 2.5)).toBe(true);
+  await video.evaluate(el => { el.pause(); el.currentTime = 14; });
+  await expect(header).toHaveCount(0);
+  await expect(page.locator(".fs-drill-row [aria-current=time]")).toHaveCount(0);
+  await video.evaluate(el => { el.currentTime = 1; });
+  await expect(header).toContainText("Rondo");
+  await expect(page.locator(".fs-drill-row [aria-current=time]")).toHaveText("Rondo");
+});
+
 test("quick groups combine, adjust and recall only a confirmed selection on the same pitch", async ({ page }, info) => {
   await open(page, 1418, "training", parallelSetup);
   const chip = color => page.locator('[data-fs-session=pick-group][data-bib="'+color+'"]');
@@ -236,7 +305,7 @@ test("quick groups combine, adjust and recall only a confirmed selection on the 
   const last = page.locator("[data-fs-session=last-group]");
   const pressed = page.locator('[data-video-analysis-player-tag][aria-pressed=true]');
   await page.locator("[data-video-analysis-player-tag=p0]").click();
-  await expect(page.getByText("Choose a pitch before tagging.", {exact:true})).toBeVisible();
+  await expect(page.getByText("Choose an exercise before tagging.", {exact:true})).toBeVisible();
   expect(await saves(page)).toHaveLength(0);
   await pitch("a").click();
   await chip("Blue").click();
@@ -259,11 +328,13 @@ test("quick groups combine, adjust and recall only a confirmed selection on the 
   await chip("").click();
   await expect(pressed).toHaveCount(28);
   const controls = page.locator(".fs-player-select");
-  await controls.screenshot({path:info.outputPath("training-quick.png")});
-  await page.locator(".video-analysis-code-window-dock").screenshot({path:info.outputPath("training-dock.png")});
-  const dockBounds = await page.locator(".video-analysis-code-window-dock").boundingBox();
-  const lastPlayer = await page.locator("[data-video-analysis-player-tag=p27]").boundingBox();
-  expect(lastPlayer.y + lastPlayer.height).toBeLessThanOrEqual(dockBounds.y + dockBounds.height);
+  // The tag confirmation can re-render the dock between scrolling and capture.
+  const bounds = locator => locator.evaluate(el => el.getBoundingClientRect().toJSON());
+  await page.screenshot({clip:await bounds(controls), path:info.outputPath("training-quick.png")});
+  await page.screenshot({clip:await bounds(page.locator(".video-analysis-code-window-dock")), path:info.outputPath("training-dock.png")});
+  await expect.poll(() => page.locator("[data-video-analysis-player-tag=p27]").evaluate(player =>
+    player.getBoundingClientRect().bottom <= player.closest(".video-analysis-code-window-dock").getBoundingClientRect().bottom
+  )).toBe(true);
   for (const width of [1418, 960, 390, 320]) {
     await page.setViewportSize({width, height:758});
     expect(await controls.evaluate(el => [el,...el.querySelectorAll("button")].every(node =>
@@ -313,7 +384,7 @@ test("a rejected training group stays selected and never becomes a last group", 
 test("parallel exercise copies only time and starts on a separate pitch", async ({ page }, info) => {
   await open(page);
   await page.locator('[data-fs-session="exercises"]').click();
-  const editor = page.getByRole("dialog", { name:"Exercises & pitches" });
+  const editor = page.getByRole("dialog", { name:"Exercises" });
   await editor.locator("[name=name]").fill("Rondo");
   await editor.locator("[name=start]").fill("20");
   await editor.locator("[name=end]").fill("95");
@@ -334,12 +405,12 @@ test("parallel exercise copies only time and starts on a separate pitch", async 
 test("parallel drills keep tags on the selected pitch, clearing shows both", async ({ page }) => {
   await open(page);
   await page.locator('[data-fs-session="exercises"]').click();
-  const editor = page.getByRole("dialog", { name: "Exercises & pitches" });
+  const editor = page.getByRole("dialog", { name: "Exercises" });
   await editor.locator('[name="name"]').fill("Rondo");
   await editor.locator("[data-add]").click();
   await editor.locator('[name="name"]').last().fill("Press");
-  await editor.locator('[name="pitch"]').last().fill("Pitch 2");
   await editor.locator('[name="start"]').last().fill("0");
+  await editor.locator('[name="pitch"]').last().fill("Pitch 2");
   await editor.getByText("Save exercises").click();
   for (const name of ["Rondo","Press"]) {
     await page.locator(".fs-drill-row").getByText(name, { exact: true }).click();

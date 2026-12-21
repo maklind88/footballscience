@@ -10,9 +10,19 @@ function validTime(value) {
   return Number.isFinite(date.valueOf()) && date.toISOString().startsWith(value);
 }
 
+// Keep the publisher's optional venue field as narrow as calendarLocation_ in Code.gs.
+function validEntryShape(row) {
+  if (exact(row, "audience,end,start,title")) return true;
+  if (!exact(row, "audience,end,location,start,title") || row.audience !== "STAFF") return false;
+  const { location } = row;
+  return typeof location === "string" && location.trim() === location && location.length <= 120
+    && /^[\p{L}\p{M}\p{N}\p{Zs}\p{Pd}.,'’()#&]+$/u.test(location)
+    && !/\.[\p{L}\p{N}]{2,}|(?:\p{N}[\p{Zs}\p{Pd}().]*){7}/u.test(location);
+}
+
 function validEntries(entries) {
   return Array.isArray(entries) && entries.length <= 100 && entries.every(row =>
-    exact(row, "audience,end,start,title") && ["TEAM", "STAFF", "ORG"].includes(row.audience)
+    validEntryShape(row) && ["TEAM", "STAFF", "ORG"].includes(row.audience)
     && typeof row.title === "string" && row.title.trim() === row.title && row.title.length > 0
     && row.title.length <= 180 && !/[\p{Cc}\p{Cf}<>@]|:\/\/|www\./iu.test(row.title)
     && validTime(row.start) && validTime(row.end) && row.start.length === row.end.length && row.start < row.end);
@@ -54,7 +64,8 @@ async function readApprovedAgenda(source, date, { load = snapshotRequest, now = 
   const day = dayBounds(date, source.timeZone);
   const stamp = value => value.length === 10 ? { date: value } : { dateTime: value };
   const entries = snapshot.entries
-    .map(({ title, audience, start, end }) => projectTime({ title, audience }, stamp(start), stamp(end), day))
+    .map(({ title, audience, start, end, location }) => projectTime(
+      { title, audience, ...(location ? { location } : {}) }, stamp(start), stamp(end), day))
     .filter(Boolean).sort((a, b) => a.sort - b.sort).map(({ sort, ...row }) => row);
   return { entries, remainingMs };
 }

@@ -35,7 +35,7 @@ const event = {
 const body = { timeZone: source.timeZone, calendarHash: source.calendarHash, capturedMs: Date.now(), entries: [entry] };
 const settings = (...sources) => agendaConfig({ VERCEL_ENV: "production", SCHEDULE_TEAM_AGENDAS: JSON.stringify(sources) });
 
-function script(events) {
+function script(events, { allowLocations = false } = {}) {
   const state = new Map();
   const posts = [];
   const reads = [];
@@ -57,7 +57,8 @@ function script(events) {
       reads.push(options.fields);
       expect(id).toBe(calendarId);
       expect(options.singleEvents).toBe(true);
-      expect(options.fields).not.toMatch(/location|description|hangoutLink/);
+      expect(options.fields).not.toMatch(/description|hangoutLink/);
+      if (!allowLocations) expect(options.fields).not.toContain("location");
       return { accessRole: "owner", timeZone: source.timeZone, items: events };
     } } },
     ScriptApp: {
@@ -106,6 +107,87 @@ test("Calendar-wide sharing requires an active owner opt-in, follows edits and n
   apps.resumeApprovals_();
   expect(posts.at(-1).entries).toEqual([]);
   expect(apps.reviewDay(date).automatic).toBe(false);
+});
+
+test("Only an opted-in automatic publisher shares eligible venue labels through the approved day feed", async () => {
+  const events = [{ ...event, location: "  Pitch 1 " }, { ...event, id: "room", visibility: "public", location: "Locker room" }];
+  const { apps, posts, state, reads } = script(events, { allowLocations: true });
+  expect(() => apps.shareLocations_()).toThrow(/Not connected/);
+  apps.connect_();
+  expect(() => apps.shareLocations_()).toThrow(/requires automatic/);
+  apps.shareAllBookings_();
+  expect(reads.every(fields => !fields.includes("location"))).toBe(true);
+  expect(posts.at(-1).entries).toEqual([entry, entry]);
+  apps.shareLocations_();
+  expect(reads.at(-1)).toContain("visibility,privateCopy,eventType,location");
+  expect(reads.at(-1)).not.toMatch(/attendees|organizer/);
+  const latest = posts.at(-1);
+  const locations = ["Pitch 1", "Locker room"];
+  expect(latest.entries).toEqual(locations.map(location => ({ ...entry, location })));
+  const load = async () => ({ captured_ms: latest.capturedMs, entries: latest.entries });
+  const day = await readApprovedAgenda(source, date, { load, now: () => latest.capturedMs });
+  expect(day.entries).toEqual(locations.map(location => ({ ...entry, start: "14:00", end: "15:00", location })));
+  expect(apps.reviewDay(date).rows.map(row => row.location)).toEqual(locations);
+  expect(JSON.stringify([...state])).not.toMatch(/Pitch 1|Locker room/);
+  delete events[1].location;
+  events[0].location = "Pitch 2";
+  apps.refresh_();
+  expect(posts.at(-1).entries).toEqual([{ ...entry, location: "Pitch 2" }, entry]);
+  apps.stopSharingLocations_();
+  expect(reads.at(-1)).not.toContain("location");
+  expect(posts.at(-1).entries).toEqual([entry, entry]);
+  expect(apps.reviewDay(date).automatic).toBe(true);
+});
+
+test("Location sharing suppresses private copies, unsafe text, links and contact details without hiding time slots", () => {
+  const invalid = [null, 15, "", "   ", "x".repeat(121), "Room\nPhone", "<img>", "https://example.org/meet",
+    "meet.google.com", "host@example.org", "(919) 555-1234", "+1 800 555 0199", "Cary\u200b"];
+  const changes = [{ visibility: "private" }, { visibility: "confidential" }, { privateCopy: true },
+    { visibility: "unknown" }, { eventType: "focusTime" }, { location: undefined }, ...invalid.map(location => ({ location }))];
+  const events = changes.map((edit, i) => ({ ...event, id: String(i), ...edit }));
+  const { apps, posts } = script(events, { allowLocations: true });
+  apps.connect_();
+  apps.shareAllBookings_();
+  apps.shareLocations_();
+  expect(posts.at(-1).entries).toEqual(events.map(() => entry));
+  expect(JSON.stringify(apps.reviewDay(date))).not.toContain("sensitive");
+  for (const location of [...invalid, " Untrimmed "]) {
+    expect(validSnapshot({ ...body, entries: [{ ...entry, location }] }, source, body.capturedMs)).toBe(false);
+  }
+  for (const extra of [{ audience: "TEAM" }, { notes: "secret" }]) {
+    expect(validSnapshot({ ...body, entries: [{ ...entry, location: "Pitch 1", ...extra }] }, source, body.capturedMs)).toBe(false);
+  }
+});
+
+test("Location consent is paired, requires successful activation and ends when revoked, disconnected or set to manual", () => {
+  const { apps, posts, state, reads } = script([{ ...event, location: "Pitch 1" }], { allowLocations: true });
+  apps.connect_();
+  apps.shareAllBookings_();
+  const send = apps.UrlFetchApp.fetch;
+  apps.UrlFetchApp.fetch = () => ({ getResponseCode: () => 403 });
+  expect(() => apps.shareLocations_()).toThrow(/not confirmed/);
+  expect(apps.reviewDay(date).locations).toBe(false);
+  apps.UrlFetchApp.fetch = send;
+  apps.shareLocations_();
+  state.set("shareLocations", "another-pair");
+  apps.refresh_();
+  expect(posts.at(-1).entries).toEqual([entry]);
+  expect(reads.at(-1)).not.toContain("location");
+  apps.shareLocations_();
+  apps.UrlFetchApp.fetch = () => ({ getResponseCode: () => 403 });
+  expect(() => apps.stopSharingLocations_()).toThrow(/not confirmed/);
+  apps.UrlFetchApp.fetch = send;
+  apps.refresh_();
+  expect(posts.at(-1).entries).toEqual([entry]);
+  apps.shareLocations_();
+  apps.resumeApprovals_();
+  apps.shareAllBookings_();
+  expect(posts.at(-1).entries).toEqual([entry]);
+  apps.shareLocations_();
+  apps.disconnect_();
+  apps.connect_();
+  apps.shareAllBookings_();
+  expect(posts.at(-1).entries).toEqual([entry]);
 });
 
 test("Automatic sharing does not carry over to another pairing, a failed activation or a reconnect", () => {

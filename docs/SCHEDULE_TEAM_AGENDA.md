@@ -35,9 +35,19 @@ NC Courage uses its **existing** Google calendar. No Teamworks access, request, 
 
 Only with explicit permission to share confirmed bookings, including individual, invited and private ones, with the team's authorized staff, the owner may run `shareAllBookings_` in the private editor. Update the private web app to the matching version first. This publishes immediately. After acknowledgement the existing five-minute trigger follows additions, edits, time changes and cancellations. No new OAuth scopes or access for other teams. A new pairing starts in manual mode.
 
-Only titles and times are published with the Staff label; attendee lists, locations, descriptions and links are not included. Unsafe or empty titles become "Calendar event". No manual per-item changes are accepted while automatic sharing is on. The same rolling window and expiry apply. The server's 100-entry and 64 KiB limits still apply; a failed scan must never replace Week with a partial list.
+By default, the publisher shares titles and times with the Staff label. Attendee lists, descriptions and links are excluded. Unsafe or empty titles become "Calendar event". No manual per-item changes are accepted while automatic sharing is on. The same rolling window and expiry apply. The server's 100-entry and 64 KiB limits still apply. A failed scan must never replace Week with a partial list.
 
 Run `resumeApprovals_` in the owner editor to stop automatic sharing and republish only still-valid manually approved items. Verify receipt and the selected date in Week. Never change another calendar's pairing, expose the private editor, or import these entries into Month.
+
+### Optional locations in Home
+
+The paired Google owner can enable locations separately for a calendar already using automatic sharing. First confirm the club allows authorized team staff to see locations for standard events marked default or public, including invitations. Check that these events use suitable venue labels. Private, confidential and private-copy events keep their locations hidden. Manual approvals and the dedicated Google group connector keep their existing fields.
+
+1. Release the compatible Football Science API first. Update `Code.gs` and `Review.html` in the existing private owner script and update its owner-only web app deployment. Keep the existing pairing, scopes, permissions and trigger. An application release alone leaves the private script unchanged.
+2. Run `shareLocations_` once in the owner editor. A successful delivery enables future location updates for this pairing. Verify a known location, such as “Pitch 1”, and an event without a location on Home after the next refresh.
+3. Run `stopSharingLocations_` to republish without locations. Switching to manual sharing or disconnecting also clears the choice. If withdrawal delivery fails, future refreshes omit locations. Verify the next successful snapshot or wait for the existing snapshot to expire before relying on removal.
+
+Only the calendar's explicit location field can supply a venue. The publisher accepts plain labels up to 120 characters and omits blanks, unsupported punctuation, links, email addresses and phone-like strings. Missing or excluded locations leave the activity visible without a venue. Previous snapshots remain compatible.
 
 ## Optional Google group calendar connector
 

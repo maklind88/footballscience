@@ -4,6 +4,7 @@
 @import url("./src/modules/periodization/periodization-month-nav.css");
 @import url("./src/modules/periodization/periodization-week-board.css");
 @import url("./src/modules/periodization/periodization-day-overview.css");
+@import url("./src/modules/periodization/periodization-coach-edit.css");
 
 .periodization-day-view-hero {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));

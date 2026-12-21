@@ -471,6 +471,24 @@ test("Periodization renderer keeps the day card and overlay contract", () => {
   expect(panel).toContain("Nutrition Plan");
   expect(panel).toContain("High carb dinner + hydration");
   expect(panel).toContain('data-periodization-multi-field="teamPrinciples"');
+  expect(panel).not.toContain("periodization-coach-edit");
+  expect(panel).not.toContain("data-edit-section");
+  expect(panel.indexOf("Preparation")).toBeLessThan(panel.indexOf("Tactical Focus"));
+
+  const editor = renderer.renderDayOverlay("2026-05-08", "edit");
+  expect(editor).toContain("periodization-coach-edit");
+  expect(editor.indexOf("Tactical focus")).toBeLessThan(editor.indexOf("Preparation"));
+  expect(editor.indexOf("data-periodization-clear-date")).toBeGreaterThan(editor.indexOf('data-edit-section="links"'));
+  // mainFocus is legacy stored data, not a field in either day editor.
+  const scalar = periodizationScalarFields.filter(key => key !== "mainFocus").sort();
+  for (const html of [panel, editor]) {
+    const controls = [...html.matchAll(/data-periodization-field="([^"]+)"/g)].map(match => match[1]);
+    expect(controls.filter(key => !periodizationMultiFields.has(key)).sort()).toEqual(scalar);
+    for (const key of periodizationMultiFields) {
+      expect(html).toContain(`data-periodization-multi-toggle="${key}"`);
+      expect(html).toContain(`data-periodization-custom-field="${key}"`);
+    }
+  }
 });
 
 test("Periodization month view includes the week that contains the first day of the month", () => {

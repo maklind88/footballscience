@@ -7,11 +7,9 @@ import {
 } from "./periodization-day-details.mjs";
 import {
   normalizePeriodizationMultiValue,
-  periodizationTeamPrinciplesBySubPhase,
-  periodizationMiniGamePrinciplesBySubPhase,
-  periodizationOptionLibrary,
   periodizationMonthNames,
 } from "./periodization-state.mjs";
+import { renderEditForm } from "./periodization-edit-form.mjs";
 import { insightFold } from "./periodization-insights.mjs";
 import { getIsoWeekNumber, renderDayReview } from "./periodization-review.mjs";
 import { renderSessionOrder } from "./periodization-session-order.mjs";
@@ -294,6 +292,47 @@ export function createPeriodizationRenderer(options = {}) {
   `;
   }
 
+  function renderPreview(key, value) {
+    if (key !== "physicalLoad" && key !== "pitchSize") return "";
+    const icon = key === "physicalLoad" ? renderLoadMeter(value) : value ? renderPitchIcon(value) : "";
+    const wide = key === "pitchSize" && String(value || "").length > 7;
+    return `<span class="pe-preview${wide ? " is-wide" : ""}" aria-hidden="true">${icon}</span>`;
+  }
+
+  function renderEditContext(model) {
+    return `
+      ${renderMicrocycleMetric("Week", model.rangeLabel)}
+      ${renderMicrocycleMetric("Load", model.activeDays.length ? `${model.totalLoad} load` : "Recovery")}
+      ${renderMicrocycleMetric("Peak", model.peakLoad ? getLoadScoreLabel(model.peakLoad) : "")}
+      ${renderMicrocycleMetric("Focus", model.focusLabel || model.subFocusLabel)}
+      ${renderMicrocycleLoadRail(model)}`;
+  }
+
+  function refreshEditPreview(input) {
+    const key = input.dataset.periodizationField;
+    if (key !== "physicalLoad" && key !== "pitchSize") return;
+    const icon = input.nextElementSibling;
+    if (icon?.matches(".pe-preview")) icon.outerHTML = renderPreview(key, input.value);
+  }
+
+  function refreshEditSummary(field, key) {
+    const panel = field.closest(".periodization-coach-edit");
+    if (!panel) return;
+    refreshEditPreview(field);
+    const date = panel.dataset.editDate;
+    if (["physicalLoad", "daySchedule", "sessionType", "matchDay", "matchPhases", "subPhases"].includes(key)) {
+      const week = getWeekDatesForDate(parseDateValue(date));
+      panel.querySelector(".periodization-edit-context").innerHTML = renderEditContext(getMicrocycleModel(week));
+    }
+    const trigger = panel.querySelector(`[data-periodization-multi-toggle="${key}"]`);
+    if (trigger) {
+      const values = normalizePeriodizationMultiValue(getDay(date)[key]);
+      trigger.classList.toggle("has-value", Boolean(values.length));
+      trigger.setAttribute("aria-description", values.join(", "));
+      trigger.querySelector(".periodization-multi-value-list").innerHTML = renderMultiValues(trigger.getAttribute("aria-label"), values);
+    }
+  }
+
   function renderDayPanel(dateValue, { isOverlay = false, mode = "edit", board = false } = {}) {
     if (mode === "view" || !canEdit()) {
       return renderDayViewPanel(dateValue, { isOverlay, board });
@@ -301,86 +340,32 @@ export function createPeriodizationRenderer(options = {}) {
     const date = parseDateValue(dateValue);
     const day = getDay(dateValue);
     const microcycleModel = getMicrocycleModel(getWeekDatesForDate(date));
-    const subPhaseOptions = getSubPhaseOptions(day);
-    const teamPrincipleOptions = getPrincipleOptions(day, periodizationTeamPrinciplesBySubPhase);
-    const miniGamePrincipleOptions = getPrincipleOptions(day, periodizationMiniGamePrinciplesBySubPhase);
     return `
-    <aside class="periodization-day-panel${isOverlay ? " is-overlay" : ""}" aria-label="Selected training day">
+    <aside class="periodization-day-panel${isOverlay ? " is-overlay" : ""}${board ? " periodization-coach-edit" : ""}"
+      ${board ? `data-edit-date="${escapeHtml(dateValue)}" id="periodization-edit-${escapeHtml(dateValue)}"` : ""} aria-label="Selected training day">
       ${renderDatalists(day)}
+      ${board ? '<div class="pe-top">' : ""}
       <header class="periodization-day-panel-head">
         <div>
-          <span>Training Day</span>
+          <span>${board ? `Week ${getIsoWeekNumber(date)} &middot; Training day` : "Training Day"}</span>
           <h2>${escapeHtml(date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }))}</h2>
         </div>
         <div class="periodization-overlay-actions">
           ${board ? `<button type="button" class="periodization-overlay-icon-action" data-periodization-reuse="${escapeHtml(dateValue)}"
-            aria-label="Reuse plan" title="Reuse plan" aria-controls="periodizationReuse" aria-expanded="false"${isTrainingDay(day) ? "" : " hidden"}>${renderActionIcon("copy")}</button>
-            <button type="button" class="periodization-day-clear" data-periodization-clear-date="${escapeHtml(dateValue)}" aria-label="Clear training day" title="Clear training day">${renderActionIcon("clearBoard")}</button>` : ""}
-          <button type="button" class="periodization-overlay-action" data-periodization-view-selected aria-label="View training day">View</button>
+            aria-label="Reuse plan" title="Reuse plan" aria-controls="periodizationReuse" aria-expanded="false"${isTrainingDay(day) ? "" : " hidden"}>${renderActionIcon("copy")}</button>` : ""}
+          <button type="button" class="periodization-overlay-action" data-periodization-view-selected aria-label="View training day">${board ? renderActionIcon("eye") : ""}View</button>
           ${isOverlay ? `<button type="button" class="periodization-overlay-close" data-periodization-close aria-label="Close training day">&times;</button>` : ""}
         </div>
       </header>
-      ${board ? renderFeedback() : ""}
+      ${board ? renderFeedback() + "</div>" : ""}
       ${board ? '<section id="periodizationReuse" aria-label="Reuse plan" hidden></section>' : ""}
-      <div class="periodization-edit-context">
-        ${renderMicrocycleMetric("Week", microcycleModel.rangeLabel)}
-        ${renderMicrocycleMetric("Load", microcycleModel.activeDays.length ? `${microcycleModel.totalLoad} load` : "Recovery")}
-        ${renderMicrocycleMetric("Peak", microcycleModel.peakLoad ? getLoadScoreLabel(microcycleModel.peakLoad) : "")}
-        ${renderMicrocycleMetric("Focus", microcycleModel.focusLabel || microcycleModel.subFocusLabel)}
-        ${renderMicrocycleLoadRail(microcycleModel)}
-      </div>
-      <div class="periodization-form-grid">
-        <section class="periodization-form-section">
-          <h3>Day Setup</h3>
-          <div class="periodization-field-grid">
-            ${renderSelectField("Season Phase", "seasonPhase", day.seasonPhase, periodizationOptionLibrary.seasonPhase)}
-            ${renderSelectField("Day Schedule", "daySchedule", day.daySchedule, periodizationOptionLibrary.daySchedule)}
-            ${renderSelectField("Match Day", "matchDay", day.matchDay, periodizationOptionLibrary.matchDay)}
-            ${renderSelectField("Session Type", "sessionType", day.sessionType, periodizationOptionLibrary.sessionType)}
-            ${renderTextField("Nutrition Plan", "nutritionPlan", day.nutritionPlan, "", "")}
-            ${renderSelectField("Physical Load", "physicalLoad", day.physicalLoad, periodizationOptionLibrary.physicalLoad, `is-load-${getLoadTone(day.physicalLoad)}`)}
-            ${renderSelectField("Pitch Size", "pitchSize", day.pitchSize, periodizationOptionLibrary.pitchSize)}
-          </div>
-        </section>
-        <section class="periodization-form-section">
-          <h3>Preparation</h3>
-          <div class="periodization-field-grid">
-            ${renderSelectField("Pre-Training Video", "preTrainingVideo", day.preTrainingVideo, periodizationOptionLibrary.preTrainingVideo)}
-            ${renderTextField("Psychological Focus", "psychologicalFocus", day.psychologicalFocus, "", "")}
-            ${renderTextAreaField("Video Notes", "preTrainingNotes", day.preTrainingNotes)}
-            ${renderTextAreaField("Psychological Notes", "psychologicalNotes", day.psychologicalNotes)}
-          </div>
-        </section>
-        <section class="periodization-form-section">
-          <h3>Tactical Focus</h3>
-          <div class="periodization-field-grid">
-            ${renderMultiField("Match Phase(s)", "matchPhases", day.matchPhases, periodizationOptionLibrary.matchPhases)}
-            ${renderMultiField("Sub Phase(s)", "subPhases", day.subPhases, subPhaseOptions)}
-            ${renderTextField("GK Focus", "gkFocus", day.gkFocus, "", "")}
-            ${renderMultiField("Team Principles", "teamPrinciples", day.teamPrinciples, teamPrincipleOptions, "periodization-field-wide")}
-            ${renderMultiField("Mini-Game Principles", "miniGamePrinciples", day.miniGamePrinciples, miniGamePrincipleOptions, "periodization-field-wide")}
-          </div>
-        </section>
-        <section class="periodization-form-section">
-          <h3>Training Blocks</h3>
-          <div class="periodization-field-grid periodization-block-grid">
-            ${renderTextField("Warm Up", "warmUp", day.warmUp, "periodizationBlockOptions")}
-            ${renderTextField("Block 1", "block1", day.block1, "periodizationBlockOptions")}
-            ${renderTextField("Block 2", "block2", day.block2, "periodizationBlockOptions")}
-            ${renderTextField("Block 3", "block3", day.block3, "periodizationBlockOptions")}
-            ${renderTextField("Block 4", "block4", day.block4, "periodizationBlockOptions")}
-            ${renderTextAreaField("Session Notes", "sessionNotes", day.sessionNotes, "periodization-field-wide")}
-          </div>
-        </section>
-        <section class="periodization-form-section">
-          <h3>Links</h3>
-          <div class="periodization-field-grid">
-            ${renderTextField("Session Plan Link", "sessionPlanLink", day.sessionPlanLink)}
-            ${renderTextField("Session Video Link", "sessionVideoLink", day.sessionVideoLink)}
-            ${renderTextField("Session GPS Report Link", "sessionGpsReportLink", day.sessionGpsReportLink)}
-          </div>
-        </section>
-      </div>
+      <div class="periodization-edit-context">${renderEditContext(microcycleModel)}</div>
+      ${renderEditForm(day, board, {
+        renderSelectField, renderTextField, renderTextAreaField, getLoadTone, renderPreview,
+        multi: key => renderMultiFieldForDate(key, dateValue, day),
+      })}
+      ${board ? `<button type="button" class="periodization-day-clear" data-periodization-clear-date="${escapeHtml(dateValue)}"
+        aria-label="Clear training day" title="Clear training day">${renderActionIcon("clearBoard")}Clear training day</button>` : ""}
     </aside>
   `;
   }
@@ -418,7 +403,7 @@ export function createPeriodizationRenderer(options = {}) {
 
   const {
     getCustomFieldValue, getMultiFieldOptions, getMultiFieldValue, getPrincipleOptions, getSubPhaseOptions,
-    parseCustomValues, renderDatalists, renderMultiField, renderMultiFieldForDate, renderMultiOptions,
+    parseCustomValues, renderDatalists, renderMultiField, renderMultiFieldForDate, renderMultiOptions, renderMultiValues,
     renderOptions, renderSelectField, renderTextAreaField, renderTextField,
   } = createPeriodizationFields({
     escapeHtml, getDay, getGameModelCatalog, getMultiSelectOpenField, legacyCombinedSubPhases,
@@ -464,6 +449,8 @@ export function createPeriodizationRenderer(options = {}) {
     renderDayViewPanel,
     renderLoadMeter,
     renderMicrocycleLoadRail,
+    refreshEditPreview,
+    refreshEditSummary,
     renderMultiField,
     renderMultiFieldForDate,
     renderMultiOptions,

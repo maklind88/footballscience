@@ -6500,6 +6500,7 @@ test("Periodization day notes persist after refresh", async ({ page }) => {
   await page.locator(".periodization-day-card[data-periodization-date]").first().click();
   await expect(page.locator("[data-periodization-overlay]")).toBeVisible();
   await page.locator("[data-periodization-edit-selected]").click();
+  await page.locator('[data-edit-section="blocks"] summary').click();
   const notesField = page.locator('textarea[data-periodization-field="sessionNotes"]').first();
   await expect(notesField).toBeVisible();
   await notesField.fill(note);
@@ -6532,6 +6533,7 @@ test("Periodization edit overlay keeps scroll position while saving fields", asy
   await page.locator("[data-periodization-edit-selected]").click();
   const panel = page.locator("[data-periodization-overlay] .periodization-day-panel").first();
   await expect(panel).toBeVisible();
+  await panel.locator('[data-edit-section="blocks"] summary').click();
   await panel.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });

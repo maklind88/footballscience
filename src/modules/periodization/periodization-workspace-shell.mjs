@@ -9,6 +9,7 @@ export function createPeriodizationWorkspaceShell(options = {}) {
   const getOverlayState =
     typeof options.getOverlayState === "function" ? options.getOverlayState : () => ({ open: false, mode: "view" });
   const setOverlayMode = typeof options.setOverlayMode === "function" ? options.setOverlayMode : () => {};
+  let renderedScope;
 
   function refreshBoardMultiField(key) {
     const state = getState();
@@ -16,7 +17,10 @@ export function createPeriodizationWorkspaceShell(options = {}) {
     const field = ui.periodizationBoard.querySelector(`[data-periodization-multi-field="${key}"]`);
     const html = renderer.renderMultiFieldForDate?.(key, state.selectedDate);
     if (!field || !html) return;
+    const trigger = field.querySelector?.("[data-periodization-multi-toggle]");
+    const focused = trigger && trigger === field.ownerDocument.activeElement;
     field.outerHTML = html;
+    if (focused) ui.periodizationBoard.querySelector(`[data-periodization-multi-toggle="${key}"]`)?.focus({ preventScroll: true });
   }
 
   function refreshBoardMultiFields(keys = []) {
@@ -35,13 +39,49 @@ export function createPeriodizationWorkspaceShell(options = {}) {
     }
   }
 
+  function captureEditor(panel, scope) {
+    const date = panel?.dataset?.editDate;
+    if (!date) return null;
+    const sameDay = scope === renderedScope && date === getState()?.selectedDate && canEdit();
+    const active = panel.ownerDocument.activeElement;
+    const field = active?.matches("input:not([type=checkbox]), textarea") && panel.contains(active) ? active : null;
+    const key = field?.dataset.periodizationField;
+    // Removing a focused input may dispatch change during innerHTML replacement.
+    // Never let that implicit event save an old draft over a newer day or team.
+    if (field && (!sameDay || (key && options.getDay &&
+      String(options.getDay(date)?.[key] ?? "") !== field.dataset.periodizationDraftBaseValue))) {
+      field.dataset.periodizationReplacing = "true";
+    }
+    if (!sameDay) return null;
+    return { date, key, field, folds: panel.querySelectorAll("details[data-edit-section][open]") };
+  }
+
+  function resumeEditor(panel, editor) {
+    if (!editor || panel.dataset?.editDate !== editor.date) return;
+    // Reopen before scrolling so that the shorter form cannot clamp the offset.
+    for (const fold of editor.folds) {
+      panel.querySelector(`details[data-edit-section="${fold.dataset.editSection}"]`).open = true;
+    }
+    const { key, field, date } = editor;
+    if (!key) return;
+    const input = panel.querySelector(`[data-periodization-field="${key}"]`);
+    if (!input) return;
+    // A normal change can finish after the HTML was built. Read the current model,
+    // then let the scoped focus handler restore any still-pending draft.
+    if (options.getDay) input.value = options.getDay(date)?.[key] ?? "";
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(field.selectionStart, field.selectionEnd);
+    renderer.refreshEditSummary?.(input, key);
+  }
+
   function renderWorkspace() {
     if (!ui.periodizationShell || !ui.periodizationHeading || !ui.periodizationBoard) return;
     beforeRender();
     const previousOverlay = getOverlayState();
-    const previousScrollTop = previousOverlay.open
-      ? ui.periodizationBoard.querySelector(".periodization-day-overlay .periodization-day-panel")?.scrollTop ?? 0
-      : 0;
+    const previousPanel = previousOverlay.open
+      ? ui.periodizationBoard.querySelector(".periodization-day-overlay .periodization-day-panel") : null;
+    const previousScrollTop = previousPanel?.scrollTop ?? 0;
+    const scope = options.getScope?.();
     if (!canEdit() && previousOverlay.mode === "edit") {
       setOverlayMode("view");
     }
@@ -77,6 +117,8 @@ export function createPeriodizationWorkspaceShell(options = {}) {
     for (const toggle of ui.periodizationBoard.querySelectorAll?.("[data-delivery-toggle][aria-expanded=true]") || []) {
       reviews.set(toggle.closest("[data-week-focus]").id, toggle.closest("[data-delivery]"));
     }
+    const editor = captureEditor(previousPanel, scope);
+    renderedScope = scope;
     ui.periodizationBoard.innerHTML = rendered.bodyHtml;
     for (const id of expanded) {
       const toggle = ui.periodizationBoard.querySelector(`.periodization-week-range button[aria-controls="${id}"]`);
@@ -90,7 +132,9 @@ export function createPeriodizationWorkspaceShell(options = {}) {
     if (previousOverlay.open && getOverlayState().open) {
       const overlayPanel = ui.periodizationBoard.querySelector(".periodization-day-overlay .periodization-day-panel");
       if (overlayPanel && Number.isFinite(previousScrollTop)) {
-        overlayPanel.scrollTop = previousScrollTop;
+        resumeEditor(overlayPanel, editor);
+        const changedMode = previousPanel?.dataset?.editDate !== overlayPanel.dataset?.editDate;
+        overlayPanel.scrollTop = changedMode ? 0 : previousScrollTop;
       }
     }
   }

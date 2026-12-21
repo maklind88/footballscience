@@ -378,13 +378,17 @@ export function createPeriodizationWorkspaceController(options = {}) {
       field.tagName === "SELECT" ||
       field.matches?.("[data-periodization-multi-option]")
     ) {
-      if (isTextEditingField(field)) recordTextDraft(field);
+      if (isTextEditingField(field)) {
+        recordTextDraft(field);
+        options.refreshEditPreview?.(field);
+      }
       return;
     }
     writeSelectedDay({ [field.dataset.periodizationField]: field.value }, false);
   }
 
   function handleBoardChange(event) {
+    if (event.target?.dataset?.periodizationReplacing) return;
     if (getClosest(event.target, "[data-week-metric], [data-week-coverage] select, [data-delivery] input, [data-delivery] select")) {
       return weekReview?.change(event.target);
     }
@@ -399,12 +403,9 @@ export function createPeriodizationWorkspaceController(options = {}) {
         return;
       }
       const fieldKey = customField.dataset.periodizationCustomField;
-      writeSelectedDay(
-        {
-          [fieldKey]: options.getCustomFieldValue?.(customField, dateValue),
-        },
-        false
-      );
+      const value = options.getCustomFieldValue?.(customField, dateValue);
+      const written = writeSelectedDay({ [fieldKey]: value }, false);
+      if (written) options.refreshEditSummary?.(customField, fieldKey);
       options.refreshDependentFields?.(fieldKey);
       return;
     }
@@ -417,6 +418,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
     const fieldKey = field.dataset.periodizationField;
     const value = options.isMultiField?.(fieldKey) ? options.getMultiFieldValue?.(field, dateValue) : field.value;
     const written = writeSelectedDay({ [fieldKey]: value }, false);
+    if (written) options.refreshEditSummary?.(field, fieldKey);
     if (isTextEditingField(field) && written) clearTextDraft(field);
     if (options.isMultiField?.(fieldKey)) {
       options.refreshDependentFields?.(fieldKey);
@@ -425,7 +427,7 @@ export function createPeriodizationWorkspaceController(options = {}) {
 
   function handleBoardFocusin(event) {
     const field = getClosest(event.target, "[data-periodization-field]");
-    if (isTextEditingField(field)) restoreTextDraft(field);
+    if (isTextEditingField(field) && restoreTextDraft(field)) options.refreshEditPreview?.(field);
   }
 
   function handleBoardFocusout(event) {

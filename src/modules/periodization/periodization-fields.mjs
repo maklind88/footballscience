@@ -103,8 +103,7 @@ export function createPeriodizationFields({
     return values.length || requirePhase ? [...new Set(values)] : Object.values(source).flat();
   }
 
-  function getMultiFieldOptions(key, dateValue) {
-    const day = getDay(dateValue);
+  function getMultiFieldOptions(key, dateValue, day = getDay(dateValue)) {
     if (key === "matchPhases") {
       return periodizationOptionLibrary.matchPhases;
     }
@@ -166,7 +165,7 @@ export function createPeriodizationFields({
     return [...new Set([...selectedStaticValues, ...customValues])];
   }
 
-  function renderSelectField(label, key, value, values, className = "") {
+  function renderSelectField(label, key, value, values, className = "", preview = "") {
     const listId = `periodization-${key}-options`;
     return `
     <label class="periodization-field ${className}">
@@ -176,9 +175,16 @@ export function createPeriodizationFields({
         value="${escapeHtml(value ?? "")}"
         list="${escapeHtml(listId)}"
       />
+      ${preview}
       ${renderStaticDatalist(listId, values)}
     </label>
   `;
+  }
+
+  function renderMultiValues(label, selectedValues) {
+    return selectedValues.length
+      ? selectedValues.map(item => `<i>${escapeHtml(item)}</i>`).join("")
+      : `<em>Select ${escapeHtml(label)}</em>`;
   }
 
   function renderMultiField(label, key, value, values, className = "") {
@@ -196,14 +202,12 @@ export function createPeriodizationFields({
         type="button"
         class="periodization-multi-trigger${selectedValues.length ? " has-value" : ""}"
         data-periodization-multi-toggle="${escapeHtml(key)}"
+        aria-label="${escapeHtml(label)}"
+        aria-description="${escapeHtml(selectedValues.join(", "))}"
         aria-expanded="${isOpen ? "true" : "false"}"
       >
         <span class="periodization-multi-value-list">
-          ${
-            selectedValues.length
-              ? selectedValues.map((item) => `<i>${escapeHtml(item)}</i>`).join("")
-              : `<em>Select ${escapeHtml(label)}</em>`
-          }
+          ${renderMultiValues(label, selectedValues)}
         </span>
         <span class="periodization-multi-caret">⌄</span>
       </button>
@@ -235,6 +239,7 @@ ${values
       <input
         class="periodization-custom-list-input"
         data-periodization-custom-field="${escapeHtml(key)}"
+        aria-label="${escapeHtml(label)}: Own text"
         value="${escapeHtml(customValues.join(", "))}"
         placeholder="Own text"
       />
@@ -264,36 +269,15 @@ ${values
   `;
   }
 
-  function renderMultiFieldForDate(key, dateValue) {
-    const day = getDay(dateValue);
-    const fieldConfigs = {
-      matchPhases: {
-        label: "Match Phase(s)",
-        value: day.matchPhases,
-        values: getMultiFieldOptions("matchPhases", dateValue),
-        className: "",
-      },
-      subPhases: {
-        label: "Sub Phase(s)",
-        value: day.subPhases,
-        values: getMultiFieldOptions("subPhases", dateValue),
-        className: "",
-      },
-      teamPrinciples: {
-        label: "Team Principles",
-        value: day.teamPrinciples,
-        values: getMultiFieldOptions("teamPrinciples", dateValue),
-        className: "periodization-field-wide",
-      },
-      miniGamePrinciples: {
-        label: "Mini-Game Principles",
-        value: day.miniGamePrinciples,
-        values: getMultiFieldOptions("miniGamePrinciples", dateValue),
-        className: "periodization-field-wide",
-      },
-    };
-    const config = fieldConfigs[key];
-    return config ? renderMultiField(config.label, key, config.value, config.values, config.className) : "";
+  function renderMultiFieldForDate(key, dateValue, day = getDay(dateValue)) {
+    const label = {
+      matchPhases: "Match Phase(s)", subPhases: "Sub Phase(s)",
+      teamPrinciples: "Team Principles", miniGamePrinciples: "Mini-Game Principles",
+    }[key];
+    if (!label) return "";
+    const wide = key === "teamPrinciples" || key === "miniGamePrinciples";
+    return renderMultiField(label, key, day[key], getMultiFieldOptions(key, dateValue, day),
+      wide ? "periodization-field-wide" : "");
   }
 
   function renderDatalists(day) {
@@ -310,7 +294,7 @@ ${values
 
   return {
     getCustomFieldValue, getMultiFieldOptions, getMultiFieldValue, getPrincipleOptions, getSubPhaseOptions,
-    parseCustomValues, renderDatalists, renderMultiField, renderMultiFieldForDate, renderMultiOptions,
+    parseCustomValues, renderDatalists, renderMultiField, renderMultiFieldForDate, renderMultiOptions, renderMultiValues,
     renderOptions, renderSelectField, renderTextAreaField, renderTextField,
   };
 }

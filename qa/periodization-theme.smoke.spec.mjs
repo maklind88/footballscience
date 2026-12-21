@@ -5,6 +5,56 @@ test.beforeEach(async ({ page }) => {
   await enableSelectablePlatformTheme(page);
 });
 
+test("Periodization coach editor keeps open sections and active text across a refresh without overwriting newer data", async ({ page }) => {
+  await page.route("**/editor-check", route => route.fulfill({
+    contentType: "text/html",
+    body: '<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/periodization-overrides.css"><div id="periodizationBoard"></div>',
+  }));
+  await page.goto("/editor-check");
+  await page.evaluate(async () => {
+    const { createPeriodizationRenderer } = await import("/src/modules/periodization/periodization-renderer.mjs");
+    const { createPeriodizationRuntimeBindings } = await import("/src/modules/periodization/periodization-runtime-bindings.mjs");
+    const selectedDate = "2026-12-01";
+    const day = { daySchedule: "Training", sessionNotes: "Before" };
+    const state = { selectedYear: 2026, selectedMonthIndex: 11, selectedDate, days: { [selectedDate]: day } };
+    const board = document.getElementById("periodizationBoard");
+    const getDay = date => state.days[date] || {};
+    const options = {
+      ui: { periodizationBoard: board, periodizationShell: document.body, periodizationHeading: document.createElement("h1") },
+      win: window, canEdit: () => true, getState: () => state, getPeriodizationState: () => state,
+      getDraftScope: () => "coach", getDay, getPeriodizationDay: getDay,
+      getOverlayState: () => ({ open: true, mode: "edit" }),
+      formatDateValue: date => date.toISOString().slice(0, 10),
+      writeDay: (date, patch) => Object.assign(state.days[date], patch),
+    };
+    const runtime = createPeriodizationRuntimeBindings({ ...options, renderer: createPeriodizationRenderer(options) });
+    runtime.periodizationWorkspaceController.bind();
+    window.refreshEditor = value => {
+      if (value) day.sessionNotes = value;
+      runtime.renderPeriodizationWorkspace();
+      return day.sessionNotes;
+    };
+    window.refreshEditor();
+  });
+  const panel = page.locator(".periodization-coach-edit");
+  await panel.locator('[data-edit-section="blocks"] summary').click();
+  const notes = panel.locator('[data-periodization-field="sessionNotes"]');
+  await notes.fill("Still typing");
+  await notes.evaluate(el => { el.scrollIntoView({ block: "center" }); el.setSelectionRange(4, 4); });
+  const scroll = await panel.evaluate(el => el.scrollTop);
+  expect(scroll).toBeGreaterThan(0);
+  await page.evaluate(() => window.refreshEditor());
+  await expect(notes).toBeVisible();
+  await expect(notes).toBeFocused();
+  await expect(notes).toHaveValue("Still typing");
+  expect(await notes.evaluate(el => el.selectionStart)).toBe(4);
+  expect(await panel.evaluate(el => el.scrollTop)).toBe(scroll);
+  await notes.fill("Local draft");
+  expect(await page.evaluate(() => window.refreshEditor("Newer note"))).toBe("Newer note");
+  await expect(notes).toHaveValue("Newer note");
+  await expect(notes).toHaveAttribute("data-periodization-draft-conflict", "");
+});
+
 const days = {
   "2026-05-04": { daySchedule: "Training", physicalLoad: "Hard", pitchSize: "SSG", matchPhases: ["In Possession"],
     preTrainingVideo: "Set pieces", teamPrinciples: ["Break the press"] },
@@ -173,7 +223,19 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
       await page.screenshot({ path: testInfo.outputPath("periodization-edit-icon.png") });
       if (dark) await expectFlat(edit);
       await edit.click();
+      await expect(panel.locator("[data-edit-section] > :is(h3,summary)")).toHaveText([
+        "Day setup", "Tactical focus", "Preparation", "Training blocks", "Links",
+      ]);
+      await expect(panel.locator("details[open]")).toHaveCount(0);
+      await expect(panel.locator(".periodization-microcycle-load-day")).toHaveCount(7);
+      await expect(panel.locator(".pe-preview .is-level-4")).toBeVisible();
+      await expect(panel.locator(".pe-preview .is-ssg")).toBeVisible();
+      await expect(panel.locator("[data-periodization-field=nutritionPlan]")).toBeVisible();
+      expect(await panel.evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+      await panel.screenshot({ path: testInfo.outputPath("periodization-coach-edit.png") });
+      await preparation.press("Enter");
       const field = panel.locator('[data-periodization-field="preTrainingNotes"]');
+      await expect(field).toBeVisible();
       const choices = panel.locator(".periodization-multi-trigger").first();
       await expect(field).toHaveCSS("background-color", cssColor(dark ? [17, 19, 22] : [255, 255, 255]));
       if (dark) {
@@ -182,6 +244,22 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
       }
       await choices.click();
       await expect(panel.locator(".periodization-choice-menu").first()).toHaveCSS("background-color", panelColor);
+      await expect(panel.locator('[data-periodization-custom-field="matchPhases"]')).toBeVisible();
+      await choices.press("Enter");
+      await expect(choices).toBeFocused();
+      await expect(panel.locator(".periodization-choice-menu")).toHaveCount(0);
+      await panel.locator("[data-periodization-field=physicalLoad]").fill("Low");
+      await expect(panel.locator(".pe-preview .is-level-2")).toBeVisible();
+      await panel.locator("[data-periodization-field=pitchSize]").fill("MSG");
+      await expect(panel.locator(".pe-preview .is-msg")).toBeVisible();
+      await panel.locator("[data-periodization-field=pitchSize]").fill("Gym / Recovery");
+      const pitch = panel.locator("[data-periodization-field=pitchSize]");
+      expect(await pitch.evaluate(input => input.scrollWidth <= input.clientWidth + 1)).toBe(true);
+      await expect(field).toBeVisible();
+      await panel.locator('[data-edit-section="links"] summary').press("Enter");
+      await expect(panel.locator('[data-edit-section="links"] input')).toHaveCount(3);
+      await expect(panel.locator('[data-periodization-field="sessionGpsReportLink"]')).toBeVisible();
+      expect(await panel.evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
       await panel.getByRole("button", { name: "Close training day" }).click();
       await expect(panel).toHaveCount(0);
     });

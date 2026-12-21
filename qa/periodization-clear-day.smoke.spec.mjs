@@ -62,6 +62,14 @@ for (const width of [1418, 390]) {
     }
     expect(saved.days[otherDate]).toEqual(before.days[otherDate]);
     expect(await page.evaluate(() => ({ schedule: localStorage.getItem("football-schedule-v1"), sessions: localStorage.getItem("football-session-planner-v3") }))).toEqual(linkedBefore);
+    const undo = panel.locator("[data-periodization-undo]");
+    await expect(undo).toBeFocused();
+    await expect(undo).toBeInViewport();
+    expect(await undo.evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    })).toBe(true);
+    await panel.locator('[data-edit-section="preparation"] summary').click();
     await panel.locator('[data-periodization-field="preTrainingNotes"]').focus();
     await expect(panel.locator('[data-periodization-field="preTrainingNotes"]')).toHaveValue("");
     await expect(page.locator("[data-platform-confirm-layer]")).toHaveCount(0);

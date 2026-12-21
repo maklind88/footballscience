@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import {
   createEmptySetPiecesState,
   createSetPiecePhase,
@@ -1224,9 +1224,14 @@ test("platform, permission and data-safety contracts own Set Pieces Room", () =>
 });
 
 test("module implementation remains isolated from Session Planner tactical state", () => {
-  const source = readFileSync(new URL("../src/modules/set-pieces-room/controller.mjs", import.meta.url), "utf8");
-  expect(source).not.toContain("sessionPlanner");
-  expect(source).not.toContain("football-session-planner-v3");
+  const moduleDir = new URL("../src/modules/set-pieces-room/", import.meta.url);
+  const files = readdirSync(moduleDir).filter(file => file.endsWith(".mjs"));
+  expect(files).toContain("controller.mjs");
+  for (const file of files) {
+    const source = readFileSync(new URL(file, moduleDir), "utf8");
+    expect(source, file).not.toContain("sessionPlanner");
+    expect(source, file).not.toContain("football-session-planner-v3");
+  }
 });
 
 test("drawing tools keep a high-contrast whiteboard palette with matching arrowheads", () => {

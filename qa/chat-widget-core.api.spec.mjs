@@ -3,6 +3,10 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import {
+  chatWidgetRuntimeSource as widgetRuntimeSource,
+  chatWidgetRendererSource,
+} from "./chat-module-source.mjs";
+import {
   clampDashboardChatLauncherPosition,
   isDashboardChatImmersiveSurfaceActive,
 } from "../src/modules/chat/dashboard-chat-launcher-runtime.mjs";
@@ -20,8 +24,6 @@ const indexSource = readFileSync(resolve(__dirname, "../index.html"), "utf8");
 const appRuntimeSource = readFileSync(resolve(__dirname, "../app-runtime.js"), "utf8");
 const chatPushClientSource = readFileSync(resolve(__dirname, "../src/modules/chat/chat-push-client.mjs"), "utf8");
 const composerRuntimeSource = readFileSync(resolve(__dirname, "../src/modules/chat/dashboard-chat-composer-runtime.mjs"), "utf8");
-const widgetRuntimeSource = readFileSync(resolve(__dirname, "../src/modules/chat/dashboard-chat-widget-runtime.mjs"), "utf8");
-const chatWidgetRendererSource = readFileSync(resolve(__dirname, "../src/modules/chat/chat-widget-renderer.mjs"), "utf8");
 
 const priorityOptions = [
   { key: "normal", label: "Normal" },

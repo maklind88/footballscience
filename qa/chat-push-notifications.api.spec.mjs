@@ -65,7 +65,7 @@ test("chat push service worker handles closed-app notifications and clicks", () 
 test("chat push deep links open the exact message in the app", () => {
   const pushService = readSource("api/_lib/chat-push-notifications.js");
   const appRuntime = readSource("app-runtime.js");
-  const renderer = readSource("src/modules/chat/chat-widget-renderer.mjs");
+  const renderer = readSource("src/modules/chat/chat-message-renderer.mjs");
 
   expect(pushService).toContain("chatThread=");
   expect(pushService).toContain("&message=");

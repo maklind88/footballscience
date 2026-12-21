@@ -10,6 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const chatDatabaseSource = readFileSync(path.join(__dirname, "../api/_lib/chat-database.js"), "utf8");
 const appSource = readFileSync(path.join(__dirname, "../app-runtime.js"), "utf8");
 const chatDomainSource = readFileSync(path.join(__dirname, "../src/modules/chat/dashboard-chat-api-domain-runtime.mjs"), "utf8");
+const chatRecordsSource = readFileSync(path.join(__dirname, "../src/modules/chat/chat-api-records.mjs"), "utf8");
 const chatThreadRuntimeSource = readFileSync(path.join(__dirname, "../src/modules/chat/dashboard-chat-thread-runtime.mjs"), "utf8");
 const chatApiUiActionsSource = readFileSync(path.join(__dirname, "../src/modules/chat/chat-api-ui-actions.mjs"), "utf8");
 const chatApiClientSource = readFileSync(path.join(__dirname, "../src/modules/chat/chat-api-client.mjs"), "utf8");
@@ -846,18 +847,18 @@ test("database chat coalesces duplicate legacy threads for logical conversation 
   expect(chatDatabaseSource).toContain("visibleMessageCount: filteredMessages.length");
   expect(chatDatabaseSource).toContain("threads: responseThreads");
   expect(chatDatabaseSource).toContain("historyComplete: exhaustedInitialPage");
-  expect(chatDomainSource).toContain("historyComplete: Boolean");
+  expect(chatRecordsSource).toContain("historyComplete: Boolean");
 });
 
 test("custom database groups keep their own title instead of managed room templates", () => {
-  expect(chatDomainSource).toContain("const templateByLegacyId = legacyThreadId");
-  expect(chatDomainSource).toContain('const templateByManagedType = ["medical", "matchday", "training", "announcement"].includes(type)');
-  expect(/title:\s*String\(\s*thread\.title\s*\|\|\s*thread\.name\s*\|\|\s*template\?\.title/.test(chatDomainSource)).toBe(true);
-  expect(chatDomainSource).toContain("archivedAt");
+  expect(chatRecordsSource).toContain("const templateByLegacyId = legacyThreadId");
+  expect(chatRecordsSource).toContain('const templateByManagedType = ["medical", "matchday", "training", "announcement"].includes(type)');
+  expect(/title:\s*String\(\s*thread\.title\s*\|\|\s*thread\.name\s*\|\|\s*template\?\.title/.test(chatRecordsSource)).toBe(true);
+  expect(chatRecordsSource).toContain("archivedAt");
 });
 
 test("custom groups support top placement, avatar metadata, and safe delete", () => {
-  expect(chatDomainSource).toContain("createdAt: String(thread.created_at || thread.createdAt || \"\").trim()");
+  expect(chatRecordsSource).toContain("createdAt: String(thread.created_at || thread.createdAt || \"\").trim()");
   expect(chatThreadRuntimeSource).toMatch(/Date\.parse\([^)]*apiThread\?\.createdAt/);
   expect(appSource).toContain("createDashboardChatThreadRuntime");
   expect(chatApiUiActionsSource).toContain("archiveThreadWithApi");

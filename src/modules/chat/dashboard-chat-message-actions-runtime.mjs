@@ -1,3 +1,6 @@
+import { createChatReadReceipts } from "./chat-read-receipts.mjs";
+import { createChatMessageReactions } from "./chat-message-reactions.mjs";
+
 export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
   const {
     dashboardChatTeamThreadId = "team",
@@ -40,10 +43,6 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
     showDashboardChatWidgetToast = () => {},
     writeDashboardMessages = () => {},
   } = dependencies;
-
-  const dashboardChatReactionOptions = getDashboardChatReactionOptions();
-
-  const dashboardChatApiReadReceiptSyncSignatures = new Set();
 
   async function commitDashboardChatApiAction(payload, localCommit) {
     const result = await sendDashboardChatApiAction(payload);
@@ -181,95 +180,6 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
     return apiActions?.retryMessageWithApi ? apiActions.retryMessageWithApi(messageId) : Promise.resolve(false);
   }
 
-  function markDashboardChatApiThreadRead(threadId) {
-    const normalizedThreadId = normalizeDashboardChatThreadId(threadId, dashboardChatTeamThreadId);
-    if (!normalizedThreadId) {
-      return;
-    }
-    const nextThreads = getDashboardChatThreads().map((thread) =>
-      thread.threadId === normalizedThreadId
-        ? {
-            ...thread,
-            unreadCount: 0,
-            lastReadAt: new Date().toISOString(),
-          }
-        : thread
-    );
-    setDashboardChatThreads(nextThreads);
-  }
-
-  function queueDashboardChatReadReceiptApiFromPayload(threadId, messages = readDashboardMessages()) {
-    const currentUser = getCurrentPlatformUser();
-    const normalizedThreadId = normalizeDashboardChatThreadId(threadId, dashboardChatTeamThreadId);
-    const latestMessage = [...messages]
-      .reverse()
-      .find((message) => message.threadId === normalizedThreadId && message.status !== "pending" && message.status !== "failed");
-    const currentThreads = getDashboardChatThreads();
-    const apiThread = currentThreads.find((thread) => thread.threadId === normalizedThreadId) || null;
-    const apiLastMessage = apiThread?.lastMessage ? normalizeDashboardApiMessage(apiThread.lastMessage, apiThread) : null;
-    const latestMessageId = String(latestMessage?.id || apiLastMessage?.id || apiThread?.lastMessageId || "").trim();
-    if (!currentUser?.id || !latestMessageId) {
-      return;
-    }
-    const signature = `${currentUser.id}:${normalizedThreadId}:${latestMessageId}`;
-    if (dashboardChatApiReadReceiptSyncSignatures.has(signature)) {
-      return;
-    }
-    if (dashboardChatApiReadReceiptSyncSignatures.size > 250) {
-      dashboardChatApiReadReceiptSyncSignatures.clear();
-    }
-    dashboardChatApiReadReceiptSyncSignatures.add(signature);
-    void sendDashboardChatApiAction({
-      action: "markThreadRead",
-      threadId: normalizedThreadId,
-      lastReadMessageId: latestMessageId,
-    }).then((result) => {
-      if (result.ok) {
-        markDashboardChatApiThreadRead(normalizedThreadId);
-        renderDashboardChatWidget();
-        return;
-      }
-      if (!canFallbackDashboardChatApiResult(result)) {
-        dashboardChatApiReadReceiptSyncSignatures.delete(signature);
-        logDashboardChatApiFailure("markThreadRead", result);
-      }
-    });
-  }
-
-  function markDashboardMessagesReadForCurrentUser(messages = readDashboardMessages(), threadId = null) {
-    const currentUser = getCurrentPlatformUser();
-    if (!currentUser) {
-      return messages;
-    }
-    const normalizedThreadId = threadId ? normalizeDashboardChatThreadId(threadId, null) : null;
-    let changed = false;
-    const nextMessages = messages.map((message) => {
-      if (normalizedThreadId && message.threadId !== normalizedThreadId) {
-        return message;
-      }
-      if (message.userId === currentUser.id || message.readBy.includes(currentUser.id)) {
-        return message;
-      }
-      changed = true;
-      return normalizeDashboardMessage({
-        ...message,
-        readBy: [...message.readBy, currentUser.id],
-      });
-    });
-
-    if (changed) {
-      writeDashboardMessages(nextMessages);
-      if (normalizedThreadId) {
-        markDashboardChatApiThreadRead(normalizedThreadId);
-        queueDashboardChatReadReceiptApiFromPayload(normalizedThreadId, nextMessages);
-      }
-    } else if (normalizedThreadId) {
-      markDashboardChatApiThreadRead(normalizedThreadId);
-      queueDashboardChatReadReceiptApiFromPayload(normalizedThreadId, nextMessages);
-    }
-    return nextMessages;
-  }
-
   function removeDashboardMessage(messageId, options = {}) {
     rememberDashboardDeletedMessageId(messageId);
     writeDashboardMessages(readDashboardMessages().filter((message) => message.id !== messageId), {
@@ -394,100 +304,6 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
     return false;
   }
 
-  function toggleDashboardMessagePin(messageId, options = {}) {
-    const currentUser = getCurrentPlatformUser();
-    if (!canPinDashboardChatMessage(currentUser)) {
-      return false;
-    }
-    let changed = false;
-    const currentTime = new Date().toISOString();
-    const currentUserId = currentUser?.id || "";
-    const nextMessages = readDashboardMessages().map((message) => {
-      if (message.id !== messageId) {
-        return message;
-      }
-      const pinned = options.pinned ?? !message.pinnedAt;
-      changed = true;
-      if (Boolean(message.pinnedAt) === pinned) return message;
-      return normalizeDashboardMessage({
-        ...message,
-        pinnedAt: pinned ? message.pinnedAt || currentTime : "",
-        pinnedBy: pinned ? message.pinnedBy || currentUserId : "",
-      });
-    });
-    if (changed) {
-      writeDashboardMessages(nextMessages, { skipCentralSync: Boolean(options.skipCentralSync) });
-    }
-    return changed;
-  }
-
-  function toggleDashboardMessagePinWithApi(messageId) {
-    const normalizedMessageId = String(messageId || "").trim();
-    const message = readDashboardMessages().find((candidate) => candidate.id === normalizedMessageId);
-    if (!message || !canPinDashboardChatMessage()) {
-      return Promise.resolve(false);
-    }
-    // Applying the API response may already have updated the message.
-    const pinned = !message.pinnedAt;
-    return commitDashboardChatApiAction(
-      { action: "setMessagePinned", messageId: normalizedMessageId, pinned },
-      (apiResult) => toggleDashboardMessagePin(normalizedMessageId, { pinned, skipCentralSync: Boolean(apiResult?.ok) })
-    );
-  }
-
-  function toggleDashboardMessageReaction(messageId, reactionKey, options = {}) {
-    const currentUser = getCurrentPlatformUser();
-    const normalizedReactionKey = dashboardChatReactionOptions.some((option) => option.key === reactionKey) ? reactionKey : "";
-    if (!currentUser?.id || !normalizedReactionKey) {
-      return false;
-    }
-    let changed = false;
-    const nextMessages = readDashboardMessages().map((message) => {
-      if (message.id !== messageId) {
-        return message;
-      }
-      changed = true;
-      const reactions = normalizeDashboardReactions(message.reactions);
-      const currentSet = new Set(reactions[normalizedReactionKey] || []);
-      const active = options.active ?? !currentSet.has(currentUser.id);
-      if (active) currentSet.add(currentUser.id);
-      else currentSet.delete(currentUser.id);
-      reactions[normalizedReactionKey] = Array.from(currentSet);
-      return normalizeDashboardMessage({
-        ...message,
-        reactions,
-      });
-    });
-    if (changed) {
-      writeDashboardMessages(nextMessages, { skipCentralSync: Boolean(options.skipCentralSync) });
-    }
-    return changed;
-  }
-
-  function toggleDashboardMessageReactionWithApi(messageId, reactionKey) {
-    const currentUser = getCurrentPlatformUser();
-    const normalizedMessageId = String(messageId || "").trim();
-    const normalizedReactionKey = dashboardChatReactionOptions.some((option) => option.key === reactionKey) ? reactionKey : "";
-    const message = readDashboardMessages().find((candidate) => candidate.id === normalizedMessageId);
-    if (!currentUser?.id || !normalizedMessageId || !normalizedReactionKey || !message) {
-      return Promise.resolve(false);
-    }
-    const reactions = normalizeDashboardReactions(message.reactions);
-    const action = reactions[normalizedReactionKey]?.includes(currentUser.id) ? "removeReaction" : "addReaction";
-    return commitDashboardChatApiAction(
-      {
-        action,
-        messageId: normalizedMessageId,
-        reaction: normalizedReactionKey,
-      },
-      (apiResult) =>
-        toggleDashboardMessageReaction(normalizedMessageId, normalizedReactionKey, {
-          active: action === "addReaction",
-          skipCentralSync: Boolean(apiResult?.ok),
-        })
-    );
-  }
-
   function clearDashboardMessagesForThread(threadId, options = {}) {
     const normalizedThreadId = normalizeDashboardChatThreadId(threadId, dashboardChatTeamThreadId);
     const clearedAtMs = Date.parse(options.clearedAt);
@@ -562,6 +378,25 @@ export function createDashboardChatMessageActionsRuntime(dependencies = {}) {
         : null
     );
   }
+
+  const {
+    markDashboardChatApiThreadRead, queueDashboardChatReadReceiptApiFromPayload,
+    markDashboardMessagesReadForCurrentUser,
+  } = createChatReadReceipts({
+    dashboardChatTeamThreadId, canFallbackDashboardChatApiResult, getCurrentPlatformUser,
+    getDashboardChatThreads, setDashboardChatThreads, logDashboardChatApiFailure,
+    normalizeDashboardApiMessage, normalizeDashboardChatThreadId, normalizeDashboardMessage,
+    readDashboardMessages, renderDashboardChatWidget, sendDashboardChatApiAction,
+    writeDashboardMessages,
+  });
+  const {
+    toggleDashboardMessagePin, toggleDashboardMessagePinWithApi, toggleDashboardMessageReaction,
+    toggleDashboardMessageReactionWithApi,
+  } = createChatMessageReactions({
+    canPinDashboardChatMessage, getCurrentPlatformUser, getDashboardChatReactionOptions,
+    normalizeDashboardMessage, normalizeDashboardReactions, readDashboardMessages,
+    writeDashboardMessages, commitDashboardChatApiAction,
+  });
 
   return {
     commitDashboardChatApiAction,

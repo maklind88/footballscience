@@ -1,4 +1,9 @@
 import { expect, test } from "@playwright/test";
+import {
+  chatWidgetRuntimeSource,
+  chatWidgetRendererSource as rendererSource,
+  chatApiRuntimeSource,
+} from "./chat-module-source.mjs";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -19,13 +24,10 @@ const { applyChatActionToState, checkChatRateLimit, filterChatStateForActor } = 
 const { checkRateLimit: checkDatabaseChatRateLimit } = chatDatabase._private;
 
 const appSource = readFileSync(path.join(__dirname, "../app-runtime.js"), "utf8");
-const chatApiRuntimeSource = readFileSync(path.join(__dirname, "../src/modules/chat/dashboard-chat-api-runtime.mjs"), "utf8");
 const chatApiDomainRuntimeSource = readFileSync(path.join(__dirname, "../src/modules/chat/dashboard-chat-api-domain-runtime.mjs"), "utf8");
 const chatModuleSource = readFileSync(path.join(__dirname, "../src/modules/chat/chat.mjs"), "utf8");
-const chatWidgetRuntimeSource = readFileSync(path.join(__dirname, "../src/modules/chat/dashboard-chat-widget-runtime.mjs"), "utf8");
 const chatThreadRuntimeSource = readFileSync(path.join(__dirname, "../src/modules/chat/dashboard-chat-thread-runtime.mjs"), "utf8");
 const chatThreadSettingsSource = readFileSync(path.join(__dirname, "../src/modules/chat/chat-thread-settings.mjs"), "utf8");
-const rendererSource = readFileSync(path.join(__dirname, "../src/modules/chat/chat-widget-renderer.mjs"), "utf8");
 const detailsRendererSource = readFileSync(path.join(__dirname, "../src/modules/chat/chat-details-renderer.mjs"), "utf8");
 const chatCssSource = readFileSync(path.join(__dirname, "../dashboard-chat.css"), "utf8");
 const chatExperienceCssSource = readFileSync(path.join(__dirname, "../dashboard-chat-experience.css"), "utf8");

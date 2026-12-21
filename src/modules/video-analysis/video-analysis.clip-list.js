@@ -23,7 +23,7 @@ export function canRefreshStaff(run, query) {
   return state.match?.id === query.matchId && state.video?.id === query.videoId
     && isFsPlayerInteractionActive(run.context, state) && state.clipLoadStatus === "ready"
     && state.status === "ready" && !state.timeline?.pendingArchiveClipIds?.length
-    && !run.timelineClipEditor?.isOpen() && !run.codePipInteraction
+    && !run.timelineClipEditor?.isOpen() && !run.codePipInteraction && !run.trainingDrag
     && root && !root.ownerDocument.hidden
     && !root.querySelector(".video-analysis-template-overlay, #fs-timeline-staff:popover-open, input:focus:not(.fs-roster input), textarea:focus, [role=dialog]:not([popover])");
 }
@@ -92,8 +92,9 @@ export async function loadClips(nextFilters = null, { background = false, expect
     }
     if (filters.tag) clips = clips.filter((clip) => clipHasTag(clip, filters.tag));
     if (filters.ownerId) clips = clips.filter((clip) => clipMatchesOwner(clip, filters.ownerId));
+    const plan = await plannerPreview(run.store.getState(), run.context, trainingSetup);
+    if (!isCurrent() || (background && (!canRefreshStaff(run, query) || state.clips !== run.store.getState().clips))) return;
     const restore = background && preserveTimelineViewport(getRoot(run.context));
-    const plan = plannerPreview(run.store.getState(), run.context);
     run.store.update((current) => {
       const preservePlaybackPreparation = shouldPreservePlaybackPreparation(current);
       const pendingArchiveIds = new Set(uniqueClipIds(current.timeline?.pendingArchiveClipIds || []));

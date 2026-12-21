@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { sessionPlannerPlayerBoardColorOptions as palette } from "../src/modules/session-planner/session-planner-options.mjs";
 import { createSessionPlannerPlayerInsights } from "../src/modules/session-planner/session-planner-player-insights.mjs";
-import { sessionPlannerImport } from "../src/modules/video-analysis/services/sessionPlannerImport.js";
+import { plannerPreview, sessionPlannerImport } from "../src/modules/video-analysis/services/sessionPlannerImport.js";
 import { sessionGroups, sessionBoundary, moveSessionClock, withSessionContext } from "../src/modules/video-analysis/services/trainingSession.js";
 import { createWorkspaceModuleRuntimeController } from "../src/core/workspace-module-runtime-controller.mjs";
 import { getTimelineDurationMs } from "../src/modules/video-analysis/timeline/timeline.service.js";
@@ -15,6 +15,28 @@ const plan = { palette, trainingCount:1, blocks:[
   {title:"Press", minutes:1, playerBoardColors:{source1:"#1D8BFF", guest:"#ff4f4f", duplicate:"#ffffff",p2:"#22c55e"}},
   {title:"Game", minutes:2, playerBoardColors:{p1:"#ffffff"}},
 ] };
+
+test("only an unambiguous, complete and unsaved training plan is displayed automatically", async () => {
+  const video = {id:crypto.randomUUID()};
+  const empty = {revision:0,exercises:[],groups:[]};
+  const here = { ...state, video };
+  const preview = (changes={}, saved=empty, current=here) => plannerPreview(current, {
+    getTrainingPlan:(_,summary)=>summary ? {count:2} : {...plan,...changes},
+  },saved);
+  const result = await preview();
+  expect(normalizeSetup(result.setup,0).exercises).toEqual(result.setup.exercises);
+  expect(await preview()).toEqual(result);
+  expect(getTimelineDurationMs({...here,plannerPreview:result})).toBe(180000);
+  expect(getTimelineDurationMs({...here,plannerPreview:result,canEdit:false})).toBe(1);
+  expect(getTimelineDurationMs({...here,plannerPreview:result,video:{id:crypto.randomUUID()}})).toBe(1);
+  expect(getTimelineDurationMs({...here,plannerPreview:result,match:{...state.match,match_date:"2026-07-04"}})).toBe(1);
+  expect((await preview({trainingCount:2})).setup).toBeUndefined();
+  expect((await preview({blocks:[{title:"Press",minutes:0}]})).setup).toBeUndefined();
+  expect((await preview({},empty,{...here,video:{...video,duration_ms:20000}})).setup).toBeUndefined();
+  expect((await preview({},{...empty,revision:1})).setup).toBeUndefined();
+  expect((await preview({},{...empty,groups:[{playerId:"p1",bib:"Red"}]})).setup).toBeUndefined();
+  expect((await preview({},null)).setup).toBeUndefined();
+});
 
 test("planned duration is for navigation only, respects measured video, clips, parallel exercises and match scope", () => {
   const video = {id:"v",metadata:{trainingSetup:{exercises:[{endMs:4500000},{endMs:720000}]}}};

@@ -1,11 +1,5 @@
-import { bibs, isTraining } from "./trainingSession.js";
-
-export function trainingDate(state) {
-  const match = state.match || {};
-  const date = match.schedule_day_key || match.scheduleDayKey || match.metadata?.scheduleDayKey ||
-    match.metadata?.schedule_day_key || match.match_date || match.matchDate || "";
-  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "";
-}
+import { bibs, isTraining, trainingDate } from "./trainingSession.js";
+export { trainingDate };
 
 // Planner boards can use the squad profile's source ID. Names and shirt
 // numbers are not unique, and guest players must not become squad tags.
@@ -63,14 +57,41 @@ export function sessionPlannerImport(state, context) {
   return { date, exercises, skipped, ambiguous: plan.trainingCount > 1 || candidates.length > 1 };
 }
 
-export function plannerPreview(state, context) {
+// UUIDv5 in the video's namespace: staff can tag the same planned block before
+// anyone saves it, without generating a different exercise ID on each open.
+async function plannedId(videoId, date, name, index) {
+  const namespace = videoId.replaceAll("-", "");
+  if (!/^[a-f0-9]{32}$/i.test(namespace)) throw new Error("Missing video ID.");
+  const label = new TextEncoder().encode(JSON.stringify([date, index, name]));
+  const bytes = new Uint8Array(16 + label.length);
+  bytes.set(namespace.match(/../g).map(pair => parseInt(pair, 16)));
+  bytes.set(label, 16);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-1", bytes), 0, 16);
+  digest[6] = (digest[6] & 15) | 80;
+  digest[8] = (digest[8] & 63) | 128;
+  const hex = Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+  return [hex.slice(0,8), hex.slice(8,12), hex.slice(12,16), hex.slice(16,20), hex.slice(20)].join("-");
+}
+
+export async function plannerPreview(state, context, saved) {
   const date = trainingDate(state);
   if (!date || !state.canEdit || !isTraining(state)) return null;
+  let preview = null;
   try {
-    const preview = context?.getTrainingPlan?.(date, true);
-    return preview?.count ? { videoId: state.video.id, date, count: preview.count } : null;
+    const count = context?.getTrainingPlan?.(date, true)?.count;
+    if (!count) return null;
+    const videoId = state.video.id;
+    preview = { videoId, matchId: state.match.id, date, count };
+    if (saved?.revision !== 0 || saved.exercises?.length || saved.groups?.length) return preview;
+    const plan = sessionPlannerImport(state, context);
+    const limit = Number(state.video.duration_ms) || Number(state.videoRef?.durationMs) || 86400000;
+    if (!plan || plan.ambiguous || plan.exercises.length > 80 || plan.exercises.some(ex =>
+      !Number.isSafeInteger(ex.endMs) || ex.endMs > limit || ex.name.length > 60 || ex.groups.length > 64)) return preview;
+    const exercises = await Promise.all(plan.exercises.map(async (ex, i) =>
+      ({ ...ex, id: await plannedId(videoId, date, ex.name, i) })));
+    return { ...preview, setup: { revision: 0, groups: [], exercises } };
   } catch {
-    // A missing planner must not prevent the coaching staff from opening a video.
-    return null;
+    // Missing or incomplete planner data must not block opening the recording.
+    return preview;
   }
 }

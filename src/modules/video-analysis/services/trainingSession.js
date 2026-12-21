@@ -15,8 +15,19 @@ export function isTraining(state) {
   return !!(m.id && state.video?.id && inferEventType(type, m) === "training");
 }
 
+export function trainingDate(state) {
+  const match = state.match || {};
+  const date = match.schedule_day_key || match.scheduleDayKey || match.metadata?.scheduleDayKey ||
+    match.metadata?.schedule_day_key || match.match_date || match.matchDate || "";
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "";
+}
+
 export function setupFor(state) {
   const saved = state.video?.metadata?.[isMatch(state) ? "matchSetup" : "trainingSetup"];
+  const plan = state.plannerPreview;
+  if (!saved?.revision && !saved?.exercises?.length && !saved?.groups?.length && plan?.setup &&
+      state.canEdit && isTraining(state) && plan.videoId === state.video.id &&
+      plan.matchId === state.match.id && plan.date === trainingDate(state)) return plan.setup;
   return saved || { revision: 0, groups: [], exercises: [] };
 }
 

@@ -48,6 +48,24 @@ async function open(page, width = 1418, eventType = "training", setup = null, me
 }
 
 const saves = page => page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "save-clip").map(r => r.body.clip));
+const planWrites = page => page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "save-training-setup").map(r => r.body));
+
+async function dragDrill(page, name, edge, fraction, cancel = false) {
+  const button = page.getByRole("button", {name, exact:true});
+  const handle = edge === "move" ? button : button.locator(`[data-exercise-edge=${edge}]`);
+  await handle.hover({trial:true});
+  const box = await handle.boundingBox();
+  const track = await page.locator("[data-video-analysis-timeline-ruler]").boundingBox();
+  const x = box.x + box.width/2, y = box.y + box.height/2;
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x+fraction*track.width,y,{steps:6});
+  await expect(page.locator(".fs-exercise-hint")).toHaveText(/\d+:\d\d:\d\d - \d+:\d\d:\d\d/);
+  if (cancel) await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(page.locator(".fs-exercise-hint, .fs-exercise-segment[aria-busy]")).toHaveCount(0);
+  await expect(page.getByRole("dialog",{name:"Exercises"})).toHaveCount(0);
+}
 
 test("training without media uses the 75-minute plan for seeking and keeps one timed bib on the correct exercise", async ({page}) => {
   const times = [0,720,2100,3300,4500];
@@ -102,27 +120,13 @@ test("exercise edges leave a genuine break, preserve the next block and protect 
   const editor = page.getByRole("dialog",{name:"Exercises"});
   const row = page.locator(".fs-drill-row");
   const ruler = page.locator("[data-video-analysis-timeline-ruler]");
-  const moveEdge = async (name,edge,seconds) => {
-    const handle = button(name).locator(`[data-exercise-edge=${edge}]`);
-    await handle.hover({trial:true});
-    const box = await handle.boundingBox();
-    const track = await ruler.boundingBox();
-    const x = box.x + box.width/2;
-    const y = box.y + box.height/2;
-    await page.mouse.move(x,y);
-    await page.mouse.down();
-    await page.mouse.move(x+seconds*track.width/2100,y,{steps:6});
-    await page.mouse.up();
-    await expect(editor).toBeVisible();
-  };
-  await moveEdge("Game","start",80);
-  await expect(editor.locator("[name=end]").first()).toHaveValue("720");
-  await expect(editor.locator("[name=end]").last()).toHaveValue("2100");
-  expect(Number(await editor.locator("[name=start]").last().inputValue())).toBeCloseTo(800,-1);
-  await editor.locator("[name=start]").last().fill("800");
-  await editor.screenshot({path:info.outputPath("exercise-edges.png")});
-  await button("Save exercises").click();
-  await expect(editor).toBeHidden();
+  await dragDrill(page,"Game","start",80/2100);
+  const [write] = await planWrites(page);
+  expect(write.expectedRevision).toBe(1);
+  expect(write.setup.exercises[0]).toEqual(first);
+  expect(write.setup.exercises[1].endMs).toBe(2100000);
+  const start = write.setup.exercises[1].startMs;
+  expect(start/1000).toBeCloseTo(800,-1);
   await button("Game").hover({trial:true});
   const bounds = await ruler.boundingBox();
   await page.mouse.click(bounds.x+bounds.width*760/2100,bounds.y+bounds.height/2);
@@ -130,16 +134,21 @@ test("exercise edges leave a genuine break, preserve the next block and protect 
   await expect(page.locator(".fs-active-drill")).toHaveCount(0);
   await expect(page.locator("[data-video-analysis-player-tag=p0]")).not.toHaveAttribute("data-bib",/Blue|Red|Green|Black/);
   await row.screenshot({path:info.outputPath("exercise-break.png")});
-  await moveEdge("Possession","end",25);
-  await expect(editor.locator("[name=start]").last()).toHaveValue("800");
+  await dragDrill(page,"Possession","end",25/2100);
+  await button("Exercises").click();
+  await expect(editor.locator("[name=start]").last()).toHaveValue(String(start/1000));
+  expect(Number(await editor.locator("[name=end]").first().inputValue())).toBeCloseTo(745,-1);
   await editor.locator("[data-at-clock=end]").first().click();
   expect(Number(await editor.locator("[name=end]").first().inputValue())).toBeCloseTo(760,-1);
   await button("Cancel").click();
-  await moveEdge("Possession","end",-140);
+  await dragDrill(page,"Possession","end",-160/2100);
+  expect((await planWrites(page))[2].setup.exercises[0].endMs).toBe(601000);
+  await button("Exercises").click();
+  await editor.locator("[name=end]").first().fill("590");
   await button("Save exercises").click();
   await expect(editor.getByRole("alert")).toContainText("bib change");
   await button("Cancel").click();
-  expect(await page.evaluate(()=>window.__videoAnalysisRequests.filter(r=>r.action==="save-training-setup"))).toHaveLength(1);
+  expect(await planWrites(page)).toHaveLength(3);
   await button("Game").click();
   await expect(page.locator("[data-video-analysis-player-tag=p0]")).toHaveAttribute("data-bib","Green");
 });
@@ -155,9 +164,78 @@ async function plannedTraining(page, trainingCount = 1) {
   await open(page, 1418, "training", {revision:0, exercises:[], groups:[]});
 }
 
+test("planned blocks appear without a write and a drag saves the same exercise identities", async ({page}) => {
+  await plannedTraining(page);
+  const blocks = page.locator(".fs-exercise-segment");
+  await expect(blocks).toHaveText(["Rondo","Press"]);
+  const ids = await blocks.evaluateAll(rows => rows.map(r=>r.dataset.id));
+  await expect(page.locator("[data-video-analysis-player-tag=p0]")).toHaveAttribute("data-bib","Blue");
+  expect(await planWrites(page)).toEqual([]);
+  await page.reload();
+  await expect(blocks).toHaveText(["Rondo","Press"]);
+  expect(await blocks.evaluateAll(rows=>rows.map(r=>r.dataset.id))).toEqual(ids);
+  await dragDrill(page,"Press","start",0.1);
+  const writes = await planWrites(page);
+  expect(writes).toHaveLength(1);
+  expect(writes[0].expectedRevision).toBe(0);
+  expect(writes[0].setup.exercises.map(ex=>ex.id)).toEqual(ids);
+  expect(writes[0].setup.exercises[0].groups).toHaveLength(28);
+  expect(writes[0].setup.exercises[1].startMs/1000).toBeCloseTo(300,-1);
+});
+
+test("moving a block both ways carries its timed bib, leaves the playhead alone and supports cancel", async ({page},info)=>{
+  const exercise = { id:crypto.randomUUID(), name:"Rondo", pitch:"Pitch 1",startMs:120000,endMs:240000,
+    groups:[{playerId:"p0",bib:"Blue"}], bibChanges:[{playerId:"p0",atMs:165000,bib:"Red"}] };
+  await open(page,1418,"training",{revision:5,groups:[],exercises:[exercise]});
+  const block = page.locator(".fs-exercise-segment");
+  const title = await block.getAttribute("title");
+  await dragDrill(page,"Rondo","move",-0.1,true);
+  await expect(block).toHaveAttribute("title",title);
+  const clock = page.locator("[data-video-analysis-player-current-time]");
+  await expect(clock).toHaveText("0:00:42");
+  expect(await planWrites(page)).toHaveLength(0);
+  await dragDrill(page,"Rondo","move",0.15);
+  await expect(clock).toHaveText("0:00:42");
+  await dragDrill(page,"Rondo","move",-0.1);
+  await expect(clock).toHaveText("0:00:42");
+  const writes = await planWrites(page);
+  expect(writes.map(w=>w.expectedRevision)).toEqual([5,6]);
+  for (const [i,{setup:{exercises:[moved]}}] of writes.entries()) {
+    expect(moved.startMs/1000).toBeCloseTo(i?150:210,-1);
+    expect(moved.endMs-moved.startMs).toBe(120000);
+    expect(moved.bibChanges[0].atMs-moved.startMs).toBe(45000);
+  }
+  await expect(page.locator(".fs-active-drill")).toHaveCount(0);
+  await page.locator(".fs-drill-row").screenshot({path:info.outputPath("moved-block.png")});
+  await block.click();
+  await expect(page.locator(".fs-active-drill")).toHaveText(/Rondo/);
+  expect(await planWrites(page)).toHaveLength(2);
+  expect(await saves(page)).toEqual([]);
+});
+
+test("a staff conflict restores the original times and adjacent blocks cannot overwrite each other", async ({page})=>{
+  await plannedTraining(page);
+  const block = page.getByRole("button",{name:"Rondo",exact:true});
+  await expect(block).toHaveAttribute("title",/0:04:00/);
+  const original = await block.getAttribute("title");
+  await dragDrill(page,"Rondo","end",0.08);
+  expect(await planWrites(page)).toHaveLength(0);
+  await page.evaluate(()=>{
+    const initial = window.__videoAnalysisSmokeRequest;
+    window.__videoAnalysisSmokeRequest = (url,options)=>url.searchParams.get("action")==="save-training-setup"
+      ? Response.json({ok:false,reason:"The plan changed. Reopen this session before saving."},{status:409})
+      : initial(url,options);
+  });
+  await dragDrill(page,"Rondo","end",-0.08);
+  await expect(page.getByRole("alert")).toContainText(/plan changed|save|409/i);
+  await expect(block).toHaveAttribute("title",original);
+  expect(await planWrites(page)).toHaveLength(1);
+});
+
 test("Session Planner prefills 28 players and six colors, with a timed correction only in this exercise", async ({page}, info) => {
   await plannedTraining(page);
-  await page.getByTitle("Review Session Planner exercises").click();
+  await expect(page.locator(".fs-exercise-segment")).toHaveCount(2);
+  await page.getByTitle("Edit exercises").click();
   const editor = page.getByRole("dialog", {name:"Exercises"});
   await expect(editor.locator("[name=name]").first()).toHaveValue("Rondo");
   await expect(editor.locator("[name=start]").last()).toHaveValue("240");

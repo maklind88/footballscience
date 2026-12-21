@@ -87,7 +87,15 @@ dialog.fs-training-editor button:disabled { opacity: .45; cursor: default; }
 #analysisRoomWorkspace .fs-drill-row button.fs-exercise-segment { color: #1c3a54; }
 #analysisRoomWorkspace .fs-drill-row button.fs-exercise-segment:has([data-exercise-edge]) {
   padding-inline: min(10px, 1%);
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y;
 }
+#analysisRoomWorkspace .fs-drill-row button.fs-exercise-segment.is-dragging {
+  cursor: grabbing;
+  box-shadow: inset 0 0 0 2px #167ae6;
+}
+#analysisRoomWorkspace .fs-drill-row button.fs-exercise-segment[aria-busy] { cursor: progress; opacity: .72; }
 #analysisRoomWorkspace [data-exercise-edge] {
   position: absolute;
   top: 0;
@@ -110,6 +118,8 @@ dialog.fs-training-editor button:disabled { opacity: .45; cursor: default; }
 #analysisRoomWorkspace [data-exercise-edge]:hover::before { opacity: 1; }
 #analysisRoomWorkspace .fs-exercise-hint {
   position: absolute;
+  bottom: 100%;
+  white-space: nowrap;
   pointer-events: none;
   transform: translateX(-50%);
   z-index: 4;

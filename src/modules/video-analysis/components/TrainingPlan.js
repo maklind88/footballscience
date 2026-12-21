@@ -129,7 +129,7 @@ function plannerBar(plan, loaded) {
   </div>`;
 }
 
-function editPlan(doc, run, groups, ms, addSub = false, adjustment = null) {
+function editPlan(doc, run, groups, ms, addSub = false) {
   const state = run.store.getState();
   const { revision, exercises, groups: assignments, substitutions } = setupFor(state);
   let readAssignments;
@@ -143,8 +143,9 @@ function editPlan(doc, run, groups, ms, addSub = false, adjustment = null) {
   }
   const draft = [...exercises];
   const planned = () => plan.exercises.map(ex => ({ ...ex, id: doc.defaultView.crypto.randomUUID() }));
-  let loaded = Boolean(plan && !plan.ambiguous && !revision && !draft.length && !assignments.length);
-  if (loaded) draft.push(...planned());
+  const automatic = state.plannerPreview?.setup === setupFor(state);
+  let loaded = Boolean(plan && !plan.ambiguous && !revision && (automatic || !draft.length) && !assignments.length);
+  if (loaded && !draft.length) draft.push(...planned());
   const dialog = sessionDialog(doc, match ? (groups ? "Match lineup" : "Match halves") : groups ? "Training groups" : "Exercises",
     groups ? (match ? lineupFields(state) : drillGroupFields(state, ms)) : match ? matchFields(exercises) :
       plannerBar(plan, loaded) + draft.map(exerciseFields).join("") + button,
@@ -164,7 +165,7 @@ function editPlan(doc, run, groups, ms, addSub = false, adjustment = null) {
       const current = run.store.getState();
       if (!current.canEdit || current.video?.id !== state.video.id || current.match?.id !== state.match.id ||
         (loaded && trainingDate(current) !== plan.date)) throw new Error("Session changed.");
-      if (loaded && !run.context.getTrainingPlan(plan.date, true)) throw new Error("Plan unavailable. Reopen the video.");
+      if ((loaded || automatic) && !run.context.getTrainingPlan(trainingDate(state), true)) throw new Error("Plan unavailable. Reopen the video.");
       if (!match && setup.exercises.some(ex => !ex.name || ex.name.length > 60 || ex.endMs <= ex.startMs || ex.endMs > clipEnd)) {
         throw new Error("Check exercise names and times against the recording.");
       }
@@ -190,10 +191,6 @@ function editPlan(doc, run, groups, ms, addSub = false, adjustment = null) {
     input.select();
     refresh();
   };
-  if (adjustment) {
-    const row = [...dialog.querySelectorAll(".fs-exercise")].find(el => el.dataset.id === adjustment.id);
-    if (row) setEdge(row, adjustment.edge, adjustment.atMs);
-  }
   dialog.addEventListener("input", event => { if (event.target.type === "number") refresh(); });
   refresh();
   const add = dialog.querySelector("[data-add]");
@@ -263,10 +260,6 @@ function editPlan(doc, run, groups, ms, addSub = false, adjustment = null) {
     row.nextElementSibling.querySelector("input").focus();
   });
   if (!draft.length) add.click();
-}
-
-export function reviewExerciseTime(doc, run, ms, adjustment) {
-  editPlan(doc, run, false, ms, false, adjustment);
 }
 
 export function handlePlan(target, run, getTime, seek) {

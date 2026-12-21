@@ -4,8 +4,8 @@ import {
 import { eventElement } from "./video-analysis.dom-events.js";
 import { ensureRuntime, drawingControls, timelineController } from "./video-analysis.runtime.js";
 import { selectedPresentationItem } from "./services/presentationService.js";
-import { runtime, isAnalysisRoomWorkspaceActive, currentPlayheadMs } from "./video-analysis.context.js";
-import { adjustTrainingEdge } from "./timeline/trainingEdges.js";
+import { runtime, isAnalysisRoomWorkspaceActive } from "./video-analysis.context.js";
+import { startTrainingDrag } from "./timeline/trainingEdges.js";
 import { handleVideoFrameWheel } from "./video-analysis.shuttle.js";
 import {
   categoryPayloadFromButton, findTimelineCategoryClips, timelineCategoryMenuPosition,
@@ -15,11 +15,8 @@ import { normalizeTimelineLaneMode } from "./services/timelineService.js";
 export function handlePointerDown(event, context = {}) {
   if (startCodePipInteraction(event, context)) return true;
   const target = eventElement(event);
-  const edge = target?.closest?.("[data-exercise-edge]");
-  if (edge) {
-    const run = ensureRuntime(context);
-    return adjustTrainingEdge(event, edge, run, currentPlayheadMs(context, run.store.getState()));
-  }
+  const segment = target?.closest?.(".fs-exercise-segment");
+  if (segment) return startTrainingDrag(event, segment, ensureRuntime(context));
   const drawingSurface = target?.closest?.("[data-video-analysis-drawing-surface]");
   if (drawingSurface) {
     if (target.closest?.("input, textarea, select, button")) return false;

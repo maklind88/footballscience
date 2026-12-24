@@ -59,10 +59,10 @@ function phraseBuffer(emit) {
         continue;
       }
       quiet += frame;
-      // Start early on a clear first pause. Keep short lists together.
-      const early = !start && length >= 5 * rate && quiet >= .76 * rate && voiced >= 2 * rate;
-      if ((!early && length < 12 * rate) || voiced < .12 * rate) continue;
-      if (quiet < (length < 20 * rate ? .48 : .28) * rate) continue;
+      // Keep context around language switches. Only commit complete
+      // thoughts near the end of the model's 30-second acoustic window.
+      if (length < 20 * rate || voiced < .12 * rate) continue;
+      if (quiet < (length < 24 * rate ? .48 : .28) * rate) continue;
       const cut = length - Math.min(.24 * rate, Math.floor(quiet / 2));
       start += cut;
       emit(pcm.slice(0, cut), start);

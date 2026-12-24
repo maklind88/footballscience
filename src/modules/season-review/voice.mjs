@@ -17,7 +17,9 @@ export function bindVoice(dialog, conversation) {
   const retry = root.querySelector("[data-speech-retry]");
   const remove = root.querySelector("[data-speech-clear]");
   const player = playback(view, root);
-  const engine = voiceEngine(view, { reflection: true });
+  // The long conversation recorder keeps its existing compact models.
+  const engine = voiceEngine(view, { reflection: true, accurate: !conversation });
+  const modelSize = conversation ? "189 MB" : "476 MB";
   const events = new view.AbortController();
   const supported = view.navigator.mediaDevices?.getUserMedia && view.MediaRecorder &&
     view.Worker && view.OfflineAudioContext && view.WebAssembly && view.crypto?.subtle;
@@ -33,7 +35,6 @@ export function bindVoice(dialog, conversation) {
     const ready = engine.prepare(false, controller.signal).catch(() => null);
     warmup = { controller, ready };
   }
-  if (!conversation && supported && !doc.hidden) warm();
 
   function display(next, message = "") {
     stage = next;
@@ -96,7 +97,7 @@ export function bindVoice(dialog, conversation) {
     if (!download && cached != null) return cached;
     warmup = null;
     const ready = await engine.prepare(download, task.signal, mb => {
-      if (current(task)) status.textContent = "Preparing voice input · " + mb + " of 189 MB";
+      if (current(task)) status.textContent = "Preparing voice input · " + mb + " of " + modelSize;
     });
     if (ready && current(task)) warmup = { ready: Promise.resolve(true) };
     return ready;
@@ -123,7 +124,7 @@ export function bindVoice(dialog, conversation) {
       if (!current(task)) return;
       if (!ready) {
         retry.hidden = true;
-        return reset("Download Swedish and English voice support (about 189 MB) to transcribe this recording. Audio stays on this device.", "setup");
+        return reset("Download Swedish and English voice support (about " + modelSize + ") to transcribe this recording. Audio stays on this device.", "setup");
       }
       display("transcribing", "Transcribing on this device…");
       const words = await player.recording.read(task.signal, async samples => {
@@ -179,7 +180,7 @@ export function bindVoice(dialog, conversation) {
     player.pause();
     display("request", "Allow microphone access to start.");
     try {
-      if (!warmup) warm();
+      if (conversation && !warmup) warm();
       task.parts = recordingParts(view);
       task.pending = Promise.resolve();
       if (!conversation) task.stream = createSpeechStream(view, {
@@ -200,6 +201,8 @@ export function bindVoice(dialog, conversation) {
         onStream: task.stream?.attach, onSegment: conversation ? blob => segment(task, blob) : undefined,
       });
       if (!current(task)) return;
+      // Never allocate the larger recognizer for someone typing a note.
+      if (!warmup) warm();
       const start = view.performance.now();
       const tick = () => {
         const s = Math.min(limit, Math.floor((view.performance.now() - start) / 1000));

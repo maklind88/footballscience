@@ -83,7 +83,7 @@ async function fixture({ transcribe, rate = 16000, delay = 0, load } = {}) {
 
 test("The same microphone starts recognition before Stop, retaining the decoded final words exactly once", async () => {
   const { events, capture, speech, feed, decoded } = await fixture();
-  feed(116, .04); feed(5, 0);
+  feed(196, .04); feed(5, 0);
   await tick();
   assert.equal(events.mics, 1);
   assert.equal(events.windows.length, 1);
@@ -108,8 +108,8 @@ test("Recognition is serialized even if the device is busy, and trailing silence
   let release;
   const blocker = new Promise(resolve => { release = resolve; });
   const { events, speech, feed, decoded } = await fixture({ transcribe: () => blocker });
-  feed(120, .03); feed(6, 0);
-  feed(120, .05); feed(8, 0);
+  feed(200, .03); feed(6, 0);
+  feed(200, .05); feed(8, 0);
   await tick();
   assert.equal(events.windows.length, 1);
   const finished = speech.finish(decoded());
@@ -139,7 +139,7 @@ test("Unavailable inference, interrupted capture and mismatched recordings never
         return "Partial text";
       },
     });
-    feed(120, .03); feed(6, 0); feed(10, .04);
+    feed(200, .03); feed(6, 0); feed(10, .04);
     await tick();
     if (failure === "suspended") { context.state = "interrupted"; context.onstatechange(); }
     if (failure === "gap") port.onmessage({ data: null });
@@ -157,7 +157,7 @@ test("Closing the reflection drops a late transcript and discards queued windows
   const { controller, speech, events, feed, decoded } = await fixture({
     transcribe: () => new Promise(resolve => { release = resolve; }),
   });
-  feed(120, .03); feed(6, 0); feed(120, .03); feed(6, 0);
+  feed(200, .03); feed(6, 0); feed(200, .03); feed(6, 0);
   await tick();
   const finished = speech.finish(decoded());
   controller.abort();
@@ -204,7 +204,7 @@ test("A worklet that would skip the first words falls back to the complete clip"
   });
   ready();
   await tick();
-  feed(120, .03); feed(6, 0); feed(10, .04);
+  feed(200, .03); feed(6, 0); feed(10, .04);
   const live = decoded();
   const clip = new Float32Array(8000 + live.length);
   clip.fill(.05, 0, 8000);
@@ -226,7 +226,7 @@ test("An unavailable worklet never blocks recording or takes ownership of the mi
 
 test("A shifted recorder clock can reuse complete speech when the same pause is confirmed", async () => {
   const { speech, events, feed, decoded } = await fixture();
-  feed(3, 0); feed(87, .05);
+  feed(3, 0); feed(167, .05);
   for (let i = 0; i < 15; i++) {
     feed(1, .018); feed(1, .06);
   }
@@ -240,12 +240,12 @@ test("A shifted recorder clock can reuse complete speech when the same pause is 
   assert.equal(events.windows[1].filter(v => v > .01).length, 12 * 1600);
 });
 
-test("A clear pause after the first sentence starts work early and keeps the next words", async () => {
+test("A pause in a short reflection keeps the surrounding speech together in one recording", async () => {
   const { speech, events, feed, decoded } = await fixture();
   feed(51, .04); feed(8, 0);
   await tick();
-  assert.equal(events.windows.length, 1);
-  feed(15, .07);
-  assert.equal(await speech.finish(decoded()), "part 1 part 2");
-  assert.equal(events.windows[1].filter(x => x > .01).length, 15 * 1600);
+  assert.equal(events.windows.length, 0);
+  feed(135, .07); feed(7, 0);
+  assert.equal(await speech.finish(decoded()), "part 1");
+  assert.equal(events.windows[0].filter(x => x > .01).length, 186 * 1600);
 });

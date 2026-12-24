@@ -14,10 +14,10 @@ function exchange(view, worker, data, transfer, signal, progress) {
     worker.onerror = worker.onmessageerror = fail;
     worker.onmessage = ({ data }) => {
       if (data.type !== "progress") return finish(data);
+      // Large verified files and speech segments each have a stall limit.
+      view.clearTimeout(deadline);
+      deadline = view.setTimeout(fail, 240000);
       if (data.part) {
-        // Guard stalled recognition per segment, including on slower devices.
-        view.clearTimeout(deadline);
-        deadline = view.setTimeout(fail, 240000);
         progress?.(data.part, data.total);
       } else progress?.(data.mb);
     };
@@ -26,7 +26,7 @@ function exchange(view, worker, data, transfer, signal, progress) {
   });
 }
 
-export function voiceEngine(view, { reflection = false } = {}) {
+export function voiceEngine(view, { reflection = false, accurate = false } = {}) {
   let speech;
   let previousModel = false;
   function clear() {
@@ -42,32 +42,20 @@ export function voiceEngine(view, { reflection = false } = {}) {
     } finally { loader.terminate(); }
   }
 
-  async function prepare(download, signal, progress) {
-    if (speech) return true;
-    const action = download ? "download" : "check";
-    let model;
-    try {
-      model = await assets(reflection ? action + "-reflection" : action, signal, progress);
-    } catch (error) {
-      if (!reflection || !download || signal.aborted) throw error;
-      // A failed upgrade may use the previous verified cache, never another
-      // network request or any service that receives the recording.
-      model = await assets("check", signal);
-      if (model.type !== "files") throw error;
-    }
-    if (reflection && model.type === "permission" && view.navigator?.onLine === false) {
-      model = await assets("check", signal);
-    }
+  async function initialize(action, signal, progress) {
+    const model = await assets(action, signal, progress);
     signal.throwIfAborted();
     if (model.type === "permission") return false;
     const { files } = model;
+    const full = action.endsWith("-accurate-reflection");
     const worker = new view.Worker("/src/modules/season-review/voice-transcribe.mjs", { type: "module" });
     try {
-      const reply = await exchange(view, worker, { type: "load", files }, Object.values(files), signal);
+      const request = { type: "load", files, accurate: full };
+      const reply = await exchange(view, worker, request, Object.values(files), signal);
       signal.throwIfAborted();
       if (reply.type !== "ready") throw new Error("Voice unavailable.");
       speech = worker;
-      previousModel = reflection && !files["sv/config.json"];
+      previousModel = reflection && ((accurate && !full) || action === "check");
     } catch (error) {
       worker.terminate();
       throw error;
@@ -75,11 +63,56 @@ export function voiceEngine(view, { reflection = false } = {}) {
     return true;
   }
 
+  // Fallback is strictly cache-only. Release each failed worker before
+  // trying another set of weights, and never continue after editor close.
+  async function previousSupport(signal, failure) {
+    for (const cached of accurate ? ["check-reflection", "check"] : ["check"]) {
+      signal.throwIfAborted();
+      try {
+        if (await initialize(cached, signal)) return true;
+      } catch (error) {
+        signal.throwIfAborted();
+        failure ??= error;
+      }
+    }
+    if (failure) throw failure;
+    return false;
+  }
+
+  async function prepare(download, signal, progress) {
+    signal.throwIfAborted();
+    if (speech) return true;
+    const action = download ? "download" : "check";
+    if (!reflection) return initialize(action, signal, progress);
+    try {
+      const profile = accurate ? "-accurate-reflection" : "-reflection";
+      if (await initialize(action + profile, signal, progress)) return true;
+    } catch (error) {
+      return previousSupport(signal, error);
+    }
+    // Online, ask before upgrading even when an older cache exists.
+    return view.navigator?.onLine === false ? previousSupport(signal) : false;
+  }
+
   async function transcribe(samples, signal, { mixedFootball = false, onPart } = {}) {
-    const request = { type: "run", samples };
-    if (mixedFootball) request.mixedFootball = true;
-    const reply = await exchange(view, speech, request, [samples.buffer], signal, onPart);
-    return reply.text;
+    // The worker takes ownership of the PCM buffer. On memory-constrained
+    // devices keep one in-memory copy for a single, local retry.
+    const canRetry = accurate && !previousModel;
+    async function run(input) {
+      const request = { type: "run", samples: input };
+      if (mixedFootball) request.mixedFootball = true;
+      if (accurate) request.accurate = true;
+      const reply = await exchange(view, speech, request, [input.buffer], signal, onPart);
+      return reply.text;
+    }
+    try {
+      return await run(canRetry ? samples.slice() : samples);
+    } catch (error) {
+      if (!canRetry || signal.aborted) throw error;
+      clear();
+      await previousSupport(signal, error);
+      return run(samples);
+    }
   }
   return { prepare, transcribe, clear, get previousModel() { return previousModel; } };
 }

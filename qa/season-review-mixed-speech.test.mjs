@@ -130,7 +130,7 @@ test("Swedish switches to KB before text decoding and English stays in the multi
     const scores = { data: Float32Array.from([0, 0, english ? 8 : 1, 4, 0, 0]) };
     const token = processors[0]([[1n]], scores).data.findIndex(Number.isFinite);
     chosen.push(token);
-    assert.equal(processors.length, 2);
+    assert.equal(processors.length, 3);
     return { text: token === 2 ? "Keep the mid block." : "" };
   }, { tokenizer, model: { generation_config: { ...config, eos_token_id: 0 } } });
   let runs = 0;
@@ -146,7 +146,7 @@ test("Swedish switches to KB before text decoding and English stays in the multi
   assert.deepEqual(chosen, [0, 2, 0]);
 });
 
-test("Adjacent Swedish phrases share their context, stopping at long pauses", async () => {
+test("Compact conversations retain the original pause boundaries, short reflections preserve all spoken context", async () => {
   const samples = recording([2900, .1], [760, 0], [2400, .06], [3300, 0], [1600, .05]);
   const chosen = [];
   const primary = Object.assign(async (audio, { logits_processor: [language] }) => {
@@ -157,9 +157,83 @@ test("Adjacent Swedish phrases share their context, stopping at long pauses", as
     chosen.push(audio);
     return { text: chosen.length === 1 ? "Vi tränade i dag." : "Bra." };
   }, { tokenizer });
-  assert.equal(await recognizeSpeech(primary, samples, { mixedFootball: true, swedish }), "Vi tränade i dag. Bra.");
+  assert.equal(await recognizeSpeech(primary, samples, { mixedFootball: true, swedish, accurate: false }), "Vi tränade i dag. Bra.");
   assert.equal(chosen.length, 2);
   assert.equal(chosen[0].buffer, samples.buffer);
   assert.deepEqual(chosen[0], samples.subarray(0, (2900 + 760 + 2400 + 240) * 16));
   assert.equal(chosen[1].filter(x => x > .01).length, 1600 * 16);
+  chosen.length = 0;
+  await recognizeSpeech(primary, samples, { mixedFootball: true, swedish, accurate: true });
+  assert.equal(chosen.length, 1);
+  assert.equal(chosen[0], samples);
+});
+
+test("Ambiguous short speech inside a Swedish reflection keeps context, clear English can still switch", async () => {
+  const samples = recording([2800, .04], [800, 0], [2400, .08], [700, 0], [2500, .05]);
+  const languages = [];
+  const primary = Object.assign(async (_, { logits_processor: [decide] }) => {
+    const en = [1, 5, 10][languages.length];
+    const scores = { data: Float32Array.from([0, 0, en, 3, 0, 0]) };
+    languages.push(decide([[1n]], scores).data.findIndex(Number.isFinite));
+    return { text: "Keep the high press." };
+  }, { tokenizer, model: { generation_config: { ...config, eos_token_id: 0 } } });
+  const swedish = Object.assign(async audio => {
+    assert.equal(audio.filter(x => x > .01).length, (2800 + 2400) * 16);
+    return { text: "Vi fick en bra start och vann boll." };
+  }, { tokenizer });
+  const text = await recognizeSpeech(primary, samples, { mixedFootball: true, swedish });
+  assert.deepEqual(languages, [0, 0, 2]);
+  assert.equal(text, "Vi fick en bra start och vann boll. Keep the high press.");
+});
+
+test("Football spelling is contextual and does not rewrite ordinary Swedish names, nouns or negations", () => {
+  assert.equal(footballSpelling("Vår bildup fungerade inte i final therd."), "Vår build-up fungerade inte i final third.");
+  assert.equal(footballSpelling("[BLANK_AUDIO]"), "");
+  const phrase = "Vår bildapp heter Bild. Vi hade inte tre spelare där. Hon spelar för United.";
+  assert.equal(footballSpelling(phrase), phrase);
+});
+
+test("The Swedish vocabulary can rescue a plausible English phrase and still respects an end token", () => {
+  const boost = footballVocabulary(tokenizer, { swedish: true });
+  const scores = { data: Float32Array.from([1, 0, 0, 0, 0, 0, 0, 1, 2, -Infinity, 4, -1, 1]) };
+  const result = boost([[1n, 3n, 4n, 5n, 7n]], scores).data;
+  assert.ok(result[8] > result[10]);
+  assert.equal(result[7], 1);
+  assert.equal(result[9], -Infinity);
+});
+
+test("Uncertain English words get one language recheck per window without overwriting a confident switch", async () => {
+  const samples = recording([2400, .08], [820, 0], [2500, .06], [680, 0], [2600, .1]);
+  for (const dominantSwedish of [true, false]) {
+    let probes = 0, phrases = 0, swedishPasses = 0;
+    const primary = Object.assign(async (audio, { logits_processor: processors }) => {
+      const control = processors[0];
+      if (audio === samples) {
+        probes++;
+        const scores = { data: Float32Array.from([0, 0, 4, dominantSwedish ? 7 : 0, 0]) };
+        assert.equal(control([[1n]], scores).data.findIndex(Number.isFinite), 0);
+        return { text: "" };
+      }
+      const clear = ++phrases === 3;
+      const first = { data: Float32Array.from([0, 0, 12, 1, 0]) };
+      assert.equal(control([[1n]], first).data.findIndex(Number.isFinite), 2);
+      for (let n = 4; n < 10; n++) {
+        const scores = { data: new Float32Array(16) };
+        if (clear) scores.data[6] = 20;
+        const original = scores.data.slice();
+        processors.at(-1)([Array(n).fill(1n)], scores);
+        assert.deepEqual(scores.data, original);
+      }
+      return { text: clear ? "Keep the high press." : "First pass." };
+    }, { tokenizer, model: { generation_config: { ...config, eos_token_id: 0 } } });
+    const swedish = Object.assign(async audio => {
+      swedishPasses++;
+      assert.equal(audio.filter(x => x > .01).length, 4900 * 16);
+      return { text: "Vi vann boll." };
+    }, { tokenizer });
+    assert.equal(await recognizeSpeech(primary, samples, { mixedFootball: true, swedish }),
+      (dominantSwedish ? "Vi vann boll." : "First pass. First pass.") + " Keep the high press.");
+    assert.equal(probes, 1);
+    assert.equal(swedishPasses, Number(dominantSwedish));
+  }
 });

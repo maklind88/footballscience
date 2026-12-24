@@ -10,7 +10,11 @@ const terms = [
   "defensive transition", "attacking transition", "positional play", "overload",
 ];
 
-export function footballVocabulary(tokenizer) {
+export function footballVocabulary(tokenizer, { swedish = false } = {}) {
+  // English technical phrases compete with Swedish homophones in the
+  // Swedish model. A prefix is stronger evidence than a first token.
+  const firstBoost = swedish ? 1.1 : .55;
+  const nextBoost = swedish ? 2.6 : 1.6;
   const starters = new Set();
   const continuations = [];
   for (const term of terms) {
@@ -34,15 +38,20 @@ export function footballVocabulary(tokenizer) {
     const logits = scores.data;
     const end = logits[tokenizer.eos_token_id];
     for (const id of starters) {
-      if (!likely.has(id) && logits[id] > end) logits[id] += .55;
+      if (!likely.has(id) && logits[id] > end) logits[id] += firstBoost;
     }
-    for (const id of likely) if (logits[id] > end) logits[id] += 1.6;
+    for (const id of likely) if (logits[id] > end) logits[id] += nextBoost;
     return scores;
   };
 }
 
 // Only join known spellings. Keep ordinary verbs like "we build up" intact.
-export function footballSpelling(text) {
+export function footballSpelling(text, accurate = true) {
+  if (accurate) text = text
+    .replace(/\[BLANK_AUDIO\]/gi, "").trim()
+    .replace(/\b(final|middle|defensive|attacking) therd\b/gi, "$1 third")
+    .replace(/\b(vår|vårt|våra|deras|en|i) (?:bild|build)-?up\b/gi, "$1 build-up")
+    .replace(/\b(vårt|våra) (build) up\b/gi, "$1 $2-up");
   return text
     .replace(/\b(counter)[ -]pressing\b/gi, "$1pressing")
     .replace(/\b(half)[ -]?(spaces?)\b/gi, (_, half, space) => half + "-" + space.toLowerCase())

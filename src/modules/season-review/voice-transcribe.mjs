@@ -4,7 +4,7 @@ import { env, pipeline } from "/assets/season-review/transformers-3.8.1/transfor
 import { recognizeSpeech } from "./voice-language.mjs";
 
 let transcribe, swedish;
-async function load(files) {
+async function load(files, accurate) {
   // Use the embedded single-threaded loader. No WebGPU, remote model lookup or proxy worker.
   Object.assign(env.backends.onnx.wasm, {
     wasmPaths: undefined, wasmBinary: new Uint8Array(files.wasm), numThreads: 1, proxy: false,
@@ -36,7 +36,8 @@ async function load(files) {
   }
   if (files["sv/config.json"]) {
     transcribe = await localModel("Xenova/whisper-tiny");
-    swedish = await localModel("KBLab/kb-whisper-tiny", "sv/");
+    const id = accurate ? "KBLab/kb-whisper-small" : "KBLab/kb-whisper-tiny";
+    swedish = await localModel(id, "sv/");
   } else {
     transcribe = await localModel("Xenova/whisper-base");
   }
@@ -47,11 +48,11 @@ async function load(files) {
 
 self.onmessage = async ({ data }) => {
   try {
-    if (data.type === "load") return await load(data.files);
+    if (data.type === "load") return await load(data.files, data.accurate === true);
     if (!transcribe || data.type !== "run" || !(data.samples instanceof Float32Array) ||
         !data.samples.length || data.samples.length > 121 * 16000) throw new Error();
     const text = await recognizeSpeech(transcribe, data.samples, {
-      mixedFootball: data.mixedFootball === true, swedish,
+      mixedFootball: data.mixedFootball === true, swedish, accurate: data.accurate === true,
       onPart: (part, total) => postMessage({ type: "progress", part, total }),
     });
     postMessage({ type: "result", text });

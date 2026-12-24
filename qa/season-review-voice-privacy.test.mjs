@@ -64,15 +64,35 @@ test("Reflection warm-up only checks pinned cached assets and never passes audio
       return new Response(new Uint8Array(2248));
     },
   });
-  await request("check-reflection");
-  self.onmessage({ data: { type: "download-reflection", samples: new Float32Array(8) } });
+  await request("check-accurate-reflection");
+  self.onmessage({ data: { type: "download-accurate-reflection", samples: new Float32Array(8) } });
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(replies, ["permission"]);
   assert.equal(calls.length, 0);
-  await request("download-reflection");
+  await request("download-accurate-reflection");
   assert.deepEqual(replies, ["permission", "error"]);
   assert.deepEqual(calls, [[
     "https://huggingface.co/Xenova/whisper-tiny/resolve/5332fcc35e32a33b86612b9a57a89be7906102b1/config.json",
     "omit", "no-referrer", undefined,
   ]]);
+});
+
+test("The pre-upgrade Swedish fallback is strictly cache-only and cannot be asked to upload audio", async () => {
+  const self = {}, requests = [], replies = [];
+  const cache = { match: async url => { requests.push(url); return undefined; } };
+  let complete;
+  const ready = new Promise(resolve => { complete = resolve; });
+  runInNewContext(read(download.slice(1)), {
+    self, crypto, Response, caches: { open: () => cache },
+    postMessage(data) { replies.push(data.type); complete(); },
+    fetch: async () => { requests.push("network"); throw new Error(); },
+  });
+  self.onmessage({ data: "check-reflection" });
+  await ready;
+  self.onmessage({ data: "download-previous-reflection" });
+  self.onmessage({ data: { type: "check-reflection", samples: new Float32Array(8) } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(replies, ["permission"]);
+  assert.equal(requests.length, 1);
+  assert.match(requests[0], /^https:\/\/huggingface\.co\/Xenova\/whisper-tiny\/resolve\/[a-f0-9]{40}\/config\.json$/);
 });

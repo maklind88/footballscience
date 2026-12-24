@@ -101,6 +101,41 @@ async function refreshMedical(page) {
   expect(await page.evaluate(key => window.footballScienceCentralState.hydrate({ keys: [key], fresh: true }), key)).toBe(true);
 }
 
+test("a large verified Medical read stays out of localStorage during passive roster and participation updates", async ({ page }) => {
+  const server = createServer();
+  const baseline = JSON.stringify({ rosterVersion: "qa-intent", players: [{ ...player, photo: "x".repeat(2_800_000) }],
+    records: [{ id: "qa-old", playerId: player.id, date: "2026-10-21", participation: 50,
+      actualParticipation: "not-logged", createdAt: "2026-10-21T10:00:00Z" }], injuryPlans: [] });
+  server.entries[key] = baseline;
+  await install(page, server);
+  await page.addInitScript(key => {
+    localStorage.setItem("qa-reserve", "b".repeat(1_600_000));
+    const set = Storage.prototype.setItem;
+    window.__medicalWrites = [];
+    Storage.prototype.setItem = function(name, value) {
+      if (this === localStorage && name === key) window.__medicalWrites.push(value.length);
+      return set.call(this, name, value);
+    };
+  }, key);
+  await page.goto("/?workspace=home");
+  await refreshMedical(page);
+  const inspect = () => page.evaluate(key => ({
+    source: window.footballScienceCentralState.getCachedValueInfo(key).source,
+    nativeLength: window.__setPiecesNativeGet.call(localStorage, key)?.length ?? null, writes: window.__medicalWrites,
+  }), key);
+  const expected = { source: "central-read-budget", nativeLength: null, writes: [] };
+  expect(await inspect()).toEqual(expected);
+  await ready(page);
+  expect(await inspect()).toEqual(expected);
+  await page.reload();
+  await ready(page);
+  await refreshMedical(page);
+  expect(await inspect()).toEqual(expected);
+  await expectNoMedicalIssue(page);
+  expect(server.writes).toEqual([]);
+  expect(server.entries[key]).toBe(baseline);
+});
+
 test("Home and Medical do not save roster or historical changes when the Medical cache is full", async ({ page }) => {
   const server = createServer();
   const medicalOnly = { id: "qa-medical-only", name: "Synthetic Former Player", position: "Defender" };

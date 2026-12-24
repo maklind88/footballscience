@@ -1102,6 +1102,12 @@ async function getActiveAccessToken() {
     try { window.localStorage.setItem(key, value); }
     finally { cachingReadKey = ""; }
   }
+  const largeMedicalRead = (key, value) => key === MEDICAL_TEAM_STATE_KEY &&
+    typeof value === "string" && value.length * 2 >= 4 * 1024 * 1024;
+  function useBudgetedRead(key, value, readScope) {
+    setCentralCachedValue(key, value, { source: "central-read-budget", durable: false, serverBacked: true, readScope });
+    setCentralCacheFallbackState(key, false);
+  }
   // Leave space for edits and save metadata. This is an admission budget for
   // new, large server projections only, not an estimate of browser quota.
   function exceedsReadCacheBudget(key, value, metadata, scope) {
@@ -1121,6 +1127,9 @@ async function getActiveAccessToken() {
           (cached.source && !["central-hydration", "central-read-budget", "central-acknowledgement"].includes(cached.source)) ||
           (cached.readScope && cached.readScope !== scope) ||
           (key === MEDICAL_TEAM_STATE_KEY && (hasMedicalRecoverySeparation() || read(MEDICAL_RECOVERY_MARKER_KEY)))) return false;
+      // Medical can be the first key at login, before the other modules
+      // occupy their normal space. Cap that individual read as well.
+      if (largeMedicalRead(key, value)) return true;
       const budget = 6 * 1024 * 1024;
       let bytes = (key.length + value.length) * 2;
       for (let i = 0; i < storage.length && bytes <= budget; i++) {
@@ -1134,8 +1143,7 @@ async function getActiveAccessToken() {
   function cacheCentralStateValue(key, value, metadata) {
     const readScope = metadata && getCentralReadScope();
     if (exceedsReadCacheBudget(key, value, metadata, readScope)) {
-      setCentralCachedValue(key, value, { source: "central-read-budget", durable: false, serverBacked: true, readScope });
-      setCentralCacheFallbackState(key, false);
+      useBudgetedRead(key, value, readScope);
       return false;
     }
     try {
@@ -1157,6 +1165,35 @@ async function getActiveAccessToken() {
       setCentralCacheFallbackState(key, true);
       return false;
     }
+  }
+  function scheduleMedicalReadMaintenance(server, revision, scope, isCurrent) {
+    const key = MEDICAL_TEAM_STATE_KEY;
+    if (!largeMedicalRead(key, server) || authState.devMode || !nativeLocalStorageRemoveItem) return;
+    const cache = getCentralCachedValueInfo(key);
+    if (!cache.durable || !cache.serverBacked || cache.readScope !== scope || !largeMedicalRead(key, cache.value)) return;
+    const value = cache.value;
+    const current = () => {
+      const view = getCentralCachedValueInfo(key);
+      return isCurrent() && !centralState.hydrating && !centralState.lastError && !centralState.lastWriteError &&
+        !volatileMedicalRecoveryMarker && !hasMedicalRecoverySeparation() && canCurrentUserAutomaticallyWriteCentralStateKey(key) &&
+        centralState.metadata[key]?.revision === revision && view.readScope === scope && view.durable &&
+        view.serverBacked && view.source === "central-hydration" && view.value === value;
+    };
+    window.setTimeout(async () => {
+      try {
+        if (!current() || (value !== server && !centralJsonEquals(stripCentralStateLocalUiFields(value, MEDICAL_LOCAL_UI_FIELDS),
+          stripCentralStateLocalUiFields(server, MEDICAL_LOCAL_UI_FIELDS)))) return;
+        const { releaseMedicalReadCache } = await import("./src/core/medical-read-cache.mjs");
+        await releaseMedicalReadCache({ win: window, key, scope, revision, value, isCurrent: current,
+          read: name => nativeLocalStorageGetItem.call(window.localStorage, name),
+          remove: name => nativeLocalStorageRemoveItem.call(window.localStorage, name),
+          useMemory: () => {
+            useBudgetedRead(key, value, scope);
+            window.footballScienceDataSafety?.refreshStatus?.();
+          },
+        });
+      } catch { /* A failed check leaves the server read available. */ }
+    }, 0);
   }
   function shouldRecoverMedicalCentralState(key, pendingEntry = {}, metadataEntry = {}, options = {}) {
     return (
@@ -1807,6 +1844,12 @@ async function getActiveAccessToken() {
           if (!pendingEntry.pendingCentralSync && !hasMedicalRecoverySeparation()) {
             // The acknowledged owner returned; this is a cache refresh, not another recovery archive.
             removeCentralCachedValue(key);
+            if (exceedsReadCacheBudget(key, readValue, metadataEntry, getCentralReadScope())) {
+              useBudgetedRead(key, readValue, getCentralReadScope());
+              nextMetadata[key] = metadataEntry;
+              hydratedRevisionEntries.push([key, metadataEntry]);
+              return;
+            }
             let durable = true;
             try {
               writeCentralReadCache(key, readValue);
@@ -2077,6 +2120,7 @@ async function getActiveAccessToken() {
       centralState.lastSyncedAt = new Date().toISOString();
       centralState.lastFetchedAt = centralState.lastSyncedAt;
       scheduleLibraryMaintenance(entries, metadata, isCurrent);
+      scheduleMedicalReadMaintenance(entries[MEDICAL_TEAM_STATE_KEY], metadata[MEDICAL_TEAM_STATE_KEY]?.revision, readScope, isCurrent);
       if (!authState.devMode && librarySaveBridge) window.setTimeout(() => librarySaveBridge.replay(), 0);
       window.dispatchEvent(
         new CustomEvent("footballscience:central-state-ready", {

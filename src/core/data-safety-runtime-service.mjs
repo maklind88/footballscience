@@ -1095,6 +1095,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
     queueSnapshot("startup");
     refreshStatus();
     win.footballScienceDataSafety = {
+      refreshStatus: queueStatusRefresh,
       reportSaveIssue: (key, message) => {
         if (!isProtectedStorageKey(key)) return;
         const report = handleWriteError(key, new Error(message));

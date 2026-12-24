@@ -360,7 +360,12 @@ export function createMedicalRuntimeStateService(deps = {}) {
   }
 
   function readMedicalState() {
-    medicalReadScope = win.footballScienceCentralState?.getReadScope?.() || "";
+    const bridge = win.footballScienceCentralState;
+    medicalReadScope = bridge?.getReadScope?.() || "";
+    // The server read can be memory-only. Startup seeding, auto-closing
+    // participation in the view and parse fallbacks must not turn that read
+    // into a new local generation or overwrite its retry baseline.
+    const standalone = !bridge?.isCentralKey?.(medicalTeamStorageKey) || bridge.getStatus?.()?.localDev === true;
     try {
       const raw = win.localStorage.getItem(medicalTeamStorageKey);
       const retryContext = readRetryContext(raw);
@@ -375,7 +380,7 @@ export function createMedicalRuntimeStateService(deps = {}) {
         !raw || (!parsed?.rosterVersion && Array.isArray(parsed?.players) && parsed.players.length === 0);
       const shouldPersistAutoClosedActual = canViewPrivateMedicalDetails()
         && hasAutoClosedMedicalActualRecords(parsed?.records, state.records);
-      if (shouldPersistSeededRoster || shouldPersistAutoClosedActual) {
+      if (standalone && (shouldPersistSeededRoster || shouldPersistAutoClosedActual)) {
         try {
           setMedicalStateStorageValue(state, true);
         } catch {
@@ -386,6 +391,7 @@ export function createMedicalRuntimeStateService(deps = {}) {
       return trackMedicalRead(viewPreferences.apply(state), retryContext);
     } catch {
       const state = sanitizeMedicalStateForCurrentUser(cloneMedicalState({}));
+      if (!standalone) return viewPreferences.apply(state);
       try {
         setMedicalStateStorageValue(state, true);
       } catch {

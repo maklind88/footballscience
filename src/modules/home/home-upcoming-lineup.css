@@ -2,6 +2,7 @@
   --match-accent: #305386;
   --match-red: #ac394d;
   --match-tint: #fff0f1;
+  --match-banner: linear-gradient(115deg, #e5effa 38%, #f7fafd 53%, #f0eaf9 78%);
   position: relative;
   container: match-card / inline-size;
   display: flex;
@@ -24,6 +25,7 @@ body.is-dark-mode .dashboard-upcoming-lineup-card {
   --match-accent: var(--fs-accent);
   --match-red: var(--fs-danger);
   --match-tint: var(--fs-danger-soft);
+  --match-banner: linear-gradient(115deg, #273c56 38%, #202f44 53%, #392e53 78%);
 }
 
 .dashboard-upcoming-lineup-card:has(.dashboard-match-history[open]) {
@@ -90,14 +92,18 @@ body.is-dark-mode .dashboard-upcoming-lineup-card {
   min-height: 8.2rem;
   border-radius: .82rem;
   /* Keep the fixture surface legible under the platform dark-button overrides. */
-  background: linear-gradient(116deg, #132541, #1e416c) !important;
-  color: #fff !important;
+  background: var(--match-banner) !important;
+  color: var(--home-tint-ink) !important;
   text-align: center;
   overflow-wrap: anywhere;
   line-height: 1.2;
 }
 
 .dashboard-upcoming-lineup-card button.dashboard-match-banner:hover {
+  filter: brightness(.97);
+}
+
+body.is-dark-mode .dashboard-upcoming-lineup-card button.dashboard-match-banner:hover {
   filter: brightness(1.1);
 }
 
@@ -133,7 +139,7 @@ body.is-dark-mode .dashboard-upcoming-lineup-card {
 }
 
 .dashboard-match-banner .dashboard-match-mark img {
-  filter: drop-shadow(0 1px 2px #06142966);
+  filter: drop-shadow(0 1px 1px #18253720);
 }
 
 .dashboard-match-shield {
@@ -168,7 +174,7 @@ body.is-dark-mode .dashboard-upcoming-lineup-card {
 }
 
 .dashboard-match-time small {
-  color: #d6e3f7;
+  color: var(--home-tint-muted);
   font-size: .75rem;
   font-weight: 500;
 }

@@ -15,6 +15,10 @@
   --home-link: #305386;
   --home-now: #a54151;
   --home-navy: #19273c;
+  --home-tint-ink: #182e4b;
+  --home-tint-muted: #465e79;
+  --home-date-fill: #d3e3f0;
+  --home-date-rule: #b34655;
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(21rem, 1fr);
   gap: .8rem;
@@ -26,6 +30,16 @@ body.is-dark-mode .home-coach-day {
   --home-link: var(--fs-accent);
   --home-now: var(--fs-danger);
   --home-navy: var(--fs-scene);
+  --home-tint-ink: #f1f6ff;
+  --home-tint-muted: #c9d6e6;
+  --home-date-fill: #2a425c;
+  --home-date-rule: #e9a2ad;
+}
+
+/* Keep the platform's dark-mode strong/small rules on the same palette as their card. */
+.home-coach-day :is(.home-date, .dashboard-match-banner, .leaderboard-home-state.is-empty) {
+  --fs-text-strong: var(--home-tint-ink);
+  --fs-text-muted: var(--home-tint-muted);
 }
 
 .home-coach-column {
@@ -120,14 +134,14 @@ body.is-dark-mode .home-coach-day {
   align-items: center;
   justify-content: center;
   gap: .375rem;
-  background: #162a46;
-  color: #e2ecfb;
+  background: var(--home-date-fill);
+  color: var(--home-tint-muted);
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
 }
 .home-date span { font-size: .75rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
 .home-date strong {
-  color: #fff;
+  color: var(--home-tint-ink);
   font-size: clamp(2rem, 9.5cqw, 2.56rem);
   font-weight: 680;
   line-height: 1.05;
@@ -140,7 +154,7 @@ body.is-dark-mode .home-coach-day {
   height: 2px;
   margin: .75rem auto .375rem;
   border-radius: 1px;
-  background: #e3bb73;
+  background: var(--home-date-rule);
 }
 .home-date small { font-size: .71rem; font-weight: 500; white-space: nowrap; }
 

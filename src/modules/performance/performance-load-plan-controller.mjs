@@ -346,16 +346,17 @@ export function createLoadPlanController(seed, isSample, persistence, render) {
       reviewEditing = false;
       reviewJump = null;
     }
-    current.days = days;
-    const reviewDays = teamView === "compare" && current.activityIds
+    const reviewDays = current.activityIds
       ? days.map((day) => ({ ...day, activities: day.activities.filter(({ id }) => current.activityIds.has(id)) }))
       : days;
+    current.days = reviewDays;
+    activities = reviewDays.flatMap(day => day.activities);
     const review = selectReviewSession(reviewDays, sources.events, overview.selected.date, reviewDate, reviewActivityId, current.activityIds);
     const teamPlayers = players;
     const reviewReady = current.phase === "ready" && mode === "team" && teamView === "review" && review.activity;
     const recommendation = reviewReady ? sources.getAvailability?.(review.day.date, teamPlayers) : null;
     return {
-      days, players, selected, playerUnavailable, mode, referenceScope, status, draft, isSample, persisted: Boolean(persistence),
+      days: reviewDays, players, selected, playerUnavailable, mode, referenceScope, status, draft, isSample, persisted: Boolean(persistence),
       phase: current.phase, canEdit: current.canEdit, retry: current.conflict,
       week, activityId, feedbackForm, teamView, teamPlayers, editableActivity,
       readTeamInput, getTeamWeekTotals, gps, showGps: gpsPreference ?? gps.hasRows,

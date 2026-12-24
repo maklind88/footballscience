@@ -1,3 +1,4 @@
+import { renderBalance, renderMethod } from "./performance-balance.mjs";
 import { renderBriefing } from "./performance-briefing.mjs";
 import { positionGroup } from "./performance-squad-roster.mjs";
 import { renderQuality } from "./performance-data-review.mjs";
@@ -21,6 +22,10 @@ export const performanceViews = Object.freeze({
   checkins: "Wellness & RPE",
   positions: "Positions",
   testing: "Testing",
+  intake: "Add data",
+  exposure: "Participation",
+  balance: "Week balance",
+  method: "Planning references",
   drills: "Drill Library",
   data: "Data Review",
   "gps-history": "GPS History",
@@ -31,14 +36,14 @@ const unavailableMetrics = {
   gps: "GPS coverage is shown in Team week",
   wellness: "Requires check-in access",
   rpe: "Requires check-in access",
-  testing: "Testing results not connected",
+  testing: "Requires Performance staff access",
 };
 const sections = [
-  ["overview", "Today", ["overview", "checkins", "session"]],
-  ["load-plan", "Team week", ["load-plan", "microcycle", "drills"]],
+  ["overview", "Today", ["overview", "checkins", "exposure", "session"]],
+  ["load-plan", "Team week", ["load-plan", "microcycle", "drills", "balance", "method"]],
   ["players", "Players", ["players", "player", "positions", "testing"]],
   ["season", "Monitoring", ["season"]],
-  ["data", "Data", ["data", "gps-history"]],
+  ["data", "Data", ["data", "gps-history", "intake"]],
 ];
 
 function navigation(ctx) {
@@ -49,11 +54,11 @@ function navigation(ctx) {
   const primary = visible.map(([key, label]) => action(escape, "view", key, label,
     `${key === active ? ' aria-current="page"' : ""}${key === "load-plan" ? ' aria-label="Open Team week"' : ""}`)).join("");
   const secondary = {
-    overview: [["overview", "Day brief"], ...(ctx.checkinsEnabled ? [["checkins", "Wellness & RPE"]] : []), ["session", "Session details"]],
-    "load-plan": [["load-plan", "Workload"], ["microcycle", "Week structure"], ["drills", "Drill Library"]],
+    overview: [["overview", "Day brief"], ...(ctx.checkinsEnabled ? [["checkins", "Wellness & RPE"], ["exposure", "Participation"]] : []), ["session", "Session details"]],
+    "load-plan": [["load-plan", "Workload"], ["balance", "Week balance"], ["microcycle", "Week structure"], ["drills", "Drill Library"], ["method", "References"]],
     players: [["players", "Squad"], ["positions", "Positions"], ["testing", "Testing"]],
     season: [],
-    data: [["data", "Data Review"], ...(ctx.gpsHistoryEnabled ? [["gps-history", "GPS History"]] : [])],
+    data: [["data", "Data Review"], ...(ctx.checkinsEnabled ? [["intake","Add data"]] : []), ...(ctx.gpsHistoryEnabled ? [["gps-history", "GPS History"]] : [])],
   }[active] ?? [];
   const links = secondary.map(([key, label]) => action(escape, "view", key, label,
     ` aria-pressed="${view === key}"`)).join("");
@@ -216,6 +221,7 @@ function playerDetail(ctx) {
     ${playerTraining(ctx, player)}
     <div class="pr-source-links">${ctx.loadPlanningEnabled ? action(ctx.escape, "plan-player", player.id, "Open player's load plan ›", ' class="pr-source"') : ""}
     ${ctx.checkinsEnabled ? action(ctx.escape, "player-checkins", player.id, "Wellness &amp; RPE ›", ' class="pr-source"') : ""}
+    ${ctx.checkinsEnabled ? action(ctx.escape, "player-tests", player.id, "Physical tests ›", ' class="pr-source"') : ""}
     ${sourceLink(ctx, "player-profiles", "Squad")}${sourceLink(ctx, "idp", "Player Development")}</div>`, { subtitle: dateLabel(ctx.date) });
 }
 
@@ -234,7 +240,7 @@ function positionGroups(ctx) {
 
 function seasonMonitoring(ctx) {
   const { escape, summary, measuredRange, range } = ctx;
-  return panel("Season Monitoring", `${renderGpsRange(measuredRange, summary)}<h3>Planned activity</h3><dl class="pr-paired">
+  return panel("Season Monitoring", `${renderGpsRange(measuredRange, summary, ctx.trend)}<h3>Planned activity</h3><dl class="pr-paired">
     <div><dt>Planned block time</dt><dd>${minutes(summary.minutes)}</dd></div>
     <div><dt>Trainings scheduled</dt><dd>${summary.trainings}</dd></div><div><dt>Matches scheduled</dt><dd>${summary.matches}</dd></div>
     </dl><ul class="pr-season-list">${summary.plans.map(({ date, plan }) => `<li>${action(escape, "day", date,
@@ -263,7 +269,7 @@ function dataReview(ctx) {
     <div><dt>Periodization load focus</dt><dd>${ctx.canRead("periodization") ? ctx.escape(selected.physicalLoad || "Not set") : "Access restricted"}</dd></div>
     <div><dt>Session Planner blocks</dt><dd>${ctx.canRead("session-planner") ? selected.plan?.blocks.length || 0 : "Access restricted"}</dd></div>
     <div><dt>Medical recommendations recorded</dt><dd>${ctx.canRead("medical-team") ? `${squad.length - counts.unknown} of ${squad.length}` : "Access restricted"}</dd></div>
-    ${Object.entries(unavailableMetrics).map(([key, value]) => `<div><dt>${{ gps: "External load", wellness: "Wellness", rpe: "Internal load", testing: "Physical Testing" }[key]}</dt><dd>${ctx.checkinsEnabled && ["wellness", "rpe"].includes(key) ? action(ctx.escape, "view", "checkins", "Open check-ins ›", ' class="pr-link"') : value}</dd></div>`).join("")}
+    ${Object.entries(unavailableMetrics).map(([key, value]) => `<div><dt>${{ gps: "External load", wellness: "Wellness", rpe: "Internal load", testing: "Physical Testing" }[key]}</dt><dd>${ctx.checkinsEnabled && ["wellness", "rpe"].includes(key) ? action(ctx.escape, "view", "checkins", "Open check-ins ›", ' class="pr-link"') : ctx.checkinsEnabled && key === "testing" ? action(ctx.escape, "view", "testing", "Open tests ›", ' class="pr-link"') : value}</dd></div>`).join("")}
     <div><dt>Official player match minutes</dt><dd>No connected source</dd></div></dl>`, { subtitle: "Source coverage for the selected date" });
 }
 
@@ -272,7 +278,11 @@ export function renderPerformanceRoom(ctx) {
   const nav = navigation(ctx);
   const match = overview.nextMatch;
   const heading = performanceViews[view] || (view === "session" ? "Session Details" : "Player Profile");
+  const register = () => ctx.checkinsEnabled
+    ? '<section class="pr-panel pr-register" data-pr-register></section>' : placeholder("Performance staff access required.");
   const views = {
+    balance: () => renderBalance(ctx),
+    method: () => renderMethod(),
     overview: () => renderBriefing(ctx),
     coach: () => renderBriefing(ctx),
     microcycle: () => `
@@ -283,8 +293,10 @@ export function renderPerformanceRoom(ctx) {
     players: () => players(ctx),
     player: () => playerDetail(ctx),
     positions: () => positionGroups(ctx),
-    testing: () => panel("Physical Testing", placeholder(`${unavailableMetrics.testing}. Speed, strength, CMJ and aerobic capacity will appear when a source is connected.`)),
-    drills: () => drillLibrary(ctx),
+    testing: register,
+    intake: register,
+    exposure: register,
+    drills: () => drillLibrary(ctx) + (ctx.checkinsEnabled ? register() : ""),
     data: () => renderQuality(ctx) + dataReview(ctx),
     checkins: () => renderPerformanceCheckins(ctx.checkinView, escape),
     "gps-history": () => `${renderGpsHistory(ctx.history, escape)}<div data-pr-gps-test-report hidden></div>`,

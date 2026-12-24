@@ -32,6 +32,27 @@ export function createPlayerReference(read) {
       cell.textContent = `${formatLoad(value.average, metric)} ${metric.unit} `;
       cell.append(source);
     }
+    if (history.byType && !host.querySelector("[data-pr-split]")) {
+      const detail = host.ownerDocument.createElement("details");
+      detail.dataset.prSplit = "";
+      const title = host.ownerDocument.createElement("summary");
+      title.textContent = "Training, recovery and match references";
+      detail.append(title);
+      for (const [type,label] of [["training","Training"],["recovery","Recovery"],["match","Match"]]) {
+        const line = host.ownerDocument.createElement("p");
+        line.textContent = label+" · "+loadMetrics.map(metric => {
+          const stat = history.byType[type]?.[metric.key];
+          const result = stat?.count >= history.minimumSessions && Number.isFinite(stat.average)
+            ? formatLoad(stat.average,metric)+" "+metric.unit : "—";
+          return metric.short+" "+result+" ("+(stat?.count || 0)+")";
+        }).join(" · ");
+        detail.append(line);
+      }
+      const hint = host.ownerDocument.createElement("small");
+      hint.textContent = "Session averages · counts in brackets. Includes partial appearances. Compare similar participation minutes.";
+      detail.append(hint);
+      host.append(detail);
+    }
     note.textContent = `Per session · ${dateLabel(history.from)} – ${dateLabel(history.through)}. Saved player values take priority, then GPS history (${history.minimumSessions}+ sessions), position and team.`;
   }
 

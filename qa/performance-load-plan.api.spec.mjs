@@ -462,7 +462,7 @@ test("an archived GPS baseline uses the four weeks up to the archive day when a 
     return Response.json(result.body, { status: result.status });
   });
   const baseline = await adapter.readGpsPlayerBaseline("2026-11-30", formerId, new AbortController().signal, { archived: true });
-  expect(baseline).toEqual({ status: "ready", from: "2026-10-28", through: "2026-11-24", minimumSessions: 3, metrics: {
+  expect(baseline).toEqual({ byType: {training:baseline.metrics,recovery:{},match:{}}, status: "ready", from: "2026-10-28", through: "2026-11-24", minimumSessions: 3, metrics: {
     distance: { count: 3, average: 3000 }, hsr: { count: 3, average: 300 }, sprint: { count: 3, average: 0 },
   } });
 });
@@ -579,6 +579,11 @@ test("a personal GPS baseline averages only the selected player's comparable pub
   expect(result.body).toEqual({
     ok: true, week, playerId, gpsBaseline: {
       status: "ready", from: "2026-10-26", through: "2026-11-22", minimumSessions: 3,
+      byType: {
+        training:{ distance:{count:2,average:null}, hsr:{count:1,average:null}, sprint:{count:2,average:null} },
+        match:{ distance:{count:1,average:null}, hsr:{count:1,average:null}, sprint:{count:1,average:null} },
+        recovery:{},
+      },
       metrics: { distance: { count: 3, average: 3500 }, hsr: { count: 2, average: null }, sprint: { count: 3, average: 50 } },
     },
   });

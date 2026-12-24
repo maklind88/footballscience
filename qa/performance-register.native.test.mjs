@@ -37,4 +37,11 @@ test("Source register protects tenant, original, retries, revisions and overlapp
   await assert.rejects(commit(drill(1,10)));
   assert.equal((await commit(drill(1,60))).revision,2);
   assert.equal((await commit(query(1,"gps"))).items.length,0);
+  await sql(`update public.platform_memberships set role='performance' where user_id='${id(2)}';`);
+  const second = q => q.replace(id(101),id(102)).replace(id(301),id(302)).replace(id(1),id(2));
+  assert.equal((await commit(second(write(0,41)))).items[0].value,41);
+  assert.equal((await commit(query(1))).items[0].value,36);
+  await assert.rejects(service(query(2)));
+  await assert.rejects(service(query(3)));
+  await assert.rejects(service(query(1).replace(id(301),id(303))));
 });

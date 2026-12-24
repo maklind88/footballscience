@@ -9,6 +9,7 @@ import { createGpsHistory } from "./performance-gps-history.mjs";
 import { createPlayerReference } from "./performance-player-reference.mjs";
 import { createGpsRange } from "./performance-gps-range.mjs";
 import { createGpsTestReport } from "./performance-gps-test-report.mjs";
+import { createRegister } from "./performance-register.mjs";
 import { updateGpsDelta } from "./performance-week-gps.mjs";
 
 export function createPerformanceSurface(context) {
@@ -24,6 +25,16 @@ export function createPerformanceSurface(context) {
   const gpsTestReport = persistence ? createGpsTestReport(persistence) : null;
   const checkins = persistence ? createPerformanceCheckins(persistence, render) : null;
   const canOpenCheckins = () => Boolean(checkins && (context.canUseCheckins?.() ?? true));
+  let registerPlayer = "";
+  let registerKind = "test";
+  const register = createRegister(context.getLoadPlanToken, (kind,id) => {
+    registerKind = kind;
+    registerPlayer = id;
+    view = "intake";
+    render();
+  });
+  let balance;
+  let trend = "distance";
   let checkinPlayer = "";
   let scope;
   let date;
@@ -40,6 +51,9 @@ export function createPerformanceSurface(context) {
       gpsRange?.reset();
       gpsTestReport?.reset();
       reference?.reset();
+      register.reset();
+      registerPlayer = "";
+      registerKind = "test";
       checkins?.reset();
       return;
     }
@@ -56,6 +70,7 @@ export function createPerformanceSurface(context) {
       date = isValidDate(requestedDate) ? requestedDate : getToday();
       playerId = "";
       metric = "minutes";
+      balance = { metric:"distance", match:false, group:"" };
       range = "7";
       availabilityFilter = "all";
       focusKey = "";
@@ -64,10 +79,13 @@ export function createPerformanceSurface(context) {
       gpsRange?.reset();
       gpsTestReport?.reset();
       reference?.reset();
+      register.reset();
+      registerPlayer = "";
+      registerKind = "test";
       checkins?.reset();
       if (view === "load-plan" && profileId) loadPlan.openPlayer(profileId);
     }
-    if (view === "checkins" && !canOpenCheckins()) {
+    if (["checkins","intake","exposure"].includes(view) && !canOpenCheckins()) {
       checkins?.reset();
       view = loadPlan ? "load-plan" : "overview";
     }
@@ -76,7 +94,7 @@ export function createPerformanceSurface(context) {
     const summary = view === "season" ? summarizePlannedRange({ date, range, ...sources }) : null;
     const measuredRange = summary ? gpsRange?.getRange(summary) : null;
     const team = getTeam();
-    const planning = ["load-plan", "overview", "coach", "data", "players", "player", "positions"].includes(view) ? loadPlan?.getView(overview, sources) : null;
+    const planning = ["load-plan", "overview", "coach", "data", "players", "player", "positions", "exposure", "intake", "drills", "testing", "balance"].includes(view) ? loadPlan?.getView(overview, sources) : null;
     if (planning?.phase === "ready") {
       overview.squad = planning.teamPlayers;
       overview.counts = countAvailability(planning.teamPlayers);
@@ -86,7 +104,7 @@ export function createPerformanceSurface(context) {
       planning.teamView === "review" && planning.review.activity;
     let checkinView = null;
     let reviewCheckins = null;
-    if (view === "checkins" || ((reviewingSession || view === "overview") && canOpenCheckins())) {
+    if (view === "checkins" || ((reviewingSession || view === "overview" || view === "exposure") && canOpenCheckins())) {
       const squadIds = sources.players.map(({ id }) => id);
       if (view === "checkins") {
         if (checkinPlayer && !squadIds.includes(checkinPlayer)) checkinPlayer = "";
@@ -99,11 +117,13 @@ export function createPerformanceSurface(context) {
     const previousMatrix = root.querySelector(".pr-week-grid-wrap");
     const matrixScroll = previousMatrix ? { left: previousMatrix.scrollLeft, top: previousMatrix.scrollTop } : null;
     root.innerHTML = renderPerformanceRoom({
-      overview, sources, summary, measuredRange, date, today: getToday(), view, metric, range, playerId, availabilityFilter,
+      overview, sources, summary, measuredRange, date, today: getToday(), view, metric, balance, trend, range, playerId, availabilityFilter,
       canRead: context.isSampleLoadPlan ? () => false : canRead,
       escape: context.escapeHtml, teamName: getTeamName(), teamLogo: getLogo(team || {}),
       planning, history, checkinView, reviewCheckins, checkinsEnabled: canOpenCheckins(), gpsHistoryEnabled: Boolean(gpsHistory), loadPlanningEnabled: Boolean(loadPlan), isSample: context.isSampleLoadPlan,
     });
+    register.mount(root.querySelector("[data-pr-register]"), { date, today:getToday(), planning, view,
+      playerId:registerPlayer, checkins:reviewCheckins, kind:({exposure:"exposure",drills:"drill",testing:"test"})[view] || registerKind });
     reference?.mount(root.querySelector("[data-pr-reference-player]"), planning?.week);
     gpsTestReport?.mount(root.querySelector("[data-pr-gps-test-report]"), sources.isArchived);
     if (matrixScroll) root.querySelector(".pr-week-grid-wrap")?.scrollTo(matrixScroll);
@@ -123,7 +143,14 @@ export function createPerformanceSurface(context) {
       case "source":
         openSource(prValue, isValidDate(prDate) ? prDate : undefined);
         return;
+      case "player-tests":
+        if (!canOpenCheckins()) return;
+        registerPlayer = prValue;
+        view = "testing";
+        break;
       case "view":
+        registerPlayer = "";
+        registerKind = "test";
         if (prValue === "gps-history" && !gpsHistory) return;
         if (prValue === "checkins" && !canOpenCheckins()) return;
         if (prValue === "load-plan" && !loadPlan?.setMode("team")) return;
@@ -190,6 +217,12 @@ export function createPerformanceSurface(context) {
         break;
       case "today":
         date = getToday();
+        break;
+      case "balance-type":
+        balance.match = prValue === "match";
+        break;
+      case "balance-metric":
+        balance.metric = prValue;
         break;
       case "metric":
         metric = prValue;
@@ -267,7 +300,7 @@ export function createPerformanceSurface(context) {
     }
     focusKey = control.dataset.prFocus;
     if (view !== "season") gpsRange?.reset();
-    if (!["checkins", "load-plan", "overview"].includes(view)) checkins?.reset();
+    if (!["checkins", "load-plan", "overview", "exposure"].includes(view)) checkins?.reset();
     if (["availability", "player", "plan-mode"].includes(prAction) || (prAction === "view" && !control.closest(".pr-navigation"))) {
       focusKey = "detail-title";
     }
@@ -278,6 +311,12 @@ export function createPerformanceSurface(context) {
     if (!isActive()) return;
     if (event.target.matches("[data-pr-date-picker]") && isValidDate(event.target.value)) {
       date = event.target.value;
+      render();
+    } else if (view === "season" && event.target.matches("[data-pr-trend]")) {
+      trend = event.target.value;
+      render();
+    } else if (view === "balance" && event.target.matches("[data-pr-unit]")) {
+      balance.group = event.target.value;
       render();
     } else if (view === "data" && event.target.matches("[data-pr-quality-activity]")) {
       if (loadPlan?.requestReviewJump(date, event.target.value)) render();
@@ -299,6 +338,13 @@ export function createPerformanceSurface(context) {
       }
     } else if (view === "checkins" && event.target.matches("[data-pr-rpe-all]")) {
       for (const input of event.target.form.querySelectorAll('input[name="playerId"]')) input.checked = event.target.checked;
+    } else if (view === "load-plan" && event.target.matches("[data-pr-bulk-unit]")) {
+      for (const box of event.target.form.querySelectorAll(".pr-review-select-player")) {
+        box.checked = !!event.target.value && box.dataset.prRole === event.target.value;
+      }
+    } else if (event.target.matches(".pr-review-select-player")) {
+      const picker = event.target.form.querySelector("[data-pr-bulk-unit]");
+      if (picker) picker.value = "";
     } else if (view === "load-plan" && loadPlan?.selectFromEvent(event)) {
       render();
     }

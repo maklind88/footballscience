@@ -27,6 +27,7 @@ function sessionPlan(session) {
       minutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null,
       intensity: block.intensity,
       exerciseId: block.libraryExerciseId,
+      blockId: block.id,
     };
   });
   if (!blocks.length) return null;

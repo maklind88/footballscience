@@ -32,7 +32,7 @@ test("The coach can save one thought in any season without choosing a template o
   const field = dialog.getByRole("textbox", { name: "Reflection", exact: true });
   await expect(field).toBeFocused();
   await expect(dialog.locator("textarea:visible")).toHaveCount(1);
-  await expect(dialog.getByRole("combobox")).toHaveCount(0);
+  await expect(dialog.getByRole("combobox", { name: "Spoken language" })).toHaveValue("sv");
   await expect(dialog.getByLabel("Date", { exact: true })).toHaveValue("2030-11-07");
   await expect(dialog.locator('[name="area"], [name="category"], [name="source"]')).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("compose.png") });
@@ -61,10 +61,22 @@ test("Editing a past note preserves classifications and decision history indepen
     revisions: [{ text: note.text, decision: note.decision, area: note.area }] });
 });
 
+test("The first day of the selected season is an explicit shortcut, never a silent change", async ({ page }) => {
+  const dialog = await compose(page, { today: "2030-06-29" });
+  const date = dialog.getByLabel("Date", { exact: true });
+  await expect(date).toHaveValue("2030-06-29");
+  await dialog.getByRole("button", { name: "Use 1 Jul 2030" }).click();
+  await expect(date).toHaveValue("2030-07-01");
+  await expect(dialog.locator(".sr-date-hint")).toBeHidden();
+  await date.fill("2030-08-04");
+  await expect(date).toHaveValue("2030-08-04");
+});
+
 test("A note outside today's season requires a date in that team's chosen range", async ({ page }) => {
   const dialog = await compose(page, { today: "2032-04-11" });
   const date = dialog.getByLabel("Date", { exact: true });
-  await expect(date).toHaveValue("");
+  await expect(date).toHaveValue("2032-04-11");
+  await expect(dialog.getByRole("button", { name: "Use 30 Jun 2031" })).toBeVisible();
   await expect(date).toHaveAttribute("min", "2030-07-01");
   await expect(date).toHaveAttribute("max", "2031-06-30");
   await dialog.getByRole("textbox", { name: "Reflection", exact: true }).fill("A memory");
@@ -72,31 +84,147 @@ test("A note outside today's season requires a date in that team's chosen range"
   await save.click();
   await expect(date).toBeFocused();
   await date.fill("2031-01-28");
+  await expect(dialog.locator(".sr-date-hint")).toBeHidden();
   await save.click();
   expect(await page.evaluate(() => window.saved.date)).toBe("2031-01-28");
 });
 
-test("On-device dictation is optional and only starts at the coach's request", async ({ page }) => {
-  await page.addInitScript(() => {
-    window.SpeechRecognition = class {
-      static available() {}
-      get processLocally() { return this.local; }
-      set processLocally(value) { this.local = value; }
-      start() {
-        window.started = true;
+async function stubVoice(page, option = "") {
+  await page.addInitScript(option => {
+    const log = window.voiceLog = [];
+    window.Worker = class {
+      constructor(path) { this.downloader = path.endsWith("voice-download.mjs"); }
+      terminate() { log.push(this.downloader ? "download closed" : "engine closed"); }
+      postMessage(message) {
+        if (this.downloader && typeof message !== "string") throw new Error("Unexpected transfer");
+        log.push(message.type || message);
+        const reply = data => queueMicrotask(() => this.onmessage?.({ data }));
+        if (message === "check" && option === "cold") return reply({ type: "permission" });
+        if (this.downloader) return reply({ type: "files", files: {} });
+        if (message.type === "load") return reply({ type: "ready" });
+        if (!(message.samples instanceof Float32Array)) throw new Error("Not PCM");
+        if (option === "slow") return;
+        reply({ type: "result", text: message.language === "sv" ? "Nästa träning." : "Next session." });
+      }
+    };
+    Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async options => {
+      log.push("mic");
+      if (option === "denied") throw new DOMException("Denied", "NotAllowedError");
+      if (option === "late") await new Promise(resolve => { window.grant = resolve; });
+      return { getTracks: () => [{ stop: () => log.push("released") }] };
+    } } });
+    window.MediaRecorder = class {
+      start() { this.state = "recording"; }
+      stop() {
+        this.state = "inactive";
         queueMicrotask(() => {
-          if (this.local) this.onresult({ results: [[{ transcript: "Ask again" }]] });
-          this.onend();
+          this.ondataavailable({ data: new Blob(["test"], { type: "audio/webm" }) });
+          this.onstop();
         });
       }
     };
-  });
+    window.OfflineAudioContext = class {
+      decodeAudioData() {
+        return { numberOfChannels: 1, length: 1600, duration: .1, getChannelData: () => new Float32Array(1600).fill(.01) };
+      }
+    };
+    const revoke = URL.revokeObjectURL.bind(URL);
+    URL.revokeObjectURL = url => { log.push("revoked"); revoke(url); };
+  }, option);
+}
+
+test("One-time speech setup and recording require separate actions. Only reviewed text is saved", async ({ page }, info) => {
+  await stubVoice(page, "cold");
+  await page.setViewportSize({ width: 390, height: 760 });
   const dialog = await compose(page);
-  const dictate = dialog.locator("[data-dictate]");
-  await expect(dictate).toBeHidden();
-  await dialog.getByText("More options").click();
-  await expect(dictate).toBeVisible();
-  expect(await page.evaluate(() => window.started)).toBeUndefined();
-  await dictate.click();
-  await expect(dialog.getByRole("textbox", { name: "Reflection", exact: true })).toHaveValue("Ask again");
+  const record = dialog.locator("[data-dictate]");
+  const field = dialog.getByLabel("Reflection", { exact: true });
+  const save = dialog.getByRole("button", { name: "Save reflection" });
+  await field.fill("Before.");
+  expect(await page.evaluate(() => window.voiceLog)).toEqual([]);
+  await record.click();
+  await expect(dialog.getByRole("status")).toContainText("101 MB");
+  expect(await page.evaluate(() => window.voiceLog)).toEqual(["check", "download closed"]);
+  await page.screenshot({ path: info.outputPath("speech-setup.png") });
+  await dialog.getByRole("button", { name: "Download" }).click();
+  await expect(dialog.getByRole("status")).toContainText("Ready");
+  expect(await page.evaluate(() => window.voiceLog)).not.toContain("mic");
+  await record.click();
+  await expect(record).toHaveText(/Stop/);
+  await expect(save).toBeDisabled();
+  await page.screenshot({ path: info.outputPath("speech-running.png") });
+  await record.click();
+  await expect(field).toHaveValue("Before.\nNästa träning.");
+  await expect(dialog.locator("audio")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("speech-finished.png") });
+  await dialog.getByLabel("Spoken language").selectOption("en");
+  await record.click();
+  await expect(record).toHaveText(/Stop/);
+  await record.click();
+  await expect(field).toHaveValue("Before.\nNästa träning.\nNext session.");
+  await expect(dialog.locator(".sr-body")).toHaveJSProperty("scrollLeft", 0);
+  expect(await page.evaluate(() => window.saved)).toBeUndefined();
+  await field.fill("Reviewed.");
+  await save.click();
+  const { saved, voiceLog } = await page.evaluate(() => ({ saved: window.saved, voiceLog: window.voiceLog }));
+  expect(saved.text).toBe("Reviewed.");
+  expect(JSON.stringify(saved)).not.toMatch(/audio|wav|blob:|Next session|speech/i);
+  expect(voiceLog.filter(a => a === "released")).toHaveLength(2);
+  expect(voiceLog.filter(a => a === "revoked")).toHaveLength(2);
+  expect(voiceLog.at(-2)).toBe("engine closed");
+});
+
+test("Denied microphone access leaves typing and manual save available", async ({ page }) => {
+  await stubVoice(page, "denied");
+  const dialog = await compose(page);
+  await dialog.getByRole("button", { name: "Record" }).click();
+  await expect(dialog.getByRole("status")).toContainText("Allow microphone access");
+  await dialog.getByLabel("Reflection", { exact: true }).fill("Type instead");
+  await dialog.getByRole("button", { name: "Save reflection" }).click();
+  expect(await page.evaluate(() => window.saved.text)).toBe("Type instead");
+});
+
+test("A backgrounded editor releases the microphone and closing drops any late transcript", async ({ page }) => {
+  await stubVoice(page, "slow");
+  const dialog = await compose(page);
+  await dialog.getByRole("button", { name: "Record" }).click();
+  await expect(dialog.getByRole("button", { name: /Stop/ })).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(dialog.getByRole("status")).toContainText("Transcribing");
+  await expect(dialog.getByRole("button", { name: "Save reflection" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  expect(await page.evaluate(() => window.voiceLog)).toEqual(["check", "download closed", "load", "mic", "released", "run", "engine closed", "revoked"]);
+  expect(await page.evaluate(() => window.saved)).toBeUndefined();
+});
+
+test("Closing before permission arrives stops any late microphone stream", async ({ page }) => {
+  await stubVoice(page, "late");
+  const dialog = await compose(page);
+  await dialog.getByRole("button", { name: "Record" }).click();
+  await expect.poll(() => page.evaluate(() => window.voiceLog)).toContain("mic");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => window.grant());
+  await expect.poll(() => page.evaluate(() => window.voiceLog)).toContain("released");
+});
+
+test("A transcript cannot replace or overflow the coach's existing note", async ({ page }) => {
+  await stubVoice(page);
+  const dialog = await compose(page);
+  const field = dialog.getByLabel("Reflection", { exact: true });
+  const original = "A".repeat(3999);
+  await field.fill(original);
+  await dialog.getByRole("button", { name: "Record" }).click();
+  await dialog.getByRole("button", { name: /Stop/ }).click();
+  await expect(dialog.getByRole("status")).toContainText("Text limit");
+  await expect(field).toHaveValue(original);
+  await field.fill("Shortened");
+  await dialog.getByRole("button", { name: "Retry" }).click();
+  await expect(field).toHaveValue("Shortened\nNästa träning.");
+  await dialog.getByRole("button", { name: "Remove audio" }).click();
+  await expect(dialog.locator("audio")).toBeHidden();
+  await expect(field).toHaveValue("Shortened\nNästa träning.");
 });

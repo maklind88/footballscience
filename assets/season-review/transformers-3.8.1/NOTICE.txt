@@ -1,0 +1,10 @@
+transformers.min.js is the unmodified dist/transformers.min.js browser bundle
+from @huggingface/transformers 3.8.1 (Apache-2.0, see LICENSE).
+https://www.npmjs.com/package/@huggingface/transformers/v/3.8.1
+SHA-256 aa5002b70e789798da263f5f99c62bd3e8fcd0c119258a493c40c180648365fa
+
+ONNX Runtime is included in the browser bundle. See ORT-LICENSE.
+The matching WASM binary and multilingual Whisper base weights are
+downloaded on request. See WHISPER-LICENSE and the pinned file manifest in
+src/modules/season-review/voice-download.mjs.
+https://huggingface.co/Xenova/whisper-base

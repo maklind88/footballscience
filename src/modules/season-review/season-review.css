@@ -205,7 +205,6 @@ body:is(.is-dark-mode, [data-theme-mode="dark"]) .season-review {
 .season-review .sr-date { color: var(--sr-accent); font-weight: 600; }
 .season-review .sr-summary { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .season-review .sr-import p { font-size: .94rem; margin-top: .3rem; color: var(--sr-muted); }
-.season-review .sr-voice:has([data-dictate][hidden]) { display: none; }
 .season-review .sr-selection {
   position: sticky;
   bottom: 1rem;

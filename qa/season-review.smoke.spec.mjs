@@ -62,6 +62,27 @@ async function show(page, width, { homeSeason = "2026", document = null, importS
   return { state, commands, click, dialog, field, fits };
 }
 
+test("New reflections use local today on each open and keep Home's chosen season", async ({ page }, info) => {
+  const { click, field, commands, fits } = await show(page, 390, { homeSeason: "2027" });
+  await page.clock.setFixedTime(new Date("2026-12-31T23:58:00"));
+  await click("Follow-up");
+  await click("Add Reflection");
+  await expect(field("date")).toHaveValue("2026-12-31");
+  await expect(page.locator(".sr-date-hint")).toContainText("1 Jan 2027");
+  await fits();
+  await page.screenshot({ path: info.outputPath("year-end.png") });
+  await click("Cancel");
+  await page.clock.setFixedTime(new Date("2027-01-01T00:05:00"));
+  await click("Add Reflection");
+  await expect(field("date")).toHaveValue("2027-01-01");
+  await expect(page.locator(".sr-date-hint")).toBeHidden();
+  await field("date").fill("2027-01-04");
+  await field("observation").fill("Check the spacing.");
+  await click("Save reflection");
+  await expect(page.locator(".sr-journal-note")).toContainText("Check the spacing.");
+  expect(commands).toMatchObject([{ seasonId: "2027", date: "2027-01-04" }]);
+});
+
 test("An entire season document cannot set the layout or questions of the journal", async ({ page }, info) => {
   const { commands, click, field, fits, dialog, state } = await show(page, 1180, {
     document: { seasonId: "2026", text: markdown, createdAt: "2026-03-01" },

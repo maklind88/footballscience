@@ -2,6 +2,7 @@ import { categories, continuationSeasons, sources, directions, summaryTopics } f
 import { cadences } from "./cadence.mjs";
 import { renderNoteHistory, savedSummary } from "./summary.mjs";
 import { renderDocument } from "./document.mjs";
+import { icon } from "./visuals.mjs";
 import { areas, button, caption, dateRange, displayDate, e, frequency, nextReview, originNote, seasonDates, seasonLabel,
   select, sourceBlocks, targetSeasons } from "./ui.mjs";
 
@@ -54,7 +55,7 @@ function savedClassifications(note) {
 }
 
 export function reflection({ model, season, today }, note, idp) {
-  const initialDate = note?.date || todayInSeason(today, season);
+  const initialDate = note?.date || today;
   const open = idp && model.followUps.filter(f => f.status === "open" && f.seasonId === season.id);
   const canPlan = !note || targetSeasons(model, note).length > 0;
   const hasDetails = note?.decision || note?.rationale || note?.lesson || note?.direction;
@@ -62,17 +63,40 @@ export function reflection({ model, season, today }, note, idp) {
     <div class="sr-compose">
       <div class="sr-between sr-compose-date">
         ${date("date", "Date", initialDate, season)}
-        ${caption(season.label, !initialDate && seasonDates(season))}
+        ${caption(season.label)}
+      </div>
+      <div class="sr-date-hint sr-between" hidden>
+        <small id="sr-date-help" role="status">Choose a date between ${e(displayDate(season.startsOn))} and ${e(displayDate(season.endsOn))}.</small>
+        <button type="button" class="sr-link" data-sr-boundary></button>
       </div>
       ${idp || note?.idp ? '<small>Linked to IDP focus · Nothing is sent to IDP.</small>' : ""}
       ${open?.length ? `<div class="sr-tools">${select("attach", "Use as evidence for a check-in", open.map(f => [f.id, f.agreement]), "", "Choose a follow-up")}
         ${button("attach", "Open check-in")}</div>` : ""}
-      <label>Reflection<textarea name="observation" placeholder="What do you want to remember?" maxlength="4000" rows="7" required>${e(note?.text)}</textarea></label>
+      <div class="sr-writing">
+        <div class="sr-between">
+          <label for="sr-observation">Reflection</label>
+          <div class="sr-tools sr-voice">
+            <select aria-label="Spoken language" data-speech-language>
+              <option value="sv" lang="sv">Svenska</option><option value="en" lang="en">English</option>
+            </select>
+            <button type="button" data-dictate>${icon("mic")}<span>Record</span></button>
+          </div>
+        </div>
+        <div class="sr-speech-info" hidden>
+          <small role="status" data-speech-status></small>
+          <button type="button" class="sr-link" data-speech-setup hidden>Download</button>
+        </div>
+        <textarea name="observation" id="sr-observation" placeholder="What do you want to remember?" maxlength="4000" rows="7" required>${e(note?.text)}</textarea>
+        <div class="sr-tools sr-clip" hidden>
+          <audio controls preload="metadata" controlslist="nodownload noplaybackrate" aria-label="Temporary recording"></audio>
+          <button type="button" class="sr-link" data-speech-retry hidden>Retry</button>
+          <button type="button" class="sr-link" data-speech-clear>Remove audio</button>
+        </div>
+      </div>
       <div class="sr-compose-actions">
         ${canPlan ? '<label class="sr-confirm"><input type="checkbox" name="plan">Plan a follow-up</label>' : ""}
         <details ${hasDetails ? "open" : ""}><summary>More options</summary>
           <div class="sr-compose-options">
-            <div class="sr-tools sr-voice"><button type="button" hidden data-dictate>Dictate</button><small role="status" data-speech-status></small></div>
             ${text("decision", "Decision", 2000, note?.decision, false, 2)}
             ${text("rationale", "Why", 2000, note?.rationale, false, 2)}
             ${text("lesson", "Lesson", 2000, note?.lesson, false, 2)}

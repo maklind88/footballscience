@@ -43,13 +43,13 @@ test("Quick capture works before import and reasoning can be added or cleared la
   }
 });
 
-test("Quick capture uses today's date only in season and never adopts an imported outline", () => {
+test("Quick capture defaults to local today without changing the season or adopting an imported outline", () => {
   const state = { model, season: current, today: day, parsed: { areas: ["1. Sample"] } };
   assert.match(reflection(state), /name="date" required value="2029-12-05"/);
   const past = reflection({ ...state, season: previous });
-  assert.match(past, /<label>Date<input[^>]*><\/label>[\s\S]*<label>Reflection<textarea name="observation"[^>]*required>/);
+  assert.match(past, /<label>Date<input[^>]*><\/label>[\s\S]*<label for="sr-observation">Reflection<\/label>[\s\S]*<textarea name="observation"[^>]*required>/);
   assert.match(past, /<details\s*><summary>More options<\/summary>[\s\S]*name="direction"/);
-  assert.match(past, /name="date" required value="" min="2028-09-01" max="2029-03-31"/);
+  assert.match(past, /name="date" required value="2029-12-05" min="2028-09-01" max="2029-03-31"/);
   assert.equal(new Set(areas().map(([, title]) => title)).size, 6);
   assert.doesNotMatch(reflection(state), /name="(?:area|category|source)"|1\. Sample/);
   assert.deepEqual(areas(state.parsed), areas());

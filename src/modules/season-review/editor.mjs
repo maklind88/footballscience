@@ -1,5 +1,5 @@
 import { suggestedNextDate } from "./cadence.mjs";
-import { bindDictation } from "../sdp/dictation.mjs";
+import { bindVoice } from "./voice.mjs";
 import { activation, checkin, historySummary, preview, reflection, reschedule, viewNote } from "./forms.mjs";
 import { dateRange, displayDate, frequency, seasonDates, sourceBlocks } from "./ui.mjs";
 
@@ -143,6 +143,29 @@ function updateFields(form, field, model, editor) {
   if (field.name === "confirmed") form.querySelector("[type=submit]").disabled = !field.checked;
 }
 
+function bindReflectionDate(form) {
+  const date = form.elements.date;
+  const hint = form.querySelector(".sr-date-hint");
+  const shortcut = hint.querySelector("[data-sr-boundary]");
+  const update = () => {
+    hint.hidden = date.validity.valid;
+    if (hint.hidden) date.removeAttribute("aria-describedby");
+    else date.setAttribute("aria-describedby", "sr-date-help");
+    const boundary = date.validity.rangeUnderflow ? date.min : date.validity.rangeOverflow ? date.max : "";
+    shortcut.hidden = !boundary;
+    shortcut.dataset.srBoundary = boundary;
+    shortcut.textContent = boundary ? "Use " + displayDate(boundary) : "";
+  };
+  shortcut.addEventListener("click", () => {
+    date.value = shortcut.dataset.srBoundary;
+    update();
+    date.focus();
+  });
+  date.addEventListener("input", update);
+  date.addEventListener("change", update);
+  update();
+}
+
 export function showDialog(root, state, editor, cancel, save) {
   const dialog = root.ownerDocument.createElement("dialog");
   dialog.className = editor.type === "import" ? "sr-editor sr-preview" : "sr-editor";
@@ -154,10 +177,12 @@ export function showDialog(root, state, editor, cancel, save) {
   const update = field => updateFields(form, field, state.model, editor);
   if (editor.type === "checkin") updateCheckin(form, state.model, editor.item);
   else update(form.elements.confirmed || form.elements.target);
-  const stop = editor.type === "reflection" ? bindDictation(dialog) : null;
+  if (editor.type === "reflection") bindReflectionDate(form);
+  const voice = editor.type === "reflection" ? bindVoice(dialog) : null;
   const signature = () => JSON.stringify(Array.from(new FormData(form)));
   const initial = signature();
-  const canDiscard = () => initial === signature() || root.ownerDocument.defaultView.confirm("Discard your unsaved changes?");
+  const canDiscard = () => (!voice?.hasDraft() && initial === signature()) ||
+    root.ownerDocument.defaultView.confirm("Discard your unsaved changes?");
   dialog.addEventListener("cancel", event => {
     event.preventDefault();
     cancel();
@@ -172,7 +197,7 @@ export function showDialog(root, state, editor, cancel, save) {
   }, true);
   form.addEventListener("submit", event => {
     event.preventDefault();
-    if (!form.inert && (editor.type !== "import" || form.elements.confirmed.checked)) save();
+    if (!form.inert && !voice?.busy() && (editor.type !== "import" || form.elements.confirmed.checked)) save();
   });
   dialog.showModal();
   form.elements.observation?.focus();
@@ -188,7 +213,7 @@ export function showDialog(root, state, editor, cancel, save) {
     ...editor, form, canDiscard,
     message(text) { form.querySelector("[data-sr-error]").textContent = text; },
     close() {
-      stop?.();
+      voice?.close();
       dialog.close();
       dialog.remove();
     },

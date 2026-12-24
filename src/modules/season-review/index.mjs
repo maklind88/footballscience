@@ -72,6 +72,8 @@ export function mountSeasonReview(context) {
   }
   function open(options) {
     close();
+    // The workspace can stay open across local midnight. Never reset an open draft.
+    if (options.type === "reflection") state.today = formatScheduleDateValue(new Date());
     editor = showDialog(root, state, options, cancel, save);
   }
   function message(text) {
@@ -326,7 +328,7 @@ export function mountSeasonReview(context) {
       const id = action === "attach" ? editor.form.elements.attach.value : ref;
       const item = model.followUps.find(f => f.id === id);
       if (!item) return message("Choose a follow-up first.");
-      if (editor?.form.elements.observation.value && !editor.canDiscard()) return;
+      if (action === "attach" && !editor.canDiscard()) return;
       return open({ type: "checkin", item, idp: editor?.idp });
     }
     if (action === "clear") {

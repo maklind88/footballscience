@@ -19,6 +19,15 @@
   padding: .38rem .62rem;
   font-variant-numeric: tabular-nums;
 }
+.season-review .sr-date-hint {
+  margin-top: -.45rem;
+  background: var(--sr-wash);
+  padding: .3rem .75rem;
+  border-radius: .65rem;
+  gap: 0 .65rem;
+}
+.season-review .sr-date-hint small { color: var(--sr-ink); }
+.season-review .sr-date-hint button { min-height: 2.15rem; padding-block: .3rem; }
 .season-review .sr-compose textarea[name="observation"] {
   font-size: 1rem;
   line-height: 1.6;
@@ -41,4 +50,60 @@
 @container (max-width: 23rem) {
   .season-review .sr-compose-actions .sr-confirm { float: none; margin: 0; }
   .season-review .sr-compose-actions summary { margin: 0; }
+}
+.season-review .sr-writing { display: grid; gap: .55rem; }
+.season-review .sr-writing > .sr-between { gap: .25rem; }
+.season-review .sr-voice { gap: .35rem; }
+.season-review .sr-voice select,
+.season-review .sr-voice button {
+  min-height: 2.4rem;
+  width: auto;
+  font-size: .85rem;
+  padding: .36rem .65rem;
+}
+.season-review .sr-voice select {
+  appearance: auto;
+  -webkit-appearance: menulist;
+  color: var(--sr-muted);
+  background: transparent;
+  border-color: transparent;
+  padding-inline: .2rem;
+  cursor: pointer;
+}
+.season-review .sr-voice button {
+  display: inline-flex;
+  align-items: center;
+  gap: .32rem;
+  color: var(--sr-accent);
+  border-color: transparent;
+  background: var(--sr-tint);
+}
+.season-review .sr-voice button:hover { border-color: currentColor; }
+.season-review .sr-voice [data-state="recording"] {
+  color: var(--sr-alert);
+  background: color-mix(in srgb, var(--sr-alert) 9%, var(--sr-paper));
+  font-variant-numeric: tabular-nums;
+}
+.season-review .sr-voice [data-state="recording"] svg { display: none; }
+.season-review .sr-voice [data-state="recording"]::before {
+  content: "";
+  width: .65rem;
+  height: .65rem;
+  border-radius: 2px;
+  background: currentColor;
+}
+.season-review .sr-speech-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .2rem .8rem;
+  flex-wrap: wrap;
+}
+.season-review .sr-speech-info small { flex: 1 1 15rem; }
+.season-review .sr-clip audio { flex: 1 1 13rem; width: 100%; height: 2.6rem; }
+.season-review .sr-clip { gap: .2rem .9rem; }
+@container (max-width: 25rem) {
+  .season-review .sr-voice { gap: .12rem; }
+  .season-review .sr-voice select { max-width: 5.25rem; }
+  .season-review .sr-voice button { padding-inline: .42rem; }
 }

@@ -259,6 +259,7 @@ test("read-only staff see Game Model actions and published focus in Session Plan
   await expect(panel.getByRole("button")).toHaveCount(0);
   await sessions.getByRole("button", { name: "GK mode", exact: true }).click();
   const gkPanel = slot.getByRole("region", { name: "GK app focus", exact: true });
+  await expect(gkPanel.locator("header p")).toHaveText("1 published");
   await expect(gkPanel.getByRole("listitem")).toContainText(gkSeeds[0].title);
   await expect(gkPanel).not.toContainText(title);
   await expect(gkPanel.getByRole("combobox")).toHaveCount(0);
@@ -376,16 +377,20 @@ test("Session Planner publishes and removes GK focus for the chosen training onl
   const primary = panel.getByRole("combobox", { name: "Focus 1", exact: true });
   const secondary = panel.getByRole("combobox", { name: "Focus 2", exact: true });
   const publish = panel.getByRole("button", { name: "Publish to goalkeepers", exact: true });
+  const publishedStatus = panel.locator("header p");
   await expect(training).toHaveValue("qa-pm");
   await expect(publish).toBeDisabled();
+  await expect(publishedStatus).toHaveCount(0);
   await primary.selectOption("gk-shot-stopping");
   await expect(secondary.locator('option[value="gk-shot-stopping"]')).toHaveJSProperty("disabled", true);
   await secondary.selectOption("gk-crossing");
   const preview = panel.getByRole("list", { name: "Player app preview" });
   await expect(preview.getByRole("listitem")).toContainText(["Shot-stopping", "Crossing"]);
+  await expect(publishedStatus).toHaveCount(0);
   expect(writes).toHaveLength(0);
   await publish.click();
   await expect(panel.getByRole("status")).toHaveText("Published to the player app.");
+  await expect(publishedStatus).toHaveText("2 published");
   const scope = { teamId, focusDate: date, activityId: "qa-pm" };
   expect(writes).toEqual([{ ...scope, positionFocus: {
     positionId: "GK", revision: 0, items: gkSeeds.map(({ id, revision }) => ({ id, revision })),
@@ -393,13 +398,16 @@ test("Session Planner publishes and removes GK focus for the chosen training onl
   await training.selectOption("qa-am");
   await expect(primary).toHaveValue("");
   await expect(secondary).toHaveValue("");
+  await expect(publishedStatus).toHaveCount(0);
   await training.selectOption("qa-pm");
   await expect(primary).toHaveValue("gk-shot-stopping");
   await expect(secondary).toHaveValue("gk-crossing");
+  await expect(publishedStatus).toHaveText("2 published");
   await primary.selectOption("");
   await secondary.selectOption("");
   await panel.getByRole("button", { name: "Remove GK focus", exact: true }).click();
   await expect(panel.getByRole("status")).toHaveText("Focus removed from the player app.");
+  await expect(publishedStatus).toHaveCount(0);
   expect(writes).toHaveLength(2);
   expect(writes[1]).toEqual({ ...scope, positionFocus: { positionId: "GK", revision: 1, items: [] } });
 });

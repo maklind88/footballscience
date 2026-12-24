@@ -108,6 +108,7 @@ export function renderPositionFocusPanel(model) {
   const selection = getPositionFocusSelection(model);
   const hasPositions = Array.isArray(catalog?.positionFocuses);
   const isGK = model.focusMode === "gk";
+  const showStatus = selection && (!isGK || selection.published.length > 0);
   const canChoosePosition = !isGK && hasPositions && (!model.focusSchedule || Boolean(catalog.focusSchedule?.activityId));
   const unavailable = catalog && !hasPositions ? "Player app focus is unavailable for this team." : "";
   const notice = catalogError || error || unavailable;
@@ -115,7 +116,7 @@ export function renderPositionFocusPanel(model) {
     <section class="gm-position-focus${isGK ? " is-goalkeeper" : ""}" aria-labelledby="gm-position-focus-title">
       <header>
         <h3 id="gm-position-focus-title" data-gm-heading tabindex="-1">${isGK ? "GK app focus" : "Player app focus"}</h3>
-        ${selection ? `<p>${selection.published.length
+        ${showStatus ? `<p>${selection.published.length
           ? `${selection.published.length} published` : "Not published"}</p>` : ""}
       </header>
       ${loading && !catalog ? '<p class="gm-position-focus-notice" role="status">Loading…</p>' : ""}

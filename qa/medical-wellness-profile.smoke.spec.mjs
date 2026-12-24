@@ -198,19 +198,31 @@ test("Inbox list filters authorized reports locally and keeps the selection on r
   await page.locator('[data-medical-ops-tab="signals"]').click();
   const inbox = page.locator(".medical-wellness-inbox");
   const buttons = inbox.locator(".medical-inbox-entry");
+  const queryBar = inbox.getByRole("search", { name: "Player reports" });
+  const search = queryBar.getByRole("searchbox", { name: "Search player" });
+  const filters = queryBar.getByRole("group", { name: "Report status" });
   await expect(buttons).toHaveCount(5);
   await expect(inbox.locator("[data-medical-report-player]")).toHaveCount(0);
-  for (const width of [1418, 820, 390, 320]) {
+  for (const width of [1418, 1180, 820, 390, 320]) {
     await page.setViewportSize({ width, height: 820 });
     expect(await inbox.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(search).toBeVisible();
+    await expect(filters).toBeVisible();
+    const field = await search.boundingBox();
+    const status = await filters.boundingBox();
+    if (width >= 820) {
+      expect(field.x + field.width).toBeLessThanOrEqual(status.x + 1);
+      expect(Math.abs(field.y + field.height / 2 - status.y - status.height / 2)).toBeLessThan(2);
+    } else {
+      expect(field.y + field.height).toBeLessThanOrEqual(status.y + 1);
+    }
     await inbox.screenshot({ path: testInfo.outputPath(`inbox-list-${width}.png`) });
   }
   await page.setViewportSize({ width: 1180, height: 763 });
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("body")).toHaveAttribute("data-theme-mode", "dark");
   await inbox.screenshot({ path: testInfo.outputPath("inbox-list-dark.png") });
-  const search = inbox.getByRole("searchbox", { name: "Search player" });
-  await inbox.getByRole("button", { name: "New 2", exact: true }).click();
+  await filters.getByRole("button", { name: "New 2", exact: true }).click();
   await expect(buttons).toHaveCount(2);
   await search.fill("  mORgAn  ");
   await expect(buttons).toHaveAccessibleName("Alex Morganfield 16 Dec New report View");
@@ -230,9 +242,11 @@ test("Inbox list filters authorized reports locally and keeps the selection on r
   rows[0].state = "follow-up";
   rows[3].state = "acknowledged";
   rows[3].playerName = "A player with a long double-barrelled surname";
+  rows.push({ playerName: "Jamie Shaw", playerId: "other", date: "2026-12-11", state: "new" });
   await page.setViewportSize({ width: 320, height: 763 });
   await inbox.getByRole("button", { name: "Refresh reports" }).click();
-  await inbox.getByRole("button", { name: "Follow-up 1", exact: true }).click();
+  await expect(filters.getByRole("button")).toHaveCount(5);
+  await filters.getByRole("button", { name: "Follow-up 1", exact: true }).click();
   await expect(buttons).toHaveCount(1);
   await inbox.getByRole("button", { name: "Acknowledged 1", exact: true }).click();
   await expect(buttons).toContainText(rows[3].playerName);

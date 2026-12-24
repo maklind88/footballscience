@@ -65,10 +65,14 @@ export function createInboxList(doc) {
   const choices = node(doc, "div", "medical-inbox-filters");
   choices.setAttribute("role", "group");
   choices.setAttribute("aria-label", "Report status");
+  const queryBar = node(doc, "div", "medical-inbox-query");
+  queryBar.setAttribute("role", "search");
+  queryBar.setAttribute("aria-label", "Player reports");
+  queryBar.append(field, choices);
   const refresh = node(doc, "button", "medical-inbox-refresh");
   refresh.title = "Refresh reports";
   refresh.setAttribute("aria-label", refresh.title);
-  header.append(title, choices, field, refresh);
+  header.append(title, queryBar, refresh);
   const results = node(doc, "div", "medical-inbox-results");
   let selected = "all";
   let entries = [];

@@ -630,13 +630,22 @@ test("video analysis workstation keeps controls out of the video player", async 
   expect(timeline).not.toContain("data-video-analysis-zoom");
   expect(timeline).not.toContain("video-analysis-timeline-controls");
   expect(timeline).toContain('function formatTimelineModeLabel(mode = {}, modeCounts = {}, activeLaneMode = "phase", clipCount = 0)');
-  expect(timeline).toContain('function renderLaneSelector(activeLaneMode = "phase", clipCount = 0, modeCounts = {}, loadStatus = "")');
-  expect(timeline).toContain("${escapeHtml(formatTimelineModeLabel(mode, modeCounts, activeLaneMode, clipCount))}");
+  expect(timeline).toContain("${escapeHtml(label(mode))}");
   expect(timeline).not.toContain("renderTimelineStatus");
   expect(timeline).not.toContain("video-analysis-timeline-status");
   expect(timeline).not.toContain("${clipCount} clip");
   const { renderTimeline } = await import(pathToFileURL(path.join(moduleDir, "timeline/timeline.renderer.js")).href);
   const markup = renderTimeline({ staff: { viewerId: "coach" } });
+  // Staff review already shows totals in the toolbar. Code mode needs them in the selector.
+  expect(markup).toContain('<option value="all" selected>All types</option>');
+  expect(markup).toContain('<option value="phase">Phase</option>');
+  const codeTimeline = renderTimeline({ timeline: { laneMode: "phase" } });
+  expect(codeTimeline).toContain('<option value="phase" selected>Phase (0)</option>');
+  for (const [clipLoadStatus, label] of [["loading", "Loading tags..."], ["error", "Tags unavailable"]]) {
+    const status = renderTimeline({ clipLoadStatus });
+    expect(status).toMatch(/<select data-video-analysis-timeline-lane-select[^>]* disabled>/);
+    expect(status).toContain(`<option value="">${label}</option>`);
+  }
   expect(markup).toMatch(/data-staff-picker.*?data-staff-scope="mine".*?data-staff-scope="all".*?data-video-analysis-timeline-pan/s);
   expect(markup).toMatch(/video-analysis-timeline-toolbar.*?video-analysis-timeline-view-select.*?<\/div>\s*<div\s+class="video-analysis-timeline-ruler"/s);
   const sheet = read("src/modules/video-analysis/video-analysis.css");

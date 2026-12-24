@@ -28,9 +28,15 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
   }
   if (!current()) return;
   observer.observe(workspace, { attributes: true, attributeFilter: ["class", "hidden"], childList: true });
-  for (const event of ["platform:user-change", "pagehide"]) {
-    win.addEventListener(event, close, { signal: lifetime.signal });
-  }
+  const readScope = win.footballScienceCentralState?.getReadScope?.();
+  win.addEventListener("pagehide", close, { signal: lifetime.signal });
+  win.addEventListener("platform:user-change", event => {
+    // Initial hydration can announce the same account again while a report is loading.
+    const user = event.detail?.user;
+    if (!activeRow || !current() || !readScope || readScope !== win.footballScienceCentralState?.getReadScope?.()
+      || user?.id !== actorId || user.role !== "admin" || user.status !== "active") return close();
+    void revalidate();
+  }, { signal: lifetime.signal });
 
   function node(tag, text) {
     const element = doc.createElement(tag);

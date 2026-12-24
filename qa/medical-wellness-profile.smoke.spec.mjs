@@ -459,6 +459,42 @@ test("Inbox keeps the open report and map through central refresh, but closes on
   expect(writes).toEqual([]);
 });
 
+test("Inbox keeps an opening report through same-account hydration but not an account change", async ({ page }) => {
+  const person = { playerName: "Alex Morganfield", playerId, state: "reviewed", date: day };
+  let queueReads = 0, release;
+  const hold = new Promise(resolve => { release = resolve; });
+  await page.route("**/api/medical?view=wellness-body-reader*", async route => {
+    if (!new URL(route.request().url()).searchParams.has("player")) {
+      queueReads++;
+      return route.fulfill({ json: { ok: true, queue: [person] } });
+    }
+    await hold;
+    return route.fulfill({ json: { ok: true, playerId, reports: [entry(day, [knee])] } });
+  });
+  const { writes } = await openProfile(page, reports, true, "admin");
+  await page.locator('[data-medical-ops-tab="signals"]').click();
+  const inbox = page.locator('[data-medical-wellness-team="inbox"]');
+  const row = inbox.getByRole("button", { name: "Alex Morganfield 16 Dec Reviewed View" });
+  await row.click();
+  await expect(inbox.getByRole("heading", { name: person.playerName })).toBeVisible();
+  const before = queueReads;
+  try {
+    await page.evaluate(() => {
+      const user = { ...window.platformAuthStore.getCurrentUser() };
+      window.dispatchEvent(new CustomEvent("platform:user-change", { detail: { user } }));
+    });
+    await refreshMedical(page);
+  } finally {
+    release();
+  }
+  await expect(inbox.locator(".medical-wellness-note")).toContainText(knee.note);
+  await expect.poll(() => queueReads).toBeGreaterThan(before);
+  await expect(row).toHaveCount(0);
+  await page.evaluate(() => window.platformAuthStore.clearCurrentUser());
+  await expect(page.locator(".medical-wellness-note")).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
 test("Inbox forgets a report on tab exit and drops it when only a namesake remains", async ({ page }) => {
   const person = { playerName: "Alex Morganfield", playerId, state: "reviewed", date: day };
   await page.route("**/api/medical?view=wellness-body-reader*", route => {

@@ -83,6 +83,8 @@ export function createChatWidgetRegions({ documentRef, renderDashboardChatWidget
   function getComparableDashboardChatRegionHtml(element = null) {
     const clone = element?.cloneNode?.(true);
     clone?.querySelectorAll?.("textarea").forEach((textarea) => textarea.removeAttribute("style"));
+    // A file chooser's transient filter must not replace the composer on a message refresh.
+    clone?.querySelector?.("[data-dashboard-chat-attachment-input]")?.removeAttribute("accept");
     if (clone?.hasAttribute?.("data-dashboard-chat-menu-thread")) clone.removeAttribute("open");
     clone?.querySelectorAll?.(":is(.dashboard-chat-emoji-menu, .dashboard-chat-attachment-menu)[open]")
       .forEach((menu) => menu.removeAttribute("open"));

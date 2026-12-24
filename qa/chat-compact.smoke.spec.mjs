@@ -343,7 +343,17 @@ test("desktop Take photo keeps the full frame, timer, preview and retakes local"
   await dragPhotoText(page, overlay, [.55, .61], [.24, .86]);
   await expect(caption).toBeFocused();
   expect(await photoTextBounds(overlay)).toMatchObject({ x: expect.closeTo(.19, 2), y: expect.closeTo(.86, 2) });
+  const background = dialog.getByRole("button", { name: "Text background" });
+  await expect(background).toHaveAttribute("aria-pressed", "true");
+  const backed = await photoTextBounds(overlay);
   await dialog.screenshot({ path: testInfo.outputPath("text-edit.png") });
+  await background.click();
+  await expect(background).toHaveAttribute("aria-pressed", "false");
+  expect((await photoTextBounds(overlay)).top).toBeGreaterThan(backed.top);
+  await dialog.screenshot({ path: testInfo.outputPath("text-only.png") });
+  await background.press("Space");
+  await expect(background).toHaveAttribute("aria-pressed", "true");
+  expect(await photoTextBounds(overlay)).toEqual(backed);
   await caption.press("Enter");
   await expect(caption).toBeHidden();
   await expect(size).toBeHidden();
@@ -370,6 +380,8 @@ test("desktop Take photo keeps the full frame, timer, preview and retakes local"
   await caption.clear();
   await expect(dialog.locator("canvas")).toHaveCount(0);
   await expect(dialog.locator("img")).toBeVisible();
+  await background.click();
+  await expect(background).toHaveAttribute("aria-pressed", "false");
   await caption.fill("Discard this text");
   await dialog.getByRole("button", { name: "Retake" }).click();
   await expect(edit).toBeHidden();
@@ -386,6 +398,7 @@ test("desktop Take photo keeps the full frame, timer, preview and retakes local"
   await expect(dialog.locator("canvas")).toHaveCount(0);
   await edit.click();
   await expect(caption).toHaveValue("");
+  await expect(background).toHaveAttribute("aria-pressed", "true");
   await expect(size).toHaveValue("100");
   await expect(dialog.getByRole("button", { name: "White" })).toHaveAttribute("aria-pressed", "true");
   await caption.fill("Reset");
@@ -470,6 +483,23 @@ test("desktop media menu stages Blink, preserves a draft and opens incoming medi
   await caption.press("Enter");
   await dragPhotoText(page, overlay, [.5, .61], [.78, .11]);
   expect(await photoTextBounds(overlay)).toMatchObject({ x: expect.closeTo(.78, 2), y: expect.closeTo(.11, 2) });
+  const edit = compose.getByRole("button", { name: "Add text" });
+  await edit.click();
+  const background = compose.getByRole("button", { name: "Text background" });
+  const backed = await photoTextBounds(overlay);
+  await expect(background).toHaveAttribute("aria-pressed", "true");
+  await background.click();
+  const plain = await photoTextBounds(overlay);
+  expect(plain.top).toBeGreaterThan(backed.top);
+  expect(plain.left).toBeGreaterThan(backed.left);
+  await caption.press("Enter");
+  await edit.click();
+  await expect(background).toHaveAttribute("aria-pressed", "false");
+  await expect(size).toHaveValue("110");
+  await expect(compose.getByRole("button", { name: "Blue" })).toHaveAttribute("aria-pressed", "true");
+  await compose.screenshot({ path: testInfo.outputPath("blink-text-only.png") });
+  await caption.press("Enter");
+  expect(await photoTextBounds(overlay)).toEqual(plain);
   expect(await overlay.evaluate(canvas => {
     const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
     return pixels.some((r, i) => i % 4 === 0 && r === 101 && pixels[i + 1] === 202 && pixels[i + 2] === 255);
@@ -556,7 +586,8 @@ test("desktop Blink positions text within a letterboxed portrait photo", async (
   expect(edges.top).toBeLessThan(15);
   const custom = dialog.getByLabel("Custom color");
   await custom.fill("#321447");
-  await expect(dialog.locator('button[aria-pressed="true"]')).toHaveCount(0);
+  await expect(dialog.locator('.chat-photo-colors button[aria-pressed="true"]')).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Text background" })).toHaveAttribute("aria-pressed", "true");
   const size = dialog.getByRole("slider", { name: "Text size" });
   await size.press("End");
   await expect(size).toHaveValue("200");

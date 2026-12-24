@@ -33,7 +33,7 @@ function updateCaptionTools(session) {
   const value = textSize.value + "%";
   textSize.setAttribute("aria-valuetext", value);
   captionTools.querySelector(".chat-photo-percent").textContent = value;
-  for (const button of captionTools.querySelectorAll("button")) {
+  for (const button of captionTools.querySelectorAll(".chat-photo-colors button")) {
     button.setAttribute("aria-pressed", String(button.value === textColor.value));
   }
   captionTools.style.setProperty("--custom-color", textColor.value);
@@ -45,6 +45,11 @@ function addCaptionTools(session) {
   tools.hidden = true;
   tools.setAttribute("aria-label", "Text style");
   tools.innerHTML = `
+    <div class="chat-photo-caption-line">
+      <button type="button" class="chat-photo-background" aria-label="Text background" aria-pressed="true">
+        Background<span aria-hidden="true"></span>
+      </button>
+    </div>
     <label class="chat-photo-size">
       <span aria-hidden="true">A</span>
       <input aria-label="Text size" type="range" min="50" max="200" step="5" value="100">
@@ -59,20 +64,28 @@ function addCaptionTools(session) {
       </label>
     </div>`;
   session.caption.after(tools);
+  tools.querySelector(".chat-photo-caption-line").prepend(session.caption);
   session.captionTools = tools;
+  session.textBackground = tools.querySelector(".chat-photo-background");
   session.textSize = tools.querySelector("input[type=range]");
   session.textColor = tools.querySelector("input[type=color]");
   const refresh = () => {
     updateCaptionTools(session);
     paintPhotoCaption(session);
   };
-  tools.addEventListener("input", refresh);
+  tools.addEventListener("input", event => {
+    if (event.target !== session.caption) refresh();
+  });
   tools.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button || tools.disabled) return;
     if (event.detail) session.caption.focus({ preventScroll: true });
-    if (session.textColor.value === button.value) return;
-    session.textColor.value = button.value;
+    if (button === session.textBackground) {
+      button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+    } else {
+      if (session.textColor.value === button.value) return;
+      session.textColor.value = button.value;
+    }
     refresh();
   });
 }
@@ -107,6 +120,7 @@ export function clearPhotoCaption(session) {
   session.caption.value = "";
   session.caption.hidden = true;
   session.captionTools.hidden = true;
+  session.textBackground.setAttribute("aria-pressed", "true");
   session.textSize.value = session.textSize.defaultValue;
   session.textColor.value = session.textColor.defaultValue;
   updateCaptionTools(session);
@@ -151,10 +165,13 @@ function drawCaption(session, layer, x, y) {
   session.captionFile = null;
   const ctx = layer.getContext("2d");
   ctx.drawImage(session.preview.querySelector("img"), 0, 0);
-  ctx.fillStyle = box.backing;
-  ctx.beginPath();
-  ctx.roundRect(box.x - width / 2, box.y - height / 2, width, height, size * .35);
-  ctx.fill();
+  // Only toggle the paint. Preserve the position, wrapping and drag target in both modes.
+  if (session.textBackground.getAttribute("aria-pressed") === "true") {
+    ctx.fillStyle = box.backing;
+    ctx.beginPath();
+    ctx.roundRect(box.x - width / 2, box.y - height / 2, width, height, size * .35);
+    ctx.fill();
+  }
   ctx.fillStyle = box.color;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";

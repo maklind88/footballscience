@@ -4931,6 +4931,8 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
   const edit = camera.locator("[data-dashboard-chat-camera-edit]");
   await expect(edit).toHaveAccessibleName("Add text");
   await edit.click();
+  const background = camera.getByRole("button", { name: "Text background", exact: true });
+  await expect(background).toHaveAttribute("aria-pressed", "true");
   const caption = camera.locator("[data-dashboard-chat-camera-caption]");
   await caption.fill("Press together");
   const overlay = camera.locator("canvas");
@@ -4940,7 +4942,10 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
     const { width, height } = canvas;
     const { data } = canvas.getContext("2d").getImageData(0, 0, width, height);
     let left = width, right = -1, top = height, bottom = -1;
+    // On the solid camera frame only the dark backing lowers the green channel.
+    let hasBacking = false;
     for (let i = 0; i < width * height; i++) {
+      if (data[i * 4 + 1] < data[1] - 8) hasBacking = true;
       if (data[i * 4] < 200 || data[i * 4 + 1] < 155 || data[i * 4 + 2] > 160) continue;
       const x = i % width, y = Math.floor(i / width);
       left = Math.min(left, x);
@@ -4949,7 +4954,7 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
       bottom = Math.max(bottom, y);
     }
     if (right < left) return null;
-    return { span: right - left + 1, x: (left + right) / (2 * width), y: (top + bottom) / (2 * height) };
+    return { hasBacking, span: right - left + 1, x: (left + right) / (2 * width), y: (top + bottom) / (2 * height) };
   });
   expect(await yellowText()).toBeNull();
   await camera.getByRole("button", { name: "Yellow", exact: true }).click();
@@ -4960,6 +4965,9 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
   await size.press("ArrowRight");
   await expect(size).toHaveValue("105");
   await expect.poll(async () => (await yellowText())?.span).toBeGreaterThan(original.span);
+  expect((await yellowText()).hasBacking).toBe(true);
+  await background.click();
+  await expect(background).toHaveAttribute("aria-pressed", "false");
   await caption.press("Enter");
   await expect(caption).toBeHidden();
   await expect(composer).toHaveValue(draftText);
@@ -4973,6 +4981,7 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
     return { x: rect.x + (rect.width - width) / 2, y: rect.y + (rect.height - height) / 2, width, height };
   });
   const beforeDrag = await yellowText();
+  expect(beforeDrag.hasBacking).toBe(false);
   expect(beforeDrag.span).toBeGreaterThan(original.span);
   expect(beforeDrag.x).toBeCloseTo(.5, 1);
   expect(beforeDrag.y).toBeCloseTo(.61, 1);
@@ -4980,7 +4989,7 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
   await page.mouse.down();
   await page.mouse.move(frame.x + frame.width * .3, frame.y + frame.height * .35, { steps: 8 });
   await page.mouse.up();
-  await expect.poll(yellowText).toMatchObject({ x: expect.closeTo(.3, 1), y: expect.closeTo(.35, 1) });
+  await expect.poll(yellowText).toMatchObject({ hasBacking: false, x: expect.closeTo(.3, 1), y: expect.closeTo(.35, 1) });
   expect((await yellowText()).span).toBeGreaterThan(original.span);
   const expectedPhoto = await overlay.evaluate(canvas => canvas.toDataURL("image/jpeg", .88).split(",")[1]);
   const send = chat.getByRole("button", { name: "Send message", exact: true });

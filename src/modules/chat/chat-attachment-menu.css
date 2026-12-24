@@ -267,7 +267,7 @@ dialog:is(.dashboard-chat-camera-dialog, .dashboard-chat-blink-composer).is-capt
   overflow: auto;
 }
 dialog.dashboard-chat-blink-composer.is-captioning { --review-footer: 5.75rem; }
-dialog.is-captioning:has(> input[type=text]:not([hidden])) { --caption-height: 6.75rem; }
+dialog.is-captioning:has(> .chat-photo-tools:not([hidden])) { --caption-height: 6.75rem; }
 dialog.is-captioning :is(.chat-camera-frame, .blink-stage) {
   margin-block: 4rem var(--review-footer);
   min-height: 8rem;
@@ -298,18 +298,59 @@ dialog.is-captioning canvas {
   user-select: none;
 }
 dialog.is-captioning canvas:focus-visible { outline: 2px solid white; outline-offset: -2px; }
-dialog.is-captioning > input[type=text] {
+dialog.is-captioning .chat-photo-caption-line {
+  display: flex;
+  flex: 0 0 100%;
+  align-items: center;
+  gap: 1.1rem;
+  min-width: 0;
+}
+dialog.is-captioning .chat-photo-caption-line input[type=text] {
+  flex: 1;
+  min-width: 0;
   height: 2.6rem;
-  margin-block: 0;
+  margin: 0;
+}
+dialog.is-captioning .chat-photo-tools button.chat-photo-background {
+  flex: none;
+  gap: .6rem;
+  height: 2.6rem;
+  padding: 0 !important;
+  background: transparent !important;
+  color: #edf4f5 !important;
+  font: 550 .85rem/1.2 -apple-system, BlinkMacSystemFont, system-ui, sans-serif !important;
+}
+.chat-photo-background span {
+  display: flex;
+  align-items: center;
+  width: 2.5rem;
+  height: 1.5rem;
+  padding: .15rem;
+  border-radius: 1rem;
+  background: #536065;
+}
+.chat-photo-background span::after {
+  content: "";
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #0004;
+}
+.chat-photo-background[aria-pressed="true"] span { background: #16ab82; }
+.chat-photo-background[aria-pressed="true"] span::after { transform: translateX(1rem); }
+@media (prefers-reduced-motion: no-preference) {
+  .chat-photo-background span { transition: background-color .15s ease; }
+  .chat-photo-background span::after { transition: transform .15s ease; }
 }
 dialog.is-captioning .chat-photo-tools {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: .7rem 1.35rem;
+  gap: 1rem 1.35rem;
   margin: 0;
-  padding: 1rem 1.25rem 1.15rem;
+  padding: 0 1.25rem 1.15rem;
   min-inline-size: 0;
   border: 0;
   color: white;
@@ -411,7 +452,7 @@ dialog.is-captioning .chat-photo-custom {
   opacity: 0;
   cursor: pointer;
 }
-dialog.is-captioning .chat-photo-tools :is(button[aria-pressed="false"]:hover, button:focus-visible, .chat-photo-custom:hover, .chat-photo-custom:focus-within) {
+dialog.is-captioning .chat-photo-tools :is(.chat-photo-colors button[aria-pressed="false"]:hover, button:focus-visible, .chat-photo-custom:hover, .chat-photo-custom:focus-within) {
   outline: 2px solid #b7eeff;
   outline-offset: 3px;
 }

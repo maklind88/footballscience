@@ -2135,6 +2135,9 @@ async function getActiveAccessToken() {
       return false;
     } finally {
       centralState.hydrating = false;
+      // Ready/partial listeners run before the read is settled, when even a
+      // verified Medical projection cannot yet be used for the status label.
+      if (isCurrent()) window.footballScienceDataSafety?.refreshStatus?.();
       // Coalesce callers while loading; never reuse an old operation's context.
       const pending = pendingCentralHydration || (!isCurrent() && getCentralReadScope()
         ? { scope: getCentralReadScope(), token: authState.session.access_token, options: { fresh: true } } : null);

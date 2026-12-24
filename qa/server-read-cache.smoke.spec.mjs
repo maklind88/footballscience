@@ -67,6 +67,20 @@ test("Home distinguishes a full Medical read cache from a rejected Medical edit 
   await refresh();
   await expect(status).toHaveText("Medical · Online only");
   expect(await reports()).toMatchObject([{ id: "previous", cacheSeparated: true }]);
+  // A scoped read fires the partial event while hydration is still active.
+  // No unrelated save or snapshot should be needed to settle the status.
+  await page.evaluate(() => {
+    const safety = window.footballScienceDataSafety;
+    const refresh = safety.refreshStatus;
+    window.__settledReads = 0;
+    safety.refreshStatus = () => {
+      if (!window.footballScienceCentralState.getStatus().hydrating) window.__settledReads++;
+      refresh();
+    };
+  });
+  await refresh();
+  expect(await page.evaluate(() => window.__settledReads)).toBeGreaterThan(0);
+  await expect(status).toHaveText("Medical · Online only");
   expect(await page.evaluate(key => {
     try { localStorage.setItem(key, '{"records":[{"id":"qa"}]}'); }
     catch (error) { return error.name; }

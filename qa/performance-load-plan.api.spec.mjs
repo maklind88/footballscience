@@ -3,9 +3,12 @@ import { expect, test } from "@playwright/test";
 import endpoint from "../api/performance-load-plan.js";
 import sourceContracts from "../api/_lib/performance-load-sources.js";
 import rangeContracts from "../api/_lib/performance-gps-range.js";
+import checkinContracts from "../api/_lib/performance-checkins.js";
+import { createLoadPlanApi } from "../src/modules/performance/performance-load-plan-api.mjs";
 
 const { createPerformanceLoadPlanHandler } = endpoint;
-const { resolvePerformanceTeam, readPerformanceActivities, readPerformanceSources } = sourceContracts;
+const { resolvePerformanceTeam, readPerformanceActivities, readPerformanceSources,
+  readArchivedPerformancePlayer, readArchivedPerformanceSources } = sourceContracts;
 const actorId = "5fde923a-69d6-4806-ba5c-c6a47cef514f";
 const teamId = "c42c5d9e-d78b-4267-9ad8-1663360a84fe";
 const organizationId = "8065153f-58c1-4955-a0ee-361a4255431b";
@@ -14,6 +17,27 @@ const subjectKey = "player:squad-athlete";
 const activityId = "central-training";
 const secondSubjectKey = "player:second-athlete";
 const saved = { kind: "plan", subjectKey, activityId, revision: 0, targets: { distance: 5200, sprint: 0 } };
+const formerId = "former-athlete";
+const archiveSnapshot = {
+  players: [{ id: "squad-athlete" }],
+  archivedPlayers: [{ id: formerId, name: "Former Athlete", archivedAt: "2026-11-25T02:00:00.000Z", archiveVersion: 1 }],
+};
+const afterArchiveActivity = "after-archive";
+const historicalActivities = [
+  { id: "baseline-1", date: "2026-11-16", type: "training" },
+  { id: "baseline-2", date: "2026-11-21", type: "training" },
+  { id: activityId, date: "2026-11-24", type: "training" },
+  { id: afterArchiveActivity, date: "2026-11-25", type: "training" },
+];
+
+function archiveReads(squad = archiveSnapshot) {
+  const readState = async (key) => ({ value: JSON.stringify(key === "football-player-profiles-v1"
+    ? squad : { events: historicalActivities }) });
+  return {
+    readArchivedPlayer: (playerId) => readArchivedPerformancePlayer(playerId, readState),
+    readArchivedSources: (from, end, player) => readArchivedPerformanceSources(from, end, player, readState),
+  };
+}
 
 function platformFixture(roles = ["performance"]) {
   return {
@@ -43,11 +67,11 @@ async function send(handler, method, body, signedIn = true, requestedWeek = week
 
 function fixture({
   roles, tenantMatch = true, conflict = false, readActuals, readGpsSnapshots, rangeSources, readBodyReports,
-  readBodyPolicy = async () => null, medicalActivities = [],
+  readBodyPolicy = async () => null, medicalActivities = [], archivedReads, checkins, archivedLoadRecords,
 } = {}) {
   const calls = [];
   const handler = createPerformanceLoadPlanHandler({
-    readActuals, readGpsSnapshots, readBodyReports, readBodyPolicy,
+    readActuals, readGpsSnapshots, readBodyReports, readBodyPolicy, checkins, ...archivedReads,
     readMedicalActivities: async (from, end) => {
       calls.push({ activityRange: [from, end] });
       return medicalActivities;
@@ -69,7 +93,7 @@ function fixture({
     rpc: async (operation, scope, fields) => {
       calls.push({ operation, scope, fields });
       if (conflict) return { ok: false, data: { code: "40001" } };
-      return { ok: true, data: operation === "read" ? [{ ...saved, revision: 1 }] : null };
+      return { ok: true, data: operation === "read" ? archivedLoadRecords ?? [{ ...saved, revision: 1 }] : null };
     },
   });
   return { handler, calls };
@@ -272,6 +296,94 @@ test("the owner projection uses saved identities and activities within the reque
   expect([...sources.subjectKeys]).toEqual(["team", subjectKey, "player:legacy-member", "role:Midfielder"]);
   expect(sources.players.map(({ id }) => id)).toEqual(["squad-athlete", "legacy-member"]);
   expect([...sources.activityIds]).toEqual([activityId, "fixture"]);
+});
+
+test("archived weekly Performance reads only the former player's IDs and includes their last club day", async () => {
+  const own = { ...saved, subjectKey: `player:${formerId}`, revision: 1 };
+  const row = (playerId, activityId) => ({ playerId, activityId, metrics: { distance: 5200 }, comparable: ["distance"] });
+  const readActuals = async (query) => {
+    expect(query).toMatchObject({ teamId, organizationId, playerIds: [formerId], activityIds: [activityId] });
+    return { rows: [row(formerId, activityId), row(formerId, afterArchiveActivity), row("squad-athlete", activityId)] };
+  };
+  const { handler, calls } = fixture({ archivedReads: archiveReads(), readActuals, archivedLoadRecords: [
+    own, { ...own, activityId: afterArchiveActivity }, saved,
+  ] });
+  const response = await send(handler, "GET", undefined, true, week, "archived-week", { player: formerId });
+  expect(response).toMatchObject({ status: 200, body: { canEdit: false, records: [own],
+    planningSources: { playerIds: [formerId], activityIds: [activityId] },
+    gpsActuals: { status: "ready", rows: [row(formerId, activityId)] },
+  } });
+  expect(calls.at(-1).fields).toEqual({ p_subject_keys: [own.subjectKey], p_activity_ids: [activityId] });
+  expect((await send(handler, "POST", { week, records: [own] }, true, week, "archived-week", { player: formerId })).status).toBe(405);
+  expect((await send(handler, "GET", undefined, true, "2026-11-30", "archived-week", { player: formerId })).status).toBe(400);
+  expect((await send(handler, "GET", undefined, true, week, "archived-week", { player: "squad-athlete" })).status).toBe(404);
+  expect((await send(handler, "GET", undefined, true, week, "archived-week", { player: formerId, teamId })).status).toBe(400);
+  expect((await send(handler, "GET", undefined, false, week, "archived-week", { player: formerId })).status).toBe(401);
+  expect(calls).toHaveLength(1);
+});
+
+test("the historical roster rejects archived identities that are active, deleted, duplicated, temporary or invalid", async () => {
+  const player = archiveSnapshot.archivedPlayers[0];
+  for (const badState of [
+    { ...archiveSnapshot, players: [{ id: formerId }] },
+    { ...archiveSnapshot, removedPlayerIds: [formerId] },
+    { ...archiveSnapshot, archivedPlayers: [player, player] },
+    { ...archiveSnapshot, archivedPlayers: [{ ...player, rosterType: "trialist" }] },
+    { ...archiveSnapshot, archivedPlayers: [{ ...player, archivedAt: "2026-02-30T00:00:00.000Z" }] },
+    { ...archiveSnapshot, archivedPlayers: [{ ...player, archiveVersion: 0 }] },
+  ]) expect(await archiveReads(badState).readArchivedPlayer(formerId)).toBeNull();
+});
+
+test("archived RPE reuses authorized check-in reads without returning wellness or account access", async () => {
+  const answer = { playerId: formerId, activityId, date: "2026-11-24", rating: 0, answeredAt: "2026-11-24T19:00:00Z" };
+  const checkins = (options) => checkinContracts.handleStaffCheckins(options, { rpc: async (name, fields) => {
+    expect(name).toBe("read_performance_player_checkins");
+    expect(fields).toEqual({ p_actor_id: actorId, p_organization_id: organizationId, p_team_id: teamId,
+      p_week: week, p_player_ids: [formerId], p_activity_ids: [activityId] });
+    return {
+      wellness: [{ playerId: formerId, date: "2026-11-24", score: null, source: "player",
+        sleepQuality: "1 / 5", stress: "1 / 5", fatigue: "1 / 5", soreness: "1 / 5" }],
+      rpe: [answer, { ...answer, playerId: "squad-athlete" }, { ...answer, activityId: afterArchiveActivity }],
+      linkedPlayerIds: [formerId],
+    };
+  } });
+  const query = { player: formerId };
+  const staff = fixture({ archivedReads: archiveReads(), checkins });
+  expect(await send(staff.handler, "GET", undefined, true, week, "archived-checkins", query)).toMatchObject({
+    status: 200, body: {
+      rpe: [answer], linkedPlayerIds: [], wellness: [], canManageAccounts: false,
+      activities: [{ id: activityId, canOpen: false }], players: [{ id: formerId, name: "Former Athlete" }],
+    },
+  });
+  expect((await send(fixture({ roles: ["coach"], archivedReads: archiveReads(), checkins }).handler,
+    "GET", undefined, true, week, "archived-checkins", query)).status).toBe(403);
+  expect((await send(staff.handler, "POST", { week, action: "open-rpe" }, true, week, "archived-checkins", query)).status).toBe(405);
+  expect((await send(staff.handler, "GET", undefined, true, week, "archived-checkins")).status).toBe(400);
+});
+
+test("an archived GPS baseline uses the four weeks up to the archive day when a later week is selected", async () => {
+  const observation = (activityId, distance, playerId = formerId) => ({
+    playerId, activityId, metrics: { distance, hsr: distance / 10, sprint: 0 }, comparable: ["hsr", "sprint"],
+  });
+  const readGpsSnapshots = async (_scope, bounds) => {
+    expect(bounds).toMatchObject({ from: "2026-10-28", through: "2026-11-24", end: "2026-11-25" });
+    return [
+      { week_start: "2026-11-16", observations: [observation("baseline-1", 2000), observation("baseline-2", 3000)] },
+      { week_start: week, observations: [observation(activityId, 4000), observation(afterArchiveActivity, 9000),
+        observation(activityId, 9000, "squad-athlete")] },
+    ];
+  };
+  const { handler } = fixture({ roles: ["coach"], archivedReads: archiveReads(), readGpsSnapshots });
+  const adapter = createLoadPlanApi(async () => "example", async (url) => {
+    const params = new URL(url, "https://example.test").searchParams;
+    expect(params.get("view")).toBe("archived-gps-player-baseline");
+    const result = await send(handler, "GET", undefined, true, params.get("week"), params.get("view"), { player: params.get("player") });
+    return Response.json(result.body, { status: result.status });
+  });
+  const baseline = await adapter.readGpsPlayerBaseline("2026-11-30", formerId, new AbortController().signal, { archived: true });
+  expect(baseline).toEqual({ status: "ready", from: "2026-10-28", through: "2026-11-24", minimumSessions: 3, metrics: {
+    distance: { count: 3, average: 3000 }, hsr: { count: 3, average: 300 }, sprint: { count: 3, average: 0 },
+  } });
 });
 
 test("GPS ranges use published weeks and average each Squad player's subtotal without archive rows or duplicates", async () => {

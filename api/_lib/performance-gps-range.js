@@ -36,6 +36,12 @@ function parsePlayerGpsBaselineQuery(params) {
   return bounds ? { playerId, week, bounds } : null;
 }
 
+function limitPlayerGpsBaselineQuery(query, through) {
+  if (query.bounds.through <= through) return query;
+  const bounds = gpsRangeBounds(isoDay(utcDay(through) - (baselineDays - 1) * dayMs), through);
+  return bounds ? { ...query, bounds } : null;
+}
+
 async function readPublishedGpsSnapshots(scope, bounds, readRows = fetchRows) {
   if (!allowedRoles.has(scope.actor.role)) throw new Error("GPS access unavailable.");
   const filters = { organization_id: `eq.${scope.organizationId}`, team_id: `eq.${scope.teamId}` };
@@ -141,5 +147,6 @@ function summarizePlayerGpsBaseline(snapshots, activities, { playerId, bounds })
 }
 
 module.exports = {
-  gpsRangeBounds, readPublishedGpsSnapshots, summarizeGpsRange, parsePlayerGpsBaselineQuery, summarizePlayerGpsBaseline,
+  gpsRangeBounds, readPublishedGpsSnapshots, summarizeGpsRange, parsePlayerGpsBaselineQuery, limitPlayerGpsBaselineQuery,
+  summarizePlayerGpsBaseline,
 };

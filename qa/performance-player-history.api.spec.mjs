@@ -88,6 +88,20 @@ test("Player App submission history rejects scope parameters, duplicate keys, ma
   expect(calls).toEqual([]);
 });
 
+test("authorized Performance staff can read exact archived Player App submission history", async () => {
+  const url = historyPath.replace("view=player-history", "view=archived-player-history");
+  const { handler, calls } = fixture({
+    readArchivedPlayer: async (id) => id === playerId ? { player: { id }, through: "2026-12-03" } : null,
+  });
+  expect((await send(handler, { url })).body).toEqual(empty);
+  expect(calls.at(-1)).toEqual({ trustedScope: scope, query: { playerId, cursor: null } });
+  expect(calls).not.toContain("roster");
+  expect((await send(handler, { url: url.replace(playerId, "another-player") })).status).toBe(404);
+  expect((await send(handler, { url, method: "POST" })).status).toBe(405);
+  expect((await send(fixture({ resolveTeam: async () => ({ ...scope, canEdit: false, actor: { ...actor, role: "coach" } }) }).handler,
+    { url })).status).toBe(403);
+});
+
 test("Player App submission history rejects a different primary team or organization before reading the roster", async () => {
   const wrongId = "10000000-aaaa-4000-8000-000000000003";
   const matching = { teamId: scope.teamId, organizationId: scope.organizationId };

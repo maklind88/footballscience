@@ -62,6 +62,7 @@ export const playerProfileRuntimeAccessorNames = Object.freeze([
   "addPlayerProfile",
   "updatePlayerProfile",
   "removePlayerProfile",
+  "changePlayerArchive",
   "getPendingPlayerProfileImportPlan",
   "setPendingPlayerProfileImportPlan",
   "setPlayerProfileAutosaveLastSignature",
@@ -148,6 +149,7 @@ export const archiveMedicalPlayersForRemovedPlayerProfile = createPlayerProfileR
 export const addPlayerProfile = createPlayerProfileRuntimeAccessor("addPlayerProfile");
 export const updatePlayerProfile = createPlayerProfileRuntimeAccessor("updatePlayerProfile");
 export const removePlayerProfile = createPlayerProfileRuntimeAccessor("removePlayerProfile");
+export const changePlayerArchive = createPlayerProfileRuntimeAccessor("changePlayerArchive");
 export const getPendingPlayerProfileImportPlan = createPlayerProfileRuntimeAccessor("getPendingPlayerProfileImportPlan");
 export const setPendingPlayerProfileImportPlan = createPlayerProfileRuntimeAccessor("setPendingPlayerProfileImportPlan");
 export const setPlayerProfileAutosaveLastSignature = createPlayerProfileRuntimeAccessor("setPlayerProfileAutosaveLastSignature");

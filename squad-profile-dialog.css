@@ -163,6 +163,35 @@
 
 .squad-edit-player-modal .squad-profile-action:hover { text-decoration: underline; }
 
+.squad-edit-player-modal .squad-profile-identity .squad-archive-profile-badge {
+  padding: .3rem .54rem;
+  border-radius: 6px;
+  background: var(--fs-control-muted);
+  color: var(--fs-text-muted);
+  font-size: .74rem;
+  font-weight: 700;
+}
+
+.squad-edit-player-modal .squad-profile-archive-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  padding: .8rem 1rem;
+}
+
+.squad-profile-archive-actions p {
+  margin: 0;
+  color: var(--fs-text-muted);
+  font-size: .8rem;
+}
+
+.squad-profile-archive-actions [data-player-profile-archive-feedback] {
+  margin-top: .3rem;
+  color: var(--fs-danger);
+}
+
 .squad-edit-player-modal .squad-performance-plan-card {
   display: flex;
   align-items: center;

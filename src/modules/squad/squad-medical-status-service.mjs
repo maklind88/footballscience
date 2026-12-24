@@ -98,8 +98,9 @@ export function createSquadMedicalStatusService(deps = {}) {
     return getSquadTrainingAvailabilitySummary({
       playerId,
       records: getMedicalState().records || [],
-      referenceDateValue: dateValue,
-      currentDateValue: formatDateValue(new Date()),
+      referenceDateValue: options.archiveEndDate && options.archiveEndDate < dateValue
+        ? options.archiveEndDate : dateValue,
+      currentDateValue: options.archiveEndDate || formatDateValue(new Date()),
       availabilityRange: options.availabilityRange,
       availabilityStartDateValue: String(
         options.availabilityStartDateValue || getPlayerProfileById(playerId)?.temporaryFrom || ""

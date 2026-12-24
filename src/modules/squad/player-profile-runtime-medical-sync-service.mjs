@@ -87,6 +87,12 @@ export function createPlayerProfileRuntimeMedicalSyncService(options = {}) {
     }
   }
 
+  function isMedicalPlayerArchivedInSquad(player, profileState, archivedIndex) {
+    const index = archivedIndex || buildActiveSquadProfileIdentityIndex(profileState?.archivedPlayers || []);
+    return [player.id, player.playerId, player.profileId]
+      .some((id) => id && index.ids.has(String(id).trim()));
+  }
+
   function getRemovedSquadPlayerNames(
     profileState = getPlayerProfilesStateForMedicalSync(),
     removedIds = getMedicalRemovedSquadPlayerIdSet(profileState)
@@ -188,6 +194,7 @@ export function createPlayerProfileRuntimeMedicalSyncService(options = {}) {
       return false;
     }
     const profileState = context.profileState || getPlayerProfilesStateForMedicalSync();
+    if (isMedicalPlayerArchivedInSquad(player, profileState, context.archivedIndex)) return true;
     const removedNames = context.removedNames || getRemovedSquadPlayerNames(profileState, removedPlayerIdSet);
     const identity = getMedicalPlayerProfileIdentity(player);
     const activeProfiles = Array.isArray(context.activeProfiles)
@@ -231,11 +238,18 @@ export function createPlayerProfileRuntimeMedicalSyncService(options = {}) {
       removedNames,
       activeProfiles: activeSquadProfiles,
       identityIndex: buildActiveSquadProfileIdentityIndex(activeSquadProfiles),
+      archivedIndex: buildActiveSquadProfileIdentityIndex(profileState?.archivedPlayers || []),
     };
     const activeRemovedPlayers = medicalState.players.filter((player) => {
-      if (options.isMedicalItemArchived(player)) {
+      if (options.isMedicalItemArchived(player) ||
+          isMedicalPlayerArchivedInSquad(player, profileState, syncContext.archivedIndex)) {
         return false;
       }
+      // Legacy Medical rows can have their own IDs. Preserve the historical
+      // records when the player was previously matched by name and shirt number.
+      const { name, number } = getMedicalPlayerProfileIdentity(player);
+      const matchingArchive = syncContext.archivedIndex.profilesByName.get(name) || [];
+      if (number && matchingArchive.length === 1 && matchingArchive[0].number === number) return false;
       if (isMedicalPlayerRemovedFromSquad(player, removedPlayerIdSet, syncContext)) {
         return true;
       }

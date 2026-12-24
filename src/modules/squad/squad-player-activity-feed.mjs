@@ -1,15 +1,16 @@
 const feeds = [
   { path: "/api/idp", query: { action: "player-history" }, playerKey: "playerId", label: "IDP" },
-  { path: "/api/video-analysis", query: { action: "player-clip-history" }, playerKey: "recipientId", label: "Shared clips", squadOnly: true },
-  { path: "/api/performance-load-plan", query: { view: "player-history" }, playerKey: "playerId", label: "Player App check-ins", squadOnly: true },
+  { path: "/api/video-analysis", query: { action: "player-clip-history" }, playerKey: "recipientId", label: "Shared clips", squadOnly: true, activeOnly: true },
+  { path: "/api/performance-load-plan", query: { view: "player-history" }, archivedQuery: { view: "archived-player-history" },
+    playerKey: "playerId", label: "Player App check-ins", squadOnly: true },
 ];
 
 export const squadHistoryPageSize = 80;
 
-function createFeedState(scope, playerId, squadMember) {
+function createFeedState(scope, playerId, squadMember, archived) {
   return {
-    scope, playerId, squadMember, entries: new Map(), limit: squadHistoryPageSize, request: null,
-    sources: feeds.filter((feed) => squadMember || !feed.squadOnly)
+    scope, playerId, squadMember, archived, entries: new Map(), limit: squadHistoryPageSize, request: null,
+    sources: feeds.filter((feed) => (squadMember || !feed.squadOnly) && (!archived || !feed.activeOnly))
       .map((feed) => ({ ...feed, nextCursor: null, status: "idle" })),
   };
 }
@@ -19,11 +20,12 @@ export function createSquadPlayerActivityFeed({ getScope, getAuthToken, onChange
 
   const isCurrent = (state) => current === state && getScope() === state.scope;
 
-  function open(playerId, squadMember = true) {
+  function open(playerId, squadMember = true, archived = false) {
     const scope = getScope();
-    if (current && current.playerId === playerId && current.scope === scope && current.squadMember === squadMember) return;
+    if (current && current.playerId === playerId && current.scope === scope &&
+        current.squadMember === squadMember && current.archived === archived) return;
     current?.request?.abort();
-    current = playerId && scope ? createFeedState(scope, playerId, squadMember) : null;
+    current = playerId && scope ? createFeedState(scope, playerId, squadMember, archived) : null;
     if (current) void load(current, current.sources);
   }
 
@@ -41,7 +43,8 @@ export function createSquadPlayerActivityFeed({ getScope, getAuthToken, onChange
   }
 
   async function readPage(state, source, token, signal) {
-    const query = new URLSearchParams({ ...source.query, [source.playerKey]: state.playerId });
+    const params = state.archived && source.archivedQuery ? source.archivedQuery : source.query;
+    const query = new URLSearchParams({ ...params, [source.playerKey]: state.playerId });
     if (source.nextCursor) query.set("cursor", source.nextCursor);
     try {
       const response = await fetchImpl(`${source.path}?${query}`, {

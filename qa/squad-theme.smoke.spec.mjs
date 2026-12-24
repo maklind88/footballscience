@@ -714,6 +714,72 @@ test("Squad Room uses the same search and group filter for Squad and Training gu
   await expect(row(internationalDuty)).toBeVisible();
 });
 
+test("Squad Room archives and restores a full-squad profile with its history", async ({ page }) => {
+  const { view } = await openSquad(page, "light", 390);
+  const row = (id) => view.locator(`[data-player-profile-select="${id}"]`);
+  const archiveView = view.getByRole("button", { name: "Archive", exact: true });
+  const profile = view.getByRole("dialog", { name: "Contrast QA Injured player profile" });
+  const archivePlayer = profile.getByRole("button", { name: "Archive player", exact: true });
+  const confirmation = page.locator("[data-platform-confirm-layer].is-open");
+
+  await archiveView.click();
+  await expect(view.getByText("No archived players to show.")).toBeVisible();
+  await archiveView.click();
+  await row(injured).press("Enter");
+  await archivePlayer.click();
+  await expect(confirmation.getByRole("heading", { name: "Archive player?" })).toBeVisible();
+  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(archivePlayer).toBeFocused();
+  await expect(row(injured)).toBeAttached();
+
+  await archivePlayer.click();
+  await confirmation.getByRole("button", { name: "Archive player", exact: true }).click();
+  await expect(profile).toBeHidden();
+  await expect(row(injured)).toHaveCount(0);
+  await expect(row(available)).toBeVisible();
+  await expect(archiveView).toBeFocused();
+
+  await archiveView.press("Enter");
+  await expect(archiveView).toHaveAttribute("aria-pressed", "true");
+  const archivedDate = row(injured).locator("time");
+  await expect(archivedDate).toBeVisible();
+  await expect(archivedDate).toHaveAttribute("datetime", "2026-09-15T16:00:00.000Z");
+  await expect(row(available)).toHaveCount(0);
+  await expect(view.locator('[data-squad-roster-section="temporary"]')).toHaveCount(0);
+  const search = view.getByRole("searchbox", { name: "Search archived players" });
+  await search.fill("No matching player");
+  await expect(row(injured)).toHaveCount(0);
+  await search.fill("Contrast QA Injured");
+  const roleFilter = view.getByRole("combobox", { name: "Filter by role group" });
+  await roleFilter.selectOption("forward");
+  await expect(row(injured)).toHaveCount(0);
+  await roleFilter.selectOption("defender");
+  await row(injured).press("Enter");
+  await expect(profile.getByText("Archived", { exact: true })).toBeVisible();
+  await expect(profile.getByLabel("Name", { exact: true })).toBeDisabled();
+  await expect(profile.locator("#playerProfileEditForm")).toHaveCount(0);
+  await profile.getByRole("button", { name: "History", exact: true }).click();
+  await expect(profile.getByText("Updated training role", { exact: true })).toBeVisible();
+  await expect(profile.getByText("Contrast QA Injured archived", { exact: true })).toBeVisible();
+  await expect(profile.getByRole("button", { name: "Remove player", exact: true })).toHaveCount(0);
+  await profile.getByRole("button", { name: "Notes", exact: true }).click();
+  await expect(profile.getByLabel("Coach notes")).toHaveValue("Check in before the next training session.");
+  await expect(profile.getByLabel("Coach notes")).toBeDisabled();
+
+  await profile.getByRole("button", { name: "Overview", exact: true }).click();
+  await profile.getByRole("button", { name: "Restore player", exact: true }).click();
+  await confirmation.getByRole("button", { name: "Restore player", exact: true }).click();
+  await expect(profile).toBeHidden();
+  await expect(row(injured)).toHaveCount(0);
+  await expect(archiveView).toBeFocused();
+  await archiveView.click();
+  await row(injured).press("Enter");
+  await expect(profile.getByLabel("Name", { exact: true })).toBeEnabled();
+  await profile.getByRole("button", { name: "History", exact: true }).click();
+  await expect(profile.getByText("Contrast QA Injured restored to the squad", { exact: true })).toBeVisible();
+  await expect(profile.getByRole("button", { name: "Remove player", exact: true })).toHaveCount(0);
+});
+
 test("Squad History combines saved IDP and Player App events and loads older activity", async ({ page }) => {
   const makeEvent = (id, source, kind, title, createdAt) => ({ id, source, kind, title, createdAt });
   const requested = [];

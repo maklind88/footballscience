@@ -118,6 +118,8 @@ export function createPlayerProfileRuntimeWriteService(options = {}) {
     const nextPlayer = options.normalizePlayerProfile({
       ...currentPlayer,
       ...values,
+      archiveVersion: currentPlayer.archiveVersion,
+      archivedAt: undefined,
       primaryRole: nextPrimaryRole,
       roleGroup: shouldAutoAlignRoleGroup ? nextNaturalRoleGroup : submittedRoleGroup || nextNaturalRoleGroup,
       rosterType: nextRosterType,
@@ -188,10 +190,42 @@ export function createPlayerProfileRuntimeWriteService(options = {}) {
     };
   }
 
+  function changePlayerArchive(playerId, toArchived) {
+    if (!options.isCurrentPlatformUserAdmin() || typeof toArchived !== "boolean") return false;
+    const state = options.ensurePlayerProfilesState();
+    const archivedPlayers = state.archivedPlayers || [];
+    const source = toArchived ? state.players : archivedPlayers;
+    const destination = toArchived ? archivedPlayers : state.players;
+    const player = source.find(({ id }) => id === playerId);
+    if (!player || !options.playerProfileCountsInSquad(player) || destination.some(({ id }) => id === playerId)) {
+      return false;
+    }
+
+    const timestamp = getNow();
+    const nextPlayer = { ...player, archiveVersion: (player.archiveVersion || 0) + 1, updatedAt: timestamp };
+    if (toArchived) nextPlayer.archivedAt = timestamp;
+    else delete nextPlayer.archivedAt;
+    const remaining = source.filter(({ id }) => id !== playerId);
+    const moved = [...destination, nextPlayer].sort(options.comparePlayerProfiles);
+    const players = toArchived ? remaining : moved;
+    const nextState = {
+      ...state,
+      players,
+      archivedPlayers: toArchived ? moved : remaining,
+      selectedPlayerId: players.some(({ id }) => id === state.selectedPlayerId)
+        ? state.selectedPlayerId : players[0]?.id || "",
+    };
+    options.recordPlayerProfileChange(toArchived ? "roster-archived" : "roster-restored", nextPlayer, [
+      { field: "Squad membership", from: toArchived ? "Active" : "Archived", to: toArchived ? "Archived" : "Active" },
+    ], { state: nextState, summary: toArchived ? `${player.name} archived` : `${player.name} restored to the squad` });
+    return options.writePlayerProfilesState(nextState);
+  }
+
   function removePlayerProfile(playerId) {
     if (!options.isCurrentPlatformUserAdmin()) return false;
     const state = options.ensurePlayerProfilesState();
     const removedPlayer = state.players.find((player) => player.id === playerId) ?? null;
+    if (removedPlayer?.archiveVersion > 0 || state.archivedPlayers?.some(({ id }) => id === playerId)) return false;
     const removedPlayerIds = [...options.normalizePlayerProfileRemovedIds(state.removedPlayerIds)];
     if (playerId && !removedPlayerIds.includes(playerId)) {
       removedPlayerIds.push(playerId);
@@ -219,6 +253,7 @@ export function createPlayerProfileRuntimeWriteService(options = {}) {
 
   return {
     addPlayerProfile,
+    changePlayerArchive,
     getPlayerProfilesState,
     removePlayerProfile,
     updatePlayerProfile,

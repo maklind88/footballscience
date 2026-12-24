@@ -316,6 +316,10 @@ export function createPlayerProfileHelpers(options = {}) {
       rosterOrder: Number.isFinite(rosterOrder) ? rosterOrder : null,
       createdAt: player.createdAt || now,
       updatedAt: player.updatedAt || now,
+      ...(Number.isSafeInteger(player.archiveVersion) && player.archiveVersion > 0
+        ? { archiveVersion: player.archiveVersion } : {}),
+      ...(typeof player.archivedAt === "string" && Number.isFinite(Date.parse(player.archivedAt))
+        ? { archivedAt: player.archivedAt } : {}),
     };
   }
 

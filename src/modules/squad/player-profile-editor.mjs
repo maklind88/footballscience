@@ -28,7 +28,7 @@ export function createPlayerProfileEditor({
     if (!form || !canEditPlayerProfiles()) return null;
     if (failedEdit?.form === form && failedEdit.scope !== getEditScope()) return null;
     const values = call("getPlayerProfileFormValues", form);
-    if (!values.playerId) return null;
+    if (!values.playerId || getProfilesState()?.archivedPlayers?.some(({ id }) => id === values.playerId)) return null;
     const signature = JSON.stringify(values);
     if (signature && signature === autosaveLastSignature) {
       updateEditSaveFeedback(form);

@@ -3,6 +3,10 @@ import { renderSquadAvailabilityTrigger } from "./squad-availability-period-cont
 import { coachLabel, statusTone } from "../idp/idp-status-presentation.mjs";
 import { getIdpAttentionLink } from "../idp/idp-player-route.mjs";
 
+const archivedDateFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric", month: "short", year: "numeric",
+});
+
 function getExpectedReturnLabel(statusKey, medicalSnapshot) {
   return statusKey === "injured" ? String(medicalSnapshot?.returnLabel || "").trim() : "";
 }
@@ -72,6 +76,19 @@ export function createSquadRosterRenderer({
   };
 
   const renderRoleCell = (player) => `<div class="squad-role-cell">${renderRoleStack(player)}</div>`;
+
+  const renderPlayerCell = (player) => `
+    <td class="squad-table-player" data-label="Player">
+      <div class="squad-player-cell">
+        ${renderPlayerProfileAvatar(player, "squad-player-avatar")}
+        <div>
+          <strong>${escapeHtml(player.name)}</strong>
+          <small>${escapeHtml([player.number ? `#${player.number}` : "", player.position || "Position not set"].filter(Boolean).join(" - "))}</small>
+          ${renderRosterMeta(player)}
+        </div>
+      </div>
+    </td>
+  `;
 
   const renderAgeCell = (player) => {
     const age = getPlayerProfileDisplayAgeValue(player);
@@ -154,16 +171,7 @@ export function createSquadRosterRenderer({
       data-player-profile-select="${escapeHtml(player.id)}"
       tabindex="0"
     >
-      <td class="squad-table-player" data-label="Player">
-        <div class="squad-player-cell">
-          ${renderPlayerProfileAvatar(player, "squad-player-avatar")}
-          <div>
-            <strong>${escapeHtml(player.name)}</strong>
-            <small>${escapeHtml([player.number ? `#${player.number}` : "", player.position || "Position not set"].filter(Boolean).join(" - "))}</small>
-            ${renderRosterMeta(player)}
-          </div>
-        </div>
-      </td>
+      ${renderPlayerCell(player)}
       <td class="squad-table-age" data-label="Age">${renderAgeCell(player)}</td>
       <td class="squad-table-roles" data-label="Roles">${renderRoleCell(player)}</td>
       <td class="squad-table-status" data-label="Status">${renderStatusChip(effectiveStatus, medicalSnapshot)}</td>
@@ -174,6 +182,36 @@ export function createSquadRosterRenderer({
     </tr>
   `;
   };
+
+  const renderArchivedRow = (player) => {
+    const date = new Date(player.archivedAt || NaN);
+    return `
+      <tr class="squad-player-row${player.id === getSelectedPlayerId() ? " is-selected" : ""}"
+        data-player-profile-select="${escapeHtml(player.id)}" tabindex="0">
+        ${renderPlayerCell(player)}
+        <td class="squad-table-roles" data-label="Roles">${renderRoleCell(player)}</td>
+        <td class="squad-table-archived-date" data-label="Archived">
+          ${Number.isFinite(date.getTime())
+            ? `<time datetime="${escapeHtml(date.toISOString())}">${escapeHtml(archivedDateFormat.format(date))}</time>`
+            : "—"}
+        </td>
+      </tr>`;
+  };
+
+  const renderArchiveSection = (players) => `
+    <section class="squad-roster-section is-archived" data-squad-roster-section="archived">
+      <div class="squad-table-wrap">
+        <table class="squad-table squad-archive-table" aria-label="Archived players">
+          <thead>
+            <tr><th scope="col">Player</th><th scope="col">Roles</th><th scope="col">Archived</th></tr>
+          </thead>
+          <tbody>
+            ${players.length ? players.map(renderArchivedRow).join("") : `
+              <tr class="squad-empty-table-row"><td colspan="3"><div class="squad-empty-row">No archived players to show.</div></td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </section>`;
 
   const renderPlayerTable = (players = [], emptyText = "No players found. Adjust search or role group filter.", options = {}) => {
     const periodTrigger = options.showAvailabilityPicker
@@ -237,6 +275,7 @@ export function createSquadRosterRenderer({
   };
 
   const renderRosterSections = (visiblePlayers = [], summaries = {}) => {
+    if (summaries.archivedView) return renderArchiveSection(visiblePlayers);
     const renderOptions = {
       availabilityRange: summaries.availabilityRange,
       medicalStateReady: summaries.medicalStateReady === true,

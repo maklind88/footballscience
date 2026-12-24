@@ -155,10 +155,11 @@ import {
   medicalWindowLength,
 } from "./src/modules/medical/index.mjs";
 import * as medicalRuntimeAccessors from "./src/modules/medical/medical-runtime-accessors.mjs";
+import { createSquadArchiveAction } from "./src/modules/squad/squad-archive-sync.mjs";
 import { createGameSimulatorLazyRuntimeBridge } from "./src/modules/game-simulator/lazy-runtime-bridge.mjs";
 const {
 configurePlayerProfileRuntimeAccessors, getPlayerProfileAgeCacheEntry, getPlayerProfileChangeLog, getRecentPlayerProfileChangeLog,
-readPlayerProfilesState, ensurePlayerProfilesState, canEditPlayerProfiles, openPlayerProfileModal, closePlayerProfileModal, openPlayerProfileNewPlayerModal,
+readPlayerProfilesState, writePlayerProfilesState, ensurePlayerProfilesState, canEditPlayerProfiles, openPlayerProfileModal, closePlayerProfileModal, openPlayerProfileNewPlayerModal,
 closePlayerProfileNewPlayerModal,
 getPlayerProfileEffectiveStatusFromSnapshot, getPlayerProfileMedicalSnapshot, getAllTemporaryPlayerProfiles, renderPlayerProfileStatusChip,
 renderPlayerProfilesRosterListOnly, buildPlayerProfileImportFeedback,
@@ -166,7 +167,7 @@ clearPlayerProfileImportUndoSnapshots, applyPlayerProfileImportUndo, importSquad
 importSquadDataFoundationFile, renderPlayerProfilesWorkspace,
 getPlayerProfileFormSignature, savePlayerProfileEditForm, queuePlayerProfileAutosave, flushPlayerProfileAutosave,
 buildMedicalPlayerFromPlayerProfile,
-getMedicalRemovedSquadPlayerIdSet, isMedicalPlayerRemovedFromSquad, archiveMedicalPlayersRemovedFromSquad, addPlayerProfile, updatePlayerProfile, removePlayerProfile,
+getMedicalRemovedSquadPlayerIdSet, isMedicalPlayerRemovedFromSquad, archiveMedicalPlayersRemovedFromSquad, addPlayerProfile, updatePlayerProfile, removePlayerProfile, changePlayerArchive,
 getPendingPlayerProfileImportPlan, setPendingPlayerProfileImportPlan, setPlayerProfileAutosaveLastSignature,
 } = playerProfileRuntimeAccessors;
 const {
@@ -1734,6 +1735,7 @@ getUserTeamId,
 getUserTeamName,
 getWorkspaceAccessConfig,
 hasWorkspaceScope: hasPlatformWorkspaceScope,
+canManagePlayerArchive: () => isPlatformAdminUser(getCurrentPlatformUser()),
 isCurrentPlatformUserAdmin,
 isLegacyTeam: isLegacyPlatformTeam,
 isLegacyTeamPlaceholderName: isLegacyPlatformTeamPlaceholderName,
@@ -4739,6 +4741,7 @@ getPlayerProfilesTemporarySectionCollapsed: () => playerProfilesTemporarySection
 setPlayerProfilesTemporarySectionCollapsed: (isCollapsed) => { playerProfilesTemporarySectionCollapsed = isCollapsed; },
 setPlayerProfilesSearchQuery: (query) => { playerProfilesSearchQuery = query; },
 setPlayerProfilesRoleGroupFilter: (filter) => { playerProfilesRoleGroupFilter = filter; },
+getPlayerProfilesRosterFilter: () => playerProfilesRosterFilter,
 setPlayerProfilesRosterFilter: (filter) => { playerProfilesRosterFilter = filter; },
 setPlayerProfileModalOpen: (isOpen) => { playerProfileModalOpen = isOpen; },
 setPlayerProfileNewPlayerModalOpen: (isOpen) => { playerProfileNewPlayerModalOpen = isOpen; },
@@ -4767,6 +4770,16 @@ addMedicalInjuryPlan, addMedicalRecord, addPlayerProfile, applyMedicalBulkRecomm
 clearMedicalQuickRecommendation,
 applyPlayerProfileImportUndo, buildPlatformAppearanceConfigFromForm, buildPlayerProfileImportFeedback, buildPlayerProfileOperationFeedback,
 buildTemporaryLoginMessage, canAdminManageUser, canEditLeaderboard, canEditMedicalTeam, canEditPlayerProfiles, canEditSessionPlanner,
+canManagePlayerArchive: () => isPlatformAdminUser(getCurrentPlatformUser()),
+changePlayerArchive: createSquadArchiveAction({
+  getBridge: getCentralStateBridge,
+  getSaveEntry: () => readDataSafetyManifest()?.entries?.[playerProfilesStorageKey],
+  flushWrites: flushCentralStateWrites,
+  writeRoster: writePlayerProfilesState,
+  changeArchive: changePlayerArchive,
+  canManageArchive: () => isPlatformAdminUser(getCurrentPlatformUser()),
+  isLocalDevelopment: () => getPlatformAuthStore()?.isDevMode?.() === true,
+}),
 clearMedicalInjuryPlanDraft, closeMedicalPlayerModal, closePlayerProfileModal, closePlayerProfileNewPlayerModal,
 copyMedicalCoachHandoverToClipboard, createAdminClubFromForm, createAdminTeamFromForm, createDashboardTask,
 createDefaultPlatformAppearanceConfig, createProfileImageDataUrl, ensurePlayerProfilesState, ensureTransferRoomState,

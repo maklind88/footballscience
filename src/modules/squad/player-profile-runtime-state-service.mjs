@@ -11,6 +11,8 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
   const getPlayerProfileAgeCacheState = typeof options.getPlayerProfileAgeCacheState === "function" ? options.getPlayerProfileAgeCacheState : () => null;
   const setPlayerProfileAgeCacheState = typeof options.setPlayerProfileAgeCacheState === "function" ? options.setPlayerProfileAgeCacheState : () => {};
   const getMedicalState = typeof options.getMedicalState === "function" ? options.getMedicalState : () => null;
+  let archivedSelectionId = "";
+  const isArchiveView = () => options.getPlayerProfilesRosterFilter?.() === "archived";
 
   function getCurrentSquadActorLabel() {
     const user = options.getCurrentPlatformUser?.();
@@ -194,6 +196,16 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
     );
     const removedPlayerIdSet = new Set(removedPlayerIds);
     const removedPlayerIdentityKeys = getPlayerProfileRemovalIdentityKeys(source);
+    const archivedPlayersById = new Map();
+    (Array.isArray(source.archivedPlayers) ? source.archivedPlayers : []).forEach((entry) => {
+      const player = options.normalizePlayerProfile(entry);
+      if (!player?.archivedAt || !Number.isSafeInteger(player.archiveVersion) || player.archiveVersion < 1) return;
+      if ((archivedPlayersById.get(player.id)?.archiveVersion ?? 0) >= player.archiveVersion) return;
+      archivedPlayersById.set(player.id, player);
+    });
+    const isInactive = (player) => archivedPlayersById.has(player.id)
+      || removedPlayerIdSet.has(player.id)
+      || (!player.archiveVersion && playerProfileMatchesRemovalIdentity(player, removedPlayerIdentityKeys));
     const seededPlayers = options.defaultMedicalPlayers.map((player) =>
       options.normalizePlayerProfile({
         ...player,
@@ -209,13 +221,13 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
       : [];
     const playersById = new Map();
     seededPlayers.filter(Boolean).forEach((player) => {
-      if (removedPlayerIdSet.has(player.id) || playerProfileMatchesRemovalIdentity(player, removedPlayerIdentityKeys)) {
+      if (isInactive(player)) {
         return;
       }
       playersById.set(player.id, player);
     });
     incomingPlayers.forEach((player) => {
-      if (removedPlayerIdSet.has(player.id) || playerProfileMatchesRemovalIdentity(player, removedPlayerIdentityKeys)) {
+      if (player.archivedAt || isInactive(player)) {
         return;
       }
       const seededPlayer = playersById.get(player.id);
@@ -228,6 +240,7 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
     return {
       selectedPlayerId,
       players,
+      archivedPlayers: [...archivedPlayersById.values()].sort(options.comparePlayerProfiles),
       removedPlayerIds,
       rosterVersion: source.rosterVersion || options.playerProfilesDefaultRosterVersion,
       changeLog: options.normalizePlayerProfileChangeLog(source.changeLog || source.history || []),
@@ -260,7 +273,7 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
     const medicalPlayers = Array.isArray(medicalState?.players) ? medicalState.players : [];
     const removedPlayerIdSet = new Set(options.normalizePlayerProfileRemovedIds(state.removedPlayerIds));
     const existingIdentityKeys = new Set();
-    (Array.isArray(state.players) ? state.players : []).forEach((player) => {
+    [...(state.players || []), ...(state.archivedPlayers || [])].forEach((player) => {
       options.getPlayerProfileSyncIdentityKeys(player).forEach((key) => existingIdentityKeys.add(key));
     });
     const importedProfiles = [];
@@ -314,11 +327,14 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
     if (!state) return false;
     const removedPlayerIdSet = new Set(options.normalizePlayerProfileRemovedIds(state.removedPlayerIds));
     const removedPlayerIdentityKeys = getPlayerProfileRemovalIdentityKeys(state);
+    const archivedIds = new Set((state.archivedPlayers || []).map(({ id }) => id));
     const nextState = {
       ...state,
       removedPlayerIds: Array.from(removedPlayerIdSet),
       players: (Array.isArray(state.players) ? state.players : [])
-        .filter((player) => !removedPlayerIdSet.has(player?.id) && !playerProfileMatchesRemovalIdentity(player, removedPlayerIdentityKeys)),
+        .filter((player) => player && !player.archivedAt && !archivedIds.has(player.id) &&
+          !removedPlayerIdSet.has(player.id) &&
+          (player.archiveVersion > 0 || !playerProfileMatchesRemovalIdentity(player, removedPlayerIdentityKeys))),
       updatedAt: getNow(),
     };
     try {
@@ -353,6 +369,9 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
 
   function getSelectedPlayerProfile() {
     const state = ensurePlayerProfilesState();
+    if (isArchiveView()) {
+      return state.archivedPlayers?.find((player) => player.id === archivedSelectionId) || null;
+    }
     return (
       state.players.find((player) => player.id === state.selectedPlayerId) ??
       state.players[0] ??
@@ -362,16 +381,22 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
 
   function openPlayerProfileModal(playerId) {
     const state = ensurePlayerProfilesState();
-    if (!state.players.some((player) => player.id === playerId)) {
+    const archivedView = isArchiveView();
+    const players = archivedView ? (state.archivedPlayers || []) : state.players;
+    if (!players.some((player) => player.id === playerId)) {
       return;
     }
-    if (options.getPlayerProfileModalOpen() && state.selectedPlayerId !== playerId &&
+    if (options.getPlayerProfileModalOpen() && getSelectedPlayerProfile()?.id !== playerId &&
         options.flushPlayerProfileAutosave()?.saveFailed) return;
-    state.selectedPlayerId = playerId;
-    setPlayerProfilesState(state);
+    if (archivedView) {
+      archivedSelectionId = playerId;
+    } else {
+      state.selectedPlayerId = playerId;
+      setPlayerProfilesState(state);
+      writePlayerProfilesState();
+    }
     options.setPlayerProfileModalOpen(true);
     options.setPlayerProfileNewPlayerModalOpen(false);
-    writePlayerProfilesState();
     options.renderPlayerProfilesWorkspace();
     options.setPlayerProfileAutosaveLastSignature(
       options.getPlayerProfileFormSignature(options.getPlayerProfilesWorkspace()?.querySelector("#playerProfileEditForm"))

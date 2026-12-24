@@ -233,6 +233,7 @@ export function createPlatformWorkspaceRenderers(deps = {}) {
     resolvePlayerWorkActorLabel,
   });
   const squadProfileSelectedRenderer = createSquadProfileSelectedRenderer({
+    canManagePlayerArchive: deps.canManagePlayerArchive,
     canOpenPerformancePlan: deps.canOpenPerformancePlan,
     escapeHtml,
     canEditPlayerProfiles,

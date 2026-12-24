@@ -140,7 +140,8 @@ async function manageAccount(scope, week, sources, body, rpc) {
   return result(200, { ok: true, week, linked: state === "linked" });
 }
 
-async function handleStaffCheckins({ scope, week, sources, body, write, playerId = null }, { rpc = callCheckinRpc, now = () => new Date() } = {}) {
+async function handleStaffCheckins({ scope, week, sources, body, write, playerId = null, rpeOnly = false },
+  { rpc = callCheckinRpc, now = () => new Date() } = {}) {
   if (!scope.canEdit) return fail(403, "Individual check-ins require Performance staff access.");
   try {
     if (write) {
@@ -154,8 +155,8 @@ async function handleStaffCheckins({ scope, week, sources, body, write, playerId
     const activities = new Map(sources.activities.map((activity) => {
       const { id, date, title } = activity;
       return [id, { id, date, title: typeof title === "string" ? title.slice(0, 160) : "Activity",
-        canOpen: currentCourageActivity(activity, currentTime),
-        ...(canRateScheduledActivity(activity, currentTime) ? { autoRpe: true } : {}),
+        canOpen: !rpeOnly && currentCourageActivity(activity, currentTime),
+        ...(!rpeOnly && canRateScheduledActivity(activity, currentTime) ? { autoRpe: true } : {}),
       }];
     }));
     const dates = new Set(Array.from({ length: 7 }, (_, index) =>
@@ -164,11 +165,15 @@ async function handleStaffCheckins({ scope, week, sources, body, write, playerId
       ...scopeFields(scope), p_week: week, p_player_ids: [...selected], p_activity_ids: [...activities.keys()],
     });
     if (!["wellness", "rpe", "linkedPlayerIds"].every((key) => Array.isArray(payload?.[key]))) throw new Error("Check-ins unavailable.");
+    const rpe = projectRpe(payload.rpe, selected, activities);
+    if (rpeOnly) return result(200, {
+      ok: true, week, canManageAccounts: false, linkedPlayerIds: [], players, activities: [...activities.values()], wellness: [], rpe,
+    });
     const wellness = projectWellness(payload.wellness, selected, dates, { includePlayerResponses: true });
     return result(200, { ok: true, week, canManageAccounts: adminRoles.has(scope.actor.role),
       linkedPlayerIds: payload.linkedPlayerIds.filter((id) => selected.has(id)), players, activities: [...activities.values()],
       wellness: await withReportedPainAreas(wellness, scope, week, playerId, dates, rpc),
-      rpe: projectRpe(payload.rpe, selected, activities),
+      rpe,
     });
   } catch (error) {
     return error?.code === "42501" ? fail(403, "Your Performance access has changed.")

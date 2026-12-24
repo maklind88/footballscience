@@ -69,6 +69,7 @@ Apply previewed import
   function renderWorkspace(context = {}) {
     const teamLogoMarkup = context.teamLogoMarkup || "";
     const hasTeamLogo = /<img\b/i.test(teamLogoMarkup);
+    const archivedView = context.archivedView === true;
     return `
 <div class="squad-board-shell">
 <header class="squad-command-bar workspace-top-card">
@@ -79,7 +80,7 @@ ${teamLogoMarkup ? `<span class="workspace-top-card__mark squad-command-mark${ha
 <p class="workspace-top-card__club">${escapeHtml(context.teamName)}</p>
 </div>
 </div>
-<div class="squad-command-actions workspace-top-card__actions">
+${archivedView ? "" : `<div class="squad-command-actions workspace-top-card__actions">
 <button
 type="button"
 class="squad-add-player-trigger squad-add-player-trigger-header"
@@ -90,7 +91,7 @@ ${context.canEdit ? "" : "disabled"}
 >
 +
 </button>
-</div>
+</div>`}
 </header>
 <div class="squad-command-tools" aria-label="Squad list controls">
 <div class="squad-list-tools">
@@ -99,7 +100,7 @@ ${context.canEdit ? "" : "disabled"}
 type="search"
 value="${escapeHtml(context.searchQuery)}"
 placeholder="Search player, role, number..."
-aria-label="Search squad"
+aria-label="${archivedView ? "Search archived players" : "Search squad"}"
 data-player-profile-search
 />
 <svg class="squad-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
@@ -111,16 +112,23 @@ data-player-profile-search
 <option value="all" ${context.roleGroupFilter === "all" ? "selected" : ""}>All</option>
 ${context.roleGroupOptionsMarkup || ""}
 </select>
+<button type="button" class="squad-archive-view-button" data-player-profile-archive-view
+aria-pressed="${archivedView}" aria-controls="squadRosterPanel">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8m-9 4h4"/>
+</svg>
+Archive${context.archiveCount > 0 ? ` <span class="squad-archive-view-count" aria-hidden="true">${escapeHtml(context.archiveCount)}</span>` : ""}
+</button>
 </div>
 </div>
 ${context.messageMarkup || ""}
 ${context.pendingImportMarkup || ""}
 <section class="squad-workspace-layout squad-workspace-layout-list-first">
-<main class="squad-list-panel" aria-label="Squad overview">
+<main id="squadRosterPanel" class="squad-list-panel" aria-label="${archivedView ? "Archived players" : "Squad overview"}">
 ${context.rosterSectionsMarkup || ""}
 </main>
 </section>
-${renderSquadAvailabilityPopover(context.availabilityRange, escapeHtml)}
+${archivedView ? "" : renderSquadAvailabilityPopover(context.availabilityRange, escapeHtml)}
 ${context.playerModalMarkup || ""}
 ${context.newPlayerModalMarkup || ""}
 </div>

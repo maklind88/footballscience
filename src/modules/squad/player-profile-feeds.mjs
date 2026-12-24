@@ -28,9 +28,13 @@ export function createPlayerProfileFeeds({
 
   const trainingAvailabilityCard = createSquadTrainingAvailabilityCard({
     getToday: () => deps.formatDateValue?.(new Date()) || getNow().slice(0, 10),
-    getHistory: (playerId, dateValue) => getPlayerTrainingAvailability(playerId, dateValue, {
-      includeTrainingAvailabilityHistory: true,
-    }).history || [],
+    getHistory: (playerId, dateValue) => {
+      const archivedAt = getSelectedPlayerProfile()?.archivedAt;
+      return getPlayerTrainingAvailability(playerId, dateValue, {
+        includeTrainingAvailabilityHistory: true,
+        archiveEndDate: archivedAt ? deps.formatDateValue?.(new Date(archivedAt)) : undefined,
+      }).history || [];
+    },
   });
 
   const historyFeed = createSquadPlayerActivityFeed({
@@ -85,7 +89,8 @@ export function createPlayerProfileFeeds({
     if (event.persisted && ui.playerProfilesWorkspace?.closest?.('[data-workspace-view="player-profiles"]')?.classList.contains("is-active")) {
       void idpStatusFeed.refresh({ force: true });
       const performance = ui.playerProfilesWorkspace.querySelector("[data-squad-performance]");
-      if (performance) mountPlayerPerformance(performance, getSelectedPlayerProfile()?.id);
+      const player = getSelectedPlayerProfile();
+      if (performance) mountPlayerPerformance(performance, player?.id, player?.archivedAt);
     }
   });
 

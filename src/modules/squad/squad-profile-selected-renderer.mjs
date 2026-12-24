@@ -22,6 +22,7 @@ function overviewHeading(icon, label) {
 export function createSquadProfileSelectedRenderer({
   escapeHtml = defaultEscapeHtml,
   canEditPlayerProfiles,
+  canManagePlayerArchive,
   canOpenPerformancePlan = () => false,
   getActiveTab,
   getPlayerProfileDisplayBirthDateValue,
@@ -133,7 +134,7 @@ export function createSquadProfileSelectedRenderer({
           ${overviewHeading("roster", "Roster &amp; availability")}
           <div class="squad-overview-fields">
             <label class="squad-tab-field-overview">
-              <span>Availability status</span>
+                <span>${player.archivedAt ? "Last roster status" : "Availability status"}</span>
               <select name="status" ${disabled}>
                 ${renderPlayerProfileOptionSet(playerProfileStatusOptions, player.status)}
               </select>
@@ -168,14 +169,30 @@ export function createSquadProfileSelectedRenderer({
       </aside>
     `;
     }
-    const canEdit = canEditPlayerProfiles();
+    const archived = Boolean(player.archivedAt);
+    const canEdit = !archived && canEditPlayerProfiles();
     const activeTab = normalizePlayerProfileTab(getActiveTab());
-    const panelTitle = editablePanelTitles[activeTab];
-    const canOpenPlan = activeTab === "performance" && !player.archivedAt && !player.deletedAt && canOpenPerformancePlan();
-    const medicalSnapshot = getPlayerProfileMedicalSnapshot(player.id, undefined, { includeTrainingAvailability: false });
-    const effectiveStatus = getPlayerProfileEffectiveStatusFromSnapshot(player, medicalSnapshot);
+    const panelTitle = archived && activeTab === "overview" ? "Profile overview" : editablePanelTitles[activeTab];
+    const canOpenPlan = activeTab === "performance" && !archived && !player.deletedAt && canOpenPerformancePlan();
+    const medicalSnapshot = archived ? null : getPlayerProfileMedicalSnapshot(player.id, undefined, { includeTrainingAvailability: false });
+    const profileStatus = archived
+      ? '<span class="squad-archive-profile-badge">Archived</span>'
+      : renderPlayerProfileStatusChip(getPlayerProfileEffectiveStatusFromSnapshot(player, medicalSnapshot), medicalSnapshot);
+    const archiveActionLabel = archived ? "Restore player" : "Archive player";
+    const manageArchiveAction =
+      activeTab === "overview" && canManagePlayerArchive?.() && !player.deletedAt && playerProfileCountsInSquad(player)
+        ? `
+      <section class="squad-profile-section squad-profile-archive-actions" aria-label="Squad membership">
+        <div>
+          <p>${archived ? "Restore this player to the active squad." : "Move this player to the archive and keep their history."}</p>
+          <p data-player-profile-archive-feedback role="status" hidden></p>
+        </div>
+        <button type="button" class="squad-profile-action" data-player-profile-archive-action="${archived ? "restore" : "archive"}"
+          data-player-profile-archive-id="${escapeHtml(player.id)}">${archiveActionLabel}</button>
+      </section>`
+        : "";
     const removePlayerAction =
-      activeTab === "history" && isCurrentPlatformUserAdmin()
+      activeTab === "history" && !archived && !(player.archiveVersion > 0) && isCurrentPlatformUserAdmin()
         ? `
       <article class="squad-profile-section squad-history-danger-zone">
         <div class="squad-form-actions">
@@ -193,7 +210,7 @@ export function createSquadProfileSelectedRenderer({
             <h2>${escapeHtml(player.name)}</h2>
             <span>${escapeHtml([player.number ? `#${player.number}` : "", player.position || "Position not set"].filter(Boolean).join(" · "))}</span>
           </div>
-          ${renderPlayerProfileStatusChip(effectiveStatus, medicalSnapshot)}
+          ${profileStatus}
         </header>
       </article>
       ${renderPlayerProfileTabs()}
@@ -204,7 +221,7 @@ export function createSquadProfileSelectedRenderer({
             <h3>Physical load plan</h3>
             <a class="squad-profile-action" href="?workspace=performance-room&amp;performancePlayer=${escapeHtml(encodeURIComponent(player.id))}">Open performance plan</a>
           </section>` : ""}
-          ${!player.archivedAt && !player.deletedAt && playerProfileCountsInSquad(player) ? `
+          ${!player.deletedAt && playerProfileCountsInSquad(player) ? `
             <section class="squad-profile-section squad-performance-data" data-squad-performance hidden aria-label="Player performance data">
               <header class="squad-performance-data-head">
                 <div>
@@ -231,12 +248,12 @@ export function createSquadProfileSelectedRenderer({
             </section>` : ""}
         ${renderPlayerProfileFuturePanel(player)}` : ""}
       <article class="squad-profile-section squad-editor-section"${panelTitle ? "" : " hidden"}>
-        <form id="playerProfileEditForm" class="squad-profile-form">
+        ${archived ? '<div class="squad-profile-form">' : `<form id="playerProfileEditForm" class="squad-profile-form">
           <input type="hidden" name="playerId" value="${escapeHtml(player.id)}" />
           <div data-player-profile-save-feedback hidden>
             <p role="status"></p>
             <button type="button" data-player-profile-retry-save>Retry save</button>
-          </div>
+          </div>`}
           ${panelTitle ? `<h3 class="squad-profile-panel-title">${escapeHtml(panelTitle)}</h3>` : ""}
           ${renderOverview(player, canEdit, activeTab)}
           <section class="squad-data-editor squad-tab-panel-performance">
@@ -263,8 +280,9 @@ export function createSquadProfileSelectedRenderer({
               </label>
             </div>
           </section>
-        </form>
+        ${archived ? "</div>" : "</form>"}
       </article>
+      ${manageArchiveAction}
       ${activeTab === "medical" ? renderPlayerProfileMedicalPanel(player) : ""}
       ${activeTab === "history" ? `${renderPlayerProfileHistoryPanel(player, history)}${removePlayerAction}` : ""}
       </div>

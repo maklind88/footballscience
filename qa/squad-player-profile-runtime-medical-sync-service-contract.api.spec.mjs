@@ -60,6 +60,27 @@ function createHarness(options = {}) {
   };
 }
 
+test("Squad archive excludes a former player from active Medical without mutating records", () => {
+  const archived = { id: "p2", name: "Former Player", number: "2", archiveVersion: 1, archivedAt: "2026-05-31T11:14:00.000Z" };
+  const medical = {
+    players: [{ id: "p1", name: "Active Player" }, { id: "p2", name: "Former Player" },
+      { id: "medical-legacy-p2", name: "Former Player", number: "2" }],
+    records: [{ id: "record-1", playerId: "p2" }],
+    injuryPlans: [{ id: "plan-1", playerId: "p2" }],
+  };
+  const harness = createHarness({
+    playerProfilesState: { players: [medical.players[0]], archivedPlayers: [archived] },
+    medicalState: structuredClone(medical),
+  });
+  expect(harness.service.isMedicalPlayerRemovedFromSquad(medical.players[1])).toBe(true);
+  expect(harness.service.archiveMedicalPlayersRemovedFromSquad()).toEqual([]);
+  expect(harness.getMedicalState()).toEqual(medical);
+  expect(harness.writes).toEqual([]);
+  expect(harness.clinicalCommits).toEqual([]);
+  harness.setPlayerProfilesState({ players: medical.players, archivedPlayers: [] });
+  expect(harness.service.isMedicalPlayerRemovedFromSquad(medical.players[1])).toBe(false);
+});
+
 test("Squad player profile Medical sync service owns sync and archive bodies outside app-runtime", () => {
   const app = readProjectFile("app-runtime.js");
   const workspaceComposer = readProjectFile("src/core/workspace-runtime-composer.mjs");

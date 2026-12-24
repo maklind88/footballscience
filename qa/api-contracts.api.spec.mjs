@@ -2119,6 +2119,146 @@ test("app-state preserves newer Squad role edits when a stale client syncs later
   }
 });
 
+test("app-state preserves the Squad archive and exact player identity through stale saves and restoration", async () => {
+  const env = snapshotEnv(supabaseEnvKeys);
+  const originalFetch = global.fetch;
+  clearEnv(supabaseEnvKeys);
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_ANON_KEY = "anon-test-key";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-test-key";
+
+  const profile = {
+    id: "player-archive-1",
+    name: "Former Player",
+    idp: { primaryFocus: "Defending" },
+    photoUrl: "/profile.png",
+    coachNotes: "Original note",
+    updatedAt: "2026-05-07T12:10:00.000Z",
+  };
+  const active = { id: "player-kept", name: "Active Player" };
+  const legacy = { id: "player-legacy", name: "Legacy Player" };
+  const original = {
+    selectedPlayerId: profile.id,
+    players: [profile, active, legacy],
+    updatedAt: "2026-05-07T12:10:00.000Z",
+  };
+  const storage = createAppStateFetchMock({
+    [playerProfilesPath]: { ...createAppStateStorageEntry(playerProfilesKey, original), revision: 3 },
+  }, "admin");
+  global.fetch = storage.fetchMock;
+  const headers = { authorization: "Bearer squad-archive-admin-test" };
+  const submit = (value, baseRevision) => callHandler(appStateHandler, {
+    method: "POST", url: "/api/app-state", headers,
+    body: JSON.stringify({ key: playerProfilesKey, value: JSON.stringify(value), metadata: { baseRevision } }),
+  });
+  const archivedClaim = { id: profile.id, archiveVersion: 1, archivedAt: "2026-05-08T00:00:00.000Z" };
+
+  try {
+    const archive = await submit({ ...original, players: [active], archivedPlayers: [archivedClaim] }, 3);
+    expect(archive.status).toBe(200);
+    const savedArchive = JSON.parse(archive.payload.value);
+    expect(savedArchive.players).toEqual([active, legacy]);
+    expect(savedArchive.archivedPlayers).toEqual([{ ...profile, archiveVersion: 1, archivedAt: expect.any(String) }]);
+    expect(savedArchive.archivedPlayers[0].archivedAt).not.toBe(archivedClaim.archivedAt);
+    expect(savedArchive.selectedPlayerId).toBe(active.id);
+    expect(savedArchive.changeLog).toEqual([expect.objectContaining({ type: "roster-archived", playerId: profile.id })]);
+
+    const stale = await submit({ ...original, players: [...original.players, { id: `${profile.id} ` }] }, 3);
+    expect(stale.status).toBe(200);
+    expect(JSON.parse(stale.payload.value).archivedPlayers).toEqual(savedArchive.archivedPlayers);
+    expect(JSON.parse(stale.payload.value).players).toEqual([active, legacy]);
+
+    const restore = await submit({ ...savedArchive, players: [active, legacy, { id: profile.id, archiveVersion: 2 }], archivedPlayers: [] }, stale.payload.revision);
+    expect(restore.status).toBe(200);
+    const savedRestore = JSON.parse(restore.payload.value);
+    expect(savedRestore.archivedPlayers).toEqual([]);
+    expect(savedRestore.players.find(({ id }) => id === profile.id)).toEqual({ ...profile, archiveVersion: 2 });
+    expect(savedRestore.changeLog.map(({ type }) => type)).toContain("roster-restored");
+
+    const replay = await submit({ ...savedArchive, players: [active], removedPlayerIds: [profile.id, legacy.id] }, archive.payload.revision);
+    expect(replay.status).toBe(200);
+    const savedReplay = JSON.parse(replay.payload.value);
+    expect(savedReplay.archivedPlayers).toEqual([]);
+    expect(savedReplay.players.find(({ id }) => id === profile.id)).toEqual({ ...profile, archiveVersion: 2 });
+    expect(savedReplay.removedPlayerIds).toEqual([legacy.id]);
+    expect(savedReplay.players.map(({ id }) => id)).not.toContain(legacy.id);
+
+    const removal = await callHandler(appStateHandler, {
+      method: "DELETE", url: "/api/app-state", headers,
+      body: JSON.stringify({ key: playerProfilesKey, metadata: { baseRevision: replay.payload.revision } }),
+    });
+    expect(removal.status).toBe(403);
+    expect(storage.objects.has(playerProfilesPath)).toBe(true);
+  } finally {
+    global.fetch = originalFetch;
+    restoreEnv(env);
+  }
+});
+
+test("app-state rejects unauthorized or invalid Squad archive transitions", async () => {
+  const env = snapshotEnv(supabaseEnvKeys);
+  const originalFetch = global.fetch;
+  clearEnv(supabaseEnvKeys);
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_ANON_KEY = "anon-test-key";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-test-key";
+
+  const profile = { id: "player-archive-2", name: "Verified Player" };
+  const guest = { id: "training-guest", rosterType: "trialist", countsInSquad: false };
+  const active = { players: [profile, guest] };
+  const claim = { ...profile, archiveVersion: 1, archivedAt: "2026-05-08T00:00:00.000Z" };
+  const archived = { players: [], archivedPlayers: [claim] };
+  const hub = createAppStateStorageEntry(workspaceHubKey, {
+    workspaceAccess: { "player-profiles": { view: ["admin", "coach"], edit: ["admin", "coach"] } },
+  });
+  const submit = (value, token) => callHandler(appStateHandler, {
+    method: "POST", url: "/api/app-state", headers: { authorization: `Bearer ${token}` },
+    body: JSON.stringify({ key: playerProfilesKey, value: JSON.stringify(value), metadata: { baseRevision: 3 } }),
+  });
+
+  try {
+    const coach = createAppStateFetchMock({
+      [workspaceHubPath]: hub,
+      [playerProfilesPath]: { ...createAppStateStorageEntry(playerProfilesKey, active), revision: 3 },
+    }, "coach");
+    global.fetch = coach.fetchMock;
+    expect((await submit(archived, "squad-archive-coach-test")).status).toBe(403);
+    expect(coach.writes.filter(({ objectPath }) => objectPath === playerProfilesPath)).toEqual([]);
+
+    const admin = createAppStateFetchMock({
+      [playerProfilesPath]: { ...createAppStateStorageEntry(playerProfilesKey, active), revision: 3 },
+    }, "admin");
+    global.fetch = admin.fetchMock;
+    const token = "squad-archive-invalid-admin-test";
+    const forgedArchive = { players: [], archivedPlayers: [{ ...claim, id: "unknown-player" }] };
+    const skippedVersion = { players: [], archivedPlayers: [{ ...claim, archiveVersion: 3 }] };
+    const guestArchive = { players: [profile], archivedPlayers: [{ ...claim, id: guest.id }] };
+    const removedArchive = { ...archived, removedPlayerIds: [profile.id] };
+    expect((await submit(forgedArchive, token)).status).toBe(400);
+    expect((await submit(skippedVersion, token)).status).toBe(400);
+    expect((await submit(guestArchive, token)).status).toBe(400);
+    expect((await submit(removedArchive, token)).status).toBe(400);
+    expect(admin.writes.filter(({ objectPath }) => objectPath === playerProfilesPath)).toEqual([]);
+
+    const legacySeed = createAppStateFetchMock({}, "admin");
+    global.fetch = legacySeed.fetchMock;
+    expect((await submit(archived, "squad-archive-unestablished-admin-test")).status).toBe(400);
+    expect(legacySeed.objects.has(playerProfilesPath)).toBe(false);
+
+    const coachRestore = createAppStateFetchMock({
+      [workspaceHubPath]: hub,
+      [playerProfilesPath]: { ...createAppStateStorageEntry(playerProfilesKey, archived), revision: 3 },
+    }, "coach");
+    global.fetch = coachRestore.fetchMock;
+    const restore = { players: [{ id: profile.id, archiveVersion: 2 }], archivedPlayers: [] };
+    expect((await submit(restore, "squad-archive-coach-restore-test")).status).toBe(403);
+    expect(coachRestore.writes.filter(({ objectPath }) => objectPath === playerProfilesPath)).toEqual([]);
+  } finally {
+    global.fetch = originalFetch;
+    restoreEnv(env);
+  }
+});
+
 test("app-state keeps removed Squad players hidden when a stale client syncs later", async () => {
   const env = snapshotEnv(supabaseEnvKeys);
   const originalFetch = global.fetch;

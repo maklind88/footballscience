@@ -22,6 +22,7 @@ const { guardApiRequest } = require("./_lib/platform-security.js");
 const { homeTasksStorageKey, homeTaskPolicyUnavailable, protectHomeTaskWrite, projectHomeTaskEntry } = require("./_lib/home-task-authorization.js");
 const { protectGameplanStateWrite } = require("./_lib/gameplan-state-authorization.js");
 const { protectSetPiecesStateWrite } = require("./_lib/set-pieces-state-authorization.js");
+const { hasSquadArchiveHistory, reconcileSquadArchive } = require("./_lib/squad-roster-archive.js");
 const warmUpAccess = require("./_lib/session-warm-up-access.js");
 const {
   isAppStateDatabaseEnabled,
@@ -1981,24 +1982,8 @@ async function protectPlayerProfilesStateValue(rawValue, context = {}) {
     return { ok: false, reason: "Squad player data is invalid and was not saved." };
   }
 
-  const incomingRemovedPlayerIds = normalizePlayerProfileRemovedIds(incomingState.removedPlayerIds);
-  const incomingRemovedPlayerIdSet = new Set(incomingRemovedPlayerIds);
-  const incomingRemovedPlayerIdentityKeys = getPlayerProfileRemovalIdentityKeys(incomingState);
-  const incomingStateWithRemovals = {
-    ...incomingState,
-    players: incomingState.players.filter((player) =>
-      !incomingRemovedPlayerIdSet.has(getPlayerProfileId(player)) &&
-      !playerProfileMatchesIdentityKeys(player, incomingRemovedPlayerIdentityKeys)
-    ),
-    removedPlayerIds: incomingRemovedPlayerIds,
-  };
   const existingEntry = context.previousEntry || await readStateObject(PLAYER_PROFILES_KEY, { fresh: true });
   const existingState = restorePlayerProfilesStateExplicitFieldsFromChangeLog(parsePlayerProfilesStateValue(existingEntry?.value));
-  if (!existingState || !Array.isArray(existingState.players)) {
-    const normalizedValue = JSON.stringify(incomingStateWithRemovals);
-    return { ok: true, value: normalizedValue, merged: normalizedValue !== rawValue };
-  }
-
   const previousRevision = getStateEntryRevision(existingEntry);
   const incomingBaseRevision = parseClientRevision(context.clientBaseRevision);
   const incomingStateTimestamp = getPlayerProfilesStateTimestamp(incomingState);
@@ -2010,14 +1995,47 @@ async function protectPlayerProfilesStateValue(rawValue, context = {}) {
   const incomingLooksOlderThanExisting =
     existingStateTimestamp > 0 &&
     (!incomingStateTimestamp || incomingStateTimestamp < existingStateTimestamp);
+  const archive = reconcileSquadArchive(existingState, incomingState, {
+    actor: context.actor,
+    removedIds: new Set([
+      ...normalizePlayerProfileRemovedIds(existingState?.removedPlayerIds),
+      ...normalizePlayerProfileRemovedIds(incomingState.removedPlayerIds),
+    ]),
+    stale: incomingIsStale || incomingLooksOlderThanExisting,
+  });
+  if (!archive.ok) return archive;
+
+  const incomingChangeLog = archive.filterChangeLog(incomingState.changeLog);
+  const incomingRemovedPlayerIds = normalizePlayerProfileRemovedIds(incomingState.removedPlayerIds)
+    .filter((id) => !archive.protectedIds.has(id));
+  const incomingRemovedPlayerIdSet = new Set(incomingRemovedPlayerIds);
+  const incomingRemovedPlayerIdentityKeys = getPlayerProfileRemovalIdentityKeys({
+    removedPlayerIds: incomingRemovedPlayerIds,
+    changeLog: incomingChangeLog,
+  });
+  if (!existingState || !Array.isArray(existingState.players)) {
+    const normalizedValue = JSON.stringify({
+      ...incomingState,
+      players: archive.players.filter((player) =>
+        !incomingRemovedPlayerIdSet.has(getPlayerProfileId(player)) &&
+        !playerProfileMatchesIdentityKeys(player, incomingRemovedPlayerIdentityKeys)
+      ),
+      ...(Object.hasOwn(incomingState, "archivedPlayers") && { archivedPlayers: [] }),
+      removedPlayerIds: incomingRemovedPlayerIds,
+      ...(Array.isArray(incomingState.changeLog) && { changeLog: incomingChangeLog }),
+    });
+    return { ok: true, value: normalizedValue, merged: normalizedValue !== rawValue };
+  }
+
   const incomingActivePlayerIds = new Set(
-    incomingState.players.map(getPlayerProfileId).filter(Boolean)
+    archive.players.map(getPlayerProfileId).filter(Boolean)
   );
   const removedPlayerIds = new Set(incomingRemovedPlayerIds);
   const removedPlayerIdentityKeys = new Set(incomingRemovedPlayerIdentityKeys);
   getPlayerProfileRemovalIdentityKeys(existingState).forEach((key) => removedPlayerIdentityKeys.add(key));
   normalizePlayerProfileRemovedIds(existingState.removedPlayerIds).forEach((removedPlayerId) => {
-    const incomingPlayer = incomingState.players.find((player) => getPlayerProfileId(player) === removedPlayerId);
+    if (archive.protectedIds.has(removedPlayerId)) return;
+    const incomingPlayer = archive.players.find((player) => getPlayerProfileId(player) === removedPlayerId);
     const incomingRestoresRemovedPlayer =
       !incomingIsStale &&
       !incomingLooksOlderThanExisting &&
@@ -2030,7 +2048,9 @@ async function protectPlayerProfilesStateValue(rawValue, context = {}) {
   });
   const removedPlayerIdSet = new Set(removedPlayerIds);
   const shouldKeepPlayerRemoved = (player) => {
-    if (removedPlayerIdSet.has(getPlayerProfileId(player))) {
+    const id = getPlayerProfileId(player);
+    if (archive.protectedIds.has(id)) return false;
+    if (removedPlayerIdSet.has(id)) {
       return true;
     }
     if (!playerProfileMatchesIdentityKeys(player, removedPlayerIdentityKeys)) {
@@ -2053,7 +2073,7 @@ async function protectPlayerProfilesStateValue(rawValue, context = {}) {
   });
 
   const usedKeys = new Set();
-  const mergedPlayers = incomingState.players
+  const mergedPlayers = archive.players
     .filter((player) => player && typeof player === "object" && !Array.isArray(player))
     .filter((player) => !shouldKeepPlayerRemoved(player))
     .map((incomingPlayer) => {
@@ -2079,7 +2099,8 @@ async function protectPlayerProfilesStateValue(rawValue, context = {}) {
     });
 
   existingState.players.forEach((existingPlayer) => {
-    if (shouldKeepPlayerRemoved(existingPlayer)) {
+    const id = getPlayerProfileId(existingPlayer);
+    if (archive.archived.has(id) || shouldKeepPlayerRemoved(existingPlayer)) {
       return;
     }
     const key = getPlayerProfileMergeKey(existingPlayer);
@@ -2087,10 +2108,11 @@ async function protectPlayerProfilesStateValue(rawValue, context = {}) {
       return;
     }
 
-    if (getPlayerProfileTimestamp(existingPlayer) > incomingStateTimestamp) {
+    if (archive.events.length || archive.keepExistingActive.has(id) || getPlayerProfileTimestamp(existingPlayer) > incomingStateTimestamp) {
       mergedPlayers.push(existingPlayer);
     }
   });
+  mergedPlayers.push(...archive.active.values());
 
   mergedPlayers.sort((first, second) => {
     const firstOrder = Number(first?.rosterOrder);
@@ -2114,8 +2136,11 @@ async function protectPlayerProfilesStateValue(rawValue, context = {}) {
     ...incomingState,
     selectedPlayerId,
     players: mergedPlayers,
+    ...((archive.archived.size || Object.hasOwn(existingState, "archivedPlayers") || Object.hasOwn(incomingState, "archivedPlayers")) && {
+      archivedPlayers: [...archive.archived.values()],
+    }),
     removedPlayerIds: Array.from(removedPlayerIds),
-    changeLog: mergePlayerProfileChangeLog(existingState.changeLog, incomingState.changeLog),
+    changeLog: mergePlayerProfileChangeLog(existingState.changeLog, [...incomingChangeLog, ...archive.events]),
     updatedAt: new Date(
       Math.max(
         getPlayerProfilesStateTimestamp(existingState),
@@ -2998,6 +3023,11 @@ async function authorizeStateWrite(actor, key, rawValue, removed = false, contex
     rawValue = gameplanAuthorization.value;
   }
 
+  if (key === PLAYER_PROFILES_KEY && removed &&
+      hasSquadArchiveHistory(parsePlayerProfilesStateValue(context.previousEntry?.value))) {
+    return { ok: false, status: 403, reason: "Squad data with archive history cannot be removed." };
+  }
+
   if (actor?.role === "admin") {
     if (key === PLATFORM_APPEARANCE_KEY && !removed) {
       return protectPlatformAppearanceStateValue(rawValue, { ...context, actor });
@@ -3016,7 +3046,7 @@ async function authorizeStateWrite(actor, key, rawValue, removed = false, contex
     }
 
     if (key === PLAYER_PROFILES_KEY && !removed) {
-      return protectPlayerProfilesStateValue(rawValue, context);
+      return protectPlayerProfilesStateValue(rawValue, { ...context, actor });
     }
 
     if (key === MEDICAL_TEAM_KEY && !removed) {
@@ -3098,7 +3128,7 @@ async function authorizeStateWrite(actor, key, rawValue, removed = false, contex
   }
 
   if (key === PLAYER_PROFILES_KEY && !removed) {
-    return protectPlayerProfilesStateValue(rawValue, context);
+    return protectPlayerProfilesStateValue(rawValue, { ...context, actor });
   }
 
   if (key === MEDICAL_TEAM_KEY && !removed) {

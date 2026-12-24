@@ -9,6 +9,9 @@ const moduleId = "performance-room";
 const squadKey = "football-player-profiles-v1";
 const scheduleKey = "football-schedule-v1";
 const activityTypes = new Set(["training", "recovery", "match"]);
+const clubDay = new Intl.DateTimeFormat("en", {
+  timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+});
 
 async function resolvePerformanceTeam(platform, action, readRows = fetchRows) {
   const { actor, scope } = platform;
@@ -83,6 +86,37 @@ async function readPerformanceRoster(readState = readSnapshot, { squadOnly = fal
   return (squadOnly ? selectPerformanceSquadPlayers : selectActivePerformanceProfiles)(squad);
 }
 
+async function readArchivedPerformancePlayer(playerId, readState = readSnapshot) {
+  const squad = await readRosterState(readState);
+  if (!Array.isArray(squad.archivedPlayers) || squad.players.some((player) => player?.id === playerId)) return null;
+  const matches = squad.archivedPlayers.filter((player) => player?.id === playerId);
+  if (matches.length !== 1) return null;
+  const { archivedAt, archiveVersion, ...player } = matches[0];
+  const timestamp = Date.parse(archivedAt);
+  if (!Number.isSafeInteger(archiveVersion) || archiveVersion < 1 || !Number.isFinite(timestamp)
+    || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(archivedAt)
+    || new Date(timestamp).toISOString().slice(0, 19) !== archivedAt.slice(0, 19)) return null;
+  const { selectPerformanceSquadPlayers } = await import("../../src/modules/performance/performance-squad-roster.mjs");
+  if (!selectPerformanceSquadPlayers({ ...squad, players: [player] }).length) return null;
+  const date = Object.fromEntries(clubDay.formatToParts(timestamp).map(({ type, value }) => [type, value]));
+  return { player: { id: player.id, name: player.name }, through: `${date.year}-${date.month}-${date.day}` };
+}
+
+async function readArchivedPerformanceSources(from, end, { player, through }, readState = readSnapshot) {
+  const nextDay = new Date(`${through}T00:00:00Z`);
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+  const archiveEnd = nextDay.toISOString().slice(0, 10);
+  const cutoffEnd = end < archiveEnd ? end : archiveEnd;
+  const activities = from < cutoffEnd ? await readPerformanceActivities(from, cutoffEnd, readState) : [];
+  return {
+    players: [player],
+    squadPlayerIds: new Set([player.id]),
+    activities,
+    subjectKeys: new Set([`player:${player.id}`]),
+    activityIds: new Set(activities.map(({ id }) => id)),
+  };
+}
+
 async function readPerformanceActivities(week, end, readState = readSnapshot) {
   const scheduleEntry = await readState(scheduleKey);
   const schedule = scheduleEntry && !scheduleEntry.removed ? JSON.parse(scheduleEntry.value) : null;
@@ -116,4 +150,7 @@ function readPlayerPortalSources(week, end) {
   return readPerformanceSources(week, end, readSnapshot, { squadOnly: false });
 }
 
-module.exports = { resolvePerformanceTeam, readPerformanceActivities, readPerformanceRoster, readPerformanceSources, readPlayerPortalSources };
+module.exports = {
+  resolvePerformanceTeam, readPerformanceActivities, readPerformanceRoster, readPerformanceSources, readPlayerPortalSources,
+  readArchivedPerformancePlayer, readArchivedPerformanceSources,
+};

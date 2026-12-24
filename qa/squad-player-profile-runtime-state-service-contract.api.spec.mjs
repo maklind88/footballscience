@@ -116,6 +116,7 @@ function createHarness(options = {}) {
       return keys;
     },
     getPlayerProfilesState: () => playerProfilesState,
+    getPlayerProfilesRosterFilter: () => options.rosterFilter || "all",
     getPlayerProfilesWorkspace: () => ({ querySelector: () => ({ id: "playerProfileEditForm" }) }),
     getSquadChangeSummary: (type, player, changes) => `${type}:${player?.name || "squad"}:${changes.length}`,
     getTemporaryRosterTypeFromPlayerSource: (player = {}) => String(player.rosterType || "guest").trim(),
@@ -205,6 +206,22 @@ function createHarness(options = {}) {
     timers,
   };
 }
+
+test("A seed stays archived after reload and opening it only changes local selection", () => {
+  const active = { id: "active-1", name: "Current Player" };
+  const former = { id: "seed-1", name: "Former Player", archiveVersion: 1, archivedAt: "2026-05-31T11:14:00.000Z" };
+  const key = "football-player-profiles-v1";
+  const raw = JSON.stringify({ schemaVersion: 3, selectedPlayerId: active.id, players: [active], archivedPlayers: [former] });
+  const harness = createHarness({ storage: { [key]: raw }, rosterFilter: "archived" });
+  const state = harness.service.ensurePlayerProfilesState();
+  expect(state.players.map(({ id }) => id)).toEqual([active.id]);
+  expect(state.archivedPlayers).toEqual([expect.objectContaining(former)]);
+  expect(harness.service.getSelectedPlayerProfile()).toBeNull();
+  harness.service.openPlayerProfileModal(former.id);
+  expect(harness.service.getSelectedPlayerProfile()).toMatchObject(former);
+  expect(harness.getState().selectedPlayerId).toBe(active.id);
+  expect(harness.storage.value(key)).toBe(raw);
+});
 
 test("Squad player profile runtime state service owns state/cache/modal bodies outside app-runtime", () => {
   const app = readProjectFile("app-runtime.js");

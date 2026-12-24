@@ -149,7 +149,7 @@ export function createSquadPlayerPerformanceMount({
 }) {
   let mounted;
 
-  return (section, playerId) => {
+  return (section, playerId, archivedAt = "") => {
     const previous = mounted;
     previous?.dispose();
     if (!section || !playerId) return;
@@ -163,8 +163,11 @@ export function createSquadPlayerPerformanceMount({
     if (!host?.classList.contains("is-active") || host.hidden || !win?.MutationObserver) return;
 
     const scope = getScope();
-    const today = clubDate.format(now());
-    const key = JSON.stringify([scope, user.role, playerId]);
+    const archived = Number.isFinite(Date.parse(archivedAt));
+    const currentDate = clubDate.format(now());
+    const archiveDate = archived ? clubDate.format(new Date(archivedAt)) : "";
+    const today = archiveDate && archiveDate < currentDate ? archiveDate : currentDate;
+    const key = JSON.stringify([scope, user.role, playerId, archivedAt]);
     const dateInput = section.querySelector("[data-squad-performance-date]");
     const initialDate = isValidDate(dateInput.value) && dateInput.value <= today ? dateInput.value : today;
     let week = previous?.key === key ? previous.week : weekDates(initialDate)[0];
@@ -210,7 +213,7 @@ export function createSquadPlayerPerformanceMount({
       const dates = weekDates(week);
       const days = new Set(dates.filter((date) => date <= today));
       range.textContent = `${dateLabel(dates[0])} – ${dateLabel(dates.at(-1))}, ${dates.at(-1).slice(0, 4)}`;
-      if (rpeLink) rpeLink.href = `?${new URLSearchParams({
+      if (rpeLink && !archived) rpeLink.href = `?${new URLSearchParams({
         workspace: "performance-room", performancePlan: "checkins", performancePlayer: playerId, performanceDate: week,
       })}`;
 
@@ -227,7 +230,8 @@ export function createSquadPlayerPerformanceMount({
         });
       };
       showStatus(baseline, "Loading player baseline…");
-      show(gps, "GPS", api.read(week), (body, { gpsActuals, records }) => {
+      const weekly = archived ? api.readArchivedWeek(week, playerId, signal) : api.read(week);
+      show(gps, "GPS", weekly, (body, { gpsActuals, records }) => {
         const rows = gpsActuals?.status === "ready" && Array.isArray(gpsActuals.rows)
           ? gpsActuals.rows.filter((row) => row?.playerId === playerId && row.metrics) : [];
         const metrics = getGpsMetrics(rows);
@@ -243,7 +247,7 @@ export function createSquadPlayerPerformanceMount({
         const loadHistory = () => {
           if (!stillVisible()) return;
           renderBaseline(baseline, { ...data, message: "Calculating baseline from GPS history…" });
-          void api.readGpsPlayerBaseline(week, playerId, signal).then((history) => {
+          void api.readGpsPlayerBaseline(week, playerId, signal, { archived }).then((history) => {
             if (!stillVisible()) return;
             const message = history.status === "not-connected" ? "GPS history is not connected for this team." : "";
             renderBaseline(baseline, { ...data, history, message });
@@ -253,7 +257,7 @@ export function createSquadPlayerPerformanceMount({
         };
         loadHistory();
       }, () => showStatus(baseline, "Player baseline could not be loaded."));
-      if (canReadRpe) show(rpe, "RPE", api.readCheckins(week, playerId, signal), renderRpe);
+      if (canReadRpe) show(rpe, "RPE", api.readCheckins(week, playerId, signal, { archived }), renderRpe);
     }
 
     function selectWeek() {

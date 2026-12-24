@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPlayerProfileRuntimeWriteService } from "../src/modules/squad/index.mjs";
+import { createSquadArchiveAction } from "../src/modules/squad/squad-archive-sync.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
@@ -64,6 +65,7 @@ function createHarness(options = {}) {
     normalizePlayerProfileRemovedIds: (value = []) => Array.from(new Set((Array.isArray(value) ? value : []).filter(Boolean))),
     normalizePlayerProfileRole: (value, fallback = "CB") => String(value || fallback),
     normalizePlayerProfileRosterType: (value, fallback = "squad") => String(value || fallback),
+    playerProfileCountsInSquad: (player) => player.countsInSquad !== false && player.rosterType === "squad",
     playerProfileRoleGroupOptions: [{ key: "defender", label: "Defender" }],
     playerProfileRosterTypeCountsInSquad: (value) => value === "squad",
     playerProfileRosterTypeOptions: [{ key: "squad", label: "Squad" }],
@@ -87,6 +89,59 @@ function createHarness(options = {}) {
     writes,
   };
 }
+
+test("Squad archive and restore retain the same profile without Medical writes", () => {
+  const { service, getState, changes, writes, archives, medicalSyncs } = createHarness();
+  const [player] = getState().players;
+  expect(service.changePlayerArchive(player.id, true)).toBe(true);
+  expect(getState().players).toEqual([]);
+  expect(getState().archivedPlayers).toEqual([{
+    ...player, archiveVersion: 1, archivedAt: "2026-05-31T11:14:00.000Z", updatedAt: "2026-05-31T11:14:00.000Z",
+  }]);
+  expect(service.updatePlayerProfile({ playerId: player.id, name: "Cannot edit when archived" }).ok).toBe(false);
+  expect(service.changePlayerArchive(player.id, true)).toBe(false);
+  expect(service.changePlayerArchive(player.id, false)).toBe(true);
+  expect(getState().archivedPlayers).toEqual([]);
+  expect(getState().players).toEqual([{ ...player, archiveVersion: 2, updatedAt: "2026-05-31T11:14:00.000Z" }]);
+  expect(getState().removedPlayerIds).toEqual(["new-1"]);
+  expect(changes.map(({ type }) => type)).toEqual(["roster-archived", "roster-restored"]);
+  expect(writes).toHaveLength(2);
+  expect(archives).toEqual([]);
+  expect(medicalSyncs).toEqual([]);
+  expect(createHarness({ admin: false }).service.changePlayerArchive(player.id, true)).toBe(false);
+  expect(createHarness({ denyWrite: true }).service.changePlayerArchive(player.id, true)).toBe(false);
+});
+
+test("Squad archive waits for the previous central write before allowing the opposite action", async () => {
+  let entry = { serverRevision: 4, pendingCentralSync: true };
+  let canReachCentral = false;
+  const moves = [];
+  const action = createSquadArchiveAction({
+    getBridge: () => ({ getReadScope: () => "admin-and-team", isHydrated: () => true }),
+    getSaveEntry: () => entry,
+    flushWrites: async () => {
+      if (canReachCentral) entry = { serverRevision: entry.serverRevision + 1, pendingCentralSync: false };
+    },
+    writeRoster: () => false,
+    changeArchive: (id, archived) => {
+      moves.push([id, archived]);
+      entry = { ...entry, pendingCentralSync: true };
+      return true;
+    },
+    canManageArchive: () => true,
+    isLocalDevelopment: () => false,
+  });
+  expect(await action("p1", true)).toBe(false);
+  expect(moves).toEqual([]);
+  canReachCentral = true;
+  expect(await action("p1", true)).toBe(true);
+  canReachCentral = false;
+  entry = { ...entry, pendingCentralSync: true };
+  expect(await action("p1", false)).toBe(false);
+  canReachCentral = true;
+  expect(await action("p1", false)).toBe(true);
+  expect(moves).toEqual([["p1", true], ["p1", false]]);
+});
 
 test("Squad player profile write service owns add/update/remove bodies outside app-runtime", () => {
   const app = readProjectFile("app-runtime.js");

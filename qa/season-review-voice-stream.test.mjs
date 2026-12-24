@@ -349,3 +349,29 @@ test("A slow model opens on the current phrase rather than the first few words",
   assert.equal(samples.at(-1), .0625);
   speech.cancel();
 });
+
+test("A slow Mac preview cannot swallow the next two pauses or drop the last words on Stop", async () => {
+  let release;
+  const blocked = new Promise(resolve => { release = resolve; });
+  const { events, speech, feed, decoded, capture } = await fixture({ live: {
+    native: () => true, ready: () => true, preview: () => blocked,
+  } });
+  feed(170, .04);
+  await tick();
+  feed(10, .04);
+  feed(7, 0);
+  feed(180, .06);
+  feed(7, 0);
+  feed(15, .1);
+  await tick();
+  assert.equal(events.windows.length, 0);
+  await capture.stop();
+  const original = decoded();
+  const final = speech.finish(original);
+  release("Stale draft");
+  assert.equal(await final, "part 1 part 2 part 3");
+  assert.deepEqual(events.windows.map(chunk => chunk.find(sample => sample > 0)),
+    [.04, .06, .1].map(Math.fround));
+  assert.ok(events.windows.at(-1).length < 2 * 16000);
+  assert.equal(events.windows.at(-1).at(-1), original.at(-1));
+});

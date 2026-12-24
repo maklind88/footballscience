@@ -44,7 +44,7 @@ function alignedEnd(decoded, expected, levels) {
 
 // Each independently playable clip has its own sample clock. Short previews
 // may change. Only a pause matched against the encoded clip can commit text.
-export function speechPhrases({ transcribe, preview, onText, conversation, signal, ready, waitForPreview }, offset) {
+export function speechPhrases({ transcribe, preview, onText, conversation, signal, ready, native, waitForPreview }, offset) {
   let pcm = new Float32Array(rate * 28);
   const pieces = [];
   let start = 0, length = 0, voiced = 0, quiet = 0, gap = false;
@@ -129,9 +129,12 @@ export function speechPhrases({ transcribe, preview, onText, conversation, signa
       }
       // Keep the longer context in Season Review for Swedish and English
       // terminology. A busy device combines neighbouring phrases in SDP.
-      const min = conversation ? 3 : 20;
+      const min = native?.() ? 17.5 : conversation ? 3 : 20;
       if (gap || offset > rate || (ready && !ready()) || length < min * rate || voiced < .12 * rate) continue;
-      if (preview && active) continue;
+      // While the Mac is busy, retain each complete phrase at its natural
+      // pause. Otherwise a slow preview could turn several sentences into
+      // one unbounded final pass. The clip still owns the serial queue.
+      if (preview && active && !native?.()) continue;
       if (quiet < (length < 24 * rate ? .48 : .28) * rate) continue;
       // If the model was busy, silence may have accumulated. Keep the
       // voice in the alignment envelope rather than matching pure silence.

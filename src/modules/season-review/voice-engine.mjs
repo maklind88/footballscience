@@ -1,3 +1,5 @@
+import { withMacVoice } from "./voice-mac.mjs";
+
 // Workers live only for the lifetime of one editor. No draft ever goes to the downloader.
 function exchange(view, worker, data, transfer, signal, progress, onText, onStop) {
   signal.throwIfAborted();
@@ -132,5 +134,7 @@ export function voiceEngine(view, { reflection = false, accurate = false } = {})
       return run(samples);
     }
   }
-  return { prepare, transcribe, preview, stopPreview: () => endPreview?.(), clear, get previousModel() { return previousModel; } };
+  const browser = { prepare, transcribe, preview, stopPreview: () => endPreview?.(), clear,
+    get previousModel() { return previousModel; } };
+  return reflection ? withMacVoice(view, browser) : browser;
 }

@@ -1,0 +1,7 @@
+Football Science for Mac
+Local speech processing uses whisper.cpp (MIT), OpenAI Whisper Tiny (MIT),
+and KB-Whisper Tiny and Small by the National Library of Sweden (Apache License 2.0).
+The application bundles unmodified GGML weights from
+https://huggingface.co/ggerganov/whisper.cpp, https://huggingface.co/KBLab/kb-whisper-tiny
+and https://huggingface.co/KBLab/kb-whisper-small.
+The accompanying license texts are included in this Resources directory.

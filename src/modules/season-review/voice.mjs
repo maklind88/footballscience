@@ -26,7 +26,7 @@ export function bindVoice(dialog, conversation) {
     toggle.textContent = line.hidden ? "Show" : "Hide";
     if (!line.hidden) line.scrollTop = line.scrollHeight;
   });
-  // The long conversation recorder keeps its existing compact models.
+  // Ordinary browsers keep their existing per-editor model profiles.
   const engine = voiceEngine(view, { reflection: true, accurate: !conversation });
   const modelSize = conversation ? "189 MB" : "476 MB";
   const events = new view.AbortController();
@@ -45,12 +45,18 @@ export function bindVoice(dialog, conversation) {
     warmup = { controller, ready };
   }
 
+  function clearDraft() {
+    live.hidden = true;
+    line.textContent = "";
+  }
+
   function display(next, message = "") {
     stage = next;
-    if (stage !== "recording") {
-      live.hidden = true;
-      line.textContent = "";
-    }
+    // Keep the read-only Live draft in place until the Mac result is
+    // ready. It never becomes a form value, even if processing fails.
+    const finishing = engine.native && !doc.hidden && session && current(session) &&
+      ["stopping", "loading", "transcribing"].includes(stage);
+    if (stage !== "recording" && !finishing) clearDraft();
     control.dataset.state = stage;
     control.querySelector("span").textContent = stage === "recording" ? "Stop" : busy() ? "Cancel voice" : "Record";
     control.disabled = stage === "stopping" || stage === "setup";
@@ -163,8 +169,7 @@ export function bindVoice(dialog, conversation) {
 
   function delayedText(task) {
     if (!current(task) || stage !== "recording" || !task.ready) return;
-    live.hidden = true;
-    line.textContent = "";
+    clearDraft();
     status.textContent = "Recording · Text after stop";
   }
 
@@ -173,6 +178,7 @@ export function bindVoice(dialog, conversation) {
     return createSpeechStream(view, {
       signal: task.signal, conversation: Boolean(conversation),
       ready: () => task.ready && current(task),
+      native: () => engine.native,
       transcribe: samples => run(task, () => transcribe(task, samples)),
       waitForPreview: () => warmup?.ready,
       preview: (samples, update, valid) => run(task, () =>
@@ -332,6 +338,7 @@ export function bindVoice(dialog, conversation) {
   remove.addEventListener("click", () => { player.set(null); retry.hidden = true; reset(""); });
 
   function pause(warning) {
+    clearDraft();
     player.pause();
     if (stage === "recording") stop(warning);
     else if (stage === "request" || (!conversation && stage === "loading")) interrupt("Voice input stopped. Try again.");

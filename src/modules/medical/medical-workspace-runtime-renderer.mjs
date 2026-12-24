@@ -77,9 +77,9 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
       const showPrograms = operationsTab === "programs" && !showAvailabilityWorkspace;
       const programFilters = showPrograms && sameScope && workspace.querySelector?.(".medical-program-active-list .rehab-filters");
       const summary = !showAvailabilityWorkspace && !showRecoveryWorkspace ? deps.getOperationsSummary?.() : undefined;
+      const inboxFocus = sameScope && operationsTab === "signals" ? workspace.ownerDocument?.activeElement : null;
       renderedScope = readScope;
       deps.mountWellnessReports?.(null);
-      deps.mountWellnessTeam?.(null);
       workspace.innerHTML = `
 <div class="medical-shell">
 <header class="medical-hero workspace-top-card">
@@ -113,7 +113,7 @@ ${playerModalRenderer.renderPlayerModal({ ...options, showBodyReports: deps.canM
       const wellnessHost = workspace.querySelector?.("[data-medical-wellness-player]");
       if (wellnessHost) void deps.mountWellnessReports?.(wellnessHost);
       const teamWellnessHost = workspace.querySelector?.("[data-medical-wellness-team]");
-      if (teamWellnessHost) void deps.mountWellnessTeam?.(teamWellnessHost);
+      void deps.mountWellnessTeam?.(teamWellnessHost ?? null, { sameScope, inboxFocus });
       if (options.focusRosterSearch) {
         const searchInput = workspace.querySelector("[data-medical-roster-search]");
         if (searchInput) {

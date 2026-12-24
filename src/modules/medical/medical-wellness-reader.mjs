@@ -7,22 +7,24 @@ const reportDateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", mont
 const dateLabel = date => reportDateFormat.format(new Date(date + "T00:00:00Z"));
 
 // Use a separate pane: these rows never dispatch the clinical editor's open action.
-export function mountInboxReader(host, { workspace, win, getCurrentUser, getWorkspaceTeamId, getPlayer, request }) {
+export function mountInboxReader(host, { workspace, win, getCurrentUser, getWorkspaceTeamId, getPlayer, request, onClose }) {
   const doc = host.ownerDocument;
   const actorId = getCurrentUser()?.id;
   const workspaceId = getWorkspaceTeamId();
   if (!uuidPattern.test(actorId) || !workspace || !win?.MutationObserver) return;
   const lifetime = new AbortController();
-  const current = () => !lifetime.signal.aborted && host.isConnected && !workspace.hidden
+  const current = (target = host) => !lifetime.signal.aborted && target.isConnected && !workspace.hidden
     && workspace.classList.contains("is-active") && getWorkspaceTeamId() === workspaceId
     && getCurrentUser()?.id === actorId && getCurrentUser()?.role === "admin";
   const observer = new win.MutationObserver(() => { if (!current()) close(); });
   function close() {
+    if (lifetime.signal.aborted) return;
     lifetime.abort();
     list.clear();
     observer.disconnect();
     host.hidden = true;
     host.replaceChildren();
+    onClose();
   }
   if (!current()) return;
   observer.observe(workspace, { attributes: true, attributeFilter: ["class", "hidden"], childList: true });
@@ -52,11 +54,15 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
   status.setAttribute("role", "status");
   const content = node("div");
   panel.append(inbox);
-  let teamId, pending, returnTo;
+  let teamId, pending, returnTo, activeRow, checking, navigationDates;
 
-  function reportNavigation(row, queue) {
+  function datesFor(row, queue) {
     // Use the authorized queue, not just the rows matching the current Inbox filters.
-    const dates = [...new Set(queue.filter(item => item.playerId === row.playerId).map(item => item.date))].sort().reverse();
+    return [...new Set(queue.filter(item => item.playerId === row.playerId).map(item => item.date))].sort().reverse();
+  }
+
+  function reportNavigation(row, dates) {
+    navigationDates = dates;
     if (dates.length === 1) {
       const date = node("time", dateLabel(row.date));
       date.dateTime = row.date;
@@ -111,7 +117,7 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
       button.addEventListener("click", () => {
         returnTo = { playerId: row.playerId, date: row.date };
         title.textContent = row.playerName;
-        toolbar.replaceChildren(back, title, reportNavigation(row, queue));
+        toolbar.replaceChildren(back, title, reportNavigation(row, datesFor(row, queue)));
         inbox.replaceChildren(toolbar, status, content);
         back.focus({ preventScroll: true });
         load(row);
@@ -121,15 +127,35 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
     }
   }
 
-  async function load(row) {
-    pending?.abort();
-    pending = new AbortController();
-    const signal = AbortSignal.any([lifetime.signal, pending.signal, AbortSignal.timeout(15000)]);
+  async function read(row, signal) {
     const query = new URLSearchParams({ view: "wellness-body-reader", teamId });
     if (row) {
       query.set("player", row.playerId);
       query.set("date", row.date);
     }
+    const data = await request("/api/medical?" + query, { signal });
+    if (data?.ok !== true) throw Error();
+    if (row) {
+      const reports = projectMedicalReports(data);
+      if (data.playerId !== row.playerId || reports?.length !== 1 || reports[0].date !== row.date) throw Error();
+      return reports[0];
+    }
+    if (!Array.isArray(data.queue)) throw Error();
+    return data.queue.map(({ playerName, playerId, date, state }) => {
+      if (!playerName?.trim() || !playerId || !reportDate(date) || !states.includes(state)) throw Error();
+      return { playerName, playerId, date, state };
+    });
+  }
+
+  async function load(row) {
+    if (!row) {
+      checking?.abort();
+      checking = undefined;
+    }
+    activeRow = row;
+    pending?.abort();
+    pending = new AbortController();
+    const signal = AbortSignal.any([lifetime.signal, pending.signal, AbortSignal.timeout(15000)]);
     content.replaceChildren();
     list.clear();
     panel.classList.toggle("medical-reader-detail", Boolean(row));
@@ -141,23 +167,15 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
     list.refresh.disabled = true;
     status.textContent = "Loading…";
     try {
-      const data = await request("/api/medical?" + query, { signal });
+      const data = await read(row, signal);
       if (!current() || signal.aborted) return;
-      if (data?.ok !== true) throw Error();
       if (row) {
-        const reports = projectMedicalReports(data);
-        if (data.playerId !== row.playerId || reports?.length !== 1 || reports[0].date !== row.date) throw Error();
-        content.append(buildReadOnlyMedicalReport(doc, reports[0]));
+        content.append(buildReadOnlyMedicalReport(doc, data));
       } else {
-        if (!Array.isArray(data.queue)) throw Error();
-        const rows = data.queue.map(({ playerName, playerId, date, state }) => {
-          if (!playerName?.trim() || !playerId || !reportDate(date) || !states.includes(state)) throw Error();
-          return { playerName, playerId, date, state };
-        });
-        list.show(rows, (results, filtered) => drawRows(results, filtered, rows));
+        list.show(data, (results, filtered) => drawRows(results, filtered, data));
         returnTo = undefined;
       }
-      status.textContent = row || data.queue.length ? "" : "No player reports in the last 30 days.";
+      status.textContent = row || data.length ? "" : "No player reports in the last 30 days.";
       host.hidden = false;
     } catch (error) {
       if (!current() || signal.reason?.name === "AbortError") return;
@@ -168,19 +186,57 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
     }
   }
   list.refresh.addEventListener("click", () => load());
-  async function open() {
-    const identity = await request("/api/platform-identity", { signal: lifetime.signal });
+  async function resolveTeam(signal) {
+    const identity = await request("/api/platform-identity", { signal });
     const user = identity?.actor;
     const team = identity?.scope?.teams?.find(t => t.id === user?.profile?.primaryTeamId && t.status === "active");
     const matches = team && (workspaceId === team.id || (workspaceId === "team-north-carolina-courage"
       && ["north-carolina-courage", "north-carolina-courage-first-team"].includes(team.slug)));
     if (!current() || !identity?.ok || user?.id !== actorId || user.role !== "admin" || user.status !== "active"
-      || !matches || !uuidPattern.test(team.id)) return close();
-    teamId = team.id;
+      || !matches || !uuidPattern.test(team.id)) throw Error();
+    return team.id;
+  }
+
+  async function revalidate() {
+    if (checking) return;
+    const check = new AbortController();
+    checking = check;
+    const signal = AbortSignal.any([lifetime.signal, check.signal, AbortSignal.timeout(15000)]);
+    try {
+      if (await resolveTeam(signal) !== teamId) throw Error();
+      const rows = await read(null, signal);
+      signal.throwIfAborted();
+      const selected = rows.find(item => item.playerId === activeRow.playerId && item.date === activeRow.date);
+      if (!current() || !selected) return close();
+      title.textContent = selected.playerName;
+      const dates = datesFor(selected, rows);
+      if (dates.join() !== navigationDates.join()) {
+        toolbar.lastElementChild.replaceWith(reportNavigation(selected, dates));
+      }
+    } catch {
+      if (!check.signal.aborted) close();
+    } finally {
+      if (checking === check) checking = undefined;
+    }
+  }
+
+  // A central refresh replaces the shell, not the user's choice of report or map view.
+  function resume(nextHost, focused) {
+    if (!activeRow || !current(nextHost) || nextHost.closest('[data-workspace-view="medical-team"]') !== workspace) return false;
+    host = nextHost;
+    host.replaceChildren(panel);
+    host.hidden = false;
+    if (panel.contains(focused)) focused.focus({ preventScroll: true });
+    void revalidate();
+    return true;
+  }
+
+  async function open() {
+    teamId = await resolveTeam(lifetime.signal);
     host.replaceChildren(panel);
     await load();
   }
   host.setAttribute("aria-busy", "true");
   open().catch(close).finally(() => host.removeAttribute("aria-busy"));
-  return close;
+  return { close, resume };
 }

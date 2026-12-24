@@ -12,7 +12,7 @@ function summary(doc, label) {
 
 export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTeamId, getAccessToken, getPlayer,
   fetchImpl = fetch, projectInbox = data => data }) {
-  let dispose;
+  let dispose, reader;
 
   async function request(path, { method = "GET", body, signal } = {}) {
     const token = await getAccessToken();
@@ -29,7 +29,9 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
     return projectInbox(await response.json());
   }
 
-  return async host => {
+  return async (host, { sameScope, inboxFocus } = {}) => {
+    if (sameScope && host?.dataset.medicalWellnessTeam === "inbox" && reader?.resume(host, inboxFocus)) return;
+    reader?.close();
     dispose?.();
     if (!host) return;
     const currentUser = getCurrentUser();
@@ -37,7 +39,9 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
     const workspace = host.closest('[data-workspace-view="medical-team"]');
     const win = host.ownerDocument.defaultView;
     if (currentUser?.role === "admin" && host.dataset.medicalWellnessTeam === "inbox") {
-      dispose = mountInboxReader(host, { workspace, win, getCurrentUser, getWorkspaceTeamId, getPlayer, request });
+      reader = mountInboxReader(host, { workspace, win, getCurrentUser, getWorkspaceTeamId, getPlayer, request,
+        onClose: () => { reader = undefined; },
+      });
       return;
     }
     if (currentUser?.role !== "medical" || !host.isConnected || workspace?.hidden

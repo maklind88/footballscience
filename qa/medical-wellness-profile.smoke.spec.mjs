@@ -331,6 +331,92 @@ test("Inbox list filters authorized reports locally and keeps the selection on r
   expect(writes).toEqual([]);
 });
 
+async function refreshMedical(page) {
+  await page.evaluate(() => {
+    document.querySelector("#medicalTeamWorkspace .medical-navigation-row").dataset.beforeSync = "1";
+    window.dispatchEvent(new CustomEvent("footballscience:central-state-partial", {
+      detail: { readKeys: ["football-medical-team-v1"] },
+    }));
+  });
+  await expect(page.locator("#medicalTeamWorkspace [data-before-sync]")).toHaveCount(0);
+}
+
+test("Inbox keeps the open report and map through central refresh, but closes on revoked access", async ({ page }) => {
+  const person = { playerName: "Alex Morganfield", playerId, state: "reviewed" };
+  const older = "2026-12-15";
+  const queue = [{ ...person, date: day }, { ...person, date: older }];
+  let revoke = false, queueReads = 0;
+  await page.route("**/api/medical?view=wellness-body-reader*", route => {
+    expect(route.request().method()).toBe("GET");
+    if (revoke) return route.fulfill({ status: 403, json: { ok: false } });
+    const query = new URL(route.request().url()).searchParams;
+    if (!query.has("player")) {
+      queueReads++;
+      return route.fulfill({ json: { ok: true, queue } });
+    }
+    expect(query.get("player")).toBe(playerId);
+    const date = query.get("date");
+    return route.fulfill({ json: { ok: true, playerId, reports: [entry(date, date === day ? [knee] : [calf])] } });
+  });
+  const { writes } = await openProfile(page, reports, true, "admin");
+  await page.locator('[data-medical-ops-tab="signals"]').click();
+  const inbox = page.locator('[data-medical-wellness-team="inbox"]');
+  const search = inbox.getByRole("searchbox");
+  await search.fill("Morgan");
+  const original = inbox.getByRole("button", { name: "Alex Morganfield 16 Dec Reviewed View" });
+  await original.click();
+  await inbox.getByRole("button", { name: "Older report" }).click();
+  const side = inbox.getByRole("button", { name: "Right side" });
+  await expect(inbox.locator(".medical-wellness-sensation-head")).toContainText("Right calf");
+  await side.click();
+  queue.push({ ...person, date: "2026-12-12" });
+  await refreshMedical(page);
+  await expect.poll(() => queueReads).toBeGreaterThan(1);
+  await expect(inbox.getByRole("combobox", { name: "Report date" }).locator("option")).toHaveCount(3);
+  await expect(inbox.getByRole("combobox", { name: "Report date" })).toHaveValue(older);
+  await expect(side).toHaveAttribute("aria-pressed", "true");
+  await expect(side).toBeFocused();
+  await expect(search).toHaveCount(0);
+  await inbox.getByRole("button", { name: "Back to reports" }).click();
+  await expect(original).toBeFocused();
+  await expect(search).toHaveValue("Morgan");
+  await original.click();
+  await expect(inbox.locator(".medical-wellness-note")).toContainText(knee.note);
+  revoke = true;
+  await refreshMedical(page);
+  await expect(inbox).toBeEmpty();
+  await expect(inbox).toBeHidden();
+  await expect(page.getByText("Player reports unavailable.", { exact: true })).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
+test("Inbox forgets a report on tab exit and drops it when only a namesake remains", async ({ page }) => {
+  const person = { playerName: "Alex Morganfield", playerId, state: "reviewed", date: day };
+  await page.route("**/api/medical?view=wellness-body-reader*", route => {
+    const query = new URL(route.request().url()).searchParams;
+    return route.fulfill({ json: query.has("player")
+      ? { ok: true, playerId, reports: [entry(day, [knee])] }
+      : { ok: true, queue: [person] } });
+  });
+  const { writes } = await openProfile(page, reports, true, "admin");
+  const tab = page.locator('[data-medical-ops-tab="signals"]');
+  const inbox = page.locator('[data-medical-wellness-team="inbox"]');
+  const row = inbox.getByRole("button", { name: "Alex Morganfield 16 Dec Reviewed View" });
+  await tab.click();
+  await row.click();
+  await expect(inbox.locator(".medical-wellness-note")).toContainText(knee.note);
+  await page.locator('[data-medical-ops-tab="availability"]').click();
+  await tab.click();
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(inbox.locator(".medical-wellness-note")).toContainText(knee.note);
+  person.playerId = "namesake";
+  await refreshMedical(page);
+  await expect(inbox).toBeEmpty();
+  await expect(inbox).toBeHidden();
+  expect(writes).toEqual([]);
+});
+
 test("Inbox report navigation isolates namesakes and rejects mismatched or revoked reports", async ({ page }) => {
   const person = { playerName: "Alex Morganfield", playerId, state: "reviewed" };
   const queue = [{ ...person, date: "2026-12-12" }, { ...person, date: "2026-12-14", playerId: "other" },

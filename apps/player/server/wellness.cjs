@@ -7,11 +7,13 @@ const { normalizeWellnessBodyReport, isWellnessDay, projectWellnessBodyHistory, 
   require("../../../api/_lib/wellness-body-report.cjs");
 const { authorizationHeader, playerDay, playerRoute, readBoundPlayer, rejectPlayer } = require("./player-access.cjs");
 
+const { validSleepMinutes, projectPlayerScore } = require("../../../api/_lib/wellness-player-score.cjs");
+
 const fields = {
   sleepQuality: "p_sleep_quality", fatigue: "p_fatigue", soreness: "p_soreness", stress: "p_stress",
 };
 const metrics = Object.keys(fields);
-const submissionFields = new Set(["date", "painAreas", "bodyReport", ...metrics]);
+const submissionFields = new Set(["date", "sleepMinutes", "painAreas", "bodyReport", ...metrics]);
 const isRating = (value) => Number.isInteger(value) && value >= 1 && value <= 5;
 const invalid = "Choose a rating from 1 to 5 for each question and any pain areas from the body map.";
 
@@ -22,11 +24,14 @@ function submission(body) {
   const hasBodyReport = Object.hasOwn(body, "bodyReport");
   const bodyReport = hasBodyReport ? normalizeWellnessBodyReport(body.bodyReport) : null;
   if ((hasPainAreas && !painAreas) || (hasBodyReport && !bodyReport) || (hasPainAreas && hasBodyReport)) return null;
+  const hasSleep = Object.hasOwn(body, "sleepMinutes");
+  if (hasSleep && !validSleepMinutes(body.sleepMinutes)) return null;
   const answers = { p_expected_day: body.date,
+    ...(hasSleep ? { p_sleep_minutes: body.sleepMinutes } : {}),
     ...(painAreas ? { p_pain_areas: painAreas } : {}),
     ...(bodyReport ? { p_body_report: bodyReport } : {}),
   };
-  if ((painAreas || bodyReport) && !metrics.some((metric) => Object.hasOwn(body, metric))) return answers;
+  if (!hasSleep && (painAreas || bodyReport) && !metrics.some((metric) => Object.hasOwn(body, metric))) return answers;
   if (!metrics.every((metric) => isRating(body[metric]))) return null;
   return { ...answers, ...Object.fromEntries(metrics.map((metric) => [fields[metric], body[metric]])) };
 }
@@ -43,6 +48,7 @@ function projectEntry(entry) {
   if (entry.bodyReport != null && !bodyReport) throw new Error("Invalid daily Wellness body report.");
   return {
     ...Object.fromEntries(metrics.map((metric) => [metric, entry[metric]])), submittedAt: entry.submittedAt,
+    ...projectPlayerScore(entry),
     ...(painAreas ? { painAreas } : {}),
     ...(bodyReport ? { bodyReport } : {}),
   };
@@ -82,8 +88,8 @@ function createWellnessHandler({
       return fail(403, "Wellness is available to players on the active team roster.");
     }
 
-    const operation = enabled ? "access_player_daily_wellness_with_body_report" : "access_player_daily_wellness_with_pain";
-    const result = await rpc(operation, {
+    const result = await rpc("access_player_daily_wellness_with_sleep", {
+      ...(enabled ? { p_body_enabled: true } : {}),
       p_user_id: actor.id, p_player_id: playerId, ...answers,
     });
     if (result?.state === "unavailable") return rejectPlayer(res);
@@ -100,6 +106,9 @@ function createWellnessHandler({
       throw new Error("Invalid daily Wellness response.");
     }
     const entry = projectEntry(result.entry);
+    if (answers.p_sleep_minutes !== undefined && entry?.sleepMinutes !== answers.p_sleep_minutes) {
+      throw new Error("Sleep duration not confirmed.");
+    }
     if (answers.p_pain_areas && JSON.stringify(answers.p_pain_areas) !== JSON.stringify(entry?.painAreas)) {
       throw new Error("Pain areas not confirmed.");
     }

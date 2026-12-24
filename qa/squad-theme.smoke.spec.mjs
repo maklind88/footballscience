@@ -270,7 +270,8 @@ test("Squad shows Player App ratings to authorized Performance staff and skips c
     return route.fulfill({ json: {
       ok: true, week: "2026-09-14", players: [], activities: [], linkedPlayerIds: [], rpe: [],
       wellness: [
-        { playerId: injured, date: "2026-09-15", source: "player", ...answers },
+        { playerId: injured, date: "2026-09-15", source: "player", ...answers,
+          sleepMinutes: 450, wellnessScore: 2.5, seasonAverage: 2.25, seasonCount: 1 },
         { playerId: available, date: "2026-09-15", source: "player", ...answers, sleepQuality: "5 / 5" },
         { playerId: injured, date: "2026-09-16", source: "player", ...answers, sleepQuality: "5 / 5" },
       ],
@@ -279,7 +280,10 @@ test("Squad shows Player App ratings to authorized Performance staff and skips c
   const dialog = await openSquadStaffProfile(page, "performance", 1418);
   const card = dialog.getByRole("region", { name: "Player App check-in" });
   await expect(card.getByText("Submitted for 15 Sept 2026")).toBeVisible();
-  await expect(card.locator("dd")).toHaveText(Object.values(answers));
+  await expect(card.getByText("Wellness 2.5 / 5")).toBeVisible();
+  await expect(card.getByText(/Season avg\. 2\.25 \/ 5 · \+0\.25 · 1 prior day/)).toBeVisible();
+  await expect(card.getByText("Sleep duration 7h 30m")).toBeVisible();
+  await expect(card.locator("dd")).toHaveText(["4 / 5Sleep duration 7h 30m", "2 / 5", "3 / 5", "1 / 5"]);
   await expect(card.getByRole("heading", { name: "Body map" })).toHaveCount(0);
   await page.evaluate(() => {
     const store = window.platformAuthStore;

@@ -58,7 +58,7 @@ test("Wellness reads and saves only the bound active player and projects no priv
   const read = await request("GET");
   expect(read.body).toEqual({ ok: true, date, entry: null });
   expect(read.calls).toEqual([{
-    name: "access_player_daily_wellness_with_pain", fields: { p_user_id: actor.id, p_player_id: playerId },
+    name: "access_player_daily_wellness_with_sleep", fields: { p_user_id: actor.id, p_player_id: playerId },
   }]);
 
   const saved = await request("POST", {
@@ -67,7 +67,7 @@ test("Wellness reads and saves only the bound active player and projects no priv
   expect(saved.status).toBe(200);
   expect(saved.body).toEqual({ ok: true, date, entry: { ...inputs, submittedAt } });
   expect(saved.calls).toEqual([{
-    name: "access_player_daily_wellness_with_pain", fields: {
+    name: "access_player_daily_wellness_with_sleep", fields: {
       p_user_id: actor.id, p_player_id: playerId, p_expected_day: date,
       p_sleep_quality: 4, p_fatigue: 3, p_soreness: 2, p_stress: 5,
     },
@@ -91,7 +91,8 @@ test("body reports require explicit eligibility, preserve legacy calls, and retu
   } });
   expect(saved.body).toEqual({ ok: true, date, entry: { ...inputs, submittedAt, bodyReport: reported }, history,
     bodyReportEnabled: true });
-  expect(saved.calls).toEqual([{ name: "access_player_daily_wellness_with_body_report", fields: {
+  expect(saved.calls).toEqual([{ name: "access_player_daily_wellness_with_sleep", fields: {
+    p_body_enabled: true,
     p_user_id: actor.id, p_player_id: playerId, p_expected_day: date,
     p_sleep_quality: 4, p_fatigue: 3, p_soreness: 2, p_stress: 5, p_body_report: reported,
   } }]);
@@ -99,7 +100,7 @@ test("body reports require explicit eligibility, preserve legacy calls, and retu
     contextError: true, body: { date, bodyReport: noPain }, rpc: () => ({ date, entry: { ...inputs, submittedAt, bodyReport: noPain } }) });
   expect(explicitNone.status).toBe(200);
   expect(explicitNone.calls[0].fields).toEqual({
-    p_user_id: actor.id, p_player_id: playerId, p_expected_day: date, p_body_report: noPain,
+    p_body_enabled: true, p_user_id: actor.id, p_player_id: playerId, p_expected_day: date, p_body_report: noPain,
   });
 });
 
@@ -147,7 +148,7 @@ test("Wellness accepts named regions in a new check-in or as a separate same-day
     status: 200,
     body: { ok: true, date, entry: { ...entry, painAreas: normalized } },
     calls: [{
-      name: "access_player_daily_wellness_with_pain",
+      name: "access_player_daily_wellness_with_sleep",
       fields: { p_user_id: actor.id, p_player_id: playerId, p_expected_day: date, p_pain_areas: normalized },
     }],
   });
@@ -217,4 +218,27 @@ test("midnight, duplicate differences, revoked binding and unconfirmed storage a
     expect(response.status).toBe(status);
     expect(response.body.ok).toBe(false);
   }
+});
+
+test("optional sleep is bound to the four ratings and returns only the player's summary", async () => {
+  for (const sleepMinutes of [0, 435, 1440]) {
+    const summary = { sleepMinutes, wellnessScore: 3.5, seasonAverage: 3.63, seasonCount: 12 };
+    const entry = { ...inputs, submittedAt, ...summary };
+    const result = await request("POST", {
+      body: { date, ...inputs, sleepMinutes }, enabled: true,
+      rpc: () => ({ date, entry: { ...entry, rawHistory: ["omit"], teamAverage: 2 } }),
+    });
+    expect(result.status).toBe(200);
+    expect(result.calls[0].fields).toMatchObject({ p_body_enabled: true, p_sleep_minutes: sleepMinutes });
+    expect(result.body.entry).toEqual(entry);
+  }
+  for (const sleepMinutes of [-1, 1441, "450", 1.5, null, false]) {
+    expect(await request("POST", { body: { date, ...inputs, sleepMinutes } })).toMatchObject({ status: 400, calls: [] });
+  }
+  for (const body of [{ date, bodyReport: noPain, sleepMinutes: 480 },
+    { date, ...inputs, wellnessScore: 5 }, { date, ...inputs, seasonAverage: 4 }]) {
+    expect(await request("POST", { enabled: true, body })).toMatchObject({ status: 400, calls: [] });
+  }
+  expect(await request("POST", { body: { date, ...inputs, sleepMinutes: 455 },
+    rpc: () => ({ date, entry: { ...inputs, submittedAt, sleepMinutes: 450 } }) })).toMatchObject({ status: 503 });
 });

@@ -275,7 +275,7 @@ function createPerformanceLoadPlanHandler({
       const sources = archivedPlayer ? await readArchivedSources(firstDay, endDay, archivedPlayer) : await readSources(week, end);
       if (checkinsView) {
         const result = await checkins({
-          scope, week, sources, body, write, playerId: params.get("player"), ...(archivedPlayer ? { rpeOnly: true } : {}),
+          scope, week, sources, body, write, playerId: params.get("player"), ...(archivedPlayer ? { rpeOnly: true } : { includeWellnessSummary: true }),
         });
         return reply(result.status, result.payload);
       }

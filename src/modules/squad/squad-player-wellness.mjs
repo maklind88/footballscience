@@ -4,6 +4,7 @@ import { projectMedicalReports, reportDate } from "../medical/medical-wellness-b
 import { createMedicalWellnessPlayerMap } from "../medical/medical-wellness-heatmap.mjs";
 import { createLoadPlanApi } from "../performance/performance-load-plan-api.mjs";
 import { weekDates } from "../performance/performance-overview.mjs";
+import { playerWellnessSummary } from "../wellness/player-wellness-summary.mjs";
 
 const checkinStaffRoles = new Set(["admin", "club-admin", "team-admin", "performance"]);
 const checkinTeams = new Set(["team-north-carolina-courage", "team-ncc-first"]);
@@ -39,10 +40,17 @@ function showRatings(host, checkin) {
   const doc = host.ownerDocument;
   if (!checkin) return showStatus(host, "No Player App check-in this week.");
   const summary = node(doc, "p", `Submitted for ${reportLabel(checkin.date)}`, "squad-wellness-date");
+  const { sleep, score, average, comparison } = playerWellnessSummary(checkin);
+  if (score) {
+    summary.append(node(doc, "br"), node(doc, "strong", `Wellness ${score} / 5`));
+    if (average) summary.append(` · Season avg. ${average} / 5 · ${comparison}`);
+  }
   const list = node(doc, "dl", "", "squad-profile-facts squad-wellness-ratings");
   for (const [key, label] of ratings) {
     const item = doc.createElement("div");
-    item.append(node(doc, "dt", label), node(doc, "dd", checkin[key]));
+    const value = node(doc, "dd", checkin[key]);
+    if (key === "sleepQuality" && sleep) value.append(node(doc, "small", `Sleep duration ${sleep}`));
+    item.append(node(doc, "dt", label), value);
     list.append(item);
   }
   host.replaceChildren(summary, list);

@@ -335,3 +335,20 @@ test("the expiring practice account can answer its fixture without accessing liv
   expect((await send(handler, "POST", { week, activityId: "performance-qa-session", rating: 9 })).status).toBe(200);
   expect(writes).toEqual([{ p_user_id: user, p_activity_id: "performance-qa-session", p_activity_date: session.date, p_rating: 9 }]);
 });
+
+test("only the authorized Performance detail loads individual sleep and season summaries", async () => {
+  const row = { playerId: players[0].id, date: session.date, source: "player", score: null,
+    sleepQuality: "3 / 5", fatigue: "5 / 5", stress: "4 / 5", soreness: "3 / 5" };
+  const summary = { sleepMinutes: 465, wellnessScore: 3.75, seasonAverage: 3.68, seasonCount: 44 };
+  const result = await staffContracts.handleStaffCheckins({ scope, week, sources, includeWellnessSummary: true }, {
+    now, rpc: async name => {
+      expect(name).toBe("read_performance_player_checkins_with_sleep");
+      return { rpe: [], linkedPlayerIds: [], wellness: [
+        { ...row, ...summary, history: ["private"], bodyReport: {}, notes: "private" },
+        { ...row, date: future.date, sleepMinutes: -1, wellnessScore: 4.01, seasonAverage: 7, seasonCount: 2 },
+        { ...row, ...summary, playerId: "outside-roster" },
+      ] };
+    },
+  });
+  expect(result.payload.wellness).toEqual([{ ...row, ...summary }, { ...row, date: future.date }]);
+});

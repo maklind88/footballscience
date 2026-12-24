@@ -1,8 +1,9 @@
 import { dateLabel } from "./performance-overview.mjs";
+import { playerWellnessSummary } from "../wellness/player-wellness-summary.mjs";
 
 const format = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 const wellnessFields = [
-  ["score", "Wellness / 100"], ["sleepDuration", "Sleep duration"], ["sleepQuality", "Sleep quality"],
+  ["sleepQuality", "Sleep quality"],
   ["fatigue", "Fatigue"], ["soreness", "Soreness"], ["stress", "Stress"],
 ];
 const text = (value, escape) => value == null ? "—" : escape(String(typeof value === "number" ? format.format(value) : value));
@@ -110,11 +111,24 @@ function renderPainAreas(labels, escape) {
   </div>`;
 }
 
+function renderWellnessResults(row, hasPlayerResponses, hasImports, escape) {
+  const player = playerWellnessSummary(row);
+  const score = player?.score ? `<strong>${player.score} / 5</strong>` : "—";
+  const average = player?.average
+    ? `<strong>${player.average} / 5<small>${player.comparison}</small></strong>`
+    : "—";
+  const duration = player ? player.sleep || "—" : text(row.sleepDuration, escape);
+  return `${hasPlayerResponses ? `<td>${score}</td><td>${average}</td>` : ""}
+    ${hasImports ? `<td>${player ? "—" : text(row.score, escape)}</td>` : ""}
+    <td>${duration}</td>`;
+}
+
 function renderWellness({ wellness, players, playerId, date }, escape) {
   const byPlayer = new Map(players.map((player) => [player.id, player]));
   const rows = wellness.filter((entry) => playerId ? entry.playerId === playerId : entry.date === date);
   const answerCount = playerId ? `${rows.length} days recorded` : `${rows.length} of ${players.length} players recorded`;
   const hasPlayerResponses = rows.some(({ source }) => source === "player");
+  const hasImports = rows.some(({ source }) => source !== "player");
   const scores = rows.filter(({ source, score }) => source !== "player" && Number.isFinite(score));
   const average = !playerId && scores.length ? scores.reduce((total, { score }) => total + score, 0) / scores.length : null;
   const averageLabel = hasPlayerResponses ? "Average of imported scores" : "Squad average";
@@ -123,11 +137,15 @@ function renderWellness({ wellness, players, playerId, date }, escape) {
       ${average !== null ? `<strong>${format.format(average)} / 100 <small>${averageLabel}</small></strong>` : ""}</header>
     ${rows.length ? `<div class="pr-table-wrap" tabindex="0" role="region" aria-label="Scrollable Wellness records">
       <table class="pr-table pr-checkin-table"><thead><tr><th scope="col">${playerId ? "Day" : "Player"}</th>
+        ${hasPlayerResponses ? '<th scope="col">Wellness</th><th scope="col">Season avg.</th>' : ""}
+        ${hasImports ? `<th scope="col">${hasPlayerResponses ? "Imported" : "Wellness"} / 100</th>` : ""}
+        <th scope="col">Sleep duration</th>
         ${wellnessFields.map(([, label]) => `<th scope="col">${label}</th>`).join("")}
         ${hasPlayerResponses ? '<th scope="col">Source</th>' : ""}</tr></thead>
       <tbody>${rows.map((row) => `<tr><th scope="row">
         ${playerId ? dateLabel(row.date) : escape(byPlayer.get(row.playerId)?.name ?? "Player")}
         ${playerId && row.source === "player" ? renderPainAreas(row.painAreaLabels, escape) : ""}</th>
+        ${renderWellnessResults(row, hasPlayerResponses, hasImports, escape)}
         ${wellnessFields.map(([key]) => `<td>${text(row[key], escape)}</td>`).join("")}
         ${hasPlayerResponses ? `<td>${row.source === "player" ? "Player app" : "Imported"}</td>` : ""}</tr>`).join("")}
       </tbody></table></div>` : '<p class="pr-placeholder">No Wellness records for this selection.</p>'}

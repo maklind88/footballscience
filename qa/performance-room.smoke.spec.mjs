@@ -804,6 +804,7 @@ test("staff follow up Wellness by Squad profile and open RPE for selected linked
   expect(requests.at(-1)).toMatchObject({ action: "open-rpe", activityId: "qa-training", playerIds: ["qa-player-a"] });
   responses[0].rating = 0;
   wellness.push({ playerId: "qa-player-b", date: day, source: "player", score: null,
+    sleepMinutes: 465, wellnessScore: 2.75, seasonAverage: 3.25, seasonCount: 12,
     sleepQuality: "5 / 5", stress: "2 / 5", fatigue: "3 / 5", soreness: "1 / 5" });
   await room.getByRole("button", { name: "Refresh responses" }).click();
   await expect(room.getByRole("row", { name: /Alex Example/ }).filter({ hasText: "0 / 10" })).toBeVisible();
@@ -811,6 +812,11 @@ test("staff follow up Wellness by Squad profile and open RPE for selected linked
   await expect(room.getByText("Average of imported scores", { exact: true }).locator("..")).toContainText("82.5 / 100");
   const records = room.getByRole("region", { name: "Scrollable Wellness records" });
   const playerResponse = records.getByRole("row").filter({ hasText: "Blair Example" });
+  await expect(playerResponse.getByText("2.75 / 5", { exact: true })).toBeVisible();
+  await expect(playerResponse.getByText("3.25 / 5")).toBeVisible();
+  await expect(playerResponse.getByText("−0.5 · 12 prior days")).toBeVisible();
+  await expect(playerResponse.getByText("7h 45m")).toBeVisible();
+  await expect(records.getByRole("row").filter({ hasText: "Alex Example" })).not.toContainText("prior days");
   await expect(playerResponse.getByRole("cell", { name: "5 / 5", exact: true })).toBeVisible();
   await expect(playerResponse.getByRole("cell", { name: "Player app", exact: true })).toBeVisible();
   await expect(records.getByRole("cell", { name: "Imported", exact: true })).toBeVisible();
@@ -820,6 +826,9 @@ test("staff follow up Wellness by Squad profile and open RPE for selected linked
   await checkinPlayer.selectOption("qa-player-b");
   const reportedAreas = records.getByRole("list", { name: "Reported pain areas" });
   await expect(reportedAreas.getByRole("listitem")).toHaveText(["Left knee", "Right calf"]);
+  await expect(records.getByText("−0.5 · 12 prior days")).toBeVisible();
+  await expect(records.getByText("7h 45m")).toBeVisible();
+  await expect(records.getByRole("columnheader", { name: /100/ })).toHaveCount(0);
   expect(requests.at(-1)).toBe("qa-player-b");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(reportedAreas).toBeVisible();

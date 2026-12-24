@@ -2,6 +2,8 @@ const { buildSupabaseKeyHeaders, readConfig } = require("./supabase-admin.js");
 const { canRateScheduledActivity } = require("./performance-rpe-schedule.js");
 const { normalizePerformancePainAreas, performancePainAreaLabels } = require("./wellness-pain-areas.cjs");
 
+const { projectPlayerScore } = require("./wellness-player-score.cjs");
+
 const playerWellnessFields = ["sleepQuality", "stress", "fatigue", "soreness"];
 const playerWellnessRatings = new Set(["1 / 5", "2 / 5", "3 / 5", "4 / 5", "5 / 5"]);
 const wellFields = ["sleepDuration", ...playerWellnessFields];
@@ -47,7 +49,7 @@ function projectWellness(rows, playerIds, dates, { includePlayerResponses = fals
     if (source === "player") {
       if (!includePlayerResponses || score !== null
         || !playerWellnessFields.every((key) => playerWellnessRatings.has(row[key]))) return [];
-      return [{ playerId, date, score, source,
+      return [{ playerId, date, score, source, ...projectPlayerScore(row),
         ...Object.fromEntries(playerWellnessFields.map((key) => [key, row[key]])) }];
     }
     if (!Number.isFinite(score) || score < 0 || score > 100) return [];
@@ -140,7 +142,7 @@ async function manageAccount(scope, week, sources, body, rpc) {
   return result(200, { ok: true, week, linked: state === "linked" });
 }
 
-async function handleStaffCheckins({ scope, week, sources, body, write, playerId = null, rpeOnly = false },
+async function handleStaffCheckins({ scope, week, sources, body, write, playerId = null, rpeOnly = false, includeWellnessSummary = false },
   { rpc = callCheckinRpc, now = () => new Date() } = {}) {
   if (!scope.canEdit) return fail(403, "Individual check-ins require Performance staff access.");
   try {
@@ -161,7 +163,9 @@ async function handleStaffCheckins({ scope, week, sources, body, write, playerId
     }));
     const dates = new Set(Array.from({ length: 7 }, (_, index) =>
       nextDay(week, index)));
-    const payload = await rpc("read_performance_player_checkins", {
+    const operation = includeWellnessSummary && !rpeOnly
+      ? "read_performance_player_checkins_with_sleep" : "read_performance_player_checkins";
+    const payload = await rpc(operation, {
       ...scopeFields(scope), p_week: week, p_player_ids: [...selected], p_activity_ids: [...activities.keys()],
     });
     if (!["wellness", "rpe", "linkedPlayerIds"].every((key) => Array.isArray(payload?.[key]))) throw new Error("Check-ins unavailable.");

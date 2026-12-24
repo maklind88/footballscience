@@ -11,8 +11,28 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
   const getPlayerProfileAgeCacheState = typeof options.getPlayerProfileAgeCacheState === "function" ? options.getPlayerProfileAgeCacheState : () => null;
   const setPlayerProfileAgeCacheState = typeof options.setPlayerProfileAgeCacheState === "function" ? options.setPlayerProfileAgeCacheState : () => {};
   const getMedicalState = typeof options.getMedicalState === "function" ? options.getMedicalState : () => null;
+  let activeSelectionId = "";
   let archivedSelectionId = "";
+  let showMedicalGuests = false;
+  let selectionScope;
   const isArchiveView = () => options.getPlayerProfilesRosterFilter?.() === "archived";
+
+  // Only standalone storage owns its data. An empty central scope is still server-backed.
+  function getRosterScope() {
+    const bridge = win.footballScienceCentralState;
+    if (!bridge?.isCentralKey?.(options.playerProfilesStorageKey) || bridge.getStatus?.()?.localDev === true) return null;
+    return bridge.getReadScope?.() || "";
+  }
+
+  function currentSelectionScope() {
+    const scope = getRosterScope();
+    if (scope !== selectionScope) {
+      activeSelectionId = archivedSelectionId = "";
+      showMedicalGuests = false;
+      selectionScope = scope;
+    }
+    return scope;
+  }
 
   function getCurrentSquadActorLabel() {
     const user = options.getCurrentPlatformUser?.();
@@ -261,14 +281,7 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
     });
   }
 
-  function syncPlayerProfilesFromMedicalTrainingGuests(syncOptions = {}) {
-    const state = getPlayerProfilesState();
-    if (!state) {
-      return false;
-    }
-    if (syncOptions.medicalStateReady !== true) {
-      options.ensureMedicalState();
-    }
+  function withMedicalTrainingGuests(state) {
     const medicalState = getMedicalState();
     const medicalPlayers = Array.isArray(medicalState?.players) ? medicalState.players : [];
     const removedPlayerIdSet = new Set(options.normalizePlayerProfileRemovedIds(state.removedPlayerIds));
@@ -293,12 +306,19 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
         importedProfiles.push(profile);
         options.getPlayerProfileSyncIdentityKeys(profile).forEach((key) => existingIdentityKeys.add(key));
       });
-    if (!importedProfiles.length) {
-      return false;
-    }
+    if (!importedProfiles.length) return state;
     const players = [...state.players, ...importedProfiles].sort(options.comparePlayerProfiles);
-    const nextState = { ...state, players, selectedPlayerId: state.selectedPlayerId || players[0]?.id || "" };
-    if (syncOptions.persist !== false) return writePlayerProfilesState(nextState);
+    return { ...state, players, selectedPlayerId: state.selectedPlayerId || players[0]?.id || "" };
+  }
+  function syncPlayerProfilesFromMedicalTrainingGuests(syncOptions = {}) {
+    const state = getPlayerProfilesState();
+    if (!state) return false;
+    if (syncOptions.medicalStateReady !== true) options.ensureMedicalState();
+    const scope = currentSelectionScope();
+    showMedicalGuests = Boolean(scope);
+    const nextState = withMedicalTrainingGuests(state);
+    if (nextState === state) return false;
+    if (syncOptions.persist ?? (scope === null)) return writePlayerProfilesState(nextState);
     setPlayerProfilesState(nextState);
     return true;
   }
@@ -314,7 +334,11 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
       state = clonePlayerProfilesState({});
       needsCacheWrite = true;
     }
-    if (needsCacheWrite) {
+    const scope = currentSelectionScope();
+    // Background refreshes can replace the roster without another Squad render.
+    if (showMedicalGuests && options.getHubState()?.activeWorkspaceId === "player-profiles") state = withMedicalTrainingGuests(state);
+    if (scope && activeSelectionId && state.players.some(({ id }) => id === activeSelectionId)) state.selectedPlayerId = activeSelectionId;
+    if (needsCacheWrite && scope === null) {
       try {
         options.rawDataSafetySetItem(options.playerProfilesStorageKey, JSON.stringify(state));
       } catch {
@@ -343,6 +367,7 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
       options.logEvent("Player Profiles data could not be written to local storage.");
       return false;
     }
+    if (currentSelectionScope()) activeSelectionId = nextState.selectedPlayerId;
     setPlayerProfilesState(nextState);
     return true;
   }
@@ -370,6 +395,7 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
   function getSelectedPlayerProfile() {
     const state = ensurePlayerProfilesState();
     if (isArchiveView()) {
+      currentSelectionScope();
       return state.archivedPlayers?.find((player) => player.id === archivedSelectionId) || null;
     }
     return (
@@ -380,20 +406,22 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
   }
 
   function openPlayerProfileModal(playerId) {
+    const scope = currentSelectionScope();
     const state = ensurePlayerProfilesState();
     const archivedView = isArchiveView();
     const players = archivedView ? (state.archivedPlayers || []) : state.players;
-    if (!players.some((player) => player.id === playerId)) {
-      return;
-    }
+    if (!players.some((player) => player.id === playerId)) return;
     if (options.getPlayerProfileModalOpen() && getSelectedPlayerProfile()?.id !== playerId &&
         options.flushPlayerProfileAutosave()?.saveFailed) return;
+    if (scope !== currentSelectionScope()) return;
     if (archivedView) {
       archivedSelectionId = playerId;
     } else {
-      state.selectedPlayerId = playerId;
-      setPlayerProfilesState(state);
-      writePlayerProfilesState();
+      const latest = ensurePlayerProfilesState(); // Autosave can replace the roster.
+      if (latest !== state && !latest.players.some(({ id }) => id === playerId)) return;
+      setPlayerProfilesState({ ...latest, selectedPlayerId: playerId });
+      if (scope === null) writePlayerProfilesState();
+      else activeSelectionId = playerId;
     }
     options.setPlayerProfileModalOpen(true);
     options.setPlayerProfileNewPlayerModalOpen(false);
@@ -437,7 +465,7 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
     hydratePlayerProfileAgesOnce, queuePlayerProfileAgeHydration,
   } = createPlayerProfileAgeHydration({
     options, win, getNow, fetchFn, getPlayerProfileAgeCacheState, setPlayerProfileAgeCacheState,
-    ensurePlayerProfilesState,
+    ensurePlayerProfilesState, getRosterScope,
   });
 
   return {

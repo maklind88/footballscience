@@ -78,12 +78,13 @@ function createHarness(options = {}) {
     createDashboardId: (prefix) => `${prefix}-${++nextId}`,
     defaultMedicalPlayers: options.defaultMedicalPlayers || [{ id: "seed-1", name: "Seed Player", position: "Defender" }],
     ensureMedicalState: () => medicalState,
-    fetchFn: async () => ({
+    fetchFn: options.fetchFn || (async () => ({
       ok: true,
       text: async () => JSON.stringify({ ok: true, players: [{ profileId: "p1", birthDate: "2001-02-03", age: "25", playerId: "db-p1" }] }),
-    }),
+    })),
     flushPlayerProfileAutosave: () => {
       flushes += 1;
+      return options.flush?.();
     },
     getCurrentPlatformUser: () => options.currentUser ?? { firstName: "Mak", lastName: "Lind", email: "mak@example.com" },
     getDefaultPlayerProfileRole: () => "CB",
@@ -178,6 +179,7 @@ function createHarness(options = {}) {
       playerProfilesState = nextState;
     },
     win: {
+      footballScienceCentralState: options.bridge,
       localStorage: storage,
       clearTimeout: () => {},
       setTimeout: (callback, delay) => {
@@ -206,6 +208,128 @@ function createHarness(options = {}) {
     timers,
   };
 }
+
+const profilesKey = "football-player-profiles-v1";
+const ageKey = "football-player-profile-age-cache-v1";
+function centralRoster(getReadScope = () => "team-a") {
+  return { isCentralKey: (key) => key === profilesKey, getReadScope, getStatus: () => ({ localDev: false }) };
+}
+
+test("Server-backed reads never reseed a missing, malformed or legacy roster, even before sign-in", () => {
+  for (const raw of [null, "invalid", JSON.stringify({ schemaVersion: 2, players: [{ id: "p1", name: "Original" }] })]) {
+    const harness = createHarness({ bridge: centralRoster(() => ""), storage: { [profilesKey]: raw } });
+    expect(harness.service.ensurePlayerProfilesState().players.length).toBeGreaterThan(0);
+    expect(harness.rawWrites).toEqual([]);
+    expect(harness.storage.value(profilesKey)).toBe(raw);
+  }
+});
+
+test("Server roster, read-only profile selection and Medical guest display are passive and scoped", () => {
+  let scope = "team-a";
+  const raw = JSON.stringify({ schemaVersion: 2, selectedPlayerId: "seed-1", players: [
+    { id: "p1", name: "First Player", photoUrl: "data:image/png;base64," + "A".repeat(30000) },
+  ] });
+  const harness = createHarness({
+    bridge: centralRoster(() => scope), canEdit: false, storage: { [profilesKey]: raw },
+    medicalState: { players: [{ id: "guest", name: "Trial Player", rosterType: "trialist", countsInSquad: false }] },
+  });
+  const { service, storage } = harness;
+  storage.setItem = () => { throw new DOMException("Full", "QuotaExceededError"); };
+  service.ensurePlayerProfilesState();
+  service.openPlayerProfileModal("p1");
+  expect(service.getSelectedPlayerProfile().id).toBe("p1");
+  expect(service.readPlayerProfilesState().selectedPlayerId).toBe("p1");
+  expect(service.syncPlayerProfilesFromMedicalTrainingGuests({ medicalStateReady: true })).toBe(true);
+  service.openPlayerProfileModal("guest");
+  expect(service.getSelectedPlayerProfile().id).toBe("guest");
+  expect(service.readPlayerProfilesState().selectedPlayerId).toBe("guest");
+  expect(service.syncPlayerProfilesFromMedicalTrainingGuests()).toBe(false);
+  service.openPlayerProfileModal("p1");
+  scope = "team-b";
+  const nextRoster = service.readPlayerProfilesState();
+  expect(nextRoster.selectedPlayerId).toBe("seed-1");
+  expect(nextRoster.players.some((player) => player.id === "guest")).toBe(false);
+  expect(harness.rawWrites).toEqual([]);
+  expect(harness.logs).toEqual([]);
+  expect(storage.value(profilesKey)).toBe(raw);
+});
+
+test("Switching profiles preserves the just-saved roster and a failed edit blocks switching", () => {
+  const players = [{ id: "p1", name: "First Player" }, { id: "p2", name: "Second Player" }];
+  const harness = createHarness({
+    bridge: centralRoster(), playerProfilesState: { players, selectedPlayerId: "p1" },
+    flush() {
+      const state = harness.getState();
+      const next = state.players.map((player) => ({ ...player, name: player.name + " edited" }));
+      return { saveFailed: !harness.service.writePlayerProfilesState({ ...state, players: next }) };
+    },
+  });
+  harness.service.openPlayerProfileModal("p1");
+  expect(harness.storage.value(profilesKey)).toBeNull();
+  harness.service.openPlayerProfileModal("p2");
+  const saved = harness.storage.value(profilesKey);
+  expect(JSON.parse(saved).selectedPlayerId).toBe("p1");
+  expect(harness.getState().players[0].name).toBe("First Player edited");
+  expect(harness.getState().selectedPlayerId).toBe("p2");
+  harness.storage.setItem = () => { throw new DOMException("Full", "QuotaExceededError"); };
+  harness.service.openPlayerProfileModal("p1");
+  expect(harness.getState().selectedPlayerId).toBe("p2");
+  expect(harness.storage.value(profilesKey)).toBe(saved);
+  expect(harness.logs).toHaveLength(1);
+});
+
+test("Ages stay in the signed-in roster scope while the legacy cache is left untouched", async () => {
+  let scope = "team-a";
+  const legacy = JSON.stringify({ players: { p1: { age: "40" } } });
+  const player = { id: "p1", name: "Example" };
+  const harness = createHarness({
+    bridge: centralRoster(() => scope), storage: { [ageKey]: legacy }, playerProfilesState: { players: [player] },
+  });
+  expect(harness.service.getPlayerProfileAgeCacheEntry(player)).toBeNull();
+  await harness.service.hydratePlayerProfileAgesOnce();
+  expect(harness.service.getPlayerProfileAgeCacheEntry(player)?.age).toBe("25");
+  scope = "team-b";
+  expect(harness.service.getPlayerProfileAgeCacheEntry(player)).toBeNull();
+  expect(harness.storage.value(ageKey)).toBe(legacy);
+});
+
+test("An age response received after an account switch cannot populate the new roster", async () => {
+  let scope = "team-a";
+  const player = { id: "p1", name: "Example" };
+  const harness = createHarness({
+    bridge: centralRoster(() => scope), playerProfilesState: { players: [player] },
+    fetchFn: async () => {
+      scope = "team-b";
+      return { ok: true, text: async () => JSON.stringify({ players: [{ profileId: "p1", age: "25" }] }) };
+    },
+  });
+  await harness.service.hydratePlayerProfileAgesOnce();
+  expect(harness.service.getPlayerProfileAgeCacheEntry(player)).toBeNull();
+  expect(harness.renders).toEqual([]);
+  expect(harness.storage.value(ageKey)).toBeNull();
+  expect(harness.timers).toEqual([]);
+});
+
+test("A scheduled age request is discarded if the user changes before it starts", () => {
+  let scope = "team-a";
+  const harness = createHarness({
+    bridge: centralRoster(() => scope), playerProfilesState: { players: [{ id: "p1", name: "Example" }] },
+  });
+  harness.service.queuePlayerProfileAgeHydration();
+  scope = "team-b";
+  harness.timers[0].callback();
+  expect(harness.getFlags().ageHydrationPending).toBe(false);
+  expect(harness.getAgeCacheState()).toBeNull();
+});
+
+test("Local development retains standalone seeding and selection persistence", () => {
+  const bridge = { ...centralRoster(), getStatus: () => ({ localDev: true }) };
+  const harness = createHarness({ bridge, defaultMedicalPlayers: [{ id: "p1", name: "A" }, { id: "p2", name: "B" }] });
+  harness.service.ensurePlayerProfilesState();
+  expect(harness.rawWrites).toHaveLength(1);
+  harness.service.openPlayerProfileModal("p2");
+  expect(JSON.parse(harness.storage.value(profilesKey)).selectedPlayerId).toBe("p2");
+});
 
 test("A seed stays archived after reload and opening it only changes local selection", () => {
   const active = { id: "active-1", name: "Current Player" };

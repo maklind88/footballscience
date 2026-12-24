@@ -1,10 +1,13 @@
 export function createPlayerProfileAgeHydration({
   options, win, getNow, fetchFn, getPlayerProfileAgeCacheState, setPlayerProfileAgeCacheState,
-  ensurePlayerProfilesState,
+  ensurePlayerProfilesState, getRosterScope = () => null,
 }) {
+  let cacheScope = getRosterScope();
+  let requestedScope;
   function readPlayerProfileAgeCache() {
     try {
-      const raw = win.localStorage.getItem(options.playerProfileAgeCacheStorageKey);
+      // The legacy cache is not account-scoped. Only standalone clients can reuse it.
+      const raw = getRosterScope() === null ? win.localStorage.getItem(options.playerProfileAgeCacheStorageKey) : null;
       const parsed = raw ? JSON.parse(raw) : {};
       const sourcePlayers = parsed?.players && typeof parsed.players === "object" ? parsed.players : {};
       const players = Object.entries(sourcePlayers).reduce((result, [key, entry]) => {
@@ -28,7 +31,13 @@ export function createPlayerProfileAgeHydration({
     }
   }
   function ensurePlayerProfileAgeCache() {
+    const scope = getRosterScope();
     let cache = getPlayerProfileAgeCacheState();
+    if (cacheScope !== scope) {
+      cacheScope = scope;
+      options.setPlayerProfileAgeHydrationLastFingerprint("");
+      cache = null;
+    }
     if (!cache) {
       cache = readPlayerProfileAgeCache();
       setPlayerProfileAgeCacheState(cache);
@@ -45,6 +54,7 @@ export function createPlayerProfileAgeHydration({
       updatedAt: getNow(),
     };
     setPlayerProfileAgeCacheState(nextCache);
+    if (getRosterScope() !== null) return;
     try {
       win.localStorage.setItem(options.playerProfileAgeCacheStorageKey, JSON.stringify(nextCache));
     } catch {
@@ -159,9 +169,11 @@ export function createPlayerProfileAgeHydration({
   }
 
   async function hydratePlayerProfileAgesOnce() {
-    if (options.getPlayerProfileAgeHydrationPending() || options.getHubState()?.activeWorkspaceId !== "player-profiles") {
-      return;
-    }
+    if (options.getHubState()?.activeWorkspaceId !== "player-profiles") return;
+    const scope = getRosterScope();
+    if (scope === "") return;
+    requestedScope = scope;
+    if (options.getPlayerProfileAgeHydrationPending()) return;
     const state = ensurePlayerProfilesState();
     const candidates = getPlayerProfileAgeHydrationCandidates(state.players);
     if (!candidates.length) {
@@ -175,6 +187,7 @@ export function createPlayerProfileAgeHydration({
     options.setPlayerProfileAgeHydrationPending(true);
     try {
       const token = await options.getPlatformApiAccessToken();
+      if (scope !== getRosterScope()) return;
       if (!token) {
         options.setPlayerProfileAgeHydrationLastFingerprint("");
         return;
@@ -188,6 +201,7 @@ export function createPlayerProfileAgeHydration({
         body: JSON.stringify(buildPlayerProfileAgeHydrationPayload(candidates)),
       });
       const text = await response.text();
+      if (scope !== getRosterScope()) return;
       let payload = {};
       if (text) {
         try {
@@ -208,14 +222,18 @@ export function createPlayerProfileAgeHydration({
       options.setPlayerProfileAgeHydrationLastFingerprint("");
     } finally {
       options.setPlayerProfileAgeHydrationPending(false);
+      if (scope !== requestedScope && requestedScope === getRosterScope() && options.getHubState()?.activeWorkspaceId === "player-profiles") {
+        queuePlayerProfileAgeHydration();
+      }
     }
   }
 
   function queuePlayerProfileAgeHydration() {
     win.clearTimeout(options.getPlayerProfileAgeHydrationTimer());
+    const scope = getRosterScope();
     const timer = win.setTimeout(() => {
       options.setPlayerProfileAgeHydrationTimer(0);
-      hydratePlayerProfileAgesOnce();
+      if (scope === getRosterScope()) hydratePlayerProfileAgesOnce();
     }, 80);
     options.setPlayerProfileAgeHydrationTimer(timer);
   }

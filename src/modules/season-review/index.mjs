@@ -307,6 +307,10 @@ export function mountSeasonReview(context) {
     if (action === "cancel") return cancel();
     if (action === "choose") return root.querySelector("[type=file]").click();
     if (action === "idp" || action === "evidence") return linkedFocus(ref, note);
+    if (action === "record") {
+      if (!event.isTrusted || editor || !state.season || !control.closest(".sr-create")) return;
+      return open({ type: "reflection", memo: true });
+    }
     if (action === "add" || action === "note") return open({ type: "reflection", note });
     if (action === "search-note") return open({ type: "source-note", note, revision: control.dataset.revision });
     if (action === "carry") {

@@ -99,6 +99,19 @@
   margin: 0; line-height: 1.5; max-height: 4.5em; overflow: auto; overflow-wrap: anywhere; white-space: pre-line;
 }
 .season-review .sr-writing:has([data-speech-live]:not([hidden])) #sr-observation { height: 7rem; }
+.season-review .sr-memo:has([data-state="recording"]) :is(.sr-compose-actions, .sr-compose-date:has(input:valid)) {
+  display: none;
+}
+.season-review .sr-memo [data-speech-text] { max-height: min(11em, 26dvh); }
+.season-review .sr-memo:has([data-state="recording"]) #sr-observation {
+  min-height: 3.5rem;
+  height: 4.8rem;
+}
+.season-review .sr-memo .sr-voice [data-state="recording"] {
+  min-height: 2.8rem;
+  padding-inline: 1rem;
+  font-size: 1rem;
+}
 .season-review .sr-clip audio { flex: 1 1 13rem; width: 100%; height: 2.6rem; }
 .season-review .sr-clip { gap: .2rem .9rem; }
 @container (max-width: 25rem) {

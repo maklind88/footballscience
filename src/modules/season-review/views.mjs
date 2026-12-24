@@ -4,7 +4,7 @@ import { reflections } from "./search.mjs";
 import { renderDocument } from "./document.mjs";
 import { carryAction, follow } from "./follow-list.mjs";
 import { renderSeasonSummary } from "./summary.mjs";
-import { button, caption, displayDate, e, seasonDates, targetSeasons } from "./ui.mjs";
+import { button, caption, displayDate, e, reflectionActions, seasonDates, targetSeasons } from "./ui.mjs";
 import { icon } from "./visuals.mjs";
 
 const pages = { reflections: "Reflections", follow: "Follow-up", summary: "Summary", coaches: "Coaches" };
@@ -31,7 +31,7 @@ export function workspace(state) {
       `<button type="button" data-sr-action="page" data-ref="${key}" ${active === key ? 'aria-current="page"' : ""}>${icon(key)}${label}${
         key === "follow" && due ? `<span class="sr-due-count" aria-hidden="true" title="${due} due">${due}</span>` : ""}</button>`
     ).join("")}</nav>
-    ${season && !reading && !empty && active !== "coaches" ? button("add", "Add Reflection", "", "sr-primary") : ""}
+    ${season && !reading && !empty && active !== "coaches" ? reflectionActions() : ""}
   </div>
   <p role="status" data-sr-message tabindex="-1"></p>
   <div class="sr-content" tabindex="-1">

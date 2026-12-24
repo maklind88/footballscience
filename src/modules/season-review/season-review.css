@@ -124,7 +124,12 @@ body:is(.is-dark-mode, [data-theme-mode="dark"]) .season-review {
 .season-review summary { cursor: pointer; color: var(--sr-accent); font-size: .88rem; font-weight: 590; padding: .56rem 0; }
 .season-review .sr-private { color: var(--sr-accent); gap: .25rem; font-size: .82rem; font-weight: 640; }
 .season-review .sr-icon { flex: none; vertical-align: middle; }
-.season-review button[data-sr-action="add"] {
+.season-review .sr-create {
+  display: flex;
+  gap: .5rem;
+  max-width: 100%;
+}
+.season-review .sr-create button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -272,11 +277,16 @@ body:is(.is-dark-mode, [data-theme-mode="dark"]) .season-review {
 @container (max-width: 42rem) {
   .season-review :is(input:not([type=checkbox]), select, textarea) { font-size: 1rem; }
 }
-@container (max-width: 46rem) {
+@container (max-width: 52rem) {
   .season-review .sr-navigation { padding: 0 .85rem; gap: 0; }
   .season-review .sr-navigation nav { width: 100%; justify-content: space-between; gap: .5rem; }
   .season-review .sr-navigation nav button { min-height: 3.15rem; font-size: .87rem; gap: .28rem; }
-  .season-review .sr-navigation .sr-primary { width: 100%; margin-block: .65rem .8rem; }
+  .season-review .sr-navigation .sr-create { width: 100%; margin-block: .65rem .8rem; }
+  .season-review .sr-create button { flex: 1 1 auto; padding-inline: .5rem; }
+}
+@container (max-width: 23rem) {
+  .season-review .sr-create button { gap: .25rem; font-size: .8rem; padding-inline: .3rem; }
+  .season-review .sr-create [data-sr-action="add"] svg { display: none; }
 }
 @container (max-width: 30rem) {
   .season-review .sr-navigation { padding-inline: .7rem; }

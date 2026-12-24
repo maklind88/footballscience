@@ -199,8 +199,17 @@ export function showDialog(root, state, editor, cancel, save) {
     event.preventDefault();
     if (!form.inert && !voice?.busy() && (editor.type !== "import" || form.elements.confirmed.checked)) save();
   });
+  const memo = voice && editor.memo && !editor.note && !editor.idp;
+  if (memo) {
+    dialog.classList.add("sr-memo");
+    dialog.querySelector("#sr-title").textContent = "Voice memo";
+    form.elements.observation.placeholder = "Speak or type your reflection…";
+    form.querySelector("[data-dictate]").autofocus = true;
+  }
   dialog.showModal();
-  form.elements.observation?.focus();
+  // Request the microphone in the original Record gesture, without opening the keyboard.
+  if (memo) voice.record();
+  else form.elements.observation?.focus();
   if (editor.revision !== undefined) {
     const row = form.querySelector(`[data-sr-revision="${Number(editor.revision)}"]`);
     if (row) {

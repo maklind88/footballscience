@@ -49,6 +49,9 @@ async function checkLayout(page, root, info, label) {
   const add = root.getByRole("button", { name: "Add Reflection", exact: true });
   await expect(add).toHaveCount(1);
   await expect(add).toBeInViewport({ ratio: .95 });
+  const record = root.getByRole("button", { name: "Record", exact: true });
+  await expect(record).toHaveCount(1);
+  await expect(record).toBeInViewport({ ratio: .95 });
   await expect(root.locator(".sr-original")).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(label + ".png"), animations: "disabled" });
   const layout = await root.evaluate(host => {

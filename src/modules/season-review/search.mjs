@@ -1,7 +1,7 @@
 import { icon, journalArt } from "./visuals.mjs";
 import { categories, sources, originalsOf, inReviewScope as inScope } from "./domain.mjs";
 import { savedSummary } from "./summary.mjs";
-import { areaLabel, areas, button, caption, displayDate, e, select, targetSeasons } from "./ui.mjs";
+import { areaLabel, areas, button, caption, displayDate, e, reflectionActions, select, targetSeasons } from "./ui.mjs";
 
 const pageSize = 10;
 const noteFields = { text: "Reflection", decision: "Decision", rationale: "Why", lesson: "Lesson" };
@@ -65,7 +65,7 @@ export function reflections(state, empty) {
       <div class="sr-first-copy">
         <h3>What’s worth remembering?</h3>
         <p>Capture a thought from training, a match or a conversation.</p>
-        ${button("add", "Add Reflection", "", "sr-primary")}
+        ${reflectionActions()}
       </div>
       ${journalArt}
     </div>` : ""}

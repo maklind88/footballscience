@@ -138,6 +138,57 @@ async function stubVoice(page, option = "") {
   }, option);
 }
 
+test("One Record gesture starts a new private memo and Stop leaves editable text until Save", async ({ page }, info) => {
+  await stubVoice(page);
+  await page.setViewportSize({ width: 390, height: 812 });
+  await page.clock.setFixedTime(new Date("2030-11-07T12:00:00"));
+  const season = { id: "current", label: "2030", startsOn: "2030-01-01", endsOn: "2030-12-31" };
+  const scope = { ok: true, version: 1, actorId: "owner", clubId: "club", teamId: "team",
+    seasons: [season], reflections: [], followUps: [] };
+  const writes = [];
+  await page.route("**/api/season-review", route => {
+    if (route.request().method() === "POST") writes.push(route.request().postDataJSON().command);
+    return route.fulfill({ json: scope });
+  });
+  await page.route("**/qa/private-memo", route => route.fulfill({ contentType: "text/html",
+    body: '<!doctype html><link rel="stylesheet" href="/styles.css">' +
+      '<link rel="stylesheet" href="/src/modules/season-review/season-review.css"><main></main>' }));
+  await page.goto("/qa/private-memo");
+  await page.evaluate(async () => {
+    const { mountSeasonReview } = await import("/src/modules/season-review/index.mjs");
+    mountSeasonReview({ root: document.querySelector("main"), actorId: "owner", teamId: "team",
+      getAuthToken: () => "qa-token", isCurrent: () => true });
+  });
+  const record = page.getByRole("button", { name: "Record", exact: true });
+  await expect(record).toBeVisible();
+  await record.evaluate(button => button.click());
+  expect(await page.evaluate(() => window.voiceLog)).toEqual([]);
+  await record.click();
+  const memo = page.getByRole("dialog", { name: "Voice memo" });
+  const stop = memo.getByRole("button", { name: /^Stop/ });
+  await expect(stop).toBeFocused();
+  await expect(memo.getByLabel("Date", { exact: true })).toHaveValue("2030-11-07");
+  await expect(memo.locator(".sr-compose-actions")).toBeHidden();
+  await expect(memo).toContainText("Only you");
+  const save = memo.getByRole("button", { name: "Save reflection" });
+  await expect(save).toBeDisabled();
+  await page.screenshot({ path: info.outputPath("memo.png") });
+  await stop.click();
+  const text = memo.getByLabel("Reflection", { exact: true });
+  await expect(text).toHaveValue("Vi tränar rest defence och pressing triggers.");
+  await expect(text).toBeEditable();
+  await expect(memo.getByLabel("Date", { exact: true })).toBeVisible();
+  await expect(memo.locator(".sr-compose-actions")).toBeVisible();
+  expect(await page.evaluate(() => window.voiceLog.filter(v => ["mic", "released"].includes(v)))).toEqual(["mic", "released"]);
+  expect(writes).toEqual([]);
+  await text.fill("Vi tränar rest defence.");
+  await save.click();
+  await expect(memo).toHaveCount(0);
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({ text: "Vi tränar rest defence.", seasonId: "current", date: "2030-11-07" });
+  expect(JSON.stringify(writes)).not.toMatch(/audio|blob:|pressing triggers/i);
+});
+
 test("Record captures immediately, then the same clip is transcribed after one-time setup", async ({ page }, info) => {
   await stubVoice(page, "cold");
   await page.setViewportSize({ width: 390, height: 760 });

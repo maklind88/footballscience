@@ -89,13 +89,12 @@
   font-size: 1rem;
   line-height: 1.55;
 }
-.season-review .sr-first-note button.sr-primary { padding-inline: 1.2rem; min-height: 2.9rem; font-size: .94rem; }
+.season-review .sr-first-note .sr-create button { min-height: 2.9rem; }
 .season-review .sr-search:has([data-sr-filters]:not([hidden])) .sr-first-copy { max-width: none; padding: 0 0 .7rem; }
 .season-review .sr-search:has([data-sr-filters]:not([hidden])) .sr-first-note :is(h3, p, .sr-journal-art) { display: none; }
 @container (max-width: 40rem) {
   .season-review .sr-first-copy { max-width: 100%; padding: .45rem .25rem 1rem; }
   .season-review .sr-first-note p { font-size: .94rem; max-width: 26rem; margin-block: .65rem 1.2rem; }
-  .season-review .sr-first-note .sr-primary { width: 100%; }
   .season-review .sr-journal-art { display: none; }
 }
 .season-review .sr-row.sr-journal-note { margin: 0; padding: 0; --date-width: clamp(8rem, 14cqw, 12.5rem); }

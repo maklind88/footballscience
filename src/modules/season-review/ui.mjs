@@ -31,6 +31,13 @@ export function button(action, label, ref = "", style = "") {
   return `<button type="button" data-sr-action="${action}" data-ref="${e(ref)}" class="${style}">${action === "add" ? icon("plus") : ""}${e(label)}</button>`;
 }
 
+export function reflectionActions() {
+  return `<div class="sr-create">
+    ${button("add", "Add Reflection")}
+    <button type="button" class="sr-primary" data-sr-action="record" aria-haspopup="dialog">${icon("mic")}Record</button>
+  </div>`;
+}
+
 export function caption(...parts) {
   return `<small>${parts.filter(Boolean).map(e).join(" · ")}</small>`;
 }

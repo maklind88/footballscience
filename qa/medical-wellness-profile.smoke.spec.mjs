@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
+import { bodyMarkerPoint, regionNames } from "../src/modules/wellness/body-map-regions.mjs";
 
 const actor = "00000000-0000-4000-8000-000000000003";
 const teamId = "00000000-0000-4000-8000-000000000301";
@@ -88,6 +89,20 @@ async function canvasCoverage(figure) {
   });
 }
 
+async function expectLandmarksOnFigure(canvas, view) {
+  await expect(canvas).toHaveAttribute("data-view", view);
+  const points = Object.keys(regionNames).map(region => [region, bodyMarkerPoint(view, region)]).filter(([, point]) => point);
+  const missed = await canvas.evaluate((el, points) => {
+    const { width, height } = el;
+    const pixels = el.getContext("2d").getImageData(0, 0, width, height).data;
+    return points.filter(([, { x, y }]) => {
+      const offset = Math.floor(y * height) * width + Math.floor(x * width);
+      return pixels[offset * 4 + 3] < 100;
+    }).map(([name]) => name);
+  }, points);
+  expect(missed, "Body landmarks outside the " + view + " silhouette").toEqual([]);
+}
+
 async function rotateFigure(page, canvas, touch) {
   await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();
@@ -151,17 +166,22 @@ for (const width of [1418, 820, 390, 320]) {
     await expect(host.locator(".medical-wellness-sensation-head")).toHaveCount(5);
     await expect(marks).toHaveText(["1", "3", "4", "5"]);
     await expect(canvas).toHaveAttribute("data-renderer", width === 320 ? "outline" : "three");
+    await expectLandmarksOnFigure(canvas, "front");
     const front = await canvasCoverage(canvas);
     expect(front).toBeGreaterThan(.15);
     await page.screenshot({ path: testInfo.outputPath(`reader-${width}.png`) });
     await rotateFigure(page, canvas, width <= 820);
     await expect(host.getByRole("button", { name: "Right side" })).toHaveAttribute("aria-pressed", "true");
+    await expectLandmarksOnFigure(canvas, "right");
     expect(await canvasCoverage(canvas)).toBeLessThan(front * .85);
     await page.screenshot({ path: testInfo.outputPath(`side-${width}.png`) });
     await host.getByRole("button", { name: "Rotate right" }).click();
-    await expect(canvas).toHaveAttribute("data-view", "back");
+    await expectLandmarksOnFigure(canvas, "back");
+    await canvas.screenshot({ path: testInfo.outputPath(`back-${width}.png`) });
     await host.getByRole("button", { name: /2\. Right calf,/ }).click();
     await expect(host.getByRole("button", { name: /Right calf.*Tightness/ })).toHaveAttribute("aria-pressed", "true");
+    await host.getByRole("button", { name: "Left side" }).click();
+    await expectLandmarksOnFigure(canvas, "left");
     await host.getByRole("button", { name: /Left knee.*Soreness/ }).click();
     await expect(canvas).toHaveAttribute("data-view", "front");
     await expect(marks.first()).toHaveAttribute("style", /left: 64%; top: 68%/);

@@ -1,64 +1,80 @@
 // Orthographic sections in the 344 x 640 reporting frame. Each row is
 // [height from top, horizontal centre, depth, half width, half depth].
 // The figure is a fixed mannequin, never built from a player's demographics.
-const porcelain = 0xbfcddd;
-const shirt = 0x477bb4;
-const trim = 0xa6d8ef;
-const shorts = 0x28415e;
+const ceramic = 0x9dbdd0;
 const parts = [];
-function part(color, sections, side = 1) {
-  parts.push({ color, sections: sections.map(([y, x, z, w, d]) => [y, side * x, z, w, d]) });
+function part(sections, side = 1) {
+  const rows = sections.map(([y, x, z, w, d]) => [y, side * x, z, w, d]);
+  parts.push(rows);
+  return rows;
 }
 
-part(porcelain, [
-  [52,0,16,1,1], [53,0,16,9,11], [56,0,16,16,20], [61,0,16,21,26],
-  [68,0,16,24,29], [77,0,16,25,30], [88,0,17,24,28], [96,0,19,23,25],
-  [105,0,25,20,18], [114,0,31,14,12], [119,0,34,8,8], [120,0,35,1,1],
+// Featureless oval and a continuous neck-to-hip surface. Preserve the reporting
+// landmarks in both axes: depth becomes horizontal position in the side views.
+part([
+  [51,0,16,1,1], [52,0,16,9,11], [55,0,16,16,19], [60,0,16,21,25],
+  [67,0,16,25,29], [76,0,16,27,31], [85,0,17,27,31], [94,0,19,25,29],
+  [103,0,22,22,25], [111,0,25,18,20], [117,0,27,12,14], [120,0,28,6,7], [121,0,28,1,1],
 ]);
-part(porcelain, [[81,0,43,1,1],[94,0,44,4,6],[97,0,43,3,4],[98,0,43,1,1]]);
-part(porcelain, [[87,0,12,16,19],[112,0,9,16,17],[125,0,7,18,18],[143,0,6,30,23]]);
-part(shirt, [
-  [131,0,6,21,21],[137,0,6,41,25],[143,0,6,60,29],[155,0,7,66,32],
-  [177,0,8,61,34],[198,0,8,56,32],[224,0,9,51,30],[248,0,10,52,32],
-  [268,0,10,56,34],[275,0,10,55,33],
+const trunk = part([
+  [92,0,11,15,16], [112,0,9,14,16], [122,0,7,14,16], [128,0,6,16,18],
+  [133,0,6,22,21], [139,0,6,37,25], [145,0,6,52,29], [152,0,6,57,31],
+  [162,0,7,58,32], [179,0,8,56,33], [203,0,9,53,33], [226,0,10,51,32],
+  [244,0,10,53,32], [262,0,10,56,34], [283,0,10,60,36], [300,0,11,61,37],
+  [310,0,12,60,36], [318,0,12,53,31], [323,0,12,40,23], [326,0,12,16,12], [327,0,12,1,1],
 ]);
-part(shorts, [[129,0,6,21,20],[133,0,6,28,24],[135,0,6,31,25]]);
-part(trim, [[134,0,6,31,25],[136,0,6,34,26]]);
-part(shorts, [[268,0,10,54,34],[280,0,10,57,35],[301,0,11,61,37],
-  [314,0,12,62,35],[322,0,12,59,31],[326,0,12,30,23],[327,0,12,8,15]]);
 for (const sign of [-1, 1]) {
-  const limb = (color, rows) => part(color, rows, sign);
-  limb(porcelain, [[83,24,13,1,1],[86,24,13,3,5],[95,24,14,3,4],[100,23,15,1,1]]);
-  limb(shirt, [
-    [142,52,5,5,9],[145,55,5,12,16],[151,58,5,16,20],[163,63,6,17,21],
-    [176,71,8,17,19],[186,77,10,16,17],
+  const limb = rows => part(rows, sign);
+  limb([
+    [145,47,5,4,6], [148,51,5,11,13], [154,55,5,15,17], [163,60,6,17,19],
+    [176,68,8,17,18], [190,77,11,15,16], [204,85,16,13,14], [214,92,21,13,14],
+    [222,100,27,14,14], [232,111,36,13,13], [246,126,51,10,10], [258,137,63,8,8],
+    [264,141,67,8,8], [271,145,72,10,9], [279,148,75,10,8], [285,149,76,9,5],
   ]);
-  limb(trim, [[182,75,9,17,18],[186,77,10,16.5,17.5]]);
-  limb(porcelain, [
-    [177,72,9,14,15],[187,78,10,15,16],[197,84,13,13,14],[210,90,17,12,13],
-    [218,97,24,14,13],[228,107,33,14,13],[243,121,47,11,11],[259,137,62,8,8],
-    [264,141,67,8,7],[273,149,74,10,8],[281,154,79,9,7],[286,155,81,6,4],
-  ]);
-  limb(porcelain, [[268,153,76,2,3],[274,160,74,4,4],[280,166,72,2,2]]);
+  limb([[267,147,68,2,2],[272,152,67,4,4],[280,157,66,3,3],[282,157,66,1,1]]);
   for (let i = 0; i < 4; i++) {
-    const x = 147 + i * 4;
-    limb(porcelain, [[279,x,81,2.6,4],[290,x+3,87,2.3,3],[299-Math.abs(i-1)*2,x+5,88,1,1]]);
+    const x = 142 + i * 4;
+    limb([[280,x,75,2.6,4],[288,x+1,77,2.3,3],[298-Math.abs(i-1)*2,x+2,78,1.5,1.5]]);
   }
-  limb(shorts, [
-    [296,28,10,26,26],[310,30,11,30,31],[322,32,13,31,33],
-    [346,35,16,30,32],[365,38,19,27,29],
+  limb([
+    [284,27,10,20,22], [302,29,11,30,30], [318,31,13,31,34], [332,33,14,31,34],
+    [350,35,17,30,32], [366,38,19,27,29], [390,42,21,23,25], [410,46,22,19,22],
+    [424,48,23,17,20], [436,48,22,17,19], [449,49,19,16,19], [465,51,12,18,21],
+    [481,53,9,19,22], [497,54,7,17,20], [519,55,6,13,16], [540,56,7,10,13],
+    [551,56,8,10,13], [560,56,11,11,16], [566,56,16,12,21], [572,57,24,14,29],
+    [577,58,26,15,32], [582,58,26,14,31], [585,58,26,11,29],
   ]);
-  limb(shirt, [[361,37,18,28,30],[365,38,19,27.5,29.5]]);
-  limb(porcelain, [
-    [355,37,18,24,26],[370,39,20,25,27],[393,43,21,22,24],[414,46,22,17,20],
-    [427,48,23,16,19],[436,48,22,16,19],[448,49,19,15,18],[465,51,12,18,21],
-    [480,53,9,19,22],[496,54,7,16,20],[519,55,6,11,15],[541,56,7,9,12],
-    [551,56,8,10,12],[563,56,9,10,13],[572,56,9,9,11],
-  ]);
-  limb(porcelain, [
-    [551,56,9,9,11],[558,56,12,10,15],[565,56,17,11,21],
-    [572,57,25,13,30],[577,58,26,14,32],[583,58,26,13,31],[585,58,26,10,29],
-  ]);
+}
+
+// Blend the trunk and thighs into one matte surface at their shared outline.
+// Only normals change, so the four calibrated projections stay intact.
+function smoothHipJoin(THREE, geometry) {
+  const { position, normal } = geometry.attributes;
+  const surface = new THREE.Vector3(), direction = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), y = 320 - position.getY(i), z = position.getZ(i);
+    if (Math.abs(x) > 65 || y < 280 || y > 350) continue;
+    const blend = THREE.MathUtils.smoothstep(y, 280, 302) * (1 - THREE.MathUtils.smoothstep(y, 324, 350));
+    surface.set(x * .37, (300 - y) * .45, z - 12).normalize();
+    direction.fromBufferAttribute(normal, i).lerp(surface, blend).normalize();
+    normal.setXYZ(i, direction.x, direction.y, direction.z);
+  }
+}
+
+// A subtle centre line distinguishes the back without facial or clothing cues.
+function drawBackLine(context, angle) {
+  const facing = -Math.cos(angle);
+  if (facing <= 0) return;
+  context.save();
+  context.beginPath();
+  for (const [y, , z, , depth] of trunk) {
+    if (y >= 139 && y <= 262) context.lineTo(172 + (z - depth) * Math.sin(angle), y);
+  }
+  context.strokeStyle = `rgba(255, 255, 255, ${.56 * facing})`;
+  context.lineWidth = 2.5;
+  context.lineCap = "round";
+  context.stroke();
+  context.restore();
 }
 
 // Build the scene once on first use. Only the neutral body is drawn on the
@@ -68,8 +84,8 @@ export function createAthletePainter(THREE) {
   const camera = new THREE.OrthographicCamera(-172, 172, 320, -320, 1, 1000);
   camera.position.z = 500;
   const player = new THREE.Group();
-  const materials = new Map();
-  for (const { color, sections } of parts) {
+  const material = new THREE.MeshStandardMaterial({ color: ceramic, roughness: .78 });
+  for (const sections of parts) {
     const positions = [], indices = [];
     const steps = 32;
     for (const [y, x, z, w, d] of sections) {
@@ -86,14 +102,14 @@ export function createAthletePainter(THREE) {
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
-    if (!materials.has(color)) materials.set(color, new THREE.MeshStandardMaterial({ color, roughness: .82 }));
-    player.add(new THREE.Mesh(geometry, materials.get(color)));
+    smoothHipJoin(THREE, geometry);
+    player.add(new THREE.Mesh(geometry, material));
   }
-  scene.add(player, new THREE.HemisphereLight(0xf3f8ff, 0xb3c4df, 1.55));
-  const light = new THREE.DirectionalLight(0xffffff, 2.15);
-  light.position.set(-3, 4, 5);
-  const rim = new THREE.DirectionalLight(0xdbeeff, 2.3);
-  rim.position.set(3, 2, -3);
+  scene.add(player, new THREE.HemisphereLight(0xf3f8ff, 0x91aecf, 1.4));
+  const light = new THREE.DirectionalLight(0xffffff, 2.4);
+  light.position.set(-4, 4, 5);
+  const rim = new THREE.DirectionalLight(0xdbeeff, 2.5);
+  rim.position.set(4, 2, -4);
   scene.add(light, rim);
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" });
   renderer.setSize(688, 1280, false);
@@ -103,6 +119,7 @@ export function createAthletePainter(THREE) {
     renderer.render(scene, camera);
     context.clearRect(0, 0, 344, 640);
     context.drawImage(renderer.domElement, 0, 0, 344, 640);
+    drawBackLine(context, angle);
   };
 }
 
@@ -110,16 +127,16 @@ export function createAthletePainter(THREE) {
 export function drawSilhouette(context, angle) {
   const c = Math.cos(angle), s = Math.sin(angle);
   context.clearRect(0, 0, 344, 640);
-  const depth = ({ sections: [[, x, z]] }) => z * c - x * s;
-  for (const part of [...parts].sort((a, b) => depth(a) - depth(b))) {
-    context.fillStyle = "#" + part.color.toString(16).padStart(6, "0");
+  context.fillStyle = "#" + ceramic.toString(16);
+  for (const sections of parts) {
     context.beginPath();
     for (const sign of [-1, 1]) {
-      const edge = sign < 0 ? part.sections : [...part.sections].reverse();
+      const edge = sign < 0 ? sections : [...sections].reverse();
       for (const [y, x, z, w, d] of edge) {
         context.lineTo(172 + x * c + z * s + sign * Math.hypot(w * c, d * s), y);
       }
     }
     context.fill();
   }
+  drawBackLine(context, angle);
 }

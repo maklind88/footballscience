@@ -182,6 +182,7 @@
     <link rel="stylesheet" href="src/modules/platform/home-search.css">
     <link rel="stylesheet" href="src/modules/platform/platform-masthead.css">
     <link rel="stylesheet" href="src/modules/platform/floating-shortcuts.css">
+    <link rel="stylesheet" href="src/modules/profile/profile-menu.css">
     <link id=mc rel=stylesheet href="src/modules/medical/medical-clinical-foundation.css">
     <link id=mr rel=stylesheet href="src/modules/medical/medical-clinical-roster.css">
     <link id=mo rel=stylesheet href="src/modules/medical/medical-clinical-operations.css">
@@ -342,32 +343,89 @@
               <span id="coachAvatar" class="coach-avatar" aria-hidden="true">ML</span>
               <span class="platform-sidebar-profile-label" aria-hidden="true">Account</span>
             </button>
-            <div id="profileMenu" class="platform-profile-menu" role="menu" hidden>
-              <div class="profile-menu-head">
-                <span id="profileMenuPanelAvatar" class="platform-account-avatar" aria-hidden="true">ML</span>
-                <div>
-                  <strong id="profileMenuPanelName">Mak Lind</strong>
-                  <span id="profileMenuPanelClub">North Carolina Courage</span>
+            <div id="profileMenu" class="platform-profile-menu" role="menu" aria-label="Account" hidden>
+              <label class="profile-menu-head" for="profileMenuProfile" data-workspace-club-identity>
+                <span id="profileMenuPanelAvatar" class="platform-account-avatar" aria-hidden="true"></span>
+                <span class="profile-menu-name">
+                  <strong id="profileMenuPanelName">Profile</strong>
+                  <span id="profileMenuPanelClub"></span>
+                </span>
+                <span class="profile-menu-mark" data-workspace-club-mark aria-hidden="true">
+                  <img alt="" hidden><strong>FS</strong>
+                  <span class="workspace-top-card__club" hidden></span>
+                </span>
+              </label>
+              <div class="profile-menu-shortcuts">
+                <button type="button" id="profileMenuProfile" data-open-workspace="my-profile" role="menuitem" aria-label="Profile">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>
+                  Profile
+                </button>
+                <button type="button" data-open-workspace="settings" role="menuitem">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.7 2.5 2.4 1.4 2.5-.6 2 3.5-1.9 1.9v2.6l1.9 1.9-2 3.5-2.5-.6-2.4 1.4L14 22h-4l-.7-2.5-2.4-1.4-2.5.6-2-3.5 1.9-1.9v-2.6L2.4 8.8l2-3.5 2.5.6 2.4-1.4Z"/><circle cx="12" cy="12" r="3.5"/></svg>
+                  Settings
+                </button>
+              </div>
+              <div class="profile-menu-options">
+                <div class="platform-theme-switcher" hidden>
+                  <label for="platformThemeModeSelect">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0 0 20c2 0 2.5-2 1.4-3.4-1.5-2 .1-4.6 2.6-4.6h2a4 4 0 0 0 4-4c0-4.4-5.4-8-10-8Z"/><path stroke-width="3" d="M6.6 12h0m2-4.1h0M13 6.5h0m4.3 3h0"/></svg>
+                    Theme
+                  </label>
+                  <div class="profile-menu-themes">
+                    <select id="platformThemeModeSelect" class="platform-theme-select" aria-label="Theme mode">
+                      <option value="auto">Auto</option>
+                      <option value="light">Light</option>
+                      <option value="dark">Dark · Midnatt</option>
+                    </select>
+                    <span data-profile-theme="auto" title="Auto" aria-hidden="true">
+                      <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>
+                    </span>
+                    <span data-profile-theme="light" title="Light" aria-hidden="true">
+                      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 5l1.4 1.4m11.4 11.2 1.4 1.4M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
+                    </span>
+                    <span data-profile-theme="dark" title="Dark · Midnatt" aria-hidden="true">
+                      <svg viewBox="0 0 24 24"><path d="M20.8 13.7A9 9 0 0 1 10.3 3.2a9 9 0 1 0 10.5 10.5Z"/></svg>
+                    </span>
+                  </div>
+                </div>
+                <button id="staffDesktopNotificationsButton" class="profile-menu-link" type="button" role="menuitem" aria-haspopup="dialog" hidden>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 5-2.5 6-2.5 8h17C20.5 15 18 14 18 9ZM10 20a2.3 2.3 0 0 0 4 0"/></svg>
+                  Desktop notifications
+                </button>
+                <button class="profile-menu-link" id="profileStorageButton" type="button" role="menuitem" aria-expanded="false" aria-controls="profileBackupOptions">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></svg>
+                  Storage &amp; backups
+                </button>
+                <div id="profileBackupOptions" role="group" aria-label="Backups" hidden>
+                  <button id="dataSafetyExportButton" type="button" role="menuitem">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 15v6h18v-6"/></svg>
+                    Export data backup
+                  </button>
+                  <button id="dataSafetyImportButton" type="button" role="menuitem">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v5h5M3 9a9 9 0 1 1 .6 8M12 7v5l3 2"/></svg>
+                    Restore data backup
+                  </button>
+                  <input id="dataSafetyImportInput" type="file" accept="application/json" hidden />
                 </div>
               </div>
-              <div id="dataSafetyStatus" class="profile-menu-data-status" role="status">Local autosave ready</div>
-              <div class="platform-theme-switcher" hidden>
-                <span class="platform-theme-switcher-label">Theme</span>
-                <select id="platformThemeModeSelect" class="platform-theme-select" aria-label="Theme mode">
-                  <option value="auto">Auto</option>
-                  <option value="light">Light</option>
-                  <option value="dark">Dark · Midnatt</option>
-                </select>
+              <button id="dataSafetyHealthButton" class="profile-menu-link" type="button" role="menuitem" aria-label="Storage health" aria-describedby="dataSafetyStatus" aria-haspopup="dialog">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18a7 7 0 1 1 11-9 5 5 0 0 1 1 9"/><path class="profile-sync-alert" d="M12 12v4m0 4h.01"/><path class="profile-sync-ok" d="m8 17 3 3 5-6"/></svg>
+                <span><strong>Storage health</strong><span id="dataSafetyStatus" role="status">Local autosave ready</span></span>
+              </button>
+              <div class="profile-menu-footer">
+                <button id="logoutButton" type="button" class="profile-menu-logout" role="menuitem">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3H4v18h6m-1-9h12m-5-5 5 5-5 5"/></svg>
+                  Log out
+                </button>
+                <span class="profile-menu-installed">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+                  App installed
+                </span>
+                <details class="profile-menu-install">
+                  <summary>Install app</summary>
+                  <div id="platformInstallProfileSurface" data-install-app-surface="profile" role="none" hidden></div>
+                </details>
               </div>
-              <div id="platformInstallProfileSurface" data-install-app-surface="profile" role="none" hidden></div>
-              <button id="staffDesktopNotificationsButton" type="button" role="menuitem" aria-haspopup="dialog" hidden>Desktop notifications</button>
-              <button id="dataSafetyHealthButton" type="button" role="menuitem">Storage health</button>
-              <button id="dataSafetyExportButton" type="button" role="menuitem">Export Data Backup</button>
-              <button id="dataSafetyImportButton" type="button" role="menuitem">Restore Data Backup</button>
-              <input id="dataSafetyImportInput" type="file" accept="application/json" hidden />
-              <button type="button" data-open-workspace="my-profile" role="menuitem">Profile</button>
-              <button type="button" data-open-workspace="settings" role="menuitem">Settings</button>
-              <button id="logoutButton" type="button" class="profile-menu-logout" role="menuitem">Log out</button>
             </div>
             <div class="platform-sidebar-account-copy">
               <strong id="coachName">Mak Lind</strong>

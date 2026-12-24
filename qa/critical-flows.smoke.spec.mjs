@@ -564,8 +564,43 @@ test("localhost boots through dev auth and keeps Supabase config off the local p
   await page.locator("#profileMenuButton").click();
   await expect(page.locator("#dataSafetyStatus")).toBeVisible();
   await expect(page.locator("#dataSafetyStatus")).toContainText(/sync|autosave|saved|cache/i);
+  await expect(page.locator("#dataSafetyExportButton")).toBeHidden();
+  await expect(page.locator("#dataSafetyImportButton")).toBeHidden();
+  await page.getByRole("menuitem", { name: "Storage & backups" }).click();
   await expect(page.locator("#dataSafetyExportButton")).toBeVisible();
   await expect(page.locator("#dataSafetyImportButton")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#profileMenuButton")).toBeFocused();
+  await page.locator("#profileMenuButton").click();
+  await expect(page.locator("#profileStorageButton")).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#profileBackupOptions")).toBeHidden();
+});
+
+test("Club profile uses the workspace crest, compact install status and the saved theme control", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.addInitScript(() => {
+    localStorage.setItem("footballscience-install-app-prefs-v1", JSON.stringify({ installedAt: "2026-12-24T12:00:00Z" }));
+  });
+  await bootApp(page, { path: "/?workspace=home" });
+  const menu = page.locator("#profileMenu");
+  await page.locator("#profileMenuButton").click();
+  await expect(menu).toBeInViewport({ ratio: .99 });
+  const crest = menu.locator("[data-workspace-club-mark] img");
+  await expect(crest).toBeVisible();
+  const homeCrest = page.locator(".platform-home-view .workspace-top-card [data-workspace-club-mark] img");
+  await expect(homeCrest).toBeVisible();
+  await expect(crest).toHaveAttribute("src", await homeCrest.getAttribute("src"));
+  await expect(menu.locator(".profile-menu-installed")).toHaveText("App installed");
+  await expect(menu.locator(".profile-menu-installed")).toBeVisible();
+  await expect(menu.locator(".profile-menu-install")).toBeHidden();
+  for (const mode of ["dark", "auto", "light"]) {
+    await menu.locator(`[data-profile-theme="${mode}"]`).click();
+    await expect(menu.getByLabel("Theme mode")).toHaveValue(mode);
+    expect(await page.evaluate(() => localStorage.getItem("football-platform-theme-mode-v1"))).toBe(mode);
+  }
+  await menu.locator("#profileMenuPanelName").click();
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "my-profile");
+  await expect(menu).toBeHidden();
 });
 
 test("Workspace hub ignores stale shared navigation without rewriting settings on boot", async ({ page }) => {

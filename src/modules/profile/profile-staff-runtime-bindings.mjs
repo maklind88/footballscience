@@ -1,5 +1,6 @@
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
+import { bindProfileMenuOptions } from "./profile-menu.mjs";
 
 async function waitForAuthReady(win = globalThis) {
   if (win.platformAuthReadyPromise instanceof Promise) {
@@ -73,6 +74,7 @@ export function bindProfileStaffRuntimeBindings(deps = {}) {
   }
 
   if (ui.profileMenu?.addEventListener) {
+    bindProfileMenuOptions(ui.profileMenu);
     controllers.profileMenuClick = (event) => {
       const trigger = event.target.closest("[data-open-workspace]");
       if (!trigger) return;

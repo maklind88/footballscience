@@ -1,0 +1,89 @@
+.season-review .sr-coaches,
+.season-review .sr-coach-layout {
+  display: grid;
+  align-items: start;
+  gap: var(--sr-space);
+  grid-template-columns: minmax(0, 1fr);
+}
+.season-review .sr-coaches > header {
+  padding-block: 1rem;
+  gap: 1rem;
+}
+.season-review .sr-coaches > header small { display: block; margin-top: .25rem; }
+.season-review .sr-coach-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  flex: 1 1 28rem;
+  max-width: 40rem;
+}
+.season-review .sr-coach-filters label { flex: 1 1 9rem; }
+.season-review .sr-coach-filters select { appearance: auto; text-overflow: ellipsis; }
+.season-review .sr-coach-layout aside {
+  padding: .75rem;
+  max-height: min(62vh, 46rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scroll-padding: .5rem;
+}
+.season-review .sr-coach-layout aside h3 {
+  font-size: .82rem;
+  font-weight: 630;
+  color: var(--sr-muted);
+  margin: .5rem .75rem;
+}
+.season-review .sr-coach-layout aside button + h3 {
+  border-top: 1px solid var(--sr-rule);
+  padding-top: 1rem;
+}
+.season-review .sr-coach-layout aside button {
+  display: grid;
+  width: 100%;
+  text-align: left;
+  gap: .22rem;
+  border-color: transparent;
+  padding: .72rem;
+  font-size: .94rem;
+}
+.season-review .sr-coach-layout aside [aria-current] {
+  color: var(--sr-accent);
+  border-color: color-mix(in srgb, var(--sr-accent) 30%, transparent);
+  background: var(--sr-tint);
+}
+.season-review .sr-coach-layout aside small {
+  font-weight: 460;
+  line-height: 1.45;
+}
+.season-review [data-sr-day-answers] h2 {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  margin-bottom: .9rem;
+}
+.season-review [data-sr-day-answers] .sr-icon { color: var(--sr-accent); }
+.season-review .sr-coach-answer { border-top: 1px solid var(--sr-rule); }
+.season-review .sr-coach-answer summary { padding: 1rem 0; font-size: 1rem; }
+.season-review .sr-coach-answer:last-child:not([open]) summary { padding-bottom: 0; }
+.season-review .sr-coach-answer article { max-width: 72ch; }
+.season-review .sr-coach-answer article + article {
+  border-top: 1px dashed var(--sr-border);
+  padding-top: 1rem;
+}
+.season-review .sr-coach-answer dl { margin: .85rem 0 1.2rem; }
+.season-review .sr-coach-answer dt { font-size: .86rem; color: var(--sr-muted); font-weight: 610; }
+.season-review .sr-coach-answer dd { margin: .2rem 0 1rem; white-space: pre-wrap; }
+.season-review .sr-coach-answer:last-child article:last-child :is(dl, dd:last-child) { margin-bottom: 0; }
+@container (min-width: 44rem) {
+  .season-review .sr-coach-layout:has(aside:not([hidden])) {
+    grid-template-columns: clamp(16rem, 27cqw, 22rem) minmax(0, 1fr);
+  }
+}
+@container (max-width: 44rem) {
+  .season-review .sr-coach-layout aside { max-height: 13rem; }
+  .season-review .sr-coach-filters { max-width: none; }
+}
+@container (max-width: 28rem) {
+  .season-review .sr-coach-filters { gap: .5rem; }
+  .season-review .sr-coach-filters label { flex-basis: 7rem; }
+  .season-review .sr-coach-filters label:has([name="season"]) { flex-basis: 100%; }
+}

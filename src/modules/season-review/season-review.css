@@ -5,6 +5,7 @@
 @import "./checkin.css";
 @import "./carry-editor.css";
 @import "./reflection.css";
+@import "./coach-review.css";
 
 .platform-content > [data-workspace-view="season-review"] {
   padding: var(--platform-page-pad-y) var(--platform-page-pad-x);
@@ -271,15 +272,15 @@ body:is(.is-dark-mode, [data-theme-mode="dark"]) .season-review {
 @container (max-width: 42rem) {
   .season-review :is(input:not([type=checkbox]), select, textarea) { font-size: 1rem; }
 }
-@container (max-width: 39rem) {
+@container (max-width: 46rem) {
   .season-review .sr-navigation { padding: 0 .85rem; gap: 0; }
   .season-review .sr-navigation nav { width: 100%; justify-content: space-between; gap: .5rem; }
   .season-review .sr-navigation nav button { min-height: 3.15rem; font-size: .87rem; gap: .28rem; }
   .season-review .sr-navigation .sr-primary { width: 100%; margin-block: .65rem .8rem; }
 }
-@container (max-width: 24rem) {
+@container (max-width: 30rem) {
   .season-review .sr-navigation { padding-inline: .7rem; }
-  .season-review .sr-navigation nav .sr-icon { display: none; }
+  .season-review .sr-navigation nav { display: grid; grid-template-columns: 1fr 1fr; row-gap: 0; }
   .season-review .sr-navigation nav button { font-size: clamp(.76rem, 4.4cqw, .87rem); }
 }
 @container (max-width: 31rem) {

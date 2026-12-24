@@ -100,7 +100,7 @@ body.is-dark-mode dialog.home-reflections {
   padding: .5rem .25rem;
   font-size: .82rem;
   color: var(--reflection-muted);
-  flex: 1 1 auto;
+  flex: 1 1 0;
   gap: .24rem;
 }
 .home-reflections .reflection-modes [aria-pressed="true"] {

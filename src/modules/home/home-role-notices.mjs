@@ -1,5 +1,6 @@
 import { noticeRows } from "./home-notice-rows.mjs";
 import { createHomeReflections } from "./home-reflections.mjs";
+import { createCoachReviewReader } from "./coach-review-reader.mjs";
 
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 
@@ -18,6 +19,7 @@ export function createRoleNotices({ api, scope, onChange }) {
     current.controller.abort();
     current = null;
     reflections.reset();
+    reader.reset();
   }
 
   async function request(state, path, date, body, readers = false) {
@@ -42,7 +44,7 @@ export function createRoleNotices({ api, scope, onChange }) {
 
   const reflections = createHomeReflections({
     doc,
-    request: (date, body, readers) => request(current, "/api/session-reflections", date, body, readers),
+    request: (date, body) => request(current, "/api/session-reflections", date, body),
     onSaved(date, mode) {
       if (!isCurrent(current)) return;
       current.notices = current.notices.filter(row => {
@@ -55,6 +57,18 @@ export function createRoleNotices({ api, scope, onChange }) {
       void refresh();
     },
   });
+
+  const reader = createCoachReviewReader({
+    doc,
+    read: date => request(current, "/api/session-reflections", date, undefined, true),
+    onDenied() {
+      if (!isCurrent(current)) return;
+      current.canReadCoaches = false;
+      current.version++;
+      onChange();
+    },
+  });
+  win.addEventListener("pagehide", reader.reset);
 
   async function refresh(minAge = 0) {
     const state = current;
@@ -73,7 +87,9 @@ export function createRoleNotices({ api, scope, onChange }) {
       state.notices = data.notices;
       state.canReflect = data.canReflect === true;
       state.canReadCoaches = data.canReadCoaches === true;
-      reflections.syncAccess(access());
+      const { write, read } = access();
+      if (!write) reflections.reset();
+      if (!read) reader.reset();
       state.partial = Boolean(data.partial);
       delay = Math.min(delay, Number(data.refreshMs) || delay);
     } catch (error) {
@@ -83,7 +99,7 @@ export function createRoleNotices({ api, scope, onChange }) {
         state.canReflect = false;
         reflections.reset();
       }
-      reflections.syncAccess(access());
+      reader.reset();
       state.notices = state.canReflect ? state.notices.filter(row => row.kind === "training-review") : [];
       state.partial = true;
       delay = 45000;
@@ -121,7 +137,7 @@ export function createRoleNotices({ api, scope, onChange }) {
   function access() {
     if (!isCurrent(current)) return {};
     return { write: current.canReflect && api.getWorkspaces().some(w => w.id === "session-planner"),
-      read: current.canReadCoaches };
+      read: current.canReadCoaches && auth().canPreviewWorkspaces?.(api.getUser()) === false };
   }
   win.addEventListener("platform:user-change", () => {
     if (!isCurrent(current)) reset();
@@ -153,11 +169,13 @@ export function createRoleNotices({ api, scope, onChange }) {
     rows, checkOnOpen: () => refresh(15000),
     status() {
       const { read, write } = access();
-      return { canReflect: read || write, loading: current?.loading, partial: current?.partial };
+      return { canReflect: write, canReadCoaches: read, loading: current?.loading, partial: current?.partial };
     },
     reflect(date) {
-      const permissions = access();
-      if (permissions.write || permissions.read) return reflections.open(date, permissions);
+      if (access().write) return reflections.open(date);
+    },
+    reviewCoaches() {
+      if (access().read) return reader.open();
     },
   };
 }

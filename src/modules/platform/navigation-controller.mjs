@@ -50,6 +50,7 @@ export function createPlatformNavigationController(options = {}) {
   const sidebarPrimaryOrder = Array.isArray(options.sidebarPrimaryOrder) ? options.sidebarPrimaryOrder : [];
   const sidebarMoreOrder = Array.isArray(options.sidebarMoreOrder) ? options.sidebarMoreOrder : [];
   let sidebarMarkup = "";
+  let canReviewCoaches = false;
   const favorites = createSidebarFavorites({
     win, getCurrentUser: options.getCurrentUser, getActiveTeam: options.getActiveTeam,
     readAccount: createSidebarAccount(win),
@@ -180,6 +181,10 @@ export function createPlatformNavigationController(options = {}) {
 
   doc?.addEventListener?.("click", handleSidebarAction);
   doc?.addEventListener?.("keydown", handleSidebarKeys);
+  doc?.addEventListener?.("platform:coach-reader-access", event => {
+    canReviewCoaches = event.detail === true;
+    renderWorkspaceList();
+  });
   win?.addEventListener?.("platform:user-change", event => {
     if (!event.detail?.user) {
       sidebarMarkup = "";
@@ -228,6 +233,7 @@ export function createPlatformNavigationController(options = {}) {
       );
       const markup = renderer.renderWorkspaceList({
         isPlatformNav,
+        canReviewCoaches,
         ...arranged,
         // Home has a dedicated slot outside the customizable list and More.
         primaryWorkspaces: [...visibleSidebarItems(["home"]), ...arranged.primaryWorkspaces],

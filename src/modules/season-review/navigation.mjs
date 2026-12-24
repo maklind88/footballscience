@@ -118,7 +118,7 @@ export function navigate(root, state, control, render, message) {
   if (action === "back" || action === "open-season") {
     const target = season(action === "back" ? state.homeSeasonId : ref);
     if (!target) return message("This season is no longer available.");
-    changeSeason(state, target, state.page === "reflections" ? "reflections" : "summary");
+    changeSeason(state, target, ["reflections", "coaches"].includes(state.page) ? state.page : "summary");
     render();
     return top();
   }

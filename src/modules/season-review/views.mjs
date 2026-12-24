@@ -7,10 +7,11 @@ import { renderSeasonSummary } from "./summary.mjs";
 import { button, caption, displayDate, e, seasonDates, targetSeasons } from "./ui.mjs";
 import { icon } from "./visuals.mjs";
 
-const pages = { reflections: "Reflections", follow: "Follow-up", summary: "Summary" };
+const pages = { reflections: "Reflections", follow: "Follow-up", summary: "Summary", coaches: "Coaches" };
 
-export function seasonSummary({ model, season }) {
+export function seasonSummary({ model, season, page }) {
   const team = model.teamName !== model.clubName && model.teamName;
+  if (page === "coaches") return `<span class="sr-private">${icon("coaches")}Read only</span>${caption(team, season && seasonDates(season))}`;
   return `<span class="sr-private">
       <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
         aria-hidden="true"><rect x="3" y="7" width="10" height="8" rx="2"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>
@@ -30,12 +31,12 @@ export function workspace(state) {
       `<button type="button" data-sr-action="page" data-ref="${key}" ${active === key ? 'aria-current="page"' : ""}>${icon(key)}${label}${
         key === "follow" && due ? `<span class="sr-due-count" aria-hidden="true" title="${due} due">${due}</span>` : ""}</button>`
     ).join("")}</nav>
-    ${season && !reading && !empty ? button("add", "Add Reflection", "", "sr-primary") : ""}
+    ${season && !reading && !empty && active !== "coaches" ? button("add", "Add Reflection", "", "sr-primary") : ""}
   </div>
   <p role="status" data-sr-message tabindex="-1"></p>
   <div class="sr-content" tabindex="-1">
     ${back && !reading ? `<div class="sr-return">${back}</div>` : ""}
-    ${!season ? noSeason(model) : reading ? reader(state) :
+    ${!season ? noSeason(model) : active === "coaches" ? '<section class="sr-coaches" aria-label="Training reflections"></section>' : reading ? reader(state) :
       active === "summary" ? summary(state) : active === "follow" ? follow(state) : reflections(state, empty)}</div>`;
 }
 

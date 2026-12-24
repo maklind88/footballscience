@@ -172,6 +172,102 @@ test("Season Review follows the club admin selection without duplicate controls"
   expect(calls.resolve).toEqual([]);
 });
 
+async function coachArchive(page) {
+  const { root, calls, actorId } = await fixture(page, { workspace: "season-review" });
+  const days = [
+    { date: "2026-12-09", names: ["Coach A", "Coach B"] },
+    { date: "2026-01-01", names: ["Coach B"] },
+  ];
+  const access = { userId: actorId, teamId, denied: false };
+  const reads = [];
+  await page.route("**/api/session-reflections**", route => {
+    const request = route.request();
+    const query = new URL(request.url()).searchParams;
+    const requested = query.get("date");
+    expect(request.method()).toBe("GET");
+    expect(request.headers().authorization).toMatch(/^Bearer .+/);
+    if (query.get("from") === "2027-01-01") {
+      expect(Object.fromEntries(query)).toEqual({ view: "coaches", teamId, from: "2027-01-01", to: "2027-12-31" });
+      return route.fulfill({ json: { ok: true, userId: actorId, teamId, view: "coaches", days: [], coaches: [] } });
+    }
+    expect(Object.fromEntries(query)).toEqual({
+      view: "coaches", teamId, from: "2026-01-01", to: "2026-12-31", ...(requested && { date: requested }),
+    });
+    reads.push(requested);
+    if (access.denied) return route.fulfill({ status: 403, json: { ok: false } });
+    const day = requested ? days.find(d => d.date === requested) : days[0];
+    const coaches = day.names.map(name => ({ name, entries: [{
+      at: Date.parse(day.date + "T16:00:00Z"), observed: "The team pressed higher.",
+      performance: name === "Coach A" ? "I spoke too soon." : day === days[0] ? "I gave clearer cues." : "I listened first.",
+      next: "Give the group time to respond.",
+    }] }));
+    return route.fulfill({ json: {
+      ok: true, userId: access.userId, teamId: access.teamId, view: "coaches",
+      date: day.date, days: requested ? [day] : days, coaches,
+    } });
+  });
+  const tab = label => root.getByRole("button", { name: label, exact: true });
+  await expect(root).toContainText(privateText);
+  return { root, calls, access, reads, tab };
+}
+
+test("Season Review keeps Coaches read-only, season-scoped and separate from the journal", async ({ page }, info) => {
+  const { root, calls, access, reads, tab } = await coachArchive(page);
+  const day = date => root.locator('[data-sr-coach-day="' + date + '"]');
+  const filter = label => root.getByRole("combobox", { name: label, exact: true });
+  await tab("Coaches").click();
+  await expect(root.getByText("I spoke too soon.", { exact: true })).toBeVisible();
+  await expect(root.locator(".sr-heading")).toContainText("Read only");
+  await expect(root).not.toContainText(privateText);
+  await expect(tab("Add Reflection")).toHaveCount(0);
+  await expect(root.locator(".sr-content :is(textarea, [type=submit], [contenteditable=true])")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("coaches-archive.png"), animations: "disabled" });
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(filter("Month")).toBeVisible();
+    expect(await root.evaluate(el => Math.max(...[document.documentElement, el, el.querySelector(".sr-navigation"),
+      el.querySelector(".sr-content")].map(node => node.scrollWidth - node.clientWidth)))).toBeLessThanOrEqual(1);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await filter("Season").selectOption("qa-next");
+  await expect(root).toContainText("No coach reflections saved for this season.");
+  await expect(root).not.toContainText(/I spoke too soon|Coach A|Coach B/);
+  await tab("Back to QA season").click();
+  await expect(day("2026-12-09")).toBeVisible();
+  await tab("Reflections").click();
+  await expect(root).toContainText(privateText);
+  await expect(root).not.toContainText("I spoke too soon.");
+  await tab("Coaches").click();
+  await filter("Coach").selectOption("Coach B");
+  await expect(root.getByText("I gave clearer cues.", { exact: true })).toBeVisible();
+  await expect(root).not.toContainText("I spoke too soon.");
+  await filter("Month").selectOption("2026-01");
+  await expect(day("2026-12-09")).toBeHidden();
+  await expect(root.getByText("I listened first.", { exact: true })).toBeVisible();
+  expect(reads.at(-1)).toBe("2026-01-01");
+  await filter("Month").selectOption({ index: 0 });
+  await expect(day("2026-12-09")).toBeVisible();
+  access.denied = true;
+  await day("2026-12-09").click();
+  await expect(root).toContainText("Access to coach reflections is no longer available.");
+  await expect(root).not.toContainText(/I spoke too soon|I gave clearer cues|I listened first|Coach A|Coach B/);
+  expect(calls.resolve).toEqual([]);
+});
+
+test("Season Review rejects Coaches data for another team or account", async ({ page }) => {
+  const { root, access, tab } = await coachArchive(page);
+  for (const key of ["teamId", "userId"]) {
+    const expected = access[key];
+    access[key] = focusId;
+    await tab("Coaches").click();
+    await expect(root.getByRole("alert")).toBeVisible();
+    await expect(root).not.toContainText(/I spoke too soon|I gave clearer cues|Coach A|Coach B/);
+    await tab("Reflections").click();
+    await expect(root).toContainText(privateText);
+    access[key] = expected;
+  }
+});
+
 test("Season Review shares the club header and keeps notifications and chat on the right", async ({ page }, info) => {
   const { root, calls } = await fixture(page, { workspace: "season-review" });
   const card = root.locator(".workspace-top-card");

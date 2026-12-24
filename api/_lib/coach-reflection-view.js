@@ -4,19 +4,9 @@ const { fetchRows } = require("./leaderboard-database.js");
 const { canReadCoaches, namesForCoaches } = require("./reflection-readers.js");
 const { myPrefix, parseDay, personalAnswers, success, fail } = require("./session-reflections.js");
 
-// The private reader is read-only and completely independent of the editor.
-// It never returns the exercise notes, shared record, roster, or author IDs.
-async function readCoaches(ctx, requestedDate, {
-  allowed = canReadCoaches, names = namesForCoaches, rows = fetchRows,
-} = {}) {
-  if (await allowed(ctx) !== true) return fail(403, "Reader access required.");
-  if (requestedDate && !validDate(requestedDate)) return fail(400, "Choose a date.");
-  const prefix = myPrefix(ctx);
-  const filters = {
-    organization_id: "eq." + ctx.team.organizationId, module_id: "eq.session-planner", removed: "eq.false",
-    order: "state_key.desc",
-  };
-  const dates = new Set();
+// Build the season index from record keys. Only the requested day needs answer text.
+async function coachDays(rows, filters, prefix, range) {
+  const dates = new Map();
   for (let offset = 0; ; offset += 500) {
     const list = await rows("platform_app_state_records", {
       ...filters, state_key: "like." + prefix + "*", select: "state_key", offset: String(offset), limit: "500",
@@ -25,12 +15,33 @@ async function readCoaches(ctx, requestedDate, {
     for (const { state_key: key } of list.rows) {
       const [date, author] = key.slice(prefix.length).split(":");
       if (!isUuid(author) || !validDate(date) || key !== prefix + date + ":" + author) throw new Error("Wrong record.");
-      dates.add(date);
+      if (range && (date < range.from || date > range.to)) continue;
+      if (!dates.has(date)) dates.set(date, new Set());
+      dates.get(date).add(author);
     }
     if (list.rows.length < 500) break;
   }
-  if (requestedDate) dates.add(requestedDate);
-  const days = [...dates].sort().reverse().map(date => ({ date }));
+  return dates;
+}
+
+// Keep author IDs, the shared reflection and exercise notes out of the reader.
+async function readCoaches(ctx, requestedDate, {
+  allowed = canReadCoaches, names = namesForCoaches, rows = fetchRows, range,
+} = {}) {
+  if (await allowed(ctx) !== true) return fail(403, "Reader access required.");
+  if (requestedDate && !validDate(requestedDate)) return fail(400, "Choose a date.");
+  if (range && (!validDate(range.from) || !validDate(range.to) || range.from > range.to ||
+    (requestedDate && (requestedDate < range.from || requestedDate > range.to)))) return fail(400, "Choose a valid season.");
+  const prefix = myPrefix(ctx);
+  const filters = {
+    organization_id: "eq." + ctx.team.organizationId, module_id: "eq.session-planner", removed: "eq.false",
+    order: "state_key.desc",
+  };
+  // The legacy day picker needs its full list on each response. Season Review
+  // requests the index once and rechecks reader access for each subsequent day.
+  const dates = range && requestedDate ? new Map() : await coachDays(rows, filters, prefix, range);
+  if (requestedDate && !dates.has(requestedDate)) dates.set(requestedDate, new Set());
+  const days = [...dates.keys()].sort().reverse().map(date => ({ date }));
   const date = requestedDate || days[0]?.date;
   if (!date) return success(ctx, { view: "coaches", days, coaches: [] });
   const keyPrefix = prefix + date + ":";
@@ -49,9 +60,16 @@ async function readCoaches(ctx, requestedDate, {
     });
     records.set(author, record.entries.map(personalAnswers));
   }
-  const labels = records.size ? await names(ctx, [...records.keys()]) : new Map();
+  const authors = new Set(records.keys());
+  if (range) for (const ids of dates.values()) for (const id of ids) authors.add(id);
+  const labels = authors.size ? await names(ctx, [...authors]) : new Map();
+  const label = id => labels.get(id) || (id === ctx.actor.id ? "You" : "Coach");
+  if (range) {
+    dates.set(date, new Set(records.keys()));
+    for (const day of days) day.names = [...dates.get(day.date)].map(label).sort((a, b) => a.localeCompare(b));
+  }
   const coaches = Array.from(records, ([id, entries]) => ({
-    name: labels.get(id) || (id === ctx.actor.id ? "You" : "Coach"), entries,
+    name: label(id), entries,
   })).sort((a, b) => a.name.localeCompare(b.name));
   return success(ctx, { view: "coaches", days, date, coaches });
 }

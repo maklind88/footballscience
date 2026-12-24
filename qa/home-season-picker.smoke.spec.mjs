@@ -769,32 +769,54 @@ test("Training feedback survives dismissal, reload and failed saves until the te
   await expect(review).toHaveCount(0);
 });
 
+const coachReviewShortcut = page => page.locator(".platform-nav-more-menu button").filter({ hasText: "Season Review · Coaches" });
+
+test("The owner writes team and personal reflections in Sessions and uses Season Review for coaches", async ({ page, baseURL }) => {
+  const feed = { readers: true, reads: 0, canReflect: true, writes: [], notices: [] };
+  await openHome(page, baseURL, { role: "admin", feed, canPreviewWorkspaces: true });
+  await switchWorkspace(page, "session-planner");
+  await reflectionShortcut(page).click();
+  const editor = page.getByRole("dialog", { name: "Training reflections" });
+  await expect(editor.locator(".reflection-modes button")).toHaveText(["Team", "My reflection"]);
+  await editor.getByRole("button", { name: "My reflection" }).click();
+  await expect(editor.locator('[name="performance"]')).toBeVisible();
+  await editor.getByRole("button", { name: "Close" }).click();
+  await expect(coachReviewShortcut(page)).toHaveCount(0);
+  await expect(page.locator('[data-open-workspace="season-review"]')).toHaveCount(1);
+  expect(feed.reads).toBe(0);
+});
+
 for (const role of ["admin", "performance"]) {
   test("Individual reflections for an authorized reader are separate and read-only · " + role, async ({ page, baseURL }, info) => {
     const feed = { readers: true, reads: 0, canReflect: role === "admin", writes: [], notices: [] };
-    await openHome(page, baseURL, { role, feed });
+    await openHome(page, baseURL, { role, feed, canPreviewWorkspaces: false });
     await switchWorkspace(page, "session-planner");
     const shortcut = reflectionShortcut(page);
-    await shortcut.click();
-    const dialog = page.locator(".home-reflections");
+    await expect(shortcut).toBeVisible({ visible: role === "admin" });
     if (role === "admin") {
-      await expect(dialog.locator('[name="worked"]')).toBeVisible();
-      expect(feed.reads).toBe(0);
-      await dialog.locator('[data-switch="coaches"]').click();
+      await shortcut.click();
+      const editor = page.getByRole("dialog", { name: "Training reflections" });
+      await expect(editor.locator(".reflection-modes button")).toHaveText(["Team", "My reflection"]);
+      await editor.getByRole("button", { name: "Close" }).click();
     }
+    await page.locator(".platform-nav-more-trigger").click();
+    await expect(page.locator('[data-open-workspace="season-review"]')).toHaveCount(0);
+    expect(feed.reads).toBe(0);
+    await coachReviewShortcut(page).click();
+    const dialog = page.getByRole("dialog", { name: "Season Review · Coaches" });
     await dialog.getByText("Coach A", { exact: false }).first().click();
     await expect(dialog.getByText("My feedback was clear")).toBeVisible();
-    await expect(dialog.locator("textarea, [data-add], [type=submit]")).toHaveCount(0);
+    await expect(dialog.locator("textarea, [data-add], [type=submit], [data-switch]")).toHaveCount(0);
     await dialog.screenshot({ path: info.outputPath("reader-" + role + ".png") });
     feed.readers = false;
-    await dialog.getByRole("combobox", { name: "Training day" }).selectOption("2026-12-02");
-    await expect(dialog).toContainText("Access to this view is no longer available");
-    await expect(dialog).not.toContainText("My feedback was clear");
-    await page.evaluate(() => window.dispatchEvent(new Event("online")));
-    await expect(dialog).toBeHidden();
+    if (role === "admin") await dialog.getByRole("combobox", { name: "Training day" }).selectOption("2026-12-02");
+    else await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText("My feedback was clear")).toHaveCount(0);
+    await expect(coachReviewShortcut(page)).toHaveCount(0);
     await expect(shortcut).toBeVisible({ visible: role === "admin" });
     expect(feed.writes).toHaveLength(0);
-    expect(feed.reads).toBe(2);
+    expect(feed.reads).toBe(role === "admin" ? 2 : 1);
   });
 }
 

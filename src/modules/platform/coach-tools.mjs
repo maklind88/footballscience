@@ -67,6 +67,16 @@ export function bindCoachTools(options) {
   const viewed = new Set();
   const onChange = () => dialog.open ? render() : updateBell();
   const feed = createRoleNotices({ api, scope, onChange });
+  // This grant opens a read-only tool. Keep it out of workspace pins and history.
+  const workspaceList = doc.getElementById("workspaceList");
+  let canReviewCoaches = false;
+  workspaceList?.addEventListener("click", event => {
+    const more = event.target.closest("[data-review-coaches]")?.closest("details");
+    if (!more?.open) return;
+    more.open = false;
+    more.querySelector("summary")?.focus();
+    feed.reviewCoaches();
+  });
   const canOpenReflections = () => api.getActive() === "session-planner" && Boolean(feed.status().canReflect);
   planner?.addEventListener("click", event => {
     if (!event.target.closest("[data-session-open-reflections]")) return;
@@ -95,6 +105,11 @@ export function bindCoachTools(options) {
     return { unread: checking ? null : visible, due: waiting ? [] : due };
   }
   function updateBell(rows = pending().unread) {
+    const allowed = Boolean(feed.status().canReadCoaches);
+    if (allowed !== canReviewCoaches) {
+      canReviewCoaches = allowed;
+      doc.dispatchEvent(new CustomEvent("platform:coach-reader-access", { detail: allowed }));
+    }
     // The planner replaces its toolbar when the date or training mode changes.
     planner?.toggleAttribute("data-can-reflect", canOpenReflections());
     const unread = Boolean(rows?.some(isUnreadNotice));

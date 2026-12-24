@@ -91,9 +91,9 @@ export function createPlatformNavigationRenderer(options = {}) {
       </div>`;
   }
 
-  function renderPlatformWorkspaceList({ primaryWorkspaces = [], overflowWorkspaces = [], activeWorkspaceId = "", favorites } = {}) {
+  function renderPlatformWorkspaceList({ primaryWorkspaces = [], overflowWorkspaces = [], activeWorkspaceId = "", favorites, canReviewCoaches } = {}) {
     const hasActiveOverflowWorkspace = overflowWorkspaces.some((workspace) => workspace.id === activeWorkspaceId);
-    const overflowMarkup = overflowWorkspaces.length || favorites
+    const overflowMarkup = overflowWorkspaces.length || favorites || canReviewCoaches
       ? `
         <details class="platform-nav-more">
           <summary class="platform-nav-item platform-nav-more-trigger${hasActiveOverflowWorkspace ? " is-active" : ""}" aria-label="More sections" title="More sections">
@@ -112,6 +112,10 @@ export function createPlatformNavigationRenderer(options = {}) {
           <div class="platform-nav-more-menu${favorites ? " sidebar-favorites" : ""}" role="menu" aria-label="More platform sections">
             ${favorites ? renderSidebarGroups(favorites, primaryWorkspaces, activeWorkspaceId)
               : overflowWorkspaces.map((workspace) => renderPlatformNavItem(workspace, activeWorkspaceId, " platform-nav-more-item")).join("")}
+            ${canReviewCoaches ? `<button type="button" class="platform-nav-item platform-nav-more-item" data-review-coaches aria-haspopup="dialog">
+              <span class="platform-nav-icon" aria-hidden="true">${getTopIconSvg("season-review")}</span>
+              <span class="platform-nav-text"><strong>Season Review · Coaches</strong></span>
+            </button>` : ""}
           </div>
         </details>
       `
@@ -119,9 +123,9 @@ export function createPlatformNavigationRenderer(options = {}) {
     return `${primaryWorkspaces.map((workspace) => renderPlatformNavItem(workspace, activeWorkspaceId)).join("")}${overflowMarkup}`;
   }
 
-  function renderWorkspaceList({ visibleWorkspaces = [], activeWorkspaceId = "", isPlatformNav = false, primaryWorkspaces = [], overflowWorkspaces = [], favorites } = {}) {
+  function renderWorkspaceList({ visibleWorkspaces = [], activeWorkspaceId = "", isPlatformNav = false, primaryWorkspaces = [], overflowWorkspaces = [], favorites, canReviewCoaches } = {}) {
     if (isPlatformNav) {
-      return renderPlatformWorkspaceList({ primaryWorkspaces, overflowWorkspaces, activeWorkspaceId, favorites });
+      return renderPlatformWorkspaceList({ primaryWorkspaces, overflowWorkspaces, activeWorkspaceId, favorites, canReviewCoaches });
     }
     return visibleWorkspaces
       .map((workspace) => {

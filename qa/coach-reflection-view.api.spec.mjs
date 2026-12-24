@@ -93,6 +93,42 @@ test("Only the selected day's named personal answers appear in the reader, with 
   expect(lookups[1]).toEqual([reader]);
 });
 
+test("Season Review indexes names across the selected season but returns only one day's answers", async () => {
+  const range = { from: "2026-12-01", to: day };
+  const { deps, reads, grants } = fixture([
+    record(coach, "2026-11-30"), record(other, range.from, { performance: "December" }),
+    record(coach, earlier), record(coach), record(other), record(other, "2027-01-22"),
+  ]);
+  const actor = context(reader, "analyst");
+  const first = await readCoaches(actor, null, { ...deps, range });
+  expect(first.payload.days).toEqual([
+    { date: day, names: ["Avery", "Zoe"] }, { date: earlier, names: ["Zoe"] }, { date: range.from, names: ["Avery"] },
+  ]);
+  expect(first.payload.date).toBe(day);
+  expect(first.payload.coaches).toHaveLength(2);
+  for (const secret of [coach, other, "December", "Exercise notes"]) expect(JSON.stringify(first.payload)).not.toContain(secret);
+  expect(reads).toHaveLength(2);
+  const december = await readCoaches(actor, range.from, { ...deps, range });
+  expect(december.payload.coaches[0].entries[0].performance).toBe("December");
+  expect(reads).toHaveLength(3);
+  grants.clear();
+  expect((await readCoaches(actor, earlier, { ...deps, range })).status).toBe(403);
+  expect(reads).toHaveLength(3);
+});
+
+test("An invalid or empty season never falls back to the latest private answers", async () => {
+  const { deps, reads, lookups } = fixture();
+  const range = { from: "2025-01-01", to: "2025-12-31" };
+  for (const invalid of [{ from: day }, { from: day, to: earlier }, { ...range, to: "2025-02-29" }]) {
+    expect((await readCoaches(context(), null, { ...deps, range: invalid })).status).toBe(400);
+  }
+  expect((await readCoaches(context(), day, { ...deps, range })).status).toBe(400);
+  expect(reads).toHaveLength(0);
+  expect((await readCoaches(context(), null, { ...deps, range })).payload).toMatchObject({ days: [], coaches: [] });
+  expect(lookups).toHaveLength(0);
+  expect(reads).toHaveLength(1);
+});
+
 test("Malformed dates never trigger reads and an empty day never falls back to other reflections", async () => {
   const { reads, lookups, deps } = fixture([]);
   for (const invalid of ["2027-02-29", "21/01/2027", day + ":" + other, day + "T13:30:00Z"]) {

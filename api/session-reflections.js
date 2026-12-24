@@ -18,13 +18,15 @@ module.exports = async (req, res) => {
       action: write ? "write" : "read", requireAuth: true }).ok) return;
     const query = new URL(req.url, "https://localhost").searchParams;
     const coaches = !write && query.get("view") === "coaches";
-    if (query.size !== 1 + Number(query.has("date")) + Number(coaches) || !query.get("teamId")
+    const range = coaches && (query.has("from") || query.has("to"))
+      ? { from: query.get("from"), to: query.get("to") } : null;
+    if (query.size !== 1 + Number(query.has("date")) + Number(coaches) + (range ? 2 : 0) || !query.get("teamId")
       || ((write || query.has("date")) && !query.get("date")))
       return fail(400, "Choose a team and day.");
     const ctx = await staffContext(actor, query.get("teamId"));
     if (!ctx) return fail(403, "Active staff membership required.");
     if (coaches) {
-      const result = await readCoaches(ctx, query.get("date"));
+      const result = await readCoaches(ctx, query.get("date"), { range });
       return sendJson(res, result.status, result.payload);
     }
     let body;

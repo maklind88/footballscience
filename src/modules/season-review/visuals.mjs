@@ -1,5 +1,6 @@
 // Decorative marks only. Navigation and actions always have a text label.
 const paths = {
+  coaches: "M15 20v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM16 4a3.5 3.5 0 0 1 0 6.8M18 13a5 5 0 0 1 4 5v2",
   mic: "M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-3 0h6",
   reflections: "M15 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-9M7 4v17M11 15l.6-3.8 8-8a1.8 1.8 0 0 1 2.5 2.5l-8 8Z",
   follow: "M21 12a9 9 0 1 1-3-6.7L21 8m0-5v5h-5M8 12l3 3 5-6",

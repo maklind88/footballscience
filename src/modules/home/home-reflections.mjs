@@ -6,7 +6,7 @@ const teamPrompts = [
   ["adjust", "What would you change?"],
   ["next", "What should we focus on next time?"],
 ];
-const personalPrompts = [
+export const personalPrompts = [
   ["observed", "How did you see today’s training?"],
   ["performance", "How did you perform as a coach?"],
   ["next", "What will you do differently next time?"],
@@ -33,7 +33,7 @@ function context({ notes = [], plan }) {
   return tactical || exercises ? `<section class="reflection-context" aria-label="Training context">${tactical}${exercises}</section>` : "";
 }
 
-function history(entries, expand, prompts, name) {
+export function history(entries, expand, prompts, name) {
   if (!entries.length) return "";
   return `<section class="reflection-history" aria-label="Saved reflections">
     ${entries.map((entry, index) => `<details${expand && !index ? " open" : ""}>
@@ -44,7 +44,7 @@ function history(entries, expand, prompts, name) {
   </section>`;
 }
 
-function datePicker(data, mode) {
+export function datePicker(data, mode) {
   const options = data.days.map(day => {
     const saved = mode === "team" ? day.saved : mode === "personal" && day.personalSaved;
     return `<option value="${esc(day.date)}"${day.date === data.date ? " selected" : ""}>
@@ -56,15 +56,7 @@ function datePicker(data, mode) {
   </label>`;
 }
 
-function readerDay(data) {
-  const coaches = data.coaches.map(({ name, entries }) => history(entries, false, personalPrompts, name));
-  return datePicker(data, "coaches") + `<div class="reflection-content">
-    <p>${coaches.length ? "Select a coach to read their reflection." : "No individual reflections saved for this day."}</p>
-    ${coaches.join("")}</div>`;
-}
-
 function renderDay(data, mode, draft, saved) {
-  if (mode === "coaches") return readerDay(data);
   const own = mode === "personal";
   const prompts = own ? personalPrompts : teamPrompts;
   const { entries } = own ? data.personal : data;
@@ -92,7 +84,6 @@ function renderDay(data, mode, draft, saved) {
 const modes = {
   team: ["Team", "One shared reflection for the coaching team."],
   personal: ["My reflection", "Visible to you, the owner and readers selected in Admin."],
-  coaches: ["Coaches", "Individual reflections · Read only"],
 };
 
 export function createHomeReflections({ doc, request, onSaved }) {
@@ -106,11 +97,11 @@ export function createHomeReflections({ doc, request, onSaved }) {
     <div class="reflection-day-view"></div>`;
   const view = dialog.querySelector(".reflection-day-view");
   const tabs = dialog.querySelector(".reflection-modes");
-  let day, mode, permissions, generation = 0, writing = false, retryDate;
+  let day, mode, generation = 0, writing = false, retryDate;
 
   function reset() {
     generation++;
-    day = retryDate = permissions = mode = undefined;
+    day = retryDate = mode = undefined;
     writing = false;
     if (dialog.open) dialog.close();
     view.replaceChildren();
@@ -131,11 +122,8 @@ export function createHomeReflections({ doc, request, onSaved }) {
 
   function updateTabs() {
     dialog.querySelector("header p").textContent = modes[mode][1];
-    const options = permissions.write ? ["team", "personal"] : [];
-    if (permissions.read) options.push("coaches");
-    tabs.hidden = options.length < 2;
-    tabs.innerHTML = options.map(key => {
-      const done = key === "team" ? day?.entries?.length : key === "personal" && day?.personal?.entries.length;
+    tabs.innerHTML = Object.keys(modes).map(key => {
+      const done = key === "team" ? day?.entries?.length : day?.personal?.entries.length;
       return `<button type="button" data-switch="${key}" aria-pressed="${key === mode}">
         ${modes[key][0]}${done ? `<span aria-label="Saved">${icon("check")}</span>` : ""}
       </button>`;
@@ -168,13 +156,11 @@ export function createHomeReflections({ doc, request, onSaved }) {
       setBusy(true);
     }
     try {
-      const readers = mode === "coaches";
-      const data = await request(date, undefined, readers);
+      const data = await request(date);
       if (token !== generation) return;
-      if (!data?.ok || !Array.isArray(data.days) || (date && date !== data.date) ||
-        readers !== (data.view === "coaches")) throw new Error();
+      if (!data?.ok || data.view || !Array.isArray(data.days) || (date && date !== data.date)) throw new Error();
       if (!data.days.length) {
-        view.innerHTML = `<p role="status">${readers ? "No individual reflections yet." : "No completed training days yet."}</p>`;
+        view.innerHTML = '<p role="status">No completed training days yet.</p>';
         setBusy(false);
         return;
       }
@@ -194,7 +180,7 @@ export function createHomeReflections({ doc, request, onSaved }) {
   }
 
   async function save(form) {
-    if (writing || !day || !dialog.open || mode === "coaches" || !permissions.write) return;
+    if (writing || !day || !dialog.open) return;
     const answers = {};
     const own = mode === "personal";
     for (const [key] of own ? personalPrompts : teamPrompts) {
@@ -248,7 +234,7 @@ export function createHomeReflections({ doc, request, onSaved }) {
     }
     if (button?.matches("[data-reload]")) void load(retryDate, { preserve: Boolean(view.querySelector("form")) });
     const target = button?.dataset.switch;
-    if (!target || mode === target || !(target === "coaches" ? permissions.read : permissions.write) || !canLeave()) return;
+    if (!Object.hasOwn(modes, target) || mode === target || !canLeave()) return;
     const date = day?.date || retryDate;
     mode = target;
     void load(date);
@@ -259,23 +245,15 @@ export function createHomeReflections({ doc, request, onSaved }) {
   });
   dialog.addEventListener("close", () => { if (!dialog.open) reset(); });
 
-  function open(date, access) {
+  function open(date) {
     if (dialog.open && !canLeave()) return;
-    permissions = access;
-    mode = access.write ? "team" : "coaches";
+    mode = "team";
     if (!dialog.open) {
       doc.body.append(dialog);
       dialog.showModal();
     }
-    return load(date, { preferPending: Boolean(date && access.write) });
+    return load(date, { preferPending: Boolean(date) });
   }
 
-  function syncAccess({ write, read }) {
-    if (!permissions) return;
-    if (!(mode === "coaches" ? read : write)) return reset();
-    if (permissions.write === write && permissions.read === read) return;
-    permissions = { write, read };
-    updateTabs();
-  }
-  return { open, reset, syncAccess };
+  return { open, reset };
 }

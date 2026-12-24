@@ -1,6 +1,7 @@
 import { formatScheduleDateValue } from "../schedule/events.mjs";
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 import { createClient } from "./client.mjs";
+import { mountCoachReview } from "./coach-review.mjs";
 import { extractPartB, parseDocument, validateImport, extractSeasonOriginal, validateSeasonOriginal } from "./document.mjs";
 import { carryPlan } from "./carry.mjs";
 import { showCarryDialog } from "./carry-editor.mjs";
@@ -60,6 +61,7 @@ export function mountSeasonReview(context) {
   const state = { today: formatScheduleDateValue(new Date()), selected: new Set() };
   state.matchCount = season => context.matchCount?.(season, state.today, state.model.teamId);
   let editor;
+  let closeCoachReview;
   let busy = false;
   let incoming = context.idp;
 
@@ -92,7 +94,13 @@ export function mountSeasonReview(context) {
       host.prepend(header);
     }
     summary.innerHTML = seasonSummary(state);
+    closeCoachReview?.();
     root.innerHTML = workspace(state);
+    const archive = root.querySelector(".sr-coaches");
+    closeCoachReview = archive && mountCoachReview(archive, context, state.model, state.season, season => {
+      changeSeason(state, season, "coaches");
+      render();
+    });
     if (state.selecting && state.page === "reader") markActivated(root, state.model);
     headerSize.disconnect();
     headerSize.observe(header);
@@ -344,6 +352,7 @@ export function mountSeasonReview(context) {
   load(context.reminder);
   return () => {
     controller.abort();
+    closeCoachReview?.();
     close();
     changeSeason(state, null);
     state.model = state.parsed = state.parsedBySeason = null;

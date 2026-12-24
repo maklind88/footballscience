@@ -924,6 +924,10 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
       },
     ];
     window.__videoAnalysisSmokeClips = libraryClips;
+    window.__videoAnalysisSmokePlayers = [
+      { id: "player-8", name: "Player Eight" },
+      { id: "player-6", name: "Player Six" },
+    ];
     window.__videoAnalysisInitialState = {
       status: "ready",
       view: "workspace",
@@ -944,10 +948,7 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
       },
       localFileStatus: "native-ready",
       nativePlaybackReady: true,
-      players: [
-        { id: "player-8", name: "Player Eight" },
-        { id: "player-6", name: "Player Six" },
-      ],
+      players: window.__videoAnalysisSmokePlayers,
       clips: libraryClips,
     };
   });

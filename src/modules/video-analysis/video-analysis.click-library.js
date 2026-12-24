@@ -11,8 +11,9 @@ import {
 } from "./services/presentationService.js";
 import { addClipToReviewSection, buildReviewSessionPayload } from "./services/reviewSessionService.js";
 import { openClipLibraryPlayerShare } from "./controllers/clipLibraryPlayerShare.js";
+import { openClipLibraryPlaylistDialog } from "./controllers/clipLibraryPlaylistDialog.js";
 import {
-  timelineClipEditor, libraryController, loadPresentationSources, intelligenceControls,
+  timelineClipEditor, libraryController, loadPresentationSources, intelligenceControls, playlistLibrary,
 } from "./video-analysis.runtime.js";
 import { clipMatchesActiveVideo } from "./services/clipAnalysisFactService.js";
 import { pauseFsPlayerPlayback } from "./video-analysis.shuttle.js";
@@ -22,10 +23,20 @@ import { normalizeClipInstance } from "./domain/clipInstance.model.js";
 import { replaceClipInState } from "./video-analysis.clip-trim.js";
 import { resolveMatrixConfig } from "./services/clipAnalyticsService.js";
 import { openClipLibrarySaveFilterDialog } from "./controllers/clipLibrarySaveFilterDialog.js";
-import { getRoot } from "./video-analysis.context.js";
+import { getRoot, runtime } from "./video-analysis.context.js";
 import { savedSearchTitle } from "./services/clipIntelligenceService.js";
 
 export function handleLibraryPreviewClick({ target, context, run }) {
+  const add = target.closest("[data-clip-library-add]");
+  if (add) {
+    const state = run.store.getState();
+    const clip = clipsForClipLibrary(state).find(item => item.id === add.dataset.clipLibraryAdd);
+    if (clip && state.canEdit) openClipLibraryPlaylistDialog({
+      trigger: add, clip, run, library: playlistLibrary(context),
+      isCurrent: () => runtime === run && run.store.getState().sessionRevision === state.sessionRevision,
+    });
+    return true;
+  }
   const reviewButton = target.closest("[data-video-analysis-review]");
   if (reviewButton) {
     const clipId = reviewButton.dataset.videoAnalysisReview;

@@ -26,6 +26,7 @@ const {
 const { DISCONNECTED_VIDEO_STATUS, disconnectVideoLink, listMatches, normalizeMetadata, normalizeVideoEventType, updateMatchLink } = require("./video-analysis-library-database.js");
 const { archiveCodingTemplate, listCodingTemplates, saveCodingTemplate } = require("./video-analysis-coding-template-database.js");
 const {
+  addPresentationClip,
   archivePresentation,
   getPresentation,
   listPresentations,
@@ -1060,6 +1061,15 @@ async function handleVideoAnalysisRequest(req, res, actor) {
   }
   const body = await parseJsonBody(req, { maxBytes: MAX_BODY_BYTES });
   const action = normalizeText(body.action || url.searchParams.get("action"), 60);
+  if (action === "add-presentation-clip") {
+    if (req.method !== "POST") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+    const clip = await findClipById(actorScope(actor), body.clipId);
+    if (clip?.status !== "active" || !canActorViewClip(clip, actor)) {
+      return sendJson(res, 404, { ok: false, reason: "This clip is no longer available." });
+    }
+    const result = await addPresentationClip(body, clip.id, actor);
+    return sendJson(res, result.ok ? 200 : result.status || 500, result.ok ? result.payload : { ok: false, reason: result.reason });
+  }
   if (action === "save-training-setup") {
     if (req.method !== "POST") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
     const result = await saveTrainingSetup(body, actor);

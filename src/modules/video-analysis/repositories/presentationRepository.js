@@ -19,6 +19,11 @@ export function createPresentationRepository(context = {}) {
         { method: "POST", body: JSON.stringify({ action: "save-presentation", presentation }) }
       );
     },
+    addClip(clipId, destination) {
+      return requestJson(buildVideoAnalysisApiUrl("add-presentation-clip"), {
+        method: "POST", body: JSON.stringify({ action: "add-presentation-clip", clipId, ...destination }),
+      });
+    },
     archive(id = "") {
       return requestJson(
         buildVideoAnalysisApiUrl("archive-presentation"),

@@ -490,6 +490,46 @@ async function clipsForItems(items = [], scope = {}) {
   return map;
 }
 
+// A library addition must never archive other items, change ownership or re-save drawings.
+async function addPresentationClip(body, clipId, actor) {
+  const id = normalizeUuid(body.presentationId);
+  const title = typeof body.title === "string" ? body.title.trim() : "";
+  if (!id) {
+    if (body.presentationId != null || !title || title.length > 120) {
+      return { ok: false, status: 400, reason: "Choose a playlist or enter a new name (1-120 characters)." };
+    }
+    return savePresentation({ title, status: "active", metadata: { clipCount: 1 },
+      sections: [{ title: "Clips", sectionType: "custom", items: [{ clipId }] }] }, actor);
+  }
+  if (title) return { ok: false, status: 400, reason: "Choose only one destination." };
+  const result = await getPresentation({ id }, actor);
+  if (!result.ok) return result;
+  const { presentation } = result.payload;
+  const items = presentation.sections.flatMap(section => section.items);
+  if (items.some(item => item.clipId === clipId)) {
+    return { ok: false, status: 409, reason: "This clip is already in the playlist." };
+  }
+  const section = presentation.sections.findLast(value => value.items.length) || presentation.sections[0];
+  if (!section || section.items.length >= 500) {
+    return { ok: false, status: 409, reason: "No available section. Choose another playlist." };
+  }
+  const scope = actorScope(actor);
+  const sortOrder = (section.items.at(-1)?.sortOrder ?? -1) + 1;
+  const item = normalizePresentationItem({ clipId, sortOrder });
+  const saved = await savePresentationItems([item], id, section.id, scope);
+  if (!saved.ok) return saved;
+  section.items.push({ ...item, id: saved.payload[0] });
+  presentation.metadata = { ...presentation.metadata, clipCount: items.length + 1 };
+  // The item is committed. Refresh the list summary only if its metadata hasn't changed.
+  if (presentation.updatedAt) {
+    const params = buildIdParams(scope, id);
+    params.set("updated_at", `eq.${presentation.updatedAt}`);
+    const summary = await patchRows("video_presentations", params, { metadata: presentation.metadata });
+    if (summary.ok && summary.payload?.[0]?.updated_at) presentation.updatedAt = summary.payload[0].updated_at;
+  }
+  return result;
+}
+
 async function savePresentation(payload = {}, actor = {}) {
   const presentation = normalizePresentationPayload(payload, actor);
   const row = {
@@ -748,6 +788,7 @@ async function saveShareTargets(payload = {}, actor = {}) {
 }
 
 module.exports = {
+  addPresentationClip,
   archivePresentation,
   getPresentation,
   listPresentations,

@@ -166,14 +166,31 @@
 .video-analysis-save-filter-dialog h2 { margin: 0; font-size: 17px; }
 .video-analysis-save-filter-dialog__body { border-block: 1px solid var(--fs-border, #dde2e6); }
 .video-analysis-save-filter-dialog label { display: grid; gap: 6px; font-size: 13px; font-weight: 650; }
-.video-analysis-save-filter-dialog input { box-sizing: border-box; min-width: 0; width: 100%; padding: 9px 10px; }
-.video-analysis-save-filter-dialog :is(input, button) { border: 1px solid var(--fs-border, #dde2e6); border-radius: 6px; background: var(--fs-panel-bg-strong, #fff); color: inherit; font: inherit; }
-.video-analysis-save-filter-dialog :is(input, button):focus-visible { outline: 2px solid var(--fs-primary, #175cc7); outline-offset: 2px; }
+.video-analysis-save-filter-dialog :is(input, select) { box-sizing: border-box; min-width: 0; width: 100%; padding: 9px 10px; }
+.video-analysis-save-filter-dialog :is(input, select, button) { border: 1px solid var(--fs-border, #dde2e6); border-radius: 6px; background: var(--fs-panel-bg-strong, #fff); color: inherit; font: inherit; }
+.video-analysis-save-filter-dialog :is(input, select, button):focus-visible { outline: 2px solid var(--fs-primary, #175cc7); outline-offset: 2px; }
 .video-analysis-save-filter-dialog [role="alert"] { margin: 8px 0 0; color: var(--fs-danger, #b42318); font-size: 12px; }
 .video-analysis-save-filter-dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .video-analysis-save-filter-dialog button { min-height: 34px; padding: 4px 12px; font-size: 13px; font-weight: 650; cursor: pointer; }
 .video-analysis-save-filter-dialog button[type="submit"] { border-color: #184f91; background: #184f91; color: #fff; }
 .video-analysis-save-filter-dialog button:disabled { opacity: .6; cursor: wait; }
+.video-analysis-playlist-destination { font-family: var(--fs-font-family, system-ui, sans-serif); }
+.video-analysis-playlist-destination [hidden] { display: none; }
+.video-analysis-playlist-destination header p { margin: 5px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.video-analysis-playlist-destination [role="group"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 16px;
+  border-radius: 7px;
+  padding: 3px;
+  background: var(--fs-panel-bg, #f1f3f6);
+}
+.video-analysis-playlist-destination [aria-pressed] { background: transparent; border-color: transparent; padding-inline: 4px; }
+.video-analysis-playlist-destination [aria-pressed="true"] { color: var(--fs-primary, #175cc7); background: var(--fs-panel-bg-strong, white); border-color: var(--fs-border, #dde2e6); }
+.video-analysis-playlist-destination select { appearance: auto; text-overflow: ellipsis; }
+.video-analysis-playlist-destination [data-retry] { margin-top: 8px; }
+.video-analysis-playlist-destination button:disabled { cursor: not-allowed; }
 
 .video-analysis-clip-library-organizer {
   display: flex;

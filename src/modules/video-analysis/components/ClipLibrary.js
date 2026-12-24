@@ -266,7 +266,8 @@ function renderClip(clip, state, selected) {
       </div>
       <div class="video-analysis-clip-library-card__actions">
         ${renderShareClipAction(clip, state)}
-        <button type="button" class="video-analysis-clip-library-icon-button" aria-label="Add to playlist" title="Add to playlist" data-video-analysis-review="${escapeHtml(clipId)}">${playerHeaderIcon("plus")}</button>
+        ${state.canEdit ? `<button type="button" class="video-analysis-clip-library-icon-button" aria-label="Add to playlist" title="Add to playlist"
+          aria-haspopup="dialog" data-clip-library-add="${escapeHtml(clipId)}" data-clip-label="${escapeHtml(title)} &middot; ${formatVideoTime(start)}">${playerHeaderIcon("plus")}</button>` : ""}
       </div>
     </article>
   `;

@@ -719,7 +719,7 @@ test("platform auth boot hydrates central state in bounded read batches", async 
   expect((await read({ keys: [keys[1]], fresh: true })).ok).toBe(true);
   expect(requests).toEqual([[keys[1]]]);
   expect(source).toContain('query.set("keys", keys.join(","));');
-  expect(source).toContain("const response = await readCentralStateBatches({ ...options, isCurrent });");
+  expect(source).toContain("const response = await readCentralStateBatches({ ...options, isCurrent, homeDate, parseHomeMedical });");
   const batchReader = source.slice(source.indexOf("async function readCentralStateBatches(options = {})"),
     source.indexOf("function readCentralSyncManifestEntries()"));
   expect(batchReader).toContain("isCurrent: options.isCurrent");

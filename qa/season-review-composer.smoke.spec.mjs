@@ -34,6 +34,7 @@ test("The coach can save one thought in any season without choosing a template o
   await expect(dialog.locator("textarea:visible")).toHaveCount(1);
   await expect(dialog.getByRole("combobox", { name: "Spoken language" })).toHaveValue("sv");
   await expect(dialog.getByLabel("Date", { exact: true })).toHaveValue("2030-11-07");
+  await expect(dialog.locator(".sr-compose-date")).toHaveText("Date");
   await expect(dialog.locator('[name="area"], [name="category"], [name="source"]')).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("compose.png") });
   await page.setViewportSize({ width: 320, height: 640 });
@@ -63,6 +64,7 @@ test("Editing a past note preserves classifications and decision history indepen
 
 test("The first day of the selected season is an explicit shortcut, never a silent change", async ({ page }) => {
   const dialog = await compose(page, { today: "2030-06-29" });
+  await expect(dialog.locator(".sr-compose-date")).toHaveText("Date");
   const date = dialog.getByLabel("Date", { exact: true });
   await expect(date).toHaveValue("2030-06-29");
   await dialog.getByRole("button", { name: "Use 1 Jul 2030" }).click();
@@ -195,6 +197,7 @@ test("A backgrounded editor releases the microphone and closing drops any late t
   });
   await expect(dialog.getByRole("status")).toContainText("Transcribing");
   await expect(dialog.getByRole("button", { name: "Save reflection" })).toBeDisabled();
+  await expect.poll(() => page.evaluate(() => window.voiceLog)).toContain("run");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   expect(await page.evaluate(() => window.voiceLog)).toEqual(["check", "download closed", "load", "mic", "released", "run", "engine closed", "revoked"]);

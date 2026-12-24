@@ -63,7 +63,6 @@ export function reflection({ model, season, today }, note, idp) {
     <div class="sr-compose">
       <div class="sr-between sr-compose-date">
         ${date("date", "Date", initialDate, season)}
-        ${caption(season.label)}
       </div>
       <div class="sr-date-hint sr-between" hidden>
         <small id="sr-date-help" role="status">Choose a date between ${e(displayDate(season.startsOn))} and ${e(displayDate(season.endsOn))}.</small>

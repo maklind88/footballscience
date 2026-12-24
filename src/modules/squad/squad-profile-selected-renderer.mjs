@@ -281,6 +281,7 @@ export function createSquadProfileSelectedRenderer({
           </section>
         ${archived ? "</div>" : "</form>"}
       </article>
+      ${archived && activeTab === "overview" ? '<section class="squad-profile-section" data-squad-archived-account-access hidden></section>' : ""}
       ${activeTab === "medical" ? renderPlayerProfileMedicalPanel(player) : ""}
       ${activeTab === "history" ? `${renderPlayerProfileHistoryPanel(player, history)}${historyActions}` : ""}
       </div>

@@ -806,6 +806,11 @@ function setPlatformAutosaveStatusForKey(key, state, message = "") {
   return sessionPlannerAutosaveBoundary.setStatusForKey(key, state, message);
 }
 syncPlatformAutosaveStatusVisibility(null);
+function isSquadProfileListVisible() {
+  const workspaceId = hubState?.activeWorkspaceId;
+  return workspaceId === "player-profiles" || (workspaceId === "staff"
+    && workspaceRuntimeComposition.profileStaffWorkspaceController.isArchiveViewActive());
+}
 function handleCentralSyncedStateValue(key) {
   if (key === setPiecesRoomStorageKey) {
     reloadSetPiecesRoomFromStorage();
@@ -868,7 +873,7 @@ function handleCentralSyncedStateValue(key) {
     if (hubState?.activeWorkspaceId === "transfer-room" && !shouldDeferCentralizedAppStateReload()) {
       syncTransferRoomLinkedState({ render: true });
     }
-    if (hubState?.activeWorkspaceId === "player-profiles" && !shouldDeferCentralizedAppStateReload()) {
+    if (isSquadProfileListVisible() && !shouldDeferCentralizedAppStateReload()) {
       renderPlayerProfilesWorkspace();
     }
     return;
@@ -876,7 +881,7 @@ function handleCentralSyncedStateValue(key) {
   if (key === medicalTeamStorageKey) {
     clearPlayerProfileImportUndoSnapshots();
     medicalState = readMedicalState();
-    if (hubState?.activeWorkspaceId === "player-profiles" && !shouldDeferCentralizedAppStateReload()) {
+    if (isSquadProfileListVisible() && !shouldDeferCentralizedAppStateReload()) {
       renderPlayerProfilesWorkspace();
     }
     if (hubState?.activeWorkspaceId === "medical-team" && !shouldDeferCentralizedAppStateReload()) {
@@ -1082,9 +1087,11 @@ let medicalInjuryPlanDraftsByPlayerId = new Map();
 let medicalBulkSelectedPlayerIds = new Set();
 let medicalBulkRecommendationOpen = false;
 let playerProfilesState = null;
-let playerProfilesSearchQuery = "";
-let playerProfilesRoleGroupFilter = "all";
 let playerProfilesRosterFilter = "all";
+const playerProfilesListFilters = {
+  all: { searchQuery: "", roleGroup: "all" },
+  archived: { searchQuery: "", roleGroup: "all" },
+};
 let playerProfilesTemporarySectionCollapsed = true;
 let playerProfileActiveTab = "overview";
 let playerProfileModalOpen = false;
@@ -3027,10 +3034,14 @@ getPlayerProfileRoleFitScore,
 getPlayerProfileRoleGroupForRole,
 getPlayerProfileRosterTypeOption,
 getPlayerProfileSyncIdentityKeys,
-getPlayerProfilesRoleGroupFilter: () => playerProfilesRoleGroupFilter,
+getPlayerProfilesRoleGroupFilter: () => playerProfilesListFilters[playerProfilesRosterFilter].roleGroup,
 getPlayerProfilesRosterFilter: () => playerProfilesRosterFilter,
 getPlayerProfilesRosterSummary,
-getPlayerProfilesSearchQuery: () => playerProfilesSearchQuery,
+getPlayerProfilesSearchQuery: () => playerProfilesListFilters[playerProfilesRosterFilter].searchQuery,
+setPlayerProfilesRosterFilter: (filter) => {
+playerProfilesRosterFilter = filter;
+if (filter === "archived") playerProfilesListFilters.archived = { searchQuery: "", roleGroup: "all" };
+},
 getPlayerProfilesState: () => playerProfilesState,
 getPlayerRoleDnaDefinition,
 getSafeWorkspaceId,
@@ -4740,10 +4751,8 @@ setPlayerProfileActiveTab: (tab) => { playerProfileActiveTab = tab; },
 setPlayerProfileAutosaveLastSignature,
 getPlayerProfilesTemporarySectionCollapsed: () => playerProfilesTemporarySectionCollapsed,
 setPlayerProfilesTemporarySectionCollapsed: (isCollapsed) => { playerProfilesTemporarySectionCollapsed = isCollapsed; },
-setPlayerProfilesSearchQuery: (query) => { playerProfilesSearchQuery = query; },
-setPlayerProfilesRoleGroupFilter: (filter) => { playerProfilesRoleGroupFilter = filter; },
-getPlayerProfilesRosterFilter: () => playerProfilesRosterFilter,
-setPlayerProfilesRosterFilter: (filter) => { playerProfilesRosterFilter = filter; },
+setPlayerProfilesSearchQuery: (query) => { playerProfilesListFilters[playerProfilesRosterFilter].searchQuery = query; },
+setPlayerProfilesRoleGroupFilter: (filter) => { playerProfilesListFilters[playerProfilesRosterFilter].roleGroup = filter; },
 setPlayerProfileModalOpen: (isOpen) => { playerProfileModalOpen = isOpen; },
 setPlayerProfileNewPlayerModalOpen: (isOpen) => { playerProfileNewPlayerModalOpen = isOpen; },
 },

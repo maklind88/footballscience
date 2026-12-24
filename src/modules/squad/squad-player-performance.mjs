@@ -177,9 +177,9 @@ export function createSquadPlayerPerformanceMount({
     const teamId = getTeamId(user);
     if (!performanceTeams.has(teamId)) return;
 
-    const host = section.closest('[data-workspace-view="player-profiles"]');
+    const host = section.closest("[data-workspace-view]");
     const win = section.ownerDocument.defaultView;
-    if (!host?.classList.contains("is-active") || host.hidden || !win?.MutationObserver) return;
+    if (!host?.classList.contains("is-active") || section.parentElement?.closest("[hidden]") || !win?.MutationObserver) return;
 
     const scope = getScope();
     const archived = Number.isFinite(Date.parse(archivedAt));
@@ -206,7 +206,7 @@ export function createSquadPlayerPerformanceMount({
 
     const isCurrent = () => {
       const actor = getCurrentUser?.();
-      return mounted === state && section.isConnected && !host.hidden && host.classList.contains("is-active")
+      return mounted === state && section.isConnected && !section.parentElement?.closest("[hidden]") && host.classList.contains("is-active")
         && actor?.id === user.id && actor.role === user.role && actor.status === "active"
         && getTeamId(actor) === teamId && getScope() === scope;
     };

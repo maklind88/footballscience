@@ -54,7 +54,8 @@ export function createPlayerProfileFeeds({
   function updateActivityHistory(playerId) {
     const workspace = ui.playerProfilesWorkspace;
     const panel = workspace?.querySelector(".squad-profile-history");
-    if (!panel || !workspace.closest('[data-workspace-view="player-profiles"]')?.classList.contains("is-active")) return;
+    if (!panel || workspace.closest("[hidden]")
+      || !workspace.closest("[data-workspace-view]")?.classList.contains("is-active")) return;
     const player = getSelectedPlayerProfile();
     if (player?.id !== playerId) return;
     const markup = deps.squadProfileSupportRenderer.renderHistoryPanel(player, historyFeed.snapshot(playerId));
@@ -86,8 +87,10 @@ export function createPlayerProfileFeeds({
   }
 
   win.addEventListener?.("pageshow", (event) => {
-    if (event.persisted && ui.playerProfilesWorkspace?.closest?.('[data-workspace-view="player-profiles"]')?.classList.contains("is-active")) {
-      void idpStatusFeed.refresh({ force: true });
+    const workspace = ui.playerProfilesWorkspace;
+    const view = workspace?.closest?.("[data-workspace-view]");
+    if (event.persisted && view?.classList.contains("is-active") && !workspace.closest("[hidden]")) {
+      if (view.dataset.workspaceView === "player-profiles") void idpStatusFeed.refresh({ force: true });
       const performance = ui.playerProfilesWorkspace.querySelector("[data-squad-performance]");
       const player = getSelectedPlayerProfile();
       if (performance) mountPlayerPerformance(performance, player?.id, player?.archivedAt, getSelectedArchiveSeason?.(player));

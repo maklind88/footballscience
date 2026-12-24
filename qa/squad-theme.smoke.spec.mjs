@@ -147,6 +147,30 @@ async function openSquad(page, mode, width, {
   return { view, search };
 }
 
+async function openPlatformWorkspace(page, workspace) {
+  const navigation = page.getByRole("navigation", { name: "Platform sections" });
+  const target = `[data-open-workspace="${workspace}"]`;
+  const shortcut = navigation.locator(`button${target}`).filter({ visible: true });
+  if (await shortcut.count()) {
+    await shortcut.first().click();
+  } else {
+    await navigation.locator('.platform-nav-more-trigger[aria-label="More sections"]').click();
+    await navigation.getByRole("menu", { name: "More platform sections" }).locator(target).click();
+  }
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", workspace);
+}
+
+async function openSquadArchive(page) {
+  await openPlatformWorkspace(page, "staff");
+  const archiveView = page.getByRole("group", { name: "Team account views" })
+    .getByRole("button", { name: "Archived players", exact: true });
+  await archiveView.click();
+  await expect(archiveView).toHaveAttribute("aria-pressed", "true");
+  const view = page.locator("#teamArchivedPlayersWorkspace");
+  await expect(view.locator("#playerProfilesWorkspace")).toBeVisible();
+  return view;
+}
+
 const wellnessActorId = "3fd78bdf-d76b-420b-ac7a-db043171ce47";
 const wellnessTeamId = "e752e3e1-cc9c-4421-88ff-87ffcefcc43e";
 
@@ -726,20 +750,20 @@ test("Squad Room uses the same search and group filter for Squad and Training gu
   await expect(row(internationalDuty)).toBeVisible();
 });
 
-test("Squad Room archives and restores a full-squad profile with its history", async ({ page }) => {
-  const { view } = await openSquad(page, "light", 390);
-  const row = (id) => view.locator(`[data-player-profile-select="${id}"]`);
-  const archiveView = view.getByRole("button", { name: "Archive", exact: true });
-  const profile = view.getByRole("dialog", { name: "Contrast QA Injured player profile" });
+test("Team lists a player archived from Squad Room and restores the player with their history", async ({ page }) => {
+  const { view: squad } = await openSquad(page, "light", 390);
+  const squadRow = (id) => squad.locator(`[data-player-profile-select="${id}"]`);
+  const profile = page.getByRole("dialog", { name: "Contrast QA Injured player profile" });
   const archivePlayer = profile.getByRole("button", { name: "Archive player", exact: true });
   const historyTab = profile.getByRole("button", { name: "History", exact: true });
   const overviewTab = profile.getByRole("button", { name: "Overview", exact: true });
   const confirmation = page.locator("[data-platform-confirm-layer].is-open");
 
-  await archiveView.click();
-  await expect(view.getByText("No archived players to show.")).toBeVisible();
-  await archiveView.click();
-  await row(injured).press("Enter");
+  await expect(squad.getByRole("button", { name: "Archive", exact: true })).toHaveCount(0);
+  const emptyArchive = await openSquadArchive(page);
+  await expect(emptyArchive.getByText("No archived players to show.")).toBeVisible();
+  await openPlatformWorkspace(page, "player-profiles");
+  await squadRow(injured).press("Enter");
   await expect(archivePlayer).toHaveCount(0);
   await expect(profile.getByRole("region", { name: "Squad membership" })).toHaveCount(0);
   await historyTab.click();
@@ -752,31 +776,31 @@ test("Squad Room archives and restores a full-squad profile with its history", a
   await expect(confirmation.getByRole("heading", { name: "Archive player?" })).toBeVisible();
   await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(archivePlayer).toBeFocused();
-  await expect(row(injured)).toBeAttached();
+  await expect(squadRow(injured)).toBeAttached();
 
   await archivePlayer.click();
   await confirmation.getByRole("button", { name: "Archive player", exact: true }).click();
   await expect(profile).toBeHidden();
-  await expect(row(injured)).toHaveCount(0);
-  await expect(row(available)).toBeVisible();
-  await expect(archiveView).toBeFocused();
+  await expect(squadRow(injured)).toHaveCount(0);
+  await expect(squadRow(available)).toBeVisible();
+  await expect(squad.locator("#squadRosterPanel")).toBeFocused();
 
-  await archiveView.press("Enter");
-  await expect(archiveView).toHaveAttribute("aria-pressed", "true");
-  const archivedDate = row(injured).locator("time");
+  const archive = await openSquadArchive(page);
+  const archivedRow = (id) => archive.locator(`[data-player-profile-select="${id}"]`);
+  const archivedDate = archivedRow(injured).locator("time");
   await expect(archivedDate).toBeVisible();
   await expect(archivedDate).toHaveAttribute("datetime", "2026-09-15T16:00:00.000Z");
-  await expect(row(available)).toHaveCount(0);
-  await expect(view.locator('[data-squad-roster-section="temporary"]')).toHaveCount(0);
-  const search = view.getByRole("searchbox", { name: "Search archived players" });
+  await expect(archivedRow(available)).toHaveCount(0);
+  await expect(archive.locator('[data-squad-roster-section="temporary"]')).toHaveCount(0);
+  const search = archive.getByRole("searchbox", { name: "Search archived players" });
   await search.fill("No matching player");
-  await expect(row(injured)).toHaveCount(0);
+  await expect(archivedRow(injured)).toHaveCount(0);
   await search.fill("Contrast QA Injured");
-  const roleFilter = view.getByRole("combobox", { name: "Filter by role group" });
+  const roleFilter = archive.getByRole("combobox", { name: "Filter by role group" });
   await roleFilter.selectOption("forward");
-  await expect(row(injured)).toHaveCount(0);
+  await expect(archivedRow(injured)).toHaveCount(0);
   await roleFilter.selectOption("defender");
-  await row(injured).press("Enter");
+  await archivedRow(injured).press("Enter");
   await expect(profile.getByText("Archived", { exact: true })).toBeVisible();
   await overviewTab.click();
   await expect(profile.getByLabel("Name", { exact: true })).toBeDisabled();
@@ -794,10 +818,11 @@ test("Squad Room archives and restores a full-squad profile with its history", a
   await profile.getByRole("button", { name: "Restore player", exact: true }).click();
   await confirmation.getByRole("button", { name: "Restore player", exact: true }).click();
   await expect(profile).toBeHidden();
-  await expect(row(injured)).toHaveCount(0);
-  await expect(archiveView).toBeFocused();
-  await archiveView.click();
-  await row(injured).press("Enter");
+  await expect(archivedRow(injured)).toHaveCount(0);
+  await expect(archive.locator("#squadRosterPanel")).toBeFocused();
+  await openPlatformWorkspace(page, "player-profiles");
+  await expect(archive.locator("#playerProfilesWorkspace")).toHaveCount(0);
+  await squadRow(injured).press("Enter");
   await overviewTab.click();
   await expect(profile.getByLabel("Name", { exact: true })).toBeEnabled();
   await historyTab.click();
@@ -806,7 +831,7 @@ test("Squad Room archives and restores a full-squad profile with its history", a
   await expect(archivePlayer).toBeVisible();
 });
 
-test("Squad archive combines configured season, role and search and carries the season into the profile", async ({ page }) => {
+test("Team archive combines configured season, role and search and shows the player's season statistics", async ({ page }) => {
   const spring = { id: "f24a4fb8-26aa-4b8b-b42c-992c68d582a3", label: "Winter Cup 2025–26", startsOn: "2025-11-15", endsOn: "2026-03-01" };
   const autumn = { id: "dd3c5140-fcd8-472a-8c62-ddba07232517", label: "Autumn 2026", startsOn: "2026-08-01", endsOn: "2026-12-31" };
   const earlyDefender = { id: "qa-archived-early-defender", name: "Archive Maya Rojas", primaryRole: "CB", position: "Defender",
@@ -856,15 +881,17 @@ test("Squad archive combines configured season, role and search and carries the 
     id: `qa-archive-medical-${entry.date}`, playerId: earlyDefender.id, activityType: "training",
     activityId: `qa-training-${entry.date}`, participation: entry.actualParticipation, ...entry,
   }));
-  const { view } = await openSquad(page, "light", 390, { archivedPlayers, archivedAvailability });
+  const { view: squad, search: squadSearch } = await openSquad(page, "light", 390, { archivedPlayers, archivedAvailability });
   await page.evaluate(() => {
     window.platformAuthStore = { ...window.platformAuthStore, getAccessToken: async () => "squad-archive-seasons.fixture" };
   });
-  const archiveView = view.getByRole("button", { name: "Archive", exact: true });
+  await expect(squad.getByRole("button", { name: "Archive", exact: true })).toHaveCount(0);
+  await expect(squad.getByRole("combobox", { name: "Filter by season" })).toHaveCount(0);
+  await expect(squad.locator(`[data-player-profile-select="${lateDefender.id}"]`)).toHaveCount(0);
+  await squadSearch.fill("Contrast QA Available");
+  const view = await openSquadArchive(page);
   const season = view.getByRole("combobox", { name: "Filter by season" });
   const row = (id) => view.locator(`[data-player-profile-select="${id}"]`);
-  await expect(season).toHaveCount(0);
-  await archiveView.click();
   await expect(season).toBeEnabled();
   await expect(season).toHaveValue("");
   await expect(row(lateDefender.id)).toBeVisible();
@@ -886,7 +913,7 @@ test("Squad archive combines configured season, role and search and carries the 
   await expect(row(lateDefender.id)).toHaveCount(0);
   await search.fill("Rojas");
   await row(earlyDefender.id).press("Enter");
-  const profile = page.getByRole("dialog", { name: "Archive Maya Rojas player profile" });
+  const profile = view.getByRole("dialog", { name: "Archive Maya Rojas player profile" });
   await expect(profile.locator("[data-squad-profile-season]")).toContainText(spring.label);
   await profile.getByRole("button", { name: "Performance", exact: true }).click();
   const metrics = profile.getByRole("region", { name: "Season GPS summary" });
@@ -913,6 +940,14 @@ test("Squad archive combines configured season, role and search and carries the 
   await expect(row(lateDefender.id)).toBeVisible();
   expect(seasonMethods.length).toBeGreaterThan(0);
   expect(seasonMethods.every((method) => method === "GET")).toBe(true);
+
+  await page.getByRole("group", { name: "Team account views" })
+    .getByRole("button", { name: "Staff accounts", exact: true }).click();
+  await expect(view).toBeHidden();
+  await expect(view.locator("#playerProfilesWorkspace")).toHaveCount(0);
+  await openPlatformWorkspace(page, "player-profiles");
+  await expect(squadSearch).toHaveValue("Contrast QA Available");
+  await expect(squad.locator(`[data-player-profile-select="${available}"]`)).toBeVisible();
 });
 
 test("Squad History combines saved IDP and Player App events and loads older activity", async ({ page }) => {
@@ -1220,7 +1255,7 @@ for (const width of [1440, 1024, 390, 320]) {
       await expectContrast(heading, ".squad-command-bar");
       await expect(toolbar).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await expect(toolbar.getByText("Role", { exact: true })).toBeVisible();
-      await expect(toolbar.getByRole("button", { name: "Archive", exact: true })).toBeVisible();
+      await expect(toolbar.getByRole("button", { name: "Archive", exact: true })).toHaveCount(0);
       const [searchBox, toolbarBox] = await Promise.all([search.boundingBox(), toolbar.boundingBox()]);
       expect(mobile ? searchBox.height : searchBox.width).toBeGreaterThanOrEqual(mobile ? 44 : 300);
       if (!mobile) expect(searchBox.width).toBeLessThan(toolbarBox.width * .6);

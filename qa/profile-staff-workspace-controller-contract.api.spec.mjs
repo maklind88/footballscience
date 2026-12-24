@@ -73,3 +73,64 @@ test("Profile and staff workspace controller renders profile tasks and selected 
   expect(ui.teamLogoUploadControl.hidden).toBe(false);
   expect(ui.teamLogoUploadInput.disabled).toBe(false);
 });
+
+test("Team admits authorized archive viewers separately from Player App account reviewers", () => {
+  const buttons = Object.fromEntries(["staff", "player", "archive"].map((view) => [view, {
+    dataset: { teamAccountView: view },
+    setAttribute(name, value) { this[name] = value; },
+  }]));
+  const ui = {
+    staffWorkspace: {},
+    teamPlayerAppWorkspace: {},
+    teamArchivedPlayersWorkspace: {},
+    teamAccountViews: {
+      addEventListener() {},
+      querySelectorAll: () => Object.values(buttons),
+    },
+  };
+  let user = { id: "coach", role: "coach", status: "active", clubId: "club-1", teamId: "team-1" };
+  let activeWorkspace = "staff";
+  const changes = [];
+  const controller = createProfileStaffWorkspaceController({
+    getActiveWorkspaceId: () => activeWorkspace,
+    canViewArchivedPlayers: () => user.teamId === "team-1",
+    getCurrentUser: () => user,
+    getUi: () => ui,
+    onArchiveViewChange: (...args) => changes.push(args),
+    win: { platformAuthStore: { canPreviewWorkspaces: () => true } },
+  });
+
+  controller.renderStaffWorkspace();
+  expect(buttons.archive.hidden).toBe(false);
+  expect(buttons.player.hidden).toBe(true);
+  expect(controller.selectTeamAccountView("player")).toBe(false);
+  expect(controller.getPlayerAppReviewerKey()).toBe("");
+
+  expect(controller.selectTeamAccountView("archive")).toBe(true);
+  expect(controller.isArchiveViewActive()).toBe(true);
+  expect(buttons.archive["aria-pressed"]).toBe("true");
+  expect(ui.staffWorkspace.hidden).toBe(true);
+  expect(ui.teamArchivedPlayersWorkspace.hidden).toBe(false);
+  controller.renderStaffWorkspace();
+  expect(changes).toEqual([[true, ui.teamArchivedPlayersWorkspace], [true, ui.teamArchivedPlayersWorkspace]]);
+
+  user = { ...user, teamId: "team-2" };
+  expect(controller.isArchiveViewActive()).toBe(false);
+  controller.renderStaffWorkspace();
+  expect(changes.at(-1)).toEqual([false, ui.teamArchivedPlayersWorkspace]);
+  expect(ui.staffWorkspace.hidden).toBe(false);
+  expect(ui.teamArchivedPlayersWorkspace.hidden).toBe(true);
+  expect(controller.selectTeamAccountView("archive")).toBe(false);
+
+  user = { ...user, id: "admin", role: "admin", teamId: "team-1" };
+  controller.renderStaffWorkspace();
+  expect(buttons.player.hidden).toBe(false);
+  expect(controller.getPlayerAppReviewerKey()).toContain('"admin"');
+  expect(controller.selectTeamAccountView("archive")).toBe(true);
+  activeWorkspace = "player-profiles";
+  expect(controller.isArchiveViewActive()).toBe(false);
+  controller.leaveArchiveView();
+  expect(changes.at(-1)).toEqual([false, ui.teamArchivedPlayersWorkspace]);
+  expect(buttons.staff["aria-pressed"]).toBe("true");
+  expect(ui.teamArchivedPlayersWorkspace.hidden).toBe(true);
+});

@@ -19,6 +19,7 @@ export function createWorkspaceShellController(deps = {}) {
     hydrateWorkspaceModuleState = () => {},
     markDashboardHomeSeenForCurrentUser = () => {},
     onLeavePlayerProfiles = () => {},
+    onLeaveStaff = () => {},
     pauseSimulatorForWorkspaceSwitch = () => {},
     platformNavigationController = {},
     queueCriticalWorkspacePreloads = () => {},
@@ -112,6 +113,7 @@ export function createWorkspaceShellController(deps = {}) {
       hubState.activeWorkspaceId = activeWorkspace.id;
     }
     const activeViewId = getWorkspaceViewId(activeWorkspace.id);
+    if (activeViewId !== "staff") onLeaveStaff();
     hydrateWorkspaceModuleState(activeWorkspace.id);
     syncPlatformAutosaveStatusVisibility(activeWorkspace.id);
     documentRef.body.dataset.appReady = "true";

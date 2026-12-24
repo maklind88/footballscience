@@ -71,6 +71,55 @@ function openPlayerAppSection(page, name) {
   return playerAppSections(page).getByRole("button", { name, exact: true }).click();
 }
 
+test("Team shows account access on an archived player's profile", async ({ page }) => {
+  await mockAdmin(page, true);
+  const key = "football-player-profiles-v1";
+  const player = {
+    id: "archive-account-player",
+    name: "QA Former Player",
+    position: "Defender",
+    primaryRole: "CB",
+    archivedAt: "2026-09-01T12:00:00Z",
+    archiveVersion: 1,
+    countsInSquad: true,
+    rosterType: "squad",
+  };
+  await page.route("**/api/app-state**", (route) => {
+    const keys = (new URL(route.request().url()).searchParams.get("keys") || "").split(",");
+    if (!keys.includes(key)) return route.fallback();
+    return route.fulfill({ json: {
+      ok: true,
+      entries: { [key]: JSON.stringify({ schemaVersion: 3, rosterVersion: "qa-archive-access", players: [], archivedPlayers: [player] }) },
+      metadata: { [key]: { revision: 2, moduleId: "player-profiles" } },
+      absentKeys: keys.filter((entry) => entry !== key),
+    } });
+  });
+  const link = { playerId: player.id, userId: "fa6d4cf4-82c7-4d70-b967-a0be679a18f5", linkedAt: "2026-02-20T12:00:00Z" };
+  let revoked = false;
+  await page.route("**/api/player-account-requests?view=accounts", (route) => {
+    expect(route.request().headers().authorization).toBe(`Bearer ${token}`);
+    if (route.request().method() === "GET") return route.fulfill({ json: { ok: true, accounts: revoked ? [] : [link] } });
+    expect(route.request().method()).toBe("PATCH");
+    expect(route.request().postDataJSON()).toEqual({ action: "revoke", ...link });
+    revoked = true;
+    return route.fulfill({ json: { ok: true } });
+  });
+
+  await openAdminWorkspace(page, "/?workspace=staff");
+  await teamAccountViews(page).getByRole("button", { name: "Archived players", exact: true }).click();
+  const row = page.locator(`#teamArchivedPlayersWorkspace [data-player-profile-select="${player.id}"]`);
+  await row.click();
+  const profile = page.getByRole("dialog", { name: `${player.name} player profile` });
+  const card = profile.locator("[data-squad-archived-account-access]");
+  await expect(card.getByRole("status")).toHaveText("Active access");
+  await card.getByRole("button", { name: "Revoke access", exact: true }).click();
+  await page.getByRole("alertdialog", { name: "Revoke Player App access?" })
+    .getByRole("button", { name: "Revoke access", exact: true }).click();
+  await expect(card.getByRole("status")).toHaveText("No active access. Player App access revoked.");
+  await expect(profile).toBeVisible();
+  expect(revoked).toBe(true);
+});
+
 test("Player App opens from More and keeps invitation work across sections on mobile", async ({ page }) => {
   await mockAdmin(page, true);
   const playerRequests = [];

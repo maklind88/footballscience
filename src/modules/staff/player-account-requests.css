@@ -123,6 +123,23 @@ body.is-dark-mode .player-app-management button:is(.player-access-danger, [data-
   display: none;
 }
 
+[data-squad-archived-account-access]:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .55rem 1rem;
+}
+
+[data-squad-archived-account-access] h3 {
+  margin: 0;
+  font-size: .94rem;
+}
+
+[data-squad-archived-account-access] .player-access-status {
+  margin: .2rem 0 0;
+}
+
 [data-player-access-unavailable] {
   padding: .75rem .9rem;
   border: 1px solid var(--team-border);

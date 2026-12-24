@@ -3,6 +3,8 @@ import { createWorkspaceShellController } from "./workspace-shell-controller.mjs
 import { createPeriodizationRuntimeBindings } from "../modules/periodization/periodization-runtime-bindings.mjs";
 import { createProfileStaffWorkspaceController } from "../modules/profile/index.mjs";
 import { createPlayerProfileRuntimeFacade } from "../modules/squad/index.mjs";
+import { createSquadArchiveHost } from "../modules/squad/squad-archive-host.mjs";
+import { createArchivedPlayerAccountAccess } from "../modules/staff/archived-player-account-access.mjs";
 import { createSessionPlannerRuntimeServiceComposition } from "../modules/session-planner/session-planner-runtime-service-composer.mjs";
 import { createSetPiecesRoomController } from "../modules/set-pieces-room/index.mjs";
 
@@ -137,7 +139,23 @@ export function createWorkspaceRuntimeComposition(deps = {}) {
     win: deps.win,
   });
 
+  const archivedPlayerAccountAccess = createArchivedPlayerAccountAccess({
+    win: deps.win,
+    getReviewerKey: () => profileStaffWorkspaceController.getPlayerAppReviewerKey(),
+    isArchiveViewActive: () => profileStaffWorkspaceController.isArchiveViewActive(),
+  });
+  const updateSquadArchiveHost = createSquadArchiveHost({
+    getWorkspace: () => deps.ui?.playerProfilesWorkspace,
+    switchMode: (active) => {
+      deps.onLeavePlayerProfiles();
+      deps.setPlayerProfilesRosterFilter(active ? "archived" : "all");
+      if (!active) archivedPlayerAccountAccess.clear();
+    },
+    render: () => playerProfileRuntimeFacade.renderPlayerProfilesWorkspace(),
+  });
   const profileStaffWorkspaceController = createProfileStaffWorkspaceController({
+    canViewArchivedPlayers: () => deps.getSafeWorkspaceId?.("player-profiles") === "player-profiles",
+    onArchiveViewChange: updateSquadArchiveHost,
     getActiveWorkspaceId: () => deps.getHubState()?.activeWorkspaceId,
     canAdminManageUser: (...args) => deps.getSafeWorkspaceId?.("admin") === "admin" && deps.canAdminManageUser?.(...args),
     canEditTeam: () => deps.canCurrentUserEditWorkspace?.("staff") === true,
@@ -212,6 +230,7 @@ export function createWorkspaceRuntimeComposition(deps = {}) {
 
   const playerProfileRuntimeFacade = createPlayerProfileRuntimeFacade({
     onWorkspaceRendered: () => centralAppStateReloadService.rememberSquadWorkspaceRender(),
+    mountArchivedPlayerAccountAccess: archivedPlayerAccountAccess.mount,
     buildPlayerProfileImportFeedbackMessage: deps.buildPlayerProfileImportFeedbackMessage,
     buildPlayerProfileImportPlan: deps.buildPlayerProfileImportPlan,
     buildPlayerProfileImportPreviewMessage: deps.buildPlayerProfileImportPreviewMessage,
@@ -333,6 +352,7 @@ export function createWorkspaceRuntimeComposition(deps = {}) {
     hydrateWorkspaceModuleState: deps.hydrateWorkspaceModuleState,
     markDashboardHomeSeenForCurrentUser: deps.markDashboardHomeSeenForCurrentUser,
     onLeavePlayerProfiles: deps.onLeavePlayerProfiles,
+    onLeaveStaff: profileStaffWorkspaceController.leaveArchiveView,
     pauseSimulatorForWorkspaceSwitch: deps.pauseSimulatorForWorkspaceSwitch,
     platformNavigationController: deps.platformNavigationController,
     queueCriticalWorkspacePreloads: deps.queueCriticalWorkspacePreloads,

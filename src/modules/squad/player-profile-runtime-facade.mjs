@@ -67,7 +67,7 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     if (focused) {
       const workspace = ui.playerProfilesWorkspace;
       const target = workspace.querySelector("[data-player-profile-archive-season]:not(:disabled), [data-player-profile-archive-season-retry]")
-        || workspace.querySelector("[data-player-profile-archive-view]");
+        || workspace.querySelector("#squadRosterPanel");
       target?.focus({ preventScroll: true });
     }
   }
@@ -328,13 +328,12 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     });
     ui.playerProfilesWorkspace.innerHTML = deps.squadWorkspaceRenderer.renderWorkspace({
       archivedView,
-      archiveCount: getProfilesState().archivedPlayers?.length || 0,
       archiveSeasons: archiveSeasons.snapshot(),
       availabilityRange: squadRosterRuntimeController.getAvailabilityRange(),
       canEdit,
       messageMarkup: message ? deps.renderPlayerProfilesWorkspaceMessage(message) : "",
-      newPlayerModalMarkup,
-      pendingImportMarkup: renderPendingPlayerProfileImport(),
+      newPlayerModalMarkup: archivedView ? "" : newPlayerModalMarkup,
+      pendingImportMarkup: archivedView ? "" : renderPendingPlayerProfileImport(),
       playerModalMarkup: deps.squadProfileSelectedRenderer.renderModal(selectedPlayer, historyFeed.snapshot(selectedPlayer?.id), archiveSeason),
       roleGroupFilter: deps.getPlayerProfilesRoleGroupFilter(),
       roleGroupOptionsMarkup: deps.squadProfileSupportRenderer.renderOptionSet(deps.playerProfileRoleGroupOptions, deps.getPlayerProfilesRoleGroupFilter()),
@@ -343,6 +342,10 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
       teamLogoMarkup: deps.renderPlatformTeamLogoMark(squadTeam || { name: squadTeamName }, { teamName: squadTeamName }),
       teamName: squadTeamName,
     });
+    const accountAccess = archivedView
+      ? ui.playerProfilesWorkspace.querySelector("[data-squad-archived-account-access]")
+      : null;
+    deps.mountArchivedPlayerAccountAccess?.(accountAccess, selectedPlayer?.id, selectedPlayer?.name);
     const historyPanel = ui.playerProfilesWorkspace.querySelector(".squad-profile-history");
     wireActivityHistoryControls(historyPanel);
     historyFeed.open(historyPanel ? selectedPlayer?.id : "", !selectedPlayer || deps.playerProfileCountsInSquad?.(selectedPlayer) !== false,
@@ -356,8 +359,10 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
       trainingAvailabilityCard.bind(trainingHistory, JSON.stringify([getEditScope(), selectedPlayer.id]), selectedPlayer.id, archiveSeason);
     }
     queuePlayerProfileAgeHydration();
-    if (!archivedView) squadRosterRuntimeController.queueAvailabilityHydration(hydrationGeneration);
-    void idpStatusFeed.refresh();
+    if (!archivedView) {
+      squadRosterRuntimeController.queueAvailabilityHydration(hydrationGeneration);
+      void idpStatusFeed.refresh();
+    }
     deps.onWorkspaceRendered?.();
   }
 

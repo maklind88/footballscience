@@ -18,6 +18,7 @@
 
 .team-workspace-heading {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: .8rem 1.4rem;
@@ -88,6 +89,7 @@
 
 .team-account-views {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: .25rem;
 }
 

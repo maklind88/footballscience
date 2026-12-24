@@ -31,6 +31,7 @@ function normalizeConfirmConfig(input = {}, options = {}) {
     logoUrl: String(source.logoUrl || "").trim(),
     message: source.message || "This action cannot be undone.",
     parentDialog: source.parentDialog,
+    signal: source.signal,
     title: source.title || "Are you sure?",
     tone,
     win: source.win || options.win || globalThis.window || globalThis,
@@ -158,6 +159,7 @@ function createConfirmMarkup(config, ids, identity) {
 
 export function confirmPlatformAction(input = {}, options = {}) {
   const config = normalizeConfirmConfig(input, options);
+  if (config.signal?.aborted) return Promise.resolve(false);
   const doc = config.win?.document || globalThis.document;
   if (!doc?.body) return fallbackConfirm(config);
   ensurePlatformConfirmDialogStyles(config.win);
@@ -187,7 +189,8 @@ export function confirmPlatformAction(input = {}, options = {}) {
       if (settled) return;
       settled = true;
       activeConfirmDialog = null;
-      parentDialog?.removeEventListener("close", cancelFromParent);
+      parentDialog?.removeEventListener("close", cancelConfirmation);
+      config.signal?.removeEventListener("abort", cancelConfirmation);
       if (parentDialog) layer.close();
       layer.classList.remove("is-open");
       config.win?.setTimeout?.(() => layer.remove(), 140);
@@ -199,8 +202,9 @@ export function confirmPlatformAction(input = {}, options = {}) {
       resolve(Boolean(confirmed));
     };
 
-    const cancelFromParent = () => close(false);
-    parentDialog?.addEventListener("close", cancelFromParent, { once: true });
+    const cancelConfirmation = () => close(false);
+    parentDialog?.addEventListener("close", cancelConfirmation, { once: true });
+    config.signal?.addEventListener("abort", cancelConfirmation, { once: true });
     if (parentDialog) {
       layer.addEventListener("cancel", (event) => {
         event.preventDefault();
@@ -242,7 +246,9 @@ export function confirmPlatformAction(input = {}, options = {}) {
 
     doc.body.appendChild(layer);
     if (parentDialog) layer.showModal();
-    config.win?.requestAnimationFrame?.(() => layer.classList.add("is-open"));
+    config.win?.requestAnimationFrame?.(() => {
+      if (!settled) layer.classList.add("is-open");
+    });
     const primary = layer.querySelector("[data-platform-confirm-ok]");
     (primary || dialog)?.focus?.({ preventScroll: true });
   });

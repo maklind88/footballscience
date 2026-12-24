@@ -50,6 +50,7 @@ test("Squad workspace renderer owns squad shell and filter controls", () => {
   expect(markup).toContain('<option value="midfield" selected>Midfield</option>');
   expect(markup).not.toContain('data-player-profile-roster-filter');
   expect(markup).not.toContain('data-player-profile-status-filter');
+  expect(markup).not.toContain("data-player-profile-archive-view");
   expect(markup).not.toContain("data-player-profile-archive-season");
   expect(markup).toContain("data-player-modal");
   expect(markup).not.toContain("Birthday Calendar");
@@ -70,6 +71,7 @@ test("Squad archive season control shows the selected team season and loading re
   expect(markup).toContain('<option value="autumn" title="2026-07-01 – 2026-12-31" selected>Autumn &lt;Trials&gt;</option>');
   expect(markup).toContain('aria-label="Filter by role group"');
   expect(markup).toContain('aria-label="Search archived players"');
+  expect(markup).not.toContain("data-player-profile-archive-view");
   expect(renderer.renderArchiveSeasonControls({ status: "ready", seasons, selectedId: "removed" }))
     .toContain('<option value="" selected>All seasons</option>');
   expect(renderer.renderArchiveSeasonControls({ status: "loading" })).toContain('aria-busy="true"');

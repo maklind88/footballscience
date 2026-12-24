@@ -832,15 +832,15 @@ body .platform-content .platform-player-profiles-view .squad-command-bar.workspa
 
 .platform-player-profiles-view .squad-list-tools {
   --squad-toolbar-control-height: 2.4rem;
-  grid-template-columns: minmax(0, 24rem) 10rem minmax(0, 1fr) auto;
-  grid-template-areas: "search role . archive";
+  grid-template-columns: minmax(0, 24rem) 10rem;
+  grid-template-areas: "search role";
   align-items: center;
   gap: .5rem;
 }
 
 .platform-player-profiles-view .squad-list-tools.has-archive-season {
-  grid-template-columns: minmax(0, 24rem) 10rem 12rem minmax(0, 1fr) auto;
-  grid-template-areas: "search role season . archive";
+  grid-template-columns: minmax(0, 24rem) 10rem 12rem;
+  grid-template-areas: "search role season";
 }
 
 .squad-archive-season-controls {
@@ -931,55 +931,6 @@ body .platform-content .platform-player-profiles-view .squad-command-bar.workspa
   border-color: var(--fs-border-strong) !important;
   color: var(--fs-text) !important;
   box-shadow: none !important;
-}
-
-.platform-player-profiles-view .squad-archive-view-button {
-  grid-area: archive;
-  justify-self: end;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: .42rem;
-  min-height: var(--squad-toolbar-control-height);
-  padding-inline: .75rem;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--fs-text);
-  font-size: .82rem;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.platform-player-profiles-view .squad-archive-view-button:hover {
-  background: var(--fs-button-bg-hover);
-}
-
-.platform-player-profiles-view .squad-archive-view-button[aria-pressed="true"] {
-  border-color: var(--fs-control-action);
-  background: var(--fs-control-selection);
-  color: var(--fs-control-selection-text);
-}
-
-.squad-archive-view-button svg {
-  inline-size: 1rem;
-  block-size: 1rem;
-  flex: none;
-}
-
-.squad-archive-view-count {
-  min-inline-size: 1.25rem;
-  padding: .08rem .28rem;
-  border-radius: 4px;
-  background: var(--fs-control-muted);
-  color: var(--fs-text-muted);
-  font-size: .71rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.squad-archive-view-button[aria-pressed="true"] .squad-archive-view-count {
-  background: var(--fs-input-bg);
-  color: var(--fs-control-selection-text);
 }
 
 .platform-player-profiles-view .squad-search-field {
@@ -1327,15 +1278,13 @@ body.is-dark-mode .platform-player-profiles-view .squad-table tbody td {
 
   .platform-player-profiles-view .squad-list-tools {
     --squad-toolbar-control-height: 2.75rem;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "search search"
-                         "role archive";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "search" "role";
   }
 
   .platform-player-profiles-view .squad-list-tools.has-archive-season {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-    grid-template-areas: "search search search"
-                         "role season archive";
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "search search" "role season";
   }
 
   .squad-archive-season-error {

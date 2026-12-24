@@ -5,11 +5,13 @@ import { renderPlayerAppManagement } from "../staff/player-app-management-render
 import { mountStaffDirectorySearch } from "../staff/staff-directory-search.mjs";
 
 const staffNameOrder = new Intl.Collator(undefined, { sensitivity: "base" });
+const getStaffViewScope = (user) => JSON.stringify([user?.id, user?.role, user?.status, user?.clubId, user?.teamId]);
 
 export function createProfileStaffWorkspaceController(deps = {}) {
   const {
     getActiveWorkspaceId = () => "",
     canEditTeam = () => false,
+    canViewArchivedPlayers = () => false,
     getAssignableRolesForUser = () => [],
     getCurrentUser = () => null,
     getScopedUsers = (users) => users,
@@ -20,6 +22,7 @@ export function createProfileStaffWorkspaceController(deps = {}) {
     getUserProfileImageUrl = () => "",
     getUsers = () => [],
     isAdmin = () => false,
+    onArchiveViewChange = () => {},
     profileWorkspaceRenderer = { renderWorkspace: () => "" },
     readDashboardTasks = () => [],
     renderAdminRoleOptions = () => "",
@@ -33,27 +36,36 @@ export function createProfileStaffWorkspaceController(deps = {}) {
   let profileWorkspaceFlashTimer = null;
   const playerRequestsInbox = createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurrentUser, win });
   let accountView = "staff";
-  let reviewerScope = "";
+  let accountViewScope = "";
+  let archiveViewMounted = false;
   let accountViewControls = null;
   let directoryScope = "";
   let directoryQuery = "";
 
   function syncTeamAccountView(ui) {
-    const { staffWorkspace, teamAccountViews, teamPlayerAppWorkspace } = ui;
-    if (!teamAccountViews || !teamPlayerAppWorkspace) return;
-    const scope = playerRequestsInbox.getReviewerKey();
-    if (scope !== reviewerScope) {
-      reviewerScope = scope;
+    const { staffWorkspace, teamAccountViews, teamPlayerAppWorkspace, teamArchivedPlayersWorkspace } = ui;
+    if (!staffWorkspace || !teamAccountViews || !teamPlayerAppWorkspace) return;
+    const scope = getStaffViewScope(getCurrentUser());
+    if (scope !== accountViewScope) {
+      accountViewScope = scope;
       accountView = "staff";
     }
-    const canSwitch = Boolean(scope) && getActiveWorkspaceId() === "staff";
-    const showPlayerApp = canSwitch && accountView === "player";
-    teamAccountViews.hidden = !canSwitch;
-    staffWorkspace.hidden = showPlayerApp;
+    const staffActive = getActiveWorkspaceId() === "staff";
+    const canViewPlayerApp = staffActive && canManagePlayerApp();
+    const canViewArchive = staffActive && Boolean(teamArchivedPlayersWorkspace) && canViewArchivedPlayers();
+    if ((accountView === "player" && !canViewPlayerApp) || (accountView === "archive" && !canViewArchive)) {
+      accountView = "staff";
+    }
+    const showPlayerApp = accountView === "player";
+    const showArchive = accountView === "archive";
+    teamAccountViews.hidden = !canViewPlayerApp && !canViewArchive;
+    staffWorkspace.hidden = showPlayerApp || showArchive;
     teamPlayerAppWorkspace.hidden = !showPlayerApp;
+    if (teamArchivedPlayersWorkspace) teamArchivedPlayersWorkspace.hidden = !showArchive;
     for (const button of teamAccountViews.querySelectorAll("[data-team-account-view]")) {
-      const pressed = (button.dataset.teamAccountView === "player") === showPlayerApp;
-      button.setAttribute("aria-pressed", String(pressed));
+      const view = button.dataset.teamAccountView;
+      button.hidden = (view === "player" && !canViewPlayerApp) || (view === "archive" && !canViewArchive);
+      button.setAttribute("aria-pressed", String(view === accountView));
     }
 
     if (showPlayerApp) {
@@ -63,6 +75,11 @@ export function createProfileStaffWorkspaceController(deps = {}) {
       playerRequestsInbox.mount(teamPlayerAppWorkspace.firstElementChild);
     } else {
       playerRequestsInbox.clear();
+    }
+
+    if (showArchive || archiveViewMounted) {
+      archiveViewMounted = showArchive;
+      onArchiveViewChange(showArchive, teamArchivedPlayersWorkspace);
     }
 
     if (accountViewControls === teamAccountViews) return;
@@ -78,10 +95,26 @@ export function createProfileStaffWorkspaceController(deps = {}) {
   }
 
   function selectTeamAccountView(view) {
-    if (getActiveWorkspaceId() !== "staff" || !canManagePlayerApp()) return false;
-    accountView = view === "player" ? "player" : "staff";
-    syncTeamAccountView(getUi());
+    if (getActiveWorkspaceId() !== "staff") return false;
+    const ui = getUi();
+    if ((view === "player" && !canManagePlayerApp())
+      || (view === "archive" && (!ui.teamArchivedPlayersWorkspace || !canViewArchivedPlayers()))
+      || !["staff", "player", "archive"].includes(view)) return false;
+    if (accountViewScope !== getStaffViewScope(getCurrentUser())) syncTeamAccountView(ui);
+    accountView = view;
+    syncTeamAccountView(ui);
     return true;
+  }
+
+  function isArchiveViewActive() {
+    return archiveViewMounted && accountViewScope === getStaffViewScope(getCurrentUser())
+      && getActiveWorkspaceId() === "staff" && canViewArchivedPlayers();
+  }
+
+  function leaveArchiveView() {
+    if (accountView !== "archive" && !archiveViewMounted) return;
+    accountView = "staff";
+    syncTeamAccountView(getUi());
   }
 
   function getProfileWorkspaceMessage(message = "") {
@@ -129,7 +162,7 @@ export function createProfileStaffWorkspaceController(deps = {}) {
     const user = getCurrentUser();
     const users = getUsers();
     const structure = syncStructure(users);
-    const scope = JSON.stringify([user?.id, user?.role, user?.status, user?.clubId, user?.teamId]);
+    const scope = getStaffViewScope(user);
     const sameScope = directoryScope === scope;
     const mayUploadLogo = Boolean(user) && canEditTeam();
     if (ui.teamLogoUploadControl) ui.teamLogoUploadControl.hidden = !mayUploadLogo;
@@ -190,6 +223,9 @@ export function createProfileStaffWorkspaceController(deps = {}) {
 
   return {
     canManagePlayerApp,
+    getPlayerAppReviewerKey: playerRequestsInbox.getReviewerKey,
+    isArchiveViewActive,
+    leaveArchiveView,
     selectTeamAccountView,
     getProfileWorkspaceMessage,
     renderProfileWorkspace,

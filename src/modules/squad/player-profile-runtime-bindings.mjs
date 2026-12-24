@@ -146,8 +146,8 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
     restoreDialogTriggerFocus();
   };
 
-  const focusArchiveView = () => scheduleUiTask(win, () => {
-    workspaceElement.querySelector?.("[data-player-profile-archive-view]")?.focus?.({ preventScroll: true });
+  const focusRosterPanel = () => scheduleUiTask(win, () => {
+    workspaceElement.querySelector?.("#squadRosterPanel")?.focus?.({ preventScroll: true });
   });
 
   const changePlayerArchive = async (button) => {
@@ -166,7 +166,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
         eyebrow: "Squad Room",
         title: archive ? "Archive player?" : "Restore player?",
         message: archive
-          ? `${player.name} will move to the archive. Their profile and history will remain available there.`
+          ? `${player.name} will move to the archive. Their profile and history will be available under Archived players in Team.`
           : `${player.name} will return to the active squad with their existing profile and history.`,
         confirmLabel: archive ? "Archive player" : "Restore player",
         tone: archive ? "warning" : "default",
@@ -176,7 +176,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
       if (await actions.changePlayerArchive?.(player.id, archive)) {
         setStateValue(state, "PlayerProfileModalOpen", false);
         renderWorkspace(archive ? "Player archived on this device." : "Player restored on this device.");
-        focusArchiveView();
+        focusRosterPanel();
         return;
       }
       const feedback = workspaceElement.querySelector?.("[data-player-profile-archive-feedback]");
@@ -212,13 +212,6 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
       lastDialogTrigger = { kind: "new", playerId: "" };
       callOptional(actions.openPlayerProfileNewPlayerModal);
       focusOpenDialog();
-      return;
-    }
-    if (event.target.closest("[data-player-profile-archive-view]")) {
-      const archivedView = getStateValue(state, "PlayerProfilesRosterFilter") === "archived";
-      setStateValue(state, "PlayerProfilesRosterFilter", archivedView ? "all" : "archived");
-      renderWorkspace();
-      focusArchiveView();
       return;
     }
     if (event.target.closest("[data-player-profile-archive-season-retry]")) {

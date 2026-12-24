@@ -1,6 +1,6 @@
 import { snapshotProtectionReason, measureStoredRow } from './snapshot-protection-diagnostic.mjs';
 
-const databases = [
+export const databases = [
   { name: "football-science-data-safety-v1", label: "Safety and Sessions", stores: ["snapshots", "latest", "offline-operations-v1"] },
   { name: "football-science-library-v1", label: "Exercise Library", stores: ["baselines", "pending", "recovery", "access"] },
   { name: "football-science-medical-drafts-v1", label: "Medical recovery", stores: ["drafts", "catalog"] },
@@ -16,7 +16,7 @@ const storeLabels = { snapshots: "Safety snapshots and recovery", latest: "Safet
   recovery: "Library recovery originals", access: "Library access metadata", drafts: "Medical retained drafts", catalog: "Medical recovery metadata",
   versions: "Compact versions", blocks: "Compact content blocks" };
 
-function classify(store, row, spec) {
+export function classify(store, row, spec) {
   if (spec?.name === 'football-science-history-drafts-v1') return spec.labels[store];
   if (store === 'versions') return row?.format === 1 && ['standalone', 'pooled'].includes(row.mode)
     ? 'Compact versions retained (integrity not checked)' : 'Unknown compact versions retained';

@@ -40,6 +40,24 @@ export async function openStorageHealth(options) {
   status.textContent = (report.partial || report.indexedDb.status !== "complete") ? "Storage check incomplete. Some information could not be read." : "Available storage information read. No data was changed.";
   const add = (text) => { const p = doc.createElement("p"); p.textContent = text; content.append(p); };
   const size = value => value === null ? "Unavailable" : `${(value / 1024 / 1024).toFixed(2)} MiB`;
+  if (scope && options.getSnapshotScope?.() === scope) {
+    const current = () => dialog.open && isCurrent() && options.getSnapshotScope() === scope;
+    const inspect = doc.createElement("button"), progress = doc.createElement("p");
+    inspect.type = "button";
+    inspect.textContent = "Inspect images and offline history";
+    progress.setAttribute("aria-live", "polite");
+    content.append(inspect, progress);
+    inspect.addEventListener("click", async () => {
+      if (!current()) return;
+      inspect.disabled = true;
+      try {
+        const { inspectArchive } = await import("./browser-archive-report.mjs");
+        if (current()) await inspectArchive({ ...options, scope, current, progress });
+      } catch {
+        if (current()) progress.textContent = "Inspection incomplete. Reopen and try again. No copies were changed.";
+      } finally { inspect.disabled = false; }
+    });
+  }
   if (report.pendingModules.length) add(`Waiting for confirmation · ${report.pendingModules.join(", ")}`);
   const review = options.getTransferRoomReview?.();
   if (review) add(review);

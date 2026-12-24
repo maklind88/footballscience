@@ -10,23 +10,75 @@ function identity(row, meeting) {
     <div><strong>${e(row.staff.name)}</strong><small>${e(focus?.name || "General development")} · ${displayDate(meeting.date)}</small></div></div>`;
 }
 
+function lastTimePanel(lastTime, staff) {
+  if (!lastTime?.items.length) return "";
+  const name = staff.name.trim().split(/\s+/)[0];
+  return `<section class="sd-last-time" aria-labelledby="sd-last-heading">
+    <div class="sd-line"><h3 id="sd-last-heading">${lastTime.linked ? "Following up" : "Last time"}</h3>
+      <small>${displayDate(lastTime.date)}</small></div>
+    ${lastTime.items.map(item => {
+      const who = item.owner === "Staff" ? name : item.owner === "Me" ? "You" : item.owner;
+      const date = item.date && (item.status === "Open" ? "Due " : "") + displayDate(item.date);
+      const label = [who, item.status, date].filter(Boolean).join(" · ");
+      const marker = item.status === "Completed" ? "✓" : item.status === "Open" ? "○" : "–";
+      return `<div class="sd-past-step"><span aria-hidden="true">${marker}</span>
+        <div><strong>${e(label)}</strong> ${e(item.text)}</div></div>`;
+    }).join("")}
+  </section>`;
+}
+
 function conversation(model, row, meeting) {
   const { plan, staff } = row;
   const brief = prepareConversation({ plan, staff, meeting, ...model.library, today: model.today, actorId: model.actorId });
-  const agreements = unique([...brief.followThrough.lines,
+  const { lines, lastTime } = brief.followThrough;
+  const shown = new Set(lastTime?.items.map(item => item.line));
+  const agreements = unique([...lines,
     ...row.open.filter(c => !c.meetingId && sameFocus(c, meeting)).map(c => c.action)]);
   return `<div class="sd-line sd-live-header"><div id="sd-live-title">${identity(row, meeting)}</div>
     <button type="button" class="quiet" data-action="pauseConversation">Pause</button></div>
+    ${lastTimePanel(lastTime, staff)}
     <div aria-live="polite" aria-atomic="true">
       <div class="sd-line sd-progress-line"><span data-question-count></span><span data-progress aria-hidden="true"></span></div>
       <h2 class="sd-live-question"></h2>
     </div>
     <div class="sd-line sd-stepper">
       <button type="button" class="quiet" data-mode="previous"><span aria-hidden="true">‹</span> Previous</button>
-      <button type="button" class="quiet" data-mode="finish">Finish conversation</button>
+      <button type="button" class="quiet" data-finish data-mode="finish">Finish conversation</button>
     </div>
     ${agreements.length ? `<details class="sd-agreements"><summary>Previous agreements</summary>
-      ${agreements.map(a => `<p>${e(a)}</p>`).join("")}</details>` : ""}`;
+      ${agreements.map(a => `<p${shown.has(a) ? " data-last-line" : ""}>${e(a)}</p>`).join("")}</details>` : ""}`;
+}
+
+// Reuse the same controls and form fields so the note and current question survive interruptions.
+function setListening(live, panel, active) {
+  const form = live.closest("form");
+  const footer = form.querySelector("[data-live-actions]");
+  const stepper = live.querySelector(".sd-stepper");
+  const finish = form.querySelector("[data-finish]");
+  const advance = form.querySelector("[data-advance]");
+  live.toggleAttribute("data-listening", active);
+  if (active) {
+    live.querySelector(".sd-live-header").after(panel);
+    stepper.append(advance);
+    footer.append(finish);
+  } else {
+    live.append(panel);
+    stepper.append(finish);
+    footer.append(advance);
+  }
+  finish.className = active ? "primary" : "quiet";
+  advance.className = active ? "quiet" : "primary";
+  updateNavigation(live, advance, advance.dataset.mode === "finish");
+}
+
+function updateNavigation(live, advance, last) {
+  const listening = live.hasAttribute("data-listening");
+  const finish = live.closest("form").querySelector("[data-finish]");
+  finish.hidden = last && !listening;
+  advance.hidden = last && listening;
+  advance.dataset.mode = last ? "finish" : "next";
+  advance.querySelector("[data-advance-label]").textContent = last ? "Agree next steps" : "Next question";
+  if (advance.hidden && advance === live.ownerDocument.activeElement) finish.focus({ preventScroll: true });
 }
 
 function displayQuestion(live, questions, direction = 0) {
@@ -37,13 +89,18 @@ function displayQuestion(live, questions, direction = 0) {
   live.querySelector("[data-progress]").innerHTML = questions.map((_, i) =>
     `<i${i <= index ? ' class="reached"' : ""}></i>`).join("");
   live.querySelector(".sd-live-question").textContent = questions[index];
+  const recent = live.querySelector(".sd-last-time");
+  if (recent) {
+    recent.hidden = index !== 0;
+    const history = live.querySelector(".sd-agreements");
+    for (const line of history.querySelectorAll("[data-last-line]")) line.hidden = !recent.hidden;
+    history.hidden = !history.querySelector("p:not([hidden])");
+  }
   const previous = live.querySelector('[data-mode="previous"]');
   const advance = live.closest("form").querySelector("[data-advance]");
   const last = index === questions.length - 1;
   previous.disabled = index === 0;
-  live.querySelector('[data-mode="finish"]').hidden = last;
-  advance.dataset.mode = last ? "finish" : "next";
-  advance.querySelector("[data-advance-label]").textContent = last ? "Agree next steps" : "Next question";
+  updateNavigation(live, advance, last);
   if (direction) {
     if (previous.disabled) advance.focus({ preventScroll: true });
     live.querySelector("[data-question-count]").scrollIntoView({ block: "nearest" });
@@ -57,9 +114,13 @@ function bindBooking(editor) {
     if (!target) return;
     const f = target.closest("form").elements;
     const book = el.querySelector("[data-book-next]");
+    const slot = editor.listener?.slot;
     if (changed === book) {
       editor.customNext = true;
-      f.nextDate.value = book.checked ? book.dataset.previous || "" : "";
+      const suggested = book.checked && slot && !book.dataset.previous;
+      editor.assistantSlot = Boolean(suggested);
+      if (suggested) f.nextTime.dataset.chosen = slot.time;
+      f.nextDate.value = book.checked ? book.dataset.previous || slot?.date || "" : "";
     }
     const next = f.nextDate.value;
     if (next) book.dataset.previous = next;
@@ -71,7 +132,11 @@ function bindBooking(editor) {
     const finish = el.querySelector("[name=finish]");
     const hint = el.querySelector("[data-booking]");
     const existing = editor.row.scheduled.find(m => m.id !== ref && m.date === next && sameFocus(m, { areaId: f.areaId.value }));
-    el.querySelector("[data-book-label]").textContent = existing ? "Use existing booking" : "Book the next conversation";
+    const offer = slot && !book.checked && !book.dataset.previous;
+    const saved = offer && editor.row.scheduled.find(m => m.id !== ref && m.date === slot.date && sameFocus(m, { areaId: f.areaId.value }));
+    el.querySelector("[data-book-label]").textContent = existing ? "Use existing booking" :
+      offer ? (saved ? "Use existing booking" : "Next conversation") + " · " + displayDate(slot.date) + " · " + (saved?.time || slot.time) :
+      editor.listener?.reviewing ? "Next conversation" : "Book the next conversation";
     const time = f.nextTime;
     time.disabled = !book.checked || Boolean(existing);
     // Keep a hand-picked time when toggling booking or passing through an occupied date.
@@ -91,6 +156,10 @@ function bindBooking(editor) {
   editor.syncDeadline = syncDeadline;
   el.addEventListener("input", ({ target }) => {
     if (target.matches("[data-book-next]") || ["nextDate", "nextTime"].includes(target.name)) {
+      if (editor.assistantSlot && target.matches("[data-book-next]") && !target.checked) {
+        delete target.dataset.previous;
+        delete target.form.elements.nextTime.dataset.chosen;
+      }
       editor.assistantSlot = false;
       editor.customNext = true;
     }
@@ -128,7 +197,7 @@ export function bindConversation(editor, model, launch) {
       live.innerHTML = conversation(model, editor.row, meeting);
       displayQuestion(live, readPriorities(el));
       if (editor.row?.staff.canManage) {
-        editor.listener ??= createListener(editor, model);
+        editor.listener ??= createListener(editor, model, setListening);
         live.append(editor.listener.panel);
         editor.stopSpeech = () => {
           editor.listener?.destroy();

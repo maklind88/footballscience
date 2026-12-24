@@ -54,6 +54,11 @@ test("Only recorded steps for the right focus and time appear in follow-up, with
     "Completed · Staff · 2026-11-16 · Write a plan",
     "Decision · Use a shorter briefing.",
   ]);
+  assert.deepEqual(result.lastTime.items.map(({ owner, status, text }) => [owner, status, text]), [
+    ["Staff", "Completed", "Write a plan"], ["Me", "Open", "Share clips"],
+  ]);
+  assert.equal(result.lastTime.date, "2026-11-12");
+  assert.equal(result.lastTime.linked, true);
   assert.match(result.questions[0], /I took on .*Share clips/);
   assert.match(result.questions[1], /What changed after .*Write a plan/);
   assert.doesNotMatch(JSON.stringify(followThrough(plan, target, date, "someone else")), /I took on|private|exclude/);
@@ -67,4 +72,28 @@ test("A new conversation can pick up a same-day decision without any recorded ta
   const {questions} = followThrough(plan, {id:"new", date, time:"10:00"}, date, "me");
   assert.equal(questions.length, 1);
   assert.match(questions[0], /Keep the routine/);
+});
+
+test("The first two lines come only from the previous conversation, even with older manager tasks", () => {
+  const date = "2026-12-23";
+  const m = { status: "completed", areaId: "a", notes: "Private notes", preparation: "Private preparation" };
+  const target = { id: "new", areaId: "a", date };
+  const c = { status: "open", areaId: "a", dueDate: date, meetingId: "latest", owner: "staff" };
+  const plan = {
+    meetings: [{...m, id:"older",date:"2026-11-10"}, {...m, id:"latest",date:"2026-12-12"}],
+    commitments: [
+      {...c, meetingId:"older", owner:"manager", managerId:"me", action:"Earlier step"},
+      {...c, action:"New step"},
+      {...c, action:"Finished step", status:"completed", completedDate:"2026-12-14"},
+      {...c, action:"Another step"},
+    ],
+  };
+  const brief = followThrough(plan,target,date,"me");
+  assert.deepEqual(brief.lastTime.items.map(item => item.text), ["Finished step", "New step"]);
+  assert.match(brief.questions[0], /New step/);
+  assert.doesNotMatch(JSON.stringify(brief.lastTime), /Earlier step|Private|Another step/);
+  assert.match(brief.lines.join(" "), /Earlier step/);
+  assert.match(brief.lines.join(" "), /Another step/);
+  plan.commitments = plan.commitments.slice(0,1);
+  assert.deepEqual(followThrough(plan,target,date,"me").lastTime.items, []);
 });

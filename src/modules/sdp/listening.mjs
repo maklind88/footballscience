@@ -7,6 +7,7 @@ const maxText = 120000;
 const markup = `<div class="sd-line">
   <button type="button" data-listen aria-expanded="false">${icon("mic")}<span>Start listening</span></button>
   <span data-mic-time hidden></span>
+  <button type="button" class="quiet" data-note-toggle aria-expanded="false" hidden>${icon("note")}<span>Add note</span></button>
   <small role="status"></small>
 </div>
 <div data-consent hidden>
@@ -28,7 +29,7 @@ const markup = `<div class="sd-line">
 </details>`;
 
 // One instance per person and editor, never shared through app state or form fields.
-export function createListener(editor, model) {
+export function createListener(editor, model, setListening) {
   const { el, row } = editor;
   const doc = el.ownerDocument, win = doc.defaultView;
   const panel = doc.createElement("div");
@@ -38,6 +39,28 @@ export function createListener(editor, model) {
   const control = get("[data-listen]"), consent = get("[data-consent]"), pack = get("[data-pack]");
   const language = get("select"), status = get("[role=status]"), time = get("[data-mic-time]");
   const details = get("details"), transcript = get("textarea");
+  const note = el.querySelector('[name="notes"]'), toggle = get("[data-note-toggle]");
+  function showNote(open) {
+    note.closest("label").hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.querySelector("span").textContent = open ? "Hide note" : "Add note";
+  }
+  toggle.addEventListener("click", () => {
+    showNote(toggle.getAttribute("aria-expanded") !== "true");
+    if (!note.closest("label").hidden) note.focus();
+  });
+  function focusMode(on) {
+    const live = panel.closest("[data-live-view]");
+    if (!live || live.hasAttribute("data-listening") === on) return;
+    toggle.hidden = !on;
+    showNote(!on);
+    setListening(live, panel, on);
+    if (on) {
+      control.setAttribute("aria-label", "Stop listening");
+      control.focus({ preventScroll: true });
+      el.scrollTop = 0;
+    } else control.removeAttribute("aria-label");
+  }
   language.value = win.navigator.language?.startsWith("sv") ? "sv-SE" : "en-US";
   let session, timer, pending, review, started, attempted = false, warning = "";
   const active = () => el.open && panel.isConnected && !doc.hidden && editor.row === row && el.classList.contains("sd-in-session");
@@ -56,6 +79,7 @@ export function createListener(editor, model) {
     doc.removeEventListener("visibilitychange", visibility);
     win.removeEventListener("pagehide", interrupt);
     previous?.handle?.abort();
+    focusMode(false);
     settings(false);
     control.disabled = false;
     panel.removeAttribute("data-active");
@@ -85,6 +109,8 @@ export function createListener(editor, model) {
     const current = session;
     control.disabled = true;
     panel.removeAttribute("data-active");
+    focusMode(false);
+    status.textContent = "";
     show("Finishing…");
     win.clearInterval(timer);
     pending = current.handle.stop().then(() => {
@@ -118,9 +144,10 @@ export function createListener(editor, model) {
         if (!valid()) return;
         started = Date.now();
         time.hidden = false;
-        show("Stop listening");
+        show("Stop");
         panel.setAttribute("data-active", "");
-        status.textContent = "Listening · " + (native ? language.selectedOptions[0].textContent : "English / Svenska");
+        status.textContent = "Listening";
+        focusMode(true);
         tick();
         timer = win.setInterval(tick, 1000);
       },
@@ -169,6 +196,7 @@ export function createListener(editor, model) {
       review = renderReview(editor, model, source, language.value, message, review);
     },
     get hasDraft() { return Boolean(review || attempted || transcript.value.trim()); },
+    get slot() { return this.reviewing ? review.slot : null; },
     get reviewing() { return !!review && el.classList.contains("sd-closing"); },
     approved(command) { return review.approved(command); },
     destroy() {

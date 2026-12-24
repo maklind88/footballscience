@@ -81,11 +81,11 @@ test("Only the reviewed summary is saved after consent, final speech and questio
   expect(await summary.getAttribute("name")).toBeFalsy();
   expect(await status()).toEqual({ active: false, starts: ["en-US"], stopped: 1 });
   await expect(field("notes")).toHaveValue("");
-  for (const [label, text] of [["Questions heard", question], ["Transcript", answer]]) {
+  for (const [label, text] of [["Questions & transcript", question], ["Transcript · not saved", answer]]) {
     const toggle = dialog.locator("summary").filter({ hasText: label });
     if (!await toggle.evaluate(el => el.parentElement.open)) await toggle.click();
     await expect(toggle.locator("..")).toContainText(text);
-    await toggle.click();
+    if (label === "Transcript · not saved") await toggle.click();
   }
   expect(writes).toEqual([]);
   const approved = "Player-led feedback worked well.";
@@ -100,6 +100,7 @@ test("Only the reviewed summary is saved after consent, final speech and questio
 for (const action of ["Pause", "Escape", "Back to preparation"]) {
   test(action + " disconnects listening and re-entry never reopens the microphone", async ({ page }) => {
     const { click, dialog, field, say, status, writes, privacy } = await listening(page, "sv-SE");
+    await click("Add note", dialog);
     await field("notes").fill("Ledaren skrev detta.");
     await say("Hur gick träningen? Spelarna gav varandra feedback.");
     if (action === "Escape") await page.keyboard.press("Escape");
@@ -168,6 +169,48 @@ test("Tab hiding stops listening and a booking cannot bypass the draft review", 
   await click("Conversation Mode", dialog);
   await click("Finish conversation", dialog);
   await expect(dialog.locator(".sd-assistant-review [role=alert]")).toContainText("Listening stopped");
+  expect(writes).toEqual([]);
+  await privacy();
+});
+
+test("Listening keeps notes out of the way and preserves a manual note between questions", async ({ page }) => {
+  const mobile = { width: 390, height: 844 };
+  await page.setViewportSize(mobile);
+  const { click, dialog, field, say, status, writes, privacy } = await listening(page);
+  const notes = field("notes");
+  const add = dialog.getByRole("button", { name: "Add note", exact: true });
+  await expect(notes).toBeHidden();
+  await expect(add).toBeVisible();
+  await say(question);
+  await expect(notes).toBeHidden();
+  expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  if (process.env.SDP_VISUAL_CHECK) {
+    await page.screenshot({ path: "/private/tmp/fs-sdp-focus-mobile.png" });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.screenshot({ path: "/private/tmp/fs-sdp-focus-desktop.png" });
+    await page.setViewportSize(mobile);
+  }
+  await click("Add note", dialog);
+  await expect(notes).toBeVisible();
+  await expect(notes).toBeEditable();
+  const note = "Ask for an example from training.";
+  await notes.fill(note);
+  await click("Hide note", dialog);
+  await expect(notes).toBeHidden();
+  await expect(notes).toHaveValue(note);
+  await click("Next question", dialog);
+  await expect(dialog.locator("[data-question-count]")).toHaveText("Question 2 of 3");
+  await expect(notes).toBeHidden();
+  expect((await status()).active).toBe(true);
+  await click("Next question", dialog);
+  await expect(dialog.locator("[data-question-count]")).toHaveText("Question 3 of 3");
+  await expect(dialog.getByRole("button", {name: "Finish conversation"})).toBeVisible();
+  await expect(dialog.getByRole("button", {name: "Next question"})).toHaveCount(0);
+  await click("Stop listening", dialog);
+  await expect(dialog.getByRole("button", {name: "Agree next steps"})).toBeVisible();
+  await expect(notes).toBeVisible();
+  await expect(notes).toHaveValue(note);
+  expect(await status()).toMatchObject({ active: false, stopped: 1 });
   expect(writes).toEqual([]);
   await privacy();
 });

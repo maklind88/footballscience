@@ -1,34 +1,36 @@
 import { readConversation, summary } from "./assistant-notes.mjs";
 import { actionKey, agreements } from "./assistant-agreements.mjs";
-import { displayDate, e, options } from "./ui.mjs";
+import { e, options } from "./ui.mjs";
 
-function questionList(questions) {
-  if (!questions.length) return "";
-  return `<details><summary>Questions heard · ${questions.length}</summary>
-    <small>Check each question against the next words spoken. The speaker may have changed.</small>
-    <ol>${questions.map(({ question, reply }) => `<li><strong>${e(question)}</strong>
-      ${reply ? `<p>${e(reply)}</p>` : ""}</li>`).join("")}</ol>
-    <label class="sd-check"><input type="checkbox" data-include-questions>Include questions in the notes</label>
-  </details>`;
+function sources(questions, source) {
+  const title = questions.length ? "Questions & transcript · " + questions.length : "Transcript · not saved";
+  return `<summary>${title}</summary>
+    ${questions.length ? `<small>Possible replies are the next words spoken. Check who said them.</small>
+      <ol>${questions.map(({ question, reply }) => `<li><strong>${e(question)}</strong>
+        ${reply ? `<p>${e(reply)}</p>` : ""}</li>`).join("")}</ol>
+      <label class="sd-check"><input type="checkbox" data-include-questions>Include questions in the notes</label>
+      <details><summary>Transcript · not saved</summary><p>${e(source)}</p></details>` :
+    `<p>${e(source)}</p>`}
+  `;
 }
 
 function actionList({ actions, decisions }, owners) {
   if (!actions.length && !decisions.length) return "";
-  return `<div class="sd-check-steps"><strong>What did you agree?</strong>
-    <small>Tick only confirmed decisions and actions. Check who is responsible and by when.</small>
-    ${decisions.map((line, i) => `<label class="sd-check"><input type="checkbox" data-decision="${i}">
-      <span>Decision · ${e(line)}</span></label>`).join("")}
-    ${actions.map(item => `<div data-suggested-step>
-      <label class="sd-check"><input type="checkbox" data-accept-step>
-        <span>${e(item.quote)}<small>${e(owners[item.owner] || "Who?")} · ${item.dueDate ? displayDate(item.dueDate) : "When?"}</small></span>
-      </label>
-      <div data-verify-step hidden>
-        <input type="text" maxlength="1000" aria-label="Agreed action" value="${e(item.quote)}">
-        <div class="sd-grid">
-          <label>Responsible<select>${options([["", "Choose…"], ...Object.entries(owners)], item.owner)}</select></label>
-          <label>Due date<input type="date" value="${e(item.dueDate)}"></label>
-        </div>
+  return `<div class="sd-check-steps">
+    <small>Tick only the decisions and steps you agreed on.</small>
+    ${decisions.map((line, i) => `<div class="sd-review-item" data-suggested-decision>
+      <label><input type="checkbox" data-decision aria-label="Include decision ${i+1}">Decision</label>
+      <textarea rows="1" maxlength="4000" aria-label="Decision ${i+1}">${e(line)}</textarea>
+    </div>`).join("")}
+    ${actions.map((item, i) => `<div class="sd-review-item" data-suggested-step>
+      <div class="sd-step-owner">
+        <input type="checkbox" data-accept-step aria-label="Include step ${i+1}">
+        <select aria-label="Responsible" ${!item.owner ? "data-missing" : ""}>
+          ${options([["", "Choose who"], ...Object.entries(owners)], item.owner)}
+        </select>
+        <input aria-label="Due date" type="date" value="${e(item.dueDate)}" ${!item.dueDate ? "data-missing" : ""}>
       </div>
+      <textarea rows="1" maxlength="1000" aria-label="Agreed action">${e(item.quote)}</textarea>
     </div>`).join("")}
   </div>`;
 }
@@ -52,42 +54,21 @@ function collectSteps(panel, command, open) {
   const quick = [command.myStep, command.theirStep].filter(Boolean).map(actionKey);
   for (const checkbox of panel.querySelectorAll("[data-accept-step]:checked")) {
     const node = checkbox.closest("[data-suggested-step]");
-    const action = node.querySelector("input[type=text]").value.trim();
+    const action = node.querySelector("textarea").value.trim();
     const owner = node.querySelector("select").value;
     const dueDate = node.querySelector("input[type=date]").value;
     if (!action || action.length > 1000 || !owner || !dueDate) {
-      const missing = !action || action.length > 1000 ? "input[type=text]" : !owner ? "select" : "input[type=date]";
+      const missing = !action || action.length > 1000 ? "textarea" : !owner ? "select" : "input[type=date]";
       invalidStep(panel, node.querySelector(missing), "Check the action, responsible person and due date for each ticked step.");
     }
     if (known.has(key(action, owner, dueDate)) || quick.includes(actionKey(action))) {
-      invalidStep(panel, node.querySelector("input[type=text]"), "This step already exists. Keep it once or adjust the action, owner or date.");
+      invalidStep(panel, node.querySelector("textarea"), "This step already exists. Keep it once or adjust the action, owner or date.");
     }
     known.add(key(action, owner, dueDate));
     commitments.push({ action, owner, dueDate, areaId: command.areaId });
   }
   if (commitments.length + quick.length > 12) throw new Error("Choose up to 12 steps per meeting.");
   return commitments;
-}
-
-function bookingSuggestion(panel, bookings, editor) {
-  const book = editor.el.querySelector("[data-book-next]");
-  if (bookings.length !== 1) return;
-  const { date, time } = bookings[0];
-  const apply = panel.querySelector("[data-use-slot]");
-  if (!apply) return;
-  apply.addEventListener("click", () => {
-    const f = book.form.elements;
-    f.nextDate.value = date;
-    book.checked = true;
-    editor.customNext = true;
-    editor.syncDeadline(f.nextDate);
-    if (!f.nextTime.disabled) {
-      f.nextTime.value = time;
-      editor.syncDeadline(f.nextTime);
-    }
-    editor.assistantSlot = true;
-    f.nextDate.focus();
-  });
 }
 
 // Review controls deliberately have no names. A booking, private draft or
@@ -104,28 +85,32 @@ export function renderReview(editor, model, source, language, warning, previous)
   const { staff, plan } = editor.row;
   const managerId = plan.managerId || model.actorId;
   const manager = model.rows.find(r => r.staff.id === managerId)?.staff.name;
-  const owners = { staff: staff.name, manager: managerId === model.actorId ? "Me" : manager || "Assigned manager", shared: "Shared" };
+  const owners = {
+    staff: staff.name.trim().split(/\s+/)[0] + "’s next step",
+    manager: managerId === model.actorId ? "My next step" : (manager || "Manager") + "’s next step",
+    shared: "Shared next step",
+  };
   const result = agreements(statements, { today: form.elements.date.value || model.today, staff: staff.name, manager });
-  const { bookings, discussion, decisions } = result;
+  const { bookings, discussion } = result;
   const slot = bookings.length === 1 && bookings[0];
-  const usable = slot && slot.date > form.elements.date.value && slot.time;
+  const usable = slot && slot.date > f.date.value && slot.time;
+  const reference = form.ownerDocument.createElement("details");
+  reference.className = "sd-review-source";
+  reference.hidden = !source;
+  reference.innerHTML = sources(questions, source);
   const panel = form.ownerDocument.createElement("section");
   panel.className = "sd-assistant-review";
   const get = selector => panel.querySelector(selector);
   const suggested = summary(discussion).join("\n");
-  panel.innerHTML = `<small>Check your draft. Only approved notes and next steps are saved.</small>
+  panel.innerHTML = `
     ${warning ? `<p role="alert">${e(warning)}</p>` : ""}
     ${previous ? "<small>Draft updated. Check the suggestions again.</small>" : ""}
-    <details data-manual hidden><summary>Your written notes</summary><p></p></details>
-    <label>Suggested summary<textarea aria-label="Suggested summary" rows="3" maxlength="12000" placeholder="Add a takeaway, or leave blank"></textarea></label>
-    ${questionList(questions)}
-    <details><summary>Transcript · not saved</summary><p>${e(source)}</p></details>
+    <label class="sd-review-summary">Summary<textarea aria-label="Suggested summary" rows="2" maxlength="12000"
+      placeholder="Add a takeaway, or leave blank"></textarea></label>
+    <div data-manual hidden><small>Your written notes</small><p></p></div>
     ${actionList(result, owners)}
-    ${bookings.length ? `<div class="sd-proposed-slot"><strong>Possible follow-up</strong>
-      <p>${bookings.map(b => e(b.quote)).join("\n")}</p>
-      ${usable ? `<button type="button" data-use-slot>Use ${displayDate(slot.date)} · ${slot.time}</button>`
-        : "<small>Confirm the date and time below.</small>"}</div>` : ""}`;
-  form.querySelector("#sd-agreement-title").textContent = "Review conversation";
+    ${bookings.length && !usable ? "<small>Check the next meeting date and time against the transcript.</small>" : ""}`;
+  form.querySelector("#sd-agreement-title").textContent = "What we agreed";
   const field = get("textarea");
   const updateNotes = () => {
     get("[data-manual]").hidden = !f.notes.value.trim();
@@ -135,19 +120,18 @@ export function renderReview(editor, model, source, language, warning, previous)
   field.value = previous?.edited() ?? suggested;
   previous?.remove();
   form.querySelector(".sd-close-heading").after(panel);
+  form.querySelector("[data-more-outcome]").before(reference);
   // Keep the existing quick fields available, but don't ask for the same action twice.
   const grid = f.myStep.closest(".sd-grid");
-  if (result.actions.length && !f.myStep.value && !f.theirStep.value && !grid.closest("[data-manual-steps]")) {
+  if (!f.myStep.value && !f.theirStep.value && !grid.closest("[data-manual-steps]")) {
     const extra = form.ownerDocument.createElement("details");
     extra.dataset.manualSteps = "";
     extra.innerHTML = "<summary>Add a step manually</summary>";
-    grid.before(extra);
+    reference.before(extra);
     extra.append(grid);
   }
-  panel.addEventListener("change", event => {
-    if (!event.target.matches("[data-accept-step]")) return;
-    const verify = event.target.closest("[data-suggested-step]").querySelector("[data-verify-step]");
-    verify.hidden = !event.target.checked;
+  panel.addEventListener("input", ({target}) => {
+    if (target.matches("select, input[type=date]")) target.toggleAttribute("data-missing", !target.value);
   });
   if (editor.assistantSlot || (!previous && !editor.customNext)) {
     const book = form.querySelector("[data-book-next]");
@@ -157,19 +141,28 @@ export function renderReview(editor, model, source, language, warning, previous)
     delete f.nextTime.dataset.chosen;
     editor.syncDeadline(book);
   }
-  bookingSuggestion(panel, bookings, editor);
+
   return {
-    source, context, updateNotes,
+    source, context, updateNotes, slot: usable ? slot : null,
     remove() {
+      reference.remove();
       panel.remove();
-      grid.closest("[data-manual-steps]")?.replaceWith(grid);
+      const extra = grid.closest("[data-manual-steps]");
+      if (extra) {
+        form.querySelector("[data-book-next]").closest("label").before(grid);
+        extra.remove();
+      }
     },
     edited: () => field.value === suggested ? undefined : field.value,
     approved(command) {
-      const list = get("[data-include-questions]")?.checked ? questions.map(q => q.question).join("\n") : "";
+      const list = reference.querySelector("[data-include-questions]")?.checked ? questions.map(q => q.question).join("\n") : "";
       const notes = [command.notes?.trim(), field.value.trim(), list].filter(Boolean).join("\n\n");
       if (notes.length > 12000) throw new Error("Shorten the notes or leave out questions. The limit is 12,000 characters.");
-      const accepted = [...panel.querySelectorAll("[data-decision]:checked")].map(c => decisions[c.dataset.decision]);
+      const accepted = [...panel.querySelectorAll("[data-decision]:checked")].map(c => {
+        const decision = c.closest("[data-suggested-decision]").querySelector("textarea");
+        if (!decision.value.trim()) invalidStep(panel, decision, "Enter the decision or untick it.");
+        return decision.value.trim();
+      });
       const agreed = [command.decisions, ...accepted].filter(Boolean).join("\n");
       if (agreed.length > 4000) throw new Error("Shorten the decisions to 4,000 characters.");
       return { ...command, notes, decisions: agreed, commitments: collectSteps(panel, command, editor.row.open) };

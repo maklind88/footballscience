@@ -423,7 +423,7 @@ test("Closing the bell leaves reminders below the visible part of the list unrea
 });
 
 test("Choosing a schedule change opens its date once on Home and leaves the event in Schedule", async ({ page, baseURL }) => {
-  const { calendar } = await openHome(page, baseURL, { role: "coach", feed: { notices: scheduleChanges().slice(0, 2) } });
+  const { calendar } = await openHome(page, baseURL, { role: "coach", feed: { notices: scheduleChanges() } });
   const bell = page.locator("#homeNotifications");
   const dialog = page.getByRole("dialog", { name: "Notifications" });
   const card = page.locator("[data-home-notifications]");
@@ -436,6 +436,10 @@ test("Choosing a schedule change opens its date once on Home and leaves the even
   await dialog.getByRole("button", { name: /Team briefing/ }).click();
   await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "home");
   await expect(calendar.locator('[data-dashboard-select-schedule-date="2026-12-12"]')).toHaveClass(/is-selected/);
+  await expect(bell).toHaveAttribute("data-unread");
+  await bell.click();
+  await expect(dialog.locator("[data-unread]")).toHaveCount(1);
+  await dialog.getByRole("button", { name: /Staff meeting/ }).click();
   await expect(bell).not.toHaveAttribute("data-unread");
   await bell.click();
   await expect(dialog.getByRole("status")).toHaveText("No new notifications");
@@ -476,7 +480,9 @@ for (const [role, kinds, sticky] of [
     }
     await expect(dialog).not.toContainText("Winter Cup");
     await dialog.locator("[data-close]").click();
-    await expect(page.locator("#homeNotifications")).toHaveAttribute("data-unread");
+    const hasUnread = role !== "performance";
+    await expect(page.locator("#homeNotifications")).toHaveAccessibleName(hasUnread ? "Notifications, unread" : "Notifications");
+    await expect(card.locator(".home-unread-dot")).toHaveCount(hasUnread ? 1 : 0);
     for (const kind of sticky) {
       const row = card.locator(`.home-notice[data-notice-kind="${kind}"]`);
       await expect(row).toBeVisible();
@@ -509,16 +515,65 @@ test("Grouped FS Player feedback previews only matched senders and preserves the
   await expect(card).not.toContainText("Other Player");
 });
 
+test("FS Player receipts clear only the matching sender and ignore a stale refresh", async ({ page, baseURL }) => {
+  const players = [{ id: "qa-one", name: "Avery Stone" }, { id: "qa-two", name: "Mia Reed" }];
+  const notice = { kind: "reflections", date: today, count: 2, playerIds: players.map(p => p.id), revision: "f".repeat(64) };
+  await openHome(page, baseURL, { role: "coach", players, feed: { notices: [notice] } });
+  const bell = page.locator("#homeNotifications");
+  const row = page.locator('.home-notice[data-notice-kind="reflections"]');
+  await expect(row).toContainText("Avery & Mia");
+  let release;
+  const delayed = new Promise(resolve => { release = resolve; });
+  let requests = 0;
+  await page.route("**/api/home-notices**", async route => {
+    const first = ++requests === 1;
+    if (first) await delayed;
+    await route.fulfill({ json: {
+      ok: true, userId: "qa-home-coach", teamId, role: "coach", today,
+      notices: first ? [notice] : [{ ...notice, count: 1, playerIds: ["qa-two"], revision: "e".repeat(64) }],
+    } });
+  });
+  const read = (playerId, userId = "qa-home-coach", team = teamId) => page.evaluate(detail => {
+    window.dispatchEvent(new CustomEvent("idp:player-feedback-read", { detail }));
+  }, { playerId, userId, teamId: team });
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  try {
+    await expect.poll(() => requests).toBe(1);
+    await read("qa-two", "other-coach");
+    await read("qa-two", "qa-home-coach", "other-team");
+    await expect(row).toContainText("Avery & Mia");
+    await read("qa-one");
+    await expect(row).toContainText("Mia Reed");
+    await expect(bell).toHaveAttribute("data-unread");
+  } finally {
+    release();
+  }
+  await expect.poll(() => requests).toBe(2);
+  await expect(row).toContainText("Mia Reed");
+  await expect(bell).toHaveAttribute("data-unread");
+});
+
 for (const from of ["bell", "Home card"]) {
   test("FS Player reflection opens the correct player's feedback directly from the " + from, async ({ page, baseURL }, info) => {
     const profile = { playerId: "qa-reply", playerName: "Avery Stone", status: "active", primaryOwnerId: "qa-home-coach" };
     const players = [{ id: profile.playerId, name: profile.playerName, number: "11",
       photoUrl: from === "bell" ? "/assets/pwa/icon-192.png" : "data:image/png;base64,AAAA" }];
-    const feedback = { id: "fd7eafb9-e2f4-4051-9196-5156f35a0e81", createdAt: "2026-12-01T14:30:00Z", message: "My runs in behind" };
-    const feed = { notices: [{ kind: "reflections", date: today, count: 1, playerIds: [profile.playerId], revision: "d".repeat(64) }] };
+    const feedback = { id: "fd7eafb9-e2f4-4051-9196-5156f35a0e81", createdAt: "2026-12-01T14:30:00Z",
+      message: from === "bell" ? "My runs in behind" : "My runs\n".repeat(110).trim() };
+    const feed = { canReflect: true, notices: [
+      { kind: "reflections", date: today, count: 1, playerIds: [profile.playerId], revision: "d".repeat(64) },
+      { kind: "training-review", date: "2026-12-03", personalPending: true, revision: "e".repeat(64) },
+    ] };
     const writes = [];
     await openHome(page, baseURL, { role: "coach", feed, players });
     await page.setViewportSize({ width: 1180, height: 763 });
+    // The IDP receipt should update the bell before the full feed responds.
+    let resume;
+    const gate = new Promise(resolve => { resume = resolve; });
+    await page.route("**/api/home-notices**", async route => {
+      if (writes.length) await gate;
+      return route.fallback();
+    });
     await page.route("**/api/idp**", route => {
       const request = route.request();
       const query = new URL(request.url()).searchParams;
@@ -528,7 +583,7 @@ for (const from of ["bell", "Home card"]) {
         { profile: { ...profile, playerId: "other", playerName: "Another player" } }, { profile },
       ] } });
       if (action === "player-feedback-status") {
-        if (writes.length) feed.notices = [];
+        if (writes.length) feed.notices = feed.notices.filter(row => row.kind !== "reflections");
         return route.fulfill({ json: { ok: true, hasUnread: !writes.length } });
       }
       if (action === "player-feedback") return route.fulfill({ json: { feedback: query.get("playerId") === profile.playerId ? [feedback] : [] } });
@@ -536,12 +591,14 @@ for (const from of ["bell", "Home card"]) {
       return route.fulfill({ json: {} });
     });
     const bell = page.locator("#homeNotifications");
+    await expect(bell).toHaveAttribute("data-unread");
     if (from === "bell") await bell.click();
     const parent = from === "bell" ? page.getByRole("dialog", { name: "Notifications" }) : page.locator("[data-home-notifications]");
     await expect(parent.locator('[data-notice-kind="reflections"]')).toBeVisible();
     await expect(parent.locator(".home-sender-copy")).toContainText(profile.playerName);
     await expect(parent.locator(".home-sender-tag")).toHaveText("#11");
     await expect(parent.locator(".home-unread-dot")).toHaveCount(from === "bell" ? 0 : 1);
+    if (from === "bell") await expect(parent.locator("[data-unread]")).toHaveCount(1);
     await expect(parent).not.toContainText(feedback.message);
     if (from === "bell") await expect.poll(() => parent.locator(".home-sender-photo img").evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
     else await expect(parent.locator(".home-sender-photo.is-initials strong")).toHaveText("AS");
@@ -551,10 +608,17 @@ for (const from of ["bell", "Home card"]) {
     const dialog = page.getByRole("dialog", { name: "Player feedback" });
     await expect(dialog.getByText(profile.playerName)).toBeVisible();
     await expect(dialog.getByText(feedback.message)).toBeVisible();
-    await expect.poll(() => writes).toEqual([["player-feedback-status", profile.playerId, { cardVisible: true, seenIds: [feedback.id] }]]);
-    await expect(bell).not.toHaveAttribute("data-unread");
+    try {
+      await expect.poll(() => writes).toEqual([["player-feedback-status", profile.playerId, { cardVisible: true, seenIds: [feedback.id] }]]);
+      await expect(bell).not.toHaveAttribute("data-unread");
+      await expect(bell).toHaveAccessibleName("Notifications");
+    } finally {
+      resume();
+    }
     await dialog.getByRole("button", { name: "Close" }).click();
     await switchWorkspace(page, "home");
+    await expect(page.locator('.home-notice[data-notice-kind="training-review"]')).toBeVisible();
+    await expect(page.locator('.home-notice[data-notice-kind="reflections"]')).toHaveCount(0);
     await expect(bell).not.toHaveAttribute("data-unread");
   });
 }
@@ -580,7 +644,7 @@ test("Training feedback survives dismissal, reload and failed saves until the te
   await expect(day).toHaveValue(date);
   await reflection.screenshot({ path: info.outputPath("training-reflection.png") });
   await reflection.locator("[data-close]").click();
-  await expect(bell).toHaveAttribute("data-unread");
+  await expect(bell).not.toHaveAttribute("data-unread");
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForHome(page);
   await review.click();
@@ -603,7 +667,7 @@ test("Training feedback survives dismissal, reload and failed saves until the te
   await expect(reflection.locator('[data-switch="coaches"]')).toHaveCount(0);
   await reflection.locator("[data-close]").click();
   await expect(review).toContainText("Your reflection due");
-  await expect(bell).toHaveAttribute("data-unread");
+  await expect(bell).not.toHaveAttribute("data-unread");
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForHome(page);
   await review.click();

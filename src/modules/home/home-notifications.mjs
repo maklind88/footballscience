@@ -34,9 +34,13 @@ export function renderFeedbackNotice(row, unread = false) {
     </span>${noticeArrow(unread)}`;
 }
 
-function entry(row, index) {
+export function isUnreadNotice(row) {
   // Receipts filter ordinary updates. Only these two persistent sources explicitly report new messages.
-  const unread = !row.sticky || row.kind === "reflections" || row.kind === "body-medical";
+  return !row.sticky || row.kind === "reflections" || row.kind === "body-medical";
+}
+
+function entry(row, index) {
+  const unread = isUnreadNotice(row);
   if (row.senders) return `<button type="button" class="home-notice has-senders" data-notice-index="${index}"
     data-notice-kind="reflections">${renderFeedbackNotice(row, unread)}</button>`;
   return `<button type="button" class="home-notice" data-notice-index="${index}" data-notice-kind="${row.kind || "task"}">

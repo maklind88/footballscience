@@ -127,10 +127,21 @@ export function createRoleNotices({ api, scope, onChange }) {
     if (!isCurrent(current)) reset();
     queueMicrotask(onChange);
   });
-  win.addEventListener("idp:player-feedback-read", () => {
-    if (!isCurrent(current) || !current.notices.some(row => row.kind === "reflections")) return;
+  win.addEventListener("idp:player-feedback-read", ({ detail }) => {
+    if (!isCurrent(current) || (!current.busy && !current.notices.some(row => row.kind === "reflections"))) return;
     // A response already on its way may predate the confirmed IDP receipt.
     current.version++;
+    const { playerId, userId, teamId } = detail || {};
+    if (playerId && userId === current.userId && teamId && (teamId === current.localTeamId || teamId === current.teamId)) {
+      // IDP has confirmed there is nothing left to read for this player only.
+      current.notices = current.notices.flatMap(row => {
+        if (row.kind !== "reflections" || !Array.isArray(row.playerIds) || row.playerIds.length !== row.count) return [row];
+        const playerIds = row.playerIds.filter(id => id !== playerId);
+        if (playerIds.length !== row.count - 1) return [row];
+        return playerIds.length ? [{ ...row, playerIds, count: playerIds.length }] : [];
+      });
+      onChange();
+    }
     void refresh();
   });
   win.addEventListener("online", () => refresh());

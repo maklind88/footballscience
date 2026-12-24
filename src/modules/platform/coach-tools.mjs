@@ -3,7 +3,7 @@ import { getHomeReminders } from "./coach-search.mjs";
 import { createReminderHistory, reminderKey, reminderStorageKey } from "./coach-reminders.mjs";
 import { createReminderAccount } from "./coach-reminder-account.mjs";
 import { dockWorkspaceTools } from "./workspace-top-card.mjs";
-import { createHomeNotifications, renderFeedbackNotice } from "../home/home-notifications.mjs";
+import { createHomeNotifications, isUnreadNotice, renderFeedbackNotice } from "../home/home-notifications.mjs";
 import { createRoleNotices } from "../home/home-role-notices.mjs";
 import { openNoticeDestination } from "../home/home-notice-destinations.mjs";
 import { homeIcon } from "../home/home-icons.mjs";
@@ -91,7 +91,7 @@ export function bindCoachTools(options) {
     return { unread: checking ? null : visible, due: waiting ? [] : due };
   }
   function updateBell(rows = pending().unread) {
-    const unread = Boolean(rows?.length);
+    const unread = Boolean(rows?.some(isUnreadNotice));
     bell.toggleAttribute("data-unread", unread);
     bell.setAttribute("aria-label", unread ? "Notifications, unread" : "Notifications");
     // Only the bell dialog may display private follow-ups.
@@ -106,7 +106,7 @@ export function bindCoachTools(options) {
   function rememberVisible() {
     if (!dialog.open || !items.length) return;
     const viewport = results.getBoundingClientRect();
-    const notifications = results.querySelectorAll("[data-unread]");
+    const notifications = results.querySelectorAll("[data-notice-index]");
     items.forEach((row, index) => {
       if (row.sticky || viewed.has(row)) return;
       const rect = notifications[index].getBoundingClientRect();
@@ -179,7 +179,8 @@ export function bindCoachTools(options) {
         el.dataset.choice = String(index);
       }
       resultContent(el, row);
-      el.setAttribute("data-unread", "");
+      el.dataset.noticeIndex = String(index);
+      el.toggleAttribute("data-unread", isUnreadNotice(row));
       results.append(el);
     });
     results.scrollTop = 0;
@@ -204,8 +205,9 @@ export function bindCoachTools(options) {
     // Check current permissions and record visibility again, even for an already open dialog.
     const current = pending().unread?.find(item => reminderKey(item) === reminderKey(row) && item.title === row.title);
     if (!current || current.playerId !== row.playerId) return render();
-    viewed.add(row);
-    dismiss();
+    // Opening one item is not an acknowledgement of its neighbours.
+    acknowledge([current]);
+    dialog.close();
     activate(current);
   }
   function openReviewGroup(index) {

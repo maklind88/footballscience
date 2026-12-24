@@ -75,7 +75,12 @@ async function acknowledgeFeedback(runtime, scope, playerId, ids) {
     if (current() && state.acknowledgement === acknowledgement && typeof result?.hasUnread === "boolean") {
       state.unread = result.hasUnread;
       updateUnreadBadge(feedbackButton(runtime), state.unread);
-      if (!state.unread) runtime.context.win.dispatchEvent(new Event("idp:player-feedback-read"));
+      if (!state.unread) {
+        const { win, currentUser, team } = runtime.context;
+        win.dispatchEvent(new CustomEvent("idp:player-feedback-read", {
+          detail: { playerId, userId: currentUser?.id || currentUser?.userId, teamId: team?.id || currentUser?.teamId },
+        }));
+      }
     }
     return typeof result?.hasUnread === "boolean";
   } catch {
@@ -141,8 +146,11 @@ export function handleIdpStaffPlayerFeedbackClick(event, runtime) {
   const Observer = doc.defaultView?.IntersectionObserver;
   const observer = Observer ? new Observer(async (entries) => {
     if (!canObserve()) return;
-    const visible = entries.filter(({ target, isIntersecting, intersectionRatio }) =>
-      isIntersecting && intersectionRatio >= .5 && cards.has(target) && !acknowledged.has(cards.get(target)));
+    // A long reflection may never fit half its height in the dialog. Require half
+    // of the card or half a dialog of actual content, whichever fits first.
+    const visible = entries.filter(({ target, isIntersecting, intersectionRatio, intersectionRect }) =>
+      isIntersecting && (intersectionRatio >= .5 || intersectionRect.height >= dialog.clientHeight / 2)
+      && cards.has(target) && !acknowledged.has(cards.get(target)));
     if (!visible.length) return;
     const ids = visible.map(({ target }) => cards.get(target));
     ids.forEach((id) => acknowledged.add(id));
@@ -157,7 +165,7 @@ export function handleIdpStaffPlayerFeedbackClick(event, runtime) {
         }, 15000);
       }
     }
-  }, { threshold: .5 }) : null;
+  }, { threshold: [0, .01, .02, .04, .08, .16, .25, .375, .5] }) : null;
 
   function observeCards() {
     observer?.disconnect();

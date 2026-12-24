@@ -4,6 +4,7 @@
 }
 
 #sessionPlannerWorkspace [data-session-player-app-focus] .gm-position-focus {
+  grid-template-columns: minmax(0, 1fr);
   gap: .45rem;
   margin: 0;
   padding: 0;
@@ -11,14 +12,16 @@
   background: transparent;
 }
 
-#sessionPlannerWorkspace [data-session-player-app-focus] .gm-position-filter {
-  grid-template-columns: auto minmax(0, 1fr);
+#sessionPlannerWorkspace [data-session-player-app-focus] .gm-position-focus header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
   align-items: center;
-  gap: .55rem;
+  gap: .2rem .5rem;
 }
 
 #sessionPlannerWorkspace [data-session-player-app-focus] :is(
-  .gm-position-filter, .gm-position-focus header p, .gm-position-focus legend,
+  .gm-position-focus header p,
   .gm-position-focus-fields label, .gm-position-focus-preview :is(h4, p),
   .gm-position-focus-notice, .gm-position-focus-error
 ) {
@@ -26,18 +29,17 @@
 }
 
 #sessionPlannerWorkspace [data-session-player-app-focus] .gm-position-focus select {
+  appearance: auto;
   width: 100%;
   min-height: 2.125rem;
   padding: .25rem .5rem;
   font-size: .8125rem;
+  text-overflow: ellipsis;
+  cursor: pointer;
 }
 
 #sessionPlannerWorkspace [data-session-player-app-focus] :is(.gm-position-focus form, .gm-position-focus-preview ul) {
   gap: .4rem;
-}
-
-#sessionPlannerWorkspace [data-session-player-app-focus] .gm-position-focus legend {
-  padding-bottom: .25rem;
 }
 
 #sessionPlannerWorkspace [data-session-player-app-focus] .gm-position-focus-preview li {

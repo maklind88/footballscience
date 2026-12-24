@@ -276,10 +276,11 @@ test("staff publish and remove two ordered player app actions from Session Plann
   const exercisesHeading = sidebar.getByRole("heading", { name: "Exercises", exact: true });
   await expect(panel.getByRole("heading", { name: "Player app focus", exact: true }))
     .toHaveCSS("font-size", await exercisesHeading.evaluate((heading) => getComputedStyle(heading).fontSize));
-  await expect(panel.locator(".gm-position-filter")).toHaveCSS("display", "grid");
-  expect(await position.evaluate((select) => select.offsetLeft)).toBeGreaterThan(
-    await panel.locator(".gm-position-filter").evaluate((label) => label.offsetLeft),
-  );
+  await expect(panel.locator("time")).toHaveCount(0);
+  await expect(panel).not.toContainText("Team training");
+  await expect(panel.getByText("Position", { exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("combobox")).toHaveCount(1);
+  expect(await position.evaluate((select) => select.offsetWidth)).toBe(await panel.evaluate((section) => section.clientWidth));
   await position.selectOption("CMF-6");
   const primary = panel.getByRole("combobox", { name: "Focus 1", exact: true });
   const secondary = panel.getByRole("combobox", { name: "Focus 2", exact: true });
@@ -311,8 +312,9 @@ test("staff publish and remove two ordered player app actions from Session Plann
   });
 
   await position.selectOption("CB");
-  await expect(panel).toContainText("No focus published");
+  await expect(panel.locator("header p")).toHaveText("Not published");
   await position.selectOption("CMF-6");
+  await expect(panel.locator("header p")).toHaveText("2 published");
   await expect(primary).toHaveValue(second.id);
   await expect(secondary).toHaveValue(first.id);
   await primary.selectOption("");
@@ -342,6 +344,8 @@ test("Session Planner scopes position focus to the selected date and training", 
   const position = panel.getByRole("combobox", { name: "Position", exact: true });
   const primary = panel.getByRole("combobox", { name: "Focus 1", exact: true });
   await expect(training).toHaveValue("");
+  await expect(panel.locator("time")).toHaveCount(0);
+  await expect(training.locator("option")).toHaveText(["Choose training", "09:00 · Morning training", "15:00 · Afternoon training"]);
   await expect(position).toHaveCount(0);
   await training.selectOption("qa-am");
   await position.selectOption("CMF-6");

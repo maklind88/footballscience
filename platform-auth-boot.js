@@ -1131,7 +1131,8 @@ async function getActiveAccessToken() {
     ) {
       return false;
     }
-    const retainPendingEdit = (key === HOME_TASKS_STATE_KEY || key === GAMEPLAN_STATE_KEY) && pendingEntry.pendingCentralSync;
+    const retainPendingEdit = (key === HOME_TASKS_STATE_KEY || key === GAMEPLAN_STATE_KEY ||
+      key === "football-dashboard-notification-seen-v1") && pendingEntry.pendingCentralSync;
     if (options.forceApply && !retainPendingEdit) {
       return true;
     }
@@ -2113,12 +2114,32 @@ async function getActiveAccessToken() {
       }
       const path = transport?.canDecodeSessionTransport() ? `${API_APP_STATE}?sessionTransport=gzip-base64-v1` : API_APP_STATE;
       if (!isCurrent()) return staleResult();
-      requestStarted = true;
-      const response = await apiRequest(path, {
+      const seen = key === "football-dashboard-notification-seen-v1" && !options.removed;
+      const newerSeen = seen && baseMetadata.revision > baseRevision;
+      requestStarted = !newerSeen;
+      let response = newerSeen ? { ok: false, status: 409 } : await apiRequest(path, {
         method: options.removed ? "DELETE" : "POST",
         body,
         isCurrent,
       });
+      if (seen && response.status === 409 && isCurrent() && !isReadOnlyView()) {
+        const { reconcileNotificationSeen } = await import("./src/modules/home/notification-seen-sync.mjs");
+        if (!isCurrent()) return staleResult();
+        const sameEdit = () => {
+          const pending = readCentralSyncManifestEntries()[key];
+          return isCurrent() && !isReadOnlyView() && pending?.pendingCentralSync && pending.principalScope === writeScope &&
+            !pending.deletedAt && !pending.localWritePrepared && nativeLocalStorageGetItem.call(window.localStorage, key) === value;
+        };
+        response = await reconcileNotificationSeen({
+          actorId: authState.currentUser.id, value, isCurrent: sameEdit,
+          minRevision: Math.max(baseRevision, Number(baseMetadata.revision) || 0, Number(response.payload?.currentRevision) || 0),
+          read: () => readCentralStateBatches({ keys: [key], fresh: true, isCurrent: sameEdit }),
+          write: change => {
+            requestStarted = true;
+            return apiRequest(path, { method: "POST", body: JSON.stringify(change), isCurrent: sameEdit });
+          },
+        });
+      }
       if (!isCurrent()) return staleResult();
       if (isReadOnlyView()) return { ok: false, reason: "Read-only central view; local recovery copy retained." };
       if (!response.ok) {

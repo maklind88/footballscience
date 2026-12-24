@@ -1,6 +1,6 @@
 import { verifySessionJournalReplay } from "./session-journal-replay-guard.mjs";
 import { homeTasksStorageKey } from "../modules/home/tasks.mjs";
-import { transferRoomStorageKey } from "./app-runtime-constants.mjs";
+import { dashboardNotificationSeenStorageKey, transferRoomStorageKey } from "./app-runtime-constants.mjs";
 
 export function createCentralSyncRuntimeService(deps = {}) {
   const {
@@ -800,7 +800,8 @@ export function createCentralSyncRuntimeService(deps = {}) {
               reportSyncStatus(write.key, "saved", "Saved");
               continue;
             }
-          } else if (write.key === scheduleStorageKey || write.key === homeTasksStorageKey || write.key === gameplanStorageKey) {
+          } else if (write.key === scheduleStorageKey || write.key === homeTasksStorageKey || write.key === gameplanStorageKey ||
+                     write.key === dashboardNotificationSeenStorageKey) {
             // These are revision-guarded views. A forced hydration
             // here would replace the unsynced local edit, while retrying the
             // whole blob at a newer revision could overwrite a colleague.

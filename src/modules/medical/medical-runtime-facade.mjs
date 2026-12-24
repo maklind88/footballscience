@@ -263,7 +263,6 @@ export function createMedicalRuntimeFacade(deps = {}) {
     playerModalRenderer: deps.medicalPlayerModalRenderer,
     renderOperationsSystem: renderMedicalOperationsSystem,
     renderOperationsTopMenu: renderMedicalOperationsTopMenu,
-    renderSubmenu: deps.medicalOperationsRenderer.renderSubmenu,
     rosterRenderer: deps.medicalRosterRenderer,
     setOperationsTab: deps.setMedicalOperationsTab,
     withEnsuredState: deps.withMedicalStateReadBatch,

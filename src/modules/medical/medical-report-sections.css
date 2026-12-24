@@ -81,7 +81,39 @@
   display: flex;
   gap: .55rem;
 }
-#medicalTeamWorkspace .medical-history-filter-actions button { transform: none; }
+#medicalTeamWorkspace .medical-history-filter-actions button {
+  width: auto;
+  flex: none;
+  transform: none;
+}
+#medicalTeamWorkspace :is(.medical-history-recovery, .medical-recovery-return) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .45rem;
+  cursor: pointer;
+}
+#medicalTeamWorkspace :is(.medical-history-recovery, .medical-recovery-return)::before {
+  content: "";
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  background: currentColor;
+  mask: var(--recovery-icon, url("./icons/folder-open.svg")) center / contain no-repeat;
+}
+#medicalTeamWorkspace .medical-navigation-row .medical-recovery-return {
+  --recovery-icon: url("./icons/arrow-left.svg");
+  min-height: 2.75rem;
+  margin-left: auto;
+  padding: .4rem .5rem;
+  background: transparent;
+  border: none;
+  color: var(--medical-action);
+  font-size: var(--medical-text-label);
+  font-weight: 600;
+  box-shadow: none;
+}
+#medicalTeamWorkspace .medical-recovery-return:hover { text-decoration: underline; }
 #medicalTeamWorkspace .medical-report-history .medical-ops-history-search-button {
   min-width: 6rem;
   background: var(--medical-action) !important;
@@ -266,6 +298,11 @@
   #medicalTeamWorkspace :is(.medical-report-history, .medical-draft-recovery[data-medical-recovery-mode="full"]) { --report-inset: 1rem; }
 }
 @container report (max-width: 56rem) {
+  #medicalTeamWorkspace .medical-report-history .medical-ops-history-controls {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  #medicalTeamWorkspace .medical-history-filter-actions { grid-column: 1 / -1; }
+  #medicalTeamWorkspace .medical-report-history .medical-history-filter-actions .medical-history-recovery { margin-right: auto; }
   #medicalTeamWorkspace .medical-report-history .medical-history-entry:not([hidden]) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto 1rem;
     grid-template-areas: "player type visibility arrow" "player detail visibility arrow";
@@ -282,8 +319,7 @@
 @container report (max-width: 44rem) {
   #medicalTeamWorkspace .medical-report-history .medical-ops-history-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
   #medicalTeamWorkspace .medical-report-history .medical-ops-history-search { grid-column: 1 / -1; }
-  #medicalTeamWorkspace .medical-history-filter-actions { grid-column: 1 / -1; }
-  #medicalTeamWorkspace .medical-history-filter-actions button { flex: 1; }
+  #medicalTeamWorkspace .medical-history-filter-actions button { flex: 1 1 auto; }
   #medicalTeamWorkspace .medical-report-history .medical-history-entry:not([hidden]) {
     grid-template-columns: minmax(0, 1fr) auto 1rem;
     grid-template-areas: "player visibility arrow" "type type type" "detail detail detail";
@@ -313,6 +349,15 @@
     padding: 0;
   }
   #medicalTeamWorkspace .medical-recovery-scroll tbody td::before { content: attr(data-label); color: var(--medical-muted); }
+}
+@container report (max-width: 24rem) {
+  #medicalTeamWorkspace .medical-report-history .medical-history-filter-actions button {
+    padding-inline: .3rem;
+    min-width: 0;
+  }
+  #medicalTeamWorkspace .medical-history-filter-actions:has([data-medical-history-reset]) .medical-history-recovery::before {
+    display: none;
+  }
 }
 @container report (max-width: 20rem) {
   #medicalTeamWorkspace .medical-report-history .medical-ops-history-controls { grid-template-columns: minmax(0, 1fr); }

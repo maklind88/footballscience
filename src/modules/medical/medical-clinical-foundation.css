@@ -360,7 +360,9 @@ body.is-dark-mode #medicalTeamWorkspace :is(.medical-ops-tabs, .medical-modal-ta
   }
 
   #medicalTeamWorkspace .medical-ops-top-menu .medical-ops-tabs {
-    gap: 1rem;
+    width: 100%;
+    justify-content: space-between;
+    gap: .45rem;
   }
 
   #medicalTeamWorkspace .medical-header-dates {
@@ -396,4 +398,14 @@ body.is-dark-mode #medicalTeamWorkspace :is(.medical-ops-tabs, .medical-modal-ta
     border-bottom: 0;
   }
 
+}
+
+@media (max-width: 375px) {
+  #medicalTeamWorkspace .medical-ops-top-menu .medical-ops-tabs { gap: .25rem; }
+  #medicalTeamWorkspace .medical-ops-top-menu .medical-ops-tabs button { font-size: .75rem; }
+  #medicalTeamWorkspace .medical-ops-top-menu .medical-ops-tabs:has(.medical-inbox-count) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 0;
+  }
 }

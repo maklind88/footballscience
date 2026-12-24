@@ -96,6 +96,7 @@ ${playerOptions.map((player) => `<option value="${escapeHtml(player.id)}"${playe
 </select>
 </label>
 <div class="medical-history-filter-actions">
+  <button type="button" data-medical-subtab="recovery" class="medical-history-recovery">Recovery</button>
   ${filtered ? '<button type="button" data-medical-history-reset>Clear filters</button>' : ""}
   <button type="submit" class="medical-ops-history-search-button">Search</button>
 </div>

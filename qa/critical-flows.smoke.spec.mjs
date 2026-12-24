@@ -8169,7 +8169,7 @@ test("Medical operations board separates signals, cases, history and season view
   const operationsMenu = page.locator("[data-medical-ops-top-menu]");
   await expect(operationsMenu).toBeVisible();
   await expect(operationsMenu).not.toContainText("Intelligence Board");
-  await expect(operationsMenu.locator("[data-medical-ops-tab]")).toHaveText(["Availability", "Inbox", "Cases", "Rehab", "Reports"]);
+  await expect(operationsMenu.locator("[data-medical-ops-tab]")).toHaveText(["Availability", "Inbox", "Cases", "Rehab", "Reports", "History"]);
   await expect(operationsMenu.locator('[data-medical-ops-tab="overview"]')).toHaveCount(0);
   await expect(operationsMenu.locator('[data-medical-ops-tab="availability"]')).toHaveText("Availability");
   await expect(operationsMenu.locator('[data-medical-ops-tab="programs"]')).toHaveText("Rehab");
@@ -8245,8 +8245,7 @@ test("Medical operations board separates signals, cases, history and season view
   await operations.locator("[data-medical-programs-back]").click();
   await expect(programsLayout).toHaveAttribute("data-medical-program-view", "list");
 
-  await operationsMenu.locator('[data-medical-ops-tab="season"]').click();
-  await page.locator('[data-medical-subtab="history"]').click();
+  await operationsMenu.locator('[data-medical-ops-tab="history"]').click();
   await expect(operations).toContainText("Case opened");
   await expect(operations).toContainText("Recommendation");
   const historyTable = operations.locator(".medical-ops-history-table");
@@ -8334,7 +8333,7 @@ test("Medical operations board separates signals, cases, history and season view
   await operations.locator(".medical-report-details summary").click();
   await expect(operations.getByText("Elapsed plan days", { exact: true })).toBeVisible();
   await expect(operations).toContainText("Major");
-  await operationsMenu.locator('[data-medical-ops-tab="season"]').click();
+  await operationsMenu.locator('[data-medical-ops-tab="history"]').click();
   await page.locator('[data-medical-subtab="recovery"]').click();
   await expect(page.locator('[data-medical-recovery-mode="full"]')).toContainText("No recovery copies on this device.");
   await expect(operations).toHaveCount(0);

@@ -86,22 +86,15 @@ aria-pressed="${activeTab === tab.key ? "true" : "false"}"
   };
 
   const renderTopMenu = (activeTab, tabOptions = []) => {
-    const parent = { "rtp-library": "programs", history: "season", recovery: "season" }[activeTab] || activeTab;
-    const primary = tabOptions.filter(tab => ["availability", "signals", "cases", "programs", "season"].includes(tab.key));
+    const parent = { "rtp-library": "programs", recovery: "history" }[activeTab] || activeTab;
+    const primary = ["availability", "signals", "cases", "programs", "season", "history"]
+      .map(key => tabOptions.find(tab => tab.key === key)).filter(Boolean);
     return `
 <section class="medical-ops-top-menu" data-medical-ops-top-menu aria-label="Medical operations menu">
 ${renderTabs(parent, primary, "medical-ops-tabs-top")}
 </section>
 `;
 
-  };
-
-  const renderSubmenu = activeTab => {
-    if (!["season", "history", "recovery"].includes(activeTab)) return "";
-    const items = [["season", "Summary"], ["history", "History"], ["recovery", "Recovery"]];
-    return `<nav class="medical-submenu" aria-label="Medical sections">${items.map(([key, label]) =>
-      `<button type="button" data-medical-subtab="${key}" aria-pressed="${activeTab === key}">${label}</button>`
-    ).join("")}</nav>`;
   };
 
   const rtpProgramRenderer = createMedicalRtpProgramRenderer({
@@ -363,7 +356,6 @@ ${body}
     renderSignalDrivers,
     renderTabs,
     renderTopMenu,
-    renderSubmenu,
     renderOverview,
     renderPlayerAvailability,
     renderSignals,

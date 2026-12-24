@@ -209,7 +209,10 @@ test("Medical operations renderer owns operations tabs, private system, and coac
   expect(programsMarkup).toContain("data-medical-program-list-panel");
   expect(programsMarkup).toContain("Rehab programs");
   expect(programsMarkup).toContain("Player programs");
-  expect(renderer.renderSubmenu("programs")).toBe("");
+  const menu = renderer.renderTopMenu("recovery", medicalOperationsTabOptions);
+  expect(menu).not.toContain("medical-submenu");
+  expect(menu).not.toContain('data-medical-ops-tab="recovery"');
+  expect(menu).toMatch(/>Reports<\/button>\s*<button[^>]*data-medical-ops-tab="history"\s*aria-pressed="true"[^>]*>History/);
   expect(programsMarkup).toContain('data-medical-subtab="rtp-library"');
   expect(programsMarkup).toContain('data-medical-rtp-exercise-open="plan-2"');
   expect(programsMarkup).toContain("<strong>1 exercise</strong>");

@@ -835,8 +835,7 @@ async function expectDialogFits(page, dialog) {
 test("Medical History reveals only dates with visible entries across pages", async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 840 });
   await openMedical(page, { longHistory: true });
-  await page.locator('[data-medical-ops-tab="season"]').click();
-  await page.locator('[data-medical-subtab="history"]').click();
+  await page.locator('[data-medical-ops-tab="history"]').click();
   const rows = page.locator("[data-medical-history-row]:visible");
   const dates = page.locator(".medical-history-day time:visible");
   await expect(rows).toHaveCount(25);
@@ -871,9 +870,9 @@ test("Medical Reports starts today independently of Availability and keeps only 
   await expect(page.locator(".medical-report-coverage")).toContainText("0 of");
   await reportDate.fill("2026-09-07");
   await expect(page.locator(".medical-report-coverage")).toContainText("1 of");
-  for (const tab of ["history", "recovery", "season"]) {
-    await page.locator(`[data-medical-subtab="${tab}"]`).click();
-  }
+  await page.locator('[data-medical-ops-tab="history"]').click();
+  await page.locator('[data-medical-subtab="recovery"]').click();
+  await reports.click();
   await expect(reportDate).toHaveValue("2026-09-07");
   await reportDate.fill("");
   await expect(reportDate).toHaveValue("2026-09-08");
@@ -900,22 +899,15 @@ for (const width of [1418, 820, 390, 320]) {
     await page.getByRole("button", { name: "Reports", exact: true }).click();
     const reports = page.locator("[data-medical-reports-workspace]");
     const navigation = page.locator(".medical-navigation-row");
-    const toolbar = navigation.getByRole("navigation", { name: "Medical sections" });
+    const tabs = navigation.getByRole("navigation", { name: "Medical operations tabs" });
     await expect(page.getByRole("heading", { name: "Reports", exact: true })).toHaveCount(0);
-    await expect(toolbar.getByRole("button")).toHaveText(["Summary", "History", "Recovery"]);
-    await expect(toolbar.locator('[aria-pressed="true"]')).toHaveText("Summary");
-    const tabs = await navigation.locator(".medical-ops-top-menu").boundingBox();
-    const sections = await toolbar.boundingBox();
-    const row = await navigation.boundingBox();
-    expect(sections.x + sections.width).toBeCloseTo(row.x + row.width, 0);
-    if (width >= 820) {
-      expect(sections.x).toBeGreaterThan(tabs.x + tabs.width);
-      expect(Math.abs(sections.y - tabs.y)).toBeLessThanOrEqual(2);
-      expect(row.height).toBeLessThanOrEqual(Math.max(tabs.height, sections.height) + 1);
-    } else {
-      expect(sections.y).toBeGreaterThanOrEqual(tabs.y + tabs.height);
-      expect(sections.width).toBeCloseTo(row.width, 0);
-    }
+    await expect(navigation.locator(".medical-submenu")).toHaveCount(0);
+    await expect(tabs.getByRole("button")).toHaveText(["Availability", "Inbox", "Cases", "Rehab", "Reports", "History"]);
+    await expect(tabs.locator('[aria-pressed="true"]')).toHaveText("Reports");
+    await expect(navigation.getByRole("button", { name: "Recovery", exact: true })).toHaveCount(0);
+    const history = tabs.getByRole("button", { name: "History", exact: true });
+    await expect(history).toBeInViewport({ ratio: 1 });
+    expect((await navigation.boundingBox()).height).toBeLessThanOrEqual((await history.boundingBox()).height + 1);
     await expect(reports.locator(".medical-report-avatar img")).toHaveAttribute("alt", "Design Player 1");
     await expect(reports.locator(".medical-report-columns span")).toHaveText(["Recommendation", "Load", "Players"]);
     await expect(reports.locator(".medical-report-section")).toHaveCount(3);
@@ -959,7 +951,7 @@ for (const width of [1418, 820, 390, 320]) {
     await page.locator(".medical-modal-close").click();
     await reports.locator("[data-medical-remaining]").click();
     await expect(page.locator("[data-medical-availability-workspace] [data-medical-date-picker]")).toHaveValue("2026-09-07");
-    await expect(toolbar).toHaveCount(0);
+    await expect(tabs.locator('[aria-pressed="true"]')).toHaveText("Availability");
     expect(await clinicalData()).toEqual(before);
   });
 }
@@ -1154,12 +1146,12 @@ for (const width of [1418, 1180, 1001, 1000, 821, 820, 390, 320]) {
   });
 }
 
-for (const width of [1418, 390]) {
+for (const width of [1418, 820, 390, 320]) {
   test(`Medical History search stays last and works at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
     await openMedical(page, { photoPath: "/assets/pwa/icon-192.png" });
-    await page.locator('[data-medical-ops-tab="season"]').click();
-    await page.locator('[data-medical-subtab="history"]').click();
+    const historyTab = page.locator('[data-medical-ops-tab="history"]');
+    await historyTab.click();
     const history = page.getByRole("region", { name: "Medical history", exact: true });
     await expect(history.locator(":scope > header")).toHaveCount(0);
     await expect(history.locator(":scope > :first-child")).toHaveId("medicalHistoryFilterForm");
@@ -1191,13 +1183,24 @@ for (const width of [1418, 390]) {
     await expect(page.locator("[data-medical-history-row]:visible")).toContainText("Design Player 2");
     await expect(form.getByRole("button", { name: "Clear filters" })).toBeVisible();
     await search.hover();
-    // Compare the two positions in one frame, even during a view transition.
-    const [resetBox, filteredSearchBox] = await form.getByRole("button").evaluateAll(buttons =>
+    // Compare all three positions in one frame, even during a view transition.
+    const [recoveryBox, resetBox, filteredSearchBox] = await form.getByRole("button").evaluateAll(buttons =>
       buttons.map(button => button.getBoundingClientRect().toJSON()));
+    expect(recoveryBox.x + recoveryBox.width).toBeLessThanOrEqual(resetBox.x);
     expect(resetBox.x + resetBox.width).toBeLessThanOrEqual(filteredSearchBox.x);
     expect(resetBox.y).toBeCloseTo(filteredSearchBox.y, 0);
+    expect(await form.getByRole("button").evaluateAll(buttons =>
+      buttons.every(button => button.scrollWidth <= button.clientWidth + 1))).toBe(true);
     await expectPageFits(page);
     await page.screenshot({ path: testInfo.outputPath(`history-${width}.png`) });
+    await history.getByRole("button", { name: "Recovery", exact: true }).click();
+    await expect(historyTab).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('[data-medical-recovery-mode="full"]')).toBeAttached();
+    await expect(history).toHaveCount(0);
+    await expectPageFits(page);
+    await page.getByRole("button", { name: "Back to history", exact: true }).click();
+    await expect(input).toHaveValue("Design Player 2");
+    await expect(page.locator("[data-medical-history-row]:visible")).toHaveCount(1);
     await input.fill("no matching player");
     await input.press("Enter");
     await expect(page.locator("[data-medical-history-row]:visible")).toHaveCount(0);
@@ -1209,7 +1212,9 @@ for (const width of [1418, 390]) {
     await groups.first().locator("[data-medical-history-row]").click();
     await expect(page.locator(".medical-modal-card")).toContainText("Design Player 1");
   });
+}
 
+for (const width of [1418, 390]) {
   test(`Medical Library browses by body area and opens a guide at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
     await openMedical(page);
@@ -1558,8 +1563,8 @@ for (const width of [1470, 820, 390, 320]) {
     await expect(dialog).toHaveCount(0);
 
     for (const tab of ["signals", "cases", "programs", "history", "rtp-library", "season"]) {
-      if (["history", "rtp-library"].includes(tab)) {
-        await page.locator(`[data-medical-ops-tab="${tab === "history" ? "season" : "programs"}"]`).click();
+      if (tab === "rtp-library") {
+        await page.locator('[data-medical-ops-tab="programs"]').click();
         await page.locator(`[data-medical-subtab="${tab}"]`).click();
       } else {
         await page.locator(`[data-medical-ops-tab="${tab}"]`).click();

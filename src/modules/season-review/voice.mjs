@@ -1,4 +1,5 @@
 import { startCapture, decodeSpeech } from "./voice-capture.mjs";
+import { createSpeechStream } from "./voice-stream.mjs";
 import { voiceEngine } from "./voice-engine.mjs";
 
 const limit = 120;
@@ -15,10 +16,19 @@ export function bindVoice(dialog) {
   const audio = form.querySelector("audio");
   const retry = form.querySelector("[data-speech-retry]");
   const remove = form.querySelector("[data-speech-clear]");
-  const engine = voiceEngine(view);
+  const engine = voiceEngine(view, { reflection: true });
   const events = new view.AbortController();
   const supported = view.navigator.mediaDevices?.getUserMedia && view.MediaRecorder &&
     view.Worker && view.OfflineAudioContext && view.WebAssembly && view.crypto?.subtle;
+  // A warm-up can only read verified local weights. It must not ask for the
+  // mic, block editing, or trigger a network download when the dialog opens.
+  let warmup;
+  function warm() {
+    const controller = new view.AbortController();
+    const ready = engine.prepare(false, controller.signal).catch(() => null);
+    warmup = { controller, ready };
+  }
+  if (supported && !doc.hidden) warm();
   let session;
   let clip;
   let timer;
@@ -63,6 +73,8 @@ export function bindVoice(dialog) {
   }
 
   function interrupt(message) {
+    warmup?.controller?.abort();
+    warmup = null;
     engine.clear();
     if ((stage === "transcribing" || stage === "loading") && clip) retry.hidden = false;
     reset(message);
@@ -75,8 +87,33 @@ export function bindVoice(dialog) {
     field.value = value;
     field.dispatchEvent(new view.Event("input", { bubbles: true }));
     retry.hidden = true;
-    reset("Check the text before saving. Only the text is saved.");
+    reset(engine.previousModel
+      ? "Used previous offline voice support. Check the text before saving."
+      : "Check the text before saving. Only the text is saved.");
     field.focus({ preventScroll: true });
+  }
+
+  async function prepare(task, download) {
+    const cached = await warmup?.ready;
+    if (!current(task)) return false;
+    if (!download && cached != null) return cached;
+    warmup = null;
+    const ready = await engine.prepare(download, task.signal, mb => {
+      if (current(task)) status.textContent = "Preparing voice input · " + mb + " of 189 MB";
+    });
+    if (ready && current(task)) warmup = { ready: Promise.resolve(true) };
+    return ready;
+  }
+
+  function transcribe(task, samples) {
+    return engine.transcribe(samples, task.signal, {
+      mixedFootball: true,
+      onPart(part, total) {
+        if (current(task) && stage === "transcribing") {
+          status.textContent = "Transcribing on this device… " + part + " / " + total;
+        }
+      },
+    });
   }
 
   async function convert(task, download = false) {
@@ -85,21 +122,19 @@ export function bindVoice(dialog) {
     try {
       const samples = await decodeSpeech(view, clip);
       if (!current(task)) return;
-      const ready = await engine.prepare(download, task.signal, mb => {
-        if (current(task)) status.textContent = "Preparing voice input · " + mb + " of 101 MB";
-      });
+      const ready = await prepare(task, download);
       if (!current(task)) return;
       if (!ready) {
         retry.hidden = true;
-        return reset("Download voice support (101 MB) to transcribe this recording. Audio stays on this device.", "setup");
+        return reset("Download Swedish and English voice support (about 189 MB) to transcribe this recording. Audio stays on this device.", "setup");
       }
       display("transcribing", "Transcribing on this device…");
-      const words = await engine.transcribe(samples, task.signal, {
-        mixedFootball: true,
-        onPart(part, total) {
-          if (current(task)) status.textContent = "Transcribing on this device… " + part + " / " + total;
-        },
-      });
+      const streamed = await task.stream?.finish(samples);
+      if (!current(task)) return;
+      // A failed speculative pass retires its worker before any full retry.
+      if (!warmup && !await prepare(task, false)) throw new Error("Voice unavailable.");
+      if (!current(task)) return;
+      const words = streamed ?? await transcribe(task, samples);
       if (current(task)) append(words);
     } catch {
       if (current(task)) interrupt("Could not transcribe. Check your recording and connection, then retry.");
@@ -119,7 +154,7 @@ export function bindVoice(dialog) {
       audio.parentElement.hidden = false;
       await convert(task);
     } catch {
-      if (current(task)) reset("No recording captured. Check your microphone and try again.");
+      if (current(task)) interrupt("No recording captured. Check your microphone and try again.");
     }
   }
 
@@ -127,7 +162,28 @@ export function bindVoice(dialog) {
     audio.pause();
     display("request", "Allow microphone access to start.");
     try {
-      task.capture = await startCapture(view, { signal: task.signal, onEnded: () => stop(task) });
+      // Both paths share a single microphone. The recorder retains the whole
+      // clip in memory in case streaming is unavailable or interrupted.
+      if (!warmup) warm();
+      task.stream = createSpeechStream(view, {
+        signal: task.signal,
+        transcribe: async samples => {
+          if (!await warmup?.ready || !current(task)) return null;
+          try {
+            return await transcribe(task, samples);
+          } catch {
+            // A timed-out worker must never post into a later request.
+            if (current(task)) {
+              warmup = null;
+              engine.clear();
+            }
+            return null;
+          }
+        },
+      });
+      task.capture = await startCapture(view, {
+        signal: task.signal, onEnded: () => stop(task), onStream: task.stream?.attach,
+      });
       if (!current(task)) return;
       const start = view.performance.now();
       const tick = () => {

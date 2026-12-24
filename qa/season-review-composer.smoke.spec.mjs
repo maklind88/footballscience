@@ -101,8 +101,8 @@ async function stubVoice(page, option = "") {
         if (this.downloader && typeof message !== "string") throw new Error("Unexpected transfer");
         log.push(message.type || message);
         const reply = data => queueMicrotask(() => this.onmessage?.({ data }));
-        if (message === "check" && option === "cold") return reply({ type: "permission" });
-        if (this.downloader) return reply({ type: "files", files: {} });
+        if (message === "check-reflection" && option === "cold") return reply({ type: "permission" });
+        if (this.downloader) return reply({ type: "files", files: { "sv/config.json": new ArrayBuffer(1) } });
         if (message.type === "load") return reply({ type: "ready" });
         if (!(message.samples instanceof Float32Array)) throw new Error("Not PCM");
         if (message.mixedFootball !== true) throw new Error("Mixed football dictation was not requested");
@@ -146,15 +146,15 @@ test("Record captures immediately, then the same clip is transcribed after one-t
   const field = dialog.getByLabel("Reflection", { exact: true });
   const save = dialog.getByRole("button", { name: "Save reflection" });
   await field.fill("Before.");
-  expect(await page.evaluate(() => window.voiceLog)).toEqual([]);
+  expect(await page.evaluate(() => window.voiceLog)).toEqual(["check-reflection", "download closed"]);
   await record.click();
   await expect(record).toHaveText(/Stop/);
-  expect(await page.evaluate(() => window.voiceLog)).toEqual(["mic"]);
+  expect(await page.evaluate(() => window.voiceLog)).toEqual(["check-reflection", "download closed", "mic"]);
   await expect(save).toBeDisabled();
   await page.screenshot({ path: info.outputPath("speech-running.png") });
   await record.click();
-  await expect(dialog.getByRole("status")).toContainText("101 MB");
-  expect(await page.evaluate(() => window.voiceLog)).toEqual(["mic", "released", "check", "download closed"]);
+  await expect(dialog.getByRole("status")).toContainText("189 MB");
+  expect(await page.evaluate(() => window.voiceLog)).toEqual(["check-reflection", "download closed", "mic", "released"]);
   await expect(dialog.locator("audio")).toBeVisible();
   await expect(field).toHaveValue("Before.");
   await page.screenshot({ path: info.outputPath("speech-setup.png") });
@@ -173,6 +173,8 @@ test("Record captures immediately, then the same clip is transcribed after one-t
   await save.click();
   const { saved, voiceLog } = await page.evaluate(() => ({ saved: window.saved, voiceLog: window.voiceLog }));
   expect(saved.text).toBe("Reviewed.");
+  expect(voiceLog.filter(a => a === "download-reflection")).toHaveLength(1);
+  expect(voiceLog.filter(a => a === "load")).toHaveLength(1);
   expect(JSON.stringify(saved)).not.toMatch(/audio|wav|blob:|Next session|speech/i);
   expect(voiceLog.filter(a => a === "released")).toHaveLength(2);
   expect(voiceLog.filter(a => a === "revoked")).toHaveLength(2);
@@ -203,7 +205,7 @@ test("A backgrounded editor releases the microphone and closing drops any late t
   await expect.poll(() => page.evaluate(() => window.voiceLog)).toContain("run");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  expect(await page.evaluate(() => window.voiceLog)).toEqual(["mic", "released", "check", "download closed", "load", "run", "engine closed", "revoked"]);
+  expect(await page.evaluate(() => window.voiceLog)).toEqual(["check-reflection", "download closed", "load", "mic", "released", "run", "engine closed", "revoked"]);
   expect(await page.evaluate(() => window.saved)).toBeUndefined();
 });
 

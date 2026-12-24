@@ -1,0 +1,251 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { createSpeechStream } from "../src/modules/season-review/voice-stream.mjs";
+import { startCapture } from "../src/modules/season-review/voice-capture.mjs";
+
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+async function fixture({ transcribe, rate = 16000, delay = 0, load } = {}) {
+  const controller = new AbortController();
+  const stream = { getTracks: () => [{ stop: () => events.stops++ }] };
+  const events = { mics: 0, stops: 0, closed: 0, portClosed: 0, windows: [] };
+  const original = [];
+  let context, port;
+  let now = 0;
+  class AudioContext {
+    constructor({ sampleRate }) {
+      assert.equal(sampleRate, 16000);
+      context = this;
+      this.sampleRate = rate;
+      this.state = "running";
+      this.audioWorklet = { addModule: async url => {
+        assert.equal(url, "/src/modules/season-review/voice-stream-frames.mjs");
+        await load?.();
+      } };
+    }
+    async close() { events.closed++; }
+    async resume() {}
+    createMediaStreamSource(input) {
+      assert.equal(input, stream);
+      return { connect() {}, disconnect() {} };
+    }
+  }
+  class AudioWorkletNode {
+    constructor(input, processor, options) {
+      assert.equal(input, context);
+      assert.equal(processor, "season-review-speech");
+      assert.equal(options.channelCount, 1);
+      port = this.port = { close() { events.portClosed++; } };
+    }
+    connect() {}
+    disconnect() {}
+  }
+  const view = {
+    AudioContext, AudioWorkletNode, performance: { now: () => now }, setTimeout, clearTimeout, Blob,
+    navigator: { mediaDevices: { getUserMedia: async () => { events.mics++; return stream; } } },
+    MediaRecorder: class {
+      constructor(input) { assert.equal(input, stream); }
+      start() { this.state = "recording"; }
+      stop() {
+        this.state = "inactive";
+        this.ondataavailable({ data: new Blob(["captured"]) });
+        this.onstop();
+      }
+    },
+  };
+  const { signal } = controller;
+  const speech = createSpeechStream(view, { signal, transcribe: async input => {
+    events.windows.push(structuredClone(input, { transfer: [input.buffer] }));
+    return transcribe ? transcribe() : "part " + events.windows.length;
+  } });
+  assert.equal(events.mics, 0);
+  const capture = await startCapture(view, { signal, onEnded() {}, onStream: speech.attach });
+  now = delay;
+  await tick();
+
+  // Controlled blocks of PCM levels in 100 ms increments.
+  function feed(count, level) {
+    for (let n = 0; n < count; n++) {
+      const data = new Float32Array(1600).fill(level);
+      original.push(data);
+      port?.onmessage?.({ data });
+    }
+  }
+  function decoded() {
+    const samples = new Float32Array(original.length * 1600);
+    original.forEach((block, index) => samples.set(block, index * 1600));
+    return samples;
+  }
+  return { events, capture, speech, controller, feed, decoded, context, port };
+}
+
+test("The same microphone starts recognition before Stop, retaining the decoded final words exactly once", async () => {
+  const { events, capture, speech, feed, decoded } = await fixture();
+  feed(116, .04); feed(5, 0);
+  await tick();
+  assert.equal(events.mics, 1);
+  assert.equal(events.windows.length, 1);
+  feed(23, .08);
+  const clip = decoded();
+  await capture.stop();
+  assert.equal(events.stops, 1);
+  const finished = speech.finish(clip);
+  assert.equal(speech.finish(clip), finished);
+  assert.equal(await finished, "part 1 part 2");
+  assert.equal(events.windows.length, 2);
+  const [first, tail] = events.windows;
+  assert.deepEqual(first, clip.slice(0, first.length));
+  assert.deepEqual(tail, clip.slice(first.length));
+  assert.deepEqual(clip, decoded()); // the fallback recording remains intact
+  assert.equal(events.portClosed, 1);
+  assert.equal(events.closed, 1);
+  assert.equal(events.stops, 1);
+});
+
+test("Recognition is serialized even if the device is busy, and trailing silence gets no model pass", async () => {
+  let release;
+  const blocker = new Promise(resolve => { release = resolve; });
+  const { events, speech, feed, decoded } = await fixture({ transcribe: () => blocker });
+  feed(120, .03); feed(6, 0);
+  feed(120, .05); feed(8, 0);
+  await tick();
+  assert.equal(events.windows.length, 1);
+  const finished = speech.finish(decoded());
+  release("Ready");
+  assert.equal(await finished, "Ready Ready");
+  assert.equal(events.windows.length, 2);
+});
+
+test("Short recordings, uninterrupted speech and unsupported devices use the full clip", async () => {
+  for (const [rate, blocks] of [[16000, 20], [16000, 360], [48000, 122]]) {
+    const { events, speech, feed, decoded } = await fixture({ rate });
+    feed(blocks, .05); feed(1, 0);
+    assert.equal(await speech.finish(decoded()), null);
+    assert.equal(events.windows.length, 0);
+    assert.equal(events.closed, 1);
+  }
+  const noWorklet = createSpeechStream({}, { signal: new AbortController().signal });
+  assert.equal(await noWorklet.finish(), null);
+});
+
+test("Unavailable inference, interrupted capture and mismatched recordings never return partial text", async () => {
+  for (const failure of ["model", "error", "suspended", "gap", "mismatch"]) {
+    const { events, speech, context, port, feed, decoded } = await fixture({
+      transcribe: () => {
+        if (failure === "model") return null;
+        if (failure === "error") throw new Error("Worker unavailable");
+        return "Partial text";
+      },
+    });
+    feed(120, .03); feed(6, 0); feed(10, .04);
+    await tick();
+    if (failure === "suspended") { context.state = "interrupted"; context.onstatechange(); }
+    if (failure === "gap") port.onmessage({ data: null });
+    const clip = decoded();
+    if (failure === "mismatch") clip.fill(.02);
+    assert.equal(await speech.finish(clip), null);
+    assert.equal(events.windows.length, 1);
+    assert.equal(events.closed, 1);
+    assert.equal(events.portClosed, 1);
+  }
+});
+
+test("Closing the reflection drops a late transcript and discards queued windows", async () => {
+  let release;
+  const { controller, speech, events, feed, decoded } = await fixture({
+    transcribe: () => new Promise(resolve => { release = resolve; }),
+  });
+  feed(120, .03); feed(6, 0); feed(120, .03); feed(6, 0);
+  await tick();
+  const finished = speech.finish(decoded());
+  controller.abort();
+  release("Discard this");
+  assert.equal(await finished, null);
+  assert.equal(events.windows.length, 1);
+  assert.equal(events.portClosed, 1);
+});
+
+test("The local worklet copies mono frames in order, stays silent and reports discontinuities", () => {
+  let Processor;
+  const data = [];
+  const context = {
+    currentFrame: 0, Float32Array,
+    AudioWorkletProcessor: class { port = { postMessage(message) { data.push(message); } }; },
+    registerProcessor(name, processor) { assert.equal(name, "season-review-speech"); Processor = processor; },
+  };
+  const code = readFileSync(new URL("../src/modules/season-review/voice-stream-frames.mjs", import.meta.url), "utf8");
+  runInNewContext(code, context);
+  const node = new Processor();
+  // A silent initialization frame can precede a clock reset on connection.
+  node.process([[new Float32Array(128)]]);
+  context.currentFrame += 640;
+  assert.deepEqual(data, []);
+  const output = new Float32Array(128);
+  for (let i = 0; i < 25; i++) {
+    node.process([[new Float32Array(128).fill(i)]], [[output]]);
+    context.currentFrame += 128;
+  }
+  assert.deepEqual(output, new Float32Array(128));
+  assert.equal(data.length, 2);
+  assert.equal(data[0].at(-1), 12);
+  assert.equal(data[1][0], 12);
+  assert.equal(data[1].at(-1), 24);
+  context.currentFrame += 128;
+  assert.equal(node.process([[new Float32Array(128)]]), false);
+  assert.equal(data[2], null);
+});
+
+test("A worklet that would skip the first words falls back to the complete clip", async () => {
+  let ready;
+  const { speech, events, feed, decoded } = await fixture({
+    delay: 500, load: () => new Promise(resolve => { ready = resolve; }),
+  });
+  ready();
+  await tick();
+  feed(120, .03); feed(6, 0); feed(10, .04);
+  const live = decoded();
+  const clip = new Float32Array(8000 + live.length);
+  clip.fill(.05, 0, 8000);
+  clip.set(live, 8000);
+  assert.equal(await speech.finish(clip), null);
+  assert.equal(events.windows.length, 1);
+  assert.equal(events.closed, 1);
+});
+
+test("An unavailable worklet never blocks recording or takes ownership of the microphone", async () => {
+  const { capture, events, speech } = await fixture({ load: async () => { throw new Error("Unavailable"); } });
+  assert.equal(events.mics, 1);
+  assert.equal(events.stops, 0);
+  assert.equal(await (await capture.stop()).text(), "captured");
+  assert.equal(await speech.finish(new Float32Array(1600)), null);
+  assert.equal(events.stops, 1);
+  assert.equal(events.closed, 1);
+});
+
+test("A shifted recorder clock can reuse complete speech when the same pause is confirmed", async () => {
+  const { speech, events, feed, decoded } = await fixture();
+  feed(3, 0); feed(87, .05);
+  for (let i = 0; i < 15; i++) {
+    feed(1, .018); feed(1, .06);
+  }
+  feed(6, 0); feed(12, .035);
+  const clip = decoded();
+  // The encoded recording trimmed a quiet start, shifting its pause 200 ms.
+  const shifted = clip.slice(3200);
+  const result = await speech.finish(shifted);
+  assert.equal(result, "part 1 part 2");
+  assert.equal(events.windows.length, 2);
+  assert.equal(events.windows[1].filter(v => v > .01).length, 12 * 1600);
+});
+
+test("A clear pause after the first sentence starts work early and keeps the next words", async () => {
+  const { speech, events, feed, decoded } = await fixture();
+  feed(51, .04); feed(8, 0);
+  await tick();
+  assert.equal(events.windows.length, 1);
+  feed(15, .07);
+  assert.equal(await speech.finish(decoded()), "part 1 part 2");
+  assert.equal(events.windows[1].filter(x => x > .01).length, 15 * 1600);
+});

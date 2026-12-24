@@ -63,7 +63,6 @@ function splitRanges({ first, last, gaps }, limit) {
   markPhrases(gaps);
   gaps.sort((a, b) => Number(Boolean(b.boundary)) - Number(Boolean(a.boundary)) || b.length - a.length);
   for (const { left, right, before, after, length, boundary } of gaps) {
-    if (ranges.length >= limit) break;
     const index = ranges.findIndex(({ start, end }) => left - start >= frames(500) && end - right >= frames(500));
     if (index < 0) continue;
     const { start, end } = ranges[index];
@@ -73,15 +72,38 @@ function splitRanges({ first, last, gaps }, limit) {
     }
     ranges.splice(index, 1, { start, end: left }, { start: right, end });
   }
-  // Group lists of closely spaced short terms to avoid many tiny model calls.
-  for (let i = ranges.length - 1; i > 0 && ranges.length > 3; i--) {
-    const a = ranges[i - 1], b = ranges[i];
-    if (a.end - a.start < frames(1700) && b.end - b.start < frames(1700) && b.start - a.end < frames(2000)) {
-      a.end = b.end;
-      ranges.splice(i, 1);
+  groupShortTerms(ranges);
+  // Apply the cap after collecting phrases. Capping raw pauses earlier can
+  // attach the final term in a list to the following sentence.
+  while (ranges.length > limit) {
+    let join = 0;
+    for (let i = 1; i < ranges.length - 1; i++) {
+      if (ranges[i + 1].end - ranges[i].start < ranges[join + 1].end - ranges[join].start) join = i;
     }
+    ranges[join].end = ranges[join + 1].end;
+    ranges.splice(join + 1, 1);
   }
   return ranges;
+}
+
+function groupShortTerms(ranges) {
+  // Lists of short terms benefit from shared context. Each additional pass
+  // has the cost of a 30-second encoder window, even for a single word.
+  for (let i = 0; i < ranges.length; i++) {
+    const first = ranges[i];
+    if (first.end - first.start >= frames(1700)) continue;
+    let last = i;
+    while (last + 1 < ranges.length) {
+      const next = ranges[last + 1];
+      if (next.end - next.start >= frames(1700) || next.start - ranges[last].end >= frames(2000)
+        || next.end - first.start > frames(18000)) break;
+      last++;
+    }
+    if (last - i >= 2 || (last > i && ranges.length > 3)) {
+      first.end = ranges[last].end;
+      ranges.splice(i + 1, last - i);
+    }
+  }
 }
 
 export function speechSegments(samples) {

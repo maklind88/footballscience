@@ -114,3 +114,52 @@ test("A pair of stressed words remains one phrase between two fluent stretches o
   assert.equal(parts[0].filter(value => value > .01).length, 2600 * 16);
   assert.equal(parts[2].filter(value => value > .01).length, 2700 * 16);
 });
+
+test("A list of short football terms shares one pass between two full sentences", () => {
+  const phrases = Array.from({ length: 7 }, () => [[1000, .05], [820, 0]]).flat();
+  const parts = speechSegments(recording([2300, .03], [740, 0], ...phrases, [2300, .07]));
+  assert.equal(parts.length, 3);
+  assert.equal(parts[1].filter(x => x > .01).length, 7 * 16000);
+});
+
+test("Swedish switches to KB before text decoding and English stays in the multilingual decoder", async () => {
+  const samples = recording([2500, .1], [720, 0], [2600, .08], [680, 0], [2400, .1]);
+  const chosen = [];
+  const primary = Object.assign(async (input, { logits_processor: processors }) => {
+    const english = chosen.length === 1;
+    const scores = { data: Float32Array.from([0, 0, english ? 8 : 1, 4, 0, 0]) };
+    const token = processors[0]([[1n]], scores).data.findIndex(Number.isFinite);
+    chosen.push(token);
+    assert.equal(processors.length, 2);
+    return { text: token === 2 ? "Keep the mid block." : "" };
+  }, { tokenizer, model: { generation_config: { ...config, eos_token_id: 0 } } });
+  let runs = 0;
+  const swedish = Object.assign(async (input, options) => {
+    assert.equal(options.language, "sv");
+    assert.equal(options.task, "transcribe");
+    assert.equal(options.logits_processor.length, 1);
+    return { text: ++runs === 1 ? "Bra rest defence." : "Vi följer upp." };
+  }, { tokenizer });
+  const text = await recognizeSpeech(primary, samples, { mixedFootball: true, swedish });
+  assert.equal(text, "Bra rest defence. Keep the mid block. Vi följer upp.");
+  assert.equal(runs, 2);
+  assert.deepEqual(chosen, [0, 2, 0]);
+});
+
+test("Adjacent Swedish phrases share their context, stopping at long pauses", async () => {
+  const samples = recording([2900, .1], [760, 0], [2400, .06], [3300, 0], [1600, .05]);
+  const chosen = [];
+  const primary = Object.assign(async (audio, { logits_processor: [language] }) => {
+    language([[1n]], { data: Float32Array.from([0, 0, 1, 4, 0, 0]) });
+    return { text: "" };
+  }, { tokenizer, model: { generation_config: { ...config, eos_token_id: 0 } } });
+  const swedish = Object.assign(async audio => {
+    chosen.push(audio);
+    return { text: chosen.length === 1 ? "Vi tränade i dag." : "Bra." };
+  }, { tokenizer });
+  assert.equal(await recognizeSpeech(primary, samples, { mixedFootball: true, swedish }), "Vi tränade i dag. Bra.");
+  assert.equal(chosen.length, 2);
+  assert.equal(chosen[0].buffer, samples.buffer);
+  assert.deepEqual(chosen[0], samples.subarray(0, (2900 + 760 + 2400 + 240) * 16));
+  assert.equal(chosen[1].filter(x => x > .01).length, 1600 * 16);
+});

@@ -3,7 +3,7 @@
 import { env, pipeline } from "/assets/season-review/transformers-3.8.1/transformers.min.js";
 import { recognizeSpeech } from "./voice-language.mjs";
 
-let transcribe;
+let transcribe, swedish;
 async function load(files) {
   // Use the embedded single-threaded loader. No WebGPU, remote model lookup or proxy worker.
   Object.assign(env.backends.onnx.wasm, {
@@ -14,16 +14,32 @@ async function load(files) {
   env.localModelPath = "/models/";
   env.useBrowserCache = false;
   env.useCustomCache = true;
-  env.customCache = {
-    async match(url) {
-      const file = files[String(url).replace(/^\/models\/Xenova\/whisper-base\//, "")];
-      if (file) return new Response(file);
-    },
-    async put() {},
-  };
-  transcribe = await pipeline("automatic-speech-recognition", "Xenova/whisper-base", {
-    device: "wasm", dtype: "q8", local_files_only: true,
-  });
+  async function localModel(id, prefix = "") {
+    const root = "/models/" + id + "/";
+    env.customCache = {
+      async match(url) {
+        if (!String(url).startsWith(root)) return;
+        const key = prefix + String(url).slice(root.length);
+        const file = files[key];
+        if (file) return new Response(file);
+      },
+      async put() {},
+    };
+    const recognizer = await pipeline("automatic-speech-recognition", id, {
+      device: "wasm", dtype: "q8", local_files_only: true,
+    });
+    // Tokenizers may request a file more than once during setup.
+    for (const name of Object.keys(files)) {
+      if (name.startsWith("sv/") === Boolean(prefix)) delete files[name];
+    }
+    return recognizer;
+  }
+  if (files["sv/config.json"]) {
+    transcribe = await localModel("Xenova/whisper-tiny");
+    swedish = await localModel("KBLab/kb-whisper-tiny", "sv/");
+  } else {
+    transcribe = await localModel("Xenova/whisper-base");
+  }
   env.customCache = null;
   env.backends.onnx.wasm.wasmBinary = undefined;
   postMessage({ type: "ready" });
@@ -35,7 +51,7 @@ self.onmessage = async ({ data }) => {
     if (!transcribe || data.type !== "run" || !(data.samples instanceof Float32Array) ||
         !data.samples.length || data.samples.length > 121 * 16000) throw new Error();
     const text = await recognizeSpeech(transcribe, data.samples, {
-      mixedFootball: data.mixedFootball === true,
+      mixedFootball: data.mixedFootball === true, swedish,
       onPart: (part, total) => postMessage({ type: "progress", part, total }),
     });
     postMessage({ type: "result", text });

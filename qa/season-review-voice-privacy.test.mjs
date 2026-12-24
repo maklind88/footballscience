@@ -49,3 +49,30 @@ test("The model loader checks consent and rejects corrupt local and remote files
     "omit", "no-referrer",
   ]]);
 });
+
+test("Reflection warm-up only checks pinned cached assets and never passes audio to the network", async () => {
+  const calls = [], replies = [];
+  const cache = { match: async () => undefined, put: () => calls.push("write") };
+  const self = {};
+  let complete;
+  const request = data => new Promise(resolve => { complete = resolve; self.onmessage({ data }); });
+  runInNewContext(read(download.slice(1)), {
+    self, crypto, Response, caches: { open: () => cache },
+    postMessage(data) { replies.push(data.type); complete(); },
+    fetch: async (url, options) => {
+      calls.push([url, options.credentials, options.referrerPolicy, options.body]);
+      return new Response(new Uint8Array(2248));
+    },
+  });
+  await request("check-reflection");
+  self.onmessage({ data: { type: "download-reflection", samples: new Float32Array(8) } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(replies, ["permission"]);
+  assert.equal(calls.length, 0);
+  await request("download-reflection");
+  assert.deepEqual(replies, ["permission", "error"]);
+  assert.deepEqual(calls, [[
+    "https://huggingface.co/Xenova/whisper-tiny/resolve/5332fcc35e32a33b86612b9a57a89be7906102b1/config.json",
+    "omit", "no-referrer", undefined,
+  ]]);
+});

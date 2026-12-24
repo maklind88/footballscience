@@ -26,26 +26,52 @@ function exchange(view, worker, data, transfer, signal, progress) {
   });
 }
 
-export function voiceEngine(view) {
+export function voiceEngine(view, { reflection = false } = {}) {
   let speech;
+  let previousModel = false;
   function clear() {
     speech?.terminate();
     speech = null;
+    previousModel = false;
+  }
+
+  async function assets(action, signal, progress) {
+    const loader = new view.Worker("/src/modules/season-review/voice-download.mjs", { type: "module" });
+    try {
+      return await exchange(view, loader, action, [], signal, progress);
+    } finally { loader.terminate(); }
   }
 
   async function prepare(download, signal, progress) {
     if (speech) return true;
-    const loader = new view.Worker("/src/modules/season-review/voice-download.mjs", { type: "module" });
+    const action = download ? "download" : "check";
     let model;
     try {
-      model = await exchange(view, loader, download ? "download" : "check", [], signal, progress);
-    } finally { loader.terminate(); }
+      model = await assets(reflection ? action + "-reflection" : action, signal, progress);
+    } catch (error) {
+      if (!reflection || !download || signal.aborted) throw error;
+      // A failed upgrade may use the previous verified cache, never another
+      // network request or any service that receives the recording.
+      model = await assets("check", signal);
+      if (model.type !== "files") throw error;
+    }
+    if (reflection && model.type === "permission" && view.navigator?.onLine === false) {
+      model = await assets("check", signal);
+    }
     signal.throwIfAborted();
     if (model.type === "permission") return false;
     const { files } = model;
-    speech = new view.Worker("/src/modules/season-review/voice-transcribe.mjs", { type: "module" });
-    const reply = await exchange(view, speech, { type: "load", files }, Object.values(files), signal);
-    if (reply.type !== "ready") throw new Error("Voice unavailable.");
+    const worker = new view.Worker("/src/modules/season-review/voice-transcribe.mjs", { type: "module" });
+    try {
+      const reply = await exchange(view, worker, { type: "load", files }, Object.values(files), signal);
+      signal.throwIfAborted();
+      if (reply.type !== "ready") throw new Error("Voice unavailable.");
+      speech = worker;
+      previousModel = reflection && !files["sv/config.json"];
+    } catch (error) {
+      worker.terminate();
+      throw error;
+    }
     return true;
   }
 
@@ -55,5 +81,5 @@ export function voiceEngine(view) {
     const reply = await exchange(view, speech, request, [samples.buffer], signal, onPart);
     return reply.text;
   }
-  return { prepare, transcribe, clear };
+  return { prepare, transcribe, clear, get previousModel() { return previousModel; } };
 }

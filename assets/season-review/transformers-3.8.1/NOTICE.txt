@@ -8,3 +8,8 @@ The matching WASM binary and multilingual Whisper base weights are
 downloaded on request. See WHISPER-LICENSE and the pinned file manifest in
 src/modules/season-review/voice-download.mjs.
 https://huggingface.co/Xenova/whisper-base
+
+Season Review uses the quantized ONNX builds of Whisper Tiny and
+KB-Whisper Tiny, retrieved on request via the same pinned manifest.
+https://huggingface.co/Xenova/whisper-tiny (see WHISPER-LICENSE)
+https://huggingface.co/KBLab/kb-whisper-tiny (KBLab, Apache-2.0, see LICENSE)

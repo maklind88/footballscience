@@ -49,5 +49,5 @@ export function footballSpelling(text) {
     .replace(/\b(mid)-?block\b/gi, "$1 block")
     .replace(/\b(rest) defense\b/gi, "$1 defence")
     .replace(/\b(our|the|vår|deras) (build) up\b/gi, "$1 $2-up")
-    .replace(/^(build) up(?=$|[.?!,])/i, "$1-up");
+    .replace(/(^|[.?!,]\s+)(build) up(?=$|[.?!,])/gi, "$1$2-up");
 }

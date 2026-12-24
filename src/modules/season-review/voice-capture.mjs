@@ -4,7 +4,7 @@ const tooLarge = () => new Error("Recording too large. Try a shorter reflection.
 const unavailable = () => new Error("Could not record audio. Check your microphone and try again.");
 
 // The caller owns the two-minute timer and aborts when the editor closes.
-export async function startCapture(view, { signal, onEnded }) {
+export async function startCapture(view, { signal, onEnded, onStream }) {
   signal.throwIfAborted();
   if (!view.MediaRecorder || !view.navigator.mediaDevices?.getUserMedia) throw unavailable();
   const stream = await view.navigator.mediaDevices.getUserMedia({ audio: true });
@@ -12,7 +12,10 @@ export async function startCapture(view, { signal, onEnded }) {
     // Permission can arrive after the coach has left the editor.
     signal.throwIfAborted();
     const recorder = new view.MediaRecorder(stream);
-    return record(view, recorder, stream.getTracks(), signal, onEnded);
+    const capture = record(view, recorder, stream.getTracks(), signal, onEnded);
+    // Streaming is optional. MediaRecorder remains responsible for this stream.
+    try { onStream?.(stream); } catch { /* The complete recording is still available. */ }
+    return capture;
   } catch (error) {
     stream.getTracks().forEach(track => track.stop());
     throw error;

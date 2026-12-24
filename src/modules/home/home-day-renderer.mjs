@@ -84,8 +84,8 @@ export function renderHomeTimeline(day, remaining, season, todayValue, birthdays
   const showNote = !visible.length && (!birthdays.length || day.loading || day.unavailable || rows.length);
   return `<div class="home-timeline-head">
       <strong>Day schedule</strong>
-      <button type="button" class="home-birthday-calendar" data-dashboard-open-birthday-calendar
-        aria-label="Upcoming birthdays" title="Upcoming birthdays" aria-haspopup="dialog">${icon("cake")}</button>
+      ${birthdays.length ? `<button type="button" class="home-birthday-calendar" data-dashboard-open-birthday-calendar
+        aria-label="Upcoming birthdays" title="Upcoming birthdays" aria-haspopup="dialog">${icon("cake")}</button>` : ""}
       ${controls}
     </div>
     <div class="home-timeline-date">

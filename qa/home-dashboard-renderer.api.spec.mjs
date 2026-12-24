@@ -120,6 +120,11 @@ test("Home shows just the selected day's birthdays in the timeline and keeps the
   };
   const birthdays = birthdaysOn(context.birthdayCalendar, date);
   const rendered = renderHomeTimeline({ date, rows: [] }, false, null, date, birthdays);
+  expect(rendered).toContain('class="home-birthday-calendar"');
+  const tomorrow = "2026-09-13";
+  const otherDay = renderHomeTimeline({ date: tomorrow, rows: [] }, false, null, date, birthdaysOn(context.birthdayCalendar, tomorrow));
+  expect(otherDay).not.toContain("home-birthday-calendar");
+  expect(otherDay).not.toContain("home-birthday-row");
   expect(rendered).toContain("home-birthday-row");
   expect(rendered).toContain("Evelyn Ijeh");
   expect(rendered).toContain("Turns 25");
@@ -141,6 +146,7 @@ test("Birthday rows handle shared dates, duplicate entries and escaped profile f
   const birthdays = birthdaysOn({ next: first, items: [first, second] }, date);
   const html = renderHomeTimeline({ date, rows: [], unavailable: true }, false, null, date, birthdays);
   expect(html.match(/class="home-birthday-row"/g)).toHaveLength(2);
+  expect(html.match(/class="home-birthday-calendar"/g)).toHaveLength(1);
   expect(html).toContain("Alex &lt;B&gt;");
   expect(html).not.toContain(' onload="bad');
   expect(html).not.toContain("Turns 0");

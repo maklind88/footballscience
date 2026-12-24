@@ -1,4 +1,5 @@
 @import "./day.css";
+@import "./welcome.css";
 @import "./conversation.css";
 
 .platform-content > .platform-sdp-view {
@@ -7,8 +8,8 @@
 }
 
 .platform-sdp-view .sdp {
-  width: min(100%, 79rem);
-  max-width: 79rem;
+  width: 100%;
+  max-width: none;
   min-width: 0;
   margin: 0 auto;
   padding: 0 0 6rem;

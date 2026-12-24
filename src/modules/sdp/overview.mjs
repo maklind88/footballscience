@@ -1,5 +1,5 @@
 import { dayCard } from "./day-card.mjs";
-import { icon, welcomeBanner } from "./day-identity.mjs";
+import { icon } from "./day-identity.mjs";
 import { watchPanel } from "./observation-plan.mjs";
 import { avatar, button, displayDate, e, empty, header, matches, options } from "./ui.mjs";
 
@@ -55,34 +55,47 @@ function agendaFilter(group) {
     ${options(choices, group)}</select>`;
 }
 
-function peopleList({ managed, actorId, today }, filters, compact = false) {
-  const search = `<input data-filter type="search" name="search" value="${e(filters.search)}" autocomplete="off"
-    aria-label="Find staff" placeholder="Find by name or role…">`;
-  const match = r => matches(filters, r.staff.name, r.role);
-  const people = managed.filter(r => r.staff.id !== actorId && match(r));
-  const own = managed.find(r => r.staff.id === actorId);
-  if (own && match(own)) people.push(own);
-  const person = ({ staff, role, scheduled }) => {
-    const booking = scheduled.find(m => m.date === today);
-    return `<div class="sd-choice">
-      <button type="button" class="sd-person" data-action="person" data-ref="${e(staff.id)}"
-        aria-label="Open profile for ${e(staff.name)}" title="View profile">
-        ${avatar(staff)}<span><strong>${e(staff.name)}</strong><small>${e([role, staff.id === actorId ? "You" : ""].filter(Boolean).join(" · "))}</small></span>
-      </button>
-      <button type="button" class="quiet sd-start-now" data-action="conversation" data-person="${e(staff.id)}"
-        data-ref="${e(booking?.id || "new")}" aria-label="Start conversation with ${e(staff.name)}">
-        Start${booking ? " · " + e(booking.time) : ""}${icon("arrow")}</button>
-    </div>`;
-  };
+function personChoice({ staff, role, scheduled }, actorId, today) {
+  const title = [role, staff.id === actorId ? "You" : ""].filter(v => v && !/^\s*[-–—]+\s*$/.test(v)).join(" · ");
+  const booking = scheduled.find(m => m.date === today);
+  // Keep each person's initials the same colour when the search changes their position.
+  const tone = [...staff.name].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % 5;
+  return `<div class="sd-choice" data-tone="${tone}">
+    <button type="button" class="sd-start-now" data-action="conversation" data-person="${e(staff.id)}"
+      data-ref="${e(booking?.id || "new")}" aria-label="Start conversation with ${e(staff.name)}">
+      ${avatar(staff)}<span class="sd-choice-name"><strong>${e(staff.name)}</strong>${title ? `<small>${e(title)}</small>` : ""}</span>
+      <span class="sd-go">Start${booking ? `<time>${e(booking.time)}</time>` : ""}</span>
+    </button>
+    <button type="button" class="sd-person" data-action="person" data-ref="${e(staff.id)}"
+      aria-label="Open profile for ${e(staff.name)}" title="View profile">
+      ${icon("profile")}<span class="sd-paused-person">${e(staff.name)}</span>
+    </button>
+  </div>`;
+}
+
+function peopleList({ managed, actorId, today }, filters, firstDate = "") {
+  const search = `<div class="sd-person-search">${icon("search")}
+    <input data-filter type="search" name="search" value="${e(filters.search)}" autocomplete="off"
+      aria-label="Find staff" placeholder="Find by name or role…"></div>`;
   let results = "";
-  if (!compact || filters.search?.trim()) {
-    results = people.slice(0, 4).map(person).join("") || empty("No staff match your search.");
-    if (people.length > 4) results += `<details><summary>Show ${people.length - 4} more</summary>
-      ${people.slice(4).map(person).join("")}</details>`;
+  if (firstDate || filters.search?.trim()) {
+    const match = r => matches(filters, r.staff.name, r.role);
+    const people = managed.filter(r => r.staff.id !== actorId && match(r));
+    const own = managed.find(r => r.staff.id === actorId);
+    if (own && match(own)) people.push(own);
+    results = `<div class="sd-roster">${people.map(r => personChoice(r, actorId, today)).join("") ||
+      empty("No staff match your search.")}</div>`;
   }
-  return `<section class="sd-people ${compact ? "sd-compact" : "sd-sheet sd-welcome"}" aria-label="Find a staff member">
-    ${compact ? "" : welcomeBanner()}
-    <div class="${compact ? "sd-lookup" : "sd-day-body"}">${search}${results}</div>
+  if (!firstDate) return `<section class="sd-people sd-compact" aria-label="Find a staff member">${search}${results}</section>`;
+  return `<section class="sd-people sd-welcome sd-sheet" aria-label="Find a staff member">
+    <div class="sd-day sd-intro">
+      <time datetime="${today}">${e(firstDate)}</time>
+      <h2>Who would you like to talk to first?</h2>
+      <div class="sd-intro-tools">${search}
+        <button type="button" data-action="meeting">${icon("calendar")}Schedule meeting</button>
+      </div>
+    </div>
+    ${results}
   </section>`;
 }
 
@@ -107,8 +120,7 @@ function agenda(model, items, filters) {
     later("Next 7 days", items.week) + later("Later", items.later);
   const first = !group && !active && managed.every(r => !r.last && !r.scheduled.length && !r.areas.length && !r.plan.commitments.length);
   const schedule = button("meeting", "Schedule meeting", "", "quiet");
-  if (first) return { first: true, list: `<section class="sd-day sd-line">
-    <time datetime="${today}">${period}</time>${schedule}</section>` };
+  if (first) return { first: period };
   const clear = !active && !group;
   const expanded = !active || !!filters.dayOpen || !!group;
   const list = `<section class="sd-day">
@@ -135,12 +147,12 @@ export function overview(model, filters) {
   const group = filters.attention || "";
   const items = groupAttention(model, group);
   const { first, list, selection, schedule } = agenda(model, items, filters);
-  if (first) return `<div class="sd-start-day">${list}${peopleList(model, filters)}${feedback}</div>`;
+  if (first) return `<div class="sd-start-day">${peopleList(model, filters, first)}${feedback}</div>`;
   return `<div class="sd-dashboard ${selection ? "" : "sd-no-selection"}">
     <aside class="sd-stack sd-side">
       ${list}
       <div class="sd-stack sd-support">
-        ${peopleList(model, filters, true)}
+        ${peopleList(model, filters)}
         ${schedule}
         ${!group ? watchPanel(model) : ""}
         ${feedback}

@@ -11,6 +11,8 @@ const icons = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
   book: '<path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2 7M20 5v6h-6"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.75"/><path d="m16 16 5 5"/>',
+  profile: '<circle cx="12" cy="7.5" r="4"/><path d="M4.5 21v-1a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v1"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18m-9 3v5m-2.5-2.5h5"/>',
 };
 
@@ -33,9 +35,4 @@ const pitch = `<svg class="sd-pitch" aria-hidden="true" viewBox="0 0 250 155" fi
 export function personBanner(staff, role = staff.role) {
   return `<div class="sd-identity sd-person">${avatar(staff)}
     <div><h2>${e(staff.name)}</h2>${role ? `<small>${e(role)}</small>` : ""}</div>${pitch}</div>`;
-}
-
-export function welcomeBanner() {
-  return `<div class="sd-identity sd-person"><div><small>First conversation</small>
-    <h2>Who would you like to talk to first?</h2></div>${pitch}</div>`;
 }

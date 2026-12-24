@@ -24,11 +24,10 @@ test("First conversation, personal brief and recap use only the selected person'
   const search = root.getByLabel("Find staff");
   await expect(search).toBeVisible();
   await expect(root.getByRole("searchbox")).toHaveCount(1);
-  await expect(root.locator(".sd-choice:visible")).toHaveCount(4);
+  await expect(root.locator(".sd-choice:visible")).toHaveCount(team.length + 1);
   await shot(page, root, "welcome");
   await page.setViewportSize({ width: 390, height: 844 });
   await shot(page, root, "first");
-  await root.locator(".sd-welcome summary").click();
   await expect(root.getByRole("button", { name: "Open profile for Nora Bell" })).toBeVisible();
   await search.fill("physio");
   const choice = root.locator(".sd-welcome .sd-choice");
@@ -72,6 +71,15 @@ test("First conversation, personal brief and recap use only the selected person'
   await list.filter({ hasText: "Maya Ellis" }).click();
   await expect(start).toBeInViewport({ ratio: 1 });
   await shot(page, root, "full");
+  await search.fill("Jonas");
+  const scheduled = root.getByRole("button", { name: "Start conversation with Jonas Reed" });
+  await expect(scheduled).toContainText("14:30");
+  await expect(scheduled).toHaveAttribute("data-ref", "other");
+  await scheduled.getByText("Jonas Reed").click();
+  await expect(dialog.locator("#sd-live-title")).toContainText("Jonas Reed");
+  await click("Back to preparation", dialog);
+  await click("Close", dialog);
+  await search.fill("");
   await page.setViewportSize({ width: 835, height: 800 });
   await shot(page, root, "tablet");
   await page.evaluate(() => {
@@ -105,6 +113,64 @@ test("First conversation, personal brief and recap use only the selected person'
   await shot(page, root, "recap");
   expect(data.plans[staffId].meetings.find(m => m.id === "today")).toMatchObject({ status: "completed", time: "10:00" });
   expect(data.plans["assistant-1"].meetings[0].status).toBe("scheduled");
+  expect(errors).toEqual([]);
+});
+
+test("First visit shows the whole staff, keeps profile access and starts directly from a name", async ({ page }) => {
+  const { root, data, click, dialog, field, errors } = await setup(page);
+  const names = ["Amie Clark", "Ben Rivera", "Cam Diaz", "Cora Gomez", "David Lincoln", "Elly Blake", "Erin Smith",
+    "Fran Martin", "Gabe Watson", "Helen Foster", "Hugo Kelly", "Jack Ford", "Jason Pierce", "Kate Davis",
+    "Lucas Morgan", "Miles Quinn", "Nora Stone", "Peter Chan", "Theo Harris"];
+  const roles = ["-", "Coach", "Head of Scouting", "Sporting Director", "Assistant Coach", "Performance Analyst", "Head of Medical"];
+  data.staff = [data.staff[1], ...names.map((name, i) => ({
+    id: i ? "staff-" + i : staffId, name, role: roles[i % roles.length], canManage: true,
+  }))];
+  await page.setViewportSize({ width: 1470, height: 763 });
+  await click("Refresh");
+  const roster = root.locator(".sd-welcome");
+  const choices = roster.locator(".sd-choice");
+  await expect(choices).toHaveCount(20);
+  await expect(choices.last()).toContainText("You");
+  await expect(choices.first().locator("small")).toHaveCount(0);
+  await shot(page, root, "team");
+  const last = choices.last().getByRole("button", { name: /Start conversation/ });
+  await expect(last).toBeInViewport({ ratio: 1 });
+  for (const width of [1024, 835, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await shot(page, root, "team-" + width);
+    await expect(choices.first().getByRole("button", { name: "Start conversation with Amie Clark" })).toBeInViewport({ ratio: 1 });
+    await expect(choices.first().getByRole("button", { name: "Open profile for Amie Clark" })).toBeInViewport({ ratio: 1 });
+  }
+  await page.setViewportSize({ width: 1470, height: 763 });
+  await page.evaluate(() => {
+    document.body.classList.add("is-dark-mode");
+    document.body.dataset.themeMode = "dark";
+  });
+  await expect(root.locator(".sdp")).toHaveCSS("--sd-paper", "#1a2a3b");
+  await shot(page, root, "team-dark");
+  await page.evaluate(() => {
+    document.body.classList.remove("is-dark-mode");
+    document.body.dataset.themeMode = "light";
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const find = roster.getByRole("searchbox");
+  await find.fill("xyz missing");
+  await expect(roster.getByText("No staff match your search.")).toBeVisible();
+  await find.fill("Coach");
+  await expect(choices.last()).toContainText("QA Manager");
+  await expect(choices.last()).toBeVisible();
+  await find.fill("Amie");
+  await roster.getByRole("button", { name: "Start conversation with Amie Clark" })
+    .getByText("Amie Clark", { exact: true }).click();
+  await expect(dialog.locator("#sd-live-title")).toContainText("Amie Clark");
+  await field("notes").fill("Private draft");
+  await click("Pause", dialog);
+  await expect(roster.getByRole("button", { name: /Start conversation/ })).toHaveCount(0);
+  await click("Open profile for Amie Clark");
+  await expect(root.locator(".sd-welcome")).toHaveCount(0);
+  await click("Resume conversation");
+  await expect(field("notes")).toHaveValue("Private draft");
+  expect(data.plans[staffId].version).toBe(0);
   expect(errors).toEqual([]);
 });
 

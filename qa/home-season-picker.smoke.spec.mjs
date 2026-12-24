@@ -232,7 +232,7 @@ async function openHome(page, baseURL, {
   });
   await page.goto(`/?workspace=${workspace}`, { waitUntil: "domcontentloaded" });
   if (workspace === "home") await waitForHome(page);
-  else await page.waitForFunction(() => window.__footballScienceAppReady && document.body.dataset.activeWorkspace === "admin");
+  else await page.waitForFunction(id => window.__footballScienceAppReady && document.body.dataset.activeWorkspace === id, workspace);
   const picker = page.locator(`${clubsPanel} #homeSeasonPicker`);
   const calendar = page.locator("#dashboardSchedulePreview");
   const matches = page.locator(".dashboard-upcoming-lineup-card");
@@ -342,11 +342,7 @@ test("Home To-do has a clickable heading and a clear empty state at desktop and 
   for (const width of [1180, 390]) {
     await page.setViewportSize({ width, height: 763 });
     await expect(card.getByRole("button", { name: "View all" })).toBeVisible();
-    const shortcut = card.getByRole("button", { name: "Training reflections" });
-    await expect(shortcut.locator(".home-symbol svg")).toBeVisible();
-    const [body, action] = await Promise.all([status.boundingBox(), shortcut.boundingBox()]);
-    expect(action.y).toBeGreaterThanOrEqual(body.y + body.height);
-    expect(action.height).toBeGreaterThanOrEqual(40);
+    await expect(card.getByRole("button", { name: "Training reflections" })).toHaveCount(0);
     await card.screenshot({ path: info.outputPath("todo-clear-" + width + ".png") });
     if (width === 1180) {
       await page.evaluate(() => document.body.classList.add("is-dark-mode"));
@@ -354,10 +350,6 @@ test("Home To-do has a clickable heading and a clear empty state at desktop and 
       await card.screenshot({ path: info.outputPath("todo-dark.png") });
       await page.evaluate(() => document.body.classList.remove("is-dark-mode"));
     }
-    await shortcut.press("Enter");
-    await expect(page.locator(".home-reflections")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(shortcut).toBeFocused();
     const title = await card.getByRole("heading").boundingBox();
     await page.mouse.click(title.x + 4, title.y + 4);
     const dialog = page.getByRole("dialog", { name: "Notifications" });
@@ -372,7 +364,33 @@ test("Home To-do has a clickable heading and a clear empty state at desktop and 
   await expect(card.locator(".home-todo-clear")).toHaveCount(0);
 });
 
-test("Home To-do opens training history directly without acknowledging unread messages", async ({ page, baseURL }, info) => {
+const reflectionShortcut = page => page.locator("#sessionPlannerWorkspace").getByRole("button", { name: "Training reflections" });
+
+test("Training reflections is an icon just before Print in Team and GK mode", async ({ page, baseURL }, info) => {
+  const feed = { canReflect: true, notices: [] };
+  await openHome(page, baseURL, { role: "coach", workspace: "session-planner", feed });
+  const shortcut = reflectionShortcut(page);
+  const print = page.locator("[data-session-open-reflections] + [data-session-open-print]");
+  for (const width of [1470, 390]) {
+    await page.setViewportSize({ width, height: 763 });
+    if (width === 390) await page.getByRole("button", { name: "GK mode" }).click();
+    await expect(shortcut).toHaveText("");
+    await expect(shortcut.locator("svg")).toBeVisible();
+    await expect(print).toHaveAccessibleName(width === 390 ? "Print goalkeeper plan" : "Print");
+    const [a, b] = await Promise.all([shortcut.boundingBox(), print.boundingBox()]);
+    expect(a.x + a.width).toBeLessThanOrEqual(b.x);
+    expect(a.y).toBeCloseTo(b.y, 0);
+    expect(a.height).toBeCloseTo(b.height, 0);
+    expect(a.width).toBeCloseTo(b.width, 0);
+    await page.locator(".session-blocks-card .session-card-head").screenshot({ path: info.outputPath("session-header-" + width + ".png") });
+    await shortcut.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Training reflections" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(shortcut).toBeFocused();
+  }
+});
+
+test("Session Planner opens training history without acknowledging Home To-do messages", async ({ page, baseURL }, info) => {
   const feed = { canReflect: true, notices: [scheduleChanges()[0]] };
   await openHome(page, baseURL, { role: "coach", feed });
   const card = page.locator("[data-home-notifications]");
@@ -397,9 +415,12 @@ test("Home To-do opens training history directly without acknowledging unread me
         box.left > row.left + row.width / 2 && box.right < row.right && box.top > row.top && box.bottom < row.bottom;
     }))).toBe(true);
     await card.screenshot({ path: info.outputPath("home-todo-" + width + ".png") });
-    await card.getByRole("button", { name: "Training reflections" }).click();
+    await expect(card.getByRole("button", { name: "Training reflections" })).toHaveCount(0);
+    await switchWorkspace(page, "session-planner");
+    await reflectionShortcut(page).click();
     await expect(history).toBeHidden();
     await page.locator(".home-reflections [data-close]").click();
+    await switchWorkspace(page, "home");
     await expect(dots).toHaveCount(visible);
     await expect(page.locator("#homeNotifications")).toHaveAttribute("data-unread");
     if (width === 1470) {
@@ -515,7 +536,7 @@ for (const [role, kinds, sticky] of [
       const kind = await row.getAttribute("data-notice-kind");
       await expect(row.locator(".home-unread-dot")).toHaveCount(unread.includes(kind) ? 1 : 0);
     }
-    await expect(card.locator("[data-reflections]")).toBeVisible({ visible: role === "coach" });
+    await expect(card.locator("[data-reflections]")).toHaveCount(0);
     await card.screenshot({ path: info.outputPath(`home-${role}-notifications.png`) });
     const dialog = page.getByRole("dialog", { name: "Notifications" });
     await card.locator("[data-notices-all]").click();
@@ -732,7 +753,8 @@ test("Training feedback survives dismissal, reload and failed saves until the te
   await expect(bell).not.toHaveAttribute("data-unread");
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForHome(page);
-  await card.locator("[data-reflections]").click();
+  await switchWorkspace(page, "session-planner");
+  await reflectionShortcut(page).click();
   await expect(reflection.locator(".reflection-history")).toContainText(answers.worked);
   await expect(reflection).not.toContainText(thoughts.performance);
   await reflection.screenshot({ path: info.outputPath("training-history.png") });
@@ -743,6 +765,7 @@ test("Training feedback survives dismissal, reload and failed saves until the te
   await reflection.locator('.reflection-modes [data-switch="personal"]').click();
   await expect(reflection.locator(".reflection-history")).toContainText(thoughts.performance);
   await reflection.locator("[data-close]").click();
+  await switchWorkspace(page, "home");
   await expect(review).toHaveCount(0);
 });
 
@@ -750,7 +773,8 @@ for (const role of ["admin", "performance"]) {
   test("Individual reflections for an authorized reader are separate and read-only · " + role, async ({ page, baseURL }, info) => {
     const feed = { readers: true, reads: 0, canReflect: role === "admin", writes: [], notices: [] };
     await openHome(page, baseURL, { role, feed });
-    const shortcut = page.locator("[data-home-notifications] [data-reflections]");
+    await switchWorkspace(page, "session-planner");
+    const shortcut = reflectionShortcut(page);
     await shortcut.click();
     const dialog = page.locator(".home-reflections");
     if (role === "admin") {

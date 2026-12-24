@@ -233,8 +233,12 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
   gap: .4rem .5rem;
 }
 
+#sessionPlannerWorkspace:not([data-can-reflect]) [data-session-open-reflections] {
+  display: none;
+}
+
 #sessionPlannerWorkspace .session-media-toolbar button,
-#sessionPlannerWorkspace :is(.session-builder-action-icon, [data-session-open-print]) {
+#sessionPlannerWorkspace :is(.session-builder-action-icon, [data-session-open-print], [data-session-open-reflections]) {
   display: inline-grid;
   place-items: center;
   width: 2.35rem;
@@ -250,7 +254,7 @@ body.is-dark-mode.is-dashboard-chat-closed[data-active-workspace="session-planne
 }
 
 #sessionPlannerWorkspace .session-media-actions svg,
-#sessionPlannerWorkspace :is(.session-builder-action-icon, [data-session-open-print], .session-total-time-chip) svg {
+#sessionPlannerWorkspace :is(.session-builder-action-icon, [data-session-open-print], [data-session-open-reflections], .session-total-time-chip) svg {
   width: 1.1rem;
   height: 1.1rem;
   fill: none;

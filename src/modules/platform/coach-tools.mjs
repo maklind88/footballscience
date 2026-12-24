@@ -22,6 +22,7 @@ const symbols = {
 export function bindCoachTools(options) {
   const { doc } = options;
   const bell = doc.getElementById("homeNotifications");
+  const planner = doc.getElementById("sessionPlannerWorkspace");
   const hub = doc.getElementById("hubShell");
   if (!bell || !hub) return;
   dockWorkspaceTools(hub);
@@ -53,10 +54,6 @@ export function bindCoachTools(options) {
   const history = createReminderHistory(doc.defaultView);
   const updateHome = createHomeNotifications({
     doc, openAll: openNotifications,
-    onReflect(owner) {
-      if (!owner || scope() !== owner || api.getActive() !== "home" || !feed.status().canReflect) return updateBell();
-      return feed.reflect();
-    },
     onRead(owner, item, open, playerId) {
       if (!owner || scope() !== owner || api.getActive() !== "home") return updateBell();
       const row = pending().unread?.find(row => row.type !== "review"
@@ -70,6 +67,12 @@ export function bindCoachTools(options) {
   const viewed = new Set();
   const onChange = () => dialog.open ? render() : updateBell();
   const feed = createRoleNotices({ api, scope, onChange });
+  const canOpenReflections = () => api.getActive() === "session-planner" && Boolean(feed.status().canReflect);
+  planner?.addEventListener("click", event => {
+    if (!event.target.closest("[data-session-open-reflections]")) return;
+    if (!canOpenReflections()) return updateBell();
+    feed.reflect();
+  });
   const review = api.bindReviewReminders?.({ api, owner: scope, onChange });
   const account = createReminderAccount({
     win: doc.defaultView, scope, history, today: () => api.dashboard.getTodayValue(),
@@ -92,6 +95,8 @@ export function bindCoachTools(options) {
     return { unread: checking ? null : visible, due: waiting ? [] : due };
   }
   function updateBell(rows = pending().unread) {
+    // The planner replaces its toolbar when the date or training mode changes.
+    planner?.toggleAttribute("data-can-reflect", canOpenReflections());
     const unread = Boolean(rows?.some(isUnreadNotice));
     bell.toggleAttribute("data-unread", unread);
     bell.setAttribute("aria-label", unread ? "Notifications, unread" : "Notifications");

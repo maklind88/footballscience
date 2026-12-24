@@ -61,24 +61,6 @@
 .home-notifications header button:focus-visible::before { outline: 2px solid var(--fs-control-action); border-radius: .7rem; }
 .home-coach-day .home-notifications header button:focus-visible { outline: none; }
 .home-notifications header button svg { width: .92rem; }
-.home-coach-day .home-notifications [data-reflections][hidden] { display: none; }
-.home-coach-day .home-notifications [data-reflections] {
-  flex: none;
-  min-height: 2.75rem;
-  padding: .25rem .3rem;
-  gap: .72rem;
-  color: var(--home-ink);
-  font-size: .84rem;
-}
-.home-notifications [data-reflections] .home-symbol {
-  background: linear-gradient(135deg, #efeaff, #dcd4ff);
-  color: #5741a5;
-}
-.home-notifications [data-reflections] .home-symbol svg { width: 1.2rem; height: 1.2rem; }
-.home-notifications [data-reflections] > svg { width: .92rem; color: var(--home-link); margin-left: auto; }
-.home-notice-body:has(.home-notice, .home-notice-detail):has(+ [data-reflections]:not([hidden])) {
-  border-bottom: 1px solid var(--home-line);
-}
 .home-notice-detail ul { list-style: none; padding: 0; margin: 0; width: 100%; max-height: 10rem; overflow: auto; }
 .home-notice-detail li button { width: 100%; justify-content: space-between; text-align: left; }
 .home-notice-body { display: grid; flex: 1; min-width: 0; }
@@ -197,7 +179,7 @@ body.is-dark-mode :is(.home-notice, .coach-tool-result).has-senders { --sender-i
 .home-notice-detail button svg { width: 1rem; }
 @container home-notices (max-width: 21rem) {
   .home-coach-day .home-notifications .home-notice { gap: .55rem; }
-  .home-notifications header, .home-notice-body, .home-notifications [data-reflections] { margin-inline: -.28rem; }
+  .home-notifications header, .home-notice-body { margin-inline: -.28rem; }
   .home-notifications header { gap: .6rem; }
 }
 @media (pointer: coarse) {

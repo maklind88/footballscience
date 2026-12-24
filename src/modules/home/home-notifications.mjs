@@ -13,10 +13,6 @@ export function renderHomeNotificationMount() {
       <button type="button" data-notices-all aria-haspopup="dialog">View all ${homeIcon("right")}</button>
     </header>
     <div class="home-notice-body" aria-live="polite"><p role="status">Checking notifications…</p></div>
-    <button type="button" data-reflections aria-haspopup="dialog" hidden>
-      <span class="home-symbol">${homeIcon("notebook")}</span>
-      Training reflections ${homeIcon("right")}
-    </button>
   </section>`;
 }
 
@@ -82,7 +78,7 @@ function details(row) {
 }
 
 // The bell owns permissions, read receipts and navigation. A preview never marks a row read.
-export function createHomeNotifications({ doc, openAll, onRead, onReflect }) {
+export function createHomeNotifications({ doc, openAll, onRead }) {
   let root, selected, owner, lastMarkup, partial;
   let preview = [];
 
@@ -101,7 +97,6 @@ export function createHomeNotifications({ doc, openAll, onRead, onReflect }) {
     const button = event.target.closest("button");
     if (!button || !root?.contains(button)) return;
     if (button.hasAttribute("data-notices-all")) return openAll();
-    if (button.hasAttribute("data-reflections")) return onReflect(owner);
     if (button.hasAttribute("data-notice-index")) {
       selected = preview?.[Number(button.dataset.noticeIndex)];
       if (selected?.kind === "training-review" || (selected?.kind === "reflections" && selected.playerId)) {
@@ -139,7 +134,6 @@ export function createHomeNotifications({ doc, openAll, onRead, onReflect }) {
     partial = status.partial;
     preview = rows?.slice(0, 3) ?? null;
     if (!root) return;
-    root.querySelector("[data-reflections]").hidden = !owner || !status.canReflect;
     const summary = root.querySelector("[data-todo-summary]");
     const label = todoSummary(partial ? null : rows);
     if (summary.textContent !== label) summary.textContent = label;

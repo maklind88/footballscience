@@ -3,6 +3,7 @@ import { formatScheduleDateValue, parseScheduleDateValue } from "../schedule/eve
 import { getSessionPlannerWeekDates } from "./session-planner-date-navigation.mjs";
 import { getReadonlyTacticalView } from "./session-planner-readonly-playback-renderer.mjs";
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
+import { homeIcon } from "../home/home-icons.mjs";
 import { renderSetPieceToolIcon } from "../set-pieces-room/tool-icons.mjs";
 import { newWarmUpTitle } from "./session-planner-warm-up-write.mjs";
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
@@ -381,6 +382,10 @@ export function createSessionPlannerWorkspaceRenderer({
             `}
           </div>
           <div class="session-card-actions">
+            <button type="button" class="session-print-open-button" data-session-open-reflections
+              aria-label="Training reflections" title="Training reflections" aria-haspopup="dialog">
+              ${homeIcon("notebook")}
+            </button>
             <button type="button" class="session-print-open-button" data-session-open-print
               aria-label="${goalkeeperView ? "Print goalkeeper plan" : "Print"}"
               title="${goalkeeperView ? "Print goalkeeper plan" : "Print"}">

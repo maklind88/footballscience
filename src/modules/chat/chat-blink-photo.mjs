@@ -18,6 +18,10 @@ const captionColors = [
   ["White", "#ffffff"], ["Black", "#000000"], ["Coral", "#ff7167"], ["Yellow", "#ffdf46"],
   ["Mint", "#64efb0"], ["Blue", "#65caff"], ["Violet", "#bb9aff"], ["Pink", "#ff89c7"],
 ];
+const backgroundColors = [
+  ["White", "#ffffff"], ["Black", "#000000"], ["Red", "#c22b41"], ["Amber", "#ffcf58"],
+  ["Green", "#006554"], ["Blue", "#185acc"], ["Indigo", "#433390"], ["Pink", "#ab2567"],
+];
 
 // Bright text needs a dark backing. For dark custom colors use a light backing instead.
 function darkText(hex) {
@@ -28,15 +32,76 @@ function darkText(hex) {
   return .2126 * r + .7152 * g + .0722 * b < .18;
 }
 
+function swatches(colors, customName) {
+  return `
+    ${colors.map(([name, hex]) => `<button type="button" value="${hex}" aria-label="${name}" title="${name}"
+      style="--swatch:${hex};--check:${darkText(hex) ? "#fff" : "#0b1519"}"></button>`).join("")}
+    <label class="chat-photo-custom" title="${customName}">
+      <input type="color" aria-label="${customName}" value="#ffffff">
+    </label>`;
+}
+
+function updateSwatches(group, color) {
+  for (const button of group.querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(button.value === color));
+  }
+  group.style.setProperty("--custom-color", color || "#fff");
+}
+
 function updateCaptionTools(session) {
   const { captionTools, textSize, textColor } = session;
   const value = textSize.value + "%";
   textSize.setAttribute("aria-valuetext", value);
   captionTools.querySelector(".chat-photo-percent").textContent = value;
-  for (const button of captionTools.querySelectorAll(".chat-photo-colors button")) {
-    button.setAttribute("aria-pressed", String(button.value === textColor.value));
-  }
-  captionTools.style.setProperty("--custom-color", textColor.value);
+  updateSwatches(captionTools.querySelector(".chat-photo-colors"), textColor.value);
+  updateSwatches(session.backgroundPalette, session.backing);
+  session.backgroundTrigger.disabled = session.textBackground.getAttribute("aria-pressed") !== "true";
+  session.backgroundTrigger.style.setProperty("--backing", session.backing);
+  session.backgroundTrigger.title = "Background color · " + (session.backing || "Auto");
+}
+
+function showBackgroundColors(session, open) {
+  session.backgroundPalette.hidden = !open;
+  session.backgroundTrigger.setAttribute("aria-expanded", String(open));
+}
+
+function bindBackgroundColors(session, refresh) {
+  const { captionTools, dialog } = session;
+  const trigger = captionTools.querySelector(".chat-photo-fill");
+  const palette = captionTools.querySelector(".chat-photo-palette");
+  session.backgroundTrigger = trigger;
+  session.backgroundPalette = palette;
+  const close = () => {
+    showBackgroundColors(session, false);
+    trigger.focus({ preventScroll: true });
+  };
+  const dismiss = event => {
+    if (!palette.hidden && !palette.contains(event.target) && !trigger.contains(event.target)) {
+      showBackgroundColors(session, false);
+    }
+  };
+  dialog.addEventListener("pointerdown", dismiss);
+  dialog.addEventListener("focusin", dismiss);
+  dialog.addEventListener("keydown", event => {
+    if (palette.hidden || event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  });
+  trigger.addEventListener("click", () => showBackgroundColors(session, palette.hidden));
+  palette.addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    session.backing = button.value;
+    palette.querySelector("input").value = session.backing || "#ffffff";
+    close();
+    refresh();
+  });
+  palette.addEventListener("input", event => {
+    session.backing = event.target.value;
+    refresh();
+  });
+  palette.addEventListener("change", close);
 }
 
 function addCaptionTools(session) {
@@ -49,6 +114,14 @@ function addCaptionTools(session) {
       <button type="button" class="chat-photo-background" aria-label="Text background" aria-pressed="true">
         Background<span aria-hidden="true"></span>
       </button>
+      <button type="button" class="chat-photo-fill" aria-label="Background color" aria-expanded="false"></button>
+    </div>
+    <div class="chat-photo-palette" role="group" aria-label="Background colors" hidden>
+      <div class="chat-photo-palette-title">
+        Background color
+        <button type="button" value="" title="Match text contrast" class="chat-photo-auto">Auto</button>
+      </div>
+      <div class="chat-photo-swatches">${swatches(backgroundColors, "Custom background color")}</div>
     </div>
     <label class="chat-photo-size">
       <span aria-hidden="true">A</span>
@@ -56,36 +129,35 @@ function addCaptionTools(session) {
       <strong aria-hidden="true">A</strong>
       <span class="chat-photo-percent" aria-hidden="true"></span>
     </label>
-    <div class="chat-photo-colors" role="group" aria-label="Text color">
-      ${captionColors.map(([name, hex]) => `<button type="button" value="${hex}" aria-label="${name}" title="${name}"
-        style="--swatch:${hex};--check:${darkText(hex) ? "#fff" : "#0b1519"}"></button>`).join("")}
-      <label class="chat-photo-custom" title="Custom color">
-        <input type="color" aria-label="Custom color" value="#ffffff">
-      </label>
+    <div class="chat-photo-colors chat-photo-swatches" role="group" aria-label="Text color">
+      ${swatches(captionColors, "Custom color")}
     </div>`;
   session.caption.after(tools);
   tools.querySelector(".chat-photo-caption-line").prepend(session.caption);
   session.captionTools = tools;
   session.textBackground = tools.querySelector(".chat-photo-background");
   session.textSize = tools.querySelector("input[type=range]");
-  session.textColor = tools.querySelector("input[type=color]");
+  const textColors = tools.querySelector(".chat-photo-colors");
+  session.textColor = textColors.querySelector("input[type=color]");
   const refresh = () => {
     updateCaptionTools(session);
     paintPhotoCaption(session);
   };
-  tools.addEventListener("input", event => {
-    if (event.target !== session.caption) refresh();
+  bindBackgroundColors(session, refresh);
+  session.textSize.addEventListener("input", refresh);
+  session.textColor.addEventListener("input", refresh);
+  session.textBackground.addEventListener("click", event => {
+    const button = session.textBackground;
+    button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+    if (event.detail) session.caption.focus({ preventScroll: true });
+    refresh();
   });
-  tools.addEventListener("click", event => {
+  textColors.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button || tools.disabled) return;
     if (event.detail) session.caption.focus({ preventScroll: true });
-    if (button === session.textBackground) {
-      button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
-    } else {
-      if (session.textColor.value === button.value) return;
-      session.textColor.value = button.value;
-    }
+    if (session.textColor.value === button.value) return;
+    session.textColor.value = button.value;
     refresh();
   });
 }
@@ -121,6 +193,9 @@ export function clearPhotoCaption(session) {
   session.caption.hidden = true;
   session.captionTools.hidden = true;
   session.textBackground.setAttribute("aria-pressed", "true");
+  session.backing = "";
+  session.backgroundPalette.querySelector("input").value = "#ffffff";
+  showBackgroundColors(session, false);
   session.textSize.value = session.textSize.defaultValue;
   session.textColor.value = session.textColor.defaultValue;
   updateCaptionTools(session);
@@ -167,7 +242,7 @@ function drawCaption(session, layer, x, y) {
   ctx.drawImage(session.preview.querySelector("img"), 0, 0);
   // Only toggle the paint. Preserve the position, wrapping and drag target in both modes.
   if (session.textBackground.getAttribute("aria-pressed") === "true") {
-    ctx.fillStyle = box.backing;
+    ctx.fillStyle = session.backing || box.backing;
     ctx.beginPath();
     ctx.roundRect(box.x - width / 2, box.y - height / 2, width, height, size * .35);
     ctx.fill();

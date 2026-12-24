@@ -304,6 +304,17 @@ async function photoTextBounds(canvas) {
   });
 }
 
+async function colorPixels(canvas, rgb) {
+  return canvas.evaluate((layer, [r, g, b]) => {
+    const { data } = layer.getContext("2d").getImageData(0, 0, layer.width, layer.height);
+    let matches = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] === r && data[i + 1] === g && data[i + 2] === b) matches++;
+    }
+    return matches;
+  }, rgb);
+}
+
 test("desktop Take photo keeps the full frame, timer, preview and retakes local", async ({ page }, testInfo) => {
   test.setTimeout(150_000);
   const { writes } = await openChat(page, true);
@@ -354,6 +365,34 @@ test("desktop Take photo keeps the full frame, timer, preview and retakes local"
   await background.press("Space");
   await expect(background).toHaveAttribute("aria-pressed", "true");
   expect(await photoTextBounds(overlay)).toEqual(backed);
+  const fill = dialog.getByRole("button", { name: "Background color", exact: true });
+  const palette = dialog.getByRole("group", { name: "Background colors" });
+  const auto = palette.getByRole("button", { name: "Auto" });
+  const blue = [24, 90, 204];
+  await fill.click();
+  await expect(auto).toHaveAttribute("aria-pressed", "true");
+  await palette.getByRole("button", { name: "Blue" }).click();
+  await expect(palette).toBeHidden();
+  expect(await colorPixels(overlay, blue)).toBeGreaterThan(500);
+  await expect(yellow).toHaveAttribute("aria-pressed", "true");
+  await dialog.screenshot({ path: testInfo.outputPath("blue-background.png") });
+  await background.click();
+  await expect(fill).toBeDisabled();
+  expect(await colorPixels(overlay, blue)).toBe(0);
+  await background.click();
+  expect(await colorPixels(overlay, blue)).toBeGreaterThan(500);
+  await fill.press("Space");
+  await expect(palette.getByRole("button", { name: "Blue" })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("button", { name: "Attach photo" })).toBeInViewport({ ratio: 1 });
+  expect((await palette.boundingBox()).y).toBeGreaterThan((await fill.boundingBox()).y);
+  await dialog.screenshot({ path: testInfo.outputPath("palette.png") });
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+  await expect(fill).toBeFocused();
+  await fill.click();
+  await auto.click();
+  expect(await colorPixels(overlay, blue)).toBe(0);
+  expect(await photoTextBounds(overlay)).toEqual(backed);
   await caption.press("Enter");
   await expect(caption).toBeHidden();
   await expect(size).toBeHidden();
@@ -380,6 +419,8 @@ test("desktop Take photo keeps the full frame, timer, preview and retakes local"
   await caption.clear();
   await expect(dialog.locator("canvas")).toHaveCount(0);
   await expect(dialog.locator("img")).toBeVisible();
+  await fill.click();
+  await palette.getByRole("button", { name: "Red" }).click();
   await background.click();
   await expect(background).toHaveAttribute("aria-pressed", "false");
   await caption.fill("Discard this text");
@@ -399,6 +440,10 @@ test("desktop Take photo keeps the full frame, timer, preview and retakes local"
   await edit.click();
   await expect(caption).toHaveValue("");
   await expect(background).toHaveAttribute("aria-pressed", "true");
+  await fill.click();
+  await expect(auto).toHaveAttribute("aria-pressed", "true");
+  await caption.click();
+  await expect(palette).toBeHidden();
   await expect(size).toHaveValue("100");
   await expect(dialog.getByRole("button", { name: "White" })).toHaveAttribute("aria-pressed", "true");
   await caption.fill("Reset");
@@ -500,10 +545,17 @@ test("desktop media menu stages Blink, preserves a draft and opens incoming medi
   await compose.screenshot({ path: testInfo.outputPath("blink-text-only.png") });
   await caption.press("Enter");
   expect(await photoTextBounds(overlay)).toEqual(plain);
-  expect(await overlay.evaluate(canvas => {
-    const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
-    return pixels.some((r, i) => i % 4 === 0 && r === 101 && pixels[i + 1] === 202 && pixels[i + 2] === 255);
-  })).toBe(true);
+  expect(await colorPixels(overlay, [101, 202, 255])).toBeGreaterThan(0);
+  await edit.click();
+  await background.click();
+  await compose.getByRole("button", { name: "Background color", exact: true }).click();
+  await compose.getByLabel("Custom background color", { exact: true }).fill("#33216a");
+  await expect(compose.getByRole("group", { name: "Background colors" })).toBeHidden();
+  await compose.screenshot({ path: testInfo.outputPath("blink-custom-background.png") });
+  await caption.press("Enter");
+  expect(await colorPixels(overlay, [51, 33, 106])).toBeGreaterThan(500);
+  expect(await colorPixels(overlay, [101, 202, 255])).toBeGreaterThan(0);
+  expect(await photoTextBounds(overlay)).toMatchObject({ x: expect.closeTo(.78, 2), y: expect.closeTo(.11, 2) });
   const expectedPhoto = await overlay.evaluate(canvas => canvas.toDataURL("image/jpeg", .88).split(",")[1]);
   await compose.screenshot({ path: testInfo.outputPath("caption.png") });
   await compose.getByText("Send Blink", { exact: true }).click();
@@ -603,6 +655,12 @@ test("desktop Blink positions text within a letterboxed portrait photo", async (
   const small = await photoTextBounds(canvas);
   expect(small.bottom + small.top).toBeGreaterThan(large.bottom + large.top);
   await page.setViewportSize({ width: 1024, height: 540 });
+  await dialog.getByRole("button", { name: "Background color", exact: true }).click();
+  const palette = dialog.getByRole("group", { name: "Background colors" });
+  await expect(palette).toBeInViewport({ ratio: 1 });
+  await dialog.screenshot({ path: testInfo.outputPath("portrait-palette.png") });
+  await palette.getByRole("button", { name: "Amber" }).click();
+  expect(await colorPixels(canvas, [255, 207, 88])).toBeGreaterThan(100);
   await expect(size).toBeInViewport({ ratio: 1 });
   await expect(custom).toBeInViewport({ ratio: 1 });
   const track = await size.boundingBox();

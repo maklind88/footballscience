@@ -4991,6 +4991,13 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
   await page.mouse.up();
   await expect.poll(yellowText).toMatchObject({ hasBacking: false, x: expect.closeTo(.3, 1), y: expect.closeTo(.35, 1) });
   expect((await yellowText()).span).toBeGreaterThan(original.span);
+  await edit.click();
+  await background.click();
+  await camera.getByRole("button", { name: "Background color", exact: true }).click();
+  await camera.getByLabel("Custom background color", { exact: true }).fill("#7925b8");
+  await expect(size).toHaveValue("105");
+  await caption.press("Enter");
+  expect(await yellowText()).toMatchObject({ x: expect.closeTo(.3, 1), y: expect.closeTo(.35, 1) });
   const expectedPhoto = await overlay.evaluate(canvas => canvas.toDataURL("image/jpeg", .88).split(",")[1]);
   const send = chat.getByRole("button", { name: "Send message", exact: true });
   try {
@@ -5027,6 +5034,24 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
   const upload = await new Response(uploads[0], { headers: { "Content-Type": uploadType } }).formData();
   const uploadedPhoto = Buffer.from(await upload.get("file").arrayBuffer());
   expect(uploadedPhoto.equals(Buffer.from(expectedPhoto, "base64"))).toBe(true);
+  // Check the chosen purple on the uploaded photo, allowing for JPEG compression.
+  const purplePixels = await page.evaluate(async encoded => {
+    const photo = new Image();
+    photo.src = "data:image/jpeg;base64," + encoded;
+    await photo.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = photo.naturalWidth;
+    canvas.height = photo.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(photo, 0, 0);
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let matches = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (Math.abs(data[i] - 121) < 15 && Math.abs(data[i + 1] - 37) < 15 && Math.abs(data[i + 2] - 184) < 15) matches++;
+    }
+    return matches;
+  }, uploadedPhoto.toString("base64"));
+  expect(purplePixels).toBeGreaterThan(150);
   expect(chatActions.some(({ action }) => action === "sendMessage")).toBe(false);
 
   await send.click();

@@ -5,6 +5,7 @@
 @import url("./src/modules/chat/chat-desktop-inbox.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-desktop-overlays.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-attachment-menu.css") layer(chat-desktop);
+@import url("./src/modules/chat/chat-photo-caption.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-media-menu.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-blink-composer.css") layer(chat-desktop);
 @import url("./src/modules/chat/chat-blink.css") layer(chat-desktop);

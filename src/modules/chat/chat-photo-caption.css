@@ -1,0 +1,257 @@
+/* Keep every corner reachable while positioning text in either photo editor. */
+dialog:is(.dashboard-chat-camera-dialog, .dashboard-chat-blink-composer).is-captioning {
+  --review-footer: 4.5rem;
+  background: #0b1519;
+  overflow: auto;
+}
+dialog.dashboard-chat-blink-composer.is-captioning { --review-footer: 5.75rem; }
+dialog.is-captioning:has(> .chat-photo-tools:not([hidden])) { --caption-height: 6.75rem; }
+dialog.is-captioning :is(.chat-camera-frame, .blink-stage) {
+  margin-block: 4rem var(--review-footer);
+  min-height: 8rem;
+  max-height: calc(100dvh - 6rem - var(--review-footer) - var(--caption-height, 0rem));
+}
+dialog.is-captioning :is(.chat-camera-frame, .blink-stage) header {
+  top: -4rem;
+  height: 4rem;
+  padding: 0 1rem;
+  background: none;
+}
+dialog.is-captioning :is(.chat-camera-frame, .blink-stage) footer {
+  top: 100%;
+  bottom: auto;
+  height: var(--review-footer);
+  padding: 0 1rem calc(var(--review-footer) - 4.5rem);
+  background: none;
+}
+dialog.is-captioning button:not([data-dashboard-chat-blink-send], [data-dashboard-chat-camera-attach]) {
+  background: #ffffff1c !important;
+}
+dialog.is-captioning button[aria-expanded="true"] {
+  background: #fff !important;
+  color: #09634e !important;
+}
+dialog.is-captioning canvas {
+  touch-action: none;
+  user-select: none;
+}
+dialog.is-captioning canvas:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+dialog.is-captioning .chat-photo-caption-line {
+  display: flex;
+  flex: 0 0 100%;
+  align-items: center;
+  gap: .75rem;
+  min-width: 0;
+}
+dialog.is-captioning .chat-photo-tools button.chat-photo-fill {
+  height: 2.35rem;
+  padding: 0 .75rem 0 .38rem !important;
+  gap: .55rem;
+  background: #ffffff1c !important;
+  color: white !important;
+}
+dialog.is-captioning .chat-photo-tools button.chat-photo-fill[aria-expanded="true"] {
+  background: white !important;
+  color: #09634e !important;
+}
+.chat-photo-fill::before {
+  content: "";
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 50%;
+  background: var(--backing, linear-gradient(135deg, #fff 50%, #10191c 50%));
+  box-shadow: inset 0 0 0 1px #ffffff66;
+}
+.chat-photo-fill::after {
+  content: "";
+  width: .38rem;
+  height: .38rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.chat-photo-fill[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+.chat-photo-fill:disabled { opacity: .45; cursor: default; }
+/* Use the same row as text styling, leaving the preview and send action unobstructed. */
+.chat-photo-tools:has(.chat-photo-palette:not([hidden])) > :is(.chat-photo-size, .chat-photo-colors) {
+  display: none;
+}
+.chat-photo-palette {
+  display: flex;
+  flex: 0 0 100%;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: inherit;
+  min-width: 0;
+}
+.chat-photo-palette-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  flex: 1 1 12rem;
+  font-size: .85rem;
+  font-weight: 550;
+}
+dialog.is-captioning .chat-photo-palette .chat-photo-auto {
+  height: 1.95rem;
+  padding: 0 .7rem !important;
+  font-size: .82rem !important;
+}
+dialog.is-captioning .chat-photo-palette .chat-photo-auto[aria-pressed="true"] {
+  background: white !important;
+  color: #0b1519 !important;
+}
+dialog.is-captioning .chat-photo-caption-line input[type=text] {
+  flex: 1;
+  min-width: 0;
+  height: 2.6rem;
+  margin: 0;
+}
+dialog.is-captioning .chat-photo-tools button.chat-photo-background {
+  flex: none;
+  gap: .6rem;
+  height: 2.6rem;
+  padding: 0 !important;
+  background: transparent !important;
+  color: #edf4f5 !important;
+  font: 550 .85rem/1.2 -apple-system, BlinkMacSystemFont, system-ui, sans-serif !important;
+}
+.chat-photo-background span {
+  display: flex;
+  align-items: center;
+  width: 2.5rem;
+  height: 1.5rem;
+  padding: .15rem;
+  border-radius: 1rem;
+  background: #536065;
+}
+.chat-photo-background span::after {
+  content: "";
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #0004;
+}
+.chat-photo-background[aria-pressed="true"] span { background: #16ab82; }
+.chat-photo-background[aria-pressed="true"] span::after { transform: translateX(1rem); }
+@media (prefers-reduced-motion: no-preference) {
+  .chat-photo-background span { transition: background-color .15s ease; }
+  .chat-photo-background span::after { transition: transform .15s ease; }
+}
+dialog.is-captioning .chat-photo-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem 1.35rem;
+  margin: 0;
+  padding: 0 1.25rem 1.15rem;
+  min-inline-size: 0;
+  border: 0;
+  color: white;
+}
+.chat-photo-tools .chat-photo-size {
+  display: flex;
+  flex: 1 1 12rem;
+  align-items: center;
+  gap: .7rem;
+  margin: 0;
+  font-size: .78rem;
+  font-weight: 600;
+  color: #edf4f5;
+}
+.chat-photo-size strong { font-size: 1.25rem; font-weight: 550; }
+.chat-photo-size .chat-photo-percent {
+  min-width: 4ch;
+  font-size: .8rem;
+  text-align: right;
+  color: #c3cfd2;
+  font-variant-numeric: tabular-nums;
+}
+.chat-photo-size input[type=range] {
+  flex: 1;
+  min-width: 4rem;
+  width: 100%;
+  height: 1.75rem;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  color-scheme: dark;
+  accent-color: #fff;
+}
+.chat-photo-swatches {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(.35rem, 1vw, .85rem);
+  max-width: 100%;
+  margin-inline: auto;
+}
+dialog.is-captioning .chat-photo-swatches button,
+dialog.is-captioning .chat-photo-custom {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 1 1.95rem;
+  width: 1.95rem;
+  min-width: 1.4rem;
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 0 !important;
+  border: 0;
+  border-radius: 50% !important;
+  background: transparent !important;
+  cursor: pointer;
+}
+.chat-photo-swatches button::before,
+.chat-photo-custom::before {
+  content: "";
+  position: absolute;
+  inset: .13rem;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px #ffffff47;
+}
+.chat-photo-swatches button[aria-pressed="true"]::before {
+  box-shadow: 0 0 0 2px #0b1519, 0 0 0 4px white;
+}
+.chat-photo-swatches button[aria-pressed="true"]::after {
+  content: "";
+  width: .6rem;
+  height: .3rem;
+  border-left: 2px solid var(--check);
+  border-bottom: 2px solid var(--check);
+  transform: translateY(-1px) rotate(-45deg);
+}
+.chat-photo-custom::before {
+  background: conic-gradient(#ff677d, #ffd83e, #63eea8, #54c9ff, #aa79ff, #ff677d);
+}
+.chat-photo-custom::after {
+  content: "";
+  position: absolute;
+  inset: .44rem;
+  background: var(--custom-color);
+  border-radius: 50%;
+}
+:is(.chat-photo-colors, .chat-photo-palette):not(:has([aria-pressed="true"])) .chat-photo-custom::before {
+  box-shadow: 0 0 0 2px #0b1519, 0 0 0 4px white;
+}
+.chat-photo-custom input[type=color] {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.chat-photo-swatches button[aria-pressed="false"]:hover::before,
+.chat-photo-custom:hover::before { inset: 0; }
+dialog.is-captioning .chat-photo-tools :is(button:focus-visible, .chat-photo-custom:focus-within) {
+  outline: 2px solid #b7eeff;
+  outline-offset: 3px;
+}

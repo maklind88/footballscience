@@ -205,6 +205,15 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
     if (width > 560) expectSameRow(before.team, before.staff);
     else expectCardBelow(before.staff, before.team);
     await page.screenshot({ path: info.outputPath("timeline.png"), fullPage: true });
+    if (width === 1180) {
+      await page.evaluate(() => document.body.classList.add("is-dark-mode"));
+      const primary = banner.getByRole("button", { name: "Open session" });
+      await expect.poll(() => primary.evaluate(button =>
+        getComputedStyle(button).backgroundColor !== getComputedStyle(button.closest(".home-feature")).backgroundColor
+      )).toBe(true);
+      await page.locator(".home-feature").screenshot({ path: info.outputPath("home-midnatt.png") });
+      await page.evaluate(() => document.body.classList.remove("is-dark-mode"));
+    }
     await training.focus();
     await page.clock.fastForward(22000);
     await expect(training).toBeFocused();

@@ -45,10 +45,10 @@ function heroActions(day, access) {
     : details ? `data-home-activity="${main.index}"` : access.schedule ? `data-dashboard-open-schedule-date="${esc(date)}"` : "";
   if (!target) return "";
   if (main?.type === "match" && access.matchDate === date) {
-    return `<button type="button" data-home-pick="match-squad">Match squad ${icon("arrow")}</button>
+    return `<button type="button" class="is-primary" data-home-pick="match-squad">Match squad ${icon("arrow")}</button>
       <button type="button" data-home-pick="starting-xi">Starting XI ${icon("right")}</button>`;
   }
-  return `<button type="button" ${target}>
+  return `<button type="button" class="is-primary" ${target}>
       ${training && access.session ? "Open session" : details ? "View activity" : main ? "Open Schedule" : "Day schedule"} ${icon("arrow")}</button>
     ${training && access.period ? `<button type="button" data-dashboard-open-periodization-date="${esc(date)}">Periodization ${icon("go")}</button>` : ""}`;
 }

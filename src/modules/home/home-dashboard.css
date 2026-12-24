@@ -191,15 +191,13 @@ body.is-dark-mode .home-coach-day {
   color: var(--home-link);
   gap: .45rem;
 }
-.home-coach-day .home-actions button:first-child {
+.home-coach-day .home-actions button.is-primary {
   padding-inline: .81rem;
   background: #182d4a;
   color: #fff;
   font-weight: 660;
 }
-.home-coach-day .home-actions button:first-child:hover { background: #284a75; }
-body.is-dark-mode .home-actions button:first-child { background: #d3e4fc; color: #152137; }
-body.is-dark-mode .home-actions button:first-child:hover { background: #b5d2ff; }
+.home-coach-day .home-actions button.is-primary:hover { background: #284a75; }
 .home-coach-day .home-actions button > svg { width: 1rem; }
 
 .home-meetings {
@@ -385,7 +383,7 @@ body.is-dark-mode .home-activity-time { background: var(--fs-control-selection);
   .home-feature-info { font-size: .78rem; gap: .42rem .65rem; }
   .home-banner .home-actions { gap: .25rem; margin-top: 1rem; }
   .home-coach-day .home-actions button { font-size: .75rem; padding-inline: .32rem; gap: .32rem; }
-  .home-coach-day .home-actions button:first-child { padding-inline: .625rem; }
+  .home-coach-day .home-actions button.is-primary { padding-inline: .625rem; }
 }
 
 @container home-activity (max-width: 21rem) {

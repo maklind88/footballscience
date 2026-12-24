@@ -6,14 +6,18 @@ const { relayAuth } = require("./session-relay.cjs");
 const maxWindow = 60 * 60_000;
 const maxPlayers = 32;
 
-const canonicalUuid = (value) => isUuid(value) && value.length === 36 && value === value.toLowerCase();
+const canonicalUuid = (value) => typeof value === "string" && isUuid(value) && value.length === 36 && value === value.toLowerCase();
+
+function validPlayerIds(playerIds) {
+  return Array.isArray(playerIds) && playerIds.length > 0 && playerIds.length <= maxPlayers
+    && new Set(playerIds).size === playerIds.length && playerIds.every(canonicalUuid);
+}
 
 function validRequest(body, now) {
   const { since, playerIds } = body || {};
   const start = typeof since === "string" ? Date.parse(since) : NaN;
   return Number.isFinite(start) && start <= now && now - start <= maxWindow && new Date(start).toISOString() === since
-    && Object.keys(body).length === 2 && Array.isArray(playerIds) && playerIds.length > 0 && playerIds.length <= maxPlayers
-    && new Set(playerIds).size === playerIds.length && playerIds.every(canonicalUuid);
+    && Object.keys(body).length === 2 && validPlayerIds(playerIds);
 }
 
 async function readNotificationLinks(playerIds, queryRows, { scoped = false } = {}) {
@@ -40,6 +44,10 @@ function createShareNotificationStatus({ env, config, now, authorizationMessage,
     }
     return sendJson(res, 200, { ok: true, shares: await readShares(body, current) });
   }, { config });
+  return authorizeNotificationStatus(readStatus, env, authorizationMessage);
+}
+
+function authorizeNotificationStatus(readStatus, env, authorizationMessage) {
   return (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
     if (req.method !== "POST") return readStatus(req, res);
@@ -51,4 +59,4 @@ function createShareNotificationStatus({ env, config, now, authorizationMessage,
   };
 }
 
-module.exports = { createShareNotificationStatus, readNotificationLinks };
+module.exports = { authorizeNotificationStatus, createShareNotificationStatus, readNotificationLinks, validPlayerIds };

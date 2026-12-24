@@ -1,4 +1,5 @@
 const { readBackupStateEntry } = require("./app-state-backup-source.js");
+const { withTrainingTimes } = require("./performance-rpe-plan.js");
 const { buildSupabaseKeyHeaders, readConfig } = require("./supabase-admin.js");
 const { fetchRows } = require("./leaderboard-database.js");
 const { isUuid } = require("./leaderboard-contract.js");
@@ -132,6 +133,11 @@ async function readPerformanceActivities(week, end, readState = readSnapshot) {
   return (await readScheduleActivities(week, end, readState)).filter(({ type }) => activityTypes.has(type));
 }
 
+async function readRpeActivities(from, end, { readState = readSnapshot, readMinutes } = {}) {
+  const events = await readScheduleActivities(from, end, readState);
+  return (await withTrainingTimes(events, readMinutes)).filter(({ type }) => activityTypes.has(type));
+}
+
 async function readPerformanceSources(week, end, readState = readSnapshot, { squadOnly = true, includeHome = false } = {}) {
   const [squad, schedule, { selectActivePerformanceProfiles, selectPerformanceSquadPlayers, positionLabel }] = await Promise.all([
     readRosterState(readState), readScheduleActivities(week, end, readState),
@@ -152,11 +158,18 @@ async function readPerformanceSources(week, end, readState = readSnapshot, { squ
     subjectKeys: new Set(["team", ...playerKeys, ...roleKeys]), activityIds: new Set(activityIds) };
 }
 
-function readPlayerPortalSources(week, end, { includeHome = false } = {}) {
-  return readPerformanceSources(week, end, readSnapshot, { squadOnly: false, includeHome });
+async function readPlayerPortalSources(week, end, { includeHome = false, readState = readSnapshot, readMinutes, now = Date.now() } = {}) {
+  const { homeActivities, ...sources } = await readPerformanceSources(week, end, readState, { squadOnly: false, includeHome: true });
+  // Home spans the full calendar for manual ratings. Only recent days can have an automatic RPE window.
+  const recent = new Date(Number(now) - 4 * 86400000).toISOString().slice(0, 10);
+  const today = new Date(now).toISOString().slice(0, 10);
+  const events = includeHome ? homeActivities.filter(event => event.date >= recent && event.date <= today) : homeActivities;
+  const timed = new Map((await withTrainingTimes(events, readMinutes)).map(event => [event.id, event]));
+  const activities = sources.activities.map(event => timed.get(event.id) ?? event);
+  return { ...sources, activities, ...(includeHome && { homeActivities }) };
 }
 
 module.exports = {
-  resolvePerformanceTeam, readPerformanceActivities, readPerformanceRoster, readPerformanceSources, readPlayerPortalSources,
+  resolvePerformanceTeam, readPerformanceActivities, readPerformanceRoster, readPerformanceSources, readPlayerPortalSources, readRpeActivities,
   readArchivedPerformancePlayer, readArchivedPerformanceSources,
 };

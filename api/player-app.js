@@ -19,6 +19,7 @@ const operations = new Map([
   ["account-setup", { methods: ["PATCH"], handler: require("../apps/player/server/account-setup.cjs") }],
   ["checkins", { methods: ["GET", "POST"], handler: require("../apps/player/server/checkins.cjs") }],
   ["rpe-reminder-status", { methods: ["POST"], handler: rpeReminders.status }],
+  ["wellness-reminder-status", { methods: ["POST"], handler: require("../apps/player/server/wellness-reminders.cjs").status }],
   ["rpe-reminder-dispatch", { methods: ["GET"], handler: rpeReminders.dispatch }],
   ["gps-latest", { methods: ["GET"], handler: require("../apps/player/server/gps-latest.cjs") }],
   ["wellness", { methods: ["GET", "POST"], handler: require("../apps/player/server/wellness.cjs") }],

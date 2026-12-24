@@ -1,16 +1,15 @@
-const { timingSafeEqual } = require("node:crypto");
+const { createHash, timingSafeEqual } = require("node:crypto");
 const { isUuid } = require("../../../api/_lib/leaderboard-contract.js");
 const { callCheckinRpc, checkinWeekEnd } = require("../../../api/_lib/performance-checkins.js");
-const { readPlayerPortalSources } = require("../../../api/_lib/performance-load-sources.js");
+const { readPlayerPortalSources, readRpeActivities } = require("../../../api/_lib/performance-load-sources.js");
 const { assignedRating } = require("../../../api/_lib/performance-player-rpe.js");
-const { localDateTime, scheduledRpeOpening } = require("../../../api/_lib/performance-rpe-schedule.js");
+const { localDateTime, scheduledActivityStart, scheduledRpeOpening } = require("../../../api/_lib/performance-rpe-schedule.js");
 const { parseJsonBody, sendJson } = require("../../../api/_lib/supabase-admin.js");
 const { authorizationHeader, playerConfig, playerDay, playerWeek } = require("./player-access.cjs");
 
 const tickUrl = "https://player.footballscience.xyz/api/rpe-reminders/tick";
 const secretPattern = /^[a-f0-9]{64}$/;
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
-const playerVisibility = new Set(["", "team", "public"]);
 const lateSessionGrace = 3 * 60 * 60 * 1000;
 const unavailable = "RPE reminders are temporarily unavailable.";
 
@@ -33,21 +32,29 @@ function shiftDay(day, offset) {
 
 function validRequest(body, today) {
   const { day, playerIds } = body ?? {};
-  return dayPattern.test(day) && [shiftDay(today, -1), today, shiftDay(today, 1)].includes(day) &&
-    Object.keys(body).length === 2 && Array.isArray(playerIds) && playerIds.length > 0 && playerIds.length <= 32 &&
+  const filter = body?.sessionKey;
+  const validKey = filter === "untimed" || (typeof filter === "string" && /^[a-f0-9]{64}$/.test(filter));
+  return typeof day === "string" && dayPattern.test(day) && [shiftDay(today, -1), today, shiftDay(today, 1)].includes(day) &&
+    (Object.keys(body).length === 2 || (Object.keys(body).length === 3 && validKey)) &&
+    Array.isArray(playerIds) && playerIds.length > 0 && playerIds.length <= 32 &&
     new Set(playerIds).size === playerIds.length &&
     playerIds.every((id) => typeof id === "string" && id === id.toLowerCase().trim() && isUuid(id));
 }
 
-function reminderActivities(activities, day, now) {
+async function reminderActivities(activities, day, now) {
+  const { teamEvent } = await import("../../../src/modules/session-planner/session-player-sharing.mjs");
   const midnight = localDateTime(shiftDay(day, 1), "00:00");
   return activities.filter((activity) => activity.date === day).flatMap((activity) => {
     const visibility = typeof activity.visibility === "string" ? activity.visibility.trim().toLowerCase() : activity.visibility;
     const status = typeof activity.status === "string" ? activity.status.trim().toLowerCase() : activity.status;
-    if (!playerVisibility.has(visibility ?? "")) return [];
-    const opensAt = scheduledRpeOpening({ ...activity, visibility, status });
+    if (!teamEvent(activity)) return [];
+    const session = { ...activity, visibility, status };
+    const opensAt = scheduledRpeOpening(session);
+    const startsAt = scheduledActivityStart(session);
+    const sessionKey = activity.time == null || activity.time === "" ? "untimed"
+      : createHash("sha256").update(JSON.stringify([day, activity.id])).digest("hex");
     const cutoff = opensAt >= midnight ? midnight + lateSessionGrace : midnight;
-    return Number.isFinite(opensAt) && opensAt < cutoff && now < cutoff ? [{ id: activity.id, opensAt }] : [];
+    return Number.isFinite(opensAt) && opensAt < cutoff && now < cutoff ? [{ id: activity.id, opensAt, sessionKey, startsAt }] : [];
   }).slice(0, 200);
 }
 
@@ -90,7 +97,8 @@ function createRpeReminderStatus({ env = process.env, config = () => playerConfi
       const { day, playerIds } = body;
       const week = playerWeek(new Date(`${day}T12:00:00Z`));
       const sources = await readSources(week, checkinWeekEnd(week));
-      const candidates = reminderActivities(sources.activities, day, Number(instant));
+      const candidates = (await reminderActivities(sources.activities, day, Number(instant)))
+        .filter(activity => !body.sessionKey || body.sessionKey === activity.sessionKey);
       const players = candidates.length
         ? await Promise.all(playerIds.map((id) => readReminderState(id, week, candidates, sources, Number(instant), rpc)))
         : playerIds.map((id) => ({ id, due: false }));
@@ -104,7 +112,26 @@ function createRpeReminderStatus({ env = process.env, config = () => playerConfi
   };
 }
 
-function createRpeReminderDispatch({ env = process.env, fetchImpl = fetch } = {}) {
+// Send only the club day, first training time and recently opened sessions. The
+// signed status request checks each session against the live schedule again.
+async function checkinPlan(instant, readActivities) {
+  const day = playerDay(instant);
+  const yesterday = shiftDay(day, -1);
+  const now = Number(instant);
+  const activities = await readActivities(yesterday, shiftDay(day, 1));
+  const { isTeamTraining } = await import("../../../src/modules/periodization/periodization-plan-check.mjs");
+  const [previous, today] = await Promise.all([yesterday, day].map(date => reminderActivities(activities, date, now)));
+  const teamTraining = new Set(activities.filter(isTeamTraining).map(item => item.id));
+  const starts = today.filter(item => teamTraining.has(item.id) && Number.isFinite(item.startsAt));
+  const sessions = [yesterday, day].flatMap(date =>
+    (day === date ? today : previous)
+      .filter(({ opensAt, sessionKey }) => sessionKey !== "untimed" && opensAt <= now && now - opensAt < 45 * 60_000)
+      .map(({ sessionKey, opensAt }) => ({ day: date, sessionKey, opensAt })));
+  return { day, firstTrainingAt: starts.length ? Math.min(...starts.map(item => item.startsAt)) : null, sessions };
+}
+
+function createRpeReminderDispatch({ env = process.env, fetchImpl = fetch,
+  readActivities = readRpeActivities, now = () => new Date(), config = () => playerConfig(env) } = {}) {
   return async function rpeReminderDispatch(req, res) {
     res.setHeader("Cache-Control", "private, no-store");
     if (req.method !== "GET") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
@@ -114,13 +141,16 @@ function createRpeReminderDispatch({ env = process.env, fetchImpl = fetch } = {}
     const secret = env.PLAYER_RPE_REMINDER_SECRET;
     if (!validReminderSecret(secret)) return sendJson(res, 503, { ok: false, reason: unavailable });
     try {
+      // A schedule outage must not stop video or IDP, or turn into a spurious 8 am reminder.
+      const plan = config() ? await checkinPlan(now(), readActivities).catch(() => null) : null;
       const response = await fetchImpl(tickUrl, {
         method: "POST",
-        headers: { Authorization: `Bearer ${secret}` },
+        headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ plan }),
         redirect: "error",
         signal: AbortSignal.timeout(30_000),
       });
-      if (response.ok) return sendJson(res, 200, { ok: true });
+      if (response.ok && plan) return sendJson(res, 200, { ok: true });
     } catch { /* Keep runtime details and credentials out of the response. */ }
     return sendJson(res, 503, { ok: false, reason: unavailable });
   };

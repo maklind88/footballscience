@@ -18,7 +18,7 @@ const unavailable = "No active player profile is linked to this account. Contact
 
 function createRpeResponseHandler({
   readActor = getCurrentActor, rpc = callCheckinRpc, readSources = readPlayerPortalSources, now = () => new Date(),
-  standalone = false, readRows = fetchRows, readPlans = readPlayerHomePlans,
+  standalone = false, readRows = fetchRows, readPlans = readPlayerHomePlans, readTestRecord,
 } = {}) {
   return async function performanceRpe(req, res) {
     res.setHeader("Cache-Control", "private, no-store");
@@ -98,6 +98,7 @@ function createRpeResponseHandler({
         }).catch(() => ({ earlierRpeUnavailable: true })) : null;
         const agenda = homeActivities ? readHomeAgenda({
           week, activities: homeActivities, readRows, readPlans, actorId: actor.id, playerId: portal.playerId,
+          today, profileName: profile.name, readTestRecord,
         }).catch(() => null) : null;
         const [modules, history, carry, homeSchedule] = await Promise.all([
           rpc("read_courage_player_profile_modules", fields).catch(() => undefined), storedRpe, earlier, agenda,

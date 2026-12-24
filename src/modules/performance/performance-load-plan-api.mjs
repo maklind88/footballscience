@@ -1,3 +1,5 @@
+import { createTrainingRequest } from "./performance-home-training.mjs";
+
 export function createLoadPlanApi(getAuthToken, fetchImpl = globalThis.fetch) {
   async function request(week, records, archive) {
     const token = await getAuthToken();
@@ -139,6 +141,7 @@ export function createLoadPlanApi(getAuthToken, fetchImpl = globalThis.fetch) {
     readArchivedWeek: (week, playerId, signal, { range } = {}) => request(week, undefined, { playerId, signal, range }),
     readGpsTestReport: (signal) => requestGpsTestReport(null, signal),
     publishGpsTestReport: requestGpsTestReport,
+    requestTestTraining: createTrainingRequest(getAuthToken, fetchImpl),
     readCheckins: (week, playerId, signal, options) => requestCheckins(week, playerId, null, signal, options),
     openRpe: (week, activityId, playerIds) => requestCheckins(week, "", { action: "open-rpe", activityId, playerIds }),
     manageAccount: (week, playerId, email) => requestCheckins(week, "", {

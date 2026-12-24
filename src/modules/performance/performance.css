@@ -466,6 +466,20 @@
 .pr-room .pr-gps-test-publish[aria-disabled="true"] { opacity: .65; cursor: wait; }
 .pr-gps-test-status { margin-top: 8px; color: var(--pr-muted); font-size: 12px; }
 .pr-gps-test-status:empty { margin: 0; }
+.pr-home-training { margin-top: 12px; }
+.pr-home-training strong { font-size: 13px; }
+.pr-home-training ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 6px 14px;
+  padding: 0;
+  margin: 8px 0 0;
+  list-style: none;
+  font-size: 13px;
+}
+.pr-home-training li { display: grid; padding-block: 6px; border-top: 1px solid var(--pr-line); }
+.pr-home-training li span { color: var(--pr-muted); font-size: 12px; }
+.pr-room .pr-home-training button { min-height: 44px; text-align: center; padding-inline: 14px; }
 
 .pr-checkin-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .pr-checkin-toolbar .pr-plan-select { min-width: min(100%, 200px); }

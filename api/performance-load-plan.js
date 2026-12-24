@@ -1,6 +1,7 @@
 const { buildSupabaseKeyHeaders, getCurrentActor, parseJsonBody, readConfig, sendCorsHeaders, sendJson } = require("./_lib/supabase-admin.js");
 const { enforceApiPermission, guardApiRequest } = require("./_lib/platform-security.js");
 const { resolvePlatformActorScope } = require("./_lib/platform-identity.js");
+const { handleHomeTestTraining } = require("./_lib/home-test-training.js");
 const { handleGpsTestReport } = require("./_lib/performance-gps-test-report.js");
 const { readGpsHistory, readPublishedGpsWeek, readWeekGpsActuals } = require("./_lib/performance-gps-actuals.js");
 const {
@@ -148,7 +149,7 @@ function rpcRecord({ kind, subjectKey, activityId, revision, targets }) {
 function createPerformanceLoadPlanHandler({
   readActor = getCurrentActor, readScope = resolvePlatformActorScope, resolveTeam = resolvePerformanceTeam,
   readSources = readPerformanceSources, rpc = callPerformanceRpc, readActuals, readGpsSnapshots = readPublishedGpsSnapshots,
-  gpsTestRpc = callCheckinRpc,
+  gpsTestRpc = callCheckinRpc, homeTestStore,
   checkins = handleStaffCheckins, readBodyReports = callCheckinRpc, readBodyPolicy = readMedicalWellnessPolicy,
   readMedicalActivities = readPerformanceActivities,
   readHistoryRoster = () => readPerformanceRoster(undefined, { squadOnly: true }),
@@ -169,6 +170,9 @@ function createPerformanceLoadPlanHandler({
       if (!guardApiRequest(req, res, { ...options, enforcePermission: false }).ok) return;
       const params = new URL(req.url, "http://localhost").searchParams;
       const view = params.get("view");
+      if (view === "home-test-training") {
+        return handleHomeTestTraining(req, res, { actor, params, readScope, resolveTeam, rpc: gpsTestRpc, store: homeTestStore });
+      }
       if (view === "gps-test-report") {
         return handleGpsTestReport(req, res, { actor, params, readScope, resolveTeam, rpc: gpsTestRpc });
       }

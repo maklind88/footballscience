@@ -1,3 +1,4 @@
+import { createTestTraining } from "./performance-home-training.mjs";
 import { isValidDate, shiftDate } from "./performance-overview.mjs";
 
 const clubDate = new Intl.DateTimeFormat("en-CA", {
@@ -25,9 +26,10 @@ function reportCard(doc) {
   return card;
 }
 
-export function createGpsTestReport({ readGpsTestReport, publishGpsTestReport }) {
+export function createGpsTestReport({ readGpsTestReport, publishGpsTestReport, requestTestTraining }) {
   let host;
   let card;
+  let training;
   let read;
   let saving;
   let checked = false;
@@ -35,6 +37,8 @@ export function createGpsTestReport({ readGpsTestReport, publishGpsTestReport })
   function reset() {
     read?.abort();
     saving?.abort();
+    training?.dispose();
+    training = undefined;
     card?.remove();
     if (host) host.hidden = true;
     host = card = read = saving = undefined;
@@ -50,6 +54,10 @@ export function createGpsTestReport({ readGpsTestReport, publishGpsTestReport })
 
   function attach() {
     host.append(card);
+    if (requestTestTraining) {
+      training ??= createTestTraining(host.ownerDocument, requestTestTraining);
+      host.append(training.card);
+    }
     host.hidden = false;
   }
 
@@ -104,6 +112,8 @@ export function createGpsTestReport({ readGpsTestReport, publishGpsTestReport })
     if (isArchived({ name: "Test Spelare" })) return reset();
     host = target;
     if (!host) {
+      training?.dispose();
+      training = undefined;
       read?.abort();
       read = undefined;
       checked = Boolean(card);

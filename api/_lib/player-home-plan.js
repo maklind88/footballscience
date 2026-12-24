@@ -121,6 +121,26 @@ function projectPlans(shared, periodization, activities, helpers) {
   return plans;
 }
 
+async function loadPlanHelpers() {
+  const [calendar, labels, renderer] = await Promise.all([
+    import("../../src/modules/periodization/periodization-state.mjs"),
+    import("../../src/modules/session-planner/session-planner-medical-block-rules.mjs"),
+    import("../../src/modules/session-planner/session-planner-readonly-playback-renderer.mjs"),
+  ]);
+  return { ...calendar, ...labels, ...renderer };
+}
+
+// Use the same field and diagram projection for a single private plan without
+// querying the team's calendar, periodization or training snapshots.
+async function projectPrivatePlan({ event, session, day }) {
+  const sharing = await import("../../src/modules/session-planner/session-player-sharing.mjs");
+  if (sharing.eligiblePlayerPlanEvent([event], event.date) !== event || !sharing.hasShareableExercises(session)
+    || sharing.playerPlanShareFields(session, event.date).sharedActivityId !== event.id || day?.date !== event.date) return null;
+  const plans = projectPlans([{ event, session }], { days: { [event.date]: day } }, [event],
+    { ...await loadPlanHelpers(), ...sharing });
+  return plans.get(event.id);
+}
+
 async function readPlayerHomePlans({ week, activities }, { readRecord = readAppStateRecord } = {}) {
   if (!checkinWeekEnd(week) || !Array.isArray(activities) || !activities.length) return new Map();
   try {
@@ -136,18 +156,15 @@ async function readPlayerHomePlans({ week, activities }, { readRecord = readAppS
       .filter(({ event, session }) => hasShareableExercises(session) &&
         playerPlanShareFields(session, event.date).sharedActivityId === event.id);
     if (!shared.length) return new Map();
-    const [periodization, calendar, labels, renderer] = await Promise.all([
-      snapshot(readRecord, periodizationKey, "days", teamEvent),
-      import("../../src/modules/periodization/periodization-state.mjs"),
-      import("../../src/modules/session-planner/session-planner-medical-block-rules.mjs"),
-      import("../../src/modules/session-planner/session-planner-readonly-playback-renderer.mjs"),
+    const [periodization, helpers] = await Promise.all([
+      snapshot(readRecord, periodizationKey, "days", teamEvent), loadPlanHelpers(),
     ]);
     if (!periodization) return new Map();
-    return projectPlans(shared, periodization, activities, { ...calendar, ...labels, ...renderer, ...sharing });
+    return projectPlans(shared, periodization, activities, { ...helpers, ...sharing });
   } catch {
     // Schedule and check-ins continue working when plan data is unavailable.
     return new Map();
   }
 }
 
-module.exports = { readPlayerHomePlans };
+module.exports = { readPlayerHomePlans, projectPrivatePlan };

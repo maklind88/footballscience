@@ -1,5 +1,6 @@
 import { initializeWorkspaceTopCards, resolveWorkspaceClubIdentity } from "./src/modules/platform/workspace-top-card.mjs";
 import { readSessionPlannerMyTeamSnapshot } from "./src/modules/session-planner/session-planner-position-selection.mjs";
+import { resolvePlannedStartingXi } from "./src/modules/video-analysis/services/plannedStartingXi.mjs";
 import { createDashboardChatMessageTextRenderer, createDashboardChatWidgetRenderer, renderDashboardChatMessageStatus } from "./src/modules/chat/chat-widget-renderer.mjs";
 import { confirmPlatformAction } from "./src/core/platform-confirm-dialog.mjs";
 import { createDashboardChatAttachmentRenderer } from "./src/modules/chat/chat-attachment-renderer.mjs";
@@ -2001,6 +2002,17 @@ getScoutingStateForTransferRoom: () => scoutingState || readScoutingState(),
 getSessionPlannerExerciseLibrary: () => sessionPlannerExerciseLibrary,
 getSessionPlannerExerciseLibraryFolders: () => sessionPlannerExerciseLibraryFolders,
 getSessionPlannerState: () => sessionPlannerState,
+getStartingXiForVideo: (date, eventId) => {
+  const bridge = getCentralStateBridge();
+  if (!bridge?.getReadScope?.() || !bridge.isKeyHydrated?.(dashboardPresentationStorageKey) ||
+    !canCurrentUserAccessWorkspace(getWorkspaceByIdFromPool("schedule")) ||
+    !canCurrentUserAccessWorkspace(getWorkspaceByIdFromPool("home"))) return [];
+  return resolvePlannedStartingXi({
+    date, eventId, schedule: scheduleState || readScheduleState(),
+    presentationState: readDashboardJson(dashboardPresentationStorageKey, {}),
+    profiles: playerProfilesState || readPlayerProfilesState(),
+  });
+},
 getTrainingPlanForVideo: (date, previewOnly) => {
   if (!canReadScheduledPlan() || !getWorkspaceById("analysis-room")) return null;
   const blocks = getPeriodizationSessionPlannerState()?.sessions?.[date]?.blocks;

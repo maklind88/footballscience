@@ -12,6 +12,8 @@ function selectedSessionPatch(state, item) {
     sessionRevision: (state.sessionRevision || 0) + 1,
     clips: [],
     allClips: [],
+    plannedLineup: null,
+    playerSelection: null,
     selectedClipId: "",
     nativePlaybackReady: false,
     bridgeFallbackRecommended: false,

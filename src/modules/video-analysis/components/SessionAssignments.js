@@ -1,6 +1,6 @@
 import { escapeHtml as html } from "./renderHelpers.js";
 import { playerHeaderIcon as icon } from "./playerHeaderIcons.js";
-import { bibs, exerciseAt, groupsAt, overlapsExercise, setupFor } from "../services/trainingSession.js";
+import { bibs, exerciseAt, groupsAt, plannedStarters, overlapsExercise, setupFor } from "../services/trainingSession.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 
 function playerName(player) {
@@ -136,7 +136,9 @@ export function lineupFields(state) {
   return `<div class="fs-sub-header"><strong>Substitutions</strong>
     <button type="button" data-add-sub>${icon("plus")} Add substitution</button></div>
     <div class="fs-sub-list"></div>
-    <strong data-starters></strong><div class="fs-bib-list">${state.players.map(p =>
+    <div class="fs-sub-header"><strong data-starters></strong>
+      ${plannedStarters(state).length ? '<button type="button" data-planned-lineup>Use planned XI</button>' : ""}</div>
+    <div class="fs-bib-list">${state.players.map(p =>
       `<label class="fs-starter"><input type="checkbox" data-id="${html(p.id)}" ${starters.has(p.id) ? "checked" : ""}>
       ${playerName(p)}</label>`).join("")}</div>`;
 }
@@ -153,7 +155,9 @@ function subRow(sub) {
 export function bindLineup(dialog, state, ms) {
   const { groups, substitutions = [] } = setupFor(state);
   const roster = new Set(state.players.map(p => p.id));
-  const absent = groups.filter(g => !roster.has(g.playerId));
+  let absent = groups.filter(g => !roster.has(g.playerId));
+  const planned = new Set(plannedStarters(state).map(row => row.playerId));
+  const usePlanned = dialog.querySelector("[data-planned-lineup]");
   const names = new Map(state.players.map(p => [p.id, playerName(p)]));
   const checks = [...dialog.querySelectorAll(".fs-starter input")];
   const list = dialog.querySelector(".fs-sub-list");
@@ -167,6 +171,10 @@ export function bindLineup(dialog, state, ms) {
     const players = initial();
     const active = new Set(players.filter(p => p.bib === "Starting XI").map(p => p.playerId));
     dialog.querySelector("[data-starters]").textContent = "Starting XI · " + active.size + " / 11";
+    if (usePlanned) {
+      usePlanned.disabled = active.size === planned.size && [...active].every(id => planned.has(id));
+      usePlanned.textContent = usePlanned.disabled ? "Planned XI" : "Use planned XI";
+    }
     for (const el of checks) el.disabled = !el.checked && active.size >= 11;
     add.disabled = !active.size || active.size === players.length || list.children.length >= 80;
     const changes = new Map();
@@ -196,6 +204,12 @@ export function bindLineup(dialog, state, ms) {
     return row;
   };
   substitutions.forEach(append);
+  if (usePlanned) usePlanned.onclick = () => {
+    absent = absent.map(row => ({ ...row, bib: "Bench" }));
+    for (const el of checks) el.checked = planned.has(el.dataset.id);
+    // Keep the substitution chain visible and revalidate it against the new starters.
+    refresh();
+  };
   add.onclick = () => {
     const row = append({ atMs: Math.floor(ms / 1000) * 1000 });
     refresh();

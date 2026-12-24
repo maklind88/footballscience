@@ -3,7 +3,7 @@ export { trainingDate };
 
 // Planner boards can use the squad profile's source ID. Names and shirt
 // numbers are not unique, and guest players must not become squad tags.
-function rosterLookup(players, profiles) {
+export function rosterLookup(players, profiles) {
   const squad = new Set(players.map(player => player.id));
   const aliases = new Map();
   for (const profile of profiles) {

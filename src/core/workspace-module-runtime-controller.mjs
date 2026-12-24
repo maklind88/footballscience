@@ -16,6 +16,7 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
     getScheduleStateForGameplan = () => ({}),
     getScheduleStateForVideoAnalysis = getScheduleStateForGameplan,
     getTrainingPlanForVideo = () => null,
+    getStartingXiForVideo = () => [],
     getPlayerProfilesStateForGameplan = () => ({}),
     getPlayerProfilesStateForVideoAnalysis = getPlayerProfilesStateForGameplan,
     getPlayerProfilesStateForIdp = getPlayerProfilesStateForVideoAnalysis,
@@ -222,6 +223,8 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
 
   function getVideoAnalysisContext() {
     const currentUser = getCurrentUser();
+    const viewerId = currentUser?.id;
+    const teamId = currentUser?.teamId || (currentUser && getUserTeamId(currentUser));
     const teamNameFromUser = currentUser?.teamName || currentUser?.team || "";
     const displayTeam = getPlatformTeamDisplayTeam(currentUser);
     const displayTeamName = getPlatformTeamDisplayName(currentUser);
@@ -242,6 +245,12 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
       teamLogoUrl: getPlatformTeamLogoUrl(team),
       getAuthToken,
       getScheduleState: getScheduleStateForVideoAnalysis,
+      getStartingXi: (date, eventId) => {
+        const user = getCurrentUser();
+        if (!viewerId || user?.id !== viewerId || !teamId || (user.teamId || getUserTeamId(user)) !== teamId ||
+          !canEditVideoAnalysis() || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+        return getStartingXiForVideo(date, eventId);
+      },
       getTrainingPlan: (date, previewOnly = false) => {
         const user = getCurrentUser();
         if (!user?.id || currentUser?.id !== user.id || currentUser.teamId !== user.teamId ||

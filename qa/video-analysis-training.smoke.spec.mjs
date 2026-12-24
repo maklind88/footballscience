@@ -20,6 +20,9 @@ async function open(page, width = 1418, eventType = "training", setup = null, me
     window.__videoAnalysisSmokePlayers = window.__videoAnalysisInitialState.players;
     if (!eventType) Object.assign(window.__videoAnalysisInitialState, { match: null, video: null, videoRef: null });
     if (window.__videoAnalysisTrainingPlans) window.__videoAnalysisInitialState.match.schedule_day_key = "2026-06-02";
+    if (window.__videoAnalysisPlannedLineups) Object.assign(window.__videoAnalysisInitialState.match, {
+      match_date: "2026-05-31", schedule_event_id: "schedule-match-1",
+    });
     if (media) {
       const state = window.__videoAnalysisInitialState;
       state.timeline.playheadMs = 0;
@@ -52,7 +55,7 @@ async function open(page, width = 1418, eventType = "training", setup = null, me
 const saves = page => page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "save-clip").map(r => r.body.clip));
 const planWrites = page => page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "save-training-setup").map(r => r.body));
 
-async function captureTimelineRow(row, path) {
+async function captureStableElement(row, path) {
   // The row may be replaced between font loading and the screenshot.
   await expect(async () => { await row.screenshot({ path }); }).toPass({ timeout:5000 });
 }
@@ -147,7 +150,7 @@ test("exercise edges leave a genuine break, preserve the next block and protect 
   await expect(row.locator("[aria-current=time]")).toHaveCount(0);
   await expect(page.locator(".fs-active-drill")).toHaveCount(0);
   await expect(page.locator("[data-video-analysis-player-tag=p0]")).not.toHaveAttribute("data-bib",/Blue|Red|Green|Black/);
-  await captureTimelineRow(row, info.outputPath("exercise-break.png"));
+  await captureStableElement(row, info.outputPath("exercise-break.png"));
   await dragDrill(page,"Possession","end",25/2100);
   await button("Exercises").click();
   await expect(editor.locator("[name=start]").last()).toHaveValue(String(start/1000));
@@ -492,7 +495,7 @@ test("match halves start at 45/15/45 and resize or move without moving tags or s
   await expect(row.locator(".fs-half-time")).toHaveText("HT · 15:00");
   await expect(halves.first()).toHaveAttribute("title",/0:00:00 - 0:45:00/);
   await expect(halves.last()).toHaveAttribute("title",/1:00:00 - 1:45:00/);
-  await captureTimelineRow(row, info.outputPath("match-default.png"));
+  await captureStableElement(row, info.outputPath("match-default.png"));
   await dragDrill(page,"1st half","end",0.02,true);
   expect(await planWrites(page)).toEqual([]);
   await dragDrill(page,"1st half","end",0.02);
@@ -619,18 +622,20 @@ for (const type of ["match", ""]) test(`compact selection keeps the player grid 
     };
     const panel = page.locator(".video-analysis-player-tag-panel");
     await expect(first).toBeVisible();
-    await panel.screenshot({ path: info.outputPath(`compact-${width}.png`) });
+    await captureStableElement(panel, info.outputPath(`compact-${width}.png`));
     await checkRow();
     const offset = await gridOffset();
     expect(offset).toBeGreaterThan(0);
     if (type) {
+      if (width === 1470) await expect(controls.getByRole("combobox")).toHaveValue("Starting XI");
+      await controls.getByRole("combobox").selectOption({ label: "All players (28)" });
       await expect(button("Select all (28)")).toHaveCount(0);
       await button("Multi-select").click();
       await checkRow();
     }
     await button("Select all (28)").click();
     await expect(selected).toHaveCount(28);
-    await panel.screenshot({ path: info.outputPath(`selected-${width}.png`) });
+    await captureStableElement(panel, info.outputPath(`selected-${width}.png`));
     await checkRow();
     expect(await gridOffset()).toBe(offset);
     await button("Clear all (28)").click();
@@ -923,6 +928,57 @@ test("add an observation on a colleague's tag without editing or sharing their o
   await page.locator(".video-analysis-clip-block").click();
   await page.locator('[data-fs-session="observations"]').click();
   await expect(form).toContainText("Look at the second defender.");
+});
+
+test("The match presentation preselects eleven, a manual starter and substitution follow video time without changing the plan", async ({ page }, info) => {
+  const planned = Array.from({ length: 11 }, (_, i) => "p" + i);
+  await page.addInitScript(ids => {
+    window.__videoAnalysisPlannedLineups = { "2026-05-31": { "schedule-match-1": ids } };
+  }, planned);
+  await open(page, 1470, "match", null, "", 7200000);
+  const filter = page.getByRole("combobox", { name: "Filter match players" });
+  const enabled = page.locator("[data-video-analysis-player-tag]:enabled");
+  const lineup = page.getByRole("button", { name: "Lineup", exact: true });
+  const check = id => page.locator(`.fs-starter input[data-id="${id}"]`);
+  const read = () => enabled.evaluateAll(nodes => nodes.map(el => el.dataset.videoAnalysisPlayerTag));
+  await expect(filter).toHaveValue("Starting XI");
+  expect(await read()).toEqual(planned);
+  expect(await planWrites(page)).toEqual([]);
+  await page.getByTitle("Edit halves").click();
+  await page.getByText("Save halves").click();
+  await expect(page.locator(".fs-training-editor")).toHaveCount(0);
+  expect((await planWrites(page))[0].setup.groups).toEqual([]);
+  await lineup.click();
+  await expect(page.getByRole("button", { name: "Planned XI" })).toBeDisabled();
+  await check("p0").uncheck();
+  await check("p11").check();
+  await page.locator("[data-add-sub]").click();
+  const change = page.locator(".fs-sub");
+  await change.locator("[name=at]").fill("3600");
+  await change.locator("[name=outId]").selectOption("p11");
+  await change.locator("[name=inId]").selectOption("p27");
+  await page.screenshot({ path: info.outputPath("planned-lineup.png") });
+  await page.getByText("Save lineup").click();
+  await expect(page.locator(".fs-training-editor")).toHaveCount(0);
+  const saved = (await planWrites(page)).at(-1).setup;
+  expect(saved.groups.filter(g => g.bib === "Starting XI").map(g => g.playerId)).toEqual([...planned.slice(1), "p11"]);
+  expect(saved.substitutions).toEqual([{ atMs: 3600000, outId: "p11", inId: "p27" }]);
+  for (const [half, id] of [["2nd half", "p27"], ["1st half", "p11"]]) {
+    await page.locator(".fs-drill-row").getByText(half).click();
+    await expect.poll(read).toEqual([...planned.slice(1), id]);
+    await expect(filter).toHaveValue("Starting XI");
+  }
+  await lineup.click();
+  await expect(check("p11")).toBeChecked();
+  await page.getByRole("button", { name: "Use planned XI", exact: true }).click();
+  await expect(check("p0")).toBeChecked();
+  await expect(change.locator("[name=outId]")).toHaveValue("p11");
+  expect(await change.locator("[name=outId]").evaluate(el => el.validity.valid)).toBe(false);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".fs-training-editor")).toHaveCount(0);
+  expect(await read()).toEqual([...planned.slice(1), "p11"]);
+  expect(await planWrites(page)).toHaveLength(2);
+  expect(await saves(page)).toEqual([]);
 });
 
 test("a substitution changes the pitch selection at the second half and reverses on seek", async ({ page }) => {

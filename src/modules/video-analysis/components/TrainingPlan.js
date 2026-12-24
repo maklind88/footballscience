@@ -6,6 +6,7 @@ import { bindDrillGroups, bindLineup, drillGroupFields, lineupFields } from "./S
 import { selectStaff } from "../timeline/timeline.staff.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { sessionPlannerImport, trainingDate } from "../services/sessionPlannerImport.js";
+import { plannedLineupForVideo } from "../services/matchLineup.js";
 import { halfNames, extraTimeNames, matchSetupForSave, recordingLimit } from "../services/matchPeriods.js";
 
 const clock = ms => formatVideoTime(ms).replace(/^0:/, "");
@@ -177,8 +178,10 @@ function plannerBar(plan, loaded) {
 }
 
 function editPlan(doc, run, groups, ms, addSub = false) {
-  const state = run.store.getState();
-  const { revision, exercises, groups: assignments, substitutions } = setupFor(state);
+  const currentState = run.store.getState();
+  const state = groups && isMatch(currentState)
+    ? { ...currentState, plannedLineup: plannedLineupForVideo(currentState, run.context) } : currentState;
+  const { revision, exercises, groups: assignments, substitutions, plannedPreview } = setupFor(state);
   let readAssignments;
   const clipEnd = state.video.duration_ms || state.videoRef?.durationMs || 86400000;
   const button = `<button type="button" data-add>${icon("plus")} Add exercise</button>`;
@@ -213,6 +216,7 @@ function editPlan(doc, run, groups, ms, addSub = false) {
       }
       const current = run.store.getState();
       if (!current.canEdit || current.video?.id !== state.video.id || current.match?.id !== state.match.id ||
+        current.staff?.viewerId !== state.staff?.viewerId ||
         (loaded && trainingDate(current) !== plan.date)) throw new Error("Session changed.");
       if ((loaded || automatic) && !run.context.getTrainingPlan(trainingDate(state), true)) throw new Error("Plan unavailable. Reopen the video.");
       if (!match && setup.exercises.some(ex => !ex.name || ex.name.length > 60 || ex.endMs <= ex.startMs || ex.endMs > clipEnd)) {
@@ -222,10 +226,10 @@ function editPlan(doc, run, groups, ms, addSub = false) {
       if (clipped) throw new Error(`A bib change would fall outside ${clipped.name}. Check the exercise times.`);
       const result = await run.clips.saveTrainingSetup({
         matchId: state.match.id, videoId: state.video.id, expectedRevision: revision,
-        setup: match && !groups ? matchSetupForSave(setup) : setup, ...(match ? { matchSetup: true } : {}),
+        setup: match && !groups ? matchSetupForSave({ ...setup, plannedPreview }) : setup, ...(match ? { matchSetup: true } : {}),
       });
       run.store.update(current => current.video?.id === state.video.id
-        ? selectPlayers(updateSetup(current, state.video.id, result.setup), groups ? { bib: "", ids: [] } : { exerciseId: "" }) : current);
+        ? selectPlayers(updateSetup(current, state.video.id, result.setup), groups ? { ids: [] } : { exerciseId: "" }) : current);
     });
   if (groups) {
     readAssignments = match ? bindLineup(dialog, state, ms) : bindDrillGroups(dialog, state, ms);
@@ -359,7 +363,7 @@ export function handlePlan(target, run, getTime, seek) {
   if (action !== "focus" && action !== "clear") return false;
   const ex = setupFor(state).exercises.find(e => e.id === node.dataset.id && e.id !== selectedExercise(state)?.id);
   run.store.update(current => selectPlayers(selectStaff(current, current.timeline?.staffIds), {
-    exerciseId: ex?.id || "", ids: [], bib: "",
+    exerciseId: ex?.id || "", ids: [], ...(isMatch(state) ? {} : { bib: "" }),
   }));
   if (ex && (isMatch(state) || !exercisesAt(state, getTime()).includes(ex))) seek(ex.startMs);
   return true;

@@ -3,6 +3,7 @@ import { isSameVideoSession } from "./services/localVideoSessionService.js";
 import { shouldLoadMetadata, shouldPreservePlaybackPreparation } from "./video-analysis.media-access.js";
 import { isTraining, updateSetup } from "./services/trainingSession.js";
 import { plannerPreview } from "./services/sessionPlannerImport.js";
+import { plannedLineupForVideo } from "./services/matchLineup.js";
 import { timelineClipLimit } from "./timeline/timeline.staff-sync.js";
 import { normalizeClipInstance } from "./domain/clipInstance.model.js";
 import { clipHasTag, clipMatchesOwner } from "./services/tagPanelStateService.js";
@@ -103,6 +104,7 @@ export async function loadClips(nextFilters = null, { background = false, expect
         : clips;
       return {
         ...updateSetup(current, query.videoId, trainingSetup),
+        plannedLineup: plannedLineupForVideo(current, run.context),
         plannerPreview: plan,
         staff: viewerId ? { ...current.staff, viewerId } : current.staff,
         pendingTagVideo: query.videoId,

@@ -12,7 +12,10 @@ export function recordingLimit(state) {
 // The suggested periods are scoped to this video. Materialise IDs only on
 // the first explicit save, never just because a coach opened the match.
 export function matchSetupFor(state, saved) {
-  if (saved?.exercises?.length || saved?.halvesConfigured) return saved;
+  if (saved?.exercises?.length || saved?.halvesConfigured) {
+    // Older timing-only records may have no lineup yet.
+    return saved.groups && saved.exercises ? saved : { ...saved, groups: saved.groups ?? [], exercises: saved.exercises ?? [] };
+  }
   const limit = Math.floor(recordingLimit(state) / 1000) * 1000;
   const exercises = halfNames.map((name, index) => ({
     id: `default-half-${index}`, name, pitch: "Match",
@@ -23,7 +26,8 @@ export function matchSetupFor(state, saved) {
 
 export function matchSetupForSave(setup) {
   return {
-    groups: setup.groups,
+    // Moving a half must not turn the suggested XI into a saved lineup.
+    groups: setup.plannedPreview ? [] : setup.groups,
     substitutions: setup.substitutions,
     halvesConfigured: true,
     exercises: setup.exercises.map(period => period.id.startsWith("default-half-")

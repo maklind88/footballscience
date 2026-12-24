@@ -23,8 +23,20 @@ export function trainingDate(state) {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "";
 }
 
+export function plannedStarters(state) {
+  const planned = state.plannedLineup;
+  if (!planned || !state.canEdit || !isMatch(state) || planned.matchId !== state.match.id ||
+    planned.videoId !== state.video.id || planned.date !== trainingDate(state)) return [];
+  return planned.groups;
+}
+
 export function setupFor(state) {
-  if (isMatch(state)) return matchSetupFor(state, state.video.metadata?.matchSetup);
+  if (isMatch(state)) {
+    const setup = matchSetupFor(state, state.video.metadata?.matchSetup);
+    if (setup.groups.length || setup.substitutions?.length) return setup;
+    const groups = plannedStarters(state);
+    return groups.length ? { ...setup, groups, plannedPreview: true } : setup;
+  }
   const saved = state.video?.metadata?.trainingSetup;
   const plan = state.plannerPreview;
   if (!saved?.revision && !saved?.exercises?.length && !saved?.groups?.length && plan?.setup &&
@@ -35,8 +47,11 @@ export function setupFor(state) {
 
 export function playerSelection(state) {
   const selection = state.playerSelection;
-  if (selection?.videoId !== state.video?.id || !selection) return { ids: [], bib: "", multi: false };
-  return selection;
+  const current = selection && selection.videoId === state.video?.id ? selection : { ids: [], multi: false };
+  if (current.bib != null) return current;
+  // Preselect the filter, never eleven tag recipients. An explicit All players stays selected.
+  const complete = isMatch(state) && setupFor(state).groups.filter(row => row.bib === "Starting XI").length === 11;
+  return { ...current, bib: complete ? "Starting XI" : "" };
 }
 
 export function trainingGroupKey(state, ms = state.timeline?.playheadMs ?? 0) {
@@ -224,5 +239,5 @@ export function updateSetup(state, videoId, setup) {
   const kept = selected && setup.exercises.find(ex => ex.id === selected.id ||
     (key === "matchSetup" && ex.name === selected.name));
   return selectPlayers({ ...state, video: update(state.video), library: matches ? { ...state.library, matches } : state.library },
-    { ids: [], bib: "", lastGroups: null, exerciseId: kept?.id || "" });
+    { ids: [], bib: key === "matchSetup" ? undefined : "", lastGroups: null, exerciseId: kept?.id || "" });
 }

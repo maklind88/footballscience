@@ -663,6 +663,7 @@
         formatUserName: (user) => user?.name || "Smoke Analyst",
         canEdit: () => true,
         videoAnalysisInitialState: initialStateFromQuery,
+        getStartingXi: (date, eventId) => window.__videoAnalysisPlannedLineups?.[date]?.[eventId] || [],
         getTrainingPlan: (date, previewOnly) => {
           const plan = window.__videoAnalysisTrainingPlans?.[date];
           return previewOnly && plan ? { count: plan.blocks.length } : plan;

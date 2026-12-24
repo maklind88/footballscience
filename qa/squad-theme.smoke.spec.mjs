@@ -361,7 +361,7 @@ test("Squad Performance shows the selected player's GPS and answered RPE for the
   await expect(rpe.getByText("No RPE responses for this week.")).toBeVisible();
   expect(requests).toHaveLength(4);
   for (const week of ["2026-09-14", "2026-09-07"]) {
-    expect(requests).toContainEqual(["GET", { week }]);
+    expect(requests).toContainEqual(["GET", { week, goalBasis: "per-player" }]);
     expect(requests).toContainEqual(["GET", { view: "checkins", week, player: injured }]);
   }
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
@@ -393,7 +393,7 @@ test("Squad Performance allows GPS and skips individual RPE requests for a coach
   await expect(card.getByRole("region", { name: "Player baseline" }).getByText("0 sessions found")).toHaveCount(3);
   await expect(card.getByRole("region", { name: "Session RPE" })).toBeHidden();
   expect(requests).toEqual([
-    { week: "2026-09-14" },
+    { week: "2026-09-14", goalBasis: "per-player" },
     { view: "gps-player-baseline", week: "2026-09-14", player: injured },
   ]);
 });

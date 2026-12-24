@@ -169,7 +169,16 @@ async function readPlayerPortalSources(week, end, { includeHome = false, readSta
   return { ...sources, activities, ...(includeHome && { homeActivities }) };
 }
 
+async function readPerformanceBlocks(from,end,readState=readSnapshot) {
+  const entry = await readState("football-session-planner-v3");
+  if (!entry || entry.removed) return [];
+  const sessions = JSON.parse(entry.value)?.sessions;
+  return Object.entries(sessions || {}).filter(([date])=>date>=from && date<end).flatMap(([date,session])=>
+    (session?.blocks || []).filter(b=>b?.id && b.libraryExerciseId).map(b=>({date,blockId:b.id,exerciseId:b.libraryExerciseId})));
+}
+
 module.exports = {
+  readPerformanceBlocks,
   resolvePerformanceTeam, readPerformanceActivities, readPerformanceRoster, readPerformanceSources, readPlayerPortalSources, readRpeActivities,
   readArchivedPerformancePlayer, readArchivedPerformanceSources,
 };

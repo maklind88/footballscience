@@ -2,6 +2,7 @@ const { buildSupabaseKeyHeaders, getCurrentActor, parseJsonBody, readConfig, sen
 const { enforceApiPermission, guardApiRequest } = require("./_lib/platform-security.js");
 const { resolvePlatformActorScope } = require("./_lib/platform-identity.js");
 const { handleHomeTestTraining } = require("./_lib/home-test-training.js");
+const { handleSourceRegister } = require("./_lib/performance-source-register.js");
 const { handleGpsTestReport } = require("./_lib/performance-gps-test-report.js");
 const { readGpsHistory, readPublishedGpsWeek, readWeekGpsActuals } = require("./_lib/performance-gps-actuals.js");
 const {
@@ -9,7 +10,7 @@ const {
   summarizePlayerGpsBaseline,
 } = require("./_lib/performance-gps-range.js");
 const {
-  resolvePerformanceTeam, readPerformanceActivities, readPerformanceRoster, readPerformanceSources,
+  readPerformanceBlocks, resolvePerformanceTeam, readPerformanceActivities, readPerformanceRoster, readPerformanceSources,
   readArchivedPerformancePlayer, readArchivedPerformanceSources,
 } = require("./_lib/performance-load-sources.js");
 const { matchesPerformancePlayerHistoryTeam, parsePerformancePlayerHistoryQuery, readPerformancePlayerHistory } = require("./_lib/performance-player-history.js");
@@ -150,7 +151,7 @@ function rpcRecord({ kind, subjectKey, activityId, revision, targets }) {
 function createPerformanceLoadPlanHandler({
   readActor = getCurrentActor, readScope = resolvePlatformActorScope, resolveTeam = resolvePerformanceTeam,
   readSources = readPerformanceSources, rpc = callPerformanceRpc, readActuals, readGpsSnapshots = readPublishedGpsSnapshots,
-  gpsTestRpc = callCheckinRpc, homeTestStore,
+  readBlocks = readPerformanceBlocks, registerRpc = callCheckinRpc, gpsTestRpc = callCheckinRpc, homeTestStore,
   checkins = handleStaffCheckins, readBodyReports = callCheckinRpc, readBodyPolicy = readMedicalWellnessPolicy,
   readMedicalActivities = readPerformanceActivities,
   readHistoryRoster = () => readPerformanceRoster(undefined, { squadOnly: true }),
@@ -209,11 +210,15 @@ function createPerformanceLoadPlanHandler({
       const platform = await readScope(actor);
       if (!platform.ok) return fail(platform.status >= 500 ? 503 : 403, platform.status >= 500 ? unavailable : "Active team membership required.");
       const checkinsView = view === "checkins" || archivedView === "checkins";
-      const individualCheckins = checkinsView || playerHistory;
+      const individualCheckins = checkinsView || playerHistory || view === "source-register";
       const scope = await resolveTeam(platform, write || individualCheckins ? "write" : "read");
       if (!scope) return fail(403, "Performance planning is unavailable for this team.");
       if (!enforceApiPermission(req, res, { ...options, actor: scope.actor }).ok) return;
       if (individualCheckins && !scope.canEdit) return fail(403, "Individual check-ins require Performance staff access.");
+      if (view === "source-register") {
+        if (!write && req.method !== "GET") return fail(405, "Method not allowed.");
+        return await handleSourceRegister({ params, scope, week, end, write, body, readSources, readBlocks, registerRpc, reply, fail });
+      }
       if (playerHistory && !matchesPerformancePlayerHistoryTeam(platform, scope)) {
         return fail(403, "Player App submissions are unavailable for this team.");
       }

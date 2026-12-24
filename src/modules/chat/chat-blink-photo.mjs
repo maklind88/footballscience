@@ -1,4 +1,4 @@
-function canvasJpeg(canvas) {
+export function canvasJpeg(canvas) {
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Unable to encode photo")), "image/jpeg", .88);
   });
@@ -14,8 +14,36 @@ export function jpegFrom(source, width, height) {
   return canvasJpeg(canvas);
 }
 
-// Draw locally so the recipient sees exactly the preview, without a separate text message.
-export function paintBlinkCaption({ preview, caption }) {
+// Both the regular camera and Blink edit the photo locally, separate from the chat draft.
+export function bindPhotoCaption(session) {
+  const { edit, caption } = session;
+  edit.addEventListener("click", () => {
+    caption.hidden = !caption.hidden;
+    edit.setAttribute("aria-expanded", String(!caption.hidden));
+    if (!caption.hidden) caption.focus({ preventScroll: true });
+  });
+  caption.addEventListener("input", () => {
+    session.captionFile = null;
+    paintPhotoCaption(session);
+  });
+  caption.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    edit.click();
+    edit.focus({ preventScroll: true });
+  });
+}
+
+export function clearPhotoCaption(session) {
+  session.captionFile = null;
+  session.caption.value = "";
+  session.caption.hidden = true;
+  session.edit.setAttribute("aria-expanded", "false");
+  session.preview.querySelector("canvas")?.remove();
+}
+
+export function paintPhotoCaption({ preview, caption }) {
   const image = preview.querySelector("img");
   if (!image?.naturalWidth) return;
   const text = caption.value.trim();
@@ -46,7 +74,7 @@ export function paintBlinkCaption({ preview, caption }) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   lines.forEach((line, i) => ctx.fillText(line, width / 2, y + (i - (lines.length - 1) / 2) * lineHeight, width * .92));
-  layer.setAttribute("aria-label", "Blink preview, " + text);
+  layer.setAttribute("aria-label", (image.getAttribute("aria-label") || image.alt) + ", " + text);
   image.hidden = true;
   if (!layer.isConnected) preview.append(layer);
 }

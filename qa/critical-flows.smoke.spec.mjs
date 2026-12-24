@@ -4794,6 +4794,7 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
   const chatActions = [];
   const serverMessages = [];
   const uploads = [];
+  let uploadType;
   let attachment;
   let sendAuthorization;
   let releaseUpload;
@@ -4807,6 +4808,7 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
       return;
     }
     if (request.headers()["content-type"]?.startsWith("multipart/form-data")) {
+      uploadType = request.headers()["content-type"];
       uploads.push(request.postDataBuffer());
       await heldUpload;
       await route.fulfill({ json: { ok: true } });
@@ -4926,6 +4928,19 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
     expect(chatActions.some(({ action }) => action === "createAttachmentIntent" || action === "sendMessage")).toBe(false);
     if (attempt === 1) await camera.getByRole("button", { name: "Retake", exact: true }).click();
   }
+  const edit = camera.locator("[data-dashboard-chat-camera-edit]");
+  await expect(edit).toHaveAccessibleName("Add text");
+  await edit.click();
+  const caption = camera.locator("[data-dashboard-chat-camera-caption]");
+  await caption.fill("Press together");
+  await caption.press("Enter");
+  await expect(caption).toBeHidden();
+  await expect(composer).toHaveValue(draftText);
+  expect(uploads).toHaveLength(0);
+  expect(chatActions.some(({ action }) => action === "createAttachmentIntent" || action === "sendMessage")).toBe(false);
+  const overlay = camera.locator("canvas");
+  await expect(overlay).toBeVisible();
+  const expectedPhoto = await overlay.evaluate(canvas => canvas.toDataURL("image/jpeg", .88).split(",")[1]);
   const send = chat.getByRole("button", { name: "Send message", exact: true });
   try {
     await attachPhoto.click();
@@ -4958,6 +4973,9 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
   expect(uploads[0].includes(Buffer.from("uploadAttachmentObject"))).toBe(true);
   expect(uploads[0].includes(Buffer.from(attachmentId))).toBe(true);
   expect(uploads[0].includes(Buffer.from([0xff, 0xd8, 0xff]))).toBe(true);
+  const upload = await new Response(uploads[0], { headers: { "Content-Type": uploadType } }).formData();
+  const uploadedPhoto = Buffer.from(await upload.get("file").arrayBuffer());
+  expect(uploadedPhoto.equals(Buffer.from(expectedPhoto, "base64"))).toBe(true);
   expect(chatActions.some(({ action }) => action === "sendMessage")).toBe(false);
 
   await send.click();

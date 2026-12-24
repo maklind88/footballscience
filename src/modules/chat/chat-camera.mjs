@@ -1,9 +1,11 @@
-import { jpegFrom } from "./chat-blink-photo.mjs";
+import { bindPhotoCaption, canvasJpeg, clearPhotoCaption, jpegFrom } from "./chat-blink-photo.mjs";
 
 const icon = shape => `<svg viewBox="0 0 24 24" aria-hidden="true">${shape}</svg>`;
-const cameraMarkup = `
+const cameraFrame = `
   <video autoplay muted playsinline hidden data-dashboard-chat-camera-preview aria-label="Camera preview"></video>
-  <img hidden data-dashboard-chat-camera-photo alt="Captured photo">
+  <div data-dashboard-chat-camera-still>
+    <img hidden data-dashboard-chat-camera-photo alt="Captured photo">
+  </div>
   <header>
     <h2 id="dashboardChatCameraTitle">
       ${icon('<path d="M3 8a2 2 0 0 1 2-2h3l2-3h4l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="3.8"/>')}
@@ -27,10 +29,16 @@ const cameraMarkup = `
     <button type="button" data-dashboard-chat-camera-retake hidden>
       ${icon('<path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/>')}Retake
     </button>
+    <button type="button" aria-label="Add text" title="Add text" aria-expanded="false" aria-controls="chatCameraCaption" data-dashboard-chat-camera-edit hidden>Aa</button>
     <button type="button" data-dashboard-chat-camera-attach hidden>
       ${icon('<path d="m5 12 4 4L19 6"/>')}Attach photo
     </button>
   </footer>`;
+
+const cameraMarkup = `
+  <div class="chat-camera-frame">${cameraFrame}</div>
+  <input id="chatCameraCaption" type="text" autocomplete="off" maxlength="56" placeholder="Add text to photo"
+    aria-label="Text on photo" data-dashboard-chat-camera-caption hidden>`;
 
 function stopCameraStream(stream) {
   stream?.getTracks().forEach(track => track.stop());
@@ -44,6 +52,7 @@ function releaseCamera(session) {
 }
 
 function discardPhoto(session) {
+  clearPhotoCaption(session);
   if (session.url) URL.revokeObjectURL(session.url);
   session.url = "";
   session.blob = null;
@@ -60,7 +69,7 @@ function setMode(session, mode, status = "") {
   session.timer.hidden = mode !== "live";
   session.choose.hidden = !["starting", "live", "error"].includes(mode);
   session.retry.hidden = mode !== "error";
-  session.photo.hidden = session.retake.hidden = session.attachButton.hidden = mode !== "review";
+  session.photo.hidden = session.retake.hidden = session.edit.hidden = session.attachButton.hidden = mode !== "review";
 }
 
 export function createDashboardChatCamera({
@@ -174,6 +183,32 @@ export function createDashboardChatCamera({
     session.countdown = setTimeout(tick, 1000);
   }
 
+  async function attachPhoto(session) {
+    if (!current(session) || !session.blob || session.dialog.dataset.mode !== "review" || session.attachButton.disabled) return;
+    const revision = session.revision;
+    const canvas = session.preview.querySelector("canvas");
+    let blob = session.blob;
+    if (canvas) {
+      const controls = [session.attachButton, session.retake, session.edit, session.caption];
+      controls.forEach(control => { control.disabled = true; });
+      try {
+        blob = await canvasJpeg(canvas);
+      } catch {
+        if (current(session, revision)) {
+          session.status.textContent = "Couldn’t prepare this photo. Try again.";
+          session.status.hidden = false;
+          controls.forEach(control => { control.disabled = false; });
+        }
+        return;
+      }
+      if (!current(session, revision)) return;
+    }
+    const timestamp = new Date().toISOString().slice(0, 19).replaceAll(":", "-");
+    const file = new File([blob], `Photo-${timestamp}.jpg`, { type: "image/jpeg" });
+    close({ focus: false });
+    attach(file, session.context);
+  }
+
   function open(context) {
     close({ focus: false });
     if (!isCurrent(context)) return;
@@ -185,6 +220,7 @@ export function createDashboardChatCamera({
     const session = {
       context, dialog, revision: 0, stream: null,
       video: find("preview"), photo: find("photo"), status: find("status"),
+      preview: find("still"), edit: find("edit"), caption: find("caption"),
       attachButton: find("attach"), choose: find("choose-image"), capture: find("capture"),
       retry: find("retry"), retake: find("retake"), timer: find("timer"),
     };
@@ -213,13 +249,8 @@ export function createDashboardChatCamera({
     });
     session.retry.addEventListener("click", () => startCamera(session));
     session.retake.addEventListener("click", () => startCamera(session));
-    session.attachButton.addEventListener("click", () => {
-      if (!current(session) || !session.blob || dialog.dataset.mode !== "review") return;
-      const timestamp = new Date().toISOString().slice(0, 19).replaceAll(":", "-");
-      const file = new File([session.blob], `Photo-${timestamp}.jpg`, { type: "image/jpeg" });
-      close({ focus: false });
-      attach(file, context);
-    });
+    bindPhotoCaption(session);
+    session.attachButton.addEventListener("click", () => void attachPhoto(session));
     documentRef.body.append(dialog);
     dialog.showModal();
     return startCamera(session);

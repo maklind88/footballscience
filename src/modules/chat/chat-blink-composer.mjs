@@ -1,5 +1,5 @@
 import { bindBlinkShutter } from "./chat-blink-shutter.mjs";
-import { jpegFrom, paintBlinkCaption, prepareBlinkFile } from "./chat-blink-photo.mjs";
+import { bindPhotoCaption, clearPhotoCaption, jpegFrom, paintPhotoCaption, prepareBlinkFile } from "./chat-blink-photo.mjs";
 
 const maxBytes = 3_000_000;
 const maxSeconds = 12;
@@ -57,10 +57,8 @@ function releaseMedia(session) {
   session.preview.hidden = true;
   if (session.url) URL.revokeObjectURL(session.url);
   session.url = "";
-  session.file = session.captionFile = null;
-  session.caption.value = "";
-  session.caption.hidden = true;
-  session.edit.setAttribute("aria-expanded", "false");
+  session.file = null;
+  clearPhotoCaption(session);
 }
 
 function mode(session, name, message = "") {
@@ -127,7 +125,7 @@ export function createDashboardChatBlinkComposer({ isCurrent, send, restoreFocus
     if (photo) {
       media.alt = "Blink photo";
       media.addEventListener("load", () => {
-        if (current(session, revision)) paintBlinkCaption(session);
+        if (current(session, revision)) paintPhotoCaption(session);
       }, { once: true });
     } else {
       media.controls = true;
@@ -356,22 +354,7 @@ export function createDashboardChatBlinkComposer({ isCurrent, send, restoreFocus
     });
     session.reset.addEventListener("click", () => startCamera(session));
     session.retry.addEventListener("click", () => startCamera(session));
-    session.edit.addEventListener("click", () => {
-      session.caption.hidden = !session.caption.hidden;
-      session.edit.setAttribute("aria-expanded", String(!session.caption.hidden));
-      if (!session.caption.hidden) session.caption.focus();
-    });
-    session.caption.addEventListener("input", () => {
-      session.captionFile = null;
-      paintBlinkCaption(session);
-    });
-    session.caption.addEventListener("keydown", event => {
-      if (event.key === "Enter" && !event.isComposing) {
-        event.preventDefault();
-        session.edit.click();
-        session.edit.focus();
-      }
-    });
+    bindPhotoCaption(session);
     session.send.addEventListener("click", () => submit(session));
     session.cancel.addEventListener("click", () => close({ focus: true }));
     dialog.addEventListener("cancel", (event) => {

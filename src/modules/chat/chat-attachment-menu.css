@@ -29,14 +29,13 @@
 /* Match the stage to the actual sensor, including 4:3 desktop webcams. */
 dialog.dashboard-chat-camera-dialog {
   --photo-ratio: 1.77778;
+  --caption-height: 0rem;
   --photo-glass: rgb(8 18 24 / 60%);
   box-sizing: border-box;
   position: fixed;
-  width: min(46rem, calc(100vw - 2rem), (100dvh - 3rem) * var(--photo-ratio));
+  width: min(46rem, calc(100vw - 2rem), (100dvh - 3rem - var(--caption-height)) * var(--photo-ratio));
   min-width: min(20rem, calc(100vw - 1.5rem));
   max-height: calc(100dvh - 1.5rem);
-  aspect-ratio: var(--photo-ratio);
-  min-height: min(17rem, calc(100dvh - 1.5rem));
   padding: 0;
   border: 0;
   border-radius: 1.5rem;
@@ -48,13 +47,24 @@ dialog.dashboard-chat-camera-dialog {
   font: 500 .9rem/1.35 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   container-type: inline-size;
 }
+.dashboard-chat-camera-dialog:has([data-dashboard-chat-camera-caption]:not([hidden])) {
+  --caption-height: 4rem;
+  background: #0b1519;
+}
+.dashboard-chat-camera-dialog .chat-camera-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--photo-ratio);
+  max-height: calc(100dvh - 1.5rem - var(--caption-height));
+  min-height: min(17rem, calc(100dvh - 1.5rem - var(--caption-height)));
+}
 .dashboard-chat-camera-dialog::backdrop {
   background: rgb(11 20 26 / 62%);
   backdrop-filter: blur(6px);
 }
 .dashboard-chat-camera-dialog * { box-sizing: border-box; }
 .dashboard-chat-camera-dialog [hidden] { display: none !important; }
-.dashboard-chat-camera-dialog :is(video, img) {
+.dashboard-chat-camera-dialog :is(video, img, canvas) {
   display: block;
   position: absolute;
   inset: 0;
@@ -167,7 +177,7 @@ dialog.dashboard-chat-camera-dialog {
   outline-offset: 3px;
 }
 .dashboard-chat-camera-dialog button:hover { background: #081419de !important; }
-.dashboard-chat-camera-dialog button:is([data-dashboard-chat-camera-cancel],[data-dashboard-chat-camera-timer]),
+.dashboard-chat-camera-dialog button:is([data-dashboard-chat-camera-cancel],[data-dashboard-chat-camera-timer],[data-dashboard-chat-camera-edit]),
 .dashboard-chat-camera-dialog[data-mode="live"] [data-dashboard-chat-camera-choose-image] {
   padding: 0 !important;
   border-radius: 50% !important;
@@ -186,6 +196,37 @@ dialog.dashboard-chat-camera-dialog {
   background: #dff8ef !important;
 }
 .dashboard-chat-camera-dialog[data-mode="review"] button svg { width: 1.2rem; }
+.dashboard-chat-camera-dialog button[data-dashboard-chat-camera-edit] {
+  font-size: 1rem !important;
+}
+.dashboard-chat-camera-dialog [data-dashboard-chat-camera-edit][aria-expanded="true"] {
+  background: #fff !important;
+  color: #09634e !important;
+}
+.dashboard-chat-camera-dialog [data-dashboard-chat-camera-caption] {
+  display: block;
+  width: calc(100% - 2rem);
+  height: 2.6rem;
+  margin: .7rem 1rem;
+  padding: 0 1rem;
+  background: #273438 !important;
+  color: #fff !important;
+  font: inherit;
+  border: 0;
+  border-radius: 1.4rem;
+}
+.dashboard-chat-camera-dialog [data-dashboard-chat-camera-caption]::placeholder { color: #d4dfe1; }
+.dashboard-chat-camera-dialog [data-dashboard-chat-camera-caption]:focus {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+@container (min-width: 400px) {
+  .dashboard-chat-camera-dialog [data-dashboard-chat-camera-edit] {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%) !important;
+  }
+}
 .dashboard-chat-camera-dialog [data-dashboard-chat-camera-attach] svg { stroke-width: 2.3; }
 .dashboard-chat-camera-dialog button[data-dashboard-chat-camera-capture] {
   grid-column: 2;

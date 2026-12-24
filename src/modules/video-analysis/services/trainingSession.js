@@ -99,8 +99,7 @@ export function sessionGroups(state, ms = state.timeline?.playheadMs ?? 0) {
   return [...lineup].map(([playerId, bib]) => ({ playerId, bib }));
 }
 
-export function groupFor(state, id) {
-  const groups = sessionGroups(state);
+export function groupFor(state, id, groups = sessionGroups(state)) {
   return groups.find(row => row.playerId === id)?.bib || (isMatch(state) && groups.length ? "Bench" : "");
 }
 

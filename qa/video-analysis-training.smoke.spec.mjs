@@ -17,6 +17,7 @@ async function open(page, width = 1418, eventType = "training", setup = null, me
       timeline: { playheadMs: setup ? 42000 : 0 },
       players: Array.from({ length: 28 }, (_, i) => ({ id: "p" + i, number: String(i), name: "Player " + i })),
     };
+    window.__videoAnalysisSmokePlayers = window.__videoAnalysisInitialState.players;
     if (!eventType) Object.assign(window.__videoAnalysisInitialState, { match: null, video: null, videoRef: null });
     if (window.__videoAnalysisTrainingPlans) window.__videoAnalysisInitialState.match.schedule_day_key = "2026-06-02";
     if (media) {
@@ -510,14 +511,18 @@ test("match lineup and standalone second half", async ({ page }) => {
   for (let i = 0; i < 11; i++) await checks.nth(i).check();
   await expect(checks.nth(11)).toBeDisabled();
   await page.getByText("Save lineup").click();
-  await page.getByText("Bench", { exact: true }).click();
+  const filter = page.getByRole("combobox", { name: "Filter match players" });
+  await expect(filter.locator("option")).toHaveText(["All players (28)", "Starting XI (11)", "Bench (17)"]);
+  await filter.selectOption("Bench");
   await expect(page.locator("[data-video-analysis-player-tag]:enabled")).toHaveCount(17);
   const panel = page.locator(".fs-player-select");
+  await panel.getByRole("button", { name: "Multi-select" }).click();
   await panel.getByRole("button", { name: "Select Bench (17)" }).click();
   await expect(page.locator('[data-video-analysis-player-tag][aria-pressed=true][data-bib="Bench"]')).toHaveCount(17);
   await panel.getByRole("button", { name: "Cancel" }).click();
-  await page.getByText("Starting XI", { exact: true }).click();
+  await filter.selectOption("Starting XI");
   await expect(page.locator("[data-video-analysis-player-tag]:enabled")).toHaveCount(11);
+  await panel.getByRole("button", { name: "Multi-select" }).click();
   await panel.getByRole("button", { name: "Select Starting XI (11)" }).click();
   await expect(page.locator('[data-video-analysis-player-tag][aria-pressed=true]')).toHaveCount(11);
   await panel.getByRole("button", { name: "Cancel" }).click();
@@ -535,8 +540,10 @@ test("match lineup and standalone second half", async ({ page }) => {
 });
 
 for (const type of ["match", ""]) test(`compact selection keeps the player grid in place: ${type || "no video"}`, async ({ page }, info) => {
-  await open(page, 1470, type);
+  const groups = Array.from({ length: 11 }, (_, i) => ({ playerId: "p" + i, bib: "Starting XI" }));
+  await open(page, 1470, type, type ? { revision: 1, groups, exercises: [] } : null);
   const controls = page.locator(".fs-player-select");
+  if (type) await expect(controls.getByRole("combobox")).toBeVisible();
   const first = page.locator("[data-video-analysis-player-tag=p0]");
   const selected = page.locator("[data-video-analysis-player-tag][aria-pressed=true]");
   const button = name => controls.getByRole("button", { name, exact: true });
@@ -544,11 +551,10 @@ for (const type of ["match", ""]) test(`compact selection keeps the player grid 
     el.closest(".video-analysis-player-tag-panel").getBoundingClientRect().top);
   for (const width of [1470, 390, 320]) {
     await page.setViewportSize({ width, height: 763 });
-    const offset = await gridOffset();
     const checkRow = async () => {
       const measurements = await controls.evaluate(el => {
         const rect = el.getBoundingClientRect();
-        return [...el.querySelectorAll("button")].map(button => {
+        return [...el.querySelectorAll("button, select")].map(button => {
           const bounds = button.getBoundingClientRect();
           return { top: Math.round(bounds.top - rect.top), left: bounds.left - rect.left, right: rect.right - bounds.right };
         });
@@ -557,8 +563,16 @@ for (const type of ["match", ""]) test(`compact selection keeps the player grid 
       expect(measurements.every(b => b.left >= -1 && b.right >= -1), JSON.stringify({width, measurements})).toBe(true);
     };
     const panel = page.locator(".video-analysis-player-tag-panel");
+    await expect(first).toBeVisible();
     await panel.screenshot({ path: info.outputPath(`compact-${width}.png`) });
     await checkRow();
+    const offset = await gridOffset();
+    expect(offset).toBeGreaterThan(0);
+    if (type) {
+      await expect(button("Select all (28)")).toHaveCount(0);
+      await button("Multi-select").click();
+      await checkRow();
+    }
     await button("Select all (28)").click();
     await expect(selected).toHaveCount(28);
     await panel.screenshot({ path: info.outputPath(`selected-${width}.png`) });
@@ -571,6 +585,28 @@ for (const type of ["match", ""]) test(`compact selection keeps the player grid 
     await button("Cancel").click();
     await expect(button("Multi-select")).toBeVisible();
   }
+  expect(await saves(page)).toEqual([]);
+});
+
+test("match Code mode keeps the filter and tagging actions together in the narrow dock", async ({ page }, info) => {
+  const groups = Array.from({ length: 11 }, (_, i) => ({ playerId: "p" + i, bib: "Starting XI" }));
+  await open(page, 960, "match", { revision: 1, groups, exercises: [] });
+  await page.locator("[data-video-analysis-code-mode]").click();
+  const dock = page.locator(".is-code-mode .video-analysis-code-window-dock");
+  const controls = dock.locator(".fs-player-select");
+  await expect(controls.getByTitle("Open player list")).toBeVisible();
+  const filter = controls.getByRole("combobox", { name: "Filter match players" });
+  await filter.selectOption("Starting XI");
+  await controls.screenshot({ path: info.outputPath("match-code.png") });
+  await controls.getByRole("button", { name: "Multi-select" }).click();
+  await controls.screenshot({ path: info.outputPath("match-multi.png") });
+  await controls.getByRole("button", { name: "Select Starting XI (11)" }).click();
+  await expect(dock.locator('[data-video-analysis-player-tag][aria-pressed=true]')).toHaveCount(11);
+  await expect(controls.getByRole("button", { name: "Tag 11 players" })).toBeEnabled();
+  const dimensions = await controls.evaluate(el => ({ width: el.clientWidth, scroll: el.scrollWidth, height: el.offsetHeight }));
+  expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width);
+  expect(dimensions.height).toBeLessThanOrEqual(28);
+  await controls.getByRole("button", { name: "Cancel" }).click();
   expect(await saves(page)).toEqual([]);
 });
 
@@ -855,7 +891,7 @@ test("a substitution changes the pitch selection at the second half and reverses
   await expect(page.locator(".fs-training-editor")).toHaveCount(0);
   for (const [half, id] of [["2nd half","p27"], ["1st half","p0"]]) {
     await page.locator(".fs-drill-row").getByText(half).click();
-    await page.getByText("On pitch", { exact: true }).click();
+    await page.getByRole("combobox", { name: "Filter match players" }).selectOption({ label: "On pitch (1)" });
     await expect(page.locator("[data-video-analysis-player-tag]:enabled")).toHaveAttribute("data-video-analysis-player-tag",id);
   }
   await page.locator("[data-fs-session=groups]").click();
@@ -864,7 +900,7 @@ test("a substitution changes the pitch selection at the second half and reverses
   expect(await page.locator(".fs-training-editor section").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.locator("[data-remove-sub]").click();
   await page.getByText("Save lineup").click();
-  await expect(page.getByText("Starting XI", { exact: true })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Filter match players" }).locator("option")).toContainText(["Starting XI (1)"]);
   expect(await saves(page)).toEqual([]);
 });
 

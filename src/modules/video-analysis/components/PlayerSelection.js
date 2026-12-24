@@ -9,40 +9,64 @@ export function rosterButton(state) {
   return `<button type="button" data-fs-session="roster" title="Open player list">Players${count}</button>`;
 }
 
-function multiSelectControl(state, { multi, ids, bib }, quickGroups, hasSubs) {
-  const toggle = `<button type="button" data-fs-session="multi" aria-pressed="${multi}">${multi ? "Cancel" : "Multi-select"}</button>`;
-  if (quickGroups || !state.canEdit) return toggle;
+function selectGroupButton(state, { multi, ids, bib }, hasSubs) {
   const eligible = state.players.filter(p => !bib || groupFor(state, p.id) === bib);
-  if (!multi && eligible.length < 2) return toggle;
+  if (!multi && eligible.length < 2) return "";
   const full = multi && eligible.length && eligible.every(p => ids.includes(p.id));
   const groupName = hasSubs && bib === "Starting XI" ? "on pitch" : bib || "all";
   const label = escapeHtml(`${full ? "Clear" : "Select"} ${groupName} (${eligible.length})`);
+  return `<button type="button" data-fs-session="${multi ? "all" : "select-group"}" aria-label="${label}" title="${label}"
+    ${eligible.length && !state.savingPlayers ? "" : "disabled"}>${full ? "Clear" : bib ? "Select " + eligible.length : "Select all"}</button>`;
+}
+
+function multiSelectControl(state, selection, quickGroups) {
+  const { multi } = selection;
+  const toggle = `<button type="button" data-fs-session="multi" aria-pressed="${multi}">${multi ? "Cancel" : "Multi-select"}</button>`;
+  if (quickGroups || !state.canEdit) return toggle;
+  const select = selectGroupButton(state, selection);
+  if (!select) return toggle;
   return `<span class="fs-selection-split" role="group" aria-label="Player selection">
-    ${toggle}
-    <button type="button" data-fs-session="${multi ? "all" : "select-group"}" aria-label="${label}" title="${label}"
-      ${eligible.length && !state.savingPlayers ? "" : "disabled"}>${full ? "Clear" : bib ? "Select " + eligible.length : "Select all"}</button>
+    ${toggle}${select}
   </span>`;
+}
+
+function matchControls(state, selection, tag) {
+  const hasSubs = setupFor(state).substitutions?.length;
+  const groups = sessionGroups(state);
+  const filter = groups.length ? `<label class="fs-match-filter">
+    <select aria-label="Filter match players" data-fs-match-players ${state.savingPlayers ? "disabled" : ""}>
+      ${["", ...matchGroups].map(value => {
+        const label = hasSubs && value === "Starting XI" ? "On pitch" : value || "All players";
+        const count = state.players.filter(player => !value || groupFor(state, player.id, groups) === value).length;
+        return `<option value="${value}" ${selection.bib === value ? "selected" : ""}>${label} (${count})</option>`;
+      }).join("")}
+    </select>${playerHeaderIcon("chevronDown")}
+  </label>` : `<strong>Players <small>${state.players.length}</small></strong>`;
+  const roster = state.fsPlayer?.mode === "code" && state.canEdit
+    ? `<button type="button" data-fs-session="roster" title="Open player list" aria-label="Open player list">${playerHeaderIcon("search")}</button>` : "";
+  const actions = selection.multi ? `${selectGroupButton(state, selection, hasSubs)}${tag}
+    <button type="button" data-fs-session="multi" title="Cancel" aria-label="Cancel" ${state.savingPlayers ? "disabled" : ""}>${playerHeaderIcon("x")}</button>`
+    : `<button type="button" data-fs-session="groups" title="Edit match lineup" aria-label="Lineup"><span>Lineup</span> ${playerHeaderIcon("pencil")}</button>
+      <button type="button" data-fs-session="multi">Multi-select</button>`;
+  return `<div class="fs-player-select"><div class="fs-match-controls">${filter}${roster}${state.canEdit ? actions : ""}</div></div>`;
 }
 
 export function selectionControls(state) {
   const selection = playerSelection(state);
-  const { multi, ids, bib } = selection;
-  const groups = sessionGroups(state);
-  const quickGroups = isTraining(state) && trainingGroupButtons(state);
-  const last = lastGroupButton(state);
-  const hasSubs = setupFor(state).substitutions?.length;
+  const { multi, ids } = selection;
   const unit = ids.length === 1 ? " player" : " players";
   const tagLabel = state.savingPlayers ? "Saving..." : "Tag " + ids.length + unit;
   const tag = multi ? `<button type="button" data-fs-session="tag" class="fs-primary" aria-label="${tagLabel}"
     ${ids.length && !state.savingPlayers ? "" : "disabled"}>${state.savingPlayers ? "Saving..." : `Tag ${ids.length}<span>${unit}</span>`}</button>` : "";
+  if (isMatch(state)) return matchControls(state, selection, tag);
+  const quickGroups = isTraining(state) && trainingGroupButtons(state);
+  const last = lastGroupButton(state);
   return `<div class="fs-player-select${isTraining(state) ? " is-training" : ""}">
     <div>${quickGroups?.all || ""}${(state.fsPlayer?.mode === "code" && rosterButton(state)) || `<strong>Players <small>${state.players.length}</small></strong>`}
     ${isTraining(state) && state.canEdit ? `<button type="button" data-fs-session="groups" title="Edit training groups" aria-label="Groups"><span>Groups</span> ${playerHeaderIcon("pencil")}</button>` : ""}
-    ${isMatch(state) && state.canEdit ? `<button type="button" data-fs-session="groups" title="Edit match lineup" aria-label="Lineup"><span>Lineup</span> ${playerHeaderIcon("pencil")}</button>` : ""}
-    ${multiSelectControl(state, selection, quickGroups, hasSubs)}${quickGroups ? "" : tag}</div>
+    ${multiSelectControl(state, selection, quickGroups)}${quickGroups ? "" : tag}</div>
     ${trainingPitches(state)}
-    ${quickGroups?.row || (groups.length && isMatch(state) ? `<div class="fs-bibs">${["", ...matchGroups].map(value => `<button type="button"
-      data-fs-session="bib" data-bib="${value}" aria-pressed="${bib === value}">${hasSubs && value === "Starting XI" ? "On pitch" : value || "All"}</button>`).join("")}</div>` : "")}
+    ${quickGroups?.row || ""}
     ${last || (quickGroups && multi) ? `<div>${last}${quickGroups ? tag : ""}</div>` : ""}
   </div>`;
 }

@@ -185,6 +185,66 @@ dialog.fs-training-editor button svg { width: 14px; height: 14px; flex: none; }
   padding: 3px 6px;
 }
 
+#analysisRoomWorkspace .video-analysis-player-tag-panel:has(.fs-match-controls) {
+  grid-template-rows: max-content auto;
+}
+#analysisRoomWorkspace .fs-player-select > .fs-match-controls {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  min-width: 0;
+}
+#analysisRoomWorkspace .fs-match-controls button[data-fs-session] {
+  height: 27px;
+  flex: none;
+}
+#analysisRoomWorkspace .fs-match-controls [data-fs-session="all"] { min-width: 64px; }
+#analysisRoomWorkspace .fs-match-controls [data-fs-session="tag"] { min-width: 50px; }
+#analysisRoomWorkspace .fs-match-filter {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+#analysisRoomWorkspace .fs-match-filter select {
+  display: block;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 27px;
+  box-sizing: border-box;
+  padding: 0 21px 0 7px;
+  border-radius: 6px;
+  border: 1px solid #d9dfe5;
+  background: #fff;
+  color: #17263a;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+#analysisRoomWorkspace .fs-match-filter svg {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  width: 13px;
+  height: 13px;
+}
+#analysisRoomWorkspace .fs-match-filter select:is(:hover,:focus-visible) { border-color: #1561c5; }
+#analysisRoomWorkspace .is-code-mode .fs-match-filter select { background: #252d33; color: #f3f7fb; border-color: #42505b; }
+@container fs-selection (max-width: 290px) {
+  #analysisRoomWorkspace .fs-match-controls:has([data-fs-session="roster"]) [data-fs-session="groups"] span { display: none; }
+  #analysisRoomWorkspace .fs-match-controls:has([data-fs-session="tag"]) [data-fs-session="roster"] { display: none; }
+}
+@container fs-selection (max-width: 253px) {
+  #analysisRoomWorkspace .fs-match-controls [data-fs-session="groups"] span { display: none; }
+  #analysisRoomWorkspace .fs-player-select > .fs-match-controls { gap: 3px; }
+  #analysisRoomWorkspace .fs-match-controls [data-fs-session="all"] { min-width: 56px; }
+  #analysisRoomWorkspace .fs-match-controls [data-fs-session="tag"] { min-width: 45px; }
+  #analysisRoomWorkspace .fs-match-filter select { padding-inline: 4px 16px; }
+  #analysisRoomWorkspace .fs-match-filter svg { right: 3px; }
+}
+
 :is(#analysisRoomWorkspace,dialog.fs-training-editor) [data-bib="Blue"] { --bib: #1d8bff; }
 :is(#analysisRoomWorkspace,dialog.fs-training-editor) [data-bib="Red"] { --bib: #ff4f4f; }
 :is(#analysisRoomWorkspace,dialog.fs-training-editor) [data-bib="Green"] { --bib: #22c55e; }

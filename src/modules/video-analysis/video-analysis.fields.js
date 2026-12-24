@@ -23,6 +23,7 @@ import { setPlaybackRate } from "./video-analysis.playback.js";
 import { loadPresentation } from "./video-analysis.presentations.js";
 import { findScheduleCandidate } from "./services/videoLibraryService.js";
 import { saveDraftClip } from "./video-analysis.tag-moments.js";
+import { selectPlayers } from "./services/trainingSession.js";
 
 export function handleInput(event, context = {}) {
   const run = ensureRuntime(context);
@@ -316,6 +317,11 @@ export function handleChange(event, context = {}) {
   const run = ensureRuntime(context);
   const target = eventElement(event);
   if (!target?.closest) return false;
+  if (target.matches("[data-fs-match-players]")) {
+    run.store.update(state => state.savingPlayers ? state : selectPlayers(state, { bib: target.value }));
+    getRoot(context)?.querySelector("[data-fs-match-players]")?.focus({ preventScroll: true });
+    return true;
+  }
   if (target.matches("[data-fs-skip-repeats]")) {
     const restore = preserveTimelineViewport(getRoot(context));
     run.store.update(state => ({ ...state, timeline: { ...state.timeline, skipRepeats: target.checked } }));

@@ -110,19 +110,19 @@ export function handleWorkspaceClick({ event, target, context, run }) {
       libraryController().openLibraryView(context);
       return true;
     }
-    if (["fs-player", "presentation", "match-report", "clip-intelligence"].includes(tabId)) {
+    if (["fs-player", "presentation", "match-report"].includes(tabId)) {
       if (tabId !== "fs-player") pauseFsPlayerPlayback(context);
       run.store.update((state) => ({
         ...state,
         view: "workspace",
         activeAnalysisRoomTab: tabId,
+        ...(tabId === "match-report" ? { clipLibrary: { ...state.clipLibrary, analysisOpen: false } } : {}),
         ...(tabId === "presentation" ? { presentation: { ...state.presentation, mode: "overview" } } : {}),
         message: "",
         error: "",
       }));
       if (tabId === "presentation") { playlistLibrary(context).load(); loadPresentationSources(null, { silent: true }); }
       if (tabId === "match-report" && !run.store.getState().clipLibrary?.analysisResults) run.clipBrowser.load();
-      if (tabId === "clip-intelligence") loadClips(null);
       return true;
     }
     return true;

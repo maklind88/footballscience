@@ -1,6 +1,5 @@
 import { renderWorkspaceTopCardIdentity } from "../../platform/workspace-top-card.mjs";
 import { renderClipLibrary } from "./ClipLibrary.js";
-import { renderClipIntelligence } from "./ClipIntelligence.js";
 import { renderPresentationModule } from "./PresentationModule.js";
 import { escapeHtml } from "./renderHelpers.js";
 
@@ -10,7 +9,6 @@ const analysisRoomTabs = Object.freeze([
   { id: "team-performance", label: "Team Performance", icon: "numbers", disabled: true },
   { id: "presentation", label: "Playlists", icon: "presentation" },
   { id: "match-report", label: "Clip Library", icon: "report" },
-  { id: "clip-intelligence", label: "Clip Intelligence", icon: "numbers" },
 ]);
 
 const TEAM_PERFORMANCE_DASHBOARD_URL = "https://ncskunk-harris.github.io/Team_Match_Performance_Dashboard/";
@@ -92,6 +90,7 @@ export function renderAnalysisRoomHeader(_context, activeTabId = "fs-player") {
 export function activeAnalysisRoomTab(state = {}) {
   if (state.view === "library") return "overview";
   const id = state.activeAnalysisRoomTab;
+  if (id === "clip-intelligence") return "match-report";
   return analysisRoomTabs.some(tab => !tab.disabled && tab.id === id && id !== "overview") ? id : "fs-player";
 }
 
@@ -105,10 +104,6 @@ export function renderPresentationWorkspace(state = {}) {
 
 export function renderClipLibraryWorkspace(state = {}) {
   return `<section class="video-analysis-clip-library-workspace">${renderClipLibrary(state)}</section>`;
-}
-
-export function renderClipIntelligenceWorkspace(state = {}) {
-  return renderClipIntelligence(state);
 }
 
 export function renderTeamPerformanceWorkspace() {

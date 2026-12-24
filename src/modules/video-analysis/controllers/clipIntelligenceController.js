@@ -207,6 +207,7 @@ export function createClipIntelligenceController(options = {}) {
         ...(useMatrix ? { intelligence: { ...state.intelligence, advancedOpen: false } } : {}),
         clipLibrary: {
           ...state.clipLibrary,
+          analysisOpen: false,
           analysisResults: results,
           selectedClipIds: results.map(clip => clip.id),
           previewClipId: "",
@@ -320,7 +321,19 @@ export function createClipIntelligenceController(options = {}) {
     if (!actionButton) return false;
     const action = actionButton.dataset.videoAnalysisIntelligenceAction;
     if (action === "clear") clearQuery();
-    else if (action === "toggle-advanced") {
+    else if (action === "open-analysis" || action === "close-analysis") {
+      const run = getRuntime();
+      const open = action === "open-analysis";
+      run.store.update(state => ({
+        ...state,
+        clipLibrary: { ...state.clipLibrary, analysisOpen: open },
+        message: "",
+      }));
+      const intelligence = run.store.getState().intelligence;
+      if (open && intelligence.status !== "loading" && intelligence.sourceScope !== "team-corpus") void loadCorpus();
+      const focus = open ? "[data-video-analysis-intelligence-query]" : '[data-video-analysis-intelligence-action="open-analysis"]';
+      actionButton.ownerDocument.querySelector(focus)?.focus({ preventScroll: true });
+    } else if (action === "toggle-advanced") {
       const run = getRuntime();
       const intelligence = run?.store.getState().intelligence;
       const open = !intelligence?.advancedOpen;

@@ -9,7 +9,6 @@ import {
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { escapeHtml, optionList } from "./renderHelpers.js";
 import { renderClipSavedSearches } from "./ClipSavedSearches.js";
-import { renderClipIntelligenceSearch, renderClipIntelligenceSearchContext } from "./ClipIntelligenceSearch.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 
 const matrixModes = Object.freeze([
@@ -155,11 +154,8 @@ export function renderClipIntelligenceAdvanced(state) {
   const drilldown = buildMatrixDrilldown(results, matrix);
   const comparison = buildCohortComparison(corpus, intelligence.cohortA, intelligence.cohortB);
   return `
-    <section id="clip-intelligence-advanced" class="video-analysis-intelligence" aria-label="Advanced analysis" aria-busy="${loading}">
-      ${renderClipIntelligenceSearch(intelligence, loading, { advanced: true })}
-      ${renderClipIntelligenceSearchContext(intelligence, loading, { quick: false })}
+    <section id="clip-intelligence-advanced" aria-label="Advanced analysis" aria-busy="${loading}">
       ${loading ? `<p class="video-analysis-intelligence-status" role="status">Loading analysis...</p>` : ""}
-      ${intelligence.error ? `<p class="video-analysis-intelligence-error" role="status">${escapeHtml(intelligence.error)}</p>` : ""}
       ${intelligence.corpusTruncated ? '<p class="video-analysis-intelligence-status" role="status">Partial results: loaded tags only.</p>' : ""}
       <div class="video-analysis-intelligence-advanced">
       <div class="video-analysis-intelligence-advanced__tools">

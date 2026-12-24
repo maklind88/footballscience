@@ -2,6 +2,7 @@ import { clipIntelligenceResultsInBrowseOrder, maxClipIntelligenceHandoff } from
 import { isPlayerOnlyClip } from "../services/clipInstanceService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { renderClipIntelligenceSearch, renderClipIntelligenceSearchContext } from "./ClipIntelligenceSearch.js";
+import { renderAdvancedAnalysisToggle, renderClipIntelligenceAdvanced } from "./ClipIntelligenceAdvanced.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { clipCountLabel, escapeHtml } from "./renderHelpers.js";
 
@@ -19,7 +20,7 @@ function renderResult(clip) {
         <span class="video-analysis-intelligence-result__source">${escapeHtml([clip.matchTitle, clip.matchDate].filter(Boolean).join(" · "))}</span>
       </div>
       <div class="video-analysis-intelligence-result__labels">
-        <span class="video-analysis-intelligence-result__outcome is-${tone}">${escapeHtml(clip.outcome)}</span>
+        ${tone === "neutral" ? "" : `<span class="video-analysis-intelligence-result__outcome is-${tone}">${escapeHtml(clip.outcome)}</span>`}
         ${players.length && title !== players[0] ? `<span title="${escapeHtml(players.join(", "))}">${escapeHtml(players[0])}${players.length > 1 ? ` +${players.length - 1}` : ""}</span>` : ""}
       </div>
       <span class="video-analysis-intelligence-result__start" title="Start time">${start}</span>
@@ -31,7 +32,7 @@ function renderResult(clip) {
 function renderResults(intelligence, results, loading) {
   const resultCount = results.length;
   const overflow = resultCount > maxClipIntelligenceHandoff;
-  const openLabel = overflow ? `Open first ${maxClipIntelligenceHandoff} in Clip Library` : "Open in Clip Library";
+  const openLabel = overflow ? `Select first ${maxClipIntelligenceHandoff} clips` : "Select results";
   return `
     <section class="video-analysis-intelligence-results" aria-label="Clip results" aria-busy="${loading}">
       <header>
@@ -51,16 +52,19 @@ function renderResults(intelligence, results, loading) {
 export function renderClipIntelligence(state = {}) {
   const intelligence = state.intelligence || {};
   const loading = intelligence.status === "loading";
-  const results = clipIntelligenceResultsInBrowseOrder(state);
+  const advanced = intelligence.advancedOpen === true;
   return `
     <section class="video-analysis-intelligence" data-video-analysis-intelligence aria-labelledby="clip-intelligence-heading">
       <header class="video-analysis-intelligence-header">
-        <h2 id="clip-intelligence-heading">Clip Intelligence</h2>
+        <button type="button" class="video-analysis-clip-library-icon-button" data-video-analysis-intelligence-action="close-analysis"
+          title="Back to clips" aria-label="Back to clips">${playerHeaderIcon("chevronLeft")}</button>
+        <h2 id="clip-intelligence-heading">Team analysis</h2>
+        ${renderAdvancedAnalysisToggle(advanced)}
       </header>
-      ${renderClipIntelligenceSearch(intelligence, loading)}
-      ${renderClipIntelligenceSearchContext(intelligence, loading)}
+      ${renderClipIntelligenceSearch(intelligence, loading, { advanced })}
+      ${renderClipIntelligenceSearchContext(intelligence, loading, { quick: !advanced })}
       ${intelligence.error ? `<p class="video-analysis-intelligence-error" role="status">${escapeHtml(intelligence.error)}</p>` : ""}
-      ${renderResults(intelligence, results, loading)}
+      ${advanced ? renderClipIntelligenceAdvanced(state) : renderResults(intelligence, clipIntelligenceResultsInBrowseOrder(state), loading)}
     </section>
   `;
 }

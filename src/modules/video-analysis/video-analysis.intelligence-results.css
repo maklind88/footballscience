@@ -45,8 +45,22 @@
 }
 
 #analysisRoomWorkspace .video-analysis-intelligence-header h2 {
-  font-size: 19px;
+  margin-inline-end: auto;
+  font-size: 16px;
   overflow-wrap: anywhere;
+}
+
+#analysisRoomWorkspace .video-analysis-intelligence-header .video-analysis-clip-library-icon-button {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--intelligence-border);
+  border-radius: 6px;
+}
+
+#clip-intelligence-advanced {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 
 #analysisRoomWorkspace .video-analysis-intelligence .video-analysis-clip-library-saved {

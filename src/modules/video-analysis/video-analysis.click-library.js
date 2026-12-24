@@ -195,7 +195,7 @@ export function handleLibraryPreviewClick({ target, context, run }) {
   return UNHANDLED_CLICK;
 }
 
-export function handleLibraryClick({ target, run }) {
+export function handleLibraryClick({ target, context, run }) {
   const archiveButton = target.closest("[data-video-analysis-archive]");
   if (archiveButton) {
     run.clips.archive(archiveButton.dataset.videoAnalysisArchive).then(() => loadClips()).catch((error) => {
@@ -233,15 +233,12 @@ export function handleLibraryClick({ target, run }) {
     loadClips({ search: "", phase: "", subPhase: "", playerId: "", ownerId: "", tag: "", miniGamePrincipleId: "", outcome: "", unit: "", descriptorValue: "" });
     return true;
   }
-  const clipLibraryGroupButton = target.closest("[data-video-analysis-clip-library-group]");
-  if (clipLibraryGroupButton) {
-    run.store.update((state) => ({
+  if (target.closest("[data-clip-library-filters]")) {
+    run.store.update(state => ({
       ...state,
-      clipLibrary: {
-        ...(state.clipLibrary || {}),
-        groupBy: clipLibraryGroupButton.dataset.videoAnalysisClipLibraryGroup || "subPhase",
-      },
+      clipLibrary: { ...state.clipLibrary, filtersOpen: !state.clipLibrary?.filtersOpen },
     }));
+    getRoot(context)?.querySelector("[data-clip-library-filters]")?.focus({ preventScroll: true });
     return true;
   }
   const clipLibraryAddGroupButton = target.closest("[data-video-analysis-clip-library-add-group]");
@@ -335,7 +332,7 @@ export function handleSearchClick({ target, context, run }) {
   }
   if (target.closest("[data-video-analysis-save-search]")) {
     const state = run.store.getState();
-    const queryText = target.closest("#clip-intelligence-advanced") || state.activeAnalysisRoomTab === "clip-intelligence"
+    const queryText = target.closest("#clip-intelligence-advanced")
       ? String(state.intelligence?.queryText || "").trim() : "";
     const filters = state.filters;
     const search = {

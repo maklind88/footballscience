@@ -83,10 +83,7 @@ export function clipLibraryFilterSignature(filters, state) {
 }
 
 export function clipLibraryGroupBy(state = {}) {
-  if (state.clipLibrary?.groupBy) return state.clipLibrary.groupBy;
-  const filters = clipLibraryBrowseFilters(state);
-  return !state.clipLibrary?.analysisResults && (filters.scope !== "all" || browseFields.some(key => String(filters[key]).trim()))
-    ? "none" : "subPhase";
+  return state.clipLibrary?.groupBy || "none";
 }
 
 export function clipsForClipLibrary(state = {}) {

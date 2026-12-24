@@ -8,7 +8,6 @@ import { preserveClipBrowserFocus } from "./services/clipBrowserFocus.js";
 import {
   activeAnalysisRoomTab, renderAnalysisRoomHeader, analysisRoomTabLabel,
   renderTeamPerformanceWorkspace, renderPresentationWorkspace, renderClipLibraryWorkspace,
-  renderClipIntelligenceWorkspace,
 } from "./components/AnalysisRoomShell.js";
 import { clipsForClipLibrary } from "./services/clipLibraryService.js";
 import { syncFsPlayerGestureContainment } from "./video-analysis.fullscreen.js";
@@ -101,9 +100,7 @@ export function paint(root, state) {
                 ? renderPresentationWorkspace(state)
                 : activeTabId === "match-report"
                   ? renderClipLibraryWorkspace(displayState)
-                  : activeTabId === "clip-intelligence"
-                    ? renderClipIntelligenceWorkspace(displayState)
-                    : renderFsPlayerWorkspace(displayState)}
+                  : renderFsPlayerWorkspace(displayState)}
           `}
         </section>
       </section>

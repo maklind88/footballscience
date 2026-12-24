@@ -904,6 +904,7 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
         outcome: "Positive",
         players: [{ player_id: "player-8", player_label: "Player Eight" }],
         labels: [{ label_type: "mini_game_principle", label_value: "third-player", label_text: "Third Player" }],
+        descriptors: [{ descriptor_label: "Player Eight" }, { descriptor_label: "Third Player" }],
         notes: [{ note: "Finds the third player under pressure." }],
       },
       {
@@ -960,6 +961,15 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   const filters = library.getByRole("region", { name: "Clip library filters", exact: true });
   const search = filters.getByRole("searchbox", { name: "Search clips" });
   const clearFilters = filters.getByRole("button", { name: "Clear filters", exact: true });
+  const toggle = filters.getByRole("button", { name: /^Filters/ });
+  const grouping = library.getByRole("combobox", { name: "Group clips by" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(filters.locator("[data-clip-facet] summary")).toHaveCount(0);
+  await expect(grouping).toHaveValue("none");
+  await expect(library.locator(".video-analysis-clip-library-group h3")).toHaveCount(0);
+  await library.screenshot({ path: testInfo.outputPath("clip-library-default.png") });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(filters.locator('.video-analysis-clip-library__search > svg[aria-hidden="true"]')).toBeVisible();
   await expect(search).toHaveCSS("padding-inline-start", "34px");
   await expect(clearFilters).toHaveCSS("width", "36px");
@@ -973,10 +983,13 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(firstClip.getByRole("checkbox", { name: "Select Build Up / In Possession at 0:00:12" })).toBeVisible();
   await expect(firstClip.locator(".video-analysis-clip-library-card__start")).toHaveText("0:00:12");
   await expect(firstClip.locator(".video-analysis-clip-library-card__outcome")).toHaveText("Positive");
+  await expect(firstClip.locator("strong")).toHaveText("Build Up");
+  await expect(firstClip.getByText("Player Eight", { exact: true })).toHaveCount(1);
+  await expect(firstClip.getByText("Third Player", { exact: true })).toHaveCount(1);
   await expect(firstClip.getByRole("button", { name: "Add to playlist" })).toBeVisible();
   await expect(library.getByRole("region", { name: "Clip organizer" })).toContainText("2 situations");
   await expect(library.getByRole("region", { name: "Clip organizer" })).toContainText("2 tags · 0:00:30 video");
-  await expect(page.locator("[data-video-analysis-clip-library-play-selected]")).toBeDisabled();
+  await expect(page.locator("[data-video-analysis-clip-library-play-selected]")).toHaveCount(0);
   await expect(page.locator(".video-analysis-clip-library-card").first()).toContainText("Match · Match #11 @ Angel City - May 31st · 31/05/2026");
   await expect(page.locator(".video-analysis-clip-library-group").first()).toContainText("Build Up");
 
@@ -997,7 +1010,7 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(suggestions.getByRole("status")).toHaveText("1 clip");
   await expect(suggestions.getByRole("button", { name: /Build Up.*Angel City.*0:00:12/ })).toBeVisible();
   expect(await page.evaluate(() => window.__clipLibraryTestQueries)).toEqual(["angel under build"]);
-  await expect(library.getByRole("button", { name: "None", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(grouping).toHaveValue("none");
   await search.press("ArrowDown");
   await expect(suggestions.getByRole("button")).toBeFocused();
   await page.keyboard.press("Enter");
@@ -1017,7 +1030,18 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(playerFilter).toHaveText("Player Eight");
   await expect(firstClip).toBeVisible();
   await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(1);
-  await clearFilters.click();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  const clearPlayer = filters.getByRole("button", { name: "Clear player filter: Player Eight" });
+  await expect(clearPlayer).toBeVisible();
+  await library.getByRole("button", { name: "Analysis", exact: true }).click();
+  await expect(library.getByRole("searchbox")).toHaveCount(1);
+  await library.getByRole("button", { name: "Back to clips" }).click();
+  await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(1);
+  await expect(firstClip).toBeVisible();
+  await clearPlayer.click();
+  await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(2);
+  await toggle.click();
 
   await search.fill("under pressure");
   await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(1);
@@ -1116,11 +1140,11 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await clearFilters.click();
   await expect(outcomeFilter).toHaveText("All outcomes");
   await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(2);
-  await library.getByRole("button", { name: "Outcome", exact: true }).click();
-  await expect(library.getByRole("button", { name: "Outcome", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await grouping.selectOption("outcome");
+  await expect(grouping).toHaveValue("outcome");
   await expect(library.locator(".video-analysis-clip-library-group h3")).toHaveText(["Positive", "Development"]);
 
-  await page.locator('[data-video-analysis-clip-library-group="miniGamePrinciple"]').click();
+  await grouping.selectOption("miniGamePrinciple");
   await expect(page.locator(".video-analysis-clip-library-group").first()).toContainText("Third Player");
   await expect(page.locator(".video-analysis-clip-library-group").nth(1)).toContainText("Counterpress 5s");
 
@@ -1151,6 +1175,7 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
     };
   })).toEqual({ rowFits: true, actionsFit: true });
   await library.screenshot({ path: testInfo.outputPath("clip-library-mobile.png") });
+  await toggle.click();
   await saveFilter.click();
   const saveBounds = await saveDialog.boundingBox();
   expect(saveBounds.x).toBeGreaterThanOrEqual(0);
@@ -1204,6 +1229,7 @@ test("Clip Library searches across sources without replacing the active FS Playe
   await expect(source).toHaveValue("all");
   await search.fill("Seattle high press");
   await expect(away).toBeVisible();
+  await library.getByRole("button", { name: "Filters", exact: true }).click();
   await library.getByLabel("Filter by outcome", { exact: true }).click();
   await library.getByRole("checkbox", { name: "Development", exact: true }).click();
   await expect(library.getByRole("heading", { name: "No clips found", exact: true })).toBeVisible();

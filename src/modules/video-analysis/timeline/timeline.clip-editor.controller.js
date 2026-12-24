@@ -336,7 +336,8 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     review = createClipReview(exactPlaylist ? row.clipIds.map(id => playlistClipVersion(selectedClips.find(item => item.id === id), row.query.clipEdits?.[id])) : selectedClips, "Clips", { preserveOrder: Boolean(exactPlaylist) });
     dialog.className = `video-analysis-clip-editor${rowClips || selectedClips.length > 1 ? " is-row-review" : ""}`;
     dialog.setAttribute("aria-labelledby", "video-analysis-clip-editor-title");
-    editorTitle = returnLibraryTrigger?.dataset.benchOpen || returnLibraryTrigger?.textContent.trim() || savedPlaylist?.label
+    const libraryTitle = returnLibraryTrigger?.dataset.clipLibraryOpenClip && returnLibraryTrigger.title;
+    editorTitle = returnLibraryTrigger?.dataset.benchOpen || libraryTitle || returnLibraryTrigger?.textContent.trim() || savedPlaylist?.label
       || trigger?.closest(".video-analysis-lane")?.querySelector(".video-analysis-lane__name")?.textContent || "";
     if ((reviewSelection && selectedClips.length > 1) || selectedClips.length > (rowClips?.length || 1)) editorTitle = "Selected clips";
     editorTitle ||= getClipPrimaryLabel(clip, getState().timeline?.laneMode || "all") || "Selected clip";

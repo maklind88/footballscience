@@ -28,7 +28,7 @@
 
 .video-analysis-clip-library-toolbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 8px;
   padding: 10px;
@@ -36,18 +36,8 @@
 
 .video-analysis-clip-library-toolbar__fields {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(144px, 22%) auto auto;
   gap: 8px;
-}
-
-.video-analysis-clip-library-toolbar:has(+ .video-analysis-clip-library-controls) {
-  border-bottom: 0;
-  border-radius: 8px 8px 0 0;
-}
-
-.video-analysis-clip-library-toolbar + .video-analysis-clip-library-controls {
-  margin-top: -10px;
-  border-radius: 0 0 8px 8px;
 }
 
 .video-analysis-clip-library-toolbar .video-analysis-clip-library-toolbar__clear {
@@ -117,26 +107,24 @@
   padding: 10px;
 }
 
-.video-analysis-clip-library-controls .video-analysis-mode-toggle {
-  flex-wrap: wrap;
-  align-items: center;
-  min-width: 0;
-}
-
-.video-analysis-clip-library-controls__tools {
+.video-analysis-clip-library-grouping {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  min-width: 0;
-  gap: 6px;
-}
-
-.video-analysis-clip-library-controls__label {
-  margin-inline-end: 6px;
+  gap: 8px;
+  margin-inline-start: auto;
   color: var(--clip-library-muted);
   font-size: 12px;
   font-weight: 650;
+}
+
+.video-analysis-clip-library-grouping select {
+  border: 1px solid var(--clip-library-line);
+  border-radius: 6px;
+  background-color: var(--clip-library-surface);
+  color: var(--clip-library-ink);
+  font: inherit;
+  min-height: 32px;
+  padding-inline: 8px;
 }
 
 .video-analysis-clip-library-saved {
@@ -193,7 +181,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 12px;
-  padding: 4px 0;
+  padding: 0;
 }
 
 .video-analysis-clip-library-organizer__summary {
@@ -222,7 +210,7 @@
   font-weight: 700;
 }
 
-.video-analysis-clip-library-organizer > div:last-child {
+.video-analysis-clip-library-selection {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;

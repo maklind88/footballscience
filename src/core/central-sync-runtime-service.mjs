@@ -1,4 +1,5 @@
 import { verifySessionJournalReplay } from "./session-journal-replay-guard.mjs";
+import { acceptMedicalQuotaReceipt, canSendMedicalQuotaSave, linkMedicalStatusCopy } from "../modules/medical/medical-quota-save.mjs";
 import { homeTasksStorageKey } from "../modules/home/tasks.mjs";
 import { dashboardNotificationSeenStorageKey, transferRoomStorageKey } from "./app-runtime-constants.mjs";
 
@@ -292,6 +293,11 @@ export function createCentralSyncRuntimeService(deps = {}) {
       if (key === sessionPlannerStorageKey &&
           getCentralStateBridge()?.getCachedValueInfo?.(key)?.source === "central-pending-baseline") continue;
       const value = rawGetItem(key);
+      if (key === "football-medical-team-v1" && entry?.pendingCentralSync && !entry.deletedAt &&
+          entry.writes === 0 && entry.size === 0 && entry.hash === "" && entry.updatedAt === "") {
+        const cache = getCentralStateBridge()?.getCachedValueInfo?.(key);
+        if (cache?.serverBacked && !cache.durable) continue;
+      }
       if (
         entry?.pendingCentralSync &&
         (entry.deletedAt || value !== null) &&
@@ -591,14 +597,19 @@ export function createCentralSyncRuntimeService(deps = {}) {
     }
     const baseRevision = Number.isInteger(options.baseRevision) && options.baseRevision >= 0 ? options.baseRevision
       : isCentralWriteReady(bridge, { key: normalizedKey, removed: options.removed }) ? getCentralStateRevisionForKey(normalizedKey) : null;
+    const medicalQuota = options.medicalQuota;
+    if (medicalQuota && !canSendMedicalQuotaSave({ ...options, key: normalizedKey, principalScope, baseRevision },
+      bridge, prepared, rawGetItem(normalizedKey))) return false;
     reportSyncStatus(normalizedKey, "saving", "Saving");
-    const pendingEntry = setCentralSyncPendingState(normalizedKey, true, Boolean(options.removed), principalScope, baseRevision);
+    // No pending marker for a Medical edit that was never written to disk.
+    const pendingEntry = medicalQuota ? null :
+      setCentralSyncPendingState(normalizedKey, true, Boolean(options.removed), principalScope, baseRevision);
     // A committed module journal can own replay durability when cache metadata fails.
     // Ordinary cached writes must still persist their pending metadata first.
     const journalOnlyReplay = !pendingEntry && normalizedKey === sessionPlannerStorageKey && !options.removed &&
       options.sessionReplay === true && Boolean(principalScope) && typeof bridge.stageSessionWrite === "function" &&
       typeof bridge.getSessionPendingState === "function" && typeof bridge.getSessionWorkingCopy === "function";
-    if (!pendingEntry && !journalOnlyReplay) {
+    if (!pendingEntry && !journalOnlyReplay && !medicalQuota) {
       reportSyncStatus(normalizedKey, "issue", successorPersistenceIssue);
       return false;
     }
@@ -619,6 +630,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
         previousValue: options.previousValue,
       });
     }
+    if (medicalQuota) linkMedicalStatusCopy(centralStateWriteQueue.get(normalizedKey), medicalQuota, value);
     centralStateWriteQueue.set(normalizedKey, {
       key: normalizedKey,
       value: String(value ?? ""),
@@ -630,6 +642,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
       principalScope,
       baseRevision,
       pendingEntry,
+      ...(medicalQuota ? { medicalQuota } : {}),
       ...(journalOnlyReplay ? { journalOnlyReplay: true } : {}),
       followsActiveWrite: centralStateActiveWrites.has(normalizedKey),
       ...(normalizedKey === sessionPlannerStorageKey ? { sessionViewToken: options.sessionViewToken || bridge.getCachedValueInfo?.(normalizedKey)?.sessionViewToken } : {}),
@@ -735,11 +748,16 @@ export function createCentralSyncRuntimeService(deps = {}) {
           if (bridge.getCachedValueInfo?.(write.key)?.source === "central-readonly-baseline" ||
               (write.automatic && bridge.canAutoSyncKey?.(write.key) === false && !mayReplayWarmUp(write, bridge))) continue;
         }
+        if (write.medicalQuota && !canSendMedicalQuotaSave(write, bridge, readManifest().entries?.[write.key], rawGetItem(write.key))) {
+          if (write.medicalQuota.current()) reportSyncStatus(write.key, "issue", "Review the Medical draft before saving.");
+          continue;
+        }
         result = !staged.ok ? staged : !retryReadOk
           ? { ok: false, reason: "Central deletion could not be verified. Local changes were retained." }
           : await bridge.syncKey(write.key, write.value, {
           removed: write.removed,
           baseRevision: getCentralStateWriteBaseRevision(write),
+          ...(write.medicalQuota ? { medicalQuotaId: write.medicalQuota.id } : {}),
           ...(write.previousValue !== undefined ? { previousValue: write.previousValue } : {}),
           ...(write.setPiecesReplay ? { setPiecesReplay: true } : {}),
           ...(write.stageKind === "session" ? { sessionStaged: true } : {}),
@@ -754,6 +772,18 @@ export function createCentralSyncRuntimeService(deps = {}) {
       if (write.readAcknowledged) continue;
       if (result?.staleContext) continue;
       if (bridge.getCachedValueInfo?.(write.key)?.source === "central-readonly-baseline") continue;
+      if (write.medicalQuota) {
+        const state = acceptMedicalQuotaReceipt(write, result, bridge, readManifest().entries?.[write.key],
+          rawGetItem(write.key), centralStateWriteQueue.get(write.key));
+        if (state === "saved") {
+          persistCentralStateServerRevision(write.key, result);
+          reportSyncStatus(write.key, "saved", "Saved centrally");
+        } else if (state === "review") {
+          flushIssue ||= "Medical save not confirmed. Check Medical recovery.";
+          reportSyncStatus(write.key, "issue", flushIssue);
+        }
+        continue;
+      }
       if (write.key === sessionPlannerStorageKey && result?.centralAcknowledged === true && result.localCheckpointPending === true) {
         // The server accepted the edit; the original journal is still the retry
         // source. Do not treat this as a conflict or finalize a local save.

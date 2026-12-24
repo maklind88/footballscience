@@ -424,13 +424,19 @@ export function createMedicalRuntimeStateService(deps = {}) {
       }
       setMedicalStateStorageValue(nextState, coachSafeOnly, nextStateJson);
     } catch (error) {
+      const quota = isStorageQuotaError(error) ? {
+        baseline: retryContext, previousValue,
+        advance: revision => trackMedicalRead(medicalState, Object.freeze({ scope: activeScope, value: nextStateJson, revision })),
+      } : null;
       if (nextStateJson && canViewPrivateMedicalDetails()) {
         // Retain working intent independently of cache, rescue storage and transport.
-        try { Promise.resolve(retainMedicalDraft(nextStateJson, previousValue, medicalReadScope, retryContext)).catch(() => {}); } catch {}
+        try { Promise.resolve(retainMedicalDraft(nextStateJson, previousValue, medicalReadScope, retryContext, quota)).catch(() => {}); } catch {}
       }
-      if (nextStateJson && canViewPrivateMedicalDetails() && isStorageQuotaError(error)) {
+      if (nextStateJson && canViewPrivateMedicalDetails() && quota) {
         try {
-          if (queueCentralStateWrite(medicalTeamStorageKey, nextStateJson, { automatic: false }) === true) {
+          if (queueCentralStateWrite(medicalTeamStorageKey, nextStateJson, {
+            automatic: false, medicalQuota: quota, principalScope: medicalReadScope, baseRevision: retryContext?.revision,
+          }) === true) {
             logEvent("Medical Team browser cache is full; the protected state was queued directly for central sync. Keep this page open until central saving is confirmed.");
             return;
           }
@@ -451,12 +457,10 @@ export function createMedicalRuntimeStateService(deps = {}) {
     if (medicalReadBatchDepth > 0 && getMedicalState()) {
       return getMedicalState();
     }
-    if (!getMedicalState()) {
-      setMedicalState(readMedicalState());
-    }
-    archiveMedicalPlayersRemovedFromSquad({ persist: canViewPrivateMedicalDetails() });
-    // Squad owns these fields. Reading their latest values is not a clinical edit.
-    // An explicit Medical save will include the projected roster as before.
+    if (!getMedicalState()) setMedicalState(readMedicalState());
+    // Home alerts and roster views also read this projection. Only explicit
+    // removal in Squad or a clinical edit should commit roster changes.
+    archiveMedicalPlayersRemovedFromSquad({ persist: false });
     syncMedicalRosterFromPlayerProfiles();
     syncMedicalPlayerAvailabilityStatusesFromProfiles();
     return getMedicalState();

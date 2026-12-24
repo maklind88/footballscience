@@ -19,7 +19,7 @@ export function createMedicalDraftStore({ indexedDB, getIndexedDB = () => indexe
     } finally { clearTimeout(timer); }
   }
 
-  async function retain({ scope, value, previousValue = null, baseRevision = null, retryProtocol }) {
+  async function retain({ scope, value, previousValue = null, baseRevision = null, retryProtocol, onCreated }) {
     if (!scope || typeof value !== "string" || !value) throw new Error("Medical draft ownership is unavailable.");
     const parsed = JSON.parse(value);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid Medical draft.");
@@ -38,7 +38,12 @@ export function createMedicalDraftStore({ indexedDB, getIndexedDB = () => indexe
       const abort = message => { failure = new Error(message); tx.abort(); };
       const timer = setTimeout(() => abort("Medical rescue copy did not commit in time."), timeoutMs);
       tx.onabort = tx.onerror = () => { clearTimeout(timer); reject(failure || tx.error || new Error("Medical rescue copy did not commit.")); };
-      tx.oncomplete = () => { clearTimeout(timer); resolve(saved); }; // Request success alone is not durability.
+      tx.oncomplete = () => {
+        clearTimeout(timer);
+        resolve(saved);
+        // Only the newly created copy can be associated with this attempt.
+        if (!duplicate && onCreated) onCreated(row.id);
+      };
       const request = catalog.openCursor();
       request.onsuccess = () => {
         const cursor = request.result;
@@ -69,6 +74,29 @@ export function createMedicalDraftStore({ indexedDB, getIndexedDB = () => indexe
         tx.objectStore("drafts").add(row); catalog.add(metadata);
       };
     });
+  }
+
+  // Preserve the immutable recovery payload. Only its catalog can record that
+  // this particular version received a receipt, never that it is still current.
+  async function noteReceipt(id, expected, revision, isCurrent, statusOnly = false) {
+    if (!id || !isCurrent() || !Number.isSafeInteger(revision) || revision <= expected.baseRevision) return;
+    const db = await bounded(connection.open());
+    if (!isCurrent()) return;
+    return bounded(new Promise((resolve, reject) => {
+      const tx = db.transaction(["drafts", "catalog"], "readwrite");
+      tx.onabort = tx.onerror = () => reject(tx.error || new Error("Receipt unavailable."));
+      tx.oncomplete = () => resolve();
+      const catalog = tx.objectStore("catalog"), payload = tx.objectStore("drafts").get(id);
+      const metadata = catalog.get(id);
+      metadata.onsuccess = () => {
+        const row = payload.result, entry = metadata.result;
+        if (isCurrent() && row?.scope === expected.scope && entry?.scope === expected.scope &&
+            row.value === expected.value && row.previousValue === expected.previousValue &&
+            row.baseRevision === expected.baseRevision && row.createdAt === entry.createdAt) {
+          catalog.put({ ...entry, [statusOnly ? "statusUpdatedIn" : "confirmedRevision"]: revision });
+        }
+      };
+    }));
   }
 
   async function list(scope) {
@@ -135,5 +163,5 @@ export function createMedicalDraftStore({ indexedDB, getIndexedDB = () => indexe
     });
   }
 
-  return { retain, list, read, removeVerified, close: connection.close };
+  return { retain, list, read, removeVerified, noteReceipt, close: connection.close };
 }

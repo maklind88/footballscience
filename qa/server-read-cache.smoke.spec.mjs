@@ -34,6 +34,17 @@ test("Home distinguishes a full Medical read cache from a rejected Medical edit 
   await page.goto("/?workspace=home", { waitUntil: "domcontentloaded" });
   await refresh();
   expect(await reports()).toEqual([]);
+  // An older client queued an edit against a full cache without writing
+  // any new local generation. Refreshing it must not create a save error.
+  await page.evaluate(({ key, manifestKey }) => {
+    const manifest = JSON.parse(localStorage.getItem(manifestKey));
+    manifest.entries[key] = { writes: 0, size: 0, hash: "", updatedAt: "", deletedAt: "",
+      pendingCentralSync: true, principalScope: window.footballScienceCentralState.getReadScope(),
+      pendingBaseRevision: 11, serverRevision: 12 };
+    localStorage.setItem(manifestKey, JSON.stringify(manifest));
+  }, { key, manifestKey });
+  await refresh();
+  expect(await reports()).toEqual([]);
   await page.evaluate(({ key, manifestKey }) => {
     const manifest = JSON.parse(localStorage.getItem(manifestKey));
     const message = `Failed to execute 'setItem' on 'Storage': Setting the value of '${key}' exceeded the quota.`;
@@ -47,6 +58,15 @@ test("Home distinguishes a full Medical read cache from a rejected Medical edit 
   await expect(status).toHaveText("Medical · Online only");
   await expect(status).not.toHaveClass(/is-backed-up/);
   expect(await reports()).toMatchObject([{ id: "previous" }]);
+  await page.evaluate(({ key, manifestKey }) => {
+    const manifest = JSON.parse(localStorage.getItem(manifestKey));
+    manifest.localSaveIssues[0].cacheSeparated = true;
+    localStorage.setItem(manifestKey, JSON.stringify(manifest));
+  }, { key, manifestKey });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await refresh();
+  await expect(status).toHaveText("Medical · Online only");
+  expect(await reports()).toMatchObject([{ id: "previous", cacheSeparated: true }]);
   expect(await page.evaluate(key => {
     try { localStorage.setItem(key, '{"records":[{"id":"qa"}]}'); }
     catch (error) { return error.name; }
@@ -54,7 +74,10 @@ test("Home distinguishes a full Medical read cache from a rejected Medical edit 
   await refresh();
   await expect(status).toHaveText("Medical Room · Save failed");
   await expect(status).toHaveClass(/is-error/);
-  expect(await reports()).toMatchObject([{ source: "write", cacheSeparated: true }]);
+  expect(await reports()).toMatchObject([{ source: "write", cacheSeparated: true, medicalWrite: true }]);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await refresh();
+  await expect(status).toHaveText("Medical Room · Save failed");
   await page.locator("#profileMenuButton").click();
   await page.locator("#dataSafetyHealthButton").click();
   await expect(page.getByText("Medical Room · A local save failed because browser storage was full.")).toBeVisible();

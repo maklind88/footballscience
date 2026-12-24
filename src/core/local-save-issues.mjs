@@ -20,6 +20,7 @@ export function createLocalSaveIssues({ readManifest, mutateManifest, status, ge
 
   function report(key, message) {
     const issue = { id: createId(), key, scope: scope(), message, source: "write", cacheSeparated: true };
+    if (key === "football-medical-team-v1") issue.medicalWrite = true;
     unpersisted.set(identity(issue), issue);
     const persisted = mutateManifest(manifest => {
       manifest.localSaveIssues = [...current(manifest).filter(row => identity(row) !== identity(issue)), issue];
@@ -29,6 +30,7 @@ export function createLocalSaveIssues({ readManifest, mutateManifest, status, ge
     });
     remember(issue);
     if (persisted && stored(readManifest()).some(row => row.id === issue.id)) unpersisted.delete(identity(issue));
+    return { key, scope: issue.scope, ids: [issue.id] };
   }
 
   function capture(key) {
@@ -84,7 +86,7 @@ export function createLocalSaveIssues({ readManifest, mutateManifest, status, ge
     return current(manifest).filter(row => row.scope === owner).map(row => ({
       key: row.key,
       quota: row.message === `Failed to execute 'setItem' on 'Storage': Setting the value of '${row.key}' exceeded the quota.`,
-      confirmedWriteAttempt: row.cacheSeparated === true,
+      confirmedWriteAttempt: row.key === "football-medical-team-v1" ? row.medicalWrite === true : row.cacheSeparated === true,
     }));
   }
 
@@ -98,7 +100,14 @@ export function createLocalSaveIssues({ readManifest, mutateManifest, status, ge
         (entry?.principalScope && entry.principalScope !== owner) || status.lastError) return null;
     const rows = current(manifest).filter(row => row.scope === owner);
     const row = rows[0];
-    if (rows.length !== 1 || !row.id || row.key !== key || row.cacheSeparated || (row.source && row.source !== "write") ||
+    // The first cache-aware client could also report a failed refresh while
+    // retiring a marker with no corresponding local generation. Keep the report.
+    const emptyMarker = entry?.principalScope === owner && entry.pendingCentralSync === false &&
+      entry.writes === 0 && entry.hash === "" && entry.size === 0 && entry.updatedAt === "" &&
+      Number.isSafeInteger(entry.pendingBaseRevision) && entry.pendingBaseRevision > 0 &&
+      Number.isSafeInteger(entry.serverRevision) && entry.serverRevision > entry.pendingBaseRevision;
+    if (rows.length !== 1 || !row.id || row.key !== key || row.medicalWrite ||
+        (row.cacheSeparated && !emptyMarker) || (row.source && row.source !== "write") ||
         (manifest.lastError && (manifest.lastErrorIssueId !== row.id || manifest.lastError !== row.message))) return null;
     return row.message === `Failed to execute 'setItem' on 'Storage': Setting the value of '${key}' exceeded the quota.` ? row : null;
   }

@@ -14,6 +14,8 @@ export function createMedicalDraftRecovery({ win = globalThis, key = "football-m
   const openedCopies = new Set();
   let retryBusy = false;
   const copyKey = row => `${row.memoryOnly ? "working" : "saved"}:${row.id}`;
+  const confirmed = row => Number.isSafeInteger(row.confirmedRevision) && row.confirmedRevision > 0;
+  const earlierStatus = row => Number.isSafeInteger(row.statusUpdatedIn) && row.statusUpdatedIn > 0;
   const access = () => {
     const bridge = win.footballScienceCentralState;
     return canEdit() && bridge?.canAutoSyncKey?.(key) === true ? bridge.getReadScope?.() || "" : "";
@@ -29,7 +31,9 @@ export function createMedicalDraftRecovery({ win = globalThis, key = "football-m
 
   function addCopy(container, row, scope) {
     const timestamp = new Date(row.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "medium" });
-    const item = node("details"), title = node("summary", `${row.memoryOnly ? "Unsaved in this tab" : "Copy"} from ${timestamp}`);
+    const label = row.memoryOnly ? "Unsaved in this tab from" : confirmed(row) ? "Saved centrally ·"
+      : earlierStatus(row) ? "Earlier sync status ·" : "Copy from";
+    const item = node("details"), title = node("summary", `${label} ${timestamp}`);
     item.className = row.memoryOnly ? "medical-recovery-copy is-unsaved" : "medical-recovery-copy";
     item.append(title); container.append(item);
     const selectionKey = copyKey(row);
@@ -128,6 +132,8 @@ export function createMedicalDraftRecovery({ win = globalThis, key = "football-m
     const available = new Set([...volatile, ...rows].map(copyKey));
     for (const id of openedCopies) if (!available.has(id)) openedCopies.delete(id);
     const message = notice?.scope === scope ? notice.message : "";
+    if (target.dataset.medicalRecoveryMode === "summary" && !volatile.length && !message && !unavailable &&
+        rows.every(row => confirmed(row) || earlierStatus(row))) return;
     if (!rows.length && !volatile.length && !message && !unavailable) {
       if (target.dataset.medicalRecoveryMode === "full") {
         target.hidden = false;
@@ -158,24 +164,49 @@ export function createMedicalDraftRecovery({ win = globalThis, key = "football-m
     for (const row of rows) addCopy(target, row, scope);
   }
 
-  function retain(value, previousValue = null, expectedScope = access(), retryProtocol, retryRevision) {
+  function retain(value, previousValue = null, expectedScope = access(), retryProtocol, retryRevision, quota) {
     const scope = access(), attempt = ++generation;
     if (!scope || expectedScope !== scope) return Promise.resolve(false);
     const metadata = win.footballScienceCentralState?.getStatus?.()?.metadata?.[key];
     const baseRevision = retryProtocol ? retryRevision : win.footballScienceCentralState?.isKeyHydrated?.(key) === true
       && Number.isInteger(metadata?.revision) && metadata.revision >= 0 ? metadata.revision : null;
     const row = working.capture({ scope, value, previousValue, baseRevision, observedRevision: metadata?.revision ?? null, retryProtocol });
-    return persistRow(row, attempt);
+    return persistRow(row, attempt, quota);
   }
 
-  function persistRow(row, attempt) {
+  function persistRow(row, attempt, quota) {
     const { scope, value, previousValue, baseRevision, retryProtocol } = row;
+    let resolveReport, createdId, confirmedRevision, statusOnly;
+    const recordReceipt = () => {
+      if (createdId && confirmedRevision && store.noteReceipt) {
+        void store.noteReceipt(createdId, row, confirmedRevision, () => current(scope), statusOnly).then(refresh).catch(() => {});
+      }
+    };
     const setNotice = message => {
       if (attempt !== generation || !current(scope)) return;
-      notice = { scope, message }; report(message); void refresh();
+      notice = { scope, message }; resolveReport = report(message); void refresh();
     };
+    if (quota) {
+      quota.id = row.id;
+      quota.noteReceipt = (revision, earlier = false) => {
+        confirmedRevision = revision;
+        statusOnly = earlier;
+        recordReceipt();
+      };
+      quota.current = () => attempt === generation && current(scope);
+      quota.confirm = () => {
+        if (!quota.current()) return;
+        generation++; // A late IndexedDB callback cannot reinstate the warning.
+        working.acknowledge(row);
+        notice = null;
+        if (typeof resolveReport === "function") resolveReport();
+        void refresh();
+      };
+    }
     setNotice("Medical saving is not confirmed. Creating a recovery copy; keep this page open.");
-    return persist({ scope, value, previousValue, baseRevision, retryProtocol }).then(result => {
+    return persist({ scope, value, previousValue, baseRevision, retryProtocol,
+      ...(quota ? { onCreated: id => { createdId = id; recordReceipt(); } } : {}),
+    }).then(result => {
       working.committed(row, result);
       setNotice("A Medical recovery copy is saved on this device. Review it here; central saving is not confirmed by this copy.");
       return true;
@@ -212,11 +243,11 @@ export function createMedicalDraftRecovery({ win = globalThis, key = "football-m
     if (!current(scope) || win.footballScienceCentralState?.getCachedValueInfo?.(key)?.source === "central-readonly-baseline") return undefined;
     return working.projectUnchangedBaseline(scope, raw, win.footballScienceCentralState?.getStatus?.()?.metadata?.[key]?.revision ?? null);
   }
-  function retainForRetry(value, previousValue, scope, context) {
+  function retainForRetry(value, previousValue, scope, context, quota) {
     const verified = context?.scope === scope && typeof context?.value === "string" &&
       Number.isSafeInteger(context?.revision) && context.revision > 0;
-    return verified ? retain(value, context.value, scope, "medical-recovery-retry-v1", context.revision)
-      : retain(value, previousValue, scope);
+    return verified ? retain(value, context.value, scope, "medical-recovery-retry-v1", context.revision, quota)
+      : retain(value, previousValue, scope, undefined, undefined, quota);
   }
   return { retain, retainForRetry,
     mount, refresh, beginWrite, readWorkingDraft };

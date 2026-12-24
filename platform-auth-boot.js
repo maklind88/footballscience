@@ -1816,11 +1816,18 @@ async function getActiveAccessToken() {
         } else if (key === MEDICAL_TEAM_STATE_KEY) {
           const localValue = window.localStorage.getItem(key);
           const sharedValue = stripCentralStateLocalUiFields(value, MEDICAL_LOCAL_UI_FIELDS);
+          // Older full-cache saves could attach a pending marker to a server
+          // projection. Without a local generation it is not a recovery source.
+          const cache = getCentralCachedValueInfo(key);
+          const emptyMarker = pendingEntry?.pendingCentralSync && pendingEntry.principalScope === getCentralReadScope() &&
+            !pendingEntry.localWritePrepared && pendingEntry.writes === 0 && pendingEntry.size === 0 &&
+            pendingEntry.hash === "" && pendingEntry.updatedAt === "" && cache.serverBacked && !cache.durable &&
+            nativeLocalStorageGetItem?.call(window.localStorage, key) === null;
           const shouldPreserveLocalMedical =
-            canAutomaticallyWrite && shouldRecoverMedicalCentralState(key, pendingEntry, metadataEntry, options);
+            !emptyMarker && canAutomaticallyWrite && shouldRecoverMedicalCentralState(key, pendingEntry, metadataEntry, options);
           const mergedValue = shouldPreserveLocalMedical
             ? mergeCentralMedicalStateValues(localValue, sharedValue)
-            : mergeCentralStateMediaValues(localValue, sharedValue);
+            : mergeCentralStateMediaValues(emptyMarker ? null : localValue, sharedValue);
           valueToApply = mergeCentralStateLocalUiFields(
             localValue,
             mergedValue.value,
@@ -2107,8 +2114,13 @@ async function getActiveAccessToken() {
       const transport = key === SESSION_PLANNER_STATE_KEY
         ? await import("./src/modules/session-planner/session-state-transport.mjs") : null;
       if (!isCurrent()) return staleResult();
+      // An explicit edit that did not fit on disk uses the existing exact-version
+      // Medical write guard. No historical recovery copies are read or submitted.
+      const medicalRetry = key === MEDICAL_TEAM_STATE_KEY && options.medicalQuotaId && !options.removed
+        ? { id: options.medicalQuotaId, protocol: "medical-recovery-retry-v1", baseRevision } : null;
       const body = JSON.stringify({
         key,
+        ...(medicalRetry ? { medicalRetry } : {}),
         value: options.removed ? "" : transport ? await transport.encodeSessionTransport(key, String(value ?? "")) : String(value ?? ""),
         removed: Boolean(options.removed),
         baseRevision,
@@ -2165,6 +2177,16 @@ async function getActiveAccessToken() {
       }
       if (transport) await transport.decodeSessionResponse(response.payload);
       if (!isCurrent()) return staleResult();
+      if (medicalRetry) {
+        const receipt = response.payload;
+        if (!canCurrentUserAutomaticallyWriteCentralStateKey(key) || receipt?.ok !== true || receipt.key !== key ||
+            receipt.medicalRetry?.id !== medicalRetry.id || receipt.medicalRetry?.protocol !== medicalRetry.protocol ||
+            receipt.value !== value || receipt.merged || receipt.metadata?.removed || receipt.metadata?.revision !== baseRevision + 1 ||
+            (receipt.revision != null && receipt.revision !== receipt.metadata.revision) ||
+            centralState.metadata[key]?.revision !== baseRevision) {
+          return { ok: false, reason: "Medical save not confirmed. Check Medical recovery." };
+        }
+      }
       centralState.lastWriteError = "";
       centralState.lastSyncedAt = new Date().toISOString();
       centralState.lastSavedAt = centralState.lastSyncedAt;
@@ -3401,6 +3423,10 @@ async function getActiveAccessToken() {
     isCachingServerRead: key => {
       if (!key || key !== cachingReadKey || !window.__footballScienceCentralHydrating) return false;
       const entry = readCentralSyncManifestEntries()[key];
+      // A scoped Medical refresh can reconcile a pending marker. A full read
+      // cache must not replace that edit's own recovery notice or its receipt.
+      if (key === MEDICAL_TEAM_STATE_KEY && entry?.pendingCentralSync && !entry.localWritePrepared &&
+          !entry.deletedAt && entry.principalScope && entry.principalScope === getCentralReadScope()) return true;
       return !entry?.pendingCentralSync && !entry?.localWritePrepared;
     },
     isMedicalCacheFull: () => {

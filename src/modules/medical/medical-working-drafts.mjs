@@ -34,5 +34,10 @@ export function createMedicalWorkingDrafts({ makeId = () => crypto.randomUUID() 
       if (active.get(row.scope) === row) active.delete(row.scope);
     }
   }
-  return { capture, committed, list, projectUnchangedBaseline, forgetDurable, beginEdit: scope => active.delete(scope) };
+  function acknowledge(row) {
+    if (active.get(row.scope) !== row) return;
+    active.delete(row.scope);
+    branches.delete(row.id);
+  }
+  return { capture, committed, list, projectUnchangedBaseline, forgetDurable, acknowledge, beginEdit: scope => active.delete(scope) };
 }

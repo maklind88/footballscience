@@ -426,8 +426,9 @@ export function createDataSafetyRuntimeService(deps = {}) {
 
   function handleWriteError(key, error) {
     const message = error?.message || "Save failed.";
-    saveIssues.report(String(key || ""), message);
+    const report = saveIssues.report(String(key || ""), message);
     queueStatusRefresh();
+    return report;
   }
 
   function projectBackupValue(key, value) {
@@ -1046,7 +1047,8 @@ export function createDataSafetyRuntimeService(deps = {}) {
       getTransferRoomReview: () => getCentralStateBridge()?.getTransferRoomReview?.(),
       getOnlineOnlyModules: () => protectedStorageKeys.filter(key => {
         const cache = getCentralCachedValueInfo(key);
-        return cache.source === "central-hydration" && cache.serverBacked && !cache.durable;
+        return (cache.source === "central-hydration" || (key === "football-medical-team-v1" &&
+          cache.source === "central-acknowledgement")) && cache.serverBacked && !cache.durable;
       }).map(getStorageLabel),
       getLocalSaveReports: () => saveIssues.summaries().map(({ key, quota, confirmedWriteAttempt }) =>
         ({ label: getStorageLabel(key), quota, confirmedWriteAttempt })),
@@ -1081,8 +1083,16 @@ export function createDataSafetyRuntimeService(deps = {}) {
     win.footballScienceDataSafety = {
       reportSaveIssue: (key, message) => {
         if (!isProtectedStorageKey(key)) return;
-        handleWriteError(key, new Error(message));
+        const report = handleWriteError(key, new Error(message));
         refreshStatus();
+        // The Medical draft owner can retire only this report after verifying
+        // the exact receipt. A later failure, even in another tab, survives.
+        if (key === "football-medical-team-v1") return () => {
+          const cache = getCentralCachedValueInfo(key);
+          if (cache.source !== "central-acknowledgement" || !cache.serverBacked || cache.readScope !== report.scope) return;
+          saveIssues.resolve(report);
+          queueStatusRefresh();
+        };
       },
       collect: () => projectBackupStorage(collectStorageData()),
       createBackup: createBackupEnvelope,

@@ -59,9 +59,9 @@ export function bindCoachTools(options) {
       const row = pending().unread?.find(row => row.type !== "review"
         && reminderKey(row) === item.key && row.title === item.title && row.detail === item.detail);
       if (!row) return updateBell();
-      if (playerId && !row.players?.some(player => player.id === playerId)) return updateBell();
+      if (playerId && row.playerId !== playerId && !row.players?.some(player => player.id === playerId)) return updateBell();
       if (!row.sticky) acknowledge([row], owner);
-      if (open && row.kind) activate({ ...row, playerId });
+      if (open && row.kind) activate(playerId ? { ...row, playerId } : row);
     },
   });
   const viewed = new Set();
@@ -192,10 +192,11 @@ export function bindCoachTools(options) {
     const row = items[index];
     if (!row || !openedFor || scope() !== openedFor) return dialog.close();
     // Check current permissions and record visibility again, even for an already open dialog.
-    if (!pending().unread?.some(item => reminderKey(item) === reminderKey(row) && item.title === row.title)) return render();
+    const current = pending().unread?.find(item => reminderKey(item) === reminderKey(row) && item.title === row.title);
+    if (!current || current.playerId !== row.playerId) return render();
     viewed.add(row);
     dismiss();
-    activate(row);
+    activate(current);
   }
   function openReviewGroup(index) {
     const group = reviewGroups[index];

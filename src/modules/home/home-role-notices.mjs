@@ -127,6 +127,12 @@ export function createRoleNotices({ api, scope, onChange }) {
     if (!isCurrent(current)) reset();
     queueMicrotask(onChange);
   });
+  win.addEventListener("idp:player-feedback-read", () => {
+    if (!isCurrent(current) || !current.notices.some(row => row.kind === "reflections")) return;
+    // A response already on its way may predate the confirmed IDP receipt.
+    current.version++;
+    void refresh();
+  });
   win.addEventListener("online", () => refresh());
   win.addEventListener("focus", () => refresh(10000));
   doc.addEventListener("visibilitychange", () => {

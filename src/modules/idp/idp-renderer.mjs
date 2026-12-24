@@ -113,7 +113,7 @@ function renderPlayerProfile(state = {}, canEdit = false, options = {}) {
   const idpInactive = isInactiveIdpProfile(profile);
   const canShare = canEdit && !idpInactive && canSharePlayerDevelopment(options);
   return `
-    <section class="idp-player-profile idp-profile-experience">
+    <section class="idp-player-profile idp-profile-experience" data-idp-profile-player="${escapeHtml(profile.playerId)}">
       ${idpInactive ? `<div class="idp-notice is-warning">IDP is inactive from Squad Room. Historical observations, clips and ownership remain visible here.</div>` : ""}
       ${renderProfileMenu(profileView)}
       ${profileView === "player-profile"

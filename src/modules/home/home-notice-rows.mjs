@@ -66,6 +66,10 @@ export function noticeRows(feed, api) {
       const assigned = new Set(item.playerIds);
       row.players = api.getPlayers().filter(p => p?.name && !p.archived && !p.archivedAt && !p.deletedAt && assigned.has(p.id))
         .map(({ id, name }) => ({ id, name }));
+      // The server knows the full assignment. A partially loaded roster can also have just one match.
+      const [id] = item.playerIds;
+      if (item.count === 1 && item.playerIds.length === 1 && typeof id === "string"
+        && id.trim() === id && id.length > 0 && id.length <= 160) row.playerId = id;
     }
     rows.push(row);
   }

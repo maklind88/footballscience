@@ -1,6 +1,20 @@
 import { expect, test } from "@playwright/test";
+import { noticeRows } from "../src/modules/home/home-notice-rows.mjs";
 
-test("Home opens only read-only role destinations and cancels stale requests", async ({ page }) => {
+test("Only one authorized player may be opened directly, regardless of local roster completeness", () => {
+  const notice = { kind: "reflections", date: "2026-12-01", revision: "e".repeat(64), count: 1, playerIds: ["one"] };
+  const rows = (item, profiles = true) => noticeRows({ role: "coach", notices: [item] }, {
+    getWorkspaces: () => [{ id: "home" }, { id: "idp" }, ...(profiles ? [{ id: "player-profiles" }] : [])],
+    getPlayers: () => [{ id: "one", name: "Player One" }],
+  })[0];
+  expect(rows(notice).playerId).toBe("one");
+  expect(rows(notice, false).playerId).toBeUndefined();
+  expect(rows({ ...notice, count: 2, playerIds: ["one", "two"] }).playerId).toBeUndefined();
+  expect(rows({ ...notice, count: 2 }).playerId).toBeUndefined();
+  expect(rows({ ...notice, playerIds: [] }).playerId).toBeUndefined();
+});
+
+test("Home opens the feedback dialog only for an exact player and cancels stale requests", async ({ page }) => {
   await page.route("**/__notice_destinations__", route => route.fulfill({ contentType: "text/html", body: "<main></main>" }));
   await page.goto("/__notice_destinations__");
   const events = await page.evaluate(async () => {
@@ -32,9 +46,12 @@ test("Home opens only read-only role destinations and cancels stale requests", a
     root.dataset.workspaceView = "idp";
     root.innerHTML = '<input data-idp-search><button type="button" id="mine" data-idp-filter-option="owner" data-idp-filter-value="coach"></button>' +
       '<div data-idp-player="one"><button class="idp-overview-player-button" id="profile" type="button"></button></div>' +
-      '<article class="idp-player-reflections"><button type="button" data-idp-staff-player-feedback id="receipt"></button></article>';
+      '<article data-idp-profile-player="other"><button type="button" data-idp-staff-player-feedback id="wrong"></button></article>';
     open("reflections");
     open("reflections", { playerId: "one" });
+    await tick();
+    root.innerHTML = '<article data-idp-profile-player="one"><button type="button" data-idp-staff-player-feedback id="feedback"></button></article>';
+    await tick();
 
     root.dataset.workspaceView = "performance-room";
     root.innerHTML = '<button type="button" id="checkins" data-pr-action="view" data-pr-value="checkins"></button>' +
@@ -47,5 +64,5 @@ test("Home opens only read-only role destinations and cancels stale requests", a
     open("body-medical");
     return events;
   });
-  expect(events).toEqual(["inbox", "inbox", "cases", "mine", "mine", "profile", "checkins", "week", "review", "distance"]);
+  expect(events).toEqual(["inbox", "inbox", "cases", "mine", "mine", "profile", "feedback", "checkins", "week", "review", "distance"]);
 });

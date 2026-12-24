@@ -439,6 +439,47 @@ for (const [role, kinds, sticky] of [
   });
 }
 
+for (const from of ["bell", "Home card"]) {
+  test("FS Player reflection opens the correct player's feedback directly from the " + from, async ({ page, baseURL }) => {
+    const profile = { playerId: "qa-reply", playerName: "QA Forward", status: "active", primaryOwnerId: "qa-home-coach" };
+    const feedback = { id: "fd7eafb9-e2f4-4051-9196-5156f35a0e81", createdAt: "2026-12-01T14:30:00Z", message: "My runs in behind" };
+    const feed = { notices: [{ kind: "reflections", date: today, count: 1, playerIds: [profile.playerId], revision: "d".repeat(64) }] };
+    const writes = [];
+    await openHome(page, baseURL, { role: "coach", feed });
+    await page.setViewportSize({ width: 1180, height: 763 });
+    await page.route("**/api/idp**", route => {
+      const request = route.request();
+      const query = new URL(request.url()).searchParams;
+      const action = query.get("action");
+      if (request.method() !== "GET") writes.push([action, query.get("playerId"), request.postDataJSON()]);
+      if (action === "dashboard") return route.fulfill({ json: { players: [
+        { profile: { ...profile, playerId: "other", playerName: "Another player" } }, { profile },
+      ] } });
+      if (action === "player-feedback-status") {
+        if (writes.length) feed.notices = [];
+        return route.fulfill({ json: { ok: true, hasUnread: !writes.length } });
+      }
+      if (action === "player-feedback") return route.fulfill({ json: { feedback: query.get("playerId") === profile.playerId ? [feedback] : [] } });
+      if (action === "player" && query.get("playerId") === profile.playerId) return route.fulfill({ json: { profile, focuses: [] } });
+      return route.fulfill({ json: {} });
+    });
+    const bell = page.locator("#homeNotifications");
+    if (from === "bell") await bell.click();
+    const parent = from === "bell" ? page.getByRole("dialog", { name: "Notifications" }) : page.locator("[data-home-notifications]");
+    await expect(parent.locator('[data-notice-kind="reflections"]')).toBeVisible();
+    expect(writes).toEqual([]);
+    await parent.locator('[data-notice-kind="reflections"]').click();
+    const dialog = page.getByRole("dialog", { name: "Player feedback" });
+    await expect(dialog.getByText(profile.playerName)).toBeVisible();
+    await expect(dialog.getByText(feedback.message)).toBeVisible();
+    await expect.poll(() => writes).toEqual([["player-feedback-status", profile.playerId, { cardVisible: true, seenIds: [feedback.id] }]]);
+    await expect(bell).not.toHaveAttribute("data-unread");
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await switchWorkspace(page, "home");
+    await expect(bell).not.toHaveAttribute("data-unread");
+  });
+}
+
 test("Training feedback survives dismissal, reload and failed saves until the team and personal reflections are saved", async ({ page, baseURL }, info) => {
   const date = "2026-12-03";
   const feed = { canReflect: true, writes: [], rejectFirst: true, notices: [

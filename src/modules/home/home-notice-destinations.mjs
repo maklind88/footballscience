@@ -18,7 +18,7 @@ function press(button) {
   return Boolean(button);
 }
 
-function idpSteps(root, id, row, current) {
+function idpSteps(root, id, row) {
   const player = row.kind === "reflections" && row.playerId;
   return [
     () => {
@@ -28,6 +28,7 @@ function idpSteps(root, id, row, current) {
     },
     () => {
       update(root.querySelector("[data-idp-search]"), "", "input");
+      if (player) update(root.querySelector('select[data-idp-filter="status"]'), "All");
       const toggle = root.querySelector('button[data-idp-filter-toggle="owner"]');
       if (toggle?.getAttribute("aria-expanded") === "false") press(toggle);
       const options = Array.from(root.querySelectorAll('button[data-idp-filter-option="owner"]'));
@@ -35,8 +36,8 @@ function idpSteps(root, id, row, current) {
       press(find(id) || find("All"));
       return true;
     },
-    // Only a deliberate player selection opens a profile. Its inline preview is
-    // read-only. Opening the feedback bell would also acknowledge visible cards.
+    // IDP owns the dialog and records only cards actually visible to the coach.
+    // Wait for the exact loaded profile, even when another player was open before.
     ...(player ? [
       () => {
         const item = Array.from(root.querySelectorAll("[data-idp-player]"))
@@ -44,14 +45,9 @@ function idpSteps(root, id, row, current) {
         return press(item?.querySelector("button.idp-overview-player-button"));
       },
       () => {
-        const preview = root.querySelector(".idp-player-reflections");
-        if (!preview) return false;
-        const win = root.ownerDocument.defaultView;
-        // IDP first restores its own workspace scroll when a profile finishes loading.
-        win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
-          if (current()) root.querySelector(".idp-player-reflections")?.scrollIntoView({ block: "center" });
-        }));
-        return true;
+        const profile = root.querySelector("[data-idp-profile-player]");
+        if (profile?.dataset.idpProfilePlayer !== player) return false;
+        return press(profile.querySelector("button[data-idp-staff-player-feedback]"));
       },
     ] : []),
   ];
@@ -103,7 +99,7 @@ export function openNoticeDestination(row, api) {
       && (api.getTeam(active)?.id || active.teamId) === team;
   };
   const medicalTab = row.kind === "rtp-review" ? "cases" : "signals";
-  const steps = workspace === "idp" ? idpSteps(root, id, row, current)
+  const steps = workspace === "idp" ? idpSteps(root, id, row)
     : workspace === "performance-room" ? performanceSteps(root, row)
     : [() => press(root.querySelector(`button[data-medical-ops-tab="${medicalTab}"]`))];
   const win = doc.defaultView;

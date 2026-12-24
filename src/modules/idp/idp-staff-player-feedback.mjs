@@ -75,6 +75,7 @@ async function acknowledgeFeedback(runtime, scope, playerId, ids) {
     if (current() && state.acknowledgement === acknowledgement && typeof result?.hasUnread === "boolean") {
       state.unread = result.hasUnread;
       updateUnreadBadge(feedbackButton(runtime), state.unread);
+      if (!state.unread) runtime.context.win.dispatchEvent(new Event("idp:player-feedback-read"));
     }
     return typeof result?.hasUnread === "boolean";
   } catch {

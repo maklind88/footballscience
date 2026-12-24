@@ -62,10 +62,10 @@ export function createHomeNotifications({ doc, openAll, onRead, onHistory }) {
     if (button.hasAttribute("data-reflections")) return onHistory(owner);
     if (button.hasAttribute("data-notice-index")) {
       selected = preview?.[Number(button.dataset.noticeIndex)];
-      if (selected?.kind === "training-review") {
+      if (selected?.kind === "training-review" || (selected?.kind === "reflections" && selected.playerId)) {
         const row = selected;
         selected = null;
-        return onRead(owner, row, true);
+        return onRead(owner, row, true, row.playerId);
       }
       show();
       root.querySelector("[data-notice-back]")?.focus();

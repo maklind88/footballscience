@@ -29,6 +29,7 @@ export function handleKeydown(event, context = {}) {
   if (run.timelineClipEditor?.isOpen() || run.motionDialog?.open) return false;
   const root = getRoot(context);
   if (root.ownerDocument.querySelector(".fs-training-editor[open]")) return false;
+  if (["Enter", " "].includes(event.key) && eventElement(event)?.closest?.("[data-staff-picker]")) return false;
   if (eventElement(event)?.closest?.("#fs-timeline-staff") || root.querySelector("#fs-timeline-staff:popover-open")) return false;
   const templateEditor = root.querySelector(".video-analysis-template-overlay__panel");
   if (templateEditor) return handleTagPanelEditorKeydown(event, templateEditor);
@@ -173,6 +174,7 @@ export function handleKeydown(event, context = {}) {
 export function handleKeyup(event, context = {}) {
   if (!isAnalysisRoomWorkspaceActive(context)) return false;
   if (runtime?.timelineClipEditor?.isOpen()) return false;
+  if (eventElement(event)?.closest?.("[data-staff-picker], #fs-timeline-staff")) return false;
   if (getRoot(context)?.querySelector("[data-video-analysis-media-production][open]")) return false;
   const state = ensureRuntime(context).store.getState();
   if (

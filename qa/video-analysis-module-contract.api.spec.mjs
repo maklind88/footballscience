@@ -637,7 +637,7 @@ test("video analysis workstation keeps controls out of the video player", async 
   expect(timeline).not.toContain("${clipCount} clip");
   const { renderTimeline } = await import(pathToFileURL(path.join(moduleDir, "timeline/timeline.renderer.js")).href);
   const markup = renderTimeline({ staff: { viewerId: "coach" } });
-  expect(markup).toMatch(/data-staff-switch="mine".*?data-staff-switch="all".*?data-video-analysis-timeline-pan/s);
+  expect(markup).toMatch(/data-staff-picker.*?data-staff-scope="mine".*?data-staff-scope="all".*?data-video-analysis-timeline-pan/s);
   expect(markup).toMatch(/video-analysis-timeline-toolbar.*?video-analysis-timeline-view-select.*?<\/div>\s*<div\s+class="video-analysis-timeline-ruler"/s);
   const sheet = read("src/modules/video-analysis/video-analysis.css");
   const timelineStyles = [sheet, ...Array.from(sheet.matchAll(/@import url\("\.\/(video-analysis\.[\w-]+\.css)"\);/g),

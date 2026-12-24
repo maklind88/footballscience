@@ -72,7 +72,8 @@ test("bench sends only an explicit team reference, and opens it without changing
 });
 
 async function all(page) {
-  await page.locator("[data-staff-switch=all]").click();
+  await menu(page);
+  await page.locator("[data-staff-scope=all]").click();
 }
 
 test("two isolated staff views tag concurrently, recover a queued tag once and check the same match", async ({page,browser,baseURL}) => {
@@ -89,6 +90,8 @@ test("two isolated staff views tag concurrently, recover a queued tag once and c
       await expect(blocks(tab)).toHaveCount(2);
     }
     await page.context().setOffline(true);
+    await expect(page.locator("[data-staff-warning]")).toHaveText("Offline");
+    await expect(page.locator("[data-staff-warning]")).toBeVisible();
     await expect(page.locator("[data-staff-refresh]")).toHaveAttribute("title",/Offline/);
     await Promise.all([tag(page),tag(peer)]);
     await expect(page.locator("[data-save-history] b")).toHaveText("1");
@@ -113,10 +116,10 @@ test("a colleague's new tag updates the count while I search the roster, without
     const search = page.getByRole("searchbox", {name:"Find player by name or shirt number"});
     await search.fill("Tes");
     await tag(peer);
-    await expect(page.locator("[data-staff-switch=all]")).toHaveText("All staff 1");
+    await expect(page.locator("[data-staff-scope=all]")).toHaveText("All staff 1");
     await expect(search).toBeFocused();
     await expect(search).toHaveValue("Tes");
-    await expect(page.locator("[data-staff-switch=mine]")).toHaveAttribute("aria-pressed","true");
+    await expect(page.locator("[data-staff-picker]")).toHaveText("My tags 0");
     await expect(blocks(page)).toHaveCount(0);
     await all(page);
     await expect(blocks(page)).toHaveCount(1);

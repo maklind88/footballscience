@@ -33,6 +33,7 @@ export function handleWorkspaceClick({ event, target, context, run }) {
     return true;
   }
   if (target.closest("[data-staff-refresh]")) {
+    target.closest("[popover]")?.hidePopover();
     run.staffSync.checkNow();
     return true;
   }
@@ -44,7 +45,7 @@ export function handleWorkspaceClick({ event, target, context, run }) {
     if (clips.length) timelineClipEditor(context).openRow(clips, reviewSelection);
     return true;
   }
-  const changingStaff = target.closest("[data-staff-scope], [data-staff-switch]");
+  const changingStaff = target.closest("[data-staff-scope]");
   const restoreStaffView = changingStaff && preserveTimelineViewport(getRoot(context));
   if (handleStaffPicker(target, run.store)) {
     if (changingStaff) {

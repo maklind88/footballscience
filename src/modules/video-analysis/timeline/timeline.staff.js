@@ -95,7 +95,10 @@ export function paintStaffCheck(root, text) {
   if (!button) return;
   button.title = text ? "Refresh staff tags · " + text : "Refresh staff tags";
   button.disabled = !text || text === "Reopen video";
-  button.dataset.warning = String(Boolean(text && !text.startsWith("Checked")));
+  const warning = text && !text.startsWith("Checked") ? text : "";
+  const alert = root.querySelector("[data-staff-warning]");
+  if (alert && alert.textContent !== warning) alert.textContent = warning;
+  button.dataset.warning = String(Boolean(warning));
   const label = root.querySelector("[data-staff-status]");
   if (label) label.textContent = text;
 }
@@ -150,20 +153,19 @@ export function renderStaffPicker(state, review = "") {
   const title = !selected.length ? "All staff" : selected.length > 1 ? `${selected.length} selected`
     : owners.get(selected[0])?.label || "Selected staff";
   const mine = selected.length === 1 && selected[0] === viewer;
-  const custom = !mine && selected.length > 0;
+  const count = selected.length
+    ? selected.reduce((sum, id) => sum + (owners.get(id)?.count || 0), 0)
+    : visible.length;
+  const description = `${count} ${count === 1 ? "tag" : "tags"}`;
   const rows = [...owners].sort((a, b) => a[1].label.localeCompare(b[1].label));
   return `
     <div class="fs-review-bar" role="group" aria-label="Timeline tools">
       <div class="fs-staff-line" role="group" aria-label="Timeline staff filter">
-      <button type="button" data-staff-switch="mine" aria-pressed="${mine}">My tags <b>${owners.get(viewer).count}</b></button>
-      <button type="button" data-staff-switch="all" aria-pressed="${!selected.length}">All staff <b>${visible.length}</b></button>
-      <button type="button" data-staff-picker aria-label="Timeline: ${escapeHtml(title)}" aria-pressed="${custom}" aria-haspopup="dialog"
-        title="Tagged by: ${escapeHtml(title)}" popovertarget="fs-timeline-staff">
-        <b>${custom ? escapeHtml(title) : "Staff"}</b>${playerHeaderIcon("chevronDown")}
-      </button>
-      <button type="button" data-staff-refresh aria-label="Refresh staff tags" title="Refresh staff tags">
-        ${playerHeaderIcon("refreshCw")}<span data-staff-status></span>
-      </button>
+        <button type="button" data-staff-picker aria-label="Timeline: ${escapeHtml(title)}" aria-haspopup="dialog"
+          aria-description="${description}" title="Tagged by: ${escapeHtml(title)} · ${description}" popovertarget="fs-timeline-staff">
+          <b>${escapeHtml(title)}</b> <small>${count}</small>${playerHeaderIcon("chevronDown")}
+        </button>
+        <span data-staff-warning role="status"></span>
       </div>
       ${review}
       ${timelineTools(state.timeline?.zoom)}
@@ -180,19 +182,13 @@ export function renderStaffPicker(state, review = "") {
         </fieldset>
         <button type="button" data-staff-scope="apply" ${mine || !selected.length ? "disabled" : ""}>Apply</button>` : ""}
       ${state.video?.id && state.match?.id ? '<button type="button" data-bench-inbox aria-haspopup="dialog">Bench inbox</button>' : ""}
+      <button type="button" data-staff-refresh aria-label="Refresh staff tags" title="Refresh staff tags" disabled>
+        ${playerHeaderIcon("refreshCw")}Refresh <small data-staff-status></small>
+      </button>
     </div>`;
 }
 
 export function handleStaffPicker(target, store) {
-  const shortcut = target.closest("[data-staff-switch]");
-  if (shortcut) {
-    if (shortcut.getAttribute("aria-pressed") !== "true") {
-      const scope = shortcut.dataset.staffSwitch;
-      store.update(state => selectStaff(state, scope === "mine" ? null : []));
-      shortcut.ownerDocument.querySelector(`[data-staff-switch="${scope}"]`)?.focus({ preventScroll: true });
-    }
-    return true;
-  }
   const scale = target.closest("[data-fs-scale]");
   if (scale) {
     repositionTimeline(scale, store, scale.dataset.fsScale);
@@ -212,15 +208,19 @@ export function handleStaffPicker(target, store) {
   }
   const menu = target.closest("#fs-timeline-staff");
   if (!menu) return false;
-  const action = target.closest("[data-staff-scope]")?.dataset.staffScope;
+  const option = target.closest("[data-staff-scope]");
+  const action = option?.dataset.staffScope;
   const ids = [...menu.querySelectorAll("input:checked")].map(input => input.value);
   if (!action) {
     const apply = menu.querySelector('[data-staff-scope="apply"]');
     if (apply) apply.disabled = !ids.length;
     return true;
   }
-  const root = menu.closest(".video-analysis-fs-player-timeline");
-  store.update(state => selectStaff(state, action === "mine" ? null : action === "all" ? [] : ids));
-  root?.ownerDocument.querySelector("[data-staff-picker]")?.focus({ preventScroll: true });
+  const doc = menu.ownerDocument;
+  menu.hidePopover();
+  if (option.getAttribute("aria-pressed") !== "true") {
+    store.update(state => selectStaff(state, action === "mine" ? null : action === "all" ? [] : ids));
+  }
+  doc.querySelector("[data-staff-picker]")?.focus({ preventScroll: true });
   return true;
 }

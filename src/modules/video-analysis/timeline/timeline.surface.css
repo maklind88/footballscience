@@ -87,7 +87,7 @@
   cursor: pointer;
 }
 #analysisRoomWorkspace .fs-review-bar button:disabled { opacity: .5; cursor: default; }
-#analysisRoomWorkspace .fs-review-bar button[aria-pressed=true] {
+#analysisRoomWorkspace .fs-review-bar button:is([aria-pressed=true], [data-staff-picker]) {
   background: var(--fs-timeline-selection);
   color: var(--fs-timeline-accent);
   border-color: color-mix(in srgb, var(--fs-timeline-accent) 45%, var(--fs-timeline-paper));
@@ -127,7 +127,26 @@
 }
 #analysisRoomWorkspace .fs-timeline-tools strong { width: 42px; text-align: center; }
 #analysisRoomWorkspace .fs-review-bar .fs-timeline-tools button { padding: 0; width: 29px; }
-#analysisRoomWorkspace .fs-staff-line [data-staff-picker] { max-width: 130px; }
+#analysisRoomWorkspace .fs-staff-line [data-staff-picker] {
+  width: max(138px, var(--video-analysis-timeline-label-width, 200px) - 16px);
+  justify-content: flex-start;
+}
+.fs-staff-line [data-staff-picker] small {
+  flex: none;
+  margin-left: auto;
+  padding-inline: 5px;
+  min-width: 18px;
+  line-height: 17px;
+  border-radius: 5px;
+  background: var(--fs-timeline-paper);
+  font-size: 11px;
+  text-align: center;
+}
+.fs-staff-line [data-staff-warning]:not(:empty) {
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+}
 .fs-staff-line button b {
   overflow: hidden;
   white-space: nowrap;
@@ -219,26 +238,32 @@
   cursor: default;
 }
 
-#analysisRoomWorkspace .fs-staff-line [data-staff-refresh] {
-  flex: none;
-  margin-right: auto;
+#fs-timeline-staff [data-staff-refresh] {
+  margin-top: 4px;
+  border-top: 1px solid var(--fs-timeline-line);
+  border-radius: 0;
+}
+#fs-timeline-staff [data-staff-refresh] svg {
+  width: 14px;
+  height: 14px;
+}
+#fs-timeline-staff [data-staff-status] {
   color: var(--fs-timeline-muted);
-  background: transparent;
   font-size: 11px;
-  border-color: transparent;
 }
 #analysisRoomWorkspace [data-staff-refresh][data-warning="false"]:enabled svg { color: #078361; }
-#analysisRoomWorkspace .fs-staff-line [data-staff-refresh][data-warning="true"] {
+.fs-staff-line [data-staff-warning]:not(:empty),
+#fs-timeline-staff [data-staff-refresh][data-warning="true"] {
   color: #984206;
   background: #fff0d7;
 }
+#fs-timeline-staff [data-warning="true"] [data-staff-status] { color: inherit; }
 @container fs-review (max-width: 1150px) {
-  .fs-review-bar [data-staff-status] { display:none; }
   #analysisRoomWorkspace .fs-review-bar button { padding-inline: 5px; }
 }
 @container fs-review (max-width: 1050px) {
   .fs-review-actions span { display: none; }
-  #analysisRoomWorkspace .fs-staff-line [data-staff-picker] { max-width: 86px; }
+  #analysisRoomWorkspace .fs-staff-line [data-staff-picker] { max-width: 148px; }
 }
 @container fs-review (max-width: 940px) {
   #analysisRoomWorkspace .fs-review-bar { flex-wrap:wrap; padding:4px; }

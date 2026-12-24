@@ -2,6 +2,10 @@ import { Readable } from "node:stream";
 import { expect, test } from "@playwright/test";
 import performanceEndpoint from "../api/performance-load-plan.js";
 import history from "../api/_lib/performance-player-history.js";
+import platformSecurity from "../api/_lib/platform-security.js";
+
+// Multiple performance suites share the synthetic actor and the in-process request budget.
+test.beforeEach(() => platformSecurity.rateLimitBuckets.clear());
 
 const playerId = "athlete-a";
 const actor = { id: "5fde923a-69d6-4806-ba5c-c6a47cef514f", role: "performance", status: "active" };

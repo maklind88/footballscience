@@ -138,3 +138,18 @@ test("Pausing releases the microphone and resuming never restarts it", async ({ 
   expect(writes).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("First-use download can finish during recording without a second microphone or automatic save", async ({ page }) => {
+  const { dialog, control, log, writes } = await conversation(page);
+  const download = dialog.getByRole("button", { name: "Download" });
+  await expect(download).toBeVisible();
+  await download.click();
+  await expect.poll(log).toContain("load");
+  await expect(control).toHaveText(/Stop/);
+  await control.click();
+  await dialog.locator("[data-speech-retry]").click();
+  await expect(dialog.getByLabel("Temporary transcript")).toHaveValue(words);
+  expect((await log()).filter(event => ["mic", "released", "download-reflection"].includes(event)))
+    .toEqual(["mic", "download-reflection", "released"]);
+  expect(writes).toEqual([]);
+});

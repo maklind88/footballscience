@@ -71,27 +71,52 @@ function collectSteps(panel, command, open) {
   return commitments;
 }
 
+// One in-memory draft per open conversation. Reuse it only if the final
+// words and the people/date used for ownership and deadlines still match.
+export function conversationDraft(language) {
+  let last;
+  function read(source, { today, staff, manager }) {
+    if (last && source === last.source && today === last.today &&
+        staff === last.staff && manager === last.manager) return last;
+    const { questions, statements } = readConversation(source, language);
+    const result = agreements(statements, { today, staff, manager });
+    const suggested = summary(result.discussion).join("\n");
+    last = { source, today, staff, manager, questions, result, suggested };
+    return last;
+  }
+  return { read, clear() { last = null; } };
+}
+
+export function draftContext(editor, model) {
+  const { staff, plan } = editor.row;
+  const managerId = plan.managerId || model.actorId;
+  return {
+    today: editor.el.querySelector("form").elements.date.value || model.today,
+    staff: staff.name,
+    manager: model.rows.find(r => r.staff.id === managerId)?.staff.name,
+    managerId,
+  };
+}
+
 // Review controls deliberately have no names. A booking, private draft or
 // ordinary Save must never receive an unapproved or hidden proposal.
-export function renderReview(editor, model, source, language, warning, previous) {
+export function renderReview(editor, model, source, language, warning, previous, draft) {
   const form = editor.el.querySelector("form");
   const f = form.elements;
-  const context = JSON.stringify([language, f.date.value, f.templateId.value, f.areaId.value, warning]);
+  const people = draftContext(editor, model);
+  const context = JSON.stringify([language, f.date.value, f.templateId.value, f.areaId.value, warning, people]);
   if (previous?.source === source && previous.context === context) {
     previous.updateNotes();
     return previous;
   }
-  const { questions, statements } = readConversation(source, language);
-  const { staff, plan } = editor.row;
-  const managerId = plan.managerId || model.actorId;
-  const manager = model.rows.find(r => r.staff.id === managerId)?.staff.name;
+  const { questions, result, suggested } = draft.read(source, people);
+  const { manager, managerId } = people;
   const owners = {
-    staff: staff.name.trim().split(/\s+/)[0] + "’s next step",
+    staff: people.staff.trim().split(/\s+/)[0] + "’s next step",
     manager: managerId === model.actorId ? "My next step" : (manager || "Manager") + "’s next step",
     shared: "Shared next step",
   };
-  const result = agreements(statements, { today: form.elements.date.value || model.today, staff: staff.name, manager });
-  const { bookings, discussion } = result;
+  const { bookings } = result;
   const slot = bookings.length === 1 && bookings[0];
   const usable = slot && slot.date > f.date.value && slot.time;
   const reference = form.ownerDocument.createElement("details");
@@ -101,7 +126,6 @@ export function renderReview(editor, model, source, language, warning, previous)
   const panel = form.ownerDocument.createElement("section");
   panel.className = "sd-assistant-review";
   const get = selector => panel.querySelector(selector);
-  const suggested = summary(discussion).join("\n");
   panel.innerHTML = `
     ${warning ? `<p role="alert">${e(warning)}</p>` : ""}
     ${previous ? "<small>Draft updated. Check the suggestions again.</small>" : ""}

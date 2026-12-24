@@ -1,7 +1,7 @@
 import { bindVoice } from "../season-review/voice.mjs";
 import { recordButton, voiceStatus, voiceClip } from "../season-review/voice-controls.mjs";
 import { icon } from "./day-identity.mjs";
-import { renderReview } from "./assistant-review.mjs";
+import { conversationDraft, draftContext, renderReview } from "./assistant-review.mjs";
 
 const maxText = 120000;
 const markup = `<div class="sd-line">
@@ -64,7 +64,22 @@ export function createListener(editor, model, setListening) {
     control.setAttribute("aria-expanded", String(open));
     if (open) agree.focus();
   }
+  const draft = conversationDraft(language);
+  let prepareNotes;
+  function clearPending() {
+    win.clearTimeout(prepareNotes);
+  }
   const voice = bindVoice(el, {
+    onText(text) {
+      // No DOM controls, storage or form changes while listening. Coalesce
+      // decoder updates and invalidate tentative conclusions on corrections.
+      clearPending();
+      prepareNotes = win.setTimeout(() => {
+        if (closed || editor.row !== row || !panel.hasAttribute("data-active")) return;
+        const source = [transcript.value.trim(), text].filter(Boolean).join("\n");
+        if (source.length <= maxText) draft.read(source, draftContext(editor, model));
+      }, 350);
+    },
     panel, transcript,
     isCurrent: () => !closed && editor.row === row,
     consent: () => settings(consent.hidden),
@@ -72,6 +87,7 @@ export function createListener(editor, model, setListening) {
     onStage(stage, busy) {
       transcript.readOnly = busy;
       const active = stage === "recording";
+      if (!active) clearPending();
       if (active) {
         attempted = true;
         editor.dirty = editor.otherEdits = true;
@@ -112,7 +128,7 @@ export function createListener(editor, model, setListening) {
       const source = transcript.value.trim();
       if (!source && !review && !attempted) return;
       const message = warning || (!source ? "No speech captured. Check your written notes before saving." : "");
-      review = renderReview(editor, model, source, language, message, review);
+      review = renderReview(editor, model, source, language, message, review, draft);
     },
     get hasDraft() { return Boolean(review || attempted || voice.hasDraft() || transcript.value.trim()); },
     get slot() { return this.reviewing ? review.slot : null; },
@@ -120,6 +136,8 @@ export function createListener(editor, model, setListening) {
     approved(command) { return review.approved(command); },
     destroy() {
       closed = true;
+      clearPending();
+      draft.clear();
       voice.close();
       editor.assistantSlot = false;
       transcript.value = "";

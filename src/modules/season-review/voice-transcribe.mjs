@@ -1,7 +1,7 @@
 // A separate, network-isolated worker. The only inputs are verified public model
 // files and a temporary mono buffer. Nothing is written to disk.
 import { env, pipeline } from "/assets/season-review/transformers-3.8.1/transformers.min.js";
-import { recognizeSpeech } from "./voice-language.mjs";
+import { previewSpeech, recognizeSpeech } from "./voice-language.mjs";
 
 let transcribe, swedish;
 async function load(files, accurate) {
@@ -51,6 +51,10 @@ self.onmessage = async ({ data }) => {
     if (data.type === "load") return await load(data.files, data.accurate === true);
     if (!transcribe || data.type !== "run" || !(data.samples instanceof Float32Array) ||
         !data.samples.length || data.samples.length > 121 * 16000) throw new Error();
+    if (data.preview === true) {
+      const text = await previewSpeech(transcribe, data.samples, partial => postMessage({ type: "partial", partial }));
+      return postMessage({ type: "result", text });
+    }
     const text = await recognizeSpeech(transcribe, data.samples, {
       mixedFootball: data.mixedFootball === true, swedish, accurate: data.accurate === true,
       onPart: (part, total) => postMessage({ type: "progress", part, total }),

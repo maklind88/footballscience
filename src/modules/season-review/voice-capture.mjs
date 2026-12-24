@@ -6,7 +6,7 @@ const tooLarge = () => new Error("Recording too large. Try a shorter reflection.
 const unavailable = () => new Error("Could not record audio. Check your microphone and try again.");
 
 // The caller owns the session timer and aborts when the editor closes.
-export async function startCapture(view, { signal, onEnded, onStream, onSegment, retainedBytes = 0 }) {
+export async function startCapture(view, { signal, onEnded, onStream, onSegment, onRotate, retainedBytes = 0 }) {
   signal.throwIfAborted();
   if (!view.MediaRecorder || !view.navigator.mediaDevices?.getUserMedia) throw unavailable();
   const stream = await view.navigator.mediaDevices.getUserMedia({ audio: true });
@@ -14,7 +14,7 @@ export async function startCapture(view, { signal, onEnded, onStream, onSegment,
     // Permission can arrive after the coach has left the editor.
     signal.throwIfAborted();
     const capture = typeof onSegment === "function"
-      ? continuous(view, stream, signal, onEnded, onSegment, retainedBytes)
+      ? continuous(view, stream, signal, onEnded, onSegment, retainedBytes, onRotate)
       : record(view, new view.MediaRecorder(stream), stream.getTracks(), signal, onEnded);
     // Streaming is optional. MediaRecorder remains responsible for this stream.
     try { onStream?.(stream); } catch { /* The complete recording is still available. */ }
@@ -27,7 +27,7 @@ export async function startCapture(view, { signal, onEnded, onStream, onSegment,
 
 // MediaRecorder timeslices alone may lack container headers. Finalize each clip
 // and start a new recorder on the same stream before waiting for the last data.
-function continuous(view, stream, signal, onEnded, onSegment, retainedBytes) {
+function continuous(view, stream, signal, onEnded, onSegment, retainedBytes, onRotate) {
   const tracks = stream.getTracks();
   const scope = new AbortController();
   const now = () => view.performance?.now() ?? Date.now();
@@ -91,6 +91,7 @@ function continuous(view, stream, signal, onEnded, onSegment, retainedBytes) {
   function rotate() {
     if (released) return;
     const part = active.stop();
+    onRotate?.();
     delivered = Promise.all([delivered, part]).then(([, blob]) => {
       scope.signal.throwIfAborted();
       onSegment(blob);

@@ -44,6 +44,25 @@ export function bilingualDecoding(config, onSwedish, swedishMargin = 0) {
   };
 }
 
+// One multilingual pass for the provisional line. Never use this shortcut
+// for the editable text, which keeps the module's Swedish model and context.
+export async function previewSpeech(transcribe, samples, onText) {
+  // Very short Swedish fragments often score just behind English. Keep
+  // confident English turns intact. The final pass uses its own thresholds.
+  const options = bilingualDecoding(transcribe.model.generation_config, null, samples.length < 4 * 16000 ? 2 : 0);
+  options.logits_processor.push(footballVocabulary(transcribe.tokenizer));
+  // Publish a few tokens at a time while the decoder is still running.
+  options.logits_processor.push(([tokens], scores) => {
+    if (tokens.length >= 6 && tokens.length % 3 === 0) {
+      const line = transcribe.tokenizer.decode(tokens.slice(4), { skip_special_tokens: true }).trim();
+      if (line && !line.includes("[") && !line.includes("\uFFFD")) onText(line);
+    }
+    return scores;
+  });
+  const result = await transcribe(samples, { ...options, max_new_tokens: 72 });
+  return footballSpelling(result.text.trim());
+}
+
 const audioWindow = { chunk_length_s: 30, stride_length_s: 4 };
 
 // A confident language token can still be followed by very uncertain

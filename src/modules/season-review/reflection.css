@@ -87,6 +87,18 @@
   flex-wrap: wrap;
 }
 .season-review .sr-speech-info small { flex: 1 1 15rem; }
+.season-review [data-speech-live] {
+  grid-row: 3; padding: .1rem .7rem .45rem; min-width: 0;
+  background: var(--sr-tint); border-radius: .65rem;
+}
+.season-review [data-speech-live] > div {
+  display: flex; align-items: center; justify-content: space-between;
+}
+.season-review [data-speech-toggle] { min-height: 2.5rem; min-width: 2.75rem; }
+.season-review [data-speech-text] {
+  margin: 0; line-height: 1.5; max-height: 4.5em; overflow: auto; overflow-wrap: anywhere; white-space: pre-line;
+}
+.season-review .sr-writing:has([data-speech-live]:not([hidden])) #sr-observation { height: 7rem; }
 .season-review .sr-clip audio { flex: 1 1 13rem; width: 100%; height: 2.6rem; }
 .season-review .sr-clip { gap: .2rem .9rem; }
 @container (max-width: 25rem) {

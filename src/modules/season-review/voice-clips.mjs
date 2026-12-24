@@ -17,7 +17,7 @@ export function recordingParts(view) {
         if (error.code !== "NO_SPEECH") throw error;
       }
       signal.throwIfAborted();
-      const text = samples && await recognize(samples);
+      const text = samples && await recognize(samples, cursor);
       signal.throwIfAborted();
       if (text?.trim()) words.push(text.trim());
       cursor++;

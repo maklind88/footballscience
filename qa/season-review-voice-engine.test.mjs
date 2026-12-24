@@ -114,3 +114,37 @@ test("The shared conversation recorder requests only its original compact biling
   assert.deepEqual(calls, ["check-reflection", "load", "run"]);
   engine.clear();
 });
+
+test("Finish bounds a stalled preview even if the local decoder never returns a final message", async () => {
+  let shortTimer, worker;
+  class Worker {
+    constructor(path) { if (path.endsWith("voice-transcribe.mjs")) worker = this; }
+    terminate() { this.retired = true; }
+    postMessage(request) {
+      const reply = data => queueMicrotask(() => this.onmessage?.({ data }));
+      if (request === "check-reflection") return reply({ type: "files", files: {} });
+      if (request.type === "load") return reply({ type: "ready" });
+      assert.equal(request.preview, true);
+      reply({ type: "partial", partial: "Working" });
+    }
+  }
+  const engine = voiceEngine({
+    Worker, clearTimeout, setTimeout(callback, delay) {
+      if (delay < 5000) shortTimer = callback;
+      return setTimeout(callback, delay);
+    },
+  }, { reflection: true });
+  const { signal } = new AbortController();
+  await engine.prepare(false, signal);
+  const lines = [];
+  const result = engine.preview(new Float32Array(16000), signal, line => lines.push(line));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(lines, ["Working"]);
+  assert.equal(shortTimer, undefined);
+  engine.stopPreview();
+  shortTimer();
+  await assert.rejects(result, /processing stopped/);
+  assert.equal(worker.onmessage, null);
+  engine.clear();
+  assert.equal(worker.retired, true);
+});

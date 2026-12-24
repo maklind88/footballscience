@@ -1,5 +1,5 @@
 // Workers live only for the lifetime of one editor. No draft ever goes to the downloader.
-function exchange(view, worker, data, transfer, signal, progress) {
+function exchange(view, worker, data, transfer, signal, progress, onText, onStop) {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
     const fail = () => finish();
@@ -11,8 +11,15 @@ function exchange(view, worker, data, transfer, signal, progress) {
       if (!value || value.type === "error") reject(new Error("Voice processing stopped."));
       else resolve(value);
     }
+    // Finish should never wait for the full stall timeout of a speculative
+    // preview. Its owner retires the worker on failure before the next run.
+    onStop?.(() => {
+      view.clearTimeout(deadline);
+      deadline = view.setTimeout(fail, 2500);
+    });
     worker.onerror = worker.onmessageerror = fail;
     worker.onmessage = ({ data }) => {
+      if (data.type === "partial") return onText?.(data.partial);
       if (data.type !== "progress") return finish(data);
       // Large verified files and speech segments each have a stall limit.
       view.clearTimeout(deadline);
@@ -27,7 +34,7 @@ function exchange(view, worker, data, transfer, signal, progress) {
 }
 
 export function voiceEngine(view, { reflection = false, accurate = false } = {}) {
-  let speech;
+  let speech, endPreview;
   let previousModel = false;
   function clear() {
     speech?.terminate();
@@ -94,6 +101,17 @@ export function voiceEngine(view, { reflection = false, accurate = false } = {})
     return view.navigator?.onLine === false ? previousSupport(signal) : false;
   }
 
+  async function preview(samples, signal, onText) {
+    const request = { type: "run", preview: true, mixedFootball: true, samples };
+    try {
+      const reply = await exchange(view, speech, request, [samples.buffer], signal, null, onText,
+        stop => { endPreview = stop; });
+      return reply.text;
+    } finally {
+      endPreview = null;
+    }
+  }
+
   async function transcribe(samples, signal, { mixedFootball = false, onPart } = {}) {
     // The worker takes ownership of the PCM buffer. On memory-constrained
     // devices keep one in-memory copy for a single, local retry.
@@ -114,5 +132,5 @@ export function voiceEngine(view, { reflection = false, accurate = false } = {})
       return run(samples);
     }
   }
-  return { prepare, transcribe, clear, get previousModel() { return previousModel; } };
+  return { prepare, transcribe, preview, stopPreview: () => endPreview?.(), clear, get previousModel() { return previousModel; } };
 }

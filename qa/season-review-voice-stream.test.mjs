@@ -7,7 +7,7 @@ import { startCapture } from "../src/modules/season-review/voice-capture.mjs";
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-async function fixture({ transcribe, rate = 16000, delay = 0, load } = {}) {
+async function fixture({ transcribe, rate = 16000, delay = 0, load, live } = {}) {
   const controller = new AbortController();
   const stream = { getTracks: () => [{ stop: () => events.stops++ }] };
   const events = { mics: 0, stops: 0, closed: 0, portClosed: 0, windows: [] };
@@ -56,7 +56,7 @@ async function fixture({ transcribe, rate = 16000, delay = 0, load } = {}) {
     },
   };
   const { signal } = controller;
-  const speech = createSpeechStream(view, { signal, transcribe: async input => {
+  const speech = createSpeechStream(view, { signal, ...live, transcribe: async input => {
     events.windows.push(structuredClone(input, { transfer: [input.buffer] }));
     return transcribe ? transcribe() : "part " + events.windows.length;
   } });
@@ -248,4 +248,104 @@ test("A pause in a short reflection keeps the surrounding speech together in one
   feed(135, .07); feed(7, 0);
   assert.equal(await speech.finish(decoded()), "part 1");
   assert.equal(events.windows[0].filter(x => x > .01).length, 186 * 1600);
+});
+
+test("Provisional speech refreshes during uninterrupted audio without queueing or reaching final text", async () => {
+  let release, previews = 0;
+  const seen = [];
+  const { speech, feed, decoded, events } = await fixture({ live: {
+    preview: async (samples, update) => {
+      previews++;
+      update("First");
+      return new Promise(resolve => { release = resolve; });
+    },
+    onText: (part, stable, draft) => seen.push([part, stable, draft]),
+  } });
+  feed(23, .03);
+  await tick();
+  assert.deepEqual(seen, [[0, "", "First"]]);
+  feed(80, .035);
+  await tick();
+  assert.equal(previews, 1);
+  release("Revised");
+  await tick();
+  assert.deepEqual(seen.at(-1), [0, "", "Revised"]);
+  feed(8, .04);
+  await tick();
+  assert.equal(previews, 2);
+  const result = speech.finish(decoded());
+  release("Too late");
+  assert.equal(await result, null);
+  assert.ok(!seen.flat().includes("Too late"));
+  assert.equal(events.windows.length, 0);
+});
+
+test("Delayed decoding keeps a short phrase aligned despite a long trailing silence", async () => {
+  let ready = false;
+  const { speech, feed, decoded, events } = await fixture({ live: {
+    conversation: true, ready: () => ready, preview: async () => "Temporary",
+  } });
+  feed(28, .04); feed(82, 0);
+  await tick();
+  ready = true;
+  feed(5, 0);
+  await tick();
+  assert.equal(events.windows.length, 1);
+  assert.ok(events.windows[0].length < 4 * 16000);
+  const clip = decoded().slice(0, 4 * 16000);
+  assert.equal(await speech.finish(clip), "part 1");
+  assert.equal(events.windows.length, 1);
+});
+
+test("A recorder rotation keeps the microphone, handles late blobs, and checks the next clip independently", async () => {
+  const { speech, feed, decoded, events, capture } = await fixture({ live: { conversation: true } });
+  feed(32, .04); feed(7, 0);
+  await tick();
+  const first = decoded();
+  speech.rotate();
+  feed(2, 0); feed(35, .025); feed(8, 0);
+  await tick();
+  const second = decoded().slice(first.length);
+  assert.equal(await speech.finish(first, 0), "part 1");
+  assert.equal(events.closed, 0);
+  assert.equal(events.stops, 0);
+  await capture.stop();
+  assert.equal(await speech.finish(second, 1), "part 2");
+  assert.equal(events.windows.length, 2);
+  assert.equal(events.mics, 1);
+  assert.equal(events.stops, 1);
+  assert.equal(events.closed, 1);
+});
+
+test("Waiting for the speaker never spends a preview on leading silence and a fraction of a word", async () => {
+  const windows = [];
+  const { speech, feed } = await fixture({ live: {
+    preview: async samples => { windows.push(samples); return "Live"; },
+  } });
+  feed(100, 0); feed(3, .04);
+  await tick();
+  assert.equal(windows.length, 0);
+  feed(15, .04);
+  await tick();
+  assert.equal(windows.length, 1);
+  assert.equal(windows[0].filter(x => x > .01).length, 18 * 1600);
+  assert.ok(windows[0].filter(x => x === 0).length < .5 * 16000);
+  speech.cancel();
+});
+
+test("A slow model opens on the current phrase rather than the first few words", async () => {
+  let release, samples;
+  const loading = new Promise(resolve => { release = resolve; });
+  const { speech, feed } = await fixture({ live: {
+    waitForPreview: () => loading,
+    preview: async input => { samples = input; return "Live"; },
+  } });
+  feed(20, .04);
+  await tick();
+  feed(40, .0625);
+  release(true);
+  await tick();
+  assert.equal(samples.length, 6 * 16000);
+  assert.equal(samples.at(-1), .0625);
+  speech.cancel();
 });

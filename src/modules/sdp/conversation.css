@@ -186,6 +186,18 @@
 .sdp .sd-listening[data-active] button[data-dictate] {
   background: transparent; color: var(--sd-ink); padding-inline: .35rem;
 }
+.sdp .sd-listening [data-speech-live] { margin: .25rem .6rem 0; }
+.sdp .sd-listening [data-speech-live] > div {
+  display: flex; align-items: center; justify-content: space-between;
+}
+.sdp .sd-listening [data-speech-toggle] {
+  min-height: 2.5rem; min-width: 2.75rem; padding: .15rem; color: var(--sd-accent);
+  font-size: .86rem; background: transparent; border: 0;
+}
+.sdp .sd-listening [data-speech-text] {
+  margin: 0; max-height: 4.5em; line-height: 1.5; overflow: auto;
+  overflow-wrap: anywhere; white-space: pre-line; color: var(--sd-ink);
+}
 .sdp .sd-listening[data-active] details { display: none; }
 .sdp .sd-in-session [data-listening] [data-advance] { min-width: 0; }
 .sdp dialog.sd-in-session [data-live-actions] [data-finish] { color: var(--sd-on-primary); font-weight: 600; }

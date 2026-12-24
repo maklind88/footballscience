@@ -17,6 +17,15 @@ export function bindVoice(dialog, conversation) {
   const retry = root.querySelector("[data-speech-retry]");
   const remove = root.querySelector("[data-speech-clear]");
   const player = playback(view, root);
+  const live = root.querySelector("[data-speech-live]");
+  const line = root.querySelector("[data-speech-text]");
+  const toggle = root.querySelector("[data-speech-toggle]");
+  toggle.addEventListener("click", () => {
+    line.hidden = !line.hidden;
+    toggle.setAttribute("aria-expanded", String(!line.hidden));
+    toggle.textContent = line.hidden ? "Show" : "Hide";
+    if (!line.hidden) line.scrollTop = line.scrollHeight;
+  });
   // The long conversation recorder keeps its existing compact models.
   const engine = voiceEngine(view, { reflection: true, accurate: !conversation });
   const modelSize = conversation ? "189 MB" : "476 MB";
@@ -38,6 +47,10 @@ export function bindVoice(dialog, conversation) {
 
   function display(next, message = "") {
     stage = next;
+    if (stage !== "recording") {
+      live.hidden = true;
+      line.textContent = "";
+    }
     control.dataset.state = stage;
     control.querySelector("span").textContent = stage === "recording" ? "Stop" : busy() ? "Cancel voice" : "Record";
     control.disabled = stage === "stopping" || stage === "setup";
@@ -97,7 +110,7 @@ export function bindVoice(dialog, conversation) {
     if (!download && cached != null) return cached;
     warmup = null;
     const ready = await engine.prepare(download, task.signal, mb => {
-      if (current(task)) status.textContent = "Preparing voice input · " + mb + " of " + modelSize;
+      if (current(task)) status.textContent = (stage === "recording" ? "Recording · " : "Preparing voice input · ") + mb + " of " + modelSize;
     });
     if (ready && current(task)) warmup = { ready: Promise.resolve(true) };
     return ready;
@@ -114,11 +127,67 @@ export function bindVoice(dialog, conversation) {
     });
   }
 
+  // The worker has one reply handler. Serialize previews, complete phrases,
+  // clip rollovers and fallback decoding through that same handler.
+  function run(task, action) {
+    const work = (task.work ?? Promise.resolve()).then(async () => {
+      task.signal.throwIfAborted();
+      if (!warmup && !await prepare(task, false)) throw new Error("Voice unavailable.");
+      task.signal.throwIfAborted();
+      return action();
+    });
+    task.work = work.catch(() => { if (current(task)) clearEngine(); });
+    return work;
+  }
+
+  function show(task, part, stable, draft = "") {
+    if (!current(task) || stage !== "recording") return;
+    task.lines[part] = [stable, draft].filter(Boolean).join(" ");
+    const text = task.lines.filter(Boolean).join("\n");
+    if (!text) return;
+    live.hidden = false;
+    // Only a short rolling excerpt is displayed. Never write provisional
+    // words to the user's editable text, storage, or a named control.
+    line.textContent = text.length > 600 ? "…" + text.slice(-600) : text;
+    if (!line.hidden) line.scrollTop = line.scrollHeight;
+    conversation?.onText?.(text);
+  }
+
+  async function recognize(task, samples, part) {
+    const streamed = await task.stream?.finish(samples, part);
+    task.signal.throwIfAborted();
+    const text = streamed ?? await run(task, () => transcribe(task, samples));
+    show(task, part, text);
+    return text;
+  }
+
+  function delayedText(task) {
+    if (!current(task) || stage !== "recording" || !task.ready) return;
+    live.hidden = true;
+    line.textContent = "";
+    status.textContent = "Recording · Text after stop";
+  }
+
+  function listen(task) {
+    task.lines = [];
+    return createSpeechStream(view, {
+      signal: task.signal, conversation: Boolean(conversation),
+      ready: () => task.ready && current(task),
+      transcribe: samples => run(task, () => transcribe(task, samples)),
+      waitForPreview: () => warmup?.ready,
+      preview: (samples, update, valid) => run(task, () =>
+        valid() ? engine.preview(samples, task.signal, update) : null),
+      onText: (part, stable, draft) => show(task, part, stable, draft),
+      onUnavailable: () => delayedText(task),
+    });
+  }
+
   async function convert(task, download = false) {
     display("loading", "Preparing transcription…");
     retry.hidden = false;
     try {
       await task.pending;
+      await task.install;
       if (!current(task)) return;
       const ready = await prepare(task, download);
       if (!current(task)) return;
@@ -127,19 +196,40 @@ export function bindVoice(dialog, conversation) {
         return reset("Download Swedish and English voice support (about " + modelSize + ") to transcribe this recording. Audio stays on this device.", "setup");
       }
       display("transcribing", "Transcribing on this device…");
-      const words = await player.recording.read(task.signal, async samples => {
-        const streamed = await task.stream?.finish(samples);
-        task.signal.throwIfAborted();
-        if (!warmup && !await prepare(task, false)) throw new Error("Voice unavailable.");
-        task.signal.throwIfAborted();
-        return streamed ?? transcribe(task, samples);
-      }, (part, total) => {
+      const words = await player.recording.read(task.signal, (samples, part) =>
+        recognize(task, samples, part), (part, total) => {
         if (total > 1) status.textContent = "Transcribing on this device… " + part + " / " + total;
       });
+      // A silent decoded clip may have skipped recognize() while the
+      // worklet still had a result in flight. Drain before reusing its worker.
+      await task.work;
       if (current(task)) append(words);
     } catch {
       if (current(task)) interrupt("Could not transcribe. Check your recording and connection, then retry.");
     }
+  }
+
+  // A new device can opt into local voice support while the recorder
+  // keeps running. Finish waits on the same load, never starts a second one.
+  function offerSupport(task) {
+    if (!current(task) || stage !== "recording") return;
+    setup.hidden = false;
+    status.textContent = "Recording · Live draft needs " + modelSize;
+  }
+
+  function duringRecording(task) {
+    if (setup.hidden || task.install) return;
+    setup.hidden = true;
+    status.textContent = "Recording · Preparing live draft…";
+    task.install = prepare(task, true).catch(() => false).then(ready => {
+      if (!current(task)) return;
+      task.ready = ready;
+      task.install = null;
+      if (stage !== "recording") return;
+      if (!ready) offerSupport(task);
+      else if (task.stream.available) status.textContent = "Recording";
+      else delayedText(task);
+    });
   }
 
   // Long meetings use independently playable clips instead of keeping the
@@ -148,8 +238,9 @@ export function bindVoice(dialog, conversation) {
     if (!current(task)) return;
     task.parts.add(blob);
     task.pending = task.pending.then(async () => {
+      await task.install;
       if (!await warmup?.ready || !current(task)) return;
-      await task.parts.read(task.signal, samples => transcribe(task, samples));
+      await task.parts.read(task.signal, (samples, part) => recognize(task, samples, part));
     }).catch(() => {
       // The unprocessed clip can be retried from its original audio on Stop.
       if (current(task)) clearEngine();
@@ -158,6 +249,8 @@ export function bindVoice(dialog, conversation) {
 
   async function finishCapture(task, warning) {
     clearTimers();
+    task.stream.seal();
+    engine.stopPreview();
     display("stopping", "Finishing recording…");
     try {
       task.parts.add(await task.capture.stop());
@@ -183,26 +276,22 @@ export function bindVoice(dialog, conversation) {
       if (conversation && !warmup) warm();
       task.parts = recordingParts(view);
       task.pending = Promise.resolve();
-      if (!conversation) task.stream = createSpeechStream(view, {
-        signal: task.signal,
-        transcribe: async samples => {
-          if (!await warmup?.ready || !current(task)) return null;
-          try {
-            return await transcribe(task, samples);
-          } catch {
-            if (current(task)) clearEngine();
-            return null;
-          }
-        },
-      });
+      task.stream = listen(task);
       task.capture = await startCapture(view, {
         retainedBytes: conversation && retry.hidden ? player.bytes : 0,
         signal: task.signal, onEnded: () => stop("Recording interrupted. Check for missing words."),
-        onStream: task.stream?.attach, onSegment: conversation ? blob => segment(task, blob) : undefined,
+        onStream: task.stream.attach, onRotate: task.stream.rotate,
+        onSegment: conversation ? blob => segment(task, blob) : undefined,
       });
       if (!current(task)) return;
       // Never allocate the larger recognizer for someone typing a note.
       if (!warmup) warm();
+      warmup.ready.then(ready => {
+        if (!current(task)) return;
+        task.ready = ready;
+        if (ready === false) offerSupport(task);
+        else if (!task.stream.available) delayedText(task);
+      });
       const start = view.performance.now();
       const tick = () => {
         const s = Math.min(limit, Math.floor((view.performance.now() - start) / 1000));
@@ -238,7 +327,7 @@ export function bindVoice(dialog, conversation) {
     if (conversation) return conversation.consent();
     begin("record");
   });
-  setup.addEventListener("click", () => begin("download"));
+  setup.addEventListener("click", () => stage === "recording" ? duringRecording(session) : begin("download"));
   retry.addEventListener("click", () => begin("retry"));
   remove.addEventListener("click", () => { player.set(null); retry.hidden = true; reset(""); });
 

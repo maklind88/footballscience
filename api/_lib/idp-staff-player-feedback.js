@@ -1,4 +1,4 @@
-const { projectFeedbackEntries } = require("./idp-feedback-contract.js");
+const { projectFeedbackEntries, feedbackSubmission, projectReceipt } = require("./idp-feedback-contract.js");
 const { isUuid } = require("./leaderboard-contract.js");
 const { callCheckinRpc } = require("./performance-checkins.js");
 const { resolvePerformanceTeam } = require("./performance-load-sources.js");
@@ -17,15 +17,18 @@ async function handleStaffPlayerFeedback({ actor, query, body }, {
   }
   const playerIds = query.getAll("playerId");
   const playerId = playerIds[0]?.trim();
+  const replying = query.get("action") === "player-feedback-reply";
   const statusOnly = query.get("action") === "player-feedback-status";
   if (playerIds.length !== 1 || !playerId || playerId.length > 160 || playerId.includes("\0")
     || [...query.keys()].some((key) => key !== "action" && key !== "playerId")
-    || (statusOnly && query.getAll("action").length !== 1)) {
+    || query.getAll("action").length !== 1) {
     return fail(400, "Choose a single player.");
   }
   let seenIds = null;
   let cardVisible = false;
-  if (body !== undefined) {
+  const reply = replying && feedbackSubmission(body);
+  if (replying && !reply?.parentId) return fail(400, "Choose a reflection and enter a reply of up to 1200 characters.");
+  if (!replying && body !== undefined) {
     cardVisible = body?.cardVisible === true;
     if (!statusOnly || !body || typeof body !== "object" || Array.isArray(body)
       || Object.keys(body).length !== (cardVisible ? 2 : 1) || !Object.hasOwn(body, "seenIds")
@@ -39,11 +42,21 @@ async function handleStaffPlayerFeedback({ actor, query, body }, {
   try {
     const platform = await readScope(actor);
     if (!platform.ok) return platform.status >= 500 ? fail(503, unavailable) : fail(403, accessRequired);
-    const scope = await resolveTeam(platform, "read");
+    const scope = await resolveTeam(platform, replying ? "write" : "read");
     if (!scope) return fail(403, accessRequired);
     const scopeFields = {
       p_actor_id: actor.id, p_organization_id: scope.organizationId, p_team_id: scope.teamId, p_player_id: playerId,
     };
+    if (replying) {
+      const saved = await rpc("reply_staff_player_idp_feedback", {
+        ...scopeFields, p_parent_id: reply.parentId, p_reply_id: reply.id, p_message: reply.message,
+      });
+      if (saved?.state === "unavailable") return fail(403, accessRequired);
+      if (saved?.state === "missing") return fail(409, "This reflection is no longer available.");
+      if (saved?.state === "conflict") return fail(409, "Refresh the conversation before replying again.");
+      if (saved?.state !== "saved") return fail(503, unavailable);
+      return { status: 200, payload: { ok: true, entry: projectReceipt(saved.entry, reply, "coach") } };
+    }
     if (statusOnly) {
       const operation = cardVisible ? "staff_player_idp_feedback_cards_seen" : "staff_player_idp_feedback_has_unread";
       const hasUnread = await rpc(operation, { ...scopeFields, p_seen_ids: seenIds });

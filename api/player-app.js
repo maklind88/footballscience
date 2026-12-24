@@ -57,6 +57,7 @@ module.exports = async function playerApp(req, res) {
   if (!guardApiRequest(req, res, { route }).ok) return;
 
   const allowedParams = operation === "checkins" ? ["operation", "view", "week"]
+    : operation === "idp-feedback" && req.method === "GET" ? ["operation", "clipId", "sharedAt"]
     : operation === "videos" && params.get("library") === "1" ? ["operation", "library", "id"]
     : operation === "video-playback" ? ["operation", "id"] : ["operation"];
   const keys = [...params.keys()];

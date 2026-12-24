@@ -14,6 +14,7 @@ import { coachLabel } from "./idp-status-presentation.mjs";
 import { reviewHistoryRows, reviewMilestones } from "./idp-review.mjs";
 import { formatPlayerReceiptTime } from "./idp-player-share-status.mjs";
 import { historyFeedbackRows } from "./idp-history-feedback.mjs";
+import { renderFeedbackThreadLink } from "./idp-feedback-thread.mjs";
 import { renderStaffPlayerFeedbackButton } from "./idp-staff-player-feedback.mjs";
 
 function renderObservationButtons(item = {}, canEdit = false, canShare = false) {
@@ -188,13 +189,15 @@ export function renderProfileSignalStream(detail, canEdit, canShare, filter, foc
   `;
 }
 
-function renderPlayerReflection({ feedback: { createdAt, message } }) {
+function renderPlayerReflection({ feedback }) {
+  const { createdAt, message } = feedback;
   return `<div class="idp-player-reflection">
     <div class="idp-stream-heading">
       <strong>FS Player</strong>
       <time datetime="${escapeHtml(createdAt)}" title="${formatPlayerReceiptTime(createdAt)}">${formatPlayerReceiptTime(createdAt, { compact: true })}</time>
     </div>
     <p>${escapeHtml(message)}</p>
+    ${renderFeedbackThreadLink(feedback)}
   </div>`;
 }
 
@@ -267,7 +270,7 @@ function renderHistoryFeedback({ feedback, day }, playerName) {
     timestamp: feedback.createdAt,
     actorText: `By ${playerName || "Player"}`,
     source: "Player App",
-    details: `<p class="idp-history-feedback-message">${escapeHtml(feedback.message)}</p>`,
+    details: `<p class="idp-history-feedback-message">${escapeHtml(feedback.message)}</p>${renderFeedbackThreadLink(feedback)}`,
   });
 }
 

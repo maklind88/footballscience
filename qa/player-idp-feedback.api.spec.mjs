@@ -3,6 +3,10 @@ import { expect, test } from "@playwright/test";
 import feedback from "../apps/player/server/idp-feedback.cjs";
 import observationSeen from "../apps/player/server/idp-observation-seen.cjs";
 
+import platformSecurity from "../api/_lib/platform-security.js";
+
+test.beforeEach(() => platformSecurity.rateLimitBuckets.clear());
+
 const actor = { id: "a6fab77f-66aa-4dd0-84d7-b6de00107bcc", role: "guest", status: "active", playerOnly: true };
 const playerId = "fixture-bound-player";
 const entry = { id: "148c983c-f4b4-40bf-a236-ea39a151066d", message: "I want to work on scanning before receiving.", createdAt: "2026-12-01T14:31:00Z" };
@@ -11,7 +15,7 @@ async function request(method, options = {}) {
   const calls = [];
   const chunks = options.rawBody ?? (options.body === undefined ? [] : [JSON.stringify(options.body)]);
   const req = Object.assign(Readable.from(chunks), {
-    method, url: `/api/player-app?operation=${options.observation ? "idp-observation-seen" : "idp-feedback"}`,
+    method, url: `/api/player-app?operation=${options.observation ? "idp-observation-seen" : "idp-feedback"}${options.search || ""}`,
     headers: { authorization: "Bearer fixture" },
   });
   const responseHeaders = {};
@@ -114,4 +118,53 @@ test("an unconfirmed or conflicting IDP write cannot return a successful receipt
     expect(await request("POST", { body, payload })).toMatchObject({ status, body: { ok: false } });
   }
   expect(await request("GET", { payload: null })).toMatchObject({ status: 403, body: { ok: false } });
+});
+
+const video = { kind: "video", clipId: "968a0a9f-f783-44de-b503-8641af64d234", sharedAt: "2026-12-01T14:00:00.123Z", offsetMs: 14321 };
+const weekStart = "2026-11-30";
+
+test("a reflection carries one validated context and a matching receipt", async () => {
+  for (const context of [video, { kind: "goal", goalId: video.clipId, weekStart }, { kind: "week", weekStart }]) {
+    const body = { id: entry.id, message: entry.message, context };
+    const full = { ...entry, context: { ...context, available: true } };
+    const result = await request("POST", { body, payload: { state: "saved", entry: full } });
+    expect(result.body).toEqual({ ok: true, entry: full });
+    expect(result.calls).toEqual([{ name: "submit_player_idp_reflection", fields: {
+      p_user_id: actor.id, p_player_id: playerId, p_context: context, p_parent_id: null,
+      p_feedback_id: entry.id, p_message: entry.message,
+    } }]);
+    expect((await request("POST", { body })).status).toBe(503);
+    expect((await request("POST", { body, payload: { state: "missing" } })).status).toBe(409);
+  }
+  for (const context of [null, {}, { ...video, title: "forged" }, { ...video, offsetMs: 120001 },
+    { ...video, offsetMs: 2.5 }, { ...video, sharedAt: "today" }, { ...video, clipId: [video.clipId] },
+    { kind: "goal", weekStart }, { kind: "week", weekStart: "2026-11-31" }, { kind: "week", weekStart: "2026-12-01" }]) {
+    expect(await request("POST", { body: { id: entry.id, message: entry.message, context } })).toMatchObject({ status: 400, calls: [] });
+  }
+});
+
+test("a clip history is scoped by exact publication and a reply confirms its own author and parent", async () => {
+  const search = "&" + new URLSearchParams({ clipId: video.clipId, sharedAt: video.sharedAt });
+  const reply = { id: actor.id, message: "What about the next run?", author: "player", createdAt: entry.createdAt };
+  const full = { ...entry, context: { ...video, available: false }, replies: [reply] };
+  const data = { ...full, context: { ...full.context, title: "Withdrawn", url: "private" }, replies: [{ ...reply, actorId: "secret" }] };
+  const read = await request("GET", { search, payload: [data] });
+  expect(read.calls).toEqual([{ name: "read_player_video_reflections", fields: {
+    p_user_id: actor.id, p_player_id: playerId, p_clip_id: video.clipId, p_shared_at: video.sharedAt,
+  } }]);
+  expect(read.body.entries).toEqual([full]);
+  expect((await request("GET", { search: "&clipId=" + video.clipId })).status).toBe(400);
+  const body = { id: reply.id, parentId: entry.id, message: reply.message };
+  expect((await request("POST", { body, payload: { state: "saved", entry: full } })).body).toEqual({ ok: true, entry: full });
+  expect((await request("POST", { body: { ...body, context: video } })).status).toBe(400);
+  expect((await request("POST", { body: { ...body, parentId: video.clipId }, payload: { state: "saved", entry: full } })).status).toBe(503);
+});
+
+test("an active profile removed from the squad keeps its history without access to the clip", async () => {
+  const roster = [{ id: playerId, countsInSquad: false }];
+  const body = { id: entry.id, message: entry.message, context: video };
+  expect(await request("POST", { roster, body })).toMatchObject({ status: 403, calls: [] });
+  const payload = [{ ...entry, context: { ...video, title: "Hidden clip", available: true } }];
+  expect((await request("GET", { roster, payload })).body.entries).toEqual([{ ...entry, context: { ...video, available: false } }]);
+  expect((await request("POST", { roster, body: { id: entry.id, message: entry.message } })).status).toBe(200);
 });

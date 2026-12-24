@@ -110,3 +110,26 @@ test("The IDP feedback status route bounds writes and marks responses private", 
   await expect(database.handleIdpRequest(post(" ".repeat(4097)), res, actor)).rejects.toMatchObject({ code: "BODY_TOO_LARGE" });
   expect(headers["cache-control"]).toBe("private, no-store");
 });
+
+test("Staff reply uses the active coach and scoped parent, with no client-selected author or player", async () => {
+  const query = new URLSearchParams({ action: "player-feedback-reply", playerId: "courage-player" });
+  const body = { id: "4765b949-4f59-4303-9d91-1515353b0109", parentId: feedback.id, message: "Watch the run behind you." };
+  const reply = { id: body.id, message: body.message, createdAt: feedback.createdAt, author: "coach" };
+  const entry = { ...feedback, replies: [reply] };
+  const calls = [];
+  const send = (changes = {}, saved = { state: "saved", entry }) => staff.handleStaffPlayerFeedback({ actor, query, body, ...changes }, {
+    readScope: async () => ({ ok: true }), resolveTeam: async (_, mode) => mode === "write" ? scope : null,
+    rpc: async (name, fields) => { calls.push({ name, fields }); return saved; },
+  });
+  for (const changes of [{ body: { ...body, author: "player" } }, { body: { ...body, playerId: "other" } },
+    { body: { ...body, parentId: null } }, { body: { ...body, message: "" } }]) expect((await send(changes)).status).toBe(400);
+  expect((await send({ actor: { ...actor, role: "guest" } })).status).toBe(403);
+  expect(calls).toEqual([]);
+  expect(await send()).toEqual({ status: 200, payload: { ok: true, entry } });
+  expect(calls).toEqual([{ name: "reply_staff_player_idp_feedback", fields: {
+    p_actor_id: actor.id, p_organization_id: scope.organizationId, p_team_id: scope.teamId, p_player_id: "courage-player",
+    p_parent_id: feedback.id, p_reply_id: body.id, p_message: body.message,
+  } }]);
+  expect((await send({}, { state: "conflict" })).status).toBe(409);
+  expect((await send({}, { state: "saved", entry: feedback })).status).toBe(503);
+});

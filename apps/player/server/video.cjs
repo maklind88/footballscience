@@ -138,12 +138,14 @@ function videoQuality(row) {
 }
 
 function playerVideoMetadata(row, { principles, focusId, match } = {}) {
+  const durationMs = playerClipDurationMs(row.manifest.range);
   const coachMessage = normalizePlayerClipCoachMessage(row.manifest.coachMessage);
   return {
     id: row.id,
     title: row.title.trim().slice(0, 180),
     sharedAt: new Date(row.published_at).toISOString(),
-    durationSeconds: Math.round(playerClipDurationMs(row.manifest.range) / 1000),
+    durationSeconds: Math.round(durationMs / 1000),
+    ...(durationMs % 1000 ? { durationMs } : {}),
     ...videoQuality(row),
     ...(coachMessage ? { coachMessage } : {}),
     ...(principles?.length ? { principles } : {}),

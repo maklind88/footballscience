@@ -19,6 +19,7 @@ const { handleIdpPlayerPublication } = require("./idp-player-publication.js");
 const { handleIdpPlayerSharing } = require("./idp-player-sharing.js");
 const { handleStaffPlayerFeedback } = require("./idp-staff-player-feedback.js");
 const { handleIdpPlayerHistory } = require("./idp-player-history.js");
+const { handleStaffFeedbackVideo } = require("./idp-staff-feedback-video.js");
 const { handleIdpProfileConversation } = require("./idp-profile-conversation.js");
 const { readStaffPlayerGoalAttempts, validateGoalAttemptTracking } = require("./idp-goal-attempts.js");
 
@@ -1814,6 +1815,16 @@ async function handleIdpRequest(req, res, actor) {
     const result = await handleIdpProfileConversation({ actor, query: url.searchParams, body });
     return sendJson(res, result.status, result.payload);
   }
+  if (url.searchParams.get("action") === "player-feedback-video") {
+    res.setHeader("Cache-Control", "private, no-store");
+    if (req.method !== "POST") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+    if (String(req.headers?.["content-type"] || "").split(";")[0].trim().toLowerCase() !== "application/json") {
+      return sendJson(res, 415, { ok: false, reason: "Send a feedback ID as JSON." });
+    }
+    const body = await parseJsonBody(req, { maxBytes: 512 });
+    const result = await handleStaffFeedbackVideo({ actor, query: url.searchParams, body });
+    return sendJson(res, result.status, result.payload);
+  }
   if (url.searchParams.get("action") === "player-history") {
     res.setHeader("Cache-Control", "private, no-store");
     if (req.method !== "GET") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
@@ -1821,15 +1832,16 @@ async function handleIdpRequest(req, res, actor) {
     return sendJson(res, result.status, result.payload);
   }
   const feedbackStatus = url.searchParams.get("action") === "player-feedback-status";
-  if (feedbackStatus || url.searchParams.get("action") === "player-feedback") {
+  const feedbackReply = url.searchParams.get("action") === "player-feedback-reply";
+  if (feedbackStatus || feedbackReply || url.searchParams.get("action") === "player-feedback") {
     res.setHeader("Cache-Control", "private, no-store");
-    const markAsSeen = feedbackStatus && req.method === "POST";
-    if (req.method !== "GET" && !markAsSeen) return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+    const writeFeedback = (feedbackStatus || feedbackReply) && req.method === "POST";
+    if (!writeFeedback && (req.method !== "GET" || feedbackReply)) return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
     const contentType = String(req.headers?.["content-type"] || "").split(";")[0].trim().toLowerCase();
-    if (markAsSeen && contentType !== "application/json") {
-      return sendJson(res, 415, { ok: false, reason: "Send the feedback IDs as JSON." });
+    if (writeFeedback && contentType !== "application/json") {
+      return sendJson(res, 415, { ok: false, reason: "Send feedback as JSON." });
     }
-    const body = markAsSeen ? await parseJsonBody(req, { maxBytes: 4096 }) : undefined;
+    const body = writeFeedback ? await parseJsonBody(req, { maxBytes: feedbackReply ? 8192 : 4096 }) : undefined;
     const result = await handleStaffPlayerFeedback({ actor, query: url.searchParams, body });
     return sendJson(res, result.status, result.payload);
   }

@@ -1,9 +1,8 @@
-const { isUuid } = require("../../../api/_lib/leaderboard-contract.js");
 const { callCheckinRpc } = require("../../../api/_lib/performance-checkins.js");
 const { readPerformanceRoster } = require("../../../api/_lib/performance-load-sources.js");
 const { guardApiRequest } = require("../../../api/_lib/platform-security.js");
 const { parseJsonBody, sendJson } = require("../../../api/_lib/supabase-admin.js");
-const { feedbackMessage, maxFeedbackBytes, maxFeedbackCharacters, projectFeedbackEntries, projectFeedbackEntry } =
+const { feedbackSubmission, maxFeedbackBytes, maxFeedbackCharacters, projectFeedbackEntries, projectReceipt, publication } =
   require("../../../api/_lib/idp-feedback-contract.js");
 const { authorizationHeader, playerRoute, readBoundPlayer, rejectPlayer } = require("./player-access.cjs");
 
@@ -23,24 +22,46 @@ function createPlayerIdpFeedbackHandler({
       : sendJson(res, 200, { ok: true, entries: [], practice: true });
 
     const body = write ? await parseJsonBody(req, { maxBytes: maxFeedbackBytes }) : null;
-    const message = feedbackMessage(body?.message);
-    if (write && (!body || Object.keys(body).length !== 2 || !isUuid(body.id) || !message)) return fail(400, invalid);
+    const submitted = feedbackSubmission(body);
+    if (write && !submitted) return fail(400, invalid);
+    const params = new URL(req.url, "https://footballscience.local").searchParams;
+    const filtered = params.has("clipId") || params.has("sharedAt");
+    const clip = filtered && publication(params.get("clipId"), params.get("sharedAt"));
+    if (filtered && (!clip || write)) return fail(400, "Choose a shared video.");
 
-    if (!(await readRoster()).some((player) => player.id === playerId)) return rejectPlayer(res);
+    const player = (await readRoster()).find((item) => item.id === playerId);
+    if (!player) return rejectPlayer(res);
+    // IDP also accepts active profiles outside the squad. Video grants do not.
+    const { selectPerformanceSquadPlayers } = await import("../../../src/modules/performance/performance-squad-roster.mjs");
+    const onSquad = selectPerformanceSquadPlayers({ players: [player] }).length === 1;
+    if (!onSquad && (clip || submitted?.context?.kind === "video")) return rejectPlayer(res);
+    const visibleEntry = (entry) => {
+      if (!onSquad && entry.context?.kind === "video") {
+        delete entry.context.title;
+        entry.context.available = false;
+      }
+      return entry;
+    };
     const binding = { p_user_id: actor.id, p_player_id: playerId };
     if (!write) {
-      const entries = await rpc("read_player_idp_feedback", binding);
+      const entries = clip ? await rpc("read_player_video_reflections", {
+        ...binding, p_clip_id: clip.clipId, p_shared_at: clip.sharedAt,
+      }) : await rpc("read_player_idp_feedback", binding);
       if (entries === null) return rejectPlayer(res);
-      return sendJson(res, 200, { ok: true, entries: projectFeedbackEntries(entries) });
+      return sendJson(res, 200, { ok: true, entries: projectFeedbackEntries(entries).map(visibleEntry) });
     }
 
-    const saved = await rpc("submit_player_idp_feedback", { ...binding, p_feedback_id: body.id, p_message: message });
+    const fields = { ...binding, p_feedback_id: submitted.id, p_message: submitted.message };
+    const saved = submitted.context || submitted.parentId
+      ? await rpc("submit_player_idp_reflection", { ...fields,
+        p_context: submitted.context ?? null, p_parent_id: submitted.parentId ?? null })
+      : await rpc("submit_player_idp_feedback", fields);
+    if (saved?.state === "missing") return fail(409, "This item is no longer available. Refresh to check the latest updates.");
     if (saved?.state === "unavailable") return rejectPlayer(res);
     if (saved?.state === "invalid") return fail(400, invalid);
     if (saved?.state === "conflict") return fail(409, "This feedback was already submitted. Reload feedback before sending again.");
     if (saved?.state !== "saved") throw new Error("Feedback was not saved.");
-    const entry = projectFeedbackEntry(saved.entry);
-    if (entry.id !== body.id.toLowerCase() || entry.message !== message) throw new Error("Feedback receipt did not match.");
+    const entry = visibleEntry(projectReceipt(saved.entry, submitted, "player"));
     return sendJson(res, 200, { ok: true, entry });
   }, { config });
 }

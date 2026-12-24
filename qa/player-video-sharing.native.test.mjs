@@ -406,7 +406,7 @@ test("the video library exposes only metadata of issued clips bound to the activ
   const reply = await invoke(handler);
   assert.equal(reply.status, 200);
   assert.equal(reply.headers["cache-control"], "private, no-store");
-  assert.deepEqual(reply.payload, { ok: true, videos: [{ id: assetId, title, sharedAt, durationSeconds: 26 }] });
+  assert.deepEqual(reply.payload, { ok: true, videos: [{ id: assetId, title, sharedAt, durationSeconds: 26, durationMs: 25500 }] });
   assert.equal((await invoke(handler, { token: false })).status, 401);
   assert.equal((await invoke(createVideoEndpoint({ readRoster: async () => [] }))).status, 403);
   assert.deepEqual((await invoke(createVideoEndpoint({ bind: async () => ({ actor: { id: otherId }, demo: true }),
@@ -422,7 +422,7 @@ test("a clip note is available as text only to its exact bound recipient", async
   noteWithWrongShape.manifest.coachMessage = { text: "invalid stored note" };
   const handler = createVideoEndpoint({ queryRows: async () => ({ ok: true, payload: [exact, wrong, noteWithWrongShape] }) });
   const { payload } = await invoke(handler);
-  const metadata = { id: assetId, title, sharedAt, durationSeconds: 26 };
+  const metadata = { id: assetId, title, sharedAt, durationSeconds: 26, durationMs: 25500 };
   assert.deepEqual(payload, { ok: true, videos: [{ ...metadata, coachMessage }, metadata] });
 });
 

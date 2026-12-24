@@ -1,4 +1,5 @@
-import { exerciseLanes, isMatch, isTraining, setupFor, trainingDate, updateSetup } from "../services/trainingSession.js";
+import { exerciseLanes, isMatch, isTraining, moveSessionClock, setupFor, trainingDate, updateSetup } from "../services/trainingSession.js";
+import { activeVideoTimeFromMatchMs, matchTimeFromActiveVideoMs } from "../services/mediaProductionService.js";
 import { matchSetupForSave, recordingLimit } from "../services/matchPeriods.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { getTimelineDurationMs } from "./timeline.service.js";
@@ -35,7 +36,50 @@ export function shiftExercise(exercise, edge, atMs) {
   return moved;
 }
 
-async function commitDrag(run, state, setup, next, segment) {
+function beginEdgePreview(segment, video, state, timeline, duration) {
+  const source = video?.src;
+  const originalTime = video?.currentTime;
+  const originalMs = video ? matchTimeFromActiveVideoMs(state, originalTime * 1000) : state.timeline?.playheadMs;
+  const active = () => segment.isConnected && video?.src === source;
+  let targetMs;
+  let requestedMs;
+  let finished = false;
+
+  // Let a pending frame decode before requesting the latest pointer position.
+  // Restarting an in-flight seek on every move can leave long videos frozen.
+  function seek() {
+    if (!active() || !video?.isConnected || video.error || requestedMs === targetMs) return;
+    const time = Math.min(video.duration, activeVideoTimeFromMatchMs(state, targetMs) / 1000);
+    if (!Number.isFinite(time)) return;
+    requestedMs = targetMs;
+    if (Math.abs(video.currentTime - time) > 0.001) video.currentTime = time;
+  }
+  video?.addEventListener("seeked", seek);
+  return {
+    video,
+    show(ms) {
+      if (!active() || targetMs === ms) return;
+      targetMs = ms;
+      timeline.syncPlayheads(ms, Math.max(duration, ms));
+      if (!video?.seeking) seek();
+    },
+    flush() {
+      video?.removeEventListener("seeked", seek);
+      seek();
+    },
+    finish(saved) {
+      if (finished) return;
+      finished = true;
+      video?.removeEventListener("seeked", seek);
+      if (!active()) return;
+      if (saved && video?.isConnected && !video.error) return matchTimeFromActiveVideoMs(state, video.currentTime * 1000);
+      if (video?.isConnected && !video.error) video.currentTime = originalTime;
+      timeline.syncPlayheads(originalMs, duration);
+    },
+  };
+}
+
+async function commitDrag(run, state, setup, next, segment, preview) {
   const root = segment.closest("#analysisRoomWorkspace");
   const match = isMatch(state);
   const current = () => {
@@ -58,10 +102,15 @@ async function commitDrag(run, state, setup, next, segment) {
     });
     if (!current()) return;
     const restore = preserveTimelineViewport(root);
-    run.store.update(now => updateSetup(now, state.video.id, result.setup));
+    const position = preview?.finish(true);
+    run.store.update(now => {
+      const updated = updateSetup(now, state.video.id, result.setup);
+      return position == null ? updated : moveSessionClock(updated, position);
+    });
     restore();
   } catch (error) {
     if (current()) {
+      preview?.finish(false);
       const restore = preserveTimelineViewport(root);
       run.store.setState({ error: error.message || (match ? "Could not save match times." : "Could not save exercise times.") });
       restore();
@@ -86,7 +135,7 @@ function suppressDragClick(segment) {
   }, options);
 }
 
-export function startTrainingDrag(event, segment, run) {
+export function startTrainingDrag(event, segment, run, timeline) {
   const state = run.store.getState();
   if (event.button !== 0 || !event.isPrimary || !state.canEdit || !(isTraining(state) || isMatch(state))) return false;
   if (run.trainingDrag) return true;
@@ -104,7 +153,8 @@ export function startTrainingDrag(event, segment, run) {
   if (max < min) return false;
   event.stopPropagation();
   handle.setPointerCapture(event.pointerId);
-  run.trainingDrag = true;
+  const drag = { preview: null };
+  run.trainingDrag = drag;
   const original = segment.style.cssText;
   const initial = edge === "end" ? exercise.endMs : exercise.startMs;
   const doc = segment.ownerDocument;
@@ -118,12 +168,15 @@ export function startTrainingDrag(event, segment, run) {
     if (!dragged) {
       if (Math.abs(dx) < 3) return;
       dragged = true;
-      segment.closest("[data-video-analysis-fs-player-workstation]")?.querySelector("[data-video-analysis-video]")?.pause();
+      const video = segment.closest("[data-video-analysis-fs-player-workstation]")?.querySelector("[data-video-analysis-video]");
+      video?.pause();
+      if (edge !== "move") drag.preview = beginEdgePreview(segment, video, state, timeline, duration);
       segment.classList.add("is-dragging");
       track.append(hint);
     }
     const at = Math.round((initial + dx * duration / width) / 1000) * 1000;
     next = shiftExercise(exercise, edge, Math.max(min, Math.min(max, at)));
+    drag.preview?.show(edge === "end" ? next.endMs : next.startMs);
     segment.style.left = 100 * next.startMs / duration + "%";
     segment.style.width = 100 * (next.endMs - next.startMs) / duration + "%";
     hint.textContent = formatVideoTime(next.startMs) + " - " + formatVideoTime(next.endMs);
@@ -145,9 +198,11 @@ export function startTrainingDrag(event, segment, run) {
     try {
       if (ev.type === "pointerup" && segment.isConnected &&
           (next.startMs !== exercise.startMs || next.endMs !== exercise.endMs)) {
-        await commitDrag(run, state, setup, next, segment);
+        drag.preview?.flush();
+        await commitDrag(run, state, setup, next, segment, drag.preview);
       }
     } finally {
+      drag.preview?.finish(false);
       segment.style.cssText = original;
       run.trainingDrag = false;
     }

@@ -52,17 +52,29 @@ async function open(page, width = 1418, eventType = "training", setup = null, me
 const saves = page => page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "save-clip").map(r => r.body.clip));
 const planWrites = page => page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "save-training-setup").map(r => r.body));
 
-async function dragDrill(page, name, edge, fraction, cancel = false) {
+async function captureTimelineRow(row, path) {
+  // The row may be replaced between font loading and the screenshot.
+  await expect(async () => { await row.screenshot({ path }); }).toPass({ timeout:5000 });
+}
+
+async function holdDrill(page, name, edge, fraction) {
   const button = page.getByRole("button", {name, exact:true});
   const handle = edge === "move" ? button : button.locator(`[data-exercise-edge=${edge}]`);
   await handle.hover({trial:true});
-  const box = await handle.boundingBox();
-  const track = await page.locator("[data-video-analysis-timeline-ruler]").boundingBox();
-  const x = box.x + box.width/2, y = box.y + box.height/2;
+  // Read both coordinates in one layout pass, even if staff sync just repainted.
+  const { x, y, width } = await handle.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const track = el.closest(".fs-exercise-segment").parentElement.getBoundingClientRect();
+    return { x:box.left + box.width/2, y:box.top + box.height/2, width:track.width };
+  });
   await page.mouse.move(x,y);
   await page.mouse.down();
-  await page.mouse.move(x+fraction*track.width,y,{steps:6});
+  await page.mouse.move(x+fraction*width,y,{steps:6});
   await expect(page.locator(".fs-exercise-hint")).toHaveText(/\d+:\d\d:\d\d - \d+:\d\d:\d\d/);
+}
+
+async function dragDrill(page, name, edge, fraction, cancel = false) {
+  await holdDrill(page, name, edge, fraction);
   if (cancel) await page.keyboard.press("Escape");
   await page.mouse.up();
   await expect(page.locator(".fs-exercise-hint, .fs-exercise-segment[aria-busy]")).toHaveCount(0);
@@ -135,7 +147,7 @@ test("exercise edges leave a genuine break, preserve the next block and protect 
   await expect(row.locator("[aria-current=time]")).toHaveCount(0);
   await expect(page.locator(".fs-active-drill")).toHaveCount(0);
   await expect(page.locator("[data-video-analysis-player-tag=p0]")).not.toHaveAttribute("data-bib",/Blue|Red|Green|Black/);
-  await row.screenshot({path:info.outputPath("exercise-break.png")});
+  await captureTimelineRow(row, info.outputPath("exercise-break.png"));
   await dragDrill(page,"Possession","end",25/2100);
   await button("Exercises").click();
   await expect(editor.locator("[name=start]").last()).toHaveValue(String(start/1000));
@@ -427,6 +439,49 @@ test("queue a new tag offline, reload and sync in the same staff session", async
   await expect(page.locator("[data-save-history] b")).toHaveCount(0);
 });
 
+test("match halves preview decoded frames at both edges before release and Escape restores the original frame", async ({page}) => {
+  const media = execFileSync(ffmpegPath, ["-loglevel", "error", "-f", "lavfi", "-i", "color=red:size=160x90:rate=10",
+    "-vf", "drawbox=color=blue:t=fill:enable='gte(t,10)'", "-t", "20", "-c:v", "libx264", "-g", "10",
+    "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"]).toString("base64");
+  const exercises = [
+    { id:"first", name:"1st half", pitch:"Match", startMs:0, endMs:8000 },
+    { id:"second", name:"2nd half", pitch:"Match", startMs:15000, endMs:20000 },
+  ];
+  await open(page, 1470, "match", { revision:1, groups:[{playerId:"p0",bib:"Starting XI"},{playerId:"p1",bib:"Bench"}],
+    substitutions:[{outId:"p0",inId:"p1",atMs:10000}], exercises }, media, 0);
+  const video = page.locator("[data-video-analysis-video]");
+  const checkFrame = async (time, color) => {
+    await expect.poll(() => video.evaluate(el => {
+      if (el.seeking || el.readyState < 2 || !el.paused) return null;
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.drawImage(el, 0, 0, 1, 1);
+      const [r,,b] = ctx.getImageData(0, 0, 1, 1).data;
+      return [Math.round(el.currentTime * 1000), r > 200 ? "red" : b > 200 ? "blue" : "other"];
+    })).toEqual([time * 1000, color]);
+    await expect(page.locator("[data-video-analysis-player-current-time]")).toHaveText("0:00:" + String(time).padStart(2, "0"));
+    await expect.poll(() => page.locator(".video-analysis-playhead").first().evaluate(el => parseFloat(el.style.left))).toBeCloseTo(time * 5);
+  };
+  await video.evaluate(el => el.play());
+  await holdDrill(page, "1st half", "end", 0.2);
+  await checkFrame(12, "blue");
+  await expect(page.locator(".fs-exercise-hint")).toBeVisible();
+  expect(await planWrites(page)).toHaveLength(0);
+  await page.mouse.up();
+  await expect.poll(() => planWrites(page)).toHaveLength(1);
+  await checkFrame(12, "blue");
+  await holdDrill(page, "1st half", "start", 0.2);
+  await checkFrame(4, "red");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await checkFrame(12, "blue");
+  expect(await planWrites(page)).toHaveLength(1);
+  await holdDrill(page, "1st half", "end", 0.3);
+  await checkFrame(15, "blue");
+  await page.mouse.up();
+  await expect.poll(async () => (await planWrites(page)).map(w => w.setup.exercises[0].endMs)).toEqual([12000,15000]);
+  expect(await saves(page)).toEqual([]);
+});
+
 test("match halves start at 45/15/45 and resize or move without moving tags or substitutions", async ({page},info) => {
   const groups = [{playerId:"p0",bib:"Starting XI"},{playerId:"p1",bib:"Bench"}];
   const substitutions = [{outId:"p0",inId:"p1",atMs:3900000}];
@@ -437,7 +492,7 @@ test("match halves start at 45/15/45 and resize or move without moving tags or s
   await expect(row.locator(".fs-half-time")).toHaveText("HT · 15:00");
   await expect(halves.first()).toHaveAttribute("title",/0:00:00 - 0:45:00/);
   await expect(halves.last()).toHaveAttribute("title",/1:00:00 - 1:45:00/);
-  await row.screenshot({ path:info.outputPath("match-default.png") });
+  await captureTimelineRow(row, info.outputPath("match-default.png"));
   await dragDrill(page,"1st half","end",0.02,true);
   expect(await planWrites(page)).toEqual([]);
   await dragDrill(page,"1st half","end",0.02);

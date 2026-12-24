@@ -197,6 +197,12 @@ export async function preparePlayableCopy(context = {}) {
 export function bindVideoRuntimeHandlers(video, context = {}) {
   const effectiveContext = runtime?.context || context;
   video.ontimeupdate = () => {
+    // An edge preview owns the clock. A lineup repaint would detach the
+    // captured handle, and a replay loop could seek away from the edge.
+    if (runtime?.trainingDrag?.preview?.video === video) {
+      runtime.mediaRuntime?.controller.syncSecondaryVideos(video);
+      return;
+    }
     timelineController(effectiveContext).handleVideoTimeUpdate(video);
     runtime?.mediaRuntime?.controller.handleVideoTimeUpdate(video);
   };

@@ -16,7 +16,7 @@ export function handlePointerDown(event, context = {}) {
   if (startCodePipInteraction(event, context)) return true;
   const target = eventElement(event);
   const segment = target?.closest?.(".fs-exercise-segment");
-  if (segment) return startTrainingDrag(event, segment, ensureRuntime(context));
+  if (segment) return startTrainingDrag(event, segment, ensureRuntime(context), timelineController(context));
   const drawingSurface = target?.closest?.("[data-video-analysis-drawing-surface]");
   if (drawingSurface) {
     if (target.closest?.("input, textarea, select, button")) return false;

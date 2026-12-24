@@ -51,12 +51,12 @@ const backPairs = {
 };
 const sideCore = {
   head: [153, 88, 37, 39], neck: [169, 124, 29, 21],
-  chest: [132, 190, 22, 41], abdomen: [132, 240, 19, 33],
+  chest: [132, 190, 22, 41], abdomen: [135, 226, 19, 33],
   "upper-back": [187, 174, 16, 29], "lower-back": [173, 237, 18, 38],
 };
 const sidePairs = {
   "upper-trapezius": [184, 145, 20, 14], shoulder: [169, 159, 20, 22], "upper-arm": [165, 188, 18, 24],
-  elbow: [152, 215, 16, 16], forearm: [129, 246, 18, 22], wrist: [106, 265, 15, 14], hand: [93, 285, 20, 20],
+  elbow: [160, 215, 16, 16], forearm: [129, 246, 18, 22], wrist: [106, 265, 15, 14], hand: [93, 285, 20, 20],
   hip: [156, 289, 21, 28], "hip-flexor": [134, 295, 14, 20], glute: [161, 317, 21, 26],
   quadriceps: [133, 366, 18, 31], "outer-thigh": [146, 370, 18, 38], hamstring: [160, 365, 17, 38],
   knee: [144, 430, 15, 18], "outer-knee": [157, 434, 13, 17], "patellar-tendon": [151, 449, 13, 10],

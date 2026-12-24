@@ -119,7 +119,7 @@ function buildRegionList(document, reported, player, selectRegion) {
   return { section, controls };
 }
 
-function buildMap(document, reported, player, chooseView, rotatable) {
+function buildMap(document, reported, player, chooseView) {
   const map = node(document, "section", "map-panel");
   const options = node(document, "div", "views");
   options.setAttribute("role", "group");
@@ -131,17 +131,7 @@ function buildMap(document, reported, player, chooseView, rotatable) {
 
   const figure = node(document, "div", "figure");
   figure.setAttribute("aria-hidden", "true");
-  let orient;
-  if (rotatable) {
-    orient = createBodyRotation(figure, "medical-wellness-heatmap-athlete", chooseView);
-  } else {
-    const image = node(document, "img", "athlete");
-    image.alt = "";
-    image.width = 344;
-    image.height = 640;
-    figure.append(image);
-    orient = view => { image.src = `/assets/wellness/athlete-${view}.png`; };
-  }
+  const orient = createBodyRotation(figure, "medical-wellness-heatmap-athlete", chooseView);
   const markers = node(document, "div", "markers");
   figure.append(markers);
   const orientation = node(document, "p", "orientation");
@@ -194,7 +184,7 @@ function buildMap(document, reported, player, chooseView, rotatable) {
   };
 }
 
-function buildHeatmap(document, reported, player = false, rotatable = true) {
+function buildHeatmap(document, reported, player = false) {
   const locationView = (region) => {
     const counts = reported.get(region);
     return markerPoint(counts?.lastView, region, counts) ? counts.lastView : preferredBodyView(region);
@@ -206,7 +196,7 @@ function buildHeatmap(document, reported, player = false, rotatable = true) {
     view = next;
     if (!markerPoint(view, selected, reported.get(selected))) selected = undefined;
     render();
-  }, rotatable);
+  });
   const { section, controls } = buildRegionList(document, reported, player, (region) => {
     selected = selected === region ? undefined : region;
     if (selected && !markerPoint(view, selected, reported.get(selected))) view = locationView(selected);
@@ -224,7 +214,7 @@ function buildHeatmap(document, reported, player = false, rotatable = true) {
   return layout;
 }
 
-export function createMedicalWellnessPlayerMap({ reports = [], document = globalThis.document, rotatable = false }) {
+export function createMedicalWellnessPlayerMap({ reports = [], document = globalThis.document }) {
   const section = document.createElement("section");
   section.className = "medical-wellness-player-map";
   const reported = summarizeMedicalWellnessPlayerAreas(reports);
@@ -234,7 +224,7 @@ export function createMedicalWellnessPlayerMap({ reports = [], document = global
     return section;
   }
   section.append(node(document, "p", "description", "Markers use the most recent reported point when available. Reports are counted once per day per area."),
-    buildHeatmap(document, reported, true, rotatable));
+    buildHeatmap(document, reported, true));
   return section;
 }
 

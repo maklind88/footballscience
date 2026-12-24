@@ -131,7 +131,17 @@
   aspect-ratio: 344 / 640;
 }
 
-.medical-wellness-heatmap-athlete { display: block; width: 100%; height: auto; }
+/* FS Player leaves 24 units per side for fingertips during diagonal turns.
+   The marker layer stays in the original 344 x 640 report frame. */
+.medical-rotatable > canvas {
+  position: absolute;
+  top: 0;
+  left: calc(-24 / 344 * 100%);
+  width: calc(392 / 344 * 100%);
+  height: 100%;
+  max-width: none;
+  pointer-events: none;
+}
 .medical-wellness-heatmap-markers { position: absolute; inset: 0; pointer-events: none; }
 
 .medical-wellness-heatmap-marker {

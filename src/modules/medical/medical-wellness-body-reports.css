@@ -202,7 +202,6 @@
   mask: url("./icons/chevron-right.svg") center / contain no-repeat;
 }
 .medical-day-turn:first-child::before { transform: rotate(180deg); }
-.medical-day-athlete { display: block; width: 100%; height: auto; }
 .medical-day-markers {
   position: absolute;
   inset: 0;

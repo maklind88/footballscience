@@ -94,9 +94,13 @@ async function expectLandmarksOnFigure(canvas, view) {
   const points = Object.keys(regionNames).map(region => [region, bodyMarkerPoint(view, region)]).filter(([, point]) => point);
   const missed = await canvas.evaluate((el, points) => {
     const { width, height } = el;
+    const atlas = el.parentElement.getBoundingClientRect();
+    const picture = el.getBoundingClientRect();
     const pixels = el.getContext("2d").getImageData(0, 0, width, height).data;
     return points.filter(([, { x, y }]) => {
-      const offset = Math.floor(y * height) * width + Math.floor(x * width);
+      const px = (atlas.x + atlas.width * x - picture.x) / picture.width;
+      const py = (atlas.y + atlas.height * y - picture.y) / picture.height;
+      const offset = Math.floor(py * height) * width + Math.floor(px * width);
       return pixels[offset * 4 + 3] < 100;
     }).map(([name]) => name);
   }, points);
@@ -165,7 +169,8 @@ for (const width of [1418, 820, 390, 320]) {
     const marks = host.locator(".medical-day-markers button");
     await expect(host.locator(".medical-wellness-sensation-head")).toHaveCount(5);
     await expect(marks).toHaveText(["1", "3", "4", "5"]);
-    await expect(canvas).toHaveAttribute("data-renderer", width === 320 ? "outline" : "three");
+    await expect(canvas).toHaveAttribute("data-variant", "female");
+    await expect(canvas).toHaveAttribute("data-renderer", width === 320 ? "software" : "three");
     await expectLandmarksOnFigure(canvas, "front");
     const front = await canvasCoverage(canvas);
     expect(front).toBeGreaterThan(.15);
@@ -204,6 +209,70 @@ for (const width of [1418, 820, 390, 320]) {
     expect(writes).toEqual([]);
   });
 }
+
+test("Body map retains the player mark when the 3D asset is unavailable", async ({ page }) => {
+  await page.route("**/wellness/player-v1.mesh", route => route.abort());
+  const { host, writes } = await openProfile(page);
+  const picture = host.locator(".medical-day-athlete");
+  await expect(picture).toHaveAttribute("data-renderer", "reference");
+  await expectLandmarksOnFigure(picture, "front");
+  await expect(host.locator('.medical-day-map [data-source="player"]')).toHaveAttribute("style", /left: 64%; top: 68%/);
+  const front = await canvasCoverage(picture);
+  await host.getByRole("button", { name: "Right side" }).click();
+  await expect.poll(() => canvasCoverage(picture)).toBeLessThan(front * .85);
+  await expectLandmarksOnFigure(picture, "right");
+  expect(writes).toEqual([]);
+});
+
+test("Staff Profile chooses the FS Player model without changing the player's report", async ({ page }, testInfo) => {
+  const meshes = [];
+  page.on("request", request => {
+    if (request.url().endsWith(".mesh")) meshes.push(new URL(request.url()).pathname);
+  });
+  const { writes } = await openProfile(page, reports, true, "medical");
+  const open = workspaceId => page.evaluate(workspaceId => {
+    window.dispatchEvent(new CustomEvent("platform:open-workspace", { detail: { workspaceId } }));
+  }, workspaceId);
+  await open("my-profile");
+  const panel = page.locator("#profileWorkspace .profile-body-map");
+  const neutral = panel.getByRole("button", { name: "Neutral" });
+  const female = panel.getByRole("button", { name: "Female" });
+  await expect(panel.locator("summary")).toContainText("Female");
+  await expect(neutral).toBeHidden();
+  expect(meshes).toEqual([]);
+  await panel.locator("summary").click();
+  await expect(female).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.locator("canvas")).toHaveCount(2);
+  for (const preview of await panel.locator("canvas").all()) expect(await canvasCoverage(preview)).toBeGreaterThan(.12);
+  await neutral.click();
+  await expect(neutral).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("status")).toHaveText("Saved on this device.");
+  await panel.screenshot({ path: testInfo.outputPath("profile-model.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await panel.screenshot({ path: testInfo.outputPath("profile-mobile.png") });
+  await open("medical-team");
+  await page.locator(`[data-medical-select-player="${playerId}"] .medical-roster-player-cell`).first().click();
+  await page.locator('[data-medical-modal-tab="profile"]').click();
+  const map = page.locator(".medical-day-map");
+  const canvas = map.locator("canvas");
+  await expect(canvas).toHaveAttribute("data-variant", "neutral");
+  await expect(canvas).toHaveAttribute("data-renderer", /^(three|software)$/);
+  await expect(map.locator('[data-source="player"]')).toHaveAttribute("style", /left: 64%; top: 68%/);
+  await map.screenshot({ path: testInfo.outputPath("neutral.png") });
+  for (const [view, name] of [["front", "Front"], ["back", "Back"], ["left", "Left side"], ["right", "Right side"]]) {
+    await map.getByRole("button", { name, exact: true }).click();
+    await expectLandmarksOnFigure(canvas, view);
+  }
+  await page.locator(".medical-modal-close").click();
+  await open("my-profile");
+  await expect(panel.locator("summary")).toContainText("Neutral");
+  if (!await female.isVisible()) await panel.locator("summary").click();
+  await female.click();
+  await expect(female).toHaveAttribute("aria-pressed", "true");
+  expect(meshes.sort()).toEqual(["/assets/wellness/player-neutral-v1.mesh", "/assets/wellness/player-v1.mesh"]);
+  expect(writes).toEqual([]);
+});
 
 test("Inbox list filters authorized reports locally and keeps the selection on return", async ({ page }, testInfo) => {
   const rows = [
@@ -458,7 +527,7 @@ test("Coincident symptoms retain separate controls and the same player mark", as
     const map = host.locator(".medical-day-map");
     await map.scrollIntoViewIfNeeded();
     const errors = await map.evaluate(root => {
-      const canvas = root.querySelector("canvas").getBoundingClientRect();
+      const atlas = root.querySelector(".medical-day-figure").getBoundingClientRect();
       const controls = [...root.querySelectorAll(".medical-day-markers button")];
       const boxes = controls.map(pin => pin.getBoundingClientRect());
       return controls.flatMap((pin, i) => {
@@ -471,8 +540,8 @@ test("Coincident symptoms retain separate controls and the same player mark", as
         const overlap = boxes.some((b, j) => i !== j && b.left < box.right && b.right > box.left
           && b.top < box.bottom && b.bottom > box.top);
         return overlap || !pin.contains(document.elementFromPoint(x, y))
-          || Math.abs(targetX - (canvas.x + .64 * canvas.width)) > 1
-          || Math.abs(targetY - (canvas.y + .68 * canvas.height)) > 1 ? [i + 1] : [];
+          || Math.abs(targetX - (atlas.x + .64 * atlas.width)) > 1
+          || Math.abs(targetY - (atlas.y + .68 * atlas.height)) > 1 ? [i + 1] : [];
       });
     });
     expect(errors, "Unreachable or misplaced marks at " + width).toEqual([]);

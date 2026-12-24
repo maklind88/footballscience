@@ -1,4 +1,5 @@
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
+import { mountProfileBodyMap } from "./profile-body-map.mjs";
 import { formatPlatformUserName } from "../platform/display-helpers.mjs";
 import { createPlayerAccountRequestsInbox } from "../staff/player-account-requests-inbox.mjs";
 import { renderPlayerAppManagement } from "../staff/player-app-management-renderer.mjs";
@@ -146,6 +147,7 @@ export function createProfileStaffWorkspaceController(deps = {}) {
     const personalTasks = readDashboardTasks().filter(
       (task) => task.assignedTo === user.id && task.createdBy === user.id && task.scope === "personal"
     );
+    const previous = ui.profileWorkspace.querySelector?.(".profile-body-map");
     ui.profileWorkspace.innerHTML = profileWorkspaceRenderer.renderWorkspace({
       user,
       users,
@@ -154,6 +156,9 @@ export function createProfileStaffWorkspaceController(deps = {}) {
       hasProfilePhoto: Boolean(getUserProfileImageUrl(user)),
       message: getProfileWorkspaceMessage(message),
     });
+    if (isStaffPlatformAccount(user)) {
+      mountProfileBodyMap(ui.profileWorkspace.querySelector?.(".profile-body-map"), user.id, previous);
+    }
   }
 
   function renderStaffWorkspace(message = "") {

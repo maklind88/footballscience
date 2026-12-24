@@ -1,8 +1,9 @@
-import { createAthletePainter, drawSilhouette } from "./medical-athlete.mjs";
+import { athletePainter } from "../wellness/athlete-model.mjs";
+import { renderWidth } from "../wellness/athlete-surface.mjs";
+import { bodyMapVariant } from "../wellness/body-map-preference.mjs";
 
 const turn = Math.PI / 2;
 const views = ["front", "right", "back", "left"];
-let painter;
 
 export function adjacentBodyView(view, step) {
   const index = (views.indexOf(view) + step) % views.length;
@@ -12,27 +13,37 @@ export function adjacentBodyView(view, step) {
 export function createBodyRotation(figure, className, selectView) {
   const canvas = figure.ownerDocument.createElement("canvas");
   canvas.className = className;
-  canvas.width = 688;
+  canvas.width = renderWidth * 2;
   canvas.height = 1280;
   canvas.setAttribute("aria-hidden", "true");
   figure.append(canvas);
   figure.classList.toggle("medical-rotatable", true);
   const context = canvas.getContext?.("2d");
   const win = figure.ownerDocument.defaultView;
-  let draw = drawSilhouette;
+  const variant = bodyMapVariant(win);
+  canvas.dataset.variant = variant;
+  let draw;
   let angle = 0, frame, gesture, dragged;
   function paint() {
-    if (!context) return;
-    draw(context, angle);
-    canvas.dataset.renderer = draw === drawSilhouette ? "outline" : "three";
+    draw?.(context, angle);
   }
   if (context) {
-    context.scale(2, 2);
-    painter ??= import("../../vendor/three-r180/three.module.min.js")
-      .then(createAthletePainter).catch(() => drawSilhouette);
-    painter.then(render => {
+    athletePainter(variant).then(render => {
       draw = render;
       if (canvas.isConnected) paint();
+    }).catch(() => {
+      // Keep the four calibrated reference views usable if the mesh fails to load.
+      const image = new win.Image();
+      image.onload = () => {
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, renderWidth - 344, 0, 688, canvas.height);
+        canvas.dataset.renderer = "reference";
+      };
+      draw = () => {
+        const path = "/assets/wellness/athlete-" + canvas.dataset.view + ".png";
+        if (image.getAttribute("src") !== path) image.src = path;
+      };
+      paint();
     });
   }
 

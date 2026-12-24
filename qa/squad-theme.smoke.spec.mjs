@@ -232,10 +232,12 @@ test("Squad Medical shows the selected player's body report with the existing Me
   await expect(card.getByRole("button", { name: /Left knee, 1 report/i })).toBeVisible();
   await expect(card.getByText("Private player note")).toHaveCount(0);
   const athlete = card.locator(".medical-wellness-heatmap-athlete");
-  await expect(athlete).toHaveAttribute("src", "/assets/wellness/athlete-front.png");
+  await expect(athlete).toHaveAttribute("data-variant", "female");
+  await expect(athlete).toHaveAttribute("data-renderer", /^(three|software)$/);
+  await expect(athlete).toHaveAttribute("data-view", "front");
   await expect(card.locator(".medical-wellness-heatmap-marker").first()).toHaveAttribute("style", /left: 62%/);
   await card.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(athlete).toHaveAttribute("src", "/assets/wellness/athlete-back.png");
+  await expect(athlete).toHaveAttribute("data-view", "back");
   await expect(card.getByRole("button", { name: /Right calf, 1 report/i })).toBeVisible();
   await expect.poll(() => dialog.evaluate((modal) => modal.scrollWidth - modal.clientWidth)).toBeLessThanOrEqual(1);
   await card.getByLabel("Body report date").selectOption("2026-09-14");

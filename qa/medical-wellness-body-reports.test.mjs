@@ -120,7 +120,7 @@ test("renders player-reported trend, timeline and notes as text in a scoped view
   assert.ok(view.textContent.includes(note));
   const artwork = find(view, ({ tagName }) => tagName === "canvas");
   assert.equal(artwork.dataset.view, "front");
-  assert.equal(artwork.width / artwork.height, 344 / 640);
+  assert.equal(artwork.width / artwork.height, (344 + 2 * 24) / 640);
   const playerNote = find(view, ({ className }) => className === "medical-wellness-note");
   assert.equal(find(playerNote, ({ tagName }) => tagName === "img"), undefined);
   assert.doesNotMatch(view.textContent, /Never projected/);

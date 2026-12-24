@@ -283,7 +283,7 @@ export function buildMedicalWellnessView(doc, reports, { createReview, initialDa
     const right = node(doc, "div", "medical-wellness-record");
     if (overview) {
       right.append(history);
-      results.replaceChildren(createMedicalWellnessPlayerMap({ reports: filtered, document: doc, rotatable: true }), right);
+      results.replaceChildren(createMedicalWellnessPlayerMap({ reports: filtered, document: doc }), right);
     } else {
       const fullCount = reports.find(row => row.date === selectedDate).sensations.length;
       const { map, section } = selectedReport(doc, report, {

@@ -9,6 +9,25 @@
 #analysisRoomWorkspace .fs-player-select {
   flex-direction: column;
   align-items: stretch;
+  container: fs-selection / inline-size;
+}
+
+#analysisRoomWorkspace .fs-selection-split {
+  display: inline-flex;
+  white-space: nowrap;
+}
+#analysisRoomWorkspace .fs-selection-split button:first-child { border-radius: 6px 0 0 6px; }
+#analysisRoomWorkspace .fs-selection-split button:last-child { margin-left: -1px; border-radius: 0 6px 6px 0; }
+#analysisRoomWorkspace .fs-selection-split button:is(:focus-visible,:hover) { position: relative; z-index: 1; }
+#analysisRoomWorkspace .fs-player-select > div:first-child button[data-fs-session="tag"] { flex: none; }
+
+@container fs-selection (max-width: 350px) {
+  #analysisRoomWorkspace .fs-player-select > div:first-child button[data-fs-session="tag"] span { display: none; }
+  #analysisRoomWorkspace .fs-player-select > div:has(.fs-selection-split + button) [data-fs-session="groups"] span { display: none; }
+}
+@container fs-selection (max-width: 288px) {
+  #analysisRoomWorkspace .fs-player-select > div:has(.fs-selection-split) [data-fs-session="groups"] span { display: none; }
+  #analysisRoomWorkspace .fs-player-select > div:first-child button[data-fs-session] { padding-inline: 4px; }
 }
 
 #analysisRoomWorkspace .fs-player-select strong {

@@ -17,6 +17,7 @@ async function open(page, width = 1418, eventType = "training", setup = null, me
       timeline: { playheadMs: setup ? 42000 : 0 },
       players: Array.from({ length: 28 }, (_, i) => ({ id: "p" + i, number: String(i), name: "Player " + i })),
     };
+    if (!eventType) Object.assign(window.__videoAnalysisInitialState, { match: null, video: null, videoRef: null });
     if (window.__videoAnalysisTrainingPlans) window.__videoAnalysisInitialState.match.schedule_day_key = "2026-06-02";
     if (media) {
       const state = window.__videoAnalysisInitialState;
@@ -511,8 +512,16 @@ test("match lineup and standalone second half", async ({ page }) => {
   await page.getByText("Save lineup").click();
   await page.getByText("Bench", { exact: true }).click();
   await expect(page.locator("[data-video-analysis-player-tag]:enabled")).toHaveCount(17);
+  const panel = page.locator(".fs-player-select");
+  await panel.getByRole("button", { name: "Select Bench (17)" }).click();
+  await expect(page.locator('[data-video-analysis-player-tag][aria-pressed=true][data-bib="Bench"]')).toHaveCount(17);
+  await panel.getByRole("button", { name: "Cancel" }).click();
   await page.getByText("Starting XI", { exact: true }).click();
   await expect(page.locator("[data-video-analysis-player-tag]:enabled")).toHaveCount(11);
+  await panel.getByRole("button", { name: "Select Starting XI (11)" }).click();
+  await expect(page.locator('[data-video-analysis-player-tag][aria-pressed=true]')).toHaveCount(11);
+  await panel.getByRole("button", { name: "Cancel" }).click();
+  expect(await saves(page)).toEqual([]);
   await page.getByTitle("Edit halves").click();
   await page.locator(".fs-half").first().locator("[type=checkbox]").uncheck();
   const half = page.locator(".fs-half").last();
@@ -523,6 +532,46 @@ test("match lineup and standalone second half", async ({ page }) => {
   await page.locator("[data-fs-session=focus]").click();
   await page.locator("[data-video-analysis-player-tag]:enabled").first().click();
   await expect.poll(async () => (await saves(page))[0]?.metadata.matchHalf).toBe("2nd half");
+});
+
+for (const type of ["match", ""]) test(`compact selection keeps the player grid in place: ${type || "no video"}`, async ({ page }, info) => {
+  await open(page, 1470, type);
+  const controls = page.locator(".fs-player-select");
+  const first = page.locator("[data-video-analysis-player-tag=p0]");
+  const selected = page.locator("[data-video-analysis-player-tag][aria-pressed=true]");
+  const button = name => controls.getByRole("button", { name, exact: true });
+  const gridOffset = () => first.evaluate(el => el.getBoundingClientRect().top -
+    el.closest(".video-analysis-player-tag-panel").getBoundingClientRect().top);
+  for (const width of [1470, 390, 320]) {
+    await page.setViewportSize({ width, height: 763 });
+    const offset = await gridOffset();
+    const checkRow = async () => {
+      const measurements = await controls.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return [...el.querySelectorAll("button")].map(button => {
+          const bounds = button.getBoundingClientRect();
+          return { top: Math.round(bounds.top - rect.top), left: bounds.left - rect.left, right: rect.right - bounds.right };
+        });
+      });
+      expect(new Set(measurements.map(b => b.top)).size, JSON.stringify({width, measurements})).toBe(1);
+      expect(measurements.every(b => b.left >= -1 && b.right >= -1), JSON.stringify({width, measurements})).toBe(true);
+    };
+    const panel = page.locator(".video-analysis-player-tag-panel");
+    await panel.screenshot({ path: info.outputPath(`compact-${width}.png`) });
+    await checkRow();
+    await button("Select all (28)").click();
+    await expect(selected).toHaveCount(28);
+    await panel.screenshot({ path: info.outputPath(`selected-${width}.png`) });
+    await checkRow();
+    expect(await gridOffset()).toBe(offset);
+    await button("Clear all (28)").click();
+    await expect(selected).toHaveCount(0);
+    await first.click();
+    await expect(button("Tag 1 player")).toBeEnabled();
+    await button("Cancel").click();
+    await expect(button("Multi-select")).toBeVisible();
+  }
+  expect(await saves(page)).toEqual([]);
 });
 
 test("select all 28, then a bib group, with one save per selection", async ({ page }, info) => {

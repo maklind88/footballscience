@@ -47,9 +47,25 @@
 
 #analysisRoomWorkspace .video-analysis-timeline-module:has(> .fs-review-bar) {
   container: fs-review / inline-size;
+  --fs-ruler-height: 24px;
 }
 #analysisRoomWorkspace .video-analysis-timeline-module:has(> .fs-review-bar) .video-analysis-timeline-scroll {
-  scroll-padding-block-start: 42px;
+  scroll-padding-block-start: var(--fs-ruler-height);
+}
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-module:has(> .fs-review-bar) .video-analysis-timeline-toolbar {
+  min-height: 0;
+  padding-block: 0;
+  height: var(--fs-ruler-height);
+}
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-module:has(> .fs-review-bar) .video-analysis-timeline-ruler {
+  height: auto;
+}
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-module:has(> .fs-review-bar) .video-analysis-timeline-tick i {
+  height: 9px;
+}
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-module:has(> .fs-review-bar) .video-analysis-timeline-tick b {
+  top: 12px;
+  line-height: 10px;
 }
 #analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-fs-player-timeline .video-analysis-timeline-module:has(> .fs-review-bar) {
   grid-template-rows: auto minmax(0,1fr) auto;
@@ -127,8 +143,16 @@
 }
 #analysisRoomWorkspace .fs-timeline-tools strong { width: 42px; text-align: center; }
 #analysisRoomWorkspace .fs-review-bar .fs-timeline-tools button { padding: 0; width: 29px; }
+#analysisRoomWorkspace .fs-review-bar .fs-timeline-filters {
+  gap: 6px;
+}
+.fs-timeline-filters .fs-staff-line,
+.fs-timeline-filters .video-analysis-timeline-view-control {
+  width: 164px;
+  min-width: 0;
+}
 #analysisRoomWorkspace .fs-staff-line [data-staff-picker] {
-  width: max(138px, var(--video-analysis-timeline-label-width, 200px) - 16px);
+  width: 100%;
   justify-content: flex-start;
 }
 .fs-staff-line [data-staff-picker] small {
@@ -142,7 +166,7 @@
   font-size: 11px;
   text-align: center;
 }
-.fs-staff-line [data-staff-warning]:not(:empty) {
+.fs-timeline-filters [data-staff-warning]:not(:empty) {
   padding: 3px 6px;
   border-radius: 4px;
   font-weight: 600;
@@ -252,7 +276,7 @@
   font-size: 11px;
 }
 #analysisRoomWorkspace [data-staff-refresh][data-warning="false"]:enabled svg { color: #078361; }
-.fs-staff-line [data-staff-warning]:not(:empty),
+.fs-timeline-filters [data-staff-warning]:not(:empty),
 #fs-timeline-staff [data-staff-refresh][data-warning="true"] {
   color: #984206;
   background: #fff0d7;
@@ -263,11 +287,10 @@
 }
 @container fs-review (max-width: 1050px) {
   .fs-review-actions span { display: none; }
-  #analysisRoomWorkspace .fs-staff-line [data-staff-picker] { max-width: 148px; }
 }
 @container fs-review (max-width: 940px) {
   #analysisRoomWorkspace .fs-review-bar { flex-wrap:wrap; padding:4px; }
-  #analysisRoomWorkspace .fs-review-bar .fs-staff-line { width:100%; }
+  #analysisRoomWorkspace .fs-review-bar .fs-timeline-filters { width:100%; }
   #analysisRoomWorkspace .fs-review-bar .fs-review-actions { margin-left:0; }
   #analysisRoomWorkspace .fs-review-bar .fs-timeline-tools { margin-left:auto; padding-left:3px; }
   #analysisRoomWorkspace .fs-review-bar > div { gap: 3px; font-size: 11px; }
@@ -275,7 +298,15 @@
   #analysisRoomWorkspace .fs-timeline-tools strong { width: 34px; }
 }
 @container fs-review (max-width: 620px) {
-  #analysisRoomWorkspace .is-code-mode .fs-review-bar { padding-block: 2px; row-gap: 2px; }
+  #analysisRoomWorkspace .fs-review-bar .fs-timeline-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    row-gap: 2px;
+  }
+  .fs-timeline-filters [data-staff-warning] { grid-column: 1 / -1; justify-self: start; }
+  .fs-timeline-filters [data-staff-warning]:empty { display: none; }
+  .fs-timeline-filters :is(.fs-staff-line, .video-analysis-timeline-view-control) { width: auto; }
+  #analysisRoomWorkspace .is-code-mode .fs-review-bar { padding: 2px 8px; row-gap: 2px; }
   #analysisRoomWorkspace .fs-review-bar .fs-review-actions { flex: 1 1 0; }
   #analysisRoomWorkspace .fs-review-actions .fs-review-stats {
     flex-basis: 100%;
@@ -295,7 +326,9 @@
 
 #analysisRoomWorkspace [data-video-analysis-fs-player-workstation] .video-analysis-fs-player-timeline .video-analysis-timeline-view-control select {
   display: block;
-  block-size: 28px;
+  box-sizing: border-box;
+  width: 100%;
+  block-size: 29px;
   min-height: 28px;
   min-width: 0;
   padding: 0 23px 0 27px;
@@ -305,6 +338,8 @@
   background: var(--fs-timeline-paper);
   box-shadow: none;
   appearance: none;
+  cursor: pointer;
+  font-family: inherit;
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;

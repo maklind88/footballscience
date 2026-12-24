@@ -166,6 +166,20 @@ async function captureCodeTimeline(page, path) {
   await page.screenshot({ clip, path });
 }
 
+async function expectCompactFilters(page) {
+  const bar = page.getByRole("group", { name: "Timeline tools" });
+  const staff = await bar.locator("[data-staff-picker]").boundingBox();
+  const tags = await bar.getByRole("combobox", { name: "Timeline view" }).boundingBox();
+  expect(Math.abs(staff.y - tags.y)).toBeLessThanOrEqual(1);
+  expect(staff.x + staff.width).toBeLessThan(tags.x);
+  expect(tags.x + tags.width).toBeLessThanOrEqual(page.viewportSize().width);
+  const ruler = await page.locator("[data-video-analysis-timeline-ruler]").boundingBox();
+  const track = await page.locator(".video-analysis-lane__track").first().boundingBox();
+  expect(Math.abs(ruler.x - track.x)).toBeLessThanOrEqual(1);
+  expect(ruler.height).toBeGreaterThanOrEqual(20);
+  expect((await page.locator(".video-analysis-timeline-toolbar").boundingBox()).height).toBeLessThanOrEqual(24);
+}
+
 test("timeline tools fit a small screen and Code mode even with a single clip selected", async ({ page }, info) => {
   await page.setViewportSize({ width:390, height:760 });
   await open(page);
@@ -174,12 +188,14 @@ test("timeline tools fit a small screen and Code mode even with a single clip se
   for (const width of [320, 390, 768, 1418]) {
     await page.setViewportSize({width, height:760});
     await expect(bar).toBeVisible();
+    await expectCompactFilters(page);
     expect(await bar.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(width + 1);
     expect(await bar.evaluate(el => [...el.querySelectorAll("button"), el].every(b => b.scrollWidth <= b.clientWidth + 1))).toBe(true);
     if (width === 390) await bar.screenshot({path:info.outputPath("phone.png")});
   }
   await page.locator("[data-video-analysis-code-mode]").click();
   await expect(page.locator(".is-code-mode .video-analysis-clip-block")).toBeInViewport();
+  await expectCompactFilters(page);
   await captureCodeTimeline(page, info.outputPath("code-timeline.png"));
 });
 
@@ -189,6 +205,7 @@ test("mobile Code mode keeps selected clips visible below timeline tools", async
   await page.locator(".video-analysis-clip-block").click();
   await page.locator("[data-video-analysis-code-mode]").click();
   await expect(page.locator(".is-code-mode .video-analysis-clip-block")).toBeInViewport({ratio:0.9});
+  await expectCompactFilters(page);
   await captureCodeTimeline(page, info.outputPath("phone-code.png"));
 });
 

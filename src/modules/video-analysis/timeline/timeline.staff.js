@@ -139,7 +139,7 @@ function repositionTimeline(target, store, action) {
   });
 }
 
-export function renderStaffPicker(state, review = "") {
+export function renderStaffPicker(state, review = "", laneSelector = "") {
   const viewer = state.staff?.viewerId;
   if (!viewer) return "<span>Timeline</span>";
   const selected = state.timeline?.staffIds ?? [viewer];
@@ -160,11 +160,14 @@ export function renderStaffPicker(state, review = "") {
   const rows = [...owners].sort((a, b) => a[1].label.localeCompare(b[1].label));
   return `
     <div class="fs-review-bar" role="group" aria-label="Timeline tools">
-      <div class="fs-staff-line" role="group" aria-label="Timeline staff filter">
-        <button type="button" data-staff-picker aria-label="Timeline: ${escapeHtml(title)}" aria-haspopup="dialog"
-          aria-description="${description}" title="Tagged by: ${escapeHtml(title)} · ${description}" popovertarget="fs-timeline-staff">
-          <b>${escapeHtml(title)}</b> <small>${count}</small>${playerHeaderIcon("chevronDown")}
-        </button>
+      <div class="fs-timeline-filters">
+        <div class="fs-staff-line" role="group" aria-label="Timeline staff filter">
+          <button type="button" data-staff-picker aria-label="Timeline: ${escapeHtml(title)}" aria-haspopup="dialog"
+            aria-description="${description}" title="Tagged by: ${escapeHtml(title)} · ${description}" popovertarget="fs-timeline-staff">
+            <b>${escapeHtml(title)}</b> <small>${count}</small>${playerHeaderIcon("chevronDown")}
+          </button>
+        </div>
+        ${laneSelector}
         <span data-staff-warning role="status"></span>
       </div>
       ${review}

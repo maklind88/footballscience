@@ -352,6 +352,7 @@ export function renderTimeline(state = {}) {
   const selectedClipIds = new Set(timelineSelectedClipIds(state));
   const timelineWindow = getTimelineWindow(totalMs);
   const ticks = buildTimelineWindowTicks(timelineWindow, { zoom });
+  const laneSelector = renderLaneSelector(laneMode, density.clipCount, laneModeCounts, state.clipLoadStatus);
   // The interior ticks share a step; the match end can land between steps.
   const guideStep = ticks[1]?.left < 100 ? `--fs-timeline-guide-step:${ticks[1].left}%;` : "";
   return `
@@ -364,13 +365,13 @@ export function renderTimeline(state = {}) {
       data-video-analysis-timeline-density="${density.isDense ? "dense" : "normal"}"
       data-video-analysis-timeline-clip-count="${escapeHtml(density.clipCount)}"
     >
-      ${state.staff?.viewerId ? renderStaffPicker(state, reviewActions(state, clips, timelineIndex.clipsById.values())) : ""}
+      ${state.staff?.viewerId ? renderStaffPicker(state, reviewActions(state, clips, timelineIndex.clipsById.values()), laneSelector) : ""}
       <div class="video-analysis-timeline-scroll" data-video-analysis-timeline-pan>
         <div class="video-analysis-timeline-canvas" style="${timelineCanvasStyle(zoom)}${guideStep}">
           <div class="video-analysis-timeline-toolbar">
             <div class="video-analysis-timeline-view-select">
-              ${state.staff?.viewerId ? "" : "<span>Timeline</span>"}
-              ${renderLaneSelector(laneMode, density.clipCount, laneModeCounts, state.clipLoadStatus)}
+              <span>Timeline</span>
+              ${state.staff?.viewerId ? "" : laneSelector}
             </div>
             ${renderTimelineRuler(ticks, timelineWindow)}
           </div>

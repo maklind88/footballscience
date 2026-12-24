@@ -665,7 +665,7 @@ test("Video Analysis renders the FS Player Timeline module with lanes and clip b
   await expect(page.locator(".video-analysis-timeline-ruler")).toBeVisible();
   await expect(page.locator(".video-analysis-timeline-window-controls")).toHaveCount(0);
   await expect(page.locator(".video-analysis-timeline-tabs")).toHaveCount(0);
-  const laneSelector = page.locator(".video-analysis-timeline-view-select").getByRole("combobox", { name: "Timeline view", exact: true });
+  const laneSelector = page.getByRole("combobox", { name: "Timeline view", exact: true });
   await expect(laneSelector).toBeVisible();
   await expect(laneSelector).toHaveValue("all");
   await expect(page.locator("[data-video-analysis-timeline-lane-select] option")).toHaveCount(5);

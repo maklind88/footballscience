@@ -247,7 +247,7 @@
   width: 1.65rem;
   line-height: 1.65rem;
   background: var(--fs-control-action);
-  color: var(--fs-control-action-text);
+  color: var(--fs-control-action-text) !important;
 }
 
 @media (min-width: 601px) {

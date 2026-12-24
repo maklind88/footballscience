@@ -195,7 +195,7 @@
 }
 
 #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode :is(
-  .video-analysis-timeline-view-select select, .video-analysis-player-rate-select
+  [data-video-analysis-timeline-lane-select], .video-analysis-player-rate-select
 ) {
   --fs-input-border: var(--fs-code-line);
   --fs-input-bg: var(--fs-code-control);
@@ -204,7 +204,7 @@
 
 #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode :is(
   .video-analysis-player-controls button, .video-analysis-player-view-button, .video-analysis-player-controls select,
-  .video-analysis-code-window-dock button, .video-analysis-lane__label, .video-analysis-timeline-view-select select
+  .video-analysis-code-window-dock button, .video-analysis-lane__label, [data-video-analysis-timeline-lane-select]
 ):not(:disabled):hover {
   border-color: var(--fs-code-accent);
   transform: none;

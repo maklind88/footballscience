@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { midnatt } from "./helpers/midnatt-colors.mjs";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 
 const training = "2027-01-14";
@@ -88,6 +89,13 @@ for (const [width, theme] of [[1418, "light"], [390, "dark"], [320, "light"]]) {
     expect(await positions()).toEqual(monthPositions);
     await expect(page.locator("#schedulePlannerGrid")).toBeHidden();
     await expect(week.locator("[data-schedule-week-date]")).toHaveCount(7);
+    const today = week.locator('.schedule-week-row[aria-current="date"] .schedule-week-date b');
+    await expect(today).toHaveText("11");
+    const palette = theme === "dark" ? midnatt : { action: [0, 102, 204], actionText: [255, 255, 255] };
+    await expect.poll(() => today.evaluate(el => {
+      const { backgroundColor, color } = getComputedStyle(el);
+      return [backgroundColor, color].map(value => value.match(/[\d.]+/g)?.map(Number));
+    })).toEqual([palette.action, palette.actionText]);
     await expect(week.locator(".schedule-week-agenda h2")).toHaveText("11\u201317 January");
     await expect(weekDay(page, training)).toHaveAttribute("aria-pressed", "true");
     const pair = weekDay(page, "2027-01-12");

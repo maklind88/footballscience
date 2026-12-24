@@ -13,37 +13,31 @@
   gap: .68rem;
 }
 
-.home-notifications .is-bell {
-  position: relative;
+.home-notifications .is-todo {
   background: color-mix(in srgb, var(--home-link) 10%, var(--home-paper));
   color: var(--home-link);
   width: 2.2rem;
   height: 2.2rem;
 }
 
-.home-notifications .is-bell svg { width: 1.25rem; height: 1.25rem; }
+.home-notifications .is-todo svg { width: 1.25rem; height: 1.25rem; }
+.home-notifications header h2 {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: -.025em;
+  line-height: 1.2;
+  color: var(--home-ink);
+}
 .home-notifications .is-task { background: #f1edf9; color: #674f8f; }
 .home-notifications .is-hot { background: #ffedef; color: #b62d48; }
 .home-notifications .is-due { background: #fff3db; color: #9b5807; }
 .home-notifications .is-update { background: #e9f1ff; color: #2c5895; }
-.home-notice-count:not([hidden]) {
-  position: absolute;
-  inset: -.2rem -.2rem auto auto;
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
-  width: max-content;
-  min-width: 1.05rem;
-  aspect-ratio: 1;
-  padding: .14rem;
+.home-unread-dot {
+  flex: none;
+  width: .48rem;
+  height: .48rem;
   border-radius: 50%;
-  outline: 2px solid var(--home-paper);
   background: var(--fs-accent);
-  color: #fff;
-  font-size: .66rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
 }
 
 .home-coach-day .home-notifications header button {
@@ -142,7 +136,7 @@ body.is-dark-mode :is(.home-notice, .coach-tool-result).has-senders { --sender-i
   padding: .12rem .3rem;
 }
 .has-senders .home-sender-copy small { font-size: .74rem; color: var(--fs-text-muted); font-weight: 500; }
-.has-senders > .home-sender-copy + svg { color: var(--sender-ink); width: 1rem; }
+.has-senders > svg:last-child { color: var(--sender-ink); width: 1rem; }
 
 .home-notice-body p {
   display: grid;

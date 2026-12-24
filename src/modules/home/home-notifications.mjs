@@ -3,9 +3,10 @@ import { homeIcon } from "./home-icons.mjs";
 import { renderBirthdayAvatar as renderPlayerAvatar } from "./home-birthdays.mjs";
 
 export function renderHomeNotificationMount() {
-  return `<section class="home-notifications" aria-label="Notifications" data-home-notifications>
+  return `<section class="home-notifications" aria-labelledby="homeTodoTitle" data-home-notifications>
     <header>
-      <span class="home-symbol is-bell">${homeIcon("bell")}<span class="home-notice-count" hidden></span></span>
+      <span class="home-symbol is-todo">${homeIcon("task")}</span>
+      <h2 id="homeTodoTitle">To-do</h2>
       <button type="button" data-notices-all aria-haspopup="dialog">View all ${homeIcon("right")}</button>
     </header>
     <div class="home-notice-body" aria-live="polite"><p role="status">Checking notifications…</p></div>
@@ -17,7 +18,12 @@ function badge(row) {
   return `<span class="home-symbol is-${row.tone || icon}">${homeIcon(icon)}</span>`;
 }
 
-export function renderFeedbackNotice(row) {
+function noticeArrow(unread) {
+  const dot = unread ? '<span class="home-unread-dot"><span class="home-sr">Unread</span></span>' : "";
+  return dot + homeIcon("right");
+}
+
+export function renderFeedbackNotice(row, unread = false) {
   const photos = row.senders.map(p => renderPlayerAvatar(p, "home-sender-photo")).join("");
   return `<span class="home-sender-stack" aria-hidden="true">${photos}
       <span class="home-sender-bubble">${homeIcon("feedback")}</span>
@@ -25,16 +31,18 @@ export function renderFeedbackNotice(row) {
     <span class="home-sender-copy">
       <span><strong>${esc(row.title)}</strong>${row.senderTag ? `<span class="home-sender-tag">${esc(row.senderTag)}</span>` : ""}</span>
       <small>${esc(row.detail)}</small>
-    </span>${homeIcon("right")}`;
+    </span>${noticeArrow(unread)}`;
 }
 
 function entry(row, index) {
+  // Receipts filter ordinary updates. Only these two persistent sources explicitly report new messages.
+  const unread = !row.sticky || row.kind === "reflections" || row.kind === "body-medical";
   if (row.senders) return `<button type="button" class="home-notice has-senders" data-notice-index="${index}"
-    data-notice-kind="reflections">${renderFeedbackNotice(row)}</button>`;
+    data-notice-kind="reflections">${renderFeedbackNotice(row, unread)}</button>`;
   return `<button type="button" class="home-notice" data-notice-index="${index}" data-notice-kind="${row.kind || "task"}">
     ${badge(row)}
     <span class="home-copy"><strong>${esc(row.title)}</strong><small>${esc(row.detail)}</small></span>
-    ${row.time ? `<time>${esc(row.time)}</time>` : ""}${homeIcon("right")}
+    ${row.time ? `<time>${esc(row.time)}</time>` : ""}${noticeArrow(unread)}
   </button>`;
 }
 
@@ -110,9 +118,6 @@ export function createHomeNotifications({ doc, openAll, onRead }) {
     preview = rows?.slice(0, 3) ?? null;
     if (!root) return;
     if (selected) selected = preview?.find(row => row.key === selected.key && row.title === selected.title);
-    const count = root.querySelector(".home-notice-count");
-    count.hidden = !rows?.length;
-    count.textContent = rows?.length ? String(rows.length) : "";
     show();
   };
 }

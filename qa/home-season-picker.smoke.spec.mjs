@@ -298,7 +298,7 @@ test("Home preview under Next Match reads one reminder only on confirmation and 
   const bell = page.locator("#homeNotifications");
   const dialog = page.locator(".coach-tools-dialog");
   await expect(card).not.toContainText(/Since last visit/i);
-  await expect(card.locator(".home-notice-count")).toHaveText("3");
+  await expect(card.locator(".home-notice .home-unread-dot")).toHaveCount(3);
   await expect(card.locator(".home-notice")).toHaveCount(3);
   await page.locator(".home-coach-day").screenshot({ path: info.outputPath("notices.png") });
   await expect(card).not.toContainText(/Summer Cup|Winter Cup|First training|Second training/);
@@ -307,11 +307,11 @@ test("Home preview under Next Match reads one reminder only on confirmation and 
   await expect(card.locator(".home-notice-detail")).toContainText("Pitch 1");
   await expect(card.locator("[data-notice-open]")).toHaveAccessibleName(/Open Schedule/);
   await card.locator("[data-notice-back]").click();
-  await expect(card.locator(".home-notice-count")).toHaveText("3");
+  await expect(card.locator(".home-notice .home-unread-dot")).toHaveCount(3);
   await card.getByRole("button", { name: /Pitch review/ }).click();
   await expect(card.locator("[data-notice-read]")).toHaveAccessibleName("Confirm");
   await card.locator("[data-notice-read]").click();
-  await expect(card.locator(".home-notice-count")).toHaveText("2");
+  await expect(card.locator(".home-notice .home-unread-dot")).toHaveCount(2);
   await expect(bell).toHaveAttribute("data-unread");
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForHome(page);
@@ -323,37 +323,40 @@ test("Home preview under Next Match reads one reminder only on confirmation and 
   await dialog.locator("[data-ack]").click();
   await page.keyboard.press("Escape");
   await expect(card.getByRole("status")).toContainText("up to date");
-  await expect(card.locator(".home-notice-count")).toBeHidden();
+  await expect(card.locator(".home-unread-dot")).toHaveCount(0);
   await expect(bell).not.toHaveAttribute("data-unread");
 });
 
-test("The Home counter sits on the bell and history is available inside View all", async ({ page, baseURL }, info) => {
+test("Home To-do marks unread messages on their rows and keeps history inside View all", async ({ page, baseURL }, info) => {
   const feed = { canReflect: true, notices: [scheduleChanges()[0]] };
   await openHome(page, baseURL, { role: "coach", feed });
   const card = page.locator("[data-home-notifications]");
-  const badge = card.locator("header .is-bell .home-notice-count");
+  const dots = card.locator(".home-notice .home-unread-dot");
   const history = page.getByRole("dialog", { name: "Notifications" });
-  for (const width of [1180, 390]) {
+  for (const width of [1470, 390]) {
     await page.setViewportSize({ width, height: 763 });
+    await expect(card.getByRole("heading", { name: "To-do" })).toBeVisible();
+    await expect(card.locator(".is-bell, .home-notice-count, header .home-unread-dot")).toHaveCount(0);
     await expect(card.locator("header button")).toHaveCount(1);
     await expect(card.locator("header")).not.toContainText("Reflections");
-    await expect(badge).toHaveText(String(feed.notices.length));
-    await expect(badge).toHaveCSS("border-radius", "50%");
-    const geometry = await badge.evaluate(el => {
+    const visible = Math.min(3, feed.notices.length);
+    await expect(dots).toHaveCount(visible);
+    await expect(page.locator("#homeNotifications")).toHaveAttribute("data-unread");
+    await expect(card.getByRole("button", { name: /Unread/ })).toHaveCount(visible);
+    await expect(dots.first()).toHaveCSS("border-radius", "50%");
+    expect(await dots.evaluateAll(els => els.every(el => {
       const box = el.getBoundingClientRect();
-      const bell = el.parentElement.getBoundingClientRect();
-      return { round: Math.abs(box.width - box.height) < 1,
-        corner: box.right > bell.right && box.top < bell.top && box.left > bell.left + bell.width / 2,
-        fits: el.scrollWidth <= el.clientWidth };
-    });
-    expect(geometry).toEqual({ round: true, corner: true, fits: true });
-    await card.screenshot({ path: info.outputPath("home-badge-" + width + ".png") });
+      const row = el.closest("button").getBoundingClientRect();
+      return box.width > 0 && Math.abs(box.width - box.height) < 1 &&
+        box.left > row.left + row.width / 2 && box.right < row.right && box.top > row.top && box.bottom < row.bottom;
+    }))).toBe(true);
+    await card.screenshot({ path: info.outputPath("home-todo-" + width + ".png") });
     await card.getByRole("button", { name: "View all" }).click();
     await history.screenshot({ path: info.outputPath("home-all-" + width + ".png") });
     await history.getByRole("button", { name: "Training reflections" }).click();
     await page.locator(".home-reflections [data-close]").click();
-    await expect(badge).toHaveText(String(feed.notices.length));
-    if (width === 1180) {
+    await expect(dots).toHaveCount(visible);
+    if (width === 1470) {
       feed.notices = Array.from({ length: 12 }, (_, i) => ({
         ...scheduleChanges()[0], title: "Update " + i, revision: i.toString(16).repeat(64),
       }));
@@ -455,8 +458,12 @@ for (const [role, kinds, sticky] of [
     notices.push(scheduleChanges()[0], { kind: foreign, date: today, count: 1, revision: "0".repeat(64) });
     await openHome(page, baseURL, { role, feed: { notices, canReflect: role === "coach" } });
     const card = page.locator("[data-home-notifications]");
-    await expect(card.locator(".home-notice-count")).toHaveText("4");
     await expect(card.locator(".home-notice")).toHaveCount(3);
+    const unread = ["reflections", "availability", "body-medical", "body-performance", "wellness-complete", "schedule-change"];
+    for (const row of await card.locator(".home-notice").all()) {
+      const kind = await row.getAttribute("data-notice-kind");
+      await expect(row.locator(".home-unread-dot")).toHaveCount(unread.includes(kind) ? 1 : 0);
+    }
     await expect(card.locator("[data-reflections]")).toHaveCount(0);
     await card.screenshot({ path: info.outputPath(`home-${role}-notifications.png`) });
     const dialog = page.getByRole("dialog", { name: "Notifications" });
@@ -490,6 +497,7 @@ test("Grouped FS Player feedback previews only matched senders and preserves the
   const card = page.locator("[data-home-notifications]");
   const row = card.locator('[data-notice-kind="reflections"]');
   await expect(row.locator(".home-sender-photo")).toHaveCount(2);
+  await expect(row.locator(".home-unread-dot")).toBeVisible();
   await expect(row).toContainText("Avery");
   await expect(row).toContainText("Lara");
   await expect(row).toContainText("+1");
@@ -533,6 +541,7 @@ for (const from of ["bell", "Home card"]) {
     await expect(parent.locator('[data-notice-kind="reflections"]')).toBeVisible();
     await expect(parent.locator(".home-sender-copy")).toContainText(profile.playerName);
     await expect(parent.locator(".home-sender-tag")).toHaveText("#11");
+    await expect(parent.locator(".home-unread-dot")).toHaveCount(from === "bell" ? 0 : 1);
     await expect(parent).not.toContainText(feedback.message);
     if (from === "bell") await expect.poll(() => parent.locator(".home-sender-photo img").evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
     else await expect(parent.locator(".home-sender-photo.is-initials strong")).toHaveText("AS");
@@ -563,6 +572,7 @@ test("Training feedback survives dismissal, reload and failed saves until the te
   const reflection = page.locator(".home-reflections");
   const day = reflection.getByRole("combobox", { name: "Training day" });
   await expect(review).toBeVisible();
+  await expect(review.locator(".home-unread-dot")).toHaveCount(0);
   await bell.click();
   await expect(notifications.locator("[data-ack]")).toBeHidden();
   await notifications.locator("[data-close]").click();

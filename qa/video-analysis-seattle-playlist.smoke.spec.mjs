@@ -1,4 +1,5 @@
 import { performance } from "node:perf_hooks";
+import { confirmNewPlaylist } from "./helpers/video-analysis-playlist.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -147,6 +148,7 @@ test("Seattle High Press clips go from Timeline to one saved, playable playlist 
   await expect(principles).not.toBeVisible();
   const writesAfterPrinciple = (await timelineWrites(page)).length;
   await review.getByRole("button", { name: "Add to playlist", exact: true }).click();
+  await confirmNewPlaylist(page);
   await expect(review.locator("[data-playlist-status]")).toHaveText("Saved");
   const secondsToSave = (performance.now() - started) / 1000;
   const writes = await timelineWrites(page);

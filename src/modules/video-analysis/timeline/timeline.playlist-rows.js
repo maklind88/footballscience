@@ -1,4 +1,4 @@
-import { activeAnalysisTimeline, normalizeAnalysisTimeline } from "../domain/timelineWorkspace.model.js";
+import { activeAnalysisTimeline, normalizeAnalysisTimeline, normalizeTimelineWorkspace } from "../domain/timelineWorkspace.model.js";
 import { normalizePlaylistEdits, playlistClipVersion } from "./timeline.playlist-clips.js";
 
 export const isPlaylistRow = row => row?.kind === "manual" && row?.query?.source === "fs-player-playlist";
@@ -19,13 +19,18 @@ export function playlistRowFromTrigger(state, trigger) {
   return playlistTimelineLanes(state).find(lane => lane.id === key)?.playlistRow || null;
 }
 
+function draftTimeline(workspace, draft) {
+  if (!draft.timelineId) return activeAnalysisTimeline(workspace);
+  return normalizeTimelineWorkspace(workspace).timelines.find(item => item.id === draft.timelineId && item.status === "active");
+}
+
 export function buildPlaylistTimeline(state, draft) {
   if (!state.canEdit) throw new Error("You do not have permission to save playlists.");
   const workspace = state.timelineWorkspace || {};
   if (workspace.loadStatus !== "ready" || workspace.loadedMatchId !== state.match?.id) {
     throw new Error("The match timeline has not loaded. Reopen the playlist when it is ready.");
   }
-  const timeline = activeAnalysisTimeline(workspace);
+  const timeline = draftTimeline(workspace, draft);
   if (!timeline || timeline.matchId !== state.match.id) throw new Error("The selected match has changed.");
   if (workspace.dirtyTimelineIds?.length || workspace.saveStatus === "saving") {
     throw new Error("There are other unsaved timeline changes. Save those before saving this playlist.");
@@ -64,14 +69,14 @@ export function createPlaylistRowSaver({ getState, updateState, saveTimeline }) 
   return async draft => {
     if (saving) throw new Error("A playlist save is already in progress.");
     const state = getState();
-    const original = activeAnalysisTimeline(state.timelineWorkspace);
+    const original = draftTimeline(state.timelineWorkspace, draft);
     const candidate = buildPlaylistTimeline(state, draft);
     saving = true;
     try {
       const payload = await saveTimeline(candidate);
       const saved = normalizeAnalysisTimeline(payload.timeline || {});
       const row = saved.rows.find(item => item.query?.playlistKey === draft.key);
-      if (!payload.timeline?.id || saved.matchId !== state.match.id || !row
+      if (!payload.timeline?.id || (candidate.id && saved.id !== candidate.id) || saved.matchId !== state.match.id || !row
         || row.label !== String(draft.label).trim() || JSON.stringify(row.clipIds) !== JSON.stringify(candidate.rows.find(item => item.query?.playlistKey === draft.key).clipIds)
         || row.clipIds.some(id => JSON.stringify(normalizePlaylistEdits(row.query.clipEdits?.[id])) !== JSON.stringify(normalizePlaylistEdits(draft.clipEdits?.[id])))) {
         throw new Error("The saved playlist could not be verified. Reopen the match before retrying.");
@@ -80,16 +85,17 @@ export function createPlaylistRowSaver({ getState, updateState, saveTimeline }) 
       let applied = false;
       updateState(current => {
         const workspace = current.timelineWorkspace;
-        const latest = activeAnalysisTimeline(workspace);
+        const latest = draftTimeline(workspace, draft);
         if (JSON.stringify(latest) !== JSON.stringify(original)) return current;
         applied = true;
         return { ...current, timelineWorkspace: {
-          ...workspace, activeTimelineId: saved.id, saveStatus: "ready", error: "",
+          ...workspace, activeTimelineId: workspace.activeTimelineId === original.id ? saved.id : workspace.activeTimelineId,
+          saveStatus: "ready", error: "",
           timelines: workspace.timelines.map(item => item.id === original.id ? saved : item),
         } };
       });
       if (!applied) throw new Error("The playlist was saved, but the timeline changed. Reopen the match to reload it.");
-      return { row, revision: saved.revision };
+      return { row, revision: saved.revision, timelineId: saved.id };
     } finally { saving = false; }
   };
 }

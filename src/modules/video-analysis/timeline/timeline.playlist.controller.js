@@ -2,6 +2,7 @@ import { escapeHtml } from "../components/renderHelpers.js";
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
 import { activeAnalysisTimeline } from "../domain/timelineWorkspace.model.js";
 import { renderClipReview } from "./timeline.clip-review.js";
+import { chooseReviewDestination, reviewSaveDraft } from "./timeline.playlist-destination.js";
 
 const snapshot = (review, playlist) => JSON.stringify({
   key: playlist.key, label: playlist.label.trim(), clipIds: review.entries.map(entry => entry.clip.id),
@@ -61,7 +62,7 @@ export function renderReviewPlaylistTools(review, playlist, canEdit, presenting 
   const saveLabel = playlist.saved ? "Save playlist" : "Add to playlist";
   return `
     ${canEdit ? `<button type="button" class="video-analysis-review-playlist__icon" data-playlist-copy aria-label="Copy playlist" title="Copy playlist" ${playlist.pending ? "disabled" : ""}>${playerHeaderIcon("copy")}</button>
-    <button type="button"${playlist.saved ? ' class="video-analysis-review-playlist__icon"' : ""} data-playlist-save aria-label="${saveLabel}" title="${saveLabel}" ${playlist.pending || !review.entries.length ? "disabled" : ""}>${playlist.saved ? playerHeaderIcon("save") : `${playerHeaderIcon("plus")} Add to playlist`}</button>` : ""}
+    <button type="button"${playlist.saved ? ' class="video-analysis-review-playlist__icon"' : ' aria-haspopup="dialog"'} data-playlist-save aria-label="${saveLabel}" title="${saveLabel}" ${playlist.pending || !review.entries.length ? "disabled" : ""}>${playlist.saved ? playerHeaderIcon("save") : `${playerHeaderIcon("plus")} Add to playlist`}</button>` : ""}
     ${playlist.saved ? `<button type="button" data-playlist-present ${playlist.pending || reviewPlaylistDirty(review, playlist) ? 'disabled title="Save the playlist before presenting"' : ""}>${playerHeaderIcon("play")} Present</button>` : ""}`;
 }
 
@@ -72,7 +73,7 @@ export function renderReviewPlaylist(review, playlist, activeId) {
   </section>`;
 }
 
-export function bindReviewPlaylist({ dialog, review, playlist, getState, save, applyDrafts, busy, presenting, refresh, setPending }) {
+export function bindReviewPlaylist({ dialog, review, playlist, getState, save, applyDrafts, busy, presenting, refresh, setPending, pause, refreshClip }) {
   let dragId = "";
   let suppressClick = false;
   const item = target => target?.closest?.("[data-clip-review-select]");
@@ -150,6 +151,14 @@ export function bindReviewPlaylist({ dialog, review, playlist, getState, save, a
 
   async function persist() {
     if (playlist.pending || busy() || !getState().canEdit) return false;
+    let destination;
+    if (!playlist.saved) {
+      pause();
+      const choice = await chooseReviewDestination({ dialog, review, playlist, getState });
+      if (!choice || busy() || !getState().canEdit) return false;
+      destination = choice.entry;
+      if (!destination) playlist.label = choice.title;
+    }
     let saved = false;
     try {
       applyDrafts();
@@ -157,11 +166,15 @@ export function bindReviewPlaylist({ dialog, review, playlist, getState, save, a
       playlist.error = "";
       setPending(true);
       refresh();
-      const result = await save({
-        key: playlist.key, rowId: playlist.rowId, revision: playlist.revision, label: playlist.label,
-        clipIds: review.entries.map(entry => entry.clip.id),
-        clipEdits: Object.fromEntries(review.entries.map(entry => [entry.clip.id, entry.clip.playlistEdits || {}])),
-      });
+      const { draft, entries } = reviewSaveDraft(getState(), review, playlist, destination);
+      const result = await save(draft);
+      if (destination) {
+        review.entries.splice(0, review.entries.length, ...entries);
+        review.title = result.row.label;
+        dialog.classList.toggle("is-row-review", entries.length > 1);
+      }
+      playlist.key = draft.key;
+      playlist.timelineId = result.timelineId;
       playlist.rowId = result.row.id;
       playlist.revision = result.revision;
       playlist.label = result.row.label;
@@ -175,7 +188,8 @@ export function bindReviewPlaylist({ dialog, review, playlist, getState, save, a
       playlist.pending = false;
       setPending(false);
       if (dialog.isConnected) {
-        refresh();
+        if (saved && destination) refreshClip();
+        else refresh();
         dialog.querySelector("[data-playlist-save]")?.focus();
       }
     }

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { confirmNewPlaylist } from "./helpers/video-analysis-playlist.mjs";
 
 const panel = "#video-analysis-clip-principles-dialog";
 const editPanel = "#video-analysis-clip-edit-dialog";
@@ -76,6 +77,7 @@ for (const [width, kind] of [[1470, "subPhase"], [390, "player"]]) {
     await expect(page.locator(panel)).not.toBeVisible();
     await expect(page.locator("[data-playlist-status]")).toHaveText("Unsaved");
     await page.locator("[data-playlist-save]").click();
+    await confirmNewPlaylist(page);
     await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
     expect(await writes(page)).toEqual([]);
     await expect(page.locator("[data-video-analysis-timeline-edit-principle]:checked")).toHaveCount(3);
@@ -107,6 +109,7 @@ test("failed playlist save retains selected principles and text drafts without c
   await page.locator("[data-clip-principles-save]").click();
   await expect(page.locator(panel)).not.toBeVisible();
   await page.locator("[data-playlist-save]").click();
+  await confirmNewPlaylist(page);
   await expect(page.locator("[data-review-playlist] [role=alert]")).toHaveText("Save unavailable");
   await expect(page.locator(option("ballside"))).toBeChecked();
   await expect(page.locator(field("note"))).toHaveValue("Unsaved text");

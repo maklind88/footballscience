@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { confirmNewPlaylist } from "./helpers/video-analysis-playlist.mjs";
 
 const matchId = "2a4e615e-f3e7-4fc7-bb70-a02db63c9152";
 const videoId = "26c70a43-5ee1-43f7-9e56-8e1c1be3a725";
@@ -8,10 +9,11 @@ const field = (page, name) => page.locator(`[data-video-analysis-timeline-edit-f
 const writes = page => page.evaluate(() => (window.__videoAnalysisRequests || []).filter(r => r.action === "save-clip"));
 const edit = page => page.getByRole("button", { name: "Edit clip", exact: true }).click();
 const back = page => page.getByRole("button", { name: "Back to video", exact: true }).click();
-const expectSaved = async page => {
+const expectSaved = async (page, { existing = false } = {}) => {
   await expect(page.locator("#video-analysis-clip-edit-dialog")).not.toBeVisible();
   await expect(page.locator(popupSelector)).toBeVisible();
-  await page.locator("[data-playlist-save]").click();
+  await page.getByRole("button", { name: existing ? "Save playlist" : "Add to playlist", exact: true }).click();
+  if (!existing) await confirmNewPlaylist(page);
   await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
 };
 
@@ -198,7 +200,7 @@ test("phase-only clips show real sub-phases and preserve the original on a notes
   await edit(page);
   await subPhase.selectOption("Block Defending");
   await page.locator("[data-video-analysis-timeline-edit-save]").click();
-  await expectSaved(page);
+  await expectSaved(page, { existing: true });
   expect(await lastEdit()).toMatchObject({ phase: "Out of Possession", subPhase: "Block Defending" });
   expect(await writes(page)).toEqual([]);
 });
@@ -229,7 +231,7 @@ test("clip popup changes phase, sub-phase and principles without creating a new 
   await field(page, "phase").selectOption("Offensive Transition");
   await field(page, "subPhase").selectOption("Offensive Transition");
   await page.locator("[data-video-analysis-timeline-edit-save]").click();
-  await expectSaved(page);
+  await expectSaved(page, { existing: true });
   await expect(field(page, "phase")).toHaveValue("Offensive Transition");
   expect(await writes(page)).toEqual([]);
 });
@@ -336,6 +338,7 @@ test("playlist save failure retains local edits and prevents duplicate requests"
   await back(page);
   await page.locator("[data-playlist-save]").dispatchEvent("click");
   await page.locator("[data-playlist-save]").dispatchEvent("click");
+  await confirmNewPlaylist(page);
   await expect(page.locator("[data-review-playlist] [role=alert]")).toHaveText("Save unavailable");
   await expect(field(page, "note")).toHaveValue("Keep this draft");
   expect(await page.evaluate(() => window.__popupSaveAttempts)).toBe(1);

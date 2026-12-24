@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { selectTimelineGroup, selectTimelineRows, selectedTimelineRowKeys, timelineReviewSelection } from "../src/modules/video-analysis/timeline/timeline.selection.js";
 import { createClipReview } from "../src/modules/video-analysis/timeline/timeline.clip-review.js";
 import { playlistClipVersion } from "../src/modules/video-analysis/timeline/timeline.playlist-clips.js";
+import { reviewDestinations, reviewSaveDraft } from "../src/modules/video-analysis/timeline/timeline.playlist-destination.js";
 import { buildPlaylistTimeline, createPlaylistRowSaver, playlistTimelineLanes } from "../src/modules/video-analysis/timeline/timeline.playlist-rows.js";
 
 const clips = [1, 2, 3].map(id => ({ id: `clip-${id}`, startMs: id * 1000, endMs: id * 1000 + 500, matchId: "match-1", phase: "In Possession", subPhase: "Build Up", tags: ["original"], notes: [{ note: "Original" }] }));
@@ -86,6 +87,33 @@ for (const [name, change] of [
 ]) test(`playlist save blocks ${name}`, () => {
   const current = state(); change(current);
   expect(() => buildPlaylistTimeline(current, draft())).toThrow();
+});
+
+test("review append targets the chosen timeline only and rejects a stale or missing list", async () => {
+  let current = state();
+  const timeline = buildPlaylistTimeline(current, draft());
+  const original = structuredClone(current.timelineWorkspace.timelines[0]);
+  current.timelineWorkspace.timelines.push(
+    { ...timeline, id: "timeline-2" }, { ...timeline, id: "other-match", matchId: "other" },
+  );
+  const review = createClipReview(clips);
+  const destinations = reviewDestinations(current, review);
+  expect(destinations).toHaveLength(1);
+  expect(destinations[0].addCount).toBe(1);
+  const append = reviewSaveDraft(current, review, {}, destinations[0]).draft;
+  expect(append.clipIds).toEqual(["clip-3", "clip-1", "clip-2"]);
+  expect(append.clipEdits["clip-1"].note).toBe("Playlist note");
+  const saver = createPlaylistRowSaver({
+    getState: () => current, updateState: update => { current = update(current); },
+    saveTimeline: async value => ({ timeline: { ...value, revision: 5 } }),
+  });
+  const saved = await saver(append);
+  expect(saved.timelineId).toBe("timeline-2");
+  expect(current.timelineWorkspace.activeTimelineId).toBe("timeline-1");
+  expect(current.timelineWorkspace.timelines[0]).toEqual(original);
+  expect(current.timelineWorkspace.timelines[1].rows[1].clipIds).toEqual(append.clipIds);
+  await expect(saver(append)).rejects.toThrow("timeline has changed");
+  await expect(saver({ ...append, timelineId: "gone" })).rejects.toThrow("match has changed");
 });
 
 test("failed or conflicting saves keep state and drafts untouched", async () => {

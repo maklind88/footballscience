@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { confirmNewPlaylist } from "./helpers/video-analysis-playlist.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
@@ -373,6 +374,90 @@ test("CMD clips across rows retain selection through double-click; mixed row sel
   expect(await queueIds(page)).toEqual([id(1), id(2), id(3)]);
 });
 
+test("review chooses a new name or appends only missing clips without replacing earlier edits", async ({ page }, info) => {
+  await setup(page);
+  const add = popup(page).getByRole("button", { name: "Add to playlist", exact: true });
+  const chooser = page.getByRole("dialog", { name: "Add to playlist", exact: true });
+  const name = chooser.getByRole("textbox", { name: "Playlist name" });
+  const select = chooser.getByRole("combobox");
+  await row(page, "High Press").dblclick();
+  await add.click();
+  await expect(name).toHaveValue("High Press");
+  await name.fill("   ");
+  await expect(chooser.getByRole("button", { name: "Create & add 2 clips" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(chooser).toHaveCount(0);
+  await expect(add).toBeFocused();
+  expect(await writes(page)).toEqual([]);
+  await page.getByRole("button", { name: "Edit clip", exact: true }).click();
+  await field(page, "note").fill("First review only");
+  await page.locator("[data-video-analysis-timeline-edit-save]").click();
+  await add.click();
+  await name.fill("  Team meeting  ");
+  await chooser.getByRole("button", { name: "Create & add 2 clips" }).click();
+  await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
+  await expect(page.locator("[data-playlist-name]")).toHaveValue("Team meeting");
+  await popup(page).getByRole("button", { name: "Close", exact: true }).click();
+
+  await row(page, "High Press").click();
+  await row(page, "Build Up").click({ modifiers: ["Meta"] });
+  await row(page, "High Press").dblclick();
+  await add.click();
+  await expect(select).toHaveValue("");
+  await expect(chooser.getByRole("button", { name: "Add 4 clips" })).toBeDisabled();
+  await select.selectOption({ index: 1 });
+  await expect(chooser.getByRole("status")).toHaveText("2 already in this playlist");
+  await chooser.getByRole("button", { name: "Cancel" }).click();
+  await expect(chooser).toHaveCount(0);
+  expect(await writes(page)).toHaveLength(1);
+  await add.click();
+  await select.selectOption({ index: 1 });
+  await page.screenshot({ path: info.outputPath("destination.png") });
+  await chooser.getByRole("button", { name: "Add 2 clips" }).click();
+  await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
+  expect(await queueIds(page)).toEqual([id(1), id(2), id(3), id(4)]);
+  await expect(field(page, "note")).toHaveValue("First review only");
+  await page.locator("[data-playlist-name]").fill("Meeting 2");
+  await popup(page).getByRole("button", { name: "Save playlist" }).click();
+  await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
+  const requests = await writes(page);
+  expect(requests).toHaveLength(3);
+  const rows = requests.at(-1).body.timeline.rows;
+  expect(rows).toHaveLength(1);
+  expect(rows[0].clipIds).toEqual([id(1), id(2), id(3), id(4)]);
+  expect(rows[0].query.clipEdits[id(1)].note).toBe("First review only");
+  expect(await page.evaluate(() => window.__videoAnalysisRequests.some(r => r.action === "save-clip"))).toBe(false);
+});
+
+test("one clip appends to the chosen playlist and keeps its original clips in order", async ({ page }) => {
+  await setup(page);
+  const add = popup(page).getByRole("button", { name: "Add to playlist", exact: true });
+  const chooser = page.getByRole("dialog", { name: "Add to playlist", exact: true });
+  await row(page, "High Press").dblclick();
+  await queue(page).nth(1).focus();
+  await page.keyboard.press("Alt+ArrowLeft");
+  await add.click();
+  await confirmNewPlaylist(page);
+  await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
+  await popup(page).getByRole("button", { name: "Close", exact: true }).click();
+  await clip(page, "Build Up", 3).dblclick();
+  await expect(page.locator("[data-clip-review-current]")).toHaveAttribute("data-clip-review-current", id(3));
+  await add.click();
+  await chooser.getByRole("combobox").selectOption({ index: 1 });
+  await chooser.getByRole("button", { name: "Add clip", exact: true }).click();
+  await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
+  expect(await queueIds(page)).toEqual([id(2), id(1), id(3)]);
+  await expect(queue(page).nth(2)).toHaveAttribute("aria-pressed", "true");
+  await popup(page).getByRole("button", { name: "Close", exact: true }).click();
+  await row(page, "High Press").dblclick();
+  await add.click();
+  await chooser.getByRole("button", { name: "Existing playlist" }).click();
+  await expect(chooser.getByRole("combobox").locator("option").nth(1)).toHaveJSProperty("disabled", true);
+  await expect(chooser.getByRole("button", { name: "Add 2 clips" })).toBeDisabled();
+  await expect(chooser.getByRole("combobox")).toContainText("Already added");
+  expect(await writes(page)).toHaveLength(2);
+});
+
 test("saved playlist preserves ordering and local edits after reopening without changing originals", async ({ page }) => {
   await setup(page);
   await row(page, "High Press").click();
@@ -393,6 +478,7 @@ test("saved playlist preserves ordering and local edits after reopening without 
   await expect(page.locator("[data-playlist-status]")).toHaveText("Unsaved");
   expect(await writes(page)).toEqual([]);
   await page.locator("[data-playlist-save]").click();
+  await confirmNewPlaylist(page);
   await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
   expect(await writes(page)).toHaveLength(1);
   expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(request => request.action === "save-clip"))).toEqual([]);
@@ -429,6 +515,7 @@ test("saved playlist preserves ordering and local edits after reopening without 
   await page.locator("[data-clip-review-keep]").click();
   await page.locator("[data-playlist-name]").fill("Player meeting");
   await page.locator("[data-playlist-save]").click();
+  await confirmNewPlaylist(page);
   await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
   expect((await writes(page)).at(-1).body.timeline.rows).toHaveLength(2);
   await popup(page).getByRole("button", { name: "Close", exact: true }).click();
@@ -451,6 +538,7 @@ test("persisted playlists hydrate on a new page with their own order and tags", 
   await queue(page).first().focus();
   await page.keyboard.press("Alt+ArrowRight");
   await page.locator("[data-playlist-save]").click();
+  await confirmNewPlaylist(page);
   await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
   const snapshot = await page.evaluate(async () => (await (await fetch("/api/video-analysis?action=timelines")).json()).timelines);
   await page.addInitScript(timelines => { window.__videoAnalysisSmokeTimelines = timelines; }, snapshot);
@@ -487,10 +575,12 @@ test("removal affects the playlist only and a failed save keeps changes availabl
     };
   });
   await page.locator("[data-playlist-save]").click();
+  await confirmNewPlaylist(page);
   await expect(page.locator("[data-review-playlist] [role=alert]")).toContainText("revision conflict");
   await expect(page.locator("[data-playlist-name]")).toHaveValue("One clip");
   await expect(page.locator("[data-clip-review-current]")).toHaveAttribute("data-clip-review-current", id(2));
   await page.locator("[data-playlist-save]").click();
+  await confirmNewPlaylist(page);
   await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
   expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(request => ["archive-clip", "delete-clip", "save-clip"].includes(request.action)))).toEqual([]);
   await popup(page).getByRole("button", { name: "Close", exact: true }).click();
@@ -520,6 +610,7 @@ test("Present shows one title, plays saved order and restores the review control
   await queue(page).nth(1).dragTo(queue(page).nth(0), { targetPosition: { x: 7, y: 18 } });
   await expect.poll(() => queueIds(page)).toEqual([id(2), id(1)]);
   await review.getByRole("button", { name: "Add to playlist", exact: true }).click();
+  await confirmNewPlaylist(page);
   await expect(review.locator("[data-playlist-status]")).toHaveText("Saved");
   await expect.poll(() => review.locator("[data-video-analysis-clip-preview]").evaluate(video => video.readyState)).toBeGreaterThanOrEqual(2);
   await review.getByRole("button", { name: "Present", exact: true }).click();
@@ -553,6 +644,7 @@ for (const [width, height, native] of [[1440, 820, true], [390, 844, false], [32
   const exit = review.getByRole("button", { name: "Exit presentation", exact: true });
   const current = review.locator(".video-analysis-clip-review__now-playing");
   await review.getByRole("button", { name: "Add to playlist", exact: true }).click();
+  await confirmNewPlaylist(page);
   await present.click();
   await expect(media).toBeFocused();
   await expect(exit).toBeVisible();
@@ -596,6 +688,7 @@ for (const [width, height] of [[1470, 772], [390, 844], [320, 640]]) test(`playl
   await row(page, "High Press").dblclick();
   const header = popup(page).locator(".video-analysis-clip-editor__stage > header");
   await header.getByRole("button", { name: "Add to playlist", exact: true }).click();
+  await confirmNewPlaylist(page);
   const tools = header.getByRole("group", { name: "Playlist controls" });
   const identity = header.locator("[data-playlist-identity]");
   await expect(identity.getByRole("textbox", { name: "Playlist name" })).toHaveValue("High Press");
@@ -660,6 +753,7 @@ test("saving the playlist freezes controls, rejects duplicate submits and retain
   expect(await page.evaluate(() => window.__saveAttempts)).toBe(0);
   const save = page.locator("[data-playlist-save]");
   await save.click();
+  await confirmNewPlaylist(page);
   await expect(save).toBeDisabled();
   await expect(page.locator("[data-playlist-name]")).toBeDisabled();
   await save.dispatchEvent("click");
@@ -674,6 +768,7 @@ test("saving the playlist freezes controls, rejects duplicate submits and retain
   await editor.getByRole("button", { name: "Done", exact: true }).click();
   await expect(editor).not.toBeVisible();
   await save.click();
+  await confirmNewPlaylist(page);
   await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
   expect((await writes(page)).at(-1).body.timeline.rows[0].query.clipEdits[id(1)].note).toBe("Retried draft");
 });
@@ -690,6 +785,7 @@ test("a later invalid draft cannot partially apply earlier edits", async ({ page
   await field(page, "endMs").fill("invalid");
   await page.getByRole("button", { name: "Back to video", exact: true }).click();
   await page.locator("[data-playlist-save]").click();
+  await confirmNewPlaylist(page);
   await expect(page.locator("[data-review-playlist] [role=alert]")).toContainText("start and end");
   expect(await writes(page)).toEqual([]);
   await expect(queue(page).first().locator("[data-clip-review-dirty]")).toBeVisible();
@@ -701,6 +797,7 @@ test("a later invalid draft cannot partially apply earlier edits", async ({ page
   await field(page, "endMs").fill("4");
   await page.locator("[data-video-analysis-timeline-edit-save]").click();
   await page.locator("[data-playlist-save]").click();
+  await confirmNewPlaylist(page);
   await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
   expect((await writes(page))[0].body.timeline.rows[0].query.clipEdits[id(1)].note).toBe("First draft");
 });
@@ -711,14 +808,17 @@ test("save and close retains failed work and closes only after verified persiste
   await page.locator("[data-playlist-name]").fill("");
   await popup(page).getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Save and close", exact: true }).click();
+  const chooser = page.getByRole("dialog", { name: "Add to playlist", exact: true });
+  await expect(chooser.getByRole("button", { name: /^Create & add/ })).toBeDisabled();
+  await chooser.getByRole("button", { name: "Cancel" }).click();
   await expect(popup(page)).toBeVisible();
-  await expect(page.locator("[data-review-playlist] [role=alert]")).toContainText("Enter a playlist name");
   await expect(page.locator("[data-clip-review-close-confirm]")).toBeVisible();
   expect(await writes(page)).toEqual([]);
   await page.locator("[data-clip-review-keep]").click();
   await page.locator("[data-playlist-name]").fill("Saved before closing");
   await popup(page).getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Save and close", exact: true }).click();
+  await confirmNewPlaylist(page);
   await expect(popup(page)).toHaveCount(0);
   await expect(page.locator("[data-video-analysis-playlist-row]")).toHaveCount(0);
   await openLibrary(page);
@@ -783,6 +883,7 @@ test("a saved playlist from another match opens from Playlists without inheritin
   await row(page, "High Press").dblclick();
   await page.locator("[data-playlist-name]").fill("Earlier match review");
   await page.locator("[data-playlist-save]").click();
+  await confirmNewPlaylist(page);
   await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
   const snapshot = await page.evaluate(async () => (await (await fetch("/api/video-analysis?action=timelines")).json()).timelines);
   await page.addInitScript(timelines => {
@@ -804,6 +905,7 @@ test("saved library playback uses the existing video preview", async ({ page }) 
   await row(page, "High Press").dblclick();
   await page.locator("[data-playlist-name]").fill("Playable review");
   await page.locator("[data-playlist-save]").click();
+  await confirmNewPlaylist(page);
   await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
   await popup(page).getByRole("button", { name: "Close", exact: true }).click();
   await openLibrary(page);
@@ -903,6 +1005,7 @@ test("reconnecting video in a saved playlist returns to the same list entry", as
   await row(page, "High Press").dblclick();
   await page.locator("[data-playlist-name]").fill("Reconnect review");
   await page.locator("[data-playlist-save]").click();
+  await confirmNewPlaylist(page);
   await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
   await popup(page).getByRole("button", { name: "Close", exact: true }).click();
   await openLibrary(page);

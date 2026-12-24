@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { confirmNewPlaylist } from "./helpers/video-analysis-playlist.mjs";
 import { chooseVideoLibraryDate } from "./helpers/video-library-date.mjs";
 
 const h264Mp4Fixture = Buffer.from("ftypisommp42moovtrakmdiahdlrstsdavc1", "latin1");
@@ -1462,6 +1463,7 @@ test("Video Analysis Timeline keeps true scale, overlays clips, and undoes merge
   await page.locator('[data-video-analysis-timeline-edit-field="note"]').fill("Corrected after review.");
   await page.locator("[data-video-analysis-timeline-edit-save]").click();
   await page.locator("[data-playlist-save]").click();
+  await confirmNewPlaylist(page);
   await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
   await expect(page.locator('[data-video-analysis-timeline-edit-field="note"]')).toHaveValue("Corrected after review.");
   expect(await page.evaluate(() => (window.__videoAnalysisRequests || []).filter(item =>

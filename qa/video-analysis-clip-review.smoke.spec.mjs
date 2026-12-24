@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { confirmNewPlaylist } from "./helpers/video-analysis-playlist.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -161,6 +162,7 @@ test("row editing retains independent per-clip playlist drafts", async ({ page }
   await edit(page);
   await page.locator("#video-analysis-clip-edit-dialog").getByRole("button", { name: "Done", exact: true }).click();
   await page.locator("[data-playlist-save]").click();
+  await confirmNewPlaylist(page);
   await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
   await expect(page.locator("[data-clip-review-select]")).toHaveCount(4);
   await expect(page.locator(select(2)).getByText("Unsaved", { exact: true })).toBeHidden();
@@ -255,6 +257,7 @@ test("row review can apply repeated edits without revising the original", async 
   await edit(page);
   await page.locator("[data-video-analysis-timeline-edit-save]").click();
   await page.locator("[data-playlist-save]").click();
+  await confirmNewPlaylist(page);
   await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
   await expect(page.locator("[data-clip-review-close-confirm]")).toBeHidden();
   await page.locator(select(2)).click();

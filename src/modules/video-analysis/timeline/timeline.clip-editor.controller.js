@@ -360,6 +360,8 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
       if (!value && contextKey() !== originalContext) close();
     }
     saveReview = playlist ? bindReviewPlaylist({ dialog, review, playlist, getState, save: savePlaylist, applyDrafts: applyReviewDrafts,
+      pause: () => preview?.pause(),
+      refreshClip: () => renderCurrentClip(review.entries.find(entry => entry.clip.id === activeClip.id).clip),
       busy: () => pending || editorOpen(), presenting: () => presenting, refresh: refreshReviewNav, setPending,
     }) : null;
     dialog.addEventListener("cancel", event => {

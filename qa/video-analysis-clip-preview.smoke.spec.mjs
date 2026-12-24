@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { confirmNewPlaylist } from "./helpers/video-analysis-playlist.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -158,6 +159,7 @@ test("editing pauses a shuttle and Done returns to the same video without resett
   await expect(page.locator("[data-clip-edit-open]")).toBeFocused();
   expect(await video.evaluate(el => el.currentTime)).toBe(position);
   await page.locator("[data-playlist-save]").click();
+  await confirmNewPlaylist(page);
   await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
   await page.getByRole("button", { name: "Play clip", exact: true }).click();
   await expect.poll(() => video.evaluate(el => !el.paused)).toBe(true);
@@ -189,6 +191,7 @@ test("clip preview reconnects from the modal and preserves unsaved fields across
   await expect(fieldLocator(page, "note")).toHaveValue("Keep my draft");
   await expect(page.locator("[data-playlist-status]")).toHaveText("Unsaved");
   await page.locator("[data-playlist-save]").click();
+  await confirmNewPlaylist(page);
   await expect(page.locator("[data-playlist-status]")).toHaveText("Saved");
 });
 

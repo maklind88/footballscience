@@ -1,4 +1,6 @@
-import { mergeScheduleStatePreservingLocalUi } from "../modules/schedule/schedule-state.mjs";
+import { mergeScheduleStatePreservingLocalUi, normalizeScheduleVisibleEventTypes, scheduleOverviewSpanOptions } from "../modules/schedule/schedule-state.mjs";
+import { normalizeScoutingDatabaseFilters } from "../modules/scouting/scouting-state.mjs";
+import { scoutingShadowSlots, scoutingTabs } from "../modules/scouting/scouting-defaults.mjs";
 
 export function createWorkspaceDataRuntimeService(deps = {}) {
   const win = deps.win ?? globalThis.window ?? {};
@@ -18,6 +20,76 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
   const getTransferRoomState = () => call("getTransferRoomState") || null;
   const setTransferRoomState = (nextState) => call("setTransferRoomState", nextState);
   const getTransferRoomRuntime = () => call("getTransferRoomRuntime") || null;
+
+  function usesTabView(key) {
+    const bridge = win.footballScienceCentralState;
+    return bridge?.isCentralKey?.(key) && bridge.getStatus?.()?.localDev !== true;
+  }
+
+  // Use the same allowlist in both directions. No observations, plans, events,
+  // board contents or rejected edits belong to navigation preferences.
+  function viewFields(key, state) {
+    const fields = {};
+    if (key === deps.scoutingStorageKey) {
+      if (scoutingTabs.some(tab => tab.id === state.activeTab)) fields.activeTab = state.activeTab;
+      if (state.databaseFilters) fields.databaseFilters = normalizeScoutingDatabaseFilters(state.databaseFilters);
+      for (const field of ["selectedRecordId", "databaseExpandedRecordId", "profileTab", "profileRoleProfileId", "profileSpiderSeasonMode", "profileSpiderSeasonValue"]) {
+        if (typeof state[field] === "string") fields[field] = state[field].slice(0, 160);
+      }
+      const selectedSlotId = state.shadowXi?.selectedSlotId;
+      if (selectedSlotId === "" || scoutingShadowSlots.some(slot => slot.id === selectedSlotId)) fields.shadowXi = { selectedSlotId };
+      return fields;
+    }
+    if (typeof state.selectedDate === "string" && call("isDateValueInYear", state.selectedDate)) fields.selectedDate = state.selectedDate;
+    if (Number.isInteger(state.selectedYear) && state.selectedYear >= 1000 && state.selectedYear <= 9999) fields.selectedYear = state.selectedYear;
+    if (Number.isInteger(state.selectedMonthIndex) && state.selectedMonthIndex >= 0 && state.selectedMonthIndex <= 11) fields.selectedMonthIndex = state.selectedMonthIndex;
+    if (key === deps.scheduleStorageKey) {
+      if (scheduleOverviewSpanOptions.includes(state.overviewSpan)) fields.overviewSpan = state.overviewSpan;
+      if (Array.isArray(state.visibleEventTypes)) fields.visibleEventTypes = normalizeScheduleVisibleEventTypes(state.visibleEventTypes);
+    }
+    return fields;
+  }
+
+  function restoreTabView(key, state) {
+    if (!usesTabView(key)) return state;
+    try {
+      const scope = win.footballScienceCentralState.getReadScope?.();
+      if (!scope) return state;
+      const view = JSON.parse(win.sessionStorage?.getItem(key + ":view-v1") || "null");
+      if (view?.scope !== scope) return state;
+      const fields = viewFields(key, view);
+      if (fields.shadowXi) fields.shadowXi = { ...state.shadowXi, ...fields.shadowXi };
+      return { ...state, ...fields };
+    } catch { return state; }
+  }
+
+  function storeWorkspaceState(key, state, options) {
+    const viewOnly = options.syncCentral === false;
+    if (!viewOnly) win.localStorage.setItem(key, JSON.stringify(state));
+    if (usesTabView(key)) {
+      try {
+        const scope = win.footballScienceCentralState.getReadScope?.();
+        if (scope) win.sessionStorage?.setItem(key + ":view-v1", JSON.stringify({ scope, ...viewFields(key, state) }));
+      } catch {
+        call("logEvent", "Workspace selection kept in memory; browser preferences could not be updated.");
+      }
+      if (viewOnly) return { viewOnly: true };
+    } else if (viewOnly) {
+      if (key === deps.scheduleStorageKey) {
+        // Standalone navigation cannot smuggle rejected edits into storage.
+        const saved = win.localStorage.getItem(key);
+        if (saved) call("rawDataSafetySetItem", key, mergeScheduleStatePreservingLocalUi(JSON.stringify(state), saved));
+      } else {
+        call("rawDataSafetySetItem", key, JSON.stringify(state));
+      }
+    }
+  }
+
+  function normalizeReadCache(key, raw, state) {
+    if (usesTabView(key)) return;
+    const value = JSON.stringify(state);
+    if (raw !== value) call("rawDataSafetySetItem", key, value, { normalizeView: true });
+  }
 
   function getPeriodizationDay(dateValue) {
     return call("getPeriodizationDayFromState", dateValue, getPeriodizationState());
@@ -100,12 +172,7 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
   }
 
   function setPeriodizationStateStorageValue(state = getPeriodizationState(), options = {}) {
-    const shouldSyncCentral = options.syncCentral !== false;
-    if (!shouldSyncCentral) {
-      call("rawDataSafetySetItem", deps.periodizationStorageKey, JSON.stringify(state));
-      return;
-    }
-    win.localStorage.setItem(deps.periodizationStorageKey, JSON.stringify(state));
+    return storeWorkspaceState(deps.periodizationStorageKey, state, options);
   }
 
   function readPeriodizationState() {
@@ -113,19 +180,17 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
       const raw = win.localStorage.getItem(deps.periodizationStorageKey);
       const state = raw ? call("clonePeriodizationState", JSON.parse(raw)) : call("clonePeriodizationState", deps.defaultPeriodizationState);
       try {
-        if (raw !== JSON.stringify(state)) {
-          setPeriodizationStateStorageValue(state, { syncCentral: false });
-        }
+        normalizeReadCache(deps.periodizationStorageKey, raw, state);
       } catch {
         call("logEvent", "Periodization data loaded; the browser cache could not be updated.");
       }
-      return state;
+      return restoreTabView(deps.periodizationStorageKey, state);
     } catch {
       const state = call("clonePeriodizationState", deps.defaultPeriodizationState);
       try {
-        setPeriodizationStateStorageValue(state, { syncCentral: false });
+        normalizeReadCache(deps.periodizationStorageKey, null, state);
       } catch {}
-      return state;
+      return restoreTabView(deps.periodizationStorageKey, state);
     }
   }
 
@@ -244,12 +309,7 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
   }
 
   function setScheduleStateStorageValue(state = getScheduleState(), options = {}) {
-    const shouldSyncCentral = options.syncCentral !== false;
-    if (!shouldSyncCentral) {
-      call("rawDataSafetySetItem", deps.scheduleStorageKey, JSON.stringify(state));
-      return;
-    }
-    win.localStorage.setItem(deps.scheduleStorageKey, JSON.stringify(state));
+    return storeWorkspaceState(deps.scheduleStorageKey, state, options);
   }
 
   function readScheduleState() {
@@ -257,18 +317,14 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
       const raw = win.localStorage.getItem(deps.scheduleStorageKey);
       const state = raw ? call("cloneScheduleState", JSON.parse(raw)) : call("cloneScheduleState", deps.defaultScheduleState);
       const mergedState = mergeImportedNccSchedule(state);
-      const mergedValue = JSON.stringify(mergedState);
-      if (raw !== mergedValue) {
-        // A cache failure must not replace successfully read planning data.
-        try {
-          setScheduleStateStorageValue(mergedState, { syncCentral: false });
-        } catch {
-          call("logEvent", "Schedule data loaded; the browser cache could not be updated.");
-        }
+      try {
+        normalizeReadCache(deps.scheduleStorageKey, raw, mergedState);
+      } catch {
+        call("logEvent", "Schedule data loaded; the browser cache could not be updated.");
       }
-      return mergedState;
+      return restoreTabView(deps.scheduleStorageKey, mergedState);
     } catch {
-      return mergeImportedNccSchedule(deps.defaultScheduleState);
+      return restoreTabView(deps.scheduleStorageKey, mergeImportedNccSchedule(deps.defaultScheduleState));
     }
   }
 
@@ -287,16 +343,7 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
       return false;
     }
     try {
-      if (options.syncCentral === false) {
-        const saved = win.localStorage.getItem(deps.scheduleStorageKey);
-        // Navigation cannot smuggle rejected edits through the untracked cache path.
-        if (saved) {
-          const viewValue = mergeScheduleStatePreservingLocalUi(JSON.stringify(state), saved);
-          call("rawDataSafetySetItem", deps.scheduleStorageKey, viewValue);
-        }
-      } else {
-        setScheduleStateStorageValue(state, options);
-      }
+      setScheduleStateStorageValue(state, options);
       return true;
     } catch {
       call("logEvent", "Schedule could not be written to local storage.");
@@ -305,23 +352,17 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
   }
 
   function setScoutingStateStorageValue(state = getScoutingState(), options = {}) {
-    const shouldSyncCentral = options.syncCentral !== false;
-    if (!shouldSyncCentral) {
-      call("rawDataSafetySetItem", deps.scoutingStorageKey, JSON.stringify(state));
-      return;
-    }
-    win.localStorage.setItem(deps.scoutingStorageKey, JSON.stringify(state));
+    return storeWorkspaceState(deps.scoutingStorageKey, state, options);
   }
 
   function readScoutingState() {
     try {
       const raw = win.localStorage.getItem(deps.scoutingStorageKey);
       const state = raw ? call("cloneScoutingState", JSON.parse(raw)) : call("cloneScoutingState", deps.defaultScoutingState);
-      const nextState = call("getActiveWorkspaceId") === "scouting" ? call("preserveScoutingTransientUiState", state, getScoutingState()) : state;
+      const viewState = restoreTabView(deps.scoutingStorageKey, state);
+      const nextState = call("getActiveWorkspaceId") === "scouting" ? call("preserveScoutingTransientUiState", viewState, getScoutingState()) : viewState;
       try {
-        if (raw !== JSON.stringify(nextState)) {
-          setScoutingStateStorageValue(nextState, { syncCentral: false });
-        }
+        normalizeReadCache(deps.scoutingStorageKey, raw, nextState);
       } catch {
         call("logEvent", "Scouting data loaded; the browser cache could not be updated.");
       }
@@ -329,9 +370,9 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
     } catch {
       const state = call("cloneScoutingState", deps.defaultScoutingState);
       try {
-        setScoutingStateStorageValue(state, { syncCentral: false });
+        normalizeReadCache(deps.scoutingStorageKey, null, state);
       } catch {}
-      return state;
+      return restoreTabView(deps.scoutingStorageKey, state);
     }
   }
 
@@ -341,7 +382,7 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
       return;
     }
     try {
-      setScoutingStateStorageValue(state, options);
+      return setScoutingStateStorageValue(state, options);
     } catch {
       call("logEvent", "Scouting could not be written to local storage.");
     }

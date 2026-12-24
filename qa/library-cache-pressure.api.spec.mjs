@@ -3,12 +3,13 @@ import { createExerciseLibraryRuntimeController } from "../src/modules/exercise-
 import { createExerciseLibraryStateAdapter } from "../src/modules/exercise-library/exercise-library-state.mjs";
 import { inspectLibraryMirror } from "../src/core/library-storage-diagnostic.mjs";
 
-function harness() {
+function harness({ bridge, openDataSafetyDatabase } = {}) {
   let now = "2026-10-07T10:00:00.000Z", failure = "";
   const native = new Map(), memory = new Map(), changes = [];
   const stateAdapter = createExerciseLibraryStateAdapter({ getNow: () => now });
   const controller = createExerciseLibraryRuntimeController({ stateAdapter,
-    win: { localStorage: { getItem: key => memory.get(key) ?? native.get(key) ?? null,
+    openDataSafetyDatabase, dataSafetySnapshotStoreName: "snapshots",
+    win: { footballScienceCentralState: bridge, localStorage: { getItem: key => memory.get(key) ?? native.get(key) ?? null,
       setItem: (key, value) => { if (failure === key) throw new Error("Quota exceeded");
         if ((memory.get(key) ?? native.get(key)) !== value) changes.push(key);
         native.set(key, value); memory.set(key, value); } } },
@@ -33,6 +34,52 @@ for (const folders of [false, true]) {
     expect(JSON.parse(h.native.get(key)).savedAt).toBe("2026-10-07T11:00:00.000Z");
   });
 }
+for (const localDev of [true, false]) {
+  test("backup fallback only repairs standalone library and folder storage, localDev=" + localDev, () => {
+    const bridge = { isCentralKey: () => true, getStatus: () => ({ localDev }), usesLibraryStorage: () => false };
+    const h = harness({ bridge });
+    h.native.set("library", "{invalid");
+    h.native.set("backup", JSON.stringify([{ id: "exercise", title: "Practice" }]));
+    h.native.set("folder-backup", JSON.stringify([{ id: "folder", name: "Keep", exerciseIds: ["exercise"] }]));
+    const before = [...h.native];
+    expect(h.controller.readSessionPlannerExerciseLibrary().map(item => item.id)).toEqual(["exercise"]);
+    expect(h.controller.readSessionPlannerExerciseLibraryFolders().map(item => item.id)).toEqual(["folder"]);
+    if (localDev) {
+      expect(JSON.parse(h.native.get("library"))[0].id).toBe("exercise");
+      expect(JSON.parse(h.native.get("folders"))[0].id).toBe("folder");
+    } else {
+      expect([...h.native]).toEqual(before);
+      expect(h.changes).toEqual([]);
+    }
+  });
+}
+
+test("standalone snapshot recovery rechecks storage ownership before replacing a missing library", async () => {
+  for (const takeover of [false, true]) {
+    let managed = false, reads = 0;
+    const bridge = { isCentralKey: () => managed, usesLibraryStorage: () => false };
+    const openDataSafetyDatabase = async () => {
+      reads++;
+      return { transaction: () => ({ objectStore: () => ({ getAll: () => {
+        const request = { result: [{ storage: { library: JSON.stringify([{ id: "one", title: "Keep" }]) } }] };
+        queueMicrotask(() => request.onsuccess());
+        return request;
+      } }) }) };
+    };
+    const h = harness({ bridge, openDataSafetyDatabase });
+    h.controller.readSessionPlannerExerciseLibrary();
+    managed = takeover;
+    await new Promise(resolve => setImmediate(resolve));
+    if (takeover) {
+      h.controller.readSessionPlannerExerciseLibrary();
+      expect(h.changes).toEqual([]);
+    } else {
+      expect(JSON.parse(h.native.get("library"))[0].id).toBe("one");
+    }
+    expect(reads).toBe(1);
+  }
+});
+
 test("a memory-only matching backup still gets written locally and cannot hide quota failure", () => {
   const h=harness(), first=h.controller.writeSessionPlannerExerciseLibraryToStorage([{id:"one",title:"Keep me"}]);
   const backup=h.native.get("backup"); h.native.delete("backup"); h.tick(); h.fail("backup");

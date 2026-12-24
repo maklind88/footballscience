@@ -1090,7 +1090,7 @@ function writeScoutingState(options = {}) {
       }
     }
     const result = activeContext.writeState(options);
-    persistScoutingDurableState(activeContext.ensureState());
+    if (!result?.viewOnly) persistScoutingDurableState(activeContext.ensureState());
     return result;
   } finally {
     perf.end();

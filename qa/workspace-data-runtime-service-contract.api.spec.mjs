@@ -40,6 +40,8 @@ function createHarness(options = {}) {
   const service = createWorkspaceDataRuntimeService({
     win: {
       localStorage: storage,
+      sessionStorage: options.views,
+      footballScienceCentralState: options.bridge,
       matchMedia: () => ({ matches: false }),
       requestAnimationFrame: (callback) => callback(),
     },
@@ -88,10 +90,10 @@ function createHarness(options = {}) {
       ...nextState,
       transient: previousState?.transient || "",
     }),
-    rawDataSafetySetItem: (key, value) => {
+    rawDataSafetySetItem: (key, value, writeOptions) => {
       if (options.failRawWrites) throw new Error("Browser cache unavailable");
       rawWrites.push([key, value]);
-      options.rawWrite?.(key, value);
+      options.rawWrite?.(key, value, writeOptions);
     },
     readPlayerProfilesState: () => ({ players: [{ id: "p1" }] }),
     renderPeriodizationWorkspace: () => calls.push("render-periodization"),
@@ -170,6 +172,91 @@ test("workspace data runtime service preserves schedule and scouting storage nor
   state.scheduleState = scheduleState;
   service.writeScheduleState({ syncCentral: false });
   expect(rawWrites.at(-1)?.[0]).toBe("schedule");
+});
+
+test("only passive workspace reads are marked as cache normalization", () => {
+  const writes = [];
+  const { service, state, storage } = createHarness({
+    rawWrite: (key, _value, options) => writes.push([key, options?.normalizeView === true]),
+  });
+  state.periodizationState = service.readPeriodizationState();
+  state.scheduleState = service.readScheduleState();
+  state.scoutingState = service.readScoutingState();
+  expect(writes).toEqual([["periodization", true], ["schedule", true], ["scouting", true]]);
+  expect(storage.writes).toEqual([]);
+  service.writePeriodizationState();
+  service.writeScheduleState();
+  service.writeScoutingState();
+  expect(storage.writes.map(([key]) => key)).toEqual(["periodization", "schedule", "scouting"]);
+  service.writePeriodizationState({ syncCentral: false });
+  service.writeScheduleState({ syncCentral: false });
+  service.writeScoutingState({ syncCentral: false });
+  expect(writes.slice(3)).toEqual([["periodization", false], ["schedule", false], ["scouting", false]]);
+});
+
+test("managed navigation stores only scoped preferences and never touches protected data", () => {
+  let scope = "coach-team-A";
+  const views = createMemoryStorage();
+  const bridge = { isCentralKey: () => true, getReadScope: () => scope };
+  const storageApi = createMemoryStorage({
+    periodization: JSON.stringify({ selectedDate: "2026-01-01", days: { saved: {} } }),
+    schedule: JSON.stringify({ events: [{ id: "saved" }] }),
+    scouting: JSON.stringify({ activeTab: "lists", reports: [{ id: "saved" }], shadowXi: { boards: ["saved"] } }),
+  });
+  const options = { storageApi, bridge, views };
+  const { service, state, rawWrites } = createHarness(options);
+  state.periodizationState = { ...service.readPeriodizationState(), days: { rejected: {} } };
+  state.scheduleState = { ...service.readScheduleState(), selectedDate: "2026-04-03", overviewSpan: 3, events: ["rejected"], visibleEventTypes: ["match"] };
+  state.scoutingState = {
+    ...service.readScoutingState(), reports: ["rejected"], activeTab: "database", databaseFilters: { query: "GK", extra: "rejected" },
+    shadowXi: { boards: ["rejected"], selectedSlotId: "gk" },
+  };
+  expect(views.writes).toEqual([]);
+  service.selectPeriodizationDate("2026-03-14");
+  service.writeScheduleState({ syncCentral: false });
+  expect(service.writeScoutingState({ syncCentral: false })).toEqual({ viewOnly: true });
+  expect(views.writes).toHaveLength(3);
+  expect(JSON.stringify(views.writes)).not.toContain("rejected");
+  expect(rawWrites).toEqual([]);
+  expect(storageApi.writes).toEqual([]);
+
+  const reload = createHarness(options).service;
+  expect(reload.readPeriodizationState()).toMatchObject({ selectedDate: "2026-03-14", days: { saved: {} } });
+  expect(reload.readScheduleState()).toMatchObject({ selectedDate: "2026-04-03", overviewSpan: 3, visibleEventTypes: ["match"] });
+  expect(reload.readScheduleState().events.map(event => event.id)).toEqual(["saved", "imported"]);
+  expect(reload.readScoutingState()).toMatchObject({
+    activeTab: "database", databaseFilters: { query: "GK" }, reports: [{ id: "saved" }],
+    shadowXi: { selectedSlotId: "gk", boards: ["saved"] },
+  });
+  scope = "coach-team-B";
+  expect(reload.readPeriodizationState().selectedDate).toBe("2026-01-01");
+  expect(reload.readScheduleState().overviewSpan).toBeUndefined();
+  expect(reload.readScoutingState().activeTab).toBe("lists");
+  scope = "";
+  service.selectPeriodizationDate("2026-01-05");
+  service.writeScheduleState({ syncCentral: false });
+  service.writeScoutingState({ syncCentral: false });
+  expect(views.writes).toHaveLength(3);
+  expect(rawWrites).toEqual([]);
+  expect(storageApi.writes).toEqual([]);
+});
+
+test("managed edits are still tracked when tab preferences are unavailable", () => {
+  const { service, storage, rawWrites } = createHarness({
+    views: { getItem() { throw new Error("Denied"); }, setItem() { throw new Error("Quota"); } },
+    bridge: { isCentralKey: () => true, getReadScope: () => "coach-team" },
+    storage: { periodization: "{invalid", scouting: "{invalid" },
+  });
+  service.ensurePeriodizationState();
+  service.ensureScheduleState();
+  service.ensureScoutingState();
+  expect(rawWrites).toEqual([]);
+  expect(storage.writes).toEqual([]);
+  expect(service.writePeriodizationDay("2026-01-01", { load: "low" })).toBe(true);
+  expect(service.writeScheduleState()).toBe(true);
+  service.writeScoutingState();
+  expect(storage.writes.map(([key]) => key)).toEqual(["periodization", "schedule", "scouting"]);
+  expect(JSON.parse(storage.getItem("periodization")).days["2026-01-01"].load).toBe("low");
 });
 
 test("Schedule keeps valid days and notes when normalization cannot update the cache", () => {

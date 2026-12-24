@@ -3,6 +3,7 @@ import test from "node:test";
 import { createDataSafetyRuntimeService } from "../src/core/data-safety-runtime-service.mjs";
 import { createWorkspaceDataRuntimeService } from "../src/core/workspace-data-runtime-service.mjs";
 import { createPeriodizationStateAdapter } from "../src/modules/periodization/periodization-state.mjs";
+import { cloneScheduleState, createDefaultScheduleState, mergeImportedScheduleEvents, scheduleStorageKey } from "../src/modules/schedule/schedule-state.mjs";
 import { defaultScoutingState } from "../src/modules/scouting/scouting-defaults.mjs";
 import { cloneScoutingState } from "../src/modules/scouting/scouting-state.mjs";
 
@@ -30,7 +31,7 @@ const cases = [
     allowedDefault: cloneTransferRoomState({}) },
 ];
 
-function createHarness(initial, quotaLimits = new Map(), transferOptions = {}) {
+function createHarness(initial, quotaLimits = new Map(), transferOptions = {}, bridge = undefined) {
   const values = new Map(initial);
   const writeAttempts = [];
   class TestStorage {
@@ -47,18 +48,19 @@ function createHarness(initial, quotaLimits = new Map(), transferOptions = {}) {
     clear() { values.clear(); }
   }
 
-  const win = { localStorage: new TestStorage(), clearTimeout() {}, setTimeout() { return 0; } };
+  const win = { localStorage: new TestStorage(), footballScienceCentralState: bridge, clearTimeout() {}, setTimeout() { return 0; } };
   const suppressed = new Set();
   const centralWrites = [];
   const dataSafety = createDataSafetyRuntimeService({
-    win, storageConstructor: TestStorage, protectedStorageKeys: cases.map(({ key }) => key),
-    getCentralStateBridge: () => ({ getReadScope: () => "qa-account-team" }),
+    win, storageConstructor: TestStorage, protectedStorageKeys: [scheduleStorageKey, ...cases.map(({ key }) => key)],
+    getCentralStateBridge: () => bridge ?? { getReadScope: () => "qa-account-team" },
     getCentralStateWriteSuppressionKeys: () => suppressed,
     queueCentralStateWrite: (key) => centralWrites.push(key),
   });
   dataSafety.install();
   const workspace = createWorkspaceDataRuntimeService({
     win, ...periodization, periodizationStorageKey: periodizationKey, scoutingStorageKey: scoutingKey,
+    cloneScheduleState, defaultScheduleState: createDefaultScheduleState(), mergeImportedScheduleEvents, scheduleStorageKey,
     cloneScoutingState, defaultScoutingState, rawDataSafetySetItem: dataSafety.rawSetItem,
   });
   let transferState;
@@ -104,6 +106,46 @@ for (const fixture of cases) {
       assert.equal(storedRecord(harness.read(fixture)), storedRecord(allowedDefault));
       assert.equal(storedRecord(JSON.parse(harness.values.get(key))), storedRecord(allowedDefault));
       assert.equal(JSON.parse(harness.values.get(manifestKey)).entries[key], undefined);
+      assert.deepEqual(harness.centralWrites, []);
+    }
+  });
+}
+
+const scheduleCase = {
+  key: scheduleStorageKey, read: workspace => workspace.readScheduleState(),
+  saved: { events: [{ id: "training", date, title: "Saved training" }] },
+  storedRecord: state => state.events[0]?.title, expected: "Saved training",
+};
+
+for (const fixture of [...cases, scheduleCase]) {
+  test(fixture.key + " reads centrally cached content without creating a native copy before or after hydration", () => {
+    const { key, saved, storedRecord, expected } = fixture;
+    let hydrated = false;
+    const bridge = {
+      getReadScope: () => "qa-account-team",
+      isCentralKey: name => name === key,
+      isHydrated: () => hydrated,
+      getCachedValue: name => hydrated && name === key ? JSON.stringify(saved) : null,
+    };
+    const harness = createHarness([], new Map(), {}, bridge);
+    harness.read(fixture);
+    hydrated = true;
+    assert.equal(storedRecord(harness.read(fixture)), expected);
+    assert.equal(harness.values.has(key), false);
+    assert.equal(harness.writeAttempts.some(attempt => attempt.key === key), false);
+    assert.deepEqual(harness.centralWrites, []);
+  });
+
+  test(fixture.key + " read normalization preserves pending and prepared generations byte-for-byte", () => {
+    const { key, saved, storedRecord, expected } = fixture;
+    const raw = JSON.stringify(saved);
+    for (const receipt of [{ pendingCentralSync: true }, { localWritePrepared: true }]) {
+      const manifest = JSON.stringify({ entries: { [key]: receipt } });
+      const harness = createHarness([[key, raw], [manifestKey, manifest]]);
+      assert.equal(storedRecord(harness.read(fixture)), expected);
+      assert.equal(harness.values.get(key), raw);
+      assert.equal(harness.writeAttempts.some(attempt => attempt.key === key), false);
+      assert.deepEqual(JSON.parse(harness.values.get(manifestKey)).entries[key], receipt);
       assert.deepEqual(harness.centralWrites, []);
     }
   });

@@ -2304,6 +2304,7 @@ test("stale in-flight hydration cannot replace an acknowledged Schedule save", a
             const state = JSON.parse(window.localStorage.getItem(key) || "{}");
             return {
               savedEvent: (state.events || []).find((event) => event.id === "training-latest") || null,
+              savedValue: window.localStorage.getItem(key),
               pendingCentralSync: manifest.entries?.[key]?.pendingCentralSync,
               serverRevision: manifest.entries?.[key]?.serverRevision,
               bridgeRevision: window.footballScienceCentralState.getStatus().metadata?.[key]?.revision,
@@ -2313,18 +2314,14 @@ test("stale in-flight hydration cannot replace an acknowledged Schedule save", a
         )
       )
       .toEqual({
-        savedEvent: {
-          id: "training-latest",
-          date: "2026-09-08",
-          time: "",
-          type: "training",
-          title: "Latest acknowledged training",
-          note: "",
-        },
+        savedEvent: savedScheduleState.events[0],
+        savedValue: JSON.stringify(savedScheduleState),
         pendingCentralSync: false,
         serverRevision: 5,
         bridgeRevision: 5,
       });
+    const saved = await tab.page.evaluate(key => JSON.parse(localStorage.getItem(key)), scheduleStateKey);
+    expect(cloneScheduleState(saved).events[0]).toMatchObject({ ...savedScheduleState.events[0], time: "", note: "" });
   } finally {
     releaseStaleRead?.();
     await closeCentralStateContext(tab.context);
@@ -2386,10 +2383,13 @@ test("central Schedule hydration preserves the local selected day", async ({ bro
       .toEqual({
         selectedDate: "2026-05-09",
         selectedMonthIndex: 4,
-        viewMode: "planner",
+        viewMode: localScheduleState.viewMode,
         overviewSpan: 6,
         eventTitles: ["Central Match"],
       });
+    // The planner normalizes legacy view modes in memory. No read should rewrite this old preference.
+    const saved = await tab.page.evaluate(key => JSON.parse(localStorage.getItem(key)), scheduleStateKey);
+    expect(cloneScheduleState(saved)).toMatchObject({ viewMode: "planner", selectedDate: "2026-05-09" });
 
     centralScheduleState.selectedMonthIndex = 1;
     centralScheduleState.selectedDate = "2026-02-01";

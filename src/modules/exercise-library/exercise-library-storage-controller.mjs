@@ -25,6 +25,13 @@ export function createExerciseLibraryStorageController({
   };
   let snapshotRecoveryQueued = false;
 
+  function canAutoRestoreLocalCopy(key) {
+    // A pending legacy generation can temporarily bypass the journal. Reading
+    // its fallback must not overwrite that generation or undo a deletion.
+    const bridge = win.footballScienceCentralState;
+    return !bridge?.isCentralKey?.(key) || bridge.getStatus?.()?.localDev === true;
+  }
+
   function createSessionPlannerLibraryExercise(source = {}) {
     return stateAdapter.createExercise(source);
   }
@@ -165,11 +172,12 @@ export function createExerciseLibraryStorageController({
   }
 
   function queueSessionPlannerExerciseLibrarySnapshotRecovery() {
-    if (snapshotRecoveryQueued) return;
+    if (snapshotRecoveryQueued || !canAutoRestoreLocalCopy(storageKeys.exercises)) return;
     snapshotRecoveryQueued = true;
     findSessionPlannerExerciseLibraryInSnapshots().then((recoveredExercises) => {
       snapshotRecoveryQueued = false;
-      if (!recoveredExercises || readSessionPlannerExerciseLibraryFromStorage(storageKeys.exercises)) return;
+      if (!recoveredExercises || !canAutoRestoreLocalCopy(storageKeys.exercises) ||
+          readSessionPlannerExerciseLibraryFromStorage(storageKeys.exercises)) return;
       const writeResult = writeSessionPlannerExerciseLibraryToStorage(recoveredExercises);
       if (!writeResult.saved) return;
       setExerciseLibrary(writeResult.exercises);
@@ -192,7 +200,7 @@ export function createExerciseLibraryStorageController({
     if (mainLibrary) return mainLibrary.exercises;
     const backupLibrary = readSessionPlannerExerciseLibraryFromStorage(storageKeys.exercisesBackup);
     if (backupLibrary) {
-      writeSessionPlannerExerciseLibraryToStorage(backupLibrary.exercises);
+      if (canAutoRestoreLocalCopy(storageKeys.exercises)) writeSessionPlannerExerciseLibraryToStorage(backupLibrary.exercises);
       return backupLibrary.exercises;
     }
     queueSessionPlannerExerciseLibrarySnapshotRecovery();
@@ -302,7 +310,7 @@ export function createExerciseLibraryStorageController({
     if (mainFolders) return mainFolders.folders;
     const backupFolders = readSessionPlannerExerciseLibraryFoldersFromStorage(storageKeys.foldersBackup);
     if (backupFolders) {
-      writeSessionPlannerExerciseLibraryFoldersToStorage(backupFolders.folders);
+      if (canAutoRestoreLocalCopy(storageKeys.folders)) writeSessionPlannerExerciseLibraryFoldersToStorage(backupFolders.folders);
       return backupFolders.folders;
     }
     return normalizeSessionPlannerExerciseLibraryFolders(createSessionPlannerDefaultExerciseLibraryFolders());

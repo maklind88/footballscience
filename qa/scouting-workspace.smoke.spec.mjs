@@ -265,6 +265,28 @@ test("Scouting non-database tabs do not load the player database payload", async
   }
 });
 
+test("Scouting managed tab changes preserve the original and its durable copy", async ({ page }) => {
+  await seedScoutingAccess(page, { activeTab: "shadow-xi", favoriteRecordIds: ["qa-preserved-favorite"] });
+  const { pageErrors } = await bootApp(page);
+  const readCopies = () => page.evaluate(() => [
+    localStorage.getItem("football-scouting-v1"),
+    localStorage.getItem("football-scouting-durable-state-v1"),
+  ]);
+  await page.evaluate(() => {
+    const bridge = window.footballScienceCentralState;
+    const getStatus = bridge.getStatus;
+    bridge.getStatus = () => ({ ...getStatus(), localDev: false });
+  });
+  const before = await readCopies();
+  await openWorkspace(page, "scouting");
+  await page.locator('.scouting-tab[data-scouting-tab="lists"]').first().click();
+  const readView = () => page.evaluate(() => JSON.parse(sessionStorage.getItem("football-scouting-v1:view-v1")));
+  await expect.poll(readView).toMatchObject({ activeTab: "lists" });
+  expect(await readView()).not.toHaveProperty("favoriteRecordIds");
+  expect(await readCopies()).toEqual(before);
+  expect(pageErrors).toEqual([]);
+});
+
 for (const restoredProfile of [false, true]) {
   test(`Scouting monitor opens Database with restored profile ${restoredProfile}`, async ({ page }) => {
     await seedScoutingAccess(page, {

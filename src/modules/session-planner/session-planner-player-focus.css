@@ -59,3 +59,16 @@
   background: var(--fs-control-action);
   color: var(--fs-control-action-text);
 }
+
+#sessionPlannerWorkspace .gm-position-focus.is-goalkeeper .gm-position-focus-fields label {
+  grid-template-columns: 4em minmax(0, 1fr);
+  align-items: center;
+  gap: .55rem;
+  color: var(--fs-text-muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+#sessionPlannerWorkspace .gm-position-focus.is-goalkeeper .gm-position-focus-actions .gm-primary {
+  width: 100%;
+}

@@ -31,9 +31,17 @@ const scopeFields = (scope) => ({
   p_actor_id: scope.actor.id, p_organization_id: scope.organizationId, p_team_id: scope.teamId,
 });
 
-async function projectPositionFocus(value) {
+async function focusPosition(positionId, { sessionScoped }) {
+  if (positionId === "GK" && sessionScoped) {
+    const { goalkeeperPosition } = await import("../../src/modules/session-planner/session-goalkeeper-focus.mjs");
+    return goalkeeperPosition;
+  }
   const { gameModelPositions } = await import("../../src/modules/game-model/catalog.mjs");
-  if (!gameModelPositions.some(({ id }) => id === value?.positionId) || !validRevision(value.revision, 1)) {
+  return gameModelPositions.find(({ id }) => id === positionId);
+}
+
+async function projectPositionFocus(value, activityId) {
+  if (!await focusPosition(value?.positionId, { sessionScoped: Boolean(activityId) }) || !validRevision(value.revision, 1)) {
     throw new Error(unavailable);
   }
   return { positionId: value.positionId, revision: value.revision, items: projectPublishedItems(value.items) };
@@ -47,7 +55,7 @@ async function readGameModelPositionFocuses(scope, { activityId, rpc = callCheck
     ? await rpc("read_staff_game_model_session_focuses", { ...scopeFields(scope), p_activity_id: activityId })
     : await rpc("read_staff_game_model_position_focuses", scopeFields(scope));
   if (!Array.isArray(rows)) return fail(503, unavailable);
-  return { ok: true, positionFocuses: await Promise.all(rows.map(projectPositionFocus)) };
+  return { ok: true, positionFocuses: await Promise.all(rows.map((row) => projectPositionFocus(row, activityId))) };
 }
 
 async function saveGameModelPositionFocus(scope, value, {
@@ -56,9 +64,9 @@ async function saveGameModelPositionFocus(scope, value, {
   if (!scope?.ok || !hasModulePermission(scope.actor, "game-model", "write")) {
     return fail(403, "You do not have permission to publish position focus.");
   }
-  const { gameModelPositions, gameModelActionForFocus } = await import("../../src/modules/game-model/catalog.mjs");
+  const { gameModelActionForFocus } = await import("../../src/modules/game-model/catalog.mjs");
   if (!record(value) || Object.keys(value).length !== 3
-    || !gameModelPositions.some(({ id }) => id === value.positionId)
+    || !await focusPosition(value.positionId, { sessionScoped: Boolean(activityId) })
     || !validRevision(value.revision) || value.revision === maxRevision
     || !Array.isArray(value.items) || value.items.length > 2 || !value.items.every(validItemReference)
     || new Set(value.items.map(({ id }) => id)).size !== value.items.length) {
@@ -66,7 +74,14 @@ async function saveGameModelPositionFocus(scope, value, {
   }
 
   let snapshots = [];
-  if (value.items.length) {
+  if (value.positionId === "GK") {
+    const { goalkeeperFocusActions } = await import("../../src/modules/session-planner/session-goalkeeper-focus.mjs");
+    for (const reference of value.items) {
+      const action = goalkeeperFocusActions.find(({ id, revision }) => id === reference.id && revision === reference.revision);
+      if (!action) return fail(409, "Choose a current goalkeeper focus for this session.");
+      snapshots.push({ ...reference, title: action.title, when: action.when });
+    }
+  } else if (value.items.length) {
     const catalog = await readCatalog(scope);
     if (!catalog.ok) return catalog;
     snapshots = value.items.flatMap((reference) => {
@@ -89,7 +104,7 @@ async function saveGameModelPositionFocus(scope, value, {
     return fail(409, "A selected action changed or is unavailable. Reload Game Model before publishing.");
   }
   if (result?.state !== "saved") return fail(503, unavailable);
-  return { ok: true, positionFocus: await projectPositionFocus(result.positionFocus) };
+  return { ok: true, positionFocus: await projectPositionFocus(result.positionFocus, activityId) };
 }
 
 function positionForSquadPlayer(player = {}) {
@@ -100,10 +115,12 @@ function positionForSquadPlayer(player = {}) {
 }
 
 async function readPlayerPositionFocus({ actor, player, date, activities }, { rpc = callCheckinRpc } = {}) {
-  const { defaultGameModelItems, gameModelActionForFocus, gameModelPositions } = await import("../../src/modules/game-model/catalog.mjs");
+  if (!activities.length) return null;
+  const { defaultGameModelItems, gameModelActionForFocus } = await import("../../src/modules/game-model/catalog.mjs");
   const positionId = positionForSquadPlayer(player);
-  const position = gameModelPositions.find(({ id }) => id === positionId);
-  if (!position || !activities.length) return null;
+  const position = await focusPosition(positionId, { sessionScoped: true });
+  if (!position) return null;
+  const { goalkeeperFocusActions } = await import("../../src/modules/session-planner/session-goalkeeper-focus.mjs");
   const byActivity = new Map(activities.map((activity) => [activity.id, activity]));
   const result = await rpc("read_player_game_model_session_focuses", {
     p_user_id: actor.id, p_player_id: player.id, p_position_id: position.id, p_activity_ids: [...byActivity.keys()],
@@ -115,7 +132,9 @@ async function readPlayerPositionFocus({ actor, player, date, activities }, { rp
     const { title, time } = byActivity.get(activityId);
     byActivity.delete(activityId);
     const items = projectPublishedItems(raw)
-      .filter((item) => item.revision > 0 || gameModelActionForFocus(defaultGameModelItems, item.id, position.id))
+      .filter((item) => position.id === "GK"
+        ? goalkeeperFocusActions.some(({ id, revision }) => item.id === id && item.revision === revision)
+        : item.revision > 0 || gameModelActionForFocus(defaultGameModelItems, item.id, position.id))
       .map(({ title, when }) => ({ title, when }));
     return items.length ? [{ activityId, title, time, items }] : [];
   });

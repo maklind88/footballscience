@@ -1,5 +1,8 @@
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 import { gameModelPositions, gameModelSubPhases } from "./catalog.mjs";
+import {
+  goalkeeperFocusActions, goalkeeperFocusFields, goalkeeperPosition,
+} from "../session-planner/session-goalkeeper-focus.mjs";
 
 const esc = (value) => escapeHtml(value ?? "");
 
@@ -20,28 +23,30 @@ function renderFocusSchedule({ focusSchedule, focusActivityId, loading, saving }
 }
 
 export function getPositionFocusSelection(model) {
-  const position = gameModelPositions.find(({ id }) => id === model.positionId);
+  const isGK = model.focusMode === "gk";
+  const position = isGK ? goalkeeperPosition : gameModelPositions.find(({ id }) => id === model.positionId);
   if (!position || !Array.isArray(model.catalog?.positionFocuses)) return null;
-  if (model.focusSchedule && !model.catalog.focusSchedule?.activityId) return null;
+  if ((isGK || model.focusSchedule) && !model.catalog.focusSchedule?.activityId) return null;
   const saved = model.catalog.positionFocuses.find(({ positionId }) => positionId === position.id) ??
     { positionId: position.id, revision: 0, items: [] };
-  const candidates = model.items.filter((item) =>
+  const candidates = isGK ? goalkeeperFocusActions : model.items.filter((item) =>
     item.kind === "individual-action" && !item.archived && item.positionIds?.includes(position.id));
   const byId = new Map(candidates.map((item) => [item.id, item]));
   const slots = [0, 1].map((index) => {
-    const id = model.positionFocusDraft?.[index] ?? saved.items[index]?.id;
+    const id = model.focusByMode[model.focusMode].draft?.[index] ?? saved.items[index]?.id;
     return byId.get(id) ?? null;
   });
   const selected = slots.filter(Boolean);
   const published = saved.items.filter((item) => byId.get(item.id)?.revision === item.revision);
   const changed = saved.items.length !== selected.length ||
     selected.some((item, index) => item.id !== saved.items[index]?.id || item.revision !== saved.items[index]?.revision);
-  return { position, saved, candidates, slots, selected, published, changed };
+  return { position, saved, candidates, slots, selected, published, changed, isGK };
 }
 
-function focusOptions(candidates, activeId, otherId) {
-  return gameModelSubPhases.map((phase) => {
-    const actions = candidates.filter(({ subPhaseId }) => subPhaseId === phase.id);
+function focusOptions({ candidates, isGK }, activeId, otherId) {
+  const groups = isGK ? goalkeeperFocusFields : gameModelSubPhases;
+  return groups.map((phase) => {
+    const actions = candidates.filter(({ subPhaseId }) => subPhaseId === (isGK ? phase.key : phase.id));
     if (!actions.length) return "";
     return `<optgroup label="${esc(phase.label)}">${actions.map(({ id, title }) => `
       <option value="${esc(id)}"${id === activeId ? " selected" : ""}${id === otherId ? " disabled" : ""}>${esc(title)}</option>`
@@ -54,8 +59,8 @@ function pickAction(selection, index) {
   const otherId = selection.slots[1 - index]?.id;
   return `<label>Focus ${index + 1}
     <select data-gm-focus-slot="${index}">
-      <option value="">No action</option>
-      ${focusOptions(selection.candidates, activeId, otherId)}
+      <option value="">${selection.isGK ? (index ? "Optional" : "Choose topic") : "No action"}</option>
+      ${focusOptions(selection, activeId, otherId)}
     </select>
   </label>`;
 }
@@ -71,9 +76,13 @@ function playerPreview(items, label) {
 
 function renderSelection(model, selection) {
   const { saved, selected, published, changed } = selection;
-  const { editable, saving, loading, positionFocusError, positionFocusStatus, positionFocusConflict } = model;
+  const { editable, saving, loading } = model;
+  const { error, status, conflict } = model.focusByMode[model.focusMode];
   const inactive = saving || loading;
   const isRemoving = !selected.length && saved.items.length;
+  const submitLabel = selection.isGK
+    ? (isRemoving ? "Remove GK focus" : "Publish to goalkeepers")
+    : (isRemoving ? "Remove player app focus" : "Publish to player app");
   return editable ? `<form data-gm-position-focus aria-label="Publish position focus" aria-busy="${saving}">
       <fieldset aria-label="Choose up to two actions for Home"${inactive ? " disabled" : ""}>
         <div class="gm-position-focus-fields">
@@ -86,13 +95,11 @@ function renderSelection(model, selection) {
       </p>` : ""}
       ${playerPreview(selected, "Player app preview")}
       <div class="gm-position-focus-actions">
-        <button type="submit" class="gm-primary"${inactive || !changed || positionFocusConflict ? " disabled" : ""}>${
-          isRemoving ? "Remove player app focus" : "Publish to player app"
-        }</button>
-        ${positionFocusConflict ? `<button type="button" data-gm-focus-reload${inactive ? " disabled" : ""}>Reload latest</button>` : ""}
+        <button type="submit" class="gm-primary"${inactive || !changed || conflict ? " disabled" : ""}>${submitLabel}</button>
+        ${conflict ? `<button type="button" data-gm-focus-reload${inactive ? " disabled" : ""}>Reload latest</button>` : ""}
       </div>
-      ${positionFocusError ? `<p data-gm-focus-feedback tabindex="-1" class="gm-position-focus-error" role="alert">${esc(positionFocusError)}</p>` :
-        positionFocusStatus ? `<p data-gm-focus-feedback tabindex="-1" class="gm-position-focus-notice" role="status">${esc(positionFocusStatus)}</p>` : ""}
+      ${error ? `<p data-gm-focus-feedback tabindex="-1" class="gm-position-focus-error" role="alert">${esc(error)}</p>` :
+        status ? `<p data-gm-focus-feedback tabindex="-1" class="gm-position-focus-notice" role="status">${esc(status)}</p>` : ""}
     </form>` : playerPreview(published, "Published position focus");
 }
 
@@ -100,13 +107,14 @@ export function renderPositionFocusPanel(model) {
   const { catalog, catalogError, error, reloadAfterError, loading, saving, positionId } = model;
   const selection = getPositionFocusSelection(model);
   const hasPositions = Array.isArray(catalog?.positionFocuses);
-  const canChoosePosition = hasPositions && (!model.focusSchedule || Boolean(catalog.focusSchedule?.activityId));
+  const isGK = model.focusMode === "gk";
+  const canChoosePosition = !isGK && hasPositions && (!model.focusSchedule || Boolean(catalog.focusSchedule?.activityId));
   const unavailable = catalog && !hasPositions ? "Player app focus is unavailable for this team." : "";
   const notice = catalogError || error || unavailable;
   return `<div class="gm-workspace gm-position-focus-surface">
-    <section class="gm-position-focus" aria-labelledby="gm-position-focus-title">
+    <section class="gm-position-focus${isGK ? " is-goalkeeper" : ""}" aria-labelledby="gm-position-focus-title">
       <header>
-        <h3 id="gm-position-focus-title" data-gm-heading tabindex="-1">Player app focus</h3>
+        <h3 id="gm-position-focus-title" data-gm-heading tabindex="-1">${isGK ? "GK app focus" : "Player app focus"}</h3>
         ${selection ? `<p>${selection.published.length
           ? `${selection.published.length} published` : "Not published"}</p>` : ""}
       </header>

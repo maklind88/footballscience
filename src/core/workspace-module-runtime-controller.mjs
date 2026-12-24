@@ -81,7 +81,7 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
   let positionFocusRoot = null;
   let positionFocusRuntime = null;
 
-  function mountSessionPlayerAppFocus(slot, selectedDate) {
+  function mountSessionPlayerAppFocus(slot, selectedDate, trainingMode) {
     if (!slot) {
       positionFocusRuntime?.reset();
       return;
@@ -104,7 +104,7 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
         positionFocusOnly: true,
       });
     }
-    positionFocusRuntime.render(selectedDate);
+    positionFocusRuntime.render(selectedDate, trainingMode);
     if (positionFocusRoot.parentElement !== slot) slot.replaceChildren(positionFocusRoot);
   }
 

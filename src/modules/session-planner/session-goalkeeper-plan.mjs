@@ -1,16 +1,10 @@
+import { goalkeeperFocusFields } from "./session-goalkeeper-focus.mjs";
 import { preserveOmittedTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
 import { isValidGoalkeeperDiagram } from "./session-goalkeeper-pitch.mjs";
 
 export const goalkeeperPlanLimits = Object.freeze({ blocks: 40, title: 160, minutes: 180, text: 4000 });
 
-export const goalkeeperFocusFields = [
-  { key: "phase", label: "Phase", choices: ["Defending the Goal", "Defending the Area", "Defending the Space"] },
-  { key: "subPhase", label: "Sub-Phase", choices: [
-    "Shot-stopping", "Reaction Saves", "Recoveries", "Passing Zone Entries",
-    "1v1: Block/Spread/Smother", "Crossing", "Clearances",
-  ] },
-  { key: "possessionFocus", label: "In-Possession Focus", choices: ["Playing Around", "Playing Through", "Playing Over"] },
-];
+export { goalkeeperFocusFields };
 export const goalkeeperTextFields = ["principles", "postSessionNotes"];
 const planFields = [...goalkeeperFocusFields.map(({ key }) => key), ...goalkeeperTextFields];
 const planKeys = new Set(["blocks", "joinBlockId", ...planFields]);

@@ -141,10 +141,84 @@ test("position focus uses active same-position revisions and serves an ordered p
   expect(calls.at(-1)).toEqual(["read_player_game_model_session_focuses", {
     p_user_id: actorId, p_player_id: player.id, p_position_id: "CMF-6", p_activity_ids: [training.id, afternoon.id],
   }]);
-  for (const primaryRole of ["GK", "LWB", "RWB", ""]) {
+  for (const primaryRole of ["LWB", "RWB", ""]) {
     expect(await readPlayerPositionFocus({ ...input, player: { ...player, primaryRole } }, { rpc })).toBeNull();
   }
   expect(calls).toHaveLength(writes + 1);
+});
+
+test("GK session focus publishes ordered goalkeeper cues only to the bound goalkeeper", async () => {
+  const scope = { ok: true, teamId, organizationId, actor: { id: actorId, role: "coach" } };
+  const items = ["gk-shot-stopping", "gk-crossing"].map((id) => ({ id, revision: 0 }));
+  const selection = { positionId: "GK", revision: 0, items };
+  let saved;
+  const rpc = async (name, fields) => {
+    if (name === "save_game_model_session_focus") {
+      expect(fields).toMatchObject({
+        p_actor_id: actorId, p_organization_id: organizationId, p_team_id: teamId,
+        p_activity_id: training.id, p_position_id: "GK", p_expected_revision: 0,
+      });
+      expect(fields.p_items).toEqual([
+        { ...items[0], title: "Shot-stopping", when: expect.stringMatching(/\S/) },
+        { ...items[1], title: "Crossing", when: expect.stringMatching(/\S/) },
+      ]);
+      saved = { positionId: fields.p_position_id, revision: 1, items: fields.p_items };
+      return { state: "saved", positionFocus: saved };
+    }
+    expect(name).toBe("read_staff_game_model_session_focuses");
+    expect(fields.p_activity_id).toBe(training.id);
+    return [saved];
+  };
+  const service = { rpc, activityId: training.id, readCatalog: async () => ({ ok: true, items: defaultGameModelItems }) };
+  const result = await saveGameModelPositionFocus(scope, selection, service);
+  expect(result).toEqual({ ok: true, positionFocus: saved });
+  expect(await readGameModelPositionFocuses(scope, service)).toEqual({ ok: true, positionFocuses: [saved] });
+
+  const actor = { id: actorId, role: "guest", status: "active", playerOnly: true };
+  const keeper = { id: "keeper", primaryRole: "GK" };
+  const midfielder = { id: "midfielder", primaryRole: "6", secondaryRoles: ["GK"] };
+  const playerHandler = (bound) => createPlayerPositionFocusHandler({
+    config: () => ({}), bind: async () => ({ actor, playerId: bound.id }),
+    readRoster: async () => [keeper, midfielder], readTrainingSessions: async () => [training, afternoon],
+    now: () => new Date(`${trainingDate}T17:00:00Z`),
+    readFocus: (input) => readPlayerPositionFocus(input, { rpc: async (name, fields) => {
+      expect(name).toBe("read_player_game_model_session_focuses");
+      expect(fields).toEqual({
+        p_user_id: actorId, p_player_id: bound.id, p_position_id: bound === keeper ? "GK" : "CMF-6",
+        p_activity_ids: [training.id, afternoon.id],
+      });
+      // Even a misplaced revision-zero snapshot must match the player's primary role.
+      return [{ activityId: training.id, items: saved.items }];
+    } }),
+  });
+  const url = "/api/player-app?operation=position-focus&positionId=GK&playerId=keeper";
+  expect((await invoke(playerHandler(midfielder), { url })).body).toEqual({ ok: true, positionFocus: null });
+  expect((await invoke(playerHandler(keeper), { url })).body).toEqual({ ok: true, positionFocus: {
+    date: trainingDate, positionLabel: "GK", sessions: [{
+      activityId: training.id, title: training.title, time: training.time,
+      items: saved.items.map(({ title, when }) => ({ title, when })),
+    }],
+  } });
+});
+
+test("GK focus rejects legacy publication, cross-position actions and forged snapshots before writing", async () => {
+  const scope = { ok: true, teamId, organizationId, actor: { id: actorId, role: "coach" } };
+  const cue = { id: "gk-shot-stopping", revision: 0 };
+  const selection = { positionId: "GK", revision: 0, items: [cue] };
+  const service = {
+    rpc: async () => { throw new Error("Invalid focus reached the database."); },
+    readCatalog: async () => ({ ok: true, items: defaultGameModelItems }),
+  };
+  expect(await saveGameModelPositionFocus(scope, selection, service)).toMatchObject({ ok: false });
+  for (const invalid of [
+    { ...selection, positionId: "CMF-6" },
+    { ...selection, items: [{ id: actionId, revision: 0 }] },
+    { ...selection, items: [{ ...cue, revision: 1 }] },
+    { ...selection, items: [{ ...cue, title: "Injected title" }] },
+  ]) {
+    expect(await saveGameModelPositionFocus(scope, invalid, { ...service, activityId: training.id }))
+      .toMatchObject({ ok: false });
+  }
 });
 
 test("position focus reads the bound official squad player without a client selector", async () => {

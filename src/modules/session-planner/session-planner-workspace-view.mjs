@@ -114,6 +114,7 @@ export function createSessionPlannerWorkspaceView({
     mountSessionPlayerAppFocus?.(
       ui.sessionPlannerWorkspace.querySelector("[data-session-player-app-focus]"),
       local.sessionPlannerState.selectedDate,
+      goalkeeperPlan.getMode(),
     );
     if (focusedControl?.isConnected) focusedControl.focus({ preventScroll: true });
     if (focusPlayerBoard) {

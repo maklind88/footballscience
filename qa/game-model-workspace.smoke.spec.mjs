@@ -24,6 +24,10 @@ const starterItems = [
 ];
 
 const singleTrainingId = "qa-training";
+const gkSeeds = [
+  { id: "gk-shot-stopping", revision: 0, title: "Shot-stopping", when: "Sub-Phase" },
+  { id: "gk-crossing", revision: 0, title: "Crossing", when: "Sub-Phase" },
+];
 
 async function mockCatalog(page, { canEdit = true, items = starterItems, extraItems = [], focuses, sessionFocuses, trainings } = {}) {
   const rows = structuredClone([...items, ...extraItems]);
@@ -68,6 +72,12 @@ async function mockCatalog(page, { canEdit = true, items = starterItems, extraIt
       const focus = {
         positionId, revision: revision + 1,
         items: items.map(({ id, revision: itemRevision }) => {
+          if (positionId === "GK") {
+            expect(focusDate).toBeTruthy();
+            const seed = gkSeeds.find((row) => row.id === id && row.revision === itemRevision);
+            expect(seed).toBeDefined();
+            return seed;
+          }
           const item = rows.find((row) =>
             row.id === id && row.revision === itemRevision && row.positionIds.includes(positionId) && !row.archived);
           expect(item).toBeTruthy();
@@ -226,7 +236,10 @@ test("main navigation opens Game Model and staff can create, edit and archive an
 test("read-only staff see Game Model actions and published focus in Session Planner", async ({ page }) => {
   const { id, revision, title, when } = starterItems[2];
   const { writes } = await mockCatalog(page, {
-    canEdit: false, sessionFocuses: [{ positionId: "CMF-6", revision: 1, items: [{ id, revision, title, when }] }],
+    canEdit: false, sessionFocuses: [
+      { positionId: "CMF-6", revision: 1, items: [{ id, revision, title, when }] },
+      { positionId: "GK", revision: 1, items: [gkSeeds[0]] },
+    ],
   });
   const workspace = await openGameModel(page);
   await chooseBuildUp(workspace);
@@ -244,6 +257,12 @@ test("read-only staff see Game Model actions and published focus in Session Plan
   await expect(panel.getByRole("list", { name: "Published position focus" })).toContainText(title);
   await expect(panel.getByRole("form")).toHaveCount(0);
   await expect(panel.getByRole("button")).toHaveCount(0);
+  await sessions.getByRole("button", { name: "GK mode", exact: true }).click();
+  const gkPanel = slot.getByRole("region", { name: "GK app focus", exact: true });
+  await expect(gkPanel.getByRole("listitem")).toContainText(gkSeeds[0].title);
+  await expect(gkPanel).not.toContainText(title);
+  await expect(gkPanel.getByRole("combobox")).toHaveCount(0);
+  await expect(gkPanel.getByRole("button")).toHaveCount(0);
   expect(writes).toHaveLength(0);
 });
 
@@ -292,9 +311,21 @@ test("staff publish and remove two ordered player app actions from Session Plann
   expect(await panel.evaluate((section) => section.scrollWidth - section.clientWidth)).toBeLessThanOrEqual(1);
 
   await sessions.getByRole("button", { name: "GK mode", exact: true }).click();
+  const gkPanel = slot.getByRole("region", { name: "GK app focus", exact: true });
+  const gkFirst = gkPanel.getByRole("combobox", { name: "Focus 1", exact: true });
+  await expect(gkFirst).toHaveValue("");
+  await expect(panel).toHaveCount(0);
+  await expect(gkPanel.getByRole("combobox", { name: "Position", exact: true })).toHaveCount(0);
+  await expect(gkPanel).not.toContainText(first.title);
+  await gkFirst.selectOption("gk-crossing");
+  expect(await gkPanel.evaluate((section) => section.scrollWidth - section.clientWidth)).toBeLessThanOrEqual(1);
+  await sessions.getByRole("button", { name: "Team mode", exact: true }).click();
   await expect(position).toHaveValue("CMF-6");
+  await expect(position.locator('option[value="GK"]')).toHaveCount(0);
   await expect(primary).toHaveValue(second.id);
   await expect(secondary).toHaveValue(first.id);
+  await sessions.getByRole("button", { name: "GK mode", exact: true }).click();
+  await expect(gkFirst).toHaveValue("gk-crossing");
   await sessions.getByRole("button", { name: "Team mode", exact: true }).click();
 
   const preview = panel.getByRole("list", { name: "Player app preview" });
@@ -322,6 +353,55 @@ test("staff publish and remove two ordered player app actions from Session Plann
   await panel.getByRole("button", { name: "Remove player app focus" }).click();
   await expect(panel.getByRole("status")).toHaveText("Focus removed from the player app.");
   expect(writes[1]).toEqual({ teamId, focusDate, activityId: singleTrainingId, positionFocus: { positionId: "CMF-6", revision: 1, items: [] } });
+});
+
+test("Session Planner publishes and removes GK focus for the chosen training only", async ({ page }) => {
+  const date = "2026-12-07";
+  await page.clock.setFixedTime(new Date(`${date}T17:00:00Z`));
+  const { writes } = await mockCatalog(page, {
+    trainings: { [date]: [
+      { id: "qa-am", title: "Morning training", time: "09:00" },
+      { id: "qa-pm", title: "Afternoon training", time: "15:00" },
+    ] },
+  });
+  await openStaffHome(page);
+  const sessions = await selectSessionPlanner(page);
+  await sessions.locator(`[data-session-date="${date}"]`).click();
+  const team = sessions.getByRole("region", { name: "Player app focus", exact: true });
+  await team.getByRole("combobox", { name: "Training session" }).selectOption("qa-pm");
+  await expect(team.getByRole("combobox", { name: "Position", exact: true })).toBeVisible();
+  await sessions.getByRole("button", { name: "GK mode", exact: true }).click();
+  const panel = sessions.getByRole("region", { name: "GK app focus", exact: true });
+  const training = panel.getByRole("combobox", { name: "Training session" });
+  const primary = panel.getByRole("combobox", { name: "Focus 1", exact: true });
+  const secondary = panel.getByRole("combobox", { name: "Focus 2", exact: true });
+  const publish = panel.getByRole("button", { name: "Publish to goalkeepers", exact: true });
+  await expect(training).toHaveValue("qa-pm");
+  await expect(publish).toBeDisabled();
+  await primary.selectOption("gk-shot-stopping");
+  await expect(secondary.locator('option[value="gk-shot-stopping"]')).toHaveJSProperty("disabled", true);
+  await secondary.selectOption("gk-crossing");
+  const preview = panel.getByRole("list", { name: "Player app preview" });
+  await expect(preview.getByRole("listitem")).toContainText(["Shot-stopping", "Crossing"]);
+  expect(writes).toHaveLength(0);
+  await publish.click();
+  await expect(panel.getByRole("status")).toHaveText("Published to the player app.");
+  const scope = { teamId, focusDate: date, activityId: "qa-pm" };
+  expect(writes).toEqual([{ ...scope, positionFocus: {
+    positionId: "GK", revision: 0, items: gkSeeds.map(({ id, revision }) => ({ id, revision })),
+  } }]);
+  await training.selectOption("qa-am");
+  await expect(primary).toHaveValue("");
+  await expect(secondary).toHaveValue("");
+  await training.selectOption("qa-pm");
+  await expect(primary).toHaveValue("gk-shot-stopping");
+  await expect(secondary).toHaveValue("gk-crossing");
+  await primary.selectOption("");
+  await secondary.selectOption("");
+  await panel.getByRole("button", { name: "Remove GK focus", exact: true }).click();
+  await expect(panel.getByRole("status")).toHaveText("Focus removed from the player app.");
+  expect(writes).toHaveLength(2);
+  expect(writes[1]).toEqual({ ...scope, positionFocus: { positionId: "GK", revision: 1, items: [] } });
 });
 
 test("Session Planner scopes position focus to the selected date and training", async ({ page }) => {

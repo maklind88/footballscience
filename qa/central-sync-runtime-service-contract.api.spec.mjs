@@ -1406,6 +1406,7 @@ for (const [name, key, draft] of [
   test(`central sync runtime preserves a conflicted ${name} edit instead of force-hydrating it away`, async () => {
     const value = JSON.stringify(draft);
     const harness = createServiceHarness({
+      getReadScope: () => "actor-A",
       syncResult: { ok: false, conflict: true, status: 409, currentRevision: 10 },
       hydrateResult: true,
       onHydrate: ({ rawValues }) => rawValues.set(key, "newer server value"),

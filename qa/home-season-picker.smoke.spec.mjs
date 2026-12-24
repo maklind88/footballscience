@@ -1196,6 +1196,7 @@ easternTest("Home aligns single-title fixtures and shows only the published club
   await expect(rows.nth(2).locator(".is-lift svg")).toBeVisible();
   await expect(rows.nth(3).locator(".is-idp svg")).toBeVisible();
   await expect(rows.nth(1).locator(".home-copy small")).toHaveText("Pitch 1");
+  await expect(page.locator(".home-banner .home-feature-place")).toHaveText("Pitch 1");
   await expect(rows.nth(2).locator(".home-copy small")).toHaveText("Locker room");
   await expect(rows.nth(3).locator(".home-copy small")).toHaveCount(0);
   await expect(page.locator(".home-day-list")).not.toContainText(/Team agenda|NCC Schedule/);
@@ -1226,6 +1227,7 @@ easternTest("Home aligns single-title fixtures and shows only the published club
     });
     expect(offset).toBeLessThan(1);
     await banner.screenshot({ path: info.outputPath("home-single-" + width + ".png") });
+    await page.locator(".home-feature").screenshot({ path: info.outputPath("home-date-" + width + ".png") });
   }
 });
 

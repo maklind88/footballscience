@@ -37,9 +37,3 @@ export function homeIcon(name) {
   return `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name] || icons.cal}"/></svg>`;
 }
-
-export const homeField = `<svg class="home-field" aria-hidden="true" viewBox="0 0 180 240" preserveAspectRatio="xMaxYMid slice">
-  <g transform="rotate(-14 100 120)" fill="none" stroke="currentColor" stroke-width="1.2">
-    <path d="M145-20v280M145 39H79v162h66M145 83h-22v74h22M79 91a36 36 0 0 0 0 58"/>
-    <circle cx="101" cy="120" r="1.8" fill="currentColor" stroke="none"/>
-  </g></svg>`;

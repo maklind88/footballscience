@@ -140,7 +140,21 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
     await expect(training).toHaveClass(/is-next/);
     await expect(training.locator(".home-timing")).toHaveText("10:00 75 min");
     await expect(training.locator(".home-symbol.is-pitch svg")).toBeVisible();
-    await expect(page.locator(".home-banner")).toContainText("10:00–11:15");
+    const banner = page.locator(".home-banner");
+    const date = banner.locator("time.home-date");
+    await expect(date).toHaveAttribute("datetime", "2026-05-09");
+    await expect(date).toHaveAttribute("aria-label", "Sat 9 May 2026");
+    await expect(date.locator("strong")).toHaveText("09");
+    await expect(date.locator("small")).toHaveText("May 2026");
+    await expect(banner).toContainText("10:00–11:15");
+    await expect(banner.locator(".home-feature-place")).toHaveCount(0);
+    expect(await banner.evaluate(node => {
+      const strip = node.querySelector("time").getBoundingClientRect();
+      const box = node.getBoundingClientRect();
+      const heading = node.querySelector("h2").getBoundingClientRect();
+      return Math.abs(strip.left - box.left) < 1 && Math.abs(strip.height - box.height) <= 1
+        && strip.right < heading.left && node.scrollWidth <= node.clientWidth;
+    })).toBe(true);
     await expect(page.locator(".home-meetings .home-check")).toHaveCount(2);
     await expect(page.locator(".home-actions")).toContainText("Open session");
     expect(await timeline.locator(".home-row").evaluateAll(rows => rows.every(row => {
@@ -195,6 +209,7 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
     await page.clock.fastForward(22000);
     await expect(training).toBeFocused();
     await expect(training.locator(".home-check")).toBeVisible();
+    await expect(banner.locator(".home-check")).toBeVisible();
     await expect(training.locator(".home-timing")).toHaveCount(0);
     await expect(timeline.locator(".home-check")).toHaveCount(3);
     await training.click();
@@ -247,6 +262,9 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
     await calendar.getByRole("button", { name: "Next month" }).click();
     await expect(calendar.getByRole("heading")).toHaveText("June 2026");
     await expect(meetingDates).toHaveText(["Mon 1 Jun 2026", "Mon 1 Jun 2026"]);
+    await expect(date).toHaveAttribute("datetime", "2026-06-01");
+    await expect(date.locator("strong")).toHaveText("01");
+    await expect(date.locator("small")).toHaveText("Jun 2026");
     await page.locator('[data-dashboard-presentation-type="technical"] [data-dashboard-open-presentation]').click();
     await expect(page.locator("#dashboardGrid")).toHaveAttribute("data-presented-date", "2026-06-01");
     await calendar.getByRole("button", { name: "Previous month" }).click();

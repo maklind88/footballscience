@@ -1,10 +1,13 @@
 import { escapeHtml as esc } from "../../core/runtime-ui-helpers.mjs";
 import { formatHomeDate, isDateInHomeSeason } from "./home-season-dates.mjs";
-import { homeField, homeIcon as icon } from "./home-icons.mjs";
+import { homeIcon as icon } from "./home-icons.mjs";
 import { renderDayBirthdays } from "./home-birthdays.mjs";
 
 const dayLabel = new Intl.DateTimeFormat("en-GB", {
   weekday: "long", month: "long", day: "numeric", timeZone: "UTC",
+});
+const calendarDate = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short", day: "2-digit", month: "short", year: "numeric", timeZone: "UTC",
 });
 const badge = (name) => `<span class="home-symbol is-${name}">${icon(name)}</span>`;
 const tick = `<span class="home-check" role="img" aria-label="Ended">${icon("check")}</span>`;
@@ -42,24 +45,38 @@ function heroActions(day, access) {
     : details ? `data-home-activity="${main.index}"` : access.schedule ? `data-dashboard-open-schedule-date="${esc(date)}"` : "";
   if (!target) return "";
   if (main?.type === "match" && access.matchDate === date) {
-    return `<button type="button" data-home-pick="match-squad">${icon("staff")}Match squad ${icon("arrow")}</button>
+    return `<button type="button" data-home-pick="match-squad">Match squad ${icon("arrow")}</button>
       <button type="button" data-home-pick="starting-xi">Starting XI ${icon("right")}</button>`;
   }
-  return `<button type="button" ${target}>${badge(main?.icon || "cal")}
+  return `<button type="button" ${target}>
       ${training && access.session ? "Open session" : details ? "View activity" : main ? "Open Schedule" : "Day schedule"} ${icon("arrow")}</button>
     ${training && access.period ? `<button type="button" data-dashboard-open-periodization-date="${esc(date)}">Periodization ${icon("go")}</button>` : ""}`;
+}
+
+function dateColumn(value) {
+  const label = formatHomeDate(value);
+  if (!label) return "";
+  const parts = calendarDate.formatToParts(new Date(value + "T00:00:00Z"));
+  const { weekday, day, month, year } = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `<time class="home-date" datetime="${esc(value)}" aria-label="${esc(label)}">
+    <span>${weekday}</span><strong>${day}</strong><small>${month} ${year}</small>
+  </time>`;
 }
 
 export function renderHomeFeature(day, access = {}) {
   const { main, date } = day;
   const title = main?.title || (access.schedule === false ? "Day overview" : "No activities");
-  const detail = main?.ended ? tick : main ? icon("clock") + (main.type === "match" && main.time ? "Kick-off " : "") + esc(activityLabel(main)) : "";
+  const kickOff = main?.type === "match" && main.time ? "Kick-off " : "";
+  const detail = main?.ended ? tick : main ? `<span>${icon("clock")}${kickOff}${esc(activityLabel(main))}</span>` : "";
+  const location = main?.location ? `<span class="home-feature-place">${icon("pin")}${esc(main.location)}</span>` : "";
+  const actions = heroActions(day, access);
   return `<div class="home-banner">
-      ${homeField}
-      <div class="home-date">${icon("cal")}${formatHomeDate(main?.timing?.local?.start.date || date)}</div>
-      <h2>${esc(title)}</h2>
-      <div class="home-feature-info">${detail}${main?.planned ? "<small>Planned</small>" : ""}</div>
-      <div class="home-actions">${heroActions(day, access)}</div>
+      ${dateColumn(main?.timing?.local?.start.date || date)}
+      <div class="home-feature-copy">
+        <h2>${esc(title)}</h2>
+        ${main ? `<div class="home-feature-info">${detail}${location}${main.planned ? "<small>Planned</small>" : ""}</div>` : ""}
+        ${actions ? `<div class="home-actions">${actions}</div>` : ""}
+      </div>
     </div>
     <div class="home-meetings">${meetingButton(day, false)}${meetingButton(day, true)}</div>`;
 }

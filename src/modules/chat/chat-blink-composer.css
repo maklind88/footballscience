@@ -1,153 +1,253 @@
-.dashboard-chat-blink-composer {
-  --blink-accent: var(--desktop-chat-accent, var(--fs-control-action, #176b58));
-  --blink-muted: var(--desktop-chat-muted, var(--fs-text-muted, #53636b));
-  --blink-line: var(--desktop-chat-line, var(--fs-border, #d6dedf));
-  box-sizing: border-box;
-  width: min(28rem, calc(100vw - 2rem));
-  max-height: calc(100dvh - 2rem);
-  padding: 1.25rem;
-  border: 1px solid var(--blink-line);
-  border-radius: 18px;
-  background: var(--desktop-chat-paper, var(--fs-surface-strong, #fff));
-  color: var(--desktop-chat-ink, var(--fs-text, #18242a));
-  box-shadow: var(--desktop-chat-shadow, 0 22px 64px rgb(26 40 49 / 18%));
-  font: normal .9rem/1.4 var(--desktop-chat-font, system-ui);
+dialog.dashboard-chat-blink-composer {
+  --blink-dark: rgb(6 15 21 / 61%);
+  --blink-coral: #ff455f;
+  --blink-glow: 0 1px 5px rgb(0 0 0 / 45%);
+  width: min(43rem, calc(100vw - 2rem), 121dvh);
+  max-height: calc(100dvh - 1.5rem);
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  color: #fff;
+  background: #0b1519;
+  box-shadow: 0 18px 68px #00101a4d;
+  font: 500 .9rem/1.35 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  overflow: auto;
 }
 
-.dashboard-chat-blink-composer::backdrop {
-  background: rgb(24 36 42 / 35%);
+.dashboard-chat-blink-composer::backdrop { background: rgb(10 18 24 / 64%); }
+.dashboard-chat-blink-composer * { box-sizing: border-box; }
+.dashboard-chat-blink-composer :is([hidden], p:empty) { display: none !important; }
+.dashboard-chat-blink-composer .blink-stage {
+  position: relative;
+  min-height: 20rem;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  background: radial-gradient(ellipse at top left, #1f3b40, #101a21 77%);
+  container-type: inline-size;
 }
-
-.dashboard-chat-blink-composer :is([hidden], p:empty) {
-  display: none !important;
-}
-
-.dashboard-chat-blink-composer h2 {
-  margin: 0;
-  font-size: 1.15rem;
-  font-weight: 650;
-  letter-spacing: -.015em;
-}
-
-.dashboard-chat-blink-composer p {
-  margin: .25rem 0 1rem;
-  font-size: .85rem;
-  color: var(--blink-muted);
-}
-
-.dashboard-chat-blink-composer [role="status"] {
-  margin: .85rem 0 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.dashboard-chat-blink-composer:has([data-dashboard-chat-blink-stop]:not([hidden])) [role="status"]::before {
-  content: "";
-  display: inline-block;
-  width: .5rem;
-  height: .5rem;
-  margin-inline-end: .4rem;
-  border-radius: 50%;
-  background: var(--fs-danger, #c53645);
-}
-
-.dashboard-chat-blink-composer :is(video, img) {
+.dashboard-chat-blink-composer :is(video, img, canvas, [data-dashboard-chat-blink-preview]) {
   display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: auto;
-  max-height: 48dvh;
-  border-radius: 12px;
+  height: 100%;
   object-fit: contain;
-  background: #15191c;
+  background: #0b1519;
 }
-
-.dashboard-chat-blink-composer button {
-  min-height: 2.25rem;
-  border: 0 !important;
-  background: transparent !important;
-  color: inherit !important;
-  box-shadow: none !important;
-  letter-spacing: normal !important;
-  font: inherit !important;
-  font-weight: 600 !important;
-  cursor: pointer;
-}
-
-.dashboard-chat-blink-composer button:hover:enabled {
-  background: var(--desktop-chat-control, var(--fs-surface-muted, #f0f2f3)) !important;
-}
-
-.dashboard-chat-blink-composer :is(button, video):focus-visible {
-  outline: 2px solid var(--blink-accent);
-  outline-offset: 2px;
-}
-
-.dashboard-chat-blink-composer button:disabled {
-  opacity: .55;
-  cursor: default;
-}
-
-.dashboard-chat-blink-composer [data-dashboard-chat-blink-choices] {
-  padding: .25rem;
-  border: 1px solid var(--blink-line);
-  border-radius: 14px;
-}
-
-.dashboard-chat-blink-composer [data-dashboard-chat-blink-choices] button {
-  display: grid;
-  width: 100%;
-  grid-template-columns: 1.4rem minmax(0, 1fr) 1rem;
+.dashboard-chat-blink-composer :is(header, footer) {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
   align-items: center;
-  gap: .95rem;
-  padding: .8rem .9rem !important;
-  border-radius: 10px !important;
-  text-align: start;
+  gap: .7rem;
+  padding: 1rem 1.2rem;
+  pointer-events: none;
 }
-
+.dashboard-chat-blink-composer header {
+  top: 0;
+  justify-content: flex-end;
+  padding-bottom: 2.2rem;
+  background: linear-gradient(#020e14aa, transparent);
+}
+.dashboard-chat-blink-composer h2 {
+  margin: 0 auto 0 0 !important;
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  color: white;
+  font: 650 1.08rem/1.2 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  letter-spacing: -.025em;
+  text-shadow: var(--blink-glow);
+}
 .dashboard-chat-blink-composer svg {
-  width: 100%;
+  display: block;
+  height: 1.3rem;
+  width: 1.3rem;
+  fill: none;
   stroke: currentColor;
-  stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
-  fill: none;
-  color: var(--blink-accent);
+  stroke-width: 1.85;
 }
-
-.dashboard-chat-blink-composer svg:last-child {
-  color: var(--blink-muted);
-}
-
-.dashboard-chat-blink-composer small {
-  display: block;
-  margin-top: .1rem;
+.dashboard-chat-blink-composer h2 svg { width: 1.45rem; height: 1.45rem; }
+.dashboard-chat-blink-composer [data-dashboard-chat-blink-recipient] {
+  max-width: 56%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  padding: .46rem .85rem;
+  border-radius: 2rem;
+  background: var(--blink-dark);
   font-size: .8rem;
-  font-weight: 450;
-  color: var(--blink-muted);
+  font-weight: 550;
 }
-
-.dashboard-chat-blink-composer footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+.dashboard-chat-blink-composer [role="status"] {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  width: max-content;
+  max-width: 85%;
+  text-align: center;
+  padding: .6rem 1rem;
+  background: var(--blink-dark);
+  color: #fff;
+  border-radius: 1.4rem;
+  font-size: .88rem;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-chat-blink-composer:is([data-mode="camera"], [data-mode="recording"], [data-mode="microphone"]) [role="status"] {
+  top: 28%;
+}
+.dashboard-chat-blink-composer[data-mode="recording"] [role="status"]::before {
+  content: "";
+  display: inline-block;
+  width: .58rem;
+  height: .58rem;
+  margin-right: .5rem;
+  border-radius: 50%;
+  background: var(--blink-coral);
+}
+.dashboard-chat-blink-composer button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
   gap: .5rem;
-  margin-top: 1rem;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0 1.1rem !important;
+  border: 0 !important;
+  border-radius: 2rem !important;
+  box-shadow: none !important;
+  background: var(--blink-dark) !important;
+  color: #fff !important;
+  font: 600 .88rem/1.1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif !important;
+  letter-spacing: normal !important;
+  cursor: pointer;
+  pointer-events: auto;
 }
-
-.dashboard-chat-blink-composer footer button {
-  padding: .4rem .8rem !important;
-  border-radius: 9px !important;
-  background: var(--desktop-chat-panel, var(--fs-surface-muted, #f3f4f5)) !important;
+.dashboard-chat-blink-composer button:is([data-dashboard-chat-blink-cancel],[data-dashboard-chat-blink-edit]) {
+  padding: 0 !important;
+  font-size: 1rem !important;
 }
-
-.dashboard-chat-blink-composer footer button[data-dashboard-chat-blink-cancel]:has(~ :not([hidden])) {
-  margin-inline-end: auto;
+.dashboard-chat-blink-composer button:hover:enabled { background: #071015eb !important; }
+.dashboard-chat-blink-composer :is(button, video, input):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
-
-.dashboard-chat-blink-composer footer button:is([data-dashboard-chat-blink-send], [data-dashboard-chat-blink-capture]) {
-  color: var(--desktop-chat-on-accent, var(--fs-control-action-text, #fff)) !important;
-  background: var(--blink-accent) !important;
+.dashboard-chat-blink-composer button:disabled { opacity: .55; cursor: default; }
+.dashboard-chat-blink-composer footer {
+  bottom: 0;
+  padding-top: 2.3rem;
+  padding-bottom: 2.6rem;
+  justify-content: space-between;
+  background: linear-gradient(transparent, #020e14ac);
 }
-
-.dashboard-chat-blink-composer footer button:is([data-dashboard-chat-blink-send], [data-dashboard-chat-blink-capture]):enabled:hover {
-  background: color-mix(in srgb, var(--blink-accent), #000 8%) !important;
+.dashboard-chat-blink-composer #chatBlinkHint {
+  position: absolute;
+  bottom: .67rem;
+  margin: 0;
+  inset-inline: 0;
+  text-align: center;
+  text-shadow: var(--blink-glow);
+  font-size: .78rem;
+  color: white;
+  font-weight: 550;
+}
+.dashboard-chat-blink-composer:not([data-mode="review"]) footer { justify-content: center; }
+.dashboard-chat-blink-composer:is([data-mode="starting"],[data-mode="fallback"]) footer {
+  padding: 1.2rem;
+  flex-wrap: wrap;
+}
+.dashboard-chat-blink-composer[data-mode="camera"] [data-dashboard-chat-blink-choose] {
+  position: absolute;
+  left: 1.25rem;
+  padding: 0 !important;
+}
+.dashboard-chat-blink-composer[data-mode="camera"] [data-dashboard-chat-blink-choose] span { display: none; }
+.dashboard-chat-blink-composer button[data-dashboard-chat-blink-capture] {
+  position: relative;
+  width: 70px;
+  height: 70px;
+  background: transparent !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.dashboard-chat-blink-composer [data-dashboard-chat-blink-capture]::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  box-shadow: var(--blink-glow);
+}
+.dashboard-chat-blink-composer [data-dashboard-chat-blink-capture]::after {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  background: white;
+}
+.dashboard-chat-blink-composer [data-dashboard-chat-blink-capture]:hover::after { transform: scale(.94); }
+.dashboard-chat-blink-composer [data-dashboard-chat-blink-capture] svg { display: none; }
+.dashboard-chat-blink-composer[data-mode="recording"] [data-dashboard-chat-blink-capture] svg {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  stroke-width: 5;
+  stroke: var(--blink-coral);
+  stroke-dasharray: 100;
+  stroke-dashoffset: var(--record-progress, 100);
+  transform: rotate(-90deg);
+}
+.dashboard-chat-blink-composer:is([data-mode="microphone"],[data-mode="recording"]) [data-dashboard-chat-blink-capture]::after {
+  background: var(--blink-coral);
+  border-radius: 10px;
+  transform: scale(.59);
+}
+.dashboard-chat-blink-composer button[data-dashboard-chat-blink-send] {
+  color: #09634e !important;
+  background: white !important;
+}
+.dashboard-chat-blink-composer button[data-dashboard-chat-blink-send]:enabled:hover { background: #d4ffed !important; }
+.dashboard-chat-blink-composer [data-dashboard-chat-blink-edit] {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%) !important;
+}
+.dashboard-chat-blink-composer [data-dashboard-chat-blink-caption] {
+  display: block;
+  width: calc(100% - 2rem);
+  margin: .9rem 1rem 1rem;
+  background: #273438 !important;
+  color: #fff !important;
+  font: inherit;
+  padding: .7rem 1rem;
+  border-radius: 18px;
+  border: 0;
+}
+.dashboard-chat-blink-composer [data-dashboard-chat-blink-caption]::placeholder { color: #d4dfe1; }
+.dashboard-chat-blink-composer .blink-stage:has([data-dashboard-chat-blink-preview] video) {
+  aspect-ratio: 1.42;
+  max-height: 80dvh;
+}
+.dashboard-chat-blink-composer [data-dashboard-chat-blink-preview]:has(video) { height: calc(100% - 6rem); }
+@container (max-width: 420px) {
+  .dashboard-chat-blink-composer :is(header, footer) { padding-inline: .7rem; }
+  .dashboard-chat-blink-composer [data-dashboard-chat-blink-reset] span { display: none; }
+  .dashboard-chat-blink-composer [data-dashboard-chat-blink-reset] { padding: 0 !important; }
+  .dashboard-chat-blink-composer [data-dashboard-chat-blink-edit] { left: 32%; }
+  .dashboard-chat-blink-composer [data-dashboard-chat-blink-recipient] { max-width: 46%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-chat-blink-composer [data-dashboard-chat-blink-capture]::after {
+    transition: transform .15s ease-out, background .15s ease-out, border-radius .15s ease-out;
+  }
 }

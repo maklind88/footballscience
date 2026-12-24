@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { midnattColor } from "./helpers/midnatt-colors.mjs";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 
 const menuName = "Planner quick actions";
@@ -303,7 +304,8 @@ test("Planner quick add appends Lift after Training and manual reordering persis
   const order = sourceDay.locator("[data-planner-event-id]");
   const lift = sourceDay.getByRole("button", { name: "Lift", exact: true });
   const training = sourceDay.getByRole("button", { name: "Training", exact: true });
-  await expect(lift).toHaveCSS("background-color", "rgb(30, 73, 56)");
+  await expect(lift).toHaveCSS("background-color", midnattColor("success", .11));
+  await expect(lift).toHaveCSS("color", midnattColor("success"));
   await expect(order).toHaveText(["Training", "Lift"]);
   const [liftBox, trainingBox] = await Promise.all([lift.boundingBox(), training.boundingBox()]);
   await page.mouse.move(liftBox.x + liftBox.width / 2, liftBox.y + liftBox.height / 2);

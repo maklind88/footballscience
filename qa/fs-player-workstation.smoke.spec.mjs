@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { midnattColor } from "./helpers/midnatt-colors.mjs";
 
 const squad = [
   "Riley Morgan", "Maya Shaw", "Eden Brooks", "Harper Chen", "Avery Knight", "Jordan Park",
@@ -118,6 +119,16 @@ for (const width of [1418, 720, 390]) {
     }, width);
     expect(geometry.fits, JSON.stringify(geometry)).toBe(true);
     await page.screenshot({ path: info.outputPath(`code-mode-${width}.png`) });
+    // The account menu is hidden in Code mode. Exercise its real theme change handler.
+    const timelineView = workspace.getByRole("combobox", { name: "Timeline view" });
+    const lightBackground = await timelineView.evaluate(el => getComputedStyle(el).backgroundColor);
+    const theme = page.locator("#platformThemeModeSelect");
+    await theme.selectOption("dark", { force: true });
+    await expect(page.locator("body")).toHaveAttribute("data-theme-mode", "dark");
+    await expect(timelineView).toHaveCSS("background-color", midnattColor("panel"));
+    await expect(timelineView).toHaveCSS("color", midnattColor("text"));
+    await theme.selectOption("light", { force: true });
+    await expect(timelineView).toHaveCSS("background-color", lightBackground);
     await exit.click();
     await expect(workspace).not.toHaveClass(/is-code-mode/);
     await expect(workspace.getByRole("button", { name: "Code mode", exact: true })).toBeVisible();

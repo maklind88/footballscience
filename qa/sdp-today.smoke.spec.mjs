@@ -1,8 +1,10 @@
 import { test, expect } from "@playwright/test";
+import { midnatt } from "./helpers/midnatt-colors.mjs";
 import { setup, staffId } from "./helpers/sdp-workflow-fixture.mjs";
 import { formatScheduleDateValue } from "../src/modules/schedule/events.mjs";
 import { later } from "../src/modules/sdp/retention.mjs";
 
+const midnightPaper = "#" + midnatt.surface.map(channel => channel.toString(16).padStart(2, "0")).join("");
 const team = [
   ["Maya Ellis", "Assistant coach"], ["Jonas Reed", "Analyst"], ["Elin Berg", "Goalkeeper coach"],
   ["Kris Adams", "Team manager"], ["Myles Parker", "Fitness coach"], ["Nora Bell", "Physiotherapist"],
@@ -87,7 +89,7 @@ test("First conversation, personal brief and recap use only the selected person'
     document.body.dataset.themeMode = "dark";
   });
   // A theme switch can replace transitions. Observe the currently rendered subtree.
-  await expect(root.locator(".sdp")).toHaveCSS("--sd-paper", "#1a2a3b");
+  await expect(root.locator(".sdp")).toHaveCSS("--sd-paper", midnightPaper);
   await expect.poll(() => root.evaluate(el =>
     el.getAnimations({ subtree: true }).filter(animation => animation instanceof CSSTransition).length
   )).toBe(0);
@@ -146,7 +148,7 @@ test("First visit shows the whole staff, keeps profile access and starts directl
     document.body.classList.add("is-dark-mode");
     document.body.dataset.themeMode = "dark";
   });
-  await expect(root.locator(".sdp")).toHaveCSS("--sd-paper", "#1a2a3b");
+  await expect(root.locator(".sdp")).toHaveCSS("--sd-paper", midnightPaper);
   await shot(page, root, "team-dark");
   await page.evaluate(() => {
     document.body.classList.remove("is-dark-mode");

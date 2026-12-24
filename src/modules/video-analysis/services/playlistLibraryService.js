@@ -34,10 +34,26 @@ export function playlistLibraryEntries(state = {}) {
   })];
 }
 
+export function playlistReference(entry) {
+  if (entry.draft) return "";
+  return entry.kind === "timeline"
+    ? `timeline:${entry.timeline.id}:${entry.row.query.playlistKey || entry.row.id}`
+    : entry.key;
+}
+
+export function playlistUrl(entry, location) {
+  const url = new URL(location.pathname, location.origin);
+  url.searchParams.set("workspace", "analysis-room");
+  url.searchParams.set("playlist", playlistReference(entry));
+  return url.href;
+}
+
 export function filteredPlaylistLibrary(state = {}) {
   const search = String(state.presentation?.librarySearch || "").trim().toLowerCase();
   const sort = state.presentation?.librarySort || "updated";
-  const entries = playlistLibraryEntries(state).filter(item => `${item.title} ${item.matchTitle}`.toLowerCase().includes(search));
+  const entries = playlistLibraryEntries(state).filter(item => state.playlistLibrary?.sharedKey
+    ? playlistReference(item) === state.playlistLibrary.sharedKey
+    : `${item.title} ${item.matchTitle}`.toLowerCase().includes(search));
   return entries.sort((a, b) => (sort === "name" ? a.title.localeCompare(b.title, "en", { numeric: true })
     : sort === "clips" ? b.clipCount - a.clipCount
       : String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""))) || a.key.localeCompare(b.key));

@@ -6,7 +6,7 @@
 }
 
 #analysisRoomWorkspace .video-analysis-playlist-library {
-  --playlist-columns: minmax(0, 1fr) 5rem 8rem 44px;
+  --playlist-columns: minmax(0, 1fr) 5rem 8rem 94px;
   display: grid;
   gap: .875rem;
   min-width: 0;
@@ -185,7 +185,13 @@
   font-size: .8125rem;
 }
 
-#analysisRoomWorkspace .video-analysis-playlist-library .video-analysis-playlist-library__play,
+#analysisRoomWorkspace .video-analysis-playlist-library__actions {
+  display: flex;
+  justify-content: end;
+  gap: 6px;
+}
+
+#analysisRoomWorkspace .video-analysis-playlist-library__actions button,
 #analysisRoomWorkspace .video-analysis-playlist-library__pages button {
   display: grid;
   place-items: center;
@@ -223,12 +229,49 @@
 
 #analysisRoomWorkspace .video-analysis-playlist-library__pages span { margin-inline-end: .375rem; }
 
+.fs-playlist-share .fs-playlist-identity { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.fs-playlist-share .fs-share-mode:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  background: #eff3f7;
+  border-radius: 7px;
+}
+.fs-playlist-share .fs-share-mode button[aria-pressed="false"] {
+  color: #465b6f;
+  border-color: transparent;
+  background: transparent;
+}
+.fs-playlist-share .fs-share-mode button[aria-pressed="true"] {
+  color: #12543d;
+  border-color: #c7d8d2;
+  background: white;
+}
+.fs-playlist-share [data-sources] button { white-space: normal; overflow-wrap: anywhere; }
+.fs-playlist-share footer { flex-wrap: wrap; }
+.fs-playlist-share .fs-share-order {
+  margin: 0;
+  padding-inline-start: 1.75rem;
+  font-size: 13px;
+  max-height: 22dvh;
+  overflow-y: auto;
+}
+.fs-playlist-share .fs-share-order li { padding-block: 4px; }
+.fs-playlist-share .fs-share-order span {
+  color: #465b6f;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.fs-playlist-share :is(footer,header) svg { width: 16px; height: 16px; }
+.fs-playlist-share [data-staff] input { color: #465b6f; font-size: 13px; }
+.fs-playlist-share [data-staff] footer button { display: inline-flex; align-items: center; gap: 6px; }
+
 @media (max-width: 620px) {
   #analysisRoomWorkspace .video-analysis-playlist-library { padding: .75rem; }
   #analysisRoomWorkspace .video-analysis-playlist-library__columns { display: none; }
 
   #analysisRoomWorkspace .video-analysis-playlist-library__row {
-    grid-template-columns: minmax(0, 1fr) 44px;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "title play" "metadata play";
     gap: .25rem .625rem;
     padding-block: .5rem;
@@ -247,7 +290,7 @@
   }
 
   #analysisRoomWorkspace .video-analysis-playlist-library__metadata > :empty { display: none; }
-  #analysisRoomWorkspace .video-analysis-playlist-library__play { grid-area: play; }
+  #analysisRoomWorkspace .video-analysis-playlist-library__actions { grid-area: play; }
 }
 
 @media (max-width: 360px) {

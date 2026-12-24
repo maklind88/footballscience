@@ -1,5 +1,4 @@
-import { normalizeAnalysisTimeline } from "../domain/timelineWorkspace.model.js";
-import { normalizeClipInstance } from "../domain/clipInstance.model.js";
+import { readTimelinePlaylist } from "../services/savedPlaylistSource.js";
 import { savedPlaylistEntries } from "../services/playlistLibraryService.js";
 
 const PAGE_SIZE = 40;
@@ -62,19 +61,7 @@ export function createPlaylistLibraryController({ getRuntime, openMatch, openEdi
       }
       const matchId = entry.timeline.matchId;
       const workspaceBefore = JSON.stringify(run.store.getState().timelineWorkspace);
-      const payload = await run.timelineWorkspaceRuntime.repository.list(matchId, 1, 0, entry.timeline.id);
-      const raw = payload.timelines?.find(item => item.id === entry.timeline.id);
-      if (!raw) throw new Error("The playlist is unavailable. Reload Playlists before retrying.");
-      const timeline = normalizeAnalysisTimeline(raw);
-      const row = timeline.rows.find(item => item.id === entry.row.id);
-      if (!row?.clipIds.length) throw new Error("This playlist has no available clips. Its saved data has not changed.");
-      const clips = new Map();
-      for (let offset = 0; offset <= 10000; offset += 200) {
-        const result = await run.clips.list({ matchId, limit: 200, offset });
-        for (const clip of (result.clips || []).map(normalizeClipInstance)) clips.set(clip.id, clip);
-        if (row.clipIds.every(id => clips.has(id)) || (result.pageSize ?? result.clips?.length ?? 0) < 200) break;
-      }
-      if (row.clipIds.some(id => !clips.has(id))) throw new Error("Some source clips are unavailable. The saved playlist has been kept unchanged.");
+      const { timeline, row, clips } = await readTimelinePlaylist(run, entry);
       if (run.store.getState().match?.id !== matchId) throw new Error("The selected match changed. Reopen the playlist.");
       if (run.store.getState().activeAnalysisRoomTab !== "presentation"
         || JSON.stringify(run.store.getState().timelineWorkspace) !== workspaceBefore) {

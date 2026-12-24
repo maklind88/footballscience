@@ -18,6 +18,7 @@ import { handlePlan } from "./components/TrainingPlan.js";
 import { closeClipLibraryFacet, clipLibraryFacetPatch } from "./controllers/clipLibraryFacetControls.js";
 import { handlePlayerHeaderClick } from "./controllers/playerHeaderController.js";
 import { openEventImport } from "./components/EventImportPreview.js";
+import { openPlaylistShare } from "./controllers/playlistShareController.js";
 import { openVideoMotion } from "./timeline/videoMotion.js";
 import { pauseFsPlayerPlayback } from "./video-analysis.shuttle.js";
 import { enterVideoFullscreen, toggleFsPlayerCodeMode } from "./video-analysis.fullscreen.js";
@@ -91,6 +92,19 @@ export function handleWorkspaceClick({ event, target, context, run }) {
   if (run.trackingRuntime.controller.handleClick(event)) return true;
   if (intelligenceControls(context).handleClick(event)) return true;
   if (workspaceTimelineController(context).handleClick(event)) return true;
+  if (target.closest("[data-playlist-show-all]")) {
+    const win = target.ownerDocument.defaultView;
+    const url = new URL(win.location.href);
+    url.searchParams.delete("playlist");
+    win.history.replaceState(win.history.state, "", url);
+    run.store.update(state => ({ ...state, playlistLibrary: { ...state.playlistLibrary, sharedKey: "" } }));
+    return true;
+  }
+  const share = target.closest("[data-playlist-share]");
+  if (share) {
+    openPlaylistShare(run, share, () => runtime === run && run.store.getState().canEdit);
+    return true;
+  }
   const playlistOpen = target.closest("[data-playlist-library-open]");
   if (playlistOpen) {
     playlistLibrary(context).open(playlistOpen.dataset.playlistLibraryOpen, playlistOpen);

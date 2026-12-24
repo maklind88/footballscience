@@ -25,7 +25,10 @@ function renderPlaylist(item, state) {
       <span class="video-analysis-playlist-library__count">${count}</span>
       <span class="video-analysis-playlist-library__date">${escapeHtml(updated)}</span>
     </div>
-    <button type="button" class="video-analysis-playlist-library__play" ${playAttributes} title="Play ${title}" aria-label="Play ${title}" ${busy}>${playerHeaderIcon("play")}</button>
+    <div class="video-analysis-playlist-library__actions">
+      ${!item.draft && state.canEdit ? `<button type="button" data-playlist-share="${key}" title="Share ${title}" aria-label="Share ${title}" aria-haspopup="dialog" ${busy}>${playerHeaderIcon("share2")}</button>` : ""}
+      <button type="button" class="video-analysis-playlist-library__play" ${playAttributes} title="Play ${title}" aria-label="Play ${title}" ${busy}>${playerHeaderIcon("play")}</button>
+    </div>
   </li>`;
 }
 
@@ -42,14 +45,14 @@ export function renderPresentationOverview(state = {}) {
   return `<section class="video-analysis-playlist-library" aria-label="Playlist library">
     <header>
       <div>
-        <h2>Playlists</h2>
-        <p class="video-analysis-playlist-library__summary">${counter}</p>
+        <h2>${library.sharedKey ? "Shared playlist" : "Playlists"}</h2>
+        ${library.sharedKey ? "" : `<p class="video-analysis-playlist-library__summary">${counter}</p>`}
       </div>
       <button type="button" class="video-analysis-playlist-library__new" data-video-analysis-presentation-new ${state.canEdit ? "" : "disabled"}>
         ${playerHeaderIcon("plus")}<span>New playlist</span>
       </button>
     </header>
-    <div class="video-analysis-playlist-library__toolbar">
+    ${library.sharedKey ? '<div><button type="button" data-playlist-show-all>All playlists</button></div>' : `<div class="video-analysis-playlist-library__toolbar">
       <label class="video-analysis-playlist-library__search">
         ${playerHeaderIcon("search")}
         <input type="search" aria-label="Search playlists" placeholder="Search playlists" data-video-analysis-presentation-library-search value="${escapeHtml(search)}">
@@ -60,7 +63,7 @@ export function renderPresentationOverview(state = {}) {
         </select>
         ${playerHeaderIcon("chevronDown")}
       </label>
-    </div>
+    </div>`}
     ${library.status === "loading" ? '<p role="status">Loading playlists...</p>' : ""}
     ${library.error ? `<p role="alert">${escapeHtml(library.error)} <button type="button" data-playlist-library-retry>Retry</button></p>` : ""}
     ${entries.length ? `<div class="video-analysis-playlist-library__entries">
@@ -72,7 +75,7 @@ export function renderPresentationOverview(state = {}) {
       </ul>
     </div>` : ""}
     ${!entries.length && library.status !== "loading" && !library.error
-      ? `<p class="video-analysis-playlist-library__empty">${search.trim() && total ? "No matching playlists" : "No playlists yet"}</p>` : ""}
+      ? `<p class="video-analysis-playlist-library__empty">${library.sharedKey ? "This playlist is unavailable for this team." : search.trim() && total ? "No matching playlists" : "No playlists yet"}</p>` : ""}
     ${totalPages > 1 ? `<nav class="video-analysis-playlist-library__pages" aria-label="Playlist pages">
       <span>${page * pageSize + 1}&ndash;${Math.min((page + 1) * pageSize, entries.length)} of ${entries.length}</span>
       <button type="button" data-playlist-library-page="${page - 1}" aria-label="Previous page" ${page ? "" : "disabled"}>${playerHeaderIcon("chevronLeft")}</button>

@@ -30,6 +30,12 @@ export function openClipLibraryPlayerShare({ clip, trigger, repository, getState
   const unitRecipients = playerUnitClipRecipients(clip, state.players);
   if (!recipients.length && !unitRecipients.length) return false;
 
+  openPlayerClipShare({ clip, trigger, repository, recipients, unitRecipients,
+    ...createClipShareSource({ clip, trigger, repository, getState, getContext }) });
+  return true;
+}
+
+export function createClipShareSource({ clip, trigger, repository, getState, getContext }) {
   const sources = createClipReviewSources(trigger.ownerDocument.defaultView, getState, getContext);
   let angles = [];
   function readSource() {
@@ -51,7 +57,7 @@ export function openClipLibraryPlayerShare({ clip, trigger, repository, getState
     if (isCurrent()) angles = result?.angles || [];
   }
 
-  openPlayerClipShare({ clip, trigger, repository, recipients, unitRecipients, ...readSource(), sourceSession: {
+  return { ...readSource(), sourceSession: {
     async read() {
       const source = readSource();
       if (source.videoRef && source.sourceDurationMs < clip.endMs) {
@@ -66,6 +72,5 @@ export function openClipLibraryPlayerShare({ clip, trigger, repository, getState
     pick(input, isCurrent) { return sources.pick(clip, isCurrent, input); },
     connect(file, isCurrent) { return sources.connect(file, clip, isCurrent); },
     dispose: sources.dispose,
-  } });
-  return true;
+  } };
 }

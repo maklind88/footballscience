@@ -1,5 +1,5 @@
 import {
-  ensureRuntime, libraryController, playlistLibrary, restoreLocalVideoHandle, scheduleToastDismiss,
+  ensureRuntime, libraryController, playlistLibrary, restoreLocalVideoHandle, scheduleToastDismiss, loadPresentationSources,
 } from "./video-analysis.runtime.js";
 import { browserFileAccessCapabilities } from "./services/localVideoSessionService.js";
 import { loadClips, loadSavedSearches } from "./video-analysis.clip-list.js";
@@ -32,6 +32,14 @@ async function initialize(context = {}) {
   run.store.setState({ status: "loading", error: "", ...browserFileAccessCapabilities(context.win || window) });
   try {
     await libraryController().loadLibrary();
+    // Resolve shared references only against the signed-in team's normal library.
+    const sharedKey = new URLSearchParams((context.win || window).location?.search).get("playlist");
+    if (sharedKey && /^(timeline|presentation):/.test(sharedKey)) {
+      run.store.update(state => ({ ...state, view: "workspace", activeAnalysisRoomTab: "presentation",
+        presentation: { ...state.presentation, mode: "overview" },
+        playlistLibrary: { ...state.playlistLibrary, sharedKey, status: "loading" } }));
+      loadPresentationSources(null, { silent: true });
+    }
     await run.tagPanels.load({ silent: true });
     if (run.store.getState().view !== "library") await loadClips();
     if (activeAnalysisRoomTab(run.store.getState()) === "match-report") run.clipBrowser.load();

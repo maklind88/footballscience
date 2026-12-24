@@ -600,6 +600,11 @@ test("match lineup and standalone second half", async ({ page }) => {
 for (const type of ["match", ""]) test(`compact selection keeps the player grid in place: ${type || "no video"}`, async ({ page }, info) => {
   const groups = Array.from({ length: 11 }, (_, i) => ({ playerId: "p" + i, bib: "Starting XI" }));
   await open(page, 1470, type, type ? { revision: 1, groups, exercises: [] } : null);
+  // The staff picker renders before local video restoration replaces the initial panel.
+  await expect.poll(() => page.evaluate(async () => {
+    const { runtime } = await import("/src/modules/video-analysis/video-analysis.context.js");
+    return runtime?.store.getState().status;
+  })).toBe("ready");
   const controls = page.locator(".fs-player-select");
   if (type) await expect(controls.getByRole("combobox")).toBeVisible();
   const first = page.locator("[data-video-analysis-player-tag=p0]");
@@ -636,6 +641,7 @@ for (const type of ["match", ""]) test(`compact selection keeps the player grid 
     await button("Select all (28)").click();
     await expect(selected).toHaveCount(28);
     await captureStableElement(panel, info.outputPath(`selected-${width}.png`));
+    await expect(first).toBeVisible();
     await checkRow();
     expect(await gridOffset()).toBe(offset);
     await button("Clear all (28)").click();

@@ -120,6 +120,181 @@ test("Team shows account access on an archived player's profile", async ({ page 
   expect(revoked).toBe(true);
 });
 
+const archiveTestPlayer = {
+  id: "archive-option-player",
+  name: "QA Departing Player",
+  position: "Defender",
+  primaryRole: "CB",
+  countsInSquad: true,
+  rosterType: "squad",
+};
+const archiveTestAccount = {
+  playerId: archiveTestPlayer.id,
+  userId: "fa6d4cf4-82c7-4d70-b967-a0be679a18f5",
+  linkedAt: "2026-02-20T12:00:00Z",
+};
+
+async function mockArchiveWithPlayerApp(page, {
+  beforeArchiveAcknowledgement, failRevoke = false, failAccountRead = false, failArchiveVerification = false,
+} = {}) {
+  await mockAdmin(page, true);
+  const key = "football-player-profiles-v1";
+  const writes = [];
+  const revocations = [];
+  const entries = {
+    [key]: JSON.stringify({
+      schemaVersion: 3,
+      rosterVersion: "qa-archive-option",
+      players: [archiveTestPlayer],
+      archivedPlayers: [],
+    }),
+  };
+  const revisions = { [key]: 2 };
+  let archiveVerified = false;
+
+  await page.route("**/api/app-state**", async (route) => {
+    if (route.request().method() === "GET") {
+      const query = new URL(route.request().url()).searchParams;
+      const keys = (query.get("keys") || "").split(",").filter(Boolean);
+      if (query.get("fresh") === "1" && keys.length === 1 && keys[0] === key && writes.length > 0) {
+        if (failArchiveVerification) return route.fulfill({ status: 503, json: { ok: false } });
+        archiveVerified = true;
+      }
+      return route.fulfill({ json: {
+        ok: true,
+        entries: Object.fromEntries(keys.filter((entry) => entry in entries).map((entry) => [entry, entries[entry]])),
+        metadata: Object.fromEntries(keys.filter((entry) => entry in entries).map((entry) => [entry, { revision: revisions[entry] }])),
+        absentKeys: keys.filter((entry) => !(entry in entries)),
+      } });
+    }
+    const { key: writeKey, value } = route.request().postDataJSON();
+    const movingToArchive = writeKey === key
+      && JSON.parse(value).archivedPlayers?.some(({ id }) => id === archiveTestPlayer.id);
+    if (movingToArchive) {
+      writes.push(JSON.parse(value));
+      await beforeArchiveAcknowledgement?.();
+    }
+    entries[writeKey] = value;
+    revisions[writeKey] = (revisions[writeKey] || 0) + 1;
+    return route.fulfill({ json: { ok: true, key: writeKey, value, metadata: { revision: revisions[writeKey] } } });
+  });
+
+  const otherAccount = {
+    playerId: "different-player", userId: "b4b13a8c-d6aa-44cc-9b1e-fb4ba1793de6",
+    linkedAt: "2026-02-21T12:00:00Z",
+  };
+  await page.route("**/api/player-account-requests?view=accounts", (route) => {
+    expect(route.request().headers().authorization).toBe(`Bearer ${token}`);
+    if (route.request().method() === "GET") {
+      return failAccountRead
+        ? route.fulfill({ status: 503, json: { ok: false } })
+        : route.fulfill({ json: { ok: true, accounts: [otherAccount, archiveTestAccount] } });
+    }
+    expect(route.request().method()).toBe("PATCH");
+    revocations.push(route.request().postDataJSON());
+    expect(archiveVerified).toBe(true);
+    expect(JSON.parse(entries[key]).archivedPlayers).toContainEqual(expect.objectContaining({ id: archiveTestPlayer.id }));
+    return failRevoke
+      ? route.fulfill({ status: 503, json: { ok: false } })
+      : route.fulfill({ json: { ok: true } });
+  });
+  return { writes, revocations };
+}
+
+async function openArchiveConfirmation(page) {
+  await openAdminWorkspace(page, "/?workspace=player-profiles");
+  await page.waitForFunction(() => window.footballScienceCentralState?.isHydrated());
+  const row = page.locator(`[data-player-profile-select="${archiveTestPlayer.id}"]`);
+  await row.click();
+  const profile = page.getByRole("dialog", { name: `${archiveTestPlayer.name} player profile` });
+  await profile.getByRole("button", { name: "History", exact: true }).click();
+  const archivePlayer = profile.getByRole("button", { name: "Archive player", exact: true });
+  await archivePlayer.click();
+  const confirmation = page.getByRole("dialog", { name: "Archive player?", exact: true });
+  return { row, profile, archivePlayer, confirmation };
+}
+
+test("Squad Room revokes the selected Player App account after the central archive acknowledgement", async ({ page }) => {
+  let allowAcknowledgement;
+  const acknowledgement = new Promise((resolve) => { allowAcknowledgement = resolve; });
+  const { writes, revocations } = await mockArchiveWithPlayerApp(page, {
+    beforeArchiveAcknowledgement: () => acknowledgement,
+  });
+
+  const { confirmation, row } = await openArchiveConfirmation(page);
+  const revoke = confirmation.getByRole("checkbox", { name: "Also revoke Player App access", exact: true });
+  await expect(revoke).toBeVisible();
+  await expect(revoke).not.toBeChecked();
+  await revoke.check();
+  try {
+    await confirmation.getByRole("button", { name: "Archive player", exact: true }).click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(revocations).toEqual([]);
+  } finally {
+    allowAcknowledgement();
+  }
+  await expect.poll(() => revocations).toEqual([{ action: "revoke", ...archiveTestAccount }]);
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText("Player archived. Player App access revoked.", { exact: true })).toBeVisible();
+});
+
+test("Squad Room cancellation and archive without opting in preserve Player App access", async ({ page }) => {
+  const { revocations, writes } = await mockArchiveWithPlayerApp(page);
+  const { confirmation, row, archivePlayer } = await openArchiveConfirmation(page);
+  const revoke = confirmation.getByRole("checkbox", { name: "Also revoke Player App access", exact: true });
+
+  await revoke.check();
+  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(archivePlayer).toBeFocused();
+  await expect(row).toHaveCount(1);
+  expect(writes).toEqual([]);
+  expect(revocations).toEqual([]);
+
+  await archivePlayer.click();
+  await expect(revoke).toBeVisible();
+  await expect(revoke).not.toBeChecked();
+  await confirmation.getByRole("button", { name: "Archive player", exact: true }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  await expect(row).toHaveCount(0);
+  expect(revocations).toEqual([]);
+});
+
+test("Squad Room retains the archive and surfaces recovery when Player App access cannot be revoked", async ({ page }) => {
+  const { writes, revocations } = await mockArchiveWithPlayerApp(page, { failRevoke: true });
+  const { confirmation, row } = await openArchiveConfirmation(page);
+
+  await confirmation.getByRole("checkbox", { name: "Also revoke Player App access", exact: true }).check();
+  await confirmation.getByRole("button", { name: "Archive player", exact: true }).click();
+  await expect.poll(() => revocations).toEqual([{ action: "revoke", ...archiveTestAccount }]);
+  await expect(row).toHaveCount(0);
+  expect(writes).toHaveLength(1);
+  await expect(page.getByText(/Could not confirm that Player App access was revoked/i)).toBeVisible();
+});
+
+test("Squad Room preserves access when the roster archive cannot be verified centrally", async ({ page }) => {
+  const { writes, revocations } = await mockArchiveWithPlayerApp(page, { failArchiveVerification: true });
+  const { confirmation, row } = await openArchiveConfirmation(page);
+
+  await confirmation.getByRole("checkbox", { name: "Also revoke Player App access", exact: true }).check();
+  await confirmation.getByRole("button", { name: "Archive player", exact: true }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText(/Could not confirm the server save\. Player App access was not changed/i)).toBeVisible();
+  expect(revocations).toEqual([]);
+});
+
+test("Squad Room leaves the player active when the linked account cannot be verified", async ({ page }) => {
+  const { writes, revocations } = await mockArchiveWithPlayerApp(page, { failAccountRead: true });
+  const { confirmation, row, profile } = await openArchiveConfirmation(page);
+
+  await confirmation.getByRole("checkbox", { name: "Also revoke Player App access", exact: true }).check();
+  await confirmation.getByRole("button", { name: "Archive player", exact: true }).click();
+  await expect(profile.getByText(/Could not verify Player App access/i)).toBeVisible();
+  await expect(row).toHaveCount(1);
+  expect(writes).toEqual([]);
+  expect(revocations).toEqual([]);
+});
+
 test("Player App opens from More and keeps invitation work across sections on mobile", async ({ page }) => {
   await mockAdmin(page, true);
   const playerRequests = [];

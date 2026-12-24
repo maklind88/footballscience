@@ -22,8 +22,14 @@ function normalizeTone(tone = "default") {
 function normalizeConfirmConfig(input = {}, options = {}) {
   const source = typeof input === "string" ? { message: input, ...options } : { ...input, ...options };
   const tone = normalizeTone(source.tone);
+  const checkboxLabel = String(source.checkbox?.label || "").trim();
   return {
     cancelLabel: source.cancelLabel || "Cancel",
+    checkbox: checkboxLabel && typeof source.checkbox.onConfirm === "function" ? {
+      label: checkboxLabel,
+      description: String(source.checkbox.description || "").trim(),
+      onConfirm: source.checkbox.onConfirm,
+    } : null,
     confirmLabel: source.confirmLabel || (tone === "danger" ? "Delete" : "Confirm"),
     eyebrow: source.eyebrow || "Confirmation",
     logoInitials: String(source.logoInitials || "").trim(),
@@ -121,6 +127,19 @@ function bindConfirmIdentityFallback(layer) {
   }, { once: true });
 }
 
+function createConfirmCheckboxMarkup(checkbox, id) {
+  if (!checkbox) return "";
+  return `
+    <label class="platform-confirm-checkbox">
+      <input type="checkbox" data-platform-confirm-checkbox aria-labelledby="${id}-label"${checkbox.description ? ` aria-describedby="${id}-description"` : ""} />
+      <span class="platform-confirm-checkbox-copy">
+        <span id="${id}-label">${escapeHtml(checkbox.label)}</span>
+        ${checkbox.description ? `<small id="${id}-description">${escapeHtml(checkbox.description)}</small>` : ""}
+      </span>
+    </label>
+  `;
+}
+
 function createConfirmMarkup(config, ids, identity) {
   return `
     <article
@@ -144,6 +163,7 @@ function createConfirmMarkup(config, ids, identity) {
         <div id="${ids.message}" class="platform-confirm-message">
           ${messageMarkup(config.message)}
         </div>
+        ${createConfirmCheckboxMarkup(config.checkbox, ids.checkbox)}
       </div>
       <div class="platform-confirm-actions">
         <button class="platform-confirm-button is-secondary" type="button" data-platform-confirm-cancel>
@@ -178,6 +198,7 @@ export function confirmPlatformAction(input = {}, options = {}) {
   layer.innerHTML = createConfirmMarkup(config, {
     title: `${uid}-title`,
     message: `${uid}-message`,
+    checkbox: `${uid}-checkbox`,
   }, resolveConfirmIdentity(config));
   bindConfirmIdentityFallback(layer);
 
@@ -200,6 +221,9 @@ export function confirmPlatformAction(input = {}, options = {}) {
         }, 0);
       }
       resolve(Boolean(confirmed));
+      if (confirmed && config.checkbox) {
+        config.checkbox.onConfirm(Boolean(layer.querySelector("[data-platform-confirm-checkbox]")?.checked));
+      }
     };
 
     const cancelConfirmation = () => close(false);

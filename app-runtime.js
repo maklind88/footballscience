@@ -156,6 +156,7 @@ import {
 } from "./src/modules/medical/index.mjs";
 import * as medicalRuntimeAccessors from "./src/modules/medical/medical-runtime-accessors.mjs";
 import { createSquadArchiveAction } from "./src/modules/squad/squad-archive-sync.mjs";
+import { createSquadArchiveAccountOption } from "./src/modules/squad/squad-archive-account-option.mjs";
 import { createGameSimulatorLazyRuntimeBridge } from "./src/modules/game-simulator/lazy-runtime-bridge.mjs";
 const {
 configurePlayerProfileRuntimeAccessors, getPlayerProfileAgeCacheEntry, getPlayerProfileChangeLog, getRecentPlayerProfileChangeLog,
@@ -4781,6 +4782,15 @@ clearMedicalQuickRecommendation,
 applyPlayerProfileImportUndo, buildPlatformAppearanceConfigFromForm, buildPlayerProfileImportFeedback, buildPlayerProfileOperationFeedback,
 buildTemporaryLoginMessage, canAdminManageUser, canEditLeaderboard, canEditMedicalTeam, canEditPlayerProfiles, canEditSessionPlanner,
 canManagePlayerArchive: () => isPlatformAdminUser(getCurrentPlatformUser()),
+beginArchiveAccountOption: createSquadArchiveAccountOption({
+  win,
+  getReviewerKey: workspaceRuntimeComposition.profileStaffWorkspaceController.getPlayerAppReviewerKey,
+  getScope: () => getCentralStateBridge()?.getReadScope?.(),
+  isSquadActive: () => hubState?.activeWorkspaceId === "player-profiles",
+  flushWrites: flushCentralStateWrites,
+  getAuthToken: getPlatformApiAccessToken,
+  rosterKey: playerProfilesStorageKey,
+}),
 changePlayerArchive: createSquadArchiveAction({
   getBridge: getCentralStateBridge,
   getSaveEntry: () => readDataSafetyManifest()?.entries?.[playerProfilesStorageKey],

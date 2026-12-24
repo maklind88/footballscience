@@ -1,5 +1,6 @@
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { createScopedTextDraftStore } from "../../core/scoped-text-draft-store.mjs";
+import { createSquadArchiveControl } from "./squad-archive-control.mjs";
 import { createSquadAvailabilityPeriodControls } from "./squad-availability-period-controls.mjs";
 import { handleSquadHistoryFilter } from "./squad-profile-history-renderer.mjs";
 import { closeSecondaryRolePopover, prepareSecondaryRolePopover, syncSecondaryRoleExpanded, updateSecondaryRolePopover } from "./squad-secondary-role-popover.mjs";
@@ -93,7 +94,6 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
     clearTimeout: win?.clearTimeout?.bind(win),
   });
   let lastDialogTrigger = { kind: "", playerId: "" };
-  let archiveChangeInProgress = false;
 
   const getTextDraftContext = (field) => {
     const form = field?.closest?.("#playerProfileEditForm");
@@ -146,48 +146,19 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
     restoreDialogTriggerFocus();
   };
 
-  const focusRosterPanel = () => scheduleUiTask(win, () => {
-    workspaceElement.querySelector?.("#squadRosterPanel")?.focus?.({ preventScroll: true });
-  });
-
-  const changePlayerArchive = async (button) => {
-    if (archiveChangeInProgress || !actions.canManagePlayerArchive?.()) return;
-    callOptional(actions.ensurePlayerProfilesState);
-    const playerId = button.dataset.playerProfileArchiveId;
-    const archive = button.dataset.playerProfileArchiveAction === "archive";
-    const profiles = getStateValue(state, "PlayerProfilesState");
-    const players = archive ? profiles?.players : profiles?.archivedPlayers;
-    const player = players?.find((candidate) => candidate.id === playerId);
-    if (!player || (archive && callOptional(actions.flushPlayerProfileAutosave)?.saveFailed)) return;
-
-    archiveChangeInProgress = true;
-    try {
-      const confirmed = await confirmPlatformAction({
-        eyebrow: "Squad Room",
-        title: archive ? "Archive player?" : "Restore player?",
-        message: archive
-          ? `${player.name} will move to the archive. Their profile and history will be available under Archived players in Team.`
-          : `${player.name} will return to the active squad with their existing profile and history.`,
-        confirmLabel: archive ? "Archive player" : "Restore player",
-        tone: archive ? "warning" : "default",
-        win,
+  const changePlayerArchive = createSquadArchiveControl({
+    win,
+    workspaceElement,
+    actions,
+    getProfilesState: () => getStateValue(state, "PlayerProfilesState"),
+    onDone: (message) => {
+      setStateValue(state, "PlayerProfileModalOpen", false);
+      renderWorkspace(message);
+      scheduleUiTask(win, () => {
+        workspaceElement.querySelector?.("#squadRosterPanel")?.focus?.({ preventScroll: true });
       });
-      if (!confirmed) return;
-      if (await actions.changePlayerArchive?.(player.id, archive)) {
-        setStateValue(state, "PlayerProfileModalOpen", false);
-        renderWorkspace(archive ? "Player archived on this device." : "Player restored on this device.");
-        focusRosterPanel();
-        return;
-      }
-      const feedback = workspaceElement.querySelector?.("[data-player-profile-archive-feedback]");
-      if (feedback) {
-        feedback.textContent = archive ? "The player could not be archived." : "The player could not be restored.";
-        feedback.hidden = false;
-      }
-    } finally {
-      archiveChangeInProgress = false;
-    }
-  };
+    },
+  });
 
   const onClick = async (event) => {
     if (availabilityPeriodControls.click(event) || prepareSecondaryRolePopover(event) || handleSquadHistoryFilter(event)) return;

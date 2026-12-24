@@ -1,8 +1,8 @@
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
-
-const endpoint = "/api/player-account-requests?view=accounts";
+import { createPlayerAppAccountAccessApi } from "./player-app-account-access-api.mjs";
 
 export function createArchivedPlayerAccountAccess({ win, getReviewerKey, isArchiveViewActive }) {
+  const accountAccess = createPlayerAppAccountAccessApi({ win });
   let mounted = null;
 
   function clear() {
@@ -43,6 +43,7 @@ export function createArchivedPlayerAccountAccess({ win, getReviewerKey, isArchi
     const { signal } = controller;
     const isCurrent = () => !signal.aborted && mounted?.controller === controller && root.isConnected
       && !root.closest("[hidden]") && isArchiveViewActive() && getReviewerKey() === reviewerKey;
+    const context = { signal, isCurrent };
     const clearIfStale = () => { if (mounted?.controller === controller && !isCurrent()) clear(); };
     const scope = root.closest('[data-workspace-view="staff"]');
     const observer = typeof win.MutationObserver === "function" ? new win.MutationObserver(clearIfStale) : null;
@@ -52,28 +53,6 @@ export function createArchivedPlayerAccountAccess({ win, getReviewerKey, isArchi
     win.addEventListener("platform:user-change", clearIfStale, { signal });
     let linkedAccount = null;
     let busy = false;
-
-    async function request(body) {
-      const token = await win.platformAuthStore?.getAccessToken?.();
-      if (!isCurrent()) return null;
-      if (!token) throw new Error("Player App access is unavailable.");
-      const response = await win.fetch(endpoint, {
-        method: body ? "PATCH" : "GET",
-        cache: "no-store",
-        redirect: "error",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          ...(body && { "Content-Type": "application/json" }),
-        },
-        body: body ? JSON.stringify(body) : undefined,
-        signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
-      });
-      if (!isCurrent()) return null;
-      const result = await response.json();
-      if (!isCurrent()) return null;
-      if (!response.ok || result?.ok !== true) throw new Error("Player App access is unavailable.");
-      return result;
-    }
 
     function show(message, { retry = false } = {}) {
       status.textContent = message;
@@ -102,27 +81,17 @@ export function createArchivedPlayerAccountAccess({ win, getReviewerKey, isArchi
       return run(async () => {
         linkedAccount = null;
         show("Checking Player App access…");
-        const result = await request();
-        if (!result || !isCurrent()) return;
-        if (!Array.isArray(result.accounts)) throw new Error("Invalid linked account list.");
-        const links = result.accounts.filter((account) => account?.playerId === playerId);
-        if (!links.length) {
-          show("No active access");
-          return;
-        }
-        const { userId, linkedAt } = links[0];
-        if (links.length !== 1 || typeof userId !== "string" || !userId || !Number.isFinite(Date.parse(linkedAt))) {
-          throw new Error("Invalid linked account.");
-        }
-        linkedAccount = { userId, linkedAt };
-        show("Active access");
+        const link = await accountAccess.readLink(playerId, context);
+        if (!isCurrent()) return;
+        linkedAccount = link;
+        show(link ? "Active access" : "No active access");
       }, "Could not verify Player App access.");
     }
 
     function revoke() {
       return run(async () => {
-        if (!linkedAccount) return;
-        const { userId, linkedAt } = linkedAccount;
+        const link = linkedAccount;
+        if (!link) return;
         const confirmed = await confirmPlatformAction({
           title: "Revoke Player App access?",
           message: `${playerName || "This player"} will lose access to this team's Player App. The player's profile and history will be kept.`,
@@ -133,8 +102,8 @@ export function createArchivedPlayerAccountAccess({ win, getReviewerKey, isArchi
         });
         if (!confirmed || !isCurrent()) return;
         show("Revoking access…");
-        const result = await request({ action: "revoke", playerId, userId, linkedAt });
-        if (!result || !isCurrent()) return;
+        const revoked = await accountAccess.revokeLink(link, context);
+        if (!revoked || !isCurrent()) return;
         linkedAccount = null;
         show("No active access. Player App access revoked.");
         status.focus({ preventScroll: true });

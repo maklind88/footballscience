@@ -166,6 +166,42 @@ dialog.platform-confirm-layer::backdrop { background: transparent; }
   margin-bottom: 0;
 }
 
+.platform-confirm-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--fs-border-strong, ButtonBorder);
+  border-radius: 12px;
+  background: var(--fs-surface-strong, Canvas);
+  color: var(--fs-text, CanvasText);
+  cursor: pointer;
+}
+
+.platform-confirm-checkbox input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--fs-control-action, Highlight);
+  cursor: inherit;
+}
+
+.platform-confirm-checkbox-copy {
+  display: grid;
+  gap: 4px;
+  font-size: 0.94rem;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.platform-confirm-checkbox-copy small {
+  color: var(--fs-text-muted, GrayText);
+  font-size: 0.83rem;
+  font-weight: 500;
+}
+
 .platform-confirm-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -191,7 +227,8 @@ dialog.platform-confirm-layer::backdrop { background: transparent; }
   transform: translateY(-1px);
 }
 
-.platform-confirm-dialog :is(.platform-confirm-button, .platform-confirm-close):focus-visible {
+.platform-confirm-dialog :is(.platform-confirm-button, .platform-confirm-close):focus-visible,
+.platform-confirm-checkbox input:focus-visible {
   outline: 2px solid var(--fs-control-action, Highlight) !important;
   outline-offset: 3px;
   box-shadow: none !important;

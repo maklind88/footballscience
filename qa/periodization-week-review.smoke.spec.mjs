@@ -103,7 +103,7 @@ for (const width of [1418, 390]) {
     await focus.click();
     await expect(panel).toBeHidden();
     await expect(panel).toBeEmpty();
-    expect(requests).toEqual([["GET", "?week=" + week]]);
+    expect(requests).toEqual([["GET", `?week=${week}&goalBasis=per-player`]]);
     expect(await stored()).toEqual(before);
     await page.reload();
     await expect(review).toBeHidden();

@@ -68,12 +68,15 @@ export function caseFilterKeys(item) {
   return caseFilters.filter(([, , match]) => match(item)).map(([key]) => key).join(" ");
 }
 
-export function renderRehabFilters(active, cases = false) {
-  if (active.length < 2) return "";
-  const total = `${active.length} active ${cases ? "cases" : "programs"}`;
+export function renderRehabFilters(active, cases = false, attentionCount = 0) {
+  if (active.length < 2 && !attentionCount) return "";
+  const noun = cases ? "case" : "program";
+  const total = !active.length ? `Needs attention (${attentionCount})`
+    : `${active.length} active ${noun}${active.length === 1 ? "" : "s"}`;
   const choices = (cases ? caseFilters : programFilters)
     .map(([key, label, match]) => ({ key, label, count: active.filter(match).length }))
     .filter(choice => choice.count);
+  if (attentionCount && active.length) choices.unshift({ key: "attention", label: "Needs attention", count: attentionCount });
   const options = choices.map(({ key, label, count }) =>
     `<option value="${key}">${label} (${count})</option>`).join("");
   const shortcuts = cases && choices.length ? [{ key: "", label: "All cases", count: active.length }, ...choices] : [];
@@ -219,17 +222,24 @@ export function mountProgramFilters(filters, previous) {
     row, terms: normalize([row.querySelector(".medical-program-player-identity, .medical-case-identity").textContent,
       row.querySelector(".medical-rehab-injury")?.textContent, "#" + row.dataset.rehabNumber].join(" ")),
   }));
+  const activeCount = rows.filter(({ row }) => !row.hasAttribute("data-no-plan")).length;
+  const attentionCount = list.querySelectorAll('[data-rehab-filters~="attention"]').length;
   const apply = () => {
     const query = normalize(search.value);
     const key = filter?.value;
     for (const button of shortcuts) button.setAttribute("aria-pressed", String(button.dataset.caseFilter === key));
     let shown = 0;
     for (const { row, terms } of rows) {
-      row.hidden = !terms.includes(query) || Boolean(key && !row.dataset.rehabFilters.split(" ").includes(key));
+      const excluded = key ? !row.dataset.rehabFilters.split(" ").includes(key)
+        : activeCount > 0 && row.hasAttribute("data-no-plan");
+      row.hidden = excluded || !terms.includes(query);
       if (!row.hidden) shown++;
     }
-    clear.hidden = !query && !key;
-    status.textContent = !shown ? `No matching ${noun}` : clear.hidden ? "" : `${shown} of ${rows.length} ${noun}`;
+    clear.hidden = !query && (!key || noun === "cases");
+    const attention = key === "attention" || !activeCount;
+    const total = attention ? attentionCount : activeCount;
+    const label = attention ? (total === 1 ? "player" : "players") : noun;
+    status.textContent = !shown ? `No matching ${attention ? "players" : noun}` : clear.hidden ? "" : `${shown} of ${total} ${label}`;
   };
   if (previous) {
     search.value = previous.querySelector("input").value;

@@ -174,6 +174,7 @@ for (const width of [1418, 820, 390, 320]) {
     await row.click();
     await expect(host).toBeHidden();
     await expect(host).toBeEmpty();
+    await expect(page.getByText("Player reports unavailable.", { exact: true })).toBeVisible();
     expect(methods).toEqual(["GET", "GET", "GET", "GET"]);
     expect(writes).toEqual([]);
   });
@@ -202,6 +203,8 @@ test("Inbox list filters authorized reports locally and keeps the selection on r
   const search = queryBar.getByRole("searchbox", { name: "Search player" });
   const filters = queryBar.getByRole("group", { name: "Report status" });
   await expect(buttons).toHaveCount(5);
+  await expect(page.locator(".medical-inbox-placeholder")).toBeHidden();
+  await expect(page.locator(".medical-ops-signals-table")).toHaveCount(0);
   await expect(inbox.locator("[data-medical-report-player]")).toHaveCount(0);
   for (const width of [1418, 1180, 820, 390, 320]) {
     await page.setViewportSize({ width, height: 820 });

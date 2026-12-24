@@ -133,6 +133,7 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
     host.replaceChildren(panel);
     await load();
   }
-  open().catch(close);
+  host.setAttribute("aria-busy", "true");
+  open().catch(close).finally(() => host.removeAttribute("aria-busy"));
   return close;
 }

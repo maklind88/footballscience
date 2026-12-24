@@ -65,7 +65,7 @@ ${meta ? `<small>${escapeHtml(meta)}</small>` : ""}
       .join("");
   };
 
-  const renderTabs = (activeTab, tabOptions = [], extraClass = "") => {
+  const renderTabs = (activeTab, tabOptions = [], extraClass = "", attentionCount = 0) => {
     const className = ["medical-ops-tabs", extraClass].filter(Boolean).join(" ");
     return `
 <nav class="${escapeHtml(className)}" aria-label="Medical operations tabs">
@@ -76,6 +76,7 @@ ${tabOptions
 type="button"
 class="${activeTab === tab.key ? "is-active" : ""}"
 data-medical-ops-tab="${escapeHtml(tab.key)}"
+${tab.key === "cases" && attentionCount > 0 ? `data-attention-count="${escapeHtml(attentionCount)}" aria-label="Cases, ${escapeHtml(attentionCount)} ${attentionCount === 1 ? "player needs" : "players need"} attention"` : ""}
 aria-pressed="${activeTab === tab.key ? "true" : "false"}"
 >${escapeHtml(tab.label)}</button>
 `
@@ -85,13 +86,13 @@ aria-pressed="${activeTab === tab.key ? "true" : "false"}"
 `;
   };
 
-  const renderTopMenu = (activeTab, tabOptions = []) => {
+  const renderTopMenu = (activeTab, tabOptions = [], attentionCount = 0) => {
     const parent = { "rtp-library": "programs", recovery: "history" }[activeTab] || activeTab;
     const primary = ["availability", "signals", "cases", "programs", "season", "history"]
       .map(key => tabOptions.find(tab => tab.key === key)).filter(Boolean);
     return `
 <section class="medical-ops-top-menu" data-medical-ops-top-menu aria-label="Medical operations menu">
-${renderTabs(parent, primary, "medical-ops-tabs-top")}
+${renderTabs(parent, primary, "medical-ops-tabs-top", attentionCount)}
 </section>
 `;
 
@@ -262,37 +263,6 @@ ${summary.activeCases.length
 `;
   };
 
-  const renderSignals = (summary) => {
-    const signals = Array.isArray(summary.actionSignals) ? summary.actionSignals : [];
-    return `
-<div class="medical-ops-table medical-ops-signals-table">
-<div class="medical-ops-table-head" aria-hidden="true">
-<span>Player</span>
-<span>Availability</span>
-<span>Case / RTP</span>
-<span>Signals</span>
-<span>Action</span>
-</div>
-${signals.length
-  ? signals.map((signal) => {
-    const planLabel = signal.activePlan
-      ? `${signal.activePlan.injuryType} / ${getMedicalRtpPhaseOption(signal.activePlan.rtpPhase).label}`
-      : "No active case";
-    return `
-<button type="button" data-medical-select-player="${escapeHtml(signal.player.id)}" class="medical-ops-table-row medical-ops-tone-${escapeHtml(signal.tone)}">
-<span data-label="Player">${escapeHtml(signal.player.name)}<small>${escapeHtml(signal.player.position || "Position")}</small></span>
-<strong data-label="Availability">${signal.record ? `${signal.record.participation}%` : "Not set"}<small>${escapeHtml(signal.status.label)}</small></strong>
-<span data-label="Case / RTP">${escapeHtml(planLabel)}<small>${signal.trailing.average === null ? "No 7-day trend" : `${signal.trailing.average}% trailing average`}</small></span>
-<span data-label="Signals" class="medical-ops-driver-cell">${renderSignalDrivers(signal, 4)}</span>
-<strong data-label="Next action">${escapeHtml(signal.actionSeverity ? signal.actionLabel : signal.label)}<small>${escapeHtml(signal.actionSeverity ? signal.primaryActionDriver : "No action")}</small></strong>
-</button>
-`;
-  }).join("")
-  : `<div class="medical-empty-inline">No open squad flags.</div>`}
-</div>
-`;
-  };
-
   const renderCases = rtpProgramRenderer.renderRtpCaseProgramCards;
 
   const renderRtpLibrary = () => rtpLibraryRenderer.renderRtpLibrary();
@@ -332,7 +302,10 @@ ${renderOpsStat("Coach notes", String(items.length), "approved", items.length ? 
   const renderPrivateSystem = (summary, activeTab, selectedDate) => {
     const body =
       activeTab === "signals"
-        ? '<div data-medical-wellness-team="inbox" hidden></div><h3 class="medical-signal-title">Squad review</h3>' + renderSignals(summary)
+        ? `<div data-medical-wellness-team="inbox" hidden></div>
+          <div class="medical-inbox-placeholder medical-empty-inline" role="status">
+            <span>Loading player reports...</span><span>Player reports unavailable.</span>
+          </div>`
         : activeTab === "cases"
           ? renderCases(summary)
           : activeTab === "programs"
@@ -343,7 +316,7 @@ ${renderOpsStat("Coach notes", String(items.length), "approved", items.length ? 
                 ? renderRtpLibrary(summary)
                 : activeTab === "season"
                   ? renderSeason(summary, selectedDate)
-                : renderSignals(summary);
+                : "";
     return `
 <section class="medical-operations-system" data-medical-operations-system aria-label="${activeTab === "signals" ? "Inbox" : "Medical operations intelligence board"}">
 ${body}
@@ -358,7 +331,6 @@ ${body}
     renderTopMenu,
     renderOverview,
     renderPlayerAvailability,
-    renderSignals,
     renderCases,
     renderPrograms,
     renderRtpLibrary,

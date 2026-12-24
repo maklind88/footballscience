@@ -8050,7 +8050,7 @@ test("Medical roster overview groups by position and supports row quick recommen
     .toBe("25:rehab");
 });
 
-test("Medical operations board separates signals, cases, history and season views", async ({ page }) => {
+test("Medical operations board integrates squad flags into Cases and keeps Inbox separate", async ({ page }) => {
   // Keep active-plan assertions independent of the runner's timezone and wall clock.
   await page.clock.setFixedTime(new Date("2026-08-25T16:00:00.000Z"));
   await page.addInitScript(({ storageKey, playerProfilesStorageKey }) => {
@@ -8209,16 +8209,22 @@ test("Medical operations board separates signals, cases, history and season view
   await expect(page.locator("[data-medical-operations-system]")).toHaveCount(0);
 
   await operationsMenu.locator('[data-medical-ops-tab="signals"]').click();
-  await expect(operations).toContainText("75% recommendation");
-  await expect(operations).not.toContainText("Actual exceeded recommendation");
-  const signalsTable = operations.locator(".medical-ops-signals-table");
-  await expect(signalsTable).toContainText("QA Risk Player");
-  await expect(signalsTable).not.toContainText("QA Clear Player");
-  await expect(signalsTable).not.toContainText("QA Guest Risk");
+  await expect(operations.locator('[data-medical-wellness-team="inbox"]')).toHaveCount(1);
+  await expect(operations).not.toContainText("Squad review");
+  await expect(operations).not.toContainText("QA Risk Player");
 
   await operationsMenu.locator('[data-medical-ops-tab="cases"]').click();
+  const flagged = activeCaseBoard.locator('[data-rehab-filters~="attention"]');
+  await expect(flagged).toHaveCount(2);
+  await expect(flagged.filter({ hasText: "QA Risk Player" })).toContainText("75% recommendation");
+  await expect(activeCaseBoard).not.toContainText("Actual exceeded recommendation");
+  await expect(activeCaseBoard).not.toContainText("QA Clear Player");
+  await expect(activeCaseBoard).not.toContainText("QA Guest Risk");
   await expect(operations).toContainText("Review overdue");
-  await expect(operations).toContainText("1/3 sign-off");
+  const signOff = activeCaseBoard.locator(".medical-case-item").filter({ hasText: "QA Risk Player" })
+    .locator(".case-meter").filter({ hasText: "Sign-offs" });
+  await expect(signOff.locator("strong")).toHaveText("1/3");
+  await expect(signOff.locator("i.is-pass")).toHaveCount(1);
   await activeCaseBoard.locator('[data-medical-open-program-detail="qa-long-term-case"]').click();
   await expect(page.locator('[data-medical-rehab-program-panel="qa-long-term-case"]')).toBeVisible();
   await page.locator("[data-medical-programs-back]").click();

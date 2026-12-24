@@ -227,15 +227,16 @@ export function createMedicalRuntimeFacade(deps = {}) {
   function getMedicalRosterPositionGroups(players = []) { return deps.medicalRosterSelectors.getMedicalRosterPositionGroups(players); }
   function getMedicalRosterPositionStats(players = []) { return deps.medicalRosterSelectors.getMedicalRosterPositionStats(players); }
 
-  function renderMedicalOperationsTopMenu() {
+  function renderMedicalOperationsTopMenu(summary) {
     if (!deps.canViewPrivateMedicalDetails()) return "";
     deps.setMedicalOperationsTab(deps.normalizeMedicalOperationsTab(deps.getMedicalOperationsTab()));
-    return deps.medicalOperationsRenderer.renderTopMenu(deps.getMedicalOperationsTab(), deps.medicalOperationsTabOptions);
+    const count = summary?.actionRequired ?? getMedicalRiskSignals().filter(signal => signal.actionSeverity > 0).length;
+    return deps.medicalOperationsRenderer.renderTopMenu(deps.getMedicalOperationsTab(), deps.medicalOperationsTabOptions, count);
   }
-  function renderMedicalOperationsSystem(availabilityReportDate = "") {
+  function renderMedicalOperationsSystem(availabilityReportDate = "", operationsSummary) {
     if (!deps.canViewPrivateMedicalDetails()) return deps.medicalOperationsRenderer.renderCoachSafeSummary(getMedicalState().selectedDate);
     deps.setMedicalOperationsTab(deps.normalizeMedicalOperationsTab(deps.getMedicalOperationsTab()));
-    const summary = getMedicalOperationsSummary();
+    const summary = operationsSummary ?? getMedicalOperationsSummary();
     if (deps.getMedicalOperationsTab() === "programs") {
       summary.selectedMedicalBoardPlanId = getSelectedMedicalProgramId(deps.getWorkspace(), summary.activeCases);
     }
@@ -261,6 +262,7 @@ export function createMedicalRuntimeFacade(deps = {}) {
     escapeHtml: deps.escapeHtml,
     getHeroTeamLogoUrl: getMedicalHeroTeamLogoUrl,
     getHeroTeamName: getMedicalHeroTeamName,
+    getOperationsSummary: getMedicalOperationsSummary,
     getOperationsTab: deps.getMedicalOperationsTab,
     getWorkspace: deps.getWorkspace,
     normalizeOperationsTab: deps.normalizeMedicalOperationsTab,

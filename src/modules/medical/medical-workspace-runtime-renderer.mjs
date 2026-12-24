@@ -73,6 +73,7 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
       const caseFilters = showCases && sameScope && workspace.querySelector?.(".medical-rtp-case-layout .rehab-filters");
       const showPrograms = operationsTab === "programs" && !showAvailabilityWorkspace;
       const programFilters = showPrograms && sameScope && workspace.querySelector?.(".medical-program-active-list .rehab-filters");
+      const summary = !showAvailabilityWorkspace && !showRecoveryWorkspace ? deps.getOperationsSummary?.() : undefined;
       renderedScope = readScope;
       deps.mountWellnessReports?.(null);
       deps.mountWellnessTeam?.(null);
@@ -86,7 +87,7 @@ ${renderWorkspaceTopCardIdentity({
 ${showAvailabilityWorkspace ? rosterRenderer.renderDateStrip?.() ?? "" : ""}
 </header>
 <div class="medical-navigation-row">
-${renderOperationsTopMenu()}
+${renderOperationsTopMenu(summary)}
 ${showRecoveryWorkspace ? '<button type="button" class="medical-recovery-return" data-medical-subtab="history">Back to history</button>' : ""}
 ${canViewPrivateDetails() && !showRecoveryWorkspace ? `<section class="medical-draft-recovery is-summary" data-medical-draft-recovery data-medical-recovery-mode="summary" aria-label="Medical saving needs attention" hidden></section>` : ""}
 </div>
@@ -94,7 +95,7 @@ ${showRecoveryWorkspace ? `<section class="medical-draft-recovery" data-medical-
 ${
   showRecoveryWorkspace ? "" : showAvailabilityWorkspace
     ? rosterRenderer.renderAvailabilityWorkspace(message)
-    : `${message ? `<div class="medical-message platform-inline-toast" role="status" aria-live="polite">${escapeHtml(message)}</div>` : ""}${renderOperationsSystem(availabilityReportDate)}`
+    : `${message ? `<div class="medical-message platform-inline-toast" role="status" aria-live="polite">${escapeHtml(message)}</div>` : ""}${renderOperationsSystem(availabilityReportDate, summary)}`
 }
 ${showAvailabilityWorkspace && deps.canMountWellnessReports?.() === true ? '<div data-medical-wellness-team="compact" hidden></div>' : ""}
 ${playerModalRenderer.renderPlayerModal({ ...options, showBodyReports: deps.canMountWellnessReports?.() === true })}

@@ -86,10 +86,10 @@ async function expectShadowFreeControls(container) {
   expect(shadows).toEqual([]);
 }
 
-async function openMedical(page, { photoPath = "", emptyProgram = false, incomplete = false, longHistory = false, severalPrograms = false, widePitch = false } = {}) {
+async function openMedical(page, { photoPath = "", emptyProgram = false, incomplete = false, longHistory = false, severalPrograms = false, widePitch = false, noPlans = false } = {}) {
   await page.emulateMedia({ colorScheme: "light" });
   await page.clock.setFixedTime(new Date("2026-09-08T16:00:00Z"));
-  await page.addInitScript(({ photoPath, emptyProgram, incomplete, longHistory, severalPrograms, widePitch }) => {
+  await page.addInitScript(({ photoPath, emptyProgram, incomplete, longHistory, severalPrograms, widePitch, noPlans }) => {
     if (localStorage.getItem("qa-medical-design-seeded")) return;
     localStorage.setItem("qa-medical-design-seeded", "true");
     const values = [0, 10, 25, 50, 75, 100];
@@ -111,7 +111,7 @@ async function openMedical(page, { photoPath = "", emptyProgram = false, incompl
         participation, actualParticipation: "not-logged", comment: "Review response after the session.",
         createdAt: "2026-09-08T08:00:00Z",
       })),
-      injuryPlans: [{
+      injuryPlans: noPlans ? [] : [{
         id: "qa-design-case", playerId: players[0].id, injuryType: "Knee injury", bodyArea: "Knee",
         startDate: "2026-09-01", endDate: "2026-12-01", duration: 3, durationUnit: "months",
         status: "unavailable", participation: 0, reviewDate: "2026-09-07",
@@ -176,7 +176,7 @@ async function openMedical(page, { photoPath = "", emptyProgram = false, incompl
       importVersion: "qa-medical-design",
       events: [{ id: "qa-design-training", date: "2026-09-08", type: "training", title: "Training" }],
     }));
-  }, { photoPath, emptyProgram, incomplete, longHistory, severalPrograms, widePitch });
+  }, { photoPath, emptyProgram, incomplete, longHistory, severalPrograms, widePitch, noPlans });
   await page.goto("/?workspace=medical-team");
   await page.waitForFunction(() => window.__footballScienceAppReady && document.querySelector("#loginScreen")?.hidden);
   await page.evaluate(() => {
@@ -269,6 +269,18 @@ test("Medical player Rehab prioritises holds and separates starters from assignm
   await expect(noPlan).not.toContainText("Controlled strength exercise");
 });
 
+test("Medical Cases shows attention immediately when there are no active plans", async ({ page }) => {
+  await openMedical(page, { noPlans: true });
+  await page.getByRole("button", { name: "Cases, 5 players need attention" }).click();
+  const list = page.locator(".medical-rtp-case-layout");
+  await expect(list).toContainText("Needs attention (5)");
+  await expect(list.locator(".medical-case-item:visible")).toHaveCount(5);
+  await expect(list.locator("[data-medical-edit-injury-plan], [data-medical-open-program-detail]")).toHaveCount(0);
+  await list.getByRole("searchbox").fill("Design Player 1");
+  await expect(list.getByRole("status")).toHaveText("1 of 5 players");
+  await expect(list.locator(".medical-case-item:visible")).toContainText("0% without active plan");
+});
+
 for (const width of [1470, 1180, 820, 390, 320]) {
   test(`Medical Cases filters, plan and clearance stay in sync at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
@@ -297,6 +309,24 @@ for (const width of [1470, 1180, 820, 390, 320]) {
     const before = await read();
     await expect(rows).toHaveCount(3);
     const order = await rows.evaluateAll(nodes => nodes.map(node => node.ariaLabel));
+    await expect(page.locator('[data-medical-ops-tab="cases"]')).toHaveAttribute("data-attention-count", "4");
+    if (wide) await shortcuts.getByRole("button", { name: "Needs attention 4" }).click();
+    else await filter.selectOption("attention");
+    await expect(rows).toHaveCount(4);
+    await expect(rows.filter({ hasText: "Knee injury" })).toHaveCount(1);
+    await expect(rows.filter({ hasText: "Shoulder injury" })).toHaveCount(0);
+    await expect(rows.filter({ hasText: "Design Player 4" })).toContainText("50% without active plan");
+    await expectPageFits(page);
+    await page.screenshot({ path: testInfo.outputPath(`attention-${width}.png`), fullPage: true });
+    await search.fill("#4");
+    await expect(rows).toHaveCount(1);
+    await rows.getByRole("button", { name: "Open profile for Design Player 4" }).click();
+    await expect(page.locator(".medical-modal-card")).toContainText("Design Player 4");
+    await page.locator(".medical-modal-card .medical-modal-close").click();
+    await expect(rows).toHaveCount(1);
+    await list.getByRole("button", { name: "Clear filters" }).click();
+    expect(await read()).toEqual(before);
+    expect(await rows.evaluateAll(nodes => nodes.map(node => node.ariaLabel))).toEqual(order);
     const shoulder = rows.filter({ hasText: "Shoulder injury" });
     const schedule = shoulder.getByRole("button", { name: /Set review date for Design Player 3/ });
     await expect(schedule).toBeVisible();

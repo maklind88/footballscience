@@ -215,7 +215,9 @@
 }
 
 #medicalTeamWorkspace .medical-operations-system:has(> [data-medical-wellness-team="inbox"]) { margin: 0; }
-#medicalTeamWorkspace [data-medical-wellness-team="inbox"][hidden] + .medical-signal-title { display: none; }
+#medicalTeamWorkspace [data-medical-wellness-team]:not([hidden]) + .medical-inbox-placeholder,
+#medicalTeamWorkspace [aria-busy="true"] + .medical-inbox-placeholder span:last-child,
+#medicalTeamWorkspace :not([aria-busy="true"]) + .medical-inbox-placeholder span:first-child { display: none; }
 
 #medicalTeamWorkspace .medical-ops-table {
   min-width: 0;

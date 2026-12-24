@@ -50,8 +50,7 @@
   flex-wrap: wrap;
 }
 
-#medicalTeamWorkspace :is(.medical-wellness-inbox, .medical-workflow-action) h3,
-#medicalTeamWorkspace .medical-signal-title {
+#medicalTeamWorkspace :is(.medical-wellness-inbox, .medical-workflow-action) h3 {
   margin: 0;
   font-size: 1rem;
   color: var(--medical-ink);

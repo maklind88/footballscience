@@ -163,8 +163,9 @@ test("Medical operations renderer owns operations tabs, private system, and coac
   expect(overviewMarkup).toContain("Medical Briefing");
   const privateMarkup = renderer.renderPrivateSystem(summary, "signals", "2026-05-31");
   expect(privateMarkup).toContain("medical-operations-system");
-  expect(privateMarkup).toContain("medical-ops-signals-table");
-  expect(privateMarkup).toContain("Mak Player");
+  expect(privateMarkup).toContain('data-medical-wellness-team="inbox"');
+  expect(privateMarkup).not.toContain("medical-ops-signals-table");
+  expect(privateMarkup).not.toContain("Mak Player");
   expect(privateMarkup).not.toContain("Clear Player");
   const casesMarkup = renderer.renderPrivateSystem(summary, "cases", "2026-05-31");
   expect(casesMarkup).toContain("Active Cases");
@@ -194,12 +195,22 @@ test("Medical operations renderer owns operations tabs, private system, and coac
   const cases = casesMarkup.split('<article class="medical-case-item"').slice(1);
   expect(cases).toHaveLength(2);
   expect(cases[0]).toContain("Moderate to high");
+  expect(cases[0]).toContain("RTP review");
+  expect(cases[1]).not.toContain("RTP review");
   expect(cases[0]).toContain('data-medical-open-program-detail="plan-1"');
   expect(cases[0]).toContain("Hold: pain with walking after 48 hours");
   expect(cases[1]).not.toContain("Hold:");
   expect(cases[1]).toContain('data-medical-edit-injury-plan="plan-2"');
   expect(cases[1]).toContain('data-medical-open-program-detail="plan-2"');
-  const emptyCasesMarkup = renderer.renderPrivateSystem({ ...summary, activeCases: [] }, "cases", "2026-05-31");
+  const noPlan = renderer.renderCases({ actionSignals: [{ ...signal, activePlan: null,
+    actionDrivers: [{ label: "75% without active plan", severity: 2 }] }] });
+  expect(noPlan).toContain("Needs attention (1)");
+  expect(noPlan).toContain("75% without active plan");
+  expect(noPlan).toContain('data-medical-select-player="p1"');
+  expect(noPlan).not.toContain("data-no-plan hidden");
+  expect(noPlan).not.toContain("data-medical-edit-injury-plan");
+  expect(noPlan).not.toContain("No active clinical cases");
+  const emptyCasesMarkup = renderer.renderPrivateSystem({ ...summary, activeCases: [], actionSignals: [] }, "cases", "2026-05-31");
   expect(emptyCasesMarkup).toContain("No active clinical cases today.");
   expect(emptyCasesMarkup).not.toContain("medical-rtp-case-workspace");
   const programsMarkup = renderer.renderPrivateSystem(summary, "programs", "2026-05-31");
@@ -456,11 +467,15 @@ test("Cases preserve every plan in clinical order, including multiple injuries f
     review: { key: "overdue", severity: 3, label: "Review overdue" },
     clearance: { signOffCount: 1, gatePassCount: 0, gateFailCount: 1 },
   }));
-  const markup = renderer.renderCases({ activeCases, clinicalDate: "2026-12-18" });
+  const markup = renderer.renderCases({ activeCases, clinicalDate: "2026-12-18", actionSignals: [{
+    player: activeCases[6].player, activePlan: activeCases[6].plan,
+    actionDrivers: [{ label: "Actual exceeded recommendation", severity: 3 }],
+  }] });
   expect(markup).toContain("As of 2026-12-18");
   const rows = markup.split('<article class="medical-case-item"').slice(1);
   expect(rows).toHaveLength(activeCases.length);
   rows.forEach((row, index) => {
+    expect(row.includes("Actual exceeded recommendation")).toBe(index === 6);
     expect(row).toContain('data-medical-edit-injury-plan="injury-' + index + '"');
     expect(row).toContain('data-medical-open-program-detail="injury-' + index + '"');
     expect(row).toContain("Test &lt;Player&gt;");

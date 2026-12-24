@@ -73,6 +73,7 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
     win.addEventListener("platform:user-change", clear);
     win.addEventListener("pagehide", clear);
     observer.observe(workspace, { attributes: true, attributeFilter: ["class", "hidden"], childList: true });
+    if (!compact) host.setAttribute("aria-busy", "true");
     try {
       if (compact) {
         await new Promise(resolve => win.setTimeout(resolve, 320));
@@ -133,5 +134,6 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
       host.replaceChildren(panel);
       host.hidden = false;
     } catch { clear(); }
+    finally { if (!compact) host.removeAttribute("aria-busy"); }
   };
 }

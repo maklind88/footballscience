@@ -12,7 +12,6 @@ const icons = {
   book: '<path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2 7M20 5v6h-6"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18m-9 3v5m-2.5-2.5h5"/>',
-  people: '<circle cx="9" cy="8" r="4"/><path d="M2 20c0-7 14-7 14 0M16 5a3.5 3.5 0 0 1 0 7m2 3q4 1 4 5"/>',
 };
 
 export function icon(name) {

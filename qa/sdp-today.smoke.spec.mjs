@@ -10,8 +10,8 @@ const team = [
 
 async function shot(page, root, label) {
   expect(await root.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-  const heading = root.locator(".sd-header h1");
-  if (await heading.count()) expect(await heading.evaluate(el => el.offsetHeight)).toBeLessThan(30);
+  const heading = root.locator(".workspace-top-card__title");
+  if (await heading.count()) expect(await heading.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   if (process.env.SDP_VISUAL_CHECK) await page.screenshot({ path: "/private/tmp/fs-sdp-day-" + label + ".png" });
 }
 
@@ -79,7 +79,7 @@ test("First conversation, personal brief and recap use only the selected person'
     document.body.dataset.themeMode = "dark";
   });
   // A theme switch can replace transitions. Observe the currently rendered subtree.
-  await expect(root).toHaveCSS("--sd-paper", "#1a2a3b");
+  await expect(root.locator(".sdp")).toHaveCSS("--sd-paper", "#1a2a3b");
   await expect.poll(() => root.evaluate(el =>
     el.getAnimations({ subtree: true }).filter(animation => animation instanceof CSSTransition).length
   )).toBe(0);

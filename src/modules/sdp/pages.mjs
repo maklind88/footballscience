@@ -1,3 +1,4 @@
+import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 import { overview } from "./overview.mjs";
 import { e, avatar, button, displayDate, empty, filter, header, matches, search, unique } from "./ui.mjs";
 import { profileView } from "./profile.mjs";
@@ -5,6 +6,17 @@ import { icon, personBanner } from "./day-identity.mjs";
 import { recap } from "./recap.mjs";
 
 const tabs = { overview: "Today", staff: "Staff", meetings: "Conversations" };
+
+export function renderHeader() {
+  return `<header class="workspace-top-card">
+    ${renderWorkspaceTopCardIdentity({ title: "Staff Development" })}
+    <div class="workspace-top-card__actions sd-workspace-actions" hidden>
+      <button type="button" data-action="page" data-ref="library" title="Competency Library"
+        aria-label="Competency Library">${icon("book")}</button>
+      <button type="button" data-action="refresh" aria-label="Refresh" title="Refresh">${icon("refresh")}</button>
+    </div>
+  </header>`;
+}
 
 function completed(model, row, meetingId) {
   const meeting = row?.plan.meetings.find(m => m.id === meetingId);
@@ -26,15 +38,7 @@ export function renderPage(model, state) {
   if (page === "recap") return completed(model, selected, state.meetingId);
   const content = selected ? profileView(model, selected, filters)
     : ({ overview, staff: directory, meetings, library })[page](model, filters);
-  return `<header class="sd-header">
-      <h1>${icon("people")}<span>More</span>${icon("next")}Staff Development</h1>
-      <div class="sd-tools">
-        <button type="button" data-action="page" data-ref="library" title="Competency Library"
-          aria-label="Competency Library" ${page === "library" ? 'aria-current="page"' : ""}>${icon("book")}</button>
-        <button type="button" data-action="refresh" aria-label="Refresh" title="Refresh">${icon("refresh")}</button>
-      </div>
-    </header>
-    <div class="sd-nav">
+  return `<div class="sd-nav">
       <nav aria-label="Staff Development">${Object.entries(tabs).map(([id, label]) =>
         `<button type="button" data-action="page" data-ref="${id}" ${page === id ? 'aria-current="page"' : ""}>${label}</button>`
       ).join("")}</nav>

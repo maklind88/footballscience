@@ -5,14 +5,19 @@ import { preparationAction } from "./preparation-actions.mjs";
 import { activitiesForDay } from "./observation-plan.mjs";
 import { selectStaff } from "./selectors.mjs";
 import { selectedDayPerson } from "./overview.mjs";
-import { renderPage } from "./pages.mjs";
+import { renderHeader, renderPage } from "./pages.mjs";
 import { createClient } from "./client.mjs";
 import { buildCommand } from "./commands.mjs";
 import { addCommitment, discard, showEditor } from "./editor.mjs";
 import { download, exportBooking, home, pause, resume, selectDay, showCompletion } from "./day-actions.mjs";
 import { button, e } from "./ui.mjs";
 
-export function mount(root, context) {
+export function mount(host, context) {
+  // Keep the docked chat and notifications outside SDP forms, styles and page repaints.
+  host.innerHTML = renderHeader() + '<div class="sdp platform-module-shell"></div>';
+  const root = host.querySelector(".sdp");
+  const tools = host.querySelector(".sd-workspace-actions");
+  const library = tools.querySelector('[data-ref="library"]');
   const { win, getSchedule = () => ({}) } = context;
   const controller = new AbortController();
   const { signal } = controller;
@@ -37,6 +42,9 @@ export function mount(root, context) {
     const opened = profile?.dataset.profile === state.person
       ? [...profile.querySelectorAll("[data-section][open]")].map(d => d.dataset.section) : [];
     root.innerHTML = renderPage(model, state);
+    tools.hidden = state.page === "recap";
+    if (state.page === "library") library.setAttribute("aria-current", "page");
+    else library.removeAttribute("aria-current");
     for (const section of root.querySelectorAll("[data-section]")) {
       if (opened.includes(section.dataset.section)) section.open = true;
     }
@@ -48,6 +56,7 @@ export function mount(root, context) {
       close();
       Object.assign(state, home());
       model = null;
+      tools.hidden = true;
       root.innerHTML = `<p role="alert">${e(error.message)}</p>${button("refresh", "Try again")}`;
     } else {
       if (state.page === "recap" && !editor && !root.querySelector(".sd-content")) paint();
@@ -66,6 +75,7 @@ export function mount(root, context) {
       if (revoked) {
         close();
         model = null;
+        tools.hidden = true;
         root.replaceChildren();
         Object.assign(state, home());
         completion = null;
@@ -79,7 +89,7 @@ export function mount(root, context) {
       if (background && model && JSON.stringify(next) === JSON.stringify(model)) return;
       const previous = model;
       model = next;
-      if (completion) showCompletion(root, state, previous, next, completion, paint);
+      if (completion) showCompletion(host, state, previous, next, completion, paint);
       else paint(notice);
     } catch (error) {
       if (version === revision) failure(notice ? Object.assign(new Error("Saved. Refresh to load your changes."), { status: error.status }) : error);
@@ -175,7 +185,7 @@ export function mount(root, context) {
       Object.assign(state, { page: action === "page" ? ref : "staff", person: action === "person" ? ref : "", filters: {} });
       paint();
       root.querySelector(".sd-content").focus({ preventScroll: true });
-      root.scrollIntoView({ block: "start" });
+      host.scrollIntoView({ block: "start" });
       return;
     }
     if (action === "close") return requestClose(editor);
@@ -206,12 +216,14 @@ export function mount(root, context) {
     if (pos != null) field?.setSelectionRange(pos, pos);
   }
   bindProfileOptions(root, signal);
-  root.addEventListener("click", event => {
+  function handleClick(event) {
     const target = event.target.closest("[data-action]");
     if (!target) return;
     event.preventDefault();
     try { click(target); } catch (error) { failure(error); }
-  }, { signal });
+  }
+  tools.addEventListener("click", handleClick, { signal });
+  root.addEventListener("click", handleClick, { signal });
   root.addEventListener("submit", event => {
     event.preventDefault();
     if (editor?.el.classList.contains("sd-in-session") || (event.submitter && !event.submitter.getClientRects().length)) return;
@@ -234,6 +246,7 @@ export function mount(root, context) {
     close();
     revision++;
     model = null;
+    tools.hidden = true;
     Object.assign(state, home());
     root.replaceChildren();
   }
@@ -241,6 +254,7 @@ export function mount(root, context) {
     clear();
     win.clearInterval(timer);
     controller.abort();
+    host.replaceChildren();
   }
   load();
   return destroy;

@@ -2,16 +2,16 @@
 @import "./conversation.css";
 
 .platform-content > .platform-sdp-view {
-  padding: 0;
+  padding: var(--platform-page-pad-y) var(--platform-page-pad-x);
+  background: var(--fs-page-bg);
 }
 
-.platform-sdp-view > .sdp {
+.platform-sdp-view .sdp {
   width: min(100%, 79rem);
   max-width: 79rem;
   min-width: 0;
   margin: 0 auto;
   padding: 0 0 6rem;
-  background: var(--sd-soft);
 }
 
 .sdp {

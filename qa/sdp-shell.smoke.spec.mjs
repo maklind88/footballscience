@@ -84,6 +84,71 @@ test("The platform owner opens SDP only through More, reads Staff on mobile and 
   expect(requests.every(req => req.method === "GET" && req.authenticated)).toBe(true);
 });
 
+test("SDP shares the platform header and keeps the same global controls through page changes", async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  const requests = await openShell(page, "schedule");
+  const header = page.locator(".workspace-view.is-active .workspace-top-card");
+  const dock = await header.locator(".platform-masthead").elementHandle();
+  const schedule = await header.boundingBox();
+  const nav = page.getByRole("navigation", { name: "Platform sections" });
+  await nav.locator(".platform-nav-more-trigger").click();
+  await nav.getByRole("button", { name: "SDP", exact: true }).click();
+  const title = header.getByRole("heading", { name: "Staff Development", exact: true });
+  const library = header.getByRole("button", { name: "Competency Library" });
+  const refresh = header.getByRole("button", { name: "Refresh", exact: true });
+  const bell = header.locator("#homeNotifications");
+  const chat = header.locator("#platformChatDock");
+  await expect(title).toBeVisible();
+  await expect(header.locator(".workspace-top-card__club")).toHaveText(/\S/);
+  await expect(header.locator(".workspace-top-card__mark")).toBeVisible();
+  await expect(library).toBeVisible();
+  await expect(bell).toBeVisible();
+  const sdp = await header.boundingBox();
+  for (const key of ["x", "y", "width", "height"]) expect(Math.abs(sdp[key] - schedule[key])).toBeLessThanOrEqual(1);
+
+  for (const width of [1470, 1024, 835, 390, 320]) {
+    await page.setViewportSize({ width, height: 763 });
+    const row = [];
+    for (const item of [library, refresh, bell, chat]) {
+      await expect(item).toBeInViewport({ ratio: 1 });
+      const box = await item.boundingBox();
+      if (row.length) {
+        expect(box.x).toBeGreaterThanOrEqual(row.at(-1).x + row.at(-1).width - 1);
+        expect(Math.abs(box.y + box.height / 2 - row[0].y - row[0].height / 2)).toBeLessThanOrEqual(1);
+      }
+      row.push(box);
+    }
+    const name = await title.boundingBox();
+    expect(name.x + name.width <= row[0].x + 1 || name.y + name.height <= row[0].y + 1).toBe(true);
+    expect(await title.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    if (process.env.SDP_VISUAL_CHECK) await page.screenshot({ path: "/private/tmp/fs-sdp-header-" + width + ".png" });
+  }
+
+  await page.setViewportSize({ width: 1470, height: 763 });
+  await library.click();
+  await expect(library).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "Competency Library", exact: true })).toBeVisible();
+  const before = requests.length;
+  await refresh.click();
+  await expect.poll(() => requests.length).toBeGreaterThan(before);
+  await expect(page.locator("#sdpWorkspace .sd-message")).toBeEmpty();
+  await expect(library).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("#hubShell .platform-masthead")).toHaveCount(1);
+  expect(await header.evaluate((el, node) => node.parentElement === el, dock)).toBe(true);
+  await bell.click();
+  await expect(page.getByRole("dialog", { name: "Notifications" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(bell).toBeFocused();
+  await page.locator("#sdpWorkspace").getByRole("button", { name: "Today", exact: true }).click();
+  await expect(library).not.toHaveAttribute("aria-current", "page");
+  await nav.getByRole("button", { name: "Schedule", exact: true }).click();
+  await expect(page.locator("#sdpWorkspace")).toBeEmpty();
+  await expect(header.locator(".platform-masthead")).toHaveCount(1);
+  expect(await header.evaluate((el, node) => node.parentElement === el, dock)).toBe(true);
+  expect(requests.every(r => r.method === "GET")).toBe(true);
+});
+
 test("Home shows a private reminder once and dismisses it on opening Staff Development", async ({ page }) => {
   const requests = await openShell(page, "home");
   const nav = page.getByRole("navigation", { name: "Platform sections" });

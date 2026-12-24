@@ -5,12 +5,47 @@ export function matchingSpeedValues(metrics) {
   return finite(metrics?.hsr) && metrics.hsr > 0 && metrics.sprint === metrics.hsr;
 }
 
+const speedFields = [["hsr", "HSR"], ["sprint", "Sprint"]];
+const held = (row, key) => finite(row?.metrics?.[key]) && !row.comparable?.includes(key);
+
 export function speedNeedsReview(row) {
-  return ["hsr", "sprint"].some(key => finite(row?.metrics?.[key]) && !row.comparable?.includes(key));
+  return speedFields.some(([key]) => held(row, key));
 }
 
-function qualityRows({ teamPlayers, review, gps }, escape) {
-  const records = teamPlayers.map(player => ({ player, row: gps.getActual(player.id, review.activity.id) }));
+// Keep unconfirmed source measurements separate from the comparison pipeline.
+// A matching distance is a prompt to check the export, never evidence of a threshold.
+function sourceDistances(records, escape) {
+  const pending = records.filter(({ row }) => speedNeedsReview(row));
+  if (!pending.length) return "";
+  const counts = speedFields.map(([key]) => pending.filter(({ row }) => held(row, key)).length);
+  const pairs = pending.filter(({ row }) => finite(row.metrics.hsr) && finite(row.metrics.sprint));
+  const identical = pairs.filter(({ row }) => matchingSpeedValues(row.metrics)).length;
+  const columns = speedFields.map(([, label], index) =>
+    `<th scope="col">${label} (m)<small>${counts[index]} on hold</small></th>`).join("");
+  const rows = pending.map(({ player, row }) => {
+    const values = speedFields.map(([key]) => {
+      const value = row.metrics[key];
+      if (!finite(value)) return '<td aria-label="Missing">—</td>';
+      return `<td>${value}${held(row, key) ? "" : "<small>In comparison</small>"}</td>`;
+    });
+    return `<tr><th scope="row">${escape(player.name)}${matchingSpeedValues(row.metrics) ? "<small>Same distance</small>" : ""}</th>${values.join("")}</tr>`;
+  }).join("");
+  return `<section class="pr-zone-source" aria-label="Speed zone review">
+    <h3>HSR &amp; sprint · Source distances</h3>
+    <p>${speedFields.filter((_, i) => counts[i]).map(([, label]) => label).join(" and ")} · Thresholds in km/h unconfirmed.
+      Values on hold are excluded from comparisons and totals.</p>
+    ${identical ? `<p>${identical} of ${pairs.length} players with both values have identical positive distances. Check the source columns before using these as separate measures.</p>` : ""}
+    <details><summary>View source distances by player (${pending.length})</summary>
+      <table class="pr-brief-table" aria-label="HSR and sprint source distances">
+        <thead><tr><th scope="col">Player</th>${columns}</tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <p>— means no reading. Zero is a recorded value.</p>
+    </details>
+  </section>`;
+}
+
+function qualityRows(records, escape) {
   const checks = [
     ["No linked GPS", row => !row, "Check participation and the Squad and Schedule links. Absence of GPS does not confirm absence from training."],
     ["Device time missing", row => row && !finite(row.sessionDurationMinutes), "Verify recorder start and stop times in the export. Do not substitute planned or official minutes."],
@@ -38,11 +73,13 @@ export function renderQuality(ctx) {
   const message = phase === "error" ? "Week unavailable." : phase !== "ready" ? "Loading GPS…"
     : !activity ? "No session selected on this date." : gps.status === "unavailable" ? "GPS temporarily unavailable."
       : gps.status !== "ready" ? "GPS source not connected." : "";
+  const records = message ? [] : planning.teamPlayers.map(player => ({ player, row: gps.getActual(player.id, activity.id) }));
   return `<section class="pr-panel pr-quality"><header class="pr-panel-head"><div>
     <h2>GPS checks</h2><p>${dateLabel(ctx.date)}${activity ? " · " + escape(activity.title || activity.type) : ""}</p></div>
     ${ctx.gpsHistoryEnabled ? '<button type="button" class="pr-link" data-pr-action="view" data-pr-value="gps-history">Review source records ›</button>' : ""}</header>
     ${selector}
-    ${message ? `<p role="status">${message}</p>` : `<div class="pr-quality-lines">${qualityRows(planning, escape)}</div>
+    ${sourceDistances(records, escape)}
+    ${message ? `<p role="status">${message}</p>` : `<div class="pr-quality-lines">${qualityRows(records, escape)}</div>
       <p class="pr-footnote">Counts use the current squad and may overlap. Open a row to see players and next steps.</p>`}
     ${activity ? '<button type="button" class="pr-link" data-pr-action="open-review">Open session review ›</button>' : ""}
     </section>`;

@@ -1218,3 +1218,43 @@ test("Overview follows the selected day and session through review, comparison a
   await expect(room.getByRole("region",{name:"Session review"}).getByRole("heading",{name:"Midweek training"})).toBeVisible();
   expect(backend.writes).toEqual([]);
 });
+
+test("Unconfirmed HSR and sprint remain reviewable as source metres only for the active session", async ({ page }) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const backend = {
+    records: [], writes: [], canEdit: true,
+    extraEvents: [{ id: "qa-lift", date: day, title: "Afternoon lift", type: "training", time: "15:00" }],
+    gpsActuals: { status: "ready", rows: [
+      {playerId:"qa-player-a",activityId:"qa-training",metrics:{distance:7100,hsr:127.4,sprint:127.4},comparable:["distance"]},
+      {playerId:"qa-player-b",activityId:"qa-training",metrics:{distance:6200,hsr:0},comparable:["distance"]},
+      {playerId:"qa-player-c",activityId:"qa-training",metrics:{hsr:246,sprint:11},comparable:["hsr"]},
+      {playerId:"qa-player-a",activityId:"qa-lift",metrics:{hsr:35,sprint:0},comparable:["hsr","sprint"]},
+      {playerId:"former-player",activityId:"qa-training",metrics:{hsr:994,sprint:994},comparable:[]},
+    ] },
+  };
+  const room = await boot(page,{backend});
+  const sessions = room.getByRole("group",{name:"Sessions on selected day"});
+  await sessions.getByRole("button",{name:/Midweek training/}).click();
+  const readings = room.locator(".pr-reading");
+  await expect(readings).toContainText("246 m");
+  await expect(readings).not.toContainText("127.4");
+  await expect(readings).toContainText("2 on hold");
+  await expect(room.locator(".pr-zone-link")).toContainText("Speed thresholds in km/h unconfirmed");
+  await room.getByRole("button",{name:/Review source distances/}).click();
+  const source = room.getByRole("region",{name:"Speed zone review"});
+  await expect(source).toContainText("1 of 2 players with both values");
+  await source.getByText(/View source distances by player/).click();
+  const table = source.getByRole("table");
+  await expect(table.getByRole("row",{name:/Alex Example/}).getByRole("cell")).toHaveText(["127.4","127.4"]);
+  await expect(table.getByRole("row",{name:/Blair Example/}).getByRole("cell")).toHaveText(["0","—"]);
+  await expect(table.getByRole("row",{name:/Casey Example/})).toContainText("In comparison");
+  await expect(table).not.toContainText("994");
+  expect(await room.evaluate(root=>root.scrollWidth-root.clientWidth)).toBeLessThanOrEqual(1);
+  await room.getByRole("combobox",{name:"Activity"}).selectOption("qa-lift");
+  await expect(source).toHaveCount(0);
+  await room.getByRole("button",{name:"Overview",exact:true}).click();
+  await expect(readings).toContainText("35 m");
+  await expect(readings).toContainText("0 m");
+  await expect(room.locator(".pr-zone-link")).toHaveCount(0);
+  expect(backend.writes).toEqual([]);
+});

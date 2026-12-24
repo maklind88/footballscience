@@ -16,7 +16,7 @@ function sessionMetrics({ planning }, activity) {
     const summary = createSessionComparison(teamPlayers, activity.id, metric, draft.getTargets, gps);
     const measured = summary.rows.map((row) => row.actual).filter(Number.isFinite);
     const targets = summary.rows.map((row) => row.plan).filter(Number.isFinite);
-    const held = summary.rows.some((row) => row.status === "Zones unconfirmed");
+    const held = summary.rows.filter((row) => row.status === "Zones unconfirmed").length;
     return { metric, summary, measured, targets, held };
   });
   const hasGps = metrics.some(({ measured }) => measured.length);
@@ -29,7 +29,7 @@ function sessionMetrics({ planning }, activity) {
     const coverage = count
       ? `${count} of ${teamPlayers.length} ${hasGps ? "measured" : "planned"}`
       : held && hasGps
-        ? "Check zones"
+        ? `${held} on hold`
         : hasGps
           ? "No reading"
           : "No target";
@@ -59,7 +59,8 @@ function sessionMetrics({ planning }, activity) {
         : ""
     }
     ${note ? `<p class="pr-day-note">${note}</p>` : ""}
-    ${locked ? '<button class="pr-link" type="button" data-pr-action="view" data-pr-value="data">Review unconfirmed speed zones ›</button>' : ""}`,
+    ${locked ? `<p class="pr-zone-link">${metrics.filter(item => item.held).map(item => item.metric.short).join(" &amp; ")} · Speed thresholds in km/h unconfirmed.
+      <button class="pr-link" type="button" data-pr-action="view" data-pr-value="data">Review source distances ›</button></p>` : ""}`,
   };
 }
 

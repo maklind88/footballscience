@@ -233,3 +233,18 @@
   #performanceWorkspace .pr-day-key { font-size: 11px; column-gap: 9px; }
   #performanceWorkspace .pr-brief .pr-week-plot footer { margin-bottom: 0; }
 }
+
+#performanceWorkspace .pr-zone-link, #performanceWorkspace .pr-zone-source p {
+  color: var(--pr-muted); font-size: 13px; line-height: 1.45; margin: 6px 0 0;
+}
+#performanceWorkspace .pr-zone-link .pr-link { margin: 0; padding: 4px 0; font-size: inherit; }
+#performanceWorkspace .pr-zone-source {
+  border-block: 1px solid var(--pr-rule); padding-block: 16px; margin-block: 12px 6px;
+}
+#performanceWorkspace .pr-zone-source h3 { margin: 0; font-size: 17px; font-weight: 610; letter-spacing: -.02em; }
+#performanceWorkspace .pr-zone-source summary {
+  cursor: pointer; padding-block: 10px 2px; color: var(--pr-blue); font-size: 14px; font-weight: 540;
+}
+#performanceWorkspace .pr-zone-source table { table-layout: fixed; margin-top: 10px; overflow-wrap: anywhere; }
+#performanceWorkspace .pr-zone-source th:first-child { width: 44%; padding-right: 10px; }
+#performanceWorkspace .pr-zone-source small { font-weight: 440; }

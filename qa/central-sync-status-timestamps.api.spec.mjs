@@ -407,6 +407,7 @@ function createHarness() {
     SESSION_PLANNER_STATE_KEY: "football-session-planner-v3",
     SET_PIECES_ROOM_STATE_KEY: "football-set-pieces-room-v1",
     SCOUTING_STATE_KEY: "football-scouting-v1",
+    MEDICAL_TEAM_STATE_KEY: "football-medical-team-v1",
     EMPTY_SET_PIECES_STATE_VALUE: '{"schemaVersion":4,"activePlayId":"","plays":[],"updatedAt":""}',
     getSetPiecesSaveClient: async () => ({ observe: () => {} }),
     API_APP_STATE: "/api/app-state",

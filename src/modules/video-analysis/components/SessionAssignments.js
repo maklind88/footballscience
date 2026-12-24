@@ -173,7 +173,8 @@ export function bindLineup(dialog, state, ms) {
     dialog.querySelector("[data-starters]").textContent = "Starting XI · " + active.size + " / 11";
     if (usePlanned) {
       usePlanned.disabled = active.size === planned.size && [...active].every(id => planned.has(id));
-      usePlanned.textContent = usePlanned.disabled ? "Planned XI" : "Use planned XI";
+      const count = planned.size < 11 ? ` (${planned.size}/11)` : "";
+      usePlanned.textContent = (usePlanned.disabled ? "Planned XI" : "Use planned XI") + count;
     }
     for (const el of checks) el.disabled = !el.checked && active.size >= 11;
     add.disabled = !active.size || active.size === players.length || list.children.length >= 80;

@@ -981,6 +981,27 @@ test("The match presentation preselects eleven, a manual starter and substitutio
   expect(await saves(page)).toEqual([]);
 });
 
+test("an incomplete planned XI shows its size before replacing a saved lineup and Cancel preserves all starters", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__videoAnalysisPlannedLineups = {
+      "2026-05-31": { "schedule-match-1": Array.from({ length: 10 }, (_, i) => "p" + i) },
+    };
+  });
+  const groups = Array.from({ length: 11 }, (_, i) => ({ playerId: "p" + i, bib: "Starting XI" }));
+  await open(page, 390, "match", { revision: 1, exercises: [], groups });
+  const lineup = page.getByRole("button", { name: "Lineup", exact: true });
+  await lineup.click();
+  const use = page.getByRole("button", { name: "Use planned XI (10/11)", exact: true });
+  await expect(use).toBeEnabled();
+  await expect(page.locator(".fs-starter input:checked")).toHaveCount(11);
+  await use.click();
+  await expect(page.locator(".fs-starter input:checked")).toHaveCount(10);
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await lineup.click();
+  await expect(page.locator(".fs-starter input:checked")).toHaveCount(11);
+  expect(await planWrites(page)).toEqual([]);
+});
+
 test("a substitution changes the pitch selection at the second half and reverses on seek", async ({ page }) => {
   await open(page, 1418, "match");
   await page.getByTitle("Edit halves").click();

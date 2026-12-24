@@ -246,7 +246,7 @@ export function createMedicalRuntimeFacade(deps = {}) {
     fetchImpl: deps.fetchRef,
   };
   const mountWellnessReports = createMedicalWellnessModalMount(wellnessMountDeps);
-  const mountWellnessTeam = createMedicalWellnessTeamMount(wellnessMountDeps);
+  const mountWellnessTeam = createMedicalWellnessTeamMount({ ...wellnessMountDeps, getPlayer: getMedicalDatabasePlayer });
   const { renderMedicalTeamWorkspace } = createMedicalWorkspaceRuntimeRenderer({
     mountDraftRecovery: deps.mountMedicalDraftRecovery,
     mountWellnessReports,

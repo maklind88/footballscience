@@ -1,4 +1,5 @@
 import { reportDate } from "./medical-wellness-body-report-model.mjs";
+import { createInboxList, inboxRow } from "./medical-inbox-list.mjs";
 
 const reasons = {
   new: "New sensation",
@@ -18,22 +19,15 @@ function node(doc, tag, text) {
 const dayFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const dayLabel = date => dayFormat.format(new Date(date + "T00:00:00Z"));
 
-function reportButton(doc, entry, compact = false) {
-  const button = node(doc, "button");
+function reportButton(doc, entry, compact, player) {
+  const button = compact ? node(doc, "button") : inboxRow(doc, entry, player, entry.due ? "Follow up" : "Review");
   button.type = "button";
   button.dataset.medicalReportDate = entry.date;
   button.dataset.medicalReportPlayer = entry.playerId;
-  button.className = compact ? "medical-report-link" : "medical-inbox-entry";
   if (compact) {
+    button.className = "medical-report-link";
     button.textContent = entry.due ? "Follow-up" : "New report";
     button.setAttribute("aria-label", button.textContent + " for " + entry.playerName + ", " + dayLabel(entry.date));
-  } else {
-    const identity = node(doc, "strong", entry.playerName);
-    const day = node(doc, "time", dayLabel(entry.date));
-    day.dateTime = entry.date;
-    const detail = entry.due ? "Follow-up · " + dayLabel(entry.due) :
-      entry.state === "acknowledged" ? "Acknowledged" : entry.tags.join(" · ") || "New report";
-    button.append(identity, day, node(doc, "span", detail), node(doc, "b", entry.due ? "Follow up" : "Review"));
   }
   return button;
 }
@@ -50,17 +44,13 @@ function groupRows(entries, today) {
   return groups;
 }
 
-export function createMedicalWellnessInbox({ document: doc, load, workspace, compact }) {
+export function createMedicalWellnessInbox({ document: doc, load, workspace, compact, getPlayer }) {
   const element = node(doc, "section");
   element.className = "medical-wellness-inbox";
   const status = node(doc, "p");
   status.setAttribute("role", "status");
-  const list = node(doc, "div");
-  const header = node(doc, "header");
-  const refresh = node(doc, "button", "Refresh");
-  refresh.type = "button";
-  header.append(node(doc, "h3", "Player reports · Last 30 days"), refresh);
-  element.append(header, status, list);
+  const list = compact ? null : createInboxList(doc);
+  if (list) element.append(list.header, status, list.results);
   let controller;
   let teamId;
   function clearIndicators() {
@@ -71,7 +61,7 @@ export function createMedicalWellnessInbox({ document: doc, load, workspace, com
     controller = undefined;
     teamId = undefined;
     clearIndicators();
-    list.replaceChildren();
+    list?.clear();
     status.textContent = "";
   }
 
@@ -95,20 +85,23 @@ export function createMedicalWellnessInbox({ document: doc, load, workspace, com
       });
       return;
     }
-    list.replaceChildren();
-    for (const [title, items] of groups) {
-      if (!items.length) continue;
-      const label = node(doc, "h4", title + " · " + items.length);
-      if (title === "Due now") label.className = "is-due";
-      list.append(label, ...items.map(entry => reportButton(doc, entry)));
-    }
+    list.show(entries, (results, filtered) => {
+      const visible = new Set(filtered);
+      for (const [title, items] of groups) {
+        const rows = items.filter(item => visible.has(item));
+        if (!rows.length) continue;
+        const label = node(doc, "h4", title + " · " + rows.length);
+        if (title === "Due now") label.className = "is-due";
+        results.append(label, ...rows.map(entry => reportButton(doc, entry, false, getPlayer?.(entry.playerId))));
+      }
+    });
     status.textContent = entries.length ? "" : "No open player reports.";
   }
 
   async function read() {
     controller?.abort();
     const request = controller = new AbortController();
-    refresh.disabled = true;
+    if (list) list.refresh.disabled = true;
     status.textContent = "Checking player reports…";
     try {
       const queue = [];
@@ -141,12 +134,12 @@ export function createMedicalWellnessInbox({ document: doc, load, workspace, com
     } catch {
       if (controller !== request || request.signal.aborted) return;
       clearIndicators();
-      list.replaceChildren();
+      list?.clear();
       status.textContent = "Could not load player reports.";
     } finally {
-      if (controller === request) refresh.disabled = false;
+      if (controller === request && list) list.refresh.disabled = false;
     }
   }
-  refresh.addEventListener("click", read);
+  list?.refresh.addEventListener("click", read);
   return { element, open(id) { teamId = id; return read(); }, close };
 }

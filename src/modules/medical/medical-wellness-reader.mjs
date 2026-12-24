@@ -1,12 +1,12 @@
 import { projectMedicalReports, reportDate, uuidPattern } from "./medical-wellness-body-report-model.mjs";
 import { buildReadOnlyMedicalReport } from "./medical-wellness-body-report-view.mjs";
+import { createInboxList, inboxRow } from "./medical-inbox-list.mjs";
 
-const labels = { new: "New report", acknowledged: "Acknowledged", "follow-up": "Follow-up", reviewed: "Reviewed" };
-const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const states = ["new", "acknowledged", "follow-up", "reviewed"];
 const reportDateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 // Use a separate pane: these rows never dispatch the clinical editor's open action.
-export function mountInboxReader(host, { workspace, win, getCurrentUser, getWorkspaceTeamId, request }) {
+export function mountInboxReader(host, { workspace, win, getCurrentUser, getWorkspaceTeamId, getPlayer, request }) {
   const doc = host.ownerDocument;
   const actorId = getCurrentUser()?.id;
   const workspaceId = getWorkspaceTeamId();
@@ -18,6 +18,7 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
   const observer = new win.MutationObserver(() => { if (!current()) close(); });
   function close() {
     lifetime.abort();
+    list.clear();
     observer.disconnect();
     host.hidden = true;
     host.replaceChildren();
@@ -40,7 +41,7 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
   inbox.className = "medical-wellness-inbox";
   const toolbar = node("header");
   const title = node("h3");
-  const action = node("button", "Refresh");
+  const list = createInboxList(doc);
   const date = node("time");
   const back = node("button");
   back.className = "medical-inbox-back";
@@ -50,20 +51,22 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
   const status = node("p");
   status.setAttribute("role", "status");
   const content = node("div");
-  toolbar.append(title, action);
-  inbox.append(toolbar, status, content);
+  toolbar.append(back, title, date);
   panel.append(inbox);
-  let teamId, pending;
+  let teamId, pending, returnTo;
 
-  function reportButton(row) {
-    if (!row?.playerName || !row.playerId || !reportDate(row.date) || !Object.hasOwn(labels, row.state)) throw Error();
-    const button = node("button");
-    button.className = "medical-inbox-entry";
-    const time = node("time", dateFormat.format(new Date(row.date + "T00:00:00Z")));
-    time.dateTime = row.date;
-    button.append(node("strong", row.playerName), time, node("span", labels[row.state]), node("b", "View"));
-    button.addEventListener("click", () => load(row));
-    return button;
+  function drawRows(results, rows) {
+    const columns = node("div");
+    columns.className = "medical-inbox-columns";
+    columns.setAttribute("aria-hidden", "true");
+    columns.append(node("span", "Player"), node("span", "Report date"), node("span", "Status"));
+    results.append(columns);
+    for (const row of rows) {
+      const button = inboxRow(doc, row, getPlayer?.(row.playerId));
+      button.addEventListener("click", () => load(row));
+      results.append(button);
+      if (returnTo?.playerId === row.playerId && returnTo.date === row.date) button.focus();
+    }
   }
 
   async function load(row) {
@@ -72,21 +75,23 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
     const signal = AbortSignal.any([lifetime.signal, pending.signal, AbortSignal.timeout(15000)]);
     const query = new URLSearchParams({ view: "wellness-body-reader", teamId });
     if (row) {
+      returnTo = { playerId: row.playerId, date: row.date };
       query.set("player", row.playerId);
       query.set("date", row.date);
     }
     content.replaceChildren();
-    title.textContent = row ? row.playerName : "Player reports · Last 30 days";
+    list.clear();
+    title.textContent = row?.playerName || "";
     panel.classList.toggle("medical-reader-detail", Boolean(row));
     if (row) {
       date.dateTime = row.date;
       date.textContent = reportDateFormat.format(new Date(row.date + "T00:00:00Z"));
-      toolbar.replaceChildren(back, title, date);
+      inbox.replaceChildren(toolbar, status, content);
       back.focus({ preventScroll: true });
     } else {
-      toolbar.replaceChildren(title, action);
+      inbox.replaceChildren(list.header, status, list.results);
     }
-    action.disabled = !row;
+    list.refresh.disabled = true;
     status.textContent = "Loading…";
     try {
       const data = await request("/api/medical?" + query, { signal });
@@ -98,19 +103,24 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
         content.append(buildReadOnlyMedicalReport(doc, reports[0]));
       } else {
         if (!Array.isArray(data.queue)) throw Error();
-        content.replaceChildren(...data.queue.map(reportButton));
+        const rows = data.queue.map(({ playerName, playerId, date, state }) => {
+          if (!playerName?.trim() || !playerId || !reportDate(date) || !states.includes(state)) throw Error();
+          return { playerName, playerId, date, state };
+        });
+        list.show(rows, drawRows);
+        returnTo = undefined;
       }
-      status.textContent = content.childElementCount ? "" : "No player reports in the last 30 days.";
+      status.textContent = row || data.queue.length ? "" : "No player reports in the last 30 days.";
       host.hidden = false;
     } catch (error) {
       if (!current() || signal.reason?.name === "AbortError") return;
       if (error?.status === 401 || error?.status === 403) return close();
       status.textContent = "Could not load player reports.";
     } finally {
-      if (!signal.aborted || signal.reason?.name === "TimeoutError") action.disabled = false;
+      if (!signal.aborted || signal.reason?.name === "TimeoutError") list.refresh.disabled = false;
     }
   }
-  action.addEventListener("click", () => load());
+  list.refresh.addEventListener("click", () => load());
   async function open() {
     const identity = await request("/api/platform-identity", { signal: lifetime.signal });
     const user = identity?.actor;

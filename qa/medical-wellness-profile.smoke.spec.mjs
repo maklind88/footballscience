@@ -179,6 +179,68 @@ for (const width of [1418, 820, 390, 320]) {
   });
 }
 
+test("Inbox list filters authorized reports locally and keeps the selection on return", async ({ page }, testInfo) => {
+  const rows = [
+    { playerName: "Alex Morganfield", playerId, date: day, state: "new" },
+    { playerName: "Alex Morganfield", playerId, date: "2026-12-15", state: "reviewed" },
+    { playerName: "Jamie Shaw", playerId: "other", date: "2026-12-14", state: "reviewed" },
+    { playerName: "Jamie Shaw", playerId: "other", date: "2026-12-13", state: "new" },
+    { playerName: "Alex Morganfield", playerId, date: "2026-12-12", state: "reviewed" },
+  ];
+  const reads = [];
+  await page.route("**/api/medical?view=wellness-body-reader*", route => {
+    const query = new URL(route.request().url()).searchParams;
+    reads.push([route.request().method(), query.get("player"), query.get("date")]);
+    const payload = query.has("player") ? { playerId, reports: [reports[0]] } : { queue: rows };
+    return route.fulfill({ json: { ok: true, today: day, ...payload } });
+  });
+  const { writes } = await openProfile(page, reports, true, "admin");
+  await page.locator('[data-medical-ops-tab="signals"]').click();
+  const inbox = page.locator(".medical-wellness-inbox");
+  const buttons = inbox.locator(".medical-inbox-entry");
+  await expect(buttons).toHaveCount(5);
+  await expect(inbox.locator("[data-medical-report-player]")).toHaveCount(0);
+  for (const width of [1418, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 820 });
+    expect(await inbox.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await inbox.screenshot({ path: testInfo.outputPath(`inbox-list-${width}.png`) });
+  }
+  await page.setViewportSize({ width: 1180, height: 763 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("body")).toHaveAttribute("data-theme-mode", "dark");
+  await inbox.screenshot({ path: testInfo.outputPath("inbox-list-dark.png") });
+  const search = inbox.getByRole("searchbox", { name: "Search player" });
+  await inbox.getByRole("button", { name: "New 2", exact: true }).click();
+  await expect(buttons).toHaveCount(2);
+  await search.fill("  mORgAn  ");
+  await expect(buttons).toHaveAccessibleName("Alex Morganfield 16 Dec New report View");
+  expect(reads).toEqual([["GET", null, null]]);
+  await buttons.click();
+  await expect(inbox.getByRole("heading", { name: "Alex Morganfield" })).toBeVisible();
+  await inbox.getByRole("button", { name: "Back to reports" }).click();
+  await expect(buttons).toHaveCount(1);
+  await expect(buttons).toBeFocused();
+  await expect(search).toHaveValue("  mORgAn  ");
+  await expect(inbox.getByRole("button", { name: "New 1", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await search.fill("Missing player");
+  await expect(buttons).toHaveCount(0);
+  await inbox.getByRole("button", { name: "Clear filters" }).click();
+  await expect(search).toBeFocused();
+  await expect(buttons).toHaveCount(5);
+  rows[0].state = "follow-up";
+  rows[3].state = "acknowledged";
+  rows[3].playerName = "A player with a long double-barrelled surname";
+  await page.setViewportSize({ width: 320, height: 763 });
+  await inbox.getByRole("button", { name: "Refresh reports" }).click();
+  await inbox.getByRole("button", { name: "Follow-up 1", exact: true }).click();
+  await expect(buttons).toHaveCount(1);
+  await inbox.getByRole("button", { name: "Acknowledged 1", exact: true }).click();
+  await expect(buttons).toContainText(rows[3].playerName);
+  expect(await inbox.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  expect(reads).toEqual([["GET", null, null], ["GET", playerId, day], ["GET", null, null], ["GET", null, null]]);
+  expect(writes).toEqual([]);
+});
+
 async function fits(page) {
   const panel = page.locator("#medicalModalPanel");
   expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
@@ -273,6 +335,12 @@ for (const width of [1418, 390]) {
     const button = page.locator(".medical-inbox-entry");
     await expect(button).toContainText("Alex Morganfield");
     await expect(button).toHaveAttribute("data-medical-report-date", "2026-12-13");
+    const search = page.locator(".medical-inbox-search input");
+    await search.fill("Other");
+    await expect(button).toHaveCount(0);
+    await expect(tab.locator(".medical-inbox-count")).toHaveText("1");
+    await search.fill("");
+    await page.getByRole("button", { name: "New 1", exact: true }).click();
     await page.screenshot({ path: testInfo.outputPath(`inbox-${width}.png`) });
     await button.click();
     const host = page.locator(".medical-wellness-profile");
@@ -287,6 +355,8 @@ for (const width of [1418, 390]) {
     await expect(tab.locator(".medical-inbox-count")).toHaveCount(0);
     await page.locator(".medical-modal-close").click();
     await expect(page.locator(".medical-wellness-inbox")).toContainText("Upcoming");
+    await expect(button).toContainText("Follow-up · 19 Dec");
+    await expect(page.locator(".medical-inbox-filters [aria-pressed=true]")).toHaveText("All 1");
     await page.locator('[data-medical-ops-tab="availability"]').click();
     await expect(date).toHaveValue(selected);
   });

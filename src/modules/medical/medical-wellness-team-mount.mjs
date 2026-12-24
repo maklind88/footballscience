@@ -10,7 +10,7 @@ function summary(doc, label) {
   return element;
 }
 
-export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTeamId, getAccessToken, fetchImpl = fetch }) {
+export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTeamId, getAccessToken, getPlayer, fetchImpl = fetch }) {
   let dispose;
 
   async function request(path, { method = "GET", body, signal } = {}) {
@@ -36,7 +36,7 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
     const workspace = host.closest('[data-workspace-view="medical-team"]');
     const win = host.ownerDocument.defaultView;
     if (currentUser?.role === "admin" && host.dataset.medicalWellnessTeam === "inbox") {
-      dispose = mountInboxReader(host, { workspace, win, getCurrentUser, getWorkspaceTeamId, request });
+      dispose = mountInboxReader(host, { workspace, win, getCurrentUser, getWorkspaceTeamId, getPlayer, request });
       return;
     }
     if (currentUser?.role !== "medical" || !host.isConnected || workspace?.hidden
@@ -53,7 +53,7 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
       load: (teamId, options) => request(`/api/performance-load-plan?view=wellness-body-heatmap&teamId=${teamId}`, options),
     });
     const inbox = createMedicalWellnessInbox({
-      document: doc, workspace, compact,
+      document: doc, workspace, compact, getPlayer,
       load: (teamId, offset, signal) =>
         request(`/api/medical?view=wellness-body-inbox&teamId=${teamId}&offset=${offset}${offset ? "" : "&queue=1"}`, { signal }),
     });

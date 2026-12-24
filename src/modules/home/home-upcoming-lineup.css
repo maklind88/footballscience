@@ -2,7 +2,6 @@
   --match-accent: #305386;
   --match-red: #ac394d;
   --match-tint: #fff0f1;
-  --match-banner: linear-gradient(115deg, #e5effa 38%, #f7fafd 53%, #f0eaf9 78%);
   position: relative;
   container: match-card / inline-size;
   display: flex;
@@ -25,7 +24,6 @@ body.is-dark-mode .dashboard-upcoming-lineup-card {
   --match-accent: var(--fs-accent);
   --match-red: var(--fs-danger);
   --match-tint: var(--fs-danger-soft);
-  --match-banner: linear-gradient(115deg, #273c56 38%, #202f44 53%, #392e53 78%);
 }
 
 .dashboard-upcoming-lineup-card:has(.dashboard-match-history[open]) {
@@ -84,6 +82,7 @@ body.is-dark-mode .dashboard-upcoming-lineup-card {
 }
 
 .dashboard-upcoming-lineup-card .dashboard-match-banner {
+  --match-banner: linear-gradient(115deg, var(--match-left, #eef1f5) 38%, #f7fafd 53%, var(--match-right, #eef1f5) 78%);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
@@ -97,6 +96,10 @@ body.is-dark-mode .dashboard-upcoming-lineup-card {
   text-align: center;
   overflow-wrap: anywhere;
   line-height: 1.2;
+}
+
+body.is-dark-mode .dashboard-upcoming-lineup-card .dashboard-match-banner {
+  --match-banner: linear-gradient(115deg, var(--match-left-dark, #2d3746) 38%, #202f44 53%, var(--match-right-dark, #2d3746) 78%);
 }
 
 .dashboard-upcoming-lineup-card button.dashboard-match-banner:hover {

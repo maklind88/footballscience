@@ -247,6 +247,7 @@ test("Home resolves Courage schedule names, full names and past opponents to loc
     ["Racing Louisville FC vs NC Courage (7PM ET)", "racing-louisville.svg"],
     ["NCC - Orlanda (8PM ET)", "orlando-pride.svg"], ["NCC - Gotham (PM ET)", "gotham.svg"],
   ];
+  const clubTints = new Map();
   for (const [title, file] of matches) {
     const match = { title, date: "2027-01-16", type: "match" };
     const upcomingLineup = selectHomeUpcomingLineup({ nextMatch: match, fixtures: [match], history: [match] });
@@ -255,7 +256,19 @@ test("Home resolves Courage schedule names, full names and past opponents to loc
     expect(existsSync(new URL("../" + path, import.meta.url)), file).toBe(true);
     expect(html.split('src="' + path + '"').length - 1, title).toBe(3);
     expect(html.match(/src="\/club.svg"/g), title).toHaveLength(1);
+    const sides = Object.fromEntries([...html.matchAll(/--match-(left|right)(-dark)?:(#[a-f0-9]{6})/g)]
+      .map(([, side, theme, value]) => [side + (theme || ""), value]));
+    const away = title.endsWith("- NCC") || title.includes("vs NC Courage");
+    const own = away ? "right" : "left";
+    const opponent = away ? "left" : "right";
+    expect([sides[own], sides[own + "-dark"]], title).toEqual(["#e5effa", "#273c56"]);
+    const tint = [sides[opponent], sides[opponent + "-dark"]];
+    expect(tint, title).not.toContain(undefined);
+    expect(tint, title).not.toContain("#eef1f5");
+    if (clubTints.has(file)) expect(tint, title).toEqual(clubTints.get(file));
+    clubTints.set(file, tint);
   }
+  for (const theme of [0, 1]) expect(new Set([...clubTints.values()].map(pair => pair[theme])).size).toBe(18);
 });
 
 test("Home uses shields for unverified teams and neutral marks for undecided fixtures", () => {
@@ -265,6 +278,10 @@ test("Home uses shields for unverified teams and neutral marks for undecided fix
   });
   expect(render("NCC - Boys Academy")).toContain('class="dashboard-match-shield">BA</b>');
   expect(render("Playoff")).toContain('class="dashboard-match-shield">✦</b>');
+  expect(render("Playoff")).toContain("--match-right:#eef1f5");
+  expect(render("Unknown - NCC")).toContain("--match-left-dark:#2d3746");
+  expect(render("Houston - NCC")).toContain("--match-left:#feeadc;--match-right:#e5effa");
+  expect(render("Orlando", { ...club, clubName: "Another Club", initials: "AC" })).not.toContain("#f0eaf9");
   expect(render("Playoff")).not.toContain("team-logos/opponents");
   expect(render("Louisville United")).not.toContain("racing-louisville.svg");
   expect(render("Louisville", { ...club, clubName: "Another Club", initials: "AC" })).not.toContain("racing-louisville.svg");

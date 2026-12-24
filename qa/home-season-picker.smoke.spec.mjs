@@ -1240,6 +1240,7 @@ test("Home shows opponent crests in Fixtures and falls back to a shield if a cre
   const opponent = banner.locator(".dashboard-match-title");
   const logo = opponent.locator("img");
   await expect(logo).toHaveAttribute("src", /racing-louisville\.svg$/);
+  await expect(banner).toHaveCSS("background-image", /229, 239, 250.*238, 234, 244/);
   await expect.poll(() => logo.evaluate((el) => el.naturalWidth)).toBeGreaterThan(0);
   await expect(opponent.locator(".dashboard-match-shield")).toBeHidden();
   await banner.screenshot({ path: info.outputPath("louisville.png") });
@@ -1248,6 +1249,7 @@ test("Home shows opponent crests in Fixtures and falls back to a shield if a cre
   await expect(logo).toBeHidden();
   await expect(opponent.locator(".dashboard-match-shield")).toBeVisible();
   await expect(opponent.locator(".dashboard-match-shield")).toHaveText("LOU");
+  await expect(banner).toHaveCSS("background-image", /229, 239, 250.*238, 234, 244/);
   await banner.screenshot({ path: info.outputPath("shield.png") });
 
   await page.locator(".dashboard-match-history summary").click();
@@ -1259,6 +1261,9 @@ test("Home shows opponent crests in Fixtures and falls back to a shield if a cre
   await fixtures.nth(1).click();
   await expect(banner.locator("strong")).toHaveText(["Orlando", "TBD", "NCC"]);
   await expect(banner.locator(".dashboard-match-team").first().locator("img")).toHaveAttribute("src", /orlando-pride\.svg$/);
+  await expect(banner).toHaveCSS("background-image", /240, 234, 249.*229, 239, 250/);
+  await page.evaluate(() => document.body.classList.add("is-dark-mode"));
+  await expect(banner).toHaveCSS("background-image", /57, 46, 83.*39, 60, 86/);
 });
 
 easternTest("Home keeps empty agenda days clear while the overview opens the planned training date", async ({ page, baseURL }, info) => {

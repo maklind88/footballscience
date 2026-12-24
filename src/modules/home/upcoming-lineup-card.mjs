@@ -1,7 +1,7 @@
 import { escapeHtml as defaultEscapeHtml } from "../../core/runtime-ui-helpers.mjs";
 import { formatHomeDate, splitHomeFixture } from "./home-season-dates.mjs";
 import { homeIcon } from "./home-icons.mjs";
-import { isHomeClub, renderClubMark } from "./home-club-marks.mjs";
+import { isHomeClub, renderClubMark, resolveClubMark } from "./home-club-marks.mjs";
 import { resolveGameplanPresentationLineup } from "../gameplan/gameplan-presentation-adapter.mjs";
 
 function cleanText(value = "") {
@@ -157,7 +157,7 @@ function renderFixtureMark(event, club, escapeHtml) {
     const [home, away] = teams;
     opponent = isHomeClub(home, club) ? away : isHomeClub(away, club) ? home : "";
   }
-  return renderClubMark(opponent, club, escapeHtml, { lazy: true });
+  return renderClubMark(resolveClubMark(opponent, club), escapeHtml, { lazy: true });
 }
 
 function renderHistoryItem(item, club, escapeHtml) {
@@ -228,10 +228,10 @@ function renderFixtures(lineup, homeDate, canAccessSchedule, club, escapeHtml) {
   `;
 }
 
-function renderTeam(name, club, escapeHtml) {
+function renderTeam(name, mark, escapeHtml, isTitle = false) {
   return `
-    <span class="dashboard-match-team">
-      ${renderClubMark(name, club, escapeHtml)}
+    <span class="${isTitle ? "dashboard-match-title" : "dashboard-match-team"}">
+      ${renderClubMark(mark, escapeHtml)}
       <strong>${escapeHtml(name)}</strong>
     </span>
   `;
@@ -249,19 +249,18 @@ function renderFixtureBanner(lineup, club, action, escapeHtml) {
       <small>Kick-off</small>
     </span>`;
   let banner = `<strong>${escapeHtml(fixture)}</strong>${time}`;
-  if (teams.length) {
-    banner = `${renderTeam(teams[0], club, escapeHtml)}${time}${renderTeam(teams[1], club, escapeHtml)}`;
-  } else if (club.initials && club.clubName && club.clubName !== "Football Science") {
-    // A standalone title can be a tournament or an opponent. Don't invent a second club.
-    banner = `${renderTeam(club.initials, club, escapeHtml)}${time}
-      <span class="dashboard-match-title">
-        ${renderClubMark(fixture, club, escapeHtml)}
-        <strong>${escapeHtml(fixture)}</strong>
-      </span>`;
+  let colors = "";
+  if (teams.length || (club.initials && club.clubName && club.clubName !== "Football Science")) {
+    // A standalone title can be an opponent or a tournament. Use only registered tints in CSS.
+    const [leftName, rightName] = teams.length ? teams : [club.initials, fixture];
+    const left = resolveClubMark(leftName, club);
+    const right = resolveClubMark(rightName, club);
+    colors = ` style="--match-left:${left.tint.light};--match-right:${right.tint.light};--match-left-dark:${left.tint.dark};--match-right-dark:${right.tint.dark}"`;
+    banner = `${renderTeam(leftName, left, escapeHtml)}${time}${renderTeam(rightName, right, escapeHtml, !teams.length)}`;
   }
   return action
-    ? `<button type="button" class="dashboard-match-banner" ${action}>${banner}</button>`
-    : `<div class="dashboard-match-banner">${banner}</div>`;
+    ? `<button type="button" class="dashboard-match-banner" ${action}${colors}>${banner}</button>`
+    : `<div class="dashboard-match-banner"${colors}>${banner}</div>`;
 }
 
 function renderMatchActions(lineup, escapeHtml) {

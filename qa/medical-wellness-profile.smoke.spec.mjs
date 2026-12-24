@@ -142,6 +142,7 @@ for (const width of [1418, 820, 390, 320]) {
     const back = host.getByRole("button", { name: "Back to reports" });
     const title = host.getByRole("heading", { name: "Alex Morganfield" });
     await expect(host.locator("header time")).toHaveText("16 Dec 2026");
+    await expect(host.getByRole("combobox", { name: "Report date" })).toHaveCount(0);
     const buttonBox = await back.boundingBox(), titleBox = await title.boundingBox();
     expect(buttonBox.x + buttonBox.width).toBeLessThan(titleBox.x);
     expect(titleBox.y).toBeLessThan(buttonBox.y + buttonBox.height);
@@ -196,7 +197,9 @@ test("Inbox list filters authorized reports locally and keeps the selection on r
   await page.route("**/api/medical?view=wellness-body-reader*", route => {
     const query = new URL(route.request().url()).searchParams;
     reads.push([route.request().method(), query.get("player"), query.get("date")]);
-    const payload = query.has("player") ? { playerId, reports: [reports[0]] } : { queue: rows };
+    const detail = new Map([[day, knee], ["2026-12-15", calf], ["2026-12-12", { ...knee, intensity: 8 }]]);
+    const date = query.get("date");
+    const payload = query.has("player") ? { playerId, reports: [entry(date, [detail.get(date)])] } : { queue: rows };
     return route.fulfill({ json: { ok: true, today: day, ...payload } });
   });
   const { writes } = await openProfile(page, reports, true, "admin");
@@ -250,6 +253,36 @@ test("Inbox list filters authorized reports locally and keeps the selection on r
   expect(reads).toEqual([["GET", null, null]]);
   await buttons.click();
   await expect(inbox.getByRole("heading", { name: "Alex Morganfield" })).toBeVisible();
+  const picker = inbox.getByRole("combobox", { name: "Report date" });
+  const older = inbox.getByRole("button", { name: "Older report" });
+  const newer = inbox.getByRole("button", { name: "Newer report" });
+  const symptom = inbox.locator(".medical-wellness-sensation-head");
+  await expect(picker.locator("option")).toHaveText(["16 Dec 2026", "15 Dec 2026", "12 Dec 2026"]);
+  await expect(newer).toBeDisabled();
+  await expect(symptom).toContainText("Left knee");
+  for (const width of [1180, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 763 });
+    const header = inbox.locator(":scope > header");
+    expect(await header.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await header.screenshot({ path: testInfo.outputPath(`report-picker-${width}.png`) });
+  }
+  await older.click();
+  await expect(picker).toHaveValue("2026-12-15");
+  await expect(symptom).toContainText("Right calf");
+  await expect(inbox.locator(".medical-day-athlete")).toHaveAttribute("data-view", "back");
+  await expect(inbox.locator(".medical-wellness-note")).toHaveCount(0);
+  await older.click();
+  await expect(picker).toHaveValue("2026-12-12");
+  await expect(older).toBeDisabled();
+  await expect(symptom).toContainText("8 / 10");
+  await newer.click();
+  await expect(symptom).toContainText("Right calf");
+  await page.setViewportSize({ width: 1180, height: 763 });
+  await picker.selectOption(day);
+  await expect(inbox.locator(".medical-wellness-note")).toContainText(knee.note);
+  await expect(newer).toBeDisabled();
+  await picker.selectOption("2026-12-12");
+  await expect(symptom).toContainText("8 / 10");
   await inbox.getByRole("button", { name: "Back to reports" }).click();
   await expect(buttons).toHaveCount(1);
   await expect(buttons).toBeFocused();
@@ -272,7 +305,37 @@ test("Inbox list filters authorized reports locally and keeps the selection on r
   await inbox.getByRole("button", { name: "Acknowledged 1", exact: true }).click();
   await expect(buttons).toContainText(rows[3].playerName);
   expect(await inbox.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-  expect(reads).toEqual([["GET", null, null], ["GET", playerId, day], ["GET", null, null], ["GET", null, null]]);
+  expect(reads).toEqual([["GET", null, null],
+    ...[day, "2026-12-15", "2026-12-12", "2026-12-15", day, "2026-12-12"].map(date => ["GET", playerId, date]),
+    ["GET", null, null], ["GET", null, null]]);
+  expect(writes).toEqual([]);
+});
+
+test("Inbox report navigation isolates namesakes and rejects mismatched or revoked reports", async ({ page }) => {
+  const person = { playerName: "Alex Morganfield", playerId, state: "reviewed" };
+  const queue = [{ ...person, date: "2026-12-12" }, { ...person, date: "2026-12-14", playerId: "other" },
+    { ...person, date: day }];
+  let revoke = false;
+  await page.route("**/api/medical?view=wellness-body-reader*", route => {
+    const query = new URL(route.request().url()).searchParams;
+    if (!query.has("player")) return route.fulfill({ json: { ok: true, queue } });
+    expect(query.get("player")).toBe(playerId);
+    if (revoke) return route.fulfill({ status: 403, json: { ok: false } });
+    // The older request deliberately returns the wrong day.
+    return route.fulfill({ json: { ok: true, playerId, reports: [reports[0]] } });
+  });
+  const { writes } = await openProfile(page, reports, true, "admin");
+  await page.locator('[data-medical-ops-tab="signals"]').click();
+  const inbox = page.locator(".medical-wellness-inbox");
+  await inbox.getByRole("button", { name: "Alex Morganfield 16 Dec Reviewed View" }).click();
+  await expect(inbox.locator(".medical-wellness-note")).toContainText(knee.note);
+  await expect(inbox.getByRole("combobox", { name: "Report date" }).locator("option")).toHaveText(["16 Dec 2026", "12 Dec 2026"]);
+  await inbox.getByRole("button", { name: "Older report" }).click();
+  await expect(inbox.getByText("Could not load player reports.")).toBeVisible();
+  await expect(inbox.locator(".medical-wellness-body")).toHaveCount(0);
+  revoke = true;
+  await inbox.getByRole("button", { name: "Newer report" }).click();
+  await expect(page.locator('[data-medical-wellness-team="inbox"]')).toBeEmpty();
   expect(writes).toEqual([]);
 });
 

@@ -4,6 +4,7 @@ import { createInboxList, inboxRow } from "./medical-inbox-list.mjs";
 
 const states = ["new", "acknowledged", "follow-up", "reviewed"];
 const reportDateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const dateLabel = date => reportDateFormat.format(new Date(date + "T00:00:00Z"));
 
 // Use a separate pane: these rows never dispatch the clinical editor's open action.
 export function mountInboxReader(host, { workspace, win, getCurrentUser, getWorkspaceTeamId, getPlayer, request }) {
@@ -42,7 +43,6 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
   const toolbar = node("header");
   const title = node("h3");
   const list = createInboxList(doc);
-  const date = node("time");
   const back = node("button");
   back.className = "medical-inbox-back";
   back.title = "Back to reports";
@@ -51,11 +51,56 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
   const status = node("p");
   status.setAttribute("role", "status");
   const content = node("div");
-  toolbar.append(back, title, date);
   panel.append(inbox);
   let teamId, pending, returnTo;
 
-  function drawRows(results, rows) {
+  function reportNavigation(row, queue) {
+    // Use the authorized queue, not just the rows matching the current Inbox filters.
+    const dates = [...new Set(queue.filter(item => item.playerId === row.playerId).map(item => item.date))].sort().reverse();
+    if (dates.length === 1) {
+      const date = node("time", dateLabel(row.date));
+      date.dateTime = row.date;
+      return date;
+    }
+    const group = node("div");
+    group.className = "medical-reader-dates";
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", "Player reports");
+    const picker = node("select");
+    picker.setAttribute("aria-label", "Report date");
+    for (const date of dates) {
+      const option = node("option", dateLabel(date));
+      option.value = date;
+      picker.append(option);
+    }
+    const step = (label, offset) => {
+      const button = node("button");
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      button.addEventListener("click", () => choose(picker.selectedIndex + offset));
+      return button;
+    };
+    const older = step("Older report", 1);
+    const newer = step("Newer report", -1);
+    function update(index) {
+      picker.selectedIndex = index;
+      const first = index === 0, last = index === dates.length - 1;
+      if ((last && doc.activeElement === older) || (first && doc.activeElement === newer)) picker.focus();
+      older.disabled = last;
+      newer.disabled = first;
+    }
+    function choose(index) {
+      if (!dates[index]) return;
+      update(index);
+      load({ ...row, date: dates[index] });
+    }
+    picker.addEventListener("change", () => choose(picker.selectedIndex));
+    group.append(older, picker, newer);
+    update(dates.indexOf(row.date));
+    return group;
+  }
+
+  function drawRows(results, rows, queue) {
     const columns = node("div");
     columns.className = "medical-inbox-columns";
     columns.setAttribute("aria-hidden", "true");
@@ -63,7 +108,14 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
     results.append(columns);
     for (const row of rows) {
       const button = inboxRow(doc, row, getPlayer?.(row.playerId));
-      button.addEventListener("click", () => load(row));
+      button.addEventListener("click", () => {
+        returnTo = { playerId: row.playerId, date: row.date };
+        title.textContent = row.playerName;
+        toolbar.replaceChildren(back, title, reportNavigation(row, queue));
+        inbox.replaceChildren(toolbar, status, content);
+        back.focus({ preventScroll: true });
+        load(row);
+      });
       results.append(button);
       if (returnTo?.playerId === row.playerId && returnTo.date === row.date) button.focus();
     }
@@ -75,20 +127,15 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
     const signal = AbortSignal.any([lifetime.signal, pending.signal, AbortSignal.timeout(15000)]);
     const query = new URLSearchParams({ view: "wellness-body-reader", teamId });
     if (row) {
-      returnTo = { playerId: row.playerId, date: row.date };
       query.set("player", row.playerId);
       query.set("date", row.date);
     }
     content.replaceChildren();
     list.clear();
-    title.textContent = row?.playerName || "";
     panel.classList.toggle("medical-reader-detail", Boolean(row));
-    if (row) {
-      date.dateTime = row.date;
-      date.textContent = reportDateFormat.format(new Date(row.date + "T00:00:00Z"));
-      inbox.replaceChildren(toolbar, status, content);
-      back.focus({ preventScroll: true });
-    } else {
+    if (!row) {
+      toolbar.replaceChildren();
+      title.textContent = "";
       inbox.replaceChildren(list.header, status, list.results);
     }
     list.refresh.disabled = true;
@@ -107,7 +154,7 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
           if (!playerName?.trim() || !playerId || !reportDate(date) || !states.includes(state)) throw Error();
           return { playerName, playerId, date, state };
         });
-        list.show(rows, drawRows);
+        list.show(rows, (results, filtered) => drawRows(results, filtered, rows));
         returnTo = undefined;
       }
       status.textContent = row || data.queue.length ? "" : "No player reports in the last 30 days.";

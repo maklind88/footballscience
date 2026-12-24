@@ -52,7 +52,11 @@ test("Home distinguishes a full Medical read cache from a rejected Medical edit 
     catch (error) { return error.name; }
   }, key)).toBe("QuotaExceededError");
   await refresh();
-  await expect(status).toHaveText("Autosave needs attention");
+  await expect(status).toHaveText("Medical Room · Save failed");
+  await expect(status).toHaveClass(/is-error/);
   expect(await reports()).toMatchObject([{ source: "write", cacheSeparated: true }]);
+  await page.locator("#profileMenuButton").click();
+  await page.locator("#dataSafetyHealthButton").click();
+  await expect(page.getByText("Medical Room · A local save failed because browser storage was full.")).toBeVisible();
   expect(writes).toEqual([]);
 });

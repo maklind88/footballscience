@@ -904,7 +904,9 @@ for (const mode of ["cache", "recovery", "unavailable", "new write", "pending", 
     if (mode === "new write") h.win.footballScienceDataSafety.reportSaveIssue(key, message);
     await Promise.resolve();
     h.service.refreshStatus();
-    expect(h.dataSafetyStatus.textContent).toBe(mode === "cache" ? "Medical · Online only" : "Autosave needs attention");
+    const expected = { cache: "Medical · Online only", "new write": "Medical Room · Save failed", draft: "Autosave needs attention" };
+    expect(h.dataSafetyStatus.textContent).toBe(expected[mode] || "Medical Room · Storage full");
+    expect(h.dataSafetyStatus.toggles.filter(([name]) => name === "is-error").at(-1)).toEqual(["is-error", mode !== "cache"]);
     const issues = h.service.readManifest().localSaveIssues;
     if (mode === "new write") expect(issues[0]).toMatchObject({ message, cacheSeparated: true });
     else expect(issues).toEqual(manifest.localSaveIssues);

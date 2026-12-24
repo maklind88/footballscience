@@ -669,6 +669,13 @@ export function createDataSafetyRuntimeService(deps = {}) {
       return;
     }
     if (error) {
+      const first = saveIssues.summaries(manifest)[0];
+      if (first?.quota) {
+        const label = getStorageLabel(first.key);
+        ui.dataSafetyStatus.textContent = first.confirmedWriteAttempt ? `${label} · Save failed` : `${label} · Storage full`;
+        ui.dataSafetyStatus.title = `The browser could not store a local copy of ${label}. If you edited it, keep that tab open and check your changes. Open Storage health for details.`;
+        return;
+      }
       ui.dataSafetyStatus.textContent = "Autosave needs attention";
       ui.dataSafetyStatus.title = error;
       return;
@@ -1041,7 +1048,8 @@ export function createDataSafetyRuntimeService(deps = {}) {
         const cache = getCentralCachedValueInfo(key);
         return cache.source === "central-hydration" && cache.serverBacked && !cache.durable;
       }).map(getStorageLabel),
-      hasMedicalCacheNotice: () => hasMedicalCacheNotice(readManifest()),
+      getLocalSaveReports: () => saveIssues.summaries().map(({ key, quota, confirmedWriteAttempt }) =>
+        ({ label: getStorageLabel(key), quota, confirmedWriteAttempt })),
       getSessionWorkingCopy: () => getCentralStateBridge()?.getSessionWorkingCopy?.() || null,
       canReviewSessionWorkingCopy: () => Boolean(getSnapshotReviewScope()) && canEditSessionPlanner() === true,
       documentRef, navigatorRef, indexedDB: win.indexedDB, storage: {

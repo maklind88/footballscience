@@ -46,8 +46,14 @@ export async function openStorageHealth(options) {
   for (const label of options.getOnlineOnlyModules?.() || []) {
     add(`${label} loaded from the server. The browser cache is full, so this copy is available online only.`);
   }
-  if (options.hasMedicalCacheNotice?.()) {
-    add("An earlier Medical copy could not be saved on this device. If you edited Medical in another tab, keep it open and check your changes there. Loading the server copy does not confirm those edits.");
+  const localReports = options.getLocalSaveReports?.() || [];
+  for (const { label, quota, confirmedWriteAttempt } of localReports) {
+    if (!quota) add(`${label} · Local save not confirmed.`);
+    else if (confirmedWriteAttempt) add(`${label} · A local save failed because browser storage was full.`);
+    else add(`${label} · An earlier copy did not fit in browser storage. The previous version did not distinguish a cache refresh from an edit.`);
+  }
+  if (localReports.length) {
+    add("If you edited one of these modules, keep that tab open and check your changes there. Loading a server copy does not confirm those edits.");
   }
   add(`Local browser storage: approximately ${size(report.approximateUtf16Bytes)} across ${report.entries} entries.`);
   const list = doc.createElement("ul");

@@ -76,6 +76,18 @@ export function createLocalSaveIssues({ readManifest, mutateManifest, status, ge
     return current(readManifest()).some(issue => issue.scope === owner);
   }
 
+  // Send only scoped module names and failure categories to Storage health.
+  // Error messages may contain private content or details from another scope.
+  function summaries(manifest = readManifest()) {
+    const owner = scope();
+    if (!owner) return [];
+    return current(manifest).filter(row => row.scope === owner).map(row => ({
+      key: row.key,
+      quota: row.message === `Failed to execute 'setItem' on 'Storage': Setting the value of '${row.key}' exceeded the quota.`,
+      confirmedWriteAttempt: row.cacheSeparated === true,
+    }));
+  }
+
   // Older clients used the same message for a failed Medical read cache and
   // a failed edit. Never discard that report or treat it as a save receipt.
   function legacyMedicalQuota(manifest) {
@@ -114,5 +126,5 @@ export function createLocalSaveIssues({ readManifest, mutateManifest, status, ge
     } finally { checkingCache = false; }
   }
 
-  return { report, capture, resolve, error, hasCurrent, reconcileSessionCache, legacyMedicalQuota };
+  return { report, capture, resolve, error, hasCurrent, reconcileSessionCache, legacyMedicalQuota, summaries };
 }

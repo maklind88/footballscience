@@ -113,7 +113,8 @@ function validateRecords(records, sources, weekKey) {
     if (!validRecordKey(kind, subjectKey, activityId, sources, weekKey) ||
         seen.has(key) || !Number.isInteger(revision) || revision < 0 || revision >= 2147483647) return false;
     seen.add(key);
-    const max = kind === "week-goal" ? 10000000 : 1000000;
+    if (kind === "week-goal" && record.basis !== "per-player") return false;
+    const max = 1000000;
     return targets && typeof targets === "object" && !Array.isArray(targets) &&
       Object.entries(targets).every(([metric, value]) =>
         metrics.includes(metric) && Number.isInteger(value) && value >= 0 && value <= max
@@ -279,6 +280,12 @@ function createPerformanceLoadPlanHandler({
         return reply(result.status, result.payload);
       }
       const weekKey = `week:${week}`;
+      // No squad-total goals existed at cutover. Keep old clients from treating
+      // a per-player reference as a squad total or writing a multiplied target.
+      const playerGoals = params.get("goalBasis") === "per-player";
+      if (write && Array.isArray(body.records) && body.records.some(item => item?.kind === "week-goal") && !playerGoals) {
+        return fail(409, "Reload Performance Room before saving per-player goals.");
+      }
       if (write && !validateRecords(body.records, sources, weekKey)) {
         return fail(400, "Check the targets and make sure the player and activities are saved in Squad and Schedule.");
       }
@@ -307,8 +314,9 @@ function createPerformanceLoadPlanHandler({
       const visibleRecords = archivedPlayer ? records.filter((record) =>
         record && ["baseline", "plan"].includes(record.kind)
         && validRecordKey(record.kind, record.subjectKey, record.activityId, sources, weekKey)
-      ) : records;
-      return reply(200, { ok: true, week, canEdit: !archivedPlayer && scope.canEdit, records: visibleRecords, planningSources, gpsActuals });
+      ) : records.filter(record => record.kind !== "week-goal" || playerGoals)
+        .map(record => record.kind === "week-goal" ? { ...record, basis: "per-player" } : record);
+      return reply(200, { ok: true, week, ...(playerGoals && { goalBasis: "per-player" }), canEdit: !archivedPlayer && scope.canEdit, records: visibleRecords, planningSources, gpsActuals });
     } catch (error) {
       if (error?.code === "BODY_TOO_LARGE") return fail(413, "The plan is too large.");
       return fail(503, unavailable);

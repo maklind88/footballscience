@@ -1,3 +1,5 @@
+import { positionLabel } from "./performance-squad-roster.mjs";
+
 export const loadMetrics = Object.freeze([
   { key: "distance", name: "Total distance", short: "Distance", unit: "km", scale: 1000 },
   { key: "hsr", name: "High-speed running", short: "HSR", unit: "m", scale: 1 },
@@ -22,7 +24,7 @@ export function parseLoadInput(input, metric, max = 1000000) {
 }
 
 export function planningRole(player) {
-  return player.position || player.roleGroup || "";
+  return positionLabel(player);
 }
 
 export function activityInputPrefix(event) {
@@ -123,33 +125,25 @@ export function createLoadPlanDraft(seed = {}) {
     return collectEdits([prepareRecord("baseline", scope, "", fields, "", references.get(scope))]);
   }
 
-  function getWeekGoalPerPlayer(week, playerCount) {
-    const saved = weekGoals.get(week);
-    if (!saved || !playerCount) return {};
-    return Object.fromEntries(Object.entries(saved).map(([key, value]) => [key, Math.round(value / playerCount)]));
+  // The reference is a per-player training target, independent of today's roster.
+  function getWeekGoalPerPlayer(week) {
+    return { ...weekGoals.get(week) };
   }
 
-  function prepareWeekGoal(week, fields, playerCount) {
-    const saved = weekGoals.get(week);
-    const shown = getWeekGoalPerPlayer(week, playerCount);
-    const { values, invalid } = readLoadTargets(fields, "", Math.ceil(10000000 / playerCount));
-    const targets = {};
-    for (const [key, value] of Object.entries(values)) {
-      // Retain the exact saved total when a rounded per-player display value is unchanged.
-      const total = value === shown[key] ? saved[key] : value * playerCount;
-      if (total > 10000000) invalid.push(key);
-      targets[key] = total;
-    }
-    return collectEdits([compareRecord("week-goal", `week:${week}`, "", targets, invalid, saved)]);
+  function prepareWeekGoal(week, fields) {
+    const { values, invalid } = readLoadTargets(fields);
+    const edit = compareRecord("week-goal", `week:${week}`, "", values, invalid, weekGoals.get(week));
+    if (edit.record) edit.record.basis = "per-player";
+    return collectEdits([edit]);
   }
 
   function applyRecords(records) {
-    for (const { kind, subjectKey, activityId, revision, targets } of records) {
+    for (const { kind, subjectKey, activityId, revision, targets, basis } of records) {
       revisions.set(recordKey(kind, subjectKey, activityId), revision);
       if (kind === "baseline") {
         references.set(subjectKey, targets);
       } else if (kind === "week-goal") {
-        weekGoals.set(subjectKey.slice("week:".length), targets);
+        if (basis === "per-player") weekGoals.set(subjectKey.slice("week:".length), targets);
       } else if (kind === "plan") {
         const id = subjectKey.slice("player:".length);
         const player = plans.get(id) ?? new Map();

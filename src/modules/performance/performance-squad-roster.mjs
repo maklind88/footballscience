@@ -21,3 +21,15 @@ export function selectPerformanceSquadPlayers(state) {
     return !["false", "0", "off"].includes(membership);
   });
 }
+
+const groupNames = ["Goalkeeper", "Defender", "Midfielder", "Forward"];
+
+export function positionLabel(player) {
+  const value = String(player.position || player.roleGroup || "").trim();
+  return groupNames.find(name => name.toLowerCase() === value.toLowerCase()) || value;
+}
+
+export function positionGroup(player) {
+  const group = String(player.roleGroup || "").trim().toLowerCase();
+  return groupNames.find(name => name.toLowerCase() === group) || positionLabel(player);
+}

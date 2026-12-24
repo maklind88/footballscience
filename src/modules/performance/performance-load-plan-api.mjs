@@ -10,7 +10,9 @@ export function createLoadPlanApi(getAuthToken, fetchImpl = globalThis.fetch) {
       params.set("from", archive.range.from);
       params.set("through", archive.range.through);
     }
-    const url = write ? "/api/performance-load-plan" : `/api/performance-load-plan?${params}`;
+    const hasGoal = records?.some(record => record.kind === "week-goal");
+    if (!archive) params.set("goalBasis", "per-player");
+    const url = write ? "/api/performance-load-plan" + (hasGoal ? "?goalBasis=per-player" : "") : `/api/performance-load-plan?${params}`;
     const timeout = AbortSignal.timeout(12000);
     const response = await fetchImpl(url, {
       method: write ? "POST" : "GET",

@@ -69,15 +69,19 @@ export function createPerformanceOverview({ date, events, getPeriodization, sess
   });
   const availability = getAvailability(date);
   const squad = players.map((player) => ({ ...player, availability: participationStatus(availability.get(player.id)) }));
-  const counts = squad.reduce((summary, player) => {
-    summary[player.availability] += 1;
-    return summary;
-  }, { full: 0, modified: 0, unavailable: 0, unknown: 0 });
+  const counts = countAvailability(squad);
   const nextMatch = events.reduce((next, event) => {
     if (event.type !== "match" || event.date < date) return next;
     return !next || `${event.date} ${event.time || "99:99"}` < `${next.date} ${next.time || "99:99"}` ? event : next;
   }, null);
   return { days, selected: days.find((day) => day.date === date), squad, counts, nextMatch };
+}
+
+export function countAvailability(squad) {
+  return squad.reduce((summary, player) => {
+    summary[player.availability] += 1;
+    return summary;
+  }, { full: 0, modified: 0, unavailable: 0, unknown: 0 });
 }
 
 export function summarizePlannedRange({ date, range, events, sessions }) {

@@ -25,14 +25,14 @@ function playerSelector(players, selected, escape) {
   </select></label>`;
 }
 
-function referenceStrip(reference) {
-  return `<dl class="pr-plan-reference-strip" aria-label="Resolved reference">
+export function referenceStrip(reference, id, escape) {
+  return `<div data-pr-reference-player="${escape(id)}"><dl class="pr-plan-reference-strip" aria-label="Resolved reference">
     ${loadMetrics.map((metric) => {
       const resolved = reference[metric.key];
       return `<div><dt>${metric.short} reference</dt>
-        <dd>${resolved ? `${formatLoad(resolved.value, metric)} ${metric.unit} <small>${resolved.source}</small>` : "Not set"}</dd></div>`;
+        <dd${resolved?.source === "Player" ? "" : ` data-pr-reference-key="${metric.key}"`}>${resolved ? `${formatLoad(resolved.value, metric)} ${metric.unit} <small>${resolved.source}</small>` : "Not set"}</dd></div>`;
     }).join("")}
-  </dl>`;
+  </dl><p class="pr-footnote" data-pr-reference-note></p></div>`;
 }
 
 function playerPlan({ escape, draft, selected, players, days, canEdit, playerUnavailable, gps, checkinsEnabled }) {
@@ -61,7 +61,7 @@ function playerPlan({ escape, draft, selected, players, days, canEdit, playerUna
       }).join("")}</tr>`;
     });
   }).join("");
-  return `<div class="pr-plan-context">${playerSelector(players, selected, escape)}${referenceStrip(draft.getReference(selected))}
+  return `<div class="pr-plan-context">${playerSelector(players, selected, escape)}${referenceStrip(draft.getReference(selected), selected.id, escape)}
       <button type="button" data-pr-action="plan-reference" data-pr-value="${escape(`player:${selected.id}`)}" class="pr-plan-reference-link">${canEdit ? "Edit player baselines" : "View player baselines"}</button>
       ${checkinsEnabled ? `<button type="button" class="pr-source" data-pr-action="player-checkins" data-pr-value="${escape(selected.id)}">Wellness &amp; RPE ›</button>` : ""}
     </div>
@@ -112,15 +112,20 @@ function referencesView({ escape, players, referenceScope, draft, selected, canE
         ${canEdit ? `<button class="pr-plan-primary" type="submit" data-pr-focus="save-reference">Save reference</button>` : ""}
       </div>
     </form>
-    ${referencePlayer ? `<h3 class="pr-plan-reference-name">${escape(referencePlayer.name)} · reference in use</h3>${referenceStrip(draft.getReference(referencePlayer))}` : ""}
-    ${coverage ? `<h3 class="pr-plan-reference-name">Squad baselines</h3>
+    ${referencePlayer ? `<h3 class="pr-plan-reference-name">${escape(referencePlayer.name)} · reference in use</h3>${referenceStrip(draft.getReference(referencePlayer), referencePlayer.id, escape)}` : ""}
+    ${coverage ? `<h3 class="pr-plan-reference-name">Saved references</h3><p class="pr-footnote">Open a player to include their measured GPS baseline.</p>
       <div class="pr-plan-table-wrap"><table class="pr-plan-table"><thead><tr><th scope="col">Player</th>${metricHeader()}</tr></thead>
         <tbody>${coverage}</tbody></table></div>` : ""}`;
 }
 
 export function renderLoadPlanning(context) {
   const { days, mode, status, escape, isSample, persisted, phase, canEdit, retry, feedbackForm, activityId, teamView } = context;
-  const label = persisted ? (phase === "ready" && !canEdit ? "Read only" : "Saved team plan") : `${isSample ? "Example week · " : ""}Draft in this tab`;
+  const activities = days.flatMap(day => day.activities);
+  const coverage = context.teamPlayers.filter(player => activities.some(activity =>
+    loadMetrics.some(({ key }) => Number.isFinite(context.draft.getTargets(player.id, activity.id)?.[key])))).length;
+  const saved = coverage ? `${coverage} of ${context.teamPlayers.length} players with targets` : "No player targets set";
+  const label = persisted ? (phase !== "ready" ? "" : (canEdit ? "" : "Read only · ") + saved)
+    : `${isSample ? "Example week · " : ""}Draft in this tab`;
   const inlineFeedback = mode === "team" && (feedbackForm === "week-goal" ||
     (teamView === "players" && feedbackForm === "team-week") ||
     (teamView === "activities" && canEdit && activityId && feedbackForm === "team-activity"));

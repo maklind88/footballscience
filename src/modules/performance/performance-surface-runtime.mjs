@@ -60,6 +60,8 @@ export function createPerformanceSurfaceRuntime({
         getLoadPlanToken: getAuth()?.isDevMode?.() === true ? null : getAuthToken,
         canUseCheckins: () => checkinStaffRoles.has(getUser()?.role),
         openCheckins: params.get("performancePlan") === "checkins",
+        openCoach: () => params.get("performancePlan") === "coach" ||
+          (!params.has("performancePlan") && getUser()?.role === "coach"),
         openGpsHistory: params.get("performancePlan") === "gps-history",
         initialLoadPlanDate: params.get("performanceDate"),
         initialLoadPlanPlayer: () => new URLSearchParams(win.location?.search).get("performancePlayer"),

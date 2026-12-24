@@ -115,11 +115,11 @@ export function createLoadPlanController(seed, isSample, persistence, render) {
     reviewDate = nextDate;
     reviewActivityId = byDay ? "" : activity.id;
     reviewEditing = false;
-    return true;
+    return nextDate;
   }
 
   function requestReviewJump(date, id) {
-    if (mode !== "team" || teamView !== "review" || current?.saving) return false;
+    if (current?.saving) return false;
     reviewJump = { date, id };
     return true;
   }
@@ -292,6 +292,7 @@ export function createLoadPlanController(seed, isSample, persistence, render) {
       const result = await persistence.read(state.week);
       if (current !== state) return;
       draft = createLoadPlanDraft({ records: result.records });
+      state.playerGoals = result.goalBasis === "per-player";
       if (gpsWeek && gpsWeek !== state.week && gps.status === "ready") {
         previousGps = { week: gpsWeek, gps };
       }
@@ -315,11 +316,6 @@ export function createLoadPlanController(seed, isSample, persistence, render) {
     const days = createLoadPlanWeek(overview, sources.events);
     players = overview.squad;
     activities = days.flatMap((day) => day.activities);
-    if (!hasReferenceScope(referenceScope)) referenceScope = "team";
-    const requested = players.find(({ id }) => id === requestedPlayerId);
-    const playerUnavailable = Boolean(requestedPlayerId && !requested);
-    const selected = requested ?? (playerUnavailable ? null : players.find(({ id }) => id === playerId) ?? players[0]);
-    playerId = selected?.id ?? "";
     const week = days[0].date;
     const key = JSON.stringify([week, players.map((player) => [player.id, planningRole(player)]), activities.map(({ id }) => id)]);
     if (current?.key !== key) {
@@ -337,9 +333,17 @@ export function createLoadPlanController(seed, isSample, persistence, render) {
       feedbackForm = "";
       if (persistence) void load(current);
     }
+    players = editablePlayers();
+    if (!hasReferenceScope(referenceScope)) referenceScope = "team";
+    const requested = players.find(({ id }) => id === requestedPlayerId);
+    const playerUnavailable = Boolean(requestedPlayerId && !requested);
+    const selected = requested ?? (playerUnavailable ? null : players.find(({ id }) => id === playerId) ?? players[0]);
+    playerId = selected?.id ?? "";
+    if (reviewDate && overview.selected.date !== reviewDate) { reviewDate = ""; reviewActivityId = ""; reviewEditing = false; }
     if (reviewJump) {
       reviewDate = reviewJump.date;
       reviewActivityId = reviewJump.id;
+      reviewEditing = false;
       reviewJump = null;
     }
     current.days = days;
@@ -347,7 +351,7 @@ export function createLoadPlanController(seed, isSample, persistence, render) {
       ? days.map((day) => ({ ...day, activities: day.activities.filter(({ id }) => current.activityIds.has(id)) }))
       : days;
     const review = selectReviewSession(reviewDays, sources.events, overview.selected.date, reviewDate, reviewActivityId, current.activityIds);
-    const teamPlayers = editablePlayers();
+    const teamPlayers = players;
     const reviewReady = current.phase === "ready" && mode === "team" && teamView === "review" && review.activity;
     const recommendation = reviewReady ? sources.getAvailability?.(review.day.date, teamPlayers) : null;
     return {
@@ -379,8 +383,7 @@ export function createLoadPlanController(seed, isSample, persistence, render) {
     }
     if (!invalid.length) return;
     form.elements.namedItem(invalid[0])?.focus();
-    const weekGoal = form.dataset.prLoadForm === "week-goal";
-    const limit = weekGoal ? Math.floor(10000000 / editablePlayers().length) : 1000000;
+    const limit = 1000000;
     const label = new Intl.NumberFormat("en-GB").format(limit);
     setFormStatus(form, `Enter non-negative values up to ${label} m or its equivalent in km. Use up to three decimal places for km and whole meters for HSR and sprint.`);
   }
@@ -390,7 +393,11 @@ export function createLoadPlanController(seed, isSample, persistence, render) {
     const type = form.dataset.prLoadForm;
     if (type === "week-goal") {
       const playerCount = editablePlayers().length;
-      return playerCount ? draft.prepareWeekGoal(current.week, fields, playerCount) : null;
+      if (persistence && !current.playerGoals) {
+        setFormStatus(form, "Reload Performance Room before saving weekly goals.");
+        return null;
+      }
+      return playerCount ? draft.prepareWeekGoal(current.week, fields) : null;
     }
     if (type === "reference") return draft.prepareReference(referenceScope, fields);
     if (type === "player" && playerId) return draft.preparePlayerWeek(playerId, activities, fields);

@@ -1,14 +1,20 @@
+import { renderBriefing } from "./performance-briefing.mjs";
+import { positionGroup } from "./performance-squad-roster.mjs";
+import { renderQuality } from "./performance-data-review.mjs";
 import { scheduleEventTypes } from "../schedule/events.mjs";
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 import { availabilityLabels, dateLabel } from "./performance-overview.mjs";
 import { renderPerformanceCheckins } from "./performance-checkins.mjs";
 import { renderGpsHistory } from "./performance-gps-history.mjs";
 import { renderGpsRange } from "./performance-gps-range.mjs";
-import { renderLoadPlanning } from "./performance-load-plan-renderer.mjs";
+import { loadMetrics, summarizePlayerWeek } from "./performance-load-plan.mjs";
+import { formatGpsValue, gpsSummaryMetrics } from "./performance-week-gps.mjs";
+import { referenceStrip, renderLoadPlanning } from "./performance-load-plan-renderer.mjs";
 
 export const performanceViews = Object.freeze({
   "load-plan": "Team week",
-  overview: "Overview",
+  overview: "Today",
+  coach: "Coach view",
   microcycle: "Microcycle",
   season: "Season Monitoring",
   players: "Players",
@@ -22,12 +28,41 @@ export const performanceViews = Object.freeze({
 
 const availabilityKeys = Object.keys(availabilityLabels);
 const unavailableMetrics = {
-  gps: "GPS coverage is shown in load planning",
-  wellness: "Wellness feed not connected",
-  rpe: "RPE collection not connected",
+  gps: "GPS coverage is shown in Team week",
+  wellness: "Requires check-in access",
+  rpe: "Requires check-in access",
   testing: "Testing results not connected",
 };
-const primaryViews = new Set(["overview", "load-plan", "players", "microcycle", "checkins"]);
+const sections = [
+  ["overview", "Today", ["overview", "checkins", "session"]],
+  ["load-plan", "Team week", ["load-plan", "microcycle", "drills"]],
+  ["players", "Players", ["players", "player", "positions", "testing"]],
+  ["season", "Monitoring", ["season"]],
+  ["data", "Data", ["data", "gps-history"]],
+];
+
+function navigation(ctx) {
+  const { view, escape } = ctx;
+  const current = view === "load-plan" && ctx.planning?.mode !== "team" ? "player" : view;
+  const visible = sections.filter(([key]) => key !== "load-plan" || ctx.loadPlanningEnabled);
+  const active = visible.find(([, , views]) => views.includes(current))?.[0];
+  const primary = visible.map(([key, label]) => action(escape, "view", key, label,
+    `${key === active ? ' aria-current="page"' : ""}${key === "load-plan" ? ' aria-label="Open Team week"' : ""}`)).join("");
+  const secondary = {
+    overview: [["overview", "Day brief"], ...(ctx.checkinsEnabled ? [["checkins", "Wellness & RPE"]] : []), ["session", "Session details"]],
+    "load-plan": [["load-plan", "Workload"], ["microcycle", "Week structure"], ["drills", "Drill Library"]],
+    players: [["players", "Squad"], ["positions", "Positions"], ["testing", "Testing"]],
+    season: [],
+    data: [["data", "Data Review"], ...(ctx.gpsHistoryEnabled ? [["gps-history", "GPS History"]] : [])],
+  }[active] ?? [];
+  const links = secondary.map(([key, label]) => action(escape, "view", key, label,
+    ` aria-pressed="${view === key}"`)).join("");
+  const compare = active === "season" && ctx.loadPlanningEnabled
+    ? action(escape, "open-compare", "", "Compare session ›") : "";
+  const plans = active === "players" && ctx.loadPlanningEnabled && view !== "load-plan"
+    ? action(escape, "open-baselines", "", "Baselines") : "";
+  return { primary, links: links + compare + plans };
+}
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const minutes = (value) => value == null ? "—" : `${number.format(value)} min`;
 
@@ -93,24 +128,6 @@ function dayChart(ctx) {
     { className: "pr-microcycle", subtitle: weekLabel, control });
 }
 
-function availabilitySummary(ctx) {
-  const { escape, overview: { squad, counts } } = ctx;
-  const total = squad.length;
-  let position = 0;
-  const segments = availabilityKeys.filter((key) => counts[key]).map((key) => {
-    const start = position;
-    position += (counts[key] / total) * 100;
-    return `var(--pr-${key}) ${start}% ${position}%`;
-  });
-  const gradient = segments.length ? `conic-gradient(${segments.join(",")})` : "var(--pr-track)";
-  return panel("Squad Availability", `<div class="pr-ring-layout">
-    <div class="pr-ring" style="--pr-ring:${gradient}"><div><strong>${total || "—"}</strong><small>Players</small></div></div>
-    <div class="pr-ring-labels">${availabilityKeys.map((key) =>
-      action(escape, "availability", key, `<span><i class="pr-fill-${key}"></i>${availabilityLabels[key]}</span><strong>${total ? counts[key] : "—"}</strong>`)).join("")}</div>
-    </div>${total ? "" : placeholder("No visible Squad players for this date.")}`,
-    { subtitle: `${counts.full} of ${total} full training · ${counts.unknown} not set` });
-}
-
 function weekLoad(ctx) {
   const days = ctx.overview.days;
   const timedDays = days.filter((day) => day.plan?.minutes != null);
@@ -134,16 +151,6 @@ function playerRow(ctx, player) {
     ' class="pr-player-row"');
 }
 
-function individualFollowUp(ctx) {
-  const { squad, counts } = ctx.overview;
-  const limited = squad.filter((player) => ["modified", "unavailable"].includes(player.availability));
-  return panel("Individual Follow-up", `<div class="pr-player-list">
-    ${limited.slice(0, 4).map((player) => playerRow(ctx, player)).join("")}
-    ${limited.length ? "" : placeholder(counts.full ? "No recorded modified or unavailable players." : "No dated recommendations available.")}
-    </div>${action(ctx.escape, "view", "players", "Open player list <span aria-hidden=\"true\">›</span>", ' class="pr-link"')}`,
-    { subtitle: "Modified and unavailable players" });
-}
-
 function selectedActivity(ctx) {
   const { escape, date, overview: { selected: day } } = ctx;
   const dayLabel = dateLabel(date, { weekday: "long", day: "numeric", month: "long" });
@@ -158,9 +165,7 @@ function selectedActivity(ctx) {
     ${reportUrl ? `<a class="pr-source" href="${escape(reportUrl)}" target="_blank" rel="noopener noreferrer">GPS report ↗</a>` : ""}
     </div>`, {
       subtitle: "Day activity and plan",
-      control: ctx.view === "overview"
-        ? action(escape, "view", "session", "Open session details ›", ' class="pr-link"')
-        : "",
+      control: ctx.loadPlanningEnabled ? action(escape, "open-review", "", "Session review ›", ' class="pr-link"') : "",
     });
 }
 
@@ -184,12 +189,31 @@ function players(ctx) {
       .map((value) => action(escape, "availability", value, availabilityLabels[value] || "All", ` aria-pressed="${availabilityFilter === value}"`)).join("")}</div>` });
 }
 
+function playerTraining({ planning, date, escape }, player) {
+  if (!planning) return "";
+  if (planning.phase !== "ready") return `<p class="pr-footnote">${planning.phase === "loading" ? "Loading plan…" : "Plan unavailable."}</p>`;
+  const { days, draft, gps } = planning;
+  const training = days.flatMap(day => day.activities).filter(item => item.type !== "match");
+  const plan = summarizePlayerWeek(draft, player.id, training).training;
+  const recorded = { getTargets: (id, activity) => gpsSummaryMetrics(gps.getActual(id, activity)) };
+  const measured = summarizePlayerWeek(recorded, player.id, training.filter(item => item.date <= date)).training;
+  return `<h3>Training week</h3>
+    <table class="pr-brief-table"><thead><tr><th>Measure</th><th>Plan</th><th>GPS to date</th></tr></thead>
+    <tbody>${loadMetrics.map(metric => {
+      const cell = data => `<td>${formatGpsValue(data.total, metric)}<small>${data.count} sessions</small></td>`;
+      return `<tr><th scope="row">${metric.short}</th>${cell(plan[metric.key])}${cell(measured[metric.key])}</tr>`;
+    }).join("")}</tbody></table>
+    <p class="pr-footnote">Training and recovery only. Totals exclude missing values and unconfirmed speed zones.</p>
+    ${referenceStrip(draft.getReference(player), player.id, escape)}`;
+}
+
 function playerDetail(ctx) {
   const player = ctx.overview.squad.find(({ id }) => id === ctx.playerId);
   if (!player) return panel("Player", placeholder("This player is unavailable in the selected Squad view."));
   return panel(ctx.escape(player.name), `<dl class="pr-paired"><div><dt>Position</dt><dd>${ctx.escape(player.position || "—")}</dd></div>
     <div><dt>Availability recommendation</dt><dd class="pr-tone-${player.availability}">${availabilityLabels[player.availability]}</dd></div>
     </dl>
+    ${playerTraining(ctx, player)}
     <div class="pr-source-links">${ctx.loadPlanningEnabled ? action(ctx.escape, "plan-player", player.id, "Open player's load plan ›", ' class="pr-source"') : ""}
     ${ctx.checkinsEnabled ? action(ctx.escape, "player-checkins", player.id, "Wellness &amp; RPE ›", ' class="pr-source"') : ""}
     ${sourceLink(ctx, "player-profiles", "Squad")}${sourceLink(ctx, "idp", "Player Development")}</div>`, { subtitle: dateLabel(ctx.date) });
@@ -199,7 +223,7 @@ function positionGroups(ctx) {
   const { escape, overview: { squad } } = ctx;
   const groups = new Map();
   for (const player of squad) {
-    const label = player.position || player.roleGroup || "Position not set";
+    const label = positionGroup(player) || "Position not set";
     groups.set(label, (groups.get(label) ?? 0) + 1);
   }
   return panel("Positional Analysis", `<dl class="pr-paired">${Array.from(groups, ([label, count]) =>
@@ -245,13 +269,13 @@ function dataReview(ctx) {
 
 export function renderPerformanceRoom(ctx) {
   const { escape, date, teamName, teamLogo, view, overview } = ctx;
-  const activeNav = view === "session" ? "microcycle" : view === "player" ? "players" : view;
+  const nav = navigation(ctx);
   const match = overview.nextMatch;
   const heading = performanceViews[view] || (view === "session" ? "Session Details" : "Player Profile");
   const views = {
-    overview: () => `<div class="pr-overview-main">${dayChart(ctx)}${selectedActivity(ctx)}</div>
-      <div class="pr-overview-squad">${availabilitySummary(ctx)}${individualFollowUp(ctx)}</div>`,
-    microcycle: () => `${ctx.loadPlanningEnabled ? action(escape, "view", "load-plan", "Open load planning ›", ' class="pr-link"') : ""}
+    overview: () => renderBriefing(ctx),
+    coach: () => renderBriefing(ctx),
+    microcycle: () => `
       <div class="pr-microcycle-grid">${dayChart(ctx)}${weekLoad(ctx)}</div>${sessionDetails(ctx)}`,
     "load-plan": () => renderLoadPlanning({ ...ctx.planning, escape, checkinsEnabled: ctx.checkinsEnabled, reviewCheckins: ctx.reviewCheckins }),
     session: () => sessionDetails(ctx),
@@ -261,15 +285,10 @@ export function renderPerformanceRoom(ctx) {
     positions: () => positionGroups(ctx),
     testing: () => panel("Physical Testing", placeholder(`${unavailableMetrics.testing}. Speed, strength, CMJ and aerobic capacity will appear when a source is connected.`)),
     drills: () => drillLibrary(ctx),
-    data: () => dataReview(ctx),
+    data: () => renderQuality(ctx) + dataReview(ctx),
     checkins: () => renderPerformanceCheckins(ctx.checkinView, escape),
-    "gps-history": () => `<div data-pr-gps-test-report hidden></div>${renderGpsHistory(ctx.history, escape)}`,
+    "gps-history": () => `${renderGpsHistory(ctx.history, escape)}<div data-pr-gps-test-report hidden></div>`,
   };
-  const navigation = Object.entries(performanceViews).filter(([key]) =>
-    (key !== "gps-history" || ctx.gpsHistoryEnabled) &&
-    (key !== "checkins" || ctx.checkinsEnabled) && (key !== "load-plan" || ctx.loadPlanningEnabled));
-  const renderNav = (items) => items.map(([key, label]) => action(escape, "view", key, label,
-    `${key === activeNav ? ' aria-current="page"' : ""}${key === "load-plan" ? ' aria-label="Open Team week"' : ""}`)).join("");
   return `<div class="pr-room" data-pr-screen="${view}">
     <header class="pr-header workspace-top-card">
       ${renderWorkspaceTopCardIdentity({ title: "Performance Room", identity: { name: teamName, logoUrl: teamLogo } })}
@@ -278,17 +297,17 @@ export function renderPerformanceRoom(ctx) {
         ` class="pr-next-match workspace-top-card__actions" data-pr-date="${match.date}" title="${escape(match.title || "Match")}"`) : ""}
     </header>
     <div class="pr-toolbar">
-      <nav class="pr-navigation" aria-label="Performance Room">
-        <div>${renderNav(navigation.filter(([key]) => primaryViews.has(key)))}</div>
-        <div class="pr-nav-analysis">${renderNav(navigation.filter(([key]) => !primaryViews.has(key)))}</div>
-      </nav>
+      <nav class="pr-navigation" aria-label="Performance Room">${nav.primary}</nav>
       <div class="pr-dates">
+        ${action(escape, "view", view === "coach" ? (ctx.loadPlanningEnabled ? "load-plan" : "overview") : "coach",
+          view === "coach" ? "Exit coach view" : "Coach view", ` class="pr-coach-toggle" aria-pressed="${view === "coach"}"`)}
         ${action(escape, "week", "-1", "‹", ' aria-label="Previous week"')}
         <label class="pr-date-picker"><span class="pr-visually-hidden">Selected date</span><input type="date" data-pr-date-picker data-pr-focus="date-picker" value="${date}"></label>
         ${action(escape, "week", "1", "›", ' aria-label="Next week"')}
-        ${action(escape, "today", "", "Today")}
+        ${action(escape, "today", "", "Today", ' aria-label="Go to current date"')}
       </div>
     </div>
+    ${nav.links ? `<div class="pr-subnav" role="group" aria-label="Section options">${nav.links}</div>` : ""}
     <section class="pr-content" aria-label="${heading}">
       <h2 class="pr-visually-hidden" tabindex="-1" data-pr-focus="detail-title">${heading}</h2>
       ${views[view]()}

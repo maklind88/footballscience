@@ -8,7 +8,7 @@ import { formatGpsValue, gpsSummaryMetrics, renderGpsAvailability, renderGpsMetr
 
 function weekGoals({ escape, draft, week, canEdit, readTeamInput, status, feedbackForm, teamPlayers, goalsOpen }, planned) {
   const playerCount = teamPlayers.length;
-  const saved = draft.getWeekGoalPerPlayer(week, playerCount);
+  const saved = draft.getWeekGoalPerPlayer(week);
   const editable = canEdit && playerCount > 0;
   return `<section class="pr-team-goals" id="pr-week-goals-panel" aria-labelledby="pr-team-goals-title"${goalsOpen ? "" : " hidden"}>
     <h3 id="pr-team-goals-title">Weekly training goals</h3>
@@ -20,7 +20,7 @@ function weekGoals({ escape, draft, week, canEdit, readTeamInput, status, feedba
         )}<small>Plan avg · ${formatGpsValue(averageLoad(planned[metric.key]), metric)}</small></label>`).join("")}
       </div>
       <div class="pr-plan-form-foot">
-        <span>Weekly training and recovery goals per player${playerCount ? ` · ${playerCount} players in the planning roster` : ""}.</span>
+        <span>Training and recovery per player · excludes matches${playerCount ? ` · ${playerCount} players in the planning roster` : ""}.</span>
         ${editable ? '<button type="submit" class="pr-plan-primary" data-pr-focus="save-week-goals">Save weekly goals</button>' : ""}
       </div>
       <p class="pr-team-feedback" data-pr-team-feedback="week-goal" aria-hidden="true">${feedbackForm === "week-goal" ? escape(status) : ""}</p>

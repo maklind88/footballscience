@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 import { createPerformanceSurfaceRuntime } from "../src/modules/performance/performance-surface-runtime.mjs";
 import { createWorkspaceAccessRuntimeService } from "../src/core/workspace-access-runtime-service.mjs";
 import { defaultWorkspaceAccess, defaultWorkspaceEditAccess } from "../src/core/app-runtime-constants.mjs";
+import { createLoadPlanDraft } from "../src/modules/performance/performance-load-plan.mjs";
+import { positionGroup, positionLabel } from "../src/modules/performance/performance-squad-roster.mjs";
+import gpsContracts from "../api/_lib/performance-gps-actuals.js";
 import { defaultHubState } from "../src/core/workspace-defaults.mjs";
 
 test("Performance workspace requires preview access and never grants workspace edit", () => {
@@ -63,4 +66,20 @@ test("Performance never loads a different team's legacy data or renders after th
     runtime.render();
     return renders;
   }).toBeGreaterThan(0);
+});
+
+test("weekly player goals keep their units after roster changes and cannot read legacy totals", () => {
+  const week = "2026-11-23";
+  const draft = createLoadPlanDraft();
+  const { records } = draft.prepareWeekGoal(week, new Map([["distance", "34.7"], ["sprint", "0"]]), 27);
+  const next = createLoadPlanDraft({ records });
+  for (const count of [25, 27, 28]) expect(next.getWeekGoalPerPlayer(week, count)).toEqual({ distance: 34700, sprint: 0 });
+  expect(createLoadPlanDraft({ records: [{ ...records[0], basis: undefined }] }).getWeekGoalPerPlayer(week)).toEqual({});
+});
+
+test("role spelling and contradictory GPS time do not inflate comparisons", () => {
+  expect(positionGroup({ roleGroup: "forward" })).toBe(positionLabel({ position: " Forward " }));
+  const row = { playerId: "id", activityId: "pass", metrics: { distance: 4000 }, sessionDurationMinutes: 0 };
+  expect(gpsContracts.projectActuals([row], ["id"], ["pass"])[0].sessionDurationMinutes).toBeUndefined();
+  expect(gpsContracts.projectActuals([{ ...row, metrics: { distance: 0 } }], ["id"], ["pass"])[0].sessionDurationMinutes).toBe(0);
 });

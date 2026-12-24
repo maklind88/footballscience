@@ -45,8 +45,8 @@ export function createPerformanceCheckins(api, render) {
       });
     }
     const activities = current.activities ?? [];
-    const activity = activities.find(({ id }) => id === selectedActivity)
-      ?? activities.find((item) => item.date === date) ?? activities.at(0);
+    const activity = activities.find(({ id, date: day }) => id === selectedActivity && day === date)
+      ?? activities.find((item) => item.date === date);
     return { ...current, date, playerId, activity };
   }
 
@@ -54,7 +54,7 @@ export function createPerformanceCheckins(api, render) {
     if (current?.saving || !current?.activities?.some(({ id }) => id === value)) return false;
     selectedActivity = value;
     current.message = "";
-    return true;
+    return current.activities.find(item => item.id === value).date;
   }
 
   async function save(form) {
@@ -162,10 +162,11 @@ function renderRpe({ activity, activities, rpe, players, linkedPlayerIds, saving
       <div><h2>Session RPE</h2><p>${count} · ${players.filter(({ id }) => linked.has(id)).length} of ${players.length} player accounts linked</p></div>
       ${average !== null ? `<strong>${format.format(average)} / 10 <small>Average response</small></strong>` : ""}
     </header>
-    ${activity ? `<label class="pr-plan-select"><span>Activity</span>
+    ${activities.length ? `<label class="pr-plan-select"><span>Activity</span>
       <select data-pr-checkin-activity data-pr-focus="checkin-activity"${saving ? " disabled" : ""}>
-      ${activities.map(({ id, date, title }) => `<option value="${escape(id)}"${activity.id === id ? " selected" : ""}>${dateLabel(date)} · ${escape(title)}</option>`).join("")}</select></label>
-      <p class="pr-footnote">Linked players answer under Development in the Player Portal.</p>
+      ${activity ? "" : '<option value="" disabled selected>Choose a session this week</option>'}
+      ${activities.map(({ id, date, title }) => `<option value="${escape(id)}"${activity?.id === id ? " selected" : ""}>${dateLabel(date)} · ${escape(title)}</option>`).join("")}</select></label>
+      ${!activity ? '<p class="pr-placeholder">No session on the selected date.</p>' : `<p class="pr-footnote">Linked players answer under Development in the Player Portal.</p>
       ${automatic ? '<p class="pr-footnote">Available automatically in the player app.</p>'
         : `<form data-pr-rpe-form data-pr-rpe-activity="${escape(activity.id)}">`}
         <div class="pr-table-wrap" tabindex="0" role="region" aria-label="Scrollable RPE responses">
@@ -182,7 +183,7 @@ function renderRpe({ activity, activities, rpe, players, linkedPlayerIds, saving
         </div>
         ${automatic ? "" : `${activity.canOpen === false ? '<p class="pr-footnote">RPE opens after the activity.</p>' : ""}
         <button class="pr-plan-primary" type="submit" data-pr-focus="open-rpe"${saving || !players.some(({ id }) => selectable(id)) ? " disabled" : ""}>Open RPE for completed session</button>
-      </form>`}`
+      </form>`}`}`
       : '<p class="pr-placeholder">No saved training, recovery or match activity this week.</p>'}
   </section>`;
 }

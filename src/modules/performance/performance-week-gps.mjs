@@ -44,7 +44,7 @@ export function renderGpsMetric(plannedMarkup, planned, record, metric) {
     <div class="pr-gps-amount"><small>Plan</small>${plannedMarkup}</div>
     <div class="pr-gps-amount">
       <small>GPS</small>
-      <span aria-label="GPS ${metric.name}${measured ? "" : " missing"}">${formatGpsValue(actual, metric)}</span>
+      <span aria-label="GPS ${metric.name}${measured ? "" : " missing"}">${measured && metric.key !== "distance" && !comparable ? "Check zones" : formatGpsValue(actual, metric)}</span>
     </div>
     ${comparable ? `<div class="pr-gps-delta" title="GPS minus plan"><small>Δ</small>
       <span data-pr-gps-actual="${actual}" data-pr-gps-metric="${metric.key}" aria-label="GPS minus plan">${deltaText(actual, planned, metric)}</span>

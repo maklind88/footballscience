@@ -612,16 +612,20 @@ test("a personal GPS baseline requires staff access, an exact active Squad playe
 
 test("Team week saves multiple player targets together and restricts team goals to the requested week", async () => {
   const { handler, calls } = fixture();
-  const goal = { kind: "week-goal", subjectKey: `week:${week}`, activityId: "", revision: 0, targets: { distance: 1200000, hsr: 0 } };
+  const goal = { kind: "week-goal", basis: "per-player", subjectKey: `week:${week}`, activityId: "", revision: 0, targets: { distance: 20000, hsr: 0 } };
   const second = { ...saved, subjectKey: secondSubjectKey, revision: 2, targets: { hsr: 450 } };
   const write = await send(handler, "POST", { week, records: [saved, second] });
   expect(write.status).toBe(200);
   expect(write.body.records).toEqual([{ ...saved, revision: 1 }, { ...second, revision: 3 }]);
   expect(calls.filter(({ operation }) => operation === "save")).toHaveLength(1);
   expect(calls.at(-1).fields.p_records.map(({ subject_key }) => subject_key)).toEqual([subjectKey, secondSubjectKey]);
-  expect((await send(handler, "POST", { week, records: [goal] })).body.records).toEqual([{ ...goal, revision: 1 }]);
-  expect((await send(handler, "POST", { week, records: [{ ...goal, subjectKey: "week:2026-11-30" }] })).status).toBe(400);
-  expect((await send(handler, "POST", { week, records: [{ ...goal, targets: { distance: 10000001 } }] })).status).toBe(400);
+  const save = item => send(handler, "POST", { week, records: [item] }, true, week, "", { goalBasis: "per-player" });
+  expect((await send(handler, "POST", { week, records: [goal] })).status).toBe(409);
+  expect((await save({ ...goal, basis: undefined })).status).toBe(400);
+  expect((await save(goal)).body.records).toEqual([{ ...goal, revision: 1 }]);
+  expect(calls.at(-1).fields.p_records[0].distance_m).toBe(20000);
+  expect((await save({ ...goal, subjectKey: "week:2026-11-30" })).status).toBe(400);
+  expect((await save({ ...goal, targets: { distance: 1000001 } })).status).toBe(400);
   expect((await send(handler, "POST", { week, records: [saved, { ...second, targets: { distance: 1200000 } }] })).status).toBe(400);
   expect(calls.filter(({ operation }) => operation === "save")).toHaveLength(2);
 });

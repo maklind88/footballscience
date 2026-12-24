@@ -9,12 +9,10 @@ const activityOrder = (first, second) =>
   first.date.localeCompare(second.date) || (first.time || "99:99").localeCompare(second.time || "99:99");
 
 export function selectReviewSession(days, events, selectedDate, requestedDate, requestedActivity, confirmedActivities) {
-  const activities = days.flatMap((day) => day.activities);
-  const defaultSession = activities.find((item) => item.date === selectedDate && item.type !== "match") ??
-    activities.find((item) => item.date === selectedDate) ?? activities.find((item) => item.date > selectedDate) ??
-    activities.at(-1);
-  const day = days.find(({ date }) => date === requestedDate) ??
-    days.find(({ date }) => date === (defaultSession?.date ?? selectedDate)) ?? days[0];
+  // Never substitute a different day for an empty selection.
+  const day = days.find(item => item.date === selectedDate) ?? days[0];
+  const defaultSession = day.activities.find(item => item.type !== "match");
+  if (requestedDate !== day.date) requestedActivity = "";
   const activity = day.activities.find(({ id }) => id === requestedActivity) ??
     day.activities.find(({ id }) => id === defaultSession?.id) ?? day.activities[0];
   if (!activity) return { day, activity };
@@ -52,7 +50,7 @@ export function createSessionComparison(players, activityId, metric, getTargets,
     if (!defined) status = record ? "Metric missing" : "No linked GPS";
     else if (!comparable) status = metric.key === "distance" ? "Definition unconfirmed" : "Zones unconfirmed";
     else if (!planned) status = "No target";
-    return { player, plan, actual, comparable, status };
+    return { player, plan, actual: !comparable && metric.key !== "distance" ? undefined : actual, comparable, status };
   });
 
   return {

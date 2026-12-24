@@ -133,7 +133,7 @@ async function readPerformanceActivities(week, end, readState = readSnapshot) {
 }
 
 async function readPerformanceSources(week, end, readState = readSnapshot, { squadOnly = true, includeHome = false } = {}) {
-  const [squad, schedule, { selectActivePerformanceProfiles, selectPerformanceSquadPlayers }] = await Promise.all([
+  const [squad, schedule, { selectActivePerformanceProfiles, selectPerformanceSquadPlayers, positionLabel }] = await Promise.all([
     readRosterState(readState), readScheduleActivities(week, end, readState),
     import("../../src/modules/performance/performance-squad-roster.mjs"),
   ]);
@@ -143,7 +143,7 @@ async function readPerformanceSources(week, end, readState = readSnapshot, { squ
   const players = squadOnly ? squadPlayers : selectActivePerformanceProfiles(squad);
   const squadPlayerIds = new Set(squadPlayers.map(({ id }) => id));
   const playerKeys = players.map(({ id }) => `player:${id}`);
-  const roleKeys = players.map(({ position, roleGroup }) => position || roleGroup)
+  const roleKeys = players.map(positionLabel)
     .filter((role) => typeof role === "string" && role.trim() && role.length <= 195)
     .map((role) => `role:${role}`);
   const activityIds = activities.map(({ id }) => id);

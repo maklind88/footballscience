@@ -1,11 +1,14 @@
+import { speedNeedsReview } from "./performance-data-review.mjs";
+import { positionGroup } from "./performance-squad-roster.mjs";
+import { gpsSummaryMetrics } from "./performance-week-gps.mjs";
 import { squadRoleGroups } from "../squad/players.mjs";
 
 const measures = [
   ["GPS time", "min", 1, 1, (record) => record?.sessionDurationMinutes],
   ["Distance", "km", 1000, 2, (record) => record?.metrics?.distance],
   ["HML", "m", 1, 0, (record) => record?.metrics?.hml],
-  ["High-speed running", "m", 1, 0, (record) => record?.metrics?.hsr],
-  ["Sprint distance", "m", 1, 0, (record) => record?.metrics?.sprint],
+  ["High-speed running", "m", 1, 0, (record) => gpsSummaryMetrics(record)?.hsr],
+  ["Sprint distance", "m", 1, 0, (record) => gpsSummaryMetrics(record)?.sprint],
   ["Accelerations", "", 1, 1, (record) => record?.metrics?.accelerations],
   ["Decelerations", "", 1, 1, (record) => record?.metrics?.decelerations],
   ["Top speed", "km/h", 1, 1, (record) => record?.metrics?.maxSpeed],
@@ -16,7 +19,7 @@ const measures = [
 const groupLabels = { goalkeeper: "Goalkeepers", defender: "Defenders", midfielder: "Midfielders", forward: "Forwards" };
 
 function groupOf(player) {
-  const group = String(player.roleGroup || player.position || "").toLowerCase();
+  const group = positionGroup(player).toLowerCase();
   return squadRoleGroups.includes(group) ? group : "";
 }
 
@@ -40,6 +43,7 @@ export function renderComparisonTable({ review, players, selected, gps, escape }
   const collected = players.reduce((count, { id }) => count + Number(Boolean(getActual(id))), 0);
   const coverage = gps.status === "unavailable" ? "GPS temporarily unavailable"
     : collected ? `${collected} of ${players.length} players with linked GPS` : "No linked GPS for this activity";
+  const held = players.filter(({ id }) => speedNeedsReview(getActual(id))).length;
   return `<div class="pr-comparison-toolbar">
     <div><strong>${escape(review.activity.title || (review.activity.type === "match" ? "Match" : "Training"))}</strong>
     <small>${coverage}${gps.sample ? " · Example data" : ""}</small></div>
@@ -48,6 +52,8 @@ export function renderComparisonTable({ review, players, selected, gps, escape }
       ${players.map((player) => `<option value="${escape(player.id)}"${player.id === selected?.id ? " selected" : ""}>${escape(player.name)}</option>`).join("")}
     </select></label>
   </div>
+  ${held ? `<p class="pr-quality-note">Unconfirmed speed zones · HSR or sprint excluded for ${held} players.
+    <button class="pr-link" type="button" data-pr-action="view" data-pr-value="data">Review data ›</button></p>` : ""}
   <div class="pr-comparison-scroll" tabindex="0" role="region" aria-label="Scrollable GPS comparison">
     <table class="pr-table pr-comparison-table">
       <caption class="pr-visually-hidden">GPS comparison for the selected activity</caption>

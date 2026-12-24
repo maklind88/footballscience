@@ -7,7 +7,7 @@ const sessionKey = "football-session-planner-v3";
 const squadKey = "football-player-profiles-v1";
 const medicalKey = "football-medical-team-v1";
 
-async function boot(page, { fromSquad = false, backend } = {}) {
+async function boot(page, { fromSquad = false, coach = false, backend } = {}) {
   await page.clock.setFixedTime(new Date(`${day}T15:00:00Z`));
   const entries = {
     [scheduleKey]: { events: [
@@ -47,7 +47,7 @@ async function boot(page, { fromSquad = false, backend } = {}) {
   else await page.addInitScript((entries) => {
     for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, JSON.stringify(value));
   }, entries);
-  await page.goto(`/?workspace=${fromSquad ? "player-profiles" : "performance-room"}`, { waitUntil: "domcontentloaded" });
+  await page.goto(`/?workspace=${fromSquad ? "player-profiles" : "performance-room"}${coach ? "&performancePlan=coach" : ""}`, { waitUntil: "domcontentloaded" });
   if (fromSquad) return page.locator("#playerProfilesWorkspace");
   const room = page.locator("#performanceWorkspace");
   await expect(room.getByRole("heading", { name: "Performance Room" })).toBeVisible();
@@ -95,6 +95,12 @@ async function attachLoadPlanRoutes(page, entries, backend) {
     }
     if (request.method() === "GET") {
       const week = params.get("week");
+      if (params.get("view") === "gps-player-baseline") {
+        return route.fulfill({ json: { ok: true, week, playerId: params.get("player"), gpsBaseline: {
+          status: "ready", from: "2026-10-26", through: "2026-11-22", minimumSessions: 3,
+          metrics: { distance: { count: 4, average: 5150 }, hsr: { count: 3, average: 420 }, sprint: { count: 2, average: 70 } },
+        } } });
+      }
       if (params.get("view") === "gps-history") {
         backend.historyReads?.push(week);
         return route.fulfill({ json: { ok: true, week, history: { status: "ready", rows: backend.history?.[week] ?? [] } } });
@@ -109,7 +115,7 @@ async function attachLoadPlanRoutes(page, entries, backend) {
         playerIds: entries[squadKey].players.map(({ id }) => id),
         activityIds: entries[scheduleKey].events.filter(({ type }) => type !== "meeting").map(({ id }) => id),
       };
-      return route.fulfill({ json: { ok: true, week, canEdit: backend.canEdit, records: backend.records, planningSources, gpsActuals: backend.gpsActuals } });
+      return route.fulfill({ json: { ok: true, week, canEdit: backend.canEdit, goalBasis: params.get("goalBasis"), records: backend.records, planningSources, gpsActuals: backend.gpsActuals } });
     }
     const { week, records } = request.postDataJSON();
     backend.writes.push(records);
@@ -131,24 +137,24 @@ test("Performance Room joins a two-match week and links back to the source works
   const room = await boot(page);
   const navigation = room.getByRole("navigation", { name: "Performance Room" });
   await expect(navigation.getByRole("button", { name: "Open Team week" })).toHaveAttribute("aria-current", "page");
-  await navigation.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(navigation.getByRole("button")).toHaveCount(5);
+  await navigation.getByRole("button", { name: "Today", exact: true }).click();
   await expect(room.getByRole("button", { name: /Next match Second match/ })).toBeVisible();
-  await expect(room.getByRole("button", { name: /Mon.*First match/ })).toBeVisible();
-  await expect(room.getByRole("button", { name: /Sat.*Second match/ })).toBeVisible();
-  await expect(room.getByText("60 min", { exact: true }).first()).toBeVisible();
-  await expect(room.getByText(/1 of \d+ full training · [1-9]\d* not set/)).toBeVisible();
+  await expect(room.getByText(/60 min planned/).first()).toBeVisible();
+  await expect(room.getByRole("button", { name: /Full training 1/ })).toBeVisible();
   await expect(room.getByText("Private clinical note")).toHaveCount(0);
   await expect(room.getByText("Outside Roster")).toHaveCount(0);
   await expect(page.locator('[data-open-workspace="performance-room"]').first()).toBeAttached();
   await room.screenshot({ path: testInfo.outputPath("performance-overview.png") });
 
-  await navigation.getByRole("button", { name: "Microcycle" }).click();
-  await room.getByRole("button", { name: /Open load planning/ }).click();
+  await navigation.getByRole("button", { name: "Open Team week" }).click();
   const planning = room.locator(".pr-plan-workbench");
   await planning.getByRole("button", { name: "By activity", exact: true }).click();
   await expect(planning.getByRole("row", { name: /Midweek training/ })).toContainText("High · 60 plan min");
   await expect(planning.getByRole("row", { name: /Staff meeting/ })).toHaveCount(0);
-  await navigation.getByRole("button", { name: "Microcycle" }).click();
+  await room.getByRole("button", { name: "Week structure" }).click();
+  await expect(room.getByRole("button", { name: /Mon.*First match/ })).toBeVisible();
+  await expect(room.getByRole("button", { name: /Sat.*Second match/ })).toBeVisible();
   await room.getByRole("button", { name: "Load focus", exact: true }).click();
   await expect(room.getByRole("button", { name: /Midweek training.*Load focus High/ })).toBeVisible();
   await expect(room.getByRole("row", { name: /Transition games 35 min/ })).toBeVisible();
@@ -174,21 +180,23 @@ test("Performance Room keeps unknown data distinct, updates from the owner cache
   await room.screenshot({ path: testInfo.outputPath("performance-mobile.png") });
   expect(await room.evaluate((root) => root.scrollWidth - root.clientWidth)).toBeLessThanOrEqual(1);
   const navigation = room.getByRole("navigation", { name: "Performance Room" });
-  await navigation.getByRole("button", { name: "Overview" }).click();
+  await navigation.getByRole("button", { name: "Today" }).click();
+  await room.getByRole("button", { name: /Modified 1/ }).click();
   await room.getByRole("button", { name: /Blair Example.*Modified/ }).click();
   await expect(room.getByRole("heading", { name: "Blair Example" })).toBeVisible();
+  await expect(room.getByRole("columnheader", { name: "GPS to date" })).toBeVisible();
   await expect(room.getByText("Private clinical note")).toHaveCount(0);
   await navigation.getByRole("button", { name: "Players" }).click();
   await room.getByRole("button", { name: "Not set", exact: true }).click();
   await expect(room.getByRole("button", { name: /Casey Example/ })).toBeVisible();
   await expect(room.getByRole("button", { name: /Alex Example/ })).toHaveCount(0);
 
-  await navigation.getByRole("button", { name: "Season Monitoring" }).click();
+  await navigation.getByRole("button", { name: "Monitoring" }).click();
   await room.getByRole("button", { name: "14 days", exact: true }).click();
   await expect(room.getByText("80 min", { exact: true })).toBeVisible();
-  await navigation.getByRole("button", { name: "Data Review" }).click();
-  await expect(room.getByText("GPS coverage is shown in load planning", { exact: true })).toBeVisible();
-  await expect(room.getByText("RPE collection not connected", { exact: true })).toBeVisible();
+  await navigation.getByRole("button", { name: "Data" }).click();
+  await expect(room.getByText("GPS coverage is shown in Team week", { exact: true })).toBeVisible();
+  await expect(room.getByText("Requires check-in access", { exact: true }).first()).toBeVisible();
 
   await page.evaluate(({ sessionKey, day }) => {
     const data = JSON.parse(localStorage.getItem(sessionKey));
@@ -196,9 +204,9 @@ test("Performance Room keeps unknown data distinct, updates from the owner cache
     localStorage.setItem(sessionKey, JSON.stringify(data));
     window.dispatchEvent(new CustomEvent("footballscience:central-state-ready"));
   }, { sessionKey, day });
-  await navigation.getByRole("button", { name: "Overview" }).click();
-  await expect(room.getByText("75 min", { exact: true }).first()).toBeVisible();
-  await room.getByRole("button", { name: /Open session details/ }).click();
+  await navigation.getByRole("button", { name: "Today" }).click();
+  await expect(room.getByText(/75 min planned/).first()).toBeVisible();
+  await room.getByRole("button", { name: "Session details", exact: true }).click();
   await expect(room.getByRole("row", { name: /Build-up games 40 min/ })).toBeVisible();
 });
 
@@ -213,13 +221,17 @@ test("a Squad profile opens its saved plan, keeps changes after reload, and upda
   const workbench = page.locator(".pr-plan-workbench");
   const player = workbench.getByRole("combobox", { name: "Player", exact: true });
   await expect(player).toHaveValue("qa-player-b");
-  await expect(workbench.getByText("Saved team plan")).toBeVisible();
+  await expect(workbench.getByText("No player targets set")).toBeVisible();
   await workbench.getByRole("button", { name: "Edit player baselines" }).click();
   await workbench.getByRole("textbox", { name: "High-speed running", exact: true }).fill("480");
   await workbench.getByRole("button", { name: "Save reference" }).click();
   await expect(workbench.getByRole("status")).toHaveText("Baseline saved.");
 
   await workbench.getByRole("button", { name: "Player plan" }).click();
+  const strip = workbench.locator(".pr-plan-reference-strip");
+  await expect(strip).toContainText("5.15 km GPS history · 4 sessions");
+  await expect(strip).toContainText("480 m Player");
+  await expect(strip).not.toContainText("70 m");
   const distance = workbench.getByRole("textbox", { name: /Midweek training.*Total distance/ });
   const sprint = workbench.getByRole("textbox", { name: /Midweek training.*Sprint distance/ });
   await distance.fill("5,25");
@@ -255,12 +267,11 @@ test("a Squad profile opens its saved plan, keeps changes after reload, and upda
 
 test("Team week displays existing goals per player and saves per-player edits against the planning roster", async ({ page }) => {
   const backend = { records: [{
-    kind: "week-goal", subjectKey: "week:2026-11-23", activityId: "", revision: 1,
-    targets: { distance: 120001, hsr: 8011 },
+    kind: "week-goal", basis: "per-player", subjectKey: "week:2026-11-23", activityId: "", revision: 1,
+    targets: { distance: 40000, hsr: 2670 },
   }], writes: [], canEdit: true };
   const room = await boot(page, { backend });
-  await room.getByRole("navigation", { name: "Performance Room" }).getByRole("button", { name: "Microcycle" }).click();
-  await room.getByRole("button", { name: /Open load planning/ }).click();
+  await room.getByRole("navigation", { name: "Performance Room" }).getByRole("button", { name: "Open Team week" }).click();
   const plan = room.locator(".pr-plan-workbench");
   await plan.getByRole("button", { name: "By activity", exact: true }).click();
   await plan.getByRole("button", { name: "Edit weekly goals", exact: true }).click();
@@ -275,8 +286,8 @@ test("Team week displays existing goals per player and saves per-player edits ag
   await plan.getByRole("button", { name: "Save weekly goals" }).click();
   await expect(plan.getByRole("status")).toContainText("Weekly goals saved");
   expect(backend.writes[0]).toEqual([{
-    kind: "week-goal", subjectKey: "week:2026-11-23", activityId: "", revision: 1,
-    targets: { distance: 126000, hsr: 8011, sprint: 2400 },
+    kind: "week-goal", basis: "per-player", subjectKey: "week:2026-11-23", activityId: "", revision: 1,
+    targets: { distance: 42000, hsr: 2670, sprint: 800 },
   }]);
 
   const training = plan.getByRole("row", { name: /Midweek training/ });
@@ -319,8 +330,7 @@ test("Team week displays existing goals per player and saves per-player edits ag
 
   backend.canEdit = false;
   await page.reload({ waitUntil: "domcontentloaded" });
-  await room.getByRole("navigation", { name: "Performance Room" }).getByRole("button", { name: "Microcycle" }).click();
-  await room.getByRole("button", { name: /Open load planning/ }).click();
+  await room.getByRole("navigation", { name: "Performance Room" }).getByRole("button", { name: "Open Team week" }).click();
   await plan.getByRole("button", { name: "By activity", exact: true }).click();
   await plan.getByRole("button", { name: "View weekly goals", exact: true }).click();
   await expect(goal).toHaveValue("42");
@@ -339,8 +349,7 @@ test("Team week shows live totals across activities per player and saves the cha
     record("qa-player-a", "qa-training", 2, { distance: 5000, hsr: 300, sprint: 65 }),
   ], writes: [], canEdit: true };
   const room = await boot(page, { backend });
-  await room.getByRole("navigation", { name: "Performance Room" }).getByRole("button", { name: "Microcycle" }).click();
-  await room.getByRole("button", { name: /Open load planning/ }).click();
+  await room.getByRole("navigation", { name: "Performance Room" }).getByRole("button", { name: "Open Team week" }).click();
   const plan = room.locator(".pr-plan-workbench");
   const byPlayer = plan.getByRole("button", { name: "By player", exact: true });
   const byActivity = plan.getByRole("button", { name: "By activity", exact: true });
@@ -397,8 +406,7 @@ test("Team week shows live totals across activities per player and saves the cha
 
   backend.canEdit = false;
   await page.reload({ waitUntil: "domcontentloaded" });
-  await room.getByRole("navigation", { name: "Performance Room" }).getByRole("button", { name: "Microcycle" }).click();
-  await room.getByRole("button", { name: /Open load planning/ }).click();
+  await room.getByRole("navigation", { name: "Performance Room" }).getByRole("button", { name: "Open Team week" }).click();
   await byPlayer.click();
   await expect(weekTotal("distance")).toHaveText("23.2 km");
   await expect(weekTotal("hsr")).toHaveText("1,390 m");
@@ -427,8 +435,7 @@ test("Team week pairs saved and edited plans with GPS by player and activity", a
     ] },
   };
   const room = await boot(page, { backend });
-  await room.getByRole("navigation", { name: "Performance Room" }).getByRole("button", { name: "Microcycle" }).click();
-  await room.getByRole("button", { name: /Open load planning/ }).click();
+  await room.getByRole("navigation", { name: "Performance Room" }).getByRole("button", { name: "Open Team week" }).click();
   const plan = room.locator(".pr-plan-workbench");
   await plan.getByRole("button", { name: "By activity", exact: true }).click();
   const compare = plan.getByRole("button", { name: "Plan vs GPS" });
@@ -453,7 +460,7 @@ test("Team week pairs saved and edited plans with GPS by player and activity", a
   await expect(distance).toHaveValue("5.1");
   await expect(gpsValue("distance")).toHaveText("5.4 km");
   await expect(delta("distance")).toHaveText("+0.3 km");
-  await expect(gpsValue("hsr")).toHaveText("390 m");
+  await expect(gpsValue("hsr")).toHaveText("Check zones");
   await expect(delta("hsr")).toHaveCount(0);
   await expect(gpsValue("sprint")).toHaveText("0 m");
   await expect(delta("sprint")).toHaveText("−70 m");
@@ -616,11 +623,16 @@ test("GPS History loads one selected week on demand and filters source players w
     ] },
   } });
   expect(historyReads).toEqual([]);
+  await room.getByRole("button", { name: "Data", exact: true }).click();
   await room.getByRole("button", { name: "GPS History", exact: true }).click();
   const table = room.getByRole("table");
   await expect(table.getByRole("row", { name: /Former Courage Player/ })).toContainText("Player needs a Squad link");
   await expect(table.getByRole("row", { name: /Alex Example/ })).toContainText("5.1");
   await expect(table.getByRole("row", { name: /Alex Example/ }).getByRole("cell", { name: "0", exact: true })).toBeVisible();
+  await room.getByRole("checkbox", { name: "Needs review" }).check();
+  await expect(table.getByRole("row", { name: /Alex Example/ })).toHaveCount(0);
+  await expect(table.getByRole("row", { name: /Former Courage Player/ })).toBeVisible();
+  await room.getByRole("checkbox", { name: "Needs review" }).uncheck();
   await room.getByRole("combobox", { name: "Player" }).selectOption("Former Courage Player");
   await expect(table.getByRole("row", { name: /Alex Example/ })).toHaveCount(0);
   expect(historyReads).toEqual(["2026-11-23"]);
@@ -644,11 +656,13 @@ test("GPS History publishes an isolated test report only after Staff eligibility
   const history = room.getByRole("button", { name: "GPS History", exact: true });
   const card = room.getByRole("region", { name: "GPS test report", exact: true });
   expect(requests).toEqual([]);
+  await room.getByRole("button", { name: "Data", exact: true }).click();
   await history.click();
   await expect.poll(() => requests).toEqual(["GET"]);
   await expect(card).toHaveCount(0);
-  await room.getByRole("button", { name: "Overview", exact: true }).click();
+  await room.getByRole("button", { name: "Today", exact: true }).click();
   eligible = true;
+  await room.getByRole("button", { name: "Data", exact: true }).click();
   await history.click();
   await expect(card).toBeVisible();
   await expect(card.getByText(/Test Spelare’s FS Player app only/)).toBeVisible();
@@ -680,7 +694,7 @@ test("Team week compares measured players and Squad units on the same activity",
     gpsActuals: { status: "ready", sample: true, rows: [
       { playerId: "qa-player-a", activityId: "qa-training", sessionDurationMinutes: 62,
         metrics: { distance: 5000, hml: 890, hsr: 303, sprint: 0, accelerations: 18, decelerations: 27, maxSpeed: 27.2 },
-        comparable: ["distance"] },
+        comparable: ["distance", "hsr", "sprint"] },
       { playerId: "qa-player-b", activityId: "qa-training", sessionDurationMinutes: 58,
         metrics: { distance: 4000, hml: 610, hsr: 230, accelerations: 22, decelerations: 26, maxSpeed: 25.4 },
         comparable: ["distance"] },
@@ -705,6 +719,8 @@ test("Team week compares measured players and Squad units on the same activity",
   await expect(hml.nth(3).getByTitle("2 of 2 measured")).toHaveText("2 / 2");
   await expect(comparison.getByRole("row", { name: /^Sprint distance/ }).getByRole("cell", { name: "0", exact: true })).toBeVisible();
   await expect(comparison.getByRole("row", { name: /^High-speed running/ }).getByTitle("1 of 2 measured")).toHaveText("1 / 2");
+  await expect(comparison.getByText(/Unconfirmed speed zones/)).toBeVisible();
+  await expect(comparison.getByRole("row", { name: /^High-speed running/ })).not.toContainText("230");
   await room.screenshot({ path: testInfo.outputPath("performance-compare.png") });
   await comparePlayer.selectOption("qa-player-b");
   await expect(comparison.getByRole("row", { name: /^GPS time/ }).getByRole("cell", { name: "58", exact: true })).toBeVisible();
@@ -725,7 +741,7 @@ test("Season Monitoring loads only the selected GPS range and shows per-player a
       matches: { activities: 0, players: 0, metrics: {} }, weeks: [{ week: "2026-11-23", ...training }] },
   } });
   expect(rangeReads).toEqual([]);
-  await room.getByRole("button", { name: "Season Monitoring" }).click();
+  await room.getByRole("button", { name: "Monitoring" }).click();
   const gps = room.getByRole("table", { name: "GPS averages per measured player" });
   await expect(gps.getByRole("row", { name: /^Distance/ })).toContainText("6.12 km");
   await expect(gps.getByRole("row", { name: /^Sprint distance/ })).toContainText("0 m");
@@ -740,6 +756,8 @@ test("Season Monitoring loads only the selected GPS range and shows per-player a
   ]);
   await room.getByText(/Weekly breakdown/).click();
   await expect(room.getByRole("table", { name: "Weekly GPS averages" })).toContainText("23 Nov");
+  await room.getByRole("button", { name: /Open Team week · .*23 Nov.*6.12 km/ }).click();
+  await expect(room.locator("[data-pr-date-picker]")).toHaveValue("2026-11-23");
 });
 
 test("staff follow up Wellness by Squad profile and open RPE for selected linked players", async ({ page }) => {
@@ -773,6 +791,7 @@ test("staff follow up Wellness by Squad profile and open RPE for selected linked
   const room = await boot(page, { backend });
   await expect(room.getByText("RPE has not been opened for this activity.")).toBeVisible();
   expect(requests).toEqual([null]);
+  await room.getByRole("button", { name: "Today", exact: true }).click();
   await room.getByRole("button", { name: "Wellness & RPE", exact: true }).click();
   await expect(room.getByText("1 of 3 players recorded")).toBeVisible();
   await expect(room.getByText("Squad average", { exact: true })).toBeVisible();
@@ -900,10 +919,10 @@ test("academy players stay outside the active squad, team week and Wellness/RPE 
     },
   };
   const room = await boot(page, { backend });
-  await room.getByRole("navigation", { name: "Performance Room" }).getByRole("button", { name: "Overview" }).click();
-  await expect(room.getByRole("button", { name: "Unavailable 0", exact: true })).toBeVisible();
+  await room.getByRole("navigation", { name: "Performance Room" }).getByRole("button", { name: "Today" }).click();
+  await expect(room.getByRole("button", { name: /Unavailable 0/ })).toBeVisible();
   await expect(room.getByText("Academy Example", { exact: true })).toHaveCount(0);
-  await expect(room.getByRole("button", { name: /Blair Example.*Modified/ })).toBeVisible();
+  await expect(room.locator(".pr-brief-group").filter({ hasText: "Modified" })).toContainText("Blair Example");
 
   const navigation = room.getByRole("navigation", { name: "Performance Room" });
   await navigation.getByRole("button", { name: "Players", exact: true }).click();
@@ -915,9 +934,65 @@ test("academy players stay outside the active squad, team week and Wellness/RPE 
   await expect(room.getByRole("row", { name: /Alex Example/ })).toBeVisible();
   await expect(room.getByRole("row", { name: /Academy Example/ })).toHaveCount(0);
 
-  await navigation.getByRole("button", { name: "Wellness & RPE", exact: true }).click();
+  await room.getByRole("button", { name: "Today", exact: true }).click();
+  await room.getByRole("button", { name: "Wellness & RPE", exact: true }).click();
   await expect(room.getByText("0 of 3 players recorded")).toBeVisible();
   await expect(room.getByText("0 / 0 assigned players answered")).toBeVisible();
   await expect(room.getByRole("option", { name: "Academy Example" })).toHaveCount(0);
   await expect(room.getByRole("row", { name: /Academy Example/ })).toHaveCount(0);
+});
+
+test("Coach view protects check-ins, shows paired GPS and reports quality without changing dates", async ({ page }, testInfo) => {
+  let reads = 0;
+  const backend = {
+    canEdit: true, writes: [],
+    extraEvents: [{ id: "qa-lift", date: day, title: "Afternoon lift", type: "training", time: "15:00" }],
+    records: [{ kind: "plan", subjectKey: "player:qa-player-a", activityId: "qa-training", revision: 1, targets: { distance: 6000 } }],
+    gpsActuals: { status: "ready", rows: [
+      { playerId: "qa-player-a", activityId: "qa-training", metrics: { distance: 7250, hsr: 419, sprint: 419, maxSpeed: 29.4 }, comparable: ["distance"] },
+      { playerId: "qa-player-b", activityId: "qa-training", metrics: { distance: 0 }, comparable: ["distance"], sessionDurationMinutes: 32 },
+    ] },
+    checkins(request, params, entries) {
+      reads++;
+      return { players: entries[squadKey].players, linkedPlayerIds: [], activities: [], wellness: [], rpe: [] };
+    },
+  };
+  const room = await boot(page, { backend, coach: true });
+  const brief = room.locator(".pr-brief");
+  await expect(brief).toContainText("2 of 3 with linked GPS");
+  await expect(brief).toContainText("3 in Squad");
+  await expect(brief).toContainText("All 2 · 3.625 km");
+  await expect(brief.locator(".pr-brief-session").getByRole("row", { name: /Distance.*6 km.*7.25 km/ })).toBeVisible();
+  await expect(brief).toContainText("+1.25 km");
+  await expect(brief).toContainText("Blair Example");
+  await expect(brief).not.toContainText("419 m");
+  await expect(brief).not.toContainText("Private clinical note");
+  await expect(brief.locator("form, input, textarea, select")).toHaveCount(0);
+  await expect(room.getByRole("button", { name: "Exit coach view" })).toBeVisible();
+  await brief.getByText(/Distance differences/).click();
+  await expect(brief.getByRole("row", { name: /Alex Example/ })).toContainText("7.25 km");
+  await room.screenshot({ path: testInfo.outputPath("coach.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await room.evaluate(root => root.scrollWidth - root.clientWidth)).toBeLessThanOrEqual(1);
+  await room.getByRole("button", { name: "Data", exact: true }).click();
+  const checks = room.locator(".pr-quality-lines");
+  await expect(checks.getByText("Identical HSR and sprint")).toBeVisible();
+  await checks.getByText("Speed zones unconfirmed").click();
+  await expect(checks.getByText("Alex Example", { exact: true }).filter({ visible: true })).toBeVisible();
+  const activitySelect = room.getByRole("combobox", { name: "Activity" });
+  await activitySelect.selectOption("qa-lift");
+  await expect(checks.getByText("No linked GPS").locator("..")).toContainText("3 / 3");
+  await activitySelect.selectOption("qa-training");
+  expect(reads).toBe(0);
+  await room.getByRole("button", { name: /Open session review/ }).click();
+  await expect(room.getByRole("region", { name: "Session review" })).toContainText("Midweek training");
+  await room.locator('[data-pr-action="plan-review-day"][data-pr-value="2026-11-26"]').click();
+  await expect(room.locator("[data-pr-date-picker]")).toHaveValue("2026-11-26");
+  await expect(room.locator(".pr-review-empty")).toContainText("No training or match scheduled");
+  await expect(room.getByRole("group", { name: "Other sessions this week" }).getByRole("button", { name: /Midweek training/ })).toBeVisible();
+  await room.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(brief.locator(".pr-brief-head")).toContainText("Thursday 26 November");
+  await expect(brief.locator(".pr-brief-head")).not.toContainText("Midweek training");
+  await expect.poll(() => reads).toBeGreaterThan(0);
+  expect(backend.writes).toEqual([]);
 });

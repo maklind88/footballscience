@@ -1,3 +1,4 @@
+import { matchingSpeedValues } from "./performance-data-review.mjs";
 import { dateLabel, shiftDate } from "./performance-overview.mjs";
 
 const archiveColumns = [
@@ -25,12 +26,14 @@ export function createGpsHistory(readWeek, render) {
   let request;
   let entry;
   let player = "";
+  let review = false;
 
   function reset() {
     request?.abort();
     entry = null;
     request = null;
     player = "";
+    review = false;
   }
 
   function getWeek(week, isArchived = () => false) {
@@ -39,7 +42,7 @@ export function createGpsHistory(readWeek, render) {
       // render so both archive and restore take effect in the current week.
       const rows = entry.rows.filter(row => !isArchived({ playerId: row.playerId, name: row.player }));
       if (player && !rows.some(row => row.player === player)) player = "";
-      return { ...entry, rows, player };
+      return { ...entry, rows, player, review };
     }
     request?.abort();
     const controller = new AbortController();
@@ -52,24 +55,25 @@ export function createGpsHistory(readWeek, render) {
       render();
     };
     readWeek(week, controller.signal).then(update, () => update({ status: "unavailable", rows: [] }));
-    return { ...entry, player };
+    return { ...entry, player, review };
   }
 
   function selectPlayer(value) {
     player = value;
   }
 
-  return { getWeek, reset, selectPlayer };
+  return { getWeek, reset, selectPlayer, setReview(value) { review = value; } };
 }
 
 function formatMetric(value, divisor, formatter) {
   return Number.isFinite(value) ? formatter.format(value / divisor) : "—";
 }
 
-export function renderGpsHistory({ week, status, rows, player }, escape) {
+export function renderGpsHistory({ week, status, rows, player, review }, escape) {
   const players = [...new Set(rows.map((row) => row.player))].sort((first, second) => first.localeCompare(second));
   const selected = players.includes(player) ? player : "";
-  const visible = selected ? rows.filter((row) => row.player === selected) : rows;
+  const visible = rows.filter(row => (!selected || row.player === selected) &&
+    (!review || row.link !== "linked" || matchingSpeedValues(row.metrics)));
   const weekLabel = `${dateLabel(week)} – ${dateLabel(shiftDate(week, 6))}`;
   const messages = {
     loading: "Loading GPS history…",
@@ -83,7 +87,7 @@ export function renderGpsHistory({ week, status, rows, player }, escape) {
     <select data-pr-gps-history-player data-pr-focus="gps-history-player">
       <option value="">All players</option>
       ${players.map((name) => `<option value="${escape(name)}"${name === selected ? " selected" : ""}>${escape(name)}</option>`).join("")}
-    </select></label>` : "";
+    </select></label><label><input type="checkbox" data-pr-gps-history-review data-pr-focus="history-review"${review ? " checked" : ""}> Needs review</label>` : "";
   const result = visible.length ? `<div class="pr-table-wrap"><table class="pr-table pr-gps-history-table">
     <thead><tr><th scope="col">Date</th><th scope="col">Player</th><th scope="col">Activity</th>
     ${archiveColumns.map(({ label }) => `<th scope="col">${label}</th>`).join("")}
@@ -92,11 +96,11 @@ export function renderGpsHistory({ week, status, rows, player }, escape) {
       <th scope="row"><time datetime="${escape(row.date)}">${dateLabel(row.date)}</time></th>
       <td>${escape(row.player)}</td><td>${row.type === "match" ? escape(row.opponent || "Match") : "Training"}</td>
       ${archiveColumns.map(({ key, divisor, formatter }) => `<td>${formatMetric(row.metrics[key], divisor, formatter)}</td>`).join("")}
-      <td>${links[row.link] || links.review}</td></tr>`).join("")}</tbody></table></div>`
-    : `<p class="pr-placeholder" role="status">${messages[status] || messages.unavailable}</p>${retry}`;
+      <td>${links[row.link] || links.review}${matchingSpeedValues(row.metrics) ? "<small> · Identical HSR and sprint</small>" : ""}</td></tr>`).join("")}</tbody></table></div>`
+    : `<p class="pr-placeholder" role="status">${rows.length ? "No records match the filters." : messages[status] || messages.unavailable}</p>${retry}`;
   return `<section class="pr-panel">
     <header class="pr-panel-head"><div><h2>GPS History</h2><p>${weekLabel}${rows.length ? ` · ${visible.length} of ${rows.length} records` : ""}</p></div>${controls}</header>
-    <p class="pr-footnote">Reviewed workbook values at their source session scope. — indicates missing data. GPS time is device duration.</p>
+    <p class="pr-footnote">Source values include unconfirmed zones. Review flags identify link issues and identical positive HSR and sprint values. — indicates missing data. GPS time is device duration.</p>
     ${result}
   </section>`;
 }

@@ -33,7 +33,7 @@ function projectActuals(rows, playerIds, activityIds) {
       Object.hasOwn(metrics, metric) && Array.isArray(row.comparable) && row.comparable.includes(metric)
     );
     const duration = row.sessionDurationMinutes;
-    const timing = Number.isFinite(duration) && duration >= 0 && duration <= 1440
+    const timing = Number.isFinite(duration) && duration >= 0 && duration <= 1440 && !(duration === 0 && metrics.distance > 0)
       ? { sessionDurationMinutes: duration } : {};
     seen.set(key, Object.keys(metrics).length ? { playerId, activityId, metrics, comparable, ...timing } : null);
   }

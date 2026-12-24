@@ -165,6 +165,10 @@ for (const width of [1418, 820, 390, 320]) {
     await expect(canvas).toHaveAttribute("data-view", "front");
     await expect(marks.first()).toHaveAttribute("style", /left: 64%; top: 68%/);
     await expect(host.locator(".medical-day-caption")).toContainText("Player mark");
+    await marks.nth(1).click();
+    await expect(host.locator(".medical-day-caption")).toContainText("3. Head");
+    await expect(host.locator(".medical-day-caption")).toContainText("Approximate area");
+    await expect(host.locator(".medical-wellness-sensation-head").nth(2)).toHaveAttribute("aria-pressed", "true");
     await expect(host.locator(".medical-wellness-review, .medical-wellness-policy, form, textarea")).toHaveCount(0);
     await expect(page.locator(".medical-modal-card")).toHaveCount(0);
     expect(await host.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
@@ -255,6 +259,46 @@ test("Inbox list filters authorized reports locally and keeps the selection on r
   await expect(buttons).toContainText(rows[3].playerName);
   expect(await inbox.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   expect(reads).toEqual([["GET", null, null], ["GET", playerId, day], ["GET", null, null], ["GET", null, null]]);
+  expect(writes).toEqual([]);
+});
+
+test("Coincident symptoms retain separate controls and the same player mark", async ({ page }, testInfo) => {
+  const symptoms = Array.from({ length: 16 }, (_, i) => ({
+    ...knee, id: "00000000-0000-4000-8000-0000000001" + String(i).padStart(2, "0"), intensity: i % 11,
+  }));
+  const { host, writes } = await openProfile(page, [entry(day, symptoms)]);
+  const pins = host.locator(".medical-day-markers button");
+  await expect(pins).toHaveCount(symptoms.length);
+  for (const width of [1180, 820, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await fits(page);
+    const map = host.locator(".medical-day-map");
+    await map.scrollIntoViewIfNeeded();
+    const errors = await map.evaluate(root => {
+      const canvas = root.querySelector("canvas").getBoundingClientRect();
+      const controls = [...root.querySelectorAll(".medical-day-markers button")];
+      const boxes = controls.map(pin => pin.getBoundingClientRect());
+      return controls.flatMap((pin, i) => {
+        const box = boxes[i];
+        const line = pin.querySelector(".medical-day-leader").getBoundingClientRect();
+        const x = box.x + box.width / 2, y = box.y + box.height / 2;
+        // The connector midpoint bisects the segment from the number to the mark.
+        const targetX = line.left + line.right - x;
+        const targetY = line.top + line.bottom - y;
+        const overlap = boxes.some((b, j) => i !== j && b.left < box.right && b.right > box.left
+          && b.top < box.bottom && b.bottom > box.top);
+        return overlap || !pin.contains(document.elementFromPoint(x, y))
+          || Math.abs(targetX - (canvas.x + .64 * canvas.width)) > 1
+          || Math.abs(targetY - (canvas.y + .68 * canvas.height)) > 1 ? [i + 1] : [];
+      });
+    });
+    expect(errors, "Unreachable or misplaced marks at " + width).toEqual([]);
+  }
+  await page.screenshot({ path: testInfo.outputPath("coincident.png") });
+  await pins.last().click();
+  await expect(host.locator(".medical-wellness-sensation-head").last()).toHaveAttribute("aria-pressed", "true");
+  await pins.first().press("Enter");
+  await expect(host.locator(".medical-wellness-sensation-head").first()).toHaveAttribute("aria-pressed", "true");
   expect(writes).toEqual([]);
 });
 

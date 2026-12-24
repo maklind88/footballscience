@@ -151,20 +151,13 @@
 
 #medicalTeamWorkspace .medical-wellness-body button.medical-day-view { padding-inline: .1rem; }
 
-.medical-day-stage {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  max-width: 26rem;
-  min-width: 0;
-  position: relative;
-}
+.medical-day-stage { display: flex; justify-content: center; width: 100%; min-width: 0; }
+.medical-reader-detail .medical-day-stage { --map-offset: 21rem; }
 .medical-day-figure {
   position: relative;
-  width: min(100%, clamp(14rem, calc((100dvh - 17rem) * .5375), 21.5rem));
+  width: min(100% - 3.25rem, clamp(14rem, calc((100dvh - var(--map-offset, 18rem)) * .5375), 21.5rem));
   aspect-ratio: 344 / 640;
-  margin-block: -1.75rem;
+  margin-block: -1.25rem;
 }
 
 .medical-rotatable {
@@ -177,11 +170,17 @@
 .medical-rotatable.is-turning :is(.medical-day-markers, .medical-day-orientation, .medical-wellness-heatmap-markers) {
   opacity: 0;
 }
-#medicalTeamWorkspace .medical-day-stage .medical-day-turn {
-  position: absolute;
-  top: 57%;
-  left: 0;
-  z-index: 1;
+.medical-day-footer {
+  width: 100%;
+  max-width: 25rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+  border-top: 1px solid var(--medical-line);
+  padding-top: .6rem;
+}
+#medicalTeamWorkspace .medical-day-footer .medical-day-turn {
   display: grid;
   place-items: center;
   width: 2.75rem;
@@ -194,8 +193,7 @@
   color: var(--medical-ink);
   cursor: pointer;
 }
-#medicalTeamWorkspace .medical-day-stage .medical-day-turn:last-child { left: auto; right: 0; }
-#medicalTeamWorkspace .medical-day-stage .medical-day-turn:is(:hover,:focus-visible) { color: var(--medical-action); border-color: currentColor; }
+#medicalTeamWorkspace .medical-day-footer .medical-day-turn:is(:hover,:focus-visible) { color: var(--medical-action); border-color: currentColor; }
 .medical-day-turn::before {
   content: "";
   width: 1.2rem;
@@ -205,25 +203,30 @@
 }
 .medical-day-turn:first-child::before { transform: rotate(180deg); }
 .medical-day-athlete { display: block; width: 100%; height: auto; }
-.medical-day-markers { position: absolute; inset: 0; }
+.medical-day-markers {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+  pointer-events: none;
+}
 .medical-day-orientation {
   position: absolute;
-  inset: 16% 3% auto;
+  inset: 8% -5% auto;
   display: flex;
   justify-content: space-between;
   color: var(--medical-muted);
+  font-size: .75rem;
   font-weight: 600;
   pointer-events: none;
 }
+.medical-day-side { translate: -50% -50%; }
+.medical-day-side:last-child { translate: 50% -50%; }
 
-#medicalTeamWorkspace .medical-day-markers .medical-wellness-heatmap-marker,
 .medical-day-number {
   display: grid;
   place-items: center;
   width: 1.55rem;
   height: 1.55rem;
-  min-height: 0;
-  padding: 0;
   border-radius: 50%;
   color: var(--medical-action);
   background: var(--medical-surface);
@@ -231,36 +234,76 @@
   font-size: .8125rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
+}
+
+#medicalTeamWorkspace .medical-day-markers .medical-wellness-heatmap-marker {
+  --pin-color: var(--medical-action);
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: min(2.75rem, 19cqw);
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
   box-shadow: none;
   transform: none;
-}
-
-#medicalTeamWorkspace .medical-day-markers button {
   pointer-events: auto;
   cursor: pointer;
-  position: absolute;
-  translate: -50% -50%;
 }
-
-#medicalTeamWorkspace .medical-day-markers button::before { content: ""; position: absolute; inset: -.55rem; }
-#medicalTeamWorkspace .medical-day-markers button[aria-pressed="true"],
+.medical-day-markers .medical-day-number {
+  position: relative;
+  width: 1.875rem;
+  height: 1.875rem;
+  box-shadow: 0 1px 4px #1023421a;
+}
+.medical-day-leader {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: 2px;
+  translate: 0 -50%;
+  transform-origin: left center;
+  background: var(--pin-color);
+  box-shadow: 0 0 0 1px #ffffffb3;
+  pointer-events: none;
+}
+.medical-day-leader::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  translate: -50% -50%;
+  width: .625rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--pin-color);
+  box-shadow: 0 0 0 2px white;
+  pointer-events: auto;
+}
+.medical-day-markers [data-source="area"] .medical-day-leader::after {
+  outline: 2px dashed var(--pin-color);
+  outline-offset: 4px;
+}
+.medical-day-markers [aria-pressed="false"]:not(:hover,:focus-visible) .medical-day-leader {
+  --pin-color: var(--medical-muted);
+  height: 1px;
+}
+.medical-day-markers button[aria-pressed="true"] .medical-day-number,
 .medical-wellness-sensation-head[aria-pressed="true"] .medical-day-number {
   background: var(--medical-action);
   color: var(--medical-action-ink);
 }
 
-#medicalTeamWorkspace .medical-day-markers button[aria-pressed="true"] {
-  z-index: 1;
-  border-color: #fff;
-  outline: 4px solid color-mix(in srgb, var(--medical-action) 22%, transparent);
+.medical-day-markers button[aria-pressed="true"] { z-index: 1; }
+.medical-day-markers button:is(:hover,:focus-visible) { z-index: 2; }
+.medical-day-markers button:is([aria-pressed="true"],:hover,:focus-visible) .medical-day-number {
+  outline: 4px solid color-mix(in srgb, var(--medical-action) 16%, transparent);
 }
-
-#medicalTeamWorkspace .medical-day-markers button:focus-visible {
-  z-index: 2;
-  outline: 3px solid var(--medical-ink);
-}
-
-.medical-day-caption { position: relative; text-align: center; font-weight: 550; font-size: var(--medical-text-label); }
+#medicalTeamWorkspace .medical-day-markers button:focus-visible { outline: 2px solid var(--medical-ink); }
+.medical-day-caption { text-align: center; font-size: var(--medical-text-label); }
+.medical-day-source { display: block; color: var(--medical-muted); font-size: .75rem; }
 .medical-wellness-results .medical-wellness-player-map { padding: var(--report-pad); }
 .medical-wellness-results .medical-wellness-heatmap-layout { grid-template-columns: minmax(0, 1fr); }
 .medical-wellness-results .medical-wellness-heatmap-figure { width: min(100%, 16rem); }
@@ -415,12 +458,20 @@
   .medical-wellness-mobile-date { display: block; grid-column: 2; grid-row: 1; font-weight: 600; }
   .medical-wellness-record { border-left: 0; border-top: 1px solid var(--medical-line); }
   .medical-day-map { position: static; }
-  .medical-day-figure { width: min(95%, 13rem); margin-block: -1.25rem; }
+  .medical-day-figure { width: min(100% - 3rem, 13rem); }
   .medical-wellness-body .medical-wellness-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @container (max-width: 36rem) {
   .medical-wellness-body > * { --report-pad: .85rem; }
+  /* Keep both rotation controls clear of the floating chat button. */
+  .medical-reader-detail .medical-day-footer {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    padding-right: 2.75rem;
+    gap: .35rem;
+  }
+  .medical-reader-detail .medical-day-turn:last-child { grid-area: 1 / 2; }
+  .medical-reader-detail .medical-day-caption { text-align: left; padding-left: .25rem; }
   .medical-wellness-title { width: 100%; }
   .medical-wellness-heading { gap: .5rem; }
   .medical-wellness-modes { flex: 1; }

@@ -404,6 +404,7 @@ export function createChatConversationView({
               <small data-dashboard-chat-typing-text></small>
             </div>
           ` : ""}
+          <div class="dashboard-chat-voice-host"></div>
           <form class="dashboard-chat-form" data-dashboard-chat-form data-dashboard-chat-composer-thread="${escapeHtml(activeThreadId)}"${attachmentDraft ? " data-dashboard-chat-attachment-draft" : ""}${attachmentReady ? " data-dashboard-chat-attachment-ready" : ""}>
             ${attachmentMenuMarkup}
             <div class="dashboard-chat-input-shell">

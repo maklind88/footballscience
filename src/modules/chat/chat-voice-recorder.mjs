@@ -1,3 +1,6 @@
+import { createVoicePlayer, pauseChatVoice, voiceIcon, voicePlayerMarkup } from "./chat-voice-player.mjs";
+import { measureVoice, voiceTime } from "./chat-voice-wave.mjs";
+
 const maximumDurationMs = 2 * 60 * 1000;
 const extensionsByMimeType = new Map([
   ["audio/webm", "webm"],
@@ -6,27 +9,22 @@ const extensionsByMimeType = new Map([
 ]);
 
 const recorderMarkup = `
-  <header><h2 id="dashboardChatVoiceTitle">Voice message</h2></header>
-  <div class="dashboard-chat-voice-content">
-    <p role="status" data-dashboard-chat-voice-status>Requesting microphone access…</p>
-    <div class="dashboard-chat-voice-timer" role="timer" aria-label="Recording time" data-dashboard-chat-voice-timer hidden>0:00</div>
-    <audio controls aria-label="Recorded voice message" data-dashboard-chat-voice-audio hidden></audio>
+  <button type="button" class="chat-voice-control is-cancel" data-dashboard-chat-voice-cancel aria-label="Cancel" title="Discard recording">${voiceIcon("trash")}</button>
+  <div class="chat-voice-live">
+    <span role="status" data-dashboard-chat-voice-status>Starting…</span>
+    <span class="chat-voice-clock" role="timer" aria-label="Recording time" hidden>0:00</span>
+    <canvas aria-hidden="true"></canvas>
   </div>
-  <footer>
-    <button type="button" data-dashboard-chat-voice-cancel>Cancel</button>
-    <button type="button" data-dashboard-chat-voice-stop hidden>Stop recording</button>
-    <button type="button" data-dashboard-chat-voice-retry hidden>Record again</button>
-    <button type="button" data-dashboard-chat-voice-add hidden>Add recording</button>
-  </footer>
+  ${voicePlayerMarkup(true)}
+  <button type="button" class="chat-voice-control is-stop" data-dashboard-chat-voice-stop hidden aria-label="Stop recording" title="Stop recording">${voiceIcon("stop")}</button>
+  <button type="button" class="chat-voice-control is-retry" data-dashboard-chat-voice-retry hidden aria-label="Record again" title="Record again">${voiceIcon("retry")}</button>
+  <button type="button" class="chat-voice-control is-add" data-dashboard-chat-voice-add hidden aria-label="Add recording" title="Add recording">${voiceIcon("check")}<span>Add recording</span></button>
+  <span class="chat-voice-notice" role="alert" hidden></span>
 `;
-
-function canonicalMimeType(value) {
-  return String(value || "").split(";")[0].trim().toLowerCase();
-}
 
 function microphoneErrorMessage(error) {
   if (error?.name === "NotAllowedError" || error?.name === "SecurityError") {
-    return "Microphone access was denied. Check your browser settings and try again.";
+    return "Microphone blocked. Set Microphone to Allow in this site's browser settings.";
   }
   return "The microphone is unavailable. Check your microphone and try again.";
 }
@@ -39,223 +37,182 @@ export function createDashboardChatVoiceRecorder({
   onUnavailable = () => {},
 } = {}) {
   let active = null;
+  let requesting = false;
+  const getHost = () => documentRef.querySelector(".dashboard-chat-widget.is-open .dashboard-chat-voice-host");
 
   function getSupportedMimeType() {
     if (win.isSecureContext === false || typeof win.navigator?.mediaDevices?.getUserMedia !== "function") return "";
     const Recorder = win.MediaRecorder;
     if (typeof Recorder !== "function" || typeof Recorder.isTypeSupported !== "function") return "";
-    return Array.from(extensionsByMimeType.keys()).find((mimeType) => Recorder.isTypeSupported(mimeType)) || "";
+    return Array.from(extensionsByMimeType.keys()).find((type) => Recorder.isTypeSupported(type)) || "";
   }
 
-  function isSupported() {
-    return Boolean(getSupportedMimeType());
-  }
-
-  function stopStream(stream) {
-    stream?.getTracks().forEach((track) => track.stop());
-  }
-
-  function releaseStream(session) {
-    const stream = session.stream;
-    session.stream = null;
-    stopStream(stream);
-  }
-
-  function clearRecordingTimers(session) {
+  function releaseMicrophone(session) {
+    win.clearTimeout(session.hintId);
     win.clearInterval(session.timerId);
     win.clearTimeout(session.limitId);
+    session.meter?.stop();
+    session.meter = null;
+    session.stream?.getTracks().forEach(track => track.stop());
+    session.stream = null;
   }
 
   function close({ focus = true } = {}) {
     const session = active;
     if (!session) return;
-
     active = null;
-    clearRecordingTimers(session);
     try {
-      if (session.recorder && session.recorder.state !== "inactive") session.recorder.stop();
+      if (session.recorder?.state === "recording") session.recorder.stop();
     } catch {
       // A recorder can stop independently as the device disconnects.
     }
-    releaseStream(session);
-    if (session.previewUrl) {
-      session.audio.pause();
-      session.audio.removeAttribute("src");
-      win.URL.revokeObjectURL(session.previewUrl);
-    }
-
-    if (session.dialog.open) session.dialog.close();
+    releaseMicrophone(session);
+    session.player?.dispose();
     session.dialog.remove();
-    if (focus && isContextCurrent(session.context) && session.restoreFocusTo?.isConnected) {
-      session.restoreFocusTo.focus({ preventScroll: true });
+    if (focus && isContextCurrent(session.context)) {
+      const target = session.restoreFocusTo?.isConnected ? session.restoreFocusTo :
+        getHost()?.nextElementSibling?.querySelector("[data-dashboard-chat-record-voice]:not([hidden]), [data-dashboard-chat-input]");
+      target?.focus({ preventScroll: true });
+    }
+  }
+
+  function showPreview(session, message = "") {
+    session.dialog.dataset.phase = "preview";
+    session.status.textContent = "Listen to your recording.";
+    session.notice.textContent = message;
+    session.notice.hidden = !message;
+    session.timer.hidden = session.stopButton.hidden = true;
+    session.preview.hidden = session.retryButton.hidden = session.addButton.hidden = false;
+    if (session.dialog.contains(documentRef.activeElement) && !documentRef.hidden) {
+      session.preview.querySelector("[data-chat-voice-play]").focus({ preventScroll: true });
     }
   }
 
   function fail(session, message) {
     if (active !== session) return;
-    const contextIsCurrent = isContextCurrent(session.context);
-    if (contextIsCurrent && session.recording) {
-      clearRecordingTimers(session);
-      releaseStream(session);
+    const current = isContextCurrent(session.context);
+    if (current && session.player) {
+      releaseMicrophone(session);
       session.recorder = null;
-      showPreview(session, `${message} You can still use your previous recording.`);
+      showPreview(session, `${message} Your previous recording is available.`);
       return;
     }
-    close({ focus: contextIsCurrent });
-    if (contextIsCurrent) onUnavailable(message, session.context);
+    close({ focus: current });
+    if (current) onUnavailable(message, session.context);
   }
 
-  function updateTimer(session) {
-    const seconds = Math.floor(Math.min(maximumDurationMs, Math.max(0, Date.now() - session.startedAt)) / 1000);
-    session.timer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  function elapsed(session) {
+    return Math.min(maximumDurationMs, Math.max(0, win.performance.now() - session.startedAt)) / 1000;
   }
 
   function stopRecording(session) {
-    if (active !== session || !session.recorder || session.recorder.state === "inactive") return;
-    clearRecordingTimers(session);
-    updateTimer(session);
+    if (active !== session || session.recorder?.state !== "recording") return;
+    session.duration = elapsed(session);
     session.stopButton.disabled = true;
-    session.status.textContent = "Preparing recording…";
+    session.status.textContent = "Preparing…";
     try {
       session.recorder.stop();
     } catch {
       fail(session, "The recording could not be saved. Try again.");
     } finally {
-      releaseStream(session);
+      releaseMicrophone(session);
     }
   }
 
   function showRecording(session) {
-    clearRecordingTimers(session);
-    releaseStream(session);
     if (active !== session) return;
-    if (!isContextCurrent(session.context)) {
-      close({ focus: false });
-      return;
-    }
-
-    const detectedType = session.chunks.find((part) => part.type)?.type || session.recorder.mimeType || session.mimeType;
-    const mimeType = canonicalMimeType(detectedType);
-    const extension = extensionsByMimeType.get(mimeType);
-    if (!extension || !session.chunks.length) {
-      fail(session, "No recording was available. Try again.");
-      return;
-    }
-
+    releaseMicrophone(session);
+    if (!isContextCurrent(session.context)) return close({ focus: false });
+    const detectedType = session.chunks.find(part => part.type)?.type || session.recorder.mimeType || session.mimeType;
+    const type = detectedType.split(";")[0].trim().toLowerCase();
+    const extension = extensionsByMimeType.get(type);
+    if (!extension || !session.chunks.length) return fail(session, "No recording was available. Try again.");
     try {
-      const recording = new win.File(session.chunks, `Voice message.${extension}`, { type: mimeType });
-      const url = win.URL.createObjectURL(recording);
-      session.audio.src = url;
-      if (session.previewUrl) win.URL.revokeObjectURL(session.previewUrl);
-      session.previewUrl = url;
-      session.recording = recording;
+      const file = new win.File(session.chunks, `Voice message.${extension}`, { type });
+      // Attach a new player only after a complete take. A failed retry keeps the old one.
+      const template = documentRef.createElement("template");
+      template.innerHTML = voicePlayerMarkup(true);
+      const preview = template.content.firstElementChild;
+      const player = createVoicePlayer(preview, file, {
+        duration: session.duration || elapsed(session), levels: session.levels,
+      });
+      session.player?.dispose();
+      session.preview.replaceWith(preview);
+      Object.assign(session, { player, preview, file, recorder: null });
+      showPreview(session);
     } catch {
       fail(session, "The recording could not be played. Try again.");
-      return;
     }
-
-    showPreview(session);
   }
 
-  function showPreview(session, message = "Listen to your recording.") {
-    const moveFocus = documentRef.activeElement === session.stopButton || !session.dialog.contains(documentRef.activeElement);
-    session.status.textContent = message;
-    session.timer.hidden = true;
-    session.audio.hidden = false;
-    session.stopButton.hidden = true;
-    session.retryButton.hidden = false;
-    session.addButton.hidden = false;
-    if (moveFocus) session.addButton.focus({ preventScroll: true });
-  }
-
-  async function open(context, restoreFocusTo = active?.restoreFocusTo || documentRef.activeElement) {
-    close({ focus: false });
-    if (!isContextCurrent(context)) return false;
-
+  function open(context, restoreFocusTo = documentRef.activeElement) {
+    const host = getHost();
+    if (!host || active || requesting || !isContextCurrent(context)) return false;
     const mimeType = getSupportedMimeType();
     if (!mimeType) {
       onUnavailable("Voice recording is unavailable in this browser.", context);
       return false;
     }
-
-    const dialog = documentRef.createElement("dialog");
+    const dialog = documentRef.createElement("div");
     dialog.className = "dashboard-chat-voice-dialog";
-    dialog.setAttribute("aria-labelledby", "dashboardChatVoiceTitle");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-label", "Voice message");
     dialog.innerHTML = recorderMarkup;
     const session = {
-      context,
-      dialog,
-      mimeType,
-      restoreFocusTo,
+      context, dialog, mimeType, restoreFocusTo,
       status: dialog.querySelector("[data-dashboard-chat-voice-status]"),
-      timer: dialog.querySelector("[data-dashboard-chat-voice-timer]"),
-      audio: dialog.querySelector("[data-dashboard-chat-voice-audio]"),
+      timer: dialog.querySelector('[role="timer"]'),
+      canvas: dialog.querySelector(".chat-voice-live canvas"),
+      preview: dialog.querySelector(".chat-voice-player"),
+      notice: dialog.querySelector(".chat-voice-notice"),
       cancelButton: dialog.querySelector("[data-dashboard-chat-voice-cancel]"),
       retryButton: dialog.querySelector("[data-dashboard-chat-voice-retry]"),
       stopButton: dialog.querySelector("[data-dashboard-chat-voice-stop]"),
       addButton: dialog.querySelector("[data-dashboard-chat-voice-add]"),
-      stream: null,
-      recorder: null,
-      chunks: [],
-      recording: null,
-      previewUrl: "",
-      timerId: 0,
-      limitId: 0,
     };
     active = session;
-
-    dialog.addEventListener("cancel", (event) => {
-      event.preventDefault();
-      if (active === session) close();
-    });
-    dialog.addEventListener("close", () => {
-      if (active === session) close();
-    });
     session.cancelButton.addEventListener("click", () => close());
     session.retryButton.addEventListener("click", () => {
-      if (active !== session || session.retryButton.hidden || !isContextCurrent(context)) return;
-      session.audio.pause();
-      session.audio.hidden = true;
-      session.retryButton.hidden = true;
-      session.addButton.hidden = true;
-      session.status.textContent = "Requesting microphone access…";
+      if (active !== session || requesting || session.retryButton.hidden || !isContextCurrent(context)) return;
       void startRecording(session);
     });
     session.stopButton.addEventListener("click", () => stopRecording(session));
     session.addButton.addEventListener("click", () => {
-      if (active !== session || session.addButton.hidden || !isContextCurrent(context) || !session.recording) return;
+      if (active !== session || session.addButton.hidden || !isContextCurrent(context) || !session.file) return;
       close({ focus: false });
-      onFile(session.recording, context);
+      onFile(session.file, context);
     });
-
-    try {
-      documentRef.body.append(dialog);
-      dialog.showModal();
-    } catch (error) {
-      fail(session, microphoneErrorMessage(error));
-      return false;
-    }
+    host.append(dialog);
     return startRecording(session);
   }
 
   async function startRecording(session) {
     const { context, mimeType, cancelButton } = session;
-    // Keep the last playable take until a replacement is ready.
+    pauseChatVoice();
     session.chunks = [];
-    session.recorder = null;
+    session.duration = 0;
+    session.preview.hidden = session.retryButton.hidden = session.addButton.hidden = session.notice.hidden = true;
+    session.dialog.dataset.phase = "starting";
+    session.status.textContent = "Starting…";
+    session.hintId = win.setTimeout(() => {
+      session.status.textContent = "Choose Allow for this site to remember access.";
+    }, 1250);
+    cancelButton.focus({ preventScroll: true });
     try {
-      cancelButton.focus({ preventScroll: true });
+      // Only the browser can persist a site grant. Never retain an open mic between takes.
+      requesting = true;
       const stream = await win.navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-      if (active !== session || !isContextCurrent(context)) {
-        stopStream(stream);
-        if (active === session) close({ focus: false });
+      requesting = false;
+      win.clearTimeout(session.hintId);
+      if (active !== session || session.dialog.dataset.phase !== "starting" || !isContextCurrent(context) || documentRef.hidden || !session.dialog.getClientRects().length) {
+        stream.getTracks().forEach(track => track.stop());
+        if (active === session && session.dialog.dataset.phase === "starting") close({ focus: false });
         return false;
       }
-
       session.stream = stream;
       const recorder = new win.MediaRecorder(stream, { mimeType });
       session.recorder = recorder;
-      recorder.addEventListener("dataavailable", (event) => {
+      recorder.addEventListener("dataavailable", event => {
         if (active === session && session.recorder === recorder && event.data.size > 0) session.chunks.push(event.data);
       });
       recorder.addEventListener("stop", () => {
@@ -267,30 +224,51 @@ export function createDashboardChatVoiceRecorder({
       recorder.start();
       if (active !== session || session.recorder !== recorder) return false;
     } catch (error) {
-      fail(session, microphoneErrorMessage(error));
+      requesting = false;
+      if (session.dialog.dataset.phase === "starting") fail(session, microphoneErrorMessage(error));
       return false;
     }
-
-    session.startedAt = Date.now();
-    session.status.textContent = "Recording…";
+    session.startedAt = win.performance.now();
+    session.dialog.dataset.phase = "recording";
+    session.status.textContent = "Recording";
     session.timer.textContent = "0:00";
-    session.timer.hidden = false;
-    session.stopButton.disabled = false;
-    session.stopButton.hidden = false;
+    session.timer.hidden = session.stopButton.disabled = session.stopButton.hidden = false;
+    session.meter = measureVoice(win, session.stream, session.canvas);
+    session.levels = session.meter.levels;
     if (documentRef.activeElement === cancelButton) session.stopButton.focus({ preventScroll: true });
-    session.timerId = win.setInterval(() => updateTimer(session), 250);
+    session.timerId = win.setInterval(() => { session.timer.textContent = voiceTime(elapsed(session)); }, 250);
     session.limitId = win.setTimeout(() => stopRecording(session), maximumDurationMs);
     return true;
   }
 
+  // A covering dialog or another audio clip must never leave a hidden live mic.
+  function interrupt() {
+    if (!active) return;
+    if (active.dialog.dataset.phase === "starting") {
+      win.clearTimeout(active.hintId);
+      if (active.player) showPreview(active);
+      else close({ focus: false });
+    } else stopRecording(active);
+  }
+
+  function sync() {
+    if (!active) return;
+    const host = getHost();
+    if (!host || !isContextCurrent(active.context)) return close({ focus: false });
+    if (!active.dialog.isConnected) host.append(active.dialog);
+    if (documentRef.hidden || !active.dialog.getClientRects().length ||
+        host.closest(".dashboard-chat-widget")?.querySelector('[aria-modal="true"]')) {
+      pauseChatVoice();
+      interrupt();
+    }
+  }
+
   win.addEventListener("pagehide", () => close({ focus: false }));
+  documentRef.addEventListener("visibilitychange", sync);
+  win.addEventListener("resize", sync);
 
   return {
-    isSupported,
-    open,
-    close,
-    sync() {
-      if (active && !isContextCurrent(active.context)) close({ focus: false });
-    },
+    isSupported: () => Boolean(getSupportedMimeType()),
+    open, close, sync, interrupt,
   };
 }

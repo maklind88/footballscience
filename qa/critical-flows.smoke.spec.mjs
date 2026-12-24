@@ -5041,11 +5041,11 @@ test("Chat compose send records, stages and explicitly sends a voice message", a
   const add = dialog.getByRole("button", { name: "Add recording", exact: true });
   const trackStates = () => page.evaluate(() => window.qaChatMicrophone.tracks.map(({ stopped }) => stopped));
   await record.click();
-  await expect(page.getByText("Microphone access was denied. Check your browser settings and try again.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Microphone blocked. Set Microphone to Allow in this site's browser settings.", { exact: true })).toBeVisible();
   await expect(dialog).toBeHidden();
   await page.evaluate(() => { window.qaChatMicrophone.allowed = true; });
   await record.click();
-  await expect(status).toHaveText("Recording…");
+  await expect(status).toHaveText("Recording");
   await cancel.click();
   await expect(dialog).toBeHidden();
   await expect(record).toBeFocused();
@@ -5056,8 +5056,8 @@ test("Chat compose send records, stages and explicitly sends a voice message", a
   await stop.click();
   await expect(status).toHaveText("Listen to your recording.");
   const recording = dialog.locator('audio[aria-label="Recorded voice message"]');
-  await expect(recording).toBeVisible();
-  await expect(recording).toHaveJSProperty("controls", true);
+  await expect(dialog.getByRole("button", { name: "Play voice message" })).toBeVisible();
+  await expect(dialog.getByRole("slider", { name: "Seek in voice message" })).toBeEnabled();
   await expect(recording).toHaveAttribute("src", /^blob:/);
   await expect.poll(() => recording.evaluate((audio) => audio.readyState)).toBeGreaterThanOrEqual(1);
   await expect.poll(trackStates).toEqual([true, true]);
@@ -5094,6 +5094,12 @@ test("Chat compose send records, stages and explicitly sends a voice message", a
     expect.objectContaining({ threadId: "team", attachmentIds: [attachmentId] }),
   ]);
   await play.click();
+  const inlineAudio = message.locator("audio");
+  await expect(inlineAudio).toHaveAttribute("src", /^blob:/);
+  await expect.poll(() => inlineAudio.evaluate(audio => audio.readyState)).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => inlineAudio.evaluate(audio => audio.played.length)).toBeGreaterThan(0);
+  await expect(page.locator(".dashboard-chat-attachment-preview")).toBeHidden();
+  await message.getByRole("button", { name: "Open audio preview" }).click();
   const attachmentPreview = page.locator(".dashboard-chat-attachment-preview");
   const audio = attachmentPreview.locator("audio");
   await expect(attachmentPreview).toBeVisible();

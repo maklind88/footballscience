@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { installSetPiecesCentralFixture } from "./helpers/set-pieces-central-fixture.mjs";
 
-test.use({ serviceWorkers: "block" });
+test.use({ serviceWorkers: "block", launchOptions: { args: ["--use-fake-device-for-media-stream"] } });
 const directId = "dm:peer-qa:set-pieces-coach";
 const input = "[data-dashboard-chat-input]";
 const preview = ".chat-board-preview";
@@ -266,6 +266,151 @@ test("desktop media menu stages Blink, preserves a draft and opens incoming medi
   await page.screenshot({ path: testInfo.outputPath("compact-media.png") });
 });
 
+test("desktop saved microphone permission covers two recordings without keeping a track open", async ({ page, context }) => {
+  const { writes } = await openChat(page, true);
+  await context.grantPermissions(["microphone"], { origin: new URL(page.url()).origin });
+  // Use Chromium's real permission state, without opening a physical input device.
+  await page.evaluate(() => {
+    const source = new AudioContext();
+    window.qaTracks = [];
+    navigator.mediaDevices.getUserMedia = async () => {
+      if ((await navigator.permissions.query({ name: "microphone" })).state !== "granted") {
+        throw new Error("Expected a retained microphone grant");
+      }
+      await source.resume();
+      const stream = source.createMediaStreamDestination().stream;
+      window.qaTracks.push(...stream.getAudioTracks());
+      return stream;
+    };
+  });
+  for (const count of [1, 2]) {
+    await page.getByRole("button", { name: "Record voice message", exact: true }).click();
+    const voice = page.locator(".dashboard-chat-voice-dialog");
+    await expect(voice.getByRole("status")).toHaveText("Recording");
+    await expect(page.locator("dialog[open].dashboard-chat-voice-dialog")).toHaveCount(0);
+    await voice.getByRole("button", { name: "Cancel" }).click();
+    expect(await page.evaluate(() => window.qaTracks.map(t => t.readyState))).toEqual(Array(count).fill("ended"));
+  }
+  expect(writes).toEqual([]);
+});
+
+test("desktop voice recorder follows live levels, plays and seeks locally, releases on exit", async ({ page }, testInfo) => {
+  test.setTimeout(150_000);
+  const { writes, threads } = await openChat(page, true);
+  // The native MediaRecorder encodes silence. Only the analyser sees synthetic
+  // levels. No device, existing messages or production audio are accessed.
+  await page.evaluate(() => {
+    const source = new AudioContext();
+    const state = window.qaVoice = { tracks: [], samples: 0 };
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", { configurable: true, value: async () => {
+      await source.resume();
+      const destination = source.createMediaStreamDestination();
+      // A destination without an input records an empty container in Chromium.
+      const silence = source.createBufferSource();
+      silence.buffer = source.createBuffer(1, 16000, 16000);
+      silence.loop = true;
+      silence.connect(destination);
+      silence.start();
+      const stream = destination.stream;
+      state.tracks.push(stream.getAudioTracks()[0]);
+      if (state.wait) await new Promise(resolve => { state.release = resolve; });
+      return stream;
+    } });
+    AnalyserNode.prototype.getFloatTimeDomainData = function(data) {
+      state.samples++;
+      data.fill([.01, .08, .33, .48, .19, .06, .12, .04, .09, .03, .02, .001][state.samples % 12]);
+    };
+    window.platformAuthStore.getSupabaseClient = () => ({
+      storage: { from: () => ({ createSignedUrl: async () => ({ data: { signedUrl: "/qa/voice-test.webm" } }) }) },
+    });
+  });
+  const mic = page.getByRole("button", { name: "Record voice message", exact: true });
+  const voice = page.getByRole("dialog", { name: "Voice message", exact: true });
+  const button = name => voice.getByRole("button", { name, exact: true });
+  const stopped = () => page.evaluate(() => window.qaVoice.tracks.every(t => t.readyState === "ended"));
+  await mic.click();
+  await expect(voice).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(input)).toBeHidden();
+  await expect(voice.getByRole("status")).toHaveText("Recording");
+  await expect.poll(() => page.evaluate(() => window.qaVoice.samples), { timeout: 10_000 }).toBeGreaterThan(65);
+  await expect(voice.getByRole("timer")).not.toHaveText("0:00");
+  await page.screenshot({ path: testInfo.outputPath("recording.png") });
+  await voice.screenshot({ path: testInfo.outputPath("recording-bar.png") });
+  await button("Stop recording").click();
+  await expect.poll(stopped).toBe(true);
+  await expect(button("Play voice message")).toBeVisible();
+  await button("Play voice message").click();
+  const audio = voice.locator("audio");
+  await expect.poll(() => audio.evaluate(a => a.currentTime)).toBeGreaterThan(.1);
+  await button("Pause voice message").click();
+  await expect(audio).toHaveJSProperty("paused", true);
+  const slider = voice.getByRole("slider");
+  await slider.press("Home");
+  await slider.press("PageUp");
+  await expect.poll(() => audio.evaluate(a => a.currentTime)).toBeGreaterThan(.2);
+  await slider.click();
+  await expect.poll(() => audio.evaluate(a => a.currentTime)).toBeGreaterThan(1);
+  await page.mouse.click(390, 400);
+  await voice.screenshot({ path: testInfo.outputPath("preview-bar.png") });
+  const bytes = await audio.evaluate(async a => [...new Uint8Array(await (await fetch(a.src)).arrayBuffer())]);
+  await page.locator(resize).click();
+  await expect(voice).toBeInViewport({ ratio: 1 });
+  expect(await voice.evaluate(v => v.scrollWidth <= v.clientWidth)).toBe(true);
+  await button("Record again").click();
+  await expect(voice.getByRole("status")).toHaveText("Recording");
+  await button("Stop recording").press("Escape");
+  await expect(voice).toBeHidden();
+  await expect.poll(stopped).toBe(true);
+  await page.locator(resize).click();
+  await mic.click();
+  await expect(voice.getByRole("status")).toHaveText("Recording");
+  await page.locator('[data-dashboard-chat-thread="team"]').first().click();
+  await expect.poll(stopped).toBe(true);
+  await expect(voice).toBeHidden();
+  await page.evaluate(() => { window.qaVoice.wait = true; });
+  await mic.click();
+  await expect.poll(() => page.evaluate(() => !!window.qaVoice.release)).toBe(true);
+  await button("Cancel").click();
+  await page.evaluate(() => window.qaVoice.release());
+  await expect.poll(stopped).toBe(true);
+  await expect(voice).toBeHidden();
+  expect(await page.evaluate(() => window.qaVoice.tracks.length)).toBe(4);
+  expect(writes).toEqual([]);
+
+  let loads = 0;
+  await page.route("**/qa/voice-test.webm", route => {
+    loads++;
+    return route.fulfill({ contentType: "audio/webm", body: Buffer.from(bytes) });
+  });
+  threads[1].lastMessage = {
+    ...threads[1].lastMessage, id: "incoming-voice", text: "Attachment: Voice message.webm",
+    attachments: [{ id: "test-voice", status: "ready", bucket: "chat-attachments", path: "qa/voice-test.webm",
+      metadata: { fileName: "Voice message.webm", mimeType: "audio/webm" } }],
+  };
+  await page.locator(`[data-dashboard-chat-thread="${directId}"]`).first().click();
+  const clip = page.locator(".chat-voice-clip");
+  await expect(clip.getByRole("button", { name: "Open audio preview" })).toBeEnabled();
+  expect(loads).toBe(0);
+  await clip.getByRole("button", { name: "Play voice message" }).click();
+  await expect.poll(() => clip.locator("audio").evaluate(a => a.currentTime)).toBeGreaterThan(.2);
+  await expect(clip.getByRole("slider")).toBeEnabled();
+  await page.screenshot({ path: testInfo.outputPath("playback.png") });
+  await clip.getByRole("button", { name: "Pause voice message" }).click();
+  await clip.getByRole("slider").click();
+  await expect.poll(() => clip.locator("audio").evaluate(a => a.currentTime)).toBeGreaterThan(1);
+  expect(loads).toBe(1);
+  await page.evaluate(() => { window.qaVoice.wait = false; });
+  await mic.click();
+  await expect(voice.getByRole("timer")).not.toHaveText("0:00");
+  await page.locator("[data-dashboard-chat-create-menu-trigger]").click();
+  await expect(page.locator("#dashboardChatGroupCreateDialog")).toBeVisible();
+  await expect.poll(stopped).toBe(true);
+  await expect(button("Add recording")).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await button("Cancel").click();
+  expect(writes).toEqual([]);
+});
+
 test("desktop media devices start on demand and release on preview, retry and cancel", async ({ page }, testInfo) => {
   test.setTimeout(150_000);
   const { writes } = await openChat(page, true);
@@ -328,14 +473,15 @@ test("desktop media devices start on demand and release on preview, retry and ca
   await add.click();
   await page.locator("[data-dashboard-chat-voice-option]").click();
   const voice = page.locator(".dashboard-chat-voice-dialog");
-  await voice.getByText("Stop recording").click();
-  await expect(voice.getByText("Record again")).toBeVisible();
+  await voice.getByRole("button", { name: "Stop recording" }).click();
+  await expect(voice.getByRole("button", { name: "Record again" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("voice.png") });
   await page.evaluate(() => { window.qaChatDevices.deny = true; });
-  await voice.getByText("Record again").click();
-  await expect(voice.getByText("Add recording")).toBeEnabled();
-  await expect(voice.locator("audio")).toBeVisible();
-  await voice.getByText("Cancel").click();
+  await voice.getByRole("button", { name: "Record again" }).click();
+  await expect(voice.getByRole("button", { name: "Add recording" })).toBeEnabled();
+  await expect(voice.locator("audio")).toHaveAttribute("src", /^blob:/);
+  await expect(voice.getByRole("alert")).toContainText("previous recording");
+  await voice.getByRole("button", { name: "Cancel" }).click();
   expect(await page.evaluate(() => window.qaChatDevices.requests)).toEqual([[true, false], [true, true], [false, true], [false, true]]);
   expect(await page.evaluate(() => window.qaChatDevices.tracks.every(track => track.readyState === "ended"))).toBe(true);
   await expect(page.locator(input)).toHaveValue("Still drafting");

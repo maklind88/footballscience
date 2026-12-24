@@ -7,6 +7,7 @@ import { createDashboardChatAttachmentPreview } from "./src/modules/chat/chat-at
 import { createChatBlinkRuntime } from "./src/modules/chat/chat-blink.mjs";
 import { createDashboardChatCamera } from "./src/modules/chat/chat-camera.mjs";
 import { resizeDashboardChatComposer, syncDashboardChatComposerAction } from "./src/modules/chat/chat-composer-actions.mjs";
+import { openVoiceClip, pauseChatVoice, syncVoicePlayback } from "./src/modules/chat/chat-voice-player.mjs";
 import { createDashboardChatVoiceRecorder } from "./src/modules/chat/chat-voice-recorder.mjs";
 import { createDashboardChatApiUiActions } from "./src/modules/chat/chat-api-ui-actions.mjs";
 import { createDashboardChatApiDomainRuntime } from "./src/modules/chat/dashboard-chat-api-domain-runtime.mjs?v=chat-thread-scroll-recovery-20260715";
@@ -1138,7 +1139,6 @@ let dashboardChatLauncherRuntime = null;
 let dashboardChatGroupCreatorRenderOnOpen = false;
 
 const renderDashboardChatWidget = (...args) => {
-  dashboardChatVoiceRecorder?.sync();
   dashboardChatBlink?.sync();
   if (dashboardChatMessageSearchScope && !getCurrentDashboardChatMessageSearchScope()) {
     resetDashboardChatMessageSearch();
@@ -1152,6 +1152,8 @@ const renderDashboardChatWidget = (...args) => {
   }
   dashboardChatCamera?.sync();
   dashboardChatWidgetRuntimeFunctions.renderDashboardChatWidget(...args);
+  dashboardChatVoiceRecorder?.sync();
+  syncVoicePlayback();
   dashboardChatLauncherRuntime?.applyPosition();
   dashboardChatLauncherRuntime?.syncAvailability();
 };
@@ -4260,8 +4262,17 @@ renderDashboardChatWidget();
 focusDashboardChatWidgetComposer();
 return;
 }
+const voiceClipButton = event.target.closest(".chat-voice-clip [data-chat-voice-play]");
+if (voiceClipButton) {
+event.preventDefault();
+dashboardChatVoiceRecorder?.interrupt();
+void openVoiceClip(voiceClipButton);
+return;
+}
 const attachmentPreviewButton = event.target.closest("[data-dashboard-chat-attachment-preview]");
 if (attachmentPreviewButton) {
+dashboardChatVoiceRecorder?.interrupt();
+pauseChatVoice();
 event.preventDefault();
 const previewButtons = Array.from(
 ui.dashboardChatWidgetRoot?.querySelectorAll("[data-dashboard-chat-attachment-preview]") || []
@@ -4605,6 +4616,10 @@ return;
 if (event.key === "Escape") {
 event.preventDefault();
 event.stopPropagation();
+if (event.target.closest?.(".dashboard-chat-voice-dialog")) {
+dashboardChatVoiceRecorder?.close();
+return;
+}
 const attachmentMenu = event.target.closest?.(".dashboard-chat-attachment-menu[open]");
 if (attachmentMenu) {
 attachmentMenu.open = false;

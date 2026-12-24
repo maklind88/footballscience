@@ -1,3 +1,4 @@
+import { voiceAttachmentMarkup } from "./chat-voice-player.mjs";
 import { getAttachmentStorageRef } from "./chat-attachment-storage.mjs";
 
 function getAttachmentName(attachment = {}, fallback = "") {
@@ -62,6 +63,8 @@ export function createDashboardChatAttachmentRenderer({ escapeHtml, getSupabaseC
       node.disabled = false;
       node.classList.remove("is-loading");
       node.dataset.dashboardChatAttachmentUrl = signedUrl;
+      const play = node.closest(".chat-voice-clip")?.querySelector("[data-chat-voice-play]");
+      if (play) play.disabled = false;
       const size = Number(attachment.byte_size || attachment.byteSize || 0);
       const statusNode = node.querySelector("[data-dashboard-chat-attachment-status]");
       if (statusNode) statusNode.textContent = size ? `${Math.ceil(size / 1024)} KB` : "Ready";
@@ -109,12 +112,7 @@ export function createDashboardChatAttachmentRenderer({ escapeHtml, getSupabaseC
       const previewAttributes = renderAttachmentPreviewAttributes({ key, url: signedUrl, name, mimeType }, escapeHtml);
       const loadingClass = signedUrl ? "" : " is-loading";
       if (kind.key === "audio") {
-        return `<button type="button" class="dashboard-chat-voice-attachment${loadingClass}" aria-label="Play voice message" title="${escapeHtml(name)}" ${previewAttributes}>
-          <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-            <path d="M7 4.6a.8.8 0 0 0-1.2.7v9.4a.8.8 0 0 0 1.2.7l7.3-4.7a.8.8 0 0 0 0-1.4z" />
-          </svg>
-          <span>${kind.label}</span>
-        </button>`;
+        return voiceAttachmentMarkup(previewAttributes, signedUrl);
       }
       if (kind.key !== "image" && kind.key !== "video") {
         return `<button type="button" class="dashboard-chat-document-button is-${escapeHtml(kind.key)}${loadingClass}" aria-label="${escapeHtml(`Preview ${name}`)}" ${previewAttributes}>

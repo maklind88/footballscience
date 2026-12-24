@@ -50,6 +50,7 @@ export function createChatWidgetRegions({ documentRef, renderDashboardChatWidget
       "dashboard-chat-unread-jump",
       "dashboard-chat-list",
       "dashboard-chat-typing",
+      "dashboard-chat-voice-host",
       "dashboard-chat-reply-ref",
       "dashboard-chat-attachment-draft",
       "dashboard-chat-form",
@@ -127,6 +128,8 @@ export function createChatWidgetRegions({ documentRef, renderDashboardChatWidget
     clone
       ?.querySelectorAll?.(".dashboard-chat-message-menu[open], .dashboard-chat-message-reaction-menu[open], .dashboard-chat-message-menu-delete[open]")
       .forEach((menu) => menu.removeAttribute("open"));
+    // The signed attachment remains comparable. Playback position belongs to the live player.
+    clone?.querySelectorAll?.(".chat-voice-clip .chat-voice-player").forEach(player => player.replaceChildren());
     clone?.querySelectorAll?.(".dashboard-chat-message-menu-panel[style]").forEach((panel) => panel.removeAttribute("style"));
     return clone?.outerHTML || "";
   }
@@ -256,7 +259,7 @@ export function createChatWidgetRegions({ documentRef, renderDashboardChatWidget
       } else if (key === "dashboard-chat-unread-jump") {
         // Visibility and count are controlled by the viewport. Keep the focus target stable.
         currentChild.dataset.dashboardChatJumpUnread = nextChild.dataset.dashboardChatJumpUnread;
-      } else if (key !== "dashboard-chat-typing" && currentChild.outerHTML !== nextChild.outerHTML) {
+      } else if (key !== "dashboard-chat-typing" && key !== "dashboard-chat-voice-host" && currentChild.outerHTML !== nextChild.outerHTML) {
         liveChild = nextChild.cloneNode(true);
         currentChild.replaceWith(liveChild);
       }

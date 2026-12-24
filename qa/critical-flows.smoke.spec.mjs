@@ -8754,6 +8754,7 @@ test("Medical Room hides stale active players that were removed from Squad", asy
           ],
         })
       );
+      window.qaInitialMedicalRoster = window.localStorage.getItem(medicalStorageKey);
     },
     { profileStorageKey: playerProfilesKey, medicalStorageKey: medicalKey, removedPlayerId }
   );
@@ -8771,30 +8772,12 @@ test("Medical Room hides stale active players that were removed from Squad", asy
 
   await expect(page.locator(`[data-medical-roster-row="${removedPlayerId}"]`)).toHaveCount(0);
   await expect(page.locator("#medicalTeamWorkspace")).not.toContainText("Cortnee Vine");
-  await expect
-    .poll(() =>
-      page.evaluate(
-        ({ medicalStorageKey, removedPlayerId }) => {
-          const medicalState = JSON.parse(window.localStorage.getItem(medicalStorageKey) || "{}");
-          const player = Array.isArray(medicalState.players)
-            ? medicalState.players.find((entry) => entry.id === removedPlayerId)
-            : null;
-          const record = Array.isArray(medicalState.records)
-            ? medicalState.records.find((entry) => entry.id === "qa-cortnee-stale-record")
-            : null;
-          const plan = Array.isArray(medicalState.injuryPlans)
-            ? medicalState.injuryPlans.find((entry) => entry.id === "qa-cortnee-stale-plan")
-            : null;
-          return {
-            playerArchived: Boolean(player?.archivedAt),
-            recordArchived: Boolean(record?.archivedAt),
-            planArchived: Boolean(plan?.archivedAt),
-          };
-        },
-        { medicalStorageKey: medicalKey, removedPlayerId }
-      )
-    )
-    .toEqual({ playerArchived: true, recordArchived: true, planArchived: true });
+  // Passive reads hide stale rows but do not issue an explicit clinical archive.
+  await expect(page.locator("#medicalTeamWorkspace")).toBeVisible();
+  expect(await page.evaluate(key => {
+    const initial = window.qaInitialMedicalRoster;
+    return Boolean(initial) && window.localStorage.getItem(key) === initial;
+  }, medicalKey)).toBe(true);
 });
 
 test("Medical Room keeps current selection when another removed Squad player gets archived", async ({ page }) => {

@@ -46,8 +46,8 @@ export function createPlayerProfileRuntimeMedicalSyncService(options = {}) {
     options.upsertMedicalPlayers(medicalPlayers);
   }
 
-  function getMedicalPlayersMatchingPlayerProfile(playerProfile = {}) {
-    options.ensureMedicalState();
+  function getMedicalPlayersMatchingPlayerProfile(playerProfile = {}, forSquadRemoval = false) {
+    options.ensureMedicalState({ forSquadRemoval });
     const medicalState = getMedicalState();
     const targetId = String(playerProfile.id || playerProfile.playerId || playerProfile.profileId || "").trim();
     const targetName = options.normalizePlayerProfileName(playerProfile.name || playerProfile.displayName || "");
@@ -306,7 +306,7 @@ export function createPlayerProfileRuntimeMedicalSyncService(options = {}) {
   }
 
   function archiveMedicalPlayersForRemovedPlayerProfile(playerProfile = {}) {
-    const matchingPlayers = getMedicalPlayersMatchingPlayerProfile(playerProfile);
+    const matchingPlayers = getMedicalPlayersMatchingPlayerProfile(playerProfile, true);
     if (!matchingPlayers.length) {
       return [];
     }

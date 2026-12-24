@@ -5,8 +5,11 @@ import { renderBirthdayAvatar as renderPlayerAvatar } from "./home-birthdays.mjs
 export function renderHomeNotificationMount() {
   return `<section class="home-notifications" aria-labelledby="homeTodoTitle" data-home-notifications>
     <header>
-      <span class="home-symbol is-todo">${homeIcon("task")}</span>
-      <h2 id="homeTodoTitle">To-do</h2>
+      <span class="home-symbol is-todo">${homeIcon("checklist")}</span>
+      <div class="home-todo-title">
+        <h2 id="homeTodoTitle">To-do</h2>
+        <span data-todo-summary>Tasks &amp; updates</span>
+      </div>
       <button type="button" data-notices-all aria-haspopup="dialog">View all ${homeIcon("right")}</button>
     </header>
     <div class="home-notice-body" aria-live="polite"><p role="status">Checking notifications…</p></div>
@@ -37,6 +40,16 @@ export function renderFeedbackNotice(row, unread = false) {
 export function isUnreadNotice(row) {
   // Receipts filter ordinary updates. Only these two persistent sources explicitly report new messages.
   return !row.sticky || row.kind === "reflections" || row.kind === "body-medical";
+}
+
+function todoSummary(rows) {
+  if (!rows?.length) return "Tasks & updates";
+  const tasks = rows.filter(row => row.type === "task" || !isUnreadNotice(row)).length;
+  const updates = rows.length - tasks;
+  return [
+    tasks && (tasks === 1 ? "1 task" : tasks + " tasks"),
+    updates && (updates === 1 ? "1 update" : updates + " updates"),
+  ].filter(Boolean).join(" · ");
 }
 
 function entry(row, index) {
@@ -74,7 +87,7 @@ export function createHomeNotifications({ doc, openAll, onRead }) {
       : preview === null ? '<p role="status">Checking notifications…</p>'
       : preview.length ? preview.map(entry).join("")
       : partial ? '<p role="status">Some notifications are unavailable</p>'
-      : `<p role="status">${homeIcon("check")}You’re up to date</p>`;
+      : '<div class="home-todo-clear" role="status"><strong>You’re up to date</strong></div>';
     if (lastMarkup === html) return;
     lastMarkup = html;
     root.querySelector(".home-notice-body").innerHTML = html;
@@ -121,6 +134,9 @@ export function createHomeNotifications({ doc, openAll, onRead }) {
     partial = status.partial;
     preview = rows?.slice(0, 3) ?? null;
     if (!root) return;
+    const summary = root.querySelector("[data-todo-summary]");
+    const label = todoSummary(partial ? null : rows);
+    if (summary.textContent !== label) summary.textContent = label;
     if (selected) selected = preview?.find(row => row.key === selected.key && row.title === selected.title);
     show();
   };

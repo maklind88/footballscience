@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 132" fill="none">
+  <defs>
+    <linearGradient id="board" x2=".85" y2="1">
+      <stop stop-color="#466d9c"/><stop offset=".55" stop-color="#213f67"/><stop offset="1" stop-color="#112945"/>
+    </linearGradient>
+    <linearGradient id="page" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#dfecff"/>
+    </linearGradient>
+    <linearGradient id="clip" x2=".2" y2="1">
+      <stop stop-color="#eaf5ff"/><stop offset=".5" stop-color="#c0d2e9"/><stop offset="1" stop-color="#8da7cc"/>
+    </linearGradient>
+    <linearGradient id="pitch" x2=".9" y2="1">
+      <stop stop-color="#39b79e"/><stop offset="1" stop-color="#138574"/>
+    </linearGradient>
+    <linearGradient id="seal" x2=".6" y2="1">
+      <stop stop-color="#4adeb1"/><stop offset="1" stop-color="#069576"/>
+    </linearGradient>
+    <radialGradient id="ball" cx=".27" cy=".2" r=".83">
+      <stop stop-color="#fff"/><stop offset=".66" stop-color="#f3faff"/><stop offset="1" stop-color="#aec8e2"/>
+    </radialGradient>
+    <radialGradient id="ground">
+      <stop stop-color="#14345a" stop-opacity=".24"/><stop offset="1" stop-color="#14345a" stop-opacity="0"/>
+    </radialGradient>
+    <path id="spark" d="M0-8C1-2 2-1 8 0 2 1 1 2 0 8-1 2-2 1-8 0-2-1-1-2 0-8Z"/>
+  </defs>
+  <g stroke="#7baebe" opacity=".27">
+    <circle cx="116" cy="66" r="58"/><circle cx="116" cy="66" r="49"/>
+  </g>
+  <ellipse cx="113" cy="119" rx="84" ry="10" fill="url(#ground)"/>
+  <path d="M18 65c33 3 50-33 30-30-16 3-6 43 29 41m74-5c35 8 37-35 57-33" stroke="#6394ad" stroke-width="1.6" stroke-dasharray="3 5" stroke-linecap="round"/>
+  <path d="m202 32 7 6-7 6" stroke="#6394ad" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <use href="#spark" x="53" y="18" fill="#39bfa3"/>
+  <use href="#spark" transform="translate(177 23) scale(.85)" fill="#6999ce"/>
+  <use href="#spark" transform="translate(198 89) scale(.74)" fill="#30bfa1"/>
+  <circle cx="33" cy="83" r="2.6" fill="#85b3e2"/>
+  <circle cx="170" cy="44" r="2.2" fill="#51cdb3"/>
+  <g transform="rotate(-9 111 67)">
+    <rect x="73" y="17" width="80" height="101" rx="9" fill="#102744"/>
+    <rect x="72" y="14" width="80" height="101" rx="9" fill="url(#board)" stroke="#43618b"/>
+    <rect x="78" y="21" width="68" height="88" rx="4" fill="url(#page)"/>
+    <rect x="95" y="17" width="34" height="10" rx="3" fill="#173354" opacity=".18"/>
+    <path d="M100 13h5a7 7 0 0 1 14 0h5a4 4 0 0 1 4 4v7H96v-7a4 4 0 0 1 4-4Z" fill="url(#clip)" stroke="#688abb"/>
+    <circle cx="112" cy="13" r="2.9" fill="#274469"/>
+    <path d="M99 19h26" stroke="#f7fcff" stroke-width="2" stroke-linecap="round"/>
+    <rect x="84" y="32" width="56" height="41" rx="3" fill="url(#pitch)"/>
+    <g stroke="#e7fffd" opacity=".68">
+      <path d="M87 35h50v35H87zM112 35v35M87 44h8v17h-8m50 0h-8V44h8"/>
+      <circle cx="112" cy="52.5" r="6"/>
+    </g>
+    <g fill="white">
+      <circle cx="100" cy="45" r="2.7"/><circle cx="104" cy="61" r="2.7"/><circle cx="120" cy="57" r="2.7"/>
+    </g>
+    <path d="M102 44q11-8 21 3" stroke="white" stroke-width="1.6" stroke-dasharray="2 3"/>
+    <path d="m119 47 5 1-1-5" stroke="white" stroke-width="1.7" stroke-linejoin="round"/>
+    <path d="m86 83 2.6 2.8 5-6m-7.6 15 2.6 2.8 5-6" stroke="#0f9f7b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M100 83h31m-31 12h21" stroke="#9bb5d7" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(65 101)">
+    <circle r="17.5" fill="url(#ball)" stroke="#b3cbe0"/>
+    <path d="m-3-4-4-9M4-1l9-7M4 14 1 6m-15 1 9-6m13 6 7-2" stroke="#7893b4" stroke-width="1.3"/>
+    <path d="m-7-2 6-4 6 4-2 7h-8Zm-5-10 5-4 6 1-5 4Zm23 1 5 5-1 5-5-6Zm6 14-4 8-5-1 4-6ZM0 12l7-1-1 5-7 1Zm-16-9 5 2 2 8-5-3Z" fill="#223f62"/>
+  </g>
+  <circle cx="150" cy="98" r="24" fill="#103659" opacity=".18"/>
+  <circle cx="153" cy="94" r="24" fill="url(#seal)" stroke="#f4fffc" stroke-width="3.5"/>
+  <path d="m142 94 7.5 7.6 14-16" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

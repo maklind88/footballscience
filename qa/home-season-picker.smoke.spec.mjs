@@ -75,7 +75,7 @@ async function installStaffFeed(page, actor, feed) {
     return route.fulfill({ json: {
       ...identity, role: actor.app_metadata.role, today, canReflect: Boolean(feed.canReflect),
       canReadCoaches: Boolean(feed.readers),
-      refreshMs: 120000, partial: false, notices: feed.notices,
+      refreshMs: 120000, partial: Boolean(feed.partial), notices: feed.notices,
     } });
   });
   if (!feed.canReflect && !feed.readers) return;
@@ -327,6 +327,40 @@ test("Home preview under Next Match reads one reminder only on confirmation and 
   await expect(bell).not.toHaveAttribute("data-unread");
 });
 
+test("Home To-do has a clickable heading and a clear empty state at desktop and mobile widths", async ({ page, baseURL }, info) => {
+  const feed = { notices: [] };
+  await openHome(page, baseURL, { role: "coach", feed });
+  const card = page.getByRole("region", { name: "To-do" });
+  const status = card.getByRole("status");
+  await expect(status).toHaveText("You’re up to date");
+  await expect(card.locator("[data-todo-summary]")).toHaveText("Tasks & updates");
+  await expect(card.locator(".home-unread-dot, .home-notice-count")).toHaveCount(0);
+  await expect.poll(() => status.evaluate(async el => {
+    const image = new Image();
+    image.src = getComputedStyle(el, "::before").backgroundImage.match(/url\("(.+?)"\)/)?.[1] || "";
+    return image.decode().then(() => image.naturalWidth > 0, () => false);
+  })).toBe(true);
+  for (const width of [1180, 390]) {
+    await page.setViewportSize({ width, height: 763 });
+    await expect(card.getByRole("button", { name: "View all" })).toBeVisible();
+    await card.screenshot({ path: info.outputPath("todo-clear-" + width + ".png") });
+    if (width === 1180) {
+      await page.evaluate(() => document.body.classList.add("is-dark-mode"));
+      await card.screenshot({ path: info.outputPath("todo-dark.png") });
+      await page.evaluate(() => document.body.classList.remove("is-dark-mode"));
+    }
+    const title = await card.getByRole("heading").boundingBox();
+    await page.mouse.click(title.x + 4, title.y + 4);
+    const dialog = page.getByRole("dialog", { name: "Notifications" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Close" }).click();
+  }
+  feed.partial = true;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(status).toHaveText("Some notifications are unavailable");
+  await expect(card.locator(".home-todo-clear")).toHaveCount(0);
+});
+
 test("Home To-do marks unread messages on their rows and keeps history inside View all", async ({ page, baseURL }, info) => {
   const feed = { canReflect: true, notices: [scheduleChanges()[0]] };
   await openHome(page, baseURL, { role: "coach", feed });
@@ -340,6 +374,7 @@ test("Home To-do marks unread messages on their rows and keeps history inside Vi
     await expect(card.locator("header button")).toHaveCount(1);
     await expect(card.locator("header")).not.toContainText("Reflections");
     const visible = Math.min(3, feed.notices.length);
+    await expect(card.locator("[data-todo-summary]")).toHaveText(width === 1470 ? "1 update" : "12 updates");
     await expect(dots).toHaveCount(visible);
     await expect(page.locator("#homeNotifications")).toHaveAttribute("data-unread");
     await expect(card.getByRole("button", { name: /Unread/ })).toHaveCount(visible);
@@ -463,6 +498,7 @@ for (const [role, kinds, sticky] of [
     await openHome(page, baseURL, { role, feed: { notices, canReflect: role === "coach" } });
     const card = page.locator("[data-home-notifications]");
     await expect(card.locator(".home-notice")).toHaveCount(3);
+    await expect(card.locator("[data-todo-summary]")).toHaveText(role === "medical" ? "2 tasks · 2 updates" : "1 task · 3 updates");
     const unread = ["reflections", "availability", "body-medical", "body-performance", "wellness-complete", "schedule-change"];
     for (const row of await card.locator(".home-notice").all()) {
       const kind = await row.getAttribute("data-notice-kind");

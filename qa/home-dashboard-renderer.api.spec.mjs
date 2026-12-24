@@ -257,7 +257,7 @@ test("home dashboard renderer applies safe same-type appearance rules", () => {
 
   const rendered = renderer.render(context, "", appearance);
   expect(rendered).not.toContain("Priority Tasks");
-  expect(rendered.indexOf("Signals")).toBeLessThan(rendered.indexOf("Tasks"));
+  expect(rendered).toMatch(/<h2>Signals<\/h2>[\s\S]*<h2>Tasks<\/h2>/);
   expect(rendered).toContain("dashboard-appearance-density-airy");
   expect(rendered).toContain("dashboard-appearance-tone-contrast");
   expect(rendered).toContain('data-dashboard-appearance-type="home.task-panel"');

@@ -37,7 +37,7 @@ const cameraFrame = `
 
 const cameraMarkup = `
   <div class="chat-camera-frame">${cameraFrame}</div>
-  <input id="chatCameraCaption" type="text" autocomplete="off" maxlength="56" placeholder="Add text to photo"
+  <input id="chatCameraCaption" type="text" autocomplete="off" maxlength="56" placeholder="Type here, then drag the text on the photo"
     aria-label="Text on photo" data-dashboard-chat-camera-caption hidden>`;
 
 function stopCameraStream(stream) {

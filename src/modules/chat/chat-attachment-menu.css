@@ -263,3 +263,46 @@ dialog.dashboard-chat-camera-dialog {
   .dashboard-chat-camera-dialog [data-dashboard-chat-camera-recipient] { max-width: 43%; }
   .dashboard-chat-camera-dialog button[data-dashboard-chat-camera-capture] { width: 3.8rem; height: 3.8rem; }
 }
+
+/* Keep every corner reachable while positioning text in either photo editor. */
+dialog:is(.dashboard-chat-camera-dialog, .dashboard-chat-blink-composer).is-captioning {
+  --review-footer: 4.5rem;
+  background: #0b1519;
+  overflow: auto;
+}
+dialog.dashboard-chat-blink-composer.is-captioning { --review-footer: 5.75rem; }
+dialog.is-captioning:has(> input[type=text]:not([hidden])) { --caption-height: 4rem; }
+dialog.is-captioning :is(.chat-camera-frame, .blink-stage) {
+  margin-block: 4rem var(--review-footer);
+  min-height: 8rem;
+  max-height: calc(100dvh - 6rem - var(--review-footer) - var(--caption-height, 0rem));
+}
+dialog.is-captioning :is(.chat-camera-frame, .blink-stage) header {
+  top: -4rem;
+  height: 4rem;
+  padding: 0 1rem;
+  background: none;
+}
+dialog.is-captioning :is(.chat-camera-frame, .blink-stage) footer {
+  top: 100%;
+  bottom: auto;
+  height: var(--review-footer);
+  padding: 0 1rem calc(var(--review-footer) - 4.5rem);
+  background: none;
+}
+dialog.is-captioning button:not([data-dashboard-chat-blink-send], [data-dashboard-chat-camera-attach]) {
+  background: #ffffff1c !important;
+}
+dialog.is-captioning button[aria-expanded="true"] {
+  background: #fff !important;
+  color: #09634e !important;
+}
+dialog.is-captioning canvas {
+  touch-action: none;
+  user-select: none;
+}
+dialog.is-captioning canvas:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+dialog.is-captioning > input[type=text] {
+  height: 2.6rem;
+  margin-block: 0 1.3rem;
+}

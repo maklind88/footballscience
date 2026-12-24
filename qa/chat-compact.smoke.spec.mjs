@@ -260,6 +260,50 @@ async function installBlinkCamera(page) {
   });
 }
 
+async function dragPhotoText(page, canvas, from, to) {
+  const frame = await canvas.evaluate(layer => {
+    const rect = layer.getBoundingClientRect();
+    const scale = Math.min(rect.width / layer.width, rect.height / layer.height);
+    const width = layer.width * scale, height = layer.height * scale;
+    return { x: rect.x + (rect.width - width) / 2, y: rect.y + (rect.height - height) / 2, width, height };
+  });
+  const move = ([x, y], steps = 1) => page.mouse.move(frame.x + x * frame.width, frame.y + y * frame.height, { steps });
+  await move(from);
+  await expect(canvas).toHaveCSS("cursor", "grab");
+  await page.mouse.down();
+  try {
+    await expect(canvas).toHaveCSS("cursor", "grabbing");
+    await move(to, 6);
+  } finally {
+    await page.mouse.up();
+  }
+}
+
+// Locate the changed pixels against the original frame, independently of the drag hit area.
+async function photoTextBounds(canvas) {
+  return canvas.evaluate(layer => {
+    const { width, height } = layer;
+    const original = document.createElement("canvas");
+    original.width = width;
+    original.height = height;
+    const ctx = original.getContext("2d");
+    ctx.drawImage(layer.parentElement.querySelector("img"), 0, 0);
+    const base = ctx.getImageData(0, 0, width, height).data;
+    const result = layer.getContext("2d").getImageData(0, 0, width, height).data;
+    let left = width, right = 0, top = height, bottom = 0;
+    for (let i = 0; i < width * height; i++) {
+      if (Math.abs(result[i * 4 + 1] - base[i * 4 + 1]) < 20) continue;
+      const x = i % width, y = Math.floor(i / width);
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+    return { x: (left + right) / (2 * width), y: (top + bottom) / (2 * height),
+      left, right: width - right, top, bottom: height - bottom };
+  });
+}
+
 test("desktop Take photo keeps the full frame, timer, preview and retakes local", async ({ page }, testInfo) => {
   test.setTimeout(150_000);
   const { writes } = await openChat(page, true);
@@ -286,15 +330,32 @@ test("desktop Take photo keeps the full frame, timer, preview and retakes local"
   const edit = dialog.getByRole("button", { name: "Add text" });
   const caption = dialog.getByRole("textbox", { name: "Text on photo" });
   await edit.click();
-  await caption.fill("Press on the first touch");
-  await expect(dialog.locator("canvas")).toBeVisible();
+  await caption.fill("High press");
+  const overlay = dialog.locator("canvas");
+  await expect(overlay).toBeVisible();
+  await dragPhotoText(page, overlay, [.55, .61], [.24, .86]);
+  await expect(caption).toBeFocused();
+  expect(await photoTextBounds(overlay)).toMatchObject({ x: expect.closeTo(.19, 2), y: expect.closeTo(.86, 2) });
   await dialog.screenshot({ path: testInfo.outputPath("text-edit.png") });
   await caption.press("Enter");
   await expect(caption).toBeHidden();
   await expect(page.locator(input)).toHaveValue("Training setup");
   await dialog.screenshot({ path: testInfo.outputPath("photo-text.png") });
+  const originalSize = page.viewportSize();
+  await page.setViewportSize({ width: 1024, height: 520 });
+  await dragPhotoText(page, overlay, [.19, .86], [1.04, 1.06]);
+  const corner = await photoTextBounds(overlay);
+  expect(corner.right).toBeGreaterThan(0);
+  expect(corner.right).toBeLessThan(22);
+  expect(corner.bottom).toBeGreaterThan(0);
+  expect(corner.bottom).toBeLessThan(22);
+  await overlay.press("Shift+ArrowLeft");
+  expect((await photoTextBounds(overlay)).right).toBeCloseTo(corner.right + 10, 0);
+  await page.setViewportSize(originalSize);
   await edit.click();
-  await expect(caption).toHaveValue("Press on the first touch");
+  await expect(caption).toHaveValue("High press");
+  await caption.fill("Press");
+  expect((await photoTextBounds(overlay)).y).toBeCloseTo(corner.y, 2);
   await caption.clear();
   await expect(dialog.locator("canvas")).toHaveCount(0);
   await expect(dialog.locator("img")).toBeVisible();
@@ -314,6 +375,8 @@ test("desktop Take photo keeps the full frame, timer, preview and retakes local"
   await expect(dialog.locator("canvas")).toHaveCount(0);
   await edit.click();
   await expect(caption).toHaveValue("");
+  await caption.fill("Reset");
+  expect(await photoTextBounds(overlay)).toMatchObject({ x: expect.closeTo(.5, 2), y: expect.closeTo(.61, 2) });
   await expect.poll(ended).toBe(true);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -385,6 +448,8 @@ test("desktop media menu stages Blink, preserves a draft and opens incoming medi
   await caption.press("Enter");
   const overlay = compose.locator("canvas");
   await expect(overlay).toBeVisible();
+  await dragPhotoText(page, overlay, [.5, .61], [.78, .11]);
+  expect(await photoTextBounds(overlay)).toMatchObject({ x: expect.closeTo(.78, 2), y: expect.closeTo(.11, 2) });
   const expectedPhoto = await overlay.evaluate(canvas => canvas.toDataURL("image/jpeg", .88).split(",")[1]);
   await compose.screenshot({ path: testInfo.outputPath("caption.png") });
   await compose.getByText("Send Blink", { exact: true }).click();
@@ -415,6 +480,8 @@ test("desktop media menu stages Blink, preserves a draft and opens incoming medi
   const timer = viewer.getByRole("timer");
   await expect(timer).toHaveText("5");
   await viewer.screenshot({ path: testInfo.outputPath("viewing.png") });
+  const header = await viewer.locator("header").boundingBox();
+  expect((await viewer.locator("img").boundingBox()).y).toBeGreaterThanOrEqual(header.y + header.height);
   await expect(timer).toHaveText(/[1-4]/);
   await expect(viewer).toHaveCount(0, { timeout: 7000 });
   await expect(incoming).toBeDisabled();
@@ -430,6 +497,42 @@ test("desktop media menu stages Blink, preserves a draft and opens incoming medi
   await checkMenu();
   await expect(incoming).toBeDisabled();
   await page.screenshot({ path: testInfo.outputPath("compact-media.png") });
+});
+
+test("desktop Blink positions text within a letterboxed portrait photo", async ({ page }) => {
+  const { writes } = await openChat(page, true);
+  await installBlinkCamera(page);
+  await page.locator(".dashboard-chat-attachment-menu summary").click();
+  await page.locator("[data-dashboard-chat-blink]").click();
+  const dialog = page.locator(".dashboard-chat-blink-composer");
+  const portrait = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 540;
+    canvas.height = 960;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#237958";
+    ctx.fillRect(0, 0, 540, 960);
+    return canvas.toDataURL().split(",")[1];
+  });
+  await dialog.locator("[data-dashboard-chat-blink-input]").setInputFiles({
+    name: "portrait.png", mimeType: "image/png", buffer: Buffer.from(portrait, "base64"),
+  });
+  await dialog.getByRole("button", { name: "Add text" }).click();
+  const field = dialog.getByRole("textbox", { name: "Text on photo" });
+  await field.fill("Go");
+  const canvas = dialog.locator("canvas");
+  await dragPhotoText(page, canvas, [.5, .61], [.18, .12]);
+  expect(await photoTextBounds(canvas)).toMatchObject({ x: expect.closeTo(.18, 2), y: expect.closeTo(.12, 2) });
+  await field.fill("Pass to the player in space while moving forward");
+  await dragPhotoText(page, canvas, [.5, .12], [-.2, -.05]);
+  const edges = await photoTextBounds(canvas);
+  expect(edges.left).toBeGreaterThan(0);
+  expect(edges.left).toBeLessThan(15);
+  expect(edges.top).toBeGreaterThan(0);
+  expect(edges.top).toBeLessThan(15);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toEqual([]);
 });
 
 test("desktop saved microphone permission covers two recordings without keeping a track open", async ({ page, context }) => {

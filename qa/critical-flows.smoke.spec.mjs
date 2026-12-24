@@ -4940,6 +4940,33 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
   expect(chatActions.some(({ action }) => action === "createAttachmentIntent" || action === "sendMessage")).toBe(false);
   const overlay = camera.locator("canvas");
   await expect(overlay).toBeVisible();
+  const frame = await overlay.evaluate(canvas => {
+    const rect = canvas.getBoundingClientRect();
+    const scale = Math.min(rect.width / canvas.width, rect.height / canvas.height);
+    const width = canvas.width * scale, height = canvas.height * scale;
+    return { x: rect.x + (rect.width - width) / 2, y: rect.y + (rect.height - height) / 2, width, height };
+  });
+  // Only the caption has white pixels on the dark synthetic camera frame.
+  const captionCenter = () => overlay.evaluate(canvas => {
+    const { width, height } = canvas;
+    const { data } = canvas.getContext("2d").getImageData(0, 0, width, height);
+    let x = 0, y = 0, count = 0;
+    for (let i = 0; i < width * height; i++) {
+      if (data[i * 4] < 200) continue;
+      x += i % width;
+      y += Math.floor(i / width);
+      count++;
+    }
+    return { x: x / count / width, y: y / count / height };
+  });
+  const beforeDrag = await captionCenter();
+  expect(beforeDrag.x).toBeCloseTo(.5, 1);
+  expect(beforeDrag.y).toBeCloseTo(.61, 1);
+  await page.mouse.move(frame.x + frame.width * .5, frame.y + frame.height * .61);
+  await page.mouse.down();
+  await page.mouse.move(frame.x + frame.width * .3, frame.y + frame.height * .35, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(captionCenter).toEqual({ x: expect.closeTo(.3, 1), y: expect.closeTo(.35, 1) });
   const expectedPhoto = await overlay.evaluate(canvas => canvas.toDataURL("image/jpeg", .88).split(",")[1]);
   const send = chat.getByRole("button", { name: "Send message", exact: true });
   try {

@@ -121,6 +121,16 @@ dialog.dashboard-chat-blink-viewer {
   border-radius: 2rem;
 }
 
+/* The sender can position photo text in either top corner. */
+.dashboard-chat-blink-viewer:has(> img:not([hidden])) header {
+  position: static;
+  padding: .625rem 1rem !important;
+  background: none;
+}
+dialog.dashboard-chat-blink-viewer > img {
+  max-height: min(82dvh, calc(100dvh - 7rem));
+}
+
 .dashboard-chat-blink-viewer p {
   margin: 5.8rem 1rem 2.75rem;
   color: inherit;

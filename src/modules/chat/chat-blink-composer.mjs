@@ -35,7 +35,7 @@ const markup = `
       <button type="button" data-dashboard-chat-blink-send hidden>Send Blink ${icon('<path d="M3 12h17m-7-7 7 7-7 7"/>')}</button>
     </footer>
   </div>
-  <input type="text" autocomplete="off" maxlength="56" placeholder="Add text to photo" aria-label="Text on photo" data-dashboard-chat-blink-caption hidden>`;
+  <input type="text" autocomplete="off" maxlength="56" placeholder="Type here, then drag the text on the photo" aria-label="Text on photo" data-dashboard-chat-blink-caption hidden>`;
 
 function stopDevices(session) {
   clearInterval(session.ticker);

@@ -21,6 +21,7 @@ test('storage health aggregates native sizes without returning content, ids, key
   expect(report.approximateUtf16Bytes).toBe(Object.entries(values).reduce((sum,[key,value])=>sum+(key.length+value.length)*2,0));
   expect(report).toMatchObject({ partial: false, entries: 4, pendingForCurrentScope: 1, recoveryCopies: 1, originUsageBytes: 100, originQuotaBytes: 1000, persistent: false });
   expect(report.modules.map(row=>row.label)).toContain('Medical');
+  expect(report.pendingModules).toEqual(['Medical']);
   for (const secret of ['Private', 'secret-token', 'private-id', 'own-team', 'other-team', 'untrusted-name-person']) expect(JSON.stringify(report)).not.toContain(secret);
   expect(values).toEqual(before);
 });

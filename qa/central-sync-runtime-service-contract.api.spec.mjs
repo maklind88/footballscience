@@ -13,7 +13,7 @@ function createManifest() {
   };
 }
 
-for (const key of ["football-medical-team-v1", "football-schedule-v1"]) {
+for (const key of ["football-medical-team-v1", "football-schedule-v1", "football-transfer-room-v1"]) {
 test(`a ready read retires an active ${key} lost receipt before later cache bookkeeping`, async () => {
   let release;
   const barrier = new Promise((resolve) => { release = resolve; });
@@ -652,6 +652,25 @@ test("Schedule queued successor advances its base despite UI navigation, without
   expect(JSON.parse(h.rawValues.get(key))).toEqual(state);
 });
 
+test("a stale Transfer Room plan stays pending without forced replacement or a second write", async () => {
+  const key = "football-transfer-room-v1";
+  const options = { getReadScope: () => "owner-A", syncResult: { ok: false, status: 409, currentRevision: 8 } };
+  const h = createServiceHarness(options);
+  h.rawValues.set(key, "new local terms");
+  h.service.queueCentralStateWrite(key, "new local terms");
+  await h.service.flushCentralStateWrites();
+  expect(h.syncCalls).toEqual([{ key, value: "new local terms", options: { removed: false, baseRevision: 7 } },
+    { hydrate: true, options: { fresh: true, keys: [key] } }]);
+  expect(h.manifest.entries[key]).toMatchObject({ pendingCentralSync: true, pendingBaseRevision: 7 });
+  const reopened = createServiceHarness({ ...options, revision: 8 });
+  reopened.rawValues.set(key, "new local terms");
+  reopened.manifest.entries[key] = structuredClone(h.manifest.entries[key]);
+  await reopened.service.retryCentral(() => reopened.manifest);
+  await reopened.service.flushCentralStateWrites();
+  expect(reopened.syncCalls).toEqual([]);
+  expect(reopened.manifest.entries[key]).toEqual(h.manifest.entries[key]);
+});
+
 function createServiceHarness(options = {}) {
   const manifest = createManifest();
   const rawValues = new Map();
@@ -674,6 +693,7 @@ function createServiceHarness(options = {}) {
         metadata: {
           "football-schedule-v1": { revision },
           "football-gameplan-v1": { revision },
+          "football-transfer-room-v1": { revision },
           "football-dashboard-tasks-v1": { revision },
           "football-dashboard-presentation-mode-v1": { revision },
           "football-session-planner-v1": { revision },

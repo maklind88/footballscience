@@ -1025,6 +1025,7 @@ test("Session Planner hydration stays server-backed when localStorage quota is f
   };
   const appStateWriteBodies = [];
   const tab = await bootCentralPage(browser, baseURL, centralStore, [], "session-quota-fallback", {
+    fixedDate: "2026-07-21T12:00:00Z",
     initScript: ({ key, staleValue }) => {
       const originalSetItem = Storage.prototype.setItem;
       originalSetItem.call(window.localStorage, key, staleValue);
@@ -1052,6 +1053,13 @@ test("Session Planner hydration stays server-backed when localStorage quota is f
   });
 
   try {
+    const sessionIssues = () => tab.page.evaluate(({ key, manifestKey }) => {
+      const manifest = JSON.parse(localStorage.getItem(manifestKey) || "{}");
+      return (manifest.localSaveIssues || []).filter(issue => issue.key === key);
+    }, { key: sessionPlannerStateKey, manifestKey: dataSafetyManifestKey });
+    // The initial read can finish before the protected Storage methods are installed.
+    expect(await tab.page.evaluate(() => window.footballScienceCentralState.hydrate({ fresh: true, forceApply: true }))).toBe(true);
+    expect(await sessionIssues()).toEqual([]);
     await expect
       .poll(() => tab.page.evaluate((key) => {
         const state = JSON.parse(window.localStorage.getItem(key) || "{}");
@@ -1079,6 +1087,22 @@ test("Session Planner hydration stays server-backed when localStorage quota is f
         hydrated: true,
         lastError: "",
     });
+
+    // Reopen a browser profile carrying the cache warning recorded by the previous build.
+    await tab.page.evaluate(({ key, manifestKey }) => {
+      const manifest = JSON.parse(localStorage.getItem(manifestKey));
+      const message = `Failed to execute 'setItem' on 'Storage': Setting the value of '${key}' exceeded the quota.`;
+      const issue = { key, scope: window.footballScienceCentralState.getReadScope(), id: crypto.randomUUID(), message };
+      manifest.localSaveIssues = [...(manifest.localSaveIssues || []), issue];
+      Object.assign(manifest, { lastKey: key, lastError: message, lastErrorIssueId: issue.id });
+      localStorage.setItem(manifestKey, JSON.stringify(manifest));
+    }, { key: sessionPlannerStateKey, manifestKey: dataSafetyManifestKey });
+    expect(await sessionIssues()).toHaveLength(1);
+    await tab.page.reload({ waitUntil: "domcontentloaded" });
+    await tab.page.waitForFunction(() => window.footballScienceDataSafety && window.footballScienceCentralState?.isHydrated());
+    await expect.poll(sessionIssues).toEqual([]);
+    await expect(tab.page.locator("#dataSafetyStatus")).not.toHaveAttribute("title", /football-session-planner-v3/);
+    expect(appStateWriteBodies.some(body => body.key === sessionPlannerStateKey)).toBe(false);
 
     await tab.page.locator('[data-open-workspace="session-planner"]').first().click();
     await tab.page.locator('[data-session-date="2026-07-21"]').click();
@@ -1112,6 +1136,7 @@ test("Session Planner hydration stays server-backed when localStorage quota is f
       storeName: "snapshots",
     }), { timeout: 10_000 }).toBe(0);
     await expect.poll(() => tab.page.evaluate(() => window.footballScienceCentralState.getSessionPendingState())).toBeNull();
+    expect(await sessionIssues()).toEqual([]);
   } finally {
     await closeCentralStateContext(tab.context);
   }

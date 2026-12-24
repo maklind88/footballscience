@@ -43,6 +43,7 @@ export function visibleTransferPlans(state, profiles) {
 export function createTransferRoomRuntime(deps = {}) {
   let workspaceModulePromise = null;
   let workspaceModule = null;
+  let navigation = null;
 
   const getRoot = () => deps.getRoot?.() || null;
   const getState = () => deps.getCachedState?.() || null;
@@ -105,7 +106,7 @@ export function createTransferRoomRuntime(deps = {}) {
       try {
         const normalizedValue = JSON.stringify(state);
         if (raw !== normalizedValue) {
-          deps.rawDataSafetySetItem?.(storageKey, normalizedValue);
+          deps.rawDataSafetySetItem?.(storageKey, normalizedValue, { normalizeView: true });
         }
       } catch {
         deps.logEvent?.("Transfer Room data loaded; the browser cache could not be updated.");
@@ -114,7 +115,7 @@ export function createTransferRoomRuntime(deps = {}) {
     } catch {
       const state = cloneState({});
       try {
-        deps.rawDataSafetySetItem?.(storageKey, JSON.stringify(state));
+        deps.rawDataSafetySetItem?.(storageKey, JSON.stringify(state), { normalizeView: true });
       } catch {}
       return state;
     }
@@ -247,10 +248,24 @@ export function createTransferRoomRuntime(deps = {}) {
     render();
   }
 
+  // Keep the viewer's position across central refreshes, outside the shared plan.
+  function getNavigation(state) {
+    const user = getCurrentUser();
+    const scope = JSON.stringify([user.id || user.email, user.organizationId, getCurrentTeam().id, state.activeTeamId]);
+    if (navigation?.scope !== scope) {
+      navigation = { scope, activeTab: state.activeTab, activeTargetProfileRecordId: state.activeTargetProfileRecordId };
+    }
+    if (navigation.activeTargetProfileRecordId && !state.targetPlans?.[navigation.activeTargetProfileRecordId]) {
+      navigation.activeTargetProfileRecordId = "";
+    }
+    return navigation;
+  }
+
   function setActiveTab(tabId) {
-    const state = ensureState();
-    state.activeTab = normalizeTransferRoomText(tabId, 40) || "overview";
-    afterMutation();
+    const state = getState();
+    if (!state || !canAccess()) return;
+    getNavigation(state).activeTab = normalizeTransferRoomText(tabId, 40) || "overview";
+    render();
   }
 
   function updateSettings(patch = {}) {
@@ -473,25 +488,20 @@ export function createTransferRoomRuntime(deps = {}) {
   }
 
   function openTargetProfile(recordId) {
-    if (!canAccess()) {
-      return;
-    }
-    const state = ensureState();
+    const state = getState();
     const id = normalizeTransferRoomText(recordId, 180);
-    if (!id || !state.targetPlans?.[id]) {
+    if (!canAccess() || !id || !state?.targetPlans?.[id]) {
       return;
     }
-    state.activeTargetProfileRecordId = id;
-    afterMutation();
+    getNavigation(state).activeTargetProfileRecordId = id;
+    render();
   }
 
   function closeTargetProfile() {
-    const state = ensureState();
-    if (!state.activeTargetProfileRecordId) {
-      return;
-    }
-    state.activeTargetProfileRecordId = "";
-    afterMutation();
+    const state = getState();
+    if (!state || !getNavigation(state).activeTargetProfileRecordId) return;
+    navigation.activeTargetProfileRecordId = "";
+    render();
   }
 
   function removeTarget(recordId) {
@@ -558,10 +568,11 @@ export function createTransferRoomRuntime(deps = {}) {
 
   function getContext() {
     const state = visibleTransferPlans(ensureState(), deps.getPlayerProfilesState?.());
+    const { activeTab, activeTargetProfileRecordId } = getNavigation(state);
     return {
       ui: { transferRoomWorkspace: getRoot() },
       escapeHtml: deps.escapeHtml,
-      state,
+      state: { ...state, activeTab, activeTargetProfileRecordId },
       team: state.teams.find((team) => team.id === state.activeTeamId) || getCurrentTeam(),
       users: deps.getUsers?.() || [],
       currentUser: getCurrentUser(),

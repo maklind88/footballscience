@@ -30,7 +30,7 @@ const cases = [
     allowedDefault: cloneTransferRoomState({}) },
 ];
 
-function createHarness(initial, quotaLimits = new Map()) {
+function createHarness(initial, quotaLimits = new Map(), transferOptions = {}) {
   const values = new Map(initial);
   const writeAttempts = [];
   class TestStorage {
@@ -66,6 +66,7 @@ function createHarness(initial, quotaLimits = new Map()) {
     storageKey: transferKey, getCurrentTeam: () => ({}), rawDataSafetySetItem: dataSafety.rawSetItem,
     getCachedState: () => transferState,
     suppressCentralWrites: (key) => suppressed.add(key), unsuppressCentralWrites: (key) => suppressed.delete(key),
+    ...transferOptions,
   });
   function withWindow(action) {
     const originalWindow = globalThis.window;
@@ -80,7 +81,7 @@ function createHarness(initial, quotaLimits = new Map()) {
     transferState = state;
     withWindow(() => transfer.writeState());
   }
-  return { centralWrites, read: ({ read }) => withWindow(() => read(workspace, transfer)), values, writeAttempts, writeTransfer };
+  return { centralWrites, read: ({ read }) => withWindow(() => read(workspace, transfer)), values, writeAttempts, writeTransfer, transfer, withWindow };
 }
 
 for (const fixture of cases) {
@@ -126,4 +127,45 @@ test("explicit Transfer Room edits still queue central persistence", () => {
   assert.equal(fixture.storedRecord(JSON.parse(harness.values.get(transferKey))), fixture.expected);
   assert.equal(JSON.parse(harness.values.get(manifestKey)).entries[transferKey].pendingCentralSync, true);
   assert.deepEqual(harness.centralWrites, [transferKey]);
+});
+
+test("Transfer Room navigation survives central refresh without writing the shared plan", async () => {
+  let state = cloneTransferRoomState({ targetPlans: [{ recordId: "qa-target", name: "QA" }] });
+  let actor = "qa-admin";
+  const raw = JSON.stringify(state);
+  const rendered = [];
+  const h = createHarness([[transferKey, raw]], new Map(), {
+    getCachedState: () => state, getCurrentUser: () => ({ id: actor }), normalizeRole: () => "admin",
+    getRoot: () => ({}),
+    platformModuleLoader: {
+      loadStylesheet() {},
+      loadModule: () => ({ render: ({ state }) => rendered.push([state.activeTab, state.activeTargetProfileRecordId]) }),
+    },
+  });
+  const { transfer } = h;
+  await transfer.loadWorkspaceModule();
+  const writesBefore = h.writeAttempts.length;
+  h.withWindow(() => {
+    transfer.setActiveTab("targets");
+    transfer.openTargetProfile("qa-target");
+    assert.equal(JSON.stringify(state), raw);
+    state = cloneTransferRoomState({ ...state, activeTab: "squad" });
+    transfer.render();
+    transfer.closeTargetProfile();
+    assert.deepEqual(rendered, [["targets", ""], ["targets", "qa-target"], ["targets", "qa-target"], ["targets", ""]]);
+    assert.equal(h.writeAttempts.length, writesBefore);
+    assert.equal(h.values.get(transferKey), raw);
+    assert.deepEqual(h.centralWrites, []);
+
+    transfer.openTargetProfile("qa-target");
+    transfer.updateSettings({ capBuffer: 1500 });
+    const saved = JSON.parse(h.values.get(transferKey));
+    assert.equal(saved.settings.capBuffer, 1500);
+    assert.equal(saved.activeTab, "squad");
+    assert.equal(saved.activeTargetProfileRecordId, "");
+    assert.deepEqual(h.centralWrites, [transferKey]);
+    actor = "another-admin";
+    transfer.render();
+    assert.deepEqual(rendered.at(-1), ["squad", ""]);
+  });
 });

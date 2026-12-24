@@ -1,5 +1,6 @@
 import { verifySessionJournalReplay } from "./session-journal-replay-guard.mjs";
 import { homeTasksStorageKey } from "../modules/home/tasks.mjs";
+import { transferRoomStorageKey } from "./app-runtime-constants.mjs";
 
 export function createCentralSyncRuntimeService(deps = {}) {
   const {
@@ -141,7 +142,8 @@ export function createCentralSyncRuntimeService(deps = {}) {
     const bridge = getCentralStateBridge();
     // Schedule can also reconcile a lost receipt by reading the exact committed
     // generation. Retire its queued/active retry before cache bookkeeping changes.
-    if ((!write.removed && write.key !== "football-medical-team-v1" && write.key !== scheduleStorageKey) || !write.pendingEntry ||
+    if ((!write.removed && write.key !== "football-medical-team-v1" && write.key !== scheduleStorageKey &&
+        write.key !== transferRoomStorageKey) || !write.pendingEntry ||
         (write.principalScope && write.principalScope !== bridge?.getReadScope?.()) ||
         bridge?.getCachedValueInfo?.(write.key)?.source === "central-readonly-baseline") return false;
     const entry = readManifest()?.entries?.[write.key];
@@ -296,6 +298,12 @@ export function createCentralSyncRuntimeService(deps = {}) {
         getCentralStateBridge()?.canAutoSyncKey?.(key) !== false
       ) {
         const revision = Number(entry.pendingBaseRevision ?? entry.serverRevision);
+        if (key === transferRoomStorageKey && getCentralStateRevisionForKey(key) > revision) {
+          // A known older whole plan cannot be replayed at a newer revision.
+          reportSyncStatus(key, "issue", "Transfer Room has a newer team version. Review local changes.");
+          queueStatusRefresh();
+          continue;
+        }
         queueCentralStateWrite(key, value ?? "", { removed: !!entry.deletedAt, automatic: true,
           retainedGeneration: true, principalScope: entry.principalScope, baseRevision: Number.isInteger(revision) && revision >= 0 ? revision : 0 });
       }
@@ -783,7 +791,16 @@ export function createCentralSyncRuntimeService(deps = {}) {
             flushIssue = finishAcknowledgedWrite(write, retryResult) || flushIssue;
             continue;
           }
-          if (write.key === scheduleStorageKey || write.key === homeTasksStorageKey || write.key === gameplanStorageKey) {
+          if (write.key === transferRoomStorageKey) {
+            // Check for a lost acknowledgement without replacing local work or resubmitting it.
+            await bridge.hydrate?.({ fresh: true, keys: [write.key] }).catch(() => false);
+            if (write.principalScope && write.principalScope !== bridge.getReadScope?.()) continue;
+            if (wasWriteAcknowledgedByRead(write)) {
+              conflictedWrites.delete(write.key);
+              reportSyncStatus(write.key, "saved", "Saved");
+              continue;
+            }
+          } else if (write.key === scheduleStorageKey || write.key === homeTasksStorageKey || write.key === gameplanStorageKey) {
             // These are revision-guarded views. A forced hydration
             // here would replace the unsynced local edit, while retrying the
             // whole blob at a newer revision could overwrite a colleague.

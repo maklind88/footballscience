@@ -13,7 +13,7 @@ async function boundedRead(read) {
 export async function collectStorageHealth({ storage, storageLabels = {}, storageKey = "football-data-safety-v1", scope = "", navigatorRef = {}, indexedDB, snapshotPolicy }) {
   const groups = new Map();
   const report = { approximateUtf16Bytes: 0, entries: 0, partial: false, modules: [],
-    pendingForCurrentScope: null, recoveryCopies: 0, originUsageBytes: null, originQuotaBytes: null, persistent: null };
+    pendingForCurrentScope: null, pendingModules: [], recoveryCopies: 0, originUsageBytes: null, originQuotaBytes: null, persistent: null };
   try {
     const length = storage.length;
     for (let index = 0; index < length; index++) {
@@ -33,7 +33,9 @@ export async function collectStorageHealth({ storage, storageLabels = {}, storag
         try {
           const entries = JSON.parse(value)?.entries;
           if (entries && typeof entries === "object" && !Array.isArray(entries)) {
-            report.pendingForCurrentScope = Object.values(entries).filter(entry => entry?.principalScope === scope && entry.pendingCentralSync === true).length;
+            const pending = Object.keys(entries).filter(key => entries[key]?.principalScope === scope && entries[key].pendingCentralSync === true);
+            report.pendingForCurrentScope = pending.length;
+            report.pendingModules = pending.filter(key => Object.hasOwn(storageLabels, key)).map(key => storageLabels[key]);
           } else report.partial = true;
         } catch { report.partial = true; }
       }

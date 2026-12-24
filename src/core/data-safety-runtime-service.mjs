@@ -152,6 +152,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
     const normalizedKey = String(key || "");
     const normalizedValue = String(value ?? "");
     if (isPendingDeletionReload(normalizedKey)) return;
+    if (options.normalizeView && readManifest().entries[normalizedKey]?.pendingCentralSync) return;
     const readView = getCentralCachedValueInfo(normalizedKey);
     if (readView.source !== "central-readonly-baseline" && hasUnauthorizedMedicalRecovery(normalizedKey)) {
       throw new Error("Medical recovery is pending an authorized central read. The local copy was retained.");
@@ -610,13 +611,15 @@ export function createDataSafetyRuntimeService(deps = {}) {
     const manifest = readManifest();
     const centralStatus = getCentralStateBridge()?.getStatus?.() ?? {};
     const error = saveIssues.error(manifest);
+    if (error) void saveIssues.reconcileSessionCache(manifest, getCentralStateBridge(), queueStatusRefresh);
     const libraryStorageUnknown = ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"]
       .some(key => getCentralStateBridge()?.getLibrarySaveState?.(key)?.storageUnavailable);
     const libraryReadError = ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"]
       .some(key => getCentralStateBridge()?.getLibrarySaveState?.(key)?.readError);
     const libraryReadDenied = ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"]
       .some(key => getCentralStateBridge()?.getLibrarySaveState?.(key)?.readDenied);
-    const centralError = centralStatus.lastError || centralStatus.lastWriteError || manifest.lastCentralError || centralStatus.libraryStorageError ||
+    const centralError = centralStatus.lastError || getCentralStateBridge()?.getTransferRoomReview?.() ||
+      centralStatus.lastWriteError || manifest.lastCentralError || centralStatus.libraryStorageError ||
       (libraryReadError ? "The central library could not be verified. Existing copies were retained." : libraryReadDenied ? "Library access was denied. Retained edits have not been discarded." : libraryStorageUnknown ? "Library recovery storage cannot be checked. A confirmed central save is still valid." : "");
     const historyStatus = readSnapshotStatus() ?? manifest;
     const snapshotWarning = historyStatus.lastSnapshotError;
@@ -924,7 +927,11 @@ export function createDataSafetyRuntimeService(deps = {}) {
           separated ? { requirePersisted: true, replacement: true } : journaledStorageKeySet.has(normalizedKey) ? { previousValue, previousPending } : {});
         return result;
       } catch (error) {
-        handleWriteError(normalizedKey, error);
+        // The hydration caller handles a full cache by retaining its verified
+        // server copy in memory. This exception is not a failed user edit.
+        if (!(win.__footballScienceCentralHydrating && normalizedKey === "football-session-planner-v3" && isStorageQuotaError(error))) {
+          handleWriteError(normalizedKey, error);
+        }
         throw error;
       }
     };
@@ -996,6 +1003,11 @@ export function createDataSafetyRuntimeService(deps = {}) {
     ui.dataSafetyHealthButton?.addEventListener("click", () => openStorageHealth({
       snapshotPolicy: { schema: exportSchema, hashString },
       getSnapshotRotation: () => status.lastSnapshotRotation,
+      getTransferRoomReview: () => getCentralStateBridge()?.getTransferRoomReview?.(),
+      isSessionCacheFull: () => {
+        const cache = getCentralCachedValueInfo("football-session-planner-v3");
+        return cache.source === "central-hydration" && cache.serverBacked && !cache.durable;
+      },
       getSessionWorkingCopy: () => getCentralStateBridge()?.getSessionWorkingCopy?.() || null,
       canReviewSessionWorkingCopy: () => Boolean(getSnapshotReviewScope()) && canEditSessionPlanner() === true,
       documentRef, navigatorRef, indexedDB: win.indexedDB, storage: {

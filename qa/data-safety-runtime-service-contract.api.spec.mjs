@@ -861,6 +861,29 @@ test("snapshot comparison context preserves protected pending generations withou
 });
 
 
+for (const blocked of ["unsettled", "pending", "prepared", "new failure", "other account", "journal failure"]) {
+  test(`Sessions cache recovery retains unresolved warnings (${blocked})`, async () => {
+    const key = "football-session-planner-v3", manifestKey = "football-data-safety-v1";
+    const message = `Failed to execute 'setItem' on 'Storage': Setting the value of '${key}' exceeded the quota.`;
+    const h = createHarness({ scope: "owner-A" });
+    h.service.install();
+    const issue = { key, scope: blocked === "other account" ? "owner-B" : "owner-A", message, id: "prior" };
+    const entry = { pendingCentralSync: blocked === "pending", localWritePrepared: blocked === "prepared" };
+    h.localStorage.values.set(manifestKey, JSON.stringify({ entries: { [key]: entry }, localSaveIssues: [issue] }));
+    h.win.footballScienceCentralState.isSessionCacheConfirmed = async () => {
+      if (blocked === "new failure") h.win.footballScienceDataSafety.reportSaveIssue(key, message);
+      if (blocked === "journal failure") throw new Error("Journal unavailable");
+      return blocked !== "unsettled";
+    };
+    h.service.refreshStatus();
+    await Promise.resolve();
+    const retained = h.service.readManifest().localSaveIssues;
+    expect(retained).toHaveLength(1);
+    if (blocked === "new failure") expect(retained[0]).toMatchObject({ message, source: "write" });
+    else expect(retained[0]).toEqual(issue);
+  });
+}
+
 test("a Schedule save cannot clear an outstanding Medical save failure", () => {
   const h = createHarness({ scope: "owner-A" }); h.service.install();
   h.win.footballScienceDataSafety.reportSaveIssue("football-medical-team-v1", "Medical draft is not saved");

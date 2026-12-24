@@ -40,6 +40,10 @@ export async function openStorageHealth(options) {
   status.textContent = (report.partial || report.indexedDb.status !== "complete") ? "Storage check incomplete. Some information could not be read." : "Available storage information read. No data was changed.";
   const add = (text) => { const p = doc.createElement("p"); p.textContent = text; content.append(p); };
   const size = value => value === null ? "Unavailable" : `${(value / 1024 / 1024).toFixed(2)} MiB`;
+  if (report.pendingModules.length) add(`Waiting for confirmation · ${report.pendingModules.join(", ")}`);
+  const review = options.getTransferRoomReview?.();
+  if (review) add(review);
+  if (options.isSessionCacheFull?.()) add("Sessions loaded from the server. The browser cache is full, so this copy is available online only.");
   add(`Local browser storage: approximately ${size(report.approximateUtf16Bytes)} across ${report.entries} entries.`);
   const list = doc.createElement("ul");
   for (const row of report.modules) { const item = doc.createElement("li"); item.textContent = `${row.label}: ${size(row.approximateUtf16Bytes)}`; list.append(item); }

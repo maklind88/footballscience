@@ -288,6 +288,7 @@
   let postAuthHydrationRunId = 0;
   let pendingCentralHydration = null;
   let volatileMedicalRecoveryMarker = "";
+  let transferRoomReview = null;
   function normalizeRoleForAuth(rawRole, fallback = "coach") {
     if (Array.isArray(rawRole)) {
       return normalizeRoleForAuth(rawRole.find((entry) => typeof entry === "string" && entry.trim()) || "", fallback);
@@ -891,6 +892,39 @@ async function getActiveAccessToken() {
   function medicalRecoveryGeneration(entry = {}) {
     return JSON.stringify([entry.hash || "", entry.writes || 0, entry.updatedAt || "", entry.deletedAt || ""]);
   }
+  function reconcileTransferRoomRead(key, entry, value, metadata) {
+    transferRoomReview = null;
+    const scope = getCentralReadScope();
+    const base = entry.pendingBaseRevision ?? entry.serverRevision;
+    const revision = metadata.revision;
+    if (!scope || entry.principalScope !== scope || entry.deletedAt || entry.localWritePrepared ||
+        !Number.isSafeInteger(base) || base < 0 || !Number.isSafeInteger(revision) || revision <= base ||
+        revision < Math.max(Number(entry.serverRevision) || 0, Number(centralState.metadata[key]?.revision) || 0)) return;
+    const raw = nativeLocalStorageGetItem?.call(window.localStorage, key);
+    const local = parseCentralObjectStateValue(raw), team = parseCentralObjectStateValue(value);
+    const isPlan = plan => plan?.schemaVersion === 2 && Array.isArray(plan.teams) &&
+      [plan.settings, plan.squadPlans, plan.targetPlans, plan.accessByTeam].every(part =>
+        part && typeof part === "object" && !Array.isArray(part));
+    if (!isPlan(local) || !isPlan(team)) return;
+    // The API stamps updatedAt. Older clients also saved two view choices.
+    // Compare every other field, including permissions, drafts and nested timestamps.
+    const viewFields = ["updatedAt", "activeTab", "activeTargetProfileRecordId"];
+    const fields = [...new Set([...Object.keys(local), ...Object.keys(team)])].filter(field =>
+      !viewFields.includes(field) && !centralJsonEquals(JSON.stringify(local[field]), JSON.stringify(team[field])));
+    if (fields.length) {
+      const labels = { settings: "settings", squadPlans: "squad plans", scenarios: "scenarios", scenarioDraft: "scenario draft",
+        targetPlans: "target plans", targetSnapshots: "target profiles", dismissedTargetIds: "removed targets",
+        auditEvents: "history", accessByTeam: "access", teams: "teams", windows: "windows" };
+      const sections = [...new Set(fields.map(field => Object.hasOwn(labels, field) ? labels[field] : "other fields"))];
+      transferRoomReview = { scope, generation: medicalRecoveryGeneration(entry), sections };
+      return;
+    }
+    const cached = getCentralCachedValue(key);
+    if (cached !== undefined && cached !== raw) return;
+    clearCentralPendingSyncFlag(key, metadata, { entry, value: raw });
+    if (readCentralSyncManifestEntries()[key]?.pendingCentralSync === false &&
+        centralState.lastWriteError.startsWith("Stale transfer-room data ")) centralState.lastWriteError = "";
+  }
   function hasMedicalRecoverySeparation() {
     try {
       const manifest = JSON.parse(window.localStorage.getItem(DATA_SAFETY_MANIFEST_KEY) || "null");
@@ -1160,7 +1194,9 @@ async function getActiveAccessToken() {
             ? currentRevision
             : acknowledgedRevision;
       }
-      manifest.lastCentralError = "";
+      if (key !== "football-transfer-room-v1" || String(manifest.lastCentralError).startsWith("Stale transfer-room data ")) {
+        manifest.lastCentralError = "";
+      }
       manifest.lastCentralSyncedAt = new Date().toISOString();
       window.localStorage.setItem(DATA_SAFETY_MANIFEST_KEY, JSON.stringify(manifest));
     } catch {}
@@ -1720,6 +1756,11 @@ async function getActiveAccessToken() {
             allowExplicitWrite: canAutomaticallyWrite,
           });
           nextMetadata[key] = metadataEntry;
+          return;
+        }
+        if (key === "football-transfer-room-v1" && pendingEntry.pendingCentralSync) {
+          // Even a forced refresh must not replace an unacknowledged plan.
+          reconcileTransferRoomRead(key, pendingEntry, value, metadataEntry);
           return;
         }
         if (!shouldApplyCentralStateEntry(key, pendingEntry, metadataEntry, value, options)) {
@@ -3278,6 +3319,13 @@ async function getActiveAccessToken() {
     roles: authState.roles,
   };
   window.footballScienceCentralState={
+    getTransferRoomReview: () => {
+      if (!transferRoomReview || transferRoomReview.scope !== getCentralReadScope()) return "";
+      const entry = readCentralSyncManifestEntries()["football-transfer-room-v1"];
+      if (!entry?.pendingCentralSync || entry.principalScope !== transferRoomReview.scope ||
+          medicalRecoveryGeneration(entry) !== transferRoomReview.generation) return "";
+      return `Transfer Room has a newer team version. Local differences kept on this device: ${transferRoomReview.sections.join(", ")}.`;
+    },
     usesLibraryStorage: key => !authState.devMode && ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"].includes(key) && !readCentralSyncManifestEntries()[key]?.pendingCentralSync,
     saveLibrary: async (key, before, after) => (await getLibrarySaveBridge()).save(key, before, after),
     getLibrarySaveState: key => librarySaveBridge?.state(key),
@@ -3319,6 +3367,17 @@ async function getActiveAccessToken() {
       } });
     },
     getSessionPendingState: async () => (await getSessionSaveClient()).pendingState(),
+    isSessionCacheConfirmed: async () => {
+      const scope = getCentralReadScope();
+      const client = sessionSaveClient;
+      if (!scope || scope !== sessionBaselineReadScope || !hasFullSessionJournalAccess() ||
+          !client?.isReady() || !await client.isSettled()) return false;
+      const key = SESSION_PLANNER_STATE_KEY;
+      const cached = getCentralCachedValueInfo(key);
+      return scope === getCentralReadScope() && scope === sessionBaselineReadScope && client === sessionSaveClient &&
+        !client.workingCopy() && cached.source === "central-hydration" && cached.serverBacked === true &&
+        cached.durable === false && centralState.cacheFallbackKeys?.includes(key) && centralState.metadata[key]?.revision > 0;
+    },
     getSessionSaveReviews: async () => (await getSessionSaveClient()).reviews(),
     getSessionCentralValue: async () => (await getSessionSaveClient()).centralValue(),
     getSetPiecesPendingState: async () => (await getSetPiecesSaveClient()).pendingState(),

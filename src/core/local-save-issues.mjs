@@ -19,7 +19,7 @@ export function createLocalSaveIssues({ readManifest, mutateManifest, status, ge
   };
 
   function report(key, message) {
-    const issue = { id: createId(), key, scope: scope(), message };
+    const issue = { id: createId(), key, scope: scope(), message, source: "write" };
     unpersisted.set(identity(issue), issue);
     const persisted = mutateManifest(manifest => {
       manifest.localSaveIssues = [...current(manifest).filter(row => identity(row) !== identity(issue)), issue];
@@ -76,5 +76,28 @@ export function createLocalSaveIssues({ readManifest, mutateManifest, status, ge
     return current(readManifest()).some(issue => issue.scope === owner);
   }
 
-  return { report, capture, resolve, error, hasCurrent };
+  // Earlier builds reported Chrome's failed Sessions cache refresh as an edit.
+  // A real edit reported by this build must never qualify for this migration.
+  let checkingCache = false;
+  async function reconcileSessionCache(manifest, bridge, onChange) {
+    const key = "football-session-planner-v3";
+    const owner = scope();
+    if (checkingCache || !owner || !bridge?.isSessionCacheConfirmed) return;
+    const message = `Failed to execute 'setItem' on 'Storage': Setting the value of '${key}' exceeded the quota.`;
+    const previous = stored(manifest).find(row => row.scope === owner && row.key === key && !row.source && row.message === message);
+    if (!previous) return;
+    checkingCache = true;
+    try {
+      if (!await bridge.isSessionCacheConfirmed() || owner !== scope()) return;
+      const latest = readManifest();
+      if (latest.entries?.[key]?.pendingCentralSync || latest.entries?.[key]?.localWritePrepared ||
+          !stored(latest).some(row => row.id === previous.id && row.scope === owner && row.message === message && row.key === key && !row.source)) return;
+      resolve({ key, scope: owner, ids: [previous.id] });
+      if (!stored(readManifest()).some(row => row.id === previous.id)) onChange();
+    } catch {
+      // An unavailable journal or unverified cache cannot clear a warning.
+    } finally { checkingCache = false; }
+  }
+
+  return { report, capture, resolve, error, hasCurrent, reconcileSessionCache };
 }

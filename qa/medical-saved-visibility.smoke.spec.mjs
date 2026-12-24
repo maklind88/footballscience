@@ -39,8 +39,9 @@ for (const deferredRead of (workspace === 'medical-team' ? [false, true] : [fals
       const setItem = Storage.prototype.setItem;
       window.__qaMedicalCacheFailures = 0;
       Storage.prototype.setItem = function(name, value) {
-        if (name === key && JSON.parse(String(value)).records?.some(record =>
-          record.id === 'qa-visible-record' && typeof record.actualParticipation === 'number')) {
+        // Fail the verified cache write, not a clinical edit or the initial empty read.
+        if (this === window.localStorage && name === key && window.footballScienceCentralState?.isCachingServerRead?.(key) &&
+            JSON.parse(String(value)).records?.some(record => record.id === 'qa-visible-record' && record.participation === 50)) {
           window.__qaMedicalCacheFailures++;
           throw new DOMException('Synthetic Medical cache quota', 'QuotaExceededError');
         }
@@ -95,6 +96,13 @@ for (const deferredRead of (workspace === 'medical-team' ? [false, true] : [fals
       await expect(page.getByRole('region', { name: 'Medical availability for selected session', exact: true }))
         .toContainText('1 limited');
     };
+    const verifyCache = async () => {
+      await expect.poll(() => page.evaluate(key => {
+        const bridge = window.footballScienceCentralState;
+        const { serverBacked, durable } = bridge.getCachedValueInfo(key);
+        return { serverBacked, durable, quota: bridge.isMedicalCacheFull(), failedWrite: window.__qaMedicalCacheFailures > 0 };
+      }, medicalKey)).toEqual({ serverBacked: true, durable: !cacheFailure, quota: cacheFailure, failedWrite: cacheFailure });
+    };
     await page.goto('/?workspace=' + workspace);
     await ready();
     if (deferredRead) {
@@ -108,13 +116,14 @@ for (const deferredRead of (workspace === 'medical-team' ? [false, true] : [fals
     }
     await medicalVisible(deferredRead);
     await sessionVisible();
+    await verifyCache();
     await page.reload();
     await ready();
     await page.getByRole('button', { name: 'Medical', exact: true }).click();
     await expect(page.getByLabel('Selected medical date', { exact: true })).toHaveValue(day);
     await sessionVisible();
     await medicalVisible();
-    if (cacheFailure) expect(await page.evaluate(() => window.__qaMedicalCacheFailures)).toBeGreaterThan(0);
+    await verifyCache();
     // Display initialization must not erase the centrally supplied record from the cache.
     expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).records.some(record => record.id === 'qa-visible-record'), medicalKey)).toBe(true);
   });

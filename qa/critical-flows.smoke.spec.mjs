@@ -8730,6 +8730,8 @@ test("Medical Room hides stale active players that were removed from Squad", asy
               date: "2026-05-19",
               status: "full",
               participation: 100,
+              // Keep standalone participation auto-close independent of the passive roster read.
+              actualParticipation: 100,
               rtpPhase: "full-training",
               createdAt: now,
               updatedAt: now,
@@ -8754,7 +8756,9 @@ test("Medical Room hides stale active players that were removed from Squad", asy
           ],
         })
       );
-      window.qaInitialMedicalRoster = window.localStorage.getItem(medicalStorageKey);
+      // Compare durable bytes directly. The app may expose a filtered view via getItem.
+      const read = Storage.prototype.getItem.bind(window.localStorage, medicalStorageKey);
+      window.qaMedicalRoster = { initial: read(), read };
     },
     { profileStorageKey: playerProfilesKey, medicalStorageKey: medicalKey, removedPlayerId }
   );
@@ -8774,10 +8778,11 @@ test("Medical Room hides stale active players that were removed from Squad", asy
   await expect(page.locator("#medicalTeamWorkspace")).not.toContainText("Cortnee Vine");
   // Passive reads hide stale rows but do not issue an explicit clinical archive.
   await expect(page.locator("#medicalTeamWorkspace")).toBeVisible();
-  expect(await page.evaluate(key => {
-    const initial = window.qaInitialMedicalRoster;
-    return Boolean(initial) && window.localStorage.getItem(key) === initial;
-  }, medicalKey)).toBe(true);
+  const { initial, stored } = await page.evaluate(() => ({
+    initial: window.qaMedicalRoster.initial, stored: window.qaMedicalRoster.read(),
+  }));
+  expect(initial).toContain("qa-cortnee-stale-record");
+  expect(stored).toBe(initial);
 });
 
 test("Medical Room keeps current selection when another removed Squad player gets archived", async ({ page }) => {

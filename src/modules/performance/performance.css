@@ -1,6 +1,7 @@
 @import url("./performance-session-review.css");
 @import url("./performance-workspace.css");
 @import url("./performance-register.css");
+@import url("./performance-flow.css");
 
 #performanceWorkspace.platform-module-shell {
   width: 100%;
@@ -102,7 +103,6 @@
   margin-bottom: 14px;
 }
 .pr-navigation, .pr-navigation > div { display: flex; flex-wrap: wrap; gap: 0 15px; }
-.pr-nav-analysis { padding-inline-start: 15px; border-inline-start: 1px solid var(--pr-line); }
 .pr-navigation button {
   padding: 10px 0 9px;
   border-radius: 0;
@@ -249,7 +249,6 @@
   body .platform-content .workspace-view .pr-header.workspace-top-card { align-items: stretch; flex-direction: column; }
   .pr-overview-main, .pr-overview-squad, .pr-microcycle-grid, .pr-detail-grid { grid-template-columns: minmax(0, 1fr); }
   .pr-room .pr-next-match { align-self: stretch; }
-  .pr-nav-analysis { padding-inline-start: 0; border-inline-start: 0; }
 }
 
 @media (max-width: 520px) {

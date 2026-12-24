@@ -1,3 +1,4 @@
+import { sessionResponses } from "./performance-session-responses.mjs";
 import { loadMetrics, planningRole, previewTeamTargets } from "./performance-load-plan.mjs";
 import { availabilityLabels, dateLabel, participationStatus } from "./performance-overview.mjs";
 import { createSessionComparison, trainingPlanAverage } from "./performance-session-review-data.mjs";
@@ -81,7 +82,7 @@ function analysis(context, metric, comparison) {
   const explanation = unconfirmed ? "Confirm speed zones before comparing" : !planned.length ? "No targets for this measure"
     : !measured.length ? "No verified GPS for this measure" : "Plan and GPS cover different players";
   const delta = comparison.count ? deltaText(comparison.actual, comparison.plan, metric) : "";
-  return `<div class="pr-review-summary">
+  return `<div class="pr-review-summary" data-paired="${comparison.count > 0}">
     <div class="pr-review-pair">
       <span>${comparison.count ? "Comparable avg per player" : "Session comparison"}</span>
       ${comparison.count ? `<div><strong>${formatGpsValue(comparison.plan, metric)}</strong><span>Plan</span></div>
@@ -94,7 +95,7 @@ function analysis(context, metric, comparison) {
       <div><dt>Session plan avg</dt><dd>${formatGpsValue(planAverage, metric)}</dd><small>${planned.length} of ${players.length} players planned</small></div>
       <div><dt data-pr-review-week-label>Training week plan avg</dt><dd data-pr-review-week-avg>${formatGpsValue(weekAverage.count ? weekAverage.total / weekAverage.count : null, metric)}</dd><small data-pr-review-week-count>${weekAverage.count} of ${players.length} players planned</small></div>
     </dl>
-    ${unconfirmed ? `<p class="pr-quality-note">${unconfirmed} players with unconfirmed zones.
+    ${unconfirmed ? `<p class="pr-quality-note">${unconfirmed} ${unconfirmed === 1 ? "player" : "players"} with unconfirmed zones.
       <button type="button" class="pr-link" data-pr-action="view" data-pr-value="data">Review data ›</button></p>` : ""}
   </div>`;
 }
@@ -114,28 +115,8 @@ function renderDayPlan(day, activity, escape) {
   </details>`;
 }
 
-function sessionRpe(view, activityId, players, automatic) {
-  if (!view || view.phase !== "ready") return null;
-  const playerIds = new Set(players.map(({ id }) => id));
-  const ratings = new Map(view.rpe.filter((row) => row.activityId === activityId && playerIds.has(row.playerId))
-    .map(({ playerId, rating }) => [playerId, rating]));
-  if (automatic) {
-    for (const id of view.linkedPlayerIds) {
-      if (playerIds.has(id) && !ratings.has(id)) ratings.set(id, null);
-    }
-  }
-  return ratings;
-}
-
-function renderSessionRpe(view, ratings, activity, escape) {
+function renderSessionRpe(view, { average, status }, activity, escape) {
   if (!view) return "";
-  const answered = ratings ? [...ratings.values()].filter(Number.isInteger) : [];
-  const average = answered.length ? answered.reduce((sum, rating) => sum + rating, 0) / answered.length : null;
-  const status = view.phase === "loading" ? "Loading responses…"
-    : view.phase === "error" ? "Responses are temporarily unavailable."
-      : activity?.autoRpe ? `Available in the player app · ${answered.length} of ${ratings.size} eligible players responded`
-        : ratings.size ? `${answered.length} of ${ratings.size} assigned players responded`
-          : activity?.canOpen === false ? "RPE opens after the activity." : "RPE has not been opened for this activity.";
   return `<div class="pr-review-rpe" aria-label="Session RPE">
     <strong>Session RPE</strong>
     ${average === null ? "" : `<b>${timeFormat.format(average)} / 10 average</b>`}
@@ -189,7 +170,7 @@ export function renderSessionReview(context, renderEditor) {
   const metric = loadMetrics.find(({ key }) => key === reviewMetric);
   const comparison = createSessionComparison(players, activity.id, metric, context.draft.getTargets, context.gps);
   const rpeActivity = reviewCheckins?.activities?.find(({ id }) => id === activity.id);
-  const ratings = sessionRpe(reviewCheckins, activity.id, players, rpeActivity?.autoRpe);
+  const responses = sessionResponses(reviewCheckins, activity.id, players, rpeActivity);
   return `<section class="pr-session-review" aria-label="Session review">
     ${strip}
     ${sessionHeading(context)}
@@ -199,11 +180,11 @@ export function renderSessionReview(context, renderEditor) {
     </div>
     ${analysis({ ...context, players }, metric, comparison)}
     ${renderDayPlan(day, activity, context.escape)}
-    ${renderSessionRpe(reviewCheckins, ratings, rpeActivity, context.escape)}
+    ${renderSessionRpe(reviewCheckins, responses, rpeActivity, context.escape)}
     ${match ? '<p class="pr-review-minute-note">Match GPS time is the recorded device session. Official playing minutes are unavailable.</p>' : ""}
     ${reviewEditing
       ? renderEditor({ ...context, showGps: true, reviewMode: true })
-      : players.length ? comparisonTable(context, metric, comparison, ratings) : '<p class="pr-review-empty">No Squad players for this week.</p>'}
+      : players.length ? comparisonTable(context, metric, comparison, responses.ratings) : '<p class="pr-review-empty">No Squad players for this week.</p>'}
   </section>`;
 }
 

@@ -59,6 +59,7 @@ export function createPerformanceSurfaceRuntime({
         loadPlanningEnabled: canRead("player-profiles") && canRead("schedule"),
         getLoadPlanToken: getAuth()?.isDevMode?.() === true ? null : getAuthToken,
         canUseCheckins: () => checkinStaffRoles.has(getUser()?.role),
+        openTeamWeek: params.get("performancePlan") === "team-week",
         openCheckins: params.get("performancePlan") === "checkins",
         openCoach: () => params.get("performancePlan") === "coach" ||
           (!params.has("performancePlan") && getUser()?.role === "coach"),

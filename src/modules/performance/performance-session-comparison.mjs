@@ -63,7 +63,7 @@ export function renderComparisonTable({ review, players, selected, gps, escape, 
       ${players.map((player) => `<option value="${escape(player.id)}"${player.id === selected?.id ? " selected" : ""}>${escape(player.name)}</option>`).join("")}
     </select></label>
   </div>
-  ${held ? `<p class="pr-quality-note">Unconfirmed speed zones · HSR or sprint excluded for ${held} players.
+  ${held ? `<p class="pr-quality-note">Unconfirmed speed zones · HSR or sprint excluded for ${held} ${held === 1 ? "player" : "players"}.
     <button class="pr-link" type="button" data-pr-action="view" data-pr-value="data">Review data ›</button></p>` : ""}
   ${sections.some(section => section.measures.length) ? `<div class="pr-comparison-scroll" tabindex="0" role="region" aria-label="Scrollable GPS comparison">
     <table class="pr-table pr-comparison-table">

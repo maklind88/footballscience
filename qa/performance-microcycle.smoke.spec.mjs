@@ -13,6 +13,7 @@ test("the load plan uses position references and updates the team week from indi
   await expect(workbench.getByRole("row", { name: /Training week/ })).toContainText("15 / 18 activity targets set");
   await page.screenshot({ path: testInfo.outputPath("microcycle-team.png"), fullPage: true });
 
+  await workbench.getByText("Week tools", { exact: true }).click();
   await workbench.getByRole("button", { name: "Player plan" }).click();
   const reference = workbench.getByRole("term").filter({ hasText: "HSR reference" }).locator("..");
   await expect(reference).toContainText("650 m");
@@ -40,6 +41,7 @@ test("the load plan uses position references and updates the team week from indi
   await expect(teamTraining).toContainText("5.15");
   await expect(teamTraining).toContainText("364");
   await expect(teamTraining).toContainText("75");
+  await workbench.getByText("Week tools", { exact: true }).click();
   await workbench.getByRole("button", { name: "Player plan" }).click();
   await workbench.getByRole("combobox", { name: "Player", exact: true }).selectOption("alex");
   const sprint = workbench.getByRole("textbox", { name: /Team training.*Sprint distance/ });
@@ -54,6 +56,7 @@ test("the mobile preview keeps the week and player controls usable", async ({ pa
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/qa/performance-microcycle-preview.html");
   const workbench = page.locator(".pr-plan-workbench");
+  await workbench.getByText("Week tools", { exact: true }).click();
   await workbench.getByRole("button", { name: "Player plan" }).click();
   await expect(workbench.getByRole("combobox", { name: "Player", exact: true })).toBeVisible();
   await expect(workbench.getByRole("button", { name: "Save player plan" })).toBeVisible();

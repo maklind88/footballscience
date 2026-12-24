@@ -1,3 +1,4 @@
+import { navigation } from "./performance-navigation.mjs";
 import { renderBalance, renderMethod } from "./performance-balance.mjs";
 import { renderBriefing } from "./performance-briefing.mjs";
 import { positionGroup } from "./performance-squad-roster.mjs";
@@ -14,7 +15,7 @@ import { referenceStrip, renderLoadPlanning } from "./performance-load-plan-rend
 
 export const performanceViews = Object.freeze({
   "load-plan": "Team week",
-  overview: "Today",
+  overview: "Overview",
   coach: "Coach view",
   microcycle: "Microcycle",
   season: "Season Monitoring",
@@ -38,36 +39,6 @@ const unavailableMetrics = {
   rpe: "Requires check-in access",
   testing: "Requires Performance staff access",
 };
-const sections = [
-  ["overview", "Today", ["overview", "checkins", "exposure", "session"]],
-  ["load-plan", "Team week", ["load-plan", "microcycle", "drills", "balance", "method"]],
-  ["players", "Players", ["players", "player", "positions", "testing"]],
-  ["season", "Monitoring", ["season"]],
-  ["data", "Data", ["data", "gps-history", "intake"]],
-];
-
-function navigation(ctx) {
-  const { view, escape } = ctx;
-  const current = view === "load-plan" && ctx.planning?.mode !== "team" ? "player" : view;
-  const visible = sections.filter(([key]) => key !== "load-plan" || ctx.loadPlanningEnabled);
-  const active = visible.find(([, , views]) => views.includes(current))?.[0];
-  const primary = visible.map(([key, label]) => action(escape, "view", key, label,
-    `${key === active ? ' aria-current="page"' : ""}${key === "load-plan" ? ' aria-label="Open Team week"' : ""}`)).join("");
-  const secondary = {
-    overview: [["overview", "Day brief"], ...(ctx.checkinsEnabled ? [["checkins", "Wellness & RPE"], ["exposure", "Participation"]] : []), ["session", "Session details"]],
-    "load-plan": [["load-plan", "Workload"], ["balance", "Week balance"], ["microcycle", "Week structure"], ["drills", "Drill Library"], ["method", "References"]],
-    players: [["players", "Squad"], ["positions", "Positions"], ["testing", "Testing"]],
-    season: [],
-    data: [["data", "Data Review"], ...(ctx.checkinsEnabled ? [["intake","Add data"]] : []), ...(ctx.gpsHistoryEnabled ? [["gps-history", "GPS History"]] : [])],
-  }[active] ?? [];
-  const links = secondary.map(([key, label]) => action(escape, "view", key, label,
-    ` aria-pressed="${view === key}"`)).join("");
-  const compare = active === "season" && ctx.loadPlanningEnabled
-    ? action(escape, "open-compare", "", "Compare session ›") : "";
-  const plans = active === "players" && ctx.loadPlanningEnabled && view !== "load-plan"
-    ? action(escape, "open-baselines", "", "Baselines") : "";
-  return { primary, links: links + compare + plans };
-}
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const minutes = (value) => value == null ? "—" : `${number.format(value)} min`;
 
@@ -276,7 +247,7 @@ function dataReview(ctx) {
 
 export function renderPerformanceRoom(ctx) {
   const { escape, date, teamName, teamLogo, view, overview } = ctx;
-  const nav = navigation(ctx);
+  const nav = navigation(ctx, action);
   const match = overview.nextMatch;
   const heading = performanceViews[view] || (view === "session" ? "Session Details" : "Player Profile");
   const register = () => ctx.checkinsEnabled
@@ -310,10 +281,9 @@ export function renderPerformanceRoom(ctx) {
         ` class="pr-next-match workspace-top-card__actions" data-pr-date="${match.date}" title="${escape(match.title || "Match")}"`) : ""}
     </header>
     <div class="pr-toolbar">
-      <nav class="pr-navigation" aria-label="Performance Room">${nav.primary}</nav>
+      ${nav.primary ? `<nav class="pr-navigation" aria-label="Performance Room">${nav.primary}</nav>` : ""}
+      <div class="pr-tools">${nav.tools}</div>
       <div class="pr-dates">
-        ${action(escape, "view", view === "coach" ? (ctx.loadPlanningEnabled ? "load-plan" : "overview") : "coach",
-          view === "coach" ? "Exit coach view" : "Coach view", ` class="pr-coach-toggle" aria-pressed="${view === "coach"}"`)}
         ${action(escape, "week", "-1", "‹", ' aria-label="Previous week"')}
         <label class="pr-date-picker"><span class="pr-visually-hidden">Selected date</span><input type="date" data-pr-date-picker data-pr-focus="date-picker" value="${date}"></label>
         ${action(escape, "week", "1", "›", ' aria-label="Next week"')}

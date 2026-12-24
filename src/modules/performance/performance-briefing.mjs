@@ -1,3 +1,5 @@
+import { sessionResponses } from "./performance-session-responses.mjs";
+import { renderDayLoad, renderWeekPlot } from "./performance-day-load.mjs";
 import { dateLabel } from "./performance-overview.mjs";
 import { averageLoad, loadMetrics, summarizeSquadWeek } from "./performance-load-plan.mjs";
 import { createSessionComparison } from "./performance-session-review-data.mjs";
@@ -14,6 +16,16 @@ function reviewLink(activity, escape, label) {
 function coverage(rows, key) {
   const values = rows.map(row => row[key]).filter(Number.isFinite);
   return { count: values.length, total: values.reduce((n, value) => n + value, 0) };
+}
+
+function extraAverages(records) {
+  const extras = [["GPS time", "sessionDurationMinutes", "min"], ["HML", "hml", "m"], ["Top speed", "maxSpeed", "km/h"],
+    ["Accelerations", "accelerations", ""], ["Decelerations", "decelerations", ""]].flatMap(([label, key, unit]) => {
+    const data = coverage(records.map(row => key === "sessionDurationMinutes" ? row : row.metrics), key);
+    if (!data.count) return [];
+    return [`<div><dt>${label}</dt><dd>${Number((data.total / data.count).toFixed(1))} ${unit} <small>· ${data.count} ${data.count === 1 ? "player" : "players"}</small></dd></div>`];
+  });
+  return extras.length ? `<details><summary>GPS averages · ${extras.length} more ${extras.length === 1 ? "measure" : "measures"}</summary><dl class="pr-brief-extras">${extras.join("")}</dl></details>` : "";
 }
 
 function sessionSummary(activity, planning, escape) {
@@ -50,12 +62,6 @@ function sessionSummary(activity, planning, escape) {
   });
   const records = teamPlayers.map(({ id }) => gps.getActual(id, activity.id)).filter(Boolean);
   const measured = records.length;
-  const extras = [["GPS time", "sessionDurationMinutes", "min"], ["HML", "hml", "m"], ["Top speed", "maxSpeed", "km/h"],
-    ["Accelerations", "accelerations", ""], ["Decelerations", "decelerations", ""]].flatMap(([label, key, unit]) => {
-    const data = coverage(records.map(row => key === "sessionDurationMinutes" ? row : row.metrics), key);
-    if (!data.count) return [];
-    return [`<div><dt>${label}</dt><dd>${Number((data.total / data.count).toFixed(1))} ${unit} <small>· ${data.count} players</small></dd></div>`];
-  });
   const status = gps.status === "ready" ? `${measured} of ${teamPlayers.length} with linked GPS`
     : gps.status === "unavailable" ? "GPS temporarily unavailable" : "GPS not connected";
   return `<article class="pr-brief-session">
@@ -65,7 +71,7 @@ function sessionSummary(activity, planning, escape) {
     ${differences.length ? `<details><summary>Distance differences · ${differences.length} ${differences.length === 1 ? "player" : "players"}</summary>
       <table class="pr-brief-table"><thead><tr><th>Player</th><th>Plan</th><th>GPS</th><th>Δ</th></tr></thead>
       <tbody>${differences.join("")}</tbody></table></details>` : ""}
-    ${extras.length ? `<details><summary>GPS averages · ${extras.length} more measures</summary><dl class="pr-brief-extras">${extras.join("")}</dl></details>` : ""}
+    ${extraAverages(records)}
     </article>`;
 }
 
@@ -104,25 +110,23 @@ function availability({ overview: { squad, counts }, escape }) {
   </section>`;
 }
 
-function checkinSummary({ reviewCheckins: data, date, escape }, activities) {
-  if (!data) return "";
-  if (data.phase !== "ready") return `<p role="status">${data.phase === "loading" ? "Loading check-ins…" : "Check-ins unavailable"}</p>`;
+function checkinSummary({ reviewCheckins: data, date, escape, checkinsEnabled }, activity) {
+  if (!checkinsEnabled) return "";
+  const selected = data?.activities?.find(item => item.id === activity?.id && item.date === date);
+  const wellness = data?.phase === "loading" ? "Wellness &amp; RPE" : selected ? action("session-checkins", escape(selected.id), "Wellness &amp; RPE", `data-pr-date="${date}"`)
+    : action("view", "checkins", "Wellness &amp; RPE");
+  const links = `<header><h3>${wellness}</h3>
+    ${action("view", "exposure", "Participation")}</header>`;
+  if (!data) return links;
+  if (data.phase !== "ready") return `${links}<p role="status">${data.phase === "loading" ? "Loading check-ins…" : "Check-ins unavailable"}</p>`;
   const answers = new Set(data.wellness.filter(item => item.date === date).map(item => item.playerId));
-  const ratings = data.rpe.filter(row => activities.some(activity => activity.id === row.activityId) && Number.isInteger(row.rating));
-  const totals = activities.map(activity => {
-    const requests = data.rpe.filter(row => row.activityId === activity.id);
-    const submitted = requests.filter(row => Number.isInteger(row.rating)).length;
-    const auto = data.activities?.find(a => a.id === activity.id)?.autoRpe;
-    const expected = auto ? new Set([...data.linkedPlayerIds,...requests.map(row=>row.playerId)]).size : requests.length;
-    const count = expected ? submitted+" of "+expected+(auto?" eligible players responded":" assigned players responded") : "No RPE requests";
-    return `<p>${escape(activity.title || activity.type)} · ${count}</p>`;
-  });
+  const responses = activity ? sessionResponses(data, activity.id, data.players, selected) : null;
   const waiting = data.players.filter(player => !answers.has(player.id));
-  return `<section class="pr-brief-checkins"><header><h3>${action("view", "checkins", "Wellness &amp; RPE ›")}</h3>
-    <span>${data.linkedPlayerIds.length} of ${data.players.length} accounts linked</span></header>
-    <p>${answers.size} wellness entries · ${ratings.length} session ratings</p>
-    ${totals.join("")}
-    ${activities.length ? action("view", "exposure", "Minutes & session RPE ›") : ""}
+  return `<section class="pr-brief-checkins">${links}
+    <p>${answers.size} of ${data.players.length} wellness entries</p>
+    ${responses ? `<p>${responses.average == null ? "" : `<b>RPE ${Number(responses.average.toFixed(1))} / 10</b> · `}
+      <span>${responses.status}</span></p>` : ""}
+    <p>${data.linkedPlayerIds.length} of ${data.players.length} accounts linked</p>
     ${waiting.length ? `<details><summary>${waiting.length} without wellness</summary>
       ${waiting.map(player => action("player-checkins", escape(player.id), escape(player.name) + " ›")).join(" ")}</details>` : ""}
     </section>`;
@@ -150,9 +154,33 @@ export function renderBriefing(ctx) {
   const plan = day.plan?.minutes;
   const context = [day.matchDay, day.physicalLoad, plan != null ? `${plan} min planned${day.plan.hasUntimedBlocks ? " (timed blocks)" : ""}` : ""].filter(Boolean);
   const missing = !planning ? "Squad and Schedule access required." : planning.phase === "error" ? "Plan unavailable." : "Loading plan…";
+  if (!coach) {
+    const activity = ready ? planning.review.activity : null;
+    const info = [activities.length > 1 ? "" : activity?.time, planning?.review.day?.matchContext || day.matchDay, day.physicalLoad,
+      plan != null ? `${plan} min planned${day.plan.hasUntimedBlocks ? " (timed blocks)" : ""}${activities.length > 1 ? " (day)" : ""}` : ""
+    ].filter(Boolean);
+    const title = activity?.title || activity?.type || (!ready && day.events.find(item => ["training","recovery","match"].includes(item.type))?.title)
+      || day.sessionType || "No session scheduled";
+    const detail = action("view", "session", "Session details");
+    return `<section class="pr-brief pr-panel pr-overview">
+      <header class="pr-brief-head"><div>
+        <p>${dateLabel(date, {weekday:"long", day:"numeric", month:"long"})}${ready && planning.gps.sample ? " · Example GPS data" : ""}</p>
+        <h2>${escape(title)}</h2>
+      </div><div class="pr-session-info">${escape(info.join(" · "))} ${detail}</div></header>
+      <div class="pr-brief-body"><div>
+        ${ready ? renderDayLoad(ctx) : `<p role="status">${missing} ${planning?.phase === "error" ? action("plan-reload", "", "Retry") : ""}</p>`}
+        ${activity ? extraAverages(planning.teamPlayers.map(p => planning.gps.getActual(p.id, activity.id)).filter(Boolean)) : ""}
+        ${!activity && previous ? `<p class="pr-last-session">${reviewLink(previous, escape,
+          "Last measured session · " + dateLabel(previous.date) + " · " + escape(previous.title || previous.type) + " ›")}</p>` : ""}
+        ${ready ? renderWeekPlot(ctx) : ""}
+      </div><aside>
+        ${planning?.phase === "loading" ? "" : availability(ctx)}
+        ${checkinSummary(ctx, activity)}
+      </aside></div></section>`;
+  }
   return `<section class="pr-brief pr-panel">
     <header class="pr-brief-head">
-      <div><p>${coach ? "Coach view" : "Today"} · ${dateLabel(date, { weekday: "long", day: "numeric", month: "long" })}</p>
+      <div><p>Coach view${ready && planning.gps.sample ? " · Example GPS data" : ""} · ${dateLabel(date, { weekday: "long", day: "numeric", month: "long" })}</p>
       <h2>${escape((ready ? activities : day.events).filter(event => ["training", "recovery", "match"].includes(event.type))
         .map(event => event.title || event.type).join(" · ") || day.sessionType || "No session scheduled")}</h2></div>
       <strong>${escape(context.join(" · "))}</strong>
@@ -164,7 +192,7 @@ export function renderBriefing(ctx) {
       ${previous ? `<details class="pr-brief-previous"${activities.length ? "" : " open"}><summary>Last measured session this week · ${dateLabel(previous.date)}</summary>${sessionSummary(previous, planning, escape)}</details>` : ""}
       ${ready ? weekSummary(planning, date) : ""}
       <p class="pr-footnote">When players have both a plan and verified GPS, the session row compares those players. All other averages show their own coverage.</p>
-    </div><aside>${planning?.phase === "loading" ? "" : availability(ctx)}${coach ? "" : checkinSummary(ctx, activities)}
+    </div><aside>${planning?.phase === "loading" ? "" : availability(ctx)}
       ${day.plan?.blocks.length ? `<details class="pr-brief-blocks"><summary>Session Planner · ${day.plan.blocks.length} blocks</summary>
         ${day.plan.blocks.map(block => `<div>${escape(block.title)} <b>${block.minutes == null ? "—" : block.minutes + " min"}</b></div>`).join("")}</details>` : ""}
     </aside></div>

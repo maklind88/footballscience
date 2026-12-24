@@ -131,13 +131,16 @@ export function renderLoadPlanning(context) {
     (teamView === "activities" && canEdit && activityId && feedbackForm === "team-activity"));
   const panels = { team: renderTeamWeek, player: playerPlan, references: referencesView };
   const modes = [["team", "Team week"], ["player", "Player plan"], ["references", "Baselines"]];
+  const links = modes.filter(([id]) => id !== mode).map(([id, label]) =>
+    `<button type="button" class="pr-source" data-pr-action="plan-mode" data-pr-value="${id}" data-pr-focus="plan-mode:${id}">${label}</button>`).join("");
+  const weekTools = [["balance","Week balance"], ["microcycle","Week structure"], ["drills","Drill Library"], ["method","References"]]
+    .map(([id, title]) => `<button type="button" data-pr-action="view" data-pr-value="${id}">${title}</button>`).join("");
   return `<section class="pr-plan-workbench pr-panel">
     <header class="pr-plan-heading">
-      <div><h2>${modes.find(([id]) => id === mode)[1]}</h2><p>${rangeLabel(days)} · <span>${label}</span></p></div>
-      <div class="pr-plan-mode-switches" role="group" aria-label="Load plan view">
-        ${modes.filter(([id]) => id !== mode).map(([id, label]) =>
-          `<button type="button" class="pr-source" data-pr-action="plan-mode" data-pr-value="${id}" data-pr-focus="plan-mode:${id}">${label}</button>`).join("")}
-      </div>
+      <div><h2>${mode === "team" ? rangeLabel(days) : modes.find(([id]) => id === mode)[1]}</h2>
+        <p>${mode === "team" ? "" : rangeLabel(days) + " · "}<span>${label}</span></p></div>
+      ${mode === "team" ? `<details class="pr-week-tools"><summary>Week tools</summary><div>${weekTools}${links}</div></details>`
+        : `<div class="pr-plan-mode-switches" role="group" aria-label="Load plan view">${links}</div>`}
     </header>
     ${phase === "ready" ? panels[mode](context) : ""}
     <p class="pr-plan-status${inlineFeedback ? " pr-plan-status-inline" : ""}" role="status">${phase === "loading" ? "Loading saved plans…" : escape(status)}</p>

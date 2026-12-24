@@ -35,6 +35,7 @@ export function createPerformanceSurface(context) {
     render();
   });
   let balance;
+  let overviewMetric = "distance";
   let trend = "distance";
   let checkinPlayer = "";
   let scope;
@@ -63,7 +64,7 @@ export function createPerformanceSurface(context) {
     if (scope !== activeScope) {
       scope = activeScope;
       const profileId = context.initialLoadPlanPlayer?.();
-      view = loadPlan ? "load-plan" : "overview";
+      view = loadPlan && (profileId || context.isSampleLoadPlan || context.openTeamWeek) ? "load-plan" : "overview";
       if (!profileId && context.openCoach?.()) view = "coach";
       if (gpsHistory && context.openGpsHistory) view = "gps-history";
       if (canOpenCheckins() && context.openCheckins) view = "checkins";
@@ -71,6 +72,7 @@ export function createPerformanceSurface(context) {
       const requestedDate = context.initialLoadPlanDate;
       date = isValidDate(requestedDate) ? requestedDate : getToday();
       playerId = "";
+      overviewMetric = "distance";
       metric = "minutes";
       balance = { metric:"distance", match:false, group:"" };
       range = "7";
@@ -90,7 +92,7 @@ export function createPerformanceSurface(context) {
     }
     if (["checkins","intake","exposure"].includes(view) && !canOpenCheckins()) {
       checkins?.reset();
-      view = loadPlan ? "load-plan" : "overview";
+      view = "overview";
     }
     const sources = adapter.read(date, { includeDrills: view === "drills" });
     const overview = createPerformanceOverview({ date, ...sources });
@@ -123,7 +125,7 @@ export function createPerformanceSurface(context) {
     const previousMatrix = root.querySelector(".pr-week-grid-wrap");
     const matrixScroll = previousMatrix ? { left: previousMatrix.scrollLeft, top: previousMatrix.scrollTop } : null;
     root.innerHTML = renderPerformanceRoom({
-      overview, sources, summary, measuredRange, date, today: getToday(), view, metric, balance, trend, range, playerId, availabilityFilter,
+      overview, sources, summary, measuredRange, date, today: getToday(), view, metric, overviewMetric, balance, trend, range, playerId, availabilityFilter,
       canRead: context.isSampleLoadPlan ? () => false : canRead,
       escape: context.escapeHtml, teamName: getTeamName(), teamLogo: getLogo(team || {}),
       planning, history, participation, checkinView, reviewCheckins, checkinsEnabled: canOpenCheckins(), gpsHistoryEnabled: Boolean(gpsHistory), loadPlanningEnabled: Boolean(loadPlan), isSample: context.isSampleLoadPlan,
@@ -166,21 +168,29 @@ export function createPerformanceSurface(context) {
         if (view === "checkins") checkinPlayer = "";
         if (view === "players") availabilityFilter = "all";
         break;
+      case "overview-metric":
+        if (view !== "overview" || !["distance", "hsr", "sprint"].includes(prValue)) return;
+        overviewMetric = prValue;
+        break;
+      case "overview-activity":
+        if (view !== "overview" || !loadPlan?.setMode("team") || !loadPlan.selectTeamView("review") ||
+          loadPlan.setReviewSelection(prValue, false) !== date) return;
+        break;
+      case "open-targets":
+      case "open-compare":
       case "open-review":
-        if (!loadPlan?.setMode("team") || !loadPlan.selectTeamView("review")) return;
-        if (prValue && isValidDate(prDate) && loadPlan.setReviewSelection(prValue, false)) date = prDate;
+        if (!loadPlan?.setMode("team") || !loadPlan.selectTeamView(prAction === "open-compare" ? "compare" : "review")) return;
+        if (prValue) {
+          if (!isValidDate(prDate) || loadPlan.setReviewSelection(prValue, false) !== prDate) return;
+          date = prDate;
+        }
+        if (prAction === "open-targets" && (!prValue || !loadPlan.setReviewEditing(prValue))) return;
         view = "load-plan";
         break;
       case "open-baselines":
         if (!loadPlan?.selectReference("team")) return;
         view = "load-plan";
         break;
-      case "open-compare":
-        if (!loadPlan?.setMode("team") || !loadPlan.selectTeamView("compare")) return;
-        view = "load-plan";
-        focusKey = "detail-title";
-        render();
-        return;
       case "player-checkins":
         if (!canOpenCheckins() || !prValue) return;
         checkinPlayer = prValue;
@@ -193,7 +203,7 @@ export function createPerformanceSurface(context) {
         checkins.reset({ keepActivity: true });
         break;
       case "session-checkins":
-        if (view !== "load-plan" || !canOpenCheckins() || !isValidDate(prDate) || !checkins.selectActivity(prValue)) return;
+        if (!["load-plan", "overview"].includes(view) || !canOpenCheckins() || !isValidDate(prDate) || checkins.selectActivity(prValue) !== prDate) return;
         date = prDate;
         checkinPlayer = "";
         view = "checkins";
@@ -307,10 +317,12 @@ export function createPerformanceSurface(context) {
     focusKey = control.dataset.prFocus;
     if (view !== "season") gpsRange?.reset();
     if (!["checkins", "load-plan", "overview", "exposure"].includes(view)) checkins?.reset();
-    if (["availability", "player", "plan-mode"].includes(prAction) || (prAction === "view" && !control.closest(".pr-navigation"))) {
+    if (["availability", "player", "plan-mode", "open-review", "open-targets", "open-compare"].includes(prAction) || (prAction === "view" && !control.closest(".pr-navigation"))) {
       focusKey = "detail-title";
     }
     render();
+    if (prAction === "open-targets") root.querySelector(".pr-review-editor")?.scrollIntoView({ block: "start" });
+    if (view === "overview" && prAction === "day") root.querySelector(".pr-brief-head")?.scrollIntoView({ block: "nearest" });
   });
 
   root.addEventListener("change", (event) => {

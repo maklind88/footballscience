@@ -1,0 +1,235 @@
+/* Keep the workspace identity, date and main navigation in the platform shell. */
+#performanceWorkspace .pr-room {
+  --pr-rule: color-mix(in srgb, var(--pr-text) 12%, transparent);
+  --pr-tint: color-mix(in srgb, var(--pr-blue) 8%, var(--pr-bg));
+  --pr-plan: color-mix(in srgb, var(--pr-muted) 52%, var(--pr-bg));
+  font-variant-numeric: tabular-nums;
+}
+#performanceWorkspace .pr-header { margin-bottom: 6px; }
+#performanceWorkspace .pr-next-match {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end;
+  gap: 3px 9px; padding: 6px 0; width: auto; min-width: 0;
+  background: transparent; border: 0; box-shadow: none;
+}
+#performanceWorkspace .pr-next-match strong { font-size: 14px; }
+#performanceWorkspace .pr-next-match:hover strong { color: var(--pr-blue); }
+#performanceWorkspace .pr-toolbar {
+  display: grid; grid-template-columns: 1fr auto auto; gap: 8px clamp(12px,2vw,28px);
+  align-items: center; border-color: var(--pr-rule); margin-bottom: 12px;
+}
+#performanceWorkspace .pr-tools { display: flex; align-items: center; gap: 18px; }
+#performanceWorkspace .pr-tools button {
+  padding: 8px 0; color: var(--pr-muted); font-size: 13px; font-weight: 550;
+}
+#performanceWorkspace .pr-tools button:is(:hover,[aria-pressed=true]) { color: var(--pr-blue); }
+#performanceWorkspace .pr-dates { padding: 0; gap: 0; }
+#performanceWorkspace .pr-dates :is(button,label) {
+  border: none; background: transparent; min-height: 32px; padding: 5px; align-content: center;
+}
+#performanceWorkspace .pr-dates button:is(:hover,:focus-visible) { background: var(--pr-hover); }
+#performanceWorkspace .pr-dates button[data-pr-action="week"] { font-size: 20px; width: 32px; line-height: 1; }
+#performanceWorkspace .pr-dates button[data-pr-action="today"] { font-size: 13px; color: var(--pr-blue); }
+#performanceWorkspace .pr-dates input { font-size: 13px; color: var(--pr-text); }
+#performanceWorkspace .pr-content > .pr-panel {
+  border-color: var(--pr-rule); border-radius: 15px; box-shadow: none;
+}
+#performanceWorkspace .pr-brief { padding: clamp(18px,2.4vw,36px); }
+#performanceWorkspace .pr-brief-head { gap: 10px; border-color: var(--pr-rule); align-items: end; }
+#performanceWorkspace .pr-brief-head p { font-size: 14px; font-weight: 500; }
+#performanceWorkspace .pr-brief-head h2 { letter-spacing: -.04em; line-height: 1.14; }
+.pr-room .pr-session-info {
+  display: flex; align-items: baseline; gap: 6px 16px; flex-wrap: wrap;
+  font-size: 14px; color: var(--pr-muted);
+}
+.pr-room .pr-session-info .pr-link { margin: 0; padding: 0; font-size: inherit; }
+#performanceWorkspace .pr-overview .pr-brief-body {
+  grid-template-columns: minmax(0, 2fr) minmax(268px, 1fr); gap: clamp(22px,3.6vw,60px);
+}
+#performanceWorkspace .pr-brief-body aside { border-color: var(--pr-rule); grid-row: auto; }
+#performanceWorkspace .pr-brief-group { border-color: var(--pr-rule); padding: 10px 0; }
+#performanceWorkspace .pr-brief-group p { font-size: 13px; line-height: 1.55; margin-top: 3px; }
+#performanceWorkspace .pr-brief-group .pr-link { padding: 0; margin: 0; font-size: 14px; }
+#performanceWorkspace .pr-brief-checkins { line-height: 1.6; }
+#performanceWorkspace .pr-brief-checkins header { padding-top: 26px; }
+#performanceWorkspace .pr-brief-checkins h3 .pr-link { color: var(--pr-text); }
+#performanceWorkspace .pr-brief-checkins h3 .pr-link:hover { color: var(--pr-blue); }
+#performanceWorkspace .pr-brief-checkins p { margin: 3px 0; font-size: 13px; }
+
+.pr-room .pr-reading { margin: 22px 0 12px; }
+.pr-room .pr-reading h3 span { font-size: 13px; letter-spacing: 0; margin-left: 7px; color: var(--pr-muted); font-weight: 460; }
+.pr-room .pr-reading dl {
+  display: grid; margin: 19px 0 0; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px;
+}
+.pr-room .pr-reading dl > div + div { border-left: 1px solid var(--pr-rule); padding-left: clamp(10px,2vw,28px); }
+.pr-room .pr-reading :is(dt,dd,small) { color: var(--pr-muted); font-size: 13px; margin: 0; }
+.pr-room .pr-reading dt { color: var(--pr-text); font-weight: 540; }
+.pr-room .pr-reading dt + dd {
+  font-size: clamp(25px,2.6vw,40px); color: var(--pr-text); font-weight: 610; line-height: 1.2;
+  letter-spacing: -.045em; margin: 5px 0; overflow-wrap: anywhere;
+}
+.pr-room .pr-reading dt + dd small { font-size: .55em; font-weight: 500; letter-spacing: -.025em; }
+.pr-room .pr-reading dl span { display: block; font-size: 14px; font-weight: 540; margin-top: 8px; }
+.pr-room .pr-reading dl div > small { font-size: 12px; }
+#performanceWorkspace .pr-day-note { margin-top: 18px; color: var(--pr-muted); font-size: 13px; }
+.pr-room .pr-day-actions { display: flex; gap: 6px 20px; flex-wrap: wrap; margin: 18px 0 2px; align-items: center; }
+#performanceWorkspace .pr-day-actions button, #performanceWorkspace .pr-week-plot footer button {
+  color: var(--pr-blue); font-weight: 550; font-size: 14px; padding: 8px 0;
+}
+#performanceWorkspace .pr-day-actions button:first-child {
+  color: var(--fs-button-primary-text,#fff); background: var(--pr-blue); padding: 9px 16px; border-radius: 9px;
+}
+#performanceWorkspace .pr-day-actions button:hover, #performanceWorkspace .pr-week-plot footer button:hover { text-decoration: underline; }
+.pr-room .pr-last-session { padding-top: 16px; }
+.pr-room .pr-day-options { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px; }
+.pr-room .pr-brief-body > div > .pr-day-options { margin: 14px 0 0; }
+#performanceWorkspace .pr-day-options button { color: var(--pr-muted); padding: 7px 11px; border-radius: 8px; font-size: 13px; }
+#performanceWorkspace .pr-day-options button[aria-pressed=true] { color: var(--pr-blue); background: var(--pr-tint); font-weight: 570; }
+#performanceWorkspace .pr-day-options button:hover { color: var(--pr-blue); }
+.pr-room .pr-week-plot { border-top: 1px solid var(--pr-rule); margin-top: 24px; }
+.pr-room .pr-week-plot:first-child { border: none; margin-top: 0; }
+.pr-room .pr-week-plot header { align-items: center; gap: 8px; }
+.pr-room .pr-week-plot footer, .pr-room .pr-day-key {
+  display: flex; gap: 5px 14px; align-items: center; font-size: 12px; color: var(--pr-muted);
+  margin: 6px 0; flex-wrap: wrap;
+}
+.pr-room .pr-week-plot footer button { margin-left: auto; }
+.pr-room .pr-day-key span::before {
+  content: ""; background: var(--pr-plan); width: 8px; height: 8px; border-radius: 2px;
+  display: inline-block; margin-right: 5px;
+}
+.pr-room .pr-day-key span:last-child::before { background: var(--pr-blue); }
+.pr-room .pr-day-chart { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); margin-top: 14px; }
+#performanceWorkspace .pr-day-chart button {
+  display: flex; flex-direction: column; align-items: center; border-radius: 11px;
+  min-width: 0; padding: 10px 0; font-size: 12px; color: var(--pr-muted); gap: 4px; line-height: 1.25;
+}
+#performanceWorkspace .pr-day-chart button:hover { background: var(--pr-hover); }
+#performanceWorkspace .pr-day-chart button[aria-pressed=true] { background: var(--pr-tint); color: var(--pr-blue); }
+.pr-room .pr-day-chart b { font-size: 17px; font-weight: 610; color: var(--pr-text); }
+.pr-room .pr-day-chart [aria-pressed=true] b { color: var(--pr-blue); }
+.pr-room .pr-day-chart small { font-size: 11px; }
+.pr-room .pr-day-amount { font-weight: 560; font-size: 13px; }
+.pr-room .pr-day-bars {
+  display: flex; position: relative; width: 100%; height: clamp(84px,12vh,146px);
+  gap: 3px; justify-content: center; align-items: end; margin: 7px 0;
+  background: repeating-linear-gradient(to top, var(--pr-rule) 0 1px, transparent 1px 33.333%);
+}
+.pr-room .pr-day-bars i { width: min(25%,22px); border-radius: 5px 5px 1px 1px; min-height: 3px; background: var(--pr-plan); }
+.pr-room .pr-day-bars .pr-column-gps { background: var(--pr-blue); }
+
+
+#performanceWorkspace .pr-plan-heading { border: none; margin: 0; gap: 6px; }
+#performanceWorkspace .pr-plan-workbench .pr-plan-heading h2 { font-size: 22px; font-weight: 610; }
+#performanceWorkspace .pr-plan-heading .pr-week-tools { margin-left: auto; font-size: 13px; color: var(--pr-blue); }
+#performanceWorkspace .pr-plan-heading:has(.pr-week-tools[open]) { flex-wrap: wrap; }
+#performanceWorkspace .pr-week-tools[open] { width: 100%; }
+#performanceWorkspace .pr-week-tools summary { cursor: pointer; text-align: right; padding-block: 6px; }
+#performanceWorkspace .pr-week-tools div {
+  display: flex; gap: 0 18px; flex-wrap: wrap; background: var(--pr-surface); border-radius: 8px; padding: 5px 12px;
+}
+#performanceWorkspace .pr-week-tools button { font-size: 13px; padding: 8px 0; margin: 0; background: none; border: none; }
+#performanceWorkspace .pr-week-tools button:hover { text-decoration: underline; }
+#performanceWorkspace :is(.pr-plan-switches,.pr-review-measures) {
+  padding: 3px; gap: 1px; background: var(--pr-surface); border: 1px solid var(--pr-rule); border-radius: 10px;
+}
+#performanceWorkspace :is(.pr-plan-switches,.pr-review-measures) button {
+  color: var(--pr-muted); border-radius: 7px; font-size: 13px; font-weight: 520; padding: 6px 12px;
+}
+#performanceWorkspace :is(.pr-plan-switches,.pr-review-measures) button[aria-pressed="true"] {
+  color: var(--pr-text); background: var(--pr-bg); box-shadow: 0 1px 3px var(--pr-rule);
+}
+#performanceWorkspace .pr-review-session-head h3 { font-weight: 620; letter-spacing: -.035em; }
+#performanceWorkspace .pr-review-days { border-color: var(--pr-rule); margin-bottom: 4px; }
+#performanceWorkspace .pr-review-days button[aria-pressed=true] { background: var(--pr-tint); }
+#performanceWorkspace .pr-player-list { gap: 0; }
+#performanceWorkspace .pr-player-list .pr-player-row {
+  border-radius: 0; border: 0; border-bottom: 1px solid var(--pr-rule); padding-block: 10px; background: transparent;
+}
+#performanceWorkspace .pr-player-list .pr-player-row:hover { background: var(--pr-hover); }
+
+@media (max-width: 1000px) {
+  #performanceWorkspace .pr-room .pr-toolbar { grid-template-columns: 1fr auto; gap: 0 8px; }
+  #performanceWorkspace .pr-navigation { grid-row: 2; grid-column: 1 / -1; }
+  #performanceWorkspace .pr-brief { padding: 18px; }
+}
+@media (max-width: 840px) {
+  #performanceWorkspace .pr-overview .pr-brief-body { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  #performanceWorkspace .pr-brief-body aside { border-top: 1px solid var(--pr-rule); }
+  #performanceWorkspace .pr-navigation button { font-size: 14px; padding-block: 9px; }
+  #performanceWorkspace .pr-room .pr-next-match { justify-content: start; padding: 0; min-height: 0; }
+  #performanceWorkspace .pr-room .pr-header { row-gap: 4px; }
+  #performanceWorkspace .pr-brief .pr-brief-head { align-items: baseline; padding-bottom: 14px; }
+  #performanceWorkspace .pr-room .pr-session-info { font-size: 13px; }
+}
+@media (max-width: 600px) {
+  #performanceWorkspace .pr-room { padding: 0; }
+  #performanceWorkspace .pr-room .pr-toolbar { gap: 0 3px; }
+  #performanceWorkspace .pr-tools { gap: 9px; }
+  #performanceWorkspace .pr-tools button, #performanceWorkspace .pr-dates button[data-pr-action="today"] { font-size: 12px; }
+  #performanceWorkspace .pr-dates button[data-pr-action="week"] { width: 26px; text-align: center; }
+  #performanceWorkspace .pr-dates :is(button,label) { padding: 3px; }
+  #performanceWorkspace .pr-dates input { font-size: 12px; max-width: 116px; }
+  #performanceWorkspace .pr-navigation button { font-size: clamp(12px,3.5vw,14px); }
+  #performanceWorkspace .pr-brief { padding: 14px; }
+  #performanceWorkspace .pr-brief-head h2 { font-size: 24px; }
+  #performanceWorkspace .pr-brief-head p { font-size: 13px; margin-bottom: 3px; }
+  #performanceWorkspace .pr-brief-head { gap: 6px; }
+  #performanceWorkspace .pr-reading { margin-top: 16px; }
+  #performanceWorkspace .pr-reading dl { margin-top: 12px; }
+  #performanceWorkspace .pr-reading dt + dd { font-size: clamp(18px,5vw,25px); }
+  #performanceWorkspace .pr-reading dd:not(:first-of-type), #performanceWorkspace .pr-reading dl div > small { font-size: 11px; }
+  #performanceWorkspace .pr-day-actions { gap: 4px 13px; margin-top: 12px; }
+  #performanceWorkspace .pr-day-actions button { font-size: 13px; }
+  #performanceWorkspace .pr-day-actions button:first-child { padding: 9px 11px; }
+  #performanceWorkspace .pr-day-chart :is(small,.pr-day-amount) { font-size: 10px; }
+  #performanceWorkspace .pr-week-plot { margin-top: 16px; }
+  #performanceWorkspace .pr-week-plot header { padding: 10px 0 0; }
+  #performanceWorkspace .pr-week-plot .pr-day-options button { padding: 6px 8px; font-size: 12px; }
+  #performanceWorkspace .pr-plan-switches button { padding: 7px 3px; font-size: clamp(10px,2.9vw,13px); }
+  #performanceWorkspace .pr-plan-heading:has(.pr-week-tools) { flex-direction: row; align-items: center; }
+  #performanceWorkspace .pr-plan-heading h2 { font-size: 18px; }
+}
+@media (max-width: 375px) {
+  #performanceWorkspace .pr-tools { flex-wrap: wrap; gap: 0 8px; }
+  #performanceWorkspace .pr-tools button { padding: 3px 0; }
+  #performanceWorkspace .pr-day-chart small { font-size: 9px; }
+}
+
+#performanceWorkspace .pr-day-chart .pr-day-weekday, #performanceWorkspace .pr-day-chart b { order: -1; }
+#performanceWorkspace .pr-day-chart .pr-day-amount { margin-top: 6px; }
+#performanceWorkspace .pr-day-amount[data-measured=true] { color: var(--pr-blue); }
+#performanceWorkspace .pr-day-chart small { margin-top: 2px; }
+#performanceWorkspace .pr-room[data-pr-screen="coach"] .pr-toolbar { grid-template-columns: 1fr auto; }
+#performanceWorkspace .pr-review-summary[data-paired=false] {
+  grid-template-columns: minmax(0,1fr); padding-block: 16px; gap: 12px;
+}
+#performanceWorkspace [data-paired=false] .pr-review-plan-avg {
+  grid-row: 1; border: none; padding: 0; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px;
+}
+#performanceWorkspace [data-paired=false] .pr-review-plan-avg dd {
+  font-size: clamp(18px,2vw,26px); letter-spacing: -.03em; font-weight: 590; padding-block: 2px;
+}
+#performanceWorkspace [data-paired=false] .pr-review-pair {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px;
+}
+#performanceWorkspace [data-paired=false] .pr-review-pair > span { display: none; }
+#performanceWorkspace .pr-comparison-table td strong { font-size: 15px; font-weight: 580; }
+#performanceWorkspace .pr-comparison-table .pr-comparison-player { background: var(--pr-tint); }
+#performanceWorkspace .pr-comparison-table .pr-comparison-player strong { color: var(--pr-blue); }
+#performanceWorkspace .pr-comparison-table tbody tr:hover { background: var(--pr-hover); }
+#performanceWorkspace .pr-comparison-table tbody th { font-size: 14px; }
+#performanceWorkspace .pr-comparison-toolbar strong { font-size: 21px; line-height: 1.25; }
+#performanceWorkspace .pr-comparison-scroll { border: 0; border-radius: 0; }
+#performanceWorkspace .pr-brief .pr-brief-extras { font-size: 13px; }
+#performanceWorkspace .pr-brief-extras div { border-bottom: 1px solid var(--pr-rule); padding: 8px 0; }
+#performanceWorkspace .pr-brief-extras dt { font-weight: 500; }
+#performanceWorkspace .pr-day-actions + details { margin-top: 14px; }
+@media (max-width: 600px) {
+  #performanceWorkspace .pr-comparison-table tr :is(th,td) { padding: 9px 7px; }
+  #performanceWorkspace .pr-comparison-table tr th:first-child { min-width: 88px; white-space: normal; font-size: 12px; }
+  #performanceWorkspace .pr-comparison-table thead th:not(:first-child) { white-space: normal; min-width: 84px; }
+  #performanceWorkspace .pr-day-chart .pr-day-amount { font-size: 10px; letter-spacing: -.03em; }
+  #performanceWorkspace .pr-reading dl span { font-size: 12px; }
+  #performanceWorkspace .pr-day-key { font-size: 11px; column-gap: 9px; }
+  #performanceWorkspace .pr-brief .pr-week-plot footer { margin-bottom: 0; }
+}

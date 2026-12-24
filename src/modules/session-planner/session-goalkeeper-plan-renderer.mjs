@@ -1,9 +1,9 @@
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 import { renderSetPieceToolIcon } from "../set-pieces-room/tool-icons.mjs";
-import { goalkeeperFocusFields, goalkeeperPlanLimits, normalizeGoalkeeperPlan } from "./session-goalkeeper-plan.mjs";
+import { goalkeeperPlanLimits, normalizeGoalkeeperPlan } from "./session-goalkeeper-plan.mjs";
 import { goalkeeperPitches, renderGoalkeeperPitch } from "./session-goalkeeper-pitch.mjs";
 import { getTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
-import { renderGoalkeeperExerciseFields } from "./session-goalkeeper-exercise-fields.mjs";
+import { previousGoalkeeperFocus, renderGoalkeeperExerciseFields } from "./session-goalkeeper-exercise-fields.mjs";
 
 const minuteNumber = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const formatMinutes = (minutes) => `${minuteNumber.format(minutes)} min`;
@@ -136,53 +136,12 @@ function renderEditableExercise(view) {
         </div>
       </header>
       <div class="session-builder-fields">${renderGoalkeeperExerciseFields(block, true)}</div>
+      ${Object.keys(previousGoalkeeperFocus(plan, block)).length ? `
+        <button type="button" class="session-builder-action-button" data-session-gk-use-previous>
+          Fill empty fields from saved focus
+        </button>` : ""}
     </form>
   `;
-}
-
-export function renderGoalkeeperFocusChips(plan) {
-  const chips = goalkeeperFocusFields.filter(({ key }) => plan[key]).map(({ key, label }) =>
-    `<span title="${escapeHtml(label)}">${escapeHtml(plan[key])}</span>`
-  );
-  if (chips.length) return chips.join("");
-  return plan.principles?.trim() ? "<small>Principles &amp; Coaching Points</small>" : "";
-}
-
-function renderFocus({ plan, date, editable }) {
-  const fields = goalkeeperFocusFields.map(({ key, label, choices }) => {
-    if (!editable) return plan[key]
-      ? `<div class="session-field-readonly"><span>${label}</span><p>${escapeHtml(plan[key])}</p></div>` : "";
-    return `<label class="session-builder-field">
-      <span>${label}</span>
-      <select data-session-gk-plan-field="${key}" data-session-gk-date="${escapeHtml(date)}">
-        <option value="">Select ${label.toLowerCase()}</option>
-        ${choices.map((choice) => `<option${plan[key] === choice ? " selected" : ""}>${escapeHtml(choice)}</option>`).join("")}
-      </select>
-    </label>`;
-  }).join("");
-  const principles = editable ? `
-    <label class="session-builder-field session-builder-field-long">
-      <span>Principles &amp; Coaching Points</span>
-      <textarea rows="2" data-session-gk-plan-field="principles" data-session-gk-date="${escapeHtml(date)}"
-        maxlength="${goalkeeperPlanLimits.text}" placeholder="Key cues for this session">
-${escapeHtml(plan.principles || "")}</textarea>
-    </label>` : plan.principles ? `
-    <div class="session-field-readonly session-field-long">
-      <span>Principles &amp; Coaching Points</span><p>${escapeHtml(plan.principles)}</p>
-    </div>` : "";
-  return fields || principles ? `
-    <details class="session-detail-card session-post-notes-card session-gk-focus" data-gk-panel-date="${escapeHtml(date)}">
-      <summary>
-        <span class="session-post-notes-summary-copy">
-          <b>Session focus</b>
-          <span class="session-gk-focus-chips">${renderGoalkeeperFocusChips(plan)}</span>
-        </span>
-        <svg class="session-post-notes-chevron" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none">
-          <path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </summary>
-      <div class="session-builder-fields">${fields}${principles}</div>
-    </details>` : "";
 }
 
 function renderReflections({ plan, date, editable }) {
@@ -209,7 +168,7 @@ ${escapeHtml(notes)}</textarea>
 }
 
 export function renderGoalkeeperExerciseEditor(view) {
-  return renderFocus(view) + renderExercise(view) + renderReflections(view);
+  return renderExercise(view) + renderReflections(view);
 }
 
 function renderExercise(view) {

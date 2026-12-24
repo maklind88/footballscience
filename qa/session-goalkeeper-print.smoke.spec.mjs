@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { useSessionsCentralFixture } from "./helpers/session-goalkeeper-central-fixture.mjs";
 
-test("GK print separates session focus from each exercise and keeps legacy fields", async ({ page }, testInfo) => {
+test("GK print shows focus inside each exercise only and keeps legacy drill fields", async ({ page }, testInfo) => {
   const date = "2026-12-11";
   const drill = {
     id: "cross", title: "Cross and save", minutes: 12,
     phase: ["Defending the Area", "Defending the Goal"], subPhase: ["Crossing", "Recoveries"],
+    possessionFocus: ["Playing Around", "Playing Over"],
     objective: "Catch high.", why: "Control the rebound.", setup: "Alternate sides.",
     equipment: "6 balls & 2 poles", coachingPoints: "Set early.\nWatch <server> & ball.",
     diagram: { pitch: "box", marks: [{ type: "keeper", x: 50, y: 30 }] },
@@ -32,12 +33,13 @@ test("GK print separates session focus from each exercise and keeps legacy field
   await root.getByRole("button", { name: "Print goalkeeper plan", exact: true }).click();
   const sheet = root.locator(".session-gk-print-document");
   const blocks = sheet.locator(".session-gk-print-block");
-  await expect(sheet.locator(".session-gk-print-focus dd")).toHaveText(plan.phase);
-  await expect(sheet.locator(".session-gk-print-principles dd")).toHaveText(plan.principles);
+  await expect(sheet.locator(".session-gk-print-focus, .session-gk-print-principles")).toHaveCount(0);
+  await expect(sheet).not.toContainText(plan.phase);
+  await expect(sheet).not.toContainText(plan.principles);
   await expect(blocks.first().locator("dt")).toHaveText([
-    "Phase", "Sub Phase", "Objective", "Why", "Organization", "Measure & Material", "Principles & Coaching Points",
+    "Phase", "Sub Phase", "In-Possession Focus", "Objective", "Why", "Organization", "Measure & Material", "Principles & Coaching Points",
   ]);
-  const values = [drill.phase.join(", "), drill.subPhase.join(", "), drill.objective, drill.why,
+  const values = [drill.phase.join(", "), drill.subPhase.join(", "), drill.possessionFocus.join(", "), drill.objective, drill.why,
     drill.setup, drill.equipment, drill.coachingPoints];
   await expect(blocks.first().locator("dd")).toHaveText(values);
   await expect(blocks.first().locator("[data-gk-pitch]")).toBeVisible();

@@ -6,12 +6,12 @@ export const goalkeeperPlanLimits = Object.freeze({ blocks: 40, title: 160, minu
 
 export { goalkeeperFocusFields };
 export const goalkeeperTextFields = ["principles", "postSessionNotes"];
-const planFields = [...goalkeeperFocusFields.map(({ key }) => key), ...goalkeeperTextFields];
+// Legacy plans keep single focus values. Each drill stores its own selections as arrays.
+const focusKeys = goalkeeperFocusFields.map(({ key }) => key);
+const planFields = [...focusKeys, ...goalkeeperTextFields];
 const planKeys = new Set(["blocks", "joinBlockId", ...planFields]);
-// Session focus is single-choice. Each drill can cover several of the same topics.
-const blockFocusFields = goalkeeperFocusFields.filter(({ key }) => key === "phase" || key === "subPhase");
 const blockTextFields = ["objective", "why", "coachingPoints"];
-const optionalBlockFields = [...blockFocusFields.map(({ key }) => key), ...blockTextFields, "diagram"];
+const optionalBlockFields = [...focusKeys, ...blockTextFields, "diagram"];
 const blockKeys = new Set(["id", "title", "minutes", "setup", "equipment", ...optionalBlockFields]);
 
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -41,7 +41,7 @@ export function normalizeGoalkeeperPlan(value) {
       equipment: boundedText(block.equipment, goalkeeperPlanLimits.text),
       ...(isValidGoalkeeperDiagram(block.diagram) ? { diagram: structuredClone(block.diagram) } : {}),
     };
-    for (const { key, choices } of blockFocusFields) {
+    for (const { key, choices } of goalkeeperFocusFields) {
       if (Array.isArray(block[key])) drill[key] = [...new Set(block[key].filter((value) => choices.includes(value)))];
     }
     for (const key of blockTextFields) {
@@ -70,7 +70,7 @@ export function isValidGoalkeeperPlan(value) {
     if (Object.keys(block).some((key) => !blockKeys.has(key)) || !isBlockId(block.id) || ids.has(block.id) ||
         (Object.hasOwn(block, "diagram") && !isValidGoalkeeperDiagram(block.diagram)) ||
         !textWithin(block.title, goalkeeperPlanLimits.title) ||
-        blockFocusFields.some(({ key, choices }) => Object.hasOwn(block, key) && !validSelections(block[key], choices)) ||
+        goalkeeperFocusFields.some(({ key, choices }) => Object.hasOwn(block, key) && !validSelections(block[key], choices)) ||
         blockTextFields.some((key) => Object.hasOwn(block, key) && !textWithin(block[key], goalkeeperPlanLimits.text)) ||
         !Number.isInteger(block.minutes) || block.minutes < 0 || block.minutes > goalkeeperPlanLimits.minutes ||
         !textWithin(block.setup, goalkeeperPlanLimits.text) || !textWithin(block.equipment, goalkeeperPlanLimits.text)) return false;

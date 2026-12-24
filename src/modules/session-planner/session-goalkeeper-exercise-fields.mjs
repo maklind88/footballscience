@@ -4,10 +4,24 @@ import { sessionExerciseFields } from "./session-planner-builder-fields.mjs";
 
 // Keep the existing GK storage keys for saved drills and the session's principles separate.
 const drillKeys = { organization: "setup", material: "equipment", principles: "coachingPoints" };
-export const goalkeeperExerciseFields = sessionExerciseFields.map(({ key, label, rows }) => ({
-  key: drillKeys[key] || key, label, rows,
-  choices: goalkeeperFocusFields.find((field) => field.key === key)?.choices,
-}));
+export const goalkeeperExerciseFields = [
+  ...goalkeeperFocusFields.map(({ key, label, choices }) => ({
+    key, label: key === "subPhase" ? "Sub Phase" : label, choices,
+  })),
+  ...sessionExerciseFields.filter(({ rows }) => rows).map(({ key, label, rows }) => ({
+    key: drillKeys[key] || key, label, rows,
+  })),
+];
+
+// Older plans may hold a single focus for the day. Only copy it on request.
+export function previousGoalkeeperFocus(plan, block) {
+  const fields = {};
+  for (const { key } of goalkeeperFocusFields) {
+    if (plan[key] && !block[key]?.length) fields[key] = [plan[key]];
+  }
+  if (plan.principles?.trim() && !block.coachingPoints?.trim()) fields.coachingPoints = plan.principles;
+  return fields;
+}
 
 function renderValues(label, values) {
   return values.length
@@ -17,7 +31,7 @@ function renderValues(label, values) {
 
 function renderChoices({ key, label, choices }, values = []) {
   return `
-    <div class="session-builder-field session-builder-multiselect-field">
+    <div class="session-builder-field session-builder-multiselect-field${key === "possessionFocus" ? " session-builder-field-long" : ""}">
       <span id="gk-drill-${key}">${escapeHtml(label)}</span>
       <details name="gk-drill-focus" data-session-gk-multiselect="${key}">
         <summary class="session-multiselect-trigger" aria-labelledby="gk-drill-${key} gk-values-${key}">

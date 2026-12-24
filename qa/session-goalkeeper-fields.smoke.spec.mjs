@@ -5,7 +5,7 @@ const date = "2026-12-01";
 const team = [{ id: "team", label: "Block 1", title: "Possession", minutes: 20 }];
 const focus = {
   joinBlockId: "team", phase: "Defending the Space", subPhase: "Clearances",
-  principles: "Stay connected", postSessionNotes: "Private reflection",
+  possessionFocus: "Playing Around", principles: "Stay connected", postSessionNotes: "Private reflection",
 };
 const original = {
   id: "crosses", title: "High balls", minutes: 12, objective: "Read the flight",
@@ -14,6 +14,7 @@ const original = {
 };
 const details = {
   phase: ["Defending the Goal", "Defending the Area"], subPhase: ["Recoveries", "Crossing"],
+  possessionFocus: ["Playing Through", "Playing Over"],
   why: "Protect the six-yard box", coachingPoints: "Call early.\nLand in balance.",
 };
 const blank = { id: "second", title: "New GK exercise", minutes: 10, setup: "", equipment: "" };
@@ -56,7 +57,10 @@ test("GK drill choices and coaching notes round-trip through the toolbar without
   expect(phase.x + phase.width).toBeLessThanOrEqual(subPhase.x);
   await expect(field("setup")).toHaveValue(original.setup);
   await expect(field("equipment")).toHaveValue(original.equipment);
-  for (const key of ["phase", "subPhase"]) {
+  const possession = await choices("possessionFocus").boundingBox();
+  expect(possession.y).toBeGreaterThan(phase.y + phase.height);
+  expect(Math.abs(possession.width - (subPhase.x + subPhase.width - phase.x))).toBeLessThan(2);
+  for (const key of ["phase", "subPhase", "possessionFocus"]) {
     const menu = choices(key);
     await menu.locator("summary").click();
     for (const name of details[key]) {
@@ -80,14 +84,14 @@ test("GK drill choices and coaching notes round-trip through the toolbar without
   await root.locator('[data-session-gk-block="second"]').click();
   await expect(field("why")).toHaveValue("");
   await load.click();
-  await picker.getByRole("searchbox").fill("Recoveries");
+  await picker.getByRole("searchbox").fill("Playing Over");
   await picker.locator("[data-gk-use-template]").click();
   await expect(picker).toBeHidden();
   await expect.poll(plan).toEqual({ ...focus, blocks: [edited, { ...edited, id: blank.id }] });
   await expect(form).toHaveAttribute("data-session-gk-id", blank.id);
   await expect(field("why")).toHaveValue(details.why);
   await expect(root.locator('.session-gk-visual [data-gk-pitch="half"] [data-gk-marks] > g')).toHaveCount(1);
-  for (const key of ["phase", "subPhase"]) {
+  for (const key of ["phase", "subPhase", "possessionFocus"]) {
     for (const topic of details[key]) await expect(choices(key).locator("summary")).toContainText(topic);
   }
   await page.setViewportSize({ width: 390, height: 844 });
@@ -126,7 +130,7 @@ test("loading an older GK template requires confirmation and clears only the rep
   await picker.getByRole("button", { name: "Replace", exact: true }).click();
   await expect(picker).toBeHidden();
   await expect.poll(plan).toMatchObject({ ...focus, blocks: [{
-    ...legacy, id: original.id, phase: [], subPhase: [], objective: "", why: "", coachingPoints: "",
+    ...legacy, id: original.id, phase: [], subPhase: [], possessionFocus: [], objective: "", why: "", coachingPoints: "",
     diagram: { marks: [] },
   }, blank] });
   await open();
@@ -135,4 +139,18 @@ test("loading an older GK template requires confirmation and clears only the rep
   await expect(field("equipment")).toHaveValue(legacy.equipment);
   for (const key of ["objective", "why", "coachingPoints"]) await expect(field(key)).toHaveValue("");
   expect(server.libraryWrites).toHaveLength(0);
+});
+
+test("an old plan can fill only missing focus on the current exercise without copying private notes", async ({ page }) => {
+  const first = { ...original, phase: details.phase, coachingPoints: details.coachingPoints };
+  const { form, server, plan, open } = await planner(page, [first, blank]);
+  await expect(form.locator("[data-session-gk-multiselect=possessionFocus] summary")).toContainText("Select In-Possession Focus");
+  expect(server.writes).toEqual([]);
+  await form.getByRole("button", { name: "Fill empty fields from saved focus" }).click();
+  const filled = { ...first, subPhase: [focus.subPhase], possessionFocus: [focus.possessionFocus] };
+  await expect.poll(plan).toEqual({ ...focus, blocks: [filled, blank] });
+  await open();
+  await expect(form.locator("[data-session-gk-multiselect=possessionFocus] summary")).toContainText(focus.possessionFocus);
+  await expect(form.locator("[data-session-gk-use-previous]")).toHaveCount(0);
+  expect(server.libraryWrites).toEqual([]);
 });

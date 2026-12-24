@@ -441,7 +441,7 @@ test("GK mode previews and prints the day's full goalkeeper plan with the Team h
   expect(server.writes).toEqual([]);
 });
 
-test("GK session focus, reflections and exercise diagrams survive reload and print separately", async ({ page }, testInfo) => {
+test("GK exercise focus and diagrams survive reload and print separately from session reflections", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1418, height: 756 });
   await page.clock.setFixedTime(new Date(`${date}T16:00:00Z`));
   const team = [{ id: "team", label: "Block 1", title: "Possession", minutes: 20 }];
@@ -457,7 +457,18 @@ test("GK session focus, reflections and exercise diagrams survive reload and pri
   ], [date]));
   const plan = () => server.state.sessions[date].goalkeeperPlan;
   const root = page.locator("#sessionPlannerWorkspace");
-  const field = (key) => root.locator(`[data-session-gk-plan-field="${key}"]`);
+  const notes = root.locator('[data-session-gk-plan-field="postSessionNotes"]');
+  const form = root.locator("[data-session-gk-form]");
+  const focus = (key) => form.locator(`[data-session-gk-multiselect="${key}"]`);
+  const coaching = form.locator('[data-session-gk-field="coachingPoints"]');
+  const choose = async (index, key, value) => {
+    const menu = focus(key);
+    await menu.locator("summary").click();
+    await menu.getByRole("checkbox", { name: value, exact: true }).check();
+    await expect.poll(() => plan().blocks[index][key]).toEqual([value]);
+    await menu.locator("summary").click();
+    await expect(menu.locator("summary")).toContainText(value);
+  };
   const edit = root.getByRole("button", { name: "Edit diagram", exact: true });
   const dialog = page.locator("dialog.session-gk-design");
   const pitch = dialog.locator("[data-gk-pitch]");
@@ -474,36 +485,36 @@ test("GK session focus, reflections and exercise diagrams survive reload and pri
   const roster = root.locator(".session-gk-availability dl > div");
   await expect(roster.filter({ hasText: "First Keeper" }).locator("dd")).toHaveText("100%");
   await expect(roster.filter({ hasText: "Second Keeper" }).locator("dd")).toHaveText("0%");
-  const focus = root.locator(".session-gk-focus");
-  const summary = focus.locator("summary");
-  await expect(field("phase")).toBeHidden();
-  await summary.click();
-  await field("phase").selectOption("Defending the Goal");
-  await field("subPhase").selectOption("1v1: Block/Spread/Smother");
-  await field("possessionFocus").selectOption("Playing Through");
-  await field("principles").fill("Stay balanced.\nRecover early.");
-  await field("principles").blur();
-  await summary.click();
-  await expect(focus.locator(".session-gk-focus-chips > span")).toHaveText([
-    "Defending the Goal", "1v1: Block/Spread/Smother", "Playing Through",
-  ]);
-  await expect(field("phase")).toBeHidden();
-  await summary.click();
+  const sessionFocus = root.locator(".session-gk-focus, [data-session-gk-plan-field]:not([data-session-gk-plan-field='postSessionNotes'])");
+  await expect(sessionFocus).toHaveCount(0);
+  await expect(root.locator(".session-gk-builder")).not.toContainText("Session focus");
+  const topics = { phase: "Defending the Goal", subPhase: "1v1: Block/Spread/Smother", possessionFocus: "Playing Through" };
+  for (const [key, value] of Object.entries(topics)) await choose(0, key, value);
+  const coachingPoints = "Stay balanced.\nRecover early.";
+  await coaching.fill(coachingPoints);
+  await coaching.blur();
+  await expect.poll(() => plan().blocks[0].coachingPoints).toBe(coachingPoints);
   const notesSummary = root.locator(".session-gk-notes summary");
   await notesSummary.click();
   // Switching exercises redraws the planner, just as a delayed save acknowledgement can.
   const secondExercise = root.locator('[data-session-gk-block="keeper-1"]');
   await secondExercise.click();
   await expect(secondExercise).toHaveAttribute("aria-pressed", "true");
-  await expect(field("phase")).toBeVisible();
-  await expect(field("postSessionNotes")).toBeVisible();
+  for (const key of Object.keys(topics)) await expect(focus(key).locator("input:checked")).toHaveCount(0);
+  await expect(coaching).toHaveValue("");
+  await expect(notes).toBeVisible();
+  await choose(1, "possessionFocus", "Playing Around");
   await root.locator('[data-session-gk-block="keeper-0"]').click();
   await expect(secondExercise).toHaveAttribute("aria-pressed", "false");
-  await field("postSessionNotes").fill("Internal reflections");
-  await field("postSessionNotes").blur();
-  await expect.poll(plan).toMatchObject({
-    phase: "Defending the Goal", subPhase: "1v1: Block/Spread/Smother", possessionFocus: "Playing Through",
-    principles: "Stay balanced.\nRecover early.", postSessionNotes: "Internal reflections",
+  await expect(focus("possessionFocus").locator("summary")).toContainText(topics.possessionFocus);
+  await notes.fill("Internal reflections");
+  await notes.blur();
+  await expect.poll(plan).toEqual({
+    joinBlockId: "", postSessionNotes: "Internal reflections",
+    blocks: [
+      { ...blocks[0], phase: [topics.phase], subPhase: [topics.subPhase], possessionFocus: [topics.possessionFocus], coachingPoints },
+      { ...blocks[1], possessionFocus: ["Playing Around"] },
+    ],
   });
   await notesSummary.click();
   await edit.click();
@@ -553,25 +564,27 @@ test("GK session focus, reflections and exercise diagrams survive reload and pri
   expect(plan().blocks[0].diagram.marks.at(-1).type).toBe("arrow");
   await root.locator('[data-session-gk-block="keeper-1"]').click();
   await expect(root.locator(".session-gk-visual text")).toHaveCount(0);
-  await expect(field("phase")).toBeVisible();
-  await expect(field("phase")).toHaveValue("Defending the Goal");
-  await expect(field("postSessionNotes")).toBeHidden();
+  await expect(focus("possessionFocus").locator("summary")).toContainText("Playing Around");
+  await expect(focus("phase").locator("input:checked")).toHaveCount(0);
+  await expect(notes).toBeHidden();
   await notesSummary.click();
-  await expect(field("postSessionNotes")).toBeVisible();
+  await expect(notes).toBeVisible();
+  await expect(notes).toHaveValue("Internal reflections");
   await root.locator(`[data-session-date="${otherDate}"]`).click();
-  await expect(field("phase")).toHaveValue("");
-  await expect(field("phase")).toBeHidden();
-  await expect(focus.locator(".session-gk-focus-chips")).toBeEmpty();
-  await expect(field("postSessionNotes")).toHaveValue("");
-  await expect(field("postSessionNotes")).toBeHidden();
+  await expect(root.locator(".session-gk-builder .session-empty-state")).toBeVisible();
+  await expect(sessionFocus).toHaveCount(0);
+  await expect(root.locator("[data-session-gk-multiselect]")).toHaveCount(0);
+  await expect(notes).toHaveValue("");
+  await expect(notes).toBeHidden();
   await open();
   await expect(root.locator(".session-gk-visual text")).toHaveText(["GK", "S", "9", "7", "11"]);
-  await expect(field("postSessionNotes")).toHaveValue("Internal reflections");
-  await expect(field("principles")).toHaveValue("Stay balanced.\nRecover early.");
+  await expect(notes).toHaveValue("Internal reflections");
+  await expect(coaching).toHaveValue(coachingPoints);
+  for (const [key, value] of Object.entries(topics)) await expect(focus(key).locator("summary")).toContainText(value);
   const previewDiagram = root.getByRole("button", { name: "Preview diagram", exact: true });
   await expect(previewDiagram.locator("svg")).toBeVisible();
   await expect(edit.locator("svg")).toBeVisible();
-  await expect(focus.locator(".session-gk-focus-chips")).toBeVisible();
+  await expect(sessionFocus).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("gk-plan.png") });
   const beforePreview = server.revision;
   await previewDiagram.click();
@@ -583,14 +596,19 @@ test("GK session focus, reflections and exercise diagrams survive reload and pri
   await root.getByRole("button", { name: "Print goalkeeper plan" }).click();
   const sheet = root.locator(".session-gk-print-document");
   await expect(sheet.locator("[data-gk-pitch] text")).toHaveText(["GK", "S", "9", "7", "11"]);
-  await expect(sheet).toContainText("Stay balanced.");
-  await expect(sheet).toContainText("Defending the Goal");
+  const exercises = sheet.locator(".session-gk-print-block");
+  for (const value of [...Object.values(topics), "Stay balanced."]) {
+    await expect(exercises.first()).toContainText(value);
+    await expect(exercises.nth(1)).not.toContainText(value);
+  }
+  await expect(exercises.nth(1)).toContainText("Playing Around");
   await expect(sheet).not.toContainText("Internal reflections");
   await expect(sheet).not.toContainText("First Keeper");
   await page.evaluate(() => { window.print = () => {}; });
   await root.getByRole("button", { name: "Print", exact: true }).click();
   const printed = page.locator("body > [data-session-print-root]");
   await expect(printed.locator("[data-gk-pitch] text")).toHaveText(["GK", "S", "9", "7", "11"]);
+  await expect(printed.locator(".session-gk-print-block")).toContainText(["Playing Through", "Playing Around"]);
   await expect(printed).not.toContainText("Internal reflections");
   await page.pdf({ path: testInfo.outputPath("gk-sheet.pdf"), preferCSSPageSize: true, printBackground: true });
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
@@ -680,7 +698,8 @@ test("GK timeline matches the coach sheet and stays readable on smaller screens"
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await root.getByRole("button", { name: "Close print preview" }).click();
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const selector of [".session-gk-builder", ".session-gk-focus", ".session-gk-timing-card", ".session-gk-team-timeline"]) {
+  await expect(root.locator(".session-gk-focus")).toHaveCount(0);
+  for (const selector of [".session-gk-builder", "[data-session-gk-form]", ".session-gk-timing-card", ".session-gk-team-timeline"]) {
     expect(await root.locator(selector).evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
   }
   await assertTimelineAlignment();

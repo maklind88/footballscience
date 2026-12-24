@@ -20,7 +20,7 @@ const template = {
 test("GK templates retain reusable exercise details and independent, validated drawings through backup and restore", () => {
   expect(goalkeeperExerciseKind).toBe(template.exerciseKind);
   const saved = stateAdapter.cloneExercise({
-    ...template, date: "2026-11-04", phase: "Defending the Goal", principles: "Session context",
+    ...template, date: "2026-11-04", phase: "Defending the Goal", possessionFocus: "Playing Over", principles: "Session context",
     postSessionNotes: "Private", joinBlockId: team.id, playerBoardPositions: { person: {} },
     goalkeeperRequirement: { count: 2, inherit: true }, reviewNotes: [{ notes: "Private" }],
   });
@@ -38,12 +38,16 @@ test("GK templates retain reusable exercise details and independent, validated d
 test("GK templates retain drill selections and coaching points independently from session focus", () => {
   const drill = {
     ...template, phase: ["Defending the Area"], subPhase: ["Crossing", "Recoveries"],
-    why: "Protect the near post", coachingPoints: "Set early",
+    possessionFocus: ["Playing Around", "Playing Through"], why: "Protect the near post", coachingPoints: "Set early",
   };
   const saved = stateAdapter.cloneExercise({ ...drill, principles: "Whole session", postSessionNotes: "Private" });
   expect(saved).toEqual(drill);
+  const restored = stateAdapter.parseExercisePayload(JSON.stringify(stateAdapter.createExerciseBackupEnvelope([saved])));
+  expect(restored).toEqual([drill]);
   saved.subPhase.pop();
+  saved.possessionFocus.pop();
   expect(drill.subPhase).toEqual(["Crossing", "Recoveries"]);
+  expect(drill.possessionFocus).toEqual(["Playing Around", "Playing Through"]);
 });
 
 test("GK template normalization applies the goalkeeper plan limits and omits unsafe diagrams", () => {

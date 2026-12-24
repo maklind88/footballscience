@@ -1,6 +1,5 @@
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 import { formatGoalkeeperBlockLabel, formatGoalkeeperInterval, formatGoalkeeperMinutes } from "./session-goalkeeper-plan-renderer.mjs";
-import { goalkeeperFocusFields } from "./session-goalkeeper-plan.mjs";
 import { goalkeeperExerciseFields } from "./session-goalkeeper-exercise-fields.mjs";
 import { renderGoalkeeperPitch } from "./session-goalkeeper-pitch.mjs";
 
@@ -12,7 +11,7 @@ function renderExercise(block, index) {
   ]).filter(([, value]) => value?.trim());
   const text = fields.map(([, value]) => value).join("\n");
   const long = text.length > 1000 || text.split("\n").length > 24;
-  const paired = block.phase?.length || block.subPhase?.length || fields.length > 3;
+  const paired = block.phase?.length || block.subPhase?.length || block.possessionFocus?.length || fields.length > 3;
   const compact = !long && (!block.diagram || paired) && fields.every(([, value]) => value.length < 120);
   return `
     <section class="session-gk-print-block${long ? " is-long" : ""}">
@@ -90,7 +89,6 @@ function renderTeamTimeline(timeline, handover) {
 export function renderGoalkeeperPrintDocument(view, { paper, paperKey, dateLabel, matchDayLabel }) {
   const { plan, handover, teamTimeline, totalMinutes } = view;
   const context = [dateLabel, matchDayLabel].filter(Boolean).join(" · ");
-  const focus = goalkeeperFocusFields.filter(({ key }) => plan[key]);
   return `
     <div class="session-print-document session-gk-print-document" data-session-print-document
       data-session-print-paper="${escapeHtml(paperKey)}" style="--session-print-width: ${escapeHtml(paper.width)}; --session-print-height: ${escapeHtml(paper.height)};">
@@ -105,12 +103,6 @@ export function renderGoalkeeperPrintDocument(view, { paper, paperKey, dateLabel
             <div><dt>Join the team</dt><dd>${handover ? `${formatGoalkeeperMinutes(handover.start)} · ${escapeHtml(handover.title)}` : "Not scheduled"}</dd></div>
           </dl>
         </div>
-        ${focus.length ? `<dl class="session-gk-print-focus">
-          ${focus.map(({ key, label }) => `<div><dt>${label}</dt><dd>${escapeHtml(plan[key])}</dd></div>`).join("")}
-        </dl>` : ""}
-        ${plan.principles?.trim() ? `<dl class="session-gk-print-fields session-gk-print-principles">
-          <dt>Principles &amp; Coaching Points</dt><dd>${escapeHtml(plan.principles)}</dd>
-        </dl>` : ""}
         ${plan.blocks.length ? plan.blocks.map(renderExercise).join("") : "<p>No goalkeeper exercises planned.</p>"}
         ${renderTeamTimeline(teamTimeline, handover)}
       </article>

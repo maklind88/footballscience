@@ -79,21 +79,13 @@
   font-weight: 750;
 }
 
-.session-gk-print-focus,
 .session-gk-print-fields.is-compact {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(28%, 1fr));
   gap: 1em;
 }
 
-.session-gk-print-focus {
-  padding-block: var(--gk-space);
-  font-weight: 650;
-  break-inside: avoid;
-}
-
-.session-gk-print-fields dt,
-.session-gk-print-focus dt {
+.session-gk-print-fields dt {
   margin-bottom: .13em;
   break-after: avoid;
 }
@@ -116,15 +108,6 @@
   grid-column: 1 / -1;
 }
 
-.session-gk-print-principles {
-  border-left: 3px solid var(--gk-accent);
-  padding-left: .75em;
-}
-
-.session-gk-print-overview + .session-gk-print-principles {
-  margin-top: var(--gk-space);
-}
-
 .session-gk-print-block,
 .session-gk-print-requests {
   padding-top: var(--gk-space);
@@ -133,8 +116,7 @@
   break-inside: avoid;
 }
 
-.session-gk-print-overview + .session-gk-print-block,
-.session-gk-print-focus + .session-gk-print-block {
+.session-gk-print-overview + .session-gk-print-block {
   border: 0;
   margin-top: 0;
 }

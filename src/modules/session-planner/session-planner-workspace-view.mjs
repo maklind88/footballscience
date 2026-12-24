@@ -73,10 +73,7 @@ export function createSessionPlannerWorkspaceView({
       loadSessionPlannerHistory(local.sessionPlannerState.selectedDate).catch(() => {});
     }
     const restoreGKChoices = retainGoalkeeperChoices(ui.sessionPlannerWorkspace);
-    const openGKPanels = [".session-gk-focus", ".session-gk-notes"].filter((selector) => {
-      const panel = ui.sessionPlannerWorkspace.querySelector(selector);
-      return panel?.open && panel.dataset.gkPanelDate === local.sessionPlannerState.selectedDate;
-    });
+    const openGKNotes = ui.sessionPlannerWorkspace.querySelector(".session-gk-notes[open]");
     // The save acknowledgement can redraw the stepper again after the initial click.
     const focusedGKRequest = previousRenderedSelectedDate === session.date
       ? ui.sessionPlannerWorkspace.querySelector("[data-session-team-gk-count]:focus")?.dataset : null;
@@ -103,8 +100,8 @@ export function createSessionPlannerWorkspaceView({
       sessionTotalMinutes,
     });
     restoreGKChoices?.();
-    for (const selector of openGKPanels) {
-      const panel = ui.sessionPlannerWorkspace.querySelector(selector);
+    if (openGKNotes?.dataset.gkPanelDate === local.sessionPlannerState.selectedDate) {
+      const panel = ui.sessionPlannerWorkspace.querySelector(".session-gk-notes");
       if (panel) panel.open = true;
     }
     if (focusedGKRequest && !ui.sessionPlannerWorkspace.querySelector('[role="dialog"]')) {

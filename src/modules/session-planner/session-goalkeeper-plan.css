@@ -84,6 +84,14 @@
   gap: .85rem;
 }
 
+#sessionPlannerWorkspace [data-session-gk-use-previous] {
+  justify-self: start;
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  font-size: .8rem;
+}
+
 #sessionPlannerWorkspace [data-session-gk-multiselect] {
   position: relative;
   min-width: 0;

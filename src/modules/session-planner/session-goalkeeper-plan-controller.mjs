@@ -1,8 +1,8 @@
-import { goalkeeperFocusFields, goalkeeperPlanLimits, goalkeeperTextFields, normalizeGoalkeeperPlan } from "./session-goalkeeper-plan.mjs";
-import { refreshGoalkeeperEditorOverview, renderGoalkeeperFocusChips } from "./session-goalkeeper-plan-renderer.mjs";
+import { goalkeeperPlanLimits, normalizeGoalkeeperPlan } from "./session-goalkeeper-plan.mjs";
+import { refreshGoalkeeperEditorOverview } from "./session-goalkeeper-plan-renderer.mjs";
 import { openGoalkeeperDesign } from "./session-goalkeeper-design.mjs";
 import { sameSessionValue } from "./session-save-protocol.mjs";
-import { goalkeeperExerciseFields, updateGoalkeeperChoices } from "./session-goalkeeper-exercise-fields.mjs";
+import { goalkeeperExerciseFields, previousGoalkeeperFocus, updateGoalkeeperChoices } from "./session-goalkeeper-exercise-fields.mjs";
 
 const defaultTitle = "New GK exercise";
 const titleSelector = '[data-session-gk-field="title"]';
@@ -210,27 +210,29 @@ export function bindSessionGoalkeeperPlan({
     });
   }
 
-  function saveSessionField(input) {
-    const { sessionGkDate: date, sessionGkPlanField: key } = input.dataset;
+  function applyPreviousFocus(form) {
+    const { sessionGkDate: date, sessionGkId: id } = form.dataset;
     if (!editedSession(date)) return;
     const plan = normalizeGoalkeeperPlan(getSession().goalkeeperPlan);
-    const field = goalkeeperFocusFields.find((item) => item.key === key);
-    if (field ? input.value !== "" && !field.choices.includes(input.value) : !goalkeeperTextFields.includes(key)) return;
-    if (input.value === (plan[key] ?? "")) return;
-    const next = { ...plan, [key]: input.value.slice(0, goalkeeperPlanLimits.text) };
-    const saved = savePlan(next);
-    if (!saved) {
+    const drill = plan.blocks.find((block) => block.id === id);
+    if (!drill) return;
+    Object.assign(drill, previousGoalkeeperFocus(plan, drill));
+    if (savePlan(plan)) renderAndFocus("[data-session-gk-multiselect] summary");
+  }
+
+  function saveSessionNotes(input) {
+    if (!editedSession(input.dataset.sessionGkDate)) return;
+    const plan = normalizeGoalkeeperPlan(getSession().goalkeeperPlan);
+    if (input.value === (plan.postSessionNotes ?? "")) return;
+    plan.postSessionNotes = input.value.slice(0, goalkeeperPlanLimits.text);
+    if (!savePlan(plan)) {
       input.setAttribute("aria-invalid", "true");
       input.focus({ preventScroll: true });
       return;
     }
     input.removeAttribute("aria-invalid");
-    const chips = input.closest(".session-gk-focus")?.querySelector(".session-gk-focus-chips");
-    if (chips) chips.innerHTML = renderGoalkeeperFocusChips(next);
-    if (key === "postSessionNotes") {
-      workspace.querySelector("[data-session-gk-note-status]").textContent =
-        input.value.trim() ? "View session reflections" : "Reflect on the goalkeeper session";
-    }
+    workspace.querySelector("[data-session-gk-note-status]").textContent =
+      input.value.trim() ? "View session reflections" : "Reflect on the goalkeeper session";
   }
 
   function handleClick(event) {
@@ -240,6 +242,11 @@ export function bindSessionGoalkeeperPlan({
       return;
     }
     if (mode !== "gk") return;
+    const previous = event.target.closest?.("[data-session-gk-use-previous]");
+    if (previous) {
+      applyPreviousFocus(previous.form);
+      return;
+    }
     const load = event.target.closest?.("[data-session-gk-load]");
     if (load) {
       loadIntoDrill(load.form);
@@ -313,8 +320,8 @@ export function bindSessionGoalkeeperPlan({
       saveChoices(menu);
       return;
     }
-    if (input.matches?.("[data-session-gk-plan-field]")) {
-      saveSessionField(input);
+    if (input.matches?.('[data-session-gk-plan-field="postSessionNotes"]')) {
+      saveSessionNotes(input);
       return;
     }
     if (!input.matches?.("[data-session-gk-field]")) return;

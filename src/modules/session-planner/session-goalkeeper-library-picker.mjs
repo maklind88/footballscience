@@ -53,7 +53,8 @@ export function openGoalkeeperLibraryPicker({ exercises, use, replaceTitle = "" 
   const searchBar = dialog.querySelector(".gk-library-search");
   let pending = null;
   const entries = exercises.map((item, index) => ({
-    index, text: [item.title, item.phase, item.subPhase, item.objective, item.why, item.setup, item.equipment, item.coachingPoints]
+    index, text: [item.title, item.phase, item.subPhase, item.possessionFocus, item.objective, item.why,
+      item.setup, item.equipment, item.coachingPoints]
       .flat().join(" ").toLowerCase(),
   }));
   const batch = 20;

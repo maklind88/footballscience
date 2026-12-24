@@ -9,7 +9,7 @@ import { openGoalkeeperLibraryPicker } from "./session-goalkeeper-library-picker
 function reusableFields(source) {
   const [block] = normalizeGoalkeeperPlan({ blocks: [{ ...source, id: "template" }] }).blocks;
   // An explicitly cleared drill and an older template without these fields are equivalent.
-  for (const key of ["phase", "subPhase", "why", "coachingPoints"]) {
+  for (const key of ["phase", "subPhase", "possessionFocus", "why", "coachingPoints"]) {
     if (!block[key]?.length) delete block[key];
   }
   return { ...block, objective: block.objective || "" };

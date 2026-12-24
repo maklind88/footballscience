@@ -92,10 +92,16 @@ function directory(model, f) {
 
 function meetingRow(model, staff, meeting) {
   const type = model.library.templates.find(t => t.id === meeting.templateId);
-  return `<button type="button" class="sd-row" data-action="meeting" data-person="${e(staff.id)}" data-ref="${e(meeting.id)}">
-    ${avatar(staff)}<span><strong>${e(staff.name)}</strong><span>${e(type.name)} · ${meeting.duration} min</span></span>
+  const target = `data-person="${e(staff.id)}" data-ref="${e(meeting.id)}"`;
+  const row = `<button type="button" class="sd-row" data-action="meeting" ${target}>
+    ${avatar(staff)}<span><strong>${e(staff.name)}</strong><span>${e(type.name)} · <span>${meeting.duration} min</span></span></span>
     <small class="${meeting.date < model.today && meeting.status === "scheduled" ? "late" : ""}">${displayDate(meeting.date)}<br>
     ${e(meeting.time)} · ${e(meeting.status)}</small></button>`;
+  if (!model.admin || !staff.canManage || !["completed", "cancelled"].includes(meeting.status)) return row;
+  const label = `Delete conversation with ${staff.name} on ${displayDate(meeting.date)} at ${meeting.time} · ${meeting.status}`;
+  return `<div class="sd-past-item">${row}
+    <button type="button" data-action="deleteMeeting" ${target} aria-label="${e(label)}"
+      title="Delete conversation">${icon("trash")}</button></div>`;
 }
 
 function meetings(model, f) {

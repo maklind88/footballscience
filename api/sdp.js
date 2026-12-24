@@ -50,7 +50,8 @@ async function executeCommand(input, state, services) {
   const { admin, library, teamId, actorId } = state;
   const staff = state.staff.find(row => row.id === staffId);
   const plan = state.plans[staffId];
-  if (["assign", "library"].includes(command.type) && !admin) fail(403);
+  if (["assign", "library", "deleteMeeting"].includes(command.type) && !admin) fail(403);
+  if (command.type === "deleteMeeting" && !validId(command.id)) fail(400, "Choose a saved conversation.");
   if (command.type !== "library" && (!staff?.canManage || !plan)) fail(403);
   if (command.type === "assign" && staffId === command.managerId) fail(400, "Choose a different manager.");
   if (command.type === "upload" || command.type === "download") {
@@ -103,6 +104,9 @@ function createSdpHandler(services = {}) {
       if (!guardApiRequest(req, res, { ...policy, actor, enforcePermission: false, requireAuth: true }).ok) return;
       if (actor.playerOnly || actor.status !== "active" || !validId(actor.id)) fail(403);
       const input = await requestData(req);
+      // The More grant comes only from the authenticated platform owner's app metadata and server configuration.
+      if (input.command?.type === "deleteMeeting" &&
+          (actor.canPreviewWorkspaces !== true || actor.appMetadataRole !== "admin")) fail(403);
       // sdp_read binds this authenticated ID to the active canonical team and role in one snapshot.
       const snapshot = await (services.readSnapshot || readSnapshot)(actor.id, input.teamId, input.staffId);
       const scopedActor = { id: actor.id, role: snapshot.actorRole };

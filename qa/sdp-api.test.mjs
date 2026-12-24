@@ -274,3 +274,36 @@ test("Only a private reservation for this profile and context can supply a new m
   api.snapshot.plans[staff] = { ...plan, version: 1 };
   assert.equal((await api.request(command, { body: { version: 1 } })).code, 400);
 });
+
+test("Only the verified platform owner can delete a closed conversation in a managed plan at its current version", async () => {
+  const account = { id: actor, role: "admin", appMetadataRole: "admin", status: "active", canPreviewWorkspaces: true };
+  const command = { type: "deleteMeeting", id: id(31) };
+  for (const options of [
+    { admin: true, account: { ...account, canPreviewWorkspaces: false } },
+    { admin: true, account: { ...account, appMetadataRole: "coach" } },
+    { admin: false, account },
+    { account: { id: actor, status: "active", role: "coach" } },
+  ]) {
+    const denied = fixture(options);
+    assert.equal((await denied.request({ ...command, canPreviewWorkspaces: true, admin: true })).code, 403);
+    assert.deepEqual(denied.writes, []);
+  }
+  const api = fixture({ admin: true, account });
+  const plan = api.snapshot.plans[staff];
+  plan.meetings = [{ id: command.id, status: "completed", notes: "Private discussion" },
+    { id: id(32), status: "scheduled" }];
+  assert.equal((await api.request(command, { body: { staffId: other } })).code, 403);
+  assert.equal((await api.request(command, { body: { version: 1 } })).code, 409);
+  for (const key of [undefined, "", "other", id(32), id(33)]) {
+    assert.equal((await api.request({ ...command, id: key })).code, 400);
+  }
+  assert.deepEqual(api.writes, []);
+  const result = await api.request(command);
+  assert.deepEqual(result, { code: 200, json: { ok: true } });
+  assert.equal(api.writes.length, 1);
+  const { document, ...scope } = api.writes[0];
+  assert.deepEqual(scope, { actorId: actor, teamId: team, staffId: staff, version: 0, command });
+  assert.deepEqual(document.meetings, [plan.meetings[1]]);
+  assert.deepEqual(document.profile, plan.profile);
+  assert.doesNotMatch(JSON.stringify(document), /Private discussion|A private note/);
+});

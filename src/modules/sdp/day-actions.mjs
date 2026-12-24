@@ -1,6 +1,22 @@
+import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { calendarFile } from "./meeting.mjs";
 import { savedConversation } from "./recap.mjs";
-import { button } from "./ui.mjs";
+import { button, displayDate } from "./ui.mjs";
+
+export function confirmDeletion(model, person, id, win, signal) {
+  const row = model.managed.find(r => r.staff.id === person);
+  const meeting = row?.plan.meetings.find(m => m.id === id);
+  if (!model.admin || !meeting || !["completed", "cancelled"].includes(meeting.status)) return false;
+  const confirmation = confirmPlatformAction({
+    win, signal, tone: "danger", eyebrow: "Past conversations", title: "Delete conversation?",
+    message: `${row.staff.name} · ${displayDate(meeting.date)} at ${meeting.time} · ${meeting.status}\n\n` +
+      "This permanently removes the conversation and its notes. Bookings, commitments and private notes stay.",
+    confirmLabel: "Delete conversation",
+  });
+  // A repeated Enter on the trash button must never confirm deletion.
+  win.document.querySelector("[data-platform-confirm-layer] .platform-confirm-actions [data-platform-confirm-cancel]")?.focus({ preventScroll: true });
+  return confirmation;
+}
 
 export function download(url, name) {
   const link = document.createElement("a");

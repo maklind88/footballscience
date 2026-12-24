@@ -1,3 +1,4 @@
+import { matchingGuide } from "../src/modules/sdp/priorities.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { applyCommand } from "../src/modules/sdp/domain.mjs";
@@ -354,4 +355,44 @@ test("An older booking form preserves existing Staff Voice answers", () => {
   const after = run(before, { ...initial, id: before.meetings[0].id });
   assert.equal(after.meetings[0].voiceLearning, "Give them time");
   assert.equal(after.meetings[0].completedBy, actorId);
+});
+
+test("Deleting a closed conversation clears its history and detaches commitments without cancelling follow-ups", () => {
+  const initial = { type: "meeting", templateId: "initial", date: today, time: "11:15", duration: 45 };
+  const draft = run({}, { ...initial, status: "scheduled", notes: "Earlier draft", reflections: "Draft idea" });
+  const id = draft.meetings[0].id;
+  const command = { type: "deleteMeeting", id };
+  assert.throws(() => run(draft, command), /Cancel a scheduled/);
+  const plan = run(draft, { ...initial, id, status: "completed", nextDate: "2026-10-01",
+    notes: "Meeting notes", decisions: "Private decision", reflections: "What we learned", myStep: "Plan the session" });
+  const next = plan.meetings[1];
+  assert.equal(next.id, plan.meetings[0].followUpId);
+  assert.equal(plan.history.find(h => h.details === "What we learned").reference, id);
+  // Simulate earlier unlinked reflection entries and an unrelated reflection on the same day.
+  for (const event of plan.history) if (event.type === "Reflection") event.reference = "";
+  const standalone = { ...plan.history.at(-1), type: "Reflection", reference: "", details: "Standalone" };
+  plan.history.push(standalone);
+  const result = run(plan, command);
+  assert.deepEqual(result.meetings, [next]);
+  assert.deepEqual(result.commitments, [{ ...plan.commitments[0], meetingId: "" }]);
+  assert.deepEqual(result.history, plan.history.filter(h => h.reference !== id && (h.type !== "Reflection" || h === standalone)));
+  assert.doesNotMatch(JSON.stringify(result), /Earlier draft|Draft idea|Meeting notes|Private decision|What we learned/);
+  assert.equal(plan.meetings.length, 2);
+  assert.throws(() => run(result, command), /Refresh/);
+});
+
+test("Deleting a follow-up unlinks only its source, including a cancelled booking, and cannot revive a private guide", () => {
+  for (const status of ["completed", "cancelled"]) {
+    const source = { id: "source", status: "completed", notes: "Keep me", nextDate: today, followUpId: "gone" };
+    const gone = { id: "gone", templateId: "initial", areaId: "", status, date: today };
+    const peer = { id: "keep", status, date: today, notes: "Another conversation" };
+    const plan = run({ meetings: [source, gone, peer] }, { type: "deleteMeeting", id: gone.id });
+    assert.deepEqual(plan.meetings, [{ id: "source", status: "completed", notes: "Keep me", nextDate: "" }, peer]);
+    const guide = { kind: "preparation", bookingId: gone.id, templateId: "initial", areaId: "", questions: ["Private"], afterId: "" };
+    const model = { privateNotes: { subject: { notes: [guide] } } };
+    const row = { plan, staff: { id: "subject" } };
+    assert.equal(matchingGuide(model, row, { templateId: "initial" }), undefined);
+    assert.throws(() => run(plan, { type: "meeting", templateId: "initial", bookingId: gone.id }), /deleted/);
+    assert.throws(() => run({ meetings: [gone, gone] }, { type: "deleteMeeting", id: gone.id }), /Refresh/);
+  }
 });

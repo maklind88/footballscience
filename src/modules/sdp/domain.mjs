@@ -204,7 +204,10 @@ function recordMeeting(state, input) {
   const { plan, library, today } = state;
   const previous = input.id && existing(plan.meetings, input.id);
   const template = existing(library.templates, input.templateId);
-  if (input.bookingId) check(!previous && !plan.meetings.some(m => m.id === input.bookingId), "This meeting is already booked.");
+  if (input.bookingId) {
+    check(!plan.retiredMeetingIds?.includes(input.bookingId), "This conversation was deleted. Start a new one.");
+    check(!previous && !plan.meetings.some(m => m.id === input.bookingId), "This meeting is already booked.");
+  }
   const meeting = {
     id: previous?.id || input.bookingId || crypto.randomUUID(), templateId: template.id,
     date: date(input.date), time: text(input.time, 5, true), duration: minutes(input.duration),
@@ -226,7 +229,7 @@ function recordMeeting(state, input) {
   history(state, "Meeting", template.name + " · " + meeting.status,
     [meeting.notes, meeting.discovery, meeting.decisions, meeting.actions].filter(Boolean).join("\n"),
     meeting.areaId, meeting.date, meeting.id);
-  if (meeting.reflections) history(state, "Reflection", template.name, meeting.reflections, meeting.areaId, meeting.date);
+  if (meeting.reflections) history(state, "Reflection", template.name, meeting.reflections, meeting.areaId, meeting.date, meeting.id);
   for (const item of state.plan.meetings) {
     if (item.id === meeting.id) continue;
     const before = plan.meetings.find(other => other.id === item.id);
@@ -258,6 +261,39 @@ function recordMeeting(state, input) {
       evidence: [area.evidence, text(input.evidence)].filter(Boolean).join("\n"),
     });
   }
+}
+
+function deleteMeeting(plan, id) {
+  check(typeof id === "string" && id && plan.meetings.filter(m => m.id === id).length === 1,
+    "Refresh to find the conversation.");
+  const meeting = existing(plan.meetings, id);
+  check(["completed", "cancelled"].includes(meeting.status), "Cancel a scheduled meeting before deleting it.");
+
+  // A booking and a commitment have their own lifecycle. Only detach the link.
+  plan.meetings = plan.meetings.filter(m => m.id !== id);
+  for (const source of plan.meetings) {
+    if (source.followUpId !== id) continue;
+    delete source.followUpId;
+    source.nextDate = "";
+  }
+  for (const task of plan.commitments) {
+    if (task.meetingId === id) task.meetingId = "";
+  }
+  plan.history = plan.history.filter((entry, index, events) => {
+    if (entry.type === "Meeting") return entry.reference !== id;
+    if (entry.type !== "Reflection") return true;
+    if (entry.reference) return entry.reference !== id;
+    // Earlier versions wrote the reflection immediately after the meeting,
+    // in the same command, without a reference. Never match by date alone.
+    const previous = events[index - 1];
+    return !(previous?.type === "Meeting" && previous.reference === id &&
+      entry.recordedAt && previous.recordedAt === entry.recordedAt && previous.actorId === entry.actorId &&
+      previous.date === entry.date && previous.areaId === entry.areaId &&
+      ["scheduled", "completed", "cancelled"].some(status => previous.title === entry.title + " · " + status));
+  });
+  // A private preparation can reserve an ID before booking. Keep only the
+  // retired ID so the guide cannot reappear as unused or recreate this meeting.
+  (plan.retiredMeetingIds ??= []).push(id);
 }
 
 // Only the server selects the document, scope, actor and current version. Never merge a browser document.
@@ -294,6 +330,7 @@ export function applyCommand({ document = {}, command, actorId, now, library = {
     case "observation": addObservation(state, command); break;
     case "linkObservation": linkObservation(state, command); break;
     case "meeting": recordMeeting(state, command); break;
+    case "deleteMeeting": deleteMeeting(plan, command.id); break;
     case "commitment": addCommitment(state, command); break;
     case "followUp": followUp(state, command); break;
     default: check(false, "Unknown development action.");

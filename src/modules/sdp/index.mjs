@@ -9,7 +9,7 @@ import { renderHeader, renderPage } from "./pages.mjs";
 import { createClient } from "./client.mjs";
 import { buildCommand } from "./commands.mjs";
 import { addCommitment, discard, showEditor } from "./editor.mjs";
-import { download, exportBooking, home, pause, resume, selectDay, showCompletion } from "./day-actions.mjs";
+import { confirmDeletion, download, exportBooking, home, pause, resume, selectDay, showCompletion } from "./day-actions.mjs";
 import { button, e } from "./ui.mjs";
 
 export function mount(host, context) {
@@ -25,12 +25,13 @@ export function mount(host, context) {
   const state = home();
   const current = () => !signal.aborted && context.isCurrent();
   const today = () => formatScheduleDateValue(new Date());
-  let model, editor, revision = 0, busy = false;
+  let model, editor, deletion, revision = 0, busy = false;
   function message(value) {
     const target = editor?.el.querySelector("[data-error]") || root.querySelector(".sd-message");
     if (target) target.textContent = value;
   }
   function close() {
+    deletion?.abort();
     editor?.stopSpeech?.();
     editor?.el.close();
     editor?.el.remove();
@@ -170,6 +171,25 @@ export function mount(host, context) {
       open("leadership", focusPeriod, "");
     }
   }
+  async function deletePastConversation(person, id) {
+    const original = model;
+    if (deletion) return;
+    deletion = new AbortController();
+    try {
+      if (!await confirmDeletion(original, person, id, win, deletion.signal) || !current()) return;
+    } finally {
+      deletion = null;
+    }
+    if (model !== original || state.page !== "meetings" || state.paused || editor) {
+      return message("Conversations changed. Check the list and try again.");
+    }
+    await lock(async () => {
+      await client.send(original, person, { type: "deleteMeeting", id });
+      if (!current()) return;
+      await load("Conversation deleted.");
+      root.querySelector(".sd-content")?.focus({ preventScroll: true });
+    });
+  }
   function click(target) {
     const { action, ref = "", person } = target.dataset;
     const id = person || state.person;
@@ -181,7 +201,7 @@ export function mount(host, context) {
       return;
     }
     if (action === "resumeConversation") return editor = resume(root, state);
-    if (state.paused && ["conversation", "prepare", "meeting"].includes(action)) {
+    if (state.paused && ["conversation", "prepare", "meeting", "deleteMeeting"].includes(action)) {
       message("Finish or close the paused conversation first.");
       root.querySelector('[data-action="resumeConversation"]').focus();
       return;
@@ -195,6 +215,7 @@ export function mount(host, context) {
       return;
     }
     if (action === "close") return requestClose(editor);
+    if (action === "deleteMeeting") return deletePastConversation(id, ref);
     if (action === "download") return lock(async () => {
       const { url } = await client.send(model, id, { type: "download", id: ref });
       if (current() && url.startsWith("https://")) download(url, "evidence");

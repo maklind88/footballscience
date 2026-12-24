@@ -9,7 +9,8 @@ function pendingGuide(model, row, templateId, areaId) {
   const guide = notes.findLast(n => n.kind === "preparation" && n.questions && !n.meetingId &&
     n.afterId === (row.last?.id || "") && n.templateId === templateId &&
     (areaId === undefined || n.areaId === areaId) && (!n.areaId || row.areas.some(a => a.id === n.areaId)));
-  return guide && !row.plan.meetings.some(m => m.id === guide.bookingId) ? guide : undefined;
+  if (!guide || row.plan.retiredMeetingIds?.includes(guide.bookingId)) return;
+  if (!row.plan.meetings.some(m => m.id === guide.bookingId)) return guide;
 }
 
 export function defaultArea(model, row) {

@@ -197,6 +197,38 @@ test("The local worklet copies mono frames in order, stays silent and reports di
   assert.equal(data[2], null);
 });
 
+test("Mac start waits for the worklet without opening a microphone and always has a deadline", async () => {
+  for (const outcome of ["loaded", "stalled", "unavailable"]) {
+    let load, fail, timeout, cleared = false, ready = false;
+    const view = {
+      AudioContext: class {
+        sampleRate = 16000;
+        audioWorklet = { addModule: () => new Promise((resolve, reject) => { load = resolve; fail = reject; }) };
+        async resume() {}
+        async close() {}
+      },
+      AudioWorkletNode: class {},
+      setTimeout(fn, ms) { assert.equal(ms, 600); timeout = fn; return 1; },
+      clearTimeout(id) { assert.equal(id, 1); cleared = true; },
+    };
+    const controller = new AbortController();
+    const speech = createSpeechStream(view, { signal: controller.signal });
+    const started = speech.prime().then(() => { ready = true; });
+    await tick();
+    assert.equal(ready, false);
+    if (outcome === "loaded") load();
+    if (outcome === "stalled") timeout();
+    if (outcome === "unavailable") fail(new Error("offline"));
+    await started;
+    assert.equal(cleared, true);
+    assert.equal(speech.available, outcome !== "unavailable");
+    controller.abort();
+    load();
+    await tick();
+    assert.equal(speech.available, false);
+  }
+});
+
 test("A worklet that would skip the first words falls back to the complete clip", async () => {
   let ready;
   const { speech, events, feed, decoded } = await fixture({

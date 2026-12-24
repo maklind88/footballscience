@@ -6,13 +6,27 @@ const tooLarge = () => new Error("Recording too large. Try a shorter reflection.
 const unavailable = () => new Error("Could not record audio. Check your microphone and try again.");
 
 // The caller owns the session timer and aborts when the editor closes.
-export async function startCapture(view, { signal, onEnded, onStream, onSegment, onRotate, retainedBytes = 0 }) {
+export async function startCapture(view, { signal, primed, onEnded, onStream, onSegment, onRotate, retainedBytes = 0 }) {
   signal.throwIfAborted();
   if (!view.MediaRecorder || !view.navigator.mediaDevices?.getUserMedia) throw unavailable();
   const stream = await view.navigator.mediaDevices.getUserMedia({ audio: true });
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    stream.getTracks().forEach(track => track.stop());
+  };
   try {
     // Permission can arrive after the coach has left the editor.
     signal.throwIfAborted();
+    // Keep the permission request in the original Record gesture. On Mac,
+    // start both audio paths together and release immediately on dismissal.
+    if (primed) {
+      signal.addEventListener("abort", release, { once: true });
+      try { await primed; }
+      finally { signal.removeEventListener("abort", release); }
+      signal.throwIfAborted();
+    }
     const capture = typeof onSegment === "function"
       ? continuous(view, stream, signal, onEnded, onSegment, retainedBytes, onRotate)
       : record(view, new view.MediaRecorder(stream), stream.getTracks(), signal, onEnded);
@@ -20,7 +34,7 @@ export async function startCapture(view, { signal, onEnded, onStream, onSegment,
     try { onStream?.(stream); } catch { /* The complete recording is still available. */ }
     return capture;
   } catch (error) {
-    stream.getTracks().forEach(track => track.stop());
+    release();
     throw error;
   }
 }

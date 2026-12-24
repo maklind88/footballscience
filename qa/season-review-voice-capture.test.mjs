@@ -42,6 +42,32 @@ test("Stop releases the microphone immediately and waits for the last chunk exac
   assert.equal(events.releases, 1);
 });
 
+test("Mac requests permission during Record and starts with the worklet unless dismissed", async () => {
+  for (const cancel of [true, false]) {
+    const { view, open, controller, events } = fixture();
+    let permissions = 0, ready;
+    const original = view.navigator.mediaDevices.getUserMedia;
+    view.navigator.mediaDevices.getUserMedia = options => { permissions++; return original(options); };
+    const pending = open({ primed: new Promise(resolve => { ready = resolve; }) });
+    assert.equal(permissions, 1);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(events.starts, 0);
+    if (cancel) {
+      controller.abort();
+      assert.equal(events.releases, 1);
+      ready();
+      await assert.rejects(pending, { name: "AbortError" });
+      assert.equal(events.starts, 0);
+    } else {
+      ready();
+      await pending;
+      assert.equal(events.starts, 1);
+      controller.abort();
+    }
+    assert.equal(events.releases, 1);
+  }
+});
+
 test("Microphone permission arriving after cancellation cannot start the recorder", async () => {
   const { open, events, controller } = fixture();
   const pending = open();

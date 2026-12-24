@@ -81,6 +81,19 @@ export function createSpeechStream(view, options) {
     } catch { cancel(); }
   }
 
+  // Cold WebKit can take several hundred milliseconds to load the worklet.
+  // If the recorder starts first, speech in that gap forces a full replay.
+  // Load in parallel with microphone permission. A slow or unavailable
+  // worklet must never prevent the independent recorder from starting.
+  async function prime() {
+    if (stopped || !opening) return;
+    let timer;
+    const limit = new Promise(resolve => { timer = view.setTimeout(resolve, 600); });
+    try { await Promise.race([opening, limit]); }
+    catch { /* The opening rejection already cancels this optional stream. */ }
+    finally { view.clearTimeout(timer); }
+  }
+
   function attach(stream) {
     if (stopped) return;
     const started = view.performance.now();
@@ -107,5 +120,5 @@ export function createSpeechStream(view, options) {
       opening.catch(cancel);
     }
   } catch { cancel(); }
-  return { attach, rotate, finish, seal: disconnect, cancel, get available() { return !stopped; } };
+  return { prime, attach, rotate, finish, seal: disconnect, cancel, get available() { return !stopped; } };
 }

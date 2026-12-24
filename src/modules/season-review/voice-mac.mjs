@@ -163,6 +163,7 @@ export function withMacVoice(view, web) {
       send(session, "cancel").catch(() => {});
     },
     clear() { release(); disabled = false; web.clear(); },
+    get canUseNative() { return !disabled; },
     get native() { return Boolean(session); },
     get previousModel() { return web.previousModel; },
   };

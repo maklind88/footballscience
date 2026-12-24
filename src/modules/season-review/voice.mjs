@@ -284,6 +284,7 @@ export function bindVoice(dialog, conversation) {
       task.pending = Promise.resolve();
       task.stream = listen(task);
       task.capture = await startCapture(view, {
+        primed: engine.canUseNative && task.stream.prime(),
         retainedBytes: conversation && retry.hidden ? player.bytes : 0,
         signal: task.signal, onEnded: () => stop("Recording interrupted. Check for missing words."),
         onStream: task.stream.attach, onRotate: task.stream.rotate,

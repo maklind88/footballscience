@@ -2422,7 +2422,9 @@ async function getActiveAccessToken() {
       }
       if (options.removed) {
         removeCentralCachedValue(key);
-      } else if (getCentralCachedValue(key) === undefined) {
+      } else if (key !== SCOUTING_STATE_KEY && getCentralCachedValue(key) === undefined) {
+        // Scouting applies receipts in central sync only after verifying the draft generation.
+        // An empty cache may be deliberate so a newer draft from another tab stays visible.
         setCentralCachedValue(
           key,
           typeof response.payload?.value === "string" ? response.payload.value : String(value ?? "")

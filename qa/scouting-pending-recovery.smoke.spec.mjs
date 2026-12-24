@@ -78,6 +78,43 @@ test("Scouting saves two overlapping edits against consecutive server revisions"
   expect(JSON.parse((await read(page)).visible).lists[0].name).toBe("Second edit");
 });
 
+test("Scouting keeps a second tab's draft visible when the first tab receives a late save receipt", async ({ page, context }) => {
+  const other = await context.newPage();
+  await prepare(other);
+  const { remote } = await prepare(page);
+  await read(page);
+  await read(other);
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  let captured = false;
+  await page.route("**/api/app-state**", async route => {
+    const request = route.request();
+    if (request.method() !== "POST" || request.postDataJSON().key !== key) return route.fallback();
+    captured = true;
+    await gate;
+    remote.value = request.postDataJSON().value;
+    remote.revision++;
+    return route.fulfill({ json: { ok: true, value: remote.value, metadata: { revision: remote.revision } } });
+  });
+  try {
+    await page.evaluate(({ key, draft }) => {
+      const first = JSON.parse(draft);
+      first.lists[0].name = "First edit";
+      localStorage.setItem(key, JSON.stringify(first));
+    }, { key, draft });
+    await expect.poll(() => captured).toBe(true);
+    await pending(other, { pendingBaseRevision: 8, serverRevision: 8, hash: "second", writes: 123 });
+    expect(await read(page)).toMatchObject({ ok: true, raw: draft, visible: draft, entry: { pendingCentralSync: true } });
+  } finally { release(); }
+  await page.waitForFunction(key => window.footballScienceCentralState.getStatus().metadata[key]?.revision === 9, key);
+  // Observe without another hydrate, which could mask a stale cache entry.
+  expect(await page.evaluate(({ key, manifestKey }) => ({
+    raw: window.__setPiecesNativeGet.call(localStorage, key),
+    visible: localStorage.getItem(key),
+    entry: JSON.parse(window.__setPiecesNativeGet.call(localStorage, manifestKey)).entries[key],
+  }), { key, manifestKey })).toMatchObject({ raw: draft, visible: draft, entry: { pendingCentralSync: true, hash: "second" } });
+});
+
 test("Scouting keeps a divergent draft on a forced read and only accepts a matching newer receipt", async ({ page }) => {
   const { remote, writes } = await prepare(page);
   await pending(page);

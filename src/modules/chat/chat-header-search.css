@@ -135,13 +135,4 @@
     height: 2.25rem !important;
     min-height: 2.25rem !important;
   }
-
-  body:is(.is-dark-mode, [data-theme-mode="dark"]) .dashboard-chat-widget.is-open :is(.dashboard-chat-conversation-search, .dashboard-chat-search-toggle) {
-    --desktop-chat-paper: #1c2529;
-    --desktop-chat-control: #2a363b;
-    --desktop-chat-line: rgba(229, 237, 242, .15);
-    --desktop-chat-ink: #eef4f5;
-    --desktop-chat-muted: #b4c0c5;
-    --desktop-chat-accent: #67c6aa;
-  }
 }

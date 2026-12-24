@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
+import { midnattColor } from "./helpers/midnatt-colors.mjs";
 
 test.use({ serviceWorkers: "block" });
 
@@ -28,7 +28,7 @@ async function prepareSignedOutBoot(page) {
 }
 
 for (const { label, width, height = 840, theme, motion } of [
-  { label: "uses the light policy on a dark system", width: 390, theme: "light", motion: "no-preference" },
+  { label: "defaults to light on a dark system", width: 390, theme: "light", motion: "no-preference" },
   { label: "uses the dark palette with the selectable theme", width: 1440, theme: "dark", motion: "no-preference" },
   { label: "fits a short landscape screen", width: 640, height: 320, theme: "light", motion: "no-preference" },
   { label: "keeps the circle still with reduced motion", width: 320, theme: "dark", motion: "reduce" },
@@ -36,7 +36,7 @@ for (const { label, width, height = 840, theme, motion } of [
   test(`football boot loader ${label}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: motion });
-    if (theme === "dark") await enableSelectablePlatformTheme(page);
+    if (theme === "dark") await page.addInitScript(() => localStorage.setItem("football-platform-theme-mode-v1", "dark"));
     const releaseAuth = await prepareSignedOutBoot(page);
     const screen = page.locator(".platform-boot-screen");
     const login = page.locator("#loginScreen");
@@ -102,6 +102,13 @@ for (const { label, width, height = 840, theme, motion } of [
     await expect(login).toBeVisible();
     await expect.poll(() => login.locator(".platform-auth-logo").evaluate(img => img.naturalWidth)).toBe(900);
     await expect(login.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+    if (theme === "dark") {
+      await expect(login).toHaveCSS("background-color", midnattColor("page"));
+      await expect(login.locator(".login-card")).toHaveCSS("background-color", midnattColor("surface"));
+      const submit = login.getByRole("button", { name: "Sign in", exact: true });
+      await expect(submit).toHaveCSS("background-color", midnattColor("action"));
+      await expect(submit).toHaveCSS("color", midnattColor("actionText"));
+    }
     await expect(screen).toBeHidden();
     expect(await screen.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
   });

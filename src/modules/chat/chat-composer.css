@@ -124,17 +124,6 @@
 }
 
 @media (max-width: 820px) {
-  body:is(.is-dark-mode, [data-theme-mode="dark"]) .dashboard-chat-form {
-    --desktop-chat-paper: #1c2529;
-    --desktop-chat-panel: #222d32;
-    --desktop-chat-control: #293337;
-    --desktop-chat-ink: #edf1f2;
-    --desktop-chat-muted: #a2b1b7;
-    --desktop-chat-line: rgba(222, 237, 241, .15);
-    --desktop-chat-accent: #8bd3bd;
-    --desktop-chat-on-accent: #122820;
-  }
-
   .dashboard-chat-widget.is-open .dashboard-chat-form .dashboard-chat-emoji-picker {
     right: 0 !important;
     left: auto !important;

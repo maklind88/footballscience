@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { midnattColor } from "./helpers/midnatt-colors.mjs";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 
 for (const width of [1180, 760, 390, 320]) {
@@ -39,7 +40,10 @@ for (const width of [1180, 760, 390, 320]) {
     await type.selectOption("Training Observation");
     const selected = dialog.getByRole("button", { name: "Training" });
     await expect(selected).toHaveAttribute("aria-pressed", "true");
-    const activeBg = await selected.evaluate((node) => getComputedStyle(node).backgroundColor);
+    // Wait for the selected style to settle before comparing it with the other options.
+    const activeBg = width === 760 ? midnattColor("selected") : "rgb(15, 118, 110)";
+    await expect(selected).toHaveCSS("background-color", activeBg);
+    if (width === 760) await expect(selected).toHaveCSS("color", midnattColor("action"));
     await expect(dialog.getByRole("button", { name: "Match", exact: true })).not.toHaveCSS("background-color", activeBg);
     await type.selectOption("Performance Note");
     await expect(dialog.locator(".idp-observation-more span")).toHaveText("Performance Note");

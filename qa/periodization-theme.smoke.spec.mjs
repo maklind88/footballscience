@@ -1,3 +1,4 @@
+import { midnatt } from "./helpers/midnatt-colors.mjs";
 import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 
@@ -67,7 +68,7 @@ const days = {
 
 const calendarTones = {
   light: { travel: [255, 149, 0, .16], recovery: [48, 176, 199, .13] },
-  dark: { travel: [190, 125, 35, .26] },
+  dark: { travel: [...midnatt.warning, .11], recovery: [...midnatt.success, .11] },
 };
 
 function cssColor(values) {
@@ -84,8 +85,8 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
   for (const mode of ["light", "dark"]) {
     test(`Periodization theme on ${layout} in ${mode} mode preserves calendar and load colors`, async ({ page }, testInfo) => {
       const dark = mode === "dark";
-      const panelColor = cssColor(dark ? [36, 39, 45] : [255, 255, 255]);
-      const focusColor = cssColor(dark ? [120, 181, 255] : [0, 102, 204]);
+      const panelColor = cssColor(dark ? midnatt.panel : [255, 255, 255]);
+      const focusColor = cssColor(dark ? midnatt.action : [0, 102, 204]);
       await page.setViewportSize({ width, height: 844 });
       await page.clock.setFixedTime(new Date("2026-05-06T16:00:00Z"));
       await page.addInitScript(({ mode, days }) => {
@@ -120,7 +121,7 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
       const matchTag = week.locator(".periodization-day-card.is-match .periodization-day-md");
       const off = week.locator(".periodization-day-card.is-off").first();
       await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
-      const pageColor = cssColor(dark ? [16, 17, 18] : [245, 245, 247]);
+      const pageColor = cssColor(dark ? midnatt.page : [245, 245, 247]);
       await expect(period).toHaveCSS("background-color", pageColor);
       for (const selector of [".periodization-hero-card", ".periodization-board", ".periodization-microcycle-card"]) {
         const panel = period.locator(selector).first();
@@ -152,7 +153,7 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
       }
       await expect(matchTag).toHaveText("QA Match");
       await expect(matchTag).toHaveCSS("background-color", cssColor([0, 0, 0, 0]));
-      await expect(off).toHaveCSS("background-color", cssColor(dark ? [27, 29, 33] : [246, 247, 249]));
+      await expect(off).toHaveCSS("background-color", cssColor(dark ? midnatt.surface : [246, 247, 249]));
       const match = week.locator(".periodization-day-card.is-match");
       await expect(match).toHaveCSS(layout === "mobile" ? "border-left-width" : "border-top-width", "3px");
       const relative = training.locator(".periodization-day-md");
@@ -161,7 +162,7 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
       const rail = week.locator('[aria-label="Microcycle load rhythm"]');
       const matchBar = rail.locator(".periodization-microcycle-load-day.is-match i");
       const offBar = rail.locator(".periodization-microcycle-load-day.is-off i").first();
-      const mutedColor = cssColor(dark ? [196, 201, 209] : [110, 110, 115]);
+      const mutedColor = cssColor(dark ? midnatt.mutedText : [110, 110, 115]);
       await expectFlat(rail);
       await expect(rail).toHaveCSS("background-color", cssColor([0, 0, 0, 0]));
       await expect(rail.locator("small")).toHaveText(["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]);
@@ -179,8 +180,8 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
       await expect(training.locator(".periodization-pitch-icon")).toHaveCSS("background-color", cssColor([34, 131, 75]));
 
       if (dark) {
-        await expect(match).toHaveCSS(layout === "mobile" ? "border-left-color" : "border-top-color", cssColor([255, 154, 146]));
-        await expect(off.locator(".periodization-day-main")).toHaveCSS("color", cssColor([196, 201, 209]));
+        await expect(match).toHaveCSS(layout === "mobile" ? "border-left-color" : "border-top-color", cssColor(midnatt.danger));
+        await expect(off.locator(".periodization-day-main")).toHaveCSS("color", cssColor(midnatt.mutedText));
         await expectFlat(period);
         await today.hover();
         await expectFlat(today);
@@ -250,7 +251,7 @@ for (const [layout, width] of [["desktop", 1180], ["mobile", 390]]) {
       const field = panel.locator('[data-periodization-field="preTrainingNotes"]');
       await expect(field).toBeVisible();
       const choices = panel.locator(".periodization-multi-trigger").first();
-      await expect(field).toHaveCSS("background-color", cssColor(dark ? [17, 19, 22] : [255, 255, 255]));
+      await expect(field).toHaveCSS("background-color", cssColor(dark ? midnatt.elevated : [255, 255, 255]));
       if (dark) {
         await expectFlat(choices);
         await expectFlat(field);

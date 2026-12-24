@@ -195,11 +195,11 @@
 }
 
 body.is-dark-mode .idp-player-board-panel {
-  --idp-panel: #181c21;
-  --idp-subtle: #20262c;
-  --idp-ink: #edf1f5;
-  --idp-muted: #a9b4c0;
-  --idp-line: #36414b;
+  --idp-panel: var(--fs-surface, #181c21);
+  --idp-subtle: var(--fs-surface-strong, #20262c);
+  --idp-ink: var(--fs-text, #edf1f5);
+  --idp-muted: var(--fs-text-muted, #a9b4c0);
+  --idp-line: var(--fs-border, #36414b);
   background: var(--idp-panel);
   border-color: var(--idp-line);
 }
@@ -211,8 +211,8 @@ body.is-dark-mode .idp-player-board-bank-list button {
 }
 
 body.is-dark-mode .idp-player-board-bank-list button.is-active {
-  background: #12342e;
-  border-color: #318578;
+  background: var(--fs-button-selected-bg, #12342e);
+  border-color: var(--fs-button-selected-border, #318578);
 }
 
 body.is-dark-mode .idp-player-board-sidebar small,
@@ -221,7 +221,7 @@ body.is-dark-mode .idp-player-board-bank-empty {
 }
 
 body.is-dark-mode .idp-player-board-bank-list em {
-  color: #70cdbb;
+  color: var(--fs-accent, #70cdbb);
 }
 
 .idp-player-board-visual-stack {
@@ -454,4 +454,31 @@ body.is-dark-mode .idp-player-board-bank-list em {
   .idp-player-board-editor-actions button {
     flex: 1 1 auto;
   }
+}
+
+body.is-dark-mode .idp-player-board-stage {
+  background: var(--fs-surface-soft);
+  border-color: var(--fs-border);
+}
+
+body.is-dark-mode .idp-player-board-empty {
+  background: var(--fs-surface);
+  border-color: var(--fs-border-strong);
+}
+
+body.is-dark-mode :is(.idp-player-board-stage-head, .idp-player-board-empty) span {
+  color: var(--fs-text-muted);
+}
+
+body.is-dark-mode .idp-shell > .idp-notice:not(.is-warning) {
+  background: var(--fs-surface-strong) !important;
+  border-color: var(--fs-border-strong) !important;
+  box-shadow: var(--fs-shadow-soft) !important;
+  color: var(--fs-success) !important;
+}
+
+body.is-dark-mode .idp-shell > .idp-notice.is-loading { color: var(--fs-info) !important; }
+body.is-dark-mode .idp-shell > .idp-notice:not(.is-warning)::before {
+  background: currentColor;
+  box-shadow: none;
 }

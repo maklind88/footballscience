@@ -219,7 +219,7 @@ body.is-dark-mode .platform-analysis-room-view #analysisRoomWorkspace :is(
   .video-analysis-calendar-actions button, .video-analysis-library-search__filters button,
   .video-analysis-intelligence-query button:not(.is-primary), .video-analysis-intelligence-actions button:not(.is-primary),
   .video-analysis-player-tag-button:not(.is-active), .video-analysis-player-controls button:not(.is-active, .video-analysis-player-play),
-  .video-analysis-player-view-button:not(.is-active), .video-analysis-icon-button, .video-analysis-empty-video__button
+  .video-analysis-player-view-button:not(.is-active), .video-analysis-icon-button
 ) {
   background: var(--fs-button-bg);
   color: var(--fs-text);
@@ -236,6 +236,51 @@ body.is-dark-mode .platform-analysis-room-view #analysisRoomWorkspace :is(
   border-color: var(--fs-border);
   background: var(--fs-control-muted);
   color: var(--fs-text);
+}
+
+body.is-dark-mode #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode {
+  --fs-code-canvas: var(--fs-page-bg);
+  --fs-code-panel: var(--fs-surface);
+  --fs-code-control: var(--fs-surface-strong);
+  --fs-code-hover: var(--fs-button-bg-hover);
+  --fs-code-line: var(--fs-border);
+  --fs-code-text: var(--fs-text);
+  --fs-code-muted: var(--fs-text-muted);
+  --fs-code-accent: var(--fs-control-action);
+  --fs-code-selection: var(--fs-button-selected-bg);
+}
+
+body.is-dark-mode #analysisRoomWorkspace :is(
+  .video-analysis-empty-video__button, .fs-review-actions [data-fs-review-selection], [data-staff-scope="apply"]
+):enabled {
+  color: var(--fs-button-primary-text) !important;
+  border-color: transparent !important;
+  background: var(--fs-button-primary-bg) !important;
+}
+
+body.is-dark-mode #analysisRoomWorkspace :is(
+  .video-analysis-empty-video__button, .fs-review-actions [data-fs-review-selection], [data-staff-scope="apply"]
+):enabled:hover {
+  background: var(--fs-control-action-hover) !important;
+}
+
+body.is-dark-mode #analysisRoomWorkspace :is(.video-analysis-player-play, .video-analysis-empty-video__button) > span {
+  color: inherit !important;
+}
+
+body.is-dark-mode #analysisRoomWorkspace .video-analysis-code-window-stats span {
+  color: var(--fs-text-muted) !important;
+  background: var(--fs-chip-bg);
+}
+
+body.is-dark-mode #analysisRoomWorkspace [data-staff-refresh][data-warning="false"]:enabled svg {
+  color: var(--fs-success);
+}
+
+body.is-dark-mode #analysisRoomWorkspace .fs-timeline-filters [data-staff-warning]:not(:empty),
+body.is-dark-mode #fs-timeline-staff [data-staff-refresh][data-warning="true"] {
+  color: var(--fs-warning) !important;
+  background: var(--fs-warning-soft) !important;
 }
 
 body.is-dark-mode .platform-analysis-room-view #analysisRoomWorkspace .video-analysis-playlist-library .video-analysis-playlist-library__title {

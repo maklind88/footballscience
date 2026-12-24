@@ -45,8 +45,8 @@
 }
 
 body.is-dark-mode .idp-development-slot-empty {
-  --idp-slot-surface: #202728;
-  --idp-slot-muted: #acb9b6;
-  --idp-slot-border: #3f4a48;
-  --idp-slot-accent: #61ccba;
+  --idp-slot-surface: var(--fs-surface, #202728);
+  --idp-slot-muted: var(--fs-text-muted, #acb9b6);
+  --idp-slot-border: var(--fs-border, #3f4a48);
+  --idp-slot-accent: var(--fs-accent, #61ccba);
 }

@@ -32,7 +32,7 @@
   color: #b42318;
 }
 
-body.is-dark-mode .idp-card-action-button[data-idp-delete-evidence]:is(:hover, :focus-visible) { color: #fda7a0; }
+body.is-dark-mode .idp-card-action-button[data-idp-delete-evidence]:is(:hover, :focus-visible) { color: var(--fs-danger, #fda7a0); }
 .idp-card-action-button svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.6; fill: none; }
 
 @media (max-width: 600px) {
@@ -240,9 +240,9 @@ body.is-dark-mode .idp-card-action-button[data-idp-delete-evidence]:is(:hover, :
 }
 
 body.is-dark-mode .idp-share-dialog {
-  color: #eef2f1;
-  border-color: #3f4a48;
-  background: #202728;
+  color: var(--fs-text, #eef2f1);
+  border-color: var(--fs-border, #3f4a48);
+  background: var(--fs-surface, #202728);
 }
 
 /* The record dialog is mounted under body, outside the IDP shell's theme. */
@@ -263,10 +263,10 @@ dialog.idp-record-share-dialog {
 }
 
 body.is-dark-mode dialog.idp-record-share-dialog {
-  --idp-ink: #eef2f1;
-  --idp-muted: #b9c5c5;
-  --idp-line: #526061;
-  --idp-surface: #202728;
+  --idp-ink: var(--fs-text, #eef2f1);
+  --idp-muted: var(--fs-text-muted, #b9c5c5);
+  --idp-line: var(--fs-border-strong, #526061);
+  --idp-surface: var(--fs-surface, #202728);
   background: var(--idp-surface);
   color: var(--idp-ink);
 }
@@ -326,7 +326,7 @@ dialog.idp-record-share-dialog header > div:first-child span {
 }
 
 body.is-dark-mode .idp-record-share-dialog header .idp-share-dialog-badge {
-  color: #99f6e4;
+  color: var(--fs-success, #99f6e4);
 }
 
 .idp-record-share-dialog .idp-share-feedback.is-visually-hidden {

@@ -363,3 +363,17 @@
   #periodizationBoard .pw-load .periodization-load-needle { height: 1rem; }
   #periodizationBoard .pw-pitch .periodization-pitch-icon { height: 1.25rem; width: 2.25rem; }
 }
+
+/* Match the event tints in Schedule while retaining the load gauges. */
+body.is-dark-mode .platform-periodization-view .periodization-microcycle-head {
+  background: var(--fs-surface-strong) !important;
+  color: var(--fs-text) !important;
+}
+
+body.is-dark-mode #periodizationBoard .periodization-day-card.is-travel {
+  background-image: linear-gradient(var(--fs-warning-soft), transparent) !important;
+}
+
+body.is-dark-mode #periodizationBoard .periodization-day-card.is-recovery {
+  background-image: linear-gradient(var(--fs-success-soft), transparent) !important;
+}

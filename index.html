@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang=en data-platform-theme-policy="light-only">
+<html lang=en data-platform-theme-policy="selectable">
   <head>
     <meta charset=UTF-8>
     <meta name=viewport content="width=device-width,initial-scale=1">
@@ -55,11 +55,11 @@
       }
       body.is-booting > .platform-boot-screen { display: grid; }
       body.is-dark-mode > .platform-boot-screen {
-        --boot-surface: #071718;
-        --boot-ink: #eaf7f5;
-        --boot-line: #28403f;
-        --boot-green: #21b86b;
-        --boot-blue: #5e9bff;
+        --boot-surface: var(--fs-bg);
+        --boot-ink: var(--fs-text);
+        --boot-line: var(--fs-border);
+        --boot-green: var(--fs-success);
+        --boot-blue: var(--fs-accent);
       }
       .platform-boot-content {
         width: 100%;
@@ -209,8 +209,8 @@
         const themeModeKey = "football-platform-theme-mode-v1";
         const supportedModes = new Set(["auto", "light", "dark"]);
         function normalizeThemeMode(value) {
-          const normalized = String(value || "auto").trim().toLowerCase();
-          return supportedModes.has(normalized) ? normalized : "auto";
+          const normalized = String(value || "light").trim().toLowerCase();
+          return supportedModes.has(normalized) ? normalized : "light";
         }
         function isAutoThemeDark() {
           try {
@@ -356,7 +356,7 @@
                 <select id="platformThemeModeSelect" class="platform-theme-select" aria-label="Theme mode">
                   <option value="auto">Auto</option>
                   <option value="light">Light</option>
-                  <option value="dark">Dark</option>
+                  <option value="dark">Dark · Midnatt</option>
                 </select>
               </div>
               <div id="platformInstallProfileSurface" data-install-app-surface="profile" role="none" hidden></div>

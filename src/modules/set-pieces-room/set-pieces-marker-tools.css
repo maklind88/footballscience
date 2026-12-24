@@ -328,11 +328,6 @@ body.is-dark-mode .spr-editor-command-bar .spr-command-icon-button:focus-visible
   background: var(--fs-hover-bg);
 }
 
-body.is-dark-mode .spr-editor-command-bar .spr-command-icon-button.is-active {
-  color: #101713;
-  background: #79cda0;
-}
-
 .spr-shell.is-editing .spr-board-row {
   grid-template-columns: 46px minmax(0, 1fr);
   gap: .42rem;

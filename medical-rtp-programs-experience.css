@@ -330,14 +330,14 @@ body.is-dark-mode .medical-program-list-panel,
 body.is-dark-mode .medical-program-board-card,
 body.is-dark-mode .medical-program-exercise-plan,
 body.is-dark-mode .medical-program-decision-panel {
-  background: #121c18;
+  background: var(--fs-surface);
 }
 
 body.is-dark-mode .medical-program-squad-starters,
 body.is-dark-mode .medical-program-secondary-tool,
 body.is-dark-mode .medical-program-add-exercise,
 body.is-dark-mode .medical-program-phase-rail li {
-  background: #17231e;
+  background: var(--fs-surface-strong);
 }
 
 .medical-programs-resource-surface {
@@ -374,8 +374,8 @@ body.is-dark-mode .medical-program-phase-rail li {
 }
 
 body.is-dark-mode .medical-programs-resource-bar {
-  border-color: rgba(148, 163, 184, 0.22);
-  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--fs-border);
+  background: var(--fs-surface-strong);
 }
 
 body.is-dark-mode .medical-programs-resource-bar strong {

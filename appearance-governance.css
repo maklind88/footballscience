@@ -218,22 +218,22 @@ body.is-dark-mode .appearance-governance-block,
 body.is-dark-mode .appearance-type-row,
 body.is-dark-mode .appearance-section-row,
 body.is-dark-mode .appearance-impact-chip {
-  border-color: #94a3b838;
-  background: #ffffff12;
+  border-color: var(--fs-border);
+  background: var(--fs-surface-strong);
 }
 
 body.is-dark-mode .appearance-governance-card input,
 body.is-dark-mode .appearance-governance-card select {
-  border-color: #94a3b838;
-  background: #0f172a66;
+  border-color: var(--fs-border);
+  background: var(--fs-input-bg);
   color: var(--ink);
 }
 
 body.is-dark-mode .dashboard-appearance-tone-calm,
 body.is-dark-mode .dashboard-appearance-tone-pitch,
 body.is-dark-mode .dashboard-appearance-tone-contrast {
-  border-color: #94a3b838;
-  background: #ffffff12;
+  border-color: var(--fs-border);
+  background: var(--fs-surface-strong);
 }
 
 @media (max-width: 900px) {

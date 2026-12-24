@@ -286,16 +286,14 @@ body.is-dark-mode #medicalTeamWorkspace :is(button, input, select, textarea, sum
 }
 
 body.is-dark-mode #medicalTeamWorkspace {
-  --medical-line: #3c3c42;
-  --medical-line-strong: #686872;
-  --medical-accent: #7fc8a7;
-  --medical-accent-soft: #1f3c30;
-  --medical-danger: #ef8f86;
-  --medical-danger-soft: #432724;
-  --medical-warning: #dfb561;
-  --medical-warning-soft: #3b321e;
-  --fs-button-selected-bg: var(--medical-surface-muted);
-  --fs-button-selected-border: var(--medical-line-strong);
+  --medical-line: var(--fs-border);
+  --medical-line-strong: var(--fs-border-strong);
+  --medical-accent: var(--fs-success);
+  --medical-accent-soft: var(--fs-success-soft);
+  --medical-danger: var(--fs-danger);
+  --medical-danger-soft: var(--fs-danger-soft);
+  --medical-warning: var(--fs-warning);
+  --medical-warning-soft: var(--fs-warning-soft);
   --fs-button-primary-bg: var(--medical-action);
   --fs-button-primary-text: var(--medical-action-ink);
   background: var(--medical-canvas);

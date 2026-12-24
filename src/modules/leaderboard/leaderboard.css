@@ -338,56 +338,80 @@ body.is-leaderboard-dialog-open { overflow: hidden; }
 .leaderboard-notice.is-error { background: #843b31; }.leaderboard-notice.is-neutral { background: #35433c; }
 .leaderboard-notice button { min-height: 1.9rem; padding: 0 .55rem; border: 0; border-radius: 8px; background: rgba(255,255,255,.14); color: white; font-weight: 900; }
 
-body.is-dark-mode .leaderboard-shell { --lb-ink: #f5f5f7; --lb-muted: #a1a1a6; --lb-line: rgba(255,255,255,.12); }
-body.is-dark-mode .leaderboard-command-bar, body.is-dark-mode .leaderboard-table-card, body.is-dark-mode .leaderboard-event { background: #1c1c1e; }
-body.is-dark-mode .leaderboard-tabs { background: #2c2c2e; }
-body.is-dark-mode .leaderboard-tabs button { color: #a1a1a6; }
-body.is-dark-mode .leaderboard-tabs button.is-active { background: #48484a; color: #fff; }
-body.is-dark-mode .leaderboard-month-control, body.is-dark-mode .leaderboard-standings-head input, body.is-dark-mode .leaderboard-picker-head input, body.is-dark-mode .leaderboard-award-player, body.is-dark-mode .leaderboard-award-details input, body.is-dark-mode .leaderboard-award-details textarea, body.is-dark-mode .leaderboard-award-modes button, body.is-dark-mode .leaderboard-point-presets button, body.is-dark-mode .leaderboard-custom-points, body.is-dark-mode .leaderboard-sheet-header { background: #2c2c2e; color: var(--lb-ink); }
-body.is-dark-mode .leaderboard-month-control > button, body.is-dark-mode .leaderboard-icon-button { background: #3a3a3c; color: var(--lb-ink); }
-body.is-dark-mode .leaderboard-award-sheet, body.is-dark-mode .leaderboard-player-drawer, body.is-dark-mode .leaderboard-reverse-dialog { background: #1c1c1e; color: var(--lb-ink); }
-body.is-dark-mode .leaderboard-sheet-footer, body.is-dark-mode .leaderboard-player-hero { background: #2c2c2e; }
-body.is-dark-mode .leaderboard-podium { background: #1c1c1e; }
-body.is-dark-mode .leaderboard-podium-card { border-color: rgba(255,255,255,.1); background: #2c2c2e; color: var(--lb-ink); }
-body.is-dark-mode .leaderboard-podium-card.is-place-1 { border-color: rgba(213,174,93,.28); background: #332f24; }
-body.is-dark-mode .leaderboard-podium-card.is-place-3 { background: #302c2a; }
+body.is-dark-mode .leaderboard-shell {
+  --lb-ink: var(--fs-text);
+  --lb-muted: var(--fs-text-muted);
+  --lb-line: var(--fs-border);
+  --lb-green: var(--fs-success);
+  --lb-green-bright: var(--fs-success);
+}
+body.is-dark-mode .leaderboard-command-bar, body.is-dark-mode .leaderboard-table-card, body.is-dark-mode .leaderboard-event { background: var(--fs-surface); }
+body.is-dark-mode .leaderboard-tabs { background: var(--fs-surface-strong); }
+body.is-dark-mode .leaderboard-tabs button { color: var(--fs-text-muted); }
+body.is-dark-mode .leaderboard-tabs button.is-active { background: var(--fs-button-selected-bg) !important; color: var(--fs-control-selection-text) !important; }
+body.is-dark-mode .leaderboard-month-control, body.is-dark-mode .leaderboard-standings-head input, body.is-dark-mode .leaderboard-picker-head input, body.is-dark-mode .leaderboard-award-player, body.is-dark-mode .leaderboard-award-details input, body.is-dark-mode .leaderboard-award-details textarea, body.is-dark-mode .leaderboard-award-modes button, body.is-dark-mode .leaderboard-point-presets button, body.is-dark-mode .leaderboard-custom-points, body.is-dark-mode .leaderboard-sheet-header { background: var(--fs-surface-strong); color: var(--lb-ink); }
+body.is-dark-mode .leaderboard-month-control > button, body.is-dark-mode .leaderboard-icon-button { background: var(--fs-button-bg); color: var(--lb-ink); }
+body.is-dark-mode .leaderboard-award-sheet, body.is-dark-mode .leaderboard-player-drawer, body.is-dark-mode .leaderboard-reverse-dialog { background: var(--fs-surface); color: var(--lb-ink); }
+body.is-dark-mode .leaderboard-sheet-footer, body.is-dark-mode .leaderboard-player-hero { background: var(--fs-surface-strong); }
+body.is-dark-mode .leaderboard-podium { background: var(--fs-surface); }
+body.is-dark-mode .leaderboard-podium-card { border-color: var(--fs-border); background: var(--fs-surface-strong); color: var(--lb-ink); }
+body.is-dark-mode .leaderboard-podium-card.is-place-1 { border-color: rgba(213,174,93,.28); background: #332f24 !important; }
+body.is-dark-mode .leaderboard-podium-card.is-place-3 { background: #302c2a !important; }
 body.is-dark-mode .leaderboard-podium-rank, body.is-dark-mode .leaderboard-podium-copy small, body.is-dark-mode .leaderboard-podium-points small { color: var(--lb-muted); }
-body.is-dark-mode .leaderboard-table tbody tr { background: #1c1c1e; }
-body.is-dark-mode .leaderboard-table tbody tr:hover { background: #2c2c2e; }
+body.is-dark-mode .leaderboard-table tbody tr { background: var(--fs-surface); }
+body.is-dark-mode .leaderboard-table tbody tr:hover { background: var(--fs-surface-strong); }
 body.is-dark-mode .leaderboard-table td { color: var(--lb-ink); }
-body.is-dark-mode .leaderboard-rank:not(.is-top-1):not(.is-top-2):not(.is-top-3) { border-color: rgba(255,255,255,.13); background: #2c2c2e; color: #d1d1d6; box-shadow: 0 1px 2px rgba(0,0,0,.16); }
-body.is-dark-mode .leaderboard-empty-state { border-color: rgba(255,255,255,.16); background: #1c1c1e; }
+body.is-dark-mode .leaderboard-rank:not(.is-top-1):not(.is-top-2):not(.is-top-3) { border-color: var(--fs-border-strong); background: var(--fs-surface-strong); color: var(--fs-text-muted); box-shadow: 0 1px 2px rgba(0,0,0,.16); }
+body.is-dark-mode .leaderboard-empty-state { border-color: var(--fs-border-strong); background: var(--fs-surface); }
 body.is-dark-mode .leaderboard-empty-state p { color: var(--lb-muted); }
-body.is-dark-mode .leaderboard-readonly { border-color: var(--lb-line); background: #2c2c2e; color: var(--lb-muted); }
+body.is-dark-mode .leaderboard-readonly { border-color: var(--lb-line); background: var(--fs-surface-strong); color: var(--lb-muted); }
 body.is-dark-mode .leaderboard-readonly strong { color: var(--lb-ink); }
-body.is-dark-mode .leaderboard-zero-list button { border-color: var(--lb-line); background: #2c2c2e; color: var(--lb-ink); }
-body.is-dark-mode .leaderboard-zero-list small, body.is-dark-mode .leaderboard-zero-list b { color: #d1d1d6; }
-body.is-dark-mode .leaderboard-home-standings { background: #1c1c1e; }
-body.is-dark-mode .leaderboard-home-summary { border-color: rgba(255,255,255,.11); background: #1c1c1e; box-shadow: 0 6px 22px rgba(0,0,0,.22); }
-body.is-dark-mode .leaderboard-home-head p, body.is-dark-mode .leaderboard-home-copy > span { color: #98989d; }
-body.is-dark-mode .leaderboard-home-head h2 { color: #f8fafc; }
-body.is-dark-mode .leaderboard-home-visual { color: #f5f5f7; border-color: rgba(255,255,255,.09); background: #2c2c2e; }
-body.is-dark-mode .leaderboard-home-open { color: #1d1d1f; background: #f5f5f7; }
-body.is-dark-mode .leaderboard-home-open:hover { background: #fff; }
-body.is-dark-mode .leaderboard-home-summary .leaderboard-podium-card, body.is-dark-mode .leaderboard-home-summary .leaderboard-podium-card.is-place-1, body.is-dark-mode .leaderboard-home-state { border-color: rgba(255,255,255,.09); background: #2c2c2e; color: #f5f5f7; }
-body.is-dark-mode .leaderboard-home-summary .leaderboard-podium-card.is-place-1 { background: linear-gradient(160deg,#36332a,#292929); }
-body.is-dark-mode .leaderboard-home-summary .leaderboard-podium-card.is-place-2 { background: linear-gradient(160deg,#333638,#292929); }
-body.is-dark-mode .leaderboard-home-summary .leaderboard-podium-card.is-place-3 { background: linear-gradient(160deg,#3a302b,#292929); }
-body.is-dark-mode .leaderboard-home-summary .leaderboard-podium-rank, body.is-dark-mode .leaderboard-home-summary .leaderboard-podium-copy small, body.is-dark-mode .leaderboard-home-summary .leaderboard-podium-points small { color: #98989d; }
+body.is-dark-mode .leaderboard-zero-list button { border-color: var(--lb-line); background: var(--fs-surface-strong); color: var(--lb-ink); }
+body.is-dark-mode .leaderboard-zero-list small, body.is-dark-mode .leaderboard-zero-list b { color: var(--fs-text-muted); }
+body.is-dark-mode .leaderboard-home-standings { background: var(--fs-surface); }
+body.is-dark-mode .leaderboard-home-summary { border-color: var(--fs-border); background: var(--fs-surface); box-shadow: 0 6px 22px rgba(0,0,0,.22); }
+body.is-dark-mode .leaderboard-home-head p, body.is-dark-mode .leaderboard-home-copy > span { color: var(--fs-text-subtle); }
+body.is-dark-mode .leaderboard-home-head h2 { color: var(--fs-text-strong); }
+body.is-dark-mode .leaderboard-home-visual { color: var(--fs-text); border-color: var(--fs-border); background: var(--fs-surface-strong); }
+body.is-dark-mode .leaderboard-home-open { color: var(--fs-button-primary-text) !important; background: var(--fs-button-primary-bg) !important; }
+body.is-dark-mode .leaderboard-home-open:hover { background: var(--fs-control-action-hover) !important; }
+body.is-dark-mode .leaderboard-home-summary .leaderboard-podium-card, body.is-dark-mode .leaderboard-home-summary .leaderboard-podium-card.is-place-1, body.is-dark-mode .leaderboard-home-state { border-color: var(--fs-border); background: var(--fs-surface-strong); color: var(--fs-text); }
+body.is-dark-mode .leaderboard-home-summary .leaderboard-podium-card.is-place-1 { background: linear-gradient(160deg,#36332a,var(--fs-surface-strong)) !important; }
+body.is-dark-mode .leaderboard-home-summary .leaderboard-podium-card.is-place-2 { background: linear-gradient(160deg,#333638,var(--fs-surface-strong)) !important; }
+body.is-dark-mode .leaderboard-home-summary .leaderboard-podium-card.is-place-3 { background: linear-gradient(160deg,#3a302b,var(--fs-surface-strong)) !important; }
+body.is-dark-mode .leaderboard-home-summary .leaderboard-podium-rank, body.is-dark-mode .leaderboard-home-summary .leaderboard-podium-copy small, body.is-dark-mode .leaderboard-home-summary .leaderboard-podium-points small { color: var(--fs-text-subtle); }
 body.is-dark-mode .leaderboard-trophy.is-rank-1 { color: #e0b44f; }
 body.is-dark-mode .leaderboard-trophy.is-rank-1 > strong { color: #f8e4a7; }
 body.is-dark-mode .leaderboard-trophy.is-rank-2 { color: #b6bec4; }
 body.is-dark-mode .leaderboard-trophy.is-rank-2 > strong { color: #eef1f3; }
 body.is-dark-mode .leaderboard-trophy.is-rank-3 { color: #c98761; }
 body.is-dark-mode .leaderboard-trophy.is-rank-3 > strong { color: #f0c1a6; }
-body.is-dark-mode .leaderboard-podium.is-full-podium .leaderboard-podium-points { border-color: rgba(255,255,255,.1); background: #3a3a3c; }
-body.is-dark-mode .leaderboard-home-state, body.is-dark-mode .leaderboard-home-standings-list button { background: rgba(15,23,42,.72); color: var(--lb-ink); }
-body.is-dark-mode .leaderboard-home-state button { border-color: var(--lb-line); background: #0f172a; color: var(--lb-ink); }
-body.is-dark-mode .leaderboard-home-dialog { background: #1c1c1e; color: var(--lb-ink); }
-body.is-dark-mode .leaderboard-home-dialog-head { border-color: var(--lb-line); background: rgba(44,44,46,.9); }
+body.is-dark-mode .leaderboard-podium.is-full-podium .leaderboard-podium-points { border-color: var(--fs-border); background: var(--fs-button-bg); }
+body.is-dark-mode .leaderboard-home-state, body.is-dark-mode .leaderboard-home-standings-list button { background: var(--fs-surface-soft); color: var(--lb-ink); }
+body.is-dark-mode .leaderboard-home-state button { border-color: var(--lb-line); background: var(--fs-button-bg); color: var(--lb-ink); }
+body.is-dark-mode .leaderboard-home-dialog { background: var(--fs-surface); color: var(--lb-ink); }
+body.is-dark-mode .leaderboard-home-dialog-head { border-color: var(--lb-line); background: var(--fs-surface-strong); }
 body.is-dark-mode .leaderboard-home-dialog-head h2, body.is-dark-mode .leaderboard-home-dialog-head button { color: var(--lb-ink); }
-body.is-dark-mode .leaderboard-home-dialog-head button { background: #3a3a3c; }
-body.is-dark-mode .leaderboard-home-dialog-scroll { background: #1c1c1e; }
+body.is-dark-mode .leaderboard-home-dialog-head button { background: var(--fs-button-bg); }
+body.is-dark-mode .leaderboard-home-dialog-scroll { background: var(--fs-surface); }
+
+body.is-dark-mode :is(.leaderboard-award-modes, .leaderboard-point-presets, .leaderboard-placement-buttons) button.is-active,
+body.is-dark-mode .leaderboard-award-player-toggle.is-selected .leaderboard-award-points-chip,
+body.is-dark-mode .leaderboard-award-player.is-selected {
+  background: var(--fs-button-selected-bg) !important;
+  border-color: var(--fs-button-selected-border) !important;
+  color: var(--fs-control-selection-text) !important;
+}
+body.is-dark-mode .leaderboard-award-trigger { background: var(--fs-button-primary-bg) !important; color: var(--fs-button-primary-text) !important; }
+body.is-dark-mode :is(.leaderboard-month-control small.is-live, .leaderboard-award-player-copy .availability) { background: var(--fs-success-soft); color: var(--fs-success); }
+body.is-dark-mode .leaderboard-award-player-copy .availability.is-limited { background: var(--fs-warning-soft); color: var(--fs-warning); }
+body.is-dark-mode :is(.leaderboard-award-player-copy .availability.is-unavailable, .leaderboard-form-error) { background: var(--fs-danger-soft); color: var(--fs-danger); }
+body.is-dark-mode .leaderboard-award-player-copy .availability.is-unknown { background: var(--fs-chip-bg); color: var(--fs-text-muted); }
+body.is-dark-mode :is(.leaderboard-placement-key > span, .leaderboard-event.is-reversed, .leaderboard-count-cell) { background: var(--fs-surface-strong); color: var(--fs-text-muted); }
+body.is-dark-mode :is(.leaderboard-event footer button, .leaderboard-reverse-dialog .is-danger) { background: var(--fs-danger-soft) !important; color: var(--fs-danger) !important; }
+body.is-dark-mode :is(.leaderboard-home-loading i, .leaderboard-loading div) {
+  background-image: linear-gradient(100deg, var(--fs-surface) 20%, var(--fs-surface-strong) 45%, var(--fs-surface) 70%);
+}
 
 @media (max-width: 1000px) {
   .leaderboard-command-bar { grid-template-columns: auto minmax(0,1fr) auto; }

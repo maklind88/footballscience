@@ -21,9 +21,9 @@
 }
 
 body.is-dark-mode .dashboard-upcoming-lineup-card {
-  --match-accent: #a9caff;
-  --match-red: #ff9bac;
-  --match-tint: #482936;
+  --match-accent: var(--fs-accent);
+  --match-red: var(--fs-danger);
+  --match-tint: var(--fs-danger-soft);
 }
 
 .dashboard-upcoming-lineup-card:has(.dashboard-match-history[open]) {

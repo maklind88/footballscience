@@ -1,3 +1,4 @@
+import { midnatt } from "./helpers/midnatt-colors.mjs";
 import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 
@@ -1181,13 +1182,18 @@ for (const [width, mode] of [[1440, "light"], [390, "dark"]]) {
     await expect.poll(dayKeys).toEqual(allDays);
 
     const lastSummary = history.locator("summary:visible").last();
+    const archive = dialog.getByRole("button", { name: "Archive player", exact: true });
     const remove = dialog.getByRole("button", { name: "Remove player", exact: true });
     await lastSummary.press("Tab");
+    await expect(archive).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(remove).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(close).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(remove).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(archive).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(lastSummary).toBeFocused();
 
@@ -1208,9 +1214,9 @@ for (const width of [1440, 1024, 390, 320]) {
       const topline = view.locator(".squad-command-bar");
       const toolbar = view.getByRole("group", { name: "Squad list controls" });
       const add = view.getByRole("button", { name: "Add player", exact: true });
-      const panel = cssRgb(dark ? [36, 39, 45] : [255, 255, 255]);
-      const focus = cssRgb(dark ? [120, 181, 255] : [0, 102, 204]);
-      await expect(topline).toHaveCSS("background-color", cssRgb(dark ? [16, 17, 18] : [245, 245, 247]));
+      const panel = cssRgb(dark ? midnatt.panel : [255, 255, 255]);
+      const focus = cssRgb(dark ? midnatt.action : [0, 102, 204]);
+      await expect(topline).toHaveCSS("background-color", cssRgb(dark ? midnatt.page : [245, 245, 247]));
       await expectContrast(heading, ".squad-command-bar");
       await expect(toolbar).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await expect(toolbar.getByText("Role", { exact: true })).toBeVisible();
@@ -1288,7 +1294,7 @@ for (const width of [1440, 1024, 390, 320]) {
       await expect(dialog).toHaveCSS("background-color", panel);
       const activeTab = dialog.locator(".squad-profile-tabs [aria-current=true]");
       await expect(activeTab).toHaveText("Overview");
-      await expect(activeTab).toHaveCSS("background-color", cssRgb(dark ? [38, 62, 91] : [234, 244, 255]));
+      await expect(activeTab).toHaveCSS("background-color", cssRgb(dark ? midnatt.selected : [234, 244, 255]));
       await expectContrast(activeTab);
       const primaryRole = dialog.getByRole("combobox", { name: "Primary role", exact: true });
       await expect(primaryRole).toHaveCSS("height", await dialog.getByLabel("Position", { exact: true }).evaluate(

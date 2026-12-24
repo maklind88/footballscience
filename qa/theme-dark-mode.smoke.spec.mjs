@@ -1,3 +1,4 @@
+import { midnatt, midnattColor } from "./helpers/midnatt-colors.mjs";
 import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 
@@ -237,19 +238,19 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
     const birthday = home.locator(".home-timeline .home-birthday-row");
     const railBlue = [21, 34, 53];
     const railLight = [239, 246, 255];
-    const indicator = [120, 181, 255];
+    const indicator = midnatt.action;
 
     await profile.click();
     for (const [mode, focusColor, panel] of [
       ["light", [0, 102, 204], [255, 255, 255]],
-      ["dark", indicator, [36, 39, 45]],
+      ["dark", indicator, midnatt.panel],
     ]) {
       await select.selectOption(mode);
       await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
-      await expectColor(sidebar, "background-color", panel);
+      await expectColor(sidebar, "background-color", mode === "dark" ? midnatt.elevated : panel);
       const activeHome = sidebar.locator('[data-open-workspace="home"][aria-current="page"]');
-      await expectColor(activeHome, "background-color", mode === "dark" ? railLight : railBlue);
-      await expectColor(activeHome, "color", mode === "dark" ? railBlue : railLight);
+      await expectColor(activeHome, "background-color", mode === "dark" ? midnatt.selected : railBlue);
+      await expectColor(activeHome, "color", mode === "dark" ? midnatt.action : railLight);
       await expectColor(sidebar.locator("#profileMenu"), "background-color", panel);
       await select.focus();
       await page.keyboard.press("Shift+Tab");
@@ -259,10 +260,10 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
       await expect(select).toHaveCSS("outline-style", "solid");
 
       const isDark = mode === "dark";
-      await expectColor(home, "background-color", isDark ? [16, 17, 18] : [245, 245, 247]);
-      await expectColor(home.locator(".platform-home-hero"), "background-color", isDark ? [16, 17, 18] : [245, 245, 247]);
+      await expectColor(home, "background-color", isDark ? midnatt.page : [245, 245, 247]);
+      await expectColor(home.locator(".platform-home-hero"), "background-color", isDark ? midnatt.page : [245, 245, 247]);
       await expect(home.locator(".platform-home-hero")).toHaveCSS("box-shadow", "none");
-      await expectColor(page.locator(".platform-content"), "background-color", isDark ? [16, 17, 18] : [245, 245, 247]);
+      await expectColor(page.locator(".platform-content"), "background-color", isDark ? midnatt.page : [245, 245, 247]);
       for (const selector of [
         ".dashboard-presentation-card", ".dashboard-upcoming-lineup-card",
         ".dashboard-schedule-month-card", ".leaderboard-home-summary", ".home-timeline",
@@ -278,7 +279,7 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
         }), { message: selector + " panel colour" }).toBe("rgb(" + panel.join(", ") + ")");
         if (isDark) await expect(card).toHaveCSS("box-shadow", "none");
       }
-      await expectColor(home.locator(".platform-home-hero .workspace-heading"), "color", isDark ? [255, 255, 255] : [17, 24, 39]);
+      await expectColor(home.locator(".platform-home-hero .workspace-heading"), "color", isDark ? midnatt.text : [17, 24, 39]);
       await expect(home.locator(".platform-home-welcome")).toHaveCount(0);
       await expect(birthday).toBeVisible();
       await expect(birthday).toContainText("Avery Stone");
@@ -291,14 +292,14 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
       });
       expect(contrastRatio(parseRgb(todayStyles.text), parseRgb(todayStyles.background))).toBeGreaterThanOrEqual(4.5);
       await expect(home.locator(".dashboard-schedule-day.is-match").first()).toHaveCSS(
-        "background-color", isDark ? /^rgba\(255, 59, 48, 0\.18\)$/ : /^rgba\(255, 59, 48, 0\.14\)$/
+        "background-color", isDark ? midnattColor("danger", 0.11) : /^rgba\(255, 59, 48, 0\.14\)$/
       );
 
       for (const [category, color] of [
-        ["match", [255, 59, 48]],
-        ["training", [10, 132, 255]],
-        ["travel", [255, 159, 10]],
-        ["recovery", [50, 173, 190]],
+        ["match", isDark ? midnatt.danger : [255, 59, 48]],
+        ["training", isDark ? midnatt.info : [10, 132, 255]],
+        ["travel", isDark ? midnatt.warning : [255, 159, 10]],
+        ["recovery", isDark ? midnatt.success : [50, 173, 190]],
       ]) {
         await expectColor(legend.locator(`.is-${category} i`), "background-color", color);
       }
@@ -338,13 +339,13 @@ for (const viewport of [{ width: 1000, height: 800 }, { width: 390, height: 844 
       const tooltip = page.getByRole("tooltip");
       await expect(tooltip).toHaveText("Schedule");
       await expect(tooltip).toHaveCSS("opacity", "1");
-      await expectColor(tooltip, "background-color", railBlue);
+      await expectColor(tooltip, "background-color", midnatt.elevated);
     }
 
     await schedule.click();
     await expect(schedule).toHaveAttribute("aria-current", "page");
-    await expectColor(schedule, "background-color", railLight);
-    await expectColor(schedule, "color", railBlue);
+    await expectColor(schedule, "background-color", midnatt.selected);
+    await expectColor(schedule, "color", midnatt.action);
     expect(await schedule.evaluate(el => getComputedStyle(el, "::before").content)).toBe("none");
   });
 }

@@ -23,9 +23,9 @@
 }
 
 body.is-dark-mode .home-coach-day {
-  --home-link: #a9caff;
-  --home-now: #ff9bac;
-  --home-navy: #233f65;
+  --home-link: var(--fs-accent);
+  --home-now: var(--fs-danger);
+  --home-navy: var(--fs-scene);
 }
 
 .home-coach-column {
@@ -272,7 +272,7 @@ body.is-dark-mode .home-coach-day {
   background: linear-gradient(115deg, #eef4ff, #ecf9f8);
   font-variant-numeric: tabular-nums;
 }
-body.is-dark-mode .home-activity-time { background: linear-gradient(115deg, #1b314d, #163d42); }
+body.is-dark-mode .home-activity-time { background: var(--fs-control-selection); }
 .home-activity-time :is(.home-time-heading, .home-local-range, .home-schedule-time, .home-schedule-time span) {
   display: flex;
   align-items: center;

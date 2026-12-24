@@ -159,7 +159,7 @@
   outline: 2px solid #087f76;
   outline-offset: 2px;
 }
-body.is-dark-mode .idp-player-profile [data-idp-focus-target]:focus { outline-color: #61ccba; }
+body.is-dark-mode .idp-player-profile [data-idp-focus-target]:focus { outline-color: var(--fs-accent, #61ccba); }
 .idp-focus-no-links { color: var(--focus-muted); font-size: 12px; margin: 0; }
 .idp-focus-history > summary { cursor: pointer; font-size: 13px; padding: 8px 0; color: var(--focus-muted); }
 .idp-focus-history[open] > summary { margin-bottom: 8px; }
@@ -167,12 +167,12 @@ body.is-dark-mode .idp-player-profile [data-idp-focus-target]:focus { outline-co
 .idp-focus-overview button:focus-visible,
 .idp-focus-history > summary:focus-visible { outline: 2px solid var(--focus-accent); outline-offset: -3px; }
 body.is-dark-mode .idp-focus-overview {
-  --focus-surface: #202728;
-  --focus-text: #eef2f1;
-  --focus-muted: #acb9b6;
-  --focus-border: #3f4a48;
-  --focus-accent: #61ccba;
-  background: #171e20;
+  --focus-surface: var(--fs-surface, #202728);
+  --focus-text: var(--fs-text, #eef2f1);
+  --focus-muted: var(--fs-text-muted, #acb9b6);
+  --focus-border: var(--fs-border, #3f4a48);
+  --focus-accent: var(--fs-accent, #61ccba);
+  background: var(--fs-surface-soft, #171e20);
 }
 @media (max-width: 600px) {
   .idp-focus-card-grid { grid-template-columns: minmax(0, 1fr); }

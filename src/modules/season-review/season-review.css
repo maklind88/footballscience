@@ -25,7 +25,7 @@
   color: #006e59;
   font-weight: 640;
 }
-body:is(.is-dark-mode, [data-theme-mode="dark"]) .sr-heading .sr-private { color: #81ddc4; }
+body:is(.is-dark-mode, [data-theme-mode="dark"]) .sr-heading .sr-private { color: var(--fs-accent); }
 @media (max-width: 1023px) {
   .workspace-top-card > .sr-heading { flex-wrap: wrap; justify-content: space-between; padding-block: .25rem; }
 }
@@ -56,10 +56,10 @@ body:is(.is-dark-mode, [data-theme-mode="dark"]) .sr-heading .sr-private { color
   container-type: inline-size;
 }
 body:is(.is-dark-mode, [data-theme-mode="dark"]) .season-review {
-  --sr-accent: #81ddc4;
-  --sr-contrast: #112e30;
-  --sr-primary: #bceade;
-  --sr-alert: #ffada0;
+  --sr-accent: var(--fs-accent);
+  --sr-contrast: var(--fs-control-action-text);
+  --sr-primary: var(--fs-control-action);
+  --sr-alert: var(--fs-danger);
   --sr-rule: var(--sr-border);
 }
 .season-review *, .season-review *::before, .season-review *::after { box-sizing: border-box; min-width: 0; }

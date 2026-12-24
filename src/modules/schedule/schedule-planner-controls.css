@@ -296,23 +296,58 @@
 .schedule-planner-note-overlay footer button[type=submit]{background:#1d1d1f;color:#fff}
 .schedule-planner-note-overlay footer button:disabled{cursor:default;opacity:.38}
 @keyframes schedulePlannerNoteIn{from{opacity:0;transform:translateY(.36rem) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
-body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-week-activity){background:#ffffff14!important;border-color:var(--dark-line)!important;color:var(--dark-text)!important}
-body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-week-activity).is-training{background:#458bce3d!important;color:#eff6ff!important}
-body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-week-activity).is-lift{background:#1e4938!important;color:#d7fae4!important}
-body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-week-activity).is-idp{background:#214d63!important;color:#daf3ff!important}
-body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-week-activity).is-match{background:#be414140!important;color:#fee2e2!important}
-body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-week-activity).is-meeting{background:#935dc440!important;color:#ede9fe!important}
-body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-week-activity).is-travel{background:#be7d2342!important;color:#fef3c7!important}
-body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-week-activity).is-recovery{background:#2691963d!important;color:#ccfbf1!important}
-body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-week-activity).is-off{background:#94a3b824!important;color:#d5e3ec!important}
+body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-week-activity) {
+  background: var(--activity-bg, var(--fs-surface-muted)) !important;
+  color: var(--activity-text, var(--fs-text)) !important;
+  border-color: var(--fs-border) !important;
+}
+
+body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-week-activity).is-training {
+  --activity-bg: var(--fs-info-soft);
+  --activity-text: var(--fs-info);
+}
+body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-week-activity).is-lift {
+  --activity-bg: var(--fs-success-soft);
+  --activity-text: var(--fs-success);
+}
+body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-week-activity).is-idp {
+  --activity-bg: var(--fs-accent-soft);
+  --activity-text: var(--fs-accent);
+}
+body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-week-activity).is-match {
+  --activity-bg: var(--fs-danger-soft);
+  --activity-text: var(--fs-danger);
+}
+body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-week-activity).is-meeting {
+  --activity-bg: var(--fs-other-soft);
+  --activity-text: var(--fs-other);
+}
+body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-week-activity).is-travel {
+  --activity-bg: var(--fs-warning-soft);
+  --activity-text: var(--fs-warning);
+}
+body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-week-activity).is-recovery {
+  --activity-bg: var(--fs-success-soft);
+  --activity-text: var(--fs-success);
+}
+body.is-dark-mode .platform-schedule-view :is(.schedule-planner-event-chip, .schedule-week-activity).is-off {
+  --activity-text: var(--fs-text-muted);
+}
+
+body.is-dark-mode .platform-schedule-view :is(.schedule-day-link-actions button, .schedule-form-actions button[type="submit"]) {
+  background: var(--fs-control-action) !important;
+  color: var(--fs-control-action-text) !important;
+  border-color: transparent !important;
+}
+
 body.is-dark-mode .platform-schedule-view .schedule-planner-event-chip.is-selected {
   outline: 2px solid currentColor;
   outline-offset: -2px;
 }
-body.is-dark-mode .platform-schedule-view .schedule-planner-note-indicator{background:#0f172af0!important;border-color:var(--dark-line-strong)!important;color:var(--dark-text)!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-feedback{background:#e2e8f0!important;color:#0f172a!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-feedback button{background:#0f172a18!important;color:#0f172a!important}
-body.is-dark-mode .platform-schedule-view .schedule-planner-feedback button[data-schedule-undo]{background:#0f172a!important;color:#fff!important}
+body.is-dark-mode .platform-schedule-view .schedule-planner-note-indicator{background:var(--fs-surface-soft)!important;border-color:var(--dark-line-strong)!important;color:var(--dark-text)!important}
+body.is-dark-mode .platform-schedule-view .schedule-planner-feedback{background:var(--fs-surface-strong)!important;color:var(--fs-text)!important}
+body.is-dark-mode .platform-schedule-view .schedule-planner-feedback button{background:var(--fs-button-bg-hover)!important;color:var(--fs-text)!important}
+body.is-dark-mode .platform-schedule-view .schedule-planner-feedback button[data-schedule-undo]{background:var(--fs-control-action) !important;color:var(--fs-control-action-text)!important}
 @media (max-width:1180px){.schedule-planner-grid{grid-template-columns:repeat(var(--schedule-planner-months,3),minmax(0,1fr))}}
 @media (max-width:980px){.schedule-planner-grid{grid-template-columns:repeat(var(--schedule-planner-months,2),minmax(0,1fr))}}
 @media (max-width:760px){.schedule-planner-grid{grid-template-columns:1fr}}

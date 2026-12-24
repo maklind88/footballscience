@@ -71,7 +71,7 @@
 }
 
 body:is(.is-dark-mode, [data-theme-mode="dark"]) .dashboard-chat-document-button.is-pdf .dashboard-chat-document-icon {
-  color: #ff9293;
+  color: var(--fs-danger);
 }
 
 .dashboard-chat-attachment-filename {

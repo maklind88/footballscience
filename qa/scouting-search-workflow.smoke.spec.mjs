@@ -1,3 +1,4 @@
+import { midnattColor } from "./helpers/midnatt-colors.mjs";
 import { expect, test } from "@playwright/test";
 import { waitForScoutingRows } from "./helpers/scouting-database-readiness.mjs";
 import { clickScoutingWorkspace } from "./helpers/scouting-workspace-navigation.mjs";
@@ -137,7 +138,7 @@ for (const theme of ["light", "dark"]) {
       }
       await expect(page.getByRole("tab", { name: "My Team", exact: true })).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await expect(page.getByRole("button", { name: "Create report", exact: true })).toHaveCSS("background-color",
-        theme === "dark" ? "rgb(120, 181, 255)" : "rgb(0, 102, 204)");
+        theme === "dark" ? midnattColor("action") : "rgb(0, 102, 204)");
     }
     await expect(page.getByRole("button", { name: "Open Shadow XI", exact: true })).toHaveCount(0);
   });

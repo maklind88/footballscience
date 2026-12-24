@@ -25,9 +25,9 @@ dialog.home-reflections {
 }
 
 body.is-dark-mode dialog.home-reflections {
-  --reflection-link: #b3d0ff;
-  --reflection-save: #2d5283;
-  --reflection-success: #8edbb9;
+  --reflection-link: var(--fs-accent);
+  --reflection-save: var(--fs-scene);
+  --reflection-success: var(--fs-success);
   color-scheme: dark;
 }
 

@@ -207,22 +207,27 @@
 
 body.is-dark-mode .spr-library-filter-trigger,
 body.is-dark-mode .spr-library-filter-panel {
-  border-color: #ffffff1c;
+  border-color: var(--fs-border);
   color: var(--spr-ink);
-  background: #131b18;
+  background: var(--fs-surface);
 }
 
 body.is-dark-mode .spr-library-filter-trigger:hover,
 body.is-dark-mode .spr-library-filter-trigger.is-active,
 body.is-dark-mode .spr-library-filter-option.is-selected,
 body.is-dark-mode .spr-sub-phase-options label.is-selected {
-  border-color: #79cda055;
-  background: #193328;
+  border-color: var(--fs-button-selected-border) !important;
+  background: var(--fs-button-selected-bg) !important;
+  color: var(--fs-control-selection-text) !important;
+}
+
+body.is-dark-mode .spr-library-filter-trigger.is-active small {
+  color: var(--fs-control-action-text);
 }
 
 body.is-dark-mode .spr-library-filter-option,
 body.is-dark-mode .spr-sub-phase-options label {
-  background: #ffffff09;
+  background: var(--fs-surface-strong);
 }
 
 @media (max-width: 980px) {

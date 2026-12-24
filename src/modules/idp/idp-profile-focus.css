@@ -142,13 +142,13 @@
 }
 
 body.is-dark-mode .idp-coach-assist {
-  --coach-assist-surface: #172033;
-  --coach-assist-border: #475569;
-  --coach-assist-ink: #e5e7eb;
-  --coach-assist-accent: #5eead4;
-  --coach-assist-muted: #bac8d6;
-  --coach-assist-row: #222e43;
-  --coach-assist-row-hover: #283c47;
+  --coach-assist-surface: var(--fs-surface, #172033);
+  --coach-assist-border: var(--fs-border-strong, #475569);
+  --coach-assist-ink: var(--fs-text, #e5e7eb);
+  --coach-assist-accent: var(--fs-accent, #5eead4);
+  --coach-assist-muted: var(--fs-text-muted, #bac8d6);
+  --coach-assist-row: var(--fs-surface-strong, #222e43);
+  --coach-assist-row-hover: var(--fs-button-bg-hover, #283c47);
 }
 
 @media (max-width: 960px) {

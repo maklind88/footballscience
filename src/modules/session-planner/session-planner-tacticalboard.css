@@ -314,9 +314,9 @@ body.is-dark-mode .session-tactical-tool-icon .session-tactical-football {
 }
 
 body.is-dark-mode .session-tacticalboard-modal .session-tacticalboard-side {
-  color: #f0f3f5;
-  background: #222629;
-  border-color: #444c52;
+  color: var(--fs-text);
+  background: var(--fs-surface);
+  border-color: var(--fs-border);
 }
 
 body.is-dark-mode .session-tacticalboard-modal .session-tacticalboard-tool-row,
@@ -326,7 +326,7 @@ body.is-dark-mode .session-tacticalboard-modal .session-tacticalboard-colour-row
 }
 
 body.is-dark-mode .session-tacticalboard-modal .session-tacticalboard-tool-group > span {
-  color: #bec8ce;
+  color: var(--fs-text-muted);
 }
 
 body.is-dark-mode .session-tacticalboard-modal .session-tactical-measurement {

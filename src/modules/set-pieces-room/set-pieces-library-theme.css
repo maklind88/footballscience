@@ -48,7 +48,7 @@ body.is-dark-mode .spr-shell {
   --spr-line: var(--fs-border);
   --spr-panel: var(--fs-surface);
   --spr-soft: var(--fs-surface-strong);
-  --spr-accent: #79cda0;
+  --spr-accent: var(--fs-control-action);
   color: var(--spr-ink);
   background: var(--fs-bg) !important;
 }
@@ -81,16 +81,34 @@ body.is-dark-mode .spr-board-stage {
   box-shadow: 0 8px 24px #0000004d;
 }
 
-body.is-dark-mode .spr-play-item.is-active,
 body.is-dark-mode .spr-variant-select select {
   color: var(--spr-ink);
-  background: var(--fs-surface-strong);
-  border-color: var(--fs-border-strong);
+  background: var(--fs-input-bg);
+  border-color: var(--fs-input-border);
 }
 
-body.is-dark-mode .spr-play-item.is-active,
-body.is-dark-mode .spr-phase-card.is-active {
-  border-color: #79cda080 !important;
+body.is-dark-mode .spr-shell :is(
+  .spr-play-item, .spr-phase-card, .spr-icon-button, .spr-loop-button,
+  .spr-tool-button, .spr-command-icon-button, .spr-assignment-command, .spr-assignment-scope button
+).is-active {
+  color: var(--fs-control-selection-text) !important;
+  border-color: var(--fs-button-selected-border) !important;
+  background: var(--fs-button-selected-bg) !important;
+}
+
+body.is-dark-mode .spr-shell .spr-toggle-field input:checked {
+  border-color: var(--spr-accent) !important;
+  background: var(--spr-accent) !important;
+}
+
+body.is-dark-mode .spr-toggle-field input:checked::after {
+  background: var(--fs-control-action-text);
+}
+
+body.is-dark-mode .spr-shell :is(input, select, textarea, button):focus-visible {
+  outline: 2px solid var(--spr-accent);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
 body.is-dark-mode .spr-icon-button,
@@ -110,25 +128,29 @@ body.is-dark-mode .spr-player-option:focus-visible {
   background: var(--fs-hover-bg);
 }
 
-body.is-dark-mode .spr-command-button,
-body.is-dark-mode .spr-primary-empty-action,
-body.is-dark-mode .spr-play-button,
-body.is-dark-mode .spr-tool-button.is-active {
-  color: #101713 !important;
-  border-color: #79cda0 !important;
-  background: #79cda0 !important;
+body.is-dark-mode :is(.spr-command-button, .spr-primary-empty-action, .spr-play-button, .spr-onboarding-primary) {
+  color: var(--fs-button-primary-text) !important;
+  border-color: var(--fs-button-primary-bg) !important;
+  background: var(--fs-button-primary-bg) !important;
+}
+
+body.is-dark-mode :is(.spr-command-button, .spr-primary-empty-action, .spr-play-button, .spr-onboarding-primary):hover:not(:disabled) {
+  background: var(--fs-control-action-hover) !important;
 }
 
 body.is-dark-mode .spr-delete-plan,
 body.is-dark-mode .spr-icon-button.is-danger,
 body.is-dark-mode .spr-save-state.is-error {
-  color: #ffaaa4;
+  color: var(--fs-danger) !important;
 }
 
-body.is-dark-mode .spr-save-state,
+body.is-dark-mode .spr-save-state {
+  color: var(--fs-success);
+}
+
 body.is-dark-mode .spr-play-type,
 body.is-dark-mode .spr-phase-card b {
-  color: #9ce0ba;
+  color: var(--spr-accent);
 }
 
 @media (max-width: 1240px) {

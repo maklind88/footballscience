@@ -1,3 +1,4 @@
+import { midnattColor } from "./helpers/midnatt-colors.mjs";
 import { expect, test } from "@playwright/test";
 
 function leaderboardPayload(month = "2026-08") {
@@ -70,6 +71,7 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
     await Promise.all([
       "/styles.css",
       "/dashboard-meetings.css",
+      "/platform-theme-foundation.css",
       ...homeStyles.map((link) => link.getAttribute("href")),
       "/src/modules/leaderboard/leaderboard.css",
     ].map((href) => new Promise((resolve, reject) => {
@@ -238,12 +240,12 @@ test("Home summary mounts one shared full-screen Leaderboard dialog with safe ne
       return [key, { backgroundColor: style.backgroundColor, backgroundImage: style.backgroundImage }];
     }));
   })).toEqual({
-    dialog: { backgroundColor: "rgb(28, 28, 30)", backgroundImage: "none" },
-    commandBar: { backgroundColor: "rgb(28, 28, 30)", backgroundImage: "none" },
-    podium: { backgroundColor: "rgb(28, 28, 30)", backgroundImage: "none" },
+    dialog: { backgroundColor: midnattColor("surface"), backgroundImage: "none" },
+    commandBar: { backgroundColor: midnattColor("surface"), backgroundImage: "none" },
+    podium: { backgroundColor: midnattColor("surface"), backgroundImage: "none" },
     podiumCard: { backgroundColor: "rgb(51, 47, 36)", backgroundImage: "none" },
-    tabs: { backgroundColor: "rgb(44, 44, 46)", backgroundImage: "none" },
-    activeTab: { backgroundColor: "rgb(72, 72, 74)", backgroundImage: "none" },
+    tabs: { backgroundColor: midnattColor("panel"), backgroundImage: "none" },
+    activeTab: { backgroundColor: midnattColor("selected"), backgroundImage: "none" },
   });
   await page.evaluate(() => document.body.classList.remove("is-dark-mode"));
   await expect(outerDialog.locator(".leaderboard-metrics")).toHaveCount(0);

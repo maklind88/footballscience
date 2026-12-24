@@ -272,27 +272,37 @@
   background: #12593f;
 }
 
+body.is-dark-mode .spr-onboarding-layer {
+  background: var(--fs-overlay);
+}
+
 body.is-dark-mode .spr-onboarding-dialog {
-  border-color: #39423e;
-  color: #f2f5f3;
-  background: #171d1a;
+  border-color: var(--fs-border-strong);
+  color: var(--fs-text);
+  background: var(--fs-surface);
+}
+
+body.is-dark-mode .spr-onboarding-symbol,
+body.is-dark-mode .spr-onboarding-steps li > span {
+  color: var(--fs-control-selection-text);
+  background: var(--fs-button-selected-bg);
 }
 
 body.is-dark-mode .spr-onboarding-intro,
 body.is-dark-mode .spr-onboarding-steps small,
 body.is-dark-mode .spr-onboarding-heading p {
-  color: #b4beb9;
+  color: var(--fs-text-muted);
 }
 
 body.is-dark-mode .spr-onboarding-steps,
 body.is-dark-mode .spr-onboarding-steps li {
-  border-color: #36403b;
+  border-color: var(--fs-border);
 }
 
 body.is-dark-mode .spr-onboarding-close {
-  border-color: #414a46;
-  color: #dbe2de;
-  background: #232a27;
+  border-color: var(--fs-border-strong);
+  color: var(--fs-text);
+  background: var(--fs-button-bg);
 }
 
 .spr-shell.is-editing .spr-timeline {
@@ -423,9 +433,4 @@ body.is-dark-mode .spr-shell.is-editing .spr-tool-button {
 body.is-dark-mode .spr-shell.is-editing .spr-tool-button:hover,
 body.is-dark-mode .spr-shell.is-editing .spr-tool-button:focus-visible {
   background: var(--fs-hover-bg);
-}
-
-body.is-dark-mode .spr-shell.is-editing .spr-tool-button.is-active {
-  color: #101713;
-  background: #79cda0;
 }

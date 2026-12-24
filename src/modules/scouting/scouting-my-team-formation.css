@@ -345,20 +345,20 @@
 
 body.is-dark-mode #scoutingWorkspace .scouting-my-team-summary,
 body.is-dark-mode #scoutingWorkspace .scouting-my-team-side .scouting-shadow-card {
-  border-color: rgba(255, 255, 255, 0.1);
-  background: #17201c;
+  border-color: var(--scout-line);
+  background: var(--scout-panel);
 }
 
 body.is-dark-mode #scoutingWorkspace .scouting-my-team-summary-stats {
-  border-color: rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--scout-line);
+  background: var(--scout-line);
 }
 
 body.is-dark-mode #scoutingWorkspace .scouting-my-team-summary-stats div,
 body.is-dark-mode #scoutingWorkspace .scouting-my-team-player-list > .scouting-my-team-player {
-  background: rgba(255, 255, 255, 0.055);
+  background: var(--scout-panel-strong);
 }
 
 body.is-dark-mode #scoutingWorkspace :where(.scouting-my-team-summary-copy h2, .scouting-my-team-summary-stats dd) {
-  color: #f3f7f5;
+  color: var(--scout-strong);
 }

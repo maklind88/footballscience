@@ -205,15 +205,19 @@
   min-height: 22px;
 }
 
+body.is-dark-mode .idp-shell.is-overview-mode {
+  background: var(--fs-page-bg) !important;
+  box-shadow: none;
+}
+
 body.is-dark-mode .idp-overview-board {
-  --idp-ink: #172033;
-  --idp-muted: #667085;
-  --idp-line: rgba(23, 32, 51, .1);
-  --idp-soft-card: rgba(255, 255, 255, .78);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, .96), rgba(247, 248, 251, .94));
-  border-color: rgba(255, 255, 255, .28);
-  color: #172033;
+  --idp-ink: var(--fs-text);
+  --idp-muted: var(--fs-text-muted);
+  --idp-line: var(--fs-border);
+  --idp-soft-card: var(--fs-surface-strong);
+  background: var(--fs-surface);
+  border-color: var(--idp-line);
+  color: var(--idp-ink);
 }
 
 body.is-dark-mode .idp-overview-head,
@@ -223,40 +227,80 @@ body.is-dark-mode .idp-status-segments,
 body.is-dark-mode .idp-control-select,
 body.is-dark-mode .idp-search-box,
 body.is-dark-mode .idp-overview-row {
-  background-color: rgba(255, 255, 255, .78);
-  color: #172033;
+  background: var(--idp-soft-card);
+  border-color: var(--idp-line);
+  color: var(--idp-ink);
+  box-shadow: none;
 }
 
-body.is-dark-mode .idp-overview-head {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(248, 250, 252, .8));
+/* Status belongs to the marker and pill so the roster stays easy to scan. */
+body.is-dark-mode .idp-overview-board .idp-overview-row:not(.is-header) {
+  background: var(--fs-row-bg) !important;
+  color: var(--fs-text) !important;
+  border-color: var(--fs-border) !important;
+}
+
+body.is-dark-mode .idp-overview-board .idp-overview-row:not(.is-header).is-active {
+  background: var(--fs-control-selection) !important;
+  border-color: var(--fs-button-selected-border) !important;
+}
+
+body.is-dark-mode .idp-overview-board .idp-overview-row:not(.is-header):hover {
+  background: var(--fs-row-hover) !important;
+  border-color: var(--fs-button-selected-border) !important;
+}
+
+body.is-dark-mode .idp-overview-board .idp-overview-row.is-header,
+body.is-dark-mode .idp-overview-player-button {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: inherit !important;
+}
+
+body.is-dark-mode .idp-overview-board .idp-overview-row.is-header {
+  color: var(--idp-muted) !important;
 }
 
 body.is-dark-mode .idp-status-segments button.is-active,
-body.is-dark-mode .idp-status-segments button:hover {
-  background: #fff;
-  color: #172033;
+body.is-dark-mode .idp-filter-option.is-selected {
+  background: var(--fs-button-selected-bg) !important;
+  color: var(--fs-control-selection-text) !important;
 }
 
-body.is-dark-mode .idp-filter-menu {
-  background: rgba(255, 255, 255, .92);
-  color: #172033;
+body.is-dark-mode .idp-filter-menu,
+body.is-dark-mode .idp-overview-head .idp-sidebar-count,
+body.is-dark-mode .idp-overview-row .idp-player-avatar {
+  background: var(--fs-surface-strong);
+  color: var(--idp-ink);
+  border-color: var(--idp-line);
 }
 
-body.is-dark-mode .idp-filter-option,
-body.is-dark-mode .idp-filter-button {
-  color: #172033;
+body.is-dark-mode .idp-status-pill.is-good {
+  color: var(--fs-success) !important;
+  background: var(--fs-success-soft) !important;
 }
 
-body.is-dark-mode .idp-filter-option small {
-  color: #667085;
+body.is-dark-mode .idp-status-pill.is-warning {
+  color: var(--fs-warning) !important;
+  background: var(--fs-warning-soft) !important;
 }
 
+body.is-dark-mode .idp-status-pill.is-info {
+  color: var(--fs-info) !important;
+  background: var(--fs-info-soft) !important;
+}
+
+body.is-dark-mode :is(.idp-overview-row, .idp-overview-insight).is-good::before { background: var(--fs-success); }
+body.is-dark-mode :is(.idp-overview-row, .idp-overview-insight).is-warning::before { background: var(--fs-warning); }
+body.is-dark-mode :is(.idp-overview-row, .idp-overview-insight).is-info::before { background: var(--fs-info); }
+
+body.is-dark-mode .idp-filter-option small,
 body.is-dark-mode .idp-overview-focus em,
 body.is-dark-mode .idp-overview-insight small,
 body.is-dark-mode .idp-overview-insight span,
 body.is-dark-mode .idp-overview-head p,
 body.is-dark-mode .idp-overview-head span:not(.idp-sidebar-count) {
-  color: #667085;
+  color: var(--idp-muted);
 }
 
 @media (width > 980px) {

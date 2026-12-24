@@ -342,22 +342,50 @@
   color: #344054;
 }
 
-body.is-dark-mode .idp-profile-experience,
-body.is-dark-mode .idp-shell.is-profile-mode,
+body.is-dark-mode .idp-profile-experience {
+  --idp-profile-ink: var(--fs-text);
+  --idp-profile-muted: var(--fs-text-muted);
+  --idp-profile-line: var(--fs-border);
+  --idp-profile-soft-line: var(--fs-border);
+  --idp-profile-card: var(--fs-surface);
+  --idp-profile-card-solid: var(--fs-surface-strong);
+  --idp-profile-soft: var(--fs-surface-soft);
+  background: var(--fs-page-bg);
+  border-color: var(--fs-border);
+  box-shadow: none;
+}
+
 body.is-dark-mode .idp-shell.is-profile-mode .idp-header,
 body.is-dark-mode .idp-stage-actions-menu,
 body.is-dark-mode .idp-coach-board,
 body.is-dark-mode .idp-action-dialog {
-  background: #f5f7fb;
-  color: #111827;
+  background: var(--idp-panel);
+  border-color: var(--idp-line);
+  color: var(--idp-ink);
 }
 
-body.is-dark-mode .idp-shell.is-profile-mode {
-  --idp-ink: #111827;
-  --idp-muted: #667085;
-  --idp-line: rgba(17, 24, 39, .08);
-  --idp-panel: rgba(255, 255, 255, .86);
-  --idp-subtle: rgba(245, 247, 250, .82);
+body.is-dark-mode .idp-shell.is-profile-mode :is(.idp-title-lockup h1, .idp-summary-chip strong) {
+  color: var(--fs-text-strong);
+}
+
+body.is-dark-mode .idp-shell.is-profile-mode :is(.idp-profile-header-meta, .idp-profile-header-coach small, .idp-summary-chip span) {
+  color: var(--fs-text-muted);
+}
+
+body.is-dark-mode .idp-shell.is-profile-mode .idp-summary-chip {
+  background: var(--fs-chip-bg);
+  border-color: var(--fs-chip-border);
+}
+
+body.is-dark-mode .idp-profile-toolbar button {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--fs-text-muted) !important;
+}
+
+body.is-dark-mode .idp-profile-toolbar button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  color: var(--fs-control-selection-text) !important;
+  border-bottom-color: currentColor !important;
 }
 
 body.is-dark-mode .idp-focus-story,
@@ -373,6 +401,44 @@ body.is-dark-mode .idp-criteria-node,
 body.is-dark-mode .idp-stage-tags > span:not(.idp-status-pill),
 body.is-dark-mode .idp-stage-actions-menu button,
 body.is-dark-mode .idp-goal-card {
-  background: rgba(255, 255, 255, .84);
-  color: #111827;
+  background: var(--fs-surface);
+  border-color: var(--fs-border);
+  color: var(--fs-text);
+}
+
+body.is-dark-mode :is(
+  .idp-film-frame, .idp-action-dialog header, .idp-compass-cell, .idp-empty-signal,
+  .idp-owner-mini-grid div, .idp-action-context span, .idp-goal-status
+) {
+  background: var(--fs-surface-strong);
+  color: var(--fs-text);
+  border-color: var(--fs-border);
+}
+
+body.is-dark-mode :is(.idp-compass-cell.is-primary, .idp-goal-status.is-good, .idp-strength-row span) {
+  background: var(--fs-success-soft);
+  color: var(--fs-success);
+}
+
+body.is-dark-mode .idp-goal-status.is-warning {
+  background: var(--fs-warning-soft);
+  color: var(--fs-warning);
+}
+
+body.is-dark-mode :is(.idp-criteria-node span, .idp-river-detail-list dd, .idp-current-focus-card.is-empty h3) {
+  color: var(--fs-text);
+}
+
+body.is-dark-mode :is(
+  .idp-film-frame span, .idp-action-dialog header span, .idp-goal-meta > span,
+  .idp-goal-card p, .idp-focus-story > p, .idp-compass-cell.is-primary span
+) { color: var(--fs-text-muted); }
+
+body.is-dark-mode :is(.idp-pulse-orb .idp-pulse-meter, .idp-goal-meter, .idp-signal-bar i) {
+  background: var(--fs-border);
+}
+
+body.is-dark-mode .idp-focus-story::before,
+body.is-dark-mode :is(.idp-goal-meter span, .idp-signal-bar b) {
+  background: var(--fs-success);
 }

@@ -2,15 +2,13 @@
 
 ## Dark Mode Foundation v2
 
-The staff platform is light-only on Live while dark mode is being refined. The policy is set in `index.html` by `data-platform-theme-policy`. It applies at first paint and throughout the session, takes precedence over stored and system preferences, and hides the account theme control.
-
-The light, dark, and auto implementation remains available for QA by testing the `selectable` policy. Dark mode must be treated as a platform-wide design contract, not a per-module afterthought.
+The staff platform uses the selectable policy in `index.html`. Light is the default when the browser has no valid preference. Dark · Midnatt applies the dark palette. Auto follows the operating system. The inline boot script and the runtime must resolve the same choice. The light-only fallback still hides the selector and ignores stored preferences without deleting them.
 
 The central runtime switch lives in `src/core/platform-shell-runtime.mjs` and stores the selected mode in `football-platform-theme-mode-v1`.
 
 The central visual foundation lives in `platform-theme-foundation.css`. It is loaded after legacy platform styles so shared dark-mode tokens can normalize older module surfaces without rewriting every module at once.
 
-Dark mode must feel like the same Football Science product, not a separate dark-blue skin. The approved direction is a neutral graphite material system with restrained Football Science accents, consistent buttons, readable form controls, and no module-specific palette drift unless a module has a narrow domain accent.
+Midnatt uses a deep navy page, an inset navigation rail and opaque panel surfaces. Use light blue for actions and focus, blue for training, coral for matches and warnings of danger, amber for travel and attention, mint for positive status and lilac for secondary categories. Retain text or icon cues. Preserve user colors, tactical markings, video, identity assets and print styles.
 
 ## Rules
 
@@ -67,4 +65,4 @@ THEME_GUARD_STRICT=1 npm run theme:audit
 
 Strict mode fails when new hard-coded colors are introduced outside `platform-theme-foundation.css`. Existing legacy color debt is tracked so we can reduce it module by module without blocking normal product work.
 
-Theme QA verifies the public light-only policy without overrides. The dark-mode smoke test separately opts its local document into the selectable policy, walks the major workspaces, and checks for readable contrast plus light-surface leaks. When a module fails this test, fix the shared token bridge first. Only add module-specific dark rules when the module has a real visual pattern that the shared contract cannot express.
+Theme QA uses the real selectable document and tests first paint before the runtime starts. It checks light by default, explicit Light and Midnatt, Auto with system changes, and saved choices across reloads. The dark-mode smoke test walks the major workspaces and checks contrast and light-surface leaks. Fix the shared token bridge first. Only add module-specific dark rules when the module has a visual pattern the shared contract cannot express.

@@ -165,18 +165,24 @@
 .idp-form-dialog-error { margin: 0 0 8px; color: var(--dialog-error); font-size: .82rem; overflow-wrap: anywhere; }
 
 body.is-dark-mode .idp-form-dialog {
-  --idp-ink: #edf2f7;
-  --idp-muted: #c2cbd8;
-  --idp-line: #475569;
-  --dialog-surface: #172033;
-  --dialog-section: #222e43;
-  --dialog-accent: #0f766e;
-  --dialog-error: #fda7a0;
+  --idp-ink: var(--fs-text, #edf2f7);
+  --idp-muted: var(--fs-text-muted, #c2cbd8);
+  --idp-line: var(--fs-border-strong, #475569);
+  --dialog-surface: var(--fs-surface, #172033);
+  --dialog-section: var(--fs-surface-strong, #222e43);
+  --dialog-accent: var(--fs-control-action);
+  --dialog-error: var(--fs-danger, #fda7a0);
   color-scheme: dark;
 }
 
+body.is-dark-mode .idp-form-dialog .idp-form-dialog-actions :is(button[type="submit"], [data-meeting-review-button]),
+body.is-dark-mode .idp-review-dialog .idp-review-plan input:checked + span {
+  color: var(--fs-control-action-text) !important;
+  background: var(--fs-control-action) !important;
+}
+
 body.is-dark-mode .idp-form-dialog .idp-action-form :is(input, select, textarea) { background: var(--dialog-surface); }
-body.is-dark-mode .idp-form-dialog :is(button, input, select, textarea, summary):focus-visible { outline-color: #69dacf; }
+body.is-dark-mode .idp-form-dialog :is(button, input, select, textarea, summary):focus-visible { outline-color: var(--fs-accent, #69dacf); }
 
 @media (max-width: 640px) {
   .idp-form-dialog { width: min(var(--dialog-width, 760px), calc(100vw - 16px)); max-height: calc(100dvh - 16px); }

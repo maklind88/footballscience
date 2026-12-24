@@ -6,10 +6,10 @@
 }
 
 body.is-dark-mode .home-timeline {
-  --birthday-accent: #dfbcff;
-  --birthday-bg: #342d40;
-  --birthday-avatar: #514062;
-  --birthday-hover: #43354f;
+  --birthday-accent: var(--fs-other);
+  --birthday-bg: var(--fs-other-soft);
+  --birthday-avatar: var(--fs-other-soft);
+  --birthday-hover: var(--fs-surface-muted);
 }
 
 .home-coach-day .home-timeline-head .home-birthday-calendar {

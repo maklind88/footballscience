@@ -1784,3 +1784,116 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* The room is loaded separately. Use the platform palette for its financial
+   details, while keeping approval and budget states distinct from selection. */
+@media screen {
+  body.is-dark-mode #transferRoomWorkspace {
+    background: var(--fs-page-bg);
+    color: var(--fs-text);
+  }
+
+  body.is-dark-mode #transferRoomWorkspace :is(
+    .transfer-room-kpis article, .transfer-room-cap-board, .transfer-room-notice,
+    .transfer-room-target-lane, .transfer-room-target-profile-dialog,
+    .transfer-room-scenario-compare, .transfer-room-scenario-lanes > article
+  ) {
+    background: var(--fs-surface);
+    border-color: var(--fs-border);
+    color: var(--fs-text);
+    box-shadow: none;
+  }
+
+  body.is-dark-mode #transferRoomWorkspace :is(
+    .transfer-room-target-profile-layout > section, .transfer-room-target-profile-dialog > section,
+    .transfer-room-target-lane header, .transfer-room-target-board-status,
+    .transfer-room-target-meta span, .transfer-room-target-readiness, .transfer-room-target-deal-strip div,
+    .transfer-room-target-profile-facts div, .transfer-room-target-profile-plan div,
+    .transfer-room-target-profile-metric, .transfer-room-deal-summary-grid article,
+    .transfer-room-cap-logic-grid article, .transfer-room-cap-ledger-grid article,
+    .transfer-room-cap-ledger-grid li, .transfer-room-scenario-grid article,
+    .transfer-room-scenario-version-grid article, .transfer-room-scenario-compare-grid article,
+    .transfer-room-scenario-lanes li, .transfer-room-scenario-form, .transfer-room-pipeline-grid article,
+    .transfer-room-audit-list article, .transfer-room-audit-actions span, .transfer-room-audit-pagination span,
+    .transfer-room-stage-gate, .transfer-room-approval-grid article, .transfer-room-access-user,
+    .transfer-room-rule-list :is(article, div), .transfer-room-rule-check-grid article,
+    .transfer-room-section-head > span, .transfer-room-hero-tags span
+  ) {
+    background: var(--fs-surface-strong);
+    border-color: var(--fs-border);
+    color: var(--fs-text);
+  }
+
+  body.is-dark-mode #transferRoomWorkspace :is(.transfer-room-target-lane-empty, .transfer-room-squad-row) {
+    background: var(--fs-surface-soft);
+    border-color: var(--fs-border);
+  }
+
+  body.is-dark-mode #transferRoomWorkspace :is(
+    strong, em, .transfer-room-target-profile-summary, .transfer-room-rule-check-grid p, .transfer-room-audit p
+  ) { color: var(--fs-text); }
+
+  body.is-dark-mode #transferRoomWorkspace :is(
+    small, time, label, .transfer-room-squad-row.is-head, .transfer-room-hero-label, .transfer-room-empty,
+    .transfer-room-target-lane-empty, .transfer-room-section-head p, .transfer-room-settings p,
+    .transfer-room-target-profile-head p, .transfer-room-scenario-version-grid p
+  ),
+  body.is-dark-mode #transferRoomWorkspace :is(
+    .transfer-room-kpis, .transfer-room-cap-board, .transfer-room-cap-logic-grid, .transfer-room-cap-ledger-grid,
+    .transfer-room-panel-head, .transfer-room-target-card, .transfer-room-notice, .transfer-room-scenario-grid,
+    .transfer-room-scenario-lanes, .transfer-room-rule-check-grid, .transfer-room-stage-gate,
+    .transfer-room-decision-grid, .transfer-room-pipeline-grid, .transfer-room-rule-list, .transfer-room-player-cell,
+    .transfer-room-audit-list, .transfer-room-approval-grid, .transfer-room-scenario-compare,
+    .transfer-room-scenario-version-grid, .transfer-room-target-profile-dialog
+  ) span { color: var(--fs-text-muted); }
+
+  body.is-dark-mode #transferRoomWorkspace .transfer-room-deal-summary {
+    background: var(--fs-surface) !important;
+    border-color: var(--fs-border) !important;
+  }
+
+  body.is-dark-mode #transferRoomWorkspace :is(.transfer-room-deal-summary-status, .transfer-room-target-profile-avatar) {
+    background: var(--fs-control-selection);
+    color: var(--fs-control-selection-text);
+  }
+
+  body.is-dark-mode #transferRoomWorkspace :is(.transfer-room-target-avatar, .transfer-room-cap-track i) {
+    background: var(--fs-accent);
+    color: var(--fs-brand-contrast);
+  }
+
+  body.is-dark-mode #transferRoomWorkspace :is(
+    .transfer-room-tabs button.is-active, .transfer-room-squad-row.is-focused,
+    .transfer-room-scenario-version-grid article.is-active, .transfer-room-scenario-compare-grid article.is-current,
+    .transfer-room-pipeline-grid article.has-count
+  ) {
+    background: var(--fs-button-selected-bg) !important;
+    color: var(--fs-control-selection-text) !important;
+    border-color: var(--fs-button-selected-border) !important;
+    box-shadow: none;
+  }
+
+  body.is-dark-mode #transferRoomWorkspace :is(
+    .is-clear, .is-ready, .is-success, .is-approved, .is-good, .is-relief
+  ):not(.transfer-room-target-card, .is-current) {
+    background: var(--fs-success-soft) !important;
+    border-color: var(--fs-success);
+    color: var(--fs-success) !important;
+  }
+
+  body.is-dark-mode #transferRoomWorkspace :is(.is-warning, .is-warn, .is-watch, .is-cost):not(.transfer-room-target-card),
+  body.is-dark-mode #transferRoomWorkspace .transfer-room-deal-summary.is-watch .transfer-room-deal-summary-status {
+    background: var(--fs-warning-soft) !important;
+    border-color: var(--fs-warning);
+    color: var(--fs-warning) !important;
+  }
+
+  body.is-dark-mode #transferRoomWorkspace :is(.is-blocker, .is-rejected, .is-danger, .is-error, .is-blocked):not(.transfer-room-target-card),
+  body.is-dark-mode #transferRoomWorkspace .transfer-room-deal-summary.is-blocked .transfer-room-deal-summary-status {
+    background: var(--fs-danger-soft) !important;
+    border-color: var(--fs-danger);
+    color: var(--fs-danger) !important;
+  }
+
+  body.is-dark-mode #transferRoomWorkspace .transfer-room-danger { color: var(--fs-danger) !important; }
+}

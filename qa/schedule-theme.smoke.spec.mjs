@@ -1,3 +1,4 @@
+import { midnatt } from "./helpers/midnatt-colors.mjs";
 import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 import { scheduleOtherColors } from "../src/modules/schedule/events.mjs";
@@ -7,12 +8,12 @@ test.beforeEach(async ({ page }) => {
 });
 
 const eventTones = {
-  training: { light: [[0, 113, 227, .14], [10, 61, 114]], dark: [[69, 139, 206, .24], [239, 246, 255]] },
-  match: { light: [[255, 59, 48, .15], [143, 29, 24]], dark: [[190, 65, 65, .25], [254, 226, 226]] },
-  meeting: { light: [[175, 82, 222, .14], [95, 37, 125]], dark: [[147, 93, 196, .25], [237, 233, 254]] },
-  travel: { light: [[255, 149, 0, .16], [122, 67, 0]], dark: [[190, 125, 35, .26], [254, 243, 199]] },
-  recovery: { light: [[48, 176, 199, .15], [20, 91, 102]], dark: [[38, 145, 150, .24], [204, 251, 241]] },
-  off: { light: [[142, 142, 147, .13], [81, 81, 84]], dark: [[148, 163, 184, .14], [213, 227, 236]] },
+  training: { light: [[0, 113, 227, .14], [10, 61, 114]], dark: [[...midnatt.info, .11], midnatt.info] },
+  match: { light: [[255, 59, 48, .15], [143, 29, 24]], dark: [[...midnatt.danger, .11], midnatt.danger] },
+  meeting: { light: [[175, 82, 222, .14], [95, 37, 125]], dark: [[...midnatt.other, .11], midnatt.other] },
+  travel: { light: [[255, 149, 0, .16], [122, 67, 0]], dark: [[...midnatt.warning, .11], midnatt.warning] },
+  recovery: { light: [[48, 176, 199, .15], [20, 91, 102]], dark: [[...midnatt.success, .11], midnatt.success] },
+  off: { light: [[142, 142, 147, .13], [81, 81, 84]], dark: [midnatt.quiet, midnatt.mutedText] },
 };
 
 function cssColor(channels) {
@@ -118,12 +119,12 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
       const interval = navigation.locator("#scheduleMonthTitle");
       const note = schedule.locator(".schedule-planner-note-indicator").first();
       const board = schedule.locator(".schedule-board-card");
-      const panelColor = cssColor(dark ? [36, 39, 45] : [255, 255, 255]);
+      const panelColor = cssColor(dark ? midnatt.panel : [255, 255, 255]);
       await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
-      const pageColor = cssColor(dark ? [16, 17, 18] : [245, 245, 247]);
+      const pageColor = cssColor(dark ? midnatt.page : [245, 245, 247]);
       await expect(schedule).toHaveCSS("background-color", pageColor);
       await expect(title).toBeVisible();
-      await expect(title).toHaveCSS("color", cssColor(dark ? [255, 255, 255] : [17, 24, 39]));
+      await expect(title).toHaveCSS("color", cssColor(dark ? midnatt.text : [17, 24, 39]));
       await expect(teamName).toHaveText("North Carolina Courage");
       await expect(crest).toBeVisible();
       await expect.poll(() => crest.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
@@ -153,14 +154,14 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
       const regularWeekday = board.locator('.schedule-planner-day[data-schedule-date="2026-09-08"]');
       const weekend = board.locator('.schedule-planner-day[data-schedule-date="2026-09-06"]');
       await expect(emptyWeekday).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      await expect(emptyWeekday).toHaveCSS("border-top-color", dark ? cssColor([255, 255, 255, .12]) : cssColor([29, 29, 31, .1]));
+      await expect(emptyWeekday).toHaveCSS("border-top-color", dark ? cssColor(midnatt.border) : cssColor([29, 29, 31, .1]));
       for (const day of [regularWeekday, weekend]) {
         await expect(day).toHaveCSS("border-top-width", "1px");
         await expect(day).toHaveCSS("border-top-color", /(?:\/ 0\.05|, 0\.05)\)$/);
       }
       await expect(board.locator(".schedule-planner-day").first()).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
       await expect(weekend).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      await expect(selectedDay).toHaveCSS("background-color", dark ? cssColor([38, 55, 46]) : cssColor([234, 244, 255]));
+      await expect(selectedDay).toHaveCSS("background-color", dark ? cssColor(midnatt.selected) : cssColor([234, 244, 255]));
       await expect(selectedDay).toHaveCSS("box-shadow", "none");
 
       await expect(board.locator(".schedule-planner-date span").first()).toHaveCSS("font-size", "10px");
@@ -211,7 +212,7 @@ for (const [name, width] of [["wide desktop", 1440], ["marked desktop", 1180], [
         await expectFlat(today);
         await page.keyboard.press("Tab");
         await today.focus();
-        await expect(today).toHaveCSS("outline-color", cssColor([120, 181, 255]));
+        await expect(today).toHaveCSS("outline-color", cssColor(midnatt.action));
         await expect(today).toHaveCSS("outline-style", "solid");
         await expectFlat(today);
 

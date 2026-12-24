@@ -475,11 +475,11 @@ body.is-dark-mode .medical-rtp-library-v2,
 body.is-dark-mode .medical-rtp-library-v2 .medical-rtp-library-toolbar,
 body.is-dark-mode .medical-rtp-library-v2 .medical-rtp-library-controls,
 body.is-dark-mode .medical-rtp-common-guide {
-  background: #121c18;
+  background: var(--fs-surface);
 }
 
 body.is-dark-mode .medical-rtp-common-guides {
-  background: #17231e;
+  background: var(--fs-surface-strong);
 }
 
 body.is-dark-mode .medical-rtp-diagram-surface {
@@ -492,7 +492,7 @@ body.is-dark-mode .medical-rtp-diagram-grid {
 }
 
 body.is-dark-mode .medical-rtp-exercise-thumb > small {
-  color: #c1d5cb;
+  color: var(--fs-text-muted);
 }
 
 @media (max-width: 900px) {

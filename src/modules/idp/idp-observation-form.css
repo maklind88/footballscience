@@ -7,9 +7,9 @@
 }
 
 body.is-dark-mode .idp-observation-dialog {
-  --observation-accent: #82e5d3;
-  --observation-tint: #143537;
-  --observation-border: #315951;
+  --observation-accent: var(--fs-accent, #82e5d3);
+  --observation-tint: var(--fs-accent-soft, #143537);
+  --observation-border: var(--fs-button-selected-border, #315951);
 }
 
 .idp-observation-dialog svg {
@@ -97,6 +97,20 @@ body.is-dark-mode .idp-observation-dialog {
   color: #fff;
   background: var(--dialog-accent);
   box-shadow: 0 1px 3px #1018280d;
+}
+body.is-dark-mode .idp-observation-types :is(button[data-observation-type], .idp-observation-more) {
+  background: transparent !important;
+  color: var(--fs-text-muted) !important;
+  border-color: transparent !important;
+}
+body.is-dark-mode .idp-observation-types :is(button[data-observation-type], .idp-observation-more):hover {
+  background: var(--fs-button-bg-hover) !important;
+  color: var(--fs-text) !important;
+}
+body.is-dark-mode .idp-observation-types :is(button[data-observation-type][aria-pressed="true"], .idp-observation-more.is-selected) {
+  background: var(--fs-button-selected-bg) !important;
+  color: var(--fs-control-selection-text) !important;
+  border-color: var(--fs-button-selected-border) !important;
 }
 .idp-observation-types button[aria-pressed="true"] svg { stroke-width: 2; }
 .idp-observation-more span { overflow-wrap: anywhere; }

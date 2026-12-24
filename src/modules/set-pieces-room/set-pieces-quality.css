@@ -1,13 +1,13 @@
 @import url("./set-pieces-save-feedback.css");
 
 body.is-dark-mode .spr-save-state.is-saving {
-  color: #f4d98a;
+  color: var(--fs-warning);
 }
 
 body.is-dark-mode .spr-notice {
-  border-color: #7d6424;
-  color: #ffe5a0;
-  background: #302912;
+  border-color: var(--fs-warning);
+  color: var(--fs-warning);
+  background: var(--fs-warning-soft);
 }
 
 @media (min-width: 981px) and (max-height: 850px) {
@@ -221,12 +221,13 @@ body.is-dark-mode .spr-notice {
 body.is-dark-mode .spr-library-trigger:hover,
 body.is-dark-mode .spr-library-trigger:focus-visible,
 body.is-dark-mode .spr-library-trigger.is-active {
-  border-color: #79cda066;
-  background: #183328;
+  border-color: var(--fs-button-selected-border) !important;
+  color: var(--fs-control-selection-text) !important;
+  background: var(--fs-button-selected-bg) !important;
 }
 
 body.is-dark-mode .spr-library-backdrop {
-  background: #050a0870;
+  background: var(--fs-overlay);
 }
 
 @media (max-width: 1240px) and (min-width: 981px) {

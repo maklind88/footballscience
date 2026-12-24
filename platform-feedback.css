@@ -316,14 +316,14 @@ body.is-dark-mode .staff-message[role="status"],
 body.is-dark-mode .medical-message[role="status"],
 body.is-dark-mode .player-profile-message[role="status"],
 body.is-dark-mode .idp-notice[role="status"]:not(.is-warning) {
-  border-color: #94a3b852 !important;
-  background: #0f172af2 !important;
-  color: #e5edf8 !important;
+  border-color: var(--fs-border-strong) !important;
+  background: var(--fs-surface-strong) !important;
+  color: var(--fs-text) !important;
   box-shadow: 0 24px 70px #00000073, 0 1px 0 #ffffff18 inset !important;
 }
 
 body.is-dark-mode .platform-autosave-status small {
-  color: #a8b4c4;
+  color: var(--fs-text-muted);
 }
 
 body.is-dark-mode .platform-inline-toast.is-error,
@@ -333,9 +333,9 @@ body.is-dark-mode .staff-message[role="status"].is-error,
 body.is-dark-mode .medical-message[role="status"].is-error,
 body.is-dark-mode .player-profile-message[role="status"].is-error,
 body.is-dark-mode .idp-notice[role="status"].is-error {
-  background: #451a1af0 !important;
-  border-color: #f8717159 !important;
-  color: #fecaca !important;
+  background: var(--fs-surface) !important;
+  border-color: var(--fs-danger) !important;
+  color: var(--fs-danger) !important;
 }
 
 body.is-dark-mode .platform-inline-toast.is-warning,
@@ -344,9 +344,9 @@ body.is-dark-mode .video-analysis-toast.is-warning,
 body.is-dark-mode .staff-message[role="status"].is-warning,
 body.is-dark-mode .medical-message[role="status"].is-warning,
 body.is-dark-mode .player-profile-message[role="status"].is-warning {
-  background: #422006f0 !important;
-  border-color: #fbbf2459 !important;
-  color: #fde68a !important;
+  background: var(--fs-surface) !important;
+  border-color: var(--fs-warning) !important;
+  color: var(--fs-warning) !important;
 }
 
 body.is-dark-mode .platform-inline-toast.is-success,
@@ -356,9 +356,9 @@ body.is-dark-mode .staff-message[role="status"].is-success,
 body.is-dark-mode .medical-message[role="status"].is-success,
 body.is-dark-mode .player-profile-message[role="status"].is-success,
 body.is-dark-mode .idp-notice[role="status"].is-success {
-  background: #052e1df0 !important;
-  border-color: #34d39959 !important;
-  color: #bbf7d0 !important;
+  background: var(--fs-surface) !important;
+  border-color: var(--fs-success) !important;
+  color: var(--fs-success) !important;
 }
 
 @media (max-width: 760px) {

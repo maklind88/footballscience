@@ -1,3 +1,4 @@
+import { midnattColor } from "./helpers/midnatt-colors.mjs";
 import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 
@@ -100,8 +101,8 @@ test("platform confirmation uses the shared action color in both themes", async 
   await expect(button).toHaveCSS("color", /^rgb\(255, 255, 255\)$/);
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(body).toHaveAttribute("data-theme-mode", "dark");
-  await expect(button).toHaveCSS("background-color", /^rgb\(120, 181, 255\)$/);
-  await expect(button).toHaveCSS("color", /^rgb\(16, 17, 18\)$/);
+  await expect(button).toHaveCSS("background-color", midnattColor("action"));
+  await expect(button).toHaveCSS("color", midnattColor("actionText"));
   await page.keyboard.press("Escape");
   await expect(button).toHaveCount(0);
 });

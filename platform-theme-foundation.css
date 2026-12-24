@@ -66,62 +66,73 @@
 
 body.is-dark-mode {
   color-scheme: dark;
-  --fs-bg: #101112;
-  --fs-bg-elevated: #151619;
-  --fs-surface: #1b1d21e8;
-  --fs-surface-soft: #17191dde;
-  --fs-surface-strong: #24272d;
-  --fs-surface-muted: #2b2f36;
-  --fs-text: #f1f3f5;
-  --fs-text-strong: #ffffff;
-  --fs-text-muted: #c4c9d1;
-  --fs-text-subtle: #969da8;
-  --fs-border: #ffffff1f;
-  --fs-border-strong: #ffffff36;
-  --fs-accent: #8ed8ad;
-  --fs-accent-soft: #8ed8ad24;
-  --fs-success: #8ed8ad;
-  --fs-success-soft: #34d39924;
-  --fs-warning: #f2c86b;
-  --fs-warning-soft: #f2c86b26;
-  --fs-danger: #ff9a92;
-  --fs-danger-soft: #ff9a9224;
-  --fs-info: #9fc7ff;
-  --fs-info-soft: #9fc7ff24;
-  --fs-focus-ring: #8ed8ad42;
-  --fs-shadow: 0 22px 58px #00000066;
-  --fs-shadow-soft: 0 12px 32px #0000004d;
-  --fs-surface-glass: #1b1d21d9;
-  --fs-control-bg: #131518;
-  --fs-control-muted: #1b1d21;
-  --fs-hover-bg: #24272d;
-  --fs-active-bg: #26372e;
-  --fs-row-bg: #1b1d21cc;
-  --fs-row-hover: #24272d;
-  --fs-overlay: #050607b8;
-  --fs-brand: #8ed8ad;
-  --fs-brand-2: #9fc7ff;
-  --fs-brand-contrast: #101112;
-  --fs-page-bg: #101112;
-  --fs-page-bg-soft: #151619;
-  --fs-panel-bg: #1b1d21e8;
-  --fs-panel-bg-soft: #17191dde;
-  --fs-panel-bg-strong: #24272d;
-  --fs-button-bg: #24272d;
-  --fs-button-bg-hover: #2b2f36;
-  --fs-button-primary-bg: #f4f7fb;
-  --fs-button-primary-text: #111318;
-  --fs-button-selected-bg: #26372e;
-  --fs-button-selected-border: #8ed8ad66;
-  --fs-control-action: var(--fs-nav-indicator);
-  --fs-control-action-hover: #9acaff;
-  --fs-control-action-text: var(--fs-bg);
+  /* Midnatt. Keep status colors distinct from navigation and actions. */
+  --fs-bg: #0c111b;
+  --fs-bg-elevated: #111a28;
+  --fs-surface: #151e2c;
+  --fs-surface-soft: var(--fs-bg-elevated);
+  --fs-surface-strong: #1e293a;
+  --fs-surface-muted: #253144;
+  --fs-text: #f1f5fb;
+  --fs-text-strong: var(--fs-text);
+  --fs-text-muted: #acbcd2;
+  --fs-text-subtle: #9bacc3;
+  --fs-border: #2a374a;
+  --fs-border-strong: #526883;
+  --fs-accent: #98c1ff;
+  --fs-accent-soft: #98c1ff21;
+  --fs-success: #6fdcb4;
+  --fs-success-soft: #6fdcb41c;
+  --fs-warning: #f1c177;
+  --fs-warning-soft: #f1c1771c;
+  --fs-danger: #ff9c9c;
+  --fs-danger-soft: #ff9c9c1c;
+  --fs-info: #94beff;
+  --fs-info-soft: #94beff1c;
+  --fs-other: #c6acf9;
+  --fs-other-soft: #c6acf91c;
+  --fs-scene: #193966;
+  --fs-focus-ring: #98c1ff66;
+  --fs-shadow: 0 18px 48px #03071266;
+  --fs-shadow-soft: 0 6px 20px #03071230;
+  --fs-surface-glass: var(--fs-surface);
+  --fs-control-bg: var(--fs-surface-soft);
+  --fs-control-muted: var(--fs-surface);
+  --fs-hover-bg: var(--fs-surface-strong);
+  --fs-active-bg: var(--fs-button-selected-bg);
+  --fs-row-bg: var(--fs-surface);
+  --fs-row-hover: var(--fs-surface-strong);
+  --fs-overlay: #050911b8;
+  --fs-brand: var(--fs-accent);
+  --fs-brand-2: var(--fs-info);
+  --fs-brand-contrast: #0d1b30;
+  --fs-page-bg: var(--fs-bg);
+  --fs-page-bg-soft: var(--fs-bg);
+  --fs-panel-bg: var(--fs-surface);
+  --fs-panel-bg-soft: var(--fs-surface-soft);
+  --fs-panel-bg-strong: var(--fs-surface-strong);
+  --fs-button-bg: var(--fs-surface-strong);
+  --fs-button-bg-hover: var(--fs-surface-muted);
+  --fs-button-primary-bg: var(--fs-accent);
+  --fs-button-primary-text: var(--fs-brand-contrast);
+  --fs-button-selected-bg: #26334a;
+  --fs-button-selected-border: #638cbf;
+  --fs-nav-bg: var(--fs-bg-elevated);
+  --fs-nav-text: var(--fs-text-muted);
+  --fs-nav-border: var(--fs-border);
+  --fs-nav-hover: var(--fs-hover-bg);
+  --fs-nav-selected-bg: var(--fs-button-selected-bg);
+  --fs-nav-selected-text: var(--fs-accent);
+  --fs-nav-indicator: var(--fs-accent);
+  --fs-control-action: var(--fs-button-primary-bg);
+  --fs-control-action-hover: #b6d4ff;
+  --fs-control-action-text: var(--fs-button-primary-text);
   --fs-control-selection: var(--fs-nav-selected-bg);
   --fs-control-selection-text: var(--fs-nav-selected-text);
-  --fs-input-bg: #111316;
-  --fs-input-border: #ffffff36;
-  --fs-chip-bg: #202328;
-  --fs-chip-border: #ffffff24;
+  --fs-input-bg: var(--fs-surface-soft);
+  --fs-input-border: var(--fs-border-strong);
+  --fs-chip-bg: var(--fs-surface-strong);
+  --fs-chip-border: var(--fs-border);
   --bg: var(--fs-bg);
   --panel: var(--fs-surface);
   --ink: var(--fs-text);
@@ -139,8 +150,9 @@ body.is-dark-mode {
   color: var(--fs-text);
 }
 
-body.is-dark-mode :where(.coach-platform, .platform-main, .platform-content) {
-  background: linear-gradient(180deg, var(--fs-page-bg-soft) 0%, var(--fs-page-bg) 100%) !important;
+/* Use the workspace specificity of the legacy shell to reset its green gradient. */
+body.is-dark-mode :is(.coach-platform, .platform-main, .platform-content, .workspace-view) {
+  background: var(--fs-page-bg) !important;
   color: var(--fs-text) !important;
 }
 
@@ -276,7 +288,7 @@ body.is-dark-mode :where(input, select, textarea, [contenteditable="true"]) {
   caret-color: var(--fs-accent);
 }
 
-body.is-dark-mode :where(input::placeholder, textarea::placeholder) {
+body.is-dark-mode :where(input, textarea)::placeholder {
   color: var(--fs-text-subtle) !important;
 }
 
@@ -321,37 +333,46 @@ body.is-dark-mode :where(table, thead, tbody, tr, th, td, [role="table"], [role=
 }
 
 body.is-dark-mode :where(.platform-inline-toast, .platform-autosave-status, .profile-menu-data-status) {
-  background: #0f172af2 !important;
+  background: var(--fs-panel-bg-strong) !important;
   border: 1px solid var(--fs-border) !important;
   color: var(--fs-text) !important;
 }
 
 body.is-dark-mode :where(.is-success, .success, [class*="success"], [class*="available"]) {
-  border-color: #34d39952 !important;
+  border-color: color-mix(in srgb, var(--fs-success) 38%, var(--fs-surface)) !important;
   background-color: var(--fs-success-soft) !important;
-  color: #bbf7d0 !important;
+  color: var(--fs-success) !important;
 }
 
 body.is-dark-mode :where(.is-warning, .warning, [class*="warning"]) {
-  border-color: #f59e0b61 !important;
+  border-color: color-mix(in srgb, var(--fs-warning) 38%, var(--fs-surface)) !important;
   background-color: var(--fs-warning-soft) !important;
-  color: #fde68a !important;
+  color: var(--fs-warning) !important;
 }
 
 body.is-dark-mode :where(.is-error, .error, .danger, [class*="danger"], [class*="unavailable"]) {
-  border-color: #f871715c !important;
+  border-color: color-mix(in srgb, var(--fs-danger) 38%, var(--fs-surface)) !important;
   background-color: var(--fs-danger-soft) !important;
-  color: #fecaca !important;
+  color: var(--fs-danger) !important;
+}
+
+body.is-dark-mode #loginScreen {
+  background: var(--fs-page-bg) !important;
+}
+
+body.is-dark-mode #loginScreen .login-link-button {
+  background: transparent !important;
+  color: var(--fs-control-action) !important;
 }
 
 body.is-dark-mode :where(.login-card, .admin-user-editor-modal, .platform-profile-menu, [role="dialog"]) {
-  background: linear-gradient(180deg, #111827f5, #0b1220f0) !important;
+  background: var(--fs-surface) !important;
   border-color: var(--fs-border-strong) !important;
 }
 
 body.is-dark-mode :where(.platform-mark, .coach-avatar, .platform-account-avatar) {
-  background-color: #1e293b !important;
-  color: #f8fafc !important;
+  background-color: var(--fs-surface-strong) !important;
+  color: var(--fs-text) !important;
   border-color: var(--fs-border) !important;
 }
 
@@ -447,7 +468,7 @@ body.is-dark-mode :where(
   .platform-placeholder-view,
   .workspace-view
 ) {
-  background: linear-gradient(180deg, var(--fs-page-bg-soft), var(--fs-page-bg)) !important;
+  background: var(--fs-page-bg) !important;
   color: var(--module-text) !important;
 }
 
@@ -681,9 +702,9 @@ body.is-dark-mode :where(#scoutingWorkspace, .scouting-workspace) :where(
   .scouting-filter-toggle,
   .scouting-database-controls button[type="submit"]
 ) {
-  background: linear-gradient(135deg, #163d33, #17446c) !important;
-  border-color: #67d7a166 !important;
-  color: #f8fafc !important;
+  background: var(--fs-control-selection) !important;
+  border-color: var(--fs-button-selected-border) !important;
+  color: var(--fs-text) !important;
 }
 
 body.is-dark-mode :where(#scoutingWorkspace, .scouting-workspace) :where(
@@ -838,7 +859,7 @@ body.is-dark-mode :where([class*="-overlay"], [class*="-backdrop"]) {
 
 /* Dark Mode Foundation v2
    Keep dark mode as the same Football Science product in a darker material
-   system: neutral graphite canvas, readable text, restrained accents, and one
+   system: Midnatt canvas, readable text, restrained accents, and one
    button/control language across modules. */
 body.is-dark-mode {
   accent-color: var(--fs-accent);
@@ -852,9 +873,11 @@ body.is-dark-mode :where(.platform-sidebar, .platform-topbar) {
   box-shadow: 0 1px 0 #ffffff0a inset;
 }
 
-body.is-dark-mode :where(.platform-content, .workspace-view.is-active) {
-  background: linear-gradient(180deg, var(--fs-page-bg-soft), var(--fs-page-bg)) !important;
-  color: var(--fs-text) !important;
+/* Loading and retry states precede the lazy Analysis stylesheet. */
+body.is-dark-mode #analysisRoomWorkspace > .video-analysis-shell > .video-analysis-player:has(> h2:first-child) {
+  background: var(--fs-surface) !important;
+  color: var(--fs-text);
+  border-color: var(--fs-border);
 }
 
 body.is-dark-mode :where(
@@ -1024,4 +1047,34 @@ body.is-dark-mode :where(
   .dashboard-welcome
 ) {
   color: var(--fs-text-muted) !important;
+}
+
+/* Account forms share the same colors across Profile, Team and Access. */
+body.is-dark-mode :is(.platform-profile-view, .platform-staff-view, .platform-admin-view) .platform-form {
+  background: var(--fs-surface) !important;
+  border-color: var(--fs-border);
+  color: var(--fs-text);
+}
+
+body.is-dark-mode .platform-profile-view :is(.profile-top-card-account, .profile-photo-controls) {
+  background: transparent !important;
+}
+
+body.is-dark-mode .profile-form .profile-image-field {
+  background: var(--fs-surface-strong);
+  border-color: var(--fs-border);
+}
+
+body.is-dark-mode .profile-form :is(.profile-image-field > div > span, .profile-form-footer > span, label:not(.profile-upload-button) > span) {
+  color: var(--fs-text-muted) !important;
+}
+
+body.is-dark-mode .profile-form .profile-upload-button {
+  background: var(--fs-control-action);
+  color: var(--fs-control-action-text);
+  box-shadow: none;
+}
+
+body.is-dark-mode #profileForm .profile-upload-button span {
+  color: var(--fs-control-action-text) !important;
 }

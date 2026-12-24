@@ -239,46 +239,25 @@ dialog.platform-confirm-layer::backdrop { background: transparent; }
 }
 
 body.is-dark-mode .platform-confirm-layer {
-  background:
-    radial-gradient(circle at 50% 0%, rgba(30, 41, 59, 0.55), transparent 42%),
-    rgba(2, 6, 23, 0.58);
+  background: var(--fs-overlay);
 }
 
 body.is-dark-mode .platform-confirm-dialog {
-  border-color: rgba(148, 163, 184, 0.18);
-  background:
-    linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(15, 23, 42, 0.86)),
-    rgba(15, 23, 42, 0.92);
-  color: #e2e8f0;
-  box-shadow:
-    0 34px 90px rgba(0, 0, 0, 0.46),
-    0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  border-color: var(--fs-border);
+  background: var(--fs-surface);
+  color: var(--fs-text);
+  box-shadow: var(--fs-shadow);
 }
 
-body.is-dark-mode .platform-confirm-copy h2 {
-  color: #f8fafc;
-}
-
-body.is-dark-mode .platform-confirm-message {
-  color: #cbd5e1;
-}
-
-body.is-dark-mode .platform-confirm-eyebrow {
-  color: #94a3b8;
-}
-
-body.is-dark-mode .platform-confirm-close {
-  background: rgba(30, 41, 59, 0.86);
-}
+body.is-dark-mode .platform-confirm-copy h2 { color: var(--fs-text-strong); }
+body.is-dark-mode .platform-confirm-message { color: var(--fs-text-muted); }
+body.is-dark-mode .platform-confirm-eyebrow { color: var(--fs-text-subtle); }
+body.is-dark-mode .platform-confirm-close { background: var(--fs-button-bg); }
 
 body.is-dark-mode .platform-confirm-mark {
-  border-color: rgba(148, 163, 184, 0.2);
-  background:
-    linear-gradient(145deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.82)),
-    rgba(15, 23, 42, 0.88);
-  box-shadow:
-    0 18px 42px rgba(0, 0, 0, 0.28),
-    0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  border-color: var(--fs-border);
+  background: var(--fs-surface-strong);
+  box-shadow: var(--fs-shadow-soft);
 }
 
 body.is-dark-mode .platform-confirm-dialog[data-platform-confirm-tone="danger"] .platform-confirm-button.is-primary {

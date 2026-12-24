@@ -1,3 +1,4 @@
+import { midnattColor } from "./helpers/midnatt-colors.mjs";
 import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 import { installMedicalVideoFixture } from "./helpers/medical-video-fixture.mjs";
@@ -69,7 +70,7 @@ const percentageColors = [
 ];
 
 const cssColor = (red, green, blue) => `${"rgb"}(${red}, ${green}, ${blue})`;
-const panelColor = (dark) => dark ? cssColor(36, 39, 45) : cssColor(255, 255, 255);
+const panelColor = (dark) => dark ? midnattColor("panel") : cssColor(255, 255, 255);
 
 async function setMedicalTheme(page, dark) {
   const mode = dark ? "dark" : "light";
@@ -1142,7 +1143,7 @@ for (const width of [1470, 820, 390, 320]) {
     await expect(guide).toHaveCSS("box-shadow", "none");
     await expectShadowFreeControls(guide);
     const selected = guide.locator('[data-medical-rtp-guide-group][aria-pressed="true"]');
-    await expect(selected).toHaveCSS("background-color", cssColor(38, 62, 91));
+    await expect(selected).toHaveCSS("background-color", midnattColor("selected"));
     await page.screenshot({ path: testInfo.outputPath("guide-dark.png"), animations: "disabled" });
     await setMedicalTheme(page, false);
     await page.keyboard.press("Escape");
@@ -1605,16 +1606,16 @@ for (const width of [1470, 820, 390, 320]) {
     for (const dark of [false, true]) {
       await setMedicalTheme(page, dark);
       await expect(page.locator(".platform-medical-view.is-active")).toHaveCSS(
-        "background-color", dark ? cssColor(16, 17, 18) : cssColor(245, 245, 247)
+        "background-color", dark ? midnattColor("page") : cssColor(245, 245, 247)
       );
-      await expect(room.locator(".medical-hero")).toHaveCSS("background-color", dark ? cssColor(16, 17, 18) : cssColor(245, 245, 247));
+      await expect(room.locator(".medical-hero")).toHaveCSS("background-color", dark ? midnattColor("page") : cssColor(245, 245, 247));
       await expect(room.locator(".medical-roster-panel")).toHaveCSS("background-color", panelColor(dark));
       await expect(room.locator(".medical-position-group-head").first()).toHaveCSS(
-        "background-color", dark ? cssColor(27, 29, 33) : cssColor(238, 241, 244)
+        "background-color", dark ? midnattColor("surface") : cssColor(238, 241, 244)
       );
       await expect(room.locator(".medical-roster-list-head").first()).toHaveCSS("background-color", panelColor(dark));
       await expect(room.locator('.medical-ops-tabs button.is-active')).toHaveCSS(
-        "color", dark ? cssColor(120, 181, 255) : cssColor(0, 102, 204)
+        "color", dark ? midnattColor("action") : cssColor(0, 102, 204)
       );
       for (const [index, participation] of percentages.entries()) {
         const selected = page.locator(`[data-medical-quick-recommend="qa-design-${participation}"][data-medical-quick-participation="${participation}"]`);
@@ -1627,7 +1628,7 @@ for (const width of [1470, 820, 390, 320]) {
         await expect(recommendation).toHaveCSS("background-color", percentageColors[0]);
         await page.keyboard.press("Tab");
         await recommendation.focus();
-        await expect(recommendation).toHaveCSS("outline-color", cssColor(120, 181, 255));
+        await expect(recommendation).toHaveCSS("outline-color", midnattColor("action"));
         await expect(recommendation).toHaveCSS("outline-style", "solid");
         await expectShadowFreeControls(room);
       }
@@ -1694,9 +1695,11 @@ for (const width of [1470, 820, 390, 320]) {
       if (tab === "signals") await expect(room.getByRole("region", { name: "Inbox", exact: true })).toBeVisible();
       await expectPageFits(page);
       if (width < 640 && tab === "signals") {
-        const label = room.locator(".medical-ops-table-row > [data-label='Player']").first();
-        await expect(label).toBeVisible();
-        await expect(label).toHaveCSS("grid-column", "1 / -1");
+        // No report access in this fixture. The authenticated inbox test covers player rows.
+        const inbox = room.getByRole("region", { name: "Inbox", exact: true });
+        await expect(inbox.getByText("Player reports unavailable.", { exact: true })).toBeVisible();
+        await expect(inbox.locator(".medical-inbox-entry")).toHaveCount(0);
+        expect(await inbox.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
       }
       if (width < 640 && tab === "history") {
         const row = room.locator("[data-medical-history-row]:visible").first();

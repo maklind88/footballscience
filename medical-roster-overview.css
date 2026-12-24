@@ -6114,43 +6114,34 @@ body.is-dark-mode .medical-rtp-case-focus-strip span,
 body.is-dark-mode .medical-rtp-action-metric,
 body.is-dark-mode .medical-rtp-action-row,
 body.is-dark-mode .medical-rtp-plan-focus-grid span {
-  border-color: rgba(148, 163, 184, 0.24);
-  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--fs-border);
+  background: var(--fs-surface-strong);
 }
 
-body.is-dark-mode .medical-rtp-program-editor {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.82), rgba(21, 38, 31, 0.7));
-}
-
-body.is-dark-mode .medical-rtp-case-workspace {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.82), rgba(21, 38, 31, 0.7));
-}
-
-body.is-dark-mode .medical-rtp-case-linker {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.82), rgba(21, 38, 31, 0.7));
-}
-
+body.is-dark-mode .medical-rtp-program-editor,
+body.is-dark-mode .medical-rtp-case-workspace,
+body.is-dark-mode .medical-rtp-case-linker,
 body.is-dark-mode .medical-rtp-program-activation {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.82), rgba(21, 38, 31, 0.7));
+  background: var(--fs-surface);
 }
 
 body.is-dark-mode .medical-rtp-exercise-overlay-panel {
-  border-color: rgba(148, 163, 184, 0.24);
-  background: rgba(15, 23, 42, 0.96);
+  border-color: var(--fs-border);
+  background: var(--fs-surface);
 }
 
 body.is-dark-mode .medical-rtp-exercise-overlay-header {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--fs-surface-strong);
 }
 
 body.is-dark-mode .medical-rtp-exercise-overlay-body .medical-rtp-exercise-catalog {
-  background: rgba(15, 23, 42, 0.28);
+  background: var(--fs-surface-soft);
 }
 
 body.is-dark-mode .medical-rtp-profile-dialog > header,
 body.is-dark-mode .medical-rtp-profile-dialog-content > header {
-  border-color: rgba(148, 163, 184, 0.22);
-  background: rgba(15, 23, 42, 0.92);
+  border-color: var(--fs-border);
+  background: var(--fs-surface);
 }
 
 body.is-dark-mode .medical-rtp-profile-trigger:hover,

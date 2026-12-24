@@ -12,7 +12,7 @@
   max-width: 30rem;
   margin-inline: auto;
 }
-body.is-dark-mode .home-search { --search-blue: #a8caff; }
+body.is-dark-mode .home-search { --search-blue: var(--fs-accent); }
 .home-search-surface {
   position: absolute;
   inset: 0 0 auto;

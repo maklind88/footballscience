@@ -1,3 +1,4 @@
+import { midnattColor } from "./helpers/midnatt-colors.mjs";
 import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 
@@ -395,14 +396,14 @@ for (const viewport of [
       await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
       if (await theme.isVisible()) await profile.click();
 
-      await expect(club).toHaveCSS("background-color", dark ? color(16, 17, 18) : color(245, 245, 247));
+      await expect(club).toHaveCSS("background-color", dark ? midnattColor("page") : color(245, 245, 247));
       await expect(root.locator(`[data-session-date="${date}"]`)).toHaveClass(/is-active/);
       await expectDateHeaderFits(root, 7);
-      const selectedBackground = dark ? color(38, 62, 91) : color(234, 244, 255);
+      const selectedBackground = dark ? midnattColor("selected") : color(234, 244, 255);
       await expect(root.locator(".session-date-pill.is-active")).toHaveCSS("background-color", selectedBackground);
       const restDate = root.locator('[data-session-date="2026-12-02"]');
       const trainingDate = root.locator('[data-session-date="2026-11-30"]');
-      const mutedDateColor = dark ? color(196, 201, 209) : color(110, 110, 115);
+      const mutedDateColor = dark ? midnattColor("mutedText") : color(110, 110, 115);
       await expect(restDate).not.toHaveClass(/has-session/);
       for (const part of ["span", "strong", "em"]) {
         await expect(restDate.locator(part)).toHaveCSS("color", mutedDateColor);
@@ -633,7 +634,7 @@ for (const viewport of [
       await add.focus();
       await page.keyboard.press("Shift+Tab");
       await expect(print).toBeFocused();
-      await expect(print).toHaveCSS("outline-color", dark ? color(120, 181, 255) : color(0, 102, 204));
+      await expect(print).toHaveCSS("outline-color", dark ? midnattColor("action") : color(0, 102, 204));
       await expect(print).toHaveCSS("outline-style", "solid");
       if (dark) await expectFlatControls(root);
       await root.locator("h1").scrollIntoViewIfNeeded();

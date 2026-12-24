@@ -1,5 +1,5 @@
 const platformThemeModeStorageKey = "football-platform-theme-mode-v1";
-const platformThemeModeDefault = "auto";
+const platformThemeModeDefault = "light";
 const platformThemeModeSupported = new Set(["auto", "light", "dark"]);
 const platformDarkThemeStartHour = 19;
 const platformDarkThemeEndHour = 6;

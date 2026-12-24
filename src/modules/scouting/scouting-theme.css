@@ -51,6 +51,12 @@ body.is-dark-mode #scoutingWorkspace .scouting-hero :where(p, span, small, .plac
 
 body.is-dark-mode #scoutingWorkspace :where(
   .scouting-load-panel,
+  .scouting-opposition-controls,
+  .scouting-opposition-block,
+  .scouting-action-queue,
+  .scouting-record-mini-radar-popover,
+  .scouting-profile-action-menu-panel,
+  .scouting-my-team-spider-panel,
   .scouting-shadow-card,
   .scouting-list-card,
   .scouting-profile-modal,
@@ -86,6 +92,22 @@ body.is-dark-mode #scoutingWorkspace :where(
 
 body.is-dark-mode #scoutingWorkspace :where(
   .scouting-record-card,
+  .scouting-record-quick-panel,
+  .scouting-action-queue-list article,
+  .scouting-role-fit-stack,
+  .scouting-role-explanation,
+  .scouting-data-quality-grid article,
+  .scouting-fsdb-quality-review article,
+  .scouting-fsdb-quality-player,
+  .scouting-fsdb-profile-grid article,
+  .scouting-fsdb-profile-columns section,
+  .scouting-fsdb-profile-list article,
+  .scouting-profile-tabs,
+  .scouting-mini-radar-tooltip,
+  .scouting-radar-empty,
+  .scouting-compare-set,
+  .scouting-intelligence-brief,
+  .scouting-decision-gate,
   .scouting-list-menu div,
   .scouting-mini-list button,
   .scouting-list-players button,
@@ -190,13 +212,46 @@ body.is-dark-mode #scoutingWorkspace :where(
 }
 
 body.is-dark-mode #scoutingWorkspace :where(
+  .scouting-my-team-spider-panel dl div,
+  .scouting-my-team-info-panel dl div,
+  .scouting-record-quick-panel article,
+  .scouting-role-fit-stack article,
+  .scouting-role-explanation-grid article,
+  .scouting-trend-grid article,
+  .scouting-due-diligence-grid p,
+  .scouting-data-readiness-head > div,
+  .scouting-data-readiness-grid article,
+  .scouting-identity-audit-grid article,
+  .scouting-identity-audit-head em,
+  .scouting-calibration-summary article,
+  .scouting-calibration-rows p
+) {
+  background: var(--scout-panel-strong) !important;
+  border-color: var(--scout-line) !important;
+  color: var(--scout-ink) !important;
+}
+
+body.is-dark-mode #scoutingWorkspace :is(
   .scouting-profile-tabs button.is-active,
   .scouting-filter-toggle.is-open,
-  .scouting-comparison-candidate-toggle.is-open
+  .scouting-comparison-candidate-toggle.is-open,
+  .scouting-database-filter-trigger.is-open,
+  .scouting-range-any-button.is-active,
+  .scouting-squad-board-switch button[aria-pressed="true"],
+  .scouting-my-team-player-list > .scouting-my-team-player.is-selected,
+  .scouting-unassigned-player-select[aria-pressed="true"],
+  .scouting-record-more-menu button[aria-pressed="true"],
+  .scouting-record-more-menu [data-toggle-scouting-record-compare].is-active,
+  .scouting-role-model-card.is-active
 ) {
   background: var(--scout-control-selected) !important;
   border-color: var(--scout-control-selected-line) !important;
-  color: var(--scout-strong) !important;
+  color: var(--fs-control-selection-text) !important;
+}
+
+body.is-dark-mode #scoutingWorkspace :is(.scouting-star-button, .scouting-profile-favorite-star).is-active {
+  color: var(--fs-warning) !important;
+  background: var(--fs-warning-soft) !important;
 }
 
 body.is-dark-mode #scoutingWorkspace .scouting-workbench .scouting-tab,
@@ -226,7 +281,6 @@ body.is-dark-mode #scoutingWorkspace .scouting-primary-button:not(:disabled):hov
 }
 
 body.is-dark-mode #scoutingWorkspace :where(
-  .scouting-filter-toggle,
   .scouting-target-form button,
   .scouting-target-actions button,
   .scouting-database-controls button[type="submit"]

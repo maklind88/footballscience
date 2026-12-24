@@ -1,3 +1,4 @@
+import { midnattColor } from "./helpers/midnatt-colors.mjs";
 import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 import { installSetPiecesCentralFixture, setPiecesKey } from "./helpers/set-pieces-central-fixture.mjs";
@@ -196,11 +197,16 @@ for (const [mode, width] of [["light", 1418], ["dark", 1024], ["dark", 390]]) {
           await expect(header).toHaveCSS("padding", "4px 0px");
           await expect(header).toHaveCSS("min-height", "66px");
         } else {
-          await expect(header).toHaveCSS("background-color", mode === "dark" ? "rgb(16, 17, 18)" : "rgb(245, 245, 247)");
+          await expect(header).toHaveCSS("background-color", mode === "dark" ? midnattColor("page") : "rgb(245, 245, 247)");
         }
         await expect(header).toHaveCSS("border-width", "0px");
         await expect(header).toHaveCSS("border-radius", "0px");
         await expect(header).toHaveCSS("box-shadow", "none");
+        if (mode === "dark" && id === "my-profile") {
+          const form = view.locator("#profileForm");
+          await expect(form).toHaveCSS("background-color", midnattColor("surface"));
+          await expect(form.locator(".profile-upload-button span")).toHaveCSS("color", midnattColor("actionText"));
+        }
         const titleSize = scouting ? (width > 660 ? 24 : 21) : (width > 540 ? 26 : 22);
         await expect(heading).toHaveCSS("font-size", `${titleSize}px`);
         if (controlSelector) {

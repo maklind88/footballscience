@@ -1473,11 +1473,11 @@
 }
 
 body.is-dark-mode .gameplan-workspace {
-  color: var(--ink);
+  color: var(--fs-text);
 }
 
 body.is-dark-mode .gameplan-shell {
-  color: #eef4f0;
+  color: var(--fs-text);
 }
 
 body.is-dark-mode .gameplan-sidebar,
@@ -1488,15 +1488,15 @@ body.is-dark-mode .gameplan-status-board,
 body.is-dark-mode .gameplan-role-card,
 body.is-dark-mode .gameplan-empty,
 body.is-dark-mode .gameplan-empty-small {
-  background: rgba(18, 27, 44, 0.92);
-  border-color: rgba(203, 213, 225, 0.2);
-  color: var(--ink);
-  box-shadow: 0 20px 54px rgba(2, 6, 23, 0.3);
+  background: var(--fs-surface);
+  border-color: var(--fs-border);
+  color: var(--fs-text);
+  box-shadow: var(--fs-shadow-soft);
 }
 
 body.is-dark-mode .gameplan-sidebar {
-  background: rgba(10, 16, 28, 0.94);
-  border-color: rgba(203, 213, 225, 0.22);
+  background: var(--fs-surface-soft);
+  border-color: var(--fs-border);
 }
 
 body.is-dark-mode .gameplan-sidebar-head strong {
@@ -1505,14 +1505,14 @@ body.is-dark-mode .gameplan-sidebar-head strong {
   min-width: 1.9rem;
   min-height: 1.9rem;
   border-radius: 999px;
-  background: rgba(244, 201, 93, 0.16);
-  color: #f8e7a7;
+  background: var(--fs-info-soft);
+  color: var(--fs-info);
 }
 
 body.is-dark-mode .gameplan-hero {
-  background: linear-gradient(135deg, rgba(18, 27, 44, 0.98), rgba(33, 44, 66, 0.94));
-  border-color: rgba(203, 213, 225, 0.22);
-  box-shadow: 0 22px 60px rgba(2, 6, 23, 0.34);
+  background: var(--fs-surface);
+  border-color: var(--fs-border);
+  box-shadow: var(--fs-shadow-soft);
 }
 
 body.is-dark-mode .gameplan-sidebar-head span,
@@ -1543,7 +1543,7 @@ body.is-dark-mode .gameplan-lineup-section-head span,
 body.is-dark-mode .gameplan-week-focus-grid article span,
 body.is-dark-mode .gameplan-mini-principle-pill span,
 body.is-dark-mode .gameplan-lineup-player-row span {
-  color: rgba(226, 232, 240, 0.72);
+  color: var(--fs-text-muted);
 }
 
 body.is-dark-mode .gameplan-meta-row span,
@@ -1572,14 +1572,14 @@ body.is-dark-mode .gameplan-lineup-chip,
 body.is-dark-mode .gameplan-lineup-player-row,
 body.is-dark-mode .gameplan-mini-principle-pill,
 body.is-dark-mode .gameplan-mini-editor-row {
-  background: rgba(255, 255, 255, 0.095);
-  color: var(--ink);
-  border-color: rgba(203, 213, 225, 0.2);
+  background: var(--fs-surface-strong);
+  color: var(--fs-text);
+  border-color: var(--fs-border);
 }
 
 body.is-dark-mode .gameplan-mode-switch {
-  background: rgba(255, 255, 255, 0.11);
-  border: 1px solid rgba(203, 213, 225, 0.12);
+  background: var(--fs-surface-soft);
+  border: 1px solid var(--fs-border);
 }
 
 body.is-dark-mode .gameplan-plan-card,
@@ -1597,46 +1597,32 @@ body.is-dark-mode .gameplan-evidence-quick-row button,
 body.is-dark-mode .gameplan-evidence-source-row button,
 body.is-dark-mode .gameplan-mini-editor-row button,
 body.is-dark-mode .gameplan-check-item button {
-  background: rgba(255, 255, 255, 0.12);
-  color: rgba(241, 245, 249, 0.94);
-  border-color: rgba(203, 213, 225, 0.14);
-}
-
-body.is-dark-mode .gameplan-match-list button {
-  background: rgba(255, 255, 255, 0.115);
-  color: #f1f5f9;
+  background: var(--fs-button-bg);
+  color: var(--fs-text);
+  border-color: var(--fs-border);
 }
 
 body.is-dark-mode .gameplan-match-list button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.18);
-  border-color: rgba(226, 232, 240, 0.3);
+  background: var(--fs-button-bg-hover);
+  border-color: var(--fs-border-strong);
 }
 
 body.is-dark-mode .gameplan-status-board strong {
-  color: #fff;
+  color: var(--fs-text-strong);
 }
 
 body.is-dark-mode .gameplan-status-board > div,
 body.is-dark-mode .gameplan-status-board label {
-  box-shadow: inset 0 0 0 1px rgba(203, 213, 225, 0.08);
-}
-
-body.is-dark-mode .gameplan-status-board select {
-  background: rgba(3, 7, 18, 0.72);
-  color: #fff;
-  border-color: rgba(203, 213, 225, 0.32);
+  box-shadow: inset 0 0 0 1px var(--fs-border);
 }
 
 body.is-dark-mode .gameplan-plan-card.is-active,
-body.is-dark-mode .gameplan-plan-card:hover,
 body.is-dark-mode .gameplan-tabs button.is-active,
-body.is-dark-mode .gameplan-tabs button:hover,
-body.is-dark-mode .gameplan-mode-switch button.is-active,
-body.is-dark-mode .gameplan-mode-switch button:hover:not(:disabled) {
-  background: #2f6b50;
-  color: #fff;
-  border-color: rgba(178, 255, 214, 0.26);
-  box-shadow: 0 8px 22px rgba(15, 118, 82, 0.22);
+body.is-dark-mode .gameplan-mode-switch button.is-active {
+  background: var(--fs-button-selected-bg) !important;
+  color: var(--fs-control-selection-text) !important;
+  border-color: var(--fs-button-selected-border) !important;
+  box-shadow: none;
 }
 
 body.is-dark-mode .gameplan-plan-card.is-active::before {
@@ -1644,52 +1630,50 @@ body.is-dark-mode .gameplan-plan-card.is-active::before {
   inset: 0 auto 0 0;
   width: 0.28rem;
   border-radius: 12px 0 0 12px;
-  background: #f4c95d;
+  background: var(--fs-control-action);
   content: "";
 }
 
 body.is-dark-mode .gameplan-plan-card span,
 body.is-dark-mode .gameplan-plan-card small {
-  color: rgba(226, 232, 240, 0.72);
+  color: var(--fs-text-muted);
 }
 
 body.is-dark-mode .gameplan-plan-card strong,
 body.is-dark-mode .gameplan-match-list button {
-  color: rgba(248, 250, 252, 0.96);
+  color: var(--fs-text-strong);
 }
 
 body.is-dark-mode .gameplan-plan-card.is-active span,
 body.is-dark-mode .gameplan-plan-card.is-active small {
-  color: rgba(255, 255, 255, 0.84);
+  color: var(--fs-text);
 }
 
 body.is-dark-mode .gameplan-plan-card.is-active strong {
-  color: #fff;
+  color: var(--fs-text-strong);
 }
 
 body.is-dark-mode .gameplan-delete-plan {
-  border-color: rgba(252, 165, 165, 0.32);
-  background: rgba(127, 29, 29, 0.2);
-  color: #fecaca;
+  border-color: var(--fs-danger-soft) !important;
+  background: var(--fs-danger-soft) !important;
+  color: var(--fs-danger) !important;
 }
 
 body.is-dark-mode .gameplan-delete-plan:hover,
 body.is-dark-mode .gameplan-delete-plan:focus-visible {
-  border-color: rgba(254, 202, 202, 0.5);
-  background: rgba(153, 27, 27, 0.34);
-  color: #fff1f2;
+  border-color: var(--fs-danger) !important;
 }
 
 body.is-dark-mode .gameplan-tabs {
-  background: rgba(10, 16, 28, 0.82);
-  border-color: rgba(203, 213, 225, 0.2);
-  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.4);
+  background: var(--fs-surface-soft);
+  border-color: var(--fs-border);
+  box-shadow: inset 0 0 0 1px var(--fs-border);
 }
 
 body.is-dark-mode .gameplan-tabs button:not(.is-active),
 body.is-dark-mode .gameplan-mode-switch button:not(.is-active) {
-  background: rgba(255, 255, 255, 0.11);
-  color: rgba(241, 245, 249, 0.88);
+  background: var(--fs-surface-soft);
+  color: var(--fs-text);
 }
 
 body.is-dark-mode .gameplan-briefing-lead p,
@@ -1708,26 +1692,26 @@ body.is-dark-mode .gameplan-lineup-player-row strong,
 body.is-dark-mode .gameplan-lineup-player-row label,
 body.is-dark-mode .gameplan-week-focus-grid article p,
 body.is-dark-mode .gameplan-mini-principle-pill strong {
-  color: var(--ink);
+  color: var(--fs-text);
 }
 
 body.is-dark-mode .gameplan-evidence-source-counts span,
 body.is-dark-mode .gameplan-evidence-source-row.is-linked,
 body.is-dark-mode .gameplan-lineup-section-head strong {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(203, 213, 225, 0.22);
+  background: var(--fs-surface-strong);
+  border-color: var(--fs-border);
 }
 
 body.is-dark-mode .gameplan-brief-empty {
-  color: rgba(226, 232, 240, 0.72);
+  color: var(--fs-text-muted);
 }
 
 body.is-dark-mode .gameplan-role-item small {
-  color: rgba(226, 232, 240, 0.68);
+  color: var(--fs-text-subtle);
 }
 
 body.is-dark-mode .gameplan-role-item a {
-  color: #b7f7d1;
+  color: var(--fs-control-action);
 }
 
 body.is-dark-mode .gameplan-field textarea,
@@ -1751,32 +1735,32 @@ body.is-dark-mode .gameplan-delivery-row input,
 body.is-dark-mode .gameplan-check-item input,
 body.is-dark-mode .gameplan-check-item select,
 body.is-dark-mode .gameplan-status-board select {
-  background: rgba(2, 6, 23, 0.55);
-  color: var(--ink);
-  border-color: rgba(148, 163, 184, 0.32);
+  background: var(--fs-input-bg);
+  color: var(--fs-text);
+  border-color: var(--fs-input-border);
 }
 
 body.is-dark-mode .gameplan-player-portal {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.92));
+  background: var(--fs-page-bg);
 }
 
 body.is-dark-mode .gameplan-player-portal-card {
-  background: rgba(15, 23, 42, 0.88);
-  border-color: rgba(148, 163, 184, 0.28);
-  color: var(--ink);
+  background: var(--fs-surface);
+  border-color: var(--fs-border);
+  color: var(--fs-text);
 }
 
 body.is-dark-mode .gameplan-player-portal-card > strong,
 body.is-dark-mode .gameplan-player-portal-card section p,
 body.is-dark-mode .gameplan-player-portal-meta span,
 body.is-dark-mode .gameplan-player-portal-card footer > span {
-  color: var(--ink);
+  color: var(--fs-text);
 }
 
 body.is-dark-mode .gameplan-player-portal-card section,
 body.is-dark-mode .gameplan-player-portal-meta span,
 body.is-dark-mode .gameplan-player-portal-card footer > span {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--fs-surface-strong);
 }
 
 @media (max-width: 1120px) {

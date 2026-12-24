@@ -117,7 +117,7 @@
 }
 
 body:is(.is-dark-mode, [data-theme-mode="dark"]) .dashboard-chat-widget .dashboard-chat-check-cluster.is-read {
-  color: #8bc6ff !important;
+  color: var(--fs-info) !important;
 }
 
 .dashboard-chat-widget .dashboard-chat-check-cluster.is-read .dashboard-chat-check {

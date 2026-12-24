@@ -222,6 +222,20 @@ test("Inbox list filters authorized reports locally and keeps the selection on r
       expect(Math.abs(field.y + field.height / 2 - status.y - status.height / 2)).toBeLessThan(2);
     } else {
       expect(field.y + field.height).toBeLessThanOrEqual(status.y + 1);
+      // The current Inbox groups the player name and report state in the middle column.
+      for (const colorScheme of ["light", "dark"]) {
+        await page.emulateMedia({ colorScheme });
+        await expect(page.locator("body")).toHaveAttribute("data-theme-mode", colorScheme);
+        const row = buttons.first();
+        const name = row.locator(".medical-inbox-player strong");
+        await expect(name).toBeVisible();
+        await expect(row.locator(".medical-inbox-state")).toHaveCSS("grid-column-start", "2");
+        const player = await name.boundingBox();
+        const date = await row.locator("time").boundingBox();
+        expect(player.x + player.width).toBeLessThanOrEqual(date.x + 1);
+        expect(await row.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      }
+      await page.emulateMedia({ colorScheme: "light" });
     }
     await inbox.screenshot({ path: testInfo.outputPath(`inbox-list-${width}.png`) });
   }

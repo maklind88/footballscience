@@ -15,12 +15,17 @@
 }
 
 body.is-dark-mode #hubSidebar {
-  --rail-current: var(--fs-nav-selected-text);
-  --rail-current-text: var(--fs-nav-bg);
-  --rail-selected-focus: var(--fs-nav-bg);
-  background: var(--fs-panel-bg-strong) !important;
+  --rail-text: var(--fs-nav-text);
+  --rail-current: var(--fs-nav-selected-bg);
+  --rail-current-text: var(--fs-nav-selected-text);
+  --rail-hover: var(--fs-nav-hover);
+  background: var(--fs-nav-bg) !important;
   border-color: var(--fs-border) !important;
   box-shadow: var(--fs-shadow-soft) !important;
+}
+
+body.is-dark-mode #hubSidebar .platform-nav-more {
+  background: var(--fs-nav-bg);
 }
 
 #hubSidebar .platform-nav-more {
@@ -96,6 +101,10 @@ body[data-active-workspace="my-profile"] #profileMenuButton {
 }
 
 @media (max-width: 820px) {
+  body.is-dark-mode #hubSidebar .platform-nav > [data-open-workspace="home"] {
+    background: var(--rail-item-background, var(--fs-nav-bg)) !important;
+  }
+
   /* Keep clear of the home indicator without changing the space already
      reserved by the workspace for the bottom navigation. */
   #hubSidebar {

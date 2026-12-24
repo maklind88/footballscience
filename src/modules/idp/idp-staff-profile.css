@@ -144,12 +144,12 @@
 .idp-linked-filter button:hover,
 .idp-note-filter:hover { border-color: var(--idp-teal); color: var(--idp-teal); }
 body.is-dark-mode :is(.idp-focus-overview, .idp-workflow-board, .idp-linked-filter, .idp-linked-reopen) {
-  --idp-subtle: #192021;
-  --idp-panel: #202728;
-  --idp-line: #3f4a48;
-  --idp-ink: #eef2f1;
-  --idp-muted: #acb9b6;
-  --idp-teal: #61ccba;
+  --idp-subtle: var(--fs-surface-soft, #192021);
+  --idp-panel: var(--fs-surface, #202728);
+  --idp-line: var(--fs-border, #3f4a48);
+  --idp-ink: var(--fs-text, #eef2f1);
+  --idp-muted: var(--fs-text-muted, #acb9b6);
+  --idp-teal: var(--fs-accent, #61ccba);
 }
 @container idp-focus (min-width: 704px) and (max-width: 850px) {
   .idp-focus-priority svg { display: none; }

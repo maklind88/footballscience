@@ -45,6 +45,19 @@
   box-shadow: inset 0 0 0 1px currentColor !important;
 }
 
+body:is(.is-dark-mode, [data-theme-mode="dark"]) :is(.dashboard-chat-widget.is-open, .dashboard-chat-attachment-preview) {
+  --desktop-chat-overlay-shadow: var(--fs-shadow-soft);
+  --desktop-chat-dialog-shadow: var(--fs-shadow);
+  --desktop-chat-overlay-scrim: var(--fs-overlay);
+  --desktop-chat-overlay-danger: var(--fs-danger);
+  --desktop-chat-overlay-danger-soft: var(--fs-danger-soft);
+}
+
+body.is-dark-mode .dashboard-chat-widget.is-open :is(.dashboard-chat-settings-primary, .dashboard-chat-group-create-form > button[type="submit"]):enabled {
+  background: var(--fs-button-primary-bg) !important;
+  color: var(--fs-button-primary-text) !important;
+}
+
 @media (min-width: 821px) {
   .dashboard-chat-widget.is-open,
   .dashboard-chat-attachment-preview {
@@ -53,15 +66,6 @@
     --desktop-chat-overlay-scrim: rgb(24 36 42 / 25%);
     --desktop-chat-overlay-danger: #ab313a;
     --desktop-chat-overlay-danger-soft: #faeaec;
-  }
-
-  body:is(.is-dark-mode, [data-theme-mode="dark"]) .dashboard-chat-widget.is-open,
-  body:is(.is-dark-mode, [data-theme-mode="dark"]) .dashboard-chat-attachment-preview {
-    --desktop-chat-overlay-shadow: 0 9px 28px rgb(0 0 0 / 38%);
-    --desktop-chat-dialog-shadow: 0 18px 50px rgb(0 0 0 / 45%);
-    --desktop-chat-overlay-scrim: rgb(0 0 0 / 44%);
-    --desktop-chat-overlay-danger: #f299a0;
-    --desktop-chat-overlay-danger-soft: #482b32;
   }
 
   .dashboard-chat-widget.is-open :is(

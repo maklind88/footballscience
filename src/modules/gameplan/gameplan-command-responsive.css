@@ -1,13 +1,27 @@
 body.is-dark-mode #gameplanWorkspace {
-  --gp-ink: #f1f4f2;
-  --gp-muted: #b2bdb8;
-  --gp-line: #3b4641;
-  --gp-soft: #27332f;
-  --gp-paper: #202824;
-  --gp-green: #8bdbb9;
-  --gp-green-bright: #79cfaa;
-  --gp-blue: #84baf0;
-  --gp-red: #ef8c91;
+  --gp-ink: var(--fs-text);
+  --gp-muted: var(--fs-text-muted);
+  --gp-line: var(--fs-border);
+  --gp-soft: var(--fs-surface-strong);
+  --gp-paper: var(--fs-surface);
+  --gp-green: var(--fs-success);
+  --gp-green-bright: var(--fs-success);
+  --gp-blue: var(--fs-control-action);
+  --gp-red: var(--fs-danger);
+}
+
+body.is-dark-mode #gameplanWorkspace .gp-command-primary {
+  background: var(--fs-button-primary-bg) !important;
+  border-color: var(--fs-button-primary-bg) !important;
+  color: var(--fs-button-primary-text) !important;
+}
+
+body.is-dark-mode #gameplanWorkspace .gp-command-primary:hover:not(:disabled) {
+  background: var(--fs-control-action-hover) !important;
+}
+
+body.is-dark-mode #gameplanWorkspace .gp-command-delete {
+  color: var(--fs-danger) !important;
 }
 
 body.is-dark-mode #gameplanWorkspace .gp-command-focus-item p {

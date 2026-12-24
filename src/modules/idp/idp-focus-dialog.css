@@ -111,14 +111,14 @@
 }
 
 body.is-dark-mode .idp-action-layer > .idp-focus-dialog {
-  --idp-ink: #edf2f7;
-  --idp-muted: #c2cbd8;
-  --idp-line: #475569;
-  --idp-red: #fda7a0;
+  --idp-ink: var(--fs-text, #edf2f7);
+  --idp-muted: var(--fs-text-muted, #c2cbd8);
+  --idp-line: var(--fs-border-strong, #475569);
+  --idp-red: var(--fs-danger, #fda7a0);
   --idp-teal: #0f766e;
-  --focus-surface: #172033;
-  --focus-subtle: #222e43;
-  --focus-ring: #69dacf;
+  --focus-surface: var(--fs-surface, #172033);
+  --focus-subtle: var(--fs-surface-strong, #222e43);
+  --focus-ring: var(--fs-accent, #69dacf);
   color-scheme: dark;
 }
 body.is-dark-mode .idp-focus-dialog .idp-gm-field summary { color: var(--focus-ring); }

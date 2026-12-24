@@ -104,5 +104,5 @@
 }
 
 body:is(.is-dark-mode, [data-theme-mode="dark"]) .dashboard-chat-voice-timer::before {
-  background: #f4848e;
+  background: var(--fs-danger);
 }

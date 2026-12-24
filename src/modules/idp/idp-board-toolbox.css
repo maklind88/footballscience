@@ -322,13 +322,13 @@
 .idp-board-equipment-marker[data-idp-equipment-type="gate"] { --idp-equipment-width: 32px; --idp-equipment-height: 23px; }
 
 body.is-dark-mode .idp-board-editor {
-  --idp-ink: #edf1ef;
-  --idp-muted: #b6c1bc;
-  --idp-panel: #242b28;
-  --idp-subtle: #313b36;
-  --idp-line: #46514b;
-  --idp-teal: #74d2b9;
-  background: #191f1c;
+  --idp-ink: var(--fs-text, #edf1ef);
+  --idp-muted: var(--fs-text-muted, #b6c1bc);
+  --idp-panel: var(--fs-surface-strong, #242b28);
+  --idp-subtle: var(--fs-surface-strong, #313b36);
+  --idp-line: var(--fs-border, #46514b);
+  --idp-teal: var(--fs-accent, #74d2b9);
+  background: var(--fs-surface-soft, #191f1c);
   color: var(--idp-ink);
 }
 
@@ -336,7 +336,7 @@ body.is-dark-mode .idp-board-editor .session-library-modal-head h2,
 body.is-dark-mode .idp-board-editor .session-library-modal-head > div > span,
 body.is-dark-mode .idp-board-editor .session-tacticalboard-settings label > span { color: var(--idp-ink); }
 
-body.is-dark-mode .idp-board-editor .session-tacticalboard-inspector { background: #242b28; }
+body.is-dark-mode .idp-board-editor .session-tacticalboard-inspector { background: var(--fs-surface-strong, #242b28); }
 body.is-dark-mode .idp-board-editor .session-tactical-playback { color: var(--idp-ink); border-color: var(--idp-line); }
 body.is-dark-mode .idp-board-editor select,
 body.is-dark-mode .idp-board-editor .session-tactical-playback button { color: var(--idp-ink); background: var(--idp-panel); border-color: var(--idp-line); }
@@ -345,9 +345,9 @@ body.is-dark-mode .idp-board-tool-grid [data-session-tactical-tool="pole"] .sess
 
 body.is-dark-mode .idp-board-editor .idp-board-tool-grid button.is-active,
 body.is-dark-mode .idp-board-editor .idp-board-quick-actions button[aria-pressed="true"] {
-  background: #163f34;
-  color: #baf3df;
-  border-color: #74d2b9;
+  background: var(--fs-button-selected-bg, #163f34);
+  color: var(--fs-control-selection-text, #baf3df);
+  border-color: var(--fs-accent, #74d2b9);
 }
 
 @media (max-width: 950px) {

@@ -1,3 +1,4 @@
+import { midnatt } from "./helpers/midnatt-colors.mjs";
 import { expect, test } from "@playwright/test";
 import { platformDefaultClubId, platformDefaultTeamId } from "../src/core/app-runtime-constants.mjs";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
@@ -70,8 +71,8 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
 
     for (const mode of ["light", "dark"]) {
       const dark = mode === "dark";
-      const panelColor = cssColor(dark ? [36, 39, 45] : [255, 255, 255]);
-      const actionColor = cssColor(dark ? [120, 181, 255] : [0, 102, 204]);
+      const panelColor = cssColor(dark ? midnatt.panel : [255, 255, 255]);
+      const actionColor = cssColor(dark ? midnatt.action : [0, 102, 204]);
       if (!(await theme.isVisible())) await profile.click();
       await theme.selectOption(mode);
       await expect(page.locator("body")).toHaveAttribute("data-theme-mode", mode);
@@ -81,7 +82,7 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
       const club = room.locator(".workspace-top-card__club");
       await expect(title).toBeVisible();
       await expect(club).toBeVisible();
-      await expect(room.locator(".analysis-room-header")).toHaveCSS("background-color", cssColor(dark ? [16, 17, 18] : [245, 245, 247]));
+      await expect(room.locator(".analysis-room-header")).toHaveCSS("background-color", cssColor(dark ? midnatt.page : [245, 245, 247]));
       await expect(tabs).toHaveCSS("border-top-width", "0px");
       expect(await tabs.evaluate((bar) => Array.from(bar.querySelectorAll("button")).every((tab) => {
         const label = tab.querySelector("span:last-child");
@@ -299,9 +300,9 @@ test("Analysis Room keeps amber, blue and green video readiness statuses in both
       });
     });
     for (const [status, label, light, dark] of [
-      ["warning", "Needs video", [215, 167, 45], [242, 200, 107]],
-      ["ready", "Ready to analyse", [47, 111, 237], [159, 199, 255]],
-      ["success", "2 clips", [31, 138, 95], [142, 216, 173]],
+      ["warning", "Needs video", [215, 167, 45], midnatt.warning],
+      ["ready", "Ready to analyse", [47, 111, 237], midnatt.info],
+      ["success", "2 clips", [31, 138, 95], midnatt.success],
     ]) {
       const event = room.locator(`.video-analysis-calendar-event.is-${status}`);
       await expect(event).toContainText(label);

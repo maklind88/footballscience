@@ -281,7 +281,7 @@
 
 body.is-dark-mode .platform-install-card,
 body.is-dark-mode .platform-install-modal {
-  border-color: rgba(148, 163, 184, .34);
+  border-color: var(--fs-border-strong);
   background:
     linear-gradient(145deg, rgba(30, 41, 59, .92), rgba(15, 23, 42, .86)),
     #0f172a;
@@ -290,29 +290,29 @@ body.is-dark-mode .platform-install-modal {
 
 body.is-dark-mode .platform-install-copy strong,
 body.is-dark-mode .platform-install-modal h2 {
-  color: #e5edf2;
+  color: var(--fs-text);
 }
 
 body.is-dark-mode .platform-install-copy p,
 body.is-dark-mode .platform-install-modal > p,
 body.is-dark-mode .platform-install-steps,
 body.is-dark-mode .platform-install-modal-steps {
-  color: #a8b6c5;
+  color: var(--fs-text-muted);
 }
 
 body.is-dark-mode .platform-install-muted,
 body.is-dark-mode .platform-install-modal header button {
-  background: rgba(148, 163, 184, .14);
-  color: #d6e2ea;
+  background: var(--fs-surface-strong);
+  color: var(--fs-text);
 }
 
 body.is-dark-mode .platform-install-chip {
-  background: rgba(47, 143, 107, .2);
-  color: #b8f3d5;
+  background: var(--fs-accent-soft);
+  color: var(--fs-accent);
 }
 
 body.is-dark-mode .platform-install-modal-backdrop {
-  background: rgba(2, 6, 12, .7);
+  background: var(--fs-overlay);
 }
 
 @media (max-width: 820px) {

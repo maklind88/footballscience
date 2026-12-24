@@ -384,3 +384,44 @@
 .idp-clip-bank-more {
   justify-self: start;
 }
+
+body.is-dark-mode :is(.idp-clip-bank-search, .idp-clip-bank-row) {
+  background: var(--fs-surface) !important;
+  border-color: var(--fs-border) !important;
+}
+
+body.is-dark-mode .idp-clip-bank-row.is-selected {
+  background: var(--fs-button-selected-bg) !important;
+  border-color: var(--fs-button-selected-border) !important;
+}
+
+/* The platform's generic row rules also match the BEM elements inside each row. */
+body.is-dark-mode .idp-clip-bank-row [class*="idp-clip-bank-row__"] {
+  background: transparent !important;
+}
+
+body.is-dark-mode :is(
+  .idp-clip-bank-head [aria-live], .idp-clip-bank-row__source, .idp-clip-bank-row__sub-phase,
+  .idp-clip-bank-row__timing, .idp-clip-bank-search .idp-search-icon
+) { color: var(--fs-text-muted) !important; }
+
+body.is-dark-mode :is(.idp-clip-bank-row__meta, .idp-clip-bank-row__delivery) > span {
+  background: var(--fs-chip-bg);
+  color: var(--fs-text);
+}
+
+body.is-dark-mode .idp-clip-bank-row__delivery.is-viewed > span {
+  background: var(--fs-success-soft);
+  color: var(--fs-success);
+}
+
+body.is-dark-mode .idp-clip-bank-share[data-idp-clip-delivery-status="uploading"] {
+  background: var(--fs-warning-soft) !important;
+  color: var(--fs-warning) !important;
+}
+
+body.is-dark-mode .idp-clip-bank-share[data-idp-clip-delivery-status="failed"],
+body.is-dark-mode .idp-clip-bank-remove:is(:hover, :focus-visible) {
+  background: var(--fs-danger-soft) !important;
+  color: var(--fs-danger) !important;
+}

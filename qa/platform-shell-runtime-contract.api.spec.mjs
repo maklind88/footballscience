@@ -110,6 +110,9 @@ test("platform shell runtime preserves theme modes and scheduled work", async ()
   const harness = createRuntimeHarness({ prefersDark: true, policy: "selectable" });
 
   harness.runtime.startPlatformThemeScheduler();
+  expect(harness.body.dataset.themeMode).toBe("light");
+  expect(harness.ui.platformThemeModeSelect.value).toBe("light");
+  harness.runtime.setPlatformThemeMode("auto");
   expect(harness.body.dataset.themeMode).toBe("dark");
   expect(harness.body.classList.contains("is-dark-mode")).toBe(true);
   expect(harness.ui.platformThemeModeSelect.value).toBe("auto");
@@ -124,7 +127,7 @@ test("platform shell runtime preserves theme modes and scheduled work", async ()
   expect(harness.storage.get("football-platform-theme-mode-v1")).toBe("light");
 
   harness.runtime.setPlatformThemeMode("not-real");
-  expect(harness.ui.platformThemeModeSelect.value).toBe("auto");
+  expect(harness.ui.platformThemeModeSelect.value).toBe("light");
 
   harness.runtime.queueDashboardChatStylesheetLoad();
   await Promise.resolve();

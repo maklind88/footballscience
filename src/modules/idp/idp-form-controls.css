@@ -167,12 +167,18 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-body.is-dark-mode .idp-shell {
-  --idp-ink: #e5e7eb;
-  --idp-muted: #9ca3af;
-  --idp-line: rgba(229, 231, 235, .15);
-  --idp-panel: rgba(17, 24, 39, .9);
-  --idp-subtle: rgba(31, 41, 55, .72);
+body.is-dark-mode .idp-shell,
+body.is-dark-mode .idp-shell.is-profile-mode {
+  --idp-ink: var(--fs-text, #e5e7eb);
+  --idp-muted: var(--fs-text-muted, #9ca3af);
+  --idp-line: var(--fs-border, rgba(229, 231, 235, .15));
+  --idp-panel: var(--fs-surface, rgba(17, 24, 39, .9));
+  --idp-subtle: var(--fs-surface-strong, rgba(31, 41, 55, .72));
+  --idp-teal: var(--fs-control-action);
+  --idp-cobalt: var(--fs-info);
+  --idp-gold: var(--fs-warning);
+  --idp-red: var(--fs-danger);
+  --idp-shadow: var(--fs-shadow-soft);
 }
 
 body.is-dark-mode .idp-toolbar select,
@@ -183,7 +189,7 @@ body.is-dark-mode .idp-action-form input,
 body.is-dark-mode .idp-action-form select,
 body.is-dark-mode .idp-action-form textarea,
 body.is-dark-mode .idp-action-dialog {
-  background: #111827;
+  background: var(--fs-input-bg);
   color: var(--idp-ink);
 }
 
@@ -195,36 +201,36 @@ body.is-dark-mode .idp-search-box input {
 
 body.is-dark-mode .idp-filter-dropdown.is-open,
 body.is-dark-mode .idp-filter-menu {
-  background: rgba(17, 24, 39, .9);
-  border-color: rgba(229, 231, 235, .16);
+  background: var(--fs-surface-strong);
+  border-color: var(--fs-border);
   box-shadow: 0 24px 56px rgba(0, 0, 0, .38);
 }
 
 body.is-dark-mode .idp-filter-button i {
-  border-color: rgba(229, 231, 235, .5);
+  border-color: var(--fs-border-strong);
 }
 
 body.is-dark-mode .idp-filter-option:hover,
 body.is-dark-mode .idp-filter-option:focus-visible {
-  background: rgba(96, 165, 250, .14);
+  background: var(--fs-button-bg-hover);
 }
 
 body.is-dark-mode .idp-filter-option.is-selected {
-  background: linear-gradient(135deg, rgba(96, 165, 250, .2), rgba(45, 212, 191, .12));
-  color: #eff6ff;
+  background: var(--fs-button-selected-bg);
+  color: var(--fs-control-selection-text);
 }
 
 body.is-dark-mode .idp-player-card {
-  background: rgba(31, 41, 55, .62);
+  background: var(--fs-surface-strong);
 }
 
 body.is-dark-mode .idp-overview-row {
-  background: rgba(31, 41, 55, .44);
+  background: var(--fs-row-bg);
 }
 
 body.is-dark-mode .idp-overview-insight,
 body.is-dark-mode .idp-status-segments {
-  background: rgba(31, 41, 55, .62);
+  background: var(--fs-surface-strong);
 }
 
 body.is-dark-mode .idp-profile-command > div,
@@ -232,13 +238,13 @@ body.is-dark-mode .idp-snapshot-grid > div,
 body.is-dark-mode .idp-success-item,
 body.is-dark-mode .idp-lens-cell,
 body.is-dark-mode .idp-review-panel > strong {
-  background: rgba(31, 41, 55, .7);
+  background: var(--fs-surface-strong);
 }
 
 body.is-dark-mode .idp-mission-panel,
 body.is-dark-mode .idp-development-objective,
 body.is-dark-mode .idp-voice-panel blockquote {
-  background: rgba(15, 23, 42, .68);
+  background: var(--fs-surface-soft);
 }
 
 body.is-dark-mode .idp-overview-row.is-header {
@@ -249,7 +255,7 @@ body.is-dark-mode .idp-team-mark,
 body.is-dark-mode .idp-dialog-close,
 body.is-dark-mode .idp-back-button,
 body.is-dark-mode .idp-action-form .idp-secondary-action {
-  background: rgba(31, 41, 55, .9);
+  background: var(--fs-button-bg);
   color: var(--idp-ink);
 }
 

@@ -7,7 +7,7 @@ body.is-dark-mode .idp-goal-card strong,
 body.is-dark-mode .idp-profile-subsection-head strong,
 body.is-dark-mode .idp-profile-experience .idp-development-objective,
 body.is-dark-mode .idp-criteria-node strong {
-  color: #101828;
+  color: var(--fs-text-strong, #101828);
 }
 
 body.is-dark-mode .idp-profile-experience .idp-section-kicker,
@@ -19,13 +19,13 @@ body.is-dark-mode .idp-latest-signal span,
 body.is-dark-mode .idp-pulse-orb small,
 body.is-dark-mode .idp-next-decision small,
 body.is-dark-mode .idp-latest-signal small {
-  color: #667085;
+  color: var(--fs-text-muted, #667085);
 }
 
 body.is-dark-mode .idp-stage-actions-menu button:hover,
 body.is-dark-mode .idp-stage-actions-menu button:focus-visible {
-  background: rgba(15, 118, 110, .1);
-  color: #0f766e;
+  background: var(--fs-accent-soft);
+  color: var(--fs-control-selection-text);
 }
 
 @media (max-width: 900px) {

@@ -1,12 +1,12 @@
 body:is(.is-dark-mode, [data-theme-mode="dark"]) .sdp {
-  --sd-ink: #e9f1fa;
-  --sd-paper: #1a2a3b;
-  --sd-soft: #101d2c;
-  --sd-accent: #81ddc4;
-  --sd-border: #35495c;
-  --sd-mint: #183e3d;
-  --sd-primary: #bceade;
-  --sd-on-primary: #112e30;
+  --sd-ink: var(--fs-text);
+  --sd-paper: var(--fs-surface);
+  --sd-soft: var(--fs-surface-soft);
+  --sd-accent: var(--fs-accent);
+  --sd-border: var(--fs-border);
+  --sd-mint: var(--fs-control-selection);
+  --sd-primary: var(--fs-control-action);
+  --sd-on-primary: var(--fs-control-action-text);
 }
 
 .platform-sdp-view .workspace-top-card__title { max-width: none; }

@@ -268,79 +268,90 @@
 .dashboard-schedule-legend .is-off i { background: #8e8e93; }
 
 body.is-dark-mode .dashboard-schedule-month-card {
-  border-color: rgba(148, 163, 184, 0.26);
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(15, 23, 42, 0.84));
-  box-shadow:
-    0 16px 36px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  border-color: var(--fs-border);
+  background: var(--fs-panel-bg-strong);
+  box-shadow: none;
 }
 
 body.is-dark-mode .dashboard-schedule-month-card > header {
-  border-bottom-color: rgba(148, 163, 184, 0.18);
+  border-bottom-color: var(--fs-border);
 }
 
-body.is-dark-mode .dashboard-schedule-month-card > header h2,
-body.is-dark-mode .dashboard-schedule-day:hover,
-body.is-dark-mode .dashboard-schedule-day:focus-visible {
-  color: #f1f5f9;
+body.is-dark-mode .dashboard-schedule-month-card > header h2 {
+  color: var(--fs-text-strong);
 }
 
 body.is-dark-mode .dashboard-schedule-month-card > header p,
 body.is-dark-mode .dashboard-schedule-weekdays span,
 body.is-dark-mode .dashboard-schedule-legend span {
-  color: #aeb8c7;
+  color: var(--fs-text-muted);
 }
 
 body.is-dark-mode .dashboard-schedule-controls button {
-  border-color: rgba(148, 163, 184, 0.24);
-  color: #dbe4f0;
-  background: rgba(15, 23, 42, 0.76);
+  border-color: var(--fs-border);
+  color: var(--fs-text);
+  background: var(--fs-button-bg);
 }
 
-body.is-dark-mode .dashboard-schedule-day {
-  border-color: rgba(148, 163, 184, 0.18) !important;
-  color: #aeb8c7 !important;
-  background: rgba(15, 23, 42, 0.54) !important;
+/* Keep event numbers, dots and the legend in sync, including on selected days. */
+body.is-dark-mode .dashboard-schedule-month-card :is(.has-event, .dashboard-schedule-legend) {
+  --day-ink: var(--fs-info);
+  --day-fill: var(--fs-info-soft);
 }
 
-body.is-dark-mode .dashboard-schedule-day.has-event {
-  color: #b9d7ff !important;
-  border-color: rgba(90, 168, 255, 0.5) !important;
-  background: rgba(10, 132, 255, 0.18) !important;
+body.is-dark-mode .dashboard-schedule-month-card .is-match {
+  --day-ink: var(--fs-danger);
+  --day-fill: var(--fs-danger-soft);
 }
 
-body.is-dark-mode .dashboard-schedule-day.is-match {
-  color: #ffc1bd !important;
-  border-color: rgba(255, 105, 97, 0.52) !important;
-  background: rgba(255, 59, 48, 0.18) !important;
+body.is-dark-mode .dashboard-schedule-month-card .is-travel {
+  --day-ink: var(--fs-warning);
+  --day-fill: var(--fs-warning-soft);
 }
 
-body.is-dark-mode .dashboard-schedule-day.is-travel {
-  color: #ffd28a !important;
-  border-color: rgba(255, 178, 56, 0.52) !important;
-  background: rgba(255, 159, 10, 0.18) !important;
+body.is-dark-mode .dashboard-schedule-month-card .is-recovery {
+  --day-ink: var(--fs-success);
+  --day-fill: var(--fs-success-soft);
 }
 
-body.is-dark-mode .dashboard-schedule-day.is-recovery {
-  color: #a5e7ef !important;
-  border-color: rgba(86, 196, 210, 0.5) !important;
-  background: rgba(50, 173, 190, 0.18) !important;
+body.is-dark-mode .dashboard-schedule-month-card :is(.is-meeting, .is-other) {
+  --day-ink: var(--fs-other);
+  --day-fill: var(--fs-other-soft);
 }
 
-body.is-dark-mode .dashboard-schedule-day.is-meeting {
-  color: #dac2f3 !important;
-  border-color: rgba(168, 126, 211, 0.48) !important;
-  background: rgba(124, 82, 174, 0.22) !important;
+body.is-dark-mode .dashboard-schedule-month-card .is-off {
+  --day-ink: var(--fs-text-muted);
+  --day-fill: var(--fs-surface-muted);
 }
 
-body.is-dark-mode .dashboard-schedule-day.is-off {
-  color: #d1d5db !important;
-  border-color: rgba(174, 174, 178, 0.38) !important;
-  background: rgba(142, 142, 147, 0.18) !important;
+body.is-dark-mode .dashboard-schedule-month-card .dashboard-schedule-legend i {
+  background: var(--day-ink);
 }
 
-body.is-dark-mode .dashboard-schedule-day.is-today {
-  box-shadow: inset 0 0 0 2px #f1f5f9;
+body.is-dark-mode .dashboard-schedule-month-card .dashboard-schedule-day {
+  border-color: var(--fs-border) !important;
+  color: var(--day-ink, var(--fs-text-muted)) !important;
+  background: var(--day-fill, var(--fs-surface)) !important;
+}
+
+body.is-dark-mode .dashboard-schedule-month-card .dashboard-schedule-day.has-event {
+  border-color: color-mix(in srgb, var(--day-ink) 42%, transparent) !important;
+}
+
+body.is-dark-mode .dashboard-schedule-month-card .dashboard-schedule-day.is-today {
+  box-shadow: inset 0 0 0 1px var(--fs-text-muted);
+}
+
+body.is-dark-mode .dashboard-schedule-month-card .dashboard-schedule-days .dashboard-schedule-day.is-selected,
+body.is-dark-mode .dashboard-schedule-month-card .dashboard-schedule-days:not(:has(.is-selected)) .dashboard-schedule-day.is-today {
+  color: var(--day-ink, var(--fs-text)) !important;
+  background: var(--day-fill, var(--fs-control-selection)) !important;
+  box-shadow: inset 0 0 0 2px var(--fs-control-action);
+}
+
+body.is-dark-mode .dashboard-schedule-month-card .dashboard-schedule-day:focus-visible {
+  outline: 2px solid var(--fs-control-action);
+  outline-offset: 1px;
 }
 
 @media (max-width: 680px) {

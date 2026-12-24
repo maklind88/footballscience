@@ -301,7 +301,15 @@ test("desktop voice recorder follows live levels, plays and seeks locally, relea
   // levels. No device, existing messages or production audio are accessed.
   await page.evaluate(() => {
     const source = new AudioContext();
-    const state = window.qaVoice = { tracks: [], samples: 0 };
+    const state = window.qaVoice = { tracks: [], samples: 0, chunks: [] };
+    // Reuse only this test recording for the synthetic incoming clip. Production
+    // CSP permits playing a blob URL but correctly disallows fetching it.
+    window.MediaRecorder = class extends MediaRecorder {
+      constructor(...args) {
+        super(...args);
+        this.addEventListener("dataavailable", event => state.chunks.push(event.data));
+      }
+    };
     Object.defineProperty(navigator.mediaDevices, "getUserMedia", { configurable: true, value: async () => {
       await source.resume();
       const destination = source.createMediaStreamDestination();
@@ -352,7 +360,7 @@ test("desktop voice recorder follows live levels, plays and seeks locally, relea
   await expect.poll(() => audio.evaluate(a => a.currentTime)).toBeGreaterThan(1);
   await page.mouse.click(390, 400);
   await voice.screenshot({ path: testInfo.outputPath("preview-bar.png") });
-  const bytes = await audio.evaluate(async a => [...new Uint8Array(await (await fetch(a.src)).arrayBuffer())]);
+  const bytes = await page.evaluate(async () => [...new Uint8Array(await new Blob(window.qaVoice.chunks).arrayBuffer())]);
   await page.locator(resize).click();
   await expect(voice).toBeInViewport({ ratio: 1 });
   expect(await voice.evaluate(v => v.scrollWidth <= v.clientWidth)).toBe(true);

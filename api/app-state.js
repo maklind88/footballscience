@@ -37,6 +37,7 @@ const {
   summarizePlatformAppearanceChange,
 } = require("../src/core/appearance-governance.cjs");
 const { checkMedicalRecoveryRetry } = require("./_lib/medical-recovery-retry.js");
+const { readHomeMedicalAvailability, validHomeMedicalQuery } = require("./_lib/home-medical-availability.js");
 const crypto = require("crypto");
 
 const STATE_BUCKET = "footballscience-app-state";
@@ -3803,6 +3804,21 @@ module.exports = async (req, res) => {
   }
 
   const params = new URL(req.url || "/", "http://localhost").searchParams;
+  if (params.has("homeMedical")) {
+    if (req.method !== "GET") return sendJson(res, 405, { ok: false, reason: "Read only." });
+    if (!validHomeMedicalQuery(params, MEDICAL_TEAM_KEY)) {
+      return sendJson(res, 400, { ok: false, reason: "Invalid Home availability request." });
+    }
+    try {
+      const result = await readHomeMedicalAvailability(actor, params.get("homeDate"), {
+        medicalKey: MEDICAL_TEAM_KEY, profilesKey: PLAYER_PROFILES_KEY, hubKey: WORKSPACE_HUB_KEY,
+        readStorageStateObject, filterStateEntriesForActor, sanitizeMedicalRecordForCoach,
+      });
+      return sendJson(res, 200, result);
+    } catch {
+      return sendJson(res, 503, { ok: false, reason: "Home availability unavailable." });
+    }
+  }
   if (params.has("periodizationDelivery")) {
     if (params.size !== 1) return sendJson(res, 400, { ok: false, reason: "Expected a single week." });
     if (!["GET", "POST"].includes(req.method)) return sendJson(res, 405, { ok: false, reason: "Method not allowed." });

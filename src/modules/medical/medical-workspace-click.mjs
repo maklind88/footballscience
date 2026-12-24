@@ -46,10 +46,14 @@ export function createMedicalWorkspaceClick({
       callOptional(actions.closeMedicalPlayerModal);
       return;
     }
-    const modalTabButton = event.target.closest("[data-medical-modal-tab]");
+    const modalTabButton = event.target.closest("[data-medical-modal-tab]") || event.target.closest("[data-medical-profile-go]");
     if (modalTabButton) {
-      setStateValue(state, "MedicalPlayerModalTab", actions.normalizeMedicalPlayerModalTab?.(modalTabButton.dataset.medicalModalTab));
+      const tab = modalTabButton.dataset.medicalModalTab || modalTabButton.dataset.medicalProfileGo;
+      setStateValue(state, "MedicalPlayerModalTab", actions.normalizeMedicalPlayerModalTab?.(tab));
       renderWorkspace();
+      if (modalTabButton.dataset.medicalProfileGo) {
+        workspaceElement.querySelector?.('.medical-modal-tab[aria-selected="true"]')?.focus({ preventScroll: true });
+      }
       return;
     }
     const recommendationPreset = event.target.closest("[data-medical-recommendation-preset]");

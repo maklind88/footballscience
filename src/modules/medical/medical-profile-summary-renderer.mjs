@@ -1,68 +1,69 @@
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
+import { dateLabel, programDates } from "./medical-rtp-program-resources-renderer.mjs";
 
 export function createMedicalProfileSummaryRenderer(options = {}) {
-  const escapeHtml = typeof options.escapeHtml === "function" ? options.escapeHtml : defaultEscapeHtml;
-  const formatMedicalDateLabel = typeof options.formatMedicalDateLabel === "function" ? options.formatMedicalDateLabel : (value) => value || "Not set";
-  const clearanceRoleCount = Number.isFinite(options.clearanceRoleCount) ? options.clearanceRoleCount : 0;
-  const loadGateCount = Number.isFinite(options.loadGateCount) ? options.loadGateCount : 0;
+  const text = options.escapeHtml ?? defaultEscapeHtml;
+  const date = options.formatMedicalDateLabel ?? dateLabel;
+  const { clearanceRoleCount = 0, loadGateCount = 0 } = options;
+
+  function renderToday({ currentRecord: record, dateValue, status, phaseLabel, coachNote }) {
+    const squad = record?.source === "squad-availability";
+    const source = squad ? "Squad Room" : record?.source === "injury-plan" ? "Medical plan" : "Daily recommendation";
+    return `<section class="medical-profile-summary-grid">
+      <header><h3>Today</h3><time datetime="${text(dateValue)}">${dateLabel(dateValue)}</time></header>
+      <p class="profile-availability" data-profile-tone="${text(status?.tone || "unset")}">${record
+        ? `${text(record.participation)}% · ${text(status?.label)}` : "No recommendation"}</p>
+      ${record ? `<p>${source}${phaseLabel && phaseLabel !== "Not set" ? ` &middot; ${text(phaseLabel)}` : ""}</p>` : ""}
+      ${coachNote ? `<p class="profile-shared-note"><b>${squad ? "Squad status" : "Shared with coach"}</b>${text(coachNote)}</p>` : ""}
+    </section>`;
+  }
+
+  function renderPlan(summary) {
+    const plan = summary.activePlan;
+    const area = plan?.bodyArea;
+    const title = area && plan?.injuryType?.toLowerCase().includes(area.toLowerCase())
+      ? plan.injuryType : [plan?.injuryType, area].filter(Boolean).join(" / ");
+    const review = plan?.reviewDate;
+    const overdue = summary.review?.key === "overdue";
+    const exercises = plan?.medicalBoard?.exercises?.length || 0;
+    return `<section class="profile-active-plan">
+      <header>
+        <h3>Medical plan</h3>
+        <button type="button" class="profile-link" data-medical-profile-go="plan">${plan ? "Open plan" : "Manage plans"}</button>
+      </header>
+      ${plan ? `
+        <h4>${text(title || "Active plan")}</h4>
+        <p>${[programDates(plan), summary.activeDays && `${text(summary.activeDays)} ${summary.activeDays === 1 ? "day" : "days"} managed`].filter(Boolean).join(" &middot; ")}</p>
+        <dl>
+          <div><dt>Next review</dt><dd${overdue ? ' class="profile-overdue"' : ""}>${review
+            ? `${text(date(review))} ${text(review.slice(0, 4))}${overdue ? " &middot; Overdue" : ""}` : "Not scheduled"}</dd></div>
+          <div><dt>Sign-offs</dt><dd>${text(summary.signOffCount)}/${clearanceRoleCount}</dd></div>
+          <div><dt>Checks passed</dt><dd>${text(summary.gatePassCount)}/${loadGateCount}</dd></div>
+        </dl>
+        <button type="button" class="profile-link" data-medical-profile-go="rehab">View rehab${exercises ? ` &middot; ${exercises} ${exercises === 1 ? "exercise" : "exercises"}` : ""}</button>
+      ` : "<p>No active plan</p>"}
+    </section>`;
+  }
+
+  function renderParticipation({ windowAverage, loggedSessions = [] }) {
+    const count = loggedSessions.length;
+    return `<section class="profile-participation">
+      <header><h3>Actual participation</h3><small>Last 7 days</small></header>
+      ${count ? `<p><b>${text(windowAverage)}% average</b> &middot; ${count} logged ${count === 1 ? "session" : "sessions"}</p>
+        <ol>${loggedSessions.map(({ date: day, actual }) => `<li>
+          <time datetime="${text(day)}">${text(date(day))}</time>
+          <b>${text(actual)}%</b>
+          <progress aria-hidden="true" value="${text(actual)}" max="100"></progress>
+        </li>`).join("")}</ol>` : "<p>No participation logged</p>"}
+    </section>`;
+  }
 
   function render(summary = {}) {
-    const activePlanLabel = summary.activePlan
-      ? [summary.activePlan.injuryType, summary.activePlan.bodyArea].filter(Boolean).join(" / ")
-      : "No active plan";
-    const reviewLabel = summary.primaryPlan?.reviewDate
-      ? formatMedicalDateLabel(summary.primaryPlan.reviewDate)
-      : "Not set";
-    const latestLogLabel = summary.latestManualRecord
-      ? `${formatMedicalDateLabel(summary.latestManualRecord.date)} / ${summary.latestManualRecord.participation}%`
-      : "No manual log";
-    return `
-<article class="medical-side-card medical-profile-summary-card" aria-label="Medical Profile">
-<div class="medical-profile-summary-grid">
-<div>
-<span>Current</span>
-<strong>${summary.currentRecord ? `${escapeHtml(summary.currentRecord.participation)}% · ` : ""}${escapeHtml(summary.status?.label || "Not set")}</strong>
-</div>
-<div>
-<span>RTP phase</span>
-<strong>${escapeHtml(summary.phaseLabel)}</strong>
-</div>
-<div>
-<span>Active plan</span>
-<strong>${escapeHtml(activePlanLabel)}</strong>
-</div>
-<div>
-<span>Review</span>
-<strong>${escapeHtml(reviewLabel)}</strong>
-</div>
-<div>
-<span>7-day average</span>
-<strong>${summary.windowAverage === null ? "-" : `${summary.windowAverage}%`}</strong>
-</div>
-<div>
-<span>Log entries</span>
-<strong>${summary.manualLogCount}</strong>
-</div>
-<div>
-<span>Clearance</span>
-<strong>${summary.primaryPlan ? `${summary.signOffCount}/${clearanceRoleCount}` : "-"}</strong>
-</div>
-<div>
-<span>Load gates</span>
-<strong>${summary.primaryPlan ? `${summary.gatePassCount}/${loadGateCount}` : "-"}</strong>
-</div>
-</div>
-<div class="medical-profile-summary-foot">
-<span>${escapeHtml(latestLogLabel)}</span>
-<strong>${summary.activeDays ? `${summary.activeDays} days managed` : summary.cleared ? "Cleared" : "No active restriction"}</strong>
-</div>
-${
-summary.coachNote
-? `<p class="medical-profile-summary-note">${escapeHtml(summary.coachNote)}</p>`
-: ""
-}
-</article>
-`;
+    return `<article class="medical-side-card medical-profile-summary-card" aria-label="Medical Profile">
+      ${renderToday(summary)}
+      ${renderPlan(summary)}
+      ${renderParticipation(summary)}
+    </article>`;
   }
 
   return { render };

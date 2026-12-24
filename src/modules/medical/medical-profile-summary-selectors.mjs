@@ -6,6 +6,7 @@ export function createMedicalProfileSummarySelectors({
   getMedicalCoachComment = () => "",
   getMedicalDaySpan = () => null,
   getMedicalPastWindowDates = () => [],
+  getMedicalPlanReviewState = () => null,
   getMedicalPlayerInjuryPlans = () => [],
   getMedicalPlayerRecords = () => [],
   getMedicalRecordStatus = (record) => ({ key: record?.status || "not-set", label: record?.status || "Not set" }),
@@ -51,15 +52,19 @@ export function createMedicalProfileSummarySelectors({
       : 0;
     const latestManualRecord = restrictedManualRecords[0] ?? null;
     const activeDays = activePlan ? getMedicalDaySpan(activePlan.startDate, dateValue) : null;
-    const coachNote = getMedicalCoachComment(currentRecord) || getMedicalCoachComment(latestManualRecord);
+    // An older shared note must never read as today's restriction.
+    const coachNote = getMedicalCoachComment(currentRecord);
     return {
+      dateValue,
       currentRecord,
       status,
       phaseLabel,
       plans,
       activePlan,
+      review: activePlan ? getMedicalPlanReviewState(activePlan, dateValue) : null,
       primaryPlan,
       windowAverage,
+      loggedSessions: windowRecords.map(record => ({ date: record.date, actual: record.actualParticipationValue })),
       windowLoggedCount: windowRecords.length,
       manualLogCount: restrictedManualRecords.length,
       latestManualRecord,

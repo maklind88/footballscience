@@ -92,3 +92,16 @@ test("Medical profile summary selectors calculate windows from actual participat
   expect(summary.windowAverage).toBe(63);
   expect(summary.windowLoggedCount).toBe(2);
 });
+
+test("An older shared restriction cannot become today's coach note", () => {
+  const previous = { date: "2026-06-05", coachNote: "Old restriction" };
+  const selectors = createMedicalProfileSummarySelectors({
+    getMedicalPlayerRecords: () => [previous],
+    isMedicalRestrictedRecommendationRecord: () => true,
+    getMedicalCoachComment: record => record?.coachNote || "",
+  });
+  const summary = selectors.getMedicalPlayerProfileSummary({ id: "player" }, "2026-06-07");
+  expect(summary.latestManualRecord).toBe(previous);
+  expect(summary.coachNote).toBe("");
+  expect(summary.dateValue).toBe("2026-06-07");
+});

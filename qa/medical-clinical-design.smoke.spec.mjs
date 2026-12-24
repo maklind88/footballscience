@@ -1077,6 +1077,54 @@ for (const width of [1418, 820, 390, 320]) {
   });
 }
 
+test("Medical Profile keeps today separate from history and links to the player's own plan", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  await openMedical(page, { longHistory: true });
+  await page.locator('[data-medical-roster-row="qa-design-0"] .medical-roster-player-cell').click();
+  const dialog = page.locator(".medical-player-dialog");
+  const profile = dialog.getByRole("tab", { name: "Medical Profile" });
+  await profile.click();
+  const panel = dialog.getByRole("tabpanel");
+  await expect(panel.locator(".medical-profile-summary-grid")).toContainText("8 Sept 2026");
+  await expect(panel.locator(".profile-active-plan")).toContainText("Overdue");
+  await expect(panel.locator(".profile-log-entry")).toHaveCount(3);
+  await expect(panel.locator(".profile-log-entry[open]")).toHaveCount(1);
+  for (const width of [1470, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 763 });
+    await setMedicalTheme(page, width === 820 || width === 320);
+    const marker = await panel.locator(".profile-availability").evaluate(node => ({
+      dot: getComputedStyle(node, "::before").backgroundColor,
+      background: getComputedStyle(node).backgroundColor,
+    }));
+    expect(marker.background).toBe("rgba(0, 0, 0, 0)");
+    if (width === 1470) expect(marker.dot).toBe("rgb(166, 63, 53)");
+    expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: testInfo.outputPath(`profile-${width}.png`), animations: "disabled" });
+  }
+  const entry = panel.locator(".profile-log-entry").nth(1);
+  await entry.locator("summary").click();
+  await expect(entry.locator(".medical-log-delete")).toBeVisible();
+  await panel.getByRole("button", { name: "Full history" }).click();
+  await expect(dialog.getByRole("tab", { name: "History" })).toBeFocused();
+  await expect(panel.locator(".medical-log-item")).toHaveCount(6);
+  await profile.click();
+  await panel.getByRole("button", { name: "View rehab" }).click();
+  await expect(panel).toContainText("Controlled strength exercise");
+  await profile.click();
+  await panel.getByRole("button", { name: "Open plan" }).click();
+  await expect(panel.locator("#medicalInjuryPlanForm")).toBeVisible();
+  await dialog.locator(".medical-modal-close").click();
+  await page.setViewportSize({ width: 1180, height: 763 });
+  await setMedicalTheme(page, false);
+  await page.locator('[data-medical-roster-row="qa-design-25"] .medical-roster-player-cell').click();
+  await profile.click();
+  await expect(panel.locator(".profile-active-plan")).toContainText("No active plan");
+  await expect(panel).not.toContainText("Sign-offs");
+  await page.screenshot({ path: testInfo.outputPath("profile-no-plan.png"), animations: "disabled" });
+  await panel.getByRole("button", { name: "Manage plans" }).click();
+  await expect(panel.locator("#medicalInjuryPlanForm")).toBeVisible();
+});
+
 test("Medical player close button uses one centered icon and a stable touch target", async ({ page }, testInfo) => {
   await openMedical(page);
   for (const width of [1418, 390]) {

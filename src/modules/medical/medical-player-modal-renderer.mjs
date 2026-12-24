@@ -253,10 +253,9 @@ ${canShareMedicalParticipation() ? renderMedicalParticipationSharing({
 ${options.showBodyReports ? `<section class="medical-wellness-profile" data-medical-wellness-player="${escapeHtml(player.id)}" data-medical-report-date="${escapeHtml(options.reportDate || "")}" aria-label="Body reports" hidden></section>` : ""}
 <div class="medical-modal-main">
 ${renderMedicalPlayerProfileSummary(player)}
-${renderMedicalRtpProgramCard(player)}
 </div>
-<aside class="medical-modal-side">
-${renderMedicalLogCard(player)}
+<aside class="medical-modal-side" aria-label="Recent restricted recommendations">
+${renderMedicalLogCard(player, { preview: true })}
 </aside>
 </div>
 `;
@@ -324,11 +323,11 @@ ${renderMedicalPlayerAvatar(player, "medical-modal-avatar")}
 <span>${player.number ? `#${escapeHtml(player.number)} &middot; ` : ""}${escapeHtml(player.position || "Position")}</span>
 </div>
 </div>
-<div class="medical-modal-current medical-tone-${escapeHtml(status.tone)}">
+${normalizeMedicalPlayerModalTab(getPlayerModalTab()) === "profile" ? "" : `<div class="medical-modal-current medical-tone-${escapeHtml(status.tone)}">
 <time datetime="${escapeHtml(selectedDate)}"><span>Recommendation</span> ${escapeHtml(formatMedicalDateLabel(selectedDate))}</time>
 <strong>${record ? `${record.participation}%` : "Not set"}</strong>
 ${record ? `<span>${escapeHtml(status.label)}</span>` : ""}
-</div>
+</div>`}
 <button type="button" class="medical-modal-close" data-medical-close-modal aria-label="Close recommendation" title="Close recommendation"><span class="medical-close-symbol" aria-hidden="true"></span></button>
 </header>
 ${renderPlayerModalTabs(getPlayerModalTab(), options)}

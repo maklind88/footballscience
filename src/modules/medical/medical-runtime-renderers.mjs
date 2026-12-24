@@ -381,6 +381,7 @@ export function createMedicalRuntimeRenderers(deps = {}) {
     getMedicalCoachComment,
     getMedicalDaySpan,
     getMedicalPastWindowDates,
+    getMedicalPlanReviewState,
     getMedicalPlayerInjuryPlans,
     getMedicalPlayerRecords,
     getMedicalRecordStatus,

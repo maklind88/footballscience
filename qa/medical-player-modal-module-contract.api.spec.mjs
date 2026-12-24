@@ -103,7 +103,11 @@ test("Medical player modal renderer keeps edit and coach-safe modal contracts", 
     canEditMedicalTeam: () => true,
     getPlayerModalTab: () => "profile",
   });
-  expect(profileTabRenderer.renderPlayerModal()).toContain("data-rtp-program-card");
+  const profile = profileTabRenderer.renderPlayerModal();
+  expect(profile).toContain("data-profile-summary");
+  expect(profile).toContain("data-log-card");
+  expect(profile).not.toContain("data-rtp-program-card");
+  expect(profile).not.toContain("medical-modal-current");
 });
 
 test("Player Rehab never mixes an old program with an active case or exposes private exercises to coaches", () => {

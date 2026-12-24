@@ -335,11 +335,10 @@ test("Home To-do has a clickable heading and a clear empty state at desktop and 
   await expect(status).toHaveText("You’re up to date");
   await expect(card.locator("[data-todo-summary]")).toHaveText("Tasks & updates");
   await expect(card.locator(".home-unread-dot, .home-notice-count")).toHaveCount(0);
-  await expect.poll(() => status.evaluate(async el => {
-    const image = new Image();
-    image.src = getComputedStyle(el, "::before").backgroundImage.match(/url\("(.+?)"\)/)?.[1] || "";
-    return image.decode().then(() => image.naturalWidth > 0, () => false);
-  })).toBe(true);
+  await expect(status.locator("svg")).toBeVisible();
+  await expect(status.locator("svg")).toHaveCSS("border-radius", "50%");
+  await expect(status).toHaveCSS("background-image", "none");
+  expect(await status.evaluate(el => getComputedStyle(el, "::before").backgroundImage)).toBe("none");
   for (const width of [1180, 390]) {
     await page.setViewportSize({ width, height: 763 });
     await expect(card.getByRole("button", { name: "View all" })).toBeVisible();
@@ -351,6 +350,7 @@ test("Home To-do has a clickable heading and a clear empty state at desktop and 
     await card.screenshot({ path: info.outputPath("todo-clear-" + width + ".png") });
     if (width === 1180) {
       await page.evaluate(() => document.body.classList.add("is-dark-mode"));
+      await expect(status).toHaveCSS("background-image", "none");
       await card.screenshot({ path: info.outputPath("todo-dark.png") });
       await page.evaluate(() => document.body.classList.remove("is-dark-mode"));
     }

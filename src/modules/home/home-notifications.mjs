@@ -91,7 +91,7 @@ export function createHomeNotifications({ doc, openAll, onRead, onReflect }) {
       : preview === null ? '<p role="status">Checking notifications…</p>'
       : preview.length ? preview.map(entry).join("")
       : partial ? '<p role="status">Some notifications are unavailable</p>'
-      : '<div class="home-todo-clear" role="status"><strong>You’re up to date</strong></div>';
+      : `<p class="home-todo-clear" role="status">${homeIcon("check")}You’re up to date</p>`;
     if (lastMarkup === html) return;
     lastMarkup = html;
     root.querySelector(".home-notice-body").innerHTML = html;

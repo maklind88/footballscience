@@ -702,7 +702,9 @@ test("Squad Room uses the same search and group filter for Squad and Training gu
   await expect(row(injured).locator(".squad-return-date")).toContainText("Expected back");
   await expect(row(managedGuest)).toContainText("Managed load");
 
+  await roleFilter.focus();
   await roleFilter.selectOption("forward");
+  await expect(roleFilter).toBeFocused();
   await expect(row(injured)).toHaveCount(0);
   await expect(guestSection).toHaveCount(0);
   await expect(view.getByText("No players found. Adjust the search or filters.")).toBeVisible();
@@ -1190,11 +1192,18 @@ for (const width of [1440, 1024, 390, 320]) {
       const { view, search } = await openSquad(page, mode, width);
       const heading = view.locator(".squad-command-title h1");
       const topline = view.locator(".squad-command-bar");
+      const toolbar = view.getByRole("group", { name: "Squad list controls" });
       const add = view.getByRole("button", { name: "Add player", exact: true });
       const panel = cssRgb(dark ? [36, 39, 45] : [255, 255, 255]);
       const focus = cssRgb(dark ? [120, 181, 255] : [0, 102, 204]);
       await expect(topline).toHaveCSS("background-color", cssRgb(dark ? [16, 17, 18] : [245, 245, 247]));
       await expectContrast(heading, ".squad-command-bar");
+      await expect(toolbar).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(toolbar.getByText("Role", { exact: true })).toBeVisible();
+      await expect(toolbar.getByRole("button", { name: "Archive", exact: true })).toBeVisible();
+      const [searchBox, toolbarBox] = await Promise.all([search.boundingBox(), toolbar.boundingBox()]);
+      expect(mobile ? searchBox.height : searchBox.width).toBeGreaterThanOrEqual(mobile ? 44 : 300);
+      if (!mobile) expect(searchBox.width).toBeLessThan(toolbarBox.width * .6);
       await expectContrast(search, null, "::placeholder");
       const searchIcon = view.locator(".squad-search-icon");
       await expect(searchIcon).toBeVisible();

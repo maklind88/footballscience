@@ -437,7 +437,7 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
     }
     if (roleGroupFilter) {
       setStateValue(state, "PlayerProfilesRoleGroupFilter", roleGroupFilter.value);
-      renderWorkspace();
+      renderRosterListOnly();
     }
   };
 

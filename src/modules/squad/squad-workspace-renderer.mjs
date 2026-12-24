@@ -1,6 +1,10 @@
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { renderSquadAvailabilityPopover } from "./squad-availability-period-controls.mjs";
 
+const filterChevron = `<svg class="squad-toolbar-chevron" viewBox="0 0 16 16" fill="none"
+  stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+  aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg>`;
+
 export function createSquadWorkspaceRenderer(options = {}) {
   const escapeHtml = typeof options.escapeHtml === "function" ? options.escapeHtml : defaultEscapeHtml;
 
@@ -75,11 +79,15 @@ Apply previewed import
       `<option value="${escapeHtml(id)}" title="${escapeHtml(`${startsOn} – ${endsOn}`)}"${id === selected?.id ? " selected" : ""}>${escapeHtml(label)}</option>`
     ).join("");
     return `<div class="squad-archive-season-controls" data-player-profile-archive-season-controls>
+<label class="squad-toolbar-filter squad-season-filter">
+<span class="squad-toolbar-filter-label" aria-hidden="true">Season</span>
 <select data-player-profile-archive-season aria-label="Filter by season" aria-controls="squadRosterPanel"
 ${busy ? 'aria-busy="true"' : ""} ${ready ? "" : "disabled"}>
 <option value=""${selected ? "" : " selected"}>${emptyLabel}</option>
 ${optionsMarkup}
 </select>
+${filterChevron}
+</label>
 ${status === "error" ? `<div class="squad-archive-season-error">
 <span role="status">Could not load seasons.</span>
 <button type="button" data-player-profile-archive-season-retry>Retry</button>
@@ -114,13 +122,13 @@ ${context.canEdit ? "" : "disabled"}
 </button>
 </div>`}
 </header>
-<div class="squad-command-tools" aria-label="Squad list controls">
+<div class="squad-command-tools" role="group" aria-label="Squad list controls">
 <div class="squad-list-tools${archivedView ? " has-archive-season" : ""}">
 <label class="squad-search-field">
 <input
 type="search"
 value="${escapeHtml(context.searchQuery)}"
-placeholder="Search player, role, number..."
+placeholder="Search player, role or number…"
 aria-label="${archivedView ? "Search archived players" : "Search squad"}"
 data-player-profile-search
 />
@@ -129,10 +137,14 @@ data-player-profile-search
 <path d="m16 16 4.5 4.5"/>
 </svg>
 </label>
+<label class="squad-toolbar-filter squad-role-filter">
+<span class="squad-toolbar-filter-label" aria-hidden="true">Role</span>
 <select data-player-profile-role-group-filter aria-label="Filter by role group">
 <option value="all" ${context.roleGroupFilter === "all" ? "selected" : ""}>All</option>
 ${context.roleGroupOptionsMarkup || ""}
 </select>
+${filterChevron}
+</label>
 ${archivedView ? renderArchiveSeasonControls(context.archiveSeasons) : ""}
 <button type="button" class="squad-archive-view-button" data-player-profile-archive-view
 aria-pressed="${archivedView}" aria-controls="squadRosterPanel">

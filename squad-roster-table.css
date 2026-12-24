@@ -756,7 +756,7 @@ body .platform-player-profiles-view.is-active {
   box-shadow: none !important;
 }
 
-.platform-player-profiles-view :is(.squad-command-tools, .squad-profile-tabs, .squad-table th) {
+.platform-player-profiles-view :is(.squad-profile-tabs, .squad-table th) {
   background: var(--fs-control-muted) !important;
   border-color: var(--fs-border) !important;
   color: var(--fs-text-muted) !important;
@@ -824,21 +824,78 @@ body .platform-content .platform-player-profiles-view .squad-command-bar.workspa
   color: var(--fs-control-selection-text) !important;
 }
 
+.platform-player-profiles-view .squad-command-tools {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
 .platform-player-profiles-view .squad-list-tools {
-  grid-template-columns: minmax(0, 1fr) minmax(10rem, 15rem) auto;
+  --squad-toolbar-control-height: 2.4rem;
+  grid-template-columns: minmax(0, 24rem) 10rem minmax(0, 1fr) auto;
+  grid-template-areas: "search role . archive";
+  align-items: center;
+  gap: .5rem;
 }
 
 .platform-player-profiles-view .squad-list-tools.has-archive-season {
-  grid-template-columns: minmax(0, 1fr) minmax(8rem, 13rem) minmax(9rem, 15rem) auto;
+  grid-template-columns: minmax(0, 24rem) 10rem 12rem minmax(0, 1fr) auto;
+  grid-template-areas: "search role season . archive";
 }
 
 .squad-archive-season-controls {
   display: contents;
 }
 
-.squad-archive-season-controls select {
+.platform-player-profiles-view .squad-toolbar-filter {
+  position: relative;
+  display: block;
   min-width: 0;
+}
+
+.squad-role-filter {
+  grid-area: role;
+  --squad-filter-prefix-width: 2.85rem;
+}
+
+.squad-season-filter {
+  grid-area: season;
+  --squad-filter-prefix-width: 3.75rem;
+}
+
+.platform-player-profiles-view .squad-toolbar-filter select {
+  display: block;
+  min-width: 0;
+  appearance: none;
+  padding-inline: var(--squad-filter-prefix-width) 1.7rem;
+  font-weight: 600;
   text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.platform-player-profiles-view .squad-toolbar-filter select:disabled {
+  cursor: default;
+}
+
+.squad-toolbar-filter-label,
+.squad-toolbar-chevron {
+  position: absolute;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  color: var(--fs-text-muted);
+  pointer-events: none;
+}
+
+.squad-toolbar-filter-label {
+  inset-inline-start: .65rem;
+  font-size: .74rem;
+  font-weight: 550;
+}
+
+.squad-toolbar-chevron {
+  inset-inline-end: .6rem;
+  inline-size: .85rem;
+  block-size: .85rem;
 }
 
 .squad-archive-season-error {
@@ -867,22 +924,27 @@ body .platform-content .platform-player-profiles-view .squad-command-bar.workspa
 }
 
 .platform-player-profiles-view .squad-list-tools :is(input, select) {
+  min-height: var(--squad-toolbar-control-height);
+  border-radius: 8px;
+  font-size: .84rem;
   background: var(--fs-input-bg) !important;
-  border-color: var(--squad-control-edge) !important;
+  border-color: var(--fs-border-strong) !important;
   color: var(--fs-text) !important;
   box-shadow: none !important;
 }
 
 .platform-player-profiles-view .squad-archive-view-button {
+  grid-area: archive;
+  justify-self: end;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: .42rem;
-  min-height: 2.25rem;
-  padding-inline: .7rem;
-  border: 1px solid var(--squad-control-edge);
-  border-radius: 7px;
-  background: var(--fs-input-bg);
+  min-height: var(--squad-toolbar-control-height);
+  padding-inline: .75rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
   color: var(--fs-text);
   font-size: .82rem;
   font-weight: 650;
@@ -906,10 +968,22 @@ body .platform-content .platform-player-profiles-view .squad-command-bar.workspa
 }
 
 .squad-archive-view-count {
+  min-inline-size: 1.25rem;
+  padding: .08rem .28rem;
+  border-radius: 4px;
+  background: var(--fs-control-muted);
+  color: var(--fs-text-muted);
+  font-size: .71rem;
   font-variant-numeric: tabular-nums;
 }
 
+.squad-archive-view-button[aria-pressed="true"] .squad-archive-view-count {
+  background: var(--fs-input-bg);
+  color: var(--fs-control-selection-text);
+}
+
 .platform-player-profiles-view .squad-search-field {
+  grid-area: search;
   position: relative;
   display: block;
   min-width: 0;
@@ -1252,23 +1326,36 @@ body.is-dark-mode .platform-player-profiles-view .squad-table tbody td {
   }
 
   .platform-player-profiles-view .squad-list-tools {
+    --squad-toolbar-control-height: 2.75rem;
     grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "search search"
+                         "role archive";
   }
 
   .platform-player-profiles-view .squad-list-tools.has-archive-season {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas: "search search search"
+                         "role season archive";
   }
 
   .squad-archive-season-error {
     grid-row: 3;
   }
 
-  .platform-player-profiles-view .squad-search-field {
-    grid-column: 1 / -1;
+  .platform-player-profiles-view .squad-list-tools:not(.has-archive-season) .squad-role-filter {
+    max-inline-size: 10rem;
   }
 
-  .platform-player-profiles-view .squad-list-tools :is(input, select),
-  .platform-player-profiles-view .squad-archive-view-button,
+  .platform-player-profiles-view .has-archive-season .squad-toolbar-filter-label {
+    inset-block-start: .3rem;
+    transform: none;
+    font-size: .66rem;
+  }
+
+  .platform-player-profiles-view .has-archive-season .squad-toolbar-filter select {
+    padding: .93rem 1.55rem .23rem .65rem;
+  }
+
   .platform-player-profiles-view .squad-command-actions .squad-add-player-trigger {
     min-height: 2.75rem;
   }

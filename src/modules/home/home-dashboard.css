@@ -118,17 +118,20 @@ body.is-dark-mode .home-coach-day {
   padding: 1.4rem 1.55rem;
   color: #fff;
   overflow: hidden;
-  background: linear-gradient(108deg, #131f37 5%, #1a2e51 58%, #2f4a75);
+  background: linear-gradient(108deg, #142540, #1d3656);
 }
 
 .home-banner .home-field {
   position: absolute;
   z-index: -1;
   inset: 0 0 0 auto;
-  width: 51%;
+  width: auto;
+  max-width: 44%;
   height: 100%;
-  opacity: .93;
-  mask-image: linear-gradient(90deg, transparent, #000 32%);
+  color: #c4dcf7;
+  opacity: .12;
+  mask-image: linear-gradient(90deg, transparent, #000 78%);
+  pointer-events: none;
 }
 
 .home-banner :is(.home-date, .home-feature-info, .home-actions) {
@@ -353,7 +356,6 @@ body.is-dark-mode .home-activity-time { background: linear-gradient(115deg, #1b3
 
 @media (max-width: 560px) {
   .home-banner { padding: 1.15rem; min-height: 12.5rem; }
-  .home-banner .home-field { opacity: .62; }
   .home-banner .home-actions { gap: .25rem; }
   .home-coach-day .home-actions button { font-size: .77rem; padding-inline: .5rem; gap: .35rem; }
   .home-meetings { grid-template-columns: minmax(0, 1fr); padding-block: .3rem; }

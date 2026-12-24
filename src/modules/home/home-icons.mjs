@@ -38,8 +38,8 @@ export function homeIcon(name) {
     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name] || icons.cal}"/></svg>`;
 }
 
-export const homeField = `<svg class="home-field" aria-hidden="true" viewBox="0 0 300 190" preserveAspectRatio="xMidYMid slice">
-  <g transform="rotate(-19 176 95)" fill="none" stroke="#dceafe" stroke-width="1.3"><path opacity=".055" stroke-width="30" d="M20-100v400M80-100v400M140-100v400M200-100v400M260-100v400M320-100v400"/>
-  <g opacity=".35"><path d="M25-58H273V250H25ZM151-58v308M273 20H208v153h65M273 59h-24v74h24M208 63a40 40 0 0 0 0 67"/><circle cx="151" cy="96" r="35"/><circle cx="151" cy="96" r="2" fill="#dceafe"/><circle cx="231" cy="96" r="1.7" fill="#dceafe"/></g><path d="M92 138Q132 120 143 60M164 54Q222 49 236 83" stroke="#e5f1ff" stroke-width="1.8" stroke-dasharray="4 5" stroke-linecap="round" opacity=".75"/><path d="m227 80 10 5 1-11" stroke-width="2"/>
-  <g stroke="#c9dcff" fill="#5486ce" stroke-width="2.3"><circle cx="85" cy="141" r="6"/><circle cx="148" cy="46" r="6"/><circle cx="193" cy="119" r="6"/></g>
-  <g fill="#ecf5ff" stroke="#2f588c"><circle cx="113" cy="77" r="5.5"/><circle cx="167" cy="155" r="5.5"/><circle cx="209" cy="73" r="5.5"/></g></g></svg>`;
+export const homeField = `<svg class="home-field" aria-hidden="true" viewBox="0 0 180 240" preserveAspectRatio="xMaxYMid slice">
+  <g transform="rotate(-14 100 120)" fill="none" stroke="currentColor" stroke-width="1.2">
+    <path d="M145-20v280M145 39H79v162h66M145 83h-22v74h22M79 91a36 36 0 0 0 0 58"/>
+    <circle cx="101" cy="120" r="1.8" fill="currentColor" stroke="none"/>
+  </g></svg>`;

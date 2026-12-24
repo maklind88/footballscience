@@ -288,12 +288,29 @@ for (const width of [1470, 1180, 820, 390, 320]) {
     const before = await read();
     await expect(rows).toHaveCount(3);
     const order = await rows.evaluateAll(nodes => nodes.map(node => node.ariaLabel));
+    const shoulder = rows.filter({ hasText: "Shoulder injury" });
+    const schedule = shoulder.getByRole("button", { name: /Set review date for Design Player 3/ });
+    await expect(schedule).toBeVisible();
+    await expect(shoulder.locator(".medical-case-step")).toHaveAttribute("data-medical-rtp-focus", "start");
+    if (width >= 820) {
+      const clearance = await shoulder.locator("summary").boundingBox();
+      const actions = await shoulder.locator(".medical-case-actions").boundingBox();
+      expect(clearance.x + clearance.width).toBeLessThanOrEqual(actions.x);
+      expect(Math.abs(clearance.y + clearance.height / 2 - actions.y - actions.height / 2)).toBeLessThan(2);
+    }
     for (const dark of [false, true]) {
       await setMedicalTheme(page, dark);
       await expectPageFits(page);
       expect(await list.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
       await page.screenshot({ path: testInfo.outputPath(`cases-${width}-${dark}.png`), fullPage: true });
     }
+    await schedule.click();
+    const editor = page.locator("#medicalInjuryPlanForm");
+    await expect(editor.locator('[name="injuryType"]')).toHaveValue("Shoulder injury");
+    await expect(editor.locator('[name="reviewDate"]')).toBeFocused();
+    await expect(editor.locator('[name="reviewDate"]')).toBeInViewport();
+    await page.locator(".medical-modal-card .medical-modal-close").click();
+    expect(await read()).toEqual(before);
     for (const [key, injury] of [["overdue", "Knee"], ["unscheduled", "Shoulder"], ["today", "Ankle"], ["hold", "Ankle"]]) {
       await filter.selectOption(key);
       await expect(rows).toHaveCount(1);
@@ -307,6 +324,9 @@ for (const width of [1470, 1180, 820, 390, 320]) {
     await search.fill("ankle");
     await rows.locator("summary").click();
     await expect(rows.locator(".medical-case-checks")).toBeVisible();
+    const checks = await rows.locator(".medical-case-checks").boundingBox();
+    expect(checks.width).toBeGreaterThan((await rows.boundingBox()).width * .9);
+    await page.screenshot({ path: testInfo.outputPath(`case-open-${width}.png`), fullPage: true });
     await expectPageFits(page);
     await rows.locator(".medical-case-actions [data-medical-edit-injury-plan]").click();
     const dialog = page.locator(".medical-modal-card");

@@ -120,7 +120,8 @@ export function createPeriodizationSessionBridge(options = {}) {
     }
   }
 
-  function refreshEditSurfaces(changedKey = "") {
+  function refreshEditSurfaces(changedKey = "", field) {
+    if (field) options.renderer?.refreshEditSummary?.(field, changedKey);
     refreshSummaryCard();
     options.refreshMatchDayChip?.();
     refreshDependentFields(changedKey);
@@ -252,7 +253,7 @@ export function createPeriodizationSessionBridge(options = {}) {
         },
         false
       );
-      refreshEditSurfaces(fieldKey);
+      refreshEditSurfaces(fieldKey, customField);
       if (isTextEditingField(customField)) clearTextDraft(customField);
       return true;
     }
@@ -267,7 +268,7 @@ export function createPeriodizationSessionBridge(options = {}) {
     const fieldKey = field.dataset.periodizationField;
     const value = options.isMultiField?.(fieldKey) ? options.getMultiFieldValue?.(field, overlayDate) : field.value;
     options.writeDay?.(overlayDate, { [fieldKey]: value }, false);
-    refreshEditSurfaces(fieldKey);
+    refreshEditSurfaces(fieldKey, field);
     if (isTextEditingField(field)) clearTextDraft(field);
     return true;
   }
@@ -295,13 +296,13 @@ export function createPeriodizationSessionBridge(options = {}) {
           { [customField.dataset.periodizationCustomField]: options.getCustomFieldValue?.(customField, overlayDate) },
           false
         );
-        refreshEditSurfaces(customField.dataset.periodizationCustomField);
+        refreshEditSurfaces(customField.dataset.periodizationCustomField, customField);
         clearTextDraft(customField);
       } else {
         const fieldKey = field.dataset.periodizationField;
         const value = options.isMultiField?.(fieldKey) ? options.getMultiFieldValue?.(field, overlayDate) : field.value;
         options.writeDay?.(overlayDate, { [fieldKey]: value }, false);
-        refreshEditSurfaces(fieldKey);
+        refreshEditSurfaces(fieldKey, field);
         clearTextDraft(field);
       }
       field.blur?.();

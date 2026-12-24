@@ -1,11 +1,10 @@
 import { periodizationOptionLibrary } from "./periodization-state.mjs";
 
-// Both editors share the controls. Only the Periodization board uses the coach order and folds.
-export function renderEditForm(day, board, {
+export function renderEditForm(day, {
   renderSelectField, renderTextField, renderTextAreaField, multi, getLoadTone, renderPreview,
 }) {
   const select = (label, key, className = "") => renderSelectField(label, key, day[key],
-    periodizationOptionLibrary[key], className, board ? renderPreview(key, day[key]) : "");
+    periodizationOptionLibrary[key], className, renderPreview(key, day[key]));
   const text = (label, key) => renderTextField(label, key, day[key]);
   const notes = (label, key, className = "") => renderTextAreaField(label, key, day[key], className);
   const block = (label, key) => renderTextField(label, key, day[key], "periodizationBlockOptions");
@@ -17,8 +16,7 @@ export function renderEditForm(day, board, {
   const nutrition = text("Nutrition Plan", "nutritionPlan");
   const load = select("Physical Load", "physicalLoad", `is-load-${getLoadTone(day.physicalLoad)}`);
   const pitch = select("Pitch Size", "pitchSize");
-  const setup = board ? [schedule, type, md, season, load, pitch, nutrition]
-    : [season, schedule, md, type, nutrition, load, pitch];
+  const setup = [schedule, type, md, season, load, pitch, nutrition];
   const tactical = [multi("matchPhases"), multi("subPhases"), text("GK Focus", "gkFocus"),
     multi("teamPrinciples"), multi("miniGamePrinciples")];
   const preparation = [select("Pre-Training Video", "preTrainingVideo"), text("Psychological Focus", "psychologicalFocus"),
@@ -30,17 +28,17 @@ export function renderEditForm(day, board, {
 
   function group(key, title, fields, fold = false) {
     const grid = `<div class="periodization-field-grid${key === "blocks" ? " periodization-block-grid" : ""}">${fields.join("")}</div>`;
-    if (!board) return `<section class="periodization-form-section"><h3>${title}</h3>${grid}</section>`;
     if (fold) return `<details data-edit-section="${key}"><summary>${title}</summary>${grid}</details>`;
     return `<section data-edit-section="${key}"><h3>${title}</h3>${grid}</section>`;
   }
 
   const prep = group("preparation", "Preparation", preparation, true);
-  const focus = group("tactical", board ? "Tactical focus" : "Tactical Focus", tactical);
+  const focus = group("tactical", "Tactical focus", tactical);
   return `<div class="periodization-form-grid">
-    ${group("setup", board ? "Day setup" : "Day Setup", setup)}
-    ${board ? focus + prep : prep + focus}
-    ${group("blocks", board ? "Training blocks" : "Training Blocks", blocks, true)}
+    ${group("setup", "Day setup", setup)}
+    ${focus}
+    ${prep}
+    ${group("blocks", "Training blocks", blocks, true)}
     ${group("links", "Links", links, true)}
   </div>`;
 }

@@ -193,7 +193,7 @@ body .platform-periodization-view.is-active {
   box-shadow: none !important;
 }
 
-body .platform-periodization-view .periodization-shell :is(
+body :is(.platform-periodization-view .periodization-shell, .session-periodization-overlay) :is(
   .periodization-hero-card, .periodization-board, .periodization-microcycle-card,
   .periodization-day-panel, .periodization-choice-menu
 ) {
@@ -203,7 +203,7 @@ body .platform-periodization-view .periodization-shell :is(
   box-shadow: none !important;
 }
 
-.platform-periodization-view .periodization-shell :is(
+:is(.platform-periodization-view .periodization-shell, .session-periodization-overlay) :is(
   .periodization-microcycle-head, .periodization-day-view-hero > div,
   .periodization-view-section, .periodization-view-item, .periodization-form-section,
   .periodization-edit-context .periodization-microcycle-metric,
@@ -224,19 +224,20 @@ body .platform-periodization-view .periodization-shell :is(
   background: var(--fs-panel-bg-strong) !important;
 }
 
-.platform-periodization-view .periodization-day-overlay {
+.platform-periodization-view .periodization-day-overlay,
+.session-periodization-overlay {
   background: var(--fs-overlay) !important;
   z-index: 230;
 }
 
-.platform-periodization-view .periodization-shell :is(
+:is(.platform-periodization-view .periodization-shell, .session-periodization-overlay) :is(
   .schedule-title, .periodization-microcycle-head strong, .periodization-day-panel-head h2,
   .periodization-day-view-hero strong, .periodization-view-item strong, .periodization-microcycle-metric strong
 ) {
   color: var(--fs-text-strong) !important;
 }
 
-.platform-periodization-view .periodization-shell :is(
+:is(.platform-periodization-view .periodization-shell, .session-periodization-overlay) :is(
   .placeholder-tag, .periodization-microcycle-head span, .periodization-microcycle-head p,
   .periodization-day-topline strong, .periodization-day-detail small, .periodization-day-panel-head span,
   .periodization-day-view-hero > div > span:first-child, .periodization-view-section h3,
@@ -288,26 +289,26 @@ body .platform-periodization-view .periodization-shell :is(
   letter-spacing: 0;
 }
 
-.platform-periodization-view .periodization-shell :is(.periodization-day-edit, .periodization-overlay-close) {
+:is(.platform-periodization-view .periodization-shell, .session-periodization-overlay) :is(.periodization-day-edit, .periodization-overlay-close) {
   background: var(--fs-button-bg) !important;
   border-color: var(--fs-border) !important;
   color: var(--fs-text-strong) !important;
 }
 
-.platform-periodization-view .periodization-shell :is(.periodization-day-edit, .periodization-overlay-close):hover:not(:disabled) {
+:is(.platform-periodization-view .periodization-shell, .session-periodization-overlay) :is(.periodization-day-edit, .periodization-overlay-close):hover:not(:disabled) {
   background: var(--fs-button-bg-hover) !important;
 }
 
-.platform-periodization-view .periodization-shell .periodization-overlay-action {
+:is(.platform-periodization-view .periodization-shell, .session-periodization-overlay) .periodization-overlay-action {
   background: var(--fs-control-action) !important;
   color: var(--fs-control-action-text) !important;
 }
 
-.platform-periodization-view .periodization-shell .periodization-overlay-action:hover {
+:is(.platform-periodization-view .periodization-shell, .session-periodization-overlay) .periodization-overlay-action:hover {
   background: var(--fs-control-action-hover) !important;
 }
 
-.platform-periodization-view .periodization-shell :is(
+:is(.platform-periodization-view .periodization-shell, .session-periodization-overlay) :is(
   .periodization-multi-trigger,
   .periodization-field :is(input:not([type=checkbox]), select, textarea)
 ) {
@@ -316,23 +317,23 @@ body .platform-periodization-view .periodization-shell :is(
   color: var(--fs-text) !important;
 }
 
-.platform-periodization-view .periodization-shell .periodization-choice-option {
+:is(.platform-periodization-view .periodization-shell, .session-periodization-overlay) .periodization-choice-option {
   color: var(--fs-text) !important;
 }
 
-.platform-periodization-view .periodization-shell :is(
+:is(.platform-periodization-view .periodization-shell, .session-periodization-overlay) :is(
   .periodization-choice-option:has(input:checked), .periodization-multi-value-list i
 ) {
   background: var(--fs-control-selection) !important;
   color: var(--fs-control-selection-text) !important;
 }
 
-.platform-periodization-view .periodization-shell .periodization-choice-option input[type=checkbox]:checked {
+:is(.platform-periodization-view .periodization-shell, .session-periodization-overlay) .periodization-choice-option input[type=checkbox]:checked {
   background: var(--fs-control-action) !important;
   border-color: var(--fs-control-action) !important;
 }
 
-.platform-periodization-view .periodization-shell .periodization-choice-option input[type=checkbox]:checked::after {
+:is(.platform-periodization-view .periodization-shell, .session-periodization-overlay) .periodization-choice-option input[type=checkbox]:checked::after {
   color: var(--fs-control-action-text);
 }
 
@@ -359,7 +360,7 @@ html body.is-dark-mode.has-dashboard-chat-widget.is-dashboard-chat-closed[data-a
   background: transparent !important;
 }
 
-.platform-periodization-view .periodization-shell :is(button, input, select, textarea):focus-visible {
+:is(.platform-periodization-view .periodization-shell, .session-periodization-overlay) :is(button, input, select, textarea):focus-visible {
   outline: 2px solid var(--fs-control-action) !important;
   outline-offset: 2px;
 }
@@ -800,11 +801,12 @@ body.is-dark-mode .platform-periodization-view .periodization-day-card:is(.is-se
 .periodization-disclosure th small { display: block; }
 
 @media (max-width: 820px) {
-  .platform-periodization-view .periodization-day-overlay {
+  .platform-periodization-view .periodization-day-overlay,
+  .session-periodization-overlay {
     bottom: var(--platform-mobile-rail-height, 0px);
     padding: .75rem;
   }
-  .platform-periodization-view .periodization-day-panel.is-overlay {
+  :is(.platform-periodization-view, .session-periodization-overlay) .periodization-day-panel.is-overlay {
     max-height: calc(100dvh - var(--platform-mobile-rail-height, 0px) - 1.5rem);
     overscroll-behavior: contain;
     scroll-padding-block: 1rem 3rem;

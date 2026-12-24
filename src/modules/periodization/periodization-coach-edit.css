@@ -1,5 +1,5 @@
-/* Day editor on the board only. Sessions keeps the shared controls in its own layout. */
-#periodizationBoard .periodization-coach-edit {
+/* Shared day panel in Periodization and Session Planner. */
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit {
   container-type: inline-size;
   display: block;
   padding: 0 1.5rem .65rem;
@@ -9,22 +9,22 @@
   color: var(--fs-text);
 }
 
-#periodizationBoard .periodization-coach-edit .pe-top {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit .pe-top {
   position: sticky;
   top: 0;
   z-index: 25;
   background: var(--fs-panel-bg-strong);
 }
 
-#periodizationBoard .periodization-coach-edit .periodization-day-feedback {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit .periodization-day-feedback {
   margin: 0;
   padding-bottom: .55rem;
   flex-wrap: wrap;
 }
 
-#periodizationBoard .periodization-coach-edit .periodization-day-panel-head { padding: 1rem 0; }
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit .periodization-day-panel-head { padding: 1rem 0; }
 
-#periodizationBoard .periodization-coach-edit :is(.periodization-microcycle-metric small, .periodization-field > span:first-child) {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit :is(.periodization-microcycle-metric small, .periodization-field > span:first-child) {
   font-size: .8rem;
   font-weight: 550;
   color: var(--fs-text-muted);
@@ -33,20 +33,20 @@
   text-transform: none;
 }
 
-#periodizationBoard .periodization-coach-edit .periodization-overlay-actions {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit .periodization-overlay-actions {
   flex: none;
   align-items: center;
   gap: .25rem;
 }
 
-#periodizationBoard .periodization-coach-edit .periodization-overlay-actions button {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit .periodization-overlay-actions button {
   min-height: 44px;
   min-width: 44px;
   border-radius: 7px;
   box-shadow: none;
 }
 
-#periodizationBoard .periodization-coach-edit .periodization-overlay-action {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit .periodization-overlay-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -59,7 +59,7 @@
   font-weight: 600;
 }
 
-#periodizationBoard .periodization-coach-edit :is(.periodization-overlay-action, .periodization-day-clear) svg {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit :is(.periodization-overlay-action, .periodization-day-clear) svg {
   width: 17px;
   height: 17px;
   stroke: currentColor;
@@ -67,11 +67,11 @@
   fill: none;
 }
 
-#periodizationBoard .periodization-coach-edit .periodization-overlay-action:hover {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit .periodization-overlay-action:hover {
   background: var(--fs-button-bg-hover) !important;
 }
 
-#periodizationBoard .periodization-coach-edit .periodization-edit-context {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit .periodization-edit-context {
   display: block;
   margin: 0;
   padding: 0;
@@ -79,7 +79,7 @@
   background: var(--fs-control-muted);
 }
 
-#periodizationBoard .pe-week {
+:is(#periodizationBoard, .session-periodization-overlay) .pe-week {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
@@ -88,7 +88,7 @@
   gap: .35rem 1rem;
 }
 
-#periodizationBoard .pe-week .periodization-microcycle-metric {
+:is(#periodizationBoard, .session-periodization-overlay) .pe-week .periodization-microcycle-metric {
   display: flex;
   flex: 0 1 auto;
   align-items: baseline;
@@ -98,7 +98,7 @@
   max-width: 100%;
 }
 
-#periodizationBoard .pe-week .periodization-microcycle-metric strong {
+:is(#periodizationBoard, .session-periodization-overlay) .pe-week .periodization-microcycle-metric strong {
   font-size: .86rem;
   font-weight: 620;
   line-height: 1.25;
@@ -106,15 +106,15 @@
   overflow-wrap: anywhere;
 }
 
-#periodizationBoard .periodization-coach-edit .periodization-form-grid {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit .periodization-form-grid {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
   border-bottom: 1px solid var(--fs-border);
 }
 
-#periodizationBoard [data-edit-section] { min-width: 0; }
-#periodizationBoard [data-edit-section] + [data-edit-section] { border-top: 1px solid var(--fs-border); }
-#periodizationBoard [data-edit-section] > :is(h3, summary) {
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] { min-width: 0; }
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] + [data-edit-section] { border-top: 1px solid var(--fs-border); }
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] > :is(h3, summary) {
   margin: 0;
   font-size: 1rem;
   line-height: 1.3;
@@ -123,8 +123,8 @@
   text-transform: none;
   color: var(--fs-text-strong);
 }
-#periodizationBoard [data-edit-section] > h3 { padding: 1.15rem 0 .75rem; }
-#periodizationBoard [data-edit-section] > summary {
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] > h3 { padding: 1.15rem 0 .75rem; }
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -134,8 +134,8 @@
   font-size: .94rem;
 }
 
-#periodizationBoard [data-edit-section] > summary::-webkit-details-marker { display: none; }
-#periodizationBoard [data-edit-section] > summary::after {
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] > summary::-webkit-details-marker { display: none; }
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] > summary::after {
   content: "";
   margin-inline-end: .6rem;
   width: .5rem;
@@ -144,28 +144,28 @@
   border-width: 0 1.5px 1.5px 0;
   transform: translateY(-2px) rotate(45deg);
 }
-#periodizationBoard [data-edit-section][open] > summary::after { transform: translateY(2px) rotate(225deg); }
-#periodizationBoard [data-edit-section] > summary:hover { color: var(--fs-control-action); }
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section][open] > summary::after { transform: translateY(2px) rotate(225deg); }
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] > summary:hover { color: var(--fs-control-action); }
 
-#periodizationBoard [data-edit-section] .periodization-field-grid {
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] .periodization-field-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: .8rem;
   align-items: start;
   padding-bottom: 1.2rem;
 }
 
-#periodizationBoard details[data-edit-section] .periodization-field-grid {
+:is(#periodizationBoard, .session-periodization-overlay) details[data-edit-section] .periodization-field-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-#periodizationBoard [data-edit-section="preparation"] .periodization-field-textarea { grid-column: auto; }
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section="preparation"] .periodization-field-textarea { grid-column: auto; }
 
-#periodizationBoard [data-edit-section] :is(.periodization-field-wide, label:has([data-periodization-field="nutritionPlan"], [data-periodization-field="warmUp"])),
-#periodizationBoard [data-edit-section="links"] label {
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] :is(.periodization-field-wide, label:has([data-periodization-field="nutritionPlan"], [data-periodization-field="warmUp"])),
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section="links"] label {
   grid-column: 1 / -1;
 }
 
-#periodizationBoard [data-edit-section] .periodization-field {
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] .periodization-field {
   position: relative;
   min-width: 0;
   gap: .32rem;
@@ -173,7 +173,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-#periodizationBoard [data-edit-section] :is(.periodization-multi-trigger, input:not([type=checkbox]), textarea) {
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] :is(.periodization-multi-trigger, input:not([type=checkbox]), textarea) {
   min-width: 0;
   min-height: 2.5rem;
   padding: .5rem .65rem;
@@ -184,17 +184,17 @@
   box-shadow: none;
 }
 
-#periodizationBoard [data-edit-section] textarea { resize: vertical; }
-#periodizationBoard [data-edit-section] input[list]::-webkit-calendar-picker-indicator {
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] textarea { resize: vertical; }
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] input[list]::-webkit-calendar-picker-indicator {
   opacity: .55;
   cursor: pointer;
 }
-#periodizationBoard .periodization-coach-edit :is(summary, button, input, textarea):focus-visible {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit :is(summary, button, input, textarea):focus-visible {
   outline: 2px solid var(--fs-focus, #0066cc);
   outline-offset: 2px;
 }
 
-#periodizationBoard [data-edit-section] .pe-preview {
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] .pe-preview {
   position: absolute;
   left: .6rem;
   bottom: 0;
@@ -204,19 +204,19 @@
   pointer-events: none;
 }
 
-#periodizationBoard [data-edit-section] input:has(+ .pe-preview:not(:empty)) { padding-left: 3.4rem; }
-#periodizationBoard .pe-preview .periodization-load-meter { display: flex; }
-#periodizationBoard .pe-preview .periodization-load-label { display: none; }
-#periodizationBoard .pe-preview :is(.periodization-load-gauge, .periodization-pitch-icon) {
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] input:has(+ .pe-preview:not(:empty)) { padding-left: 3.4rem; }
+:is(#periodizationBoard, .session-periodization-overlay) .pe-preview .periodization-load-meter { display: flex; }
+:is(#periodizationBoard, .session-periodization-overlay) .pe-preview .periodization-load-label { display: none; }
+:is(#periodizationBoard, .session-periodization-overlay) .pe-preview :is(.periodization-load-gauge, .periodization-pitch-icon) {
   width: 2.25rem;
   flex: none;
   height: 1.3rem;
   box-shadow: none;
 }
-#periodizationBoard .pe-preview .periodization-load-needle { height: 1rem; }
+:is(#periodizationBoard, .session-periodization-overlay) .pe-preview .periodization-load-needle { height: 1rem; }
 
-#periodizationBoard [data-edit-section] .periodization-multi-trigger { padding: .35rem .6rem; }
-#periodizationBoard [data-edit-section] .periodization-multi-value-list :is(i, em) {
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] .periodization-multi-trigger { padding: .35rem .6rem; }
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] .periodization-multi-value-list :is(i, em) {
   font-size: .83rem;
   font-weight: 550;
   border-radius: 5px;
@@ -224,7 +224,7 @@
   overflow-wrap: anywhere;
 }
 
-#periodizationBoard [data-edit-section] .periodization-choice-menu {
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] .periodization-choice-menu {
   position: static;
   max-height: 13rem;
   gap: .18rem;
@@ -232,7 +232,7 @@
   overscroll-behavior: contain;
 }
 
-#periodizationBoard [data-edit-section] .periodization-choice-option {
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] .periodization-choice-option {
   font-size: .88rem;
   font-weight: 500;
   border-radius: 5px;
@@ -240,16 +240,16 @@
   min-height: 36px;
 }
 
-#periodizationBoard [data-edit-section] .periodization-custom-list-input {
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] .periodization-custom-list-input {
   font-weight: 500 !important;
   border-style: solid !important;
 }
 
-#periodizationBoard [data-edit-section] [aria-expanded="false"] ~ .periodization-custom-list-input {
+:is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] [aria-expanded="false"] ~ .periodization-custom-list-input {
   display: none;
 }
 
-#periodizationBoard .periodization-coach-edit .periodization-day-clear {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit .periodization-day-clear {
   display: flex;
   align-items: center;
   margin: .5rem 0 0 auto;
@@ -262,51 +262,51 @@
   font-weight: 550;
 }
 
-#periodizationBoard .periodization-coach-edit .periodization-day-clear:hover {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit .periodization-day-clear:hover {
   color: var(--fs-danger);
   background: var(--fs-control-muted);
 }
 
 @container (max-width: 42rem) {
-  #periodizationBoard [data-edit-section] .periodization-field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #periodizationBoard [data-edit-section="tactical"] > div > label { grid-column: 1 / -1; }
+  :is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] .periodization-field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(#periodizationBoard, .session-periodization-overlay) [data-edit-section="tactical"] > div > label { grid-column: 1 / -1; }
 }
 
 @media (max-width: 700px) {
-  #periodizationBoard .periodization-coach-edit { padding-inline: 1rem; scroll-padding-top: 9rem; }
-  #periodizationBoard .periodization-coach-edit .periodization-day-panel-head { padding-block: .75rem .65rem; }
-  #periodizationBoard [data-edit-section] :is(input:not([type=checkbox]), textarea, .periodization-multi-trigger) {
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit { padding-inline: 1rem; scroll-padding-top: 9rem; }
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit .periodization-day-panel-head { padding-block: .75rem .65rem; }
+  :is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] :is(input:not([type=checkbox]), textarea, .periodization-multi-trigger) {
     min-height: 44px;
     font-size: 16px !important;
   }
-  #periodizationBoard [data-edit-section] .pe-preview { height: 44px; }
-  #periodizationBoard [data-edit-section] .periodization-choice-option { min-height: 44px; }
+  :is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] .pe-preview { height: 44px; }
+  :is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] .periodization-choice-option { min-height: 44px; }
 }
 
 @container (max-width: 33rem) {
-  #periodizationBoard .periodization-coach-edit .periodization-overlay-action { padding-inline: .5rem; }
-  #periodizationBoard .pe-week { gap: .35rem .75rem; }
-  #periodizationBoard [data-edit-section] .periodization-field-grid { gap: .75rem .6rem; }
-  #periodizationBoard [data-edit-section="setup"] label:has([data-periodization-field="matchDay"], [data-periodization-field="seasonPhase"]),
-  #periodizationBoard [data-edit-section="tactical"] .periodization-field,
-  #periodizationBoard details[data-edit-section] .periodization-field { grid-column: 1 / -1; }
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit .periodization-overlay-action { padding-inline: .5rem; }
+  :is(#periodizationBoard, .session-periodization-overlay) .pe-week { gap: .35rem .75rem; }
+  :is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] .periodization-field-grid { gap: .75rem .6rem; }
+  :is(#periodizationBoard, .session-periodization-overlay) [data-edit-section="setup"] label:has([data-periodization-field="matchDay"], [data-periodization-field="seasonPhase"]),
+  :is(#periodizationBoard, .session-periodization-overlay) [data-edit-section="tactical"] .periodization-field,
+  :is(#periodizationBoard, .session-periodization-overlay) details[data-edit-section] .periodization-field { grid-column: 1 / -1; }
 }
 
 @container (max-width: 27rem) {
-  #periodizationBoard [data-edit-section="setup"] .periodization-field-grid:has(.pe-preview.is-wide) label:has(.pe-preview) {
+  :is(#periodizationBoard, .session-periodization-overlay) [data-edit-section="setup"] .periodization-field-grid:has(.pe-preview.is-wide) label:has(.pe-preview) {
     grid-column: 1 / -1;
   }
-  #periodizationBoard [data-edit-section] input:has(+ .pe-preview:not(:empty)) { padding-left: 2.8rem; }
-  #periodizationBoard [data-edit-section] .pe-preview { left: .4rem; }
-  #periodizationBoard .pe-preview :is(.periodization-load-gauge, .periodization-pitch-icon) { width: 2rem; height: 1.15rem; }
-  #periodizationBoard .pe-preview .periodization-load-needle { height: .88rem; }
+  :is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] input:has(+ .pe-preview:not(:empty)) { padding-left: 2.8rem; }
+  :is(#periodizationBoard, .session-periodization-overlay) [data-edit-section] .pe-preview { left: .4rem; }
+  :is(#periodizationBoard, .session-periodization-overlay) .pe-preview :is(.periodization-load-gauge, .periodization-pitch-icon) { width: 2rem; height: 1.15rem; }
+  :is(#periodizationBoard, .session-periodization-overlay) .pe-preview .periodization-load-needle { height: .88rem; }
 }
 
 @container (max-width: 19.5rem) {
-  #periodizationBoard [data-edit-section="setup"] .periodization-field { grid-column: 1 / -1; }
+  :is(#periodizationBoard, .session-periodization-overlay) [data-edit-section="setup"] .periodization-field { grid-column: 1 / -1; }
 }
 
 @media (max-height: 480px) {
-  #periodizationBoard .periodization-coach-edit .pe-top:has([data-periodization-cleared][hidden]) { position: static; }
-  #periodizationBoard .periodization-coach-edit { scroll-padding-top: 1rem; }
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit .pe-top:has([data-periodization-cleared][hidden]) { position: static; }
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-coach-edit { scroll-padding-top: 1rem; }
 }

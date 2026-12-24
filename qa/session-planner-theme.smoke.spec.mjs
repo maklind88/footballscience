@@ -44,6 +44,27 @@ const availabilityFills = [
   [100, [220, 252, 231], [21, 128, 61, 0.24]],
 ];
 
+async function expectPeriodizationDay(overlay, exerciseTitle) {
+  const panel = overlay.getByRole("complementary", { name: "Selected training day" });
+  await expect(panel.getByRole("heading", { name: "Tuesday, December 1", exact: true })).toBeVisible();
+  await expect(panel.locator("[data-periodization-adjacent], [data-periodization-history], [data-periodization-review]")).toHaveCount(0);
+  const focus = panel.locator(".pv-priorities .pv-focus strong");
+  await expect(focus).toHaveText("Build Up, Creating Phase");
+  await expectReadable(focus);
+  await expect(panel.locator(".pv-blocks h3 small")).toHaveText("35 min");
+  const order = panel.locator(".pv-order");
+  await expect(order.locator("strong")).toHaveText([exerciseTitle, "Small-sided game"]);
+  await expect(order.locator("li > small")).toHaveText(["15 min", "20 min"]);
+  await expect(order.locator("time")).toHaveCount(0);
+  await expect(order.locator("li").first()).toHaveCSS("display", "grid");
+
+  const video = panel.getByText("Breaking the first line and creating options behind it", { exact: true });
+  await expect(video).toBeHidden();
+  await panel.locator("summary").filter({ hasText: "Preparation" }).click();
+  await expect(video).toBeVisible();
+  expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+}
+
 async function expectOverviewHeading(overview, minutes, matchDay = "") {
   const heading = overview.locator(".session-overview-heading");
   const badge = heading.locator(".session-matchday-chip");
@@ -688,9 +709,10 @@ for (const viewport of [
       await add.click();
       await periodization.click();
       const plan = root.locator("[data-session-periodization-overlay]");
-      await expect(plan).toBeVisible();
+      await expectPeriodizationDay(plan, exerciseTitle);
       await plan.locator("[data-periodization-close]").click();
       await expect(plan).toHaveCount(0);
+      await expect(root.locator(`[data-session-date="${date}"]`)).toHaveClass(/is-active/);
 
       const phase = root.locator('[data-session-multiselect-toggle="phase"]');
       await phase.click();

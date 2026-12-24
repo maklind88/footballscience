@@ -1,5 +1,5 @@
-/* The board shares its day heading and summary between reading and editing. */
-#periodizationBoard .periodization-day-view-panel {
+/* Shared day panel in Periodization and Session Planner. */
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-panel {
   container-type: inline-size;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
@@ -8,25 +8,25 @@
   overscroll-behavior: contain;
 }
 
-#periodizationBoard .periodization-day-panel-head {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-day-panel-head {
   margin-bottom: 0;
   gap: .5rem;
   align-items: center;
 }
 
-#periodizationBoard .periodization-day-panel-head > div:first-child {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-day-panel-head > div:first-child {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-#periodizationBoard .periodization-day-panel-head h2 {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-day-panel-head h2 {
   font-size: 1.45rem;
   margin-top: .15rem;
   font-weight: 700;
   line-height: 1.2;
 }
 
-#periodizationBoard :is(.periodization-day-panel-head > div:first-child > span, .periodization-day-view-hero > div > span:first-child, .periodization-view-item > span) {
+:is(#periodizationBoard, .session-periodization-overlay) :is(.periodization-day-panel-head > div:first-child > span, .periodization-day-view-hero > div > span:first-child, .periodization-view-item > span) {
   font-weight: 550;
   font-size: .8rem;
   letter-spacing: 0;
@@ -34,7 +34,7 @@
   text-transform: none;
 }
 
-#periodizationBoard .periodization-day-view-hero {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-hero {
   --pv-icon: 3.5rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: 0;
@@ -43,7 +43,7 @@
   padding-block: .75rem;
 }
 
-#periodizationBoard .periodization-day-view-hero > div {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-hero > div {
   border: 0;
   border-radius: 0;
   gap: .3rem;
@@ -56,17 +56,17 @@
   overflow-wrap: anywhere;
 }
 
-#periodizationBoard .periodization-day-view-hero > div + div {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-hero > div + div {
   border-inline-start: 1px solid var(--fs-border);
 }
 
-#periodizationBoard .periodization-day-view-hero strong {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-hero strong {
   font-size: 1rem;
   font-weight: 700;
   line-height: 1.25;
 }
 
-#periodizationBoard .pv-identity {
+:is(#periodizationBoard, .session-periodization-overlay) .pv-identity {
   display: flex;
   align-items: baseline;
   justify-content: center;
@@ -75,32 +75,32 @@
   max-width: 100%;
 }
 
-#periodizationBoard .periodization-day-view-hero :is(.periodization-load-meter.is-large, .periodization-view-pitch strong) {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-hero :is(.periodization-load-meter.is-large, .periodization-view-pitch strong) {
   min-height: 0;
   height: auto;
   gap: .5rem;
 }
 
-#periodizationBoard .periodization-day-view-hero :is(.periodization-load-gauge, .periodization-pitch-icon) {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-hero :is(.periodization-load-gauge, .periodization-pitch-icon) {
   width: var(--pv-icon);
   height: calc(var(--pv-icon) * .56);
 }
 
-#periodizationBoard .periodization-day-view-hero .periodization-load-needle { height: calc(var(--pv-icon) * .44); }
-#periodizationBoard .periodization-view-pitch .periodization-pitch-icon::after {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-hero .periodization-load-needle { height: calc(var(--pv-icon) * .44); }
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-view-pitch .periodization-pitch-icon::after {
   width: calc(var(--pv-icon) * .26);
   height: calc(var(--pv-icon) * .26);
 }
 
-#periodizationBoard .periodization-day-view-hero .periodization-load-label {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-hero .periodization-load-label {
   color: var(--fs-text-strong) !important;
   font-size: .94rem;
   font-weight: 650;
   white-space: normal;
 }
 
-#periodizationBoard .pv-schedule small { color: var(--fs-text-muted); }
-#periodizationBoard .periodization-view-microcycle .periodization-microcycle-load-rail {
+:is(#periodizationBoard, .session-periodization-overlay) .pv-schedule small { color: var(--fs-text-muted); }
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-view-microcycle .periodization-microcycle-load-rail {
   max-width: 16rem;
   justify-self: center;
   column-gap: .15rem;
@@ -110,7 +110,7 @@
   border-radius: 0;
 }
 
-#periodizationBoard .periodization-view-microcycle .periodization-microcycle-load-day i {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-view-microcycle .periodization-microcycle-load-day i {
   width: min(100%, 1rem);
   min-height: 2px;
   justify-self: center;
@@ -118,11 +118,11 @@
   box-shadow: none;
 }
 
-#periodizationBoard .periodization-view-microcycle .periodization-microcycle-load-day.is-score-0 i {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-view-microcycle .periodization-microcycle-load-day.is-score-0 i {
   background: var(--fs-text-muted);
 }
 
-#periodizationBoard .periodization-view-microcycle .periodization-microcycle-load-day small {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-view-microcycle .periodization-microcycle-load-day small {
   white-space: nowrap;
   letter-spacing: 0;
   font-weight: 600;
@@ -130,13 +130,13 @@
   font-size: .625rem;
 }
 
-#periodizationBoard .periodization-day-view-grid {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-grid {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
 }
 
-#periodizationBoard .periodization-view-section,
-#periodizationBoard .periodization-view-item {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-view-section,
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-view-item {
   border-radius: 0;
   padding: 0;
   background: transparent !important;
@@ -144,17 +144,17 @@
   border: none;
 }
 
-#periodizationBoard .periodization-view-section,
-#periodizationBoard .pv-priorities {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-view-section,
+:is(#periodizationBoard, .session-periodization-overlay) .pv-priorities {
   padding: .8rem 0;
   gap: .45rem;
 }
 
-#periodizationBoard .periodization-view-section:not(:first-child) {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-view-section:not(:first-child) {
   border-top: 1px solid var(--fs-border);
 }
 
-#periodizationBoard .periodization-view-section h3 {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-view-section h3 {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -167,21 +167,21 @@
   text-transform: none;
 }
 
-#periodizationBoard .pv-blocks small,
-#periodizationBoard .pv-order li > span {
+:is(#periodizationBoard, .session-periodization-overlay) .pv-blocks small,
+:is(#periodizationBoard, .session-periodization-overlay) .pv-order li > span {
   color: var(--fs-text-muted);
   font-size: .8rem;
   font-weight: 500;
 }
 
-#periodizationBoard .pv-order {
+:is(#periodizationBoard, .session-periodization-overlay) .pv-order {
   margin: 0;
   padding: 0;
   list-style: none;
   font-variant-numeric: tabular-nums;
 }
 
-#periodizationBoard .pv-order li {
+:is(#periodizationBoard, .session-periodization-overlay) .pv-order li {
   display: grid;
   grid-template-columns: 5rem minmax(0, 1fr) auto;
   gap: .75rem;
@@ -191,53 +191,53 @@
   overflow-wrap: anywhere;
 }
 
-#periodizationBoard .pv-order.has-times li {
+:is(#periodizationBoard, .session-periodization-overlay) .pv-order.has-times li {
   grid-template-columns: 4rem 5rem minmax(0, 1fr) auto;
 }
 
-#periodizationBoard .pv-order li + li { border-top: 1px solid var(--fs-border); }
-#periodizationBoard .pv-order :is(time, strong) { font-weight: 600; }
-#periodizationBoard .pv-order strong small { display: block; margin-top: .15rem; }
-#periodizationBoard .pv-order li > small { text-align: right; }
-#periodizationBoard .pv-blocks h3 small {
+:is(#periodizationBoard, .session-periodization-overlay) .pv-order li + li { border-top: 1px solid var(--fs-border); }
+:is(#periodizationBoard, .session-periodization-overlay) .pv-order :is(time, strong) { font-weight: 600; }
+:is(#periodizationBoard, .session-periodization-overlay) .pv-order strong small { display: block; margin-top: .15rem; }
+:is(#periodizationBoard, .session-periodization-overlay) .pv-order li > small { text-align: right; }
+:is(#periodizationBoard, .session-periodization-overlay) .pv-blocks h3 small {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 
-#periodizationBoard :is(.pv-priorities, .periodization-view-list) {
+:is(#periodizationBoard, .session-periodization-overlay) :is(.pv-priorities, .periodization-view-list) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: .8rem 1.4rem;
 }
 
-#periodizationBoard .periodization-view-item:only-child { grid-column: 1 / -1; }
-#periodizationBoard .periodization-view-item strong {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-view-item:only-child { grid-column: 1 / -1; }
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-view-item strong {
   font-weight: 500;
   font-size: .92rem;
   line-height: 1.45;
   white-space: pre-line;
 }
 
-#periodizationBoard .pv-priorities .periodization-view-item strong {
+:is(#periodizationBoard, .session-periodization-overlay) .pv-priorities .periodization-view-item strong {
   font-size: .94rem;
   font-weight: 550;
   overflow-wrap: anywhere;
 }
 
-#periodizationBoard .pv-priorities { padding-top: 0; }
-#periodizationBoard .pv-priorities .pv-focus strong {
+:is(#periodizationBoard, .session-periodization-overlay) .pv-priorities { padding-top: 0; }
+:is(#periodizationBoard, .session-periodization-overlay) .pv-priorities .pv-focus strong {
   font-size: 1.1rem;
   font-weight: 650;
 }
 
-#periodizationBoard .periodization-day-view-grid > .periodization-disclosure {
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-grid > .periodization-disclosure {
   background: transparent !important;
 }
-#periodizationBoard .periodization-disclosure[open] { padding-bottom: .75rem; }
+:is(#periodizationBoard, .session-periodization-overlay) .periodization-disclosure[open] { padding-bottom: .75rem; }
 
 @media (max-width: 700px) {
-  #periodizationBoard .periodization-day-view-panel {
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-panel {
     padding: .75rem 1rem;
     width: 100%;
     min-width: 0;
@@ -246,55 +246,55 @@
 }
 
 @container (max-width: 44rem) {
-  #periodizationBoard .periodization-day-view-hero {
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-hero {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: .8rem;
   }
-  #periodizationBoard .periodization-day-view-hero > div:nth-child(odd) { border-inline-start: none; }
-  #periodizationBoard .periodization-view-microcycle:nth-child(odd) { grid-column: 1 / -1; }
-  #periodizationBoard .periodization-day-panel-head h2 { font-size: 1.3rem; }
-  #periodizationBoard .periodization-day-panel-head .periodization-overlay-actions { gap: 0; }
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-hero > div:nth-child(odd) { border-inline-start: none; }
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-view-microcycle:nth-child(odd) { grid-column: 1 / -1; }
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-day-panel-head h2 { font-size: 1.3rem; }
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-day-panel-head .periodization-overlay-actions { gap: 0; }
 }
 
 @container (max-width: 32rem) {
-  #periodizationBoard .periodization-day-panel-head {
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-day-panel-head {
     flex-wrap: wrap;
     gap: .2rem;
   }
-  #periodizationBoard .periodization-day-panel-head > div:first-child { flex-basis: 100%; }
-  #periodizationBoard .periodization-day-panel-head .periodization-overlay-actions { margin-left: auto; }
-  #periodizationBoard .periodization-day-view-hero {
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-day-panel-head > div:first-child { flex-basis: 100%; }
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-day-panel-head .periodization-overlay-actions { margin-left: auto; }
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-hero {
     --pv-icon: 2.85rem;
     padding-block: .6rem;
     row-gap: .6rem;
   }
-  #periodizationBoard .periodization-day-view-hero > div { padding: .1rem .35rem; }
-  #periodizationBoard .periodization-day-view-hero :is(.periodization-load-meter.is-large, .periodization-view-pitch strong) {
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-hero > div { padding: .1rem .35rem; }
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-hero :is(.periodization-load-meter.is-large, .periodization-view-pitch strong) {
     gap: .35rem;
   }
-  #periodizationBoard .periodization-day-view-hero strong { font-size: .94rem; }
-  #periodizationBoard .periodization-day-view-hero .periodization-load-label { font-size: .86rem; }
-  #periodizationBoard :is(.pv-priorities, .periodization-view-list) {
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-hero strong { font-size: .94rem; }
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-hero .periodization-load-label { font-size: .86rem; }
+  :is(#periodizationBoard, .session-periodization-overlay) :is(.pv-priorities, .periodization-view-list) {
     grid-template-columns: minmax(0, 1fr);
     gap: .65rem;
   }
-  #periodizationBoard .pv-order li {
+  :is(#periodizationBoard, .session-periodization-overlay) .pv-order li {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: .15rem .5rem;
   }
-  #periodizationBoard .pv-order.has-times li { grid-template-columns: 3.1rem minmax(0, 1fr) auto; }
-  #periodizationBoard .pv-order li > :is(span, strong) { grid-column: -3; }
-  #periodizationBoard .pv-order li > time { grid-area: 1 / 1 / 3; align-self: center; }
-  #periodizationBoard .pv-order li > small { grid-area: 1 / -2 / 3; align-self: center; }
+  :is(#periodizationBoard, .session-periodization-overlay) .pv-order.has-times li { grid-template-columns: 3.1rem minmax(0, 1fr) auto; }
+  :is(#periodizationBoard, .session-periodization-overlay) .pv-order li > :is(span, strong) { grid-column: -3; }
+  :is(#periodizationBoard, .session-periodization-overlay) .pv-order li > time { grid-area: 1 / 1 / 3; align-self: center; }
+  :is(#periodizationBoard, .session-periodization-overlay) .pv-order li > small { grid-area: 1 / -2 / 3; align-self: center; }
 }
 
 @container (max-width: 20rem) {
-  #periodizationBoard .periodization-day-view-hero :is(.periodization-load-meter.is-large, .periodization-view-pitch strong) {
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-day-view-hero :is(.periodization-load-meter.is-large, .periodization-view-pitch strong) {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
   }
-  #periodizationBoard .periodization-view-microcycle .periodization-microcycle-load-rail { column-gap: 1px; }
-  #periodizationBoard .periodization-view-microcycle .periodization-microcycle-load-day small {
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-view-microcycle .periodization-microcycle-load-rail { column-gap: 1px; }
+  :is(#periodizationBoard, .session-periodization-overlay) .periodization-view-microcycle .periodization-microcycle-load-day small {
     text-transform: none;
     font-size: .6rem;
   }

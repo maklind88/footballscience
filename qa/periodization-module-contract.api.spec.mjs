@@ -471,9 +471,11 @@ test("Periodization renderer keeps the day card and overlay contract", () => {
   expect(panel).toContain("Nutrition Plan");
   expect(panel).toContain("High carb dinner + hydration");
   expect(panel).toContain('data-periodization-multi-field="teamPrinciples"');
-  expect(panel).not.toContain("periodization-coach-edit");
-  expect(panel).not.toContain("data-edit-section");
-  expect(panel.indexOf("Preparation")).toBeLessThan(panel.indexOf("Tactical Focus"));
+  expect(panel).toContain("periodization-coach-edit");
+  expect(panel).toContain('data-edit-date="2026-05-08"');
+  expect(panel).toContain('data-edit-section="tactical"');
+  expect(panel.indexOf("Tactical focus")).toBeLessThan(panel.indexOf("Preparation"));
+  expect(panel).not.toMatch(/data-periodization-(reuse|clear-date|adjacent|history|undo)/);
 
   const editor = renderer.renderDayOverlay("2026-05-08", "edit");
   expect(editor).toContain("periodization-coach-edit");
@@ -521,6 +523,38 @@ test("Periodization month view includes the week that contains the first day of 
   expect(rendered.bodyHtml.indexOf('data-periodization-date="2026-07-04"')).toBeLessThan(
     rendered.bodyHtml.indexOf('data-periodization-date="2026-07-06"')
   );
+});
+
+test("Session Planner shows the current day overview for the selected date with read-only permissions", () => {
+  const selected = "2026-12-24";
+  const writes = [];
+  const renderer = createPeriodizationRenderer({
+    formatDateValue, parseDateValue,
+    getDay: date => date === selected ? {
+      daySchedule: "Training", subPhases: ["Build Up"], sessionNotes: "Keep the width",
+    } : { daySchedule: "Off" },
+    canEdit: () => false,
+    getSessionPlannerState: () => ({ sessions: {
+      [selected]: { date: selected, blocks: [{ label: "Block 1", title: "Passing", minutes: 20 }] },
+      "2026-12-25": { blocks: [{ label: "Block 1", title: "Wrong day", minutes: 15 }] },
+    } }),
+  });
+  const bridge = createPeriodizationSessionBridge({
+    renderer, parseDateValue, canEdit: () => false, isDateValueInYear: date => date === selected,
+    writePeriodizationState: options => writes.push(options), writeDay: () => writes.push("day"),
+  });
+  expect(bridge.open(selected, "edit")).toBe(true);
+  const html = bridge.renderOverlay();
+  expect(html).toContain("Thursday, December 24");
+  expect(html).toContain("Week 52");
+  expect(html).toContain("pv-priorities");
+  expect(html).toContain("Build Up");
+  expect(html).toContain("Keep the width");
+  expect(html).toContain("pv-order");
+  expect(html).toContain("Passing");
+  expect(html).toContain("20 min");
+  expect(html).not.toMatch(/Wrong day|Not set|data-periodization-(edit-selected|field|adjacent|history|review)/);
+  expect(writes).toEqual([{ syncCentral: false }]);
 });
 
 test("Periodization day view reads planned exercise names from Session Planner blocks without writes", () => {

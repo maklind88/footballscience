@@ -53,7 +53,7 @@ export function createPlayerReference(read) {
       detail.append(hint);
       host.append(detail);
     }
-    note.textContent = `Per session · ${dateLabel(history.from)} – ${dateLabel(history.through)}. Saved player values take priority, then GPS history (${history.minimumSessions}+ sessions), position and team.`;
+    note.textContent = `Per session · ${dateLabel(history.from)} – ${dateLabel(history.through)}. Saved player values take priority, then combined GPS history (${history.minimumSessions}+ sessions), position and team.`;
   }
 
   function mount(container, week) {

@@ -270,6 +270,7 @@ function dataReview(ctx) {
     <div><dt>Session Planner blocks</dt><dd>${ctx.canRead("session-planner") ? selected.plan?.blocks.length || 0 : "Access restricted"}</dd></div>
     <div><dt>Medical recommendations recorded</dt><dd>${ctx.canRead("medical-team") ? `${squad.length - counts.unknown} of ${squad.length}` : "Access restricted"}</dd></div>
     ${Object.entries(unavailableMetrics).map(([key, value]) => `<div><dt>${{ gps: "External load", wellness: "Wellness", rpe: "Internal load", testing: "Physical Testing" }[key]}</dt><dd>${ctx.checkinsEnabled && ["wellness", "rpe"].includes(key) ? action(ctx.escape, "view", "checkins", "Open check-ins ›", ' class="pr-link"') : ctx.checkinsEnabled && key === "testing" ? action(ctx.escape, "view", "testing", "Open tests ›", ' class="pr-link"') : value}</dd></div>`).join("")}
+    ${ctx.checkinsEnabled ? `<div><dt>Staff participation log</dt><dd>${action(ctx.escape, "view", "exposure", "Review minutes ›", ' class="pr-link"')}</dd></div>` : ""}
     <div><dt>Official player match minutes</dt><dd>No connected source</dd></div></dl>`, { subtitle: "Source coverage for the selected date" });
 }
 
@@ -287,7 +288,7 @@ export function renderPerformanceRoom(ctx) {
     coach: () => renderBriefing(ctx),
     microcycle: () => `
       <div class="pr-microcycle-grid">${dayChart(ctx)}${weekLoad(ctx)}</div>${sessionDetails(ctx)}`,
-    "load-plan": () => renderLoadPlanning({ ...ctx.planning, escape, checkinsEnabled: ctx.checkinsEnabled, reviewCheckins: ctx.reviewCheckins }),
+    "load-plan": () => renderLoadPlanning({ ...ctx.planning, escape, checkinsEnabled: ctx.checkinsEnabled, reviewCheckins: ctx.reviewCheckins, participation: ctx.participation }),
     session: () => sessionDetails(ctx),
     season: () => seasonMonitoring(ctx),
     players: () => players(ctx),

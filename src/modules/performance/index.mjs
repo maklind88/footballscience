@@ -9,7 +9,7 @@ import { createGpsHistory } from "./performance-gps-history.mjs";
 import { createPlayerReference } from "./performance-player-reference.mjs";
 import { createGpsRange } from "./performance-gps-range.mjs";
 import { createGpsTestReport } from "./performance-gps-test-report.mjs";
-import { createRegister } from "./performance-register.mjs";
+import { createRegister, createMinutesReader } from "./performance-register.mjs";
 import { updateGpsDelta } from "./performance-week-gps.mjs";
 
 export function createPerformanceSurface(context) {
@@ -25,6 +25,7 @@ export function createPerformanceSurface(context) {
   const gpsTestReport = persistence ? createGpsTestReport(persistence) : null;
   const checkins = persistence ? createPerformanceCheckins(persistence, render) : null;
   const canOpenCheckins = () => Boolean(checkins && (context.canUseCheckins?.() ?? true));
+  const minutes = createMinutesReader(context.getLoadPlanToken, render);
   let registerPlayer = "";
   let registerKind = "test";
   const register = createRegister(context.getLoadPlanToken, (kind,id) => {
@@ -52,6 +53,7 @@ export function createPerformanceSurface(context) {
       gpsTestReport?.reset();
       reference?.reset();
       register.reset();
+      minutes.reset();
       registerPlayer = "";
       registerKind = "test";
       checkins?.reset();
@@ -80,6 +82,7 @@ export function createPerformanceSurface(context) {
       gpsTestReport?.reset();
       reference?.reset();
       register.reset();
+      minutes.reset();
       registerPlayer = "";
       registerKind = "test";
       checkins?.reset();
@@ -102,9 +105,12 @@ export function createPerformanceSurface(context) {
     const history = view === "gps-history" ? gpsHistory?.getWeek(weekDates(date)[0], sources.isArchived) : null;
     const reviewingSession = view === "load-plan" && planning?.phase === "ready" && planning.mode === "team" &&
       planning.teamView === "review" && planning.review.activity;
+    const comparing = view === "load-plan" && planning?.phase === "ready" && planning.canEdit &&
+      planning.mode === "team" && planning.teamView === "compare" && canOpenCheckins();
+    const participation = minutes.get(comparing ? planning.week : "");
     let checkinView = null;
     let reviewCheckins = null;
-    if (view === "checkins" || ((reviewingSession || view === "overview" || view === "exposure") && canOpenCheckins())) {
+    if (view === "checkins" || ((reviewingSession || comparing || view === "overview" || view === "exposure") && canOpenCheckins())) {
       const squadIds = sources.players.map(({ id }) => id);
       if (view === "checkins") {
         if (checkinPlayer && !squadIds.includes(checkinPlayer)) checkinPlayer = "";
@@ -120,7 +126,7 @@ export function createPerformanceSurface(context) {
       overview, sources, summary, measuredRange, date, today: getToday(), view, metric, balance, trend, range, playerId, availabilityFilter,
       canRead: context.isSampleLoadPlan ? () => false : canRead,
       escape: context.escapeHtml, teamName: getTeamName(), teamLogo: getLogo(team || {}),
-      planning, history, checkinView, reviewCheckins, checkinsEnabled: canOpenCheckins(), gpsHistoryEnabled: Boolean(gpsHistory), loadPlanningEnabled: Boolean(loadPlan), isSample: context.isSampleLoadPlan,
+      planning, history, participation, checkinView, reviewCheckins, checkinsEnabled: canOpenCheckins(), gpsHistoryEnabled: Boolean(gpsHistory), loadPlanningEnabled: Boolean(loadPlan), isSample: context.isSampleLoadPlan,
     });
     register.mount(root.querySelector("[data-pr-register]"), { date, today:getToday(), planning, view,
       playerId:registerPlayer, checkins:reviewCheckins, kind:({exposure:"exposure",drills:"drill",testing:"test"})[view] || registerKind });

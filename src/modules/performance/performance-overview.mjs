@@ -28,6 +28,8 @@ function sessionPlan(session) {
       intensity: block.intensity,
       exerciseId: block.libraryExerciseId,
       blockId: block.id,
+      revision: block.revision,
+      updatedAt: block.updatedAt,
     };
   });
   if (!blocks.length) return null;

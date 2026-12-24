@@ -1025,7 +1025,9 @@ test("Staff register previews file, saves test, pairs participation and RPE and 
       writes.push(body);
       return {revision:1,changed:1,items:JSON.parse(body.raw).map(row=>({...row,source:body.label,revision:1}))};
     },
-    checkins(req,p,entries){return {players:entries[squadKey].players,activities:[],linkedPlayerIds:[playerId],wellness:[],rpe:[{activityId,playerId,rating:6}]};}
+    checkins(req,p,entries){return {players:entries[squadKey].players,activities:[],linkedPlayerIds:[playerId],
+      wellness:[{playerId,date:day,score:81},{playerId,date:day,source:"player",sleepQuality:"4 / 5",stress:"2 / 5"}],
+      rpe:[{activityId,playerId,rating:6}]};}
   }});
   const click=name=>room.getByRole("button",{name,exact:true}).click();
   await click("Players");
@@ -1033,6 +1035,7 @@ test("Staff register previews file, saves test, pairs participation and RPE and 
   await click("Add physical test ›");
   const form=room.locator("[data-pr-register]");
   await expect(form).toContainText("weekly revision 0");
+  await form.getByLabel("Squad player").selectOption(playerId);
   await form.getByLabel("Protocol & device").fill("Force plate A");
   await form.getByLabel("Result",{exact:true}).fill("32.5");
   await click("Review rows");
@@ -1044,21 +1047,45 @@ test("Staff register previews file, saves test, pairs participation and RPE and 
   await form.locator('[name="kind"]').selectOption("gps");
   await form.locator('[name="mode"]').selectOption("file");
   await expect(form).toContainText("weekly revision 0");
-  await form.locator('[type="file"]').setInputFiles({name:"example.csv",mimeType:"text/csv",
+  await form.locator('[data-input-file]').setInputFiles({name:"example.csv",mimeType:"text/csv",
     buffer:Buffer.from("date,playerId,activityId,KM\n2026-11-25,qa-player-a,qa-training,5.1")});
   await form.locator('[name="label"]').fill("Test device");
   await click("Review rows");
   await form.locator('[data-column="KM"]').selectOption("distanceKm");
   await click("Review rows");
   await expect(form).toContainText("5100 m");
+  const columnsUrl=await form.getByText("Save column mapping").getAttribute("href");
+  const template=JSON.parse(decodeURIComponent(columnsUrl.split(",")[1]));
+  expect(template.mapping.KM).toBe("distanceKm");
+  expect(JSON.stringify(template)).not.toContain("qa-player-a");
+  await form.getByText("Reuse a column mapping").click();
+  await form.locator("[data-template]").setInputFiles({name:"columns.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(template))});
+  await click("Review rows");
+  await expect(form.locator('[data-column="KM"]')).toHaveValue("distanceKm");
+  await click("Review rows");
   await expect(form.getByText("Save for review only")).toBeVisible();
+  await form.getByText("Reuse a column mapping").click();
   await page.setViewportSize({width:1440,height:1080});
   await room.screenshot({path:testInfo.outputPath("register.png")});
+  await form.locator('[name="mode"]').selectOption("batch");
+  const file={name:"one.csv",mimeType:"text/csv",buffer:Buffer.from("date,playerId,activityId,distanceKm\n2026-11-25,qa-player-a,qa-training,5.1")};
+  await form.locator("[data-input-file]").setInputFiles([file,{...file,name:"two.csv"}]);
+  await click("Review rows");
+  await expect(form).toContainText("Same record in file 2");
+  await expect(form.locator("[data-commit]")).toHaveCount(0);
+  await form.locator("[data-input-file]").setInputFiles([file]);
+  await click("Review rows");
+  await expect(form).toContainText("1 of 1 files checked without issues");
   await form.locator('[name="mode"]').selectOption("paste");
   await form.locator('[name="raw"]').fill("playerId\tdate\tactivityId\tdistanceM\nother\t2026-11-25\tqa-training\t70");
   await form.locator('[name="label"]').fill("Other system");
   await click("Review rows");
   await expect(form).toContainText("Player outside selected squad");
+  await expect(form.locator("[data-commit]")).toHaveCount(0);
+  await form.locator("[data-link]").selectOption(playerId);
+  await click("Review rows");
+  await expect(form).toContainText("1 of 1 rows validated");
+  await form.locator('[name="label"]').fill("Updated");
   await expect(form.locator("[data-commit]")).toHaveCount(0);
   await click("Today");
   await click("Participation");
@@ -1066,6 +1093,15 @@ test("Staff register previews file, saves test, pairs participation and RPE and 
   await click("Open Team week");
   await click("Drill Library");
   await expect(form).toContainText("106 m/min");
+  await click("Workload");
+  await click("Compare");
+  const comparison=room.getByRole("region",{name:"Squad GPS comparison"});
+  await comparison.getByRole("combobox",{name:"Compare player"}).selectOption(playerId);
+  await expect(comparison.getByRole("row",{name:/^Session RPE/})).toContainText("204");
+  await expect(comparison.getByRole("row",{name:/^Imported wellness/})).toContainText("81");
+  await expect(comparison.getByRole("row",{name:/^Sleep quality/})).toContainText("4");
+  await expect(comparison.getByRole("row",{name:/^GPS time/})).toHaveCount(0);
+  await room.screenshot({path:testInfo.outputPath("staff-compare.png")});
   expect(writes).toHaveLength(1);
 });
 
@@ -1083,6 +1119,8 @@ test("Week balance separates matches, units, true zero and missing GPS",async({p
   await expect(summary).toContainText("4 km");
   await expect(summary).toContainText("2.375 km");
   await expect(room.getByRole("row",{name:/Alex Example/})).toContainText("0.25 km left");
+  await expect(room.getByRole("row",{name:/Casey Example/})).toContainText("Met");
+  await expect(room.getByRole("row",{name:/Blair Example/})).toContainText("Incomplete");
   await room.screenshot({path:testInfo.outputPath("balance.png")});
   await room.locator("[data-pr-unit]").selectOption("Midfielder");
   await expect(summary).toContainText("2.5 km");

@@ -1,3 +1,4 @@
+import { staffComparison } from "./performance-internal-load.mjs";
 import { speedNeedsReview } from "./performance-data-review.mjs";
 import { positionGroup } from "./performance-squad-roster.mjs";
 import { gpsSummaryMetrics } from "./performance-week-gps.mjs";
@@ -33,12 +34,22 @@ function averageCell(measure, roster, getActual) {
   return `<td><strong>${valueLabel(average, measure)}</strong><small title="${values.length} of ${roster.length} measured">${values.length} / ${roster.length}</small></td>`;
 }
 
-export function renderComparisonTable({ review, players, selected, gps, escape }) {
+export function renderComparisonTable({ review, players, selected, gps, escape, reviewCheckins, participation }) {
   const teams = squadRoleGroups.map((group) => ({
     label: groupLabels[group], roster: players.filter((player) => groupOf(player) === group),
   })).filter(({ roster }) => roster.length);
   const getActual = (id) => gps.getActual(id, review.activity.id);
-  const athlete = selected ? getActual(selected.id) : null;
+  const staff = staffComparison(review.activity, reviewCheckins, participation);
+  const sections = [{ measures, get: getActual }];
+  if (staff) sections.push({measures: staff.measures, get: staff.read});
+  const missing = [];
+  for (const section of sections) {
+    section.measures = section.measures.filter(measure => {
+      if (players.some(player => Number.isFinite(measure.read(section.get(player.id))))) return true;
+      missing.push(measure.label);
+      return false;
+    });
+  }
   const groups = [{ label: "Squad avg", roster: players }, ...teams];
   const collected = players.reduce((count, { id }) => count + Number(Boolean(getActual(id))), 0);
   const coverage = gps.status === "unavailable" ? "GPS temporarily unavailable"
@@ -54,16 +65,18 @@ export function renderComparisonTable({ review, players, selected, gps, escape }
   </div>
   ${held ? `<p class="pr-quality-note">Unconfirmed speed zones · HSR or sprint excluded for ${held} players.
     <button class="pr-link" type="button" data-pr-action="view" data-pr-value="data">Review data ›</button></p>` : ""}
-  <div class="pr-comparison-scroll" tabindex="0" role="region" aria-label="Scrollable GPS comparison">
+  ${sections.some(section => section.measures.length) ? `<div class="pr-comparison-scroll" tabindex="0" role="region" aria-label="Scrollable GPS comparison">
     <table class="pr-table pr-comparison-table">
       <caption class="pr-visually-hidden">GPS comparison for the selected activity</caption>
       <thead><tr><th scope="col">Measure</th><th scope="col" class="pr-comparison-player">${selected ? escape(selected.name) : "Player"}</th>
         ${groups.map(({ label }) => `<th scope="col">${label}</th>`).join("")}</tr></thead>
-      <tbody>${measures.map((measure) => `<tr>
+      <tbody>${sections.map(({measures, get}) => measures.map((measure) => `<tr>
         <th scope="row">${measure.label}${measure.unit ? ` <small>${measure.unit}</small>` : ""}</th>
-        <td class="pr-comparison-player"><strong>${valueLabel(measure.read(athlete), measure)}</strong></td>
-        ${groups.map(({ roster }) => averageCell(measure, roster, getActual)).join("")}</tr>`).join("")}</tbody>
+        <td class="pr-comparison-player"><strong>${valueLabel(measure.read(selected ? get(selected.id) : null), measure)}</strong></td>
+        ${groups.map(({ roster }) => averageCell(measure, roster, get)).join("")}</tr>`).join("")).join("")}</tbody>
     </table>
-  </div>
-  <p class="pr-footnote">Averages use measured values for this activity. Counts show measured players / group size. Groups follow current Squad profiles. GPS time is device duration.</p>`;
+  </div>` : '<p class="pr-placeholder">No comparable measurements for this activity.</p>'}
+  ${missing.length ? `<details class="pr-review-day-plan"><summary>Measures without comparable data · ${missing.length}</summary><p>${missing.join(" · ")}</p></details>` : ""}
+  <p class="pr-footnote">Averages use measured values for this activity. Counts show measured players / group size. Groups follow current Squad profiles. GPS time is device duration.</p>
+  ${staff ? `<p class="pr-footnote">${staff.note} <button type="button" class="pr-link" data-pr-action="view" data-pr-value="exposure">Review participation ›</button></p>` : ""}`;
 }

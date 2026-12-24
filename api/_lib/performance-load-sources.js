@@ -174,7 +174,8 @@ async function readPerformanceBlocks(from,end,readState=readSnapshot) {
   if (!entry || entry.removed) return [];
   const sessions = JSON.parse(entry.value)?.sessions;
   return Object.entries(sessions || {}).filter(([date])=>date>=from && date<end).flatMap(([date,session])=>
-    (session?.blocks || []).filter(b=>b?.id && b.libraryExerciseId).map(b=>({date,blockId:b.id,exerciseId:b.libraryExerciseId})));
+    (session?.blocks || []).filter(b=>b?.id && b.libraryExerciseId).map(b=>({date,blockId:b.id,exerciseId:b.libraryExerciseId,
+      minutes:b.minutes,revision:b.revision,updatedAt:b.updatedAt})));
 }
 
 module.exports = {

@@ -113,8 +113,8 @@ function checkinSummary({ reviewCheckins: data, date, escape }, activities) {
     const requests = data.rpe.filter(row => row.activityId === activity.id);
     const submitted = requests.filter(row => Number.isInteger(row.rating)).length;
     const auto = data.activities?.find(a => a.id === activity.id)?.autoRpe;
-    const expected = auto ? null : requests.length;
-    const count = expected >= submitted && expected ? submitted+" of "+expected+" RPE received" : submitted+" responses";
+    const expected = auto ? new Set([...data.linkedPlayerIds,...requests.map(row=>row.playerId)]).size : requests.length;
+    const count = expected ? submitted+" of "+expected+(auto?" eligible players responded":" assigned players responded") : "No RPE requests";
     return `<p>${escape(activity.title || activity.type)} · ${count}</p>`;
   });
   const waiting = data.players.filter(player => !answers.has(player.id));

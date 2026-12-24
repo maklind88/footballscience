@@ -14,7 +14,7 @@ const process = (options, length, en, sv) => {
 const choose = (options, length, en, sv) =>
   process(options, length, en, sv).findIndex(Number.isFinite);
 
-test("Whisper selects the stronger language per recording, preserving it across overlapping chunks", () => {
+test("Whisper selects the stronger language per segment, preserving it across overlapping chunks", () => {
   const first = bilingualDecoding(config);
   assert.deepEqual(first.decoder_input_ids, [1]);
   assert.equal(choose(first, 1, -5, -2), 3);

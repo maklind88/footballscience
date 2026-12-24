@@ -94,7 +94,12 @@ export function bindVoice(dialog) {
         return reset("Download voice support (101 MB) to transcribe this recording. Audio stays on this device.", "setup");
       }
       display("transcribing", "Transcribing on this device…");
-      const words = await engine.transcribe(samples, task.signal);
+      const words = await engine.transcribe(samples, task.signal, {
+        mixedFootball: true,
+        onPart(part, total) {
+          if (current(task)) status.textContent = "Transcribing on this device… " + part + " / " + total;
+        },
+      });
       if (current(task)) append(words);
     } catch {
       if (current(task)) interrupt("Could not transcribe. Check your recording and connection, then retry.");

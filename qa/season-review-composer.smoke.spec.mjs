@@ -105,9 +105,11 @@ async function stubVoice(page, option = "") {
         if (this.downloader) return reply({ type: "files", files: {} });
         if (message.type === "load") return reply({ type: "ready" });
         if (!(message.samples instanceof Float32Array)) throw new Error("Not PCM");
+        if (message.mixedFootball !== true) throw new Error("Mixed football dictation was not requested");
         if (option === "slow") return;
         if ("language" in message) throw new Error("Language should come from speech");
-        reply({ type: "result", text: log.filter(event => event === "mic").length === 1 ? "Nästa träning." : "Next session." });
+        reply({ type: "progress", part: 1, total: 2 });
+        reply({ type: "result", text: log.filter(event => event === "mic").length === 1 ? "Vi tränar rest defence och pressing triggers." : "Next session." });
       }
     };
     Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async options => {
@@ -157,14 +159,14 @@ test("Record captures immediately, then the same clip is transcribed after one-t
   await expect(field).toHaveValue("Before.");
   await page.screenshot({ path: info.outputPath("speech-setup.png") });
   await dialog.getByRole("button", { name: "Download" }).click();
-  await expect(field).toHaveValue("Before.\nNästa träning.");
+  await expect(field).toHaveValue("Before.\nVi tränar rest defence och pressing triggers.");
   await expect(dialog.locator("audio")).toBeVisible();
   await page.screenshot({ path: info.outputPath("speech-finished.png") });
   await expect(dialog.getByLabel("Spoken language")).toHaveCount(0);
   await record.click();
   await expect(record).toHaveText(/Stop/);
   await record.click();
-  await expect(field).toHaveValue("Before.\nNästa träning.\nNext session.");
+  await expect(field).toHaveValue("Before.\nVi tränar rest defence och pressing triggers.\nNext session.");
   await expect(dialog.locator(".sr-body")).toHaveJSProperty("scrollLeft", 0);
   expect(await page.evaluate(() => window.saved)).toBeUndefined();
   await field.fill("Reviewed.");
@@ -227,8 +229,8 @@ test("A transcript cannot replace or overflow the coach's existing note", async 
   await expect(field).toHaveValue(original);
   await field.fill("Shortened");
   await dialog.getByRole("button", { name: "Retry" }).click();
-  await expect(field).toHaveValue("Shortened\nNästa träning.");
+  await expect(field).toHaveValue("Shortened\nVi tränar rest defence och pressing triggers.");
   await dialog.getByRole("button", { name: "Remove audio" }).click();
   await expect(dialog.locator("audio")).toBeHidden();
-  await expect(field).toHaveValue("Shortened\nNästa träning.");
+  await expect(field).toHaveValue("Shortened\nVi tränar rest defence och pressing triggers.");
 });

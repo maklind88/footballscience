@@ -3,7 +3,7 @@ function exchange(view, worker, data, transfer, signal, progress) {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
     const fail = () => finish();
-    const deadline = view.setTimeout(fail, 240000);
+    let deadline = view.setTimeout(fail, 240000);
     function finish(value) {
       view.clearTimeout(deadline);
       signal.removeEventListener("abort", fail);
@@ -13,8 +13,13 @@ function exchange(view, worker, data, transfer, signal, progress) {
     }
     worker.onerror = worker.onmessageerror = fail;
     worker.onmessage = ({ data }) => {
-      if (data.type === "progress") progress?.(data.mb);
-      else finish(data);
+      if (data.type !== "progress") return finish(data);
+      if (data.part) {
+        // Guard stalled recognition per segment, including on slower devices.
+        view.clearTimeout(deadline);
+        deadline = view.setTimeout(fail, 240000);
+        progress?.(data.part, data.total);
+      } else progress?.(data.mb);
     };
     signal.addEventListener("abort", fail, { once: true });
     try { worker.postMessage(data, transfer); } catch { fail(); }
@@ -44,8 +49,10 @@ export function voiceEngine(view) {
     return true;
   }
 
-  async function transcribe(samples, signal) {
-    const reply = await exchange(view, speech, { type: "run", samples }, [samples.buffer], signal);
+  async function transcribe(samples, signal, { mixedFootball = false, onPart } = {}) {
+    const request = { type: "run", samples };
+    if (mixedFootball) request.mixedFootball = true;
+    const reply = await exchange(view, speech, request, [samples.buffer], signal, onPart);
     return reply.text;
   }
   return { prepare, transcribe, clear };

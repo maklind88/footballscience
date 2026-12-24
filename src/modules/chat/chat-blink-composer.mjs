@@ -300,7 +300,7 @@ export function createDashboardChatBlinkComposer({ isCurrent, send, restoreFocus
   async function submit(session) {
     if (!current(session) || !session.file || session.sending) return;
     session.sending = true;
-    const controls = [session.cancel, session.reset, session.send, session.edit, session.caption];
+    const controls = [session.cancel, session.reset, session.send, session.edit, session.caption, session.captionTools];
     controls.forEach(control => { control.disabled = true; });
     session.preview.querySelector("video")?.pause();
     session.status.textContent = "Sending Blink…";

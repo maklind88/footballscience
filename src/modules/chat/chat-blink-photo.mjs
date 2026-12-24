@@ -14,11 +14,75 @@ export function jpegFrom(source, width, height) {
   return canvasJpeg(canvas);
 }
 
+const captionColors = [
+  ["White", "#ffffff"], ["Black", "#000000"], ["Coral", "#ff7167"], ["Yellow", "#ffdf46"],
+  ["Mint", "#64efb0"], ["Blue", "#65caff"], ["Violet", "#bb9aff"], ["Pink", "#ff89c7"],
+];
+
+// Bright text needs a dark backing. For dark custom colors use a light backing instead.
+function darkText(hex) {
+  const [r, g, b] = hex.slice(1).match(/../g).map(value => {
+    const c = parseInt(value, 16) / 255;
+    return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+  });
+  return .2126 * r + .7152 * g + .0722 * b < .18;
+}
+
+function updateCaptionTools(session) {
+  const { captionTools, textSize, textColor } = session;
+  const value = textSize.value + "%";
+  textSize.setAttribute("aria-valuetext", value);
+  captionTools.querySelector(".chat-photo-percent").textContent = value;
+  for (const button of captionTools.querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(button.value === textColor.value));
+  }
+  captionTools.style.setProperty("--custom-color", textColor.value);
+}
+
+function addCaptionTools(session) {
+  const tools = document.createElement("fieldset");
+  tools.className = "chat-photo-tools";
+  tools.hidden = true;
+  tools.setAttribute("aria-label", "Text style");
+  tools.innerHTML = `
+    <label class="chat-photo-size">
+      <span aria-hidden="true">A</span>
+      <input aria-label="Text size" type="range" min="50" max="200" step="5" value="100">
+      <strong aria-hidden="true">A</strong>
+      <span class="chat-photo-percent" aria-hidden="true"></span>
+    </label>
+    <div class="chat-photo-colors" role="group" aria-label="Text color">
+      ${captionColors.map(([name, hex]) => `<button type="button" value="${hex}" aria-label="${name}" title="${name}"
+        style="--swatch:${hex};--check:${darkText(hex) ? "#fff" : "#0b1519"}"></button>`).join("")}
+      <label class="chat-photo-custom" title="Custom color">
+        <input type="color" aria-label="Custom color" value="#ffffff">
+      </label>
+    </div>`;
+  session.caption.after(tools);
+  session.captionTools = tools;
+  session.textSize = tools.querySelector("input[type=range]");
+  session.textColor = tools.querySelector("input[type=color]");
+  const refresh = () => {
+    updateCaptionTools(session);
+    paintPhotoCaption(session);
+  };
+  tools.addEventListener("input", refresh);
+  tools.addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (!button || tools.disabled) return;
+    if (event.detail) session.caption.focus({ preventScroll: true });
+    if (session.textColor.value === button.value) return;
+    session.textColor.value = button.value;
+    refresh();
+  });
+}
+
 // Both the regular camera and Blink edit the photo locally, separate from the chat draft.
 export function bindPhotoCaption(session) {
   const { edit, caption } = session;
+  addCaptionTools(session);
   edit.addEventListener("click", () => {
-    caption.hidden = !caption.hidden;
+    session.captionTools.hidden = caption.hidden = !caption.hidden;
     session.dialog.classList.toggle("is-captioning", !caption.hidden || !!caption.value.trim());
     edit.setAttribute("aria-expanded", String(!caption.hidden));
     if (!caption.hidden) caption.focus({ preventScroll: true });
@@ -42,27 +106,36 @@ export function clearPhotoCaption(session) {
   session.captionBox = null;
   session.caption.value = "";
   session.caption.hidden = true;
+  session.captionTools.hidden = true;
+  session.textSize.value = session.textSize.defaultValue;
+  session.textColor.value = session.textColor.defaultValue;
+  updateCaptionTools(session);
   session.edit.setAttribute("aria-expanded", "false");
   session.preview.querySelector("canvas")?.remove();
 }
 
 // Layout and movement use source pixels so resizing the dialog never moves the text in the JPEG.
-function measureCaption(layer, text, previous) {
+function measureCaption(layer, text, previous, scale, color) {
   const { width, height } = layer;
   const ctx = layer.getContext("2d");
-  const size = Math.min(width / 21, height / 12);
+  let size = Math.min(width / 21, height / 12) * scale;
+  // Leave room for the rounded background and the drag inset on both sides.
+  const maxWidth = Math.min(width * .9, width - 1.5 * size);
   ctx.font = "600 " + size + "px system-ui, sans-serif";
   const lines = [""];
   for (const word of text.split(/\s+/)) {
     const i = lines.length - 1;
     const next = (lines[i] + " " + word).trim();
-    if (lines[i] && ctx.measureText(next).width > width * .9) lines.push(word);
+    if (lines[i] && ctx.measureText(next).width > maxWidth) lines.push(word);
     else lines[i] = next;
   }
+  size = Math.min(size, height / (lines.length * 1.22 + 1));
+  ctx.font = "600 " + size + "px system-ui, sans-serif";
   const lineHeight = size * 1.22;
-  const textWidth = Math.min(width * .9, Math.max(...lines.map(line => ctx.measureText(line).width)));
+  const textWidth = Math.min(maxWidth, Math.max(...lines.map(line => ctx.measureText(line).width)));
   return {
-    lines, size, lineHeight,
+    lines, size, lineHeight, maxWidth, color,
+    backing: darkText(color) ? "rgba(255,255,255,.9)" : "rgba(0,0,0,.72)",
     width: textWidth + size, height: lines.length * lineHeight + size * .48,
     x: previous?.x ?? width / 2, y: previous?.y ?? height * .61,
   };
@@ -78,14 +151,14 @@ function drawCaption(session, layer, x, y) {
   session.captionFile = null;
   const ctx = layer.getContext("2d");
   ctx.drawImage(session.preview.querySelector("img"), 0, 0);
-  ctx.fillStyle = "rgba(0,0,0,.62)";
+  ctx.fillStyle = box.backing;
   ctx.beginPath();
   ctx.roundRect(box.x - width / 2, box.y - height / 2, width, height, size * .35);
   ctx.fill();
-  ctx.fillStyle = "#fff";
+  ctx.fillStyle = box.color;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  lines.forEach((line, i) => ctx.fillText(line, box.x, box.y + (i - (lines.length - 1) / 2) * lineHeight, layer.width * .9));
+  lines.forEach((line, i) => ctx.fillText(line, box.x, box.y + (i - (lines.length - 1) / 2) * lineHeight, box.maxWidth));
 }
 
 function photoPoint(layer, event) {
@@ -159,7 +232,8 @@ export function paintPhotoCaption(session) {
     bindCaptionMove(session, layer);
     preview.append(layer);
   }
-  const box = session.captionBox = measureCaption(layer, text, session.captionBox);
+  const box = session.captionBox = measureCaption(layer, text, session.captionBox,
+    session.textSize.valueAsNumber / 100, session.textColor.value);
   drawCaption(session, layer, box.x, box.y);
   layer.setAttribute("aria-label", (image.getAttribute("aria-label") || image.alt) + ", " + text);
   image.hidden = true;

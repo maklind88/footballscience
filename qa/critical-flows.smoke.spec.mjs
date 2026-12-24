@@ -4933,12 +4933,38 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
   await edit.click();
   const caption = camera.locator("[data-dashboard-chat-camera-caption]");
   await caption.fill("Press together");
+  const overlay = camera.locator("canvas");
+  await expect(overlay).toBeVisible();
+  // Measure only yellow glyphs so the background and white default text cannot pass.
+  const yellowText = () => overlay.evaluate(canvas => {
+    const { width, height } = canvas;
+    const { data } = canvas.getContext("2d").getImageData(0, 0, width, height);
+    let left = width, right = -1, top = height, bottom = -1;
+    for (let i = 0; i < width * height; i++) {
+      if (data[i * 4] < 200 || data[i * 4 + 1] < 155 || data[i * 4 + 2] > 160) continue;
+      const x = i % width, y = Math.floor(i / width);
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+    if (right < left) return null;
+    return { span: right - left + 1, x: (left + right) / (2 * width), y: (top + bottom) / (2 * height) };
+  });
+  expect(await yellowText()).toBeNull();
+  await camera.getByRole("button", { name: "Yellow", exact: true }).click();
+  const size = camera.getByRole("slider", { name: "Text size" });
+  await expect(size).toHaveValue("100");
+  await expect.poll(yellowText).not.toBeNull();
+  const original = await yellowText();
+  await size.press("ArrowRight");
+  await expect(size).toHaveValue("105");
+  await expect.poll(async () => (await yellowText())?.span).toBeGreaterThan(original.span);
   await caption.press("Enter");
   await expect(caption).toBeHidden();
   await expect(composer).toHaveValue(draftText);
   expect(uploads).toHaveLength(0);
   expect(chatActions.some(({ action }) => action === "createAttachmentIntent" || action === "sendMessage")).toBe(false);
-  const overlay = camera.locator("canvas");
   await expect(overlay).toBeVisible();
   const frame = await overlay.evaluate(canvas => {
     const rect = canvas.getBoundingClientRect();
@@ -4946,27 +4972,16 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
     const width = canvas.width * scale, height = canvas.height * scale;
     return { x: rect.x + (rect.width - width) / 2, y: rect.y + (rect.height - height) / 2, width, height };
   });
-  // Only the caption has white pixels on the dark synthetic camera frame.
-  const captionCenter = () => overlay.evaluate(canvas => {
-    const { width, height } = canvas;
-    const { data } = canvas.getContext("2d").getImageData(0, 0, width, height);
-    let x = 0, y = 0, count = 0;
-    for (let i = 0; i < width * height; i++) {
-      if (data[i * 4] < 200) continue;
-      x += i % width;
-      y += Math.floor(i / width);
-      count++;
-    }
-    return { x: x / count / width, y: y / count / height };
-  });
-  const beforeDrag = await captionCenter();
+  const beforeDrag = await yellowText();
+  expect(beforeDrag.span).toBeGreaterThan(original.span);
   expect(beforeDrag.x).toBeCloseTo(.5, 1);
   expect(beforeDrag.y).toBeCloseTo(.61, 1);
   await page.mouse.move(frame.x + frame.width * .5, frame.y + frame.height * .61);
   await page.mouse.down();
   await page.mouse.move(frame.x + frame.width * .3, frame.y + frame.height * .35, { steps: 8 });
   await page.mouse.up();
-  await expect.poll(captionCenter).toEqual({ x: expect.closeTo(.3, 1), y: expect.closeTo(.35, 1) });
+  await expect.poll(yellowText).toMatchObject({ x: expect.closeTo(.3, 1), y: expect.closeTo(.35, 1) });
+  expect((await yellowText()).span).toBeGreaterThan(original.span);
   const expectedPhoto = await overlay.evaluate(canvas => canvas.toDataURL("image/jpeg", .88).split(",")[1]);
   const send = chat.getByRole("button", { name: "Send message", exact: true });
   try {

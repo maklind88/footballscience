@@ -333,12 +333,21 @@ test("desktop Take photo keeps the full frame, timer, preview and retakes local"
   await caption.fill("High press");
   const overlay = dialog.locator("canvas");
   await expect(overlay).toBeVisible();
+  const size = dialog.getByRole("slider", { name: "Text size" });
+  const yellow = dialog.getByRole("button", { name: "Yellow" });
+  await expect(size).toHaveValue("100");
+  await yellow.click();
+  for (let i = 0; i < 5; i++) await size.press("ArrowRight");
+  await expect(size).toHaveAttribute("aria-valuetext", "125%");
+  await caption.focus();
   await dragPhotoText(page, overlay, [.55, .61], [.24, .86]);
   await expect(caption).toBeFocused();
   expect(await photoTextBounds(overlay)).toMatchObject({ x: expect.closeTo(.19, 2), y: expect.closeTo(.86, 2) });
   await dialog.screenshot({ path: testInfo.outputPath("text-edit.png") });
   await caption.press("Enter");
   await expect(caption).toBeHidden();
+  await expect(size).toBeHidden();
+  await expect(yellow).toBeHidden();
   await expect(page.locator(input)).toHaveValue("Training setup");
   await dialog.screenshot({ path: testInfo.outputPath("photo-text.png") });
   const originalSize = page.viewportSize();
@@ -354,6 +363,8 @@ test("desktop Take photo keeps the full frame, timer, preview and retakes local"
   await page.setViewportSize(originalSize);
   await edit.click();
   await expect(caption).toHaveValue("High press");
+  await expect(yellow).toHaveAttribute("aria-pressed", "true");
+  await expect(size).toHaveValue("125");
   await caption.fill("Press");
   expect((await photoTextBounds(overlay)).y).toBeCloseTo(corner.y, 2);
   await caption.clear();
@@ -375,6 +386,8 @@ test("desktop Take photo keeps the full frame, timer, preview and retakes local"
   await expect(dialog.locator("canvas")).toHaveCount(0);
   await edit.click();
   await expect(caption).toHaveValue("");
+  await expect(size).toHaveValue("100");
+  await expect(dialog.getByRole("button", { name: "White" })).toHaveAttribute("aria-pressed", "true");
   await caption.fill("Reset");
   expect(await photoTextBounds(overlay)).toMatchObject({ x: expect.closeTo(.5, 2), y: expect.closeTo(.61, 2) });
   await expect.poll(ended).toBe(true);
@@ -445,11 +458,22 @@ test("desktop media menu stages Blink, preserves a draft and opens incoming medi
   await compose.getByRole("button", { name: "Add text" }).click();
   const caption = compose.getByRole("textbox", { name: "Text on photo" });
   await caption.fill("Run into space");
-  await caption.press("Enter");
   const overlay = compose.locator("canvas");
   await expect(overlay).toBeVisible();
+  await compose.getByRole("button", { name: "Blue" }).click();
+  const size = compose.getByRole("slider", { name: "Text size" });
+  await size.press("ArrowRight");
+  await size.press("ArrowRight");
+  await expect(size).toHaveValue("110");
+  await caption.focus();
+  await compose.screenshot({ path: testInfo.outputPath("blink-style.png") });
+  await caption.press("Enter");
   await dragPhotoText(page, overlay, [.5, .61], [.78, .11]);
   expect(await photoTextBounds(overlay)).toMatchObject({ x: expect.closeTo(.78, 2), y: expect.closeTo(.11, 2) });
+  expect(await overlay.evaluate(canvas => {
+    const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+    return pixels.some((r, i) => i % 4 === 0 && r === 101 && pixels[i + 1] === 202 && pixels[i + 2] === 255);
+  })).toBe(true);
   const expectedPhoto = await overlay.evaluate(canvas => canvas.toDataURL("image/jpeg", .88).split(",")[1]);
   await compose.screenshot({ path: testInfo.outputPath("caption.png") });
   await compose.getByText("Send Blink", { exact: true }).click();
@@ -499,7 +523,7 @@ test("desktop media menu stages Blink, preserves a draft and opens incoming medi
   await page.screenshot({ path: testInfo.outputPath("compact-media.png") });
 });
 
-test("desktop Blink positions text within a letterboxed portrait photo", async ({ page }) => {
+test("desktop Blink positions text within a letterboxed portrait photo", async ({ page }, testInfo) => {
   const { writes } = await openChat(page, true);
   await installBlinkCamera(page);
   await page.locator(".dashboard-chat-attachment-menu summary").click();
@@ -530,6 +554,38 @@ test("desktop Blink positions text within a letterboxed portrait photo", async (
   expect(edges.left).toBeLessThan(15);
   expect(edges.top).toBeGreaterThan(0);
   expect(edges.top).toBeLessThan(15);
+  const custom = dialog.getByLabel("Custom color");
+  await custom.fill("#321447");
+  await expect(dialog.locator('button[aria-pressed="true"]')).toHaveCount(0);
+  const size = dialog.getByRole("slider", { name: "Text size" });
+  await size.press("End");
+  await expect(size).toHaveValue("200");
+  const large = await photoTextBounds(canvas);
+  expect(Math.min(large.top, large.right, large.bottom, large.left)).toBeGreaterThan(0);
+  expect(await canvas.evaluate(layer => {
+    const pixels = layer.getContext("2d").getImageData(0, 0, layer.width, layer.height).data;
+    return pixels.some((r, i) => i % 4 === 0 && r === 50 && pixels[i + 1] === 20 && pixels[i + 2] === 71);
+  })).toBe(true);
+  await dialog.screenshot({ path: testInfo.outputPath("custom-color.png") });
+  await size.press("Home");
+  await expect(size).toHaveValue("50");
+  const small = await photoTextBounds(canvas);
+  expect(small.bottom + small.top).toBeGreaterThan(large.bottom + large.top);
+  await page.setViewportSize({ width: 1024, height: 540 });
+  await expect(size).toBeInViewport({ ratio: 1 });
+  await expect(custom).toBeInViewport({ ratio: 1 });
+  const track = await size.boundingBox();
+  const y = track.y + track.height / 2;
+  await page.mouse.move(track.x + 8, y);
+  await page.mouse.down();
+  try {
+    await page.mouse.move(track.x + track.width * .8, y, { steps: 5 });
+    expect(Number(await size.inputValue())).toBeGreaterThan(150);
+    const dragging = await photoTextBounds(canvas);
+    expect(dragging.top + dragging.bottom).toBeLessThan(small.top + small.bottom);
+  } finally {
+    await page.mouse.up();
+  }
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   expect(writes).toEqual([]);

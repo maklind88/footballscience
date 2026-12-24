@@ -189,7 +189,7 @@ export function createDashboardChatCamera({
     const canvas = session.preview.querySelector("canvas");
     let blob = session.blob;
     if (canvas) {
-      const controls = [session.attachButton, session.retake, session.edit, session.caption];
+      const controls = [session.attachButton, session.retake, session.edit, session.caption, session.captionTools];
       controls.forEach(control => { control.disabled = true; });
       try {
         blob = await canvasJpeg(canvas);

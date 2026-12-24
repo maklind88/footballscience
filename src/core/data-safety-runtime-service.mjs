@@ -146,13 +146,26 @@ export function createDataSafetyRuntimeService(deps = {}) {
     return Boolean(entry?.pendingCentralSync && entry.deletedAt);
   }
 
+  function assertFullRead(key) {
+    const bridge = getCentralStateBridge();
+    if (bridge?.isReadDeferred?.(key) && !bridge.isCachingServerRead?.(key)) {
+      throw new Error("Open Medical and wait for the latest team data before saving.");
+    }
+  }
+
   function rawSetItem(key, value, options = {}) {
     const storage = getStorage();
     if (!storage || !nativeSetItem) return;
     const normalizedKey = String(key || "");
     const normalizedValue = String(value ?? "");
     if (isPendingDeletionReload(normalizedKey)) return;
-    if (options.normalizeView && readManifest().entries[normalizedKey]?.pendingCentralSync) return;
+    if (options.normalizeView) {
+      const bridge = getCentralStateBridge();
+      const entry = readManifest().entries[normalizedKey];
+      if (entry?.pendingCentralSync || entry?.localWritePrepared ||
+          (bridge?.isCentralKey?.(normalizedKey) && bridge.getStatus?.()?.localDev !== true)) return;
+    }
+    assertFullRead(normalizedKey);
     const readView = getCentralCachedValueInfo(normalizedKey);
     if (readView.source !== "central-readonly-baseline" && hasUnauthorizedMedicalRecovery(normalizedKey)) {
       throw new Error("Medical recovery is pending an authorized central read. The local copy was retained.");
@@ -199,6 +212,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
   }
 
   function rawRemoveItem(key) {
+    assertFullRead(String(key || ""));
     const storage = getStorage();
     if (!storage || !nativeRemoveItem) return;
     nativeRemoveItem.call(storage, key);
@@ -443,6 +457,11 @@ export function createDataSafetyRuntimeService(deps = {}) {
     return storage;
   }
 
+  function hasOlderReadCopy(key, value, cache) {
+    return value !== null && cache.source === "central-hydration" && cache.serverBacked &&
+      !cache.durable && value !== cache.value;
+  }
+
   function collectStorageData() {
     const storage = getStorage();
     const data = {};
@@ -457,6 +476,9 @@ export function createDataSafetyRuntimeService(deps = {}) {
         ? (nativeGetItem ? nativeGetItem.call(storage, key) : null)
         : rawGetItem(key);
       const cachedInfo = isProtectedStorageKey(key) ? getCentralCachedValueInfo(key) : {};
+      // Native data retained after a quota failure belongs in recovery,
+      // never in the set of current records that can be replayed.
+      if (hasOlderReadCopy(key, value, cachedInfo)) return;
       if (value === null && cachedInfo?.value !== undefined && cachedInfo.durable !== true) {
         return;
       }
@@ -469,10 +491,27 @@ export function createDataSafetyRuntimeService(deps = {}) {
 
   function createBackupEnvelope(reason = "manual") {
     const exported = reason === "manual" || reason === "manual-export";
-    const storage = exported ? projectBackupStorage(collectStorageData()) : collectStorageData();
+    const storage = collectStorageData();
     const manifest = readManifest();
+    if (exported) {
+      const bridge = getCentralStateBridge();
+      const scope = bridge?.getReadScope?.();
+      for (const key of protectedStorageKeys) {
+        if (!scope || Object.hasOwn(storage, key)) continue;
+        const read = getCentralCachedValueInfo(key);
+        const entry = manifest.entries[key];
+        if (read.source === "central-read-budget" && read.serverBacked && read.readScope === scope &&
+            typeof read.value === "string" && !entry?.pendingCentralSync && !entry?.localWritePrepared &&
+            !entry?.deletedAt && (!entry?.principalScope || entry.principalScope === scope) &&
+            bridge.canAutoSyncKey?.(key) === true && bridge.getStatus?.()?.metadata?.[key]?.revision > 0) {
+          storage[key] = read.value;
+        }
+      }
+      projectBackupStorage(storage);
+    }
     const recoverySeparations = [...protectedStorageKeySet].filter((key) =>
       getCentralCachedValueInfo(key).source === "central-readonly-baseline" ||
+      hasOlderReadCopy(key, nativeGetItem?.call(getStorage(), key) ?? null, getCentralCachedValueInfo(key)) ||
       (key === "football-medical-team-v1" && manifest.entries[key]?.pendingCentralSync));
     const recoveryState = Object.fromEntries(recoverySeparations.map((key) => {
       const value = nativeGetItem?.call(getStorage(), key) ?? null;
@@ -948,6 +987,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
     };
     storageConstructor.prototype.setItem = function patchedDataSafetySetItem(key, value) {
       const normalizedKey = String(key || "");
+      if (this === storage) assertFullRead(normalizedKey);
       const normalizedValue = String(value ?? "");
       if (this !== storage || !isProtectedStorageKey(normalizedKey)) return nativeSetItem.call(this, key, value);
       // View normalization is not a new user edit and must not resurrect a pending deletion.
@@ -987,6 +1027,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
     };
     storageConstructor.prototype.removeItem = function patchedDataSafetyRemoveItem(key) {
       const normalizedKey = String(key || "");
+      if (this === storage) assertFullRead(normalizedKey);
       if (this !== storage || !isProtectedStorageKey(normalizedKey)) return nativeRemoveItem.call(this, key);
       if (getCentralCachedValueInfo(normalizedKey).source === "central-readonly-baseline") {
         throw new Error("This central view is read-only. The local recovery copy was retained.");
@@ -1096,6 +1137,15 @@ export function createDataSafetyRuntimeService(deps = {}) {
     refreshStatus();
     win.footballScienceDataSafety = {
       refreshStatus: queueStatusRefresh,
+      verifyReadHistory: async (scope, candidates) => {
+        const current = () => scope && getCentralStateBridge()?.getReadScope?.() === scope;
+        if (!current()) return [];
+        const { backedReadKeys } = await import("./verified-read-maintenance.mjs");
+        const database = await openDatabase();
+        const keys = await backedReadKeys({ database, scope, candidates,
+          latestStore: latestStoreName, snapshotStore: snapshotStoreName });
+        return current() ? keys : [];
+      },
       reportSaveIssue: (key, message) => {
         if (!isProtectedStorageKey(key)) return;
         const report = handleWriteError(key, new Error(message));

@@ -30,6 +30,7 @@ export function createDashboardHomeContextSelectors(dependencies = {}) {
     ensurePlayerProfilesState = () => {},
     formatScheduleDateValue = defaultFormatScheduleDateValue,
     getMedicalRecords = () => [],
+    getHomeMedical = () => null,
     getPeriodizationDay = () => ({}),
     getPlayerProfilesState = () => ({ players: [] }),
     getPresentationState = () => ({}),
@@ -252,19 +253,27 @@ export function createDashboardHomeContextSelectors(dependencies = {}) {
   }
 
   function getMedicalAlert(todayValue = getTodayValue()) {
-    ensureMedicalState();
-    const isArchivedPlayer = createArchivedPlayerVisibility(getPlayerProfilesState());
-    const records = getMedicalRecords().filter((record) => record.date === todayValue && !isArchivedPlayer(record.playerId));
-    const limitedRecords = records.filter((record) => !["full", "monitor"].includes(record.status));
-    if (limitedRecords.length) {
+    const summary = getHomeMedical();
+    if (summary && (summary.unavailable || summary.date !== todayValue)) {
+      return { title: "Medical availability", detail: "Unavailable", tone: "monitor", workspaceId: "medical-team" };
+    }
+    let { logged, limited } = summary || {};
+    if (!summary) {
+      ensureMedicalState();
+      const isArchivedPlayer = createArchivedPlayerVisibility(getPlayerProfilesState());
+      const records = getMedicalRecords().filter((record) => record.date === todayValue && !isArchivedPlayer(record.playerId));
+      logged = records.length;
+      limited = records.filter((record) => !["full", "monitor"].includes(record.status)).length;
+    }
+    if (limited) {
       return {
         title: "Medical availability",
-        detail: `${limitedRecords.length} player${limitedRecords.length === 1 ? "" : "s"} limited today`,
+        detail: `${limited} player${limited === 1 ? "" : "s"} limited today`,
         tone: "medical",
         workspaceId: "medical-team",
       };
     }
-    if (!records.length) {
+    if (!logged) {
       return {
         title: "Medical availability",
         detail: "Not logged today",

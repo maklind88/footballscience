@@ -140,6 +140,9 @@
   let sessionSaveClientPromise = null;
   let sessionSaveClient = null;
   let sessionBaselineReadScope = "";
+  let homeMedicalRead = null;
+  const isReadDeferred = key => key === MEDICAL_TEAM_STATE_KEY && Boolean(homeMedicalRead) &&
+    homeMedicalRead.scope === getCentralReadScope() && !authState.devMode;
   let sessionWarmUpReadScope = "";
   let reconcilePreparedSessionsOwner;
   let setPiecesSaveClientPromise = null;
@@ -535,6 +538,7 @@
     );
   }
   function notifyAuthChange(user, initialShell = false) {
+    if (!user || homeMedicalRead?.scope !== getCentralReadScope()) homeMedicalRead = null;
     if (workspacePreviewOwnerId && user?.id !== workspacePreviewOwnerId) workspacePreviewOwnerId = "";
     reconcilePreparedSessionsOwner?.(user ? getSessionsOfflineOwner() : "").catch(() => {});
     window.platformSession = user;
@@ -584,6 +588,7 @@
   }
   function initializeDevAuth() {
     authState.devMode = true;
+    centralState.localDev = true;
     authState.supabase = null;
     authState.session = null;
     authState.roles = [...DEFAULT_ROLES];
@@ -834,6 +839,10 @@ async function getActiveAccessToken() {
   function buildCentralStateReadPath(keys = [], options = {}) {
     const query = new URLSearchParams();
     query.set("keys", keys.join(","));
+    if (options.homeDate && keys.length === 1 && keys[0] === MEDICAL_TEAM_STATE_KEY) {
+      query.set("homeMedical", "availability-v1");
+      query.set("homeDate", options.homeDate);
+    }
     if (options.forceApply || options.fresh) {
       query.set("fresh", "1");
     }
@@ -865,6 +874,15 @@ async function getActiveAccessToken() {
       if (!failure) {
         try { await sessionTransport.decodeSessionResponse(response.payload); }
         catch (error) { failure = error?.message || "Central response could not be decoded."; }
+      }
+      if (!failure && response.payload.homeMedical !== undefined) {
+        const summary = keys.length === 1 && keys[0] === MEDICAL_TEAM_STATE_KEY &&
+          options.parseHomeMedical?.(response.payload, options.homeDate);
+        if (summary) {
+          combined.payload.homeMedical = summary;
+          continue; // Does not establish an editable baseline or clear an existing record.
+        }
+        failure = "Medical availability could not be verified.";
       }
       if (failure) {
         combined.ok = false;
@@ -1059,11 +1077,21 @@ async function getActiveAccessToken() {
     centralStateValueMetadata.delete(normalizedKey);
     return centralStateValues.delete(normalizedKey);
   }
-  function clearMissingCentralReadViews(entries, absentKeys = [], readKeys = null) {
+  function clearMissingCentralReadViews(entries, absentKeys = [], readKeys = null, deniedKeys = []) {
     const pendingEntries = readCentralSyncManifestEntries();
     const readScope = getCentralReadScope();
     for (const key of new Set([...centralStateValues.keys(), MEDICAL_TEAM_STATE_KEY])) {
       if (readKeys && !readKeys.includes(key)) continue;
+      const view = centralStateValueMetadata.get(key);
+      if (readScope && view?.readScope === readScope && view.serverBacked && !view.durable &&
+          ["central-read-budget", "central-hydration"].includes(view.source) &&
+          !pendingEntries[key]?.pendingCentralSync && !pendingEntries[key]?.localWritePrepared &&
+          !Object.hasOwn(entries, key) && (absentKeys.includes(key) || deniedKeys.includes(key))) {
+        removeCentralCachedValue(key);
+        setCentralCacheFallbackState(key, false);
+        delete centralState.metadata[key];
+        continue;
+      }
       if (readScope && key !== "football-session-planner-v3" &&
           (key !== MEDICAL_TEAM_STATE_KEY || !hasMedicalRecoverySeparation()) &&
           pendingEntries[key]?.pendingCentralSync && pendingEntries[key].principalScope === readScope &&
@@ -1094,7 +1122,7 @@ async function getActiveAccessToken() {
     }
     centralState.cacheFallbackKeys = Array.from(fallbackKeys);
   }
-  // Only these two reads have a quota fallback. The general hydration flag
+  // Only server reads have a quota fallback. The general hydration flag
   // also covers restoration and history operations which can fail for real.
   let cachingReadKey = "";
   function writeCentralReadCache(key, value) {
@@ -1110,9 +1138,8 @@ async function getActiveAccessToken() {
   }
   // Leave space for edits and save metadata. This is an admission budget for
   // new, large server projections only, not an estimate of browser quota.
-  function exceedsReadCacheBudget(key, value, metadata, scope) {
-    if ((key !== SESSION_PLANNER_STATE_KEY && key !== MEDICAL_TEAM_STATE_KEY) ||
-        value.length * 2 < 128 * 1024 || !scope || authState.devMode || metadata?.removed ||
+  function exceedsReadCacheBudget(key, value, metadata, scope, needsMemoryRead) {
+    if (!needsMemoryRead || !scope || authState.devMode || metadata?.removed ||
         !Number.isSafeInteger(metadata?.revision) || metadata.revision <= 0) return false;
     try {
       const storage = window.localStorage;
@@ -1127,44 +1154,47 @@ async function getActiveAccessToken() {
           (cached.source && !["central-hydration", "central-read-budget", "central-acknowledgement"].includes(cached.source)) ||
           (cached.readScope && cached.readScope !== scope) ||
           (key === MEDICAL_TEAM_STATE_KEY && (hasMedicalRecoverySeparation() || read(MEDICAL_RECOVERY_MARKER_KEY)))) return false;
-      // Medical can be the first key at login, before the other modules
-      // occupy their normal space. Cap that individual read as well.
-      if (largeMedicalRead(key, value)) return true;
-      const budget = 6 * 1024 * 1024;
-      let bytes = (key.length + value.length) * 2;
-      for (let i = 0; i < storage.length && bytes <= budget; i++) {
-        const name = storage.key(i);
-        if (name === null) return false;
-        bytes += (name.length + (read(name)?.length || 0)) * 2;
-      }
-      return bytes > budget && read(key) === null && getCentralReadScope() === scope;
+      return needsMemoryRead(key, value, storage, read) && read(key) === null && getCentralReadScope() === scope;
     } catch { return false; } // An unavailable estimate leaves the normal cache path intact.
   }
-  function cacheCentralStateValue(key, value, metadata) {
+  function cacheCentralStateValue(key, value, metadata, needsMemoryRead) {
     const readScope = metadata && getCentralReadScope();
-    if (exceedsReadCacheBudget(key, value, metadata, readScope)) {
+    if (exceedsReadCacheBudget(key, value, metadata, readScope, needsMemoryRead)) {
       useBudgetedRead(key, value, readScope);
       return false;
     }
     try {
       writeCentralReadCache(key, value);
       setCentralCachedValue(key, value, { source: "central-hydration", durable: true, serverBacked: true,
-        ...(key === MEDICAL_TEAM_STATE_KEY && metadata?.revision > 0 ? { readScope } : {}) });
+        ...(metadata?.revision > 0 && readScope ? { readScope } : {}) });
       setCentralCacheFallbackState(key, false);
       return true;
     } catch (error) {
       if (!isStorageQuotaError(error)) {
         throw error;
       }
-      // A queued or prepared generation on disk is not disposable cache.
-      const entry = readCentralSyncManifestEntries()[key];
-      if (!entry?.pendingCentralSync && !entry?.localWritePrepared) {
-        try { nativeLocalStorageRemoveItem?.call(window.localStorage, key); } catch {}
-      }
+      // A failed cache refresh is never proof that the previous copy is disposable.
       setCentralCachedValue(key, value, { source: "central-hydration", durable: false, serverBacked: true, readScope: getCentralReadScope() });
       setCentralCacheFallbackState(key, true);
       return false;
     }
+  }
+  function scheduleVerifiedReadMaintenance(entries, metadata, scope, isCurrent) {
+    if (!scope || !nativeLocalStorageRemoveItem || authState.devMode) return;
+    window.setTimeout(async () => {
+      try {
+        const { releaseVerifiedReads } = await import("./src/core/verified-read-maintenance.mjs");
+        await releaseVerifiedReads({ win: window, entries, metadata, scope,
+          isCurrent: () => isCurrent() && !centralState.hydrating && !centralState.lastError && !centralState.lastWriteError,
+          read: key => nativeLocalStorageGetItem.call(window.localStorage, key),
+          verify: window.footballScienceDataSafety?.verifyReadHistory,
+          release: ({ key, value }) => {
+            nativeLocalStorageRemoveItem.call(window.localStorage, key);
+            if (nativeLocalStorageGetItem.call(window.localStorage, key) === null) useBudgetedRead(key, value, scope);
+          },
+        });
+      } catch { /* Keep existing cache when exclusive access or read-back cannot be verified. */ }
+    }, 3500);
   }
   function scheduleMedicalReadMaintenance(server, revision, scope, isCurrent) {
     const key = MEDICAL_TEAM_STATE_KEY;
@@ -1246,6 +1276,8 @@ async function getActiveAccessToken() {
       return false;
     }
     const retainPendingEdit = (key === HOME_TASKS_STATE_KEY || key === GAMEPLAN_STATE_KEY ||
+      key === PLAYER_PROFILES_STATE_KEY || key === SCOUTING_STATE_KEY ||
+      key === PERIODIZATION_STATE_KEY || key === SCHEDULE_STATE_KEY ||
       key === "football-dashboard-notification-seen-v1") && pendingEntry.pendingCentralSync;
     if (options.forceApply && !retainPendingEdit) {
       return true;
@@ -1700,6 +1732,7 @@ async function getActiveAccessToken() {
     const sessionScope = hasSessionRead ? getSessionSaveScope() : "";
     const sessionClient = hasSessionRead ? await getSessionSaveClient() : null;
     const { preserveSessionSaveLocalUi } = await import("./src/modules/session-planner/session-save-local-ui.mjs");
+    const { needsMemoryRead } = await import("./src/core/central-read-policy.mjs");
     if (options.isCurrent && !options.isCurrent()) throw new Error("Account changed during central load.");
     if (hasSessionRead && sessionScope !== getSessionSaveScope()) throw new Error("Account or team changed during central load.");
     sessionClient?.observe(normalizedEntries[SESSION_PLANNER_STATE_KEY] || '{"sessions":{}}', incomingMetadata[SESSION_PLANNER_STATE_KEY]);
@@ -1739,7 +1772,7 @@ async function getActiveAccessToken() {
     const requiredWriteBackEntries = [];
     const resolvedPendingKeys = [];
     const hydratedRevisionEntries = [];
-    clearMissingCentralReadViews(normalizedEntries, options.absentKeys, options.readKeys);
+    clearMissingCentralReadViews(normalizedEntries, options.absentKeys, options.readKeys, options.deniedKeys);
     window.__footballScienceCentralHydrating = true;
     try {
       for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
@@ -1749,7 +1782,7 @@ async function getActiveAccessToken() {
           (!options.readKeys || options.readKeys.includes(key)) &&
           !Object.prototype.hasOwnProperty.call(normalizedEntries, key) &&
           getCentralCachedValueInfo(key).source !== "central-readonly-baseline" &&
-          !pendingEntries[key]?.pendingCentralSync
+          !pendingEntries[key]?.pendingCentralSync && !pendingEntries[key]?.localWritePrepared
         ) {
           window.localStorage.removeItem(key);
           removeCentralCachedValue(key);
@@ -1844,7 +1877,7 @@ async function getActiveAccessToken() {
           if (!pendingEntry.pendingCentralSync && !hasMedicalRecoverySeparation()) {
             // The acknowledged owner returned; this is a cache refresh, not another recovery archive.
             removeCentralCachedValue(key);
-            if (exceedsReadCacheBudget(key, readValue, metadataEntry, getCentralReadScope())) {
+            if (exceedsReadCacheBudget(key, readValue, metadataEntry, getCentralReadScope(), needsMemoryRead)) {
               useBudgetedRead(key, readValue, getCentralReadScope());
               nextMetadata[key] = metadataEntry;
               hydratedRevisionEntries.push([key, metadataEntry]);
@@ -1962,9 +1995,9 @@ async function getActiveAccessToken() {
         }
         const cleanRead = key === SESSION_PLANNER_STATE_KEY
           ? !sessionView?.pending && !sessionClient?.workingCopy?.()
-          : key === MEDICAL_TEAM_STATE_KEY && !requiredWriteBackEntries.some(([name]) => name === key) &&
-            !writeBackEntries.some(([name]) => name === key);
-        cacheCentralStateValue(key, valueToApply, cleanRead ? metadataEntry : null);
+          : (key === MEDICAL_TEAM_STATE_KEY || valueToApply === value) &&
+            !requiredWriteBackEntries.some(([name]) => name === key) && !writeBackEntries.some(([name]) => name === key);
+        cacheCentralStateValue(key, valueToApply, cleanRead ? metadataEntry : null, needsMemoryRead);
         hydratedRevisionEntries.push([key, metadataEntry, pendingEntry]);
       });
     } finally {
@@ -2039,8 +2072,33 @@ async function getActiveAccessToken() {
       centralState.localDev = false;
       await getLibrarySaveBridge();
       if (!isCurrent()) return false;
-      const response = await readCentralStateBatches({ ...options, isCurrent });
+      const medical = MEDICAL_TEAM_STATE_KEY;
+      if (homeMedicalRead?.scope !== readScope) homeMedicalRead = null;
+      const { homeMedicalDay, parseHomeMedical, isFullMedicalResponse } = await import("./src/core/home-medical-read.mjs");
+      const firstHomeRead = !homeMedicalRead?.confirmed;
+      const homeDate = !scopedRead && !options.forceApply && (options.initialHome || homeMedicalRead) &&
+        !centralStateValues.has(medical) && !hasMedicalRecoverySeparation() && !volatileMedicalRecoveryMarker
+        ? await homeMedicalDay(window, key => nativeLocalStorageGetItem.call(window.localStorage, key), readScope, isCurrent)
+        : "";
       if (!isCurrent()) return false;
+      if (homeDate && !homeMedicalRead) homeMedicalRead = { scope: readScope, summary: { unavailable: true } };
+      const response = await readCentralStateBatches({ ...options, isCurrent, homeDate, parseHomeMedical });
+      if (!isCurrent()) return false;
+      if (response.payload.homeMedical) {
+        homeMedicalRead = { scope: readScope, summary: response.payload.homeMedical, confirmed: true };
+      } else if (isReadDeferred(medical) && response.payload.readKeys.includes(medical)) {
+        if (homeDate && firstHomeRead) {
+          // Older API versions answer the first opt-in request with a normal central read.
+          homeMedicalRead = null;
+        } else if (!isFullMedicalResponse(response.payload)) {
+          response.payload.readKeys = response.payload.readKeys.filter(key => key !== medical);
+          delete response.payload.entries[medical];
+          delete response.payload.metadata[medical];
+          response.payload.absentKeys = response.payload.absentKeys.filter(key => key !== medical);
+          response.ok = false;
+          response.payload.reason ||= "Medical could not be verified. Please try again.";
+        }
+      }
       if (typeof response.payload?.canManageSessionWarmUp === "boolean") {
         sessionWarmUpReadScope = response.payload.canManageSessionWarmUp ? readScope : "";
       }
@@ -2066,17 +2124,18 @@ async function getActiveAccessToken() {
         ? response.payload.metadata
         : {};
       const hasCentralEntries = Object.keys(entries).length > 0;
-      if (hasCentralEntries || scopedRead) {
+      if (hasCentralEntries || scopedRead || response.payload.homeMedical || isReadDeferred(medical)) {
         await applyCentralStateEntries(entries, metadata, { ...options, isCurrent,
-          ...(scopedRead ? { readKeys: options.keys } : {}), absentKeys: response.payload.absentKeys, deniedKeys: response.payload.deniedKeys });
+          ...(scopedRead || response.payload.homeMedical ? { readKeys: response.payload.readKeys } : {}),
+          absentKeys: response.payload.absentKeys, deniedKeys: response.payload.deniedKeys });
       } else {
         await (await getLibrarySaveBridge()).prepare(entries, metadata, { ...options, isCurrent, absentKeys: response.payload.absentKeys, deniedKeys: response.payload.deniedKeys });
         if (!isCurrent()) return false;
-        clearMissingCentralReadViews(entries, response.payload.absentKeys);
+        clearMissingCentralReadViews(entries, response.payload.absentKeys, null, response.payload.deniedKeys);
         const localEntries = collectCentralLocalStateEntries();
         // Pending generations require their normal revision/generation-bound receipt, not an untracked batch seed.
         Object.entries(readCentralSyncManifestEntries()).forEach(([key, entry]) => {
-          if (entry?.pendingCentralSync) delete localEntries[key];
+          if (entry?.pendingCentralSync || entry?.localWritePrepared) delete localEntries[key];
         });
         // A missing Sessions record is an empty authoritative baseline, not permission to restore a cache.
         delete localEntries[SESSION_PLANNER_STATE_KEY];
@@ -2110,6 +2169,7 @@ async function getActiveAccessToken() {
         });
       }
       if (!isCurrent()) return false;
+      if (isReadDeferred(medical) && isFullMedicalResponse(response.payload)) homeMedicalRead = null;
       reconcileCentralTombstones(response.payload.absentKeys, metadata);
       if (scopedRead) {
         // A module read neither acknowledges another module's drafts nor declares the platform ready.
@@ -2120,11 +2180,12 @@ async function getActiveAccessToken() {
       centralState.lastSyncedAt = new Date().toISOString();
       centralState.lastFetchedAt = centralState.lastSyncedAt;
       scheduleLibraryMaintenance(entries, metadata, isCurrent);
+      scheduleVerifiedReadMaintenance(entries, metadata, readScope, isCurrent);
       scheduleMedicalReadMaintenance(entries[MEDICAL_TEAM_STATE_KEY], metadata[MEDICAL_TEAM_STATE_KEY]?.revision, readScope, isCurrent);
       if (!authState.devMode && librarySaveBridge) window.setTimeout(() => librarySaveBridge.replay(), 0);
       window.dispatchEvent(
         new CustomEvent("footballscience:central-state-ready", {
-          detail: { entries: hasCentralEntries ? entries : collectCentralLocalStateEntries() },
+          detail: { entries: hasCentralEntries || response.payload.homeMedical ? entries : collectCentralLocalStateEntries() },
         })
       );
       return true;
@@ -2154,6 +2215,7 @@ async function getActiveAccessToken() {
     }
   }
   async function syncCentralStateKey(key, value, options = {}) {
+    if (isReadDeferred(key)) return { ok: false, reason: "Medical has not finished loading." };
     if (authState.devMode) {
       centralState.lastWriteError = "";
       centralState.lastSyncedAt = new Date().toISOString();
@@ -2464,7 +2526,7 @@ async function getActiveAccessToken() {
       if (runId !== postAuthHydrationRunId || authState.session?.access_token !== queuedSession.access_token) {
         return;
       }
-      await hydrateCentralState({ fresh: true }).catch(() => false);
+      await hydrateCentralState({ fresh: true, initialHome: true }).catch(() => false);
       if (runId !== postAuthHydrationRunId || authState.session?.access_token !== queuedSession.access_token) {
         return;
       }
@@ -2539,7 +2601,7 @@ async function getActiveAccessToken() {
       return authState.currentUser;
     }
     try {
-      await withTimeout(hydrateCentralState({ fresh: true }), 12000, "Central app data is still loading.");
+      await withTimeout(hydrateCentralState({ fresh: true, initialHome: true }), 12000, "Central app data is still loading.");
     } catch {
       hydrateCentralState({ fresh: true }).catch(() => {});
     }
@@ -3510,7 +3572,9 @@ async function getActiveAccessToken() {
         refresh: () => hydrateCentralState({ fresh: true, keys: ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"] }) });
     },
     hydrate:hydrateCentralState,syncKey:syncCentralStateKey,isCentralKey:isCentralStateKey,isHydrated:()=>centralState.hydrated,getReadScope:getCentralReadScope,canAutoSyncKey:canCurrentUserAutomaticallyWriteCentralStateKey,getCachedValue:getCentralCachedValue,getCachedValueInfo:getCentralCachedValueInfo,setCachedValue:setCentralCachedValue,removeCachedValue:removeCentralCachedValue,getStatus:()=>({...centralState}),
-    isKeyHydrated: (key) => key === SESSION_PLANNER_STATE_KEY && !authState.devMode
+    isReadDeferred,
+    getHomeMedical: () => isReadDeferred(MEDICAL_TEAM_STATE_KEY) ? { ...homeMedicalRead.summary } : null,
+    isKeyHydrated: (key) => isReadDeferred(key) ? false : key === SESSION_PLANNER_STATE_KEY && !authState.devMode
       ? Boolean(sessionBaselineReadScope && sessionBaselineReadScope === getCentralReadScope() && sessionSaveClient?.isReady()) : centralState.hydrated,
     retryMedicalRecoveryCopy: async (copy, isCurrent) => {
       const { retryMedicalRecoveryCopy } = await import("./src/modules/medical/medical-recovery-retry.mjs");

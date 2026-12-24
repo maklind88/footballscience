@@ -159,13 +159,42 @@ export function createWorkspaceShellController(deps = {}) {
     stopSimulatorAnimationLoop();
   }
 
+  // A Home summary carries no clinical records. Resolve the full protected
+  // read before constructing any workspace that consumes player status.
+  let navigationId = 0;
+  let medicalRead;
+  const medicalConsumers = new Set(["medical-team", "player-profiles", "session-planner", "performance-room"]);
   function setActiveWorkspace(workspaceId, options = {}) {
+    const intent = ++navigationId;
     const resolvedWorkspaceId = getSafeWorkspaceId(workspaceId) || getFirstAccessibleWorkspaceId(getHubState());
     const workspace = getWorkspaceById(resolvedWorkspaceId);
     if (!workspace) return;
     const hubState = getHubState();
     const previousWorkspaceId = hubState?.activeWorkspaceId;
     const targetWorkspaceId = workspace.id;
+    const bridge = win?.footballScienceCentralState;
+    const medical = "football-medical-team-v1";
+    const targetViewId = getWorkspaceViewId(targetWorkspaceId);
+    if (medicalConsumers.has(targetViewId) && bridge?.isReadDeferred?.(medical) &&
+        (targetViewId === "medical-team" || !bridge.getHomeMedical?.()?.unavailable ||
+          (!bridge.getStatus?.()?.lastError && getAccessibleWorkspacePool().some(item => item.id === "medical-team")))) {
+      const scope = bridge.getReadScope();
+      if (!medicalRead || medicalRead.scope !== scope) {
+        const promise = bridge.hydrate({ keys: [medical], fresh: true }).catch(() => false);
+        medicalRead = { scope, promise };
+        promise.finally(() => { if (medicalRead?.promise === promise) medicalRead = null; });
+      }
+      medicalRead.promise.then(ok => {
+        if (intent !== navigationId || scope !== bridge.getReadScope() ||
+            previousWorkspaceId !== getHubState()?.activeWorkspaceId) return;
+        if (ok && !bridge.isReadDeferred(medical)) setActiveWorkspace(workspaceId, options);
+        else {
+          if (options.skipHistory) replaceWorkspaceHistory(previousWorkspaceId);
+          win.alert?.("Team availability could not be loaded. Please try again.");
+        }
+      });
+      return false;
+    }
     if (previousWorkspaceId === "home" && targetWorkspaceId !== "home" && unmountLeaderboardHome() === false) {
       if (options.skipHistory) replaceWorkspaceHistory(previousWorkspaceId);
       return false;
@@ -180,7 +209,6 @@ export function createWorkspaceShellController(deps = {}) {
     if (previousWorkspaceId === "player-profiles" && targetWorkspaceId !== "player-profiles") {
       onLeavePlayerProfiles();
     }
-    const targetViewId = getWorkspaceViewId(targetWorkspaceId);
     if (targetViewId && targetViewId !== "scouting") {
       queueWorkspaceModulePreload(targetWorkspaceId);
     }

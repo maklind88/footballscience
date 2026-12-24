@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import * as readPolicy from "../src/core/central-read-policy.mjs";
 
 const source = readFileSync(new URL("../platform-auth-boot.js", import.meta.url), "utf8");
 const medical = "football-medical-team-v1";
@@ -75,7 +76,8 @@ test("invalid absence metadata cannot declare a key deleted or discard other rea
 
 const applySource = source.slice(source.indexOf("  async function applyCentralStateEntries("),
   source.indexOf("  async function hydrateCentralState("))
-  .replace('await import("./src/modules/session-planner/session-save-local-ui.mjs")', "localUi");
+  .replace('await import("./src/modules/session-planner/session-save-local-ui.mjs")', "localUi")
+  .replace('await import("./src/core/central-read-policy.mjs")', "readPolicy");
 
 for (const present of [true, false]) {
   test(`partial Medical hydration preserves failed Sessions cache, metadata and journal (${present})`, async () => {
@@ -90,7 +92,7 @@ for (const present of [true, false]) {
       WORKSPACE_HUB_STATE_KEY: "hub", PERIODIZATION_STATE_KEY: "period", SCHEDULE_STATE_KEY: "schedule",
       PLAYER_PROFILES_STATE_KEY: "profiles", MEDICAL_LOCAL_UI_FIELDS: [],
       getSessionSaveClient: async () => { journalCalls += 1; throw new Error("must not open failed Sessions journal"); },
-      getSessionSaveScope: () => "scope", localUi: {},
+      getSessionSaveScope: () => "scope", localUi: {}, readPolicy,
       getLibrarySaveBridge: async () => ({ prepare: async () => {}, apply: () => false, isLibraryKey: () => false }),
       isCentralStateKey: () => true, shouldRemoveLocalCentralStateKey: () => true,
       readCentralSyncManifestEntries: () => ({ [sessions]: { pendingCentralSync: true, hash: "draft" } }),

@@ -126,7 +126,8 @@ export function createCentralAppStateReloadService(deps = {}) {
     }));
     call("setPeriodizationState", call("readPeriodizationState"));
     call("setScheduleState", call("readScheduleState"));
-    call("setMedicalState", readMedicalStatePreservingUiSelection());
+    const medicalDeferred = call("getCentralStateBridge")?.isReadDeferred?.("football-medical-team-v1");
+    call("setMedicalState", medicalDeferred ? null : readMedicalStatePreservingUiSelection());
     call("setPlayerProfilesState", call("readPlayerProfilesState"));
     call("setScoutingState", call("readScoutingState"));
     call("setTransferRoomState", call("readTransferRoomState"));

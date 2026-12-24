@@ -830,13 +830,15 @@ export function createCentralSyncRuntimeService(deps = {}) {
               reportSyncStatus(write.key, "saved", "Saved");
               continue;
             }
-          } else if (write.key === scheduleStorageKey || write.key === homeTasksStorageKey || write.key === gameplanStorageKey ||
+          } else if (write.key === "football-player-profiles-v1" || write.key === "football-scouting-v1" ||
+                     write.key === periodizationStorageKey || write.key === scheduleStorageKey ||
+                     write.key === homeTasksStorageKey || write.key === gameplanStorageKey ||
                      write.key === dashboardNotificationSeenStorageKey) {
             // These are revision-guarded views. A forced hydration
             // here would replace the unsynced local edit, while retrying the
             // whole blob at a newer revision could overwrite a colleague.
           } else if (write.key !== sessionPlannerStorageKey && !write.retainedGeneration) {
-            const hydrated = await bridge.hydrate?.({ forceApply: true }).catch(() => false);
+            const hydrated = await bridge.hydrate?.({ forceApply: true, keys: [write.key] }).catch(() => false);
             if (write.principalScope && write.principalScope !== bridge.getReadScope?.()) continue;
             if (bridge.getCachedValueInfo?.(write.key)?.source === "central-readonly-baseline") continue;
             // A Medical read can preserve the pending draft; it is not a write receipt.

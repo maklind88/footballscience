@@ -692,6 +692,9 @@ function createServiceHarness(options = {}) {
         hydrating: Boolean(options.hydrating),
         metadata: {
           "football-schedule-v1": { revision },
+          "football-player-profiles-v1": { revision },
+          "football-scouting-v1": { revision },
+          "football-periodization-v2": { revision },
           "football-gameplan-v1": { revision },
           "football-transfer-room-v1": { revision },
           "football-dashboard-tasks-v1": { revision },
@@ -1388,6 +1391,9 @@ test("central sync runtime persists the acknowledged revision after a conflict r
 });
 
 for (const [name, key, draft] of [
+  ["Squad", "football-player-profiles-v1", { players: [{ id: "player-1" }] }],
+  ["Scouting", "football-scouting-v1", { records: [{ id: "record-1" }] }],
+  ["Periodization", "football-periodization-v2", { days: { "2026-12-24": { title: "Team" } } }],
   ["Schedule", "football-schedule-v1", { events: [{ id: "training-1" }] }],
   ["Home", "football-dashboard-tasks-v1", [
     { id: "task-1", title: "Local task", scope: "personal", createdBy: "coach-1", assignedTo: "coach-1" },

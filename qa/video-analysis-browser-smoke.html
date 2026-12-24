@@ -675,10 +675,11 @@
           ],
         }),
         getPlayerProfilesState: () => ({
-          players: window.__videoAnalysisSmokePlayers || [
+          // Prefer the explicit Squad fixture, then the scenario's roster on refresh.
+          players: window.__videoAnalysisSmokePlayers || (Array.isArray(initialStateFromQuery?.players) ? initialStateFromQuery.players : [
             { id: "p1", name: "Alex Morgan", number: "13", position: "ST" },
             { id: "p2", name: "Debinha", number: "10", position: "10" },
-          ],
+          ]),
         }),
       };
 

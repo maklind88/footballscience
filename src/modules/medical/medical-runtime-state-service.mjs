@@ -459,11 +459,14 @@ export function createMedicalRuntimeStateService(deps = {}) {
     }
   }
 
-  function ensureMedicalState() {
+  function ensureMedicalState(options) {
     if (medicalReadBatchDepth > 0 && getMedicalState()) {
       return getMedicalState();
     }
     if (!getMedicalState()) setMedicalState(readMedicalState());
+    // An explicit Squad removal needs the active rows before the passive roster
+    // projection hides them. The caller commits only the matched clinical rows.
+    if (options?.forSquadRemoval === true) return getMedicalState();
     // Home alerts and roster views also read this projection. Only explicit
     // removal in Squad or a clinical edit should commit roster changes.
     archiveMedicalPlayersRemovedFromSquad({ persist: false });

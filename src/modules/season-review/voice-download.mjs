@@ -1,4 +1,4 @@
-// This worker only receives a download decision. It is terminated before capture.
+// This worker only receives a download decision. It never receives audio.
 const model = "https://huggingface.co/Xenova/whisper-base/resolve/64da57285918e20ea79ea5c88eed7197933abaa8/";
 const runtime = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/ort-wasm-simd-threaded.jsep.wasm";
 const sources = [

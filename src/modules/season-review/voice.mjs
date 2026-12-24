@@ -10,7 +10,6 @@ export function bindVoice(dialog) {
   const form = dialog.querySelector("form");
   const field = form.elements.observation;
   const control = form.querySelector("[data-dictate]");
-  const language = form.querySelector("[data-speech-language]");
   const status = form.querySelector("[data-speech-status]");
   const setup = form.querySelector("[data-speech-setup]");
   const audio = form.querySelector("audio");
@@ -34,7 +33,6 @@ export function bindVoice(dialog) {
     control.dataset.state = stage;
     control.querySelector("span").textContent = recording ? "Stop" : busy() ? "Cancel voice" : "Record";
     control.disabled = stage === "stopping" || stage === "setup";
-    language.disabled = busy();
     setup.hidden = stage !== "setup";
     status.textContent = message;
     status.parentElement.hidden = !message;
@@ -66,7 +64,7 @@ export function bindVoice(dialog) {
 
   function interrupt(message) {
     engine.clear();
-    if (stage === "transcribing" && clip) retry.hidden = false;
+    if ((stage === "transcribing" || stage === "loading") && clip) retry.hidden = false;
     reset(message);
   }
 
@@ -81,16 +79,25 @@ export function bindVoice(dialog) {
     field.focus({ preventScroll: true });
   }
 
-  async function convert(task) {
-    display("transcribing", "Transcribing on this device…");
+  async function convert(task, download = false) {
+    display("loading", "Preparing transcription…");
     retry.hidden = false;
     try {
       const samples = await decodeSpeech(view, clip);
       if (!current(task)) return;
-      const words = await engine.transcribe(samples, language.value, task.signal);
+      const ready = await engine.prepare(download, task.signal, mb => {
+        if (current(task)) status.textContent = "Preparing voice input · " + mb + " of 101 MB";
+      });
+      if (!current(task)) return;
+      if (!ready) {
+        retry.hidden = true;
+        return reset("Download voice support (101 MB) to transcribe this recording. Audio stays on this device.", "setup");
+      }
+      display("transcribing", "Transcribing on this device…");
+      const words = await engine.transcribe(samples, task.signal);
       if (current(task)) append(words);
     } catch {
-      if (current(task)) interrupt("Could not transcribe. Check the recording and language, then retry.");
+      if (current(task)) interrupt("Could not transcribe. Check your recording and connection, then retry.");
     }
   }
 
@@ -133,24 +140,14 @@ export function bindVoice(dialog) {
     }
   }
 
-  async function begin(action) {
+  function begin(action) {
     if (busy() || doc.hidden || !dialog.open || form.inert) return;
     if (!supported) return display("idle", unsupported);
     const task = new view.AbortController();
     session = task;
-    display("loading", "Preparing voice input…");
-    try {
-      const ready = await engine.prepare(action === "download", task.signal, mb => {
-        if (current(task)) status.textContent = "Preparing voice input · " + mb + " of 101 MB";
-      });
-      if (!current(task)) return;
-      if (!ready) return reset("Download voice support once (101 MB). Your audio stays on this device.", "setup");
-      if (action === "download") return reset("Ready. Select Record when you want to speak.");
-      if (action === "retry") return convert(task);
-      return record(task);
-    } catch {
-      if (current(task)) interrupt("Voice input could not load. Check your connection or continue typing.");
-    }
+    // Capture the first words immediately, even when the model is not cached.
+    if (action === "record") return record(task);
+    return convert(task, action === "download");
   }
 
   control.addEventListener("click", () => {

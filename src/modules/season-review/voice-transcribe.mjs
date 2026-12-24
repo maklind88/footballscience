@@ -1,6 +1,7 @@
 // A separate, network-isolated worker. The only inputs are verified public model
-// files, a language code, and a temporary mono buffer. Nothing is written to disk.
+// files and a temporary mono buffer. Nothing is written to disk.
 import { env, pipeline } from "/assets/season-review/transformers-3.8.1/transformers.min.js";
+import { bilingualDecoding } from "./voice-language.mjs";
 
 let transcribe;
 async function load(files) {
@@ -31,10 +32,11 @@ async function load(files) {
 self.onmessage = async ({ data }) => {
   try {
     if (data.type === "load") return await load(data.files);
-    if (!transcribe || !(data.samples instanceof Float32Array) || data.samples.length > 121 * 16000 ||
-        !["sv", "en"].includes(data.language)) throw new Error();
+    if (!transcribe || data.type !== "run" || !(data.samples instanceof Float32Array) ||
+        !data.samples.length || data.samples.length > 121 * 16000) throw new Error();
     const result = await transcribe(data.samples, {
-      language: data.language, task: "transcribe", chunk_length_s: 30, stride_length_s: 4,
+      ...bilingualDecoding(transcribe.model.generation_config),
+      chunk_length_s: 30, stride_length_s: 4,
     });
     postMessage({ type: "result", text: result.text.trim() });
   } catch {

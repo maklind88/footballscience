@@ -32,7 +32,7 @@ test("The coach can save one thought in any season without choosing a template o
   const field = dialog.getByRole("textbox", { name: "Reflection", exact: true });
   await expect(field).toBeFocused();
   await expect(dialog.locator("textarea:visible")).toHaveCount(1);
-  await expect(dialog.getByRole("combobox", { name: "Spoken language" })).toHaveValue("sv");
+  await expect(dialog.getByRole("combobox")).toHaveCount(0);
   await expect(dialog.getByLabel("Date", { exact: true })).toHaveValue("2030-11-07");
   await expect(dialog.locator(".sr-compose-date")).toHaveText("Date");
   await expect(dialog.locator('[name="area"], [name="category"], [name="source"]')).toHaveCount(0);
@@ -106,7 +106,8 @@ async function stubVoice(page, option = "") {
         if (message.type === "load") return reply({ type: "ready" });
         if (!(message.samples instanceof Float32Array)) throw new Error("Not PCM");
         if (option === "slow") return;
-        reply({ type: "result", text: message.language === "sv" ? "Nästa träning." : "Next session." });
+        if ("language" in message) throw new Error("Language should come from speech");
+        reply({ type: "result", text: log.filter(event => event === "mic").length === 1 ? "Nästa träning." : "Next session." });
       }
     };
     Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async options => {
@@ -135,7 +136,7 @@ async function stubVoice(page, option = "") {
   }, option);
 }
 
-test("One-time speech setup and recording require separate actions. Only reviewed text is saved", async ({ page }, info) => {
+test("Record captures immediately, then the same clip is transcribed after one-time setup", async ({ page }, info) => {
   await stubVoice(page, "cold");
   await page.setViewportSize({ width: 390, height: 760 });
   const dialog = await compose(page);
@@ -145,21 +146,21 @@ test("One-time speech setup and recording require separate actions. Only reviewe
   await field.fill("Before.");
   expect(await page.evaluate(() => window.voiceLog)).toEqual([]);
   await record.click();
-  await expect(dialog.getByRole("status")).toContainText("101 MB");
-  expect(await page.evaluate(() => window.voiceLog)).toEqual(["check", "download closed"]);
-  await page.screenshot({ path: info.outputPath("speech-setup.png") });
-  await dialog.getByRole("button", { name: "Download" }).click();
-  await expect(dialog.getByRole("status")).toContainText("Ready");
-  expect(await page.evaluate(() => window.voiceLog)).not.toContain("mic");
-  await record.click();
   await expect(record).toHaveText(/Stop/);
+  expect(await page.evaluate(() => window.voiceLog)).toEqual(["mic"]);
   await expect(save).toBeDisabled();
   await page.screenshot({ path: info.outputPath("speech-running.png") });
   await record.click();
+  await expect(dialog.getByRole("status")).toContainText("101 MB");
+  expect(await page.evaluate(() => window.voiceLog)).toEqual(["mic", "released", "check", "download closed"]);
+  await expect(dialog.locator("audio")).toBeVisible();
+  await expect(field).toHaveValue("Before.");
+  await page.screenshot({ path: info.outputPath("speech-setup.png") });
+  await dialog.getByRole("button", { name: "Download" }).click();
   await expect(field).toHaveValue("Before.\nNästa träning.");
   await expect(dialog.locator("audio")).toBeVisible();
   await page.screenshot({ path: info.outputPath("speech-finished.png") });
-  await dialog.getByLabel("Spoken language").selectOption("en");
+  await expect(dialog.getByLabel("Spoken language")).toHaveCount(0);
   await record.click();
   await expect(record).toHaveText(/Stop/);
   await record.click();
@@ -200,7 +201,7 @@ test("A backgrounded editor releases the microphone and closing drops any late t
   await expect.poll(() => page.evaluate(() => window.voiceLog)).toContain("run");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  expect(await page.evaluate(() => window.voiceLog)).toEqual(["check", "download closed", "load", "mic", "released", "run", "engine closed", "revoked"]);
+  expect(await page.evaluate(() => window.voiceLog)).toEqual(["mic", "released", "check", "download closed", "load", "run", "engine closed", "revoked"]);
   expect(await page.evaluate(() => window.saved)).toBeUndefined();
 });
 

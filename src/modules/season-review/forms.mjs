@@ -75,9 +75,6 @@ export function reflection({ model, season, today }, note, idp) {
         <div class="sr-between">
           <label for="sr-observation">Reflection</label>
           <div class="sr-tools sr-voice">
-            <select aria-label="Spoken language" data-speech-language>
-              <option value="sv" lang="sv">Svenska</option><option value="en" lang="en">English</option>
-            </select>
             <button type="button" data-dictate>${icon("mic")}<span>Record</span></button>
           </div>
         </div>

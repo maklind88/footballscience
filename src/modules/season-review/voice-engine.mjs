@@ -44,8 +44,8 @@ export function voiceEngine(view) {
     return true;
   }
 
-  async function transcribe(samples, language, signal) {
-    const reply = await exchange(view, speech, { type: "run", samples, language }, [samples.buffer], signal);
+  async function transcribe(samples, signal) {
+    const reply = await exchange(view, speech, { type: "run", samples }, [samples.buffer], signal);
     return reply.text;
   }
   return { prepare, transcribe, clear };

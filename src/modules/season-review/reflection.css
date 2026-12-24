@@ -53,24 +53,11 @@
 }
 .season-review .sr-writing { display: grid; gap: .55rem; }
 .season-review .sr-writing > .sr-between { gap: .25rem; }
-.season-review .sr-voice { gap: .35rem; }
-.season-review .sr-voice select,
 .season-review .sr-voice button {
   min-height: 2.4rem;
   width: auto;
   font-size: .85rem;
   padding: .36rem .65rem;
-}
-.season-review .sr-voice select {
-  appearance: auto;
-  -webkit-appearance: menulist;
-  color: var(--sr-muted);
-  background: transparent;
-  border-color: transparent;
-  padding-inline: .2rem;
-  cursor: pointer;
-}
-.season-review .sr-voice button {
   display: inline-flex;
   align-items: center;
   gap: .32rem;
@@ -103,7 +90,5 @@
 .season-review .sr-clip audio { flex: 1 1 13rem; width: 100%; height: 2.6rem; }
 .season-review .sr-clip { gap: .2rem .9rem; }
 @container (max-width: 25rem) {
-  .season-review .sr-voice { gap: .12rem; }
-  .season-review .sr-voice select { max-width: 5.25rem; }
   .season-review .sr-voice button { padding-inline: .42rem; }
 }

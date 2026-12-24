@@ -119,7 +119,8 @@ test("a colleague's new tag updates the count while I search the roster, without
     await expect(page.locator("[data-staff-scope=all]")).toHaveText("All staff 1");
     await expect(search).toBeFocused();
     await expect(search).toHaveValue("Tes");
-    await expect(page.locator("[data-staff-picker]")).toHaveText("My tags 0");
+    await expect(page.locator("[data-staff-picker]")).toHaveText("My tags");
+    await expect(page.locator(".fs-review-stats")).toContainText("0 tags");
     await expect(blocks(page)).toHaveCount(0);
     await all(page);
     await expect(blocks(page)).toHaveCount(1);

@@ -93,19 +93,22 @@ function buildTimelineLaneModeCounts(clips = []) {
   }), {});
 }
 
-function renderLaneSelector(activeLaneMode = "phase", clipCount = 0, modeCounts = {}, loadStatus = "") {
+function renderLaneSelector(activeLaneMode, clipCount, modeCounts, loadStatus) {
   const statusText = !clipCount && (loadStatus === "loading" ? "Loading tags..." : loadStatus === "error" ? "Tags unavailable" : "");
+  const label = mode => modeCounts
+    ? formatTimelineModeLabel(mode, modeCounts, activeLaneMode, clipCount)
+    : mode.id === "all" ? "All types" : mode.label;
   return `
       <span class="video-analysis-timeline-view-control${!statusText && activeLaneMode !== "all" ? " is-filtered" : ""}">
-        <select data-video-analysis-timeline-lane-select aria-label="Timeline view"${statusText ? " disabled" : ""}>
+        <select data-video-analysis-timeline-lane-select aria-label="Timeline view" title="Tag type"${statusText ? " disabled" : ""}>
           ${statusText ? `<option value="">${statusText}</option>` : `
           ${activeLaneMode === "workspace" ? `<option value="workspace" selected>Custom (${escapeHtml(clipCount)})</option>` : ""}
           ${TIMELINE_LANE_MODES.map((mode) => `
-            <option value="${escapeHtml(mode.id)}"${activeLaneMode === mode.id ? " selected" : ""}>${escapeHtml(formatTimelineModeLabel(mode, modeCounts, activeLaneMode, clipCount))}</option>
+            <option value="${escapeHtml(mode.id)}"${activeLaneMode === mode.id ? " selected" : ""}>${escapeHtml(label(mode))}</option>
           `).join("")}
           `}
         </select>
-        ${playerHeaderIcon("listFilter")}
+        ${playerHeaderIcon(modeCounts ? "listFilter" : "tags")}
         ${playerHeaderIcon("chevronDown")}
       </span>
   `;
@@ -345,7 +348,8 @@ export function renderTimeline(state = {}) {
   const zoom = normalizeTimelineZoom(timeline.zoom);
   const timelineIndex = buildTimelineIndex(clips, laneMode);
   const lanes = orderTimelineLanes(staffLanes(state, timelineIndex.lanes), timeline.rowOrder);
-  const laneModeCounts = buildTimelineLaneModeCounts(clips);
+  // The staff toolbar already displays the result count in its review summary.
+  const laneModeCounts = state.staff?.viewerId ? null : buildTimelineLaneModeCounts(clips);
   const density = getTimelineDensity(timelineIndex, totalMs);
   const selectedLane = selectedTimelineLane(lanes, laneMode, timeline);
   const buttonLookup = buildTemplateButtonLookup(state.template || {});
@@ -365,7 +369,7 @@ export function renderTimeline(state = {}) {
       data-video-analysis-timeline-density="${density.isDense ? "dense" : "normal"}"
       data-video-analysis-timeline-clip-count="${escapeHtml(density.clipCount)}"
     >
-      ${state.staff?.viewerId ? renderStaffPicker(state, reviewActions(state, clips, timelineIndex.clipsById.values()), laneSelector) : ""}
+      ${state.staff?.viewerId ? renderStaffPicker(state, reviewActions(state, clips, timelineIndex.clipsById.values()), laneSelector, laneMode) : ""}
       <div class="video-analysis-timeline-scroll" data-video-analysis-timeline-pan>
         <div class="video-analysis-timeline-canvas" style="${timelineCanvasStyle(zoom)}${guideStep}">
           <div class="video-analysis-timeline-toolbar">

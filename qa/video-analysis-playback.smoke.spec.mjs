@@ -669,7 +669,8 @@ test("Video Analysis renders the FS Player Timeline module with lanes and clip b
   await expect(laneSelector).toBeVisible();
   await expect(laneSelector).toHaveValue("all");
   await expect(page.locator("[data-video-analysis-timeline-lane-select] option")).toHaveCount(5);
-  await expect(page.locator("[data-video-analysis-timeline-lane-select] option").first()).toContainText("All Tags (1)");
+  await expect(laneSelector.locator("option").first()).toHaveText("All types");
+  await expect(page.locator(".fs-review-stats")).toContainText("1 tag");
   await expect.poll(() => page.locator("[data-video-analysis-timeline-lane-select] option").evaluateAll((options) => (
     options.map((option) => option.value)
   ))).toEqual(["all", "phase", "subPhase", "player", "unit"]);
@@ -1314,7 +1315,8 @@ test("Video Analysis Timeline handles a dense 500 tag match", async ({ page }, t
   await expect(timeline).toHaveAttribute("data-video-analysis-timeline-density", "dense");
   await expect(timeline).toHaveAttribute("data-video-analysis-timeline-clip-count", "500");
   await expect(page.locator(".video-analysis-timeline-status")).toHaveCount(0);
-  await expect(view.locator("option").first()).toHaveText("All Tags (500)");
+  await expect(view.locator("option").first()).toHaveText("All types");
+  await expect(timeline.locator(".fs-review-stats")).toContainText("500 tags");
   await expect(viewControl).not.toHaveClass(/is-filtered/);
   await expect(page.locator(".video-analysis-code-window-dock [data-video-analysis-code-window]")).toBeVisible();
   await expect(page.locator(".video-analysis-clip-block")).toHaveCount(500);

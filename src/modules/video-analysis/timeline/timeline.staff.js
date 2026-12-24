@@ -1,6 +1,7 @@
 import { escapeHtml } from "../components/renderHelpers.js";
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
-import { TIMELINE_MIN_ZOOM, TIMELINE_MAX_ZOOM } from "./timeline.constants.js";
+import { DEFAULT_TIMELINE_LANE_MODE, TIMELINE_MIN_ZOOM, TIMELINE_MAX_ZOOM } from "./timeline.constants.js";
+import { getTimelineLaneValues } from "./timeline.selectors.js";
 import { exerciseLanes, inExercise, selectedExercise, setupFor } from "../services/trainingSession.js";
 
 export function tagOwner(clip = {}) {
@@ -139,32 +140,31 @@ function repositionTimeline(target, store, action) {
   });
 }
 
-export function renderStaffPicker(state, review = "", laneSelector = "") {
+export function renderStaffPicker(state, review = "", laneSelector = "", laneMode = DEFAULT_TIMELINE_LANE_MODE) {
   const viewer = state.staff?.viewerId;
   if (!viewer) return "<span>Timeline</span>";
   const selected = state.timeline?.staffIds ?? [viewer];
   const owners = new Map([[viewer, { label: "My tags", count: 0 }]]);
-  const visible = scopedTags(state);
-  for (const clip of visible) {
+  let total = 0;
+  for (const clip of scopedTags(state)) {
     const id = tagOwner(clip);
     if (!owners.has(id)) owners.set(id, { label: ownerLabel(state, clip), count: 0 });
+    // Keep every author selectable, but count only tags that have a row in this view.
+    if (!getTimelineLaneValues(clip, laneMode).length) continue;
     owners.get(id).count++;
+    total++;
   }
   const title = !selected.length ? "All staff" : selected.length > 1 ? `${selected.length} selected`
     : owners.get(selected[0])?.label || "Selected staff";
   const mine = selected.length === 1 && selected[0] === viewer;
-  const count = selected.length
-    ? selected.reduce((sum, id) => sum + (owners.get(id)?.count || 0), 0)
-    : visible.length;
-  const description = `${count} ${count === 1 ? "tag" : "tags"}`;
   const rows = [...owners].sort((a, b) => a[1].label.localeCompare(b[1].label));
   return `
     <div class="fs-review-bar" role="group" aria-label="Timeline tools">
       <div class="fs-timeline-filters">
         <div class="fs-staff-line" role="group" aria-label="Timeline staff filter">
           <button type="button" data-staff-picker aria-label="Timeline: ${escapeHtml(title)}" aria-haspopup="dialog"
-            aria-description="${description}" title="Tagged by: ${escapeHtml(title)} · ${description}" popovertarget="fs-timeline-staff">
-            <b>${escapeHtml(title)}</b> <small>${count}</small>${playerHeaderIcon("chevronDown")}
+            title="Tagged by: ${escapeHtml(title)}" popovertarget="fs-timeline-staff" class="${mine ? "" : "is-filtered"}">
+            <b>${escapeHtml(title)}</b>${playerHeaderIcon("chevronDown")}
           </button>
         </div>
         ${laneSelector}
@@ -175,7 +175,7 @@ export function renderStaffPicker(state, review = "", laneSelector = "") {
     </div>
     <div popover id="fs-timeline-staff" role="dialog" aria-label="Timeline staff">
       <button type="button" data-staff-scope="mine" aria-pressed="${mine}">My tags <small>${owners.get(viewer).count}</small></button>
-      <button type="button" data-staff-scope="all" aria-pressed="${!selected.length}">All staff <small>${visible.length}</small></button>
+      <button type="button" data-staff-scope="all" aria-pressed="${!selected.length}">All staff <small>${total}</small></button>
       ${owners.size > 1 ? `
         <fieldset><legend>Tagged by</legend>
           ${rows.map(([id, item]) => `

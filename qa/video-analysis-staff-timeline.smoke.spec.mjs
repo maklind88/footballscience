@@ -34,7 +34,8 @@ test("staff filters isolate rows and selection and refresh without changing clip
   const blocks = page.locator(".video-analysis-clip-block");
   await expect(page.getByRole("group", { name: "Timeline staff filter" }).getByRole("button")).toHaveCount(1);
   await expect(blocks).toHaveCount(1);
-  await expect(picker).toHaveText("My tags 1");
+  await expect(picker).toHaveText("My tags");
+  await expect(page.locator(".fs-review-stats")).toContainText("1 tag");
   await expect(blocks).toHaveAttribute("data-video-analysis-seek", "a");
   await page.locator("[data-video-analysis-timeline-category]").click();
   await expect(blocks).toHaveAttribute("aria-pressed", "true");
@@ -49,7 +50,8 @@ test("staff filters isolate rows and selection and refresh without changing clip
   await picker.press("Enter");
   await expect(menu).toBeVisible();
   await menu.getByRole("button", { name: /All staff/ }).click();
-  await expect(picker).toHaveText("All staff 3");
+  await expect(picker).toHaveText("All staff");
+  await expect(page.locator(".fs-review-stats")).toContainText("3 tags");
   await expect(blocks).toHaveCount(3);
   await expect(page.locator('.video-analysis-clip-block[aria-pressed=true]')).toHaveCount(0);
   await expect(page.locator("[data-video-analysis-timeline-category]")).toHaveCount(3);
@@ -59,22 +61,52 @@ test("staff filters isolate rows and selection and refresh without changing clip
   await menu.getByRole("button", { name: "Refresh staff tags" }).click();
   await expect(menu).toBeHidden();
   await expect(blocks).toHaveCount(4);
-  await expect(picker).toHaveText("All staff 4");
+  await expect(picker).toHaveText("All staff");
+  await expect(page.locator(".fs-review-stats")).toContainText("4 tags");
   await picker.click();
   await menu.getByRole("checkbox", { name: /Sam/ }).check();
   await menu.getByRole("button", { name: "Apply" }).click();
-  await expect(picker).toHaveText("Sam 2");
+  await expect(picker).toHaveText("Sam");
   await expect(blocks).toHaveCount(2);
   await picker.click();
   await menu.getByRole("checkbox", { name: /Unassigned/ }).check();
   await menu.getByRole("button", { name: "Apply" }).click();
-  await expect(picker).toHaveText("2 selected 3");
+  await expect(picker).toHaveText("2 selected");
   await expect(blocks).toHaveCount(3);
   await picker.click();
   await menu.getByRole("button", { name: /My tags/ }).click();
   await expect(blocks).toHaveCount(1);
   expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(item => /save|archive|share|trim/.test(item.action)
     && !["saved-searches"].includes(item.action)))).toEqual([]);
+});
+
+test("timeline filters pair author and type with a single result count", async ({ page }, info) => {
+  await page.setViewportSize({ width:1470, height:763 });
+  await open(page);
+  const filters = page.locator(".fs-timeline-filters");
+  const picker = filters.locator("[data-staff-picker]");
+  const view = filters.getByRole("combobox", { name:"Timeline view" });
+  const summary = page.locator(".fs-review-stats");
+  await expect(view.locator("option")).toHaveText(["All types", "Phase", "Sub-phase", "Player", "Unit"]);
+  await expect(picker).toHaveText("My tags");
+  await expect(summary).toContainText("1 tag");
+  await expectCompactFilters(page);
+  await page.screenshot({path:info.outputPath("filters-default.png")});
+  await view.selectOption("player");
+  await expect(summary).toContainText("0 tags");
+  await picker.click();
+  await expect(page.locator("[data-staff-scope=all]")).toHaveText("All staff 0");
+  await page.locator("[data-staff-scope=all]").click();
+  await expect(view).toHaveValue("player");
+  await expect(picker).toHaveText("All staff");
+  await view.selectOption("subPhase");
+  await expect(summary).toContainText("3 tags");
+  await expect(page.locator(".video-analysis-clip-block")).toHaveCount(3);
+  await page.screenshot({path:info.outputPath("filters-active.png")});
+  await picker.click();
+  await page.locator("[data-staff-scope=mine]").click();
+  await expect(view).toHaveValue("subPhase");
+  await expect(summary).toContainText("1 tag");
 });
 
 test("quick staff views show authors, review distinct clips and clear without writes", async ({ page }, info) => {
@@ -92,7 +124,7 @@ test("quick staff views show authors, review distinct clips and clear without wr
   await expect(all).toHaveText("All staff 3");
   await expect(review).toBeDisabled();
   await all.click();
-  await expect(picker).toHaveText("All staff 3");
+  await expect(picker).toHaveText("All staff");
   await expect(timeline.locator(".fs-lane-author")).toHaveText(["My tags","Sam","Unassigned"]);
   await blocks.nth(1).click();
   await expect(bar).toContainText("1 situation · 1 tag · 0:15 video");
@@ -167,17 +199,25 @@ async function captureCodeTimeline(page, path) {
 }
 
 async function expectCompactFilters(page) {
-  const bar = page.getByRole("group", { name: "Timeline tools" });
-  const staff = await bar.locator("[data-staff-picker]").boundingBox();
-  const tags = await bar.getByRole("combobox", { name: "Timeline view" }).boundingBox();
-  expect(Math.abs(staff.y - tags.y)).toBeLessThanOrEqual(1);
-  expect(staff.x + staff.width).toBeLessThan(tags.x);
-  expect(tags.x + tags.width).toBeLessThanOrEqual(page.viewportSize().width);
-  const ruler = await page.locator("[data-video-analysis-timeline-ruler]").boundingBox();
-  const track = await page.locator(".video-analysis-lane__track").first().boundingBox();
-  expect(Math.abs(ruler.x - track.x)).toBeLessThanOrEqual(1);
-  expect(ruler.height).toBeGreaterThanOrEqual(20);
-  expect((await page.locator(".video-analysis-timeline-toolbar").boundingBox()).height).toBeLessThanOrEqual(24);
+  // Code mode can replace the module. Compare all bounds from the same render.
+  const timeline = page.locator("[data-video-analysis-timeline-module]");
+  await expect(timeline.getByRole("combobox", { name:"Timeline view" })).toBeVisible();
+  await expect(async () => {
+    const { staff, tags, ruler, track, toolbar } = await timeline.evaluate(module => {
+      const bounds = selector => module.querySelector(selector).getBoundingClientRect().toJSON();
+      return {
+        staff: bounds("[data-staff-picker]"), tags: bounds("[data-video-analysis-timeline-lane-select]"),
+        ruler: bounds("[data-video-analysis-timeline-ruler]"), track: bounds(".video-analysis-lane__track"),
+        toolbar: bounds(".video-analysis-timeline-toolbar"),
+      };
+    });
+    expect(Math.abs(staff.y - tags.y)).toBeLessThanOrEqual(1);
+    expect(tags.left - staff.right).toBeCloseTo(1);
+    expect(tags.right).toBeLessThanOrEqual(page.viewportSize().width);
+    expect(Math.abs(ruler.x - track.x)).toBeLessThanOrEqual(1);
+    expect(ruler.height).toBeGreaterThanOrEqual(20);
+    expect(toolbar.height).toBeLessThanOrEqual(24);
+  }).toPass({ timeout:3000 });
 }
 
 test("timeline tools fit a small screen and Code mode even with a single clip selected", async ({ page }, info) => {
@@ -233,7 +273,8 @@ test("training starts in the current staff member's own view even if it is empty
   await page.setViewportSize({ width: 390, height: 840 });
   await open(page, "coach-c", "training");
   const picker = page.locator("[data-staff-picker]");
-  await expect(picker).toHaveText("My tags 0");
+  await expect(picker).toHaveText("My tags");
+  await expect(page.locator(".fs-review-stats")).toContainText("0 tags");
   await picker.click();
   const all = page.locator('[data-staff-scope="all"]');
   await expect(all).toHaveText(/All staff\s*3/);

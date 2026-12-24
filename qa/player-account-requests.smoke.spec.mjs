@@ -105,7 +105,14 @@ test("Team shows account access on an archived player's profile", async ({ page 
     return route.fulfill({ json: { ok: true } });
   });
 
+  await page.route("**/api/player-account-requests?view=invitations", (route) =>
+    route.fulfill({ json: { ok: true, players: [], invitations: [] } }));
+  await page.route("**/api/player-account-requests", (route) =>
+    route.fulfill({ json: { ok: true, requests: [] } }));
   await openAdminWorkspace(page, "/?workspace=staff");
+  await openPlayerApp(page);
+  await expect(page.locator("[data-linked-accounts-status]")).toHaveText("No linked player accounts.");
+  await expect(page.locator("[data-player-register-row]")).toHaveCount(0);
   await teamAccountViews(page).getByRole("button", { name: "Archived players", exact: true }).click();
   const row = page.locator(`#teamArchivedPlayersWorkspace [data-player-profile-select="${player.id}"]`);
   await row.click();
@@ -256,6 +263,50 @@ test("Squad Room cancellation and archive without opting in preserve Player App 
   await confirmation.getByRole("button", { name: "Archive player", exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
   await expect(row).toHaveCount(0);
+  expect(revocations).toEqual([]);
+});
+
+test("Team hides archived accounts, invitation history and profile choices until restoration", async ({ page }) => {
+  const { writes, revocations } = await mockArchiveWithPlayerApp(page);
+  const active = { id: "different-player", name: archiveTestPlayer.name };
+  const players = [active, archiveTestPlayer];
+  const expired = { id: "former-invite", playerId: archiveTestPlayer.id, expiresAt: "2025-01-01T00:00:00Z" };
+  await page.route("**/api/player-account-requests?view=invitations", (route) =>
+    route.fulfill({ json: { ok: true, invitations: [expired], players } }));
+  await page.route("**/api/player-account-requests", (route) =>
+    route.fulfill({ json: { ok: true, players, requests: [{
+      id: "pending", firstName: "QA", lastName: "Applicant", email: "qa-applicant@example.test", registration: "ready",
+    }] } }));
+
+  const { confirmation, row } = await openArchiveConfirmation(page);
+  await confirmation.getByRole("button", { name: "Archive player", exact: true }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  await expect(row).toHaveCount(0);
+  await openTeamFromMore(page);
+  await openPlayerApp(page);
+  const account = page.locator(`[data-player-register-row="${archiveTestAccount.userId}"]`);
+  const choices = page.locator(`[data-player-app-management] option[value="${archiveTestPlayer.id}"]`);
+  const invites = page.locator("[data-player-invitation-list] [role=listitem]");
+  await expect(page.locator("[data-player-register-row]")).toHaveCount(1);
+  await expect(account).toHaveCount(0);
+  await expect(page.locator(`[data-player-app-management] option[value="${active.id}"]`)).toHaveCount(2);
+  await expect(choices).toHaveCount(0);
+  await expect(invites).toHaveCount(0);
+
+  await teamAccountViews(page).getByRole("button", { name: "Archived players", exact: true }).click();
+  await page.locator(`#teamArchivedPlayersWorkspace [data-player-profile-select="${archiveTestPlayer.id}"]`).click();
+  const profile = page.getByRole("dialog", { name: `${archiveTestPlayer.name} player profile` });
+  await profile.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(profile.locator("[data-squad-archived-account-access]")).toContainText("Active access");
+  await profile.getByRole("button", { name: "History", exact: true }).click();
+  await profile.getByRole("button", { name: "Restore player", exact: true }).click();
+  await page.getByRole("dialog", { name: "Restore player?", exact: true })
+    .getByRole("button", { name: "Restore player", exact: true }).click();
+  await expect(profile).toBeHidden();
+  await openPlayerApp(page);
+  await expect(account).toBeVisible();
+  await expect(choices).toHaveCount(2);
+  await expect(invites).toHaveCount(1);
   expect(revocations).toEqual([]);
 });
 

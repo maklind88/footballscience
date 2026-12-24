@@ -10,6 +10,7 @@ import {
   gameplanPlanModes,
   gameplanScenarioStatusOptions,
 } from "./gameplan-state.js";
+import { createArchivedPlayerVisibility } from "./src/modules/squad/archived-player-visibility.mjs";
 import { confirmPlatformAction } from "./src/core/platform-confirm-dialog.mjs";
 import { getGameplanToday, resolveGameplanFixture } from "./src/modules/gameplan/gameplan-fixture-selection.mjs";
 import { selectGameplanFocusSuggestions } from "./src/modules/gameplan/gameplan-preparation-selectors.mjs";
@@ -150,8 +151,27 @@ function getScheduleMatches() {
     }));
 }
 
+function getGameplanProfiles() {
+  return activeContext?.getPlayerProfilesState?.() || readStorageJson(playerProfilesStorageKey);
+}
+
+function getGameplanLineup(plan, players) {
+  return resolveGameplanPresentationLineup({
+    presentationState: readStorageJson(presentationStorageKey),
+    scheduleMatches: getScheduleMatches(),
+    plan: getGameplanFixturePlan(plan),
+    players,
+    isArchivedPlayer: createArchivedPlayerVisibility(getGameplanProfiles()),
+  });
+}
+
+function getVisibleIndividualNoteCount(brief = {}) {
+  const isArchived = createArchivedPlayerVisibility(getGameplanProfiles());
+  return Object.entries(brief?.individualNotes || {}).filter(([id, note]) => note && !isArchived(id)).length;
+}
+
 function getSquadPlayers() {
-  const players = (activeContext?.getPlayerProfilesState?.() || readStorageJson(playerProfilesStorageKey)).players || [];
+  const players = getGameplanProfiles().players || [];
   return players
     .filter((player) => player?.id && player?.name && player.countsInSquad !== false)
     .map((player) => ({
@@ -1530,12 +1550,7 @@ function setGameplanAudience(mode = "") {
     const brief = plan.playerBrief || {};
     const players = getSquadPlayers();
     if (mode === "match-squad") {
-      const lineup = resolveGameplanPresentationLineup({
-        presentationState: readStorageJson(presentationStorageKey),
-        scheduleMatches: getScheduleMatches(),
-        plan: getGameplanFixturePlan(plan),
-        players,
-      });
+      const lineup = getGameplanLineup(plan, players);
       brief.audiencePlayerIds = [...new Set([...lineup.startingPlayerIds, ...lineup.matchSquadPlayerIds])];
     } else {
       brief.audiencePlayerIds = mode === "all" ? players.map((player) => player.id) : [];
@@ -1582,12 +1597,7 @@ function buildGameplanPlayerBriefFromFocus() {
         .join("\n");
     });
     const players = getSquadPlayers();
-    const lineup = resolveGameplanPresentationLineup({
-      presentationState: readStorageJson(presentationStorageKey),
-      scheduleMatches: getScheduleMatches(),
-      plan: getGameplanFixturePlan(plan),
-      players,
-    });
+    const lineup = getGameplanLineup(plan, players);
     plan.playerBrief = {
       ...(plan.playerBrief || {}),
       focus: approvedItems.map((item) => [item.principle, item.cue].filter(Boolean).join(" · ")).join("\n"),
@@ -1802,7 +1812,7 @@ function getLocalPlayerBriefAccess(planId = "", playerId = "") {
   if (!brief.publishedAt) {
     return { ok: false, reason: "This player brief has not been published yet.", plan, player };
   }
-  if (!playerId || !selected.has(playerId)) {
+  if (!playerId || !selected.has(playerId) || createArchivedPlayerVisibility(getGameplanProfiles())(playerId)) {
     return { ok: false, reason: "This brief is not assigned to this player.", plan, player };
   }
   return { ok: true, reason: "", plan, player };
@@ -2122,12 +2132,7 @@ function getGameplanCommandModel(plan = {}, isPreview = false) {
       : selectGameplanFocusSuggestions(preparation.teamCandidates),
     miniGamePrinciples: Array.isArray(plan.matchFocus?.miniGamePrinciples) ? plan.matchFocus.miniGamePrinciples : [],
     preparation,
-    lineup: resolveGameplanPresentationLineup({
-      presentationState: readStorageJson(presentationStorageKey),
-      scheduleMatches: getScheduleMatches(),
-      plan: getGameplanFixturePlan(plan),
-      players,
-    }),
+    lineup: getGameplanLineup(plan, players),
   };
 }
 
@@ -2197,7 +2202,7 @@ function renderRoleLens(plan) {
     }))
     .filter((entry) => entry.note);
   const selectedPlayers = getSelectedBriefPlayers(plan);
-  const individualNoteCount = Object.values(plan.playerBrief?.individualNotes || {}).filter(Boolean).length;
+  const individualNoteCount = getVisibleIndividualNoteCount(plan.playerBrief);
   return `
     <section class="gameplan-role-lens" aria-label="Role-specific Gameplan views">
       <article class="gameplan-role-card">
@@ -2388,7 +2393,7 @@ function renderPlayerBriefPreview(plan) {
   const brief = plan.playerBrief || {};
   const selected = new Set(brief.audiencePlayerIds || []);
   const players = getSquadPlayers().filter((player) => selected.has(player.id));
-  const individualNoteCount = Object.values(brief.individualNotes || {}).filter(Boolean).length;
+  const individualNoteCount = getVisibleIndividualNoteCount(brief);
   return `
     <section class="gameplan-player-preview">
       <div class="gameplan-player-preview-card">
@@ -2628,24 +2633,9 @@ function renderPlayerBriefPortal(route = {}) {
     return renderSignedPlayerBriefPortal(route);
   }
 
-  const plan = getPlanById(route.planId);
-  const player = getPlayerById(route.playerId);
-  const brief = plan?.playerBrief || {};
-  const selected = new Set(brief.audiencePlayerIds || []);
-  const receipt = plan ? getBriefReceipt(plan, route.playerId) : null;
-  let reason = "";
-  if (!plan) {
-    reason = "Brief not found.";
-  } else if (!brief.publishedAt) {
-    reason = "This player brief has not been published yet.";
-  } else if (!route.playerId || !selected.has(route.playerId)) {
-    reason = "This brief is not assigned to this player.";
-  }
-
-  if (reason) {
-    return renderPlayerBriefUnavailable(reason);
-  }
-
+  const { ok, plan, player, reason } = getLocalPlayerBriefAccess(route.planId, route.playerId);
+  if (!ok) return renderPlayerBriefUnavailable(reason);
+  const receipt = getBriefReceipt(plan, route.playerId);
   recordLocalPlayerBriefOpened(plan.id, route.playerId);
   const acknowledged = Boolean(receipt?.acknowledgedAt);
   return renderPlayerBriefPortalCard({

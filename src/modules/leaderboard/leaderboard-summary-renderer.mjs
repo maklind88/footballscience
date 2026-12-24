@@ -36,7 +36,7 @@ function renderSummaryError(message = "") {
 
 function renderReadySummary(data, context, editable) {
   const ranked = getLeaderboardRankedStandings(data, context);
-  const squad = getLeaderboardSquadPlayers(data);
+  const squad = getLeaderboardSquadPlayers(data, context);
   if (!squad.length && !ranked.length) return `
     <section class="leaderboard-home-state"><div><strong>Connect your squad</strong><span>Add players in Squad Room before awarding competition points.</span></div></section>
   `;

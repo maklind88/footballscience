@@ -1,3 +1,4 @@
+import { createIdpSquadVisibility } from "./idp-squad-visibility.mjs";
 import { createIdpGoalActions } from "./idp-goal-actions.mjs";
 import { createClipBankEditActions } from "./idp-clip-bank-edit-actions.mjs";
 import { buildIdpDashboardFromSquadState, findSquadPlayer, buildLegacyPlayerDetail } from "./idp-adapter.mjs";
@@ -26,22 +27,23 @@ function hasActiveEditingSurface(ui = {}) {
 
 export function createIdpActions({ store, api, context = {} }) {
   const getSquadState = () => context.getPlayerProfilesState?.() || {};
+  const roster = createIdpSquadVisibility(store, getSquadState);
   let loadGeneration = 0;
 
   async function loadDashboard() {
     const fallback = buildIdpDashboardFromSquadState(getSquadState());
-    store.setState({ ui: { loading: true, error: "" }, dashboardPlayers: fallback });
+    store.setState({ ui: { loading: true, error: "" }, dashboardPlayers: roster.visible(fallback) });
     try {
       const payload = await api.loadDashboard();
       const dashboardPlayers = normalizeDashboardPayload(payload, fallback);
       store.setState({
-        dashboardPlayers: dashboardPlayers.length ? dashboardPlayers : fallback,
+        dashboardPlayers: roster.visible(dashboardPlayers.length ? dashboardPlayers : fallback),
         sync: normalizeSyncPayload(payload),
         ui: { loading: false, error: "", selectedPlayerId: store.getState().ui.selectedPlayerId || "" },
       });
     } catch (error) {
       store.setState({
-        dashboardPlayers: fallback,
+        dashboardPlayers: roster.visible(fallback),
         ui: { loading: false, error: error.message || "IDP database is not available yet." },
       });
     }
@@ -49,7 +51,8 @@ export function createIdpActions({ store, api, context = {} }) {
 
   async function selectPlayer(playerId, options = {}) {
     const generation = ++loadGeneration;
-    const safePlayerId = normalizeText(playerId, 160);
+    const requestedId = normalizeText(playerId, 160);
+    const safePlayerId = roster.isArchived(requestedId) ? "" : requestedId;
     const { ui: currentUi, dashboardPlayers } = store.getState();
     const fallbackPlayer = options.requiredFocusId ? null : findSquadPlayer(getSquadState(), safePlayerId);
     const fallbackDetail = fallbackPlayer ? buildLegacyPlayerDetail(fallbackPlayer) : null;
@@ -88,7 +91,7 @@ export function createIdpActions({ store, api, context = {} }) {
     if (!safePlayerId) return;
     try {
       const payload = await api.loadPlayer(safePlayerId);
-      if (generation !== loadGeneration || store.getState().ui.selectedPlayerId !== safePlayerId) return;
+      if (generation !== loadGeneration || store.getState().ui.selectedPlayerId !== safePlayerId || roster.clearArchivedSelection()) return;
       const normalized = normalizePlayerPayload(payload, fallbackDetail);
       // A source link must resolve its exact saved focus, never a Squad fallback or a different focus.
       if (options.requiredFocusId) {
@@ -110,7 +113,7 @@ export function createIdpActions({ store, api, context = {} }) {
       store.setState({ playerDetail: normalized, ui: { error: "" } });
       return normalized;
     } catch (error) {
-      if (generation !== loadGeneration || store.getState().ui.selectedPlayerId !== safePlayerId) return;
+      if (generation !== loadGeneration || store.getState().ui.selectedPlayerId !== safePlayerId || roster.clearArchivedSelection()) return;
       if (options.requiredFocusId) {
         store.setState({ playerDetail: null, ui: {
           selectedPlayerId: "", expandedFocusId: "", message: "", error: "This linked focus is unavailable.",
@@ -125,6 +128,7 @@ export function createIdpActions({ store, api, context = {} }) {
   }
 
   async function refreshSelectedPlayer({ background = false } = {}) {
+    roster.clearArchivedSelection();
     const initial = store.getState();
     const playerId = selectedPlayerIdFromState(initial);
     if (background && playerId && initial.playerDetail?.pending) return false;
@@ -137,7 +141,7 @@ export function createIdpActions({ store, api, context = {} }) {
       playerId ? api.loadPlayer(playerId) : Promise.resolve(null),
     ]);
     const latest = store.getState();
-    if (generation !== loadGeneration || latest.ui.selectedPlayerId !== playerId) return false;
+    if (generation !== loadGeneration || latest.ui.selectedPlayerId !== playerId || roster.clearArchivedSelection()) return false;
     if (background && (
       hasActiveEditingSurface(latest.ui) || JSON.stringify(latest.ui) !== initialUi ||
       latest.playerDetail !== initial.playerDetail || latest.dashboardPlayers !== initial.dashboardPlayers
@@ -146,7 +150,7 @@ export function createIdpActions({ store, api, context = {} }) {
     const fallbackPlayer = findSquadPlayer(getSquadState(), playerId);
     const fallbackDetail = fallbackPlayer ? buildLegacyPlayerDetail(fallbackPlayer) : null;
     store.setState({
-      dashboardPlayers: dashboardPlayers.length ? dashboardPlayers : fallback,
+      dashboardPlayers: roster.visible(dashboardPlayers.length ? dashboardPlayers : fallback),
       ...(playerPayload ? { playerDetail: normalizePlayerPayload(playerPayload, fallbackDetail) } : {}),
       sync: normalizeSyncPayload(dashboardPayload),
       ...(background ? {} : { ui: { error: "" } }),
@@ -410,6 +414,7 @@ export function createIdpActions({ store, api, context = {} }) {
     deleteFocus,
     deleteEvidence,
     loadDashboard,
+    syncRoster: roster.syncRoster,
     refreshSelectedPlayer,
     removeClipBankItem,
     savePlayerBoard,

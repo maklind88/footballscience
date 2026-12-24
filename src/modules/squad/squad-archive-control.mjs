@@ -34,8 +34,8 @@ export function createSquadArchiveControl({ win, workspaceElement, actions, getP
         eyebrow: "Squad Room",
         title: archive ? "Archive player?" : "Restore player?",
         message: archive
-          ? `${player.name} will move to the archive. Their profile and history will be available under Archived players in Team.`
-          : `${player.name} will return to the active squad with their existing profile and history.`,
+          ? `${player.name} will be hidden from team views. Their profile, statistics and history will stay in Team → Archived players.`
+          : `${player.name} will return to team views with their existing profile and history. Revoked Player App access will stay off.`,
         confirmLabel: archive ? "Archive player" : "Restore player",
         checkbox: account ? {
           label: "Also revoke Player App access",

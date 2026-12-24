@@ -9005,7 +9005,10 @@ function getScoutingInternalSquadPlayers() {
       return canonicalPlayers;
     }
     if (rawPayload) {
-      rawCandidates.push(JSON.parse(rawPayload));
+      const parsed = JSON.parse(rawPayload);
+      // An empty current squad is authoritative. Never scan the archive as legacy roster data.
+      if (Array.isArray(parsed?.archivedPlayers)) return canonicalPlayers;
+      rawCandidates.push(parsed);
     }
   } catch {}
   const found = [];

@@ -154,6 +154,7 @@ export function createWorkspaceRuntimeComposition(deps = {}) {
     render: () => playerProfileRuntimeFacade.renderPlayerProfilesWorkspace(),
   });
   const profileStaffWorkspaceController = createProfileStaffWorkspaceController({
+    getPlayerProfilesState: () => deps.getPlayerProfilesState?.() || deps.readPlayerProfilesState?.(),
     canViewArchivedPlayers: () => deps.getSafeWorkspaceId?.("player-profiles") === "player-profiles",
     onArchiveViewChange: updateSquadArchiveHost,
     getActiveWorkspaceId: () => deps.getHubState()?.activeWorkspaceId,

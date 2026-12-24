@@ -413,6 +413,7 @@ function bindClipPreviewKeyboardEvents(activeRuntime = runtime) {
 
 export function render(context = {}) {
   const activeRuntime = ensureRuntime(context);
+  if (activeRuntime.actions.syncRoster() && activeRuntime.initialized) runAction(activeRuntime.actions.loadDashboard);
   paint(activeRuntime);
   startAutoSync(activeRuntime);
   bindClipPreviewKeyboardEvents(activeRuntime);

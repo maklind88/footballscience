@@ -1,3 +1,4 @@
+import { visibleAnalysisState } from "./services/squadVisibility.mjs";
 import { runtime, videoElement, syncPlaybackControls } from "./video-analysis.context.js";
 import { preserveTagPanelEditor } from "./controllers/tagPanelEditorFocus.js";
 import { preservePlayerRoster } from "./components/PlayerRoster.js";
@@ -41,6 +42,7 @@ export function paint(root, state) {
   const focusedAdvancedAnalysis = root.querySelector('[data-video-analysis-intelligence-action="toggle-advanced"]:focus');
   const cameraFocus = runtime?.mediaRuntime?.controller.camera.beforePaint();
   const restoreClipBrowserFocus = preserveClipBrowserFocus(root);
+  state = visibleAnalysisState(state, runtime?.isArchived);
   state = runtime?.timelineRowOrder.prepare(state) || state;
   const previousFsPlayerVideo = root.querySelector(".video-analysis-fs-player-deck [data-video-analysis-video]");
   const secondaryFeeds = [...root.querySelectorAll("[data-video-analysis-media-secondary]")];

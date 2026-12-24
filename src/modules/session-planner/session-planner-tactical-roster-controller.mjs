@@ -1,7 +1,7 @@
 import { createSessionPlannerPlayerBoardHelpers } from "./session-planner-player-board-helpers.mjs";
 import { isSquadPlayerTemporaryActiveOnDate } from "../squad/players.mjs";
 import { getTacticalPlayerIdentityFields, isTacticalRosterPlayer, normalizeTacticalPlayerIdentity, normalizeTacticalPlayerLabel,
-  updateTacticalPlayerIdentity } from "./session-planner-tactical-player-identity.mjs";
+  updateTacticalPlayerIdentity, visibleTacticalMarkers } from "./session-planner-tactical-player-identity.mjs";
 
 const { getInitialLabelMap } = createSessionPlannerPlayerBoardHelpers();
 const escapeHtml = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll('"', "&quot;")
@@ -17,7 +17,7 @@ export function getTacticalRosterChoices(players, date) {
   })).filter(Boolean);
 }
 
-export function createTacticalRosterController({ getWorkspace, getBlock, getSelectedIds, getPlayers,
+export function createTacticalRosterController({ getWorkspace, getBlock, getSelectedIds, getPlayers, getPlayerProfilesState,
   getDate, canEdit, persist, refreshCanvas }) {
   const mounted = new WeakSet();
   let query = "";
@@ -25,7 +25,8 @@ export function createTacticalRosterController({ getWorkspace, getBlock, getSele
 
   const selectedPlayers = () => {
     const selected = new Set(getSelectedIds());
-    return (getBlock()?.tacticalElements || []).filter((element) => selected.has(element.id) && isTacticalRosterPlayer(element));
+    const markers = (getBlock()?.tacticalElements || []).filter((element) => selected.has(element.id) && isTacticalRosterPlayer(element));
+    return visibleTacticalMarkers(markers, getPlayerProfilesState);
   };
   const choices = () => getTacticalRosterChoices(getPlayers(), getDate());
 

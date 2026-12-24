@@ -70,6 +70,7 @@ export function createSessionPlannerWorkspaceBoards({
     getBlock: () => tacticalFramesController.getEditorBlock(),
     getSelectedIds: () => sessionPlannerTacticalController.getSessionPlannerTacticalSelectedElementIds(),
     getPlayers: () => getSessionPlannerPlayerBoardProfileState()?.players || [],
+    getPlayerProfilesState: getSessionPlannerPlayerBoardProfileState,
     getDate: () => local.sessionPlannerState?.selectedDate,
     canEdit: () => canEditSessionPlanner() && !tacticalPlaybackController.isPreviewing(),
     persist: (block) => tacticalFramesController.persist(block),

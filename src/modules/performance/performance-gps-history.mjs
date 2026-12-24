@@ -33,8 +33,14 @@ export function createGpsHistory(readWeek, render) {
     player = "";
   }
 
-  function getWeek(week) {
-    if (entry?.week === week) return { ...entry, player };
+  function getWeek(week, isArchived = () => false) {
+    if (entry?.week === week) {
+      // Workbook rows can be name-only. Recheck the original cache on every
+      // render so both archive and restore take effect in the current week.
+      const rows = entry.rows.filter(row => !isArchived({ playerId: row.playerId, name: row.player }));
+      if (player && !rows.some(row => row.player === player)) player = "";
+      return { ...entry, rows, player };
+    }
     request?.abort();
     const controller = new AbortController();
     request = controller;

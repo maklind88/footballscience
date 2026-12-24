@@ -6,7 +6,7 @@ export function createPresentationObjectsRenderer({
   escapeHtml, getTextFieldStyle, renderEditableTextArea, renderResizeHandles,
 }) {
   function renderSlideTextBoxes(model = {}, slide = {}) {
-    const boxes = Array.isArray(slide.textBoxes) ? slide.textBoxes : [];
+    const boxes = Array.isArray(slide.textBoxes) ? slide.textBoxes.filter(box => !box.hiddenByArchive) : [];
     if (!boxes.length) {
       return "";
     }

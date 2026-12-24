@@ -1,3 +1,4 @@
+import { createArchivedPlayerVisibility } from "../squad/archived-player-visibility.mjs";
 import { getSlideTemplateDefaults } from "./presentation-slide-templates.mjs";
 import { presentationPlayers } from "./presentation-object-tools.mjs";
 import { normalizePresentationSlideStyle } from "./presentation-mode-themes.mjs";
@@ -166,7 +167,10 @@ export function createPresentationSlideModel(editor) {
         return box;
       }
       if (box.playerId) {
-        const player = presentationPlayers(getPlayerProfilesState()).find(p => p.id === box.playerId);
+        const profiles = getPlayerProfilesState();
+        // Keep the object count intact for capacity checks, without projecting the saved name.
+        if (createArchivedPlayerVisibility(profiles)(box.playerId)) return { id: box.id, hiddenByArchive: true };
+        const player = presentationPlayers(profiles).find(p => p.id === box.playerId);
         return { ...box, mediaSrc: player?.photoUrl || "", mediaName: player?.name || box.text, mediaStatus: player?.photoUrl ? "ready" : "missing" };
       }
       const attachment = localMediaAttachments.get(String(box.mediaId || "").trim());
@@ -228,6 +232,7 @@ export function createPresentationSlideModel(editor) {
   function buildSlides(deck, session, dateValue, matchContext = null, birthdayCalendar = {}) {
     const blocks = Array.isArray(session?.blocks) ? session.blocks : [];
     const lineupPlayerOptions = getLineupPlayerOptions(dateValue);
+    const isArchived = createArchivedPlayerVisibility(getPlayerProfilesState());
     const leaderboardSnapshot = deck.infoSlides.some((infoSlide) => infoSlide.layout === "leaderboard")
       ? editor.leaderboard.readLeaderboardSnapshot()
       : null;
@@ -278,13 +283,13 @@ export function createPresentationSlideModel(editor) {
         if (isLineupSlide) {
           return {
             ...baseSlide,
-            lineup: buildLineupModel(infoSlide, lineupPlayerOptions, deck, matchContext),
+            lineup: buildLineupModel(infoSlide, lineupPlayerOptions, deck, matchContext, isArchived),
           };
         }
         if (isMatchSquadSlide) {
           return {
             ...baseSlide,
-            matchSquad: buildMatchSquadModel(infoSlide, lineupPlayerOptions, matchContext),
+            matchSquad: buildMatchSquadModel(infoSlide, lineupPlayerOptions, matchContext, isArchived),
           };
         }
         if (isSetPieceSlide) {

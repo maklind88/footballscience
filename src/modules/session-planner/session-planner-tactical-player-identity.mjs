@@ -1,3 +1,4 @@
+import { createArchivedPlayerVisibility } from "../squad/archived-player-visibility.mjs";
 const playerTypes = new Set(["blue-player", "red-player", "neutral-player"]);
 export const isTacticalRosterPlayer = (element) => playerTypes.has(element?.type);
 const text = (value, length) => String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, length);
@@ -36,6 +37,16 @@ export function getTacticalPlayerIdentityFields(element) {
   if (!playerIdentity) return {};
   return { playerIdentity, playerDisplay: ["number", "initials", "photo"].includes(element.playerDisplay)
     ? element.playerDisplay : "initials" };
+}
+
+// Only project the drawing for display. Element IDs, positions and the persisted
+// identity must survive editing, frame playback and restoring a squad member.
+export function visibleTacticalMarkers(elements, getPlayerProfilesState) {
+  if (!getPlayerProfilesState || !elements.some(element => element?.playerIdentity)) return elements;
+  const isArchived = createArchivedPlayerVisibility(getPlayerProfilesState());
+  return elements.map(element => element?.playerIdentity && isArchived(element.playerIdentity.squadPlayerId)
+    ? { ...element, playerIdentity: null, playerDisplay: undefined, playerNumber: null }
+    : element);
 }
 
 export function getTacticalPlayerDisplay(element) {

@@ -2137,7 +2137,10 @@ test("app-state preserves the Squad archive and exact player identity through st
   };
   const active = { id: "player-kept", name: "Active Player" };
   const legacy = { id: "player-legacy", name: "Legacy Player" };
+  const history = { id: "prior-note", type: "profile-updated", playerId: profile.id,
+    summary: "Updated coach notes", createdAt: profile.updatedAt };
   const original = {
+    changeLog: [history],
     selectedPlayerId: profile.id,
     players: [profile, active, legacy],
     updatedAt: "2026-05-07T12:10:00.000Z",
@@ -2161,19 +2164,29 @@ test("app-state preserves the Squad archive and exact player identity through st
     expect(savedArchive.archivedPlayers).toEqual([{ ...profile, archiveVersion: 1, archivedAt: expect.any(String) }]);
     expect(savedArchive.archivedPlayers[0].archivedAt).not.toBe(archivedClaim.archivedAt);
     expect(savedArchive.selectedPlayerId).toBe(active.id);
-    expect(savedArchive.changeLog).toEqual([expect.objectContaining({ type: "roster-archived", playerId: profile.id })]);
+    expect(savedArchive.changeLog).toEqual([expect.objectContaining({ type: "roster-archived", playerId: profile.id }), history]);
 
     const stale = await submit({ ...original, players: [...original.players, { id: `${profile.id} ` }] }, 3);
     expect(stale.status).toBe(200);
     expect(JSON.parse(stale.payload.value).archivedPlayers).toEqual(savedArchive.archivedPlayers);
     expect(JSON.parse(stale.payload.value).players).toEqual([active, legacy]);
 
-    const restore = await submit({ ...savedArchive, players: [active, legacy, { id: profile.id, archiveVersion: 2 }], archivedPlayers: [] }, stale.payload.revision);
+    // Clients can omit all archived activity when sending a full window of new changes.
+    const changes = Array.from({ length: 250 }, (_, i) => ({
+      id: "next-" + i, playerId: active.id, type: "profile-updated", createdAt: new Date(Date.now() + i + 1).toISOString(),
+    }));
+    const fake = { ...history, id: "fake", createdAt: changes.at(-1).createdAt };
+    const later = await submit({ ...savedArchive, changeLog: [fake, ...changes] }, stale.payload.revision);
+    expect(later.status).toBe(200);
+    expect(JSON.parse(later.payload.value).changeLog).toEqual(expect.arrayContaining(savedArchive.changeLog));
+    expect(JSON.parse(later.payload.value).changeLog).not.toContainEqual(fake);
+    const restore = await submit({ ...savedArchive, players: [active, legacy, { id: profile.id, archiveVersion: 2 }], archivedPlayers: [] }, later.payload.revision);
     expect(restore.status).toBe(200);
     const savedRestore = JSON.parse(restore.payload.value);
     expect(savedRestore.archivedPlayers).toEqual([]);
     expect(savedRestore.players.find(({ id }) => id === profile.id)).toEqual({ ...profile, archiveVersion: 2 });
-    expect(savedRestore.changeLog.map(({ type }) => type)).toContain("roster-restored");
+    expect(savedRestore.changeLog.map(({ type }) => type)).toEqual(expect.arrayContaining(["roster-restored", "roster-archived"]));
+    expect(savedRestore.changeLog).toContainEqual(history);
 
     const replay = await submit({ ...savedArchive, players: [active], removedPlayerIds: [profile.id, legacy.id] }, archive.payload.revision);
     expect(replay.status).toBe(200);

@@ -630,7 +630,7 @@ export function saveTransferRoomCurrentScenario(state, options = {}) {
   return scenario;
 }
 
-export function activateTransferRoomScenario(state, scenarioId) {
+export function activateTransferRoomScenario(state, scenarioId, isArchived = () => false) {
   const id = normalizeTransferRoomText(scenarioId, 120);
   const scenario = (Array.isArray(state.scenarios) ? state.scenarios : []).find((item) => item.id === id);
   if (!scenario) {
@@ -644,7 +644,11 @@ export function activateTransferRoomScenario(state, scenarioId) {
     salaryCap: normalizeTransferRoomMoney(scenario.settings?.salaryCap ?? state.settings?.salaryCap),
     capBuffer: normalizeTransferRoomMoney(scenario.settings?.capBuffer ?? state.settings?.capBuffer),
   };
-  state.squadPlans = cloneTransferRoomPlainValue(scenario.squadPlans);
+  // A scenario can predate a departure. Only apply it to visible players.
+  const dormant = ([id, plan]) => isArchived(id) || isArchived(plan);
+  const preserved = Object.entries(state.squadPlans || {}).filter(dormant);
+  const changes = Object.entries(cloneTransferRoomPlainValue(scenario.squadPlans) || {}).filter(entry => !dormant(entry));
+  state.squadPlans = Object.fromEntries([...changes, ...preserved]);
   state.targetPlans = cloneTransferRoomPlainValue(scenario.targetPlans);
   state.activeScenarioId = scenario.id;
   return scenario;

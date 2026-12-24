@@ -1,3 +1,4 @@
+import { createArchivedPlayerVisibility } from "./archived-player-visibility.mjs";
 import { createPlayerProfileHelpers } from "./player-profile-helpers.mjs";
 import { createPlayerProfileIntelligenceHelpers } from "./player-profile-intelligence-helpers.mjs";
 import { createPlayerProfileFormValueReader, createPlayerProfileRosterUiSelectors } from "./player-profile-ui-helpers.mjs";
@@ -64,7 +65,11 @@ export function createSquadAppRuntimeComposition(deps = {}) {
     getRosterSummary: getPlayerProfilesRosterSummary,
     getAttributeGroups: () => deps.playerProfileAttributeGroups,
     normalizeChangeLog: playerProfileHelpers.normalizePlayerProfileChangeLog,
-    getChangeLog: () => deps.getPlayerProfilesState().changeLog,
+    getChangeLog: () => {
+      const profiles = deps.getPlayerProfilesState();
+      const isArchived = createArchivedPlayerVisibility(profiles);
+      return (profiles.changeLog || []).filter(entry => !isArchived(entry.playerId));
+    },
     formatDateValue: deps.formatScheduleDateValue,
     isMedicalDateValue: deps.isMedicalDateValue,
   });
@@ -72,6 +77,7 @@ export function createSquadAppRuntimeComposition(deps = {}) {
   const squadImportPlanner = createSquadImportPlanner({
     ensureState: deps.ensurePlayerProfilesState,
     getPlayers: () => deps.getPlayerProfilesState().players,
+    getArchiveFilter: () => createArchivedPlayerVisibility(deps.getPlayerProfilesState()),
     normalizeProfile: playerProfileHelpers.normalizePlayerProfile,
     normalizeName: playerProfileHelpers.normalizePlayerProfileName,
     validateProfile: playerProfileHelpers.validatePlayerProfileFormValues,

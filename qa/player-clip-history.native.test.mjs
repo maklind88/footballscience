@@ -183,3 +183,22 @@ test("clip history action requires GET and uses a private no-store response", as
     assert.equal(headers.get("Cache-Control"), "private, no-store");
   }
 });
+
+test("archive history reads only the verified former recipient and never permits normal delivery", async () => {
+  const query = { recipientId: playerId, view: "archived" };
+  const deps = {
+    ...access,
+    readRoster: async () => [],
+    readArchived: async id => id === playerId && { player: { id } },
+    readRows: async (_, params) => {
+      assert.equal(params.get("grants.target_id"), "eq." + playerId);
+      return { ok: true, payload: [share(1), share(2, {}, { target_id: otherPlayerId })] };
+    },
+  };
+  const list = (request, opts = {}) => history.listPlayerClipHistory(request, staff, { ...deps, ...opts });
+  assert.equal((await list(query)).payload.events.length, 1);
+  assert.equal((await list({ recipientId: playerId })).status, 400);
+  assert.equal((await list(query, { readArchived: async () => null })).status, 404);
+  assert.equal((await list(query, { readArchived: async () => ({ player: { id: otherPlayerId } }) })).status, 404);
+  assert.equal((await list(query, { resolveTeam: async () => null })).status, 403);
+});

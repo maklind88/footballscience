@@ -958,6 +958,42 @@ async function expectDialogFits(page, dialog) {
   expect(await dialog.evaluate(node => node.contains(document.activeElement))).toBe(true);
 }
 
+test("Squad archive hides a Medical case, rehab and history until restoration without editing clinical data", async ({ page }) => {
+  await openMedical(page, { severalPrograms: true });
+  const read = () => page.evaluate(() => localStorage.getItem("football-medical-team-v1"));
+  const clinical = await read();
+  const updateSquad = archive => page.evaluate(archive => {
+    const key = "football-player-profiles-v1";
+    const state = JSON.parse(localStorage.getItem(key));
+    if (archive) {
+      const player = state.players.shift();
+      state.archivedPlayers = [{ ...player, archivedAt: "2026-09-08T16:00:00Z", archiveVersion: 1 }];
+      state.selectedPlayerId = state.players[0].id;
+    } else {
+      const [player] = state.archivedPlayers.splice(0);
+      state.players.unshift({ ...player, archivedAt: "", archiveVersion: 2 });
+    }
+    localStorage.setItem(key, JSON.stringify(state));
+    window.dispatchEvent(new CustomEvent("footballscience:central-state-partial", { detail: { readKeys: [key] } }));
+  }, archive);
+  const roster = page.locator('[data-medical-roster-row="qa-design-0"]');
+  await expect(roster).toBeVisible();
+  await updateSquad(true);
+  await expect(roster).toHaveCount(0);
+  const shell = page.locator(".medical-shell");
+  for (const tab of ["cases", "programs", "season", "history"]) {
+    await page.locator('[data-medical-ops-tab="' + tab + '"]').click();
+    await expect(shell).not.toContainText("Design Player 1");
+    await expect(shell).toContainText("Design Player 2");
+  }
+  expect(await read()).toBe(clinical);
+  await updateSquad(false);
+  await expect(page.locator('.medical-history-entry[data-medical-select-player="qa-design-0"]').first()).toBeVisible();
+  await page.locator('[data-medical-ops-tab="availability"]').click();
+  await expect(roster).toBeVisible();
+  expect(await read()).toBe(clinical);
+});
+
 test("Medical History reveals only dates with visible entries across pages", async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 840 });
   await openMedical(page, { longHistory: true });

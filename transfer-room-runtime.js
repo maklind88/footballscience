@@ -1,3 +1,4 @@
+import { createArchivedPlayerVisibility } from "./src/modules/squad/archived-player-visibility.mjs";
 import {
   addTransferRoomTargetSnapshot,
   activateTransferRoomScenario,
@@ -24,6 +25,20 @@ import {
   transferRoomCurrencyOptions,
   transferRoomWagePeriodOptions,
 } from "./transfer-room-state.js";
+
+// Project current plans and saved scenarios without dropping dormant contracts on save.
+export function visibleTransferPlans(state, profiles) {
+  if (!profiles?.archivedPlayers?.length) return state;
+  const isArchived = createArchivedPlayerVisibility(profiles);
+  const filterPlans = plans => Object.fromEntries(Object.entries(plans || {})
+    .filter(([id, plan]) => !isArchived(id) && !isArchived(plan)));
+  return {
+    ...state,
+    squadPlans: filterPlans(state.squadPlans),
+    scenarios: (state.scenarios || []).map(scenario => ({ ...scenario, squadPlans: filterPlans(scenario.squadPlans) })),
+    auditEvents: (state.auditEvents || []).filter(event => !isArchived(event.playerId)),
+  };
+}
 
 export function createTransferRoomRuntime(deps = {}) {
   let workspaceModulePromise = null;
@@ -261,7 +276,7 @@ export function createTransferRoomRuntime(deps = {}) {
   function updateSquadPlan(playerId, patch = {}) {
     const state = ensureState();
     const id = normalizeTransferRoomText(playerId, 180);
-    if (!canAccess() || !id) {
+    if (!canAccess() || !id || createArchivedPlayerVisibility(deps.getPlayerProfilesState?.())(id)) {
       return;
     }
     const previous = { ...(state.squadPlans?.[id] || {}) };
@@ -426,7 +441,7 @@ export function createTransferRoomRuntime(deps = {}) {
     if (!canAccess()) {
       return;
     }
-    const scenario = activateTransferRoomScenario(state, scenarioId);
+    const scenario = activateTransferRoomScenario(state, scenarioId, createArchivedPlayerVisibility(deps.getPlayerProfilesState?.()));
     if (!scenario) {
       return;
     }
@@ -542,7 +557,7 @@ export function createTransferRoomRuntime(deps = {}) {
   }
 
   function getContext() {
-    const state = ensureState();
+    const state = visibleTransferPlans(ensureState(), deps.getPlayerProfilesState?.());
     return {
       ui: { transferRoomWorkspace: getRoot() },
       escapeHtml: deps.escapeHtml,

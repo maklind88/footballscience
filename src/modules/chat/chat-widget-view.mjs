@@ -1,3 +1,4 @@
+import { createStaffChatVisibility } from "./chat-staff-visibility.mjs";
 import {
   atChatBottom, captureChatAnchor, getChatUnreadByThread, resolveChatAnchor,
 } from "./chat-viewport.mjs";
@@ -67,7 +68,9 @@ export function createChatWidgetView({
       });
     }
 
-    const users = getPlatformUsers().filter((user) => user.status === "active");
+    const directory = getPlatformUsers();
+    const visibility = createStaffChatVisibility(directory, getDashboardApiThreads?.() || []);
+    const users = directory.filter((user) => user.status === "active" && visibility.allowsUser(user));
     const notificationState = readDashboardChatWidgetNotificationState();
     const pushDiagnostics = getDashboardChatPushDiagnosticsState();
     const apiStatus = getDashboardChatApiStatus();
@@ -107,12 +110,13 @@ export function createChatWidgetView({
     const previousChatListScrollHeight = existingChatList?.scrollHeight ?? 0;
     const previousChatListWasAtBottom = atChatBottom(existingChatList);
     const preserveChatScroll = isDashboardChatPageScrollActive();
-    const resolvedMessages = markedMessages || readDashboardMessages();
+    const loadedMessages = markedMessages || readDashboardMessages();
+    const resolvedMessages = visibility.projectMessages(loadedMessages);
     const unreadByThread = getChatUnreadByThread(resolvedMessages, currentUser.id);
 
     runtimeDashboardChatAttachmentRenderer.queueSignedUrls(resolvedMessages);
 
-    const threads = getDashboardChatThreadList(currentUser, users, resolvedMessages).map((thread) => {
+    const threads = getDashboardChatThreadList(currentUser, users, resolvedMessages, visibility).map((thread) => {
       const count = unreadByThread.get(thread.threadId)?.count || 0;
       return count > (thread.unreadCount || 0) ? { ...thread, unreadCount: count } : thread;
     });
@@ -125,7 +129,9 @@ export function createChatWidgetView({
     const hydratedThreadIds = getDashboardHydratedThreadIds();
     const activeThread = threads.find((thread) => thread.threadId === activeThreadId) || null;
     const activeThreadMessages = resolvedMessages.filter((message) => message.threadId === activeThreadId);
-    const activeThreadRealMessageCount = activeThreadMessages.filter((message) => !isDashboardChatPreviewMessage(message)).length;
+    // Hydration counts stored records, even when their author is hidden in the UI.
+    const activeThreadRealMessageCount = loadedMessages.filter((message) =>
+      message.threadId === activeThreadId && !isDashboardChatPreviewMessage(message)).length;
     const activeThreadExpectedMessageCount = Math.min(getDashboardChatExpectedMessageCount(activeThread), dashboardChatApiPageLimit);
     const apiPagination = getDashboardApiPagination?.() || {};
     const hasOlderMessages = Boolean(apiPagination[activeThreadId]);

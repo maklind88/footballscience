@@ -1,3 +1,5 @@
+import { createStaffChatVisibility } from "./chat-staff-visibility.mjs";
+
 export function createChatWidgetToast({
   dashboardChatTeamThreadId, getDashboardApiThreads, readDashboardMessages,
   isDashboardChatThreadActivelyViewed, readDashboardChatWidgetNotificationState,
@@ -186,9 +188,11 @@ export function createChatWidgetToast({
 
     const state = readDashboardChatWidgetState();
     const notifications = readDashboardChatWidgetNotificationState();
-    const messages = readDashboardMessages();
     const normalizedActiveThreadId = normalizeDashboardChatThreadId(state.selectedThreadId, dashboardChatTeamThreadId);
     const apiThreads = getDashboardApiThreads?.() || [];
+    const users = getPlatformUsers();
+    const visibility = createStaffChatVisibility(users, apiThreads);
+    const messages = readDashboardMessages().filter(visibility.allowsMessage);
     const activeThreadApi = apiThreads.find((thread) => thread.threadId === normalizedActiveThreadId) || null;
     const activeThreadApiLastMessage = activeThreadApi?.lastMessage
       ? normalizeDashboardApiMessage(activeThreadApi.lastMessage, activeThreadApi)
@@ -229,7 +233,7 @@ export function createChatWidgetToast({
     const latestMessage = newestMessage(messages.filter((message) => message.userId !== currentUser.id));
     const latestApiThreadMessage = apiThreads
       .map((thread) => (thread.lastMessage ? normalizeDashboardApiMessage(thread.lastMessage, thread) : null))
-      .filter((message) => message && message.userId !== currentUser.id)
+      .filter((message) => message && message.userId !== currentUser.id && visibility.allowsMessage(message))
       .sort((first, second) => getDashboardMessageCreatedAtMs(second) - getDashboardMessageCreatedAtMs(first))[0] || null;
     const latestVisibleMessage =
       [latestMessage, latestApiThreadMessage]
@@ -261,10 +265,9 @@ export function createChatWidgetToast({
       return;
     }
 
-    const users = getPlatformUsers();
     const sender = users?.find((entry) => entry.id === latestVisibleMessage.userId);
     const senderName = formatUserName(sender ?? latestVisibleMessage.author ?? { firstName: "Team", lastName: "Member" });
-    const threadName = formatDashboardChatThreadLabel(latestVisibleMessage.threadId, currentUser, getPlatformUsers());
+    const threadName = formatDashboardChatThreadLabel(latestVisibleMessage.threadId, currentUser, users);
     const mentionedCurrentUser = Array.isArray(latestVisibleMessage.mentionedUserIds) && latestVisibleMessage.mentionedUserIds.includes(currentUser.id);
 
     if (notifications.level === "mentions" && !mentionedCurrentUser) {

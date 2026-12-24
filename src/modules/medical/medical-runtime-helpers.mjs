@@ -2,6 +2,7 @@ import {
   defaultAddCalendarDays, defaultFormatDateValue, defaultParseDateValue, normalizeMedicalTimestamp,
 } from "./medical-selector-helpers.mjs";
 import { createMedicalClinicalNormalizers } from "./medical-clinical-normalizers.mjs";
+import { createArchivedPlayerVisibility } from "../squad/archived-player-visibility.mjs";
 
 function defaultNormalizeText(value = "") {
   return String(value ?? "").trim();
@@ -103,12 +104,12 @@ export function createMedicalRuntimeHelpers(deps = {}) {
         byNameAndNumber.set(nameNumberKey, profile);
       }
     });
-    return { profiles, byId, byName, byNameAndNumber };
+    return { profiles, byId, byName, byNameAndNumber, isArchived: createArchivedPlayerVisibility(profileState) };
   }
 
   function getMedicalLinkedPlayerProfile(player = {}, profileIndex = createMedicalLinkedPlayerProfileIndex()) {
     const profiles = Array.isArray(profileIndex?.profiles) ? profileIndex.profiles : [];
-    if (!profiles.length) {
+    if (!profiles.length || profileIndex?.isArchived?.(player)) {
       return null;
     }
     const playerIds =

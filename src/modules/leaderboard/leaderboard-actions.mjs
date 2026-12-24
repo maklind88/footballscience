@@ -84,7 +84,7 @@ export function createLeaderboardActions({ store, api, context = {} } = {}) {
     const occurredOn = normalizeLeaderboardDate(state.draft.occurredOn);
     const bounds = getLeaderboardMonthBounds(state.month, getNow());
     const awards = getLeaderboardDraftAwards(state.draft);
-    const squadPlayers = getLeaderboardSquadPlayers(state.data || {});
+    const squadPlayers = getLeaderboardSquadPlayers(state.data || {}, context);
     const squadPlayerIds = new Set(squadPlayers.map((player) => player.id));
     const squadById = new Map(squadPlayers.map((player) => [player.id, player]));
     if (!canAwardLeaderboard(state, context)) return { error: "You do not have permission to award points." };

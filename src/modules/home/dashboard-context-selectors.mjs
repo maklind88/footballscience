@@ -1,3 +1,4 @@
+import { createArchivedPlayerVisibility } from "../squad/archived-player-visibility.mjs";
 import { selectHomeTaskQueues } from "./tasks.mjs";
 import { selectHomeUpcomingLineup } from "./upcoming-lineup-card.mjs";
 import { formatHomeDate, isDateInHomeSeason } from "./home-season-dates.mjs";
@@ -252,7 +253,8 @@ export function createDashboardHomeContextSelectors(dependencies = {}) {
 
   function getMedicalAlert(todayValue = getTodayValue()) {
     ensureMedicalState();
-    const records = getMedicalRecords().filter((record) => record.date === todayValue);
+    const isArchivedPlayer = createArchivedPlayerVisibility(getPlayerProfilesState());
+    const records = getMedicalRecords().filter((record) => record.date === todayValue && !isArchivedPlayer(record.playerId));
     const limitedRecords = records.filter((record) => !["full", "monitor"].includes(record.status));
     if (limitedRecords.length) {
       return {
@@ -331,6 +333,7 @@ export function createDashboardHomeContextSelectors(dependencies = {}) {
     const profileState = getPlayerProfilesState() || {};
     const presentationState = getPresentationState() || {};
     const players = Array.isArray(profileState.players) ? profileState.players : [];
+    const isArchivedPlayer = createArchivedPlayerVisibility(profileState);
     const history = visibleMatches
       .filter((event) => isCompletedMatch(event, todayValue))
       .sort((first, second) => `${second.date} ${second.time || ""}`.localeCompare(`${first.date} ${first.time || ""}`))
@@ -340,6 +343,7 @@ export function createDashboardHomeContextSelectors(dependencies = {}) {
           scheduleMatches,
           presentationState,
           players,
+          isArchivedPlayer,
           dateLabel: formatDateLabel(event.date, "short"),
         })
       )
@@ -349,6 +353,7 @@ export function createDashboardHomeContextSelectors(dependencies = {}) {
       scheduleMatches,
       presentationState,
       players,
+      isArchivedPlayer,
       dateLabel: match?.date ? formatHomeDate(match.date) : "",
       fixtures: getUpcomingMatchEvents(todayValue, visibleMatches),
       history,
@@ -359,11 +364,13 @@ export function createDashboardHomeContextSelectors(dependencies = {}) {
     const fixtures = lineup?.fixtures || [];
     const match = fixtures.find((event) => event.date >= date);
     if (!lineup || (!lineup.hasMatch && !match) || match?.date === lineup.dateValue) return lineup;
+    const profileState = getPlayerProfilesState();
     return selectHomeUpcomingLineup({
       nextMatch: match, fixtures, history: lineup.history,
       scheduleMatches: getScheduleMatches(),
       presentationState: getPresentationState() || {},
-      players: getPlayerProfilesState()?.players || [],
+      players: profileState?.players || [],
+      isArchivedPlayer: createArchivedPlayerVisibility(profileState),
       dateLabel: match ? formatHomeDate(match.date) : "",
     });
   }

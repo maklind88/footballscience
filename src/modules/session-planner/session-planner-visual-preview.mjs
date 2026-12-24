@@ -1,3 +1,4 @@
+import { visibleTacticalMarkers } from "./session-planner-tactical-player-identity.mjs";
 import { renderReadonlyTacticalPlayback } from "./session-planner-readonly-playback-renderer.mjs";
 
 export function createSessionPlannerVisualPreview({
@@ -8,7 +9,7 @@ export function createSessionPlannerVisualPreview({
   renderSessionPlannerTacticalMeasurementLabels, renderSessionPlannerTacticalNumberPicker,
   renderSessionPlannerTacticalPendingMarkers, renderSessionPlannerTacticalRotationHandle,
   renderSessionPlannerTacticalSelectionHandles, renderSessionPlannerTacticalSvgElement,
-  showEditorStatusBesideGoal, tacticalToolLabels,
+  showEditorStatusBesideGoal, tacticalToolLabels, getPlayerProfilesState,
 }) {
   function renderTacticalboardStatus({ pitchLabel = "", placement = "" } = {}) {
     const activeToolLabel = tacticalToolLabels.get(getState().tool) || "Tool";
@@ -101,7 +102,7 @@ style="left: ${left}%; top: ${top}%;"
     const elementsSource = Array.isArray(block.tacticalElements)
       ? block.tacticalElements.map(cloneSessionPlannerTacticalElement)
       : [];
-    const elements = elementsSource;
+    const elements = visibleTacticalMarkers(elementsSource, getPlayerProfilesState);
     const pitchMode = normalizeSessionPlannerTacticalPitchMode(block.tacticalPitchMode);
     const pitchModeOption = getSessionPlannerTacticalPitchModeOption(pitchMode);
     const showStatusOnPitch = options.editor && showEditorStatusBesideGoal;

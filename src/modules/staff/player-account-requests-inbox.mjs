@@ -88,7 +88,20 @@ function renderRequest(document, request, players, review) {
   return row;
 }
 
-export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurrentUser, win }) {
+// The archive still needs the original account links for access review and revocation.
+// Filter only Team's active listings by their exact Squad IDs. Pending sign-up requests
+// have no linked profile and must remain reviewable, even for a matching name.
+function activePlayerListings(data, archivedIds) {
+  if (!archivedIds.size) return data;
+  const visible = { ...data };
+  if (Array.isArray(data.players)) visible.players = data.players.filter(({ id }) => !archivedIds.has(id));
+  for (const field of ["accounts", "invitations"]) {
+    if (Array.isArray(data[field])) visible[field] = data[field].filter(({ playerId }) => !archivedIds.has(playerId));
+  }
+  return visible;
+}
+
+export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurrentUser, getPlayerProfilesState, win }) {
   let active = null;
 
   function readUser() {
@@ -112,7 +125,9 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
   function mount(management) {
     const key = reviewerKey(readUser());
     if (!management || !key || getActiveWorkspaceId() !== "staff") return;
-    if (active?.management === management && active.key === key) return;
+    const archivedIds = new Set((getPlayerProfilesState?.()?.archivedPlayers || []).map(({ id }) => id));
+    const archiveKey = JSON.stringify([...archivedIds].sort());
+    if (active?.management === management && active.key === key && active.archiveKey === archiveKey) return;
     clear();
 
     const section = management.querySelector("[data-player-account-requests]");
@@ -141,7 +156,7 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
     const observer = typeof win.MutationObserver === "function" ? new win.MutationObserver(() => {
       if (active?.controller === controller && !isCurrent()) clear();
     }) : null;
-    active = { key, management, section, controller, observer, list, status };
+    active = { key, archiveKey, management, section, controller, observer, list, status };
     management.hidden = false;
     section.hidden = false;
     refresh.hidden = false;
@@ -188,7 +203,7 @@ export function createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurr
         if (typeof data?.reason === "string") error.reason = data.reason;
         throw error;
       }
-      return data;
+      return method === "GET" ? activePlayerListings(data, archivedIds) : data;
     }
 
     let busy = false;

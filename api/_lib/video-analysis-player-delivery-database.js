@@ -71,6 +71,7 @@ async function playerDeliveryAccess(actor, {
   readRoster = () => readPerformanceRoster(undefined, { squadOnly: true }),
   includeTeamShared = false,
   requirePrimaryTeam = false,
+  requireSquadAccess = false,
 } = {}) {
   const scope = actorScope(actor);
   if (!scope.actorId || scope.organizationId !== PLAYER_CLIP_SCOPE.organizationId || scope.teamId !== PLAYER_CLIP_SCOPE.teamId) {
@@ -81,6 +82,7 @@ async function playerDeliveryAccess(actor, {
     if (!platform.ok) return platform.status >= 500 ? unavailable : accessDenied;
     const team = await resolveTeam(platform, "read");
     if (!team || (requirePrimaryTeam && !isPrimaryDeliveryTeam(platform, team, scope.actorId))) return accessDenied;
+    if (requireSquadAccess && !hasModulePermission(team.actor, "player-profiles", "read")) return accessDenied;
     const canWrite = hasModulePermission(team.actor, "video-analysis", "write");
     const canReadClipBank = hasModulePermission(team.actor, "video-analysis", "read")
       && hasModulePermission(team.actor, "idp", "read");

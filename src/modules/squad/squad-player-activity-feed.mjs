@@ -1,6 +1,7 @@
 const feeds = [
   { path: "/api/idp", query: { action: "player-history" }, playerKey: "playerId", label: "IDP" },
-  { path: "/api/video-analysis", query: { action: "player-clip-history" }, playerKey: "recipientId", label: "Shared clips", squadOnly: true, activeOnly: true },
+  { path: "/api/video-analysis", query: { action: "player-clip-history" },
+    archivedQuery: { action: "player-clip-history", view: "archived" }, playerKey: "recipientId", label: "Shared clips", squadOnly: true },
   { path: "/api/performance-load-plan", query: { view: "player-history" }, archivedQuery: { view: "archived-player-history" },
     playerKey: "playerId", label: "Player App check-ins", squadOnly: true },
 ];
@@ -10,7 +11,7 @@ export const squadHistoryPageSize = 80;
 function createFeedState(scope, playerId, squadMember, archived) {
   return {
     scope, playerId, squadMember, archived, entries: new Map(), limit: squadHistoryPageSize, request: null,
-    sources: feeds.filter((feed) => (squadMember || !feed.squadOnly) && (!archived || !feed.activeOnly))
+    sources: feeds.filter((feed) => squadMember || !feed.squadOnly)
       .map((feed) => ({ ...feed, nextCursor: null, status: "idle" })),
   };
 }

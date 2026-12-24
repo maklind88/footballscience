@@ -78,7 +78,15 @@ export function noticeRows(feed, api) {
   const allowed = new Set(api.getWorkspaces().map(w => w.id));
   if (!allowed.has("home")) return [];
   const rows = [];
-  for (const item of feed.notices) {
+  const archived = new Set(api.getArchivedPlayers?.().map(p => p.id));
+  for (let item of feed.notices) {
+    if (archived.size && item?.kind === "reflections" && Array.isArray(item.playerIds)) {
+      const playerIds = item.playerIds.filter(id => !archived.has(id));
+      if (playerIds.length !== item.playerIds.length) {
+        if (!playerIds.length || item.count !== item.playerIds.length) continue;
+        item = { ...item, playerIds, count: playerIds.length };
+      }
+    }
     if (!kinds.has(item?.kind) || !/^[a-f0-9]{64}$/.test(item.revision) || !/^\d{4}-\d\d-\d\d$/.test(item.date)) continue;
     const [roles, workspace, icon, tone, action, sticky, priority] = kinds.get(item.kind);
     if (roles && !roles.includes(feed.role)) continue;

@@ -415,7 +415,7 @@ ${group.tools
     renderSessionPlannerTacticalMeasurementLabels, renderSessionPlannerTacticalNumberPicker,
     renderSessionPlannerTacticalPendingMarkers, renderSessionPlannerTacticalRotationHandle,
     renderSessionPlannerTacticalSelectionHandles, renderSessionPlannerTacticalSvgElement,
-    showEditorStatusBesideGoal, tacticalToolLabels,
+    showEditorStatusBesideGoal, tacticalToolLabels, getPlayerProfilesState: options.getPlayerProfilesState,
   });
 
   return {

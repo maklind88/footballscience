@@ -1,3 +1,4 @@
+import { visibleClipTags } from "../services/squadVisibility.mjs";
 import { sessionDialog } from "./TrainingPlan.js";
 import { escapeHtml as html } from "./renderHelpers.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
@@ -31,13 +32,14 @@ function ownTag(state, clip) {
 export function showHistory(doc, run, reload, undo, preview) {
   const state = run.store.getState();
   const pending = run.recovery.list(state);
+  const shown = clip => run.isArchived ? visibleClipTags(clip, run.isArchived) : clip;
   const saved = (state.clips || []).filter(clip => ownTag(state, clip))
     .sort((a,b) => String(b.createdAt || b.created_at || "").localeCompare(String(a.createdAt || a.created_at || ""))).slice(0,15);
   const last = state.timeline?.history?.at(-1);
   const dialog = sessionDialog(doc, "Save history", `<strong>${pending.length ? pending.length + " pending in this tab" : "No pending tags"}</strong>
-    ${pending.map(item => row(item.clip,true)).join("")}
+    ${pending.map(item => row(shown(item.clip),true)).join("")}
     ${last ? `<button type="button" data-undo>${icon("undo2")} Undo last tag change</button>` : ""}
-    ${saved.length ? "<strong>My recent tags</strong>" + saved.map(clip => row(clip,false)).join("") : ""}`,
+    ${saved.length ? "<strong>My recent tags</strong>" + saved.map(clip => row(shown(clip),false)).join("") : ""}`,
     pending.length ? "Sync pending tags" : "Done", async () => {
       if (pending.length) {
         if (run.store.getState().video?.id !== state.video.id || run.store.getState().staff?.viewerId !== state.staff.viewerId) throw new Error("Session changed.");

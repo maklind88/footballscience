@@ -8,6 +8,7 @@ export function createMedicalRuntimeActivitySelectors(deps = {}) {
     canEditMedicalTeam = () => false,
     ensureMedicalState = () => {},
     formatDateValue,
+    getArchiveFilter = () => () => false,
     getCurrentUser = () => null,
     getFormValues = () => ({}),
     getMedicalEntityUpdatedMs = () => 0,
@@ -84,13 +85,17 @@ export function createMedicalRuntimeActivitySelectors(deps = {}) {
   function getActiveMedicalPlayers() {
     const state = readState();
     const removedPlayerIdSet = getRemovedSquadPlayerIdSet();
+    const isArchived = getArchiveFilter();
     return (state.players || []).filter(
-      (player) => !isItemArchived(player) && !isPlayerRemovedFromSquad(player, removedPlayerIdSet)
+      (player) => !isItemArchived(player) && !isArchived(player) && !isPlayerRemovedFromSquad(player, removedPlayerIdSet, { isArchived })
     );
   }
 
   function getSelectedMedicalPlayer() {
     const state = readState();
+    // Never switch an open editor to a different athlete when its subject is archived.
+    const selected = state.players?.find(player => player.id === state.selectedPlayerId);
+    if (getArchiveFilter()(selected || state.selectedPlayerId)) return null;
     const activePlayers = getActiveMedicalPlayers();
     return activePlayers.find((player) => player.id === state.selectedPlayerId) ?? activePlayers[0] ?? null;
   }
@@ -193,6 +198,7 @@ export function createMedicalRuntimeActivitySelectors(deps = {}) {
       return [];
     }
     const endDate = formatDateValue(addCalendarDays(parseDateValue(dateValue), 7));
+    const isArchived = getArchiveFilter();
     return (state.injuryPlans || [])
       .filter((plan) => !isItemArchived(plan) && plan.reviewDate && plan.reviewDate <= endDate && plan.endDate >= dateValue)
       .map((plan) => ({
@@ -200,7 +206,7 @@ export function createMedicalRuntimeActivitySelectors(deps = {}) {
         player: (state.players || []).find((player) => player.id === plan.playerId) ?? null,
         isOverdue: plan.reviewDate < dateValue,
       }))
-      .filter((item) => item.player)
+      .filter((item) => item.player && !isArchived(item.player))
       .sort((first, second) => {
         if (first.isOverdue !== second.isOverdue) {
           return Number(second.isOverdue) - Number(first.isOverdue);

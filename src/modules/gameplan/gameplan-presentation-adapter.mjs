@@ -72,6 +72,7 @@ function buildSelection({
   plan = {},
   players = [],
   source = "Presentation",
+  isArchivedPlayer,
 } = {}) {
   const slides = getDeckSlides(deck);
   const startingSlide = [...slides].reverse().find((slide) => slide?.layout === "starting-xi") || null;
@@ -80,7 +81,8 @@ function buildSelection({
   const assignments = normalizePresentationLineupAssignments(startingSlide?.lineup);
   const playerById = getPlayerMap(players);
   const slots = formation.slots.map((slot) => {
-    const playerId = assignments[slot.id] || "";
+    const assigned = assignments[slot.id] || "";
+    const playerId = isArchivedPlayer?.(assigned) ? "" : assigned;
     return { ...slot, playerId, player: playerById.get(playerId) || null };
   });
   const startingPlayerIds = unique(slots.map((slot) => slot.playerId)).slice(0, 11);
@@ -88,6 +90,7 @@ function buildSelection({
   const matchSquadPlayerIds = unique(
     matchSquadSlides
       .flatMap((slide) => normalizePresentationMatchSquadPlayerIds(slide.matchSquadPlayerIds))
+      .filter((id) => !isArchivedPlayer?.(id))
   );
   const benchPlayerIds = matchSquadPlayerIds.filter((playerId) => !startingSet.has(playerId));
   return {
@@ -108,7 +111,7 @@ function buildSelection({
   };
 }
 
-function buildLegacySelection(plan = {}, players = []) {
+function buildLegacySelection(plan, players, isArchivedPlayer) {
   const lineup = plan.lineup || {};
   const formation = getPresentationLineupFormation(lineup.formation);
   const startingPlayerIds = unique(lineup.startingPlayerIds).slice(0, 11);
@@ -116,6 +119,7 @@ function buildLegacySelection(plan = {}, players = []) {
   return buildSelection({
     sourceDate: plan.date || "",
     source: "Legacy Gameplan",
+    isArchivedPlayer,
     plan,
     players,
     deck: {
@@ -127,7 +131,7 @@ function buildLegacySelection(plan = {}, players = []) {
   });
 }
 
-export function resolveGameplanPresentationLineup({ presentationState = {}, scheduleMatches = [], plan = {}, players = [] } = {}) {
+export function resolveGameplanPresentationLineup({ presentationState = {}, scheduleMatches = [], plan = {}, players = [], isArchivedPlayer } = {}) {
   const teamDecks = presentationState.decks && typeof presentationState.decks === "object" ? presentationState.decks : {};
   const technicalDecks =
     presentationState.meetingDecks?.technical && typeof presentationState.meetingDecks.technical === "object"
@@ -158,6 +162,7 @@ export function resolveGameplanPresentationLineup({ presentationState = {}, sche
       plan,
       players,
       source: "Presentation",
+      isArchivedPlayer,
     });
     const matchSquadSelection = matchSquadCandidate
       ? buildSelection({
@@ -167,6 +172,7 @@ export function resolveGameplanPresentationLineup({ presentationState = {}, sche
           plan,
           players,
           source: "Presentation",
+          isArchivedPlayer,
         })
       : primarySelection;
     const matchSquadPlayerIds = matchSquadCandidate ? matchSquadSelection.matchSquadPlayerIds : [];
@@ -188,7 +194,7 @@ export function resolveGameplanPresentationLineup({ presentationState = {}, sche
   }
   const legacy = plan.lineup || {};
   if (Array.isArray(legacy.startingPlayerIds) && legacy.startingPlayerIds.length) {
-    const legacySelection = buildLegacySelection(plan, players);
+    const legacySelection = buildLegacySelection(plan, players, isArchivedPlayer);
     return {
       ...legacySelection,
       startingXiSourceDate: legacySelection.sourceDate,

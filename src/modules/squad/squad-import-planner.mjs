@@ -51,6 +51,7 @@ export function createSquadImportPlanner(options = {}) {
   function buildPlayerProfileImportPlan(payload = {}) {
     ensureState();
     const currentPlayers = getPlayers();
+    const isArchived = options.getArchiveFilter?.();
     const incomingPlayers = getImportedSquadPlayersFromPayload(payload);
     const sourceRows = Array.isArray(incomingPlayers) ? incomingPlayers.length : 0;
     if (!incomingPlayers.length) {
@@ -92,6 +93,13 @@ export function createSquadImportPlanner(options = {}) {
           action: "skip",
           message: "Import row must be an object.",
         });
+        skippedCount += 1;
+        return;
+      }
+      if (isArchived?.(incomingPlayer.id || incomingPlayer)) {
+        const message = "This record is archived. Restore it in Team before importing it.";
+        warnings.push({ row, message });
+        rows.push({ row, action: "skip", message });
         skippedCount += 1;
         return;
       }

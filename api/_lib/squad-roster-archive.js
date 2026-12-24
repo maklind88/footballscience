@@ -137,6 +137,7 @@ function reconcileSquadArchive(existing, incoming, {
   const filterChangeLog = (changeLog) => (Array.isArray(changeLog) ? changeLog : []).filter((entry) =>
     !lifecycleTypes.has(entry?.type) &&
     !lifecycleEventIds.has(entry?.id) &&
+    !previousArchived.has(String(entry?.playerId || "").trim()) &&
     !(legacyRemovalTypes.has(entry?.type) && protectedIds.has(String(entry?.playerId || "").trim()))
   );
 

@@ -3,9 +3,17 @@ import { createMedicalRuntimeFacade } from "./medical-runtime-facade.mjs";
 import { createMedicalRuntimeHelpers } from "./medical-runtime-helpers.mjs";
 import { createMedicalRuntimeRenderers } from "./medical-runtime-renderers.mjs";
 import { createMedicalRuntimeStateService } from "./medical-runtime-state-service.mjs";
+import { createArchivedPlayerVisibility } from "../squad/archived-player-visibility.mjs";
+import { projectMedicalForDisplay, projectMedicalInbox } from "./medical-squad-visibility.mjs";
 
 export function createMedicalRuntimeService(deps = {}) {
-  const draftRecovery = createMedicalDraftRecovery({ win: deps.win, key: deps.medicalTeamStorageKey, canEdit: deps.canEditMedicalTeam });
+  const getArchiveFilter = () => createArchivedPlayerVisibility(deps.getPlayerProfilesState?.());
+  const projectDisplay = state => {
+    const profiles = deps.getPlayerProfilesState?.();
+    return profiles?.archivedPlayers?.length ? projectMedicalForDisplay(state, createArchivedPlayerVisibility(profiles)) : state;
+  };
+  const draftRecovery = createMedicalDraftRecovery({ win: deps.win, key: deps.medicalTeamStorageKey,
+    canEdit: deps.canEditMedicalTeam, projectDisplay });
   let helpers = null;
   let stateService = null;
   let facade = null;
@@ -73,6 +81,7 @@ export function createMedicalRuntimeService(deps = {}) {
     getMedicalRtpPhaseOption: fromHelpers("getMedicalRtpPhaseOption"),
     getMedicalScheduleSummary: fromFacade("getMedicalScheduleSummary"),
     getMedicalState: deps.getMedicalState,
+    getMedicalOperationsState: () => projectDisplay(deps.getMedicalState?.()),
     getMedicalStatusFilter: deps.getMedicalStatusFilter,
     getMedicalStatusForParticipation: fromHelpers("getMedicalStatusForParticipation"),
     getMedicalStatusOption: fromHelpers("getMedicalStatusOption"),
@@ -151,6 +160,7 @@ export function createMedicalRuntimeService(deps = {}) {
 
   function getStateService() {
     stateService ??= createMedicalRuntimeStateService({
+      getArchiveFilter,
       retainMedicalDraft: draftRecovery.retainForRetry,
       beginMedicalDraftWrite: draftRecovery.beginWrite,
       readMedicalWorkingDraft: draftRecovery.readWorkingDraft,
@@ -197,6 +207,8 @@ export function createMedicalRuntimeService(deps = {}) {
   function getFacade() {
     facade ??= createMedicalRuntimeFacade({
       mountMedicalDraftRecovery: draftRecovery.mount,
+      getArchiveFilter,
+      projectInbox: data => projectMedicalInbox(data, getArchiveFilter()),
       addCalendarDays: deps.addCalendarDays,
       canEditMedicalTeam: deps.canEditMedicalTeam,
       canViewPrivateMedicalDetails: fromStateService("canViewPrivateMedicalDetails"),

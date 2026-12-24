@@ -295,3 +295,11 @@ test("Gameplan state carries elite workflow sections", async () => {
   expect(result.observation).toEqual(expect.objectContaining({ minute: "33", status: "reported" }));
   expect(result.lessons).toContain("Trigger worked");
 });
+
+test("an assigned Gameplan link stays unavailable until the player is restored", () => {
+  const gameplan = sampleGameplanState();
+  const request = { planId: "plan-1", playerId: "player-1" };
+  const roster = { players: [], archivedPlayers: [{ id: request.playerId }] };
+  expect(playerBrief.resolvePlayerBriefPayload(gameplan, roster, request).status).toBe(403);
+  expect(playerBrief.resolvePlayerBriefPayload(gameplan, samplePlayerProfilesState, request).ok).toBe(true);
+});

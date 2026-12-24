@@ -1,7 +1,8 @@
 import { medicalRecoveryMatchesCentral } from "./medical-recovery-central-read.mjs";
 
 // User-initiated exact-copy verification and retirement only. Never submit a draft.
-export function mountMedicalDraftVerification({ win, container, preview = container, copy, store, isCurrent, getGeneration, onRemoved }) {
+export function mountMedicalDraftVerification({ win, container, preview = container, copy, store, isCurrent, getGeneration, onRemoved,
+  projectDisplay = value => value }) {
   const node = (tag, text) => { const element = win.document.createElement(tag); element.textContent = text; return element; };
   const check = node("button", "Check against central copy"); check.type = "button";
   const status = node("p", ""); status.setAttribute("role", "status");
@@ -52,7 +53,7 @@ export function mountMedicalDraftVerification({ win, container, preview = contai
   previous.addEventListener("toggle", () => {
     if (!isCurrent() || !previous.open || previous.childElementCount > 1) return;
     let text = String(copy.previousValue ?? "");
-    try { text = JSON.stringify(JSON.parse(text), null, 2); } catch { /* Keep original text readable. */ }
+    try { text = JSON.stringify(projectDisplay(JSON.parse(text)), null, 2); } catch { /* Keep original text readable. */ }
     previous.append(node("pre", text));
   });
   preview.append(previous);

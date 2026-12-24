@@ -1,3 +1,4 @@
+import { createArchivedPlayerVisibility } from "../squad/archived-player-visibility.mjs";
 import { leaderboardPlacementPoints } from "./leaderboard-constants.mjs";
 import { readLeaderboardSquadPlayers } from "./leaderboard-adapter.mjs";
 import {
@@ -16,7 +17,8 @@ function firstValue(source = {}, keys = [], fallback = "") {
 }
 
 export function getLeaderboardSquadPlayers(data = {}, options = {}) {
-  return readLeaderboardSquadPlayers(data, options);
+  const isArchived = createArchivedPlayerVisibility(options.getPlayerProfilesState?.());
+  return readLeaderboardSquadPlayers(data, options).filter(player => !isArchived(player));
 }
 
 const unavailableSquadStatuses = new Set([
@@ -56,7 +58,7 @@ function normalizeStanding(row = {}, player = null) {
 }
 
 export function getLeaderboardStandings(data = {}, context = {}) {
-  const currentPlayers = getLeaderboardSquadPlayers(data);
+  const currentPlayers = getLeaderboardSquadPlayers(data, context);
   const currentById = new Map(currentPlayers.map((player) => [player.id, player]));
   const rawRows = Array.isArray(data?.standings) ? data.standings : [];
   const rows = rawRows
@@ -85,7 +87,7 @@ export function getLeaderboardRankedStandings(data = {}, context = {}, searchQue
 export function getLeaderboardZeroPointPlayers(data = {}, context = {}, searchQuery = "") {
   const query = normalizeLeaderboardText(searchQuery, 120).toLowerCase();
   const standingById = new Map(getLeaderboardStandings(data, context).map((row) => [row.playerId, row]));
-  return getLeaderboardSquadPlayers(data)
+  return getLeaderboardSquadPlayers(data, context)
     .map((player) => standingById.get(player.id) || { ...player, playerId: player.id, points: 0, rank: 0, awardCount: 0 })
     .filter((row) => row.points <= 0)
     .filter((row) => !query || `${row.name} ${row.number} ${row.position}`.toLowerCase().includes(query));

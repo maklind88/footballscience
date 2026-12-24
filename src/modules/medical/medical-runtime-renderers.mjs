@@ -199,7 +199,7 @@ export function createMedicalRuntimeRenderers(deps = {}) {
     getMedicalPlayerInjuryPlans,
     getMedicalRecordStatus,
     getMedicalRtpPhaseOption,
-    getMedicalState,
+    getMedicalState: deps.getMedicalOperationsState ?? getMedicalState,
     getMedicalTodayValue,
     getMedicalTrailingRecommendationSummary,
     getSelectedDate: getOptionalSelectedDate,

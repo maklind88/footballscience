@@ -813,6 +813,20 @@ function isSquadProfileListVisible() {
   return workspaceId === "player-profiles" || (workspaceId === "staff"
     && workspaceRuntimeComposition.profileStaffWorkspaceController.isArchiveViewActive());
 }
+function acceptSyncedSquad(nextState, fromStorageEvent = false) {
+  const archivedIds = state => JSON.stringify((state?.archivedPlayers || []).map(player => player.id).sort());
+  const changed = archivedIds(playerProfilesState) !== archivedIds(nextState);
+  playerProfilesState = nextState;
+  if (!changed || !hubState?.activeWorkspaceId) return;
+  const view = getWorkspaceViewId(hubState.activeWorkspaceId);
+  // Squad, Transfer Room and some storage listeners already refresh on every profile update.
+  if (view === "player-profiles" || view === "transfer-room" ||
+      (fromStorageEvent ? ["medical-team", "home"].includes(view) : isSquadProfileListVisible())) return;
+  if (!["home", "staff", "idp", "performance-room", "medical-team", "scouting", "gameplan",
+      "analysis-room", "session-planner", "set-pieces-room", "periodization"].includes(view)) return;
+  if (shouldDeferCentralizedAppStateReload()) setCentralizedAppStateReloadPending(true);
+  else renderWorkspaceChrome();
+}
 function handleCentralSyncedStateValue(key) {
   if (key === setPiecesRoomStorageKey) {
     reloadSetPiecesRoomFromStorage();
@@ -871,7 +885,7 @@ function handleCentralSyncedStateValue(key) {
   }
   if (key === playerProfilesStorageKey) {
     clearPlayerProfileImportUndoSnapshots();
-    playerProfilesState = readPlayerProfilesState();
+    acceptSyncedSquad(readPlayerProfilesState());
     if (hubState?.activeWorkspaceId === "transfer-room" && !shouldDeferCentralizedAppStateReload()) {
       syncTransferRoomLinkedState({ render: true });
     }
@@ -3339,6 +3353,7 @@ bindCoachTools({
   getWorkspaces: getAccessibleWorkspacePool, getLabel: getPlatformTopIconLabel,
   getActive: () => hubState?.activeWorkspaceId, setActive: setActiveWorkspace,
   getPlayers: () => playerProfilesState?.players || [], openPlayer: openPlayerProfileModal,
+  getArchivedPlayers: () => playerProfilesState?.archivedPlayers || [],
   getSchedule: dashboardHomeContextSelectors.getScheduleState, isTraining: isScheduleSessionEvent,
   openDate: date => scheduleWorkspaceController?.selectDate(date), openSession: selectSessionPlannerDate,
   dashboard: dashboardRuntimeController, getTasks: readDashboardTasks,
@@ -4952,7 +4967,7 @@ dashboardPresentationStorageKey,
 playerProfilesStorageKey,
 scoutingStorageKey,
 transferRoomStorageKey,
-setPlayerProfilesState: (nextState) => { playerProfilesState = nextState; },
+setPlayerProfilesState: (nextState) => acceptSyncedSquad(nextState, true),
 readPlayerProfilesState,
 syncTransferRoomLinkedState,
 renderPlayerProfilesWorkspace,

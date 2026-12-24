@@ -10,7 +10,8 @@ function summary(doc, label) {
   return element;
 }
 
-export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTeamId, getAccessToken, getPlayer, fetchImpl = fetch }) {
+export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTeamId, getAccessToken, getPlayer,
+  fetchImpl = fetch, projectInbox = data => data }) {
   let dispose;
 
   async function request(path, { method = "GET", body, signal } = {}) {
@@ -25,7 +26,7 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
     if (!response.ok || !/^application\/json(?:\s*;|$)/i.test(response.headers.get("Content-Type") || "")) {
       throw Object.assign(new Error("Unavailable"), { status: response.status });
     }
-    return response.json();
+    return projectInbox(await response.json());
   }
 
   return async host => {

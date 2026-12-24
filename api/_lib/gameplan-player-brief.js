@@ -359,7 +359,8 @@ function resolvePlayerBriefPayload(gameplanState = {}, playerProfilesState = {},
   if (!normalizeText(brief.publishedAt, 40)) {
     return { ok: false, status: 403, reason: "This player brief has not been published yet." };
   }
-  if (!playerId || !audience.has(playerId)) {
+  if (!playerId || !audience.has(playerId) || (Array.isArray(playerProfilesState?.archivedPlayers)
+    && playerProfilesState.archivedPlayers.some(player => player?.id === playerId))) {
     return { ok: false, status: 403, reason: "This brief is not assigned to this player." };
   }
 

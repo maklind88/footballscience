@@ -1,3 +1,4 @@
+import { createArchivedPlayerVisibility } from "../squad/archived-player-visibility.mjs";
 import { escapeLeaderboardHtml, formatLeaderboardDate } from "./leaderboard-helpers.mjs";
 import {
   getLeaderboardEvents,
@@ -116,7 +117,13 @@ export function renderLeaderboardStandingsTable(rankedRows = [], zeroRows = [], 
 }
 
 export function renderLeaderboardActivity(data = {}, context = {}, canEdit = false) {
-  const events = getLeaderboardEvents(data);
+  const isArchived = createArchivedPlayerVisibility(context.getPlayerProfilesState?.());
+  const events = getLeaderboardEvents(data).flatMap(event => {
+    const awards = event.awards.filter(award => !isArchived(award));
+    if (awards.length === event.awards.length) return [event];
+    // A reversal would also change the archived awards. Only allow it for fully visible events.
+    return awards.length ? [{ ...event, awards, points: 0, partial: true }] : [];
+  });
   if (!events.length) return `
     <section class="leaderboard-empty-state"><span class="leaderboard-empty-icon" aria-hidden="true">＋</span><h2>No point activity yet</h2><p>Every saved award will appear here with its date, players and coach record.</p>${canEdit ? `<button type="button" class="is-primary" data-leaderboard-open-award>Award first points</button>` : ""}</section>
   `;
@@ -133,7 +140,7 @@ export function renderLeaderboardActivity(data = {}, context = {}, canEdit = fal
           ? event.awards.map((award) => `<span><b>${escapeLeaderboardHtml(playerMap.get(award.playerId) || award.playerName)}</b> +${award.points}${award.placement ? ` · #${award.placement}` : ""}</span>`).join("")
           : `<span><b>Team award</b> +${total}</span>`}</div>
         ${event.note ? `<p>${escapeLeaderboardHtml(event.note)}</p>` : ""}
-        <footer><span>Awarded by ${escapeLeaderboardHtml(event.createdByName)}${event.createdAt ? ` · ${escapeLeaderboardHtml(new Date(event.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }))}` : ""}</span>${reversed ? `<small>${escapeLeaderboardHtml(event.reverseReason || "Award reversed")}</small>` : canEdit ? `<button type="button" data-leaderboard-open-reverse="${escapeLeaderboardHtml(event.id)}">Reverse award</button>` : ""}</footer>
+        <footer><span>Awarded by ${escapeLeaderboardHtml(event.createdByName)}${event.createdAt ? ` · ${escapeLeaderboardHtml(new Date(event.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }))}` : ""}</span>${reversed ? `<small>${escapeLeaderboardHtml(event.reverseReason || "Award reversed")}</small>` : canEdit && !event.partial ? `<button type="button" data-leaderboard-open-reverse="${escapeLeaderboardHtml(event.id)}">Reverse award</button>` : ""}</footer>
       </article>
     `;
   }).join("")}</section>`;

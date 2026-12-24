@@ -21,7 +21,12 @@ export function createPlayerProfileChangeHistory({
   }
 
   function normalizePlayerProfileChangeLog(entries = []) {
-    return (Array.isArray(entries) ? entries : []).map(normalizePlayerProfileChangeLogEntry).sort((first, second) => new Date(second.createdAt) - new Date(first.createdAt)).slice(0, changeLogLimit);
+    const sorted = (Array.isArray(entries) ? entries : []).map(normalizePlayerProfileChangeLogEntry)
+      .sort((first, second) => new Date(second.createdAt) - new Date(first.createdAt));
+    if (sorted.length <= changeLogLimit) return sorted;
+    const retained = new Set(sorted.filter(entry => entry.playerId &&
+      (entry.type === "roster-archived" || entry.type === "roster-restored")).map(entry => entry.playerId));
+    return sorted.filter((entry, index) => index < changeLogLimit || retained.has(entry.playerId));
   }
 
   function getNestedPlayerProfileValue(source = {}, path = "") {

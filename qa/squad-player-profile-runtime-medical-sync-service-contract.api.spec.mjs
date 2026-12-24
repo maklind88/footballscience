@@ -60,6 +60,22 @@ function createHarness(options = {}) {
   };
 }
 
+test("Removing a replacement with the same name and number leaves archived Medical history untouched", () => {
+  const former = { id: "former", name: "Same Name", number: "8" };
+  const current = { ...former, id: "current" };
+  const original = { players: [former, current], records: [{ playerId: former.id }], injuryPlans: [{ playerId: former.id }] };
+  const { service, getMedicalState } = createHarness({
+    playerProfilesState: { players: [current], archivedPlayers: [former] },
+    medicalState: structuredClone(original),
+  });
+  expect(service.getMedicalPlayersMatchingPlayerProfile(former)).toEqual([]);
+  service.archiveMedicalPlayersForRemovedPlayerProfile(current);
+  expect(getMedicalState().players[1].archivedAt).toBeTruthy();
+  expect(getMedicalState().players[0]).toEqual(former);
+  expect(getMedicalState().records).toEqual(original.records);
+  expect(getMedicalState().injuryPlans).toEqual(original.injuryPlans);
+});
+
 test("Squad archive excludes a former player from active Medical without mutating records", () => {
   const archived = { id: "p2", name: "Former Player", number: "2", archiveVersion: 1, archivedAt: "2026-05-31T11:14:00.000Z" };
   const medical = {

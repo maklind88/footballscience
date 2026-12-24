@@ -31,6 +31,7 @@ export function createMedicalRuntimeStateService(deps = {}) {
     normalizeMedicalPlayer = (value) => value || null,
     normalizeMedicalPlayerAvailabilityStatus = (value, fallback = "") => String(value || fallback || "").trim(),
     normalizeMedicalRecord = (value) => value || null,
+    getArchiveFilter = () => () => false,
     normalizeMedicalShareValue = (value) => value === true || value === "true" || value === "on" || value === "1",
     normalizePlayerProfileRosterType = (value, fallback = "squad") => String(value || fallback || "squad").trim(),
     playerProfileRosterTypeCountsInSquad = (value) => String(value || "squad").trim() === "squad",
@@ -93,12 +94,12 @@ export function createMedicalRuntimeStateService(deps = {}) {
       && Number.isFinite(Number(record.participation));
   }
 
-  function normalizeMedicalRecordForState(rawRecord = {}, todayValue = getMedicalTodayValue()) {
+  function normalizeMedicalRecordForState(rawRecord = {}, todayValue = getMedicalTodayValue(), isArchived) {
     const record = normalizeMedicalRecord(rawRecord);
     if (!record) {
       return null;
     }
-    if (!shouldAutoCloseMedicalActual(record, rawRecord, todayValue)) {
+    if (isArchived(record.playerId) || !shouldAutoCloseMedicalActual(record, rawRecord, todayValue)) {
       if (!Object.prototype.hasOwnProperty.call(rawRecord, "actualParticipation")) {
         const { actualParticipation, ...legacyRecord } = record;
         return legacyRecord;
@@ -116,7 +117,9 @@ export function createMedicalRuntimeStateService(deps = {}) {
       return false;
     }
     const rawById = new Map(rawRecords.filter((record) => record?.id).map((record) => [record.id, record]));
+    const isArchived = getArchiveFilter();
     return records.some((record) => {
+      if (isArchived(record.playerId)) return false;
       const rawRecord = rawById.get(record.id) || {};
       return shouldAutoCloseMedicalActual(
         {
@@ -195,6 +198,7 @@ export function createMedicalRuntimeStateService(deps = {}) {
   function cloneMedicalState(source = {}) {
     const todayValue = getMedicalTodayValue();
     const shouldAutoCloseActual = source.__medicalAutoCloseActual !== false;
+    const isArchived = getArchiveFilter();
     const shouldSeedDefaultRoster =
       !Array.isArray(source.players) || (!source.rosterVersion && source.players.length === 0);
     const players = linkCanonicalReadRoster((shouldSeedDefaultRoster ? defaultMedicalPlayers : source.players)
@@ -204,7 +208,7 @@ export function createMedicalRuntimeStateService(deps = {}) {
     const playerIds = new Set(players.map((player) => player.id));
     const records = Array.isArray(source.records)
       ? source.records
-        .map((record) => shouldAutoCloseActual ? normalizeMedicalRecordForState(record, todayValue) : normalizeMedicalRecord(record))
+        .map((record) => shouldAutoCloseActual ? normalizeMedicalRecordForState(record, todayValue, isArchived) : normalizeMedicalRecord(record))
         .filter((record) => record && playerIds.has(record.playerId))
         .sort((first, second) => new Date(second.createdAt) - new Date(first.createdAt))
       : [];

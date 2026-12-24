@@ -1,3 +1,4 @@
+import { createArchivedPlayerVisibility } from "../squad/archived-player-visibility.mjs";
 const planningGuestStatus = { key: "planning-guest", label: "Planning guest", tone: "full", defaultParticipation: 100 };
 
 export function createSessionPlannerMedicalAvailabilitySelectors({
@@ -46,7 +47,10 @@ export function createSessionPlannerMedicalAvailabilitySelectors({
   }
 
   function getAvailabilityItems(dateValue = getSelectedDate()) {
+    const isArchived = createArchivedPlayerVisibility(getSessionPlannerPlayerBoardProfileState());
+    // Check the original identity before legacy name or jersey-number matching.
     const medicalItems = getMedicalAvailabilityItems(dateValue)
+      .filter((item) => !isArchived(item.player))
       .map((item) => ({
         ...item,
         player: getSessionPlannerPlayerBoardSyncedPlayer(item.player),

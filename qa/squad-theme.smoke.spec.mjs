@@ -750,7 +750,38 @@ test("Squad Room uses the same search and group filter for Squad and Training gu
   await expect(row(internationalDuty)).toBeVisible();
 });
 
+test("IDP follows a roster archive and restore from a second tab without reopening the workspace", async ({ page }) => {
+  await openSquad(page, "light", 1418);
+  await openPlatformWorkspace(page, "idp");
+  const rows = page.locator('[data-workspace-view="idp"].is-active .idp-overview-row');
+  const row = rows.filter({ hasText: "Contrast QA Injured" });
+  await expect(row).toBeVisible();
+  const original = await page.evaluate(() => localStorage.getItem("football-player-profiles-v1"));
+  const snapshot = JSON.parse(original);
+  const profile = snapshot.players.find(player => player.id === injured);
+  const updateRoster = value => page.evaluate(newValue => {
+    const key = "football-player-profiles-v1";
+    const oldValue = localStorage.getItem(key);
+    localStorage.setItem(key, newValue);
+    window.dispatchEvent(new StorageEvent("storage", { key, oldValue, newValue, storageArea: localStorage }));
+  }, value);
+  await updateRoster(JSON.stringify({ ...snapshot, players: snapshot.players.filter(p => p.id !== injured),
+    archivedPlayers: [{ ...profile, archivedAt: "2026-09-15T16:00:00.000Z", archiveVersion: 1 }] }));
+  await expect(row).toHaveCount(0);
+  await expect(rows.filter({ hasText: "Contrast QA Available" })).toBeVisible();
+  await updateRoster(original);
+  await expect(row).toBeVisible();
+});
+
 test("Team lists a player archived from Squad Room and restores the player with their history", async ({ page }) => {
+  // IDP keeps the original plan even while the player is away.
+  const dashboard = [
+    { player_id: injured, player_name: "Contrast QA Injured" },
+    { player_id: available, player_name: "Contrast QA Available" },
+  ].map(profile => ({ profile: { ...profile, status: "active" }, overallStatus: "On Track" }));
+  await page.route("**/api/idp**", route => route.fulfill({ json: { players: dashboard } }));
+  const idp = page.locator('[data-workspace-view="idp"].is-active .idp-overview-row');
+  const formerRow = idp.filter({ hasText: "Contrast QA Injured" });
   const { view: squad } = await openSquad(page, "light", 390);
   const squadRow = (id) => squad.locator(`[data-player-profile-select="${id}"]`);
   const profile = page.getByRole("dialog", { name: "Contrast QA Injured player profile" });
@@ -785,6 +816,9 @@ test("Team lists a player archived from Squad Room and restores the player with 
   await expect(squadRow(available)).toBeVisible();
   await expect(squad.locator("#squadRosterPanel")).toBeFocused();
 
+  await openPlatformWorkspace(page, "idp");
+  await expect(idp.filter({ hasText: "Contrast QA Available" })).toBeVisible();
+  await expect(formerRow).toHaveCount(0);
   const archive = await openSquadArchive(page);
   const archivedRow = (id) => archive.locator(`[data-player-profile-select="${id}"]`);
   const archivedDate = archivedRow(injured).locator("time");
@@ -820,6 +854,8 @@ test("Team lists a player archived from Squad Room and restores the player with 
   await expect(profile).toBeHidden();
   await expect(archivedRow(injured)).toHaveCount(0);
   await expect(archive.locator("#squadRosterPanel")).toBeFocused();
+  await openPlatformWorkspace(page, "idp");
+  await expect(formerRow).toBeVisible();
   await openPlatformWorkspace(page, "player-profiles");
   await expect(archive.locator("#playerProfilesWorkspace")).toHaveCount(0);
   await squadRow(injured).press("Enter");

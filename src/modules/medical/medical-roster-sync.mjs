@@ -149,6 +149,9 @@ export function createMedicalRosterSync({
     const existingById = new Map();
     const existingBySignature = new Map();
     nextPlayers.forEach((player, index) => {
+      // A new signing with the same name and number must never inherit a
+      // former player's Medical identity or the records linked to that ID.
+      if (profileIndex?.isArchived?.(player)) return;
       const identity = getProfileMedicalIdentity(player);
       if (identity.id && !existingById.has(identity.id)) {
         existingById.set(identity.id, { index, player });

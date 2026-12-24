@@ -49,6 +49,7 @@ export function selectHomeUpcomingLineup({
   scheduleMatches = [],
   presentationState = {},
   players = [],
+  isArchivedPlayer,
   dateLabel = "",
   relativeLabel = "",
   fixtures = [],
@@ -66,6 +67,7 @@ export function selectHomeUpcomingLineup({
         }
       : { lineup: {} },
     players,
+    isArchivedPlayer,
   });
   const startingXiCount = lineup.startingPlayerIds.length;
   const matchSquadCount = lineup.matchSquadPlayerIds.length;

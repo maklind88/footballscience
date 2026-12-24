@@ -1,5 +1,6 @@
 import { createMedicalRuntimeActivitySelectors } from "../medical/medical-runtime-activity-selectors.mjs";
 import { selectPerformanceSquadPlayers } from "./performance-squad-roster.mjs";
+import { createArchivedPlayerVisibility } from "../squad/archived-player-visibility.mjs";
 
 export function createPerformancePlatformAdapter(context) {
   const {
@@ -35,7 +36,8 @@ export function createPerformancePlatformAdapter(context) {
   function read(date, { includeDrills = false } = {}) {
     const hasSchedule = canRead("schedule");
     const squad = canRead("player-profiles") ? getSquad() : null;
-    const players = selectPerformanceSquadPlayers(squad).filter(({ name }) => name)
+    const isArchived = createArchivedPlayerVisibility(squad);
+    const players = selectPerformanceSquadPlayers(squad).filter(player => player.name && !isArchived(player))
       .map(({ id, name, number, position, roleGroup }) => ({ id, name, number, position, roleGroup }));
 
     return {
@@ -43,6 +45,7 @@ export function createPerformancePlatformAdapter(context) {
       getPeriodization: canRead("periodization") ? (day) => getPeriodizationDay(day, hasSchedule) : () => ({}),
       sessions: canRead("session-planner") ? getSessions()?.sessions ?? {} : {},
       players,
+      isArchived,
       getAvailability: (day, roster = players) => getAvailability(day, roster),
       drills: includeDrills && canRead("session-planner") ? getDrillLibrary() : [],
     };

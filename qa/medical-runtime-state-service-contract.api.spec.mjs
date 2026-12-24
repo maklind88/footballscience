@@ -47,6 +47,7 @@ function createServiceHarness(options = {}) {
     defaultMedicalPlayers: [{ id: "p1", name: "Alex Morgan", createdAt: "2026-05-01T09:00:00.000Z" }],
     formatDateValue: () => "2026-05-31",
     getCurrentMedicalActorId: () => "medical-user",
+    getArchiveFilter: options.getArchiveFilter,
     getCurrentPlatformUser: () => options.currentUser ?? { id: "user-1" },
     getMedicalLinkedPlayerProfile: (player) => options.profileById?.[player.id] || null,
     getMedicalRecommendationActivityContext: () => ({ type: "training" }),
@@ -223,6 +224,16 @@ test("Medical runtime state service preserves private and coach-safe read behavi
     rtpProgramExercises: [],
   });
   expect(coachState.policy).toMatchObject({ coachSafe: true });
+});
+
+test("Reading Medical leaves unreported participation in the Squad archive unchanged", () => {
+  const storedState = { ...createStoredMedicalState(), records: [
+    { id: "past", playerId: "p1", date: "2026-05-30", participation: 75, actualParticipation: "not-logged" },
+  ] };
+  const harness = createServiceHarness({ canEdit: true, getArchiveFilter: () => id => id === "p1",
+    storage: { "football-medical-team-v1": JSON.stringify(storedState) } });
+  expect(harness.service.readMedicalState().records[0].actualParticipation).toBe("not-logged");
+  expect(harness.rawWrites).toHaveLength(0);
 });
 
 test("Medical runtime state service auto-closes past unlogged actual participation only", () => {

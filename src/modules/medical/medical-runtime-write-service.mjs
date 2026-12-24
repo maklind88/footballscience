@@ -6,6 +6,7 @@ export function createMedicalRuntimeWriteService(deps = {}) {
     ensureMedicalState = () => ({}),
     formatDateValue = (date) => new Date(date).toISOString().slice(0, 10),
     getActiveMedicalPlayers = () => [],
+    getArchiveFilter = () => () => false,
     getCurrentMedicalActorId = () => "",
     getCurrentPlatformUser = () => null,
     getMedicalClearanceValues = () => ({}),
@@ -67,15 +68,17 @@ export function createMedicalRuntimeWriteService(deps = {}) {
         .filter((player) => player && player.id)
         .map((player) => [String(player.id), player])
     );
+    const isArchived = getArchiveFilter();
     const existingBySignature = new Map(
-      medicalState.players.map((player) => [`${player.number}|${player.name}`.toLowerCase(), player])
+      medicalState.players.filter(player => !isArchived(player)).map((player) => [`${player.number}|${player.name}`.toLowerCase(), player])
     );
     const nextPlayers = [...medicalState.players];
     players.forEach((player) => {
       const signature = `${String(player.number || "").trim()}|${String(player.name || "").trim().toLowerCase()}`;
       const playerId = String(player.id || "").trim();
       const existingPlayer = existingById.get(playerId) || existingBySignature.get(signature);
-      if (isMedicalPlayerRemovedFromSquad(player, removedPlayerIdSet)) {
+      if (isArchived(player) || (existingPlayer && isArchived(existingPlayer))) return;
+      if (isMedicalPlayerRemovedFromSquad(player, removedPlayerIdSet, { isArchived })) {
         if (existingPlayer && !isMedicalItemArchived(existingPlayer)) {
           const archivedAt = new Date().toISOString();
           Object.assign(existingPlayer, {
@@ -377,7 +380,7 @@ export function createMedicalRuntimeWriteService(deps = {}) {
 
   function openMedicalPlayerModal(playerId) {
     const medicalState = readState();
-    if (!medicalState.players.some((player) => player.id === playerId)) {
+    if (!getActiveMedicalPlayers().some((player) => player.id === playerId)) {
       return;
     }
     medicalState.selectedPlayerId = playerId;

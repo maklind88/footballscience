@@ -39,7 +39,7 @@ function renderStandings(state, context, canEdit) {
   const ranked = getLeaderboardRankedStandings(state.data || {}, context, state.ui.standingsSearch);
   const allRanked = getLeaderboardRankedStandings(state.data || {}, context);
   const zeroRows = getLeaderboardZeroPointPlayers(state.data || {}, context, state.ui.standingsSearch);
-  const squadPlayers = getLeaderboardSquadPlayers(state.data || {});
+  const squadPlayers = getLeaderboardSquadPlayers(state.data || {}, context);
   if (!squadPlayers.length && !allRanked.length) return renderNoSquad();
   if (!allRanked.length) return renderEmptyMonth(canEdit);
   return `
@@ -69,7 +69,7 @@ export function renderLeaderboardWorkspace(state = {}, context = {}) {
     : state.ui.selectedPlayerId
       ? renderLeaderboardPlayerDrawer(state, context)
       : state.ui.awardOpen
-        ? renderLeaderboardAwardSheet({ state, players: getLeaderboardSquadPlayers(state.data || {}), bounds: getLeaderboardMonthBounds(state.month, context.getNow?.() || new Date()), canEdit })
+        ? renderLeaderboardAwardSheet({ state, players: getLeaderboardSquadPlayers(state.data || {}, context), bounds: getLeaderboardMonthBounds(state.month, context.getNow?.() || new Date()), canEdit })
         : "";
   const behindOverlay = overlay ? " inert aria-hidden=\"true\"" : "";
   return `

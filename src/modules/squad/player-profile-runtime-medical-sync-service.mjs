@@ -1,3 +1,5 @@
+import { createArchivedPlayerVisibility } from "./archived-player-visibility.mjs";
+
 const defaultNow = () => new Date().toISOString();
 
 export function createPlayerProfileRuntimeMedicalSyncService(options = {}) {
@@ -50,7 +52,9 @@ export function createPlayerProfileRuntimeMedicalSyncService(options = {}) {
     const targetId = String(playerProfile.id || playerProfile.playerId || playerProfile.profileId || "").trim();
     const targetName = options.normalizePlayerProfileName(playerProfile.name || playerProfile.displayName || "");
     const targetNumber = String(playerProfile.number || playerProfile.shirtNumber || playerProfile.shirt_number || "").trim().toLowerCase();
-    const activePlayers = medicalState.players.filter((player) => !options.isMedicalItemArchived(player));
+    const isArchived = createArchivedPlayerVisibility(getPlayerProfilesStateForMedicalSync());
+    if (isArchived(targetId || playerProfile)) return [];
+    const activePlayers = medicalState.players.filter((player) => !options.isMedicalItemArchived(player) && !isArchived(player));
     const matchesById = new Map();
     activePlayers.forEach((medicalPlayer) => {
       const medicalId = String(medicalPlayer.id || medicalPlayer.playerId || medicalPlayer.profileId || "").trim();
@@ -85,12 +89,6 @@ export function createPlayerProfileRuntimeMedicalSyncService(options = {}) {
     } catch {
       return new Set();
     }
-  }
-
-  function isMedicalPlayerArchivedInSquad(player, profileState, archivedIndex) {
-    const index = archivedIndex || buildActiveSquadProfileIdentityIndex(profileState?.archivedPlayers || []);
-    return [player.id, player.playerId, player.profileId]
-      .some((id) => id && index.ids.has(String(id).trim()));
   }
 
   function getRemovedSquadPlayerNames(
@@ -190,11 +188,10 @@ export function createPlayerProfileRuntimeMedicalSyncService(options = {}) {
   }
 
   function isMedicalPlayerRemovedFromSquad(player = {}, removedPlayerIdSet = getMedicalRemovedSquadPlayerIdSet(), context = {}) {
-    if (isTemporaryMedicalPlayer(player)) {
-      return false;
-    }
     const profileState = context.profileState || getPlayerProfilesStateForMedicalSync();
-    if (isMedicalPlayerArchivedInSquad(player, profileState, context.archivedIndex)) return true;
+    const isArchived = context.isArchived || createArchivedPlayerVisibility(profileState);
+    if (isArchived(player)) return true;
+    if (isTemporaryMedicalPlayer(player)) return false;
     const removedNames = context.removedNames || getRemovedSquadPlayerNames(profileState, removedPlayerIdSet);
     const identity = getMedicalPlayerProfileIdentity(player);
     const activeProfiles = Array.isArray(context.activeProfiles)
@@ -238,18 +235,11 @@ export function createPlayerProfileRuntimeMedicalSyncService(options = {}) {
       removedNames,
       activeProfiles: activeSquadProfiles,
       identityIndex: buildActiveSquadProfileIdentityIndex(activeSquadProfiles),
-      archivedIndex: buildActiveSquadProfileIdentityIndex(profileState?.archivedPlayers || []),
+      isArchived: createArchivedPlayerVisibility(profileState),
     };
     const activeRemovedPlayers = medicalState.players.filter((player) => {
-      if (options.isMedicalItemArchived(player) ||
-          isMedicalPlayerArchivedInSquad(player, profileState, syncContext.archivedIndex)) {
-        return false;
-      }
-      // Legacy Medical rows can have their own IDs. Preserve the historical
-      // records when the player was previously matched by name and shirt number.
-      const { name, number } = getMedicalPlayerProfileIdentity(player);
-      const matchingArchive = syncContext.archivedIndex.profilesByName.get(name) || [];
-      if (number && matchingArchive.length === 1 && matchingArchive[0].number === number) return false;
+      // Squad archive is reversible. Never cascade it into a clinical removal.
+      if (options.isMedicalItemArchived(player) || syncContext.isArchived(player)) return false;
       if (isMedicalPlayerRemovedFromSquad(player, removedPlayerIdSet, syncContext)) {
         return true;
       }

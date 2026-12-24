@@ -1,3 +1,5 @@
+import { normalizeVideoAnalysisPlayers } from "./video-analysis.state.js";
+import { createArchivedPlayerVisibility } from "../squad/archived-player-visibility.mjs";
 import {
   ensureRuntime, libraryController, playlistLibrary, restoreLocalVideoHandle, scheduleToastDismiss, loadPresentationSources,
 } from "./video-analysis.runtime.js";
@@ -67,6 +69,12 @@ export function render(context = {}) {
   const run = ensureRuntime(context);
   const root = getRoot(context);
   if (!root) return;
+  const profiles = context.getPlayerProfilesState?.();
+  const roster = normalizeVideoAnalysisPlayers(profiles || {});
+  run.isArchived = profiles?.archivedPlayers?.length ? createArchivedPlayerVisibility(profiles) : null;
+  if (profiles && JSON.stringify(run.store.getState().players) !== JSON.stringify(roster)) {
+    run.store.setState({ players: roster });
+  }
   run.timelineRowOrder.bind(root);
   bindRootEventFallback(root, context, {
     change: handleChange,

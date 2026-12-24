@@ -7,7 +7,7 @@ import { renderRecoveryOverview, renderRecoveryGroup, renderRecoveryPreview } fr
 
 // Historical rescue copies remain review-only. New opted-in copies can be retried
 // explicitly through the strict central revision protocol; retirement is separate.
-export function createMedicalDraftRecovery({ win = globalThis, key = "football-medical-team-v1",
+export function createMedicalDraftRecovery({ win = globalThis, key = "football-medical-team-v1", projectDisplay = value => value,
   canEdit = () => false, store = createMedicalDraftStore({ getIndexedDB: () => win.indexedDB }) } = {}) {
   const working = createMedicalWorkingDrafts();
   let host = null, generation = 0, renderGeneration = 0, notice = null, reviewScope = "";
@@ -58,15 +58,17 @@ export function createMedicalDraftRecovery({ win = globalThis, key = "football-m
       const content = node("div"), actions = node("div");
       content.className = "medical-recovery-body";
       actions.className = "medical-recovery-actions";
-      const preview = renderRecoveryPreview(node, state);
+      const display = projectDisplay(state);
+      const preview = renderRecoveryPreview(node, display);
+      if (display !== state) preview.append(node("p", "Archived players are hidden. The protected recovery copy is complete."));
       actions.append(node("h5", row.memoryOnly ? "Protect this draft" : "Review this copy"), node("p", row.memoryOnly
         ? "This draft exists only in this tab and will be lost if it closes. Download it now or retry saving a recovery copy."
         : "This copy may differ from central work. Check it before making changes in Medical."));
-      const full = node("details"); full.append(node("summary", "All retained content"));
+      const full = node("details"); full.append(node("summary", display === state ? "All retained content" : "Visible content"));
       full.addEventListener("toggle", () => {
         if (!current(scope)) { host?.replaceChildren(); return; }
         if (full.open && full.childElementCount === 1) {
-          const pre = node("pre", JSON.stringify(state, null, 2));
+          const pre = node("pre", JSON.stringify(display, null, 2));
           full.append(pre);
         }
       });
@@ -101,7 +103,7 @@ export function createMedicalDraftRecovery({ win = globalThis, key = "football-m
           // Use the normal scoped read rules; never force over a newer pending edit.
           Promise.resolve(win.footballScienceCentralState?.hydrate?.({ fresh: true, keys: [key] })).catch(() => {});
         } });
-      mountMedicalDraftVerification({ win, container: comparison, preview, copy: row, store,
+      mountMedicalDraftVerification({ win, container: comparison, preview, copy: row, store, projectDisplay,
         isCurrent: () => current(scope) && host === container && container.contains(item),
         getGeneration: () => generation,
         onRemoved: () => {

@@ -207,6 +207,7 @@ export function createSessionPlannerRuntimeRenderers(deps = {}) {
   });
 
   const sessionPlannerVisualRenderer = createSessionPlannerVisualRenderer({
+    getPlayerProfilesState: deps.getSessionPlannerPlayerBoardProfileState,
     allowChatShare: true,
     showPitchDimensionsInSelect: true,
     showEditorStatusBesideGoal: true,

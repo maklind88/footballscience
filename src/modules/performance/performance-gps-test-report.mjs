@@ -100,7 +100,8 @@ export function createGpsTestReport({ readGpsTestReport, publishGpsTestReport })
     });
   }
 
-  function mount(target) {
+  function mount(target, isArchived = () => false) {
+    if (isArchived({ name: "Test Spelare" })) return reset();
     host = target;
     if (!host) {
       read?.abort();

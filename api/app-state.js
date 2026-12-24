@@ -1727,7 +1727,7 @@ function normalizePlayerProfileChangeLog(entries = []) {
     .slice(0, 250);
 }
 
-function mergePlayerProfileChangeLog(existingEntries = [], incomingEntries = []) {
+function mergePlayerProfileChangeLog(existingEntries = [], incomingEntries = [], archive = {}) {
   const entriesByKey = new Map();
   [...normalizePlayerProfileChangeLog(existingEntries), ...normalizePlayerProfileChangeLog(incomingEntries)].forEach((entry) => {
     const key = getPlayerProfileChangeLogKey(entry);
@@ -1741,7 +1741,20 @@ function mergePlayerProfileChangeLog(existingEntries = [], incomingEntries = [])
     }
   });
 
-  return normalizePlayerProfileChangeLog(Array.from(entriesByKey.values()));
+  const recent = normalizePlayerProfileChangeLog(Array.from(entriesByKey.values()));
+  if (!archive.protectedIds?.size) return recent;
+  // Older clients send only the most recent 250 changes. Keep the server's
+  // original history for players who have moved through the archive.
+  const retained = new Map();
+  for (const entry of Array.isArray(existingEntries) ? existingEntries : []) {
+    if (archive.protectedIds.has(entry?.playerId)) retained.set(getPlayerProfileChangeLogKey(entry), entry);
+  }
+  for (const entry of archive.events) retained.set(getPlayerProfileChangeLogKey(entry), entry);
+  for (const entry of recent) {
+    const key = getPlayerProfileChangeLogKey(entry);
+    if (!retained.has(key)) retained.set(key, entry);
+  }
+  return [...retained.values()].sort((a, b) => getPlayerProfileChangeLogTimestamp(b) - getPlayerProfileChangeLogTimestamp(a));
 }
 
 function getPlayerProfileLifecycleChangeTimeForKeys(entries = [], identityKeys = [], types = []) {
@@ -2140,7 +2153,7 @@ async function protectPlayerProfilesStateValue(rawValue, context = {}) {
       archivedPlayers: [...archive.archived.values()],
     }),
     removedPlayerIds: Array.from(removedPlayerIds),
-    changeLog: mergePlayerProfileChangeLog(existingState.changeLog, [...incomingChangeLog, ...archive.events]),
+    changeLog: mergePlayerProfileChangeLog(existingState.changeLog, incomingChangeLog, archive),
     updatedAt: new Date(
       Math.max(
         getPlayerProfilesStateTimestamp(existingState),

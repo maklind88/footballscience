@@ -1,3 +1,4 @@
+import { createArchivedPlayerVisibility } from "../squad/archived-player-visibility.mjs";
 import { getDataObject } from "./presentation-deck-defaults.mjs";
 import { normalizeHexColor } from "./presentation-style-values.mjs";
 import {
@@ -121,12 +122,17 @@ function sortLineupPlayerOptions(first, second) {
 
 export function createPresentationPlayerModels({
   getAvailabilityItems = () => [],
+  getPlayerProfilesState = () => ({}),
   getCustomPeople = () => [],
   createCustomPersonItem = () => null,
 }) {
+  function visibleAvailabilityItems(dateValue) {
+    const isArchived = createArchivedPlayerVisibility(getPlayerProfilesState());
+    return getAvailabilityItems(dateValue).filter((item) => !isArchived(item?.player));
+  }
   function getPlayerSummaryForBlock(dateValue, block = {}, blockIndex = 0) {
     const rule = getSessionPlannerMedicalBlockRule(block, blockIndex + 1);
-    const availabilityItems = getAvailabilityItems(dateValue)
+    const availabilityItems = visibleAvailabilityItems(dateValue)
       .map((item) => normalizePlayerItem(item, block))
       .filter(Boolean);
     const customItems = getCustomPeople(block)
@@ -153,7 +159,7 @@ export function createPresentationPlayerModels({
 
   function getMedicalRecommendationsForDate(dateValue) {
     const seenPlayerIds = new Set();
-    return getAvailabilityItems(dateValue)
+    return visibleAvailabilityItems(dateValue)
       .map((item) => normalizePlayerItem(item))
       .filter(Boolean)
       .filter(
@@ -174,7 +180,7 @@ export function createPresentationPlayerModels({
 
   function getLineupPlayerOptions(dateValue) {
     const seenPlayerIds = new Set();
-    return getAvailabilityItems(dateValue)
+    return visibleAvailabilityItems(dateValue)
       .map((item) => normalizePlayerItem(item))
       .filter(Boolean)
       .filter((item) => !item.planningOnly)
@@ -208,8 +214,8 @@ function getDeckMatchSquadPlayerIds(deck = {}) {
   return [...new Set(ids)];
 }
 
-export function buildMatchSquadModel(infoSlide = {}, playerOptions = [], matchContext = null) {
-  const selectedIds = normalizePresentationMatchSquadPlayerIds(infoSlide.matchSquadPlayerIds);
+export function buildMatchSquadModel(infoSlide = {}, playerOptions = [], matchContext = null, isArchived) {
+  const selectedIds = normalizePresentationMatchSquadPlayerIds(infoSlide.matchSquadPlayerIds).filter(id => !isArchived?.(id));
   const playerById = new Map(playerOptions.map((player) => [player.id, player]));
   return {
     matchContext,
@@ -222,11 +228,11 @@ export function buildMatchSquadModel(infoSlide = {}, playerOptions = [], matchCo
   };
 }
 
-export function buildLineupModel(infoSlide = {}, playerOptions = [], deck = {}, matchContext = null) {
+export function buildLineupModel(infoSlide = {}, playerOptions = [], deck = {}, matchContext = null, isArchived) {
   const formation = getPresentationLineupFormation(infoSlide.formation);
   const assignments = normalizePresentationLineupAssignments(infoSlide.lineup);
   const playerById = new Map(playerOptions.map((player) => [player.id, player]));
-  const matchSquadIds = getDeckMatchSquadPlayerIds(deck);
+  const matchSquadIds = getDeckMatchSquadPlayerIds(deck).filter(id => !isArchived?.(id));
   const matchSquadIdSet = new Set(matchSquadIds);
   const assignedIds = new Set(Object.values(assignments).filter(Boolean));
   const filteredPlayerOptions = matchSquadIds.length
@@ -240,7 +246,8 @@ export function buildLineupModel(infoSlide = {}, playerOptions = [], deck = {}, 
     playerOptions: filteredPlayerOptions,
     sourceLabel: matchSquadIds.length ? "Match Squad" : "Full squad",
     slots: formation.slots.map((slot) => {
-      const playerId = assignments[slot.id] || "";
+      const assigned = assignments[slot.id] || "";
+      const playerId = isArchived?.(assigned) ? "" : assigned;
       // Preserve assignment IDs while showing the team's one-6 / two-8s triangle.
       const midfield = formation.id === '4-3-3' ? {
         cm: { label: '6', x: 50, y: 55 },

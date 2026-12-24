@@ -1,3 +1,4 @@
+const { readArchivedPerformancePlayer } = require("./performance-load-sources.js");
 const { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } = require("node:crypto");
 const { readConfig } = require("./supabase-admin.js");
 const { buildTeamParams, normalizeUuid, selectRows } = require("./video-analysis-database-core.js");
@@ -128,13 +129,24 @@ function historyEvent(row, { scope, recipientId, canWrite }) {
 
 async function listPlayerClipHistory(query = {}, actor = {}, {
   readRows = selectRows,
+  readArchived = readArchivedPerformancePlayer,
   readCursorSecret = () => readConfig().serviceRoleKey,
   ...accessDependencies
 } = {}) {
   const recipientId = recipientIdOf(query.recipientId);
   if (!recipientId) return { ok: false, status: 400, reason: "Choose a player on the active roster." };
-  const access = await playerDeliveryAccess(actor, { ...accessDependencies, includeTeamShared: true, requirePrimaryTeam: true });
+  const archived = query.view === "archived";
+  // The history read is the only operation allowed to resolve an archived
+  // recipient. Delivery, sharing and permissions still use the active roster.
+  const access = await playerDeliveryAccess(actor, {
+    ...accessDependencies, includeTeamShared: true, requirePrimaryTeam: true,
+    ...(archived && { requireSquadAccess: true, readRoster: async () => {
+      const record = await readArchived(recipientId);
+      return record?.player?.id === recipientId ? [record.player] : [];
+    } }),
+  });
   if (!access.ok) return access;
+  if (archived && !access.rosterIds.has(recipientId)) return { ok: false, status: 404, reason: "Archived player unavailable." };
   if (!access.rosterIds.has(recipientId)) return { ok: false, status: 400, reason: "Choose a player on the active roster." };
 
   const context = { ...access, canWrite: access.canWrite && isUuid(access.scope.actorId), recipientId };

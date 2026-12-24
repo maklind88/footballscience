@@ -146,6 +146,7 @@ export function createMedicalRuntimeFacade(deps = {}) {
   }
 
   activitySelectors = createMedicalRuntimeActivitySelectors({
+    getArchiveFilter: deps.getArchiveFilter,
     addCalendarDays: deps.addCalendarDays,
     canEditMedicalTeam: deps.canEditMedicalTeam,
     ensureMedicalState: deps.ensureMedicalState,
@@ -251,7 +252,9 @@ export function createMedicalRuntimeFacade(deps = {}) {
     fetchImpl: deps.fetchRef,
   };
   const mountWellnessReports = createMedicalWellnessModalMount(wellnessMountDeps);
-  const mountWellnessTeam = createMedicalWellnessTeamMount({ ...wellnessMountDeps, getPlayer: getMedicalDatabasePlayer });
+  const mountWellnessTeam = createMedicalWellnessTeamMount({
+    ...wellnessMountDeps, getPlayer: getMedicalDatabasePlayer, projectInbox: deps.projectInbox,
+  });
   const { renderMedicalTeamWorkspace } = createMedicalWorkspaceRuntimeRenderer({
     mountDraftRecovery: deps.mountMedicalDraftRecovery,
     mountWellnessReports,
@@ -323,6 +326,7 @@ export function createMedicalRuntimeFacade(deps = {}) {
   });
 
   writeService = createMedicalRuntimeWriteService({
+    getArchiveFilter: deps.getArchiveFilter,
     addCalendarDays: deps.addCalendarDays,
     cloneMedicalState: deps.cloneMedicalState,
     commitMedicalClinicalState: deps.commitMedicalClinicalState,

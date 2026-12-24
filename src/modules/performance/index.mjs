@@ -72,7 +72,7 @@ export function createPerformanceSurface(context) {
     const measuredRange = summary ? gpsRange?.getRange(summary) : null;
     const team = getTeam();
     const planning = view === "load-plan" ? loadPlan?.getView(overview, sources) : null;
-    const history = view === "gps-history" ? gpsHistory?.getWeek(weekDates(date)[0]) : null;
+    const history = view === "gps-history" ? gpsHistory?.getWeek(weekDates(date)[0], sources.isArchived) : null;
     const reviewingSession = planning?.phase === "ready" && planning.mode === "team" &&
       planning.teamView === "review" && planning.review.activity;
     let checkinView = null;
@@ -95,7 +95,7 @@ export function createPerformanceSurface(context) {
       escape: context.escapeHtml, teamName: getTeamName(), teamLogo: getLogo(team || {}),
       planning, history, checkinView, reviewCheckins, checkinsEnabled: canOpenCheckins(), gpsHistoryEnabled: Boolean(gpsHistory), loadPlanningEnabled: Boolean(loadPlan), isSample: context.isSampleLoadPlan,
     });
-    gpsTestReport?.mount(root.querySelector("[data-pr-gps-test-report]"));
+    gpsTestReport?.mount(root.querySelector("[data-pr-gps-test-report]"), sources.isArchived);
     if (matrixScroll) root.querySelector(".pr-week-grid-wrap")?.scrollTo(matrixScroll);
     if (focus) {
       const match = Array.from(root.querySelectorAll("[data-pr-focus]")).find((element) => element.dataset.prFocus === focus);

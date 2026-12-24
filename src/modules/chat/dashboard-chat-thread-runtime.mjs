@@ -1,3 +1,4 @@
+import { createStaffChatVisibility } from "./chat-staff-visibility.mjs";
 import {
   resolveDashboardChatParticipantName,
   resolveDashboardChatThreadIdentity,
@@ -69,9 +70,11 @@ export function createDashboardChatThreadRuntime(dependencies = {}) {
     threadId,
     currentUser = getCurrentPlatformUser(),
     users = getPlatformUsers(),
-    messages = readDashboardMessages()
+    messages = readDashboardMessages(),
+    visibility = createStaffChatVisibility(users, getDashboardChatApiThreads())
   ) {
     const normalizedThreadId = normalizeDashboardChatThreadId(threadId, dashboardChatTeamThreadId);
+    if (!visibility.allowsThread(normalizedThreadId)) return null;
     const isTeamThread = normalizedThreadId === dashboardChatTeamThreadId;
     const isManagedThread = advancedThreadTemplates.some((template) => template.key === normalizedThreadId);
     const isGroupThread = normalizedThreadId.startsWith("group-") || normalizedThreadId.startsWith("group:");
@@ -79,7 +82,7 @@ export function createDashboardChatThreadRuntime(dependencies = {}) {
       ? []
       : getDashboardChatThreadParticipants(normalizedThreadId, users).filter((user) => !isSameDashboardUser(user, currentUser));
 
-    const threadMessages = getDashboardChatThreadMessages(messages, normalizedThreadId);
+    const threadMessages = getDashboardChatThreadMessages(messages, normalizedThreadId).filter(visibility.allowsMessage);
     const unreadCount = currentUser
       ? threadMessages.filter((message) => message.userId !== currentUser.id && !message.readBy.includes(currentUser.id)).length
       : 0;
@@ -94,7 +97,7 @@ export function createDashboardChatThreadRuntime(dependencies = {}) {
     const apiThreads = getDashboardChatApiThreads().filter(
       (thread) => !thread?.archivedAt && !thread?.archived_at && !isDashboardChatThreadLocallyHidden(thread.threadId)
     );
-    const apiThread = apiThreads.find((thread) => thread.threadId === normalizedThreadId) || null;
+    const apiThread = visibility.projectThread(apiThreads.find((thread) => thread.threadId === normalizedThreadId));
     const apiLastMessage = apiThread?.lastMessage ? normalizeDashboardApiMessage(apiThread.lastMessage, apiThread) : null;
     const lastMessage = getDashboardChatNewestThreadMessage(threadMessages) || apiLastMessage;
     const effectiveUnreadCount = apiThread ? Number(apiThread.unreadCount ?? apiThread.unread_count ?? 0) || 0 : unreadCount;
@@ -140,11 +143,11 @@ export function createDashboardChatThreadRuntime(dependencies = {}) {
       })
       .filter((participant) => participant.id);
 
-    const threadParticipants = isTeamThread
+    const threadParticipants = (isTeamThread
       ? users
       : resolvedApiParticipants.length
         ? resolvedApiParticipants
-        : participants;
+        : participants).filter(visibility.allowsUser);
     const currentParticipant = threadParticipants.find((participant) => isSameDashboardUser(participant, currentUser)) || null;
     const currentParticipantRole = String(
       currentParticipant?.chatParticipantRole ||
@@ -205,7 +208,10 @@ export function createDashboardChatThreadRuntime(dependencies = {}) {
     };
   }
 
-  function getDashboardChatThreadList(currentUser = getCurrentPlatformUser(), users = getPlatformUsers(), messages = readDashboardMessages()) {
+  function getDashboardChatThreadList(
+    currentUser = getCurrentPlatformUser(), users = getPlatformUsers(), messages = readDashboardMessages(),
+    visibility = createStaffChatVisibility(users, getDashboardChatApiThreads())
+  ) {
     if (!currentUser?.id) {
       return [
         {
@@ -220,8 +226,9 @@ export function createDashboardChatThreadRuntime(dependencies = {}) {
       ];
     }
 
-    const activeUsers = users.filter((candidate) => candidate.status === "active" && !isSameDashboardUser(candidate, currentUser));
-    const threadRows = [getDashboardChatThreadData(dashboardChatTeamThreadId, currentUser, users, messages)];
+    const buildThread = threadId => getDashboardChatThreadData(threadId, currentUser, users, messages, visibility);
+    const activeUsers = users.filter((candidate) => visibility.allowsUser(candidate) && candidate.status === "active" && !isSameDashboardUser(candidate, currentUser));
+    const threadRows = [buildThread(dashboardChatTeamThreadId)];
 
     const apiThreads = getDashboardChatApiThreads().filter((thread) => !isDashboardChatThreadLocallyHidden(thread.threadId));
     const selectedThreadId = normalizeDashboardChatThreadId(getDashboardChatCurrentViewState?.().selectedThreadId || "", "");
@@ -240,7 +247,7 @@ export function createDashboardChatThreadRuntime(dependencies = {}) {
           .map((thread) => thread.threadId),
       ])
     );
-    const advancedThreads = advancedThreadIds.map((threadId) => getDashboardChatThreadData(threadId, currentUser, users, messages));
+    const advancedThreads = advancedThreadIds.map(buildThread);
 
     const directThreadIds = Array.from(
       new Set([
@@ -251,7 +258,7 @@ export function createDashboardChatThreadRuntime(dependencies = {}) {
           .filter((threadId) => String(threadId || "").startsWith("dm:")),
       ])
     );
-    const directThreads = directThreadIds.map((threadId) => getDashboardChatThreadData(threadId, currentUser, users, messages));
+    const directThreads = directThreadIds.map(buildThread).filter(Boolean);
 
     const threadTime = (thread) =>
       Date.parse(thread.lastActivityAt || thread.lastMessage?.createdAt || thread.apiThread?.lastMessageAt || thread.apiThread?.createdAt || "") || 0;

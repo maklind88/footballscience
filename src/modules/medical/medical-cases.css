@@ -41,51 +41,12 @@
 #medicalTeamWorkspace .medical-rtp-case-layout .medical-empty-inline { padding: 1.5rem; }
 #medicalTeamWorkspace .medical-rtp-case-layout .rehab-list-tools { padding-block: .8rem; }
 #medicalTeamWorkspace .medical-rtp-case-layout .medical-rehab-search { max-width: 20rem; }
-#medicalTeamWorkspace .medical-case-filters {
-  display: none;
-  align-items: center;
-  padding: .2rem;
-  gap: .15rem;
-  background: var(--medical-surface-muted);
-  border-radius: 7px;
-}
-#medicalTeamWorkspace .rehab-filters .medical-case-filters button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: .45rem;
-  min-height: 2.35rem;
-  padding: .35rem .65rem;
-  color: var(--medical-muted);
-  border: 1px solid transparent;
-  border-radius: 5px;
-  box-shadow: none;
-  white-space: nowrap;
-  font-size: var(--medical-text-label);
-}
-#medicalTeamWorkspace .rehab-filters .medical-case-filters button[aria-pressed=true] {
-  background: var(--medical-surface);
-  border-color: var(--medical-line-strong);
-  color: var(--medical-ink);
-}
-body.is-dark-mode #medicalTeamWorkspace .medical-case-filters button[aria-pressed=true] {
-  border-color: var(--medical-action) !important;
-}
-#medicalTeamWorkspace .rehab-filters .medical-case-filters button:hover,
-#medicalTeamWorkspace .medical-case-filters button[aria-pressed=true] span { color: var(--medical-action); }
-#medicalTeamWorkspace .medical-case-filters :is([data-case-filter=hold], [data-case-filter=overdue], [data-case-filter=failed]) span {
-  color: var(--medical-danger);
-}
-#medicalTeamWorkspace .medical-case-filters :is([data-case-filter=today], [data-case-filter=attention]) span { color: var(--medical-warning); }
-
-/* Compact screens keep the native status picker. Both controls share one value. */
-@container medical-cases (min-width: 60rem) {
-  #medicalTeamWorkspace .medical-case-filters:not(:has(:nth-child(7))) { display: flex; flex-wrap: wrap; margin-right: auto; }
-  #medicalTeamWorkspace .medical-case-filters:not(:has(:nth-child(7))) ~ select { display: none; }
-}
-@container medical-cases (min-width: 73rem) {
-  #medicalTeamWorkspace .medical-case-filters { display: flex; flex-wrap: wrap; margin-right: auto; }
-  #medicalTeamWorkspace .medical-case-filters ~ select { display: none; }
+@container medical-cases (width > 39rem) {
+  #medicalTeamWorkspace .medical-rtp-case-layout .rehab-filters > :is(select, small) {
+    order: 1;
+    margin-inline-start: auto;
+  }
+  #medicalTeamWorkspace .medical-rtp-case-layout .rehab-filters select { width: 13.5rem; }
 }
 #medicalTeamWorkspace .medical-rtp-case-layout .rehab-filters .medical-rehab-search { flex-basis: 13rem; }
 #medicalTeamWorkspace .medical-rtp-case-layout .rehab-filters > button {

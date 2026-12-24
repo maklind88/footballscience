@@ -290,17 +290,24 @@ for (const width of [1470, 1180, 820, 390, 320]) {
     const rows = list.locator(".medical-case-item:visible");
     const search = list.getByRole("searchbox");
     const filter = list.getByRole("combobox", { name: "Case status" });
-    const shortcuts = list.getByRole("group", { name: "Case status" });
-    const wide = width >= 1180;
     await expect(page.locator(".medical-case-heading")).toHaveCount(0);
-    if (wide) {
-      await expect(shortcuts.getByRole("button", { name: "All cases 3" })).toHaveAttribute("aria-pressed", "true");
-      await expect(shortcuts).toBeVisible();
-      await expect(filter).toHaveCount(0);
-    } else {
-      await expect(filter.locator("option:checked")).toHaveText("3 active cases");
-      await expect(shortcuts).toHaveCount(0);
-    }
+    await expect(list.getByRole("group", { name: "Case status" })).toHaveCount(0);
+    await expect(filter).toBeVisible();
+    await expect(filter.locator("option:checked")).toHaveText("All cases (3)");
+    const assertFilterPosition = async () => {
+      const picker = await filter.boundingBox();
+      const input = await search.boundingBox();
+      const edge = await list.locator(".rehab-list-tools").evaluate(el =>
+        el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight));
+      expect(Math.abs(picker.x + picker.width - edge)).toBeLessThan(1);
+      if (width >= 820) {
+        expect(picker.x).toBeGreaterThan(input.x + input.width);
+        expect(Math.abs(picker.y - input.y)).toBeLessThan(1);
+      } else {
+        expect(picker.y).toBeGreaterThan(input.y + input.height);
+      }
+    };
+    await assertFilterPosition();
     await expect(list.locator(".rehab-list-tools")).not.toContainText("As of");
     await expect(list.locator(".rehab-list-tools > small")).toHaveCount(0);
     const read = () => page.evaluate(() => {
@@ -311,8 +318,7 @@ for (const width of [1470, 1180, 820, 390, 320]) {
     await expect(rows).toHaveCount(3);
     const order = await rows.evaluateAll(nodes => nodes.map(node => node.ariaLabel));
     await expect(page.locator('[data-medical-ops-tab="cases"]')).toHaveAttribute("data-attention-count", "4");
-    if (wide) await shortcuts.getByRole("button", { name: "Needs attention 4" }).click();
-    else await filter.selectOption("attention");
+    await filter.selectOption({ label: "Needs attention (4)" });
     await expect(rows).toHaveCount(4);
     await expect(rows.filter({ hasText: "Knee injury" })).toHaveCount(1);
     await expect(rows.filter({ hasText: "Shoulder injury" })).toHaveCount(0);
@@ -321,6 +327,7 @@ for (const width of [1470, 1180, 820, 390, 320]) {
     await page.screenshot({ path: testInfo.outputPath(`attention-${width}.png`), fullPage: true });
     await search.fill("#4");
     await expect(rows).toHaveCount(1);
+    await assertFilterPosition();
     await rows.getByRole("button", { name: "Open profile for Design Player 4" }).click();
     await expect(page.locator(".medical-modal-card")).toContainText("Design Player 4");
     await page.locator(".medical-modal-card .medical-modal-close").click();
@@ -359,26 +366,23 @@ for (const width of [1470, 1180, 820, 390, 320]) {
     expect(await read()).toEqual(before);
     for (const [key, injury, label] of [["overdue", "Knee", "Overdue"], ["unscheduled", "Shoulder", "No review date"],
       ["today", "Ankle", "Due today"], ["hold", "Ankle", "On hold"]]) {
-      if (wide) {
-        const button = shortcuts.getByRole("button", { name: label + " 1" });
-        await button.click();
-        await expect(button).toHaveAttribute("aria-pressed", "true");
-      } else await filter.selectOption(key);
+      await filter.selectOption(key);
+      await expect(filter.locator("option:checked")).toHaveText(label + " (1)");
       await expect(rows).toHaveCount(1);
       await expect(rows).toContainText(injury);
     }
-    if (wide) {
+    if (width >= 1180) {
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(filter).toHaveValue("hold");
       await filter.selectOption("today");
       await page.setViewportSize({ width, height: 844 });
-      await expect(shortcuts.getByRole("button", { name: "Due today 1" })).toHaveAttribute("aria-pressed", "true");
+      await expect(filter).toHaveValue("today");
     }
     await search.fill("#1");
     await expect(list.getByRole("status")).toHaveText("No matching cases");
     await list.getByRole("button", { name: "Clear filters" }).click();
     await expect(search).toBeFocused();
-    if (wide) await expect(shortcuts.getByRole("button", { name: "All cases 3" })).toHaveAttribute("aria-pressed", "true");
+    await expect(filter.locator("option:checked")).toHaveText("All cases (3)");
     expect(await rows.evaluateAll(nodes => nodes.map(node => node.ariaLabel))).toEqual(order);
     await search.fill("ankle");
     await rows.locator("summary").click();

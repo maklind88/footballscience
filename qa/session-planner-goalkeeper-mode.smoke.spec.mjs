@@ -1,10 +1,7 @@
 import { expect, test } from "@playwright/test";
-import transport from "../api/_lib/session-state-transport.js";
 import { defaultMedicalPlayers } from "../src/modules/medical/medical-default-roster.mjs";
-import { applySessionDateChange, sessionDateValue } from "../src/modules/session-planner/session-save-protocol.mjs";
-import { installSetPiecesCentralFixture } from "./helpers/set-pieces-central-fixture.mjs";
+import { useSessionsCentralFixture } from "./helpers/session-goalkeeper-central-fixture.mjs";
 
-const sessionKey = "football-session-planner-v3";
 const medicalKey = "football-medical-team-v1";
 const date = "2026-12-01";
 const otherDate = "2026-12-02";
@@ -28,57 +25,6 @@ function goalkeeperMedicalEntries(players, days) {
         }))),
     }),
   };
-}
-
-async function useSessionsCentralFixture(page, sessions, supportingEntries = {}) {
-  const auth = await installSetPiecesCentralFixture(page);
-  auth.actor.app_metadata.role = "coach";
-  const server = { state: { selectedDate: date, sessions: structuredClone(sessions) }, revision: 10, writes: [] };
-  const supportingRevisions = new Map();
-  server.updateSupportingEntry = (key, value) => {
-    supportingEntries[key] = value;
-    supportingRevisions.set(key, (supportingRevisions.get(key) ?? 10) + 1);
-  };
-  const metadata = (key = sessionKey) => ({
-    revision: key === sessionKey ? server.revision : (supportingRevisions.get(key) ?? 10),
-    organizationId: "set-pieces-org",
-  });
-
-  await page.route("**/api/app-state**", async (route) => {
-    const request = route.request();
-    if (request.method() === "GET") {
-      const keys = new URL(request.url()).searchParams.get("keys")?.split(",") || [sessionKey];
-      const stateEntries = { ...supportingEntries, [sessionKey]: JSON.stringify(server.state) };
-      const presentKeys = keys.filter((key) => Object.hasOwn(stateEntries, key));
-      return route.fulfill({ json: {
-        ok: true,
-        entries: Object.fromEntries(presentKeys.map((key) => [key, stateEntries[key]])),
-        metadata: Object.fromEntries(presentKeys.map((key) => [key, metadata(key)])),
-        absentKeys: keys.filter((key) => !Object.hasOwn(stateEntries, key)),
-      } });
-    }
-    const body = request.postDataJSON();
-    if (body.key !== sessionKey || !body.sessionChange) {
-      return route.fulfill({ status: 400, json: { ok: false, reason: "Expected a Sessions date command." } });
-    }
-    const change = JSON.parse(await transport.decodeSessionStateValue(sessionKey, body.sessionChange));
-    if (server.revision !== body.baseRevision) {
-      return route.fulfill({ status: 409, json: { ok: false, currentRevision: server.revision } });
-    }
-    const result = applySessionDateChange(server.state, change);
-    if (!result.ok) {
-      return route.fulfill({ status: 409, json: { ok: false, currentRevision: server.revision, conflicts: result.conflicts } });
-    }
-    server.state = result.state;
-    server.writes.push(change);
-    server.revision++;
-    return route.fulfill({ json: {
-      ok: true,
-      metadata: metadata(),
-      sessionChange: JSON.stringify({ id: change.id, date: change.date, value: sessionDateValue(server.state, change.date) }),
-    } });
-  });
-  return server;
 }
 
 test("GK mode saves a separate daily plan and follows the first Team block at its medical cap", async ({ page }) => {
@@ -108,7 +54,10 @@ test("GK mode saves a separate daily plan and follows the first Team block at it
   const goalkeeperMode = root.locator('[data-session-training-mode="gk"]');
   const teamRows = root.locator(".session-exercise-list .session-block-row");
   const goalkeeperRows = root.locator("[data-session-gk-block]");
-  const addGoalkeeper = root.locator("[data-session-gk-add]");
+  const addGoalkeeper = async () => {
+    await root.locator("[data-session-gk-add]").click();
+    await root.getByRole("menu").getByRole("button", { name: "New exercise", exact: true }).click();
+  };
   const form = root.locator("[data-session-gk-form]");
   const currentBlockLabel = form.locator(".session-builder-block-label");
   const exerciseLabels = root.locator("[data-session-gk-block] > span");
@@ -137,7 +86,7 @@ test("GK mode saves a separate daily plan and follows the first Team block at it
   const builder = root.locator(".session-gk-builder");
   await expect(builder.locator(":scope > .session-empty-state")).toHaveText("Add a block to start building this session.");
   await expect(builder.getByRole("heading")).toHaveCount(0);
-  await addGoalkeeper.click();
+  await addGoalkeeper();
   await expect(currentBlockLabel).toHaveText("GK Block 1");
   await expect(exerciseLabels).toHaveText(["GK Block 1"]);
   await expect(title).toBeFocused();
@@ -235,7 +184,7 @@ test("GK mode saves a separate daily plan and follows the first Team block at it
   await expect(join).toHaveAttribute("data-session-gk-team-row", "possession");
   await expect(timingValues).toHaveText(["8 min", "10 min"]);
   expect(readPlan().blocks.map((block) => block.id)).toEqual([drillId]);
-  await addGoalkeeper.click();
+  await addGoalkeeper();
   await expect.poll(() => readPlan().blocks.length).toBe(2);
   const secondDrillId = readPlan().blocks[1].id;
   await expect(currentBlockLabel).toHaveText("GK Block 2");

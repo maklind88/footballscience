@@ -116,7 +116,8 @@ function renderEditableExercise(view) {
               </label>
             </div>
             <div class="session-builder-action-row">
-              <button type="submit" class="session-builder-action-button session-builder-action-button-save">Save</button>
+              <button type="submit" class="session-builder-action-button session-builder-action-button-save"
+                title="Save to GK Library">Save to GK Library</button>
               <button type="button" class="session-builder-action-button session-builder-action-button-danger session-builder-action-icon"
                 data-session-gk-remove="${escapeHtml(block.id)}" aria-label="Delete GK exercise" title="Delete GK exercise">
                 ${renderSetPieceToolIcon("trash")}

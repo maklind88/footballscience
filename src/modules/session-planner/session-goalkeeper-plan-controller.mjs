@@ -17,6 +17,7 @@ export function bindSessionGoalkeeperPlan({
   render,
   confirm,
   createId,
+  library,
   showToast,
   closeTeamMenus,
   resizeTextarea = () => {},
@@ -55,18 +56,30 @@ export function bindSessionGoalkeeperPlan({
     renderAndFocus(`[data-session-training-mode="${mode}"]`);
   }
 
-  function addDrill() {
-    if (!canEdit()) return;
+  function addDrill(template) {
+    if (mode !== "gk" || !canEdit()) return false;
     const session = getSession();
     const plan = normalizeGoalkeeperPlan(session.goalkeeperPlan);
     if (plan.blocks.length >= goalkeeperPlanLimits.blocks) {
       showToast("This GK plan has reached its exercise limit.", "warning");
-      return;
+      return false;
     }
-    const drill = { id: createId(), title: defaultTitle, minutes: 10, setup: "", equipment: "" };
-    if (!savePlan({ ...plan, blocks: [...plan.blocks, drill] })) return;
+    const [drill] = normalizeGoalkeeperPlan({
+      blocks: [{ ...(template || { title: defaultTitle, minutes: 10 }), id: createId() }],
+    }).blocks;
+    if (!drill || !savePlan({ ...plan, blocks: [...plan.blocks, drill] })) return false;
+    closeTeamMenus();
     selection = { date: session.date, id: drill.id };
     renderAndFocus(titleSelector);
+    return true;
+  }
+
+  function openLibrary() {
+    const { date } = getSession();
+    if (!editedSession(date)) return;
+    closeTeamMenus();
+    renderAndFocus("[data-session-gk-add]");
+    library.open((template) => editedSession(date) && addDrill(template));
   }
 
   async function removeDrill(id) {
@@ -186,8 +199,12 @@ export function bindSessionGoalkeeperPlan({
       editDesign(design);
       return;
     }
-    if (event.target.closest?.("[data-session-gk-add]")) {
+    if (event.target.closest?.("[data-session-gk-new]")) {
       addDrill();
+      return;
+    }
+    if (event.target.closest?.("[data-session-gk-library]")) {
+      openLibrary();
       return;
     }
     const move = event.target.closest?.("[data-session-gk-move]");
@@ -214,7 +231,8 @@ export function bindSessionGoalkeeperPlan({
   }
 
   function handleKeydown(event) {
-    if (event.key !== "Enter" || event.isComposing || !event.target.matches?.(titleSelector)) return;
+    if (event.key !== "Enter" || event.isComposing ||
+        !event.target.matches?.(`${titleSelector}, [data-session-gk-field="minutes"]`)) return;
     event.preventDefault();
     event.target.form?.requestSubmit();
   }
@@ -240,9 +258,12 @@ export function bindSessionGoalkeeperPlan({
     const form = event.target;
     if (!form.matches?.("[data-session-gk-form]")) return;
     event.preventDefault();
-    if (saveDrillFields(form, form.querySelectorAll("[data-session-gk-field]"))) {
-      refreshOverview();
-    }
+    if (!saveDrillFields(form, form.querySelectorAll("[data-session-gk-field]"))) return;
+    refreshOverview();
+    // Enter confirms the fields in the plan. Only an explicit save creates a reusable template.
+    if (!event.submitter) return;
+    const drill = getSession().goalkeeperPlan?.blocks.find((item) => item.id === form.dataset.sessionGkId);
+    if (drill) void library.save(drill, event.submitter);
   }
 
   workspace?.addEventListener("click", handleClick);

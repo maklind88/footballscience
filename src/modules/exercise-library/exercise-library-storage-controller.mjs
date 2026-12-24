@@ -1,6 +1,6 @@
 import { prepareLibraryViewChange } from "./library-view-changes.mjs";
 import { reuseUnchangedLibraryBackup } from "./exercise-library-backup-value.mjs";
-import { isWarmUpLibraryExercise } from "./exercise-library-state.mjs";
+import { isSpecializedLibraryExercise } from "./exercise-library-state.mjs";
 
 function createSafeStorageResult(kind, items, error = null) {
   const key = kind === "folders" ? "folders" : "exercises";
@@ -58,7 +58,7 @@ export function createExerciseLibraryStorageController({
   }
 
   function getRegularLibraryExercises() {
-    return getSessionPlannerExerciseLibrary().filter((exercise) => !isWarmUpLibraryExercise(exercise));
+    return getSessionPlannerExerciseLibrary().filter((exercise) => !isSpecializedLibraryExercise(exercise));
   }
 
   function getSessionPlannerActiveExerciseLibrary() {
@@ -88,11 +88,11 @@ export function createExerciseLibraryStorageController({
     return stateAdapter.createExerciseBackupEnvelope(exercises);
   }
 
-  function writeSessionPlannerExerciseLibraryToStorage(exercises = [], { warmUpTemplate = false } = {}) {
+  function writeSessionPlannerExerciseLibraryToStorage(exercises = [], { warmUpTemplate = false, goalkeeperTemplate = false } = {}) {
     const normalizedLibrary = normalizeSessionPlannerExerciseLibraryList(exercises);
     const bridge = win.footballScienceCentralState;
     const usesJournal = bridge?.usesLibraryStorage?.(storageKeys.exercises);
-    if (warmUpTemplate && bridge?.saveLibrary && !win.platformAuthStore?.isDevMode?.() && !usesJournal) {
+    if ((warmUpTemplate || goalkeeperTemplate) && bridge?.saveLibrary && !win.platformAuthStore?.isDevMode?.() && !usesJournal) {
       return Promise.resolve(createSafeStorageResult("exercises", normalizedLibrary,
         new Error("An earlier local library version is still pending. Review local library saves first.")));
     }

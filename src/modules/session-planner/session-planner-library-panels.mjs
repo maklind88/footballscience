@@ -54,13 +54,47 @@ export function createSessionPlannerLibraryPanels({
     }
     setSessionPlannerLibraryOpen(false);
   }
+  let menuListeners;
   function setSessionPlannerAddMenuOpen(isOpen) {
+    menuListeners?.abort();
     local.sessionPlannerAddMenuOpen = Boolean(isOpen);
     if (local.sessionPlannerAddMenuOpen) {
       local.sessionPlannerLibraryOpen = false;
       local.sessionPlannerPrintOverlayOpen = false;
     }
     renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
+    const workspace = deps.ui?.sessionPlannerWorkspace;
+    const toggle = workspace?.querySelector?.("[data-session-add-menu-toggle]");
+    if (!isOpen) return toggle?.focus({ preventScroll: true });
+    const menu = workspace?.querySelector?.("#sessionPlannerAddMenu");
+    if (!menu) return;
+    menuListeners = new AbortController();
+    const { signal } = menuListeners;
+    const options = [...menu.querySelectorAll("button:enabled")];
+    options[0]?.focus({ preventScroll: true });
+    menu.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setSessionPlannerAddMenuOpen(false);
+      } else if (["ArrowUp", "ArrowDown"].includes(event.key)) {
+        event.preventDefault();
+        const next = options.indexOf(event.target) + (event.key === "ArrowUp" ? -1 : 1);
+        options[(next + options.length) % options.length]?.focus();
+      }
+    }, { signal });
+    // Dismiss without rebuilding the field or button the user is about to interact with.
+    function dismissOutside(event) {
+      if (event.target.closest?.(".session-add-menu-wrap")) return;
+      menuListeners.abort();
+      if (!local.sessionPlannerAddMenuOpen) return;
+      local.sessionPlannerAddMenuOpen = false;
+      workspace.querySelector("#sessionPlannerAddMenu")?.remove();
+      const trigger = workspace.querySelector("[data-session-add-menu-toggle]");
+      trigger?.setAttribute("aria-expanded", "false");
+      trigger?.removeAttribute("aria-controls");
+    }
+    workspace.ownerDocument.addEventListener("pointerdown", dismissOutside, { signal });
+    workspace.ownerDocument.addEventListener("focusin", dismissOutside, { signal });
   }
   function setSessionPlannerVisualPreviewOpen(isOpen) {
     readonlyPlaybackController.reset();

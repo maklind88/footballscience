@@ -1,3 +1,4 @@
+import { normalizeGoalkeeperPlan } from "../session-planner/session-goalkeeper-plan.mjs";
 import { warmUpTemplateDetailFields } from "../session-planner/session-planner-warm-up-write.mjs";
 
 export const exerciseLibraryModuleId = "exercise-library";
@@ -9,6 +10,7 @@ export const sessionPlannerExerciseLibraryFoldersBackupStorageKey = "football-se
 export const sessionPlannerExerciseLibraryFoldersBackupSchema = "football-session-exercise-library-folders-backup-v1";
 export const sessionPlannerExerciseLibraryVersionLimit = 8;
 export const warmUpExerciseKind = "warm-up";
+export const goalkeeperExerciseKind = "goalkeeper";
 export const warmUpTemplateLimits = Object.freeze({ title: 160, text: 4000, minutes: 180 });
 export const sessionPlannerLibrarySortOptions = Object.freeze([
   Object.freeze({ value: "updated", label: "Recently updated" }),
@@ -81,6 +83,14 @@ export function normalizeExerciseLibraryMultiValue(value) {
 
 export function isWarmUpLibraryExercise(exercise) {
   return exercise?.exerciseKind === warmUpExerciseKind;
+}
+
+export function isGoalkeeperLibraryExercise(exercise) {
+  return exercise?.exerciseKind === goalkeeperExerciseKind;
+}
+
+export function isSpecializedLibraryExercise(exercise) {
+  return isWarmUpLibraryExercise(exercise) || isGoalkeeperLibraryExercise(exercise);
 }
 
 export function normalizeExerciseLibraryTags(value) {
@@ -207,6 +217,17 @@ export function createExerciseLibraryStateAdapter(options = {}) {
     const updatedAt = normalizeTimestamp(source.updatedAt) || createdAt;
     const createdBy = String(source.createdBy || "").trim();
     const updatedBy = String(source.updatedBy || createdBy || "").trim();
+    if (isGoalkeeperLibraryExercise(source)) {
+      // The library owns the record ID. Only reusable GK block fields belong in a template.
+      const [drill] = normalizeGoalkeeperPlan({ blocks: [{ ...source, id: "template" }] }).blocks;
+      return {
+        ...drill,
+        id: String(source.id || "").trim() || createStableId("exercise"),
+        exerciseKind: goalkeeperExerciseKind,
+        title: drill.title.trim() || "New GK exercise",
+        createdAt, createdBy, updatedAt, updatedBy,
+      };
+    }
     if (isWarmUpLibraryExercise(source)) {
       const minutes = Number(source.minutes);
       return {
@@ -247,7 +268,7 @@ export function createExerciseLibraryStateAdapter(options = {}) {
   }
 
   function cloneExercise(exercise = {}) {
-    if (isWarmUpLibraryExercise(exercise)) return createExercise(exercise);
+    if (isSpecializedLibraryExercise(exercise)) return createExercise(exercise);
     return createExercise({
       ...exercise,
       playerBoardPositions: normalizePlayerBoardPositions(exercise.playerBoardPositions),

@@ -1,5 +1,6 @@
 import { createSessionPlannerGoalkeeperSelection } from "./session-planner-goalkeeper-selection.mjs";
 import { bindSessionGoalkeeperPlan } from "./session-goalkeeper-plan-controller.mjs";
+import { createGoalkeeperLibrary } from "./session-goalkeeper-library.mjs";
 import { getGoalkeeperPlanningContext } from "./session-goalkeeper-availability.mjs";
 import { updateTeamGoalkeeperRequirement } from "./session-goalkeeper-requirements.mjs";
 
@@ -25,6 +26,7 @@ export function createSessionPlannerGoalkeeperActions({
     render: () => renderSessionPlannerWorkspace({ preserveDateStripScroll: true }),
     confirm: confirmSessionPlannerAction,
     createId: () => createSessionPlannerStableId("gk-exercise"),
+    library: createGoalkeeperLibrary(deps),
     showToast: showSessionPlannerToast,
     resizeTextarea: resizeSessionPlannerTextarea,
     closeTeamMenus() {

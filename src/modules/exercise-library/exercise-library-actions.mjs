@@ -1,5 +1,5 @@
 import {
-  clampExerciseLibraryValue, isWarmUpLibraryExercise, normalizeExerciseLibraryTitle, warmUpExerciseKind, warmUpTemplateLimits,
+  clampExerciseLibraryValue, isSpecializedLibraryExercise, normalizeExerciseLibraryTitle, warmUpExerciseKind, warmUpTemplateLimits,
 } from "./exercise-library-state.mjs";
 import { newWarmUpTitle, warmUpTemplateFields } from "../session-planner/session-planner-warm-up-write.mjs";
 import { createExerciseLibraryFolderActions } from "./exercise-library-folder-actions.mjs";
@@ -119,7 +119,7 @@ export function createExerciseLibraryActions(options = {}) {
     const cleanBaseTitle = String(baseTitle || "Untitled Exercise").trim() || "Untitled Exercise";
     const existingTitles = new Set(
       getExercises()
-        .filter((exercise) => exercise.id !== excludeExerciseId && !isWarmUpLibraryExercise(exercise))
+        .filter((exercise) => exercise.id !== excludeExerciseId && !isSpecializedLibraryExercise(exercise))
         .map((exercise) => normalizeTitle(exercise.title))
         .filter(Boolean)
     );
@@ -139,25 +139,24 @@ export function createExerciseLibraryActions(options = {}) {
     }
     const includeArchived = options.includeArchived ?? false;
     return getExercises().findIndex(
-      (item) => !isWarmUpLibraryExercise(item)
+      (item) => !isSpecializedLibraryExercise(item)
         && (includeArchived || !isExerciseArchived(item)) && normalizeTitle(item.title) === normalizedTitle
     );
   }
 
   function commitExercise(exercise, mode = "new", existingExerciseId = "") {
-    if (!exercise || isWarmUpLibraryExercise(exercise)) {
+    if (!exercise || isSpecializedLibraryExercise(exercise)) {
       return false;
     }
     const library = getExercises().map(cloneExercise);
-    if (mode === "replace" && existingExerciseId && library.some(
-      (item) => item.id === existingExerciseId && isWarmUpLibraryExercise(item)
-    )) return false;
+    if (library.some((item) => isSpecializedLibraryExercise(item) &&
+      (item.id === exercise.id || (mode === "replace" && item.id === existingExerciseId)))) return false;
     const now = getNow();
     const currentUserId = getUserId();
     const replaceIndex =
       mode === "replace"
         ? library.findIndex((item) =>
-            !isWarmUpLibraryExercise(item) && (existingExerciseId
+            !isSpecializedLibraryExercise(item) && (existingExerciseId
               ? item.id === existingExerciseId
               : normalizeTitle(item.title) === normalizeTitle(exercise.title))
           )

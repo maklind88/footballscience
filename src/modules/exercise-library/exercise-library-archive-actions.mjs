@@ -1,4 +1,4 @@
-import { isWarmUpLibraryExercise } from "./exercise-library-state.mjs";
+import { isSpecializedLibraryExercise } from "./exercise-library-state.mjs";
 
 export function createExerciseLibraryArchiveActions({
   canEdit, confirmAction, showToast, getNow, getUserId, isExerciseArchived, getExercises,
@@ -10,7 +10,7 @@ export function createExerciseLibraryArchiveActions({
     }
     const library = getExercises();
     const exercise = library.find((item) => item.id === exerciseId);
-    if (!exercise || isWarmUpLibraryExercise(exercise)) {
+    if (!exercise || isSpecializedLibraryExercise(exercise)) {
       return;
     }
     if (isExerciseArchived(exercise)) {
@@ -58,7 +58,7 @@ export function createExerciseLibraryArchiveActions({
     }
     const library = getExercises();
     const exercise = library.find((item) => item.id === exerciseId);
-    if (!exercise || isWarmUpLibraryExercise(exercise)) {
+    if (!exercise || isSpecializedLibraryExercise(exercise)) {
       return;
     }
     if (!isExerciseArchived(exercise)) {

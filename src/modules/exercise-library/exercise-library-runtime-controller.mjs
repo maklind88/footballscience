@@ -1,4 +1,4 @@
-import { isWarmUpLibraryExercise } from "./exercise-library-state.mjs";
+import { isSpecializedLibraryExercise } from "./exercise-library-state.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { createExerciseLibraryStorageController } from "./exercise-library-storage-controller.mjs";
 import { createExerciseLibraryFilters } from "./exercise-library-filters.mjs";
@@ -77,7 +77,7 @@ export function createExerciseLibraryRuntimeController(options = {}) {
     const currentId = state().editExerciseId;
     if (!currentId) return null;
     const exercise = getSessionPlannerLibraryExerciseById(currentId);
-    if (!exercise || isWarmUpLibraryExercise(exercise) || isSessionPlannerLibraryExerciseArchived(exercise)) {
+    if (!exercise || isSpecializedLibraryExercise(exercise) || isSessionPlannerLibraryExerciseArchived(exercise)) {
       setUiState({ editExerciseId: "" });
       return null;
     }
@@ -88,7 +88,7 @@ export function createExerciseLibraryRuntimeController(options = {}) {
     const currentId = state().viewExerciseId;
     if (!currentId) return null;
     const exercise = getSessionPlannerLibraryExerciseById(currentId);
-    if (!exercise || isWarmUpLibraryExercise(exercise)) {
+    if (!exercise || isSpecializedLibraryExercise(exercise)) {
       setUiState({ viewExerciseId: "" });
       return null;
     }
@@ -97,7 +97,7 @@ export function createExerciseLibraryRuntimeController(options = {}) {
 
   function startSessionPlannerLibraryExerciseView(exerciseId) {
     const exercise = getSessionPlannerLibraryExerciseById(exerciseId);
-    if (!exercise || isWarmUpLibraryExercise(exercise)) return;
+    if (!exercise || isSpecializedLibraryExercise(exercise)) return;
     setUiState({ viewExerciseId: exercise.id, editExerciseId: "", filterOpen: "" });
     renderWorkspace({ preserveDateStripScroll: true });
   }
@@ -110,7 +110,7 @@ export function createExerciseLibraryRuntimeController(options = {}) {
   function startSessionPlannerLibraryExerciseEdit(exerciseId) {
     if (!canEdit()) return;
     const exercise = getSessionPlannerLibraryExerciseById(exerciseId);
-    if (!exercise || isWarmUpLibraryExercise(exercise)) return;
+    if (!exercise || isSpecializedLibraryExercise(exercise)) return;
     if (isSessionPlannerLibraryExerciseArchived(exercise)) {
       showToast("Restore the exercise before editing it.", "warning");
       return;

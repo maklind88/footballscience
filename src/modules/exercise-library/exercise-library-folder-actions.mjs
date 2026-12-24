@@ -1,4 +1,4 @@
-import { isWarmUpLibraryExercise } from "./exercise-library-state.mjs";
+import { isSpecializedLibraryExercise } from "./exercise-library-state.mjs";
 
 export function createExerciseLibraryFolderActions({
   canEdit, confirmAction, showToast, getNow, getUserId, createStableId, createFolder,
@@ -226,7 +226,7 @@ export function createExerciseLibraryFolderActions({
     }
     const exercise = getExerciseById(exerciseId);
     const folder = getFolderById(folderId);
-    if (!exercise || isWarmUpLibraryExercise(exercise) || !folder || isFolderArchived(folder)) {
+    if (!exercise || isSpecializedLibraryExercise(exercise) || !folder || isFolderArchived(folder)) {
       return;
     }
     if (isExerciseArchived(exercise)) {
@@ -279,7 +279,7 @@ export function createExerciseLibraryFolderActions({
     }
     const exercise = getExerciseById(exerciseId);
     const folder = getFolderById(folderId);
-    if (!exercise || isWarmUpLibraryExercise(exercise) || !folder || isFolderArchived(folder)) {
+    if (!exercise || isSpecializedLibraryExercise(exercise) || !folder || isFolderArchived(folder)) {
       return;
     }
     const existingExerciseIds = normalizeFolderExerciseIds(folder.exerciseIds);

@@ -21,26 +21,46 @@ function renderAddMenuOption({ action, icon, label, alreadyAdded = false }) {
   `;
 }
 
-export function renderSessionPlannerAddMenu({ open, hasWarmUp, canAddExercise }) {
+function renderTeamOptions(hasWarmUp, canAddExercise) {
+  return `
+    <div class="session-add-menu-group is-warm-up" role="group" aria-labelledby="sessionAddWarmUpLabel">
+      <span class="session-add-menu-heading" id="sessionAddWarmUpLabel">Warm Up</span>
+      ${renderAddMenuOption({ action: "data-session-add-warm-up", icon: "warmUp", label: "New warm-up", alreadyAdded: hasWarmUp })}
+      ${renderAddMenuOption({ action: "data-session-open-warm-up-library", icon: "warmUpLibrary", label: "Warm Up Library" })}
+    </div>
+    ${canAddExercise ? `
+      <div class="session-add-menu-group" role="group" aria-labelledby="sessionAddExercisesLabel">
+        <span class="session-add-menu-heading" id="sessionAddExercisesLabel">Exercises</span>
+        ${renderAddMenuOption({ action: "data-session-add-new", icon: "exercise", label: "New exercise" })}
+        ${renderAddMenuOption({ action: "data-session-add-from-library", icon: "library", label: "Exercise Library" })}
+        ${renderAddMenuOption({ action: "data-session-add-tacticalboard", icon: "tacticalboard", label: "Tacticalboard" })}
+      </div>
+    ` : ""}
+  `;
+}
+
+function renderGoalkeeperOptions() {
+  return `
+    <div class="session-add-menu-group" role="group" aria-labelledby="sessionAddGKLabel">
+      <span class="session-add-menu-heading" id="sessionAddGKLabel">GK exercises</span>
+      ${renderAddMenuOption({ action: "data-session-gk-new", icon: "exercise", label: "New exercise" })}
+      ${renderAddMenuOption({ action: 'data-session-gk-library aria-haspopup="dialog"', icon: "library", label: "GK Library" })}
+    </div>
+  `;
+}
+
+export function renderSessionPlannerAddMenu({ open, hasWarmUp, canAddExercise, goalkeeper = false }) {
+  const label = goalkeeper ? "Add goalkeeper exercise" : "Add exercise";
+  const disabled = goalkeeper && !canAddExercise;
+  const expanded = Boolean(open && !disabled);
   return `
     <div class="session-add-menu-wrap">
       <button type="button" class="session-add-block-button" data-session-add-menu-toggle
-        aria-label="Add exercise" aria-expanded="${open}"${open ? ' aria-controls="sessionPlannerAddMenu"' : ""}>+</button>
-      ${open ? `
-        <div class="session-add-menu" id="sessionPlannerAddMenu" role="menu" aria-label="Add exercise">
-          <div class="session-add-menu-group is-warm-up" role="group" aria-labelledby="sessionAddWarmUpLabel">
-            <span class="session-add-menu-heading" id="sessionAddWarmUpLabel">Warm Up</span>
-            ${renderAddMenuOption({ action: "data-session-add-warm-up", icon: "warmUp", label: "New warm-up", alreadyAdded: hasWarmUp })}
-            ${renderAddMenuOption({ action: "data-session-open-warm-up-library", icon: "warmUpLibrary", label: "Warm Up Library" })}
-          </div>
-          ${canAddExercise ? `
-            <div class="session-add-menu-group" role="group" aria-labelledby="sessionAddExercisesLabel">
-              <span class="session-add-menu-heading" id="sessionAddExercisesLabel">Exercises</span>
-              ${renderAddMenuOption({ action: "data-session-add-new", icon: "exercise", label: "New exercise" })}
-              ${renderAddMenuOption({ action: "data-session-add-from-library", icon: "library", label: "Exercise Library" })}
-              ${renderAddMenuOption({ action: "data-session-add-tacticalboard", icon: "tacticalboard", label: "Tacticalboard" })}
-            </div>
-          ` : ""}
+        ${goalkeeper ? 'data-session-gk-add title="Add goalkeeper exercise"' : ""}${disabled ? " disabled" : ""}
+        aria-label="${label}" aria-haspopup="menu" aria-expanded="${expanded}"${expanded ? ' aria-controls="sessionPlannerAddMenu"' : ""}>+</button>
+      ${expanded ? `
+        <div class="session-add-menu" id="sessionPlannerAddMenu" role="menu" aria-label="${label}">
+          ${goalkeeper ? renderGoalkeeperOptions() : renderTeamOptions(hasWarmUp, canAddExercise)}
         </div>
       ` : ""}
     </div>

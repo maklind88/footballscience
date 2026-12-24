@@ -391,16 +391,12 @@ export function createSessionPlannerWorkspaceRenderer({
               title="${goalkeeperView ? "Print goalkeeper plan" : "Print"}">
               ${renderSessionPlannerActionIcon("print")}
             </button>
-            ${goalkeeperView ? (isAdmin ? `
-              <button type="button" class="session-add-block-button" data-session-gk-add
-                aria-label="Add goalkeeper exercise" title="Add goalkeeper exercise"
-                ${goalkeeperView.plan.blocks.length >= goalkeeperView.blockLimit ? "disabled" : ""}>+</button>
-            ` : "") : `
-            ${
-              isAdmin || (canManageWarmUp && !hasWarmUp)
-                ? renderSessionPlannerAddMenu({ open: addMenuOpen, hasWarmUp, canAddExercise: isAdmin })
-                : ""
-            }`}
+            ${isAdmin || (!goalkeeperView && canManageWarmUp && !hasWarmUp)
+              ? renderSessionPlannerAddMenu({
+                  open: addMenuOpen, hasWarmUp, goalkeeper: Boolean(goalkeeperView),
+                  canAddExercise: goalkeeperView ? goalkeeperView.plan.blocks.length < goalkeeperView.blockLimit : isAdmin,
+                })
+              : ""}
           </div>
         </div>
         ${renderSessionPlannerModeSwitch(goalkeeperView ? "gk" : "team")}

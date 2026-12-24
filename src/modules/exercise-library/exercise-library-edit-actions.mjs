@@ -1,4 +1,4 @@
-import { isWarmUpLibraryExercise } from "./exercise-library-state.mjs";
+import { isSpecializedLibraryExercise } from "./exercise-library-state.mjs";
 
 export function createExerciseLibraryEditActions({
   canEdit, showToast, renderResults, getNow, getUserId, createStableId, isExerciseArchived,
@@ -53,7 +53,7 @@ export function createExerciseLibraryEditActions({
       return;
     }
     const exercise = getExerciseById(exerciseId);
-    if (!exercise || isWarmUpLibraryExercise(exercise)) {
+    if (!exercise || isSpecializedLibraryExercise(exercise)) {
       return;
     }
     if (isExerciseArchived(exercise)) {
@@ -103,14 +103,14 @@ export function createExerciseLibraryEditActions({
       return;
     }
     const exercise = getExerciseById(exerciseId);
-    if (!exercise || isWarmUpLibraryExercise(exercise) || isExerciseArchived(exercise)) {
+    if (!exercise || isSpecializedLibraryExercise(exercise) || isExerciseArchived(exercise)) {
       return;
     }
     const editFields = getEditFields();
     const nextSnapshot = getExerciseEditSnapshot(editFields);
     const nextTitle = nextSnapshot.title || "Untitled Exercise";
     const titleConflict = getExercises().some(
-      (item) => item.id !== exercise.id && !isWarmUpLibraryExercise(item) && normalizeTitle(item.title) === normalizeTitle(nextTitle)
+      (item) => item.id !== exercise.id && !isSpecializedLibraryExercise(item) && normalizeTitle(item.title) === normalizeTitle(nextTitle)
     );
     if (titleConflict) {
       showToast("Another library exercise already uses that title.", "warning");
@@ -153,7 +153,7 @@ export function createExerciseLibraryEditActions({
       return;
     }
     const exercise = getExerciseById(exerciseId);
-    if (!exercise || isWarmUpLibraryExercise(exercise) || isExerciseArchived(exercise)) {
+    if (!exercise || isSpecializedLibraryExercise(exercise) || isExerciseArchived(exercise)) {
       return;
     }
     const nextSnapshot = getExerciseEditSnapshot(getEditFields());

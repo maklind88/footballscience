@@ -193,6 +193,14 @@ test("Football spelling is contextual and does not rewrite ordinary Swedish name
   assert.equal(footballSpelling(phrase), phrase);
 });
 
+test("Only the reflection profile repairs a misheard half-space after a Swedish side marker", () => {
+  const spoken = "Spela inte i höger hak space. Vi vill nå vänstra hak-space.";
+  assert.equal(footballSpelling(spoken), "Spela inte i höger half-space. Vi vill nå vänstra half-space.");
+  assert.equal(footballSpelling(spoken, false), spoken);
+  const other = "Hak Space spelar till höger. Vi söker ett hak i vänster kant.";
+  assert.equal(footballSpelling(other), other);
+});
+
 test("The Swedish vocabulary can rescue a plausible English phrase and still respects an end token", () => {
   const boost = footballVocabulary(tokenizer, { swedish: true });
   const scores = { data: Float32Array.from([1, 0, 0, 0, 0, 0, 0, 1, 2, -Infinity, 4, -1, 1]) };

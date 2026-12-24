@@ -50,6 +50,7 @@ export function footballSpelling(text, accurate = true) {
   if (accurate) text = text
     .replace(/\[BLANK_AUDIO\]/gi, "").trim()
     .replace(/\b(final|middle|defensive|attacking) therd\b/gi, "$1 third")
+    .replace(/\b(höger|vänster|högra|vänstra) hak[ -](spaces?)\b/gi, "$1 half-$2")
     .replace(/\b(vår|vårt|våra|deras|en|i) (?:bild|build)-?up\b/gi, "$1 build-up")
     .replace(/\b(vårt|våra) (build) up\b/gi, "$1 $2-up");
   return text

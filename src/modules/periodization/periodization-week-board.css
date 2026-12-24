@@ -15,6 +15,7 @@
 }
 
 #periodizationBoard .periodization-microcycle-card {
+  border-color: color-mix(in srgb, var(--fs-text-strong) 16%, var(--fs-border)) !important;
   border-radius: 8px;
   min-width: 0;
 }

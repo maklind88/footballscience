@@ -6,6 +6,7 @@ import * as medicalRead from "../src/core/home-medical-read.mjs";
 const source = readFileSync(new URL("../platform-auth-boot.js", import.meta.url), "utf8");
 const hydrateSource = source.slice(source.indexOf("  async function hydrateCentralState("), source.indexOf("  async function syncCentralStateKey("))
   .replace('await import("./src/core/home-medical-read.mjs")', "medicalRead");
+const libraryMaintenanceSource = source.slice(source.indexOf("  let libraryMaintenance = null;"), source.indexOf("  function getLibrarySaveBridge("));
 const syncStart = source.indexOf("  async function syncCentralStateKey(");
 const syncEnd = source.indexOf("\n  function ", syncStart);
 const syncAsyncEnd = source.indexOf("\n  async function ", syncStart + 10);
@@ -394,7 +395,7 @@ function createHarness() {
     centralState, authState,
     medicalRead, homeMedicalRead: null, isReadDeferred: () => false,
     MEDICAL_TEAM_STATE_KEY: "football-medical-team-v1",
-    scheduleLibraryMaintenance: () => {}, scheduleMedicalReadMaintenance: () => {}, scheduleVerifiedReadMaintenance: () => {},
+    scheduleMedicalReadMaintenance: () => {}, scheduleVerifiedReadMaintenance: () => {},
     pendingCentralHydration: null,
     librarySaveBridge: null,
     getLibrarySaveBridge: async () => ({ prepare: async () => {}, offline: async () => {}, replay: async () => {} }),
@@ -407,7 +408,6 @@ function createHarness() {
     SESSION_PLANNER_STATE_KEY: "football-session-planner-v3",
     SET_PIECES_ROOM_STATE_KEY: "football-set-pieces-room-v1",
     SCOUTING_STATE_KEY: "football-scouting-v1",
-    MEDICAL_TEAM_STATE_KEY: "football-medical-team-v1",
     EMPTY_SET_PIECES_STATE_VALUE: '{"schemaVersion":4,"activePlayId":"","plays":[],"updatedAt":""}',
     getSetPiecesSaveClient: async () => ({ observe: () => {} }),
     API_APP_STATE: "/api/app-state",
@@ -419,7 +419,7 @@ function createHarness() {
     collectCentralLocalStateEntries: () => ({}),
   };
   const tombstoneSource = source.slice(source.indexOf("  function reconcileCentralTombstones("), source.indexOf("  function persistCentralHydrationRevisions("));
-  const api = runInNewContext(`${readScopeSource}\n${tombstoneSource}\n${hydrateSource}\n${syncSource}\n({ hydrateCentralState, syncCentralStateKey })`, context);
+  const api = runInNewContext(`${readScopeSource}\n${tombstoneSource}\n${libraryMaintenanceSource}\n${hydrateSource}\n${syncSource}\n({ hydrateCentralState, syncCentralStateKey })`, context);
   return { api, centralState, authState, context, events, timers };
 }
 

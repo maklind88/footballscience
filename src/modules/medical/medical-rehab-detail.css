@@ -136,7 +136,7 @@
 
 #medicalTeamWorkspace .rehab-detail .medical-program-workflow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 41%);
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(41%, var(--field-column-limit, 100%)));
   align-items: stretch;
   gap: 0;
 }
@@ -368,7 +368,10 @@
   #medicalTeamWorkspace .rehab-identity { gap: .7rem; }
 }
 @container rehab (max-width: 56rem) {
-  #medicalTeamWorkspace .rehab-detail .medical-program-workflow { grid-template-columns: minmax(0, 1fr); }
+  #medicalTeamWorkspace .rehab-detail .medical-program-workflow {
+    grid-template-columns: minmax(0, 1fr);
+    --field-reserve: 10rem; /* Leave space for the bottom navigation in the stacked layout. */
+  }
   #medicalTeamWorkspace .rehab-program-content { border: 0; padding-bottom: .25rem; }
   #medicalTeamWorkspace .rehab-detail .medical-field-preview { border-top: 1px solid var(--medical-line); }
   #medicalTeamWorkspace .rehab-identity {

@@ -37,6 +37,11 @@
   font-size: clamp(.5rem, 2.5cqw, .85rem);
   font-weight: 600;
 }
+/* Size the full pitch to its column, reserving room for the goals and actions in one viewport. */
+#medicalTeamWorkspace .medical-program-workflow:has(.medical-field-preview .session-visual-board-mode-full:not(.has-uploaded-image)) {
+  --portrait-width: calc(max(25rem, 100dvh - var(--field-reserve, 2rem)) * 65 / 105);
+  --field-column-limit: calc(var(--portrait-width) + 4rem);
+}
 #medicalTeamWorkspace .rehab-detail .medical-field-preview {
   --field-ratio: 65 / 105;
   --field-width: min(100%, calc(clamp(25rem, 70dvh, 42rem) * var(--field-ratio)));
@@ -90,8 +95,9 @@
 #medicalTeamWorkspace [data-medical-close-field-preview] { --rehab-icon: url("./icons/x.svg"); }
 /* Share only the goal runoff with the controls, never an uploaded image or the playing area. */
 #medicalTeamWorkspace .medical-field-preview:has(.session-visual-board-mode-full:not(.has-uploaded-image)) {
+  --field-width: min(100%, var(--portrait-width));
   --field-action-inset: 1rem;
-  --field-runoff: calc(.08 * var(--field-width));
+  --field-runoff: min(2.75rem, .08 * var(--field-width));
 }
 #medicalTeamWorkspace .medical-field-picture {
   cursor: pointer;

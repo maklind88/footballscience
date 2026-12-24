@@ -518,7 +518,7 @@ for (const width of [1470, 390, 320]) {
   });
 }
 
-for (const width of [1180, 820, 390, 320]) {
+for (const width of [1470, 1180, 820, 390, 320]) {
   test(`Medical player program and field share one pitch at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 763 });
     await openMedical(page);
@@ -549,6 +549,10 @@ for (const width of [1180, 820, 390, 320]) {
     const topGoal = await preview.locator(".session-pitch-goal-photo").evaluateAll(nodes =>
       Math.min(...nodes.map(node => node.getBoundingClientRect().top)));
     if (width === 1180) expect(pitch.height).toBeGreaterThan(450);
+    if (width >= 1180) {
+      expect(pitch.width).toBeGreaterThan(panel.width * .78);
+      expect(pitch.x + pitch.width / 2).toBeCloseTo(panel.x + panel.width / 2, 0);
+    }
     expect(panel.x + panel.width - pencilRect.x - pencilRect.width).toBeLessThan(18);
     expect(eyeRect.y + eyeRect.height).toBeLessThanOrEqual(pitch.y + 1);
     expect(eyeRect.y + eyeRect.height).toBeGreaterThan(topGoal);
@@ -642,6 +646,21 @@ for (const width of [1180, 820, 390, 320]) {
     expect((coneBox.y + coneBox.height / 2 - pitchBox.y) / pitchBox.height).toBeCloseTo(.3, 1);
     await viewer.getByRole("button", { name: "Close field board preview" }).click();
     await expect(program.locator(".medical-field-picture .session-tactical-cone")).toBeVisible();
+    if (width === 1470) {
+      for (const size of [{ width: 1470, height: 620 }, { width: 1920, height: 1200 }]) {
+        await page.setViewportSize(size);
+        const field = await board.boundingBox();
+        const grass = await preview.boundingBox();
+        const controls = await pencil.boundingBox();
+        const goalTops = await preview.locator(".session-pitch-goal-photo").evaluateAll(nodes =>
+          nodes.map(node => node.getBoundingClientRect().top));
+        expect(Math.min(...goalTops)).toBeGreaterThanOrEqual(field.y);
+        expect(grass.y + 1).toBeGreaterThanOrEqual(controls.y + controls.height);
+        expect(grass.width / grass.height).toBeCloseTo(65 / 105, 2);
+        expect(grass.width).toBeGreaterThan(field.width * .75);
+      }
+      await page.setViewportSize({ width, height: 763 });
+    }
     await pencil.click();
     await expect(marker).toBeVisible();
     await expect(modal.locator("output")).toHaveText("Frame 2 / 2");

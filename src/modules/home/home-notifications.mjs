@@ -1,5 +1,6 @@
 import { escapeHtml as esc } from "../../core/runtime-ui-helpers.mjs";
 import { homeIcon } from "./home-icons.mjs";
+import { renderBirthdayAvatar as renderPlayerAvatar } from "./home-birthdays.mjs";
 
 export function renderHomeNotificationMount() {
   return `<section class="home-notifications" aria-label="Notifications" data-home-notifications>
@@ -16,7 +17,20 @@ function badge(row) {
   return `<span class="home-symbol is-${row.tone || icon}">${homeIcon(icon)}</span>`;
 }
 
+export function renderFeedbackNotice(row) {
+  const photos = row.senders.map(p => renderPlayerAvatar(p, "home-sender-photo")).join("");
+  return `<span class="home-sender-stack" aria-hidden="true">${photos}
+      <span class="home-sender-bubble">${homeIcon("feedback")}</span>
+    </span>
+    <span class="home-sender-copy">
+      <span><strong>${esc(row.title)}</strong>${row.senderTag ? `<span class="home-sender-tag">${esc(row.senderTag)}</span>` : ""}</span>
+      <small>${esc(row.detail)}</small>
+    </span>${homeIcon("right")}`;
+}
+
 function entry(row, index) {
+  if (row.senders) return `<button type="button" class="home-notice has-senders" data-notice-index="${index}"
+    data-notice-kind="reflections">${renderFeedbackNotice(row)}</button>`;
   return `<button type="button" class="home-notice" data-notice-index="${index}" data-notice-kind="${row.kind || "task"}">
     ${badge(row)}
     <span class="home-copy"><strong>${esc(row.title)}</strong><small>${esc(row.detail)}</small></span>

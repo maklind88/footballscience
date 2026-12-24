@@ -1,4 +1,6 @@
 import { formatHomeDate, isDateInHomeSeason } from "./home-season-dates.mjs";
+import { selectPerformanceSquadPlayers } from "../performance/performance-squad-roster.mjs";
+import { resolveLeaderboardProfilePhoto } from "../leaderboard/leaderboard-ui-helpers.mjs";
 
 const coach = ["admin", "coach", "team-admin", "club-admin"];
 // Only informational changes have a read receipt. Actions follow their source's completion state.
@@ -45,6 +47,33 @@ function copy(item, today) {
   }
 }
 
+function attachSenders(row, item, players) {
+  const assigned = new Set(item.playerIds);
+  if (!item.count || item.count !== assigned.size || assigned.size !== item.playerIds.length ||
+    item.playerIds.some(id => typeof id !== "string" || !id || id.trim() !== id || id.length > 160)) return;
+  // Keep the exact link even while Squad is loading. Never infer an identity from a partial match.
+  if (item.count === 1) row.playerId = item.playerIds[0];
+  const matches = selectPerformanceSquadPlayers({ players })
+    .filter(p => assigned.has(p.id) && !p.archived && typeof p.name === "string" && p.name.trim());
+  row.players = matches.map(p => ({ id: p.id, name: p.name.trim() }));
+  if (matches.length !== item.count) return;
+  row.senders = matches.slice(0, 2).map(p => ({
+    name: p.name.trim(),
+    photoUrl: resolveLeaderboardProfilePhoto({ photoUrl: p.photoUrl || p.photo_url || p.imageUrl || p.profileImageUrl }),
+  }));
+  if (row.playerId) {
+    row.title = row.senders[0].name;
+    row.detail = "FS Player · New reflection";
+    const number = String(matches[0].number ?? matches[0].shirtNumber ?? "").trim().replace(/^#\s*/, "");
+    if (/^\d{1,3}$/.test(number)) row.senderTag = "#" + number;
+  } else {
+    const names = row.senders.map(p => p.name.split(/\s+/)[0]);
+    row.title = (names[0] === names[1] ? row.senders.map(p => p.name) : names).join(" & ");
+    row.detail = "FS Player · New reflections";
+    if (item.count > 2) row.senderTag = "+" + (item.count - 2);
+  }
+}
+
 export function noticeRows(feed, api) {
   const allowed = new Set(api.getWorkspaces().map(w => w.id));
   if (!allowed.has("home")) return [];
@@ -63,13 +92,7 @@ export function noticeRows(feed, api) {
       type: sticky ? "notice" : "update", id: item.date, date: item.date, keywords: item.revision };
     if (item.kind === "schedule-change") row.changed = item.previous ? "New time" : "New location";
     if (item.kind === "reflections" && Array.isArray(item.playerIds) && allowed.has("player-profiles")) {
-      const assigned = new Set(item.playerIds);
-      row.players = api.getPlayers().filter(p => p?.name && !p.archived && !p.archivedAt && !p.deletedAt && assigned.has(p.id))
-        .map(({ id, name }) => ({ id, name }));
-      // The server knows the full assignment. A partially loaded roster can also have just one match.
-      const [id] = item.playerIds;
-      if (item.count === 1 && item.playerIds.length === 1 && typeof id === "string"
-        && id.trim() === id && id.length > 0 && id.length <= 160) row.playerId = id;
+      attachSenders(row, item, api.getPlayers());
     }
     rows.push(row);
   }

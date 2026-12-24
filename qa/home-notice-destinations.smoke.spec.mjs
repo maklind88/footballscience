@@ -3,11 +3,18 @@ import { noticeRows } from "../src/modules/home/home-notice-rows.mjs";
 
 test("Only one authorized player may be opened directly, regardless of local roster completeness", () => {
   const notice = { kind: "reflections", date: "2026-12-01", revision: "e".repeat(64), count: 1, playerIds: ["one"] };
-  const rows = (item, profiles = true) => noticeRows({ role: "coach", notices: [item] }, {
+  const player = { id: "one", name: "Player One", number: "8", photoUrl: "javascript:bad" };
+  const rows = (item, profiles = true, people = [player]) => noticeRows({ role: "coach", notices: [item] }, {
     getWorkspaces: () => [{ id: "home" }, { id: "idp" }, ...(profiles ? [{ id: "player-profiles" }] : [])],
-    getPlayers: () => [{ id: "one", name: "Player One" }],
+    getPlayers: () => people,
   })[0];
   expect(rows(notice).playerId).toBe("one");
+  expect(rows(notice).senders).toEqual([{ name: "Player One", photoUrl: "" }]);
+  expect(rows(notice, false).senders).toBeUndefined();
+  for (const people of [[], [player, player], [{ ...player, archived: true }], [{ ...player, countsInSquad: false }]]) {
+    expect(rows(notice, true, people).title).toBe("1 player shared feedback");
+  }
+  expect(rows({ ...notice, count: 2, playerIds: ["one", "two"] }).senders).toBeUndefined();
   expect(rows(notice, false).playerId).toBeUndefined();
   expect(rows({ ...notice, count: 2, playerIds: ["one", "two"] }).playerId).toBeUndefined();
   expect(rows({ ...notice, count: 2 }).playerId).toBeUndefined();

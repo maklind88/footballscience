@@ -86,6 +86,64 @@
 .home-notice time { color: var(--home-muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
 .home-notice > svg { flex: none; width: .96rem; color: var(--home-muted); }
 
+/* FS Player uses the same sender treatment in the card and the notification dialog. */
+.home-coach-day .home-notifications .home-notice.has-senders,
+.coach-tools-dialog .coach-tool-result.has-senders {
+  --sender-ink: #2253a1;
+  padding: .62rem .68rem;
+  gap: .8rem;
+  background: linear-gradient(108deg, color-mix(in srgb, var(--fs-accent) 9%, transparent), color-mix(in srgb, var(--fs-accent) 3%, transparent));
+  border-radius: .8rem;
+}
+body.is-dark-mode :is(.home-notice, .coach-tool-result).has-senders { --sender-ink: #a8caff; }
+:is(.home-notice, .coach-tool-result).has-senders:is(:hover, :focus-visible) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fs-accent) 35%, transparent);
+}
+.home-sender-stack { position: relative; display: flex; flex: none; align-items: center; }
+.home-sender-photo {
+  display: grid;
+  place-items: center;
+  grid-template: 100% / 100%;
+  width: 2.35rem;
+  height: 2.35rem;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #395f98, #162a49);
+  color: white;
+  box-shadow: 0 0 0 2px var(--fs-panel-bg-strong);
+}
+.home-sender-photo + .home-sender-photo { margin-left: -.92rem; background: linear-gradient(135deg, #247c86, #15475d); }
+.home-sender-photo.is-initials + .home-sender-photo { margin-left: -.35rem; }
+.home-sender-photo strong { font-size: .8rem; font-weight: 700; }
+.home-sender-photo.has-photo strong { display: none; }
+.home-sender-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
+.home-sender-bubble {
+  position: absolute;
+  inset: auto -.26rem -.18rem auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #1468dc;
+  width: 1.05rem;
+  height: 1.05rem;
+  box-shadow: 0 0 0 2px var(--fs-panel-bg-strong);
+}
+.has-senders .home-sender-stack .home-sender-bubble svg { width: .7rem; height: .7rem; color: white; stroke-width: 2; }
+.home-sender-copy { flex: 1; display: grid; min-width: 0; gap: .22rem; text-align: left; }
+.home-sender-copy > span { display: flex; align-items: center; gap: .4rem; }
+.home-sender-copy strong { font-size: .87rem; line-height: 1.2; font-weight: 680; overflow-wrap: anywhere; }
+.home-sender-tag {
+  flex: none;
+  font-size: .66rem;
+  font-weight: 700;
+  color: var(--sender-ink);
+  background: color-mix(in srgb, var(--fs-accent) 11%, transparent);
+  border-radius: .32rem;
+  padding: .12rem .3rem;
+}
+.has-senders .home-sender-copy small { font-size: .74rem; color: var(--fs-text-muted); font-weight: 500; }
+.has-senders > .home-sender-copy + svg { color: var(--sender-ink); width: 1rem; }
+
 .home-notice-body p {
   display: grid;
   place-content: center;

@@ -138,7 +138,7 @@ async function openClubSeasons(page) {
 async function openHome(page, baseURL, {
   role = "admin", canRename = true, renameConflict = false, schedule = defaultSchedule, agenda = [],
   workspace = "home", savedSeasonId = "", canPreviewWorkspaces = role === "admin",
-  selection = { homeSeasonId: null }, canSetHomeSeason = canPreviewWorkspaces, feed,
+  selection = { homeSeasonId: null }, canSetHomeSeason = canPreviewWorkspaces, feed, players,
 } = {}) {
   const origin = new URL(baseURL).origin;
   await page.setViewportSize({ width: 1418, height: 754 });
@@ -156,14 +156,19 @@ async function openHome(page, baseURL, {
     json: { ok: true, user: central.actor, canPreviewWorkspaces },
   }));
   const selectionKey = `football-home-season-v1:${JSON.stringify([central.actor.id, teamId])}`;
+  const entries = { [scheduleKey]: schedule };
+  const metadata = { [scheduleKey]: { revision: 2, organizationId: "set-pieces-org", moduleId: "schedule" } };
+  if (players) {
+    entries["football-player-profiles-v1"] = JSON.stringify({
+      schemaVersion: 3, rosterVersion: "fs-player-qa", removedPlayerIds: [],
+      players: players.map(p => ({ rosterType: "squad", countsInSquad: true, status: "available", ...p })),
+    });
+    metadata["football-player-profiles-v1"] = { revision: 2, organizationId: "set-pieces-org", moduleId: "player-profiles" };
+  }
   await page.route("**/api/app-state**", (route) => {
     const request = route.request();
     if (request.method() !== "GET") return route.abort();
-    return route.fulfill({ json: {
-      ok: true,
-      entries: { [scheduleKey]: schedule },
-      metadata: { [scheduleKey]: { revision: 2, organizationId: "set-pieces-org", moduleId: "schedule" } },
-    } });
+    return route.fulfill({ json: { ok: true, entries, metadata } });
   });
   await page.addInitScript(({ scheduleKey, schedule, selectionKey, savedSeasonId }) => {
     const RealDate = Date;
@@ -477,13 +482,34 @@ for (const [role, kinds, sticky] of [
   });
 }
 
+test("Grouped FS Player feedback previews only matched senders and preserves the player picker", async ({ page, baseURL }, info) => {
+  const players = ["Avery Stone", "Lara West", "Mia Reed", "Other Player"].map((name, i) => ({ name, id: "qa-" + i, number: 11 + i }));
+  const feed = { notices: [{ kind: "reflections", date: today, count: 3, playerIds: ["qa-0", "qa-1", "qa-2"], revision: "f".repeat(64) }] };
+  await openHome(page, baseURL, { role: "coach", feed, players });
+  await page.setViewportSize({ width: 390, height: 763 });
+  const card = page.locator("[data-home-notifications]");
+  const row = card.locator('[data-notice-kind="reflections"]');
+  await expect(row.locator(".home-sender-photo")).toHaveCount(2);
+  await expect(row).toContainText("Avery");
+  await expect(row).toContainText("Lara");
+  await expect(row).toContainText("+1");
+  await expect(row).not.toContainText("Other");
+  await card.screenshot({ path: info.outputPath("group.png") });
+  await row.click();
+  await expect(card.locator("[data-player-index]")).toHaveCount(3);
+  await expect(card).toContainText("Mia Reed");
+  await expect(card).not.toContainText("Other Player");
+});
+
 for (const from of ["bell", "Home card"]) {
-  test("FS Player reflection opens the correct player's feedback directly from the " + from, async ({ page, baseURL }) => {
-    const profile = { playerId: "qa-reply", playerName: "QA Forward", status: "active", primaryOwnerId: "qa-home-coach" };
+  test("FS Player reflection opens the correct player's feedback directly from the " + from, async ({ page, baseURL }, info) => {
+    const profile = { playerId: "qa-reply", playerName: "Avery Stone", status: "active", primaryOwnerId: "qa-home-coach" };
+    const players = [{ id: profile.playerId, name: profile.playerName, number: "11",
+      photoUrl: from === "bell" ? "/assets/pwa/icon-192.png" : "data:image/png;base64,AAAA" }];
     const feedback = { id: "fd7eafb9-e2f4-4051-9196-5156f35a0e81", createdAt: "2026-12-01T14:30:00Z", message: "My runs in behind" };
     const feed = { notices: [{ kind: "reflections", date: today, count: 1, playerIds: [profile.playerId], revision: "d".repeat(64) }] };
     const writes = [];
-    await openHome(page, baseURL, { role: "coach", feed });
+    await openHome(page, baseURL, { role: "coach", feed, players });
     await page.setViewportSize({ width: 1180, height: 763 });
     await page.route("**/api/idp**", route => {
       const request = route.request();
@@ -505,6 +531,12 @@ for (const from of ["bell", "Home card"]) {
     if (from === "bell") await bell.click();
     const parent = from === "bell" ? page.getByRole("dialog", { name: "Notifications" }) : page.locator("[data-home-notifications]");
     await expect(parent.locator('[data-notice-kind="reflections"]')).toBeVisible();
+    await expect(parent.locator(".home-sender-copy")).toContainText(profile.playerName);
+    await expect(parent.locator(".home-sender-tag")).toHaveText("#11");
+    await expect(parent).not.toContainText(feedback.message);
+    if (from === "bell") await expect.poll(() => parent.locator(".home-sender-photo img").evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    else await expect(parent.locator(".home-sender-photo.is-initials strong")).toHaveText("AS");
+    await parent.screenshot({ path: info.outputPath("sender.png") });
     expect(writes).toEqual([]);
     await parent.locator('[data-notice-kind="reflections"]').click();
     const dialog = page.getByRole("dialog", { name: "Player feedback" });

@@ -3,7 +3,7 @@ import { getHomeReminders } from "./coach-search.mjs";
 import { createReminderHistory, reminderKey, reminderStorageKey } from "./coach-reminders.mjs";
 import { createReminderAccount } from "./coach-reminder-account.mjs";
 import { dockWorkspaceTools } from "./workspace-top-card.mjs";
-import { createHomeNotifications } from "../home/home-notifications.mjs";
+import { createHomeNotifications, renderFeedbackNotice } from "../home/home-notifications.mjs";
 import { createRoleNotices } from "../home/home-role-notices.mjs";
 import { openNoticeDestination } from "../home/home-notice-destinations.mjs";
 import { homeIcon } from "../home/home-icons.mjs";
@@ -127,6 +127,12 @@ export function bindCoachTools(options) {
     dialog.close();
   }
   function resultContent(el, row) {
+    if (row.senders) {
+      el.dataset.noticeKind = row.kind;
+      el.classList.add("has-senders");
+      el.innerHTML = renderFeedbackNotice(row);
+      return;
+    }
     el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${symbols[row.type]}"/></svg>
       <span><strong></strong><small></small></span>${row.type === "task" || (row.kind && !row.action) ? "" : '<span aria-hidden="true">›</span>'}`;
     el.querySelector("strong").textContent = row.title;

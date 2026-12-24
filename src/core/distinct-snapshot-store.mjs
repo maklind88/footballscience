@@ -11,6 +11,17 @@ export function sameSnapshotContents(previous, next) {
     JSON.stringify(previous[field]) === JSON.stringify(next[field]));
 }
 
+// A server read can separate the local copy from a read-only view, then
+// reconnect it on the next startup. Search only within that passive transition.
+// This is a lookup guard, never evidence of a match: reuse still compares all fields.
+function samePassiveGeneration(row, snapshot) {
+  const passive = reason => reason === "startup" || reason === "pagehide";
+  return passive(row?.reason) && passive(snapshot.reason) &&
+    typeof snapshot.saveContext?.scope === "string" && snapshot.saveContext.scope &&
+    sameSnapshotContents({ ...row, recoverySeparations: snapshot.recoverySeparations,
+      recoveryState: snapshot.recoveryState }, snapshot);
+}
+
 // A bounded hint on the existing latest row avoids scanning large historical
 // payloads. History rows and exported backup envelopes keep their old format.
 // Old clients can drop the hint: that only loses deduplication, never recovery.
@@ -88,7 +99,7 @@ export function storeDistinctSnapshot(database, snapshotStore, latestStore, snap
       result = { written: false, createdAt: row.createdAt };
       return true;
     };
-    const findUnhintedScope = () => {
+    const findRetained = (passiveOnly = false) => {
       // The eight hints are an optimization, not a reason to duplicate unchanged
       // recovery data forever. Bound this exceptional lookup by rows and bytes;
       // an exhausted budget appends normally and never deletes or retags history.
@@ -98,11 +109,19 @@ export function storeDistinctSnapshot(database, snapshotStore, latestStore, snap
         try {
           const cursor = request.result;
           if (!cursor) { append(); return; }
+          if (passiveOnly && cursor.primaryKey === previousBacking.id) {
+            // Already read and verified in this transaction.
+            if (++records >= 32) append(); else cursor.continue();
+            return;
+          }
           const row = cursor.value;
           bytes += (JSON.stringify(row)?.length || 0) * 2;
           records++;
           if (bytes > 8 * 1024 * 1024) { append(); return; }
-          if (row?.id === cursor.primaryKey && row?.saveContext?.scope === snapshot.saveContext.scope && reuse(row)) return;
+          if (row?.saveContext?.scope === snapshot.saveContext.scope) {
+            if (passiveOnly && !samePassiveGeneration(row, snapshot)) { append(); return; }
+            if (row?.id === cursor.primaryKey && reuse(row)) return;
+          }
           if (records >= 32) { append(); return; }
           cursor.continue();
         } catch (error) { failure = error; transaction.abort(); }
@@ -118,7 +137,7 @@ export function storeDistinctSnapshot(database, snapshotStore, latestStore, snap
           : references.find(ref => ref.scope === snapshot.saveContext?.scope)?.id;
         if (!sourceId) {
           if (references.length === referenceLimit && typeof snapshot.saveContext?.scope === "string" && snapshot.saveContext.scope)
-            findUnhintedScope();
+            findRetained();
           else append();
           return;
         }
@@ -132,6 +151,10 @@ export function storeDistinctSnapshot(database, snapshotStore, latestStore, snap
               // An unchanged consecutive copy needs no write at all.
               if (!consecutive) pointTo(row);
               result = { written: false, createdAt: row.createdAt };
+            } else if (!restoreCheckpoint && row?.id === sourceId && previousBacking === row &&
+                JSON.stringify(row.recoverySeparations) !== JSON.stringify(snapshot.recoverySeparations) &&
+                samePassiveGeneration(row, snapshot) && sameSnapshotContents(previous, row)) {
+              findRetained(true);
             } else append();
           } catch (error) { failure = error; transaction.abort(); }
         };

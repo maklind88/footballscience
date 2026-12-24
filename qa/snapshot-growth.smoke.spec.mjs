@@ -60,6 +60,79 @@ test('repeated scope switches do not multiply unchanged recoverable snapshots', 
   expect(result.latestScope).toBe('actor-A');
 });
 
+test('startup and pagehide reuse exact recovery views of the same unchanged local generation', async ({ page }) => {
+  await page.goto('/medical-merge.js');
+  const result = await page.evaluate(async () => {
+    const { createDataSafetyRuntimeService } = await import('/src/core/data-safety-runtime-service.mjs');
+    const key = 'football-player-profiles-v1', scope = 'synthetic-owner';
+    const raw = JSON.stringify({ players: [{ id: 'fixture', notes: 'x'.repeat(512 * 1024) }] });
+    localStorage.setItem(key, raw);
+    let separated = false;
+    const service = createDataSafetyRuntimeService({
+      win: { localStorage, indexedDB, location, crypto, setTimeout: () => 1, clearTimeout() {}, addEventListener() {} },
+      documentRef: {}, navigatorRef: {}, storageConstructor: Storage, databaseName: 'qa-view-switch-' + crypto.randomUUID(),
+      protectedStorageKeys: [key], getCentralStateBridge: () => ({ getReadScope: () => scope,
+        getCachedValueInfo: id => separated && id === key ? { source: 'central-readonly-baseline', value: '{}' } : {} }),
+    });
+    service.install();
+    service.mutateManifest(m => { m.entries[key] = { principalScope: scope, writes: 2, pendingCentralSync: true,
+      pendingBaseRevision: 7, hash: service.hashString(raw), updatedAt: '2026-11-06T12:00:00Z' }; });
+    const db = await service.openDatabase();
+    const all = store => new Promise((resolve, reject) => {
+      const tx = db.transaction(store), request = tx.objectStore(store).getAll();
+      tx.oncomplete = () => resolve(request.result); tx.onabort = () => reject(tx.error);
+    });
+    const results = [];
+    const capture = async value => {
+      separated = value;
+      results.push(await service.saveSnapshot(value ? 'pagehide' : 'startup'));
+    };
+    await capture(false); await capture(true);
+    const before = await all('snapshots');
+    for (let n = 0; n < 7; n++) await capture(n % 2 === 1);
+    const after = await all('snapshots'), latest = (await all('latest')).find(row => row.id === 'latest');
+    const original = before.find(row => !row.recoverySeparations.length);
+    db.close();
+    return { success: results.every(Boolean), count: after.length, untouched: JSON.stringify(before) === JSON.stringify(after),
+      latest: latest.sourceSnapshotId === original.id && latest.createdAt === original.createdAt && latest.storage[key] === raw };
+  });
+  expect(result).toEqual({ success: true, count: 2, untouched: true, latest: true });
+});
+
+test('passive reuse cannot cross an edit, receipt, explicit checkpoint or a missing backing row', async ({ page }) => {
+  await page.goto('/medical-merge.js');
+  const failures = await page.evaluate(async () => {
+    const { snapshotGrowthHarness } = await import('/qa/helpers/snapshot-growth-harness.mjs');
+    const failed = [];
+    for (const variant of ['edit', 'receipt', 'payload', 'manual-export', 'before-restore', 'after-restore', 'autosave',
+      'recovery-state', 'recovery-only', 'missing', 'new-pending', 'limit']) {
+      const h = await snapshotGrowthHarness();
+      try {
+        const a = { ...h.row('001'), reason: 'startup' };
+        const b = { ...structuredClone(a), id: '002', reason: 'pagehide', recoverySeparations: ['key'],
+          recoveryState: { key: { value: a.storage.key, entry: a.saveContext.entries.key, marker: null } } };
+        const next = { ...structuredClone(a), id: '003' };
+        if (variant === 'edit') b.saveContext.entries.key.writes++;
+        if (variant === 'receipt') b.saveContext.entries.key.serverRevision++;
+        if (variant === 'payload') b.storage.key = 'A different edit';
+        if (variant === 'new-pending') next.saveContext.entries.key.writes++;
+        if (variant === 'recovery-state') next.recoveryState.key = { value: 'New separate recovery work' };
+        if (variant === 'recovery-only') b.recoverySeparations = [];
+        if (['manual-export', 'before-restore', 'after-restore', 'autosave'].includes(variant)) next.reason = variant;
+        await h.write(a); await h.write(b);
+        if (variant === 'missing') await h.transact('snapshots', 'readwrite', s => s.delete(b.id));
+        if (variant === 'limit') for (let n = 0; n < 33; n++)
+          await h.transact('snapshots', 'readwrite', s => s.put(h.row('z' + n, 'foreign')));
+        const before = await h.all('snapshots'), saved = await h.write(next), after = await h.all('snapshots');
+        if (!saved.written || !after.some(row => row.id === next.id) ||
+          !before.every(row => after.some(other => JSON.stringify(row) === JSON.stringify(other)))) failed.push(variant);
+      } finally { h.db.close(); }
+    }
+    return failed;
+  });
+  expect(failures).toEqual([]);
+});
+
 for (const change of ['payload', 'generation', 'receipt', 'deletion', 'recovery-copy', 'recovery-state', 'separation', 'owner', 'future-metadata']) {
   test(`scope reuse preserves a distinct ${change}`, async ({ page }) => {
     await page.goto('/medical-merge.js');

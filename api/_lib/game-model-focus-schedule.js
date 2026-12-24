@@ -50,4 +50,4 @@ async function readGameModelFocusSchedule(scope, date, activityId, {
   return { ok: true, focusSchedule: { date, activityId: selected?.id ?? null, activities } };
 }
 
-module.exports = { readGameModelFocusSchedule, readPlayerTrainingSessions };
+module.exports = { hasPlayerSchedule, readGameModelFocusSchedule, readPlayerTrainingSessions };

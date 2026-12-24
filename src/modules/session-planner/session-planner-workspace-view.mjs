@@ -1,5 +1,6 @@
 import { createSessionPlannerLeaderboardAwardAction } from "./session-planner-leaderboard-award.mjs";
 import { retainGoalkeeperChoices } from "./session-goalkeeper-exercise-fields.mjs";
+import { bindPlayerSharingControl } from "./session-player-sharing-control.mjs";
 export function createSessionPlannerWorkspaceView({
   canEditWarmUp, deps, getGoalkeeperPlanningData,
   getSessionPlannerDateLabel, getSessionPlannerHistoryPanelContext, getSessionPlannerSelectedBlock,
@@ -35,6 +36,10 @@ export function createSessionPlannerWorkspaceView({
     const session = getSessionPlannerSelectedSession();
     const block = getSessionPlannerSelectedBlock();
     const isAdmin = canEditSessionPlanner();
+    const playerPlanEvent = isAdmin && goalkeeperPlan.getMode() === "team"
+      ? deps.getPlayerPlanEvent?.(session.date) : null;
+    const focusSharing = previousRenderedSelectedDate === session.date &&
+      ui.sessionPlannerWorkspace.querySelector("[data-session-player-sharing]:focus");
     const retainedPreview = readonlyPlaybackController.retain(
       local.sessionPlannerVisualPreviewOpen ? block : null,
   `${local.sessionPlannerState.selectedDate}:${block?.id}`,
@@ -87,6 +92,7 @@ export function createSessionPlannerWorkspaceView({
       block,
       historyContext: getSessionPlannerHistoryPanelContext(),
       isAdmin,
+      playerPlanEvent,
       canManageWarmUp: canEditWarmUp(),
       ...getGoalkeeperPlanningData(session, goalkeeperPlan.getMode() === "gk"),
       leaderboardAwardAction,
@@ -100,6 +106,11 @@ export function createSessionPlannerWorkspaceView({
       sessionTotalMinutes,
     });
     restoreGKChoices?.();
+    bindPlayerSharingControl({
+      deps, session, event: playerPlanEvent, getSession: getSessionPlannerSelectedSession,
+      getMode: goalkeeperPlan.getMode, render: renderSessionPlannerWorkspace,
+    });
+    if (focusSharing) ui.sessionPlannerWorkspace.querySelector("[data-session-player-sharing]")?.focus({ preventScroll: true });
     if (openGKNotes?.dataset.gkPanelDate === local.sessionPlannerState.selectedDate) {
       const panel = ui.sessionPlannerWorkspace.querySelector(".session-gk-notes");
       if (panel) panel.open = true;

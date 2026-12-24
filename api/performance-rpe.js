@@ -8,6 +8,8 @@ const { fetchRows } = require("./_lib/leaderboard-database.js");
 const { earlierCheckins } = require("../apps/player/server/home-rpe.cjs");
 const { projectTodaySchedule, projectNextSession } = require("./_lib/player-home-schedule.js");
 const { projectPlayerProfile, projectPlayerModules } = require("./_lib/player-profile.js");
+const { readPlayerHomePlans } = require("./_lib/player-home-plan.js");
+const { readHomeAgenda } = require("./_lib/player-home-agenda.js");
 const { playerDay } = require("../apps/player/server/player-access.cjs");
 
 const route = "/api/performance-rpe";
@@ -16,7 +18,7 @@ const unavailable = "No active player profile is linked to this account. Contact
 
 function createRpeResponseHandler({
   readActor = getCurrentActor, rpc = callCheckinRpc, readSources = readPlayerPortalSources, now = () => new Date(),
-  standalone = false, readRows = fetchRows,
+  standalone = false, readRows = fetchRows, readPlans = readPlayerHomePlans,
 } = {}) {
   return async function performanceRpe(req, res) {
     res.setHeader("Cache-Control", "private, no-store");
@@ -47,6 +49,7 @@ function createRpeResponseHandler({
       const today = playerDay(currentTime);
       const home = standalone && actor.playerOnly === true && !demo && req.method === "GET" && today >= week && today < end;
       let schedule;
+      let homeActivities;
       let activities;
       let player;
       let canUseSchedule = false;
@@ -59,11 +62,12 @@ function createRpeResponseHandler({
       } else {
         // The source reads one Schedule snapshot. Keep the wider range strictly
         // separate from the weekly GPS, ratings and submission contract.
-        const sources = home ? await readSources("1900-01-01", "9999-12-31") : await readSources(week, end);
+        const sources = home ? await readSources("1900-01-01", "9999-12-31", { includeHome: true }) : await readSources(week, end);
         if (!sources.subjectKeys.has(`player:${portal.playerId}`)) return fail(403, unavailable);
         player = sources.players.find(({ id }) => id === portal.playerId);
         canUseSchedule = standalone && actor.playerOnly === true && sources.squadPlayerIds?.has(portal.playerId);
         schedule = sources.activities;
+        if (home && canUseSchedule) homeActivities = sources.homeActivities;
         const weekly = home ? schedule.filter(row => row.date >= week && row.date < end) : schedule;
         activities = new Map(weekly.map((activity) => [activity.id, activity]));
       }
@@ -92,8 +96,11 @@ function createRpeResponseHandler({
         const earlier = home ? earlierCheckins({
           schedule, week, now: currentTime, binding, auto: canUseSchedule, readRows, rpc,
         }).catch(() => ({ earlierRpeUnavailable: true })) : null;
-        const [modules, history, carry] = await Promise.all([
-          rpc("read_courage_player_profile_modules", fields).catch(() => undefined), storedRpe, earlier,
+        const agenda = homeActivities ? readHomeAgenda({
+          week, activities: homeActivities, readRows, readPlans, actorId: actor.id, playerId: portal.playerId,
+        }).catch(() => null) : null;
+        const [modules, history, carry, homeSchedule] = await Promise.all([
+          rpc("read_courage_player_profile_modules", fields).catch(() => undefined), storedRpe, earlier, agenda,
         ]);
         if (carry) Object.assign(result, carry);
         if (modules === null) return fail(403, unavailable);
@@ -104,6 +111,7 @@ function createRpeResponseHandler({
         const projection = projectPlayerModules(modules, portal.playerId, activities);
         if (!projection) return fail(503, "Your profile is temporarily unavailable. Try again.");
         if (canUseSchedule && home) {
+          if (homeSchedule) result.homeSchedule = homeSchedule;
           result.todaySchedule = projectTodaySchedule(activities.values(), today);
           result.nextSession = projectNextSession(schedule, today);
         }

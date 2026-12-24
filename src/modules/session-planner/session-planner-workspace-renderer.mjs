@@ -21,6 +21,7 @@ import { formatSessionPlannerMatchDayLabel } from "./session-planner-matchday-la
 import { renderSessionPlannerAddMenu } from "./session-planner-add-menu-renderer.mjs";
 import { renderGoalkeeperAvailability } from "./session-goalkeeper-availability.mjs";
 import { renderSessionPlannerBuilderFields } from "./session-planner-builder-fields.mjs";
+import { renderPlayerSharingControl } from "./session-player-sharing-control.mjs";
 
 export { renderSessionPlannerBuilderFields, refreshSessionPlannerWarmUpOverview } from "./session-planner-builder-fields.mjs";
 
@@ -312,6 +313,7 @@ export function createSessionPlannerWorkspaceRenderer({
     historyContext = {},
     isAdmin = false,
     leaderboardAwardAction = {},
+    playerPlanEvent = null,
     selectedDate = "",
     selectedDateLabel = "",
     session = {},
@@ -412,6 +414,7 @@ export function createSessionPlannerWorkspaceRenderer({
             ${renderSessionPlannerBlockList(session, { canManageWarmUp, goalkeeperAvailability, goalkeeperRequirements })}
           </div>
         </section>
+        ${isAdmin ? renderPlayerSharingControl(session, playerPlanEvent) : ""}
         `}
         <div data-session-player-app-focus hidden></div>
       </aside>

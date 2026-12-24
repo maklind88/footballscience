@@ -141,6 +141,7 @@ export function createSessionPlannerRuntimeService(deps = {}) {
     getPlatformAuthStore: deps.getPlatformAuthStore,
     getPlayerProfileRoleFitScore: deps.getPlayerProfileRoleFitScore,
     getPlayerRoleDnaDefinition: deps.getPlayerRoleDnaDefinition,
+    getPlayerPlanEvent: deps.sessionFactory?.getPlayerPlanEvent,
     getScheduleSessionEventForDate: deps.getScheduleSessionEventForDate,
     getScheduledSessionTitleForDate: deps.getScheduledSessionTitleForDate,
     getSessionPlannerExerciseLibrary: library.getSessionPlannerExerciseLibrary,

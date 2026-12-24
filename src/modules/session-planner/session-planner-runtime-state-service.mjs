@@ -1,4 +1,5 @@
 import { projectGoalkeeperPlanWrite } from "./session-goalkeeper-plan.mjs";
+import { applySharingToView, projectPlayerSharingWrite } from "./session-player-sharing.mjs";
 import { openSessionSaveReview } from "./session-save-review.mjs";
 import { createSessionPlannerRecoveryController, getSessionPlannerQuotaSnapshotId } from "./session-planner-recovery-controller.mjs";
 import { createSessionLocalReviewService } from "./session-local-review-service.mjs";
@@ -410,12 +411,13 @@ export function createSessionPlannerRuntimeStateService(deps = {}) {
     return mergedState;
   }
 
-  function writeState({ warmUp, goalkeeperPlan } = {}) {
+  function writeState({ warmUp, goalkeeperPlan, playerSharing } = {}) {
     const state = getSessionPlannerState();
     if (!state) return false;
     const restricted = isWarmUpOnlyWriter();
-    if (restricted && (goalkeeperPlan || !warmUp || !getSaveContext()?.ready)) return false;
-    if (goalkeeperPlan && usesSessionJournal() && !getRecoveryContext()?.ready) {
+    const isolated = goalkeeperPlan || playerSharing;
+    if (restricted && (isolated || !warmUp || !getSaveContext()?.ready)) return false;
+    if (isolated && usesSessionJournal() && !getRecoveryContext()?.ready) {
       setSaveStatus("issue", "Central training is still loading. Try saving again.");
       return false;
     }
@@ -427,22 +429,24 @@ export function createSessionPlannerRuntimeStateService(deps = {}) {
       let rawExistingState = null;
       try {
         rawExistingState = win.localStorage.getItem(sessionPlannerStorageKey);
-        if (goalkeeperPlan && !rawExistingState) {
+        if (isolated && !rawExistingState) {
           rawExistingState = win.footballScienceCentralState?.getCachedValue?.(sessionPlannerStorageKey) ?? null;
         }
         previousValue = rawExistingState;
         storedState = rawExistingState ? JSON.parse(rawExistingState) : null;
-        existingState = storedState && !goalkeeperPlan ? cloneState(storedState) : null;
+        existingState = storedState && !isolated ? cloneState(storedState) : null;
       } catch (error) {
-        if (goalkeeperPlan) throw error;
+        if (isolated) throw error;
         existingState = null;
         rawExistingState = null;
       }
       const date = state.selectedDate;
       const projected = goalkeeperPlan
         ? projectGoalkeeperPlanWrite(storedState, date, state.sessions?.[date]?.goalkeeperPlan)
+        : playerSharing ? projectPlayerSharingWrite(storedState, state, playerSharing)
         : restricted ? projectWarmUpWrite(storedState || {}, state, warmUp) : null;
       const nextState = goalkeeperPlan ? state
+        : playerSharing ? applySharingToView(state, projected)
         : projected ? cloneState(projected)
         : existingState ? mergeStateForWrite(existingState, state) : cloneState(state);
       nextValue = JSON.stringify(projected || sessionStateForStorage(nextState, storedState, existingState));

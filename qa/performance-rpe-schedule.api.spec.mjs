@@ -85,19 +85,22 @@ const linkedAccount = {
 
 async function readHome(activities, { standalone = true, squad = true, playerOnly = true, demo = false,
   requestedWeek = week, utc = "2026-12-01T13:00:00Z", assignments = [], rated = [], queries = [],
-  failLookup = false, failPreviousHistory = false, scheduledReads = [] } = {}) {
+  homeActivities, readPlans, team = true, failLookup = false, failPreviousHistory = false, scheduledReads = [] } = {}) {
   const subject = demo ? `performance-qa-${actorId}` : playerId;
   const handler = playerRpe.createRpeResponseHandler({
     standalone,
     now: () => new Date(utc),
     readActor: async () => ({ id: actorId, status: "active", role: "guest", playerOnly }),
-    readSources: async (from, until) => ({
+    readPlans,
+    readSources: async (from, until, options) => ({
+      ...(options?.includeHome && { homeActivities }),
       activities: activities.filter(({ date }) => date >= from && date < until),
       players: [{ id: playerId }], subjectKeys: new Set([`player:${playerId}`]),
       squadPlayerIds: new Set(squad ? [playerId] : []),
     }),
     readRows: async (table, params) => {
       queries.push({ table, params });
+      if (table === "platform_teams") return { ok: true, rows: team ? [{ id: linkedAccount.team_id }] : [] };
       if (table === "performance_player_accounts") return { ok: true, rows: [linkedAccount] };
       if (table === "performance_rpe_checkins") return failLookup ? { ok: false, status: 503 } : { ok: true, rows: assignments };
       throw new Error(`Unexpected lookup: ${table}`);
@@ -261,4 +264,52 @@ test("Staff sees actual RPE responses with automatic opening and preserves manua
   expect((await open(training.id)).status).toBe(409);
   expect(reads).toEqual(["read_performance_player_checkins"]);
   expect((await open(recovery.id)).payload.opened).toEqual(["awaiting"]);
+});
+
+test("Home shows a club week of team events, separate from Performance ratings and private content", async () => {
+  const lift = { ...training, id: "lift", title: "Lift", time: "11:30" };
+  const trip = { ...training, id: "flight", type: "travel", title: "Travel", time: "15:30", note: "secret" };
+  const meal = { ...trip, time: "12:00", id: "meal", type: "other", title: "Lunch" };
+  const homeActivities = [
+    trip, lift, training, meal,
+    { ...trip, id: "other-week", date: end }, { ...trip, id: "future", date: "2026-12-05", time: "" },
+    ...[{ visibility: "staff" }, { type: "other" }, { teamId: "wrong" }, { playerId: "someone" },
+      { visibility: "private" }, { draft: true }, { status: "canceled" }, { visibleToPlayers: false },
+      { type: "unknown" }, { private: true }, { staffOnly: true }, { externalId: "external" }]
+      .map((fields, i) => ({ ...trip, id: "hidden-" + i, title: "secret", ...fields })),
+  ];
+  const source = await performanceSources.readPerformanceSources(week, end, async key => ({
+    value: JSON.stringify(key === "football-player-profiles-v1" ? { players: [{ id: playerId }] } : { events: homeActivities }),
+  }), { includeHome: true });
+  expect(source.activities.map(row => row.title)).toEqual(["Lift", "Training"]);
+  const plan = { matchDay: "MD-3", blocks: [{ label: "Warm up", title: "Ball control" }] };
+  const readPlans = async () => new Map([["training", plan], ["flight", plan]]);
+  const result = await readHome(source.activities, { homeActivities: source.homeActivities, readPlans });
+  expect(result.homeSchedule.week).toBe(week);
+  expect(result.homeSchedule.days).toHaveLength(7);
+  expect(result.homeSchedule.days[1]).toEqual({ date: training.date, activities: [
+    { type: "training", title: "Training", time: "10:00", plan },
+    { type: "training", title: "Lift", time: "11:30" },
+    { type: "other", title: "Lunch", time: "12:00" },
+    { type: "travel", title: "Travel", time: "15:30" },
+  ] });
+  expect(result.homeSchedule.days[5].activities).toEqual([{ type: "travel", title: "Travel", time: null }]);
+  expect(JSON.stringify(result.homeSchedule)).not.toContain("secret");
+  expect(result.todaySchedule.activities).toHaveLength(2);
+  expect(result.rpe).toEqual([]);
+});
+
+test("Home plans require current week, active Courage Squad binding and player app. Read failures keep check-ins", async () => {
+  let calls = 0;
+  const options = { homeActivities: [training], readPlans: async () => { calls++; throw new Error("Unavailable"); } };
+  for (const denied of [{ squad: false }, { team: false }, { standalone: false }, { playerOnly: false },
+    { demo: true }, { requestedWeek: end }]) {
+    const result = await readHome([training], { ...options, ...denied });
+    expect(result).not.toHaveProperty("homeSchedule");
+  }
+  expect(calls).toBe(0);
+  const result = await readHome([training], { ...options, utc: "2026-12-01T20:00:00Z" });
+  expect(calls).toBe(1);
+  expect(result.rpe[0].activityId).toBe(training.id);
+  expect(result.homeSchedule.days[1].activities).toEqual(result.todaySchedule.activities);
 });

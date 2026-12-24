@@ -1,6 +1,7 @@
 import { goalkeeperFocusFields } from "./session-goalkeeper-focus.mjs";
 import { preserveOmittedTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
 import { isValidGoalkeeperDiagram } from "./session-goalkeeper-pitch.mjs";
+import { privateSession } from "./session-player-sharing.mjs";
 
 export const goalkeeperPlanLimits = Object.freeze({ blocks: 40, title: 160, minutes: 180, text: 4000 });
 
@@ -114,7 +115,7 @@ export function restoreSessionWithGoalkeeperPlan(current, snapshot, date, { undo
     const preservePlan = current?.goalkeeperPlan && !Object.hasOwn(snapshot, "goalkeeperPlan");
     const blocks = preserveOmittedTeamGoalkeeperRequirements(snapshot.blocks, current?.blocks);
     return {
-      ...snapshot, date,
+      ...privateSession(snapshot), date,
       ...(blocks === snapshot.blocks ? {} : { blocks }),
       ...(preservePlan ? { goalkeeperPlan: current.goalkeeperPlan } : {}),
     };

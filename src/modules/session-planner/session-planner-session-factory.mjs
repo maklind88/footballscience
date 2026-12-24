@@ -1,3 +1,5 @@
+import { eligiblePlayerPlanEvent } from "./session-player-sharing.mjs";
+
 function defaultFormatDateValue(date = new Date()) {
   if (typeof date === "string") {
     return date;
@@ -136,6 +138,7 @@ export function createSessionPlannerSessionFactory(options = {}) {
     createDefaultSession,
     createEmptySession,
     createSessionForNewPlan,
+    getPlayerPlanEvent: date => isOffDate(date) ? null : eligiblePlayerPlanEvent(getScheduleEventsForDate(date), date),
     getPeriodizationOverride,
     isGeneratedDefaultSession,
     isOffDate,

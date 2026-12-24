@@ -117,23 +117,28 @@ async function readArchivedPerformanceSources(from, end, { player, through }, re
   };
 }
 
-async function readPerformanceActivities(week, end, readState = readSnapshot) {
+async function readScheduleActivities(week, end, readState) {
   const scheduleEntry = await readState(scheduleKey);
   const schedule = scheduleEntry && !scheduleEntry.removed ? JSON.parse(scheduleEntry.value) : null;
   if (!Array.isArray(schedule?.events)) throw new Error("Central Performance sources are incomplete.");
   return uniqueById(schedule.events)
-    .filter(({ id, date, type, archivedAt, deletedAt }) =>
-      id.length <= 180 && activityTypes.has(type) && typeof date === "string" &&
+    .filter(({ id, date, archivedAt, deletedAt }) =>
+      id.length <= 180 && typeof date === "string" &&
       /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= week && date < end && !archivedAt && !deletedAt
     );
 }
 
-async function readPerformanceSources(week, end, readState = readSnapshot, { squadOnly = true } = {}) {
-  const [squad, activities, { selectActivePerformanceProfiles, selectPerformanceSquadPlayers }] = await Promise.all([
-    readRosterState(readState), readPerformanceActivities(week, end, readState),
+async function readPerformanceActivities(week, end, readState = readSnapshot) {
+  return (await readScheduleActivities(week, end, readState)).filter(({ type }) => activityTypes.has(type));
+}
+
+async function readPerformanceSources(week, end, readState = readSnapshot, { squadOnly = true, includeHome = false } = {}) {
+  const [squad, schedule, { selectActivePerformanceProfiles, selectPerformanceSquadPlayers }] = await Promise.all([
+    readRosterState(readState), readScheduleActivities(week, end, readState),
     import("../../src/modules/performance/performance-squad-roster.mjs"),
   ]);
 
+  const activities = schedule.filter(({ type }) => activityTypes.has(type));
   const squadPlayers = selectPerformanceSquadPlayers(squad);
   const players = squadOnly ? squadPlayers : selectActivePerformanceProfiles(squad);
   const squadPlayerIds = new Set(squadPlayers.map(({ id }) => id));
@@ -143,11 +148,12 @@ async function readPerformanceSources(week, end, readState = readSnapshot, { squ
     .map((role) => `role:${role}`);
   const activityIds = activities.map(({ id }) => id);
 
-  return { players, squadPlayerIds, activities, subjectKeys: new Set(["team", ...playerKeys, ...roleKeys]), activityIds: new Set(activityIds) };
+  return { players, squadPlayerIds, activities, ...(includeHome && { homeActivities: schedule }),
+    subjectKeys: new Set(["team", ...playerKeys, ...roleKeys]), activityIds: new Set(activityIds) };
 }
 
-function readPlayerPortalSources(week, end) {
-  return readPerformanceSources(week, end, readSnapshot, { squadOnly: false });
+function readPlayerPortalSources(week, end, { includeHome = false } = {}) {
+  return readPerformanceSources(week, end, readSnapshot, { squadOnly: false, includeHome });
 }
 
 module.exports = {

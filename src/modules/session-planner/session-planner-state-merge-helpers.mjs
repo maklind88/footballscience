@@ -2,6 +2,7 @@ import { defaultParseTimestampMs } from "./session-planner-defaults.mjs";
 import { compareSessionPlannerWarmUpOrder } from "./session-planner-medical-block-rules.mjs";
 import { normalizeGoalkeeperPlan } from "./session-goalkeeper-plan.mjs";
 import { preserveOmittedTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
+import { playerPlanShareFields, privateSession } from "./session-player-sharing.mjs";
 
 function defaultFormatDateValue(value = new Date()) {
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
@@ -75,7 +76,7 @@ export function createSessionPlannerStateMergeHelpers(options = {}) {
     ? options.shouldClearSessionForDate
     : () => false;
 
-  function cloneSessionPlannerSession(session = {}) {
+  function cloneSessionPlannerSession(session = {}, expectedDate = session.date) {
     const date = session.date || formatDateValue(new Date());
     const blocks = Array.isArray(session.blocks) ? session.blocks.map(createBlock).sort(compareSessionPlannerWarmUpOrder) : [];
     const selectedBlockId = blocks.some((block) => block.id === session.selectedBlockId)
@@ -93,6 +94,7 @@ export function createSessionPlannerStateMergeHelpers(options = {}) {
       theme: session.theme || "",
       selectedBlockId,
       blocks,
+      ...playerPlanShareFields(session, expectedDate),
       ...(session.goalkeeperPlan ? { goalkeeperPlan: normalizeGoalkeeperPlan(session.goalkeeperPlan) } : {}),
     };
   }
@@ -317,7 +319,7 @@ export function createSessionPlannerStateMergeHelpers(options = {}) {
     if (!filteredSession.blocks.some((block) => block.id === filteredSession.selectedBlockId)) {
       filteredSession.selectedBlockId = filteredSession.blocks[0]?.id ?? "";
     }
-    return filteredSession;
+    return filteredSession.blocks.length ? filteredSession : privateSession(filteredSession);
   }
 
   function mergeSessionPlannerSessionForWrite(existingSession, incomingSession, dateValue, canReduceBlocks = false, deletedBlockIds = new Set()) {
@@ -347,8 +349,10 @@ export function createSessionPlannerStateMergeHelpers(options = {}) {
         ? existing.selectedBlockId
         : blocks[0]?.id ?? "";
     return {
-      ...existing,
-      ...incoming,
+      ...privateSession(existing),
+      ...privateSession(incoming),
+      ...(blocks.length && existing.id === incoming.id && incoming.date === dateValue
+        ? playerPlanShareFields(existing, dateValue) : {}),
       title: isSessionPlannerBlockFieldEmptyValue(incoming.title) && !isSessionPlannerBlockFieldEmptyValue(existing.title)
         ? existing.title
         : incoming.title,
@@ -366,7 +370,7 @@ export function createSessionPlannerStateMergeHelpers(options = {}) {
     const selectedDate = source.selectedDate || fallback.selectedDate;
     const sessions = {};
     Object.entries(source.sessions ?? {}).forEach(([dateValue, session]) => {
-      const clonedSession = cloneSessionPlannerSession({ ...session, date: session.date || dateValue });
+      const clonedSession = cloneSessionPlannerSession({ ...session, date: session.date || dateValue }, session.date ? dateValue : null);
       sessions[dateValue] = shouldClearSessionForDate(dateValue, clonedSession)
         ? { ...createEmptySession(dateValue),
             ...(clonedSession.goalkeeperPlan ? { goalkeeperPlan: clonedSession.goalkeeperPlan } : {}) }
@@ -442,7 +446,7 @@ export function createSessionPlannerStateMergeHelpers(options = {}) {
         !canReduceSessionPlannerBlocksForDate(current, dateValue)
       ) {
         merged.sessions[dateValue] = {
-          ...backupSessionWithoutDeletedBlocks,
+          ...privateSession(backupSessionWithoutDeletedBlocks),
           blocks: preserveOmittedTeamGoalkeeperRequirements(backupSessionWithoutDeletedBlocks.blocks, currentSession?.blocks),
           ...(currentSession?.goalkeeperPlan ? { goalkeeperPlan: currentSession.goalkeeperPlan } : {}),
         };

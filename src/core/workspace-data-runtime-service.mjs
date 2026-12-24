@@ -80,7 +80,7 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
         const saved = win.localStorage.getItem(key);
         if (saved) call("rawDataSafetySetItem", key, mergeScheduleStatePreservingLocalUi(JSON.stringify(state), saved));
       } else {
-        call("rawDataSafetySetItem", key, JSON.stringify(state));
+        call("rawDataSafetySetItem", key, JSON.stringify(state), { preservePendingObject: key === deps.scoutingStorageKey });
       }
     }
   }
@@ -88,7 +88,9 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
   function normalizeReadCache(key, raw, state) {
     if (usesTabView(key)) return;
     const value = JSON.stringify(state);
-    if (raw !== value) call("rawDataSafetySetItem", key, value, { normalizeView: true });
+    if (raw !== value) call("rawDataSafetySetItem", key, value, {
+      normalizeView: true, preservePendingObject: key === deps.scoutingStorageKey,
+    });
   }
 
   function getPeriodizationDay(dateValue) {
@@ -369,9 +371,6 @@ export function createWorkspaceDataRuntimeService(deps = {}) {
       return nextState;
     } catch {
       const state = call("cloneScoutingState", deps.defaultScoutingState);
-      try {
-        normalizeReadCache(deps.scoutingStorageKey, null, state);
-      } catch {}
       return restoreTabView(deps.scoutingStorageKey, state);
     }
   }

@@ -143,6 +143,7 @@ export function createCentralRuntimeFacade(deps = {}) {
     dashboardPresentationStorageKey: storageKeys.dashboardPresentationStorageKey,
     gameplanStorageKey: storageKeys.gameplanStorageKey,
     scheduleStorageKey: storageKeys.scheduleStorageKey,
+    scoutingStorageKey: storageKeys.scoutingStorageKey,
     getSessionPlannerLocalUiState,
     sessionPlannerStorageKey: storageKeys.sessionPlannerStorageKey,
     setPiecesRoomStorageKey: storageKeys.setPiecesRoomStorageKey,

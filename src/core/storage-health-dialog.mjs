@@ -101,6 +101,10 @@ export async function openStorageHealth(options) {
   if (Number.isInteger(mirror.exerciseCount)) add(`Library: ${mirror.exerciseCount} exercises. Backup: ${mirror.backupExerciseCount} exercises.`);
   if (mirror.status !== "missing") add("These are legacy localStorage copies. Matching copies alone do not prove that the server has saved the library.");
   add(`Pending module markers for this account/team: ${report.pendingForCurrentScope ?? "Unavailable"}. This is not a count of individual edits or proof they are saved locally.`);
+  const scouting = options.getScoutingConflict?.();
+  if (scouting) {
+    add(`Scouting needs review. A pending change is based on version ${scouting.base}. The team has reached version ${scouting.latest}. Keep this browser data until the changes have been compared.`);
+  }
   add(`Recovery copies in local browser storage: ${report.recoveryCopies}. The IndexedDB summary below counts stored rows, not individual recovery dates or confirmed conflicts.`);
   add("IndexedDB: approximate JSON sizes in the known Safety/Sessions, Library, Medical recovery, additional saved-copy and separate recovery-draft databases, across accounts on this browser. Binary payload bytes are counted separately without decoding. This is not physical disk usage or proof of central saving. Other databases and media are outside this check.");
   const rotation = options.getSnapshotRotation?.();

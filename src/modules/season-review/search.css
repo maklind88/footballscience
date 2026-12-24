@@ -23,29 +23,82 @@
 @container (min-width: 38rem) {
   .season-review .sr-search-bar { grid-template-columns: minmax(0, 1fr) auto; }
 }
-.season-review .sr-journal-head { padding-block-end: .3rem; }
-.season-review .sr-journal-head h2 { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.season-review .sr-journal-head {
+  position: relative;
+  z-index: 1;
+  padding-block-end: .95rem;
+}
+.season-review .sr-journal-head h2 {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  font-size: 1.12rem;
+  font-variant-numeric: tabular-nums;
+}
+.season-review .sr-journal-head h2 .sr-icon { color: var(--sr-accent); }
 .season-review .sr-journal-head button[data-sr-action=find] {
   display: inline-flex;
   align-items: center;
-  gap: .4rem;
-  padding-inline: .45rem;
+  gap: .45rem;
+  min-height: 2.4rem;
+  padding-inline: .8rem;
   color: var(--sr-muted);
+  border-color: var(--sr-rule);
+  background: var(--sr-paper);
 }
-.season-review .sr-journal-head button[aria-expanded=true] { color: var(--sr-accent); background: var(--sr-tint); }
-.season-review .sr-search [data-sr-filters] { padding-block: .6rem; }
-.season-review .sr-first-note {
-  margin: clamp(1.75rem, 8vh, 6rem) auto;
-  text-align: center;
-  max-width: 28rem;
+.season-review .sr-journal-head button[data-sr-action=find]:is(:hover,[aria-expanded=true]) {
+  color: var(--sr-accent);
+  border-color: currentColor;
+  text-decoration: none;
 }
-.season-review .sr-first-note svg { color: var(--sr-accent); margin-bottom: .8rem; }
-.season-review .sr-first-note h3 { font-size: clamp(1.25rem, 3.2cqw, 1.65rem); }
-.season-review .sr-first-note p { margin: .55rem auto 1.3rem; color: var(--sr-muted); max-width: 23rem; }
-.season-review .sr-first-note .sr-primary { padding-inline: 1.4rem; }
-.season-review .sr-search:has([data-sr-filters]:not([hidden])) .sr-first-note { margin: 0 0 .8rem; text-align: start; max-width: none; }
-.season-review .sr-search:has([data-sr-filters]:not([hidden])) .sr-first-note :is(h3, p, svg) { display: none; }
-.season-review .sr-row.sr-journal-note { margin: 0; padding: 0; --date-width: 9rem; }
+.season-review .sr-search [data-sr-filters] { padding-block-end: .6rem; }
+.season-review .sr-search:has(.sr-first-note):has([data-sr-filters][hidden]) {
+  position: relative;
+  overflow: clip;
+  background: linear-gradient(110deg, var(--sr-paper) 43%, var(--sr-tint) 100%);
+}
+.season-review .sr-first-copy {
+  position: relative;
+  padding: clamp(.9rem, 2.7cqw, 3.25rem) 0 clamp(2rem, 4cqw, 4.5rem) clamp(0rem, 1.3cqw, 1.25rem);
+  max-width: 56%;
+  z-index: 1;
+}
+.season-review .sr-journal-art {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+  top: 53%;
+  right: 1%;
+  transform: translateY(-50%);
+  width: min(45%, 41rem);
+  color: var(--sr-accent);
+}
+.season-review .sr-book { filter: drop-shadow(0 10px 10px #13394520); }
+.season-review .sr-first-note h3 {
+  font-size: clamp(1.55rem, 2.65cqw, 2.4rem);
+  font-weight: 710;
+  letter-spacing: -.04em;
+  line-height: 1.16;
+  text-wrap: balance;
+}
+.season-review .sr-first-note p {
+  margin: .75rem 0 1.6rem;
+  color: var(--sr-muted);
+  max-width: 33rem;
+  text-wrap: pretty;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+.season-review .sr-first-note button.sr-primary { padding-inline: 1.2rem; min-height: 2.9rem; font-size: .94rem; }
+.season-review .sr-search:has([data-sr-filters]:not([hidden])) .sr-first-copy { max-width: none; padding: 0 0 .7rem; }
+.season-review .sr-search:has([data-sr-filters]:not([hidden])) .sr-first-note :is(h3, p, .sr-journal-art) { display: none; }
+@container (max-width: 40rem) {
+  .season-review .sr-first-copy { max-width: 100%; padding: .45rem .25rem 1rem; }
+  .season-review .sr-first-note p { font-size: .94rem; max-width: 26rem; margin-block: .65rem 1.2rem; }
+  .season-review .sr-first-note .sr-primary { width: 100%; }
+  .season-review .sr-journal-art { display: none; }
+}
+.season-review .sr-row.sr-journal-note { margin: 0; padding: 0; --date-width: clamp(8rem, 14cqw, 12.5rem); }
 .season-review .sr-journal-note summary {
   list-style: none;
   display: grid;
@@ -71,7 +124,22 @@
 .season-review .sr-journal-note details[open] summary::after { transform: rotate(225deg); }
 .season-review .sr-journal-note summary:hover { color: var(--sr-accent); }
 .season-review .sr-note-date small { font-size: .84rem; color: var(--sr-accent); font-weight: 570; font-variant-numeric: tabular-nums; }
-.season-review .sr-entry-text { white-space: pre-wrap; }
+.season-review .sr-entry-text { white-space: pre-wrap; max-width: 87ch; }
+.season-review .sr-note-body > p { max-width: 80ch; line-height: 1.65; }
+.season-review .sr-journal-note:has(details[open]) .sr-entry-text { font-weight: 540; }
+.season-review .sr-journal-note :is(summary:hover, details[open] summary)::after { border-color: var(--sr-accent); }
+.season-review .sr-search .sr-row:not(.sr-journal-note) p { max-width: 87ch; }
+.season-review .sr-note-date small { display: inline-flex; align-items: center; gap: .6rem; }
+.season-review .sr-note-date small::before {
+  content: "";
+  flex: none;
+  width: .45rem;
+  height: .45rem;
+  border-radius: 50%;
+  background-color: var(--sr-accent);
+  box-shadow: 0 0 0 .22rem var(--sr-tint);
+  margin-inline-start: .25rem;
+}
 .season-review .sr-journal-note details:not([open]) .sr-entry-text {
   display: -webkit-box;
   overflow: hidden;

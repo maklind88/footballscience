@@ -5,6 +5,7 @@ import { renderDocument } from "./document.mjs";
 import { carryAction, follow } from "./follow-list.mjs";
 import { renderSeasonSummary } from "./summary.mjs";
 import { button, caption, displayDate, e, seasonDates, targetSeasons } from "./ui.mjs";
+import { icon } from "./visuals.mjs";
 
 const pages = { reflections: "Reflections", follow: "Follow-up", summary: "Summary" };
 
@@ -26,7 +27,7 @@ export function workspace(state) {
     inReviewScope(model, n) && !n.archivedAt && n.seasonId === season?.id);
   return `<div class="sr-between sr-navigation">
     <nav aria-label="Season Review">${Object.entries(pages).map(([key, label]) =>
-      `<button type="button" data-sr-action="page" data-ref="${key}" ${active === key ? 'aria-current="page"' : ""}>${label}${
+      `<button type="button" data-sr-action="page" data-ref="${key}" ${active === key ? 'aria-current="page"' : ""}>${icon(key)}${label}${
         key === "follow" && due ? `<span class="sr-due-count" aria-hidden="true" title="${due} due">${due}</span>` : ""}</button>`
     ).join("")}</nav>
     ${season && !reading && !empty ? button("add", "Add Reflection", "", "sr-primary") : ""}
@@ -54,14 +55,14 @@ function documents(state) {
   const { model, season } = state;
   if (state.parsed && model.document?.seasonId === season.id) {
     return `<section class="sr-panel sr-between sr-library">
-      <div class="sr-grow">${caption("Season document", "Read only")}
+      <div class="sr-grow"><div class="sr-library-label">${icon("summary")}Season document</div>
         <h3>${e(state.parsed.headings[0]?.text || season.label)}</h3></div>
-      ${button("original", "Open document", season.id + "/index")}
+      <div class="sr-tools">${button("original", "Open document", season.id + "/index")}<small>Read only</small></div>
     </section>`;
   }
   if (!canImportOriginal(model, season)) return "";
   const general = Array.isArray(model.additionalOriginals);
-  return `<details class="sr-panel sr-import"><summary>Import season reflection</summary>
+  return `<details class="sr-panel sr-import"><summary>${icon("import")}Import season reflection</summary>
     <p>Choose ${general ? "a text (.txt) or Markdown (.md) file" : "the original Markdown file"} for ${e(season.label)}.
       Preview it before saving a private, read-only copy.</p>
     ${button("choose", "Choose file")}<input type="file" accept=".md,.markdown,text/markdown${general ? ",.txt,text/plain" : ""}" aria-label="Season reflection file" hidden>
@@ -72,7 +73,7 @@ function previousSeasons({ model, season }) {
   const previous = model.seasons.filter(s => inReviewScope(model, s) && s.endsOn < season.startsOn)
     .sort((a, b) => b.endsOn.localeCompare(a.endsOn));
   if (!previous.length) return "";
-  return `<section class="sr-panel sr-library sr-between"><h3>Previous seasons</h3>
+  return `<section class="sr-panel sr-library sr-between"><h3 class="sr-library-label">${icon("previous")}Previous seasons</h3>
     <div class="sr-tools">${previous.map(s => button("open-season", "Open " + s.label, s.id, "sr-link")).join("")}</div>
   </section>`;
 }
@@ -80,9 +81,15 @@ function previousSeasons({ model, season }) {
 function summary(state) {
   const output = renderSeasonSummary(state, carryAction(state));
   const document = documents(state);
-  const empty = `<section class="sr-panel sr-summary-empty"><h2>Season Summary</h2>
-    <p>Your reflections and check-ins will appear here as the season unfolds.</p></section>`;
-  return (output || (state.parsed ? "" : empty)) + document + previousSeasons(state);
+  const previous = previousSeasons(state);
+  const empty = `<section class="sr-panel sr-summary-empty">
+    ${icon("summary")}<h2>Season Summary</h2>
+    <p>Your first reflection will appear here. You can also include lessons from your check-ins.</p></section>`;
+  const documentOnly = !output && state.parsed;
+  const main = documentOnly ? document : output || empty;
+  const library = (documentOnly ? "" : document) + previous;
+  return `<div class="sr-summary-layout">${main}${library
+    ? `<aside aria-label="Season documents and history">${library}</aside>` : ""}</div>`;
 }
 
 function reader(state) {

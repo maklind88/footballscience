@@ -55,7 +55,7 @@ test("Only a reached match milestone prompts confirmation, missing or partial sc
     assert.equal(selected, season);
     return 10;
   } });
-  assert.match(html, /Due now[\s\S]*data-sr-action="checkin"[\s\S]*Has match 10 been played\?/);
+  assert.match(html, /Due now[\s\S]*Has match 10 been played\?[\s\S]*data-sr-action="checkin"/);
   assert.doesNotMatch(html, /Overdue|Upcoming|Match follow-ups/);
   assert.doesNotMatch(render({ ...view, today: prior.endsOn, matchCount: () => 20 }), /Due now/);
 });

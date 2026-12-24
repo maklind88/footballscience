@@ -33,6 +33,15 @@ test("Season Summary waits for the first entry and only renders a season in the 
   assert.equal(render(model, { ...current, id: "missing" }), "");
 });
 
+test("A lesson and its originating reflection have distinct previews", () => {
+  const html = render(review([{ ...note, lesson: "Give them time to reflect" }]));
+  const previews = [...html.matchAll(/<summary>([\s\S]*?)<\/summary>/g)].map(match => match[1]);
+  assert.equal(previews.length, 2);
+  assert.match(previews[0], /Give them time to reflect/);
+  assert.match(previews[1], /First observation/);
+  assert.doesNotMatch(previews[1], /Give them time to reflect/);
+});
+
 test("The summary groups original observations, reasons, decisions and lessons without ranking the coach", () => {
   const model = review([
     { ...note, category: "Improve", source: "Captain", decision: "Ask each group first", rationale: "Give everyone time", lesson: "Early idea" },

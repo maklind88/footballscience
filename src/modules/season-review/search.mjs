@@ -1,3 +1,4 @@
+import { icon, journalArt } from "./visuals.mjs";
 import { categories, sources, originalsOf, inReviewScope as inScope } from "./domain.mjs";
 import { savedSummary } from "./summary.mjs";
 import { areaLabel, areas, button, caption, displayDate, e, select, targetSeasons } from "./ui.mjs";
@@ -39,10 +40,9 @@ export function reflections(state, empty) {
   const legacy = model.reflections.some(note => inScope(model, note) && (note.area || note.category || note.source));
   return `<section class="sr-panel sr-search">
     <div class="sr-between sr-journal-head">
-      <h2>${e(season.label)}</h2>
+      <h2>${icon("calendar")}${e(season.label)}</h2>
       ${searchable ? `<button type="button" class="sr-link" data-sr-action="find" aria-expanded="${finding}" aria-controls="sr-find">
-        <svg viewBox="0 0 24 24" aria-hidden="true" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
-        <circle cx="10.5" cy="10.5" r="7"></circle><path d="M16 16l5 5"></path></svg>Search</button>` : ""}
+        ${icon("search")}Search</button>` : ""}
     </div>
     <div id="sr-find" data-sr-filters ${finding ? "" : "hidden"}>
       <div class="sr-search-bar">
@@ -62,13 +62,12 @@ export function reflections(state, empty) {
       </details>
     </div>
     ${empty ? `<div class="sr-first-note">
-      <svg viewBox="0 0 32 32" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 6V4H6a2 2 0 0 0-2 2v20a2 2 0 0 0 2 2h17a2 2 0 0 0 2-2v-9M9 4v24"/>
-        <path d="M14 21l1-5L26 5a2.7 2.7 0 0 1 4 4L19 20zM24 7l4 4"/>
-      </svg>
-      <h3>What’s worth remembering?</h3>
-      <p>Jot down a thought from training, a match or a conversation.</p>
-      ${button("add", "Add Reflection", "", "sr-primary")}
+      <div class="sr-first-copy">
+        <h3>What’s worth remembering?</h3>
+        <p>Capture a thought from training, a match or a conversation.</p>
+        ${button("add", "Add Reflection", "", "sr-primary")}
+      </div>
+      ${journalArt}
     </div>` : ""}
     <div data-sr-results tabindex="-1" role="region" aria-label="Search results">${renderResults(scope)}</div>
   </section>`;

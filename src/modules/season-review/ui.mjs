@@ -1,3 +1,4 @@
+import { icon } from "./visuals.mjs";
 export { calendarYear as includesYear, targetSeasons } from "./domain.mjs";
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 
@@ -27,7 +28,7 @@ export function select(name, label, items, value, blank = "", required = false) 
 }
 
 export function button(action, label, ref = "", style = "") {
-  return `<button type="button" data-sr-action="${action}" data-ref="${e(ref)}" class="${style}">${e(label)}</button>`;
+  return `<button type="button" data-sr-action="${action}" data-ref="${e(ref)}" class="${style}">${action === "add" ? icon("plus") : ""}${e(label)}</button>`;
 }
 
 export function caption(...parts) {

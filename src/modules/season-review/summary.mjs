@@ -125,8 +125,7 @@ function reflection(note, context) {
 }
 
 function highlight(notes, linked) {
-  const learned = notes.find(n => n.lesson);
-  if (learned) return ["Latest lesson", learned.lesson];
+  // Lessons already have their own row. Keep the original thought or its outcome visible here.
   const effect = latestEffect(notes.flatMap(note => linked.get(note.id).flatMap(f => f.checks)));
   if (effect) return ["Recorded effect", effect.effect];
   const decision = notes.find(n => n.decision);

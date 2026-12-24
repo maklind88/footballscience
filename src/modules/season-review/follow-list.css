@@ -1,20 +1,34 @@
 .season-review .sr-follow-list > section + section { margin-top: 1.45rem; }
 .season-review .sr-follow-list :is(h2, h3) { font-size: 1.04rem; }
 .season-review .sr-follow-list .sr-follow {
-  display: flow-root;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 1.5rem;
   padding: .65rem 0;
   margin: 0;
   border: 0;
 }
-.season-review .sr-follow-list .sr-follow + .sr-follow { border-top: 1px solid var(--sr-border); }
+.season-review .sr-follow-list .sr-follow + .sr-follow { border-top: 1px solid var(--sr-rule); }
 .season-review .sr-follow-list .sr-follow:last-child { padding-bottom: 0; }
-.season-review .sr-follow-actions {
-  float: inline-end;
-  margin-inline-start: 1rem;
-  max-width: 40%;
+.season-review .sr-follow-list .sr-group-title { gap: .6rem; min-height: 2.2rem; }
+.season-review .sr-group-title span {
+  font-size: .8rem;
+  font-weight: 630;
+  line-height: 1.65;
+  min-width: 1.55rem;
+  padding-inline: .4rem;
+  text-align: center;
+  border-radius: .5rem;
+  background: var(--sr-wash);
+  color: var(--sr-muted);
 }
+.season-review .sr-agenda-due .sr-group-title span { background: var(--sr-paper); color: var(--sr-accent); }
+.season-review .sr-follow-list .sr-agenda-due { margin-inline: -.9rem; padding-inline: .9rem; }
+.season-review .sr-follow-actions { justify-self: end; }
+.season-review .sr-follow-actions button { min-width: 5.8rem; }
+.season-review .sr-follow-list .sr-follow-group .sr-follow-detail:not([open]) + .sr-follow-actions .sr-link { display: none; }
 .season-review .sr-follow-list .sr-due-actions { gap: .2rem .85rem; justify-content: flex-end; }
-.season-review .sr-follow-group .sr-follow:not(:has(.sr-follow-detail[open])) .sr-due-actions .sr-link { display: none; }
 .season-review .sr-follow-list .sr-follow-group .sr-primary {
   background: transparent;
   border-color: var(--sr-border);
@@ -23,7 +37,7 @@
 .season-review .sr-follow-list .sr-follow-group .sr-primary:hover { background: var(--sr-wash); }
 .season-review .sr-follow-detail > summary {
   display: grid;
-  grid-template-columns: auto minmax(7rem, 10rem) minmax(0, 1fr);
+  grid-template-columns: auto clamp(9.6rem, 15cqw, 13rem) minmax(0, 1fr) auto;
   gap: .5rem;
   align-items: center;
   list-style: none;
@@ -31,7 +45,7 @@
   padding: .28rem 0;
   font-size: .94rem;
   line-height: 1.45;
-  font-weight: 550;
+  font-weight: 500;
   color: var(--sr-ink);
 }
 .season-review .sr-follow-detail > summary::-webkit-details-marker { display: none; }
@@ -56,22 +70,56 @@
 }
 .season-review .sr-follow-detail[open] .sr-follow-title { white-space: pre-wrap; }
 .season-review .sr-follow-body {
-  clear: both;
+  max-width: 84ch;
   padding: .45rem 0 .8rem 1.6rem;
   font-size: .92rem;
 }
 .season-review .sr-follow-body h4 { margin: .8rem 0 .35rem; font-weight: 620; font-size: .88rem; }
 .season-review .sr-follow-body .sr-tools { gap: .25rem 1rem; }
-.season-review .sr-follow-body .sr-previous-checkin { padding-top: .8rem; margin-top: .8rem; border-top: 1px solid var(--sr-border); }
-@container (max-width: 49rem) {
-  .season-review .sr-follow-detail > summary { grid-template-columns: auto minmax(0, 1fr); row-gap: .15rem; }
-  .season-review .sr-follow-detail > summary::before { grid-row: span 2; }
-  .season-review .sr-follow-list .sr-due-actions { flex-direction: column; gap: 0; }
-  .season-review .sr-follow-actions { margin-inline-start: .6rem; }
-  .season-review .sr-follow-body { padding-inline-start: 0; }
+.season-review .sr-follow-body .sr-previous-checkin { padding-top: .8rem; margin-top: .8rem; border-top: 1px solid var(--sr-rule); }
+.season-review .sr-follow-detail > summary .sr-repeat {
+  display: flex;
+  align-items: center;
+  gap: .42rem;
+  color: var(--sr-muted);
+  font-weight: 470;
+  width: 9.4rem;
+  padding-inline-start: .6rem;
 }
-@container (max-width: 28rem) {
-  .season-review .sr-follow-detail > summary { font-size: .9rem; }
-  .season-review .sr-follow-detail > summary::before { margin-inline: 0 .12rem; }
-  .season-review .sr-follow-actions button { font-size: .81rem; padding-inline: .5rem; }
+.season-review .sr-repeat .sr-icon { width: 1rem; height: 1rem; }
+.season-review .sr-follow-detail[open] .sr-follow-title { font-weight: 620; }
+.season-review .sr-follow-detail[open] .sr-follow-body { margin-block-start: .2rem; }
+.season-review .sr-follow-list .sr-follow-empty { padding-block: clamp(.75rem, 2cqw, 2rem); }
+.season-review .sr-follow-empty > button { margin-top: 1rem; }
+@container (width > 62rem) {
+  .season-review .sr-follow-list .sr-follow:has(.sr-due-actions) {
+    grid-template-columns: minmax(0, 1fr) 12.7rem;
+  }
+}
+@container (max-width: 62rem) {
+  .season-review .sr-follow-list .sr-follow { column-gap: .8rem; }
+  .season-review .sr-follow-detail > summary { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: .22rem; }
+  .season-review .sr-follow-detail > summary::before { grid-row: span 2; }
+  .season-review .sr-follow-detail > summary .sr-repeat { grid-area: 1/3; width: auto; }
+  .season-review .sr-follow-title { grid-area: 2/2/auto/-1; }
+  .season-review .sr-follow-list .sr-due-actions { gap: .25rem .85rem; }
+}
+@container (max-width: 42rem) {
+  .season-review .sr-follow-list .sr-follow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .45rem;
+    padding-block: .85rem;
+  }
+  .season-review .sr-follow-list .sr-follow-actions { justify-self: start; }
+  .season-review .sr-follow-list .sr-due-actions { justify-content: start; }
+  .season-review .sr-follow-detail > summary::before { margin-inline: .1rem .35rem; grid-row: 1; }
+  .season-review .sr-follow-detail > summary .sr-repeat { padding: 0; font-size: .8rem; max-width: 8.5rem; }
+  .season-review .sr-follow-list .sr-follow-detail > summary .sr-follow-title { grid-column: 1 / -1; -webkit-line-clamp: 3; }
+  .season-review .sr-follow-body { padding-inline-start: 0; }
+  .season-review .sr-follow-actions button { font-size: .83rem; padding-inline: .7rem; }
+  .season-review .sr-follow-list .sr-agenda-due { margin-inline: -.5rem; padding-inline: .7rem; }
+}
+@container (max-width: 22rem) {
+  .season-review .sr-follow-detail > summary { grid-template-columns: auto minmax(0, 1fr); }
+  .season-review .sr-follow-detail > summary .sr-repeat { grid-area: 3/1/auto/-1; max-width: none; }
 }

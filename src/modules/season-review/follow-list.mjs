@@ -2,6 +2,7 @@ import { canSelectCheckin, wasInSeason } from "./domain.mjs";
 import { earlierOpen, nextAction, splitAgenda } from "./overview.mjs";
 import { carryPlan } from "./carry.mjs";
 import { savedSummary } from "./summary.mjs";
+import { icon } from "./visuals.mjs";
 import { button, caption, displayDate, e, frequency, nextReview, originNote, seasonLabel, sourceBlocks } from "./ui.mjs";
 
 export function carryAction({ model, season }) {
@@ -41,7 +42,7 @@ function source({ model, parsedBySeason, parsed: current }, item) {
   const note = originNote(model, item);
   const prior = item.previousFollowId && model.followUps.find(row => row.id === item.previousFollowId);
   const links = originLinks(parsed, sourceBlocks(parsed, item.blockIds), item.sourceSeasonId);
-  return `${caption(frequency(item), item.contact && "With " + item.contact, item.category,
+  return `${caption(item.status === "closed" && frequency(item), item.contact && "With " + item.contact, item.category,
       (item.sourceSeasonId === item.seasonId ? "Added in " : "From ") + seasonLabel(model, item.sourceSeasonId))}
     ${item.focus ? `<p class="sr-prompt">${e(item.focus)}</p>` : ""}
     ${note || prior || links ? `<div class="sr-tools">
@@ -88,13 +89,19 @@ function history(model, item) {
 function followRow(state, item, due = false) {
   const { model, season, today } = state;
   const actions = item.status === "open" || item.seasonId !== season.id ? nextAction(state, item) : "";
+  const repeat = item.status === "open" && frequency(item);
   return `<article class="sr-row sr-follow" data-sr-item="${e(item.id)}" tabindex="-1">
-    ${actions ? `<div class="sr-follow-actions">${actions}</div>` : ""}
     <details class="sr-follow-detail">
-      <summary>${when(item, today, due)}<span class="sr-follow-title">${e(item.agreement)}</span></summary>
+      <summary>${when(item, today, due)}<span class="sr-follow-title">${e(item.agreement)}</span>
+        ${repeat ? `<small class="sr-repeat">${icon("repeat")}${e(repeat)}</small>` : ""}</summary>
       <div class="sr-follow-body">${source(state, item)}${reschedules(model, item)}${history(model, item)}</div>
     </details>
+    ${actions ? `<div class="sr-follow-actions">${actions}</div>` : ""}
   </article>`;
+}
+
+function groupHeading(title, count, level = "h2") {
+  return `<div class="sr-tools sr-group-title"><${level}>${title}</${level}><span>${count}</span></div>`;
 }
 
 function dueNow(state, due) {
@@ -103,7 +110,7 @@ function dueNow(state, due) {
   const toggle = due.length > 3 ? `<button type="button" class="sr-link" data-sr-action="toggle-due"
     aria-expanded="${expanded}" aria-controls="sr-due-rows">${expanded ? "Show less" : "Show all " + due.length}</button>` : "";
   return `<section class="sr-agenda-due">
-    <div class="sr-between"><h3>Due now</h3>${toggle}</div>
+    <div class="sr-between">${groupHeading("Due now", due.length, "h3")}${toggle}</div>
     <div id="sr-due-rows">${(expanded ? due : due.slice(0, 3)).map(item => followRow(state, item, true)).join("")}</div>
   </section>`;
 }
@@ -117,15 +124,16 @@ export function follow(state) {
     (f.sourceSeasonId === season.id || wasInSeason(f, season.id)));
   const closed = model.followUps.filter(f => f.seasonId === season.id && f.status === "closed")
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const section = (title, items, name = "") => items.length ? `<section class="sr-follow-group ${name}"><h2>${title}</h2>
+  const section = (title, items, name = "") => items.length ? `<section class="sr-follow-group ${name}">${groupHeading(title, items.length)}
     ${items.map(item => followRow(state, item)).join("")}</section>` : "";
   const groups = dueNow(state, due)
     + section("Upcoming", upcoming.filter(f => f.cadence !== "matches-5"), "sr-agenda-upcoming")
     + section("Match follow-ups", upcoming.filter(f => f.cadence === "matches-5"))
     + section("Still open from earlier seasons", earlier)
     + section("Continued in later seasons", continued) + section("Closed", closed);
-  const empty = `<h2>No follow-ups yet</h2><p class="sr-empty">Choose a reflection to follow up on.</p>
-    ${button("page", "View reflections", "reflections", "sr-link")}`;
+  const empty = `<div class="sr-follow-empty">${icon("follow")}<h2>No follow-ups yet</h2>
+    <p class="sr-empty">Open a reflection and choose Follow up to set a date.</p>
+    ${button("page", "View reflections", "reflections", "sr-link")}</div>`;
   const carry = carryAction(state);
   return `<section class="sr-panel sr-follow-list">${groups || empty}</section>
     ${carry ? `<div class="sr-tools sr-transfer">${carry}</div>` : ""}`;

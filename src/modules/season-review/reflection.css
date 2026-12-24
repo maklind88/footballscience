@@ -1,3 +1,6 @@
+.season-review dialog.sr-editor:has(.sr-compose) {
+  width: min(44rem, calc(100% - 1.5rem));
+}
 .season-review .sr-compose,
 .season-review .sr-compose-options {
   display: grid;
@@ -21,7 +24,7 @@
   line-height: 1.6;
   padding: .85rem 1rem;
   min-height: 7.5rem;
-  height: clamp(8rem, 29dvh, 16rem);
+  height: clamp(8rem, 30dvh, 18rem);
 }
 .season-review .sr-compose textarea::placeholder { color: var(--sr-muted); }
 .season-review .sr-compose-actions { display: flow-root; }

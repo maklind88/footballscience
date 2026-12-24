@@ -606,6 +606,31 @@ export function createDataSafetyRuntimeService(deps = {}) {
     return true;
   }
 
+  const initialIssues = new Set();
+  let checkedMedicalIssue = "", checkingMedicalIssue = "";
+  function hasMedicalCacheNotice(manifest) {
+    const issue = saveIssues.legacyMedicalQuota(manifest);
+    if (!issue || !initialIssues.has(issue.id) || !getCentralStateBridge()?.isMedicalCacheFull?.()) return false;
+    if (checkedMedicalIssue === issue.id) return true;
+    if (!checkingMedicalIssue) {
+      checkingMedicalIssue = issue.id;
+      // No opening a clinical database, reading any records or acknowledging
+      // a draft. With recovery storage present or unknown keep the warning.
+      void (async () => {
+        try {
+          const databases = await win.indexedDB.databases();
+          if (!databases.some(db => db.name === "football-science-medical-drafts-v1") &&
+              saveIssues.legacyMedicalQuota(readManifest())?.id === issue.id) {
+            checkedMedicalIssue = issue.id;
+            queueStatusRefresh();
+          }
+        } catch { /* Keep the original warning. */ }
+        finally { checkingMedicalIssue = ""; }
+      })();
+    }
+    return false;
+  }
+
   function refreshStatus() {
     if (!ui.dataSafetyStatus) return;
     const manifest = readManifest();
@@ -627,7 +652,8 @@ export function createDataSafetyRuntimeService(deps = {}) {
       .some(key => getCentralStateBridge()?.getLibrarySaveState?.(key)?.pending);
     const hasPendingCentralSync = libraryPending || Object.values(manifest.entries || {}).some((entry) => entry?.pendingCentralSync);
     const isOffline = navigatorRef?.onLine === false;
-    ui.dataSafetyStatus.classList.toggle("is-error", Boolean(error || centralError));
+    const cacheNotice = error && !centralError && !isOffline && !hasPendingCentralSync && hasMedicalCacheNotice(manifest);
+    ui.dataSafetyStatus.classList.toggle("is-error", Boolean((error && !cacheNotice) || centralError));
     ui.dataSafetyStatus.classList.toggle(
       "is-backed-up",
       Boolean((centralStatus.lastSyncedAt || manifest.lastCentralSyncedAt) && !isOffline && !hasPendingCentralSync && !error && !centralError)
@@ -635,6 +661,11 @@ export function createDataSafetyRuntimeService(deps = {}) {
     if (centralError) {
       ui.dataSafetyStatus.textContent = "Sync needs attention";
       ui.dataSafetyStatus.title = centralError;
+      return;
+    }
+    if (cacheNotice) {
+      ui.dataSafetyStatus.textContent = "Medical · Online only";
+      ui.dataSafetyStatus.title = "Medical loaded from the server. The local copy could not be saved. Check Storage health for details.";
       return;
     }
     if (error) {
@@ -888,6 +919,8 @@ export function createDataSafetyRuntimeService(deps = {}) {
     nativeRemoveItem = storageConstructor.prototype.removeItem;
     nativeClear = storageConstructor.prototype.clear;
     nativeKey = storageConstructor.prototype.key;
+    const existing = readManifest().localSaveIssues;
+    if (Array.isArray(existing)) for (const issue of existing) if (issue?.id) initialIssues.add(issue.id);
     storageConstructor.prototype.getItem = function patchedDataSafetyGetItem(key) {
       const normalizedKey = String(key || "");
       if (this === storage && isProtectedStorageKey(normalizedKey)) {
@@ -929,7 +962,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
       } catch (error) {
         // The hydration caller handles a full cache by retaining its verified
         // server copy in memory. This exception is not a failed user edit.
-        if (!(win.__footballScienceCentralHydrating && normalizedKey === "football-session-planner-v3" && isStorageQuotaError(error))) {
+        if (!(getCentralStateBridge()?.isCachingServerRead?.(normalizedKey) && isStorageQuotaError(error))) {
           handleWriteError(normalizedKey, error);
         }
         throw error;
@@ -1004,10 +1037,11 @@ export function createDataSafetyRuntimeService(deps = {}) {
       snapshotPolicy: { schema: exportSchema, hashString },
       getSnapshotRotation: () => status.lastSnapshotRotation,
       getTransferRoomReview: () => getCentralStateBridge()?.getTransferRoomReview?.(),
-      isSessionCacheFull: () => {
-        const cache = getCentralCachedValueInfo("football-session-planner-v3");
+      getOnlineOnlyModules: () => protectedStorageKeys.filter(key => {
+        const cache = getCentralCachedValueInfo(key);
         return cache.source === "central-hydration" && cache.serverBacked && !cache.durable;
-      },
+      }).map(getStorageLabel),
+      hasMedicalCacheNotice: () => hasMedicalCacheNotice(readManifest()),
       getSessionWorkingCopy: () => getCentralStateBridge()?.getSessionWorkingCopy?.() || null,
       canReviewSessionWorkingCopy: () => Boolean(getSnapshotReviewScope()) && canEditSessionPlanner() === true,
       documentRef, navigatorRef, indexedDB: win.indexedDB, storage: {

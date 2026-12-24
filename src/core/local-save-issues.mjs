@@ -19,7 +19,7 @@ export function createLocalSaveIssues({ readManifest, mutateManifest, status, ge
   };
 
   function report(key, message) {
-    const issue = { id: createId(), key, scope: scope(), message, source: "write" };
+    const issue = { id: createId(), key, scope: scope(), message, source: "write", cacheSeparated: true };
     unpersisted.set(identity(issue), issue);
     const persisted = mutateManifest(manifest => {
       manifest.localSaveIssues = [...current(manifest).filter(row => identity(row) !== identity(issue)), issue];
@@ -76,6 +76,21 @@ export function createLocalSaveIssues({ readManifest, mutateManifest, status, ge
     return current(readManifest()).some(issue => issue.scope === owner);
   }
 
+  // Older clients used the same message for a failed Medical read cache and
+  // a failed edit. Never discard that report or treat it as a save receipt.
+  function legacyMedicalQuota(manifest) {
+    const key = "football-medical-team-v1";
+    const owner = scope();
+    const entry = manifest.entries?.[key];
+    if (!owner || entry?.pendingCentralSync || entry?.localWritePrepared || entry?.deletedAt ||
+        (entry?.principalScope && entry.principalScope !== owner) || status.lastError) return null;
+    const rows = current(manifest).filter(row => row.scope === owner);
+    const row = rows[0];
+    if (rows.length !== 1 || !row.id || row.key !== key || row.cacheSeparated || (row.source && row.source !== "write") ||
+        (manifest.lastError && (manifest.lastErrorIssueId !== row.id || manifest.lastError !== row.message))) return null;
+    return row.message === `Failed to execute 'setItem' on 'Storage': Setting the value of '${key}' exceeded the quota.` ? row : null;
+  }
+
   // Earlier builds reported Chrome's failed Sessions cache refresh as an edit.
   // A real edit reported by this build must never qualify for this migration.
   let checkingCache = false;
@@ -99,5 +114,5 @@ export function createLocalSaveIssues({ readManifest, mutateManifest, status, ge
     } finally { checkingCache = false; }
   }
 
-  return { report, capture, resolve, error, hasCurrent, reconcileSessionCache };
+  return { report, capture, resolve, error, hasCurrent, reconcileSessionCache, legacyMedicalQuota };
 }

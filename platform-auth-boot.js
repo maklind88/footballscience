@@ -1063,9 +1063,17 @@ async function getActiveAccessToken() {
     }
     centralState.cacheFallbackKeys = Array.from(fallbackKeys);
   }
+  // Only these two reads have a quota fallback. The general hydration flag
+  // also covers restoration and history operations which can fail for real.
+  let cachingReadKey = "";
+  function writeCentralReadCache(key, value) {
+    cachingReadKey = key;
+    try { window.localStorage.setItem(key, value); }
+    finally { cachingReadKey = ""; }
+  }
   function cacheCentralStateValue(key, value) {
     try {
-      window.localStorage.setItem(key, value);
+      writeCentralReadCache(key, value);
       setCentralCachedValue(key, value, { source: "central-hydration", durable: true, serverBacked: true });
       setCentralCacheFallbackState(key, false);
       return true;
@@ -1073,10 +1081,12 @@ async function getActiveAccessToken() {
       if (!isStorageQuotaError(error)) {
         throw error;
       }
-      try {
-        nativeLocalStorageRemoveItem?.call(window.localStorage, key);
-      } catch {}
-      setCentralCachedValue(key, value, { source: "central-hydration", durable: false, serverBacked: true });
+      // A queued or prepared generation on disk is not disposable cache.
+      const entry = readCentralSyncManifestEntries()[key];
+      if (!entry?.pendingCentralSync && !entry?.localWritePrepared) {
+        try { nativeLocalStorageRemoveItem?.call(window.localStorage, key); } catch {}
+      }
+      setCentralCachedValue(key, value, { source: "central-hydration", durable: false, serverBacked: true, readScope: getCentralReadScope() });
       setCentralCacheFallbackState(key, true);
       return false;
     }
@@ -1732,7 +1742,7 @@ async function getActiveAccessToken() {
             removeCentralCachedValue(key);
             let durable = true;
             try {
-              window.localStorage.setItem(key, readValue);
+              writeCentralReadCache(key, readValue);
             } catch (error) {
               if (!isStorageQuotaError(error)) {
                 setCentralCachedValue(key, cached.value, cached);
@@ -3388,6 +3398,18 @@ async function getActiveAccessToken() {
       } });
     },
     getSessionPendingState: async () => (await getSessionSaveClient()).pendingState(),
+    isCachingServerRead: key => {
+      if (!key || key !== cachingReadKey || !window.__footballScienceCentralHydrating) return false;
+      const entry = readCentralSyncManifestEntries()[key];
+      return !entry?.pendingCentralSync && !entry?.localWritePrepared;
+    },
+    isMedicalCacheFull: () => {
+      const key = MEDICAL_TEAM_STATE_KEY, cache = getCentralCachedValueInfo(key);
+      return Boolean(centralState.hydrated && !centralState.hydrating && !authState.devMode &&
+        cache.readScope && cache.readScope === getCentralReadScope() && cache.source === "central-hydration" &&
+        cache.serverBacked && !cache.durable && centralState.cacheFallbackKeys?.includes(key) &&
+        centralState.metadata[key]?.revision > 0 && !hasMedicalRecoverySeparation());
+    },
     isSessionCacheConfirmed: async () => {
       const scope = getCentralReadScope();
       const client = sessionSaveClient;

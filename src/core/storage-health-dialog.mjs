@@ -43,7 +43,12 @@ export async function openStorageHealth(options) {
   if (report.pendingModules.length) add(`Waiting for confirmation · ${report.pendingModules.join(", ")}`);
   const review = options.getTransferRoomReview?.();
   if (review) add(review);
-  if (options.isSessionCacheFull?.()) add("Sessions loaded from the server. The browser cache is full, so this copy is available online only.");
+  for (const label of options.getOnlineOnlyModules?.() || []) {
+    add(`${label} loaded from the server. The browser cache is full, so this copy is available online only.`);
+  }
+  if (options.hasMedicalCacheNotice?.()) {
+    add("An earlier Medical copy could not be saved on this device. If you edited Medical in another tab, keep it open and check your changes there. Loading the server copy does not confirm those edits.");
+  }
   add(`Local browser storage: approximately ${size(report.approximateUtf16Bytes)} across ${report.entries} entries.`);
   const list = doc.createElement("ul");
   for (const row of report.modules) { const item = doc.createElement("li"); item.textContent = `${row.label}: ${size(row.approximateUtf16Bytes)}`; list.append(item); }

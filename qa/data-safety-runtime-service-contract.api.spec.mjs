@@ -884,6 +884,34 @@ for (const blocked of ["unsettled", "pending", "prepared", "new failure", "other
   });
 }
 
+for (const mode of ["cache", "recovery", "unavailable", "new write", "pending", "other failure", "draft", "failed read"]) {
+  test(`prior Medical quota report remains scoped and unacknowledged: ${mode}`, async () => {
+    const key = "football-medical-team-v1", storage = "football-data-safety-v1";
+    const message = `Failed to execute 'setItem' on 'Storage': Setting the value of '${key}' exceeded the quota.`;
+    const h = createHarness({ scope: "owner-A" });
+    const issue = { id: "old", message, key, scope: "owner-A", source: "write" };
+    if (mode === "draft") issue.message = "A Medical recovery copy is saved on this device.";
+    const manifest = { entries: { [key]: { pendingCentralSync: mode === "pending" } }, localSaveIssues: [issue] };
+    if (mode === "other failure") manifest.localSaveIssues.push({ ...issue, id: "different", key: "football-schedule-v1" });
+    h.localStorage.values.set(storage, JSON.stringify(manifest));
+    h.win.footballScienceCentralState.isMedicalCacheFull = () => mode !== "failed read";
+    h.win.indexedDB = { databases: async () => {
+      if (mode === "unavailable") throw new Error("Denied");
+      return mode === "recovery" ? [{ name: "football-science-medical-drafts-v1" }] : [];
+    } };
+    h.service.install();
+    h.service.refreshStatus();
+    if (mode === "new write") h.win.footballScienceDataSafety.reportSaveIssue(key, message);
+    await Promise.resolve();
+    h.service.refreshStatus();
+    expect(h.dataSafetyStatus.textContent).toBe(mode === "cache" ? "Medical · Online only" : "Autosave needs attention");
+    const issues = h.service.readManifest().localSaveIssues;
+    if (mode === "new write") expect(issues[0]).toMatchObject({ message, cacheSeparated: true });
+    else expect(issues).toEqual(manifest.localSaveIssues);
+    expect(h.queuedWrites).toEqual([]);
+  });
+}
+
 test("a Schedule save cannot clear an outstanding Medical save failure", () => {
   const h = createHarness({ scope: "owner-A" }); h.service.install();
   h.win.footballScienceDataSafety.reportSaveIssue("football-medical-team-v1", "Medical draft is not saved");

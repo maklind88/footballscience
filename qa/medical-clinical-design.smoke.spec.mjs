@@ -301,7 +301,8 @@ for (const width of [1470, 1180, 820, 390, 320]) {
       await expect(filter.locator("option:checked")).toHaveText("3 active cases");
       await expect(shortcuts).toHaveCount(0);
     }
-    await expect(list.locator(".rehab-list-tools > small")).toContainText("As of");
+    await expect(list.locator(".rehab-list-tools")).not.toContainText("As of");
+    await expect(list.locator(".rehab-list-tools > small")).toHaveCount(0);
     const read = () => page.evaluate(() => {
       const { injuryPlans, records } = JSON.parse(localStorage.getItem("football-medical-team-v1"));
       return { injuryPlans, records };

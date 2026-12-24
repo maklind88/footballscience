@@ -186,17 +186,16 @@ export function createMedicalRtpProgramRenderer({
     const byPlayer = new Map(actionSignals.map(signal => [signal.player.id, signal]));
     const withoutPlan = actionSignals.filter(signal => !signal.activePlan);
     const showTools = activeCases.length > 1 || actionSignals.length > 0;
-    const asOf = clinicalDate ? `As of ${formatMedicalDateLabel(clinicalDate)}` : "";
+    const asOf = !showTools && clinicalDate ? `As of ${formatMedicalDateLabel(clinicalDate)}` : "";
     const rows = activeCases.map(item => {
       const action = byPlan.get(item.plan.id);
       const candidate = byPlayer.get(item.player.id);
       const signal = candidate?.activePlan?.id === item.plan.id ? candidate : null;
-      return { ...item, action, signal, tracker: action?.tracker, asOf: showTools ? "" : asOf };
+      return { ...item, action, signal, tracker: action?.tracker, asOf };
     });
     return `<div class="medical-rtp-case-layout medical-ops-cases-table" role="region" aria-label="Active Cases">
       ${showTools ? `<div class="rehab-list-tools">
         ${renderRehabFilters(rows, true, actionSignals.length)}
-        ${asOf ? `<small>${text(asOf)}</small>` : ""}
       </div>` : ""}
       ${rows.length || withoutPlan.length
         ? `<div class="medical-case-columns" aria-hidden="true">

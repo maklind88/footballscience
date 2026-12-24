@@ -40,7 +40,6 @@
 #medicalTeamWorkspace .medical-rtp-case-layout:not(:has(.medical-case-item:not([hidden]))) .medical-case-columns { display: none; }
 #medicalTeamWorkspace .medical-rtp-case-layout .medical-empty-inline { padding: 1.5rem; }
 #medicalTeamWorkspace .medical-rtp-case-layout .rehab-list-tools { padding-block: .8rem; }
-#medicalTeamWorkspace .medical-rtp-case-layout .rehab-list-tools > small { margin-left: auto; white-space: nowrap; }
 #medicalTeamWorkspace .medical-rtp-case-layout .medical-rehab-search { max-width: 20rem; }
 #medicalTeamWorkspace .medical-case-filters {
   display: none;
@@ -466,8 +465,7 @@ body.is-dark-mode #medicalTeamWorkspace .medical-case-item :is(.is-due, .is-moni
     gap: .5rem;
   }
   #medicalTeamWorkspace .medical-rtp-case-layout .rehab-filters { display: contents; }
-  #medicalTeamWorkspace .medical-rtp-case-layout .medical-rehab-search { grid-column: 1 / -1; }
-  #medicalTeamWorkspace .medical-rtp-case-layout .rehab-list-tools > small { grid-area: 2 / 2; }
+  #medicalTeamWorkspace .medical-rtp-case-layout .rehab-filters > :is(.medical-rehab-search, select, small) { grid-column: 1 / -1; }
   #medicalTeamWorkspace .medical-rtp-case-layout .rehab-list-tools .rehab-filters select { width: 100%; min-width: 0; font-size: .875rem; }
   #medicalTeamWorkspace .medical-rtp-case-layout .rehab-filters button { justify-self: start; }
   #medicalTeamWorkspace .medical-rtp-case-layout .rehab-filters [role=status] { justify-self: end; }
@@ -481,11 +479,6 @@ body.is-dark-mode #medicalTeamWorkspace .medical-case-item :is(.is-due, .is-moni
   #medicalTeamWorkspace .medical-case-details summary::before { width: 100%; }
 }
 @container medical-cases (max-width: 22rem) {
-  #medicalTeamWorkspace .medical-rtp-case-layout .rehab-list-tools > small {
-    max-width: 4.25rem;
-    white-space: normal;
-    text-align: right;
-  }
   #medicalTeamWorkspace .case-meter { flex-basis: 100%; }
   #medicalTeamWorkspace .medical-case-item { grid-template-columns: minmax(0, 1fr); }
   #medicalTeamWorkspace .medical-case-item .medical-case-identity { grid-column: 1; }

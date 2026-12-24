@@ -471,7 +471,7 @@ test("Cases preserve every plan in clinical order, including multiple injuries f
     player: activeCases[6].player, activePlan: activeCases[6].plan,
     actionDrivers: [{ label: "Actual exceeded recommendation", severity: 3 }],
   }] });
-  expect(markup).toContain("As of 2026-12-18");
+  expect(markup).not.toContain("As of 2026-12-18");
   const rows = markup.split('<article class="medical-case-item"').slice(1);
   expect(rows).toHaveLength(activeCases.length);
   rows.forEach((row, index) => {

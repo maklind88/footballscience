@@ -98,7 +98,7 @@ export function createSquadRosterRuntimeController(options = {}) {
       restoreFocusedPlayer(listPanel, focusedPlayerId, idpLinkHadFocus);
     }
     options.queueAgeHydration?.();
-    if (!medicalSnapshotsByPlayerId && renderOptions.includeTrainingAvailability !== true) {
+    if (!options.isArchiveView?.() && !medicalSnapshotsByPlayerId && renderOptions.includeTrainingAvailability !== true) {
       queueAvailabilityHydration(hydrationGeneration);
     }
     return true;

@@ -198,7 +198,7 @@ export function createSquadRosterRenderer({
       </tr>`;
   };
 
-  const renderArchiveSection = (players) => `
+  const renderArchiveSection = (players, seasonSelected) => `
     <section class="squad-roster-section is-archived" data-squad-roster-section="archived">
       <div class="squad-table-wrap">
         <table class="squad-table squad-archive-table" aria-label="Archived players">
@@ -207,7 +207,8 @@ export function createSquadRosterRenderer({
           </thead>
           <tbody>
             ${players.length ? players.map(renderArchivedRow).join("") : `
-              <tr class="squad-empty-table-row"><td colspan="3"><div class="squad-empty-row">No archived players to show.</div></td></tr>`}
+              <tr class="squad-empty-table-row"><td colspan="3"><div class="squad-empty-row">${seasonSelected
+                ? "No archived players match these filters." : "No archived players to show."}</div></td></tr>`}
           </tbody>
         </table>
       </div>
@@ -275,7 +276,7 @@ export function createSquadRosterRenderer({
   };
 
   const renderRosterSections = (visiblePlayers = [], summaries = {}) => {
-    if (summaries.archivedView) return renderArchiveSection(visiblePlayers);
+    if (summaries.archivedView) return renderArchiveSection(visiblePlayers, summaries.archiveSeasonSelected);
     const renderOptions = {
       availabilityRange: summaries.availabilityRange,
       medicalStateReady: summaries.medicalStateReady === true,

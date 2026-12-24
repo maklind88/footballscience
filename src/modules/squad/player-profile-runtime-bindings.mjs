@@ -221,6 +221,10 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
       focusArchiveView();
       return;
     }
+    if (event.target.closest("[data-player-profile-archive-season-retry]")) {
+      void actions.refreshArchivedPlayerSeasons?.();
+      return;
+    }
     const archiveAction = event.target.closest("[data-player-profile-archive-action]");
     if (archiveAction) {
       await changePlayerArchive(archiveAction);
@@ -426,6 +430,11 @@ export function bindPlayerProfileRuntimeBindings(deps = {}) {
       return;
     }
     const roleGroupFilter = event.target.closest("[data-player-profile-role-group-filter]");
+    const archiveSeasonFilter = event.target.closest("[data-player-profile-archive-season]");
+    if (archiveSeasonFilter) {
+      actions.selectArchivedPlayerSeason?.(archiveSeasonFilter.value);
+      return;
+    }
     if (roleGroupFilter) {
       setStateValue(state, "PlayerProfilesRoleGroupFilter", roleGroupFilter.value);
       renderWorkspace();

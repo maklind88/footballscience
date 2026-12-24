@@ -30,9 +30,9 @@ const historicalActivities = [
   { id: afterArchiveActivity, date: "2026-11-25", type: "training" },
 ];
 
-function archiveReads(squad = archiveSnapshot) {
+function archiveReads(squad = archiveSnapshot, activities = historicalActivities) {
   const readState = async (key) => ({ value: JSON.stringify(key === "football-player-profiles-v1"
-    ? squad : { events: historicalActivities }) });
+    ? squad : { events: activities }) });
   return {
     readArchivedPlayer: (playerId) => readArchivedPerformancePlayer(playerId, readState),
     readArchivedSources: (from, end, player) => readArchivedPerformanceSources(from, end, player, readState),
@@ -53,7 +53,8 @@ function platformFixture(roles = ["performance"]) {
 async function send(handler, method, body, signedIn = true, requestedWeek = week, view = "", query = {}) {
   const req = Readable.from(body === undefined ? [] : [JSON.stringify(body)]);
   req.method = method;
-  const params = view.startsWith("wellness-body-") ? { view, ...query } : { week: requestedWeek, view, ...query };
+  const params = view.startsWith("wellness-body-") || view === "archived-gps-range"
+    ? { view, ...query } : { week: requestedWeek, view, ...query };
   req.url = `/api/performance-load-plan?${new URLSearchParams(params)}`;
   req.headers = signedIn ? { authorization: "Bearer example" } : {};
   const headers = {};
@@ -359,6 +360,86 @@ test("archived RPE reuses authorized check-in reads without returning wellness o
     "GET", undefined, true, week, "archived-checkins", query)).status).toBe(403);
   expect((await send(staff.handler, "POST", { week, action: "open-rpe" }, true, week, "archived-checkins", query)).status).toBe(405);
   expect((await send(staff.handler, "GET", undefined, true, week, "archived-checkins")).status).toBe(400);
+});
+
+test("archived weekly GPS and RPE apply the selected season's dates to partial weeks", async () => {
+  const previousSeasonActivity = { id: "previous-season", date: week, type: "training" };
+  const activities = [...historicalActivities, previousSeasonActivity];
+  const row = (id, date) => ({ playerId: formerId, activityId: id, date, rating: 4 });
+  const checkins = (options) => checkinContracts.handleStaffCheckins(options, { rpc: async (name, fields) => {
+    expect(name).toBe("read_performance_player_checkins");
+    expect(fields.p_activity_ids).toEqual([activityId]);
+    return { wellness: [], linkedPlayerIds: [], rpe: [
+      row(previousSeasonActivity.id, week), row(activityId, "2026-11-24"),
+    ] };
+  } });
+  const readActuals = async ({ activityIds }) => {
+    expect(activityIds).toEqual([activityId]);
+    return { rows: [
+      { playerId: formerId, activityId: previousSeasonActivity.id, metrics: { distance: 1500 } },
+      { playerId: formerId, activityId, metrics: { distance: 3500 } },
+    ] };
+  };
+  const { handler } = fixture({ archivedReads: archiveReads(archiveSnapshot, activities), readActuals, checkins });
+  const range = { from: "2026-11-24", through: "2028-12-31" };
+  const api = createLoadPlanApi(async () => "example", async (url) => {
+    const { view, week, ...params } = Object.fromEntries(new URL(url, "https://example.test").searchParams);
+    const result = await send(handler, "GET", undefined, true, week, view, params);
+    return Response.json(result.body, { status: result.status });
+  });
+  const signal = new AbortController().signal;
+  expect(await api.readArchivedWeek(week, formerId, signal, { range })).toMatchObject({
+    planningSources: { activityIds: [activityId] },
+    gpsActuals: { rows: [{ activityId, metrics: { distance: 3500 } }] },
+  });
+  expect(await api.readCheckins(week, formerId, signal, { archived: true, range })).toMatchObject({
+    activities: [{ id: activityId }], rpe: [row(activityId, "2026-11-24")],
+  });
+  for (const dates of [{ from: range.from }, { through: range.through },
+    { from: "2026-11-25", through: "2026-11-27" }, { from: "2026-11-21", through: "2026-11-22" }]) {
+    expect((await send(handler, "GET", undefined, true, week, "archived-week", { player: formerId, ...dates })).status).toBe(400);
+  }
+});
+
+test("archived season GPS totals use the exact player and clip to the archive day", async () => {
+  const observation = (activityId, distance, playerId = formerId, comparable = ["hsr"]) => ({
+    playerId, activityId, metrics: { distance, hsr: distance / 10, sprint: 0 }, comparable,
+  });
+  const readGpsSnapshots = async (scope, bounds) => {
+    expect(scope).toMatchObject({ teamId, organizationId });
+    expect(bounds).toMatchObject({ from: "2026-11-17", through: "2026-11-24", end: "2026-11-25" });
+    return [
+      { week_start: "2026-11-16", observations: [observation("baseline-1", 2000), observation("baseline-2", 3000)] },
+      { week_start: week, observations: [observation(activityId, 4000, formerId, ["sprint"]),
+        observation(afterArchiveActivity, 9000), observation(activityId, 9000, "squad-athlete")] },
+    ];
+  };
+  const { handler, calls } = fixture({ roles: ["coach"], archivedReads: archiveReads(), readGpsSnapshots });
+  const api = createLoadPlanApi(async () => "example", async (url) => {
+    const { view, ...params } = Object.fromEntries(new URL(url, "https://example.test").searchParams);
+    expect(view).toBe("archived-gps-range");
+    const result = await send(handler, "GET", undefined, true, "", view, params);
+    expect(result.headers["cache-control"]).toBe("private, no-store");
+    expect(result.body).toMatchObject({ from: "2026-11-17", through: "2026-11-24", playerId: formerId });
+    return Response.json(result.body, { status: result.status });
+  });
+  const totals = await api.readArchivedGpsRange("2026-11-17", "2026-11-30", formerId, new AbortController().signal);
+  expect(totals).toMatchObject({
+    status: "ready", rosterSize: 1, scheduled: 2,
+    all: { players: 1, activities: 2, metrics: {
+      distance: { average: 7000, players: 1 }, hsr: { average: 300, players: 1 }, sprint: { average: 0, players: 1 },
+    } },
+    weeks: [{ week: "2026-11-16", activities: 1 }, { week, activities: 1 }],
+  });
+  const view = "archived-gps-range";
+  const query = { from: "2026-11-17", through: "2026-11-30", player: formerId };
+  expect((await send(handler, "GET", undefined, false, "", view, query)).status).toBe(401);
+  expect((await send(handler, "POST", {}, true, "", view, query)).status).toBe(405);
+  expect((await send(handler, "GET", undefined, true, "", view, { ...query, player: "squad-athlete" })).status).toBe(404);
+  expect((await send(handler, "GET", undefined, true, "", view, { ...query, from: "2026-11-25" })).status).toBe(400);
+  expect((await send(handler, "GET", undefined, true, "", view, { ...query, from: "2025-11-24" })).status).toBe(400);
+  expect((await send(handler, "GET", undefined, true, "", view, { ...query, teamId })).status).toBe(400);
+  expect(calls).toEqual([]);
 });
 
 test("an archived GPS baseline uses the four weeks up to the archive day when a later week is selected", async () => {

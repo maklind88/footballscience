@@ -1,5 +1,6 @@
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { formatSecondaryRoles, squadSecondaryRolePopoverId } from "./squad-secondary-role-popover.mjs";
+import { formatSquadAvailabilityPeriod } from "./squad-availability-period.mjs";
 
 const overviewIcons = {
   player: '<circle cx="12" cy="8" r="3"/><path d="M6 19v-1.5a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V19"/>',
@@ -158,7 +159,7 @@ export function createSquadProfileSelectedRenderer({
       </div>`;
   }
 
-  const renderSelectedPanel = (player, history) => {
+  const renderSelectedPanel = (player, history, archiveSeason) => {
     if (!player) {
       return `
       <aside class="squad-player-workbench">
@@ -170,6 +171,7 @@ export function createSquadProfileSelectedRenderer({
     `;
     }
     const archived = Boolean(player.archivedAt);
+    const seasonRange = archived && archiveSeason?.range;
     const canEdit = !archived && canEditPlayerProfiles();
     const activeTab = normalizePlayerProfileTab(getActiveTab());
     const panelTitle = archived && activeTab === "overview" ? "Profile overview" : editablePanelTitles[activeTab];
@@ -209,6 +211,7 @@ export function createSquadProfileSelectedRenderer({
           <div>
             <h2>${escapeHtml(player.name)}</h2>
             <span>${escapeHtml([player.number ? `#${player.number}` : "", player.position || "Position not set"].filter(Boolean).join(" · "))}</span>
+            ${seasonRange ? `<span data-squad-profile-season>${escapeHtml(archiveSeason.label)}</span>` : ""}
           </div>
           ${profileStatus}
         </header>
@@ -223,6 +226,14 @@ export function createSquadProfileSelectedRenderer({
           </section>` : ""}
           ${!player.deletedAt && playerProfileCountsInSquad(player) ? `
             <section class="squad-profile-section squad-performance-data" data-squad-performance hidden aria-label="Player performance data">
+              ${seasonRange ? `
+                <section aria-label="Season GPS summary">
+                  <h4>Season GPS</h4>
+                  <p class="squad-performance-message">${escapeHtml(formatSquadAvailabilityPeriod({
+                    startDate: seasonRange.from, endDate: seasonRange.through,
+                  }))}</p>
+                  <div data-squad-performance-season-gps></div>
+                </section>` : ""}
               <header class="squad-performance-data-head">
                 <div>
                   <h3>Weekly load</h3>
@@ -246,7 +257,7 @@ export function createSquadProfileSelectedRenderer({
                 <div data-squad-performance-rpe></div>
               </section>
             </section>` : ""}
-        ${renderPlayerProfileFuturePanel(player)}` : ""}
+        ${seasonRange ? "" : renderPlayerProfileFuturePanel(player)}` : ""}
       <article class="squad-profile-section squad-editor-section"${panelTitle ? "" : " hidden"}>
         ${archived ? '<div class="squad-profile-form">' : `<form id="playerProfileEditForm" class="squad-profile-form">
           <input type="hidden" name="playerId" value="${escapeHtml(player.id)}" />
@@ -290,7 +301,7 @@ export function createSquadProfileSelectedRenderer({
   `;
   };
 
-  const renderModal = (player, history) => {
+  const renderModal = (player, history, archiveSeason) => {
     if (!isProfileModalOpen() || !player) {
       return "";
     }
@@ -311,7 +322,7 @@ export function createSquadProfileSelectedRenderer({
         >
           &times;
         </button>
-        <div class="squad-profile-modal-body">${renderSelectedPanel(player, history)}</div>
+        <div class="squad-profile-modal-body">${renderSelectedPanel(player, history, archiveSeason)}</div>
       </div>
     </div>
   `;

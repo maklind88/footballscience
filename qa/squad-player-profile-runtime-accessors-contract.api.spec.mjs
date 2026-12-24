@@ -73,6 +73,8 @@ const accessorNames = [
   "updatePlayerProfile",
   "removePlayerProfile",
   "changePlayerArchive",
+  "refreshArchivedPlayerSeasons",
+  "selectArchivedPlayerSeason",
   "getPendingPlayerProfileImportPlan",
   "setPendingPlayerProfileImportPlan",
   "setPlayerProfileAutosaveLastSignature",

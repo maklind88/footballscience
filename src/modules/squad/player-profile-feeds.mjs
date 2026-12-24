@@ -6,7 +6,7 @@ import { createSquadPlayerWellnessMount } from "./squad-player-wellness.mjs";
 import { createSquadPlayerPerformanceMount } from "./squad-player-performance.mjs";
 
 export function createPlayerProfileFeeds({
-  deps, win, ui, getProfilesState, getNow, getEditScope, getSelectedPlayerProfile, getPlayerTrainingAvailability,
+  deps, win, ui, getProfilesState, getNow, getEditScope, getSelectedPlayerProfile, getSelectedArchiveSeason, getPlayerTrainingAvailability,
 }) {
   const mountPlayerWellness = createSquadPlayerWellnessMount({
     getCurrentUser: deps.getCurrentPlatformUser,
@@ -90,7 +90,7 @@ export function createPlayerProfileFeeds({
       void idpStatusFeed.refresh({ force: true });
       const performance = ui.playerProfilesWorkspace.querySelector("[data-squad-performance]");
       const player = getSelectedPlayerProfile();
-      if (performance) mountPlayerPerformance(performance, player?.id, player?.archivedAt);
+      if (performance) mountPlayerPerformance(performance, player?.id, player?.archivedAt, getSelectedArchiveSeason?.(player));
     }
   });
 

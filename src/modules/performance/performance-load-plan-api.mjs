@@ -4,6 +4,10 @@ export function createLoadPlanApi(getAuthToken, fetchImpl = globalThis.fetch) {
     if (!token) throw new Error("Sign in to open saved load plans.");
     const write = records !== undefined;
     const params = new URLSearchParams({ week, ...(archive ? { view: "archived-week", player: archive.playerId } : {}) });
+    if (archive?.range) {
+      params.set("from", archive.range.from);
+      params.set("through", archive.range.through);
+    }
     const url = write ? "/api/performance-load-plan" : `/api/performance-load-plan?${params}`;
     const timeout = AbortSignal.timeout(12000);
     const response = await fetchImpl(url, {
@@ -42,16 +46,19 @@ export function createLoadPlanApi(getAuthToken, fetchImpl = globalThis.fetch) {
     return data.history;
   }
 
-  async function readGpsRange(from, through, signal) {
+  async function requestGpsRange(from, through, signal, playerId) {
     const token = await getAuthToken();
     if (!token) throw new Error("Sign in to open GPS monitoring.");
-    const params = new URLSearchParams({ view: "gps-range", from, through });
+    const params = new URLSearchParams({ view: playerId ? "archived-gps-range" : "gps-range", from, through });
+    if (playerId) params.set("player", playerId);
     const response = await fetchImpl(`/api/performance-load-plan?${params}`, {
       headers: { Authorization: `Bearer ${token}` }, cache: "no-store",
       signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
     });
     const data = await response.json().catch(() => null);
-    if (!response.ok || !data?.ok || data.from !== from || data.through !== through ||
+    const matchesPeriod = playerId ? data?.playerId === playerId && /^\d{4}-\d{2}-\d{2}$/.test(data.through)
+      && data.through >= from && data.through <= through : data?.through === through;
+    if (!response.ok || !data?.ok || data.from !== from || !matchesPeriod ||
         !["ready", "not-connected"].includes(data.gpsRange?.status)) throw new Error("GPS monitoring is unavailable.");
     return data.gpsRange;
   }
@@ -101,11 +108,15 @@ export function createLoadPlanApi(getAuthToken, fetchImpl = globalThis.fetch) {
     return { eligible: data.eligible, report };
   }
 
-  async function requestCheckins(week, playerId, body, signal, { archived = false } = {}) {
+  async function requestCheckins(week, playerId, body, signal, { archived = false, range } = {}) {
     const token = await getAuthToken();
     if (!token) throw new Error("Sign in to open player check-ins.");
     const params = new URLSearchParams({ view: archived ? "archived-checkins" : "checkins", week });
     if (playerId) params.set("player", playerId);
+    if (archived && range) {
+      params.set("from", range.from);
+      params.set("through", range.through);
+    }
     const response = await fetchImpl(`/api/performance-load-plan?${params}`, {
       method: body ? "POST" : "GET",
       headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
@@ -122,8 +133,10 @@ export function createLoadPlanApi(getAuthToken, fetchImpl = globalThis.fetch) {
   }
 
   return {
-    read: request, save: (week, records) => request(week, records), readGpsHistory, readGpsRange, readGpsPlayerBaseline,
-    readArchivedWeek: (week, playerId, signal) => request(week, undefined, { playerId, signal }),
+    read: request, save: (week, records) => request(week, records), readGpsHistory, readGpsPlayerBaseline,
+    readGpsRange: (from, through, signal) => requestGpsRange(from, through, signal),
+    readArchivedGpsRange: (from, through, playerId, signal) => requestGpsRange(from, through, signal, playerId),
+    readArchivedWeek: (week, playerId, signal, { range } = {}) => request(week, undefined, { playerId, signal, range }),
     readGpsTestReport: (signal) => requestGpsTestReport(null, signal),
     publishGpsTestReport: requestGpsTestReport,
     readCheckins: (week, playerId, signal, options) => requestCheckins(week, playerId, null, signal, options),

@@ -6,6 +6,8 @@ import { createSquadMedicalStatusService } from "./squad-medical-status-service.
 import { createSquadRosterRuntimeController } from "./squad-roster-runtime-controller.mjs";
 import { createPlayerProfileEditor } from "./player-profile-editor.mjs";
 import { createPlayerProfileFeeds } from "./player-profile-feeds.mjs";
+import { createSquadArchiveSeasons } from "./squad-archive-seasons.mjs";
+import { getArchivedPlayerSeasonRange, selectArchivedPlayersForSeason } from "./squad-archive-season-membership.mjs";
 
 export function createPlayerProfileRuntimeFacade(deps = {}) {
   const win = deps.win ?? globalThis;
@@ -30,11 +32,59 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
   const setMedicalState = (nextState) => call("setMedicalState", nextState);
   const getNow = () => new Date().toISOString();
   const isArchiveView = () => deps.getPlayerProfilesRosterFilter?.() === "archived";
+  let lastRenderedArchiveView = false;
 
   function getEditScope() {
     const user = deps.getCurrentPlatformUser?.();
     const team = deps.getPlatformTeamDisplayTeam?.(user, deps.getPlatformStructureState?.());
     return JSON.stringify([user?.id, team?.clubId || user?.clubId, team?.id || user?.teamId]);
+  }
+
+  const archiveSeasons = createSquadArchiveSeasons({
+    getScope: () => {
+      const user = deps.getCurrentPlatformUser?.();
+      return user?.id ? JSON.stringify([getEditScope(), user.role, user.status]) : "";
+    },
+    getTeamId: () => {
+      const user = deps.getCurrentPlatformUser?.();
+      return user?.teamId || deps.getPlatformTeamDisplayTeam?.(user, deps.getPlatformStructureState?.())?.id;
+    },
+    getAuthToken: deps.getPlatformApiAccessToken,
+    fetchImpl: deps.fetchRef,
+    onChange: (selectionChanged) => {
+      syncArchiveSeasonControls();
+      if (!selectionChanged || !isArchiveView()) return;
+      if (deps.getPlayerProfileModalOpen?.()) renderPlayerProfilesWorkspace();
+      else renderPlayerProfilesRosterListOnly();
+    },
+  });
+
+  function syncArchiveSeasonControls() {
+    const controls = ui.playerProfilesWorkspace?.querySelector("[data-player-profile-archive-season-controls]");
+    if (!controls) return;
+    const focused = controls.contains?.(win.document?.activeElement);
+    controls.outerHTML = deps.squadWorkspaceRenderer.renderArchiveSeasonControls(archiveSeasons.snapshot());
+    if (focused) {
+      const workspace = ui.playerProfilesWorkspace;
+      const target = workspace.querySelector("[data-player-profile-archive-season]:not(:disabled), [data-player-profile-archive-season-retry]")
+        || workspace.querySelector("[data-player-profile-archive-view]");
+      target?.focus({ preventScroll: true });
+    }
+  }
+
+  function refreshArchivedPlayerSeasons() {
+    if (!isArchiveView()) return;
+    return archiveSeasons.refresh({ force: true });
+  }
+
+  function selectArchivedPlayerSeason(seasonId) {
+    if (isArchiveView() && archiveSeasons.select(seasonId)) renderPlayerProfilesRosterListOnly();
+  }
+
+  function getSelectedArchiveSeason(player) {
+    if (!player?.archivedAt || !isArchiveView()) return undefined;
+    const season = archiveSeasons.selected();
+    return season ? { ...season, range: getArchivedPlayerSeasonRange(player, season) } : undefined;
   }
 
   const {
@@ -58,6 +108,7 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     wireActivityHistoryControls,
   } = createPlayerProfileFeeds({
     deps, win, ui, getProfilesState, getNow, getEditScope, getSelectedPlayerProfile,
+    getSelectedArchiveSeason,
     getPlayerTrainingAvailability: (...args) => squadMedicalStatusService.getPlayerTrainingAvailability(...args),
   });
 
@@ -162,6 +213,7 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     getPlayers: () => getProfilesState()?.players || [],
     getTemporaryPlayerProfiles: getAllTemporaryPlayerProfiles,
     getVisiblePlayerProfiles,
+    isArchiveView,
     getWorkspace: () => ui.playerProfilesWorkspace,
     queueAgeHydration: queuePlayerProfileAgeHydration,
     renderRosterSections: renderSquadRosterSections,
@@ -171,7 +223,10 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
 
   function getVisiblePlayerProfiles() {
     const state = ensurePlayerProfilesState();
-    const players = isArchiveView() ? state.archivedPlayers || [] : state.players;
+    const players = isArchiveView() ? selectArchivedPlayersForSeason(state.archivedPlayers || [], archiveSeasons.selected(), {
+      changeLog: state.changeLog,
+      records: getMedicalState()?.records,
+    }) : state.players;
     return deps.playerProfileRosterUiSelectors.getVisibleProfiles(players, {
       query: deps.getPlayerProfilesSearchQuery(),
       roleGroupFilter: deps.getPlayerProfilesRoleGroupFilter(),
@@ -191,6 +246,7 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     return deps.squadRosterRenderer.renderRosterSections(visiblePlayers, {
       ...summaries,
       archivedView: isArchiveView(),
+      archiveSeasonSelected: isArchiveView() && Boolean(archiveSeasons.selected()),
       availabilityRange: squadRosterRuntimeController.getAvailabilityRange(),
       idpStatuses: idpStatusFeed.getStatuses(),
     });
@@ -245,12 +301,16 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
       return;
     }
     if (shouldKeepFailedEdit(renderOptions)) return;
+    const archivedView = isArchiveView();
+    if (archivedView) void archiveSeasons.refresh({ force: !lastRenderedArchiveView });
+    lastRenderedArchiveView = archivedView;
     const { generation: hydrationGeneration } = squadRosterRuntimeController.beginWorkspaceRender();
     ensurePlayerProfilesState();
     deps.ensureMedicalState();
     syncPlayerProfilesFromMedicalTrainingGuests({ medicalStateReady: true });
     const visiblePlayers = getVisiblePlayerProfiles();
     const selectedPlayer = getSelectedPlayerProfile();
+    const archiveSeason = getSelectedArchiveSeason(selectedPlayer);
     const platformStructure = deps.getPlatformStructureState();
     const currentPlatformUser = deps.getCurrentPlatformUser();
     const squadTeam = deps.getPlatformTeamDisplayTeam(currentPlatformUser, platformStructure);
@@ -267,14 +327,15 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
       medicalSnapshotContext,
     });
     ui.playerProfilesWorkspace.innerHTML = deps.squadWorkspaceRenderer.renderWorkspace({
-      archivedView: isArchiveView(),
+      archivedView,
       archiveCount: getProfilesState().archivedPlayers?.length || 0,
+      archiveSeasons: archiveSeasons.snapshot(),
       availabilityRange: squadRosterRuntimeController.getAvailabilityRange(),
       canEdit,
       messageMarkup: message ? deps.renderPlayerProfilesWorkspaceMessage(message) : "",
       newPlayerModalMarkup,
       pendingImportMarkup: renderPendingPlayerProfileImport(),
-      playerModalMarkup: deps.squadProfileSelectedRenderer.renderModal(selectedPlayer, historyFeed.snapshot(selectedPlayer?.id)),
+      playerModalMarkup: deps.squadProfileSelectedRenderer.renderModal(selectedPlayer, historyFeed.snapshot(selectedPlayer?.id), archiveSeason),
       roleGroupFilter: deps.getPlayerProfilesRoleGroupFilter(),
       roleGroupOptionsMarkup: deps.squadProfileSupportRenderer.renderOptionSet(deps.playerProfileRoleGroupOptions, deps.getPlayerProfilesRoleGroupFilter()),
       rosterSectionsMarkup,
@@ -290,12 +351,12 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     const wellness = ui.playerProfilesWorkspace.querySelector("[data-squad-wellness]");
     mountPlayerWellness(wellness, selectedPlayer?.archivedAt ? "" : selectedPlayer?.id);
     const performance = ui.playerProfilesWorkspace.querySelector("[data-squad-performance]");
-    mountPlayerPerformance(performance, selectedPlayer?.id, selectedPlayer?.archivedAt);
+    mountPlayerPerformance(performance, selectedPlayer?.id, selectedPlayer?.archivedAt, archiveSeason);
     if (trainingHistory && selectedPlayer) {
-      trainingAvailabilityCard.bind(trainingHistory, JSON.stringify([getEditScope(), selectedPlayer.id]), selectedPlayer.id);
+      trainingAvailabilityCard.bind(trainingHistory, JSON.stringify([getEditScope(), selectedPlayer.id]), selectedPlayer.id, archiveSeason);
     }
     queuePlayerProfileAgeHydration();
-    squadRosterRuntimeController.queueAvailabilityHydration(hydrationGeneration);
+    if (!archivedView) squadRosterRuntimeController.queueAvailabilityHydration(hydrationGeneration);
     void idpStatusFeed.refresh();
     deps.onWorkspaceRendered?.();
   }
@@ -472,6 +533,8 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     registerPlayerProfileImportUndoSnapshot,
     removePlayerProfile,
     changePlayerArchive,
+    refreshArchivedPlayerSeasons,
+    selectArchivedPlayerSeason,
     renderPendingPlayerProfileImport,
     renderPlayerProfileStatusChip,
     renderPlayerProfilesRosterListOnly,

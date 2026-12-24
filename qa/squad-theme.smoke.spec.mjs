@@ -37,11 +37,15 @@ async function expectContrast(locator, surfaceSelector = null, pseudo = null) {
   }, { message: "Expected 4.5:1 contrast in the rendered Squad view" }).toBeGreaterThanOrEqual(4.5);
 }
 
-async function openSquad(page, mode, width, { denseHistory = false, priorAvailability = false } = {}) {
+async function openSquad(page, mode, width, {
+  archivedPlayers = [], archivedAvailability = [], denseHistory = false, priorAvailability = false,
+} = {}) {
   await page.setViewportSize({ width, height: 850 });
   await page.emulateMedia({ colorScheme: mode });
   await page.clock.setFixedTime(new Date("2026-09-15T16:00:00Z"));
-  await page.addInitScript(({ injured, available, managedGuest, internationalDuty, denseHistory, priorAvailability }) => {
+  await page.addInitScript(({
+    injured, available, managedGuest, internationalDuty, archivedPlayers, archivedAvailability, denseHistory, priorAvailability,
+  }) => {
     const players = [
       {
         id: injured,
@@ -65,11 +69,15 @@ async function openSquad(page, mode, width, { denseHistory = false, priorAvailab
       rosterOrder: rosterOrder + 1, status: "available", ...entry,
     }));
     localStorage.setItem("football-platform-theme-mode-v1", "auto");
-    if (priorAvailability) {
+    if (priorAvailability || archivedAvailability.length) {
+      const trainingDates = new Set([
+        ...archivedAvailability.map(({ date }) => date),
+        ...(priorAvailability ? ["2025-12-31", "2026-09-10", "2026-09-14"] : []),
+      ]);
       localStorage.setItem("football-schedule-v1", JSON.stringify({
         selectedDate: "2026-09-15",
         importVersion: "ncc-2026-numbers-v1",
-        events: ["2025-12-31", "2026-09-10", "2026-09-14"].map((date) => ({
+        events: [...trainingDates].map((date) => ({
           id: `qa-training-${date}`, date, type: "training", title: "Training",
         })),
       }));
@@ -77,6 +85,7 @@ async function openSquad(page, mode, width, { denseHistory = false, priorAvailab
     localStorage.setItem("football-player-profiles-v1", JSON.stringify({
       schemaVersion: 3, rosterVersion: "qa-squad-theme", selectedPlayerId: injured,
       players,
+      archivedPlayers,
       removedPlayerIds: [],
       changeLog: [{
         id: "qa-squad-profile-history",
@@ -97,8 +106,8 @@ async function openSquad(page, mode, width, { denseHistory = false, priorAvailab
       }],
     }));
     localStorage.setItem("football-medical-team-v1", JSON.stringify({
-      players,
-      records: [...(priorAvailability ? [{
+      players: [...players, ...archivedPlayers.map(({ id, name, position }) => ({ id, name, position }))],
+      records: [...archivedAvailability, ...(priorAvailability ? [{
         id: "qa-squad-availability-prior-season", playerId: injured, date: "2025-12-31",
         activityType: "training", status: "modified", participation: 75, actualParticipation: 75,
       }] : []), ...Array.from({ length: denseHistory ? 84 : 0 }, (_, index) => ({
@@ -128,7 +137,7 @@ async function openSquad(page, mode, width, { denseHistory = false, priorAvailab
         rtpPhase: "medical-restriction", injuryType: "Expired QA plan", createdAt: "2026-08-20T08:00:00Z",
       }],
     }));
-  }, { injured, available, managedGuest, internationalDuty, denseHistory, priorAvailability });
+  }, { injured, available, managedGuest, internationalDuty, archivedPlayers, archivedAvailability, denseHistory, priorAvailability });
   await page.goto("/?workspace=player-profiles", { waitUntil: "domcontentloaded" });
   const view = page.locator(".platform-player-profiles-view.is-active");
   const search = view.getByRole("searchbox", { name: "Search squad" });
@@ -778,6 +787,115 @@ test("Squad Room archives and restores a full-squad profile with its history", a
   await profile.getByRole("button", { name: "History", exact: true }).click();
   await expect(profile.getByText("Contrast QA Injured restored to the squad", { exact: true })).toBeVisible();
   await expect(profile.getByRole("button", { name: "Remove player", exact: true })).toHaveCount(0);
+});
+
+test("Squad archive combines configured season, role and search and carries the season into the profile", async ({ page }) => {
+  const spring = { id: "f24a4fb8-26aa-4b8b-b42c-992c68d582a3", label: "Winter Cup 2025–26", startsOn: "2025-11-15", endsOn: "2026-03-01" };
+  const autumn = { id: "dd3c5140-fcd8-472a-8c62-ddba07232517", label: "Autumn 2026", startsOn: "2026-08-01", endsOn: "2026-12-31" };
+  const earlyDefender = { id: "qa-archived-early-defender", name: "Archive Maya Rojas", primaryRole: "CB", position: "Defender",
+    createdAt: "2025-09-01T14:00:00Z", archivedAt: "2026-07-01T14:00:00Z" };
+  const earlyForward = { id: "qa-archived-early-forward", name: "Archive Sofia Wells", primaryRole: "ST", position: "Forward",
+    createdAt: "2025-12-02T14:00:00Z", archivedAt: "2026-06-15T14:00:00Z" };
+  const lateDefender = { id: "qa-archived-late-defender", name: "Archive Iris Rojas", primaryRole: "CB", position: "Defender",
+    createdAt: "2026-07-15T14:00:00Z", archivedAt: "2026-09-10T14:00:00Z" };
+  const archivedPlayers = [earlyDefender, earlyForward, lateDefender]
+    .map((player) => ({ archiveVersion: 1, countsInSquad: true, rosterType: "squad", ...player }));
+  const seasonMethods = [];
+  const statQueries = [];
+  await page.route("**/api/team-seasons", (route) => {
+    seasonMethods.push(route.request().method());
+    return route.fulfill({ json: {
+      ok: true, team: { id: wellnessTeamId, name: "North Carolina Courage" },
+      seasons: [autumn, spring], homeSeasonId: autumn.id,
+    } });
+  });
+  await page.route("**/api/performance-load-plan?*", (route) => {
+    const query = Object.fromEntries(new URL(route.request().url()).searchParams);
+    statQueries.push(query);
+    if (query.view === "archived-gps-range") {
+      const totals = { distance: 12000, hsr: 600, sprint: 90 };
+      const metrics = Object.fromEntries(Object.entries(totals).map(([key, average]) => [key, { average, players: 1 }]));
+      return route.fulfill({ json: {
+        ok: true, playerId: query.player, from: query.from, through: query.through,
+        gpsRange: { status: "ready", all: { activities: 3, metrics } },
+      } });
+    }
+    if (query.view === "archived-week") {
+      return route.fulfill({ json: {
+        ok: true, week: query.week, canEdit: false, planningSources: { playerIds: [query.player] },
+        records: [{ kind: "baseline", subjectKey: `player:${query.player}`, activityId: "", targets: { distance: 4000, hsr: 200, sprint: 30 } }],
+        gpsActuals: { status: "ready", rows: [] },
+      } });
+    }
+    return route.fulfill({ json: {
+      ok: true, week: query.week, players: [], activities: [], linkedPlayerIds: [], rpe: [], wellness: [],
+    } });
+  });
+  const archivedAvailability = [
+    { date: "2025-11-14", status: "available", actualParticipation: 100 },
+    { date: "2025-12-31", status: "modified", actualParticipation: 75 },
+    { date: "2026-03-02", status: "unavailable", actualParticipation: 0 },
+  ].map((entry) => ({
+    id: `qa-archive-medical-${entry.date}`, playerId: earlyDefender.id, activityType: "training",
+    activityId: `qa-training-${entry.date}`, participation: entry.actualParticipation, ...entry,
+  }));
+  const { view } = await openSquad(page, "light", 390, { archivedPlayers, archivedAvailability });
+  await page.evaluate(() => {
+    window.platformAuthStore = { ...window.platformAuthStore, getAccessToken: async () => "squad-archive-seasons.fixture" };
+  });
+  const archiveView = view.getByRole("button", { name: "Archive", exact: true });
+  const season = view.getByRole("combobox", { name: "Filter by season" });
+  const row = (id) => view.locator(`[data-player-profile-select="${id}"]`);
+  await expect(season).toHaveCount(0);
+  await archiveView.click();
+  await expect(season).toBeEnabled();
+  await expect(season).toHaveValue("");
+  await expect(row(lateDefender.id)).toBeVisible();
+
+  await season.focus();
+  await season.selectOption(spring.id);
+  await expect(season).toBeFocused();
+  await expect(row(earlyDefender.id)).toBeVisible();
+  await expect(row(earlyForward.id)).toBeVisible();
+  await expect(row(lateDefender.id)).toHaveCount(0);
+
+  const roleFilter = view.getByRole("combobox", { name: "Filter by role group" });
+  await roleFilter.selectOption("defender");
+  await expect(season).toHaveValue(spring.id);
+  await expect(row(earlyForward.id)).toHaveCount(0);
+  const search = view.getByRole("searchbox", { name: "Search archived players" });
+  await search.fill("Iris");
+  await expect(row(earlyDefender.id)).toHaveCount(0);
+  await expect(row(lateDefender.id)).toHaveCount(0);
+  await search.fill("Rojas");
+  await row(earlyDefender.id).press("Enter");
+  const profile = page.getByRole("dialog", { name: "Archive Maya Rojas player profile" });
+  await expect(profile.locator("[data-squad-profile-season]")).toContainText(spring.label);
+  await profile.getByRole("button", { name: "Performance", exact: true }).click();
+  const metrics = profile.getByRole("region", { name: "Season GPS summary" });
+  await expect(metrics.locator("dd")).toHaveText(["12 km", "600 m", "90 m", "—", "—", "—"]);
+  await expect(metrics.getByText(/3 sessions with GPS/)).toBeVisible();
+  const week = profile.getByLabel("Week of");
+  await expect(week).toHaveAttribute("min", spring.startsOn);
+  await expect(week).toHaveAttribute("max", spring.endsOn);
+  await week.fill(spring.startsOn);
+  await expect.poll(() => statQueries).toContainEqual({
+    view: "archived-week", player: earlyDefender.id, week: "2025-11-10", from: spring.startsOn, through: spring.endsOn,
+  });
+  expect(statQueries.filter(({ view }) => view === "archived-gps-range")).toEqual([{
+    view: "archived-gps-range", player: earlyDefender.id, from: spring.startsOn, through: spring.endsOn,
+  }]);
+  await profile.getByRole("button", { name: "Medical", exact: true }).click();
+  const availability = profile.locator("[data-squad-training-history]");
+  await expect(availability.getByLabel("Training availability period")).toBeHidden();
+  await expect(availability.locator("[data-squad-training-result]")).toContainText("75%");
+  await expect(availability.getByText("1 training day with data")).toBeVisible();
+  await profile.getByRole("button", { name: /close/i }).click();
+  await season.selectOption(autumn.id);
+  await expect(row(earlyDefender.id)).toHaveCount(0);
+  await expect(row(lateDefender.id)).toBeVisible();
+  expect(seasonMethods.length).toBeGreaterThan(0);
+  expect(seasonMethods.every((method) => method === "GET")).toBe(true);
 });
 
 test("Squad History combines saved IDP and Player App events and loads older activity", async ({ page }) => {

@@ -30,8 +30,22 @@ const archivedViews = new Map([
   ["archived-week", "week"],
   ["archived-checkins", "checkins"],
   ["archived-gps-player-baseline", "baseline"],
+  ["archived-gps-range", "range"],
   ["archived-player-history", "history"],
 ]);
+
+function readArchiveDateScope(archivedView, params) {
+  const playerId = params.get("player");
+  const isRange = archivedView === "range";
+  const isWeek = archivedView === "week" || archivedView === "checkins";
+  const hasDates = isRange || (isWeek && (params.has("from") || params.has("through")));
+  const keys = ["view", "player", ...(isRange ? [] : ["week"]), ...(hasDates ? ["from", "through"] : [])];
+  if (params.size !== keys.length || !keys.every((key) => params.getAll(key).length === 1) ||
+      !playerId || playerId.length > 193 || playerId !== playerId.trim() || /[\u0000-\u001f\u007f]/.test(playerId)) return null;
+  const dates = hasDates ? gpsRangeBounds(params.get("from"), params.get("through"),
+    { maximumDays: isRange ? 366 : Infinity }) : null;
+  return hasDates && !dates ? null : { playerId, dates };
+}
 
 async function readMedicalWellness(req, res, { actor, params, readScope, resolveTeam, readBodyReports, readBodyPolicy, readActivities, heatmap }) {
   const fail = (status, reason) => sendJson(res, status, { ok: false, reason });
@@ -174,17 +188,17 @@ function createPerformanceLoadPlanHandler({
       if (playerHistory && !historyQuery) return fail(400, "Choose one Squad player and a valid history page.");
       const baselineQuery = playerGpsBaseline ? parsePlayerGpsBaselineQuery(params) : null;
       if (playerGpsBaseline && !baselineQuery) return fail(400, "Choose one Squad player and the Monday of the plan week.");
-      const archivePlayerId = historyQuery?.playerId ?? params.get("player");
-      if (archivedView && !playerHistory && (params.size !== 3 || !archivePlayerId || archivePlayerId.length > 193
-        || archivePlayerId !== archivePlayerId.trim() || /[\u0000-\u001f\u007f]/.test(archivePlayerId))) {
-        return fail(400, "Choose one archived Squad player.");
-      }
+      const archiveScope = archivedView && !playerHistory ? readArchiveDateScope(archivedView, params) : null;
+      if (archivedView && !playerHistory && !archiveScope) return fail(400, "Choose one archived Squad player and a valid period.");
+      const archivePlayerId = historyQuery?.playerId ?? archiveScope?.playerId;
       const write = req.method === "POST";
       const body = write ? await parseJsonBody(req, { maxBytes: 384 * 1024 }) : null;
       const week = write ? body?.week : params.get("week");
       const end = weekEnd(week);
-      const gpsRange = !write && params.get("view") === "gps-range";
-      const bounds = gpsRange ? gpsRangeBounds(params.get("from"), params.get("through")) : null;
+      const archivedGpsRange = archivedView === "range";
+      const gpsRange = !write && (view === "gps-range" || archivedGpsRange);
+      const bounds = archivedGpsRange ? archiveScope.dates
+        : gpsRange ? gpsRangeBounds(params.get("from"), params.get("through")) : null;
       if (!playerHistory && (gpsRange ? !bounds : !end)) return fail(400, gpsRange ? "Choose a GPS range of up to 366 days." : "Choose the Monday of the plan week.");
 
       const platform = await readScope(actor);
@@ -227,10 +241,19 @@ function createPerformanceLoadPlanHandler({
       }
 
       if (bounds) {
+        const effectiveBounds = archivedPlayer && archivedPlayer.through < bounds.through
+          ? gpsRangeBounds(bounds.from, archivedPlayer.through) : bounds;
+        if (!effectiveBounds) return fail(400, "Choose a range on or before the archive date.");
         const [snapshots, sources] = await Promise.all([
-          readGpsSnapshots(scope, bounds), readSources(bounds.from, bounds.end),
+          readGpsSnapshots(scope, effectiveBounds),
+          archivedPlayer ? readArchivedSources(effectiveBounds.from, effectiveBounds.end, archivedPlayer)
+            : readSources(bounds.from, bounds.end),
         ]);
-        return reply(200, { ok: true, from: bounds.from, through: bounds.through, gpsRange: summarizeGpsRange(snapshots, sources) });
+        return reply(200, {
+          ok: true, from: bounds.from, through: effectiveBounds.through,
+          ...(archivedPlayer ? { playerId: archivePlayerId } : {}),
+          gpsRange: summarizeGpsRange(snapshots, sources),
+        });
       }
 
       if (!write && params.get("view") === "gps-history") {
@@ -238,8 +261,13 @@ function createPerformanceLoadPlanHandler({
         return reply(200, { ok: true, week, history });
       }
 
-      if (archivedPlayer && week > archivedPlayer.through) return fail(400, "Choose a week on or before the archive date.");
-      const sources = archivedPlayer ? await readArchivedSources(week, end, archivedPlayer) : await readSources(week, end);
+      const dates = archiveScope?.dates;
+      const firstDay = dates && dates.from > week ? dates.from : week;
+      const endDay = dates && dates.end < end ? dates.end : end;
+      if (archivedPlayer && (firstDay > archivedPlayer.through || firstDay >= endDay)) {
+        return fail(400, "Choose a week that overlaps the historical period.");
+      }
+      const sources = archivedPlayer ? await readArchivedSources(firstDay, endDay, archivedPlayer) : await readSources(week, end);
       if (checkinsView) {
         const result = await checkins({
           scope, week, sources, body, write, playerId: params.get("player"), ...(archivedPlayer ? { rpeOnly: true } : {}),

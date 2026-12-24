@@ -66,6 +66,27 @@ Apply previewed import
 `;
   }
 
+  function renderArchiveSeasonControls({ status = "idle", seasons = [], selectedId = "" } = {}) {
+    const selected = seasons.find(({ id }) => id === selectedId);
+    const busy = status === "idle" || status === "loading";
+    const ready = status === "ready" && seasons.length > 0;
+    const emptyLabel = busy ? "Loading seasons…" : status === "ready" && !ready ? "No team seasons" : "All seasons";
+    const optionsMarkup = seasons.map(({ id, label, startsOn, endsOn }) =>
+      `<option value="${escapeHtml(id)}" title="${escapeHtml(`${startsOn} – ${endsOn}`)}"${id === selected?.id ? " selected" : ""}>${escapeHtml(label)}</option>`
+    ).join("");
+    return `<div class="squad-archive-season-controls" data-player-profile-archive-season-controls>
+<select data-player-profile-archive-season aria-label="Filter by season" aria-controls="squadRosterPanel"
+${busy ? 'aria-busy="true"' : ""} ${ready ? "" : "disabled"}>
+<option value=""${selected ? "" : " selected"}>${emptyLabel}</option>
+${optionsMarkup}
+</select>
+${status === "error" ? `<div class="squad-archive-season-error">
+<span role="status">Could not load seasons.</span>
+<button type="button" data-player-profile-archive-season-retry>Retry</button>
+</div>` : ""}
+</div>`;
+  }
+
   function renderWorkspace(context = {}) {
     const teamLogoMarkup = context.teamLogoMarkup || "";
     const hasTeamLogo = /<img\b/i.test(teamLogoMarkup);
@@ -94,7 +115,7 @@ ${context.canEdit ? "" : "disabled"}
 </div>`}
 </header>
 <div class="squad-command-tools" aria-label="Squad list controls">
-<div class="squad-list-tools">
+<div class="squad-list-tools${archivedView ? " has-archive-season" : ""}">
 <label class="squad-search-field">
 <input
 type="search"
@@ -112,6 +133,7 @@ data-player-profile-search
 <option value="all" ${context.roleGroupFilter === "all" ? "selected" : ""}>All</option>
 ${context.roleGroupOptionsMarkup || ""}
 </select>
+${archivedView ? renderArchiveSeasonControls(context.archiveSeasons) : ""}
 <button type="button" class="squad-archive-view-button" data-player-profile-archive-view
 aria-pressed="${archivedView}" aria-controls="squadRosterPanel">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -136,6 +158,7 @@ ${context.newPlayerModalMarkup || ""}
   }
 
   return {
+    renderArchiveSeasonControls,
     renderMessage,
     renderPendingImport,
     renderWorkspace,

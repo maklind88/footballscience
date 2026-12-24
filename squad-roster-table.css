@@ -828,6 +828,44 @@ body .platform-content .platform-player-profiles-view .squad-command-bar.workspa
   grid-template-columns: minmax(0, 1fr) minmax(10rem, 15rem) auto;
 }
 
+.platform-player-profiles-view .squad-list-tools.has-archive-season {
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 13rem) minmax(9rem, 15rem) auto;
+}
+
+.squad-archive-season-controls {
+  display: contents;
+}
+
+.squad-archive-season-controls select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.squad-archive-season-error {
+  grid-area: 2 / 1 / auto / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  color: var(--fs-text-muted);
+  font-size: .78rem;
+}
+
+.squad-archive-season-error button {
+  min-height: 2rem;
+  padding-inline: .5rem;
+  border: 1px solid var(--squad-control-edge);
+  border-radius: 6px;
+  background: var(--fs-input-bg);
+  color: var(--fs-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.squad-archive-season-error button:hover {
+  background: var(--fs-button-bg-hover);
+}
+
 .platform-player-profiles-view .squad-list-tools :is(input, select) {
   background: var(--fs-input-bg) !important;
   border-color: var(--squad-control-edge) !important;
@@ -1215,6 +1253,14 @@ body.is-dark-mode .platform-player-profiles-view .squad-table tbody td {
 
   .platform-player-profiles-view .squad-list-tools {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .platform-player-profiles-view .squad-list-tools.has-archive-season {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  .squad-archive-season-error {
+    grid-row: 3;
   }
 
   .platform-player-profiles-view .squad-search-field {

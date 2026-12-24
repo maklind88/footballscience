@@ -17,11 +17,11 @@ function monday(date) {
   return isoDay(time - weekday * dayMs);
 }
 
-function gpsRangeBounds(from, through) {
+function gpsRangeBounds(from, through, { maximumDays = 366 } = {}) {
   const start = utcDay(from);
   const finish = utcDay(through);
   if (!Number.isFinite(start) || !Number.isFinite(finish) || isoDay(start) !== from || isoDay(finish) !== through ||
-      start > finish || finish - start >= 366 * dayMs || from < "1900-01-01" || through >= "9999-12-31") return null;
+      start > finish || finish - start >= maximumDays * dayMs || from < "1900-01-01" || through >= "9999-12-31") return null;
   return { from, through, end: isoDay(finish + dayMs), firstWeek: monday(from), lastWeek: monday(through) };
 }
 

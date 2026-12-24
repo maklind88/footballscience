@@ -226,6 +226,8 @@ export function bindPlatformWorkspaceRuntimeBindings(deps = {}) {
       canEditPlayerProfiles: actions.canEditPlayerProfiles,
       canManagePlayerArchive: actions.canManagePlayerArchive,
       changePlayerArchive: actions.changePlayerArchive,
+      refreshArchivedPlayerSeasons: actions.refreshArchivedPlayerSeasons,
+      selectArchivedPlayerSeason: actions.selectArchivedPlayerSeason,
       closePlayerProfileModal: actions.closePlayerProfileModal,
       closePlayerProfileNewPlayerModal: actions.closePlayerProfileNewPlayerModal,
       ensurePlayerProfilesState: actions.ensurePlayerProfilesState,

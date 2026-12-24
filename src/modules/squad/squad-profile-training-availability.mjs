@@ -82,23 +82,33 @@ export function createSquadTrainingAvailabilityCard({ getToday, getHistory }) {
   let activeProfile = "";
   let selection = null;
 
-  function bind(card, profileKey, playerId) {
+  function bind(card, profileKey, playerId, archiveSeason) {
     if (activeProfile !== profileKey) {
       activeProfile = profileKey;
       selection = null;
     }
 
     const today = getToday();
+    const select = card.querySelector("[data-squad-training-period]");
+    const result = card.querySelector("[data-squad-training-result]");
+    const breakdown = card.querySelector("[data-squad-training-breakdown]");
+    if (archiveSeason?.range) {
+      const { from, through } = archiveSeason.range;
+      const period = { startDate: from, endDate: through };
+      const entries = getHistory(playerId, through).filter(({ date }) => date >= from && date <= through);
+      select.hidden = true;
+      result.innerHTML = renderResult(entries, period);
+      breakdown.innerHTML = renderBreakdown(entries, getBreakdownUnit(period));
+      return;
+    }
+
     const history = getHistory(playerId, today);
     const currentSeason = today.slice(0, 4);
     const seasons = Array.from(new Set([currentSeason, ...history.map(({ date }) => date.slice(0, 4))])).sort().reverse();
-    const select = card.querySelector("[data-squad-training-period]");
     const form = card.querySelector("[data-squad-training-dates]");
     const error = form.querySelector("[data-squad-training-date-error]");
     const from = form.elements.namedItem("startDate");
     const to = form.elements.namedItem("endDate");
-    const result = card.querySelector("[data-squad-training-result]");
-    const breakdown = card.querySelector("[data-squad-training-breakdown]");
     select.innerHTML = seasons.map((year) => `<option value="${year}">${year} season</option>`).join("")
       + '<option value="custom">Custom dates</option>';
     if (!selection || (selection.season !== "custom" && !seasons.includes(selection.season))) {

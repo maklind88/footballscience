@@ -328,7 +328,7 @@ test("Home preview under Next Match reads one reminder only on confirmation and 
 });
 
 test("Home To-do has a clickable heading and a clear empty state at desktop and mobile widths", async ({ page, baseURL }, info) => {
-  const feed = { notices: [] };
+  const feed = { notices: [], canReflect: true, writes: [] };
   await openHome(page, baseURL, { role: "coach", feed });
   const card = page.getByRole("region", { name: "To-do" });
   const status = card.getByRole("status");
@@ -343,16 +343,27 @@ test("Home To-do has a clickable heading and a clear empty state at desktop and 
   for (const width of [1180, 390]) {
     await page.setViewportSize({ width, height: 763 });
     await expect(card.getByRole("button", { name: "View all" })).toBeVisible();
+    const shortcut = card.getByRole("button", { name: "Training reflections" });
+    await expect(shortcut.locator(".home-symbol svg")).toBeVisible();
+    const [body, action] = await Promise.all([status.boundingBox(), shortcut.boundingBox()]);
+    expect(action.y).toBeGreaterThanOrEqual(body.y + body.height);
+    expect(action.height).toBeGreaterThanOrEqual(40);
     await card.screenshot({ path: info.outputPath("todo-clear-" + width + ".png") });
     if (width === 1180) {
       await page.evaluate(() => document.body.classList.add("is-dark-mode"));
       await card.screenshot({ path: info.outputPath("todo-dark.png") });
       await page.evaluate(() => document.body.classList.remove("is-dark-mode"));
     }
+    await shortcut.press("Enter");
+    await expect(page.locator(".home-reflections")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(shortcut).toBeFocused();
     const title = await card.getByRole("heading").boundingBox();
     await page.mouse.click(title.x + 4, title.y + 4);
     const dialog = page.getByRole("dialog", { name: "Notifications" });
     await expect(dialog).toBeVisible();
+    await expect(dialog.locator("[data-reflections]")).toHaveCount(0);
+    await expect(dialog.locator("footer")).toBeHidden();
     await dialog.getByRole("button", { name: "Close" }).click();
   }
   feed.partial = true;
@@ -361,7 +372,7 @@ test("Home To-do has a clickable heading and a clear empty state at desktop and 
   await expect(card.locator(".home-todo-clear")).toHaveCount(0);
 });
 
-test("Home To-do marks unread messages on their rows and keeps history inside View all", async ({ page, baseURL }, info) => {
+test("Home To-do opens training history directly without acknowledging unread messages", async ({ page, baseURL }, info) => {
   const feed = { canReflect: true, notices: [scheduleChanges()[0]] };
   await openHome(page, baseURL, { role: "coach", feed });
   const card = page.locator("[data-home-notifications]");
@@ -386,11 +397,11 @@ test("Home To-do marks unread messages on their rows and keeps history inside Vi
         box.left > row.left + row.width / 2 && box.right < row.right && box.top > row.top && box.bottom < row.bottom;
     }))).toBe(true);
     await card.screenshot({ path: info.outputPath("home-todo-" + width + ".png") });
-    await card.getByRole("button", { name: "View all" }).click();
-    await history.screenshot({ path: info.outputPath("home-all-" + width + ".png") });
-    await history.getByRole("button", { name: "Training reflections" }).click();
+    await card.getByRole("button", { name: "Training reflections" }).click();
+    await expect(history).toBeHidden();
     await page.locator(".home-reflections [data-close]").click();
     await expect(dots).toHaveCount(visible);
+    await expect(page.locator("#homeNotifications")).toHaveAttribute("data-unread");
     if (width === 1470) {
       feed.notices = Array.from({ length: 12 }, (_, i) => ({
         ...scheduleChanges()[0], title: "Update " + i, revision: i.toString(16).repeat(64),
@@ -504,11 +515,12 @@ for (const [role, kinds, sticky] of [
       const kind = await row.getAttribute("data-notice-kind");
       await expect(row.locator(".home-unread-dot")).toHaveCount(unread.includes(kind) ? 1 : 0);
     }
-    await expect(card.locator("[data-reflections]")).toHaveCount(0);
+    await expect(card.locator("[data-reflections]")).toBeVisible({ visible: role === "coach" });
     await card.screenshot({ path: info.outputPath(`home-${role}-notifications.png`) });
     const dialog = page.getByRole("dialog", { name: "Notifications" });
     await card.locator("[data-notices-all]").click();
-    await expect(dialog.locator("[data-reflections]")).toBeVisible({ visible: role === "coach" });
+    await expect(dialog.locator("[data-reflections]")).toHaveCount(0);
+    await expect(dialog.locator("[data-ack]")).toBeVisible();
     await expect(dialog.locator("[data-notice-kind]")).toHaveCount(4);
     await expect(dialog.locator(`[data-notice-kind="${foreign}"]`)).toHaveCount(0);
     for (const kind of [...kinds, "schedule-change"]) {
@@ -720,8 +732,7 @@ test("Training feedback survives dismissal, reload and failed saves until the te
   await expect(bell).not.toHaveAttribute("data-unread");
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForHome(page);
-  await card.locator("[data-notices-all]").click();
-  await notifications.locator("[data-reflections]").click();
+  await card.locator("[data-reflections]").click();
   await expect(reflection.locator(".reflection-history")).toContainText(answers.worked);
   await expect(reflection).not.toContainText(thoughts.performance);
   await reflection.screenshot({ path: info.outputPath("training-history.png") });
@@ -739,8 +750,8 @@ for (const role of ["admin", "performance"]) {
   test("Individual reflections for an authorized reader are separate and read-only · " + role, async ({ page, baseURL }, info) => {
     const feed = { readers: true, reads: 0, canReflect: role === "admin", writes: [], notices: [] };
     await openHome(page, baseURL, { role, feed });
-    await page.locator("[data-notices-all]").click();
-    await page.getByRole("dialog", { name: "Notifications" }).locator("[data-reflections]").click();
+    const shortcut = page.locator("[data-home-notifications] [data-reflections]");
+    await shortcut.click();
     const dialog = page.locator(".home-reflections");
     if (role === "admin") {
       await expect(dialog.locator('[name="worked"]')).toBeVisible();
@@ -755,6 +766,9 @@ for (const role of ["admin", "performance"]) {
     await dialog.getByRole("combobox", { name: "Training day" }).selectOption("2026-12-02");
     await expect(dialog).toContainText("Access to this view is no longer available");
     await expect(dialog).not.toContainText("My feedback was clear");
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(dialog).toBeHidden();
+    await expect(shortcut).toBeVisible({ visible: role === "admin" });
     expect(feed.writes).toHaveLength(0);
     expect(feed.reads).toBe(2);
   });

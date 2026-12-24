@@ -42,20 +42,21 @@ export function bindCoachTools(options) {
     <header><h2 id="coachToolsTitle">Notifications</h2><button type="button" aria-label="Close" data-close>×</button></header>
     <div class="coach-tool-results"></div>
     <footer>
-      <button type="button" data-reflections aria-haspopup="dialog" hidden>Training reflections</button>
       <button type="button" data-ack>Mark reminders as read</button>
     </footer>`;
   doc.body.append(dialog);
   const results = dialog.querySelector(".coach-tool-results");
   const footer = dialog.querySelector("footer");
-  const reflections = footer.querySelector("[data-reflections]");
-  const markRead = footer.querySelector("[data-ack]");
   let openedFor = "";
   let items = [];
   let reviewGroups = [];
   const history = createReminderHistory(doc.defaultView);
   const updateHome = createHomeNotifications({
     doc, openAll: openNotifications,
+    onReflect(owner) {
+      if (!owner || scope() !== owner || api.getActive() !== "home" || !feed.status().canReflect) return updateBell();
+      return feed.reflect();
+    },
     onRead(owner, item, open, playerId) {
       if (!owner || scope() !== owner || api.getActive() !== "home") return updateBell();
       const row = pending().unread?.find(row => row.type !== "review"
@@ -150,9 +151,7 @@ export function bindCoachTools(options) {
     viewed.clear();
     updateBell(ready);
     results.replaceChildren();
-    reflections.hidden = api.getActive() !== "home" || !feed.status().canReflect;
-    markRead.hidden = !items.some(row => !row.sticky);
-    footer.hidden = reflections.hidden && markRead.hidden;
+    footer.hidden = !items.some(row => !row.sticky);
     reviewGroups.forEach((group, index) => {
       const button = doc.createElement("button");
       button.type = "button";
@@ -263,12 +262,6 @@ export function bindCoachTools(options) {
       return;
     }
     if (button.hasAttribute("data-close")) return dismiss();
-    if (button === reflections) {
-      if (!openedFor || openedFor !== scope() || api.getActive() !== "home" || !feed.status().canReflect) return dialog.close();
-      // Looking up a training day should not acknowledge the notifications behind it.
-      dialog.close();
-      return feed.reflect();
-    }
     if (button.hasAttribute("data-review-group")) return openReviewGroup(Number(button.dataset.reviewGroup));
     if (button.hasAttribute("data-ack")) {
       if (!openedFor || openedFor !== scope()) return dialog.close();

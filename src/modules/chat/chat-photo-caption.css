@@ -81,18 +81,10 @@ dialog.is-captioning .chat-photo-tools button.chat-photo-fill[aria-expanded="tru
   flex: 0 0 100%;
   align-items: center;
   flex-wrap: wrap;
-  gap: inherit;
+  gap: .75rem;
   min-width: 0;
 }
-.chat-photo-palette-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .5rem;
-  flex: 1 1 12rem;
-  font-size: .85rem;
-  font-weight: 550;
-}
+.chat-photo-palette .chat-photo-swatches { gap: clamp(.35rem, .75vw, .7rem); }
 dialog.is-captioning .chat-photo-palette .chat-photo-auto {
   height: 1.95rem;
   padding: 0 .7rem !important;
@@ -152,7 +144,7 @@ dialog.is-captioning .chat-photo-tools {
   border: 0;
   color: white;
 }
-.chat-photo-tools .chat-photo-size {
+.chat-photo-tools :is(.chat-photo-size, .chat-photo-opacity) {
   display: flex;
   flex: 1 1 12rem;
   align-items: center;
@@ -163,14 +155,14 @@ dialog.is-captioning .chat-photo-tools {
   color: #edf4f5;
 }
 .chat-photo-size strong { font-size: 1.25rem; font-weight: 550; }
-.chat-photo-size .chat-photo-percent {
+.chat-photo-tools .chat-photo-percent {
   min-width: 4ch;
   font-size: .8rem;
   text-align: right;
   color: #c3cfd2;
   font-variant-numeric: tabular-nums;
 }
-.chat-photo-size input[type=range] {
+.chat-photo-tools input[type=range] {
   flex: 1;
   min-width: 4rem;
   width: 100%;
@@ -181,6 +173,36 @@ dialog.is-captioning .chat-photo-tools {
   color-scheme: dark;
   accent-color: #fff;
 }
+.chat-photo-tools .chat-photo-opacity {
+  gap: .5rem;
+  flex-basis: 10.5rem;
+}
+.chat-photo-opacity input[type=range] {
+  appearance: none;
+  border: solid transparent;
+  border-width: .56rem 0;
+  border-radius: 1rem;
+  background:
+    linear-gradient(to right, transparent, var(--fill-color)) padding-box,
+    conic-gradient(#bec8cc 25%, #667277 0 50%, #bec8cc 0 75%, #667277 0) 0 0 / .65rem .65rem padding-box;
+}
+.chat-photo-opacity input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 0 1px #0004, 0 1px 4px #0006;
+}
+.chat-photo-opacity input::-moz-range-thumb {
+  width: 1rem;
+  height: 1rem;
+  border: none;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 0 1px #0004, 0 1px 4px #0006;
+}
+.chat-photo-opacity input:focus-visible { outline: 2px solid #b7eeff; outline-offset: 2px; }
 .chat-photo-swatches {
   display: flex;
   align-items: center;

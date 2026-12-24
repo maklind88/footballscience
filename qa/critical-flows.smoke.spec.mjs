@@ -4995,6 +4995,23 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
   await background.click();
   await camera.getByRole("button", { name: "Background color", exact: true }).click();
   await camera.getByLabel("Custom background color", { exact: true }).fill("#7925b8");
+  const opacity = camera.getByRole("slider", { name: "Background opacity", exact: true });
+  await opacity.press("End");
+  await expect(opacity).toHaveValue("100");
+  // Locate opaque backing pixels first. The simulated camera alternates between two solid colors.
+  const backing = await overlay.evaluate(canvas => {
+    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    const pixels = [];
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] === 121 && data[i + 1] === 37 && data[i + 2] === 184) pixels.push(i);
+    }
+    const half = [121, 37, 184].map((channel, i) => (channel + data[i]) / 2);
+    return { pixels, half };
+  });
+  expect(backing.pixels.length).toBeGreaterThan(150);
+  await opacity.fill("50");
+  await expect(opacity).toHaveValue("50");
+  await caption.click();
   await expect(size).toHaveValue("105");
   await caption.press("Enter");
   expect(await yellowText()).toMatchObject({ x: expect.closeTo(.3, 1), y: expect.closeTo(.35, 1) });
@@ -5034,8 +5051,8 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
   const upload = await new Response(uploads[0], { headers: { "Content-Type": uploadType } }).formData();
   const uploadedPhoto = Buffer.from(await upload.get("file").arrayBuffer());
   expect(uploadedPhoto.equals(Buffer.from(expectedPhoto, "base64"))).toBe(true);
-  // Check the chosen purple on the uploaded photo, allowing for JPEG compression.
-  const purplePixels = await page.evaluate(async encoded => {
+  // Verify the same pixels now contain the 50% blend, allowing for JPEG compression.
+  const blendedPixels = await page.evaluate(async ({ encoded, pixels, half }) => {
     const photo = new Image();
     photo.src = "data:image/jpeg;base64," + encoded;
     await photo.decode();
@@ -5045,13 +5062,9 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
     const ctx = canvas.getContext("2d");
     ctx.drawImage(photo, 0, 0);
     const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    let matches = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      if (Math.abs(data[i] - 121) < 15 && Math.abs(data[i + 1] - 37) < 15 && Math.abs(data[i + 2] - 184) < 15) matches++;
-    }
-    return matches;
-  }, uploadedPhoto.toString("base64"));
-  expect(purplePixels).toBeGreaterThan(150);
+    return pixels.filter(i => half.every((value, c) => Math.abs(data[i + c] - value) < 15)).length;
+  }, { encoded: uploadedPhoto.toString("base64"), ...backing });
+  expect(blendedPixels).toBeGreaterThan(150);
   expect(chatActions.some(({ action }) => action === "sendMessage")).toBe(false);
 
   await send.click();

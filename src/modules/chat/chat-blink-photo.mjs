@@ -48,16 +48,26 @@ function updateSwatches(group, color) {
   group.style.setProperty("--custom-color", color || "#fff");
 }
 
+function updatePercent(slider) {
+  const value = slider.value + "%";
+  slider.setAttribute("aria-valuetext", value);
+  slider.parentElement.querySelector(".chat-photo-percent").textContent = value;
+}
+
 function updateCaptionTools(session) {
-  const { captionTools, textSize, textColor } = session;
-  const value = textSize.value + "%";
-  textSize.setAttribute("aria-valuetext", value);
-  captionTools.querySelector(".chat-photo-percent").textContent = value;
+  const { captionTools, textSize, textColor, backgroundOpacity } = session;
+  updatePercent(textSize);
   updateSwatches(captionTools.querySelector(".chat-photo-colors"), textColor.value);
   updateSwatches(session.backgroundPalette, session.backing);
+  const light = darkText(textColor.value);
+  session.backgroundFill = session.backing || (light ? "#ffffff" : "#000000");
+  // Preserve the original contrast defaults until the user sets an opacity for this photo.
+  if (!session.opacityAdjusted) backgroundOpacity.valueAsNumber = session.backing ? 100 : light ? 90 : 72;
+  backgroundOpacity.style.setProperty("--fill-color", session.backgroundFill);
+  updatePercent(backgroundOpacity);
   session.backgroundTrigger.disabled = session.textBackground.getAttribute("aria-pressed") !== "true";
   session.backgroundTrigger.style.setProperty("--backing", session.backing);
-  session.backgroundTrigger.title = "Background color · " + (session.backing || "Auto");
+  session.backgroundTrigger.title = "Background color and opacity";
 }
 
 function showBackgroundColors(session, open) {
@@ -69,8 +79,11 @@ function bindBackgroundColors(session, refresh) {
   const { captionTools, dialog } = session;
   const trigger = captionTools.querySelector(".chat-photo-fill");
   const palette = captionTools.querySelector(".chat-photo-palette");
+  const color = palette.querySelector("input[type=color]");
+  const opacity = palette.querySelector("input[type=range]");
   session.backgroundTrigger = trigger;
   session.backgroundPalette = palette;
+  session.backgroundOpacity = opacity;
   const close = () => {
     showBackgroundColors(session, false);
     trigger.focus({ preventScroll: true });
@@ -93,15 +106,18 @@ function bindBackgroundColors(session, refresh) {
     const button = event.target.closest("button");
     if (!button) return;
     session.backing = button.value;
-    palette.querySelector("input").value = session.backing || "#ffffff";
-    close();
+    color.value = session.backing || "#ffffff";
     refresh();
   });
-  palette.addEventListener("input", event => {
-    session.backing = event.target.value;
+  color.addEventListener("input", () => {
+    session.backing = color.value;
     refresh();
   });
-  palette.addEventListener("change", close);
+  opacity.addEventListener("input", () => {
+    session.opacityAdjusted = true;
+    updatePercent(opacity);
+    paintPhotoCaption(session);
+  });
 }
 
 function addCaptionTools(session) {
@@ -117,10 +133,12 @@ function addCaptionTools(session) {
       <button type="button" class="chat-photo-fill" aria-label="Background color" aria-expanded="false"></button>
     </div>
     <div class="chat-photo-palette" role="group" aria-label="Background colors" hidden>
-      <div class="chat-photo-palette-title">
-        Background color
-        <button type="button" value="" title="Match text contrast" class="chat-photo-auto">Auto</button>
-      </div>
+      <label class="chat-photo-opacity">
+        Opacity
+        <input type="range" aria-label="Background opacity" min="0" max="100" step="1" value="72">
+        <span class="chat-photo-percent" aria-hidden="true"></span>
+      </label>
+      <button type="button" value="" title="Match text contrast" class="chat-photo-auto">Auto</button>
       <div class="chat-photo-swatches">${swatches(backgroundColors, "Custom background color")}</div>
     </div>
     <label class="chat-photo-size">
@@ -136,7 +154,7 @@ function addCaptionTools(session) {
   tools.querySelector(".chat-photo-caption-line").prepend(session.caption);
   session.captionTools = tools;
   session.textBackground = tools.querySelector(".chat-photo-background");
-  session.textSize = tools.querySelector("input[type=range]");
+  session.textSize = tools.querySelector(".chat-photo-size input");
   const textColors = tools.querySelector(".chat-photo-colors");
   session.textColor = textColors.querySelector("input[type=color]");
   const refresh = () => {
@@ -194,7 +212,8 @@ export function clearPhotoCaption(session) {
   session.captionTools.hidden = true;
   session.textBackground.setAttribute("aria-pressed", "true");
   session.backing = "";
-  session.backgroundPalette.querySelector("input").value = "#ffffff";
+  session.opacityAdjusted = false;
+  session.backgroundPalette.querySelector("input[type=color]").value = "#ffffff";
   showBackgroundColors(session, false);
   session.textSize.value = session.textSize.defaultValue;
   session.textColor.value = session.textColor.defaultValue;
@@ -224,7 +243,6 @@ function measureCaption(layer, text, previous, scale, color) {
   const textWidth = Math.min(maxWidth, Math.max(...lines.map(line => ctx.measureText(line).width)));
   return {
     lines, size, lineHeight, maxWidth, color,
-    backing: darkText(color) ? "rgba(255,255,255,.9)" : "rgba(0,0,0,.72)",
     width: textWidth + size, height: lines.length * lineHeight + size * .48,
     x: previous?.x ?? width / 2, y: previous?.y ?? height * .61,
   };
@@ -242,10 +260,13 @@ function drawCaption(session, layer, x, y) {
   ctx.drawImage(session.preview.querySelector("img"), 0, 0);
   // Only toggle the paint. Preserve the position, wrapping and drag target in both modes.
   if (session.textBackground.getAttribute("aria-pressed") === "true") {
-    ctx.fillStyle = session.backing || box.backing;
+    ctx.save();
+    ctx.globalAlpha = session.backgroundOpacity.valueAsNumber / 100;
+    ctx.fillStyle = session.backgroundFill;
     ctx.beginPath();
     ctx.roundRect(box.x - width / 2, box.y - height / 2, width, height, size * .35);
     ctx.fill();
+    ctx.restore();
   }
   ctx.fillStyle = box.color;
   ctx.textAlign = "center";

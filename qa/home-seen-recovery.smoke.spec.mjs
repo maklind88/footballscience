@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { installSetPiecesCentralFixture, qaCoach, manifestKey } from "./helpers/set-pieces-central-fixture.mjs";
+import { qaCoach, manifestKey } from "./helpers/set-pieces-central-fixture.mjs";
+import { installStorageHealthAppFixture, waitForStorageHealthApp } from "./helpers/storage-health-app-fixture.mjs";
 const key = "football-dashboard-notification-seen-v1";
 const earlier = "2026-12-08T11:00:00.000Z";
 const seen = "2026-12-08T12:00:00.000Z";
@@ -10,7 +11,7 @@ test.use({ serviceWorkers: "block" });
 for (const mode of ["other device ahead", "other coach ahead", "another conflict"]) {
   test(`Home notification read status recovers safely when ${mode}`, async ({ page }) => {
     await page.route("**/api/**", route => route.fulfill({ json: { ok: true } }));
-    await installSetPiecesCentralFixture(page);
+    await installStorageHealthAppFixture(page);
     let remote = { [qaCoach.id]: earlier, colleague: earlier };
     let revision = 10;
     const writes = [];
@@ -32,7 +33,10 @@ for (const mode of ["other device ahead", "other coach ahead", "another conflict
       revision++;
       return route.fulfill({ json: { ok: true, key, value: body.value, metadata: { revision } } });
     });
-    const ready = () => page.waitForFunction(() => window.__footballScienceAppReady && window.footballScienceCentralState?.isHydrated());
+    const ready = async () => {
+      await waitForStorageHealthApp(page);
+      await page.waitForFunction(() => window.footballScienceCentralState?.isHydrated());
+    };
     const pending = () => page.evaluate(({ key, manifestKey }) =>
       JSON.parse(localStorage.getItem(manifestKey)).entries[key]?.pendingCentralSync, { key, manifestKey });
     await page.goto("/?workspace=home", { waitUntil: "domcontentloaded" });

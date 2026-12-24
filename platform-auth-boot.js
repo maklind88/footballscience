@@ -78,6 +78,37 @@
   const centralStateValues = new Map();
   let librarySaveBridgePromise = null;
   let librarySaveBridge = null;
+  let libraryMaintenance = null;
+  function scheduleLibraryMaintenance(entries, metadata, isCurrent) {
+    const key = "football-session-exercise-library-v1", backup = "football-session-exercise-library-backup-v1";
+    const scope = getCentralReadScope(), client = librarySaveBridge?.client;
+    const revision = metadata[key]?.revision;
+    const canWrite = name => !isPerformanceSessionActor() && canCurrentUserAutomaticallyWriteCentralStateKey(name);
+    if (!scope || authState.devMode || !client || !canWrite(key) || !entries[key] || !revision ||
+        !nativeLocalStorageGetItem || !nativeLocalStorageRemoveItem || libraryMaintenance?.running) return;
+    const readNative = name => nativeLocalStorageGetItem.call(window.localStorage, name);
+    try {
+      if (!readNative(backup) || !readNative(key)) return;
+    } catch { return; }
+    const record = libraryMaintenance = { scope, running: true };
+    const options = {
+      win: window, scope, client, revision, canWrite, readNative, serverValue: entries[key], serverBackup: entries[backup],
+      removeNative: name => nativeLocalStorageRemoveItem.call(window.localStorage, name),
+      isCurrent: () => {
+        const view = librarySaveBridge.state(key);
+        return record === libraryMaintenance && isCurrent() && !authState.devMode && !centralState.hydrating &&
+          !centralState.lastError && centralState.metadata[key]?.revision === revision && view?.cached &&
+          view.serverBacked && view.pending === false && !view.readDenied && !view.readError && !view.conflicts?.length;
+      },
+    };
+    window.setTimeout(async () => {
+      try {
+        const { maintainLibraryStorage } = await import("./src/modules/exercise-library/library-storage-maintenance.mjs");
+        record.result = await maintainLibraryStorage(options);
+      } catch { record.result = { status: "unavailable" }; }
+      finally { record.running = false; }
+    }, 0);
+  }
   function getLibrarySaveBridge() {
     if (!librarySaveBridgePromise) librarySaveBridgePromise = import("./src/modules/exercise-library/library-save-bridge.mjs").then(({ createLibrarySaveBridge }) => {
       librarySaveBridge = createLibrarySaveBridge({ win: window, getScope: getCentralReadScope,
@@ -1071,10 +1102,46 @@ async function getActiveAccessToken() {
     try { window.localStorage.setItem(key, value); }
     finally { cachingReadKey = ""; }
   }
-  function cacheCentralStateValue(key, value) {
+  // Leave space for edits and save metadata. This is an admission budget for
+  // new, large server projections only, not an estimate of browser quota.
+  function exceedsReadCacheBudget(key, value, metadata, scope) {
+    if ((key !== SESSION_PLANNER_STATE_KEY && key !== MEDICAL_TEAM_STATE_KEY) ||
+        value.length * 2 < 128 * 1024 || !scope || authState.devMode || metadata?.removed ||
+        !Number.isSafeInteger(metadata?.revision) || metadata.revision <= 0) return false;
+    try {
+      const storage = window.localStorage;
+      const read = name => nativeLocalStorageGetItem.call(storage, name);
+      if (read(key) !== null) return false;
+      const manifest = JSON.parse(read(DATA_SAFETY_MANIFEST_KEY) ?? '{"entries":{}}');
+      if (!manifest?.entries || typeof manifest.entries !== "object" || Array.isArray(manifest.entries)) return false;
+      const entry = manifest.entries[key];
+      const cached = getCentralCachedValueInfo(key);
+      if (entry?.pendingCentralSync || entry?.localWritePrepared || entry?.deletedAt ||
+          (entry?.principalScope && entry.principalScope !== scope) || entry?.serverRevision > metadata.revision ||
+          (cached.source && !["central-hydration", "central-read-budget", "central-acknowledgement"].includes(cached.source)) ||
+          (cached.readScope && cached.readScope !== scope) ||
+          (key === MEDICAL_TEAM_STATE_KEY && (hasMedicalRecoverySeparation() || read(MEDICAL_RECOVERY_MARKER_KEY)))) return false;
+      const budget = 6 * 1024 * 1024;
+      let bytes = (key.length + value.length) * 2;
+      for (let i = 0; i < storage.length && bytes <= budget; i++) {
+        const name = storage.key(i);
+        if (name === null) return false;
+        bytes += (name.length + (read(name)?.length || 0)) * 2;
+      }
+      return bytes > budget && read(key) === null && getCentralReadScope() === scope;
+    } catch { return false; } // An unavailable estimate leaves the normal cache path intact.
+  }
+  function cacheCentralStateValue(key, value, metadata) {
+    const readScope = metadata && getCentralReadScope();
+    if (exceedsReadCacheBudget(key, value, metadata, readScope)) {
+      setCentralCachedValue(key, value, { source: "central-read-budget", durable: false, serverBacked: true, readScope });
+      setCentralCacheFallbackState(key, false);
+      return false;
+    }
     try {
       writeCentralReadCache(key, value);
-      setCentralCachedValue(key, value, { source: "central-hydration", durable: true, serverBacked: true });
+      setCentralCachedValue(key, value, { source: "central-hydration", durable: true, serverBacked: true,
+        ...(key === MEDICAL_TEAM_STATE_KEY && metadata?.revision > 0 ? { readScope } : {}) });
       setCentralCacheFallbackState(key, false);
       return true;
     } catch (error) {
@@ -1850,7 +1917,11 @@ async function getActiveAccessToken() {
         if (!pendingEntry?.pendingCentralSync && getCentralCachedValueInfo(key).source === "central-readonly-baseline") {
           removeCentralCachedValue(key);
         }
-        cacheCentralStateValue(key, valueToApply);
+        const cleanRead = key === SESSION_PLANNER_STATE_KEY
+          ? !sessionView?.pending && !sessionClient?.workingCopy?.()
+          : key === MEDICAL_TEAM_STATE_KEY && !requiredWriteBackEntries.some(([name]) => name === key) &&
+            !writeBackEntries.some(([name]) => name === key);
+        cacheCentralStateValue(key, valueToApply, cleanRead ? metadataEntry : null);
         hydratedRevisionEntries.push([key, metadataEntry, pendingEntry]);
       });
     } finally {
@@ -2005,6 +2076,7 @@ async function getActiveAccessToken() {
       centralState.hydrated = true;
       centralState.lastSyncedAt = new Date().toISOString();
       centralState.lastFetchedAt = centralState.lastSyncedAt;
+      scheduleLibraryMaintenance(entries, metadata, isCurrent);
       if (!authState.devMode && librarySaveBridge) window.setTimeout(() => librarySaveBridge.replay(), 0);
       window.dispatchEvent(
         new CustomEvent("footballscience:central-state-ready", {
@@ -3383,6 +3455,8 @@ async function getActiveAccessToken() {
     saveLibrary: async (key, before, after) => (await getLibrarySaveBridge()).save(key, before, after),
     getLibrarySaveState: key => librarySaveBridge?.state(key),
     exportLibraryRecovery: async () => (await getLibrarySaveBridge()).exportRecovery(),
+    getLibraryStorageMaintenance: () => libraryMaintenance?.scope === getCentralReadScope() && libraryMaintenance.result
+      ? { ...libraryMaintenance.result } : null,
     reviewLibraryRecovery: async () => {
       const { openLibrarySaveReview } = await import("./src/modules/exercise-library/library-save-review.mjs");
       return openLibrarySaveReview({ win: window, client: (await getLibrarySaveBridge()).client, getScope: getCentralReadScope,
@@ -3428,6 +3502,20 @@ async function getActiveAccessToken() {
       if (key === MEDICAL_TEAM_STATE_KEY && entry?.pendingCentralSync && !entry.localWritePrepared &&
           !entry.deletedAt && entry.principalScope && entry.principalScope === getCentralReadScope()) return true;
       return !entry?.pendingCentralSync && !entry?.localWritePrepared;
+    },
+    getMedicalReadAvailability: () => {
+      const key = MEDICAL_TEAM_STATE_KEY, cache = getCentralCachedValueInfo(key);
+      if (!centralState.hydrated || centralState.hydrating || authState.devMode || centralState.lastError ||
+          !cache.readScope || cache.readScope !== getCentralReadScope() || !cache.serverBacked ||
+          !(centralState.metadata[key]?.revision > 0) || hasMedicalRecoverySeparation() || volatileMedicalRecoveryMarker ||
+          centralState.cacheFallbackKeys?.includes(key)) return "";
+      try {
+        if (nativeLocalStorageGetItem.call(window.localStorage, MEDICAL_RECOVERY_MARKER_KEY)) return "";
+        const native = nativeLocalStorageGetItem.call(window.localStorage, key);
+        if (cache.source === "central-read-budget" && !cache.durable && native === null) return "online";
+        if (cache.source === "central-hydration" && cache.durable && native === cache.value) return "local";
+      } catch { /* No evidence of a current read. */ }
+      return "";
     },
     isMedicalCacheFull: () => {
       const key = MEDICAL_TEAM_STATE_KEY, cache = getCentralCachedValueInfo(key);

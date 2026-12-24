@@ -43,6 +43,9 @@ export async function openStorageHealth(options) {
   if (report.pendingModules.length) add(`Waiting for confirmation · ${report.pendingModules.join(", ")}`);
   const review = options.getTransferRoomReview?.();
   if (review) add(review);
+  for (const label of options.getBudgetedModules?.() || []) {
+    add(`${label} loaded from the server. This copy stays in memory to leave room for edits. Online access is needed to reload it.`);
+  }
   for (const label of options.getOnlineOnlyModules?.() || []) {
     add(`${label} loaded from the server. The browser cache is full, so this copy is available online only.`);
   }
@@ -62,11 +65,23 @@ export async function openStorageHealth(options) {
   const mirror = report.libraryMirror;
   const mirrorText = { matching: "The local Exercise Library and its backup contain matching exercise payloads.",
     different: "The local Exercise Library and its backup contain different exercise payloads. Preserve both.",
-    missing: "A local Exercise Library copy or its backup is absent.", invalid: "Exercise Library backup integrity could not be verified.",
+    missing: "No complete legacy Exercise Library pair in localStorage. The active library uses separate storage.", invalid: "Exercise Library backup integrity could not be verified.",
     changed: "Exercise Library changed during this check. Reopen the check.", unavailable: "Exercise Library comparison unavailable." };
-  add(mirrorText[mirror.status]);
+  const maintenance = options.getLibraryStorageMaintenance?.();
+  if (maintenance?.status === "moved" && mirror.status === "missing") {
+    add(`Moved ${size(maintenance.bytes)} of earlier Exercise Library copies to IndexedDB. Both originals are included in the library recovery export.`);
+  } else {
+    add(mirrorText[mirror.status]);
+    if (maintenance?.status === "busy") {
+      add("To move the earlier library copies, finish any edits and reopen Football Science in a single window with one tab.");
+    } else if (maintenance?.status === "owner") {
+      add("The server could not confirm all earlier exercises for this account. Both local copies were retained.");
+    } else if (maintenance && maintenance.status !== "moved") {
+      add("The earlier library copies were retained because a safe move could not be verified.");
+    }
+  }
   if (Number.isInteger(mirror.exerciseCount)) add(`Library: ${mirror.exerciseCount} exercises. Backup: ${mirror.backupExerciseCount} exercises.`);
-  add("These are legacy localStorage copies. The active library may use IndexedDB; matching legacy copies do not prove central saving or make either copy safe to delete.");
+  if (mirror.status !== "missing") add("These are legacy localStorage copies. Matching copies alone do not prove that the server has saved the library.");
   add(`Pending module markers for this account/team: ${report.pendingForCurrentScope ?? "Unavailable"}. This is not a count of individual edits or proof they are saved locally.`);
   add(`Recovery copies in local browser storage: ${report.recoveryCopies}. The IndexedDB summary below counts stored rows, not individual recovery dates or confirmed conflicts.`);
   add("IndexedDB: approximate JSON sizes in the known Safety/Sessions, Library, Medical recovery, additional saved-copy and separate recovery-draft databases, across accounts on this browser. Binary payload bytes are counted separately without decoding. This is not physical disk usage or proof of central saving. Other databases and media are outside this check.");

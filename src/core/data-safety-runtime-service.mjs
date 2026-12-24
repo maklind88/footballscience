@@ -609,10 +609,12 @@ export function createDataSafetyRuntimeService(deps = {}) {
 
   const initialIssues = new Set();
   let checkedMedicalIssue = "", checkingMedicalIssue = "";
-  function hasMedicalCacheNotice(manifest) {
-    const issue = saveIssues.legacyMedicalQuota(manifest);
-    if (!issue || !initialIssues.has(issue.id) || !getCentralStateBridge()?.isMedicalCacheFull?.()) return false;
-    if (checkedMedicalIssue === issue.id) return true;
+  function medicalCacheNotice(manifest) {
+    const bridge = getCentralStateBridge();
+    const availability = bridge?.getMedicalReadAvailability?.();
+    const issue = saveIssues.legacyMedicalQuota(manifest, Boolean(availability));
+    if (!issue || !initialIssues.has(issue.id) || (!availability && !bridge?.isMedicalCacheFull?.())) return "";
+    if (checkedMedicalIssue === issue.id) return availability || "full";
     if (!checkingMedicalIssue) {
       checkingMedicalIssue = issue.id;
       // No opening a clinical database, reading any records or acknowledging
@@ -621,7 +623,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
         try {
           const databases = await win.indexedDB.databases();
           if (!databases.some(db => db.name === "football-science-medical-drafts-v1") &&
-              saveIssues.legacyMedicalQuota(readManifest())?.id === issue.id) {
+              saveIssues.legacyMedicalQuota(readManifest(), Boolean(availability))?.id === issue.id) {
             checkedMedicalIssue = issue.id;
             queueStatusRefresh();
           }
@@ -653,7 +655,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
       .some(key => getCentralStateBridge()?.getLibrarySaveState?.(key)?.pending);
     const hasPendingCentralSync = libraryPending || Object.values(manifest.entries || {}).some((entry) => entry?.pendingCentralSync);
     const isOffline = navigatorRef?.onLine === false;
-    const cacheNotice = error && !centralError && !isOffline && !hasPendingCentralSync && hasMedicalCacheNotice(manifest);
+    const cacheNotice = error && !centralError && !isOffline && !hasPendingCentralSync && medicalCacheNotice(manifest);
     ui.dataSafetyStatus.classList.toggle("is-error", Boolean((error && !cacheNotice) || centralError));
     ui.dataSafetyStatus.classList.toggle(
       "is-backed-up",
@@ -665,6 +667,13 @@ export function createDataSafetyRuntimeService(deps = {}) {
       return;
     }
     if (cacheNotice) {
+      if (cacheNotice !== "full") {
+        ui.dataSafetyStatus.textContent = cacheNotice === "local" ? "Medical · Check earlier save" : "Medical · Online only";
+        ui.dataSafetyStatus.title = (cacheNotice === "local" ? "The current server copy is available locally." :
+          "The current server copy stays in memory to leave room for edits.") +
+          " An earlier local save could not be verified. Check any edits and see Storage health.";
+        return;
+      }
       ui.dataSafetyStatus.textContent = "Medical · Online only";
       ui.dataSafetyStatus.title = "Medical loaded from the server. The local copy could not be saved. Check Storage health for details.";
       return;
@@ -1045,6 +1054,11 @@ export function createDataSafetyRuntimeService(deps = {}) {
       snapshotPolicy: { schema: exportSchema, hashString },
       getSnapshotRotation: () => status.lastSnapshotRotation,
       getTransferRoomReview: () => getCentralStateBridge()?.getTransferRoomReview?.(),
+      getLibraryStorageMaintenance: () => getCentralStateBridge()?.getLibraryStorageMaintenance?.(),
+      getBudgetedModules: () => protectedStorageKeys.filter(key => {
+        const cache = getCentralCachedValueInfo(key);
+        return cache.source === "central-read-budget" && cache.serverBacked && !cache.durable;
+      }).map(getStorageLabel),
       getOnlineOnlyModules: () => protectedStorageKeys.filter(key => {
         const cache = getCentralCachedValueInfo(key);
         return (cache.source === "central-hydration" || (key === "football-medical-team-v1" &&

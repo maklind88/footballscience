@@ -8,6 +8,17 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
+// Older tabs do not participate in Web Locks. Include uncontrolled pages
+// before allowing the library to retire an already archived native mirror.
+self.addEventListener("message", event => {
+  if (event.data?.type !== "library-storage-exclusive" || event.source?.type !== "window" ||
+      !event.ports?.[0] || new URL(event.source.url).origin !== self.location.origin) return;
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(
+    pages => event.ports[0].postMessage({ exclusive: pages.length === 1 && pages[0].id === event.source.id }),
+    () => event.ports[0].postMessage({ exclusive: false })
+  ));
+});
+
 function parsePushPayload(event) {
   try {
     const payload = event.data?.json();

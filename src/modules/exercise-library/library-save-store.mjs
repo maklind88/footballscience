@@ -15,7 +15,9 @@ export function createLibrarySaveStore({ indexedDB = globalThis.indexedDB, datab
   async function transaction(names, mode, action) {
     const db = await open();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(names, mode); let result;
+      // A recovery commit can be the last copy before retiring a native mirror.
+      const options = mode === "readwrite" && names.includes("recovery") ? { durability: "strict" } : undefined;
+      const tx = db.transaction(names, mode, options); let result;
       tx.oncomplete = () => resolve(result);
       tx.onabort = tx.onerror = () => reject(tx.error || new Error("Library storage did not commit."));
       try { action(tx, value => { result = value; }); } catch (error) { tx.abort(); reject(error); }

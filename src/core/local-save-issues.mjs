@@ -92,7 +92,7 @@ export function createLocalSaveIssues({ readManifest, mutateManifest, status, ge
 
   // Older clients used the same message for a failed Medical read cache and
   // a failed edit. Never discard that report or treat it as a save receipt.
-  function legacyMedicalQuota(manifest) {
+  function legacyMedicalQuota(manifest, verifiedRead = false) {
     const key = "football-medical-team-v1";
     const owner = scope();
     const entry = manifest.entries?.[key];
@@ -107,7 +107,7 @@ export function createLocalSaveIssues({ readManifest, mutateManifest, status, ge
       Number.isSafeInteger(entry.pendingBaseRevision) && entry.pendingBaseRevision > 0 &&
       Number.isSafeInteger(entry.serverRevision) && entry.serverRevision > entry.pendingBaseRevision;
     if (rows.length !== 1 || !row.id || row.key !== key || row.medicalWrite ||
-        (row.cacheSeparated && !emptyMarker) || (row.source && row.source !== "write") ||
+        (row.cacheSeparated && !emptyMarker && !verifiedRead) || (row.source && row.source !== "write") ||
         (manifest.lastError && (manifest.lastErrorIssueId !== row.id || manifest.lastError !== row.message))) return null;
     return row.message === `Failed to execute 'setItem' on 'Storage': Setting the value of '${key}' exceeded the quota.` ? row : null;
   }

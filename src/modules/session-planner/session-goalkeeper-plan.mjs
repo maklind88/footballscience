@@ -8,13 +8,22 @@ export { goalkeeperFocusFields };
 export const goalkeeperTextFields = ["principles", "postSessionNotes"];
 const planFields = [...goalkeeperFocusFields.map(({ key }) => key), ...goalkeeperTextFields];
 const planKeys = new Set(["blocks", "joinBlockId", ...planFields]);
-const blockKeys = new Set(["id", "title", "minutes", "objective", "setup", "equipment", "diagram"]);
+// Session focus is single-choice. Each drill can cover several of the same topics.
+const blockFocusFields = goalkeeperFocusFields.filter(({ key }) => key === "phase" || key === "subPhase");
+const blockTextFields = ["objective", "why", "coachingPoints"];
+const optionalBlockFields = [...blockFocusFields.map(({ key }) => key), ...blockTextFields, "diagram"];
+const blockKeys = new Set(["id", "title", "minutes", "setup", "equipment", ...optionalBlockFields]);
 
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const isBlockId = (value) => typeof value === "string" && /^[\w-]{1,100}$/.test(value);
 const isTeamLink = (value) => typeof value === "string" && value.length <= 200;
 const textWithin = (value, limit) => typeof value === "string" && value.length <= limit;
 const boundedText = (value, limit) => typeof value === "string" ? value.slice(0, limit) : "";
+
+function validSelections(values, choices) {
+  return Array.isArray(values) && values.length <= choices.length && new Set(values).size === values.length &&
+    [...values].every((value) => choices.includes(value));
+}
 
 export function normalizeGoalkeeperPlan(value) {
   const seen = new Set();
@@ -24,15 +33,21 @@ export function normalizeGoalkeeperPlan(value) {
     if (!isBlockId(block?.id) || seen.has(block.id)) continue;
     seen.add(block.id);
     const minutes = typeof block.minutes === "number" || typeof block.minutes === "string" ? Number(block.minutes) : 0;
-    blocks.push({
+    const drill = {
       id: block.id,
       title: boundedText(block.title, goalkeeperPlanLimits.title),
       minutes: Number.isFinite(minutes) ? Math.min(goalkeeperPlanLimits.minutes, Math.max(0, Math.trunc(minutes))) : 0,
-      ...(typeof block.objective === "string" ? { objective: boundedText(block.objective, goalkeeperPlanLimits.text) } : {}),
       setup: boundedText(block.setup, goalkeeperPlanLimits.text),
       equipment: boundedText(block.equipment, goalkeeperPlanLimits.text),
       ...(isValidGoalkeeperDiagram(block.diagram) ? { diagram: structuredClone(block.diagram) } : {}),
-    });
+    };
+    for (const { key, choices } of blockFocusFields) {
+      if (Array.isArray(block[key])) drill[key] = [...new Set(block[key].filter((value) => choices.includes(value)))];
+    }
+    for (const key of blockTextFields) {
+      if (typeof block[key] === "string") drill[key] = boundedText(block[key], goalkeeperPlanLimits.text);
+    }
+    blocks.push(drill);
   }
   const plan = { blocks, joinBlockId: isTeamLink(value?.joinBlockId) ? value.joinBlockId : "" };
   for (const { key, choices } of goalkeeperFocusFields) {
@@ -52,11 +67,11 @@ export function isValidGoalkeeperPlan(value) {
   const ids = new Set();
   return value.blocks.every((block) => {
     if (!isRecord(block)) return false;
-    const hasObjective = Object.hasOwn(block, "objective");
     if (Object.keys(block).some((key) => !blockKeys.has(key)) || !isBlockId(block.id) || ids.has(block.id) ||
         (Object.hasOwn(block, "diagram") && !isValidGoalkeeperDiagram(block.diagram)) ||
         !textWithin(block.title, goalkeeperPlanLimits.title) ||
-        (hasObjective && !textWithin(block.objective, goalkeeperPlanLimits.text)) ||
+        blockFocusFields.some(({ key, choices }) => Object.hasOwn(block, key) && !validSelections(block[key], choices)) ||
+        blockTextFields.some((key) => Object.hasOwn(block, key) && !textWithin(block[key], goalkeeperPlanLimits.text)) ||
         !Number.isInteger(block.minutes) || block.minutes < 0 || block.minutes > goalkeeperPlanLimits.minutes ||
         !textWithin(block.setup, goalkeeperPlanLimits.text) || !textWithin(block.equipment, goalkeeperPlanLimits.text)) return false;
     ids.add(block.id);
@@ -64,8 +79,8 @@ export function isValidGoalkeeperPlan(value) {
   });
 }
 
-// Keep this entry point for legacy writes and the date journal. A blank value
-// or an empty pitch is an explicit clear. An omitted field is an older editor.
+// Keep this entry point for legacy writes and the date journal. Blank text,
+// empty selections and an empty pitch clear a field. Older editors omit it.
 export function preserveOmittedGoalkeeperObjectives(plan, previousPlan) {
   if (!Array.isArray(plan?.blocks) || !Array.isArray(previousPlan?.blocks)) return plan;
   const previous = normalizeGoalkeeperPlan(previousPlan);
@@ -79,7 +94,7 @@ export function preserveOmittedGoalkeeperObjectives(plan, previousPlan) {
   const next = preserve(plan, previous, planFields);
   const blocks = plan.blocks.map((block) => {
     if (!isRecord(block)) return block;
-    return preserve(block, saved.get(block.id), ["objective", "diagram"]);
+    return preserve(block, saved.get(block.id), optionalBlockFields);
   });
   return blocks.some((block, index) => block !== plan.blocks[index]) ? { ...next, blocks } : next;
 }

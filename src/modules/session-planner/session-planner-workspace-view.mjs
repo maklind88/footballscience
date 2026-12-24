@@ -1,4 +1,5 @@
 import { createSessionPlannerLeaderboardAwardAction } from "./session-planner-leaderboard-award.mjs";
+import { retainGoalkeeperChoices } from "./session-goalkeeper-exercise-fields.mjs";
 export function createSessionPlannerWorkspaceView({
   canEditWarmUp, deps, getGoalkeeperPlanningData,
   getSessionPlannerDateLabel, getSessionPlannerHistoryPanelContext, getSessionPlannerSelectedBlock,
@@ -71,6 +72,7 @@ export function createSessionPlannerWorkspaceView({
     ) {
       loadSessionPlannerHistory(local.sessionPlannerState.selectedDate).catch(() => {});
     }
+    const restoreGKChoices = retainGoalkeeperChoices(ui.sessionPlannerWorkspace);
     const openGKPanels = [".session-gk-focus", ".session-gk-notes"].filter((selector) => {
       const panel = ui.sessionPlannerWorkspace.querySelector(selector);
       return panel?.open && panel.dataset.gkPanelDate === local.sessionPlannerState.selectedDate;
@@ -100,6 +102,7 @@ export function createSessionPlannerWorkspaceView({
       sessionTitle,
       sessionTotalMinutes,
     });
+    restoreGKChoices?.();
     for (const selector of openGKPanels) {
       const panel = ui.sessionPlannerWorkspace.querySelector(selector);
       if (panel) panel.open = true;

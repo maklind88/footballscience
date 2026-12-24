@@ -43,14 +43,16 @@ dialog.session-gk-library {
   transform: none;
 }
 
-.session-gk-library [data-gk-use-template] {
+.session-gk-library :is([data-gk-use-template], [data-gk-library-replace]) {
   background: var(--fs-control-action);
   color: var(--fs-control-action-text, white);
   border-color: transparent;
   min-width: 4rem;
 }
 
-.session-gk-library [data-gk-use-template]:hover { filter: brightness(.92); }
+.session-gk-library :is([data-gk-use-template], [data-gk-library-replace]):hover { filter: brightness(.92); }
+.gk-library-confirm { padding: 1.25rem; border-top: 1px solid var(--fs-border); overflow: auto; overflow-wrap: anywhere; }
+.gk-library-confirm > div { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1.25rem; }
 .session-gk-library :is(button, input):focus-visible { outline: 2px solid var(--fs-control-action); outline-offset: 1px; }
 
 .gk-library-search {

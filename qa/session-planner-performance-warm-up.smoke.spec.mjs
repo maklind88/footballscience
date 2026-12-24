@@ -122,7 +122,7 @@ test("Performance uses the scoped Warm Up journal and leaves the coaches' sessio
   await root.locator('[data-session-training-mode="gk"]').click();
   await expect(root.getByRole("button", { name: "Review local saves", exact: true })).toHaveCount(0);
   await expect(root.locator('[data-session-gk-block="gk-hands"]')).toContainText("Hands and set");
-  await expect(root.locator(".session-gk-exercise-details dt")).toHaveText(["Minutes", "Objective", "Set-up", "Equipment"]);
+  await expect(root.locator(".session-gk-exercise-details dt")).toHaveText(["Minutes", "Objective", "Organization", "Measure & Material"]);
   await expect(root.locator(".session-gk-exercise-details")).toContainText("Set early before the shot");
   await expect(root.locator("[data-session-gk-add]:enabled, [data-session-gk-join]:enabled, [data-session-gk-field]:enabled")).toHaveCount(0);
   expect(server.revision[sessionKey]).toBe(sessionRevision);

@@ -1,18 +1,21 @@
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 import { formatGoalkeeperBlockLabel, formatGoalkeeperInterval, formatGoalkeeperMinutes } from "./session-goalkeeper-plan-renderer.mjs";
 import { goalkeeperFocusFields } from "./session-goalkeeper-plan.mjs";
+import { goalkeeperExerciseFields } from "./session-goalkeeper-exercise-fields.mjs";
 import { renderGoalkeeperPitch } from "./session-goalkeeper-pitch.mjs";
 
 const minuteMark = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 
 function renderExercise(block, index) {
-  const fields = [
-    ["Objective", block.objective],
-    ["Set-up", block.setup],
-    ["Equipment", block.equipment],
-  ].filter(([, value]) => value?.trim());
+  const fields = goalkeeperExerciseFields.map(({ key, label }) => [
+    label, Array.isArray(block[key]) ? block[key].join(", ") : block[key],
+  ]).filter(([, value]) => value?.trim());
+  const text = fields.map(([, value]) => value).join("\n");
+  const long = text.length > 1000 || text.split("\n").length > 24;
+  const paired = block.phase?.length || block.subPhase?.length || fields.length > 3;
+  const compact = !long && (!block.diagram || paired) && fields.every(([, value]) => value.length < 120);
   return `
-    <section class="session-gk-print-block${fields.some(([, text]) => text.length > 1000 || text.split("\n").length > 24) ? " is-long" : ""}">
+    <section class="session-gk-print-block${long ? " is-long" : ""}">
       <header class="session-gk-print-block-head">
         <div>
           <small>${formatGoalkeeperBlockLabel(index)}</small>
@@ -23,8 +26,8 @@ function renderExercise(block, index) {
       <div class="session-gk-print-content">
       ${block.diagram ? renderGoalkeeperPitch(block.diagram) : ""}
       ${fields.length ? `
-        <dl class="session-gk-print-fields${!block.diagram && fields.every(([, text]) => text.length < 120) ? " is-compact" : ""}">
-          ${fields.map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}
+        <dl class="session-gk-print-fields${compact ? " is-compact" : ""}${compact && paired ? " is-paired" : ""}">
+          ${fields.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}
         </dl>
       ` : ""}
       </div>

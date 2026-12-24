@@ -35,6 +35,17 @@ test("GK templates retain reusable exercise details and independent, validated d
   expect(backup.exercises[0].diagram.marks[0].y).toBe(30);
 });
 
+test("GK templates retain drill selections and coaching points independently from session focus", () => {
+  const drill = {
+    ...template, phase: ["Defending the Area"], subPhase: ["Crossing", "Recoveries"],
+    why: "Protect the near post", coachingPoints: "Set early",
+  };
+  const saved = stateAdapter.cloneExercise({ ...drill, principles: "Whole session", postSessionNotes: "Private" });
+  expect(saved).toEqual(drill);
+  saved.subPhase.pop();
+  expect(drill.subPhase).toEqual(["Crossing", "Recoveries"]);
+});
+
 test("GK template normalization applies the goalkeeper plan limits and omits unsafe diagrams", () => {
   const saved = stateAdapter.createExercise({
     ...template, minutes: 300, setup: "x".repeat(4500), title: "  ", objective: undefined,

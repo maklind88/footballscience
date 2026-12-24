@@ -84,6 +84,45 @@
   gap: .85rem;
 }
 
+#sessionPlannerWorkspace [data-session-gk-multiselect] {
+  position: relative;
+  min-width: 0;
+}
+
+#sessionPlannerWorkspace [data-session-gk-multiselect] summary {
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+#sessionPlannerWorkspace [data-session-gk-multiselect] summary::-webkit-details-marker { display: none; }
+#sessionPlannerWorkspace .session-gk-exercise-form .session-builder-field:has([data-session-gk-multiselect][open]) {
+  z-index: 36;
+}
+#sessionPlannerWorkspace [data-session-gk-multiselect][open] .session-multiselect-caret { transform: rotate(180deg); }
+#sessionPlannerWorkspace [data-session-gk-multiselect] .session-multiselect-menu {
+  width: max(100%, min(15rem, 90cqi));
+  font-size: .83rem;
+}
+#sessionPlannerWorkspace [data-session-gk-multiselect="subPhase"] .session-multiselect-menu { left: auto; }
+#sessionPlannerWorkspace [data-session-gk-multiselect] .session-multiselect-option {
+  padding: .6rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+#sessionPlannerWorkspace [data-session-gk-multiselect] .session-multiselect-option:has(:checked) {
+  color: var(--fs-control-selection-text) !important;
+  background: var(--fs-control-selection) !important;
+}
+#sessionPlannerWorkspace [data-session-gk-multiselect] input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  min-height: 0;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--fs-control-action);
+}
+
 #sessionPlannerWorkspace .session-gk-exercise-details {
   display: grid;
   gap: .8rem;

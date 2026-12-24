@@ -101,8 +101,12 @@ test("GK mode saves a separate daily plan and follows the first Team block at it
   await expect.poll(() => readPlan()?.blocks[0]?.title).toBe("Footwork and set");
   await expect(goalkeeperRows.locator("[data-session-gk-drill-title]")).toHaveText("Footwork and set");
   await field("minutes").fill("8");
-  await expect(form.locator(".session-builder-fields textarea")).toHaveCount(3);
-  await expect(form.locator(".session-builder-fields textarea").first()).toHaveAccessibleName("Objective");
+  const labels = ["Objective", "Why", "Organization", "Measure & Material", "Principles & Coaching Points"];
+  const exerciseFields = form.locator(".session-builder-fields textarea");
+  await expect(exerciseFields).toHaveCount(labels.length);
+  for (const [index, label] of labels.entries()) {
+    await expect(exerciseFields.nth(index)).toHaveAccessibleName(new RegExp(`^${label}$`, "i"));
+  }
   await expect(objective).toHaveValue("");
   await objective.fill(objectiveText);
   await field("setup").fill("Two stations with three reps");

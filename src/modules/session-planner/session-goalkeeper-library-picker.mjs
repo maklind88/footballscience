@@ -6,7 +6,7 @@ import { goalkeeperPitches, renderGoalkeeperPitch } from "./session-goalkeeper-p
 function renderItem(item, index) {
   const { title, minutes, diagram, objective, setup, equipment } = item;
   const pitch = goalkeeperPitches.find((entry) => entry.id === diagram?.pitch);
-  const description = objective || setup || equipment;
+  const description = objective || item.why || setup || equipment || item.coachingPoints;
   const name = escapeHtml(title);
   return `
     <article class="gk-library-item">
@@ -23,7 +23,7 @@ function renderItem(item, index) {
 }
 
 // Picking a template is read-only until the user explicitly chooses Use.
-export function openGoalkeeperLibraryPicker({ exercises, use }) {
+export function openGoalkeeperLibraryPicker({ exercises, use, replaceTitle = "" }) {
   const dialog = document.createElement("dialog");
   dialog.className = "session-gk-library";
   dialog.setAttribute("aria-labelledby", "sessionGKLibraryTitle");
@@ -37,19 +37,31 @@ export function openGoalkeeperLibraryPicker({ exercises, use }) {
       <input type="search" aria-label="Search GK exercises" placeholder="Search GK exercises" autofocus>
     </div>
     <p role="alert" hidden></p>
-    <div class="gk-library-results"></div>`;
+    <div class="gk-library-results"></div>
+    ${replaceTitle ? `<section class="gk-library-confirm" hidden aria-labelledby="gk-replace-title" aria-describedby="gk-replace-description">
+      <h3 id="gk-replace-title">Replace “${escapeHtml(replaceTitle)}”?</h3>
+      <p id="gk-replace-description"></p>
+      <div>
+        <button type="button" data-gk-library-cancel>Cancel</button>
+        <button type="button" data-gk-library-replace>Replace</button>
+      </div>
+    </section>` : ""}`;
   const search = dialog.querySelector("input");
   const results = dialog.querySelector(".gk-library-results");
   const warning = dialog.querySelector("[role=alert]");
+  const confirmation = dialog.querySelector(".gk-library-confirm");
+  const searchBar = dialog.querySelector(".gk-library-search");
+  let pending = null;
   const entries = exercises.map((item, index) => ({
-    index, text: [item.title, item.objective, item.setup, item.equipment].join(" ").toLowerCase(),
+    index, text: [item.title, item.phase, item.subPhase, item.objective, item.why, item.setup, item.equipment, item.coachingPoints]
+      .flat().join(" ").toLowerCase(),
   }));
   const batch = 20;
 
   function filter() {
     if (!entries.length) {
       results.innerHTML = `<div class="gk-library-empty">${renderSetPieceToolIcon("library")}
-        <h3>No saved exercises yet</h3><p>Open a goalkeeper exercise and choose <strong>Save to GK Library</strong> to reuse it here.</p></div>`;
+        <h3>No saved exercises yet</h3><p>Choose <strong>Save</strong> on a goalkeeper exercise to reuse it here.</p></div>`;
       return;
     }
     const query = search.value.trim().toLowerCase();
@@ -84,13 +96,32 @@ export function openGoalkeeperLibraryPicker({ exercises, use }) {
       openGoalkeeperDesign({ block: exercises[button.dataset.gkLibraryPreview], editable: false });
       return;
     }
-    if (!button.hasAttribute("data-gk-use-template")) return;
-    if (use(exercises[button.dataset.gkUseTemplate])) {
+    if (button.hasAttribute("data-gk-library-cancel")) {
+      confirmation.hidden = warning.hidden = true;
+      searchBar.hidden = results.hidden = false;
+      pending?.focus();
+      pending = null;
+      return;
+    }
+    const replace = button.hasAttribute("data-gk-library-replace");
+    const choice = replace ? pending : button;
+    if (!choice?.hasAttribute("data-gk-use-template")) return;
+    const exercise = exercises[choice.dataset.gkUseTemplate];
+    if (replaceTitle && !replace) {
+      pending = choice;
+      searchBar.hidden = results.hidden = true;
+      confirmation.querySelector("p").textContent =
+        `Loading “${exercise.title}” will replace this block’s details, minutes and diagram. Other blocks will stay as they are.`;
+      confirmation.hidden = false;
+      confirmation.querySelector("[data-gk-library-cancel]").focus();
+      return;
+    }
+    if (use(exercise)) {
       dialog.close();
       document.querySelector('#sessionPlannerWorkspace [data-session-gk-field="title"]')?.focus({ preventScroll: true });
     } else {
       warning.hidden = false;
-      warning.textContent = "Could not add this exercise. Reopen GK Library and try again.";
+      warning.textContent = "Could not load this exercise. Reopen GK Library and try again.";
     }
   });
   dialog.addEventListener("close", () => dialog.remove(), { once: true });

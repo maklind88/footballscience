@@ -127,7 +127,7 @@ export function createSessionPlannerWorkspaceController(deps = {}) {
   }
   function resizeSessionPlannerTextareas() {
     ui.sessionPlannerWorkspace
-      ?.querySelectorAll('textarea[data-session-field], textarea[data-session-gk-field="title"]')
+      ?.querySelectorAll("textarea[data-session-field], textarea[data-session-gk-field]")
       .forEach((textarea) => resizeSessionPlannerTextarea(textarea));
   }
   const dateNavigation = createSessionPlannerDateNavigation({

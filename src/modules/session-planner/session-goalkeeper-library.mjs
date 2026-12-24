@@ -8,6 +8,10 @@ import { openGoalkeeperLibraryPicker } from "./session-goalkeeper-library-picker
 // Compare only the editable contents. A library record has its own identity and timestamps.
 function reusableFields(source) {
   const [block] = normalizeGoalkeeperPlan({ blocks: [{ ...source, id: "template" }] }).blocks;
+  // An explicitly cleared drill and an older template without these fields are equivalent.
+  for (const key of ["phase", "subPhase", "why", "coachingPoints"]) {
+    if (!block[key]?.length) delete block[key];
+  }
   return { ...block, objective: block.objective || "" };
 }
 
@@ -18,7 +22,9 @@ function templateTitle(source, existing) {
     const candidate = source.title.slice(0, goalkeeperPlanLimits.title - suffix.length).trimEnd() + suffix;
     const match = byTitle.get(normalizeExerciseLibraryTitle(candidate));
     if (!match) return candidate;
-    if (sameSessionValue({ ...reusableFields(match), title: source.title }, source)) return "";
+    const saved = { ...reusableFields(match), title: source.title };
+    if (!saved.diagram && source.diagram?.pitch === "box" && !source.diagram.marks.length) saved.diagram = source.diagram;
+    if (sameSessionValue(saved, source)) return "";
   }
 }
 
@@ -31,16 +37,17 @@ export function createGoalkeeperLibrary({
   const templates = () => getSessionPlannerExerciseLibrary().filter(isGoalkeeperLibraryExercise);
   let saving = false;
 
-  function open(addDrill) {
+  function open(useDrill, { replaceTitle = "" } = {}) {
     if (!canEditSessionPlanner()) return;
     const openedIn = scope();
     openGoalkeeperLibraryPicker({
+      replaceTitle,
       exercises: templates().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
       use(template) {
         if (!canEditSessionPlanner() || scope() !== openedIn) return false;
         const latest = templates().find((item) => item.id === template.id);
         if (!latest || !sameSessionValue(latest, template)) return false;
-        return addDrill(latest);
+        return useDrill(latest);
       },
     });
   }

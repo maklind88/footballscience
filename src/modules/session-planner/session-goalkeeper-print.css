@@ -107,6 +107,15 @@
 .session-gk-print-fields > div + div { margin-top: .6em; }
 .session-gk-print-fields.is-compact > div { margin: 0; }
 
+.session-gk-print-fields.is-paired {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  row-gap: .55em;
+}
+
+.session-gk-print-fields.is-paired > div:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .session-gk-print-principles {
   border-left: 3px solid var(--gk-accent);
   padding-left: .75em;

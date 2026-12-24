@@ -2,10 +2,22 @@ import { goalkeeperFocusFields, goalkeeperPlanLimits, goalkeeperTextFields, norm
 import { refreshGoalkeeperEditorOverview, renderGoalkeeperFocusChips } from "./session-goalkeeper-plan-renderer.mjs";
 import { openGoalkeeperDesign } from "./session-goalkeeper-design.mjs";
 import { sameSessionValue } from "./session-save-protocol.mjs";
+import { goalkeeperExerciseFields, updateGoalkeeperChoices } from "./session-goalkeeper-exercise-fields.mjs";
 
 const defaultTitle = "New GK exercise";
 const titleSelector = '[data-session-gk-field="title"]';
-const drillFields = ["title", "minutes", "objective", "setup", "equipment"];
+const drillFields = ["title", "minutes", ...goalkeeperExerciseFields.filter((field) => field.rows).map(({ key }) => key)];
+const choiceSelector = "[data-session-gk-multiselect]";
+
+function replacementDrill(original, template) {
+  const [next] = normalizeGoalkeeperPlan({ blocks: [{ ...template, id: original.id }] }).blocks;
+  // The journal preserves omitted keys from older editors. Clear fields absent in this template explicitly.
+  for (const { key, choices } of goalkeeperExerciseFields) {
+    if (Object.hasOwn(original, key) && !Object.hasOwn(next, key)) next[key] = choices ? [] : "";
+  }
+  if (original.diagram && !next.diagram) next.diagram = { pitch: "box", marks: [] };
+  return next;
+}
 
 export function bindSessionGoalkeeperPlan({
   workspace,
@@ -82,6 +94,26 @@ export function bindSessionGoalkeeperPlan({
     library.open((template) => editedSession(date) && addDrill(template));
   }
 
+  function loadIntoDrill(form) {
+    const { sessionGkDate: date, sessionGkId: id } = form.dataset;
+    if (!editedSession(date)) return;
+    const original = normalizeGoalkeeperPlan(getSession().goalkeeperPlan).blocks.find((block) => block.id === id);
+    if (!original) return;
+    const hasContent = original.title !== defaultTitle || original.minutes !== 10 || original.diagram ||
+      goalkeeperExerciseFields.some(({ key }) => original[key]?.length);
+    library.open((template) => {
+      if (!editedSession(date) || workspace.querySelector("[data-session-gk-form]")?.dataset.sessionGkId !== id) return false;
+      const latest = normalizeGoalkeeperPlan(getSession().goalkeeperPlan);
+      const index = latest.blocks.findIndex((block) => block.id === id);
+      if (index < 0 || !sameSessionValue(original, latest.blocks[index])) return false;
+      latest.blocks[index] = replacementDrill(original, template);
+      if (!savePlan(latest)) return false;
+      selection = { date, id };
+      renderAndFocus(titleSelector);
+      return true;
+    }, { replaceTitle: hasContent ? original.title || "GK exercise" : "" });
+  }
+
   async function removeDrill(id) {
     const session = getSession();
     if (!editedSession(session.date)) return;
@@ -132,11 +164,25 @@ export function bindSessionGoalkeeperPlan({
       } else if (field === "title") {
         next.title = input.value.trim().slice(0, goalkeeperPlanLimits.title) || defaultTitle;
       } else {
-        if (field === "objective" && !input.value && !Object.hasOwn(drill, field)) continue;
+        if (!input.value && !Object.hasOwn(drill, field)) continue;
         next[field] = input.value.slice(0, goalkeeperPlanLimits.text);
       }
     }
     return savePlan({ ...plan, blocks: plan.blocks.map((block) => block.id === id ? next : block) });
+  }
+
+  function saveChoices(menu, clear = false) {
+    const { sessionGkDate: date, sessionGkId: id } = menu.closest("[data-session-gk-form]").dataset;
+    if (!editedSession(date)) return;
+    const plan = normalizeGoalkeeperPlan(getSession().goalkeeperPlan);
+    const drill = plan.blocks.find((block) => block.id === id);
+    if (!drill) return;
+    updateGoalkeeperChoices(menu, (key, values) => {
+      const previous = drill[key] || [];
+      if (sameSessionValue(previous, values)) return previous;
+      drill[key] = values;
+      return savePlan(plan) ? values : previous;
+    }, clear);
   }
 
   function editDesign(button) {
@@ -194,6 +240,16 @@ export function bindSessionGoalkeeperPlan({
       return;
     }
     if (mode !== "gk") return;
+    const load = event.target.closest?.("[data-session-gk-load]");
+    if (load) {
+      loadIntoDrill(load.form);
+      return;
+    }
+    const clear = event.target.closest?.("[data-session-gk-clear]");
+    if (clear) {
+      saveChoices(clear.closest(choiceSelector), true);
+      return;
+    }
     const design = event.target.closest?.("[data-session-gk-design], [data-session-gk-preview]");
     if (design) {
       editDesign(design);
@@ -227,10 +283,17 @@ export function bindSessionGoalkeeperPlan({
   }
 
   function handleInput(event) {
-    if (event.target.matches?.(titleSelector)) resizeTextarea(event.target);
+    if (event.target.matches?.("textarea[data-session-gk-field]")) resizeTextarea(event.target);
   }
 
   function handleKeydown(event) {
+    const menu = event.target.closest?.(choiceSelector);
+    if (event.key === "Escape" && menu?.open) {
+      event.preventDefault();
+      menu.open = false;
+      menu.querySelector("summary").focus();
+      return;
+    }
     if (event.key !== "Enter" || event.isComposing ||
         !event.target.matches?.(`${titleSelector}, [data-session-gk-field="minutes"]`)) return;
     event.preventDefault();
@@ -245,6 +308,11 @@ export function bindSessionGoalkeeperPlan({
   function handleChange(event) {
     if (mode !== "gk") return;
     const input = event.target;
+    const menu = input.closest?.(choiceSelector);
+    if (menu) {
+      saveChoices(menu);
+      return;
+    }
     if (input.matches?.("[data-session-gk-plan-field]")) {
       saveSessionField(input);
       return;
@@ -266,6 +334,13 @@ export function bindSessionGoalkeeperPlan({
     if (drill) void library.save(drill, event.submitter);
   }
 
+  function closeOutsideChoices(event) {
+    if (mode !== "gk") return;
+    const open = workspace.querySelector(`${choiceSelector}[open]`);
+    if (open && !open.contains(event.target)) open.open = false;
+  }
+  workspace?.ownerDocument?.addEventListener("pointerdown", closeOutsideChoices);
+  workspace?.ownerDocument?.addEventListener("focusin", closeOutsideChoices);
   workspace?.addEventListener("click", handleClick);
   workspace?.addEventListener("input", handleInput);
   workspace?.addEventListener("keydown", handleKeydown);

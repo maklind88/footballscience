@@ -42,6 +42,58 @@ test("GK objective is an optional bounded field on each drill", () => {
   expect(isValidGoalkeeperPlan(normalized)).toBe(true);
 });
 
+test("GK drills allow multiple distinct topics and bounded text independently of session focus", () => {
+  const fields = {
+    phase: ["Defending the Space", "Defending the Goal"], subPhase: ["Recoveries", "1v1: Block/Spread/Smother"],
+    why: "React to the rebound", coachingPoints: "Set early",
+  };
+  const saved = { ...plan([drill("gk-first", fields), drill("gk-other")]), phase: "Defending the Area", principles: "Read play" };
+  expect(isValidGoalkeeperPlan(saved)).toBe(true);
+  const copy = normalizeGoalkeeperPlan(saved);
+  expect(copy).toEqual(saved);
+  copy.blocks[0].phase.pop();
+  expect(fields.phase).toHaveLength(2);
+
+  const oversized = "x".repeat(goalkeeperPlanLimits.text + 1);
+  for (const invalid of [
+    { phase: "Defending the Area" }, { phase: ["Crossing"] }, { subPhase: ["Unknown"] },
+    { subPhase: ["Crossing", "Crossing"] }, { phase: [null] }, { subPhase: {} },
+    { why: 1 }, { coachingPoints: [] }, { why: oversized }, { coachingPoints: oversized },
+    { possessionFocus: ["Playing Over"] }, { principles: "Session only" }, { postSessionNotes: "Private" },
+  ]) expect(isValidGoalkeeperPlan(plan([drill("gk", invalid)]))).toBe(false);
+  const normalized = normalizeGoalkeeperPlan(plan([drill("gk", {
+    phase: "Defending the Area", subPhase: ["Crossing", "Crossing", "Ignore"], why: oversized, coachingPoints: oversized,
+  })]));
+  expect(normalized.blocks[0]).toEqual(drill("gk", {
+    subPhase: ["Crossing"], why: oversized.slice(1), coachingPoints: oversized.slice(1),
+  }));
+  expect(isValidGoalkeeperPlan(normalized)).toBe(true);
+});
+
+test("GK drill details survive legacy edits by ID and can be cleared without changing session focus", () => {
+  const state = (fields) => withTeam({ goalkeeperPlan: {
+    ...plan([drill("gk-first", fields), drill("gk-other")]), phase: "Defending the Goal", principles: "Stay compact",
+  } });
+  const details = {
+    phase: ["Defending the Area"], subPhase: ["Crossing"], why: "Protect the box", coachingPoints: "First step",
+  };
+  const before = state(details);
+  const current = state({ ...details, why: "Read crosses", subPhase: ["Recoveries"] });
+  const legacy = state({ minutes: 12 });
+  const expected = state({ ...details, why: "Read crosses", subPhase: ["Recoveries"], minutes: 12 });
+  const merged = merge(before, legacy, current);
+  expect(merged.ok).toBe(true);
+  expect(merged.next.session).toEqual(expected.sessions[date]);
+  expect(projectGoalkeeperPlanWrite(current, date, legacy.sessions[date].goalkeeperPlan)).toEqual(expected);
+
+  const cleared = state({ phase: [], subPhase: [], why: "", coachingPoints: "" });
+  expect(merge(before, cleared, before).next.session).toEqual(cleared.sessions[date]);
+  const conflict = merge(before, cleared, current);
+  expect(conflict.ok).toBe(false);
+  expect(conflict.conflicts).toContain(`${date}.session.goalkeeperPlan.blocks.gk-first.subPhase`);
+  expect(conflict.state).toEqual(current);
+});
+
 test("older GK edits preserve saved objectives and an explicit blank clears them", () => {
   const withDrill = (fields = {}) => withTeam({ goalkeeperPlan: plan([drill("gk-first", fields)]) });
   const before = withDrill({ objective: "Set before the shot" });

@@ -3,6 +3,7 @@ import { renderSetPieceToolIcon } from "../set-pieces-room/tool-icons.mjs";
 import { goalkeeperFocusFields, goalkeeperPlanLimits, normalizeGoalkeeperPlan } from "./session-goalkeeper-plan.mjs";
 import { goalkeeperPitches, renderGoalkeeperPitch } from "./session-goalkeeper-pitch.mjs";
 import { getTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
+import { renderGoalkeeperExerciseFields } from "./session-goalkeeper-exercise-fields.mjs";
 
 const minuteNumber = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const formatMinutes = (minutes) => `${minuteNumber.format(minutes)} min`;
@@ -116,8 +117,12 @@ function renderEditableExercise(view) {
               </label>
             </div>
             <div class="session-builder-action-row">
+              <button type="button" class="session-builder-action-button session-builder-action-icon"
+                data-session-gk-load aria-label="GK Library" title="Load from GK Library" aria-haspopup="dialog">
+                ${renderSetPieceToolIcon("library")}
+              </button>
               <button type="submit" class="session-builder-action-button session-builder-action-button-save"
-                title="Save to GK Library">Save to GK Library</button>
+                aria-label="Save to GK Library" title="Save to GK Library">Save</button>
               <button type="button" class="session-builder-action-button session-builder-action-button-danger session-builder-action-icon"
                 data-session-gk-remove="${escapeHtml(block.id)}" aria-label="Delete GK exercise" title="Delete GK exercise">
                 ${renderSetPieceToolIcon("trash")}
@@ -130,24 +135,7 @@ function renderEditableExercise(view) {
             rows="1" maxlength="${goalkeeperPlanLimits.title}" aria-label="Name" placeholder="New GK exercise" required>${escapeHtml(block.title)}</textarea>
         </div>
       </header>
-      <div class="session-builder-fields">
-        <label class="session-builder-field session-builder-field-long">
-          <span>Objective</span>
-          <textarea rows="3" name="objective" data-session-gk-field="objective"
-            maxlength="${goalkeeperPlanLimits.text}">
-${escapeHtml(block.objective ?? "")}</textarea>
-        </label>
-        <label class="session-builder-field session-builder-field-long">
-          <span>Set-up</span>
-          <textarea rows="4" name="setup" data-session-gk-field="setup"
-            maxlength="${goalkeeperPlanLimits.text}">${escapeHtml(block.setup)}</textarea>
-        </label>
-        <label class="session-builder-field session-builder-field-long">
-          <span>Equipment</span>
-          <textarea rows="2" name="equipment" data-session-gk-field="equipment"
-            maxlength="${goalkeeperPlanLimits.text}">${escapeHtml(block.equipment)}</textarea>
-        </label>
-      </div>
+      <div class="session-builder-fields">${renderGoalkeeperExerciseFields(block, true)}</div>
     </form>
   `;
 }
@@ -237,9 +225,7 @@ function renderExercise(view) {
     <div class="session-builder-identity"><h2>${escapeHtml(block.title)}</h2></div>
     <dl class="session-gk-exercise-details">
       <div><dt>Minutes</dt><dd>${formatMinutes(block.minutes)}</dd></div>
-      ${block.objective ? `<div><dt>Objective</dt><dd>${escapeHtml(block.objective)}</dd></div>` : ""}
-      ${block.setup ? `<div><dt>Set-up</dt><dd>${escapeHtml(block.setup)}</dd></div>` : ""}
-      ${block.equipment ? `<div><dt>Equipment</dt><dd>${escapeHtml(block.equipment)}</dd></div>` : ""}
+      ${renderGoalkeeperExerciseFields(block, false)}
     </dl>
   `;
 }

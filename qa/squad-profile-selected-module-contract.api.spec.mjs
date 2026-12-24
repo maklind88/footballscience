@@ -136,6 +136,7 @@ test("Squad selected profile renderer keeps remove action on history only", () =
   const renderer = createSquadProfileSelectedRenderer({
     escapeHtml: (value) => String(value ?? "").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;"),
     canEditPlayerProfiles: () => true,
+    canManagePlayerArchive: () => true,
     getActiveTab: () => "history",
     getPlayerProfileDisplayBirthDateValue: () => "",
     getPlayerProfileEffectiveStatusFromSnapshot: () => "available",
@@ -164,8 +165,13 @@ test("Squad selected profile renderer keeps remove action on history only", () =
 
   const panelMarkup = renderer.renderSelectedPanel(player);
   expect(panelMarkup).toContain("Profile Audit Trail");
+  expect(panelMarkup).toContain('data-player-profile-archive-action="archive"');
   expect(panelMarkup).toContain('data-player-profile-remove="p1"');
   expect(panelMarkup).toContain("squad-history-danger-zone");
+  expect(panelMarkup.indexOf("Archive player")).toBeLessThan(panelMarkup.indexOf("Remove player"));
+  const archivedMarkup = renderer.renderSelectedPanel({ ...player, archivedAt: "2026-09-15T16:00:00.000Z" });
+  expect(archivedMarkup).toContain('data-player-profile-archive-action="restore"');
+  expect(archivedMarkup).not.toContain("data-player-profile-remove");
 });
 
 test("Squad player profile tabs keep role editing in overview", () => {

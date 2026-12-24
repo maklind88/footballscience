@@ -180,29 +180,17 @@ export function createSquadProfileSelectedRenderer({
     const profileStatus = archived
       ? '<span class="squad-archive-profile-badge">Archived</span>'
       : renderPlayerProfileStatusChip(getPlayerProfileEffectiveStatusFromSnapshot(player, medicalSnapshot), medicalSnapshot);
-    const archiveActionLabel = archived ? "Restore player" : "Archive player";
-    const manageArchiveAction =
-      activeTab === "overview" && canManagePlayerArchive?.() && !player.deletedAt && playerProfileCountsInSquad(player)
-        ? `
-      <section class="squad-profile-section squad-profile-archive-actions" aria-label="Squad membership">
-        <div>
-          <p>${archived ? "Restore this player to the active squad." : "Move this player to the archive and keep their history."}</p>
-          <p data-player-profile-archive-feedback role="status" hidden></p>
-        </div>
-        <button type="button" class="squad-profile-action" data-player-profile-archive-action="${archived ? "restore" : "archive"}"
-          data-player-profile-archive-id="${escapeHtml(player.id)}">${archiveActionLabel}</button>
-      </section>`
-        : "";
-    const removePlayerAction =
-      activeTab === "history" && !archived && !(player.archiveVersion > 0) && isCurrentPlatformUserAdmin()
-        ? `
+    const canArchive = activeTab === "history" && canManagePlayerArchive?.() && !player.deletedAt && playerProfileCountsInSquad(player);
+    const canRemove = activeTab === "history" && !archived && !(player.archiveVersion > 0) && isCurrentPlatformUserAdmin();
+    const historyActions = canArchive || canRemove ? `
       <article class="squad-profile-section squad-history-danger-zone">
+        ${canArchive ? '<p data-player-profile-archive-feedback role="status" hidden></p>' : ""}
         <div class="squad-form-actions">
-          <button type="button" class="squad-danger-button" data-player-profile-remove="${escapeHtml(player.id)}">Remove player</button>
+          ${canArchive ? `<button type="button" class="squad-profile-action" data-player-profile-archive-action="${archived ? "restore" : "archive"}"
+            data-player-profile-archive-id="${escapeHtml(player.id)}">${archived ? "Restore player" : "Archive player"}</button>` : ""}
+          ${canRemove ? `<button type="button" class="squad-danger-button" data-player-profile-remove="${escapeHtml(player.id)}">Remove player</button>` : ""}
         </div>
-      </article>
-    `
-        : "";
+      </article>` : "";
     return `
     <aside class="squad-player-workbench" data-active-tab="${escapeHtml(activeTab)}" aria-label="Selected player profile">
       <article class="squad-profile-identity">
@@ -293,9 +281,8 @@ export function createSquadProfileSelectedRenderer({
           </section>
         ${archived ? "</div>" : "</form>"}
       </article>
-      ${manageArchiveAction}
       ${activeTab === "medical" ? renderPlayerProfileMedicalPanel(player) : ""}
-      ${activeTab === "history" ? `${renderPlayerProfileHistoryPanel(player, history)}${removePlayerAction}` : ""}
+      ${activeTab === "history" ? `${renderPlayerProfileHistoryPanel(player, history)}${historyActions}` : ""}
       </div>
     </aside>
   `;

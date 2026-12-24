@@ -731,12 +731,22 @@ test("Squad Room archives and restores a full-squad profile with its history", a
   const archiveView = view.getByRole("button", { name: "Archive", exact: true });
   const profile = view.getByRole("dialog", { name: "Contrast QA Injured player profile" });
   const archivePlayer = profile.getByRole("button", { name: "Archive player", exact: true });
+  const historyTab = profile.getByRole("button", { name: "History", exact: true });
+  const overviewTab = profile.getByRole("button", { name: "Overview", exact: true });
   const confirmation = page.locator("[data-platform-confirm-layer].is-open");
 
   await archiveView.click();
   await expect(view.getByText("No archived players to show.")).toBeVisible();
   await archiveView.click();
   await row(injured).press("Enter");
+  await expect(archivePlayer).toHaveCount(0);
+  await expect(profile.getByRole("region", { name: "Squad membership" })).toHaveCount(0);
+  await historyTab.click();
+  const removePlayer = profile.getByRole("button", { name: "Remove player", exact: true });
+  const [archiveBox, removeBox] = await Promise.all([archivePlayer.boundingBox(), removePlayer.boundingBox()]);
+  expect(archiveBox.x + archiveBox.width).toBeLessThanOrEqual(removeBox.x);
+  expect(archiveBox.y).toBeLessThan(removeBox.y + removeBox.height);
+  expect(removeBox.y).toBeLessThan(archiveBox.y + archiveBox.height);
   await archivePlayer.click();
   await expect(confirmation.getByRole("heading", { name: "Archive player?" })).toBeVisible();
   await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -767,9 +777,11 @@ test("Squad Room archives and restores a full-squad profile with its history", a
   await roleFilter.selectOption("defender");
   await row(injured).press("Enter");
   await expect(profile.getByText("Archived", { exact: true })).toBeVisible();
+  await overviewTab.click();
   await expect(profile.getByLabel("Name", { exact: true })).toBeDisabled();
   await expect(profile.locator("#playerProfileEditForm")).toHaveCount(0);
-  await profile.getByRole("button", { name: "History", exact: true }).click();
+  await expect(profile.getByRole("button", { name: "Restore player", exact: true })).toHaveCount(0);
+  await historyTab.click();
   await expect(profile.getByText("Updated training role", { exact: true })).toBeVisible();
   await expect(profile.getByText("Contrast QA Injured archived", { exact: true })).toBeVisible();
   await expect(profile.getByRole("button", { name: "Remove player", exact: true })).toHaveCount(0);
@@ -777,7 +789,7 @@ test("Squad Room archives and restores a full-squad profile with its history", a
   await expect(profile.getByLabel("Coach notes")).toHaveValue("Check in before the next training session.");
   await expect(profile.getByLabel("Coach notes")).toBeDisabled();
 
-  await profile.getByRole("button", { name: "Overview", exact: true }).click();
+  await historyTab.click();
   await profile.getByRole("button", { name: "Restore player", exact: true }).click();
   await confirmation.getByRole("button", { name: "Restore player", exact: true }).click();
   await expect(profile).toBeHidden();
@@ -785,10 +797,12 @@ test("Squad Room archives and restores a full-squad profile with its history", a
   await expect(archiveView).toBeFocused();
   await archiveView.click();
   await row(injured).press("Enter");
+  await overviewTab.click();
   await expect(profile.getByLabel("Name", { exact: true })).toBeEnabled();
-  await profile.getByRole("button", { name: "History", exact: true }).click();
+  await historyTab.click();
   await expect(profile.getByText("Contrast QA Injured restored to the squad", { exact: true })).toBeVisible();
   await expect(profile.getByRole("button", { name: "Remove player", exact: true })).toHaveCount(0);
+  await expect(archivePlayer).toBeVisible();
 });
 
 test("Squad archive combines configured season, role and search and carries the season into the profile", async ({ page }) => {

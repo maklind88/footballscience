@@ -72,6 +72,63 @@
 
 #medicalTeamWorkspace .medical-wellness-inbox p:empty { display: none; }
 
+#medicalTeamWorkspace .medical-wellness-team.medical-reader-detail { padding: 0; }
+#medicalTeamWorkspace .medical-reader-detail .medical-wellness-inbox > header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: .75rem;
+  padding: .75rem 1.25rem;
+  border-bottom: 1px solid var(--medical-line);
+}
+#medicalTeamWorkspace .medical-reader-detail .medical-wellness-inbox > header h3 {
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+#medicalTeamWorkspace .medical-reader-detail header time {
+  color: var(--medical-muted);
+  font-size: var(--medical-text-body);
+  font-variant-numeric: tabular-nums;
+}
+#medicalTeamWorkspace .medical-wellness-inbox button.medical-inbox-back {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+}
+.medical-inbox-back::before {
+  content: "";
+  width: 1.2rem;
+  height: 1.2rem;
+  background: currentColor;
+  mask: url("./icons/arrow-left.svg") center / contain no-repeat;
+}
+.medical-reader-detail .medical-wellness-inbox > p:not(:empty) { margin: 1rem; }
+.medical-reader-detail .medical-wellness-results { border-radius: 0 0 8px 8px; }
+.medical-reader-detail .medical-wellness-record { border-bottom-right-radius: 8px; }
+#medicalTeamWorkspace .medical-reader-detail h3.medical-wellness-selected-title {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  justify-content: space-between;
+  padding: 0 .6rem .75rem;
+  border-bottom: 1px solid var(--medical-line);
+}
+.medical-reader-detail .medical-wellness-selected-title span:last-child {
+  font-size: var(--medical-text-label);
+  color: var(--medical-muted);
+  font-weight: 500;
+}
+@media (max-width: 560px) {
+  #medicalTeamWorkspace .medical-reader-detail .medical-wellness-inbox > header {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 .65rem;
+    padding: .7rem .85rem;
+  }
+  .medical-inbox-back { grid-row: span 2; }
+  .medical-reader-detail .medical-wellness-inbox time { grid-column: 2; }
+}
+
 #medicalTeamWorkspace button.medical-inbox-entry {
   width: 100%;
   min-height: 3rem;

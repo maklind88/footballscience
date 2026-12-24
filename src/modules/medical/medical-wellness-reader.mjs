@@ -3,6 +3,7 @@ import { buildReadOnlyMedicalReport } from "./medical-wellness-body-report-view.
 
 const labels = { new: "New report", acknowledged: "Acknowledged", "follow-up": "Follow-up", reviewed: "Reviewed" };
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const reportDateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 // Use a separate pane: these rows never dispatch the clinical editor's open action.
 export function mountInboxReader(host, { workspace, win, getCurrentUser, getWorkspaceTeamId, request }) {
@@ -40,6 +41,12 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
   const toolbar = node("header");
   const title = node("h3");
   const action = node("button", "Refresh");
+  const date = node("time");
+  const back = node("button");
+  back.className = "medical-inbox-back";
+  back.title = "Back to reports";
+  back.setAttribute("aria-label", back.title);
+  back.addEventListener("click", () => load());
   const status = node("p");
   status.setAttribute("role", "status");
   const content = node("div");
@@ -70,10 +77,17 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
     }
     content.replaceChildren();
     title.textContent = row ? row.playerName : "Player reports · Last 30 days";
-    action.textContent = row ? "Back to reports" : "Refresh";
+    panel.classList.toggle("medical-reader-detail", Boolean(row));
+    if (row) {
+      date.dateTime = row.date;
+      date.textContent = reportDateFormat.format(new Date(row.date + "T00:00:00Z"));
+      toolbar.replaceChildren(back, title, date);
+      back.focus({ preventScroll: true });
+    } else {
+      toolbar.replaceChildren(title, action);
+    }
     action.disabled = !row;
     status.textContent = "Loading…";
-    if (row) action.focus();
     try {
       const data = await request("/api/medical?" + query, { signal });
       if (!current() || signal.aborted) return;

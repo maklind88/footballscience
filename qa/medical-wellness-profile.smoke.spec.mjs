@@ -78,9 +78,43 @@ async function openProfile(page, entries = reports, startInRoster = false, role 
   return { host, writes };
 }
 
-for (const width of [1418, 820, 390]) {
-  test("Inbox reader can view a reviewed report without clinical controls at " + width, async ({ page }) => {
+async function canvasCoverage(figure) {
+  return figure.evaluate(canvas => {
+    const { width, height } = canvas;
+    const pixels = canvas.getContext("2d").getImageData(0, 0, width, height).data;
+    let count = 0;
+    for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 100) count++;
+    return count / (width * height);
+  });
+}
+
+async function rotateFigure(page, canvas, touch) {
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  const x = box.x + box.width / 2, y = box.y + box.height * .32;
+  if (touch) {
+    const session = await page.context().newCDPSession(page);
+    try {
+      const send = (type, offset) => session.send("Input.dispatchTouchEvent", {
+        type, touchPoints: type === "touchEnd" ? [] : [{ x: x + box.width * offset, y }],
+      });
+      await send("touchStart", 0);
+      for (const offset of [.10, .25, .46]) await send("touchMove", offset);
+      await send("touchEnd");
+    } finally { await session.detach(); }
+  } else {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + box.width * .45, y, { steps: 6 });
+    await page.mouse.up();
+  }
+  await expect(canvas).toHaveAttribute("data-view", "right");
+}
+
+for (const width of [1418, 820, 390, 320]) {
+  test("Inbox reader can view a reviewed report without clinical controls at " + width, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 820 });
+    if (width === 320) await page.route("**/three.module.min.js*", route => route.abort());
     let permitted = true;
     const methods = [];
     await page.route("**/api/medical?view=wellness-body-reader*", route => {
@@ -92,7 +126,11 @@ for (const width of [1418, 820, 390]) {
         ok: true, today: day, queue: [{ date: day, playerId, playerName: "Alex Morganfield", state: "reviewed" }],
       } });
       expect([query.get("player"), query.get("date")]).toEqual([playerId, day]);
-      return route.fulfill({ json: { ok: true, playerId, reports: [reports[0]] } });
+      const extra = ["head", "right-groin", "abdomen"].map((region, i) => ({
+        id: "00000000-0000-4000-8000-00000000003" + i, region, view: "front",
+        type: "other", status: "new", intensity: i * 4 + 2,
+      }));
+      return route.fulfill({ json: { ok: true, playerId, reports: [entry(day, [knee, calf, ...extra])] } });
     });
     const { writes } = await openProfile(page, reports, true, "admin");
     await page.locator('[data-medical-ops-tab="signals"]').click();
@@ -101,7 +139,32 @@ for (const width of [1418, 820, 390]) {
     await expect(row).toContainText("Reviewed");
     await row.click();
     await expect(host.locator(".medical-wellness-note")).toContainText(knee.note);
-    await expect.poll(() => host.locator(".medical-day-athlete").evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    const back = host.getByRole("button", { name: "Back to reports" });
+    const title = host.getByRole("heading", { name: "Alex Morganfield" });
+    await expect(host.locator("header time")).toHaveText("16 Dec 2026");
+    const buttonBox = await back.boundingBox(), titleBox = await title.boundingBox();
+    expect(buttonBox.x + buttonBox.width).toBeLessThan(titleBox.x);
+    expect(titleBox.y).toBeLessThan(buttonBox.y + buttonBox.height);
+    const canvas = host.locator("canvas.medical-day-athlete");
+    const marks = host.locator(".medical-day-markers button");
+    await expect(host.locator(".medical-wellness-sensation-head")).toHaveCount(5);
+    await expect(marks).toHaveText(["1", "3", "4", "5"]);
+    await expect(canvas).toHaveAttribute("data-renderer", width === 320 ? "outline" : "three");
+    const front = await canvasCoverage(canvas);
+    expect(front).toBeGreaterThan(.15);
+    await page.screenshot({ path: testInfo.outputPath(`reader-${width}.png`) });
+    await rotateFigure(page, canvas, width <= 820);
+    await expect(host.getByRole("button", { name: "Right side" })).toHaveAttribute("aria-pressed", "true");
+    expect(await canvasCoverage(canvas)).toBeLessThan(front * .85);
+    await page.screenshot({ path: testInfo.outputPath(`side-${width}.png`) });
+    await host.getByRole("button", { name: "Rotate right" }).click();
+    await expect(canvas).toHaveAttribute("data-view", "back");
+    await host.getByRole("button", { name: /2\. Right calf,/ }).click();
+    await expect(host.getByRole("button", { name: /Right calf.*Tightness/ })).toHaveAttribute("aria-pressed", "true");
+    await host.getByRole("button", { name: /Left knee.*Soreness/ }).click();
+    await expect(canvas).toHaveAttribute("data-view", "front");
+    await expect(marks.first()).toHaveAttribute("style", /left: 64%; top: 68%/);
+    await expect(host.locator(".medical-day-caption")).toContainText("Player mark");
     await expect(host.locator(".medical-wellness-review, .medical-wellness-policy, form, textarea")).toHaveCount(0);
     await expect(page.locator(".medical-modal-card")).toHaveCount(0);
     expect(await host.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
@@ -127,7 +190,7 @@ for (const width of [1418, 820, 390, 320]) {
     await page.setViewportSize({ width, height: width < 700 ? 844 : 763 });
     const { host, writes } = await openProfile(page);
     const image = host.locator(".medical-day-athlete");
-    await expect.poll(() => image.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    await expect.poll(() => canvasCoverage(image)).toBeGreaterThan(.15);
     const map = await image.boundingBox();
     const info = await host.locator(".medical-wellness-record").boundingBox();
     expect(map.width).toBeGreaterThanOrEqual(width < 700 ? 200 : 220);
@@ -140,15 +203,18 @@ for (const width of [1418, 820, 390, 320]) {
     await expect(host.locator(".medical-day-caption")).toBeInViewport({ ratio: 1 });
     if (width < 700) await expect(host.locator(".medical-wellness-mobile-date")).toHaveText("16 Dec 2026");
     await host.getByRole("button", { name: /Right calf.*Tightness/ }).click();
-    await expect(image).toHaveAttribute("src", /athlete-back.png/);
+    await expect(image).toHaveAttribute("data-view", "back");
     await host.getByRole("button", { name: "Open report for 15 Dec 2026" }).click();
     await expect(host.locator(".medical-day-markers button")).toHaveCount(0);
     await expect(host.locator(".medical-wellness-selected")).toContainText("No symptoms reported");
     await host.getByRole("button", { name: "All areas" }).click();
     await expect(host.getByRole("button", { name: "Left knee, 2 reports" })).toBeVisible();
+    const heatmap = host.locator("canvas.medical-wellness-heatmap-athlete");
+    await expect(heatmap).toHaveAttribute("data-view", "front");
+    await rotateFigure(page, heatmap, width <= 820);
     await fits(page);
     await host.getByRole("button", { name: "Open report for 13 Dec 2026" }).click();
-    await expect(image).toHaveAttribute("src", /athlete-back.png/);
+    await expect(image).toHaveAttribute("data-view", "back");
     await host.getByRole("button", { name: "Filters", exact: true }).click();
     await host.getByLabel("Body region").selectOption("left-knee");
     await expect(host.locator(".medical-wellness-history-row")).toHaveCount(2);
@@ -210,7 +276,7 @@ for (const width of [1418, 390]) {
     await page.screenshot({ path: testInfo.outputPath(`inbox-${width}.png`) });
     await button.click();
     const host = page.locator(".medical-wellness-profile");
-    await expect(host.locator(".medical-day-athlete")).toHaveAttribute("src", /athlete-back.png/);
+    await expect(host.locator(".medical-day-athlete")).toHaveAttribute("data-view", "back");
     const review = host.locator(".medical-wellness-review");
     await expect(review.getByLabel("Staff note")).toBeVisible();
     await review.getByLabel("Medical action").selectOption("follow-up");

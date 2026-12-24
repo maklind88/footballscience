@@ -1,5 +1,6 @@
 import { bodyMarkerPoint, bodyViews, preferredBodyView, regionNames } from "../wellness/body-map-regions.mjs";
 import { reportDate, uuidPattern } from "./medical-wellness-body-report-model.mjs";
+import { createBodyRotation } from "./medical-body-rotation.mjs";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const tierColors = ["low", "medium", "high"];
@@ -118,7 +119,7 @@ function buildRegionList(document, reported, player, selectRegion) {
   return { section, controls };
 }
 
-function buildMap(document, reported, player, chooseView) {
+function buildMap(document, reported, player, chooseView, rotatable) {
   const map = node(document, "section", "map-panel");
   const options = node(document, "div", "views");
   options.setAttribute("role", "group");
@@ -130,12 +131,19 @@ function buildMap(document, reported, player, chooseView) {
 
   const figure = node(document, "div", "figure");
   figure.setAttribute("aria-hidden", "true");
-  const image = node(document, "img", "athlete");
-  image.alt = "";
-  image.width = 344;
-  image.height = 640;
+  let orient;
+  if (rotatable) {
+    orient = createBodyRotation(figure, "medical-wellness-heatmap-athlete", chooseView);
+  } else {
+    const image = node(document, "img", "athlete");
+    image.alt = "";
+    image.width = 344;
+    image.height = 640;
+    figure.append(image);
+    orient = view => { image.src = `/assets/wellness/athlete-${view}.png`; };
+  }
   const markers = node(document, "div", "markers");
-  figure.append(image, markers);
+  figure.append(markers);
   const orientation = node(document, "p", "orientation");
   orientation.setAttribute("aria-hidden", "true");
 
@@ -159,7 +167,7 @@ function buildMap(document, reported, player, chooseView) {
       for (const [id, control] of controls) control.setAttribute("aria-pressed", String(view === id));
       if (currentView !== view) {
         currentView = view;
-        image.src = `/assets/wellness/athlete-${view}.png`;
+        orient(view);
       }
       const visual = [];
       for (const [region, counts] of entries) {
@@ -186,7 +194,7 @@ function buildMap(document, reported, player, chooseView) {
   };
 }
 
-function buildHeatmap(document, reported, player = false) {
+function buildHeatmap(document, reported, player = false, rotatable = true) {
   const locationView = (region) => {
     const counts = reported.get(region);
     return markerPoint(counts?.lastView, region, counts) ? counts.lastView : preferredBodyView(region);
@@ -198,7 +206,7 @@ function buildHeatmap(document, reported, player = false) {
     view = next;
     if (!markerPoint(view, selected, reported.get(selected))) selected = undefined;
     render();
-  });
+  }, rotatable);
   const { section, controls } = buildRegionList(document, reported, player, (region) => {
     selected = selected === region ? undefined : region;
     if (selected && !markerPoint(view, selected, reported.get(selected))) view = locationView(selected);
@@ -216,7 +224,7 @@ function buildHeatmap(document, reported, player = false) {
   return layout;
 }
 
-export function createMedicalWellnessPlayerMap({ reports = [], document = globalThis.document }) {
+export function createMedicalWellnessPlayerMap({ reports = [], document = globalThis.document, rotatable = false }) {
   const section = document.createElement("section");
   section.className = "medical-wellness-player-map";
   const reported = summarizeMedicalWellnessPlayerAreas(reports);
@@ -226,7 +234,7 @@ export function createMedicalWellnessPlayerMap({ reports = [], document = global
     return section;
   }
   section.append(node(document, "p", "description", "Markers use the most recent reported point when available. Reports are counted once per day per area."),
-    buildHeatmap(document, reported, true));
+    buildHeatmap(document, reported, true, rotatable));
   return section;
 }
 

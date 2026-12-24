@@ -84,14 +84,16 @@ function sensationDetails(doc, sensation, index, locate) {
   const title = node(doc, "span");
   const scale = node(doc, "span", "medical-wellness-intensity", `${sensation.intensity} / 10`);
   scale.setAttribute("aria-label", `Reported intensity ${sensation.intensity} out of 10`);
+  scale.style.setProperty?.("--reported-intensity", `${sensation.intensity * 10}%`);
   title.append(node(doc, "strong", "", bodyLabel(sensation.region)), node(doc, "span", "",
     `${bodyLabel(sensation.type)} · ${bodyLabel(sensation.view)} view`));
-  head.append(node(doc, "span", "medical-day-number", String(index + 1)), title, scale);
+  const status = node(doc, "span", "medical-sensation-status", sensation.status ? bodyLabel(sensation.status, "status") : "");
+  head.append(node(doc, "span", "medical-day-number", String(index + 1)), title, status, scale);
   head.addEventListener("click", () => locate(index));
   item.append(head);
   const details = node(doc, "dl", "medical-wellness-details");
   for (const [key, title] of [
-    ["status", "Status"], ["onset", "Started"], ["development", "Change"],
+    ["onset", "Started"], ["development", "Change"],
     ["triggers", "Felt during"], ["impact", "Reported impact"],
   ]) {
     const value = sensation[key];
@@ -163,13 +165,14 @@ function reportHistory(doc, reports, selectedDate, choose) {
   return section;
 }
 
-function selectedReport(doc, report, getReview, fullCount, showFull) {
+function selectedReport(doc, report, { getReview, fullCount, showFull, dateInHeader = false }) {
   const { date, sensations } = report;
   const section = node(doc, "section", "medical-wellness-selected");
   const heading = node(doc, "h3", "medical-wellness-selected-title");
-  heading.append(dayLabel(doc, date));
+  if (dateInHeader) heading.append(node(doc, "span", "", "Reported symptoms"), node(doc, "span", "", "Intensity"));
+  else heading.append(dayLabel(doc, date));
   section.append(heading);
-  if (sensations.length < fullCount) {
+  if (showFull && sensations.length < fullCount) {
     const expand = button(doc, "medical-wellness-expand", `Showing ${sensations.length} of ${fullCount} symptoms · Show full report`);
     expand.addEventListener("click", showFull);
     section.append(expand);
@@ -199,7 +202,7 @@ export function buildReadOnlyMedicalReport(doc, report) {
   const wrapper = node(doc, "div", "medical-wellness-body");
   const results = node(doc, "div", "medical-wellness-results");
   const right = node(doc, "div", "medical-wellness-record");
-  const { map, section } = selectedReport(doc, report, null, report.sensations.length);
+  const { map, section } = selectedReport(doc, report, { dateInHeader: true });
   right.append(section);
   results.append(map, right);
   wrapper.append(results);
@@ -280,12 +283,15 @@ export function buildMedicalWellnessView(doc, reports, { createReview, initialDa
     const right = node(doc, "div", "medical-wellness-record");
     if (overview) {
       right.append(history);
-      results.replaceChildren(createMedicalWellnessPlayerMap({ reports: filtered, document: doc }), right);
+      results.replaceChildren(createMedicalWellnessPlayerMap({ reports: filtered, document: doc, rotatable: true }), right);
     } else {
       const fullCount = reports.find(row => row.date === selectedDate).sensations.length;
-      const { map, section } = selectedReport(doc, report, getReview, fullCount, () => {
-        clearFilters();
-        day.focus();
+      const { map, section } = selectedReport(doc, report, {
+        getReview, fullCount,
+        showFull() {
+          clearFilters();
+          day.focus();
+        },
       });
       right.append(section, history);
       results.replaceChildren(map, right);

@@ -118,8 +118,9 @@ test("renders player-reported trend, timeline and notes as text in a scoped view
   assert.match(view.textContent, /1 new 1 worse/);
   assert.match(view.textContent, /No symptoms reported/);
   assert.ok(view.textContent.includes(note));
-  const artwork = find(view, ({ tagName }) => tagName === "img");
-  assert.match(artwork.src, /^\/assets\/wellness\/athlete-(front|back|left|right)\.png$/);
+  const artwork = find(view, ({ tagName }) => tagName === "canvas");
+  assert.equal(artwork.dataset.view, "front");
+  assert.equal(artwork.width / artwork.height, 344 / 640);
   const playerNote = find(view, ({ className }) => className === "medical-wellness-note");
   assert.equal(find(playerNote, ({ tagName }) => tagName === "img"), undefined);
   assert.doesNotMatch(view.textContent, /Never projected/);

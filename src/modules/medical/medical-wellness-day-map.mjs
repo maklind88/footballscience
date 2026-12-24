@@ -1,4 +1,5 @@
 import { bodyMarkerPoint, bodyViews, preferredBodyView, regionNames } from "../wellness/body-map-regions.mjs";
+import { adjacentBodyView, createBodyRotation } from "./medical-body-rotation.mjs";
 
 // Each mark represents one symptom on this date, even when two share a region.
 export function createMedicalDayMap(doc, sensations, onSelect) {
@@ -15,26 +16,23 @@ export function createMedicalDayMap(doc, sensations, onSelect) {
   views.setAttribute("role", "group");
   views.setAttribute("aria-label", "Body view");
   const figure = element("div", "figure");
-  const image = element("img", "athlete");
-  image.width = 344;
-  image.height = 640;
-  image.alt = "";
+  const rotate = createBodyRotation(figure, "medical-day-athlete", view => show(view, selected));
   const markers = element("div", "markers");
-  const unavailable = element("p", "unavailable", "Body image unavailable");
-  unavailable.hidden = true;
-  image.addEventListener("load", () => {
-    markers.hidden = false;
-    unavailable.hidden = true;
-  });
-  image.addEventListener("error", () => {
-    markers.hidden = true;
-    unavailable.hidden = false;
-  });
   const orientation = element("div", "orientation");
   const caption = element("p", "caption");
   caption.setAttribute("role", "status");
-  figure.append(image, markers, orientation, unavailable);
-  panel.append(views, figure, caption);
+  figure.append(markers, orientation);
+  const stage = element("div", "stage");
+  const turnButton = (step, label) => {
+    const button = element("button", "turn");
+    button.type = "button";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    button.addEventListener("click", () => show(adjacentBodyView(currentView, step), selected));
+    return button;
+  };
+  stage.append(turnButton(-1, "Rotate left"), figure, turnButton(1, "Rotate right"));
+  panel.append(views, stage, caption);
   const position = (s, view) => (s.view === view && s.point) || bodyMarkerPoint(view, s.region);
   const originalView = s => position(s, s.view) ? s.view : preferredBodyView(s.region);
   const controls = new Map();
@@ -58,9 +56,7 @@ export function createMedicalDayMap(doc, sensations, onSelect) {
   function show(view, index) {
     if (view !== currentView) {
       currentView = view;
-      markers.hidden = true;
-      unavailable.hidden = true;
-      image.src = `/assets/wellness/athlete-${view}.png`;
+      rotate(view);
       for (const [id, control] of controls) control.setAttribute("aria-pressed", String(id === view));
       const sides = view === "front" ? ["R", "L"] : view === "back" ? ["L", "R"] : [];
       orientation.replaceChildren(...sides.map(side => element("span", "side", side)));

@@ -164,11 +164,8 @@ const attachmentMenuMarkup = `<details class="dashboard-chat-attachment-menu das
                 <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-attachment-trigger="document">
                   ${renderAttachmentMenuIcon("document")}<span>Attach document</span>
                 </button>
-                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-voice-option>
-                  ${renderAttachmentMenuIcon("voice")}<span>Voice message</span>
-                </button>
-                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-blink aria-label="Blink" aria-describedby="dashboardChatBlinkDescription">
-                  ${renderAttachmentMenuIcon("blink")}<span>Blink<small id="dashboardChatBlinkDescription">View once</small></span>
+                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-blink title="View once">
+                  ${renderAttachmentMenuIcon("blink")}<span>Blink</span>
                 </button>
               </div>
             </details>

@@ -31,7 +31,10 @@ async function openChat(page, media = false) {
       readBy: [peer.id, actor.id], createdAt: new Date().toISOString(), reactions: [], mentionedUserIds: [],
     },
   }));
-  if (media) Object.assign(threads[1], { id: "73333333-3333-4333-8333-333333333333", legacyThreadId: directId });
+  if (media) {
+    Object.assign(threads[0], { id: "74444444-4444-4444-8444-444444444444", legacyThreadId: "team" });
+    Object.assign(threads[1], { id: "73333333-3333-4333-8333-333333333333", legacyThreadId: directId });
+  }
   const writes = [];
   await page.route("**/api/admin-users**", route => route.fulfill({ json:
     new URL(route.request().url()).searchParams.has("me")
@@ -225,8 +228,19 @@ test("desktop media menu stages Blink, preserves a draft and opens incoming medi
   const clickBlink = async () => menu.locator("[data-dashboard-chat-blink]").click();
   await page.locator(input).fill("Unsent draft");
   await add.click();
-  await expect(menu.locator("button")).toHaveCount(5);
-  await expect(menu.locator("svg")).toHaveCount(5);
+  const checkMenu = async () => {
+    const buttons = menu.getByRole("button");
+    await expect(buttons).toHaveText(["Upload image", "Take photo", "Attach document", "Blink"]);
+    await expect(menu.locator("svg")).toHaveCount(4);
+    await expect(buttons.last()).toHaveAccessibleDescription("View once");
+    const [image, camera, file, blink] = await buttons.evaluateAll(items => items.map(item => item.getBoundingClientRect()));
+    expect(blink.x).toBe(camera.x);
+    expect(blink.y).toBe(file.y);
+    expect(blink.width).toBeCloseTo(image.width, 1);
+    expect(blink.height).toBe(file.height);
+  };
+  await checkMenu();
+  await menu.screenshot({ path: testInfo.outputPath("plus-menu.png") });
   await page.screenshot({ path: testInfo.outputPath("media.png") });
   await clickBlink();
   const compose = page.locator(".dashboard-chat-blink-composer");
@@ -262,6 +276,7 @@ test("desktop media menu stages Blink, preserves a draft and opens incoming medi
   await page.locator(resize).click();
   await add.click();
   await expect(menu).toBeInViewport({ ratio: 1 });
+  await checkMenu();
   await expect(incoming).toBeDisabled();
   await page.screenshot({ path: testInfo.outputPath("compact-media.png") });
 });
@@ -422,6 +437,8 @@ test("desktop voice recorder follows live levels, plays and seeks locally, relea
 test("desktop media devices start on demand and release on preview, retry and cancel", async ({ page }, testInfo) => {
   test.setTimeout(150_000);
   const { writes } = await openChat(page, true);
+  await page.locator('[data-dashboard-chat-thread="team"]').first().click();
+  await expect(page.locator("[data-dashboard-chat-list]")).toContainText("Team test");
   await page.evaluate(() => {
     const state = window.qaChatDevices = { requests: [], tracks: [] };
     const NativeRecorder = window.MediaRecorder;
@@ -465,6 +482,10 @@ test("desktop media devices start on demand and release on preview, retry and ca
   const add = page.locator(".dashboard-chat-attachment-menu summary");
   const dialog = page.locator(".dashboard-chat-blink-composer");
   await add.click();
+  await page.screenshot({ path: testInfo.outputPath("team-menu.png") });
+  await add.click();
+  await page.locator(input).fill("Still drafting");
+  await add.click();
   await page.locator("[data-dashboard-chat-blink]").click();
   expect(await page.evaluate(() => window.qaChatDevices.requests)).toEqual([]);
   await dialog.getByRole("button", { name: "Take photo" }).click();
@@ -477,9 +498,9 @@ test("desktop media devices start on demand and release on preview, retry and ca
   await dialog.getByText("Stop recording").click();
   await expect(dialog.locator("[data-dashboard-chat-blink-preview] video")).toBeVisible();
   await dialog.getByText("Cancel").click();
-  await page.locator(input).fill("Still drafting");
-  await add.click();
-  await page.locator("[data-dashboard-chat-voice-option]").click();
+  await expect(page.locator(input)).toHaveValue("Still drafting");
+  await page.locator(input).clear();
+  await page.getByRole("button", { name: "Record voice message", exact: true }).click();
   const voice = page.locator(".dashboard-chat-voice-dialog");
   await voice.getByRole("button", { name: "Stop recording" }).click();
   await expect(voice.getByRole("button", { name: "Record again" })).toBeVisible();
@@ -492,6 +513,6 @@ test("desktop media devices start on demand and release on preview, retry and ca
   await voice.getByRole("button", { name: "Cancel" }).click();
   expect(await page.evaluate(() => window.qaChatDevices.requests)).toEqual([[true, false], [true, true], [false, true], [false, true]]);
   expect(await page.evaluate(() => window.qaChatDevices.tracks.every(track => track.readyState === "ended"))).toBe(true);
-  await expect(page.locator(input)).toHaveValue("Still drafting");
+  await expect(page.locator(input)).toHaveValue("");
   expect(writes).toEqual([]);
 });

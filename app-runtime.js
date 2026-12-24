@@ -4320,17 +4320,15 @@ event.preventDefault();
 void dashboardChatCamera.open(getDashboardChatAttachmentContext());
 return;
 }
-const recordVoiceButton = event.target.closest("[data-dashboard-chat-record-voice], [data-dashboard-chat-voice-option]");
+const recordVoiceButton = event.target.closest("[data-dashboard-chat-record-voice]");
 if (recordVoiceButton) {
 event.preventDefault();
 const context = getDashboardChatAttachmentContext();
 if (!recordVoiceButton.hidden && isCurrentDashboardChatAttachmentContext(context)) {
-const summary = recordVoiceButton.closest(".dashboard-chat-attachment-menu")?.querySelector("summary");
-if (summary) closeChatMenus();
 if (getDashboardChatComposerAttachmentDraft(context.threadId)) {
 showDashboardChatWidgetToast("Send or remove the attachment before recording.");
 } else {
-void dashboardChatVoiceRecorder.open(context, summary || recordVoiceButton);
+void dashboardChatVoiceRecorder.open(context, recordVoiceButton);
 }
 }
 return;

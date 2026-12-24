@@ -278,8 +278,17 @@ for (const width of [1470, 1180, 820, 390, 320]) {
     const rows = list.locator(".medical-case-item:visible");
     const search = list.getByRole("searchbox");
     const filter = list.getByRole("combobox", { name: "Case status" });
+    const shortcuts = list.getByRole("group", { name: "Case status" });
+    const wide = width >= 1180;
     await expect(page.locator(".medical-case-heading")).toHaveCount(0);
-    await expect(filter.locator("option:checked")).toHaveText("3 active cases");
+    if (wide) {
+      await expect(shortcuts.getByRole("button", { name: "All cases 3" })).toHaveAttribute("aria-pressed", "true");
+      await expect(shortcuts).toBeVisible();
+      await expect(filter).toHaveCount(0);
+    } else {
+      await expect(filter.locator("option:checked")).toHaveText("3 active cases");
+      await expect(shortcuts).toHaveCount(0);
+    }
     await expect(list.locator(".rehab-list-tools > small")).toContainText("As of");
     const read = () => page.evaluate(() => {
       const { injuryPlans, records } = JSON.parse(localStorage.getItem("football-medical-team-v1"));
@@ -292,6 +301,12 @@ for (const width of [1470, 1180, 820, 390, 320]) {
     const schedule = shoulder.getByRole("button", { name: /Set review date for Design Player 3/ });
     await expect(schedule).toBeVisible();
     await expect(shoulder.locator(".medical-case-step")).toHaveAttribute("data-medical-rtp-focus", "start");
+    const meters = shoulder.locator("summary .case-meter");
+    await expect(meters).toHaveCount(2);
+    await expect(meters.first().locator("i")).toHaveCount(3);
+    await expect(meters.last().locator("i")).toHaveCount(5);
+    await expect(meters.first().locator(".is-pass")).toHaveCount(1);
+    await expect(meters.last().locator(".is-pass")).toHaveCount(1);
     if (width >= 820) {
       const clearance = await shoulder.locator("summary").boundingBox();
       const actions = await shoulder.locator(".medical-case-actions").boundingBox();
@@ -311,15 +326,28 @@ for (const width of [1470, 1180, 820, 390, 320]) {
     await expect(editor.locator('[name="reviewDate"]')).toBeInViewport();
     await page.locator(".medical-modal-card .medical-modal-close").click();
     expect(await read()).toEqual(before);
-    for (const [key, injury] of [["overdue", "Knee"], ["unscheduled", "Shoulder"], ["today", "Ankle"], ["hold", "Ankle"]]) {
-      await filter.selectOption(key);
+    for (const [key, injury, label] of [["overdue", "Knee", "Overdue"], ["unscheduled", "Shoulder", "No review date"],
+      ["today", "Ankle", "Due today"], ["hold", "Ankle", "On hold"]]) {
+      if (wide) {
+        const button = shortcuts.getByRole("button", { name: label + " 1" });
+        await button.click();
+        await expect(button).toHaveAttribute("aria-pressed", "true");
+      } else await filter.selectOption(key);
       await expect(rows).toHaveCount(1);
       await expect(rows).toContainText(injury);
+    }
+    if (wide) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(filter).toHaveValue("hold");
+      await filter.selectOption("today");
+      await page.setViewportSize({ width, height: 844 });
+      await expect(shortcuts.getByRole("button", { name: "Due today 1" })).toHaveAttribute("aria-pressed", "true");
     }
     await search.fill("#1");
     await expect(list.getByRole("status")).toHaveText("No matching cases");
     await list.getByRole("button", { name: "Clear filters" }).click();
     await expect(search).toBeFocused();
+    if (wide) await expect(shortcuts.getByRole("button", { name: "All cases 3" })).toHaveAttribute("aria-pressed", "true");
     expect(await rows.evaluateAll(nodes => nodes.map(node => node.ariaLabel))).toEqual(order);
     await search.fill("ankle");
     await rows.locator("summary").click();

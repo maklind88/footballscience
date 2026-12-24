@@ -23,9 +23,9 @@ export function createMedicalRtpProgramRenderer({
     const timing = review.key === "overdue" ? '<strong class="is-urgent">Review overdue</strong>'
       : review.key === "due" ? `<strong class="is-due">${review.daysUntil === 0 ? "Due today" : "Due within a week"}</strong>` : "";
     const label = date ? `Edit review date, ${date}` : "Set review date";
-    return `${timing}<button type="button" class="medical-case-date${date ? "" : " is-missing"}"
+    return `<button type="button" class="medical-case-date${date ? "" : " is-missing"}"
       data-medical-edit-injury-plan="${text(plan.id)}" data-medical-rtp-focus="review-date"
-      aria-label="${label} for ${text(player.name)}: ${text(plan.injuryType)}">${date || label}</button>`;
+      aria-label="${label} for ${text(player.name)}: ${text(plan.injuryType)}">${date || label}</button>${timing}`;
   }
 
   function renderNextStep({ plan, player }, action) {
@@ -49,6 +49,13 @@ export function createMedicalRtpProgramRenderer({
         const { label, key } = status(item.key);
         return `<div><dt>${text(item.label)}</dt><dd class="is-${text(key)}">${text(label)}</dd></div>`;
       }).join("")}</dl></section>`;
+  }
+
+  function clearanceMeter(label, count, items, status) {
+    // Preserve the order of the expanded checks, including failures and monitoring.
+    return `<span class="case-meter"><span>${label}</span><strong>${text(count)}/${items.length}</strong>
+      <span aria-hidden="true">${items.map(({ key }) => `<i class="is-${text(status(key).key)}"></i>`).join("")}</span>
+    </span>`;
   }
 
   function references(title, values) {
@@ -88,8 +95,8 @@ export function createMedicalRtpProgramRenderer({
     return `<details class="medical-case-details">
       <summary>
         <span class="case-sr">Clearance &amp; return to play for ${text(player.name)}: ${text(plan.injuryType)}</span>
-        <span><strong>${text(clearance.signOffCount)}/${medicalClearanceRoles.length}</strong> sign-offs</span>
-        <span><strong>${text(clearance.gatePassCount)}/${medicalLoadGateOptions.length}</strong> checks passed</span>
+        ${clearanceMeter("Sign-offs", clearance.signOffCount, medicalClearanceRoles, roleStatus)}
+        ${clearanceMeter("Checks passed", clearance.gatePassCount, medicalLoadGateOptions, gateStatus)}
         ${clearance.gateFailCount ? `<b class="is-urgent">${text(clearance.gateFailCount)} failed</b>` : ""}
       </summary>
       <div class="medical-case-expanded">
@@ -122,11 +129,13 @@ export function createMedicalRtpProgramRenderer({
           <small>${text([plan.bodyArea, severity.label].filter(Boolean).join(" · "))}</small>
           <small>${programDates(plan) || "Dates not set"}</small></span>
       </button>
+      <div class="medical-case-review">
+        <span class="case-label">Follow-up</span>
+        ${renderNextStep(item, action)}
+        <div class="case-review-timing">${renderReview(item)}</div>
+      </div>
       <div class="medical-case-training"><span class="case-label">Training</span><strong>${programTraining(plan)}</strong>
         <small>${text(getMedicalRtpPhaseOption(plan.rtpPhase).label)}</small></div>
-      <div class="medical-case-review">
-        <span class="case-label">Next review</span>${renderReview(item)}${renderNextStep(item, action)}
-      </div>
       ${renderDetails(item, action)}
       <div class="medical-case-actions">
         <button type="button" data-medical-edit-injury-plan="${text(plan.id)}" aria-label="Medical plan for ${text(player.name)}" title="Medical plan"><span>Medical plan</span></button>
@@ -152,7 +161,7 @@ export function createMedicalRtpProgramRenderer({
       ${rows.length
         ? `<div class="medical-case-columns" aria-hidden="true">
             <span>Player<span class="case-joint-label"> &amp; injury</span></span><span>Injury &amp; dates</span>
-            <span>Training</span><span>Next review</span><span>Clearance</span>
+            <span>Follow-up</span><span>Training</span><span>Clearance</span>
           </div>${rows.map(renderCase).join("")}`
         : '<div class="medical-empty-inline">No active clinical cases today.</div>'}
     </div>`;

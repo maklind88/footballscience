@@ -71,14 +71,19 @@ export function caseFilterKeys(item) {
 export function renderRehabFilters(active, cases = false) {
   if (active.length < 2) return "";
   const total = `${active.length} active ${cases ? "cases" : "programs"}`;
-  const options = (cases ? caseFilters : programFilters).map(([key, label, match]) => {
-    const count = active.filter(match).length;
-    return count ? `<option value="${key}">${label} (${count})</option>` : "";
-  }).join("");
+  const choices = (cases ? caseFilters : programFilters)
+    .map(([key, label, match]) => ({ key, label, count: active.filter(match).length }))
+    .filter(choice => choice.count);
+  const options = choices.map(({ key, label, count }) =>
+    `<option value="${key}">${label} (${count})</option>`).join("");
+  const shortcuts = cases && choices.length ? [{ key: "", label: "All cases", count: active.length }, ...choices] : [];
   return `<div class="rehab-filters" role="search" aria-label="Filter ${cases ? "cases" : "rehab programs"}">
+    ${shortcuts.length ? `<div class="medical-case-filters" role="group" aria-label="Case status">
+      ${shortcuts.map(({ key, label, count }) => `<button type="button" data-case-filter="${key}" aria-pressed="${!key}">${label} <span>${count}</span></button>`).join("")}
+    </div>` : ""}
     <label class="medical-rehab-search"><input type="search" placeholder="Search player or injury" aria-label="Search player or injury"></label>
     ${options ? `<select aria-label="${cases ? "Case status" : "Program status"}"><option value="">${total}</option>${options}</select>` : `<small>${total}</small>`}
-    <button type="button" hidden>Clear filters</button>
+    <button type="button" hidden${cases ? ' title="Clear filters" aria-label="Clear filters"' : ""}>${cases ? "" : "Clear filters"}</button>
     <span role="status"></span>
   </div>`;
 }
@@ -206,7 +211,8 @@ export function mountProgramFilters(filters, previous) {
   const noun = filters.closest(".medical-rtp-case-layout") ? "cases" : "programs";
   const search = filters.querySelector("input");
   const filter = filters.querySelector("select");
-  const clear = filters.querySelector("button");
+  const shortcuts = filters.querySelectorAll("[data-case-filter]");
+  const clear = filters.querySelector(":scope > button");
   const status = filters.querySelector("[role=status]");
   const list = filters.closest(".medical-rtp-case-layout, .medical-program-active-list");
   const rows = Array.from(list.querySelectorAll("[data-rehab-filters]"), row => ({
@@ -216,6 +222,7 @@ export function mountProgramFilters(filters, previous) {
   const apply = () => {
     const query = normalize(search.value);
     const key = filter?.value;
+    for (const button of shortcuts) button.setAttribute("aria-pressed", String(button.dataset.caseFilter === key));
     let shown = 0;
     for (const { row, terms } of rows) {
       row.hidden = !terms.includes(query) || Boolean(key && !row.dataset.rehabFilters.split(" ").includes(key));
@@ -232,6 +239,12 @@ export function mountProgramFilters(filters, previous) {
   }
   search.addEventListener("input", apply);
   filter?.addEventListener("change", apply);
+  for (const button of shortcuts) {
+    button.addEventListener("click", () => {
+      filter.value = button.dataset.caseFilter;
+      apply();
+    });
+  }
   clear.addEventListener("click", () => {
     search.value = "";
     if (filter) filter.value = "";

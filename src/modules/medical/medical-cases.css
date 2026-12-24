@@ -18,8 +18,71 @@
 #medicalTeamWorkspace .medical-rtp-case-layout:not(:has(.medical-case-item:not([hidden]))) .medical-case-columns { display: none; }
 #medicalTeamWorkspace .medical-rtp-case-layout .medical-empty-inline { padding: 1.5rem; }
 #medicalTeamWorkspace .medical-rtp-case-layout .rehab-list-tools { padding-block: .8rem; }
-#medicalTeamWorkspace .medical-rtp-case-layout .rehab-list-tools > small { margin-left: auto; }
-#medicalTeamWorkspace .medical-rtp-case-layout .medical-rehab-search { max-width: 23rem; }
+#medicalTeamWorkspace .medical-rtp-case-layout .rehab-list-tools > small { margin-left: auto; white-space: nowrap; }
+#medicalTeamWorkspace .medical-rtp-case-layout .medical-rehab-search { max-width: 20rem; }
+#medicalTeamWorkspace .medical-case-filters {
+  display: none;
+  align-items: center;
+  padding: .2rem;
+  gap: .15rem;
+  background: var(--medical-surface-muted);
+  border-radius: 7px;
+}
+#medicalTeamWorkspace .rehab-filters .medical-case-filters button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: 2.35rem;
+  padding: .35rem .65rem;
+  color: var(--medical-muted);
+  border: 1px solid transparent;
+  border-radius: 5px;
+  box-shadow: none;
+  white-space: nowrap;
+  font-size: var(--medical-text-label);
+}
+#medicalTeamWorkspace .rehab-filters .medical-case-filters button[aria-pressed=true] {
+  background: var(--medical-surface);
+  border-color: var(--medical-line-strong);
+  color: var(--medical-ink);
+}
+body.is-dark-mode #medicalTeamWorkspace .medical-case-filters button[aria-pressed=true] {
+  border-color: var(--medical-action) !important;
+}
+#medicalTeamWorkspace .rehab-filters .medical-case-filters button:hover,
+#medicalTeamWorkspace .medical-case-filters button[aria-pressed=true] span { color: var(--medical-action); }
+#medicalTeamWorkspace .medical-case-filters :is([data-case-filter=hold], [data-case-filter=overdue], [data-case-filter=failed]) span {
+  color: var(--medical-danger);
+}
+#medicalTeamWorkspace .medical-case-filters [data-case-filter=today] span { color: var(--medical-warning); }
+
+/* Compact screens keep the native status picker. Both controls share one value. */
+@container medical-cases (min-width: 60rem) {
+  #medicalTeamWorkspace .medical-case-filters:not(:has(:nth-child(6))) { display: flex; margin-right: auto; }
+  #medicalTeamWorkspace .medical-case-filters:not(:has(:nth-child(6))) ~ select { display: none; }
+}
+@container medical-cases (min-width: 73rem) {
+  #medicalTeamWorkspace .medical-case-filters { display: flex; flex-wrap: wrap; margin-right: auto; }
+  #medicalTeamWorkspace .medical-case-filters ~ select { display: none; }
+}
+#medicalTeamWorkspace .medical-rtp-case-layout .rehab-filters .medical-rehab-search { flex-basis: 13rem; }
+#medicalTeamWorkspace .medical-rtp-case-layout .rehab-filters > button {
+  width: 2.75rem;
+  flex: none;
+  padding: 0;
+  color: var(--medical-muted);
+}
+#medicalTeamWorkspace .medical-rtp-case-layout .rehab-filters > button::before {
+  content: "";
+  display: block;
+  margin: auto;
+  width: 1.1rem;
+  height: 1.1rem;
+  background: currentColor;
+  mask: url("./icons/x.svg") center / contain no-repeat;
+}
+#medicalTeamWorkspace .medical-rtp-case-layout .rehab-filters > button:hover { color: var(--medical-action); }
 #medicalTeamWorkspace .medical-rtp-case-layout .rehab-filters :is(input[type="search"], select) {
   background: var(--medical-surface-muted);
   border: 1px solid var(--medical-line);
@@ -41,11 +104,11 @@
 
 #medicalTeamWorkspace :is(.medical-case-item, .medical-case-columns) {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.15fr) 10rem 6rem;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.5fr) minmax(0, 1.35fr) minmax(0, 1fr) 11rem 6rem;
   align-items: center;
   gap: 0 1rem;
   min-width: 0;
-  padding: 1.2rem var(--rehab-padding);
+  padding: 1rem var(--rehab-padding);
   color: var(--medical-ink);
   overflow-wrap: anywhere;
   font-size: var(--medical-text-body);
@@ -70,7 +133,7 @@
   font-weight: 400;
 }
 #medicalTeamWorkspace .medical-case-item small { margin-top: .18rem; }
-#medicalTeamWorkspace .medical-case-item .case-sr {
+#medicalTeamWorkspace .medical-rtp-case-layout .case-sr {
   position: absolute;
   clip-path: inset(50%);
   width: 1px;
@@ -126,6 +189,19 @@
   justify-items: start;
   align-content: center;
 }
+#medicalTeamWorkspace .case-review-timing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .1rem .5rem;
+  font-size: var(--medical-text-label);
+}
+#medicalTeamWorkspace .medical-case-item .case-review-timing .medical-case-date {
+  color: var(--medical-muted);
+  font-weight: 500;
+}
+#medicalTeamWorkspace .medical-case-item .case-label + .case-review-timing .medical-case-date.is-missing,
+#medicalTeamWorkspace .medical-case-item .case-review-timing .medical-case-date:hover { color: var(--medical-action); }
 #medicalTeamWorkspace .medical-case-item :is(.medical-case-step, .medical-case-date) {
   min-height: 2rem;
   display: inline-flex;
@@ -133,7 +209,7 @@
   gap: .45rem;
   font-weight: 550;
 }
-#medicalTeamWorkspace .medical-case-item :is(.medical-case-step, .medical-case-date.is-missing),
+#medicalTeamWorkspace .medical-case-item .medical-case-step,
 #medicalTeamWorkspace .medical-case-identity:hover .medical-case-player-info strong,
 #medicalTeamWorkspace .medical-case-item .medical-case-date:hover { color: var(--medical-action); }
 #medicalTeamWorkspace .medical-case-item :is(.medical-case-date, .medical-case-step):hover {
@@ -178,7 +254,7 @@
 #medicalTeamWorkspace .medical-case-actions [data-medical-edit-injury-plan] { --case-icon: url("./icons/notebook-pen.svg"); }
 #medicalTeamWorkspace .medical-case-actions [data-medical-open-program-detail] { --case-icon: url("./icons/dumbbell.svg"); }
 #medicalTeamWorkspace .medical-case-date { --case-icon: url("./icons/calendar-days.svg"); }
-#medicalTeamWorkspace .medical-case-item .medical-case-step { font-size: var(--medical-text-label); gap: .2rem; }
+#medicalTeamWorkspace .medical-case-item .medical-case-step { font-weight: 600; gap: .2rem; }
 
 /* Keep the native keyboard disclosure. Older engines get a full-width summary below the row. */
 #medicalTeamWorkspace .medical-case-details {
@@ -200,7 +276,17 @@
   list-style: none;
 }
 #medicalTeamWorkspace .medical-case-details summary::-webkit-details-marker { display: none; }
-#medicalTeamWorkspace .medical-case-details summary strong { color: var(--medical-ink); }
+#medicalTeamWorkspace .case-meter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .25rem .5rem;
+  width: 100%;
+}
+#medicalTeamWorkspace .case-meter strong { color: var(--medical-ink); }
+#medicalTeamWorkspace .case-meter > span:last-child { display: flex; gap: 3px; grid-column: 1 / -1; }
+#medicalTeamWorkspace .case-meter i { flex: 1; height: 4px; border-radius: 2px; background: currentColor; }
+#medicalTeamWorkspace .case-meter i.is-pending { color: var(--medical-line); }
 #medicalTeamWorkspace .medical-case-details summary:hover,
 #medicalTeamWorkspace .medical-case-details[open] summary { color: var(--medical-action); }
 #medicalTeamWorkspace .medical-case-details summary::after {
@@ -211,7 +297,7 @@
 }
 #medicalTeamWorkspace .medical-case-details[open] summary::after { transform: rotate(-90deg); }
 #medicalTeamWorkspace .medical-case-expanded {
-  margin: 1rem calc(-1 * var(--rehab-padding)) -1.2rem;
+  margin: 1rem calc(-1 * var(--rehab-padding)) -1rem;
   background: var(--medical-surface-muted);
   border-top: 1px solid var(--medical-line);
 }
@@ -264,7 +350,7 @@
 body.is-dark-mode #medicalTeamWorkspace .medical-case-item :is(.medical-case-step, .medical-case-date, .medical-case-identity) {
   background: transparent !important;
 }
-body.is-dark-mode #medicalTeamWorkspace .medical-case-item :is(.medical-case-step, .medical-case-date.is-missing) { color: var(--medical-action) !important; }
+body.is-dark-mode #medicalTeamWorkspace .medical-case-item :is(.medical-case-step, .case-label + .case-review-timing .medical-case-date.is-missing) { color: var(--medical-action) !important; }
 body.is-dark-mode #medicalTeamWorkspace .medical-case-item :is(.medical-case-step.is-urgent, .is-urgent, .is-fail) { color: var(--medical-danger) !important; }
 body.is-dark-mode #medicalTeamWorkspace .medical-case-item :is(.is-due, .is-monitor) { color: var(--medical-warning) !important; }
 
@@ -281,7 +367,7 @@ body.is-dark-mode #medicalTeamWorkspace .medical-case-item :is(.is-due, .is-moni
     #medicalTeamWorkspace .medical-case-details summary {
       display: grid;
       justify-items: start;
-      gap: .2rem;
+      gap: .5rem;
       grid-column: -3;
     }
     #medicalTeamWorkspace .medical-case-details::details-content { grid-column: 1 / -1; }
@@ -289,17 +375,17 @@ body.is-dark-mode #medicalTeamWorkspace .medical-case-item :is(.is-due, .is-moni
   }
   @supports not selector(details::details-content) {
     #medicalTeamWorkspace .medical-case-columns > span:last-child { display: none; }
-    #medicalTeamWorkspace .medical-case-review { grid-column: span 2; }
+    #medicalTeamWorkspace :is(.medical-case-training,.medical-case-columns > span:nth-child(4)) { grid-column: span 2; }
   }
 }
 @container medical-cases (min-width: 83rem) {
-  #medicalTeamWorkspace :is(.medical-case-item, .medical-case-columns) { grid-template-columns: 1.3fr 1.5fr 1fr 1.15fr 10rem 15.5rem; }
+  #medicalTeamWorkspace :is(.medical-case-item, .medical-case-columns) { grid-template-columns: 1.3fr 1.5fr 1.3fr 1fr 11rem 15.5rem; }
   #medicalTeamWorkspace .medical-case-actions button span { display: inline; }
   #medicalTeamWorkspace .medical-case-actions button { flex: auto; }
 }
 @container medical-cases (47rem <= width < 67rem) {
   #medicalTeamWorkspace :is(.medical-case-item, .medical-case-columns) {
-    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1.1fr) 8.5rem 6rem;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.2fr) minmax(0, 1fr) 9rem 6rem;
     column-gap: .85rem;
     --rehab-padding: 1rem;
   }
@@ -313,7 +399,7 @@ body.is-dark-mode #medicalTeamWorkspace .medical-case-item :is(.is-due, .is-moni
   #medicalTeamWorkspace .medical-case-photo { width: 2.6rem; height: 2.6rem; }
   #medicalTeamWorkspace .medical-case-player-info { gap: .5rem; }
   #medicalTeamWorkspace .medical-case-player-info strong { font-size: 1rem; }
-  #medicalTeamWorkspace .medical-case-details summary { padding-right: 1rem; }
+  #medicalTeamWorkspace .medical-case-details summary { padding-right: 1.35rem; }
   #medicalTeamWorkspace .medical-case-item :is(.medical-case-step, .medical-case-date) { min-height: 2.5rem; }
 }
 @container medical-cases (width < 47rem) {
@@ -328,7 +414,7 @@ body.is-dark-mode #medicalTeamWorkspace .medical-case-item :is(.is-due, .is-moni
     grid-row: 2;
     align-self: start;
   }
-  #medicalTeamWorkspace .medical-case-review { grid-column: 2 / -1; }
+  #medicalTeamWorkspace .medical-case-training { grid-column: 2 / -1; }
   #medicalTeamWorkspace .medical-case-item .case-label { margin-bottom: .25rem; }
   #medicalTeamWorkspace .medical-case-item :is(.medical-case-step, .medical-case-date) { min-height: 2.5rem; }
   #medicalTeamWorkspace .medical-case-expanded { margin-block: .4rem -.5rem; }
@@ -337,6 +423,7 @@ body.is-dark-mode #medicalTeamWorkspace .medical-case-item :is(.is-due, .is-moni
     font-weight: 600;
     color: var(--medical-ink);
   }
+  #medicalTeamWorkspace .case-meter { flex: 1 1 7rem; }
   #medicalTeamWorkspace .medical-case-item + .medical-case-item { border-top: .45rem solid var(--medical-surface-muted); }
 }
 @container medical-cases (max-width: 48rem) {
@@ -359,8 +446,9 @@ body.is-dark-mode #medicalTeamWorkspace .medical-case-item :is(.is-due, .is-moni
   #medicalTeamWorkspace .medical-rtp-case-layout .rehab-list-tools .rehab-filters select { width: 100%; min-width: 0; font-size: .875rem; }
   #medicalTeamWorkspace .medical-rtp-case-layout .rehab-filters button { justify-self: start; }
   #medicalTeamWorkspace .medical-rtp-case-layout .rehab-filters [role=status] { justify-self: end; }
-  #medicalTeamWorkspace .medical-case-item { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
-  #medicalTeamWorkspace .medical-case-item .medical-case-identity { grid-template-columns: minmax(0, 1fr); row-gap: 1rem; }
+  #medicalTeamWorkspace .medical-case-item { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  #medicalTeamWorkspace .medical-case-item .medical-case-identity { grid-template-columns: minmax(0, 1fr); row-gap: .65rem; }
+  #medicalTeamWorkspace .medical-case-training > strong { display: flex; align-items: center; min-height: 2.5rem; }
   #medicalTeamWorkspace .medical-case-item .medical-case-actions { grid-column: 1 / -1; grid-row: 3; padding-top: .5rem; }
   #medicalTeamWorkspace .medical-case-actions button { flex: auto; padding-inline: .45rem; }
   #medicalTeamWorkspace .medical-case-actions button span { display: inline; }
@@ -368,9 +456,10 @@ body.is-dark-mode #medicalTeamWorkspace .medical-case-item :is(.is-due, .is-moni
   #medicalTeamWorkspace .medical-case-details summary::before { width: 100%; }
 }
 @container medical-cases (max-width: 22rem) {
+  #medicalTeamWorkspace .case-meter { flex-basis: 100%; }
   #medicalTeamWorkspace .medical-case-item { grid-template-columns: minmax(0, 1fr); }
   #medicalTeamWorkspace .medical-case-item .medical-case-identity { grid-column: 1; }
-  #medicalTeamWorkspace .medical-case-item .medical-case-review { grid-area: 3 / 1; margin-top: .8rem; }
+  #medicalTeamWorkspace .medical-case-item .medical-case-training { grid-area: 3 / 1; margin-top: .8rem; }
   #medicalTeamWorkspace .medical-case-item .medical-case-actions { grid-row: 4; }
   #medicalTeamWorkspace .medical-case-actions button::before { display: none; }
 }

@@ -393,7 +393,7 @@ test("Medical runtime bindings confirm Medical Plans centrally before reporting 
     expect.objectContaining({ playerId: "p-1", planId: "plan-2" }),
   ]);
   expect(success.calls).toContain("clear-draft:p-1");
-  expect(success.calls).toContainEqual(["render", "Availability plan created."]);
+  expect(success.calls).toContainEqual(["render", "Availability plan created.", { planSavedFor: "p-1" }]);
 
   const failed = createHarness();
   failed.mutable.syncResult = { ok: false, stored: true, canonicalStored: false };

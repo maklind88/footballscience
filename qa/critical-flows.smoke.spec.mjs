@@ -7243,6 +7243,7 @@ test("Medical archive keeps clinical records and plans protected", async ({ page
     .toEqual({ recordCount: 2, archived: true, archiveCount: 1 });
 
   await page.locator('[data-medical-modal-tab="plan"]').click();
+  await page.locator('.medical-plan-jumps [aria-controls="medicalSavedPlans"]').click();
   const archivePlanButton = page.locator('[data-medical-delete-injury-plan="qa-archive-plan"]');
   await expect(archivePlanButton).toHaveText("Archive");
   await archivePlanButton.click();
@@ -7358,6 +7359,7 @@ test("Medical plan draft survives modal rerenders and saves long-term zero avail
   await planForm.locator('[name="bodyArea"]').fill("Knee");
   await planForm.locator('[name="duration"]').fill("6");
   await planForm.locator('[name="durationUnit"]').selectOption("months");
+  await page.locator('.medical-plan-jumps [aria-controls="medicalPlanNotes"]').click();
   await planForm.locator('[name="phase"]').fill("Protected rehab, no team football");
   await planForm.locator('[name="comment"]').fill("Long-term ACL plan. Keep availability at 0% until medical review.");
   await planForm.locator('[name="coachNote"]').fill("Unavailable long term");
@@ -7370,6 +7372,8 @@ test("Medical plan draft survives modal rerenders and saves long-term zero avail
   await expect(planForm.locator('[name="durationUnit"]')).toHaveValue("months");
   await expect(planForm.locator('[name="comment"]')).toHaveValue("Long-term ACL plan. Keep availability at 0% until medical review.");
 
+  await page.locator('.medical-plan-jumps [aria-controls="medicalPlanReview"]').click();
+  await expect(planForm.locator("#medicalPlanReview")).toContainText("For coaches: Unavailable long term");
   await planForm.locator('button[type="submit"]').click();
 
   await expect
@@ -7420,7 +7424,9 @@ test("Medical plan draft survives modal rerenders and saves long-term zero avail
   await expect(planForm.locator('[name="injuryType"]')).toHaveValue("ACL long-term injury");
   await planForm.locator('[name="duration"]').fill("9");
   await planForm.locator('[name="durationUnit"]').selectOption("months");
+  await page.locator('.medical-plan-jumps [aria-controls="medicalPlanNotes"]').click();
   await planForm.locator('[name="phase"]').fill("Protected rehab - months 1-9");
+  await planForm.locator("[data-plan-next]").click();
   await planForm.locator('button[type="submit"]').click();
 
   await expect

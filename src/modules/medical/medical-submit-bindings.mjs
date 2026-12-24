@@ -182,7 +182,8 @@ export function createMedicalSubmitBindings({
         }
         actions.clearMedicalInjuryPlanDraft?.(plan.playerId);
       }
-      renderWorkspace(plan ? `Availability plan ${draft?.planId ? "updated" : "created"}.` : "Availability plan could not be saved.");
+      renderWorkspace(plan ? `Availability plan ${draft?.planId ? "updated" : "created"}.` : "Availability plan could not be saved.",
+        { planSavedFor: plan?.playerId });
       return;
     }
     const recommendationForm = event.target.closest("[data-medical-recommendation-form]");

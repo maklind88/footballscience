@@ -69,6 +69,7 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
         availabilityReportDate = options.availabilityReportDate;
       }
       const exerciseDrafts = sameScope ? captureMedicalExerciseForms(workspace) : [];
+      const previousPlan = sameScope ? workspace.querySelector?.(".medical-modal-body-plan") : null;
       const showCases = operationsTab === "cases" && !showAvailabilityWorkspace;
       const caseFilters = showCases && sameScope && workspace.querySelector?.(".medical-rtp-case-layout .rehab-filters");
       const showPrograms = operationsTab === "programs" && !showAvailabilityWorkspace;
@@ -102,7 +103,7 @@ ${playerModalRenderer.renderPlayerModal({ ...options, showBodyReports: deps.canM
 </div>
 `;
       restoreMedicalExerciseForms(workspace, exerciseDrafts);
-      mountPlanNavigation(workspace.querySelector?.(".medical-modal-body-plan"));
+      mountPlanNavigation(workspace.querySelector?.(".medical-modal-body-plan"), previousPlan, options.planSavedFor);
       if (showCases) mountProgramFilters(workspace.querySelector?.(".rehab-filters"), caseFilters);
       if (showPrograms) mountMedicalProgramPicker(workspace, programFilters);
       deps.mountDraftRecovery?.(workspace.querySelector("[data-medical-draft-recovery]"));

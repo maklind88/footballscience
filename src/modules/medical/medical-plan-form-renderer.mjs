@@ -49,34 +49,34 @@ export function createMedicalPlanFormRenderer({
 <input type="hidden" name="rtpLibraryProfileName" value="${escapeHtml(draft.rtpLibraryProfileName)}" />
 <input type="hidden" name="rtpLibraryEvidenceLevel" value="${escapeHtml(draft.rtpLibraryEvidenceLevel)}" />
 <input type="hidden" name="rtpLibrarySummary" value="${escapeHtml(draft.rtpLibrarySummary)}" />
-<section class="medical-plan-case-section" aria-label="Case and availability">
+<section id="medicalPlanInjury" class="medical-plan-case-section" aria-label="Injury and dates">
 <h3>Injury &amp; dates <small>${isEditing ? "Editing plan" : "New plan"}</small></h3>
 <div class="medical-form-grid medical-plan-form-grid">
 <label>
 <span>Injury / reason</span>
-<input name="injuryType" list="medicalInjuryTypes" value="${escapeHtml(draft.injuryType)}" placeholder="ACL injury" required ${canEdit ? "" : "disabled"} />
+<input name="injuryType" list="medicalInjuryTypes" value="${escapeHtml(draft.injuryType)}" placeholder="Select or enter a reason" required pattern=".*\\S.*" ${canEdit ? "" : "disabled"} />
 </label>
 <label>
 <span>Body area</span>
-<input name="bodyArea" value="${escapeHtml(draft.bodyArea)}" placeholder="Knee" ${canEdit ? "" : "disabled"} />
+<input name="bodyArea" value="${escapeHtml(draft.bodyArea)}" placeholder="Optional" ${canEdit ? "" : "disabled"} />
 </label>
 </div>
 <div class="medical-plan-window">
 <label>
 <span>Start date</span>
-<input name="startDate" type="date" value="${escapeHtml(draft.startDate)}" ${canEdit ? "" : "disabled"} />
+<input name="startDate" type="date" value="${escapeHtml(draft.startDate)}" required ${canEdit ? "" : "disabled"} />
 </label>
 <div class="medical-plan-length">
 <label for="medicalPlanDuration"><span>Duration</span></label>
 <div class="medical-duration-fields">
-<input id="medicalPlanDuration" name="duration" type="number" min="1" value="${escapeHtml(draft.duration)}" ${canEdit ? "" : "disabled"} />
+<input id="medicalPlanDuration" name="duration" type="number" min="1" required value="${escapeHtml(draft.duration)}" ${canEdit ? "" : "disabled"} />
 <select name="durationUnit" aria-label="Duration unit" ${canEdit ? "" : "disabled"}>
 ${renderMedicalDurationUnitOptions(draft.durationUnit)}
 </select>
 </div>
 </div>
 <div class="medical-plan-shortcuts">
-<span>Quick duration</span>
+<span>Duration presets</span>
 <div class="medical-duration-presets" aria-label="Duration presets">
 ${medicalInjuryDurationPresets
   .map(
@@ -95,18 +95,24 @@ ${canEdit ? "" : "disabled"}
 </div>
 </div>
 </div>
-<h3 id="medicalPlanAvailability">Availability &amp; review</h3>
+</section>
+<section id="medicalPlanAvailability" class="medical-plan-case-section" aria-label="Availability and review">
+<h3>Availability &amp; review <small data-plan-context></small></h3>
 <div class="medical-form-grid medical-plan-form-grid">
+<label>
+<span>Return-to-play phase</span>
+<select name="rtpPhase" data-medical-plan-rtp-phase ${canEdit ? "" : "disabled"}>
+${renderMedicalRtpPhaseOptions(draft.rtpPhase)}
+</select>
+</label>
+<label>
+<span>Review date</span>
+<input name="reviewDate" type="date" value="${escapeHtml(draft.reviewDate)}" ${focusReviewDate ? "data-medical-rtp-focus-target" : ""} ${canEdit ? "" : "disabled"} />
+</label>
 <label>
 <span>Status</span>
 <select name="status" ${canEdit ? "" : "disabled"}>
 ${renderMedicalInjuryPlanStatusOptions(draft.status)}
-</select>
-</label>
-<label>
-<span>RTP phase</span>
-<select name="rtpPhase" data-medical-plan-rtp-phase ${canEdit ? "" : "disabled"}>
-${renderMedicalRtpPhaseOptions(draft.rtpPhase)}
 </select>
 </label>
 <label>
@@ -115,33 +121,29 @@ ${renderMedicalRtpPhaseOptions(draft.rtpPhase)}
 ${renderMedicalParticipationOptions(draft.participation)}
 </select>
 </label>
-<label>
-<span>Review date</span>
-<input name="reviewDate" type="date" value="${escapeHtml(draft.reviewDate)}" ${focusReviewDate ? "data-medical-rtp-focus-target" : ""} ${canEdit ? "" : "disabled"} />
-</label>
 </div>
 </section>
 <section id="medicalPlanNotes" class="medical-plan-notes" aria-label="Medical notes and sharing">
 <div>
-<h3>Medical notes</h3>
+<h3>Private medical notes</h3>
 <label>
 <span>Treatment note</span>
-<input name="phase" value="${escapeHtml(draft.phase)}" placeholder="Week 1-4 protected rehab" ${canEdit ? "" : "disabled"} />
+<input name="phase" value="${escapeHtml(draft.phase)}" ${canEdit ? "" : "disabled"} />
 </label>
 <label>
-<span>Internal clinical note (private)</span>
+<span>Clinical note</span>
 <textarea name="comment" rows="3" ${canEdit ? "" : "disabled"}>${escapeHtml(draft.comment)}</textarea>
 </label>
 </div>
 <div>
 <h3>Coach sharing</h3>
 <label>
-<span>Coach-safe comment</span>
-<textarea name="coachNote" rows="2" placeholder="Shared note for coaches" ${canEdit ? "" : "disabled"}>${escapeHtml(draft.coachNote)}</textarea>
+<span>Note for coaches</span>
+<textarea name="coachNote" rows="2" ${canEdit ? "" : "disabled"}>${escapeHtml(draft.coachNote)}</textarea>
 </label>
 <label class="medical-inline-check">
 <input type="checkbox" name="shareWithCoach" ${draft.shareWithCoach ? "checked" : ""} ${canEdit ? "" : "disabled"} />
-<span>Approved to share with coaching staff</span>
+<span>Share with coaching staff</span>
 </label>
 </div>
 </section>
@@ -169,9 +171,23 @@ ${renderRtpProgramTracker(draft, canEdit, options)}
 ${renderRtpProgramBuilder(draft, canEdit)}
 </div>
 </details>
+<section id="medicalPlanReview" class="medical-plan-case-section" aria-label="Review plan">
+<h3>Review plan <small>${isEditing ? "Editing plan" : "New plan"}</small></h3>
+<div class="medical-plan-summary">
+${[
+  ["medicalPlanInjury", "Injury &amp; dates"],
+  ["medicalPlanAvailability", "Availability"],
+  ["medicalPlanNotes", "Notes &amp; sharing"],
+  ["medicalPlanRtp", "RTP program"],
+].map(([id, label]) => `<button type="button" data-medical-plan-jump aria-controls="${id}">
+<span>${label}</span><strong data-plan-value="${id}"></strong></button>`).join("")}
+</div>
+</section>
 <div class="medical-form-actions">
 ${isEditing ? `<button type="button" class="secondary medical-secondary-button" data-medical-cancel-injury-plan-edit ${canEdit ? "" : "disabled"}>Cancel edit</button>` : ""}
-<button type="submit" ${canEdit ? "" : "disabled"}>${isEditing ? "Update plan" : "Create plan"}</button>
+<button type="button" class="secondary medical-secondary-button" data-plan-back>Back</button>
+<button type="button" data-plan-next>Next: Availability</button>
+<button type="submit" disabled hidden>${isEditing ? "Update plan" : "Create plan"}</button>
 </div>
 </form>
 <datalist id="medicalInjuryTypes">

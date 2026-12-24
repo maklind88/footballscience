@@ -403,7 +403,7 @@ for (const width of [1470, 1180, 820, 390, 320]) {
     await expect(dialog.locator(".medical-clearance-context")).toContainText("Ankle injury");
     for (const dark of [false, true]) {
       await setMedicalTheme(page, dark);
-      await expect(form.getByRole("button", { name: "Update plan" })).toBeInViewport();
+      await expect(form.getByRole("button", { name: "Next: Availability" })).toBeInViewport();
       await page.screenshot({ path: testInfo.outputPath(`edit-plan-${width}-${dark}.png`) });
     }
     await expectDialogFits(page, dialog);
@@ -422,6 +422,11 @@ for (const width of [1470, 1180, 820, 390, 320]) {
     await jump("Notes & sharing");
     await expect(form.locator('[name="comment"]')).toBeInViewport();
     await form.locator('[name="comment"]').fill("Private test draft");
+    await form.locator('[data-plan-next]').click();
+    await expect(form.getByRole("button", { name: "Update plan" })).toBeInViewport();
+    await expect(form.locator("#medicalPlanReview")).toContainText("Private notes added");
+    await expect(form.locator("#medicalPlanReview")).not.toContainText("Private test draft");
+    await page.screenshot({ path: testInfo.outputPath(`review-plan-${width}.png`) });
     await jump("Clearance");
     await expect(dialog.locator(".medical-clearance-context")).toBeInViewport();
     await expect(dialog.getByRole("button", { name: "Save clearance" })).toBeInViewport();
@@ -1722,7 +1727,7 @@ for (const width of [1470, 820, 390, 320]) {
         return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.bottom - 8));
       })).toBe(true);
       await page.screenshot({ path: testInfo.outputPath(`modal-${tab}.png`), animations: "disabled" });
-      const submit = dialog.locator('button[type="submit"]').first();
+      const submit = dialog.locator(tab === "plan" ? "[data-plan-next]" : 'button[type="submit"]').first();
       if (await submit.count()) {
         // Verify actionability after scrolling settles, without saving test data.
         await submit.click({ trial: true });
@@ -1799,6 +1804,56 @@ for (const width of [1470, 820, 390, 320]) {
   });
 }
 
+async function choosePlanSection(dialog, label) {
+  const navigation = dialog.getByRole("navigation", { name: "Medical plan sections" });
+  const select = navigation.getByRole("combobox");
+  if (await select.isVisible()) await select.selectOption({ label });
+  else await navigation.getByRole("button", { name: label, exact: true }).click();
+}
+
+test("Medical plan keeps steps separate, validates hidden fields and previews coach sharing without writes", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  await openMedical(page, { noPlans: true });
+  const plans = () => page.evaluate(() => JSON.parse(localStorage.getItem("football-medical-team-v1")).injuryPlans);
+  const before = await plans();
+  await page.locator('[data-medical-roster-row="qa-design-25"] .medical-roster-player-cell').click();
+  const dialog = page.locator(".medical-player-dialog");
+  await dialog.getByRole("tab", { name: "Medical Plan" }).click();
+  const form = dialog.locator("#medicalInjuryPlanForm");
+  const reason = form.locator("[name=injuryType]");
+  const next = form.locator("[data-plan-next]");
+  await expect(dialog.locator(".medical-modal-current")).toHaveCount(0);
+  await expect(form.locator("[name=participation]")).toBeHidden();
+  await expect(form.locator("[name=comment]")).toBeHidden();
+  await page.screenshot({ path: testInfo.outputPath("start.png") });
+  await choosePlanSection(dialog, "Notes & sharing");
+  await form.locator("[name=coachNote]").fill("Test coach note");
+  await next.click();
+  await expect(reason).toBeFocused();
+  await reason.fill("Test injury");
+  await reason.press("Enter");
+  await expect(reason).toBeVisible();
+  await next.click();
+  await expect(form.locator("[name=reviewDate]")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("availability.png") });
+  await form.locator("[name=reviewDate]").fill("2026-10-01");
+  await next.click();
+  const summary = form.locator("#medicalPlanReview");
+  await expect(summary).toContainText("1 Oct 2026");
+  await expect(summary).not.toContainText("Test coach note");
+  await summary.locator('[aria-controls="medicalPlanNotes"]').click();
+  await form.locator("[name=shareWithCoach]").check();
+  await next.click();
+  await expect(summary).toContainText("For coaches: Test coach note");
+  await expect(form.getByRole("button", { name: "Create plan" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("review.png") });
+  await form.locator("[data-plan-back]").click();
+  await expect(form.locator("[name=reviewDate]")).toHaveValue("2026-10-01");
+  await form.locator("[data-plan-back]").click();
+  await expect(reason).toHaveValue("Test injury");
+  expect(await plans()).toEqual(before);
+});
+
 for (const width of [1470, 390]) {
   test(`Medical expanded plan and confirmation keep drafts and focus at ${width}px`, async ({ page }, testInfo) => {
     test.setTimeout(120_000);
@@ -1809,7 +1864,9 @@ for (const width of [1470, 390]) {
     await dialog.locator('[data-medical-modal-tab="plan"]').click();
     const form = dialog.locator("#medicalInjuryPlanForm");
     await form.locator('[name="injuryType"]').fill("Unsaved clinical draft");
+    await choosePlanSection(dialog, "Notes & sharing");
     await form.locator('[name="comment"]').fill("Keep this text while switching tabs.");
+    await choosePlanSection(dialog, "RTP program");
     const program = form.locator(".medical-plan-program-section");
     if (await program.getAttribute("open") === null) await program.locator(":scope > summary").click();
     await form.locator(".medical-plan-program-content").scrollIntoViewIfNeeded();

@@ -273,7 +273,7 @@ ${renderMedicalInjuryPlanForm(player, canEdit, options)}
 ${renderMedicalClearanceChecklist(player, canEdit)}
 ${renderMedicalPlanListCard(player)}
 ${savedProgram ? `<details class="medical-saved-program"><summary>Saved RTP program</summary>${savedProgram}</details>` : ""}
-<button class="medical-plan-return" type="button" data-medical-plan-jump aria-controls="medicalPlanEditor">Back to plan</button>
+<button class="medical-plan-return" type="button" data-medical-plan-jump aria-controls="medicalPlanInjury">Back to plan</button>
 </aside>
 </div>
 </div>
@@ -323,7 +323,7 @@ ${renderMedicalPlayerAvatar(player, "medical-modal-avatar")}
 <span>${player.number ? `#${escapeHtml(player.number)} &middot; ` : ""}${escapeHtml(player.position || "Position")}</span>
 </div>
 </div>
-${normalizeMedicalPlayerModalTab(getPlayerModalTab()) === "profile" ? "" : `<div class="medical-modal-current medical-tone-${escapeHtml(status.tone)}">
+${["profile", "plan"].includes(normalizeMedicalPlayerModalTab(getPlayerModalTab())) ? "" : `<div class="medical-modal-current medical-tone-${escapeHtml(status.tone)}">
 <time datetime="${escapeHtml(selectedDate)}"><span>Recommendation</span> ${escapeHtml(formatMedicalDateLabel(selectedDate))}</time>
 <strong>${record ? `${record.participation}%` : "Not set"}</strong>
 ${record ? `<span>${escapeHtml(status.label)}</span>` : ""}

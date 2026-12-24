@@ -94,7 +94,9 @@ test("a recommendation and Medical Plan are acknowledged and readable in a fresh
   const form = page.locator("#medicalInjuryPlanForm");
   await form.locator('[name="injuryType"]').fill("Synthetic test plan");
   await form.locator('[name="duration"]').fill("8");
+  await form.locator("[data-plan-next]").click();
   await form.locator('[name="participation"]').selectOption("0");
+  await form.locator("[data-plan-next]").click();
   await form.locator('button[type="submit"]').click();
   await expect.poll(() => JSON.parse(server.entries[key]).injuryPlans?.some(plan =>
     plan.playerId === player.id && plan.injuryType === "Synthetic test plan" && plan.participation === 0)).toBe(true);

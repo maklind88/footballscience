@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { medicalConfirmationPostgres } from './helpers/medical-confirmation-postgres.mjs';
 import { installSetPiecesCentralFixture } from './helpers/set-pieces-central-fixture.mjs';
-import { journeyDay as day, journeyPlayer as player, journeyKey as key, openMedicalJourney, recommendationButton, recommendationMessage } from './helpers/medical-recommendation-journey.mjs';
+import { journeyDay as day, journeyPlayer as player, journeyKey as key, openMedicalJourney, recommendationButton } from './helpers/medical-recommendation-journey.mjs';
 const oldSha='845a0ed95bbd8795bf574a8aeb0c9f37ed903250';
 const changed=['platform-auth-boot.js','src/core/central-sync-runtime-service.mjs','src/modules/medical/medical-runtime-bindings.mjs','src/modules/medical/medical-runtime-state-service.mjs','src/modules/medical/medical-workspace-runtime-renderer.mjs'];
 const oldSources=new Map(changed.map(path=>['/'+path,execFileSync('git',['show',oldSha+':'+path],{encoding:'utf8'})]));
@@ -69,8 +69,12 @@ for(const authorVersion of ['old','candidate']) test(`stale ${authorVersion} cli
     await expect.poll(()=>author.evaluate(()=>window.__medicalFeedback.some(text=>text.includes('already set')))).toBe(true);
     const peer=await open('peer',authorVersion==='old'?'candidate':'old');
     blockAuthorReads=true; // Reconnect can deliver a mutation before a successful refresh.
+    await peer.evaluate(()=>{window.__medicalFeedback=[];});
     await peer.getByRole('button',{name:/Clear Synthetic Journey Player manual recommendation/}).click();
-    await expect(recommendationMessage(peer)).toContainText('recommendation cleared');
+    // A fresh render may remove the toast between Playwright polls. Verify the
+    // message captured from the peer's DOM after this click, just as for the author.
+    await expect.poll(()=>peer.evaluate(()=>window.__medicalFeedback)).toContain(`${player.name}: recommendation cleared.`);
+    expect(ledger.some(e=>e.actor==='peer' && e.type==='record-archived' && e.status===200)).toBe(true);
     expect(record.archivedAt).toBeTruthy();await expect(recommendationButton(peer)).not.toHaveClass(/is-active/);
     await author.evaluate(()=>{window.__medicalFeedback=[];});
     await recommendationButton(author).click();

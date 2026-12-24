@@ -59,6 +59,14 @@ Quarterly reviews replace scheduled monthly check-ins in the same calendar month
 
 Observation attachments use signed Supabase Storage operations in a private bucket, with 50 MiB maximum size. The server chooses the path and checks the object metadata before linking an observation. An authorized download link is valid for 60 seconds. An upload that succeeds before a failed record save may leave a private orphan. There is no automated deletion of evidence or unused objects. Apply the organisation's retention and disclosure policy before collecting staff information.
 
+## On-device conversation assistant
+
+1. In Conversation Mode, choose **Start listening** and ask everyone first. Choose English or Swedish and confirm before starting. When the browser cannot guarantee local recognition, the local Whisper engine detects English or Swedish. Its first use may require a 101 MB download of verified public model files. Only these files are cached. Audio is processed in memory and discarded. Use **Use text instead** to skip the microphone.
+2. **Finish conversation** stops the microphone. Check the draft summary, questions and possible replies against the temporary text. The summary selects up to three sentences. Rules in English and Swedish suggest decisions, actions and dates. They cannot establish speaker identity. Select each accepted item, verify owners and dates, then **Approve & save**. Only approved fields enter the existing meeting record. The raw transcript is temporary. Pausing stops listening and keeps the draft in this tab. Closing the editor, losing access or reloading discards it.
+3. The next conversation about the same focus uses recorded commitments and decisions to suggest up to two opening questions. **Previous agreements** shows open steps and recent completions. Saved private questions take precedence. No automated change to a commitment, calendar or staff profile is made.
+
+The microphone stops when the page is hidden, the user pauses, or 90 minutes elapse. Interruptions and slow devices can leave gaps. Always review the draft. The assistant requires no server AI credentials and does not send audio or a transcript to the optional preparation service.
+
 ## Conversation intelligence
 
 The default guide works with no model credentials. It selects documented context, review evidence, competency questions, open commitments and prompts for reflection. Quarterly and annual summaries use dated records within the configured period. Private leadership notes, files and hypothesis-driven judgements are excluded.

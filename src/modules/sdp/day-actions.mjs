@@ -40,6 +40,7 @@ export function selectDay(root, filters, ref, paint) {
 
 // Keep the editor and draft only in the currently mounted workspace.
 export function pause(root, state, editor, paint) {
+  editor.listener?.interrupt();
   editor.el.close();
   editor.el.remove();
   Object.assign(state, home(), { paused: editor });

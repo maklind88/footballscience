@@ -1,3 +1,4 @@
+import { createListener } from "./listening.mjs";
 import { sameFocus } from "./process.mjs";
 import { readPriorities } from "./priorities.mjs";
 import { prepareConversation } from "./guidance.mjs";
@@ -12,8 +13,8 @@ function identity(row, meeting) {
 function conversation(model, row, meeting) {
   const { plan, staff } = row;
   const brief = prepareConversation({ plan, staff, meeting, ...model.library, today: model.today, actorId: model.actorId });
-  const agreements = unique([...brief.agreements, ...row.open.filter(c =>
-    !meeting.areaId || c.areaId === meeting.areaId).map(c => c.action)]);
+  const agreements = unique([...brief.followThrough.lines,
+    ...row.open.filter(c => !c.meetingId && sameFocus(c, meeting)).map(c => c.action)]);
   return `<div class="sd-line sd-live-header"><div id="sd-live-title">${identity(row, meeting)}</div>
     <button type="button" class="quiet" data-action="pauseConversation">Pause</button></div>
     <div aria-live="polite" aria-atomic="true">
@@ -76,7 +77,7 @@ function bindBooking(editor) {
     // Keep a hand-picked time when toggling booking or passing through an occupied date.
     if (changed === time) time.dataset.chosen = time.value;
     else time.value = existing?.time ?? time.dataset.chosen ?? f.time.value;
-    finish.textContent = book.checked ? "Complete conversation" : "Complete without booking";
+    finish.textContent = editor.listener?.reviewing ? "Approve & save" : book.checked ? "Complete conversation" : "Complete without booking";
     if (!book.checked) {
       hint.textContent = editor.row.scheduled.some(m => m.id !== ref) ? "Existing bookings stay unchanged." : "";
     } else if (!next) {
@@ -89,6 +90,10 @@ function bindBooking(editor) {
   }
   editor.syncDeadline = syncDeadline;
   el.addEventListener("input", ({ target }) => {
+    if (target.matches("[data-book-next]") || ["nextDate", "nextTime"].includes(target.name)) {
+      editor.assistantSlot = false;
+      editor.customNext = true;
+    }
     if (target.matches("[data-book-next]") || ["theirStep", "myStep", "nextDate", "nextTime", "areaId", "time"].includes(target.name)) {
       syncDeadline(target);
     }
@@ -122,6 +127,14 @@ export function bindConversation(editor, model, launch) {
     if (start) {
       live.innerHTML = conversation(model, editor.row, meeting);
       displayQuestion(live, readPriorities(el));
+      if (editor.row?.staff.canManage) {
+        editor.listener ??= createListener(editor, model);
+        live.append(editor.listener.panel);
+        editor.stopSpeech = () => {
+          editor.listener?.destroy();
+          editor.listener = null;
+        };
+      }
     }
     el.classList.remove("sd-closing");
     el.classList.toggle("sd-in-session", start);
@@ -141,6 +154,8 @@ export function bindConversation(editor, model, launch) {
         return;
       }
       el.classList.add("sd-closing");
+      editor.listener?.review();
+      editor.syncDeadline();
       el.setAttribute("aria-labelledby", "sd-agreement-title");
       el.querySelector("[data-close-person]").innerHTML = identity(editor.row, meeting);
       el.scrollTop = 0;
@@ -160,14 +175,26 @@ export function bindConversation(editor, model, launch) {
     const { mode } = control.dataset;
     if (mode === "previous" || mode === "next") {
       displayQuestion(el.querySelector("[data-live-view]"), readPriorities(el), mode === "next" ? 1 : -1);
-    } else toggle(mode);
+    } else if (mode === "finish" && editor.listener) {
+      const listener = editor.listener;
+      listener.stop().then(() => {
+        if (el.open && el.isConnected && editor.listener === listener && el.classList.contains("sd-in-session")) toggle(mode);
+      });
+    } else {
+      if (mode === "back") editor.listener?.interrupt();
+      toggle(mode);
+      editor.syncDeadline();
+    }
   });
   el.addEventListener("cancel", event => {
     if (!el.matches(".sd-in-session, .sd-closing")) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     if (el.querySelector("form").inert) return;
-    if (el.classList.contains("sd-closing")) toggle("start");
+    if (el.classList.contains("sd-closing")) {
+      toggle("start");
+      editor.syncDeadline();
+    }
     else el.querySelector("[data-action=pauseConversation]").click();
   });
   if (launch) toggle("start");

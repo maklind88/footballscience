@@ -54,6 +54,7 @@ export function mount(host, context) {
     if (!current()) return;
     if (!model || [401, 403].includes(error.status)) {
       close();
+      state.paused?.stopSpeech?.();
       Object.assign(state, home());
       model = null;
       tools.hidden = true;
@@ -74,6 +75,7 @@ export function mount(host, context) {
         model.managed.some(row => !managers.has(row.staff.id)));
       if (revoked) {
         close();
+        state.paused?.stopSpeech?.();
         model = null;
         tools.hidden = true;
         root.replaceChildren();
@@ -130,7 +132,10 @@ export function mount(host, context) {
   }
   async function save(form, complete) {
     if (["leadership", "passport"].includes(editor.type) || (editor.type === "observation" && !editor.row)) return;
-    editor.stopSpeech?.();
+    if (!editor.listener) editor.stopSpeech?.();
+    if (editor.listener?.hasDraft && !editor.listener.reviewing) {
+      throw new Error("Return to Conversation Mode and finish to review your draft, or close to discard it.");
+    }
     if (editor.unsavedQuestions && !complete && !form.elements.cancelMeeting?.checked) {
       editor.el.querySelector("[data-conversation]").open = true;
       throw new Error("Choose Save privately to keep your edited questions before booking.");
@@ -139,7 +144,8 @@ export function mount(host, context) {
       editor.row.plan.version !== (model.plans[editor.row.staff.id]?.version || 0)) {
       throw new Error("This plan changed while paused. Copy your notes, then reopen the conversation to review the changes.");
     }
-    const command = buildCommand(form, editor, complete);
+    const draft = buildCommand(form, editor, complete);
+    const command = complete && editor.listener?.reviewing ? editor.listener.approved(draft) : draft;
     if (command.type === "meeting" && !command.id) {
       const bookingId = matchingGuide(model, editor.row, command)?.bookingId;
       if (bookingId) command.bookingId = bookingId;
@@ -227,6 +233,7 @@ export function mount(host, context) {
   root.addEventListener("submit", event => {
     event.preventDefault();
     if (editor?.el.classList.contains("sd-in-session") || (event.submitter && !event.submitter.getClientRects().length)) return;
+    if (editor?.listener?.reviewing && event.submitter?.name !== "finish") return;
     lock(() => save(event.target, event.submitter?.name === "finish"));
   }, { signal });
   root.addEventListener("change", event => { if (event.target.tagName === "SELECT") filter(event.target); }, { signal });
@@ -244,6 +251,7 @@ export function mount(host, context) {
   win.addEventListener("pageshow", refresh, { signal });
   function clear() {
     close();
+    state.paused?.stopSpeech?.();
     revision++;
     model = null;
     tools.hidden = true;

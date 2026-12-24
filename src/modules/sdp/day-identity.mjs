@@ -1,6 +1,7 @@
 import { avatar, e } from "./ui.mjs";
 
 const icons = {
+  mic: '<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-3 0h6"/>',
   arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
   next: '<path d="m9 6 6 6-6 6"/>',
   down: '<path d="m6 9 6 6 6-6"/>',

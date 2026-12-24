@@ -21,13 +21,13 @@ export function createStaffDevelopmentRuntime({
   }
 
   if (root) win.addEventListener("platform:user-change", event => {
-    if (active && (active.actorId !== event.detail?.user?.id || active.key !== scope().key)) clear();
+    if (active && (!canView() || active.actorId !== event.detail?.user?.id || active.key !== scope().key)) clear();
   });
 
   async function sync(viewId) {
     if (!root) return;
     remind?.(viewId);
-    if (viewId !== "sdp") {
+    if (viewId !== "sdp" || !canView()) {
       if (active) clear();
       return;
     }
@@ -42,9 +42,10 @@ export function createStaffDevelopmentRuntime({
         platformModuleLoader.loadModule("sdp", () => import(`./index.mjs?v=${encodeURIComponent(getAssetVersion())}`)),
       ]);
       if (active !== current) return;
+      if (!canView()) return clear();
       current.unmount = module.mount(root, {
         win, getAuthToken, getSchedule, teamId: current.teamId, actorId: current.actorId,
-        isCurrent: () => active === current && scope().key === current.key,
+        isCurrent: () => active === current && canView() && scope().key === current.key,
       });
     } catch {
       if (active !== current) return;

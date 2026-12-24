@@ -27,7 +27,7 @@ export function matchingGuide(model, row, meeting) {
 
 export function priorityEditor(model, row, meeting, brief) {
   const saved = matchingGuide(model, row, meeting);
-  const choices = unique([brief.questionsToRevisit.find(q => q.endsWith("?")), ...brief.questions, ...brief.probes])
+  const choices = unique([...brief.followThrough.questions, brief.questionsToRevisit.find(q => q.endsWith("?")), ...brief.questions, ...brief.probes])
     .map(q => q.length > 500 ? q.slice(0, 498).trimEnd() + "…?" : q);
   const questions = saved?.questions || choices.slice(0, 3);
   const key = JSON.stringify(priorityContext(row, meeting));

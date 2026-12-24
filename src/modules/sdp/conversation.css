@@ -142,3 +142,52 @@
   .sdp .sd-in-session [data-live-actions] button { width: 100%; }
   .sdp .sd-in-session .sd-stepper { margin-block: .95rem; }
 }
+
+/* Keep setup and the temporary transcript out of the main conversation until requested. */
+.sdp .sd-listening { margin: 0 0 .72rem; }
+.sdp .sd-listening .sd-line { gap: .45rem .8rem; justify-content: start; }
+.sdp .sd-listening button[data-listen] {
+  display: inline-flex; align-items: center; gap: .45rem; color: var(--sd-accent);
+  background: var(--sd-mint); border: 0; padding: .5rem .8rem;
+}
+.sdp .sd-listening[data-active] button[data-listen] { background: #aa272e; color: white; }
+.sdp .sd-listening[data-active] button[data-listen] svg { display: none; }
+.sdp .sd-listening[data-active] button[data-listen]::before {
+  content: ""; width: .65rem; height: .65rem; border-radius: .14rem; background: currentColor;
+}
+.sdp [data-mic-time] { font-variant-numeric: tabular-nums; font-weight: 600; }
+.sdp .sd-listening :is([data-consent], [data-pack]) {
+  margin-top: .45rem; padding: .85rem 1rem; background: var(--sd-soft); border-radius: .75rem;
+}
+.sdp .sd-listening select { width: auto; }
+.sdp .sd-listening p { margin-block: .35rem .8rem; font-size: .89rem; }
+.sdp .sd-listening [data-agree], .sdp .sd-listening [data-pack] button {
+  background: var(--sd-primary); color: var(--sd-on-primary);
+}
+.sdp .sd-listening details { margin-top: .5rem; }
+.sdp .sd-listening summary, .sdp .sd-assistant-review summary { font-size: .86rem; color: var(--sd-accent); }
+.sdp dialog:not(.sd-closing) .sd-assistant-review { display: none; }
+.sdp .sd-assistant-review { display: grid; gap: .6rem; margin-bottom: 1rem; }
+.sdp .sd-assistant-review details { margin: 0; }
+.sdp .sd-assistant-review details > p { max-height: 12rem; overflow-y: auto; padding: .5rem; }
+.sdp .sd-assistant-review li { margin-bottom: .55rem; font-size: .91rem; }
+.sdp .sd-assistant-review ol { padding-inline-start: 1.15rem; }
+.sdp .sd-assistant-review textarea { font-size: 1rem; min-height: 4rem; }
+
+.sdp .sd-check-steps, .sdp .sd-proposed-slot {
+  display: grid; gap: .55rem;
+  padding: .9rem; background: var(--sd-soft); border-radius: .85rem;
+}
+.sdp .sd-assistant-review .sd-check { align-items: start; font-weight: 500; min-height: 2rem; }
+.sdp .sd-check-steps .sd-check:has(input:checked) small { display: none; }
+.sdp dialog.sd-closing [data-manual-steps] { margin-block: .8rem; }
+.sdp dialog.sd-closing [data-manual-steps] .sd-grid { grid-template-columns: 1fr; margin-top: .7rem; }
+.sdp .sd-check-steps input[type=checkbox] { margin-top: .16rem; }
+.sdp .sd-check-steps [data-verify-step] { margin-block: .55rem; }
+.sdp .sd-check-steps .sd-grid { margin-top: .45rem; }
+.sdp .sd-assistant-review .sd-proposed-slot button { justify-self: start; }
+.sdp .sd-assistant-review details p { white-space: pre-wrap; }
+.sdp .sd-assistant-review [role=alert] { font-weight: 600; }
+@media (max-width: 34rem) {
+  .sdp [data-verify-step] .sd-grid { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,3 +1,4 @@
+import { followThrough } from "./assistant-follow-up.mjs";
 import { isMyCommitment } from "./selectors.mjs";
 import { templates as defaults } from "./templates.mjs";
 import { nextMeeting, shiftMonths } from "./process.mjs";
@@ -140,6 +141,7 @@ export function prepareConversation({ plan, staff = {}, meeting, templates = def
   const support = myPart[0];
   const profile = plan.profile || {};
   return {
+    followThrough: followThrough(plan, target, date, actorId),
     last: previousConversation(last),
     agreements: unique([last?.decisions, last?.actions]).map(line => excerpt(line, 220)),
     questionsToRevisit: unique(recent.map(o => o.question)).slice(0, 4).map(q => excerpt(q, 220)),

@@ -4,6 +4,8 @@ const object = value => value !== null && typeof value === 'object' && !Array.is
 // One primary explanation per inspected row; never a cleanup decision. The
 // positive acknowledgement test is the SAME predicate used by retention.
 export function snapshotProtectionReason(row, { policy, pinned = new Set() } = {}) {
+  if (row?.archiveFormat === "block-v1") return "Protected archive contents";
+  if (row?.archiveFormat === "history-v1") return "Protected archived history";
   if (pinned.has(row?.id)) return 'Referenced by latest copies';
   if (row?.reason === 'session-planner-recovery-review' || row?.reason === 'session-planner-quota-fallback' ||
       String(row?.id || '').startsWith('football-session-planner-v3-quota-fallback')) return 'Module recovery or fallback';

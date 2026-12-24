@@ -6,16 +6,17 @@ export function createSessionLocalReviewService({ openDatabase, getContext, getC
   async function list() {
     const context = getContext();
     if (!valid(context)) return [];
+    const prefix = getSessionPlannerQuotaSnapshotId(storageKey, context);
     const db = await openDatabase();
     const snapshots = await new Promise((resolve, reject) => {
-      const request = db.transaction("snapshots", "readonly").objectStore("snapshots").getAll();
+      const range = IDBKeyRange.bound(prefix, prefix + "\uffff");
+      const request = db.transaction("snapshots", "readonly").objectStore("snapshots").getAll(range);
       request.onsuccess = () => resolve(request.result || []);
       request.onerror = () => reject(request.error);
     });
     if (!valid(context)) return [];
     const central = JSON.parse(await getCentralValue());
     if (!valid(context)) return [];
-    const prefix = getSessionPlannerQuotaSnapshotId(storageKey, context);
     const rows = [];
     for (const snapshot of snapshots) {
       if (!snapshot.id?.startsWith(prefix) || snapshot.recovery?.scope !== context.scope ||
@@ -58,7 +59,8 @@ export function createSessionLocalReviewService({ openDatabase, getContext, getC
     await new Promise((resolve, reject) => {
       const tx = db.transaction("snapshots", "readwrite");
       const store = tx.objectStore("snapshots");
-      const request = store.getAll();
+      const prefix = getSessionPlannerQuotaSnapshotId(storageKey, context);
+      const request = store.getAll(IDBKeyRange.bound(prefix, prefix + "\uffff"));
       request.onsuccess = () => {
         if (!valid(context)) { tx.abort(); return; }
         for (const snapshot of request.result || []) {

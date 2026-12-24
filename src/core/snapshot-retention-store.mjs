@@ -64,7 +64,11 @@ export function pruneAcknowledgedSnapshots(database, { snapshotStore, latestStor
               return;
             }
             const row = cursor.value;
-            bytes += JSON.stringify(row)?.length * 2 || 0;
+            // Compression must never make previously out-of-budget history
+            // eligible for automatic pruning. Count the original byte budget.
+            bytes += row?.archiveFormat === "history-v1" ? (row.rawBytes * 2 || Infinity)
+              : row?.archiveFormat === "block-v1" ? (row.bytes?.byteLength || Infinity)
+              : JSON.stringify(row)?.length * 2 || 0;
             if (++records > maxRecords || bytes > maxBytes) { limited = true; return; }
             if (isRotatingSnapshot(row, { schema, hashString })) candidates.push(cursor.primaryKey);
             cursor.continue();

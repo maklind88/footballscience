@@ -1,0 +1,145 @@
+import { test, expect } from "@playwright/test";
+
+async function setup(page) {
+  await page.goto("/medical-merge.js");
+  await page.evaluate(async () => {
+    const databaseName = "football-science-data-safety-v1";
+    const scope = "test-actor-and-team", key = "football-session-planner-v3";
+    const db = await new Promise(resolve => {
+      const request = indexedDB.open(databaseName);
+      request.onupgradeneeded = () => {
+        for (const name of ["latest", "snapshots"]) request.result.createObjectStore(name, { keyPath: "id" });
+      };
+      request.onsuccess = () => resolve(request.result);
+    });
+    const { migrateHistory } = await import("/src/core/browser-archive-migration.mjs");
+    const { createArchiveEncoder, decodeArchived } = await import("/src/core/browser-archive-codec.mjs");
+    const { readSnapshotHistory } = await import("/src/core/snapshot-history-reader.mjs");
+    const { replaceHistory } = await import("/src/core/browser-archive-store.mjs");
+    const { readModuleSnapshots } = await import("/src/core/browser-archive-module-reader.mjs");
+    const { readStore } = await import("/src/core/browser-archive-read.mjs");
+    const image = "data:image/webp;base64," + "AQAB".repeat(1100);
+    const base = {
+      id: "1790000000000-a", createdAt: "2026-12-24T00:00:00Z", reason: "autosave",
+      schema: "football-science-backup-v1", app: "Football Science",
+      storage: { [key]: JSON.stringify({ draft: "🎄 tränare \ud800", image, duplicate: image, other: "A".repeat(36000) }) },
+      recoveryCopies: {}, recoverySeparations: [], recoveryState: {},
+      saveContext: { scope, entries: { [key]: { principalScope: scope, pendingCentralSync: true, writes: 5 } } },
+    };
+    const rows = [base, { ...base, id: "1790000000001-a", recoveryState: { [key]: { value: "retained", entry: null } } },
+      { ...base, id: "1790000000002-b", saveContext: { scope: "foreign", entries: {} } },
+      { ...base, id: "1790000000003-c", saveContext: {} },
+      { ...base, id: "1790000000004-d", saveContext: { scope, entries: { [key]: { principalScope: "foreign" } } } },
+      { ...base, id: "1790000000005-e", reason: "manual-export" }, { ...base, id: "1790000000006-f" },
+      { ...base, id: "1790000000007-f" }, { ...base, id: "football-session-planner-v3-quota-fallback", reason: "session-planner-quota-fallback" }];
+    const latest = { ...base, id: "latest", sourceSnapshotId: rows[6].id, recentSnapshotRefs: [{ id: rows[7].id, scope }] };
+    const read = (id, name = "snapshots") => readStore(db, name, store => store.get(id));
+    const write = (data, name = "snapshots") => new Promise((resolve, reject) => {
+      const tx = db.transaction(name, "readwrite");
+      for (const row of data) tx.objectStore(name).put(row);
+      tx.oncomplete = resolve;
+      tx.onabort = reject;
+    });
+    await write(rows);
+    await write([latest, { id: "session-save:draft", status: "pending", data: "original" }], "latest");
+    const run = (extra = {}) => migrateHistory({ win: window, scope, current: () => true, probe: async () => () => true, ...extra });
+    const history = id => readSnapshotHistory({ indexedDB, databaseName, scope, allowedKeys: new Set([key]), id });
+    Object.assign(window, { a: { scope, db, rows, run, read, write, latest, key, decodeArchived,
+      readModuleSnapshots, replaceHistory, prepare: createArchiveEncoder(scope), history } });
+  });
+}
+
+test("pool identical images, preserve every version and enforce existing review rules after reopen", async ({ page }) => {
+  await setup(page);
+  const results = await page.evaluate(async () => {
+    const { db, rows, read, run, latest, history, scope, key, readModuleSnapshots } = window.a;
+    const first = await run(), second = await run();
+    const retained = await Promise.all(rows.slice(2).map(row => read(row.id)));
+    const byId = await history(rows[0].id), all = await history();
+    const copy = await read(rows[1].id);
+    const recovered = [];
+    for await (const row of readModuleSnapshots(db, "snapshots", { scope, currentScope: () => scope, keys: [key] })) {
+      if (row.id === rows[0].id || row.id === rows[1].id) recovered.push(row);
+    }
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const reversal = await run({ expand: true });
+    return { first, second, retained: same(retained, rows.slice(2)), latest: same(await read("latest", "latest"), latest),
+      review: same(byId.rows, [rows[0]]) && !all.rows.some(r => r.id === rows[1].id),
+      state: copy.archiveFormat, exact: same(recovered, rows.slice(0, 2)),
+      reversal: reversal.migrated === 2 && same(await read(rows[0].id), rows[0]) && same(await read(rows[1].id), rows[1]),
+      pending: (await read("session-save:draft", "latest")).status };
+  });
+  expect(results).toMatchObject({
+    first: { migrated: 2, verified: 2, skipped: 5, pinned: 2, images: 4, newImages: 1, status: "complete" },
+    second: { migrated: 0, verified: 2 }, retained: true, latest: true, review: true, state: "history-v1",
+    exact: true, pending: "pending", reversal: true,
+  });
+});
+
+for (const fault of ["tamper", "quota", "race", "pin", "access", "busy"]) test("preserve the exact original on " + fault, async ({ page }) => {
+  await setup(page);
+  const result = await page.evaluate(async fault => {
+    const { rows, prepare, read, write, latest, run, db, replaceHistory } = window.a;
+    let expected = rows[0], current = true;
+    const prepared = await prepare(expected);
+    if (fault === "tamper") {
+      const block = prepared.blocks.values().next().value;
+      const stored = structuredClone(block);
+      new Uint8Array(stored.bytes)[0] ^= 1;
+      await write([stored]);
+    }
+    if (fault === "race") { expected = { ...expected, recoveryCopies: { extra: "newer" } }; await write([expected]); }
+    if (fault === "pin") await write([{ ...latest, sourceSnapshotId: expected.id }], "latest");
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (row) {
+      const request = original.call(this, row);
+      if (row.archiveFormat && fault === "quota") this.transaction.abort();
+      if (row.archiveFormat && fault === "access") current = false;
+      return request;
+    };
+    try {
+      if (fault === "busy") await run({ probe: async () => () => false });
+      else await replaceHistory(db, prepared, () => current, () => true);
+    } catch {} finally { IDBObjectStore.prototype.put = original; }
+    return JSON.stringify(await read(expected.id)) === JSON.stringify(expected);
+  }, fault);
+  expect(result).toBe(true);
+});
+
+test("stop on missing or corrupt content without exposing a partial draft", async ({ page }) => {
+  await setup(page);
+  const result = await page.evaluate(async () => {
+    const { run, read, write, history, rows } = window.a;
+    const first = await run();
+    const manifest = await read(rows[0].id);
+    await write([{ ...manifest, imageRefs: [[0, "a".repeat(64)]] }]);
+    const report = await history(manifest.id);
+    return { first: first.migrated, rows: report.rows.length, status: report.status, retry: (await run()).status };
+  });
+  expect(result).toEqual({ first: 2, rows: 0, status: "unavailable", retry: "stopped" });
+});
+
+test("a paused migration resumes after a cold reopen with the original owners and markers", async ({ page }) => {
+  await setup(page);
+  const before = await page.evaluate(async () => {
+    let current = true;
+    const result = await window.a.run({ current: () => current, progress: state => {
+      if (state.verified === 1) current = false;
+    } });
+    window.a.db.close();
+    return result;
+  });
+  expect(before).toMatchObject({ migrated: 1, verified: 1, status: "stopped" });
+  await page.reload();
+  const after = await page.evaluate(async () => {
+    const { migrateHistory } = await import("/src/core/browser-archive-migration.mjs");
+    const { readSnapshotHistory } = await import("/src/core/snapshot-history-reader.mjs");
+    const scope = "test-actor-and-team", options = { indexedDB, databaseName: "football-science-data-safety-v1",
+      allowedKeys: new Set(["football-session-planner-v3"]), id: "1790000000000-a" };
+    const foreign = await readSnapshotHistory({ ...options, scope: "other" });
+    const result = await migrateHistory({ win: window, scope, current: () => true, probe: () => () => true });
+    const own = await readSnapshotHistory({ ...options, scope });
+    return { result, foreign: foreign.rows.length, pending: own.rows[0].saveContext.entries["football-session-planner-v3"].pendingCentralSync };
+  });
+  expect(after).toMatchObject({ result: { migrated: 1, verified: 2, status: "complete" }, foreign: 0, pending: true });
+});

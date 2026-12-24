@@ -46,3 +46,45 @@ test("read beyond the brief health scan without exposing content or modifying re
   expect(report).toMatchObject({ rows: 132, images: 132, other: 132, flagged: 132, matching: 0, changed: 0 });
   expect(JSON.stringify(report)).not.toMatch(/private|secret|base64/);
 });
+
+test("compact a large synthetic local draft through Storage health and verify after reopening", async ({ page }) => {
+  const { server } = await installStorageHealthAppFixture(page);
+  await page.goto("/?workspace=medical-team");
+  await waitForStorageHealthApp(page);
+  const writes = server.writes.length;
+  await page.evaluate(async () => {
+    if (!await window.footballScienceDataSafety.saveSnapshot("archive-test")) throw new Error("Missing latest");
+    const scope = window.footballScienceCentralState.getReadScope();
+    const db = await new Promise(resolve => {
+      const r = indexedDB.open("football-science-data-safety-v1");
+      r.onsuccess = () => resolve(r.result);
+    });
+    const key = "football-player-profiles-v1";
+    const tx = db.transaction("snapshots", "readwrite");
+    const photos = Array.from({ length: 30 }, (_, index) => "data:image/webp;base64," + ("AB" + index).repeat(5000));
+    for (let i = 0; i < 4; i++) {
+      tx.objectStore("snapshots").add({
+        id: "179000000000" + i + "-aa", createdAt: new Date().toISOString(),
+        schema: "football-science-backup-v1", app: "Football Science", reason: "autosave",
+        storage: { [key]: JSON.stringify({ photos, note: "training 💚".repeat(180000), i }) },
+        recoveryCopies: {}, recoveryState: {}, recoverySeparations: [],
+        saveContext: { scope, entries: { [key]: { principalScope: scope, pendingCentralSync: true } } },
+      });
+    }
+    await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onabort = reject; });
+    db.close();
+  });
+  const open = async () => {
+    await page.locator("#profileMenuButton").click();
+    await page.getByRole("menuitem", { name: "Storage health", exact: true }).click();
+    await page.getByRole("button", { name: "Inspect images and offline history" }).click();
+    await page.getByRole("button", { name: "Compact and verify local history" }).click();
+    const action = page.locator("[data-archive-action]");
+    await expect(action).toContainText("History check finished", { timeout: 45000 });
+    return action;
+  };
+  await expect(await open()).toContainText("120 embedded image occurrences · 30 new image blocks");
+  await page.getByRole("button", { name: "Close storage health" }).click();
+  await expect(await open()).toContainText("0 converted · 4 verified");
+  expect(server.writes).toHaveLength(writes);
+});

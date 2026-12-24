@@ -1,0 +1,49 @@
+# Reversible browser history storage
+
+System / Security owns this migration. Sessions and Exercise Library use its reader.
+Medical, Squad and Home retain their existing data owners, visibility checks and sync paths.
+
+## Scope
+
+An active administrator can inspect local storage in Storage health. The short diagnostic
+remains bounded. The separate full inspection reads one row at a time and only reports
+fixed categories and measurements. Logical JSON sizes and embedded image occurrences
+overlap. The browser reports its own estimate of physical usage.
+
+Compaction is local to the browser profile. It does not use a network endpoint, change
+pending flags, acknowledge edits, adopt older copies or move media into public storage.
+Only ordinary backup envelopes matching the active scope can be converted. Missing
+envelope ownership, conflicting principals, manual or restore points, Sessions quota
+copies and currently referenced copies remain in their original representation.
+Active journals, local working copies, thumbnail caches and offline packages are separate.
+No automatic conversion occurs during reads or on launch.
+
+## Invariants
+
+* The original ID in the snapshots store now holds a history-v1 manifest. Immutable
+  block-v1 records use IDs containing a scope digest, kind and content digest. Reuse
+  requires an exact comparison. Never prune blocks, even after expansion.
+* The offline draft and exact image URL substrings are recoverable as the original
+  serialized envelope including order, timestamps, all recovery metadata and save context.
+  Unrepresentable records stay as they were. The existing whole-copy review predicate
+  and Home task projection still apply to decoded history.
+* A strict IndexedDB transaction checks the source, latest pointers and persisted block
+  bytes against a version already reconstructed in memory. It reads back the replacement
+  before committing. A separate transaction reopens the committed version for comparison.
+  Each commit is independent. Closing the dialog stops subsequent work. Rerunning verifies
+  existing conversions and resumes. No data migration runs on a timer.
+* Browsers with older application code cannot read compact history. Keep this reader
+  available during any rollback. Use the same administrator, scope, current-access
+  callback, single-tab check and per-record lock for recovery. The internal
+  migrateHistory option expand restores verified original envelopes to the same IDs.
+  Check free space for the expanded versions first. Expansion retains all shared blocks.
+  It never writes across accounts or transfers a historical draft into a central save.
+* On a mismatch keep browser data intact. Reopen the current version with a single
+  tab and use the verifier. Central backups do not cover offline-only changes.
+
+## Regression coverage
+
+The browser-archive and browser-archive-migration Playwright suites exercise the normal
+admin UI, read-only inspection, exact scoped recovery, duplicate media, a cold restart,
+a competing writer, changed pins, denied access, aborts, corruption and expansion.
+The migration test fixtures contain only synthetic data.

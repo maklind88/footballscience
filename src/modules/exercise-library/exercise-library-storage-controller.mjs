@@ -1,3 +1,4 @@
+import { readModuleSnapshots } from "../../core/browser-archive-module-reader.mjs";
 import { prepareLibraryViewChange } from "./library-view-changes.mjs";
 import { reuseUnchangedLibraryBackup } from "./exercise-library-backup-value.mjs";
 import { isSpecializedLibraryExercise } from "./exercise-library-state.mjs";
@@ -144,20 +145,14 @@ export function createExerciseLibraryStorageController({
 
   async function findSessionPlannerExerciseLibraryInSnapshots() {
     if (!openDataSafetyDatabase || !options.dataSafetySnapshotStoreName) return null;
-    const expectedScope = win.footballScienceCentralState?.getReadScope?.() || "";
+    const currentScope = () => win.footballScienceCentralState?.getReadScope?.() || "";
+    const scope = currentScope();
     try {
       const database = await openDataSafetyDatabase();
-      const snapshots = await new Promise((resolve, reject) => {
-        const transaction = database.transaction(options.dataSafetySnapshotStoreName, "readonly");
-        const request = transaction.objectStore(options.dataSafetySnapshotStoreName).getAll();
-        request.onsuccess = () => resolve(Array.from(request.result || []));
-        request.onerror = () => reject(request.error);
-      });
-      const orderedSnapshots = snapshots.sort((a, b) =>
-        String(b?.createdAt || b?.id || "").localeCompare(String(a?.createdAt || a?.id || ""))
-      );
-      for (const snapshot of orderedSnapshots) {
-        if (expectedScope && (win.footballScienceCentralState?.getReadScope?.() !== expectedScope || snapshot.saveContext?.scope !== expectedScope)) continue;
+      const keys = [storageKeys.exercises, storageKeys.exercisesBackup];
+      for await (const snapshot of readModuleSnapshots(database, options.dataSafetySnapshotStoreName, { scope, currentScope, keys })) {
+        if (currentScope() !== scope) return null;
+        if (scope && snapshot.saveContext?.scope !== scope) continue;
         const storage = snapshot?.storage && typeof snapshot.storage === "object" ? snapshot.storage : {};
         const candidates = [storage[storageKeys.exercises], storage[storageKeys.exercisesBackup]];
         for (const rawLibrary of candidates) {

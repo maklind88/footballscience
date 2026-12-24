@@ -17,6 +17,9 @@ const storeLabels = { snapshots: "Safety snapshots and recovery", latest: "Safet
   versions: "Compact versions", blocks: "Compact content blocks" };
 
 export function classify(store, row, spec) {
+  if (store === "snapshots" && row?.archiveFormat === "block-v1")
+    return row.id?.includes?.(":image:") ? "Archived image blocks" : "Archived draft blocks";
+  if (store === "snapshots" && row?.archiveFormat === "history-v1") return "Archived safety versions";
   if (spec?.name === 'football-science-history-drafts-v1') return spec.labels[store];
   if (store === 'versions') return row?.format === 1 && ['standalone', 'pooled'].includes(row.mode)
     ? 'Compact versions retained (integrity not checked)' : 'Unknown compact versions retained';

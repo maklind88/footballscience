@@ -1,3 +1,4 @@
+import { readModuleSnapshots } from "../../core/browser-archive-module-reader.mjs";
 import { projectGoalkeeperPlanWrite } from "./session-goalkeeper-plan.mjs";
 import { applySharingToView, projectPlayerSharingWrite } from "./session-player-sharing.mjs";
 import { openSessionSaveReview } from "./session-save-review.mjs";
@@ -304,37 +305,31 @@ export function createSessionPlannerRuntimeStateService(deps = {}) {
 
   async function findStateInSnapshots(currentState) {
     try {
+      const currentScope = () => win.footballScienceCentralState?.getReadScope?.() || "";
+      const scope = currentScope();
       const database = await openDataSafetyDatabase();
-      const snapshots = await new Promise((resolve, reject) => {
-        const transaction = database.transaction(dataSafetySnapshotStoreName, "readonly");
-        const request = transaction.objectStore(dataSafetySnapshotStoreName).getAll();
-        request.onsuccess = () => resolve(Array.from(request.result || []));
-        request.onerror = () => reject(request.error);
-      });
-      const orderedSnapshots = snapshots.sort((a, b) =>
-        String(b?.createdAt || b?.id || "").localeCompare(String(a?.createdAt || a?.id || ""))
-      );
+      const snapshots = readModuleSnapshots(database, dataSafetySnapshotStoreName, { scope, currentScope, keys: [sessionPlannerStorageKey] });
       let recoveredState = cloneState(currentState);
       let recoveredSessions = 0;
-      orderedSnapshots.forEach((snapshot) => {
+      for await (const snapshot of snapshots) {
         const storage = snapshot?.storage && typeof snapshot.storage === "object" ? snapshot.storage : {};
         const rawState = storage[sessionPlannerStorageKey];
-        if (typeof rawState !== "string") return;
+        if (typeof rawState !== "string") continue;
         try {
           const backupState = cloneState(JSON.parse(rawState));
           if (snapshot?.reason === "session-planner-quota-fallback") {
             const previousValue = JSON.stringify(recoveredState);
             recoveredState = mergeQuotaFallbackState(recoveredState, backupState);
             if (JSON.stringify(recoveredState) !== previousValue) recoveredSessions += 1;
-            return;
+            continue;
           }
           const mergeResult = mergeStateFromBackup(recoveredState, backupState);
           recoveredState = mergeResult.state;
           recoveredSessions += mergeResult.recoveredSessions;
         } catch {
         }
-      });
-      return recoveredSessions ? recoveredState : null;
+      }
+      return currentScope() === scope && recoveredSessions ? recoveredState : null;
     } catch {
       return null;
     }

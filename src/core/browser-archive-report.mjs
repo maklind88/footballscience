@@ -1,8 +1,15 @@
 import { databases, classify } from "./indexeddb-storage-health.mjs";
 import { openArchiveDatabase, readStore, storedKeys, archivePins } from "./browser-archive-read.mjs";
 import { isReviewableSnapshot } from "./snapshot-history-format.mjs";
+import { isArchived, isArchiveBlock } from "./browser-archive-codec.mjs";
+import { mountMigration } from "./browser-archive-migration.mjs";
 
 const known = [...databases,
+  { name: "football-science-sessions-offline-code-v1", label: "Sessions offline app", stores: ["packages", "files", "state"] },
+  { name: "football-science-sessions-offline-access-v1", label: "Sessions offline access", stores: ["permission"] },
+  { name: "football-science-tracking-benchmarks", label: "Tracking benchmarks", stores: ["workspaces"] },
+  { name: "football-science-tracking-candidate-evidence", label: "Tracking evidence", stores: ["pipeline-runs", "pipeline-summaries"] },
+  { name: "football-science-tracking-preannotation-campaigns", label: "Tracking reviews", stores: ["cases"] },
   { name: "football-science-presentation-media", label: "Presentation attachments", stores: ["attachments"] },
   { name: "football-science-video-thumbnails", label: "Video previews", stores: ["clipThumbnails"] },
   { name: "football-science-video-handles", label: "Video references", stores: ["videoHandles"] },
@@ -34,6 +41,12 @@ function describe(row, report, store, spec, scope, keys, pins) {
     report.imageBytes += encoder.encode(match[0]).length;
   }
   if (store !== "snapshots") return;
+  if (isArchiveBlock(row)) return;
+  if (isArchived(row)) {
+    report.archived++;
+    report.imageRefs += Array.isArray(row.imageRefs) ? row.imageRefs.length : 0;
+    return;
+  }
   const context = row?.saveContext;
   const entries = Object.values(context?.entries || {});
   const own = context?.scope === scope;
@@ -53,7 +66,7 @@ export async function measureArchive({ indexedDB, current, scope, storageLabels,
   const available = (await indexedDB.databases()).map(row => row.name);
   const keys = new Set(Object.keys(storageLabels || {}));
   const report = { rows: 0, groups: {}, images: 0, imageBytes: 0, pinned: 0, flagged: 0,
-    unscoped: 0, mixed: 0, matching: 0, other: 0, standard: 0, reviewable: 0, largest: 0,
+    unscoped: 0, mixed: 0, matching: 0, other: 0, standard: 0, reviewable: 0, largest: 0, archived: 0, imageRefs: 0,
     unknown: available.filter(name => !known.some(spec => spec.name === name)).length, changed: 0 };
   for (const spec of known) {
     if (!current()) throw new Error("Inspection cancelled");
@@ -83,11 +96,13 @@ export async function measureArchive({ indexedDB, current, scope, storageLabels,
 
 export async function inspectArchive(options) {
   const { progress, current, navigatorRef } = options;
+  if (progress.nextElementSibling?.matches("[data-archive-action]")) progress.nextElementSibling.remove();
   const update = (label, n, count) => {
     progress.textContent = "Reading " + label + " · " + n + " of " + count + ". Close to stop.";
   };
   const report = await measureArchive({ ...options, update });
   const usage = await navigatorRef.storage?.estimate?.().catch(() => null);
+  const names = await options.documentRef.defaultView.caches?.keys().catch(() => null);
   if (!current()) return;
   const lines = [
     "Inspected " + report.rows + " local records across accounts. " + report.unknown +
@@ -95,15 +110,20 @@ export async function inspectArchive(options) {
     "Sizes are estimates of UTF-8 JSON plus binary data. Embedded images are included in these totals.",
     ...Object.entries(report.groups).map(([label, value]) => label + " · " + value.rows + " · " + size(value.bytes)),
     "Embedded image occurrences · " + report.images + " · " + size(report.imageBytes),
-    "Backup envelopes · " + report.standard + " · Largest history record " + size(report.largest),
-    "History scope · " + report.matching + " matching, " + report.mixed + " mixed, " + report.other + " other, " +
+    "Archived image references · " + report.imageRefs + ". Uncompressed backup envelopes · " + report.standard +
+      " · Largest uncompressed history record " + size(report.largest),
+    "Uncompressed history scope · " + report.matching + " matching, " + report.mixed + " mixed, " + report.other + " other, " +
       report.unscoped + " missing. Whole copies eligible for review · " + report.reviewable,
-    "Referenced history · " + report.pinned + ". Historical pending or prepared markers · " + report.flagged +
+    "Referenced history · " + report.pinned + ". Uncompressed historical pending or prepared markers · " + report.flagged +
       " copies. These markers do not measure current unsent edits.",
   ];
   if (usage) lines.push("Browser estimate · " + size(usage.usage) +
     (usage.usageDetails ? " · IndexedDB " + size(usage.usageDetails.indexedDB || 0) +
     " · Cache " + size(usage.usageDetails.caches || 0) : ""));
+  if (names) lines.push("Season Review voice cache · " +
+    (names.includes("sr-whisper-base-3.8.1") ? "present" : "not present") +
+    ". Other cache stores · " + names.filter(name => name !== "sr-whisper-base-3.8.1").length + ".");
   progress.style.whiteSpace = "pre-line";
   progress.textContent = lines.join("\n");
+  if (!report.changed) mountMigration(options, report);
 }

@@ -406,6 +406,7 @@ function createHarness() {
     isCentralStateKey: () => true,
     SESSION_PLANNER_STATE_KEY: "football-session-planner-v3",
     SET_PIECES_ROOM_STATE_KEY: "football-set-pieces-room-v1",
+    SCOUTING_STATE_KEY: "football-scouting-v1",
     EMPTY_SET_PIECES_STATE_VALUE: '{"schemaVersion":4,"activePlayId":"","plays":[],"updatedAt":""}',
     getSetPiecesSaveClient: async () => ({ observe: () => {} }),
     API_APP_STATE: "/api/app-state",
@@ -596,6 +597,17 @@ test("successful fetch preserves saved timestamp; successful write preserves fet
   const saved = h.centralState.lastSavedAt;
   await h.api.hydrateCentralState();
   expect(h.centralState.lastSavedAt).toBe(saved);
+});
+
+test("only the generation-aware sync service may refill an empty Scouting view after a write", async () => {
+  const h = createHarness();
+  const filled = [];
+  h.context.getCentralCachedValue = () => undefined;
+  h.context.setCentralCachedValue = (key, value) => filled.push([key, value]);
+  expect((await h.api.syncCentralStateKey("football-scouting-v1", "older")).ok).toBe(true);
+  expect(filled).toEqual([]);
+  expect((await h.api.syncCentralStateKey("football-player-profiles-v1", "{}")).ok).toBe(true);
+  expect(filled).toEqual([["football-player-profiles-v1", "{}"]]);
 });
 
 test("failed fetch and rejected writes never advance successful operation timestamps", async () => {

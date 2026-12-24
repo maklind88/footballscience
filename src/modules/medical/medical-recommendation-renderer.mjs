@@ -1,6 +1,7 @@
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { getMedicalRtpTrackerSummary } from "./medical-rtp-tracker-helpers.mjs";
 import { dateLabel } from "./medical-rtp-program-resources-renderer.mjs";
+import { renderPlayerHistory } from "./medical-player-history.mjs";
 
 export function createMedicalRecommendationRenderer({
   escapeHtml = defaultEscapeHtml,
@@ -282,16 +283,18 @@ ${
   };
 
   const renderLogCard = (player, { standalone = false, preview = false } = {}) => {
-    const activeCount = getMedicalPlayerRestrictedLogRecords(player.id).length;
+    const records = getMedicalPlayerRestrictedLogRecords(player.id);
+    const activeCount = records.length;
     const archivedCount = getMedicalPlayerRestrictedLogRecords(player.id, { includeArchived: true }).filter(isMedicalItemArchived).length;
+    if (standalone) return renderPlayerHistory(player, records, archivedCount, {
+      escapeHtml, canArchive: canEditMedicalTeam(), getMedicalRecordStatus, getMedicalRtpPhaseOption, medicalActualParticipationFallback,
+    });
     const archived = archivedCount ? ` / ${archivedCount} archived` : "";
     return `
 <article class="medical-side-card medical-log-card" aria-label="Medical Log">
-${standalone
-    ? activeCount || archivedCount ? `<small>${activeCount} restricted ${activeCount === 1 ? "recommendation" : "recommendations"}${archived}</small>` : ""
-    : `<div class="medical-card-headline"><h2>Medical Log</h2><span>${activeCount}${preview ? "" : archived}</span>
+<div class="medical-card-headline"><h2>Medical Log</h2><span>${activeCount}${preview ? "" : archived}</span>
        ${preview && (activeCount || archivedCount) ? '<button type="button" class="profile-link" data-medical-profile-go="history">Full history</button>' : ""}
-      </div>`}
+       </div>
 <div class="medical-log-list">${renderLog(player, { preview })}</div>
 </article>
 `;

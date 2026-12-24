@@ -2,6 +2,7 @@ import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.m
 import { captureMedicalExerciseForms, restoreMedicalExerciseForms } from "./medical-exercise-form-drafts.mjs";
 import { mountMedicalProgramPicker, mountProgramFilters } from "./medical-rtp-program-resources-renderer.mjs";
 import { mountPlanNavigation } from "./medical-plan-navigation.mjs";
+import { mountPlayerHistory } from "./medical-player-history.mjs";
 import { selectMedicalProgram } from "./medical-program-selection.mjs";
 
 export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
@@ -70,6 +71,7 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
       }
       const exerciseDrafts = sameScope ? captureMedicalExerciseForms(workspace) : [];
       const previousPlan = sameScope ? workspace.querySelector?.(".medical-modal-body-plan") : null;
+      const previousHistory = sameScope ? workspace.querySelector?.("[data-history-player]") : null;
       const showCases = operationsTab === "cases" && !showAvailabilityWorkspace;
       const caseFilters = showCases && sameScope && workspace.querySelector?.(".medical-rtp-case-layout .rehab-filters");
       const showPrograms = operationsTab === "programs" && !showAvailabilityWorkspace;
@@ -104,6 +106,7 @@ ${playerModalRenderer.renderPlayerModal({ ...options, showBodyReports: deps.canM
 `;
       restoreMedicalExerciseForms(workspace, exerciseDrafts);
       mountPlanNavigation(workspace.querySelector?.(".medical-modal-body-plan"), previousPlan, options.planSavedFor);
+      mountPlayerHistory(workspace.querySelector?.("[data-history-player]"), previousHistory);
       if (showCases) mountProgramFilters(workspace.querySelector?.(".rehab-filters"), caseFilters);
       if (showPrograms) mountMedicalProgramPicker(workspace, programFilters);
       deps.mountDraftRecovery?.(workspace.querySelector("[data-medical-draft-recovery]"));

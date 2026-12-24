@@ -61,6 +61,12 @@ test("Medical recommendation renderer keeps log, preset, and plan contracts", ()
   const log = renderer.renderLog(player);
   expect(log).toContain("data-medical-delete-record");
   expect(log).toContain("Monitor load");
+  const history = renderer.renderLogCard(player, { standalone: true });
+  expect(history).toContain("1 archived");
+  expect(history).not.toContain('data-medical-delete-record="old"');
+  expect(history).toContain("Not logged");
+  expect(history).not.toContain("not-logged%");
+  expect(history).toContain("May 2026");
 
   const recommendationPresets = renderer.renderRecommendationPresets(75, true);
   expect(recommendationPresets).toContain("data-medical-recommendation-preset");

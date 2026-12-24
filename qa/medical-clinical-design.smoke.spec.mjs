@@ -1082,6 +1082,84 @@ for (const width of [1418, 820, 390, 320]) {
   });
 }
 
+test("Medical player History compares participation, filters notes and keeps archiving deliberate", async ({ page }, testInfo) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 1470, height: 763 });
+  await openMedical(page, { longHistory: true });
+  await page.evaluate(() => {
+    const key = "football-medical-team-v1";
+    const data = JSON.parse(localStorage.getItem(key));
+    const record = data.records.find(row => row.id === "qa-design-rec-0");
+    for (let day = 10; day < 25; day++) data.records.push({
+      ...record, id: "history-" + day, date: "2026-08-" + day, status: "controlled", participation: 50, actualParticipation: 0,
+      comment: day === 24 ? "Individual session " + "synthetic".repeat(20) : "",
+      archivedAt: day === 10 ? "2026-08-11T00:00:00Z" : null,
+    });
+    localStorage.setItem(key, JSON.stringify(data));
+    window.dispatchEvent(new CustomEvent("footballscience:central-state-partial", { detail: { readKeys: [key] } }));
+  });
+  const records = () => page.evaluate(() => JSON.parse(localStorage.getItem("football-medical-team-v1")).records);
+  const before = await records();
+  const dialog = page.locator(".medical-player-dialog");
+  const history = dialog.getByRole("article", { name: "Medical Log" });
+  const open = async id => {
+    await page.locator(`[data-medical-roster-row="qa-design-${id}"] .medical-roster-player-cell`).click();
+    await dialog.getByRole("tab", { name: "History" }).click();
+  };
+  await open(0);
+  await expect(dialog.locator(".medical-modal-current")).toHaveCount(0);
+  const rows = history.locator(".medical-log-item:visible");
+  const search = history.getByRole("searchbox");
+  const month = history.getByRole("combobox");
+  expect(await search.evaluate(input => parseFloat(getComputedStyle(input).paddingLeft))).toBeGreaterThan(30);
+  await expect(rows).toHaveCount(20);
+  await expect(history.locator(".history-counts")).toContainText("1 archived");
+  await expect(rows.first().locator("time")).toHaveText("8 Sept 2026");
+  await expect(rows.first().locator(".is-missing")).toContainText("Not logged");
+  await expect(history.locator(".medical-log-delete:visible")).toHaveCount(0);
+  for (const width of [1470, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 763 });
+    await setMedicalTheme(page, width === 820 || width === 320);
+    await expectDialogFits(page, dialog);
+    const list = history.locator(".medical-log-list");
+    await list.evaluate(node => { node.scrollTop = 0; });
+    expect(await list.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: testInfo.outputPath(`log-${width}.png`), animations: "disabled" });
+    const searchTop = (await search.boundingBox()).y;
+    await rows.last().locator("summary").click();
+    await expect(rows.last().locator(".medical-log-delete")).toBeVisible();
+    await expect(search).toBeInViewport();
+    await month.selectOption("2026-08");
+    await expect(rows).toHaveCount(14);
+    await search.fill("INDIVIDUAL session");
+    await expect(rows).toHaveCount(1);
+    expect(Math.abs((await search.boundingBox()).y - searchTop)).toBeLessThanOrEqual(1);
+    await expect(rows.locator(".history-amount").last()).toHaveText("Actual0%");
+    await rows.locator("summary").click();
+    await expect(rows.locator(".history-detail")).toContainText("Individual session");
+    expect(await list.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: testInfo.outputPath(`log-detail-${width}.png`), animations: "disabled" });
+    await rows.locator(".medical-log-delete").click();
+    await expect(page.locator(".platform-confirm-dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(rows.locator(".medical-log-delete")).toBeFocused();
+    await rows.locator("summary").click();
+    await search.fill("no matches");
+    await history.getByRole("button", { name: "Clear filters" }).click();
+    await expect(rows).toHaveCount(20);
+    await expect(search).toBeFocused();
+    await rows.last().locator("summary").click();
+    await list.evaluate(node => { node.scrollTop = 0; });
+  }
+  await search.fill("individual");
+  await dialog.locator(".medical-modal-close").click();
+  await open(25);
+  await expect(search).toHaveValue("");
+  await expect(rows).toHaveCount(6);
+  await expect(history).not.toContainText("Individual session");
+  expect(await records()).toEqual(before);
+});
+
 test("Medical Profile keeps today separate from history and links to the player's own plan", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1470, height: 763 });
   await openMedical(page, { longHistory: true });

@@ -1,8 +1,9 @@
 @import url("./medical-wellness-body-reports.css");
 @import url("./medical-wellness-heatmap.css");
 @import url("./medical-wellness-policy.css");
+@import url("./medical-player-history.css");
 
-#medicalTeamWorkspace .medical-player-dialog:has(.medical-modal-body-profile) .medical-modal-header {
+#medicalTeamWorkspace .medical-player-dialog:has(.medical-modal-body-profile, .player-history) .medical-modal-header {
   grid-template-columns: minmax(0, 1fr) 2.75rem;
 }
 #medicalTeamWorkspace .medical-modal-body-profile {
@@ -75,7 +76,7 @@
   line-height: 1.35;
   color: var(--medical-ink);
 }
-#medicalTeamWorkspace .medical-modal-body-profile [data-profile-tone]::before {
+#medicalTeamWorkspace :is(.medical-modal-body-profile, .player-history) [data-profile-tone]::before {
   content: "";
   display: inline-block;
   width: .6em;

@@ -1,0 +1,207 @@
+#medicalTeamWorkspace .medical-player-dialog:has(.player-history .medical-log-list) {
+  height: min(46rem, 100dvh);
+}
+#medicalTeamWorkspace .medical-modal-single:has(.player-history) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+#medicalTeamWorkspace .medical-modal-main:has(> .player-history) {
+  padding: 0;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+#medicalTeamWorkspace .medical-modal-single .player-history {
+  --history-inset: 1.25rem;
+  --history-cols: 8rem minmax(8rem, 1fr) 7rem 6rem minmax(0, 1.4fr) 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-height: 0;
+  max-height: none;
+  gap: 0;
+  padding: 0;
+  color: var(--medical-ink);
+  font-size: var(--medical-text-body);
+}
+#medicalTeamWorkspace .player-history [hidden] { display: none !important; }
+#medicalTeamWorkspace .player-history .history-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(13rem, 17rem) 11rem;
+  padding: .85rem var(--history-inset);
+  align-items: center;
+  gap: .75rem;
+}
+#medicalTeamWorkspace .player-history .history-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem .6rem;
+  align-items: center;
+}
+#medicalTeamWorkspace .history-counts output {
+  padding: .2rem .55rem;
+  background: var(--medical-surface-muted);
+  border-radius: 1rem;
+  font-size: var(--medical-text-label);
+  font-variant-numeric: tabular-nums;
+}
+#medicalTeamWorkspace .history-counts small,
+#medicalTeamWorkspace .player-history :is(.history-preview,.is-missing) {
+  color: var(--medical-muted);
+  font-weight: 400;
+  font-size: var(--medical-text-label);
+}
+#medicalTeamWorkspace .player-history .history-tools label { min-width: 0; position: relative; }
+#medicalTeamWorkspace .history-tools label::before,
+#medicalTeamWorkspace .player-history summary::after {
+  display: block;
+  content: "";
+  width: 1rem;
+  height: 1rem;
+  background: var(--medical-muted);
+  mask: url("./icons/chevron-right.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+#medicalTeamWorkspace .history-tools label::before {
+  position: absolute;
+  top: calc(50% - .5rem);
+  left: .8rem;
+  mask-image: url("./icons/search.svg");
+}
+#medicalTeamWorkspace .player-history .history-tools :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--medical-control-height);
+  padding-inline: .7rem;
+  color: var(--medical-ink);
+  background-color: var(--medical-surface);
+  border: 1px solid var(--medical-line-strong);
+  border-radius: 6px;
+  font-size: var(--medical-text-label);
+}
+#medicalTeamWorkspace .medical-modal-body .player-history .history-tools input[type="search"] { padding-left: 2.25rem; }
+#medicalTeamWorkspace .player-history .history-tools select { appearance: auto; cursor: pointer; }
+#medicalTeamWorkspace .player-history .medical-log-list {
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+}
+#medicalTeamWorkspace .player-history .medical-log-item { display: block; padding: 0; margin: 0; }
+#medicalTeamWorkspace .player-history :is(summary, .history-columns) {
+  display: grid;
+  grid-template-columns: var(--history-cols);
+  align-items: center;
+  gap: .4rem 1rem;
+  padding: .65rem var(--history-inset);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--medical-text-label);
+  line-height: 1.45;
+}
+#medicalTeamWorkspace .player-history .history-columns {
+  color: var(--medical-muted);
+  background: var(--medical-surface-muted);
+  font-weight: 550;
+  border-block: 1px solid var(--medical-line);
+}
+#medicalTeamWorkspace .player-history summary {
+  cursor: pointer;
+  list-style: none;
+  min-height: 3.5rem;
+  color: var(--medical-ink);
+}
+#medicalTeamWorkspace .player-history summary::-webkit-details-marker { display: none; }
+#medicalTeamWorkspace .player-history summary:focus-visible { outline: 2px solid var(--medical-action); outline-offset: -3px; }
+#medicalTeamWorkspace .player-history summary:hover,
+#medicalTeamWorkspace .player-history details[open] {
+  background: color-mix(in srgb, var(--medical-action) 5%, var(--medical-surface));
+}
+#medicalTeamWorkspace .player-history details[open] summary::after {
+  transform: rotate(90deg);
+  background: var(--medical-action);
+}
+#medicalTeamWorkspace .player-history :is(time, .history-amount:not(.is-missing)) {
+  font-weight: 600;
+  font-size: var(--medical-text-body);
+}
+#medicalTeamWorkspace .player-history .history-preview {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#medicalTeamWorkspace .player-history .history-amount small {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+/* Closed details may still report client rects to the dialog's keyboard focus loop. */
+#medicalTeamWorkspace .player-history details:not([open]) .history-detail { display: none; }
+#medicalTeamWorkspace .player-history .history-detail {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+  padding: 0 var(--history-inset) 1rem;
+  font-size: var(--medical-text-label);
+}
+#medicalTeamWorkspace .player-history .history-detail > div { flex: 1 1 14rem; min-width: 0; }
+#medicalTeamWorkspace .player-history .history-detail p {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: .15rem 1rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  margin: .3rem 0;
+  line-height: 1.5;
+}
+#medicalTeamWorkspace .player-history .history-detail b { color: var(--medical-muted); font-weight: 500; }
+#medicalTeamWorkspace .player-history .history-detail button { margin-left: auto; }
+#medicalTeamWorkspace .player-history .history-empty {
+  display: grid;
+  justify-items: center;
+  gap: .75rem;
+  padding: 2rem var(--history-inset);
+  text-align: center;
+  color: var(--medical-muted);
+}
+@media (max-width: 930px) {
+  #medicalTeamWorkspace .medical-modal-single .player-history {
+    --history-inset: 1rem;
+    --history-cols: 7rem minmax(0, 1fr) 7rem 6rem 1rem;
+  }
+  #medicalTeamWorkspace .player-history .history-tools { grid-template-columns: minmax(0, 1fr) 11rem; }
+  #medicalTeamWorkspace .player-history .history-counts { grid-column: 1 / -1; }
+  #medicalTeamWorkspace .player-history :is(.history-preview, .history-columns span:last-child) { display: none; }
+  #medicalTeamWorkspace .player-history .history-tools :is(input,select) { font-size: 1rem; min-height: 2.75rem; }
+}
+@media (max-width: 650px) {
+  #medicalTeamWorkspace .medical-modal-single .player-history {
+    --history-cols: minmax(0, 1fr) minmax(0, 1fr) 1rem;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  #medicalTeamWorkspace .player-history .history-tools { grid-template-columns: minmax(0, 1fr) minmax(8rem, 40%); gap: .55rem; }
+  #medicalTeamWorkspace .player-history .history-columns { display: none; }
+  #medicalTeamWorkspace .player-history .medical-log-list { border-top: 1px solid var(--medical-line); }
+  #medicalTeamWorkspace .player-history details summary {
+    gap: .6rem .35rem;
+    padding-block: .9rem;
+  }
+  #medicalTeamWorkspace .player-history summary::after { grid-area: 1 / 3 / 3; }
+  #medicalTeamWorkspace .player-history .history-amount small {
+    display: block;
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    font-weight: 400;
+    font-size: var(--medical-text-small);
+    color: var(--medical-muted);
+  }
+  #medicalTeamWorkspace .player-history .history-detail p { grid-template-columns: minmax(0, 1fr); }
+  #medicalTeamWorkspace .player-history .history-detail button { min-height: 2.75rem; }
+}

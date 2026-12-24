@@ -323,7 +323,7 @@ ${renderMedicalPlayerAvatar(player, "medical-modal-avatar")}
 <span>${player.number ? `#${escapeHtml(player.number)} &middot; ` : ""}${escapeHtml(player.position || "Position")}</span>
 </div>
 </div>
-${["profile", "plan"].includes(normalizeMedicalPlayerModalTab(getPlayerModalTab())) ? "" : `<div class="medical-modal-current medical-tone-${escapeHtml(status.tone)}">
+${["profile", "plan", "history"].includes(normalizeMedicalPlayerModalTab(getPlayerModalTab())) ? "" : `<div class="medical-modal-current medical-tone-${escapeHtml(status.tone)}">
 <time datetime="${escapeHtml(selectedDate)}"><span>Recommendation</span> ${escapeHtml(formatMedicalDateLabel(selectedDate))}</time>
 <strong>${record ? `${record.participation}%` : "Not set"}</strong>
 ${record ? `<span>${escapeHtml(status.label)}</span>` : ""}

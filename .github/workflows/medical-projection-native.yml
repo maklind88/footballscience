@@ -61,14 +61,14 @@ jobs:
           printf '%s\n' 'deb [signed-by=/usr/share/keyrings/fs-recovery-pgdg.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/fs-recovery-pgdg.list > /dev/null
           sudo apt-get update -qq
           sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-17 postgresql-client-17
+      - name: Install locked dependencies for native and browser tests
+        run: node scripts/ci-install.mjs
       - name: Test forward-only alignment without remote credentials
         env:
           FS_RECOVERY_PG_BIN: /usr/lib/postgresql/17/bin
         run: node --test qa/medical-projection-forward-native.test.mjs qa/medical-multiwriter-acceptance-native.test.mjs
       - name: Prepare mixed-client browsers
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium webkit
+        run: npx playwright install --with-deps chromium webkit
       - name: Test old and new browser clients against real API and PostgreSQL
         env:
           FS_RECOVERY_PG_BIN: /usr/lib/postgresql/17/bin

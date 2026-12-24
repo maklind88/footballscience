@@ -260,6 +260,47 @@ async function installBlinkCamera(page) {
   });
 }
 
+test("desktop Take photo keeps the full frame, timer, preview and retakes local", async ({ page }, testInfo) => {
+  test.setTimeout(150_000);
+  const { writes } = await openChat(page, true);
+  await installBlinkCamera(page);
+  const dialog = page.getByRole("dialog", { name: "Take photo" });
+  const capture = dialog.getByRole("button", { name: "Capture photo" });
+  const timer = dialog.getByRole("button", { name: "3-second timer" });
+  const ended = () => page.evaluate(() => window.qaBlink.tracks.every(track => track.readyState === "ended"));
+  await page.locator(input).fill("Training setup");
+  await page.locator(".dashboard-chat-attachment-menu summary").click();
+  await page.locator("[data-dashboard-chat-take-photo]").click();
+  await expect(capture).toBeVisible();
+  await expect(dialog).toContainText("To Alex Berg");
+  const frame = await dialog.boundingBox();
+  const shutter = await capture.boundingBox();
+  expect(Math.abs(frame.width / frame.height - 900 / 520)).toBeLessThan(.01);
+  expect(Math.abs(shutter.x + shutter.width / 2 - frame.x - frame.width / 2)).toBeLessThan(1);
+  await dialog.screenshot({ path: testInfo.outputPath("camera.png") });
+  await capture.click();
+  await expect(dialog.locator("img")).toBeVisible();
+  await expect.poll(ended).toBe(true);
+  await expect(dialog.getByRole("button", { name: "Attach photo" })).toBeEnabled();
+  await dialog.screenshot({ path: testInfo.outputPath("review.png") });
+  await dialog.getByRole("button", { name: "Retake" }).click();
+  await timer.click();
+  await expect(timer).toHaveAttribute("aria-pressed", "true");
+  await capture.click();
+  await dialog.getByRole("button", { name: "Cancel countdown" }).click();
+  await expect(capture).toBeVisible();
+  await capture.press("Space");
+  await expect(dialog).toHaveAttribute("data-mode", "countdown");
+  await dialog.screenshot({ path: testInfo.outputPath("countdown.png") });
+  await expect(dialog.locator("img")).toBeVisible();
+  await expect.poll(ended).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(input)).toHaveValue("Training setup");
+  expect(await page.evaluate(() => window.qaBlink.requests)).toEqual([[true, false], [true, false]]);
+  expect(writes).toEqual([]);
+});
+
 test("desktop media menu stages Blink, preserves a draft and opens incoming media only on request", async ({ page }, testInfo) => {
   test.setTimeout(160_000);
   const { actor, writes, threads } = await openChat(page, true);

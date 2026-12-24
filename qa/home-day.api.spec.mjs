@@ -145,7 +145,8 @@ test("The timeline replaces the time at the end minute, preserving the original 
   expect(remaining).not.toContain("Training");
   expect(remaining).toContain("Lunch");
   const details = renderActivity(after, after.rows[0], { session: true });
-  expect(details).toContain("10:00–11:15 · 75 min");
+  expect(details).toContain("10:00–11:15");
+  expect(details).toContain("Ended · 75 min");
   expect(details).toContain("is-pitch");
   expect(details).toContain("is-meal");
   expect(details).toContain('data-dashboard-open-session-date="' + date + '"');

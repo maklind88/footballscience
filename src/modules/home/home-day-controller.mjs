@@ -49,6 +49,15 @@ export function createHomeDayController({
     },
   });
 
+  function openActivity(index) {
+    detail = index;
+    const node = dialog();
+    update(node, renderActivity(day, day.rows[index], access), doc);
+    node.oncancel = () => { detail = null; lastMarkup.delete(node); node.replaceChildren(); };
+    if (!node.open) node.showModal();
+    else node.querySelector("[data-home-close]").focus();
+  }
+
   function closeActivity() {
     const node = dialog();
     if (node?.open) node.close();
@@ -100,7 +109,8 @@ export function createHomeDayController({
       state: access.schedule ? selectors.getScheduleState?.() : null, date,
       clubInitials: context.homeClub?.initials,
       sessionMinutes: session && selectors.getSessionTotalMinutes?.(session),
-      agenda, clock: homeClock(now, teamZone),
+      agenda, clock: homeClock(now, teamZone), now,
+      deviceZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
     renderRows();
     if (visible()) timer = win.setTimeout(tick, 60000 - (now.valueOf() % 60000));
@@ -124,6 +134,9 @@ export function createHomeDayController({
     if (!root) return;
     const key = currentScope();
     if (scope !== key) reset();
+    // A focus refresh can replace the entire grid. Only a still-current
+    // published agenda keeps its indices across that redraw.
+    const restore = options.context && agenda?.timeZone && date === options.date && visible() ? detail : null;
     if (date !== options.date || options.context) {
       closeActivity();
       if (date !== options.date) {
@@ -156,6 +169,10 @@ export function createHomeDayController({
       });
     }
     draw();
+    if (restore !== null && access.schedule && day.rows[restore]) {
+      root.querySelector(`.home-row[data-home-activity="${restore}"]`)?.focus({ preventScroll: true });
+      openActivity(restore);
+    }
     if (access.schedule && visible()) feed.sync(date);
   }
 
@@ -191,6 +208,7 @@ export function createHomeDayController({
     doc.addEventListener("visibilitychange", refresh);
     win?.addEventListener?.("pagehide", suspend);
     win?.addEventListener?.("pageshow", refresh);
+    win?.addEventListener?.("focus", refresh);
     win?.addEventListener?.("online", refresh);
     win?.addEventListener?.("platform:user-change", () => {
       suspend();
@@ -210,12 +228,7 @@ export function createHomeDayController({
     if (data.homeActivity !== undefined) {
       const index = Number(data.homeActivity);
       if (!canAccessSchedule() || !day.rows[index]) return true;
-      detail = index;
-      const node = dialog();
-      update(node, renderActivity(day, day.rows[index], access), doc);
-      node.oncancel = () => { detail = null; lastMarkup.delete(node); node.replaceChildren(); };
-      if (!node.open) node.showModal();
-      else node.querySelector("[data-home-close]").focus();
+      openActivity(index);
       return true;
     }
     if (dialog()?.open) closeActivity();

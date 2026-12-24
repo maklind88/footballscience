@@ -1,4 +1,5 @@
 import { splitHomeFixture } from "./home-season-dates.mjs";
+import { createActivityClock } from "./home-activity-time.mjs";
 import {
   scheduleEventTypes, scheduleMainEventPriority, selectScheduleEventsForDate, selectScheduleMainEvent,
 } from "../schedule/events.mjs";
@@ -83,7 +84,9 @@ export function selectHomeDay(options) {
     location: typeof location === "string" ? location.trim() : "",
     title, type: agendaType(title), start: minute(start), end: minute(end), allDay: start === null, source,
   }));
-  const day = formatDay(items, date, clock);
+  const times = current?.timeZone && items.some(item => !item.allDay)
+    ? createActivityClock(date, current.timeZone, options.deviceZone, options.now) : null;
+  const day = formatDay(items, date, clock, times);
   // Only the left card can use a higher-priority planned match or session.
   // Keep the published list and its detail indices independent of that choice.
   const priority = (item) => scheduleMainEventPriority[item?.type] ?? 99;
@@ -95,26 +98,32 @@ export function selectHomeDay(options) {
       rows: [...day.rows, ...platform.rows],
     },
     zone: current?.timeZone || "",
+    localNow: times?.now,
     loading: agenda === undefined,
     unavailable: agenda !== undefined && (!current || Boolean(current.unavailable)),
   };
 }
 
-function formatDay(items, date, clock) {
+function formatDay(items, date, clock, times) {
   const now = minute(clock.time);
   const today = date === clock.date;
   const order = (item) => item.allDay ? -1 : item.start ?? 1441;
   const rows = items.sort((a, b) => order(a) - order(b)).map((item, index) => {
     const { start, end } = item;
-    const duration = start !== null && end > start ? end - start : 0;
-    const ended = Boolean(duration && (date < clock.date || (today && end <= now)));
-    const ongoing = Boolean(today && duration && start <= now && !ended);
+    const timing = times?.slot(start, end);
+    const duration = timing?.minutes ?? (start !== null && end > start ? end - start : 0);
+    const instant = timing?.local && times.now;
+    const ended = instant ? timing.local.end.ms <= instant.ms
+      : Boolean(duration && (date < clock.date || (today && end <= now && !timing?.uncertain)));
+    const ongoing = instant ? timing.local.start.ms <= instant.ms && !ended
+      : Boolean(today && duration && start <= now && !ended && !timing?.uncertain);
     const time = (!duration && item.imported) || clockText(start);
     const range = duration ? `${time}–${clockText(end)}` : time || (item.allDay ? "All day" : "Time TBD");
     const icon = symbol(item);
-    return { ...item, index, time, range, duration, ended, ongoing, icon };
+    return { ...item, index, time, range, duration, ended, ongoing, icon, timing };
   });
-  const focus = today ? rows.find((row) => row.ongoing || (row.start !== null && row.start >= now)) : null;
+  const focus = today ? rows.find(row => row.ongoing || (row.timing?.local && times.now
+    ? row.timing.local.start.ms >= times.now.ms : row.start !== null && row.start >= now)) : null;
   const main = selectScheduleMainEvent(rows);
   return { rows, main, date, today, time: clock.time, focus };
 }

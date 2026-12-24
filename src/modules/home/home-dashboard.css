@@ -145,6 +145,7 @@ body.is-dark-mode .home-coach-day {
 .home-banner :is(.home-date, .home-feature-info) svg { width: .9rem; }
 .home-banner .home-feature-info { min-height: 1.45rem; }
 .home-banner .home-feature-info small { font-size: .75rem; }
+.home-meetings .home-copy small { white-space: normal; }
 .home-banner h2 {
   margin: .75rem 0 .55rem;
   color: #fff;
@@ -260,6 +261,48 @@ body.is-dark-mode .home-coach-day {
 .home-activity header div { flex: 1; min-width: 0; }
 .home-activity h2 { margin: .25rem 0 0; font-size: 1.15rem; overflow-wrap: anywhere; }
 .home-activity small { font-size: .74rem; color: var(--home-muted); }
+.home-activity-time {
+  margin-top: 1rem;
+  border-radius: .85rem;
+  padding: .85rem 1rem;
+  color: var(--home-ink);
+  background: linear-gradient(115deg, #eef4ff, #ecf9f8);
+  font-variant-numeric: tabular-nums;
+}
+body.is-dark-mode .home-activity-time { background: linear-gradient(115deg, #1b314d, #163d42); }
+.home-activity-time :is(.home-time-heading, .home-local-range, .home-schedule-time, .home-schedule-time span) {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  flex-wrap: wrap;
+}
+.home-time-heading { color: var(--home-link); font-size: .8rem; font-weight: 650; }
+.home-time-heading span { margin-left: auto; font-weight: 550; }
+.home-local-range { margin-block: .45rem .15rem; font-size: 1.55rem; font-weight: 700; letter-spacing: -.035em; }
+.home-zone {
+  display: inline-block;
+  padding: .18rem .4rem;
+  border-radius: .38rem;
+  font-size: .68rem;
+  letter-spacing: .025em;
+  line-height: 1.2;
+  color: var(--home-link);
+  background: color-mix(in srgb, var(--home-link) 10%, transparent);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.home-timeline-head strong { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.home-local-range .home-zone { color: #fff; background: #284e83; font-size: .76rem; margin-left: .18rem; }
+.home-zone-name { font-size: .8rem; color: var(--home-link); }
+.home-schedule-time {
+  margin-top: .75rem;
+  padding-top: .7rem;
+  border-top: 1px solid var(--home-line);
+  font-size: .8rem;
+  justify-content: space-between;
+}
+.home-schedule-time svg { width: .95rem; }
+.home-schedule-time strong { font-weight: 650; }
 .home-activity p { font-size: .88rem; margin-bottom: .45rem; flex-wrap: wrap; }
 .home-activity p strong { margin-left: auto; }
 .home-activity p.home-event-note { overflow-wrap: anywhere; white-space: pre-wrap; }

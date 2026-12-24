@@ -137,7 +137,7 @@ async function openClubSeasons(page) {
 
 async function openHome(page, baseURL, {
   role = "admin", canRename = true, renameConflict = false, schedule = defaultSchedule, agenda = [],
-  workspace = "home", savedSeasonId = "", canPreviewWorkspaces = role === "admin",
+  workspace = "home", savedSeasonId = "", canPreviewWorkspaces = role === "admin", nowISO = "2026-12-04T15:00:00Z",
   selection = { homeSeasonId: null }, canSetHomeSeason = canPreviewWorkspaces, feed, players,
 } = {}) {
   const origin = new URL(baseURL).origin;
@@ -170,16 +170,16 @@ async function openHome(page, baseURL, {
     if (request.method() !== "GET") return route.abort();
     return route.fulfill({ json: { ok: true, entries, metadata } });
   });
-  await page.addInitScript(({ scheduleKey, schedule, selectionKey, savedSeasonId }) => {
+  await page.addInitScript(({ scheduleKey, schedule, selectionKey, savedSeasonId, nowISO }) => {
     const RealDate = Date;
-    const now = new RealDate("2026-12-04T15:00:00Z").getTime();
+    const now = new RealDate(nowISO).getTime();
     window.Date = class extends RealDate {
       constructor(...args) { super(...(args.length ? args : [now])); }
       static now() { return now; }
     };
     localStorage.setItem(scheduleKey, schedule);
     if (savedSeasonId) localStorage.setItem(selectionKey, savedSeasonId);
-  }, { scheduleKey, schedule, selectionKey, savedSeasonId });
+  }, { scheduleKey, schedule, selectionKey, savedSeasonId, nowISO });
 
   const seasons = [{ ...summerSeason }];
   const creations = [];
@@ -227,7 +227,7 @@ async function openHome(page, baseURL, {
     const date = new URL(route.request().url()).searchParams.get("date");
     return route.fulfill({ json: {
       ok: true, enabled: true, timeZone: "America/New_York", date,
-      entries: date === "2026-12-04" ? agenda : [],
+      entries: date === nowISO.slice(0, 10) ? agenda : [],
     } });
   });
   await page.goto(`/?workspace=${workspace}`, { waitUntil: "domcontentloaded" });
@@ -1077,7 +1077,79 @@ for (const role of ["coach", "admin"]) {
   });
 }
 
-test("Home aligns single-title fixtures and shows only the published club slots in Day Schedule", async ({ page, baseURL }, info) => {
+for (const [city, timezoneId, zone, label, now, range, next] of [
+  ["NY", "America/New_York", "EST", "Eastern Time", "09:00", "09:30–10:00", "11:00–12:00"],
+  ["LA", "America/Los_Angeles", "PST", "Pacific Time", "06:00", "06:30–07:00", "08:00–09:00"],
+]) {
+  test.describe("Home activity time · " + city, () => {
+    test.use({ timezoneId });
+
+    test("The banner, timeline and activity details agree on device time", async ({ page, baseURL }, info) => {
+      await openHome(page, baseURL, { role: "coach", nowISO: "2027-01-04T14:00:00Z", agenda: [
+        { title: "Building A walkthrough", start: "09:30", end: "10:00", audience: "TEAM" },
+        { title: "WMSP Open House", start: "11:00", end: "12:00", audience: "TEAM" },
+      ] });
+      const rows = page.locator(".home-timeline .home-row");
+      await expect(rows).toHaveCount(2);
+      await expect(rows.first()).toContainText(range.slice(0, 5));
+      await expect(page.locator(".home-banner .home-feature-info")).toContainText(range);
+      await expect(page.locator(".home-now")).toContainText("Now · " + now);
+      await rows.first().click();
+      const dialog = page.locator(".home-activity");
+      const time = dialog.locator(".home-activity-time");
+      const original = time.locator(".home-schedule-time");
+      await expect(time).toBeVisible();
+      await expect(time.locator(".home-local-range")).toContainText(range);
+      for (const value of [zone, label, "30 min"]) await expect(time).toContainText(value);
+      await expect(time).not.toContainText("America/");
+      if (city === "LA") {
+        await expect(original).toBeVisible();
+        await expect(original).toContainText("09:30–10:00");
+        await expect(original).toContainText("EST");
+      } else {
+        await expect(original).toBeHidden();
+      }
+      for (const [width, height] of [[1180, 763], [390, 800]]) {
+        await page.setViewportSize({ width, height });
+        expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+        await dialog.screenshot({ path: info.outputPath(`time-${city}-${width}.png`) });
+      }
+      const jump = dialog.getByRole("button", { name: /Next activity/ });
+      await expect(jump).toContainText(next.slice(0, 5));
+      await jump.click();
+      await expect(dialog.getByRole("heading")).toHaveText("WMSP Open House");
+      await expect(time.locator(".home-local-range")).toContainText(next);
+      await expect(time).toContainText(zone);
+      await expect(time).toContainText("60 min");
+      if (city === "LA") await expect(original).toContainText("11:00–12:00");
+    });
+  });
+}
+
+test("Home activity time updates an open dialog after the device changes timezone", async ({ page, baseURL }) => {
+  const device = await page.context().newCDPSession(page);
+  await device.send("Emulation.setTimezoneOverride", { timezoneId: "America/New_York" });
+  await openHome(page, baseURL, { role: "coach", agenda: [
+    { title: "Training", start: "11:00", end: "12:30", audience: "TEAM" },
+  ] });
+  await page.locator(".home-row").click();
+  const range = page.locator(".home-activity .home-local-range");
+  await expect(range).toContainText("11:00–12:30 EST");
+  await device.send("Emulation.setTimezoneOverride", { timezoneId: "America/Chicago" });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(range).toContainText("10:00–11:30 CST");
+  await expect(page.locator(".home-schedule-time")).toContainText("11:00–12:30 EST");
+  await expect(page.locator(".home-timeline-head .home-zone")).toHaveText("CST");
+  await expect(page.locator(".home-row .home-timing")).toContainText("10:00");
+  await expect(page.locator(".home-activity [data-home-close]")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".home-row")).toBeFocused();
+  await expect(range).toBeHidden();
+});
+
+const easternTest = test.extend({ timezoneId: "America/New_York" });
+
+easternTest("Home aligns single-title fixtures and shows only the published club slots in Day Schedule", async ({ page, baseURL }, info) => {
   const events = [
     { id: "training", date: "2026-12-04", type: "training", title: "Training" },
     { id: "lift", date: "2026-12-04", type: "training", title: "Lift" },
@@ -1108,12 +1180,15 @@ test("Home aligns single-title fixtures and shows only the published club slots 
   await expect(dialog.locator("header .is-lift svg")).toBeVisible();
   await expect(dialog.locator(".home-event-location")).toHaveText("Locker room");
   await expect(dialog.locator(".home-day-hops .is-idp svg")).toBeVisible();
-  await expect(dialog).toContainText("14:30–15:30 · 60 min");
+  const time = dialog.locator(".home-activity-time");
+  await expect(time).toContainText("14:30–15:30");
+  await expect(time).toContainText("60 min");
   await dialog.getByRole("button", { name: /Next activity/ }).click();
   await expect(dialog.locator("header .is-idp svg")).toBeVisible();
   await expect(dialog.locator(".home-event-location")).toHaveCount(0);
   await expect(dialog.locator(".home-day-hops .is-lift svg")).toBeVisible();
-  await expect(dialog).toContainText("14:30–15:00 · 30 min");
+  await expect(time).toContainText("14:30–15:00");
+  await expect(time).toContainText("30 min");
   await expect(dialog.getByRole("button", { name: /Next activity/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
   const banner = page.locator(".dashboard-match-banner");
@@ -1160,7 +1235,7 @@ test("Home shows opponent crests in Fixtures and falls back to a shield if a cre
   await expect(banner.locator(".dashboard-match-team").first().locator("img")).toHaveAttribute("src", /orlando-pride\.svg$/);
 });
 
-test("Home keeps empty agenda days clear while the overview opens the planned training date", async ({ page, baseURL }, info) => {
+easternTest("Home keeps empty agenda days clear while the overview opens the planned training date", async ({ page, baseURL }, info) => {
   const schedule = JSON.parse(defaultSchedule);
   schedule.events = [
     { id: "first", date: "2026-12-04", type: "training", title: "Training", time: "10:00", note: "Pitch 1" },

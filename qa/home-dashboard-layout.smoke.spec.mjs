@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ timezoneId: "UTC" });
+
 function expectNextRow(card, anchor) {
   const gap = card.top - anchor.bottom;
   expect(gap).toBeGreaterThanOrEqual(0);
@@ -199,7 +201,9 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
     const dialog = page.getByRole("dialog", { name: "Training" });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Close activity" })).toBeFocused();
-    await expect(dialog).toContainText("10:00–11:15 · 75 min");
+    await expect(dialog.locator(".home-local-range")).toContainText("10:00–11:15");
+    await expect(dialog.locator(".home-local-range .home-zone")).toHaveText("UTC");
+    await expect(dialog.locator(".home-time-heading")).toContainText("Ended · 75 min");
     await expect(dialog).not.toContainText("Pitch 1");
     await expect(dialog.locator(".is-pitch svg").first()).toBeVisible();
     await dialog.getByRole("button", { name: /Next activity/ }).click();

@@ -1,8 +1,10 @@
 #include "Speech.h"
 #include "whisper.h"
+#include "ggml-backend.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <vector>
@@ -12,11 +14,12 @@ constexpr int rate = 16000;
 constexpr int threads = 4;
 using Model = std::unique_ptr<whisper_context, decltype(&whisper_free)>;
 
-Model model(const std::string &path) {
+Model model(const std::string &path, bool accelerate = true) {
     auto params = whisper_context_default_params();
-    // Accelerate on Apple silicon avoids Metal shader compilation on Record.
-    params.use_gpu = false;
-    return Model(whisper_init_from_file_with_params(path.c_str(), params), whisper_free);
+    params.use_gpu = accelerate;
+    Model context(whisper_init_from_file_with_params(path.c_str(), params), whisper_free);
+    if (!context && accelerate) return model(path, false);
+    return context;
 }
 }
 
@@ -27,9 +30,9 @@ struct FSSpeech {
     std::string result;
 
     explicit FSSpeech(const std::string &root)
-        : multi(model(root + "/multi-tiny.bin")), draft(model(root + "/kb-tiny.bin")),
+        : multi(model(root + "/multi-tiny.bin")), draft(model(root + "/kb-tiny.bin", false)),
           swedish(model(root + "/kb-small.bin")) {}
-    bool stopped() const { return cancelled.load() == request; }
+    bool stopped() const { return cancelled.load() >= request; }
 
     // Language detection is restricted to the two languages of the shared
     // recorder. A football term in a short Swedish turn can sound English.
@@ -75,8 +78,17 @@ struct FSSpeech {
     }
 };
 
-FSSpeech *fs_load(const char *directory) {
+void fs_prepare_device() {
+    // Initialise the Metal backend once. Model weights and microphone input
+    // remain scoped to a recording session.
     whisper_log_set([](ggml_log_level, const char *, void *) {}, nullptr);
+    // Let macOS reclaim idle pages on low-memory Macs. ggml otherwise
+    // keeps the entire GPU working set resident for three minutes.
+    setenv("GGML_METAL_NO_RESIDENCY", "1", 0);
+    ggml_backend_dev_count();
+}
+
+FSSpeech *fs_load(const char *directory) {
     auto engine = std::make_unique<FSSpeech>(directory);
     if (!engine->multi || !engine->draft || !engine->swedish) return nullptr;
     return engine.release();

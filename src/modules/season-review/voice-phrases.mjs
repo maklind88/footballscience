@@ -45,6 +45,7 @@ function alignedEnd(decoded, expected, levels) {
 // Each independently playable clip has its own sample clock. Short previews
 // may change. Only a pause matched against the encoded clip can commit text.
 export function speechPhrases({ transcribe, preview, onText, conversation, signal, ready, native, waitForPreview }, offset) {
+  const maxSamples = (conversation ? 90 : 120) * rate;
   let pcm = new Float32Array(rate * 28);
   const pieces = [];
   let start = 0, length = 0, voiced = 0, quiet = 0, gap = false;
@@ -99,6 +100,15 @@ export function speechPhrases({ transcribe, preview, onText, conversation, signa
   function append(block) {
     if (closed || !current()) return;
     for (let i = 0; i < block.length; i += frame) {
+      // A speaker may talk beyond one model window. Keep collecting on
+      // Mac until the next natural pause so later phrases still finish
+      // during recording. Grow on demand, bounded by one recorder clip.
+      if (length >= pcm.length && native?.() && !gap && length < maxSamples) {
+        const larger = new Float32Array(Math.min(length * 2, maxSamples));
+        larger.set(pcm);
+        pcm.fill(0);
+        pcm = larger;
+      }
       if (length >= pcm.length) {
         // Continuous speech still gets a rolling preview. Never split a
         // word for the final pass. Decode from the last confirmed pause.

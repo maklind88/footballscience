@@ -6,6 +6,7 @@
 extern "C" {
 #endif
 typedef struct FSSpeech FSSpeech;
+void fs_prepare_device(void);
 FSSpeech *fs_load(const char *model_directory);
 void fs_release(FSSpeech *engine);
 // All calls except cancellation are serialized on the same private queue.

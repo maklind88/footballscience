@@ -32,6 +32,13 @@ final class VoiceBridge: NSObject, WKScriptMessageHandlerWithReply {
     private var model: SpeechModel?
     private var running: Int32?
     private var counter: Int32 = 0
+    private var terminating = false
+
+    override init() {
+        super.init()
+        // Preparing the device must not block WebKit or request microphone access.
+        queue.async { fs_prepare_device() }
+    }
 
     func reset() {
         if let running, let model { fs_cancel(model.handle, running) }
@@ -40,10 +47,18 @@ final class VoiceBridge: NSObject, WKScriptMessageHandlerWithReply {
         running = nil
     }
 
+    // Metal resources must outlive their last command, including when
+    // the user quits during model loading or immediately after Stop.
+    func shutdown(completion: @escaping @MainActor () -> Void) {
+        terminating = true
+        reset()
+        queue.async { DispatchQueue.main.async { completion() } }
+    }
+
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler reply: @escaping (Any?, String?) -> Void) {
         let origin = message.frameInfo.securityOrigin
-        guard message.name == "footballScienceVoice", message.frameInfo.isMainFrame,
+        guard !terminating, message.name == "footballScienceVoice", message.frameInfo.isMainFrame,
               origin.protocol == "https", origin.host == "footballscience.xyz",
               origin.port == 0 || origin.port == 443,
               let body = message.body as? [String: Any], body["version"] as? Int == 1,
@@ -54,6 +69,7 @@ final class VoiceBridge: NSObject, WKScriptMessageHandlerWithReply {
         if action == "open" {
             guard session == nil else { reply(nil, "Busy"); return }
             session = id
+            counter = 0
             queue.async {
                 let engine = SpeechModel()
                 DispatchQueue.main.async {
@@ -71,7 +87,12 @@ final class VoiceBridge: NSObject, WKScriptMessageHandlerWithReply {
         if action == "close" { reset(); reply(true, nil); return }
         guard let model else { reply(nil, "Unavailable"); return }
         if action == "cancel" {
-            if let running { fs_cancel(model.handle, running) }
+            // A timed-out preview may still be draining. The serial queue
+            // protects the model while Stop enqueues the accurate pass.
+            if let job = running {
+                fs_cancel(model.handle, job)
+                running = nil
+            }
             reply(true, nil)
             return
         }
@@ -81,7 +102,8 @@ final class VoiceBridge: NSObject, WKScriptMessageHandlerWithReply {
             reply(nil, "Invalid recording"); return
         }
 
-        counter &+= 1
+        guard counter < Int32.max else { reply(nil, "Expired"); return }
+        counter += 1
         let job = counter
         running = job
         queue.async {

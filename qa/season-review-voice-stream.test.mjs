@@ -375,3 +375,28 @@ test("A slow Mac preview cannot swallow the next two pauses or drop the last wor
   assert.ok(events.windows.at(-1).length < 2 * 16000);
   assert.equal(events.windows.at(-1).at(-1), original.at(-1));
 });
+
+for (const conversation of [false, true]) {
+  test(`Mac ${conversation ? "SDP" : "Season Review"} keeps the first long turn and only decodes the tail at Stop`, async () => {
+    const { events, capture, speech, feed, decoded } = await fixture({ live: {
+      conversation, native: () => true, ready: () => true, preview: async () => "draft",
+    } });
+    feed(320, .04);
+    feed(8, 0);
+    await tick();
+    assert.equal(events.windows.length, 1);
+    feed(190, .07);
+    feed(8, 0);
+    await tick();
+    assert.equal(events.windows.length, 2);
+    feed(18, .12);
+    const input = decoded();
+    await capture.stop();
+    assert.equal(await speech.finish(input), "part 1 part 2 part 3");
+    const [first, middle, last] = events.windows;
+    assert.deepEqual(first, input.slice(0, first.length));
+    assert.equal(middle.find(v => v > 0), Math.fround(.07));
+    assert.ok(last.length < 2.5 * 16000);
+    assert.equal(last.at(-1), input.at(-1));
+  });
+}

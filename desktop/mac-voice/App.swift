@@ -53,7 +53,10 @@ final class VoiceApplication: NSObject, NSApplicationDelegate, NSWindowDelegate,
         voice.reset()
     }
 
-    func applicationWillTerminate(_ notification: Notification) { voice.reset() }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        voice.shutdown { sender.reply(toApplicationShouldTerminate: true) }
+        return .terminateLater
+    }
 
     private func trusted(_ url: URL?) -> Bool {
         guard let url else { return false }

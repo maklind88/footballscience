@@ -27,7 +27,7 @@ tar -xzf "$cache/whisper.tar.gz" -C "$out/whisper" --strip-components=1
 cmake="$out/tools/cmake/data/bin/cmake"
 "$cmake" -S "$out/whisper" -B "$out/build" -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 -DCMAKE_OSX_ARCHITECTURES=arm64 \
-  -DBUILD_SHARED_LIBS=OFF -DGGML_METAL=OFF -DGGML_NATIVE=OFF -DWHISPER_BUILD_EXAMPLES=OFF \
+  -DBUILD_SHARED_LIBS=OFF -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_NATIVE=OFF -DWHISPER_BUILD_EXAMPLES=OFF \
   -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF -DWHISPER_CURL=OFF
 "$cmake" --build "$out/build" --target whisper -j 4
 

@@ -6,6 +6,10 @@ import rangeContracts from "../api/_lib/performance-gps-range.js";
 import checkinContracts from "../api/_lib/performance-checkins.js";
 import { createLoadPlanApi } from "../src/modules/performance/performance-load-plan-api.mjs";
 
+import platformSecurity from "../api/_lib/platform-security.js";
+
+// Each test owns a fresh rate-limit window. Requests within a test still share it.
+test.beforeEach(() => platformSecurity.rateLimitBuckets.clear());
 const { createPerformanceLoadPlanHandler } = endpoint;
 const { resolvePerformanceTeam, readPerformanceActivities, readPerformanceSources,
   readArchivedPerformancePlayer, readArchivedPerformanceSources } = sourceContracts;
@@ -67,12 +71,12 @@ async function send(handler, method, body, signedIn = true, requestedWeek = week
 }
 
 function fixture({
-  roles, tenantMatch = true, conflict = false, readActuals, readGpsSnapshots, rangeSources, readBodyReports,
+  registerRpc, roles, tenantMatch = true, conflict = false, readActuals, readGpsSnapshots, rangeSources, readBodyReports,
   readBodyPolicy = async () => null, medicalActivities = [], archivedReads, checkins, archivedLoadRecords,
 } = {}) {
   const calls = [];
   const handler = createPerformanceLoadPlanHandler({
-    readActuals, readGpsSnapshots, readBodyReports, readBodyPolicy, checkins, ...archivedReads,
+    readActuals, readGpsSnapshots, readBodyReports, readBodyPolicy, checkins, registerRpc, ...archivedReads,
     readMedicalActivities: async (from, end) => {
       calls.push({ activityRange: [from, end] });
       return medicalActivities;
@@ -462,7 +466,7 @@ test("an archived GPS baseline uses the four weeks up to the archive day when a 
     return Response.json(result.body, { status: result.status });
   });
   const baseline = await adapter.readGpsPlayerBaseline("2026-11-30", formerId, new AbortController().signal, { archived: true });
-  expect(baseline).toEqual({ status: "ready", from: "2026-10-28", through: "2026-11-24", minimumSessions: 3, metrics: {
+  expect(baseline).toEqual({ byType: {training:baseline.metrics,recovery:{},match:{}}, status: "ready", from: "2026-10-28", through: "2026-11-24", minimumSessions: 3, metrics: {
     distance: { count: 3, average: 3000 }, hsr: { count: 3, average: 300 }, sprint: { count: 3, average: 0 },
   } });
 });
@@ -579,6 +583,11 @@ test("a personal GPS baseline averages only the selected player's comparable pub
   expect(result.body).toEqual({
     ok: true, week, playerId, gpsBaseline: {
       status: "ready", from: "2026-10-26", through: "2026-11-22", minimumSessions: 3,
+      byType: {
+        training:{ distance:{count:2,average:null}, hsr:{count:1,average:null}, sprint:{count:2,average:null} },
+        match:{ distance:{count:1,average:null}, hsr:{count:1,average:null}, sprint:{count:1,average:null} },
+        recovery:{},
+      },
       metrics: { distance: { count: 3, average: 3500 }, hsr: { count: 2, average: null }, sprint: { count: 3, average: 50 } },
     },
   });
@@ -696,4 +705,39 @@ test("GPS history is tenant-scoped and ships only reviewed fields for the select
   const other = fixture({ tenantMatch: false, readActuals });
   expect((await send(other.handler, "GET", undefined, true, week, "gps-history")).status).toBe(403);
   expect(requests).toHaveLength(1);
+});
+
+test("Register validates before commit, isolates teams and rejects stale and unverified records", async () => {
+  const monday = "2025-01-06";
+  const rangeSources = {activities:[{id:activityId,type:"training",date:monday}],squadPlayerIds:new Set(["squad-athlete"])};
+  const calls = [];
+  const registerRpc = async (name,args) => {
+    calls.push([name,args]);
+    return {revision:1,changed:1,raw:"private",items:[...(args.p_entries||[]),{date:monday,playerId:"other"}]};
+  };
+  const raw = "date,playerId,activityId,minutes\n2025-01-06,squad-athlete,central-training,41";
+  const post = (options={},overrides={},kind="exposure") => send(fixture({rangeSources,registerRpc,...options}).handler,"POST",
+    {week:monday,version:1,mode:"commit",revision:0,label:"Session export",raw,teamId:"other",...overrides},true,monday,"source-register",{kind});
+  expect((await post({tenantMatch:false})).status).toBe(403);
+  expect((await post({roles:["coach"]})).status).toBe(403);
+  expect((await post({},{raw:'[{"playerId":"other","date":"2025-01-06"}]'})).status).toBe(422);
+  expect((await post({},{mode:"validate"})).body.saved).toBe(false);
+  expect((await post({},{mode:"auto"})).status).toBe(400);
+  for (const kind of ["gps","drill"]) {
+    expect((await post({}, {},kind)).status).toBe(400);
+    expect((await post({}, {mode:"validate"},kind)).status).toBe(400);
+  }
+  expect((await post({}, {raw:raw.replace("minutes","distanceKm")})).status).toBe(400);
+  expect(calls).toHaveLength(0);
+  const result = await post();
+  expect(result.status).toBe(200);
+  expect(result.body.items).toHaveLength(1);
+  expect(result.body.raw).toBeUndefined();
+  expect(calls[0][0]).toBe("performance_source_register");
+  expect(calls[0][1]).toMatchObject({p_team_id:teamId,p_actor_id:actorId,p_organization_id:organizationId,p_base:0,p_raw:raw});
+  expect(calls[0][1].p_entries[0].minutes).toEqual(41);
+  expect((await post({registerRpc:async()=>{throw Object.assign(new Error(),{code:"40001"});}})).status).toBe(409);
+  const get = roles => send(fixture({rangeSources,registerRpc,roles}).handler,"GET",undefined,true,monday,"source-register",{kind:"test",weeks:4});
+  expect((await get(["coach"])).status).toBe(403);
+  expect((await get(["performance"])).body.items).toEqual([]);
 });

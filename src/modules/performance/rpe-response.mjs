@@ -30,6 +30,22 @@ function showView(name) {
   }
 }
 
+function ownWeek(data, pending) {
+  const summary = element("article");
+  summary.append(element("h3", "My week"));
+  if (data.rpe.length) {
+    summary.append(element("p", (data.rpe.length-pending.length)+" of "+data.rpe.length+" session ratings sent"));
+  }
+  const wellnessDays = new Set(data.wellness.map(entry => entry.date));
+  summary.append(element("p", "Wellness logged on "+wellnessDays.size+" of 7 days"));
+  const distances = data.modulesUnavailable ? [] : (data.gps || []).map(r => r.distance).filter(Number.isFinite);
+  if (distances.length) {
+    const km = distances.reduce((sum, value) => sum+value,0)/1000;
+    summary.append(element("p", Number(km.toFixed(2))+" km · "+distances.length+" recorded distances this week"));
+  }
+  return summary;
+}
+
 function renderRpe(rows, week) {
   return rows.length ? rows.map(({ activityId, date, title, rating }) => {
     const entry = element("article");
@@ -128,7 +144,7 @@ async function load(confirmation = "") {
   currentLoad?.abort();
   const controller = new AbortController();
   currentLoad = controller;
-  for (const id of ["rpe", "rpe-history", "wellness", "gps"]) byId(id).replaceChildren();
+  for (const id of ["rpe", "rpe-history", "wellness", "development", "gps"]) byId(id).replaceChildren();
   byId("rpe-panel").hidden = true;
   retry.hidden = true;
   status.textContent = "Loading your week…";
@@ -140,7 +156,7 @@ async function load(confirmation = "") {
     byId("rpe").replaceChildren(...(pending.length ? renderRpe(pending, week) : []));
     byId("rpe-history").replaceChildren(...renderRpe(data.rpe.filter(({ rating }) => Number.isInteger(rating)), week));
     byId("wellness").replaceChildren(...renderWellness(data.wellness));
-    byId("development").replaceChildren(...renderDevelopment(data.development, data.modulesUnavailable));
+    byId("development").replaceChildren(ownWeek(data, pending), ...renderDevelopment(data.development, data.modulesUnavailable));
     byId("gps").replaceChildren(...renderGps(data.gps || [], data.modulesUnavailable));
     retry.hidden = !data.modulesUnavailable;
     if (!account) renderAccount(data.profile, { fillFields: true });

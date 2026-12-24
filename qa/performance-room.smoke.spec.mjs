@@ -20,7 +20,7 @@ async function boot(page, { fromSquad = false, coach = false, backend } = {}) {
     [periodizationKey]: { days: { [day]: { physicalLoad: "High", daySchedule: "Training" } } },
     [sessionKey]: { selectedDate: day, sessions: {
       [day]: { blocks: [
-        { id: "qa-block", title: "Build-up games", minutes: 25 },
+        { id: "qa-block", title: "Build-up games", minutes: 25, libraryExerciseId:"lib1" },
         { id: "qa-block-2", title: "Transition games", minutes: 35 },
       ] },
       "2026-11-17": { blocks: [{ id: "qa-block-3", title: "Previous week", minutes: 20 }] },
@@ -87,6 +87,10 @@ async function attachLoadPlanRoutes(page, entries, backend) {
     const request = route.request();
     expect(request.headers().authorization).toBe("Bearer qa-load-plan-token");
     const params = new URL(request.url()).searchParams;
+    if (params.get("view") === "source-register") {
+      return route.fulfill({json:{ok:true,kind:params.get("kind"),week:params.get("week"),revision:0,changed:0,items:[],
+        ...backend.register?.(request,params)}});
+    }
     if (params.get("view") === "gps-test-report") {
       return route.fulfill({ json: { ok: true, ...(backend.gpsTestReport?.(request) ?? { eligible: false, report: null }) } });
     }
@@ -573,6 +577,11 @@ test("Session review leads from match to training and saves only intentional pla
   await expect(playerDistance(blair)).toHaveValue("4");
   await expect(blair).toContainText("Team draft");
 
+  await editor.locator("[data-pr-bulk-unit]").selectOption("Midfielder");
+  await expect(alex.getByRole("checkbox")).toBeChecked();
+  await expect(casey.getByRole("checkbox")).toBeChecked();
+  await expect(blair.getByRole("checkbox")).not.toBeChecked();
+  await casey.getByRole("checkbox").uncheck();
   await alex.getByRole("checkbox").check();
   await blair.getByRole("checkbox").check();
   await proposal.fill("5");
@@ -745,6 +754,9 @@ test("Season Monitoring loads only the selected GPS range and shows per-player a
   const gps = room.getByRole("table", { name: "GPS averages per measured player" });
   await expect(gps.getByRole("row", { name: /^Distance/ })).toContainText("6.12 km");
   await expect(gps.getByRole("row", { name: /^Sprint distance/ })).toContainText("0 m");
+  await room.locator("[data-pr-trend]").selectOption("sprint");
+  await expect(room.locator(".pr-trend")).toContainText("Weekly Sprint distance per measured player");
+  await room.locator("[data-pr-trend]").selectOption("distance");
   await expect(room.getByText(/1 of 2 scheduled activities measured/)).toBeVisible();
   expect(await room.evaluate((root) => root.scrollWidth - root.clientWidth)).toBeLessThanOrEqual(1);
   for (const label of ["14 days", "28 days", "Season"]) {
@@ -878,12 +890,15 @@ test("a signed-in player on mobile sees their own records and submits a 1-10 RPE
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "My Development" })).toBeVisible();
   await expect(page.getByText("Scan before receiving")).toBeVisible();
+  await expect(page.getByText(/6.37 km ·/)).toBeVisible();
+  await expect(page.getByText("0 of 1 session ratings sent")).toBeVisible();
   await expect(page.getByRole("radio")).toHaveCount(10);
   await expect(page.getByRole("radio", { name: "0", exact: true })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("player-development-mobile.png") });
   await page.getByRole("radio", { name: "7", exact: true }).check();
   await page.getByRole("button", { name: "Send response" }).click();
   await expect(page.getByText("Response saved.")).toBeVisible();
+  await expect(page.getByText("1 of 1 session ratings sent")).toBeVisible();
   await page.getByRole("button", { name: "My Performance" }).click();
   await expect(page.getByText("Submitted · 7 / 10")).toBeVisible();
   await expect(page.getByText("82.5 / 100")).toBeVisible();
@@ -1004,4 +1019,127 @@ test("Coach view protects check-ins, shows paired GPS and reports quality withou
   await expect(brief.locator(".pr-brief-head")).not.toContainText("Midweek training");
   await expect.poll(() => reads).toBeGreaterThan(0);
   expect(backend.writes).toEqual([]);
+});
+
+test("Staff register previews file, saves test, pairs participation and RPE and excludes GPS inputs",async({page},testInfo)=>{
+  const writes=[];
+  const playerId="qa-player-a",activityId="qa-training";
+  const room=await boot(page,{backend:{canEdit:true,records:[],writes:[],
+    register(request,p) {
+      if (p.get("kind")==="exposure") return {items:[{date:day,playerId,activityId,minutes:34,source:"Staff"}]};
+      if (request.method()==="GET") return {};
+      const body=request.postDataJSON();
+      writes.push(body);
+      return {revision:1,changed:1,items:JSON.parse(body.raw).map(row=>({...row,source:body.label,revision:1}))};
+    },
+    checkins(req,p,entries){return {players:entries[squadKey].players,activities:[],linkedPlayerIds:[playerId],
+      wellness:[{playerId,date:day,score:81},{playerId,date:day,source:"player",sleepQuality:"4 / 5",stress:"2 / 5"}],
+      rpe:[{activityId,playerId,rating:6}]};}
+  }});
+  const click=name=>room.getByRole("button",{name,exact:true}).click();
+  await click("Players");
+  await click("Testing");
+  await click("Add physical test ›");
+  const form=room.locator("[data-pr-register]");
+  await expect(form).toContainText("weekly revision 0");
+  await form.getByLabel("Squad player").selectOption(playerId);
+  await form.getByLabel("Protocol & device").fill("Force plate A");
+  await form.getByLabel("Result",{exact:true}).fill("32.5");
+  await click("Review rows");
+  await expect(form).toContainText("1 of 1 rows validated");
+  expect(writes).toHaveLength(0);
+  await click("Confirm and save");
+  await expect(form).toContainText("32.5 cm");
+  expect(writes).toHaveLength(1);
+  await expect(form.locator('[name="kind"] option')).toHaveText(["Physical test","Participation"]);
+  await form.locator('[name="kind"]').selectOption("exposure");
+  await form.locator('[name="mode"]').selectOption("file");
+  await expect(form).toContainText("weekly revision 0");
+  await form.locator('[data-input-file]').setInputFiles({name:"example.csv",mimeType:"text/csv",
+    buffer:Buffer.from("date,playerId,activityId,Duration\n2026-11-25,qa-player-a,qa-training,51")});
+  await form.locator('[name="label"]').fill("Test device");
+  await click("Review rows");
+  await form.locator('[data-column="Duration"]').selectOption("minutes");
+  await click("Review rows");
+  await expect(form).toContainText("51 min");
+  const columnsUrl=await form.getByText("Save column mapping").getAttribute("href");
+  const template=JSON.parse(decodeURIComponent(columnsUrl.split(",")[1]));
+  expect(template.mapping.Duration).toBe("minutes");
+  expect(JSON.stringify(template)).not.toContain("qa-player-a");
+  await form.getByText("Reuse a column mapping").click();
+  await form.locator("[data-template]").setInputFiles({name:"columns.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(template))});
+  await click("Review rows");
+  await expect(form.locator('[data-column="Duration"]')).toHaveValue("minutes");
+  await click("Review rows");
+  await expect(form.getByText("Confirm and save")).toBeVisible();
+  await form.getByText("Reuse a column mapping").click();
+  await page.setViewportSize({width:1440,height:1080});
+  await room.screenshot({path:testInfo.outputPath("register.png")});
+  await form.locator('[name="mode"]').selectOption("batch");
+  const file={name:"one.csv",mimeType:"text/csv",buffer:Buffer.from("date,playerId,activityId,minutes\n2026-11-25,qa-player-a,qa-training,51")};
+  await form.locator("[data-input-file]").setInputFiles([file,{...file,name:"two.csv"}]);
+  await click("Review rows");
+  await expect(form).toContainText("Same record in file 2");
+  await expect(form.locator("[data-commit]")).toHaveCount(0);
+  await form.locator("[data-input-file]").setInputFiles([file]);
+  await click("Review rows");
+  await expect(form).toContainText("1 of 1 files checked without issues");
+  await form.locator('[name="mode"]').selectOption("paste");
+  await form.locator('[name="raw"]').fill("playerId\tdate\tactivityId\tminutes\nother\t2026-11-25\tqa-training\t70");
+  await form.locator('[name="label"]').fill("Other system");
+  await click("Review rows");
+  await expect(form).toContainText("Player outside selected squad");
+  await expect(form.locator("[data-commit]")).toHaveCount(0);
+  await form.locator("[data-link]").selectOption(playerId);
+  await click("Review rows");
+  await expect(form).toContainText("1 of 1 rows validated");
+  await form.locator('[name="label"]').fill("Updated");
+  await expect(form.locator("[data-commit]")).toHaveCount(0);
+  await click("Today");
+  await click("Participation");
+  await expect(form.getByRole("row",{name:/Alex Example/})).toContainText("204");
+  await click("Open Team week");
+  await click("Drill Library");
+  await expect(room).toContainText("Exercises in Session Planner");
+  await expect(form).toHaveCount(0);
+  await click("Workload");
+  await click("Compare");
+  const comparison=room.getByRole("region",{name:"Squad GPS comparison"});
+  await comparison.getByRole("combobox",{name:"Compare player"}).selectOption(playerId);
+  await expect(comparison.getByRole("row",{name:/^Session RPE/})).toContainText("204");
+  await expect(comparison.getByRole("row",{name:/^Imported wellness/})).toContainText("81");
+  await expect(comparison.getByRole("row",{name:/^Sleep quality/})).toContainText("4");
+  await expect(comparison.getByRole("row",{name:/^GPS time/})).toHaveCount(0);
+  await room.screenshot({path:testInfo.outputPath("staff-compare.png")});
+  expect(writes).toHaveLength(1);
+});
+
+test("Week balance separates matches, units, true zero and missing GPS",async({page},testInfo)=>{
+  const room=await boot(page,{backend:{canEdit:true,writes:[],
+    records:[5000,7000,0].map((distance,i)=>({kind:"plan",subjectKey:"player:qa-player-"+["a","b","c"][i],activityId:"qa-training",revision:1,targets:{distance,hsr:200}})),
+    gpsActuals:{status:"ready",rows:[
+      {playerId:"qa-player-a",activityId:"qa-training",metrics:{distance:4750,hsr:250},comparable:["distance"]},
+      {playerId:"qa-player-c",activityId:"qa-training",metrics:{distance:0},comparable:["distance"]},
+    ]}
+  }});
+  const click=name=>room.getByRole("button",{name,exact:true}).click();
+  await click("Week balance");
+  const summary=room.locator(".pr-balance-summary");
+  await expect(summary).toContainText("4 km");
+  await expect(summary).toContainText("2.375 km");
+  await expect(room.getByRole("row",{name:/Alex Example/})).toContainText("0.25 km left");
+  await expect(room.getByRole("row",{name:/Casey Example/})).toContainText("Met");
+  await expect(room.getByRole("row",{name:/Blair Example/})).toContainText("Incomplete");
+  await room.screenshot({path:testInfo.outputPath("balance.png")});
+  await room.locator("[data-pr-unit]").selectOption("Midfielder");
+  await expect(summary).toContainText("2.5 km");
+  await expect(room.getByText("Blair Example")).toHaveCount(0);
+  await page.setViewportSize({width:390,height:844});
+  expect(await room.evaluate(root=>root.scrollWidth-root.clientWidth)).toBeLessThanOrEqual(1);
+  await click("HSR");
+  await expect(summary).toContainText("0 paired");
+  await click("Matches");
+  await expect(room.locator(".pr-register")).toContainText("2 matches");
+  await click("References");
+  await expect(room.locator(".pr-register a")).toHaveCount(3);
 });

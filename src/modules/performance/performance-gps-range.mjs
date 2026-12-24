@@ -48,9 +48,11 @@ function value(result, unit, divisor) {
     : "—";
 }
 
-function weeklyTrend(weeks, from, through) {
-  const byWeek = new Map(weeks.map(item => [item.week, item.metrics.distance]));
-  const largest = Math.max(0, ...weeks.map(row => row.metrics.distance?.average || 0));
+function weeklyTrend(weeks, from, through, selected) {
+  const [key, name, unit, divisor] = measures.find(([key]) => key === selected) || measures[0];
+  const description = key === "distance" ? "distance" : name;
+  const byWeek = new Map(weeks.map(item => [item.week, item.metrics[key]]));
+  const largest = Math.max(0, ...weeks.map(row => row.metrics[key]?.average || 0));
   const bars = [];
   for (let monday = weekDates(from)[0]; monday <= through; monday = shiftDate(monday, 7)) {
     const data = byWeek.get(monday);
@@ -58,15 +60,15 @@ function weeklyTrend(weeks, from, through) {
     const end = shiftDate(monday, 6) > through ? through : shiftDate(monday, 6);
     const label = `${dateLabel(start)} – ${dateLabel(end)}`;
     if (!Number.isFinite(data?.average)) {
-      bars.push(`<span data-gap title="${label} · No linked distance" aria-label="${label} · No linked distance"></span>`);
+      bars.push(`<span data-gap title="${label} · No linked ${description}" aria-label="${label} · No linked ${description}"></span>`);
       continue;
     }
-    const detail = `${label} · ${number.format(data.average / 1000)} km · ${data.players} players`;
+    const detail = `${label} · ${number.format(data.average / divisor)} ${unit} · ${data.players} players`;
     bars.push(`<button type="button" aria-label="Open Team week · ${detail}" title="${detail}"
       data-pr-action="open-week" data-pr-value="${start}"><i style="height:${data.average / Math.max(1, largest) * 100}%"></i></button>`);
   }
   return `<div class="pr-trend">
-    <div class="pr-trend-key"><strong>Weekly distance per measured player</strong><span>${number.format(largest / 1000)} km</span></div>
+    <div class="pr-trend-key"><strong>Weekly ${description} per measured player</strong><span>${number.format(largest / divisor)} ${unit}</span></div>
     <div class="pr-room-trend">${bars.join("")}</div>
     <div class="pr-trend-key"><span>${dateLabel(from)}</span><span>${dateLabel(through)}</span></div>
     <p class="pr-footnote">Select a bar to open Team week. Dashes mark missing weeks. Only days within the selected range count.</p>
@@ -78,18 +80,18 @@ function renderWeekly(weeks, from, through) {
     <summary>Weekly breakdown <span>· ${weeks.length} measured weeks</span></summary>
     <div class="pr-table-wrap" tabindex="0" role="region" aria-label="Scrollable weekly GPS averages">
       <table class="pr-table" aria-label="Weekly GPS averages"><thead><tr><th scope="col">Week</th><th scope="col">Passes measured</th>
-        ${measures.slice(0, 4).map(([, label]) => `<th scope="col">${label}</th>`).join("")}</tr></thead>
+        ${measures.map(([, label]) => `<th scope="col">${label}</th>`).join("")}</tr></thead>
         <tbody>${weeks.map(({ week, activities, metrics }) => {
           const start = week < from ? from : week;
           const sunday = shiftDate(week, 6);
           const finish = sunday > through ? through : sunday;
           return `<tr><th scope="row">${dateLabel(start)} – ${dateLabel(finish)}</th><td>${activities}</td>
-            ${measures.slice(0, 4).map(([key, , unit, divisor]) => `<td>${value(metrics[key], unit, divisor)}</td>`).join("")}</tr>`;
+            ${measures.map(([key, , unit, divisor]) => `<td>${value(metrics[key], unit, divisor)}</td>`).join("")}</tr>`;
         }).join("")}</tbody></table>
     </div></details>`;
 }
 
-export function renderGpsRange(gps, { from, through }) {
+export function renderGpsRange(gps, { from, through }, selected = "distance") {
   if (!gps) return "";
   const messages = {
     loading: "Loading GPS load…",
@@ -102,7 +104,9 @@ export function renderGpsRange(gps, { from, through }) {
     <h3>Measured GPS load</h3>
     ${hasMeasurements ? `<p class="pr-footnote">${gps.all.activities} of ${gps.scheduled} scheduled activities measured ·
       ${gps.all.players} of ${gps.rosterSize} current Squad players measured</p>
-      ${weeklyTrend(gps.weeks, from, through)}
+      <label class="pr-plan-select">Weekly trend <select data-pr-trend data-pr-focus="weekly-trend">${measures.map(([id,label]) =>
+        `<option value="${id}"${id===selected ? " selected" : ""}>${label}</option>`).join("")}</select></label>
+      ${weeklyTrend(gps.weeks, from, through, selected)}
       <div class="pr-table-wrap" tabindex="0" role="region" aria-label="Scrollable GPS range averages">
         <table class="pr-table" aria-label="GPS averages per measured player"><thead>
           <tr><th scope="col">Metric</th><th scope="col">All activity</th><th scope="col">Training / recovery</th><th scope="col">Matches</th></tr>

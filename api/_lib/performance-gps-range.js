@@ -133,6 +133,13 @@ function summarizePlayerGpsBaseline(snapshots, activities, { playerId, bounds })
     ? observations.filter((row) => row?.playerId === playerId && activityWeeks.get(row.activityId) === week_start)
     : []);
   const rows = projectActuals(observations, [playerId], activityWeeks.keys());
+  const type = new Map(activities.map(a => [a.id, a.type]));
+  const byType = Object.fromEntries(["training", "recovery", "match"].map(key =>
+    [key, baselineAverages(rows.filter(row => type.get(row.activityId) === key))]));
+  return { status: "ready", ...period, metrics: baselineAverages(rows), byType };
+}
+
+function baselineAverages(rows) {
   const results = {};
   for (const metric of baselineMetrics) {
     const values = rows.filter((row) => metric === "distance" || row.comparable.includes(metric))
@@ -143,7 +150,7 @@ function summarizePlayerGpsBaseline(snapshots, activities, { playerId, bounds })
       average: count >= minimumBaselineSessions ? values.reduce((sum, value) => sum + value, 0) / count : null,
     };
   }
-  return { status: "ready", ...period, metrics: results };
+  return results;
 }
 
 module.exports = {

@@ -1,5 +1,6 @@
 @import url("./performance-session-review.css");
 @import url("./performance-workspace.css");
+@import url("./performance-register.css");
 
 #performanceWorkspace.platform-module-shell {
   width: 100%;

@@ -142,6 +142,7 @@ function renderSessionRpe(view, ratings, activity, escape) {
     <span role="status">${status}</span>
     ${activity ? `<button type="button" class="pr-plan-reference-link" data-pr-action="session-checkins"
       data-pr-value="${escape(activity.id)}" data-pr-date="${escape(activity.date)}">Manage session RPE</button>` : ""}
+    ${activity ? '<button type="button" class="pr-plan-reference-link" data-pr-action="view" data-pr-value="exposure">Minutes &amp; session load</button>' : ""}
     ${view.phase === "loading" ? "" : `<button type="button" class="pr-plan-reference-link" data-pr-action="checkins-refresh"
       data-pr-focus="review-rpe-refresh">Refresh RPE</button>`}
   </div>`;

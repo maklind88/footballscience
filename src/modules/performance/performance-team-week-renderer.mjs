@@ -1,3 +1,4 @@
+import { positionGroup } from "./performance-squad-roster.mjs";
 import { availabilityLabels, dateLabel, participationStatus } from "./performance-overview.mjs";
 import { activityFormKey, averageLoad, loadMetrics, parseLoadInput, planningRole, playerTargetInputPrefix, summarizeLoadTargets, summarizeSquadWeek } from "./performance-load-plan.mjs";
 import { amountInput, dayAndActivity, metricHeader } from "./performance-load-plan-fields.mjs";
@@ -55,6 +56,15 @@ function activityPicker(days, activityId, escape, editableActivity) {
   </label>`;
 }
 
+function unitPicker(players, escape) {
+  const units = [...new Set(players.map(p => positionGroup(p)).filter(Boolean))];
+  if (!units.length) return "";
+  return `<label class="pr-plan-select"><span>Select by unit</span><select data-pr-bulk-unit>
+    <option value="">Select players</option>
+    ${units.map(unit => `<option value="${escape(unit)}">${escape(unit)}</option>`).join("")}
+  </select></label>`;
+}
+
 function activityEditor(context) {
   const { escape, draft, players, teamPlayers, days, activityId, editableActivity, readTeamInput, status, feedbackForm, gps, showGps,
     reviewMode = false, review, recommendation, getTargetSource, matchGps } = context;
@@ -77,7 +87,7 @@ function activityEditor(context) {
     const measured = showGps ? gps.getActual(player.id, activity.id) : null;
     const name = escape(player.name);
     const groupSelector = reviewMode
-      ? `<input type="checkbox" class="pr-review-select-player" name="selected-player" value="${escape(player.id)}" aria-label="Select ${name} for group targets">`
+      ? `<input type="checkbox" class="pr-review-select-player" data-pr-role="${escape(positionGroup(player))}" name="selected-player" value="${escape(player.id)}" aria-label="Select ${name} for group targets">`
       : "";
     return `<tr><th scope="row"><div class="pr-review-player-name">${groupSelector}<span>${name}${role ? `<small class="pr-team-role">${escape(role)}</small>` : ""}</span></div></th>
       ${match ? `<td>${matchExposure(matchGps, player.id, match)}</td>` : ""}
@@ -109,6 +119,7 @@ function activityEditor(context) {
           }).join("")}
         </div>
         <div class="pr-review-bulk-actions">
+          ${reviewMode ? unitPicker(teamPlayers, escape) : ""}
           <button type="button" data-pr-action="plan-team-fill" class="pr-team-secondary">Fill empty targets</button>
           ${reviewMode ? '<button type="button" data-pr-action="plan-team-fill-selected" class="pr-team-secondary">Replace targets for selected players</button>' : ""}
         </div>

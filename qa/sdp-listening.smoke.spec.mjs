@@ -3,38 +3,65 @@ import { setup, staffId } from "./helpers/sdp-workflow-fixture.mjs";
 
 const question = "How did training go?";
 const answer = "The players led the feedback today.";
+const last = "Vi tränar rest defence.";
+const spoken = "Hur gick träningen? Spelarna gav varandra feedback.";
 const late = "This late callback belongs to the wrong session.";
 
-async function listening(page, language = "en-US") {
+async function listening(page) {
   await page.addInitScript(() => {
-    const capture = window.qaSpeech = { starts: [], active: false, stopped: 0 };
-    window.SpeechRecognition = class {
-      static async available(options) { return options.processLocally ? "available" : "unavailable"; }
-      set processLocally(value) { this.local = value; }
-      get processLocally() { return this.local; }
+    const capture = window.qaSpeech = { starts: 0, active: false, stopped: 0, clips: [], runs: [] };
+    window.SpeechRecognition = window.webkitSpeechRecognition = undefined;
+    Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async () => {
+      capture.starts++;
+      capture.active = true;
+      const track = { stop() { capture.stopped++; capture.active = false; } };
+      return { getTracks: () => [track] };
+    } } });
+    const schedule = window.setTimeout.bind(window);
+    window.setTimeout = (callback, delay, ...args) => {
+      if (delay === 90_000 && capture.active) capture.rotate = callback;
+      return schedule(callback, delay, ...args);
+    };
+    window.MediaRecorder = class {
       start() {
-        if (!this.local || !this.continuous) throw new Error("Expected continuous on-device speech");
-        capture.starts.push(this.lang);
-        capture.active = true;
-        // Keep a reference even after handlers detach, as with an already queued device callback.
-        const results = [], report = this.onresult;
-        capture.say = transcript => {
-          const resultIndex = results.length;
-          results.push({ isFinal: true, 0: { transcript } });
-          report({ resultIndex, results });
-        };
-        queueMicrotask(() => this.onstart?.());
+        this.state = "recording";
+        this.id = capture.clips.push([]);
       }
       stop() {
-        capture.active = false;
-        capture.stopped++;
-        const say = capture.say;
-        setTimeout(() => {
-          if (capture.tail) say(capture.tail);
-          this.onend?.();
-        }, 25);
+        this.state = "inactive";
+        const send = () => {
+          if (capture.tail) capture.clips[this.id - 1].push(capture.tail);
+          this.ondataavailable({ data: new Blob([String(this.id)], { type: "audio/webm" }) });
+          this.onstop();
+        };
+        if (capture.hold) {
+          capture.hold = false;
+          capture.release = send;
+        } else queueMicrotask(send);
       }
-      abort() { capture.active = false; }
+    };
+    // Tag the decoded mock samples with their clip number to catch reordering.
+    window.OfflineAudioContext = class {
+      decodeAudioData(bytes) {
+        const id = Number(new TextDecoder().decode(bytes));
+        return { numberOfChannels: 1, length: 1600, duration: .1, getChannelData: () => new Float32Array(1600).fill(id / 16) };
+      }
+    };
+    window.Worker = class {
+      terminate() {}
+      postMessage(message) {
+        const handler = this.onmessage;
+        const reply = data => queueMicrotask(() => handler({ data }));
+        if (message === "check-reflection") return reply({ type: "files", files: { "sv/config.json": new ArrayBuffer(1) } });
+        if (message.type === "load") return reply({ type: "ready" });
+        if (message.type !== "run" || message.mixedFootball !== true || "language" in message) {
+          throw new Error("Expected cached bilingual transcription");
+        }
+        const id = message.samples[0] * 16;
+        capture.runs.push(id);
+        capture.reply = text => reply({ type: "result", text });
+        if (!capture.defer) capture.reply(capture.clips[id - 1].join(" "));
+      }
     };
   });
   const writes = [], leaked = [];
@@ -43,7 +70,7 @@ async function listening(page, language = "en-US") {
       writes.push(request.postDataJSON().command);
     }
     const body = request.postData() || "";
-    if ([question, answer, late].some(text => body.includes(text) || request.url().includes(encodeURIComponent(text)))) {
+    if ([question, answer, last, spoken, late].some(text => body.includes(text) || request.url().includes(encodeURIComponent(text)))) {
       leaked.push(new URL(request.url()).pathname);
     }
   });
@@ -53,20 +80,19 @@ async function listening(page, language = "en-US") {
     const { active, starts, stopped } = window.qaSpeech;
     return { active, starts, stopped };
   });
-  const say = words => page.evaluate(text => window.qaSpeech.say(text), words);
+  const say = words => page.evaluate(text => window.qaSpeech.clips.at(-1).push(text), words);
   async function privacy() {
     expect(leaked).toEqual([]);
     expect(await page.evaluate(words => [localStorage, sessionStorage].some(store =>
-      Object.values(store).some(value => words.some(word => value.includes(word)))), [question, answer, late])).toBe(false);
+      Object.values(store).some(value => words.some(word => value.includes(word)))), [question, answer, last, spoken, late])).toBe(false);
     expect(fixture.errors).toEqual([]);
   }
   await click("Start conversation with QA Assistant");
-  await click("Start listening", dialog);
-  await dialog.getByLabel("Spoken language").selectOption(language);
-  expect((await status()).starts).toEqual([]);
+  await click("Record", dialog);
+  expect((await status()).starts).toBe(0);
   await click("Everyone agrees · Start", dialog);
-  await expect(dialog.getByRole("button", { name: "Stop listening", exact: true })).toBeVisible();
-  expect(await status()).toMatchObject({ active: true, starts: [language] });
+  await expect(dialog.getByRole("button", { name: /^Stop 0:\d\d$/ })).toBeVisible();
+  expect(await status()).toMatchObject({ active: true, starts: 1 });
   return { ...fixture, say, status, privacy, writes };
 }
 
@@ -79,7 +105,7 @@ test("Only the reviewed summary is saved after consent, final speech and questio
   await expect(summary).toBeEditable();
   await expect(summary).not.toHaveValue("");
   expect(await summary.getAttribute("name")).toBeFalsy();
-  expect(await status()).toEqual({ active: false, starts: ["en-US"], stopped: 1 });
+  expect(await status()).toEqual({ active: false, starts: 1, stopped: 1 });
   await expect(field("notes")).toHaveValue("");
   for (const [label, text] of [["Questions & transcript", question], ["Transcript · not saved", answer]]) {
     const toggle = dialog.locator("summary").filter({ hasText: label });
@@ -97,23 +123,77 @@ test("Only the reviewed summary is saved after consent, final speech and questio
   await privacy();
 });
 
+test("Consecutive clips share one microphone and reach review in order including the final words", async ({ page }) => {
+  const { click, dialog, say, status, writes, privacy } = await listening(page);
+  await say(question);
+  await page.evaluate(() => {
+    window.qaSpeech.hold = true;
+    window.qaSpeech.rotate();
+  });
+  await say(answer);
+  await page.evaluate(() => window.qaSpeech.rotate());
+  await say(last);
+  expect(await status()).toEqual({ active: true, starts: 1, stopped: 0 });
+  // Deliver clip one after clip two, then finish during the third clip.
+  await page.evaluate(() => window.qaSpeech.release());
+  await dialog.locator("[data-dictate]").click();
+  const parts = dialog.getByLabel("Recording part");
+  await expect(parts.locator("option")).toHaveCount(3);
+  const clip = dialog.getByLabel("Temporary recording");
+  const first = await clip.getAttribute("src");
+  await parts.selectOption({ index: 2 });
+  await expect(clip).toHaveAttribute("src", /^blob:/);
+  expect(await clip.getAttribute("src")).not.toBe(first);
+  await click("Finish conversation", dialog);
+  await expect(dialog.locator(".sd-review-source details p")).toHaveText([question, answer, last].join(" "));
+  expect(await page.evaluate(() => window.qaSpeech.runs)).toEqual([1, 2, 3]);
+  expect(await status()).toEqual({ active: false, starts: 1, stopped: 1 });
+  expect(writes).toEqual([]);
+  await privacy();
+});
+
+test("After a pause another consenting recording keeps both clips, without repeating words", async ({ page }) => {
+  const { click, dialog, say, status, writes, privacy } = await listening(page);
+  await say(question);
+  await click("Pause", dialog);
+  await click("Resume conversation");
+  const text = dialog.getByLabel("Temporary transcript");
+  await expect(text).toHaveValue(question);
+  await click("Record", dialog);
+  expect((await status()).starts).toBe(1);
+  await click("Everyone agrees · Start", dialog);
+  await expect(dialog.locator("[data-dictate]")).toHaveText(/Stop/);
+  await say(answer);
+  await dialog.locator("[data-dictate]").click();
+  await expect(text).toHaveValue(question + "\n" + answer);
+  const parts = dialog.getByLabel("Recording part");
+  await expect(parts.locator("option")).toHaveCount(2);
+  await expect(parts).toHaveJSProperty("selectedIndex", 1);
+  await parts.selectOption({ index: 0 });
+  expect(await page.evaluate(() => window.qaSpeech.runs)).toEqual([1, 2]);
+  expect(await status()).toEqual({ active: false, starts: 2, stopped: 2 });
+  expect(writes).toEqual([]);
+  await privacy();
+});
+
 for (const action of ["Pause", "Escape", "Back to preparation"]) {
   test(action + " disconnects listening and re-entry never reopens the microphone", async ({ page }) => {
-    const { click, dialog, field, say, status, writes, privacy } = await listening(page, "sv-SE");
+    const { click, dialog, field, say, status, writes, privacy } = await listening(page);
     await click("Add note", dialog);
     await field("notes").fill("Ledaren skrev detta.");
-    await say("Hur gick träningen? Spelarna gav varandra feedback.");
+    await say(spoken);
     if (action === "Escape") await page.keyboard.press("Escape");
     else await click(action, dialog);
     await expect.poll(status).toMatchObject({ active: false });
     if (action === "Back to preparation") await click("Conversation Mode", dialog);
     else await click("Resume conversation");
-    await say(late);
-    await expect(dialog.getByRole("button", { name: "Stop listening" })).toHaveCount(0);
+    await expect(dialog.getByLabel("Temporary transcript")).toHaveValue(spoken);
+    await page.evaluate(text => window.qaSpeech.reply(text), late);
+    await expect(dialog.locator("[data-dictate]")).toHaveText("Record");
     await expect(field("notes")).toHaveValue("Ledaren skrev detta.");
     await click("Finish conversation", dialog);
     await expect(dialog.locator(".sd-close-heading")).toBeVisible();
-    expect((await status()).starts).toEqual(["sv-SE"]);
+    expect((await status()).starts).toBe(1);
     await expect(dialog).not.toContainText(late);
     expect(await dialog.locator("textarea").evaluateAll((fields, text) =>
       fields.some(field => field.value.includes(text)), late)).toBe(false);
@@ -125,6 +205,12 @@ for (const action of ["Pause", "Escape", "Back to preparation"]) {
 test("Losing staff access disconnects listening and keeps another person's editor clean", async ({ page }) => {
   const { root, click, dialog, say, status, data, writes, privacy, field } = await listening(page);
   await say(question);
+  // Hold the result from the previous segment while the next one is still recording.
+  await page.evaluate(() => {
+    window.qaSpeech.defer = true;
+    window.qaSpeech.rotate();
+  });
+  await expect.poll(() => page.evaluate(() => window.qaSpeech.runs)).toEqual([1]);
   data.staff = data.staff.filter(s => s.id !== staffId);
   delete data.plans[staffId];
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
@@ -132,14 +218,14 @@ test("Losing staff access disconnects listening and keeps another person's edito
   await expect.poll(status).toMatchObject({ active: false });
   await expect(root).not.toContainText("QA Assistant");
   await click("Start conversation with QA Manager");
-  await say(late);
+  await page.evaluate(text => window.qaSpeech.reply(text), late);
   await click("Finish conversation", dialog);
   await expect(dialog.locator(".sd-close-heading")).toBeVisible();
   await expect(dialog.getByLabel("Suggested summary")).toHaveCount(0);
   await expect(field("notes")).toHaveValue("");
   await expect(dialog).not.toContainText(question);
   await expect(dialog).not.toContainText(late);
-  expect((await status()).starts).toEqual(["en-US"]);
+  expect((await status()).starts).toBe(1);
   expect(writes).toEqual([]);
   await privacy();
 });
@@ -162,6 +248,7 @@ test("Tab hiding stops listening and a booking cannot bypass the draft review", 
     delete document.hidden;
   });
   expect((await status()).active).toBe(false);
+  await expect(dialog.getByLabel("Temporary transcript")).toHaveValue(question);
   await click("Back to preparation", dialog);
   await dialog.locator("[data-booking-settings] > summary").click();
   await click("Save", dialog);
@@ -206,7 +293,7 @@ test("Listening keeps notes out of the way and preserves a manual note between q
   await expect(dialog.locator("[data-question-count]")).toHaveText("Question 3 of 3");
   await expect(dialog.getByRole("button", {name: "Finish conversation"})).toBeVisible();
   await expect(dialog.getByRole("button", {name: "Next question"})).toHaveCount(0);
-  await click("Stop listening", dialog);
+  await dialog.locator("[data-dictate]").click();
   await expect(dialog.getByRole("button", {name: "Agree next steps"})).toBeVisible();
   await expect(notes).toBeVisible();
   await expect(notes).toHaveValue(note);

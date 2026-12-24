@@ -246,8 +246,8 @@ export function bindConversation(editor, model, launch) {
       displayQuestion(el.querySelector("[data-live-view]"), readPriorities(el), mode === "next" ? 1 : -1);
     } else if (mode === "finish" && editor.listener) {
       const listener = editor.listener;
-      listener.stop().then(() => {
-        if (el.open && el.isConnected && editor.listener === listener && el.classList.contains("sd-in-session")) toggle(mode);
+      listener.stop().then(ready => {
+        if (ready && el.open && el.isConnected && editor.listener === listener && el.classList.contains("sd-in-session")) toggle(mode);
       });
     } else {
       if (mode === "back") editor.listener?.interrupt();

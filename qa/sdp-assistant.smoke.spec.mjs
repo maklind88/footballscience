@@ -10,8 +10,8 @@ async function draft(page, example) {
   const { click, dialog, field } = ui;
   await click("Start conversation with QA Assistant");
   await field("notes").fill("Keep this written note.");
-  await click("Start listening", dialog);
-  await dialog.getByLabel("Spoken language").selectOption("sv-SE");
+  await click("Record", dialog);
+  await expect(dialog.getByLabel("Spoken language")).toHaveCount(0);
   await click("Use text instead", dialog);
   await dialog.getByLabel("Temporary transcript").fill(example);
   await click("Finish conversation", dialog);

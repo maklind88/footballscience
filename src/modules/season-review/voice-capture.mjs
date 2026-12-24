@@ -1,18 +1,21 @@
 const sampleRate = 16_000;
 const maxBytes = 12 * 1024 * 1024;
+const maxConversationBytes = 125 * 1024 * 1024;
+export const hasClipSpace = retained => retained + maxBytes <= maxConversationBytes;
 const tooLarge = () => new Error("Recording too large. Try a shorter reflection.");
 const unavailable = () => new Error("Could not record audio. Check your microphone and try again.");
 
-// The caller owns the two-minute timer and aborts when the editor closes.
-export async function startCapture(view, { signal, onEnded, onStream }) {
+// The caller owns the session timer and aborts when the editor closes.
+export async function startCapture(view, { signal, onEnded, onStream, onSegment, retainedBytes = 0 }) {
   signal.throwIfAborted();
   if (!view.MediaRecorder || !view.navigator.mediaDevices?.getUserMedia) throw unavailable();
   const stream = await view.navigator.mediaDevices.getUserMedia({ audio: true });
   try {
     // Permission can arrive after the coach has left the editor.
     signal.throwIfAborted();
-    const recorder = new view.MediaRecorder(stream);
-    const capture = record(view, recorder, stream.getTracks(), signal, onEnded);
+    const capture = typeof onSegment === "function"
+      ? continuous(view, stream, signal, onEnded, onSegment, retainedBytes)
+      : record(view, new view.MediaRecorder(stream), stream.getTracks(), signal, onEnded);
     // Streaming is optional. MediaRecorder remains responsible for this stream.
     try { onStream?.(stream); } catch { /* The complete recording is still available. */ }
     return capture;
@@ -22,7 +25,106 @@ export async function startCapture(view, { signal, onEnded, onStream }) {
   }
 }
 
-function record(view, recorder, tracks, signal, onEnded) {
+// MediaRecorder timeslices alone may lack container headers. Finalize each clip
+// and start a new recorder on the same stream before waiting for the last data.
+function continuous(view, stream, signal, onEnded, onSegment, retainedBytes) {
+  const tracks = stream.getTracks();
+  const scope = new AbortController();
+  const now = () => view.performance?.now() ?? Date.now();
+  let total = retainedBytes;
+  let started;
+  let active;
+  let timer;
+  let rotated = false;
+  let released = false;
+  let failure;
+  let result;
+  let delivered = Promise.resolve();
+
+  function release() {
+    if (released) return;
+    released = true;
+    view.clearTimeout(timer);
+    for (const track of tracks) {
+      track.removeEventListener?.("ended", interrupted);
+      track.removeEventListener?.("mute", interrupted);
+      track.stop();
+    }
+  }
+
+  function fail(error = unavailable()) {
+    if (failure) return;
+    failure = error;
+    signal.removeEventListener("abort", abort);
+    scope.abort(error);
+    release();
+    if (!result && !signal.aborted) onEnded(error);
+  }
+
+  function abort() { fail(signal.reason); }
+  function interrupted() {
+    if (released) return;
+    // The device may stop before its final data event. Release it now, but
+    // let the editor retrieve the same final clip even if it responds later.
+    stop().catch(() => {});
+    onEnded(unavailable());
+  }
+
+  function recorderEnded(error) {
+    // Some browsers finalize the recorder before emitting track.ended.
+    if (error) fail(error);
+    else interrupted();
+  }
+
+  function acceptBytes(size) {
+    total += size;
+    return total <= maxConversationBytes;
+  }
+
+  function begin() {
+    // Only the session owns the tracks. Stopping a clip leaves them live.
+    active = record(view, new view.MediaRecorder(stream), [], scope.signal, recorderEnded, acceptBytes);
+    started = now();
+    timer = view.setTimeout(rotate, 90_000);
+  }
+
+  function rotate() {
+    if (released) return;
+    const part = active.stop();
+    delivered = Promise.all([delivered, part]).then(([, blob]) => {
+      scope.signal.throwIfAborted();
+      onSegment(blob);
+    }).catch(fail);
+    rotated = true;
+    try { begin(); } catch (error) { fail(error); }
+  }
+
+  function stop() {
+    if (result) return result;
+    if (failure) return result = Promise.reject(failure);
+    const last = active.stop(rotated && now() - started < 1000);
+    result = Promise.all([delivered, last]).then(([, blob]) => {
+      scope.signal.throwIfAborted();
+      return blob;
+    }).catch(error => {
+      fail(error);
+      throw error;
+    }).finally(() => signal.removeEventListener("abort", abort));
+    release();
+    return result;
+  }
+
+  if (!tracks.length || tracks.some(track => track.readyState === "ended" || track.muted)) throw unavailable();
+  begin();
+  signal.addEventListener("abort", abort, { once: true });
+  for (const track of tracks) {
+    track.addEventListener?.("ended", interrupted);
+    track.addEventListener?.("mute", interrupted);
+  }
+  return { stop };
+}
+
+function record(view, recorder, tracks, signal, onEnded, acceptBytes) {
   const chunks = [];
   let bytes = 0;
   let stopping = false;
@@ -51,13 +153,14 @@ function record(view, recorder, tracks, signal, onEnded) {
     if (!stopping) release();
     if (error) chunks.length = 0;
     finish(error);
-    if (unexpected) onEnded();
+    if (unexpected) onEnded(error);
   }
 
-  function stop() {
+  function stop(allowEmpty = false) {
     if (!result) result = ended.then(error => {
       if (error) throw error;
       signal.throwIfAborted();
+      if (!bytes && allowEmpty) return null;
       if (!bytes) throw unavailable();
       const blob = new view.Blob(chunks, { type: chunks[0].type || recorder.mimeType });
       chunks.length = 0;
@@ -75,7 +178,7 @@ function record(view, recorder, tracks, signal, onEnded) {
   recorder.ondataavailable = ({ data }) => {
     if (finished || !data?.size) return;
     bytes += data.size;
-    if (bytes > maxBytes) return settle(tooLarge());
+    if (bytes > maxBytes || (acceptBytes && !acceptBytes(data.size))) return settle(tooLarge());
     chunks.push(data);
   };
   recorder.onstop = () => settle();
@@ -102,5 +205,5 @@ export async function decodeSpeech(view, blob) {
   for (const sample of samples) {
     if (Math.abs(sample) > .003 && ++audible >= sampleRate * .05) return samples;
   }
-  throw new Error("No clear audio. Try speaking closer to the microphone.");
+  throw Object.assign(new Error("No clear audio. Try speaking closer to the microphone."), { code: "NO_SPEECH" });
 }

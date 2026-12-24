@@ -156,7 +156,7 @@
 /* Keep setup and the temporary transcript out of the main conversation until requested. */
 .sdp .sd-listening { margin: 0 0 .72rem; }
 .sdp .sd-listening .sd-line { gap: .45rem .8rem; justify-content: start; }
-.sdp .sd-listening button[data-listen] {
+.sdp .sd-listening button[data-dictate] {
   display: inline-flex; align-items: center; gap: .45rem; color: var(--sd-accent);
   background: var(--sd-mint); border: 0; padding: .5rem .8rem;
 }
@@ -164,18 +164,26 @@
 .sdp .sd-listening[data-active] .sd-line {
   padding: .15rem .65rem; gap: .5rem; border-radius: .75rem; background: var(--sd-mint);
 }
-.sdp .sd-listening[data-active] [role=status] {
-  order: -2; font-size: .86rem; color: var(--sd-accent); font-weight: 650;
+.sdp .sd-listening :is(.sr-speech-info, .sr-clip) {
+  display: flex; align-items: center; gap: .4rem .65rem; flex-wrap: wrap; width: 100%;
 }
+.sdp .sd-listening .sr-speech-info small { flex: 1 1 12rem; }
+.sdp .sd-listening .sr-clip { margin-top: .55rem; }
+.sdp .sd-listening .sr-clip audio { flex: 1 1 13rem; width: 100%; height: 2.6rem; }
+.sdp .sd-listening .sr-clip button { border: 0; background: transparent; color: var(--sd-accent); }
+.sdp .sd-listening[data-active] .sr-clip { display: none; }
+.sdp .sd-listening[data-active] .sr-speech-info {
+  order: -1; width: auto; font-weight: 650;
+}
+.sdp .sd-listening[data-active] [role=status] { font-size: .86rem; color: var(--sd-accent); }
 .sdp .sd-listening[data-active] [role=status]::before {
   content: ""; display: inline-block; width: .52rem; height: .52rem; border-radius: 50%;
   margin-right: .4rem; background: #c53138; vertical-align: .05rem;
 }
-.sdp .sd-listening[data-active] [data-mic-time] { order: -1; font-size: .85rem; }
 .sdp .sd-listening[data-active] [data-note-toggle] {
   display: inline-flex; align-items: center; gap: .35rem; margin-left: auto;
 }
-.sdp .sd-listening[data-active] button[data-listen] {
+.sdp .sd-listening[data-active] button[data-dictate] {
   background: transparent; color: var(--sd-ink); padding-inline: .35rem;
 }
 .sdp .sd-listening[data-active] details { display: none; }
@@ -185,17 +193,17 @@
   .sdp .sd-listening[data-active] .sd-line { padding-inline: .35rem; gap: .25rem; }
   .sdp .sd-listening[data-active] [data-note-toggle] svg { display: none; }
 }
-.sdp .sd-listening[data-active] button[data-listen] svg { display: none; }
-.sdp .sd-listening[data-active] button[data-listen]::before {
+.sdp .sd-listening[data-active] button[data-dictate] svg { display: none; }
+.sdp .sd-listening[data-active] button[data-dictate]::before {
   content: ""; width: .65rem; height: .65rem; border-radius: .14rem; background: currentColor;
 }
-.sdp [data-mic-time] { font-variant-numeric: tabular-nums; font-weight: 600; }
-.sdp .sd-listening :is([data-consent], [data-pack]) {
+.sdp [data-dictate] { font-variant-numeric: tabular-nums; font-weight: 600; }
+.sdp .sd-listening [data-consent] {
   margin-top: .45rem; padding: .85rem 1rem; background: var(--sd-soft); border-radius: .75rem;
 }
 .sdp .sd-listening select { width: auto; }
 .sdp .sd-listening p { margin-block: .35rem .8rem; font-size: .89rem; }
-.sdp .sd-listening [data-agree], .sdp .sd-listening [data-pack] button {
+.sdp .sd-listening [data-agree], .sdp .sd-listening [data-speech-setup] {
   background: var(--sd-primary); color: var(--sd-on-primary);
 }
 .sdp .sd-listening details { margin-top: .5rem; }

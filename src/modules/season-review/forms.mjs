@@ -1,3 +1,4 @@
+import { recordButton, voiceStatus, voiceClip } from "./voice-controls.mjs";
 import { categories, continuationSeasons, sources, directions, summaryTopics } from "./domain.mjs";
 import { cadences } from "./cadence.mjs";
 import { renderNoteHistory, savedSummary } from "./summary.mjs";
@@ -75,19 +76,12 @@ export function reflection({ model, season, today }, note, idp) {
         <div class="sr-between">
           <label for="sr-observation">Reflection</label>
           <div class="sr-tools sr-voice">
-            <button type="button" data-dictate>${icon("mic")}<span>Record</span></button>
+            ${recordButton(icon("mic"))}
           </div>
         </div>
-        <div class="sr-speech-info" hidden>
-          <small role="status" data-speech-status></small>
-          <button type="button" class="sr-link" data-speech-setup hidden>Download</button>
-        </div>
+        ${voiceStatus}
         <textarea name="observation" id="sr-observation" placeholder="What do you want to remember?" maxlength="4000" rows="7" required>${e(note?.text)}</textarea>
-        <div class="sr-tools sr-clip" hidden>
-          <audio controls preload="metadata" controlslist="nodownload noplaybackrate" aria-label="Temporary recording"></audio>
-          <button type="button" class="sr-link" data-speech-retry hidden>Retry</button>
-          <button type="button" class="sr-link" data-speech-clear>Remove audio</button>
-        </div>
+        ${voiceClip}
       </div>
       <div class="sr-compose-actions">
         ${canPlan ? '<label class="sr-confirm"><input type="checkbox" name="plan">Plan a follow-up</label>' : ""}

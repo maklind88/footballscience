@@ -4,8 +4,7 @@ import { homeIcon } from "./home-icons.mjs";
 export function renderHomeNotificationMount() {
   return `<section class="home-notifications" aria-label="Notifications" data-home-notifications>
     <header>
-      <span class="home-symbol is-bell">${homeIcon("bell")}</span>
-      <span class="home-notice-count" hidden></span>
+      <span class="home-symbol is-bell">${homeIcon("bell")}<span class="home-notice-count" hidden></span></span>
       <button type="button" data-notices-all aria-haspopup="dialog">View all ${homeIcon("right")}</button>
     </header>
     <div class="home-notice-body" aria-live="polite"><p role="status">Checking notifications…</p></div>
@@ -40,7 +39,7 @@ function details(row) {
 }
 
 // The bell owns permissions, read receipts and navigation. A preview never marks a row read.
-export function createHomeNotifications({ doc, openAll, onRead, onHistory }) {
+export function createHomeNotifications({ doc, openAll, onRead }) {
   let root, selected, owner, lastMarkup, partial;
   let preview = [];
 
@@ -59,7 +58,6 @@ export function createHomeNotifications({ doc, openAll, onRead, onHistory }) {
     const button = event.target.closest("button");
     if (!button || !root?.contains(button)) return;
     if (button.hasAttribute("data-notices-all")) return openAll();
-    if (button.hasAttribute("data-reflections")) return onHistory(owner);
     if (button.hasAttribute("data-notice-index")) {
       selected = preview?.[Number(button.dataset.noticeIndex)];
       if (selected?.kind === "training-review" || (selected?.kind === "reflections" && selected.playerId)) {
@@ -97,10 +95,6 @@ export function createHomeNotifications({ doc, openAll, onRead, onHistory }) {
     partial = status.partial;
     preview = rows?.slice(0, 3) ?? null;
     if (!root) return;
-    const history = root.querySelector("[data-reflections]");
-    if (!status.canReflect) history?.remove();
-    else if (!history) root.querySelector("[data-notices-all]").insertAdjacentHTML("beforebegin",
-      `<button type="button" data-reflections aria-haspopup="dialog">${homeIcon("history")}Reflections</button>`);
     if (selected) selected = preview?.find(row => row.key === selected.key && row.title === selected.title);
     const count = root.querySelector(".home-notice-count");
     count.hidden = !rows?.length;

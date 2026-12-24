@@ -14,6 +14,7 @@
 }
 
 .home-notifications .is-bell {
+  position: relative;
   background: color-mix(in srgb, var(--home-link) 10%, var(--home-paper));
   color: var(--home-link);
   width: 2.2rem;
@@ -26,16 +27,23 @@
 .home-notifications .is-due { background: #fff3db; color: #9b5807; }
 .home-notifications .is-update { background: #e9f1ff; color: #2c5895; }
 .home-notice-count:not([hidden]) {
+  position: absolute;
+  inset: -.2rem -.2rem auto auto;
   display: grid;
   place-items: center;
-  background: var(--home-link);
-  color: var(--home-paper);
-  font-size: .74rem;
-  font-weight: 650;
-  min-width: 1.32rem;
-  height: 1.32rem;
-  padding-inline: .3rem;
-  border-radius: 1rem;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 1.05rem;
+  aspect-ratio: 1;
+  padding: .14rem;
+  border-radius: 50%;
+  outline: 2px solid var(--home-paper);
+  background: var(--fs-accent);
+  color: #fff;
+  font-size: .66rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 .home-coach-day .home-notifications header button {
@@ -47,7 +55,6 @@
 }
 
 .home-notifications header button svg { width: .92rem; }
-.home-coach-day .home-notifications [data-reflections] + button { margin-left: .15rem; }
 .home-notice-detail ul { list-style: none; padding: 0; margin: 0; width: 100%; max-height: 10rem; overflow: auto; }
 .home-notice-detail li button { width: 100%; justify-content: space-between; text-align: left; }
 .home-notice-body { display: grid; flex: 1; min-width: 0; }
@@ -102,7 +109,6 @@
 @container home-notices (max-width: 21rem) {
   .home-coach-day .home-notifications .home-notice { gap: .55rem; }
   .home-notifications header { gap: .4rem; flex-wrap: wrap; }
-  .home-notifications [data-reflections] svg { display: none; }
 }
 @media (pointer: coarse) {
   .home-coach-day .home-notifications button { min-height: 44px; }

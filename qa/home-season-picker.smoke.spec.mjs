@@ -318,7 +318,44 @@ test("Home preview under Next Match reads one reminder only on confirmation and 
   await dialog.locator("[data-ack]").click();
   await page.keyboard.press("Escape");
   await expect(card.getByRole("status")).toContainText("up to date");
+  await expect(card.locator(".home-notice-count")).toBeHidden();
   await expect(bell).not.toHaveAttribute("data-unread");
+});
+
+test("The Home counter sits on the bell and history is available inside View all", async ({ page, baseURL }, info) => {
+  const feed = { canReflect: true, notices: [scheduleChanges()[0]] };
+  await openHome(page, baseURL, { role: "coach", feed });
+  const card = page.locator("[data-home-notifications]");
+  const badge = card.locator("header .is-bell .home-notice-count");
+  const history = page.getByRole("dialog", { name: "Notifications" });
+  for (const width of [1180, 390]) {
+    await page.setViewportSize({ width, height: 763 });
+    await expect(card.locator("header button")).toHaveCount(1);
+    await expect(card.locator("header")).not.toContainText("Reflections");
+    await expect(badge).toHaveText(String(feed.notices.length));
+    await expect(badge).toHaveCSS("border-radius", "50%");
+    const geometry = await badge.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      const bell = el.parentElement.getBoundingClientRect();
+      return { round: Math.abs(box.width - box.height) < 1,
+        corner: box.right > bell.right && box.top < bell.top && box.left > bell.left + bell.width / 2,
+        fits: el.scrollWidth <= el.clientWidth };
+    });
+    expect(geometry).toEqual({ round: true, corner: true, fits: true });
+    await card.screenshot({ path: info.outputPath("home-badge-" + width + ".png") });
+    await card.getByRole("button", { name: "View all" }).click();
+    await history.screenshot({ path: info.outputPath("home-all-" + width + ".png") });
+    await history.getByRole("button", { name: "Training reflections" }).click();
+    await page.locator(".home-reflections [data-close]").click();
+    await expect(badge).toHaveText(String(feed.notices.length));
+    if (width === 1180) {
+      feed.notices = Array.from({ length: 12 }, (_, i) => ({
+        ...scheduleChanges()[0], title: "Update " + i, revision: i.toString(16).repeat(64),
+      }));
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await waitForHome(page);
+    }
+  }
 });
 
 test("Bell only shows new items across tabs, reloads and workspace changes", async ({ page, baseURL, context }) => {
@@ -415,10 +452,11 @@ for (const [role, kinds, sticky] of [
     const card = page.locator("[data-home-notifications]");
     await expect(card.locator(".home-notice-count")).toHaveText("4");
     await expect(card.locator(".home-notice")).toHaveCount(3);
-    await expect(card.locator("[data-reflections]")).toHaveCount(role === "coach" ? 1 : 0);
+    await expect(card.locator("[data-reflections]")).toHaveCount(0);
     await card.screenshot({ path: info.outputPath(`home-${role}-notifications.png`) });
     const dialog = page.getByRole("dialog", { name: "Notifications" });
     await card.locator("[data-notices-all]").click();
+    await expect(dialog.locator("[data-reflections]")).toBeVisible({ visible: role === "coach" });
     await expect(dialog.locator("[data-notice-kind]")).toHaveCount(4);
     await expect(dialog.locator(`[data-notice-kind="${foreign}"]`)).toHaveCount(0);
     for (const kind of [...kinds, "schedule-change"]) {
@@ -540,7 +578,8 @@ test("Training feedback survives dismissal, reload and failed saves until the te
   await expect(bell).not.toHaveAttribute("data-unread");
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForHome(page);
-  await card.locator("[data-reflections]").click();
+  await card.locator("[data-notices-all]").click();
+  await notifications.locator("[data-reflections]").click();
   await expect(reflection.locator(".reflection-history")).toContainText(answers.worked);
   await expect(reflection).not.toContainText(thoughts.performance);
   await reflection.screenshot({ path: info.outputPath("training-history.png") });
@@ -558,7 +597,8 @@ for (const role of ["admin", "performance"]) {
   test("Individual reflections for an authorized reader are separate and read-only · " + role, async ({ page, baseURL }, info) => {
     const feed = { readers: true, reads: 0, canReflect: role === "admin", writes: [], notices: [] };
     await openHome(page, baseURL, { role, feed });
-    await page.locator("[data-reflections]").click();
+    await page.locator("[data-notices-all]").click();
+    await page.getByRole("dialog", { name: "Notifications" }).locator("[data-reflections]").click();
     const dialog = page.locator(".home-reflections");
     if (role === "admin") {
       await expect(dialog.locator('[name="worked"]')).toBeVisible();

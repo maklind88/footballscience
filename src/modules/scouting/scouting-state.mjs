@@ -344,7 +344,7 @@ slots,
 positions: sourceShadowXi.positions,
 meta: sourceShadowXi.meta,
 createdAt: existingActiveShadowBoard?.createdAt || sourceShadowXi.createdAt,
-updatedAt: sourceShadowXi.updatedAt || new Date().toISOString(),
+updatedAt: sourceShadowXi.updatedAt || existingActiveShadowBoard?.updatedAt || new Date().toISOString(),
 },
 slotIds
 ) || normalizeScoutingShadowBoard({ id: "default-shadow-xi", name: "My Shadow XI" }, slotIds);

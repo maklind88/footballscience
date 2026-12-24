@@ -13,7 +13,7 @@ function createManifest() {
   };
 }
 
-for (const key of ["football-medical-team-v1", "football-schedule-v1", "football-transfer-room-v1"]) {
+for (const key of ["football-medical-team-v1", "football-schedule-v1", "football-transfer-room-v1", "football-scouting-v1"]) {
 test(`a ready read retires an active ${key} lost receipt before later cache bookkeeping`, async () => {
   let release;
   const barrier = new Promise((resolve) => { release = resolve; });
@@ -52,14 +52,14 @@ test("a previously hydrated runtime waits for the active reconciliation read bef
   expect(h.syncCalls).toHaveLength(2);
 });
 
+for (const key of ["football-medical-team-v1", "football-scouting-v1"]) {
 for (const receipt of [true, false]) {
-test(`a retained Medical write waits for the active receipt read before replay (receipt: ${receipt})`, async () => {
-  const key = "football-medical-team-v1";
+test(`a retained ${key} write waits for the active receipt read before replay (receipt: ${receipt})`, async () => {
   const options = { hydrating: true, getReadScope: () => "actor-A", syncResult: { ok: true, revision: 8 } };
   const h = createServiceHarness(options);
   h.rawValues.set(key, "draft");
   h.manifest.entries[key] = { principalScope: "actor-A", pendingCentralSync: true,
-    hash: "draft", writes: 7, updatedAt: "generation-a", serverRevision: 7, pendingBaseRevision: 7 };
+    hash: "hash-5", writes: 7, updatedAt: "generation-a", serverRevision: 7, pendingBaseRevision: 7 };
   await h.service.retryCentral(() => h.manifest);
   await h.service.flushCentralStateWrites();
   expect(h.syncCalls).toEqual([]);
@@ -72,6 +72,7 @@ test(`a retained Medical write waits for the active receipt read before replay (
   expect(h.syncCalls).toEqual(receipt ? [] : [{ key, value: "draft", options: { removed: false, baseRevision: 7 } }]);
   expect(h.manifest.entries[key]).toMatchObject({ pendingCentralSync: false, serverRevision: 8 });
 });
+}
 }
 
 test("a failed deletion obtains a fresh receipt before an already scheduled retry can send", async () => {
@@ -250,11 +251,12 @@ test("failed pending metadata persistence cannot enqueue a request or report a s
   expect(h.syncCalls).toHaveLength(1);
 });
 
-for (const key of ["football-medical-team-v1", "football-schedule-v1"]) {
+for (const key of ["football-medical-team-v1", "football-schedule-v1", "football-scouting-v1"]) {
 for (const mismatch of ["none", "revision", "generation", "owner", "raw", "read-only"]) {
 test(`a queued failed ${key} write retires only an exact read-acknowledged generation (${mismatch})`, async () => {
   const cachedInfo = { source: "local-write" };
-  const h = createServiceHarness({ revision: 1, cachedInfo, syncResult: { ok: false, status: 503, reason: "Lost receipt" } });
+  const h = createServiceHarness({ revision: 1, cachedInfo, getReadScope: () => "actor-A",
+    syncResult: { ok: false, status: 503, reason: "Lost receipt" } });
   h.rawValues.set(key, "draft");
   h.manifest.entries[key] = { label: "Medical", hash: "draft", writes: 7, updatedAt: "generation-a", serverRevision: 1 };
   h.service.queueCentralStateWrite(key, "draft");
@@ -269,7 +271,8 @@ test(`a queued failed ${key} write retires only an exact read-acknowledged gener
   if (mismatch === "read-only") cachedInfo.source = "central-readonly-baseline";
   const expected = structuredClone(entry);
   await h.service.flushCentralStateWrites();
-  expect(h.syncCalls).toHaveLength(["none", "read-only"].includes(mismatch) ? 1 : 2);
+  // A Scouting retry must still own its pending generation, even when the read was not its receipt.
+  expect(h.syncCalls).toHaveLength(key === "football-scouting-v1" || ["none", "read-only"].includes(mismatch) ? 1 : 2);
   expect(h.syncStatuses.some(([, status]) => status === "saved")).toBe(mismatch === "none");
   expect(h.manifest.entries[key]).toEqual(expected);
 });
@@ -787,6 +790,7 @@ function createServiceHarness(options = {}) {
     dashboardPresentationStorageKey: "football-dashboard-presentation-mode-v1",
     scheduleStorageKey: "football-schedule-v1",
     gameplanStorageKey: "football-gameplan-v1",
+    scoutingStorageKey: "football-scouting-v1",
     sessionPlannerLocalUiState: { state: { sessionPlannerCentralSyncConflict: "existing" } },
     getSessionPlannerLocalUiState: () => ({ state: { sessionPlannerCentralSyncConflict: "existing" } }),
     sessionPlannerStorageKey: "football-session-planner-v1",
@@ -1484,7 +1488,7 @@ test("central sync runtime serializes overlapping Schedule generations and advan
   });
 });
 
-for (const key of ["football-schedule-v1", "football-gameplan-v1"]) {
+for (const key of ["football-schedule-v1", "football-gameplan-v1", "football-scouting-v1"]) {
 for (const successor of ["queued B", "newer C", "same-value C", "other owner C"]) {
 test(`${key} successor base survives acknowledgement and reload without adopting ${successor}`, async () => {
   let release;
@@ -1496,19 +1500,20 @@ test(`${key} successor base survives acknowledgement and reload without adopting
   h.service.queueCentralStateWrite(key, "A");
   const flushing = h.service.flushCentralStateWrites();
   h.rawValues.set(key, "B");
-  h.manifest.entries[key] = { hash: "B", writes: 2, updatedAt: "B-time", serverRevision: 7 };
+  const hashB = "hash-1"; // The harness hashes the one-character value by length.
+  h.manifest.entries[key] = { hash: hashB, writes: 2, updatedAt: "B-time", serverRevision: 7 };
   h.service.queueCentralStateWrite(key, "B");
   if (successor !== "queued B") {
     h.rawValues.set(key, successor === "same-value C" ? "B" : "C");
-    h.manifest.entries[key] = { ...h.manifest.entries[key], hash: successor === "same-value C" ? "B" : "C", writes: 3, updatedAt: "C-time",
+    h.manifest.entries[key] = { ...h.manifest.entries[key], hash: successor === "same-value C" ? hashB : "C", writes: 3, updatedAt: "C-time",
       principalScope: successor === "other owner C" ? "owner-C" : "owner-A", pendingBaseRevision: 4 };
   }
   release();
   await flushing;
   expect(h.syncCalls).toHaveLength(1);
   expect(h.manifest.entries[key]).toMatchObject(successor === "queued B"
-    ? { hash: "B", writes: 2, updatedAt: "B-time", pendingCentralSync: true, pendingBaseRevision: 8 }
-    : { hash: successor === "same-value C" ? "B" : "C", writes: 3, updatedAt: "C-time", pendingCentralSync: true, pendingBaseRevision: 4 });
+    ? { hash: hashB, writes: 2, updatedAt: "B-time", pendingCentralSync: true, pendingBaseRevision: 8 }
+    : { hash: successor === "same-value C" ? hashB : "C", writes: 3, updatedAt: "C-time", pendingCentralSync: true, pendingBaseRevision: 4 });
   if (successor !== "queued B") return;
   const reloaded = createServiceHarness({ getReadScope: () => "owner-A", revision: 8,
     syncKey: async ({ value, syncOptions }) => syncOptions.baseRevision === 8
@@ -1525,6 +1530,98 @@ test(`${key} successor base survives acknowledgement and reload without adopting
 });
 }
 }
+
+test("Scouting cannot replay a cached value from a different pending generation", async () => {
+  const key = "football-scouting-v1";
+  const h = createServiceHarness({ getReadScope: () => "team-A", revision: 7 });
+  h.rawValues.set(key, "older cached value");
+  h.manifest.entries[key] = { principalScope: "team-A", pendingCentralSync: true,
+    hash: "hash-5", writes: 7, serverRevision: 7, pendingBaseRevision: 7 };
+  await h.service.retryCentral(() => h.manifest);
+  await h.service.flushCentralStateWrites();
+  expect(h.syncCalls).toEqual([]);
+  expect(h.manifest.entries[key]).toMatchObject({ hash: "hash-5", pendingCentralSync: true });
+});
+
+test("Scouting access denial leaves a newer prepared generation untouched", async () => {
+  const key = "football-scouting-v1";
+  let release;
+  const barrier = new Promise(resolve => { release = resolve; });
+  const h = createServiceHarness({ getReadScope: () => "team-A", revision: 7, syncKey: () => barrier });
+  h.rawValues.set(key, "draft");
+  h.service.queueCentralStateWrite(key, "draft");
+  const flushing = h.service.flushCentralStateWrites();
+  await expect.poll(() => h.syncCalls.length).toBe(1);
+  const prepared = { ...h.manifest.entries[key], localWritePrepared: true, writes: 9, hash: "next" };
+  h.manifest.entries[key] = { ...prepared };
+  release({ ok: false, status: 403 });
+  await flushing;
+  expect(h.manifest.entries[key]).toEqual(prepared);
+});
+
+test("Scouting advances a second edit only from the receipt of its own in-flight save", async () => {
+  const key = "football-scouting-v1";
+  const h = createServiceHarness({ getReadScope: () => "team-A", revision: 7,
+    syncResults: [{ ok: true, revision: 8 }, { ok: true, revision: 9 }] });
+  h.rawValues.set(key, "First edit");
+  h.service.queueCentralStateWrite(key, "First edit");
+  const first = h.service.flushCentralStateWrites();
+  h.rawValues.set(key, "Second edit");
+  h.service.queueCentralStateWrite(key, "Second edit");
+  await first;
+  await h.service.flushCentralStateWrites();
+  expect(h.syncCalls.map(call => [call.value, call.options.baseRevision])).toEqual([["First edit", 7], ["Second edit", 8]]);
+  expect(h.manifest.entries[key]).toMatchObject({ principalScope: "team-A", pendingCentralSync: false, serverRevision: 9 });
+});
+
+for (const owner of ["team-A", "team-B"]) {
+test(`Scouting never clears a newer identical draft from ${owner} when an older receipt arrives`, async () => {
+  const key = "football-scouting-v1";
+  const h = createServiceHarness({ getReadScope: () => "team-A", revision: 7,
+    syncResult: { ok: true, revision: 8 } });
+  h.rawValues.set(key, "Same bytes");
+  h.service.queueCentralStateWrite(key, "Same bytes");
+  const first = h.service.flushCentralStateWrites();
+  const replacement = { ...h.manifest.entries[key], principalScope: owner, writes: 2, updatedAt: "later" };
+  h.manifest.entries[key] = structuredClone(replacement);
+  await first;
+  expect(h.syncCalls).toHaveLength(1);
+  expect(h.manifest.entries[key]).toEqual(replacement);
+  expect(h.syncStatuses.some(([, state]) => state === "saved")).toBe(false);
+});
+}
+
+test("Scouting keeps a conflicting draft without forced reads, rebasing or replay after reload", async () => {
+  const key = "football-scouting-v1";
+  const h = createServiceHarness({ getReadScope: () => "team-A", revision: 7,
+    syncResult: { ok: false, status: 409, currentRevision: 8 } });
+  h.rawValues.set(key, "Local draft");
+  h.service.queueCentralStateWrite(key, "Local draft");
+  await h.service.flushCentralStateWrites();
+  await h.service.retryCentral(() => h.manifest);
+  await h.service.flushCentralStateWrites();
+  expect(h.syncCalls).toEqual([{ key, value: "Local draft", options: { removed: false, baseRevision: 7 } }]);
+  expect(h.manifest.entries[key]).toMatchObject({ principalScope: "team-A", pendingCentralSync: true, pendingBaseRevision: 7 });
+  for (const scope of ["team-A", "team-B"]) {
+    const restored = createServiceHarness({ getReadScope: () => scope, revision: 8 });
+    restored.rawValues.set(key, h.rawValues.get(key));
+    restored.manifest.entries[key] = structuredClone(h.manifest.entries[key]);
+    await restored.service.retryCentral(() => restored.manifest);
+    await restored.service.flushCentralStateWrites();
+    expect(restored.syncCalls).toEqual([]);
+    expect(restored.rawValues.get(key)).toBe("Local draft");
+    expect(restored.manifest.entries[key]).toEqual(h.manifest.entries[key]);
+    if (scope === "team-A") expect(restored.syncStatuses.at(-1)).toEqual([key, "issue", "Local changes need review"]);
+    else expect(restored.syncStatuses).toEqual([]);
+  }
+  h.setRevision(8);
+  h.rawValues.set(key, "Edited local draft");
+  h.service.queueCentralStateWrite(key, "Edited local draft");
+  await h.service.flushCentralStateWrites();
+  expect(h.syncCalls).toHaveLength(1);
+  expect(h.manifest.entries[key]).toMatchObject({ principalScope: "team-A", pendingCentralSync: true, pendingBaseRevision: 7 });
+  expect(h.rawValues.get(key)).toBe("Edited local draft");
+});
 
 test("Gameplan keeps its pending edit on a genuine server conflict without retrying over the peer", async () => {
   const key = "football-gameplan-v1";

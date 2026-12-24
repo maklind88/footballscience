@@ -83,7 +83,8 @@ function createHarness(initial, quotaLimits = new Map(), transferOptions = {}, b
     transferState = state;
     withWindow(() => transfer.writeState());
   }
-  return { centralWrites, read: ({ read }) => withWindow(() => read(workspace, transfer)), values, writeAttempts, writeTransfer, transfer, withWindow };
+  return { centralWrites, read: ({ read }) => withWindow(() => read(workspace, transfer)), values, writeAttempts, writeTransfer, transfer, withWindow,
+    writeScouting: (state, options) => workspace.setScoutingStateStorageValue(state, options) };
 }
 
 for (const fixture of cases) {
@@ -104,7 +105,8 @@ for (const fixture of cases) {
     for (const initial of [[], [[key, "{invalid"]]]) {
       const harness = createHarness(initial);
       assert.equal(storedRecord(harness.read(fixture)), storedRecord(allowedDefault));
-      assert.equal(storedRecord(JSON.parse(harness.values.get(key))), storedRecord(allowedDefault));
+      if (key === scoutingKey && initial.length) assert.equal(harness.values.get(key), "{invalid");
+      else assert.equal(storedRecord(JSON.parse(harness.values.get(key))), storedRecord(allowedDefault));
       assert.equal(JSON.parse(harness.values.get(manifestKey)).entries[key], undefined);
       assert.deepEqual(harness.centralWrites, []);
     }
@@ -150,6 +152,72 @@ for (const fixture of [...cases, scheduleCase]) {
     }
   });
 }
+
+const scouting = cases.find(({ key }) => key === scoutingKey);
+const scoutingRaw = JSON.stringify(scouting.saved);
+const scoutingManifest = entry => JSON.stringify({ entries: { [scoutingKey]: entry } });
+
+for (const generation of [
+  { pendingCentralSync: true, principalScope: "qa-account-team", pendingBaseRevision: 7 },
+  { localWritePrepared: true },
+  { pendingCentralSync: true, principalScope: "other-account-team" },
+]) {
+  test(`Scouting reads and UI changes preserve the recovery copy for ${JSON.stringify(generation)}`, () => {
+    const h = createHarness([[scoutingKey, scoutingRaw], [manifestKey, scoutingManifest(generation)]]);
+    const state = h.read(scouting);
+    assert.equal(scouting.storedRecord(state), scouting.expected);
+    h.writeScouting({ ...state, activeTab: "reports" }, { syncCentral: false });
+    assert.equal(h.values.get(scoutingKey), scoutingRaw);
+    assert.deepEqual(JSON.parse(h.values.get(manifestKey)).entries[scoutingKey], generation);
+    assert.ok(!h.writeAttempts.some(({ key }) => key === scoutingKey));
+    assert.deepEqual(h.centralWrites, []);
+  });
+}
+
+test("Scouting never seeds defaults over an evicted pending draft or a pending deletion", () => {
+  for (const deletedAt of ["", "2026-11-30T00:00:00Z"]) {
+    const h = createHarness([[manifestKey, scoutingManifest({ pendingCentralSync: true, deletedAt })]]);
+    const state = h.read(scouting);
+    h.writeScouting(state, { syncCentral: false });
+    assert.equal(h.values.has(scoutingKey), false);
+    assert.deepEqual(h.centralWrites, []);
+  }
+});
+
+test("Scouting UI resumes local preferences when the pending marker is cleared", () => {
+  const h = createHarness([[scoutingKey, scoutingRaw], [manifestKey, scoutingManifest({ pendingCentralSync: true })]]);
+  const state = h.read(scouting);
+  h.values.set(manifestKey, scoutingManifest({ pendingCentralSync: false, serverRevision: 8 }));
+  h.writeScouting({ ...state, activeTab: "reports" }, { syncCentral: false });
+  assert.equal(JSON.parse(h.values.get(scoutingKey)).activeTab, "reports");
+  assert.deepEqual(h.centralWrites, []);
+});
+
+test("Scouting UI retains the raw copy when metadata is unreadable or disappears", () => {
+  for (const raw of ["{invalid", '{"entries":[]}', scoutingManifest(null), null]) {
+    const h = createHarness([[scoutingKey, scoutingRaw], [manifestKey, raw]]);
+    if (raw === null) h.values.delete(manifestKey);
+    const state = h.read(scouting);
+    h.writeScouting({ ...state, activeTab: "lists" }, { syncCentral: false });
+    assert.equal(h.values.get(scoutingKey), scoutingRaw);
+    assert.deepEqual(h.centralWrites, []);
+  }
+  const broken = createHarness([[scoutingKey, "{invalid"]]);
+  broken.writeScouting(broken.read(scouting), { syncCentral: false });
+  assert.equal(broken.values.get(scoutingKey), "{invalid");
+});
+
+test("Scouting preferences can still be cached without an entry and explicit edits use the save pipeline", () => {
+  const h = createHarness([[scoutingKey, scoutingRaw]]);
+  const state = h.read(scouting);
+  h.writeScouting({ ...state, activeTab: "reports" }, { syncCentral: false });
+  assert.equal(JSON.parse(h.values.get(scoutingKey)).activeTab, "reports");
+  assert.deepEqual(h.centralWrites, []);
+  h.writeScouting({ ...state, lists: [{ id: "qa-two", name: "New list" }] });
+  assert.equal(scouting.storedRecord(JSON.parse(h.values.get(scoutingKey))), "New list");
+  assert.equal(JSON.parse(h.values.get(manifestKey)).entries[scoutingKey].pendingCentralSync, true);
+  assert.deepEqual(h.centralWrites, [scoutingKey]);
+});
 
 test("Transfer Room read-cache normalization succeeds without generating a central write", () => {
   const fixture = cases.find(({ key }) => key === transferKey);

@@ -30,6 +30,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
     setPiecesRoomStorageKey = "",
     gameplanStorageKey = "",
     scheduleStorageKey = "",
+    scoutingStorageKey = "",
     periodizationStorageKey = "",
     setAutosaveStatusForKey = () => {},
     showSessionPlannerToast = () => {},
@@ -48,8 +49,21 @@ export function createCentralSyncRuntimeService(deps = {}) {
   const successorPersistenceIssue = "Local save metadata could not be verified. Retry when browser storage is available.";
   function isConflictedWrite(write) {
     const previous = conflictedWrites.get(write.key);
+    if (write.key === scoutingStorageKey && !write.predecessorAckRevision) {
+      // An edit made on top of the rejected draft still has the same stale base.
+      if (previous && previous.principalScope === write.principalScope && previous.baseRevision === write.baseRevision) return true;
+      if (Number.isInteger(write.baseRevision) && getCentralStateRevisionForKey(write.key) > write.baseRevision) return true;
+    }
     return previous && previous.value === write.value && previous.removed === write.removed &&
       previous.principalScope === write.principalScope && previous.baseRevision === write.baseRevision;
+  }
+
+  function isCurrentScoutingDraft(write) {
+    const entry = readManifest()?.entries?.[write.key];
+    return Boolean(write.principalScope && entry?.pendingCentralSync && !entry.localWritePrepared &&
+      entry.principalScope === write.principalScope && write.pendingEntry &&
+      ["hash", "writes", "updatedAt", "deletedAt", "pendingBaseRevision"].every(field => entry[field] === write.pendingEntry[field]) &&
+      isCentralStateWriteGenerationCurrent(write));
   }
 
   function reportSyncStatus(key, state, message) {
@@ -93,7 +107,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
 
   function advanceQueuedWriteBaseRevision(key, result = {}, queuedWrite = centralStateWriteQueue.get(String(key || ""))) {
     const normalizedKey = String(key || "");
-    if (!normalizedKey || (normalizedKey !== scheduleStorageKey && normalizedKey !== gameplanStorageKey)) {
+    if (!normalizedKey || ![scheduleStorageKey, gameplanStorageKey, scoutingStorageKey].includes(normalizedKey)) {
       return false;
     }
     if (!queuedWrite?.followsActiveWrite) {
@@ -141,10 +155,9 @@ export function createCentralSyncRuntimeService(deps = {}) {
 
   function wasWriteAcknowledgedByRead(write) {
     const bridge = getCentralStateBridge();
-    // Schedule can also reconcile a lost receipt by reading the exact committed
-    // generation. Retire its queued/active retry before cache bookkeeping changes.
-    if ((!write.removed && write.key !== "football-medical-team-v1" && write.key !== scheduleStorageKey &&
-        write.key !== transferRoomStorageKey) || !write.pendingEntry ||
+    // Retire a lost receipt only after reading this exact committed generation.
+    if ((!write.removed && !["football-medical-team-v1", scheduleStorageKey, transferRoomStorageKey, scoutingStorageKey].includes(write.key)) ||
+        !write.pendingEntry || (write.key === scoutingStorageKey && !write.principalScope) ||
         (write.principalScope && write.principalScope !== bridge?.getReadScope?.()) ||
         bridge?.getCachedValueInfo?.(write.key)?.source === "central-readonly-baseline") return false;
     const entry = readManifest()?.entries?.[write.key];
@@ -310,6 +323,14 @@ export function createCentralSyncRuntimeService(deps = {}) {
           queueStatusRefresh();
           continue;
         }
+        // A newer server view is not a receipt for a retained Scouting draft.
+        // Leave its original base and ownership untouched for review.
+        if (key === scoutingStorageKey && (!entry.principalScope || entry.localWritePrepared ||
+            (!entry.deletedAt && entry.hash && entry.hash !== hashString(value)) ||
+            !Number.isInteger(revision) || revision < 0 || getCentralStateRevisionForKey(key) > revision)) {
+          reportSyncStatus(key, "issue", "Local changes need review");
+          continue;
+        }
         queueCentralStateWrite(key, value ?? "", { removed: !!entry.deletedAt, automatic: true,
           retainedGeneration: true, principalScope: entry.principalScope, baseRevision: Number.isInteger(revision) && revision >= 0 ? revision : 0 });
       }
@@ -415,6 +436,8 @@ export function createCentralSyncRuntimeService(deps = {}) {
     advanceQueuedWriteBaseRevision(write.key, result);
     const successorIssue = centralStateWriteQueue.get(write.key)?.predecessorAckRevision ? successorPersistenceIssue : "";
     if (successorIssue) reportSyncStatus(write.key, "issue", successorIssue);
+    // Another tab can replace the pending generation with identical bytes while a request is in flight.
+    if (write.key === scoutingStorageKey && !isCurrentScoutingDraft(write)) return successorIssue;
     if (!write.journalOnlyReplay) persistCentralStateServerRevision(write.key, result);
     const currentBeforeApply = isCentralStateWriteGenerationCurrent(write);
     const applied = applyCentralSyncedStateValue(write, result.value);
@@ -502,7 +525,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
   }
 
   function shouldRetryCentralStateWriteAfterConflict(write = {}) {
-    if (write.retainedGeneration) return false;
+    if (write.retainedGeneration || write.key === scoutingStorageKey) return false;
     const key = String(write.key || "");
     const retryableKeys = new Set([sessionPlannerStorageKey, ...retryConflictStorageKeys].filter(Boolean));
     return retryableKeys.has(key) && !write.removed && Number(write.retryCount || 0) <= 0;
@@ -595,8 +618,12 @@ export function createCentralSyncRuntimeService(deps = {}) {
       reportSyncStatus(normalizedKey, "issue", successorPersistenceIssue);
       return false;
     }
-    const baseRevision = Number.isInteger(options.baseRevision) && options.baseRevision >= 0 ? options.baseRevision
+    const retainedScouting = normalizedKey === scoutingStorageKey && prepared?.pendingCentralSync;
+    if (retainedScouting && (!principalScope || prepared.principalScope !== principalScope)) return false;
+    const baseRevision = retainedScouting ? Number(prepared.pendingBaseRevision ?? prepared.serverRevision ?? 0)
+      : Number.isInteger(options.baseRevision) && options.baseRevision >= 0 ? options.baseRevision
       : isCentralWriteReady(bridge, { key: normalizedKey, removed: options.removed }) ? getCentralStateRevisionForKey(normalizedKey) : null;
+    if (retainedScouting && (!Number.isInteger(baseRevision) || baseRevision < 0)) return false;
     const medicalQuota = options.medicalQuota;
     if (medicalQuota && !canSendMedicalQuotaSave({ ...options, key: normalizedKey, principalScope, baseRevision },
       bridge, prepared, rawGetItem(normalizedKey))) return false;
@@ -631,20 +658,23 @@ export function createCentralSyncRuntimeService(deps = {}) {
       });
     }
     if (medicalQuota) linkMedicalStatusCopy(centralStateWriteQueue.get(normalizedKey), medicalQuota, value);
+    const active = centralStateActiveWrites.get(normalizedKey);
     centralStateWriteQueue.set(normalizedKey, {
       key: normalizedKey,
       value: String(value ?? ""),
       removed: Boolean(options.removed),
       automatic: Boolean(options.automatic),
       retainedGeneration: Boolean(options.retainedGeneration),
-      // Retained Medical writes and deletions may have lost a receipt. Let an active read reconcile them first.
-      retryAfterFailure: Boolean(options.retainedGeneration && (options.removed || normalizedKey === "football-medical-team-v1")),
+      // Retained writes with read receipts must wait for an active reconciliation read.
+      retryAfterFailure: Boolean(options.retainedGeneration &&
+        (options.removed || normalizedKey === "football-medical-team-v1" || normalizedKey === scoutingStorageKey)),
       principalScope,
       baseRevision,
       pendingEntry,
       ...(medicalQuota ? { medicalQuota } : {}),
       ...(journalOnlyReplay ? { journalOnlyReplay: true } : {}),
-      followsActiveWrite: centralStateActiveWrites.has(normalizedKey),
+      followsActiveWrite: Boolean(active && (normalizedKey !== scoutingStorageKey ||
+        (principalScope && principalScope === active.principalScope && baseRevision === active.baseRevision))),
       ...(normalizedKey === sessionPlannerStorageKey ? { sessionViewToken: options.sessionViewToken || bridge.getCachedValueInfo?.(normalizedKey)?.sessionViewToken } : {}),
       previousValue: typeof options.previousValue === "string" ? options.previousValue : undefined,
       sessionReplay: options.sessionReplay === true,
@@ -712,6 +742,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
           continue;
         }
       }
+      if (write.key === scoutingStorageKey && !isCurrentScoutingDraft(write)) continue;
       centralStateActiveWrites.set(write.key, write);
       let result;
       try {
@@ -771,6 +802,10 @@ export function createCentralSyncRuntimeService(deps = {}) {
       if (write.principalScope && write.principalScope !== bridge.getReadScope?.()) continue;
       if (write.readAcknowledged) continue;
       if (result?.staleContext) continue;
+      if (write.key === scoutingStorageKey && wasWriteAcknowledgedByRead(write)) {
+        reportSyncStatus(write.key, "saved", "Saved");
+        continue;
+      }
       if (bridge.getCachedValueInfo?.(write.key)?.source === "central-readonly-baseline") continue;
       if (write.medicalQuota) {
         const state = acceptMedicalQuotaReceipt(write, result, bridge, readManifest().entries?.[write.key],
@@ -830,7 +865,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
               reportSyncStatus(write.key, "saved", "Saved");
               continue;
             }
-          } else if (write.key === "football-player-profiles-v1" || write.key === "football-scouting-v1" ||
+          } else if (write.key === "football-player-profiles-v1" || write.key === scoutingStorageKey ||
                      write.key === periodizationStorageKey || write.key === scheduleStorageKey ||
                      write.key === homeTasksStorageKey || write.key === gameplanStorageKey ||
                      write.key === dashboardNotificationSeenStorageKey) {
@@ -871,7 +906,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
             flushIssue = "Saved locally. Access to central saving was denied.";
             reportSyncStatus(write.key, "issue", flushIssue);
             continue;
-          } else if (isCentralStateWriteGenerationCurrent(write)) {
+          } else if (write.key !== scoutingStorageKey && isCentralStateWriteGenerationCurrent(write)) {
             setCentralSyncPendingState(write.key, true, write.removed);
           }
           reportSyncStatus(write.key, "issue", result?.reason || "Not authorized for this data.");

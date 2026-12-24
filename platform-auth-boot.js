@@ -1032,6 +1032,7 @@ async function getActiveAccessToken() {
     // Sessions owns its account-bound recovery in the durable session journal.
     if (key === "football-session-planner-v3") return false;
     const entry = readCentralSyncManifestEntries()[key];
+    if (entry?.pendingCentralSync && !entry.principalScope && key === SCOUTING_STATE_KEY) return true;
     return Boolean(entry?.pendingCentralSync && entry.principalScope && entry.principalScope !== getCentralReadScope());
   }
   function getCentralCachedValueInfo(key) {
@@ -1317,6 +1318,41 @@ async function getActiveAccessToken() {
       )));
     return centralMatchesLocal || Boolean(centralHash && localPendingHash && centralHash === localPendingHash);
   }
+  function scoutingSharedContent(value) {
+    const state = parseCentralObjectStateValue(value);
+    if (!state) return null;
+    // Only the selections preserved by preserveScoutingTransientUiState are local.
+    for (const field of ["activeTab", "selectedRecordId", "profileTab", "profileRoleProfileId"]) delete state[field];
+    if (state.shadowXi && typeof state.shadowXi === "object") delete state.shadowXi.selectedSlotId;
+    return JSON.stringify(state);
+  }
+  function reconcilePendingScoutingRead(entry, metadata, value) {
+    const key = SCOUTING_STATE_KEY;
+    const base = entry.pendingBaseRevision ?? entry.serverRevision;
+    if (!entry.principalScope || entry.principalScope !== getCentralReadScope() ||
+        entry.localWritePrepared || entry.deletedAt || !Number.isSafeInteger(base) || base < 0 ||
+        !Number.isSafeInteger(metadata.revision) ||
+        metadata.revision < Math.max(entry.serverRevision || 0, centralState.metadata[key]?.revision || 0)) return;
+    const local = nativeLocalStorageGetItem?.call(window.localStorage, key);
+    if (typeof local !== "string") return;
+    // Another tab can have saved the draft after this tab cached an older view.
+    // Reading the verified owner's disk copy must also drive the next render.
+    const cached = getCentralCachedValueInfo(key);
+    if (cached.value !== undefined && cached.value !== local) {
+      if (!cached.durable || (cached.readScope && cached.readScope !== entry.principalScope)) return;
+      removeCentralCachedValue(key);
+    }
+    if (metadata.revision <= base) return;
+    const draft = scoutingSharedContent(local);
+    const server = scoutingSharedContent(value);
+    if (!draft || !server || !centralJsonEquals(draft, server)) return;
+    // The disk copy stays untouched. Only a read of this same generation can act as a lost receipt.
+    const errorPrefix = "Stale scouting data was not saved";
+    if (clearCentralPendingSyncFlag(key, metadata, { entry, value: local, errorPrefix }) &&
+        centralState.lastWriteError?.startsWith(errorPrefix)) {
+      centralState.lastWriteError = "";
+    }
+  }
   function clearCentralPendingSyncFlag(key, metadataEntry = {}, expectedGeneration = null) {
     try {
       const raw = window.localStorage.getItem(DATA_SAFETY_MANIFEST_KEY);
@@ -1341,11 +1377,13 @@ async function getActiveAccessToken() {
             ? currentRevision
             : acknowledgedRevision;
       }
-      if (key !== "football-transfer-room-v1" || String(manifest.lastCentralError).startsWith("Stale transfer-room data ")) {
+      const errorPrefix = key === "football-transfer-room-v1" ? "Stale transfer-room data " : expectedGeneration?.errorPrefix;
+      if (!errorPrefix || String(manifest.lastCentralError).startsWith(errorPrefix)) {
         manifest.lastCentralError = "";
       }
       manifest.lastCentralSyncedAt = new Date().toISOString();
       window.localStorage.setItem(DATA_SAFETY_MANIFEST_KEY, JSON.stringify(manifest));
+      return true;
     } catch {}
   }
   function reconcileCentralTombstones(absentKeys = [], metadata = {}) {
@@ -1822,6 +1860,11 @@ async function getActiveAccessToken() {
           setCentralCachedValue(key, value, { source: "central-readonly-baseline", durable: false,
             serverBacked: true, readScope: getCentralReadScope() });
           nextMetadata[key] = metadataEntry;
+          return;
+        }
+        if (pendingEntry.pendingCentralSync && key === SCOUTING_STATE_KEY) {
+          // A forced refresh from another workspace must never replace a Scouting draft.
+          reconcilePendingScoutingRead(pendingEntry, metadataEntry, value);
           return;
         }
         if (key === SESSION_PLANNER_STATE_KEY && sessionScope && !sessionClient.isProjectionCurrent(sessionView)) {

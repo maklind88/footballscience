@@ -62,6 +62,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
   const { open: openDatabase } = createLocalDatabaseConnection({ getIndexedDB: () => win.indexedDB, databaseName,
     stores: [snapshotStoreName, latestStoreName].map((name) => ({ name, keyPath: "id" })) });
   let installed = false;
+  let manifestReadFailed = false;
   let historyAccountEpoch = 0;
   win.addEventListener?.("platform:user-change", () => { historyAccountEpoch++; });
 
@@ -153,6 +154,25 @@ export function createDataSafetyRuntimeService(deps = {}) {
     }
   }
 
+  function canRefreshObjectCache(key, currentValue) {
+    // A view-only write must not change the raw generation a later retry will send.
+    try {
+      const entries = JSON.parse(rawGetItem(storageKey))?.entries;
+      if (!entries || typeof entries !== "object" || Array.isArray(entries)) return false;
+      const entry = entries[key];
+      if (entry === undefined) {
+        // Installation can recreate an empty manifest after a failed read.
+        if (manifestReadFailed && currentValue !== null) return false;
+      } else if (!entry || typeof entry !== "object" || Array.isArray(entry) ||
+          entry.pendingCentralSync || entry.localWritePrepared) return false;
+      if (currentValue === null) return true;
+      const current = JSON.parse(currentValue);
+      return Boolean(current && typeof current === "object" && !Array.isArray(current));
+    } catch {
+      return false;
+    }
+  }
+
   function rawSetItem(key, value, options = {}) {
     const storage = getStorage();
     if (!storage || !nativeSetItem) return;
@@ -181,6 +201,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
     const previousNativeValue = isProtectedStorageKey(normalizedKey)
       ? nativeGetItem?.call(storage, normalizedKey)
       : null;
+    if (options.preservePendingObject && !canRefreshObjectCache(normalizedKey, previousNativeValue)) return;
     try {
       nativeSetItem.call(storage, normalizedKey, normalizedValue);
       if (isProtectedStorageKey(normalizedKey)) setCentralCachedValue(normalizedKey, normalizedValue);
@@ -303,14 +324,16 @@ export function createDataSafetyRuntimeService(deps = {}) {
   function readManifest() {
     try {
       const raw = rawGetItem(storageKey);
-      if (!raw) return createManifest();
+      if (raw === null) return createManifest();
       const parsed = JSON.parse(raw);
+      if (!parsed?.entries || typeof parsed.entries !== "object" || Array.isArray(parsed.entries)) manifestReadFailed = true;
       return {
         ...createManifest(),
         ...parsed,
         entries: parsed?.entries && typeof parsed.entries === "object" ? parsed.entries : {},
       };
     } catch {
+      manifestReadFailed = true;
       return createManifest();
     }
   }
@@ -673,6 +696,18 @@ export function createDataSafetyRuntimeService(deps = {}) {
     return false;
   }
 
+  // Only expose revision numbers to the account and team that own this draft.
+  function scoutingConflict(manifest, centralStatus) {
+    const key = "football-scouting-v1";
+    const entry = manifest.entries?.[key];
+    if (!entry?.pendingCentralSync || !entry.principalScope ||
+        entry.principalScope !== getCentralStateBridge()?.getReadScope?.()) return null;
+    const base = entry.pendingBaseRevision ?? entry.serverRevision;
+    const latest = centralStatus?.metadata?.[key]?.revision;
+    return Number.isSafeInteger(base) && base >= 0 && Number.isSafeInteger(latest) && latest > base
+      ? { base, latest } : null;
+  }
+
   function refreshStatus() {
     if (!ui.dataSafetyStatus) return;
     const manifest = readManifest();
@@ -687,6 +722,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
       .some(key => getCentralStateBridge()?.getLibrarySaveState?.(key)?.readDenied);
     const centralError = centralStatus.lastError || getCentralStateBridge()?.getTransferRoomReview?.() ||
       centralStatus.lastWriteError || manifest.lastCentralError || centralStatus.libraryStorageError ||
+      (scoutingConflict(manifest, centralStatus) ? "Scouting has a newer team version. Open Storage health to review the sync status." : "") ||
       (libraryReadError ? "The central library could not be verified. Existing copies were retained." : libraryReadDenied ? "Library access was denied. Retained edits have not been discarded." : libraryStorageUnknown ? "Library recovery storage cannot be checked. A confirmed central save is still valid." : "");
     const historyStatus = readSnapshotStatus() ?? manifest;
     const snapshotWarning = historyStatus.lastSnapshotError;
@@ -1092,6 +1128,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
       manifest.lastSeenAt = getNow();
     });
     ui.dataSafetyHealthButton?.addEventListener("click", () => openStorageHealth({
+      getScoutingConflict: () => scoutingConflict(readManifest(), getCentralStateBridge()?.getStatus?.()),
       snapshotPolicy: { schema: exportSchema, hashString },
       getSnapshotRotation: () => status.lastSnapshotRotation,
       getTransferRoomReview: () => getCentralStateBridge()?.getTransferRoomReview?.(),

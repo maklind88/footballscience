@@ -194,6 +194,7 @@ for (const phase of ["token", "fetch", "body"]) {
 function createProjectionHarness(storage = new Map(), canWrite = false) {
   const context = {
     MEDICAL_TEAM_STATE_KEY: "football-medical-team-v1", DATA_SAFETY_MANIFEST_KEY: "football-data-safety-v1",
+    SCOUTING_STATE_KEY: "football-scouting-v1",
     MEDICAL_RECOVERY_MARKER_KEY: "football-data-safety-v1:medical-recovery",
     volatileMedicalRecoveryMarker: "",
     centralStateValues: new Map(), centralStateValueMetadata: new Map(), centralState: { hydrating: false, metadata: {} },

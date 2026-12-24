@@ -1,4 +1,4 @@
-import { protocols, sources, columns, entryIdentity, staged, blockVersion } from "./performance-intake.mjs";
+import { protocols, sources, columns, entryIdentity, staged, matchingBlock } from "./performance-intake.mjs";
 import { individualSessionLoad } from "./performance-internal-load.mjs";
 import { positionGroup } from "./performance-squad-roster.mjs";
 
@@ -308,16 +308,7 @@ export function results(ctx, kind, items, selection = {}, history = false) {
   }
   const blocks = new Map();
   const detail = rows.map((r) => {
-    const block =
-      r.blockId &&
-      ctx.blocks.find(
-        (b) =>
-          b.date === r.date &&
-          b.blockId === r.blockId &&
-          b.exerciseId === r.exerciseId &&
-          (!r.blockVersion ||
-            (blockVersion(b).revision === r.blockVersion.revision && blockVersion(b).minutes === r.blockVersion.minutes)),
-      );
+    const block = r.blockId && matchingBlock({ activities: ctx.scope.activities, blocks: ctx.blocks }, r);
     const pace = r.blockId ? (r.metrics.distance * 60) / (r.endSec - r.startSec) : null;
     if (block) {
       const k = JSON.stringify([r.activityId, r.blockId]);

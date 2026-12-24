@@ -237,3 +237,15 @@ test("Preflight checks a sequence of connector extracts without returning raw re
   await assert.rejects(checkSources("gps", Array(21).fill(file), scope), /20 files/);
   await assert.rejects(checkSources("gps", [file], scope, {}, [], AbortSignal.abort()), { name: "AbortError" });
 });
+
+test("A double training day requires an explicit link from Session Planner", () => {
+  const local = { ...scope, activities: new Map(scope.activities) };
+  local.activities.set("evening", { date: day, id: "evening", type: "training" });
+  const row = { ...base, blockId: "x", exerciseId: "one", distanceM: 100, startSec: 0, endSec: 90 };
+  const readOne = () => inspectBatch("drill", JSON.stringify([row]), local);
+  assert.equal(readOne().items.length, 0);
+  local.blocks = [{ ...scope.blocks[0], linkedActivityId: "evening" }];
+  assert.equal(readOne().items.length, 0);
+  row.activityId = "evening";
+  assert.equal(readOne().items.length, 1);
+});

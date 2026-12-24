@@ -13,7 +13,7 @@ function context({ planning, date, today, checkins, playerId }) {
       .map((a) => [a.id, a]),
   );
   const blocks = planning.days.flatMap((day) =>
-    (day.plan?.blocks || []).filter((b) => b.exerciseId && b.blockId).map((b) => ({ ...b, date: day.date })),
+    (day.plan?.blocks || []).filter((b) => b.exerciseId && b.blockId && !b.retired).map((b) => ({ ...b, date: day.date })),
   );
   const scope = {
     activities,

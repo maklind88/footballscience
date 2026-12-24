@@ -169,13 +169,17 @@ async function readPlayerPortalSources(week, end, { includeHome = false, readSta
   return { ...sources, activities, ...(includeHome && { homeActivities }) };
 }
 
-async function readPerformanceBlocks(from,end,readState=readSnapshot) {
+async function readPerformanceBlocks(from, end, readState = readSnapshot) {
   const entry = await readState("football-session-planner-v3");
   if (!entry || entry.removed) return [];
   const sessions = JSON.parse(entry.value)?.sessions;
-  return Object.entries(sessions || {}).filter(([date])=>date>=from && date<end).flatMap(([date,session])=>
-    (session?.blocks || []).filter(b=>b?.id && b.libraryExerciseId).map(b=>({date,blockId:b.id,exerciseId:b.libraryExerciseId,
-      minutes:b.minutes,revision:b.revision,updatedAt:b.updatedAt})));
+  return Object.entries(sessions || {}).flatMap(([date, session]) => {
+    if (date < from || date >= end || !session || session.deletedAt || session.archivedAt || !Array.isArray(session.blocks)) return [];
+    return session.blocks.filter(b => b?.id && b.libraryExerciseId && !b.deletedAt && !b.archivedAt).map(b => ({
+      date, blockId: b.id, exerciseId: b.libraryExerciseId, linkedActivityId: session.sharedActivityId,
+      minutes: b.minutes, revision: b.revision, updatedAt: b.updatedAt,
+    }));
+  });
 }
 
 module.exports = {

@@ -86,6 +86,22 @@ export function blockVersion(block) {
   };
 }
 
+export function matchingBlock({ activities, blocks }, r) {
+  const event = activities.get(r.activityId);
+  if (!event || event.date !== r.date || event.type === "match") return null;
+  const candidates = blocks.filter((b) => b.date === r.date && b.blockId === r.blockId);
+  const [block] = candidates;
+  if (candidates.length !== 1 || block.exerciseId !== r.exerciseId) return null;
+  // Respect an explicit planner link. A date on its own cannot resolve a double session.
+  if (block.linkedActivityId) {
+    if (block.linkedActivityId !== r.activityId) return null;
+  } else if ([...activities.values()].filter((a) => a.date === r.date && a.type !== "match").length !== 1) return null;
+  const version = blockVersion(block);
+  if (r.blockVersion && (version.revision !== r.blockVersion.revision || version.minutes !== r.blockVersion.minutes))
+    return null;
+  return block;
+}
+
 function record(kind, raw, scope) {
   const playerId = text(raw.playerId, "Squad ID");
   const date = text(raw.date, "date", 10);
@@ -124,9 +140,8 @@ function record(kind, raw, scope) {
   if (event.type === "match") throw new Error("Choose a training session");
   const exerciseId = text(raw.exerciseId, "exercise ID");
   const blockId = text(raw.blockId, "Session Planner block ID");
-  const blocks = scope.blocks.filter((b) => b.date === date && b.blockId === blockId);
-  if (blocks.length !== 1 || blocks[0].exerciseId !== exerciseId)
-    throw new Error("Block and exercise must match Session Planner");
+  const block = matchingBlock(scope, { date, activityId, exerciseId, blockId });
+  if (!block) throw new Error("Check the block, exercise and activity link in Session Planner");
   const startSec = number(raw.startSec, "start", 86400, true);
   const endSec = number(raw.endSec, "end", 86400, true);
   if (endSec <= startSec) throw new Error("Check interval endpoints");
@@ -139,7 +154,7 @@ function record(kind, raw, scope) {
     ...(intervalId ? { intervalId } : {}),
     startSec,
     endSec,
-    blockVersion: blockVersion(blocks[0]),
+    blockVersion: blockVersion(block),
   };
 }
 

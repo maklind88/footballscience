@@ -28,6 +28,8 @@ function sessionPlan(session) {
       intensity: block.intensity,
       exerciseId: block.libraryExerciseId,
       blockId: block.id,
+      linkedActivityId: session.sharedActivityId,
+      retired: Boolean(session.deletedAt || session.archivedAt || block.deletedAt || block.archivedAt),
       revision: block.revision,
       updatedAt: block.updatedAt,
     };

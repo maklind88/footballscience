@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bindMedicalRuntimeBindings } from "../src/modules/medical/index.mjs";
+import { getSelectedMedicalProgramId, selectMedicalProgram } from "../src/modules/medical/medical-program-selection.mjs";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -652,6 +653,7 @@ test("Medical runtime bindings save player-specific RTP Player Board drawings an
   const { calls, mutable, workspace } = createHarness({
     configureWorkspace: (targetWorkspace) => {
       targetWorkspace.nodesBySelector["[data-medical-board-editor-overlay]"] = [overlay];
+      targetWorkspace.nodesBySelector["[data-medical-board-plan-view]"] = [{ dataset: { medicalBoardPlanView: "plan-1" } }];
     },
     win: {
       confirm: () => true,
@@ -781,6 +783,7 @@ test("Medical runtime bindings switch the RTP Player Board preview from the prog
       targetWorkspace.nodesBySelector["[data-medical-select-board-plan]"] = [rowOne, rowTwo];
     },
   });
+  mutable.medicalState.injuryPlans.push({ id: "plan-2", playerId: "p-1" });
 
   workspace.listeners.click(createEvent(createTarget({
     closest: { "[data-medical-select-board-plan]": rowTwo },
@@ -802,7 +805,8 @@ test("Medical runtime bindings switch the RTP Player Board preview from the prog
   expect(rowTwo.classList.selected).toBe(true);
   expect(rowOne.attributes["aria-selected"]).toBe("false");
   expect(rowTwo.attributes["aria-selected"]).toBe("true");
-  expect(mutable.medicalState.selectedMedicalBoardPlanId).toBe("plan-2");
+  expect(getSelectedMedicalProgramId(workspace)).toBe("plan-2");
+  expect(mutable.medicalState).not.toHaveProperty("selectedMedicalBoardPlanId");
   expect(layoutNode.attributes["data-medical-program-view"]).toBe("detail");
   expect(listPanel.hidden).toBe(true);
   expect(boardCard.hidden).toBe(false);
@@ -816,7 +820,28 @@ test("Medical runtime bindings switch the RTP Player Board preview from the prog
   expect(boardCard.hidden).toBe(true);
   expect(rowOne.attributes["aria-selected"]).toBe("false");
   expect(rowTwo.attributes["aria-selected"]).toBe("false");
-  expect(mutable.medicalState.selectedMedicalBoardPlanId).toBe("");
+  expect(getSelectedMedicalProgramId(workspace)).toBe("");
+  expect(mutable.medicalState).not.toHaveProperty("selectedMedicalBoardPlanId");
+});
+
+test("Medical Rehab selection never crosses a reader, workspace or reassigned plan", () => {
+  let scope = "reader-A";
+  const ownerDocument = { defaultView: { footballScienceCentralState: { getReadScope: () => scope } } };
+  const workspace = { ownerDocument };
+  const item = playerId => ({ player: { id: playerId }, plan: { id: "plan", playerId } });
+  const active = [item("p1")];
+  selectMedicalProgram(workspace, active[0].plan);
+  expect(getSelectedMedicalProgramId({ ownerDocument }, active)).toBe("");
+  expect(getSelectedMedicalProgramId(workspace, active)).toBe("plan");
+  expect(getSelectedMedicalProgramId(workspace, [item("p2")])).toBe("");
+  expect(getSelectedMedicalProgramId(workspace, active)).toBe("");
+  selectMedicalProgram(workspace, active[0].plan);
+  scope = "reader-B";
+  expect(getSelectedMedicalProgramId(workspace, active)).toBe("");
+  scope = "reader-A";
+  expect(getSelectedMedicalProgramId(workspace, active)).toBe("");
+  scope = "";
+  expect(selectMedicalProgram(workspace, active[0].plan)).toBe(false);
 });
 
 test("Medical runtime bindings filter RTP Library by structured clinical search domains", () => {

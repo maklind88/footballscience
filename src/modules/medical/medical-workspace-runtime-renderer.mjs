@@ -2,6 +2,7 @@ import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.m
 import { captureMedicalExerciseForms, restoreMedicalExerciseForms } from "./medical-exercise-form-drafts.mjs";
 import { mountMedicalProgramPicker, mountProgramFilters } from "./medical-rtp-program-resources-renderer.mjs";
 import { mountPlanNavigation } from "./medical-plan-navigation.mjs";
+import { selectMedicalProgram } from "./medical-program-selection.mjs";
 
 export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
   const getWorkspace = typeof deps.getWorkspace === "function" ? deps.getWorkspace : () => null;
@@ -59,6 +60,7 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
       const bridge = workspace.ownerDocument?.defaultView?.footballScienceCentralState;
       const readScope = bridge?.getReadScope?.() || "";
       const sameScope = renderedScope === readScope && (Boolean(readScope) || typeof bridge?.getReadScope !== "function");
+      if (!sameScope || !canViewPrivateDetails()) selectMedicalProgram(workspace, null);
       // Keep a manual date only for this visit to Reports, never in the saved roster state.
       if (!sameScope || showAvailabilityWorkspace || !["season", "history", "recovery"].includes(operationsTab)) {
         availabilityReportDate = "";
@@ -69,6 +71,8 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
       const exerciseDrafts = sameScope ? captureMedicalExerciseForms(workspace) : [];
       const showCases = operationsTab === "cases" && !showAvailabilityWorkspace;
       const caseFilters = showCases && sameScope && workspace.querySelector?.(".medical-rtp-case-layout .rehab-filters");
+      const showPrograms = operationsTab === "programs" && !showAvailabilityWorkspace;
+      const programFilters = showPrograms && sameScope && workspace.querySelector?.(".medical-program-active-list .rehab-filters");
       renderedScope = readScope;
       deps.mountWellnessReports?.(null);
       deps.mountWellnessTeam?.(null);
@@ -99,7 +103,7 @@ ${playerModalRenderer.renderPlayerModal({ ...options, showBodyReports: deps.canM
       restoreMedicalExerciseForms(workspace, exerciseDrafts);
       mountPlanNavigation(workspace.querySelector?.(".medical-modal-body-plan"));
       if (showCases) mountProgramFilters(workspace.querySelector?.(".rehab-filters"), caseFilters);
-      if (operationsTab === "programs" && !showAvailabilityWorkspace) mountMedicalProgramPicker(workspace);
+      if (showPrograms) mountMedicalProgramPicker(workspace, programFilters);
       deps.mountDraftRecovery?.(workspace.querySelector("[data-medical-draft-recovery]"));
       const wellnessHost = workspace.querySelector?.("[data-medical-wellness-player]");
       if (wellnessHost) void deps.mountWellnessReports?.(wellnessHost);

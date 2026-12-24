@@ -339,7 +339,6 @@ export function createMedicalOperationsSelectors({
   }
 
   function getMedicalOperationsSummary(dateValue = getSelectedDate()) {
-    const state = getState();
     const clinicalDate = getClinicalDateValue();
     const selectedDate = isMedicalDateValue(dateValue) ? dateValue : getSelectedDate();
     const signals = getMedicalRiskSignals(clinicalDate);
@@ -360,7 +359,6 @@ export function createMedicalOperationsSelectors({
       season: getMedicalSeasonSummary(clinicalDate),
       selectedDate,
       clinicalDate,
-      selectedMedicalBoardPlanId: state.selectedMedicalBoardPlanId || "",
     };
   }
 

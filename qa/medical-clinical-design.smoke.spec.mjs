@@ -409,6 +409,44 @@ for (const width of [1470, 1180, 820, 390, 320]) {
   });
 }
 
+test("Medical Rehab keeps the open player and plan through central refreshes until Back or removal", async ({ page }) => {
+  await openMedical(page, { severalPrograms: true });
+  await page.getByRole("button", { name: "Rehab", exact: true }).click();
+  const list = page.locator("[data-medical-program-list-panel]");
+  const open = list.locator('[data-medical-open-program-detail="qa-second"]');
+  const search = list.getByRole("searchbox");
+  await search.fill("Ankle");
+  const detail = page.locator("[data-medical-rehab-program-panel]:visible");
+  const refresh = change => page.evaluate(change => {
+    const key = "football-medical-team-v1";
+    const data = JSON.parse(localStorage.getItem(key));
+    const plan = data.injuryPlans.find(item => item.id === "qa-second");
+    if (change === "dose") plan.medicalBoard.exercises[0].dose = "4 x 7";
+    if (change === "remove") data.injuryPlans = data.injuryPlans.filter(item => item !== plan);
+    if (change) localStorage.setItem(key, JSON.stringify(data));
+    window.dispatchEvent(new CustomEvent("footballscience:central-state-partial", { detail: { readKeys: [key] } }));
+  }, change);
+  await open.click();
+  await expect(detail).toHaveAttribute("data-medical-rehab-program-panel", "qa-second");
+  await expect(detail).toContainText("2 x 5");
+  await refresh("dose");
+  await expect(list).toBeHidden();
+  await expect(detail).toHaveAttribute("data-medical-rehab-program-panel", "qa-second");
+  await expect(detail).toContainText("4 x 7");
+  await refresh();
+  await expect(detail).toHaveAttribute("data-medical-rehab-program-panel", "qa-second");
+  await page.getByRole("button", { name: "Player programs", exact: true }).click();
+  await refresh();
+  await expect(list).toBeVisible();
+  await expect(search).toHaveValue("Ankle");
+  await list.getByRole("button", { name: "Clear filters" }).click();
+  await open.click();
+  await refresh("remove");
+  await expect(list).toBeVisible();
+  await expect(open).toHaveCount(0);
+  await expect(detail).toHaveCount(0);
+});
+
 for (const width of [1418, 820, 390, 320]) {
   test(`Medical Rehab filters keep the correct program and don't write at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });

@@ -92,7 +92,7 @@ export function bindMedicalRuntimeBindings(deps = {}) {
     showMedicalProgramsList, selectMedicalBoardPlan, saveMedicalBoardForPlan, exerciseWorkflow,
     getMedicalBoardTool, getMedicalBoardPointFromEvent, createMedicalBoardElement,
   } = createMedicalBoardEditorBindings({
-    actions, state, win, workspaceElement, session, renderWorkspace, canEdit,
+    actions, win, workspaceElement, session, renderWorkspace, canEdit,
     isCanonicalMedicalWriteConfirmed, recordCanonicalSync, getRecommendationSyncFailureMessage,
     getMedicalPlanById, closeMedicalRtpProfileModal, closeMedicalRtpGuideDraftModal,
     closeMedicalRtpExerciseOverlay, openMedicalRtpExerciseOverlay,

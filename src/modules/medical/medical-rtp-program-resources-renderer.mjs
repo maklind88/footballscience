@@ -253,8 +253,8 @@ export function mountProgramFilters(filters, previous) {
   });
 }
 
-export function mountMedicalProgramPicker(workspace) {
-  mountProgramFilters(workspace.querySelector?.(".rehab-filters"));
+export function mountMedicalProgramPicker(workspace, previousFilters) {
+  mountProgramFilters(workspace.querySelector?.(".rehab-filters"), previousFilters);
   const dialog = workspace.querySelector?.(".medical-program-squad-starters");
   if (!dialog) return;
   const input = dialog.querySelector("input");

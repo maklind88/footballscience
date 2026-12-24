@@ -1,12 +1,13 @@
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { medicalBoardFits } from "./medical-field-state.mjs";
+import { getSelectedMedicalProgramId, selectMedicalProgram } from "./medical-program-selection.mjs";
 import { createMedicalExerciseWorkflow } from "./medical-rtp-exercise-workflow.mjs";
 import {
-  getMedicalState, queryWorkspace, queryWorkspaceAll, escapeHtml,
+  queryWorkspace, queryWorkspaceAll, escapeHtml,
 } from "./medical-binding-helpers.mjs";
 
 export function createMedicalBoardEditorBindings({
-  actions, state, win, workspaceElement, session, renderWorkspace, canEdit,
+  actions, win, workspaceElement, session, renderWorkspace, canEdit,
   isCanonicalMedicalWriteConfirmed, recordCanonicalSync, getRecommendationSyncFailureMessage,
   getMedicalPlanById, closeMedicalRtpProfileModal, closeMedicalRtpGuideDraftModal,
   closeMedicalRtpExerciseOverlay, openMedicalRtpExerciseOverlay,
@@ -42,10 +43,11 @@ export function createMedicalBoardEditorBindings({
     const generation = session.viewGeneration;
     const platformSession = win.platformSession;
     const scope = win.footballScienceCentralState?.getReadScope?.();
-    const selected = getMedicalState(state).selectedMedicalBoardPlanId;
+    const getSelectedPlanId = () => getSelectedMedicalProgramId(workspaceElement);
+    if (getSelectedPlanId() !== normalizedPlanId) return false;
     const isCurrent = () => request === session.editorRequest && generation === session.viewGeneration &&
       platformSession === win.platformSession && scope === win.footballScienceCentralState?.getReadScope?.() &&
-      selected === getMedicalState(state).selectedMedicalBoardPlanId &&
+      getSelectedPlanId() === normalizedPlanId &&
       overlay.isConnected !== false && !workspaceElement.closest?.("[hidden], .workspace-view:not(.is-active)");
     let editor;
     try {
@@ -63,7 +65,7 @@ export function createMedicalBoardEditorBindings({
     overlay.removeAttribute?.("aria-hidden");
     session.fieldEditor = editor.mountMedicalFieldEditor({
       overlay, plan: getMedicalPlanById(normalizedPlanId), getPlan: getMedicalPlanById,
-      getSelectedPlanId: () => getMedicalState(state).selectedMedicalBoardPlanId,
+      getSelectedPlanId,
       win, escapeHtml, canEdit, close: closeMedicalBoardEditorOverlay,
     });
     win.document?.body?.classList?.add?.("medical-board-editor-open");
@@ -72,10 +74,7 @@ export function createMedicalBoardEditorBindings({
   };
 
   const showMedicalProgramsList = () => {
-    const medicalState = getMedicalState(state);
-    if (medicalState) {
-      medicalState.selectedMedicalBoardPlanId = "";
-    }
+    selectMedicalProgram(workspaceElement, null);
     const layout = queryWorkspace(workspaceElement, "[data-medical-programs-layout]");
     layout?.setAttribute?.("data-medical-program-view", "list");
     layout?.classList?.remove?.("medical-programs-layout-detail");
@@ -114,8 +113,7 @@ export function createMedicalBoardEditorBindings({
     if (!normalizedPlanId) return false;
     const views = queryWorkspaceAll(workspaceElement, "[data-medical-board-plan-view]");
     const hasView = views.some((view) => view.dataset?.medicalBoardPlanView === normalizedPlanId);
-    if (!hasView) return false;
-    getMedicalState(state).selectedMedicalBoardPlanId = normalizedPlanId;
+    if (!hasView || !selectMedicalProgram(workspaceElement, getMedicalPlanById(normalizedPlanId))) return false;
     views.forEach((view) => {
       view.hidden = view.dataset?.medicalBoardPlanView !== normalizedPlanId;
     });

@@ -3,6 +3,7 @@ import { createMedicalRuntimeOperationsService } from "./medical-runtime-operati
 import { createMedicalRuntimeWriteService } from "./medical-runtime-write-service.mjs";
 import { createMedicalRtpLibraryReadService } from "./medical-rtp-library-read-service.mjs";
 import { createMedicalWorkspaceRuntimeRenderer } from "./medical-workspace-runtime-renderer.mjs";
+import { getSelectedMedicalProgramId } from "./medical-program-selection.mjs";
 import { createMedicalWellnessTeamMount } from "./medical-wellness-team-mount.mjs";
 import { createMedicalWellnessModalMount } from "./medical-wellness-modal-mount.mjs";
 
@@ -235,6 +236,9 @@ export function createMedicalRuntimeFacade(deps = {}) {
     if (!deps.canViewPrivateMedicalDetails()) return deps.medicalOperationsRenderer.renderCoachSafeSummary(getMedicalState().selectedDate);
     deps.setMedicalOperationsTab(deps.normalizeMedicalOperationsTab(deps.getMedicalOperationsTab()));
     const summary = getMedicalOperationsSummary();
+    if (deps.getMedicalOperationsTab() === "programs") {
+      summary.selectedMedicalBoardPlanId = getSelectedMedicalProgramId(deps.getWorkspace(), summary.activeCases);
+    }
     const reportDate = deps.isDateValue(availabilityReportDate) ? availabilityReportDate : summary.clinicalDate;
     return deps.medicalOperationsRenderer.renderPrivateSystem(summary, deps.getMedicalOperationsTab(), reportDate);
   }

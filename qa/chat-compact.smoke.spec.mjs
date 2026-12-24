@@ -8,7 +8,7 @@ const preview = ".chat-board-preview";
 const resize = "[data-dashboard-chat-resize]";
 const home = process.env.FS_CHAT_LIVE === "1" ? "https://footballscience.xyz" : "";
 
-async function openChat(page) {
+async function openChat(page, media = false) {
   // Only static assets may reach the server, including on the post-deploy run.
   await page.route("**/*", route => {
     const request = route.request();
@@ -31,6 +31,7 @@ async function openChat(page) {
       readBy: [peer.id, actor.id], createdAt: new Date().toISOString(), reactions: [], mentionedUserIds: [],
     },
   }));
+  if (media) Object.assign(threads[1], { id: "73333333-3333-4333-8333-333333333333", legacyThreadId: directId });
   const writes = [];
   await page.route("**/api/admin-users**", route => route.fulfill({ json:
     new URL(route.request().url()).searchParams.has("me")
@@ -63,7 +64,7 @@ async function openChat(page) {
   await expect(page.locator(resize)).toHaveAccessibleName("Compact chat");
   await page.locator(`[data-dashboard-chat-thread="${directId}"]`).first().click();
   await expect(page.locator("[data-dashboard-chat-list]")).toContainText("Direct test");
-  return { actor, writes };
+  return { actor, writes, threads };
 }
 
 function share(page, userId, threadId = directId) {
@@ -176,4 +177,167 @@ test("an authorized user can pin and unpin the same message from the chat menu",
     await expect.poll(() => writes.at(-1)).toMatchObject({ action: "setMessagePinned", messageId: "msg-1", pinned });
   }
   expect(writes).toHaveLength(2);
+});
+
+test("desktop media menu stages Blink, preserves a draft and opens incoming media only on request", async ({ page }, testInfo) => {
+  test.setTimeout(160_000);
+  const { actor, writes, threads } = await openChat(page, true);
+  const dm = threads[1];
+  const expiresAt = new Date(Date.now() + 86400000).toISOString();
+  const data = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 450;
+    canvas.height = 260;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#107456";
+    ctx.fillRect(0, 0, 450, 260);
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(18, 18, 414, 224);
+    ctx.strokeRect(225, 18, 0, 224);
+    ctx.beginPath();
+    ctx.arc(225, 130, 38, 0, Math.PI * 2);
+    ctx.stroke();
+    return canvas.toDataURL("image/jpeg").split(",")[1];
+  });
+  const photo = Buffer.from(data, "base64");
+  const attempts = [];
+  let opened = 0;
+  await page.route("**/api/chat**", async route => {
+    const req = route.request();
+    if (req.method() !== "POST") return route.fallback();
+    if (req.headers()["content-type"]?.startsWith("multipart/")) {
+      const form = await new Response(req.postDataBuffer(), { headers: { "Content-Type": req.headers()["content-type"] } }).formData();
+      if (form.get("action") !== "sendBlink") return route.fallback();
+      attempts.push({ thread: form.get("threadId"), clientId: form.get("clientMessageId"), type: form.get("file").type });
+      if (attempts.length === 1) return route.fulfill({ status: 503, json: { ok: false } });
+      dm.lastMessage = { ...dm.lastMessage, userId: actor.id, id: "sent-blink", text: "Blink",
+        metadata: { blink: { kind: "photo", expiresAt, state: "sent" } }, createdAt: new Date().toISOString() };
+      return route.fulfill({ json: { ok: true, message: dm.lastMessage } });
+    }
+    if (req.postDataJSON().action !== "openBlink") return route.fallback();
+    opened++;
+    dm.lastMessage.metadata.blink.state = "opened";
+    return route.fulfill({ contentType: "image/jpeg", body: photo });
+  });
+  const add = page.locator(".dashboard-chat-attachment-menu summary");
+  const menu = page.locator(".dashboard-chat-attachment-menu [role=group]");
+  const clickBlink = async () => menu.locator("[data-dashboard-chat-blink]").click();
+  await page.locator(input).fill("Unsent draft");
+  await add.click();
+  await expect(menu.locator("button")).toHaveCount(5);
+  await expect(menu.locator("svg")).toHaveCount(5);
+  await page.screenshot({ path: testInfo.outputPath("media.png") });
+  await clickBlink();
+  const compose = page.locator(".dashboard-chat-blink-composer");
+  await expect(compose).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("blink.png") });
+  await compose.locator("[data-dashboard-chat-blink-input]").setInputFiles({ name: "pitch.jpg", mimeType: "image/jpeg", buffer: photo });
+  await expect(compose.locator("img")).toBeVisible();
+  expect(attempts).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath("preview.png") });
+  await compose.getByText("Send Blink", { exact: true }).click();
+  await expect(compose.locator("[role=status]")).toContainText("Try again");
+  await compose.getByText("Send Blink", { exact: true }).click();
+  await expect(compose).toHaveCount(0);
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0]).toEqual(attempts[1]);
+  expect(attempts[0]).toMatchObject({ type: "image/jpeg", thread: dm.id, clientId: expect.stringMatching(/^[a-f0-9-]{36}$/) });
+  await expect(page.locator(input)).toHaveValue("Unsent draft");
+  await expect(page.locator('[data-dashboard-chat-open-blink="sent-blink"]')).toBeDisabled();
+  dm.lastMessage = { ...dm.lastMessage, id: "incoming", userId: "peer-qa", createdAt: new Date().toISOString(),
+    metadata: { blink: { kind: "photo", state: "ready", expiresAt } } };
+  await page.locator('[data-dashboard-chat-thread="team"]').first().click();
+  await page.locator(`[data-dashboard-chat-thread="${directId}"]`).first().click();
+  const incoming = page.locator('[data-dashboard-chat-open-blink="incoming"]');
+  await expect(incoming).toBeEnabled();
+  expect(opened).toBe(0);
+  await incoming.click();
+  await expect(page.locator(".dashboard-chat-blink-viewer img")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(incoming).toBeDisabled();
+  await expect(incoming).toContainText("Blink opened");
+  expect(opened).toBe(1);
+  expect(writes).toEqual([]);
+  await page.locator(resize).click();
+  await add.click();
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await expect(incoming).toBeDisabled();
+  await page.screenshot({ path: testInfo.outputPath("compact-media.png") });
+});
+
+test("desktop media devices start on demand and release on preview, retry and cancel", async ({ page }, testInfo) => {
+  test.setTimeout(150_000);
+  const { writes } = await openChat(page, true);
+  await page.evaluate(() => {
+    const state = window.qaChatDevices = { requests: [], tracks: [] };
+    const NativeRecorder = window.MediaRecorder;
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", { configurable: true, value: async options => {
+      state.requests.push([!!options.video, !!options.audio]);
+      if (state.deny) throw new DOMException("Test permission denied", "NotAllowedError");
+      if (!options.video) {
+        const track = { readyState: "live", stop() { this.readyState = "ended"; } };
+        state.tracks.push(track);
+        return { getTracks: () => [track] };
+      }
+      const canvas = document.createElement("canvas");
+      const stream = canvas.captureStream(12);
+      const [track] = stream.getVideoTracks();
+      state.tracks.push(track);
+      const draw = () => {
+        if (track.readyState === "ended") return;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#176b58";
+        ctx.fillRect(0, 0, 300, 150);
+        requestAnimationFrame(draw);
+      };
+      draw();
+      return stream;
+    } });
+    window.MediaRecorder = class extends EventTarget {
+      static isTypeSupported(t) { return t === "audio/webm" || NativeRecorder.isTypeSupported(t); }
+      constructor(stream, options) {
+        super();
+        if (stream instanceof MediaStream) return new NativeRecorder(stream, options);
+        this.mimeType = "audio/webm";
+      }
+      start() { this.state = "recording"; }
+      stop() {
+        this.state = "inactive";
+        this.dispatchEvent(new BlobEvent("dataavailable", { data: new Blob(["test"], { type: this.mimeType }) }));
+        this.dispatchEvent(new Event("stop"));
+      }
+    };
+  });
+  const add = page.locator(".dashboard-chat-attachment-menu summary");
+  const dialog = page.locator(".dashboard-chat-blink-composer");
+  await add.click();
+  await page.locator("[data-dashboard-chat-blink]").click();
+  expect(await page.evaluate(() => window.qaChatDevices.requests)).toEqual([]);
+  await dialog.getByRole("button", { name: "Take photo" }).click();
+  await dialog.getByRole("button", { name: "Capture photo" }).click();
+  await expect(dialog.locator("img")).toBeVisible();
+  await dialog.getByText("Start over").click();
+  await dialog.getByRole("button", { name: "Record video" }).click();
+  await dialog.getByText("Start recording").click();
+  await expect(dialog.locator("[role=status]")).toContainText("0:01 /");
+  await dialog.getByText("Stop recording").click();
+  await expect(dialog.locator("[data-dashboard-chat-blink-preview] video")).toBeVisible();
+  await dialog.getByText("Cancel").click();
+  await page.locator(input).fill("Still drafting");
+  await add.click();
+  await page.locator("[data-dashboard-chat-voice-option]").click();
+  const voice = page.locator(".dashboard-chat-voice-dialog");
+  await voice.getByText("Stop recording").click();
+  await expect(voice.getByText("Record again")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("voice.png") });
+  await page.evaluate(() => { window.qaChatDevices.deny = true; });
+  await voice.getByText("Record again").click();
+  await expect(voice.getByText("Add recording")).toBeEnabled();
+  await expect(voice.locator("audio")).toBeVisible();
+  await voice.getByText("Cancel").click();
+  expect(await page.evaluate(() => window.qaChatDevices.requests)).toEqual([[true, false], [true, true], [false, true], [false, true]]);
+  expect(await page.evaluate(() => window.qaChatDevices.tracks.every(track => track.readyState === "ended"))).toBe(true);
+  await expect(page.locator(input)).toHaveValue("Still drafting");
+  expect(writes).toEqual([]);
 });

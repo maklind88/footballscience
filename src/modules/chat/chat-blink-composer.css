@@ -1,0 +1,153 @@
+.dashboard-chat-blink-composer {
+  --blink-accent: var(--desktop-chat-accent, var(--fs-control-action, #176b58));
+  --blink-muted: var(--desktop-chat-muted, var(--fs-text-muted, #53636b));
+  --blink-line: var(--desktop-chat-line, var(--fs-border, #d6dedf));
+  box-sizing: border-box;
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1.25rem;
+  border: 1px solid var(--blink-line);
+  border-radius: 18px;
+  background: var(--desktop-chat-paper, var(--fs-surface-strong, #fff));
+  color: var(--desktop-chat-ink, var(--fs-text, #18242a));
+  box-shadow: var(--desktop-chat-shadow, 0 22px 64px rgb(26 40 49 / 18%));
+  font: normal .9rem/1.4 var(--desktop-chat-font, system-ui);
+}
+
+.dashboard-chat-blink-composer::backdrop {
+  background: rgb(24 36 42 / 35%);
+}
+
+.dashboard-chat-blink-composer :is([hidden], p:empty) {
+  display: none !important;
+}
+
+.dashboard-chat-blink-composer h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 650;
+  letter-spacing: -.015em;
+}
+
+.dashboard-chat-blink-composer p {
+  margin: .25rem 0 1rem;
+  font-size: .85rem;
+  color: var(--blink-muted);
+}
+
+.dashboard-chat-blink-composer [role="status"] {
+  margin: .85rem 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-chat-blink-composer:has([data-dashboard-chat-blink-stop]:not([hidden])) [role="status"]::before {
+  content: "";
+  display: inline-block;
+  width: .5rem;
+  height: .5rem;
+  margin-inline-end: .4rem;
+  border-radius: 50%;
+  background: var(--fs-danger, #c53645);
+}
+
+.dashboard-chat-blink-composer :is(video, img) {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 48dvh;
+  border-radius: 12px;
+  object-fit: contain;
+  background: #15191c;
+}
+
+.dashboard-chat-blink-composer button {
+  min-height: 2.25rem;
+  border: 0 !important;
+  background: transparent !important;
+  color: inherit !important;
+  box-shadow: none !important;
+  letter-spacing: normal !important;
+  font: inherit !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+
+.dashboard-chat-blink-composer button:hover:enabled {
+  background: var(--desktop-chat-control, var(--fs-surface-muted, #f0f2f3)) !important;
+}
+
+.dashboard-chat-blink-composer :is(button, video):focus-visible {
+  outline: 2px solid var(--blink-accent);
+  outline-offset: 2px;
+}
+
+.dashboard-chat-blink-composer button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.dashboard-chat-blink-composer [data-dashboard-chat-blink-choices] {
+  padding: .25rem;
+  border: 1px solid var(--blink-line);
+  border-radius: 14px;
+}
+
+.dashboard-chat-blink-composer [data-dashboard-chat-blink-choices] button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1.4rem minmax(0, 1fr) 1rem;
+  align-items: center;
+  gap: .95rem;
+  padding: .8rem .9rem !important;
+  border-radius: 10px !important;
+  text-align: start;
+}
+
+.dashboard-chat-blink-composer svg {
+  width: 100%;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  color: var(--blink-accent);
+}
+
+.dashboard-chat-blink-composer svg:last-child {
+  color: var(--blink-muted);
+}
+
+.dashboard-chat-blink-composer small {
+  display: block;
+  margin-top: .1rem;
+  font-size: .8rem;
+  font-weight: 450;
+  color: var(--blink-muted);
+}
+
+.dashboard-chat-blink-composer footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5rem;
+  margin-top: 1rem;
+}
+
+.dashboard-chat-blink-composer footer button {
+  padding: .4rem .8rem !important;
+  border-radius: 9px !important;
+  background: var(--desktop-chat-panel, var(--fs-surface-muted, #f3f4f5)) !important;
+}
+
+.dashboard-chat-blink-composer footer button[data-dashboard-chat-blink-cancel]:has(~ :not([hidden])) {
+  margin-inline-end: auto;
+}
+
+.dashboard-chat-blink-composer footer button:is([data-dashboard-chat-blink-send], [data-dashboard-chat-blink-capture]) {
+  color: var(--desktop-chat-on-accent, var(--fs-control-action-text, #fff)) !important;
+  background: var(--blink-accent) !important;
+}
+
+.dashboard-chat-blink-composer footer button:is([data-dashboard-chat-blink-send], [data-dashboard-chat-blink-capture]):enabled:hover {
+  background: color-mix(in srgb, var(--blink-accent), #000 8%) !important;
+}

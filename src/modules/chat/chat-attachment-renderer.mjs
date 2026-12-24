@@ -144,6 +144,8 @@ const attachmentMenuIconPaths = {
   document: '<path d="M13.5 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8.5L13.5 3Z"/><path d="M13.5 3v5.5H19M8.5 13h7M8.5 16.5h7"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9" r="1.5"/><path d="m3.5 16.5 4.2-3.8a1 1 0 0 1 1.4.1l2.2 2.2 4.1-4a1 1 0 0 1 1.4 0l4.2 4.2"/>',
   camera: '<path d="M4.5 7H7l1.2-2a1 1 0 0 1 .9-.5h5.8a1 1 0 0 1 .9.5L17 7h2.5A1.5 1.5 0 0 1 21 8.5V18a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V8.5A1.5 1.5 0 0 1 4.5 7Z"/><circle cx="12" cy="13.25" r="3.2"/>',
+  voice: '<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5v.5a6.5 6.5 0 0 0 13 0v-.5M12 18.5v3"/>',
+  blink: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3.25"/>',
 };
 
 function renderAttachmentMenuIcon(kind) {
@@ -155,14 +157,20 @@ const attachmentMenuMarkup = `<details class="dashboard-chat-attachment-menu das
                 <span aria-hidden="true">+</span>
               </summary>
               <div class="dashboard-chat-more-menu-panel dashboard-chat-compose-more-panel" role="group" aria-label="Add attachment">
-                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-attachment-trigger="document">
-                  ${renderAttachmentMenuIcon("document")}<span>Attach document</span>
-                </button>
                 <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-attachment-trigger="image">
                   ${renderAttachmentMenuIcon("image")}<span>Upload image</span>
                 </button>
                 <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-take-photo>
                   ${renderAttachmentMenuIcon("camera")}<span>Take photo</span>
+                </button>
+                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-attachment-trigger="document">
+                  ${renderAttachmentMenuIcon("document")}<span>Attach document</span>
+                </button>
+                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-voice-option>
+                  ${renderAttachmentMenuIcon("voice")}<span>Voice message</span>
+                </button>
+                <button type="button" class="dashboard-chat-more-action" data-dashboard-chat-blink aria-label="Blink" aria-describedby="dashboardChatBlinkDescription">
+                  ${renderAttachmentMenuIcon("blink")}<span>Blink<small id="dashboardChatBlinkDescription">View once</small></span>
                 </button>
               </div>
             </details>
@@ -192,6 +200,7 @@ function getAttachmentDraftIcon(attachment, mimeType = getAttachmentDraftMimeTyp
   if (mimeType.includes("pdf") || fileName.endsWith(".pdf")) return "PDF";
   if (mimeType.includes("spreadsheet") || /\.(xlsx?|csv)$/.test(fileName)) return "XLS";
   if (mimeType.includes("word") || /\.(docx?|rtf)$/.test(fileName)) return "DOC";
+  if (mimeType.startsWith("audio/")) return "AUDIO";
   if (mimeType.startsWith("video/")) return "VID";
   return "FILE";
 }
@@ -201,14 +210,19 @@ export function createDashboardChatAttachmentViews({ teamThreadId, escapeHtml, g
     if (!draft) return "";
     const failed = draft.status === "failed";
     const uploading = draft.status === "uploading";
-    const icon = uploading ? "..." : failed ? "!" : getAttachmentDraftIcon(draft);
+    const kind = getAttachmentDraftIcon(draft);
+    const name = getAttachmentName(draft, "Attachment");
+    const label = kind === "AUDIO" && /^Voice message\.(webm|m4a|ogg)$/i.test(name) ? "Voice message" : name;
+    const icon = uploading ? "..." : failed ? "!" :
+      kind === "AUDIO" ? renderAttachmentMenuIcon("voice") :
+      kind === "IMG" ? renderAttachmentMenuIcon("image") : escapeHtml(kind);
     const detail = failed ? draft.error || "Upload failed" : uploading ? "Uploading" :
       formatFileSize(draft.metadata?.byteSize || draft.byte_size) || "Ready";
     return `
           <div class="dashboard-chat-attachment-draft is-${escapeHtml(draft.status || "pending")}">
-            <span class="dashboard-chat-attachment-draft-icon" aria-hidden="true">${escapeHtml(icon)}</span>
+            <span class="dashboard-chat-attachment-draft-icon" aria-hidden="true">${icon}</span>
             <span class="dashboard-chat-attachment-draft-copy">
-              <strong>${escapeHtml(draft.metadata?.fileName || "Attachment")}</strong>
+              <strong>${escapeHtml(label)}</strong>
               <small>${escapeHtml(detail)}</small>
             </span>
             <button type="button" data-dashboard-chat-attachment-clear aria-label="Remove attachment">&times;</button>

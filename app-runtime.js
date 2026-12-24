@@ -4,6 +4,7 @@ import { createDashboardChatMessageTextRenderer, createDashboardChatWidgetRender
 import { confirmPlatformAction } from "./src/core/platform-confirm-dialog.mjs";
 import { createDashboardChatAttachmentRenderer } from "./src/modules/chat/chat-attachment-renderer.mjs";
 import { createDashboardChatAttachmentPreview } from "./src/modules/chat/chat-attachment-preview.mjs";
+import { createChatBlinkRuntime } from "./src/modules/chat/chat-blink.mjs";
 import { createDashboardChatCamera } from "./src/modules/chat/chat-camera.mjs";
 import { resizeDashboardChatComposer, syncDashboardChatComposerAction } from "./src/modules/chat/chat-composer-actions.mjs";
 import { createDashboardChatVoiceRecorder } from "./src/modules/chat/chat-voice-recorder.mjs";
@@ -1117,12 +1118,14 @@ let dashboardChatWidgetRuntimeFunctions = {
 };
 let dashboardChatWidgetRuntime = null;
 let dashboardChatCamera = null;
+let dashboardChatBlink = null;
 let dashboardChatVoiceRecorder = null;
 let dashboardChatLauncherRuntime = null;
 let dashboardChatGroupCreatorRenderOnOpen = false;
 
 const renderDashboardChatWidget = (...args) => {
   dashboardChatVoiceRecorder?.sync();
+  dashboardChatBlink?.sync();
   if (dashboardChatMessageSearchScope && !getCurrentDashboardChatMessageSearchScope()) {
     resetDashboardChatMessageSearch();
   }
@@ -2605,6 +2608,27 @@ const uploadReviewedBoard = bindChatBoardSharing({
   notify: showDashboardChatWidgetToast, upload: createDashboardChatAttachmentIntent,
   openInbox: () => openDashboardChatPanel(true),
 });
+dashboardChatBlink = createChatBlinkRuntime({
+  getContext: getDashboardChatAttachmentContext,
+  isCurrent: isCurrentDashboardChatAttachmentContext,
+  getThreadId: id => dashboardChatApiThreads.find(thread => thread.threadId === id)?.databaseThreadId,
+  getToken: getDashboardChatApiAccessToken,
+  restoreFocus: () => focusDashboardChatDetailsControl(".dashboard-chat-attachment-menu > summary"),
+  onSent(threadId, message) {
+    applyDashboardChatApiPayload({ message }, { threadId, keepThread: true });
+    requestDashboardChatScrollToLatest(threadId);
+    renderDashboardChatWidget();
+    queueDashboardChatCurrentViewRefresh({ forceNetwork: true });
+  },
+  markViewed(messageId, state) {
+    const message = getDashboardMessageById(messageId);
+    if (!message?.metadata?.blink) return;
+    const blink = { ...message.metadata.blink, state };
+    updateDashboardMessageLocalStatus(messageId, message.status, { metadata: { ...message.metadata, blink } });
+    renderDashboardChatWidget();
+  },
+  notify: showDashboardChatWidgetToast,
+});
 dashboardChatCamera = createDashboardChatCamera({
   isCurrent: isCurrentDashboardChatAttachmentContext,
   attach: (file, context) => void createDashboardChatAttachmentIntent(file, context.threadId),
@@ -3517,6 +3541,7 @@ function activateDashboardChatThread(threadId) {
   const currentThreadId = normalizeDashboardChatThreadId(readDashboardChatWidgetState().selectedThreadId, dashboardChatTeamThreadId);
   const isThreadSwitch = threadId !== currentThreadId;
   if (isThreadSwitch) {
+    dashboardChatBlink?.close();
     dashboardChatCamera?.close({ focus: false });
     dashboardChatVoiceRecorder?.close({ focus: false });
   }
@@ -3561,6 +3586,7 @@ if (!currentState.isOpen) {
 return false;
 }
 closeChatMenus();
+dashboardChatBlink?.close();
 dashboardChatCamera?.close({ focus: false });
 dashboardChatVoiceRecorder?.close({ focus: false });
 dashboardChatTypingRuntime.stopTyping();
@@ -4252,6 +4278,11 @@ return matchingButton || chatRoot?.querySelector("[data-dashboard-chat-input]");
 });
 return;
 }
+if (dashboardChatBlink.handleClick(event.target)) {
+event.preventDefault();
+closeChatMenus();
+return;
+}
 const attachmentTrigger = event.target.closest("[data-dashboard-chat-attachment-trigger]");
 if (attachmentTrigger) {
 event.preventDefault();
@@ -4263,12 +4294,18 @@ event.preventDefault();
 void dashboardChatCamera.open(getDashboardChatAttachmentContext());
 return;
 }
-const recordVoiceButton = event.target.closest("[data-dashboard-chat-record-voice]");
+const recordVoiceButton = event.target.closest("[data-dashboard-chat-record-voice], [data-dashboard-chat-voice-option]");
 if (recordVoiceButton) {
 event.preventDefault();
 const context = getDashboardChatAttachmentContext();
 if (!recordVoiceButton.hidden && isCurrentDashboardChatAttachmentContext(context)) {
-void dashboardChatVoiceRecorder.open(context);
+const summary = recordVoiceButton.closest(".dashboard-chat-attachment-menu")?.querySelector("summary");
+if (summary) closeChatMenus();
+if (getDashboardChatComposerAttachmentDraft(context.threadId)) {
+showDashboardChatWidgetToast("Send or remove the attachment before recording.");
+} else {
+void dashboardChatVoiceRecorder.open(context, summary || recordVoiceButton);
+}
 }
 return;
 }

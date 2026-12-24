@@ -1,3 +1,4 @@
+import { renderBlink } from "./chat-blink.mjs";
 import { getDashboardChatMessageDisplayText } from "./chat-attachment-renderer.mjs";
 import {
   dateSeparatorKey, formatDateSeparator, shouldGroupWithPreviousMessage, getMessageBubbleTimeLabel,
@@ -118,10 +119,11 @@ export function createChatMessageRenderer({
     const messageStatusMarkup = isOwn && !isGroupedWithNext && !isPreviewOnly ? renderMessageStatus(message, users, currentUser) : "";
     const canDeleteChat = !isPreviewOnly && canDeleteMessage(message, currentUser);
     const canDeleteForMe = !isPreviewOnly && messageStatus !== "pending" && messageStatus !== "failed" && messageStatus !== "deleted";
-    const canEditChat = !isPreviewOnly && isOwn && canDeleteForMe;
+    const blink = renderBlink(message, isOwn, escapeHtml);
+    const canEditChat = !isPreviewOnly && isOwn && canDeleteForMe && !blink;
     const hasMessageText = Boolean(String(message.text || "").trim());
     const displayMessageText = getDashboardChatMessageDisplayText(message);
-    const canCreateTask = canDeleteForMe && hasMessageText;
+    const canCreateTask = canDeleteForMe && hasMessageText && !blink;
     const canPinChat = !isPreviewOnly && canPinMessage(currentUser);
     const canRetryMessage = isOwn && messageStatus === "failed";
     const pinLabel = message.pinnedAt ? "Unpin" : "Pin";
@@ -200,7 +202,7 @@ export function createChatMessageRenderer({
         ${workflowBadgeMarkup}
         ${replyMarkup}
         ${forwardedMarkup}
-        ${displayMessageText ? `<p>${renderMessageText(message, users, { searchQuery })}</p>${renderMessageLinkPreview(message)}` : ""}
+        ${blink || (displayMessageText ? `<p>${renderMessageText(message, users, { searchQuery })}</p>${renderMessageLinkPreview(message)}` : "")}
         ${renderMessageAttachments(message, users)}
         ${bubbleFooterMarkup || messageStatusFooterMarkup ? `<div class="dashboard-chat-message-footer">${bubbleFooterMarkup}${messageStatusFooterMarkup}</div>` : ""}
         </div>

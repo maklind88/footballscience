@@ -387,6 +387,7 @@ async function notifyChatMessageCreated(actor = {}, context = {}) {
   const allowedRecipients = [];
   const skipped = [];
   recipients.forEach((recipient) => {
+    if (context.recipientIds && !context.recipientIds.includes(recipient.user_id)) return;
     const reason = shouldSkipRecipient(actor, thread, message, recipient);
     if (reason) {
       skipped.push({ userId: recipient.user_id, reason });

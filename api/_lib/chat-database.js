@@ -7,6 +7,9 @@ const {
 } = require("./supabase-admin.js");
 const { notifyChatMessageCreated } = require("./chat-push-notifications.js");
 const { validateChatGroupAvatarImage } = require("./chat-group-avatar.js");
+const { finishApiRequest } = require("./platform-security.js");
+const { createChatBlinks } = require("./chat-blinks.js");
+const blinks = createChatBlinks({ isUuid, selectOne, selectMany, deleteRows, dbRequest });
 const { broadcastChatTyping } = require("./chat-typing.js");
 const { parseChatNotificationQuery } = require("./chat-notification-link.js");
 
@@ -53,6 +56,8 @@ const CHAT_STORAGE_REQUEST_TIMEOUT_MS = 10000;
 const RATE_LIMITS = {
   createThread: 8,
   sendMessage: 24,
+  sendBlink: 10,
+  openBlink: 30,
   editMessage: 24,
   deleteMessage: 20,
   deleteMessageForMe: 30,
@@ -2128,7 +2133,9 @@ async function enrichMessages(messages = [], thread = null, options = {}) {
     receiptRows: options.receiptRows,
   });
   const threadsById = options.threadsById instanceof Map ? options.threadsById : null;
-  return sourceMessages.map((message) => mapEnrichedMessage(message, threadsById?.get(message.thread_id) || thread, enrichment));
+  const enriched = sourceMessages.map((message) => mapEnrichedMessage(message, threadsById?.get(message.thread_id) || thread, enrichment));
+  if (options.actorId && enriched.some(message => message.metadata?.blink)) void blinks.sweep().catch(() => {});
+  return blinks.states(enriched, options.actorId);
 }
 
 async function enrichThreadSummaries(actor, threads = [], options = {}) {
@@ -2399,6 +2406,7 @@ async function sendDatabaseThreadDetail(res, actor, scope, thread, activeThreads
     selectedMessages.unshift(target);
   }
   const enrichedMessages = await enrichMessages(selectedMessages, null, {
+    actorId: actor.id,
     threadIds: logicalThreadIds,
     threadsById,
   });
@@ -2696,6 +2704,7 @@ async function handleDatabaseGet(req, res, actor) {
       threadsById
     );
     const enriched = await enrichMessages(visibleMessages, null, {
+      actorId: actor.id,
       threadIds: Array.from(new Set(visibleMessages.map((message) => message.thread_id).filter(Boolean))),
       threadsById,
     });
@@ -2972,6 +2981,10 @@ async function sendMessage(actor, body) {
     }
   }
 
+  return finishChatSend(actor, thread, message, mentionRows.length, attachmentIds.length);
+}
+
+async function finishChatSend(actor, thread, message, mentionCount, attachmentCount, recipientIds) {
   const updatedThread = await recalculateThreadSummary({
     ...thread,
     last_message_id: message.id,
@@ -3000,13 +3013,13 @@ async function sendMessage(actor, body) {
     thread_id: thread.id,
     message_id: message.id,
   }, {
-    textLength: text.length,
-    mentionCount: mentionRows.length,
+    textLength: message.body.length,
+    mentionCount,
     priority: message.priority,
-    attachmentCount: attachmentIds.length,
+    attachmentCount,
   });
   const [enrichedMessage] = await enrichMessages([message], thread);
-  await notifyChatMessageCreated(actor, { thread: updatedThread || thread, message: enrichedMessage || message }).catch((error) => {
+  await notifyChatMessageCreated(actor, { thread: updatedThread || thread, message: enrichedMessage || message, recipientIds }).catch((error) => {
     console.warn(JSON.stringify({
       schema: "footballscience-chat-push-delivery-warning-v1",
       level: "warning",
@@ -3170,6 +3183,7 @@ async function editMessage(actor, body) {
   if (message.author_id !== actor.id) {
     return { ok: false, status: 403, reason: "Only the author can edit this message." };
   }
+  if (message.metadata?.blink) return { ok: false, status: 400, reason: "Blink cannot be edited." };
 
   const rows = await patchRows("chat_messages", `id=eq.${filterValue(message.id)}`, {
     body: text,
@@ -4016,6 +4030,7 @@ async function forwardMessage(actor, body) {
   if (!sourceMessage || sourceMessage.deleted_at) {
     return { ok: false, status: 404, reason: "Message not found." };
   }
+  if (sourceMessage.metadata?.blink) return { ok: false, status: 400, reason: "Blink cannot be forwarded." };
   const sourceThread = await readThread(sourceMessage.thread_id);
   const sourceAccess = await ensureThreadAccess(actor, sourceThread);
   if (!sourceAccess.ok) {
@@ -4243,6 +4258,26 @@ async function setTyping(actor, body) {
     : { ok: false, status: 503, reason: "Typing status is temporarily unavailable." };
 }
 
+async function handleBlink(actor, body, file) {
+  if (!isUuid(actor.id) || actor.playerOnly || (actor.status && actor.status !== "active") || !isUuid(body.threadId)) {
+    return { ok: false, status: 403, reason: "Blink requires an active staff conversation." };
+  }
+  const thread = await readThread(body.threadId);
+  if (!thread || thread.archived_at) return { ok: false, status: 404, reason: "Thread not found." };
+  const access = await ensureThreadAccess(actor, thread, { strict: true });
+  if (!access.ok) return access;
+  if (body.action === "openBlink") return blinks.open(actor.id, body.messageId, thread.id);
+  const [sent] = await Promise.all([blinks.send(actor, thread, body.clientMessageId, file), blinks.sweep().catch(() => {})]);
+  if (!sent.ok) return sent;
+  if (sent.duplicate) {
+    const [message] = await enrichMessages([sent.message], thread);
+    return { ok: true, action: "sendBlink", duplicate: true, message };
+  }
+  const row = await selectOne("chat_blinks", `select=recipients&message_id=eq.${sent.message.id}`).catch(() => null);
+  const completed = await finishChatSend(actor, thread, sent.message, 0, 1, row?.recipients || []);
+  return { ...completed, action: "sendBlink" };
+}
+
 async function handleDatabasePost(req, res, actor, { typingOnly = false } = {}) {
   const isMultipart = String(readHeaderValue(req, "content-type")).toLowerCase().includes("multipart/form-data");
   if (typingOnly && isMultipart) {
@@ -4260,7 +4295,18 @@ async function handleDatabasePost(req, res, actor, { typingOnly = false } = {}) 
   }
 
   let result;
-  if (action === "createThread") {
+  if (action === "sendBlink" || action === "openBlink") {
+    result = await handleBlink(actor, { ...body, action }, multipart?.files?.file);
+    if (result.ok && action === "openBlink") {
+      res.statusCode = 200;
+      res.setHeader("Content-Type", result.mimeType);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      finishApiRequest(res, 200, { ok: true, action });
+      return res.end(result.buffer);
+    }
+  } else if (action === "createThread") {
     result = await createThread(actor, body);
   } else if (action === "sendMessage") {
     result = await sendMessage(actor, body);

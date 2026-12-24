@@ -1,0 +1,84 @@
+.dashboard-chat-widget .dashboard-chat-message-content button.dashboard-chat-blink-card {
+  display: flex !important;
+  align-items: center;
+  padding: .3rem .45rem !important;
+  text-align: left !important;
+  gap: .7rem !important;
+  min-height: 3rem !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: .8rem;
+  color: var(--desktop-chat-ink, #19252a) !important;
+  font: 600 .92rem/1.4 var(--desktop-chat-font, system-ui) !important;
+  opacity: 1 !important;
+}
+
+.dashboard-chat-widget .dashboard-chat-blink-card:enabled:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 7%, transparent) !important;
+  cursor: pointer !important;
+}
+
+.dashboard-chat-widget .dashboard-chat-blink-card:disabled {
+  cursor: default !important;
+}
+
+.dashboard-chat-blink-card svg {
+  width: 1.75rem !important;
+  height: 1.75rem !important;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.7;
+  fill: none;
+}
+
+.dashboard-chat-blink-card:enabled svg { color: var(--desktop-chat-accent, #126b57); }
+
+.dashboard-chat-blink-card small {
+  display: block !important;
+  font-size: .78rem;
+  font-weight: 450;
+  opacity: .8 !important;
+}
+
+dialog.dashboard-chat-blink-viewer {
+  width: min(90vw, 42rem) !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 1.2rem;
+  background: #121618 !important;
+  color: white !important;
+  text-align: center !important;
+  box-shadow: 0 1rem 4rem #0004 !important;
+}
+.dashboard-chat-blink-viewer::backdrop { background: rgb(13 18 22 / 68%); }
+.dashboard-chat-blink-viewer header {
+  display: flex !important;
+  justify-content: space-between;
+  align-items: center;
+  padding: .65rem 1rem !important;
+}
+.dashboard-chat-blink-viewer p { margin: 2.5rem 1rem; }
+.dashboard-chat-blink-viewer button {
+  border: none !important;
+  background: #ffffff24 !important;
+  border-radius: 2rem;
+  color: white !important;
+  padding: .48rem 1rem !important;
+  cursor: pointer !important;
+}
+.dashboard-chat-blink-viewer header button {
+  height: 2rem !important;
+  width: 2rem !important;
+  padding: 0 !important;
+  font-size: 1.3rem;
+  line-height: 1 !important;
+}
+.dashboard-chat-blink-viewer :is(video, img) {
+  display: block !important;
+  object-fit: contain;
+  width: 100% !important;
+  max-height: 72dvh;
+  -webkit-user-drag: none;
+}
+.dashboard-chat-blink-viewer [hidden] { display: none !important; }

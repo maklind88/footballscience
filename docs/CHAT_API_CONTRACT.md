@@ -32,6 +32,7 @@ This key must not become the canonical write path again. Canonical chat records 
 
 - `createThread`
 - `sendMessage`
+- `sendBlink` and `openBlink` in database mode
 - `editMessage`
 - `deleteMessage`
 - `setMessagePinned`
@@ -45,6 +46,14 @@ This key must not become the canonical write path again. Canonical chat records 
 - `archiveThread`
 - `createAttachmentIntent`
 - `uploadAttachmentObject`
+
+## Blink
+
+`sendBlink` takes multipart fields `threadId`, `clientMessageId` (both UUIDs) and `file`. The preview stays on the device until explicit send. The desktop client limits video capture and file selection to 12 seconds. The server checks the byte signature, media type and 3,000,000-byte limit for JPEG, MP4 and WebM. The server chooses the key in the private `footballscience-chat-blinks` bucket. These objects have no regular attachment or reusable client URL.
+
+The database records a staff audience with the new message. A retry reuses the client ID. The message carries a media kind, expiration and viewer-specific state, never a recipient list or private storage key. After a recipient explicitly opens the message, `openBlink` accepts JSON with the original physical `threadId` and `messageId`. Current access and original audience are required, including in merged threads. A successful atomic claim returns media bytes with `private, no-store`. The claim is final even if the connection fails during playback. This cannot prevent screenshots or recording by the recipient.
+
+Access ends after one claim per recipient or 24 hours. The service attempts immediate cleanup on the last claim. Later Blink activity retries cleanup of expired, fully claimed and abandoned objects. Physical removal may follow expiry. The generic message remains in history. No access or data fallback through legacy storage is permitted.
 
 ## Permission model
 

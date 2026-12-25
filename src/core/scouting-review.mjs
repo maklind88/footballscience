@@ -240,8 +240,10 @@ function showTeamChoice({ actions, current, active, scope, options, id, archived
       return;
     }
     if (state?.windows > 0) {
+      const hint = state.windows === 1 && state.label ?
+        " Look for " + state.label + (state.background ? " in a background tab or window." : " in another window.") : "";
       result.textContent = "One Football Science tab is required. Other windows detected: " + (state.windows - state.embedded) +
-        ". Embedded pages: " + state.embedded + ". Finish any edits in other windows before closing them, then try again.";
+        ". Embedded pages: " + state.embedded + "." + hint + " Finish any edits in other windows before closing them, then try again.";
       apply.disabled = false;
     } else if (state === "unverified" || state === "unavailable" || state === "locked") {
       result.textContent = state === "locked" ? "Browser storage is busy. Let the current operation finish and try again." :

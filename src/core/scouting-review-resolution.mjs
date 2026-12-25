@@ -61,8 +61,8 @@ export async function useArchivedTeamVersion(options) {
     const archived = await readScoutingArchive({ indexedDB: win.indexedDB, scope, isCurrent: ready, id });
     if (!same(archived, copy) || !teamCoversScoutingDraft(archived, hashString)) return "changed";
     let blocked = "unverified";
-    const exclusive = await createWindowProbe(win, (windows, embedded) => {
-      blocked = windows ? { windows, embedded } : "unverified";
+    const exclusive = await createWindowProbe(win, (windows, embedded, label, background) => {
+      blocked = windows ? { windows, embedded, label, background } : "unverified";
     });
     if (!await exclusive()) return blocked;
     if (!ready()) return "changed";

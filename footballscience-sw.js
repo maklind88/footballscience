@@ -8,6 +8,24 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
+// Give a fixed, local hint for finding one remaining window. Never return
+// its address, free text, query values, user identity or client identifier.
+function reviewWindowHint(page) {
+  try {
+    const url = new URL(page.url);
+    if (url.origin !== self.location.origin || page.frameType === "nested") return {};
+    const modules = new Map([
+      ["home", "Home"], ["scouting", "Scouting"], ["schedule", "Schedule"], ["idp", "IDP"],
+      ["periodization", "Period"], ["session-planner", "Sessions"], ["player-profiles", "Squad Room"],
+      ["analysis-room", "Analysis"], ["medical-team", "Medical Room"], ["transfer-room", "Transfers"],
+      ["set-pieces-room", "Set Pieces"], ["staff", "Team"], ["admin", "Admin"],
+    ]);
+    const label = ["/", "/index.html"].includes(url.pathname) ?
+      modules.get(url.searchParams.get("workspace")) || "Football Science" : "another Football Science page";
+    return { label, background: page.visibilityState === "hidden" };
+  } catch { return {}; }
+}
+
 // Older tabs do not participate in Web Locks. Include uncontrolled pages
 // before allowing the library to retire an already archived native mirror.
 self.addEventListener("message", event => {
@@ -22,6 +40,9 @@ self.addEventListener("message", event => {
         const others = pages.filter(page => page.id !== event.source.id);
         counts.windows = others.length;
         counts.embedded = others.filter(page => page.frameType === "nested").length;
+        if (event.data.reviewHint === true && others.length === 1) {
+          Object.assign(counts, reviewWindowHint(others[0]));
+        }
       }
       event.ports[0].postMessage({ exclusive, ...counts });
     },

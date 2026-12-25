@@ -26,11 +26,11 @@ export async function createWindowProbe(win, reportCounts) {
       const data = event.data;
       if (typeof reportCounts === "function" && Number.isSafeInteger(data?.windows) && data.windows >= 0 &&
           Number.isSafeInteger(data.embedded) && data.embedded >= 0 && data.embedded <= data.windows) {
-        reportCounts(data.windows, data.embedded);
+        reportCounts(data.windows, data.embedded, data.label, data.background);
       }
       finish(data?.exclusive === true);
     };
     worker.postMessage({ type: "library-storage-exclusive", ...(typeof reportCounts === "function" ?
-      { includeCounts: true } : {}) }, [channel.port2]);
+      { includeCounts: true, reviewHint: true } : {}) }, [channel.port2]);
   });
 }

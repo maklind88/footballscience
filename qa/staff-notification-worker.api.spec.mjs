@@ -196,3 +196,21 @@ test("window checks preserve exclusivity and report only requested counts", asyn
     expect(worker.calls).toEqual([["match", { type: "window", includeUncontrolled: true }]]);
   }
 });
+
+test("Scouting review reports a fixed workspace hint without disclosing identifiers or relaxing the lock", async () => {
+  const source = { type: "window", url: homeUrl, id: "self" };
+  for (const [url, hint] of [
+    [origin + "/?workspace=scouting&player=sensitive", { label: "Scouting", background: true }],
+    [origin + "/?workspace=unknown-sensitive", { label: "Football Science", background: true }],
+    [origin + "/sensitive", { label: "another Football Science page", background: true }],
+    ["https://outside.test/?workspace=home", {}],
+  ]) {
+    const worker = createWorkerHarness([source, { id: "sensitive", url, visibilityState: "hidden" }]);
+    const replies = [];
+    await worker.dispatch("message", {
+      data: { type: "library-storage-exclusive", includeCounts: true, reviewHint: true }, source,
+      ports: [{ postMessage: message => replies.push(message) }],
+    });
+    expect(replies).toEqual([{ exclusive: false, windows: 1, embedded: 0, ...hint }]);
+  }
+});

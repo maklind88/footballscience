@@ -1,4 +1,4 @@
-import { filteredPlaylistLibrary, playlistLibraryEntries } from "../services/playlistLibraryService.js";
+import { canDeletePlaylist, filteredPlaylistLibrary, playlistLibraryEntries } from "../services/playlistLibraryService.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { escapeHtml } from "./renderHelpers.js";
 
@@ -17,6 +17,7 @@ function renderPlaylist(item, state) {
   const busy = state.playlistLibrary?.openingKey ? "disabled" : "";
   const count = item.clipCount == null ? "" : `${item.clipCount} ${item.clipCount === 1 ? "clip" : "clips"}`;
   const updated = item.draft ? "Not saved" : dateLabel(item.updatedAt);
+  const remove = item.draft ? "Discard draft" : "Delete playlist";
   return `<li class="video-analysis-playlist-library__row" data-playlist-library-item="${key}">
     <button type="button" class="video-analysis-playlist-library__title" title="Open ${title}" ${attributes} ${busy}>
       <strong>${title}</strong>${item.matchTitle ? `<span>${escapeHtml(item.matchTitle)}</span>` : ""}
@@ -26,6 +27,7 @@ function renderPlaylist(item, state) {
       <span class="video-analysis-playlist-library__date">${escapeHtml(updated)}</span>
     </div>
     <div class="video-analysis-playlist-library__actions">
+      ${canDeletePlaylist(state, item) ? `<button type="button" data-playlist-delete="${key}" title="${remove}" aria-label="${remove}: ${title}" aria-haspopup="dialog" ${busy || (state.playlistLibrary?.status === "loading" ? "disabled" : "")}>${playerHeaderIcon("trash2")}</button>` : ""}
       ${!item.draft && state.canEdit ? `<button type="button" data-playlist-share="${key}" title="Share ${title}" aria-label="Share ${title}" aria-haspopup="dialog" ${busy}>${playerHeaderIcon("share2")}</button>` : ""}
       <button type="button" class="video-analysis-playlist-library__play" ${playAttributes} title="Play ${title}" aria-label="Play ${title}" ${busy}>${playerHeaderIcon("play")}</button>
     </div>

@@ -105,6 +105,17 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
         await expect(tab).toHaveCSS("border-bottom-width", "2px");
         await expectContrast(tab.locator("span").last());
         await expect(room.locator(panelSelector)).toBeVisible();
+        if (name === "Playlists") {
+          await room.locator(panelSelector).evaluate(async library => {
+            const { renderPresentationOverview } = await import("/src/modules/video-analysis/components/PresentationOverview.js");
+            library.outerHTML = renderPresentationOverview({
+              canEdit: true, presentation: { presentations: [
+                { id: "test", title: "Selected clips", purpose: "NCC - Denver", metadata: { clipCount: 10 }, updatedAt: "2026-12-24" },
+              ] },
+            });
+          });
+          await expectContrast(room.getByRole("button", { name: "Delete playlist: Selected clips" }));
+        }
         await expectContrast(room.locator(headingSelector).first());
         const panel = room.locator(".analysis-room-tab-panel");
         await expect.poll(() => panel.evaluate((element) => element.scrollWidth - element.clientWidth), {
@@ -138,6 +149,8 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
           await expect.poll(() => panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
           await room.getByRole("button", { name: "Filters", exact: true }).click();
           await room.getByRole("button", { name: "Analysis", exact: true }).click();
+          // Wait for the render that replaces the loading header before sampling its colors.
+          await expect(room.getByRole("region", { name: "Clip results" })).toHaveAttribute("aria-busy", "false");
           await expectContrast(room.locator(".video-analysis-intelligence-header h2"));
           await expectContrast(room.getByRole("button", { name: "Advanced analysis", exact: true }));
           const search = room.getByRole("searchbox", { name: "Search clips", exact: true });

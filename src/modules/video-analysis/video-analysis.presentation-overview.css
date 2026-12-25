@@ -6,7 +6,7 @@
 }
 
 #analysisRoomWorkspace .video-analysis-playlist-library {
-  --playlist-columns: minmax(0, 1fr) 5rem 8rem 94px;
+  --playlist-columns: minmax(0, 1fr) 5rem 8rem 144px;
   display: grid;
   gap: .875rem;
   min-width: 0;
@@ -189,6 +189,15 @@
   display: flex;
   justify-content: end;
   gap: 6px;
+}
+
+#analysisRoomWorkspace .video-analysis-playlist-library [data-playlist-delete] {
+  color: var(--fs-apple-muted);
+}
+
+#analysisRoomWorkspace .video-analysis-playlist-library [data-playlist-delete]:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--fs-danger, #b42318);
+  border-color: currentColor;
 }
 
 #analysisRoomWorkspace .video-analysis-playlist-library__actions button,

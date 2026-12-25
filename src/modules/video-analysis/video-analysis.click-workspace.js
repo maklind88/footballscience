@@ -101,6 +101,11 @@ export function handleWorkspaceClick({ event, target, context, run }) {
     run.store.update(state => ({ ...state, playlistLibrary: { ...state.playlistLibrary, sharedKey: "" } }));
     return true;
   }
+  const remove = target.closest("[data-playlist-delete]");
+  if (remove) {
+    void playlistLibrary(context).remove(remove, () => runtime === run && run.store.getState().canEdit);
+    return true;
+  }
   const share = target.closest("[data-playlist-share]");
   if (share) {
     openPlaylistShare(run, share, () => runtime === run && run.store.getState().canEdit);

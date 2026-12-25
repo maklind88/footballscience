@@ -41,6 +41,10 @@ export function playlistReference(entry) {
     : entry.key;
 }
 
+export function canDeletePlaylist(state, entry) {
+  return Boolean(state.canEdit && entry && !state.playlistLibrary?.sharedKey && !entry.row?.locked);
+}
+
 export function playlistUrl(entry, location) {
   const url = new URL(location.pathname, location.origin);
   url.searchParams.set("workspace", "analysis-room");

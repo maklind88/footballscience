@@ -1,15 +1,19 @@
 import { readTimelinePlaylist } from "../services/savedPlaylistSource.js";
-import { savedPlaylistEntries } from "../services/playlistLibraryService.js";
+import { canDeletePlaylist, playlistLibraryEntries, savedPlaylistEntries } from "../services/playlistLibraryService.js";
+import { confirmPlatformAction } from "../../../core/platform-confirm-dialog.mjs";
+import { buildLocalVideoHandleIdentity } from "../services/localVideoSessionService.js";
+import { removePlaylist } from "../services/playlistRemoval.js";
 
 const PAGE_SIZE = 40;
 
 export function createPlaylistLibraryController({ getRuntime, openMatch, openEditor, shouldLoadMetadata = () => true }) {
   let loading = false;
   let opening = false;
+  let removing = false;
   const update = patch => getRuntime().store.update(state => ({ ...state, playlistLibrary: { ...state.playlistLibrary, ...patch } }));
 
   async function load() {
-    if (loading) return;
+    if (loading || removing) return;
     const run = getRuntime();
     if (!shouldLoadMetadata(run.context, run.store.getState())) return;
     loading = true;
@@ -39,7 +43,7 @@ export function createPlaylistLibraryController({ getRuntime, openMatch, openEdi
   }
 
   async function open(key, trigger) {
-    if (opening) return false;
+    if (opening || removing) return false;
     const run = getRuntime();
     if (!shouldLoadMetadata(run.context, run.store.getState())) return false;
     const entry = savedPlaylistEntries(run.store.getState()).find(item => item.key === key);
@@ -79,5 +83,49 @@ export function createPlaylistLibraryController({ getRuntime, openMatch, openEdi
     finally { opening = false; update({ openingKey: "" }); }
   }
 
-  return { load, open };
+  async function remove(trigger, canEdit) {
+    if (loading || opening || removing || !canEdit()) return;
+    const run = getRuntime();
+    const state = run.store.getState();
+    const key = trigger.dataset.playlistDelete;
+    const lookup = current => playlistLibraryEntries(current).find(item => item.key === key);
+    const entry = lookup(state);
+    if (!canDeletePlaylist(state, entry) || !shouldLoadMetadata(run.context, state)) return;
+    const scope = () => {
+      const { userId, teamId, organizationId } = buildLocalVideoHandleIdentity({}, run.context);
+      return JSON.stringify([userId, teamId, organizationId]);
+    };
+    const original = scope();
+    const stillCurrent = () => canEdit() && original === scope();
+    const count = entry.clipCount;
+    const description = [entry.matchTitle, count == null ? "" : `${count} ${count === 1 ? "clip" : "clips"}`].filter(Boolean);
+    removing = true;
+    try {
+      const confirmed = await confirmPlatformAction({
+        win: trigger.ownerDocument.defaultView, tone: "danger", eyebrow: description.join(" · ") || "Playlists",
+        title: entry.draft ? `Discard "${entry.title}"?` : `Delete "${entry.title}"?`,
+        message: entry.draft ? "Original clips and tags will be kept." :
+          "This removes the playlist for the team. Original clips and tags will be kept.",
+        confirmLabel: entry.draft ? "Discard draft" : "Delete playlist",
+      });
+      if (!confirmed || !stillCurrent()) return;
+      const latest = run.store.getState();
+      const item = lookup(latest);
+      if (!canDeletePlaylist(latest, item) || latest.activeAnalysisRoomTab !== "presentation") return;
+      if (item.title !== entry.title || item.clipCount !== count || (item.draft && item.presentation !== entry.presentation)) {
+        update({ error: "This playlist has changed. Check the list before deleting it." });
+        return;
+      }
+      update({ openingKey: key, error: "" });
+      await removePlaylist(run, entry, stillCurrent);
+    } catch (error) {
+      if (stillCurrent()) update({ error: error.status === 409 ? "Timeline changed. Reload playlists and try again."
+        : error.message || "Could not delete playlist." });
+    } finally {
+      removing = false;
+      if (run.store.getState().playlistLibrary?.openingKey === key) update({ openingKey: "" });
+    }
+  }
+
+  return { load, open, remove };
 }

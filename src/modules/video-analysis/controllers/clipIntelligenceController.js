@@ -3,6 +3,7 @@ import { clipMatchesActiveVideo, normalizeClipAnalysisFacts } from "../services/
 import {
   clipIntelligenceResultsInBrowseOrder,
   createInitialClipIntelligenceState,
+  defaultBreakdownAxis,
   filterClipsByAnalysisQuery,
   filterClipsForBreakdown,
   filterClipsForMatrix,
@@ -180,7 +181,7 @@ export function createClipIntelligenceController(options = {}) {
     if (!run) return;
     run.store.update((state) => {
       const clips = clipIntelligenceResultsInBrowseOrder(state);
-      const axis = state.intelligence?.breakdownAxis || "phase";
+      const axis = state.intelligence?.breakdownAxis || defaultBreakdownAxis;
       let matches = clips;
       if (clipId) matches = clips.filter(clip => clip.id === clipId);
       else if (breakdown) matches = filterClipsForBreakdown(clips, axis, breakdown);
@@ -318,7 +319,7 @@ export function createClipIntelligenceController(options = {}) {
       const open = action === "open-analysis";
       run.store.update(state => ({
         ...state,
-        intelligence: open ? { ...state.intelligence, analysisView: "overview" } : state.intelligence,
+        intelligence: open ? { ...state.intelligence, analysisView: "overview", breakdownAxis: defaultBreakdownAxis } : state.intelligence,
         matrix: open ? { ...state.matrix, selectedRow: "", selectedColumn: "" } : state.matrix,
         clipLibrary: { ...state.clipLibrary, analysisOpen: open },
         message: "",

@@ -28,13 +28,14 @@ export const clipAnalysisMetrics = Object.freeze([
 ]);
 
 export const maxClipIntelligenceHandoff = 500;
+export const defaultBreakdownAxis = "subPhase";
 
 export function createInitialClipIntelligenceState() {
   return {
     status: "idle",
     active: false,
     analysisView: "overview",
-    breakdownAxis: "phase",
+    breakdownAxis: defaultBreakdownAxis,
     queryText: "",
     querySpec: { version: 1, operator: "and", filters: {}, sort: "newest" },
     interpretation: null,
@@ -287,7 +288,7 @@ function distribution(situations, axis, limit = 8) {
     .slice(0, limit);
 }
 
-export function buildSituationBreakdown(clips, axis = "phase") {
+export function buildSituationBreakdown(clips, axis = defaultBreakdownAxis) {
   const situations = analysisSituations(clips);
   return { ...situationStats(situations), rows: distribution(situations, axis, Infinity) };
 }

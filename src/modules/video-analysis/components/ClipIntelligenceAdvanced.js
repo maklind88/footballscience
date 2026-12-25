@@ -6,6 +6,7 @@ import {
   clipAnalysisAxes,
   clipAnalysisMetrics,
   clipIntelligenceResultsInBrowseOrder,
+  defaultBreakdownAxis,
   maxClipIntelligenceHandoff,
 } from "../services/clipAnalyticsService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
@@ -239,7 +240,7 @@ export function renderClipIntelligenceAdvanced(state) {
       ${intelligence.corpusTruncated ? '<p class="video-analysis-intelligence-status" role="status">Partial results: loaded tags only.</p>' : ""}
       <div class="video-analysis-intelligence-advanced">
         ${comparing ? renderComparison(comparison) : view === "table" ? renderCustomTable(results, state.matrix || {}, loading)
-          : renderOverview(results, intelligence.breakdownAxis || "phase")}
+          : renderOverview(results, intelligence.breakdownAxis || defaultBreakdownAxis)}
         <footer class="video-analysis-intelligence-actions">
           ${renderClipSavedSearches(state.savedSearches || [], { analysis: true, canSave })}
           ${canReport ? '<button type="button" data-video-analysis-intelligence-action="report">Build analysis report</button>' : ""}

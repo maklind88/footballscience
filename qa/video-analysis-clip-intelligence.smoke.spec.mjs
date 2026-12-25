@@ -197,15 +197,25 @@ test("analysis opens matching situations directly and compares two searches with
   await expect(panel.getByRole("region", { name: "Clip matrix" })).toHaveCount(0);
   await expect(panel.getByText(/Use search as group/)).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Save search" })).toHaveCount(0);
+  const subPhase = panel.getByRole("button", { name: "Sub-phase", exact: true });
+  const phase = panel.getByRole("button", { name: "Phase", exact: true });
+  await expect(subPhase).toHaveAttribute("aria-pressed", "true");
+  await expect(phase).toHaveAttribute("aria-pressed", "false");
   await page.screenshot({ path: testInfo.outputPath("analysis-overview.png") });
-  await panel.getByRole("button", { name: "Sub-phase", exact: true }).click();
   await panel.getByRole("button", { name: "High Press, 2 situations, view clips" }).click();
   await expect(page.getByRole("region", { name: "Analysis results" })).toContainText("High Press");
   await expect(page.getByRole("region", { name: "Clip organizer" })).toContainText("2 selected");
   await expect(page.locator(".video-analysis-clip-library-card")).toHaveCount(2);
   await expect(page.locator('[data-clip-library-open-clip="clip-build-positive"]')).toHaveCount(0);
   await analysis.click();
-  await expect(panel.getByRole("button", { name: "Sub-phase" })).toHaveAttribute("aria-pressed", "true");
+  await expect(subPhase).toHaveAttribute("aria-pressed", "true");
+  await phase.click();
+  await expect(phase).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: "Out of Possession, 2 situations, view clips" })).toBeVisible();
+  await page.getByRole("button", { name: "Back to clips" }).click();
+  await analysis.click();
+  await expect(subPhase).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: "High Press, 2 situations, view clips" })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 740 });
   await panel.getByRole("button", { name: "Player", exact: true }).click();
   await expect(panel.getByRole("button", { name: "KS, 2 situations, view clips" })).toBeVisible();
@@ -224,7 +234,7 @@ test("analysis opens matching situations directly and compares two searches with
   await page.getByRole("button", { name: "Back to clips" }).click();
   await analysis.click();
   await expect(overview).toHaveAttribute("aria-pressed", "true");
-  await expect(panel.getByRole("button", { name: "Player", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(subPhase).toHaveAttribute("aria-pressed", "true");
 });
 
 test("Advanced analysis in Clip Library preserves saved searches, matrix selection, comparison and reports", async ({ page }, testInfo) => {

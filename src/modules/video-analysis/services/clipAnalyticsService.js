@@ -109,15 +109,25 @@ export function clipMatchesAnalysisQuery(clip = {}, query = {}, latestMatches = 
   if (filters.dateTo && (!fact.matchDate || fact.matchDate > filters.dateTo)) return false;
   if (filters.minDurationMs != null && fact.durationMs < Number(filters.minDurationMs)) return false;
   if (filters.maxDurationMs != null && fact.durationMs > Number(filters.maxDurationMs)) return false;
-  const haystack = clipAnalysisSearchText(fact);
-  if ((filters.searchTerms || []).some((term) => !haystack.includes(fold(term)))) return false;
+  if (filters.searchTerms?.length) {
+    const haystack = clipAnalysisSearchText(fact);
+    if (filters.searchTerms.some(term => !haystack.includes(fold(term)))) return false;
+  }
   return true;
 }
 
 export function filterClipsByAnalysisQuery(clips = [], query = {}) {
   const source = normalizeClipAnalysisFacts(clips);
-  const latestMatches = latestMatchSet(source, queryFilters(query).latestMatches);
-  return source.filter((clip) => clipMatchesAnalysisQuery(clip, query, latestMatches));
+  const { phases, subPhases, outcomes, ...filters } = queryFilters(query);
+  const latestMatches = latestMatchSet(source, filters.latestMatches);
+  // Classify the complete moment before narrowing the evidence to individual players or notes.
+  const matching = phases?.length || subPhases?.length || outcomes?.length
+    ? matchingSituationTags(source, item =>
+      (!phases?.length || intersects(situationAxisValues(item, "phase"), phases))
+      && (!subPhases?.length || intersects(situationAxisValues(item, "subPhase"), subPhases))
+      && intersects([item.outcome], outcomes || []))
+    : source;
+  return matching.filter(clip => clipMatchesAnalysisQuery(clip, { filters }, latestMatches));
 }
 
 export function resolveMatrixConfig(value = "phase-outcome") {
@@ -282,11 +292,13 @@ export function buildSituationBreakdown(clips, axis = "phase") {
   return { ...situationStats(situations), rows: distribution(situations, axis, Infinity) };
 }
 
-export function filterClipsForBreakdown(clips, axis, label) {
-  const matches = new Set(analysisSituations(clips)
-    .filter(item => situationAxisValues(item, axis).includes(label))
-    .flatMap(item => item.tags));
+function matchingSituationTags(clips, matchesSituation) {
+  const matches = new Set(analysisSituations(clips).filter(matchesSituation).flatMap(item => item.tags));
   return clips.filter(clip => matches.has(clip));
+}
+
+export function filterClipsForBreakdown(clips, axis, label) {
+  return matchingSituationTags(clips, item => situationAxisValues(item, axis).includes(label));
 }
 
 export function buildCohortMetrics(clips = []) {

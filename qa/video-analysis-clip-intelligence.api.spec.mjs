@@ -87,6 +87,22 @@ test("the player breakdown covers a full squad without splitting a multi-tag sit
   }
 });
 
+test("comparisons and overview include the same situations, not inherited player defaults", async () => {
+  const analytics = await import(moduleUrl("src/modules/video-analysis/services/clipAnalyticsService.js"));
+  const action = { ...clip(), metadata: { momentKey: "press", clipKind: "subPhase" } };
+  const player = { ...clip({ subPhase: "Build Up", outcome: "Neutral" }), metadata: { momentKey: "press", clipKind: "player" } };
+  const other = { ...clip({ startMs: 22000, endMs: 30000 }), metadata: { momentKey: "other", clipKind: "player" } };
+  const clips = [action, player, other];
+  const press = { filters: { subPhases: ["High Press"] } };
+  const build = { filters: { subPhases: ["Build Up"] } };
+  const comparison = analytics.buildCohortComparison(clips, press, build);
+  expect(comparison.a).toMatchObject({ situationCount: 1, tagCount: 2, clipIds: [action.id, player.id] });
+  expect(comparison.b.situationCount).toBe(0);
+  expect(comparison.a.clipIds).toEqual(analytics.filterClipsForBreakdown(clips, "subPhase", "High Press").map(c => c.id));
+  expect(analytics.filterClipsByAnalysisQuery(clips, { filters: { outcomes: ["Positive"] } }).map(c => c.id))
+    .toEqual([action.id, player.id, other.id]);
+});
+
 test("advanced matrix supports metrics, drilldown and latest-match filters", async () => {
   const analytics = await import(moduleUrl("src/modules/video-analysis/services/clipAnalyticsService.js"));
   const latest = analytics.filterClipsByAnalysisQuery(corpus, {

@@ -63,6 +63,13 @@ function describe(name, a, b) {
       (different.length - onlyFirst - onlySecond) + " changed). Fields: " + recordChanges(a,b);
   }
   return label + " (" + different.map(k => {
+    if (name === "comparisonLab" && k === "playerIds" && Array.isArray(a[k]) && Array.isArray(b[k])) {
+      const ids = items => new Set(items.filter(id => typeof id === "string" && id));
+      const first = ids(a[k]), second = ids(b[k]);
+      const common = [...first].filter(id => second.has(id)).length;
+      return "playerIds · " + (first.size - common) + " first only, " + (second.size - common) +
+        " second only, " + common + " in both";
+    }
     if (name === "shadowXi" && k === "boards" && Array.isArray(a[k]) && Array.isArray(b[k])) {
       return "boards " + a[k].length + " vs " + b[k].length + " · " + recordChanges(a[k], b[k]);
     }
@@ -164,18 +171,28 @@ export async function compareScoutingCopies({ options, scope, scouting, current,
           (history.unverified || 0) + " unverified candidates.";
       }
       if (history.pendingValue) {
-        copy.pendingValue = history.pendingValue;
         const recorded = parse(history.pendingValue);
+        if (!matches(history.pendingValue)) throw new Error("Draft changed");
+        copy.pendingValue = history.pendingValue;
+        element("p", "Recovered the recorded draft from browser history. Its size, checksum and save details match.");
         describePair("Recorded draft and current draft", recorded, local);
         describePair("Recorded draft and team", recorded, team);
+      }
+      if (history.baseCandidate) {
+        const candidate = parse(history.baseCandidate);
+        copy.baseCandidate = history.baseCandidate;
+        element("p", "Possible earlier local copy for version " + base + ". Not a verified server original.");
+        describePair("Earlier copy and recorded draft", candidate, parse(copy.pendingValue || copy.raw));
+        describePair("Earlier copy and team", candidate, team);
       }
       if (history.stats) {
         const { scanned, total, unreadable, verifiedBases, matchingDrafts, sameScope, sameBase, cause } = history.stats;
         element("p", "History checked " + scanned + "/" + total + " · In scope " + sameScope +
           " · Same base " + sameBase + " · Verified bases " + verifiedBases + " · Matching drafts " + matchingDrafts +
-          " · Unreadable " + unreadable + (cause ? " · " + cause : ""));
+          " · Unreadable " + unreadable + " · Base marker mismatches " + history.stats.baseReceiptMismatches +
+          " · Earlier matches " + history.stats.candidateMatches + (cause ? " · " + cause : ""));
       }
-      if (copy.original || copy.pendingValue) {
+      if (copy.original || copy.pendingValue || copy.baseCandidate) {
         save.textContent = "Archive Scouting with verified history";
         save.disabled = false;
       }

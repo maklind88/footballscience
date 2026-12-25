@@ -20,14 +20,14 @@ function guard({ scope, isCurrent }) {
 }
 
 function validate(copy, scope) {
-  const allowed = ["raw", "team", "entry", "latest", "base", "original", "pendingValue"];
+  const allowed = ["raw", "team", "entry", "latest", "base", "original", "pendingValue", "baseCandidate"];
   requireValid(object(copy) && Object.keys(copy).every(name => allowed.includes(name)));
   const { base, latest, entry } = copy;
   requireValid(Number.isSafeInteger(base) && base >= 0 && Number.isSafeInteger(latest) && latest > base &&
     object(entry) && entry.principalScope === scope && entry.pendingCentralSync === true &&
     !entry.localWritePrepared && !entry.deletedAt && (entry.pendingBaseRevision ?? entry.serverRevision) === base);
-  for (const name of ["raw", "team", "original", "pendingValue"]) {
-    if ((name === "original" || name === "pendingValue") && !Object.hasOwn(copy, name)) continue;
+  for (const name of ["raw", "team", "original", "pendingValue", "baseCandidate"]) {
+    if (name !== "raw" && name !== "team" && !Object.hasOwn(copy, name)) continue;
     const text = copy[name];
     requireValid(typeof text === "string" && object(JSON.parse(text)));
   }

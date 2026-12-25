@@ -233,3 +233,59 @@ test("Scouting archive preserves both raw versions and the unverified marker wit
   expect(await read(page)).toMatchObject({ raw, entry: { pendingCentralSync: true } });
   expect(writes.filter(body => body.key === key)).toEqual([]);
 });
+
+function digestText(text) {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+  return (hash >>> 0).toString(36);
+}
+
+async function prepareHistory(page) {
+  const { remote, writes } = await prepare(page);
+  const raw = JSON.parse(draft);
+  const marked = JSON.stringify({ ...raw, activeTab: "database", playerSnapshots: {
+    a: { recordId: "a", facts: ["Synthetic private field"] }
+  } });
+  remote.value = JSON.stringify({ ...JSON.parse(marked), comparisonLab: {
+    ...raw.comparisonLab, playerIds: ["synthetic-id", "", "", ""]
+  } });
+  const updatedAt = "2026-12-08T05:00:00Z";
+  await pending(page, { size: marked.length, hash: digestText(marked), updatedAt, deletedAt: "" });
+  await page.evaluate(async ({ key, manifestKey, marked, draft }) => {
+    const put = text => window.__setPiecesNativeSet.call(localStorage, key, text);
+    put(marked);
+    if (!await window.footballScienceDataSafety.saveSnapshot("autosave")) throw new Error("No pending copy");
+    put(draft);
+    const manifest = JSON.parse(localStorage.getItem(manifestKey));
+    const entry = { ...manifest.entries[key], pendingBaseRevision: 6, pendingCentralSync: false, writes: 4 };
+    window.__setPiecesNativeSet.call(localStorage, manifestKey, JSON.stringify({ ...manifest, entries: { [key]: entry } }));
+    if (!await window.footballScienceDataSafety.saveSnapshot("pagehide")) throw new Error("No older copy");
+    window.__setPiecesNativeSet.call(localStorage, manifestKey, JSON.stringify(manifest));
+  }, { key, manifestKey, marked, draft });
+  expect((await read(page)).ok).toBe(true);
+  await page.locator("#profileMenuButton").click();
+  await page.getByRole("menuitem", { name: "Storage health", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Storage health" });
+  const click = name => dialog.getByRole("button", { name, exact: true }).click();
+  await click("Compare Scouting versions");
+  await click("Find saved base version");
+  await expect(dialog).toContainText("Recovered the recorded draft");
+  await expect(dialog).toContainText("Base marker mismatches 1");
+  await expect(dialog).toContainText("Recorded draft and team differ in Comparison settings (playerIds · 0 first only, 1 second only");
+  await expect(dialog).not.toContainText(/synthetic-id|Synthetic private field/);
+  await click("Archive Scouting with verified history");
+  await expect(dialog).toContainText("Scouting copies saved and verified");
+  return { remote, writes, marked, dialog, click };
+}
+
+test("an independently matched draft is archived alongside the visible copy and the team despite stale earlier caches", async ({ page }) => {
+  const { remote, writes, marked, dialog } = await prepareHistory(page);
+  const event = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: /Download Scouting copies/ }).click();
+  const file = await event;
+  const saved = JSON.parse((await import("node:fs")).readFileSync(await file.path(), "utf8"));
+  expect(saved).toMatchObject({ raw: draft, team: remote.value, base: 7, latest: 8, pendingValue: marked });
+  expect(saved.original).toBeUndefined();
+  expect(await read(page)).toMatchObject({ raw: draft, entry: { pendingCentralSync: true } });
+  expect(writes.filter(body => body.key === key)).toEqual([]);
+});

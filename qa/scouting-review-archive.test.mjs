@@ -7,6 +7,7 @@ const scope = JSON.stringify(["owner", "org", "club", "team", "admin"]);
 const copy = {
   raw: '  { "lists" : ["⚽", "Å", "é"], "newKey": {"z":1,"a":2} }\n',
   team: '{"lists":["Å"],"team":true}', original: '{"lists":[]}', pendingValue: '{"lists":["pending"]}',
+  baseCandidate: '{"lists":["unconfirmed"]}',
   base: 353, latest: 354,
   entry: { principalScope: scope, pendingCentralSync: true, pendingBaseRevision: 353,
     serverRevision: 353, hash: "mismatching", size: 1, writes: 3, updatedAt: "2026-12-23T00:00:00Z" },

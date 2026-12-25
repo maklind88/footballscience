@@ -24,7 +24,7 @@ function snapshot(id, raw = value, overrides = {}) {
 function check(answer, expected) {
   const { stats, ...result } = answer;
   assert.deepEqual(result, expected);
-  assert.deepEqual(Object.keys(stats).sort(), ["cause", "matchingDrafts", "sameBase", "sameScope",
+  assert.deepEqual(Object.keys(stats).sort(), ["baseReceiptMismatches", "candidateMatches", "cause", "matchingDrafts", "sameBase", "sameScope",
     "scanned", "total", "unreadable", "verifiedBases"]);
   assert.equal(typeof stats.cause, "string");
   for (const [name, number] of Object.entries(stats)) {
@@ -153,7 +153,7 @@ test("a marked draft can be verified without the base despite a newer cached vie
   const local = fixture([pending("a"), pending("b", {}, value), pending("c")]);
   const answer = await local.run({ pendingEntry });
   check(answer, { status: "missing", pendingValue, unverified: 1 });
-  assert.deepEqual(answer.stats, { scanned: 3, total: 3, unreadable: 0, sameScope: 3, sameBase: 3,
+  assert.deepEqual(answer.stats, { scanned: 3, total: 3, unreadable: 0, sameScope: 3, sameBase: 3, baseReceiptMismatches: 0, candidateMatches: 0,
     verifiedBases: 0, matchingDrafts: 2, cause: "no-verified-base" });
   check(await local.run(), { status: "missing", unverified: 3 });
 });
@@ -189,7 +189,7 @@ test("continue past corrupt rows for diagnostics but withhold the base and the d
   const local = fixture([broken, snapshot("base"), pending("draft"), pending("foreign", { principalScope: "other" })]);
   const answer = await local.run({ pendingEntry });
   check(answer, { status: "partial" });
-  assert.deepEqual(answer.stats, { scanned: 4, total: 4, unreadable: 1, sameScope: 3, sameBase: 3,
+  assert.deepEqual(answer.stats, { scanned: 4, total: 4, unreadable: 1, sameScope: 3, sameBase: 3, baseReceiptMismatches: 0, candidateMatches: 0,
     verifiedBases: 1, matchingDrafts: 1, cause: "snapshot-summary" });
 });
 
@@ -212,4 +212,75 @@ test("archived drafts require every archive block and the same marker", async ()
   check(incomplete, { status: "partial" });
   assert.equal(incomplete.stats.cause, "archive-decode");
   assert.equal(incomplete.stats.matchingDrafts, 1);
+});
+
+const later = "2026-12-12T00:10:00Z";
+const prior = (id, overrides = {}, text = value) => snapshot(id, text, {
+  serverRevision: 352, pendingBaseRevision: 352, pendingCentralSync: true, ...overrides
+});
+const displaced = (id, overrides = {}) => ({
+  ...snapshot(id, value.replace("One", "Cached view"), { hash: hashString(value), ...overrides }),
+  createdAt: later
+});
+
+test("a displaced base blocks its own confirmation but not a complete, distinct draft proof", async () => {
+  const copies = [displaced("earlier"), pending("draft"), displaced("later")];
+  const answer = await fixture(copies).run({ pendingEntry });
+  check(answer, { status: "partial", pendingValue });
+  assert.equal(answer.stats.unreadable, 0);
+  assert.equal(answer.stats.baseReceiptMismatches, 2);
+  assert.equal(answer.stats.cause, "base-receipt");
+  check(await fixture([...copies, snapshot("intact")]).run({ pendingEntry }), { status: "partial", pendingValue });
+});
+
+test("a precisely matching pre-acknowledgement copy is only a candidate, regardless of key order", async () => {
+  for (const rows of [[prior("one"), displaced("two")], [displaced("two"), prior("one")]]) {
+    const local = fixture([...rows, pending("draft"), displaced("receipt"), prior("duplicate")]);
+    const answer = await local.run({ pendingEntry });
+    check(answer, { status: "partial", pendingValue, baseCandidate: value });
+    assert.equal(answer.stats.candidateMatches, 2);
+    assert.equal(answer.stats.verifiedBases, 0);
+    assert.equal(answer.stats.matchingDrafts, 1);
+    assert.equal(answer.stats.scanned, 5);
+    assert.equal(local.reads.length, 7);
+  }
+});
+
+test("never infer a candidate across scopes, generations, times, or differing receipt sizes", async () => {
+  const rows = [
+    prior("a", { principalScope: scope.replace("team", "other") }), prior("b", { writes: 11 }),
+    prior("c", { pendingBaseRevision: 351 }), prior("d", { localWritePrepared: true }),
+    prior("e", { updatedAt: "2026-12-11T23:59:59Z" }), prior("f", { deletedAt: createdAt }),
+    prior("g", { pendingCentralSync: false }), prior("h", { hash: "another" }),
+    { ...prior("late"), createdAt: "2026-12-12T00:10:01Z" },
+    prior("i", { serverRevision: 351 })
+  ];
+  for (const copies of [[...rows, displaced("ack")], [prior("old"), displaced("ack", { size: 5 })],
+    [prior("old"), displaced("ack"), displaced("second", { writes: 15 })]]) {
+    const answer = await fixture([...copies, pending("draft")]).run({ pendingEntry });
+    check(answer, { status: "partial", pendingValue });
+    assert.equal(answer.stats.candidateMatches, 0);
+  }
+});
+
+test("a corrupt row in either pass still withholds all copies, even with a displaced base", async () => {
+  const corrupt = snapshot("corrupt", "not json", { hash: hashString(value) });
+  const torn = prior("torn");
+  torn.summary.entries[0].size++;
+  const missing = displaced("missing", { hash: "" });
+  for (const row of [corrupt, torn, missing]) {
+    const answer = await fixture([displaced("ack"), pending("draft"), row]).run({ pendingEntry });
+    check(answer, { status: "partial" });
+    assert.equal(answer.stats.unreadable, 1);
+    assert.notEqual(answer.stats.cause, "base-receipt");
+  }
+});
+
+test("hash collisions on either independent draft block all data", async () => {
+  const rows = [displaced("ack"), pending("draft"), prior("prior")];
+  const other = prior("other", {}, value.replace("One", "Two"));
+  const otherDraft = pending("other", {}, pendingValue.replace("Draft", "Other"));
+  for (const row of [other, otherDraft]) {
+    check(await fixture([...rows, row]).run({ pendingEntry }), { status: "ambiguous" });
+  }
 });

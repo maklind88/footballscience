@@ -32,13 +32,28 @@ function sameDraft(entry, marker, scope, base) {
     entry.writes === marker.writes && entry.updatedAt === marker.updatedAt && entry.hash === marker.hash;
 }
 
+// Scope and revision are checked separately on both sides of this match.
+const generation = entry => JSON.stringify([entry.hash, entry.writes, entry.updatedAt]);
+
 // These are local receipts. Other modules may have pending work or a different
 // owner. Never project, normalize or return anything from their payloads.
-function inspect(row, { scope, base, hashString, marker, stats }) {
+function inspect(row, { scope, base, hashString, marker, stats, prior, before }) {
   const context = row?.saveContext;
   const entry = context?.entries?.[key];
   if (context?.scope !== scope || entry?.principalScope !== scope) return;
+  const predecessor = entry.serverRevision === base - 1 && automatic.has(row.reason) &&
+    isPendingGeneration(entry, scope, base - 1) && timestamp(row.createdAt) &&
+    Date.parse(entry.updatedAt) <= Date.parse(row.createdAt);
+  if (before) {
+    if (!predecessor || generation(entry) !== before.generation || Date.parse(row.createdAt) > before.time) {
+      return { error: "changed-row" };
+    }
+    return verifyCopy(row, entry, hashString, false, before.size);
+  }
   stats.sameScope++;
+  // Keep only lookup hints. Matching bytes are loaded again after all
+  // acknowledgements have been checked, regardless of history key order.
+  if (predecessor) prior.push({ id: row.id, generation: generation(entry), time: Date.parse(row.createdAt) });
   if (entry.serverRevision !== base && !(entry.pendingCentralSync === true && entry.pendingBaseRevision === base)) return;
   stats.sameBase++;
   if (!automatic.has(row.reason) || !completedWrite(entry)) return null;
@@ -46,9 +61,13 @@ function inspect(row, { scope, base, hashString, marker, stats }) {
   const acknowledged = entry.pendingCentralSync === false && entry.serverRevision === base &&
     entry.pendingBaseRevision === base - 1;
   if (!acknowledged && !sameDraft(entry, marker, scope, base)) return null;
+  return verifyCopy(row, entry, hashString, acknowledged, marker?.size);
+}
+
+function verifyCopy(row, entry, hashString, acknowledged, expectedSize) {
   if (row.schema !== "football-science-backup-v1" || row.app !== "Football Science" ||
       !timestamp(row.createdAt) || row.retainedOrphan || row.recovery || row.archiveFormat ||
-      !record(context.entries) || !record(row.storage) || !record(row.recoveryState) ||
+      !record(row.saveContext.entries) || !record(row.storage) || !record(row.recoveryState) ||
       Object.hasOwn(row.recoveryState, key) || !Array.isArray(row.recoverySeparations) ||
       row.recoverySeparations.includes(key) || !record(row.recoveryCopies) ||
       !Array.isArray(row.summary?.entries)) return { error: "snapshot-format" };
@@ -56,17 +75,22 @@ function inspect(row, { scope, base, hashString, marker, stats }) {
   const summaries = row.summary.entries.filter(item => item?.key === key);
   if (typeof text !== "string" || summaries.length !== 1 || summaries[0].size !== text.length ||
       summaries[0].hash !== hashString(text)) return { error: "snapshot-summary" };
-  // A later cached view can have a consistent snapshot summary yet differ
-  // from the pending generation. Such bytes are not the marked draft.
-  if (typeof entry.hash !== "string" || !entry.hash || summaries[0].hash !== entry.hash ||
-      (entry.size !== undefined && entry.size !== text.length)) {
-    return acknowledged ? { error: "base-receipt" } : null;
+  if (typeof entry.hash !== "string" || !entry.hash ||
+      (entry.size !== undefined && (!Number.isSafeInteger(entry.size) || entry.size <= 0))) {
+    return { error: "invalid-receipt" };
   }
-  if (!acknowledged && marker.size !== undefined && marker.size !== text.length) return null;
   let value;
   try { value = JSON.parse(text); } catch { return { error: "scouting-json" }; }
   if (!record(value) || !Array.isArray(value.lists) || !record(value.shadowXi) || !record(value.myTeam) ||
       !Array.isArray(value.reports)) return { error: "scouting-shape" };
+  // A later view may have its own valid bytes and summary but no longer
+  // match its original receipt. It cannot confirm a base or a draft.
+  if (summaries[0].hash !== entry.hash) {
+    return acknowledged ? { displaced: { generation: generation(entry), size: entry.size,
+      time: Date.parse(row.createdAt) } } : null;
+  }
+  if (entry.size !== undefined && entry.size !== text.length) return { error: "receipt-size" };
+  if (!acknowledged && expectedSize !== undefined && expectedSize !== text.length) return null;
   return { acknowledged, text };
 }
 
@@ -93,6 +117,25 @@ async function readReceipt(db, store, id, review, current) {
   return inspect(row, review);
 }
 
+// An exact pre-acknowledgement draft is evidence for comparison only. Even
+// with a matching receipt, we cannot prove the server returned those bytes.
+async function comparePredecessors(db, store, review, current, before) {
+  const { stats, prior } = review;
+  let candidate;
+  for (const hint of prior) {
+    if (!current()) return {};
+    if (hint.generation !== before.generation || hint.time > before.time) continue;
+    const copy = await readReceipt(db, store, hint.id, { ...review, before }, current);
+    if (!current()) return {};
+    if (copy === null) continue;
+    if (!copy || copy.error) return { error: copy?.error || "changed-row" };
+    stats.candidateMatches++;
+    candidate ??= copy.text;
+    if (copy.text !== candidate) return { error: "multiple-candidates" };
+  }
+  return { candidate };
+}
+
 // Never stop at the first receipt. A different value with the same short hash
 // makes the match ambiguous. Any incomplete scan withholds both raw copies.
 export async function findScoutingBase({ indexedDB, databaseName, storeName = "snapshots",
@@ -101,7 +144,7 @@ export async function findScoutingBase({ indexedDB, databaseName, storeName = "s
     try { return isCurrent() === true; } catch { return false; }
   };
   const stats = { scanned: 0, total: 0, unreadable: 0, verifiedBases: 0, matchingDrafts: 0,
-    sameScope: 0, sameBase: 0, cause: "" };
+    sameScope: 0, sameBase: 0, baseReceiptMismatches: 0, candidateMatches: 0, cause: "" };
   let unverified = 0;
   const result = (status, cause) => ({ status, stats: { ...stats, cause }, ...(unverified ? { unverified } : {}) });
   const stale = () => result("stale", "scope-changed");
@@ -110,7 +153,7 @@ export async function findScoutingBase({ indexedDB, databaseName, storeName = "s
     return result("partial", "invalid-request");
   }
   const marker = isPendingGeneration(pendingEntry, scope, base) ? { ...pendingEntry } : null;
-  const review = { scope, base, hashString, marker, stats };
+  const review = { scope, base, hashString, marker, stats, prior: [] };
   let db, stage = "database";
   try {
     const databases = await indexedDB.databases();
@@ -124,7 +167,7 @@ export async function findScoutingBase({ indexedDB, databaseName, storeName = "s
       return store.count();
     });
     stats.total = await count();
-    let original, draft, conflictingBase = false, conflictingDraft = false;
+    let original, draft, before, ambiguousMarker = false, conflictingBase = false, conflictingDraft = false;
     stage = "key-scan";
     for await (const id of storedKeys(db, storeName, current)) {
       if (!current()) return stale();
@@ -141,6 +184,15 @@ export async function findScoutingBase({ indexedDB, databaseName, storeName = "s
         stats.unreadable++;
         stats.cause ||= receipt.error;
       } else if (receipt === null) unverified++;
+      else if (receipt?.displaced) {
+        stats.baseReceiptMismatches++;
+        const next = receipt.displaced;
+        before ??= next;
+        ambiguousMarker ||= before.generation !== next.generation ||
+          (before.size !== undefined && next.size !== undefined && before.size !== next.size);
+        before.size ??= next.size;
+        before.time = Math.min(before.time, next.time);
+      }
       else if (receipt?.acknowledged) {
         stats.verifiedBases++;
         original ??= receipt.text;
@@ -155,12 +207,30 @@ export async function findScoutingBase({ indexedDB, databaseName, storeName = "s
       }
     }
     if (!current()) return stale();
+    let candidate;
+    if (before && !ambiguousMarker && !stats.unreadable && !conflictingDraft && !stats.verifiedBases) {
+      stage = "candidate-read";
+      const previous = await comparePredecessors(db, storeName, review, current, before);
+      if (!current()) return stale();
+      if (previous.error === "multiple-candidates") return result("ambiguous", previous.error);
+      if (previous.error) {
+        stats.unreadable++;
+        return result("partial", previous.error);
+      }
+      candidate = previous.candidate;
+    }
     stage = "store-count";
     const finalCount = await count();
     if (!current()) return stale();
     if (stats.scanned !== stats.total || finalCount !== stats.total) return result("partial", "collection-changed");
     if (stats.unreadable) return result("partial", stats.cause);
     if (conflictingBase || conflictingDraft) return result("ambiguous", conflictingBase ? "multiple-bases" : "multiple-drafts");
+    if (stats.baseReceiptMismatches) {
+      const answer = result("partial", "base-receipt");
+      if (draft !== undefined) answer.pendingValue = draft;
+      if (candidate !== undefined) answer.baseCandidate = candidate;
+      return answer;
+    }
     const answer = original === undefined ? result("missing", "no-verified-base") : result("found", "complete");
     if (original !== undefined) answer.value = original;
     if (draft !== undefined) answer.pendingValue = draft;

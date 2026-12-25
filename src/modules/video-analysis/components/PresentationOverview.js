@@ -27,9 +27,9 @@ function renderPlaylist(item, state) {
       <span class="video-analysis-playlist-library__date">${escapeHtml(updated)}</span>
     </div>
     <div class="video-analysis-playlist-library__actions">
-      ${canDeletePlaylist(state, item) ? `<button type="button" data-playlist-delete="${key}" title="${remove}" aria-label="${remove}: ${title}" aria-haspopup="dialog" ${busy || (state.playlistLibrary?.status === "loading" ? "disabled" : "")}>${playerHeaderIcon("trash2")}</button>` : ""}
-      ${!item.draft && state.canEdit ? `<button type="button" data-playlist-share="${key}" title="Share ${title}" aria-label="Share ${title}" aria-haspopup="dialog" ${busy}>${playerHeaderIcon("share2")}</button>` : ""}
       <button type="button" class="video-analysis-playlist-library__play" ${playAttributes} title="Play ${title}" aria-label="Play ${title}" ${busy}>${playerHeaderIcon("play")}</button>
+      ${!item.draft && state.canEdit ? `<button type="button" data-playlist-share="${key}" title="Share ${title}" aria-label="Share ${title}" aria-haspopup="dialog" ${busy}>${playerHeaderIcon("share2")}</button>` : ""}
+      ${canDeletePlaylist(state, item) ? `<button type="button" data-playlist-delete="${key}" title="${remove}" aria-label="${remove}: ${title}" aria-haspopup="dialog" ${busy || (state.playlistLibrary?.status === "loading" ? "disabled" : "")}>${playerHeaderIcon("trash2")}</button>` : ""}
     </div>
   </li>`;
 }

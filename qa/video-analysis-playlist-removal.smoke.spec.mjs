@@ -47,6 +47,15 @@ for (const width of [1180, 360]) test(`delete only the confirmed playlist, not i
   await open(page);
   const remove = row(page, 6).getByRole("button", { name: "Delete playlist: Selected clips" });
   await expect(remove).toBeEnabled();
+  const play = row(page, 6).getByRole("button", { name: "Play Selected clips" });
+  const share = row(page, 6).getByRole("button", { name: "Share Selected clips" });
+  await row(page, 6).locator(".video-analysis-playlist-library__title").focus();
+  for (const action of [play, share, remove]) {
+    await page.keyboard.press("Tab");
+    await expect(action).toBeFocused();
+  }
+  expect((await play.boundingBox()).x).toBeLessThan((await share.boundingBox()).x);
+  expect((await share.boundingBox()).x).toBeLessThan((await remove.boundingBox()).x);
   await expect(row(page, 7).locator("[data-playlist-delete]")).toHaveCount(0);
   expect(await row(page, 6).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath(`library-${width}.png`) });

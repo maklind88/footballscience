@@ -169,13 +169,6 @@ export function createClipPreview({ dialog, getState, getPlaybackState, getRange
   listen(video, "seeked", () => { if (!video.paused && range) previousTime = Math.max(range.start, video.currentTime * 1000); });
   listen(video, "error", () => { mediaError = true; stop(); updateRange(); });
   listen(play, "click", toggle);
-  listen(surface, "keydown", event => {
-    if (event.code !== "Space" || event.repeat || event.ctrlKey || event.metaKey || event.altKey
-      || event.target.closest("button, input, textarea, select, [contenteditable=true]")) return;
-    event.preventDefault();
-    event.stopPropagation();
-    toggle();
-  });
   listen(seek, "input", () => {
     if (!range || locked) return;
     const position = Number(seek.value);

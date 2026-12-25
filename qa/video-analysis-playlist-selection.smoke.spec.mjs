@@ -601,6 +601,33 @@ test("drag reorders the bottom playlist and closing unsaved work asks before dis
   await expect(queue(page)).toHaveCount(2);
 });
 
+test("Space never advances or exits a playlist and still types in its name", async ({ page }) => {
+  await setup(page, { media: true });
+  await row(page, "High Press").dblclick();
+  const review = popup(page);
+  const video = review.locator("[data-video-analysis-clip-preview]");
+  await review.locator("[data-clip-preview-seek]").fill("0");
+  const name = review.locator("[data-playlist-name]");
+  await name.fill("Team");
+  await name.press("Space");
+  await name.pressSequentially("review");
+  await expect(name).toHaveValue("Team review");
+  await expect(video).toHaveJSProperty("paused", true);
+  await review.locator("[data-playlist-save]").click();
+  await confirmNewPlaylist(page);
+  await expect(review.locator("[data-playlist-status]")).toHaveText("Saved");
+  await expect(review.locator("[data-clip-preview-play]")).toBeEnabled();
+  await video.evaluate(el => { el.playbackRate = 0.25; });
+  await review.locator("[data-playlist-present]").click();
+  await expect(video).toHaveJSProperty("paused", false);
+  await review.getByRole("button", { name: "Next clip" }).press("Space");
+  await expect(review).toHaveAttribute("data-video-analysis-clip-editor", id(1));
+  await expect(video).toHaveJSProperty("paused", true);
+  await review.locator("[data-playlist-end-presentation]").press("Space");
+  await expect(review).toHaveClass(/is-presenting/);
+  await expect(video).toHaveJSProperty("paused", false);
+});
+
 test("Present shows one title, plays saved order and restores the review controls", async ({ page }) => {
   await setup(page, { media: true });
   await row(page, "High Press").dblclick();

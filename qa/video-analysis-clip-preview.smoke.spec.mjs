@@ -314,6 +314,36 @@ test("preview keeps vertical scrolling, pinch gestures and note entry independen
   await expect.poll(() => video.evaluate(el => el.paused)).toBe(true);
 });
 
+test("Space controls only the foreground video even on Close, the scrubber and a focused tag", async ({ page }) => {
+  await open(page);
+  const main = page.locator("[data-video-analysis-video]");
+  const video = page.locator(preview);
+  const seek = page.locator("[data-clip-preview-seek]");
+  await seek.fill("100");
+  const close = page.locator(popup).getByRole("button", { name: "Close", exact: true });
+  await close.focus();
+  await page.keyboard.down("Space");
+  await page.keyboard.down("Space");
+  await page.keyboard.up("Space");
+  await expect(page.locator(popup)).toBeVisible();
+  await expect(video).toHaveJSProperty("paused", false);
+  await expect(main).toHaveJSProperty("paused", true);
+  await seek.press("Space");
+  await expect(video).toHaveJSProperty("paused", true);
+  await expect(main).toHaveJSProperty("paused", true);
+  await close.press("Enter");
+  await expect(page.locator(popup)).toHaveCount(0);
+
+  await page.locator(clip).focus();
+  await page.keyboard.down("Space");
+  await page.keyboard.down("Space");
+  await page.keyboard.up("Space");
+  await expect(main).toHaveJSProperty("paused", false);
+  await page.getByRole("combobox", { name: "Playback speed" }).press("Space");
+  await expect(main).toHaveJSProperty("paused", true);
+  await expect(page.locator(popup)).toHaveCount(0);
+});
+
 test("closing during a shuttle cancels its timers and does not resume the main video", async ({ page }) => {
   await open(page);
   await page.locator("[data-clip-preview-seek]").fill("1000");

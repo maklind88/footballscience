@@ -45,8 +45,15 @@ test("comparison shares elapsed time, stops each original independently and leav
   await expect.poll(() => long.evaluate(v=>v.currentTime)).toBeCloseTo(4,2);
   await page.locator("[data-compare-replay]").click();
   await expect.poll(() => long.evaluate(v=>v.paused)).toBe(false);
+  const close = page.locator("[data-video-analysis-clip-library-close-output]");
+  await close.press("Space");
+  await expect(short).toHaveJSProperty("paused", true);
+  await expect(long).toHaveJSProperty("paused", true);
+  await close.press("Space");
+  await expect(short).toHaveJSProperty("paused", false);
+  await expect(long).toHaveJSProperty("paused", false);
   await page.evaluate(()=>{ window.compareVideos = [...document.querySelectorAll("[data-compare-clip] video")]; });
-  await page.locator("[data-video-analysis-clip-library-close-output]").click();
+  await close.click();
   expect(await page.evaluate(()=>window.compareVideos.every(v=>v.paused && !v.hasAttribute("src")))).toBe(true);
   expect(await page.evaluate(() => (window.__videoAnalysisRequests || []).filter(r=>r.action==="save-clip"))).toEqual([]);
 });

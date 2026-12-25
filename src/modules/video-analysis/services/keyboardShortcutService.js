@@ -11,7 +11,6 @@ export function handleVideoAnalysisShortcut(event, handlers = {}) {
     getState,
     root,
     saveDraftClip,
-    togglePlayback,
     trimSelectedClipByKeyboard,
     update,
   } = handlers;
@@ -70,11 +69,6 @@ export function handleVideoAnalysisShortcut(event, handlers = {}) {
     return true;
   }
   if (modified) return false;
-  if (key === " ") {
-    event.preventDefault();
-    togglePlayback();
-    return true;
-  }
   if (lowerKey === "i" || lowerKey === "o") {
     event.preventDefault();
     const currentMs = getCurrentMs();

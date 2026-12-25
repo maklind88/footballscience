@@ -1,5 +1,5 @@
 import {
-  isAnalysisRoomWorkspaceActive, getRoot, isFsPlayerInteractionActive, currentPlayheadMs, runtime,
+  isAnalysisRoomWorkspaceActive, getRoot, isFsPlayerInteractionActive, currentPlayheadMs, videoElement,
 } from "./video-analysis.context.js";
 import { ensureRuntime, timelineClipEditor, presenterControls } from "./video-analysis.runtime.js";
 import { eventElement } from "./video-analysis.dom-events.js";
@@ -16,20 +16,69 @@ import { runTagButtonAction } from "./services/tagButtonFeedbackService.js";
 import { toggleMiniGamePrincipleForActiveClip } from "./video-analysis.principles.js";
 import { shouldIgnoreShortcutTarget } from "./services/codingTemplateService.js";
 import { togglePlayback } from "./video-analysis.playback.js";
+import { toggleVideoPlayback } from "./services/videoPlaybackService.js";
 import { exitFsPlayerCodeMode } from "./video-analysis.fullscreen.js";
 import { handleVideoAnalysisShortcut } from "./services/keyboardShortcutService.js";
 import { applyCodeButton, applyMomentAction } from "./video-analysis.tag-actions.js";
 import { saveDraftClip } from "./video-analysis.tag-moments.js";
 import { trimSelectedClipByKeyboard } from "./video-analysis.clip-trim.js";
 
+function isSpace(event) {
+  return event.key === " " || event.key === "Spacebar" || event.code === "Space";
+}
+
+function isTyping(target) {
+  if (target?.isContentEditable || target?.closest('textarea, [role="textbox"], [role="searchbox"]')) return true;
+  return target?.matches("input") && ["text", "search", "url", "tel", "email", "password", "number"].includes(target.type);
+}
+
+function playbackAction(context, target) {
+  const root = getRoot(context);
+  const doc = root.ownerDocument;
+  // Replacing a playlist item can briefly leave focus on the body.
+  const modal = target?.closest("dialog[open]") || [...doc.querySelectorAll("dialog:modal")].at(-1);
+  if (modal?.matches(".fs-video-motion, .fs-pitch-replay")) {
+    return () => modal.querySelector('[data-action="play"]')?.click();
+  }
+  const editor = modal?.closest("[data-video-analysis-clip-editor]");
+  if (editor) return () => editor.querySelector("[data-clip-preview-play]")?.click();
+  if (modal && !root.contains(modal)) return null;
+  if (target !== doc.body && !root.contains(target)) return null;
+
+  const preview = root.querySelector("[data-video-analysis-clip-library-video]");
+  if (preview) return () => {
+    if (preview.paused && preview.currentTime * 1000 >= Number(preview.dataset.endMs)) {
+      preview.currentTime = Number(preview.dataset.startMs) / 1000;
+    }
+    void toggleVideoPlayback(preview);
+  };
+  const compare = root.querySelector("[data-compare-play]");
+  if (compare) return () => compare.click();
+  return videoElement(context) ? () => togglePlayback(context) : null;
+}
+
+function handlePlaybackSpace(event, context) {
+  if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return false;
+  const target = eventElement(event);
+  if (isTyping(target)) return false;
+  const toggle = playbackAction(context, target);
+  if (!toggle) return false;
+  // Claim both halves of the keypress so keyup cannot click a focused button.
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.type === "keydown" && !event.repeat) toggle();
+  return true;
+}
+
 export function handleKeydown(event, context = {}) {
   if (!isAnalysisRoomWorkspaceActive(context)) return false;
+  if (isSpace(event)) return handlePlaybackSpace(event, context);
   const run = ensureRuntime(context);
-  // A native modal owns its keys, including Escape, Space, Enter and Tab.
+  // The dialog owns the remaining keys, including Escape, Enter and Tab.
   if (run.timelineClipEditor?.isOpen() || run.motionDialog?.open) return false;
   const root = getRoot(context);
   if (root.ownerDocument.querySelector(".fs-training-editor[open]")) return false;
-  if (["Enter", " "].includes(event.key) && eventElement(event)?.closest?.("[data-staff-picker]")) return false;
+  if (event.key === "Enter" && eventElement(event)?.closest?.("[data-staff-picker]")) return false;
   if (eventElement(event)?.closest?.("#fs-timeline-staff") || root.querySelector("#fs-timeline-staff:popover-open")) return false;
   const templateEditor = root.querySelector(".video-analysis-template-overlay__panel");
   if (templateEditor) return handleTagPanelEditorKeydown(event, templateEditor);
@@ -72,19 +121,6 @@ export function handleKeydown(event, context = {}) {
   if (fsPlayerShortcutsActive && run.trackingRuntime.controller.handleShortcut(event)) return true;
   if (fsPlayerShortcutsActive && deleteTimelineSelectionByKeyboard(event, context)) return true;
   if (fsPlayerShortcutsActive && tabToAdjacentTimelineClip(event, context)) return true;
-  if (
-    fsPlayerShortcutsActive
-    && event.key === " "
-    && !shouldIgnoreShortcutTarget(event.target)
-    && !event.metaKey
-    && !event.ctrlKey
-    && !event.altKey
-  ) {
-    event.preventDefault?.();
-    event.stopPropagation?.();
-    togglePlayback(context);
-    return true;
-  }
   const category = state.timeline?.selectedCategory || {};
   if (
     fsPlayerShortcutsActive
@@ -140,7 +176,7 @@ export function handleKeydown(event, context = {}) {
     }
   }
   if (state.presentation?.mode === "presenter") {
-    if (["ArrowRight", " "].includes(event.key)) {
+    if (event.key === "ArrowRight") {
       event.preventDefault?.();
       return presenterControls(context).step(1);
     }
@@ -165,29 +201,11 @@ export function handleKeydown(event, context = {}) {
     getState: run.store.getState,
     root,
     saveDraftClip: () => saveDraftClip(context),
-    togglePlayback: () => togglePlayback(context),
     trimSelectedClipByKeyboard: (payload) => trimSelectedClipByKeyboard(context, payload),
     update: run.store.update,
   });
 }
 
 export function handleKeyup(event, context = {}) {
-  if (!isAnalysisRoomWorkspaceActive(context)) return false;
-  if (runtime?.timelineClipEditor?.isOpen()) return false;
-  if (eventElement(event)?.closest?.("[data-staff-picker], #fs-timeline-staff")) return false;
-  if (getRoot(context)?.querySelector("[data-video-analysis-media-production][open]")) return false;
-  const state = ensureRuntime(context).store.getState();
-  if (
-    isFsPlayerInteractionActive(context, state)
-    && event.key === " "
-    && !shouldIgnoreShortcutTarget(event.target)
-    && !event.metaKey
-    && !event.ctrlKey
-    && !event.altKey
-  ) {
-    event.preventDefault?.();
-    event.stopPropagation?.();
-    return true;
-  }
-  return false;
+  return isSpace(event) && isAnalysisRoomWorkspaceActive(context) && handlePlaybackSpace(event, context);
 }

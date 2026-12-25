@@ -1129,6 +1129,8 @@ export function createDataSafetyRuntimeService(deps = {}) {
     });
     ui.dataSafetyHealthButton?.addEventListener("click", () => openStorageHealth({
       getScoutingConflict: () => scoutingConflict(readManifest(), getCentralStateBridge()?.getStatus?.()),
+      readScoutingForReview: () => getCentralStateBridge()?.readScoutingForReview?.(),
+      databaseName, snapshotStoreName,
       snapshotPolicy: { schema: exportSchema, hashString },
       getSnapshotRotation: () => status.lastSnapshotRotation,
       getTransferRoomReview: () => getCentralStateBridge()?.getTransferRoomReview?.(),

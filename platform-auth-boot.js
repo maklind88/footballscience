@@ -3598,6 +3598,21 @@ async function getActiveAccessToken() {
     roles: authState.roles,
   };
   window.footballScienceCentralState={
+    readScoutingForReview: async () => {
+      const key = SCOUTING_STATE_KEY;
+      const scope = getCentralReadScope(), session = authState.session;
+      const current = () => scope && scope === getCentralReadScope() && session === authState.session &&
+        !authState.devMode && authState.currentUser?.role === "admin" && authState.currentUser.status === "active" &&
+        canCurrentUserAutomaticallyWriteCentralStateKey(key);
+      if (!current()) return null;
+      // A comparison must never hydrate a workspace or acknowledge a pending edit.
+      const { ok, payload } = await readCentralStateBatches({ keys: [key], fresh: true, isCurrent: current });
+      const metadata = payload.metadata[key];
+      if (!current() || !ok || payload.deniedKeys.length || payload.absentKeys.length || metadata?.removed ||
+          metadata?.moduleId !== "scouting" || !Number.isSafeInteger(metadata.revision) ||
+          typeof payload.entries[key] !== "string") return null;
+      return { value: payload.entries[key], revision: metadata.revision };
+    },
     getTransferRoomReview: () => {
       if (!transferRoomReview || transferRoomReview.scope !== getCentralReadScope()) return "";
       const entry = readCentralSyncManifestEntries()["football-transfer-room-v1"];

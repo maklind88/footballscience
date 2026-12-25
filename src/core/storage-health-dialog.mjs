@@ -104,6 +104,25 @@ export async function openStorageHealth(options) {
   const scouting = options.getScoutingConflict?.();
   if (scouting) {
     add(`Scouting needs review. A pending change is based on version ${scouting.base}. The team has reached version ${scouting.latest}. Keep this browser data until the changes have been compared.`);
+    if (scope && options.getSnapshotScope?.() === scope && options.readScoutingForReview) {
+      const button = doc.createElement("button"), review = doc.createElement("div");
+      button.type = "button";
+      button.textContent = "Compare Scouting versions";
+      review.setAttribute("role", "status");
+      content.append(button, review);
+      const current = () => dialog.open && isCurrent() && options.getSnapshotScope() === scope;
+      button.addEventListener("click", async () => {
+        if (!current() || button.disabled) return;
+        button.disabled = true;
+        review.textContent = "Checking both copies…";
+        try {
+          const { compareScoutingCopies } = await import("./scouting-review.mjs");
+          if (current()) await compareScoutingCopies({ options, scope, scouting, current, review });
+        } catch {
+          if (current()) review.textContent = "Could not verify these copies. Keep this browser data and reopen Storage health.";
+        } finally { button.disabled = false; }
+      });
+    }
   }
   add(`Recovery copies in local browser storage: ${report.recoveryCopies}. The IndexedDB summary below counts stored rows, not individual recovery dates or confirmed conflicts.`);
   add("IndexedDB: approximate JSON sizes in the known Safety/Sessions, Library, Medical recovery, additional saved-copy and separate recovery-draft databases, across accounts on this browser. Binary payload bytes are counted separately without decoding. This is not physical disk usage or proof of central saving. Other databases and media are outside this check.");

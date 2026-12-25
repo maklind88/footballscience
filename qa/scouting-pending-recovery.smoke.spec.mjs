@@ -131,6 +131,16 @@ test("Scouting keeps a divergent draft on a forced read and only accepts a match
   await expect(dialog).toContainText("based on version 7");
   await expect(dialog).toContainText("version 8");
   await expect(dialog).not.toContainText("Private draft");
+  await dialog.getByRole("button", { name: "Compare Scouting versions" }).click();
+  await expect(dialog).toContainText(/Draft and team differ in .*Lists \(1 vs 1 entries\)/);
+  await dialog.getByRole("button", { name: "Find saved base version" }).click();
+  await expect(dialog).toContainText("No unique confirmed browser copy for version 7");
+  await expect(dialog).not.toContainText("Private draft");
+  await expect(dialog).not.toContainText("Team edit");
+  expect(await page.evaluate(({ key, manifestKey }) => ({
+    raw: window.__setPiecesNativeGet.call(localStorage, key),
+    entry: JSON.parse(window.__setPiecesNativeGet.call(localStorage, manifestKey)).entries[key],
+  }), { key, manifestKey })).toMatchObject({ raw: draft, entry: { pendingCentralSync: true, pendingBaseRevision: 7 } });
   await dialog.getByRole("button", { name: "Close storage health" }).click();
   remote.value = JSON.stringify({ ...JSON.parse(draft), lists: [{ name: "Private draft", id: "a", recordIds: [] }], activeTab: "database" });
   remote.revision = 7;
@@ -161,4 +171,31 @@ test("A Scouting read cannot acknowledge a prepared edit, deletion or another ac
   const dialog = page.getByRole("dialog", { name: "Storage health" });
   await expect(dialog).toContainText("Pending module markers");
   await expect(dialog).not.toContainText("Scouting needs review");
+  await expect(dialog.getByRole("button", { name: "Compare Scouting versions" })).toHaveCount(0);
+});
+
+test("Scouting comparison rejects a server version change and a replaced local draft", async ({ page }) => {
+  const { remote, writes } = await prepare(page);
+  await pending(page);
+  expect((await read(page)).ok).toBe(true);
+  await page.locator("#profileMenuButton").click();
+  await page.getByRole("menuitem", { name: "Storage health", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Storage health" });
+  const compare = dialog.getByRole("button", { name: "Compare Scouting versions" });
+  remote.revision = 9;
+  await compare.click();
+  await expect(dialog).toContainText("Could not verify these copies.");
+  remote.revision = 8;
+  await page.route("**/api/app-state**", async route => {
+    if (!route.request().url().includes("football-scouting-v1")) return route.fallback();
+    await pending(page, { writes: 6 });
+    return route.fallback();
+  });
+  await compare.click();
+  await expect(dialog).toContainText("Could not verify these copies.");
+  await expect(dialog).not.toContainText("Draft and team differ");
+  expect(await page.evaluate(manifestKey =>
+    JSON.parse(localStorage.getItem(manifestKey)).entries["football-scouting-v1"], manifestKey))
+    .toMatchObject({ pendingCentralSync: true, writes: 6 });
+  expect(writes.filter(body => body.key === key)).toEqual([]);
 });

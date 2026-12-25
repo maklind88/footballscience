@@ -1,5 +1,21 @@
 import { getTacticalBoardElementEndpointCoordinates } from "../tactical-board/index.mjs";
 
+function formatSessionPlannerTacticalMeters(value) {
+  const safeValue = Math.max(Number(value) || 0, 0);
+  if (safeValue < 10) {
+    return `${safeValue.toFixed(1)} m`;
+  }
+  return `${Math.round(safeValue)} m`;
+}
+
+export function formatTacticalArea(coordinates, dimensions) {
+  const width = Math.abs(coordinates.x2 - coordinates.x) * dimensions.x / 100;
+  const length = Math.abs(coordinates.y2 - coordinates.y) * dimensions.y / 100;
+  // Keep the exact depth of a half pitch when a zone spans the whole half.
+  const depth = length === dimensions.y ? `${length} m` : formatSessionPlannerTacticalMeters(length);
+  return `${formatSessionPlannerTacticalMeters(width)} x ${depth}`;
+}
+
 export function createSessionPlannerVisualMeasurements({
   clamp, escapeHtml, getSessionPlannerTacticalCurveControlPoint,
   getSessionPlannerTacticalDefaultCurveControlPoint, getSessionPlannerTacticalPitchDimensionsForBlock,
@@ -17,13 +33,6 @@ export function createSessionPlannerVisualMeasurements({
     const deltaX = ((Number(to.x) || 0) - (Number(from.x) || 0)) * dimensions.x / 100;
     const deltaY = ((Number(to.y) || 0) - (Number(from.y) || 0)) * dimensions.y / 100;
     return Math.hypot(deltaX, deltaY);
-  }
-  function formatSessionPlannerTacticalMeters(value) {
-    const safeValue = Math.max(Number(value) || 0, 0);
-    if (safeValue < 10) {
-      return `${safeValue.toFixed(1)} m`;
-    }
-    return `${Math.round(safeValue)} m`;
   }
   function getSessionPlannerTacticalCurveLengthMeters(element, coordinates) {
     const controlPoint = element.type === "curve"
@@ -84,10 +93,8 @@ export function createSessionPlannerVisualMeasurements({
     }
     if (element.type === "zone" || element.type === "dashed-zone" || element.type === "ellipse") {
       const dimensions = getSessionPlannerTacticalPitchDimensionsForBlock();
-      const width = Math.abs(coordinates.x2 - coordinates.x) * dimensions.x / 100;
-      const length = Math.abs(coordinates.y2 - coordinates.y) * dimensions.y / 100;
       return {
-        label: `${formatSessionPlannerTacticalMeters(width)} x ${formatSessionPlannerTacticalMeters(length)}`,
+        label: formatTacticalArea(coordinates, dimensions),
         x: clamp((coordinates.x + coordinates.x2) / 2, 8, 92),
         y: clamp((coordinates.y + coordinates.y2) / 2, 8, 92),
       };

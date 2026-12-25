@@ -239,3 +239,73 @@
   transform-origin: center;
   transform: rotate(var(--session-goal-photo-rotation, 0deg));
 }
+
+/* Measured training grids have their own editable touchlines and goals. */
+.session-visual-board.session-training-view {
+  overflow: clip;
+  background: #88b976;
+}
+
+.session-visual-board.session-training-view > .session-visual-board-surface:has(.session-pitch-diagram) {
+  inset: calc(50% - 50% * var(--training-scale));
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.session-training-view .session-pitch-diagram > *,
+.session-training-view .session-pitch-diagram::before,
+.session-training-view .session-pitch-diagram::after {
+  display: none;
+}
+
+.session-training-view .session-tactical-svg-layer rect {
+  rx: .18px;
+}
+
+.session-training-view .session-tactical-svg-layer [stroke-dasharray] {
+  stroke-dasharray: var(--training-dash);
+}
+
+.session-training-view .session-tactical-hit-target {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 14px;
+  pointer-events: stroke;
+}
+
+.session-training-view .session-pitch-diagram {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.session-training-measure {
+  position: absolute;
+  inset: .5rem auto auto .5rem;
+  z-index: 3;
+  padding: .25rem .5rem;
+  border-radius: .35rem;
+  background: #fffffff2;
+  color: #153834;
+  font-size: .72rem;
+  font-weight: 750;
+  pointer-events: none;
+}
+
+.session-library-thumbnail .session-training-measure {
+  display: none;
+}
+
+@media (width > 760px) {
+  .session-tacticalboard-canvas-wrap:has(> .session-training-view) {
+    container-type: size;
+  }
+
+  .session-tacticalboard-canvas-wrap > .session-training-view.session-visual-board-mode-full {
+    width: min(100%, max(17rem, 100cqh * 65 / 105));
+  }
+
+  .session-tacticalboard-canvas-wrap > .session-training-view.session-visual-board-mode-attacking-half {
+    width: min(100%, 48.5rem, max(23rem, 100cqh * 65 / 52.5));
+  }
+}

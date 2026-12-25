@@ -1,3 +1,4 @@
+import { trainingTransition } from "./session-training-playback.mjs";
 import { renderTacticalPlaybackIcon } from "./session-planner-tactical-playback-renderer.mjs";
 
 export const tacticalFrameDurationMs = 1500;
@@ -153,17 +154,21 @@ export function createSessionPlannerTacticalPlaybackController({
       if (!win.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches && segment !== position.nextIndex) {
         const destinations = new Map(to.elements.map((element) => [element.id, element]));
         const origins = new Map(from.elements.map((element) => [element.id, element]));
+        const animate = (node, keyframes) => {
+          const animation = node.animate(keyframes, { duration: tacticalFrameDurationMs, fill: "both", easing: "linear" });
+          animation.pause();
+          animations.push(animation);
+        };
+        const transition = trainingTransition(surface, origins, destinations, animate);
         for (const marker of surface.querySelectorAll(".session-tactical-marker[data-session-tactical-element-id]")) {
           const first = origins.get(marker.dataset.sessionTacticalElementId);
           const next = destinations.get(marker.dataset.sessionTacticalElementId);
           if (!first || !next || first.type !== next.type || typeof marker.animate !== "function") continue;
           // Native animations scale with the pitch; no transient coordinates enter app state.
-          const animation = marker.animate([
+          animate(marker, transition ? transition(first, next) : [
             { left: `${first.x}%`, top: `${first.y}%` },
             { left: `${next.x}%`, top: `${next.y}%` },
-          ], { duration: tacticalFrameDurationMs, fill: "both", easing: "linear" });
-          animation.pause();
-          animations.push(animation);
+          ]);
         }
       }
     }

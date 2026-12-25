@@ -75,7 +75,9 @@ export function createSessionPlannerVisualElements({
       shapeHitTargetClassName: "session-tactical-shape-hit-target",
       getAttributes: (candidate, slot) => slot === "hit-target"
         ? 'tabindex="-1" aria-hidden="true"'
-        : getSessionPlannerTacticalElementAccessibilityAttributes(candidate),
+        : getSessionPlannerTacticalElementAccessibilityAttributes(candidate) +
+          (candidate.type === "curve" && candidate.label === "Directional curve"
+            ? ` style="marker-end:url(#${escapeHtml(arrowId)})"` : ""),
     });
   }
   function renderSessionPlannerTacticalHtmlElement(element, { editor = false } = {}) {

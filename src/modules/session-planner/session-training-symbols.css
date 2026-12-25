@@ -1,0 +1,103 @@
+/* Use the inner, uncropped pitch for metre units. Keep a readable symbol
+   diameter on wide exercises, and limit it on close-ups of narrow lanes. */
+.session-training-view .session-tactical-html-layer {
+  container-type: inline-size;
+}
+
+.session-training-view .session-tactical-marker {
+  --metre: calc(100cqw / 65);
+  --visible-width: calc(100cqw / var(--training-scale));
+  --disc: clamp(.035 * var(--visible-width), .88 * var(--metre), .074 * var(--visible-width));
+  box-sizing: border-box;
+}
+
+.session-training-view.session-visual-board-landscape .session-tactical-marker {
+  --metre: calc(100cqw / 105);
+}
+
+.session-training-view .session-tactical-player {
+  width: var(--disc);
+  height: var(--disc);
+  border-width: calc(.16 * var(--disc));
+  box-shadow: 0 0 0 calc(.065 * var(--disc)) #ffffffe0, 0 .12rem .32rem #10253e26;
+}
+
+.session-training-view .session-tactical-player .session-tactical-player-badge {
+  font-size: min(.4 * var(--disc), .98 * var(--disc) / var(--session-player-label-length));
+}
+
+.session-training-view .session-tactical-player .session-tactical-player-badge.is-wide {
+  font-size: calc(.31 * var(--disc));
+}
+
+.session-training-view .session-tactical-ball {
+  width: calc(.4 * var(--disc));
+  height: calc(.4 * var(--disc));
+}
+
+.session-training-view .session-tactical-cone {
+  width: calc(.51 * var(--disc));
+  height: calc(.51 * var(--disc));
+  filter: drop-shadow(0 1px 1px #10253e40);
+}
+
+.session-training-view .session-tactical-cone::before {
+  inset: 0 8% 14%;
+  width: auto;
+  height: auto;
+}
+
+.session-training-view .session-tactical-cone::after {
+  inset: auto 0 0;
+  width: 100%;
+  height: 19%;
+}
+
+.session-training-view .session-tactical-pole {
+  width: calc(.16 * var(--disc));
+  height: calc(1.16 * var(--disc));
+  box-shadow: 0 0 0 calc(.055 * var(--disc)) #ffffffe0;
+}
+
+.session-training-view .session-tactical-mannequin {
+  width: calc(.65 * var(--disc));
+  height: calc(1.18 * var(--disc));
+  border-width: calc(.12 * var(--disc));
+  border-radius: 50% 50% 18% 18%;
+}
+
+.session-training-view .session-tactical-mannequin::before {
+  width: calc(.38 * var(--disc));
+  height: calc(.38 * var(--disc));
+  top: calc(-.48 * var(--disc));
+}
+
+/* The dragged point is the goal mouth. The net extends behind that point. */
+.session-training-view :is(.session-tactical-big-goal, .session-tactical-mini-goal) {
+  transform: translate(-50%, -50%) rotate(var(--session-tactical-rotation)) translateY(-50%);
+  width: calc(1.5 * var(--metre));
+  height: calc(.7 * var(--metre));
+  border-width: max(1px, .105 * var(--metre), .09 * var(--disc));
+  border-radius: 9% 9% 0 0;
+}
+
+.session-training-view .session-tactical-big-goal {
+  width: calc(7.32 * var(--metre));
+  height: calc(1.9 * var(--metre));
+  border-width: max(1px, .14 * var(--metre), .14 * var(--disc));
+}
+
+.session-training-view .session-tactical-big-goal::before,
+.session-training-view .session-tactical-big-goal::after {
+  width: max(1px, .11 * var(--metre), .1 * var(--disc));
+}
+
+.session-training-view .session-tactical-text {
+  font-size: calc(.45 * var(--disc));
+  padding: .3em .55em;
+  white-space: nowrap;
+}
+
+.session-training-view.session-visual-board-mode-full .session-tactical-marker {
+  --disc: clamp(.048 * var(--visible-width), .88 * var(--metre), .074 * var(--visible-width));
+}

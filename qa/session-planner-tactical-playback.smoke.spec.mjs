@@ -5,7 +5,7 @@ const date = "2026-05-19";
 const modalSelector = ".session-tacticalboard-modal";
 const markerSelector = '[data-session-tactical-element-id="player"]';
 
-async function bootBoard(page, { legacy = false, pitchMode = "full-wide", frameCount = 2 } = {}) {
+async function bootBoard(page, { training = false, legacy = false, pitchMode = "full-wide", frameCount = 2 } = {}) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const elements = [
@@ -13,6 +13,15 @@ async function bootBoard(page, { legacy = false, pitchMode = "full-wide", frameC
     { id: "ball", type: "ball", x: 25, y: 50 },
     { id: "opponent", type: "red-player", x: 75, y: 45, playerNumber: "4" },
   ];
+  if (training) {
+    elements.push(
+      { id: "grid", type: "dashed-zone", label: "Training area", x: 18, y: 25, x2: 78, y2: 72 },
+      { id: "goal", type: "big-goal", x: 50, y: 25 },
+      { id: "small", type: "mini-goal", x: 35, y: 25 },
+      { id: "cue", type: "arrow", x: 46, y: 66, x2: 62, y2: 41 },
+      { id: "post", type: "pole", x: 27.5, y: 47.5 }
+    );
+  }
   const block = {
     id: "qa-animation", label: "Block 1", title: "Passing sequence", minutes: 15,
     objective: "Move into space", diagram: "empty", tacticalPitchMode: pitchMode,
@@ -22,7 +31,7 @@ async function bootBoard(page, { legacy = false, pitchMode = "full-wide", frameC
       tacticalFrames: Array.from({ length: frameCount }, (_, index) => ({
         id: index === 0 ? "frame-one" : index === 1 ? "frame-two" : `frame-${index + 1}`,
         label: `Frame ${index + 1}`,
-        elements: elements.map((item) => ({ ...item, x: item.x + (index ? 15 : 0), y: item.y + (index ? 15 : 0) })),
+        elements: elements.map((item, i) => training && i >= 3 ? item : ({ ...item, x: item.x + (index ? 15 : 0), y: item.y + (index ? 15 : 0) })),
       })),
     }),
   };
@@ -282,5 +291,29 @@ test("reset animation confirms, keeps frame one, supports undo/redo and survives
   await modal.locator("[data-session-add-tactical-frame]").click();
   await expect(modal.locator("[data-session-tactical-frame]")).toHaveCount(2);
   expect((await savedBlock(page)).tacticalFrames[1].elements).toEqual(original.tacticalFrames[0].elements);
+  expect(errors).toEqual([]);
+});
+
+test("measured training goals track pitch width and players do not slide through poles", async ({ page }) => {
+  const { modal, errors } = await bootBoard(page, { pitchMode: "attacking-half", training: true });
+  const editor = modal.locator(".session-visual-board-editor");
+  for (const width of [1460, 1180]) {
+    await page.setViewportSize({ width, height: 920 });
+    const metres = await editor.evaluate((board) => {
+      const pitch = board.querySelector(".session-tactical-html-layer").getBoundingClientRect();
+      return ["big-goal", "mini-goal"].map((type) =>
+        board.querySelector(".session-tactical-" + type).getBoundingClientRect().width / pitch.width * 65);
+    });
+    expect(metres[0]).toBeCloseTo(7.32, 2);
+    expect(metres[1]).toBeCloseTo(1.5, 2);
+  }
+  await seek(modal, .65);
+  const preview = modal.locator(".session-tactical-playback-surface");
+  await expect(preview.locator(markerSelector)).toHaveCSS("opacity", "0");
+  await expect(preview.locator(".session-tactical-arrow")).toHaveCSS("opacity", "0");
+  await expect(preview.locator(".session-tactical-pole")).toHaveCSS("opacity", "1");
+  await seek(modal, 1);
+  await expect(preview.locator(markerSelector)).toHaveCSS("opacity", "1");
+  expect(await percentage(preview.locator(markerSelector))).toBeCloseTo(35, 1);
   expect(errors).toEqual([]);
 });

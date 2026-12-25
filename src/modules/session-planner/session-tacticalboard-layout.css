@@ -279,17 +279,25 @@
   box-shadow: none;
 }
 
+.session-training-view:not(.session-visual-board-editor) {
+  container-type: inline-size;
+}
+
 .session-training-measure {
   position: absolute;
-  inset: .5rem auto auto .5rem;
+  inset: .45em auto auto .45em;
   z-index: 3;
-  padding: .25rem .5rem;
+  padding: .3em .55em;
   border-radius: .35rem;
   background: #fffffff2;
   color: #153834;
-  font-size: .72rem;
+  font-size: min(.72rem, 2.45cqw);
   font-weight: 750;
   pointer-events: none;
+}
+
+.session-visual-board-mode-full .session-training-measure {
+  font-size: min(.72rem, 3.65cqw);
 }
 
 .session-library-thumbnail .session-training-measure {

@@ -307,7 +307,7 @@ test("an archived Scouting draft can adopt the inclusive team copy locally with 
   const other = await context.newPage();
   await other.goto("/footballscience-sw.js");
   await click(teamChoice);
-  await expect(dialog).toContainText("One Football Science tab is required");
+  await expect(dialog).toContainText("One Football Science tab is required. Other windows detected: 1. Embedded pages: 0.");
   expect(await onDisk(page)).toMatchObject({ raw: visibleDraft, entry: { pendingCentralSync: true } });
   await other.close();
   await page.evaluate(manifestKey => {

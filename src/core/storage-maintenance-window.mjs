@@ -5,7 +5,7 @@ export async function exclusiveWindow(win) {
 }
 
 // Reuse the registration, never the answer. Every swap checks live clients.
-export async function createWindowProbe(win) {
+export async function createWindowProbe(win, reportCounts) {
   const workers = win.navigator.serviceWorker;
   if (!workers) return () => false;
   const registration = await workers.register("/footballscience-sw.js", { updateViaCache: "none" });
@@ -22,7 +22,15 @@ export async function createWindowProbe(win) {
       resolve(result);
     };
     const timer = setTimeout(() => finish(false), 1800);
-    channel.port1.onmessage = event => finish(event.data?.exclusive === true);
-    worker.postMessage({ type: "library-storage-exclusive" }, [channel.port2]);
+    channel.port1.onmessage = event => {
+      const data = event.data;
+      if (typeof reportCounts === "function" && Number.isSafeInteger(data?.windows) && data.windows >= 0 &&
+          Number.isSafeInteger(data.embedded) && data.embedded >= 0 && data.embedded <= data.windows) {
+        reportCounts(data.windows, data.embedded);
+      }
+      finish(data?.exclusive === true);
+    };
+    worker.postMessage({ type: "library-storage-exclusive", ...(typeof reportCounts === "function" ?
+      { includeCounts: true } : {}) }, [channel.port2]);
   });
 }

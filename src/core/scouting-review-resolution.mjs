@@ -45,7 +45,7 @@ function install({ storageKey, read, put, bridge, hashString, copy, id, scope },
 
 export async function useArchivedTeamVersion(options) {
   const { win, scope, copy, current, bridge, hashString, id } = options;
-  if (!win.navigator?.locks?.request) return "busy";
+  if (!win.navigator?.locks?.request || !win.navigator.serviceWorker) return "unavailable";
   const ready = () => {
     if (!current() || !options.ready() || !scope || bridge.getReadScope() !== scope ||
         !bridge.canAutoSyncKey(key) || !bridge.isKeyHydrated(key)) return false;
@@ -56,16 +56,19 @@ export async function useArchivedTeamVersion(options) {
         (!cache.readScope || cache.readScope === scope)));
   };
   return win.navigator.locks.request("footballscience-read-maintenance", { ifAvailable: true }, async lock => {
-    if (!lock) return "busy";
+    if (!lock) return "locked";
     if (!ready()) return "changed";
     const archived = await readScoutingArchive({ indexedDB: win.indexedDB, scope, isCurrent: ready, id });
     if (!same(archived, copy) || !teamCoversScoutingDraft(archived, hashString)) return "changed";
-    const exclusive = await createWindowProbe(win);
-    if (!await exclusive()) return "busy";
+    let blocked = "unverified";
+    const exclusive = await createWindowProbe(win, (windows, embedded) => {
+      blocked = windows ? { windows, embedded } : "unverified";
+    });
+    if (!await exclusive()) return blocked;
     if (!ready()) return "changed";
     const fresh = await bridge.readScoutingForReview();
     if (fresh?.revision !== archived.latest || fresh.value !== archived.team || !ready()) return "changed";
-    if (!await exclusive()) return "busy";
+    if (!await exclusive()) return blocked;
     return install({ ...options, copy: archived }, ready);
   });
 }

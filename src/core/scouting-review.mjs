@@ -239,8 +239,14 @@ function showTeamChoice({ actions, current, active, scope, options, id, archived
       dialog?.dispatchEvent(new doc.defaultView.CustomEvent("scouting-review-applied", { detail: archived.latest }));
       return;
     }
-    if (state === "busy") {
-      result.textContent = "One Football Science tab is required. Finish any edits in other tabs before closing them, then try again.";
+    if (state?.windows > 0) {
+      result.textContent = "One Football Science tab is required. Other windows detected: " + (state.windows - state.embedded) +
+        ". Embedded pages: " + state.embedded + ". Finish any edits in other windows before closing them, then try again.";
+      apply.disabled = false;
+    } else if (state === "unverified" || state === "unavailable" || state === "locked") {
+      result.textContent = state === "locked" ? "Browser storage is busy. Let the current operation finish and try again." :
+        state === "unavailable" ? "This browser does not support the required storage or window checks. Your draft remains pending." :
+        "The browser could not verify the number of open windows. Reopen Storage health after the app finishes updating.";
       apply.disabled = false;
     } else if (state === "storage") {
       result.textContent = "The new copy did not fit or could not be verified. The previous draft is still pending.";

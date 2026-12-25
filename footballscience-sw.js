@@ -14,7 +14,17 @@ self.addEventListener("message", event => {
   if (event.data?.type !== "library-storage-exclusive" || event.source?.type !== "window" ||
       !event.ports?.[0] || new URL(event.source.url).origin !== self.location.origin) return;
   event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(
-    pages => event.ports[0].postMessage({ exclusive: pages.length === 1 && pages[0].id === event.source.id }),
+    pages => {
+      const exclusive = pages.length === 1 && pages[0].id === event.source.id;
+      // Only report counts to the requesting page. Never send window IDs or URLs.
+      const counts = {};
+      if (event.data.includeCounts && pages.some(page => page.id === event.source.id)) {
+        const others = pages.filter(page => page.id !== event.source.id);
+        counts.windows = others.length;
+        counts.embedded = others.filter(page => page.frameType === "nested").length;
+      }
+      event.ports[0].postMessage({ exclusive, ...counts });
+    },
     () => event.ports[0].postMessage({ exclusive: false })
   ));
 });

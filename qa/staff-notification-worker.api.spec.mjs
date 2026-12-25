@@ -178,3 +178,21 @@ test("unknown payloads and unsafe click destinations fall back to Staff Home", a
     expect(worker.calls.at(-1)).toEqual(["open", homeUrl]);
   }
 });
+
+test("window checks preserve exclusivity and report only requested counts", async () => {
+  const source = { type: "window", url: homeUrl, id: "self" };
+  for (const [windows, includeCounts, expected] of [
+    [[source], false, { exclusive: true }],
+    [[source, { id: "other", url: chatUrl }], false, { exclusive: false }],
+    [[source, { id: "other", url: chatUrl }, { id: "embed", frameType: "nested" }], true,
+      { exclusive: false, windows: 2, embedded: 1 }],
+    [[{ id: "unknown" }], true, { exclusive: false }],
+  ]) {
+    const worker = createWorkerHarness(windows);
+    const replies = [];
+    await worker.dispatch("message", { data: { type: "library-storage-exclusive", includeCounts }, source,
+      ports: [{ postMessage: message => replies.push(message) }] });
+    expect(replies).toEqual([expected]);
+    expect(worker.calls).toEqual([["match", { type: "window", includeUncontrolled: true }]]);
+  }
+});

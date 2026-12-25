@@ -111,6 +111,13 @@ export async function openStorageHealth(options) {
       review.setAttribute("role", "status");
       content.append(button, review);
       const current = () => dialog.open && isCurrent() && options.getSnapshotScope() === scope;
+      dialog.addEventListener("scouting-review-applied", event => {
+        if (!current() || event.detail !== scouting.latest || options.getScoutingConflict?.()) return;
+        disposeUpgradeGuide();
+        content.replaceChildren();
+        status.textContent = "Using Scouting version " + scouting.latest + " on this device. The draft was archived locally. No team data was changed.";
+        close.focus();
+      });
       button.addEventListener("click", async () => {
         if (!current() || button.disabled) return;
         button.disabled = true;

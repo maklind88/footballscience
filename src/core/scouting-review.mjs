@@ -132,16 +132,28 @@ export async function compareScoutingCopies({ options, scope, scouting, current,
   search.type = "button";
   const status = element("p", "The draft may differ from its original version. Both copies remain unchanged.");
   const active = () => search.isConnected && unchanged();
+  const actions = element("div", "");
+  let searching = false;
   save.onclick = async () => {
-    if (save.disabled) return;
+    if (save.disabled || searching) return;
     save.disabled = true;
+    const archived = { ...copy };
     try {
       const { saveScoutingArchive } = await import("./scouting-review-archive.mjs");
       if (!active()) throw new Error();
-      const { id } = await saveScoutingArchive({ indexedDB: options.indexedDB, scope, isCurrent: active, copy: { ...copy } });
+      const { id } = await saveScoutingArchive({ indexedDB: options.indexedDB, scope, isCurrent: active, copy: archived });
       if (!active() || !id) throw new Error();
       saved.textContent = "Scouting copies saved and verified on this device. No changes sent to the team.";
       review.dispatchEvent(new doc.defaultView.Event("scouting-copy-saved", { bubbles: true }));
+      if (options.applyReviewedScouting && (verified || archived.pendingValue)) {
+        const { teamCoversScoutingDraft } = await import("./scouting-review-coverage.mjs");
+        if (!active() || searching || JSON.stringify(copy) !== JSON.stringify(archived)) return;
+        if (teamCoversScoutingDraft(archived, hashString)) {
+          showTeamChoice({ actions, current, active, scope, options, id, archived, search });
+        } else {
+          actions.textContent = "Could not confirm that the team copy includes all draft decisions. Keep both copies for review.";
+        }
+      }
     } catch {
       saved.textContent = "Could not verify the archive. The draft remains pending.";
       save.disabled = false;
@@ -149,6 +161,8 @@ export async function compareScoutingCopies({ options, scope, scouting, current,
   };
   search.onclick = async () => {
     if (search.disabled) return;
+    searching = true;
+    actions.replaceChildren();
     search.disabled = true;
     try {
       if (!active()) throw new Error("Review changed");
@@ -198,6 +212,40 @@ export async function compareScoutingCopies({ options, scope, scouting, current,
       }
     } catch {
       status.textContent = "Could not complete the comparison. Reopen Storage health.";
+    } finally { searching = false; }
+  };
+}
+
+function showTeamChoice({ actions, current, active, scope, options, id, archived, search }) {
+  const doc = actions.ownerDocument;
+  const explanation = doc.createElement("p"), apply = doc.createElement("button"), result = doc.createElement("p");
+  explanation.textContent = "The team copy includes the draft’s scouting decisions. This replaces the working copy and filters on this device, " +
+    "keeps the archive and stops retrying this draft. Nothing will be sent to the team. Use Home with just one Football Science tab open.";
+  apply.type = "button";
+  apply.textContent = "Use team version " + archived.latest + " on this device";
+  actions.replaceChildren(explanation, apply, result);
+  apply.onclick = async () => {
+    if (apply.disabled) return;
+    apply.disabled = true;
+    search.disabled = true;
+    result.textContent = "Verifying the archive and team version…";
+    let state;
+    try {
+      state = await options.applyReviewedScouting({ id, copy: archived, scope, current: active });
+    } catch { state = "check"; }
+    if (!current() || !apply.isConnected) return;
+    if (state === "applied") {
+      const dialog = actions.closest("dialog");
+      dialog?.dispatchEvent(new doc.defaultView.CustomEvent("scouting-review-applied", { detail: archived.latest }));
+      return;
+    }
+    if (state === "busy") {
+      result.textContent = "One Football Science tab is required. Finish any edits in other tabs before closing them, then try again.";
+      apply.disabled = false;
+    } else if (state === "storage") {
+      result.textContent = "The new copy did not fit or could not be verified. The previous draft is still pending.";
+    } else {
+      result.textContent = "Could not verify the switch. Keep the archive and reopen Storage health from Home to check the latest status.";
     }
   };
 }

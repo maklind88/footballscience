@@ -221,6 +221,13 @@ export function createCentralSyncRuntimeService(deps = {}) {
     return Object.values(manifest.entries || {}).some((entry) => entry?.pendingCentralSync);
   }
 
+  // A flush may already have drained the queue into a private batch.
+  function canReviewScoutingCache() {
+    return Boolean(scoutingStorageKey && getActiveWorkspaceId() === "home" && !win.__footballScienceCentralHydrating &&
+      !centralStateWriteFlushPromise && !pendingManifestRetry && !centralStateWriteQueue.has(scoutingStorageKey) &&
+      !centralStateActiveWrites.has(scoutingStorageKey) && !centralStateWriteSuppressionKeys.has(scoutingStorageKey));
+  }
+
   async function reportRetainedSessionReview(bridge, scope) {
     const key = sessionPlannerStorageKey;
     if (!scope || !bridge?.isKeyHydrated?.(key) || !bridge.getSessionSaveReviews) return;
@@ -983,6 +990,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
     getCentralSyncResultRevision,
     getCentralSyncResultValue,
     hasPendingCentralStateWrites,
+    canReviewScoutingCache,
     queueCentralStateStatus,
     queueCentralStateWrite,
     registerSessionPlannerCentralSyncConflict,

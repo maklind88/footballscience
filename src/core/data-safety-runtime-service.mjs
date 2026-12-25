@@ -1130,6 +1130,25 @@ export function createDataSafetyRuntimeService(deps = {}) {
     ui.dataSafetyHealthButton?.addEventListener("click", () => openStorageHealth({
       getScoutingConflict: () => scoutingConflict(readManifest(), getCentralStateBridge()?.getStatus?.()),
       readScoutingForReview: () => getCentralStateBridge()?.readScoutingForReview?.(),
+      applyReviewedScouting: async ({ scope, current, copy, id }) => {
+        const { useArchivedTeamVersion } = await import("./scouting-review-resolution.mjs");
+        const key = "football-scouting-v1";
+        const result = await useArchivedTeamVersion({
+          win, scope, current, copy, id, storageKey, hashString, bridge: getCentralStateBridge(),
+          ready: () => getSnapshotReviewScope() === scope && deps.canReviewScoutingCache?.() === true &&
+            !saveIssues.summaries().some(issue => issue.key === key),
+          read: name => nativeGetItem.call(getStorage(), name),
+          put: (name, value) => {
+            if (name !== key && name !== storageKey) throw new Error("Unexpected cache key");
+            nativeSetItem.call(getStorage(), name, value);
+          },
+        });
+        if (result === "applied") {
+          deps.onScoutingCacheChange?.();
+          refreshStatus();
+        }
+        return result;
+      },
       databaseName, snapshotStoreName,
       snapshotPolicy: { schema: exportSchema, hashString },
       getSnapshotRotation: () => status.lastSnapshotRotation,

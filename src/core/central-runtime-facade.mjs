@@ -117,6 +117,8 @@ export function createCentralRuntimeFacade(deps = {}) {
     getCentralStateBridge: () => centralSyncRuntimeService?.getCentralStateBridge?.() ?? null,
     getCentralStateWriteSuppressionKeys: () => centralSyncRuntimeService?.centralStateWriteSuppressionKeys ?? new Set(),
     queueCentralStateWrite: (...args) => centralSyncRuntimeService?.queueCentralStateWrite?.(...args),
+    canReviewScoutingCache: () => centralSyncRuntimeService?.canReviewScoutingCache() === true,
+    onScoutingCacheChange: () => handleSyncedStateValue(storageKeys.scoutingStorageKey),
   });
 
   centralSyncRuntimeService = createCentralSyncRuntimeService({

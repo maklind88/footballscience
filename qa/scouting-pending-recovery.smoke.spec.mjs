@@ -244,12 +244,14 @@ async function prepareHistory(page) {
   const { remote, writes } = await prepare(page);
   const raw = JSON.parse(draft);
   const marked = JSON.stringify({ ...raw, activeTab: "database", playerSnapshots: {
-    a: { recordId: "a", facts: ["Synthetic private field"] }
+    a: { recordId: "a", facts: [{ label: "Synthetic private field" }] }
   } });
   remote.value = JSON.stringify({ ...JSON.parse(marked), comparisonLab: {
     ...raw.comparisonLab, playerIds: ["synthetic-id", "", "", ""]
   } });
   const updatedAt = "2026-12-08T05:00:00Z";
+  raw.playerSnapshots = { a: { recordId: "a" } };
+  const visibleDraft = JSON.stringify(raw);
   await pending(page, { size: marked.length, hash: digestText(marked), updatedAt, deletedAt: "" });
   await page.evaluate(async ({ key, manifestKey, marked, draft }) => {
     const put = text => window.__setPiecesNativeSet.call(localStorage, key, text);
@@ -261,7 +263,7 @@ async function prepareHistory(page) {
     window.__setPiecesNativeSet.call(localStorage, manifestKey, JSON.stringify({ ...manifest, entries: { [key]: entry } }));
     if (!await window.footballScienceDataSafety.saveSnapshot("pagehide")) throw new Error("No older copy");
     window.__setPiecesNativeSet.call(localStorage, manifestKey, JSON.stringify(manifest));
-  }, { key, manifestKey, marked, draft });
+  }, { key, manifestKey, marked, draft: visibleDraft });
   expect((await read(page)).ok).toBe(true);
   await page.locator("#profileMenuButton").click();
   await page.getByRole("menuitem", { name: "Storage health", exact: true }).click();
@@ -275,17 +277,95 @@ async function prepareHistory(page) {
   await expect(dialog).not.toContainText(/synthetic-id|Synthetic private field/);
   await click("Archive Scouting with verified history");
   await expect(dialog).toContainText("Scouting copies saved and verified");
-  return { remote, writes, marked, dialog, click };
+  return { remote, writes, marked, dialog, click, visibleDraft };
 }
 
 test("an independently matched draft is archived alongside the visible copy and the team despite stale earlier caches", async ({ page }) => {
-  const { remote, writes, marked, dialog } = await prepareHistory(page);
+  const { remote, writes, marked, dialog, visibleDraft } = await prepareHistory(page);
   const event = page.waitForEvent("download");
   await dialog.getByRole("button", { name: /Download Scouting copies/ }).click();
   const file = await event;
   const saved = JSON.parse((await import("node:fs")).readFileSync(await file.path(), "utf8"));
-  expect(saved).toMatchObject({ raw: draft, team: remote.value, base: 7, latest: 8, pendingValue: marked });
+  expect(saved).toMatchObject({ raw: visibleDraft, team: remote.value, base: 7, latest: 8, pendingValue: marked });
   expect(saved.original).toBeUndefined();
-  expect(await read(page)).toMatchObject({ raw: draft, entry: { pendingCentralSync: true } });
+  expect(await read(page)).toMatchObject({ raw: visibleDraft, entry: { pendingCentralSync: true } });
+  expect(writes.filter(body => body.key === key)).toEqual([]);
+});
+
+const teamChoice = "Use team version 8 on this device";
+async function onDisk(page) {
+  return page.evaluate(({ key, manifestKey }) => {
+    const get = name => window.__setPiecesNativeGet.call(localStorage, name);
+    const manifest = JSON.parse(get(manifestKey));
+    return { raw: get(key), visible: localStorage.getItem(key), entry: manifest.entries[key],
+      other: manifest.entries.unrelated, error: manifest.lastCentralError };
+  }, { key, manifestKey });
+}
+
+test("an archived Scouting draft can adopt the inclusive team copy locally with no write or invented receipt", async ({ page, context }) => {
+  const { remote, writes, click, dialog, visibleDraft } = await prepareHistory(page);
+  const other = await context.newPage();
+  await other.goto("/footballscience-sw.js");
+  await click(teamChoice);
+  await expect(dialog).toContainText("One Football Science tab is required");
+  expect(await onDisk(page)).toMatchObject({ raw: visibleDraft, entry: { pendingCentralSync: true } });
+  await other.close();
+  await page.evaluate(manifestKey => {
+    const manifest = JSON.parse(localStorage.getItem(manifestKey));
+    manifest.entries.unrelated = { pendingCentralSync: true, hash: "untouched" };
+    manifest.lastCentralError = "Another module";
+    window.__setPiecesNativeSet.call(localStorage, manifestKey, JSON.stringify(manifest));
+  }, manifestKey);
+  await click(teamChoice);
+  await expect(dialog).toContainText("Using Scouting version 8 on this device");
+  const next = await onDisk(page);
+  expect(next).toMatchObject({ raw: remote.value, visible: remote.value,
+    entry: { hash: digestText(remote.value), size: remote.value.length, serverRevision: 8, pendingCentralSync: false },
+    other: { pendingCentralSync: true, hash: "untouched" }, error: "Another module" });
+  expect(next.entry.reviewedArchiveId).toMatch(/^[0-9a-f]{64}$/);
+  expect(Object.hasOwn(next.entry, "pendingBaseRevision")).toBe(false);
+  await click("Close storage health");
+  await page.locator("#profileMenuButton").click();
+  await page.getByRole("menuitem", { name: "Storage health", exact: true }).click();
+  await expect(dialog).not.toContainText("Scouting needs review");
+  await expect(dialog.getByRole("button", { name: /Download Scouting copies/ })).toHaveCount(1);
+  expect((await read(page)).visible).toEqual(remote.value);
+  expect(writes.filter(body => body.key === key)).toEqual([]);
+});
+
+for (const change of ["team revision", "team bytes", "marker", "disk", "manifest quota"]) {
+  test("Scouting refuses an unsafe switch after a change to " + change, async ({ page }) => {
+    if (change === "manifest quota") await page.addInitScript(({ manifestKey, key }) => {
+      const original = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(name, text) {
+        if (name === manifestKey && JSON.parse(text).entries?.[key]?.reviewedArchiveId) {
+          throw new DOMException("quota", "QuotaExceededError");
+        }
+        return original.call(this, name, text);
+      };
+    }, { manifestKey, key });
+    const { remote, writes, click, dialog } = await prepareHistory(page);
+    if (change === "team revision") remote.revision++;
+    if (change === "team bytes") remote.value += " ";
+    if (change === "marker") await pending(page, { writes: 6 });
+    if (change === "disk") await page.evaluate(key =>
+      window.__setPiecesNativeSet.call(localStorage, key, '{"lists":["new edit"]}'), key);
+    const before = await onDisk(page);
+    await click(teamChoice);
+    await expect(dialog).toContainText(/Could not verify the switch|previous draft is still pending/);
+    expect(await onDisk(page)).toEqual(before);
+    expect(writes.filter(body => body.key === key)).toEqual([]);
+  });
+}
+
+test("a stale Scouting warning disappears only after the verified working copy has been installed", async ({ page }) => {
+  const { remote, writes, click, dialog } = await prepareHistory(page);
+  await click(teamChoice);
+  await expect(dialog).toContainText("Using Scouting version 8 on this device");
+  expect(await onDisk(page)).toMatchObject({ error: "", raw: remote.value, entry: { pendingCentralSync: false } });
+  await click("Close storage health");
+  await page.reload();
+  await waitForStorageHealthApp(page);
+  expect(await read(page)).toMatchObject({ visible: remote.value, entry: { pendingCentralSync: false } });
   expect(writes.filter(body => body.key === key)).toEqual([]);
 });

@@ -220,7 +220,11 @@ ${escapeHtml(option.label)}
       const durationLabel = exercise.minutes ? `${exercise.minutes} min` : exercise.time || "No time";
       const selectedFolder = context.getSelectedFolder();
       const reviewNoteCount = getReviewNotes(exercise).length;
-      return `<article class="session-library-item${isArchived ? " is-archived" : ""}" data-session-library-drag-exercise="${escapeHtml(exercise.id)}" draggable="${isAdmin && !isArchived ? "true" : "false"}"><div class="session-library-item-main"><strong>${escapeHtml(exercise.title || "Untitled Exercise")}</strong><div class="session-library-tags"><span>${escapeHtml(getMultiValueSummary(exercise.phase, "No phase"))}</span><span>${escapeHtml(getMultiValueSummary(exercise.subPhase, "No sub-phase"))}</span>${reviewNoteCount ? `<span>${reviewNoteCount} review note${reviewNoteCount === 1 ? "" : "s"}</span>` : ""}${isArchived ? `<span class="session-library-archive-chip">Archived</span>` : ""}</div></div><div class="session-library-row-meta"><span>${escapeHtml(durationLabel)}</span><span>${escapeHtml(metaDate)}</span></div>${isAdmin ? renderRowActions(exercise, selectedFolder) : ""}</article>`;
+      const visual = options.renderThumbnail?.(exercise);
+      const thumbnail = visual
+        ? `<div class="session-library-thumbnail" inert aria-hidden="true">${visual}</div>`
+        : "";
+      return `<article class="session-library-item${isArchived ? " is-archived" : ""}" data-session-library-drag-exercise="${escapeHtml(exercise.id)}" draggable="${isAdmin && !isArchived ? "true" : "false"}"><div class="session-library-item-main">${thumbnail}<strong>${escapeHtml(exercise.title || "Untitled Exercise")}</strong><div class="session-library-tags"><span>${escapeHtml(getMultiValueSummary(exercise.phase, "No phase"))}</span><span>${escapeHtml(getMultiValueSummary(exercise.subPhase, "No sub-phase"))}</span>${reviewNoteCount ? `<span>${reviewNoteCount} review note${reviewNoteCount === 1 ? "" : "s"}</span>` : ""}${isArchived ? `<span class="session-library-archive-chip">Archived</span>` : ""}</div></div><div class="session-library-row-meta"><span>${escapeHtml(durationLabel)}</span><span>${escapeHtml(metaDate)}</span></div>${isAdmin ? renderRowActions(exercise, selectedFolder) : ""}</article>`;
     }).join("");
   }
 

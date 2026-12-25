@@ -202,3 +202,37 @@
   font-size: .8125rem;
   line-height: 1.4;
 }
+
+/* Scale the whole session visual together so badges and pitch markings stay aligned. */
+#sessionPlannerWorkspace .session-library-item-main:has(> .session-library-thumbnail) {
+  position: relative;
+  min-height: 4.5rem;
+  padding-inline-start: 5rem;
+  align-content: center;
+}
+
+#sessionPlannerWorkspace .session-library-thumbnail {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4.5rem;
+  height: 4.5rem;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+#sessionPlannerWorkspace .session-library-thumbnail .session-visual-board {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22.5rem;
+  min-height: 0;
+  transform: translate(-50%, -50%) scale(.2);
+  --session-visual-runoff: 0px;
+}
+
+#sessionPlannerWorkspace .session-library-thumbnail .session-visual-board-mode-full {
+  width: 13.93rem;
+}

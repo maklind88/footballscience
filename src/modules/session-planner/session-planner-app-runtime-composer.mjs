@@ -1,3 +1,4 @@
+import { getReadonlyTacticalView } from "./session-planner-readonly-playback-renderer.mjs";
 import {
   createExerciseLibraryActions,
   createExerciseLibraryRenderer,
@@ -279,6 +280,13 @@ export function createSessionPlannerAppRuntimeComposition(deps = {}) {
   });
 
   exerciseLibraryRenderer = createExerciseLibraryRenderer({
+    renderThumbnail(exercise) {
+      const view = getReadonlyTacticalView(exercise);
+      if (view.visualImage || !view.tacticalElements.length) return "";
+      return sessionPlannerRuntimeDelegates.renderSessionPlannerExerciseVisual({
+        ...view, id: `library-${view.id}`,
+      });
+    },
     escapeHtml: deps.escapeHtml,
     normalizeTimestamp: normalizeSessionPlannerTimestamp,
     normalizeTags: normalizeSessionPlannerLibraryTags,

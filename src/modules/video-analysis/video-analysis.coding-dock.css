@@ -49,6 +49,8 @@
 }
 
 .video-analysis-code-window-dock .video-analysis-template-scroll {
+  /* Leave spare space below the panel instead of stretching the nested tag rows. */
+  align-content: start;
   gap: 5px;
   max-height: none;
   min-height: 0;
@@ -101,9 +103,9 @@
 }
 
 .video-analysis-code-window-dock .video-analysis-code-button {
-  min-height: 28px;
+  min-height: 30px;
   border-radius: 5px;
-  padding: 4px 5px;
+  padding: 3px 5px;
   font-size: 9px;
 }
 
@@ -111,8 +113,8 @@
   box-sizing: border-box;
   flex-direction: column;
   justify-content: center;
-  gap: 1px;
-  padding: 2px;
+  gap: 0;
+  padding: 0 2px;
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -163,6 +165,11 @@
   min-width: 17px;
   padding: 2px 4px;
   font-size: 9px;
+}
+
+.video-analysis-code-window-dock .video-analysis-moment-tag-row .video-analysis-outcome-tag-button kbd {
+  line-height: 1;
+  padding-block: 1px;
 }
 
 .video-analysis-code-window-dock .video-analysis-player-tag-panel {

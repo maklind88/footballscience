@@ -161,7 +161,7 @@
 
 #analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-code-button {
   min-height: 34px;
-  padding: 5px 6px;
+  padding: 4px 6px;
 }
 
 @container video-analysis-code-window (max-width: 285px) {
@@ -178,7 +178,7 @@
   #analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-code-button {
     min-height: 31px;
     border-radius: 6px;
-    padding: 4px 5px;
+    padding: 3px 5px;
     font-size: 9px;
   }
 
@@ -210,6 +210,10 @@
   #analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-player-tag-button {
     min-height: 50px;
   }
+}
+
+#analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-outcome-tag-button {
+  padding: 0 2px;
 }
 
 #analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-window-dock .video-analysis-template-builder.is-coding .video-analysis-code-button:not(.is-active),

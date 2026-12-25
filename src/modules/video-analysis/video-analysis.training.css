@@ -31,7 +31,8 @@ dialog.fs-training-editor button:disabled { opacity: .45; cursor: default; }
     .video-analysis-template-scroll { padding-block: 4px; gap: 3px; }
     .video-analysis-code-grid { row-gap: 3px; }
     .video-analysis-code-group { gap: 3px; }
-    .video-analysis-code-button:not(.video-analysis-outcome-tag-button) { min-height: 26px; padding-block: 2px; }
+    .video-analysis-code-button { min-height: 26px; }
+    .video-analysis-code-button:not(.video-analysis-outcome-tag-button) { padding-block: 1px; }
     :is(.video-analysis-player-tag-panel,.video-analysis-moment-tag-row) { padding-top: 4px; }
     .video-analysis-player-tag-panel { gap: 3px; }
     .fs-player-select { gap: 3px; }

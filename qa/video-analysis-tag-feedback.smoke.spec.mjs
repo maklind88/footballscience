@@ -71,6 +71,38 @@ test("a slow save marks the button immediately, ignores another activation and c
   expect(await taggedKinds(page)).toEqual(["subPhase", "phase"]);
 });
 
+for (const eventType of ["match", "training"]) {
+  test(`moment buttons match tag height in ${eventType} panels`, async ({ page }, testInfo) => {
+    await page.addInitScript(type => {
+      window.__videoAnalysisInitialState = {
+        view: "workspace",
+        match: { id: "2a4e615e-f3e7-4fc7-bb70-a02db63c9152", eventType: type },
+        video: { id: "26c70a43-5ee1-43f7-9e56-8e1c1be3a725" },
+        players: Array.from({ length: type === "match" ? 27 : 28 }, (_, i) => ({ id: `p${i}`, name: `Player ${i}` })),
+      };
+    }, eventType);
+    await page.goto("/qa/video-analysis-browser-smoke.html?workspace=1");
+    const tags = page.locator(panel);
+    await expect(tags.locator(buildUp)).toBeVisible();
+    const aligned = () => tags.evaluate(el => {
+      const reference = el.querySelector(".video-analysis-code-grid button").getBoundingClientRect().height;
+      const moments = [...el.querySelectorAll(".video-analysis-moment-tag-row button")];
+      return reference > 0 && moments.length === 4 && moments.every(button =>
+        Math.abs(button.getBoundingClientRect().height - reference) < 0.5
+        && button.scrollHeight <= button.clientHeight + 1 && button.scrollWidth <= button.clientWidth + 1);
+    });
+    await expect(tags.locator(".fs-player-select.is-training")).toHaveCount(eventType === "training" ? 1 : 0);
+    for (const [width, height] of [[1470, 763], [1470, 1100], [390, 760], [320, 760], [1418, 763]]) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(aligned, { message: `${eventType} at ${width}x${height}` }).toBe(true);
+      if (width === 1470) await tags.screenshot({ path: testInfo.outputPath(`${eventType}-${width}-${height}.png`) });
+    }
+    await page.locator("[data-video-analysis-code-mode]").click();
+    await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
+    await expect.poll(aligned, { message: "Code mode" }).toBe(true);
+  });
+}
+
 for (const width of [1470, 390]) {
   test(`tag panel is unselected before and after a saved tag at ${width}px`, async ({ page }, testInfo) => {
     const errors = [];
@@ -79,10 +111,12 @@ for (const width of [1470, 390]) {
     await openPlayer(page);
     const moment = page.getByRole("region", { name: "Moment tags" });
     await expect(moment.locator(".video-analysis-code-group__header")).toHaveCount(0);
-    const players = page.getByRole("region", { name: "Players", exact: true });
     await expect(moment).toHaveCSS("border-top-width", "1px");
     await expect(moment).toHaveCSS("border-top-style", "solid");
-    await expect(moment).toHaveCSS("border-top-color", await players.evaluate(el => getComputedStyle(el).borderTopColor));
+    await expect.poll(() => page.locator(panel).evaluate(el => {
+      const border = name => getComputedStyle(el.querySelector(`[aria-label="${name}"]`)).borderTopColor;
+      return el.isConnected && border("Moment tags") === border("Players");
+    })).toBe(true);
     await expect(moment.getByRole("button")).toHaveCount(4);
     await expect(moment.locator("kbd")).toHaveText(["M", "U", "1", "2"]);
     const tagWidth = await page.locator(buildUp).evaluate(el => el.getBoundingClientRect().width);

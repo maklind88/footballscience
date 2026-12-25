@@ -69,6 +69,8 @@
 
 .video-analysis-row-order-status {
   position: absolute;
+  /* Its static position after the last row would extend the outer page scroll. */
+  inset: 0 auto auto 0;
   width: 1px;
   height: 1px;
   overflow: hidden;

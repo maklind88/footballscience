@@ -199,6 +199,29 @@ test("mobile grip supports touch drag and code mode keeps the label readable", a
   await context.close();
 });
 
+test("a long timeline scrolls to its last row without adding a second page scrollbar", async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  await open(page, 20);
+  // Reproduce the platform's viewport-sized scroll container around the standalone fixture.
+  await page.addStyleTag({ content: `
+    body { margin: 0; }
+    #analysisRoomWorkspace { height: 100vh; overflow: auto; }
+  ` });
+  const bottom = await page.locator(rows).last().evaluate(row => {
+    const workspace = row.closest("#analysisRoomWorkspace");
+    workspace.scrollTop = workspace.scrollHeight;
+    return {
+      scroll: workspace.scrollTop,
+      gap: innerHeight - row.getBoundingClientRect().bottom,
+      pageOverflow: document.scrollingElement.scrollHeight - innerHeight,
+    };
+  });
+  expect(bottom.scroll).toBeGreaterThan(0);
+  expect(bottom.gap).toBeGreaterThanOrEqual(0);
+  expect(bottom.gap).toBeLessThan(32);
+  expect(bottom.pageOverflow).toBe(0);
+});
+
 test("long timelines auto-scroll while dragging and escape preserves code mode", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1470, height: 772 });
   await open(page, 40);

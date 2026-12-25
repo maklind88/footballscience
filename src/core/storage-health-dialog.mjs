@@ -124,6 +124,17 @@ export async function openStorageHealth(options) {
       });
     }
   }
+  if (scope && options.getSnapshotScope?.() === scope && options.readScoutingForReview) {
+    const current = () => dialog.open && isCurrent() && options.getSnapshotScope() === scope;
+    const copies = doc.createElement("div");
+    content.append(copies);
+    const showSaved = async () => {
+      const { showScoutingArchives } = await import("./scouting-review.mjs");
+      if (current()) await showScoutingArchives({ options, scope, current, host: copies });
+    };
+    dialog.addEventListener("scouting-copy-saved", () => showSaved().catch(() => {}));
+    showSaved().catch(() => {});
+  }
   add(`Recovery copies in local browser storage: ${report.recoveryCopies}. The IndexedDB summary below counts stored rows, not individual recovery dates or confirmed conflicts.`);
   add("IndexedDB: approximate JSON sizes in the known Safety/Sessions, Library, Medical recovery, additional saved-copy and separate recovery-draft databases, across accounts on this browser. Binary payload bytes are counted separately without decoding. This is not physical disk usage or proof of central saving. Other databases and media are outside this check.");
   const rotation = options.getSnapshotRotation?.();

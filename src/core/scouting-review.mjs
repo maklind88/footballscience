@@ -25,6 +25,30 @@ function same(a, b) {
   return !!(isObject(a) && isObject(b)) && Object.keys(a).length === Object.keys(b).length &&
     Object.keys(a).every(k => Object.hasOwn(b, k) && same(a[k], b[k]));
 }
+const properties = new Set([
+  "recordId", "name", "club", "position", "age", "minutes", "birthCountry", "passportCountry", "imageUrl",
+  "league", "season", "fit", "signalLabel", "signalPercentile", "updatedAt", "createdAt", "metricId",
+  "height", "weight", "dateOfBirth", "facts", "metrics", "summary", "nationalityCode", "nationalityLabel", "bestRole",
+  "activeBoardId", "boards", "selectedSlotId", "formation", "positions", "slots", "meta", "ownerName", "visibility",
+  "id", "slotId", "playerIds", "metricIds", "team", "query", "offset", "country", "countries", "search", "sort",
+  "minMinutes", "maxMinutes", "signalMode", "marketStatus", "benchmarkMode", "minMinutesIntentional", "sortMetricId",
+]);
+// Aggregate paths without displaying player identifiers, names or free text in the health report.
+function recordChanges(first, second) {
+  const changes = new Map();
+  for (const k of fields(first,second)) {
+    const a = get(first,k), b = get(second,k);
+    if (same(a,b)) continue;
+    if (!isObject(a) || !isObject(b)) continue;
+    for (const p of fields(a,b)) {
+      if (same(get(a,p), get(b,p))) continue;
+      const kind = !Object.hasOwn(a,p) ? "second only" : !Object.hasOwn(b,p) ? "first only" : "changed";
+      const name = (properties.has(p) ? p : "other field") + " " + kind;
+      changes.set(name, (changes.get(name) || 0) + 1);
+    }
+  }
+  return Array.from(changes, ([p,n]) => p + " × " + n).join(", ");
+}
 function describe(name, a, b) {
   const label = labels.get(name) || "Other stored field";
   if (a === undefined) return label + " (second copy only)";
@@ -36,11 +60,14 @@ function describe(name, a, b) {
     const onlyFirst = different.filter(k => !Object.hasOwn(b,k)).length;
     const onlySecond = different.filter(k => !Object.hasOwn(a,k)).length;
     return label + " (" + onlyFirst + " first only, " + onlySecond + " second only, " +
-      (different.length - onlyFirst - onlySecond) + " changed)";
+      (different.length - onlyFirst - onlySecond) + " changed). Fields: " + recordChanges(a,b);
   }
-  const known = ["activeBoardId", "boards", "selectedSlotId", "formation", "positions", "slots", "meta",
-    "search", "season", "position", "country", "sort", "updatedAt", "recordIds"];
-  return label + " (" + different.map(k => known.includes(k) ? k : "other property").join(", ") + ")";
+  return label + " (" + different.map(k => {
+    if (name === "shadowXi" && k === "boards" && Array.isArray(a[k]) && Array.isArray(b[k])) {
+      return "boards " + a[k].length + " vs " + b[k].length + " · " + recordChanges(a[k], b[k]);
+    }
+    return properties.has(k) ? k : "other property";
+  }).join(", ") + ")";
 }
 export function compareFields(a, b) {
   return fields(a,b).filter(k => !same(get(a,k), get(b,k))).map(k => describe(k, get(a,k), get(b,k)));
@@ -69,7 +96,9 @@ export async function compareScoutingCopies({ options, scope, scouting, current,
   const response = await options.readScoutingForReview();
   if (!unchanged() || response?.revision !== latest) throw new Error("Copies changed");
   const local = parse(raw), team = parse(response.value);
-  const verified = raw.length === entry.size && hashString(raw) === entry.hash;
+  const matches = text => text.length === entry.size && hashString(text) === entry.hash;
+  const verified = matches(raw);
+  const copy = { raw, team: response.value, entry, base, latest };
   const element = (tag, text) => {
     const el = doc.createElement(tag);
     el.textContent = text;
@@ -84,10 +113,33 @@ export async function compareScoutingCopies({ options, scope, scouting, current,
   element("p", "Draft based on version " + base + " · Team version " + latest + ". " +
     (verified ? "Draft matches its saved marker." : "Draft marker could not be verified. Keep both copies."));
   describePair("Draft and team", local, team);
+  if (!verified) {
+    element("p", "Draft length " + raw.length + " · Recorded length " + (Number(entry.size) || 0) +
+      " · Team length " + response.value.length + ". " +
+      (matches(response.value) ? "Team copy matches the recorded length and checksum." : "Team copy does not match the recorded marker."));
+  }
+  const save = element("button", "Archive both Scouting copies");
+  save.type = "button";
+  const saved = element("p", "Saves only Scouting on this device. Nothing is sent to the team.");
   const search = element("button", "Find saved base version");
   search.type = "button";
   const status = element("p", "The draft may differ from its original version. Both copies remain unchanged.");
   const active = () => search.isConnected && unchanged();
+  save.onclick = async () => {
+    if (save.disabled) return;
+    save.disabled = true;
+    try {
+      const { saveScoutingArchive } = await import("./scouting-review-archive.mjs");
+      if (!active()) throw new Error();
+      const { id } = await saveScoutingArchive({ indexedDB: options.indexedDB, scope, isCurrent: active, copy: { ...copy } });
+      if (!active() || !id) throw new Error();
+      saved.textContent = "Scouting copies saved and verified on this device. No changes sent to the team.";
+      review.dispatchEvent(new doc.defaultView.Event("scouting-copy-saved", { bubbles: true }));
+    } catch {
+      saved.textContent = "Could not verify the archive. The draft remains pending.";
+      save.disabled = false;
+    }
+  };
   search.onclick = async () => {
     if (search.disabled) return;
     search.disabled = true;
@@ -96,13 +148,14 @@ export async function compareScoutingCopies({ options, scope, scouting, current,
       const { findScoutingBase } = await import("./scouting-review-history.mjs");
       const history = await findScoutingBase({
         indexedDB: options.indexedDB, databaseName: options.databaseName, storeName: options.snapshotStoreName,
-        scope, base, hashString, isCurrent: () => search.isConnected && current(), onProgress: (count, total) => {
+        scope, base, hashString, pendingEntry: entry, isCurrent: () => search.isConnected && current(), onProgress: (count, total) => {
           if (count % 10 === 0) status.textContent = "Checking browser history… " + count + " of " + total;
         }
       });
       if (!active()) throw new Error("Review changed");
       if (history.status === "found") {
         const original = parse(history.value);
+        copy.original = history.value;
         status.textContent = "Found a matching saved copy for version " + base + ".";
         describePair("Original and draft", original, local);
         describePair("Original and team", original, team);
@@ -110,8 +163,57 @@ export async function compareScoutingCopies({ options, scope, scouting, current,
         status.textContent = "No unique confirmed browser copy for version " + base + " (" + history.status + "). " +
           (history.unverified || 0) + " unverified candidates.";
       }
+      if (history.pendingValue) {
+        copy.pendingValue = history.pendingValue;
+        const recorded = parse(history.pendingValue);
+        describePair("Recorded draft and current draft", recorded, local);
+        describePair("Recorded draft and team", recorded, team);
+      }
+      if (history.stats) {
+        const { scanned, total, unreadable, verifiedBases, matchingDrafts, sameScope, sameBase, cause } = history.stats;
+        element("p", "History checked " + scanned + "/" + total + " · In scope " + sameScope +
+          " · Same base " + sameBase + " · Verified bases " + verifiedBases + " · Matching drafts " + matchingDrafts +
+          " · Unreadable " + unreadable + (cause ? " · " + cause : ""));
+      }
+      if (copy.original || copy.pendingValue) {
+        save.textContent = "Archive Scouting with verified history";
+        save.disabled = false;
+      }
     } catch {
       status.textContent = "Could not complete the comparison. Reopen Storage health.";
     }
   };
+}
+
+export async function showScoutingArchives({ options, scope, current, host }) {
+  const { listScoutingArchives, readScoutingArchive } = await import("./scouting-review-archive.mjs");
+  const access = { indexedDB: options.indexedDB, scope, isCurrent: current };
+  const archives = await listScoutingArchives(access);
+  if (!current() || !archives.length) return;
+  const doc = host.ownerDocument;
+  const heading = doc.createElement("p");
+  heading.textContent = "Scouting copies on this device · Keep downloaded files private.";
+  host.replaceChildren(heading);
+  for (const { id, createdAt, base, latest } of archives) {
+    const button = doc.createElement("button");
+    button.type = "button";
+    button.textContent = "Download Scouting copies · " + base + " / " + latest + " · " + new Date(createdAt).toLocaleString();
+    host.append(button);
+    button.onclick = async () => {
+      if (!current() || button.disabled) return;
+      button.disabled = true;
+      try {
+        const copy = await readScoutingArchive({ ...access, id });
+        if (!current() || !copy || !button.isConnected) throw new Error();
+        const url = URL.createObjectURL(new Blob([JSON.stringify({ schema: "scouting-review-v1", createdAt, ...copy })],
+          { type: "application/json" }));
+        const link = doc.createElement("a");
+        link.download = "scouting-review-" + base + "-" + latest + ".json";
+        link.href = url;
+        try { link.click(); } finally { setTimeout(() => URL.revokeObjectURL(url), 1500); }
+      } catch {
+        heading.textContent = "Could not verify this Scouting archive. No file was downloaded.";
+      } finally { button.disabled = false; }
+    };
+  }
 }

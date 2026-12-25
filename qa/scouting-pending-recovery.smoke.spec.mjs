@@ -199,3 +199,37 @@ test("Scouting comparison rejects a server version change and a replaced local d
     .toMatchObject({ pendingCentralSync: true, writes: 6 });
   expect(writes.filter(body => body.key === key)).toEqual([]);
 });
+
+test("Scouting archive preserves both raw versions and the unverified marker without acknowledging it", async ({ page }) => {
+  const { remote, writes } = await prepare(page);
+  const local = JSON.parse(draft);
+  local.playerSnapshots = { a: { recordId: "a", name: "Do not log this name" } };
+  remote.value = JSON.stringify({ ...local, playerSnapshots: { a: { ...local.playerSnapshots.a, facts: [] } } });
+  await pending(page);
+  const raw = JSON.stringify(local);
+  await page.evaluate(({ key, raw }) => window.__setPiecesNativeSet.call(localStorage, key, raw), { key, raw });
+  expect((await read(page)).ok).toBe(true);
+  const show = async () => {
+    await page.locator("#profileMenuButton").click();
+    await page.getByRole("menuitem", { name: "Storage health", exact: true }).click();
+  };
+  await show();
+  const dialog = page.getByRole("dialog", { name: "Storage health" });
+  await dialog.getByRole("button", { name: "Compare Scouting versions" }).click();
+  await expect(dialog).toContainText("facts second only × 1");
+  await expect(dialog).not.toContainText("Do not log this name");
+  await dialog.getByRole("button", { name: "Archive both Scouting copies" }).click();
+  await expect(dialog).toContainText("Scouting copies saved and verified");
+  await dialog.getByRole("button", { name: "Close storage health" }).click();
+  await show();
+  const download = dialog.getByRole("button", { name: /Download Scouting copies/ });
+  await expect(download).toHaveCount(1);
+  const event = page.waitForEvent("download");
+  await download.click();
+  const file = await event;
+  const archive = JSON.parse((await import("node:fs")).readFileSync(await file.path(), "utf8"));
+  expect(archive).toMatchObject({ raw, team: remote.value, base: 7, latest: 8, entry: { hash: "generation-a" } });
+  expect(Object.keys(archive).sort()).toEqual(["base", "createdAt", "entry", "latest", "raw", "schema", "team"]);
+  expect(await read(page)).toMatchObject({ raw, entry: { pendingCentralSync: true } });
+  expect(writes.filter(body => body.key === key)).toEqual([]);
+});

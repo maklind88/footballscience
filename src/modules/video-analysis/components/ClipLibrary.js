@@ -7,7 +7,6 @@ import {
   buildClipLibraryGroups,
   clipLibraryBrowseFilters,
   clipLibraryGroupBy,
-  clipLibraryGroupModes,
   clipStartMs,
   clipEndMs,
   playerEntries,
@@ -134,7 +133,7 @@ function tagSummary({ tagCount, durationMs }) {
   return `${tagCount} ${tagCount === 1 ? "tag" : "tags"} · ${formatVideoTime(durationMs)} video`;
 }
 
-function renderOrganizer(count, stats, browse, groupBy) {
+function renderOrganizer(count, stats, browse) {
   const loading = browse.status === "loading";
   return `
     <section class="video-analysis-clip-library-organizer${count ? " is-selecting" : ""}" aria-label="Clip organizer">
@@ -143,11 +142,6 @@ function renderOrganizer(count, stats, browse, groupBy) {
         ${loading ? "" : `<span>${tagSummary(stats)}</span>`}
         ${count ? `<span class="has-selection">${count} selected</span>` : ""}
       </div>
-      <label class="video-analysis-clip-library-grouping">Group by
-        <select data-video-analysis-clip-library-group aria-label="Group clips by">
-          ${optionList(clipLibraryGroupModes, groupBy, mode => mode.id, mode => mode.label)}
-        </select>
-      </label>
       ${count ? `<div class="video-analysis-clip-library-selection">
         <button type="button" data-video-analysis-clip-library-play-selected>${playerHeaderIcon("play")}Play selected</button>
         <button type="button" data-video-analysis-clip-library-compare title="Compare 2 to 4 clips" ${count > 1 && count <= 4 ? "" : "disabled"}>${count > 4 ? "Compare (2-4)" : "Compare"}</button>
@@ -337,12 +331,12 @@ export function renderClipLibrary(state = {}) {
   return `
     <section class="video-analysis-clip-library" aria-label="Clip library" data-video-analysis-clip-library>
       ${analysisResults ? `<section class="video-analysis-clip-library-controls" aria-label="Analysis results">
-        <strong>Analysis results</strong>
+        <strong>${escapeHtml(state.clipLibrary.analysisLabel || "Analysis results")}${state.clipLibrary.analysisTruncated ? ` · First ${state.clipLibrary.analysisResults.length} clips` : ""}</strong>
         <div class="video-analysis-clip-library-saved">
           <button type="button" data-video-analysis-clip-library-clear-analysis>Back to search</button>${analysisButton()}
         </div>
       </section>` : renderFilters(state, clips)}
-      ${renderOrganizer(visibleSelected, groupBy === "none" && groups.length ? groups[0] : situationStats(clipSituations(clips)), browse, groupBy)}
+      ${renderOrganizer(visibleSelected, groupBy === "none" && groups.length ? groups[0] : situationStats(clipSituations(clips)), browse)}
       ${state.clipLibrary?.deleteError ? `<div role="alert">${escapeHtml(state.clipLibrary.deleteError)}</div>` : ""}
       ${renderComparison(state, previewClips)}
       <section class="video-analysis-clip-library-groups">

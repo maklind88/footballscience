@@ -61,8 +61,8 @@ export function renderClipIntelligence(state = {}) {
         <h2 id="clip-intelligence-heading">Team analysis</h2>
         ${renderAdvancedAnalysisToggle(advanced)}
       </header>
-      ${renderClipIntelligenceSearch(intelligence, loading, { advanced })}
-      ${renderClipIntelligenceSearchContext(intelligence, loading, { quick: !advanced })}
+      ${advanced ? "" : renderClipIntelligenceSearch(intelligence, loading)}
+      ${advanced ? "" : renderClipIntelligenceSearchContext(intelligence, loading)}
       ${intelligence.error ? `<p class="video-analysis-intelligence-error" role="status">${escapeHtml(intelligence.error)}</p>` : ""}
       ${advanced ? renderClipIntelligenceAdvanced(state) : renderResults(intelligence, clipIntelligenceResultsInBrowseOrder(state), loading)}
     </section>

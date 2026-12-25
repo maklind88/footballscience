@@ -228,11 +228,11 @@ export function parseClipQuery(text = "", context = {}) {
 
 export function parseClipQueryRequest(text = "", context = {}) {
   const source = String(text || "").trim();
-  const folded = fold(source);
-  const comparisonPrefix = /^(?:jamfor|compare)\s+/.exec(folded);
+  const comparisonPrefix = /^(?:j[a\u00e4]mf[o\u00f6]r|compare)\s+/i.exec(source);
   if (!comparisonPrefix) return parseClipQuery(source, context);
-  const body = folded.slice(comparisonPrefix[0].length);
-  const delimiter = /\s+(?:mot|med|versus|with)\s+/.exec(body);
+  const body = source.slice(comparisonPrefix[0].length);
+  // The two-field comparison uses "versus"; "with" can be part of a sub-phase like Build With GK.
+  const delimiter = /\s+versus\s+/i.exec(body) || /\s+(?:mot|med|with)\s+/i.exec(body);
   if (!delimiter) return parseClipQuery(source, context);
   const left = body.slice(0, delimiter.index).trim();
   const right = body.slice(delimiter.index + delimiter[0].length).trim();

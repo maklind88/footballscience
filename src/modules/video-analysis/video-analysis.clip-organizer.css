@@ -107,26 +107,6 @@
   padding: 10px;
 }
 
-.video-analysis-clip-library-grouping {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-inline-start: auto;
-  color: var(--clip-library-muted);
-  font-size: 12px;
-  font-weight: 650;
-}
-
-.video-analysis-clip-library-grouping select {
-  border: 1px solid var(--clip-library-line);
-  border-radius: 6px;
-  background-color: var(--clip-library-surface);
-  color: var(--clip-library-ink);
-  font: inherit;
-  min-height: 32px;
-  padding-inline: 8px;
-}
-
 .video-analysis-clip-library-saved {
   display: flex;
   flex-wrap: wrap;

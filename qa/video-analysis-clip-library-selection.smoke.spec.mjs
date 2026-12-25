@@ -7,10 +7,10 @@ const editor = "dialog.video-analysis-clip-editor";
 const row = (page, id) => page.locator(`${cards}[data-video-analysis-clip="${id}"]`);
 const archiveRequests = page => page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action.startsWith("archive")));
 
-async function openLibrary(page, withVideo = false) {
+async function openLibrary(page, withVideo = false, groupBy = "none") {
   const movie = withVideo ? execFileSync(ffmpeg, ["-v", "error", "-f", "lavfi", "-i", "testsrc2=size=256x144:rate=25",
     "-t", "9", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"]) : null;
-  await page.addInitScript(data => {
+  await page.addInitScript(({ data, groupBy }) => {
     const matchId = "2a4e615e-f3e7-4fc7-bb70-a02db63c9152";
     const videoId = "26c70a43-5ee1-43f7-9e56-8e1c1be3a725";
     const common = { matchId, videoId, matchTitle: "NCC - Denver", matchDate: "2026-11-01", eventType: "match",
@@ -23,13 +23,14 @@ async function openLibrary(page, withVideo = false) {
     ];
     window.__videoAnalysisInitialState = {
       view: "workspace", status: "ready", activeAnalysisRoomTab: "match-report",
+      clipLibrary: { groupBy, selectedClipIds: [] },
       match: { id: matchId }, video: { id: videoId, match_id: matchId, duration_ms: 9000 },
       videoRef: data ? { objectUrl: URL.createObjectURL(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))],
         { type: "video/mp4" })), displayName: "Main.mp4", durationMs: 9000, localVideoIdentifier: "main" } : null,
     };
-  }, movie?.toString("base64"));
+  }, { data: movie?.toString("base64"), groupBy });
   await page.goto("/qa/video-analysis-browser-smoke.html");
-  await expect(page.locator(cards)).toHaveCount(4);
+  await expect(page.locator(cards)).toHaveCount(groupBy === "player" ? 5 : 4);
 }
 
 async function drag(page, first, last, cancel = false) {
@@ -79,8 +80,9 @@ test("library supports toggle, ranges, reverse drag, additive drag, Escape and o
   await expectSelected(page, ["a", "b", "c", "d"]);
 });
 
-test("select all marks visible results and grouped selection keeps unrelated rows", async ({ page }) => {
+test("select all marks visible results without a grouping selector", async ({ page }) => {
   await openLibrary(page);
+  await expect(page.getByLabel("Group clips by")).toHaveCount(0);
   const all = page.getByRole("checkbox", { name: "Select all visible clips" });
   await row(page, "c").getByRole("checkbox").check();
   await expect(all).toHaveJSProperty("indeterminate", true);
@@ -88,8 +90,11 @@ test("select all marks visible results and grouped selection keeps unrelated row
   await expectSelected(page, ["a", "b", "c", "d"]);
   await all.uncheck();
   await expectSelected(page, []);
+});
+
+test("pre-grouped selection keeps unrelated rows", async ({ page }) => {
+  await openLibrary(page, false, "player");
   await row(page, "c").getByRole("checkbox").check();
-  await page.getByLabel("Group clips by").selectOption("player");
   const group = page.getByRole("checkbox", { name: "Select all clips in B", exact: true });
   await group.check();
   await expect(page.getByRole("region", { name: "Clip organizer" })).toContainText("3 selected");
@@ -114,8 +119,7 @@ test("Play selected respects displayed order, advances and never skips an unlink
 
 test("grouped rows can be selected together without playing duplicate clips", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 670 });
-  await openLibrary(page);
-  await page.getByLabel("Group clips by").selectOption("player");
+  await openLibrary(page, false, "player");
   await expect(row(page, "a")).toHaveCount(2);
   const first = await page.locator(cards).first().boundingBox();
   await page.mouse.move(first.x + 90, first.y + first.height / 2);

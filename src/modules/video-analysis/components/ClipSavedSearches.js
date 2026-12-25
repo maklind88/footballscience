@@ -5,8 +5,9 @@ export function renderClipSavedSearches(searches = [], { analysis = false, canSa
     const query = search.search_json || search.searchJson || search.search;
     return Boolean(query?.intelligence?.queryText) === analysis;
   });
+  if (!canSave && !matching.length) return "";
   return `<div class="video-analysis-clip-library-saved">
-    <button type="button" data-video-analysis-save-search ${canSave ? "" : "disabled"}>Save search</button>
+    ${canSave ? '<button type="button" data-video-analysis-save-search>Save search</button>' : ""}
     ${matching.slice(0, 6).map(search => `<button type="button" data-video-analysis-apply-search="${escapeHtml(search.id || search.title)}">${escapeHtml(search.title || "Saved search")}</button>`).join("")}
   </div>`;
 }

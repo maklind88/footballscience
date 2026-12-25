@@ -330,11 +330,6 @@ export function handleChange(event, context = {}) {
     getRoot(context).querySelector("[data-fs-skip-repeats]")?.focus({ preventScroll: true });
     return true;
   }
-  if (target.matches("[data-video-analysis-clip-library-group]")) {
-    run.store.update(state => ({ ...state, clipLibrary: { ...state.clipLibrary, groupBy: target.value } }));
-    getRoot(context)?.querySelector("[data-video-analysis-clip-library-group]")?.focus({ preventScroll: true });
-    return true;
-  }
   if (target.matches("[data-clip-library-saved-filter]")) {
     const saved = clipLibrarySavedFilterEntries(run.store.getState()).find(item => item.id === target.value);
     if (saved) {

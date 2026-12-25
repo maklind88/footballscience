@@ -33,6 +33,8 @@ export function createInitialClipIntelligenceState() {
   return {
     status: "idle",
     active: false,
+    analysisView: "overview",
+    breakdownAxis: "phase",
     queryText: "",
     querySpec: { version: 1, operator: "and", filters: {}, sort: "newest" },
     interpretation: null,
@@ -273,6 +275,18 @@ function distribution(situations, axis, limit = 8) {
     .map(([label, count]) => ({ label, count, rate: count / situations.length }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
     .slice(0, limit);
+}
+
+export function buildSituationBreakdown(clips, axis = "phase") {
+  const situations = analysisSituations(clips);
+  return { ...situationStats(situations), rows: distribution(situations, axis, Infinity) };
+}
+
+export function filterClipsForBreakdown(clips, axis, label) {
+  const matches = new Set(analysisSituations(clips)
+    .filter(item => situationAxisValues(item, axis).includes(label))
+    .flatMap(item => item.tags));
+  return clips.filter(clip => matches.has(clip));
 }
 
 export function buildCohortMetrics(clips = []) {

@@ -66,6 +66,25 @@ test("football query language creates two deterministic cohorts", async () => {
   expect(parsed.mode).toBe("comparison");
   expect(parsed.cohortA.query.filters).toMatchObject({ subPhases: ["High Press"], outcomes: ["Positive"] });
   expect(parsed.cohortB.query.filters).toMatchObject({ subPhases: ["Build Up"], outcomes: ["Development"] });
+  const comparison = language.parseClipQueryRequest("Compare Build With GK versus High Press", { clips: corpus });
+  expect(comparison.cohortA.text).toBe("Build With GK");
+  expect(comparison.cohortB.text).toBe("High Press");
+});
+
+test("the player breakdown covers a full squad without splitting a multi-tag situation", async () => {
+  const analytics = await import(moduleUrl("src/modules/video-analysis/services/clipAnalyticsService.js"));
+  const players = Array.from({ length: 28 }, (_, i) => ({ player_id: String(i + 1), player_label: `Player ${i + 1}` }));
+  const clips = [
+    { ...clip({ players }), metadata: { momentKey: "group" } },
+    { ...clip({ players: [players[0]] }), metadata: { momentKey: "group" } },
+  ];
+  const breakdown = analytics.buildSituationBreakdown(clips, "player");
+  expect(breakdown).toMatchObject({ situationCount: 1, tagCount: 2 });
+  expect(breakdown.rows).toHaveLength(28);
+  for (const row of breakdown.rows) {
+    expect(row.count).toBe(1);
+    expect(analytics.filterClipsForBreakdown(clips, "player", row.label)).toEqual(clips);
+  }
 });
 
 test("advanced matrix supports metrics, drilldown and latest-match filters", async () => {

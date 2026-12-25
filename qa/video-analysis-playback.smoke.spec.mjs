@@ -881,7 +881,7 @@ test("Video Analysis renders the FS Player Timeline module with lanes and clip b
   await expect(page.locator(".video-analysis-filters")).toHaveCount(0);
 });
 
-test("Video Analysis Clip Library groups clips by searchable football metadata", async ({ page }, testInfo) => {
+test("Video Analysis Clip Library filters clips by football metadata in one list", async ({ page }, testInfo) => {
   await installPreloadedVideoFixture(page, () => {
     window.__videoPlayCalls = 0;
     Object.defineProperty(HTMLMediaElement.prototype, "play", {
@@ -968,7 +968,7 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   const grouping = library.getByRole("combobox", { name: "Group clips by" });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(filters.locator("[data-clip-facet] summary")).toHaveCount(0);
-  await expect(grouping).toHaveValue("none");
+  await expect(grouping).toHaveCount(0);
   await expect(library.locator(".video-analysis-clip-library-group h3")).toHaveCount(0);
   await library.screenshot({ path: testInfo.outputPath("clip-library-default.png") });
   await toggle.click();
@@ -1014,7 +1014,7 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(suggestions.getByRole("status")).toHaveText("1 clip");
   await expect(suggestions.getByRole("button", { name: /Build Up.*Angel City.*0:00:12/ })).toBeVisible();
   expect(await page.evaluate(() => window.__clipLibraryTestQueries)).toEqual(["angel under build"]);
-  await expect(grouping).toHaveValue("none");
+  await expect(grouping).toHaveCount(0);
   await search.press("ArrowDown");
   await expect(suggestions.getByRole("button")).toBeFocused();
   await page.keyboard.press("Enter");
@@ -1144,16 +1144,9 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await clearFilters.click();
   await expect(outcomeFilter).toHaveText("All outcomes");
   await expect(library.locator(".video-analysis-clip-library-card")).toHaveCount(2);
-  await grouping.selectOption("outcome");
-  await expect(grouping).toHaveValue("outcome");
-  await expect(library.locator(".video-analysis-clip-library-group h3")).toHaveText(["Positive", "Development"]);
-
-  await grouping.selectOption("miniGamePrinciple");
-  await expect(page.locator(".video-analysis-clip-library-group").first()).toContainText("Third Player");
-  await expect(page.locator(".video-analysis-clip-library-group").nth(1)).toContainText("Counterpress 5s");
-
-  await page.locator('[data-video-analysis-clip-library-add-group="miniGamePrinciple"][data-video-analysis-clip-library-group-value="Third Player"]').click();
-  await expect(page.locator(".video-analysis-toast")).toContainText("1 clips added to Presentation.");
+  await expect(library.locator(".video-analysis-clip-library-group")).toHaveCount(1);
+  await library.getByRole("checkbox", { name: "Select all visible clips" }).check();
+  await expect(library.getByRole("region", { name: "Clip organizer" })).toContainText("2 selected");
 
   await page.locator("[data-video-analysis-clip-library-create-playlist]").click();
   await expect(page.locator("[data-video-analysis-presentation-module]")).toBeVisible();

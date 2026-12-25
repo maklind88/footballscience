@@ -50,6 +50,7 @@ function handleDirectWheelEvent(event, root, handler) {
 
 export function bindPaintedVideoControls(root, actions = {}) {
   if (!root) return;
+  for (const input of root.querySelectorAll("[data-clip-library-select-all][data-mixed]")) input.indeterminate = true;
   root.querySelectorAll("[data-video-analysis-video-shuttle], .video-analysis-fs-player-deck").forEach((surface) => {
     if (wheelBoundSurfaces.has(surface)) return;
     surface.addEventListener("wheel", (event) => handleDirectWheelEvent(event, root, actions.handleWheel), {

@@ -106,6 +106,28 @@ function removeArchivedClipIdsFromState(state = {}, clipIds = [], options = {}) 
   };
 }
 
+export function afterLibraryArchive(state, id) {
+  const next = removePendingArchiveClipIdsFromState(removeArchivedClipIdsFromState(state, [id]), [id]);
+  const library = next.clipLibrary;
+  const browse = library.browse;
+  const visible = browse?.clips?.some(clip => clip.id === id);
+  return {
+    ...next,
+    clipLibrary: {
+      ...library,
+      deletingId: "",
+      selectionAnchor: library.selectionAnchor?.id === id ? null : library.selectionAnchor,
+      outputMode: "",
+      analysisResults: library.analysisResults?.filter(clip => clip.id !== id) ?? null,
+      browse: visible ? {
+        ...browse,
+        clips: browse.clips.filter(clip => clip.id !== id),
+        offset: Math.max(0, (browse.offset || 0) - 1),
+      } : browse,
+    },
+  };
+}
+
 export async function archiveTimelineClips(context = {}, clipIds = [], options = {}) {
   const run = ensureRuntime(context);
   const ids = uniqueClipIds(clipIds);

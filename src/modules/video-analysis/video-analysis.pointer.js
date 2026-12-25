@@ -6,6 +6,7 @@ import { ensureRuntime, drawingControls, timelineController } from "./video-anal
 import { selectedPresentationItem } from "./services/presentationService.js";
 import { runtime, isAnalysisRoomWorkspaceActive } from "./video-analysis.context.js";
 import { startTrainingDrag } from "./timeline/trainingEdges.js";
+import { startLibraryDrag } from "./controllers/clipLibrarySelection.js";
 import { handleVideoFrameWheel } from "./video-analysis.shuttle.js";
 import {
   categoryPayloadFromButton, findTimelineCategoryClips, timelineCategoryMenuPosition,
@@ -15,6 +16,8 @@ import { normalizeTimelineLaneMode } from "./services/timelineService.js";
 export function handlePointerDown(event, context = {}) {
   if (startCodePipInteraction(event, context)) return true;
   const target = eventElement(event);
+  const libraryRow = target?.closest?.(".video-analysis-clip-library-card");
+  if (libraryRow) return startLibraryDrag(event, libraryRow, ensureRuntime(context).store);
   const segment = target?.closest?.(".fs-exercise-segment");
   if (segment) return startTrainingDrag(event, segment, ensureRuntime(context), timelineController(context));
   const drawingSurface = target?.closest?.("[data-video-analysis-drawing-surface]");

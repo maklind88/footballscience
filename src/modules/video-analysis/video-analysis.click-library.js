@@ -11,6 +11,8 @@ import {
 } from "./services/presentationService.js";
 import { addClipToReviewSection, buildReviewSessionPayload } from "./services/reviewSessionService.js";
 import { openClipLibraryPlayerShare } from "./controllers/clipLibraryPlayerShare.js";
+import { selectLibraryRow } from "./controllers/clipLibrarySelection.js";
+import { deleteLibraryClip } from "./controllers/clipLibraryDelete.js";
 import { openClipLibraryPlaylistDialog } from "./controllers/clipLibraryPlaylistDialog.js";
 import {
   timelineClipEditor, libraryController, loadPresentationSources, intelligenceControls, playlistLibrary,
@@ -26,7 +28,20 @@ import { openClipLibrarySaveFilterDialog } from "./controllers/clipLibrarySaveFi
 import { getRoot, runtime } from "./video-analysis.context.js";
 import { savedSearchTitle } from "./services/clipIntelligenceService.js";
 
-export function handleLibraryPreviewClick({ target, context, run }) {
+export function handleLibraryPreviewClick({ event, target, context, run }) {
+  const remove = target.closest("[data-clip-library-delete]");
+  if (remove) {
+    const { sessionRevision } = run.store.getState();
+    void deleteLibraryClip(remove, run, () => runtime === run && run.store.getState().sessionRevision === sessionRevision);
+    return true;
+  }
+  const row = target.closest(".video-analysis-clip-library-card");
+  if (row && !target.closest(".video-analysis-clip-library-card__actions")
+    && (event.metaKey || event.ctrlKey || event.shiftKey)) {
+    event.preventDefault();
+    selectLibraryRow(row, run.store, event);
+    return true;
+  }
   const add = target.closest("[data-clip-library-add]");
   if (add) {
     const state = run.store.getState();
@@ -110,23 +125,15 @@ export function handleLibraryPreviewClick({ target, context, run }) {
     });
     return true;
   }
-  if (target.closest("[data-video-analysis-clip-library-play-selected]")) {
-    run.store.update((state) => {
-      const selectedIds = new Set((Array.isArray(state.clipLibrary?.selectedClipIds) ? state.clipLibrary.selectedClipIds : [])
-        .map((id) => String(id || ""))
-        .filter(Boolean));
-      if (!selectedIds.size) return { ...state, message: "Select clips first." };
-      const clips = clipsForClipLibrary(state);
-      const orderedIds = buildClipLibraryClipOrder(clips, clipLibraryGroupBy(state)).filter(id => selectedIds.has(id));
-      const clipsById = new Map(clips.map((clip) => [String(clip.id || ""), clip]));
-      const queueIds = orderedIds.filter((id) => clipMatchesActiveVideo(clipsById.get(id), state));
-      if (!queueIds.length) return { ...state, message: "Open a selected clip source before playback." };
-      return {
-        ...state,
-        ...clipLibraryPreviewPatch(state, queueIds, 0),
-        message: queueIds.length < orderedIds.length ? `${queueIds.length} clips from the active source queued.` : state.message,
-      };
-    });
+  const playSelected = target.closest("[data-video-analysis-clip-library-play-selected]");
+  if (playSelected) {
+    const state = run.store.getState();
+    const clips = clipsForClipLibrary(state);
+    const selected = new Set(state.clipLibrary.selectedClipIds);
+    const byId = new Map(clips.map(clip => [clip.id, clip]));
+    const queue = buildClipLibraryClipOrder(clips, clipLibraryGroupBy(state))
+      .filter(id => selected.has(id)).map(id => byId.get(id));
+    if (queue.length) timelineClipEditor(context).open(queue[0], playSelected, queue);
     return true;
   }
   if (target.closest("[data-video-analysis-clip-library-compare]")) {
@@ -185,6 +192,7 @@ export function handleLibraryPreviewClick({ target, context, run }) {
         ...(state.clipLibrary || {}),
         ...(clearAnalysisResults ? { analysisResults: null } : {}),
         selectedClipIds: [],
+        selectionAnchor: null,
         outputMode: "",
       },
     }));

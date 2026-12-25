@@ -232,9 +232,14 @@ export function clipSourceTitle(clip = {}, state = {}) {
   ).trim();
 }
 
-export function clipSourceLine(clip = {}, state = {}) {
+export function clipSourceDetails(clip = {}, state = {}) {
   const type = sourceTypeLabel(clip.eventType || clip.event_type || state.match?.eventType || state.match?.event_type);
   const title = clipSourceTitle(clip, state);
   const date = formatSourceDate(clip.matchDate || clip.match_date || state.match?.matchDate || state.match?.match_date);
+  return { type, title, date };
+}
+
+export function clipSourceLine(clip = {}, state = {}) {
+  const { type, title, date } = clipSourceDetails(clip, state);
   return [type, title, date].filter(Boolean).join(" · ");
 }

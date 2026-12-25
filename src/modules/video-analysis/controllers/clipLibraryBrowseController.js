@@ -18,6 +18,7 @@ export function createClipLibraryBrowseController({ store, listClips, canLoad, g
       clipLibrary: {
         ...state.clipLibrary,
         browse: { ...state.clipLibrary?.browse, ...patch },
+        ...(patch.status === "loading" ? { selectionAnchor: null, deleteError: "" } : {}),
         ...(selectedClipIds ? { selectedClipIds } : {}),
       },
     }));

@@ -201,6 +201,15 @@
   padding: 0;
 }
 
+.video-analysis-clip-library-organizer.is-selecting {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--clip-library-surface);
+  box-shadow: 0 1px var(--clip-library-line);
+  padding: 6px;
+}
+
 .video-analysis-clip-library-organizer__summary {
   display: flex;
   flex-wrap: wrap;

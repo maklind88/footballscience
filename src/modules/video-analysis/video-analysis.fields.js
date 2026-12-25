@@ -3,6 +3,7 @@ import {
   drawingControls, handleFileSelection, libraryController,
 } from "./video-analysis.runtime.js";
 import { eventElement } from "./video-analysis.dom-events.js";
+import { selectLibraryGroup, selectLibraryRow } from "./controllers/clipLibrarySelection.js";
 import { revealVideoLibrarySearch } from "./controllers/videoLibrarySearchOverlay.js";
 import { updateUnitEditorDraft } from "./video-analysis.unit-tags.js";
 import { updateMomentHotkey } from "./services/codingHotkeys.js";
@@ -428,24 +429,14 @@ export function handleChange(event, context = {}) {
     libraryController().saveMatchLink(typeLink.dataset.videoAnalysisLinkType, { eventType: typeLink.value }, context);
     return true;
   }
+  if (target.matches("[data-clip-library-select-all]")) {
+    selectLibraryGroup(target, run.store);
+    return true;
+  }
   const clipLibrarySelect = target.closest("[data-video-analysis-clip-library-select]");
   if (clipLibrarySelect) {
-    const clipId = String(clipLibrarySelect.dataset.videoAnalysisClipLibrarySelect || "").trim();
-    if (!clipId) return true;
-    run.store.update((state) => {
-      const selected = new Set((Array.isArray(state.clipLibrary?.selectedClipIds) ? state.clipLibrary.selectedClipIds : [])
-        .map((id) => String(id || ""))
-        .filter(Boolean));
-      if (clipLibrarySelect.checked) selected.add(clipId);
-      else selected.delete(clipId);
-      return {
-        ...state,
-        clipLibrary: {
-          ...(state.clipLibrary || {}),
-          selectedClipIds: [...selected],
-        },
-      };
-    });
+    const row = clipLibrarySelect.closest(".video-analysis-clip-library-card");
+    if (row) selectLibraryRow(row, run.store, { checked: clipLibrarySelect.checked });
     return true;
   }
   return handleInput(event, context);

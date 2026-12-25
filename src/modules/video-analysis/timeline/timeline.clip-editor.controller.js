@@ -271,7 +271,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
   }
 
   function advancePresentation() {
-    if (!presenting) return;
+    if (!presenting && !returnLibraryTrigger?.matches("[data-video-analysis-clip-library-play-selected]")) return;
     const index = review.entries.findIndex(entry => entry.clip.id === activeClip.id);
     const next = review.entries[index + 1]?.clip.id;
     if (next) {
@@ -318,7 +318,8 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     returnLane = trigger?.closest(".video-analysis-lane")?.querySelector("[data-video-analysis-timeline-category-label]")?.dataset.videoAnalysisTimelineCategoryLabel || "";
     returnToRow = Boolean(trigger?.matches("[data-video-analysis-timeline-category]"));
     returnPlaylistKey = trigger?.dataset.playlistLibraryOpen || "";
-    returnLibraryTrigger = trigger?.matches("[data-clip-library-open-clip], [data-bench-open]") ? trigger : null;
+    const libraryQueue = trigger?.matches("[data-video-analysis-clip-library-play-selected]");
+    returnLibraryTrigger = libraryQueue || trigger?.matches("[data-clip-library-open-clip], [data-bench-open]") ? trigger : null;
     returnClipId = clip.id;
     const doc = getRoot().ownerDocument;
     dialog = doc.createElement("dialog");
@@ -327,19 +328,19 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     dialog.appendChild(stage);
     presentationFullscreen = createClipPresentationFullscreen(stage, () => setPresenting(false));
     const reviewSelection = trigger?.matches("[data-fs-review-selection], [data-fs-history-open]");
-    const selectedClips = returnLibraryTrigger ? [clip] : savedPlaylist || reviewSelection
+    const selectedClips = returnLibraryTrigger || savedPlaylist || reviewSelection
       ? rowClips || [clip] : timelineReviewSelection(getState(), rowClips || [clip]);
     const row = savedPlaylist || playlistRowFromTrigger(getState(), trigger);
     directEvent = Boolean(updateEvent && !row && !rowClips && selectedClips.length === 1
       && trigger?.matches("[data-video-analysis-seek]") && clip.metadata?.source === "sportscode-xml");
     const exactPlaylist = row && row.clipIds.length === selectedClips.length && row.clipIds.every(id => selectedClips.some(item => item.id === id));
-    review = createClipReview(exactPlaylist ? row.clipIds.map(id => playlistClipVersion(selectedClips.find(item => item.id === id), row.query.clipEdits?.[id])) : selectedClips, "Clips", { preserveOrder: Boolean(exactPlaylist) });
+    review = createClipReview(exactPlaylist ? row.clipIds.map(id => playlistClipVersion(selectedClips.find(item => item.id === id), row.query.clipEdits?.[id])) : selectedClips, "Clips", { preserveOrder: Boolean(exactPlaylist || libraryQueue) });
     dialog.className = `video-analysis-clip-editor${rowClips || selectedClips.length > 1 ? " is-row-review" : ""}`;
     dialog.setAttribute("aria-labelledby", "video-analysis-clip-editor-title");
     const libraryTitle = returnLibraryTrigger?.dataset.clipLibraryOpenClip && returnLibraryTrigger.title;
     editorTitle = returnLibraryTrigger?.dataset.benchOpen || libraryTitle || returnLibraryTrigger?.textContent.trim() || savedPlaylist?.label
       || trigger?.closest(".video-analysis-lane")?.querySelector(".video-analysis-lane__name")?.textContent || "";
-    if ((reviewSelection && selectedClips.length > 1) || selectedClips.length > (rowClips?.length || 1)) editorTitle = "Selected clips";
+    if (libraryQueue || (reviewSelection && selectedClips.length > 1) || selectedClips.length > (rowClips?.length || 1)) editorTitle = "Selected clips";
     editorTitle ||= getClipPrimaryLabel(clip, getState().timeline?.laneMode || "all") || "Selected clip";
     review.title = editorTitle || "Clips";
     playlist = returnLibraryTrigger ? null : createReviewPlaylist(review, exactPlaylist ? row : null, getState());

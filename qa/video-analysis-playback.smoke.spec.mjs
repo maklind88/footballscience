@@ -986,14 +986,15 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await expect(firstClip.getByRole("checkbox", { name: "Select Build Up / In Possession at 0:00:12" })).toBeVisible();
   await expect(firstClip.locator(".video-analysis-clip-library-card__start")).toHaveText("0:00:12");
   await expect(firstClip.locator(".video-analysis-clip-library-card__outcome")).toHaveText("Positive");
-  await expect(firstClip.locator("strong")).toHaveText("Build Up");
+  await expect(firstClip.locator("strong")).toHaveText("Match #11 @ Angel City - May 31st");
+  await expect(firstClip.locator(".video-analysis-clip-library-card__phase b")).toHaveText("Build Up");
   await expect(firstClip.getByText("Player Eight", { exact: true })).toHaveCount(1);
   await expect(firstClip.getByText("Third Player", { exact: true })).toHaveCount(1);
   await expect(firstClip.getByRole("button", { name: "Add to playlist" })).toBeVisible();
   await expect(library.getByRole("region", { name: "Clip organizer" })).toContainText("2 situations");
   await expect(library.getByRole("region", { name: "Clip organizer" })).toContainText("2 tags · 0:00:30 video");
   await expect(page.locator("[data-video-analysis-clip-library-play-selected]")).toHaveCount(0);
-  await expect(page.locator(".video-analysis-clip-library-card").first()).toContainText("Match · Match #11 @ Angel City - May 31st · 31/05/2026");
+  await expect(firstClip.locator(".video-analysis-clip-library-card__source")).toHaveText("Match · 31/05/2026");
   await expect(page.locator(".video-analysis-clip-library-group").first()).toContainText("Build Up");
 
   await page.evaluate(() => {
@@ -1116,11 +1117,11 @@ test("Video Analysis Clip Library groups clips by searchable football metadata",
   await page.locator("[data-video-analysis-clip-library-close-output]").click();
   await expect(page.locator(".video-analysis-clip-comparison")).toHaveCount(0);
   await page.locator("[data-video-analysis-clip-library-play-selected]").click();
-  await expect(page.locator("[data-video-analysis-clip-library-preview]")).toBeVisible();
-  await expect(page.locator("[data-video-analysis-clip-library-preview]")).toContainText("Organizer · 1 of 2");
-  await expect(page.locator("[data-video-analysis-clip-library-preview]")).toContainText("0:00:12 - 0:00:27");
-  await page.locator("[data-video-analysis-clip-library-preview-close]").click();
-  await expect(page.locator("[data-video-analysis-clip-library-preview]")).toHaveCount(0);
+  await expect(sharedReview).toBeVisible();
+  await expect(sharedReview.locator("[data-clip-review-select]")).toHaveCount(2);
+  await expect(sharedReview.locator('[data-clip-review-select][aria-pressed="true"]')).toHaveAccessibleName(/0:00:12 to 0:00:27/);
+  await sharedReview.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(sharedReview).toHaveCount(0);
 
   await firstClip.getByRole("button", { name: "Open Build Up / In Possession at 0:00:12" }).click();
   await expect(sharedReview).toBeVisible();

@@ -51,10 +51,10 @@ export function createClipRepository(context = {}) {
         { method: "PATCH", body: JSON.stringify({ action: "share-clip", clip: withCollaboration({ id, visibility }) }) }
       );
     },
-    archive(id) {
+    archive(id, expectedRevision) {
       return requestJson(
         buildVideoAnalysisApiUrl("archive-clip"),
-        { method: "PATCH", body: JSON.stringify({ action: "archive-clip", ...withCollaboration({ id }) }) }
+        { method: "PATCH", body: JSON.stringify({ action: "archive-clip", ...withCollaboration({ id, expectedRevision }) }) }
       );
     },
     archiveMany(ids = []) {

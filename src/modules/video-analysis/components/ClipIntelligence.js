@@ -2,7 +2,7 @@ import { clipIntelligenceResultsInBrowseOrder, maxClipIntelligenceHandoff } from
 import { isPlayerOnlyClip } from "../services/clipInstanceService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { renderClipIntelligenceSearch, renderClipIntelligenceSearchContext } from "./ClipIntelligenceSearch.js";
-import { renderAdvancedAnalysisToggle, renderClipIntelligenceAdvanced } from "./ClipIntelligenceAdvanced.js";
+import { renderAnalysisViews, renderClipIntelligenceAdvanced } from "./ClipIntelligenceAdvanced.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { clipCountLabel, escapeHtml } from "./renderHelpers.js";
 
@@ -52,19 +52,23 @@ function renderResults(intelligence, results, loading) {
 export function renderClipIntelligence(state = {}) {
   const intelligence = state.intelligence || {};
   const loading = intelligence.status === "loading";
-  const advanced = intelligence.advancedOpen === true;
+  const view = intelligence.analysisView || "overview";
   return `
     <section class="video-analysis-intelligence" data-video-analysis-intelligence aria-labelledby="clip-intelligence-heading">
       <header class="video-analysis-intelligence-header">
         <button type="button" class="video-analysis-clip-library-icon-button" data-video-analysis-intelligence-action="close-analysis"
           title="Back to clips" aria-label="Back to clips">${playerHeaderIcon("chevronLeft")}</button>
         <h2 id="clip-intelligence-heading">Team analysis</h2>
-        ${renderAdvancedAnalysisToggle(advanced)}
       </header>
-      ${advanced ? "" : renderClipIntelligenceSearch(intelligence, loading)}
-      ${advanced ? "" : renderClipIntelligenceSearchContext(intelligence, loading)}
-      ${intelligence.error ? `<p class="video-analysis-intelligence-error" role="status">${escapeHtml(intelligence.error)}</p>` : ""}
-      ${advanced ? renderClipIntelligenceAdvanced(state) : renderResults(intelligence, clipIntelligenceResultsInBrowseOrder(state), loading)}
+      <section id="clip-intelligence-advanced" aria-label="Analysis views" aria-busy="${loading}">
+        ${renderAnalysisViews(view, loading)}
+        ${intelligence.error ? `<p class="video-analysis-intelligence-error" role="status">${escapeHtml(intelligence.error)}</p>` : ""}
+        ${view === "clips" ? `
+          ${renderClipIntelligenceSearch(intelligence, loading)}
+          ${renderClipIntelligenceSearchContext(intelligence, loading)}
+          ${renderResults(intelligence, clipIntelligenceResultsInBrowseOrder(state), loading)}
+        ` : renderClipIntelligenceAdvanced(state)}
+      </section>
     </section>
   `;
 }

@@ -137,12 +137,7 @@ function renderComparison(comparison = null) {
   `;
 }
 
-export function renderAdvancedAnalysisToggle(open) {
-  return `<button type="button" class="video-analysis-intelligence-advanced-toggle" data-video-analysis-intelligence-action="toggle-advanced"
-    aria-expanded="${open}"${open ? ' aria-controls="clip-intelligence-advanced"' : ""}>${playerHeaderIcon("chartColumn")}Advanced analysis</button>`;
-}
-
-const views = [["overview", "Overview"], ["table", "Custom table"], ["compare", "Compare searches"]];
+const views = [["overview", "Overview"], ["clips", "Clips"], ["table", "Custom table"], ["compare", "Compare searches"]];
 const breakdownAxes = ["phase", "subPhase", "player", "miniGamePrinciple", "outcome"]
   .map(id => [id, clipAnalysisAxes.find(axis => axis.id === id).label]);
 
@@ -153,8 +148,16 @@ function choices(label, action, entries, selected) {
   </div>`;
 }
 
-function renderOverview(results, axis, loading) {
-  if (!results.length) return loading ? "" : '<p class="video-analysis-intelligence-results__empty">No matching clips</p>';
+export function renderAnalysisViews(view, loading) {
+  return `<div class="video-analysis-intelligence-advanced__tools">
+    ${choices("Analysis view", "view", views, view)}
+    <button type="button" class="video-analysis-clip-library-icon-button" data-video-analysis-intelligence-action="load"
+      title="Refresh clips" aria-label="Refresh clips" ${loading ? "disabled" : ""}>${playerHeaderIcon("refreshCw")}</button>
+  </div>`;
+}
+
+function renderOverview(results, axis) {
+  if (!results.length) return '<p class="video-analysis-intelligence-results__empty">No matching clips</p>';
   const { situationCount, tagCount, durationMs, rows } = buildSituationBreakdown(results, axis);
   const viewLabel = results.length > maxClipIntelligenceHandoff ? `View first ${maxClipIntelligenceHandoff} clips` : "View all clips";
   return `
@@ -164,7 +167,7 @@ function renderOverview(results, axis, loading) {
         <span>${tagCount} ${tagCount === 1 ? "tag" : "tags"}</span>
         <span>${formatVideoTime(durationMs)} video</span>
       </div>
-      <button type="button" data-video-analysis-intelligence-action="open-results" ${loading ? "disabled" : ""}>${viewLabel}${playerHeaderIcon("chevronRight")}</button>
+      <button type="button" data-video-analysis-intelligence-action="open-results">${viewLabel}${playerHeaderIcon("chevronRight")}</button>
     </div>
     <div class="fs-analysis-by">
       <strong>Situations by</strong>
@@ -174,7 +177,7 @@ function renderOverview(results, axis, loading) {
       ${rows.map(({ label, rate, count }) => {
         const title = label === "Uncoded" ? (axis === "subPhase" ? "No sub-phase" : "No phase") : label;
         return `<button type="button" data-video-analysis-intelligence-action="breakdown" value="${escapeHtml(label)}"
-            aria-label="${escapeHtml(title)}, ${count} ${count === 1 ? "situation" : "situations"}, view clips" ${loading ? "disabled" : ""}>
+            aria-label="${escapeHtml(title)}, ${count} ${count === 1 ? "situation" : "situations"}, view clips">
           <span>${escapeHtml(title)}</span>
           <i aria-hidden="true"><b style="width:${rate * 100}%"></b></i>
           <strong>${count}</strong>${playerHeaderIcon("chevronRight")}
@@ -218,6 +221,10 @@ export function renderClipIntelligenceAdvanced(state) {
   const loading = intelligence.status === "loading";
   const view = intelligence.analysisView || "overview";
   const comparing = view === "compare";
+  if (loading && view === "overview") {
+    return `${renderClipIntelligenceSearch(intelligence, true, { advanced: true })}
+      <p class="video-analysis-intelligence-status" role="status">Loading analysis...</p>`;
+  }
   const results = clipIntelligenceResultsInBrowseOrder(state);
   const corpus = intelligence.sourceScope === "team-corpus" || intelligence.corpus?.length
     ? intelligence.corpus : (state.allClips?.length ? state.allClips : state.clips || []);
@@ -226,24 +233,17 @@ export function renderClipIntelligenceAdvanced(state) {
   const canSave = !loading && intelligence.active && intelligence.queryText?.trim() === intelligence.interpretation?.text
     && (!comparing || comparison);
   return `
-    <section id="clip-intelligence-advanced" aria-label="Advanced analysis" aria-busy="${loading}">
-      <div class="video-analysis-intelligence-advanced__tools">
-        ${choices("Analysis view", "view", views, view)}
-        <button type="button" class="video-analysis-clip-library-icon-button" data-video-analysis-intelligence-action="load"
-          title="Refresh clips" aria-label="Refresh clips" ${loading ? "disabled" : ""}>${playerHeaderIcon("refreshCw")}</button>
-      </div>
       ${comparing ? renderComparisonForm(intelligence, loading) : renderClipIntelligenceSearch(intelligence, loading, { advanced: true })}
       ${comparing ? "" : renderClipIntelligenceSearchContext(intelligence, loading, { quick: false })}
       ${loading ? '<p class="video-analysis-intelligence-status" role="status">Loading analysis...</p>' : ""}
       ${intelligence.corpusTruncated ? '<p class="video-analysis-intelligence-status" role="status">Partial results: loaded tags only.</p>' : ""}
       <div class="video-analysis-intelligence-advanced">
         ${comparing ? renderComparison(comparison) : view === "table" ? renderCustomTable(results, state.matrix || {}, loading)
-          : renderOverview(results, intelligence.breakdownAxis || "phase", loading)}
+          : renderOverview(results, intelligence.breakdownAxis || "phase")}
         <footer class="video-analysis-intelligence-actions">
           ${renderClipSavedSearches(state.savedSearches || [], { analysis: true, canSave })}
           ${canReport ? '<button type="button" data-video-analysis-intelligence-action="report">Build analysis report</button>' : ""}
         </footer>
       </div>
-    </section>
   `;
 }

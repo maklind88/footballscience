@@ -39,7 +39,7 @@ export function paint(root, state) {
   const restoreClipLibrarySearch = preserveClipLibrarySearchOverlay(root);
   const restoreClipLibraryFacet = preserveClipLibraryFacet(root);
   const focusedSavedFilter = root.querySelector("[data-clip-library-saved-filter]:focus");
-  const focusedAdvancedAnalysis = root.querySelector('[data-video-analysis-intelligence-action="toggle-advanced"]:focus');
+  const focusedAnalysisView = root.querySelector('[data-video-analysis-intelligence-action="view"]:focus');
   const cameraFocus = runtime?.mediaRuntime?.controller.camera.beforePaint();
   const restoreClipBrowserFocus = preserveClipBrowserFocus(root);
   state = visibleAnalysisState(state, runtime?.isArchived);
@@ -175,7 +175,7 @@ export function paint(root, state) {
   restoreClipLibrarySearch();
   restoreClipLibraryFacet();
   if (focusedSavedFilter) root.querySelector("[data-clip-library-saved-filter]")?.focus({ preventScroll: true });
-  if (focusedAdvancedAnalysis) root.querySelector('[data-video-analysis-intelligence-action="toggle-advanced"]')?.focus({ preventScroll: true });
+  if (focusedAnalysisView) root.querySelector('[data-video-analysis-intelligence-action="view"][aria-pressed="true"]')?.focus({ preventScroll: true });
   bindVideoLibraryDatePicker(root, date => {
     runtime.store.update(state => withVideoLibraryDate(state, date.slice(0, 7), date));
   });

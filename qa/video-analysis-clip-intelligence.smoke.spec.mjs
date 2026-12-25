@@ -104,8 +104,7 @@ test("Clip Library, matrix and report agree on a positive transition with two ta
   await expect(organizer).toContainText("1 situation");
   await expect(organizer).toContainText("2 tags · 0:00:15 video");
   await page.getByRole("button", { name: "Analysis", exact: true }).click();
-  await page.getByRole("button", { name: "Advanced analysis", exact: true }).click();
-  const panel = page.getByRole("region", { name: "Advanced analysis", exact: true });
+  const panel = page.getByRole("region", { name: "Analysis views", exact: true });
   await expect(panel.getByRole("status")).toContainText("1 situation");
   await expect(panel.getByRole("status")).toContainText("2 tags");
   await panel.getByRole("button", { name: "Custom table" }).click();
@@ -118,15 +117,16 @@ test("Clip Library, matrix and report agree on a positive transition with two ta
   await expect(report.locator("strong")).toHaveText(["1", "2", "0:00:15", "100%", "0%"]);
 });
 
-test("Clip Library analysis starts with search and opens actual clips without the matrix", async ({ page }, testInfo) => {
+test("Clip Library analysis keeps quick search and clip preview under Clips", async ({ page }, testInfo) => {
   await openIntelligence(page);
   await page.getByRole("button", { name: "Analysis", exact: true }).click();
   const panel = page.locator("[data-video-analysis-intelligence]");
+  await panel.getByRole("button", { name: "Clips", exact: true }).click();
   const results = panel.getByRole("region", { name: "Clip results" });
   const query = panel.getByRole("searchbox", { name: "Search clips" });
-  await expect(panel.getByRole("button", { name: "Advanced analysis" })).toHaveAttribute("aria-expanded", "false");
+  await expect(panel.getByRole("button", { name: "Clips", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(panel.getByRole("region", { name: "Clip matrix" })).toHaveCount(0);
-  await expect(panel.getByText("Refresh clips", { exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Refresh clips" })).toBeVisible();
   await expect(results.getByRole("listitem")).toHaveCount(4);
 
   await panel.getByRole("group", { name: "Quick searches" }).getByRole("button", { name: "High Press" }).click();
@@ -176,6 +176,7 @@ test("Clip Intelligence distinguishes a team load failure from an empty team res
   const panel = page.locator("[data-video-analysis-intelligence]");
   const results = panel.getByRole("region", { name: "Clip results" });
   await expect(panel.getByText("Team clips are unavailable. Showing clips from Clip Library.")).toBeVisible();
+  await panel.getByRole("button", { name: "Clips", exact: true }).click();
   await expect(results.getByRole("status")).toHaveText("4 clips");
   await panel.getByRole("button", { name: "High Press", exact: true }).click();
   await expect(results.getByText("No matching clips")).toBeVisible();
@@ -187,8 +188,11 @@ test("analysis opens matching situations directly and compares two searches with
   await openIntelligence(page);
   const analysis = page.getByRole("button", { name: "Analysis", exact: true });
   await analysis.click();
-  await page.getByRole("button", { name: "Advanced analysis" }).click();
-  const panel = page.getByRole("region", { name: "Advanced analysis", exact: true });
+  const panel = page.getByRole("region", { name: "Analysis views", exact: true });
+  const overview = panel.getByRole("button", { name: "Overview", exact: true });
+  await expect(overview).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Advanced analysis" })).toHaveCount(0);
+  await expect(panel.getByRole("region", { name: "Clip results" })).toHaveCount(0);
   await expect(panel.getByRole("status")).toContainText("4 situations");
   await expect(panel.getByRole("region", { name: "Clip matrix" })).toHaveCount(0);
   await expect(panel.getByText(/Use search as group/)).toHaveCount(0);
@@ -217,6 +221,10 @@ test("analysis opens matching situations directly and compares two searches with
   await panel.getByRole("button", { name: "Clear searches" }).click();
   await expect(comparison).toHaveCount(0);
   await expect(panel.getByRole("searchbox", { name: "First search" })).toHaveValue("");
+  await page.getByRole("button", { name: "Back to clips" }).click();
+  await analysis.click();
+  await expect(overview).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: "Player", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("Advanced analysis in Clip Library preserves saved searches, matrix selection, comparison and reports", async ({ page }, testInfo) => {
@@ -226,7 +234,8 @@ test("Advanced analysis in Clip Library preserves saved searches, matrix selecti
   const simplePanel = page.locator("[data-video-analysis-intelligence]");
   const library = page.getByRole("region", { name: "Clip library", exact: true });
   const panel = library.getByRole("region", { name: "Team analysis", exact: true });
-  const advanced = library.getByRole("button", { name: "Advanced analysis", exact: true });
+  const overview = panel.getByRole("button", { name: "Overview", exact: true });
+  const clips = panel.getByRole("button", { name: "Clips", exact: true });
   await expect(nav.getByRole("button")).toHaveText(["Overview", "FS Player", "Playlists", "Clip Library"]);
   await expect(libraryTab).toHaveAttribute("aria-current", "page");
   await expect(panel).toHaveCount(0);
@@ -235,9 +244,7 @@ test("Advanced analysis in Clip Library preserves saved searches, matrix selecti
   await expect(simplePanel).toBeVisible();
   await expect(libraryTab).toHaveAttribute("aria-current", "page");
   await expect(library.getByRole("searchbox")).toHaveCount(1);
-  await expect(advanced).toHaveAttribute("aria-expanded", "false");
-  await advanced.click();
-  await expect(advanced).toHaveAttribute("aria-expanded", "true");
+  await expect(overview).toHaveAttribute("aria-pressed", "true");
   await panel.getByRole("button", { name: "Custom table" }).click();
   await expect(panel).toContainText("Phase x Outcome");
 
@@ -253,11 +260,11 @@ test("Advanced analysis in Clip Library preserves saved searches, matrix selecti
   await panel.getByRole("button", { name: "Save search", exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.__videoAnalysisRequests.find(request => request.action === "save-search")?.body.search.search.intelligence?.queryText))
     .toBe("Visa positiv hög press med KS");
-  await advanced.click();
+  await clips.click();
   await expect(panel.getByRole("region", { name: "Clip matrix" })).toHaveCount(0);
   await expect(simplePanel.getByRole("searchbox", { name: "Search clips" })).toHaveValue("Visa positiv hög press med KS");
   await expect(simplePanel.locator(".video-analysis-intelligence-status")).toHaveText("1 clip");
-  await advanced.click();
+  await panel.getByRole("button", { name: "Custom table" }).click();
   await expect(query).toHaveValue("Visa positiv hög press med KS");
 
   await page.locator('[data-video-analysis-matrix-config="rowAxis"]').selectOption("subPhase");
@@ -278,8 +285,8 @@ test("Advanced analysis in Clip Library preserves saved searches, matrix selecti
   await page.getByRole("button", { name: "Back to search" }).click();
   await expect(page.getByRole("searchbox", { name: "Search clips", exact: true })).toBeVisible();
   await library.getByRole("button", { name: "Analysis", exact: true }).click();
-  await expect(advanced).toHaveAttribute("aria-expanded", "false");
-  await advanced.click();
+  await expect(overview).toHaveAttribute("aria-pressed", "true");
+  await expect(query).toHaveValue("Visa positiv hög press med KS");
   await query.fill("Jämför hög press med build up");
   await panel.getByRole("button", { name: "Search", exact: true }).click();
   await expect(panel.locator(".video-analysis-intelligence-comparison")).toBeVisible();
@@ -294,12 +301,13 @@ test("Advanced analysis in Clip Library preserves saved searches, matrix selecti
   await expect(panel.getByRole("region", { name: "Clip matrix" })).toHaveCSS("overflow-x", "auto");
   await expect.poll(() => panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await panel.getByRole("button", { name: "Compare searches" }).click();
-  await advanced.click();
+  await clips.click();
   await expect(simplePanel.getByRole("region", { name: "Cohort comparison" })).toHaveCount(0);
   await simplePanel.getByRole("button", { name: "Select results", exact: true }).click();
   await expect(page.locator('[data-clip-library-open-clip="clip-build-positive"]')).toBeVisible();
   await library.getByRole("button", { name: "Analysis", exact: true }).click();
-  await advanced.click();
+  await expect(overview).toHaveAttribute("aria-pressed", "true");
+  await panel.getByRole("button", { name: "Compare searches" }).click();
   await expect(panel.getByRole("region", { name: "Cohort comparison" })).toBeVisible();
 
   await page.locator('[data-video-analysis-intelligence-action="report"]').click();

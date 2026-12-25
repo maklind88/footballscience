@@ -121,8 +121,7 @@ export function createClipIntelligenceController(options = {}) {
         intelligence: {
           ...(current.intelligence || {}),
           active: true,
-          advancedOpen: true,
-          analysisView: "compare",
+          analysisView: force ? current.intelligence.analysisView : "compare",
           queryText: search,
           querySpec: { version: 1, operator: "and", filters: {}, sort: "newest" },
           interpretation: request,
@@ -163,7 +162,6 @@ export function createClipIntelligenceController(options = {}) {
       ...state,
       intelligence: {
         ...createInitialClipIntelligenceState(),
-        advancedOpen: state.intelligence?.advancedOpen === true,
         analysisView: state.intelligence?.analysisView,
         breakdownAxis: state.intelligence?.breakdownAxis,
         status: state.intelligence?.corpus?.length ? "ready" : "idle",
@@ -192,7 +190,6 @@ export function createClipIntelligenceController(options = {}) {
       const next = {
         ...state,
         activeAnalysisRoomTab: "match-report",
-        ...(useMatrix ? { intelligence: { ...state.intelligence, advancedOpen: false } } : {}),
         clipLibrary: {
           ...state.clipLibrary,
           analysisOpen: false,
@@ -321,23 +318,15 @@ export function createClipIntelligenceController(options = {}) {
       const open = action === "open-analysis";
       run.store.update(state => ({
         ...state,
+        intelligence: open ? { ...state.intelligence, analysisView: "overview" } : state.intelligence,
+        matrix: open ? { ...state.matrix, selectedRow: "", selectedColumn: "" } : state.matrix,
         clipLibrary: { ...state.clipLibrary, analysisOpen: open },
         message: "",
       }));
       const intelligence = run.store.getState().intelligence;
       if (open && intelligence.status !== "loading" && intelligence.sourceScope !== "team-corpus") void loadCorpus();
-      const focus = open ? ".video-analysis-intelligence-query input" : '[data-video-analysis-intelligence-action="open-analysis"]';
+      const focus = open ? '[data-video-analysis-intelligence-action="view"][aria-pressed="true"]' : '[data-video-analysis-intelligence-action="open-analysis"]';
       actionButton.ownerDocument.querySelector(focus)?.focus({ preventScroll: true });
-    } else if (action === "toggle-advanced") {
-      const run = getRuntime();
-      const intelligence = run?.store.getState().intelligence;
-      const open = !intelligence?.advancedOpen;
-      run?.store.update((state) => ({
-        ...state,
-        intelligence: { ...state.intelligence, advancedOpen: open },
-      }));
-      if (open && intelligence?.status !== "loading" && intelligence?.sourceScope !== "team-corpus") void loadCorpus();
-      actionButton.ownerDocument.querySelector('[data-video-analysis-intelligence-action="toggle-advanced"]')?.focus({ preventScroll: true });
     } else if (action === "load") {
       const text = getRuntime()?.store.getState().intelligence?.interpretation?.text;
       if (text) void runQuery({ text, force: true });

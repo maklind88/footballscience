@@ -150,22 +150,20 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
           await room.getByRole("button", { name: "Filters", exact: true }).click();
           await room.getByRole("button", { name: "Analysis", exact: true }).click();
           // Wait for the render that replaces the loading header before sampling its colors.
-          await expect(room.getByRole("region", { name: "Clip results" })).toHaveAttribute("aria-busy", "false");
+          const views = room.getByRole("region", { name: "Analysis views", exact: true });
+          await expect(views).toHaveAttribute("aria-busy", "false");
           await expectContrast(room.locator(".video-analysis-intelligence-header h2"));
-          await expectContrast(room.getByRole("button", { name: "Advanced analysis", exact: true }));
+          await expectContrast(views.getByRole("button", { name: "Overview", exact: true }));
+          await expectContrast(views.getByRole("button", { name: "Compare searches", exact: true }));
+          await expect.poll(() => panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+          await views.getByRole("button", { name: "Clips", exact: true }).click();
+          await expect(room.getByRole("region", { name: "Clip results" })).toHaveAttribute("aria-busy", "false");
           const search = room.getByRole("searchbox", { name: "Search clips", exact: true });
           await expectContrast(search, "::placeholder");
           await expect.poll(() => panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
           await search.fill("High Press");
           await expectContrast(panel.getByRole("button", { name: "Search", exact: true }));
           await search.clear();
-          await room.getByRole("button", { name: "Advanced analysis", exact: true }).click();
-          const advanced = room.getByRole("region", { name: "Advanced analysis", exact: true });
-          await expect(advanced).toHaveAttribute("aria-busy", "false");
-          await expectContrast(advanced.getByRole("button", { name: "Overview", exact: true }));
-          await expectContrast(advanced.getByRole("button", { name: "Compare searches", exact: true }));
-          await expect.poll(() => panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-          await room.getByRole("button", { name: "Advanced analysis", exact: true }).click();
           await room.getByRole("button", { name: "Back to clips" }).click();
           await expect(room.getByRole("button", { name: "Analysis", exact: true })).toBeFocused();
         }

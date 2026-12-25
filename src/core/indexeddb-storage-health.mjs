@@ -11,7 +11,8 @@ export const databases = [
 const category = (labels, status, fallback) => Object.hasOwn(labels, status) ? labels[status] : fallback;
 const empty = (label, status) => ({ label, status, records: 0, totalRecords: status === "absent" ? 0 : null,
   approximateJsonUtf16Bytes: 0, binaryBytes: 0, groups: [], protection: [], stores: [], unknownStores: 0, stoppedBecause: null });
-const storeLabels = { snapshots: "Safety snapshots and recovery", latest: "Safety latest copies and Sessions edits",
+export const historyLabel = "Safety snapshots and recovery";
+const storeLabels = { snapshots: historyLabel, latest: "Safety latest copies and Sessions edits",
   "offline-operations-v1": "Shared operations", baselines: "Library read cache", pending: "Library pending and review edits",
   recovery: "Library recovery originals", access: "Library access metadata", drafts: "Medical retained drafts", catalog: "Medical recovery metadata",
   versions: "Compact versions", blocks: "Compact content blocks" };
@@ -43,6 +44,51 @@ function addGroup(map, label, { approximateJsonUtf16Bytes, binaryBytes }) {
   group.approximateJsonUtf16Bytes += approximateJsonUtf16Bytes;
   if (binaryBytes) group.binaryBytes = (group.binaryBytes || 0) + binaryBytes;
   map.set(label, group);
+}
+
+// Both the bounded check and the extended history check use identical
+// classifications. Only aggregate counters leave the inspection.
+export function createInventory(spec, snapshotPolicy) {
+  const report = empty(spec.label, "complete"), groups = new Map(), protection = new Map();
+  const summaries = new Map(), pinned = new Set();
+  function register(name) {
+    const summary = {
+      label: spec.labels?.[name] || storeLabels[name],
+      totalRecords: null, scannedRecords: 0, approximateJsonUtf16Bytes: 0, binaryBytes: 0,
+      status: "partial", stoppedBecause: null,
+    };
+    report.stores.push(summary);
+    summaries.set(name, summary);
+    return summary;
+  }
+  function record(name, value, { isLatestCache = false } = {}) {
+    const summary = summaries.get(name);
+    const size = measureStoredRow(value);
+    addGroup(groups, classify(name, value, spec), size);
+    if (isLatestCache) {
+      if (typeof value?.sourceSnapshotId === "string") pinned.add(value.sourceSnapshotId);
+      for (const ref of Array.isArray(value?.recentSnapshotRefs) ? value.recentSnapshotRefs : []) {
+        if (typeof ref?.id === "string") pinned.add(ref.id);
+      }
+    }
+    if (name === "snapshots") addGroup(protection, snapshotProtectionReason(value, {
+      policy: summaries.get("latest")?.status === "complete" ? snapshotPolicy : undefined, pinned,
+    }), size);
+    report.records++;
+    summary.scannedRecords++;
+    report.approximateJsonUtf16Bytes += size.approximateJsonUtf16Bytes;
+    summary.approximateJsonUtf16Bytes += size.approximateJsonUtf16Bytes;
+    report.binaryBytes += size.binaryBytes;
+    summary.binaryBytes += size.binaryBytes;
+  }
+  function summarize() {
+    report.groups = [...groups.values()];
+    report.protection = [...protection.values()];
+    if (!report.unknownStores && report.stores.length && report.stores.every(store => Number.isInteger(store.totalRecords)))
+      report.totalRecords = report.stores.reduce((total, store) => total + store.totalRecords, 0);
+    return report;
+  }
+  return { report, summaries, register, record, summarize };
 }
 
 function inspectStore(store, summary, { maxRecords, maxBytes, isActive, record, onDone, onError }) {
@@ -106,20 +152,17 @@ function inspectStore(store, summary, { maxRecords, maxBytes, isActive, record, 
 // a version-zero metadata placeholder even after that native abort; do not delete it.
 function inspectDatabase(factory, spec, { timeoutMs, maxRecords, maxBytes, snapshotPolicy }) {
   return new Promise(resolve => {
-    const report = empty(spec.label, "complete"), groups = new Map(), protection = new Map(), pinned = new Set();
+    const { report, summaries, register, record, summarize } = createInventory(spec, snapshotPolicy);
     let database, transaction, request, ended = false;
     const finish = (status, stoppedBecause = null) => {
       if (ended) return;
       ended = true; clearTimeout(timer);
-      report.status = status; report.stoppedBecause = stoppedBecause; report.groups = [...groups.values()];
-      report.protection = [...protection.values()];
+      report.status = status; report.stoppedBecause = stoppedBecause;
       for (const store of report.stores) {
         if (store.status !== "complete" && !store.stoppedBecause) store.stoppedBecause = stoppedBecause || "unavailable";
       }
-      if (!report.unknownStores && report.stores.length && report.stores.every(store => Number.isInteger(store.totalRecords)))
-        report.totalRecords = report.stores.reduce((total, store) => total + store.totalRecords, 0);
       if (status !== "complete") { try { transaction?.abort(); } catch {} }
-      database?.close(); resolve(report);
+      database?.close(); resolve(summarize());
     };
     const timer = setTimeout(() => finish("partial", "timeout"), timeoutMs);
     try {
@@ -147,45 +190,19 @@ function inspectDatabase(factory, spec, { timeoutMs, maxRecords, maxBytes, snaps
           // even when unrelated history or cache uses up its own allowance.
           const storeMaxRecords = Math.floor(maxRecords / stores.length);
           const storeMaxBytes = Math.floor(maxBytes / stores.length);
-          const summaries = new Map();
           for (const store of stores) {
-            const summary = {
-              label: spec.labels?.[store] || storeLabels[store],
-              totalRecords: null, scannedRecords: 0, approximateJsonUtf16Bytes: 0, binaryBytes: 0,
-              status: "partial", stoppedBecause: null,
-            };
-            report.stores.push(summary);
-            summaries.set(store, summary);
+            const summary = register(store);
             const count = transaction.objectStore(store).count();
             count.onsuccess = () => { if (!ended) summary.totalRecords = count.result; };
             count.onerror = () => finish("partial");
           }
 
-          let pinnedKnown = false;
           const inspect = (name, onDone = () => {}) => {
             const summary = summaries.get(name);
             inspectStore(transaction.objectStore(name), summary, {
               maxRecords: storeMaxRecords, maxBytes: storeMaxBytes, isActive: () => !ended, onDone,
               onError: () => finish("partial"),
-              record: (value, { isLatestCache = false } = {}) => {
-                const size = measureStoredRow(value);
-                addGroup(groups, classify(name, value, spec), size);
-                if (isLatestCache) {
-                  if (typeof value?.sourceSnapshotId === "string") pinned.add(value.sourceSnapshotId);
-                  for (const ref of Array.isArray(value?.recentSnapshotRefs) ? value.recentSnapshotRefs : []) {
-                    if (typeof ref?.id === "string") pinned.add(ref.id);
-                  }
-                }
-                if (name === "snapshots") addGroup(protection, snapshotProtectionReason(value, {
-                  policy: pinnedKnown ? snapshotPolicy : undefined, pinned,
-                }), size);
-                report.records++;
-                summary.scannedRecords++;
-                report.approximateJsonUtf16Bytes += size.approximateJsonUtf16Bytes;
-                summary.approximateJsonUtf16Bytes += size.approximateJsonUtf16Bytes;
-                report.binaryBytes += size.binaryBytes;
-                summary.binaryBytes += size.binaryBytes;
-              },
+              record: (value, metadata) => record(name, value, metadata),
             });
           };
           const hasLatest = summaries.has("latest"), hasSnapshots = summaries.has("snapshots");
@@ -194,10 +211,7 @@ function inspectDatabase(factory, spec, { timeoutMs, maxRecords, maxBytes, snaps
             // transaction. If the latest row was unread, stay conservative
             // about whether any inspected snapshot is ordinary history.
             if (store === "snapshots" && hasLatest) continue;
-            if (store === "latest" && hasSnapshots) inspect(store, () => {
-              pinnedKnown = summaries.get("latest").status === "complete";
-              inspect("snapshots");
-            });
+            if (store === "latest" && hasSnapshots) inspect(store, () => inspect("snapshots"));
             else inspect(store);
           }
         } catch { finish("unavailable"); }

@@ -1,4 +1,5 @@
 import { createLocalSaveIssues } from "./local-save-issues.mjs";
+import { hashString } from "./data-safety-hash.mjs";
 import { sameSnapshotContents, storeDistinctSnapshot } from "./distinct-snapshot-store.mjs";
 import { pruneAcknowledgedSnapshots } from "./snapshot-retention-store.mjs";
 import { openStorageHealth } from "./storage-health-dialog.mjs";
@@ -359,16 +360,6 @@ export function createDataSafetyRuntimeService(deps = {}) {
     mutator(manifest);
     writeManifest(manifest);
     return manifest;
-  }
-
-  function hashString(value) {
-    const text = String(value ?? "");
-    let hash = 2166136261;
-    for (let index = 0; index < text.length; index += 1) {
-      hash ^= text.charCodeAt(index);
-      hash = Math.imul(hash, 16777619);
-    }
-    return (hash >>> 0).toString(36);
   }
 
   function getStorageLabel(key) {

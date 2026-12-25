@@ -1,4 +1,5 @@
 import { collectStorageHealth } from "./storage-health-report.mjs";
+import { mountHistoryControl } from "./storage-history-control.mjs";
 import { mountStorageUpgradeGuide } from "./storage-upgrade-guide.mjs";
 
 export async function openStorageHealth(options) {
@@ -15,9 +16,11 @@ export async function openStorageHealth(options) {
   const win = doc.defaultView;
   let invalidated = false;
   let disposeUpgradeGuide = () => {};
+  let stopHistory = () => {};
   const invalidate = () => {
     if (invalidated) return;
     invalidated = true;
+    stopHistory();
     disposeUpgradeGuide();
     content.replaceChildren();
     status.textContent = "Account or team changed. Reopen this check.";
@@ -29,15 +32,15 @@ export async function openStorageHealth(options) {
   close.addEventListener("click", () => dialog.close());
   dialog.append(title, status, content, close); doc.body.append(dialog);
   dialog.addEventListener("close", () => {
+    stopHistory();
     disposeUpgradeGuide();
     win?.removeEventListener('platform:user-change', invalidate); win?.clearInterval(scopeTimer);
     dialog.remove(); if (returnFocus?.isConnected) returnFocus.focus();
   }, { once: true });
   dialog.showModal();
   const report = await collectStorageHealth({ ...options, scope });
-  if (!dialog.isConnected) return;
+  if (!dialog.isConnected || !dialog.open) return;
   if (!isCurrent()) { invalidate(); return; }
-  status.textContent = (report.partial || report.indexedDb.status !== "complete") ? "Storage check incomplete. Some information could not be read." : "Available storage information read. No data was changed.";
   const add = (text) => { const p = doc.createElement("p"); p.textContent = text; content.append(p); };
   const size = value => value === null ? "Unavailable" : `${(value / 1024 / 1024).toFixed(2)} MiB`;
   if (scope && options.getSnapshotScope?.() === scope) {
@@ -113,6 +116,7 @@ export async function openStorageHealth(options) {
       const current = () => dialog.open && isCurrent() && options.getSnapshotScope() === scope;
       dialog.addEventListener("scouting-review-applied", event => {
         if (!current() || event.detail !== scouting.latest || options.getScoutingConflict?.()) return;
+        stopHistory();
         disposeUpgradeGuide();
         content.replaceChildren();
         status.textContent = "Using Scouting version " + scouting.latest + " on this device. The draft was archived locally. No team data was changed.";
@@ -149,25 +153,35 @@ export async function openStorageHealth(options) {
     : rotation === 'failed' ? 'The last history rotation on this page failed. Retained copies must be preserved.'
     : rotation === 'complete' ? 'The last history rotation on this page completed. Protected history can still grow.'
     : 'History rotation result is unavailable on this page. This inspection does not run rotation.');
-  const inspectionLimits = { bytes: "size limit", records: "row limit", timeout: "time limit", "unknown-stores": "unsupported storage collections" };
-  for (const database of report.indexedDb.databases) {
-    add(`${database.label}: ${database.status === "absent" ? "Not present" : database.status === "unavailable" ? "Unavailable" : `${database.records} rows inspected of ${database.totalRecords ?? "an unknown number of"} stored rows, approximately ${size(database.approximateJsonUtf16Bytes)} inspected${database.status === "partial" ? " (incomplete scan)" : ""}`}.`);
-    if (database.status === "partial") {
-      const reason = inspectionLimits[database.stoppedBecause] || "unavailable storage";
-      add(`Inspection stopped at ${reason} in part of this database. Sizes and categories below describe inspected rows only.`);
-      if (database.unknownStores) add(`${database.unknownStores} unsupported collections were not inspected. Their contents and sizes are unknown.`);
-      for (const store of database.stores) {
-        const status = store.status === "complete" ? "All rows in this store inspected."
-          : `Incomplete: ${inspectionLimits[store.stoppedBecause] || "unavailable storage"}.`;
-        add(`${store.label}: ${store.totalRecords ?? "Unknown"} stored rows; ${store.scannedRecords} inspected. ${status}`);
+  const inventory = doc.createElement("div");
+  content.append(inventory);
+  function refresh() {
+    status.textContent = (report.partial || report.indexedDb.status !== "complete") ? "Storage check incomplete. Some information could not be read." : "Available storage information read. No data was changed.";
+    inventory.replaceChildren();
+    const add = text => { const p = doc.createElement("p"); p.textContent = text; inventory.append(p); };
+    const inspectionLimits = { bytes: "size limit", records: "row limit", timeout: "time limit", "unknown-stores": "unsupported storage collections" };
+    for (const database of report.indexedDb.databases) {
+      add(`${database.label}: ${database.status === "absent" ? "Not present" : database.status === "unavailable" ? "Unavailable" : `${database.records} rows inspected of ${database.totalRecords ?? "an unknown number of"} stored rows, approximately ${size(database.approximateJsonUtf16Bytes)} inspected${database.status === "partial" ? " (incomplete scan)" : ""}`}.`);
+      if (database.status === "partial") {
+        const reason = inspectionLimits[database.stoppedBecause] || "unavailable storage";
+        add(`Inspection stopped at ${reason} in part of this database. Sizes and categories below describe inspected rows only.`);
+        if (database.unknownStores) add(`${database.unknownStores} unsupported collections were not inspected. Their contents and sizes are unknown.`);
+        for (const store of database.stores) {
+          const status = store.status === "complete" ? "All rows in this store inspected."
+            : `Incomplete: ${inspectionLimits[store.stoppedBecause] || "unavailable storage"}.`;
+          add(`${store.label}: ${store.totalRecords ?? "Unknown"} stored rows; ${store.scannedRecords} inspected. ${status}`);
+        }
       }
+      for (const group of database.groups) add(`${group.label}: ${group.records} rows, approximately ${size(group.approximateJsonUtf16Bytes)}.`);
+      if (database.binaryBytes) add(`Binary payloads in inspected rows: ${size(database.binaryBytes)}. Excludes database/index overhead.`);
+      for (const reason of database.protection) add(`${reason.label}: ${reason.records} snapshots, approximately ${size(reason.approximateJsonUtf16Bytes)}.`);
     }
-    for (const group of database.groups) add(`${group.label}: ${group.records} rows, approximately ${size(group.approximateJsonUtf16Bytes)}.`);
-    if (database.binaryBytes) add(`Binary payloads in inspected rows: ${size(database.binaryBytes)}. Excludes database/index overhead.`);
-    for (const reason of database.protection) add(`${reason.label}: ${reason.records} snapshots, approximately ${size(reason.approximateJsonUtf16Bytes)}.`);
+    add('Each inspected snapshot has one primary retention explanation; several protections may apply. Acknowledged automatic history is not a deletion list. Unread snapshots remain unclassified, and later central saving does not prove an older pending version is archived centrally.');
+    if (report.indexedDb.status !== "complete") add("IndexedDB inventory is incomplete. Unread data must not be treated as empty or safe to delete. Store totals do not identify pending edits, owners or conflicts.");
   }
-  add('Each inspected snapshot has one primary retention explanation; several protections may apply. Acknowledged automatic history is not a deletion list. Unread snapshots remain unclassified, and later central saving does not prove an older pending version is archived centrally.');
-  if (report.indexedDb.status !== "complete") add("IndexedDB inventory is incomplete. Unread data must not be treated as empty or safe to delete. Store totals do not identify pending edits, owners or conflicts.");
+  refresh();
+  stopHistory = mountHistoryControl({ doc, content, status, report, refresh, schema: options.snapshotPolicy?.schema,
+    current: () => dialog.open && inventory.isConnected && isCurrent() });
   add("Archived and recovery rows remain protected. These counts do not authorize cleanup or select a version to restore.");
   add(`Browser origin estimate: ${size(report.originUsageBytes)} used / ${size(report.originQuotaBytes)} quota. This is not the localStorage limit or its remaining space.`);
   add(`Persistent storage: ${report.persistent === null ? "Unavailable" : report.persistent ? "Granted" : "Not granted"}. This does not increase the localStorage limit.`);

@@ -31,6 +31,9 @@ test("staff deliveries are verified, atomic, idempotent and visible only to name
   process.env.SUPABASE_URL = "https://playlist-test.supabase.co";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "test";
   const saved = [];
+  const teamClip = { id: uuid(), created_by: coach.id, metadata: { visibility: "team" } };
+  const secondClip = { id: uuid(), created_by: coach.id, metadata: { visibility: "private", ownerId: analyst.id } };
+  let clips = [teamClip, secondClip];
   let access = true;
   let legacy = false;
   const team = { id: teamId, organization_id: organizationId, club_id: clubId, status: "active" };
@@ -82,6 +85,20 @@ test("staff deliveries are verified, atomic, idempotent and visible only to name
       expect(p.get("source_type")).toBe("eq.manual");
       return Response.json([{ id: rowId, query_json: { source: "fs-player-playlist", playlistKey: "stable-key" } }]);
     }
+    if (table === "video_timeline_lane_clips" || table === "video_presentation_items") {
+      expect(p.get("status")).toBe("eq.active");
+      if (table === "video_timeline_lane_clips") {
+        expect(p.get("timeline_id")).toBe("eq." + timeline);
+        expect(p.get("lane_id")).toBe("eq." + rowId);
+      } else expect(p.get("presentation_id")).toBe("eq." + presentation);
+      return Response.json([teamClip, secondClip].map(clip => ({ clip_instance_id: clip.id })));
+    }
+    if (table === "video_clip_instances") {
+      expect(p.get("id")).toBe("in.(" + teamClip.id + "," + secondClip.id + ")");
+      expect(p.get("status")).toBe("eq.active");
+      expect(p.get("archived_at")).toBe("is.null");
+      return Response.json(clips);
+    }
     expect(table).toBe("video_analysis_operations");
     if (p.get("operation_type") === "not.in.(bench.send,playlist.share)") return Response.json([]);
     expect(p.get("operation_type")).toBe("eq.playlist.share");
@@ -102,6 +119,15 @@ test("staff deliveries are verified, atomic, idempotent and visible only to name
     }
     expect((await request(coach, "share-playlist", { ...data, rowId: uuid() })).status).toBe(409);
     expect((await request(coach, "share-playlist", { ...data, reference: reference + "-missing" })).status).toBe(409);
+    // The sender and analyst can access both clips, the second recipient cannot.
+    const mixed = { ...data, recipientIds: [analyst.id, peer.id], clipIds: [teamClip.id] };
+    expect(await request(coach, "share-playlist", mixed)).toMatchObject({ status: 409, reason: expect.stringContaining("private") });
+    expect((await request(coach, "share-playlist", { ...mixed, reference: "presentation:" + presentation })).status).toBe(409);
+    expect((await request(peer, "share-playlist", data)).status).toBe(409);
+    clips = [teamClip];
+    expect((await request(coach, "share-playlist", data)).status).toBe(409);
+    secondClip.metadata.visibility = "team";
+    clips = [teamClip, secondClip];
     expect(saved).toHaveLength(0);
     expect((await request(coach, "share-playlist", { ...data, actorId: peer.id, teamId: uuid() })).shared).toBe(1);
     expect((await request(coach, "share-playlist", data)).shared).toBe(1);

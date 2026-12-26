@@ -1,4 +1,5 @@
 const { verifiedStaffTeam } = require("./video-analysis-bench.js");
+const { canActorViewClip } = require("./video-analysis-clip-sharing.js");
 const { playlistStaff } = require("./video-analysis-playlist-staff.js");
 const { actorScope, buildTeamParams, insertRow, normalizeText, normalizeUuid, selectRows } =
   require("./video-analysis-database-core.js");
@@ -34,6 +35,47 @@ async function savedSource(scope, input) {
   return input.reference === `timeline:${id}:${lane.query_json.playlistKey || lane.id}` ? id : null;
 }
 
+async function canReadPlaylistClips(scope, source, input, recipients) {
+  const timeline = input.reference.startsWith("timeline:");
+  const items = buildTeamParams(scope);
+  items.set(timeline ? "timeline_id" : "presentation_id", "eq." + source);
+  if (timeline) items.set("lane_id", "eq." + normalizeUuid(input.rowId));
+  items.set("status", "eq.active");
+  items.set("select", "clip_instance_id");
+  items.set("order", "id.asc");
+  items.set("limit", "500");
+  const ids = new Set();
+  for (let offset = 0; ; offset += 500) {
+    items.set("offset", String(offset));
+    const rows = await selectRows(timeline ? "video_timeline_lane_clips" : "video_presentation_items", items);
+    if (!rows.ok) throw new Error("Playlist items unavailable.");
+    for (const row of rows.payload) {
+      const id = normalizeUuid(row.clip_instance_id);
+      if (!id) return false;
+      ids.add(id);
+    }
+    if (rows.payload.length < 500) break;
+  }
+  if (!ids.size) return false;
+
+  // Read the saved list, not a client-supplied subset or just the sender's visible clips.
+  const viewers = [scope.actorId, ...recipients].map(id => ({ id }));
+  const params = buildTeamParams(scope);
+  params.set("select", "id,created_by,metadata");
+  params.set("status", "eq.active");
+  params.set("archived_at", "is.null");
+  const clipIds = [...ids];
+  for (let i = 0; i < clipIds.length; i += 100) {
+    const batch = clipIds.slice(i, i + 100);
+    params.set("id", "in.(" + batch.join(",") + ")");
+    const clips = await selectRows("video_clip_instances", params);
+    if (!clips.ok) throw new Error("Clips unavailable.");
+    const byId = new Map(clips.payload.map(clip => [clip.id, clip]));
+    if (!batch.every(id => byId.has(id) && viewers.every(actor => canActorViewClip(byId.get(id), actor)))) return false;
+  }
+  return true;
+}
+
 function shareParams(scope) {
   const params = buildTeamParams(scope);
   params.set("operation_type", "eq.playlist.share");
@@ -56,6 +98,9 @@ async function send(team, scope, actor, input) {
   const staff = await playlistStaff(team, scope, recipients);
   if (!recipients.every(id => staff.some(person => person.id === id))) {
     return fail(409, "Staff access changed. Reopen sharing and check your selection.");
+  }
+  if (!await canReadPlaylistClips(scope, source, input, recipients)) {
+    return fail(409, "Some clips are private or unavailable. Nothing was shared.");
   }
   // One atomic delivery to exactly the reviewed people, never a dynamic role grant.
   const key = "playlist:" + scope.actorId + ":" + requestId;

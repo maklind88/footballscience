@@ -37,6 +37,13 @@ function pathFor(marker, pitch, origins, destinations) {
 export function trainingTransition(surface, origins, destinations, animate) {
   const board = surface.querySelector(".session-training-view");
   if (!board) return null;
+  // A new service (or an unopposed run without a ball) starts a new
+  // repetition. Cut to that setup instead of tweening backwards through it.
+  const balls = (items) => [...items.values()].filter((item) => item.type === "ball");
+  if (balls(origins).some((item) => !destinations.has(item.id)) ||
+      balls(destinations).some((item) => !origins.has(item.id))) {
+    return (from) => [{ left: `${from.x}%`, top: `${from.y}%` }];
+  }
   const pitch = board.querySelector(".session-tactical-html-layer").getBoundingClientRect();
   const paths = Array.from(board.querySelectorAll(".session-tactical-marker"),
     (marker) => pathFor(marker, pitch, origins, destinations));
@@ -60,7 +67,7 @@ export function trainingTransition(surface, origins, destinations, animate) {
     const b = { left: `${to.x}%`, top: `${to.y}%` };
     return [
       { ...a, opacity: 1 }, { ...a, opacity: 1, offset: .28 },
-      { ...a, opacity, offset: .4 }, { ...b, opacity, offset: .9 },
+      { ...a, opacity, offset: .4, easing: "cubic-bezier(.32,0,.36,1)" }, { ...b, opacity, offset: .9 },
       { ...b, opacity: 1 },
     ];
   };

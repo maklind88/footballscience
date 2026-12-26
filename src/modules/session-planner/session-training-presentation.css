@@ -1,0 +1,171 @@
+/* Artwork stays on the native metre surface. The captions live outside it. */
+.session-visual-board.session-training-view {
+  --training-grass: #146650;
+  border-radius: 14px;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 50% 35%, #30937344, transparent 78%),
+    repeating-linear-gradient(0deg, #ffffff06 0 7.15%, #0000 7.15% 14.3%),
+    var(--training-grass);
+  box-shadow: inset 0 0 0 1px #032e2833;
+}
+
+.session-training-view.has-training-caption > .session-visual-board-surface:has(.session-pitch-diagram) {
+  inset-block: calc(47% - 50% * var(--training-scale)) calc(53% - 50% * var(--training-scale));
+}
+
+.session-visual-board.session-training-view .session-pitch-diagram {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.session-training-view .session-tactical-svg-layer .session-tactical-dashed-zone:not(.is-selected) {
+  stroke: #def8eaad;
+  stroke-width: calc(.27px / var(--training-scale));
+  stroke-dasharray: none;
+  fill: #ffffff06;
+  pointer-events: stroke;
+  rx: .07px;
+}
+
+.session-training-view .session-tactical-svg-layer .session-tactical-dashed-line:not(.is-selected) {
+  stroke-width: calc(.27px / var(--training-scale));
+  stroke-opacity: .68;
+}
+
+.session-training-view .session-tactical-svg-layer :is(.session-tactical-pass, .session-tactical-arrow):not(.is-selected) {
+  stroke-width: calc(.43px / var(--training-scale));
+  filter: drop-shadow(0 .08px .09px #003c3544);
+}
+
+.session-training-view .session-tactical-svg-layer .session-tactical-arrow[stroke-dasharray] {
+  stroke-dasharray: calc(1.14px / var(--training-scale)) calc(.86px / var(--training-scale));
+}
+
+.session-training-view .session-tactical-marker.session-tactical-player:not(.is-roster-player) {
+  border: 0;
+  background: var(--session-tactical-color);
+  box-shadow:
+    0 0 0 calc(.069 * var(--disc)) #fff,
+    0 0 0 calc(.11 * var(--disc)) #06372f2b,
+    0 calc(.13 * var(--disc)) calc(.21 * var(--disc)) #002e2959;
+}
+
+.session-training-view .session-tactical-player:not(.is-roster-player) .session-tactical-player-badge {
+  font-family: system-ui, sans-serif;
+  color: #fff;
+  font-size: calc(.51 * var(--disc));
+  font-weight: 790;
+  letter-spacing: -.035em;
+  background: none;
+}
+
+.session-training-view .session-tactical-player:not(.is-roster-player) .session-tactical-player-badge.is-wide {
+  font-size: calc(.39 * var(--disc));
+}
+
+.session-training-view .session-tactical-player:not(.is-roster-player) .session-tactical-player-badge.is-long {
+  font-size: calc(1.2 * var(--disc) / var(--session-player-label-length));
+}
+
+.session-training-view .session-tactical-marker.session-tactical-ball {
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 1px 1px #041e20);
+}
+
+.session-training-view :is(.session-tactical-big-goal, .session-tactical-mini-goal) {
+  border-radius: 3% 3% 0 0;
+  border-color: color-mix(in srgb, var(--session-tactical-color) 65%, white);
+  background:
+    repeating-linear-gradient(90deg, #ffffff4a 0 1px, transparent 1px 12.5%),
+    repeating-linear-gradient(0deg, #ffffff4a 0 1px, transparent 1px 33%),
+    #082f3359;
+  box-shadow: 0 1px 4px #06322e38;
+}
+
+.session-training-view .session-tactical-big-goal::before,
+.session-training-view .session-tactical-big-goal::after {
+  display: none;
+}
+
+.session-training-view .session-training-measure {
+  inset: .72em auto auto .85em;
+  color: #e1fff0;
+  border: 1px solid #e0fff22e;
+  border-radius: .42em;
+  background: #062f2f7d;
+  font-weight: 640;
+  letter-spacing: .015em;
+  font-variant-numeric: tabular-nums;
+}
+
+.session-training-caption {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  padding: .76em 1.12em .68em;
+  background: #092f2e;
+  color: #fff;
+  font: 600 2.84cqw/1.22 system-ui, sans-serif;
+  letter-spacing: -.015em;
+  pointer-events: none;
+}
+
+.session-visual-board-mode-full .session-training-caption { font-size: 3.65cqw; }
+.session-training-caption strong { font-weight: 620; }
+.session-training-caption > span:last-child { white-space: nowrap; font-size: .9em; color: #96f2ce; font-variant-numeric: tabular-nums; }
+.session-training-caption b { color: #9abbba; font-weight: 520; }
+.session-training-beats { position: absolute; inset: 0 0 auto; display: flex; gap: 2px; }
+.session-training-beats i { height: max(2px, .4cqw); flex: 1; background: #ffffff21; }
+.session-training-beats i.complete { background: #70ba9d; }
+.session-training-beats i.current { background: #ffd573; }
+.session-library-thumbnail .session-training-caption { display: none; }
+
+/* Keep the action visible while coaches read the exercise. */
+#sessionPlannerWorkspace .session-library-film {
+  min-width: 0;
+  height: clamp(20rem, 52dvh, 39rem);
+}
+
+.session-library-film .session-readonly-viewport {
+  border-radius: 14px;
+  background: #0b3a34;
+}
+
+.session-library-film .session-readonly-controls {
+  padding: .45rem .28rem 0;
+  border: 0;
+  margin-top: .25rem;
+}
+
+@media (width >= 980px) {
+  #sessionPlannerWorkspace .session-library-view-dialog:has(.session-library-film) {
+    width: min(100%, 74rem);
+    padding: 1.3rem;
+    grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    column-gap: 1.6rem;
+    height: min(86dvh, 48rem);
+    overflow: hidden;
+  }
+
+  .session-library-view-dialog:has(.session-library-film) > .session-library-edit-dialog-head { grid-column: 1 / -1; }
+  .session-library-view-dialog:has(.session-library-film) > .session-library-preview-actions { justify-self: end; }
+  #sessionPlannerWorkspace .session-library-view-dialog > .session-library-film { height: 100%; min-height: 0; }
+  .session-library-view-dialog:has(.session-library-film) > .session-library-preview-details {
+    overflow: auto;
+    min-height: 0;
+    padding-right: 1rem;
+    align-content: start;
+    gap: 1rem;
+    scrollbar-width: thin;
+  }
+}
+
+.session-training-view .session-tactical-player:not(.is-roster-player) .session-tactical-player-badge.is-light-fill {
+  color: #102b46;
+}

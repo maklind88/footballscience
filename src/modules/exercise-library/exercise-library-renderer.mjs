@@ -373,6 +373,7 @@ ${escapeHtml(option.label)}
     escapeHtml, normalizeFolderExerciseIds, canEdit, readContext,
   });
   const { renderFieldText, renderEditDialog, renderViewDialog } = createExerciseLibraryDetailsRenderer({
+    renderPlayback: options.renderPlayback,
     escapeHtml, getReviewNotes, canEdit, readContext, formatDate, formatTags,
   });
 

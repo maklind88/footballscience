@@ -5,6 +5,7 @@
 @import url("./session-planner-chat-share.css");
 @import url("./session-tacticalboard-layout.css");
 @import url("./session-training-symbols.css");
+@import url("./session-training-presentation.css");
 
 /* The base of the posts is 88% down the art and sits on the goal line. */
 .session-pitch-diagram > .session-pitch-goal-photo.session-pitch-goal-top {

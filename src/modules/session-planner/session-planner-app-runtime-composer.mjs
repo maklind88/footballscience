@@ -1,4 +1,4 @@
-import { getReadonlyTacticalView } from "./session-planner-readonly-playback-renderer.mjs";
+import { getReadonlyTacticalView, renderReadonlyTacticalPlayback } from "./session-planner-readonly-playback-renderer.mjs";
 import {
   createExerciseLibraryActions,
   createExerciseLibraryRenderer,
@@ -280,6 +280,10 @@ export function createSessionPlannerAppRuntimeComposition(deps = {}) {
   });
 
   exerciseLibraryRenderer = createExerciseLibraryRenderer({
+    renderPlayback(exercise) {
+      if (!exercise.tacticalFrames?.some((frame) => frame.elements?.some((item) => item.label === "Training area"))) return "";
+      return renderReadonlyTacticalPlayback(exercise, sessionPlannerRuntimeDelegates.renderSessionPlannerExerciseVisual);
+    },
     renderThumbnail(exercise) {
       const view = getReadonlyTacticalView(exercise);
       if (view.visualImage || !view.tacticalElements.length) return "";

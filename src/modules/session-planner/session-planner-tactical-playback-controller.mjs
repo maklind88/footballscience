@@ -149,7 +149,7 @@ export function createSessionPlannerTacticalPlaybackController({
       segment = position.index;
       const from = frames[segment];
       const to = frames[position.nextIndex];
-      surface.innerHTML = renderVisual({ ...snapshot, tacticalElements: from.elements }, { large: true });
+      surface.innerHTML = renderVisual({ ...snapshot, tacticalActiveFrameId: from.id, tacticalElements: from.elements }, { large: true });
       surface.querySelectorAll(".is-selected").forEach((element) => element.classList.remove("is-selected"));
       if (!win.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches && segment !== position.nextIndex) {
         const destinations = new Map(to.elements.map((element) => [element.id, element]));

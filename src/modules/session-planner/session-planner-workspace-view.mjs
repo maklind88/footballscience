@@ -40,9 +40,11 @@ export function createSessionPlannerWorkspaceView({
       ? deps.getPlayerPlanEvent?.(session.date) : null;
     const focusSharing = previousRenderedSelectedDate === session.date &&
       ui.sessionPlannerWorkspace.querySelector("[data-session-player-sharing]:focus");
+    const libraryPreview = local.sessionPlannerLibraryOpen && local.sessionPlannerLibraryViewExerciseId
+      ? deps.getSessionPlannerLibraryViewExercise?.() : null;
     const retainedPreview = readonlyPlaybackController.retain(
-      local.sessionPlannerVisualPreviewOpen ? block : null,
-  `${local.sessionPlannerState.selectedDate}:${block?.id}`,
+      local.sessionPlannerVisualPreviewOpen ? block : libraryPreview,
+      libraryPreview ? `library-${libraryPreview.id}` : `${local.sessionPlannerState.selectedDate}:${block?.id}`,
     );
     const retainedPreviewFocus = retainedPreview?.contains(document.activeElement) ? document.activeElement : null;
     const selectedDateLabel = getSessionPlannerDateLabel(local.sessionPlannerState.selectedDate, {

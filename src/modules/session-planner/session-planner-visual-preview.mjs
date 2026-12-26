@@ -1,5 +1,5 @@
 import { formatTacticalArea } from "./session-planner-visual-measurements.mjs";
-import { trainingViewStyle } from "./tactical-training-view.mjs";
+import { trainingViewStyle, renderTrainingCaption } from "./tactical-training-view.mjs";
 import { visibleTacticalMarkers } from "./session-planner-tactical-player-identity.mjs";
 import { renderReadonlyTacticalPlayback } from "./session-planner-readonly-playback-renderer.mjs";
 
@@ -108,6 +108,7 @@ style="left: ${left}%; top: ${top}%;"
     const pitchMode = normalizeSessionPlannerTacticalPitchMode(block.tacticalPitchMode);
     const pitchModeOption = getSessionPlannerTacticalPitchModeOption(pitchMode);
     const trainingView = block.visualImage ? "" : trainingViewStyle(elements, block.tacticalFrames);
+    const caption = trainingView && renderTrainingCaption(block, escapeHtml);
     const trainingArea = trainingView && elements.find((item) => item.type === "dashed-zone" && item.label === "Training area");
     const showStatusOnPitch = options.editor && showEditorStatusBesideGoal;
     const showStatusBesideGoal = showStatusOnPitch && !trainingView && !block.visualImage && !pitchModeOption.landscape && pitchMode !== "defending-half";
@@ -139,6 +140,7 @@ style="left: ${left}%; top: ${top}%;"
     const classNames = [
       "session-visual-board",
       trainingView ? "session-training-view" : "",
+      caption ? "has-training-caption" : "",
       block.visualImage ? "has-uploaded-image" : "",
       options.large ? "session-visual-board-large" : "",
       options.editor ? "session-visual-board-editor" : "",
@@ -152,6 +154,7 @@ style="left: ${left}%; top: ${top}%;"
       class="${classNames}"${trainingView ? ` style="${trainingView}"` : ""}
       aria-label="Exercise tactical visual"
     >
+      ${caption || ""}
       ${trainingArea ? `<span class="session-training-measure">${formatTacticalArea(trainingArea, pitchModeOption.dimensions)}</span>` : ""}
       ${showStatusOnPitch && !showStatusBesideGoal ? renderTacticalboardStatus({ placement: "is-pitch-corner" }) : ""}
       <div class="session-visual-board-surface" ${options.editor ? 'data-session-tactical-canvas tabindex="0" role="group" aria-label="Tactical board canvas"' : ""}>

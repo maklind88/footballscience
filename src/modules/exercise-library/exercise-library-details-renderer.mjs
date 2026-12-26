@@ -1,5 +1,5 @@
 export function createExerciseLibraryDetailsRenderer({
-  escapeHtml, getReviewNotes, canEdit, readContext, formatDate, formatTags,
+  renderPlayback, escapeHtml, getReviewNotes, canEdit, readContext, formatDate, formatTags,
 }) {
   function renderFieldText(value, fallback = "Not set") {
     const cleanValue = String(value || "").trim();
@@ -172,6 +172,7 @@ export function createExerciseLibraryDetailsRenderer({
       : isAdmin && isArchived
         ? `<button type="button" class="session-library-restore-button" data-session-restore-library-exercise="${escapeHtml(exercise.id)}">Restore</button>`
         : "";
+    const playback = renderPlayback?.(exercise) || "";
     const details = `${[
       ["Objective", exercise.objective],
       ["Why", exercise.why],
@@ -180,7 +181,7 @@ export function createExerciseLibraryDetailsRenderer({
       ["Principles", exercise.principles],
       ["Pitch", exercise.pitchSize],
     ].map(([label, value]) => renderDetail(label, value)).join("")}${renderReviewNotesPreview(exercise)}`;
-    return `<div class="session-library-edit-dialog-backdrop" data-session-view-dialog><section class="session-library-edit-dialog session-library-view-dialog" role="dialog" aria-modal="true" aria-label="View exercise"><header class="session-library-edit-dialog-head"><div><span>View</span><h3>${escapeHtml(exercise.title || "Untitled Exercise")}</h3></div><button type="button" class="session-library-close-button" data-session-close-view>Close</button></header><div class="session-library-preview-head"><p>${renderFieldText(exercise.focus || exercise.objective, "No description yet.")}</p></div><div class="session-library-preview-actions">${actions}</div><div class="session-library-preview-details">${details}</div></section></div>`;
+    return `<div class="session-library-edit-dialog-backdrop" data-session-view-dialog><section class="session-library-edit-dialog session-library-view-dialog" role="dialog" aria-modal="true" aria-label="View exercise"><header class="session-library-edit-dialog-head"><div><span>View</span><h3>${escapeHtml(exercise.title || "Untitled Exercise")}</h3></div><button type="button" class="session-library-close-button" data-session-close-view>Close</button></header><div class="session-library-preview-head"><p>${renderFieldText(exercise.focus || exercise.objective, "No description yet.")}</p></div><div class="session-library-preview-actions">${actions}</div>${playback ? `<div class="session-library-film">${playback}</div>` : ""}<div class="session-library-preview-details">${details}</div></section></div>`;
   }
 
   return { renderFieldText, renderEditDialog, renderViewDialog };

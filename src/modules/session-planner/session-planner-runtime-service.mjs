@@ -148,6 +148,7 @@ export function createSessionPlannerRuntimeService(deps = {}) {
     getSessionPlannerExerciseReviewNotes: reviewHelpers.getExerciseReviewNotes,
     getSessionPlannerHistoryActionLabelFromModule: deps.getSessionPlannerHistoryActionLabelFromModule,
     getSessionPlannerHistoryActorLabelFromModule: deps.getSessionPlannerHistoryActorLabelFromModule,
+    getSessionPlannerLibraryViewExercise: library.getSessionPlannerLibraryViewExercise,
     getSessionPlannerLibraryEditExercise: library.getSessionPlannerLibraryEditExercise,
     getSessionPlannerLibraryFolderById: library.getSessionPlannerLibraryFolderById,
     getSessionPlannerLibraryNow: blockHelpers.getLibraryNow,

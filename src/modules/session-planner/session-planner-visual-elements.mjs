@@ -2,12 +2,6 @@ import { getTacticalPlayerDisplay } from "./session-planner-tactical-player-iden
 import { renderTacticalBoardSvgElement } from "../tactical-board/index.mjs";
 import { renderTacticalFootball } from "./session-planner-tactical-symbols.mjs";
 
-function hasLightFill(color) {
-  const hex = color.length <= 5 ? color.slice(1).replace(/./g, "$&$&") : color.slice(1);
-  const [red, green, blue] = [0, 2, 4].map(index => parseInt(hex.slice(index, index + 2), 16));
-  return .299 * red + .587 * green + .114 * blue >= 155;
-}
-
 export function createSessionPlannerVisualElements({
   clamp, escapeHtml, getDefaultTacticalColor, getDefaultTacticalLineStyle,
   getSessionPlannerTacticalCurveControlPoint, getSessionPlannerTacticalDefaultCurveControlPoint,
@@ -209,7 +203,7 @@ export function createSessionPlannerVisualElements({
         ${accessibilityAttributes}
         ${display.name ? `title="${escapeHtml(display.name)}"` : ""}
         style="${style} --session-player-label-length: ${Math.max(2, Array.from(playerBadge).length)};"
-      >${playerBadge ? `<span class="session-tactical-player-badge${badgeSizeClass}${hasLightFill(color) ? " is-light-fill" : ""}">${escapeHtml(playerBadge)}</span>` : ""}${display.photoUrl ? `<img class="session-tactical-player-photo" src="${escapeHtml(display.photoUrl)}" alt="" draggable="false" referrerpolicy="no-referrer" decoding="async" onerror="this.hidden=true">` : ""}</span>
+      >${playerBadge ? `<span class="session-tactical-player-badge${badgeSizeClass}">${escapeHtml(playerBadge)}</span>` : ""}${display.photoUrl ? `<img class="session-tactical-player-photo" src="${escapeHtml(display.photoUrl)}" alt="" draggable="false" referrerpolicy="no-referrer" decoding="async" onerror="this.hidden=true">` : ""}</span>
     `;
     }
     return "";

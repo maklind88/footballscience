@@ -48,12 +48,15 @@ test("one directional curve retains its own arrowhead without a second drawing",
   expect(html.match(/marker-end:url\(/g)).toHaveLength(1);
 });
 
-test("training playback distinguishes crossing paths from crossing at the same time", async () => {
-  const { trainingPathsCross } = await import("../src/modules/session-planner/session-training-playback.mjs");
-  const runner = { x: 0, y: 0, width: 5, height: 5, dx: 100, dy: 0 };
-  const defender = { ...runner, x: 50, y: -50, dx: 0, dy: 100 };
-  expect(trainingPathsCross(runner, defender)).toBe(true);
-  expect(trainingPathsCross(runner, { ...defender, y: -20 })).toBe(false);
-  expect(trainingPathsCross(runner, { ...defender, y: 1, dy: 0 })).toBe(true);
-  expect(trainingPathsCross(runner, { ...defender, y: 12, dy: 0 })).toBe(false);
+test("training frames keep the standard pitch with a single editable goal at the top line", () => {
+  const goal = { id: "goal", type: "big-goal", x: 50, y: 0 };
+  const frames = Array.from({ length: 4 }, (_, index) => ({
+    id: String(index), elements: [grid, goal],
+  }));
+  const html = preview([grid, goal], { tacticalFrames: frames });
+  expect(html).toContain("session-pitch-box-top");
+  expect(html).toContain("session-tactical-big-goal");
+  expect(html).not.toContain("session-pitch-goal-top");
+  expect(html).not.toContain("session-training-caption");
+  expect(preview([grid, { ...goal, y: 20 }])).toContain("session-pitch-goal-top");
 });

@@ -179,3 +179,44 @@
   .session-readonly-playback .session-tactical-playback-surface { display: none; }
   .session-readonly-playback.is-previewing-animation .session-readonly-source { visibility: visible; }
 }
+
+/* Keep the action visible while coaches read the exercise. */
+#sessionPlannerWorkspace .session-library-film {
+  min-width: 0;
+  height: clamp(20rem, 52dvh, 39rem);
+}
+
+.session-library-film .session-readonly-viewport {
+  border-radius: 14px;
+  background: var(--fs-surface);
+}
+
+.session-library-film .session-readonly-controls {
+  padding: .45rem .28rem 0;
+  border: 0;
+  margin-top: .25rem;
+}
+
+@media (width >= 980px) {
+  #sessionPlannerWorkspace .session-library-view-dialog:has(.session-library-film) {
+    width: min(100%, 74rem);
+    padding: 1.3rem;
+    grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    column-gap: 1.6rem;
+    height: min(86dvh, 48rem);
+    overflow: hidden;
+  }
+
+  .session-library-view-dialog:has(.session-library-film) > .session-library-edit-dialog-head { grid-column: 1 / -1; }
+  .session-library-view-dialog:has(.session-library-film) > .session-library-preview-actions { justify-self: end; }
+  #sessionPlannerWorkspace .session-library-view-dialog > .session-library-film { height: 100%; min-height: 0; }
+  .session-library-view-dialog:has(.session-library-film) > .session-library-preview-details {
+    overflow: auto;
+    min-height: 0;
+    padding-right: 1rem;
+    align-content: start;
+    gap: 1rem;
+    scrollbar-width: thin;
+  }
+}

@@ -49,12 +49,12 @@ test("a measured exercise plays coaching steps in View without editing the libra
   await page.locator("[data-session-open-library]").first().click();
   await page.locator('[data-session-library-drag-exercise="drill"] [data-session-view-exercise]').click();
   const panel = page.locator(".session-library-film");
-  await expect(panel.locator(".session-training-caption strong")).toHaveText("Scan");
+  await expect(panel.locator("[data-session-tactical-playback-status]")).toHaveText("Frame 1 / 4");
   await panel.locator('[data-session-tactical-playback="play"]').click();
-  await expect(panel.locator(".session-tactical-playback-surface .session-training-caption strong")).toHaveText("Check away");
+  await expect(panel.locator("[data-session-tactical-playback-status]")).toHaveText("Frame 2 / 4");
   await panel.locator('[data-session-tactical-playback="stop"]').click();
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(panel.locator(".session-training-caption strong")).toHaveText("Scan");
+  await expect(panel.locator("[data-session-tactical-playback-status]")).toHaveText("Frame 1 / 4");
   expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(records);
 });

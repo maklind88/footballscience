@@ -240,24 +240,20 @@
   transform: rotate(var(--session-goal-photo-rotation, 0deg));
 }
 
-/* Measured training grids have their own editable touchlines and goals. */
+/* Only the scale changes. Use the regular pitch and its markings. */
 .session-visual-board.session-training-view {
   overflow: clip;
-  background: #88b976;
 }
 
 .session-visual-board.session-training-view > .session-visual-board-surface:has(.session-pitch-diagram) {
   inset: calc(50% - 50% * var(--training-scale));
   width: auto;
   height: auto;
-  border-radius: 0;
-  box-shadow: none;
 }
 
-.session-training-view .session-pitch-diagram > *,
-.session-training-view .session-pitch-diagram::before,
-.session-training-view .session-pitch-diagram::after {
-  display: none;
+/* Keep editable instructions on still frames, clear the paths in motion. */
+.session-tactical-playback-surface .session-training-view :is(.session-tactical-pass, .session-tactical-arrow, .session-tactical-run) {
+  visibility: hidden;
 }
 
 .session-training-view .session-tactical-svg-layer rect {
@@ -272,11 +268,6 @@
   vector-effect: non-scaling-stroke;
   stroke-width: 14px;
   pointer-events: stroke;
-}
-
-.session-training-view .session-pitch-diagram {
-  border-color: transparent;
-  box-shadow: none;
 }
 
 .session-training-view:not(.session-visual-board-editor) {

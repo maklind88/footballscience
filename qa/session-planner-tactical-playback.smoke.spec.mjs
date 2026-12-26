@@ -35,6 +35,15 @@ async function bootBoard(page, { training = false, legacy = false, pitchMode = "
       })),
     }),
   };
+  if (training) {
+    const [first, last] = block.tacticalFrames;
+    const via = structuredClone(first);
+    via.id = "around-post";
+    Object.assign(via.elements[0], { x: 21, y: 53 });
+    Object.assign(via.elements[1], { x: 32, y: 53 });
+    block.tacticalFrames = [first, via, last];
+    frameCount = 3;
+  }
   await page.addInitScript(({ key, date, block }) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ selectedDate: date, sessions: {
       [date]: { id: `session-${date}`, date, title: "QA Training", selectedBlockId: block.id, blocks: [block] },
@@ -307,13 +316,21 @@ test("measured training goals track pitch width and players do not slide through
     expect(metres[0]).toBeCloseTo(7.32, 2);
     expect(metres[1]).toBeCloseTo(1.5, 2);
   }
-  await seek(modal, .65);
+  await expect(editor.locator(".session-pitch-box-top")).toBeVisible();
   const preview = modal.locator(".session-tactical-playback-surface");
-  await expect(preview.locator(markerSelector)).toHaveCSS("opacity", "0");
-  await expect(preview.locator(".session-tactical-arrow")).toHaveCSS("opacity", "0");
-  await expect(preview.locator(".session-tactical-pole")).toHaveCSS("opacity", "1");
+  for (const [fraction, left, top] of [[.25, 20.5, 46.5], [.5, 21, 53], [.75, 28, 54]]) {
+    await seek(modal, fraction);
+    const player = preview.locator(markerSelector);
+    await expect(player).toHaveCSS("opacity", "1");
+    await expect(preview.locator(".session-tactical-ball")).toHaveCSS("opacity", "1");
+    await expect(preview.locator(".session-tactical-arrow")).toBeHidden();
+    expect(await percentage(player)).toBeCloseTo(left, 1);
+    expect(await percentage(player, "top")).toBeCloseTo(top, 1);
+    const p = await player.boundingBox();
+    const pole = await preview.locator(".session-tactical-pole").boundingBox();
+    expect(p.x + p.width < pole.x || p.y > pole.y + pole.height).toBe(true);
+  }
   await seek(modal, 1);
-  await expect(preview.locator(markerSelector)).toHaveCSS("opacity", "1");
   expect(await percentage(preview.locator(markerSelector))).toBeCloseTo(35, 1);
   expect(errors).toEqual([]);
 });

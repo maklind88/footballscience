@@ -106,6 +106,7 @@ export function bindProfileStaffRuntimeBindings(deps = {}) {
         const values = actions.getPlatformFormValues?.(todoForm);
         if (!user || !values.title) return;
         actions.createDashboardTask?.({ title: values.title, assignedTo: user.id, scope: "personal" });
+        todoForm.reset?.();
         actions.refreshDashboardSurfaces?.();
         return;
       }

@@ -1,0 +1,366 @@
+/* Personal profile. Size the layout against the space beside the sidebar. */
+#profileWorkspace {
+  container: profile / inline-size;
+  --profile-gutter: clamp(16px, 2.2cqi, 26px);
+}
+
+#profileWorkspace .profile-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(310px, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+
+#profileWorkspace .workspace-top-card { grid-column: 1 / -1; }
+
+#profileWorkspace :is(#profileForm, .profile-todo-card) {
+  min-width: 0;
+  margin: 0;
+  border-radius: 16px;
+  border: 1px solid var(--fs-border);
+  background: var(--fs-bg-elevated);
+  box-shadow: var(--fs-shadow-soft);
+  backdrop-filter: none;
+}
+
+#profileWorkspace #profileForm {
+  display: block;
+  padding: 0;
+}
+
+#profileWorkspace .profile-identity {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: 22px var(--profile-gutter);
+  border-radius: 15px 15px 0 0;
+  background: linear-gradient(112deg, #11223b 10%, #163454 68%, #1c4964);
+}
+
+#profileWorkspace .profile-pitch {
+  position: absolute;
+  z-index: -1;
+  right: -62px;
+  top: 50%;
+  width: 430px;
+  max-width: none;
+  transform: translateY(-50%);
+  color: #acdfff;
+  opacity: .19;
+  pointer-events: none;
+}
+
+#profileWorkspace .profile-avatar {
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  overflow: hidden;
+  border: 3px solid white;
+  background: #e2edff;
+  color: #163454;
+  font-size: 1.75rem;
+  letter-spacing: -.04em;
+}
+
+#profileWorkspace .profile-avatar.has-photo { background: #fff; }
+#profileWorkspace .profile-bio { overflow-wrap: anywhere; }
+
+#profileWorkspace .profile-title {
+  margin: 0;
+  font-size: clamp(1.4rem, 2.4cqi, 1.8rem);
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -.035em;
+  color: white;
+}
+
+#profileWorkspace .profile-bio p {
+  margin: 4px 0 0;
+  color: #d3e2f5;
+  font-size: .92rem;
+  line-height: 1.35;
+}
+
+#profileWorkspace .profile-access {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px;
+  color: #a9d7ff;
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+#profileWorkspace .profile-photo-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#profileWorkspace #profileForm .profile-upload-button,
+#profileWorkspace #profileForm [data-profile-remove-photo] {
+  display: inline-flex;
+  width: auto;
+  min-height: 40px;
+  padding: 0 13px;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  box-shadow: none;
+  font-size: .85rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#profileWorkspace .profile-upload-button {
+  background: #fff;
+  color: #132843;
+}
+
+#profileWorkspace .profile-upload-button span { color: inherit; font: inherit; }
+#profileWorkspace .profile-upload-button:hover { background: #e3efff; }
+
+#profileWorkspace #profileForm [data-profile-remove-photo] {
+  width: 40px;
+  padding: 0;
+  background: #142b46;
+  border-color: #ffffff59;
+  color: white;
+}
+
+#profileWorkspace #profileForm [data-profile-remove-photo]:hover {
+  color: #ffd6d6;
+  background: #592736;
+}
+
+#profileWorkspace .profile-photo-controls :is(label:focus-within, button:focus-visible) {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+
+#profileWorkspace .profile-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0 var(--profile-gutter);
+  padding: 22px 0;
+  gap: 16px 18px;
+}
+
+#profileWorkspace .profile-team {
+  border-top: 1px solid var(--fs-border);
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.35fr);
+}
+
+#profileWorkspace :is(.profile-details h3, .profile-todo-card h2, .profile-completed-todos h3) {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--fs-text-strong);
+  font-size: 1.0625rem;
+  letter-spacing: -.025em;
+  line-height: 1.25;
+}
+
+#profileWorkspace .profile-details label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+#profileWorkspace .profile-details label > span,
+#profileWorkspace .profile-actions span {
+  font-weight: 600;
+  color: var(--fs-text-muted);
+  font-size: .8125rem;
+}
+
+#profileWorkspace :is(.profile-details, .profile-todo-form) input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--fs-input-border);
+  border-radius: 9px;
+  background: var(--fs-input-bg);
+  color: var(--fs-text-strong);
+  font-size: .9rem;
+  line-height: 1.35;
+  font-weight: 500;
+}
+
+#profileWorkspace :is(.profile-details, .profile-todo-form) input:focus {
+  border-color: var(--fs-control-action);
+  box-shadow: 0 0 0 3px var(--fs-focus-ring);
+  outline: none;
+}
+
+#profileWorkspace .profile-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px var(--profile-gutter);
+  border-top: 1px solid var(--fs-border);
+}
+
+#profileWorkspace .profile-actions span { margin-right: auto; }
+#profileWorkspace .profile-actions small { display: block; margin-top: 4px; font-size: .78rem; font-weight: 450; }
+#profileWorkspace .profile-actions [hidden] { display: none; }
+
+#profileWorkspace :is(.profile-actions, .profile-todo-form) button {
+  min-height: 42px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--fs-button-primary-bg);
+  color: var(--fs-button-primary-text);
+  box-shadow: none;
+  font-size: .9rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+#profileWorkspace .profile-actions button[type="submit"] { min-width: 100px; }
+#profileWorkspace .profile-actions button[type="reset"] {
+  background: transparent;
+  color: var(--fs-text);
+}
+#profileWorkspace .profile-actions button[type="reset"]:hover { background: var(--fs-surface-muted); }
+#profileWorkspace .is-primary:hover { filter: brightness(1.16); }
+
+#profileWorkspace .profile-todo-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 22px;
+  gap: 18px;
+}
+
+#profileWorkspace .profile-todo-card > header {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+#profileWorkspace .profile-todo-card h2 { font-size: 1.2rem; }
+
+#profileWorkspace .profile-todo-card header span {
+  padding: 5px 10px;
+  border-radius: 20px;
+  color: var(--fs-control-selection-text);
+  background: var(--fs-control-selection);
+  font-size: .78rem;
+  font-weight: 650;
+}
+
+#profileWorkspace .profile-todo-form {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+#profileWorkspace .profile-tasks-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  border-top: 1px solid var(--fs-border);
+  padding: 28px 0 16px;
+  text-align: center;
+  font-size: .95rem;
+}
+
+#profileWorkspace .profile-tasks-empty svg {
+  color: var(--fs-control-selection-text);
+  margin-bottom: 6px;
+}
+
+#profileWorkspace .profile-tasks-empty p,
+#profileWorkspace .profile-completed-todos h3 {
+  margin: 0;
+  font-size: .84rem;
+  color: var(--fs-text-muted);
+}
+
+#profileWorkspace .profile-completed-todos {
+  border-top: 1px solid var(--fs-border);
+  padding-top: 16px;
+  opacity: 1;
+}
+
+#profileWorkspace .dashboard-task-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+#profileWorkspace .dashboard-task-row .dashboard-task-toggle {
+  padding: 0;
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--fs-border-strong);
+  box-shadow: none;
+}
+#profileWorkspace .dashboard-task-row.is-done .dashboard-task-toggle {
+  border-color: var(--fs-success);
+  background: var(--fs-success-soft);
+}
+#profileWorkspace .dashboard-task-row.is-done .dashboard-task-toggle span {
+  width: 7px;
+  height: 12px;
+  transform: translateY(-1px) rotate(45deg);
+  border: solid var(--fs-success);
+  border-width: 0 2px 2px 0;
+  border-radius: 0;
+  background: transparent;
+}
+#profileWorkspace .profile-tasks-empty:has(+ .profile-completed-todos) { padding: 18px 0 0; }
+#profileWorkspace .profile-tasks-empty:has(+ .profile-completed-todos) :is(svg, p) { display: none; }
+#profileWorkspace .dashboard-task-copy { gap: 4px; }
+#profileWorkspace .dashboard-task-copy small { color: var(--fs-text-muted); }
+#profileWorkspace .dashboard-task-row.is-done .dashboard-task-copy { opacity: 1; }
+#profileWorkspace .dashboard-task-row .dashboard-row-action { grid-column: auto; }
+
+body.is-dark-mode #profileWorkspace .profile-todo-card { background: var(--fs-surface); }
+body.is-dark-mode #profileWorkspace .profile-upload-button {
+  background: var(--fs-control-action);
+  color: var(--fs-control-action-text);
+}
+body.is-dark-mode #profileWorkspace .profile-upload-button:hover { background: var(--fs-control-action-hover); }
+body.is-dark-mode #profileWorkspace .profile-upload-button svg { color: var(--fs-control-action-text); }
+
+@container profile (max-width: 990px) {
+  #profileWorkspace .profile-team { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #profileWorkspace .profile-team label:last-child { grid-column: 1 / -1; }
+  #profileWorkspace .profile-todo-card { padding: 16px; }
+}
+
+@container profile (max-width: 860px) {
+  #profileWorkspace .profile-shell { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
+
+@container profile (max-width: 560px) {
+  #profileWorkspace .profile-identity {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 16px;
+    padding-block: 18px;
+  }
+  #profileWorkspace .profile-avatar { width: 74px; height: 74px; font-size: 1.4rem; }
+  #profileWorkspace .profile-photo-controls { grid-column: 1 / -1; }
+  #profileWorkspace #profileForm .profile-upload-button { flex: 1; }
+  #profileWorkspace .profile-details { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px 0; }
+  #profileWorkspace :is(.profile-details, .profile-todo-form) input { font-size: 1rem; }
+  #profileWorkspace .profile-actions { flex-wrap: wrap; }
+  #profileWorkspace .profile-actions span { width: 100%; }
+  #profileWorkspace .profile-actions button { flex: 1; padding: 0 8px; }
+  #profileWorkspace .profile-todo-form button { padding: 0 12px; }
+  #profileWorkspace .dashboard-task-row { grid-template-columns: auto minmax(0, 1fr); }
+  #profileWorkspace .dashboard-task-row .dashboard-row-action { grid-column: 2; justify-self: start; }
+}

@@ -7,6 +7,31 @@ import { mountStaffDirectorySearch } from "../staff/staff-directory-search.mjs";
 const staffNameOrder = new Intl.Collator(undefined, { sensitivity: "base" });
 const getStaffViewScope = (user) => JSON.stringify([user?.id, user?.role, user?.status, user?.clubId, user?.teamId]);
 
+// Task updates redraw both cards. Carry edits across that one redraw only,
+// and never replace a newer value supplied by the account store.
+function mountProfileEdits(workspace, previous) {
+  const form = workspace.querySelector?.("#profileForm");
+  if (!form) return;
+  const task = previous?.querySelector("#profileTodoForm input")?.value;
+  if (task) workspace.querySelector("#profileTodoForm input").value = task;
+  const previousForm = previous?.querySelector("#profileForm");
+  const fields = [...form.querySelectorAll("input[name]")];
+  for (const field of fields) {
+    const old = previousForm?.elements.namedItem(field.name);
+    if (old && old.defaultValue === field.defaultValue && old.value !== old.defaultValue) {
+      field.value = old.value;
+    }
+  }
+  const indicators = form.querySelectorAll("[data-profile-dirty]");
+  const setDirty = (dirty) => {
+    for (const item of indicators) item.hidden = !dirty;
+  };
+  const refresh = () => setDirty(fields.some(field => field.value !== field.defaultValue));
+  form.addEventListener("input", refresh);
+  form.addEventListener("reset", () => setDirty(false));
+  refresh();
+}
+
 export function createProfileStaffWorkspaceController(deps = {}) {
   const {
     getActiveWorkspaceId = () => "",
@@ -34,6 +59,7 @@ export function createProfileStaffWorkspaceController(deps = {}) {
   } = deps;
   let profileWorkspaceFlashMessage = "";
   let profileWorkspaceFlashTimer = null;
+  let profileViewScope = "";
   const playerRequestsInbox = createPlayerAccountRequestsInbox({ getActiveWorkspaceId, getCurrentUser, getPlayerProfilesState: deps.getPlayerProfilesState, win });
   let accountView = "staff";
   let accountViewScope = "";
@@ -127,9 +153,7 @@ export function createProfileStaffWorkspaceController(deps = {}) {
     profileWorkspaceFlashTimer = win.setTimeout(() => {
       profileWorkspaceFlashTimer = null;
       profileWorkspaceFlashMessage = "";
-      if (getActiveWorkspaceId() === "my-profile") {
-        renderProfileWorkspace();
-      }
+      getUi().profileWorkspace?.querySelector?.("#profileForm .platform-inline-toast")?.remove();
     }, 5000);
     return profileWorkspaceFlashMessage;
   }
@@ -139,13 +163,23 @@ export function createProfileStaffWorkspaceController(deps = {}) {
     if (!ui.profileWorkspace) return;
     const user = getCurrentUser();
     if (!user) {
+      profileViewScope = "";
+      profileWorkspaceFlashMessage = "";
       ui.profileWorkspace.innerHTML = "";
       return;
     }
+    const scope = JSON.stringify([getStaffViewScope(user), user.organizationId ?? user.organization_id]);
+    const sameAccount = Boolean(user.id) && scope === profileViewScope;
+    if (!sameAccount) profileWorkspaceFlashMessage = "";
+    profileViewScope = scope;
+    const previous = sameAccount && getActiveWorkspaceId() === "my-profile"
+      ? ui.profileWorkspace.querySelector?.(".profile-shell") : null;
     const users = getUsers();
     const personalTasks = readDashboardTasks().filter(
       (task) => task.assignedTo === user.id && task.createdBy === user.id && task.scope === "personal"
     );
+    // The next account refresh can check the chat dock before the shell observer runs.
+    const tools = ui.profileWorkspace.querySelector?.(".workspace-top-card > .platform-masthead");
     ui.profileWorkspace.innerHTML = profileWorkspaceRenderer.renderWorkspace({
       user,
       users,
@@ -154,6 +188,8 @@ export function createProfileStaffWorkspaceController(deps = {}) {
       hasProfilePhoto: Boolean(getUserProfileImageUrl(user)),
       message: getProfileWorkspaceMessage(message),
     });
+    if (tools) ui.profileWorkspace.querySelector(".workspace-top-card__identity").after(tools);
+    mountProfileEdits(ui.profileWorkspace, previous);
   }
 
   function renderStaffWorkspace(message = "") {

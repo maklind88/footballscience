@@ -135,7 +135,7 @@ public final class PlayerActivity extends Activity {
     @Override protected void onPause() { foreground = false; player.onPause(); super.onPause(); }
     @Override protected void onDestroy() {
         generation++;
-        ((ViewGroup) player.getParent()).removeView(player);
+        if (player.getParent() instanceof ViewGroup group) group.removeView(player);
         player.destroy();
         super.onDestroy();
     }

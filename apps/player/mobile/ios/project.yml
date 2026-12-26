@@ -14,7 +14,7 @@ targets:
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: FS Player
-        INFOPLIST_KEY_NSHealthShareUsageDescription: Read your Oura sleep to fill in last night’s duration. Only your reviewed total and source are shared with Performance staff when you send Wellness.
+        INFOPLIST_KEY_NSHealthShareUsageDescription: Read Oura sleep for your daily total. If you separately enable sharing, FS Player sends the duration and source to Performance staff even without Wellness.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         CODE_SIGN_ENTITLEMENTS: FSPlayer.entitlements

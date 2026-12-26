@@ -16,8 +16,8 @@ final class HealthReader {
         let predicate = HKQuery.predicateForSamples(withStart: night.start, end: night.end)
         let query = HKSampleQuery(sampleType: sleep, predicate: predicate, limit: 4096, sortDescriptors: nil) {
             _, results, error in
-            let asleep: Set<Int> = [HKCategoryValueSleepAnalysis.asleepUnspecified, .asleepCore,
-                                    .asleepDeep, .asleepREM].map(\.rawValue).reduce(into: []) { $0.insert($1) }
+            let asleep = Set([HKCategoryValueSleepAnalysis.asleepUnspecified, .asleepCore,
+                              .asleepDeep, .asleepREM].map(\.rawValue))
             var minutes: Int?
             if error == nil, let samples = results as? [HKCategorySample], samples.count < 4096 {
                 let spans = samples.compactMap { sample -> DateInterval? in

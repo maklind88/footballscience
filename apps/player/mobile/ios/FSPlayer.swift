@@ -87,7 +87,7 @@ final class PlayerController: UIViewController, WKNavigationDelegate, WKScriptMe
         guard UIApplication.shared.applicationState == .active else { reply("empty"); return }
         if request["action"] == "connect", presentedViewController == nil {
             let prompt = UIAlertController(title: "Use Oura via Apple Health?",
-                message: "Only connect your own phone. FS Player will read your sleep to fill in Wellness. Review the duration and source before sharing with your Performance staff. You can disconnect in Profile.",
+                message: "Only connect your own phone. Allow access to your Oura sleep on this phone. Sharing your daily duration and source with Performance staff requires a separate choice in FS Player. You can stop sharing in Profile.",
                 preferredStyle: .alert)
             prompt.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in reply("off") })
             prompt.addAction(UIAlertAction(title: "Continue", style: .default) { _ in

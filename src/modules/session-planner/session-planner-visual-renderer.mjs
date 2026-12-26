@@ -188,6 +188,7 @@ export function createSessionPlannerVisualRenderer(options = {}) {
     if (!getState().tacticalboardOpen || !block) {
       return "";
     }
+    const boardTitle = escapeHtml(block.title || "Exercise Board");
     const lineStyleOptions = ["solid", "dashed", "dotted"]
       .map((lineStyle) => `
       <option value="${lineStyle}"${getState().lineStyle === lineStyle ? " selected" : ""}>
@@ -242,7 +243,7 @@ export function createSessionPlannerVisualRenderer(options = {}) {
         <header class="session-library-modal-head">
           <div${showEditorStatusBesideGoal ? ' class="session-tacticalboard-title-with-pitch-status"' : ""}>
             <span>Tacticalboard</span>
-            <h2>${escapeHtml(block.title || "Exercise Board")}</h2>
+            <h2${showEditorStatusBesideGoal ? ` title="${boardTitle}"` : ""}>${boardTitle}</h2>
             ${showEditorStatusBesideGoal ? "" : renderTacticalboardStatus({
               pitchLabel: options.showPitchDimensionsInSelect ? "" : pitchMeasurementLabel,
             })}

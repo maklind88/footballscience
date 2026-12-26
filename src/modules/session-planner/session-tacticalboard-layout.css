@@ -18,6 +18,22 @@
   padding-bottom: .78rem;
 }
 
+#sessionPlannerWorkspace .session-tacticalboard-modal {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: .5rem;
+  padding-block: .75rem;
+}
+
+#sessionPlannerWorkspace .session-tacticalboard-modal .session-library-modal-head {
+  gap: .75rem;
+  padding-bottom: 0;
+}
+
+#sessionPlannerWorkspace .session-tacticalboard-modal .session-tactical-playback {
+  padding-block: .25rem;
+  margin-bottom: 0;
+}
+
 .session-tactical-playback {
   display: flex;
   align-items: center;
@@ -119,8 +135,12 @@
 }
 
 .session-tacticalboard-title-with-pitch-status {
-  /* Keep the original status row's height so the pitch stays in place. */
-  padding-block-end: 2.14rem;
+  min-width: 0;
+}
+
+.session-tacticalboard-title-with-pitch-status > span {
+  display: block;
+  line-height: 1.25;
 }
 
 .session-tacticalboard-status-strip:is(.is-beside-goal, .is-pitch-corner) {
@@ -323,12 +343,12 @@
   background: var(--fs-panel-bg-strong);
 }
 
-.session-library-board-host .session-library-modal-head,
-.session-library-board-host .session-tacticalboard-title-with-pitch-status {
+.session-library-board-host .session-library-modal-head {
   padding-block-end: 0;
   min-width: 0;
 }
 
+.session-tacticalboard-title-with-pitch-status h2,
 .session-library-board-host .session-library-modal-head h2 {
   font-size: clamp(1rem, 1.6vw, 1.45rem);
   line-height: 1.2;

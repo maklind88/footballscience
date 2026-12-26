@@ -26,10 +26,10 @@ const readBlock = (page) => page.evaluate(({ key, date }) =>
   JSON.parse(localStorage.getItem(key)).sessions[date].blocks[0], { key, date });
 const readRaw = (page) => page.evaluate((key) => localStorage.getItem(key), key);
 
-async function boot(page, pitchMode = "full", { diagram = "empty", visualImage = "", elements: customElements } = {}) {
+async function boot(page, pitchMode = "full", { title = "Tactical tools QA", diagram = "empty", visualImage = "", elements: customElements } = {}) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.addInitScript(({ key, date, pitchMode, diagram, visualImage, customElements }) => {
+  await page.addInitScript(({ key, date, pitchMode, title, diagram, visualImage, customElements }) => {
     if (localStorage.getItem(key)) return;
     const elements = customElements ?? [
       { id: "goal", type: "mini-goal", x: 30, y: 70, rotation: 0 },
@@ -37,14 +37,14 @@ async function boot(page, pitchMode = "full", { diagram = "empty", visualImage =
       { id: "ball", type: "ball", x: 45, y: 70 },
       { id: "player", type: "blue-player", x: 40, y: 70, playerNumber: "9" },
     ];
-    const block = { id: "tools", title: "Tactical tools QA", label: "Block 1", minutes: 15, diagram, visualImage,
+    const block = { id: "tools", title, label: "Block 1", minutes: 15, diagram, visualImage,
       tacticalPitchMode: pitchMode, tacticalElements: elements, tacticalActiveFrameId: "f1",
       tacticalFrames: [{ id: "f1", label: "Frame 1", elements },
         { id: "f2", label: "Frame 2", elements: elements.map((el) => ({ ...el, x: el.x + 2 })) }] };
     localStorage.setItem(key, JSON.stringify({ selectedDate: date, sessions: {
       [date]: { id: "session-tools", date, title: "QA Training", selectedBlockId: block.id, blocks: [block] },
     } }));
-  }, { key, date, pitchMode, diagram, visualImage, customElements });
+  }, { key, date, pitchMode, title, diagram, visualImage, customElements });
   await page.goto("/?workspace=session-planner", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__footballScienceAppReady && document.body.dataset.appReady === "true");
   await page.locator("[data-session-open-tacticalboard]").click();
@@ -63,6 +63,30 @@ async function stableHover(page, locator) {
   expect(after.y).toBeCloseTo(before.y, 1);
   return after;
 }
+
+test("the compact header leaves room for the pitch and keeps long exercise names accessible", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  const title = "Position Specific - Technical & Passing";
+  const { modal } = await boot(page, "full", { title, elements: [] });
+  const heading = modal.getByRole("heading", { name: title, exact: true });
+  await expect(heading).toHaveAttribute("title", title);
+  const playback = modal.locator(".session-tactical-playback");
+  const canvas = modal.locator("[data-session-tactical-canvas-wrap]");
+  const bounds = await canvas.boundingBox();
+  expect(bounds.height).toBeGreaterThan(550);
+  expect(bounds.width).toBeGreaterThan(800);
+  await page.screenshot({ path: testInfo.outputPath("compact-header.png") });
+  for (const width of [1470, 390]) {
+    await page.setViewportSize({ width, height: 763 });
+    const titleBox = await heading.boundingBox();
+    const bar = await playback.boundingBox();
+    const gap = bar.y - titleBox.y - titleBox.height;
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(16);
+    await expect(modal.getByRole("button", { name: "Close tacticalboard" })).toBeInViewport();
+    expect(await modal.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  }
+});
 
 test("Pitch view shows the current plan dimensions and restores them on reload", async ({ page }) => {
   await page.setViewportSize({ width: 1418, height: 754 });
@@ -348,7 +372,10 @@ test("short Tacticalboard windows scroll to the last tool independently of the p
   const canvas = modal.locator("[data-session-tactical-canvas-wrap]");
   const before = await canvas.boundingBox();
   const saved = await readRaw(page);
-  await erase.scrollIntoViewIfNeeded();
+  await expect(erase).toBeInViewport();
+  const lastTool = toolbox.locator("[data-session-tactical-tool]").last();
+  await lastTool.scrollIntoViewIfNeeded();
+  await expect(lastTool).toBeInViewport({ ratio: .95 });
   expect(await toolbox.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
   expect((await canvas.boundingBox()).y).toBeCloseTo(before.y, 0);
   await erase.click();

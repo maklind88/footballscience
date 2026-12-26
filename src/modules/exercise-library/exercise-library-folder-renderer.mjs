@@ -1,3 +1,5 @@
+import { libraryIcon } from "./exercise-library-icons.mjs";
+
 export function createExerciseLibraryFolderRenderer({
   escapeHtml, normalizeFolderExerciseIds, canEdit, readContext,
 }) {
@@ -12,7 +14,7 @@ export function createExerciseLibraryFolderRenderer({
       ${options.drop ? `data-session-library-folder-drop="${escapeHtml(folderId)}"` : ""}
       aria-pressed="${isSelected ? "true" : "false"}"
     >
-      <span>${escapeHtml(label)}</span>
+      <span>${libraryIcon(folderId)}${escapeHtml(label)}</span>
       <small>${count}</small>
     </button>
   `;

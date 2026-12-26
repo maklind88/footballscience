@@ -1,4 +1,5 @@
 @import url("./exercise-library-edit.css");
+@import url("./exercise-library-browse.css");
 
 #sessionPlannerWorkspace [data-session-library-overlay] > .session-library-modal {
   container: exercise-library / inline-size;

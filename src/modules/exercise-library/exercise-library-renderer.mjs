@@ -1,6 +1,7 @@
 import { normalizeExerciseLibraryTimestamp, sessionPlannerLibrarySortOptions } from "./exercise-library-state.mjs";
 import { createExerciseLibraryFolderRenderer } from "./exercise-library-folder-renderer.mjs";
 import { createExerciseLibraryDetailsRenderer } from "./exercise-library-details-renderer.mjs";
+import { libraryIcon } from "./exercise-library-icons.mjs";
 
 function defaultEscapeHtml(value) {
   return String(value ?? "")
@@ -174,21 +175,25 @@ ${escapeHtml(option.label)}
   function getCountLabel(count) {
     const context = readContext();
     if (context.isWarmUpLibrary) return `${count} warm-up template${count === 1 ? "" : "s"}`;
+    if (context.selectedFolderId === "all" && !context.searchQuery &&
+        !context.getFilterValues("phase").length && !context.getFilterValues("subPhase").length) return "";
     const statusLabel = context.archiveView === "archived" ? "archived " : "";
     const folderName = context.getFolderName();
     const folderLabel = context.selectedFolderId === "all" ? "" : ` in ${folderName}`;
     return `${count} ${statusLabel}exercise${count === 1 ? "" : "s"}${folderLabel}`;
   }
 
-  function renderActionButton(exercise, label, dataAttribute, className = "session-library-secondary-button", value = exercise.id) {
-    return `<button type="button" class="${className}" ${dataAttribute}="${escapeHtml(value)}">${escapeHtml(label)}</button>`;
+  function renderActionButton(exercise, label, dataAttribute, className = "session-library-secondary-button") {
+    return `<button type="button" class="${className}" ${dataAttribute}="${escapeHtml(exercise.id)}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">
+      ${libraryIcon(label)}${label === "Archive" ? "" : `<span>${escapeHtml(label)}</span>`}
+    </button>`;
   }
 
   function renderRowActions(exercise, selectedFolder) {
     const context = readContext();
     const isArchived = context.isExerciseArchived(exercise);
     const removeButton = context.canRemoveFromSelectedFolder(exercise)
-      ? `<button type="button" class="session-library-secondary-button" data-session-remove-library-exercise-from-folder="${escapeHtml(exercise.id)}" data-session-remove-library-folder="${escapeHtml(selectedFolder?.id || context.selectedFolderId)}">Remove from folder</button>`
+      ? `<button type="button" class="session-library-secondary-button" data-session-remove-library-exercise-from-folder="${escapeHtml(exercise.id)}" data-session-remove-library-folder="${escapeHtml(selectedFolder?.id || context.selectedFolderId)}" aria-label="Remove from folder" title="Remove from folder">${libraryIcon("remove")}</button>`
       : "";
     return `<div class="session-library-actions">${isArchived
     ? `${renderActionButton(exercise, "View", "data-session-view-exercise")}${renderActionButton(exercise, "Restore", "data-session-restore-library-exercise", "session-library-restore-button")}`
@@ -204,7 +209,7 @@ ${escapeHtml(option.label)}
           ${exercise.focus ? `<p class="session-warm-up-library-setup">${renderFieldText(exercise.focus)}</p>` : ""}
         </div>
         <div class="session-library-row-meta"><span>${escapeHtml(exercise.minutes)} min</span></div>
-        ${canManageWarmUp ? `<div class="session-library-actions">${renderActionButton(exercise, "Use", "data-session-use-exercise", "session-library-use-button")}</div>` : ""}
+        ${canManageWarmUp ? `<div class="session-library-actions"><button type="button" class="session-library-use-button" data-session-use-exercise="${escapeHtml(exercise.id)}">Use</button></div>` : ""}
       </article>
     `).join("");
   }
@@ -223,8 +228,26 @@ ${escapeHtml(option.label)}
       const visual = options.renderThumbnail?.(exercise);
       const thumbnail = visual
         ? `<div class="session-library-thumbnail" inert aria-hidden="true">${visual}</div>`
-        : "";
-      return `<article class="session-library-item${isArchived ? " is-archived" : ""}" data-session-library-drag-exercise="${escapeHtml(exercise.id)}" draggable="${isAdmin && !isArchived ? "true" : "false"}"><div class="session-library-item-main">${thumbnail}<strong>${escapeHtml(exercise.title || "Untitled Exercise")}</strong><div class="session-library-tags"><span>${escapeHtml(getMultiValueSummary(exercise.phase, "No phase"))}</span><span>${escapeHtml(getMultiValueSummary(exercise.subPhase, "No sub-phase"))}</span>${reviewNoteCount ? `<span>${reviewNoteCount} review note${reviewNoteCount === 1 ? "" : "s"}</span>` : ""}${isArchived ? `<span class="session-library-archive-chip">Archived</span>` : ""}</div></div><div class="session-library-row-meta"><span>${escapeHtml(durationLabel)}</span><span>${escapeHtml(metaDate)}</span></div>${isAdmin ? renderRowActions(exercise, selectedFolder) : ""}</article>`;
+        : `<div class="session-library-placeholder" aria-hidden="true">${libraryIcon("pitch")}</div>`;
+      const title = escapeHtml(exercise.title || "Untitled Exercise");
+      return `<article class="session-library-item${isArchived ? " is-archived" : ""}"
+        data-session-library-drag-exercise="${escapeHtml(exercise.id)}" draggable="${isAdmin && !isArchived ? "true" : "false"}">
+        <div class="session-library-item-main">
+          ${thumbnail}
+          <strong title="${title}">${title}</strong>
+          <div class="session-library-tags">
+            <span>${escapeHtml(getMultiValueSummary(exercise.phase, "No phase"))}</span>
+            <span>${escapeHtml(getMultiValueSummary(exercise.subPhase, "No sub-phase"))}</span>
+            ${reviewNoteCount ? `<span>${reviewNoteCount} review note${reviewNoteCount === 1 ? "" : "s"}</span>` : ""}
+            ${isArchived ? '<span class="session-library-archive-chip">Archived</span>' : ""}
+          </div>
+        </div>
+        <div class="session-library-row-meta">
+          <span>${libraryIcon("clock")}${escapeHtml(durationLabel)}</span>
+          <span title="${isArchived ? "Archived" : "Last updated"}">${escapeHtml(metaDate)}</span>
+        </div>
+        ${isAdmin ? renderRowActions(exercise, selectedFolder) : ""}
+      </article>`;
     }).join("");
   }
 
@@ -236,18 +259,17 @@ ${escapeHtml(option.label)}
     const filteredExercises = context.getFilteredExercises();
     const isWarmUp = context.isWarmUpLibrary;
     const title = isWarmUp ? "Warm Up Library" : "Exercise Library";
+    const count = `<span class="session-library-count" role="status">${escapeHtml(getCountLabel(filteredExercises.length))}</span>`;
     return `
-    <div class="session-library-overlay" data-session-library-overlay>
+    <div class="session-library-overlay${isWarmUp ? "" : " session-exercise-library"}" data-session-library-overlay>
       <section class="session-library-modal${isWarmUp ? " session-warm-up-library-modal" : ""}" role="dialog" aria-modal="true" aria-label="${title}">
         <header class="session-library-modal-head">
           <h2>${title}</h2>
-          <button type="button" class="session-library-close-button" data-session-close-library aria-label="Close library">Close</button>
+          ${isWarmUp ? "" : `<div class="session-library-toolbar-top">${count}${renderArchiveTabs()}</div>`}
+          <button type="button" class="session-library-close-button" data-session-close-library aria-label="Close library" title="Close library">${isWarmUp ? "Close" : libraryIcon("close")}</button>
         </header>
         <div class="session-library-controls">
-          <div class="session-library-toolbar-top">
-            ${isWarmUp ? "" : renderArchiveTabs()}
-            <span class="session-library-count" role="status">${escapeHtml(getCountLabel(filteredExercises.length))}</span>
-          </div>
+          ${isWarmUp ? `<div class="session-library-toolbar-top">${count}</div>` : ""}
           <div class="session-library-filter-row">
             <label class="session-library-search">
               ${isWarmUp ? `
@@ -255,7 +277,7 @@ ${escapeHtml(option.label)}
                   <circle cx="10.5" cy="10.5" r="5.5" />
                   <path d="m15 15 4.5 4.5" />
                 </svg>
-              ` : "<span>Search</span>"}
+              ` : `<span>Search</span>${libraryIcon("search")}`}
               <input
                 type="search"
                 ${isWarmUp ? 'aria-label="Search warm-ups"' : ""}

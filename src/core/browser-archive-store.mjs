@@ -39,7 +39,7 @@ export async function verifyPrepared({ manifest, blocks, text }) {
     throw new Error("Round trip failed");
 }
 
-async function swapHistory(db, prepared, current, exclusive, expand, recover = false) {
+async function swapHistory(db, prepared, current, exclusive, expand, recover = false, acceptLatest) {
   const { manifest, blocks, text } = prepared;
   if (!current()) throw new Error("Changed access");
   await verifyPrepared(prepared);
@@ -68,7 +68,8 @@ async function swapHistory(db, prepared, current, exclusive, expand, recover = f
       }));
     };
     check(tx.objectStore("latest").get("latest"), latest => {
-      if (!validLatest(latest, manifest.scope) || archivePins(latest).has(id)) return;
+      if (!validLatest(latest, manifest.scope) || archivePins(latest).has(id) ||
+          (acceptLatest && !acceptLatest(latest))) return;
       check(history.get(id), source => {
         if (!source || serialize(source) !== (expand ? serialize(manifest) : text)) return;
         if (!eligibleHistory(expand ? JSON.parse(text) : source, manifest.scope, new Set())) return;
@@ -96,8 +97,8 @@ async function swapHistory(db, prepared, current, exclusive, expand, recover = f
 
 // Keep the history lock across commit, independent readback and any recovery.
 // A changed manifest, pin or account always wins over an attempted rollback.
-export async function replaceHistory(db, prepared, current, exclusive, expand = false) {
-  const result = await swapHistory(db, prepared, current, exclusive, expand);
+export async function replaceHistory(db, prepared, current, exclusive, expand = false, acceptLatest) {
+  const result = await swapHistory(db, prepared, current, exclusive, expand, false, acceptLatest);
   if (!result.written) return result;
   const read = () => readStore(db, "snapshots", store => store.get(prepared.manifest.id));
   try {

@@ -47,6 +47,7 @@ function describe(result, mode) {
   const headings = {
     ownership: "The latest reference could not be confirmed for this account. No changes made.",
     busy: "History paused. One Football Science tab is required.",
+    maintenance: "Other storage maintenance is running. Test recovery again when it finishes.",
     space: "Could not confirm enough space to expand all versions. No versions were changed.",
     restored: "Readback failed. The original version was restored and verified. Conversion stopped.",
     complete: preview ? "Recovery test finished." : expand ? "Original format restored." : "History check finished.",
@@ -57,14 +58,20 @@ function describe(result, mode) {
       ? " Original size " + (result.originalBytes / 1048576).toFixed(2) + " MiB." : ""));
   if (preview) lines.push(result.rehearsed + " versions reconstructed exactly in memory · " +
     result.verified + " stored archives verified. No copies changed.");
-  else lines.push(result.migrated + (expand ? " expanded · " : " converted · ") +
+  else if (result.scanned !== undefined) lines.push(result.migrated + (expand ? " expanded · " : " converted · ") +
     result.verified + " verified including earlier conversions.");
   if (preview && result.originals) {
     lines.push("Original format only on this device · " + result.exactOriginals + " of " + result.originals +
       " other backups reconstructed exactly. Access and ownership stay unchanged.");
     if (result.exactOriginals !== result.originals) lines.push("Some originals could not be verified. Keep browser data.");
   }
-  if (preview && result.recoveryDigest) lines.push("Recovery SHA-256 · " + result.recoveryDigest);
+  if (!preview && result.scanned === undefined) return lines.join("\n");
+  if (preview && result.recoveryDigest) {
+    lines.push("Retained originals · " + (result.originalFormatBytes / 1048576).toFixed(2) + " MiB.");
+    lines.push("Recovery SHA-256 · " + result.recoveryDigest);
+    if (result.plan?.allowShared) lines.push("For this tested range you can leave other tabs open. " +
+      "Reload older tabs before reviewing archived copies. A changed save reference stops conversion.");
+  }
   if (!preview && !expand) lines.push(result.images + " embedded image occurrences · " + result.newImages + " new image blocks.");
   if (!expand) lines.push("Unchanged · " + result.pinned + " referenced, " + result.skipped +
     " outside scope or protected, " + result.unsupported + " unsupported.");
@@ -81,7 +88,7 @@ export function mountMigration({ progress, current, scope, documentRef: doc }, r
   const buttons = [inspect];
   info.textContent = "Test recovery without changing any copies. Compact history shares identical module data and images " +
     "for this account and team on this device. Each version is checked before and after conversion. " +
-    "Use one tab to change formats. Keep the current app to read compact copies. " +
+    "Use one tab unless the tested range offers a separate option. Keep the current app to read compact copies. " +
     "Expanding needs extra space and keeps shared data. Neither action changes your current work.";
   detail.setAttribute("aria-live", "polite");
   detail.style.whiteSpace = "pre-line";
@@ -109,11 +116,14 @@ export function mountMigration({ progress, current, scope, documentRef: doc }, r
   }
   action("Test exact recovery", "preview");
   const compact = action("Compact and verify local history", "compact");
+  const shared = action("Compact tested copies with other tabs open", "shared");
+  shared.hidden = true;
   const expand = action("Restore original storage format", "expand");
   expand.hidden = !report.ownArchives;
   const rangeActive = () => !!date.value || date.validity.badInput;
   function updateActions() {
     compact.disabled = rangeActive() && !plan;
+    shared.hidden = !rangeActive() || !plan?.allowShared;
     expand.disabled = rangeActive();
     title.textContent = date.value ? "Before " + date.value.replace("T", " ") + " UTC" : "Limit archive by date";
   }
@@ -140,13 +150,13 @@ export function mountMigration({ progress, current, scope, documentRef: doc }, r
       } };
     try {
       const result = mode === "preview" ? await previewRecovery(options)
-        : await migrateHistory({ ...options, expand: mode === "expand", plan });
+        : await migrateHistory({ ...options, expand: mode === "expand", shared: mode === "shared", plan });
       if (!current()) return;
       if (mode === "preview") plan = result.plan || null;
       else if (result.status !== "busy") plan = null;
       const hint = result.status === "busy" ? await explainWindowCheck(doc.defaultView) : "";
       if (!current()) return;
-      if (mode === "compact" && result.verified) expand.hidden = false;
+      if ((mode === "compact" || mode === "shared") && result.verified) expand.hidden = false;
       if (mode === "expand" && result.status === "complete") expand.hidden = true;
       const usage = await doc.defaultView.navigator.storage?.estimate?.().catch(() => null);
       if (current()) detail.textContent = describe(result, mode) + (hint ? "\n" + hint : "") + (Number.isFinite(usage?.usage)

@@ -338,3 +338,39 @@ test("the cutoff excludes the boundary millisecond and never permits an older ID
   expect(result).toMatchObject({ preview: { status: "complete", total: 10, later: 3, rehearsed: 4 },
     applied: { migrated: 0 }, boundary: true, changed: true });
 });
+
+test("multiple tabs require a current bounded plan, retained budget and a free maintenance lock", async ({ page }) => {
+  await setupRange(page);
+  const results = await page.evaluate(async () => {
+    const { run, before, rows, read } = window.a;
+    const { plan } = await run({ verifyOnly: true, before });
+    const attempted = { ...plan, allowShared: true };
+    const blocked = await navigator.locks.request("footballscience-read-maintenance",
+      () => run({ shared: true, before, plan: attempted }));
+    const failures = [];
+    for (const options of [{}, { before }, { plan: attempted }, { before, plan: attempted, expand: true },
+      { before, plan: attempted, verifyOnly: true }, { before, plan }, { before, plan: attempted }]) {
+      const result = await run({ ...options, shared: true });
+      if (result.migrated || result.status !== "stopped") failures.push(result.status);
+    }
+    return { blocked: blocked.status, failures, unchanged: JSON.stringify(rows) === JSON.stringify(await Promise.all(rows.map(r => read(r.id)))) };
+  });
+  expect(results).toEqual({ blocked: "maintenance", failures: [], unchanged: true });
+});
+
+test("a competing writer moving another reference between check and swap wins without changing the candidate", async ({ page }) => {
+  await setupRange(page);
+  const result = await page.evaluate(async () => {
+    const { rows, read, write, db, latest, prepare, replaceHistory } = window.a;
+    const prepared = await prepare(rows[0]);
+    const next = { ...latest, sourceSnapshotId: rows[1].id };
+    const accept = row => row.sourceSnapshotId === latest.sourceSnapshotId;
+    const swap = await replaceHistory(db, prepared, () => true, async () => {
+      await write([next], "latest");
+      return true;
+    }, false, accept);
+    return { written: swap.written, original: JSON.stringify(await read(rows[0].id)) === JSON.stringify(rows[0]),
+      next: JSON.stringify(await read("latest", "latest")) === JSON.stringify(next) };
+  });
+  expect(result).toEqual({ written: false, original: true, next: true });
+});

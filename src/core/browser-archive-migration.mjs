@@ -4,7 +4,7 @@ import { eligibleHistory, replaceHistory, validLatest, verifyPrepared } from "./
 import { withSnapshotHistoryLock } from "./snapshot-history-lock.mjs";
 import { createWindowProbe } from "./storage-maintenance-window.mjs";
 import { exactOriginalJson } from "./snapshot-compact-write-codec.mjs";
-import { selectRange, withinRange } from "./browser-archive-range.mjs";
+import { confirmRetained, exceedsLegacyBudget, retainedSize, selectRange, withinRange } from "./browser-archive-range.mjs";
 import { digest } from "./snapshot-compact-codec.mjs";
 
 const databaseName = "football-science-data-safety-v1";
@@ -87,7 +87,7 @@ async function visitVersion(row, run) {
   } else {
     if (range && prepared.manifest.originalDigest !== range.values[index]) return false;
     const committed = await withSnapshotHistoryLock(() =>
-      replaceHistory(db, prepared, current, check), { locks: navigator.locks });
+      replaceHistory(db, prepared, current, check, false, run.acceptLatest), { locks: navigator.locks });
     if (committed.restored) result.status = "restored";
     if (!committed.written) return false;
     result.migrated++;
@@ -100,8 +100,19 @@ async function visitVersion(row, run) {
   return true;
 }
 
-export async function migrateHistory({ win, scope, current, progress, probe = createWindowProbe,
-  expand = false, verifyOnly = false, before = null, plan = null }) {
+export async function migrateHistory(options) {
+  if (!options.shared) return runHistory(options);
+  const stopped = { status: "stopped", migrated: 0, verified: 0 };
+  const locks = options.win.navigator.locks;
+  if (!locks?.request || options.expand || options.verifyOnly || !options.before ||
+      !options.plan?.allowShared || !options.current()) return stopped;
+  // Exclude other maintenance, without tying up the per-version autosave lock.
+  return locks.request("footballscience-read-maintenance", { ifAvailable: true }, lock =>
+    lock ? runHistory(options, lock) : { ...stopped, status: "maintenance" });
+}
+
+async function runHistory({ win, scope, current, progress, probe = createWindowProbe,
+  expand = false, verifyOnly = false, before = null, plan = null }, maintenance) {
   const { indexedDB, navigator } = win;
   const result = { migrated: 0, verified: 0, rehearsed: 0, originals: 0, exactOriginals: 0,
     skipped: 0, pinned: 0, unsupported: 0, images: 0,
@@ -118,16 +129,18 @@ export async function migrateHistory({ win, scope, current, progress, probe = cr
     const pins = archivePins(initial);
     const all = await versionIds(db, current);
     const range = before === null ? null : await selectRange({ all, before, scope, current,
-      read: id => read(db, id), pins, verifyOnly, plan });
+      read: id => read(db, id), pins, verifyOnly, plan, references: references(initial) });
     const ids = range?.ids || all;
     if (range) {
       result.later = all.length - ids.length;
       result.originalBytes = 0;
     }
     result.total = ids.length;
-    const exclusive = verifyOnly ? null : await probe(win);
+    if (maintenance && (!range || !await confirmRetained(range, plan, id => read(db, id), current, before))) return result;
+    const acceptLatest = maintenance ? row => validLatest(row, scope) && references(row) === references(initial) : null;
+    const exclusive = verifyOnly ? null : maintenance ? async () => acceptLatest(await latest(db)) : await probe(win);
     const check = async () => {
-      if (!current() || !await exclusive()) { result.status = "busy"; return false; }
+      if (!current() || !await exclusive()) { result.status = maintenance ? "stopped" : "busy"; return false; }
       return current();
     };
     if (!verifyOnly && !await check()) return result;
@@ -136,9 +149,10 @@ export async function migrateHistory({ win, scope, current, progress, probe = cr
       return result;
     }
     const encode = createArchiveEncoder(scope);
-    const run = { db, result, scope, pins, expand, verifyOnly, current, check, navigator, encode, range };
+    const run = { db, result, scope, pins, expand, verifyOnly, current, check, navigator, encode, range, acceptLatest };
     const counter = range && verifyOnly && new TextEncoder();
     const checksums = [];
+    let retained = 0, originalFormatBytes = 0;
     for (const id of ids) {
       if (!current()) return result;
       const row = await read(db, id);
@@ -148,7 +162,12 @@ export async function migrateHistory({ win, scope, current, progress, probe = cr
       progress?.({ ...result });
       if (!current() || !await visitVersion(row, run)) return result;
       if (counter) {
-        const bytes = isArchived(row) ? null : counter.encode(JSON.stringify(row));
+        const text = isArchived(row) ? null : JSON.stringify(row);
+        const bytes = text ? counter.encode(text) : null;
+        if (bytes && range.values[result.scanned - 1] === null) {
+          originalFormatBytes += bytes.length;
+          retained += retainedSize(text, bytes.length);
+        }
         result.originalBytes += bytes ? bytes.length : row.rawBytes;
         checksums.push(bytes ? range.values[result.scanned - 1] ?? await digest(bytes) : row.originalDigest);
       }
@@ -161,7 +180,9 @@ export async function migrateHistory({ win, scope, current, progress, probe = cr
       result.status = "complete";
       if (counter && result.scanned === result.rehearsed + result.verified + result.exactOriginals) {
         result.recoveryDigest = await digest(counter.encode(JSON.stringify(checksums)));
-        result.plan = { fingerprint: range.fingerprint, values: range.values };
+        result.originalFormatBytes = originalFormatBytes;
+        result.plan = { fingerprint: range.fingerprint, values: range.values, recoveryDigest: result.recoveryDigest,
+          allowShared: result.rehearsed > 0 && exceedsLegacyBudget(retained) };
       }
     }
   } catch {

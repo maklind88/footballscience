@@ -61,6 +61,14 @@ No automatic conversion occurs during reads or on launch.
   current pins, each candidate and exclusive use. Repeat the test after conversion
   with the same cutoff. Compare the local recovery SHA-256 of the ordered JSON
   digest list, including original-format backups. Newer saves are excluded.
+* The separate multi-tab action only compacts a tested date range. Oversized
+  retained originals alone must still exceed the legacy 100 MiB UTF-16 retention
+  budget. Recheck that floor and the aggregate checksum before the first write.
+  Hold the origin's read-maintenance lock for this run and the shared history
+  write lock for one version at a time. Compare latest references again inside
+  each strict transaction. No tab is closed or reloaded. Older clients need
+  a refresh before they can review archives. Unbounded conversion and expansion
+  still require one tab.
 * Compact and verify local history isolates sizeable module values as opaque
   substrings inside the existing history-v1 format. Identical blocks are shared
   only within a scope. Module order and all metadata survive in the envelope.

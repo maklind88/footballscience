@@ -156,3 +156,62 @@ test("date-limited recovery holds the last original and only archives the tested
   await expect(compact).toBeDisabled();
   expect(server.writes).toHaveLength(writes);
 });
+
+test("a second tab stays open while only rehearsed dated copies are compacted and reverified", async ({ page }) => {
+  test.setTimeout(180000);
+  const { server } = await installStorageHealthAppFixture(page);
+  await page.goto("/?workspace=medical-team");
+  await waitForStorageHealthApp(page);
+  const writes = server.writes.length;
+  const date = await page.evaluate(async () => {
+    if (!await window.footballScienceDataSafety.saveSnapshot("current")) throw new Error("Missing latest");
+    const scope = window.footballScienceCentralState.getReadScope();
+    const before = Math.floor(Date.now() / 60000) * 60000 - 86400000;
+    const { openArchiveDatabase } = await import("/src/core/browser-archive-read.mjs");
+    const db = await openArchiveDatabase(indexedDB, "football-science-data-safety-v1");
+    const tx = db.transaction("snapshots", "readwrite");
+    // Seven originals exceed the archive limit and keep legacy rotation over its 100 MiB budget.
+    const large = "x".repeat(8 * 1024 * 1024 + 1000);
+    for (let i = 10; i >= 0; i--) {
+      const time = before - i * 1000;
+      tx.objectStore("snapshots").add({ id: time + "-f", reason: "autosave", createdAt: new Date(time).toISOString(),
+        schema: "football-science-backup-v1", app: "Football Science", storage: { key: i >= 4 ? large : String(time) },
+        saveContext: { scope, entries: { key: { principalScope: scope } } } });
+    }
+    await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onabort = reject; });
+    db.close();
+    return new Date(before).toISOString().slice(0, 16);
+  });
+  const other = await page.context().newPage();
+  try {
+    await other.goto("/medical-merge.js");
+    await page.bringToFront();
+    await page.locator("#profileMenuButton").click();
+    await page.getByRole("menuitem", { name: "Storage health", exact: true }).click();
+    await page.getByRole("button", { name: "Inspect images and offline history" }).click();
+    const action = page.locator("[data-archive-action]");
+    await expect(action).toBeVisible({ timeout: 45000 });
+    const shared = action.getByRole("button", { name: "Compact tested copies with other tabs open", exact: true });
+    await expect(shared).toBeHidden();
+    await action.getByText("Limit archive by date").click();
+    await action.getByLabel("Before (UTC)").fill(date);
+    await expect(shared).toBeHidden();
+    const rehearse = async (counts) => {
+      await action.getByRole("button", { name: "Test exact recovery" }).click();
+      await expect(action).toContainText("Recovery test finished.", { timeout: 45000 });
+      await expect(action).toContainText("10 selected");
+      await expect(action).toContainText(counts);
+      await expect(action).toContainText("8 of 8 other backups reconstructed exactly");
+      const checksum = (await action.textContent()).match(/Recovery SHA-256 · ([a-f0-9]{64})/)?.[1];
+      expect(checksum).toBeTruthy();
+      return checksum;
+    };
+    const digest = await rehearse("2 versions reconstructed exactly in memory · 0 stored archives verified");
+    await expect(shared).toBeVisible();
+    await shared.click();
+    await expect(action).toContainText("2 converted · 2 verified", { timeout: 45000 });
+    expect(await rehearse("0 versions reconstructed exactly in memory · 2 stored archives verified")).toBe(digest);
+    expect(other.isClosed()).toBe(false);
+    expect(server.writes).toHaveLength(writes);
+  } finally { await other.close(); }
+});

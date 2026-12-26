@@ -259,12 +259,12 @@ test("Team can request the squad's keepers for Warm Up and regular blocks before
   }
   await expect.poll(requests).toEqual([1, 2, undefined]);
   // The fixture updates server.state before the browser receives the save receipt.
-  await page.waitForFunction(async day => {
+  await expect.poll(() => page.evaluate(async day => {
     const bridge = window.footballScienceCentralState;
     const accepted = JSON.parse(await bridge.getSessionCentralValue());
     return accepted?.sessions[day]?.blocks[1].goalkeeperRequirement?.count === 2 &&
       !bridge.getSessionWorkingCopy() && !await bridge.getSessionPendingState();
-  }, date);
+  }, date)).toBe(true);
   await page.reload();
   await ready();
   await root.getByRole("button", { name: "GK mode", exact: true }).click();

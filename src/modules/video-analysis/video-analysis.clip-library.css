@@ -182,7 +182,7 @@
 .video-analysis-clip-library-columns,
 .video-analysis-clip-library-card {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1.65fr) 112px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr) 116px;
+  grid-template-columns: 24px clamp(136px, 15%, 204px) 112px minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.9fr) 116px;
   gap: 5px 12px;
   align-items: center;
   padding: 8px 12px;

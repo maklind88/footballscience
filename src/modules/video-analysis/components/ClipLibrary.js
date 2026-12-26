@@ -257,11 +257,11 @@ function renderClip(clip, state, selected) {
       <div class="video-analysis-clip-library-card__timing">
         <span class="video-analysis-clip-library-card__start">${formatVideoTime(start)}</span> (${duration}s)
       </div>
-      <span class="video-analysis-clip-library-card__players" title="${escapeHtml(players.join(", "))}">${escapeHtml(players[0] || "")}${players.length > 1 ? ` +${players.length - 1}` : ""}</span>
       <div class="video-analysis-clip-library-card__phase">
         ${phase ? `<b title="${escapeHtml(title)}">${escapeHtml(phase)}</b>` : ""}
         ${tone === "neutral" ? "" : `<span class="video-analysis-clip-library-card__outcome is-${tone}">${escapeHtml(outcome)}</span>`}
       </div>
+      <span class="video-analysis-clip-library-card__players" title="${escapeHtml(players.join(", "))}">${escapeHtml(players[0] || "")}${players.length > 1 ? ` +${players.length - 1}` : ""}</span>
       <div class="video-analysis-clip-library-card__meta">
         ${renderPrinciples(clip, true)}
         ${descriptors ? `<span title="${escapeHtml(descriptors)}">${escapeHtml(descriptors)}</span>` : ""}
@@ -303,7 +303,7 @@ function renderGroup(group, groupBy, state, selected) {
       </header>`}
       <div class="video-analysis-clip-library-grid">
         ${groupBy === "none" ? `<div class="video-analysis-clip-library-columns">
-          ${select}<span>Clip / Date</span><span>Time / Length</span><span>Player</span><span>Phase / Sub-phase</span><span>Principles / Notes</span>
+          ${select}<span>Clip / Date</span><span>Time / Length</span><span>Sub-phase</span><span>Player</span><span>Principles / Notes</span>
         </div>` : ""}
         ${group.clips.map((clip) => renderClip(clip, state, selected)).join("")}
       </div>

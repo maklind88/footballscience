@@ -33,6 +33,28 @@ async function openLibrary(page, withVideo = false, groupBy = "none") {
   await expect(page.locator(cards)).toHaveCount(groupBy === "player" ? 5 : 4);
 }
 
+test("Clip Library keeps time near the date and gives principles the widest column", async ({ page }) => {
+  await openLibrary(page);
+  const headings = page.locator(".video-analysis-clip-library-columns > span");
+  await expect(headings).toHaveText(["Clip / Date", "Time / Length", "Sub-phase", "Player", "Principles / Notes"]);
+  const clip = row(page, "a");
+  const measure = () => clip.evaluate(card => ["body", "timing", "phase", "players", "meta"].map(key => {
+    const { x, y, width } = card.querySelector(".video-analysis-clip-library-card__" + key).getBoundingClientRect();
+    return { x, y, width };
+  }));
+  for (const width of [1470, 1180, 1920]) {
+    await page.setViewportSize({ width, height: 753 });
+    const cells = await measure();
+    expect(cells.map(c => c.x)).toEqual(await headings.evaluateAll(items => items.map(h => h.getBoundingClientRect().x)));
+    expect(cells[1].x - cells[0].x).toBeLessThan(230);
+    expect(cells[4].width).toBeGreaterThan(Math.max(...cells.slice(0, 4).map(c => c.width)));
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  const [, time, phase, player] = await measure();
+  expect(time.y).toBeLessThan(phase.y);
+  expect(phase.y).toBeLessThan(player.y);
+});
+
 async function drag(page, first, last, cancel = false) {
   const from = await first.boundingBox(), to = await last.boundingBox();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);

@@ -110,7 +110,7 @@
   background: var(--medical-surface);
   border-color: var(--medical-line);
 }
-#medicalTeamWorkspace .medical-programs-workspace :is(.rehab-icon, .rehab-edit-plan, .rehab-session > header button, .rehab-custom summary)::before {
+#medicalTeamWorkspace .medical-programs-workspace :is(.rehab-icon, .rehab-edit-plan, .rehab-session > header button, .rehab-exercise-choices button)::before {
   content: "";
   display: block;
   position: static;
@@ -273,23 +273,58 @@
 }
 #medicalTeamWorkspace .rehab-detail :is(.rehab-volume, .rehab-review-date, .rehab-next) button:hover { text-decoration: underline; }
 #medicalTeamWorkspace .rehab-empty { margin: 0; padding: 1.7rem var(--rehab-padding); }
-#medicalTeamWorkspace .rehab-session .rehab-custom { border: 0; margin: 0; padding: 0; }
-#medicalTeamWorkspace .rehab-session .rehab-custom > summary {
-  --rehab-icon: url("./icons/plus.svg");
+#medicalTeamWorkspace .rehab-session [data-medical-exercise-add]::after {
+  content: "";
+  width: 1rem;
+  height: 1rem;
+  background: currentColor;
+  mask: url("./icons/chevron-right.svg") center / contain no-repeat;
+  transform: rotate(90deg);
+}
+#medicalTeamWorkspace .rehab-exercise-choices {
+  --rehab-icon: url("./icons/book-open.svg");
+  width: min(15rem, calc(100vw - 2rem));
+  padding: .3rem;
+  border: 1px solid var(--medical-line);
+  border-radius: 8px;
+  background: var(--medical-surface);
+  box-shadow: 0 6px 22px rgb(0 0 0 / 14%);
+}
+@supports (position-area: bottom span-left) {
+  #medicalTeamWorkspace .rehab-exercise-choices {
+    inset: auto;
+    position-area: bottom span-left;
+    position-try-fallbacks: flip-block;
+    justify-self: end;
+    margin: .35rem 0;
+  }
+}
+#medicalTeamWorkspace .rehab-session .rehab-exercise-choices button {
   display: flex;
   align-items: center;
-  gap: .4rem;
-  color: var(--medical-action);
+  justify-content: start;
+  gap: .7rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .6rem .75rem;
+  border: 0;
+  font-weight: 550;
+  text-align: left;
   cursor: pointer;
-  padding: 1rem var(--rehab-padding);
-  font-size: .875rem;
-  font-weight: 600;
-  list-style: none;
 }
-#medicalTeamWorkspace .rehab-custom[open] > summary::before { transform: rotate(45deg); }
-#medicalTeamWorkspace .rehab-custom > summary::-webkit-details-marker { display: none; }
+#medicalTeamWorkspace .rehab-exercise-choices [data-medical-exercise-create] { --rehab-icon: url("./icons/pencil.svg"); }
+#medicalTeamWorkspace .rehab-session .rehab-exercise-choices button:is(:hover, :focus-visible) {
+  color: var(--medical-action);
+  background: var(--medical-surface-muted);
+}
+#medicalTeamWorkspace .rehab-session .rehab-custom:not([hidden]) {
+  background: var(--medical-surface-muted);
+  border-bottom: 1px solid var(--medical-line);
+  box-shadow: inset 3px 0 var(--medical-action);
+}
+#medicalTeamWorkspace .rehab-custom:not([hidden]) + [role="group"] .rehab-empty { display: none; }
 #medicalTeamWorkspace .rehab-session .medical-rehab-program-form {
-  padding: 0 var(--rehab-padding) var(--rehab-padding);
+  padding: 1rem var(--rehab-padding);
   border: 0;
   border-radius: 0;
   background: transparent;

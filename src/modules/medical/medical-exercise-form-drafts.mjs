@@ -17,15 +17,17 @@ export function positionMedicalExerciseForm(form, editingId, open, initial) {
     const row = editingId && Array.from(session.querySelectorAll("[data-rehab-exercise-id]"))
       .find(item => item.dataset.rehabExerciseId === editingId);
     (row || custom).append(form);
-    custom.hidden = Boolean(row);
+    custom.hidden = Boolean(row) || !open;
   }
   form.dataset.medicalExerciseEditId = editingId;
   if (editingId) initialEdits.set(form, initial || valuesOf(form));
   else initialEdits.delete(form);
   const submit = form.querySelector('[type="submit"]');
   if (submit) submit.textContent = editingId ? "Save changes" : "Add to program";
-  const details = form.closest("details");
-  if (details) details.open = open;
+  if (!session) {
+    const details = form.closest("details");
+    if (details) details.open = open;
+  }
 }
 
 // Transient, same-scope render preservation. Never writes clinical data or browser storage.
@@ -34,7 +36,8 @@ export function captureMedicalExerciseForms(workspace) {
     const values = valuesOf(form);
     const editingId = form.dataset.medicalExerciseEditId || "";
     if (!editingId && !values.title && !values.dose && !values.detail) return [];
-    return [{ key: formKey(form), values, editingId, initial: initialEdits.get(form), open: Boolean(editingId || form.closest("details")?.open) }];
+    const open = Boolean(editingId || form.closest(".rehab-custom:not([hidden])") || form.closest("details")?.open);
+    return [{ key: formKey(form), values, editingId, initial: initialEdits.get(form), open }];
   });
 }
 

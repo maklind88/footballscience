@@ -257,7 +257,9 @@ test("Medical operations renderer owns operations tabs, private system, and coac
   expect(programsMarkup).toContain("medical-field-player");
   expect(programsMarkup).not.toContain("data-session-tactical-canvas");
   expect(programsMarkup).toContain("Individual rehab program");
-  expect(programsMarkup).toContain("Add from Exercise Bank");
+  expect(programsMarkup).toMatch(/data-medical-exercise-add="plan-1"[^>]*>Add exercise</);
+  expect(programsMarkup).toContain('data-medical-exercise-create="plan-1">Create exercise</button>');
+  expect(programsMarkup).toContain('data-medical-rtp-exercise-open="plan-1">Choose from library</button>');
   expect(programsMarkup).toContain("Next step");
   expect(programsMarkup).toContain("Review progress");
   expect(programsMarkup).toContain("Hold: pain with walking after 48 hours");

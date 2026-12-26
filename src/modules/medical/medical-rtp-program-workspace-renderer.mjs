@@ -112,7 +112,7 @@ export function createMedicalRtpProgramWorkspaceRenderer({
     <button type="button" class="rehab-icon rehab-back" data-medical-programs-back aria-label="Player programs" title="Back to player programs"></button>
     ${items.map((item, index) => renderProgramHeader(item, selected(item, index))).join("")}
   </div>
-  ${items.map((item, index) => renderIndividualRehabProgram(item, selected(item, index))).join("")}
+  ${items.map((item, index) => renderIndividualRehabProgram(item, selected(item, index), index)).join("")}
 </article>`;
   };
 
@@ -185,8 +185,9 @@ export function createMedicalRtpProgramWorkspaceRenderer({
     </section>`;
   }
 
-  function renderIndividualRehabProgram(item, selected) {
+  function renderIndividualRehabProgram(item, selected, index) {
     const { player, plan } = item;
+    const choicesId = `medical-exercise-choices-${index}`;
     const exercises = getMedicalBoardExercises(plan);
     const defaultFocusKey = getRehabFocusArea(plan.bodyArea, plan.injuryType).key;
     const [action] = getMedicalRtpActionQueueItems([item]);
@@ -201,15 +202,13 @@ export function createMedicalRtpProgramWorkspaceRenderer({
   <div class="rehab-session">
     <header>
       <h3><span class="rehab-sr">Individual rehab program: </span>Exercises <small>${exercises.length}</small></h3>
-      <button type="button" data-medical-rtp-exercise-open="${escapeHtml(plan.id)}" title="Add from Exercise Bank">Choose exercises</button>
+      <button type="button" data-medical-exercise-add="${escapeHtml(plan.id)}" popovertarget="${choicesId}">Add exercise</button>
     </header>
-    <div role="group" aria-label="${escapeHtml(player.name || "Player")} exercises">
-      ${exercises.length
-        ? exercises.map((exercise, index) => renderExercise(exercise, plan, index)).join("")
-        : '<p class="rehab-empty">No exercises assigned</p>'}
+    <div class="rehab-exercise-choices" id="${choicesId}" role="group" aria-label="Exercise source" popover="auto">
+      <button type="button" data-medical-exercise-create="${escapeHtml(plan.id)}">Create exercise</button>
+      <button type="button" data-medical-rtp-exercise-open="${escapeHtml(plan.id)}">Choose from library</button>
     </div>
-    <details class="medical-program-add-exercise rehab-custom">
-      <summary>Custom exercise</summary>
+    <div class="rehab-custom" hidden>
       <form class="medical-rehab-program-form medical-board-exercise-form" data-medical-board-exercise-form="${escapeHtml(plan.id)}">
       <label>
       <span>Exercise</span>
@@ -243,7 +242,12 @@ export function createMedicalRtpProgramWorkspaceRenderer({
         <button type="submit">Add to program</button>
       </div>
       </form>
-    </details>
+    </div>
+    <div role="group" aria-label="${escapeHtml(player.name || "Player")} exercises">
+      ${exercises.length
+        ? exercises.map((exercise, index) => renderExercise(exercise, plan, index)).join("")
+        : '<p class="rehab-empty">No exercises assigned</p>'}
+    </div>
   </div>
   ${reviewFirst ? "" : followUp}
   </div>

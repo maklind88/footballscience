@@ -1,5 +1,6 @@
 const focusableSelector = 'button, input, select, textarea, a[href], summary, [tabindex]:not([tabindex="-1"])';
 const triggerAttributes = [
+  "data-medical-exercise-add",
   "data-medical-select-player", "data-medical-open-board-plan", "data-medical-open-program-detail",
   "data-medical-open-rtp-profile", "data-medical-rtp-exercise-open", "data-medical-open-rtp-guide-draft",
 ];
@@ -33,10 +34,12 @@ export function bindMedicalDialogFocus(workspace, win = globalThis) {
 
   const rememberTrigger = (event) => {
     if (active || !workspace.contains(event.target)) return;
-    returnTarget = event.target.closest(focusableSelector) || event.target;
+    const trigger = event.target.closest(".rehab-exercise-choices")
+      ?.closest(".rehab-session")?.querySelector("[data-medical-exercise-add]") || event.target;
+    returnTarget = trigger.closest(focusableSelector) || trigger;
     returnDescriptor = null;
     for (const attr of triggerAttributes) {
-      const node = event.target.closest(`[${attr}]`);
+      const node = trigger.closest(`[${attr}]`);
       if (node) {
         returnDescriptor = [attr, node.getAttribute(attr)];
         break;

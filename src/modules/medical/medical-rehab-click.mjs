@@ -14,6 +14,14 @@ export function createMedicalRehabClick({
   createMedicalBoardElement,
 }) {
   const handleRehabClick = async (event) => {
+    const choice = event.target.closest(".rehab-exercise-choices button");
+    if (choice) {
+      choice.closest(".rehab-exercise-choices").hidePopover();
+      if (choice.hasAttribute("data-medical-exercise-create")) {
+        await exerciseWorkflow.handleClick(event);
+        return;
+      }
+    }
     const openExerciseOverlayButton = event.target.closest("[data-medical-rtp-exercise-open]");
     if (openExerciseOverlayButton) {
       event.preventDefault();

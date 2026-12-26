@@ -35,7 +35,7 @@ export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, sel
     if (node) node.textContent = message;
   };
 
-  const prepareForm = async (planId, values, editingId = "", focusField = "dose") => {
+  const prepareForm = async (planId, values, { editingId = "", focusField = "dose", fromLibrary = false } = {}) => {
     if (!canEdit() || !getPlan(planId)) return false;
     const panel = Array.from(workspace.querySelectorAll("[data-medical-rehab-program-panel]"))
       .find(node => node.dataset.medicalRehabProgramPanel === planId);
@@ -43,7 +43,7 @@ export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, sel
     if (!form) return false;
     if (hasMedicalExerciseChanges(form) && !await confirmReplace()) return false;
     if (!canEdit() || !getPlan(planId) || !form.isConnected) return false;
-    if (!editingId) {
+    if (fromLibrary) {
       selectPlan(planId);
       closeBank();
     }
@@ -123,7 +123,15 @@ export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, sel
         return true;
       }
       const exercise = getMedicalRtpExerciseCatalogItems().find(item => item.id === use.dataset.medicalExerciseUse);
-      if (exercise) await prepareForm(target.value, { title: exercise.name, phase: phaseLabels[exercise.phases[0]] || "Rehab", focusArea: "general" });
+      if (exercise) await prepareForm(target.value, {
+        title: exercise.name, phase: phaseLabels[exercise.phases[0]] || "Rehab", focusArea: "general",
+      }, { fromLibrary: true });
+      return true;
+    }
+    const create = event.target.closest("[data-medical-exercise-create]");
+    if (create) {
+      event.preventDefault();
+      await prepareForm(create.dataset.medicalExerciseCreate, { phase: "Rehab" }, { focusField: "title" });
       return true;
     }
     const cancel = event.target.closest("[data-medical-exercise-cancel]");
@@ -131,7 +139,7 @@ export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, sel
       event.preventDefault();
       const form = cancel.form;
       const trigger = form.closest(".rehab-exercise")?.querySelector(".rehab-edit") ||
-        form.closest("details")?.querySelector("summary");
+        form.closest(".rehab-session")?.querySelector("[data-medical-exercise-add]");
       form.reset();
       positionMedicalExerciseForm(form, "", false);
       trigger?.focus();
@@ -142,7 +150,9 @@ export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, sel
       event.preventDefault();
       const plan = getPlan(edit.dataset.medicalExercisePlan);
       const exercise = plan?.medicalBoard?.exercises?.find(item => item.id === edit.dataset.medicalExerciseEdit);
-      if (exercise) await prepareForm(plan.id, exercise, exercise.id, edit.classList.contains("rehab-edit") ? "title" : "dose");
+      if (exercise) await prepareForm(plan.id, exercise, {
+        editingId: exercise.id, focusField: edit.classList.contains("rehab-edit") ? "title" : "dose",
+      });
       return true;
     }
     return false;

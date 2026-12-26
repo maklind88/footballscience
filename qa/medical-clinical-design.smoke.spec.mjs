@@ -87,6 +87,13 @@ async function expectShadowFreeControls(container) {
   expect(shadows).toEqual([]);
 }
 
+async function openProgramLibrary(page) {
+  const panel = page.locator('[data-medical-rehab-program-panel="qa-design-case"]');
+  await panel.getByRole("button", { name: "Add exercise", exact: true }).click();
+  await panel.getByRole("button", { name: "Choose from library" }).click();
+  await expect(panel.getByRole("group", { name: "Exercise source" })).toBeHidden();
+}
+
 async function openMedical(page, { photoPath = "", emptyProgram = false, incomplete = false, longHistory = false, severalPrograms = false, widePitch = false, noPlans = false } = {}) {
   await page.emulateMedia({ colorScheme: "light" });
   await page.clock.setFixedTime(new Date("2026-09-08T16:00:00Z"));
@@ -646,10 +653,23 @@ for (const width of [1470, 820, 390, 320]) {
     await form.getByRole("button", { name: "Cancel" }).click();
     await expect(editVideo).toBeFocused();
     await expect(rows.last().locator(".medical-rehab-program-dose")).toHaveText("2 x 5");
-    await panel.getByText("Custom exercise", { exact: true }).click();
+    const add = panel.getByRole("button", { name: "Add exercise", exact: true });
+    const choices = panel.getByRole("group", { name: "Exercise source" });
+    await add.click();
+    await expect(choices.getByRole("button")).toHaveCount(2);
+    await expect(choices).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: testInfo.outputPath(`exercise-menu-${width}.png`), animations: "disabled" });
+    await page.keyboard.press("Escape");
+    await expect(choices).toBeHidden();
+    await add.click();
+    await choices.getByRole("button", { name: "Create exercise" }).click();
+    await expect(choices).toBeHidden();
+    await expect(form.locator('[name="title"]')).toBeFocused();
     await expect(form.locator('[name="title"]')).toHaveValue("");
     await expect(form.getByRole("button", { name: "Add to program" })).toBeVisible();
     await form.getByRole("button", { name: "Cancel" }).click();
+    await expect(add).toBeFocused();
+    await expect(form).toBeHidden();
     await panel.getByRole("button", { name: "Set review date" }).click();
     await expect(page.locator('#medicalInjuryPlanForm [name="reviewDate"]')).toBeFocused();
     expect(await read()).toBe(before);
@@ -878,7 +898,7 @@ test("a delayed first board load respects a newer dialog and can reopen", async 
   const request = await requested;
   const bank = page.locator(".medical-rtp-exercise-overlay-panel");
   try {
-    await page.locator('.medical-program-workflow [data-medical-rtp-exercise-open="qa-design-case"]').click();
+    await openProgramLibrary(page);
     await expect(bank).toBeVisible();
   } finally {
     release();
@@ -1356,7 +1376,7 @@ for (const width of [1470, 820, 390, 320]) {
 
     await page.locator('[data-medical-ops-tab="programs"]').click();
     await page.locator('[data-medical-select-board-plan="qa-design-case"]').click();
-    await page.locator('.medical-program-workflow [data-medical-rtp-exercise-open="qa-design-case"]').click();
+    await openProgramLibrary(page);
     const bank = page.locator(".medical-rtp-exercise-overlay-panel");
     await expectDialogFits(page, bank);
     await expect(bank.locator(".medical-rtp-exercise-catalog-card").first()).toBeVisible();
@@ -1591,7 +1611,7 @@ for (const width of [1418, 390]) {
     await page.locator('[data-medical-open-program-detail="qa-design-case"]').click();
     const panel = page.locator('[data-medical-rehab-program-panel="qa-design-case"]');
     await expect(panel.locator(".medical-program-workflow")).toBeVisible();
-    await panel.getByRole("button", { name: "Choose exercises" }).click();
+    await openProgramLibrary(page);
     const bank = page.locator(".medical-rtp-exercise-overlay-panel");
     await expect(bank.getByLabel("Player / injury")).toHaveValue("qa-design-case");
     await bank.getByRole("radio", { name: "Videos" }).check();
@@ -1764,6 +1784,44 @@ test("Medical video script failure can be retried and closing while loading neve
   await expect(bank.locator("[data-medical-exercise-video]")).toHaveCount(0);
 });
 
+test("Medical exercise source picker adds a custom exercise only to the selected empty program", async ({ page }, testInfo) => {
+  await openMedical(page, { severalPrograms: true });
+  await page.locator('[data-medical-ops-tab="programs"]').click();
+  await page.locator('[data-medical-open-program-detail="qa-third"]').click();
+  const panel = page.locator('[data-medical-rehab-program-panel="qa-third"]');
+  const add = panel.getByRole("button", { name: "Add exercise", exact: true });
+  const choices = panel.getByRole("group", { name: "Exercise source" });
+  const readPrograms = () => page.evaluate(() =>
+    JSON.parse(localStorage.getItem("football-medical-team-v1")).injuryPlans.map(plan => plan.medicalBoard.exercises));
+  const before = await readPrograms();
+  await setMedicalTheme(page, true);
+  await add.click();
+  await expect(choices).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("exercise-choices-dark.png"), animations: "disabled" });
+  await choices.getByRole("button", { name: "Choose from library" }).click();
+  const bank = page.locator(".medical-rtp-exercise-overlay-panel");
+  await expect(bank.getByLabel("Player / injury")).toHaveValue("qa-third");
+  await bank.getByRole("button", { name: "Close Exercise Bank" }).click();
+  await expect(add).toBeFocused();
+  await add.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(choices.getByRole("button", { name: "Create exercise" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(choices).toBeHidden();
+  await expect(panel.locator(".rehab-empty")).toBeHidden();
+  const form = panel.locator(".rehab-custom form");
+  await expect(form.locator('[name="focusArea"]')).toHaveValue("shoulder");
+  await form.locator('[name="title"]').fill("QA custom movement");
+  await form.locator('[name="dose"]').fill("2 x 5");
+  expect(await readPrograms()).toEqual(before);
+  await form.getByRole("button", { name: "Add to program" }).click();
+  await expect(form).toBeHidden();
+  await expect(panel.locator(".rehab-exercise")).toHaveCount(1);
+  const after = await readPrograms();
+  expect(after.slice(0, 2)).toEqual(before.slice(0, 2));
+  expect(after[2]).toMatchObject([{ title: "QA custom movement", dose: "2 x 5", focusArea: "shoulder" }]);
+});
+
 test("Medical exercise browsing never assigns without an explicit player and preserves unfinished drafts", async ({ page }) => {
   await openMedical(page);
   await page.locator('[data-medical-ops-tab="programs"]').click();
@@ -1779,7 +1837,7 @@ test("Medical exercise browsing never assigns without an explicit player and pre
   const panel = page.locator('[data-medical-rehab-program-panel="qa-design-case"]');
   const form = panel.locator("[data-medical-board-exercise-form]");
   await form.locator('[name="title"]').fill("Unfinished custom exercise");
-  await panel.getByRole("button", { name: "Choose exercises" }).click();
+  await openProgramLibrary(page);
   await bank.locator("[data-medical-exercise-detail]").first().click();
   await bank.getByRole("button", { name: "Choose for program" }).click();
   await page.getByRole("button", { name: "Keep draft", exact: true }).click();

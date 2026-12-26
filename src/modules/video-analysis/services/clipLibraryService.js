@@ -4,6 +4,7 @@ import { videoAnalysisSubPhases } from "../constants/subPhases.js";
 import { isPlayerOnlyClip } from "./clipInstanceService.js";
 import { clipSituations, situationStats } from "./clipSituations.js";
 import { clipMiniGamePrincipleLabels } from "./miniGamePrincipleService.js";
+import { calendarMonthNames } from "./videoCalendarDates.js";
 
 export const clipLibraryGroupModes = Object.freeze([
   { id: "none", label: "None" },
@@ -215,31 +216,40 @@ export function formatSourceDate(value = "") {
   return `${day}/${month}/${year}`;
 }
 
-function sourceTypeLabel(value = "") {
-  return String(value || "").toLowerCase() === "training" ? "Training" : "Match";
+function clipEventDate(value) {
+  const iso = String(value || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+  const date = new Date(iso + "T00:00:00Z");
+  if (!Number.isFinite(date.getTime()) || !date.toISOString().startsWith(iso)) return "";
+  return [date.getUTCDate(), calendarMonthNames[date.getUTCMonth()], date.getUTCFullYear()].join(" ");
 }
 
-export function clipSourceTitle(clip = {}, state = {}) {
-  return String(
-    clip.matchTitle
-    || clip.match_title
-    || clip.match?.title
-    || clip.videoTitle
-    || clip.video_title
-    || state.match?.title
-    || state.videoRef?.displayName
-    || "Source not linked"
-  ).trim();
+function fixtureTitle(event, match, clip) {
+  const titles = [event?.title, match.title, clip.matchTitle, clip.match_title];
+  const videoTitle = String(clip.videoTitle || clip.video_title || "").trim();
+  return titles.map(value => String(value || "").trim()).find(title =>
+    title && title !== "Source not linked" && !/\.(?:mp4|mov|m4v|webm|mkv|avi|mxf|mts|m2ts|wmv|mpg|mpeg)$/i.test(title)
+    && (title === event?.title || title !== videoTitle)
+  ) || "Match";
 }
 
 export function clipSourceDetails(clip = {}, state = {}) {
-  const type = sourceTypeLabel(clip.eventType || clip.event_type || state.match?.eventType || state.match?.event_type);
-  const title = clipSourceTitle(clip, state);
-  const date = formatSourceDate(clip.matchDate || clip.match_date || state.match?.matchDate || state.match?.match_date);
+  // A library page can contain many fixtures; the open video is not a default for other clips.
+  const id = clip.matchId || clip.match_id || clip.match?.id;
+  const match = (id && state.library?.matches?.find(item => item.id === id))
+    || clip.match || (id && state.match?.id === id && state.match) || {};
+  const eventId = match.schedule_event_id || match.scheduleEventId || match.metadata?.scheduleEventId
+    || match.metadata?.schedule_event_id || clip.scheduleEventId || clip.schedule_event_id;
+  const event = eventId && state.library?.scheduleCandidates?.find(item => item.scheduleEventId === eventId);
+  const kind = event?.eventType || match.event_type || match.eventType || clip.eventType || clip.event_type;
+  const type = String(kind).toLowerCase() === "training" ? "Training" : "Match";
+  const title = type === "Training" ? type : fixtureTitle(event, match, clip);
+  const date = clipEventDate(event?.matchDate || match.schedule_day_key || match.scheduleDayKey
+    || match.match_date || match.matchDate || clip.matchDate || clip.match_date);
   return { type, title, date };
 }
 
 export function clipSourceLine(clip = {}, state = {}) {
-  const { type, title, date } = clipSourceDetails(clip, state);
-  return [type, title, date].filter(Boolean).join(" · ");
+  const { title, date } = clipSourceDetails(clip, state);
+  return [title, date].filter(Boolean).join(" · ");
 }

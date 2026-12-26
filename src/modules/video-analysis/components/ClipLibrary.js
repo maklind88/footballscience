@@ -1,6 +1,6 @@
 import {
   clipSourceDetails,
-  clipSourceTitle,
+  clipSourceLine,
   formatSourceDate,
   clipOutcome,
   primaryPlayerLabel,
@@ -72,7 +72,7 @@ function renderClipSearch(state, clips, search) {
         <header><span role="status">${summary}</span>${!loading && !unavailable && clips.length > shown.length ? `<span>First ${shown.length}</span>` : ""}</header>
         ${!loading && !unavailable && shown.length ? `<ul>${shown.map(clip => `
           <li><button type="button" data-clip-library-search-result="${escapeHtml(clip.id)}" title="Go to clip">
-            <span><strong>${escapeHtml(clipTitle(clip))}</strong><small>${escapeHtml(clipSourceTitle(clip, state))}</small></span>
+            <span><strong>${escapeHtml(clipTitle(clip))}</strong><small>${escapeHtml(clipSourceLine(clip, state))}</small></span>
             <span class="video-analysis-clip-library-search__time">${formatVideoTime(clipStartMs(clip))}</span>
             ${playerHeaderIcon("arrowUpRight")}
           </button></li>`).join("")}</ul>` : ""}
@@ -179,7 +179,7 @@ function renderComparison(state = {}, clips = []) {
               </div>
             </div>
             <strong>${escapeHtml(clipTitle(clip))}</strong>
-            <small>${escapeHtml(clip.matchTitle || clip.videoTitle || "")}</small>
+            <small>${escapeHtml(clipSourceLine(clip, state))}</small>
             <small>${escapeHtml(`${primaryPlayerLabel(clip)} · ${clipOutcome(clip)}`)}</small>
             ${renderPrinciples(clip)}
             <label>Start +<input type="number" min="0" step="0.001" value="0" aria-label="Start offset ${"ABCD"[i]} in seconds">s</label>
@@ -253,7 +253,7 @@ function renderClip(clip, state, selected) {
       <div class="video-analysis-clip-library-card__body">
         <button type="button" class="video-analysis-clip-library-card__open" data-clip-library-open-clip="${escapeHtml(clipId)}"
           aria-label="Open ${escapeHtml(title)} at ${formatVideoTime(start)}" title="${escapeHtml(title)}" aria-haspopup="dialog"><strong title="${escapeHtml(source.title)}">${escapeHtml(source.title)}</strong></button>
-        <p class="video-analysis-clip-library-card__source">${escapeHtml([source.type, source.date].filter(Boolean).join(" · "))}</p>
+        <p class="video-analysis-clip-library-card__source">${source.date ? `(${escapeHtml(source.date)})` : "No date"}</p>
       </div>
       <div class="video-analysis-clip-library-card__timing">
         <span class="video-analysis-clip-library-card__start">${formatVideoTime(start)}</span> (${duration}s)

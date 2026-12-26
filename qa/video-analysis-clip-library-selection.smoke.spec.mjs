@@ -48,6 +48,41 @@ async function expectSelected(page, ids) {
   await expect(page.locator(editor)).toHaveCount(0);
 }
 
+test("Clip / Date uses the scheduled day, preserves fixture order and never borrows the open video's date", async ({ page }) => {
+  await page.addInitScript(() => {
+    const matches = [
+      { id: "home", title: "NCC - Orlando", match_date: "2026-04-11", event_type: "match" },
+      { id: "away", title: "NCC - Orlando", match_date: "2026-05-09", event_type: "match", schedule_event_id: "away-game" },
+      { id: "session", title: "Seattle.mp4", match_date: "2026-05-01", schedule_event_id: "schedule-training-1" },
+    ];
+    const scheduleCandidates = [
+      { scheduleEventId: "away-game", eventType: "match", title: "Orlando - NCC", matchDate: "2026-05-10" },
+      { scheduleEventId: "schedule-training-1", eventType: "training", title: "MD+2 Training", matchDate: "2026-06-02" },
+    ];
+    window.__videoAnalysisSmokeClips = ["home", "away", "session", "unknown", "file"].map((id, i) => ({
+      id, match_id: id, video_id: id, video_title: "Angle 1.mp4", match_title: "Angle 1.mp4",
+      event_type: id === "unknown" ? "training" : "match", created_at: "2026-12-25",
+      start_ms: i * 20000, end_ms: i * 20000 + 5000,
+    }));
+    window.__videoAnalysisInitialState = {
+      view: "workspace", status: "ready", activeAnalysisRoomTab: "match-report", match: matches[0],
+      library: { status: "ready", matches, scheduleCandidates },
+    };
+  });
+  await page.goto("/qa/video-analysis-browser-smoke.html");
+  for (const [id, title, date] of [
+    ["home", "NCC - Orlando", "(11 April 2026)"],
+    ["away", "Orlando - NCC", "(10 May 2026)"],
+    ["session", "Training", "(2 June 2026)"],
+    ["unknown", "Training", "No date"],
+    ["file", "Match", "No date"],
+  ]) {
+    const cell = row(page, id).locator(".video-analysis-clip-library-card__body");
+    await expect(cell.locator("strong")).toHaveText(title);
+    await expect(cell.locator("p")).toHaveText(date);
+  }
+});
+
 test("library supports toggle, ranges, reverse drag, additive drag, Escape and ordinary clicks", async ({ page }) => {
   await openLibrary(page);
   const a = row(page, "a"), b = row(page, "b"), c = row(page, "c"), d = row(page, "d");

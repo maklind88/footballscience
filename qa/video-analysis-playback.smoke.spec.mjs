@@ -911,7 +911,7 @@ test("Video Analysis Clip Library filters clips by football metadata in one list
       },
       {
         id: "clip-press-counter",
-        matchId: "2a4e615e-f3e7-4fc7-bb70-a02db63c9152",
+        matchId: "7a4e615e-f3e7-4fc7-bb70-a02db63c9152",
         videoId: "26c70a43-5ee1-43f7-9e56-8e1c1be3a725",
         matchTitle: "Training/IDP + Lift",
         matchDate: "2026-06-18",
@@ -994,7 +994,10 @@ test("Video Analysis Clip Library filters clips by football metadata in one list
   await expect(library.getByRole("region", { name: "Clip organizer" })).toContainText("2 situations");
   await expect(library.getByRole("region", { name: "Clip organizer" })).toContainText("2 tags · 0:00:30 video");
   await expect(page.locator("[data-video-analysis-clip-library-play-selected]")).toHaveCount(0);
-  await expect(firstClip.locator(".video-analysis-clip-library-card__source")).toHaveText("Match · 31/05/2026");
+  await expect(firstClip.locator(".video-analysis-clip-library-card__source")).toHaveText("(31 May 2026)");
+  const training = library.locator('[data-video-analysis-clip="clip-press-counter"]');
+  await expect(training.locator("strong")).toHaveText("Training");
+  await expect(training.locator(".video-analysis-clip-library-card__source")).toHaveText("(18 June 2026)");
   await expect(page.locator(".video-analysis-clip-library-group").first()).toContainText("Build Up");
 
   await page.evaluate(() => {

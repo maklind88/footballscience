@@ -57,7 +57,7 @@ test("bench validates membership, original, retry and read-time access without l
     }
     expect(p.get("organization_id")).toBe("eq." + (legacy ? "club-ncc" : clubId));
     expect(p.get("team_id")).toBe("eq." + (legacy ? "team-ncc-first" : teamId));
-    if (p.get("operation_type") === "neq.bench.send") return Response.json([]);
+    if (p.get("operation_type") === "not.in.(bench.send,playlist.share)") return Response.json([]);
     expect(p.get("match_id")).toBe("eq." + source.matchId);
     expect(p.get("video_id")).toBe("eq." + source.videoId);
     if (table === "video_clip_instances") {

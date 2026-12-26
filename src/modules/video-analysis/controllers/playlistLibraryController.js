@@ -10,7 +10,25 @@ export function createPlaylistLibraryController({ getRuntime, openMatch, openEdi
   let loading = false;
   let opening = false;
   let removing = false;
+  let inboxRequest = 0;
   const update = patch => getRuntime().store.update(state => ({ ...state, playlistLibrary: { ...state.playlistLibrary, ...patch } }));
+
+  async function loadInbox(run) {
+    const request = ++inboxRequest;
+    const scope = () => {
+      const { userId, teamId, organizationId } = buildLocalVideoHandleIdentity({}, run.context);
+      return JSON.stringify([userId, teamId, organizationId]);
+    };
+    const original = scope();
+    const current = () => request === inboxRequest && run === getRuntime() && original === scope();
+    try {
+      const { shares } = await run.presentations.playlistInbox();
+      if (!Array.isArray(shares)) throw new Error("Invalid playlist inbox.");
+      if (current()) update({ shares, inboxError: "" });
+    } catch {
+      if (current()) update({ shares: [], inboxError: "Could not refresh shared playlists." });
+    }
+  }
 
   async function load() {
     if (loading || removing) return;
@@ -18,6 +36,7 @@ export function createPlaylistLibraryController({ getRuntime, openMatch, openEdi
     if (!shouldLoadMetadata(run.context, run.store.getState())) return;
     loading = true;
     update({ status: "loading", error: "" });
+    if (run.presentations.playlistInbox) void loadInbox(run);
     try {
       const timelines = [];
       const presentations = [];

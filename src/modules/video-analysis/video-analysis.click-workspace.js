@@ -93,6 +93,13 @@ export function handleWorkspaceClick({ event, target, context, run }) {
   if (run.trackingRuntime.controller.handleClick(event)) return true;
   if (intelligenceControls(context).handleClick(event)) return true;
   if (workspaceTimelineController(context).handleClick(event)) return true;
+  if (target.closest("[data-playlist-inbox]")) {
+    run.store.update(state => ({ ...state,
+      playlistLibrary: { ...state.playlistLibrary, inboxOnly: !state.playlistLibrary.inboxOnly },
+      presentation: { ...state.presentation, libraryPage: 0, librarySearch: "" },
+    }));
+    return true;
+  }
   if (target.closest("[data-playlist-show-all]")) {
     const win = target.ownerDocument.defaultView;
     const url = new URL(win.location.href);

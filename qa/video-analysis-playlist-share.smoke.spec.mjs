@@ -12,6 +12,20 @@ const timeline = { id: key(5), matchId: clip.matchId, revision: 1, title: "Match
 
 async function setup(page, canEdit = true) {
   await page.addInitScript(({ clips, timeline, players, canEdit }) => {
+    const staff = [
+      { id: "coach-1", name: "Sam Lee", role: "coach" },
+      { id: "coach-2", name: "Chris Hall", role: "coach" },
+      { id: "analyst-1", name: "Casey Fox", role: "analyst" },
+    ];
+    window.__videoAnalysisSmokeRequest = (url, options) => {
+      const action = url.searchParams.get("action");
+      if (action === "playlist-staff") return Response.json({ staff });
+      if (action === "playlist-inbox") return Response.json({ shares: window.__received || [] });
+      if (action === "share-playlist") {
+        if (window.__rejectShare) return Response.json({ reason: "Check staff access" }, { status: 409 });
+        return Response.json({ shared: JSON.parse(options.body).recipientIds.length });
+      }
+    };
     window.__videoAnalysisSmokeTimelines = [timeline];
     window.__videoAnalysisSmokeClips = clips.map(c => ({ ...c, video_source_identifier: "local-source", video_title: "Seattle.mp4" }));
     window.__videoAnalysisInitialState = { view: "workspace", activeAnalysisRoomTab: "presentation", canEdit, players,
@@ -56,6 +70,61 @@ for (const width of [1470, 320]) test(`private staff link and disconnected playe
 test("read-only staff cannot send lists", async ({ page }) => {
   await setup(page, false);
   await expect(page.locator("[data-playlist-share]")).toHaveCount(0);
+});
+
+for (const width of [1470, 360]) test(`staff role selection, exceptions and retry at ${width}`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 763 });
+  await setup(page);
+  await page.getByRole("button", { name: "Share Selected clips" }).last().click();
+  const dialog = page.getByRole("dialog", { name: "Share playlist" });
+  const send = dialog.locator("[data-staff-send]");
+  await expect(send).toBeDisabled();
+  await dialog.getByRole("button", { name: "Coaches (2)" }).click();
+  await expect(send).toHaveText("Share with 2");
+  await dialog.getByRole("button", { name: "Analysts (1)" }).click();
+  await expect(send).toHaveText("Share with 3");
+  await dialog.getByRole("button", { name: "Clear" }).click();
+  await expect(send).toBeDisabled();
+  await dialog.getByRole("button", { name: "Coaches (2)" }).click();
+  await dialog.getByRole("checkbox", { name: /Chris/ }).uncheck();
+  const search = dialog.getByRole("searchbox", { name: "Search staff" });
+  await search.fill("casey");
+  await expect(dialog.getByRole("checkbox")).toHaveCount(1);
+  await dialog.getByRole("checkbox", { name: /Casey/ }).check();
+  await expect(dialog.getByText("Sam Lee, Casey Fox")).toBeVisible();
+  await search.clear();
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth && el.querySelector("form").scrollWidth <= el.querySelector("form").clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath(`staff-selection-${width}.png`) });
+  const sent = () => page.evaluate(() => window.__videoAnalysisRequests.filter(r => r.action === "share-playlist").map(r => r.body));
+  expect(await sent()).toEqual([]);
+  await page.evaluate(() => { window.__rejectShare = true; });
+  await send.click();
+  await expect(dialog.getByText("Check staff access")).toBeVisible();
+  await page.evaluate(() => { window.__rejectShare = false; });
+  await send.click();
+  await expect(dialog.getByText("Shared with Sam Lee, Casey Fox.")).toBeVisible();
+  const attempts = await sent();
+  expect(attempts[0]).toMatchObject({ recipientIds: ["coach-1", "analyst-1"], rowId: "row-2", reference: `timeline:${timeline.id}:key-2` });
+  expect(attempts[1]).toEqual(attempts[0]);
+  await send.click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test("shared playlist filter resolves the right list, skips deleted lists and preserves team access", async ({ page }) => {
+  await page.addInitScript(id => {
+    window.__received = ["key-2", "deleted"].map(key => ({
+      reference: "timeline:" + id + ":" + key, sharedBy: "Sam Lee", sharedAt: "2026-11-03T13:30:00Z",
+    }));
+  }, timeline.id);
+  await setup(page);
+  const inbox = page.getByRole("button", { name: "Shared with me (1)" });
+  await expect(page.getByText("Shared by Sam Lee")).toHaveCount(1);
+  await inbox.click();
+  await expect(page.locator("[data-playlist-library-item]")).toHaveAttribute("data-playlist-library-item", /row-2$/);
+  await expect(page.locator("[data-playlist-delete]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Play Selected clips", exact: true })).toBeEnabled();
+  await inbox.click();
+  await expect(page.getByRole("button", { name: "Play Selected clips", exact: true })).toHaveCount(2);
 });
 
 test("saved presentations keep their order and any retimed item blocks the entire delivery", async () => {

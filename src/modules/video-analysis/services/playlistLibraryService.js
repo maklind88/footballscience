@@ -22,7 +22,7 @@ export function playlistLibraryEntries(state = {}) {
   const current = state.presentation?.current || {};
   const saved = state.presentation?.presentations || [];
   const presentations = !current.id && presentationQueue(current).length ? [current, ...saved] : saved;
-  return [...savedPlaylistEntries(state), ...presentations.map(value => {
+  const entries = [...savedPlaylistEntries(state), ...presentations.map(value => {
     const item = value.id && value.id === current.id ? { ...value, ...current } : value;
     const queue = presentationQueue(item);
     const rawCount = queue.length || item.metadata?.clipCount || item.metadata?.clip_count;
@@ -32,6 +32,12 @@ export function playlistLibraryEntries(state = {}) {
       updatedAt: item.updatedAt || item.createdAt, presentation: item,
       matchTitle: item.purpose || "", draft: !item.id };
   })];
+  if (!state.playlistLibrary?.shares?.length) return entries;
+  const shares = new Map(state.playlistLibrary.shares.map(item => [item.reference, item]));
+  return entries.map(entry => {
+    const share = shares.get(playlistReference(entry));
+    return share ? { ...entry, share } : entry;
+  });
 }
 
 export function playlistReference(entry) {
@@ -42,7 +48,7 @@ export function playlistReference(entry) {
 }
 
 export function canDeletePlaylist(state, entry) {
-  return Boolean(state.canEdit && entry && !state.playlistLibrary?.sharedKey && !entry.row?.locked);
+  return Boolean(state.canEdit && entry && !state.playlistLibrary?.sharedKey && !state.playlistLibrary?.inboxOnly && !entry.row?.locked);
 }
 
 export function playlistUrl(entry, location) {
@@ -52,13 +58,15 @@ export function playlistUrl(entry, location) {
   return url.href;
 }
 
-export function filteredPlaylistLibrary(state = {}) {
+export function filteredPlaylistLibrary(state = {}, library = playlistLibraryEntries(state)) {
   const search = String(state.presentation?.librarySearch || "").trim().toLowerCase();
   const sort = state.presentation?.librarySort || "updated";
-  const entries = playlistLibraryEntries(state).filter(item => state.playlistLibrary?.sharedKey
+  const inbox = state.playlistLibrary?.inboxOnly;
+  const date = item => String((inbox && item.share?.sharedAt) || item.updatedAt || "");
+  const entries = library.filter(item => state.playlistLibrary?.sharedKey
     ? playlistReference(item) === state.playlistLibrary.sharedKey
-    : `${item.title} ${item.matchTitle}`.toLowerCase().includes(search));
+    : (!inbox || item.share) && `${item.title} ${item.matchTitle} ${item.share?.sharedBy || ""}`.toLowerCase().includes(search));
   return entries.sort((a, b) => (sort === "name" ? a.title.localeCompare(b.title, "en", { numeric: true })
     : sort === "clips" ? b.clipCount - a.clipCount
-      : String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""))) || a.key.localeCompare(b.key));
+      : date(b).localeCompare(date(a))) || a.key.localeCompare(b.key));
 }

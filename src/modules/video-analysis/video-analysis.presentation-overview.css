@@ -89,9 +89,25 @@
 
 #analysisRoomWorkspace .video-analysis-playlist-library__toolbar {
   display: grid;
-  grid-template-columns: minmax(0, 26rem) minmax(0, max-content);
+  grid-template-columns: minmax(0, 26rem) minmax(0, max-content) auto;
+  justify-content: start;
   gap: .5rem;
   min-width: 0;
+}
+
+#analysisRoomWorkspace .video-analysis-playlist-library [data-playlist-inbox] {
+  padding: 0 .75rem;
+  font-weight: 600;
+}
+
+#analysisRoomWorkspace .video-analysis-playlist-library [data-playlist-inbox][aria-pressed="true"] {
+  color: var(--fs-control-action, var(--fs-apple-blue));
+  border-color: currentColor;
+}
+
+#analysisRoomWorkspace .video-analysis-playlist-library__title .fs-playlist-from {
+  color: var(--fs-control-action, var(--fs-apple-blue));
+  font-weight: 600;
 }
 
 #analysisRoomWorkspace :is(.video-analysis-playlist-library__search, .video-analysis-playlist-library__sort) {
@@ -274,6 +290,33 @@
 .fs-playlist-share :is(footer,header) svg { width: 16px; height: 16px; }
 .fs-playlist-share [data-staff] input { color: #465b6f; font-size: 13px; }
 .fs-playlist-share [data-staff] footer button { display: inline-flex; align-items: center; gap: 6px; }
+.fs-playlist-share [data-staff-send], .fs-playlist-share [data-clear-staff] { margin-inline-start: auto; }
+.fs-playlist-share [data-staff-role][aria-pressed="true"] {
+  color: #12543d;
+  background: #e6f5ee;
+  border-color: #217253;
+}
+.fs-playlist-share [data-staff-options] label { padding-block: 5px; }
+.fs-playlist-share [data-staff-options] input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: #15573c;
+}
+.fs-playlist-share [data-staff-options] label span { font-size: 14px; }
+.fs-playlist-share [data-staff-options] small { margin-inline-start: auto; color: #465b6f; }
+.fs-playlist-share [data-no-staff] { padding: 12px; }
+.fs-playlist-share [data-selected-staff] { max-height: 12dvh; overflow: auto; font-size: 13px; color: #12543d; }
+.fs-playlist-share .fs-staff-access { font-size: 12px; }
+.fs-playlist-share [data-staff] [hidden] { display: none; }
+
+@media (max-width: 760px) {
+  #analysisRoomWorkspace .video-analysis-playlist-library__toolbar {
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  }
+  #analysisRoomWorkspace [data-playlist-inbox] { grid-column: 1 / -1; }
+}
 
 @media (max-width: 620px) {
   #analysisRoomWorkspace .video-analysis-playlist-library { padding: .75rem; }

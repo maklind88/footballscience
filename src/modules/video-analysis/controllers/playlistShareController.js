@@ -1,6 +1,7 @@
 import { renderPlaylistOrder, renderPlaylistShare } from "../components/PlaylistShare.js";
 import { renderClipConfirmation, renderClipRecipients } from "../components/PlayerClipRecipients.js";
 import { playlistLibraryEntries, playlistUrl } from "../services/playlistLibraryService.js";
+import { bindPlaylistStaff } from "./playlistStaffController.js";
 import { readSavedPlaylist } from "../services/savedPlaylistSource.js";
 import { buildLocalVideoHandleIdentity } from "../services/localVideoSessionService.js";
 import { playlistDeliveryBatch, playlistDeliverySources, preparePlaylistDelivery } from "../services/playlistDeliveryService.js";
@@ -13,15 +14,16 @@ function notice(node, text) {
   node.hidden = !text;
 }
 
-function bindStaff(section, win, title, url) {
+function bindStaffLink(section, win, title, url) {
   const status = section.querySelector('[role="status"]');
-  const input = section.querySelector("input");
+  const input = section.querySelector("input[readonly]");
   input.onclick = () => input.select();
   section.querySelector("[data-copy]").onclick = async () => {
     try {
       await win.navigator.clipboard.writeText(url);
       notice(status, "Link copied.");
     } catch {
+      input.hidden = false;
       input.select();
       notice(status, "Copy the selected link manually.");
     }
@@ -64,7 +66,7 @@ export function openPlaylistShare(run, trigger, canEdit) {
     const ids = new Set([...dialog.querySelectorAll('[name="unitPlayer"]:checked')].map(input => input.value));
     return roster.filter(player => ids.has(player.id));
   };
-  bindStaff(find("staff"), win, entry.title, url);
+  bindStaffLink(find("staff"), win, entry.title, url);
   dialog.querySelector("form").onsubmit = event => event.preventDefault();
   find("dismiss").onclick = () => dialog.close();
   dialog.oncancel = event => { if (sending) event.preventDefault(); };
@@ -245,4 +247,5 @@ export function openPlaylistShare(run, trigger, canEdit) {
   };
   doc.body.append(dialog);
   dialog.showModal();
+  bindPlaylistStaff({ dialog, entry, repository: run.presentations, current });
 }

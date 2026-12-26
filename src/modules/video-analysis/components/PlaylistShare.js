@@ -9,6 +9,28 @@ export function renderPlaylistOrder(plan) {
   return `<ol class="fs-share-order" aria-label="Clip order">${rows.join("")}</ol>`;
 }
 
+export function renderStaffRecipients(staff) {
+  const roles = { coach: "Coach", analyst: "Analyst", "club-admin": "Club admin", "team-admin": "Team admin",
+    admin: "Admin", performance: "Performance", scout: "Scout" };
+  const group = (role, label) => {
+    const count = staff.filter(person => person.role === role).length;
+    return `<button type="button" data-staff-role="${role}" aria-pressed="false" ${count ? "" : "disabled"}>${label} (${count})</button>`;
+  };
+  return `<div class="fs-clip-groups" role="group" aria-label="Select by role">
+      ${group("coach", "Coaches")}${group("analyst", "Analysts")}
+      <button type="button" data-clear-staff disabled>Clear</button>
+    </div>
+    <input type="search" placeholder="Search staff" aria-label="Search staff">
+    <div class="video-analysis-player-clip-share__players" role="group" aria-label="Team staff">
+      ${staff.map(person => `<label>
+        <input type="checkbox" name="staffMember" value="${escapeHtml(person.id)}" data-role="${escapeHtml(person.role)}">
+        <span>${escapeHtml(person.name)}</span><small>${escapeHtml(roles[person.role] || "Staff")}</small>
+      </label>`).join("")}
+      <p data-no-staff hidden>No matching staff</p>
+    </div>
+    <p data-selected-staff hidden></p>`;
+}
+
 export function renderPlaylistShare(entry, link, nativeShare) {
   return `<header><h2 id="fs-share-title">Share playlist</h2>
     <button type="button" aria-label="Close" data-dismiss>${playerHeaderIcon("x")}</button></header>
@@ -20,13 +42,16 @@ export function renderPlaylistShare(entry, link, nativeShare) {
         <button type="button" data-mode="players" aria-pressed="false">Players</button>
       </div>
       <section data-staff class="fs-clip-options">
-        <p>Only staff with team access can open this list. Playback may require the original video.</p>
-        <input type="text" aria-label="Staff playlist link" value="${escapeHtml(link)}" readonly>
+        <fieldset data-staff-options hidden></fieldset>
+        <p role="status">Loading team staff...</p>
+        <button type="button" data-staff-retry hidden>Retry</button>
+        <p class="fs-staff-access">Playlists &rsaquo; Shared with me &middot; Team access unchanged</p>
+        <input type="text" aria-label="Staff playlist link" value="${escapeHtml(link)}" readonly hidden>
         <footer>
-          ${nativeShare ? `<button type="button" data-native>${playerHeaderIcon("share2")} Share link</button>` : ""}
-          <button type="button" class="video-analysis-clip-editor__save" data-copy>${playerHeaderIcon("copy")} Copy link</button>
+          <button type="button" data-copy>${playerHeaderIcon("copy")} Copy link</button>
+          ${nativeShare ? `<button type="button" data-native aria-label="Share link" title="Share link">${playerHeaderIcon("share2")}</button>` : ""}
+          <button type="button" class="video-analysis-clip-editor__save" data-staff-send disabled>Share</button>
         </footer>
-        <p role="status" hidden></p>
       </section>
       <section data-players class="fs-clip-options" hidden>
         <p>Players receive separate, numbered clips in the Player App. Original footage only, without notes or drawings.</p>

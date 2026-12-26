@@ -18,7 +18,7 @@ function coversTeam(member, team, allowed) {
   return member.scope === "team" && member.teamId === team.id;
 }
 
-async function verifiedStaff(actor, scope, write) {
+async function verifiedStaffTeam(actor, scope, write) {
   const allowed = role => hasModulePermission({ id:actor.id, role }, "video-analysis", write ? "write" : "read");
   if (!actor?.teamId || !actor.clubId || !normalizeUuid(actor.id) || actor.playerOnly ||
       !actor.appMetadataRole || !allowed(actor.appMetadataRole) || actor.status !== "active") return false;
@@ -29,7 +29,8 @@ async function verifiedStaff(actor, scope, write) {
   const verified = teams.filter(t => t.status === "active" && (!t.clubId || clubs.some(c =>
     c.id === t.clubId && c.organizationId === t.organizationId && c.status === "active")) &&
     memberships.some(m => coversTeam(m, t, allowed)));
-  if (verified.some(t => t.id === scope.teamId && t.clubId === scope.organizationId)) return true;
+  const direct = verified.find(t => t.id === scope.teamId && t.clubId === scope.organizationId);
+  if (direct) return direct;
   // Legacy video rows predate the canonical team UUIDs. Verify both mappings.
   if (!["club-ncc","club-north-carolina-courage"].includes(scope.organizationId) ||
       !["team-ncc-first","team-north-carolina-courage"].includes(scope.teamId)) return false;
@@ -38,7 +39,11 @@ async function verifiedStaff(actor, scope, write) {
   const org = await selectRows("platform_organizations", new URLSearchParams({
     select:"metadata", id:"eq." + legacy[0].organizationId, status:"eq.active", deleted_at:"is.null",
   }));
-  return org.ok && org.payload[0]?.metadata?.legacyOrganization === "football-science-live";
+  return org.ok && org.payload[0]?.metadata?.legacyOrganization === "football-science-live" && legacy[0];
+}
+
+async function verifiedStaff(actor, scope, write) {
+  return Boolean(await verifiedStaffTeam(actor, scope, write));
 }
 
 function sourceParams(scope, source) {
@@ -128,4 +133,4 @@ async function matchBench(body, actor, write = false) {
   return write ? send(scope, source, body) : inbox(scope, source);
 }
 
-module.exports = { matchBench, verifiedStaff };
+module.exports = { matchBench, verifiedStaff, verifiedStaffTeam };

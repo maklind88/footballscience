@@ -472,6 +472,8 @@
           };
           return Response.json({ ok: true, schema: "footballscience-video-analysis-v2", template: savedCodingTemplate });
         }
+        if (action === "playlist-inbox") return Response.json({ ok: true, shares: [] });
+        if (action === "playlist-staff") return Response.json({ ok: true, staff: [] });
         if (action === "list-presentations") {
           return Response.json({
             ok: true,

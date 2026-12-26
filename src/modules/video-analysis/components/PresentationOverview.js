@@ -16,11 +16,12 @@ function renderPlaylist(item, state) {
     : `data-video-analysis-presentation-present="${escapeHtml(item.presentation.id || "")}"`;
   const busy = state.playlistLibrary?.openingKey ? "disabled" : "";
   const count = item.clipCount == null ? "" : `${item.clipCount} ${item.clipCount === 1 ? "clip" : "clips"}`;
-  const updated = item.draft ? "Not saved" : dateLabel(item.updatedAt);
+  const updated = item.draft ? "Not saved" : dateLabel(state.playlistLibrary?.inboxOnly ? item.share?.sharedAt : item.updatedAt);
   const remove = item.draft ? "Discard draft" : "Delete playlist";
   return `<li class="video-analysis-playlist-library__row" data-playlist-library-item="${key}">
     <button type="button" class="video-analysis-playlist-library__title" title="Open ${title}" ${attributes} ${busy}>
       <strong>${title}</strong>${item.matchTitle ? `<span>${escapeHtml(item.matchTitle)}</span>` : ""}
+      ${item.share ? `<span class="fs-playlist-from">Shared by ${escapeHtml(item.share.sharedBy)}</span>` : ""}
     </button>
     <div class="video-analysis-playlist-library__metadata">
       <span class="video-analysis-playlist-library__count">${count}</span>
@@ -36,13 +37,15 @@ function renderPlaylist(item, state) {
 
 export function renderPresentationOverview(state = {}) {
   const library = state.playlistLibrary || {};
-  const entries = filteredPlaylistLibrary(state);
+  const all = playlistLibraryEntries(state);
+  const received = all.filter(item => item.share).length;
+  const entries = filteredPlaylistLibrary(state, all);
   const pageSize = 50;
   const totalPages = Math.max(1, Math.ceil(entries.length / pageSize));
   const page = Math.max(0, Math.min(Number(state.presentation?.libraryPage) || 0, totalPages - 1));
   const sort = state.presentation?.librarySort || "updated";
   const search = String(state.presentation?.librarySearch || "");
-  const total = playlistLibraryEntries(state).length;
+  const total = library.inboxOnly ? received : all.length;
   const counter = search.trim() ? `${entries.length} of ${total} playlists` : `${total} ${total === 1 ? "playlist" : "playlists"}`;
   return `<section class="video-analysis-playlist-library" aria-label="Playlist library">
     <header>
@@ -61,16 +64,18 @@ export function renderPresentationOverview(state = {}) {
       </label>
       <label class="video-analysis-playlist-library__sort">
         <select aria-label="Sort playlists" data-playlist-library-sort>
-          ${[["updated", "Last updated"], ["name", "Name"], ["clips", "Clip count"]].map(([value, label]) => `<option value="${value}" ${sort === value ? "selected" : ""}>${label}</option>`).join("")}
+          ${[["updated", library.inboxOnly ? "Last shared" : "Last updated"], ["name", "Name"], ["clips", "Clip count"]].map(([value, label]) => `<option value="${value}" ${sort === value ? "selected" : ""}>${label}</option>`).join("")}
         </select>
         ${playerHeaderIcon("chevronDown")}
       </label>
+      ${received || library.inboxOnly ? `<button type="button" data-playlist-inbox aria-pressed="${Boolean(library.inboxOnly)}">Shared with me (${received})</button>` : ""}
     </div>`}
+    ${library.inboxError ? `<p role="alert">${escapeHtml(library.inboxError)} <button type="button" data-playlist-library-retry>Retry</button></p>` : ""}
     ${library.status === "loading" ? '<p role="status">Loading playlists...</p>' : ""}
     ${library.error ? `<p role="alert">${escapeHtml(library.error)} <button type="button" data-playlist-library-retry>Retry</button></p>` : ""}
     ${entries.length ? `<div class="video-analysis-playlist-library__entries">
       <div class="video-analysis-playlist-library__columns" aria-hidden="true">
-        <span>Playlist</span><span>Clips</span><span>Updated</span>
+        <span>Playlist</span><span>Clips</span><span>${library.inboxOnly ? "Shared" : "Updated"}</span>
       </div>
       <ul class="video-analysis-playlist-library__list" aria-label="Saved playlists">
         ${entries.slice(page * pageSize, (page + 1) * pageSize).map(item => renderPlaylist(item, state)).join("")}

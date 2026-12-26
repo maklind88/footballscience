@@ -235,7 +235,7 @@ async function saveTimeline(payload = {}, actor = {}) {
 async function listTimelineOperations(query = {}, actor = {}) {
   const scope = actorScope(actor);
   const params = buildTeamParams(scope);
-  params.set("operation_type", "neq.bench.send");
+  params.set("operation_type", "not.in.(bench.send,playlist.share)");
   params.set("select", "*");
   const timelineId = normalizeUuid(query.timelineId || query.timeline_id);
   const matchId = normalizeUuid(query.matchId || query.match_id);

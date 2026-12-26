@@ -1,5 +1,6 @@
 const { createHash } = require("node:crypto");
 const { matchBench } = require("./video-analysis-bench.js");
+const { playlistSharing } = require("./video-analysis-playlist-sharing.js");
 const { parseJsonBody, sendJson } = require("./supabase-admin.js");
 const {
   MAX_BODY_BYTES,
@@ -1006,6 +1007,14 @@ function statusPayload(actor) {
 
 async function handleVideoAnalysisRequest(req, res, actor) {
   const url = new URL(req.url || "/api/video-analysis", "https://footballscience.local");
+  const playlistAction = url.searchParams.get("action");
+  if (["playlist-staff", "playlist-inbox", "share-playlist"].includes(playlistAction)) {
+    res.setHeader("Cache-Control", "private, no-store");
+    const write = playlistAction === "share-playlist";
+    if (req.method !== (write ? "POST" : "GET")) return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+    const result = await playlistSharing(playlistAction, actor, write ? await parseJsonBody(req, { maxBytes: 8192 }) : null);
+    return sendJson(res, result.ok ? 200 : result.status, result.ok ? result.payload : { ok: false, reason: result.reason });
+  }
   if (["bench-inbox", "send-bench-clip"].includes(url.searchParams.get("action"))) {
     res.setHeader("Cache-Control", "private, no-store");
     const write = url.searchParams.get("action") === "send-bench-clip";

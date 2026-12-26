@@ -10,6 +10,17 @@ export function createPresentationRepository(context = {}) {
     get(id = "") {
       return requestJson(buildVideoAnalysisApiUrl("get-presentation", { id }), { method: "GET" });
     },
+    playlistStaff() {
+      return requestJson(buildVideoAnalysisApiUrl("playlist-staff"), { method: "GET" });
+    },
+    playlistInbox() {
+      return requestJson(buildVideoAnalysisApiUrl("playlist-inbox"), { method: "GET" });
+    },
+    sharePlaylist({ reference, rowId, recipientIds, requestId }) {
+      return requestJson(buildVideoAnalysisApiUrl("share-playlist"), {
+        method: "POST", body: JSON.stringify({ action: "share-playlist", reference, rowId, recipientIds, requestId }),
+      });
+    },
     listClips(filters = {}) {
       return requestJson(buildVideoAnalysisApiUrl("list-presentation-clips", filters), { method: "GET" });
     },

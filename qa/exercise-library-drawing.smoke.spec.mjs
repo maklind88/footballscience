@@ -67,6 +67,7 @@ test("library Edit saves text and the edited frame together and reopens after re
   await expect(board.locator("[data-session-tactical-frame]")).toHaveCount(2);
   await board.locator('[data-session-tactical-frame="step-2"]').click();
   await addCone(board);
+  await expect(board.locator(".session-tacticalboard-status-strip")).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("library-drawing.png") });
   await done();
   await expect(title).toHaveValue("Receive on the turn");

@@ -211,7 +211,7 @@ export function createSessionPlannerRuntimeRenderers(deps = {}) {
     allowChatShare: true,
     showPitchDimensionsInSelect: true,
     plannerToolbox: true,
-    showEditorStatusBesideGoal: true,
+    compactHeader: true,
     escapeHtml: deps.escapeHtml,
     clamp: deps.clamp,
     getState: deps.getSessionPlannerVisualState,

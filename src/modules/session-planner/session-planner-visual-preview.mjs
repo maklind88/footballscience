@@ -6,25 +6,13 @@ import { renderReadonlyTacticalPlayback } from "./session-planner-readonly-playb
 export function createSessionPlannerVisualPreview({
   clamp, cloneSessionPlannerTacticalElement, createSessionPlannerLineElement, escapeHtml,
   getSessionPlannerTacticalPitchModeOption, getSessionPlannerTacticalRenderStrokeWidth,
-  getSessionPlannerTacticalSelectedElementIds, getSessionPlannerVisualElementId, getState,
+  getSessionPlannerVisualElementId, getState,
   normalizeSessionPlannerTacticalPitchMode, renderSelectionBox, renderSessionPlannerTacticalHtmlElement,
   renderSessionPlannerTacticalMeasurementLabels, renderSessionPlannerTacticalNumberPicker,
   renderSessionPlannerTacticalPendingMarkers, renderSessionPlannerTacticalRotationHandle,
   renderSessionPlannerTacticalSelectionHandles, renderSessionPlannerTacticalSvgElement,
-  showEditorStatusBesideGoal, tacticalToolLabels, getPlayerProfilesState,
+  getPlayerProfilesState,
 }) {
-  function renderTacticalboardStatus({ pitchLabel = "", placement = "" } = {}) {
-    const activeToolLabel = tacticalToolLabels.get(getState().tool) || "Tool";
-    const selectedLabel = `${getSessionPlannerTacticalSelectedElementIds().length} selected`;
-    return `
-    <div class="session-tacticalboard-status-strip${placement ? ` ${placement}` : ""}" role="group" aria-label="Board state">
-      <span data-session-tactical-active-tool-label>${escapeHtml(activeToolLabel)}</span>
-      <span data-session-tactical-selected-label aria-live="polite">${escapeHtml(selectedLabel)}</span>
-      ${pitchLabel ? `<span data-session-tactical-pitch-label>${escapeHtml(pitchLabel)}</span>` : ""}
-    </div>
-  `;
-  }
-
   function renderFixedPitchGoal(end) {
     return `<div class="session-pitch-goal session-pitch-goal-${end} session-pitch-goal-photo" aria-hidden="true">
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
@@ -59,7 +47,6 @@ export function createSessionPlannerVisualPreview({
     return `
     <div class="session-pitch-diagram session-pitch-diagram-${escapeHtml(resolvedDiagram)} session-pitch-diagram-mode-${escapeHtml(pitchMode)}${isLandscape ? " session-pitch-diagram-landscape" : ""}" aria-label="Exercise pitch diagram">
       ${options.hasTopGoal ? "" : renderFixedPitchGoal("top")}
-      ${options.showStatusBesideGoal ? renderTacticalboardStatus({ placement: "is-beside-goal" }) : ""}
       ${renderFixedPitchGoal("bottom")}
       <div class="session-pitch-box session-pitch-box-top"></div>
       <div class="session-pitch-box session-pitch-box-bottom"></div>
@@ -109,8 +96,6 @@ style="left: ${left}%; top: ${top}%;"
     const pitchModeOption = getSessionPlannerTacticalPitchModeOption(pitchMode);
     const trainingView = block.visualImage ? "" : trainingViewStyle(elements, block.tacticalFrames);
     const trainingArea = trainingView && elements.find((item) => item.type === "dashed-zone" && item.label === "Training area");
-    const showStatusOnPitch = options.editor && showEditorStatusBesideGoal;
-    const showStatusBesideGoal = showStatusOnPitch && !trainingView && !block.visualImage && !pitchModeOption.landscape && pitchMode !== "defending-half";
     const selectedElement =
   options.editor && getState().selectedElementId
     ? elements.find((element) => element.id === getState().selectedElementId)
@@ -153,7 +138,6 @@ style="left: ${left}%; top: ${top}%;"
       aria-label="Exercise tactical visual"
     >
       ${trainingArea ? `<span class="session-training-measure">${formatTacticalArea(trainingArea, pitchModeOption.dimensions)}</span>` : ""}
-      ${showStatusOnPitch && !showStatusBesideGoal ? renderTacticalboardStatus({ placement: "is-pitch-corner" }) : ""}
       <div class="session-visual-board-surface" ${options.editor ? 'data-session-tactical-canvas tabindex="0" role="group" aria-label="Tactical board canvas"' : ""}>
         ${
             block.visualImage
@@ -164,7 +148,6 @@ style="left: ${left}%; top: ${top}%;"
                 // An editable goal at the top line already represents this goal.
                 hasTopGoal: trainingView && elements.some(item => item.type === "big-goal"
                   && Math.abs(item.x - 50) < 1 && item.y < 3 && !item.rotation),
-                showStatusBesideGoal,
               })
           }
         <svg class="session-tactical-svg-layer" viewBox="0 0 100 100" preserveAspectRatio="none" role="group" aria-label="Drawn tactical elements">
@@ -271,6 +254,6 @@ style="left: ${left}%; top: ${top}%;"
 
   return {
     renderSessionPlannerActionIcon, renderSessionPlannerExerciseVisual, renderSessionPlannerPitchDiagram,
-    renderSessionPlannerVisualPreviewOverlay, renderTacticalboardStatus,
+    renderSessionPlannerVisualPreviewOverlay,
   };
 }

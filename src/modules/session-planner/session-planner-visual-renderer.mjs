@@ -153,7 +153,7 @@ export function createSessionPlannerVisualRenderer(options = {}) {
     typeof options.getTacticalActiveFrameId === "function" ? options.getTacticalActiveFrameId : () => "";
   const getSessionPlannerTacticalSelectedElementIds =
     typeof options.getTacticalSelectedElementIds === "function" ? options.getTacticalSelectedElementIds : () => [];
-  const showEditorStatusBesideGoal = options.showEditorStatusBesideGoal === true;
+  const compactHeader = options.compactHeader === true;
   const getSessionPlannerTacticalNumberPickerElementId =
     typeof options.getTacticalNumberPickerElementId === "function" ? options.getTacticalNumberPickerElementId : () => "";
   const clearSessionPlannerTacticalNumberPickerElementId =
@@ -246,12 +246,15 @@ export function createSessionPlannerVisualRenderer(options = {}) {
     <div class="session-library-overlay session-tacticalboard-overlay" data-session-tacticalboard-overlay>
       <section class="session-library-modal session-tacticalboard-modal session-tacticalboard-modal-tool-${escapeHtml(getState().tool)}${selectedTacticalCount ? " has-selection" : " has-no-selection"}" role="dialog" aria-modal="true" aria-label="Tacticalboard">
         <header class="session-library-modal-head">
-          <div${showEditorStatusBesideGoal ? ' class="session-tacticalboard-title-with-pitch-status"' : ""}>
+          <div${compactHeader ? ' class="session-tacticalboard-compact-title"' : ""}>
             <span>Tacticalboard</span>
-            <h2${showEditorStatusBesideGoal ? ` title="${boardTitle}"` : ""}>${boardTitle}</h2>
-            ${showEditorStatusBesideGoal ? "" : renderTacticalboardStatus({
-              pitchLabel: options.showPitchDimensionsInSelect ? "" : pitchMeasurementLabel,
-            })}
+            <h2${compactHeader ? ` title="${boardTitle}"` : ""}>${boardTitle}</h2>
+            ${compactHeader ? "" : `
+              <div class="session-tacticalboard-status-strip" role="group" aria-label="Board state">
+                <span data-session-tactical-active-tool-label>${escapeHtml(activeToolLabel)}</span>
+                <span data-session-tactical-selected-label aria-live="polite">${escapeHtml(selectedLabel)}</span>
+                ${options.showPitchDimensionsInSelect ? "" : `<span data-session-tactical-pitch-label>${escapeHtml(pitchMeasurementLabel)}</span>`}
+              </div>`}
           </div>
           ${options.allowChatShare ? `
             <div class="session-board-chat-share">
@@ -326,7 +329,7 @@ export function createSessionPlannerVisualRenderer(options = {}) {
             <section class="session-tacticalboard-arrange" aria-label="Arrange selected items">
               <div class="session-tacticalboard-panel-head">
                 <span>Arrange</span>
-                <small data-session-tactical-arrange-count>${selectedTacticalCount} selected</small>
+                <small data-session-tactical-arrange-count${compactHeader ? ' aria-live="polite"' : ""}>${escapeHtml(selectedLabel)}</small>
               </div>
               <div class="session-tacticalboard-arrange-grid">
                 <button type="button" data-session-arrange-tactical="row" ${arrangeDisabled}>Row</button>
@@ -401,16 +404,16 @@ export function createSessionPlannerVisualRenderer(options = {}) {
   });
   const {
     renderSessionPlannerActionIcon, renderSessionPlannerExerciseVisual, renderSessionPlannerPitchDiagram,
-    renderSessionPlannerVisualPreviewOverlay, renderTacticalboardStatus,
+    renderSessionPlannerVisualPreviewOverlay,
   } = createSessionPlannerVisualPreview({
     clamp, cloneSessionPlannerTacticalElement, createSessionPlannerLineElement, escapeHtml,
     getSessionPlannerTacticalPitchModeOption, getSessionPlannerTacticalRenderStrokeWidth,
-    getSessionPlannerTacticalSelectedElementIds, getSessionPlannerVisualElementId, getState,
+    getSessionPlannerVisualElementId, getState,
     normalizeSessionPlannerTacticalPitchMode, renderSelectionBox, renderSessionPlannerTacticalHtmlElement,
     renderSessionPlannerTacticalMeasurementLabels, renderSessionPlannerTacticalNumberPicker,
     renderSessionPlannerTacticalPendingMarkers, renderSessionPlannerTacticalRotationHandle,
     renderSessionPlannerTacticalSelectionHandles, renderSessionPlannerTacticalSvgElement,
-    showEditorStatusBesideGoal, tacticalToolLabels, getPlayerProfilesState: options.getPlayerProfilesState,
+    getPlayerProfilesState: options.getPlayerProfilesState,
   });
 
   return {

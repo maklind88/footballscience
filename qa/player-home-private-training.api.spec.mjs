@@ -99,6 +99,7 @@ test("Staff shares one private day, the player receives four playable boards, an
   const [activity] = after.homeSchedule.days[3].activities;
   expect(activity).toMatchObject({ type: "training", title: "Test training", time: "15:00", plan: { physicalLoad: "Moderate" } });
   expect(activity.plan.blocks.map(b => b.minutes)).toEqual([10, 15, 15, 20]);
+  expect(activity.plan.blocks.map(b => b.participationMin)).toEqual([10, 25, 50, 75]);
   for (const b of activity.plan.blocks) expect(b.board.frames).toHaveLength(3);
   expect(JSON.stringify(activity)).not.toMatch(/linkedAt|userId|playerId|updatedBy|sharedActivityId/);
   expect(after.homeSchedule.days[3].activities.pop()).toEqual(activity);

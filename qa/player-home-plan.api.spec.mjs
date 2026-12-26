@@ -52,15 +52,30 @@ test("published session uses real blocks in order and only approved periodizatio
     matchDay: "Match Day -2", physicalLoad: "Hard", pitchSize: "SSG",
     phases: ["In Possession"], subPhases: ["Build Up", "Build with GK"], principles: [principle],
     blocks: [
-      { label: "Warm Up", title: "Activation", minutes: 10, intensity: 2, pitchSize: "20m x 20m",
+      { label: "Warm Up", participationMin: 10, title: "Activation", minutes: 10, intensity: 2, pitchSize: "20m x 20m",
         phases: [], subPhases: [], principles: [] },
-      { label: "Block 1", title: "Pressing", minutes: 12, intensity: 4, pitchSize: "30m x 24m",
+      { label: "Block 1", participationMin: 25, title: "Pressing", minutes: 12, intensity: 4, pitchSize: "30m x 24m",
         phases: ["Out of Possession", "In Possession"], subPhases: ["Block Defending", "High Press"],
         principles: ["Protect the goal"] },
-      { label: "Game", title: "Game Form", minutes: null, intensity: null, pitchSize: "Half Pitch",
+      { label: "Game", participationMin: 100, title: "Game Form", minutes: null, intensity: null, pitchSize: "Half Pitch",
         phases: [], subPhases: [], principles: [] },
     ],
   });
+});
+
+test("player blocks use Staff rules before hidden blocks are removed or a numbered drill is labelled Game", async () => {
+  const blocks = [
+    { id: "block-4", label: "Game", title: "Finishing", participationMin: 10 },
+    { id: "warm-up", title: "Activation" },
+    { id: "other", title: "Private", visibility: "staff" },
+    { id: "game", title: "Possession" },
+  ];
+  const plans = await fixture({ sessions: { [date]: { ...session, blocks } } }).run();
+  const published = plans.get(training.id).blocks;
+  expect(published.map(b => [b.label, b.participationMin])).toEqual([
+    ["Game", 100], ["Warm Up", 10], ["Game", 75],
+  ]);
+  expect(JSON.stringify(published)).not.toContain("Private");
 });
 
 test("cannot attach a plan to an ambiguous, non-team, off, deleted, foreign or out-of-week event", async () => {

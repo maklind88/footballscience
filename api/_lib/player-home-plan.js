@@ -97,6 +97,8 @@ function playerBlocks(session, helpers, budget) {
     const board = playerBoard(block, helpers, budget);
     blocks.push({
       label: block.id === "game" || block.label === "Game" ? "Game" : rule.label,
+      // Use the planner's original slot, including blocks omitted from the player view.
+      participationMin: rule.min,
       title,
       minutes: positiveInteger(block.minutes, 1440),
       intensity: positiveInteger(block.intensity, 5),

@@ -806,6 +806,18 @@ async function createAuthUser(values = {}) {
   };
 }
 
+// Patch only the server-owned assignment, without resubmitting roles or profile fields.
+async function updateFsPlayerLibrary(id, assignment) {
+  if (!isUuid(id) || !["ncc-first", "default"].includes(assignment)) return null;
+  const result = await callSupabase(`/admin/users/${encodeURIComponent(id)}`, "PUT", {
+    app_metadata: { fs_player_library: assignment === "default" ? null : assignment },
+  });
+  const raw = result.data?.user || result.data;
+  if (!result.ok || raw?.id !== id || !raw.app_metadata?.role) return null;
+  if ((raw.app_metadata.fs_player_library ?? "default") !== assignment) return null;
+  return normalizePlatformUser(raw);
+}
+
 async function updateAuthUser(id, values = {}, libraryAssignment) {
   const rawCurrentUser = await getRawAuthUserById(id);
   const currentUser = rawCurrentUser ? normalizePlatformUser(rawCurrentUser) : null;
@@ -1007,6 +1019,7 @@ module.exports = {
   normalizePlatformUser,
   normalizeRole,
   createAuthUser,
+  updateFsPlayerLibrary,
   updateAuthUser,
   removeAuthUser,
   sendPasswordReset,

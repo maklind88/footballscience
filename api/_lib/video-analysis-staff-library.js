@@ -29,4 +29,4 @@ function videoActor(actor) {
   return { ...actor, clubId: firstTeam.organizationId, teamId: firstTeam.teamId };
 }
 
-module.exports = { staffLibraryChange, videoActor };
+module.exports = { staffLibraryChange, videoActor, firstTeam, isNccStaff };

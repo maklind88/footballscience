@@ -16,6 +16,7 @@ const {
 const { appendAuditLog } = require("./_lib/audit-log.js");
 const { guardApiRequest } = require("./_lib/platform-security.js");
 const { staffLibraryChange } = require("./_lib/video-analysis-staff-library.js");
+const { handleLibraryAccess } = require("./_lib/video-analysis-library-access.js");
 
 function getTargetId(query, body) {
   return body?.id || query.get("id") || query.get("userId") || "";
@@ -219,6 +220,10 @@ module.exports = async (req, res) => {
         ok: false,
         reason: "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in environment.",
       });
+    }
+
+    if (query.get("action") === "fs-player-library") {
+      return await handleLibraryAccess(req, res, actor);
     }
 
     if (method === "GET") {

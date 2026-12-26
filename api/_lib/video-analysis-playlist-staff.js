@@ -1,7 +1,7 @@
 const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
 const { readConfig, buildSupabaseKeyHeaders, normalizePlatformUser } = require("./supabase-admin.js");
 const { normalizeText, normalizeUuid, selectRows } = require("./video-analysis-database-core.js");
-const { videoActor } = require("./video-analysis-staff-library.js");
+const { videoActor, isNccStaff } = require("./video-analysis-staff-library.js");
 
 const canRead = role => hasModulePermission({ role }, "video-analysis", "read");
 
@@ -20,15 +20,14 @@ async function staffAccount(profile, scope) {
   const raw = body.user || body;
   const role = raw.app_metadata?.role;
   if (raw.id !== id || !canRead(role) || raw.deleted_at || Date.parse(raw.banned_until) > Date.now()) return null;
-  const user = videoActor({ ...normalizePlatformUser(raw), appMetadataRole: role });
-  if (!user || user.playerOnly || user.status !== "active" || user.clubId !== scope.organizationId ||
-      user.teamId !== scope.teamId || user.role !== role) return null;
+  const user = { ...normalizePlatformUser(raw), appMetadataRole: role };
+  if (user.playerOnly || user.status !== "active" || user.role !== role) return null;
   const name = normalizeText(profile.display_name || [profile.first_name, profile.last_name].filter(Boolean).join(" ")
     || [user.firstName, user.lastName].join(" "), 180);
-  return { id, name, role };
+  return { user, name };
 }
 
-async function playlistStaff(team, scope, selected) {
+async function activeStaff(team, scope, selected) {
   const members = await selectRows("platform_memberships", new URLSearchParams({
     select: "user_id,role", organization_id: "eq." + team.organizationId, status: "eq.active",
     deleted_at: "is.null", accepted_at: "not.is.null",
@@ -55,4 +54,19 @@ async function playlistStaff(team, scope, selected) {
   return staff.sort((a, b) => a.name.localeCompare(b.name, "en"));
 }
 
-module.exports = { playlistStaff };
+async function playlistStaff(team, scope, selected) {
+  const staff = await activeStaff(team, scope, selected);
+  return staff.flatMap(({ user, name }) => {
+    const assigned = videoActor(user);
+    if (!assigned || assigned.clubId !== scope.organizationId || assigned.teamId !== scope.teamId) return [];
+    return [{ id: user.id, name, role: user.role }];
+  });
+}
+
+// This list also includes candidates who cannot receive playlists yet.
+async function libraryCandidates(team, scope, selected) {
+  const staff = await activeStaff(team, scope, selected);
+  return staff.filter(({ user }) => isNccStaff(user));
+}
+
+module.exports = { playlistStaff, libraryCandidates };

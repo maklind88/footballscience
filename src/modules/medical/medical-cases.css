@@ -172,7 +172,6 @@
   align-content: center;
 }
 #medicalTeamWorkspace :is(.medical-case-review, .medical-case-alerts) > strong { margin-block: .15rem; }
-#medicalTeamWorkspace .medical-case-item[data-no-plan] .medical-case-identity { cursor: default; }
 #medicalTeamWorkspace .case-review-timing {
   display: flex;
   flex-wrap: wrap;
@@ -235,7 +234,7 @@
   mask: var(--case-icon, url("./icons/chevron-right.svg")) center / contain no-repeat;
 }
 #medicalTeamWorkspace .medical-case-actions button::before { width: 1.2rem; height: 1.2rem; }
-#medicalTeamWorkspace .medical-case-actions [data-medical-edit-injury-plan] { --case-icon: url("./icons/notebook-pen.svg"); }
+#medicalTeamWorkspace .medical-case-actions [data-medical-edit-injury-plan] { --case-icon: url("./icons/pencil.svg"); }
 #medicalTeamWorkspace .medical-case-actions [data-medical-open-program-detail] { --case-icon: url("./icons/dumbbell.svg"); }
 #medicalTeamWorkspace .medical-case-date { --case-icon: url("./icons/calendar-days.svg"); }
 #medicalTeamWorkspace .medical-case-item .medical-case-step { font-weight: 600; gap: .2rem; }
@@ -387,7 +386,7 @@ body.is-dark-mode #medicalTeamWorkspace .medical-case-item :is(.is-due, .is-moni
   #medicalTeamWorkspace .medical-case-item :is(.medical-case-step, .medical-case-date) { min-height: 2.5rem; }
 }
 @container medical-cases (width < 47rem) {
-  #medicalTeamWorkspace .medical-case-item[data-no-plan] .medical-case-identity { grid-column: 1 / -1; }
+  #medicalTeamWorkspace .medical-case-item:is([data-no-plan],[data-other-plan]) .medical-case-identity { grid-column: 1 / -1; }
   #medicalTeamWorkspace .medical-case-columns { display: none; }
   #medicalTeamWorkspace .medical-case-item {
     grid-template-columns: repeat(2, minmax(0, 1fr)) 6rem;

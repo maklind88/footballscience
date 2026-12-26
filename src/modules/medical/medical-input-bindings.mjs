@@ -1,4 +1,5 @@
 import { setStateValue, getMedicalState, queryWorkspace } from "./medical-binding-helpers.mjs";
+import { syncPlanWindow } from "./medical-plan-window.mjs";
 
 export function createMedicalInputBindings({
   actions, state, workspaceElement, session, renderWorkspace, closeMedicalRtpProfileModal,
@@ -56,13 +57,7 @@ export function createMedicalInputBindings({
     }
     const injuryPlanForm = event.target.closest("#medicalInjuryPlanForm");
     if (injuryPlanForm) {
-      if (event.target.name === "duration" || event.target.name === "durationUnit") {
-        const { duration, durationUnit } = injuryPlanForm.elements;
-        injuryPlanForm.querySelectorAll("[data-medical-duration-preset]").forEach(button => {
-          button.classList.toggle("is-selected", button.dataset.medicalDuration === duration.value &&
-            button.dataset.medicalDurationUnit === durationUnit.value);
-        });
-      }
+      syncPlanWindow(injuryPlanForm, event.target.name);
       actions.persistMedicalInjuryPlanDraftFromForm?.(injuryPlanForm);
       return;
     }

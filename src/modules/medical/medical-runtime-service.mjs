@@ -62,6 +62,7 @@ export function createMedicalRuntimeService(deps = {}) {
     getMedicalPlanReviewState: fromFacade("getMedicalPlanReviewState"),
     getMedicalPlanSeverity: fromFacade("getMedicalPlanSeverity"),
     getMedicalPlanTotalDays: fromFacade("getMedicalPlanTotalDays"),
+    getMedicalPlayerAvailabilityStatusOption: fromHelpers("getMedicalPlayerAvailabilityStatusOption"),
     getMedicalPlayerInjuryPlans: fromFacade("getMedicalPlayerInjuryPlans"),
     getMedicalPlayerModalOpen: deps.getMedicalPlayerModalOpen,
     getMedicalPlayerModalTab: deps.getMedicalPlayerModalTab,

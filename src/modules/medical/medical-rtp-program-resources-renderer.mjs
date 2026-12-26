@@ -68,17 +68,21 @@ export function caseFilterKeys(item) {
   return caseFilters.filter(([, , match]) => match(item)).map(([key]) => key).join(" ");
 }
 
-export function renderRehabFilters(active, cases = false, attentionCount = 0) {
-  if (active.length < 2 && !attentionCount) return "";
-  const total = !active.length ? `Needs attention (${attentionCount})`
-    : cases ? `All cases (${active.length})` : `${active.length} active programs`;
+export function renderRehabFilters(active, cases = false, attentionCount = 0, { currentCount = active.length, otherCases = [] } = {}) {
+  if (currentCount < 2 && !attentionCount && !otherCases.length) return "";
+  const total = !currentCount && attentionCount ? `Needs attention (${attentionCount})`
+    : cases ? `All cases (${currentCount})` : `${active.length} active programs`;
   const choices = (cases ? caseFilters : programFilters)
     .map(([key, label, match]) => ({ key, label, count: active.filter(match).length }))
     .filter(choice => choice.count);
-  if (attentionCount && active.length) choices.unshift({ key: "attention", label: "Needs attention", count: attentionCount });
+  if (attentionCount && currentCount) choices.unshift({ key: "attention", label: "Needs attention", count: attentionCount });
+  for (const [key, label] of [["past", "Past plans"], ["upcoming-plan", "Upcoming plans"]]) {
+    const count = otherCases.filter(item => item.period === key).length;
+    if (count) choices.push({ key, label, count });
+  }
   const options = choices.map(({ key, label, count }) =>
     `<option value="${key}">${label} (${count})</option>`).join("");
-  return `<div class="rehab-filters" role="search" aria-label="Filter ${cases ? "cases" : "rehab programs"}">
+  return `<div class="rehab-filters" role="search" aria-label="Filter ${cases ? "cases" : "rehab programs"}"${!currentCount && attentionCount ? " data-only-attention" : ""}>
     <label class="medical-rehab-search"><input type="search" placeholder="Search player or injury" aria-label="Search player or injury"></label>
     ${options ? `<select aria-label="${cases ? "Case status" : "Program status"}"><option value="">${total}</option>${options}</select>` : `<small>${total}</small>`}
     <button type="button" hidden${cases ? ' title="Clear filters" aria-label="Clear filters"' : ""}>${cases ? "" : "Clear filters"}</button>
@@ -216,7 +220,8 @@ export function mountProgramFilters(filters, previous) {
     row, terms: normalize([row.querySelector(".medical-program-player-identity, .medical-case-identity").textContent,
       row.querySelector(".medical-rehab-injury")?.textContent, "#" + row.dataset.rehabNumber].join(" ")),
   }));
-  const activeCount = rows.filter(({ row }) => !row.hasAttribute("data-no-plan")).length;
+  const activeCount = rows.filter(({ row }) => !row.matches("[data-other-plan], [data-attention-only]")).length;
+  const onlyAttention = filters.hasAttribute("data-only-attention");
   const attentionCount = list.querySelectorAll('[data-rehab-filters~="attention"]').length;
   const apply = () => {
     const query = normalize(search.value);
@@ -224,22 +229,24 @@ export function mountProgramFilters(filters, previous) {
     let shown = 0;
     for (const { row, terms } of rows) {
       const excluded = key ? !row.dataset.rehabFilters.split(" ").includes(key)
-        : activeCount > 0 && row.hasAttribute("data-no-plan");
+        : row.matches("[data-other-plan], [data-attention-only]");
       row.hidden = excluded || !terms.includes(query);
       if (!row.hidden) shown++;
     }
     clear.hidden = !query && (!key || noun === "cases");
-    const attention = key === "attention" || !activeCount;
-    const total = attention ? attentionCount : activeCount;
+    const attention = key === "attention" || (!key && onlyAttention);
+    const other = key === "past" || key === "upcoming-plan";
+    const total = attention ? attentionCount : other ? rows.filter(({ row }) => row.dataset.rehabFilters === key).length : activeCount;
     const label = attention ? (total === 1 ? "player" : "players") : noun;
-    status.textContent = !shown ? `No matching ${attention ? "players" : noun}` : clear.hidden ? "" : `${shown} of ${total} ${label}`;
+    status.textContent = !shown && !query && !key ? "No active clinical cases today."
+      : !shown ? `No matching ${attention ? "players" : noun}` : clear.hidden ? "" : `${shown} of ${total} ${label}`;
   };
   if (previous) {
     search.value = previous.querySelector("input").value;
     const key = previous.querySelector("select")?.value;
     if (filter && Array.from(filter.options).some(option => option.value === key)) filter.value = key;
-    apply();
   }
+  apply();
   search.addEventListener("input", apply);
   filter?.addEventListener("change", apply);
   clear.addEventListener("click", () => {

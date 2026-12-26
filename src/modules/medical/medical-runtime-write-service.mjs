@@ -294,13 +294,17 @@ export function createMedicalRuntimeWriteService(deps = {}) {
       return null;
     }
     const currentPlan = medicalState.injuryPlans[planIndex];
-    if (isMedicalItemArchived(currentPlan)) {
+    if (isMedicalItemArchived(currentPlan) || (values.playerId && values.playerId !== currentPlan.playerId)) {
       return null;
     }
     const player = medicalState.players.find((candidate) => candidate.id === currentPlan.playerId);
+    // Older forms send only start and duration. Never merge the old end into a changed window.
+    const changedWindow = ["startDate", "duration", "durationUnit"].some(key =>
+      values[key] != null && String(values[key]) !== String(currentPlan[key]));
     const nextPlan = normalizeMedicalInjuryPlan({
       ...currentPlan,
       ...values,
+      endDate: changedWindow ? undefined : values.endDate ?? currentPlan.endDate,
       id: currentPlan.id,
       playerId: currentPlan.playerId,
       clearance: currentPlan.clearance,
@@ -315,7 +319,6 @@ export function createMedicalRuntimeWriteService(deps = {}) {
     const nextPlans = [...medicalState.injuryPlans];
     nextPlans[planIndex] = nextPlan;
     medicalState.injuryPlans = nextPlans;
-    medicalState.selectedDate = nextPlan.startDate;
     medicalState.selectedPlayerId = nextPlan.playerId;
     commitMedicalClinicalState("availability-plan-updated", `${player?.name || "Player"}: availability plan updated.`);
     return nextPlan;

@@ -41,7 +41,7 @@ function describePlan(form) {
   const hasNotes = fields.phase.value.trim() || fields.comment.value.trim();
   const hasProgram = [...form.querySelectorAll('textarea[name^="rtpProgram"]')].some(field => field.value.trim());
   const values = {
-    medicalPlanInjury: reason + "\n" + date(fields.startDate) + " \u00b7 " + duration,
+    medicalPlanInjury: reason + "\n" + date(fields.startDate) + " \u2013 " + date(fields.endDate) + " \u00b7 " + duration,
     medicalPlanAvailability: [label(fields.status), label(fields.participation), label(fields.rtpPhase)].join(" \u00b7 ")
       + "\n" + (review ? "Review on " + review : "No review scheduled"),
     medicalPlanNotes: (hasNotes ? "Private notes added\n" : "") + sharing,

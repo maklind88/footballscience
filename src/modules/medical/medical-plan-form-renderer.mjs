@@ -1,4 +1,6 @@
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
+import { medicalPlanEndDate } from "./medical-plan-window.mjs";
+import { renderInjuryShortcut } from "./medical-injury-shortcut.mjs";
 import { createMedicalPlanProgramRenderer } from "./medical-plan-program-renderer.mjs";
 import { getMedicalRtpTrackerSummary } from "./medical-rtp-tracker-helpers.mjs";
 import { getMedicalRtpExercisesForProfile as getDefaultMedicalRtpExercisesForProfile } from "./medical-rtp-exercise-bank-data.mjs";
@@ -50,6 +52,7 @@ export function createMedicalPlanFormRenderer({
 <input type="hidden" name="rtpLibraryEvidenceLevel" value="${escapeHtml(draft.rtpLibraryEvidenceLevel)}" />
 <input type="hidden" name="rtpLibrarySummary" value="${escapeHtml(draft.rtpLibrarySummary)}" />
 <section id="medicalPlanInjury" class="medical-plan-case-section" aria-label="Injury and dates">
+${!isEditing && canEdit ? renderInjuryShortcut(player, getMedicalPlayerInjuryPlans(player.id), getMedicalClinicalDateValue(), escapeHtml) : ""}
 <h3>Injury &amp; dates <small>${isEditing ? "Editing plan" : "New plan"}</small></h3>
 <div class="medical-form-grid medical-plan-form-grid">
 <label>
@@ -65,6 +68,11 @@ export function createMedicalPlanFormRenderer({
 <label>
 <span>Start date</span>
 <input name="startDate" type="date" value="${escapeHtml(draft.startDate)}" required ${canEdit ? "" : "disabled"} />
+</label>
+<label>
+<span>End date</span>
+<input name="endDate" type="date" min="${escapeHtml(draft.startDate)}"
+  value="${medicalPlanEndDate(draft.startDate, draft.duration, draft.durationUnit)}" required ${canEdit ? "" : "disabled"} />
 </label>
 <div class="medical-plan-length">
 <label for="medicalPlanDuration"><span>Duration</span></label>

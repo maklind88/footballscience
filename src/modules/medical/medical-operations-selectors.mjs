@@ -53,6 +53,7 @@ export function createMedicalOperationsSelectors({
   getMedicalPlanSeverity = () => ({ key: "light", weight: 1, tone: "clear", label: "Light" }),
   getMedicalPlanTotalDays = () => 0,
   getMedicalPlayerInjuryPlans = () => [],
+  getMedicalPlayerAvailabilityStatusOption = () => null,
   getMedicalRecordStatus = defaultStatus,
   getMedicalRtpPhaseOption = () => ({ label: "Not set" }),
   getMedicalState = () => ({ players: [], records: [], injuryPlans: [] }),
@@ -223,6 +224,8 @@ export function createMedicalOperationsSelectors({
     const status = getMedicalRecordStatus(record);
     const activePlan = getActiveMedicalInjuryPlan(player.id, dateValue);
     const playerPlans = getMedicalPlayerInjuryPlans(player.id);
+    const squadStatus = getMedicalPlayerAvailabilityStatusOption(player, dateValue);
+    const needsInjuryPlan = !activePlan && ["injured", "rehab", "managed"].includes(squadStatus?.key);
     const trailing = getMedicalTrailingRecommendationSummary(player.id, dateValue);
     const drivers = [];
     const actionDrivers = [];
@@ -240,6 +243,9 @@ export function createMedicalOperationsSelectors({
       if (!activePlan) {
         actionDrivers.push({ label: `${record.participation}% without active plan`, severity: 2 });
       }
+    }
+    if (needsInjuryPlan && !actionDrivers.length) {
+      actionDrivers.push({ label: "No active plan", severity: 2 });
     }
     if (record && record.actualParticipation !== medicalActualParticipationFallback && Number(record.actualParticipation) > record.participation) {
       const driver = { label: "Actual exceeded recommendation", severity: 3 };
@@ -298,6 +304,8 @@ export function createMedicalOperationsSelectors({
       record,
       status,
       activePlan,
+      needsInjuryPlan,
+      squadStatus,
       trailing,
       drivers,
       actionDrivers,
@@ -344,6 +352,13 @@ export function createMedicalOperationsSelectors({
     const signals = getMedicalRiskSignals(clinicalDate);
     const actionSignals = signals.filter((signal) => signal.actionSeverity > 0);
     const activeCases = getMedicalActiveCaseItems(clinicalDate);
+    // Past and upcoming plans stay editable, but never count as active restrictions.
+    const roster = new Map(signals.map(({ player }) => [player.id, player]));
+    const otherCases = getState().injuryPlans
+      .filter(plan => roster.has(plan.playerId) && !isMedicalItemArchived(plan) &&
+        (plan.endDate < clinicalDate || plan.startDate > clinicalDate))
+      .map(plan => ({ plan, player: roster.get(plan.playerId), period: plan.endDate < clinicalDate ? "past" : "upcoming-plan" }))
+      .sort((a, b) => b.plan.endDate.localeCompare(a.plan.endDate));
     const clearanceBlockers = activeCases.filter((item) => item.plan.participation >= 100 && !item.clearance.isCleared);
     const actionRequired = actionSignals.length;
     const actualMissing = getMedicalAvailabilityItems(clinicalDate).filter(
@@ -353,6 +368,7 @@ export function createMedicalOperationsSelectors({
       signals,
       actionSignals,
       activeCases,
+      otherCases,
       clearanceBlockers,
       actionRequired,
       actualMissing,

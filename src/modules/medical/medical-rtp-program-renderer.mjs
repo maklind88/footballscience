@@ -131,23 +131,46 @@ export function createMedicalRtpProgramRenderer({
       .map(reason => `<strong class="${reason.severity >= 3 ? "is-urgent" : "is-due"}">${text(reason.label)}</strong>`).join("");
   }
 
-  function renderWithoutPlan(signal, hidden) {
-    const { player, record, status, trailing } = signal;
-    return `<article class="medical-case-item" data-no-plan ${hidden ? "hidden" : ""}
+  function renderWithoutPlan(signal, hidden, lastPlan) {
+    const { player, record, status, trailing, needsInjuryPlan, squadStatus } = signal;
+    const summary = needsInjuryPlan ? `<strong>${text(squadStatus.label)} &middot; No active plan</strong>
+      ${lastPlan ? `<small>Last plan: ${text(lastPlan.injuryType)}</small><small>Ended ${displayDate(lastPlan.endDate)}</small>` : ""}` : warnings(signal);
+    return `<article class="medical-case-item" data-no-plan ${hidden ? "data-attention-only hidden" : ""}
       aria-label="${text(player.name)}: No active plan" data-rehab-number="${text(player.number ?? "")}" data-rehab-filters="attention">
-      <div class="medical-case-identity">
+      <button type="button" class="medical-case-identity" data-medical-select-player="${text(player.id)}"
+        aria-label="Open profile for ${text(player.name)}">
         ${playerInfo(player)}
-        <span class="medical-case-injury medical-case-alerts">${warnings(signal)}</span>
-      </div>
+        <span class="medical-case-injury medical-case-alerts">${summary}</span>
+      </button>
       <div class="medical-case-review">
         <span class="case-label">Follow-up</span>
-        <button type="button" class="medical-case-step" data-medical-select-player="${text(player.id)}"
-          aria-label="Open profile for ${text(player.name)}">Open profile</button>
+        ${needsInjuryPlan && lastPlan ? editInjury(player, lastPlan) : `<button type="button" class="medical-case-step"
+          data-medical-create-program="${text(player.id)}" aria-label="Create plan for ${text(player.name)}">Create plan</button>`}
+        ${needsInjuryPlan ? warnings({ ...signal, actionDrivers: signal.actionDrivers.filter(reason =>
+          !reason.label.endsWith("without active plan") && reason.label !== "No active plan") }) : ""}
       </div>
       <div class="medical-case-training"><span class="case-label">Training</span>
         <strong>${record ? text(status.label) : "Not set"}</strong>
         ${trailing?.average != null ? `<small>7-day average: ${text(trailing.average)}%</small>` : ""}
       </div>
+    </article>`;
+  }
+
+  function editInjury(player, plan) {
+    return `<button type="button" class="medical-injury-edit" data-medical-edit-injury-plan="${text(plan.id)}"
+      aria-label="Edit injury for ${text(player.name)}: ${text(plan.injuryType)}">Edit injury</button>`;
+  }
+
+  function renderOtherCase({ player, plan, period }) {
+    return `<article class="medical-case-item" hidden data-other-plan data-rehab-filters="${period}"
+      aria-label="${text(player.name)}: ${text(plan.injuryType)}" data-rehab-number="${text(player.number ?? "")}">
+      <button type="button" class="medical-case-identity" data-medical-select-player="${text(player.id)}">
+        ${playerInfo(player)}
+        <span class="medical-case-injury"><strong>${text(plan.injuryType)}</strong>
+          <small>${text(plan.bodyArea)}</small><small>${programDates(plan)}</small></span>
+      </button>
+      <div class="medical-case-review">${editInjury(player, plan)}</div>
+      <div class="medical-case-training"><strong>${period === "past" ? "Plan ended" : "Upcoming"}</strong></div>
     </article>`;
   }
 
@@ -173,19 +196,21 @@ export function createMedicalRtpProgramRenderer({
         <small>${text(getMedicalRtpPhaseOption(plan.rtpPhase).label)}</small></div>
       ${renderDetails(item, action)}
       <div class="medical-case-actions">
-        <button type="button" data-medical-edit-injury-plan="${text(plan.id)}" aria-label="Medical plan for ${text(player.name)}" title="Medical plan"><span>Medical plan</span></button>
+        <button type="button" data-medical-edit-injury-plan="${text(plan.id)}" aria-label="Medical plan for ${text(player.name)}" title="Edit injury and dates"><span>Edit injury</span></button>
         <button type="button" data-medical-open-program-detail="${text(plan.id)}" aria-label="Rehab for ${text(player.name)}" title="Rehab program"><span>Rehab</span></button>
       </div>
     </article>`;
   }
 
-  function renderRtpCaseProgramCards({ activeCases = [], actionSignals = [], clinicalDate } = {}) {
+  function renderRtpCaseProgramCards({ activeCases = [], actionSignals = [], otherCases = [], clinicalDate } = {}) {
     // Keep the clinical case order and match each action to its plan, not just the player.
     const actions = getMedicalRtpActionQueueItems(activeCases, { limit: activeCases.length });
     const byPlan = new Map(actions.map(action => [action.planId, action]));
     const byPlayer = new Map(actionSignals.map(signal => [signal.player.id, signal]));
     const withoutPlan = actionSignals.filter(signal => !signal.activePlan);
-    const showTools = activeCases.length > 1 || actionSignals.length > 0;
+    const unplanned = withoutPlan.filter(signal => signal.needsInjuryPlan);
+    const currentCount = activeCases.length + unplanned.length;
+    const showTools = activeCases.length > 1 || actionSignals.length > 0 || otherCases.length > 0;
     const asOf = !showTools && clinicalDate ? `As of ${formatMedicalDateLabel(clinicalDate)}` : "";
     const rows = activeCases.map(item => {
       const action = byPlan.get(item.plan.id);
@@ -195,13 +220,16 @@ export function createMedicalRtpProgramRenderer({
     });
     return `<div class="medical-rtp-case-layout medical-ops-cases-table" role="region" aria-label="Active Cases">
       ${showTools ? `<div class="rehab-list-tools">
-        ${renderRehabFilters(rows, true, actionSignals.length)}
+        ${renderRehabFilters(rows, true, actionSignals.length, { currentCount, otherCases })}
       </div>` : ""}
-      ${rows.length || withoutPlan.length
+      ${rows.length || withoutPlan.length || otherCases.length
         ? `<div class="medical-case-columns" aria-hidden="true">
             <span>Player<span class="case-joint-label"> &amp; injury</span></span><span>Injury &amp; dates</span>
             <span>Follow-up</span><span>Training</span><span>Clearance</span>
-          </div>${rows.map(renderCase).join("")}${withoutPlan.map(signal => renderWithoutPlan(signal, rows.length > 0)).join("")}`
+          </div>${rows.map(renderCase).join("")}${withoutPlan.map(signal => renderWithoutPlan(signal,
+            currentCount > 0 && !signal.needsInjuryPlan, otherCases.find(item =>
+              item.period === "past" && item.player.id === signal.player.id)?.plan)).join("")}
+          ${otherCases.map(renderOtherCase).join("")}`
         : '<div class="medical-empty-inline">No active clinical cases today.</div>'}
     </div>`;
   }

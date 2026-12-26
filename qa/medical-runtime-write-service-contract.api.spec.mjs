@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createMedicalRuntimeWriteService } from "../src/modules/medical/index.mjs";
+import { createMedicalClinicalNormalizers } from "../src/modules/medical/medical-clinical-normalizers.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
@@ -92,6 +93,22 @@ function createHarness(overrides = {}) {
     writes,
   };
 }
+
+test("Editing plan dates recalculates the inclusive end without moving the recommendation day", () => {
+  const { normalizeMedicalInjuryPlan } = createMedicalClinicalNormalizers({
+    isDateValue: value => /^\d{4}-\d{2}-\d{2}$/.test(value),
+  });
+  const { service, getState } = createHarness({ deps: { normalizeMedicalInjuryPlan } });
+  const edit = changes => service.updateMedicalInjuryPlan({ planId: "plan-old", playerId: "p2", ...changes });
+  expect(edit({ playerId: "p1", duration: 12 })).toBeNull();
+  expect(edit({ comment: "Only notes" }).endDate).toBe("2026-06-15");
+  expect(edit({ duration: "8", durationUnit: "weeks" }).endDate).toBe("2026-06-25");
+  expect(edit({ startDate: "2026-12-26" }).endDate).toBe("2027-02-19");
+  expect(edit({ duration: 1, durationUnit: "days" }).endDate).toBe("2026-12-26");
+  expect(edit({ durationUnit: "months", startDate: "2028-01-31" }).endDate).toBe("2028-02-28");
+  expect(getState().selectedDate).toBe("2026-05-31");
+  expect(getState().injuryPlans).toHaveLength(1);
+});
 
 test("Medical runtime write service owns protected Medical writes outside app-runtime", () => {
   const app = readProjectFile("app-runtime.js");

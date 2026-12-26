@@ -176,6 +176,86 @@ test("opening Medical with denied cache and recovery storage does not fabricate 
   expect(server.writes).toEqual([]);
 });
 
+for (const width of [1406, 820, 390]) {
+  test(`A still-injured player can extend the same ended plan on a rest day at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 753 });
+    const server = createServer();
+    const players = [{ ...player, status: "injured" }, { ...player, id: "second", name: "Other player" },
+      { ...player, id: "third", name: "No plan player", status: "injured" }];
+    const plan = {
+      id: "ended", playerId: player.id, injuryType: "Knee injury", bodyArea: "Right knee",
+      startDate: "2026-09-01", endDate: "2026-10-12", duration: 6, durationUnit: "weeks",
+      participation: 0, status: "unavailable", rtpPhase: "medical-restriction", createdAt: "2026-09-01T08:00:00Z",
+      comment: "Private test note", clearance: { physio: true }, gates: { strength: "pass" },
+      medicalBoard: { exercises: [{ id: "qa-1", title: "Test exercise", dose: "3 x 5" }] },
+    };
+    const injuryPlans = [plan, { ...plan, id: "old", injuryType: "Ankle injury", endDate: "2026-09-05" },
+      { ...plan, id: "active", playerId: "second", endDate: "2026-11-01" },
+      { ...plan, id: "archived", injuryType: "Archived injury", archivedAt: "2026-10-01T09:00:00Z" }];
+    server.entries[key] = JSON.stringify({ rosterVersion: "qa-intent", selectedDate: day, players, records: [], injuryPlans });
+    server.entries["football-player-profiles-v1"] = JSON.stringify({ rosterVersion: "qa-intent", players, removedPlayerIds: [] });
+    await install(page, server);
+    await page.goto("/?workspace=medical-team"); await ready(page);
+    await page.locator("[data-medical-date-picker]").fill("2026-12-26");
+    const cases = page.locator('[data-medical-ops-tab="cases"]');
+    await cases.click();
+    const list = page.locator(".medical-rtp-case-layout");
+    const filter = list.getByRole("combobox", { name: "Case status" });
+    await expect(filter.locator("option:checked")).toHaveText("All cases (3)");
+    await expect(list.getByRole("button", { name: "Create plan for No plan player" })).toBeVisible();
+    const row = list.locator('[data-no-plan]').filter({ hasText: player.name });
+    await expect(row).toContainText("Ended 12 Oct 2026");
+    await expect(list).not.toContainText("Archived injury");
+    await expect.poll(() => list.evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: testInfo.outputPath("cases.png"), fullPage: true });
+    await filter.selectOption("past");
+    await expect(list.locator(".medical-case-item:visible")).toHaveCount(2);
+    await filter.selectOption("");
+    await row.getByRole("button", { name: /Open profile/ }).click();
+    const dialog = page.locator(".medical-player-dialog");
+    await expect(dialog.locator('#medicalRecommendationForm [name="date"]')).toHaveValue("2026-12-26");
+    await expect(dialog.locator("#medicalRecommendationForm button[type=submit]")).toBeDisabled();
+    const choice = dialog.getByRole("combobox", { name: "Saved injury" });
+    await expect(choice).toHaveValue("ended");
+    await page.screenshot({ path: testInfo.outputPath("overview.png") });
+    await choice.selectOption("old");
+    await dialog.getByRole("button", { name: "Edit injury", exact: true }).click();
+    const form = dialog.locator("#medicalInjuryPlanForm");
+    await expect(form.locator('[name="planId"]')).toHaveValue("old");
+    await expect(form.locator('[name="endDate"]')).toHaveValue("2026-09-05");
+    await dialog.locator(".medical-modal-close").click();
+    await row.getByRole("button", { name: /Edit injury/ }).click();
+    await expect(form.locator('[name="planId"]')).toHaveValue("ended");
+    const end = form.locator('[name="endDate"]');
+    await expect(end).toHaveValue("2026-10-12");
+    await end.fill("2026-08-31");
+    await form.locator("[data-plan-next]").click();
+    await expect(end).toBeVisible();
+    await end.fill("2026-11-15");
+    await expect(form.locator('[name="duration"]')).toHaveValue("76");
+    await expect(form.locator('[name="durationUnit"]')).toHaveValue("days");
+    await expect.poll(() => form.evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: testInfo.outputPath("edit.png") });
+    await form.locator("[data-plan-next]").click();
+    await form.locator("[data-plan-next]").click();
+    await expect(form.locator("#medicalPlanReview")).toContainText("15 Nov 2026");
+    expect(server.writes).toEqual([]);
+    await form.getByRole("button", { name: "Update plan" }).click();
+    const read = () => JSON.parse(server.entries[key]);
+    await expect.poll(() => read().injuryPlans.find(p => p.id === "ended")?.endDate).toBe("2026-11-15");
+    expect(read().injuryPlans).toHaveLength(4);
+    expect(read().records).toHaveLength(0);
+    expect(read().injuryPlans.find(p => p.id === "ended")).toMatchObject({
+      playerId: player.id, startDate: plan.startDate, comment: plan.comment, participation: 0,
+      clearance: plan.clearance, gates: plan.gates, medicalBoard: plan.medicalBoard,
+    });
+    await page.reload(); await ready(page);
+    await cases.click();
+    await expect(list.locator(".medical-case-item:visible").filter({ hasText: player.name })).toContainText("15 Nov 2026");
+    await expect(row).toHaveCount(0);
+  });
+}
+
 async function verifyMedicalSaves({ page, browser, baseURL }, quota = false) {
   const server = createServer();
   await install(page, server, { quota });

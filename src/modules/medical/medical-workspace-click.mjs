@@ -1,4 +1,5 @@
 import { shareMedicalParticipation } from "./medical-player-participation.mjs";
+import { syncPlanWindow } from "./medical-plan-window.mjs";
 import {
   callOptional, getStateValue, setStateValue, getMedicalState, queryWorkspace,
 } from "./medical-binding-helpers.mjs";
@@ -101,9 +102,7 @@ export function createMedicalWorkspaceClick({
       if (durationInput && durationUnitInput) {
         durationInput.value = durationPreset.dataset.medicalDuration;
         durationUnitInput.value = durationPreset.dataset.medicalDurationUnit;
-        form.querySelectorAll("[data-medical-duration-preset]").forEach((button) => {
-          button.classList.toggle("is-selected", button === durationPreset);
-        });
+        syncPlanWindow(form, "duration");
         actions.persistMedicalInjuryPlanDraftFromForm?.(form);
       }
       return;

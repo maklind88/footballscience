@@ -2,6 +2,7 @@ import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { canShareMedicalParticipation, renderMedicalParticipationSharing } from "./medical-player-participation.mjs";
 import { renderPlanNavigation } from "./medical-plan-navigation.mjs";
 import { renderPlayerRehab } from "./medical-player-rehab.mjs";
+import { renderInjuryShortcut } from "./medical-injury-shortcut.mjs";
 
 export function createMedicalPlayerModalRenderer({
   escapeHtml = defaultEscapeHtml,
@@ -26,6 +27,9 @@ export function createMedicalPlayerModalRenderer({
   medicalActualParticipationFallback = "not-logged",
   medicalPlayerModalTabOptions = [],
   getActiveMedicalInjuryPlan = () => null,
+  getMedicalPlayerInjuryPlans = () => [],
+  getMedicalPlayerAvailabilityStatusOption = () => null,
+  getMedicalTodayValue = getSelectedDate,
   getClinicalReview = () => null,
   normalizeMedicalPlayerModalTab,
   renderMedicalActualPresets,
@@ -179,6 +183,8 @@ aria-controls="medicalModalPanel"
         : "");
     return `
 <article class="medical-modal-main-card">
+${canEdit ? renderInjuryShortcut(player, getMedicalPlayerInjuryPlans(player.id), getMedicalTodayValue(),
+  escapeHtml, getMedicalPlayerAvailabilityStatusOption(player, getMedicalTodayValue())) : ""}
 ${lockMessage ? `<div class="medical-activity-lock">${escapeHtml(lockMessage)}</div>` : ""}
 <form id="medicalRecommendationForm" class="medical-profile-form medical-recommendation-form" data-medical-recommendation-form>
 <input type="hidden" name="playerId" value="${escapeHtml(player.id)}" />

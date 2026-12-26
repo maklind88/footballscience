@@ -2,6 +2,7 @@ import {
   createMedicalRtpLibraryStarterDraft, getMedicalRtpLibraryProfileById,
 } from "./medical-rtp-library-data.mjs";
 import { normalizeMedicalRtpProgramLists, normalizeMedicalRtpProgramTracker } from "./medical-rtp-tracker-helpers.mjs";
+import { medicalPlanDays, medicalPlanEndDate } from "./medical-plan-window.mjs";
 
 export function createMedicalPlanDraftSelectors({
   formatDateValue, getFormValues, getMedicalRtpPhaseOption, getMedicalState, isDateValue,
@@ -113,7 +114,14 @@ export function createMedicalPlanDraftSelectors({
     if (!plan?.playerId) {
       return null;
     }
-    return setMedicalInjuryPlanDraft(plan.playerId, { ...plan, planId: plan.id });
+    // A previously saved window can disagree with its duration. Show the stored dates.
+    const draft = { ...plan, planId: plan.id };
+    if (isDateValue(plan.endDate) && isDateValue(plan.startDate) &&
+        medicalPlanEndDate(plan.startDate, plan.duration, plan.durationUnit) !== plan.endDate) {
+      draft.duration = medicalPlanDays(plan.startDate, plan.endDate);
+      draft.durationUnit = "days";
+    }
+    return setMedicalInjuryPlanDraft(plan.playerId, draft);
   }
 
   function getMedicalRtpLibraryProfile(profileId = "") {

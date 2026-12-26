@@ -381,9 +381,11 @@ export function createMedicalRehabClick({
     const editInjuryPlanButton = event.target.closest("[data-medical-edit-injury-plan]");
     if (editInjuryPlanButton && canEdit()) {
       if (session.fieldEditor && !await allowBoardClose()) return;
-      const planId = editInjuryPlanButton.dataset.medicalEditInjuryPlan;
+      const shortcut = event.target.closest("[data-injury-player]");
+      const planId = shortcut?.querySelector("select")?.value ?? editInjuryPlanButton.dataset.medicalEditInjuryPlan;
       const medicalState = getMedicalState(state);
       const plan = medicalState.injuryPlans.find((entry) => entry.id === planId && !actions.isMedicalItemArchived?.(entry));
+      if (shortcut && shortcut.dataset.injuryPlayer !== plan?.playerId) return;
       if (plan) {
         event.preventDefault();
         event.stopPropagation();

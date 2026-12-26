@@ -196,6 +196,7 @@ export function createMedicalRuntimeRenderers(deps = {}) {
     getMedicalPlanReviewState,
     getMedicalPlanSeverity,
     getMedicalPlanTotalDays,
+    getMedicalPlayerAvailabilityStatusOption: deps.getMedicalPlayerAvailabilityStatusOption,
     getMedicalPlayerInjuryPlans,
     getMedicalRecordStatus,
     getMedicalRtpPhaseOption,
@@ -396,6 +397,9 @@ export function createMedicalRuntimeRenderers(deps = {}) {
   });
   const medicalPlayerModalRenderer = createMedicalPlayerModalRenderer({
     escapeHtml,
+    getMedicalPlayerInjuryPlans,
+    getMedicalTodayValue,
+    getMedicalPlayerAvailabilityStatusOption: deps.getMedicalPlayerAvailabilityStatusOption,
     getActiveMedicalInjuryPlan,
     getClinicalReview: plan => getMedicalPlanReviewState(plan, getMedicalTodayValue()),
     canEditMedicalTeam,

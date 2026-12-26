@@ -1,11 +1,11 @@
 import {
-  defaultAddCalendarDays, defaultFormatDateValue, defaultParseDateValue, normalizeMedicalTimestamp as defaultNormalizeTimestamp,
+  defaultFormatDateValue, normalizeMedicalTimestamp as defaultNormalizeTimestamp,
 } from "./medical-selector-helpers.mjs";
+import { medicalPlanEndDate } from "./medical-plan-window.mjs";
 import { normalizeMedicalRtpProgramLists, normalizeMedicalRtpProgramTracker } from "./medical-rtp-tracker-helpers.mjs";
 
 export function createMedicalClinicalNormalizers(deps = {}) {
   const {
-    addCalendarDays = defaultAddCalendarDays,
     clamp = (value, min, max) => Math.min(max, Math.max(min, value)),
     createId = (prefix = "medical") => `${prefix}-${Date.now()}`,
     formatDateValue = defaultFormatDateValue,
@@ -25,7 +25,6 @@ export function createMedicalClinicalNormalizers(deps = {}) {
     normalizeMedicalParticipation = (value, fallback = 100) => (Number.isFinite(Number(value)) ? Number(value) : fallback),
     normalizeMedicalShareValue = (value) => value === true || value === "true" || value === "on" || value === "1",
     normalizeMedicalTimestamp = defaultNormalizeTimestamp,
-    parseDateValue = defaultParseDateValue,
   } = deps;
 
   function normalizeMedicalClearance(clearance = {}) {
@@ -92,28 +91,6 @@ export function createMedicalClinicalNormalizers(deps = {}) {
     };
   }
 
-  function addMedicalCalendarMonths(date, months) {
-    const nextDate = new Date(date);
-    const originalDay = nextDate.getDate();
-    nextDate.setMonth(nextDate.getMonth() + months);
-    if (nextDate.getDate() !== originalDay) {
-      nextDate.setDate(0);
-    }
-    return nextDate;
-  }
-
-  function getMedicalPlanEndDate(startDateValue, duration, durationUnit) {
-    const cleanDuration = Math.max(1, Number(duration) || 1);
-    const startDate = parseDateValue(startDateValue);
-    if (durationUnit === "months") {
-      return formatDateValue(addCalendarDays(addMedicalCalendarMonths(startDate, cleanDuration), -1));
-    }
-    if (durationUnit === "days") {
-      return formatDateValue(addCalendarDays(startDate, cleanDuration - 1));
-    }
-    return formatDateValue(addCalendarDays(startDate, cleanDuration * 7 - 1));
-  }
-
   function normalizeMedicalBoardItem(item = {}, index = 0) {
     const type = ["arrow", "run", "zone", "cone", "text"].includes(item.type) ? item.type : "cone";
     const clampBoardNumber = (value, fallback) => {
@@ -171,8 +148,8 @@ export function createMedicalClinicalNormalizers(deps = {}) {
     const startDate = isDateValue(plan.startDate) ? plan.startDate : formatDateValue(new Date());
     const duration = Math.max(1, Number(plan.duration) || 1);
     const durationUnit = ["days", "weeks", "months"].includes(plan.durationUnit) ? plan.durationUnit : "weeks";
-    const endDate = isDateValue(plan.endDate) ? plan.endDate : getMedicalPlanEndDate(startDate, duration, durationUnit);
-    if (!playerId || endDate < startDate) {
+    const endDate = isDateValue(plan.endDate) ? plan.endDate : medicalPlanEndDate(startDate, duration, durationUnit);
+    if (!playerId || !endDate || endDate < startDate) {
       return null;
     }
     const initialParticipation = normalizeMedicalParticipation(plan.participation, 0);

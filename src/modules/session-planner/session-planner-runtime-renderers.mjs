@@ -210,6 +210,7 @@ export function createSessionPlannerRuntimeRenderers(deps = {}) {
     getPlayerProfilesState: deps.getSessionPlannerPlayerBoardProfileState,
     allowChatShare: true,
     showPitchDimensionsInSelect: true,
+    plannerToolbox: true,
     showEditorStatusBesideGoal: true,
     escapeHtml: deps.escapeHtml,
     clamp: deps.clamp,

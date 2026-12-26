@@ -45,7 +45,7 @@ function createDraftRenderer(helpers, boards, local, getPlayerProfilesState) {
   const tactical = boards.sessionPlannerTacticalController;
   return createSessionPlannerVisualRenderer({
     ...helpers, getPlayerProfilesState, libraryDrawing: true,
-    showPitchDimensionsInSelect: true, showEditorStatusBesideGoal: true,
+    showPitchDimensionsInSelect: true, showEditorStatusBesideGoal: true, plannerToolbox: true,
     getPitchModeOptions: () => sessionPlannerTacticalPitchModeOptions,
     isTacticalElementSelected: tactical.isSessionPlannerTacticalElementSelected,
     isTacticalEndpointElement: tactical.isSessionPlannerTacticalEndpointElement,

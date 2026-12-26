@@ -227,10 +227,10 @@ for (const width of [1418, 1170, 390]) {
     expect(statusBounds.x + statusBounds.width).toBeLessThanOrEqual(pitchBounds.x + pitchBounds.width);
     expect(statusBounds.y + statusBounds.height).toBeLessThanOrEqual(pitchBounds.y + 1);
     const toolbox = modal.locator(".session-tacticalboard-toolbox");
-    for (const [group, count] of [["Players", 5], ["Equipment", 6], ["Draw", 8], ["Shapes", 4]]) {
+    for (const [group, count] of [["Movement", 3], ["Drawing", 9], ["Players", 5], ["Equipment", 6]]) {
       await expect(toolbox.getByRole("group", { name: group, exact: true }).getByRole("button")).toHaveCount(count);
     }
-    const lastTool = toolbox.getByRole("button", { name: "Circle", exact: true });
+    const lastTool = toolbox.getByRole("button", { name: "Gate", exact: true });
     const toolboxBounds = await toolbox.boundingBox();
     const lastToolBounds = await lastTool.boundingBox();
     expect(lastToolBounds.x + lastToolBounds.width).toBeLessThanOrEqual(toolboxBounds.x + toolboxBounds.width);
@@ -382,4 +382,45 @@ test("short Tacticalboard windows scroll to the last tool independently of the p
   await expect(erase).toHaveAttribute("aria-pressed", "true");
   await expect(modal.getByRole("group", { name: "Board state", exact: true })).toContainText("Erase");
   expect(await readRaw(page)).toBe(saved);
+});
+
+test("the first row draws passes, runs and arrows without changing pitch size", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  const { modal, errors } = await boot(page, "full", { title: "New Warm Up", elements: [] });
+  const toolbox = modal.locator(".session-tacticalboard-toolbox");
+  const canvas = modal.locator("[data-session-tactical-canvas-wrap]");
+  const before = await canvas.boundingBox();
+  const buttons = toolbox.locator("[data-session-tactical-tool]");
+  const keys = await buttons.evaluateAll(nodes => nodes.map(node => node.dataset.sessionTacticalTool));
+  expect(new Set(keys).size).toBe(23);
+  expect(keys.slice(0, 3)).toEqual(["pass", "run", "arrow"]);
+  expect(await toolbox.evaluate(node => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
+  const saved = await readRaw(page);
+  const first = await buttons.first().boundingBox();
+  for (const [index, key] of keys.slice(0, 3).entries()) {
+    const tool = buttons.nth(index);
+    const box = await tool.boundingBox();
+    expect(box.y).toBe(first.y);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    await tool.click();
+    await expect(tool).toHaveAttribute("aria-pressed", "true");
+    await expect(toolbox.locator('button[aria-pressed="true"]')).toHaveCount(1);
+    await expect(toolbox.locator("small")).toHaveText("Drag or pick two points");
+    expect(await canvas.boundingBox()).toEqual(before);
+    if (!index) expect(await readRaw(page)).toBe(saved);
+    const x = before.x + before.width * (.2 + .25 * index);
+    await page.mouse.move(x, before.y + 350);
+    await page.mouse.down();
+    await page.mouse.move(x + 90, before.y + 260, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => (await readBlock(page)).tacticalElements.map(el => el.type)).toEqual(keys.slice(0, index + 1));
+    await expect(modal.locator(`.session-tactical-${key}[data-session-tactical-element-id]`).first()).toBeVisible();
+  }
+  await page.screenshot({ path: testInfo.outputPath("movement.png") });
+  const curve = toolbox.getByRole("button", { name: "Curve", exact: true });
+  await curve.focus();
+  await page.keyboard.press("Enter");
+  await expect(curve).toHaveAttribute("aria-pressed", "true");
+  await expect(toolbox.locator("small")).toHaveText("Drag or pick three points");
+  expect(errors).toEqual([]);
 });

@@ -10,6 +10,7 @@ import { createSessionPlannerVisualElements } from "./session-planner-visual-ele
 import { createSessionPlannerVisualMeasurements } from "./session-planner-visual-measurements.mjs";
 import { createSessionPlannerVisualHandles } from "./session-planner-visual-handles.mjs";
 import { createSessionPlannerVisualPreview } from "./session-planner-visual-preview.mjs";
+import { createPlannerToolGroups, renderPlannerToolIcon, renderTacticalTools } from "./session-planner-tactical-toolbox.mjs";
 
 const tacticalToolGroups = [
   {
@@ -60,7 +61,9 @@ const tacticalToolGroups = [
     ],
   },
 ];
-const tacticalToolLabels = new Map(tacticalToolGroups.flatMap(({ tools }) => tools));
+const defaultToolLabels = new Map(tacticalToolGroups.flatMap(({ tools }) => tools));
+const plannerToolLabels = new Map([...defaultToolLabels, ["freehand", "Freehand"], ["dashed-line", "Dashed line"], ["dashed-zone", "Dashed box"]]);
+const plannerGroups = createPlannerToolGroups(tacticalToolGroups, plannerToolLabels);
 
 function defaultNoop() {
   return "";
@@ -156,7 +159,9 @@ export function createSessionPlannerVisualRenderer(options = {}) {
   const clearSessionPlannerTacticalNumberPickerElementId =
     typeof options.clearTacticalNumberPickerElementId === "function" ? options.clearTacticalNumberPickerElementId : () => {};
 
+  const tacticalToolLabels = options.plannerToolbox ? plannerToolLabels : defaultToolLabels;
   function renderSessionPlannerTacticalToolIcon(tool) {
+    if (options.plannerToolbox) return renderPlannerToolIcon(tool);
     const icons = {
       "blue-player": '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"></circle><circle cx="12" cy="12" r="2.4"></circle></svg>',
       "red-player": '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"></circle><path d="M8 12h8"></path><path d="M12 8v8"></path></svg>',
@@ -276,30 +281,13 @@ export function createSessionPlannerVisualRenderer(options = {}) {
         <div class="session-tacticalboard-layout">
           <aside class="session-tacticalboard-side session-tacticalboard-toolbox" aria-label="Tacticalboard tools">
             <div class="session-tacticalboard-tools">
-              ${tacticalToolGroups
-                .map((group) => `
-<div class="session-tacticalboard-tool-group" data-tool-group="${group.id}" role="group" aria-label="${escapeHtml(group.label)}">
-<span aria-hidden="true">${escapeHtml(group.label)}</span>
-<div class="session-tacticalboard-tool-row">
-${group.tools
-  .map(([tool, label]) => `
-                          <button
-                            type="button"
-                            class="session-tactical-tool-button${getState().tool === tool ? " is-active" : ""}"
-                            data-session-tactical-tool="${escapeHtml(tool)}"
-                            title="${escapeHtml(label)}"
-                            aria-label="${escapeHtml(label)}"
-                            aria-pressed="${getState().tool === tool ? "true" : "false"}"
-                          >
-                            <span class="session-tactical-tool-icon" aria-hidden="true">${renderSessionPlannerTacticalToolIcon(tool)}</span>
-                            <span class="session-tactical-tool-label">${escapeHtml(label)}</span>
-                          </button>
-                        `)
-  .join("")}
-</div>
-</div>
-`)
-                .join("")}
+              ${renderTacticalTools({
+                groups: options.plannerToolbox ? plannerGroups : tacticalToolGroups,
+                activeTool: getState().tool,
+                showHints: options.plannerToolbox,
+                renderIcon: renderSessionPlannerTacticalToolIcon,
+                escapeHtml,
+              })}
             </div>
           </aside>
           <div class="session-tacticalboard-canvas-wrap" data-session-tactical-canvas-wrap data-session-pitch-block="${escapeHtml(block.id)}">

@@ -1,119 +1,206 @@
 :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-toolbox {
-  padding: .625rem .7rem;
+  padding: .75rem;
   border: 1px solid var(--fs-border);
   border-radius: 16px;
-  background: var(--fs-panel-bg-strong);
+  background: var(--fs-panel-bg-soft);
   color: var(--fs-text);
 }
 
 :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-tools {
   display: grid;
   align-items: start;
-  gap: .45rem .75rem;
+  gap: .75rem;
 }
 
 :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-tool-group {
   display: grid;
-  gap: .3rem;
+  gap: .4rem;
   padding: 0;
   border: 0;
 }
 
-:is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-tool-group + .session-tacticalboard-tool-group {
-  padding-block-start: .45rem;
-  border-block-start: 1px solid var(--fs-border);
-}
-
 :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-tool-group > span {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
   color: var(--fs-text-muted);
   font-size: .6875rem;
   font-weight: 750;
-  letter-spacing: .035em;
-  line-height: 1.15;
+  letter-spacing: .055em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+:is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-tool-group > span::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--fs-border);
 }
 
 :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-tool-row {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .22rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .375rem;
 }
 
 :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-toolbox .session-tactical-tool-button {
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  justify-items: start;
-  gap: .34rem;
-  min-height: 1.75rem;
-  padding: .2rem .36rem;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: var(--fs-button-bg-hover);
-  color: var(--fs-text);
-  text-align: start;
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+  gap: .2rem;
+  min-height: var(--tool-height, 3rem);
+  padding: .25rem .0625rem;
+  border: 1px solid var(--fs-border);
+  border-radius: .55rem;
+  background: var(--fs-button-bg);
+  color: var(--fs-text-strong);
+  text-align: center;
+  box-shadow: 0 1px 2px #14264308;
 }
 
 :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-toolbox .session-tactical-tool-button:hover {
-  border-color: var(--fs-border-strong);
-  background: var(--fs-control-bg);
+  border-color: var(--fs-control-action);
+  background: var(--fs-button-bg-hover);
 }
 
 :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-toolbox .session-tactical-tool-button[aria-pressed="true"] {
   border-color: var(--fs-control-action);
   background: var(--fs-control-selection);
   color: var(--fs-control-selection-text);
+  box-shadow: inset 0 0 0 .5px var(--fs-control-action);
+}
+
+:is(#sessionPlannerWorkspace, .session-library-board-host) .session-tactical-tool-button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  top: .35rem;
+  right: .42rem;
+  width: .22rem;
+  height: .44rem;
+  border: solid var(--fs-control-action);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 
 :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-toolbox .session-tactical-tool-button:focus-visible {
   outline: 2px solid var(--fs-control-action);
-  outline-offset: -2px;
+  outline-offset: 1px;
 }
 
 :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-toolbox .session-tactical-tool-icon {
-  width: .95rem;
-  height: .95rem;
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+:is(#sessionPlannerWorkspace, .session-library-board-host) .session-tactical-tool-icon svg {
+  width: 100%;
+  height: 100%;
 }
 
 :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-toolbox .session-tactical-tool-label {
   font-size: .75rem;
-  font-weight: 650;
+  font-weight: 625;
+  line-height: 1.15;
 }
 
-:is(#sessionPlannerWorkspace, .session-library-board-host) .session-tactical-tool-button[aria-pressed="true"] .session-tactical-tool-label {
-  font-weight: 750;
+:is(#sessionPlannerWorkspace, .session-library-board-host) [data-tool-group="movement"] .session-tactical-tool-icon {
+  width: 1.625rem;
+  height: 1.625rem;
 }
 
-@container tactical-tools (min-width: 14rem) {
-  :is(#sessionPlannerWorkspace, .session-library-board-host) [data-tool-group="players"] .session-tacticalboard-tool-row {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+:is(#sessionPlannerWorkspace, .session-library-board-host) [data-session-tactical-tool="pass"] .session-tactical-tool-icon {
+  color: var(--fs-info);
+}
+
+:is(#sessionPlannerWorkspace, .session-library-board-host) [data-tool-group="players"] .session-tacticalboard-tool-row {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+:is(#sessionPlannerWorkspace, .session-library-board-host) [data-tool-group="players"] .session-tactical-tool-button {
+  grid-column: span 2;
+}
+
+:is(#sessionPlannerWorkspace, .session-library-board-host) [data-tool-group="players"] .session-tactical-tool-button:nth-child(n+4) {
+  grid-column: span 3;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  align-items: center;
+  gap: .4rem;
+  min-height: 2.25rem;
+}
+
+/* Seven icon rows and the compact Ball / Coach row share the available height.
+   Keep the smaller stacked layout content-sized so the pitch follows it. */
+@media (width > 1120px) {
+  :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-toolbox {
+    container-type: size;
   }
 
-  :is(#sessionPlannerWorkspace, .session-library-board-host) [data-tool-group="players"] .session-tactical-tool-button {
-    grid-column: span 2;
-  }
-
-  :is(#sessionPlannerWorkspace, .session-library-board-host) [data-tool-group="players"] .session-tactical-tool-button:nth-child(n+4) {
-    grid-column: span 3;
+  :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-tools {
+    --tool-height: clamp(2.875rem, (100cqh - 11rem) / 7, 4rem);
   }
 }
 
-@container tactical-tools (min-width: 19rem) {
-  :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-tool-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+:is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-tool-group > span small {
+  order: 1;
+  font-size: .7rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:is(#sessionPlannerWorkspace, .session-library-board-host) [data-session-tactical-tool="zone"] .session-tactical-tool-icon {
+  color: var(--fs-warning);
+}
+
+:is(#sessionPlannerWorkspace, .session-library-board-host) [data-session-tactical-tool="ellipse"] .session-tactical-tool-icon {
+  color: var(--fs-success);
+}
+
+@container tactical-tools (width < 14.5rem) {
+  :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-tool-group > span small {
+    display: none;
+  }
+
+  :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-toolbox .session-tactical-tool-label {
+    font-size: .6875rem;
+    letter-spacing: -.015em;
+  }
+
+  :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-toolbox .session-tactical-tool-button {
+    padding-block: .1rem;
+    row-gap: .125rem;
   }
 }
 
-@container tactical-tools (min-width: 40rem) {
+@container tactical-tools (min-width: 38rem) {
   :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-tools {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto auto;
   }
 
-  :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-tool-group:nth-child(2) {
-    padding-block-start: 0;
-    border-block-start: 0;
+  :is(#sessionPlannerWorkspace, .session-library-board-host) [data-tool-group="draw"] {
+    grid-area: 2 / 1 / 4;
+  }
+
+  :is(#sessionPlannerWorkspace, .session-library-board-host) [data-tool-group="players"] {
+    grid-area: 1 / 2 / 3;
+  }
+
+  :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-toolbox .session-tactical-tool-button {
+    min-height: 2.875rem;
+  }
+}
+
+@media (max-width: 760px) {
+  :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-tools {
+    gap: .5rem;
   }
 }
 
 @media (pointer: coarse), (max-width: 760px) {
-  :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-toolbox .session-tactical-tool-button {
+  :is(#sessionPlannerWorkspace, .session-library-board-host) [data-tool-group="players"] .session-tactical-tool-button:nth-child(n+4) {
     min-height: 2.75rem;
   }
 }

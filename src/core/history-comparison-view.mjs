@@ -29,11 +29,14 @@ export function showHistoryComparison(doc, note, comparison, total) {
     element("p", `${rows.length} of ${total} rows compared for this account and team. ` +
       `${counts.uncompared} outside this review or in an unsupported format.`));
   if (rows.length) {
+    const subsets = rows.filter(row => row.subset).length;
+    if (subsets) panel.append(element("p", `Verified modules only in ${subsets} copies. Other modules in those copies were excluded.`));
     panel.append(element("p", "Each module is compared with the same module in other copies. Home tasks are limited to those visible to you."));
     for (const [category, label] of Object.entries(labels)) {
       const matches = rows.filter(row => row.category === category);
       const group = element(matches.length ? "details" : "div");
-      group.append(element(matches.length ? "summary" : "p", label + " · " + counts[category]));
+      const title = subsets && category === "repeated" ? "All compared module contents also found elsewhere" : label;
+      group.append(element(matches.length ? "summary" : "p", title + " · " + counts[category]));
       if (matches.length) {
         const list = element("ul"), more = element("button", "Show more copies");
         more.type = "button";
@@ -44,7 +47,8 @@ export function showHistoryComparison(doc, note, comparison, total) {
             const date = new Date(row.at).toISOString().replace("T", " ").replace("Z", " UTC");
             const item = element("li");
             item.append(element("time", date), element("span",
-              `${row.unique} unique · ${row.shared} shared` + (row.group ? " · Set " + row.group : "")));
+              `${row.unique} unique · ${row.shared} shared` + (row.group ? " · Set " + row.group : "") +
+              (row.subset ? " · Verified modules only" : "")));
             list.append(item);
           }
           offset += 20;
@@ -55,7 +59,7 @@ export function showHistoryComparison(doc, note, comparison, total) {
       }
       panel.append(group);
     }
-    panel.append(element("p", "Copies with the same set number share all visible module contents. Save and recovery details can still differ. Keep every copy."));
+    panel.append(element("p", "The same set number means the compared modules match. Save and recovery details can still differ. Keep every copy."));
   }
   note.after(panel);
 }

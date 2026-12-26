@@ -151,3 +151,45 @@ test('a hidden personal Home task cannot influence the visible comparison', asyn
   });
   expect(counts).toEqual({ unique: 0, partial: 0, repeated: 2, uncompared: 1 });
 });
+
+test('a legacy comparison uses only modules with matching owner and two matching receipts', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { createHistoryAnalysis } = await import('/src/core/history-content-analysis.mjs');
+    const { hashString } = await import('/src/core/data-safety-hash.mjs');
+    const { isReviewableSnapshot } = await import('/src/core/snapshot-history-format.mjs');
+    const { row } = window.historyCases;
+    const scope = 'private-account-team', allowedKeys = ['private-a', 'private-b'];
+    const analysis = createHistoryAnalysis({ scope, allowedKeys });
+    const rows = Array.from({ length: 14 }, (_, i) => {
+      const copy = row(i, { 'private-a': 'allowed payload', 'private-b': 'different secret ' + i });
+      copy.summary = { entries: Object.entries(copy.storage).map(([key, value]) => {
+        copy.saveContext.entries[key].hash = hashString(value);
+        return { key, size: value.length, hash: hashString(value) };
+      }) };
+      copy.saveContext.entries['private-b'].principalScope = 'private-other';
+      return copy;
+    });
+    rows[2].saveContext.scope = 'another team';
+    rows[3].saveContext.entries['private-a'].principalScope = 'another account';
+    rows[4].summary.entries[0].size++;
+    rows[5].summary.entries[0].hash = 'bad';
+    rows[6].saveContext.entries['private-a'].hash = 'bad';
+    rows[7].storage['private-a'] = 'changed payload';
+    rows[8].recoveryState = { unresolved: true };
+    rows[9].saveContext.entries['private-a'].localWritePrepared = true;
+    rows[10].saveContext.entries['private-a'].deletedAt = '2026-12-01';
+    rows[11].future = true;
+    rows[12].summary.entries.push({ ...rows[12].summary.entries[0] });
+    delete rows[13].saveContext.entries['private-a'].principalScope;
+    const before = JSON.stringify(rows);
+    for (const copy of rows) await analysis.inspect(copy);
+    return { counts: analysis.summarize(), details: analysis.details(), unchanged: before === JSON.stringify(rows),
+      reviewable: rows.some(copy => isReviewableSnapshot(copy, scope, new Set(allowedKeys))) };
+  });
+  expect(result.counts).toEqual({ unique: 0, partial: 0, repeated: 2, uncompared: 12 });
+  expect(result.details).toHaveLength(2);
+  expect(result.details.every(row => row.subset && row.unique === 0 && row.shared === 1)).toBe(true);
+  expect(result.unchanged).toBe(true);
+  expect(result.reviewable).toBe(false);
+  expect(JSON.stringify(result)).not.toMatch(/private|secret|payload/);
+});

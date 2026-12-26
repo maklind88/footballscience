@@ -1,3 +1,4 @@
+import { normalizeTacticalTiming } from "./session-planner-tactical-timing.mjs";
 import { aerialControlPoint, tacticalStrokePreset } from "./session-planner-tactical-strokes.mjs";
 import { defaultClamp } from "./session-planner-defaults.mjs";
 import { getTacticalPlayerIdentityFields, normalizeTacticalPlayerLabel } from "./session-planner-tactical-player-identity.mjs";
@@ -243,7 +244,9 @@ export function createSessionPlannerTacticalHelpers(options = {}) {
   }
 
   function cloneSessionPlannerTacticalFrame(frame = {}, index = 0) {
+    const timing = normalizeTacticalTiming(frame.timing);
     return {
+      ...(timing ? { timing } : {}),
       id: String(frame.id || "").trim() || createSessionPlannerStableId("tactical-frame"),
       label: normalizeSessionPlannerTacticalFrameLabel(frame.label, index),
       elements: Array.isArray(frame.elements)

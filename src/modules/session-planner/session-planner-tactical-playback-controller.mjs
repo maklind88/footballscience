@@ -1,15 +1,8 @@
 import { renderTacticalPlaybackIcon } from "./session-planner-tactical-playback-renderer.mjs";
 import { bindFrameDrag } from "./session-planner-frame-drag.mjs";
 
-export const tacticalFrameDurationMs = 1500;
-
-export function getTacticalPlaybackPosition(frames, elapsed) {
-  const last = Math.max(0, frames.length - 1);
-  const duration = last * tacticalFrameDurationMs;
-  const time = Math.max(0, Math.min(duration, elapsed));
-  const index = Math.min(last, Math.floor(time / tacticalFrameDurationMs));
-  return { index, nextIndex: Math.min(last, index + 1), progress: (time % tacticalFrameDurationMs) / tacticalFrameDurationMs, duration, time };
-}
+import { createTacticalTimeline, getTacticalPlaybackPosition, tacticalMotionKeyframes } from "./session-planner-tactical-timing.mjs";
+export { getTacticalPlaybackPosition, tacticalFrameDurationMs } from "./session-planner-tactical-timing.mjs";
 
 export function createSessionPlannerTacticalPlaybackController({
   win = globalThis,
@@ -25,6 +18,7 @@ export function createSessionPlannerTacticalPlaybackController({
   let modal = null;
   let surface = null;
   let snapshot = null;
+  let timeline = null;
   let source = null;
   let animations = [];
   let locked = [];
@@ -109,6 +103,7 @@ export function createSessionPlannerTacticalPlaybackController({
     cancelAnimations();
     playing = false;
     snapshot = null;
+    timeline = null;
     source = null;
     segment = -1;
     elapsed = 0;
@@ -152,6 +147,7 @@ export function createSessionPlannerTacticalPlaybackController({
     source = view;
     editableAtStart = canEdit();
     snapshot = structuredClone(view);
+    timeline = createTacticalTimeline(snapshot.tacticalFrames);
     surface = win.document.createElement("div");
     surface.className = "session-tactical-playback-surface";
     surface.setAttribute("aria-label", "Exercise animation preview");
@@ -174,7 +170,8 @@ export function createSessionPlannerTacticalPlaybackController({
   function paint() {
     if (!snapshot || !surface) return;
     const frames = snapshot.tacticalFrames;
-    const position = getTacticalPlaybackPosition(frames, elapsed);
+    const position = getTacticalPlaybackPosition(frames, elapsed, timeline);
+    const step = timeline.segments[position.index];
     if (segment !== position.index) {
       cancelAnimations();
       segment = position.index;
@@ -190,16 +187,14 @@ export function createSessionPlannerTacticalPlaybackController({
           const next = destinations.get(marker.dataset.sessionTacticalElementId);
           if (!first || !next || first.type !== next.type || typeof marker.animate !== "function") continue;
           // Native animations scale with the pitch; no transient coordinates enter app state.
-          const animation = marker.animate([
-            { left: `${first.x}%`, top: `${first.y}%` },
-            { left: `${next.x}%`, top: `${next.y}%` },
-          ], { duration: tacticalFrameDurationMs, fill: "both", easing: "linear" });
+          const keyframes = tacticalMotionKeyframes(first, next, step, origins, destinations);
+          const animation = marker.animate(keyframes, { duration: step.durationMs, fill: "both", easing: "linear" });
           animation.pause();
           animations.push(animation);
         }
       }
     }
-    animations.forEach((animation) => { animation.currentTime = position.progress * tacticalFrameDurationMs; });
+    animations.forEach((animation) => { animation.currentTime = position.progress * step.durationMs; });
     const bar = controls();
     bar.querySelector("[data-session-tactical-playhead]").value = String(position.duration ? position.time / position.duration : 0);
     const output = bar.querySelector("[data-session-tactical-playback-status]");
@@ -216,7 +211,7 @@ export function createSessionPlannerTacticalPlaybackController({
     }
     if (lastTime !== null) elapsed += Math.max(0, time - lastTime) * speed;
     lastTime = time;
-    const duration = (snapshot.tacticalFrames.length - 1) * tacticalFrameDurationMs;
+    const duration = timeline.duration;
     paint();
     if (elapsed >= duration) {
       if (!loop) {
@@ -236,7 +231,7 @@ export function createSessionPlannerTacticalPlaybackController({
       playing = false;
       cancelTick();
     } else if (prepare()) {
-      if (elapsed >= (snapshot.tacticalFrames.length - 1) * tacticalFrameDurationMs) elapsed = 0;
+      if (elapsed >= timeline.duration) elapsed = 0;
       playing = true;
       paint();
       request = win.requestAnimationFrame(tick);
@@ -265,7 +260,7 @@ export function createSessionPlannerTacticalPlaybackController({
     if (event.target.matches("[data-session-tactical-playhead]") && prepare()) {
       playing = false;
       cancelTick();
-      elapsed = Number(event.target.value) * (snapshot.tacticalFrames.length - 1) * tacticalFrameDurationMs;
+      elapsed = Number(event.target.value) * timeline.duration;
       paint();
       syncControls();
     }

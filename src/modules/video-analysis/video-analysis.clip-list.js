@@ -14,7 +14,7 @@ const CLIP_PAGE_LIMIT = 200;
 export function withVideoLibraryDate(state, calendarMonth, date = "") {
   return {
     ...state,
-    library: { ...state.library, filters: { ...state.library?.filters, calendarMonth, date } },
+    library: { ...state.library, searchLimit: 0, filters: { ...state.library?.filters, calendarMonth, date } },
   };
 }
 

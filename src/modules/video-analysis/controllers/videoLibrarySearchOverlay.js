@@ -1,7 +1,7 @@
 const searchSelector = "[data-video-library-search]";
 const filterSelector = "[data-video-analysis-library-filter]";
 const resultsSelector = "#video-library-search-results";
-const resultSelector = ".video-analysis-library-row__main";
+const resultSelector = ".video-analysis-library-row__main, [data-video-library-more]";
 const linkSelector = "[data-video-library-day-link]";
 const bindings = new WeakMap();
 
@@ -30,6 +30,7 @@ export function preserveVideoLibrarySearch(root) {
   const preserved = previous && !previous.hidden ? {
     openLinks: new Set([...previous.querySelectorAll(`${linkSelector}[open]`)].map(link => link.dataset.videoLibraryDayLink)),
     scroll: previous.querySelector(".video-analysis-library__list").scrollTop,
+    nextRow: previous.querySelector("[data-video-library-more]:focus") ? previous.querySelectorAll(resultSelector).length - 1 : null,
   } : null;
   return renderLink => bindVideoLibrarySearch(root, preserved, renderLink);
 }
@@ -65,6 +66,7 @@ function bindVideoLibrarySearch(root, preserved, renderLink) {
     }
     reveal();
     list.scrollTop = preserved.scroll;
+    if (preserved.nextRow !== null) list.querySelectorAll(resultSelector)[preserved.nextRow]?.focus();
   }
   bar.ownerDocument.addEventListener("pointerdown", dismissOutside, options);
   bar.ownerDocument.addEventListener("focusin", dismissOutside, options);

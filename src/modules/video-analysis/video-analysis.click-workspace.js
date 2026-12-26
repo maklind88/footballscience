@@ -171,6 +171,12 @@ export function handleWorkspaceClick({ event, target, context, run }) {
 }
 
 export function handlePlaybackClick({ target, context, run }) {
+  const more = target.closest("[data-video-library-more]");
+  if (more) {
+    const searchLimit = Number(more.dataset.videoLibraryMore);
+    run.store.update(state => ({ ...state, library: { ...state.library, searchLimit } }));
+    return true;
+  }
   if (target.closest("[data-video-analysis-library-refresh]")) {
     libraryController().loadLibrary();
     return true;

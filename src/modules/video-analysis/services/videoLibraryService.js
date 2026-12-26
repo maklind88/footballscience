@@ -1,45 +1,48 @@
 import { stringValue as text } from "../domain/videoValues.js";
+import { calendarMonthNames, currentIsoDate, formatDate } from "./videoCalendarDates.js";
 
 function dateValue(value = "") {
   const candidate = text(value).slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(candidate) ? candidate : "";
 }
 
-function dateSearchTerms(value = "") {
-  const date = dateValue(value);
-  if (!date) return [];
-  const [year, month, day] = date.split("-");
-  const monthIndex = Math.max(0, Number(month) - 1);
-  const shortMonths = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-  const longMonths = [
-    "january",
-    "february",
-    "march",
-    "april",
-    "may",
-    "june",
-    "july",
-    "august",
-    "september",
-    "october",
-    "november",
-    "december",
-  ];
-  const weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-  const weekdayIndex = new Date(`${date}T00:00:00Z`).getUTCDay();
-  return [
-    date,
-    `${day}/${month}/${year}`,
-    `${day}/${month}`,
-    `${year}-${month}`,
-    `${Number(day)} ${shortMonths[monthIndex]}`,
-    `${Number(day)} ${longMonths[monthIndex]}`,
-    `${longMonths[monthIndex]} ${Number(day)}`,
-    shortMonths[monthIndex],
-    longMonths[monthIndex],
-    weekdays[weekdayIndex],
-    "day",
-  ];
+const months = calendarMonthNames.map(name => name.toLowerCase());
+const swedishMonths = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"];
+const monthNames = [...months, ...swedishMonths];
+const weekdays = ["sunday sondag", "monday mandag", "tuesday tisdag", "wednesday onsdag", "thursday torsdag", "friday fredag", "saturday lordag"];
+
+function searchText(value) {
+  return text(value).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+}
+
+function searchTerms(value) {
+  const query = searchText(value).replace(/\b(\d{1,2})\/(\d{1,2})\b/g, (_, d, m) => d.padStart(2, "0") + "/" + m.padStart(2, "0"));
+  const terms = query.replace(/\b(?:no|needs)\s+video\b/g, "needs-video").split(/\s+/).filter(term => term && term !== "-");
+  const hasMonth = terms.some(term => term.length >= 3 && monthNames.some(name => name.startsWith(term)));
+  return terms.map(term => {
+    if (["match", "matches", "matcher"].includes(term)) return item => item.eventType === "match";
+    if (["training", "traning", "traningar"].includes(term)) return item => item.eventType === "training";
+    if (hasMonth && /^\d{1,2}$/.test(term)) return item => Number(item.matchDate?.slice(8)) === Number(term);
+    if (/^\d{4}(-\d{2}){0,2}$/.test(term)) return item => item.matchDate?.startsWith(term);
+    if (/^\d{2}\/\d{2}(\/\d{4})?$/.test(term)) return item => formatDate(item.matchDate).startsWith(term);
+    if (term === "needs-video") return item => !item.hasVideo;
+    if (term === "video") return item => item.hasVideo;
+    return (_, fields) => fields.includes(term);
+  });
+}
+
+function searchFields(item, dayOffset) {
+  const month = Number(item.matchDate?.slice(5, 7)) - 1;
+  const day = new Date(item.matchDate).getUTCDay();
+  return searchText([
+    item.title, item.opponent, item.competition, item.venue, item.location, item.time,
+    item.schedule?.title, item.schedule?.opponent, item.schedule?.location,
+    item.latestVideo?.title, item.latestSource?.display_name || item.latestSource?.displayName,
+    item.eventType === "match" ? "match" : "training traning",
+    item.hasVideo ? "linked local video" : "needs video",
+    item.matchDate, months[month], swedishMonths[month], weekdays[day], "day",
+    dayOffset === 0 ? "today idag" : dayOffset === -1 ? "yesterday igar" : dayOffset === 1 ? "tomorrow imorgon" : "",
+  ].join(" "));
 }
 
 function eventType(value = "") {
@@ -148,40 +151,38 @@ export function buildVideoLibraryItems(state = {}) {
   const matches = (state.library?.matches || []).map(normalizeLibraryMatch).filter((item) => item.id);
   const linkedScheduleIds = new Set(matches.map((item) => item.scheduleEventId).filter(Boolean));
   const linkedDayKeys = new Set(matches.map((item) => item.scheduleDayKey || item.matchDate).filter(Boolean));
-  const scheduleOnly = (state.library?.scheduleCandidates || [])
+  const schedule = (state.library?.scheduleCandidates || [])
     .map((candidate) => normalizeScheduleCandidate(candidate, candidate.source || "schedule"))
-    .filter(Boolean)
-    .filter((candidate) => {
-      if (candidate.scheduleEventId && linkedScheduleIds.has(candidate.scheduleEventId)) return false;
-      return !linkedDayKeys.has(candidate.scheduleDayKey || candidate.matchDate);
-    });
+    .filter(Boolean);
+  const byId = new Map(schedule.filter(day => day.scheduleEventId).map(day => [day.scheduleEventId, day]));
+  for (const item of matches) item.schedule = byId.get(item.scheduleEventId);
+  const scheduleOnly = schedule.filter(candidate => {
+    if (linkedScheduleIds.has(candidate.scheduleEventId)) return false;
+    return !linkedDayKeys.has(candidate.scheduleDayKey || candidate.matchDate);
+  });
   return [...matches, ...scheduleOnly].sort(compareLibraryItems);
 }
 
-export function filterVideoLibraryItems(items = [], filters = {}) {
-  const search = text(filters.search).toLowerCase();
+export function filterVideoLibraryItems(items = [], filters = {}, today = currentIsoDate()) {
+  const terms = searchTerms(filters.search);
   const selectedDate = dateValue(filters.date);
   const selectedType = text(filters.type).toLowerCase();
-  return items.filter((item) => {
-    if (selectedDate && item.matchDate !== selectedDate) return false;
-    if (selectedType && selectedType !== "all" && item.eventType !== selectedType) return false;
-    if (!search) return true;
-    return [
-      item.title,
-      item.latestVideo?.title,
-      item.latestSource?.display_name || item.latestSource?.displayName,
-      item.matchDate,
-      ...dateSearchTerms(item.matchDate),
-      item.eventType,
-      `${item.eventType} day`,
-      item.hasVideo ? "video linked local video" : "needs video no video linked",
-      item.opponent,
-      item.competition,
-      item.venue,
-      item.location,
-      item.time,
-    ].some((value) => text(value).toLowerCase().includes(search));
-  });
+  const reference = Date.parse(today);
+  const results = [];
+  for (const item of items) {
+    if (selectedDate && item.matchDate !== selectedDate) continue;
+    if (selectedType && selectedType !== "all" && item.eventType !== selectedType) continue;
+    const offset = (Date.parse(item.matchDate) - reference) / 86400000;
+    if (terms.length) {
+      const fields = searchFields(item, offset);
+      if (!terms.every(matches => matches(item, fields))) continue;
+    }
+    // Rank only the search overlay. Calendar order and day links stay unchanged.
+    const priority = item.hasVideo ? 0 : item.clipCount > 0 ? 1 : 2;
+    results.push({ item, priority, distance: Number.isFinite(offset) ? Math.abs(offset) : Infinity });
+  }
+  return results.sort((a, b) => a.priority - b.priority || a.distance - b.distance || compareLibraryItems(a.item, b.item))
+    .map(result => result.item);
 }
 
 export function findVideoLibraryItem(state = {}, key = "") {

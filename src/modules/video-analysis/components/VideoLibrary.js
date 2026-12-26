@@ -140,7 +140,7 @@ function renderLibrarySearch(filters, visibleItems, state) {
         ${playerHeaderIcon("search")}
         <input
           type="search"
-          placeholder="Search videos"
+          placeholder="Team, date or video"
           value="${escapeHtml(filters.search || "")}"
           data-video-analysis-library-filter="search"
           aria-label="Search day, video, match, team or date"
@@ -156,7 +156,10 @@ function renderLibraryRow(item = {}, state = {}) {
   const canLink = item.kind === "match" && state.canEdit;
   const status = itemStatus(item);
   const date = new Date(`${item.matchDate}T00:00:00Z`);
-  const meta = [eventTypeLabel(item.eventType), item.location || item.venue].filter(Boolean).map(escapeHtml).join(" &middot; ");
+  const type = eventTypeLabel(item.eventType);
+  const scheduledName = item.schedule?.opponent || item.schedule?.title;
+  const showName = scheduledName && scheduledName !== type && !item.title.includes(scheduledName);
+  const meta = [type, showName && scheduledName, item.location || item.venue].filter(Boolean).map(escapeHtml).join(" &middot; ");
   return `
     <article class="video-analysis-library-row${canLink ? " can-link" : ""}">
       <button type="button" class="video-analysis-library-row__main" data-video-analysis-open-library-item="${escapeHtml(item.key)}">
@@ -177,7 +180,7 @@ function renderLibraryRow(item = {}, state = {}) {
 }
 
 function renderSearchResults(items, type, state) {
-  const displayed = items.slice(0, SEARCH_RESULT_LIMIT);
+  const displayed = items.slice(0, state.library?.searchLimit || SEARCH_RESULT_LIMIT);
   const count = displayed.length < items.length ? `${displayed.length} of ${items.length}` : String(items.length);
   return `<section id="video-library-search-results" class="video-analysis-library-archive" aria-label="Search results" hidden>
     <header class="video-analysis-library-archive__header">
@@ -195,6 +198,7 @@ function renderSearchResults(items, type, state) {
     </div>
     <div class="video-analysis-library__list">
       ${displayed.length ? displayed.map((item) => renderLibraryRow(item, state)).join("") : '<p class="video-analysis-library-archive__empty">No matches or training sessions found.</p>'}
+      ${displayed.length < items.length ? `<button type="button" data-video-library-more="${displayed.length + SEARCH_RESULT_LIMIT}">Show more</button>` : ""}
     </div>
   </section>`;
 }

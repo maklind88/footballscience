@@ -41,6 +41,7 @@ export function handleInput(event, context = {}) {
       ...state,
       library: {
         ...(state.library || {}),
+        searchLimit: 0,
         filters: { ...(state.library?.filters || {}), [key]: value },
       },
     }));

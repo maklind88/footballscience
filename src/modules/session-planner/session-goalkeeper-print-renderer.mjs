@@ -48,12 +48,13 @@ function renderInterval(row, duration) {
 
 function renderTeamRow(row, handover, duration) {
   const joins = row.id === handover?.id;
+  const pending = row.pending ? ` <span class="session-gk-print-pending">${row.pending} pending</span>` : "";
   const shortage = row.shortfall ? ` <span class="session-gk-print-short">${row.shortfall} short</span>` : "";
   return `
     <tr${joins ? ' class="is-handover"' : ""}>
       <td>${renderInterval(row, duration)}</td>
       <td>${escapeHtml(row.title)}${joins ? ' <span class="session-gk-print-join">· Join the team</span>' : ""}</td>
-      <td><div class="session-gk-print-count"><span>${row.requested}</span>${shortage}</div></td>
+      <td><div class="session-gk-print-count"><span>${row.requested}</span>${pending}${shortage}</div></td>
       <td><b>${row.withCoach ?? "—"}</b></td>
     </tr>
   `;

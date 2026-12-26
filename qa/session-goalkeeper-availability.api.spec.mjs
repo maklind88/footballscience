@@ -35,7 +35,7 @@ test("GK sidebar reads Squad's academy training window without promoting plannin
   ]);
   const confirmed = context(guest.temporaryTo);
   expect(confirmed.goalkeeperRoster).toEqual([{ name: guest.name, group: "Academy", label: "100%", tone: "full" }]);
-  expect(confirmed.goalkeeperAvailability.get("warm-up")).toEqual({ available: 0, unconfirmed: 0 });
+  expect(confirmed.goalkeeperAvailability.get("warm-up")).toEqual({ squadCount: 0, available: 0, unconfirmed: 0 });
   expect(context("2026-12-03").goalkeeperRoster).toEqual([]);
 });
 
@@ -47,7 +47,7 @@ test("GK availability exposes only escaped names and participation while preserv
   }));
   const { goalkeeperRoster, goalkeeperAvailability } = getGoalkeeperPlanningContext(blocks, items, options);
   expect(goalkeeperRoster.map(({ label }) => label)).toEqual(["100%", "50%", "0%", "Not set"]);
-  expect(goalkeeperAvailability.get("warm-up")).toEqual({ available: 2, unconfirmed: 1 });
+  expect(goalkeeperAvailability.get("warm-up")).toEqual({ squadCount: 4, available: 2, unconfirmed: 1 });
   const team = getGoalkeeperPlanningContext(blocks, items, { ...options, includeRoster: false });
   expect(team.goalkeeperAvailability).toEqual(goalkeeperAvailability);
   expect(team.goalkeeperRoster).toEqual([]);

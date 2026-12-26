@@ -2,7 +2,7 @@ import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 import { renderSetPieceToolIcon } from "../set-pieces-room/tool-icons.mjs";
 import { goalkeeperPlanLimits, normalizeGoalkeeperPlan } from "./session-goalkeeper-plan.mjs";
 import { goalkeeperPitches, renderGoalkeeperPitch } from "./session-goalkeeper-pitch.mjs";
-import { getTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
+import { getGoalkeeperRequestCoverage, getTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
 import { previousGoalkeeperFocus, renderGoalkeeperExerciseFields } from "./session-goalkeeper-exercise-fields.mjs";
 
 const minuteNumber = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
@@ -21,11 +21,10 @@ function getTeamTimeline(blocks = [], goalkeeperAvailability) {
     const requested = goalkeeperRequirement?.count ?? 0;
     const { available, unconfirmed } = goalkeeperAvailability?.get(block.id) ?? {};
     // Requests are per-block totals. A later override can return keepers after the handover.
-    const withCoach = Number.isInteger(available) ? Math.max(0, available - requested) : null;
-    const shortfall = Number.isInteger(available) ? Math.max(0, requested - available) : 0;
     const row = {
       id: block.id, label, title, start, end, goalkeeperRequirement,
-      available, unconfirmed, requested, withCoach, shortfall,
+      available, unconfirmed, requested,
+      ...getGoalkeeperRequestCoverage(requested, { available, unconfirmed }),
     };
     start = end;
     return row;
@@ -216,7 +215,7 @@ export function formatGoalkeeperInterval({ start, end }) {
 }
 
 function renderTimelineRow(row, isHandover) {
-  const { requested, withCoach, shortfall, title, label, id } = row;
+  const { requested, withCoach, pending, shortfall, title, label, id } = row;
   return `
     <tr data-session-gk-team-row="${escapeHtml(id)}"${isHandover ? ' aria-current="true"' : ""}>
       <th scope="row">
@@ -228,6 +227,7 @@ function renderTimelineRow(row, isHandover) {
       </th>
       <td>
         <span data-session-gk-team-required>${requested}</span>
+        ${pending > 0 ? `<small class="session-gk-pending">${pending} pending</small>` : ""}
         ${shortfall > 0 ? `<small class="session-gk-shortfall">${shortfall} short</small>` : ""}
       </td>
       <td><strong data-session-gk-with-coach>${withCoach ?? "—"}</strong></td>

@@ -66,15 +66,15 @@ test("medical block limits cap inherited requests and determine the first positi
   const blocks = [warmUp, block("one", requirement(2)), block("two", requirement(3, true)), block("three")];
   const availability = getTeamGoalkeeperAvailability(blocks, keepers);
   expect([...availability]).toEqual([
-    ["warm-up", { available: 3, unconfirmed: 1 }],
-    ["one", { available: 3, unconfirmed: 1 }],
-    ["two", { available: 2, unconfirmed: 1 }],
-    ["three", { available: 1, unconfirmed: 1 }],
+    ["warm-up", { squadCount: 5, available: 3, unconfirmed: 1 }],
+    ["one", { squadCount: 5, available: 3, unconfirmed: 1 }],
+    ["two", { squadCount: 5, available: 2, unconfirmed: 1 }],
+    ["three", { squadCount: 5, available: 1, unconfirmed: 1 }],
   ]);
   expect([...getTeamGoalkeeperRequirements(blocks, availability)]).toEqual([
     ["one", { count: 2, inherited: false }],
     ["two", { count: 3, inherited: false }],
-    ["three", { count: 1, inherited: true }],
+    ["three", { count: 2, inherited: true }],
   ]);
   expect(updateTeamGoalkeeperRequirement(blocks, "two", -1, availability)).toEqual({ count: 2, inherit: false });
   const view = (blocks, goalkeepers = keepers) => getGoalkeeperPlanView({
@@ -83,7 +83,8 @@ test("medical block limits cap inherited requests and determine the first positi
   });
   expect(view(blocks).handover).toMatchObject({ id: "two", start: 35 });
   expect(view(blocks).teamTimeline.map(({ withCoach }) => withCoach)).toEqual([3, 1, 0, 0]);
-  expect(view(blocks).teamTimeline.map(({ shortfall }) => shortfall)).toEqual([0, 0, 1, 0]);
+  expect(view(blocks).teamTimeline.map(({ pending }) => pending)).toEqual([0, 0, 1, 1]);
+  expect(view(blocks).teamTimeline.map(({ shortfall }) => shortfall)).toEqual([0, 0, 0, 0]);
   expect(view(blocks, [{ record: null, participation: 100 }]).handover).toBeUndefined();
   expect(view([block("one", requirement(3))]).handover).toMatchObject({ id: "one", start: 0 });
   expect(view([block("one", requirement(0))]).handover).toBeUndefined();
@@ -105,9 +106,38 @@ test("Warm Up can start the handover while later requests follow their own medic
   expect(getGoalkeeperPlanView({
     session: { blocks }, goalkeeperAvailability: availability,
   }).handover).toMatchObject({ id: "warm-up", start: 0 });
-  expect(updateTeamGoalkeeperRequirement(blocks, "warm-up", 1, availability)).toBeUndefined();
+  expect(updateTeamGoalkeeperRequirement(blocks, "warm-up", 1, availability)).toEqual({ count: 4, inherit: true });
   expect(merge(state(warmUp), state(blocks[0]), state(warmUp)).next.session.blocks[0])
     .toMatchObject(requirement(3, true));
+});
+
+test("advance squad requests survive Medical updates without releasing unconfirmed keepers", () => {
+  const blocks = [warmUp, block("one"), block("two"), block("three", requirement(1)), block("four")];
+  const status = (...values) => getTeamGoalkeeperAvailability(blocks, values.map(participation => ({
+    participation, record: participation === null ? null : { participation },
+  })));
+  const unknown = status(null, null, null);
+  const view = goalkeeperAvailability => getGoalkeeperPlanView({ session: { blocks }, goalkeeperAvailability });
+  for (let count = 1; count <= 3; count++) {
+    const next = updateTeamGoalkeeperRequirement(blocks, "one", 1, unknown);
+    expect(next).toEqual({ count, inherit: count === 3 });
+    blocks[1].goalkeeperRequirement = next;
+  }
+  expect(updateTeamGoalkeeperRequirement(blocks, "one", 1, unknown)).toBeUndefined();
+  expect(view(unknown).teamTimeline.map(row => row.requested)).toEqual([0, 3, 3, 1, 3]);
+  expect(view(unknown).handover).toBeUndefined();
+  expect(view(unknown).teamTimeline[1]).toMatchObject({ withCoach: 0, pending: 3, shortfall: 0 });
+  const mixed = status(100, null, 0);
+  expect(view(mixed).teamTimeline[1]).toMatchObject({ requested: 3, available: 1, pending: 1, shortfall: 1 });
+  expect(view(mixed).teamTimeline[2]).toMatchObject({ requested: 2, available: 1, pending: 1, shortfall: 0 });
+  const confirmed = view(status(100, 50, 0));
+  expect(confirmed.teamTimeline.map(row => row.requested)).toEqual([0, 3, 2, 1, 1]);
+  expect(confirmed.teamTimeline[1]).toMatchObject({ pending: 0, shortfall: 1 });
+  expect(confirmed.handover).toMatchObject({ id: "one", start: 15 });
+  expect(updateTeamGoalkeeperRequirement(blocks, "two", 1, status(0, 0, 0))).toEqual({ count: 1, inherit: false });
+  expect(updateTeamGoalkeeperRequirement(blocks, "one", -1, status())).toEqual({ count: 2, inherit: false });
+  expect(updateTeamGoalkeeperRequirement(blocks, "warm-up", 1, status())).toBeUndefined();
+  expect(blocks[1]).toMatchObject(requirement(3, true));
 });
 
 test("block normalization and local merges keep the optional field and its own edit clock", () => {

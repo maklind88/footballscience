@@ -277,15 +277,17 @@
 
 .session-gk-print-count {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
+  justify-items: center;
+  gap: .1em;
 }
 
-.session-gk-print-count > :first-child { grid-column: 2; }
+.session-gk-print-pending {
+  color: var(--gk-muted);
+  font-size: .8em;
+  font-weight: 550;
+}
 
 .session-gk-print-short {
-  justify-self: start;
-  margin-left: .48em;
   padding: .13em .33em;
   border: 1px solid #d9b580;
   border-radius: .32em;

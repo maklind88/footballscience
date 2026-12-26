@@ -214,6 +214,69 @@ test("GK mode saves a separate daily plan and follows the first Team block at it
   expect(server.writes.every((change) => change.date === date)).toBe(true);
 });
 
+test("Team can request the squad's keepers for Warm Up and regular blocks before Medical reports", async ({ page }) => {
+  const blocks = [
+    { id: "warm-up", label: "Warm Up", title: "Activation", minutes: 10 },
+    { id: "finishing", label: "Block 1", title: "Finishing", minutes: 20 },
+    { id: "game", label: "Block 2", title: "Game", minutes: 15 },
+  ];
+  const roster = [
+    { id: "keeper-a", name: "Keeper A", position: "GK", participation: null },
+    { id: "keeper-b", name: "Keeper B", position: "GK", participation: null },
+    { id: "defender", name: "Defender", position: "CB", participation: null },
+  ];
+  const server = await useSessionsCentralFixture(page, {
+    [date]: { id: `session-${date}`, date, title: "Training", blocks },
+  }, goalkeeperMedicalEntries(roster, [date]));
+  await page.clock.setFixedTime(new Date(`${date}T16:00:00Z`));
+  const ready = async () => {
+    await page.waitForFunction(() => window.__footballScienceAppReady &&
+      window.footballScienceCentralState?.isKeyHydrated?.("football-session-planner-v3"));
+    const intro = page.getByRole("button", { name: "Close introduction", exact: true });
+    if (await intro.isVisible()) await intro.click();
+  };
+  await page.goto("/?workspace=session-planner");
+  await ready();
+  const root = page.locator("#sessionPlannerWorkspace");
+  const stepper = root.locator(".session-media-goalkeeper-controls");
+  const plus = stepper.getByRole("button", { name: /Request one more/ });
+  const minus = stepper.getByRole("button", { name: /Request one fewer/ });
+  const requests = () => server.state.sessions[date].blocks.map((item) => item.goalkeeperRequirement?.count);
+  for (const block of blocks.slice(0, 2)) {
+    await root.locator(`[data-session-block-id="${block.id}"]`).click();
+    await expect(stepper).toHaveText("− GK +");
+    await expect(plus).toBeEnabled();
+    await plus.click();
+    await expect(stepper).toHaveText("− GK 1 +");
+    await plus.click();
+    await expect(stepper).toHaveText("− GK 2 +");
+    await expect(plus).toBeDisabled();
+    if (block.id === "warm-up") {
+      await minus.click();
+      await expect(stepper).toHaveText("− GK 1 +");
+      await expect(plus).toBeEnabled();
+    }
+  }
+  await expect.poll(requests).toEqual([1, 2, undefined]);
+  // The fixture updates server.state before the browser receives the save receipt.
+  await page.waitForFunction(async day => {
+    const bridge = window.footballScienceCentralState;
+    const accepted = JSON.parse(await bridge.getSessionCentralValue());
+    return accepted?.sessions[day]?.blocks[1].goalkeeperRequirement?.count === 2 &&
+      !bridge.getSessionWorkingCopy() && !await bridge.getSessionPendingState();
+  }, date);
+  await page.reload();
+  await ready();
+  await root.getByRole("button", { name: "GK mode", exact: true }).click();
+  await expect(root.locator(".session-gk-availability dd")).toHaveText(["Not set", "Not set"]);
+  await expect(root.locator("[data-session-gk-team-required]")).toHaveText(["1", "2", "2"]);
+  await expect(root.locator(".session-gk-pending")).toHaveText(["1 pending", "2 pending", "2 pending"]);
+  await expect(root.locator(".session-gk-shortfall")).toHaveCount(0);
+  await expect(root.locator("[data-session-gk-with-coach]")).toHaveText(["0", "0", "0"]);
+  await expect(root.locator("[data-session-gk-team-join-marker]")).toHaveCount(0);
+  expect(requests()).toEqual([1, 2, undefined]);
+});
+
 test("Team requests goalkeepers by block and GK mode reads saved defaults and overrides", async ({ page }) => {
   const makeBlocks = () => [
     { id: "warm-up", label: "Warm Up", title: "Activation", minutes: 10 },
@@ -269,7 +332,7 @@ test("Team requests goalkeepers by block and GK mode reads saved defaults and ov
   await expect(count("warm-up")).toHaveText("GK 1");
   await expect(count("team-1")).toHaveCount(0);
   await button("warm-up", 1).click();
-  await expect(button("warm-up", 1)).toHaveAttribute("aria-disabled", "true");
+  await expect(button("warm-up", 1)).toBeEnabled();
   await expect(count("team-1")).toHaveText("GK 2");
   await expect.poll(requests).toEqual([{ count: 2, inherit: true }, null, null, null, null]);
   await gkMode.click();
@@ -289,7 +352,7 @@ test("Team requests goalkeepers by block and GK mode reads saved defaults and ov
   await block("team-2").click();
   await expect(stepper).toHaveAccessibleName("Goalkeepers requested for Exercise 2");
   await expect(stepper).toHaveText("− GK +");
-  await expect(stepper).toHaveAttribute("title", /Planning limit 2.*1 medical status not set/);
+  await expect(stepper).toHaveAttribute("title", /Planning limit 4.*2 medically available.*1 medical status not set/);
   await button("team-2", 1).click();
   await expect(stepper).toHaveText("− GK 1 +");
   await expect(count("team-2")).toHaveText("GK 1");
@@ -303,7 +366,7 @@ test("Team requests goalkeepers by block and GK mode reads saved defaults and ov
   await teamMode.click();
   await expect(stepper).toHaveAccessibleName("Goalkeepers requested for Exercise 2");
   await button("team-2", 1).click();
-  await expect(button("team-2", 1)).toHaveAttribute("aria-disabled", "true");
+  await expect(button("team-2", 1)).toBeEnabled();
   await expect(count("team-1")).toHaveCount(0);
   await expect(count("team-3")).toHaveText("GK 1");
   await expect(count("team-4")).toHaveText("GK 1");
@@ -708,7 +771,7 @@ test("GK timeline matches the coach sheet and stays readable on smaller screens"
   expect(server.writes).toEqual([]);
 });
 
-test("GK print shows proportional Team intervals and shortages without exposing private details", async ({ page }, testInfo) => {
+test("GK print shows proportional Team intervals and pending requests without exposing private details", async ({ page }, testInfo) => {
   const day = "2026-12-11";
   const roster = ["Keeper A", "Keeper B", "Keeper C"].map((name, i) => ({
     name, id: `keeper-${i}`, position: "GK", participation: null,
@@ -745,7 +808,8 @@ test("GK print shows proportional Team intervals and shortages without exposing 
   await expect(sheet.locator(".is-handover, [data-gk-pitch]")).toHaveCount(0);
   await expect(sheet.locator("tbody td:first-child")).toHaveText(["0–10 min", "10–25 min", "25–45 min", "45–75 min", "75–90 min"]);
   await expect(sheet.locator(".session-gk-print-count > :first-child")).toHaveText(["0", "0", "1", "3", "0"]);
-  await expect(sheet.locator(".session-gk-print-short")).toHaveText(["1 short", "3 short"]);
+  await expect(sheet.locator(".session-gk-print-pending")).toHaveText(["1 pending", "3 pending"]);
+  await expect(sheet.locator(".session-gk-print-short")).toHaveCount(0);
   await expect(sheet.locator(".session-gk-print-scale span")).toHaveText(["0′", "45′", "90′"]);
   await expect(sheet).toContainText("3 unconfirmed goalkeepers excluded from availability.");
   await expect(sheet.locator("tbody td:last-child")).toHaveText(["0", "0", "0", "0", "0"]);

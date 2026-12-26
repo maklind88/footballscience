@@ -11,7 +11,7 @@ function getParticipation({ record, participation, planningOnly }) {
 }
 
 // Session Planner has already applied the selected date and Squad exclusions.
-// Training guests are visible to the coach but don't change Team's medical cap.
+// Training guests are visible to the coach but do not increase the squad count.
 export function getGoalkeeperPlanningContext(blocks, items, { getRoleProfile, isTemporary, includeRoster = false }) {
   const squad = [];
   const goalkeeperRoster = [];

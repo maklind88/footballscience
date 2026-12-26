@@ -244,11 +244,6 @@
   box-shadow: none;
 }
 
-.session-training-view .session-tactical-marker.session-tactical-goal-photo {
-  /* Measured drills store the mouth of the goal, 88% down the photo. */
-  transform: translate(-50%, -50%) rotate(var(--session-tactical-rotation)) translateY(-38%);
-}
-
 .session-training-view .session-tactical-html-layer:has(> .session-tactical-goal-photo) {
   --session-big-goal-grip: calc(-.88 * var(--goal-photo-height) - 1.5rem);
 }
@@ -263,6 +258,22 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+
+/* In measured drills the selectable box ends at the posts. Only the
+   transparent margins of the photo extend beyond the 7.32 m mouth. */
+.session-training-view .session-tactical-marker.session-tactical-goal-photo {
+  width: calc(7.32 * var(--metre));
+  height: calc(.88 * var(--goal-photo-height));
+}
+
+.session-training-view .session-tactical-goal-photo > svg {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: var(--goal-photo-width);
+  height: var(--goal-photo-height);
 }
 
 /* Only the scale changes. Use the regular pitch and its markings. */

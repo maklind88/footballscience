@@ -65,12 +65,18 @@ async function orderedItems(scope, source) {
 function reviewDrawings(value) {
   if (!Array.isArray(value)) return [];
   return value.slice(0, 24).flatMap(drawing => {
-    if (!drawing || !["spotlight", "arrow", "line"].includes(drawing.tool) ||
+    if (!drawing || !["spotlight", "arrow", "line", "circle", "area", "track"].includes(drawing.tool) ||
         typeof drawing.sourceId !== "string" || !/^local-video-[a-f0-9]{40}$/.test(drawing.sourceId) ||
         !Number.isSafeInteger(drawing.atMs) || drawing.atMs < 0) return [];
-    const keys = drawing.tool === "spotlight" ? ["cx", "cy", "rx", "ry"] : ["x1", "y1", "x2", "y2"];
+    const keys = ["spotlight", "circle", "track"].includes(drawing.tool) ? ["cx", "cy", "rx", "ry"] : ["x1", "y1", "x2", "y2"];
     if (!keys.every(key => Number.isFinite(drawing.geometry?.[key]))) return [];
+    const points = drawing.tool === "track" ? drawing.points : null;
+    if (drawing.tool === "track" && (!Array.isArray(points) || points.length < 2 || points.length > 120 ||
+      !points.every((p, i) => Array.isArray(p) && p.length === 3 && Number.isSafeInteger(p[0]) && p[0] <= 7000
+        && (i ? p[0] > points[i-1][0] && p[0] - points[i-1][0] <= 250 : p[0] === 0)
+        && p.slice(1).every(n => Number.isFinite(n) && n >= 0 && n <= 100)))) return [];
     return [{ tool: drawing.tool, sourceId: drawing.sourceId, atMs: drawing.atMs,
+      ...(points ? { points } : {}),
       color: normalizeText(drawing.color, 12), pauseSeconds: Number.isInteger(drawing.pauseSeconds) ? drawing.pauseSeconds : undefined,
       geometry: Object.fromEntries(keys.map(key => [key, drawing.geometry[key]])) }];
   });

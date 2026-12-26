@@ -79,6 +79,7 @@ function scan(video, times, anchor, capture, signal) {
   if (!video.requestVideoFrameCallback || video.ownerDocument.hidden || times.length < 5) return;
   return new Promise(resolve => {
     let index = 1, callback, timer, stopped = false;
+    let misses = 0;
     function stop() {
       stopped = true;
       clearTimeout(timer);
@@ -91,16 +92,21 @@ function scan(video, times, anchor, capture, signal) {
     function sample(_, { mediaTime }) {
       if (stopped) return;
       const ms = Math.round(mediaTime * 1000);
-      while (index < times.length && times[index] < ms - 19) index++;
+      // Keep the actual timestamps and stay below the Companion's 180 ms gap
+      // limit (125 + 2 * 26). Slow down if the decoder skips sample windows.
+      while (index < times.length && times[index] < ms - 26) {
+        if (times[index++] !== anchor && ++misses === 2) video.playbackRate = 1.5;
+      }
       if (index >= times.length || ms >= times.at(-1)) return stop();
-      if (Math.abs(ms - times[index]) <= 19 && times[index] !== anchor && index < times.length - 1) {
-        capture(index++, ms);
+      if (Math.abs(ms - times[index]) <= 26 && index < times.length - 1) {
+        if (times[index] !== anchor) capture(index, ms);
+        index++;
       }
       callback = video.requestVideoFrameCallback(sample);
     }
     signal?.addEventListener("abort", stop, { once: true });
     video.addEventListener("ended", stop);
-    video.playbackRate = 1.5;
+    video.playbackRate = 2.5;
     callback = video.requestVideoFrameCallback(sample);
     timer = setTimeout(stop, times.at(-1) - times[0] + 1000);
     video.play().catch(stop);
@@ -115,8 +121,26 @@ async function encodeFrame(canvas, budget, qualities) {
   return null;
 }
 
-export async function motionFrames(file,prompt,{win,signal,onProgress}) {
+// Keep just the latest completed packet for reselection on the same File.
+// A new anchor changes the sampling grid, even within the same clip.
+let recent;
+export async function motionFrames(file,prompt,options) {
+  const { signal, onProgress, win } = options;
+  signal?.throwIfAborted();
   const times = motionTimes(prompt);
+  const key = [prompt.sourceStartMs, prompt.sourceEndMs, prompt.sourcePromptAtMs].join(":");
+  if (recent?.file === file && recent.key === key) {
+    onProgress?.({ stage: "frames", ratio: .18 });
+    return { ...recent.result };
+  }
+  const result = await prepareFrames(file, prompt, times, options);
+  signal?.throwIfAborted();
+  if (recent) win.clearTimeout(recent.timer);
+  recent = { file, key, result, timer: win.setTimeout(() => { recent = null; }, 45000) };
+  return { ...result };
+}
+
+async function prepareFrames(file,prompt,times,{win,signal,onProgress}) {
   const video = win.document.createElement("video");
   const canvas = win.document.createElement("canvas");
   const url = win.URL.createObjectURL(file);

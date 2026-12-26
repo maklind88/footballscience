@@ -9,6 +9,14 @@ function primitive({ geometry, color, tool }, startMs, endMs) {
     return { type: "spotlight", center: { x: cx / 100, y: cy / 100 }, radiusX: rx / 100, radiusY: ry / 100, style, startMs, endMs };
   }
   const { x1, x2, y1, y2 } = geometry;
+  // The installed Companion accepts closed polylines for paused drawings.
+  if (tool === "area" || tool === "circle") {
+    const { cx, cy, rx, ry } = geometry;
+    const vertices = tool === "area" ? [[x1,y1],[x2,y1],[x2,y2],[x1,y2],[x1,y1]]
+      : Array.from({length: 41}, (_, i) => [cx + rx*Math.cos(i*Math.PI/20), cy + ry*Math.sin(i*Math.PI/20)]);
+    const points = vertices.map(([x,y]) => ({ x: Math.max(0,Math.min(1,x/100)), y: Math.max(0,Math.min(1,y/100)) }));
+    return { type: "line", points, arrow: false, style, startMs, endMs };
+  }
   return { type: "line", points: [{ x: x1 / 100, y: y1 / 100 }, { x: x2 / 100, y: y2 / 100 }],
     arrow: tool === "arrow", style, startMs, endMs };
 }
@@ -26,6 +34,9 @@ export function playerDrawingExport(clip, range, identifier) {
   let frame;
   for (const item of drawings.sort((a, b) => a.atMs - b.atMs)) {
     if (item.atMs < range.startMs || item.atMs >= range.endMs - 2) continue;
+    if (item.tool === "track") {
+      throw new Error("Moving tracks are available in FS Player only. Remove the track from a copy before sharing with players.");
+    }
     if (!frame || item.atMs - frame.atMs > 17) {
       const startMs = item.atMs - range.startMs + pauseMs;
       const duration = drawingPauseSeconds(item.pauseSeconds) * 1000;

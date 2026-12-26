@@ -23,7 +23,7 @@ test.beforeAll(() => {
 });
 test.afterAll(() => { if (mediaPath) rmSync(path.dirname(mediaPath), { recursive: true, force: true }); });
 
-async function open(page, { media = true, canEdit = true } = {}) {
+async function open(page, { media = true, canEdit = true, file = mediaPath } = {}) {
   await page.addInitScript(({ matchId, videoId, canEdit, sourceIdentifier }) => {
     Object.defineProperty(window, "showOpenFilePicker", { value: undefined, configurable: true });
     window.__videoAnalysisSmokeClips = [{
@@ -39,10 +39,10 @@ async function open(page, { media = true, canEdit = true } = {}) {
       videoRef: { durationMs: 5000 },
       timeline: { laneMode: "subPhase", selectedClipIds: [], zoom: 1, history: [] },
     };
-  }, { matchId, videoId, canEdit, sourceIdentifier: registeredMp4Source(mediaPath) });
+  }, { matchId, videoId, canEdit, sourceIdentifier: registeredMp4Source(file) });
   await page.goto("/qa/video-analysis-browser-smoke.html?clip-preview=1");
   if (media) {
-    await page.locator("[data-video-analysis-file]").setInputFiles(mediaPath);
+    await page.locator("[data-video-analysis-file]").setInputFiles(file);
     await expect.poll(() => page.locator("[data-video-analysis-video]").evaluate(el => el.readyState)).toBeGreaterThanOrEqual(2);
   }
   await page.locator(clip).dblclick();
@@ -137,6 +137,50 @@ for (const [width, height] of [[1470, 844], [1280, 720], [1920, 1080], [844, 390
 }
 
 function fieldLocator(page, name) { return page.locator(field(name)); }
+
+test("draw tools undo and redo, cancel a track and follow a moving target inside the clip only", async ({ page }, info) => {
+  const file = info.outputPath("movement.mp4");
+  execFileSync(ffmpegPath, ["-hide_banner","-loglevel","error","-f","lavfi","-i",
+    "color=green:size=640x360:rate=30[bg];color=white:size=12x30:rate=30[fg];[bg][fg]overlay=x=200+32*t:y=164",
+    "-t","5","-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart","-y",file]);
+  await open(page,{file});
+  const seek = page.locator("[data-clip-preview-seek]");
+  await seek.fill("500");
+  const button = name => page.getByRole("button",{name,exact:true});
+  await button("Draw").click();
+  const overlay = page.locator("[data-clip-drawing-overlay]");
+  const box = await overlay.boundingBox();
+  for (const tool of ["Circle","Area"]) {
+    await button(tool).click();
+    await page.mouse.move(box.x+box.width*.2,box.y+box.height*.5);
+    await page.mouse.down();
+    await page.mouse.move(box.x+box.width*.4,box.y+box.height*.7);
+    await page.mouse.up();
+  }
+  await expect(overlay.locator("ellipse, rect")).toHaveCount(2);
+  await button("Undo drawing").click();
+  await expect(overlay.locator("rect")).toHaveCount(0);
+  await button("Redo drawing").click();
+  await expect(overlay.locator("rect")).toHaveCount(1);
+  await button("Clear drawings on this frame").click();
+  await button("Track").click();
+  await expect(page.locator("[data-clip-drawing-pause]")).toBeHidden();
+  const target = () => page.mouse.click(box.x+box.width*254/640,box.y+box.height*.5);
+  await target();
+  await page.locator("[data-follow-cancel]").click({timeout: 2500});
+  await expect(overlay.locator("ellipse")).toHaveCount(0);
+  await target();
+  await expect(page.locator("[data-clip-drawing-markers] .is-follow")).toHaveCount(1);
+  await button("Done drawing").click();
+  const startX = Number(await overlay.locator("ellipse").getAttribute("cx"));
+  await seek.fill("1200");
+  await expect.poll(async () => Number(await overlay.locator("ellipse").getAttribute("cx"))).toBeGreaterThan(startX + box.width*.02);
+  await seek.fill("0");
+  await expect(overlay.locator("ellipse")).toHaveCount(0);
+  await page.keyboard.press("Space");
+  await expect.poll(() => page.locator(preview).evaluate(v => v.currentTime)).toBeGreaterThan(1.7);
+  await expect(overlay.locator("ellipse")).toHaveCount(1);
+});
 
 test("a drawing frame holds once in real seconds, rearms on rewind and releases early with Space", async ({ page }) => {
   await open(page);

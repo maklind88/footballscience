@@ -1,7 +1,7 @@
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
 import { clipDrawingColors, clipDrawingTools, drawingColor, drawingPauseOptions, DEFAULT_DRAWING_PAUSE } from "./timeline.clip-drawing.model.js";
 
-const icons = { arrow: "arrowUpRight", spotlight: "focus", line: "minus" };
+const icons = { arrow: "arrowUpRight", spotlight: "focus", line: "minus", circle: "circle", area: "square" };
 const toolButton = (key, label, icon, attrs = "") =>
   `<button type="button" data-clip-drawing-${key} aria-label="${label}" title="${label}" ${attrs}>${playerHeaderIcon(icon)}</button>`;
 
@@ -13,7 +13,9 @@ export function renderClipDrawingOverlay(canEdit) {
   return `<svg xmlns="http://www.w3.org/2000/svg" class="video-analysis-clip-drawing" data-clip-drawing-overlay aria-hidden="true"></svg>
     ${canEdit ? `<div id="clip-drawing-tools" class="video-analysis-clip-drawing__tools" data-clip-drawing-tools role="group" aria-label="Drawing tools" hidden>
       <div class="video-analysis-clip-drawing__group" role="group" aria-label="Shapes">
-        ${clipDrawingTools.map(tool => toolButton(`tool="${tool}"`, tool[0].toUpperCase() + tool.slice(1), icons[tool], 'aria-pressed="false"')).join("")}
+        ${clipDrawingTools.map(tool => tool === "track"
+          ? '<button type="button" data-clip-drawing-tool="track" title="Click a player or drag around them to follow" aria-pressed="false">Track</button>'
+          : toolButton(`tool="${tool}"`, tool[0].toUpperCase() + tool.slice(1), icons[tool], 'aria-pressed="false"')).join("")}
       </div>
       <div class="video-analysis-clip-drawing__group" role="group" aria-label="Drawing color">
         ${Object.entries(clipDrawingColors).map(([key, hex]) => {
@@ -22,14 +24,21 @@ export function renderClipDrawingOverlay(canEdit) {
             aria-pressed="false"><span style="background:${hex}"></span></button>`;
         }).join("")}
       </div>
-      <label class="video-analysis-clip-drawing__group video-analysis-clip-drawing__pause">
+      <label class="video-analysis-clip-drawing__group video-analysis-clip-drawing__pause" data-drawing-static>
         Pause
         <select data-clip-drawing-pause aria-label="Drawing pause" title="Pause on this frame">
           ${drawingPauseOptions.map(seconds => `<option value="${seconds}" ${seconds === DEFAULT_DRAWING_PAUSE ? "selected" : ""}>${seconds} s</option>`).join("")}
         </select>
       </label>
+      <label class="video-analysis-clip-drawing__group video-analysis-clip-drawing__pause" data-drawing-motion hidden>
+        Follow
+        <select data-clip-follow-duration aria-label="Follow player for">
+          <option value="3">3 s</option><option value="5" selected>5 s</option><option value="7">7 s</option>
+        </select>
+      </label>
       <div class="video-analysis-clip-drawing__group" role="group" aria-label="Annotations">
         ${toolButton("undo", "Undo drawing", "undo2")}
+        ${toolButton("redo", "Redo drawing", "redo2")}
         ${toolButton("clear", "Clear drawings on this frame", "trash2")}
       </div>
       <div class="video-analysis-clip-drawing__group" role="group" aria-label="Drawing moments">
@@ -37,7 +46,8 @@ export function renderClipDrawingOverlay(canEdit) {
         <span class="video-analysis-clip-drawing__time" data-clip-drawing-time aria-label="Position in clip"></span>
         ${toolButton('jump="next"', "Next drawing", "chevronRight")}
       </div>
-      ${toolButton("done", "Done drawing", "x")}
+      ${toolButton("done", "Done drawing", "check")}
+      <div class="fs-follow-status" hidden><span role="status"></span><button type="button" data-follow-cancel>Cancel</button></div>
     </div>` : ""}`;
 }
 
@@ -53,7 +63,9 @@ export function clipDrawingMarkup(drawings, rect) {
   return dim + drawings.map(({ tool, geometry, color }) => {
     const stroke = `stroke="${clipDrawingColors[drawingColor(color)]}"`;
     if (tool === "spotlight") return ellipse(geometry, `class="is-spotlight" ${stroke}`);
+    if (tool === "circle" || tool === "track") return ellipse(geometry, stroke);
     const x1 = x(geometry.x1), y1 = y(geometry.y1), x2 = x(geometry.x2), y2 = y(geometry.y2);
+    if (tool === "area") return `<rect x="${Math.min(x1,x2)}" y="${Math.min(y1,y2)}" width="${Math.abs(x2-x1)}" height="${Math.abs(y2-y1)}" ${stroke} fill="${clipDrawingColors[drawingColor(color)]}" fill-opacity=".16"/>`;
     const line = `<line ${stroke} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
     if (tool !== "arrow") return line;
     const angle = Math.atan2(y2 - y1, x2 - x1);

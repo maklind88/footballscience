@@ -87,10 +87,37 @@
 }
 .video-analysis-clip-editor .video-analysis-clip-drawing__tools button:not(:disabled):hover { background: #35434d; }
 .video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-clip-drawing-tool][aria-pressed="true"] {
-  color: #2b210b;
-  background: #ffdf65;
+  color: #063f33;
+  background: #c8f3e8;
 }
-.video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-clip-drawing-tool][aria-pressed="true"]:not(:disabled):hover { background: #ffe68a; }
+.video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-clip-drawing-tool][aria-pressed="true"]:not(:disabled):hover { background: #aaf1db; }
+.video-analysis-clip-drawing__tools [hidden] { display: none !important; }
+.video-analysis-clip-editor .video-analysis-clip-drawing__tools :is([data-clip-drawing-tool="track"], [data-follow-cancel]) {
+  width: auto;
+  min-width: 54px;
+  padding: 0 8px;
+  font: 700 13px/1 system-ui;
+}
+.fs-follow-status {
+  position: absolute;
+  top: calc(100% + 4px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  max-width: 100%;
+  border-radius: 6px;
+  background: #192127;
+  color: white;
+  font: 600 13px/1.4 system-ui;
+}
+.video-analysis-clip-editor .fs-follow-status [data-follow-cancel] { background: #34454d; }
+.fs-follow-status:has([data-follow-cancel]:not([hidden])) span {
+  width: 150px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.video-analysis-clip-drawing__marks i.is-follow { background: #48e5c3; border-radius: 3px; transform: translateY(1px); }
 .video-analysis-clip-drawing__tools [data-clip-drawing-color] span {
   width: 17px;
   height: 17px;

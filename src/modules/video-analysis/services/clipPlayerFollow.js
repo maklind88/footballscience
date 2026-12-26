@@ -1,0 +1,160 @@
+// Short, coach-seeded image track. No identity inference or pitch calibration.
+// Search a small crop around the previous observation, not the entire frame.
+export function playerPatch(width, height, geometry) {
+  const scale = Math.min(1, 1120 / width);
+  const w = Math.round(width * scale), h = Math.round(height * scale);
+  const halfW = Math.max(5, Math.min(14, Math.round(geometry.rx * w * .008)));
+  const halfH = Math.max(7, Math.min(23, Math.round(geometry.ry * h * .008)));
+  const padding = 34;
+  const cropWidth = 2*(padding+halfW)+3, cropHeight = 2*(padding+halfH)+3;
+  const offsets = [];
+  for (let y = -halfH; y <= halfH; y += Math.ceil(halfH/8)) {
+    for (let x = -halfW; x <= halfW; x += Math.ceil(halfW/5)) {
+      const i = 4*((y+halfH+padding+1)*cropWidth + x+halfW+padding+1);
+      offsets.push(i, i+1, i+2);
+    }
+  }
+  let cx = Math.round(geometry.cx*w/100), cy = Math.round(geometry.cy*h/100);
+  let vx = 0, vy = 0, anchor, recent, uncertain = 0;
+  const n = offsets.length;
+  const smoothed = new Uint8Array(cropHeight*cropWidth*4);
+
+  // Defocus single-pixel noise and jersey details without blurring the entire video.
+  function smooth(pixels) {
+    const row = 4*cropWidth;
+    for (let i=row+4; i<pixels.length-row-4; i++) {
+      smoothed[i] = (pixels[i]*4 + pixels[i-4] + pixels[i+4] + pixels[i-row] + pixels[i+row]) >> 3;
+    }
+    return smoothed;
+  }
+
+  function sample(data, offset) {
+    const values = Float32Array.from(offsets, i => data[i+offset]);
+    const mean = [0,0,0];
+    for (let i=0; i<n; i++) mean[i%3] += values[i]*3/n;
+    let variance = 0;
+    for (let i=0; i<n; i++) {
+      values[i] -= mean[i%3];
+      variance += values[i]*values[i];
+    }
+    if (variance/n < 64) return null;
+    const length = Math.sqrt(variance);
+    for (let i=0; i<n; i++) values[i] /= length;
+    return values;
+  }
+
+  function observe(data, dt) {
+    if (!anchor) {
+      anchor = recent = sample(data, 0);
+      return Boolean(anchor);
+    }
+    const range = Math.min(padding, Math.max(12, Math.ceil(dt*.22)));
+    let best = .32, dx, dy;
+    // Normalised correlation: update the short-term appearance, but keep
+    // the original shirt as a reference to reduce drift during crossings.
+    function score(x,y) {
+      if (Math.abs(x)>range || Math.abs(y)>range || cx+x<halfW || cy+y<halfH
+        || cx+x>=w-halfW || cy+y>=h-halfH) return;
+      let r=0, g=0, b=0, squares=0, first=0, last=0;
+      const base = 4*(y*cropWidth+x);
+      for (let i=0; i<n; i+=3) {
+        const k = base+offsets[i];
+        const red=data[k], green=data[k+1], blue=data[k+2];
+        r+=red; g+=green; b+=blue;
+        squares+=red*red+green*green+blue*blue;
+        first+=anchor[i]*red+anchor[i+1]*green+anchor[i+2]*blue;
+        last+=recent[i]*red+recent[i+1]*green+recent[i+2]*blue;
+      }
+      // Remove the mean per channel; even a uniformly green patch has
+      // high apparent variance when all RGB samples share a single mean.
+      const length = Math.sqrt(Math.max(0,squares-3*(r*r+g*g+b*b)/n));
+      if (length < 8*Math.sqrt(n) || first < .12*length) return;
+      const quality = (.32*first+.68*last)/length - .12*Math.hypot(x-vx*dt,y-vy*dt)/range;
+      if (quality > best) { best = quality; dx=x; dy=y; }
+    }
+    for (let y=-range;y<=range;y+=2) for (let x=-range;x<=range;x+=2) score(x,y);
+    if (dx === undefined) return false;
+    const bx=dx, by=dy;
+    for (let y=by-1;y<=by+1;y++) for (let x=bx-1;x<=bx+1;x++) score(x,y);
+    // A turning player can look different for a few frames. Only tolerate
+    // a weaker match close to the predicted motion, never across a jump.
+    if (best < .48) {
+      if (best < .35 || ++uncertain > 3 || Math.hypot(dx-vx*dt,dy-vy*dt) > halfW*.55) return false;
+    } else uncertain = 0;
+    recent = sample(data,4*(dy*cropWidth+dx));
+    if (!recent) return false;
+    vx = .35*vx+.65*dx/dt;
+    vy = .35*vy+.65*dy/dt;
+    cx+=dx;
+    cy+=dy;
+    return true;
+  }
+
+  return {
+    cropWidth, cropHeight,
+    read(ctx, video, dt) {
+      ctx.clearRect(0,0,cropWidth,cropHeight);
+      ctx.drawImage(video, (cropWidth-1)/2-cx, (cropHeight-1)/2-cy, w, h);
+      const pixels = ctx.getImageData(0,0,cropWidth,cropHeight).data;
+      return observe(smooth(pixels),dt) ? [cx*100/w, cy*100/h] : null;
+    },
+  };
+}
+
+export async function followPlayer(video, geometry, atMs, durationMs, signal, progress) {
+  const doc = video.ownerDocument;
+  const canvas = doc.createElement("canvas");
+  const patch = playerPatch(video.videoWidth,video.videoHeight,geometry);
+  canvas.width = patch.cropWidth;
+  canvas.height = patch.cropHeight;
+  const ctx = canvas.getContext("2d",{willReadFrequently:true});
+  const anchor = patch.read(ctx,video,0);
+  if (!anchor) throw new Error("Select a clearer view of the player.");
+  const points = [[0, ...anchor]];
+  const scan = doc.createElement("video");
+  scan.muted = scan.playsInline = true;
+  if (video.crossOrigin) scan.crossOrigin = video.crossOrigin;
+  if (!scan.requestVideoFrameCallback) throw new Error("Tracking requires video frame access in this browser.");
+  let callback, timer;
+  try {
+    return await new Promise((resolve,reject) => {
+      signal.throwIfAborted();
+      const fail = () => reject(new Error("Unable to follow this video. Check the original file."));
+      const finish = lost => points.length > 1 && points.at(-1)[0] >= 200
+        ? resolve({ points, lost }) : reject(new Error("Track lost. Select a clearer frame or a tighter area."));
+      function step(_, info) {
+        const elapsed = Math.round(info.mediaTime*1000)-atMs;
+        const dt = elapsed-points.at(-1)[0];
+        if (elapsed > durationMs) return finish(dt > 250);
+        if (dt > 250) return finish(true);
+        if (dt >= 60) {
+          let position;
+          try { position = patch.read(ctx,scan,dt); } catch { return fail(); }
+          if (!position) return finish(true);
+          points.push([elapsed, ...position]);
+          progress(elapsed);
+        }
+        callback = scan.requestVideoFrameCallback(step);
+      }
+      timer = setTimeout(fail, 12000);
+      signal.addEventListener("abort", () => reject(signal.reason), {once:true});
+      scan.onerror = fail;
+      scan.onended = () => finish(false);
+      scan.onloadedmetadata = () => { scan.currentTime = atMs/1000; };
+      scan.onseeked = () => {
+        scan.playbackRate = 2.5;
+        callback = scan.requestVideoFrameCallback(step);
+        scan.play().catch(fail);
+      };
+      scan.src = video.currentSrc;
+    });
+  } finally {
+    clearTimeout(timer);
+    scan.onerror = scan.onended = scan.onloadedmetadata = scan.onseeked = null;
+    if (callback != null) scan.cancelVideoFrameCallback(callback);
+    scan.pause();
+    scan.removeAttribute("src");
+    scan.load();
+    canvas.width = canvas.height = 0;
+  }
+}

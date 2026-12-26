@@ -1,10 +1,37 @@
 import { test, expect } from "@playwright/test";
-import { normalizeClipDrawings, MAX_CLIP_DRAWINGS, drawingPauseSeconds } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.model.js";
+import { normalizeClipDrawings, MAX_CLIP_DRAWINGS, drawingPauseSeconds, trackAt } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.model.js";
+import { playerDrawingExport } from "../src/modules/video-analysis/services/playerDrawingExport.js";
 import { playlistClipVersion } from "../src/modules/video-analysis/timeline/timeline.playlist-clips.js";
 import { clipDrawingMarkup } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.view.js";
 
 const arrow = { tool: "arrow", atMs: 1578, sourceId: `local-video-${"a".repeat(40)}`,
   geometry: { x1: 49.12345, y1: 55, x2: 12, y2: 33 } };
+
+test("short tracks preserve source time, interpolate and never extrapolate", () => {
+  const track = { ...arrow, tool: "track", geometry: {cx:30,cy:40,rx:2,ry:5}, points:[[0,30,40],[100,32,44]] };
+  const saved = playlistClipVersion({id:"clip"}, {drawings:[track]});
+  const [item] = saved.playlistEdits.drawings;
+  expect(trackAt(item,1577)).toBeNull();
+  expect(trackAt(item,1628).geometry).toEqual({cx:31,cy:42,rx:2,ry:5});
+  expect(trackAt(item,1679)).toBeNull();
+  for (const point of [[0,2,1],[260,1,1],[90,101,100],[80,1,Infinity],[90,"2",3]]) {
+    expect(normalizeClipDrawings([{...track, points:[[0,30,40],point]}])).toEqual([]);
+  }
+  expect(() => playerDrawingExport(saved,{startMs:1000,endMs:4000},arrow.sourceId)).toThrow(/Moving tracks/);
+});
+
+test("area and circle share one hold and use closed outlines in player exports", () => {
+  const drawings = [{...arrow, tool:"area"}, {...arrow,tool:"circle",geometry:{cx:20,cy:40,rx:2,ry:5}}];
+  const saved = playlistClipVersion({id:"clip"},{drawings});
+  const {pauseMs,overlaySpec} = playerDrawingExport(saved,{startMs:1000,endMs:4000},arrow.sourceId);
+  expect(pauseMs).toBe(3000);
+  expect(overlaySpec.primitives).toHaveLength(2);
+  for(const primitive of overlaySpec.primitives) {
+    expect(primitive.type).toBe("line");
+    expect(primitive.points[0]).toEqual(primitive.points.at(-1));
+    expect(primitive.arrow).toBe(false);
+  }
+});
 
 test("drawings only accept finite video-space geometry, a registered source and supported tools", () => {
   expect(normalizeClipDrawings([

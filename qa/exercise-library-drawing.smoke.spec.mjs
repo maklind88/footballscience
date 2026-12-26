@@ -115,6 +115,52 @@ test("library frame multi-delete stays in the draft and can be undone in one cli
   expect(await read(page, plannerKey)).toBe(originalPlan);
 });
 
+test("library Cmd-drag selects backwards, preserves marked frames and resets on close", async ({ page }) => {
+  const steps = Array.from({ length: 8 }, (_, i) => ({ ...frames[i % 2], id: `step-${i + 1}` }));
+  const record = { ...exercise, tacticalFrames: steps };
+  const { board, draw, originalPlan } = await boot(page, record);
+  await draw();
+  const buttons = board.locator("[data-session-tactical-frame]");
+  await buttons.nth(6).click({ modifiers: ["Meta"] });
+  const from = await buttons.nth(6).boundingBox();
+  const to = await buttons.nth(2).boundingBox();
+  await page.keyboard.down("Meta");
+  await page.mouse.move(from.x + 12, from.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 12, to.y + 12);
+  await page.mouse.up();
+  await page.keyboard.up("Meta");
+  await expect(board.locator(".session-tacticalboard-frame.is-marked")).toHaveText(["3", "4", "5", "6", "7"]);
+  await board.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(board).toBeHidden();
+  await draw();
+  await expect(buttons).toHaveCount(8);
+  await expect(board.locator(".session-tacticalboard-frame.is-marked")).toHaveCount(0);
+  expect(await library(page)).toEqual([record]);
+  expect(await read(page, plannerKey)).toBe(originalPlan);
+});
+
+test("a fast Cmd-drag includes frames crossed before a gap and cancels cleanly on blur", async ({ page }) => {
+  const steps = Array.from({ length: 6 }, (_, i) => ({ ...frames[i % 2], id: `frame-${i}` }));
+  const { board, draw } = await boot(page, { ...exercise, tacticalFrames: steps });
+  await draw();
+  const buttons = board.locator("[data-session-tactical-frame]");
+  const marked = board.locator(".session-tacticalboard-frame.is-marked");
+  await buttons.first().click({ modifiers: ["Meta"] });
+  const from = await buttons.nth(2).boundingBox();
+  const to = await buttons.nth(4).boundingBox();
+  await page.keyboard.down("Meta");
+  await page.mouse.move(from.x + 12, from.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width + 2, to.y + 12);
+  await expect(marked).toHaveText(["1", "3", "4", "5"]);
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await page.mouse.up();
+  await page.keyboard.up("Meta");
+  await expect(marked).toHaveText(["1"]);
+  await expect(board.getByRole("button", { name: "Delete 1 selected frame" })).toBeEnabled();
+});
+
 test("Backspace after using drawing controls deletes only the selected draft object", async ({ page }) => {
   const { board, draw, done } = await boot(page);
   await draw();

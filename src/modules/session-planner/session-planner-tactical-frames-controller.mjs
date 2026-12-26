@@ -140,6 +140,12 @@ export function createSessionPlannerTacticalFramesController({
     return true;
   }
 
+  function markFrames(view, ids) {
+    if (!canEdit() || !view || view !== getEditorBlock() || view.tacticalFrames.length < 2) return;
+    const marked = new Set([...entry.markedIds, ...ids]);
+    entry.markedIds = view.tacticalFrames.map(frame => frame.id).filter(id => marked.has(id));
+  }
+
   function replace(block, frames, activeId) {
     const view = getEditorBlock();
     if (!canEdit() || !view || (block !== view && block !== getBlock())) return false;
@@ -225,5 +231,5 @@ export function createSessionPlannerTacticalFramesController({
   }
 
   return { getEditorBlock, getFrames, getActiveId, getMarkedIds: () => entry?.markedIds || [],
-    persist, select, replace, next, remove, resetAnimation, reset };
+    persist, select, markFrames, replace, next, remove, resetAnimation, reset };
 }

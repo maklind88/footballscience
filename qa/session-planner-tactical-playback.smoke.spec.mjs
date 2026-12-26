@@ -266,6 +266,67 @@ test("Cmd-click marks only requested frames, confirms once and undoes the batch 
   expect(errors).toEqual([]);
 });
 
+async function frameCenter(frames, number) {
+  const { x, y, width, height } = await frames.nth(number - 1).boundingBox();
+  return [x + width / 2, y + height / 2];
+}
+
+test("Cmd-drag sweeps skipped frames and preserves earlier marks through reversal, delete and undo", async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 753 });
+  const { modal, errors } = await bootBoard(page, { frameCount: 13 });
+  const frames = modal.locator("[data-session-tactical-frame]");
+  const marked = modal.locator(".session-tacticalboard-frame.is-marked");
+  const original = await savedBlock(page);
+  await frames.nth(1).click();
+  await frames.first().click({ modifiers: ["Meta"] });
+  await frames.nth(5).click({ modifiers: ["Meta"] });
+  await page.keyboard.down("Meta");
+  await page.mouse.move(...await frameCenter(frames, 4));
+  await page.mouse.down();
+  await page.mouse.move(...await frameCenter(frames, 8));
+  await expect(marked).toHaveText(["1", "4", "5", "6", "7", "8"]);
+  await page.mouse.move(...await frameCenter(frames, 3), { steps: 10 });
+  await page.mouse.move(...await frameCenter(frames, 4));
+  await page.keyboard.up("Meta");
+  await page.mouse.up();
+  await expect(marked).toHaveText(["1", "3", "4", "5", "6", "7", "8"]);
+  await expect(frames.nth(1)).toHaveAttribute("aria-current", "step");
+  expect(await savedBlock(page)).toEqual(original);
+  await modal.getByRole("button", { name: "Delete 7 selected frames" }).click();
+  await expect(page.locator(".platform-confirm-dialog")).toContainText("Remove frames 1, 3, 4, 5, 6, 7, 8");
+  await page.locator("[data-platform-confirm-ok]").click();
+  await expect(frames).toHaveCount(6);
+  expect((await savedBlock(page)).tacticalFrames).toEqual([original.tacticalFrames[1], ...original.tacticalFrames.slice(8)]);
+  await modal.locator('[data-session-undo-board="tactical"]').click();
+  await expect(frames).toHaveCount(13);
+  expect((await savedBlock(page)).tacticalFrames).toEqual(original.tacticalFrames);
+  expect(errors).toEqual([]);
+});
+
+test("Cmd-drag scrolls a long strip at the edge and stops when released", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 760 });
+  const { modal, errors } = await bootBoard(page, { frameCount: 24 });
+  const strip = modal.locator(".session-tactical-playback-frames");
+  const frames = strip.locator("[data-session-tactical-frame]");
+  const { x, y, width, height } = await strip.boundingBox();
+  await expect(frames.last()).not.toBeInViewport();
+  await page.keyboard.down("Meta");
+  await page.mouse.move(...await frameCenter(frames, 3));
+  await page.mouse.down();
+  await page.mouse.move(x + width - 2, y + height / 2);
+  await expect(strip.locator(".is-marked")).toHaveCount(22);
+  await page.mouse.up();
+  await page.keyboard.up("Meta");
+  await expect(frames.last()).toBeInViewport();
+  await expect(modal.locator("[data-session-delete-tactical-frame]")).toHaveAttribute("data-frame-count", "22");
+  await frames.last().click({ modifiers: ["Meta"] });
+  await expect(strip.locator(".is-marked")).toHaveCount(21);
+  await frames.last().click();
+  await expect(strip.locator(".is-marked")).toHaveCount(0);
+  await expect(frames.last()).toHaveAttribute("aria-current", "step");
+  expect(errors).toEqual([]);
+});
+
 test("selection clears on navigation and cannot delete every frame", async ({ page }) => {
   const { modal } = await bootBoard(page, { frameCount: 3 });
   const frames = modal.locator("[data-session-tactical-frame]");

@@ -60,6 +60,7 @@ export function createSessionPlannerWorkspaceBoards({
     getWorkspace: () => ui.sessionPlannerWorkspace,
     getEditorBlock: () => tacticalFramesController.getEditorBlock(),
     getMarkedFrameIds: tacticalFramesController.getMarkedIds,
+    markFrames: tacticalFramesController.markFrames,
     canEdit: canEditSessionPlanner,
     renderVisual: (...args) => renderSessionPlannerExerciseVisual(...args),
   });

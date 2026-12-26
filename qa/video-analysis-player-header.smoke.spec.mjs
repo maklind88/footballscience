@@ -96,10 +96,38 @@ test("settings dismiss outside and preserve permission reconnect and keyboard na
   await expect(settings).toHaveAttribute("aria-expanded", "false");
 });
 
+test("embedded Code mode retains keyboard and pointer control without taking over the host", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 Electron/40.0 Codex/1.0" });
+    window.fullscreenRequests = 0;
+    Element.prototype.requestFullscreen = () => { window.fullscreenRequests++; return new Promise(() => {}); };
+  });
+  await openPlayer(page);
+  const enter = page.getByRole("button", { name: "Code mode", exact: true });
+  const exit = page.getByRole("button", { name: "Exit Code Mode" });
+  const focus = page.getByRole("button", { name: "Video focus" });
+  const workspace = page.locator("[data-video-analysis-fs-player-workstation]");
+  await enter.click();
+  await expect(workspace).toBeFocused();
+  await focus.click();
+  await expect(focus).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Reconnect local file" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(exit).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(enter).toBeFocused();
+  await enter.click();
+  await expect(workspace).toBeFocused();
+  await exit.click();
+  await expect(enter).toBeFocused();
+  expect(await page.evaluate(() => window.fullscreenRequests)).toBe(0);
+});
+
 test("camera and settings remain reachable in code mode", async ({ page }) => {
   await openPlayer(page);
   await page.locator("[data-video-analysis-code-mode]").click();
-  // Code Mode requests native fullscreen asynchronously and then renders its final layout.
+  // Standalone browsers retain native fullscreen.
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
   await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
   await expect(page.getByRole("button", { name: "Cameras and media", exact: true })).toBeVisible();

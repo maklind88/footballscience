@@ -31,7 +31,7 @@ export function renderFsPlayerWorkspace(displayState = {}) {
   const timelinePipStyle = codeModeActive ? renderCodePipStyle(panels?.timelinePip, "timeline") : "";
   const codeWindowPipStyle = codeModeActive ? renderCodePipStyle(panels?.codeWindowPip, "code-window") : "";
   return `
-    <section class="video-analysis-fs-player-workstation${codeModeActive ? " is-code-mode" : ""}${fullscreenActive ? " is-fullscreen" : ""}${focus ? " is-video-focus" : ""}" data-video-analysis-fs-player-workstation>
+    <section class="video-analysis-fs-player-workstation${codeModeActive ? " is-code-mode" : ""}${fullscreenActive ? " is-fullscreen" : ""}${focus ? " is-video-focus" : ""}" data-video-analysis-fs-player-workstation${codeModeActive ? ' tabindex="-1" aria-label="Code mode"' : ""}>
       <section class="video-analysis-fs-player-main">
         <section class="video-analysis-fs-player-deck"${codeModeActive ? ` data-video-analysis-code-pip="video"` : ""}${pipStyle}>
           ${renderVideoPlayer(displayState)}

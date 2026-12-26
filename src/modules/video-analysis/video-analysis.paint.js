@@ -34,6 +34,8 @@ import { activeMediaReference } from "./services/mediaProductionService.js";
 
 export function paint(root, state) {
   const context = runtime?.context || {};
+  const wasCoding = root.querySelector("[data-video-analysis-fs-player-workstation].is-code-mode");
+  const hadCodeFocus = wasCoding?.contains(root.ownerDocument.activeElement);
   const restoreTagPanelEditor = preserveTagPanelEditor(root);
   const restorePlayerRoster = preservePlayerRoster(root);
   const restoreVideoLibrarySearch = preserveVideoLibrarySearch(root);
@@ -216,6 +218,16 @@ export function paint(root, state) {
     () => runtime?.store.getState() || {}, () => runtime?.context || context);
   runtime?.mediaRuntime?.controller.camera.afterPaint(cameraFocus);
   runtime?.staffSync?.paint();
+  // Swapping the workspace removes the focused toggle. Keep keyboard input in
+  // the player without taking focus from fields, menus or a dialog.
+  const doc = root.ownerDocument;
+  if (doc.activeElement === doc.body && doc.documentElement.classList.contains("is-video-analysis-fs-player-active")) {
+    if (state.fsPlayer?.mode === "code" && (!wasCoding || hadCodeFocus)) {
+      root.querySelector("[data-video-analysis-fs-player-workstation]")?.focus({ preventScroll: true });
+    } else if (wasCoding && state.fsPlayer?.mode !== "code") {
+      root.querySelector("[data-video-analysis-code-mode]")?.focus({ preventScroll: true });
+    }
+  }
   if (activeTabId === "presentation") thumbnails(context).ensureThumbnails();
 }
 

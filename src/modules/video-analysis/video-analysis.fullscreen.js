@@ -91,9 +91,23 @@ function fsPlayerFullscreenRequestElement(context = {}) {
   return doc?.documentElement || doc?.body || fsPlayerWorkspaceElement(context) || fsPlayerVideoFrameElement(context);
 }
 
-function requestNativeFullscreen(element) {
-  if (!element?.requestFullscreen) return Promise.resolve(false);
-  return element.requestFullscreen({ navigationUI: "hide" }).then(() => true).catch(() => false);
+async function requestNativeFullscreen(element) {
+  if (!element?.requestFullscreen) return false;
+  try {
+    await element.requestFullscreen({ navigationUI: "hide" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function canExpandCodeWindow(context) {
+  const doc = context.doc || document;
+  const win = doc.defaultView;
+  // Embedded desktop views can accept fullscreen but route clicks and Escape
+  // to the host. Code mode already fills the available viewport with CSS.
+  if (!doc.fullscreenEnabled || !win || win.top !== win) return false;
+  return !/\b(?:Electron|Codex|ChatGPT)\b/i.test(win.navigator.userAgent);
 }
 
 function exitNativeFullscreen(context = {}) {
@@ -165,15 +179,11 @@ function enterFsPlayerCodeMode(context = {}) {
       mode: "code",
       fullscreen: false,
     },
-    message: "Code Mode ready.",
+    message: "",
     error: "",
   }));
-  if (!fsPlayerOwnsFullscreen(context)) {
-    requestNativeFullscreen(fsPlayerFullscreenRequestElement(context)).then((ok) => {
-      const current = run.store.getState();
-      if (!ok || current.fsPlayer?.mode !== "code") return;
-      if (current.message === "Code Mode ready.") run.store.setState({ message: "" });
-    });
+  if (canExpandCodeWindow(context) && !fsPlayerOwnsFullscreen(context)) {
+    void requestNativeFullscreen(fsPlayerFullscreenRequestElement(context));
   }
   return true;
 }

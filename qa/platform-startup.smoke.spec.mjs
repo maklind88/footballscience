@@ -113,8 +113,16 @@ test("One signed-in start per build, with preload while the profile is checked a
     expect(assets.filter(url => url.pathname === path), path).toHaveLength(1);
   }
 
-  // A deployment after the page became ready must still trigger one update.
+  // Keep an active coding session intact, then pick up the deployment on the next check.
   buildId = "dpl_NewerStartupVersion";
+  await page.evaluate(() => {
+    document.documentElement.classList.add("is-video-analysis-fs-player-code-mode");
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+  });
+  await expectHome(page, "dpl_CurrentStartupVersion");
+  await page.evaluate(() => document.documentElement.classList.remove("is-video-analysis-fs-player-code-mode"));
+  expect(configReads).toBe(1);
+  expect(documents()).toBe(1);
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));
   await page.waitForURL(url => url.searchParams.get("_build") === buildId);
   await expectHome(page, buildId);

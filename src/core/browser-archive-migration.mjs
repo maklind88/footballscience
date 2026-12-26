@@ -148,6 +148,11 @@ async function runHistory({ win, scope, current, progress, probe = createWindowP
       if (current()) result.status = "space";
       return result;
     }
+    if (expand) {
+      // An explicit return to original storage must survive the next idle run.
+      const { setAutoArchive } = await import("./browser-auto-archive-policy.mjs");
+      await setAutoArchive({ win, scope, current, enabled: false });
+    }
     const encode = createArchiveEncoder(scope);
     const run = { db, result, scope, pins, expand, verifyOnly, current, check, navigator, encode, range, acceptLatest };
     const counter = range && verifyOnly && new TextEncoder();

@@ -89,7 +89,7 @@ export function mountMigration({ progress, current, scope, documentRef: doc }, r
   info.textContent = "Test recovery without changing any copies. Compact history shares identical module data and images " +
     "for this account and team on this device. Each version is checked before and after conversion. " +
     "Use one tab unless the tested range offers a separate option. Keep the current app to read compact copies. " +
-    "Expanding needs extra space and keeps shared data. Neither action changes your current work.";
+    "Expanding pauses automatic archiving, needs extra space and keeps shared data. Neither action changes your current work.";
   detail.setAttribute("aria-live", "polite");
   detail.style.whiteSpace = "pre-line";
   detail.style.overflowWrap = "anywhere";

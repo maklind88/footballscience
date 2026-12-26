@@ -5,7 +5,7 @@ const envelopeFields = new Set(['id', 'schema', 'app', 'createdAt', 'reason', 's
 const entryFields = new Set(['principalScope', 'pendingCentralSync', 'pendingBaseRevision', 'serverRevision',
   'writes', 'hash', 'updatedAt', 'deletedAt', 'localWritePrepared']);
 const automaticReasons = new Set(['autosave', 'startup', 'central-merge']);
-const recordLimit = 3000;
+export const recordLimit = 3000;
 const byteLimit = 100 * 1024 * 1024;
 
 // Compression must never put previously oversized history back in budget.

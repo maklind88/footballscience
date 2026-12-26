@@ -30,8 +30,8 @@ No automatic conversion occurs during reads or on launch.
 * A strict IndexedDB transaction checks the source, latest pointers and persisted block
   bytes against a version already reconstructed in memory. It reads back the replacement
   before committing. A separate transaction reopens the committed version for comparison.
-  Each commit is independent. Closing the dialog stops subsequent work. Rerunning verifies
-  existing conversions and resumes. No data migration runs on a timer.
+  Each commit is independent. Closing the dialog stops subsequent manual work. Rerunning
+  verifies existing conversions and resumes.
 * Browsers with older application code cannot read compact history. Keep this reader
   available during any rollback. Use the same administrator, scope, current-access
   callback, single-tab check and per-record lock for recovery. Restore original
@@ -79,9 +79,37 @@ No automatic conversion occurs during reads or on launch.
   and exclusive access still permit it. A competing revision is never replaced.
   If recovery cannot be verified, keep browser data and investigate before retrying.
 
+## Optional automatic archiving
+
+In Profile → Storage health an active administrator can enable or pause automatic
+archiving for their current account, team and browser. The default is off. Each
+activation starts a new period, leaving all earlier copies untouched. Restoring
+the original storage format pauses automation before expansion starts.
+
+The app starts the scheduler after startup. It waits for an idle, visible page
+without an open dialog, ongoing editing, playback or pending save. Both the key
+timestamp and creation date must be after activation and older than seven days.
+The normal ownership, eligibility and current-reference checks still apply.
+Unsupported copies remain in original format. No job deletes history or writes
+to the server. Closing the browser postpones work until a later session.
+
+Each pass examines at most 16 keys and converts at most four versions. A local
+cursor tracks progress. The scheduler retries pending work after a minute and
+otherwise checks hourly. The maintenance lock and the per-version history lock
+yield to other work. The worker rechecks the latest references in the same
+strict transaction as the swap and verifies the committed JSON independently.
+On a transaction or readback error automation pauses. Use Test exact recovery
+before enabling it again.
+
+Small stores require the service worker to confirm single-tab access for each
+swap. Above the legacy retention row limit (3,000) even older rotation code
+cannot prune. Conversion can only add rows. The worker rechecks this count
+before each swap in a shared browser.
+
 ## Regression coverage
 
 The browser-archive and browser-archive-migration Playwright suites exercise the normal
 admin UI, read-only inspection, exact scoped recovery, duplicate media, a cold restart,
 a competing writer, changed pins, denied access, aborts, corruption and expansion.
-The migration test fixtures contain only synthetic data.
+The automatic archiving tests also cover activation, pause, rollback, contention,
+multi-tab operation and advancing the clock. All fixtures use synthetic data.

@@ -19,10 +19,12 @@ export async function openStorageHealth(options) {
   const win = doc.defaultView;
   let invalidated = false;
   let disposeUpgradeGuide = () => {};
+  let disposeAutoArchive = () => {};
   let stopHistory = () => {};
   const invalidate = () => {
     if (invalidated) return;
     invalidated = true;
+    disposeAutoArchive();
     stopHistory();
     disposeUpgradeGuide();
     content.replaceChildren();
@@ -45,6 +47,7 @@ export async function openStorageHealth(options) {
   close.addEventListener("click", () => dialog.close());
   dialog.append(title, status, content, close); doc.body.append(dialog);
   dialog.addEventListener("close", () => {
+    disposeAutoArchive();
     stopHistory();
     disposeUpgradeGuide();
     win?.removeEventListener('platform:user-change', onUserChange); win?.clearInterval(scopeTimer);
@@ -80,6 +83,13 @@ export async function openStorageHealth(options) {
       } finally { tabs.disabled = false; }
     });
     content.append(tabs, notice, inspect, progress);
+    if (access && win?.navigator?.locks?.request && win.crypto?.subtle && win.CompressionStream && win.DecompressionStream) {
+      const host = doc.createElement("div");
+      content.append(host);
+      import("./browser-auto-archive-ui.mjs").then(({ mountAutoArchive }) => {
+        if (current()) disposeAutoArchive = mountAutoArchive({ win, scope, current, host });
+      }).catch(() => { if (current()) host.textContent = "Automatic archiving unavailable."; });
+    }
     inspect.addEventListener("click", async () => {
       if (!current()) return;
       dialog.setAttribute("data-archive-review", "");
@@ -181,7 +191,7 @@ export async function openStorageHealth(options) {
   add("IndexedDB: approximate JSON sizes in the known Safety/Sessions, Library, Medical recovery, additional saved-copy and separate recovery-draft databases, across accounts on this browser. Binary payload bytes are counted separately without decoding. This is not physical disk usage or proof of central saving. Other databases and media are outside this check.");
   const rotation = options.getSnapshotRotation?.();
   add(rotation === 'limited' ? 'The last history rotation on this page paused at the safety limit. No copies were removed by that attempt. Further saves skip this check until storage is reopened. History can still grow.'
-    : rotation === 'preserved' ? 'The last history rotation on this page kept all copies. Automatic checks are read-only. Both pending and confirmed versions stay in this browser.'
+    : rotation === 'preserved' ? 'The last history rotation on this page kept all copies. Automatic checks are read-only. Optional archiving runs separately. Both pending and confirmed versions stay in this browser.'
     : rotation === 'failed' ? 'The last history rotation on this page could not finish. All copies were kept.'
     : rotation === 'complete' ? 'The last history rotation on this page completed. Protected history can still grow.'
     : 'History rotation result is unavailable on this page. This inspection does not run rotation.');

@@ -1190,6 +1190,15 @@ export function createDataSafetyRuntimeService(deps = {}) {
     }));
     requestPersistentStorage();
     queueSnapshot("startup");
+    // Background maintenance never participates in a save, auth or boot promise.
+    if (databaseName === "football-science-data-safety-v1" && win.document && win.navigator?.locks?.request) {
+      win.setTimeout(() => {
+        import("./browser-auto-archive-schedule.mjs").then(({ scheduleAutoArchive }) => {
+          scheduleAutoArchive({ win, getScope: getSnapshotReviewScope, epoch: () => historyAccountEpoch,
+            quiet: () => !snapshotTimer && !win.__footballScienceCentralHydrating && !win.__footballScienceCentralReloading });
+        }).catch(() => {});
+      }, 60000);
+    }
     refreshStatus();
     win.footballScienceDataSafety = {
       refreshStatus: queueStatusRefresh,

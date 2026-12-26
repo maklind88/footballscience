@@ -1,4 +1,5 @@
 import { formatVideoTime } from "../services/videoPlaybackService.js";
+import { playerSessionHeading } from "../services/clipLibraryService.js";
 import { activeMediaAngle, activeMediaReference } from "../services/mediaProductionService.js";
 import { getTimelineDurationMs, sessionTimelineEndMs } from "../timeline/timeline.service.js";
 import { renderMediaSecondaryFeeds } from "./MediaProductionPanel.js";
@@ -74,6 +75,7 @@ export function renderVideoPlayer(state = {}) {
       : "";
   const matchTitle = state.match?.title || state.pendingScheduleLink?.title;
   const title = state.mediaProduction?.portable?.playback?.asset?.title
+    || playerSessionHeading(state)
     || ((hasVideo || hasLinkedMetadata) && (activeAngle?.label || ref?.displayName))
     || matchTitle || "No video linked";
   const portablePlayback = Boolean(state.mediaProduction?.portable?.playback?.active);

@@ -230,7 +230,8 @@ export function clipSessionEvent(state, match = {}, clip = {}) {
   const eventId = match.schedule_event_id || match.scheduleEventId || match.metadata?.scheduleEventId
     || match.metadata?.schedule_event_id || clip.scheduleEventId || clip.schedule_event_id;
   const event = eventId && state.library?.scheduleCandidates?.find(item => item.scheduleEventId === eventId);
-  const kind = event?.eventType || match.event_type || match.eventType || clip.eventType || clip.event_type;
+  const kind = event?.eventType || match.event_type || match.eventType || match.metadata?.eventType
+    || match.metadata?.event_type || clip.eventType || clip.event_type;
   return { event, kind };
 }
 
@@ -239,8 +240,18 @@ function sessionDetails(match, state, clip = {}) {
   const type = String(kind).toLowerCase() === "training" ? "Training" : "Match";
   const title = type === "Training" ? type : fixtureTitle(event, match, clip);
   const day = event?.matchDate || match.schedule_day_key || match.scheduleDayKey
+    || match.metadata?.scheduleDayKey || match.metadata?.schedule_day_key
     || match.match_date || match.matchDate || clip.matchDate || clip.match_date || "";
-  return { type, title, date: clipEventDate(day), day: String(day), time: event?.time };
+  const date = clipEventDate(day);
+  const label = `${title} (${date || "No date"})`;
+  return { type, title, date, day: String(day), time: event?.time, label, kind };
+}
+
+export function playerSessionHeading(state) {
+  const match = state.pendingScheduleLink || state.match;
+  if (!match) return "";
+  const { label, date, kind } = sessionDetails(match, state);
+  return date || kind ? label : "";
 }
 
 export function clipSourceDetails(clip = {}, state = {}) {
@@ -255,10 +266,10 @@ export function clipLibrarySourceOptions(state = {}) {
   const sessions = new Map();
   for (const match of state.library?.matches || []) {
     if (!match.id) continue;
-    const { title, date, day, time } = sessionDetails(match, state);
+    const { label, day, time } = sessionDetails(match, state);
     const count = match.clip_count ?? match.clipCount;
     const detail = time || (Number.isInteger(count) ? `${count} ${count === 1 ? "clip" : "clips"}` : "");
-    sessions.set(`match:${match.id}`, { label: `${title} (${date || "No date"})`, day, detail });
+    sessions.set(`match:${match.id}`, { label, day, detail });
   }
 
   // Different sessions can share a date or have no date. Keep each ID selectable.

@@ -233,12 +233,13 @@ test("schedule days restore a persisted local handle and recreate video metadata
 
   await openScheduleTrainingDay(page);
   await expect(page.locator("[data-video-analysis-video]")).toBeVisible();
-  await expect(page.locator(".video-analysis-player h2")).toContainText("schedule-restore.mp4");
+  await expect(page.locator(".video-analysis-player h2")).toHaveText("Training (2 June 2026)");
   await expect.poll(() => page.evaluate(() => {
     const request = (window.__videoAnalysisRequests || []).find((item) => item.action === "create-local-video-source");
     return request?.body || null;
   })).toMatchObject({
     matchTitle: "MD+2 Training",
+    displayName: "schedule-restore.mp4",
     matchDate: "2026-06-02",
     eventType: "training",
     scheduleEventId: "schedule-training-1",

@@ -16,6 +16,8 @@ const makeDay = (id, title, match_date, event_type, file, clip_count) => ({
 });
 const seattle = makeDay("match-seattle", "NCC - Seattle Reign", "2026-07-04", "match", seattleFile, 38);
 const training = makeDay("training-session", "MD-2 Training", "2026-09-16", "training", trainingFile, 0);
+const seattleHeading = "NCC - Seattle Reign (4 July 2026)";
+const trainingHeading = "Training (16 September 2026)";
 const originals = Array.from({ length: 38 }, (_, index) => ({
   id: `clip-${index}`, match_id: seattle.id, video_id: seattle.latest_video.id,
   start_ms: (index + 1) * 12000, end_ms: (index + 1) * 12000 + 15000,
@@ -73,6 +75,22 @@ async function setup(page, { disconnect = false } = {}) {
   await page.goto(pagePath);
 }
 
+test("FS Player uses the linked fixture order and date even while the local file needs reconnecting", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__videoAnalysisInitialState = {
+      view: "workspace", activeAnalysisRoomTab: "fs-player", status: "ready", localFileStatus: "linked-unavailable",
+      match: { id: "away", title: "NCC - Portland", match_date: "2026-10-24", metadata: { scheduleEventId: "portland" } },
+      video: { id: "video", match_id: "away", title: "Portland Angle 1.mp4" },
+      library: { scheduleCandidates: [
+        { scheduleEventId: "portland", eventType: "match", title: "Portland - NCC", matchDate: "2026-10-23" },
+      ] },
+    };
+  });
+  await page.goto(pagePath);
+  await expect(page.getByRole("button", { name: "Reconnect local file", exact: true })).toBeVisible();
+  await expect(header(page)).toHaveText("Portland - NCC (23 October 2026)");
+});
+
 test("Settings disconnects the selected link without deleting tags and accepts a replacement after reload", async ({ page }) => {
   await setup(page, { disconnect: true });
   await openDay(page, seattle);
@@ -88,16 +106,16 @@ test("Settings disconnects the selected link without deleting tags and accepts a
   await askToDisconnect();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   expect(await requests()).toEqual([]);
-  await expect(header(page)).toHaveText(seattle.latest_video.title);
+  await expect(header(page)).toHaveText(seattleHeading);
 
   await askToDisconnect();
   await dialog.getByRole("button", { name: "Disconnect", exact: true }).click();
   await expect(page.getByText("Could not disconnect the video.", { exact: true })).toBeVisible();
-  await expect(header(page)).toHaveText(seattle.latest_video.title);
+  await expect(header(page)).toHaveText(seattleHeading);
   await askToDisconnect();
   await dialog.getByRole("button", { name: "Disconnect", exact: true }).click();
   await expect(page.getByRole("button", { name: "Load local match video" })).toBeVisible();
-  await expect(header(page)).toHaveText(seattle.title);
+  await expect(header(page)).toHaveText(seattleHeading);
   await tagCount(page, 38);
   expect((await requests()).at(-1).body).toEqual({
     action: "disconnect-video-link", matchId: seattle.id, videoId: seattle.latest_video.id,
@@ -116,13 +134,14 @@ test("Settings disconnects the selected link without deleting tags and accepts a
     name: "correct-seattle.mp4", mimeType: "video/mp4",
     buffer: Buffer.from("ftypisommp42moovtrakmdiahdlrstsdavc1"),
   });
-  await expect(header(page)).toHaveText("correct-seattle.mp4");
+  await expect(page.locator("[data-video-analysis-video]")).toBeVisible();
+  await expect(header(page)).toHaveText(seattleHeading);
   const writes = await page.evaluate(() => window.__videoAnalysisRequests.filter(r => /^(create-local-video-source|save-tag|save-clip|save-presentation|save-timeline|archive-)/.test(r.action)));
   expect(writes.map(r => r.action)).toEqual(["create-local-video-source"]);
   expect(writes[0].body).toMatchObject({ matchId: seattle.id, displayName: "correct-seattle.mp4" });
   await overview(page);
   await openDay(page, training);
-  await expect(header(page)).toHaveText(training.latest_video.title);
+  await expect(header(page)).toHaveText(trainingHeading);
 });
 
 test("first opening Seattle loads tags without waiting for a local file handle", async ({ page }) => {
@@ -133,7 +152,7 @@ test("first opening Seattle loads tags without waiting for a local file handle",
     indexedDB.open = (name, ...args) => name === "football-science-video-handles" ? {} : open(name, ...args);
   });
   await openDay(page, seattle);
-  await expect(header(page)).toHaveText(seattle.latest_video.title);
+  await expect(header(page)).toHaveText(seattleHeading);
   await tagCount(page, 38);
   await expect(timeline(page).getByRole("button", { name: "High Press (3)", exact: true })).toBeVisible();
 });
@@ -157,7 +176,7 @@ test("a previous session's delayed clips and cameras cannot replace the newly se
   await page.keyboard.press("Escape");
   await overview(page);
   await openDay(page, training);
-  await expect(header(page)).toHaveText(training.latest_video.title);
+  await expect(header(page)).toHaveText(trainingHeading);
   await tagCount(page, 0);
   await page.evaluate(async () => {
     window.releaseSeattleClips();
@@ -174,7 +193,7 @@ test("a previous session's delayed clips and cameras cannot replace the newly se
   await source.selectOption("current");
   await expect(library.getByRole("heading", { name: "No clips found", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "FS Player", exact: true }).click();
-  await expect(header(page)).toHaveText(training.latest_video.title);
+  await expect(header(page)).toHaveText(trainingHeading);
   await tagCount(page, 0);
 });
 
@@ -185,7 +204,7 @@ test("reload and reconnect each real file without rewriting any registered metad
   for (const [day, file, wrongFile] of [[seattle, seattleFile, trainingFile], [training, trainingFile, seattleFile]]) {
     await openDay(page, day);
     await tagCount(page, day.clip_count);
-    await expect(header(page)).toHaveText(day.latest_video.title);
+    await expect(header(page)).toHaveText(day === seattle ? seattleHeading : trainingHeading);
     if (day === seattle) {
       const wrongChoice = page.waitForEvent("filechooser");
       await page.getByRole("button", { name: "Reconnect local file", exact: true }).click();
@@ -206,7 +225,7 @@ test("reload and reconnect each real file without rewriting any registered metad
     expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(r => /^(create-local-video-source|save-|archive-)/.test(r.action)))).toEqual([]);
     await page.reload();
     await openDay(page, day);
-    await expect(header(page)).toHaveText(day.latest_video.title);
+    await expect(header(page)).toHaveText(day === seattle ? seattleHeading : trainingHeading);
     await tagCount(page, day.clip_count);
     if (day === seattle) await overview(page);
   }

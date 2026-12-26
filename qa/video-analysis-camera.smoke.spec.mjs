@@ -102,7 +102,7 @@ test("link a primary video from the popup, reject the same file, then add and co
   await chooseFile(page, panel(page).getByRole("button", { name: "Link video Primary angle" }), cameraFiles[0]);
   await expect(video).toBeVisible();
   const label = page.locator(".video-analysis-media-primary-feed > span");
-  await expect(page.locator(".video-analysis-player__bar h2")).toContainText("Broadcast");
+  await expect(page.locator(".video-analysis-player__bar h2")).toHaveText("Match (31 May 2026)");
   await expect(label).toHaveCount(0);
   await expect.poll(() => video.evaluate(el => el.readyState)).toBeGreaterThanOrEqual(2);
   await video.evaluate(el => { el.pause(); el.currentTime = 4; });
@@ -129,7 +129,7 @@ test("link a primary video from the popup, reject the same file, then add and co
   const secondary = page.locator("[data-video-analysis-media-secondary]");
   await expect(secondary).toHaveCount(1);
   await expect(label).toHaveText("Main camera");
-  await expect(page.locator(".video-analysis-player__bar h2")).toContainText("Tactical");
+  await expect(page.locator(".video-analysis-player__bar h2")).toHaveText("Match (31 May 2026)");
   await expect.poll(() => secondary.evaluate(el => el.currentTime)).toBeCloseTo(4, 1);
   await expect(panel(page).getByLabel("Offset (s)")).toBeHidden();
   await panel(page).getByRole("button", { name: "Angle settings" }).click();

@@ -3408,14 +3408,16 @@ test("Video Analysis lets coaches load and reload a local match from the empty p
     buffer: Buffer.from("football-science-first-half"),
   });
   await expect(page.locator("[data-video-analysis-video]")).toBeVisible();
-  await expect(page.locator(".video-analysis-player h2")).toContainText("first-half.mp4");
+  const firstSource = await page.locator("[data-video-analysis-video]").getAttribute("src");
+  await expect(page.locator(".video-analysis-player h2")).toHaveText("Training (2 June 2026)");
 
   await page.locator("[data-video-analysis-file]").setInputFiles({
     name: "second-half.mp4",
     mimeType: "video/mp4",
     buffer: Buffer.from("football-science-second-half"),
   });
-  await expect(page.locator(".video-analysis-player h2")).toContainText("second-half.mp4");
+  await expect(page.locator("[data-video-analysis-video]")).not.toHaveAttribute("src", firstSource);
+  await expect(page.locator(".video-analysis-player h2")).toHaveText("Training (2 June 2026)");
   await expect(page.locator("[data-video-analysis-file]")).toHaveValue("");
 });
 

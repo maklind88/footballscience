@@ -1,6 +1,6 @@
 import { getTacticalPlayerDisplay } from "./session-planner-tactical-player-identity.mjs";
 import { renderTacticalBoardSvgElement } from "../tactical-board/index.mjs";
-import { renderTacticalFootball, renderTacticalGoalPhoto } from "./session-planner-tactical-symbols.mjs";
+import { renderTacticalFootball, renderTacticalGoalPhoto, renderTacticalMiniGoal } from "./session-planner-tactical-symbols.mjs";
 
 export function createSessionPlannerVisualElements({
   clamp, escapeHtml, getDefaultTacticalColor, getDefaultTacticalLineStyle,
@@ -112,13 +112,14 @@ export function createSessionPlannerVisualElements({
     `;
     }
     if (element.type === "mini-goal") {
+      const net = options.plannerToolbox;
       return `
       <span
-        class="session-tactical-marker session-tactical-mini-goal${selectedClass}"
+        class="session-tactical-marker session-tactical-mini-goal${net ? " has-goal-net" : ""}${selectedClass}"
         ${dataAttribute}
         ${accessibilityAttributes}
         style="${style}"
-      ></span>
+      >${net ? renderTacticalMiniGoal() : ""}</span>
     `;
     }
     if (element.type === "big-goal") {

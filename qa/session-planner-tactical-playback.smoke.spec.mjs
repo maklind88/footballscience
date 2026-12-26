@@ -315,7 +315,7 @@ for (const [width, height, pitchMode] of [
     const box = await editor.boundingBox();
     expect(box.width).toBeGreaterThan(150);
     expect(box.width / box.height).toBeCloseTo(65 / (pitchMode === "full" ? 105 : 52.5), 2);
-    await expect(editor.locator(".session-tactical-mini-goal")).toBeInViewport({ ratio: .99 });
+    await expect(editor.locator(".session-tactical-mini-goal svg")).toBeInViewport({ ratio: .99 });
     await seek(modal, .5);
     await modal.locator('[data-session-tactical-playback="stop"]').click();
     await expect(editor).toBeInViewport({ ratio: .99 });
@@ -344,6 +344,7 @@ test("measured training goals track pitch width and players do not slide through
     const player = preview.locator(markerSelector);
     await expect(player).toHaveCSS("opacity", "1");
     await expect(preview.locator(".session-tactical-ball")).toHaveCSS("opacity", "1");
+    await expect(preview.locator(".session-tactical-mini-goal svg")).toBeVisible();
     await expect(preview.locator(".session-tactical-arrow")).toBeHidden();
     expect(await percentage(player)).toBeCloseTo(left, 1);
     expect(await percentage(player, "top")).toBeCloseTo(top, 1);

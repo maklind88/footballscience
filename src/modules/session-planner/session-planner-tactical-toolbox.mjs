@@ -1,5 +1,5 @@
 import { isSessionPlannerTacticalPlacementTool } from "./session-planner-tactical-placement-helpers.mjs";
-import { renderTacticalFootball } from "./session-planner-tactical-symbols.mjs";
+import { renderTacticalFootball, renderTacticalMiniGoal } from "./session-planner-tactical-symbols.mjs";
 
 // Each row groups tools by the mark they make, in the same order as keyboard navigation.
 const plannerGroups = [
@@ -37,7 +37,6 @@ const art = {
   remove: '<path d="M3 13 13 3q1-1 2 0l6 6q1 1 0 2l-9 9H9l-6-5q-1-1 0-2ZM7 9l9 8M12 20h9"/>',
   coach: '<circle cx="12" cy="6" r="3.5"/><path d="M5 21v-5q0-4 7-4t7 4v5M9 13l3 4 3-4"/>',
   cone: '<path d="M5 19 10.5 3h3L19 19Z" fill="#ff882c" stroke="#de630c"/><path d="M9 11h6" stroke="white" stroke-width="3"/><path d="M3 20h18" stroke-width="2.5"/>',
-  "mini-goal": '<path d="M2 19V8h15v11M2 19h20L17 8"/><path d="M7 8v11m5-11v11M2 13h15" stroke-width="1" opacity=".6"/>',
   "big-goal": '<path d="M1.5 19V5h21v14z"/><path d="M6 5v14m4-14v14m4-14v14m4-14v14M2 10h20M2 14h20" stroke-width="1" opacity=".6"/>',
   mannequin: '<circle cx="12" cy="4.5" r="2.5"/><path d="M7 20V12a5 5 0 0 1 10 0v8Z" fill="currentColor" fill-opacity=".12"/><path d="M4 21h16"/>',
   pole: '<path d="M12 3v16" stroke="#f59e0b" stroke-width="3"/><path d="M8 20h8M10 7h4"/>',
@@ -48,6 +47,7 @@ const players = { "blue-player": "#177eef", "red-player": "#ec414d", "neutral-pl
 
 export function renderPlannerToolIcon(tool) {
   if (tool === "ball" || tool === "ball-pile") return renderTacticalFootball(tool === "ball-pile");
+  if (tool === "mini-goal") return renderTacticalMiniGoal({ icon: true });
   const player = players[tool];
   const drawing = player
     ? `<circle cx="12" cy="12" r="10" fill="${player}" stroke="none"/><circle cx="12" cy="12" r="7" stroke="white" stroke-width="1.6"/>`

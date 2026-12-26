@@ -149,6 +149,7 @@ for (const mode of ["full", "full-wide", "attacking-half", "defending-half", "go
     const before = await readRaw(page);
     const untouched = (await readBlock(page)).tacticalFrames[1];
     const goal = modal.locator('.session-tactical-mini-goal[data-session-tactical-element-id="goal"]');
+    await expect(goal.locator("svg")).toHaveCSS("pointer-events", "none");
     await goal.click();
     const rotate = modal.getByRole("button", { name: "Rotate Goal", exact: true });
     const handle = await stableHover(page, rotate);
@@ -291,6 +292,7 @@ for (const width of [1418, 1170, 390]) {
     await modal.getByRole("button", { name: "Close tacticalboard", exact: true }).click();
     await page.locator("[data-session-open-print]").click();
     await expect(page.locator(".session-print-document .session-tactical-ball svg")).toHaveCount(1);
+    await expect(page.locator(".session-print-document .session-tactical-mini-goal svg")).toHaveCount(1);
     await expect(page.locator(".session-print-document .session-pitch-goal-photo image")).toHaveCount(2);
     expect(errors).toEqual([]);
   });

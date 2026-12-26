@@ -7,6 +7,7 @@ const { listPlayerVideos, openPlayerVideo } = require("../apps/player/server/vid
 const { recordPlayerVideoViewed } = require("../apps/player/server/video-viewed.cjs");
 const idpPitch = require("../apps/player/server/idp-pitch.cjs");
 const rpeReminders = require("../apps/player/server/rpe-reminders.cjs");
+const oura = require("../apps/player/server/oura-pilot.cjs");
 
 const route = "/api/player-app";
 const operations = new Map([
@@ -23,6 +24,8 @@ const operations = new Map([
   ["rpe-reminder-dispatch", { methods: ["GET"], handler: rpeReminders.dispatch }],
   ["gps-latest", { methods: ["GET"], handler: require("../apps/player/server/gps-latest.cjs") }],
   ["phone-sleep", { methods: ["GET", "POST"], handler: require("../apps/player/server/phone-sleep.cjs") }],
+  ["oura-pilot", { methods: ["GET"], handler: oura.pilot, logLifecycle: false }],
+  ["oura-staff", { methods: ["GET"], handler: oura.staff, logLifecycle: false }],
   ["wellness", { methods: ["GET", "POST"], handler: require("../apps/player/server/wellness.cjs") }],
   ["position-focus", { methods: ["GET"], handler: require("../apps/player/server/position-focus.cjs") }],
   ["medical-participation", { methods: ["GET"], handler: require("../apps/player/server/medical-participation.cjs") }],
@@ -56,7 +59,7 @@ module.exports = async function playerApp(req, res) {
     res.setHeader("Allow", endpoint.methods.join(", "));
     return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
   }
-  if (!guardApiRequest(req, res, { route }).ok) return;
+  if (!guardApiRequest(req, res, { route, logLifecycle: endpoint.logLifecycle }).ok) return;
 
   const allowedParams = operation === "checkins" ? ["operation", "view", "week"]
     : operation === "idp-feedback" && req.method === "GET" ? ["operation", "clipId", "sharedAt"]

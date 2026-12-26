@@ -4,9 +4,10 @@ import { projectMedicalReports, reportDate } from "../medical/medical-wellness-b
 import { createMedicalWellnessPlayerMap } from "../medical/medical-wellness-heatmap.mjs";
 import { createLoadPlanApi } from "../performance/performance-load-plan-api.mjs";
 import { weekDates } from "../performance/performance-overview.mjs";
-import { playerWellnessSummary } from "../wellness/player-wellness-summary.mjs";
+import { formatSleep, playerWellnessSummary } from "../wellness/player-wellness-summary.mjs";
 
 const checkinStaffRoles = new Set(["admin", "club-admin", "team-admin", "performance"]);
+const sharedSleepRoles = new Set(["medical", "performance", "admin"]);
 const checkinTeams = new Set(["team-north-carolina-courage", "team-ncc-first"]);
 const ratings = [
   ["sleepQuality", "Sleep quality"],
@@ -34,6 +35,43 @@ function readDay(now) {
 
 function reportLabel(date) {
   return dateLabel.format(new Date(`${date}T00:00:00Z`));
+}
+
+// Separate, revocable read. Never merge device data into a submitted check-in.
+async function showSharedSleep(host, { playerId, token, signal, fetchImpl, isCurrent, now }) {
+  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
+  const response = await fetchImpl("/api/player-app?operation=oura-staff", {
+    method: "GET", cache: "no-store", credentials: "same-origin", redirect: "error", referrerPolicy: "no-referrer",
+    headers: { Accept: "application/json", Authorization: `Bearer ${token}`, "X-FS-Player-Id": playerId },
+    signal: requestSignal,
+  });
+  if (!response.ok || !/^application\/json(?:\s*;|$)/i.test(response.headers.get("Content-Type") || "")) return;
+  const data = await response.json();
+  const sleep = data?.sleep;
+  if (requestSignal.aborted || !isCurrent() || data?.ok !== true || sleep?.playerId !== playerId
+    || sleep.date !== readDay(now()) || !Number.isInteger(sleep.minutes) || sleep.minutes < 1 || sleep.minutes > 1440) return;
+
+  const doc = host.ownerDocument;
+  const row = node(doc, "p", "", "squad-wellness-date");
+  row.append(node(doc, "strong", `Oura sleep · ${formatSleep(sleep.minutes)}`), ` · ${reportLabel(sleep.date)}`);
+  host.prepend(row);
+
+  // Drop the reading when the club date rolls over, including after a suspended tab resumes.
+  let timer;
+  function expire() {
+    doc.defaultView.clearTimeout(timer);
+    const instant = now();
+    if (isCurrent() && readDay(instant) === sleep.date) {
+      timer = doc.defaultView.setTimeout(expire, 60000 - instant.getTime() % 60000);
+      return;
+    }
+    row.remove();
+    doc.removeEventListener("visibilitychange", expire);
+    signal.removeEventListener("abort", expire);
+  }
+  doc.addEventListener("visibilitychange", expire, { signal });
+  signal.addEventListener("abort", expire, { once: true });
+  expire();
 }
 
 function showRatings(host, checkin) {
@@ -127,6 +165,7 @@ export function createSquadPlayerWellnessMount({
     const medical = user?.role === "medical";
     const performance = checkinTeams.has(teamId) && checkinStaffRoles.has(user?.role);
     if (!user?.id || user.status !== "active" || !teamId || (!medical && !performance)) return;
+    const { id: actorId, role } = user;
 
     const view = section.closest('[data-workspace-view="player-profiles"]');
     const win = section.ownerDocument.defaultView;
@@ -138,7 +177,7 @@ export function createSquadPlayerWellnessMount({
     function isCurrent() {
       const current = getCurrentUser();
       return !signal.aborted && section.isConnected && view.classList.contains("is-active") && !view.hidden
-        && getTeamId() === teamId && current?.id === user.id && current.role === user.role && current.status === "active";
+        && getTeamId() === teamId && current?.id === actorId && current.role === role && current.status === "active";
     }
     function dispose() {
       controller.abort();
@@ -161,10 +200,11 @@ export function createSquadPlayerWellnessMount({
       showStatus(host, "Loading Player App check-in…");
       const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
       try {
-        if (!await getAccessToken?.() || !isCurrent()) return dispose();
+        const token = await getAccessToken?.();
+        if (!token || !isCurrent()) return dispose();
         if (medical) {
           const identity = await readIdentity(getAccessToken, fetchImpl, requestSignal);
-          const medicalTeam = resolveMedicalWellnessTeam(identity, user.id, teamId);
+          const medicalTeam = resolveMedicalWellnessTeam(identity, actorId, teamId);
           if (!medicalTeam || !isCurrent()) return dispose();
           const data = await requestReports({ teamId: medicalTeam, playerId, signal: requestSignal });
           if (!isCurrent()) return dispose();
@@ -179,6 +219,9 @@ export function createSquadPlayerWellnessMount({
           if (!isCurrent()) return dispose();
           requestSignal.throwIfAborted();
           showRatings(host, checkin);
+        }
+        if (sharedSleepRoles.has(role) && checkinTeams.has(teamId)) {
+          void showSharedSleep(host, { playerId, token, signal, fetchImpl, isCurrent, now }).catch(() => {});
         }
       } catch (error) {
         if (!isCurrent()) return dispose();

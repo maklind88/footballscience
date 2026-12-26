@@ -1,7 +1,7 @@
 const rating = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
 const validRating = value => Number.isFinite(value) && value >= 1 && value <= 5;
 
-function formatSleep(minutes) {
+export function formatSleep(minutes) {
   if (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440) return "";
   const rest = minutes % 60;
   return `${Math.floor(minutes / 60)}h${rest ? ` ${rest}m` : ""}`;

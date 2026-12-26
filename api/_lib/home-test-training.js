@@ -113,4 +113,4 @@ async function readHomeTestTraining({ scope, actorId, playerId, today, readRows,
   return { type: "training", title: "Test training", time: practice.event.time, test: true, plan };
 }
 
-module.exports = { handleHomeTestTraining, readHomeTestTraining };
+module.exports = { handleHomeTestTraining, readHomeTestTraining, testAccount };

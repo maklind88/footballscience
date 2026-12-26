@@ -2,7 +2,6 @@ import { ensureRuntime } from "./video-analysis.runtime.js";
 import {
   isFsPlayerInteractionActive, getRoot, fsPlayerWorkspaceElement, fsPlayerVideoFrameElement,
 } from "./video-analysis.context.js";
-import { codeModeLayoutPatch } from "./video-analysis.code-layout.js";
 
 const FS_PLAYER_HISTORY_GUARD_KEY = "__footballScienceFsPlayerHistoryGuard";
 
@@ -160,7 +159,9 @@ function enterFsPlayerCodeMode(context = {}) {
     ...state,
     fsPlayer: {
       ...(state.fsPlayer || {}),
-      ...codeModeLayoutPatch(context, state.fsPlayer || {}),
+      // Use responsive defaults until a panel is moved or resized in this session.
+      pip: null, timelinePip: null, codeWindowPip: null,
+      videoFocus: false, focusPanels: null,
       mode: "code",
       fullscreen: false,
     },
@@ -171,17 +172,7 @@ function enterFsPlayerCodeMode(context = {}) {
     requestNativeFullscreen(fsPlayerFullscreenRequestElement(context)).then((ok) => {
       const current = run.store.getState();
       if (!ok || current.fsPlayer?.mode !== "code") return;
-      run.store.update((state) => ({
-        ...state,
-        fsPlayer: {
-          ...(state.fsPlayer || {}),
-          ...codeModeLayoutPatch(context, state.fsPlayer || {}, { force: true }),
-          mode: "code",
-          fullscreen: false,
-        },
-        message: "",
-        error: "",
-      }));
+      if (current.message === "Code Mode ready.") run.store.setState({ message: "" });
     });
   }
   return true;

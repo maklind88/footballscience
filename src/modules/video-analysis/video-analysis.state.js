@@ -163,7 +163,8 @@ export function createInitialVideoAnalysisState(context = {}) {
       pip: null,
       timelinePip: null,
       codeWindowPip: null,
-      codeModeLayoutVersion: 0,
+      videoFocus: false,
+      focusPanels: null,
     },
     mediaProduction: createInitialMediaProductionState(),
     matrix: {

@@ -163,6 +163,17 @@ export function handleWorkspaceClick({ event, target, context, run }) {
     enterVideoFullscreen(context);
     return true;
   }
+  if (target.closest("[data-fs-video-focus]")) {
+    const root = getRoot(context);
+    const restore = preserveTimelineViewport(root);
+    run.store.update(state => ({
+      ...state,
+      fsPlayer: { ...state.fsPlayer, videoFocus: !state.fsPlayer.videoFocus },
+    }));
+    restore();
+    root.querySelector("[data-fs-video-focus]")?.focus({ preventScroll: true });
+    return true;
+  }
   if (target.closest("[data-video-analysis-code-mode]")) {
     toggleFsPlayerCodeMode(context);
     return true;

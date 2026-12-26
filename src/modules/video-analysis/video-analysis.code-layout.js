@@ -1,9 +1,7 @@
 import { fsPlayerWorkspaceElement, runtime } from "./video-analysis.context.js";
 import {
   CODE_PIP_MIN_WIDTH, CODE_PIP_MARGIN, CODE_PIP_MIN_HEIGHT, codePipConfig, CODE_PIP_BOUND_MARGIN,
-  CODE_MODE_LAYOUT_VERSION,
 } from "./services/codePipLayoutService.js";
-import { setupFor, exerciseLanes } from "./services/trainingSession.js";
 import { eventElement } from "./video-analysis.dom-events.js";
 import { ensureRuntime } from "./video-analysis.runtime.js";
 
@@ -73,60 +71,6 @@ function resizeCodePipBox(startBox = {}, direction = "se", dx = 0, dy = 0, conte
     width: right - left,
     height: bottom - top,
   }, context);
-}
-
-function codeModeDefaultLayout(context = {}) {
-  const win = context.win || globalThis.window;
-  const viewportWidth = Math.max(720, Number(win?.innerWidth || 1280));
-  const viewportHeight = Math.max(520, Number(win?.innerHeight || 720));
-  const edge = Math.round(clampNumber(Math.min(viewportWidth, viewportHeight) * 0.006, 4, 8));
-  const gutter = Math.round(clampNumber(viewportWidth * 0.003, 2, 6));
-  const codeRatio = viewportWidth >= 1800 ? 0.18 : viewportWidth >= 1280 ? 0.21 : 0.27;
-  const codeWidth = Math.round(clampNumber(viewportWidth * codeRatio, 260, 390));
-  const exerciseRows = exerciseLanes(setupFor(runtime?.store.getState() || {}).exercises);
-  // Leave two full lanes below the review bar and sticky ruler, including when the bar wraps.
-  const minTimelineHeight = viewportWidth <= 940 ? 172 : 140;
-  const timelineHeight = Math.max(minTimelineHeight, Math.round(Math.min(viewportHeight * 0.16, 168))) + Math.min(2, exerciseRows.length) * 32;
-  const upperHeight = Math.max(CODE_PIP_MIN_HEIGHT, viewportHeight - timelineHeight - edge);
-  const deckX = edge + codeWidth + gutter;
-  const deckWidth = Math.max(CODE_PIP_MIN_WIDTH, viewportWidth - deckX - edge);
-  const deckHeight = upperHeight;
-  return {
-    codeWindowPip: normalizeCodePipBox({
-      target: "code-window",
-      x: edge,
-      y: edge,
-      width: codeWidth,
-      height: upperHeight,
-    }, context),
-    pip: normalizeCodePipBox({
-      target: "video",
-      x: deckX,
-      y: edge,
-      width: deckWidth,
-      height: deckHeight,
-    }, context),
-    timelinePip: normalizeCodePipBox({
-      target: "timeline",
-      x: 0,
-      y: viewportHeight - timelineHeight,
-      width: viewportWidth,
-      height: timelineHeight,
-    }, context),
-  };
-}
-
-export function codeModeLayoutPatch(context = {}, currentFsPlayer = {}, options = {}) {
-  if (!options.force && Number(currentFsPlayer.codeModeLayoutVersion || 0) === CODE_MODE_LAYOUT_VERSION) {
-    return {};
-  }
-  const layout = codeModeDefaultLayout(context);
-  return {
-    pip: layout.pip,
-    timelinePip: layout.timelinePip,
-    codeWindowPip: layout.codeWindowPip,
-    codeModeLayoutVersion: CODE_MODE_LAYOUT_VERSION,
-  };
 }
 
 function codePipBoxFromElement(deck = null, context = {}) {
@@ -249,7 +193,9 @@ export function finishCodePipInteraction(event = {}, context = {}) {
     ...state,
     fsPlayer: {
       ...(state.fsPlayer || {}),
-      [config.stateKey]: storedPip,
+      ...(state.fsPlayer.videoFocus
+        ? { focusPanels: { ...state.fsPlayer.focusPanels, [config.stateKey]: storedPip } }
+        : { [config.stateKey]: storedPip }),
     },
   }));
   event.preventDefault?.();

@@ -93,6 +93,7 @@ for (const width of [1418, 720, 390]) {
     await expect(workspace).toHaveClass(/is-code-mode/);
     await expect(workspace.locator("[data-video-analysis-code-mode]")).toHaveCount(1);
     await expect(exit).toBeVisible();
+    await expect(workspace.locator("[data-fs-video-focus]")).toBeVisible({ visible: width >= 720 });
     await expect(workspace.locator("[data-video-analysis-player-current-time]")).toHaveCSS("color", "rgb(243, 245, 247)");
     await expect(workspace.locator("[data-video-analysis-player-duration-time]")).toHaveCSS("color", "rgb(173, 184, 194)");
     await expect(workspace.locator(".video-analysis-timeline-scroll")).toHaveCSS("background-color", "rgb(25, 29, 32)");
@@ -107,6 +108,8 @@ for (const width of [1418, 720, 390]) {
       const toolbar = transport.getBoundingClientRect();
       const controlsFit = frame.bottom <= toolbar.top + 1 && toolbar.bottom <= deck.bottom + 1
         && [...transport.querySelectorAll("button, select, .video-analysis-player-time")].every(control => {
+          // Settings now shares the transport row. Its popover is not an inline control.
+          if (control.closest("[popover]") || (width < 720 && control.matches("[data-fs-video-focus]"))) return true;
           const box = control.getBoundingClientRect();
           return box.left >= toolbar.left && box.right <= toolbar.right && box.top >= toolbar.top && box.bottom <= toolbar.bottom;
         });

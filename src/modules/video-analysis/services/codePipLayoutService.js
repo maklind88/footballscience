@@ -2,11 +2,10 @@ export const CODE_PIP_MIN_WIDTH = 360;
 export const CODE_PIP_MIN_HEIGHT = 220;
 export const CODE_PIP_MARGIN = 8;
 export const CODE_PIP_BOUND_MARGIN = 0;
-export const CODE_MODE_LAYOUT_VERSION = 5;
 
 const CODE_TIMELINE_PIP_MIN_WIDTH = 420;
 const CODE_TIMELINE_PIP_MIN_HEIGHT = 96;
-const CODE_WINDOW_PIP_MIN_WIDTH = 240;
+const CODE_WINDOW_PIP_MIN_WIDTH = 176;
 const CODE_WINDOW_PIP_MIN_HEIGHT = 220;
 
 export function codePipConfig(target = "video") {

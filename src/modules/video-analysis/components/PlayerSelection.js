@@ -5,6 +5,9 @@ import { lastGroupButton, quickGroupSelection, trainingGroupButtons, trainingPit
 
 export function rosterButton(state) {
   if (!state.canEdit || !state.players?.length || !state.video?.id || !state.match?.id) return "";
+  if (state.fsPlayer?.mode === "code" && state.fsPlayer.videoFocus) {
+    return `<button type="button" data-fs-session="roster" title="Open player list" aria-label="Open player list">${playerHeaderIcon("search")}</button>`;
+  }
   const count = state.fsPlayer?.mode === "code" ? " " + state.players.length : "";
   return `<button type="button" data-fs-session="roster" title="Open player list">Players${count}</button>`;
 }
@@ -21,7 +24,9 @@ function selectGroupButton(state, { multi, ids, bib }, hasSubs) {
 
 function multiSelectControl(state, selection, quickGroups) {
   const { multi } = selection;
-  const toggle = `<button type="button" data-fs-session="multi" aria-pressed="${multi}">${multi ? "Cancel" : "Multi-select"}</button>`;
+  const label = multi ? "Cancel" : "Multi-select";
+  const compact = state.fsPlayer?.mode === "code" && state.fsPlayer.videoFocus;
+  const toggle = `<button type="button" data-fs-session="multi" aria-pressed="${multi}" title="${label}" aria-label="${label}">${compact ? playerHeaderIcon(multi ? "x" : "users") : label}</button>`;
   if (quickGroups || !state.canEdit) return toggle;
   const select = selectGroupButton(state, selection);
   if (!select) return toggle;
@@ -36,7 +41,8 @@ function matchControls(state, selection, tag) {
   const filter = groups.length ? `<label class="fs-match-filter">
     <select aria-label="Filter match players" data-fs-match-players ${state.savingPlayers ? "disabled" : ""}>
       ${["", ...matchGroups].map(value => {
-        const label = hasSubs && value === "Starting XI" ? "On pitch" : value || "All players";
+        const all = state.fsPlayer?.mode === "code" ? "All" : "All players";
+        const label = hasSubs && value === "Starting XI" ? "On pitch" : value || all;
         const count = state.players.filter(player => !value || groupFor(state, player.id, groups) === value).length;
         return `<option value="${value}" ${selection.bib === value ? "selected" : ""}>${label} (${count})</option>`;
       }).join("")}
@@ -47,7 +53,7 @@ function matchControls(state, selection, tag) {
   const actions = selection.multi ? `${selectGroupButton(state, selection, hasSubs)}${tag}
     <button type="button" data-fs-session="multi" title="Cancel" aria-label="Cancel" ${state.savingPlayers ? "disabled" : ""}>${playerHeaderIcon("x")}</button>`
     : `<button type="button" data-fs-session="groups" title="Edit match lineup" aria-label="Lineup"><span>Lineup</span> ${playerHeaderIcon("pencil")}</button>
-      <button type="button" data-fs-session="multi">Multi-select</button>`;
+      <button type="button" data-fs-session="multi" aria-label="Multi-select" title="Multi-select"><span>Multi-select</span>${state.fsPlayer?.mode === "code" ? playerHeaderIcon("users") : ""}</button>`;
   return `<div class="fs-player-select"><div class="fs-match-controls">${filter}${roster}${state.canEdit ? actions : ""}</div></div>`;
 }
 

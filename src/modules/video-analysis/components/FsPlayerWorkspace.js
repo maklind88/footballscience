@@ -25,11 +25,13 @@ function renderCodePipResizeHandles(label = "panel") {
 export function renderFsPlayerWorkspace(displayState = {}) {
   const codeModeActive = displayState.fsPlayer?.mode === "code";
   const fullscreenActive = displayState.fsPlayer?.fullscreen === true;
-  const pipStyle = codeModeActive ? renderCodePipStyle(displayState.fsPlayer?.pip) : "";
-  const timelinePipStyle = codeModeActive ? renderCodePipStyle(displayState.fsPlayer?.timelinePip, "timeline") : "";
-  const codeWindowPipStyle = codeModeActive ? renderCodePipStyle(displayState.fsPlayer?.codeWindowPip, "code-window") : "";
+  const focus = codeModeActive && displayState.fsPlayer.videoFocus;
+  const panels = focus ? displayState.fsPlayer.focusPanels : displayState.fsPlayer;
+  const pipStyle = codeModeActive ? renderCodePipStyle(panels?.pip) : "";
+  const timelinePipStyle = codeModeActive ? renderCodePipStyle(panels?.timelinePip, "timeline") : "";
+  const codeWindowPipStyle = codeModeActive ? renderCodePipStyle(panels?.codeWindowPip, "code-window") : "";
   return `
-    <section class="video-analysis-fs-player-workstation${codeModeActive ? " is-code-mode" : ""}${fullscreenActive ? " is-fullscreen" : ""}" data-video-analysis-fs-player-workstation>
+    <section class="video-analysis-fs-player-workstation${codeModeActive ? " is-code-mode" : ""}${fullscreenActive ? " is-fullscreen" : ""}${focus ? " is-video-focus" : ""}" data-video-analysis-fs-player-workstation>
       <section class="video-analysis-fs-player-main">
         <section class="video-analysis-fs-player-deck"${codeModeActive ? ` data-video-analysis-code-pip="video"` : ""}${pipStyle}>
           ${renderVideoPlayer(displayState)}

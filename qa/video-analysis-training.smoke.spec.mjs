@@ -654,6 +654,82 @@ for (const type of ["match", ""]) test(`compact selection keeps the player grid 
   expect(await saves(page)).toEqual([]);
 });
 
+for (const type of ["match", "training"]) test(`Video focus preserves playback and player selection in ${type}`, async ({page}, info) => {
+  const media = execFileSync(ffmpegPath, ["-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=10",
+    "-t", "20", "-c:v", "libx264", "-g", "10", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"]).toString("base64");
+  const groups = Array.from({ length: type === "match" ? 11 : 28 }, (_, i) => ({
+    playerId:"p" + i, bib:type === "match" ? "Starting XI" : ["Red","Yellow","White"][i % 3],
+  }));
+  const exercises = type === "match" ? [] : [{ id:"rondo", name:"Rondo", startMs:0, endMs:20000, groups }];
+  await open(page, 1470, type, { revision:1, groups, exercises }, media);
+  await page.setViewportSize({width:1470, height:922});
+  // Chromium cannot resize its native fullscreen window during the layout sweep.
+  await page.evaluate(() => { document.documentElement.requestFullscreen = () => Promise.resolve(); });
+  const mode = page.locator("[data-video-analysis-code-mode]");
+  await mode.click();
+  const focus = page.getByRole("button", {name:"Video focus"});
+  await expect(focus).toHaveAttribute("aria-pressed", "false");
+  const dock = page.locator(".video-analysis-code-window-dock");
+  const frame = page.locator(".video-analysis-video-frame");
+  const box = await frame.boundingBox();
+  await page.screenshot({path: info.outputPath("tagging.png")});
+  expect(box.height).toBeGreaterThan(638);
+  await dock.getByRole("button", {name:"Multi-select"}).click();
+  const first = dock.locator('[data-video-analysis-player-tag="p0"]');
+  await first.click();
+  const video = page.locator("[data-video-analysis-video]");
+  await video.evaluate(async el => {
+    window.originalPlayer = el;
+    el.currentTime = 4;
+    await el.play();
+  });
+  await focus.click();
+  await expect(focus).toHaveAttribute("aria-pressed","true");
+  await expect(first).toHaveAttribute("aria-pressed","true");
+  await expect.poll(() => first.evaluate(el => getComputedStyle(el).backgroundColor !== getComputedStyle(el.nextElementSibling).backgroundColor)).toBe(true);
+  await expect.poll(() => video.evaluate(el => el === window.originalPlayer && !el.paused && el.currentTime > 4)).toBe(true);
+  await video.evaluate(el => el.pause());
+  const pausedAt = await video.evaluate(el => el.currentTime);
+  await page.screenshot({path: info.outputPath("focus.png")});
+  expect((await frame.boundingBox()).height).toBeGreaterThan(712);
+  await expect(dock.locator("[data-video-analysis-player-tag]")).toHaveCount(28);
+  const fitsSquad = await dock.evaluate(el => {
+    const bounds = el.getBoundingClientRect();
+    return [...el.querySelectorAll("[data-video-analysis-player-tag]")].every(player => {
+      const box = player.getBoundingClientRect();
+      return box.top >= bounds.top && box.bottom <= bounds.bottom;
+    });
+  });
+  expect(fitsSquad).toBe(true);
+  for (const width of [1470, 1280, 1100, 960, 840, 720]) {
+    await page.setViewportSize({width,height:width === 1470 ? 922 : 758});
+    const overflow = await page.evaluate(() => [...document.querySelectorAll(
+      ".video-analysis-player-transport, .video-analysis-player__actions, .video-analysis-template-scroll, .fs-player-select, .video-analysis-code-grid"
+    )].filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className));
+    expect(overflow, String(width)).toEqual([]);
+  }
+  await page.setViewportSize({width:1470, height:922});
+  const beforeDrag = await frame.boundingBox();
+  const handle = page.locator('[data-video-analysis-code-pip="video"] [data-video-analysis-code-pip-resize="e"]');
+  await handle.hover();
+  await page.mouse.down();
+  await page.mouse.move(beforeDrag.x + beforeDrag.width - 70, beforeDrag.y + 150);
+  await page.mouse.up();
+  const resized = await frame.boundingBox();
+  expect(resized.width).toBeLessThan(beforeDrag.width - 60);
+  await focus.click();
+  await expect(first).toHaveAttribute("aria-pressed","true");
+  expect(await frame.boundingBox()).toEqual(box);
+  expect(await video.evaluate(el => el === window.originalPlayer && el.paused)).toBe(true);
+  expect(await video.evaluate(el => el.currentTime)).toBeCloseTo(pausedAt, 3);
+  await focus.click();
+  expect(await frame.boundingBox()).toEqual(resized);
+  await mode.click();
+  await mode.click();
+  await expect(focus).toHaveAttribute("aria-pressed","false");
+  expect(await saves(page)).toEqual([]);
+});
+
 test("match Code mode keeps the filter and tagging actions together in the narrow dock", async ({ page }, info) => {
   const groups = Array.from({ length: 11 }, (_, i) => ({ playerId: "p" + i, bib: "Starting XI" }));
   await open(page, 960, "match", { revision: 1, groups, exercises: [] });

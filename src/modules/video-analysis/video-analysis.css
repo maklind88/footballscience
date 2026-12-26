@@ -46,6 +46,7 @@
 @import url("./video-analysis.delivery-preview.css");
 @import url("./video-analysis.presentation-editor.css");
 @import url("./video-analysis.presentation-media.css");
+@import url("./video-analysis.code-focus.css");
 
 .video-analysis-drawing-canvas {
   touch-action: none;

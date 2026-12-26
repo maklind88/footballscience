@@ -89,16 +89,19 @@ export function renderVideoPlayer(state = {}) {
   const playbackRate = normalizePlaybackRate(state.fsPlayer?.playbackRate || 1);
   const feeds = hasVideo ? renderMediaSecondaryFeeds(state) : "";
   const feedLabel = portablePlayback ? "Shared review" : feeds ? "Main camera" : "";
+  const bar = `
+      <div class="video-analysis-player__bar">
+        <div class="fs-player-session">
+          ${codeModeActive ? "" : '<p class="video-analysis-kicker">FS Player</p>'}
+          <h2 title="${escapeHtml(title)}">${escapeHtml(title)}</h2>
+          ${codeModeActive ? activeTrainingExercise(state) : ""}
+        </div>
+        ${codeModeActive ? "" : activeTrainingExercise(state)}
+        ${renderPlayerHeaderActions(state, { hasVideo, showPermissionReconnect, needsReconnect, loadLabel, needsPrepare, showPrepared, canDisconnect })}
+      </div>`;
   return `
     <section class="video-analysis-player" data-video-analysis-player>
-      <div class="video-analysis-player__bar">
-        <div>
-          <p class="video-analysis-kicker">FS Player</p>
-          <h2>${escapeHtml(title)}</h2>
-        </div>
-        ${activeTrainingExercise(state)}
-        ${renderPlayerHeaderActions(state, { hasVideo, showPermissionReconnect, needsReconnect, loadLabel, needsPrepare, showPrepared, canDisconnect })}
-      </div>
+      ${codeModeActive ? "" : bar}
       <div class="video-analysis-video-frame${feeds ? " is-media-compare" : ""}" data-video-analysis-video-shuttle>
         ${
           hasVideo
@@ -115,6 +118,7 @@ export function renderVideoPlayer(state = {}) {
         }
       </div>
       <div class="video-analysis-player-transport" aria-label="FS Player playback controls">
+        ${codeModeActive ? bar : ""}
         <div class="video-analysis-player-time">
           <strong data-video-analysis-player-current-time>${escapeHtml(formatVideoTime(currentMs))}</strong>
           <span data-video-analysis-player-duration-time>/ ${escapeHtml(formatVideoTime(durationMs))}</span>
@@ -146,6 +150,11 @@ export function renderVideoPlayer(state = {}) {
           </button>
         </div>
         <div class="video-analysis-player-view-actions" aria-label="FS Player view options">
+          ${codeModeActive ? `<button type="button" class="video-analysis-player-header-button fs-video-focus" data-fs-video-focus
+            aria-label="Video focus" aria-pressed="${state.fsPlayer.videoFocus === true}"
+            title="${state.fsPlayer.videoFocus ? "Back to tagging layout" : "Video focus"}">
+            ${playerHeaderIcon("focus")}<span>Video focus</span>
+          </button>` : ""}
           <button type="button" class="video-analysis-player-view-button${fullscreenActive ? " is-active" : ""}" data-video-analysis-video-fullscreen ${hasVideo ? "" : "disabled"} aria-label="${fullscreenActive ? "Exit full screen video" : "Full screen video"}" aria-pressed="${fullscreenActive ? "true" : "false"}" title="${fullscreenActive ? "Exit full screen" : "Full screen video"}">
             <span class="video-analysis-player-view-icon" aria-hidden="true"></span>
             <strong>${fullscreenActive ? "Exit full screen" : "Full screen"}</strong>

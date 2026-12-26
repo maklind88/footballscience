@@ -83,6 +83,51 @@ test("Clip / Date uses the scheduled day, preserves fixture order and never borr
   }
 });
 
+test("All videos filters by scheduled fixtures, separate training times and undated sessions", async ({ page }) => {
+  await page.addInitScript(() => {
+    const matches = ["game", "morning", "evening", "first", "second"].map((key, index) => ({
+      id: "047ae189-107b-408c-9736-aba75171503" + index, title: key + ".mp4",
+      schedule_event_id: key, event_type: index < 3 ? "match" : "training", clip_count: index + 1,
+    }));
+    const scheduleCandidates = [
+      { scheduleEventId: "game", title: "Orlando - NCC", eventType: "match", matchDate: "2026-04-12" },
+      { scheduleEventId: "morning", title: "MD-1", eventType: "training", matchDate: "2026-04-11", time: "09:00" },
+      { scheduleEventId: "evening", title: "Recovery", eventType: "training", matchDate: "2026-04-11", time: "17:00" },
+    ];
+    window.__videoAnalysisSmokeMatches = matches;
+    window.__videoAnalysisSmokeClips = matches.map(match => ({
+      id: match.schedule_event_id, match_id: match.id, video_id: match.id, match_title: match.title,
+      event_type: match.event_type, start_ms: 100, end_ms: 5100,
+    }));
+    window.__videoAnalysisInitialState = {
+      view: "workspace", status: "ready", activeAnalysisRoomTab: "match-report",
+      library: { status: "ready", matches, scheduleCandidates },
+    };
+  });
+  await page.goto("/qa/video-analysis-browser-smoke.html");
+  const source = page.getByRole("combobox", { name: "Search source" });
+  const choices = [
+    ["Orlando - NCC (12 April 2026)", "game"],
+    ["Training (11 April 2026) · 09:00", "morning"],
+    ["Training (11 April 2026) · 17:00", "evening"],
+    ["Training (No date) · 4 clips", "first"],
+    ["Training (No date) · 5 clips", "second"],
+  ];
+  await expect(source.locator("optgroup option")).toHaveText(choices.map(([label]) => label));
+  for (const [label, id] of choices) {
+    await source.selectOption({ label });
+    await expect(page.locator(cards)).toHaveCount(1);
+    await expect(row(page, id)).toBeVisible();
+  }
+  await source.selectOption("training");
+  await expect(page.locator(cards)).toHaveCount(4);
+  await source.selectOption("match");
+  await expect(page.locator(cards)).toHaveCount(1);
+  await expect(row(page, "game")).toBeVisible();
+  await source.selectOption("all");
+  await expect(page.locator(cards)).toHaveCount(5);
+});
+
 test("library supports toggle, ranges, reverse drag, additive drag, Escape and ordinary clicks", async ({ page }) => {
   await openLibrary(page);
   const a = row(page, "a"), b = row(page, "b"), c = row(page, "c"), d = row(page, "d");

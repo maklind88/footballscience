@@ -36,7 +36,7 @@
 
 .video-analysis-clip-library-toolbar__fields {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(144px, 22%) auto auto;
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 30%, 360px) auto auto;
   gap: 8px;
 }
 

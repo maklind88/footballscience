@@ -45,7 +45,7 @@ export function clipLibrarySavedSearchTitle(filters, state) {
     .map(id => entries.find(entry => entry.id === id)?.[label] || id).join(", ");
   const source = filters.scope === "current" ? "Current video"
     : filters.scope === "training" ? "Training" : filters.scope === "match" ? "Matches"
-    : state.library?.matches?.find(match => `match:${match.id}` === filters.scope)?.title;
+    : clipLibrarySourceOptions(state).get(filters.scope);
   return [filters.search.trim(), source, filters.phase, names("subPhase", [], ""),
     names("playerId", state.players || [], "name"), names("miniGamePrincipleId", miniGamePrinciples, "label"),
     names("outcome", [], ""), ...clipLibraryFacetValues(filters.ownerId).map(id => state.staff?.names?.get(id) || "Staff " + id.slice(0,6)),
@@ -209,13 +209,6 @@ export function clipOutcome(clip = {}) {
   return String(clip.outcome || "Neutral").trim() || "Neutral";
 }
 
-export function formatSourceDate(value = "") {
-  const text = String(value || "").slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return "";
-  const [year, month, day] = text.split("-");
-  return `${day}/${month}/${year}`;
-}
-
 function clipEventDate(value) {
   const iso = String(value || "").slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
@@ -226,11 +219,28 @@ function clipEventDate(value) {
 
 function fixtureTitle(event, match, clip) {
   const titles = [event?.title, match.title, clip.matchTitle, clip.match_title];
-  const videoTitle = String(clip.videoTitle || clip.video_title || "").trim();
+  const videoTitle = String(clip.videoTitle || clip.video_title || match.latest_video?.title || match.latestVideo?.title || "").trim();
   return titles.map(value => String(value || "").trim()).find(title =>
     title && title !== "Source not linked" && !/\.(?:mp4|mov|m4v|webm|mkv|avi|mxf|mts|m2ts|wmv|mpg|mpeg)$/i.test(title)
     && (title === event?.title || title !== videoTitle)
   ) || "Match";
+}
+
+export function clipSessionEvent(state, match = {}, clip = {}) {
+  const eventId = match.schedule_event_id || match.scheduleEventId || match.metadata?.scheduleEventId
+    || match.metadata?.schedule_event_id || clip.scheduleEventId || clip.schedule_event_id;
+  const event = eventId && state.library?.scheduleCandidates?.find(item => item.scheduleEventId === eventId);
+  const kind = event?.eventType || match.event_type || match.eventType || clip.eventType || clip.event_type;
+  return { event, kind };
+}
+
+function sessionDetails(match, state, clip = {}) {
+  const { event, kind } = clipSessionEvent(state, match, clip);
+  const type = String(kind).toLowerCase() === "training" ? "Training" : "Match";
+  const title = type === "Training" ? type : fixtureTitle(event, match, clip);
+  const day = event?.matchDate || match.schedule_day_key || match.scheduleDayKey
+    || match.match_date || match.matchDate || clip.matchDate || clip.match_date || "";
+  return { type, title, date: clipEventDate(day), day: String(day), time: event?.time };
 }
 
 export function clipSourceDetails(clip = {}, state = {}) {
@@ -238,15 +248,31 @@ export function clipSourceDetails(clip = {}, state = {}) {
   const id = clip.matchId || clip.match_id || clip.match?.id;
   const match = (id && state.library?.matches?.find(item => item.id === id))
     || clip.match || (id && state.match?.id === id && state.match) || {};
-  const eventId = match.schedule_event_id || match.scheduleEventId || match.metadata?.scheduleEventId
-    || match.metadata?.schedule_event_id || clip.scheduleEventId || clip.schedule_event_id;
-  const event = eventId && state.library?.scheduleCandidates?.find(item => item.scheduleEventId === eventId);
-  const kind = event?.eventType || match.event_type || match.eventType || clip.eventType || clip.event_type;
-  const type = String(kind).toLowerCase() === "training" ? "Training" : "Match";
-  const title = type === "Training" ? type : fixtureTitle(event, match, clip);
-  const date = clipEventDate(event?.matchDate || match.schedule_day_key || match.scheduleDayKey
-    || match.match_date || match.matchDate || clip.matchDate || clip.match_date);
-  return { type, title, date };
+  return sessionDetails(match, state, clip);
+}
+
+export function clipLibrarySourceOptions(state = {}) {
+  const sessions = new Map();
+  for (const match of state.library?.matches || []) {
+    if (!match.id) continue;
+    const { title, date, day, time } = sessionDetails(match, state);
+    const count = match.clip_count ?? match.clipCount;
+    const detail = time || (Number.isInteger(count) ? `${count} ${count === 1 ? "clip" : "clips"}` : "");
+    sessions.set(`match:${match.id}`, { label: `${title} (${date || "No date"})`, day, detail });
+  }
+
+  // Different sessions can share a date or have no date. Keep each ID selectable.
+  const totals = new Map();
+  for (const { label } of sessions.values()) totals.set(label, (totals.get(label) || 0) + 1);
+  const seen = new Map();
+  const options = new Map();
+  for (const [id, { label, detail }] of [...sessions].sort((a, b) => b[1].day.localeCompare(a[1].day))) {
+    const text = totals.get(label) > 1 && detail ? `${label} · ${detail}` : label;
+    const index = (seen.get(text) || 0) + 1;
+    seen.set(text, index);
+    options.set(id, index === 1 ? text : `${text} #${index}`);
+  }
+  return options;
 }
 
 export function clipSourceLine(clip = {}, state = {}) {

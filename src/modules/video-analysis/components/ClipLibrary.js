@@ -1,7 +1,7 @@
 import {
   clipSourceDetails,
   clipSourceLine,
-  formatSourceDate,
+  clipLibrarySourceOptions,
   clipOutcome,
   primaryPlayerLabel,
   buildClipLibraryGroups,
@@ -88,9 +88,8 @@ function renderFilters(state, clips) {
   const filters = clipLibraryBrowseFilters(state);
   const expanded = state.clipLibrary?.filtersOpen === true;
   const facets = renderClipLibraryFacets(state, filters, expanded);
-  const sources = Array.from(new Map((state.library?.matches || []).filter(match => match.id)
-    .map(match => [`match:${match.id}`, `${match.title || "Untitled video"}${match.match_date ? ` · ${formatSourceDate(match.match_date)}` : ""}`])).entries());
-  if (filters.scope.startsWith("match:") && !sources.some(([id]) => id === filters.scope)) sources.unshift([filters.scope, "Saved match"]);
+  const sources = [...clipLibrarySourceOptions(state)];
+  if (filters.scope.startsWith("match:") && !sources.some(([id]) => id === filters.scope)) sources.unshift([filters.scope, "Saved session"]);
   return `
     <section class="video-analysis-clip-library-toolbar" aria-label="Clip library filters">
       <div class="video-analysis-clip-library-toolbar__fields">

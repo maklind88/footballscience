@@ -1237,7 +1237,7 @@ test("Clip Library searches across sources without replacing the active FS Playe
   await expect(away).toBeVisible();
   await source.selectOption("current");
   await expect(library.getByRole("heading", { name: "No clips found", exact: true })).toBeVisible();
-  await source.selectOption({ label: "NCC - Seattle · 04/07/2026" });
+  await source.selectOption({ label: "NCC - Seattle (4 July 2026)" });
   await expect(away).toBeVisible();
   await away.locator(".video-analysis-clip-library-card__source").click();
   const review = page.locator('dialog.video-analysis-clip-editor[data-video-analysis-clip-editor="away-clip"]');

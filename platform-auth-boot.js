@@ -320,6 +320,7 @@
   let userCacheRefresh = null;
   let postAuthHydrationTimer = 0;
   let postAuthHydrationRunId = 0;
+  let isDuplicateInitialSession = null;
   let pendingCentralHydration = null;
   let volatileMedicalRecoveryMarker = "";
   let transferRoomReview = null;
@@ -2552,7 +2553,7 @@ async function getActiveAccessToken() {
       if (currentUserProfileRefresh === refresh) currentUserProfileRefresh = null;
     }
   }
-  function queuePostAuthHydration(session = authState.session) {
+  function queuePostAuthHydration(session = authState.session, verifiedUser = null) {
     const queuedSession = session?.access_token ? session : authState.session;
     const sessionUserId = queuedSession?.user?.id || "";
     if (!queuedSession?.access_token || !sessionUserId) {
@@ -2562,19 +2563,29 @@ async function getActiveAccessToken() {
       window.clearTimeout(postAuthHydrationTimer);
     }
     const runId = ++postAuthHydrationRunId;
+    const token = queuedSession.access_token, scope = getCentralReadScope();
+    const isCurrent = () => runId === postAuthHydrationRunId && authState.session?.access_token === token;
+    // Carry the just-verified profile into this startup task only. Recheck after a delayed timer or any auth change.
+    const queuedAt = Date.now();
+    const stillVerified = () => verifiedUser?.id === sessionUserId && verifiedUser.status === "active" &&
+      verifiedUser === authState.currentUser && queuedSession === authState.session && isCurrent() &&
+      !profileReverificationNeeded && !authState.isSigningOut && scope && scope === getCentralReadScope();
+    // Supabase can echo the restored session while its first team read is still running.
+    isDuplicateInitialSession = verifiedUser ? candidate => stillVerified() &&
+      candidate.access_token === token && JSON.stringify(candidate.user) === JSON.stringify(queuedSession.user) : null;
     postAuthHydrationTimer = window.setTimeout(async () => {
       postAuthHydrationTimer = 0;
-      if (runId !== postAuthHydrationRunId || authState.session?.access_token !== queuedSession.access_token) {
-        return;
+      try {
+        if (!isCurrent()) return;
+        if (!stillVerified() || Date.now() - queuedAt >= 1000) {
+          await refreshCurrentUserProfile(sessionUserId).catch(() => null);
+        }
+        if (!isCurrent()) return;
+        await hydrateCentralState({ fresh: true, initialHome: true }).catch(() => false);
+      } finally {
+        if (runId === postAuthHydrationRunId) isDuplicateInitialSession = null;
       }
-      await refreshCurrentUserProfile(sessionUserId).catch(() => null);
-      if (runId !== postAuthHydrationRunId || authState.session?.access_token !== queuedSession.access_token) {
-        return;
-      }
-      await hydrateCentralState({ fresh: true, initialHome: true }).catch(() => false);
-      if (runId !== postAuthHydrationRunId || authState.session?.access_token !== queuedSession.access_token) {
-        return;
-      }
+      if (!isCurrent()) return;
       await refreshUserCache().catch(() => false);
       if (runId !== postAuthHydrationRunId) {
         return;
@@ -2638,11 +2649,9 @@ async function getActiveAccessToken() {
     authState.session = nextSession;
     const sessionUserId = nextSessionUser.id;
     setCurrentUserFromSession(nextSessionUser);
-    if (waitForProfile) {
-      await refreshCurrentUserProfile(sessionUserId);
-    }
+    const verifiedUser = waitForProfile ? await refreshCurrentUserProfile(sessionUserId) : null;
     if (!waitForCentral) {
-      queuePostAuthHydration(nextSession);
+      queuePostAuthHydration(nextSession, verifiedUser);
       return authState.currentUser;
     }
     try {
@@ -3542,7 +3551,7 @@ async function getActiveAccessToken() {
       if (event === "SIGNED_IN" && loginSubmissionPending) return;
       if (session) {
         if (authState.session?.access_token === session.access_token && authState.currentUser?.id) {
-          queuePostAuthHydration(session);
+          if (event !== "INITIAL_SESSION" || !isDuplicateInitialSession?.(session)) queuePostAuthHydration(session);
           showPlatform(authState.currentUser);
           return;
         }

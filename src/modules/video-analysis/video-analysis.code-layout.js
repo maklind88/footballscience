@@ -5,6 +5,18 @@ import {
 import { eventElement } from "./video-analysis.dom-events.js";
 import { ensureRuntime } from "./video-analysis.runtime.js";
 
+// A dragged panel uses absolute coordinates for one viewport. Return both
+// layouts to fluid sizing on resize without changing the active mode or tags.
+export function resetMovedCodePanels(context) {
+  const run = ensureRuntime(context);
+  const { fsPlayer } = run.store.getState();
+  if (fsPlayer?.mode !== "code") return;
+  if (!fsPlayer.pip && !fsPlayer.timelinePip && !fsPlayer.codeWindowPip && !fsPlayer.focusPanels) return;
+  run.store.setState({
+    fsPlayer: { ...fsPlayer, pip: null, timelinePip: null, codeWindowPip: null, focusPanels: null },
+  });
+}
+
 function clampNumber(value, min, max) {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return min;

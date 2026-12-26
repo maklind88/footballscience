@@ -35,7 +35,7 @@
     padding-block: 2px;
   }
   #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].is-code-mode .video-analysis-fs-player-timeline .video-analysis-timeline-module:has(> .fs-review-bar) {
-    --fs-ruler-height: 20px;
+    --fs-ruler-height: 21px;
     & .video-analysis-timeline-tick b { top: 9px; }
     & .video-analysis-lane-stack { gap: 0; padding-top: 0; }
   }
@@ -50,6 +50,18 @@
 @media (720px <= width <= 940px) {
   #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode {
     --fs-min-timeline: 178px;
+  }
+}
+
+/* Short landscape windows need enough room for the wrapped transport and
+   one timeline row. Scroll inside the workspace only if both cannot fit. */
+@media (min-width: 720px) and (max-height: 480px) {
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode {
+    --fs-timeline: 128px;
+    --video-analysis-code-window-pip-height: max(244px, 100dvh - var(--fs-timeline) - 8px);
+    --video-analysis-code-timeline-pip-y: calc(var(--video-analysis-code-window-pip-height) + 8px);
+    overflow-y: auto;
+    &:has(.fs-drill-row + .fs-drill-row) { --fs-timeline: 164px; }
   }
 }
 
@@ -145,7 +157,25 @@
     & .fs-video-focus span { display: inline; }
   }
 }
-@container fs-code-deck (max-width: 650px) {
+@container fs-code-deck (440px <= width <= 650px) {
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode {
+    & .video-analysis-player-transport {
+      grid-template-columns: minmax(0,1fr) auto auto;
+      padding-inline: 8px;
+    }
+    & .video-analysis-player-time { grid-area: 2 / 1; flex-wrap: wrap; gap: 0 4px; }
+    & .video-analysis-player-time :is(strong, span) { flex: none; }
+    & .video-analysis-player-controls { grid-area: 2 / 2; }
+    & .video-analysis-player-view-actions { grid-area: 2 / 3; }
+  }
+}
+@container fs-code-deck (max-width: 520px) {
+  #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode {
+    & .video-analysis-code-exit { padding: 0; justify-content: center; }
+    & .video-analysis-code-exit span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  }
+}
+@container fs-code-deck (width < 440px) {
   #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode {
     & .video-analysis-player-transport {
       grid-template-columns: minmax(0,1fr) auto;
@@ -166,6 +196,13 @@
 }
 
 /* Compact tag dock: keep the same buttons, keyboard bindings and squad order. */
+@container video-analysis-code-window (240px <= width < 300px) {
+  #analysisRoomWorkspace .is-code-mode .video-analysis-moment-tag-row .video-analysis-code-button kbd {
+    box-sizing: border-box;
+    min-width: 14px;
+    padding-inline: 1px;
+  }
+}
 @container video-analysis-code-window (max-width: 239px) {
   #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].is-code-mode .video-analysis-code-window-dock {
     & .video-analysis-code-grid { --video-analysis-code-grid-rows: var(--video-analysis-code-rows-2); }

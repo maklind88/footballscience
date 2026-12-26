@@ -96,7 +96,7 @@ test("settings dismiss outside and preserve permission reconnect and keyboard na
   await expect(settings).toHaveAttribute("aria-expanded", "false");
 });
 
-test("Code mode retains keyboard and pointer control without taking over the host", async ({ page }) => {
+test("Code mode retains keyboard and pointer control even if the host stalls on fullscreen", async ({ page }) => {
   await page.addInitScript(() => {
     window.fullscreenRequests = 0;
     Element.prototype.requestFullscreen = () => { window.fullscreenRequests++; return new Promise(() => {}); };
@@ -118,18 +118,15 @@ test("Code mode retains keyboard and pointer control without taking over the hos
   await expect(enter).toBeFocused();
   await enter.click();
   await expect(workspace).toBeFocused();
-  expect(await page.evaluate(() => window.fullscreenRequests)).toBe(0);
-  await page.getByRole("button", { name: "Full screen code mode" }).click();
-  expect(await page.evaluate(() => window.fullscreenRequests)).toBe(1);
+  expect(await page.evaluate(() => window.fullscreenRequests)).toBe(2);
+  await expect(page.getByRole("button", { name: "Full screen code mode", exact: true })).toHaveAttribute("aria-pressed", "false");
   await exit.click();
   await expect(enter).toBeFocused();
 });
 
-test("camera and settings remain reachable in code mode", async ({ page }) => {
+test("one click opens native Code mode with camera and settings reachable", async ({ page }) => {
   await openPlayer(page);
   await page.locator("[data-video-analysis-code-mode]").click();
-  expect(await page.evaluate(() => document.fullscreenElement === null)).toBe(true);
-  await page.getByRole("button", { name: "Full screen code mode" }).click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
   await expect(page.getByRole("button", { name: "Exit full screen code mode" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
@@ -153,6 +150,45 @@ test("camera and settings remain reachable in code mode", async ({ page }) => {
   await page.getByRole("button", { name: "Exit full screen code mode" }).click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
   await expect(page.getByRole("button", { name: "Exit Code Mode" })).toBeVisible();
+  await page.getByRole("button", { name: "Full screen code mode", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
+  await page.getByRole("button", { name: "Exit Code Mode" }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+});
+
+test("Code mode fills a resizable window without covering controls or the timeline", async ({ page }, info) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(document, "fullscreenEnabled", { value: false });
+    window.fullscreenRequests = 0;
+    Element.prototype.requestFullscreen = () => { window.fullscreenRequests++; };
+  });
+  await openPlayer(page);
+  await page.locator("[data-video-analysis-code-mode]").click();
+  const station = page.locator("[data-video-analysis-fs-player-workstation]");
+  const exit = page.getByRole("button", {name: "Exit Code Mode"});
+  for (const [width, height] of [[2560,1440],[1470,923],[1366,768],[1024,768],[844,390],[720,360],[390,844],[320,568]]) {
+    await page.setViewportSize({width, height});
+    await expect(station).toHaveClass(/is-code-mode/);
+    expect(await station.boundingBox()).toEqual({x:0, y:0, width, height});
+    const [video, dock, timeline] = await Promise.all(["video","code-window","timeline"].map(
+      target => station.locator(`[data-video-analysis-code-pip="${target}"]`).boundingBox()));
+    expect(video.y + video.height, String(width)).toBeLessThanOrEqual(timeline.y + 1);
+    expect(video.x + video.width).toBeLessThanOrEqual(width + 1);
+    if (width >= 720) {
+      expect(dock.x + dock.width).toBeLessThanOrEqual(video.x);
+      expect(dock.y + dock.height).toBeLessThanOrEqual(timeline.y + 1);
+      if (height >= 380) expect(timeline.y + timeline.height).toBeCloseTo(height, 0);
+    } else {
+      expect(timeline.y + timeline.height).toBeLessThanOrEqual(dock.y + 1);
+    }
+    await expect(exit).toBeInViewport({ratio: 0.99});
+    await expect(station.locator(".video-analysis-video-frame")).toBeVisible();
+    expect(await station.evaluate(el => el.scrollWidth - el.clientWidth), String(width)).toBeLessThanOrEqual(1);
+    await page.screenshot({path: info.outputPath(`code-${width}.png`)});
+  }
+  expect(await page.evaluate(() => window.fullscreenRequests)).toBe(0);
+  await exit.click();
+  await expect(station).not.toHaveClass(/is-code-mode/);
 });
 
 test("a queued scroll cannot dismiss newly opened settings, but scrolling the page does", async ({ page }) => {

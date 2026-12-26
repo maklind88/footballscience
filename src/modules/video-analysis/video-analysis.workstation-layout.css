@@ -200,6 +200,7 @@
 #analysisRoomWorkspace .video-analysis-fs-player-workstation.is-code-mode {
   position: fixed;
   inset: 0;
+  box-sizing: border-box;
   z-index: 10000;
   grid-template-areas:
     "code deck"
@@ -209,8 +210,9 @@
   gap: 4px;
   align-items: stretch;
   width: 100vw;
+  height: 100vh;
   height: 100dvh;
-  min-height: 100vh;
+  min-height: 0;
   padding: 0;
   overflow: hidden;
   isolation: isolate;

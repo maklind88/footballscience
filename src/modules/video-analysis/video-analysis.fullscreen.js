@@ -130,7 +130,7 @@ export function exitFsPlayerFullscreen(context = {}, options = {}) {
   return true;
 }
 
-export function enterVideoFullscreen(context = {}) {
+export function enterVideoFullscreen(context = {}, { automatic = false } = {}) {
   const run = ensureRuntime(context);
   const state = run.store.getState();
   if (state.fsPlayer?.fullscreen === true || fsPlayerOwnsFullscreen(context)) {
@@ -148,7 +148,7 @@ export function enterVideoFullscreen(context = {}) {
       return;
     }
     if (current.fsPlayer?.mode === "code" && !fsPlayerOwnsFullscreen(context)) {
-      if (!ok) run.store.setState({ message: "Full screen unavailable. Code mode is still active." });
+      if (!ok && !automatic) run.store.setState({ message: "Full screen unavailable. Code mode is still active." });
       return;
     }
     if (!ok && !fsPlayerOwnsFullscreen(context)) {
@@ -168,6 +168,9 @@ export function enterVideoFullscreen(context = {}) {
 
 function enterFsPlayerCodeMode(context = {}) {
   const run = ensureRuntime(context);
+  const doc = context.doc || getRoot(context)?.ownerDocument || document;
+  const win = doc.defaultView;
+  const alreadyFullscreen = fsPlayerOwnsFullscreen(context);
   run.store.update((state) => ({
     ...state,
     fsPlayer: {
@@ -176,12 +179,16 @@ function enterFsPlayerCodeMode(context = {}) {
       pip: null, timelinePip: null, codeWindowPip: null,
       videoFocus: false, focusPanels: null,
       mode: "code",
-      fullscreen: false,
+      fullscreen: alreadyFullscreen,
     },
     message: "",
     error: "",
   }));
-  // Code mode fills the tab. Only the separate fullscreen control may expand the host window.
+  // Stay in the click gesture, but never wait for a host to grant fullscreen.
+  // Embedded frames keep their own viewport and can expand explicitly.
+  if (doc.fullscreenEnabled && !doc.fullscreenElement && win && win.top === win) {
+    enterVideoFullscreen(context, { automatic: true });
+  }
   return true;
 }
 

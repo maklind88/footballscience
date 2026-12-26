@@ -17,6 +17,7 @@ import {
   videoShuttleSpeedFromDelta,
 } from "./services/videoShuttleGesture.js";
 import { eventElement } from "./video-analysis.dom-events.js";
+import { resetMovedCodePanels } from "./video-analysis.code-layout.js";
 
 const videoShuttleTimers = new WeakMap();
 
@@ -120,6 +121,7 @@ export function bindFsPlayerLifecycle(context = {}) {
     doc?.addEventListener?.("visibilitychange", () => {
       if (doc.hidden) pauseFsPlayerPlayback(runtime?.context || context);
     });
+    doc.defaultView?.addEventListener("resize", () => resetMovedCodePanels(runtime?.context || context));
     run.lifecycleBound = true;
   }
   if (!run.fullscreenBound) {

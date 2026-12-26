@@ -663,6 +663,8 @@ for (const type of ["match", "training"]) test(`Video focus preserves playback a
   const exercises = type === "match" ? [] : [{ id:"rondo", name:"Rondo", startMs:0, endMs:20000, groups }];
   await open(page, 1470, type, { revision:1, groups, exercises }, media);
   await page.setViewportSize({width:1470, height:922});
+  // Exercise the resizable fallback since native Chromium locks the screen size.
+  await page.evaluate(() => { document.documentElement.requestFullscreen = () => Promise.reject(new Error("Denied")); });
   const mode = page.locator("[data-video-analysis-code-mode]");
   await mode.click();
   expect(await page.evaluate(() => document.fullscreenElement === null)).toBe(true);
@@ -723,6 +725,11 @@ for (const type of ["match", "training"]) test(`Video focus preserves playback a
   expect(await video.evaluate(el => el.currentTime)).toBeCloseTo(pausedAt, 3);
   await focus.click();
   expect(await frame.boundingBox()).toEqual(resized);
+  await page.setViewportSize({width: 960, height: 680});
+  await expect.poll(async () => (await frame.boundingBox()).width).toBeLessThan(960);
+  await expect(first).toHaveAttribute("aria-pressed","true");
+  expect(await video.evaluate(el => el === window.originalPlayer && el.paused)).toBe(true);
+  expect(await video.evaluate(el => el.currentTime)).toBeCloseTo(pausedAt, 3);
   await mode.click();
   await mode.click();
   await expect(focus).toHaveAttribute("aria-pressed","false");

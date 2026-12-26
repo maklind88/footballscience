@@ -124,3 +124,99 @@ test('unknown collections and unread binary rows remain explicitly unclassified'
   expect(JSON.stringify(result.limited)).not.toContain('private');
   expect(JSON.stringify(result.known)).not.toContain('private');
 });
+
+test('automatic saves keep even acknowledged pre-existing history over 30 versions byte for byte', async ({ page }) => {
+  await page.goto('/medical-merge.js');
+  const result = await page.evaluate(async () => {
+    const { preservationHarness, retentionHarness } = await import('/qa/helpers/snapshot-preservation-harness.mjs');
+    const h = await preservationHarness();
+    const seed = await retentionHarness({ name: h.db.name });
+    const originals = Array.from({ length: 45 }, (_, i) => seed.row('000-' + i));
+    await seed.putMany('snapshots', originals);
+    seed.db.close();
+    const dump = async () => JSON.stringify((await h.all('snapshots')).filter(row => row.id.startsWith('000-')));
+    const before = await dump();
+    for (let generation = 1; generation <= 40; generation++) await h.capture('actor-A', generation);
+    const unchanged = (await dump()) === before;
+    const total = (await h.all('snapshots')).length;
+    h.db.close();
+    return { unchanged, total, state: h.service.status.lastSnapshotRotation };
+  });
+  expect(result).toEqual({ unchanged: true, total: 75, state: 'complete' });
+});
+
+for (const reason of ['records', 'bytes']) {
+  test('automatic limit pauses repeat scans on this connection and never prevents new saves · ' + reason, async ({ page }) => {
+    await page.goto('/medical-merge.js');
+    const result = await page.evaluate(async reason => {
+      const { preservationHarness } = await import('/qa/helpers/snapshot-preservation-harness.mjs');
+      const h = await preservationHarness();
+      const tx = h.db.transaction('snapshots', 'readwrite');
+      if (reason === 'records') {
+        for (let i = 0; i < 3001; i++) tx.objectStore('snapshots').add({ id: 'old-' + i, payload: 'retained' });
+      } else {
+        tx.objectStore('snapshots').add({ id: 'old-archive', archiveFormat: 'history-v1', rawBytes: 51 * 1024 * 1024 });
+      }
+      await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onabort = reject; });
+      const dump = async () => JSON.stringify((await h.all('snapshots')).filter(row => row.id.startsWith('old-')));
+      const before = await dump();
+      let cursors = 0, counts = 0;
+      const proto = IDBObjectStore.prototype, cursor = proto.openCursor, count = proto.count;
+      proto.openCursor = function(...args) {
+        if (this.name === 'snapshots') cursors++;
+        return cursor.apply(this, args);
+      };
+      proto.count = function(...args) {
+        if (this.name === 'snapshots') counts++;
+        return count.apply(this, args);
+      };
+      try {
+        for (let i = 1; i <= 4; i++) await h.capture('actor-A', i, true);
+      } finally { proto.count = count; proto.openCursor = cursor; }
+      const state = h.service.status.lastSnapshotRotation;
+      const unchanged = before === await dump();
+      const added = (await h.all('snapshots')).filter(row => !row.id.startsWith('old-')).length;
+      h.db.close();
+      return { cursors, counts, state, unchanged, added };
+    }, reason);
+    expect(result).toEqual({ cursors: reason === 'records' ? 0 : 1, counts: 1, state: 'limited', unchanged: true, added: 4 });
+  });
+}
+
+test('a read error in the budget check is retried and cannot turn a committed snapshot into a failed save', async ({ page }) => {
+  await page.goto('/medical-merge.js');
+  const result = await page.evaluate(async () => {
+    const { preservationHarness } = await import('/qa/helpers/snapshot-preservation-harness.mjs');
+    const h = await preservationHarness(), original = IDBObjectStore.prototype.count;
+    IDBObjectStore.prototype.count = () => { throw new Error('Synthetic failure'); };
+    try { await h.capture('actor-A', 1); } finally { IDBObjectStore.prototype.count = original; }
+    const first = h.service.status.lastSnapshotRotation;
+    await h.capture('actor-A', 2);
+    const rows = (await h.all('snapshots')).length;
+    h.db.close();
+    return { first, second: h.service.status.lastSnapshotRotation, rows, error: h.service.status.lastSnapshotError };
+  });
+  expect(result).toEqual({ first: 'failed', second: 'preserved', rows: 2, error: '' });
+});
+
+test('a fresh session protects the previous 30 confirmations and resets the inspection guard', async ({ page }) => {
+  await page.goto('/medical-merge.js');
+  const before = await page.evaluate(async () => {
+    const { preservationHarness } = await import('/qa/helpers/snapshot-preservation-harness.mjs');
+    const h = await preservationHarness();
+    for (let i = 1; i <= 30; i++) await h.capture('actor-A', i);
+    const rows = await h.all('snapshots');
+    h.db.close();
+    return { name: h.db.name, rows };
+  });
+  await page.reload();
+  const final = await page.evaluate(async ({ name, rows }) => {
+    const { preservationHarness } = await import('/qa/helpers/snapshot-preservation-harness.mjs');
+    const h = await preservationHarness({ name });
+    for (let i = 31; i <= 65; i++) await h.capture('actor-A', i);
+    const after = await h.all('snapshots');
+    h.db.close();
+    return { total: after.length, untouched: rows.every(row => after.some(item => JSON.stringify(item) === JSON.stringify(row))) };
+  }, before);
+  expect(final).toEqual({ total: 60, untouched: true });
+});

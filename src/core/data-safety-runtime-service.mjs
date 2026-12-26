@@ -1,7 +1,7 @@
 import { createLocalSaveIssues } from "./local-save-issues.mjs";
 import { hashString } from "./data-safety-hash.mjs";
 import { sameSnapshotContents, storeDistinctSnapshot } from "./distinct-snapshot-store.mjs";
-import { pruneAcknowledgedSnapshots } from "./snapshot-retention-store.mjs";
+import { createAutomaticHistoryCheck, pruneAcknowledgedSnapshots } from "./snapshot-retention-store.mjs";
 import { openStorageHealth } from "./storage-health-dialog.mjs";
 import { confirmPlatformAction } from "./platform-confirm-dialog.mjs";
 import { createLocalDatabaseConnection } from "./local-database-connection.mjs";
@@ -576,6 +576,9 @@ export function createDataSafetyRuntimeService(deps = {}) {
     });
   }
 
+  const checkHistory = createAutomaticHistoryCheck({ snapshotStore: snapshotStoreName, latestStore: latestStoreName,
+    maxSnapshots, schema: exportSchema, hashString });
+
   async function pruneSnapshots(database) {
     try {
       const result = await pruneAcknowledgedSnapshots(database, { snapshotStore: snapshotStoreName, latestStore: latestStoreName,
@@ -620,7 +623,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
         if (!current()) throw new Error("History account changed.");
         const database = await openDatabase();
         const stored = await storeDistinctSnapshot(database, snapshotStoreName, latestStoreName, snapshot, { restoreCheckpoint });
-        if (stored.written) await pruneSnapshots(database);
+        if (stored.written) status.lastSnapshotRotation = await checkHistory(database, snapshot, epoch);
         return stored;
       };
       const retained = () => restoreCheckpoint ? null

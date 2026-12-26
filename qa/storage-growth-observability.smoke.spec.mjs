@@ -220,3 +220,30 @@ test('a fresh session protects the previous 30 confirmations and resets the insp
   }, before);
   expect(final).toEqual({ total: 60, untouched: true });
 });
+
+test('an account change during the automatic scan protects every candidate', async ({ page }) => {
+  await page.goto('/medical-merge.js');
+  const result = await page.evaluate(async () => {
+    const { retentionHarness } = await import('/qa/helpers/snapshot-preservation-harness.mjs');
+    const { createAutomaticHistoryCheck } = await import('/src/core/snapshot-retention-store.mjs');
+    const h = await retentionHarness(), first = h.row('first'), second = h.row('second');
+    const check = createAutomaticHistoryCheck({ snapshotStore: 'snapshots', latestStore: 'latest',
+      maxSnapshots: 1, schema: first.schema, hashString: h.hashString });
+    let active = true;
+    await h.putMany('snapshots', [first]);
+    await check(h.db, first, 0, () => active);
+    await h.putMany('snapshots', [second]);
+    const original = IDBObjectStore.prototype.openCursor;
+    IDBObjectStore.prototype.openCursor = function(...args) {
+      const request = original.apply(this, args);
+      request.addEventListener('success', () => { active = false; }, { once: true });
+      return request;
+    };
+    try { await check(h.db, second, 0, () => active); }
+    finally { IDBObjectStore.prototype.openCursor = original; }
+    const rows = await h.all('snapshots');
+    h.db.close();
+    return { active, preserved: JSON.stringify(rows) === JSON.stringify([first, second]) };
+  });
+  expect(result).toEqual({ active: false, preserved: true });
+});

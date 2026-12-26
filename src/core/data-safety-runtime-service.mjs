@@ -623,7 +623,10 @@ export function createDataSafetyRuntimeService(deps = {}) {
         if (!current()) throw new Error("History account changed.");
         const database = await openDatabase();
         const stored = await storeDistinctSnapshot(database, snapshotStoreName, latestStoreName, snapshot, { restoreCheckpoint });
-        if (stored.written) status.lastSnapshotRotation = await checkHistory(database, snapshot, epoch);
+        if (stored.written && current()) {
+          const result = await checkHistory(database, snapshot, epoch, current);
+          if (current()) status.lastSnapshotRotation = result;
+        }
         return stored;
       };
       const retained = () => restoreCheckpoint ? null

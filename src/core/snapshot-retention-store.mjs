@@ -20,7 +20,7 @@ function historyBytes(row) {
 // The in-memory guard expires with the connection. It cannot authorize a delete.
 export function createAutomaticHistoryCheck(options) {
   const checks = new WeakMap();
-  return async function check(database, snapshot, epoch) {
+  return async function check(database, snapshot, epoch, current) {
     let state = checks.get(database);
     if (state?.limited) return "limited";
     const scope = snapshot.saveContext?.scope;
@@ -30,7 +30,7 @@ export function createAutomaticHistoryCheck(options) {
     }
     try {
       if (isRotatingSnapshot(snapshot, options)) state.fresh.set(snapshot.id, snapshot.createdAt);
-      const result = await pruneAcknowledgedSnapshots(database, { ...options, fresh: state.fresh, scope });
+      const result = await pruneAcknowledgedSnapshots(database, { ...options, fresh: state.fresh, scope, current });
       if (result.limited) {
         state.limited = true;
         state.fresh.clear();
@@ -72,7 +72,7 @@ export function isRotatingSnapshot(row, { schema, hashString }) {
 // Selection and deletion share the same transaction as the latest-pointer read.
 // Another connection cannot replace a selected row with unresolved work between
 // inspection and deletion. Limits fail closed and leave every row untouched.
-export function pruneAcknowledgedSnapshots(database, { snapshotStore, latestStore, maxSnapshots, schema, hashString, fresh, scope,
+export function pruneAcknowledgedSnapshots(database, { snapshotStore, latestStore, maxSnapshots, schema, hashString, fresh, scope, current,
   maxRecords = recordLimit, maxBytes = byteLimit }) {
   if (!Number.isSafeInteger(maxSnapshots) || maxSnapshots < 1) return Promise.resolve({ deleted: 0, limited: true });
   return new Promise((resolve, reject) => {
@@ -98,6 +98,7 @@ export function pruneAcknowledgedSnapshots(database, { snapshotStore, latestStor
           try {
             const cursor = request.result;
             if (!cursor) {
+              if (fresh && !current()) return;
               for (const key of candidates.slice(0, Math.max(0, candidates.length - maxSnapshots))) {
                 if (!pinned.has(key)) { store.delete(key); removed.push(key); }
               }

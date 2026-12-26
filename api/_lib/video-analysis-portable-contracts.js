@@ -110,7 +110,11 @@ function playerClipDurationMs(range) {
   const { startMs, endMs } = range || {};
   if (!Number.isSafeInteger(startMs) || !Number.isSafeInteger(endMs) || startMs < 0 || endMs > 86_400_000) return 0;
   const duration = endMs - startMs;
-  return duration >= 1_000 && duration <= 120_000 ? duration : 0;
+  if (duration < 1_000 || duration > 120_000) return 0;
+  if (range.drawingPauseMs === undefined && range.drawingSha256 === undefined) return duration;
+  const pause = range.drawingPauseMs;
+  return Number.isSafeInteger(pause) && pause >= 1000 && pause % 1000 === 0 && duration + pause <= 120_000
+    && typeof range.drawingSha256 === "string" && /^[a-f0-9]{64}$/.test(range.drawingSha256) ? duration + pause : 0;
 }
 
 function normalizePlayerClipCoachMessage(value) {
@@ -193,6 +197,14 @@ function normalizePortableReservation(payload = {}, actor = {}) {
       throw error;
     }
     manifest.delivery = PLAYER_CLIP_DELIVERY;
+    if (payload.manifest.range.drawingPauseMs !== undefined) {
+      if (manifest.analysis.compositeMode !== "burn-in" || !manifest.analysis.drawingLayerCount) {
+        throw Object.assign(new Error("Player drawing pauses require rendered drawings."), { status: 400 });
+      }
+      // Keep the original interval for access checks and report the finished length to the player.
+      manifest.range.drawingPauseMs = payload.manifest.range.drawingPauseMs;
+      manifest.range.drawingSha256 = payload.manifest.range.drawingSha256;
+    }
     if (payload.adaptive !== undefined) {
       const adaptive = playerClipAdaptiveIndex(payload.adaptive, sizeBytes, playerClipDurationMs(manifest.range));
       if (!adaptive) {

@@ -3,6 +3,7 @@ import { cancelLocalMediaExport, playerClipExportPreset, renderLocalMediaExport 
 import { publishLocalMediaExport } from "./localPortableMediaService.js";
 import { getLocalVideoFile } from "./localVideoBridgeService.js";
 import { manifestSha256 } from "./mediaProductionService.js";
+import { drawingVersion, playerDrawingExport } from "./playerDrawingExport.js";
 
 const minimumDuration = 1_000;
 const maximumDuration = 120_000;
@@ -58,12 +59,13 @@ export function playerClipSourceId(state, clip, videoRef) {
   return source?.id || "";
 }
 
-async function prepareExcerpt({ manifest, videoRef, win, onStage, render }) {
+async function prepareExcerpt({ manifest, drawing, videoRef, win, onStage, render }) {
   let exportJob;
   onStage("Connecting to the local video app…");
   try {
     return await render({
       manifest, videoRef, win, signal: AbortSignal.timeout(transferTimeoutMs),
+      ...(drawing ? { overlaySpec: drawing.overlaySpec } : {}),
       onQueued(job) {
         exportJob = job;
         onStage("Waiting to cut the clip…");
@@ -200,22 +202,25 @@ export async function sharePlayerClip({
   const exportId = message
     ? `player-clip-message-${await manifestSha256(messageKey, win?.crypto)}`
     : unit ? `player-clip-unit-${await manifestSha256(recipientIds, win?.crypto)}` : `player-clip-${recipientId}`;
+  const drawing = playerDrawingExport(clip, range, videoRef.localVideoIdentifier);
+  const drawingSha256 = await drawingVersion(drawing, win?.crypto);
   const manifest = {
     schema: "football-science-analysis-export-v1",
     exportId,
     title,
-    range,
+    range: drawing ? { ...range, drawingPauseMs: drawing.pauseMs, drawingSha256 } : range,
     preset: playerClipExportPreset,
     source: {
       matchId: clip.matchId, videoId: clip.videoId, sourceId,
       localVideoIdentifier: videoRef.localVideoIdentifier,
     },
-    analysis: { clipId: clip.id, compositeMode: "source-only" },
+    analysis: drawing ? { clipId: clip.id, compositeMode: "burn-in", drawingLayerCount: drawing.overlaySpec.primitives.length,
+      compositePrimitiveCount: drawing.overlaySpec.primitives.length } : { clipId: clip.id, compositeMode: "source-only" },
   };
   const key = JSON.stringify(manifest);
   const delivery = attempt.current?.key === key ? attempt.current : { key };
   attempt.current = delivery;
-  delivery.rendered ||= await prepareExcerpt({ manifest, videoRef, win, onStage, render });
+  delivery.rendered ||= await prepareExcerpt({ manifest, drawing, videoRef, win, onStage, render });
   if (delivery.rendered.sizeBytes > 32 * 1024 * 1024) {
     attempt.current = null;
     throw new Error("The clip exceeds 32 MB. Choose a shorter interval and try again.");

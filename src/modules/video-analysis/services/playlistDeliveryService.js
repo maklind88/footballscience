@@ -1,6 +1,7 @@
 import {
   canRenderPlayerClip, maximumUnitClipPlayers, playerClipDeliveryRange, playerUnitClipRecipients, sharePlayerClip,
 } from "./playerClipDeliveryService.js";
+import { playerDrawingExport } from "./playerDrawingExport.js";
 
 export const sourceKey = clip => JSON.stringify([clip.matchId, clip.videoId, clip.videoSourceIdentifier]);
 
@@ -24,15 +25,18 @@ export function preparePlaylistDelivery({ title, items }, sources, selection, me
   if (!items.length || !ids.length || ids.length !== selection.length || ids.length > maximumUnitClipPlayers) {
     throw new Error(`Choose 1 to ${maximumUnitClipPlayers} players.`);
   }
-  return items.map(({ clip }, index) => {
+  return items.map(({ clip, edits }, index) => {
     const source = sources.get(sourceKey(clip));
     const range = playerClipDeliveryRange(clip, source?.sourceDurationMs);
     if (!source?.sourceId || !canRenderPlayerClip(source.videoRef) || !range
       || (clip.videoSourceIdentifier && source.videoRef.localVideoIdentifier !== clip.videoSourceIdentifier)) {
       throw new Error(`Check the original video and timing for clip ${index + 1}.`);
     }
+    const version = edits?.drawings?.length ? { ...clip, playlistEdits: { drawings: edits.drawings } } : clip;
+    const drawing = playerDrawingExport(version, range, source.videoRef.localVideoIdentifier);
     return {
-      clip, range, sourceId: source.sourceId, videoRef: source.videoRef,
+      clip: version, range, sourceId: source.sourceId, videoRef: source.videoRef,
+      ...(drawing ? { pauseMs: drawing.pauseMs } : {}),
       title: `${index + 1}/${items.length} · ${title}`.slice(0, 120), coachMessage: message,
       recipientId: ids[0], unitRecipientIds: ids,
     };

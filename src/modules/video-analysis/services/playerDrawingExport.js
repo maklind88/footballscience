@@ -1,0 +1,46 @@
+import { clipDrawingColors, drawingColor, drawingPauseSeconds, normalizeClipDrawings } from "../timeline/timeline.clip-drawing.model.js";
+import { manifestSha256 } from "./mediaProductionService.js";
+
+function primitive({ geometry, color, tool }, startMs, endMs) {
+  const spotlight = tool === "spotlight";
+  const style = { color: clipDrawingColors[drawingColor(color)], opacity: 1, fillOpacity: 0, lineWidth: spotlight ? 3 : 2 };
+  if (spotlight) {
+    const { cx, cy, rx, ry } = geometry;
+    return { type: "spotlight", center: { x: cx / 100, y: cy / 100 }, radiusX: rx / 100, radiusY: ry / 100, style, startMs, endMs };
+  }
+  const { x1, x2, y1, y2 } = geometry;
+  return { type: "line", points: [{ x: x1 / 100, y: y1 / 100 }, { x: x2 / 100, y: y2 / 100 }],
+    arrow: tool === "arrow", style, startMs, endMs };
+}
+
+// The clip range remains the verified original. Only the exported movie gains time.
+export function playerDrawingExport(clip, range, identifier) {
+  const raw = clip.playlistEdits?.drawings;
+  if (!raw?.length) return null;
+  const drawings = normalizeClipDrawings(raw);
+  if (drawings.length !== raw.length || !range || drawings.some(item => item.sourceId !== identifier)) {
+    throw new Error("Check the original video and drawings before sharing this clip.");
+  }
+  const primitives = [];
+  let pauseMs = 0;
+  let frame;
+  for (const item of drawings.sort((a, b) => a.atMs - b.atMs)) {
+    if (item.atMs < range.startMs || item.atMs >= range.endMs - 2) continue;
+    if (!frame || item.atMs - frame.atMs > 17) {
+      const startMs = item.atMs - range.startMs + pauseMs;
+      const duration = drawingPauseSeconds(item.pauseSeconds) * 1000;
+      frame = { atMs: item.atMs, startMs, endMs: startMs + duration };
+      pauseMs += duration;
+    }
+    primitives.push(primitive(item, frame.startMs, frame.endMs));
+  }
+  if (!primitives.length) return null;
+  if (range.endMs - range.startMs + pauseMs > 120000) {
+    throw new Error("Keep the clip and its drawing pauses within 120 seconds before sharing.");
+  }
+  const overlaySpec = { schema: "football-science-render-overlay-v1", playRes: { width: 1920, height: 1080 },
+    range: { startMs: 0, endMs: range.endMs - range.startMs + pauseMs }, primitives };
+  return { pauseMs, overlaySpec };
+}
+
+export const drawingVersion = (drawing, crypto) => drawing ? manifestSha256(drawing.overlaySpec, crypto) : "";

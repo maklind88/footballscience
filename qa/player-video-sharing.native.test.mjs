@@ -91,6 +91,20 @@ test("dedicated delivery validates physical duration, exact recipient and legacy
   assert.equal(regular.manifest.range.endMs, 90_000);
 });
 
+test("a rendered pause extends playback, not the authorized original or the player metadata surface", async () => {
+  const request = reservation();
+  request.manifest.range = { ...range, drawingPauseMs: 3000, drawingSha256: hash };
+  assert.throws(() => portable.normalizePortableReservation(request, staff), { status: 400 });
+  Object.assign(request.manifest.analysis, { compositeMode: "burn-in", drawingLayerCount: 2 });
+  const { manifest } = portable.normalizePortableReservation(request, staff);
+  assert.deepEqual(manifest.range, request.manifest.range);
+  const reply = await invoke(createVideoEndpoint({ queryRows: async () => ({ ok: true, payload: [{ ...asset(), manifest }] }) }));
+  assert.deepEqual(reply.payload, { ok: true, videos: [{ id: assetId, title, sharedAt, durationSeconds: 29, durationMs: 28500 }] });
+  for (const change of [{ drawingSha256: "" }, { drawingPauseMs: -1 }, { drawingPauseMs: 95000 }]) {
+    assert.equal(portable.playerClipDurationMs({ ...manifest.range, ...change }), 0);
+  }
+});
+
 test("optional player clip messages keep line breaks and are bounded before storage", () => {
   const normalize = (coachMessage) => portable.normalizePortableReservation({ ...reservation(), coachMessage }, staff);
   const original = normalize();

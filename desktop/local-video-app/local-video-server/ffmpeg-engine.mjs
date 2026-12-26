@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { promises as fs } from "node:fs";
 import { renderAdaptiveClip } from "./player-adaptive-export.mjs";
+import { drawingFilters } from "./player-drawing-pauses.mjs";
 import ffmpegStaticPath from "ffmpeg-static";
 
 function abortError() {
@@ -131,22 +132,25 @@ export function createFfmpegEngine(options = {}) {
     async renderExport(inputPath, outputPath, specification = {}, runOptions = {}) {
       const startMs = Math.max(0, Math.round(Number(specification.startMs) || 0));
       const endMs = Math.max(startMs + 1, Math.round(Number(specification.endMs) || startMs + 5000));
-      const durationMs = endMs - startMs;
+      const drawing = specification.drawingPauses?.length ? drawingFilters(specification.drawingPauses) : null;
+      const durationMs = endMs - startMs + (drawing ? specification.drawingPauseMs : 0);
       const height = [720, 1080, 2160].includes(Number(specification.height))
         ? Number(specification.height)
         : 1080;
       const crf = Math.max(14, Math.min(28, Math.round(Number(specification.crf) || 18)));
       const composited = Boolean(specification.overlayPath);
-      const playerClip = !composited && String(specification.exportId || "").startsWith("player-clip-");
+      const playerClip = (!composited || drawing) && String(specification.exportId || "").startsWith("player-clip-");
       // Leave room for audio, MP4 overhead and one VBV buffer under the 32 MiB player limit.
       const clipRateCeiling = height === 1080 ? 8000 : 6000;
       const clipRate = Math.min(clipRateCeiling, Math.max(1500, Math.floor(230_000 / (durationMs / 1000 + 1)) - 192));
       const input = ["-i", inputPath];
       const seek = ["-ss", (startMs / 1000).toFixed(3)];
+      if (drawing) seek.push("-t", ((endMs - startMs) / 1000).toFixed(3));
       // Re-encoding preserves accurate cuts when FFmpeg seeks before decoding the input.
       const source = playerClip ? [...seek, ...input] : [...input, ...seek];
       const filters = [
         `scale=-2:min(${height}\\,ih)`,
+        ...(drawing ? drawing.video : []),
         ...(composited ? [`ass=filename='${escapeFilterPath(specification.overlayPath)}'`] : []),
       ];
       const temporaryOutputPath = `${outputPath}.partial.mp4`;
@@ -160,6 +164,7 @@ export function createFfmpegEngine(options = {}) {
         "-map", "0:v:0",
         "-map", "0:a:0?",
         "-vf", filters.join(","),
+        ...(drawing ? ["-af", drawing.audio] : []),
         "-c:v", "libx264",
         "-preset", playerClip ? "veryfast" : "medium",
         "-crf", String(crf),
@@ -184,7 +189,7 @@ export function createFfmpegEngine(options = {}) {
       };
 
       const result = { startMs, endMs, durationMs, height, codec: "h264", container: "mp4", composited };
-      if (playerClip) {
+      if (playerClip && !drawing) {
         try {
           const adaptive = await renderAdaptiveClip({ run, source, outputPath, height, durationMs, crf, options: rendering });
           if (adaptive) return { ...result, adaptive };

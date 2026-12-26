@@ -210,7 +210,20 @@ function primitiveEvents(primitive = {}, resolution = {}) {
   return events;
 }
 
-export function buildAssOverlay(specification = {}) {
+function spotlightMasks(primitives, resolution) {
+  const frames = new Map();
+  for (const item of primitives) {
+    if (item.type !== "spotlight") continue;
+    const key = item.startMs;
+    if (!frames.has(key)) frames.set(key, { endMs: item.endMs, holes: [] });
+    frames.get(key).holes.push(polygonPath(ellipsePoints(item, resolution)));
+  }
+  const { width, height } = resolution;
+  return Array.from(frames, ([startMs, { endMs, holes }]) => dialogue(startMs, endMs,
+    `{\\an7\\pos(0,0)\\p1\\bord0\\shad0\\1c&H000000&\\1a&H8A&\\iclip(${holes.join(" ")})}m 0 0 l ${width} 0 ${width} ${height} 0 ${height} 0 0{\\p0}`));
+}
+
+export function buildAssOverlay(specification = {}, dimSpotlights = false) {
   const resolution = specification.playRes || { width: 1920, height: 1080 };
   const events = specification.primitives.flatMap((primitive) => primitiveEvents(primitive, resolution));
   return [
@@ -227,6 +240,7 @@ export function buildAssOverlay(specification = {}) {
     "",
     "[Events]",
     "Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text",
+    ...(dimSpotlights ? spotlightMasks(specification.primitives, resolution) : []),
     ...events,
     "",
   ].join("\n");
@@ -258,12 +272,12 @@ export function createMediaOverlayStore(options = {}) {
       entries.set(id, { id, ownerToken, sha256, specification, expiresAtMs });
       return { id, sha256, primitiveCount: specification.primitives.length, expiresAt: new Date(expiresAtMs).toISOString() };
     },
-    take(id, ownerToken, expectedSha256 = "") {
+    take(id, ownerToken, expectedSha256 = "", dimSpotlights = false) {
       prune();
       const entry = entries.get(String(id || ""));
       if (!entry || entry.ownerToken !== ownerToken || (expectedSha256 && entry.sha256 !== expectedSha256)) return null;
       entries.delete(entry.id);
-      return { ...entry, ass: buildAssOverlay(entry.specification) };
+      return { ...entry, ass: buildAssOverlay(entry.specification, dimSpotlights) };
     },
     size() {
       prune();

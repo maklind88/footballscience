@@ -1,6 +1,7 @@
 import { escapeHtml } from "../components/renderHelpers.js";
 import { renderClipConfirmation, renderClipRecipients } from "../components/PlayerClipRecipients.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
+import { drawingVersion, playerDrawingExport } from "../services/playerDrawingExport.js";
 import {
   canRenderPlayerClip,
   maximumCoachMessageLength,
@@ -26,14 +27,15 @@ function sourceUnavailable(sourceReady, sourceId, range) {
   return "";
 }
 
-function deliveryRangeText(range) {
+function deliveryRangeText(range, drawing) {
   if (!range) return "";
   const stamp = ms => formatVideoTime(ms) + (ms % 1000 ? "." + String(ms % 1000).padStart(3, "0") : "");
   const seconds = (range.endMs - range.startMs) / 1000;
-  return `${stamp(range.startMs)} – ${stamp(range.endMs)} · ${seconds} ${seconds === 1 ? "second" : "seconds"}`;
+  const pause = drawing ? ` + ${drawing.pauseMs / 1000} s pause` : "";
+  return `${stamp(range.startMs)} – ${stamp(range.endMs)} · ${seconds} ${seconds === 1 ? "second" : "seconds"}${pause}`;
 }
 
-function renderShareForm(recipients, unitRecipients, units, title, range, unavailable, canReconnect) {
+function renderShareForm(recipients, unitRecipients, units, title, range, unavailable, canReconnect, drawing) {
   const startInUnitMode = !recipients.length;
   const hasUnit = unitRecipients.length > 0;
   const options = recipients.map(({ id, name }) => `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`).join("");
@@ -57,7 +59,7 @@ function renderShareForm(recipients, unitRecipients, units, title, range, unavai
         <textarea name="coachMessage" rows="3" maxlength="${maximumCoachMessageLength}" aria-describedby="player-clip-cue-tip" placeholder="0:04 Watch the defender’s first step"></textarea>
       </label>
       <small id="player-clip-cue-tip">Start with a clip time like 0:04 to let players jump to that moment.</small>
-      <p data-player-clip-delivery-range ${range ? "" : "hidden"}>${escapeHtml(deliveryRangeText(range))}</p>
+      <p data-player-clip-delivery-range ${range ? "" : "hidden"}>${escapeHtml(deliveryRangeText(range, drawing))}</p>
       <details class="fs-delivery-preview">
         <summary>Player app preview</summary>
         <div><small></small><strong></strong><span></span><p></p></div>
@@ -80,14 +82,23 @@ export function openPlayerClipShare({
   const doc = trigger.ownerDocument;
   const win = doc.defaultView;
   const dialog = doc.createElement("dialog");
-  let range = playerClipDeliveryRange(clip, sourceDurationMs);
-  let unavailable = sourceUnavailable(canRenderPlayerClip(videoRef), sourceId, range);
+  let range, unavailable, drawing;
+  function checkSource() {
+    range = playerClipDeliveryRange(clip, sourceDurationMs);
+    unavailable = sourceUnavailable(canRenderPlayerClip(videoRef), sourceId, range);
+    drawing = null;
+    if (!unavailable) {
+      try { drawing = playerDrawingExport(clip, range, videoRef.localVideoIdentifier); }
+      catch (error) { unavailable = error.message; }
+    }
+  }
+  checkSource();
   const sourceText = message => message && sourceSession && clip.videoTitle ? `${message} (${clip.videoTitle})` : message;
   dialog.className = "video-analysis-clip-editor video-analysis-player-clip-share";
   dialog.setAttribute("aria-labelledby", "video-analysis-player-clip-share-title");
   const units = squadUnits.map(({ label, roles }) => ({ label, players: unitRecipients.filter(({ roleGroup }) => roles.includes(roleGroup)) }))
     .filter(({ players }) => players.length >= 2 && players.length <= maximumUnitClipPlayers);
-  dialog.innerHTML = renderShareForm(recipients, unitRecipients, units, playerClipDeliveryTitle(clip), range, sourceText(unavailable), sourceSession?.canReconnect());
+  dialog.innerHTML = renderShareForm(recipients, unitRecipients, units, playerClipDeliveryTitle(clip), range, sourceText(unavailable), sourceSession?.canReconnect(), drawing);
 
   const form = dialog.querySelector("form");
   const status = dialog.querySelector("[data-player-clip-share-status]");
@@ -186,11 +197,11 @@ export function openPlayerClipShare({
       const next = await sourceSession.read();
       if (!isCurrent()) return;
       ({ videoRef, sourceId, sourceDurationMs } = next);
-      range = playerClipDeliveryRange(clip, sourceDurationMs);
-      unavailable = sourceUnavailable(canRenderPlayerClip(videoRef), sourceId, range);
+      checkSource();
       sourceStatus.textContent = sourceText(unavailable);
       rangeLabel.hidden = !range;
-      rangeLabel.textContent = deliveryRangeText(range);
+      rangeLabel.textContent = deliveryRangeText(range, drawing);
+      if (clip.playlistEdits?.drawings?.length) void refreshDeliveryStatus();
     } catch (error) {
       if (isCurrent()) sourceStatus.textContent = sourceText(error?.message || "Could not reconnect the original video.");
     } finally {
@@ -222,8 +233,10 @@ export function openPlayerClipShare({
       const { deliveries } = await repository.playerClipDeliveryStatuses([clip.id], ids[0], {
         signal: request.signal, unitPlayerIds: inUnitMode ? ids : undefined,
       });
+      const version = await drawingVersion(drawing, win.crypto);
       if (request.signal.aborted) return;
-      previous = deliveries.find(({ clipId, recipientId, shareMode, targetCount, startMs, endMs }) => clipId === clip.id && recipientId === ids[0]
+      previous = deliveries.find(({ clipId, recipientId, shareMode, targetCount, startMs, endMs, drawingSha256 }) => clipId === clip.id && recipientId === ids[0]
+        && (drawingSha256 || "") === version && !(unavailable && clip.playlistEdits?.drawings?.length)
         && (startMs == null || (startMs === Number(clip.startMs ?? clip.start_ms) && endMs === Number(clip.endMs ?? clip.end_ms)))
         && (!inUnitMode || (shareMode === "unit" && targetCount === ids.length))) || null;
       delivered = previous?.status === "ready";
@@ -307,7 +320,7 @@ export function openPlayerClipShare({
       form.elements.coachMessage.focus();
       return;
     }
-    const summary = { selection: chosen, title: requestedTitle, message, time: deliveryRangeText(range) };
+    const summary = { selection: chosen, title: requestedTitle, message, time: deliveryRangeText(range, drawing) };
     if (previous?.status !== "uploading" && reviewed !== JSON.stringify(summary)) {
       setReview(summary);
       return;

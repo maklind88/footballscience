@@ -170,7 +170,8 @@ function statusRecord(delivery, clipId, { scope, recipientId, now, unitIds, unit
   return {
     clipId, recipientId, status: expired ? "failed" : delivery.status, targetCount,
     ...(!includeTeamShared && playerClipDurationMs(delivery.clip_range)
-      ? { startMs: delivery.clip_range.startMs, endMs: delivery.clip_range.endMs } : {}),
+      ? { startMs: delivery.clip_range.startMs, endMs: delivery.clip_range.endMs,
+        ...(delivery.clip_range.drawingSha256 ? { drawingSha256: delivery.clip_range.drawingSha256 } : {}) } : {}),
     ...(!includeTeamShared || canManage ? { assetId: delivery.id } : {}),
     ...(includeTeamShared ? { canManage } : {}),
     ...(Number.isFinite(viewedTime) ? { viewedAt: new Date(viewedTime).toISOString() } : {}),

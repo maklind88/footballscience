@@ -3,6 +3,7 @@ import { createReadStream, promises as fs } from "node:fs";
 import path from "node:path";
 import { pruneCache, removeCacheEntry } from "./cache-manager.mjs";
 import { receiveRequestFile } from "./request-upload.mjs";
+import { playerDrawingPauses } from "./player-drawing-pauses.mjs";
 
 const OUTPUT_PRESETS = new Set(["review-720p", "analysis-1080p", "master-2160p"]);
 
@@ -46,6 +47,7 @@ function decodeSpecification(request = {}, maximumDurationMs = 2 * 60 * 60 * 100
     title: safeFileName(value.title || "Football Science export"),
     startMs,
     endMs,
+    ...(value.drawingPauseMs !== undefined ? { drawingPauseMs: value.drawingPauseMs } : {}),
     preset,
     height,
     crf: Math.max(14, Math.min(28, Math.round(Number(value.crf) || 18))),
@@ -82,10 +84,19 @@ function decodeSpecification(request = {}, maximumDurationMs = 2 * 60 * 60 * 100
   };
 }
 
-function validatePreparedClipExport(request, specification) {
+function validatePlayerDrawingExport(specification) {
+  if (specification.drawingPauseMs === undefined) return false;
+  if (!specification.exportId.startsWith("player-clip-") || !specification.overlayAssetId || !specification.overlaySha256
+    || specification.analysis.compositeMode !== "burn-in" || !Number.isSafeInteger(specification.drawingPauseMs)) {
+    throw Object.assign(new Error("A verified player drawing overlay is required."), { statusCode: 400 });
+  }
+  return true;
+}
+
+function validatePreparedClipExport(request, specification, withDrawings) {
   const duration = specification.endMs - specification.startMs;
   if (!specification.exportId.startsWith("player-clip-")
-    || specification.overlayAssetId || specification.analysis.compositeMode !== "source-only"
+    || (!withDrawings && (specification.overlayAssetId || specification.analysis.compositeMode !== "source-only"))
     || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(specification.analysis.clipId)
     || duration < 1_000 || duration > 120_000) {
     throw Object.assign(new Error("A prepared original can only render a player clip of 1 to 120 seconds."), { statusCode: 400 });
@@ -124,18 +135,20 @@ export function createMediaExportJobHandler(options = {}) {
     let source;
     try {
       const specification = decodeSpecification(request, options.config.maxExportDurationMs);
+      const withDrawings = validatePlayerDrawingExport(specification);
       const sourceId = String(request.headers["x-football-science-source-id"] || "");
       if (sourceId) {
-        validatePreparedClipExport(request, specification);
+        validatePreparedClipExport(request, specification, withDrawings);
         source = await options.clipExportSources.acquire(sourceId, specification.sourceIdentifier, session);
       }
       const preparedSource = source;
       const overlay = specification.overlayAssetId
-        ? options.overlays?.take(specification.overlayAssetId, session.token, specification.overlaySha256)
+        ? options.overlays?.take(specification.overlayAssetId, session.token, specification.overlaySha256, withDrawings)
         : null;
       if (specification.overlayAssetId && !overlay) {
         throw Object.assign(new Error("The render overlay expired or failed its checksum."), { statusCode: 400 });
       }
+      const drawingPauses = withDrawings ? playerDrawingPauses(specification, overlay?.specification) : null;
       const declaredBytes = Math.max(0, Number(request.headers["content-length"] || 0));
       await pruneCache(options.config.cacheDir, {
         maxBytes: options.config.maxCacheBytes,
@@ -170,6 +183,7 @@ export function createMediaExportJobHandler(options = {}) {
           const render = await options.engine.renderExport(inputPath, outputPath, {
             ...specification,
             overlayPath,
+            drawingPauses,
           }, {
             signal,
             onProgress: (progress) => reportProgress({ ...progress, stage: "rendering", ratio: Math.max(0.2, Number(progress.ratio) || 0.2) }),
@@ -200,6 +214,7 @@ export function createMediaExportJobHandler(options = {}) {
             fileName: `${specification.title}.mp4`,
             sizeBytes: stat.size,
             sha256,
+            ...(withDrawings ? { drawingPauseMs: render.durationMs - (specification.endMs - specification.startMs) } : {}),
             ...(render.adaptive ? { adaptive: render.adaptive } : {}),
             expiresAt: new Date(access.expiresAtMs).toISOString(),
           };

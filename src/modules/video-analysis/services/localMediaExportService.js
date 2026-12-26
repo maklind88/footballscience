@@ -183,7 +183,7 @@ export async function renderLocalMediaExport(options = {}) {
   if (!file) throw new Error("Reconnect this angle's original local video before exporting.");
   const manifest = options.manifest || {};
   const wantsOverlay = Boolean(options.overlaySpec?.primitives?.length);
-  const playerClip = !wantsOverlay && String(manifest.exportId || "").startsWith("player-clip-");
+  const playerClip = String(manifest.exportId || "").startsWith("player-clip-");
   const clipConnection = playerClip ? await playerClipConnection(win, fetcher, { signal: options.signal }) : null;
   const baseUrl = clipConnection?.baseUrl || localVideoBridgeBaseUrl(win);
   const session = clipConnection?.session || await openLocalBridgeSession(baseUrl, { fetcher });
@@ -194,6 +194,10 @@ export async function renderLocalMediaExport(options = {}) {
   if (!capabilities.includes("render-export")) {
     throw new Error("Update the Football Science local video app before rendering exports.");
   }
+  if (playerClip && (wantsOverlay || manifest.range?.drawingPauseMs)
+    && !(wantsOverlay && manifest.range?.drawingPauseMs && capabilities.includes("player-drawing-pauses-v1"))) {
+    throw new Error("Update FS Companion to share this clip with drawings and pauses.");
+  }
   if (wantsOverlay && !capabilities.includes("render-overlay")) {
     throw new Error("Update the Football Science local video app before rendering graphics into video.");
   }
@@ -202,7 +206,11 @@ export async function renderLocalMediaExport(options = {}) {
     fetcher,
     signal: options.signal,
   });
+  if (playerClip && wantsOverlay && overlay?.sha256 !== manifest.range?.drawingSha256) {
+    throw new Error("The drawings could not be verified. Reopen sharing.");
+  }
   const specification = {
+    ...(playerClip && wantsOverlay ? { drawingPauseMs: manifest.range.drawingPauseMs } : {}),
     exportId: manifest.exportId,
     title: manifest.title,
     startMs: manifest.range?.startMs,
@@ -271,6 +279,9 @@ export async function renderLocalMediaExport(options = {}) {
     playerClip,
     win,
   });
+  if (playerClip && wantsOverlay && result.drawingPauseMs !== specification.drawingPauseMs) {
+    throw new Error("The video did not include the expected drawing pauses. No clip was sent.");
+  }
   return { ...result, manifest, manifestSha256: specification.manifestSha256 };
 }
 

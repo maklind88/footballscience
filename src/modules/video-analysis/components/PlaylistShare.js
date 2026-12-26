@@ -5,8 +5,8 @@ import { maximumCoachMessageLength } from "../services/playerClipDeliveryService
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 
 export function renderPlaylistOrder(plan) {
-  const rows = plan.map(({ clip, range }) => `<li>${escapeHtml(clip.subPhase || clip.phase || clip.matchTitle || "Clip")}
-    <span>${formatVideoTime(range.startMs)} &ndash; ${formatVideoTime(range.endMs)}</span></li>`);
+  const rows = plan.map(({ clip, range, pauseMs }) => `<li>${escapeHtml(clip.subPhase || clip.phase || clip.matchTitle || "Clip")}
+    <span>${formatVideoTime(range.startMs)} &ndash; ${formatVideoTime(range.endMs)}${pauseMs ? ` + ${pauseMs / 1000} s pause` : ""}</span></li>`);
   return `<ol class="fs-share-order" aria-label="Clip order">${rows.join("")}</ol>`;
 }
 

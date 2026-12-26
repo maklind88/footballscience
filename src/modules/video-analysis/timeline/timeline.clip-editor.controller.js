@@ -300,8 +300,9 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     const sourceDurationMs = videoRef?.objectUrl === video?.currentSrc && Number.isFinite(video?.duration)
       ? Math.floor(video.duration * 1000) : clipSourceDuration(state, activeClip);
     preview?.pause();
+    const entry = review.entries.find(item => item.clip.id === activeClip.id);
     openPlayerClipShare({
-      clip: activeClip, recipients, unitRecipients, videoRef, sourceId, sourceDurationMs, trigger, repository: playerClipRepository,
+      clip: entry?.clip || activeClip, recipients, unitRecipients, videoRef, sourceId, sourceDurationMs, trigger, repository: playerClipRepository,
       onShared: (name) => {
         const notice = dialog?.querySelector("[data-clip-review-notice]");
         if (notice) notice.textContent = `Shared with ${name}.`;

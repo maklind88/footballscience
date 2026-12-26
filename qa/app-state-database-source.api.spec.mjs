@@ -548,6 +548,40 @@ test("database reads can be restricted to approved central state keys", async ()
   }
 });
 
+test("only an archived exercise record change can delete library content, including with legacy tabs open", async () => {
+  const { createLibraryChange, deletedExerciseMarker, librarySaveKeys } = await import("../src/modules/exercise-library/library-save-protocol.mjs");
+  const [key] = librarySaveKeys;
+  const env = snapshotEnv(), originalFetch = global.fetch;
+  configureDatabaseMode();
+  const archived = { id: "drill", archivedAt: "2026-11-01", title: "Training", versions: [{ title: "First" }] };
+  const active = { id: "active", title: "Unchanged" };
+  const value = JSON.stringify([archived, active]);
+  const marker = deletedExerciseMarker(archived, "2026-12-01T14:00:00.000Z");
+  const entry = { organizationId: "global", key, moduleId: "exercise-library", revision: 1, value, removed: false,
+    updatedAt: "2026-11-01T00:00:00Z", hash: sha256(value) };
+  const mock = createConsistencyFetchMock(entry, "library-archive-delete");
+  global.fetch = mock.fetchMock;
+  const post = body => callHandler({ method: "POST", headers: { authorization: "Bearer library-archive-delete" },
+    body: JSON.stringify({ key, baseRevision: mock.getDatabaseEntry().revision, ...body }) });
+  try {
+    const libraryChange = createLibraryChange(key, value, [marker, active], "remove-archived");
+    const badRecord = { id: active.id, before: active, after: { ...marker, id: active.id } };
+    expect((await post({ libraryChange: { ...libraryChange, records: [badRecord] } })).status).toBe(400);
+    expect((await post({ value: JSON.stringify([marker, active]) })).status).toBe(403);
+    expect(mock.rpcWrites).toHaveLength(0);
+    expect((await post({ libraryChange })).status).toBe(200);
+    expect(JSON.parse(mock.getDatabaseEntry().value)).toEqual([marker, active]);
+    expect((await post({ libraryChange })).status).toBe(200);
+    expect(mock.rpcWrites).toHaveLength(1);
+    const stale = [{ ...archived, updatedAt: "2027-01-01" }, active];
+    expect((await post({ value: JSON.stringify(stale) })).status).toBe(200);
+    expect(JSON.parse(mock.getDatabaseEntry().value)).toEqual([marker, active]);
+  } finally {
+    global.fetch = originalFetch;
+    restoreEnv(env);
+  }
+});
+
 for (const key of ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"]) {
 test(`library record API preserves another editor and rejects same-record conflicts: ${key}`,async()=>{
  const {createLibraryChange}=await import("../src/modules/exercise-library/library-save-protocol.mjs");

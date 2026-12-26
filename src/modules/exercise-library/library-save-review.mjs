@@ -1,4 +1,4 @@
-import { libraryRecords } from "./library-save-protocol.mjs";
+import { isDeletedLibraryExercise, libraryRecords } from "./library-save-protocol.mjs";
 import { importLibraryRecovery } from "./library-recovery-import.mjs";
 
 export async function openLibrarySaveReview({ win, client, getScope, refresh }) {
@@ -53,7 +53,9 @@ export async function openLibrarySaveReview({ win, client, getScope, refresh }) 
       heading.textContent = row.key.includes("folders") ? "Folder changes" : "Exercise changes"; section.append(heading);
       for (const record of row.change.records) {
         const details = doc.createElement("details"), summary = doc.createElement("summary"), content = doc.createElement("pre");
-        summary.textContent = record.after.title || record.after.name || "Library record";
+        summary.textContent = isDeletedLibraryExercise(record.after)
+          ? `Delete archived exercise “${record.before.title || "Untitled Exercise"}”`
+          : record.after.title || record.after.name || "Library record";
         content.textContent = JSON.stringify({ central: central.get(record.id) ?? null, retained: record.after }, null, 2);
         content.style.maxWidth = "70vw"; content.style.whiteSpace = "pre-wrap";
         details.append(summary, content); section.append(details);

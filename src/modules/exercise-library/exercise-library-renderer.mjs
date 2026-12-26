@@ -196,7 +196,9 @@ ${escapeHtml(option.label)}
       ? `<button type="button" class="session-library-secondary-button" data-session-remove-library-exercise-from-folder="${escapeHtml(exercise.id)}" data-session-remove-library-folder="${escapeHtml(selectedFolder?.id || context.selectedFolderId)}" aria-label="Remove from folder" title="Remove from folder">${libraryIcon("remove")}</button>`
       : "";
     return `<div class="session-library-actions">${isArchived
-    ? `${renderActionButton(exercise, "View", "data-session-view-exercise")}${renderActionButton(exercise, "Restore", "data-session-restore-library-exercise", "session-library-restore-button")}`
+    ? `${renderActionButton(exercise, "View", "data-session-view-exercise")}
+       ${renderActionButton(exercise, "Restore", "data-session-restore-library-exercise", "session-library-restore-button")}
+       ${renderActionButton(exercise, "Delete", "data-session-delete-archived-exercise", "session-library-permanent-delete")}`
     : `${renderActionButton(exercise, "Use", "data-session-use-exercise", "session-library-use-button")}${renderActionButton(exercise, "View", "data-session-view-exercise")}${renderActionButton(exercise, "Edit", "data-session-edit-library-exercise")}${removeButton}${renderActionButton(exercise, "Archive", "data-session-delete-library-exercise", "session-library-delete-button")}`}</div>`;
   }
 

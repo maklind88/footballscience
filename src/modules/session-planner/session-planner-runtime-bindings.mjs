@@ -149,6 +149,7 @@ export function bindSessionPlannerRuntimeBindings(deps = {}) {
     closeLibraryExerciseView: exerciseLibrary.closeSessionPlannerLibraryExerciseView,
     deleteLibraryExercise: (exerciseId) => callOptional(exerciseLibraryActions, "archiveExercise", exerciseId),
     restoreLibraryExercise: (exerciseId) => callOptional(exerciseLibraryActions, "restoreExercise", exerciseId),
+    deleteArchivedExercise: (exerciseId) => callOptional(exerciseLibraryActions, "deleteArchivedExercise", exerciseId),
     removeExerciseFromLibraryFolder: exerciseLibrary.removeSessionPlannerExerciseFromLibraryFolder,
     toggleLibraryFilterOpen: exerciseLibrary.toggleSessionPlannerLibraryFilterOpen,
     toggleLibraryFilterValue: exerciseLibrary.toggleSessionPlannerLibraryFilterValue,

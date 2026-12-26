@@ -1,4 +1,4 @@
-import { createLibraryChange, libraryRecords } from "./library-save-protocol.mjs";
+import { createLibraryChange, isDeletedLibraryExercise, libraryRecords } from "./library-save-protocol.mjs";
 
 // Display normalization may add defaults to old records. Compare the displayed
 // versions to identify edits, but send the exact observed server predecessor.
@@ -9,6 +9,9 @@ export function prepareLibraryViewChange(key, observedValue, beforeView, afterVi
   }
   const changed = createLibraryChange(key, beforeView, afterView, "view");
   const records = new Map(libraryRecords(observedValue).map(record => [record.id, record]));
-  for (const record of changed.records) records.set(record.id, { ...records.get(record.id), ...record.after });
+  for (const record of changed.records) {
+    records.set(record.id, isDeletedLibraryExercise(record.after)
+      ? record.after : { ...records.get(record.id), ...record.after });
+  }
   return { before: observedValue, after: JSON.stringify([...records.values()]) };
 }

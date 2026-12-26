@@ -289,6 +289,26 @@
   filter: brightness(.92);
 }
 
+#sessionPlannerWorkspace .session-exercise-library .session-library-item .session-library-actions button.session-library-permanent-delete {
+  color: color-mix(in srgb, var(--fs-danger) 78%, var(--fs-text-strong)) !important;
+  background: var(--fs-danger-soft) !important;
+  border-color: transparent;
+}
+
+#sessionPlannerWorkspace .session-exercise-library .session-library-item .session-library-actions button.session-library-permanent-delete:hover {
+  border-color: var(--fs-danger);
+}
+
+@container exercise-library (max-width: 56rem) {
+  #sessionPlannerWorkspace .session-exercise-library .session-library-item .session-library-actions .session-library-permanent-delete {
+    padding: 0;
+  }
+
+  #sessionPlannerWorkspace .session-exercise-library .session-library-permanent-delete span {
+    display: none;
+  }
+}
+
 @container exercise-library (max-width: 73rem) {
   #sessionPlannerWorkspace .session-exercise-library .session-library-modal-body .session-library-item {
     grid-template-columns: minmax(0, 1fr) 5.75rem auto;

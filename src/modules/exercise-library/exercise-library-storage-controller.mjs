@@ -96,11 +96,11 @@ export function createExerciseLibraryStorageController({
     return stateAdapter.createExerciseBackupEnvelope(exercises);
   }
 
-  function writeSessionPlannerExerciseLibraryToStorage(exercises = [], { warmUpTemplate = false, goalkeeperTemplate = false } = {}) {
+  function writeSessionPlannerExerciseLibraryToStorage(exercises = [], { warmUpTemplate = false, goalkeeperTemplate = false, deleteArchived = false } = {}) {
     const normalizedLibrary = normalizeSessionPlannerExerciseLibraryList(exercises);
     const bridge = win.footballScienceCentralState;
     const usesJournal = bridge?.usesLibraryStorage?.(storageKeys.exercises);
-    if ((warmUpTemplate || goalkeeperTemplate) && bridge?.saveLibrary && !win.platformAuthStore?.isDevMode?.() && !usesJournal) {
+    if ((warmUpTemplate || goalkeeperTemplate || deleteArchived) && bridge?.saveLibrary && !win.platformAuthStore?.isDevMode?.() && !usesJournal) {
       return Promise.resolve(createSafeStorageResult("exercises", normalizedLibrary,
         new Error("An earlier local library version is still pending. Review local library saves first.")));
     }

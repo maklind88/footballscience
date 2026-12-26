@@ -1,4 +1,4 @@
-import { applyLibraryChange, createLibraryChange, libraryRecords, librarySaveKeys } from "./library-save-protocol.mjs";
+import { applyLibraryChange, createLibraryChange, isDeletedLibraryExercise, libraryRecords, librarySaveKeys } from "./library-save-protocol.mjs";
 import { createLibrarySaveStore } from "./library-save-store.mjs";
 
 export function createLibrarySaveClient({ getScope, canWrite, send, store = createLibrarySaveStore(),
@@ -148,6 +148,10 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
     if (!["central", "local"].includes(choice)) return failed("Choose a version to keep.");
     if (choice === "local") {
       const before = baselines.get(row.key).value;
+      if (row.change.records.some(record => isDeletedLibraryExercise(record.after)) &&
+          !applyLibraryChange(before, row.change).ok) {
+        return failed("The exercise changed after deletion was requested. Keep the central version and review the archive.");
+      }
       const records = new Map(libraryRecords(before).map(record => [record.id, record]));
       for (const record of row.change.records) records.set(record.id, record.after);
       const result = await save(row.key, before, JSON.stringify([...records.values()]));

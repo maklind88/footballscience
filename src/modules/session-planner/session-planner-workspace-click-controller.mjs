@@ -89,6 +89,7 @@ export function bindSessionPlannerWorkspaceClickController(deps = {}) {
     closeLibraryExerciseView = () => {},
     deleteLibraryExercise = () => {},
     restoreLibraryExercise = () => {},
+    deleteArchivedExercise = () => {},
     removeExerciseFromLibraryFolder = () => {},
     toggleLibraryFilterOpen = () => {},
     toggleLibraryFilterValue = () => {},
@@ -265,6 +266,7 @@ export function bindSessionPlannerWorkspaceClickController(deps = {}) {
     if (matches(event, "[data-session-view-dialog]")) { closeLibraryExerciseView(); return; }
     if (callIfClosest(event, "[data-session-delete-library-exercise]", (el) => deleteLibraryExercise(el.dataset.sessionDeleteLibraryExercise))) return;
     if (callIfClosest(event, "[data-session-restore-library-exercise]", (el) => restoreLibraryExercise(el.dataset.sessionRestoreLibraryExercise))) return;
+    if (callIfClosest(event, "[data-session-delete-archived-exercise]", (el) => deleteArchivedExercise(el.dataset.sessionDeleteArchivedExercise))) return;
     if (callIfClosest(event, "[data-session-remove-library-exercise-from-folder]", (el) => removeExerciseFromLibraryFolder(el.dataset.sessionRemoveLibraryExerciseFromFolder, el.dataset.sessionRemoveLibraryFolder))) return;
     if (callIfClosest(event, "[data-session-library-filter-toggle]", (el) => toggleLibraryFilterOpen(el.dataset.sessionLibraryFilterToggle))) return;
     if (callIfClosest(event, "[data-session-library-filter-option]", (el) => toggleLibraryFilterValue(el.dataset.sessionLibraryFilterOption, el.dataset.sessionLibraryFilterValue))) return;

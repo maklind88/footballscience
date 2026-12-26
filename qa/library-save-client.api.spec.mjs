@@ -42,6 +42,40 @@ test("record changes preserve colleagues, archives and exact replay",()=>{
  expect(()=>applyLibraryChange("[]",{...change,records:[...change.records,...change.records]})).toThrow();
 });
 
+test("an offline deletion cannot be replayed onto a newly edited or restored exercise", async () => {
+  const { deletedExerciseMarker } = await import("../src/modules/exercise-library/library-save-protocol.mjs");
+  const archived = { ...initial[0], archivedAt: "2026-12-01" };
+  const marker = deletedExerciseMarker(archived, "2026-12-25T00:00:00Z");
+  const h = harness();
+  await h.client.observe(key, text([archived]), 1);
+  h.online(false);
+  expect(await h.client.save(key, text([archived]), text([marker]))).toMatchObject({ saved: true, centrallySaved: false });
+  const [pending] = await h.store.list("owner");
+  const edited = [{ ...archived, title: "Different exercise" }];
+  h.server(edited);
+  h.online(true);
+  await h.client.observe(key, text(edited), 2);
+  await h.client.replay();
+  expect(await h.client.resolvePending(pending, "local", text(edited))).toMatchObject({ saved: false });
+  expect(h.value()).toEqual(edited);
+  expect(h.store.pending.size).toBe(1);
+});
+
+test("backup review ignores deletions in both directions without losing unrelated edits", async () => {
+  const { deletedExerciseMarker } = await import("../src/modules/exercise-library/library-save-protocol.mjs");
+  const { importLibraryRecovery } = await import("../src/modules/exercise-library/library-recovery-import.mjs");
+  const archived = initial.map(row => ({ ...row, archivedAt: "2026-12-01" }));
+  const markers = archived.map(row => deletedExerciseMarker(row, "2026-12-25T00:00:00Z"));
+  const h = harness();
+  await h.client.observe(key, text([markers[0], archived[1]]), 1);
+  const extra = { id: "extra", title: "Another drill" };
+  const value = text([archived[0], markers[1], extra]);
+  const payload = { schema: "football-library-recovery-v1", baselines: [{ scope: "owner", key, value }] };
+  await importLibraryRecovery({ payload, client: h.client, getScope: () => "owner" });
+  const [review] = await h.store.list("owner");
+  expect(review.change.records).toEqual([{ id: extra.id, before: null, after: extra }]);
+});
+
 test("full local storage does not block a confirmed online save",async()=>{
  const h=harness();await h.client.observe(key,text(initial),1);h.store.break(true);
  const result=await h.client.save(key,text(initial),text([{...initial[0],title:"central"},initial[1]]));

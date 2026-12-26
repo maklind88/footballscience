@@ -1305,6 +1305,14 @@ async function protectSessionPlannerExerciseLibraryValue(rawValue, context = {})
 
   const existingEntry = context.previousEntry || await readStateObject(SESSION_EXERCISE_LIBRARY_KEY, { fresh: true });
   const existingLibrary = parseSessionPlannerExerciseLibraryValue(existingEntry?.value);
+  const { isDeletedLibraryExercise } = await import("../src/modules/exercise-library/library-save-protocol.mjs");
+  // Whole-library writes from older tabs cannot delete a record or revive a removed one.
+  if (!context.libraryChange && incomingLibrary.some(isDeletedLibraryExercise)) {
+    const deleted = new Set((existingLibrary || []).filter(isDeletedLibraryExercise).map(row => row.id));
+    if (incomingLibrary.some(row => isDeletedLibraryExercise(row) && !deleted.has(row.id))) {
+      return { ok: false, reason: "Delete archived exercises using a library record change." };
+    }
+  }
   if (!existingLibrary) {
     return { ok: true, value: JSON.stringify(incomingLibrary), merged: false };
   }
@@ -1326,6 +1334,7 @@ async function protectSessionPlannerExerciseLibraryValue(rawValue, context = {})
 
     usedKeys.add(key);
     const existingExercise = existingByKey.get(key);
+    if (isDeletedLibraryExercise(existingExercise)) return existingExercise;
     return existingExercise
       ? chooseNewestSessionPlannerExercise(existingExercise, incomingExercise)
       : incomingExercise;
@@ -4129,6 +4138,7 @@ module.exports = async (req, res) => {
       : await measure("authorize", () => authorizeStateWrite(actor, key, incomingValue, false, {
         previousEntry,
         clientBaseRevision,
+        libraryChange,
       }));
     if (!authorization.ok) {
       return sendJson(res, authorization.status || 403, { ok: false, ...authorization });

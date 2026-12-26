@@ -339,8 +339,9 @@ export function createExerciseLibraryActions(options = {}) {
     appendVersion, getExercises, setExercises, writeExercises, getExerciseById, getEditFields,
     setUiState, completeWrite, rerenderWorkspace, getUniqueTitle,
   });
-  const { archiveExercise, restoreExercise } = createExerciseLibraryArchiveActions({
-    canEdit, confirmAction, showToast, getNow, getUserId, isExerciseArchived, getExercises,
+  const { archiveExercise, restoreExercise, deleteArchivedExercise } = createExerciseLibraryArchiveActions({
+    canEdit, confirmAction: typeof options.confirm === "function" ? options.confirm : () => false,
+    showToast, getNow, getUserId, getScope: options.getScope, isExerciseArchived, getExercises,
     setExercises, writeExercises, completeWrite, rerenderWorkspace,
   });
 
@@ -351,6 +352,7 @@ export function createExerciseLibraryActions(options = {}) {
     cancelFolderEdit,
     commitExercise,
     createFolderFromForm,
+    deleteArchivedExercise,
     duplicateExercise,
     findExerciseIndexByTitle,
     getExerciseComparableSnapshot,

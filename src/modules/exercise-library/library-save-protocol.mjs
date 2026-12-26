@@ -9,6 +9,27 @@ function canonical(value) {
 }
 export const sameLibraryRecord = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 
+// Keep the ID reserved for offline replays without retaining the exercise or its versions.
+export const isDeletedLibraryExercise = row => row?.exerciseKind === "deleted-exercise";
+
+export function deletedExerciseMarker(exercise, deletedAt) {
+  return {
+    id: exercise.id, exerciseKind: "deleted-exercise",
+    archivedAt: new Date(exercise.archivedAt).toISOString(), deletedAt, updatedAt: deletedAt,
+  };
+}
+
+function validDeletion(change, { before, after }) {
+  if (!isDeletedLibraryExercise(before) && !isDeletedLibraryExercise(after)) return true;
+  if (change.key !== librarySaveKeys[0] || change.records.length !== 1 ||
+      !before?.archivedAt || ["goalkeeper", "warm-up"].includes(before.exerciseKind) ||
+      isDeletedLibraryExercise(before) || !isDeletedLibraryExercise(after)) return false;
+  const archived = new Date(before.archivedAt).getTime();
+  return Number.isFinite(archived) && archived !== 0 &&
+    typeof after.deletedAt === "string" && Number.isFinite(Date.parse(after.deletedAt)) &&
+    sameLibraryRecord(after, deletedExerciseMarker(before, after.deletedAt));
+}
+
 export function libraryRecords(value) {
   const records = typeof value === "string" ? JSON.parse(value) : value;
   if (!Array.isArray(records)) throw new Error("Library data must be a record list.");
@@ -28,9 +49,13 @@ export function createLibraryChange(key, beforeValue, afterValue, id) {
   const old = new Map(before.map(row => [row.id, row]));
   const afterIds = new Set(after.map(row => row.id));
   if (before.some(row => !afterIds.has(row.id))) throw new Error("Archive library records instead of deleting them.");
-  return { schema: 1, id, key, records: after.filter(row => !sameLibraryRecord(old.get(row.id) ?? null, row)).map(row => ({
+  const change = { schema: 1, id, key, records: after.filter(row => !sameLibraryRecord(old.get(row.id) ?? null, row)).map(row => ({
     id: row.id, before: old.get(row.id) ?? null, after: row,
   })) };
+  if (change.records.some(record => !validDeletion(change, record))) {
+    throw new Error("Only a single archived exercise can be deleted. Refresh the library before retrying.");
+  }
+  return change;
 }
 
 // Each changed record carries its actual observed predecessor. Unrelated records
@@ -45,6 +70,7 @@ export function applyLibraryChange(value, change) {
         (record.before !== null && record.before?.id !== record.id)) throw new Error("Invalid library record change.");
     libraryRecords([record.after]);
     if (record.before !== null) libraryRecords([record.before]);
+    if (!validDeletion(change, record)) throw new Error("Invalid archived exercise deletion.");
     seen.add(record.id);
     const existing = byId.get(record.id) ?? null;
     if (!sameLibraryRecord(existing, record.before) && !sameLibraryRecord(existing, record.after)) conflicts.push(record.id);

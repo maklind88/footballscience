@@ -1,4 +1,4 @@
-import { createLibraryChange, libraryRecords, librarySaveKeys } from "./library-save-protocol.mjs";
+import { createLibraryChange, isDeletedLibraryExercise, libraryRecords, librarySaveKeys } from "./library-save-protocol.mjs";
 
 // Import is a review operation only. It never replays an old queue or replaces
 // current central data merely because a file was selected.
@@ -15,7 +15,11 @@ export async function importLibraryRecovery({ payload, client, getScope }) {
     if (typeof before !== "string") throw new Error("Load the central library before reviewing this backup.");
     const desired = row.change ? row.change.records.map(record => record.after) : libraryRecords(row.value);
     const combined = new Map(libraryRecords(before).map(record => [record.id, record]));
-    for (const record of libraryRecords(desired)) combined.set(record.id, record);
+    for (const record of libraryRecords(desired)) {
+      // An older backup must neither revive a deletion nor initiate a new one.
+      if (isDeletedLibraryExercise(record) || isDeletedLibraryExercise(combined.get(record.id))) continue;
+      combined.set(record.id, record);
+    }
     const change = createLibraryChange(row.key, before, JSON.stringify([...combined.values()]), "import");
     if (!change.records.length) continue;
     const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([scope, change]))))]

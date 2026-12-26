@@ -331,6 +331,7 @@ export function createSessionPlannerAppRuntimeComposition(deps = {}) {
 
   exerciseLibraryActions = createExerciseLibraryActions({
     canEdit: deps.canEditSessionPlanner,
+    getScope: () => deps.win?.footballScienceCentralState?.getReadScope?.() || "",
     canManageWarmUp: deps.canManageWarmUp,
     isWarmUpBlock: isSessionPlannerWarmUpBlock,
     confirm: (config) => confirmPlatformAction({ win: deps.win, ...config }),

@@ -1,5 +1,6 @@
 import { normalizeGoalkeeperPlan } from "../session-planner/session-goalkeeper-plan.mjs";
 import { warmUpTemplateDetailFields } from "../session-planner/session-planner-warm-up-write.mjs";
+import { isDeletedLibraryExercise } from "./library-save-protocol.mjs";
 
 export const exerciseLibraryModuleId = "exercise-library";
 export const sessionPlannerExerciseLibraryStorageKey = "football-session-exercise-library-v1";
@@ -90,7 +91,7 @@ export function isGoalkeeperLibraryExercise(exercise) {
 }
 
 export function isSpecializedLibraryExercise(exercise) {
-  return isWarmUpLibraryExercise(exercise) || isGoalkeeperLibraryExercise(exercise);
+  return isWarmUpLibraryExercise(exercise) || isGoalkeeperLibraryExercise(exercise) || isDeletedLibraryExercise(exercise);
 }
 
 export function normalizeExerciseLibraryTags(value) {
@@ -212,6 +213,7 @@ export function createExerciseLibraryStateAdapter(options = {}) {
   }
 
   function createExercise(source = {}) {
+    if (isDeletedLibraryExercise(source)) return { ...source };
     const now = getNow();
     const createdAt = normalizeTimestamp(source.createdAt) || now;
     const updatedAt = normalizeTimestamp(source.updatedAt) || createdAt;
@@ -311,13 +313,14 @@ export function createExerciseLibraryStateAdapter(options = {}) {
   function getExercisesByArchiveState(exercises = [], archiveView = "active") {
     const view = archiveView === "archived" ? "archived" : "active";
     return normalizeExercises(exercises).filter((exercise) =>
-      view === "archived" ? isExerciseArchived(exercise) : !isExerciseArchived(exercise)
+      !isDeletedLibraryExercise(exercise) && isExerciseArchived(exercise) === (view === "archived")
     );
   }
 
   function getArchiveCounts(exercises = []) {
     return normalizeExercises(exercises).reduce(
       (counts, exercise) => {
+        if (isDeletedLibraryExercise(exercise)) return counts;
         if (isExerciseArchived(exercise)) {
           counts.archived += 1;
         } else {

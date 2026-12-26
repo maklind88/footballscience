@@ -1,5 +1,6 @@
 import { createSidebarFavorites } from "./sidebar-favorites.mjs";
 import { createSidebarAccount } from "./sidebar-favorites-account.mjs";
+import { mountSettingsWorkspace } from "../profile/settings-workspace.mjs";
 
 const topIconLabels = Object.freeze({
   home: "Home",
@@ -50,6 +51,8 @@ export function createPlatformNavigationController(options = {}) {
   const sidebarPrimaryOrder = Array.isArray(options.sidebarPrimaryOrder) ? options.sidebarPrimaryOrder : [];
   const sidebarMoreOrder = Array.isArray(options.sidebarMoreOrder) ? options.sidebarMoreOrder : [];
   let sidebarMarkup = "";
+  let settings;
+  let settingsFavorites;
   let canReviewCoaches = false;
   const favorites = createSidebarFavorites({
     win, getCurrentUser: options.getCurrentUser, getActiveTeam: options.getActiveTeam,
@@ -115,6 +118,18 @@ export function createPlatformNavigationController(options = {}) {
 
   function visibleSidebarItems(order) {
     return order.map(id => getWorkspaceById(id)).filter(isSidebarWorkspaceVisible);
+  }
+
+  function closeSettings() {
+    settings?.destroy();
+    settings = null;
+    settingsFavorites = null;
+  }
+
+  function toggleSettingsPin(id) {
+    if (getHubState()?.activeWorkspaceId !== "settings") return;
+    const allowed = visibleSidebarItems([...sidebarPrimaryOrder, ...sidebarMoreOrder]);
+    if (favorites.toggle(id, allowed)) refreshSidebar();
   }
 
   function handleSidebarAction(event) {
@@ -188,6 +203,7 @@ export function createPlatformNavigationController(options = {}) {
   win?.addEventListener?.("platform:user-change", event => {
     if (!event.detail?.user) {
       sidebarMarkup = "";
+      closeSettings();
       favorites.reset();
     }
   });
@@ -223,6 +239,7 @@ export function createPlatformNavigationController(options = {}) {
     }
     const repairedState = repairWorkspaceState(getHubState());
     setHubState(repairedState);
+    if (settings && repairedState?.activeWorkspaceId !== "settings") closeSettings();
     let visibleWorkspaces = getVisibleWorkspaces();
     const isPlatformNav = ui.workspaceList.classList.contains("platform-nav");
     if (isPlatformNav) {
@@ -231,6 +248,10 @@ export function createPlatformNavigationController(options = {}) {
         visibleSidebarItems(sidebarMoreOrder),
         repairedState?.activeWorkspaceId,
       );
+      if (repairedState?.activeWorkspaceId === "settings") {
+        settingsFavorites = arranged.favorites;
+        settings?.updateFavorites(settingsFavorites);
+      }
       const markup = renderer.renderWorkspaceList({
         isPlatformNav,
         canReviewCoaches,
@@ -276,6 +297,16 @@ export function createPlatformNavigationController(options = {}) {
       return;
     }
     const workspace = getWorkspaceById(hubState.activeWorkspaceId);
+    if (workspace?.id === "settings") {
+      ui.placeholderTitle.textContent = workspace.title;
+      settings ??= mountSettingsWorkspace({
+        ui, getWorkspaceById, togglePin: toggleSettingsPin,
+        getLabel: getPlatformTopIconLabel, renderIcon: renderer.renderWorkspaceIcon,
+      });
+      settings.updateAccount();
+      settings.updateFavorites(settingsFavorites);
+      return;
+    }
     const content = placeholderContent[workspace?.id] ?? {
       tag: "Workspace",
       title: workspace?.title ?? "Workspace",

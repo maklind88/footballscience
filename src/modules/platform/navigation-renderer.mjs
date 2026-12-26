@@ -151,6 +151,7 @@ export function createPlatformNavigationRenderer(options = {}) {
   }
 
   return {
+    renderWorkspaceIcon: getTopIconSvg,
     renderTopIconMenu,
     renderWorkspaceList,
     renderWorkspaceQuickSwitchOptions,

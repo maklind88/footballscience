@@ -287,13 +287,44 @@
   list-style: none;
 }
 #medicalTeamWorkspace .rehab-custom[open] > summary::before { transform: rotate(45deg); }
-#medicalTeamWorkspace .rehab-custom:not(:has([data-medical-exercise-edit-id]:not([data-medical-exercise-edit-id=""]))) > summary span:last-child,
-#medicalTeamWorkspace .rehab-custom:has([data-medical-exercise-edit-id]:not([data-medical-exercise-edit-id=""])) > summary span:first-child { display: none; }
 #medicalTeamWorkspace .rehab-custom > summary::-webkit-details-marker { display: none; }
 #medicalTeamWorkspace .rehab-session .medical-rehab-program-form {
   padding: 0 var(--rehab-padding) var(--rehab-padding);
   border: 0;
-  border-radius: 8px;
+  border-radius: 0;
+  background: transparent;
+  min-width: 0;
+  gap: .75rem;
+}
+#medicalTeamWorkspace .rehab-session .rehab-exercise:has(> form) {
+  grid-template-columns: minmax(4.5rem, 16%) minmax(0, 1fr);
+  align-items: start;
+  background: var(--medical-surface-muted);
+  box-shadow: inset 3px 0 var(--medical-action);
+}
+#medicalTeamWorkspace .rehab-session .rehab-exercise:has(> form) > :is(.rehab-movement, .rehab-volume, .rehab-row-tools) {
+  display: none;
+}
+#medicalTeamWorkspace .rehab-session .rehab-exercise > form { padding: 0; }
+#medicalTeamWorkspace .rehab-session .medical-rehab-program-form select {
+  appearance: auto;
+  cursor: pointer;
+}
+#medicalTeamWorkspace .rehab-session :is(.medical-rehab-program-note-field, .rehab-form-actions) { grid-column: 1 / -1; }
+#medicalTeamWorkspace .rehab-session .rehab-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+#medicalTeamWorkspace .rehab-session .rehab-form-actions button {
+  padding: .55rem .9rem;
+  min-height: 2.75rem;
+  text-align: center;
+}
+#medicalTeamWorkspace .rehab-session .medical-rehab-program-form :is(input, select, textarea):focus {
+  outline: 2px solid var(--medical-action);
+  outline-offset: 1px;
 }
 
 #medicalTeamWorkspace .rehab-detail .rehab-review {
@@ -428,6 +459,8 @@
   #medicalTeamWorkspace .medical-programs-workspace button.rehab-icon,
   #medicalTeamWorkspace .medical-program-workflow .rehab-row-tools button.rehab-icon { width: 2.75rem; min-height: 2.75rem; }
   #medicalTeamWorkspace .rehab-detail .medical-rehab-program-form { grid-template-columns: minmax(0, 1fr); }
+  #medicalTeamWorkspace .rehab-session .rehab-exercise:has(> form) { grid-template-columns: minmax(0, 1fr); }
+  #medicalTeamWorkspace .rehab-exercise:has(> form) .medical-program-exercise-visual { display: none; }
 }
 @container rehab (max-width: 29rem) {
   #medicalTeamWorkspace .rehab-detail-top { grid-template-columns: 1fr; }

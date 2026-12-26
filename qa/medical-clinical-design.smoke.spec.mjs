@@ -585,7 +585,7 @@ for (const width of [1418, 320]) {
   });
 }
 
-for (const width of [1470, 390, 320]) {
+for (const width of [1470, 820, 390, 320]) {
   test(`Medical incomplete program opens the right dose and review date without writing at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 763 });
     await openMedical(page, { incomplete: true });
@@ -619,6 +619,37 @@ for (const width of [1470, 390, 320]) {
     await expect(form.locator('[name="title"]')).toHaveValue("Controlled strength exercise");
     await expect(form.locator('[name="dose"]')).toBeFocused();
     await expect(form.getByRole("button", { name: "Save changes" })).toBeVisible();
+    const rows = panel.locator(".rehab-exercise");
+    await expect(rows.first().locator("form")).toBeVisible();
+    await expect(panel.locator(".rehab-custom")).toBeHidden();
+    await expectPageFits(page);
+    await page.screenshot({ path: testInfo.outputPath(`inline-dose-${width}.png`) });
+    await form.locator('[name="dose"]').fill("   ");
+    await form.getByRole("button", { name: "Save changes" }).click();
+    await expect(rows.first().locator('[name="dose"]:invalid')).toBeFocused();
+    await form.locator('[name="dose"]').fill("");
+    const editVideo = rows.last().getByRole("button", { name: "Edit Single-leg squat / step-down control" });
+    await editVideo.click();
+    await expect(rows.first().locator("form")).toHaveCount(0);
+    await expect(rows.last().locator('input[name="title"]')).toBeFocused();
+    await form.locator('[name="dose"]').fill("3 x 5");
+    await page.evaluate(async () => {
+      const { renderMedicalTeamWorkspace } = await import("/src/modules/medical/medical-runtime-accessors.mjs");
+      renderMedicalTeamWorkspace();
+    });
+    await expect(rows.last().locator('input[name="dose"]')).toHaveValue("3 x 5");
+    await rows.first().getByRole("button", { name: "Edit Controlled strength exercise" }).click();
+    await page.getByRole("button", { name: "Keep draft", exact: true }).click();
+    await expect(rows.last().locator('input[name="dose"]')).toHaveValue("3 x 5");
+    await setMedicalTheme(page, false);
+    await page.screenshot({ path: testInfo.outputPath(`inline-edit-${width}.png`), animations: "disabled" });
+    await form.getByRole("button", { name: "Cancel" }).click();
+    await expect(editVideo).toBeFocused();
+    await expect(rows.last().locator(".medical-rehab-program-dose")).toHaveText("2 x 5");
+    await panel.getByText("Custom exercise", { exact: true }).click();
+    await expect(form.locator('[name="title"]')).toHaveValue("");
+    await expect(form.getByRole("button", { name: "Add to program" })).toBeVisible();
+    await form.getByRole("button", { name: "Cancel" }).click();
     await panel.getByRole("button", { name: "Set review date" }).click();
     await expect(page.locator('#medicalInjuryPlanForm [name="reviewDate"]')).toBeFocused();
     expect(await read()).toBe(before);

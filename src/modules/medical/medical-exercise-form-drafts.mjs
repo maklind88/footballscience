@@ -1,12 +1,40 @@
 const fields = ["title", "phase", "dose", "focusArea", "detail"];
+const valuesOf = form => Object.fromEntries(fields.map(name => [name, form.elements.namedItem(name)?.value || ""]));
+const initialEdits = new WeakMap();
 const formKey = form => `${form.dataset.medicalBoardExerciseForm}:${Boolean(form.closest("[data-medical-board-editor-overlay]"))}`;
+
+export function hasMedicalExerciseChanges(form) {
+  const start = initialEdits.get(form);
+  const values = valuesOf(form);
+  return start ? fields.some(name => values[name] !== start[name]) : Boolean(values.title || values.dose || values.detail);
+}
+
+// Reuse the program's single form, also when the workspace rebuilds during an edit.
+export function positionMedicalExerciseForm(form, editingId, open, initial) {
+  const session = form.closest(".rehab-session");
+  if (session) {
+    const custom = session.querySelector(".rehab-custom");
+    const row = editingId && Array.from(session.querySelectorAll("[data-rehab-exercise-id]"))
+      .find(item => item.dataset.rehabExerciseId === editingId);
+    (row || custom).append(form);
+    custom.hidden = Boolean(row);
+  }
+  form.dataset.medicalExerciseEditId = editingId;
+  if (editingId) initialEdits.set(form, initial || valuesOf(form));
+  else initialEdits.delete(form);
+  const submit = form.querySelector('[type="submit"]');
+  if (submit) submit.textContent = editingId ? "Save changes" : "Add to program";
+  const details = form.closest("details");
+  if (details) details.open = open;
+}
 
 // Transient, same-scope render preservation. Never writes clinical data or browser storage.
 export function captureMedicalExerciseForms(workspace) {
   return Array.from(workspace.querySelectorAll?.("[data-medical-board-exercise-form]") || []).flatMap(form => {
-    const values = Object.fromEntries(fields.map(name => [name, form.elements.namedItem(name)?.value || ""]));
-    if (!values.title && !values.dose && !values.detail) return [];
-    return [{ key: formKey(form), values, editingId: form.dataset.medicalExerciseEditId || "", open: form.closest("details")?.open || false }];
+    const values = valuesOf(form);
+    const editingId = form.dataset.medicalExerciseEditId || "";
+    if (!editingId && !values.title && !values.dose && !values.detail) return [];
+    return [{ key: formKey(form), values, editingId, initial: initialEdits.get(form), open: Boolean(editingId || form.closest("details")?.open) }];
   });
 }
 
@@ -18,10 +46,11 @@ export function restoreMedicalExerciseForms(workspace, drafts) {
       const field = form.elements.namedItem(name);
       if (field) field.value = value;
     }
-    form.dataset.medicalExerciseEditId = draft.editingId;
-    const button = form.querySelector('[type="submit"]');
-    if (button && draft.editingId) button.textContent = "Save changes";
-    const details = form.closest("details");
-    if (details) details.open = draft.open;
+    if (form.closest("[data-medical-board-editor-overlay]")) {
+      const details = form.closest("details");
+      if (details) details.open = draft.open;
+    } else {
+      positionMedicalExerciseForm(form, draft.editingId, draft.open, draft.initial);
+    }
   }
 }

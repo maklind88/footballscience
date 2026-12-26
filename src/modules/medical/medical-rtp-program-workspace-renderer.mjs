@@ -126,7 +126,7 @@ export function createMedicalRtpProgramWorkspaceRenderer({
     const edit = `data-medical-exercise-edit="${id}" data-medical-exercise-plan="${planId}"`;
     const focus = getRehabFocusArea(exercise.focusArea, exercise.focus, plan.bodyArea).label;
     return `
-<article class="medical-rehab-program-row rehab-exercise">
+<article class="medical-rehab-program-row rehab-exercise" data-rehab-exercise-id="${id}">
   <div class="medical-program-exercise-visual">${catalogExercise && getMedicalExerciseDemonstration(catalogExercise)
     ? renderMedicalExerciseMedia(catalogExercise, escapeHtml)
     : '<span class="rehab-custom-visual" aria-hidden="true"></span>'}</div>
@@ -209,11 +209,15 @@ export function createMedicalRtpProgramWorkspaceRenderer({
         : '<p class="rehab-empty">No exercises assigned</p>'}
     </div>
     <details class="medical-program-add-exercise rehab-custom">
-      <summary><span>Custom exercise</span><span>Edit exercise</span></summary>
+      <summary>Custom exercise</summary>
       <form class="medical-rehab-program-form medical-board-exercise-form" data-medical-board-exercise-form="${escapeHtml(plan.id)}">
       <label>
       <span>Exercise</span>
-      <input name="title" placeholder="Exercise name" autocomplete="off" required maxlength="90" />
+      <input name="title" placeholder="Exercise name" autocomplete="off" required pattern=".*\\S.*" maxlength="90" />
+      </label>
+      <label>
+      <span>Dose</span>
+      <input name="dose" placeholder="Sets, reps, time or distance" autocomplete="off" maxlength="90" required pattern=".*\\S.*" />
       </label>
       <label>
       <span>Phase</span>
@@ -227,10 +231,6 @@ export function createMedicalRtpProgramWorkspaceRenderer({
       </select>
       </label>
       <label>
-      <span>Dose</span>
-      <input name="dose" placeholder="Sets, reps, time or distance" autocomplete="off" maxlength="90" required />
-      </label>
-      <label>
       <span>Focus area</span>
       <select name="focusArea">${renderRehabFocusOptions(defaultFocusKey)}</select>
       </label>
@@ -238,7 +238,10 @@ export function createMedicalRtpProgramWorkspaceRenderer({
       <span>Comment</span>
       <textarea name="detail" rows="2" maxlength="180" placeholder="Technique cue, restrictions or response to monitor"></textarea>
       </label>
-      <button type="submit">Add to program</button>
+      <div class="rehab-form-actions">
+        <button type="button" data-medical-exercise-cancel>Cancel</button>
+        <button type="submit">Add to program</button>
+      </div>
       </form>
     </details>
   </div>

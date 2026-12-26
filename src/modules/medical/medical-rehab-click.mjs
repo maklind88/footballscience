@@ -34,7 +34,7 @@ export function createMedicalRehabClick({
       search.focus();
       return;
     }
-    if (event.target.closest("[data-medical-exercise-detail], [data-medical-exercise-watch], [data-medical-exercise-play], [data-medical-exercise-back], [data-medical-exercise-use], [data-medical-exercise-edit]")) {
+    if (event.target.closest("[data-medical-exercise-detail], [data-medical-exercise-watch], [data-medical-exercise-play], [data-medical-exercise-back], [data-medical-exercise-use], [data-medical-exercise-edit], [data-medical-exercise-cancel]")) {
       await exerciseWorkflow.handleClick(event);
       return;
     }

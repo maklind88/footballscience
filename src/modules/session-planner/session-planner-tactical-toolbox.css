@@ -42,6 +42,10 @@
   gap: .3125rem;
 }
 
+:is(#sessionPlannerWorkspace, .session-library-board-host) :is([data-tool-group="movement"], [data-tool-group="equipment"]) .session-tacticalboard-tool-row {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-toolbox .session-tactical-tool-button {
   position: relative;
   grid-template-columns: minmax(0, 1fr);
@@ -108,8 +112,12 @@
   height: 1.375rem;
 }
 
-:is(#sessionPlannerWorkspace, .session-library-board-host) [data-session-tactical-tool="pass"] .session-tactical-tool-icon {
+:is(#sessionPlannerWorkspace, .session-library-board-host) :is([data-session-tactical-tool="pass"], [data-session-tactical-tool="lofted"]) .session-tactical-tool-icon {
   color: var(--fs-info);
+}
+
+:is(#sessionPlannerWorkspace, .session-library-board-host) [data-session-tactical-tool="cross"] .session-tactical-tool-icon {
+  color: #6241d3;
 }
 
 :is(#sessionPlannerWorkspace, .session-library-board-host) [data-session-tactical-tool="shot"] .session-tactical-tool-icon {

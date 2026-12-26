@@ -490,3 +490,35 @@ body.is-dark-mode .session-tacticalboard-modal [data-session-tactical-rotate-han
     min-height: 2.75rem;
   }
 }
+
+/* Scale the two training aids with the pitch, including thumbnails and print.
+   Both the ladder and its rotation grip use the same local unit. */
+.session-visual-board .session-tactical-html-layer:has(> .session-tactical-agility) {
+  --session-agility-unit: clamp(14px, 2.75cqw, 24px);
+  --session-ladder-grip: calc(-1.67 * var(--session-agility-unit) - 1.4rem);
+  container-type: size;
+}
+
+.session-visual-board.session-training-view .session-tactical-html-layer:has(> .session-tactical-agility) {
+  --session-agility-unit: clamp(14px, 5cqw / var(--training-scale), 34px);
+}
+
+.session-visual-board .session-tactical-marker.session-tactical-agility {
+  transform: translate(-50%, -50%) rotate(var(--session-tactical-rotation));
+  width: calc(1.4 * var(--session-agility-unit));
+  height: var(--session-agility-unit);
+  border-radius: 3px;
+}
+
+.session-visual-board .session-tactical-marker.session-tactical-ladder {
+  width: calc(.88 * var(--session-agility-unit));
+  height: calc(3.34 * var(--session-agility-unit));
+}
+
+.session-tactical-agility svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1px 1px #101c3240);
+  pointer-events: none;
+}

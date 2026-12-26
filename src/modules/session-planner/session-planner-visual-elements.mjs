@@ -1,3 +1,4 @@
+import { agilityKind, canRotateEquipment, renderAgilityEquipment } from "./session-planner-tactical-agility.mjs";
 import { renderTacticalStroke, tacticalStrokeKind } from "./session-planner-tactical-strokes.mjs";
 import { getTacticalPlayerDisplay } from "./session-planner-tactical-player-identity.mjs";
 import { renderTacticalBoardSvgElement } from "../tactical-board/index.mjs";
@@ -39,6 +40,7 @@ export function createSessionPlannerVisualElements({
       text: "Text",
     };
     const preset = tacticalStrokeKind(element);
+    if (preset === "lofted" || agilityKind(element)) return element.label;
     if (preset) return preset[0].toUpperCase() + preset.slice(1);
     const baseLabel = labels[element.type] || "Tactical object";
     const identityName = getTacticalPlayerDisplay(element).name;
@@ -98,11 +100,16 @@ export function createSessionPlannerVisualElements({
     const x = Number.isFinite(Number(element.x)) ? Number(element.x) : 50;
     const y = Number.isFinite(Number(element.y)) ? Number(element.y) : 50;
     const color = normalizeTacticalColor(element.color, getDefaultTacticalColor(element.type));
-    const rotation = isSessionPlannerTacticalGoalType(element.type) ? normalizeTacticalRotation(element.rotation) : 0;
+    const rotation = canRotateEquipment(element, isSessionPlannerTacticalGoalType) ? normalizeTacticalRotation(element.rotation) : 0;
     const style = `left: ${x}%; top: ${y}%; --session-tactical-color: ${escapeHtml(color)}; --session-tactical-rotation: ${rotation}deg;`;
     const dataAttribute = `data-session-tactical-element-id="${escapeHtml(element.id)}"`;
     const accessibilityAttributes = getSessionPlannerTacticalElementAccessibilityAttributes(element);
     const selectedClass = isSessionPlannerTacticalElementSelected(element.id) ? " is-selected" : "";
+    const kind = agilityKind(element);
+    if (kind) {
+      return `<span class="session-tactical-marker session-tactical-agility session-tactical-${kind}${selectedClass}"
+        ${dataAttribute} ${accessibilityAttributes} style="${style}">${renderAgilityEquipment(kind)}</span>`;
+    }
     const equipmentIcon = editor ? options.renderEditorEquipmentIcon?.(element.type) : "";
     if (equipmentIcon) {
       return `

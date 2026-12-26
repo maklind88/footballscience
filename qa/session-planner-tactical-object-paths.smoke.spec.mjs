@@ -28,27 +28,88 @@ async function openBoard(page) {
 const read = page => page.evaluate(({ key, date }) =>
   JSON.parse(localStorage.getItem(key)).sessions[date].blocks[0].tacticalElements, { key, date });
 
-async function moveMarker(page, session, marker) {
-  const box = await marker.boundingBox();
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
+async function drag(page, session, x, y, dx, dy) {
   if (session) {
     const send = (type, touchPoints) => session.send("Input.dispatchTouchEvent", { type, touchPoints });
     await send("touchStart", [{ x, y }]);
-    await send("touchMove", [{ x: x + 20, y: y + 10 }]);
-    await send("touchMove", [{ x: x + 40, y: y + 20 }]);
+    await send("touchMove", [{ x: x + dx / 2, y: y + dy / 2 }]);
+    await send("touchMove", [{ x: x + dx, y: y + dy }]);
     await send("touchEnd", []);
   } else {
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(x + 40, y + 20, { steps: 5 });
+    await page.mouse.move(x + dx, y + dy, { steps: 5 });
     await page.mouse.up();
   }
 }
 
+async function moveMarker(page, session, marker) {
+  const box = await marker.boundingBox();
+  await drag(page, session, box.x + box.width / 2, box.y + box.height / 2, 40, 20);
+}
+
+const agilityTools = [["hurdle", "Hurdle"], ["ladder", "Agility ladder"]];
+
 for (const touch of [false, true]) {
   test.describe(touch ? "touch placement" : "mouse placement", () => {
     test.use({ hasTouch: touch });
+    test("agility equipment moves, turns and keeps its artwork on reload and in print", async ({ page }) => {
+      const session = touch ? await page.context().newCDPSession(page) : null;
+      const board = await openBoard(page);
+      const canvas = board.locator("[data-session-tactical-canvas]");
+      const viewport = board.locator("[data-session-tactical-canvas-wrap]");
+      const bounds = await viewport.boundingBox();
+      const pitch = await canvas.boundingBox();
+      for (const [i, [tool, label]] of agilityTools.entries()) {
+        const button = board.locator(`[data-session-tactical-tool="${tool}"]`);
+        const x = Math.round(bounds.x + bounds.width * (.32 + i * .35));
+        const y = Math.round(bounds.y + bounds.height * .5);
+        if (touch) {
+          await button.tap();
+          await page.touchscreen.tap(x, y);
+        } else {
+          await button.click();
+          await page.mouse.dblclick(x, y);
+        }
+        const marker = canvas.locator(`.session-tactical-${tool}`);
+        await expect(marker.locator("svg")).toBeVisible();
+        const placed = await read(page);
+        expect(placed).toHaveLength(i + 1);
+        expect(placed[i]).toMatchObject({ type: "gate", label });
+        await moveMarker(page, session, marker);
+        const moved = (await read(page))[i];
+        expect((moved.x - placed[i].x) * pitch.width / 100).toBeCloseTo(40, -1);
+        expect((moved.y - placed[i].y) * pitch.height / 100).toBeCloseTo(20, -1);
+
+        const handle = canvas.locator("[data-session-tactical-rotate-handle]");
+        await expect(handle).toBeVisible();
+        const grip = await handle.boundingBox();
+        const sx = grip.x + grip.width / 2;
+        const sy = grip.y + grip.height / 2;
+        const cx = pitch.x + pitch.width * moved.x / 100;
+        const cy = pitch.y + pitch.height * moved.y / 100;
+        // Turn the grip a quarter turn clockwise around the marker.
+        await drag(page, session, sx, sy, cx - (sy - cy) - sx, cy + (sx - cx) - sy);
+        const turned = (await read(page))[i];
+        expect(turned.rotation).toBeCloseTo(90, -1);
+        expect(turned).toMatchObject({ id: moved.id, x: moved.x, y: moved.y });
+        expect(await viewport.boundingBox()).toEqual(bounds);
+      }
+      const saved = await read(page);
+      await page.reload();
+      await page.locator("[data-session-open-tacticalboard]").click();
+      expect(await read(page)).toEqual(saved);
+      for (const [tool] of agilityTools) await expect(canvas.locator(`.session-tactical-${tool} svg`)).toBeVisible();
+      await board.locator("[data-session-close-tacticalboard]").click();
+      await page.locator("[data-session-open-print]").click();
+      for (const [i, [tool]] of agilityTools.entries()) {
+        const marker = page.locator(`.session-print-document .session-tactical-${tool}`);
+        await expect(marker.locator("svg")).toBeVisible();
+        const rotation = await marker.evaluate(node => getComputedStyle(node).getPropertyValue("--session-tactical-rotation").trim());
+        expect(rotation).toBe(`${saved[i].rotation}deg`);
+      }
+    });
+
     test("each player and equipment tool places once, moves and survives reload", async ({ page }) => {
       const errors = [];
       page.on("pageerror", e => errors.push(e.message));

@@ -1,9 +1,13 @@
+import { renderAgilityEquipment } from "./session-planner-tactical-agility.mjs";
 import { isSessionPlannerTacticalPlacementTool } from "./session-planner-tactical-placement-helpers.mjs";
 import { renderTacticalFootball, renderTacticalMiniGoal } from "./session-planner-tactical-symbols.mjs";
 
 // Each row groups tools by the mark they make, in the same order as keyboard navigation.
 const plannerGroups = [
-  { id: "movement", label: "Movement", tools: ["pass", "run", "arrow", "dribble", "shot", "curve"] },
+  { id: "movement", label: "Movement", tools: [
+    "pass", "lofted", "cross", "shot",
+    "run", "dribble", "arrow", "curve",
+  ] },
   { id: "draw", label: "Drawing", tools: [
     "line", "dashed-line", "measure",
     "zone", "dashed-zone", "ellipse",
@@ -19,10 +23,17 @@ export function createPlannerToolGroups(groups, labels) {
   const planner = plannerGroups.map(({ tools, ...group }) => ({
     ...group, tools: tools.map(tool => [tool, labels.get(tool)]),
   }));
-  return [...planner, ...groups.filter(group => group.id === "equipment")];
+  const equipment = groups.find(group => group.id === "equipment");
+  if (equipment) planner.push({
+    ...equipment,
+    tools: [...equipment.tools, ["hurdle", labels.get("hurdle")], ["ladder", labels.get("ladder")]],
+  });
+  return planner;
 }
 
 const art = {
+  lofted: '<circle cx="3.5" cy="17.5" r="1.75" fill="currentColor"/><path d="M4 13Q11-3 20 16" stroke-dasharray="2 3"/><path d="m14 15 7 3 1-7"/>',
+  cross: '<path d="M3 20Q3 3 21 8M16 2l5 6-6 4"/>',
   pass: '<circle cx="3" cy="19" r="2" fill="currentColor" stroke="none"/><path d="M7 16 21 5" stroke-dasharray="2.6 3.3"/><path d="M14 5h7l-1 7"/>',
   run: '<path d="M3 20Q3 6 21 6m-5-4 5 4-4 5"/>',
   arrow: '<path d="M4 20 20 4M12 4h8v8"/>',
@@ -49,6 +60,7 @@ const art = {
 const players = { "blue-player": "#177eef", "red-player": "#ec414d", "neutral-player": "#f5b614" };
 
 export function renderPlannerToolIcon(tool) {
+  if (tool === "ladder" || tool === "hurdle") return renderAgilityEquipment(tool, true);
   if (tool === "ball" || tool === "ball-pile") return renderTacticalFootball(tool === "ball-pile");
   if (tool === "mini-goal") return renderTacticalMiniGoal({ icon: true });
   const player = players[tool];
@@ -68,6 +80,7 @@ function plannerToolHint(tool) {
 }
 
 export function renderTacticalTools({ groups, activeTool, showHints, renderIcon, escapeHtml }) {
+  const shortLabels = { lofted: "Lofted", ladder: "Ladder", "big-goal": "11v11" };
   function button([tool, label]) {
     const selected = activeTool === tool;
     const title = showHints ? `${label} · ${plannerToolHint(tool)}` : label;
@@ -75,7 +88,7 @@ export function renderTacticalTools({ groups, activeTool, showHints, renderIcon,
         data-session-tactical-tool="${escapeHtml(tool)}" title="${escapeHtml(title)}"
         aria-label="${escapeHtml(label)}" aria-pressed="${selected}">
       <span class="session-tactical-tool-icon" aria-hidden="true">${renderIcon(tool)}</span>
-      <span class="session-tactical-tool-label">${escapeHtml(label)}</span>
+      <span class="session-tactical-tool-label">${escapeHtml(showHints ? shortLabels[tool] || label : label)}</span>
     </button>`;
   }
 

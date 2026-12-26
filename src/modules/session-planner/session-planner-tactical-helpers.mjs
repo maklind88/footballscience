@@ -1,4 +1,4 @@
-import { tacticalStrokePreset } from "./session-planner-tactical-strokes.mjs";
+import { aerialControlPoint, tacticalStrokePreset } from "./session-planner-tactical-strokes.mjs";
 import { defaultClamp } from "./session-planner-defaults.mjs";
 import { getTacticalPlayerIdentityFields, normalizeTacticalPlayerLabel } from "./session-planner-tactical-player-identity.mjs";
 
@@ -48,6 +48,10 @@ export function createSessionPlannerTacticalHelpers(options = {}) {
       ellipse: "#22c55e",
       arrow: "#111827",
       pass: "#2563eb",
+      lofted: "#2563eb",
+      cross: "#4930b7",
+      hurdle: "#f97316",
+      ladder: "#ffbd25",
       run: "#111827",
       shot: "#d92d20",
       line: "#111827",
@@ -118,7 +122,7 @@ export function createSessionPlannerTacticalHelpers(options = {}) {
   }
 
   function getDefaultTacticalLineStyle(type = "line") {
-    if (type === "pass" || type === "dashed-line" || type === "dashed-zone") {
+    if (type === "pass" || type === "lofted" || type === "dashed-line" || type === "dashed-zone") {
       return "dashed";
     }
     if (type === "freehand") {
@@ -171,8 +175,10 @@ export function createSessionPlannerTacticalHelpers(options = {}) {
       lineWidth: lineState.lineWidth,
       lineStyle: lineState.lineStyle || getDefaultTacticalLineStyle(type),
     };
-    if (type === "curve") {
-      const controlPoint = elementOptions.controlPoint || getSessionPlannerTacticalDefaultCurveControlPoint(from, to);
+    if (element.type === "curve") {
+      const controlPoint = elementOptions.controlPoint || (type === "curve"
+        ? getSessionPlannerTacticalDefaultCurveControlPoint(from, to)
+        : aerialControlPoint(type, from, to, getSessionPlannerTacticalPitchModeOption(getSelectedBlock()?.tacticalPitchMode)));
       element.controlX = controlPoint.x;
       element.controlY = controlPoint.y;
     }

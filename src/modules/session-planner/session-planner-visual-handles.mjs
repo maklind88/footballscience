@@ -1,3 +1,5 @@
+import { agilityKind, canRotateEquipment } from "./session-planner-tactical-agility.mjs";
+
 export function createSessionPlannerVisualHandles({
   clamp, clearSessionPlannerTacticalNumberPickerElementId, escapeHtml,
   getSessionPlannerTacticalElementAccessibleLabel, getSessionPlannerTacticalEndpointCoordinates,
@@ -32,13 +34,14 @@ export function createSessionPlannerVisualHandles({
   `;
   }
   function renderSessionPlannerTacticalRotationHandle(element) {
-    if (!isSessionPlannerTacticalGoalType(element?.type)) {
+    if (!canRotateEquipment(element, isSessionPlannerTacticalGoalType)) {
       return "";
     }
     const x = Number.isFinite(Number(element.x)) ? clamp(Number(element.x), 0, 100) : 50;
     const y = Number.isFinite(Number(element.y)) ? clamp(Number(element.y), 0, 100) : 50;
     const rotation = normalizeTacticalRotation(element.rotation);
-    const offset = element.type === "big-goal" ? "var(--session-big-goal-grip, -3.05rem)" : "-2.5rem";
+    const offset = element.type === "big-goal" ? "var(--session-big-goal-grip, -3.05rem)"
+      : agilityKind(element) === "ladder" ? "var(--session-ladder-grip)" : "-2.5rem";
     return `
     <button
       type="button"

@@ -1,3 +1,4 @@
+import { tacticalEquipmentPreset } from "./session-planner-tactical-agility.mjs";
 import { createSessionPlannerTacticalSelectionHelpers } from "./session-planner-tactical-selection-helpers.mjs";
 import { createSessionPlannerTacticalTransformHelpers } from "./session-planner-tactical-transform-helpers.mjs";
 import {
@@ -305,7 +306,7 @@ export function createSessionPlannerTacticalController(deps = {}) {
       return true;
     }
     addSessionPlannerTacticalElement({
-      type: local.sessionPlannerTacticalTool,
+      ...tacticalEquipmentPreset(local.sessionPlannerTacticalTool),
       x,
       y,
       color: local.sessionPlannerTacticalColor,

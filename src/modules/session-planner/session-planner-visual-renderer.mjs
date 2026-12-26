@@ -67,6 +67,7 @@ const plannerToolLabels = new Map([
   ...defaultToolLabels, ["freehand", "Freehand"], ["dashed-line", "Dashed line"],
   ["dashed-zone", "Dashed box"], ["ball-pile", "Ball pile"],
   ["dribble", "Dribble"], ["shot", "Shot"], ["measure", "Measure"],
+  ["lofted", "Lofted pass"], ["cross", "Cross"], ["hurdle", "Hurdle"], ["ladder", "Agility ladder"],
 ]);
 const plannerGroups = createPlannerToolGroups(tacticalToolGroups, plannerToolLabels);
 

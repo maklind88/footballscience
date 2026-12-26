@@ -1,3 +1,4 @@
+import { canRotateEquipment } from "./session-planner-tactical-agility.mjs";
 import { finishSessionPlannerTacticalDraftLine } from "./session-planner-tactical-line-interaction-helpers.mjs";
 import {
   getSessionPlannerTacticalKeyboardStep,
@@ -103,7 +104,7 @@ export function createSessionPlannerTacticalInteractionController(deps = {}) {
       return true;
     }
     if (rotateTrigger) {
-      if (!isGoalType(element.type)) {
+      if (!canRotateEquipment(element, isGoalType)) {
         return false;
       }
       const rotationStep = event.shiftKey ? 15 : 5;
@@ -191,7 +192,7 @@ export function createSessionPlannerTacticalInteractionController(deps = {}) {
     const rotateTrigger = event.target.closest?.("[data-session-tactical-rotate-handle]");
     if (rotateTrigger && localState.sessionPlannerTacticalTool !== "remove") {
       const element = getElementById(rotateTrigger.dataset.sessionTacticalElementId);
-      if (!isGoalType(element?.type)) {
+      if (!canRotateEquipment(element, isGoalType)) {
         return;
       }
       event.preventDefault();
@@ -339,7 +340,7 @@ export function createSessionPlannerTacticalInteractionController(deps = {}) {
       }
       if (dragState.rotate) {
         const element = getElementById(dragState.elementId);
-        if (isGoalType(element?.type)) {
+        if (canRotateEquipment(element, isGoalType)) {
           const rotation = normalizeRotation(dragState.initialRotation
             + getRotationFromEvent(event, element, rect) - dragState.startAngle);
           if (rotation === normalizeRotation(element.rotation)) return;

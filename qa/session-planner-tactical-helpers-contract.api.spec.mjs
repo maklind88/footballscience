@@ -236,3 +236,26 @@ test("shared Tactical Board core applies SVG geometry to live board elements", (
   expect(getTacticalBoardKeyboardNudge("ArrowLeft", { step: 1 })).toEqual({ x: -1, y: 0 });
   expect(getTacticalBoardKeyboardNudge("ArrowDown", { shiftKey: true, largeStep: 5 })).toEqual({ x: 0, y: 5 });
 });
+
+test("aerial tools mirror crosses toward the goal and keep control points on the pitch", () => {
+  for (const mode of sessionPlannerTacticalPitchModeOptions) {
+    const helpers = createHelpers({ getSelectedBlock: () => ({ tacticalPitchMode: mode.key }) });
+    const point = (across, depth) => mode.landscape ? { x: depth, y: across } : { x: across, y: depth };
+    const depth = mode.key === "defending-half" ? 88 : 12;
+    const from = point(6, depth);
+    const target = point(50, depth);
+    const left = helpers.createLineElement("cross", from, target);
+    const right = helpers.createLineElement("cross", point(94, depth), target);
+    expect(left).toMatchObject({ type: "curve", label: "Cross", lineStyle: "solid" });
+    const goalAxis = mode.landscape ? "controlX" : "controlY";
+    expect(left[goalAxis]).toBeCloseTo(right[goalAxis]);
+    if (depth > 50) expect(left[goalAxis]).toBeGreaterThan(depth);
+    else expect(left[goalAxis]).toBeLessThan(depth);
+    const loft = helpers.createLineElement("lofted", from, target);
+    expect(loft).toMatchObject({ type: "curve", label: "Lofted pass", lineStyle: "dashed" });
+    for (const arc of [loft, left, right]) {
+      expect(Math.min(arc.controlX, arc.controlY)).toBeGreaterThan(0);
+      expect(Math.max(arc.controlX, arc.controlY)).toBeLessThan(100);
+    }
+  }
+});

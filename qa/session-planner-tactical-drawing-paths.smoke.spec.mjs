@@ -103,6 +103,62 @@ for (const gesture of ["drag", "click", "tap"]) test.describe(gesture, () => {
     }
     expect(errors).toEqual([]);
   });
+
+  test("Lofted pass and Cross create editable arcs from two endpoints", async ({ page }) => {
+    const { board, canvas, bounds, errors, saved, tool } = await openDrawing(page);
+    const aerial = [["Lofted pass", "lofted"], ["Cross", "cross"]];
+    const pick = (x, y) => gesture === "tap" ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+    const y = Math.round(bounds.y + bounds.height * .56);
+    for (const [i, [name, type]] of aerial.entries()) {
+      const from = [Math.round(bounds.x + bounds.width * (i ? .84 : .16)), y];
+      const to = [Math.round(bounds.x + bounds.width * (i ? .57 : .43)), y];
+      if (gesture === "tap") await tool(name).tap();
+      else await tool(name).click();
+      if (gesture === "drag") await drag(page, from, to);
+      else {
+        await pick(...from);
+        expect(await saved()).toHaveLength(i);
+        await pick(...to);
+      }
+      const mark = markFor(canvas, type);
+      await expect(mark).toBeInViewport();
+      const items = await saved();
+      expect(items).toHaveLength(i + 1);
+      const arc = items[i];
+      expect(arc).toMatchObject({ type: "curve", controlX: expect.any(Number), controlY: expect.any(Number) });
+      expect(Math.abs(arc.controlY - arc.y)).toBeGreaterThan(.1);
+      const paths = mark.locator("path");
+      const geometry = () => paths.evaluateAll(nodes => nodes.map(node => node.getAttribute("d")).join(" "));
+      const before = await geometry();
+      expect(before).toMatch(/[QC]/i);
+      expect(before).not.toMatch(/NaN|Infinity/);
+      if (gesture === "drag") {
+        const control = canvas.locator('[data-session-tactical-handle="control"]');
+        await expect(control).toBeInViewport();
+        const box = await control.boundingBox();
+        const cx = box.x + box.width / 2;
+        const cy = box.y + box.height / 2;
+        await drag(page, [cx, cy], [cx, cy - 24]);
+        const edited = (await saved())[i];
+        expect(edited).toMatchObject({ id: arc.id, x: arc.x, y: arc.y, x2: arc.x2, y2: arc.y2 });
+        expect(edited.controlY).toBeLessThan(arc.controlY);
+        expect(await geometry()).not.toBe(before);
+      }
+    }
+    expect(await board.locator("[data-session-tactical-canvas-wrap]").boundingBox()).toEqual(bounds);
+    if (gesture === "drag") {
+      const edited = await saved();
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.locator("[data-session-open-tacticalboard]").click();
+      for (const [, type] of aerial) await expect(markFor(canvas, type)).toBeVisible();
+      expect(await saved()).toEqual(edited);
+      await board.locator("[data-session-close-tacticalboard]").click();
+      await page.locator("[data-session-open-print]").click();
+      const print = page.locator(".session-print-document");
+      for (const [, type] of aerial) await expect(print.locator(".session-tactical-" + type)).toBeVisible();
+    }
+    expect(errors).toEqual([]);
+  });
 });
 
 test("a freehand line and coaching text are independently erasable", async ({ page }) => {

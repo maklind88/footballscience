@@ -1126,6 +1126,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
     });
     const reviewStorage = () => openStorageHealth({
       reviewStorage,
+      hasSaveWarning: () => ui.dataSafetyStatus?.classList.contains("is-error"),
       getScoutingConflict: () => scoutingConflict(readManifest(), getCentralStateBridge()?.getStatus?.()),
       readScoutingForReview: () => getCentralStateBridge()?.readScoutingForReview?.(),
       applyReviewedScouting: async ({ scope, current, copy, id }) => {

@@ -209,6 +209,7 @@ test("Settings reuses the staff notification and storage dialogs", async ({ page
   await storage.getByRole("button", { name: "Close storage health" }).click();
   await expect(storage).toBeHidden();
   await expect(view).toBeVisible();
+  await expect(view.locator('[data-settings-action="storage"]')).toBeFocused();
 });
 
 test("Club links use normal workspace navigation and retain one set of header tools", async ({ page, baseURL }) => {

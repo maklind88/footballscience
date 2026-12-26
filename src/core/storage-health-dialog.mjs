@@ -1,3 +1,4 @@
+import { createStorageView } from "./storage-health-view.mjs";
 import { collectStorageHealth } from "./storage-health-report.mjs";
 import { mountHistoryControl } from "./storage-history-control.mjs";
 import { mountStorageUpgradeGuide } from "./storage-upgrade-guide.mjs";
@@ -13,9 +14,8 @@ export async function openStorageHealth(options) {
   const dialog = doc.createElement("dialog");
   dialog.dataset.storageHealth = "";
   dialog.setAttribute("aria-label", "Storage health");
-  const title = doc.createElement("h2"); title.textContent = "Storage health";
-  const status = doc.createElement("p"); status.setAttribute("role", "status"); status.textContent = "Checking storage...";
-  const content = doc.createElement("div");
+  const view = createStorageView(doc, dialog);
+  const { status, close, forecast, upgrade } = view;
   const win = doc.defaultView;
   let invalidated = false;
   let disposeUpgradeGuide = () => {};
@@ -27,8 +27,7 @@ export async function openStorageHealth(options) {
     disposeAutoArchive();
     stopHistory();
     disposeUpgradeGuide();
-    content.replaceChildren();
-    status.textContent = "Account or team changed. Reopen this check.";
+    view.message("Account or team changed. Reopen this check.");
   };
   const isCurrent = () => !invalidated && getScope() === scope &&
     (!access || (options.getSnapshotScope() === scope && options.getSnapshotActor() === actorId));
@@ -43,9 +42,7 @@ export async function openStorageHealth(options) {
   }
   win?.addEventListener('platform:user-change', onUserChange);
   const scopeTimer = win?.setInterval(() => { if (!isCurrent()) invalidate(); }, 250);
-  const close = doc.createElement("button"); close.type = "button"; close.textContent = "Close storage health";
-  close.addEventListener("click", () => dialog.close());
-  dialog.append(title, status, content, close); doc.body.append(dialog);
+  doc.body.append(dialog);
   dialog.addEventListener("close", () => {
     disposeAutoArchive();
     stopHistory();
@@ -57,12 +54,20 @@ export async function openStorageHealth(options) {
   const report = await collectStorageHealth({ ...options, scope });
   if (!dialog.isConnected || !dialog.open) return;
   if (!isCurrent()) { invalidate(); return; }
-  const forecast = doc.createElement("section");
+  view.show();
   import("./storage-forecast-monitor.mjs").then(({ inspectForecast }) =>
     inspectForecast({ host: forecast, report, indexedDB: options.indexedDB,
       current: () => dialog.open && isCurrent(), review: scope && options.reviewStorage })
   ).catch(() => { if (dialog.open && isCurrent()) forecast.textContent = "Storage forecast unavailable."; });
-  const add = (text) => { const p = doc.createElement("p"); p.textContent = text; content.append(p); };
+  const paragraph = host => text => {
+    const p = doc.createElement("p");
+    p.textContent = text;
+    host.append(p);
+  };
+  const warn = paragraph(view.alerts);
+  const local = paragraph(view.local);
+  const library = paragraph(view.library);
+  const history = paragraph(view.databases);
   const size = value => value === null ? "Unavailable" : `${(value / 1024 / 1024).toFixed(2)} MiB`;
   if (scope && options.getSnapshotScope?.() === scope) {
     const current = () => dialog.open && isCurrent() && options.getSnapshotScope() === scope;
@@ -87,10 +92,10 @@ export async function openStorageHealth(options) {
         if (current()) notice.textContent = "Could not check open tabs. Reopen Storage health and try again.";
       } finally { tabs.disabled = false; }
     });
-    content.append(tabs, notice, inspect, progress);
+    view.tool(tabs, "tabs", notice);
+    view.tool(inspect, "images", progress);
     if (access && win?.navigator?.locks?.request && win.crypto?.subtle && win.CompressionStream && win.DecompressionStream) {
-      const host = doc.createElement("div");
-      content.append(host);
+      const host = view.archive;
       import("./browser-auto-archive-ui.mjs").then(({ mountAutoArchive }) => {
         if (current()) disposeAutoArchive = mountAutoArchive({ win, scope, current, host });
       }).catch(() => { if (current()) host.textContent = "Automatic archiving unavailable."; });
@@ -107,65 +112,79 @@ export async function openStorageHealth(options) {
       } finally { inspect.disabled = false; }
     });
   }
-  if (report.pendingModules.length) add(`Waiting for confirmation · ${report.pendingModules.join(", ")}`);
+  if (report.pendingModules.length) warn(`Waiting for confirmation · ${report.pendingModules.join(", ")}`);
   const review = options.getTransferRoomReview?.();
-  if (review) add(review);
-  for (const label of options.getBudgetedModules?.() || []) {
-    add(`${label} loaded from the server. This copy stays in memory to leave room for edits. Online access is needed to reload it.`);
-  }
-  for (const label of options.getOnlineOnlyModules?.() || []) {
-    add(`${label} loaded from the server. The browser cache is full, so this copy is available online only.`);
+  if (review) warn(review);
+  const budgeted = options.getBudgetedModules?.() || [];
+  const online = options.getOnlineOnlyModules?.() || [];
+  if (budgeted.length || online.length) {
+    const details = doc.createElement("details"), summary = doc.createElement("summary");
+    summary.textContent = "Online access needed to reload " + [...budgeted, ...online].join(", ");
+    details.append(summary);
+    view.connection.append(details);
+    const explain = paragraph(details);
+    for (const label of budgeted) {
+      explain(`${label} loaded from the server. This copy stays in memory to leave room for edits. Online access is needed to reload it.`);
+    }
+    for (const label of online) {
+      explain(`${label} loaded from the server. The browser cache is full, so this copy is available online only.`);
+    }
   }
   const localReports = options.getLocalSaveReports?.() || [];
   for (const { label, quota, confirmedWriteAttempt } of localReports) {
-    if (!quota) add(`${label} · Local save not confirmed.`);
-    else if (confirmedWriteAttempt) add(`${label} · A local save failed because browser storage was full.`);
-    else add(`${label} · An earlier copy did not fit in browser storage. The previous version did not distinguish a cache refresh from an edit.`);
+    if (!quota) warn(`${label} · Local save not confirmed.`);
+    else if (confirmedWriteAttempt) warn(`${label} · A local save failed because browser storage was full.`);
+    else warn(`${label} · An earlier copy did not fit in browser storage. The previous version did not distinguish a cache refresh from an edit.`);
   }
   if (localReports.length) {
-    add("If you edited one of these modules, keep that tab open and check your changes there. Loading a server copy does not confirm those edits.");
+    warn("If you edited one of these modules, keep that tab open and check your changes there. Loading a server copy does not confirm those edits.");
   }
-  add(`Local browser storage: approximately ${size(report.approximateUtf16Bytes)} across ${report.entries} entries.`);
+  local(`Local browser storage: approximately ${size(report.approximateUtf16Bytes)} across ${report.entries} entries.`);
   const list = doc.createElement("ul");
   for (const row of report.modules) { const item = doc.createElement("li"); item.textContent = `${row.label}: ${size(row.approximateUtf16Bytes)}`; list.append(item); }
-  content.append(list);
+  view.local.append(list);
   const mirror = report.libraryMirror;
+  if (["different", "invalid"].includes(mirror.status)) {
+    warn("Exercise Library copies need review. Keep both copies and see Technical details.");
+  }
   const mirrorText = { matching: "The local Exercise Library and its backup contain matching exercise payloads.",
     different: "The local Exercise Library and its backup contain different exercise payloads. Preserve both.",
     missing: "No complete legacy Exercise Library pair in localStorage. The active library uses separate storage.", invalid: "Exercise Library backup integrity could not be verified.",
     changed: "Exercise Library changed during this check. Reopen the check.", unavailable: "Exercise Library comparison unavailable." };
   const maintenance = options.getLibraryStorageMaintenance?.();
   if (maintenance?.status === "moved" && mirror.status === "missing") {
-    add(`Moved ${size(maintenance.bytes)} of earlier Exercise Library copies to IndexedDB. Both originals are included in the library recovery export.`);
+    library(`Moved ${size(maintenance.bytes)} of earlier Exercise Library copies to IndexedDB. Both originals are included in the library recovery export.`);
   } else {
-    add(mirrorText[mirror.status]);
+    library(mirrorText[mirror.status]);
     if (maintenance?.status === "busy") {
-      add("To move the earlier library copies, finish any edits and reopen Football Science in a single window with one tab.");
+      library("To move the earlier library copies, finish any edits and reopen Football Science in a single window with one tab.");
     } else if (maintenance?.status === "owner") {
-      add("The server could not confirm all earlier exercises for this account. Both local copies were retained.");
+      library("The server could not confirm all earlier exercises for this account. Both local copies were retained.");
     } else if (maintenance && maintenance.status !== "moved") {
-      add("The earlier library copies were retained because a safe move could not be verified.");
+      library("The earlier library copies were retained because a safe move could not be verified.");
     }
   }
-  if (Number.isInteger(mirror.exerciseCount)) add(`Library: ${mirror.exerciseCount} exercises. Backup: ${mirror.backupExerciseCount} exercises.`);
-  if (mirror.status !== "missing") add("These are legacy localStorage copies. Matching copies alone do not prove that the server has saved the library.");
-  add(`Pending module markers for this account/team: ${report.pendingForCurrentScope ?? "Unavailable"}. This is not a count of individual edits or proof they are saved locally.`);
+  if (Number.isInteger(mirror.exerciseCount)) library(`Library: ${mirror.exerciseCount} exercises. Backup: ${mirror.backupExerciseCount} exercises.`);
+  if (mirror.status !== "missing") library("These are legacy localStorage copies. Matching copies alone do not prove that the server has saved the library.");
+  local(`Pending module markers for this account/team: ${report.pendingForCurrentScope ?? "Unavailable"}. This is not a count of individual edits or proof they are saved locally.`);
   const scouting = options.getScoutingConflict?.();
+  if (!scouting && !review && !localReports.length && options.hasSaveWarning?.()) {
+    warn("Saving or sync needs attention. Keep edited tabs open and check your changes before reloading.");
+  }
   if (scouting) {
-    add(`Scouting needs review. A pending change is based on version ${scouting.base}. The team has reached version ${scouting.latest}. Keep this browser data until the changes have been compared.`);
+    warn(`Scouting needs review. A pending change is based on version ${scouting.base}. The team has reached version ${scouting.latest}. Keep this browser data until the changes have been compared.`);
     if (scope && options.getSnapshotScope?.() === scope && options.readScoutingForReview) {
       const button = doc.createElement("button"), review = doc.createElement("div");
       button.type = "button";
       button.textContent = "Compare Scouting versions";
       review.setAttribute("role", "status");
-      content.append(button, review);
+      view.alerts.append(button, review);
       const current = () => dialog.open && isCurrent() && options.getSnapshotScope() === scope;
       dialog.addEventListener("scouting-review-applied", event => {
         if (!current() || event.detail !== scouting.latest || options.getScoutingConflict?.()) return;
         stopHistory();
         disposeUpgradeGuide();
-        content.replaceChildren();
-        status.textContent = "Using Scouting version " + scouting.latest + " on this device. The draft was archived locally. No team data was changed.";
+        view.message("Using Scouting version " + scouting.latest + " on this device. The draft was archived locally. No team data was changed.");
         close.focus();
       });
       button.addEventListener("click", async () => {
@@ -183,8 +202,7 @@ export async function openStorageHealth(options) {
   }
   if (scope && options.getSnapshotScope?.() === scope && options.readScoutingForReview) {
     const current = () => dialog.open && isCurrent() && options.getSnapshotScope() === scope;
-    const copies = doc.createElement("div");
-    content.append(copies);
+    const copies = view.copies;
     const showSaved = async () => {
       const { showScoutingArchives } = await import("./scouting-review.mjs");
       if (current()) await showScoutingArchives({ options, scope, current, host: copies });
@@ -192,18 +210,23 @@ export async function openStorageHealth(options) {
     dialog.addEventListener("scouting-copy-saved", () => showSaved().catch(() => {}));
     showSaved().catch(() => {});
   }
-  add(`Recovery copies in local browser storage: ${report.recoveryCopies}. The IndexedDB summary below counts stored rows, not individual recovery dates or confirmed conflicts.`);
-  add("IndexedDB: approximate JSON sizes in the known Safety/Sessions, Library, Medical recovery, additional saved-copy and separate recovery-draft databases, across accounts on this browser. Binary payload bytes are counted separately without decoding. This is not physical disk usage or proof of central saving. Other databases and media are outside this check.");
+  history(`Recovery copies in local browser storage: ${report.recoveryCopies}. The IndexedDB summary below counts stored rows, not individual recovery dates or confirmed conflicts.`);
+  history("IndexedDB: approximate JSON sizes in the known Safety/Sessions, Library, Medical recovery, additional saved-copy and separate recovery-draft databases, across accounts on this browser. Binary payload bytes are counted separately without decoding. This is not physical disk usage or proof of central saving. Other databases and media are outside this check.");
   const rotation = options.getSnapshotRotation?.();
-  add(rotation === 'limited' ? 'The last history rotation on this page paused at the safety limit. No copies were removed by that attempt. Further saves skip this check until storage is reopened. History can still grow.'
+  if (rotation === "limited" || rotation === "failed") {
+    warn("History rotation paused. All copies were kept. See Technical details.");
+  }
+  history(rotation === 'limited' ? 'The last history rotation on this page paused at the safety limit. No copies were removed by that attempt. Further saves skip this check until storage is reopened. History can still grow.'
     : rotation === 'preserved' ? 'The last history rotation on this page kept all copies. Automatic checks are read-only. Optional archiving runs separately. Both pending and confirmed versions stay in this browser.'
     : rotation === 'failed' ? 'The last history rotation on this page could not finish. All copies were kept.'
     : rotation === 'complete' ? 'The last history rotation on this page completed. Protected history can still grow.'
     : 'History rotation result is unavailable on this page. This inspection does not run rotation.');
   const inventory = doc.createElement("div");
-  content.append(inventory);
+  view.databases.append(inventory);
   function refresh() {
-    status.textContent = (report.partial || report.indexedDb.status !== "complete") ? "Storage check incomplete. Some information could not be read." : "Available storage information read. No data was changed.";
+    const partial = report.partial || report.indexedDb.status !== "complete";
+    view.history.dataset.partial = String(partial);
+    status.textContent = partial ? "Storage check incomplete. Some information could not be read." : "Available storage information read. No data was changed.";
     inventory.replaceChildren();
     const add = text => { const p = doc.createElement("p"); p.textContent = text; inventory.append(p); };
     const inspectionLimits = { bytes: "size limit", records: "row limit", timeout: "time limit", "unknown-stores": "unsupported storage collections" };
@@ -227,12 +250,11 @@ export async function openStorageHealth(options) {
     if (report.indexedDb.status !== "complete") add("IndexedDB inventory is incomplete. Unread data must not be treated as empty or safe to delete. Store totals do not identify pending edits, owners or conflicts.");
   }
   refresh();
-  stopHistory = mountHistoryControl({ doc, content, status, report, refresh, access, schema: options.snapshotPolicy?.schema,
+  stopHistory = mountHistoryControl({ doc, content: view.history, status, report, refresh, access, schema: options.snapshotPolicy?.schema,
     current: () => dialog.open && inventory.isConnected && isCurrent() });
-  content.prepend(forecast);
-  add("Archived and recovery rows remain protected. These counts do not authorize cleanup or select a version to restore.");
-  add(`Browser origin estimate: ${size(report.originUsageBytes)} used / ${size(report.originQuotaBytes)} quota. This is not the localStorage limit or its remaining space.`);
-  add(`Persistent storage: ${report.persistent === null ? "Unavailable" : report.persistent ? "Granted" : "Not granted"}. This does not increase the localStorage limit.`);
+  history("Archived and recovery rows remain protected. These counts do not authorize cleanup or select a version to restore.");
+  local(`Browser origin estimate: ${size(report.originUsageBytes)} used / ${size(report.originQuotaBytes)} quota. This is not the localStorage limit or its remaining space.`);
+  local(`Persistent storage: ${report.persistent === null ? "Unavailable" : report.persistent ? "Granted" : "Not granted"}. This does not increase the localStorage limit.`);
   if (options.reviewSnapshots && options.getSnapshotScope?.()) {
     const review = doc.createElement("button"); review.type = "button"; review.textContent = "Review saved browser copies";
     review.addEventListener("click", async () => {
@@ -245,19 +267,18 @@ export async function openStorageHealth(options) {
       catch {
         if (dialog.isConnected) {
           if (!isCurrent()) { invalidate(); return; }
-          status.textContent = "Saved-copy review could not open. Reconnect or reopen this check and try again. Your data is unchanged.";
+          warn("Saved-copy review could not open. Reconnect or reopen this check and try again. Your data is unchanged.");
+          view.alerts.scrollIntoView({ block: "nearest" });
           review.disabled = false;
         }
       }
-    }); content.append(review);
+    }); view.tool(review, "copies");
   }
   if (options.reviewLibrary) {
     const review = doc.createElement("button"); review.type = "button"; review.textContent = "Review library saved versions";
-    review.addEventListener("click", () => { dialog.close(); options.reviewLibrary(); }); content.append(review);
+    review.addEventListener("click", () => { dialog.close(); options.reviewLibrary(); }); view.tool(review, "library");
   }
-  add("If saving fails, keep the page open. Do not clear browser data while edits or local reviews are pending. Open Sessions local review to compare retained versions.");
-  const upgrade = doc.createElement('details'), summary = doc.createElement('summary');
-  summary.textContent = 'Prepare older tabs for upgrade'; upgrade.append(summary); content.append(upgrade);
+  local("If saving fails, keep the page open. Do not clear browser data while edits or local reviews are pending. Open Sessions local review to compare retained versions.");
   disposeUpgradeGuide = mountStorageUpgradeGuide({ doc, host: upgrade, getScope, isCurrent, report,
     getWorkingCopy: options.getSessionWorkingCopy, canReviewWorkingCopy: options.canReviewSessionWorkingCopy });
 }

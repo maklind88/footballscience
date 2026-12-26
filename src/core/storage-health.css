@@ -1,0 +1,264 @@
+/* Storage health is also opened from the global warning while the profile is closed. */
+dialog[data-storage-health] {
+  --sh-panel: var(--fs-panel-bg-strong, #fff);
+  --sh-ink: var(--fs-text-strong, #131f34);
+  --sh-muted: #526178;
+  --sh-line: var(--fs-border, #dfe4ec);
+  --sh-faint: #f5f8fc;
+  --sh-blue: #175bc1;
+  --sh-positive: #087453;
+  --sh-amber: #8c500c;
+  --sh-danger: #ae3038;
+  --sh-pad: 22px;
+  box-sizing: border-box;
+  width: min(42rem, calc(100vw - 28px));
+  max-width: none;
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  padding: 0;
+  margin: auto;
+  border: 1px solid var(--sh-line);
+  border-radius: 20px;
+  background: var(--sh-panel);
+  color: var(--sh-ink);
+  font: 450 .875rem/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 28px 100px #08182c3b, 0 5px 20px #091b311a;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+body.is-dark-mode dialog[data-storage-health] {
+  --sh-panel: var(--fs-surface, #161f2e);
+  --sh-ink: #f1f5fc;
+  --sh-muted: #b5c3d9;
+  --sh-faint: #1c293b;
+  --sh-blue: #97c1ff;
+  --sh-positive: #71e2bb;
+  --sh-amber: #ffc46d;
+  --sh-danger: #ffa0a5;
+  color-scheme: dark;
+}
+dialog[data-storage-health][open] { display: flex; flex-direction: column; }
+dialog[data-storage-health]::backdrop { background: rgb(10 23 43 / .46); backdrop-filter: blur(3px); }
+dialog[data-storage-health] :where(*, *::before, *::after) { box-sizing: border-box; min-width: 0; }
+dialog[data-storage-health] [hidden] { display: none !important; }
+dialog[data-storage-health] .storage-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.storage-health-head {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 12px;
+  border-bottom: 1px solid var(--sh-line);
+  padding: 13px var(--sh-pad);
+}
+dialog[data-storage-health] .storage-health-head > .storage-icon {
+  width: 38px;
+  height: 38px;
+  color: var(--sh-blue);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  padding: 8px;
+  border-radius: 12px;
+}
+dialog[data-storage-health] h2 { margin: 0; line-height: 1.2; font-family: inherit; font-size: 1.22rem; font-weight: 710; letter-spacing: -.03em; color: inherit; }
+dialog[data-storage-health] button {
+  border: 1px solid var(--sh-line);
+  border-radius: 9px;
+  background: var(--sh-panel);
+  color: var(--sh-ink);
+  box-shadow: none;
+  min-height: 38px;
+  max-width: 100%;
+  padding: 8px 13px;
+  font-family: inherit;
+  font-size: .83rem;
+  font-weight: 640;
+  line-height: 1.35;
+  white-space: normal;
+  text-wrap: pretty;
+  cursor: pointer;
+  transform: none;
+}
+dialog[data-storage-health] button:disabled { cursor: default; opacity: .6; }
+dialog[data-storage-health] button:not(:disabled):hover { border-color: var(--sh-blue); background: var(--sh-faint); color: var(--sh-blue); }
+dialog[data-storage-health] :is(button, summary, input):focus-visible { outline: 2px solid var(--sh-blue); outline-offset: 2px; }
+dialog[data-storage-health] .storage-close {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: auto;
+  margin-right: -6px;
+  background: transparent;
+  color: var(--sh-muted);
+  border-color: transparent;
+  padding: 0;
+  flex-shrink: 0;
+}
+.storage-health-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px var(--sh-pad) 10px;
+  scroll-padding: 16px;
+}
+.storage-health-body :is(p, small, li) { font-size: .835rem; line-height: 1.47; color: var(--sh-muted); }
+.storage-health-body p { margin: 6px 0 0; }
+.storage-health-body :is(h3, h4) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  color: var(--sh-ink);
+  font-size: .955rem;
+  font-weight: 680;
+  line-height: 1.35;
+  letter-spacing: -.015em;
+}
+.storage-health-body :is(h3, summary, button) > .storage-icon { color: var(--sh-blue); }
+.storage-health-body :is(.storage-alerts, .storage-actions):not(:has(> :nth-child(2))),
+.storage-health-body :is(.storage-protection > section, .storage-connection, .storage-copies, p, span):empty { display: none; }
+.storage-health-body :is(.storage-alerts, .storage-capacity) {
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--sh-faint);
+  margin-bottom: 6px;
+}
+.storage-health-body .storage-alerts {
+  margin-bottom: 14px;
+  background: color-mix(in srgb, var(--sh-amber) 8%, var(--sh-panel));
+  border: 1px solid color-mix(in srgb, var(--sh-amber) 28%, var(--sh-line));
+}
+.storage-alerts h3, .storage-health-body .storage-alerts h3 .storage-icon { color: var(--sh-amber); }
+.storage-alerts > p { color: var(--sh-ink); }
+.storage-alerts button, .storage-copies button, [data-storage-upgrade-guide] button { margin: 8px 8px 0 0; }
+.storage-health-body .storage-capacity:empty { min-height: 140px; }
+.storage-capacity :is(header, div) { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.storage-capacity header > strong, .storage-automatic [data-enabled] {
+  padding: 3px 9px;
+  border-radius: 20px;
+  font-size: .75rem;
+  font-weight: 660;
+  color: var(--sh-muted);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.storage-capacity header > strong, .storage-automatic [data-enabled="true"] { color: var(--sh-positive); }
+.storage-capacity:is([data-level="warning"], [data-level="critical"]) { box-shadow: inset 0 0 0 1px var(--capacity-mark); }
+.storage-capacity:is([data-level="warning"], [data-level="critical"]) :is(header strong, p:last-of-type) { color: var(--capacity-mark); font-weight: 660; }
+.storage-capacity > div { margin-top: 5px; color: var(--sh-muted); font-size: .82rem; align-items: baseline; }
+.storage-capacity > div > strong { font-size: 1.55rem; font-weight: 710; color: var(--sh-ink); letter-spacing: -.04em; }
+.storage-capacity small { display: block; margin-top: 5px; }
+.storage-health-body summary { cursor: pointer; font-weight: 600; }
+.storage-capacity details, .storage-automatic details { margin-top: 5px; font-size: .8rem; color: var(--sh-blue); }
+.storage-health-body :is(.storage-history, .storage-automatic) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--sh-line);
+}
+.storage-protection :is(h3, p, progress, details) { grid-column: 1; }
+.storage-protection section > p { margin: 4px 0 0 29px; }
+.storage-protection section > button { grid-row: 1 / span 2; grid-column: 2; }
+.storage-protection :is(.storage-automatic details, progress) { margin-left: 29px; }
+.storage-protection :is([data-history-comparison], progress, details[open]) { grid-column: 1 / -1; margin-top: 10px; }
+.storage-protection progress { width: calc(100% - 29px); accent-color: var(--sh-blue); }
+.storage-protection .storage-error { color: var(--sh-danger); }
+.storage-history[data-partial=true] h3 .storage-icon { color: var(--sh-amber); }
+dialog[data-storage-health] .storage-history > button {
+  background: var(--sh-blue);
+  border-color: var(--sh-blue);
+  color: var(--sh-panel);
+}
+dialog[data-storage-health] .storage-history > button:hover { filter: brightness(1.1); }
+.storage-protection .storage-history > p:not(.storage-check-status) { grid-column: 1 / -1; }
+.storage-automatic h3 span { letter-spacing: 0; }
+.storage-connection { padding: 12px 0; font-size: .84rem; color: var(--sh-muted); border-bottom: 1px solid var(--sh-line); }
+.storage-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--sh-line);
+}
+.storage-actions h3, .storage-tool:has(> p:not(:empty)), .storage-tool:has(> [data-archive-action]) { grid-column: 1 / -1; }
+.storage-actions h3 { margin-bottom: 3px; }
+dialog[data-storage-health] .storage-tool > button {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 10px 12px;
+}
+.storage-tool > p, .storage-copies:not(:empty) { background: var(--sh-faint); padding: 12px; border-radius: 10px; }
+.storage-copies:not(:empty) { margin-bottom: 14px; }
+.storage-health-body :is(ol, ul) { padding-left: 1.25rem; margin: .55rem 0; }
+.storage-health-body li + li { margin-top: 5px; }
+.storage-health-body input { max-width: 100%; background: var(--sh-panel); color: var(--sh-ink); }
+.storage-health-body fieldset { border: 1px solid var(--sh-line); border-radius: 9px; margin: 8px 0; }
+.storage-health-body :is([data-archive-action], [data-storage-upgrade-guide]) { padding: 10px 0; }
+.storage-health-body [data-archive-action] button { margin: 6px 6px 0 0; }
+.storage-health-body [data-storage-upgrade-guide] label { display: block; margin-top: 14px; }
+.storage-health-body [data-storage-upgrade-guide] input { display: block; margin-top: 8px; }
+.storage-health-body .storage-disclosure { border-top: 1px solid var(--sh-line); }
+.storage-copies:empty + .storage-disclosure { border-top: 0; }
+.storage-health-body .storage-disclosure > summary {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  color: var(--sh-muted);
+  font-size: .86rem;
+}
+.storage-disclosure > summary::-webkit-details-marker { display: none; }
+.storage-disclosure > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  margin: 0 6px 3px auto;
+  flex-shrink: 0;
+}
+.storage-disclosure[open] > summary::after { transform: rotate(225deg); margin-bottom: -4px; }
+.storage-disclosure > summary:hover { color: var(--sh-blue); }
+.storage-info { border-radius: 10px; background: var(--sh-faint); margin-bottom: 10px; padding: 14px; }
+.storage-info p + p { margin-top: 9px; }
+.storage-info h4 { font-size: .89rem; }
+.storage-info ul { padding-left: 0; list-style: none; }
+.storage-info li { padding-block: 4px; border-bottom: 1px solid var(--sh-line); }
+/* Midnatt also styles generic dialog buttons. Retain the hierarchy and warning colors here. */
+body.is-dark-mode dialog[data-storage-health] .storage-history > button {
+  color: #0c1b30 !important;
+  background: #9fc7ff !important;
+  border-color: #9fc7ff !important;
+}
+body.is-dark-mode dialog[data-storage-health] .storage-alerts h3 { color: var(--sh-amber) !important; }
+body.is-dark-mode dialog[data-storage-health] .storage-capacity header strong { color: var(--capacity-mark) !important; }
+body.is-dark-mode dialog[data-storage-health] .storage-automatic [data-enabled=true] { color: var(--sh-positive) !important; }
+body.is-dark-mode dialog[data-storage-health] .storage-automatic .storage-error { color: var(--sh-danger) !important; }
+@media (max-width: 600px) {
+  dialog[data-storage-health] { --sh-pad: 15px; width: calc(100vw - 16px); max-height: calc(100dvh - 20px); border-radius: 16px; }
+  dialog[data-storage-health] .storage-close { width: 44px; height: 44px; }
+  .storage-health-head { padding-block: 8px; gap: 9px; }
+  .storage-health-body { padding-block: 12px; }
+  .storage-health-body :is(.storage-alerts, .storage-capacity) { padding: 13px; }
+  .storage-capacity > div > strong { font-size: 1.35rem; }
+  .storage-protection section > :is(button, p, h3, details) { grid-row: auto; grid-column: 1 / -1; }
+  .storage-protection section > p, .storage-protection .storage-automatic details { margin-left: 0; }
+  .storage-protection section > button { min-height: 44px; margin-top: 10px; order: 1; }
+  .storage-automatic h3 { flex-wrap: wrap; gap: 7px; }
+  .storage-actions { grid-template-columns: minmax(0, 1fr); }
+  .storage-health-body :is(.storage-capacity, .storage-automatic, .storage-connection) summary { padding-block: 5px; }
+}

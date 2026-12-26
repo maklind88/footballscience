@@ -135,6 +135,9 @@ function attachPreferences(root, ui) {
     if (!trigger) return;
     const key = trigger.dataset.settingsAction;
     if (!available(controls[key])) return;
+    // WebKit does not focus a tapped button. Let Storage health capture the
+    // actual Settings opener before delegating to the shared menu action.
+    if (key === "storage") trigger.focus({ preventScroll: true });
     controls[key].click();
     if (key === "notifications") {
       doc.querySelector("dialog.staff-desktop-notifications[open]")?.addEventListener("close", () => {

@@ -44,7 +44,7 @@ export function renderStorageForecast(host, value) {
   host.dataset.level = level;
   host.setAttribute("aria-label", "Storage forecast");
   const header = element(doc, "header");
-  header.append(element(doc, "h3", "Storage forecast"));
+  header.append(element(doc, "h3", "Browser storage"));
   host.replaceChildren(header);
   if (level === "unknown") {
     host.append(element(doc, "p", "Browser storage estimate unavailable. Remaining space and time are unknown."));
@@ -60,24 +60,28 @@ export function renderStorageForecast(host, value) {
   const amount = element(doc, "div");
   amount.append(element(doc, "strong", formatSize(remaining) + " left"),
     element(doc, "span", formatSize(usage) + " of " + formatSize(quota) + " used"));
-  host.append(meter, amount);
+  host.append(amount, meter);
   let trend;
   if (remaining === 0) trend = riskText(value);
   else if (value.trendUnavailable) trend = "Daily readings unavailable. Only the current estimate can be checked.";
-  else if (bytesPerDay === null) trend = "Learning your usage. A trend needs readings on at least 3 days spanning 48 hours.";
+  else if (bytesPerDay === null) trend = "";
   else if (daysLeft === null) trend = "No sustained increase across the last " + value.count + " readings.";
   else trend = horizon(daysLeft) + " Recent growth is about " + formatSize(Math.ceil(bytesPerDay)) + " per day.";
-  host.append(element(doc, "p", trend));
+  if (trend) host.append(element(doc, "p", trend));
   if (alertTitle(value)) host.append(element(doc, "p",
     "Check pending saves and back up your work. Keep this site’s data and offline copies intact."));
+  const details = element(doc, "details");
+  details.append(element(doc, "summary", trend ? "About this estimate" : "When will I see a forecast?"));
+  if (!trend) details.append(element(doc, "small", "A forecast needs readings on 3 days over at least 48 hours."));
   if (value.lastSample != null) {
     const when = new Date(value.lastSample).toLocaleString("en-GB", {
       day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
     });
-    host.append(element(doc, "small", "Last automatic reading · " + when));
+    details.append(element(doc, "small", "Last automatic reading · " + when));
   }
-  host.append(element(doc, "small",
+  details.append(element(doc, "small",
     "Estimated for Football Science in this browser across all accounts. Device free space and localStorage have separate limits."));
+  host.append(details);
 }
 
 // One persistent indicator, independent of sync failures and unread messages.

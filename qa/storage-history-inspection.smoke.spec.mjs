@@ -172,6 +172,7 @@ test('stopping, switching account or closing terminates the reader and ignores l
 
 test('a failed worker leaves the limited results intact', async ({ page }) => {
   const dialog = await openLimitedDialog(page);
+  await expect(dialog.getByRole('status')).toContainText('1,000 of 1,001 history records');
   await page.evaluate(() => { window.Worker = class { constructor() { throw new Error('private-details'); } }; });
   await dialog.getByRole('button', { name: 'Check all history' }).click();
   await expect(dialog.getByRole('status')).toContainText('Storage check incomplete');

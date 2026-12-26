@@ -9,7 +9,8 @@ export function mountHistoryControl({ doc, content, status, current, report, sch
   if (!expected || expected.unknownStores || !Number.isSafeInteger(expected.totalRecords) || !expected.totalRecords) return () => {};
   const complete = expected.status === "complete";
   const limited = expected.status === "partial" && ["bytes", "records", "timeout"].includes(expected.stoppedBecause);
-  const compare = complete && access && expected.stores.find(store => store.label === historyLabel)?.totalRecords;
+  const snapshots = expected.stores.find(store => store.label === historyLabel);
+  const compare = complete && access && snapshots.totalRecords;
   if (!limited && !compare) return () => {};
 
   const button = doc.createElement("button"), meter = doc.createElement("progress");
@@ -22,12 +23,17 @@ export function mountHistoryControl({ doc, content, status, current, report, sch
   meter.setAttribute("aria-label", "Safety and Sessions rows inspected");
   const otherwiseComplete = !report.partial && databases.every((db, i) =>
     i === index || ["complete", "absent"].includes(db.status));
-  if (!complete && otherwiseComplete) status.textContent = "Quick check paused before all saved history could be read.";
+  if (!complete && otherwiseComplete) {
+    const { scannedRecords, totalRecords } = snapshots;
+    status.textContent = scannedRecords < totalRecords
+      ? `The quick check covered ${scannedRecords.toLocaleString("en-GB")} of ${totalRecords.toLocaleString("en-GB")} history records.`
+      : "The quick check could not cover all storage records.";
+  }
   const initial = status.textContent;
-  note.textContent = access
-    ? "Compare saved module contents for this account and team on this device. All copies stay in place."
-    : "The full check reads older copies on this device. It can take a few minutes. Keep this window open.";
-  content.prepend(note, meter, button);
+  note.textContent = complete
+    ? "Compare copies for this team and account on this device."
+    : "A full check can take a few minutes. It keeps every copy.";
+  content.append(button, note, meter);
 
   let worker, timer;
   function stop() {
@@ -53,7 +59,7 @@ export function mountHistoryControl({ doc, content, status, current, report, sch
     if (worker) {
       stop();
       status.textContent = initial;
-      note.textContent = "Full check stopped. The quick results are shown below. No copies were changed.";
+      note.textContent = "Full check stopped. See Technical details for the quick results. No copies were changed.";
       return;
     }
     try {

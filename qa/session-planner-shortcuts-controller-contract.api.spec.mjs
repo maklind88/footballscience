@@ -98,6 +98,25 @@ test("Session Planner shortcut controller preserves copy paste escape and delete
   expect(calls).toContain("remove");
 });
 
+test("board deletion ignores text, chat and unrelated controls on keydown and keyup", () => {
+  const calls = [];
+  const shortcuts = createSessionPlannerTacticalShortcutController({
+    isTacticalboardOpen: () => true,
+    getSelectedElementIds: () => ["zone"],
+    removeSelectedElement: () => calls.push("removed"),
+  });
+  for (const selector of ["textarea", "input", "select", "[contenteditable='true']", "#dashboardChatWidgetRoot"]) {
+    const target = { matches: () => false, closest: query => query.split(", ").includes(selector) ? target : null };
+    for (const key of ["Delete", "Backspace"]) {
+      const event = createKeyboardEvent(key, { target });
+      shortcuts.handleKeydown(event);
+      shortcuts.handleDeleteKeyup(event);
+      expect(event.defaultPrevented).toBeFalsy();
+    }
+  }
+  expect(calls).toEqual([]);
+});
+
 test("Session Planner workspace keydown binding preserves overlay escape and undo behavior", () => {
   const calls = [];
   let keydownListener = null;

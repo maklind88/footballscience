@@ -96,6 +96,8 @@ export function createSessionPlannerTacticalEditing({
     clearSessionPlannerTacticalSelection();
     local.sessionPlannerTacticalDraftLineState = null;
     refreshSessionPlannerTacticalboardCanvas({ persist: true });
+    // A delete from the inspector should leave Undo on the drawing.
+    ui.sessionPlannerWorkspace?.querySelector("[data-session-tactical-canvas]")?.focus?.({ preventScroll: true });
   }
   function addSessionPlannerTacticalElement(element) {
     if (!canEditSessionPlanner()) {

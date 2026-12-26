@@ -140,6 +140,9 @@ export function createSessionPlannerTacticalInteractionController(deps = {}) {
     if (!canvas) {
       return;
     }
+    // Drawing and dragging prevent native pointer focus. Return keyboard
+    // control to the board without moving a scrolled pitch.
+    canvas.focus?.({ preventScroll: true });
     const toggleTrigger = event.target.closest?.("[data-session-tactical-element-id]");
     if (
       toggleTrigger

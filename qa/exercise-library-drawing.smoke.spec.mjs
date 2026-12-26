@@ -91,6 +91,23 @@ test("library Edit saves text and the edited frame together and reopens after re
   expect(await read(page, plannerKey)).toBe(originalPlan);
 });
 
+test("Backspace after using drawing controls deletes only the selected draft object", async ({ page }) => {
+  const { board, draw, done } = await boot(page);
+  await draw();
+  await board.locator('[data-session-tactical-frame="step-2"]').click();
+  await addCone(board);
+  await board.locator("[data-session-tactical-color]").focus();
+  await page.keyboard.press("Backspace");
+  await expect(board.locator(".session-tactical-cone")).toHaveCount(0);
+  await expect(board.locator(".session-tactical-player")).toHaveCount(1);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(board.locator(".session-tactical-cone")).toHaveCount(1);
+  await board.locator('[data-session-tactical-frame="step-1"]').click();
+  await expect(board.locator(".session-tactical-cone")).toHaveCount(0);
+  await done();
+  expect(await library(page)).toEqual([exercise]);
+});
+
 test("drawing alone is a library change that can be discarded or saved", async ({ page }) => {
   const blank = { id: "drill", title: "Finishing" };
   const { dialog, preview, edit, board, draw, done, originalPlan } = await boot(page, blank);

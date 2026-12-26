@@ -1,7 +1,16 @@
 export const SESSION_TACTICALBOARD_KEY_HANDLED = "__sessionTacticalboardKeyHandled";
 
-function isShortcutTextEditingTarget(target) {
-  return Boolean(target?.closest?.("input, textarea, select, [contenteditable='true']"));
+function isDeleteKey(event) {
+  return event.key === "Backspace" || event.key === "Delete";
+}
+
+function isShortcutTextEditingTarget(event) {
+  // Drawing controls retain focus after styling a selection. Only deletion
+  // belongs to the board here; arrows and other keys still edit the control.
+  if (isDeleteKey(event) && event.target?.matches?.(
+    "select[data-session-tactical-style], input[type=range][data-session-tactical-width], input[type=color][data-session-tactical-color]"
+  )) return false;
+  return Boolean(event.target?.closest?.("input, textarea, select, [contenteditable='true']"));
 }
 
 export function createSessionPlannerTacticalShortcutController(deps = {}) {
@@ -30,7 +39,7 @@ export function createSessionPlannerTacticalShortcutController(deps = {}) {
     if (!isTacticalboardOpen() || event[SESSION_TACTICALBOARD_KEY_HANDLED]) {
       return false;
     }
-    if (isShortcutTextEditingTarget(event.target) || event.target?.closest?.("#dashboardChatWidgetRoot")) {
+    if (isShortcutTextEditingTarget(event) || event.target?.closest?.("#dashboardChatWidgetRoot")) {
       return false;
     }
     if (options.skipWhenTextSelected && hasActiveTextSelection()) {
@@ -49,18 +58,16 @@ export function createSessionPlannerTacticalShortcutController(deps = {}) {
 
   function handleKeydown(event) {
     if (!shouldHandleShortcut(event)) return;
-    const isTextEditingTarget = isShortcutTextEditingTarget(event.target);
     // Shift+Z must reach the workspace's redo handler during the bubble phase.
     const isUndoShortcut = (event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "z";
     const isCopyShortcut = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "c";
     const isPasteShortcut = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "v";
-    const isDeleteKey = event.key === "Backspace" || event.key === "Delete";
     const hasSelectedTacticalElements = getSelectedElementIds().length > 0;
     if (handleBoardKeyboardAction(event)) {
       markHandled(event);
       return;
     }
-    if (isUndoShortcut && !isTextEditingTarget) {
+    if (isUndoShortcut) {
       markHandled(event);
       undoSelectedBoardAction();
       return;
@@ -70,12 +77,12 @@ export function createSessionPlannerTacticalShortcutController(deps = {}) {
       clearPendingPoint({ clearSelection: true });
       return;
     }
-    if (isCopyShortcut && !isTextEditingTarget && hasSelectedTacticalElements) {
+    if (isCopyShortcut && hasSelectedTacticalElements) {
       markHandled(event);
       copySelectedElements();
       return;
     }
-    if (isPasteShortcut && !isTextEditingTarget) {
+    if (isPasteShortcut) {
       markHandled(event);
       pasteClipboard();
       return;
@@ -85,7 +92,7 @@ export function createSessionPlannerTacticalShortcutController(deps = {}) {
       markHandled(event);
       return;
     }
-    if (isDeleteKey && !isTextEditingTarget && (getPendingPoint() || hasSelectedTacticalElements)) {
+    if (isDeleteKey(event) && (getPendingPoint() || hasSelectedTacticalElements)) {
       markHandled(event);
       if (getPendingPoint()) {
         clearPendingPoint();
@@ -110,8 +117,7 @@ export function createSessionPlannerTacticalShortcutController(deps = {}) {
   }
 
   function handleDeleteKeyup(event) {
-    const isDeleteKey = event.key === "Backspace" || event.key === "Delete";
-    if (!isDeleteKey || !shouldHandleShortcut(event)) return;
+    if (!isDeleteKey(event) || !shouldHandleShortcut(event)) return;
     const hasSelectedTacticalElements = getSelectedElementIds().length > 0;
     if (!getPendingPoint() && !hasSelectedTacticalElements) return;
     markHandled(event);
@@ -175,7 +181,7 @@ export function bindSessionPlannerWorkspaceKeydownController(deps = {}) {
     if (event[SESSION_TACTICALBOARD_KEY_HANDLED]) {
       return;
     }
-    const isTextEditingTarget = isShortcutTextEditingTarget(event.target);
+    const isTextEditingTarget = isShortcutTextEditingTarget(event);
     if (isPlayerBoardOpen() && event.key === "Escape") {
       event.preventDefault();
       if (isPlayerBoardAssistantOpen()) {
@@ -248,7 +254,8 @@ export function bindSessionPlannerWorkspaceKeydownController(deps = {}) {
     }
     if (
       isTacticalboardOpen() &&
-      (event.key === "Backspace" || event.key === "Delete") &&
+      !isTextEditingTarget &&
+      isDeleteKey(event) &&
       hasTacticalPendingPoint()
     ) {
       event.preventDefault();
@@ -260,7 +267,7 @@ export function bindSessionPlannerWorkspaceKeydownController(deps = {}) {
     if (
       isTacticalboardOpen() &&
       !isTextEditingTarget &&
-      (event.key === "Backspace" || event.key === "Delete") &&
+      isDeleteKey(event) &&
       hasSelectedTacticalElements
     ) {
       event.preventDefault();

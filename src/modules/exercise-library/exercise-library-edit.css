@@ -1,7 +1,7 @@
 #sessionPlannerWorkspace [data-session-library-edit-dialog] {
   --edit-space: clamp(.875rem, 1.6vw, 1.5rem);
   inset: 0;
-  padding: clamp(.5rem, 2vw, 1.75rem);
+  padding: clamp(.5rem, 1vw, .875rem);
   border-radius: 0;
   background: var(--fs-overlay);
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
@@ -11,8 +11,8 @@
   grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
   gap: 0;
   padding: 0;
-  width: min(100%, 80rem);
-  height: min(100%, 57rem);
+  width: min(100%, 102rem);
+  height: min(100%, 70rem);
   max-height: 100%;
   border-radius: 16px;
   border-color: var(--fs-border);
@@ -21,8 +21,14 @@
 }
 
 [data-session-library-edit-dialog] .session-library-edit-dialog-head {
-  padding: .875rem var(--edit-space);
+  padding: .6rem var(--edit-space);
+  gap: .6rem;
   border-bottom: 1px solid var(--fs-border);
+}
+
+[data-session-library-edit-dialog] .session-library-edit-dialog-head > div {
+  min-width: 0;
+  margin-inline-end: auto;
 }
 
 [data-session-library-edit-dialog] .session-library-edit-dialog-head h3 {
@@ -64,8 +70,7 @@
   padding-top: 1.1rem;
 }
 
-.session-library-edit-content .session-library-edit-section > span,
-.session-library-edit-drawing strong {
+.session-library-edit-content .session-library-edit-section > span {
   font-size: .975rem;
   color: var(--fs-text-strong);
   line-height: 1.25;
@@ -105,22 +110,19 @@
 
 .session-library-edit-drawing {
   display: grid;
-  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
-  padding: var(--edit-space);
-  gap: .75rem;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+  padding: clamp(.4rem, .85vw, .875rem);
   border-left: 1px solid var(--fs-border);
   background: var(--fs-control-muted);
 }
 
-.session-library-edit-drawing > header,
 .session-library-edit-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: .55rem;
-}
-
-.session-library-edit-actions {
   padding: .75rem var(--edit-space);
   border-top: 1px solid var(--fs-border);
 }
@@ -129,7 +131,7 @@
   margin-inline-end: auto;
 }
 
-#sessionPlannerWorkspace [data-session-library-edit-dialog] :is(.session-library-edit-actions, .session-library-edit-dialog-head, .session-library-edit-drawing > header) button {
+#sessionPlannerWorkspace [data-session-library-edit-dialog] :is(.session-library-edit-actions, .session-library-edit-dialog-head) button {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -148,7 +150,7 @@
   transform: none;
 }
 
-#sessionPlannerWorkspace [data-session-library-edit-dialog] .session-library-edit-dialog-head button {
+#sessionPlannerWorkspace [data-session-library-edit-dialog] .session-library-edit-dialog-head [data-session-cancel-library-edit] {
   width: 2.5rem;
   padding: 0;
 }
@@ -161,18 +163,41 @@
   justify-content: center;
 }
 
+[data-session-library-edit-preview] .session-tactical-playhead {
+  flex-basis: 0;
+  min-width: 1.5rem;
+}
+
 #sessionPlannerWorkspace [data-session-library-edit-dialog] :is(.session-library-edit-actions, .session-library-edit-dialog-head) button:hover {
   background: var(--fs-button-bg-hover);
 }
 
-#sessionPlannerWorkspace [data-session-library-edit-dialog] :is(.session-library-edit-actions, .session-library-edit-drawing > header) button:is([data-session-save-library-edit], [data-session-edit-library-diagram]) {
+#sessionPlannerWorkspace [data-session-library-edit-dialog] :is(.session-library-edit-actions, .session-library-edit-dialog-head) button:is([data-session-save-library-edit], [data-session-edit-library-diagram]) {
   background: var(--fs-control-action);
   color: var(--fs-control-action-text);
   border-color: transparent;
 }
 
-#sessionPlannerWorkspace [data-session-library-edit-dialog] :is(.session-library-edit-actions, .session-library-edit-drawing > header) button:is([data-session-save-library-edit], [data-session-edit-library-diagram]):hover {
+#sessionPlannerWorkspace [data-session-library-edit-dialog] :is(.session-library-edit-actions, .session-library-edit-dialog-head) button:is([data-session-save-library-edit], [data-session-edit-library-diagram]):hover {
   background: var(--fs-control-action-hover);
+}
+
+/* Let the pitch extend alongside the save actions while the text scrolls independently. */
+@media (min-width: 1000px) {
+  [data-session-library-edit-dialog] > .session-library-edit-dialog {
+    grid-template-columns: clamp(27rem, 37%, 39rem) minmax(0, 1fr);
+  }
+  [data-session-library-edit-dialog] > .session-library-edit-dialog:has(.session-visual-board-mode-full) {
+    width: min(100%, 82rem);
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  [data-session-library-edit-dialog] > .session-library-edit-dialog:has(.session-visual-board-mode-attacking-half, .session-visual-board-mode-defending-half) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  }
+  [data-session-library-edit-dialog] .session-library-edit-dialog-head { grid-column: 1 / -1; }
+  .session-library-edit-content { display: contents; }
+  .session-library-edit-drawing { grid-area: 2 / 2 / 4 / 3; }
+  .session-library-edit-actions { padding-inline: min(1.1vw, 1rem); }
 }
 
 @media (max-width: 760px) {
@@ -188,11 +213,25 @@
     grid-row: 1;
     border: 0;
     border-bottom: 1px solid var(--fs-border);
-    height: clamp(18rem, 47dvh, 26rem);
+    height: clamp(16rem, 62vw + 3.25rem, 60dvh);
+  }
+  .session-library-edit-drawing:has(.session-visual-board-mode-attacking-half, .session-visual-board-mode-defending-half) {
+    height: clamp(18rem, 81vw + 3rem, 64dvh);
+  }
+  .session-library-edit-drawing:has(.session-visual-board-mode-full) {
+    height: min(150vw + 3rem, 68dvh);
   }
   .session-library-edit-actions { gap: .35rem; }
   #sessionPlannerWorkspace [data-session-library-edit-dialog] .session-library-edit-actions button {
     padding: .55rem clamp(.3rem, 1.7vw, .8rem);
     font-size: clamp(.75rem, 3.3vw, .875rem);
   }
+}
+
+@media (max-width: 480px) {
+  #sessionPlannerWorkspace [data-session-library-edit-dialog] .session-library-edit-dialog-head [data-session-edit-library-diagram] {
+    padding-inline: .6rem;
+    font-size: .8rem;
+  }
+  [data-session-library-edit-dialog] .session-library-edit-dialog-head h3 { font-size: 1rem; }
 }

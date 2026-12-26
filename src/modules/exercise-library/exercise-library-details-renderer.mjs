@@ -127,6 +127,12 @@ export function createExerciseLibraryDetailsRenderer({
             <span>Exercise Library</span>
             <h3>${escapeHtml(exercise.title || "Untitled Exercise")}</h3>
           </div>
+          <button type="button" data-session-edit-library-diagram>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m15 5 4 4M4 20l5-1L21 7a2.83 2.83 0 0 0-4-4L5 15z"/>
+            </svg>
+            Edit diagram
+          </button>
           <button type="button" data-session-cancel-library-edit aria-label="Close edit" title="Close">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg>
           </button>
@@ -134,15 +140,6 @@ export function createExerciseLibraryDetailsRenderer({
         <div class="session-library-edit-content">
           ${renderEditPanel(exercise)}
           <section class="session-library-edit-drawing" aria-label="Exercise diagram">
-            <header>
-              <strong>Diagram</strong>
-              <button type="button" data-session-edit-library-diagram>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="m15 5 4 4M4 20l5-1L21 7a2.83 2.83 0 0 0-4-4L5 15z"/>
-                </svg>
-                Edit diagram
-              </button>
-            </header>
             <div data-session-library-edit-preview></div>
           </section>
         </div>

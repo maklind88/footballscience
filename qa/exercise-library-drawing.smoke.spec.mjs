@@ -57,6 +57,32 @@ async function addCone(board) {
   await expect(board.locator(".session-tactical-cone")).toBeVisible();
 }
 
+for (const [mode, minWidth] of [["full-wide", 800], ["attacking-half", 640], ["full", 340]]) {
+  test(`larger pitch stays fully visible during library playback in ${mode}`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1470, height: 753 });
+    const { dialog, preview } = await boot(page, { ...exercise, tacticalPitchMode: mode });
+    const still = preview.locator(".session-readonly-source > .session-visual-board");
+    await expect(still).toBeInViewport({ ratio: .99 });
+    const size = await still.boundingBox();
+    expect(size.width).toBeGreaterThan(minWidth);
+    expect(size.height).toBeGreaterThan(490);
+    await page.screenshot({ path: testInfo.outputPath(`pitch-${mode}.png`) });
+    await preview.locator("[data-session-tactical-playhead]").fill("0.5");
+    const moving = preview.locator(".session-tactical-playback-surface > .session-visual-board");
+    await expect(moving).toBeInViewport({ ratio: .99 });
+    const playing = await moving.boundingBox();
+    expect(playing.width).toBeCloseTo(size.width, 0);
+    expect(playing.height).toBeCloseTo(size.height, 0);
+    const save = dialog.locator("[data-session-save-library-edit]");
+    await save.press("Tab");
+    await expect(dialog.locator("[data-session-edit-library-diagram]")).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(save).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  });
+}
+
 test("library Edit saves text and the edited frame together and reopens after reload", async ({ page }, testInfo) => {
   const { dialog, preview, edit, board, draw, done, originalPlan } = await boot(page);
   const title = dialog.locator('[data-session-library-edit-field="title"]');
@@ -247,6 +273,10 @@ test("phone layout has a visible pitch, editable fields and persistent save acti
   const { dialog, preview, board, draw, done } = await boot(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(preview.locator(".session-tactical-player")).toBeInViewport();
+  const pitch = preview.locator(".session-readonly-source > .session-visual-board");
+  await expect(pitch).toBeInViewport({ ratio: .99 });
+  await expect.poll(async () => (await pitch.boundingBox())?.width).toBeGreaterThan(365);
+  await expect(preview.locator("[data-session-tactical-playback-speed]")).toBeInViewport({ ratio: .99 });
   await page.screenshot({ path: testInfo.outputPath("mobile.png") });
   await draw();
   await expect(board.locator("[data-session-close-tacticalboard]")).toBeInViewport();

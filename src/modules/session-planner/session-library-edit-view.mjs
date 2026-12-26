@@ -26,7 +26,7 @@ export function prepareLibraryEdit({
       focus?.focus({ preventScroll: true });
       return;
     }
-    const button = next.querySelector("[data-session-edit-library-diagram]");
+    const editDiagram = next.querySelector("[data-session-edit-library-diagram]");
     const viewport = next.querySelector("[data-session-library-edit-preview]");
     const title = next.querySelector('[data-session-library-edit-field="title"]');
     const heading = next.querySelector(".session-library-edit-dialog-head h3");
@@ -35,7 +35,7 @@ export function prepareLibraryEdit({
     });
     viewport.innerHTML = renderReadonlyTacticalPlayback(preview, renderVisual);
     const canEdit = () => next.isConnected && canEditSessionPlanner() && getExercise()?.id === exercise.id;
-    button.addEventListener("click", () => {
+    editDiagram.addEventListener("click", () => {
       if (!canEdit()) return;
       playback.stop();
       const drawing = getLibraryEditDrawing(next);
@@ -52,23 +52,23 @@ export function prepareLibraryEdit({
           playback.retain(view, key);
           viewport.innerHTML = renderReadonlyTacticalPlayback(view, renderVisual);
           playback.mount();
-          button.focus({ preventScroll: true });
+          editDiagram.focus({ preventScroll: true });
         },
       });
     });
-    const first = next.querySelector("[data-session-cancel-library-edit]");
+    const close = next.querySelector("[data-session-cancel-library-edit]");
     const last = next.querySelector("[data-session-save-library-edit]");
     next.addEventListener("keydown", event => {
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        first.click();
-      } else if (event.key === "Tab" && event.target === (event.shiftKey ? first : last)) {
+        close.click();
+      } else if (event.key === "Tab" && event.target === (event.shiftKey ? editDiagram : last)) {
         event.preventDefault();
-        (event.shiftKey ? last : first).focus();
+        (event.shiftKey ? last : editDiagram).focus();
       }
     });
-    first.focus({ preventScroll: true });
+    editDiagram.focus({ preventScroll: true });
   }
   return { key, preview, mount };
 }

@@ -1,0 +1,39 @@
+name: FS Player mobile health builds
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/performance-mobile-health-*']
+    paths: ['apps/player/mobile/**', '.github/workflows/player-mobile-health.yml']
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: apps/player/mobile
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: swiftc ios/Night.swift tests/main.swift -o "$RUNNER_TEMP/test-night" && "$RUNNER_TEMP/test-night"
+      - run: command -v xcodegen || brew install xcodegen
+        env: {HOMEBREW_NO_AUTO_UPDATE: '1'}
+      - run: |
+          cd ios
+          xcodegen generate
+          xcodebuild -quiet -project FSPlayer.xcodeproj -scheme FSPlayer -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - run: |
+          javac -d "$RUNNER_TEMP" android/src/main/java/xyz/footballscience/player/Night.java tests/NightTest.java
+          java -ea -cp "$RUNNER_TEMP" xyz.footballscience.player.NightTest
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.13', cache-disabled: true}
+      - run: gradle --no-daemon -p android assembleDebug

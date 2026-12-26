@@ -1,0 +1,22 @@
+name: FSPlayer
+options:
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  FSPlayer:
+    type: application
+    platform: iOS
+    sources: [FSPlayer.swift, Night.swift, HealthReader.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: xyz.footballscience.player
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: FS Player
+        INFOPLIST_KEY_NSHealthShareUsageDescription: Read your Oura sleep to fill in last night’s duration. Only your reviewed total and source are shared with Performance staff when you send Wellness.
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        CODE_SIGN_ENTITLEMENTS: FSPlayer.entitlements
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"

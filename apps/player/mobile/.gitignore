@@ -1,0 +1,9 @@
+android/.gradle/
+android/build/
+android/local.properties
+ios/*.xcodeproj/
+ios/DerivedData/
+*.jks
+*.keystore
+*.mobileprovision
+*.p12

@@ -125,24 +125,40 @@ test('unknown collections and unread binary rows remain explicitly unclassified'
   expect(JSON.stringify(result.known)).not.toContain('private');
 });
 
-test('automatic saves keep even acknowledged pre-existing history over 30 versions byte for byte', async ({ page }) => {
-  await page.goto('/medical-merge.js');
-  const result = await page.evaluate(async () => {
-    const { preservationHarness, retentionHarness } = await import('/qa/helpers/snapshot-preservation-harness.mjs');
-    const h = await preservationHarness();
+async function captureSession({ name, start, end, seedCount = 0, retained = [] }) {
+  const { preservationHarness, retentionHarness } = await import('/qa/helpers/snapshot-preservation-harness.mjs');
+  const h = await preservationHarness({ name });
+  const expected = new Map(retained);
+  if (seedCount) {
     const seed = await retentionHarness({ name: h.db.name });
-    const originals = Array.from({ length: 45 }, (_, i) => seed.row('000-' + i));
+    const originals = Array.from({ length: seedCount }, (_, i) => seed.row('000-' + i));
     await seed.putMany('snapshots', originals);
     seed.db.close();
-    const dump = async () => JSON.stringify((await h.all('snapshots')).filter(row => row.id.startsWith('000-')));
-    const before = await dump();
-    for (let generation = 1; generation <= 40; generation++) await h.capture('actor-A', generation);
-    const unchanged = (await dump()) === before;
-    const total = (await h.all('snapshots')).length;
-    h.db.close();
-    return { unchanged, total, state: h.service.status.lastSnapshotRotation };
+    for (const row of originals) expected.set(row.id, JSON.stringify(row));
+  }
+  for (let generation = start; generation <= end; generation++) {
+    const value = await h.capture('actor-A', generation);
+    const row = (await h.all('snapshots')).find(item => item.storage[h.key] === value);
+    const entry = row?.saveContext.entries[h.key];
+    if (entry?.pendingCentralSync !== false || entry.serverRevision !== generation || expected.has(row.id))
+      throw new Error('Missing distinct confirmed generation ' + generation);
+    expected.set(row.id, JSON.stringify(row));
+  }
+  const rows = await h.all('snapshots');
+  h.db.close();
+  const unchanged = rows.length === expected.size && rows.every(row => expected.get(row.id) === JSON.stringify(row));
+  return { name: h.db.name, retained: [...expected], unchanged, total: rows.length, state: h.service.status.lastSnapshotRotation };
+}
+
+test('automatic saves preserve all 45 existing and 40 newly confirmed versions byte for byte', async ({ page }) => {
+  await page.goto('/medical-merge.js');
+  const result = await page.evaluate(captureSession, { start: 1, end: 40, seedCount: 45 });
+  expect(result).toMatchObject({ unchanged: true, total: 85, state: 'preserved' });
+  await page.evaluate(async () => {
+    const { openStorageHealth } = await import('/src/core/storage-health-dialog.mjs');
+    await openStorageHealth({ documentRef: document, storage: localStorage, indexedDB, getSnapshotRotation: () => 'preserved' });
   });
-  expect(result).toEqual({ unchanged: true, total: 75, state: 'complete' });
+  await expect(page.getByRole('dialog')).toContainText('Automatic checks are read-only');
 });
 
 for (const reason of ['records', 'bytes']) {
@@ -199,29 +215,16 @@ test('a read error in the budget check is retried and cannot turn a committed sn
   expect(result).toEqual({ first: 'failed', second: 'preserved', rows: 2, error: '' });
 });
 
-test('a fresh session protects the previous 30 confirmations and resets the inspection guard', async ({ page }) => {
+test('a fresh session preserves the previous 30 and all 35 new confirmations exactly', async ({ page }) => {
   await page.goto('/medical-merge.js');
-  const before = await page.evaluate(async () => {
-    const { preservationHarness } = await import('/qa/helpers/snapshot-preservation-harness.mjs');
-    const h = await preservationHarness();
-    for (let i = 1; i <= 30; i++) await h.capture('actor-A', i);
-    const rows = await h.all('snapshots');
-    h.db.close();
-    return { name: h.db.name, rows };
-  });
+  const before = await page.evaluate(captureSession, { start: 1, end: 30 });
+  expect(before).toMatchObject({ total: 30, unchanged: true });
   await page.reload();
-  const final = await page.evaluate(async ({ name, rows }) => {
-    const { preservationHarness } = await import('/qa/helpers/snapshot-preservation-harness.mjs');
-    const h = await preservationHarness({ name });
-    for (let i = 31; i <= 65; i++) await h.capture('actor-A', i);
-    const after = await h.all('snapshots');
-    h.db.close();
-    return { total: after.length, untouched: rows.every(row => after.some(item => JSON.stringify(item) === JSON.stringify(row))) };
-  }, before);
-  expect(final).toEqual({ total: 60, untouched: true });
+  const final = await page.evaluate(captureSession, { name: before.name, retained: before.retained, start: 31, end: 65 });
+  expect(final).toMatchObject({ total: 65, unchanged: true, state: 'preserved' });
 });
 
-test('an account change during the automatic scan protects every candidate', async ({ page }) => {
+test('the automatic scan stays read-only over the former rotation threshold during an account change', async ({ page }) => {
   await page.goto('/medical-merge.js');
   const result = await page.evaluate(async () => {
     const { retentionHarness } = await import('/qa/helpers/snapshot-preservation-harness.mjs');
@@ -233,8 +236,9 @@ test('an account change during the automatic scan protects every candidate', asy
     await h.putMany('snapshots', [first]);
     await check(h.db, first, 0, () => active);
     await h.putMany('snapshots', [second]);
-    const original = IDBObjectStore.prototype.openCursor;
+    const original = IDBObjectStore.prototype.openCursor, modes = [];
     IDBObjectStore.prototype.openCursor = function(...args) {
+      modes.push(this.transaction.mode);
       const request = original.apply(this, args);
       request.addEventListener('success', () => { active = false; }, { once: true });
       return request;
@@ -243,7 +247,7 @@ test('an account change during the automatic scan protects every candidate', asy
     finally { IDBObjectStore.prototype.openCursor = original; }
     const rows = await h.all('snapshots');
     h.db.close();
-    return { active, preserved: JSON.stringify(rows) === JSON.stringify([first, second]) };
+    return { active, modes, preserved: JSON.stringify(rows) === JSON.stringify([first, second]) };
   });
-  expect(result).toEqual({ active: false, preserved: true });
+  expect(result).toEqual({ active: false, modes: ['readonly'], preserved: true });
 });

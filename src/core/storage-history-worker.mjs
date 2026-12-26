@@ -4,6 +4,7 @@ import { hashString } from "./data-safety-hash.mjs";
 self.onmessage = async ({ data: { expected, schema, access } }) => {
   let last = -Infinity;
   let analysis;
+  let blocks = 0, verified = 0;
   if (access) {
     try {
       const { createHistoryAnalysis } = await import("./history-content-analysis.mjs");
@@ -14,7 +15,10 @@ self.onmessage = async ({ data: { expected, schema, access } }) => {
     const report = await inspectSafetyHistory({
       indexedDB: self.indexedDB, expected,
       snapshotPolicy: schema ? { schema, hashString } : undefined,
-      analyzeSnapshot: analysis && (async row => {
+      analysisScope: access?.scope,
+      analyzeSnapshot: analysis && (async (row, kind) => {
+        if (kind === "block") { blocks++; return; }
+        if (kind === "verified") verified++;
         try { await analysis?.inspect(row); }
         catch { analysis = null; }
       }),
@@ -26,6 +30,6 @@ self.onmessage = async ({ data: { expected, schema, access } }) => {
       },
     });
     const rows = analysis?.details();
-    self.postMessage({ report, comparison: analysis ? { counts: analysis.summarize(rows), rows } : null });
+    self.postMessage({ report, comparison: analysis ? { counts: analysis.summarize(rows), rows, blocks, verified } : null });
   } catch { self.postMessage({ incomplete: true }); }
 };

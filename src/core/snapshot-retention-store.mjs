@@ -15,9 +15,34 @@ function historyBytes(row) {
     : JSON.stringify(row)?.length * 2 || 0;
 }
 
-// The automatic path can only ever rotate verified rows appended by this
-// connection for the same account. Nothing from an earlier session is enrolled.
-// The in-memory guard expires with the connection. It cannot authorize a delete.
+// Automatic saves can inspect the budget only. Keep this transaction separate
+// from explicit pruning so even a confirmed version can never be rotated here.
+function overHistoryBudget(database, { snapshotStore, maxRecords = recordLimit, maxBytes = byteLimit }) {
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction(snapshotStore, 'readonly');
+    const store = tx.objectStore(snapshotStore);
+    let limited = false, bytes = 0;
+    tx.oncomplete = () => resolve(limited);
+    tx.onabort = tx.onerror = () => reject(tx.error || new Error('History budget check failed.'));
+    const count = store.count();
+    count.onsuccess = () => {
+      if (count.result > maxRecords) { limited = true; return; }
+      let request;
+      try { request = store.openCursor(); } catch { tx.abort(); return; }
+      request.onsuccess = () => {
+        try {
+          const cursor = request.result;
+          if (!cursor) return;
+          bytes += historyBytes(cursor.value);
+          if (bytes > maxBytes) { limited = true; return; }
+          cursor.continue();
+        } catch { tx.abort(); }
+      };
+    };
+  });
+}
+
+// A limit pauses repeat scans on this connection. A read error is retryable.
 export function createAutomaticHistoryCheck(options) {
   const checks = new WeakMap();
   return async function check(database, snapshot, epoch, current) {
@@ -25,18 +50,13 @@ export function createAutomaticHistoryCheck(options) {
     if (state?.limited) return "limited";
     const scope = snapshot.saveContext?.scope;
     if (!state || state.epoch !== epoch || state.scope !== scope) {
-      state = { epoch, scope, fresh: new Map(), limited: false };
+      state = { epoch, scope, limited: false };
       checks.set(database, state);
     }
     try {
-      if (isRotatingSnapshot(snapshot, options)) state.fresh.set(snapshot.id, snapshot.createdAt);
-      const result = await pruneAcknowledgedSnapshots(database, { ...options, fresh: state.fresh, scope, current });
-      if (result.limited) {
-        state.limited = true;
-        state.fresh.clear();
-        return "limited";
-      }
-      return result.deleted ? "complete" : "preserved";
+      const limited = await overHistoryBudget(database, options);
+      if (current() && limited) state.limited = true;
+      return limited ? "limited" : "preserved";
     } catch { return "failed"; }
   };
 }

@@ -5,7 +5,10 @@ const labels = {
 };
 
 export function showHistoryComparison(doc, note, comparison, total) {
-  if (!comparison || comparison.rows.length + comparison.counts.uncompared !== total) {
+  const { blocks = 0, verified = 0 } = comparison || {};
+  const versions = total - blocks;
+  if (!comparison || !Number.isSafeInteger(blocks) || blocks < 0 || !Number.isSafeInteger(verified) ||
+      verified < 0 || verified > versions || comparison.rows.length + comparison.counts.uncompared !== versions) {
     note.append(" Comparison unavailable. All copies were kept.");
     return;
   }
@@ -26,8 +29,10 @@ export function showHistoryComparison(doc, note, comparison, total) {
   panel.dataset.historyComparison = "";
   panel.setAttribute("aria-label", "Saved content comparison");
   panel.append(element("h3", "Saved content comparison"),
-    element("p", `${rows.length} of ${total} rows compared for this account and team. ` +
+    element("p", `${rows.length} of ${versions} ${blocks ? "versions" : "rows"} compared for this account and team. ` +
       `${counts.uncompared} outside this review or in an unsupported format.`));
+  if (blocks || verified) panel.append(element("p",
+    `Archived versions verified for this account and team · ${verified}. Archive blocks counted separately · ${blocks}.`));
   if (rows.length) {
     const subsets = rows.filter(row => row.subset).length;
     if (subsets) panel.append(element("p", `Verified modules only in ${subsets} copies. Other modules in those copies were excluded.`));

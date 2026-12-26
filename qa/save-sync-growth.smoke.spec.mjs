@@ -4,17 +4,24 @@ test('measure native save, offline retries, receipt and idle capture over 40 gen
   await page.goto('/medical-merge.js');
   const result = await page.evaluate(async () => {
     const { saveSyncGrowthHarness } = await import('/qa/helpers/save-sync-growth-harness.mjs');
-    const h = await saveSyncGrowthHarness(), checkpoints = [], originals = [];
+    const h = await saveSyncGrowthHarness(), checkpoints = [], originals = new Map();
+    const remember = async (value, pending) => {
+      const row = (await h.all('snapshots')).find(item => item.storage[h.key] === value &&
+        item.saveContext.entries[h.key].pendingCentralSync === pending);
+      if (!row || originals.has(row.id)) throw new Error('Missing distinct version at capture');
+      originals.set(row.id, JSON.stringify(row));
+    };
     for (let generation = 1; generation <= 40; generation++) {
       const value = JSON.stringify({ generation, content: 'x'.repeat(32768) });
       h.edit(value); await h.capture();
-      const rows = await h.all('snapshots'); originals.push(rows.at(-1));
+      await remember(value, true);
       h.offline(true); await h.flush();
       const beforeRetry = await h.measure();
       for (let retry = 0; retry < 3; retry++) { await h.flush(); await h.capture(); }
       const afterRetry = await h.measure();
       if (afterRetry.historyBytes !== beforeRetry.historyBytes) throw new Error('Offline retries multiplied history');
       h.offline(false); await h.flush(); await h.capture();
+      await remember(value, false);
       const settled = await h.measure();
       for (let repeat = 0; repeat < 3; repeat++) { h.edit(value); await h.capture(); }
       if ((await h.measure()).historyBytes !== settled.historyBytes) throw new Error('Idle saves multiplied history');
@@ -23,15 +30,16 @@ test('measure native save, offline retries, receipt and idle capture over 40 gen
       if ([1, 10, 20, 30, 40].includes(generation)) checkpoints.push({ generation, ...settled });
     }
     const rows = await h.all('snapshots'); h.db.close();
-    return { checkpoints, uniquePendingRetained: originals.every(row => rows.some(other => JSON.stringify(row) === JSON.stringify(other))),
+    return { checkpoints, exact: originals.size === 80 && rows.length === originals.size &&
+      rows.every(row => originals.get(row.id) === JSON.stringify(row)),
       finalNative: JSON.parse(localStorage.getItem(h.key)).generation, saved: h.statuses.filter(s => s.state === 'saved').length };
   });
   console.log('[save-sync-growth]', JSON.stringify(result));
-  expect(result.uniquePendingRetained).toBe(true);
+  expect(result.exact).toBe(true);
   expect(result.finalNative).toBe(40);
   expect(result.saved).toBe(40);
   expect(result.checkpoints.at(-1).pending).toBe(40);
-  expect(result.checkpoints.at(-1).rows).toBe(70);
+  expect(result.checkpoints.at(-1).rows).toBe(80);
 });
 
 test('unchanged scopes beyond the recent hint window do not multiply protected copies', async ({ page }) => {

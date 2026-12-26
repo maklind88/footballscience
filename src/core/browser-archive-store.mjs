@@ -1,9 +1,16 @@
-import { archivePins } from "./browser-archive-read.mjs";
+import { archivePins, readStore } from "./browser-archive-read.mjs";
 import { serialize, bytesEqual } from "./snapshot-compact-write-codec.mjs";
-import { assembleArchive, isArchived } from "./browser-archive-codec.mjs";
+import { assembleArchive, decodeArchived, isArchived } from "./browser-archive-codec.mjs";
 
 const reasons = new Set(["startup", "pagehide", "autosave", "central-merge", "after-remove", "before-remove", "before-clear"]);
 const plain = data => data && typeof data === "object" && !Array.isArray(data);
+
+export function validLatest(row, scope) {
+  return row?.id === "latest" && row.saveContext?.scope === scope &&
+    typeof row.sourceSnapshotId === "string" && !!row.sourceSnapshotId &&
+    (row.recentSnapshotRefs === undefined || (Array.isArray(row.recentSnapshotRefs) &&
+      Array.from(row.recentSnapshotRefs).every(ref => typeof ref?.id === "string" && ref.id)));
+}
 
 // Only change the representation of ordinary cold history. An unchanged
 // marker, including one without a principal, never grants review or replay.
@@ -27,10 +34,15 @@ function sameBlock(saved, prepared) {
 // Decompress and check the complete version BEFORE entering the transaction.
 // The transaction checks the actual reread bytes against that verified packet,
 // including reused data. Never overwrite a block, even after a digest match.
-export async function replaceHistory(db, prepared, current, exclusive, expand = false) {
+export async function verifyPrepared({ manifest, blocks, text }) {
+  if (!isArchived(manifest) || serialize(await assembleArchive(manifest, () => blocks)) !== text)
+    throw new Error("Round trip failed");
+}
+
+async function swapHistory(db, prepared, current, exclusive, expand, recover = false) {
   const { manifest, blocks, text } = prepared;
-  if (!current() || !isArchived(manifest) ||
-      serialize(await assembleArchive(manifest, () => blocks)) !== text) throw new Error("Round trip failed");
+  if (!current()) throw new Error("Changed access");
+  await verifyPrepared(prepared);
   if (!current() || !await exclusive() || !current()) throw new Error("Exclusive access required");
   return new Promise((resolve, reject) => {
     const tx = db.transaction(["snapshots", "latest"], "readwrite", { durability: "strict" });
@@ -56,10 +68,14 @@ export async function replaceHistory(db, prepared, current, exclusive, expand = 
       }));
     };
     check(tx.objectStore("latest").get("latest"), latest => {
-      if (latest?.id !== "latest" || archivePins(latest).has(id)) return;
+      if (!validLatest(latest, manifest.scope) || archivePins(latest).has(id)) return;
       check(history.get(id), source => {
         if (!source || serialize(source) !== (expand ? serialize(manifest) : text)) return;
         if (!eligibleHistory(expand ? JSON.parse(text) : source, manifest.scope, new Set())) return;
+        // Only a failed readback of this exact manifest can reach this branch.
+        // The verified original is still in memory. Never depend on a suspect
+        // persisted block for recovery or modify a block used by other versions.
+        if (recover && expand) { swap(); return; }
         let remaining = blocks.size;
         for (const [key, block] of blocks) {
           const verify = saved => {
@@ -76,4 +92,25 @@ export async function replaceHistory(db, prepared, current, exclusive, expand = 
       });
     });
   });
+}
+
+// Keep the history lock across commit, independent readback and any recovery.
+// A changed manifest, pin or account always wins over an attempted rollback.
+export async function replaceHistory(db, prepared, current, exclusive, expand = false) {
+  const result = await swapHistory(db, prepared, current, exclusive, expand);
+  if (!result.written) return result;
+  const read = () => readStore(db, "snapshots", store => store.get(prepared.manifest.id));
+  try {
+    const saved = await read();
+    if (!expand && serialize(saved) !== serialize(prepared.manifest)) throw new Error("Changed manifest");
+    const source = expand ? saved : await decodeArchived(db, saved);
+    if (serialize(source) !== prepared.text) throw new Error("Version mismatch");
+    return result;
+  } catch {
+    if (!expand && current()) {
+      const restored = await swapHistory(db, prepared, current, exclusive, true, true);
+      if (restored.written && serialize(await read()) === prepared.text) return { written: false, restored: true };
+    }
+    throw new Error("Committed history could not be verified");
+  }
 }

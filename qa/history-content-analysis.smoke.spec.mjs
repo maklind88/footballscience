@@ -73,8 +73,8 @@ test('unreviewable copies contribute no content to matching and disclose only th
   expect(counts).toEqual({ unique: 1, partial: 0, repeated: 0, uncompared: 10 });
 });
 
-async function openComparison(page, { admin = true, large = false } = {}) {
-  await page.evaluate(async ({ admin, large }) => {
+async function openComparison(page, { admin = true, large = false, archive } = {}) {
+  await page.evaluate(async ({ admin, large, archive }) => {
     const { openStorageHealth } = await import('/src/core/storage-health-dialog.mjs');
     const { row } = window.historyCases, scope = 'private-account-team';
     window.reviewAuthorized = admin;
@@ -85,6 +85,18 @@ async function openComparison(page, { admin = true, large = false } = {}) {
       row(5, { 'private-a': 'private secret' }),
     ];
     copies[4].saveContext.scope = 'another team';
+    let encode;
+    if (archive) {
+      const { createArchiveEncoder } = await import('/src/core/browser-archive-codec.mjs');
+      encode = createArchiveEncoder(scope);
+      const image = 'data:image/png;base64,' + 'ABCD'.repeat(24);
+      copies[0] = { ...row(1, { 'private-a': image }), id: '1790000000000-a', reason: 'autosave' };
+      copies[1].storage['private-a'] = image;
+      // Foreign blocks are deliberately absent. This manifest must never be resolved.
+      copies[4].saveContext.entries['private-a'].principalScope = 'another team';
+      copies[4] = (await createArchiveEncoder('another team')(copies[4])).manifest;
+      copies.push({ ...copies[0], id: '1790000000001-a', recoveryState: { 'private-a': { value: 'retained' } } });
+    }
     if (large) {
       for (let i = 0; i < 1501; i++) copies.push({ id: 'legacy-' + i });
     }
@@ -96,21 +108,70 @@ async function openComparison(page, { admin = true, large = false } = {}) {
       };
       open.onsuccess = () => resolve(open.result);
     });
-    const tx = db.transaction('snapshots', 'readwrite');
+    const tx = db.transaction(['snapshots', 'latest'], 'readwrite');
     copies.forEach(copy => tx.objectStore('snapshots').add(copy));
+    if (archive) tx.objectStore('latest').add({ ...copies[3], id: 'latest', sourceSnapshotId: copies[3].id });
     await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onabort = reject; });
+    if (archive) {
+      const { replaceHistory } = await import('/src/core/browser-archive-store.mjs');
+      for (const original of [copies[0], copies[5]]) {
+        const packet = await encode(original);
+        const saved = await replaceHistory(db, packet, () => true, () => true);
+        if (!saved.written) throw new Error('Synthetic migration did not complete');
+        if (original !== copies[5] || archive !== 'corrupt') continue;
+        const draft = [...packet.blocks.values()].find(block => block.id.includes(':draft:'));
+        new Uint8Array(draft.bytes)[0] ^= 1;
+        const tamper = db.transaction('snapshots', 'readwrite');
+        tamper.objectStore('snapshots').put(draft);
+        await new Promise((resolve, reject) => { tamper.oncomplete = resolve; tamper.onabort = reject; });
+      }
+    }
     const dump = () => new Promise(resolve => {
       const read = db.transaction('snapshots').objectStore('snapshots').getAll();
-      read.onsuccess = () => resolve(JSON.stringify(read.result));
+      read.onsuccess = () => resolve(JSON.stringify(read.result, (_, value) =>
+        value instanceof ArrayBuffer ? [...new Uint8Array(value)] : value));
     });
     const before = await dump();
     window.unchanged = async () => before === await dump();
     await openStorageHealth({ documentRef: document, storage: localStorage, indexedDB,
       getScope: () => scope, getSnapshotScope: () => window.reviewAuthorized ? scope : '',
       getSnapshotActor: () => 'private-actor', protectedStorageKeys: ['private-a', 'private-b'] });
-  }, { admin, large });
+  }, { admin, large, archive });
   return page.getByRole('dialog', { name: 'Storage health' });
 }
+
+test('compare verified archives with plain versions while measuring each physical block once', async ({ page }) => {
+  const dialog = await openComparison(page, { archive: 'valid' });
+  await dialog.getByRole('button', { name: 'Compare saved history' }).click();
+  const panel = dialog.getByRole('region', { name: 'Saved content comparison' });
+  await expect(panel).toContainText('4 of 6 versions compared');
+  await expect(panel).toContainText('2 outside this review');
+  await expect(panel).toContainText('Archived versions verified for this account and team · 2');
+  await expect(panel).toContainText('Archive blocks counted separately · 3');
+  await expect(panel).toContainText('All module contents also found elsewhere · 2');
+  await expect(dialog).toContainText('Safety snapshots and recovery · 9 of 9 rows inspected');
+  await expect(dialog).toContainText('Archived safety versions: 3 rows');
+  await expect(dialog).toContainText('Archived image blocks: 1 rows');
+  await expect(dialog).toContainText('Archived draft blocks: 2 rows');
+  await expect(dialog).not.toContainText(/private-|private secret|another team|base64/);
+  expect(await page.evaluate(() => window.unchanged())).toBe(true);
+});
+
+test('a damaged archive with recovery metadata withholds the entire comparison', async ({ page }) => {
+  const dialog = await openComparison(page, { archive: 'corrupt' });
+  await dialog.getByRole('button', { name: 'Compare saved history' }).click();
+  await expect(dialog.getByRole('status')).toContainText('Storage check incomplete');
+  await expect(dialog).not.toContainText(/Saved content comparison|private-|private secret|another team|base64/);
+  expect(await page.evaluate(() => window.unchanged())).toBe(true);
+});
+
+test('inventory without review access measures damaged archives without opening them', async ({ page }) => {
+  const dialog = await openComparison(page, { admin: false, large: true, archive: 'corrupt' });
+  await dialog.getByRole('button', { name: 'Check all history' }).click();
+  await expect(dialog).toContainText('1510 of 1510 rows inspected');
+  await expect(dialog).not.toContainText(/Saved content comparison|Archive blocks counted separately|private secret/);
+  expect(await page.evaluate(() => window.unchanged())).toBe(true);
+});
 
 for (const large of [false, true]) test('admin sees dated matches only for their own reviewable copies · large ' + large, async ({ page }) => {
   const dialog = await openComparison(page, { large });

@@ -34,12 +34,32 @@ No automatic conversion occurs during reads or on launch.
   existing conversions and resumes. No data migration runs on a timer.
 * Browsers with older application code cannot read compact history. Keep this reader
   available during any rollback. Use the same administrator, scope, current-access
-  callback, single-tab check and per-record lock for recovery. The internal
-  migrateHistory option expand restores verified original envelopes to the same IDs.
-  Check free space for the expanded versions first. Expansion retains all shared blocks.
+  callback, single-tab check and per-record lock for recovery. Restore original
+  storage format checks the available space and verifies each scoped archive before
+  expanding any of them. It restores verified original envelopes to the same IDs.
+  Expansion retains all shared blocks.
   It never writes across accounts or transfers a historical draft into a central save.
 * On a mismatch keep browser data intact. Reopen the current version with a single
   tab and use the verifier. Central backups do not cover offline-only changes.
+
+## Verifying a change of format
+
+* Automatic saves only inspect the history budget. They retain every distinct
+  stored version, including confirmations beyond the former 30-version window.
+  Normal save and sync paths do not initiate compaction or explicit pruning.
+* In Storage health choose Inspect images and offline history, then Test exact
+  recovery. This worker reconstructs eligible originals in memory and reads back
+  existing scoped archives. The report distinguishes these counts from pinned,
+  unsupported and protected records. No rehearsal authorizes a later write.
+* Compact and verify local history isolates sizeable module values as opaque
+  substrings inside the existing history-v1 format. Identical blocks are shared
+  only within a scope. Module order and all metadata survive in the envelope.
+  The original reader also works for these archives. Unsupported versions retain
+  their original format. Check all history counts shared blocks separately.
+* A failed readback interrupts the run. The writer can put back its verified
+  original only while the unchanged manifest, scope, permission, latest pointers
+  and exclusive access still permit it. A competing revision is never replaced.
+  If recovery cannot be verified, keep browser data and investigate before retrying.
 
 ## Regression coverage
 

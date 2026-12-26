@@ -2,7 +2,7 @@ import { databases, classify } from "./indexeddb-storage-health.mjs";
 import { openArchiveDatabase, readStore, storedKeys, archivePins } from "./browser-archive-read.mjs";
 import { isReviewableSnapshot } from "./snapshot-history-format.mjs";
 import { isArchived, isArchiveBlock } from "./browser-archive-codec.mjs";
-import { mountMigration } from "./browser-archive-migration.mjs";
+import { mountMigration } from "./browser-archive-controls.mjs";
 
 const known = [...databases,
   { name: "football-science-sessions-offline-code-v1", label: "Sessions offline app", stores: ["packages", "files", "state"] },
@@ -44,6 +44,7 @@ function describe(row, report, store, spec, scope, keys, pins) {
   if (isArchiveBlock(row)) return;
   if (isArchived(row)) {
     report.archived++;
+    if (row.scope === scope) report.ownArchives++;
     report.imageRefs += Array.isArray(row.imageRefs) ? row.imageRefs.length : 0;
     return;
   }
@@ -67,7 +68,7 @@ export async function measureArchive({ indexedDB, current, scope, storageLabels,
   const keys = new Set(Object.keys(storageLabels || {}));
   const report = { rows: 0, groups: {}, images: 0, imageBytes: 0, pinned: 0, flagged: 0,
     unscoped: 0, mixed: 0, matching: 0, other: 0, standard: 0, reviewable: 0, largest: 0, archived: 0, imageRefs: 0,
-    unknown: available.filter(name => !known.some(spec => spec.name === name)).length, changed: 0 };
+    ownArchives: 0, unknown: available.filter(name => !known.some(spec => spec.name === name)).length, changed: 0 };
   for (const spec of known) {
     if (!current()) throw new Error("Inspection cancelled");
     if (!available.includes(spec.name)) continue;

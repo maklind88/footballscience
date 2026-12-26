@@ -76,7 +76,7 @@ test("pool identical images, preserve every version and enforce existing review 
   });
 });
 
-for (const fault of ["tamper", "quota", "race", "pin", "access", "busy"]) test("preserve the exact original on " + fault, async ({ page }) => {
+for (const fault of ["tamper", "quota", "race", "pin", "access", "busy", "ownership", "no-source", "invalid-refs"]) test("preserve the exact original on " + fault, async ({ page }) => {
   await setup(page);
   const result = await page.evaluate(async fault => {
     const { rows, prepare, read, write, latest, run, db, replaceHistory } = window.a;
@@ -90,6 +90,9 @@ for (const fault of ["tamper", "quota", "race", "pin", "access", "busy"]) test("
     }
     if (fault === "race") { expected = { ...expected, recoveryCopies: { extra: "newer" } }; await write([expected]); }
     if (fault === "pin") await write([{ ...latest, sourceSnapshotId: expected.id }], "latest");
+    if (fault === "ownership") await write([{ ...latest, saveContext: { scope: "other-team" } }], "latest");
+    if (fault === "no-source") await write([{ ...latest, sourceSnapshotId: "" }], "latest");
+    if (fault === "invalid-refs") await write([{ ...latest, recentSnapshotRefs: [{}] }], "latest");
     const original = IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put = function (row) {
       const request = original.call(this, row);
@@ -142,4 +145,82 @@ test("a paused migration resumes after a cold reopen with the original owners an
     return { result, foreign: foreign.rows.length, pending: own.rows[0].saveContext.entries["football-session-planner-v3"].pendingCentralSync };
   });
   expect(after).toMatchObject({ result: { migrated: 1, verified: 2, status: "complete" }, foreign: 0, pending: true });
+});
+
+test("preview has no write path and distinguishes actual archived versions from rehearsals", async ({ page }) => {
+  await setup(page);
+  const result = await page.evaluate(async () => {
+    const { rows, read, run, write } = window.a;
+    const unsupported = { ...rows[0], id: "1790000000008-c", extra: new Uint8Array([1, 2, 3]) };
+    await write([unsupported]);
+    const preview = async () => {
+      const transaction = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (name, mode) {
+        if (mode !== "readonly") throw new Error("Unexpected transaction");
+        return transaction.call(this, name, mode);
+      };
+      try { return await run({ verifyOnly: true, probe: () => { throw new Error("Unexpected probe"); } }); }
+      finally { IDBDatabase.prototype.transaction = transaction; }
+    };
+    const before = await preview();
+    const unchanged = JSON.stringify(await Promise.all(rows.map(row => read(row.id)))) === JSON.stringify(rows);
+    const actual = await run();
+    const after = await preview();
+    const kept = await read(unsupported.id);
+    const invalid = await run({ verifyOnly: true, expand: true });
+    return { before, unchanged, actual, after, kept: [...kept.extra], invalid: invalid.status };
+  });
+  expect(result).toMatchObject({
+    before: { rehearsed: 2, verified: 0, migrated: 0, unsupported: 1, status: "complete" },
+    unchanged: true, actual: { migrated: 2, verified: 2, unsupported: 1, status: "complete" },
+    after: { rehearsed: 0, verified: 2, migrated: 0, unsupported: 1, status: "complete" },
+    kept: [1, 2, 3], invalid: "stopped",
+  });
+  expect(JSON.stringify(result)).not.toMatch(/test-actor|1790000|football-session|retained|webp/);
+});
+
+for (const newer of [false, true]) test("failed post-commit readback " +
+  (newer ? "never overwrites a concurrent edit" : "recovers the original and stops"), async ({ page }) => {
+  await setup(page);
+  const result = await page.evaluate(async newer => {
+    const { read, rows, run, write } = window.a;
+    const replacement = { ...rows[0], recoveryCopies: { retained: "later change" } };
+    const original = IDBObjectStore.prototype.get;
+    let injected = false, later;
+    IDBObjectStore.prototype.get = function (id) {
+      const request = original.call(this, id);
+      if (!injected && this.name === "snapshots" && this.transaction.mode === "readonly" &&
+          String(id).startsWith("!fs-block-v1:")) {
+        injected = true;
+        if (newer) later = write([replacement]);
+        request.addEventListener("success", () => this.transaction.abort(), { once: true });
+      }
+      return request;
+    };
+    let report;
+    try { report = await run(); await later; } finally { IDBObjectStore.prototype.get = original; }
+    const saved = await Promise.all(rows.map(row => read(row.id)));
+    const expected = newer ? [replacement, ...rows.slice(1)] : rows;
+    return { report, injected, exact: JSON.stringify(saved) === JSON.stringify(expected) };
+  }, newer);
+  expect(result).toMatchObject({ injected: true, exact: true,
+    report: { status: newer ? "stopped" : "restored", verified: 0, migrated: 0 } });
+});
+
+test("expansion checks available space and validates even the last archive before writing", async ({ page }) => {
+  await setup(page);
+  const result = await page.evaluate(async () => {
+    const { read, write, run, rows } = window.a;
+    await run();
+    const first = await read(rows[0].id);
+    const second = await read(rows[1].id);
+    const win = { indexedDB, CompressionStream, DecompressionStream, crypto,
+      navigator: { locks: navigator.locks, storage: { estimate: async () => ({ usage: 512, quota: 520 }) } } };
+    const space = await run({ expand: true, win });
+    await write([{ ...second, originalDigest: "a".repeat(64) }]);
+    const mismatch = await run({ expand: true });
+    return { space, mismatch, same: JSON.stringify(first) === JSON.stringify(await read(first.id)) };
+  });
+  expect(result).toMatchObject({ space: { status: "space", migrated: 0 },
+    mismatch: { status: "stopped", migrated: 0 }, same: true });
 });

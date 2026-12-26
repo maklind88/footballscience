@@ -1,0 +1,100 @@
+import { migrateHistory } from "./browser-archive-migration.mjs";
+
+function previewRecovery({ win, current, scope, progress }) {
+  return new Promise((resolve, reject) => {
+    const worker = new win.Worker(new URL("./browser-archive-preview-worker.mjs", import.meta.url), { type: "module" });
+    let last = Date.now();
+    const stop = result => {
+      clearInterval(timer);
+      worker.terminate();
+      if (result) resolve(result);
+      else reject(new Error("Local verification interrupted"));
+    };
+    const timer = setInterval(() => {
+      if (!current() || Date.now() - last > 60000) stop();
+    }, 250);
+    worker.onerror = worker.onmessageerror = () => stop();
+    worker.onmessage = ({ data }) => {
+      if (!current()) { stop(); return; }
+      last = Date.now();
+      if (data.progress) progress(data.progress);
+      else stop(data.result);
+    };
+    worker.postMessage({ scope });
+  });
+}
+
+function describe(result, mode) {
+  const preview = mode === "preview", expand = mode === "expand";
+  const headings = {
+    ownership: "The latest reference could not be confirmed for this account. No changes made.",
+    busy: "Use one Football Science tab and try again.",
+    space: "Could not confirm enough space to expand all versions. No versions were changed.",
+    restored: "Readback failed. The original version was restored and verified. Conversion stopped.",
+    complete: preview ? "Recovery test finished." : expand ? "Original format restored." : "History check finished.",
+  };
+  const lines = [headings[result.status] || "Verification stopped. Keep browser data and reopen this check."];
+  if (preview) lines.push(result.rehearsed + " versions reconstructed exactly in memory · " +
+    result.verified + " stored archives verified. No copies changed.");
+  else lines.push(result.migrated + (expand ? " expanded · " : " converted · ") +
+    result.verified + " verified including earlier conversions.");
+  if (!preview && !expand) lines.push(result.images + " embedded image occurrences · " + result.newImages + " new image blocks.");
+  if (!expand) lines.push("Unchanged · " + result.pinned + " referenced, " + result.skipped +
+    " outside scope or protected, " + result.unsupported + " unsupported.");
+  if (!preview) lines.push("Run the inspection again for updated sizes.");
+  return lines.join("\n");
+}
+
+export function mountMigration({ progress, current, scope, documentRef: doc }, report) {
+  if (!report.standard && !report.archived) return;
+  const host = doc.createElement("div"), detail = doc.createElement("p"), info = doc.createElement("p");
+  host.dataset.archiveAction = "";
+  progress.after(host);
+  const inspect = progress.previousElementSibling;
+  const buttons = [inspect];
+  info.textContent = "Test recovery without changing any copies. Compact history shares identical module data and images " +
+    "for this account and team on this device. Each version is checked before and after conversion. " +
+    "Use one tab to change formats. Keep the current app to read compact copies. " +
+    "Expanding needs extra space and keeps shared data. Neither action changes your current work.";
+  detail.setAttribute("aria-live", "polite");
+  detail.style.whiteSpace = "pre-line";
+  host.append(info, detail);
+  function action(label, mode) {
+    const button = doc.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.addEventListener("click", () => run(mode));
+    buttons.push(button);
+    host.append(button);
+    return button;
+  }
+  action("Test exact recovery", "preview");
+  action("Compact and verify local history", "compact");
+  const expand = action("Restore original storage format", "expand");
+  expand.hidden = !report.ownArchives;
+  async function run(mode) {
+    if (!current() || inspect.disabled) return;
+    for (const button of buttons) button.disabled = true;
+    detail.textContent = "Checking access to local history…";
+    const options = { win: doc.defaultView, current, scope,
+      progress: state => {
+        if (!current()) return;
+        detail.textContent = (state.sizing ? "Checking space " : "Checking history ") +
+          state.scanned + " of " + state.total + ". Close to stop.";
+      } };
+    try {
+      const result = mode === "preview" ? await previewRecovery(options)
+        : await migrateHistory({ ...options, expand: mode === "expand" });
+      if (!current()) return;
+      if (mode === "compact" && result.verified) expand.hidden = false;
+      if (mode === "expand" && result.status === "complete") expand.hidden = true;
+      const usage = await doc.defaultView.navigator.storage?.estimate?.().catch(() => null);
+      if (current()) detail.textContent = describe(result, mode) + (Number.isFinite(usage?.usage)
+        ? "\nCurrent browser estimate · " + (usage.usage / 1048576).toFixed(2) + " MiB" : "");
+    } catch {
+      if (current()) detail.textContent = "History unavailable. Keep browser data and reopen this check.";
+    } finally {
+      for (const button of buttons) button.disabled = false;
+    }
+  }
+}

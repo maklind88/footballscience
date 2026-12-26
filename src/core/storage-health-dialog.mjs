@@ -154,7 +154,7 @@ export async function openStorageHealth(options) {
   add("IndexedDB: approximate JSON sizes in the known Safety/Sessions, Library, Medical recovery, additional saved-copy and separate recovery-draft databases, across accounts on this browser. Binary payload bytes are counted separately without decoding. This is not physical disk usage or proof of central saving. Other databases and media are outside this check.");
   const rotation = options.getSnapshotRotation?.();
   add(rotation === 'limited' ? 'The last history rotation on this page paused at the safety limit. No copies were removed by that attempt. Further saves skip this check until storage is reopened. History can still grow.'
-    : rotation === 'preserved' ? 'The last history rotation on this page kept all copies. Older sessions are protected. Only new, confirmed automatic copies from this session can rotate.'
+    : rotation === 'preserved' ? 'The last history rotation on this page kept all copies. Automatic checks are read-only. Both pending and confirmed versions stay in this browser.'
     : rotation === 'failed' ? 'The last history rotation on this page could not finish. All copies were kept.'
     : rotation === 'complete' ? 'The last history rotation on this page completed. Protected history can still grow.'
     : 'History rotation result is unavailable on this page. This inspection does not run rotation.');

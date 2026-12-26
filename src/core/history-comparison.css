@@ -1,0 +1,37 @@
+dialog[data-storage-health] section[data-history-comparison] {
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  background: color-mix(in srgb, currentColor 3%, transparent);
+  border-radius: 12px;
+  padding: 16px;
+  max-width: 44rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+section[data-history-comparison] h3 { margin: 0; font-size: 1rem; }
+section[data-history-comparison] p { margin: 6px 0; font-size: .875rem; }
+section[data-history-comparison] :is(details,div) {
+  border-block-start: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+section[data-history-comparison] summary,
+section[data-history-comparison] > div > p {
+  font-size: .9rem;
+  font-weight: 600;
+  margin: 0;
+  padding-block: 12px;
+}
+section[data-history-comparison] summary { cursor: pointer; }
+section[data-history-comparison] ul {
+  margin: 0;
+  padding: 0;
+  max-height: 16rem;
+  overflow: auto;
+}
+section[data-history-comparison] li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem 1rem;
+  font-size: .8125rem;
+  padding-block: 6px;
+}
+section[data-history-comparison] button { min-height: 40px; margin-block: 8px; }

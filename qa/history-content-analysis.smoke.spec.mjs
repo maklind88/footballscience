@@ -1,0 +1,153 @@
+import { test, expect } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/medical-merge.js');
+  await page.evaluate(async () => {
+    const { createHistoryAnalysis } = await import('/src/core/history-content-analysis.mjs');
+    const { historyRow } = await import('/qa/helpers/compact-history-fixture.mjs');
+    const scope = 'private-account-team', allowedKeys = ['private-a', 'private-b'];
+    const row = (id, storage) => {
+      const [[key, value]] = Object.entries(storage);
+      const copy = historyRow('private-id-' + id, scope, key, value);
+      copy.storage = storage;
+      for (const name of Object.keys(storage)) copy.saveContext.entries[name] = {
+        principalScope: scope, pendingCentralSync: id % 2 === 0, writes: id + 1, serverRevision: id,
+      };
+      return copy;
+    };
+    const compare = async rows => {
+      const before = JSON.stringify(rows);
+      const analysis = createHistoryAnalysis({ scope, allowedKeys });
+      for (const copy of rows) await analysis.inspect(copy);
+      const counts = analysis.summarize();
+      if (JSON.stringify(rows) !== before) throw new Error('Inspection changed an input copy');
+      return counts;
+    };
+    window.historyCases = { row, compare };
+  });
+});
+
+test('module overlap is independent of review order, pending flags and whole-snapshot identity', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { row, compare } = window.historyCases;
+    const rows = [
+      row(0, { 'private-a': 'shared A', 'private-b': 'shared B' }),
+      row(1, { 'private-a': 'shared A', 'private-b': 'unique B' }),
+      row(3, { 'private-b': 'shared B', 'private-a': 'unique A' }),
+      row(4, { 'private-a': 'private content', 'private-b': 'more private content' }),
+    ];
+    return [await compare(rows), await compare([...rows].reverse())];
+  });
+  const expected = { unique: 1, partial: 2, repeated: 1, uncompared: 0 };
+  expect(result).toEqual([expected, expected]);
+});
+
+test('the module key and the exact stored string must both match', async ({ page }) => {
+  const counts = await page.evaluate(async () => {
+    const { row, compare } = window.historyCases;
+    return compare([
+      row(0, { 'private-a': 'same text' }), row(1, { 'private-b': 'same text' }),
+      row(2, { 'private-a': '{"x": 1}' }), row(3, { 'private-a': '{"x" :1}' }),
+      row(4, { 'private-a': '\ud800' }), row(5, { 'private-a': '\ufffd' }),
+    ]);
+  });
+  expect(counts).toEqual({ unique: 6, partial: 0, repeated: 0, uncompared: 0 });
+});
+
+test('unreviewable copies contribute no content to matching and disclose only their count', async ({ page }) => {
+  const counts = await page.evaluate(async () => {
+    const { row, compare } = window.historyCases;
+    const rows = Array.from({ length: 11 }, (_, i) => row(i, { 'private-a': 'private content', 'private-b': 'retained' }));
+    rows[1].saveContext.scope = 'another team';
+    rows[2].saveContext.entries['private-b'].principalScope = 'another account';
+    rows[3].recoveryCopies = { retained: 'private draft' };
+    rows[4].recoveryState = { pending: true };
+    rows[5].recoverySeparations = ['private-a'];
+    rows[6].archiveFormat = 'history-v1';
+    rows[7].futureField = true;
+    rows[8].saveContext.futureField = true;
+    rows[9] = row(9, { 'private-a': 'private content', forbidden: 'retained' });
+    rows[10].storage['private-b'] = { content: 'private draft' };
+    return compare(rows);
+  });
+  expect(counts).toEqual({ unique: 1, partial: 0, repeated: 0, uncompared: 10 });
+});
+
+async function openComparison(page, { admin = true, large = false } = {}) {
+  await page.evaluate(async ({ admin, large }) => {
+    const { openStorageHealth } = await import('/src/core/storage-health-dialog.mjs');
+    const { row } = window.historyCases, scope = 'private-account-team';
+    window.reviewAuthorized = admin;
+    const copies = [
+      row(1, { 'private-a': 'a' }), row(2, { 'private-a': 'a' }),
+      row(3, { 'private-a': 'a', 'private-b': 'b' }),
+      row(4, { 'private-a': 'private secret' }),
+      row(5, { 'private-a': 'private secret' }),
+    ];
+    copies[4].saveContext.scope = 'another team';
+    if (large) {
+      for (let i = 0; i < 1501; i++) copies.push({ id: 'legacy-' + i });
+    }
+    const db = await new Promise(resolve => {
+      const open = indexedDB.open('football-science-data-safety-v1');
+      open.onupgradeneeded = () => {
+        open.result.createObjectStore('snapshots', { keyPath: 'id' });
+        open.result.createObjectStore('latest', { keyPath: 'id' });
+      };
+      open.onsuccess = () => resolve(open.result);
+    });
+    const tx = db.transaction('snapshots', 'readwrite');
+    copies.forEach(copy => tx.objectStore('snapshots').add(copy));
+    await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onabort = reject; });
+    const dump = () => new Promise(resolve => {
+      const read = db.transaction('snapshots').objectStore('snapshots').getAll();
+      read.onsuccess = () => resolve(JSON.stringify(read.result));
+    });
+    const before = await dump();
+    window.unchanged = async () => before === await dump();
+    await openStorageHealth({ documentRef: document, storage: localStorage, indexedDB,
+      getScope: () => scope, getSnapshotScope: () => window.reviewAuthorized ? scope : '',
+      getSnapshotActor: () => 'private-actor', protectedStorageKeys: ['private-a', 'private-b'] });
+  }, { admin, large });
+  return page.getByRole('dialog', { name: 'Storage health' });
+}
+
+for (const large of [false, true]) test('admin sees dated matches only for their own reviewable copies · large ' + large, async ({ page }) => {
+  const dialog = await openComparison(page, { large });
+  await dialog.getByRole('button', { name: large ? 'Check all history' : 'Compare saved history' }).click();
+  const panel = dialog.getByRole('region', { name: 'Saved content comparison' });
+  await expect(panel).toContainText('4 of ' + (large ? 1506 : 5) + ' rows compared');
+  await expect(panel).toContainText('Only unique module contents · 1');
+  await expect(panel).toContainText('Mix of unique and shared contents · 1');
+  await panel.getByText('All module contents also found elsewhere · 2').click();
+  await expect(panel.getByText('0 unique · 1 shared · Set 1')).toHaveCount(2);
+  await expect(panel.locator('time')).toHaveCount(2);
+  await expect(dialog).not.toContainText(/private-|private secret|another team/);
+  expect(await page.evaluate(() => window.unchanged())).toBe(true);
+  await page.evaluate(() => { window.reviewAuthorized = false; });
+  await expect(dialog.getByRole('status')).toContainText('Account or team changed');
+  await expect(panel).toHaveCount(0);
+});
+
+test('an inventory without admin review access never exposes comparison data', async ({ page }) => {
+  const dialog = await openComparison(page, { admin: false, large: true });
+  await dialog.getByRole('button', { name: 'Check all history' }).click();
+  await expect(dialog).toContainText('1506 of 1506 rows inspected');
+  await expect(dialog).not.toContainText(/Saved content comparison|Compare saved history|private secret/);
+  expect(await page.evaluate(() => window.unchanged())).toBe(true);
+});
+
+test('a hidden personal Home task cannot influence the visible comparison', async ({ page }) => {
+  const counts = await page.evaluate(async () => {
+    const { createHistoryAnalysis } = await import('/src/core/history-content-analysis.mjs');
+    const { homeTasksStorageKey: key } = await import('/src/modules/home/tasks.mjs');
+    const { row } = window.historyCases;
+    const analysis = createHistoryAnalysis({ scope: 'private-account-team', allowedKeys: [key], actorId: 'actor' });
+    await analysis.inspect(row(1, { [key]: '[]' }));
+    await analysis.inspect(row(2, { [key]: JSON.stringify([{ id: 'hidden', scope: 'personal',
+      title: 'Hidden', createdBy: 'other', assignedTo: 'other' }]) }));
+    await analysis.inspect(row(3, { [key]: 'corrupt' }));
+    return analysis.summarize();
+  });
+  expect(counts).toEqual({ unique: 0, partial: 0, repeated: 2, uncompared: 1 });
+});

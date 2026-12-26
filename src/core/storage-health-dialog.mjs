@@ -6,6 +6,9 @@ export async function openStorageHealth(options) {
   const { documentRef: doc, getScope = () => "" } = options;
   if (!doc?.body || doc.querySelector("dialog[data-storage-health]")) return;
   const scope = getScope();
+  const actorId = scope && options.getSnapshotScope?.() === scope && options.getSnapshotActor?.();
+  const access = actorId && options.protectedStorageKeys?.length
+    ? { scope, actorId, allowedKeys: [...options.protectedStorageKeys] } : null;
   const returnFocus = doc.activeElement;
   const dialog = doc.createElement("dialog");
   dialog.dataset.storageHealth = "";
@@ -25,7 +28,8 @@ export async function openStorageHealth(options) {
     content.replaceChildren();
     status.textContent = "Account or team changed. Reopen this check.";
   };
-  const isCurrent = () => !invalidated && getScope() === scope;
+  const isCurrent = () => !invalidated && getScope() === scope &&
+    (!access || (options.getSnapshotScope() === scope && options.getSnapshotActor() === actorId));
   win?.addEventListener('platform:user-change', invalidate);
   const scopeTimer = win?.setInterval(() => { if (!isCurrent()) invalidate(); }, 250);
   const close = doc.createElement("button"); close.type = "button"; close.textContent = "Close storage health";
@@ -181,7 +185,7 @@ export async function openStorageHealth(options) {
     if (report.indexedDb.status !== "complete") add("IndexedDB inventory is incomplete. Unread data must not be treated as empty or safe to delete. Store totals do not identify pending edits, owners or conflicts.");
   }
   refresh();
-  stopHistory = mountHistoryControl({ doc, content, status, report, refresh, schema: options.snapshotPolicy?.schema,
+  stopHistory = mountHistoryControl({ doc, content, status, report, refresh, access, schema: options.snapshotPolicy?.schema,
     current: () => dialog.open && inventory.isConnected && isCurrent() });
   add("Archived and recovery rows remain protected. These counts do not authorize cleanup or select a version to restore.");
   add(`Browser origin estimate: ${size(report.originUsageBytes)} used / ${size(report.originQuotaBytes)} quota. This is not the localStorage limit or its remaining space.`);

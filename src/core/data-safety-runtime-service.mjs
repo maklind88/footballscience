@@ -1167,6 +1167,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
         getItem: (key) => nativeGetItem.call(getStorage(), key),
       },
       reviewLibrary: () => getCentralStateBridge()?.reviewLibraryRecovery?.(),
+      protectedStorageKeys, getSnapshotActor: () => win.platformAuthStore?.getCurrentUser?.()?.id,
       getSnapshotScope: getSnapshotReviewScope,
       reviewSnapshots: async (closeHealth) => {
         const openingScope = getSnapshotReviewScope();

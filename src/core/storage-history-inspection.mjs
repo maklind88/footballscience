@@ -28,7 +28,7 @@ function checkpoint(db, names, summaries) {
   });
 }
 
-export async function inspectSafetyHistory({ indexedDB, expected, snapshotPolicy, onProgress }) {
+export async function inspectSafetyHistory({ indexedDB, expected, snapshotPolicy, onProgress, analyzeSnapshot }) {
   if (expected.label !== safety.label || expected.unknownStores || !Number.isSafeInteger(expected.totalRecords) ||
       !(await indexedDB.databases()).some(entry => entry.name === safety.name && entry.version > 0)) throw changed();
   const db = await openArchiveDatabase(indexedDB, safety.name);
@@ -52,6 +52,7 @@ export async function inspectSafetyHistory({ indexedDB, expected, snapshotPolicy
         const isLatestCache = name === "latest" && key === "latest";
         if (isLatestCache && references(value) !== before.refs) throw changed();
         record(name, value, { isLatestCache });
+        if (name === "snapshots" && analyzeSnapshot) await analyzeSnapshot(value);
         onProgress?.({ records: report.records, totalRecords: expected.totalRecords });
       }
       summary.status = "complete";

@@ -1,0 +1,61 @@
+const labels = {
+  unique: "Only unique module contents",
+  partial: "Mix of unique and shared contents",
+  repeated: "All module contents also found elsewhere",
+};
+
+export function showHistoryComparison(doc, note, comparison, total) {
+  if (!comparison || comparison.rows.length + comparison.counts.uncompared !== total) {
+    note.append(" Comparison unavailable. All copies were kept.");
+    return;
+  }
+  if (!doc.querySelector("link[data-history-comparison]")) {
+    const style = doc.createElement("link");
+    style.rel = "stylesheet";
+    style.dataset.historyComparison = "";
+    style.href = new URL("./history-comparison.css", import.meta.url).href;
+    doc.head.append(style);
+  }
+  const element = (tag, text) => {
+    const node = doc.createElement(tag);
+    if (text) node.textContent = text;
+    return node;
+  };
+  const { rows, counts } = comparison;
+  const panel = element("section");
+  panel.dataset.historyComparison = "";
+  panel.setAttribute("aria-label", "Saved content comparison");
+  panel.append(element("h3", "Saved content comparison"),
+    element("p", `${rows.length} of ${total} rows compared for this account and team. ` +
+      `${counts.uncompared} outside this review or in an unsupported format.`));
+  if (rows.length) {
+    panel.append(element("p", "Each module is compared with the same module in other copies. Home tasks are limited to those visible to you."));
+    for (const [category, label] of Object.entries(labels)) {
+      const matches = rows.filter(row => row.category === category);
+      const group = element(matches.length ? "details" : "div");
+      group.append(element(matches.length ? "summary" : "p", label + " · " + counts[category]));
+      if (matches.length) {
+        const list = element("ul"), more = element("button", "Show more copies");
+        more.type = "button";
+        group.append(list, more);
+        let offset = 0;
+        const next = () => {
+          for (const row of matches.slice(offset, offset + 20)) {
+            const date = new Date(row.at).toISOString().replace("T", " ").replace("Z", " UTC");
+            const item = element("li");
+            item.append(element("time", date), element("span",
+              `${row.unique} unique · ${row.shared} shared` + (row.group ? " · Set " + row.group : "")));
+            list.append(item);
+          }
+          offset += 20;
+          if (offset >= matches.length) more.remove();
+        };
+        more.onclick = next;
+        group.ontoggle = () => { if (group.open && !offset) next(); };
+      }
+      panel.append(group);
+    }
+    panel.append(element("p", "Copies with the same set number share all visible module contents. Save and recovery details can still differ. Keep every copy."));
+  }
+  note.after(panel);
+}

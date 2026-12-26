@@ -2,26 +2,31 @@ import { historyLabel } from "./indexeddb-storage-health.mjs";
 
 // An extended read can span gigabytes. Keep it opt-in, off the UI thread
 // and scoped to this dialog. A stalled worker must never imply success.
-export function mountHistoryControl({ doc, content, status, current, report, schema, refresh }) {
+export function mountHistoryControl({ doc, content, status, current, report, schema, refresh, access }) {
   const { databases } = report.indexedDb;
   const index = databases.findIndex(db => db.stores.some(store => store.label === historyLabel));
   const expected = databases[index];
-  if (!expected || expected.status !== "partial" || expected.unknownStores ||
-      !["bytes", "records", "timeout"].includes(expected.stoppedBecause) ||
-      !Number.isSafeInteger(expected.totalRecords) || !expected.totalRecords) return () => {};
+  if (!expected || expected.unknownStores || !Number.isSafeInteger(expected.totalRecords) || !expected.totalRecords) return () => {};
+  const complete = expected.status === "complete";
+  const limited = expected.status === "partial" && ["bytes", "records", "timeout"].includes(expected.stoppedBecause);
+  const compare = complete && access && expected.stores.find(store => store.label === historyLabel)?.totalRecords;
+  if (!limited && !compare) return () => {};
 
   const button = doc.createElement("button"), meter = doc.createElement("progress");
   const note = doc.createElement("p");
   button.type = "button";
-  button.textContent = "Check all history";
+  const action = complete ? "Compare saved history" : "Check all history";
+  button.textContent = action;
   meter.hidden = true;
   meter.max = expected.totalRecords;
   meter.setAttribute("aria-label", "Safety and Sessions rows inspected");
   const otherwiseComplete = !report.partial && databases.every((db, i) =>
     i === index || ["complete", "absent"].includes(db.status));
-  if (otherwiseComplete) status.textContent = "Quick check paused before all saved history could be read.";
+  if (!complete && otherwiseComplete) status.textContent = "Quick check paused before all saved history could be read.";
   const initial = status.textContent;
-  note.textContent = "The full check reads older copies on this device. It can take a few minutes. Keep this window open.";
+  note.textContent = access
+    ? "Compare saved module contents for this account and team on this device. All copies stay in place."
+    : "The full check reads older copies on this device. It can take a few minutes. Keep this window open.";
   content.prepend(note, meter, button);
 
   let worker, timer;
@@ -30,7 +35,7 @@ export function mountHistoryControl({ doc, content, status, current, report, sch
     worker?.terminate();
     worker = null;
     meter.hidden = true;
-    button.textContent = "Check all history";
+    button.textContent = action;
   }
   function incomplete() {
     stop();
@@ -61,7 +66,7 @@ export function mountHistoryControl({ doc, content, status, current, report, sch
       meter.hidden = false;
       watch();
       active.onerror = active.onmessageerror = () => { if (worker === active) incomplete(); };
-      active.onmessage = ({ data }) => {
+      active.onmessage = async ({ data }) => {
         if (worker !== active) return;
         if (!current()) { stop(); return; }
         if (data.progress) {
@@ -85,8 +90,16 @@ export function mountHistoryControl({ doc, content, status, current, report, sch
         note.textContent = `${historyLabel} · ${history.scannedRecords} of ${history.totalRecords} rows inspected. ` +
           "Each row reflects the time it was read. If you made edits during the check, reopen Storage health for the latest status.";
         refresh();
+        if (access && current()) {
+          try {
+            const { showHistoryComparison } = await import("./history-comparison-view.mjs");
+            if (current()) showHistoryComparison(doc, note, data.comparison, history.totalRecords);
+          } catch {
+            if (current()) note.append(" Comparison unavailable. All copies were kept.");
+          }
+        }
       };
-      active.postMessage({ expected, schema });
+      active.postMessage({ expected, schema, access });
     } catch { incomplete(); }
   });
   return stop;

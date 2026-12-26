@@ -185,7 +185,7 @@ function selectedReport(doc, report, { getReview, fullCount, showFull, dateInHea
   const map = createMedicalDayMap(doc, sensations, (index, fromPin) => {
     items.forEach(({ head }, i) => head.setAttribute("aria-pressed", String(i === index)));
     if (fromPin) items[index].item.scrollIntoView({ block: "nearest" });
-  });
+  }, report.modelVariant);
   if (items.length) {
     list.append(...items.map(({ item }) => item));
     section.append(list);

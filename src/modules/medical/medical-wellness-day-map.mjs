@@ -26,7 +26,7 @@ function arrangeLabels(marks) {
 }
 
 // Each mark represents one symptom on this date, even when two share a region.
-export function createMedicalDayMap(doc, sensations, onSelect) {
+export function createMedicalDayMap(doc, sensations, onSelect, modelVariant) {
   function element(tag, name, text) {
     const el = doc.createElement(tag);
     el.className = "medical-day-" + name;
@@ -40,7 +40,7 @@ export function createMedicalDayMap(doc, sensations, onSelect) {
   views.setAttribute("role", "group");
   views.setAttribute("aria-label", "Body view");
   const figure = element("div", "figure");
-  const rotate = createBodyRotation(figure, "medical-day-athlete", view => show(view, selected));
+  const rotate = createBodyRotation(figure, "medical-day-athlete", view => show(view, selected), modelVariant);
   const markers = element("div", "markers");
   const orientation = element("div", "orientation");
   const caption = element("p", "caption");

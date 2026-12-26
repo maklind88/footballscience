@@ -104,6 +104,30 @@ test("body reports require explicit eligibility, preserve legacy calls, and retu
   });
 });
 
+test("Wellness keeps the player's model with each report and checks the exact receipt", async () => {
+  const history = [{ date: "2026-11-29", bodyReport: { ...reported, modelVariant: "neutral" } }];
+  for (const modelVariant of ["female", "neutral"]) {
+    const bodyReport = { ...reported, modelVariant };
+    const body = { date, ...inputs, bodyReport };
+    const rpc = () => ({ date, entry: { ...inputs, submittedAt, bodyReport }, history });
+    const saved = await request("POST", { enabled: true, body, rpc });
+    expect(saved.status).toBe(200);
+    expect(saved.calls[0].fields.p_body_report).toEqual(bodyReport);
+    expect(saved.body.entry.bodyReport).toEqual(bodyReport);
+    expect(saved.body.history).toEqual(history);
+    expect((await request("POST", { enabled: true, body, rpc: () =>
+      ({ date, entry: { ...inputs, submittedAt, bodyReport: reported } }) })).status).toBe(503);
+  }
+});
+
+test("Wellness rejects unknown model variants before storage", async () => {
+  for (const modelVariant of ["other", null, ["female"], false]) {
+    const bodyReport = { ...reported, modelVariant };
+    expect(await request("POST", { enabled: true, body: { date, ...inputs, bodyReport } }))
+      .toMatchObject({ status: 400, calls: [] });
+  }
+});
+
 test("body reports reject out-of-contract details, mixed formats, and revised receipts", async () => {
   const withItem = (item) => ({ ...reported, sensations: [{ ...sensation, ...item }] });
   const invalid = [null, { ...noPain, sensations: [sensation] }, { ...reported, version: 2 },

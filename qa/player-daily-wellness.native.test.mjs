@@ -51,8 +51,8 @@ test("Daily player Wellness is write-once, scoped and visible to Performance sta
   `);
   const migrationDirectory = new URL("../supabase/migrations/", import.meta.url);
   const bodyReportMigrations = readdirSync(migrationDirectory).filter((name) =>
-    /_(player_wellness_body_report|medical_wellness_activity_context)\.sql$/.test(name)).sort();
-  assert.equal(bodyReportMigrations.length, 2);
+    /_(player_wellness_body_report|medical_wellness_activity_context|player_wellness_body_model)\.sql$/.test(name)).sort();
+  assert.equal(bodyReportMigrations.length, 3);
   for (const migration of [...migrations, ...bodyReportMigrations]) {
     await sql(readFileSync(new URL(`../supabase/migrations/${migration}`, import.meta.url), "utf8"));
   }
@@ -251,6 +251,9 @@ test("Daily player Wellness is write-once, scoped and visible to Performance sta
     assert.equal((await sql(`select app_private.valid_wellness_body_report(${json(maximum)});`)).trim(), "t");
     const malformed = { ...report, sensations: [{ ...atom, region: "unknown" }] };
     assert.deepEqual(await save(record(malformed)), { state: "invalid" });
+    for (const modelVariant of ["unknown", "", null, true, ["neutral"]]) {
+      assert.deepEqual(await save(record({ ...report, modelVariant })), { state: "invalid" });
+    }
     assert.deepEqual(await save(append(11, "player-four", noPain)), { state: "checkin-required" });
     assert.deepEqual(await readService(bodyReportAccess(11, "player-four")), { date: today, entry: null, history: [] });
     const first = await save(record(noPain));
@@ -261,7 +264,7 @@ test("Daily player Wellness is write-once, scoped and visible to Performance sta
 
     await sql(`update public.performance_player_daily_wellness set body_report = ${json(report)}
       where (organization_id, team_id, player_id, day) = ('${id(101)}', '${id(301)}', 'player-one', '${yesterday}');`);
-    const link = { ...report, sensations: [{ ...atom, id: id(501), previousId: atom.id, status: "ongoing" }] };
+    const link = { ...report, modelVariant: "neutral", sensations: [{ ...atom, id: id(501), previousId: atom.id, status: "ongoing" }] };
     const forged = { ...link, sensations: [{ ...link.sensations[0], previousId: id(599) }] };
     assert.deepEqual(await save(append(4, "player-one", forged)), { state: "invalid-previous" });
     const [saved, same] = await Promise.all([save(append(4, "player-one", link)), save(append(4, "player-one", link))]);

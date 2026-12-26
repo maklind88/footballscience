@@ -86,14 +86,6 @@ export function createProfileWorkspaceRenderer({
           <button type="submit">Save</button>
         </div>
       </form>
-      <details class="profile-body-map" hidden>
-        <summary>Body map <span data-body-map-choice></span></summary>
-        <div role="group" aria-label="Body map model">
-          <button type="button" data-body-model="female">Female</button>
-          <button type="button" data-body-model="neutral">Neutral</button>
-        </div>
-        <small role="status"></small>
-      </details>
       <section class="profile-todo-card">
         <header class="dashboard-panel-head">
           <div>

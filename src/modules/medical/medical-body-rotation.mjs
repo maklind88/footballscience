@@ -1,6 +1,5 @@
 import { athletePainter } from "../wellness/athlete-model.mjs";
 import { renderWidth } from "../wellness/athlete-surface.mjs";
-import { bodyMapVariant } from "../wellness/body-map-preference.mjs";
 
 const turn = Math.PI / 2;
 const views = ["front", "right", "back", "left"];
@@ -10,7 +9,7 @@ export function adjacentBodyView(view, step) {
   return views[(index + views.length) % views.length];
 }
 
-export function createBodyRotation(figure, className, selectView) {
+export function createBodyRotation(figure, className, selectView, modelVariant) {
   const canvas = figure.ownerDocument.createElement("canvas");
   canvas.className = className;
   canvas.width = renderWidth * 2;
@@ -20,7 +19,7 @@ export function createBodyRotation(figure, className, selectView) {
   figure.classList.toggle("medical-rotatable", true);
   const context = canvas.getContext?.("2d");
   const win = figure.ownerDocument.defaultView;
-  const variant = bodyMapVariant(win);
+  const variant = modelVariant === "neutral" ? "neutral" : "female";
   canvas.dataset.variant = variant;
   let draw;
   let angle = 0, frame, gesture, dragged;

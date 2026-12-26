@@ -224,7 +224,7 @@ test("Body map retains the player mark when the 3D asset is unavailable", async 
   expect(writes).toEqual([]);
 });
 
-test("Staff Profile chooses the FS Player model without changing the player's report", async ({ page }, testInfo) => {
+test("Staff has no body model setting and ignores the old staff preference", async ({ page }, testInfo) => {
   const meshes = [];
   page.on("request", request => {
     if (request.url().endsWith(".mesh")) meshes.push(new URL(request.url()).pathname);
@@ -234,43 +234,26 @@ test("Staff Profile chooses the FS Player model without changing the player's re
     window.dispatchEvent(new CustomEvent("platform:open-workspace", { detail: { workspaceId } }));
   }, workspaceId);
   await open("my-profile");
-  const panel = page.locator("#profileWorkspace .profile-body-map");
-  const neutral = panel.getByRole("button", { name: "Neutral" });
-  const female = panel.getByRole("button", { name: "Female" });
-  await expect(panel.locator("summary")).toContainText("Female");
-  await expect(neutral).toBeHidden();
+  await expect(page.locator("#profileWorkspace").getByRole("textbox", { name: "First name" })).toBeVisible();
+  await expect(page.locator("#profileWorkspace .profile-body-map, #profileWorkspace [data-body-model]")).toHaveCount(0);
+  await page.evaluate(id => localStorage.setItem("fs:body-map:v1:" + id, "neutral"), actor);
   expect(meshes).toEqual([]);
-  await panel.locator("summary").click();
-  await expect(female).toHaveAttribute("aria-pressed", "true");
-  await expect(panel.locator("canvas")).toHaveCount(2);
-  for (const preview of await panel.locator("canvas").all()) expect(await canvasCoverage(preview)).toBeGreaterThan(.12);
-  await neutral.click();
-  await expect(neutral).toHaveAttribute("aria-pressed", "true");
-  await expect(panel.getByRole("status")).toHaveText("Saved on this device.");
-  await panel.screenshot({ path: testInfo.outputPath("profile-model.png") });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect.poll(() => panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-  await panel.screenshot({ path: testInfo.outputPath("profile-mobile.png") });
   await open("medical-team");
   await page.locator(`[data-medical-select-player="${playerId}"] .medical-roster-player-cell`).first().click();
   await page.locator('[data-medical-modal-tab="profile"]').click();
   const map = page.locator(".medical-day-map");
   const canvas = map.locator("canvas");
-  await expect(canvas).toHaveAttribute("data-variant", "neutral");
+  await expect(canvas).toHaveAttribute("data-variant", "female");
   await expect(canvas).toHaveAttribute("data-renderer", /^(three|software)$/);
   await expect(map.locator('[data-source="player"]')).toHaveAttribute("style", /left: 64%; top: 68%/);
-  await map.screenshot({ path: testInfo.outputPath("neutral.png") });
+  await map.screenshot({ path: testInfo.outputPath("staff-default.png") });
   for (const [view, name] of [["front", "Front"], ["back", "Back"], ["left", "Left side"], ["right", "Right side"]]) {
     await map.getByRole("button", { name, exact: true }).click();
     await expectLandmarksOnFigure(canvas, view);
   }
   await page.locator(".medical-modal-close").click();
-  await open("my-profile");
-  await expect(panel.locator("summary")).toContainText("Neutral");
-  if (!await female.isVisible()) await panel.locator("summary").click();
-  await female.click();
-  await expect(female).toHaveAttribute("aria-pressed", "true");
-  expect(meshes.sort()).toEqual(["/assets/wellness/player-neutral-v1.mesh", "/assets/wellness/player-v1.mesh"]);
+  expect(meshes).toEqual(["/assets/wellness/player-v1.mesh"]);
   expect(writes).toEqual([]);
 });
 
@@ -425,7 +408,9 @@ test("Inbox keeps the open report and map through central refresh, but closes on
     }
     expect(query.get("player")).toBe(playerId);
     const date = query.get("date");
-    return route.fulfill({ json: { ok: true, playerId, reports: [entry(date, date === day ? [knee] : [calf])] } });
+    const saved = entry(date, date === day ? [knee] : [calf]);
+    saved.bodyReport.modelVariant = date === day ? "female" : "neutral";
+    return route.fulfill({ json: { ok: true, playerId, reports: [saved] } });
   });
   const { writes } = await openProfile(page, reports, true, "admin");
   await page.locator('[data-medical-ops-tab="signals"]').click();
@@ -434,7 +419,10 @@ test("Inbox keeps the open report and map through central refresh, but closes on
   await search.fill("Morgan");
   const original = inbox.getByRole("button", { name: "Alex Morganfield 16 Dec Reviewed View" });
   await original.click();
+  const canvas = inbox.locator(".medical-day-figure canvas");
+  await expect(canvas).toHaveAttribute("data-variant", "female");
   await inbox.getByRole("button", { name: "Older report" }).click();
+  await expect(canvas).toHaveAttribute("data-variant", "neutral");
   const side = inbox.getByRole("button", { name: "Right side" });
   await expect(inbox.locator(".medical-wellness-sensation-head")).toContainText("Right calf");
   await side.click();
@@ -443,6 +431,7 @@ test("Inbox keeps the open report and map through central refresh, but closes on
   await expect.poll(() => queueReads).toBeGreaterThan(1);
   await expect(inbox.getByRole("combobox", { name: "Report date" }).locator("option")).toHaveCount(3);
   await expect(inbox.getByRole("combobox", { name: "Report date" })).toHaveValue(older);
+  await expect(canvas).toHaveAttribute("data-variant", "neutral");
   await expect(side).toHaveAttribute("aria-pressed", "true");
   await expect(side).toBeFocused();
   await expect(search).toHaveCount(0);
@@ -451,6 +440,7 @@ test("Inbox keeps the open report and map through central refresh, but closes on
   await expect(search).toHaveValue("Morgan");
   await original.click();
   await expect(inbox.locator(".medical-wellness-note")).toContainText(knee.note);
+  await expect(canvas).toHaveAttribute("data-variant", "female");
   revoke = true;
   await refreshMedical(page);
   await expect(inbox).toBeEmpty();

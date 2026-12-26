@@ -5,7 +5,8 @@ The default `player-v1.mesh` is the female athlete from FS Player source
 `83194d3` (build-athlete-model.mjs). The optional `player-neutral-v1.mesh`
 is its earlier neutral model from `f95eedf` (build-neutral-model.mjs).
 Both builders use the [pinned MakeHuman CC0 data](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data)
-listed below. The view preference belongs to the viewer, never the report.
+listed below. FS Player records the model used at submission in each body report.
+Staff follows that report, using the female model for legacy reports and team maps.
 The PNGs remain the offline fallback for a missing model.
 
 The four images are orthographic projections rendered by Football Science from the MakeHuman team’s CC0 base mesh and core morph targets. The palette and kit were applied during rendering. Source blob IDs are recorded so the art can be rebuilt and the overlays checked against the same geometry.

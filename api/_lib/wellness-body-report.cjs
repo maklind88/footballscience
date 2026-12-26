@@ -22,7 +22,7 @@ const triggerTypes = new Set(["rest", "walking", "jogging", "acceleration", "spr
 const impacts = new Set(["none", "noticeable", "slight", "significant", "unable"]);
 const statuses = new Set(["new", "ongoing", "recurrent", "resolved"]);
 const optionalEnums = { onset: onsets, development: developments, impact: impacts, status: statuses };
-const reportFields = new Set(["version", "mapVersion", "mode", "sensations"]);
+const reportFields = new Set(["version", "mapVersion", "mode", "sensations", "modelVariant"]);
 const sensationFields = new Set(["id", "region", "view", "point", "type", "intensity", "triggers",
   "note", "previousId", ...Object.keys(optionalEnums)]);
 const pointFields = new Set(["view", "x", "y"]);
@@ -68,15 +68,20 @@ function normalizeSensation(value) {
 function normalizeWellnessBodyReport(value) {
   if (!hasOnlyFields(value, reportFields) || value.version !== 1 || value.mapVersion !== mapVersion ||
       !["none", "reported"].includes(value.mode) || !Array.isArray(value.sensations)) return null;
+  const header = { version: 1, mapVersion };
+  if (Object.hasOwn(value, "modelVariant")) {
+    if (!["female", "neutral"].includes(value.modelVariant)) return null;
+    header.modelVariant = value.modelVariant;
+  }
   if (value.mode === "none") {
-    return value.sensations.length ? null : { version: 1, mapVersion, mode: "none", sensations: [] };
+    return value.sensations.length ? null : { ...header, mode: "none", sensations: [] };
   }
   if (value.sensations.length < 1 || value.sensations.length > 16) return null;
   const sensations = value.sensations.map(normalizeSensation);
   if (sensations.some((item) => !item) || new Set(sensations.map(({ id }) => id)).size !== sensations.length) return null;
   const previousIds = sensations.flatMap(({ previousId }) => previousId ? [previousId] : []);
   if (new Set(previousIds).size !== previousIds.length) return null;
-  const report = { version: 1, mapVersion, mode: "reported", sensations };
+  const report = { ...header, mode: "reported", sensations };
   return Buffer.byteLength(JSON.stringify(report), "utf8") <= maxWellnessBodyBytes ? report : null;
 }
 

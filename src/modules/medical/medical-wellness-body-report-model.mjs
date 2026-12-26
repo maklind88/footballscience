@@ -103,7 +103,9 @@ export function projectMedicalReports(data) {
       if (reasons && sensation.status !== "resolved") sensation.reviewReasons = reasons;
     }
     const activityContext = activities.get(date);
-    records.push({ date, sensations, ...(activityContext && { activityContext }) });
+    const { modelVariant } = bodyReport;
+    if (modelVariant !== undefined && !["female", "neutral"].includes(modelVariant)) return null;
+    records.push({ date, sensations, ...(modelVariant && { modelVariant }), ...(activityContext && { activityContext }) });
   }
   return records.sort((left, right) => right.date.localeCompare(left.date));
 }

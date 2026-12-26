@@ -32,9 +32,15 @@ function terms(input, catalog, delimiter) {
   return [...new Set(items.map(item => option(item, catalog)).filter(Boolean))];
 }
 
-// Match the Staff read-only frame source. Only geometry and shirt numbers cross
-// the boundary. Labels, free text, custom people and source identifiers stay in Staff.
-function playerBoard(block, { getReadonlyTacticalView, teamEvent }, budget) {
+// Presets use the existing curve/gate storage. Only these fixed drawing codes
+// may cross the boundary. Discard free text, supplied preset fields and source IDs.
+function playerPreset(item, { tacticalStrokeKind, agilityKind }) {
+  const kind = item.type === "curve" ? tacticalStrokeKind(item) : agilityKind(item);
+  return ["lofted", "cross", "hurdle", "ladder"].includes(kind) ? kind : null;
+}
+
+function playerBoard(block, helpers, budget) {
+  const { getReadonlyTacticalView, teamEvent, getDefaultTacticalColor } = helpers;
   if (block.tacticalFrames != null && (!Array.isArray(block.tacticalFrames) || block.tacticalFrames.length > 8 ||
     block.tacticalFrames.some(frame => !teamEvent(frame) || !Array.isArray(frame.elements)))) return null;
   const source = getReadonlyTacticalView(block);
@@ -51,14 +57,27 @@ function playerBoard(block, { getReadonlyTacticalView, teamEvent }, budget) {
       if (!ids.has(key)) ids.set(key, `element-${ids.size + 1}`);
       const number = typeof item.playerNumber === "string" || Number.isInteger(item.playerNumber)
         ? String(item.playerNumber).trim() : "";
-      elements.push({ ...item, id: ids.get(key), label: "", playerNumber: /^\d{1,2}$/.test(number) ? number : null });
+      const preset = playerPreset(item, helpers);
+      elements.push({
+        ...item, id: ids.get(key), label: "", playerNumber: /^\d{1,2}$/.test(number) ? number : null,
+        // Compact storage omits the base type's colour when it matches the default.
+        color: preset ? item.color || getDefaultTacticalColor(item.type) : item.color,
+        preset,
+      });
     }
     tacticalFrames.push({ elements });
   }
   if (!tacticalFrames[0].elements.length) return null;
   const board = projectPitchBoard({ tacticalFrames, tacticalPitchMode: source.tacticalPitchMode });
   // Omit incomplete diagrams instead of showing a different drill.
-  if (board.frames.some((frame, i) => frame.elements.length !== tacticalFrames[i].elements.length)) return null;
+  for (const [index, frame] of board.frames.entries()) {
+    const sourceElements = tacticalFrames[index].elements;
+    if (frame.elements.length !== sourceElements.length) return null;
+    // Keep the shared IDP projection unchanged. Only session plans use preset codes.
+    for (const [i, element] of frame.elements.entries()) {
+      if (sourceElements[i].preset) element.preset = sourceElements[i].preset;
+    }
+  }
   const bytes = Buffer.byteLength(JSON.stringify(board));
   if (bytes > budget.bytes) return null;
   budget.bytes -= bytes;
@@ -122,12 +141,17 @@ function projectPlans(shared, periodization, activities, helpers) {
 }
 
 async function loadPlanHelpers() {
-  const [calendar, labels, renderer] = await Promise.all([
+  const [calendar, labels, renderer, strokes, agility, tactical] = await Promise.all([
     import("../../src/modules/periodization/periodization-state.mjs"),
     import("../../src/modules/session-planner/session-planner-medical-block-rules.mjs"),
     import("../../src/modules/session-planner/session-planner-readonly-playback-renderer.mjs"),
+    import("../../src/modules/session-planner/session-planner-tactical-strokes.mjs"),
+    import("../../src/modules/session-planner/session-planner-tactical-agility.mjs"),
+    import("../../src/modules/session-planner/session-planner-tactical-helpers.mjs"),
   ]);
-  return { ...calendar, ...labels, ...renderer };
+  const { getDefaultTacticalColor } = tactical.createSessionPlannerTacticalHelpers();
+  return { ...calendar, ...labels, ...renderer, getDefaultTacticalColor,
+    tacticalStrokeKind: strokes.tacticalStrokeKind, agilityKind: agility.agilityKind };
 }
 
 // Use the same field and diagram projection for a single private plan without

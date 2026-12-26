@@ -200,3 +200,51 @@ test("no invented, partially truncated or private diagram, no free-text size, no
     expect(block).not.toHaveProperty("board");
   }
 });
+
+test("shared drawings preserve only approved curve and equipment variants across saved frames", async () => {
+  const { compactTacticalBlock } = await import("../src/modules/session-planner/session-tactical-storage.mjs");
+  const { tacticalStrokePreset } = await import("../src/modules/session-planner/session-planner-tactical-strokes.mjs");
+  const { tacticalEquipmentPreset } = await import("../src/modules/session-planner/session-planner-tactical-agility.mjs");
+  const curve = { x: 23, y: 54, x2: 56, y2: 35, controlX: 35, controlY: 11, lineWidth: .5 };
+  const first = [
+    { ...curve, ...tacticalStrokePreset("lofted"), id: "private-1", color: "#2563eb", lineStyle: "dashed" },
+    { ...curve, ...tacticalStrokePreset("cross"), id: "private-2", color: "#4930b7", lineStyle: "solid" },
+    { ...tacticalEquipmentPreset("hurdle"), x: 45, y: 62, id: "private-3", rotation: 70, color: "#f97316" },
+    { ...tacticalEquipmentPreset("ladder"), x: 65, y: 70, id: "private-4", rotation: 315, color: "#ffbd25" },
+  ];
+  const block = await withDiagram(compactTacticalBlock({ tacticalPitchMode: "attacking-half", tacticalFrames: [
+    { elements: [first[0], { type: "text", label: "private", x: 1, y: 2 }, ...first.slice(1)] },
+    { elements: [
+      { ...first[3], rotation: 15, color: "#10b981" },
+      { ...first[0], lineStyle: "solid", controlY: 38, color: "#111827" },
+      { ...first[1], color: "#1080ef", lineStyle: "dotted", lineWidth: 2.25 },
+    ] },
+  ] }));
+  const [a, b] = block.board.frames;
+  expect(a.elements.map(item => item.preset)).toEqual(["lofted", "cross", "hurdle", "ladder"]);
+  expect(a.elements.map(item => item.label)).toEqual(["", "", "", ""]);
+  expect(a.elements).toMatchObject(first.map(({ id, label, ...geometry }) => geometry));
+  expect(b.elements).toMatchObject([
+    { id: a.elements[3].id, preset: "ladder", rotation: 15, color: "#10b981" },
+    { id: a.elements[0].id, preset: "lofted", lineStyle: "solid", controlY: 38, color: "#111827" },
+    { id: a.elements[1].id, preset: "cross", lineStyle: "dotted", lineWidth: 2.25, color: "#1080ef" },
+  ]);
+  expect(JSON.stringify(block)).not.toContain("private");
+});
+
+test("unknown, forged and mistyped drawing presets cannot publish labels or change regular shapes", async () => {
+  const tacticalElements = [
+    ["gate", "Cross"], ["curve", "Hurdle"], ["gate", "Agility ladder private"],
+    ["curve", "Lofted pass "], ["curve", ["Cross"]], ["gate", "private"], ["arrow", "Shot arrow"],
+    ["blue-player", "Agility ladder"], ["curve", ""], ["gate", ""],
+  ].map(([type, label]) => ({ type, label, x: 20, y: 50, preset: "cross", playerNumber: "private" }));
+  const { board } = await withDiagram({ tacticalElements });
+  expect(board.frames[0].elements).toHaveLength(tacticalElements.length);
+  for (const element of board.frames[0].elements) {
+    expect(element).not.toHaveProperty("preset");
+    expect(element.label).toBe("");
+  }
+  expect(JSON.stringify(board)).not.toContain("private");
+  const denied = await withDiagram({ tacticalElements: [{ type: "gate", x: 20, y: 50, label: "Hurdle", staffOnly: true }] });
+  expect(denied).not.toHaveProperty("board");
+});

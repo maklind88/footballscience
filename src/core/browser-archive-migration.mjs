@@ -4,6 +4,8 @@ import { eligibleHistory, replaceHistory, validLatest, verifyPrepared } from "./
 import { withSnapshotHistoryLock } from "./snapshot-history-lock.mjs";
 import { createWindowProbe } from "./storage-maintenance-window.mjs";
 import { exactOriginalJson } from "./snapshot-compact-write-codec.mjs";
+import { selectRange, withinRange } from "./browser-archive-range.mjs";
+import { digest } from "./snapshot-compact-codec.mjs";
 
 const databaseName = "football-science-data-safety-v1";
 const read = (db, id) => readStore(db, "snapshots", store => store.get(id));
@@ -40,7 +42,7 @@ async function expansionFits({ db, ids, current, scope, navigator, progress }) {
 
 // For untouched originals, test only the device's existing JSON representation.
 // This proves neither ownership nor permission to open, convert or import it.
-// Only aggregate counts leave the worker. Never attempt a foreign archive.
+// Never attempt a foreign archive or return a protected row's own digest.
 function unchanged(row, { result, verifyOnly }, reason) {
   result[reason]++;
   if (verifyOnly && !row.archiveFormat && row.schema === "football-science-backup-v1" && row.app === "Football Science") {
@@ -51,10 +53,16 @@ function unchanged(row, { result, verifyOnly }, reason) {
 }
 
 async function visitVersion(row, run) {
-  const { db, result, scope, pins, expand, verifyOnly, current, check, navigator, encode } = run;
+  const { db, result, scope, pins, expand, verifyOnly, current, check, navigator, encode, range } = run;
+  const index = result.scanned - 1;
+  if (range && !verifyOnly && range.values[index] === null && !isArchived(row)) {
+    return unchanged(row, run, pins.has(row.id) ? "pinned" :
+      eligibleHistory(row, scope, pins) ? "unsupported" : "skipped");
+  }
   if (isArchived(row) && row.scope === scope) {
     const saved = { manifest: row };
     const source = await decodeArchived(db, row, "snapshots", saved);
+    if (range && !verifyOnly && range.values[index] !== null && range.values[index] !== row.originalDigest) return false;
     if (expand) {
       saved.text = JSON.stringify(source);
       const committed = await withSnapshotHistoryLock(() =>
@@ -67,15 +75,17 @@ async function visitVersion(row, run) {
   }
   if (expand) return true;
   if (pins.has(row.id)) return unchanged(row, run, "pinned");
-  if (!eligibleHistory(row, scope, pins)) return unchanged(row, run, "skipped");
+  if (!eligibleHistory(row, scope, pins)) return range && !verifyOnly ? false : unchanged(row, run, "skipped");
   let prepared;
   try { prepared = await encode(row); }
-  catch { return unchanged(row, run, "unsupported"); }
+  catch { return range && !verifyOnly ? false : unchanged(row, run, "unsupported"); }
   if (!current()) return false;
   if (verifyOnly) {
     await verifyPrepared(prepared);
+    if (range) range.values[index] = prepared.manifest.originalDigest;
     result.rehearsed++;
   } else {
+    if (range && prepared.manifest.originalDigest !== range.values[index]) return false;
     const committed = await withSnapshotHistoryLock(() =>
       replaceHistory(db, prepared, current, check), { locks: navigator.locks });
     if (committed.restored) result.status = "restored";
@@ -91,12 +101,13 @@ async function visitVersion(row, run) {
 }
 
 export async function migrateHistory({ win, scope, current, progress, probe = createWindowProbe,
-  expand = false, verifyOnly = false }) {
+  expand = false, verifyOnly = false, before = null, plan = null }) {
   const { indexedDB, navigator } = win;
   const result = { migrated: 0, verified: 0, rehearsed: 0, originals: 0, exactOriginals: 0,
     skipped: 0, pinned: 0, unsupported: 0, images: 0,
     newImages: 0, rawBytes: 0, encodedBytes: 0, scanned: 0, total: 0, status: "stopped" };
-  if (!scope || !current() || (verifyOnly ? expand : !navigator.locks?.request) ||
+  if ((expand && before !== null) || (plan && before === null) ||
+      !scope || !current() || (verifyOnly ? expand : !navigator.locks?.request) ||
       !win.CompressionStream || !win.DecompressionStream || !win.crypto?.subtle) return result;
   const db = await openArchiveDatabase(indexedDB, databaseName);
   try {
@@ -105,7 +116,14 @@ export async function migrateHistory({ win, scope, current, progress, probe = cr
     const initial = await latest(db);
     if (!validLatest(initial, scope)) { result.status = "ownership"; return result; }
     const pins = archivePins(initial);
-    const ids = await versionIds(db, current);
+    const all = await versionIds(db, current);
+    const range = before === null ? null : await selectRange({ all, before, scope, current,
+      read: id => read(db, id), pins, verifyOnly, plan });
+    const ids = range?.ids || all;
+    if (range) {
+      result.later = all.length - ids.length;
+      result.originalBytes = 0;
+    }
     result.total = ids.length;
     const exclusive = verifyOnly ? null : await probe(win);
     const check = async () => {
@@ -118,20 +136,34 @@ export async function migrateHistory({ win, scope, current, progress, probe = cr
       return result;
     }
     const encode = createArchiveEncoder(scope);
-    const run = { db, result, scope, pins, expand, verifyOnly, current, check, navigator, encode };
+    const run = { db, result, scope, pins, expand, verifyOnly, current, check, navigator, encode, range };
+    const counter = range && verifyOnly && new TextEncoder();
+    const checksums = [];
     for (const id of ids) {
       if (!current()) return result;
       const row = await read(db, id);
       if (!current() || !row || row.id !== id) return result;
+      if (range && !withinRange(row, before)) return result;
       result.scanned++;
       progress?.({ ...result });
       if (!current() || !await visitVersion(row, run)) return result;
+      if (counter) {
+        const bytes = isArchived(row) ? null : counter.encode(JSON.stringify(row));
+        result.originalBytes += bytes ? bytes.length : row.rawBytes;
+        checksums.push(bytes ? range.values[result.scanned - 1] ?? await digest(bytes) : row.originalDigest);
+      }
     }
     const final = await latest(db);
     if (!validLatest(final, scope) || references(final) !== references(initial)) return result;
     const after = await versionIds(db, current);
-    if (after.length !== ids.length || ids.some((id, index) => id !== after[index])) return result;
-    if (current() && result.scanned === result.total) result.status = "complete";
+    if (after.length !== all.length || all.some((id, index) => id !== after[index])) return result;
+    if (current() && result.scanned === result.total) {
+      result.status = "complete";
+      if (counter && result.scanned === result.rehearsed + result.verified + result.exactOriginals) {
+        result.recoveryDigest = await digest(counter.encode(JSON.stringify(checksums)));
+        result.plan = { fingerprint: range.fingerprint, values: range.values };
+      }
+    }
   } catch {
     // No exception text or record metadata leaves this local maintenance action.
     // Completed versions are individually recoverable, even after interruption.

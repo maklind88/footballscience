@@ -1,11 +1,11 @@
 import { migrateHistory } from "./browser-archive-migration.mjs";
 
-// The only input is the authorized scope. Never accept mode flags or send
+// Input is the authorized scope and optional cutoff. Never accept mode flags or send
 // payloads, version IDs, keys, errors or account details across this boundary.
 self.onmessage = async ({ data }) => {
   let last = -Infinity;
   try {
-    const result = await migrateHistory({ win: self, scope: data.scope, current: () => true, verifyOnly: true,
+    const result = await migrateHistory({ win: self, scope: data.scope, before: data.before, current: () => true, verifyOnly: true,
       progress: state => {
         const now = performance.now();
         if (now - last < 200) return;

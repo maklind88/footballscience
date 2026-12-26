@@ -54,6 +54,13 @@ No automatic conversion occurs during reads or on launch.
   JSON round trip in memory up to 16 MiB each, reporting only aggregate counts.
   This neither attributes older records to the current account nor increases
   the 8 MiB archive limit. No rehearsal authorizes a later write.
+* Limit archive by date uses an exclusive UTC cutoff. Keep the last in-scope
+  original at the cutoff, possible passive alternatives and all current pins.
+  A complete test binds the ordered selection and eligible original digests
+  to this dialog in memory. A separate explicit conversion still checks access,
+  current pins, each candidate and exclusive use. Repeat the test after conversion
+  with the same cutoff. Compare the local recovery SHA-256 of the ordered JSON
+  digest list, including original-format backups. Newer saves are excluded.
 * Compact and verify local history isolates sizeable module values as opaque
   substrings inside the existing history-v1 format. Identical blocks are shared
   only within a scope. Module order and all metadata survive in the envelope.

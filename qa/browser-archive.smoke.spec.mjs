@@ -106,3 +106,49 @@ test("compact a large synthetic local draft through Storage health and verify af
   await expect(reopened).toContainText("4 versions reconstructed exactly in memory · 0 stored archives verified");
   expect(server.writes).toHaveLength(writes);
 });
+
+test("date-limited recovery holds the last original and only archives the tested selection", async ({ page }) => {
+  const { server } = await installStorageHealthAppFixture(page);
+  await page.goto("/?workspace=medical-team");
+  await waitForStorageHealthApp(page);
+  const writes = server.writes.length;
+  const date = await page.evaluate(async () => {
+    if (!await window.footballScienceDataSafety.saveSnapshot("current")) throw new Error("Missing latest");
+    const scope = window.footballScienceCentralState.getReadScope();
+    const before = Math.floor(Date.now() / 60000) * 60000 - 86400000;
+    const { openArchiveDatabase } = await import("/src/core/browser-archive-read.mjs");
+    const db = await openArchiveDatabase(indexedDB, "football-science-data-safety-v1");
+    const tx = db.transaction("snapshots", "readwrite");
+    for (const time of [before - 3000, before - 2000, before - 1000, before]) {
+      tx.objectStore("snapshots").add({ id: time + "-f", reason: "autosave", createdAt: new Date(time).toISOString(),
+        schema: "football-science-backup-v1", app: "Football Science", storage: { key: String(time) },
+        saveContext: { scope, entries: { key: { principalScope: scope } } } });
+    }
+    await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onabort = reject; });
+    db.close();
+    return new Date(before).toISOString().slice(0, 16);
+  });
+  await page.locator("#profileMenuButton").click();
+  await page.getByRole("menuitem", { name: "Storage health", exact: true }).click();
+  await page.getByRole("button", { name: "Inspect images and offline history" }).click();
+  const action = page.locator("[data-archive-action]");
+  const compact = action.getByRole("button", { name: "Compact and verify local history" });
+  const testRecovery = action.getByRole("button", { name: "Test exact recovery" });
+  await action.getByText("Limit archive by date").click();
+  const when = action.getByLabel("Before (UTC)");
+  await when.fill(date);
+  await expect(compact).toBeDisabled();
+  await testRecovery.click();
+  await expect(action).toContainText("3 selected");
+  await expect(action).toContainText("2 versions reconstructed exactly in memory");
+  await expect(action).toContainText("1 of 1 other backups reconstructed exactly");
+  await compact.click();
+  await expect(action).toContainText("2 converted · 2 verified");
+  await expect(compact).toBeDisabled();
+  await testRecovery.click();
+  await expect(action).toContainText("2 stored archives verified");
+  await expect(action).toContainText("1 of 1 other backups reconstructed exactly");
+  await when.fill(new Date(Date.parse(date + "Z") - 60000).toISOString().slice(0, 16));
+  await expect(compact).toBeDisabled();
+  expect(server.writes).toHaveLength(writes);
+});

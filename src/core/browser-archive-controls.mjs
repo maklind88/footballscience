@@ -17,7 +17,7 @@ async function explainWindowCheck(win) {
     "The browser could not confirm the window count. Reopen Storage health after the app finishes updating.";
 }
 
-function previewRecovery({ win, current, scope, progress }) {
+function previewRecovery({ win, current, scope, progress, before }) {
   return new Promise((resolve, reject) => {
     const worker = new win.Worker(new URL("./browser-archive-preview-worker.mjs", import.meta.url), { type: "module" });
     let last = Date.now();
@@ -37,7 +37,7 @@ function previewRecovery({ win, current, scope, progress }) {
       if (data.progress) progress(data.progress);
       else stop(data.result);
     };
-    worker.postMessage({ scope });
+    worker.postMessage({ scope, before });
   });
 }
 
@@ -51,6 +51,9 @@ function describe(result, mode) {
     complete: preview ? "Recovery test finished." : expand ? "Original format restored." : "History check finished.",
   };
   const lines = [headings[result.status] || "Verification stopped. Keep browser data and reopen this check."];
+  if (result.later !== undefined) lines.push(result.total + " selected · " + result.later +
+    " outside the date range." + (preview && result.status === "complete"
+      ? " Original size " + (result.originalBytes / 1048576).toFixed(2) + " MiB." : ""));
   if (preview) lines.push(result.rehearsed + " versions reconstructed exactly in memory · " +
     result.verified + " stored archives verified. No copies changed.");
   else lines.push(result.migrated + (expand ? " expanded · " : " converted · ") +
@@ -60,6 +63,7 @@ function describe(result, mode) {
       " other backups reconstructed exactly. Access and ownership stay unchanged.");
     if (result.exactOriginals !== result.originals) lines.push("Some originals could not be verified. Keep browser data.");
   }
+  if (preview && result.recoveryDigest) lines.push("Recovery SHA-256 · " + result.recoveryDigest);
   if (!preview && !expand) lines.push(result.images + " embedded image occurrences · " + result.newImages + " new image blocks.");
   if (!expand) lines.push("Unchanged · " + result.pinned + " referenced, " + result.skipped +
     " outside scope or protected, " + result.unsupported + " unsupported.");
@@ -80,7 +84,19 @@ export function mountMigration({ progress, current, scope, documentRef: doc }, r
     "Expanding needs extra space and keeps shared data. Neither action changes your current work.";
   detail.setAttribute("aria-live", "polite");
   detail.style.whiteSpace = "pre-line";
-  host.append(info, detail);
+  detail.style.overflowWrap = "anywhere";
+  const filter = doc.createElement("details"), title = doc.createElement("summary");
+  title.textContent = "Limit archive by date";
+  const label = doc.createElement("label"), date = doc.createElement("input");
+  date.type = "datetime-local";
+  label.append("Before (UTC) ", date);
+  const note = doc.createElement("p");
+  note.textContent = "Newer copies and the last save before this time stay in their original format. " +
+    "Test recovery first. Only copies that match the test can be compacted. Clear the date to include all history.";
+  filter.append(title, label, note);
+  host.append(info, filter, detail);
+  let plan = null;
+  buttons.push(date);
   function action(label, mode) {
     const button = doc.createElement("button");
     button.type = "button";
@@ -91,14 +107,31 @@ export function mountMigration({ progress, current, scope, documentRef: doc }, r
     return button;
   }
   action("Test exact recovery", "preview");
-  action("Compact and verify local history", "compact");
+  const compact = action("Compact and verify local history", "compact");
   const expand = action("Restore original storage format", "expand");
   expand.hidden = !report.ownArchives;
+  const rangeActive = () => !!date.value || date.validity.badInput;
+  function updateActions() {
+    compact.disabled = rangeActive() && !plan;
+    expand.disabled = rangeActive();
+    title.textContent = date.value ? "Before " + date.value.replace("T", " ") + " UTC" : "Limit archive by date";
+  }
+  date.addEventListener("input", () => {
+    plan = null;
+    detail.textContent = rangeActive() ? "Test exact recovery for this date range first." : "";
+    updateActions();
+  });
   async function run(mode) {
     if (!current() || inspect.disabled) return;
+    const before = rangeActive() ? date.valueAsNumber : null;
+    if (before !== null && (!Number.isSafeInteger(before) || before <= 0 || before > Date.now())) {
+      detail.textContent = "Choose a past date and time in UTC.";
+      return;
+    }
+    if (mode === "preview") plan = null;
     for (const button of buttons) button.disabled = true;
     detail.textContent = "Checking access to local history…";
-    const options = { win: doc.defaultView, current, scope,
+    const options = { win: doc.defaultView, current, scope, before,
       progress: state => {
         if (!current()) return;
         detail.textContent = (state.sizing ? "Checking space " : "Checking history ") +
@@ -106,8 +139,10 @@ export function mountMigration({ progress, current, scope, documentRef: doc }, r
       } };
     try {
       const result = mode === "preview" ? await previewRecovery(options)
-        : await migrateHistory({ ...options, expand: mode === "expand" });
+        : await migrateHistory({ ...options, expand: mode === "expand", plan });
       if (!current()) return;
+      if (mode === "preview") plan = result.plan || null;
+      else if (result.status !== "busy") plan = null;
       const hint = result.status === "busy" ? await explainWindowCheck(doc.defaultView) : "";
       if (!current()) return;
       if (mode === "compact" && result.verified) expand.hidden = false;
@@ -119,6 +154,7 @@ export function mountMigration({ progress, current, scope, documentRef: doc }, r
       if (current()) detail.textContent = "History unavailable. Keep browser data and reopen this check.";
     } finally {
       for (const button of buttons) button.disabled = false;
+      updateActions();
     }
   }
 }

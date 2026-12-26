@@ -139,6 +139,43 @@ test("an asynchronous delete cannot remove a different frame or a remotely chang
   expect(state.writes).toEqual([]);
 });
 
+test("batch deletion requires a surviving frame and the exact marks that were confirmed", async () => {
+  let confirm;
+  const { state, controller } = harness({ confirmDelete: () => new Promise(resolve => { confirm = resolve; }) });
+  controller.next();
+  state.writes.length = 0;
+  const before = structuredClone(state.source);
+  controller.select("one", true);
+  controller.select("two", true);
+  controller.select(controller.getActiveId(), true);
+  expect(await controller.remove()).toBe(false);
+  expect(confirm).toBeUndefined();
+  controller.select(controller.getActiveId(), true);
+  const pending = controller.remove();
+  controller.select("two", true);
+  confirm(true);
+  expect(await pending).toBe(false);
+  expect(state.writes).toEqual([]);
+  expect(state.source).toEqual(before);
+  state.key = "other-date::block-1";
+  controller.getEditorBlock();
+  expect(controller.getMarkedIds()).toEqual([]);
+});
+
+test("batch deletion at the end keeps the previous survivor and its mirror in one write", async () => {
+  const { state, controller } = harness();
+  controller.select("two");
+  controller.next();
+  state.writes.length = 0;
+  controller.select("two", true);
+  controller.select(controller.getActiveId(), true);
+  expect(await controller.remove()).toBe(true);
+  expect(state.writes).toHaveLength(1);
+  expect(state.source.tacticalActiveFrameId).toBe("one");
+  expect(state.source.tacticalElements).toEqual(state.source.tacticalFrames[0].elements);
+  expect(controller.getMarkedIds()).toEqual([]);
+});
+
 test("repeated object normalization preserves optional endpoints and frame identity", () => {
   const { controller } = harness();
   const first = structuredClone(controller.getEditorBlock());

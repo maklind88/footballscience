@@ -185,7 +185,8 @@ export function bindSessionPlannerWorkspaceClickController(deps = {}) {
     if (callIfClosest(event, "[data-session-player-board-person-remove]", (el) => { clearPlayerBoardCustomPersonEditor(); removePlayerBoardCustomPerson(el.dataset.sessionPlayerBoardPersonRemove); })) return;
     if (matches(event, "[data-session-player-board-overlay]")) { setPlayerBoardOpen(false); return; }
     if (callIfClosest(event, "[data-session-close-player-board]", () => setPlayerBoardOpen(false))) return;
-    if (callIfClosest(event, "[data-session-tactical-frame]", (el) => selectTacticalFrame(el.dataset.sessionTacticalFrame))) return;
+    if (callIfClosest(event, "[data-session-tactical-frame]", (el) =>
+      selectTacticalFrame(el.dataset.sessionTacticalFrame, event.metaKey || event.ctrlKey))) return;
     if (callIfClosest(event, "[data-session-add-tactical-frame]", () => addTacticalFrame())) return;
     if (callIfClosest(event, "[data-session-duplicate-tactical-frame]", () => duplicateTacticalFrame())) return;
     if (callIfClosest(event, "[data-session-delete-tactical-frame]", () => deleteTacticalFrame())) return;

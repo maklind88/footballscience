@@ -60,7 +60,7 @@ export function createSessionPlannerTacticalFramesController({
     const selectedId = selection.get(key) || source.tacticalActiveFrameId;
     const frame = frames.find((item) => item.id === selectedId) || frames[0];
     entry = {
-      source, key, stamp,
+      source, key, stamp, markedIds: [],
       contentStamp: JSON.stringify([frames, source.tacticalPitchMode]),
       view: { ...source, tacticalFrames: frames, tacticalActiveFrameId: frame.id,
         tacticalElements: frame.elements.map(cloneElement) },
@@ -118,10 +118,20 @@ export function createSessionPlannerTacticalFramesController({
     return true;
   }
 
-  function select(frameId) {
+  function select(frameId, toggleMark = false) {
     const view = getEditorBlock();
     const frame = view?.tacticalFrames.find((item) => item.id === frameId);
-    if (!frame || frameId === view.tacticalActiveFrameId) return false;
+    if (!frame) return false;
+    // Marks belong to the open editor only. Never implicitly include the displayed frame.
+    const { markedIds } = entry;
+    if (toggleMark && canEdit() && view.tacticalFrames.length > 1) {
+      entry.markedIds = markedIds.includes(frameId)
+        ? markedIds.filter((id) => id !== frameId)
+        : [...markedIds, frameId];
+      return true;
+    }
+    entry.markedIds = [];
+    if (frameId === view.tacticalActiveFrameId) return markedIds.length > 0;
     selection.set(entry.key, frameId);
     view.tacticalActiveFrameId = frameId;
     view.tacticalElements = frame.elements.map(cloneElement);
@@ -136,6 +146,7 @@ export function createSessionPlannerTacticalFramesController({
     const normalized = normalizeFrames(frames);
     if (!normalized.length) return false;
     const frame = normalized.find((item) => item.id === activeId) || normalized[0];
+    entry.markedIds = [];
     view.tacticalFrames = normalized;
     view.tacticalActiveFrameId = frame.id;
     view.tacticalElements = frame.elements.map(cloneElement);
@@ -165,6 +176,7 @@ export function createSessionPlannerTacticalFramesController({
       showToast("This exercise is too large to add another frame safely. Your existing frames are unchanged.", "warning");
       return false;
     }
+    entry.markedIds = [];
     frames.splice(index + 1, 0, frame);
     view.tacticalActiveFrameId = frame.id;
     view.tacticalElements = frame.elements.map(cloneElement);
@@ -179,20 +191,19 @@ export function createSessionPlannerTacticalFramesController({
     if (!canEdit()) return false;
     const view = getEditorBlock();
     if (!view || view.tacticalFrames.length <= 1) return false;
-    const activeId = view.tacticalActiveFrameId;
-    if (!(await confirmDelete())) return false;
-    if (!canEdit() || view !== getEditorBlock() || view.tacticalActiveFrameId !== activeId) return false;
     const frames = view.tacticalFrames;
+    const { markedIds } = entry;
+    const targets = new Set(markedIds.length ? markedIds : [view.tacticalActiveFrameId]);
+    const numbers = frames.flatMap((frame, index) => targets.has(frame.id) ? [index + 1] : []);
+    if (numbers.length !== targets.size || numbers.length >= frames.length) return false;
+    const before = signature(view);
+    if (!(await confirmDelete(numbers))) return false;
+    if (!canEdit() || view !== getEditorBlock() || entry.markedIds !== markedIds || signature(view) !== before) return false;
+    syncFrame(view);
+    const remaining = frames.filter((frame) => !targets.has(frame.id));
     const index = frames.findIndex((frame) => frame.id === view.tacticalActiveFrameId);
-    frames.splice(index, 1);
-    const frame = frames[Math.min(index, frames.length - 1)];
-    view.tacticalActiveFrameId = frame.id;
-    view.tacticalElements = frame.elements.map(cloneElement);
-    selection.set(entry.key, frame.id);
-    const saved = persist(view);
-    clearInteraction();
-    render();
-    return saved;
+    const active = frames.slice(index).find((frame) => !targets.has(frame.id)) || remaining.at(-1);
+    return replace(view, remaining, active.id);
   }
 
   async function resetAnimation() {
@@ -213,5 +224,6 @@ export function createSessionPlannerTacticalFramesController({
     selection.clear();
   }
 
-  return { getEditorBlock, getFrames, getActiveId, persist, select, replace, next, remove, resetAnimation, reset };
+  return { getEditorBlock, getFrames, getActiveId, getMarkedIds: () => entry?.markedIds || [],
+    persist, select, replace, next, remove, resetAnimation, reset };
 }

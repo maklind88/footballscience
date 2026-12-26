@@ -91,6 +91,30 @@ test("library Edit saves text and the edited frame together and reopens after re
   expect(await read(page, plannerKey)).toBe(originalPlan);
 });
 
+test("library frame multi-delete stays in the draft and can be undone in one click", async ({ page }) => {
+  const steps = Array.from({ length: 5 }, (_, i) => ({ ...frames[i % 2], id: `step-${i + 1}` }));
+  const record = { ...exercise, tacticalFrames: steps };
+  const { board, draw, done, originalPlan, dialog } = await boot(page, record);
+  await draw();
+  const buttons = board.locator("[data-session-tactical-frame]");
+  for (const i of [0, 2, 4]) await buttons.nth(i).click({ modifiers: ["Meta"] });
+  await board.getByRole("button", { name: "Delete 3 selected frames" }).click();
+  await page.locator("[data-platform-confirm-ok]").click();
+  await expect(buttons).toHaveCount(2);
+  await expect(buttons.first()).toHaveAttribute("data-session-tactical-frame", "step-2");
+  await expect(board.locator(".session-tactical-player")).toHaveAttribute("style", /left: 70%/);
+  await board.locator('[data-session-undo-board="tactical"]').click();
+  await expect(buttons).toHaveCount(5);
+  await board.locator('[data-session-redo-board="tactical"]').click();
+  await expect(buttons).toHaveCount(2);
+  await done();
+  expect(await library(page)).toEqual([record]);
+  await dialog.locator("[data-session-save-library-edit]").click();
+  await expect(dialog).toBeHidden();
+  expect((await library(page))[0].tacticalFrames.map(f => f.id)).toEqual(["step-2", "step-4"]);
+  expect(await read(page, plannerKey)).toBe(originalPlan);
+});
+
 test("Backspace after using drawing controls deletes only the selected draft object", async ({ page }) => {
   const { board, draw, done } = await boot(page);
   await draw();

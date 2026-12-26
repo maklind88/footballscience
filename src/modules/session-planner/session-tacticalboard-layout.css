@@ -63,6 +63,40 @@
 
 .session-tactical-playback button:disabled { opacity: .4; cursor: default; }
 .session-tactical-playback button[aria-pressed="true"] { color: #0b5384; background: #e3f1ff; }
+.session-tactical-playback .session-tacticalboard-frame.is-active[aria-pressed="false"] {
+  background: #fff;
+  border-color: #0064cc;
+  color: #0059b7;
+}
+.session-tactical-playback .session-tacticalboard-frame.is-marked {
+  background: #0064cc;
+  border-color: #0059b7;
+  color: #fff;
+}
+.session-tactical-playback .session-tacticalboard-frame.is-marked.is-active {
+  box-shadow: inset 0 0 0 2px #fff;
+}
+.session-tactical-playback [data-session-delete-tactical-frame][data-frame-count] {
+  position: relative;
+  color: #b42318;
+  border-color: #f3b6b1;
+  background: #fff5f4;
+}
+.session-tactical-playback [data-session-delete-tactical-frame][data-frame-count]::after {
+  content: attr(data-frame-count);
+  position: absolute;
+  top: -.42rem;
+  right: -.32rem;
+  min-width: 1rem;
+  padding-inline: .16rem;
+  border-radius: 1rem;
+  background: #b42318;
+  color: #fff;
+  font-size: .65rem;
+  font-weight: 750;
+  line-height: 1rem;
+  pointer-events: none;
+}
 .session-tactical-playback [data-session-tactical-playback="play"] { color: white; background: #154e75; border-color: #154e75; }
 .session-tactical-playback button:focus-visible,
 .session-tactical-playback input:focus-visible,

@@ -14,6 +14,7 @@ export function createSessionPlannerTacticalPlaybackController({
   win = globalThis,
   getWorkspace,
   getEditorBlock,
+  getMarkedFrameIds,
   canEdit = () => false,
   renderVisual,
   readOnly = false,
@@ -70,6 +71,35 @@ export function createSessionPlannerTacticalPlaybackController({
     }
     bar.querySelector('[data-session-tactical-playback="loop"]').setAttribute("aria-pressed", String(loop));
     bar.querySelector("[data-session-tactical-playback-speed]").value = String(speed);
+  }
+
+  // Update only the strip so marking distant frames never moves the scroll position or canvas.
+  function syncFrameSelection() {
+    const bar = controls();
+    if (!bar || !getMarkedFrameIds || !canEdit()) return;
+    const buttons = bar.querySelectorAll("[data-session-tactical-frame]");
+    const remove = bar.querySelector("[data-session-delete-tactical-frame]");
+    if (!remove) return;
+    const ids = getMarkedFrameIds();
+    buttons.forEach((button, index) => {
+      const active = button.classList.contains("is-active");
+      const marked = ids.includes(button.dataset.sessionTacticalFrame);
+      button.classList.toggle("is-marked", marked);
+      button.setAttribute("aria-current", active ? "step" : "false");
+      button.setAttribute("aria-pressed", String(ids.length ? marked : active));
+      const name = button.getAttribute("aria-label");
+      const label = /^Frame \d+$/.test(name) ? `Frame ${index + 1}` : name;
+      if (label !== name) button.setAttribute("aria-label", label);
+      button.title = buttons.length === 1 ? label : `${label} · ⌘/Ctrl-click to ${marked ? "deselect" : "select"}`;
+    });
+    const all = ids.length === buttons.length;
+    const label = all ? "Keep at least one frame. ⌘/Ctrl-click a frame to deselect it."
+      : ids.length ? `Delete ${ids.length} selected frame${ids.length === 1 ? "" : "s"}` : "Delete frame";
+    remove.disabled = all || buttons.length < 2;
+    remove.title = label;
+    remove.setAttribute("aria-label", label);
+    if (ids.length) remove.dataset.frameCount = String(ids.length);
+    else delete remove.dataset.frameCount;
   }
 
   function stop() {
@@ -288,8 +318,9 @@ export function createSessionPlannerTacticalPlaybackController({
       }
     }
     syncControls();
+    syncFrameSelection();
     const frames = modal?.querySelector(".session-tactical-playback-frames");
-    const active = frames?.querySelector('[aria-pressed="true"]');
+    const active = frames?.querySelector(".is-active");
     if (active) frames.scrollLeft = active.offsetLeft - (frames.clientWidth - active.offsetWidth) / 2;
     if (modal && !canEdit()) {
       modal.querySelectorAll("[data-session-add-tactical-frame], [data-session-delete-tactical-frame], [data-session-reset-tactical-animation]").forEach((button) => { button.disabled = true; });
@@ -315,7 +346,7 @@ export function createSessionPlannerTacticalPlaybackController({
   win.addEventListener?.("keyup", onKey, true);
   win.addEventListener?.("platform:open-workspace", onWorkspace);
   win.document?.addEventListener?.("visibilitychange", onVisibility);
-  return { mount, stop, retainOverlay, isPreviewing: () => Boolean(snapshot), destroy() {
+  return { mount, stop, retainOverlay, syncFrameSelection, isPreviewing: () => Boolean(snapshot), destroy() {
     stop();
     readonlyResizeObserver?.disconnect();
     workspace?.removeEventListener?.("click", onClick, true);

@@ -43,8 +43,11 @@ export function createSessionPlannerWorkspaceBoards({
     render: () => renderSessionPlannerWorkspace({ preserveDateStripScroll: true }),
     showToast: showSessionPlannerToast,
     maxFrames: sessionPlannerTacticalMaxFrames,
-    confirmDelete: () => confirmSessionPlannerAction({
-      title: "Delete frame?", message: "Delete this tactical board frame?", confirmLabel: "Delete", tone: "danger",
+    confirmDelete: (numbers) => confirmSessionPlannerAction({
+      title: numbers.length === 1 ? `Delete frame ${numbers[0]}?` : `Delete ${numbers.length} selected frames?`,
+      message: numbers.length === 1 ? "You can undo this while editing."
+        : `Remove frames ${numbers.join(", ")} from the animation? You can undo this in one step.`,
+      confirmLabel: "Delete", tone: "danger",
     }),
     confirmReset: (count) => confirmSessionPlannerAction({
       title: "Reset animation?",
@@ -56,6 +59,7 @@ export function createSessionPlannerWorkspaceBoards({
     win,
     getWorkspace: () => ui.sessionPlannerWorkspace,
     getEditorBlock: () => tacticalFramesController.getEditorBlock(),
+    getMarkedFrameIds: tacticalFramesController.getMarkedIds,
     canEdit: canEditSessionPlanner,
     renderVisual: (...args) => renderSessionPlannerExerciseVisual(...args),
   });
@@ -100,8 +104,10 @@ export function createSessionPlannerWorkspaceBoards({
   function addSessionPlannerTacticalFrame() {
     return tacticalFramesController.next();
   }
-  function selectSessionPlannerTacticalFrame(frameId) {
-    return tacticalFramesController.select(frameId);
+  function selectSessionPlannerTacticalFrame(frameId, toggleMark) {
+    const changed = tacticalFramesController.select(frameId, toggleMark);
+    if (changed) tacticalPlaybackController.syncFrameSelection();
+    return changed;
   }
   function duplicateSessionPlannerTacticalFrame() {
     return tacticalFramesController.next();

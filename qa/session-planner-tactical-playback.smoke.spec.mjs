@@ -223,6 +223,76 @@ test("deleting a frame requires confirmation and preserves the remaining board",
   await expect(modal.locator("[data-session-delete-tactical-frame]")).toBeDisabled();
 });
 
+test("Cmd-click marks only requested frames, confirms once and undoes the batch together", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1470, height: 753 });
+  const { modal, errors } = await bootBoard(page, { frameCount: 13, pitchMode: "attacking-half" });
+  const original = await savedBlock(page);
+  const frames = modal.locator("[data-session-tactical-frame]");
+  const remove = modal.locator("[data-session-delete-tactical-frame]");
+  const mark = n => frames.nth(n - 1).click({ modifiers: ["Meta"] });
+  await frames.nth(1).click();
+  const canvas = modal.locator(".session-visual-board-editor");
+  const before = await canvas.boundingBox();
+  for (const n of [9, 3, 6, 9, 12]) await mark(n);
+  await expect(modal.locator('[data-session-tactical-frame][aria-pressed="true"]')).toHaveText(["3", "6", "12"]);
+  await expect(frames.nth(1)).toHaveAttribute("aria-current", "step");
+  await expect(remove).toHaveAccessibleName("Delete 3 selected frames");
+  expect(await canvas.boundingBox()).toEqual(before);
+  await modal.locator(".session-tactical-playback").screenshot({ path: testInfo.outputPath("frame-marks.png") });
+  await remove.click();
+  const dialog = page.locator(".platform-confirm-dialog");
+  await expect(dialog).toContainText("Remove frames 3, 6, 12");
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(await savedBlock(page)).toEqual(original);
+  await expect(remove).toHaveAttribute("data-frame-count", "3");
+  await remove.click();
+  await dialog.locator("[data-platform-confirm-ok]").click();
+  await expect(frames).toHaveCount(10);
+  const remaining = original.tacticalFrames.filter((_, i) => ![3, 6, 12].includes(i + 1));
+  const changed = await savedBlock(page);
+  expect(changed.tacticalFrames).toEqual(remaining);
+  expect(changed.tacticalActiveFrameId).toBe("frame-two");
+  expect(changed.tacticalElements).toEqual(remaining[1].elements);
+  await expect(remove).toHaveAccessibleName("Delete frame");
+  await modal.locator('[data-session-undo-board="tactical"]').click();
+  await expect(frames).toHaveCount(13);
+  expect((await savedBlock(page)).tacticalFrames).toEqual(original.tacticalFrames);
+  await modal.locator('[data-session-redo-board="tactical"]').click();
+  await expect(frames).toHaveCount(10);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("[data-session-open-tacticalboard]").click();
+  await expect(frames).toHaveCount(10);
+  expect((await savedBlock(page)).tacticalFrames).toEqual(remaining);
+  expect(errors).toEqual([]);
+});
+
+test("selection clears on navigation and cannot delete every frame", async ({ page }) => {
+  const { modal } = await bootBoard(page, { frameCount: 3 });
+  const frames = modal.locator("[data-session-tactical-frame]");
+  const remove = modal.locator("[data-session-delete-tactical-frame]");
+  const toggle = i => frames.nth(i).click({ modifiers: ["ControlOrMeta"] });
+  // macOS reserves physical Ctrl-click for the context menu. Check the Windows click event too.
+  await frames.nth(2).dispatchEvent("click", { ctrlKey: true });
+  await expect(remove).toHaveAccessibleName("Delete 1 selected frame");
+  await frames.first().click();
+  await expect(remove).toHaveAccessibleName("Delete frame");
+  await toggle(0);
+  await expect(remove).toHaveAccessibleName("Delete 1 selected frame");
+  await modal.getByLabel("Go to frame", { exact: true }).selectOption("frame-two");
+  await expect(remove).toHaveAccessibleName("Delete frame");
+  await toggle(0);
+  await toggle(1);
+  await toggle(2);
+  await expect(remove).toBeDisabled();
+  await toggle(2);
+  await remove.click();
+  await page.locator("[data-platform-confirm-ok]").click();
+  await expect(frames).toHaveCount(1);
+  await expect(remove).toBeDisabled();
+  await expect(frames.first()).toHaveAccessibleName("Frame 1");
+  expect((await savedBlock(page)).tacticalActiveFrameId).toBe("frame-3");
+});
+
 test("background renders retain playback while changed board content stops it without saving", async ({ page }) => {
   const { modal } = await bootBoard(page);
   await seek(modal, 0.5);

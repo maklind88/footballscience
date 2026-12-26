@@ -74,7 +74,7 @@ test("compact a large synthetic local draft through Storage health and verify af
     await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onabort = reject; });
     db.close();
   });
-  const open = async () => {
+  const open = async (checkOtherTab = false) => {
     await page.locator("#profileMenuButton").click();
     await page.getByRole("menuitem", { name: "Storage health", exact: true }).click();
     await page.getByRole("button", { name: "Inspect images and offline history" }).click();
@@ -82,11 +82,21 @@ test("compact a large synthetic local draft through Storage health and verify af
     await page.getByRole("button", { name: "Test exact recovery" }).click();
     await expect(action).toContainText("Recovery test finished.", { timeout: 45000 });
     await expect(action).toContainText("No copies changed.");
+    if (checkOtherTab) {
+      const other = await page.context().newPage();
+      try {
+        await other.goto("/medical-merge.js?private=do-not-display");
+        await page.getByRole("button", { name: "Compact and verify local history" }).click();
+        await expect(action).toContainText("Other Football Science windows or tabs: 1. Embedded pages: 0.");
+        await expect(action).toContainText("0 converted");
+        await expect(action).not.toContainText("do-not-display");
+      } finally { await other.close(); }
+    }
     await page.getByRole("button", { name: "Compact and verify local history" }).click();
     await expect(action).toContainText("History check finished", { timeout: 45000 });
     return action;
   };
-  await expect(await open()).toContainText("120 embedded image occurrences · 30 new image blocks");
+  await expect(await open(true)).toContainText("120 embedded image occurrences · 30 new image blocks");
   await page.getByRole("button", { name: "Close storage health" }).click();
   const reopened = await open();
   await expect(reopened).toContainText("0 converted · 4 verified");

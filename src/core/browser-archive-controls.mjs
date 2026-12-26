@@ -1,4 +1,21 @@
 import { migrateHistory } from "./browser-archive-migration.mjs";
+import { createWindowProbe } from "./storage-maintenance-window.mjs";
+
+// A failed exclusivity check can also mean the worker did not answer.
+// Ask again for a local explanation only. Never retry a write from this probe.
+async function explainWindowCheck(win) {
+  let hint = "";
+  try {
+    const probe = await createWindowProbe(win, (windows, embedded, label, background) => {
+      if (!windows) return;
+      hint = "Other Football Science windows or tabs: " + (windows - embedded) + ". Embedded pages: " + embedded + ".";
+      if (windows === 1 && label) hint += " Look for " + label + (background ? " in the background." : " in another window.");
+    });
+    if (await probe()) return "Only this tab is open now. You can try again.";
+  } catch { /* Unknown client count must not imply another window exists. */ }
+  return hint ? hint + " Save any edits before closing other pages." :
+    "The browser could not confirm the window count. Reopen Storage health after the app finishes updating.";
+}
 
 function previewRecovery({ win, current, scope, progress }) {
   return new Promise((resolve, reject) => {
@@ -28,7 +45,7 @@ function describe(result, mode) {
   const preview = mode === "preview", expand = mode === "expand";
   const headings = {
     ownership: "The latest reference could not be confirmed for this account. No changes made.",
-    busy: "Use one Football Science tab and try again.",
+    busy: "History paused. One Football Science tab is required.",
     space: "Could not confirm enough space to expand all versions. No versions were changed.",
     restored: "Readback failed. The original version was restored and verified. Conversion stopped.",
     complete: preview ? "Recovery test finished." : expand ? "Original format restored." : "History check finished.",
@@ -91,10 +108,12 @@ export function mountMigration({ progress, current, scope, documentRef: doc }, r
       const result = mode === "preview" ? await previewRecovery(options)
         : await migrateHistory({ ...options, expand: mode === "expand" });
       if (!current()) return;
+      const hint = result.status === "busy" ? await explainWindowCheck(doc.defaultView) : "";
+      if (!current()) return;
       if (mode === "compact" && result.verified) expand.hidden = false;
       if (mode === "expand" && result.status === "complete") expand.hidden = true;
       const usage = await doc.defaultView.navigator.storage?.estimate?.().catch(() => null);
-      if (current()) detail.textContent = describe(result, mode) + (Number.isFinite(usage?.usage)
+      if (current()) detail.textContent = describe(result, mode) + (hint ? "\n" + hint : "") + (Number.isFinite(usage?.usage)
         ? "\nCurrent browser estimate · " + (usage.usage / 1048576).toFixed(2) + " MiB" : "");
     } catch {
       if (current()) detail.textContent = "History unavailable. Keep browser data and reopen this check.";

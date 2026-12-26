@@ -13,7 +13,7 @@ const migrations = [
   "20261201201601_player_daily_wellness_pain_areas.sql",
   "20261203153015_player_wellness_body_report.sql",
   "20261224202056_player_wellness_sleep_and_score.sql",
-  "20261226204500_player_connected_sleep.sql",
+  "20261226210924_player_connected_sleep.sql",
 ];
 const service = { role: "service_role", jwt: {} };
 const day = "(statement_timestamp() at time zone 'America/New_York')::date";

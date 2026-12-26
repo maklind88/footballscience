@@ -9,7 +9,7 @@ const { normalizePlatformUser } = require("../api/_lib/supabase-admin.js");
 const { playlistSharing } = require("../api/_lib/video-analysis-playlist-sharing.js");
 const uuid = () => crypto.randomUUID();
 
-test("Analysis Room grants and revokes only the verified account's library, never its role or other metadata", async () => {
+test("Admin library assignments never determine who can receive one playlist in the verified team", async () => {
   const original = global.fetch;
   const env = { SUPABASE_URL: "https://library.test", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "test" };
   const before = Object.keys(env).map(key => [key, process.env[key]]);
@@ -67,12 +67,14 @@ test("Analysis Room grants and revokes only the verified account's library, neve
   const grant = { actorId: manager.id, id: coach.id, grant: true };
   const actor = user => ({ ...normalizePlatformUser(user), appMetadataRole: user.app_metadata.role });
   const recipients = async () => (await playlistSharing("playlist-staff", actor(manager))).payload.staff;
+  const eligibleStaff = [coach, analyst, accounts.at(-1)].map(person => person.id).sort();
+  const checkStaff = async () => expect((await recipients()).map(person => person.id).sort()).toEqual(eligibleStaff);
   try {
     const directory = await send();
     expect(directory).toMatchObject({ status: 200, actorId: manager.id });
     expect(directory.staff).toEqual([{ id: coach.id, role: "coach", name: "Alex", hasAccess: false },
       { id: analyst.id, role: "analyst", name: "Sam", hasAccess: false }]);
-    expect(await recipients()).toEqual([]);
+    await checkStaff();
     expect((await send(grant, "DELETE")).status).toBe(405);
     for (const payload of [{ role: "admin" }, { actorId: uuid() }, { id: manager.id }, { grant: "false" }]) {
       expect((await send({ ...grant, ...payload })).status).toBe(400);
@@ -98,10 +100,10 @@ test("Analysis Room grants and revokes only the verified account's library, neve
     expect((await send(grant)).status).toBe(200);
     expect((await send()).staff[0].hasAccess).toBe(true);
     expect(videoActor(actor(coach)).teamId).toBe("team-ncc-first");
-    expect(await recipients()).toEqual([{ id: coach.id, name: "Alex", role: "coach" }]);
+    await checkStaff();
     expect(await send({ ...grant, grant: false })).toMatchObject({ status: 200, member: { hasAccess: false } });
     expect(videoActor(actor(coach)).teamId).toBe(alt.teamId);
-    expect(await recipients()).toEqual([]);
+    await checkStaff();
     expect(writes).toEqual(["ncc-first", null].map(value => ({ id: coach.id, body: { app_metadata: { fs_player_library: value } } })));
   } finally {
     global.fetch = original;

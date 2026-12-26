@@ -305,7 +305,7 @@
   accent-color: #15573c;
 }
 .fs-playlist-share [data-staff-options] label span { font-size: 14px; }
-.fs-playlist-share [data-staff-options] small { margin-inline-start: auto; color: #465b6f; }
+.fs-playlist-share [data-staff-options] small { margin-inline-start: auto; color: #465b6f; flex-shrink: 0; }
 .fs-playlist-share [data-no-staff] { padding: 12px; }
 .fs-playlist-share [data-selected-staff] { max-height: 12dvh; overflow: auto; font-size: 13px; color: #12543d; }
 .fs-playlist-share .fs-staff-access { font-size: 12px; }

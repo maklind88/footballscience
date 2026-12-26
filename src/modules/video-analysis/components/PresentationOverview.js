@@ -10,9 +10,9 @@ function dateLabel(value) {
 function renderPlaylist(item, state) {
   const title = escapeHtml(item.title);
   const key = escapeHtml(item.key);
-  const attributes = item.kind === "timeline" ? `data-playlist-library-open="${key}"`
+  const attributes = item.kind !== "presentation" ? `data-playlist-library-open="${key}"`
     : `data-video-analysis-presentation-open="${escapeHtml(item.presentation.id || "")}"`;
-  const playAttributes = item.kind === "timeline" ? attributes
+  const playAttributes = item.kind !== "presentation" ? attributes
     : `data-video-analysis-presentation-present="${escapeHtml(item.presentation.id || "")}"`;
   const busy = state.playlistLibrary?.openingKey ? "disabled" : "";
   const count = item.clipCount == null ? "" : `${item.clipCount} ${item.clipCount === 1 ? "clip" : "clips"}`;
@@ -29,7 +29,7 @@ function renderPlaylist(item, state) {
     </div>
     <div class="video-analysis-playlist-library__actions">
       <button type="button" class="video-analysis-playlist-library__play" ${playAttributes} title="Play ${title}" aria-label="Play ${title}" ${busy}>${playerHeaderIcon("play")}</button>
-      ${!item.draft && state.canEdit ? `<button type="button" data-playlist-share="${key}" title="Share ${title}" aria-label="Share ${title}" aria-haspopup="dialog" ${busy}>${playerHeaderIcon("share2")}</button>` : ""}
+      ${!item.draft && item.kind !== "review" && state.canEdit ? `<button type="button" data-playlist-share="${key}" title="Share ${title}" aria-label="Share ${title}" aria-haspopup="dialog" ${busy}>${playerHeaderIcon("share2")}</button>` : ""}
       ${canDeletePlaylist(state, item) ? `<button type="button" data-playlist-delete="${key}" title="${remove}" aria-label="${remove}: ${title}" aria-haspopup="dialog" ${busy || (state.playlistLibrary?.status === "loading" ? "disabled" : "")}>${playerHeaderIcon("trash2")}</button>` : ""}
     </div>
   </li>`;

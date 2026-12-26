@@ -1,5 +1,6 @@
 import { readTimelinePlaylist } from "../services/savedPlaylistSource.js";
-import { canDeletePlaylist, playlistLibraryEntries, savedPlaylistEntries } from "../services/playlistLibraryService.js";
+import { canDeletePlaylist, playlistLibraryEntries } from "../services/playlistLibraryService.js";
+import { normalizeClipInstance } from "../domain/clipInstance.model.js";
 import { confirmPlatformAction } from "../../../core/platform-confirm-dialog.mjs";
 import { buildLocalVideoHandleIdentity } from "../services/localVideoSessionService.js";
 import { removePlaylist } from "../services/playlistRemoval.js";
@@ -65,12 +66,28 @@ export function createPlaylistLibraryController({ getRuntime, openMatch, openEdi
     if (opening || removing) return false;
     const run = getRuntime();
     if (!shouldLoadMetadata(run.context, run.store.getState())) return false;
-    const entry = savedPlaylistEntries(run.store.getState()).find(item => item.key === key);
-    if (!entry) return false;
+    const entry = playlistLibraryEntries(run.store.getState()).find(item => item.key === key);
+    if (!entry || entry.kind === "presentation") return false;
     opening = true;
     update({ openingKey: key, error: "" });
     try {
       let state = run.store.getState();
+      if (entry.kind === "review") {
+        const identity = () => {
+          const { userId, teamId, organizationId } = buildLocalVideoHandleIdentity({}, run.context);
+          return JSON.stringify([userId, teamId, organizationId]);
+        };
+        const viewer = identity();
+        const { clips, title } = await run.presentations.playlistReview(entry.share.reviewId);
+        if (run !== getRuntime() || identity() !== viewer || run.store.getState().activeAnalysisRoomTab !== "presentation") return false;
+        if (!clips?.length) throw new Error("Shared playlist unavailable.");
+        // A presentation can contain multiple excerpts of the same clip. Keep each
+        // instance in the review dialog only, never in the recipient's own timeline.
+        const ordered = clips.map((clip, index) => ({ ...normalizeClipInstance(clip), id: clip.id + ":" + index }));
+        const clipEdits = Object.fromEntries(ordered.map(({ id }, index) => [id, { drawings: clips[index].drawings }]));
+        return openEditor(ordered[0], trigger, ordered, { label: title, sharedReview: true,
+          clipIds: ordered.map(clip => clip.id), query: { playlistKey: key, clipEdits } });
+      }
       if (state.timelineWorkspace?.dirtyTimelineIds?.length || state.timelineWorkspace?.saveStatus === "saving") {
         throw new Error("Save the pending timeline changes before opening this playlist.");
       }

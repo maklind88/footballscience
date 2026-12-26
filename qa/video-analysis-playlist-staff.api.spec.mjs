@@ -31,10 +31,13 @@ test("staff deliveries are verified, atomic, idempotent and visible only to name
   process.env.SUPABASE_URL = "https://playlist-test.supabase.co";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "test";
   const saved = [];
-  const teamClip = { id: uuid(), created_by: coach.id, metadata: { visibility: "team" } };
-  const secondClip = { id: uuid(), created_by: coach.id, metadata: { visibility: "private", ownerId: analyst.id } };
+  const videoId = uuid(), matchId = uuid();
+  const base = { created_by: coach.id, video_id: videoId, match_id: matchId, start_ms: 1000, end_ms: 3000 };
+  const teamClip = { ...base, id: uuid(), metadata: { visibility: "team" } };
+  const secondClip = { ...base, id: uuid(), metadata: { visibility: "private", ownerId: analyst.id } };
   let clips = [teamClip, secondClip];
   let access = true;
+  let archived = false;
   let legacy = false;
   const team = { id: teamId, organization_id: organizationId, club_id: clubId, status: "active" };
   global.fetch = async (url, options) => {
@@ -42,7 +45,7 @@ test("staff deliveries are verified, atomic, idempotent and visible only to name
     const table = pathname.split("/").pop();
     if (pathname.includes("/auth/")) {
       const user = staff.find(s => s.id === table);
-      const metadata = legacy ? { clubId: "club-north-carolina-courage", teamId: "team-north-carolina-courage" } : { clubId, teamId: user.teamId };
+      const metadata = legacy && user.teamId === teamId ? { clubId: "club-north-carolina-courage", teamId: "team-north-carolina-courage" } : { clubId, teamId: user.teamId };
       return Response.json({ id: table, app_metadata: { role: user.role, status: user.status,
         fs_player_library: legacy && user === analyst ? "ncc-first" : undefined },
         user_metadata: metadata, email: "secret@example.org" });
@@ -72,18 +75,32 @@ test("staff deliveries are verified, atomic, idempotent and visible only to name
       expect(table).toBe("video_analysis_operations");
       const row = JSON.parse(options.body);
       if (saved.some(item => item.idempotency_key === row.idempotency_key)) return Response.json({}, { status: 409 });
-      saved.unshift({ ...row, created_at: new Date().toISOString() });
+      saved.unshift({ ...row, id: uuid(), created_at: new Date().toISOString() });
       return Response.json([row]);
     }
-    expect(p.get("organization_id")).toBe("eq." + clubId);
-    expect(p.get("team_id")).toBe("eq." + teamId);
+    if (legacy && p.get("team_id") === "eq.team-north-carolina-courage") {
+      expect(table).toBe("video_analysis_operations");
+      expect(p.get("organization_id")).toBe("eq.club-north-carolina-courage");
+      return Response.json([]);
+    }
+    expect(p.get("organization_id")).toBe("eq." + (legacy ? "club-ncc" : clubId));
+    expect(p.get("team_id")).toBe("eq." + (legacy ? "team-ncc-first" : teamId));
+    if (table === "video_videos") {
+      expect(p.get("archived_at")).toBe("is.null");
+      expect(p.get("status")).toBe("neq.archived");
+      return Response.json(archived ? [] : [{ id: videoId, match_id: matchId, local_video_identifier: "source" }]);
+    }
     if (table === "video_presentations") return Response.json([{ id: presentation }]);
     if (table === "video_timelines") return Response.json([{ id: timeline }]);
     if (table === "video_timeline_lanes") {
       expect(p.get("timeline_id")).toBe("eq." + timeline);
       expect(p.get("status")).toBe("eq.active");
       expect(p.get("source_type")).toBe("eq.manual");
-      return Response.json([{ id: rowId, query_json: { source: "fs-player-playlist", playlistKey: "stable-key" } }]);
+      return Response.json([{ id: rowId, label: "Moments", query_json: { source: "fs-player-playlist", playlistKey: "stable-key",
+        clipEdits: { [teamClip.id]: { startMs: 1200, note: "not shared", drawings: [
+          { tool: "arrow", atMs: 1500, sourceId: "local-video-" + "a".repeat(40), pauseSeconds: 7,
+            note: "not shared", geometry: { x1: 10, y1: 20, x2: 35, y2: 42, extra: "not shared" } },
+        ] } } } }]);
     }
     if (table === "video_timeline_lane_clips" || table === "video_presentation_items") {
       expect(p.get("status")).toBe("eq.active");
@@ -146,7 +163,37 @@ test("staff deliveries are verified, atomic, idempotent and visible only to name
     legacy = true;
     team.legacy_team_id = "team-north-carolina-courage";
     const firstTeam = { ...coach, clubId: "club-ncc", teamId: "team-ncc-first" };
-    expect((await request(firstTeam, "playlist-staff")).staff).toEqual([{ id: analyst.id, name: "Sam", role: "analyst" }]);
+    expect((await request(firstTeam, "playlist-staff")).staff).toEqual([
+      { id: peer.id, name: "Lee", role: "coach" }, { id: analyst.id, name: "Sam", role: "analyst" },
+    ]);
+    const recipient = { ...peer, clubId: "club-north-carolina-courage", teamId: "team-north-carolina-courage" };
+    const privateShare = { ...data, recipientIds: [peer.id], requestId: uuid() };
+    secondClip.metadata.visibility = "private";
+    expect((await request(firstTeam, "share-playlist", { ...privateShare, includeOwnPrivate: true })).status).toBe(409);
+    secondClip.metadata.ownerId = coach.id;
+    expect((await request(firstTeam, "share-playlist", privateShare)).status).toBe(412);
+    expect((await request(firstTeam, "share-playlist", { ...privateShare, includeOwnPrivate: true })).shared).toBe(1);
+    const review = saved[0];
+    expect((await request(recipient, "playlist-inbox")).shares).toEqual([
+      expect.objectContaining({ reviewId: review.id, reference, title: "Moments", clipCount: 2 }),
+    ]);
+    const read = "playlist-review&id=" + review.id;
+    expect((await request({ ...recipient, id: analyst.id }, read)).status).toBe(404);
+    const received = await request(recipient, read);
+    expect(received.clips.map(item => item.id)).toEqual([teamClip.id, secondClip.id]);
+    expect(received.clips[0]).toMatchObject({ videoSourceIdentifier: "source", startMs: 1200 });
+    expect(received.clips[0].drawings).toMatchObject([{ tool: "arrow", atMs: 1500, pauseSeconds: 7 }]);
+    expect(JSON.stringify(received)).not.toMatch(/metadata|not shared|ownerId|created_by/);
+    archived = true;
+    expect((await request(recipient, read)).status).toBe(409);
+    archived = false;
+    review.payload.review.teamId = uuid();
+    expect((await request(recipient, read)).status).toBe(404);
+    review.payload.review.teamId = teamId;
+    secondClip.end_ms += 1000;
+    expect((await request(recipient, read)).status).toBe(409);
+    access = false;
+    expect((await request(recipient, read)).status).toBe(403);
     legacy = false;
     access = false;
     expect((await request(analyst, "playlist-inbox")).status).toBe(403);

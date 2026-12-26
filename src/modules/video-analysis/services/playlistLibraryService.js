@@ -34,21 +34,34 @@ export function playlistLibraryEntries(state = {}) {
   })];
   if (!state.playlistLibrary?.shares?.length) return entries;
   const shares = new Map(state.playlistLibrary.shares.map(item => [item.reference, item]));
-  return entries.map(entry => {
+  // A delivery must not replace an existing editable entry in All playlists.
+  const receivedView = state.playlistLibrary.inboxOnly || state.playlistLibrary.sharedKey;
+  const library = entries.flatMap(entry => {
     const share = shares.get(playlistReference(entry));
+    if (share?.reviewId) {
+      if (receivedView) return [];
+      shares.delete(share.reference);
+    }
     return share ? { ...entry, share } : entry;
   });
+  for (const share of shares.values()) {
+    if (!share.reviewId) continue;
+    library.push({ key: "review:" + share.reviewId, kind: "review", title: share.title, share,
+      clipCount: share.clipCount, updatedAt: share.sharedAt });
+  }
+  return library;
 }
 
 export function playlistReference(entry) {
   if (entry.draft) return "";
+  if (entry.kind === "review") return entry.share.reference;
   return entry.kind === "timeline"
     ? `timeline:${entry.timeline.id}:${entry.row.query.playlistKey || entry.row.id}`
     : entry.key;
 }
 
 export function canDeletePlaylist(state, entry) {
-  return Boolean(state.canEdit && entry && !state.playlistLibrary?.sharedKey && !state.playlistLibrary?.inboxOnly && !entry.row?.locked);
+  return Boolean(state.canEdit && entry && entry.kind !== "review" && !state.playlistLibrary?.sharedKey && !state.playlistLibrary?.inboxOnly && !entry.row?.locked);
 }
 
 export function playlistUrl(entry, location) {

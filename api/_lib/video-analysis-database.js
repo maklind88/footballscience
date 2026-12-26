@@ -1008,11 +1008,11 @@ function statusPayload(actor) {
 async function handleVideoAnalysisRequest(req, res, actor) {
   const url = new URL(req.url || "/api/video-analysis", "https://footballscience.local");
   const playlistAction = url.searchParams.get("action");
-  if (["playlist-staff", "playlist-inbox", "share-playlist"].includes(playlistAction)) {
+  if (["playlist-staff", "playlist-inbox", "playlist-review", "share-playlist"].includes(playlistAction)) {
     res.setHeader("Cache-Control", "private, no-store");
     const write = playlistAction === "share-playlist";
     if (req.method !== (write ? "POST" : "GET")) return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
-    const result = await playlistSharing(playlistAction, actor, write ? await parseJsonBody(req, { maxBytes: 8192 }) : null);
+    const result = await playlistSharing(playlistAction, actor, write ? await parseJsonBody(req, { maxBytes: 8192 }) : { id: url.searchParams.get("id") });
     return sendJson(res, result.ok ? 200 : result.status, result.ok ? result.payload : { ok: false, reason: result.reason });
   }
   if (["bench-inbox", "send-bench-clip"].includes(url.searchParams.get("action"))) {

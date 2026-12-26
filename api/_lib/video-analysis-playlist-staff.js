@@ -1,7 +1,7 @@
 const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
 const { readConfig, buildSupabaseKeyHeaders, normalizePlatformUser } = require("./supabase-admin.js");
 const { normalizeText, normalizeUuid, selectRows } = require("./video-analysis-database-core.js");
-const { videoActor, isNccStaff } = require("./video-analysis-staff-library.js");
+const { videoActor, isNccStaff, firstTeam } = require("./video-analysis-staff-library.js");
 
 const canRead = role => hasModulePermission({ role }, "video-analysis", "read");
 
@@ -54,19 +54,30 @@ async function activeStaff(team, scope, selected) {
   return staff.sort((a, b) => a.name.localeCompare(b.name, "en"));
 }
 
+// Only verifiedStaffTeam can establish that these historical keys cover the
+// same active team. They are inbox locations, never alternative library grants.
+function playlistScopes(team, scope) {
+  const legacy = { organizationId: "club-north-carolina-courage", teamId: "team-north-carolina-courage" };
+  const matches = key => key.organizationId === scope.organizationId && key.teamId === scope.teamId;
+  if (team.legacyTeamId !== legacy.teamId || (!matches(firstTeam) && !matches(legacy))) return [scope];
+  const other = matches(firstTeam) ? legacy : firstTeam;
+  return [scope, { ...other, actorId: scope.actorId }];
+}
+
 async function playlistStaff(team, scope, selected) {
   const staff = await activeStaff(team, scope, selected);
+  const locations = playlistScopes(team, scope);
   return staff.flatMap(({ user, name }) => {
     const assigned = videoActor(user);
-    if (!assigned || assigned.clubId !== scope.organizationId || assigned.teamId !== scope.teamId) return [];
+    if (!assigned || !locations.some(key => assigned.clubId === key.organizationId && assigned.teamId === key.teamId)) return [];
     return [{ id: user.id, name, role: user.role }];
   });
 }
 
-// This list also includes candidates who cannot receive playlists yet.
+// Changing a library assignment in Admin is independent of playlist delivery.
 async function libraryCandidates(team, scope, selected) {
   const staff = await activeStaff(team, scope, selected);
   return staff.filter(({ user }) => isNccStaff(user));
 }
 
-module.exports = { playlistStaff, libraryCandidates };
+module.exports = { playlistStaff, libraryCandidates, playlistScopes };

@@ -2,7 +2,7 @@ import { buildVideoAnalysisApiUrl } from "../video-analysis.routes.js";
 import { createVideoRequest } from "./videoRequest.js";
 
 export function createPresentationRepository(context = {}) {
-  const requestJson = createVideoRequest("Presentation", context.getAuthToken);
+  const requestJson = createVideoRequest("Presentation", context.getAuthToken, { includeStatus: true });
   return {
     list(limit = 40, offset = 0) {
       return requestJson(buildVideoAnalysisApiUrl("list-presentations", { limit, offset }), { method: "GET" });
@@ -16,9 +16,12 @@ export function createPresentationRepository(context = {}) {
     playlistInbox() {
       return requestJson(buildVideoAnalysisApiUrl("playlist-inbox"), { method: "GET" });
     },
-    sharePlaylist({ reference, rowId, recipientIds, requestId }) {
+    playlistReview(id) {
+      return requestJson(buildVideoAnalysisApiUrl("playlist-review", { id }), { method: "GET" });
+    },
+    sharePlaylist({ reference, rowId, recipientIds, requestId, includeOwnPrivate }) {
       return requestJson(buildVideoAnalysisApiUrl("share-playlist"), {
-        method: "POST", body: JSON.stringify({ action: "share-playlist", reference, rowId, recipientIds, requestId }),
+        method: "POST", body: JSON.stringify({ action: "share-playlist", reference, rowId, recipientIds, requestId, includeOwnPrivate }),
       });
     },
     listClips(filters = {}) {

@@ -1,6 +1,5 @@
 import { escapeHtml } from "./renderHelpers.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
-import { canManageLibrary, libraryAccessButton } from "./LibraryAccess.js";
 import { maximumCoachMessageLength } from "../services/playerClipDeliveryService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 
@@ -32,7 +31,7 @@ export function renderStaffRecipients(staff) {
     <p data-selected-staff hidden></p>`;
 }
 
-export function renderPlaylistShare(entry, link, nativeShare, context) {
+export function renderPlaylistShare(entry, link, nativeShare) {
   return `<header><h2 id="fs-share-title">Share playlist</h2>
     <button type="button" aria-label="Close" data-dismiss>${playerHeaderIcon("x")}</button></header>
     <form>
@@ -47,8 +46,7 @@ export function renderPlaylistShare(entry, link, nativeShare, context) {
         <p role="status">Loading team staff...</p>
         <button type="button" data-staff-retry hidden>Retry</button>
         <div class="fs-staff-access-line">
-          <p class="fs-staff-access">Playlists &rsaquo; Shared with me</p>
-          ${canManageLibrary(context) ? libraryAccessButton() : ""}
+          <p class="fs-staff-access">Playlists &rsaquo; Shared with me &middot; Original video required for playback.</p>
         </div>
         <input type="text" aria-label="Staff playlist link" value="${escapeHtml(link)}" readonly hidden>
         <footer>

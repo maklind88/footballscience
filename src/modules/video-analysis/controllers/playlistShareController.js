@@ -38,14 +38,14 @@ function bindStaffLink(section, win, title, url) {
 export function openPlaylistShare(run, trigger, canEdit) {
   const getState = () => run.store.getState();
   const entry = playlistLibraryEntries(getState()).find(item => item.key === trigger.dataset.playlistShare);
-  if (!entry || entry.draft || !canEdit() || !shouldLoadMetadata(run.context, getState())) return;
+  if (!entry || entry.draft || entry.kind === "review" || !canEdit() || !shouldLoadMetadata(run.context, getState())) return;
   const doc = trigger.ownerDocument;
   const win = doc.defaultView;
   const url = playlistUrl(entry, win.location);
   const dialog = doc.createElement("dialog");
   dialog.className = "video-analysis-clip-editor video-analysis-player-clip-share fs-playlist-share";
   dialog.setAttribute("aria-labelledby", "fs-share-title");
-  dialog.innerHTML = renderPlaylistShare(entry, url, Boolean(win.navigator.share), run.context);
+  dialog.innerHTML = renderPlaylistShare(entry, url, Boolean(win.navigator.share));
   const find = key => dialog.querySelector(`[data-${key}]`);
   const next = find("next");
   const back = find("back");
@@ -247,5 +247,5 @@ export function openPlaylistShare(run, trigger, canEdit) {
   };
   doc.body.append(dialog);
   dialog.showModal();
-  bindPlaylistStaff({ dialog, entry, repository: run.presentations, current, run });
+  bindPlaylistStaff({ dialog, entry, repository: run.presentations, current });
 }

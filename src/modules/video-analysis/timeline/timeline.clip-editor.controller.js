@@ -25,7 +25,7 @@ import { getClipPrimaryLabel } from "./timeline.selectors.js";
 
 export { preserveTimelineViewport };
 
-export function createTimelineClipEditor({ getState, getRoot, getContext, savePlaylist, updateEvent, playerClipRepository, benchRepository, pause, subscribe }) {
+export function createTimelineClipEditor({ getState: readState, getRoot, getContext, savePlaylist, updateEvent, playerClipRepository, benchRepository, pause, subscribe }) {
   let dialog = null;
   let activeClip = null;
   let pending = false;
@@ -48,6 +48,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
   let originalContext = "";
   let review = null;
   let playlist = null;
+  const getState = () => playlist?.sharedReview ? { ...readState(), canEdit: false } : readState();
   let saveReview = null;
   const disabledControls = new Map();
   let editorTitle = "";
@@ -97,6 +98,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     lastClick = null;
     review = null;
     clearDraft();
+    playlist = null;
     const root = getRoot();
     if (returnLibraryTrigger) {
       const original = returnLibraryTrigger;
@@ -345,6 +347,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     editorTitle ||= getClipPrimaryLabel(clip, getState().timeline?.laneMode || "all") || "Selected clip";
     review.title = editorTitle || "Clips";
     playlist = returnLibraryTrigger ? null : createReviewPlaylist(review, exactPlaylist ? row : null, getState());
+    if (playlist && savedPlaylist?.sharedReview) playlist.sharedReview = true;
     function setPending(value) {
       pending = value;
       if (value) {

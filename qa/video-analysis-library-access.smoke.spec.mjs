@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
-async function setup(page, admin = true) {
-  await page.addInitScript(admin => {
+async function setup(page, admin = true, sameLibrary = false) {
+  await page.addInitScript(({ admin, sameLibrary }) => {
     if (admin) window.__videoAnalysisSmokeUser = {
       id: "manager", role: "admin", clubId: "club-ncc", teamId: "team-ncc-first", status: "active",
     };
@@ -19,84 +19,81 @@ async function setup(page, admin = true) {
     ];
     window.__videoAnalysisSmokeRequest = (url, options) => {
       const action = url.searchParams.get("action");
-      if (action === "playlist-inbox") return Response.json({ shares: [] });
-      if (action === "playlist-staff") return Response.json({ staff: staff.filter(person => person.hasAccess) });
-      if (action !== "fs-player-library" || url.pathname !== "/api/admin-users") return;
-      if (options.method === "GET") return Response.json({ actorId: "manager", staff });
-      if (options.method === "PATCH") {
-        const body = JSON.parse(options.body);
-        if (window.rejectSave) return Response.json({ reason: "Access changed. Refresh." }, { status: 409 });
-        const member = staff.find(person => person.id === body.id);
-        member.hasAccess = body.grant;
-        return Response.json({ member });
+      if (action === "playlist-staff") return Response.json({ staff });
+      if (action === "playlist-inbox") return Response.json({ shares: [{
+        reference: sameLibrary ? "timeline:demo:key" : "timeline:other:saved",
+        reviewId: "shared", title: "Defending", clipCount: 1, sharedBy: "Sam Berg",
+      }] });
+      if (action === "playlist-review" && url.searchParams.get("id") === "shared") {
+        return Response.json({ title: "Defending", clips: [{ ...clip, matchId: "other-match", videoId: "other-video",
+          videoTitle: "Review.mp4", videoSourceIdentifier: "local-video-" + "a".repeat(40) }] });
+      }
+      if (action === "share-playlist") {
+        const data = JSON.parse(options.body);
+        return data.includeOwnPrivate
+          ? Response.json({ shared: data.recipientIds.length })
+          : Response.json({ reason: "Include your private clips?" }, { status: 412 });
       }
     };
-  }, admin);
+  }, { admin, sameLibrary });
   await page.goto("/qa/video-analysis-browser-smoke.html?workspace=analysis-room");
   await page.getByRole("button", { name: "Overview", exact: true }).click();
   await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
 }
 
 const button = (root, name) => root.getByRole("button", { name, exact: true });
-const writes = page => page.evaluate(() => window.__videoAnalysisRequests
-  .filter(row => row.action === "fs-player-library" && row.body.id).map(row => row.body));
-
-for (const width of [1470, 360]) test("grant, cancel, revoke and refresh recipients at " + width, async ({ page }, info) => {
+for (const width of [1470, 360]) test("share a list, not the library, at " + width, async ({ page }, info) => {
   await page.setViewportSize({ width, height: 763 });
   await setup(page);
-  const dialog = page.getByRole("dialog", { name: "Library access" });
-  const calendar = button(page, "Library access");
-  await expect(calendar).toBeVisible();
-  await page.screenshot({ path: info.outputPath("calendar.png") });
-  await calendar.click();
-  const give = button(dialog, "Give access to Alex Lind");
-  await expect(give).toBeVisible();
-  await expect(dialog.getByText("Has access (1)")).toBeVisible();
-  expect(await dialog.evaluate(el => [el, el.querySelector("[data-members]")].every(node => node.scrollWidth <= node.clientWidth))).toBe(true);
-  await page.screenshot({ path: info.outputPath("directory.png") });
-  const search = dialog.getByRole("searchbox");
-  const position = await search.boundingBox();
-  await search.fill("alex");
-  await expect(dialog.getByText("Sam Berg")).toHaveCount(0);
-  expect((await search.boundingBox()).y).toBe(position.y);
-  await give.click();
-  await expect(dialog.getByText(/switch their FS Player/)).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(give).toBeFocused();
-  expect(await writes(page)).toEqual([]);
-  await give.click();
-  await button(dialog, "Give access").click();
-  await expect(dialog.getByText("Alex Lind now has access.")).toBeVisible();
-  await button(dialog, "Close library access").click();
+  await expect(button(page, "Library access")).toHaveCount(0);
   await button(page, "Playlists").click();
   await button(page, "Share Team clips").click();
   const share = page.getByRole("dialog", { name: "Share playlist" });
+  await expect(button(share, "Library access")).toHaveCount(0);
+  const coach = share.getByRole("checkbox", { name: /Alex/ });
+  await coach.check();
+  await button(share, "Share with 1").click();
+  await expect(share.getByText("Include your private clips?")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("staff-confirmation.png") });
+  expect(await share.evaluate(el => el.scrollWidth <= el.clientWidth && el.querySelector("form").scrollWidth <= el.querySelector("form").clientWidth)).toBe(true);
+  await coach.uncheck();
   await share.getByRole("checkbox", { name: /Sam/ }).check();
-  await share.getByRole("checkbox", { name: /Alex/ }).check();
-  await button(share, "Library access").click();
-  await button(dialog, "Remove access for Alex Lind").click();
-  await expect(dialog.getByText(/return to their default library/)).toBeVisible();
-  await page.screenshot({ path: info.outputPath("confirm.png") });
-  await button(dialog, "Remove access").click();
-  await expect(dialog.getByText("Alex Lind no longer has access.")).toBeVisible();
-  await button(dialog, "Close library access").click();
-  await expect(share.getByRole("checkbox", { name: /Sam/ })).toBeChecked();
-  await expect(share.getByRole("checkbox", { name: /Alex/ })).toHaveCount(0);
-  await expect(button(share, "Share with 1")).toBeEnabled();
-  expect(await writes(page)).toEqual([true, false].map(grant => ({ actorId: "manager", id: "a", grant })));
-  expect(await page.evaluate(() => window.__videoAnalysisRequests.some(row => row.action === "share-playlist"))).toBe(false);
+  await button(share, "Share with 1").click();
+  await button(share, "Include my private clips").click();
+  await expect(share.getByText("Shared with Sam Berg.")).toBeVisible();
+  const requests = await page.evaluate(() => window.__videoAnalysisRequests);
+  expect(requests.filter(r => r.action === "share-playlist").map(r => [r.body.recipientIds, !!r.body.includeOwnPrivate]))
+    .toEqual([[["a"], false], [["b"], false], [["b"], true]]);
+  expect(requests.some(r => r.action === "fs-player-library")).toBe(false);
 });
 
-test("unverified update reloads the staff list without showing success", async ({ page }) => {
-  await setup(page);
-  await page.evaluate(() => { window.rejectSave = true; });
-  await button(page, "Library access").click();
-  await button(page, "Give access to Alex Lind").click();
-  await button(page, "Give access").click();
-  await expect(page.getByText("Access changed. Refresh.")).toBeVisible();
-  await button(page, "Refresh staff").click();
-  await expect(button(page, "Give access to Alex Lind")).toBeVisible();
-  expect(await writes(page)).toHaveLength(1);
+test("staff can play a received list without importing the sender's library", async ({ page }) => {
+  await setup(page, false);
+  await button(page, "Playlists").click();
+  await button(page, "Shared with me (1)").click();
+  await expect(page.getByText("Shared by Sam Berg")).toBeVisible();
+  await expect(page.locator("[data-playlist-delete], [data-playlist-share]")).toHaveCount(0);
+  await button(page, "Play Defending").click();
+  const review = page.getByRole("dialog", { name: "Defending" });
+  await expect(review).toBeVisible();
+  await expect(review.getByText("Review.mp4", { exact: true })).toBeVisible();
+  await expect(button(review, "Present")).toBeVisible();
+  await expect(review.locator("[data-playlist-save], [data-playlist-copy], [data-clip-share-player]")).toHaveCount(0);
+  await expect(button(review, "Edit clip")).toHaveCount(0);
+  await button(review, "Close").click();
+  await expect(button(page, "Play Defending")).toBeVisible();
+});
+
+test("receiving a review leaves the existing original in All playlists", async ({ page }) => {
+  await setup(page, true, true);
+  await button(page, "Playlists").click();
+  await expect(button(page, "Shared with me (1)")).toBeVisible();
+  await expect(button(page, "Share Team clips")).toBeVisible();
+  await expect(page.locator("[data-playlist-library-item]").filter({ hasText: "Shared by Sam Berg" })).toHaveCount(1);
+  await expect(button(page, "Play Defending")).toHaveCount(0);
+  await button(page, "Shared with me (1)").click();
+  await expect(button(page, "Play Defending")).toBeVisible();
+  await expect(page.locator("[data-playlist-delete], [data-playlist-share]")).toHaveCount(0);
 });
 
 test("ordinary staff have no admin control", async ({ page }) => {

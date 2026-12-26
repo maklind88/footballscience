@@ -3,7 +3,6 @@ import { addMonths, calendarMonthDates, calendarMonthNames, calendarWeekdays, cu
 import { escapeHtml } from "./renderHelpers.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
 import { renderVideoLibraryDatePicker } from "./VideoLibraryDatePicker.js";
-import { canManageLibrary, libraryAccessButton } from "./LibraryAccess.js";
 
 const resultDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const SEARCH_RESULT_LIMIT = 24;
@@ -87,7 +86,7 @@ function renderCalendarDay(date = "", items = [], isSelected = false) {
   `;
 }
 
-function renderCalendarOverview(allItems, visibleItems, state, context) {
+function renderCalendarOverview(allItems, visibleItems, state) {
   const filters = state.library?.filters || {};
   const todayMonth = isoMonth(currentIsoDate());
   const month = isoMonth(filters.calendarMonth) || todayMonth;
@@ -109,7 +108,6 @@ function renderCalendarOverview(allItems, visibleItems, state, context) {
             <p class="video-analysis-kicker">Video calendar</p>
             <h2>${escapeHtml(`${calendarMonthNames[Number(monthNumber) - 1].slice(0, 3)} ${year}`)}</h2>
           </div>
-          ${canManageLibrary(context) ? libraryAccessButton() : ""}
         </div>
         ${renderLibrarySearch(filters, visibleItems, state)}
         <div class="video-analysis-calendar-actions" role="group" aria-label="Calendar navigation">
@@ -201,13 +199,13 @@ function renderSearchResults(items, type, state) {
   </section>`;
 }
 
-export function renderVideoLibrary(state = {}, context) {
+export function renderVideoLibrary(state = {}) {
   const library = state.library || {};
   const allItems = buildVideoLibraryItems(state);
   const visibleItems = filterVideoLibraryItems(allItems, library.filters || {});
   return `
     <section class="video-analysis-library" data-video-analysis-library>
-      ${renderCalendarOverview(allItems, visibleItems, state, context)}
+      ${renderCalendarOverview(allItems, visibleItems, state)}
     </section>
   `;
 }

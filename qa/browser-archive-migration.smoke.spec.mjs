@@ -171,12 +171,31 @@ test("preview has no write path and distinguishes actual archived versions from 
     return { before, unchanged, actual, after, kept: [...kept.extra], invalid: invalid.status };
   });
   expect(result).toMatchObject({
-    before: { rehearsed: 2, verified: 0, migrated: 0, unsupported: 1, status: "complete" },
-    unchanged: true, actual: { migrated: 2, verified: 2, unsupported: 1, status: "complete" },
-    after: { rehearsed: 0, verified: 2, migrated: 0, unsupported: 1, status: "complete" },
+    before: { rehearsed: 2, verified: 0, migrated: 0, unsupported: 1, originals: 8, exactOriginals: 7, status: "complete" },
+    unchanged: true, actual: { migrated: 2, verified: 2, unsupported: 1, originals: 0, status: "complete" },
+    after: { rehearsed: 0, verified: 2, migrated: 0, unsupported: 1, originals: 8, exactOriginals: 7, status: "complete" },
     kept: [1, 2, 3], invalid: "stopped",
   });
   expect(JSON.stringify(result)).not.toMatch(/test-actor|1790000|football-session|retained|webp/);
+});
+
+test("an 8.1 MiB original can be rehearsed without changing the archive ceiling or its stored bytes", async ({ page }) => {
+  await setup(page);
+  const result = await page.evaluate(async () => {
+    const { rows, read, run, write, key } = window.a;
+    const { exactOriginalJson, maxPlainBytes } = await import("/src/core/snapshot-compact-write-codec.mjs");
+    const large = { ...rows[0], id: "1790000000008-c", storage: { [key]: "x".repeat(maxPlainBytes + 100000) } };
+    await write([large]);
+    const preview = await run({ verifyOnly: true });
+    const actual = await run();
+    return { preview, actual, exact: JSON.stringify(await read(large.id)) === JSON.stringify(large),
+      bad: [{ a: -0 }, { b: undefined }, { c: new Map() }, { d: NaN }, [,,1]].map(exactOriginalJson) };
+  });
+  expect(result).toMatchObject({
+    preview: { rehearsed: 2, originals: 8, exactOriginals: 8, unsupported: 1, status: "complete" },
+    actual: { migrated: 2, unsupported: 1, status: "complete" }, exact: true,
+    bad: [false, false, false, false, false],
+  });
 });
 
 for (const newer of [false, true]) test("failed post-commit readback " +

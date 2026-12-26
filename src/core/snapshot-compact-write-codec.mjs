@@ -46,6 +46,17 @@ export function serialize(value) {
   if (encoder.encode(text).length > maxPlainBytes) throw new Error('Snapshot size limit');
   return text;
 }
+
+// Read-only rehearsal for uncompressed originals. This returns no payload
+// and cannot increase the limit of any writer, block or archive reader.
+export function exactOriginalJson(value) {
+  try {
+    assertJson(value);
+    const text = JSON.stringify(value);
+    if (text.length > 2 * maxPlainBytes || encoder.encode(text).length > 2 * maxPlainBytes) return false;
+    return JSON.stringify(JSON.parse(text)) === text;
+  } catch { return false; }
+}
 export async function pack(text) {
   const plain = encoder.encode(text);
   if (plain.length > maxPlainBytes) throw new Error('Snapshot size limit');

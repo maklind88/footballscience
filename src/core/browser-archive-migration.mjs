@@ -3,6 +3,7 @@ import { createArchiveEncoder, decodeArchived, isArchived } from "./browser-arch
 import { eligibleHistory, replaceHistory, validLatest, verifyPrepared } from "./browser-archive-store.mjs";
 import { withSnapshotHistoryLock } from "./snapshot-history-lock.mjs";
 import { createWindowProbe } from "./storage-maintenance-window.mjs";
+import { exactOriginalJson } from "./snapshot-compact-write-codec.mjs";
 
 const databaseName = "football-science-data-safety-v1";
 const read = (db, id) => readStore(db, "snapshots", store => store.get(id));
@@ -37,6 +38,18 @@ async function expansionFits({ db, ids, current, scope, navigator, progress }) {
     space.quota - space.usage >= required;
 }
 
+// For untouched originals, test only the device's existing JSON representation.
+// This proves neither ownership nor permission to open, convert or import it.
+// Only aggregate counts leave the worker. Never attempt a foreign archive.
+function unchanged(row, { result, verifyOnly }, reason) {
+  result[reason]++;
+  if (verifyOnly && !row.archiveFormat && row.schema === "football-science-backup-v1" && row.app === "Football Science") {
+    result.originals++;
+    if (exactOriginalJson(row)) result.exactOriginals++;
+  }
+  return true;
+}
+
 async function visitVersion(row, run) {
   const { db, result, scope, pins, expand, verifyOnly, current, check, navigator, encode } = run;
   if (isArchived(row) && row.scope === scope) {
@@ -53,11 +66,11 @@ async function visitVersion(row, run) {
     return true;
   }
   if (expand) return true;
-  if (pins.has(row.id)) { result.pinned++; return true; }
-  if (!eligibleHistory(row, scope, pins)) { result.skipped++; return true; }
+  if (pins.has(row.id)) return unchanged(row, run, "pinned");
+  if (!eligibleHistory(row, scope, pins)) return unchanged(row, run, "skipped");
   let prepared;
   try { prepared = await encode(row); }
-  catch { result.unsupported++; return true; }
+  catch { return unchanged(row, run, "unsupported"); }
   if (!current()) return false;
   if (verifyOnly) {
     await verifyPrepared(prepared);
@@ -80,7 +93,8 @@ async function visitVersion(row, run) {
 export async function migrateHistory({ win, scope, current, progress, probe = createWindowProbe,
   expand = false, verifyOnly = false }) {
   const { indexedDB, navigator } = win;
-  const result = { migrated: 0, verified: 0, rehearsed: 0, skipped: 0, pinned: 0, unsupported: 0, images: 0,
+  const result = { migrated: 0, verified: 0, rehearsed: 0, originals: 0, exactOriginals: 0,
+    skipped: 0, pinned: 0, unsupported: 0, images: 0,
     newImages: 0, rawBytes: 0, encodedBytes: 0, scanned: 0, total: 0, status: "stopped" };
   if (!scope || !current() || (verifyOnly ? expand : !navigator.locks?.request) ||
       !win.CompressionStream || !win.DecompressionStream || !win.crypto?.subtle) return result;

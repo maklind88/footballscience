@@ -50,7 +50,10 @@ No automatic conversion occurs during reads or on launch.
 * In Storage health choose Inspect images and offline history, then Test exact
   recovery. This worker reconstructs eligible originals in memory and reads back
   existing scoped archives. The report distinguishes these counts from pinned,
-  unsupported and protected records. No rehearsal authorizes a later write.
+  unsupported and protected records. Unconverted device backups get a separate
+  JSON round trip in memory up to 16 MiB each, reporting only aggregate counts.
+  This neither attributes older records to the current account nor increases
+  the 8 MiB archive limit. No rehearsal authorizes a later write.
 * Compact and verify local history isolates sizeable module values as opaque
   substrings inside the existing history-v1 format. Identical blocks are shared
   only within a scope. Module order and all metadata survive in the envelope.

@@ -38,6 +38,11 @@ function describe(result, mode) {
     result.verified + " stored archives verified. No copies changed.");
   else lines.push(result.migrated + (expand ? " expanded · " : " converted · ") +
     result.verified + " verified including earlier conversions.");
+  if (preview && result.originals) {
+    lines.push("Original format only on this device · " + result.exactOriginals + " of " + result.originals +
+      " other backups reconstructed exactly. Access and ownership stay unchanged.");
+    if (result.exactOriginals !== result.originals) lines.push("Some originals could not be verified. Keep browser data.");
+  }
   if (!preview && !expand) lines.push(result.images + " embedded image occurrences · " + result.newImages + " new image blocks.");
   if (!expand) lines.push("Unchanged · " + result.pinned + " referenced, " + result.skipped +
     " outside scope or protected, " + result.unsupported + " unsupported.");

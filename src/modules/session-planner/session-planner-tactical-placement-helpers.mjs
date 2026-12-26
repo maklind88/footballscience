@@ -46,8 +46,7 @@ export function createBallPile({ x, y, color }, canvas) {
   if (!canvas) return [];
   const { width, height } = canvas.getBoundingClientRect();
   if (!width || !height) return [];
-  const drillWidth = canvas.closest(".session-training-view")?.getBoundingClientRect().width || 0;
-  const step = Math.max(13, Math.min(width, height) * .018, drillWidth * .034);
+  const step = Math.max(13, Math.min(width, height) * .018);
   const dx = Math.min(25, 100 * step / width);
   const dy = Math.min(25, 100 * step * Math.sqrt(3) / 2 / height);
   const cx = Math.max(1.5 * dx, Math.min(x, 100 - 1.5 * dx));

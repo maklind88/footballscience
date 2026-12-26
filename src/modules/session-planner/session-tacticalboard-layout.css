@@ -263,7 +263,7 @@
   color: var(--session-tactical-color, #1d1d1f);
 }
 
-.session-visual-board:not(.session-training-view) .session-tactical-mini-goal.has-goal-net {
+.session-visual-board .session-tactical-mini-goal.has-goal-net {
   width: 2.25rem;
   height: 1.25rem;
 }
@@ -298,10 +298,6 @@
   box-shadow: none;
 }
 
-.session-training-view .session-tactical-html-layer:has(> .session-tactical-goal-photo) {
-  --session-big-goal-grip: calc(-.88 * var(--goal-photo-height) - 1.5rem);
-}
-
 .session-tactical-goal-photo.session-tactical-marker::before,
 .session-tactical-goal-photo.session-tactical-marker::after {
   content: none;
@@ -314,91 +310,10 @@
   pointer-events: none;
 }
 
-/* In measured drills the selectable box ends at the posts. Only the
-   transparent margins of the photo extend beyond the 7.32 m mouth. */
-.session-training-view .session-tactical-marker.session-tactical-goal-photo {
-  width: calc(7.32 * var(--metre));
-  height: calc(.88 * var(--goal-photo-height));
-}
-
-.session-training-view .session-tactical-goal-photo > svg {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: var(--goal-photo-width);
-  height: var(--goal-photo-height);
-}
-
-/* Only the scale changes. Use the regular pitch and its markings. */
-.session-visual-board.session-training-view {
-  overflow: clip;
-}
-
-.session-visual-board.session-training-view > .session-visual-board-surface:has(.session-pitch-diagram) {
-  inset: calc(50% - 50% * var(--training-scale));
-  width: auto;
-  height: auto;
-}
-
-/* Keep editable instructions on still frames, clear the paths in motion. */
-.session-tactical-playback-surface .session-training-view :is(.session-tactical-pass, .session-tactical-arrow, .session-tactical-run) {
-  visibility: hidden;
-}
-
-.session-training-view .session-tactical-svg-layer rect {
-  rx: .18px;
-}
-
-.session-training-view .session-tactical-svg-layer [stroke-dasharray] {
-  stroke-dasharray: var(--training-dash);
-}
-
-.session-training-view .session-tactical-hit-target {
-  vector-effect: non-scaling-stroke;
-  stroke-width: 14px;
-  pointer-events: stroke;
-}
-
-.session-training-view:not(.session-visual-board-editor) {
-  container-type: inline-size;
-}
-
-.session-training-measure {
-  position: absolute;
-  inset: .45em auto auto .45em;
-  z-index: 3;
-  padding: .3em .55em;
-  border-radius: .35rem;
-  background: #fffffff2;
-  color: #153834;
-  font-size: min(.72rem, 2.45cqw);
-  font-weight: 750;
-  pointer-events: none;
-}
-
-.session-visual-board-mode-full .session-training-measure {
-  font-size: min(.72rem, 3.65cqw);
-}
-
-.session-library-thumbnail .session-training-measure {
-  display: none;
-}
-
-/* The layout has a definite height even when the tools stack above the pitch. */
-:is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-layout:has(.session-training-view) {
-  container-type: size;
-}
-
 :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-canvas-wrap > .session-visual-board-editor {
   min-width: 0;
   max-width: min(100%, var(--drawing-width, 100%));
   justify-self: center;
-}
-
-:is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-canvas-wrap > .session-training-view.session-visual-board-editor {
-  width: min(100%, 48.5rem, (100cqh - 2rem) * var(--training-ratio));
-  align-self: center;
 }
 
 .session-library-board-host {

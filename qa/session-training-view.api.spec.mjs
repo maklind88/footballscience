@@ -16,29 +16,27 @@ function preview(tacticalElements, options = {}) {
   return renderer.renderExerciseVisual({ tacticalElements, tacticalPitchMode: "full", ...options });
 }
 
-test("training grid uses the pitch measurement with a stable scale across frames", () => {
-  const frames = [{ elements: [grid] }, { elements: [grid, { type: "ball", x: 30, y: 50 }] }];
-  const [a, b] = frames.map(({ elements }) => preview(elements, { tacticalFrames: frames }));
-  const measurement = renderer.getTacticalElementMeasurement(grid);
-  expect(measurement.label).toBe("6.0 m x 12 m");
-  for (const html of [a, b]) {
-    expect(html).toContain("--training-scale:1.95;");
-    expect(html).toContain(measurement.label);
-    expect(html).toContain(`x="${grid.x}"`);
+test("a training label uses the same pitch and symbols as a hand-drawn grid", () => {
+  const ball = { id: "ball", type: "ball", x: 30, y: 50 };
+  for (const { key: tacticalPitchMode } of tacticalBoardPitchModeOptions) {
+    for (const type of ["dashed-zone", "dashed-line"]) {
+      const draw = (label) => {
+        const area = { ...grid, type, label };
+        const tacticalFrames = [{ elements: [area] }, { elements: [area, ball] }];
+        return preview([area, ball], { tacticalPitchMode, tacticalFrames });
+      };
+      expect(draw("Training area")).toBe(draw(""));
+    }
   }
-  expect(preview([grid], { tacticalPitchMode: "attacking-half" })).toContain("6.0 m x 6.0 m");
 });
 
-test("ordinary shapes, text and uploaded boards keep their original pitch view", () => {
-  expect(preview([{ ...grid, label: "" }])).not.toContain("session-training-view");
-  expect(preview([{ ...grid, type: "text" }])).not.toContain("session-training-view");
-  expect(preview([grid], { visualImage: "pitch.jpg" })).not.toContain("session-training-view");
-  expect(preview([{ ...grid, type: "dashed-line" }])).toContain("session-training-view");
-});
-
-test("a measured half pitch keeps the half metre in the area readout", () => {
+test("the ordinary measurement tool reads the selected pitch dimensions", () => {
+  const half = { x: 65, y: 52.5 };
+  expect(renderer.getTacticalElementMeasurement(grid).label).toBe("6.0 m x 12 m");
+  expect(renderer.getTacticalElementMeasurement(grid, half).label).toBe("6.0 m x 6.0 m");
   const area = { ...grid, x: 0, y: 0, x2: 100, y2: 100 };
-  expect(preview([area], { tacticalPitchMode: "attacking-half" })).toContain("65 m x 52.5 m");
+  expect(renderer.getTacticalElementMeasurement(area, half).label).toBe("65 m x 52.5 m");
+  expect(preview([grid])).not.toContain("6.0 m x 12 m");
 });
 
 test("one directional curve retains its own arrowhead without a second drawing", () => {

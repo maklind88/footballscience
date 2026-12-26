@@ -8,7 +8,6 @@ function editorViewport(workspace) {
 
 // Measure the rendered markers and SVG paths, including rotated goals and curves.
 function drawingBounds(board) {
-  if (board.classList.contains("session-training-view")) return board.getBoundingClientRect();
   let items = board.querySelectorAll('[data-session-tactical-element-id][role="button"]');
   // Older templates and uploaded diagrams have no editable objects.
   if (!items.length) items = board.querySelectorAll(".session-player-marker, .session-mini-goal, .session-visual-image");
@@ -33,7 +32,7 @@ export function focusTacticalDrawing(workspace) {
   let bounds = drawingBounds(board);
   if (!bounds || !port.clientHeight) return;
   const available = port.clientHeight - 32;
-  if (bounds.height > available && available > 0 && !board.classList.contains("session-training-view")) {
+  if (bounds.height > available && available > 0) {
     const width = board.clientWidth * available / bounds.height;
     wrap.style.setProperty("--drawing-width", `${width}px`);
     bounds = drawingBounds(board);

@@ -5,7 +5,7 @@ const date = "2026-05-19";
 const modalSelector = ".session-tacticalboard-modal";
 const markerSelector = '[data-session-tactical-element-id="player"]';
 
-async function bootBoard(page, { training = false, legacy = false, pitchMode = "full-wide", frameCount = 2 } = {}) {
+async function bootBoard(page, { training = false, gridLabel = "Training area", legacy = false, pitchMode = "full-wide", frameCount = 2 } = {}) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const elements = [
@@ -15,7 +15,7 @@ async function bootBoard(page, { training = false, legacy = false, pitchMode = "
   ];
   if (training) {
     elements.push(
-      { id: "grid", type: "dashed-zone", label: "Training area", x: 18, y: 25, x2: 78, y2: 72 },
+      { id: "grid", type: "dashed-zone", label: gridLabel, x: 18, y: 25, x2: 78, y2: 72 },
       { id: "goal", type: "big-goal", x: 50, y: 25 },
       { id: "small", type: "mini-goal", x: 35, y: 25 },
       { id: "cue", type: "arrow", x: 46, y: 66, x2: 62, y2: 41 },
@@ -437,36 +437,42 @@ test("reset animation confirms, keeps frame one, supports undo/redo and survives
 for (const [width, height, pitchMode] of [
   [1280, 720, "attacking-half"], [1470, 649, "full"], [900, 800, "defending-half"], [390, 844, "attacking-half"],
 ]) {
-  test(`Edit fits the entire measured ${pitchMode} drill at ${width}px`, async ({ page }) => {
+  test(`Training label keeps the standard ${pitchMode} editor at ${width}px`, async ({ page, browser, baseURL }) => {
+    const reference = await browser.newPage({ baseURL, viewport: { width, height } });
     await page.setViewportSize({ width, height });
+    const standard = await bootBoard(reference, { training: true, pitchMode, gridLabel: "" });
     const { modal, errors } = await bootBoard(page, { training: true, pitchMode });
-    const editor = modal.locator(".session-visual-board-editor.session-training-view");
+    const geometry = (dialog) => dialog.locator(".session-visual-board-editor").evaluate(board =>
+      [board, ...board.querySelectorAll(".session-visual-board-surface, .session-tactical-marker")].map(el => {
+        const { width, height, x, y } = el.getBoundingClientRect();
+        return { width, height, x, y, color: getComputedStyle(el).backgroundColor };
+      }));
     const before = await storage(page);
-    await expect(editor).toBeInViewport({ ratio: .99 });
-    const box = await editor.boundingBox();
-    expect(box.width).toBeGreaterThan(150);
-    expect(box.width / box.height).toBeCloseTo(65 / (pitchMode === "full" ? 105 : 52.5), 2);
-    await expect(editor.locator(".session-tactical-mini-goal svg")).toBeInViewport({ ratio: .99 });
+    const expected = await geometry(standard.modal);
+    expect(expected[0].width).toBeGreaterThan(150);
+    await expect.poll(() => geometry(modal)).toEqual(expected);
     await seek(modal, .5);
     await modal.locator('[data-session-tactical-playback="stop"]').click();
-    await expect(editor).toBeInViewport({ ratio: .99 });
+    await expect.poll(() => geometry(modal)).toEqual(expected);
     expect(await storage(page)).toBe(before);
-    expect(errors).toEqual([]);
+    expect([...standard.errors, ...errors]).toEqual([]);
+    await reference.close();
   });
 }
 
-test("measured training goals track pitch width and players do not slide through poles", async ({ page }) => {
+test("goals keep their native sizes and players do not slide through poles", async ({ page }) => {
   const { modal, errors } = await bootBoard(page, { pitchMode: "attacking-half", training: true });
   const editor = modal.locator(".session-visual-board-editor");
   for (const width of [1460, 1180]) {
     await page.setViewportSize({ width, height: 920 });
-    const metres = await editor.evaluate((board) => {
+    const sizes = await editor.evaluate((board) => {
       const pitch = board.querySelector(".session-tactical-html-layer").getBoundingClientRect();
       return ["big-goal", "mini-goal"].map((type) =>
-        board.querySelector(".session-tactical-" + type).getBoundingClientRect().width / pitch.width * 65);
+        board.querySelector(".session-tactical-" + type).getBoundingClientRect().width /
+          (type === "big-goal" ? pitch.width * 1.415 / 65 : parseFloat(getComputedStyle(document.documentElement).fontSize)));
     });
-    expect(metres[0]).toBeCloseTo(7.32, 2);
-    expect(metres[1]).toBeCloseTo(1.5, 2);
+    expect(sizes[0]).toBeCloseTo(7.32, 2);
+    expect(sizes[1]).toBeCloseTo(2.25, 2);
   }
   await expect(editor.locator(".session-pitch-box-top")).toBeVisible();
   const preview = modal.locator(".session-tactical-playback-surface");
@@ -476,7 +482,7 @@ test("measured training goals track pitch width and players do not slide through
     await expect(player).toHaveCSS("opacity", "1");
     await expect(preview.locator(".session-tactical-ball")).toHaveCSS("opacity", "1");
     await expect(preview.locator(".session-tactical-mini-goal svg")).toBeVisible();
-    await expect(preview.locator(".session-tactical-arrow")).toBeHidden();
+    await expect(preview.locator(".session-tactical-arrow")).toBeVisible();
     expect(await percentage(player)).toBeCloseTo(left, 1);
     expect(await percentage(player, "top")).toBeCloseTo(top, 1);
     const p = await player.boundingBox();

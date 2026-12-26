@@ -1,7 +1,5 @@
 import { tacticalStrokeKind } from "./session-planner-tactical-strokes.mjs";
-import { formatTacticalArea } from "./session-planner-visual-measurements.mjs";
 import { renderTacticalGoalPhoto } from "./session-planner-tactical-symbols.mjs";
-import { trainingViewStyle } from "./tactical-training-view.mjs";
 import { visibleTacticalMarkers } from "./session-planner-tactical-player-identity.mjs";
 import { renderReadonlyTacticalPlayback } from "./session-planner-readonly-playback-renderer.mjs";
 
@@ -94,8 +92,6 @@ style="left: ${left}%; top: ${top}%;"
     const elements = visibleTacticalMarkers(elementsSource, getPlayerProfilesState);
     const pitchMode = normalizeSessionPlannerTacticalPitchMode(block.tacticalPitchMode);
     const pitchModeOption = getSessionPlannerTacticalPitchModeOption(pitchMode);
-    const trainingView = block.visualImage ? "" : trainingViewStyle(elements, block.tacticalFrames);
-    const trainingArea = trainingView && elements.find((item) => item.type === "dashed-zone" && item.label === "Training area");
     const selectedElement =
   options.editor && getState().selectedElementId
     ? elements.find((element) => element.id === getState().selectedElementId)
@@ -128,7 +124,6 @@ style="left: ${left}%; top: ${top}%;"
     }
     const classNames = [
       "session-visual-board",
-      trainingView ? "session-training-view" : "",
       block.visualImage ? "has-uploaded-image" : "",
       options.large ? "session-visual-board-large" : "",
       options.editor ? "session-visual-board-editor" : "",
@@ -139,10 +134,9 @@ style="left: ${left}%; top: ${top}%;"
     ].filter(Boolean).join(" ");
     return `
     <div
-      class="${classNames}"${trainingView ? ` style="${trainingView};--training-ratio:${pitchModeOption.dimensions.x / pitchModeOption.dimensions.y}"` : ""}
+      class="${classNames}"
       aria-label="Exercise tactical visual"
     >
-      ${trainingArea ? `<span class="session-training-measure">${formatTacticalArea(trainingArea, pitchModeOption.dimensions)}</span>` : ""}
       <div class="session-visual-board-surface" ${options.editor ? 'data-session-tactical-canvas tabindex="0" role="group" aria-label="Tactical board canvas"' : ""}>
         ${
             block.visualImage
@@ -151,7 +145,7 @@ style="left: ${left}%; top: ${top}%;"
                 landscape: options.landscape,
                 pitchMode,
                 // An editable goal at the top line already represents this goal.
-                hasTopGoal: trainingView && elements.some(item => item.type === "big-goal"
+                hasTopGoal: elements.some(item => item.type === "big-goal"
                   && Math.abs(item.x - 50) < 1 && item.y < 3 && !item.rotation),
               })
           }

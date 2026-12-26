@@ -16,6 +16,7 @@ export const SESSION_PLANNER_TACTICAL_TOOLS = new Set([
   "neutral-player",
   "coach",
   "ball",
+  "ball-pile",
   "cone",
   "mini-goal",
   "big-goal",
@@ -30,6 +31,23 @@ export const SESSION_PLANNER_TACTICAL_TOOLS = new Set([
 
 export function isSessionPlannerTacticalLineTool(tool = "") {
   return SESSION_PLANNER_TACTICAL_LINE_TOOLS.has(tool);
+}
+
+// Keep six ordinary, independently playable balls in the saved frame. Work in
+// screen units first so the pile stays triangular on wide and narrow fields.
+export function createBallPile({ x, y, color }, canvas) {
+  if (!canvas) return [];
+  const { width, height } = canvas.getBoundingClientRect();
+  if (!width || !height) return [];
+  const drillWidth = canvas.closest(".session-training-view")?.getBoundingClientRect().width || 0;
+  const step = Math.max(13, Math.min(width, height) * .018, drillWidth * .034);
+  const dx = Math.min(25, 100 * step / width);
+  const dy = Math.min(25, 100 * step * Math.sqrt(3) / 2 / height);
+  const cx = Math.max(1.5 * dx, Math.min(x, 100 - 1.5 * dx));
+  const cy = Math.max(1.6 * dy, Math.min(y, 100 - 1.6 * dy));
+  return [[0, -1], [-.5, 0], [.5, 0], [-1, 1], [0, 1], [1, 1]].map(([column, row]) => ({
+    type: "ball", color, x: cx + column * dx, y: cy + row * dy,
+  }));
 }
 
 export function isSessionPlannerTacticalPlacementTool(tool = "") {

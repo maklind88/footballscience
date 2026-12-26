@@ -1,6 +1,6 @@
 import { getTacticalPlayerDisplay } from "./session-planner-tactical-player-identity.mjs";
 import { renderTacticalBoardSvgElement } from "../tactical-board/index.mjs";
-import { renderTacticalFootball } from "./session-planner-tactical-symbols.mjs";
+import { renderTacticalFootball, renderTacticalGoalPhoto } from "./session-planner-tactical-symbols.mjs";
 
 export function createSessionPlannerVisualElements({
   clamp, escapeHtml, getDefaultTacticalColor, getDefaultTacticalLineStyle,
@@ -122,13 +122,14 @@ export function createSessionPlannerVisualElements({
     `;
     }
     if (element.type === "big-goal") {
+      const photo = options.plannerToolbox;
       return `
       <span
-        class="session-tactical-marker session-tactical-big-goal${selectedClass}"
+        class="session-tactical-marker session-tactical-big-goal${photo ? " session-tactical-goal-photo" : ""}${selectedClass}"
         ${dataAttribute}
         ${accessibilityAttributes}
         style="${style}"
-      ></span>
+      >${photo ? renderTacticalGoalPhoto() : ""}</span>
     `;
     }
     if (element.type === "coach") {

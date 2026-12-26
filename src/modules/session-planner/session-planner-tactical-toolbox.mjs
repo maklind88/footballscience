@@ -2,20 +2,24 @@ import { isSessionPlannerTacticalPlacementTool } from "./session-planner-tactica
 import { renderTacticalFootball } from "./session-planner-tactical-symbols.mjs";
 
 // Each row groups tools by the mark they make, in the same order as keyboard navigation.
-const drawingGroups = [
+const plannerGroups = [
   { id: "movement", label: "Movement", tools: ["pass", "run", "arrow"] },
   { id: "draw", label: "Drawing", tools: [
     "line", "dashed-line", "curve",
     "zone", "dashed-zone", "ellipse",
     "freehand", "text", "remove",
   ] },
+  { id: "players", label: "Players", tools: [
+    "blue-player", "red-player", "neutral-player",
+    "ball", "ball-pile", "coach",
+  ] },
 ];
 
 export function createPlannerToolGroups(groups, labels) {
-  const drawing = drawingGroups.map(({ tools, ...group }) => ({
+  const planner = plannerGroups.map(({ tools, ...group }) => ({
     ...group, tools: tools.map(tool => [tool, labels.get(tool)]),
   }));
-  return [...drawing, ...groups.filter(group => ["players", "equipment"].includes(group.id))];
+  return [...planner, ...groups.filter(group => group.id === "equipment")];
 }
 
 const art = {
@@ -43,7 +47,7 @@ const art = {
 const players = { "blue-player": "#177eef", "red-player": "#ec414d", "neutral-player": "#f5b614" };
 
 export function renderPlannerToolIcon(tool) {
-  if (tool === "ball") return renderTacticalFootball();
+  if (tool === "ball" || tool === "ball-pile") return renderTacticalFootball(tool === "ball-pile");
   const player = players[tool];
   const drawing = player
     ? `<circle cx="12" cy="12" r="10" fill="${player}" stroke="none"/><circle cx="12" cy="12" r="7" stroke="white" stroke-width="1.6"/>`
@@ -52,6 +56,7 @@ export function renderPlannerToolIcon(tool) {
 }
 
 function plannerToolHint(tool) {
+  if (tool === "ball-pile") return "Place six balls";
   if (tool === "remove") return "Select an object to erase";
   if (tool === "freehand") return "Drag to draw freely";
   if (tool === "curve") return "Drag or pick three points";

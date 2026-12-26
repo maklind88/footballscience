@@ -62,7 +62,10 @@ const tacticalToolGroups = [
   },
 ];
 const defaultToolLabels = new Map(tacticalToolGroups.flatMap(({ tools }) => tools));
-const plannerToolLabels = new Map([...defaultToolLabels, ["freehand", "Freehand"], ["dashed-line", "Dashed line"], ["dashed-zone", "Dashed box"]]);
+const plannerToolLabels = new Map([
+  ...defaultToolLabels, ["freehand", "Freehand"], ["dashed-line", "Dashed line"],
+  ["dashed-zone", "Dashed box"], ["ball-pile", "Ball pile"],
+]);
 const plannerGroups = createPlannerToolGroups(tacticalToolGroups, plannerToolLabels);
 
 function defaultNoop() {

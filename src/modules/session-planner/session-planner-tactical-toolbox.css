@@ -112,32 +112,14 @@
   color: var(--fs-info);
 }
 
-:is(#sessionPlannerWorkspace, .session-library-board-host) [data-tool-group="players"] .session-tacticalboard-tool-row {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-
-:is(#sessionPlannerWorkspace, .session-library-board-host) [data-tool-group="players"] .session-tactical-tool-button {
-  grid-column: span 2;
-}
-
-:is(#sessionPlannerWorkspace, .session-library-board-host) [data-tool-group="players"] .session-tactical-tool-button:nth-child(n+4) {
-  grid-column: span 3;
-  grid-template-columns: auto auto;
-  justify-content: center;
-  align-items: center;
-  gap: .4rem;
-  min-height: 2.25rem;
-}
-
-/* Seven icon rows and the compact Ball / Coach row share the available height.
-   Keep the smaller stacked layout content-sized so the pitch follows it. */
+/* Eight equal rows share the available height below the group headings. */
 @media (width > 1120px) {
   :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-toolbox {
     container-type: size;
   }
 
   :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-tools {
-    --tool-height: clamp(2.875rem, (100cqh - 11rem) / 7, 4rem);
+    --tool-height: clamp(2.75rem, (100cqh - 8.875rem) / 8, 4rem);
   }
 }
 
@@ -196,11 +178,5 @@
 @media (max-width: 760px) {
   :is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-tools {
     gap: .5rem;
-  }
-}
-
-@media (pointer: coarse), (max-width: 760px) {
-  :is(#sessionPlannerWorkspace, .session-library-board-host) [data-tool-group="players"] .session-tactical-tool-button:nth-child(n+4) {
-    min-height: 2.75rem;
   }
 }

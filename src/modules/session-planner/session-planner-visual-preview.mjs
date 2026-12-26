@@ -1,4 +1,5 @@
 import { formatTacticalArea } from "./session-planner-visual-measurements.mjs";
+import { renderTacticalGoalPhoto } from "./session-planner-tactical-symbols.mjs";
 import { trainingViewStyle } from "./tactical-training-view.mjs";
 import { visibleTacticalMarkers } from "./session-planner-tactical-player-identity.mjs";
 import { renderReadonlyTacticalPlayback } from "./session-planner-readonly-playback-renderer.mjs";
@@ -15,9 +16,7 @@ export function createSessionPlannerVisualPreview({
 }) {
   function renderFixedPitchGoal(end) {
     return `<div class="session-pitch-goal session-pitch-goal-${end} session-pitch-goal-photo" aria-hidden="true">
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
-      <image href="assets/set-pieces/pitch-goal-reference.png" width="100" height="100" preserveAspectRatio="none"></image>
-    </svg>
+    ${renderTacticalGoalPhoto()}
   </div>`;
   }
 

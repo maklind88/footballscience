@@ -222,6 +222,49 @@
   transform: rotate(var(--session-goal-photo-rotation, 0deg));
 }
 
+/* Match the fixed goal on the same pitch, including the photo's transparent
+   edges. Measure the pitch across the goal line, also when it is rotated. */
+.session-visual-board .session-tactical-html-layer:has(> .session-tactical-goal-photo) {
+  container-type: size;
+  --goal-photo-width: calc(11.2615cqw * 1.415);
+  --goal-photo-height: calc(var(--goal-photo-width) * 575 / 960);
+  --session-big-goal-grip: calc(-.5 * var(--goal-photo-height) - 1.5rem);
+}
+
+.session-visual-board-landscape .session-tactical-html-layer:has(> .session-tactical-goal-photo) {
+  --goal-photo-width: calc(11.2615cqh * 1.415);
+}
+
+.session-tactical-marker.session-tactical-big-goal.session-tactical-goal-photo {
+  width: var(--goal-photo-width);
+  height: var(--goal-photo-height);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.session-training-view .session-tactical-marker.session-tactical-goal-photo {
+  /* Measured drills store the mouth of the goal, 88% down the photo. */
+  transform: translate(-50%, -50%) rotate(var(--session-tactical-rotation)) translateY(-38%);
+}
+
+.session-training-view .session-tactical-html-layer:has(> .session-tactical-goal-photo) {
+  --session-big-goal-grip: calc(-.88 * var(--goal-photo-height) - 1.5rem);
+}
+
+.session-tactical-goal-photo.session-tactical-marker::before,
+.session-tactical-goal-photo.session-tactical-marker::after {
+  content: none;
+}
+
+.session-tactical-goal-photo > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 /* Only the scale changes. Use the regular pitch and its markings. */
 .session-visual-board.session-training-view {
   overflow: clip;

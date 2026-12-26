@@ -1,4 +1,4 @@
-import { SESSION_PLANNER_TACTICAL_TOOLS } from "./session-planner-tactical-placement-helpers.mjs";
+import { createBallPile, SESSION_PLANNER_TACTICAL_TOOLS } from "./session-planner-tactical-placement-helpers.mjs";
 
 export function createSessionPlannerTacticalEditing({
   canEditSessionPlanner, clamp, clearSessionPlannerTacticalSelection, cloneSessionPlannerTacticalElement,
@@ -18,7 +18,7 @@ export function createSessionPlannerTacticalEditing({
     }
     local.sessionPlannerTacticalTool = tool;
     if (tool !== "remove") {
-      local.sessionPlannerTacticalColor = getDefaultTacticalColor(tool);
+      local.sessionPlannerTacticalColor = getDefaultTacticalColor(tool === "ball-pile" ? "ball" : tool);
       local.sessionPlannerTacticalLineStyle = getDefaultTacticalLineStyle(tool);
     }
     local.sessionPlannerTacticalPendingPoint = null;
@@ -108,9 +108,13 @@ export function createSessionPlannerTacticalEditing({
     if (!Array.isArray(block.tacticalElements)) {
       block.tacticalElements = [];
     }
-    const clonedElement = cloneSessionPlannerTacticalElement(element);
-    block.tacticalElements.push(clonedElement);
-    setSessionPlannerTacticalSelectedElements([clonedElement.id], clonedElement.id);
+    const additions = element.type === "ball-pile"
+      ? createBallPile(element, ui.sessionPlannerWorkspace.querySelector("[data-session-tactical-canvas]"))
+      : [element];
+    if (!additions.length) return;
+    const markers = additions.map(item => cloneSessionPlannerTacticalElement(item));
+    block.tacticalElements.push(...markers);
+    setSessionPlannerTacticalSelectedElements(markers.map(item => item.id), markers[0].id);
     local.sessionPlannerTacticalPendingPoint = null;
     local.sessionPlannerTacticalDraftLineState = null;
     refreshSessionPlannerTacticalboardCanvas({ persist: true });

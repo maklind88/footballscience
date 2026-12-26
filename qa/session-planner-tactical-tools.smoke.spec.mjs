@@ -213,16 +213,22 @@ for (const width of [1418, 1170, 390]) {
     await page.setViewportSize({ width, height: width === 1418 ? 756 : 767 });
     const { modal, errors } = await boot(page);
     const tools = modal.locator("[data-session-tactical-tool]");
-    await expect(tools).toHaveCount(23);
+    await expect(tools).toHaveCount(24);
     const pitch = modal.locator(".session-visual-board-editor .session-pitch-diagram");
     const goal = await pitch.locator(".session-pitch-goal-top").boundingBox();
     const pitchBounds = await pitch.boundingBox();
     expect(goal.x + goal.width / 2).toBeCloseTo(pitchBounds.x + pitchBounds.width / 2, 0);
     await expect(modal.locator(".session-tacticalboard-status-strip")).toHaveCount(0);
     const toolbox = modal.locator(".session-tacticalboard-toolbox");
-    for (const [group, count] of [["Movement", 3], ["Drawing", 9], ["Players", 5], ["Equipment", 6]]) {
+    for (const [group, count] of [["Movement", 3], ["Drawing", 9], ["Players", 6], ["Equipment", 6]]) {
       await expect(toolbox.getByRole("group", { name: group, exact: true }).getByRole("button")).toHaveCount(count);
     }
+    const players = toolbox.getByRole("group", { name: "Players", exact: true }).getByRole("button");
+    const layout = await players.evaluateAll(nodes => nodes.map(node => {
+      const { x, width, height } = node.getBoundingClientRect();
+      return [x, width, height];
+    }));
+    expect(layout.slice(3)).toEqual(layout.slice(0, 3));
     const lastTool = toolbox.getByRole("button", { name: "Gate", exact: true });
     const toolboxBounds = await toolbox.boundingBox();
     const lastToolBounds = await lastTool.boundingBox();
@@ -400,7 +406,7 @@ test("the first row draws passes, runs and arrows without changing pitch size", 
   const before = await canvas.boundingBox();
   const buttons = toolbox.locator("[data-session-tactical-tool]");
   const keys = await buttons.evaluateAll(nodes => nodes.map(node => node.dataset.sessionTacticalTool));
-  expect(new Set(keys).size).toBe(23);
+  expect(new Set(keys).size).toBe(24);
   expect(keys.slice(0, 3)).toEqual(["pass", "run", "arrow"]);
   expect(await toolbox.evaluate(node => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
   const saved = await readRaw(page);
@@ -430,5 +436,63 @@ test("the first row draws passes, runs and arrows without changing pitch size", 
   await page.keyboard.press("Enter");
   await expect(curve).toHaveAttribute("aria-pressed", "true");
   await expect(toolbox.locator("small")).toHaveText("Drag or pick three points");
+  expect(errors).toEqual([]);
+});
+
+test("11v11 goal matches the fixed net and keeps its grip clear of the artwork", async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 753 });
+  const { modal, errors } = await boot(page, "full", { elements: [] });
+  await modal.getByRole("button", { name: "11v11 Goal", exact: true }).click();
+  await modal.locator("[data-session-tactical-canvas]").dblclick({ position: { x: 320, y: 200 } });
+  const goal = modal.locator(".session-tactical-big-goal");
+  const fixed = modal.locator(".session-pitch-goal-top");
+  await expect(goal.locator("image")).toHaveAttribute("href", await fixed.locator("image").getAttribute("href"));
+  const grip = await modal.locator("[data-session-tactical-rotate-handle]").boundingBox();
+  expect(grip.y + grip.height).toBeLessThan((await goal.boundingBox()).y);
+  for (const mode of ["full", "full-wide"]) {
+    if (mode !== "full") await modal.getByRole("combobox", { name: "Pitch view" }).selectOption(mode);
+    const photo = await goal.boundingBox();
+    const reference = await fixed.boundingBox();
+    expect(photo.width).toBeCloseTo(Math.max(reference.width, reference.height), 0);
+    expect(photo.height).toBeCloseTo(Math.min(reference.width, reference.height), 0);
+  }
+  expect(errors).toEqual([]);
+});
+
+test("Ball pile places six ordinary balls with one undo and a shared drag", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1470, height: 753 });
+  const { modal, errors } = await boot(page, "full", { title: "New Exercise",
+    elements: [{ id: "net", type: "big-goal", x: 50, y: 16 }] });
+  await modal.getByRole("button", { name: "Ball pile", exact: true }).click();
+  const canvas = modal.locator("[data-session-tactical-canvas]");
+  await canvas.dblclick({ position: { x: 210, y: 236 } });
+  const balls = modal.locator(".session-tactical-ball");
+  await expect(modal.locator(".session-tactical-ball.is-selected")).toHaveCount(6);
+  const original = (await readBlock(page)).tacticalElements.filter(el => el.type === "ball");
+  expect(new Set(original.map(el => el.id)).size).toBe(6);
+  const first = await balls.first().boundingBox();
+  await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(first.x + first.width / 2 + 60, first.y + first.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const moved = (await readBlock(page)).tacticalElements.filter(el => el.type === "ball");
+  moved.forEach((ball, index) => expect(ball.x).toBeGreaterThan(original[index].x));
+  const undo = modal.getByRole("button", { name: "Undo", exact: true });
+  await undo.click();
+  await expect(balls).toHaveCount(6);
+  await undo.click();
+  await expect(balls).toHaveCount(0);
+  await modal.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(balls).toHaveCount(6);
+  await page.screenshot({ path: testInfo.outputPath("equipment.png") });
+  await page.reload();
+  await page.locator("[data-session-open-tacticalboard]").click();
+  await expect(balls).toHaveCount(6);
+  await balls.first().click();
+  await expect(modal.locator(".session-tactical-ball.is-selected")).toHaveCount(1);
+  await modal.getByRole("button", { name: "Close tacticalboard", exact: true }).click();
+  await page.locator("[data-session-open-print]").click();
+  await expect(page.locator(".session-print-document .session-tactical-ball svg")).toHaveCount(6);
+  await expect(page.locator(".session-print-document .session-tactical-big-goal image")).toHaveCount(1);
   expect(errors).toEqual([]);
 });

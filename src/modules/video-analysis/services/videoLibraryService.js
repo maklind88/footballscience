@@ -72,7 +72,9 @@ function scheduleSignature(candidate = {}) {
 
 export function normalizeScheduleCandidate(event = {}, source = "schedule") {
   const matchDate = dateValue(event.matchDate || event.match_date || event.eventDate || event.event_date || event.date);
-  const type = eventType(event.eventType || event.event_type || event.type);
+  // Keep the schedule's original category through merges. The player itself only has two modes.
+  const scheduleType = text(event.scheduleType || event.eventType || event.event_type || event.type).toLowerCase();
+  const type = eventType(scheduleType);
   const scheduleEventId = text(event.scheduleEventId || event.schedule_event_id || event.id);
   const title = titleFallback(event);
   if (!matchDate || !title) return null;
@@ -80,6 +82,7 @@ export function normalizeScheduleCandidate(event = {}, source = "schedule") {
     key: `schedule:${scheduleEventId || `${matchDate}:${type}:${title}`}`,
     kind: "schedule-candidate",
     source,
+    scheduleType,
     scheduleEventId,
     scheduleDayKey: text(event.scheduleDayKey || event.schedule_day_key) || matchDate,
     matchDate,
@@ -99,7 +102,6 @@ export function normalizeContextScheduleCandidates(context = {}) {
   const state = context.getScheduleState?.() || context.getScheduleStateForVideoAnalysis?.() || {};
   const events = Array.isArray(state.events) ? state.events : [];
   return events
-    .filter((event) => ["match", "training"].includes(eventType(event.type)))
     .map((event) => normalizeScheduleCandidate(event, "schedule-state"))
     .filter(Boolean);
 }
@@ -170,6 +172,7 @@ export function filterVideoLibraryItems(items = [], filters = {}, today = curren
   const reference = Date.parse(today);
   const results = [];
   for (const item of items) {
+    if (item.scheduleType && !["match", "training"].includes(item.scheduleType)) continue;
     if (selectedDate && item.matchDate !== selectedDate) continue;
     if (selectedType && selectedType !== "all" && item.eventType !== selectedType) continue;
     const offset = (Date.parse(item.matchDate) - reference) / 86400000;

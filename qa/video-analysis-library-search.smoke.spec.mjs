@@ -1,4 +1,21 @@
 import { expect, test } from "@playwright/test";
+import {
+  buildVideoLibraryItems, filterVideoLibraryItems, mergeScheduleCandidates, normalizeContextScheduleCandidates,
+} from "../src/modules/video-analysis/services/videoLibraryService.js";
+
+test("Overview search excludes non-football schedule entries without hiding existing recordings or calendar days", () => {
+  const events = ["meeting", "off", "travel", "recovery", "other", "match", "training"].map((type, i) => ({
+    id: type, type, title: type, date: "2026-07-0" + (i + 1),
+  }));
+  const schedule = normalizeContextScheduleCandidates({ getScheduleState: () => ({ events }) });
+  const recording = { id: "film", schedule_event_id: "meeting", latest_video: { id: "video" }, event_type: "training" };
+  const library = { matches: [recording], scheduleCandidates: mergeScheduleCandidates(schedule) };
+  const calendar = buildVideoLibraryItems({ library });
+  expect(calendar).toHaveLength(events.length);
+  const results = filterVideoLibraryItems(calendar, {}, "2026-07-07");
+  expect(results.map(row => row.key)).toEqual(["match:film", "schedule:training", "schedule:match"]);
+  expect(filterVideoLibraryItems(calendar, { type: "training" })).toHaveLength(2);
+});
 
 async function openSearch(page) {
   await page.clock.setFixedTime(new Date("2026-07-15T12:00:00Z"));

@@ -1246,8 +1246,11 @@
         const entry = "./app.js" + versionQuery;
 
         let checking = false;
+        // Keep the reviewed local selection and its readback together. The next
+        // periodic check picks up deployments after the archive dialog closes.
+        const reviewingArchive = () => document.querySelector("dialog[data-storage-health][data-archive-review][open]");
         async function checkForUpdate() {
-          if (checking || document.hidden) return;
+          if (checking || document.hidden || reviewingArchive()) return;
           checking = true;
           const controller = new AbortController();
           const timeout = setTimeout(() => controller.abort(), 12000);
@@ -1258,7 +1261,7 @@
             if (!response.ok) return;
             const config = await response.json();
             const latest = config.ok && normalize(config.buildId);
-            if (!latest || latest === runningBuild) return;
+            if (!latest || latest === runningBuild || reviewingArchive()) return;
             remember(latest);
             if (runningBuild) {
               const url = new URL(location.href);

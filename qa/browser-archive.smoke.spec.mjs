@@ -20,8 +20,37 @@ for (const role of ["coach", "admin"]) test("inspect local archive · " + role, 
   await inspect.click();
   await expect(health).toContainText("Embedded image occurrences");
   expect(server.writes).toHaveLength(writes);
+  await expect(health).toHaveAttribute("data-archive-review", "");
+  await page.evaluate(() => {
+    const user = window.platformAuthStore.getCurrentUser();
+    window.dispatchEvent(new CustomEvent("platform:user-change", { detail: { user } }));
+  });
+  await expect(health).toContainText("Embedded image occurrences");
   await page.evaluate(() => window.dispatchEvent(new Event("platform:user-change")));
   await expect(health).not.toContainText("Embedded image occurrences");
+});
+
+test("an archive session stops if the live team changes for the same admin", async ({ page }) => {
+  await installStorageHealthAppFixture(page);
+  await page.goto("/?workspace=medical-team");
+  await waitForStorageHealthApp(page);
+  await page.locator("#profileMenuButton").click();
+  await page.getByRole("menuitem", { name: "Storage health", exact: true }).click();
+  const health = page.locator("dialog[data-storage-health]");
+  await expect(health).not.toHaveAttribute("data-archive-review", "");
+  await health.getByRole("button", { name: "Inspect images and offline history" }).click();
+  await expect(health).toContainText("Embedded image occurrences");
+  await page.evaluate(() => {
+    const user = window.platformAuthStore.getCurrentUser();
+    const previous = user.teamId;
+    user.teamId = "different-team";
+    try { window.dispatchEvent(new CustomEvent("platform:user-change", { detail: { user } })); }
+    finally { user.teamId = previous; }
+  });
+  await expect(health).toContainText("Account or team changed");
+  await expect(health).not.toContainText("Embedded image occurrences");
+  await health.getByRole("button", { name: "Close storage health" }).click();
+  await expect(page.locator("dialog[data-archive-review][open]")).toHaveCount(0);
 });
 
 test("read beyond the brief health scan without exposing content or modifying records", async ({ page }) => {

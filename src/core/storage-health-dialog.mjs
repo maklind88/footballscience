@@ -30,7 +30,16 @@ export async function openStorageHealth(options) {
   };
   const isCurrent = () => !invalidated && getScope() === scope &&
     (!access || (options.getSnapshotScope() === scope && options.getSnapshotActor() === actorId));
-  win?.addEventListener('platform:user-change', invalidate);
+  function onUserChange(event) {
+    // Token renewal and a fresh staff list can re-announce the same admin.
+    // Require the live store object AND recheck the full actor/team/role scope.
+    const user = event.detail?.user;
+    if (dialog.open && dialog.hasAttribute("data-archive-review") && access &&
+        user?.id === actorId && user.role === "admin" && user.status === "active" &&
+        user === win.platformAuthStore?.getCurrentUser?.() && isCurrent()) return;
+    invalidate();
+  }
+  win?.addEventListener('platform:user-change', onUserChange);
   const scopeTimer = win?.setInterval(() => { if (!isCurrent()) invalidate(); }, 250);
   const close = doc.createElement("button"); close.type = "button"; close.textContent = "Close storage health";
   close.addEventListener("click", () => dialog.close());
@@ -38,7 +47,7 @@ export async function openStorageHealth(options) {
   dialog.addEventListener("close", () => {
     stopHistory();
     disposeUpgradeGuide();
-    win?.removeEventListener('platform:user-change', invalidate); win?.clearInterval(scopeTimer);
+    win?.removeEventListener('platform:user-change', onUserChange); win?.clearInterval(scopeTimer);
     dialog.remove(); if (returnFocus?.isConnected) returnFocus.focus();
   }, { once: true });
   dialog.showModal();
@@ -73,6 +82,7 @@ export async function openStorageHealth(options) {
     content.append(tabs, notice, inspect, progress);
     inspect.addEventListener("click", async () => {
       if (!current()) return;
+      dialog.setAttribute("data-archive-review", "");
       inspect.disabled = true;
       try {
         const { inspectArchive } = await import("./browser-archive-report.mjs");

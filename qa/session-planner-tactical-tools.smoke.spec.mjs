@@ -214,14 +214,14 @@ for (const width of [1418, 1170, 390]) {
     await page.setViewportSize({ width, height: width === 1418 ? 756 : 767 });
     const { modal, errors } = await boot(page);
     const tools = modal.locator("[data-session-tactical-tool]");
-    await expect(tools).toHaveCount(24);
+    await expect(tools).toHaveCount(27);
     const pitch = modal.locator(".session-visual-board-editor .session-pitch-diagram");
     const goal = await pitch.locator(".session-pitch-goal-top").boundingBox();
     const pitchBounds = await pitch.boundingBox();
     expect(goal.x + goal.width / 2).toBeCloseTo(pitchBounds.x + pitchBounds.width / 2, 0);
     await expect(modal.locator(".session-tacticalboard-status-strip")).toHaveCount(0);
     const toolbox = modal.locator(".session-tacticalboard-toolbox");
-    for (const [group, count] of [["Movement", 3], ["Drawing", 9], ["Players", 6], ["Equipment", 6]]) {
+    for (const [group, count] of [["Movement", 6], ["Drawing", 9], ["Players", 6], ["Equipment", 6]]) {
       await expect(toolbox.getByRole("group", { name: group, exact: true }).getByRole("button")).toHaveCount(count);
     }
     const players = toolbox.getByRole("group", { name: "Players", exact: true }).getByRole("button");
@@ -408,7 +408,7 @@ test("the first row draws passes, runs and arrows without changing pitch size", 
   const before = await canvas.boundingBox();
   const buttons = toolbox.locator("[data-session-tactical-tool]");
   const keys = await buttons.evaluateAll(nodes => nodes.map(node => node.dataset.sessionTacticalTool));
-  expect(new Set(keys).size).toBe(24);
+  expect(new Set(keys).size).toBe(27);
   expect(keys.slice(0, 3)).toEqual(["pass", "run", "arrow"]);
   expect(await toolbox.evaluate(node => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
   const saved = await readRaw(page);

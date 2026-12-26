@@ -10,6 +10,7 @@ import { createSessionPlannerVisualElements } from "./session-planner-visual-ele
 import { createSessionPlannerVisualMeasurements } from "./session-planner-visual-measurements.mjs";
 import { createSessionPlannerVisualHandles } from "./session-planner-visual-handles.mjs";
 import { createSessionPlannerVisualPreview } from "./session-planner-visual-preview.mjs";
+import { isSessionPlannerTacticalLineTool } from "./session-planner-tactical-placement-helpers.mjs";
 import { createPlannerToolGroups, renderPlannerToolIcon, renderTacticalTools } from "./session-planner-tactical-toolbox.mjs";
 
 const tacticalToolGroups = [
@@ -65,6 +66,7 @@ const defaultToolLabels = new Map(tacticalToolGroups.flatMap(({ tools }) => tool
 const plannerToolLabels = new Map([
   ...defaultToolLabels, ["freehand", "Freehand"], ["dashed-line", "Dashed line"],
   ["dashed-zone", "Dashed box"], ["ball-pile", "Ball pile"],
+  ["dribble", "Dribble"], ["shot", "Shot"], ["measure", "Measure"],
 ]);
 const plannerGroups = createPlannerToolGroups(tacticalToolGroups, plannerToolLabels);
 
@@ -220,6 +222,7 @@ export function createSessionPlannerVisualRenderer(options = {}) {
     const frameStatusLabel = `${Math.max(1, tacticalFrames.findIndex((frame) => frame.id === activeFrameId) + 1)} / ${tacticalFrames.length || 1}`;
     const selectedTacticalCount = getSessionPlannerTacticalSelectedElementIds().length;
     const arrangeDisabled = selectedTacticalCount < 2 ? "disabled" : "";
+    const drawing = options.plannerToolbox && (isSessionPlannerTacticalLineTool(getState().tool) || getState().tool === "freehand");
     const activeToolLabel = tacticalToolLabels.get(getState().tool) || "Tool";
     const selectedLabel = `${selectedTacticalCount} selected`;
     const normalizedCurrentColor = normalizeTacticalColor(getState().color, "#111827").toLowerCase();
@@ -296,7 +299,7 @@ export function createSessionPlannerVisualRenderer(options = {}) {
               })}
             </div>
           </aside>
-          <div class="session-tacticalboard-canvas-wrap" data-session-tactical-canvas-wrap data-session-pitch-block="${escapeHtml(block.id)}">
+          <div class="session-tacticalboard-canvas-wrap" data-session-tactical-canvas-wrap ${drawing ? 'data-draw-on-pitch' : ""} data-session-pitch-block="${escapeHtml(block.id)}">
             ${renderSessionPlannerExerciseVisual(editorBlock, { large: true, editor: true })}
           </div>
           <aside class="session-tacticalboard-side session-tacticalboard-inspector">

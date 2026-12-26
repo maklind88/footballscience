@@ -1,3 +1,4 @@
+import { tacticalStrokeKind } from "./session-planner-tactical-strokes.mjs";
 import { formatTacticalArea } from "./session-planner-visual-measurements.mjs";
 import { renderTacticalGoalPhoto } from "./session-planner-tactical-symbols.mjs";
 import { trainingViewStyle } from "./tactical-training-view.mjs";
@@ -120,6 +121,11 @@ style="left: ${left}%; top: ${top}%;"
         preview: true,
       }
     : null;
+    const measurements = elements.filter(element => tacticalStrokeKind(element) === "measure");
+    if (options.editor) {
+      if (selectedElement && !measurements.includes(selectedElement)) measurements.push(selectedElement);
+      if (draftLineElement) measurements.push(draftLineElement);
+    }
     const classNames = [
       "session-visual-board",
       trainingView ? "session-training-view" : "",
@@ -155,8 +161,8 @@ style="left: ${left}%; top: ${top}%;"
               <path d="M0.75,0.6 L5.45,3 L0.75,5.4 Z" fill="context-stroke" stroke="context-stroke" stroke-width="0.22" stroke-linejoin="round"></path>
             </marker>
           </defs>
-          ${elements.map((element) => renderSessionPlannerTacticalSvgElement(element, arrowId)).join("")}
-          ${draftLineElement ? renderSessionPlannerTacticalSvgElement(draftLineElement, arrowId) : ""}
+          ${elements.map((element) => renderSessionPlannerTacticalSvgElement(element, arrowId, pitchModeOption.dimensions)).join("")}
+          ${draftLineElement ? renderSessionPlannerTacticalSvgElement(draftLineElement, arrowId, pitchModeOption.dimensions) : ""}
           ${
               freehandPreview
                 ? `<path class="session-tactical-freehand session-tactical-freehand-preview" d="${escapeHtml(freehandPreview)}" stroke="${escapeHtml(getState().color)}" stroke-width="${getSessionPlannerTacticalRenderStrokeWidth(getState().lineWidth)}"></path>`
@@ -166,7 +172,7 @@ style="left: ${left}%; top: ${top}%;"
         </svg>
         <div class="session-tactical-html-layer">
           ${elements.map((element) => renderSessionPlannerTacticalHtmlElement(element, options)).join("")}
-          ${options.editor ? renderSessionPlannerTacticalMeasurementLabels([selectedElement, draftLineElement]) : ""}
+          ${renderSessionPlannerTacticalMeasurementLabels(measurements, pitchModeOption.dimensions)}
           ${selectedElement ? renderSessionPlannerTacticalSelectionHandles(selectedElement) : ""}
           ${selectedElement ? renderSessionPlannerTacticalRotationHandle(selectedElement) : ""}
           ${options.editor ? renderSessionPlannerTacticalPendingMarkers() : ""}

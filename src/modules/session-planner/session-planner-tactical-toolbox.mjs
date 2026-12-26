@@ -3,9 +3,9 @@ import { renderTacticalFootball, renderTacticalMiniGoal } from "./session-planne
 
 // Each row groups tools by the mark they make, in the same order as keyboard navigation.
 const plannerGroups = [
-  { id: "movement", label: "Movement", tools: ["pass", "run", "arrow"] },
+  { id: "movement", label: "Movement", tools: ["pass", "run", "arrow", "dribble", "shot", "curve"] },
   { id: "draw", label: "Drawing", tools: [
-    "line", "dashed-line", "curve",
+    "line", "dashed-line", "measure",
     "zone", "dashed-zone", "ellipse",
     "freehand", "text", "remove",
   ] },
@@ -26,6 +26,9 @@ const art = {
   pass: '<circle cx="3" cy="19" r="2" fill="currentColor" stroke="none"/><path d="M7 16 21 5" stroke-dasharray="2.6 3.3"/><path d="M14 5h7l-1 7"/>',
   run: '<path d="M3 20Q3 6 21 6m-5-4 5 4-4 5"/>',
   arrow: '<path d="M4 20 20 4M12 4h8v8"/>',
+  dribble: '<path d="M3 19c-2-5 8 0 6-5s8 0 6-5l5-5M14 4h6v6"/>',
+  shot: '<path d="M3 18 15 6M6 21 18 9"/><path d="M12 4 21 3 20 12Z" fill="currentColor"/>',
+  measure: '<path d="m3 16 5 5M16 3l5 5M5.5 18.5l13-13M10 14l-2-2m6-2-2-2"/>',
   line: '<path d="M6 17 18 7"/><circle cx="4.5" cy="18.5" r="1.8"/><circle cx="19.5" cy="5.5" r="1.8"/>',
   "dashed-line": '<path d="M3 19 21 5" stroke-dasharray="3.5 3"/>',
   curve: '<path d="M3 19C3 1 21 23 21 5"/>',
@@ -56,7 +59,7 @@ export function renderPlannerToolIcon(tool) {
 }
 
 function plannerToolHint(tool) {
-  if (tool === "ball-pile") return "Place six balls";
+  if (tool === "ball-pile") return "Double-click or tap for six";
   if (tool === "remove") return "Select an object to erase";
   if (tool === "freehand") return "Drag to draw freely";
   if (tool === "curve") return "Drag or pick three points";

@@ -1,5 +1,8 @@
 export const SESSION_PLANNER_TACTICAL_LINE_TOOLS = new Set([
   "arrow",
+  "dribble",
+  "shot",
+  "measure",
   "pass",
   "run",
   "line",

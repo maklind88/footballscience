@@ -1,3 +1,4 @@
+import { tacticalStrokePreset } from "./session-planner-tactical-strokes.mjs";
 import { defaultClamp } from "./session-planner-defaults.mjs";
 import { getTacticalPlayerIdentityFields, normalizeTacticalPlayerLabel } from "./session-planner-tactical-player-identity.mjs";
 
@@ -48,6 +49,7 @@ export function createSessionPlannerTacticalHelpers(options = {}) {
       arrow: "#111827",
       pass: "#2563eb",
       run: "#111827",
+      shot: "#d92d20",
       line: "#111827",
       curve: "#111827",
       freehand: "#111827",
@@ -160,7 +162,7 @@ export function createSessionPlannerTacticalHelpers(options = {}) {
   function createSessionPlannerLineElement(type, from, to, elementOptions = {}) {
     const lineState = getLineState();
     const element = {
-      type,
+      ...tacticalStrokePreset(type),
       x: from.x,
       y: from.y,
       x2: to.x,

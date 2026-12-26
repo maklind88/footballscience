@@ -162,6 +162,8 @@ export function createSessionPlannerTacticalController(deps = {}) {
     getSelectedElementIds: getSessionPlannerTacticalSelectedElementIds,
     getSelectionRect: getSessionPlannerTacticalSelectionRect,
     isGoalType: isSessionPlannerTacticalGoalType,
+    isPlayerType: isSessionPlannerTacticalPlayerType,
+    openNumberPicker: openSessionPlannerTacticalNumberPicker,
     isLineTool: isSessionPlannerTacticalLineTool,
     isPlacementTool: isSessionPlannerTacticalPlacementTool,
     isSelectionToggleModifier: isSessionPlannerTacticalSelectionToggleModifier,
@@ -284,11 +286,10 @@ export function createSessionPlannerTacticalController(deps = {}) {
     if (!point || !isSessionPlannerTacticalPlacementTool()) {
       return false;
     }
-    const placementPoint = snapSessionPlannerTacticalPoint(point);
-    if (shouldSkipRepeatedSessionPlannerTacticalPlacement(placementPoint)) {
+    if (shouldSkipRepeatedSessionPlannerTacticalPlacement(point)) {
       return false;
     }
-    const { x, y } = placementPoint;
+    const { x, y } = point;
     if (local.sessionPlannerTacticalTool === "text") {
       const label = win.prompt("Text on board", "Coaching point");
       if (!label) {

@@ -1,7 +1,7 @@
 // Sessions owns the rendered frame. Chat owns the recipient, draft and explicit send.
 const activeConversation = ".dashboard-chat-widget.is-open.is-chat-compact.is-mobile-conversation [data-dashboard-chat-list]";
 const controls = [
-  ".session-tacticalboard-status-strip", ".session-tactical-measurement", ".session-tactical-hit-target",
+  ".session-tacticalboard-status-strip", ".session-tactical-measurement:not(.is-distance)", ".session-tactical-hit-target",
   ".session-tactical-pending", ".session-tactical-selection-box", ".session-tactical-number-picker",
   ".session-tactical-freehand-preview", ".is-preview", "[hidden]",
 ].join(",");

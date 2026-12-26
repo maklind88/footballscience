@@ -109,6 +109,20 @@
   cursor: default;
 }
 
+/* A zone is a workspace too. Grab its edge to move it while drawing. */
+[data-draw-on-pitch] [data-session-tactical-canvas] {
+  cursor: crosshair;
+}
+
+[data-draw-on-pitch] .session-tactical-svg-layer :is(rect, ellipse)[data-session-tactical-element-id] {
+  pointer-events: stroke;
+}
+
+[data-draw-on-pitch] .session-tactical-svg-layer .session-tactical-hit-target {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 14px;
+}
+
 .session-tacticalboard-canvas-wrap .session-tactical-marker,
 .session-tacticalboard-canvas-wrap .session-tactical-hit-target {
   cursor: pointer;
@@ -380,6 +394,16 @@ body.is-dark-mode .session-tacticalboard-modal [data-session-tactical-rotate-han
 .session-tactical-measurement.is-preview {
   color: #fff;
   background: #0d4f86;
+}
+
+.session-tactical-measurement.is-distance {
+  padding: .16em .42em;
+  font-size: .6875rem;
+  z-index: 1;
+}
+
+.session-visual-board:not(.session-visual-board-large) .session-tactical-measurement.is-distance {
+  font-size: .55rem;
 }
 
 @media (max-width: 1120px) {

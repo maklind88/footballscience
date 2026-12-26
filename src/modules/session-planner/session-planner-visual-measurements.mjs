@@ -1,3 +1,4 @@
+import { tacticalStrokeKind } from "./session-planner-tactical-strokes.mjs";
 import { getTacticalBoardElementEndpointCoordinates } from "../tactical-board/index.mjs";
 
 function formatSessionPlannerTacticalMeters(value) {
@@ -28,8 +29,7 @@ export function createSessionPlannerVisualMeasurements({
       getCurveControlPoint: getSessionPlannerTacticalCurveControlPoint,
     });
   }
-  function getSessionPlannerTacticalPointDistanceMeters(from = {}, to = {}) {
-    const dimensions = getSessionPlannerTacticalPitchDimensionsForBlock();
+  function getSessionPlannerTacticalPointDistanceMeters(from = {}, to = {}, dimensions = getSessionPlannerTacticalPitchDimensionsForBlock()) {
     const deltaX = ((Number(to.x) || 0) - (Number(from.x) || 0)) * dimensions.x / 100;
     const deltaY = ((Number(to.y) || 0) - (Number(from.y) || 0)) * dimensions.y / 100;
     return Math.hypot(deltaX, deltaY);
@@ -72,7 +72,7 @@ export function createSessionPlannerVisualMeasurements({
       return total + getSessionPlannerTacticalPointDistanceMeters(points[index - 1], point);
     }, 0);
   }
-  function getSessionPlannerTacticalElementMeasurement(element) {
+  function getSessionPlannerTacticalElementMeasurement(element, dimensions = getSessionPlannerTacticalPitchDimensionsForBlock()) {
     if (!element) {
       return null;
     }
@@ -92,7 +92,6 @@ export function createSessionPlannerVisualMeasurements({
       return null;
     }
     if (element.type === "zone" || element.type === "dashed-zone" || element.type === "ellipse") {
-      const dimensions = getSessionPlannerTacticalPitchDimensionsForBlock();
       return {
         label: formatTacticalArea(coordinates, dimensions),
         x: clamp((coordinates.x + coordinates.x2) / 2, 8, 92),
@@ -103,34 +102,34 @@ export function createSessionPlannerVisualMeasurements({
       ? getSessionPlannerTacticalCurveLengthMeters(element, coordinates)
       : getSessionPlannerTacticalPointDistanceMeters(
         { x: coordinates.x, y: coordinates.y },
-        { x: coordinates.x2, y: coordinates.y2 }
+        { x: coordinates.x2, y: coordinates.y2 }, dimensions
       );
     if (!length) {
       return null;
     }
     return {
-      label: formatSessionPlannerTacticalMeters(length),
+      label: tacticalStrokeKind(element) === "measure" ? `${Number(length.toFixed(1))} m` : formatSessionPlannerTacticalMeters(length),
       x: clamp((coordinates.x + coordinates.x2) / 2, 6, 94),
       y: clamp((coordinates.y + coordinates.y2) / 2, 6, 94),
     };
   }
-  function renderSessionPlannerTacticalMeasurementLabel(element) {
-    const measurement = getSessionPlannerTacticalElementMeasurement(element);
+  function renderSessionPlannerTacticalMeasurementLabel(element, dimensions) {
+    const measurement = getSessionPlannerTacticalElementMeasurement(element, dimensions);
     if (!measurement) {
       return "";
     }
     return `
     <span
-      class="session-tactical-measurement${element.preview ? " is-preview" : ""}"
+      class="session-tactical-measurement${element.preview ? " is-preview" : ""}${tacticalStrokeKind(element) === "measure" ? " is-distance" : ""}"
       style="left: ${measurement.x}%; top: ${measurement.y}%;"
       aria-hidden="true"
     >${escapeHtml(measurement.label)}</span>
   `;
   }
-  function renderSessionPlannerTacticalMeasurementLabels(elements = []) {
+  function renderSessionPlannerTacticalMeasurementLabels(elements = [], dimensions) {
     return elements
       .filter(Boolean)
-      .map(renderSessionPlannerTacticalMeasurementLabel)
+      .map(element => renderSessionPlannerTacticalMeasurementLabel(element, dimensions))
       .join("");
   }
 

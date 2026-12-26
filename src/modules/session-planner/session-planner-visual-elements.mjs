@@ -1,3 +1,4 @@
+import { renderTacticalStroke, tacticalStrokeKind } from "./session-planner-tactical-strokes.mjs";
 import { getTacticalPlayerDisplay } from "./session-planner-tactical-player-identity.mjs";
 import { renderTacticalBoardSvgElement } from "../tactical-board/index.mjs";
 import { renderTacticalFootball, renderTacticalGoalPhoto, renderTacticalMiniGoal } from "./session-planner-tactical-symbols.mjs";
@@ -37,6 +38,8 @@ export function createSessionPlannerVisualElements({
       freehand: "Freehand line",
       text: "Text",
     };
+    const preset = tacticalStrokeKind(element);
+    if (preset) return preset[0].toUpperCase() + preset.slice(1);
     const baseLabel = labels[element.type] || "Tactical object";
     const identityName = getTacticalPlayerDisplay(element).name;
     if (identityName) return `${baseLabel}: ${identityName}`;
@@ -57,7 +60,18 @@ export function createSessionPlannerVisualElements({
   `aria-pressed="${isSessionPlannerTacticalElementSelected(element.id) ? "true" : "false"}"`,
     ].join(" ");
   }
-  function renderSessionPlannerTacticalSvgElement(element, arrowId) {
+  function renderSessionPlannerTacticalSvgElement(element, arrowId, dimensions = { x: 65, y: 105 }) {
+    const preset = tacticalStrokeKind(element);
+    if (preset) {
+      return renderTacticalStroke(preset, element, {
+        dimensions, escapeHtml,
+        color: normalizeTacticalColor(element.color, getDefaultTacticalColor(preset)),
+        width: getSessionPlannerTacticalRenderStrokeWidth(element.lineWidth),
+        dash: getTacticalStrokeDasharray(element.lineStyle),
+        attributes: getSessionPlannerTacticalElementAccessibilityAttributes(element),
+        selected: isSessionPlannerTacticalElementSelected(element.id),
+      });
+    }
     return renderTacticalBoardSvgElement(element, arrowId, {
       escapeHtml,
       clamp,

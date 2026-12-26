@@ -160,29 +160,22 @@ export function createSessionPlannerTacticalEditing({
       return;
     }
     const selectedElement = getSelectedSessionPlannerTacticalElement();
-    if (selectedElement) {
-      local.sessionPlannerTacticalColor = normalizeTacticalColor(
-        selectedElement.color,
-        getDefaultTacticalColor(selectedElement.type)
-      );
-    }
-    if (isSessionPlannerTacticalStrokeElement(selectedElement)) {
-      local.sessionPlannerTacticalLineWidth = normalizeTacticalLineWidth(selectedElement.lineWidth);
-      local.sessionPlannerTacticalLineStyle = normalizeTacticalLineStyle(selectedElement.lineStyle);
-    }
-    colorInput.value = local.sessionPlannerTacticalColor;
-    const normalizedColor = normalizeTacticalColor(local.sessionPlannerTacticalColor);
+    // Selecting a red player, for example, must not turn the Blue tool red.
+    const stroke = isSessionPlannerTacticalStrokeElement(selectedElement);
+    const normalizedColor = selectedElement
+      ? normalizeTacticalColor(selectedElement.color, getDefaultTacticalColor(selectedElement.type))
+      : normalizeTacticalColor(local.sessionPlannerTacticalColor);
+    colorInput.value = normalizedColor;
     ui.sessionPlannerWorkspace
       ?.querySelectorAll("[data-session-tactical-color-choice]")
       ?.forEach((button) => {
-        button.classList.toggle(
-          "is-active",
-          normalizeTacticalColor(button.dataset.sessionTacticalColorChoice) === normalizedColor
-        );
+        const active = normalizeTacticalColor(button.dataset.sessionTacticalColorChoice).toLowerCase() === normalizedColor.toLowerCase();
+        button.classList.toggle("is-active", active);
+        button.setAttribute("aria-pressed", String(active));
       });
-    widthInput.value = String(local.sessionPlannerTacticalLineWidth);
+    widthInput.value = String(stroke ? normalizeTacticalLineWidth(selectedElement.lineWidth) : local.sessionPlannerTacticalLineWidth);
     if (styleInput) {
-      styleInput.value = local.sessionPlannerTacticalLineStyle;
+      styleInput.value = stroke ? normalizeTacticalLineStyle(selectedElement.lineStyle) : local.sessionPlannerTacticalLineStyle;
     }
   }
   function updateSelectedSessionPlannerTacticalElement(updates = {}) {

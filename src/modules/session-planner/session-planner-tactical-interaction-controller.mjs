@@ -23,6 +23,8 @@ export function createSessionPlannerTacticalInteractionController(deps = {}) {
     getSelectedElementIds,
     getSelectionRect,
     isGoalType,
+    isPlayerType,
+    openNumberPicker,
     isLineTool,
     isPlacementTool,
     isSelectionToggleModifier,
@@ -129,6 +131,9 @@ export function createSessionPlannerTacticalInteractionController(deps = {}) {
     return true;
   }
 
+  // Redrawing replaces the marker after pointerup, before a native dblclick
+  // can reach it. Track the two completed taps on the same player instead.
+  let previousPlayerTap = null;
   function startDrag(event) {
     if (!canEdit() || !localState.sessionPlannerTacticalboardOpen) {
       return;
@@ -143,6 +148,8 @@ export function createSessionPlannerTacticalInteractionController(deps = {}) {
     // Drawing and dragging prevent native pointer focus. Return keyboard
     // control to the board without moving a scrolled pitch.
     canvas.focus?.({ preventScroll: true });
+    const lastTap = previousPlayerTap;
+    previousPlayerTap = null;
     const toggleTrigger = event.target.closest?.("[data-session-tactical-element-id]");
     if (
       toggleTrigger
@@ -202,13 +209,17 @@ export function createSessionPlannerTacticalInteractionController(deps = {}) {
       };
       return;
     }
-    const elementTrigger = event.target.closest?.("[data-session-tactical-element-id]");
-    if (elementTrigger && localState.sessionPlannerTacticalTool !== "remove") {
-      const element = getElementById(elementTrigger.dataset.sessionTacticalElementId);
+    // Once a stroke is started, the next point can land on a player or
+    // cross an existing line without changing the selection mid-drawing.
+    const continuingStroke = localState.sessionPlannerTacticalPendingPoint && isLineTool();
+    if (toggleTrigger && !continuingStroke && localState.sessionPlannerTacticalTool !== "remove") {
+      const element = getElementById(toggleTrigger.dataset.sessionTacticalElementId);
       if (!element) {
         return;
       }
       event.preventDefault();
+      const repeatPlayer = lastTap?.id === element.id && lastTap.tool === localState.sessionPlannerTacticalTool
+        && Date.now() - lastTap.time < 500 && getSelectedElementIds().includes(element.id);
       const dragIds = getDragElementIds(event, element.id);
       const initialElements = dragIds
         .map((elementId) => getElementById(elementId))
@@ -222,6 +233,8 @@ export function createSessionPlannerTacticalInteractionController(deps = {}) {
       localState.sessionPlannerTacticalDragState = {
         elementId: element.id,
         elementIds: dragIds,
+        repeatPlayer,
+        coarsePointer: isSessionPlannerTacticalCoarsePointer(event),
         canvasRect: canvas.getBoundingClientRect(),
         startPoint: getCanvasPoint(event, canvas),
         initialElement: cloneElement(element),
@@ -240,6 +253,7 @@ export function createSessionPlannerTacticalInteractionController(deps = {}) {
       localState.sessionPlannerTacticalSelectionState = {
         canvasRect,
         startPoint: point,
+        placementPoint: getCanvasPoint(event, canvas),
         currentPoint: point,
         coarsePointer: isSessionPlannerTacticalCoarsePointer(event),
         moved: false,
@@ -390,7 +404,7 @@ export function createSessionPlannerTacticalInteractionController(deps = {}) {
           || shouldPlaceDoubleClick(selection.startPoint);
         if (shouldPlace) {
           setClickSuppression(true);
-          if (!addPlacementElement(selection.startPoint)) {
+          if (!addPlacementElement(selection.placementPoint)) {
             refreshCanvas();
           }
           return;
@@ -407,6 +421,23 @@ export function createSessionPlannerTacticalInteractionController(deps = {}) {
       const dragState = localState.sessionPlannerTacticalDragState;
       setClickSuppression(dragState.moved);
       localState.sessionPlannerTacticalDragState = null;
+      if (!dragState.moved && !dragState.handle && !dragState.rotate && dragState.elementIds?.length === 1) {
+        const item = getElementById(dragState.elementId);
+        if (isPlayerType?.(item?.type)) {
+          if (dragState.repeatPlayer) {
+            setClickSuppression(true);
+            openNumberPicker(item.id);
+            return;
+          }
+          previousPlayerTap = { id: item.id, time: Date.now(), tool: localState.sessionPlannerTacticalTool };
+        }
+        if (["zone", "dashed-zone", "ellipse"].includes(item?.type) && isPlacementTool()
+            && (dragState.coarsePointer || shouldPlaceDoubleClick(dragState.startPoint))) {
+          setClickSuppression(true);
+          if (!addPlacementElement(dragState.startPoint)) refreshCanvas();
+          return;
+        }
+      }
       refreshCanvas({ persist: dragState.moved });
     }
     if (localState.sessionPlannerTacticalFreehandState) {

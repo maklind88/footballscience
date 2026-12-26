@@ -295,16 +295,18 @@
   display: none;
 }
 
-@media (width > 760px) {
-  .session-tacticalboard-canvas-wrap:has(> .session-training-view) {
-    container-type: size;
-  }
+/* The layout has a definite height even when the tools stack above the pitch. */
+#sessionPlannerWorkspace .session-tacticalboard-layout:has(.session-training-view) {
+  container-type: size;
+}
 
-  .session-tacticalboard-canvas-wrap > .session-training-view.session-visual-board-mode-full {
-    width: min(100%, max(17rem, 100cqh * 65 / 105));
-  }
+#sessionPlannerWorkspace .session-tacticalboard-canvas-wrap > .session-visual-board-editor {
+  min-width: 0;
+  max-width: min(100%, var(--drawing-width, 100%));
+  justify-self: center;
+}
 
-  .session-tacticalboard-canvas-wrap > .session-training-view.session-visual-board-mode-attacking-half {
-    width: min(100%, 48.5rem, max(23rem, 100cqh * 65 / 52.5));
-  }
+#sessionPlannerWorkspace .session-tacticalboard-canvas-wrap > .session-training-view.session-visual-board-editor {
+  width: min(100%, 48.5rem, (100cqh - 2rem) * var(--training-ratio));
+  align-self: center;
 }

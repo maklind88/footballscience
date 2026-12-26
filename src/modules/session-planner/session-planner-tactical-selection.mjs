@@ -66,7 +66,7 @@ export function createSessionPlannerTacticalSelection({
     }
     block.tacticalPitchMode = nextMode;
     persistSessionPlannerTacticalElements(block);
-    refreshSessionPlannerTacticalboardCanvas();
+    refreshSessionPlannerTacticalboardCanvas({ fitDrawing: true });
   }
   function openSessionPlannerTacticalNumberPicker(elementId) {
     const element = getSessionPlannerTacticalElementById(elementId);

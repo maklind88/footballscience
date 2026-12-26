@@ -26,25 +26,25 @@ const readBlock = (page) => page.evaluate(({ key, date }) =>
   JSON.parse(localStorage.getItem(key)).sessions[date].blocks[0], { key, date });
 const readRaw = (page) => page.evaluate((key) => localStorage.getItem(key), key);
 
-async function boot(page, pitchMode = "full") {
+async function boot(page, pitchMode = "full", { diagram = "empty", visualImage = "", elements: customElements } = {}) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.addInitScript(({ key, date, pitchMode }) => {
+  await page.addInitScript(({ key, date, pitchMode, diagram, visualImage, customElements }) => {
     if (localStorage.getItem(key)) return;
-    const elements = [
+    const elements = customElements ?? [
       { id: "goal", type: "mini-goal", x: 30, y: 70, rotation: 0 },
       { id: "circle", type: "ellipse", x: 50, y: 65, x2: 70, y2: 85, color: "#22c55e" },
       { id: "ball", type: "ball", x: 45, y: 70 },
       { id: "player", type: "blue-player", x: 40, y: 70, playerNumber: "9" },
     ];
-    const block = { id: "tools", title: "Tactical tools QA", label: "Block 1", minutes: 15, diagram: "empty",
+    const block = { id: "tools", title: "Tactical tools QA", label: "Block 1", minutes: 15, diagram, visualImage,
       tacticalPitchMode: pitchMode, tacticalElements: elements, tacticalActiveFrameId: "f1",
       tacticalFrames: [{ id: "f1", label: "Frame 1", elements },
         { id: "f2", label: "Frame 2", elements: elements.map((el) => ({ ...el, x: el.x + 2 })) }] };
     localStorage.setItem(key, JSON.stringify({ selectedDate: date, sessions: {
       [date]: { id: "session-tools", date, title: "QA Training", selectedBlockId: block.id, blocks: [block] },
     } }));
-  }, { key, date, pitchMode });
+  }, { key, date, pitchMode, diagram, visualImage, customElements });
   await page.goto("/?workspace=session-planner", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__footballScienceAppReady && document.body.dataset.appReady === "true");
   await page.locator("[data-session-open-tacticalboard]").click();
@@ -269,6 +269,73 @@ for (const width of [1418, 1170, 390]) {
     await page.locator("[data-session-open-print]").click();
     await expect(page.locator(".session-print-document .session-tactical-ball svg")).toHaveCount(1);
     await expect(page.locator(".session-print-document .session-pitch-goal-photo image")).toHaveCount(2);
+    expect(errors).toEqual([]);
+  });
+}
+
+for (const [width, height] of [[1470, 763], [900, 800], [390, 844]]) {
+  test(`Edit opens on the saved drawing and preserves manual pitch scrolling at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const { modal, errors } = await boot(page);
+    const saved = await readRaw(page);
+    const expectDrawing = async () => {
+      // Intersection includes clipping by the scrollable canvas or stacked layout.
+      for (const [id, x] of [["goal", 30], ["player", 40], ["ball", 45]]) {
+        const marker = modal.locator(`.session-tactical-marker[data-session-tactical-element-id="${id}"]`);
+        await expect(marker).toBeInViewport({ ratio: .95 });
+        expect(await marker.evaluate(node => [node.style.left, node.style.top])).toEqual([`${x}%`, "70%"]);
+      }
+    };
+    await expectDrawing();
+    const port = modal.locator(width > 1120 ? "[data-session-tactical-canvas-wrap]" : ".session-tacticalboard-layout");
+    const top = await port.evaluate(node => {
+      const start = node.scrollTop;
+      node.scrollTop = start > 60 ? start - 60 : start + 60;
+      return { start, manual: node.scrollTop };
+    });
+    expect(top.manual).not.toBe(top.start);
+    await page.evaluate(async () => {
+      const runtime = await import("/src/modules/session-planner/session-planner-runtime-accessors.mjs");
+      runtime.renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    });
+    expect(await port.evaluate(node => node.scrollTop)).toBeCloseTo(top.manual, 0);
+    await modal.locator("[data-session-close-tacticalboard]").click();
+    await page.locator("[data-session-open-tacticalboard]").click();
+    await expectDrawing();
+    expect(await readRaw(page)).toBe(saved);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("Edit fits distant objects and releases the portrait scale on a wide pitch", async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  const { modal, errors } = await boot(page, "full", { elements: [
+    { id: "goal", type: "mini-goal", x: 30, y: 10 },
+    { id: "player", type: "blue-player", x: 40, y: 90 },
+  ] });
+  const editor = modal.locator(".session-visual-board-editor");
+  const before = await editor.boundingBox();
+  for (const mode of ["full", "full-wide"]) {
+    await modal.locator("[data-session-tactical-pitch-mode]").selectOption(mode);
+    for (const id of ["goal", "player"]) {
+      await expect(editor.locator(`[data-session-tactical-element-id="${id}"]`)).toBeInViewport({ ratio: .95 });
+    }
+  }
+  expect((await editor.boundingBox()).width).toBeGreaterThan(before.width * 1.5);
+  expect(errors).toEqual([]);
+});
+
+for (const variant of ["template", "image"]) {
+  test(`Edit shows a saved ${variant} without editable markers`, async ({ page }) => {
+    await page.setViewportSize({ width: 1470, height: 763 });
+    const source = variant === "template" ? { diagram: "build-up" } : {
+      visualImage: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    };
+    const { modal, errors } = await boot(page, "full", { ...source, elements: [] });
+    const targets = modal.locator(variant === "template" ? ".session-mini-goal" : ".session-visual-image");
+    await expect(targets.first()).toBeInViewport({ ratio: .95 });
+    await expect(targets.last()).toBeInViewport({ ratio: .95 });
     expect(errors).toEqual([]);
   });
 }

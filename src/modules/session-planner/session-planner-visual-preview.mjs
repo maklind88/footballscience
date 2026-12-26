@@ -149,7 +149,7 @@ style="left: ${left}%; top: ${top}%;"
     ].filter(Boolean).join(" ");
     return `
     <div
-      class="${classNames}"${trainingView ? ` style="${trainingView}"` : ""}
+      class="${classNames}"${trainingView ? ` style="${trainingView};--training-ratio:${pitchModeOption.dimensions.x / pitchModeOption.dimensions.y}"` : ""}
       aria-label="Exercise tactical visual"
     >
       ${trainingArea ? `<span class="session-training-measure">${formatTacticalArea(trainingArea, pitchModeOption.dimensions)}</span>` : ""}

@@ -1,6 +1,7 @@
 import { createSessionPlannerLeaderboardAwardAction } from "./session-planner-leaderboard-award.mjs";
 import { retainGoalkeeperChoices } from "./session-goalkeeper-exercise-fields.mjs";
 import { bindPlayerSharingControl } from "./session-player-sharing-control.mjs";
+import { prepareTacticalViewport } from "./session-planner-tactical-viewport.mjs";
 export function createSessionPlannerWorkspaceView({
   canEditWarmUp, deps, getGoalkeeperPlanningData,
   getSessionPlannerDateLabel, getSessionPlannerHistoryPanelContext, getSessionPlannerSelectedBlock,
@@ -26,6 +27,8 @@ export function createSessionPlannerWorkspaceView({
     const retainedTacticalOverlay = local.sessionPlannerTacticalboardOpen ? tacticalPlaybackController.retainOverlay() : null;
     if (!retainedTacticalOverlay) tacticalPlaybackController.stop();
     const retainedTacticalFocus = retainedTacticalOverlay?.contains(document.activeElement) ? document.activeElement : null;
+    const restorePitch = local.sessionPlannerTacticalboardOpen && !retainedTacticalOverlay
+      ? prepareTacticalViewport(ui.sessionPlannerWorkspace) : null;
     const previousDateControls = ui.sessionPlannerWorkspace.querySelector(".session-date-controls");
     const previousRenderedSelectedDate =
   previousDateControls?.dataset.sessionSelectedDate ??
@@ -141,6 +144,7 @@ export function createSessionPlannerWorkspaceView({
     }
     tacticalPlaybackController.mount();
     tacticalRosterController.mount();
+    restorePitch?.();
     if (retainedPreview) {
       ui.sessionPlannerWorkspace.querySelector("[data-session-readonly-playback]")?.replaceWith(retainedPreview);
       retainedPreviewFocus?.focus({ preventScroll: true });

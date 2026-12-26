@@ -303,6 +303,27 @@ test("reset animation confirms, keeps frame one, supports undo/redo and survives
   expect(errors).toEqual([]);
 });
 
+for (const [width, height, pitchMode] of [
+  [1280, 720, "attacking-half"], [1470, 649, "full"], [900, 800, "defending-half"], [390, 844, "attacking-half"],
+]) {
+  test(`Edit fits the entire measured ${pitchMode} drill at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const { modal, errors } = await bootBoard(page, { training: true, pitchMode });
+    const editor = modal.locator(".session-visual-board-editor.session-training-view");
+    const before = await storage(page);
+    await expect(editor).toBeInViewport({ ratio: .99 });
+    const box = await editor.boundingBox();
+    expect(box.width).toBeGreaterThan(150);
+    expect(box.width / box.height).toBeCloseTo(65 / (pitchMode === "full" ? 105 : 52.5), 2);
+    await expect(editor.locator(".session-tactical-mini-goal")).toBeInViewport({ ratio: .99 });
+    await seek(modal, .5);
+    await modal.locator('[data-session-tactical-playback="stop"]').click();
+    await expect(editor).toBeInViewport({ ratio: .99 });
+    expect(await storage(page)).toBe(before);
+    expect(errors).toEqual([]);
+  });
+}
+
 test("measured training goals track pitch width and players do not slide through poles", async ({ page }) => {
   const { modal, errors } = await bootBoard(page, { pitchMode: "attacking-half", training: true });
   const editor = modal.locator(".session-visual-board-editor");

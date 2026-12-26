@@ -295,7 +295,7 @@ ${group.tools
                 .join("")}
             </div>
           </aside>
-          <div class="session-tacticalboard-canvas-wrap" data-session-tactical-canvas-wrap>
+          <div class="session-tacticalboard-canvas-wrap" data-session-tactical-canvas-wrap data-session-pitch-block="${escapeHtml(block.id)}">
             ${renderSessionPlannerExerciseVisual(editorBlock, { large: true, editor: true })}
           </div>
           <aside class="session-tacticalboard-side session-tacticalboard-inspector">

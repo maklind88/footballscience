@@ -15,6 +15,7 @@ import {
 } from "./session-planner-tactical-placement-helpers.mjs";
 import { advanceSessionPlannerTacticalLineClick } from "./session-planner-tactical-line-interaction-helpers.mjs";
 import { createSessionPlannerTacticalSelection } from "./session-planner-tactical-selection.mjs";
+import { focusTacticalDrawing } from "./session-planner-tactical-viewport.mjs";
 import { createSessionPlannerTacticalEditing } from "./session-planner-tactical-editing.mjs";
 
 export function createSessionPlannerTacticalController(deps = {}) {
@@ -232,6 +233,7 @@ export function createSessionPlannerTacticalController(deps = {}) {
       if (Number.isFinite(left)) node.scrollLeft = left;
     });
     syncSessionPlannerTacticalboardInspector();
+    if (options.fitDrawing) focusTacticalDrawing(ui.sessionPlannerWorkspace);
     restoreSessionPlannerTacticalFocus(canvasWrap, options.focusTarget);
   }
   function isSessionPlannerTacticalLineTool(tool = local.sessionPlannerTacticalTool) {

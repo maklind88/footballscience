@@ -7,13 +7,13 @@ const { normalizeWellnessBodyReport, isWellnessDay, projectWellnessBodyHistory, 
   require("../../../api/_lib/wellness-body-report.cjs");
 const { authorizationHeader, playerDay, playerRoute, readBoundPlayer, rejectPlayer } = require("./player-access.cjs");
 
-const { validSleepMinutes, projectPlayerScore } = require("../../../api/_lib/wellness-player-score.cjs");
+const { validSleepMinutes, validSleepSource, projectPlayerScore } = require("../../../api/_lib/wellness-player-score.cjs");
 
 const fields = {
   sleepQuality: "p_sleep_quality", fatigue: "p_fatigue", soreness: "p_soreness", stress: "p_stress",
 };
 const metrics = Object.keys(fields);
-const submissionFields = new Set(["date", "sleepMinutes", "painAreas", "bodyReport", ...metrics]);
+const submissionFields = new Set(["date", "sleepMinutes", "sleepSource", "painAreas", "bodyReport", ...metrics]);
 const isRating = (value) => Number.isInteger(value) && value >= 1 && value <= 5;
 const invalid = "Choose a rating from 1 to 5 for each question and any pain areas from the body map.";
 
@@ -26,7 +26,10 @@ function submission(body) {
   if ((hasPainAreas && !painAreas) || (hasBodyReport && !bodyReport) || (hasPainAreas && hasBodyReport)) return null;
   const hasSleep = Object.hasOwn(body, "sleepMinutes");
   if (hasSleep && !validSleepMinutes(body.sleepMinutes)) return null;
+  const hasSource = Object.hasOwn(body, "sleepSource");
+  if (hasSource && (!hasSleep || !validSleepSource(body.sleepSource))) return null;
   const answers = { p_expected_day: body.date,
+    ...(hasSource ? { p_sleep_source: body.sleepSource } : {}),
     ...(hasSleep ? { p_sleep_minutes: body.sleepMinutes } : {}),
     ...(painAreas ? { p_pain_areas: painAreas } : {}),
     ...(bodyReport ? { p_body_report: bodyReport } : {}),
@@ -88,7 +91,8 @@ function createWellnessHandler({
       return fail(403, "Wellness is available to players on the active team roster.");
     }
 
-    const result = await rpc("access_player_daily_wellness_with_sleep", {
+    const operation = answers.p_sleep_source ? "submit_player_device_wellness" : "access_player_daily_wellness_with_sleep";
+    const result = await rpc(operation, {
       ...(enabled ? { p_body_enabled: true } : {}),
       p_user_id: actor.id, p_player_id: playerId, ...answers,
     });
@@ -108,6 +112,9 @@ function createWellnessHandler({
     const entry = projectEntry(result.entry);
     if (answers.p_sleep_minutes !== undefined && entry?.sleepMinutes !== answers.p_sleep_minutes) {
       throw new Error("Sleep duration not confirmed.");
+    }
+    if (answers.p_sleep_source && entry?.sleepSource !== answers.p_sleep_source) {
+      throw new Error("Sleep source not confirmed.");
     }
     if (answers.p_pain_areas && JSON.stringify(answers.p_pain_areas) !== JSON.stringify(entry?.painAreas)) {
       throw new Error("Pain areas not confirmed.");

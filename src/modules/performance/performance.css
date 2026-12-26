@@ -488,6 +488,7 @@
 .pr-checkin-section strong small { display: block; color: var(--pr-muted); font-weight: 400; }
 .pr-checkin-section .pr-plan-select { width: min(100%, 320px); margin-bottom: 10px; }
 .pr-checkin-table.pr-table :is(th, td) { padding: 9px 7px; }
+.pr-checkin-table td > small { display: block; margin-top: 2px; color: var(--pr-muted); font-size: 11px; }
 .pr-checkin-table.pr-table tr:has(.pr-checkin-pain-areas) :is(th, td) { vertical-align: top; }
 .pr-checkin-pain-areas { min-width: 8rem; margin-top: 6px; }
 .pr-checkin-pain-areas > span { color: var(--pr-muted); }

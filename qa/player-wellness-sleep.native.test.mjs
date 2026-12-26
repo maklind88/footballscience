@@ -13,6 +13,7 @@ const migrations = [
   "20261201201601_player_daily_wellness_pain_areas.sql",
   "20261203153015_player_wellness_body_report.sql",
   "20261224202056_player_wellness_sleep_and_score.sql",
+  "20261226204500_player_connected_sleep.sql",
 ];
 const service = { role: "service_role", jwt: {} };
 const day = "(statement_timestamp() at time zone 'America/New_York')::date";
@@ -48,9 +49,9 @@ test("Sleep and season Wellness use the existing write-once player check-in", as
       where id = '${id(301)}';
     update public.platform_memberships set role = 'performance' where user_id = '${id(1)}';
     insert into auth.users (id, email_confirmed_at, raw_app_meta_data)
-      values ${[4, 5, 6, 7].map(n => `('${id(n)}', now(), '{"role":"guest"}')`).join(",")};
+      values ${[4, 5, 6, 7, 9].map(n => `('${id(n)}', now(), '{"role":"guest"}')`).join(",")};
     insert into public.performance_player_accounts (organization_id, team_id, player_id, user_id, linked_by)
-      values ${[4, 5, 6, 7].map(n => `('${id(101)}','${id(301)}','p${n}','${id(n)}','${id(1)}')`).join(",")};
+      values ${[4, 5, 6, 7, 9].map(n => `('${id(101)}','${id(301)}','p${n}','${id(n)}','${id(1)}')`).join(",")};
     update public.squad_seasons set starts_on = ${day} - 20, ends_on = ${day} where id = '${id(401)}';
     insert into public.performance_player_daily_wellness
       (organization_id, team_id, player_id, day, sleep_quality, fatigue, soreness, stress, submitted_at)
@@ -161,6 +162,27 @@ test("Sleep and season Wellness use the existing write-once player check-in", as
     const pain = await save(player(6, `, p_expected_day => ${day}, p_pain_areas => array['left-knee']`));
     assert.deepEqual(pain.entry.painAreas, ["left-knee"]);
     assert.equal(pain.entry.sleepMinutes, 0);
+  });
+
+  await t.test("device origin requires a bound player, exact minutes and a new response", async () => {
+    const device = (source, minutes = 462, n = 9) =>
+      `select public.submit_player_device_wellness('${id(n)}','p${n}','${source}'${ratings},p_sleep_minutes => ${minutes})`;
+    for (const role of ["anon", "authenticated"]) {
+      assert.equal(await statementOutcome(db, device("oura_manual"), { role, jwt: { sub: id(9) } }), "42501");
+    }
+    assert.deepEqual(await read(device("oura_csv"), { ...service, jwt: { sub: id(5) } }), { state: "unavailable" });
+    assert.deepEqual(await save(device("automatic")), { state: "invalid" });
+    assert.deepEqual(await save(device("oura_csv", "null")), { state: "invalid" });
+    assert.deepEqual(await save(device("oura_manual", 0, 6)), { state: "answered" });
+    assert.equal((await read(player(6))).entry.sleepSource, undefined);
+    const answer = await save(device("oura_csv"));
+    assert.deepEqual([answer.entry.sleepMinutes, answer.entry.sleepSource], [462, "oura_csv"]);
+    assert.deepEqual(await save(device("oura_csv")), answer);
+    assert.deepEqual(await save(device("oura_manual")), { state: "answered" });
+    assert.deepEqual(await read(player(9)), answer);
+    const authorized = await read(staff().replace("array['p4','imported']", "array['p9']"));
+    assert.equal(authorized.wellness.find(row => row.playerId === "p9").sleepSource, "oura_csv");
+    assert.ok(!(await read(staff())).wellness.some(row => row.playerId === "p9"));
   });
 
   await t.test("concurrent submissions cannot split the winning duration and ratings", async () => {

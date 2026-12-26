@@ -266,3 +266,22 @@ test("optional sleep is bound to the four ratings and returns only the player's 
   expect(await request("POST", { body: { date, ...inputs, sleepMinutes: 455 },
     rpc: () => ({ date, entry: { ...inputs, submittedAt, sleepMinutes: 450 } }) })).toMatchObject({ status: 503 });
 });
+
+test("Connected Devices only accepts explicitly player-reported sleep on a full Wellness submission", async () => {
+  for (const sleepSource of ["oura_manual", "oura_csv"]) {
+    const body = { date, ...inputs, sleepMinutes: 462, sleepSource };
+    const entry = { ...inputs, sleepMinutes: 462, sleepSource, submittedAt };
+    const sent = await request("POST", { body, rpc: () => ({ date, entry: { ...entry, rawFile: "never" } }) });
+    expect(sent.status).toBe(200);
+    expect(sent.body.entry).toEqual(entry);
+    expect(sent.calls).toEqual([{ name: "submit_player_device_wellness", fields: expect.objectContaining({
+      p_user_id: actor.id, p_player_id: playerId, p_sleep_minutes: 462, p_sleep_source: sleepSource,
+    }) }]);
+    expect((await request("POST", { body, rpc: () => ({ date, entry: { ...entry, sleepSource: "unknown" } }) })).status).toBe(503);
+  }
+  for (const extra of [{ sleepSource: "oura_manual" }, { sleepMinutes: 462, sleepSource: "oura_sync" },
+    { sleepMinutes: 462, sleepSource: null }, { sleepMinutes: 462, sleepSource: ["oura_csv"] },
+    { sleepMinutes: 462, sleepSource: "oura_csv", file: "data" }, { sleepMinutes: 462, playerId: "other" }]) {
+    expect(await request("POST", { body: { date, ...inputs, ...extra } })).toMatchObject({ status: 400, calls: [] });
+  }
+});

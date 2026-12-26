@@ -3,9 +3,14 @@
 const validSleepMinutes = value => Number.isInteger(value) && value >= 0 && value <= 1440;
 const validScore = value => Number.isFinite(value) && value >= 1 && value <= 5;
 
-function projectPlayerScore({ sleepMinutes, wellnessScore, seasonAverage, seasonCount }) {
+const validSleepSource = value => value === "oura_manual" || value === "oura_csv";
+
+function projectPlayerScore({ sleepMinutes, sleepSource, wellnessScore, seasonAverage, seasonCount }) {
   const fields = {};
-  if (validSleepMinutes(sleepMinutes)) fields.sleepMinutes = sleepMinutes;
+  if (validSleepMinutes(sleepMinutes)) {
+    fields.sleepMinutes = sleepMinutes;
+    if (validSleepSource(sleepSource)) fields.sleepSource = sleepSource;
+  }
   if (validScore(wellnessScore) && Number.isInteger(wellnessScore * 4)) {
     fields.wellnessScore = wellnessScore;
     if (Number.isSafeInteger(seasonCount) && seasonCount > 0 && validScore(seasonAverage)) {
@@ -16,4 +21,4 @@ function projectPlayerScore({ sleepMinutes, wellnessScore, seasonAverage, season
   return fields;
 }
 
-module.exports = { validSleepMinutes, projectPlayerScore };
+module.exports = { validSleepMinutes, validSleepSource, projectPlayerScore };

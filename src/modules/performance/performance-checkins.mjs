@@ -111,29 +111,40 @@ function renderPainAreas(labels, escape) {
   </div>`;
 }
 
+// Only the sleep duration can have a player-declared device source. Never
+// attribute subjective ratings or imported team history to a wearable.
+function sleepOrigin(row) {
+  if (row.source !== "player") return "";
+  if (row.sleepSource === "oura_manual") return "Oura · player entry";
+  if (row.sleepSource === "oura_csv") return "Oura · player file";
+  return "";
+}
+
 function renderWellnessResults(row, hasPlayerResponses, hasImports, escape) {
   const player = playerWellnessSummary(row);
   const score = player?.score ? `<strong>${player.score} / 5</strong>` : "—";
   const average = player?.average
     ? `<strong>${player.average} / 5<small>${player.comparison}</small></strong>`
     : "—";
+  const origin = player?.sleep && sleepOrigin(row);
   const duration = player ? player.sleep || "—" : text(row.sleepDuration, escape);
   return `${hasPlayerResponses ? `<td>${score}</td><td>${average}</td>` : ""}
     ${hasImports ? `<td>${player ? "—" : text(row.score, escape)}</td>` : ""}
-    <td>${duration}</td>`;
+    <td>${duration}${origin ? `<small>${origin}</small>` : ""}</td>`;
 }
 
 function renderWellness({ wellness, players, playerId, date }, escape) {
   const byPlayer = new Map(players.map((player) => [player.id, player]));
   const rows = wellness.filter((entry) => playerId ? entry.playerId === playerId : entry.date === date);
   const answerCount = playerId ? `${rows.length} days recorded` : `${rows.length} of ${players.length} players recorded`;
+  const deviceCount = rows.filter(row => sleepOrigin(row) && playerWellnessSummary(row)?.sleep).length;
   const hasPlayerResponses = rows.some(({ source }) => source === "player");
   const hasImports = rows.some(({ source }) => source !== "player");
   const scores = rows.filter(({ source, score }) => source !== "player" && Number.isFinite(score));
   const average = !playerId && scores.length ? scores.reduce((total, { score }) => total + score, 0) / scores.length : null;
   const averageLabel = hasPlayerResponses ? "Average of imported scores" : "Squad average";
   return `<section class="pr-checkin-section pr-panel">
-    <header class="pr-panel-head"><div><h2>Wellness</h2><p>${answerCount}</p></div>
+    <header class="pr-panel-head"><div><h2>Wellness</h2><p>${answerCount}${deviceCount ? ` · ${deviceCount} with player-reported Oura sleep` : ""}</p></div>
       ${average !== null ? `<strong>${format.format(average)} / 100 <small>${averageLabel}</small></strong>` : ""}</header>
     ${rows.length ? `<div class="pr-table-wrap" tabindex="0" role="region" aria-label="Scrollable Wellness records">
       <table class="pr-table pr-checkin-table"><thead><tr><th scope="col">${playerId ? "Day" : "Player"}</th>

@@ -339,16 +339,28 @@ test("the expiring practice account can answer its fixture without accessing liv
 test("only the authorized Performance detail loads individual sleep and season summaries", async () => {
   const row = { playerId: players[0].id, date: session.date, source: "player", score: null,
     sleepQuality: "3 / 5", fatigue: "5 / 5", stress: "4 / 5", soreness: "3 / 5" };
-  const summary = { sleepMinutes: 465, wellnessScore: 3.75, seasonAverage: 3.68, seasonCount: 44 };
+  const summary = { sleepMinutes: 465, sleepSource: "oura_csv", wellnessScore: 3.75, seasonAverage: 3.68, seasonCount: 44 };
   const result = await staffContracts.handleStaffCheckins({ scope, week, sources, includeWellnessSummary: true }, {
     now, rpc: async name => {
       expect(name).toBe("read_performance_player_checkins_with_sleep");
       return { rpe: [], linkedPlayerIds: [], wellness: [
         { ...row, ...summary, history: ["private"], bodyReport: {}, notes: "private" },
-        { ...row, date: future.date, sleepMinutes: -1, wellnessScore: 4.01, seasonAverage: 7, seasonCount: 2 },
+        { ...row, date: future.date, sleepSource: "oura_manual", sleepMinutes: -1, wellnessScore: 4.01, seasonAverage: 7, seasonCount: 2 },
         { ...row, ...summary, playerId: "outside-roster" },
       ] };
     },
   });
   expect(result.payload.wellness).toEqual([{ ...row, ...summary }, { ...row, date: future.date }]);
+});
+
+test("Wellness attributes Oura to the confirmed sleep duration only", async () => {
+  const { renderPerformanceCheckins } = await import("../src/modules/performance/performance-checkins.mjs");
+  const show = (row, playerId = "") => renderPerformanceCheckins({
+    phase: "ready", date: session.date, playerId, players, activities: [], rpe: [], linkedPlayerIds: [],
+    wellness: [{ playerId: players[0].id, date: session.date, source: "player", sleepMinutes: 462, ...row }],
+  }, String);
+  expect(show({ sleepSource: "oura_manual" })).toContain("7h 42m<small>Oura · player entry");
+  expect(show({ sleepSource: "oura_csv" }, players[0].id)).toContain("7h 42m<small>Oura · player file");
+  for (const row of [{}, { sleepSource: "oura_sync" }, { source: "import", sleepSource: "oura_manual" },
+    { sleepMinutes: null, sleepSource: "oura_csv" }]) expect(show(row)).not.toContain("Oura");
 });

@@ -1,5 +1,6 @@
 import { escapeHtml } from "./renderHelpers.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
+import { canManageLibrary, libraryAccessButton } from "./LibraryAccess.js";
 import { maximumCoachMessageLength } from "../services/playerClipDeliveryService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 
@@ -31,7 +32,7 @@ export function renderStaffRecipients(staff) {
     <p data-selected-staff hidden></p>`;
 }
 
-export function renderPlaylistShare(entry, link, nativeShare) {
+export function renderPlaylistShare(entry, link, nativeShare, context) {
   return `<header><h2 id="fs-share-title">Share playlist</h2>
     <button type="button" aria-label="Close" data-dismiss>${playerHeaderIcon("x")}</button></header>
     <form>
@@ -45,7 +46,10 @@ export function renderPlaylistShare(entry, link, nativeShare) {
         <fieldset data-staff-options hidden></fieldset>
         <p role="status">Loading team staff...</p>
         <button type="button" data-staff-retry hidden>Retry</button>
-        <p class="fs-staff-access">Playlists &rsaquo; Shared with me &middot; Team access unchanged</p>
+        <div class="fs-staff-access-line">
+          <p class="fs-staff-access">Playlists &rsaquo; Shared with me</p>
+          ${canManageLibrary(context) ? libraryAccessButton() : ""}
+        </div>
         <input type="text" aria-label="Staff playlist link" value="${escapeHtml(link)}" readonly hidden>
         <footer>
           <button type="button" data-copy>${playerHeaderIcon("copy")} Copy link</button>

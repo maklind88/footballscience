@@ -19,6 +19,7 @@ import { closeClipLibraryFacet, clipLibraryFacetPatch } from "./controllers/clip
 import { handlePlayerHeaderClick } from "./controllers/playerHeaderController.js";
 import { openEventImport } from "./components/EventImportPreview.js";
 import { openPlaylistShare } from "./controllers/playlistShareController.js";
+import { openLibraryAccess } from "./controllers/libraryAccessController.js";
 import { openVideoMotion } from "./timeline/videoMotion.js";
 import { pauseFsPlayerPlayback } from "./video-analysis.shuttle.js";
 import { enterVideoFullscreen, toggleFsPlayerCodeMode } from "./video-analysis.fullscreen.js";
@@ -26,6 +27,11 @@ import { UNHANDLED_CLICK } from "./video-analysis.dom-events.js";
 import { togglePlayback, setPlaybackRate, nudgePlayer, preparePlayableCopy } from "./video-analysis.playback.js";
 
 export function handleWorkspaceClick({ event, target, context, run }) {
+  const access = target.closest("[data-library-access]");
+  if (access) {
+    openLibraryAccess(run, access, () => runtime === run && run.store.getState().view === "library");
+    return true;
+  }
   if (target.closest("[data-bench-inbox]")) {
     target.closest("[popover]")?.hidePopover();
     openBenchInbox(target.ownerDocument, run, () => runtime === run && isFsPlayerInteractionActive(context, run.store.getState()),

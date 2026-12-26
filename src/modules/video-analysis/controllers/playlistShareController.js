@@ -45,7 +45,7 @@ export function openPlaylistShare(run, trigger, canEdit) {
   const dialog = doc.createElement("dialog");
   dialog.className = "video-analysis-clip-editor video-analysis-player-clip-share fs-playlist-share";
   dialog.setAttribute("aria-labelledby", "fs-share-title");
-  dialog.innerHTML = renderPlaylistShare(entry, url, Boolean(win.navigator.share));
+  dialog.innerHTML = renderPlaylistShare(entry, url, Boolean(win.navigator.share), run.context);
   const find = key => dialog.querySelector(`[data-${key}]`);
   const next = find("next");
   const back = find("back");
@@ -247,5 +247,5 @@ export function openPlaylistShare(run, trigger, canEdit) {
   };
   doc.body.append(dialog);
   dialog.showModal();
-  bindPlaylistStaff({ dialog, entry, repository: run.presentations, current });
+  bindPlaylistStaff({ dialog, entry, repository: run.presentations, current, run });
 }

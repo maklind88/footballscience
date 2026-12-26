@@ -656,7 +656,7 @@
         win: window,
         allowVideoAnalysisMetadataLoad: true,
         getAuthToken: () => "smoke-token",
-        currentUser: {
+        currentUser: window.__videoAnalysisSmokeUser || {
           id: "smoke-analyst",
           name: "Smoke Analyst",
           clubId: "smoke-club",

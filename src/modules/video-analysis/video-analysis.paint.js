@@ -95,7 +95,7 @@ export function paint(root, state) {
               ` : ""}
             </div>
           ` : ""}
-          ${state.view === "library" ? renderVideoLibrary(displayState) : `
+          ${state.view === "library" ? renderVideoLibrary(displayState, context) : `
             ${activeTabId === "team-performance"
               ? renderTeamPerformanceWorkspace()
               : activeTabId === "presentation"

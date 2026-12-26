@@ -1,12 +1,14 @@
 import { renderStaffRecipients } from "../components/PlaylistShare.js";
+import { openLibraryAccess } from "./libraryAccessController.js";
 import { playlistReference } from "../services/playlistLibraryService.js";
 
-export function bindPlaylistStaff({ dialog, entry, repository, current }) {
+export function bindPlaylistStaff({ dialog, entry, repository, current, run }) {
   const section = dialog.querySelector("[data-staff]");
   const options = section.querySelector("[data-staff-options]");
   const retry = section.querySelector("[data-staff-retry]");
   const submit = section.querySelector("[data-staff-send]");
   const status = section.querySelector('[role="status"]');
+  const manage = section.querySelector("[data-library-access]");
   let requestId, sending = false, done = false;
   const inputs = () => [...options.querySelectorAll('[name="staffMember"]')];
   const selected = () => inputs().filter(item => item.checked);
@@ -33,6 +35,11 @@ export function bindPlaylistStaff({ dialog, entry, repository, current }) {
   }
 
   async function load() {
+    const previous = new Set(selected().map(item => item.value));
+    options.hidden = true;
+    submit.disabled = true;
+    submit.textContent = "Share";
+    if (manage) manage.disabled = true;
     retry.hidden = true;
     notice("Loading team staff...");
     try {
@@ -40,10 +47,12 @@ export function bindPlaylistStaff({ dialog, entry, repository, current }) {
       if (!current()) return;
       if (!Array.isArray(staff)) throw new Error();
       if (!staff.length) {
+        options.replaceChildren();
         notice("No other active staff in this FS Player library.");
         return;
       }
       options.innerHTML = renderStaffRecipients(staff);
+      for (const input of inputs()) input.checked = previous.has(input.value);
       options.hidden = false;
       const search = options.querySelector('[type="search"]');
       const filter = () => {
@@ -70,6 +79,8 @@ export function bindPlaylistStaff({ dialog, entry, repository, current }) {
       if (!current()) return;
       notice(error.message || "Could not load team staff.");
       retry.hidden = false;
+    } finally {
+      if (manage) manage.disabled = false;
     }
   }
 
@@ -83,6 +94,7 @@ export function bindPlaylistStaff({ dialog, entry, repository, current }) {
 
   dialog.addEventListener("cancel", event => { if (sending) event.preventDefault(); });
   retry.onclick = load;
+  if (manage) manage.onclick = () => openLibraryAccess(run, manage, current, load);
   submit.onclick = async () => {
     if (done) return dialog.close();
     if (sending || section.hidden || submit.disabled) return;
@@ -90,6 +102,7 @@ export function bindPlaylistStaff({ dialog, entry, repository, current }) {
     const people = selected();
     requestId ||= crypto.randomUUID();
     busy(true);
+    if (manage) manage.disabled = true;
     notice("Sharing...");
     try {
       const result = await repository.sharePlaylist({
@@ -105,6 +118,7 @@ export function bindPlaylistStaff({ dialog, entry, repository, current }) {
       notice(error.message || "Could not share this playlist. Try again.");
     } finally {
       busy(false);
+      if (manage) manage.disabled = done;
       submit.focus();
     }
   };

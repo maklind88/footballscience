@@ -85,6 +85,7 @@ export function renderVideoPlayer(state = {}) {
   const fullscreenActive = state.fsPlayer?.fullscreen === true;
   const playbackRate = normalizePlaybackRate(state.fsPlayer?.playbackRate || 1);
   const feeds = hasVideo ? renderMediaSecondaryFeeds(state) : "";
+  const feedLabel = portablePlayback ? "Shared review" : feeds ? "Main camera" : "";
   return `
     <section class="video-analysis-player" data-video-analysis-player>
       <div class="video-analysis-player__bar">
@@ -98,7 +99,10 @@ export function renderVideoPlayer(state = {}) {
       <div class="video-analysis-video-frame${feeds ? " is-media-compare" : ""}" data-video-analysis-video-shuttle>
         ${
           hasVideo
-            ? `<div class="video-analysis-media-primary-feed"><video class="video-analysis-video" data-video-analysis-video src="${escapeHtml(ref.objectUrl)}" playsinline preload="metadata" tabindex="-1"></video><span>${escapeHtml(portablePlayback ? "Shared review" : activeAngle?.label || "Primary")}</span></div>${feeds}`
+            ? `<div class="video-analysis-media-primary-feed">
+                <video class="video-analysis-video" data-video-analysis-video src="${escapeHtml(ref.objectUrl)}" playsinline preload="metadata" tabindex="-1"></video>
+                ${feedLabel && feedLabel !== title ? `<span>${feedLabel}</span>` : ""}
+              </div>${feeds}`
             : `<div class="video-analysis-empty-video">
                 <button type="button" class="video-analysis-empty-video__button" ${emptyActionAttribute}>
                   ${playerHeaderIcon("camera")}

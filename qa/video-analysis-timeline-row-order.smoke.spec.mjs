@@ -226,6 +226,7 @@ test("long timelines auto-scroll while dragging and escape preserves code mode",
   await page.setViewportSize({ width: 1470, height: 772 });
   await open(page, 40);
   await page.locator("[data-video-analysis-code-mode]").click();
+  await page.getByRole("button", { name: "Full screen code mode" }).click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
   const station = page.locator("[data-video-analysis-fs-player-workstation]");
   await expect(station).toHaveClass(/is-code-mode/);

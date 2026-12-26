@@ -86,6 +86,9 @@ export function renderVideoPlayer(state = {}) {
   const durationMs = Math.max(0, Math.round(Number(ref?.durationMs || 0)), Math.round(Number(getTimelineDurationMs(state) || 0)));
   const codeModeActive = state.fsPlayer?.mode === "code";
   const fullscreenActive = state.fsPlayer?.fullscreen === true;
+  const fullscreenLabel = codeModeActive
+    ? (fullscreenActive ? "Exit full screen code mode" : "Full screen code mode")
+    : (fullscreenActive ? "Exit full screen video" : "Full screen video");
   const playbackRate = normalizePlaybackRate(state.fsPlayer?.playbackRate || 1);
   const feeds = hasVideo ? renderMediaSecondaryFeeds(state) : "";
   const feedLabel = portablePlayback ? "Shared review" : feeds ? "Main camera" : "";
@@ -155,7 +158,7 @@ export function renderVideoPlayer(state = {}) {
             title="${state.fsPlayer.videoFocus ? "Back to tagging layout" : "Video focus"}">
             ${playerHeaderIcon("focus")}<span>Video focus</span>
           </button>` : ""}
-          <button type="button" class="video-analysis-player-view-button${fullscreenActive ? " is-active" : ""}" data-video-analysis-video-fullscreen ${hasVideo ? "" : "disabled"} aria-label="${fullscreenActive ? "Exit full screen video" : "Full screen video"}" aria-pressed="${fullscreenActive ? "true" : "false"}" title="${fullscreenActive ? "Exit full screen" : "Full screen video"}">
+          <button type="button" class="video-analysis-player-view-button${fullscreenActive ? " is-active" : ""}" data-video-analysis-video-fullscreen ${hasVideo || codeModeActive ? "" : "disabled"} aria-label="${fullscreenLabel}" aria-pressed="${fullscreenActive ? "true" : "false"}" title="${fullscreenLabel}">
             <span class="video-analysis-player-view-icon" aria-hidden="true"></span>
             <strong>${fullscreenActive ? "Exit full screen" : "Full screen"}</strong>
           </button>

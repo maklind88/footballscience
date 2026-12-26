@@ -663,10 +663,9 @@ for (const type of ["match", "training"]) test(`Video focus preserves playback a
   const exercises = type === "match" ? [] : [{ id:"rondo", name:"Rondo", startMs:0, endMs:20000, groups }];
   await open(page, 1470, type, { revision:1, groups, exercises }, media);
   await page.setViewportSize({width:1470, height:922});
-  // Chromium cannot resize its native fullscreen window during the layout sweep.
-  await page.evaluate(() => { document.documentElement.requestFullscreen = () => Promise.resolve(); });
   const mode = page.locator("[data-video-analysis-code-mode]");
   await mode.click();
+  expect(await page.evaluate(() => document.fullscreenElement === null)).toBe(true);
   const focus = page.getByRole("button", {name:"Video focus"});
   await expect(focus).toHaveAttribute("aria-pressed", "false");
   const dock = page.locator(".video-analysis-code-window-dock");

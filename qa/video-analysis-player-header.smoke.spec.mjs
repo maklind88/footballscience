@@ -96,9 +96,8 @@ test("settings dismiss outside and preserve permission reconnect and keyboard na
   await expect(settings).toHaveAttribute("aria-expanded", "false");
 });
 
-test("embedded Code mode retains keyboard and pointer control without taking over the host", async ({ page }) => {
+test("Code mode retains keyboard and pointer control without taking over the host", async ({ page }) => {
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 Electron/40.0 Codex/1.0" });
     window.fullscreenRequests = 0;
     Element.prototype.requestFullscreen = () => { window.fullscreenRequests++; return new Promise(() => {}); };
   });
@@ -119,16 +118,20 @@ test("embedded Code mode retains keyboard and pointer control without taking ove
   await expect(enter).toBeFocused();
   await enter.click();
   await expect(workspace).toBeFocused();
+  expect(await page.evaluate(() => window.fullscreenRequests)).toBe(0);
+  await page.getByRole("button", { name: "Full screen code mode" }).click();
+  expect(await page.evaluate(() => window.fullscreenRequests)).toBe(1);
   await exit.click();
   await expect(enter).toBeFocused();
-  expect(await page.evaluate(() => window.fullscreenRequests)).toBe(0);
 });
 
 test("camera and settings remain reachable in code mode", async ({ page }) => {
   await openPlayer(page);
   await page.locator("[data-video-analysis-code-mode]").click();
-  // Standalone browsers retain native fullscreen.
+  expect(await page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+  await page.getByRole("button", { name: "Full screen code mode" }).click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
+  await expect(page.getByRole("button", { name: "Exit full screen code mode" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
   await expect(page.getByRole("button", { name: "Cameras and media", exact: true })).toBeVisible();
   const settings = page.getByRole("button", { name: "Settings", exact: true });
@@ -147,6 +150,9 @@ test("camera and settings remain reachable in code mode", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Cameras and media" })).toBeHidden();
   await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
+  await page.getByRole("button", { name: "Exit full screen code mode" }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+  await expect(page.getByRole("button", { name: "Exit Code Mode" })).toBeVisible();
 });
 
 test("a queued scroll cannot dismiss newly opened settings, but scrolling the page does", async ({ page }) => {

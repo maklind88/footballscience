@@ -8,7 +8,7 @@ import {
 } from "./video-analysis.context.js";
 import {
   fsPlayerOwnsFullscreen, exitFsPlayerFullscreen, syncFsPlayerGestureContainment,
-  exitFsPlayerCodeMode, setFsPlayerFullscreenState, shouldAbsorbFsPlayerHistoryNavigation,
+  setFsPlayerFullscreenState, shouldAbsorbFsPlayerHistoryNavigation,
   armFsPlayerHistoryGuard,
 } from "./video-analysis.fullscreen.js";
 import {
@@ -128,10 +128,6 @@ export function bindFsPlayerLifecycle(context = {}) {
       const activeRun = ensureRuntime(activeContext);
       const current = activeRun.store.getState();
       const ownsFullscreen = fsPlayerOwnsFullscreen(activeContext);
-      if (current.fsPlayer?.mode === "code" && !ownsFullscreen) {
-        exitFsPlayerCodeMode(activeContext, { native: false });
-        return;
-      }
       if (current.fsPlayer?.fullscreen === true && !ownsFullscreen) {
         setFsPlayerFullscreenState(activeContext, false, { message: "", error: "" });
       }

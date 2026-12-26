@@ -101,15 +101,6 @@ async function requestNativeFullscreen(element) {
   }
 }
 
-function canExpandCodeWindow(context) {
-  const doc = context.doc || document;
-  const win = doc.defaultView;
-  // Embedded desktop views can accept fullscreen but route clicks and Escape
-  // to the host. Code mode already fills the available viewport with CSS.
-  if (!doc.fullscreenEnabled || !win || win.top !== win) return false;
-  return !/\b(?:Electron|Codex|ChatGPT)\b/i.test(win.navigator.userAgent);
-}
-
 function exitNativeFullscreen(context = {}) {
   const docRef = context.doc || document;
   if (!docRef?.fullscreenElement || !docRef?.exitFullscreen) return Promise.resolve(false);
@@ -151,7 +142,15 @@ export function enterVideoFullscreen(context = {}) {
     return false;
   }
   requestNativeFullscreen(element).then((ok) => {
-    if (!isFsPlayerInteractionActive(context, run.store.getState())) return;
+    const current = run.store.getState();
+    if (!isFsPlayerInteractionActive(context, current) || current.fsPlayer?.mode !== state.fsPlayer?.mode) {
+      if (ok && fsPlayerOwnsFullscreen(context)) void exitNativeFullscreen(context);
+      return;
+    }
+    if (current.fsPlayer?.mode === "code" && !fsPlayerOwnsFullscreen(context)) {
+      if (!ok) run.store.setState({ message: "Full screen unavailable. Code mode is still active." });
+      return;
+    }
     if (!ok && !fsPlayerOwnsFullscreen(context)) {
       setFsPlayerFullscreenState(context, true, {
         message: "Fullscreen mode ready.",
@@ -182,9 +181,7 @@ function enterFsPlayerCodeMode(context = {}) {
     message: "",
     error: "",
   }));
-  if (canExpandCodeWindow(context) && !fsPlayerOwnsFullscreen(context)) {
-    void requestNativeFullscreen(fsPlayerFullscreenRequestElement(context));
-  }
+  // Code mode fills the tab. Only the separate fullscreen control may expand the host window.
   return true;
 }
 
@@ -200,7 +197,7 @@ export function exitFsPlayerCodeMode(context = {}, options = {}) {
     message: "Code Mode closed.",
     error: "",
   }));
-  if (options.native !== false) {
+  if (options.native !== false && fsPlayerOwnsFullscreen(context)) {
     exitNativeFullscreen(context);
   }
   return true;

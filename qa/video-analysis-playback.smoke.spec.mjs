@@ -1921,6 +1921,8 @@ test("Video Analysis Tag Panel creates a 15 second timeline tag from a code butt
   await page.locator("[data-video-analysis-code-mode]").click();
   await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
   await expect(page.locator("[data-video-analysis-code-mode]")).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => window.__videoAnalysisFullscreenRequests)).toEqual([]);
+  await page.getByRole("button", { name: "Full screen code mode" }).click();
   await expect.poll(() => page.evaluate(() => window.__videoAnalysisFullscreenRequests?.[0] || null)).toEqual({
     tagName: "HTML",
     navigationUI: "hide",
@@ -3195,6 +3197,7 @@ test("Video Analysis video frame shuttles playback with horizontal two finger wh
 
   await page.locator("[data-video-analysis-code-mode]").click();
   await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
+  await page.getByRole("button", { name: "Full screen code mode" }).click();
   const codeModeSwipe = await page.evaluate(() => {
     const deck = document.querySelector(".video-analysis-fs-player-deck");
     const video = document.querySelector("[data-video-analysis-video]");
@@ -3250,6 +3253,8 @@ test("Video Analysis video frame shuttles playback with horizontal two finger wh
     window.__videoAnalysisFullscreenElement = null;
     document.dispatchEvent(new Event("fullscreenchange"));
   });
+  await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
+  await page.getByRole("button", { name: "Exit Code Mode" }).click();
   await expect(page.locator("[data-video-analysis-fs-player-workstation]")).not.toHaveClass(/is-code-mode/);
 
   await page.locator("[data-video-analysis-video-fullscreen]").click();

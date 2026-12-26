@@ -169,8 +169,25 @@ test("draw tools undo and redo, cancel a track and follow a moving target inside
   await target();
   await page.locator("[data-follow-cancel]").click({timeout: 2500});
   await expect(overlay.locator("ellipse")).toHaveCount(0);
+  // Withhold the first 300 ms of decoder callbacks on the detached scan.
+  // The visible player must not seek when the scanner retries the interval.
+  await page.evaluate(() => {
+    const native = HTMLVideoElement.prototype.requestVideoFrameCallback;
+    HTMLVideoElement.prototype.requestVideoFrameCallback = function (callback) {
+      if (this.isConnected || this.playbackRate <= 1) return native.call(this,callback);
+      HTMLVideoElement.prototype.requestVideoFrameCallback = native;
+      window.scanGapSimulated = true;
+      const deliver = (time, info) => {
+        if (info.mediaTime < 1.8) native.call(this,deliver);
+        else callback(time,info);
+      };
+      return native.call(this,deliver);
+    };
+  });
   await target();
   await expect(page.locator("[data-clip-drawing-markers] .is-follow")).toHaveCount(1);
+  expect(await page.evaluate(() => window.scanGapSimulated)).toBe(true);
+  expect(await page.locator(preview).evaluate(v => [v.paused,v.currentTime])).toEqual([true,1.5]);
   await button("Done drawing").click();
   const startX = Number(await overlay.locator("ellipse").getAttribute("cx"));
   await seek.fill("1200");

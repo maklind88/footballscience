@@ -49,6 +49,7 @@ export function playerPatch(width, height, geometry) {
       return Boolean(anchor);
     }
     const range = Math.min(padding, Math.max(12, Math.ceil(dt*.22)));
+    const predictedX = vx*dt, predictedY = vy*dt;
     let best = .32, dx, dy;
     // Normalised correlation: update the short-term appearance, but keep
     // the original shirt as a reference to reduce drift during crossings.
@@ -68,21 +69,31 @@ export function playerPatch(width, height, geometry) {
       // Remove the mean per channel; even a uniformly green patch has
       // high apparent variance when all RGB samples share a single mean.
       const length = Math.sqrt(Math.max(0,squares-3*(r*r+g*g+b*b)/n));
-      if (length < 8*Math.sqrt(n) || first < .12*length) return;
-      const quality = (.32*first+.68*last)/length - .12*Math.hypot(x-vx*dt,y-vy*dt)/range;
+      if (length < 8*Math.sqrt(n)) return;
+      const distance = Math.hypot(x-predictedX, y-predictedY);
+      // A turn may hide the original shirt pattern. Allow a strong recent
+      // match only inside the predicted player's body, never across a jump.
+      const nearby = distance <= halfW*.4 && last >= .55*length;
+      if (first < .12*length && !nearby) return;
+      const similarity = Math.max(.32*first+.68*last, nearby ? .78*last : 0);
+      const quality = similarity/length - .12*distance/range;
       if (quality > best) { best = quality; dx=x; dy=y; }
     }
     for (let y=-range;y<=range;y+=2) for (let x=-range;x<=range;x+=2) score(x,y);
+    // The coarse grid can miss the centre on odd-sized frame steps.
+    const px = Math.round(predictedX), py = Math.round(predictedY);
+    for (let y=py-4;y<=py+4;y++) for (let x=px-4;x<=px+4;x++) score(x,y);
     if (dx === undefined) return false;
     const bx=dx, by=dy;
     for (let y=by-1;y<=by+1;y++) for (let x=bx-1;x<=bx+1;x++) score(x,y);
     // A turning player can look different for a few frames. Only tolerate
     // a weaker match close to the predicted motion, never across a jump.
     if (best < .48) {
-      if (best < .35 || ++uncertain > 3 || Math.hypot(dx-vx*dt,dy-vy*dt) > halfW*.55) return false;
+      if (best < .35 || ++uncertain > 3 || Math.hypot(dx-predictedX,dy-predictedY) > halfW*.55) return false;
     } else uncertain = 0;
-    recent = sample(data,4*(dy*cropWidth+dx));
-    if (!recent) return false;
+    const next = sample(data,4*(dy*cropWidth+dx));
+    if (!next) return false;
+    recent = next;
     vx = .35*vx+.65*dx/dt;
     vy = .35*vy+.65*dy/dt;
     cx+=dx;
@@ -115,22 +126,30 @@ export async function followPlayer(video, geometry, atMs, durationMs, signal, pr
   scan.muted = scan.playsInline = true;
   if (video.crossOrigin) scan.crossOrigin = video.crossOrigin;
   if (!scan.requestVideoFrameCallback) throw new Error("Tracking requires video frame access in this browser.");
-  let callback, timer;
+  let callback, timer, rate = 2.5;
   try {
     return await new Promise((resolve,reject) => {
       signal.throwIfAborted();
       const fail = () => reject(new Error("Unable to follow this video. Check the original file."));
       const finish = lost => points.length > 1 && points.at(-1)[0] >= 200
         ? resolve({ points, lost }) : reject(new Error("Track lost. Select a clearer frame or a tighter area."));
+      function recover(dt) {
+        // Retry a dropped interval once from the last measured frame. Never
+        // extrapolate through a gap or restart playback in the visible player.
+        if (rate <= 1 || dt < 90) return finish(true);
+        rate = 1;
+        scan.pause();
+        scan.currentTime = (atMs+points.at(-1)[0])/1000;
+      }
       function step(_, info) {
         const elapsed = Math.round(info.mediaTime*1000)-atMs;
         const dt = elapsed-points.at(-1)[0];
-        if (elapsed > durationMs) return finish(dt > 250);
-        if (dt > 250) return finish(true);
+        if (dt > 250) return recover(dt);
+        if (elapsed > durationMs) return finish(false);
         if (dt >= 60) {
           let position;
           try { position = patch.read(ctx,scan,dt); } catch { return fail(); }
-          if (!position) return finish(true);
+          if (!position) return recover(dt);
           points.push([elapsed, ...position]);
           progress(elapsed);
         }
@@ -142,7 +161,7 @@ export async function followPlayer(video, geometry, atMs, durationMs, signal, pr
       scan.onended = () => finish(false);
       scan.onloadedmetadata = () => { scan.currentTime = atMs/1000; };
       scan.onseeked = () => {
-        scan.playbackRate = 2.5;
+        scan.playbackRate = rate;
         callback = scan.requestVideoFrameCallback(step);
         scan.play().catch(fail);
       };

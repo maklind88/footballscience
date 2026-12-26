@@ -1,11 +1,29 @@
 import { test, expect } from "@playwright/test";
 import { normalizeClipDrawings, MAX_CLIP_DRAWINGS, drawingPauseSeconds, trackAt } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.model.js";
 import { playerDrawingExport } from "../src/modules/video-analysis/services/playerDrawingExport.js";
+import { playerPatch } from "../src/modules/video-analysis/services/clipPlayerFollow.js";
 import { playlistClipVersion } from "../src/modules/video-analysis/timeline/timeline.playlist-clips.js";
 import { clipDrawingMarkup } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.view.js";
 
 const arrow = { tool: "arrow", atMs: 1578, sourceId: `local-video-${"a".repeat(40)}`,
   geometry: { x1: 49.12345, y1: 55, x2: 12, y2: 33 } };
+
+test("player search keeps a stationary target on irregular frame steps and stops on bare grass", () => {
+  const patch = playerPatch(1000, 600, {cx:50,cy:50,rx:2,ry:5});
+  const {cropWidth:w, cropHeight:h} = patch;
+  const data = new Uint8ClampedArray(w*h*4);
+  const ctx = { clearRect() {}, drawImage() {}, getImageData: () => ({data}) };
+  function frame(visible) {
+    for (let y=0;y<h;y++) for (let x=0;x<w;x++) {
+      const jersey = visible && Math.abs(x-(w-1)/2)<8 && Math.abs(y-(h-1)/2)<16;
+      data.set(jersey ? [25,35,195,255] : [45,125,40,255], 4*(y*w+x));
+    }
+  }
+  frame(true);
+  for (const dt of [0,66,67,100,66]) expect(patch.read(ctx,null,dt)).toEqual([50,50]);
+  frame(false);
+  expect(patch.read(ctx,null,67)).toBeNull();
+});
 
 test("short tracks preserve source time, interpolate and never extrapolate", () => {
   const track = { ...arrow, tool: "track", geometry: {cx:30,cy:40,rx:2,ry:5}, points:[[0,30,40],[100,32,44]] };

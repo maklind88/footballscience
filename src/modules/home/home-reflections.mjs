@@ -6,11 +6,12 @@ const teamPrompts = [
   ["adjust", "What would you change?"],
   ["next", "What should we focus on next time?"],
 ];
-export const personalPrompts = [
-  ["observed", "How did you see today’s training?"],
+const personalPrompts = [
   ["performance", "How did you perform as a coach?"],
   ["next", "What will you do differently next time?"],
 ];
+const legacyPrompts = [["observed", "How did you see today’s training?"], ...personalPrompts];
+export const personalHistoryPrompts = entry => entry.observed ? legacyPrompts : personalPrompts;
 const trainingDay = new Intl.DateTimeFormat("en-GB", {
   weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
 });
@@ -33,13 +34,13 @@ function context({ notes = [], plan }) {
   return tactical || exercises ? `<section class="reflection-context" aria-label="Training context">${tactical}${exercises}</section>` : "";
 }
 
-export function history(entries, expand, prompts, name) {
+export function history(entries, expand, promptsFor, name) {
   if (!entries.length) return "";
   return `<section class="reflection-history" aria-label="Saved reflections">
     ${entries.map((entry, index) => `<details${expand && !index ? " open" : ""}>
       <summary>${icon("staff")}${name ? esc(name) : entry.mine ? "You" : "Coaching staff"}
         <small>${writtenAt.format(entry.at)}</small>${icon("down")}</summary>
-      <dl>${prompts.map(([key, question]) => `<dt>${question}</dt><dd>${esc(entry[key])}</dd>`).join("")}</dl>
+      <dl>${promptsFor(entry).map(([key, question]) => `<dt>${question}</dt><dd>${esc(entry[key])}</dd>`).join("")}</dl>
     </details>`).join("")}
   </section>`;
 }
@@ -70,7 +71,7 @@ function renderDay(data, mode, draft, saved) {
         <textarea name="${key}" rows="2" maxlength="1500" required></textarea>
       </label>`).join("")}
     </form>` : ""}
-    ${history(entries, !editing || Boolean(draft), prompts, own ? "You" : "")}
+    ${history(entries, !editing || Boolean(draft), own ? personalHistoryPrompts : () => teamPrompts, own ? "You" : "")}
     ${context(data)}
   </div>
   <footer>

@@ -1,8 +1,8 @@
-import { datePicker, history, personalPrompts } from "./home-reflections.mjs";
+import { datePicker, history, personalHistoryPrompts } from "./home-reflections.mjs";
 import { homeIcon as icon } from "./home-icons.mjs";
 
 function readerDay(data) {
-  const coaches = data.coaches.map(({ name, entries }) => history(entries, false, personalPrompts, name));
+  const coaches = data.coaches.map(({ name, entries }) => history(entries, false, personalHistoryPrompts, name));
   return datePicker(data) + `<div class="reflection-content">
     <p>${coaches.length ? "Select a coach to read their reflection." : "No individual reflections saved for this day."}</p>
     ${coaches.join("")}</div>`;

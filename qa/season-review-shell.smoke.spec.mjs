@@ -197,7 +197,7 @@ async function coachArchive(page) {
     if (access.denied) return route.fulfill({ status: 403, json: { ok: false } });
     const day = requested ? days.find(d => d.date === requested) : days[0];
     const coaches = day.names.map(name => ({ name, entries: [{
-      at: Date.parse(day.date + "T16:00:00Z"), observed: "The team pressed higher.",
+      at: Date.parse(day.date + "T16:00:00Z"), ...(name === "Coach A" && { observed: "The team pressed higher." }),
       performance: name === "Coach A" ? "I spoke too soon." : day === days[0] ? "I gave clearer cues." : "I listened first.",
       next: "Give the group time to respond.",
     }] }));
@@ -217,6 +217,10 @@ test("Season Review keeps Coaches read-only, season-scoped and separate from the
   const filter = label => root.getByRole("combobox", { name: label, exact: true });
   await tab("Coaches").click();
   await expect(root.getByText("I spoke too soon.", { exact: true })).toBeVisible();
+  await expect(root.getByText("The team pressed higher.")).toBeVisible();
+  await expect(root.locator(".sr-coach-answer").nth(1).locator("dt")).toHaveText([
+    "How did you perform as a coach?", "What will you do differently next time?",
+  ]);
   await expect(root.locator(".sr-heading")).toContainText("Read only");
   await expect(root).not.toContainText(privateText);
   await expect(tab("Add Reflection")).toHaveCount(0);

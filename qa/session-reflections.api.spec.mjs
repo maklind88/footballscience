@@ -164,6 +164,24 @@ test("Personal history survives a rescheduled day and a stale second tab cannot 
   expect((await reflect(context(colleague), undefined, undefined, api)).payload.days).toEqual([]);
 });
 
+test("Personal notes require two answers and preserve earlier three-answer reflections on the same day", async () => {
+  const { context, api, writes } = fixture();
+  const me = context();
+  const current = { teamId: owner.teamId, date, scope: "personal", revision: 1 };
+  const newer = { performance: "I listened", next: "Keep it brief" };
+  expect((await reflect(me, date, personal, api)).status).toBe(200);
+  for (const invalid of [{ next: newer.next }, { performance: newer.performance }, { ...newer, next: " " },
+    { ...newer, observed: "" }, { ...newer, author: colleague }]) {
+    expect((await reflect(me, date, { ...current, ...invalid }, api)).status).toBe(400);
+  }
+  expect((await reflect(me, date, { ...current, ...newer }, api)).status).toBe(200);
+  expect(writes).toHaveLength(2);
+  const result = await reflect(me, date, undefined, api);
+  expect(result.payload.personal).toStrictEqual({
+    revision: 2, entries: [{ ...newer, at: me.now }, { ...thoughts, at: me.now }],
+  });
+});
+
 test("A concurrent save returns 409 and a fresh revision appends the actual second author", async () => {
   const { context, api, writes } = fixture();
   const other = context(colleague);

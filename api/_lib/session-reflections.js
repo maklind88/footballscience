@@ -10,7 +10,13 @@ const teamPrefix = ctx => "fs-training-reflection-v1:" + ctx.team.id + ":";
 const myPrefix = ctx => "fs-coach-reflection-v1:" + ctx.team.id + ":";
 const keyFor = (ctx, date, author) => author ? myPrefix(ctx) + date + ":" + author : teamPrefix(ctx) + date;
 const teamPrompts = ["worked", "adjust", "next"];
-const personalPrompts = ["observed", "performance", "next"];
+const personalPrompts = ["performance", "next"];
+const legacyPersonalPrompts = ["observed", ...personalPrompts];
+// Older clients and saved notes may include the retired question, even on the same day.
+function answerFields(author, answers) {
+  if (!author) return teamPrompts;
+  return Object.hasOwn(answers, "observed") ? legacyPersonalPrompts : personalPrompts;
+}
 const validAnswer = text => typeof text === "string" && text.trim().length > 0 && text.length <= 1500
   && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(text);
 const fail = (status, reason) => ({ status, payload: { ok: false, reason } });
@@ -46,14 +52,13 @@ function personalDates(ctx, { rows = fetchRows } = {}) {
 }
 
 function parseDay(ctx, date, author, entry) {
-  const fields = author ? personalPrompts : teamPrompts;
   if (entry.key !== keyFor(ctx, date, author) || entry.organizationId !== ctx.team.organizationId ||
     entry.moduleId !== "session-planner" || entry.removed || !Number.isSafeInteger(entry.revision) || entry.revision < 1)
     throw new Error("Invalid record");
   const record = JSON.parse(entry.value);
   if (record.date !== date || record.teamId !== ctx.team.id || !Array.isArray(record.entries)
     || !record.entries.length || record.entries.some(r => !Number.isSafeInteger(r.at) || !isUuid(r.author)
-      || (author && r.author !== author) || !fields.every(p => validAnswer(r[p])))) throw new Error("Invalid review");
+      || (author && r.author !== author) || !answerFields(author, r).every(p => validAnswer(r[p])))) throw new Error("Invalid review");
   return { revision: entry.revision, entries: record.entries };
 }
 
@@ -66,13 +71,13 @@ async function dayRecord(ctx, date, author) {
 async function save(ctx, date, body, write) {
   const scope = body?.scope === undefined ? "team" : body.scope;
   const author = scope === "personal" ? ctx.actor.id : null;
-  const fields = author ? personalPrompts : teamPrompts;
+  const fields = answerFields(author, body);
   const keys = [...fields, "teamId", "date", "revision"];
   // Older clients only know the three shared fields.
   if (author || body?.scope !== undefined) keys.push("scope");
   if (!body || !["team", "personal"].includes(scope) || body.teamId !== ctx.team.id || body.date !== date ||
     Object.keys(body).sort().join(",") !== keys.sort().join(",") || !fields.every(p => validAnswer(body[p])))
-    return fail(400, "Complete all three reflections.");
+    return fail(400, author ? "Answer both questions." : "Complete all three reflections.");
   const record = await dayRecord(ctx, date, author);
   if (body.revision !== record.revision) return fail(409, "This reflection has changed.");
   const item = { at: ctx.now, author: ctx.actor.id, ...Object.fromEntries(fields.map(p => [p, body[p].trim()])) };
@@ -90,7 +95,9 @@ async function save(ctx, date, body, write) {
   return success(ctx, { date, scope, saved: true });
 }
 
-const personalAnswers = ({ observed, performance, next, at }) => ({ observed, performance, next, at });
+const personalAnswers = ({ observed, performance, next, at }) => ({
+  ...(observed && { observed }), performance, next, at,
+});
 
 async function reflect(ctx, requestedDate, body, {
   access = trainingAccess, eligible = getEligibleDays, context = trainingContext, completed = completedDates,

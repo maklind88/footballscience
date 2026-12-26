@@ -101,15 +101,15 @@ async function installStaffFeed(page, actor, feed) {
     const own = mine.get(date) || [];
     if (request.method() === "POST") {
       const body = request.postDataJSON();
-      const { worked, adjust, next, scope, performance, observed } = body;
+      const { worked, adjust, next, scope, performance } = body;
       const personal = scope === "personal";
-      expect(body).toEqual(personal ? { date, teamId, scope, revision: own.length, observed, performance, next }
+      expect(body).toEqual(personal ? { date, teamId, scope, revision: own.length, performance, next }
         : { date, teamId, scope: "team", revision: saved.length, worked, adjust, next });
       feed.writes.push(body);
       if (feed.rejectFirst && feed.writes.length === 1) {
         return route.fulfill({ status: 503, json: { ok: false, reason: "Save could not be confirmed." } });
       }
-      if (personal) mine.set(date, [{ at: Date.parse(today), observed, performance, next }, ...own]);
+      if (personal) mine.set(date, [{ at: Date.parse(today), performance, next }, ...own]);
       else entries.set(date, [{ at: Date.parse(today), mine: true, worked, adjust, next }, ...saved]);
       feed.notices = feed.notices.filter(row => {
         if (row.kind !== "training-review" || row.date !== date) return true;
@@ -742,8 +742,10 @@ test("Training feedback survives dismissal, reload and failed saves until the te
   await review.click();
   await expect(reflection.locator('[name="performance"]')).toBeVisible();
   await expect(reflection).toContainText("readers selected in Admin");
+  await expect(reflection.locator("#homeReflectionForm textarea")).toHaveCount(2);
+  await expect(reflection).not.toContainText("How did you see");
   await reflection.screenshot({ path: info.outputPath("my-reflection.png") });
-  const thoughts = { observed: "The press was late", performance: "I waited too long", next: "Coach earlier" };
+  const thoughts = { performance: "I waited too long", next: "Coach earlier" };
   for (const [key, value] of Object.entries(thoughts)) await reflection.locator('[name="' + key + '"]').fill(value);
   await submit.click();
   await expect(reflection.locator(".reflection-success")).toBeVisible();
@@ -764,6 +766,7 @@ test("Training feedback survives dismissal, reload and failed saves until the te
   await expect(reflection.locator(".reflection-history")).toContainText(answers.next);
   await reflection.locator('.reflection-modes [data-switch="personal"]').click();
   await expect(reflection.locator(".reflection-history")).toContainText(thoughts.performance);
+  await expect(reflection.locator(".reflection-history dd")).toHaveText([thoughts.performance, thoughts.next]);
   await reflection.locator("[data-close]").click();
   await switchWorkspace(page, "home");
   await expect(review).toHaveCount(0);
@@ -805,6 +808,7 @@ for (const role of ["admin", "performance"]) {
     await coachReviewShortcut(page).click();
     const dialog = page.getByRole("dialog", { name: "Season Review · Coaches" });
     await dialog.getByText("Coach A", { exact: false }).first().click();
+    await expect(dialog.getByText("Team spacing")).toBeVisible();
     await expect(dialog.getByText("My feedback was clear")).toBeVisible();
     await expect(dialog.locator("textarea, [data-add], [type=submit], [data-switch]")).toHaveCount(0);
     await dialog.screenshot({ path: info.outputPath("reader-" + role + ".png") });

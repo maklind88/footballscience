@@ -1,4 +1,4 @@
-import { personalPrompts } from "../home/home-reflections.mjs";
+import { personalHistoryPrompts } from "../home/home-reflections.mjs";
 import { displayDate, e, select } from "./ui.mjs";
 import { icon } from "./visuals.mjs";
 
@@ -36,7 +36,7 @@ function answers({ name, entries }, index) {
     <summary>${e(name)}</summary>
     ${entries.map(entry => `<article>
       <small>${e(writtenAt.format(entry.at))}</small>
-      <dl>${personalPrompts.map(([key, prompt]) => `<dt>${e(prompt)}</dt><dd>${e(entry[key])}</dd>`).join("")}</dl>
+      <dl>${personalHistoryPrompts(entry).map(([key, prompt]) => `<dt>${e(prompt)}</dt><dd>${e(entry[key])}</dd>`).join("")}</dl>
     </article>`).join("")}
   </details>`;
 }

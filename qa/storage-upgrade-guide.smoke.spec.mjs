@@ -93,7 +93,7 @@ for(const workState of ['memory','pending'])test(`real product ${workState} work
     expect(await page.evaluate(()=>({draft:footballScienceCentralState.getSessionWorkingCopy(),primary:__nativeStorageRead('football-session-planner-v3')}))).toEqual(before);
     // Actual auth ABA invalidates the open dialog and its evidence.
     await page.evaluate(()=>{const a=platformAuthStore,u=a.getCurrentUser();a.clearCurrentUser();a.writeUsers([u]);a.setCurrentUser(u.id);});
-    await expect(page.getByRole('dialog',{name:'Storage health',exact:true})).toContainText('Account or team changed');
+    await expect(page.locator('dialog[data-storage-health]')).toHaveCount(0);
     await expect(region(page)).toHaveCount(0);
   }else{await expect(input(page)).toBeDisabled();await expect(status(page)).toContainText('does not prove');}
   // Original work and real module journal have not been acknowledged or replaced.

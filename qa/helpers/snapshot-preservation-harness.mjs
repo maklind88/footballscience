@@ -5,6 +5,7 @@ export async function preservationHarness({ name = 'qa-preservation-' + crypto.r
   const nativeSet = Storage.prototype.setItem.bind(localStorage);
   let scope = 'actor-A';
   const service = createDataSafetyRuntimeService({
+    canManageBackups: () => true,
     win: { localStorage, indexedDB, location, crypto, setTimeout: () => 1, clearTimeout() {}, addEventListener() {} },
     documentRef: {}, navigatorRef: {}, storageConstructor: Storage, databaseName: name,
     protectedStorageKeys: [key], getCentralStateBridge: () => ({ getReadScope: () => scope }),

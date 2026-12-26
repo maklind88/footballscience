@@ -1,21 +1,19 @@
 import { expect, test } from "@playwright/test";
-import { installStorageHealthAppFixture, waitForStorageHealthApp } from "./helpers/storage-health-app-fixture.mjs";
+import { checkStorageHealthAccess, installStorageHealthAppFixture, waitForStorageHealthApp } from "./helpers/storage-health-app-fixture.mjs";
 
-for (const role of ["coach", "admin"]) test("automatic archiving is a local, persistent admin choice · " + role, async ({ page }) => {
+for (const role of ["coach", "team-admin", "admin"]) test("automatic archiving is a local, persistent admin choice · " + role, async ({ page }) => {
   const { server } = await installStorageHealthAppFixture(page);
   server.actor.app_metadata.role = role;
   await page.goto("/?workspace=medical-team");
   const open = async () => {
     await waitForStorageHealthApp(page);
-    await page.locator("#profileMenuButton").click();
-    await page.getByRole("menuitem", { name: "Storage health", exact: true }).click();
-    await expect(dialog.getByRole("status")).not.toContainText("Checking storage");
+    await checkStorageHealthAccess(page, role);
   };
   const dialog = page.getByRole("dialog", { name: "Storage health", exact: true });
   const enable = dialog.getByRole("button", { name: "Enable automatic archiving", exact: true });
   const pause = dialog.getByRole("button", { name: "Pause automatic archiving", exact: true });
   await open();
-  if (role === "coach") {
+  if (role !== "admin") {
     await expect(enable).toHaveCount(0);
     await expect(pause).toHaveCount(0);
     return;

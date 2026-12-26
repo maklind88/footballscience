@@ -1,19 +1,17 @@
 import { test, expect } from "@playwright/test";
-import { installStorageHealthAppFixture, waitForStorageHealthApp } from "./helpers/storage-health-app-fixture.mjs";
+import { checkStorageHealthAccess, installStorageHealthAppFixture, waitForStorageHealthApp } from "./helpers/storage-health-app-fixture.mjs";
 
-for (const role of ["coach", "admin"]) test("inspect local archive · " + role, async ({ page }) => {
+for (const role of ["coach", "team-admin", "admin"]) test("inspect local archive · " + role, async ({ page }) => {
   const { server } = await installStorageHealthAppFixture(page);
   server.actor.app_metadata.role = role;
   await page.goto("/?workspace=medical-team");
   await waitForStorageHealthApp(page);
   const writes = server.writes.length;
-  await page.locator("#profileMenuButton").click();
-  await page.getByRole("menuitem", { name: "Storage health", exact: true }).click();
+  await checkStorageHealthAccess(page, role);
   const health = page.locator("dialog[data-storage-health]");
-  await expect(health.getByRole("status")).not.toContainText("Checking storage");
   const inspect = health.getByRole("button", { name: "Inspect images and offline history" });
   const tabs = health.getByRole("button", { name: "Check open tabs" });
-  if (role === "coach") { await expect(inspect).toHaveCount(0); await expect(tabs).toHaveCount(0); return; }
+  if (role !== "admin") { await expect(inspect).toHaveCount(0); await expect(tabs).toHaveCount(0); return; }
   await tabs.click();
   await expect(health).toContainText("Only this tab is open now");
   await expect(health).not.toContainText("Embedded image occurrences");
@@ -47,9 +45,7 @@ test("an archive session stops if the live team changes for the same admin", asy
     try { window.dispatchEvent(new CustomEvent("platform:user-change", { detail: { user } })); }
     finally { user.teamId = previous; }
   });
-  await expect(health).toContainText("Account or team changed");
-  await expect(health).not.toContainText("Embedded image occurrences");
-  await health.getByRole("button", { name: "Close storage health" }).click();
+  await expect(health).toHaveCount(0);
   await expect(page.locator("dialog[data-archive-review][open]")).toHaveCount(0);
 });
 

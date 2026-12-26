@@ -86,6 +86,7 @@ export function renderStorageForecast(host, value) {
 
 // One persistent indicator, independent of sync failures and unread messages.
 // A change in severity updates the same controls without moving keyboard focus.
+const warningCleanup = new WeakMap();
 export function showStorageWarning(doc, value, review) {
   const profile = doc.getElementById("profileMenuButton");
   const button = doc.getElementById("dataSafetyHealthButton");
@@ -95,6 +96,8 @@ export function showStorageWarning(doc, value, review) {
   let note = button.querySelector("[data-storage-note]");
   let banner = doc.querySelector("[data-storage-warning]");
   if (!title) {
+    warningCleanup.get(doc)?.();
+    warningCleanup.delete(doc);
     if (!note && !banner && !profile.hasAttribute("data-storage-level")) return;
     note?.remove();
     banner?.remove();
@@ -121,6 +124,15 @@ export function showStorageWarning(doc, value, review) {
   note.dataset.level = level;
   if (note.textContent !== title) note.textContent = title;
   if (!banner) {
+    // The dialog may measure storage before the periodic monitor has started.
+    // Drop its shortcuts immediately when the verified team changes.
+    const win = doc.defaultView;
+    const scope = win?.platformAuthStore?.getStorageHealthScope?.();
+    const revoke = () => {
+      if (!scope || scope !== win.platformAuthStore?.getStorageHealthScope?.()) showStorageWarning(doc, null);
+    };
+    win?.addEventListener("platform:user-change", revoke);
+    warningCleanup.set(doc, () => win?.removeEventListener("platform:user-change", revoke));
     banner = element(doc, "aside");
     banner.dataset.storageWarning = "";
     banner.setAttribute("aria-label", "Storage warning");

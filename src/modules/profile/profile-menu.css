@@ -246,6 +246,39 @@ body.is-dark-mode #profileMenu {
   outline: 1px solid var(--fs-border);
 }
 
+#profileMenu :is(#dataSafetyHealthButton, #profileStorageButton, #profileBackupOptions)[hidden] {
+  display: none !important;
+}
+
+#platformSaveWarning:not([hidden]) {
+  position: fixed;
+  z-index: 520;
+  bottom: max(16px, var(--platform-mobile-rail-height, env(safe-area-inset-bottom)));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(30rem, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border-radius: 12px;
+  color: #84251b;
+  background: #fff5f2;
+  border: 1px solid #ecb7ad;
+  box-shadow: 0 4px 18px #13192520;
+  text-align: center;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+body.is-dark-mode #platformSaveWarning:not([hidden]) {
+  color: #ffdcd6;
+  background: #412327;
+  border-color: #944540;
+}
+
 #profileMenu #dataSafetyHealthButton {
   width: calc(100% - 2 * var(--profile-gap));
   margin: 0 var(--profile-gap) 10px;

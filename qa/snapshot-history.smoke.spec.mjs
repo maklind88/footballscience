@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { setPiecesKey } from './helpers/set-pieces-central-fixture.mjs';
-import { installStorageHealthAppFixture, waitForStorageHealthApp } from './helpers/storage-health-app-fixture.mjs';
+import { checkStorageHealthAccess, installStorageHealthAppFixture, waitForStorageHealthApp } from './helpers/storage-health-app-fixture.mjs';
 
 async function isolated(page) {
   await page.goto('/medical-merge.js');
@@ -20,7 +20,7 @@ async function isolated(page) {
   });
 }
 
-for(const role of ['admin','coach','medical','club-admin','guest'])test(`real app exposes whole-copy review only to admin: ${role}`,async({page},info)=>{
+for(const role of ['admin','team-admin','coach','medical','club-admin','guest'])test(`real app exposes whole-copy review only to admin: ${role}`,async({page},info)=>{
   const {server}=await installStorageHealthAppFixture(page);server.actor.app_metadata.role=role;
   await page.goto('/?workspace=medical-team');
   await waitForStorageHealthApp(page);
@@ -34,9 +34,8 @@ for(const role of ['admin','coach','medical','club-admin','guest'])test(`real ap
       saveContext:{scope,entries:{[key]:{principalScope:scope,pendingCentralSync:false,serverRevision:10}}}});tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});db.close();
   },setPiecesKey);
   const writes=server.writes.length;
-  await page.locator('#profileMenuButton').click();await page.getByRole('menuitem',{name:'Storage health',exact:true}).click();
+  await checkStorageHealthAccess(page, role);
   const health=page.getByRole('dialog',{name:'Storage health',exact:true});
-  await expect(health.getByRole('status')).not.toContainText('Checking storage');
   const button=health.getByRole('button',{name:'Review saved browser copies'});
   if(role!=='admin'){await expect(button).toHaveCount(0);return;}
   await button.click();
@@ -67,6 +66,7 @@ test('preview is text, download round-trips and the old importer rejects without
     const {createDataSafetyRuntimeService}=await import('/src/core/data-safety-runtime-service.mjs');
     const alerts=[];let writes=0,confirmed=0;
     const service=createDataSafetyRuntimeService({win:{localStorage,indexedDB,alert:x=>alerts.push(x),confirm:()=>{confirmed++;return true;}},
+      canManageBackups: () => true,
       protectedStorageKeys:['football-session-planner-v3'],queueCentralStateWrite:()=>writes++});
     await service.importBackupFile(new File([text],'review.json'));
     return {alerts,writes,confirmed};
@@ -211,7 +211,8 @@ test('failed lazy loading leaves Storage health open with a retry explanation',a
   await isolated(page);
   await page.evaluate(async()=>{
     const {openStorageHealth}=await import('/src/core/storage-health-dialog.mjs');
-    await openStorageHealth({documentRef:document,storage:localStorage,indexedDB,navigatorRef:{},getScope:()=>scope,
+    window.platformAuthStore = { getStorageHealthScope: () => scope };
+    await openStorageHealth({documentRef:document,storage:localStorage,indexedDB,navigatorRef:{},
       getSnapshotScope:()=>scope,reviewSnapshots:async()=>{throw new Error('offline asset');}});
   });
   const dialog=page.getByRole('dialog',{name:'Storage health',exact:true});

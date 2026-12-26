@@ -4,9 +4,12 @@ import { mountHistoryControl } from "./storage-history-control.mjs";
 import { mountStorageUpgradeGuide } from "./storage-upgrade-guide.mjs";
 
 export async function openStorageHealth(options) {
-  const { documentRef: doc, getScope = () => "" } = options;
+  const { documentRef: doc } = options;
   if (!doc?.body || doc.querySelector("dialog[data-storage-health]")) return;
+  const win = doc.defaultView;
+  const getScope = () => win?.platformAuthStore?.getStorageHealthScope?.() || "";
   const scope = getScope();
+  if (!scope) return;
   const actorId = scope && options.getSnapshotScope?.() === scope && options.getSnapshotActor?.();
   const access = actorId && options.protectedStorageKeys?.length
     ? { scope, actorId, allowedKeys: [...options.protectedStorageKeys] } : null;
@@ -16,7 +19,6 @@ export async function openStorageHealth(options) {
   dialog.setAttribute("aria-label", "Storage health");
   const view = createStorageView(doc, dialog);
   const { status, close, forecast, upgrade } = view;
-  const win = doc.defaultView;
   let invalidated = false;
   let disposeUpgradeGuide = () => {};
   let disposeAutoArchive = () => {};
@@ -28,6 +30,7 @@ export async function openStorageHealth(options) {
     stopHistory();
     disposeUpgradeGuide();
     view.message("Account or team changed. Reopen this check.");
+    if (getScope() !== scope) dialog.close();
   };
   const isCurrent = () => !invalidated && getScope() === scope &&
     (!access || (options.getSnapshotScope() === scope && options.getSnapshotActor() === actorId));
@@ -276,7 +279,12 @@ export async function openStorageHealth(options) {
   }
   if (options.reviewLibrary) {
     const review = doc.createElement("button"); review.type = "button"; review.textContent = "Review library saved versions";
-    review.addEventListener("click", () => { dialog.close(); options.reviewLibrary(); }); view.tool(review, "library");
+    review.addEventListener("click", () => {
+      if (!isCurrent()) return;
+      dialog.close();
+      options.reviewLibrary();
+    });
+    view.tool(review, "library");
   }
   local("If saving fails, keep the page open. Do not clear browser data while edits or local reviews are pending. Open Sessions local review to compare retained versions.");
   disposeUpgradeGuide = mountStorageUpgradeGuide({ doc, host: upgrade, getScope, isCurrent, report,

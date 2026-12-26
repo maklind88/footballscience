@@ -112,6 +112,7 @@ function createHarness(options = {}) {
     confirm: () => true,
   };
   const service = createDataSafetyRuntimeService({
+    canManageBackups: () => true,
     win,
     documentRef: {
       body: { appendChild: () => {} },

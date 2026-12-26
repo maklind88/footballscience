@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import chatPushNotifications from "../api/_lib/chat-push-notifications.js";
-import { installStorageHealthAppFixture, waitForStorageHealthApp } from "./helpers/storage-health-app-fixture.mjs";
+import { checkStorageHealthAccess, installStorageHealthAppFixture, waitForStorageHealthApp } from "./helpers/storage-health-app-fixture.mjs";
 
 const scheduleKey = "football-schedule-v1";
 const periodizationKey = "football-periodization-v2";
@@ -562,8 +562,19 @@ test("localhost boots through dev auth and keeps Supabase config off the local p
   await expect(page.locator("#workspaceTitle")).toContainText("Football Science");
 
   await page.locator("#profileMenuButton").click();
+  await expect(page.locator("#profileMenu")).toBeVisible();
+  await expect(page.locator("#dataSafetyHealthButton")).toBeHidden();
+  await page.locator("#dataSafetyHealthButton").dispatchEvent("click");
+  await expect(page.locator("dialog[data-storage-health]")).toHaveCount(0);
+});
+
+test("Authenticated admin can expand and close Storage & backups in the profile menu", async ({ page }) => {
+  await installStorageHealthAppFixture(page);
+  await page.goto("/?workspace=medical-team");
+  await waitForStorageHealthApp(page);
+  await page.locator("#profileMenuButton").click();
   await expect(page.locator("#dataSafetyStatus")).toBeVisible();
-  await expect(page.locator("#dataSafetyStatus")).toContainText(/sync|autosave|saved|cache/i);
+  await expect(page.locator("#dataSafetyStatus")).toContainText(/sync|autosave|saved|cache|last checked/i);
   await expect(page.locator("#dataSafetyExportButton")).toBeHidden();
   await expect(page.locator("#dataSafetyImportButton")).toBeHidden();
   await page.getByRole("menuitem", { name: "Storage & backups" }).click();
@@ -1215,7 +1226,7 @@ test("Chat stays closed on ordinary workspace links and unverified notification 
   }
 });
 
-test("Chat notification intent stays closed for a guest opening Storage health", async ({ page }) => {
+test("Chat notification intent stays closed for a guest denied Storage health", async ({ page }) => {
   const fixture = await installStorageHealthAppFixture(page);
   fixture.server.actor.app_metadata.role = "guest";
   const notificationRequests = [];
@@ -1233,15 +1244,9 @@ test("Chat notification intent stays closed for a guest opening Storage health",
   );
   await page.goto(url);
   await waitForStorageHealthApp(page);
-  expect(await page.evaluate(() => window.platformAuthStore.getCurrentUser().role)).toBe("guest");
   const panel = page.locator(".dashboard-chat-widget.is-open");
   await expect(panel).toHaveCount(0);
-  await page.locator("#profileMenuButton").click();
-  await page.getByRole("menuitem", { name: "Storage health", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Storage health", exact: true });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "Close storage health" }).click();
-  await expect(dialog).toHaveCount(0);
+  await checkStorageHealthAccess(page, "guest");
   await expect(panel).toHaveCount(0);
   expect(notificationRequests).toEqual([]);
   expect(mutations).toEqual([]);

@@ -20,6 +20,7 @@ async function openTestDialog(page, dark, syncOnly = false) {
     localStorage.setItem("qa-recovery", "private draft contents");
     const before = Object.entries(localStorage);
     document.querySelector("#open").focus();
+    window.platformAuthStore = { getStorageHealthScope: () => "qa-team" };
     await openStorageHealth({
       documentRef: document,
       storage: localStorage,
@@ -28,7 +29,6 @@ async function openTestDialog(page, dark, syncOnly = false) {
         estimate: async () => ({ usage: 2 ** 30, quota: 10 * 2 ** 30 }),
         persisted: async () => true,
       } },
-      getScope: () => "qa-team",
       hasSaveWarning: () => true,
       getLocalSaveReports: () => syncOnly ? [] : [{ label: "Session Planner", quota: true, confirmedWriteAttempt: true }],
     });

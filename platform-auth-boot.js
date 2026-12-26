@@ -317,6 +317,7 @@
   let currentUserProfileRefresh = null;
   let profileReverificationNeeded = false;
   let workspacePreviewOwnerId = "";
+  let verifiedStorageAdmin = "";
   // A successful form sign-in can precede the shell's event bindings.
   let pendingSignInUserId = "";
   let userCacheRefresh = null;
@@ -541,6 +542,7 @@
     );
   }
   function notifyAuthChange(user, initialShell = false) {
+    if (verifiedStorageAdmin && verifiedStorageAdmin !== storageAdminKey(user)) verifiedStorageAdmin = "";
     if (pendingSignInUserId !== user?.id) pendingSignInUserId = "";
     if (!user || homeMedicalRead?.scope !== getCentralReadScope()) homeMedicalRead = null;
     if (workspacePreviewOwnerId && user?.id !== workspacePreviewOwnerId) workspacePreviewOwnerId = "";
@@ -2539,13 +2541,17 @@ async function getActiveAccessToken() {
       return null;
     }
     if (!verified) {
-      if (workspacePreviewOwnerId) {
+      if (workspacePreviewOwnerId || verifiedStorageAdmin) {
+        verifiedStorageAdmin = "";
         workspacePreviewOwnerId = "";
         notifyAuthChange(authState.currentUser);
       }
       return null;
     }
     profileReverificationNeeded = false;
+    const profile = normalizeAuthUser(meUser);
+    const assignedRole = normalizeRoleForAuth(meUser.appMetadataRole ?? meUser.app_metadata?.role, "");
+    verifiedStorageAdmin = assignedRole === profile.role ? storageAdminKey(profile) : "";
     workspacePreviewOwnerId = response.payload.canPreviewWorkspaces === true ? normalizedSessionUserId : "";
     setCurrentUserFromSession(meUser);
     return authState.currentUser;
@@ -2617,6 +2623,22 @@ async function getActiveAccessToken() {
       return;
     }
     mergeAuthUser(nextUser, { setCurrent: true });
+  }
+  // Only the signed-in account's server profile can grant storage access.
+  // A cached session, directory selection or workspace preview cannot grant it.
+  function storageAdminKey(user) {
+    if (!user?.id || !user.clubId || !user.teamId || user.playerOnly || user.status !== "active" ||
+        (user.role !== "admin" && user.role !== "team-admin")) return "";
+    const claims = authState.session?.user?.app_metadata || {};
+    return JSON.stringify([user.id, claims.organizationId || claims.organization_id || user.organizationId || "",
+      user.clubId, user.teamId, user.role]);
+  }
+  function getStorageHealthScope() {
+    const { session, currentUser } = authState;
+    if (authState.devMode || profileReverificationNeeded || authState.isSigningOut ||
+        !verifiedStorageAdmin || session?.user?.id !== currentUser?.id ||
+        verifiedStorageAdmin !== storageAdminKey(currentUser)) return "";
+    return getCentralReadScope();
   }
   function canPreviewWorkspaces(user) {
     const currentUser = authState.currentUser;
@@ -3600,6 +3622,7 @@ async function getActiveAccessToken() {
       return authState.users;
     },
     getCurrentUser: () => authState.currentUser,
+    getStorageHealthScope,
     canPreviewWorkspaces,
     setCurrentUser: setCurrentUserById,
     clearCurrentUser: () => {

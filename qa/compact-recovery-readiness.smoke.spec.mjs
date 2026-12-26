@@ -49,6 +49,7 @@ for (const fault of ['quota', 'abort', 'none', 'cancel']) test(`restore preserva
     const { createDataSafetyRuntimeService } = await import('/src/core/data-safety-runtime-service.mjs');
     const key = 'football-player-profiles-v1', alerts = [], queued = [];
     const service = createDataSafetyRuntimeService({
+      canManageBackups: () => true,
       win: { localStorage, indexedDB, document: {}, location, crypto, confirm: () => fault !== 'cancel',
         alert: message => alerts.push(message), setTimeout: () => 1, clearTimeout() {}, addEventListener() {} },
       documentRef: {}, navigatorRef: {}, storageConstructor: Storage, protectedStorageKeys: [key],

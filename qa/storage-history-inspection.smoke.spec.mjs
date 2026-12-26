@@ -111,8 +111,9 @@ async function openLimitedDialog(page, { large = false, otherFailure = false } =
         open.onsuccess = () => { open.result.close(); resolve(); };
       });
     }
+    window.platformAuthStore = { getStorageHealthScope: () => 'actor-A' };
     await openStorageHealth({ documentRef: document, storage: localStorage, indexedDB,
-      getScope: () => 'actor-A', snapshotPolicy: { schema: 'football-science-backup-v1', hashString: h.hashString } });
+      snapshotPolicy: { schema: 'football-science-backup-v1', hashString: h.hashString } });
   }, { large, otherFailure });
   return page.getByRole('dialog', { name: 'Storage health' });
 }

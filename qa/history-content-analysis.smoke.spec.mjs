@@ -133,8 +133,9 @@ async function openComparison(page, { admin = true, large = false, archive } = {
     });
     const before = await dump();
     window.unchanged = async () => before === await dump();
+    window.platformAuthStore = { getStorageHealthScope: () => scope };
     await openStorageHealth({ documentRef: document, storage: localStorage, indexedDB,
-      getScope: () => scope, getSnapshotScope: () => window.reviewAuthorized ? scope : '',
+      getSnapshotScope: () => window.reviewAuthorized ? scope : '',
       getSnapshotActor: () => 'private-actor', protectedStorageKeys: ['private-a', 'private-b'] });
   }, { admin, large, archive });
   return page.getByRole('dialog', { name: 'Storage health' });

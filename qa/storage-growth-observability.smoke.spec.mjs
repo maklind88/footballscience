@@ -65,6 +65,7 @@ test('a rotation limit remains visible without turning a successful snapshot int
     const countAfter = (await h.all('snapshots')).length;
     const state = { ...h.service.status }; h.db.close();
     const { openStorageHealth } = await import('/src/core/storage-health-dialog.mjs');
+    window.platformAuthStore = { getStorageHealthScope: () => 'actor-A' };
     await openStorageHealth({ documentRef: document, storage: localStorage, indexedDB,
       getSnapshotRotation: () => state.lastSnapshotRotation });
     return { state, countBefore, countAfter };
@@ -82,7 +83,8 @@ for (const timing of ['during', 'after']) test(`account A to B to A invalidates 
     localStorage.setItem('private-key', 'private-content');
     let release;
     const gate = new Promise(resolve => { release = resolve; });
-    const opening = openStorageHealth({ documentRef: document, storage: localStorage, getScope: () => 'actor-A',
+    window.platformAuthStore = { getStorageHealthScope: () => 'actor-A' };
+    const opening = openStorageHealth({ documentRef: document, storage: localStorage,
       navigatorRef: { storage: { estimate: () => gate } }, indexedDB });
     if (timing === 'after') { release({ usage: 100 }); await opening; }
     dispatchEvent(new CustomEvent('platform:user-change'));
@@ -156,6 +158,7 @@ test('automatic saves preserve all 45 existing and 40 newly confirmed versions b
   expect(result).toMatchObject({ unchanged: true, total: 85, state: 'preserved' });
   await page.evaluate(async () => {
     const { openStorageHealth } = await import('/src/core/storage-health-dialog.mjs');
+    window.platformAuthStore = { getStorageHealthScope: () => 'actor-A' };
     await openStorageHealth({ documentRef: document, storage: localStorage, indexedDB, getSnapshotRotation: () => 'preserved' });
   });
   await expect(page.getByRole('dialog')).toContainText('Automatic checks are read-only');

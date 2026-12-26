@@ -19,6 +19,7 @@ export function bindProfileMenuOptions(menu) {
   }
 
   storage.addEventListener("click", () => {
+    if (storage.disabled || storage.hidden) return;
     showBackups(backups.hidden);
     if (!backups.hidden) storage.scrollIntoView({ block: "nearest" });
   });

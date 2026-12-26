@@ -205,6 +205,7 @@ test("an incomplete IndexedDB scan is incomplete at the top of the health dialog
     for (let id = 0; id < 3002; id++) tx.objectStore("pending").put({ id, status: "pending", payload: "private" });
     await new Promise(resolve => { tx.oncomplete = resolve; }); db.close();
     const { openStorageHealth } = await import("/src/core/storage-health-dialog.mjs");
+    window.platformAuthStore = { getStorageHealthScope: () => "qa-team" };
     await openStorageHealth({ documentRef: document, storage: localStorage, indexedDB });
   });
   const dialog = page.getByRole("dialog", { name: "Storage health", exact: true });

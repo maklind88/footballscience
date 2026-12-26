@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { installStorageHealthAppFixture, waitForStorageHealthApp } from './helpers/storage-health-app-fixture.mjs';
+import { checkStorageHealthAccess, installStorageHealthAppFixture, waitForStorageHealthApp } from './helpers/storage-health-app-fixture.mjs';
 import { installSessionStorageFixture, ready, edit, readJournal } from './helpers/session-full-app-storage-fixture.mjs';
 const dialog = page => page.getByRole('dialog', { name: 'Saved browser copies', exact: true });
 const panel = page => page.locator('[data-snapshot-recovery-drafts]');
@@ -106,8 +106,7 @@ test('quota failure in real history UI never claims a draft was saved', async ({
 for (const role of ['coach', 'medical', 'team-admin']) test(`${role} cannot enter admin recovery history`, async ({ page }) => {
   const { server } = await installStorageHealthAppFixture(page); server.actor.app_metadata.role = role;
   await page.goto('/?workspace=medical-team'); await waitForStorageHealthApp(page);
-  await page.locator('#profileMenuButton').click(); await page.getByRole('menuitem', { name: 'Storage health', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Storage health', exact: true }).getByRole('status')).not.toContainText('Checking storage');
+  await checkStorageHealthAccess(page, role);
   await expect(page.getByRole('button', { name: 'Review saved browser copies' })).toHaveCount(0);
   expect(await page.evaluate(async () => (await indexedDB.databases()).some(d => d.name === 'football-science-history-drafts-v1'))).toBe(false);
 });

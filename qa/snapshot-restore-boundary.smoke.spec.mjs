@@ -35,6 +35,7 @@ async function restoreFixture(page, scenario) {
       alert: (message) => alerts.push(message),
     };
     const service = createDataSafetyRuntimeService({
+      canManageBackups: () => true,
       win, documentRef: {}, navigatorRef: {}, storageConstructor: Storage, databaseName,
       protectedStorageKeys: keys, getCentralStateBridge: () => bridge,
       queueCentralStateWrite: (key, value) => { queued.push({ key, value }); return true; },

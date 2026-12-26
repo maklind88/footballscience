@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { installStorageHealthAppFixture, waitForStorageHealthApp } from './helpers/storage-health-app-fixture.mjs';
+import { checkStorageHealthAccess, installStorageHealthAppFixture, waitForStorageHealthApp } from './helpers/storage-health-app-fixture.mjs';
 import { setPiecesKey } from './helpers/set-pieces-central-fixture.mjs';
 import { verifyAuthenticatedHistory } from './helpers/history-live-probe.mjs';
 import { verifyStorageGrowthLive } from './helpers/storage-growth-live-probe.mjs';
@@ -127,8 +127,7 @@ for (const role of ['coach', 'medical', 'club-admin', 'team-admin', 'guest']) te
     const { seedCompactHistory, historyRow } = await import('/qa/helpers/compact-history-fixture.mjs');
     await seedCompactHistory([historyRow('forbidden', window.footballScienceCentralState.getReadScope(), key, 'Hidden copy')]);
   }, setPiecesKey);
-  await page.locator('#profileMenuButton').click(); await page.getByRole('menuitem', { name: 'Storage health', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Storage health', exact: true }).getByRole('status')).not.toContainText('Checking storage');
+  await checkStorageHealthAccess(page, role);
   await expect(page.getByRole('button', { name: 'Review saved browser copies' })).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: 'Saved browser copies', exact: true })).toHaveCount(0);
 });
@@ -145,8 +144,7 @@ test('real auth ABA during lazy loading cancels opening even after same admin re
     const auth = window.platformAuthStore, user = auth.getCurrentUser();
     auth.clearCurrentUser(); auth.writeUsers([user]); auth.setCurrentUser(user.id);
   }); release();
-  await expect(health.getByRole('status')).toHaveText('Account or team changed. Reopen this check.');
-  await expect(health).not.toContainText('Local browser storage:');
+  await expect(page.locator('dialog[data-storage-health]')).toHaveCount(0);
   await expect(health.getByRole('button', { name: 'Review saved browser copies' })).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: 'Saved browser copies', exact: true })).toHaveCount(0);
 });

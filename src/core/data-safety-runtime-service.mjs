@@ -3,6 +3,7 @@ import { hashString } from "./data-safety-hash.mjs";
 import { sameSnapshotContents, storeDistinctSnapshot } from "./distinct-snapshot-store.mjs";
 import { createAutomaticHistoryCheck, pruneAcknowledgedSnapshots } from "./snapshot-retention-store.mjs";
 import { openStorageHealth } from "./storage-health-dialog.mjs";
+import { renderSaveWarning, renderStorageAccess } from "./storage-access-ui.mjs";
 import { confirmPlatformAction } from "./platform-confirm-dialog.mjs";
 import { createLocalDatabaseConnection } from "./local-database-connection.mjs";
 import { canEditSessionPlanner } from "./platform-runtime-accessors.mjs";
@@ -67,10 +68,10 @@ export function createDataSafetyRuntimeService(deps = {}) {
   let historyAccountEpoch = 0;
   win.addEventListener?.("platform:user-change", () => { historyAccountEpoch++; });
 
+  const getHealthScope = () => win.platformAuthStore?.getStorageHealthScope?.() || "";
+  const canManageBackups = deps.canManageBackups ?? (() => Boolean(getHealthScope()));
   function getSnapshotReviewScope() {
-    const auth = win.platformAuthStore, user = auth?.getCurrentUser?.();
-    if (auth?.isDevMode?.() !== false || user?.role !== "admin" || user.status !== "active" || !user.id) return "";
-    return getCentralStateBridge()?.getReadScope?.() || "";
+    return win.platformAuthStore?.getCurrentUser?.()?.role === "admin" ? getHealthScope() : "";
   }
 
   function getStorage() {
@@ -706,6 +707,8 @@ export function createDataSafetyRuntimeService(deps = {}) {
   }
 
   function refreshStatus() {
+    const allowed = Boolean(getHealthScope());
+    renderStorageAccess(ui, allowed);
     if (!ui.dataSafetyStatus) return;
     const manifest = readManifest();
     const centralStatus = getCentralStateBridge()?.getStatus?.() ?? {};
@@ -717,9 +720,10 @@ export function createDataSafetyRuntimeService(deps = {}) {
       .some(key => getCentralStateBridge()?.getLibrarySaveState?.(key)?.readError);
     const libraryReadDenied = ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"]
       .some(key => getCentralStateBridge()?.getLibrarySaveState?.(key)?.readDenied);
-    const centralError = centralStatus.lastError || getCentralStateBridge()?.getTransferRoomReview?.() ||
+    const syncError = centralStatus.lastError || getCentralStateBridge()?.getTransferRoomReview?.() ||
       centralStatus.lastWriteError || manifest.lastCentralError || centralStatus.libraryStorageError ||
-      (scoutingConflict(manifest, centralStatus) ? "Scouting has a newer team version. Open Storage health to review the sync status." : "") ||
+      (scoutingConflict(manifest, centralStatus) ? "Scouting has a newer team version. Open Storage health to review the sync status." : "");
+    const centralError = syncError ||
       (libraryReadError ? "The central library could not be verified. Existing copies were retained." : libraryReadDenied ? "Library access was denied. Retained edits have not been discarded." : libraryStorageUnknown ? "Library recovery storage cannot be checked. A confirmed central save is still valid." : "");
     const historyStatus = readSnapshotStatus() ?? manifest;
     const snapshotWarning = historyStatus.lastSnapshotError;
@@ -728,6 +732,20 @@ export function createDataSafetyRuntimeService(deps = {}) {
     const hasPendingCentralSync = libraryPending || Object.values(manifest.entries || {}).some((entry) => entry?.pendingCentralSync);
     const isOffline = navigatorRef?.onLine === false;
     const cacheNotice = error && !centralError && !isOffline && !hasPendingCentralSync && medicalCacheNotice(manifest);
+    const owner = getCentralStateBridge()?.getReadScope?.();
+    const warn = !allowed && owner && win.platformAuthStore?.getCurrentUser?.()?.status === "active";
+    renderSaveWarning(ui.platformSaveWarning, {
+      save: warn && error && !cacheNotice,
+      sync: warn && (syncError || libraryReadError || libraryReadDenied),
+      offline: warn && isOffline && (libraryPending || Object.values(manifest.entries).some(entry =>
+        entry?.pendingCentralSync && entry.principalScope === owner)),
+    });
+    if (!allowed && ui.dataSafetyHealthButton) {
+      ui.dataSafetyStatus.textContent = "";
+      ui.dataSafetyStatus.removeAttribute("title");
+      ui.dataSafetyStatus.classList.remove("is-error", "is-backed-up");
+      return;
+    }
     ui.dataSafetyStatus.classList.toggle("is-error", Boolean((error && !cacheNotice) || centralError));
     ui.dataSafetyStatus.classList.toggle(
       "is-backed-up",
@@ -834,9 +852,11 @@ export function createDataSafetyRuntimeService(deps = {}) {
   }
 
   async function exportBackup() {
+    if (!canManageBackups()) return;
     try {
       const scope = getCentralStateBridge()?.getReadScope?.();
       const libraryRecovery = await getCentralStateBridge()?.exportLibraryRecovery?.();
+      if (!canManageBackups()) return;
       if (scope !== getCentralStateBridge()?.getReadScope?.()) throw new Error("Account changed during export.");
       const backup = createBackupEnvelope("manual-export");
       if (libraryRecovery) backup.libraryRecovery = libraryRecovery;
@@ -872,7 +892,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
   }
 
   async function importBackupFile(file) {
-    if (!file) return;
+    if (!file || !canManageBackups()) return;
     const scope = getCentralStateBridge()?.getReadScope?.() || "";
     const epoch = historyAccountEpoch;
     let backup;
@@ -880,6 +900,10 @@ export function createDataSafetyRuntimeService(deps = {}) {
       backup = JSON.parse(await file.text());
     } catch {
       win.alert?.("That file is not a valid Football Science backup.");
+      return;
+    }
+    if (!canManageBackups() || epoch !== historyAccountEpoch) {
+      win.alert?.("Backup not restored. Account, team or access changed.");
       return;
     }
     const storage = getStorageFromBackup(backup);
@@ -903,6 +927,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
       return;
     }
     const isCurrent = (bridge = getCentralStateBridge()) => epoch === historyAccountEpoch &&
+      canManageBackups() &&
       (bridge?.getReadScope?.() || "") === scope && (Boolean(scope) || typeof bridge?.getReadScope !== "function");
     const canRestore = () => {
       const bridge = getCentralStateBridge();
@@ -1124,7 +1149,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
     mutateManifest((manifest) => {
       manifest.lastSeenAt = getNow();
     });
-    const reviewStorage = () => openStorageHealth({
+    const reviewStorage = () => getHealthScope() && openStorageHealth({
       reviewStorage,
       hasSaveWarning: () => ui.dataSafetyStatus?.classList.contains("is-error"),
       getScoutingConflict: () => scoutingConflict(readManifest(), getCentralStateBridge()?.getStatus?.()),
@@ -1188,8 +1213,11 @@ export function createDataSafetyRuntimeService(deps = {}) {
             canPrepareRecoveryDraft: () => Boolean(getSnapshotReviewScope()) && canEditSessionPlanner() === true });
         } finally { win.removeEventListener?.("platform:user-change", invalidateOpening); }
       },
-      storageLabels, storageKey, getScope: () => getCentralStateBridge()?.getReadScope?.() || "",
+      storageLabels, storageKey,
     });
+    win.addEventListener?.("platform:user-change", refreshStatus);
+    win.addEventListener?.("online", queueStatusRefresh);
+    win.addEventListener?.("offline", queueStatusRefresh);
     ui.dataSafetyHealthButton?.addEventListener("click", reviewStorage);
     requestPersistentStorage();
     queueSnapshot("startup");
@@ -1198,7 +1226,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
     if (ui.dataSafetyHealthButton && win.document && databaseName === "football-science-data-safety-v1") {
       win.setTimeout(() => {
         import("./storage-forecast-monitor.mjs").then(({ monitorStorage }) => {
-          monitorStorage({ win, review: reviewStorage, getScope: () => getCentralStateBridge()?.getReadScope?.() || "" });
+          monitorStorage({ win, review: reviewStorage, getScope: getHealthScope });
         }).catch(() => {});
       }, 12000);
     }

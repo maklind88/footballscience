@@ -50,6 +50,7 @@ export async function verifyStorageGrowthLive(page) {
     const storage = new ProbeStorage(), key = 'football-player-profiles-v1', alerts = [];
     let centralWrites = 0;
     const runtime = createDataSafetyRuntimeService({
+      canManageBackups: () => true,
       win: { localStorage: storage, indexedDB, document: {}, crypto, location: { reload() { throw new Error('Unexpected reload'); } },
         confirm: () => true, alert: m => alerts.push(m), setTimeout: () => 1, clearTimeout() {}, addEventListener() {} },
       documentRef: {}, navigatorRef: {}, storageConstructor: ProbeStorage, databaseName: id,

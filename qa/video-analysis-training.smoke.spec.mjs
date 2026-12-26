@@ -666,7 +666,11 @@ for (const type of ["match", "training"]) test(`Video focus preserves playback a
   // Exercise the resizable fallback since native Chromium locks the screen size.
   await page.evaluate(() => { document.documentElement.requestFullscreen = () => Promise.reject(new Error("Denied")); });
   const mode = page.locator("[data-video-analysis-code-mode]");
+  const heading = page.locator(".video-analysis-player__bar h2");
+  const originalTitle = await heading.innerText();
   await mode.click();
+  await expect(heading).toHaveCount(0);
+  if (type === "training") await expect(page.locator(".video-analysis-player__bar .fs-active-drill")).toContainText("Rondo");
   expect(await page.evaluate(() => document.fullscreenElement === null)).toBe(true);
   const focus = page.getByRole("button", {name:"Video focus"});
   await expect(focus).toHaveAttribute("aria-pressed", "false");
@@ -686,6 +690,7 @@ for (const type of ["match", "training"]) test(`Video focus preserves playback a
   });
   await focus.click();
   await expect(focus).toHaveAttribute("aria-pressed","true");
+  await expect(heading).toHaveCount(0);
   await expect(first).toHaveAttribute("aria-pressed","true");
   await expect.poll(() => first.evaluate(el => getComputedStyle(el).backgroundColor !== getComputedStyle(el.nextElementSibling).backgroundColor)).toBe(true);
   await expect.poll(() => video.evaluate(el => el === window.originalPlayer && !el.paused && el.currentTime > 4)).toBe(true);
@@ -731,6 +736,7 @@ for (const type of ["match", "training"]) test(`Video focus preserves playback a
   expect(await video.evaluate(el => el === window.originalPlayer && el.paused)).toBe(true);
   expect(await video.evaluate(el => el.currentTime)).toBeCloseTo(pausedAt, 3);
   await mode.click();
+  await expect(heading).toHaveText(originalTitle);
   await mode.click();
   await expect(focus).toHaveAttribute("aria-pressed","false");
   expect(await saves(page)).toEqual([]);

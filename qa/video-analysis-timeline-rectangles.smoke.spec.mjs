@@ -186,6 +186,7 @@ for (const width of [1470, 390]) {
     await page.locator("[data-video-analysis-code-mode]").click();
     await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
     await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
+    await expect(page.locator(".video-analysis-player__bar h2")).toHaveCount(0);
     await expect.poll(async () => (await geometry()).blocks.every(block => Number.isFinite(block.markerWidth))).toBe(true);
     const code = await geometry();
     expectAligned(code);
@@ -206,10 +207,7 @@ for (const width of [1470, 390]) {
       const observations = page.locator('[data-fs-session="observations"]');
       await expect(observations).toBeVisible();
       await expect(observations).toBeDisabled();
-      const title = await page.locator(".video-analysis-player__bar h2").boundingBox();
-      expect(title.width).toBeGreaterThan(0);
-      expect(title.x + title.width).toBeLessThanOrEqual(width);
-      expect(title.y + title.height).toBeLessThanOrEqual((await observations.boundingBox()).y);
+      await expect(observations).toBeInViewport();
     }
     await phase.dblclick();
     const popup = page.locator("[data-video-analysis-clip-editor]");

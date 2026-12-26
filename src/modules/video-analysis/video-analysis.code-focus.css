@@ -90,13 +90,6 @@
     align-items: center;
     gap: 5px;
   }
-  & .fs-player-session h2 {
-    margin: 0;
-    font-size: 12px;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    overflow: hidden;
-  }
   & .fs-player-session :is(.fs-active-drill,.fs-plan-preview) {
     max-width: 64%;
     padding: 3px 5px;
@@ -147,7 +140,6 @@
       & .video-analysis-player-view-actions { grid-area: 1 / 4; }
       & .video-analysis-player__actions { grid-area: 1 / 5; }
       & .fs-active-drill { max-width: 100%; }
-      & .fs-player-session:has(.fs-active-drill) h2 { display:none; }
     }
   }
 }

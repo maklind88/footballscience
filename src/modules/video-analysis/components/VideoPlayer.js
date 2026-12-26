@@ -92,14 +92,14 @@ export function renderVideoPlayer(state = {}) {
   const playbackRate = normalizePlaybackRate(state.fsPlayer?.playbackRate || 1);
   const feeds = hasVideo ? renderMediaSecondaryFeeds(state) : "";
   const feedLabel = portablePlayback ? "Shared review" : feeds ? "Main camera" : "";
+  const exercise = activeTrainingExercise(state);
+  const session = codeModeActive ? exercise : `
+          <p class="video-analysis-kicker">FS Player</p>
+          <h2 title="${escapeHtml(title)}">${escapeHtml(title)}</h2>`;
   const bar = `
       <div class="video-analysis-player__bar">
-        <div class="fs-player-session">
-          ${codeModeActive ? "" : '<p class="video-analysis-kicker">FS Player</p>'}
-          <h2 title="${escapeHtml(title)}">${escapeHtml(title)}</h2>
-          ${codeModeActive ? activeTrainingExercise(state) : ""}
-        </div>
-        ${codeModeActive ? "" : activeTrainingExercise(state)}
+        ${session ? `<div class="fs-player-session">${session}</div>` : ""}
+        ${codeModeActive ? "" : exercise}
         ${renderPlayerHeaderActions(state, { hasVideo, showPermissionReconnect, needsReconnect, loadLabel, needsPrepare, showPrepared, canDisconnect })}
       </div>`;
   return `

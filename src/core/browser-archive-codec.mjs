@@ -39,6 +39,43 @@ function splitDrafts(body) {
   return pieces;
 }
 
+// Keep a sizeable module independent of the neighbours, timestamps and
+// recovery information. Slice the original JSON, including escaped strings,
+// without parsing, reordering or normalizing any module's contents.
+function splitEnvelope(row, text) {
+  if (Object.values(row.storage).some(value => typeof value === "string" && value.length >= 1024)) {
+    const images = [], values = [];
+    let position = 1, start = 0, offset = 0;
+    const append = end => {
+      const part = splitImages(text.slice(start, end));
+      for (const image of part.images) images.push({ offset: offset + image.offset, value: image.value });
+      if (part.body) values.push(part.body);
+      offset += part.body.length;
+      start = end;
+    };
+    for (const [name, field] of Object.entries(row)) {
+      position += JSON.stringify(name).length + 1;
+      if (name === "storage") break;
+      position += JSON.stringify(field).length + 1;
+    }
+    position++; // Opening brace of storage.
+    for (const [key, value] of Object.entries(row.storage)) {
+      position += JSON.stringify(key).length + 1;
+      const end = position + JSON.stringify(value).length;
+      if (typeof value === "string" && value.length >= 1024) {
+        append(position);
+        append(end);
+      }
+      position = end + 1;
+    }
+    append(text.length);
+    if (values.length + images.length <= 1024) return { values, images };
+  }
+  // Preserve the old layout for tiny envelopes or too many references.
+  const { body, images } = splitImages(text);
+  return { values: splitDrafts(body), images };
+}
+
 // A per-run FIFO avoids recompressing the very same image hundreds of times.
 // This is only a performance hint. A transaction compares every referenced block.
 export function createArchiveEncoder(scope) {
@@ -66,8 +103,7 @@ export function createArchiveEncoder(scope) {
   return async row => {
     const text = serialize(row);
     ensure(scope && row.saveContext.scope === scope);
-    const { body, images } = splitImages(text);
-    const values = splitDrafts(body);
+    const { values, images } = splitEnvelope(row, text);
     ensure(images.length + values.length <= 1024);
     const blocks = new Map();
     async function reference(kind, value) {

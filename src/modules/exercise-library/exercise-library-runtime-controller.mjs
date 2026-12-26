@@ -1,4 +1,5 @@
 import { isSpecializedLibraryExercise } from "./exercise-library-state.mjs";
+import { getLibraryEditDrawing } from "./exercise-library-edit-draft.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { createExerciseLibraryStorageController } from "./exercise-library-storage-controller.mjs";
 import { createExerciseLibraryFilters } from "./exercise-library-filters.mjs";
@@ -77,11 +78,13 @@ export function createExerciseLibraryRuntimeController(options = {}) {
     const currentId = state().editExerciseId;
     if (!currentId) return null;
     const exercise = getSessionPlannerLibraryExerciseById(currentId);
-    if (!exercise || isSpecializedLibraryExercise(exercise) || isSessionPlannerLibraryExerciseArchived(exercise)) {
+    const retained = retainedLibraryEdit?.id === currentId ? retainedLibraryEdit : null;
+    if (!exercise || isSpecializedLibraryExercise(exercise) || isSessionPlannerLibraryExerciseArchived(exercise)
+      || (retained && retained.scope !== win.footballScienceCentralState?.getReadScope?.())) {
       setUiState({ editExerciseId: "" });
       return null;
     }
-    return exercise;
+    return retained?.view ?? exercise;
   }
 
   function getSessionPlannerLibraryViewExercise() {
@@ -123,7 +126,7 @@ export function createExerciseLibraryRuntimeController(options = {}) {
   }
 
   async function cancelSessionPlannerLibraryExerciseEdit() {
-    const exercise = getSessionPlannerLibraryExerciseById(state().editExerciseId);
+    const exercise = getSessionPlannerLibraryEditExercise();
     if (
       exercise &&
       hasSessionPlannerLibraryExerciseEditChanges(exercise) &&
@@ -143,12 +146,14 @@ export function createExerciseLibraryRuntimeController(options = {}) {
   }
 
   function getSessionPlannerLibraryExerciseEditFields() {
+    const workspace = getUi().sessionPlannerWorkspace;
+    const dialog = workspace?.querySelector?.("[data-session-library-edit-dialog]");
     const fields = {};
-    getUi().sessionPlannerWorkspace?.querySelectorAll("[data-session-library-edit-field]").forEach((field) => {
+    (dialog || workspace)?.querySelectorAll("[data-session-library-edit-field]").forEach((field) => {
       const key = field.dataset.sessionLibraryEditField;
       if (key) fields[key] = field.value ?? "";
     });
-    return fields;
+    return { ...fields, ...getLibraryEditDrawing(dialog) };
   }
 
   function hasSessionPlannerLibraryExerciseEditChanges(exercise = {}, editFields = getSessionPlannerLibraryExerciseEditFields()) {

@@ -87,11 +87,7 @@ export function createExerciseLibraryDetailsRenderer({
   function renderEditPanel(exercise) {
     return `
     <div class="session-library-edit-panel">
-      <div class="session-library-edit-head">
-        <span>Edit exercise</span>
-        <strong>${escapeHtml(exercise.title || "Untitled Exercise")}</strong>
-      </div>
-      ${renderEditSection("Identity", [
+      ${renderEditSection("Exercise details", [
         renderEditField(exercise, "title", "Title", { long: false }),
         renderEditField(exercise, "tags", "Tags", { long: false }),
         renderEditField(exercise, "phase", "Phase", { long: false }),
@@ -115,29 +111,6 @@ export function createExerciseLibraryDetailsRenderer({
       ${renderEditSection("Coaching", [
         renderEditField(exercise, "principles", "Principles & Coaching Points", { rows: 4 }),
       ])}
-      <div class="session-library-preview-actions">
-        <button
-          type="button"
-          class="session-library-use-button"
-          data-session-save-library-edit="${escapeHtml(exercise.id)}"
-        >
-          Save changes
-        </button>
-        <button
-          type="button"
-          class="session-library-secondary-button"
-          data-session-save-library-edit-copy="${escapeHtml(exercise.id)}"
-        >
-          Save as copy
-        </button>
-        <button
-          type="button"
-          class="session-library-secondary-button"
-          data-session-cancel-library-edit
-        >
-          Cancel
-        </button>
-      </div>
     </div>
   `;
   }
@@ -147,16 +120,37 @@ export function createExerciseLibraryDetailsRenderer({
       return "";
     }
     return `
-    <div class="session-library-edit-dialog-backdrop" data-session-library-edit-dialog>
+    <div class="session-library-edit-dialog-backdrop" data-session-library-edit-dialog="${escapeHtml(exercise.id)}">
       <section class="session-library-edit-dialog" role="dialog" aria-modal="true" aria-label="Edit library exercise">
         <header class="session-library-edit-dialog-head">
           <div>
-            <span>Library edit</span>
+            <span>Exercise Library</span>
             <h3>${escapeHtml(exercise.title || "Untitled Exercise")}</h3>
           </div>
-          <button type="button" class="session-library-close-button" data-session-cancel-library-edit aria-label="Close edit">Close</button>
+          <button type="button" data-session-cancel-library-edit aria-label="Close edit" title="Close">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg>
+          </button>
         </header>
-        ${renderEditPanel(exercise)}
+        <div class="session-library-edit-content">
+          ${renderEditPanel(exercise)}
+          <section class="session-library-edit-drawing" aria-label="Exercise diagram">
+            <header>
+              <strong>Diagram</strong>
+              <button type="button" data-session-edit-library-diagram>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m15 5 4 4M4 20l5-1L21 7a2.83 2.83 0 0 0-4-4L5 15z"/>
+                </svg>
+                Edit diagram
+              </button>
+            </header>
+            <div data-session-library-edit-preview></div>
+          </section>
+        </div>
+        <footer class="session-library-edit-actions">
+          <button type="button" data-session-cancel-library-edit>Cancel</button>
+          <button type="button" data-session-save-library-edit-copy="${escapeHtml(exercise.id)}">Save as copy</button>
+          <button type="button" data-session-save-library-edit="${escapeHtml(exercise.id)}">Save changes</button>
+        </footer>
       </section>
     </div>
   `;

@@ -263,7 +263,13 @@ export function createSessionPlannerVisualRenderer(options = {}) {
               </button>
               <span role="status"></span>
             </div>` : ""}
-          <button type="button" class="session-library-close-button" data-session-close-tacticalboard aria-label="Close tacticalboard">Close</button>
+          ${options.libraryDrawing ? `
+            <div class="session-library-drawing-actions">
+              <span role="status" data-drawing-status></span>
+              <button type="button" class="session-library-close-button" data-library-cancel-drawing>Cancel</button>
+              <button type="button" class="session-library-close-button" data-session-close-tacticalboard title="Use drawing in the library draft">Done</button>
+            </div>` : `
+            <button type="button" class="session-library-close-button" data-session-close-tacticalboard aria-label="Close tacticalboard">Close</button>`}
         </header>
         ${renderTacticalPlaybackControls(tacticalFrames, activeFrameId, escapeHtml)}
         <div class="session-tacticalboard-layout">

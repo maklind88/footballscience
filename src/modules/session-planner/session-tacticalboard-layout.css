@@ -296,17 +296,93 @@
 }
 
 /* The layout has a definite height even when the tools stack above the pitch. */
-#sessionPlannerWorkspace .session-tacticalboard-layout:has(.session-training-view) {
+:is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-layout:has(.session-training-view) {
   container-type: size;
 }
 
-#sessionPlannerWorkspace .session-tacticalboard-canvas-wrap > .session-visual-board-editor {
+:is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-canvas-wrap > .session-visual-board-editor {
   min-width: 0;
   max-width: min(100%, var(--drawing-width, 100%));
   justify-self: center;
 }
 
-#sessionPlannerWorkspace .session-tacticalboard-canvas-wrap > .session-training-view.session-visual-board-editor {
+:is(#sessionPlannerWorkspace, .session-library-board-host) .session-tacticalboard-canvas-wrap > .session-training-view.session-visual-board-editor {
   width: min(100%, 48.5rem, (100cqh - 2rem) * var(--training-ratio));
   align-self: center;
+}
+
+.session-library-board-host {
+  position: fixed;
+  inset: 0;
+  z-index: 99990;
+}
+
+.session-library-board-host .session-tacticalboard-modal {
+  border-radius: 16px;
+  gap: .65rem;
+  background: var(--fs-panel-bg-strong);
+}
+
+.session-library-board-host .session-library-modal-head,
+.session-library-board-host .session-tacticalboard-title-with-pitch-status {
+  padding-block-end: 0;
+  min-width: 0;
+}
+
+.session-library-board-host .session-library-modal-head h2 {
+  font-size: clamp(1rem, 1.6vw, 1.45rem);
+  line-height: 1.2;
+  letter-spacing: -.025em;
+  color: var(--fs-text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-library-board-host .session-tactical-playback {
+  margin-bottom: 0;
+}
+
+.session-library-board-host .session-tacticalboard-modal select,
+.session-library-board-host .session-library-drawing-actions button {
+  color: var(--fs-text-strong);
+  background: var(--fs-control-bg);
+  border: 1px solid var(--fs-border-strong);
+  border-radius: 8px;
+  font-weight: 650;
+}
+
+.session-library-board-host .session-library-drawing-actions button {
+  font-size: .875rem;
+  min-height: 2.5rem;
+  padding: .5rem .9rem;
+}
+
+.session-library-board-host .session-library-modal-head .session-library-drawing-actions {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex: none;
+}
+
+.session-library-board-host .session-library-drawing-actions [data-session-close-tacticalboard] {
+  color: white;
+  background: #0065cf;
+  border-color: #0065cf;
+}
+
+.session-library-board-host [data-drawing-status]:not(:empty) {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  padding: .6rem 1rem;
+  border-radius: .55rem;
+  background: #13233a;
+  font-size: .84rem;
+  color: white;
+  text-transform: none;
+  z-index: 10;
 }

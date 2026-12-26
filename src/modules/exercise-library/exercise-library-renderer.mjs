@@ -351,10 +351,10 @@ ${escapeHtml(option.label)}
       }
     }
     if (editDialog) {
-      if (editExercise) {
-        editDialog.outerHTML = renderEditDialog(editExercise);
-      } else {
+      if (!editExercise) {
         editDialog.remove();
+      } else if (editDialog.dataset.sessionLibraryEditDialog !== editExercise.id) {
+        editDialog.outerHTML = renderEditDialog(editExercise);
       }
     } else if (libraryModal && editExercise) {
       libraryModal.insertAdjacentHTML("beforeend", renderEditDialog(editExercise));

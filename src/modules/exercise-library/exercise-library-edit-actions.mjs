@@ -1,4 +1,6 @@
 import { isSpecializedLibraryExercise } from "./exercise-library-state.mjs";
+import { libraryDrawingFields } from "./exercise-library-edit-draft.mjs";
+import { sameLibraryRecord } from "./library-save-protocol.mjs";
 
 export function createExerciseLibraryEditActions({
   canEdit, showToast, renderResults, getNow, getUserId, createStableId, isExerciseArchived,
@@ -45,7 +47,12 @@ export function createExerciseLibraryEditActions({
   }
 
   function hasExerciseEditChanges(exercise = {}, editFields = getEditFields()) {
-    return JSON.stringify(getExerciseComparableSnapshot(exercise)) !== JSON.stringify(getExerciseEditSnapshot(editFields));
+    return JSON.stringify(getExerciseComparableSnapshot(exercise)) !== JSON.stringify(getExerciseEditSnapshot(editFields))
+      || Object.entries(libraryDrawingFields(editFields)).some(([key, value]) => !sameLibraryRecord(value, exercise[key]));
+  }
+
+  function getExerciseChanges(fields) {
+    return { ...getExerciseEditSnapshot(fields), ...libraryDrawingFields(fields) };
   }
 
   function duplicateExercise(exerciseId) {
@@ -107,7 +114,7 @@ export function createExerciseLibraryEditActions({
       return;
     }
     const editFields = getEditFields();
-    const nextSnapshot = getExerciseEditSnapshot(editFields);
+    const nextSnapshot = getExerciseChanges(editFields);
     const nextTitle = nextSnapshot.title || "Untitled Exercise";
     const titleConflict = getExercises().some(
       (item) => item.id !== exercise.id && !isSpecializedLibraryExercise(item) && normalizeTitle(item.title) === normalizeTitle(nextTitle)
@@ -156,7 +163,7 @@ export function createExerciseLibraryEditActions({
     if (!exercise || isSpecializedLibraryExercise(exercise) || isExerciseArchived(exercise)) {
       return;
     }
-    const nextSnapshot = getExerciseEditSnapshot(getEditFields());
+    const nextSnapshot = getExerciseChanges(getEditFields());
     const requestedTitle = nextSnapshot.title || exercise.title || "Untitled Exercise";
     const copyTitle = getUniqueTitle(
       normalizeTitle(requestedTitle) === normalizeTitle(exercise.title) ? `${requestedTitle} Copy` : requestedTitle

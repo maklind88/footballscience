@@ -1,0 +1,198 @@
+#sessionPlannerWorkspace [data-session-library-edit-dialog] {
+  --edit-space: clamp(.875rem, 1.6vw, 1.5rem);
+  inset: 0;
+  padding: clamp(.5rem, 2vw, 1.75rem);
+  border-radius: 0;
+  background: var(--fs-overlay);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+[data-session-library-edit-dialog] > .session-library-edit-dialog {
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  width: min(100%, 80rem);
+  height: min(100%, 57rem);
+  max-height: 100%;
+  border-radius: 16px;
+  border-color: var(--fs-border);
+  background: var(--fs-panel-bg-strong);
+  overflow: hidden;
+}
+
+[data-session-library-edit-dialog] .session-library-edit-dialog-head {
+  padding: .875rem var(--edit-space);
+  border-bottom: 1px solid var(--fs-border);
+}
+
+[data-session-library-edit-dialog] .session-library-edit-dialog-head h3 {
+  margin-top: .25rem;
+  color: var(--fs-text-strong);
+  font-size: clamp(1.1rem, 1.65vw, 1.45rem);
+  line-height: 1.2;
+  letter-spacing: -.025em;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.session-library-edit-content {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1.08fr) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.session-library-edit-content .session-library-edit-panel {
+  align-content: start;
+  overflow: auto;
+  overscroll-behavior: contain;
+  gap: 1.1rem;
+  padding: var(--edit-space);
+}
+
+.session-library-edit-content .session-library-edit-section {
+  gap: .75rem;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.session-library-edit-content .session-library-edit-section + .session-library-edit-section {
+  border-top: 1px solid var(--fs-border);
+  padding-top: 1.1rem;
+}
+
+.session-library-edit-content .session-library-edit-section > span,
+.session-library-edit-drawing strong {
+  font-size: .975rem;
+  color: var(--fs-text-strong);
+  line-height: 1.25;
+  letter-spacing: -.015em;
+  font-weight: 700;
+  text-transform: none;
+}
+
+.session-library-edit-content .session-library-edit-grid {
+  gap: .875rem;
+}
+
+[data-session-library-edit-dialog] :is(.session-library-edit-field, .session-library-edit-dialog-head) span {
+  color: var(--fs-text-muted);
+  font-size: .7125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+
+.session-library-edit-content .session-library-edit-field :is(input, textarea) {
+  min-width: 0;
+  font-size: .9rem;
+  font-weight: 500;
+  line-height: 1.45;
+  padding: .58rem .7rem;
+  background: var(--fs-input-bg);
+  border-color: var(--fs-input-border);
+  color: var(--fs-text);
+  border-radius: 8px;
+}
+
+.session-library-edit-content .session-library-edit-field :is(input, textarea):focus {
+  border-color: var(--fs-accent);
+  box-shadow: 0 0 0 3px var(--fs-focus-ring);
+}
+
+.session-library-edit-drawing {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  padding: var(--edit-space);
+  gap: .75rem;
+  border-left: 1px solid var(--fs-border);
+  background: var(--fs-control-muted);
+}
+
+.session-library-edit-drawing > header,
+.session-library-edit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .55rem;
+}
+
+.session-library-edit-actions {
+  padding: .75rem var(--edit-space);
+  border-top: 1px solid var(--fs-border);
+}
+
+.session-library-edit-actions > :first-child {
+  margin-inline-end: auto;
+}
+
+#sessionPlannerWorkspace [data-session-library-edit-dialog] :is(.session-library-edit-actions, .session-library-edit-dialog-head, .session-library-edit-drawing > header) button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  min-height: 2.5rem;
+  padding: .5rem .9rem;
+  font-size: .875rem;
+  line-height: 1.2;
+  font-weight: 650;
+  color: var(--fs-text-strong);
+  background: var(--fs-button-bg);
+  border: 1px solid var(--fs-border-strong);
+  border-radius: 8px;
+  box-shadow: none;
+  transform: none;
+}
+
+#sessionPlannerWorkspace [data-session-library-edit-dialog] .session-library-edit-dialog-head button {
+  width: 2.5rem;
+  padding: 0;
+}
+
+[data-session-library-edit-dialog] .session-library-edit-dialog-head svg {
+  flex-shrink: 0;
+}
+
+[data-session-library-edit-preview] .session-readonly-controls {
+  justify-content: center;
+}
+
+#sessionPlannerWorkspace [data-session-library-edit-dialog] :is(.session-library-edit-actions, .session-library-edit-dialog-head) button:hover {
+  background: var(--fs-button-bg-hover);
+}
+
+#sessionPlannerWorkspace [data-session-library-edit-dialog] :is(.session-library-edit-actions, .session-library-edit-drawing > header) button:is([data-session-save-library-edit], [data-session-edit-library-diagram]) {
+  background: var(--fs-control-action);
+  color: var(--fs-control-action-text);
+  border-color: transparent;
+}
+
+#sessionPlannerWorkspace [data-session-library-edit-dialog] :is(.session-library-edit-actions, .session-library-edit-drawing > header) button:is([data-session-save-library-edit], [data-session-edit-library-diagram]):hover {
+  background: var(--fs-control-action-hover);
+}
+
+@media (max-width: 760px) {
+  #sessionPlannerWorkspace [data-session-library-edit-dialog] { padding: 0; }
+  [data-session-library-edit-dialog] > .session-library-edit-dialog { border-radius: 0; }
+  .session-library-edit-content {
+    grid-template: auto auto / minmax(0, 1fr);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .session-library-edit-content .session-library-edit-panel { overflow: visible; }
+  .session-library-edit-drawing {
+    grid-row: 1;
+    border: 0;
+    border-bottom: 1px solid var(--fs-border);
+    height: clamp(18rem, 47dvh, 26rem);
+  }
+  .session-library-edit-actions { gap: .35rem; }
+  #sessionPlannerWorkspace [data-session-library-edit-dialog] .session-library-edit-actions button {
+    padding: .55rem clamp(.3rem, 1.7vw, .8rem);
+    font-size: clamp(.75rem, 3.3vw, .875rem);
+  }
+}

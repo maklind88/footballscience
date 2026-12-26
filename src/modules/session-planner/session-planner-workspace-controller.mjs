@@ -298,6 +298,7 @@ export function createSessionPlannerWorkspaceController(deps = {}) {
     renderSessionPlannerWorkspace,
   });
   const view = createSessionPlannerWorkspaceView({
+    confirmSessionPlannerAction, getSessionPlannerPlayerBoardProfileState, renderSessionPlannerExerciseVisual,
     canEditWarmUp, deps, getGoalkeeperPlanningData,
     getSessionPlannerDateLabel, getSessionPlannerHistoryPanelContext, getSessionPlannerSelectedBlock,
     getSessionPlannerSelectedSession, goalkeeperPlan, loadSessionPlannerHistory, local,

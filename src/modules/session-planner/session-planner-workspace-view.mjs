@@ -2,7 +2,9 @@ import { createSessionPlannerLeaderboardAwardAction } from "./session-planner-le
 import { retainGoalkeeperChoices } from "./session-goalkeeper-exercise-fields.mjs";
 import { bindPlayerSharingControl } from "./session-player-sharing-control.mjs";
 import { prepareTacticalViewport } from "./session-planner-tactical-viewport.mjs";
+import { prepareLibraryEdit } from "./session-library-edit-view.mjs";
 export function createSessionPlannerWorkspaceView({
+  confirmSessionPlannerAction, getSessionPlannerPlayerBoardProfileState, renderSessionPlannerExerciseVisual,
   canEditWarmUp, deps, getGoalkeeperPlanningData,
   getSessionPlannerDateLabel, getSessionPlannerHistoryPanelContext, getSessionPlannerSelectedBlock,
   getSessionPlannerSelectedSession, goalkeeperPlan, loadSessionPlannerHistory, local,
@@ -43,11 +45,17 @@ export function createSessionPlannerWorkspaceView({
       ? deps.getPlayerPlanEvent?.(session.date) : null;
     const focusSharing = previousRenderedSelectedDate === session.date &&
       ui.sessionPlannerWorkspace.querySelector("[data-session-player-sharing]:focus");
-    const libraryPreview = local.sessionPlannerLibraryOpen && local.sessionPlannerLibraryViewExerciseId
-      ? deps.getSessionPlannerLibraryViewExercise?.() : null;
+    const edit = local.sessionPlannerLibraryOpen && local.sessionPlannerLibraryEditExerciseId && isAdmin
+      ? prepareLibraryEdit({
+          workspace: ui.sessionPlannerWorkspace, getExercise: deps.getSessionPlannerLibraryEditExercise,
+          canEditSessionPlanner, confirmSessionPlannerAction, getPlayerProfilesState: getSessionPlannerPlayerBoardProfileState,
+          playback: readonlyPlaybackController, renderVisual: renderSessionPlannerExerciseVisual,
+        }) : null;
+    const libraryPreview = edit?.preview || (local.sessionPlannerLibraryOpen && local.sessionPlannerLibraryViewExerciseId
+      ? deps.getSessionPlannerLibraryViewExercise?.() : null);
     const retainedPreview = readonlyPlaybackController.retain(
       local.sessionPlannerVisualPreviewOpen ? block : libraryPreview,
-      libraryPreview ? `library-${libraryPreview.id}` : `${local.sessionPlannerState.selectedDate}:${block?.id}`,
+      edit?.key || (libraryPreview ? `library-${libraryPreview.id}` : `${local.sessionPlannerState.selectedDate}:${block?.id}`),
     );
     const retainedPreviewFocus = retainedPreview?.contains(document.activeElement) ? document.activeElement : null;
     const selectedDateLabel = getSessionPlannerDateLabel(local.sessionPlannerState.selectedDate, {
@@ -110,6 +118,7 @@ export function createSessionPlannerWorkspaceView({
       sessionTitle,
       sessionTotalMinutes,
     });
+    edit?.mount();
     restoreGKChoices?.();
     bindPlayerSharingControl({
       deps, session, event: playerPlanEvent, getSession: getSessionPlannerSelectedSession,
@@ -145,7 +154,7 @@ export function createSessionPlannerWorkspaceView({
     tacticalPlaybackController.mount();
     tacticalRosterController.mount();
     restorePitch?.();
-    if (retainedPreview) {
+    if (retainedPreview && !edit) {
       ui.sessionPlannerWorkspace.querySelector("[data-session-readonly-playback]")?.replaceWith(retainedPreview);
       retainedPreviewFocus?.focus({ preventScroll: true });
     }

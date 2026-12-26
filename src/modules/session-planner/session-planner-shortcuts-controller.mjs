@@ -50,7 +50,8 @@ export function createSessionPlannerTacticalShortcutController(deps = {}) {
   function handleKeydown(event) {
     if (!shouldHandleShortcut(event)) return;
     const isTextEditingTarget = isShortcutTextEditingTarget(event.target);
-    const isUndoShortcut = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z";
+    // Shift+Z must reach the workspace's redo handler during the bubble phase.
+    const isUndoShortcut = (event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "z";
     const isCopyShortcut = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "c";
     const isPasteShortcut = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "v";
     const isDeleteKey = event.key === "Backspace" || event.key === "Delete";
@@ -212,6 +213,7 @@ export function bindSessionPlannerWorkspaceKeydownController(deps = {}) {
     }
     if (
       isTacticalboardOpen() &&
+      !isTextEditingTarget &&
       (event.metaKey || event.ctrlKey) &&
       event.key.toLowerCase() === "z"
     ) {

@@ -19,6 +19,7 @@ function selectedSessionPatch(state, item) {
     nativePlaybackReady: false,
     bridgeFallbackRecommended: false,
     localFileHandleIdentity: null,
+    folderPairing: "",
     playbackPreparation: { active: false, token: "" },
     mediaProduction: createInitialMediaProductionState(),
     timelineWorkspace: createDefaultTimelineWorkspace(item.match?.id),

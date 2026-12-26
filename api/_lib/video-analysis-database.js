@@ -1,6 +1,7 @@
 const { createHash } = require("node:crypto");
 const { matchBench } = require("./video-analysis-bench.js");
 const { playlistSharing } = require("./video-analysis-playlist-sharing.js");
+const { localPlaybackTicket } = require("./video-analysis-local-playback.js");
 const { parseJsonBody, sendJson } = require("./supabase-admin.js");
 const {
   MAX_BODY_BYTES,
@@ -1011,6 +1012,12 @@ function statusPayload(actor) {
 async function handleVideoAnalysisRequest(req, res, actor) {
   const url = new URL(req.url || "/api/video-analysis", "https://footballscience.local");
   const playlistAction = url.searchParams.get("action");
+  if (playlistAction === "local-playback-ticket") {
+    res.setHeader("Cache-Control", "private, no-store");
+    if (req.method !== "GET") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+    const result = await localPlaybackTicket(Object.fromEntries(url.searchParams), actor);
+    return sendJson(res, result.ok ? 200 : result.status, result.ok ? result.payload : { ok: false, reason: result.reason });
+  }
   if (["playlist-staff", "playlist-inbox", "playlist-review", "share-playlist"].includes(playlistAction)) {
     res.setHeader("Cache-Control", "private, no-store");
     const write = playlistAction === "share-playlist";

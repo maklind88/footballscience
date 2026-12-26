@@ -2,6 +2,7 @@ import { localVideoIdentifierForFile } from "../services/localVideoBridgeService
 import { getVideoHandle, saveVideoHandle, verifyPermission } from "../services/localVideoHandleStore.js";
 import { buildLocalVideoHandleIdentity, pickLocalVideoFile } from "../services/localVideoSessionService.js";
 import { activeMediaAngle } from "../services/mediaProductionService.js";
+import { companionPlayback } from "../services/companionPlayback.js";
 
 function matchesVideo(state, clip) {
   return Boolean(clip.matchId && clip.videoId && state.match?.id === clip.matchId && state.video?.id === clip.videoId);
@@ -85,12 +86,21 @@ export function createClipReviewSources(win, getState, getContext) {
     const expected = expectedIdentifier(state, clip);
     if (!expected || playbackState(state, clip, true).videoRef) return;
     const identity = handleIdentity(clip, expected);
-    const record = await getVideoHandle(identity, win);
-    if (!record?.handle || record.videoId !== clip.videoId || record.matchId !== clip.matchId
-      || record.localVideoIdentifier !== expected || record.organizationId !== identity.organizationId
-      || record.teamId !== identity.teamId || record.userId !== identity.userId
-      || await verifyPermission(record.handle) !== "granted" || !isCurrent()) return;
-    await connect(await record.handle.getFile(), clip, isCurrent);
+    try {
+      const record = await getVideoHandle(identity, win);
+      if (record?.handle && record.videoId === clip.videoId && record.matchId === clip.matchId
+        && record.localVideoIdentifier === expected && record.organizationId === identity.organizationId
+        && record.teamId === identity.teamId && record.userId === identity.userId
+        && await verifyPermission(record.handle) === "granted" && isCurrent()) {
+        await connect(await record.handle.getFile(), clip, isCurrent);
+        return;
+      }
+    } catch { /* A missing local handle can still be available through Companion. */ }
+    const result = await companionPlayback(getContext(), {
+      matchId: clip.matchId, videoId: clip.videoId, identifier: expected,
+      durationMs: clip.videoDurationMs, displayName: clip.videoTitle,
+    }, isCurrent);
+    if (result?.reference && isCurrent() && !references.has(clip.videoId)) references.set(clip.videoId, result.reference);
   }
 
   return {

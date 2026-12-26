@@ -7,6 +7,10 @@ export function createVideoRepository(context = {}) {
     status() {
       return requestJson(buildVideoAnalysisApiUrl("status"), { method: "GET" });
     },
+    localPlaybackTicket({ device, challenge, matchId, videoId }, signal) {
+      return requestJson(buildVideoAnalysisApiUrl("local-playback-ticket", { device, challenge, matchId, videoId }),
+        { method: "GET", cache: "no-store", signal });
+    },
     createIdpSession(date, name) {
       const action = "create-idp-session";
       return requestJson(buildVideoAnalysisApiUrl(action), {

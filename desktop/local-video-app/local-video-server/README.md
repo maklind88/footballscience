@@ -27,6 +27,18 @@ The leading rendition is the progressive video. An ISO BMFF free box holds the o
 
 ## Start
 
+### Optional Mac video folder
+
+On the local Mac, with the updated Companion installed, run these from this directory:
+
+1. `node video-folder.mjs add "/absolute/path/to/videos"` opts in one existing folder (including up to three nested levels). No video is moved, uploaded or copied.
+2. Open a linked match without a browser handle at https://footballscience.xyz. Check the signed-in staff account. Only during setup the player shows its public Mac pairing fingerprint. Confirm it locally with `node video-folder.mjs approve <fingerprint>`. Reopen the match. Reload clients that had an older Companion session.
+3. `node video-folder.mjs forget` revokes the folder and all of its playback links, without touching originals. Repeat setup after a change of account, library, signing secret or parent directory. A rename within the same parent needs no action.
+
+The private local config records folder identity and the pinned account public-key fingerprint. An authenticated, team-scoped active video lookup signs a short-lived ticket bound to the local session. Only exact metadata identifiers are accepted; ambiguous matches, symlinks and replaced files are refused. The browser gets a time-limited range URL for playback, not a directory listing or path. Features requiring a File object still use the original file picker.
+
+### Local process
+
 ```bash
 node desktop/local-video-app/local-video-server/server.mjs
 ```

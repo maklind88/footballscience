@@ -48,7 +48,7 @@ export function renderVideoPlayer(state = {}) {
     )
   );
   const showPrepared = Boolean(hasVideo && preparedPlayback);
-  const needsReconnect = hasLinkedMetadata && ["linked-unavailable", "permission-needed"].includes(localStatus);
+  const needsReconnect = hasLinkedMetadata && !hasVideo;
   const showPermissionReconnect = localStatus === "permission-needed" && hasLinkedMetadata;
   const loadLabel = hasVideo ? "Change" : needsReconnect ? "Reconnect local file" : "Link local file";
   const emptyActionAttribute = showPermissionReconnect
@@ -113,10 +113,12 @@ export function renderVideoPlayer(state = {}) {
                 ${feedLabel && feedLabel !== title ? `<span>${feedLabel}</span>` : ""}
               </div>${feeds}`
             : `<div class="video-analysis-empty-video">
+                ${localStatus === "checking" ? '<span role="status">Finding video...</span>' : `
+                ${state.folderPairing && needsReconnect ? `<small>Mac pairing: ${escapeHtml(state.folderPairing)}</small>` : ""}
                 <button type="button" class="video-analysis-empty-video__button" ${emptyActionAttribute}>
                   ${playerHeaderIcon("camera")}
                   <span>${emptyActionLabel}</span>
-                </button>
+                </button>`}
               </div>`
         }
       </div>

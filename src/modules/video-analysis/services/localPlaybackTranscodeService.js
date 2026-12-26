@@ -65,6 +65,7 @@ export async function openLocalBridgeSession(baseUrl, options = {}) {
   const session = {
     sessionToken: String(payload.sessionToken),
     expiresAt: String(payload.expiresAt || ""),
+    ...(payload.folderPlayback ? { folderPlayback: payload.folderPlayback } : {}),
   };
   bridgeSessions.set(baseUrl, session);
   return session;

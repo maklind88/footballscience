@@ -12,6 +12,7 @@ import {
 import { revokeLocalVideoReference, createLocalVideoReference } from "./services/localVideoBridgeService.js";
 import { prepareLocalPlayerClipSource } from "./services/localMediaExportService.js";
 import { loadClips } from "./video-analysis.clip-list.js";
+import { companionPlayback } from "./services/companionPlayback.js";
 
 export function createMediaSelectionActions({ ensureRuntime, libraryController }) {
   function isFilePickerUserGestureError(error = {}) {
@@ -68,19 +69,38 @@ export function createMediaSelectionActions({ ensureRuntime, libraryController }
     const state = run.store.getState();
     const request = run.localVideoRestoreRequest = Symbol();
     const isCurrent = () => run.localVideoRestoreRequest === request && isSameVideoSession(state, run.store.getState());
+    const identifier = registeredVideoFileId(state);
+    const linked = Boolean(identifier && state.match?.id && state.video?.id);
     run.store.update((current) => ({
       ...current,
       status: "restoring-local-video",
+      ...(linked ? { localFileStatus: "checking", folderPairing: "" } : {}),
       message: options.silent ? current.message : "Restoring local file connection.",
       error: "",
       ...browserFileAccessCapabilities(context.win || window),
     }));
     try {
-      const result = await restoreLocalVideoHandleForState({
+      let result = await restoreLocalVideoHandleForState({
         state,
         context,
         requestReadPermission: Boolean(options.requestPermission),
+      }).catch(error => {
+        if (!linked) throw error;
+        return { ok: false, patch: localVideoStatusPatch("linked-unavailable", "Reconnect local file on this device") };
       });
+      if (!result.ok && linked && isCurrent()) {
+        const local = await companionPlayback(context, {
+          matchId: state.match.id, videoId: state.video.id, identifier,
+          displayName: state.source?.display_name || state.video.title,
+          durationMs: state.video.duration_ms || state.video.durationMs,
+        }, isCurrent);
+        if (local?.reference) {
+          result = { ok: true, reference: local.reference, patch: localVideoStatusPatch("restored", "Connected via FS Companion", {
+            localFileHandleIdentity: buildLocalVideoHandleIdentity(state, context),
+            nativePlaybackReady: false, bridgeFallbackRecommended: false, playbackPreparation: { active: false, token: "" },
+          }) };
+        } else if (local?.pairing) result.patch.folderPairing = local.pairing;
+      }
       if (!isCurrent()) {
         revokeLocalVideoReference(result.reference, context.win || window);
         return false;
@@ -102,7 +122,7 @@ export function createMediaSelectionActions({ ensureRuntime, libraryController }
           message: options.silent ? current.message : metadataPatch.video ? "Local file and video metadata restored." : "Local file connected on this device.",
           error: options.silent ? current.error : "",
         }));
-        if (run.store.getState().canEdit) {
+        if (run.store.getState().canEdit && !result.reference.folderPlayback) {
           void prepareLocalPlayerClipSource({ videoRef: result.reference, win: context.win || window, background: true }).catch(() => {});
         }
         return true;
@@ -119,6 +139,7 @@ export function createMediaSelectionActions({ ensureRuntime, libraryController }
       if (!isCurrent()) return false;
       run.store.setState({
         status: "error",
+        ...(linked ? { localFileStatus: "linked-unavailable" } : {}),
         message: "",
         error: error.message || "Could not restore the local file connection.",
         nativePlaybackReady: false,

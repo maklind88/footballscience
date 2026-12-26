@@ -11,6 +11,7 @@ import { createFfmpegEngine } from "./ffmpeg-engine.mjs";
 import { createMediaExportJobHandler } from "./media-export-job-handler.mjs";
 import { createMediaOverlayStore } from "./media-overlay-store.mjs";
 import { createPlaybackAssetHandler } from "./playback-asset-handler.mjs";
+import { createFolderPlayback } from "./folder-playback.mjs";
 import { createPortableUploadClient } from "./portable-upload-client.mjs";
 import { createPortableUploadJobHandler } from "./portable-upload-job-handler.mjs";
 import { createProcessingJobManager } from "./processing-job-manager.mjs";
@@ -138,6 +139,9 @@ export function createLocalVideoServer(options = {}) {
     return session;
   }
 
+  const folderPlayback = createFolderPlayback({
+    config, assets, authorizeSession, requestOrigin, corsHeaders, sendJson, folderConfig: options.folderConfig,
+  });
   const handlePlayback = createPlaybackAssetHandler({
     assets,
     config,
@@ -347,8 +351,13 @@ export function createLocalVideoServer(options = {}) {
       sendJson(request, response, config, 201, {
         ok: true,
         sessionToken: session.token,
+        ...await folderPlayback.sessionInfo(session),
         expiresAt: new Date(session.expiresAtMs).toISOString(),
       });
+      return;
+    }
+    if (url.pathname.startsWith("/folder/")) {
+      await folderPlayback.handle(request, url, response);
       return;
     }
     if (request.method === "GET" && url.pathname === "/capabilities") {

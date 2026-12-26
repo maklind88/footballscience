@@ -14,6 +14,7 @@ const migrations = [
   "20261203153015_player_wellness_body_report.sql",
   "20261224202056_player_wellness_sleep_and_score.sql",
   "20261226210924_player_connected_sleep.sql",
+  "20261226213822_player_phone_sleep.sql",
 ];
 const service = { role: "service_role", jwt: {} };
 const day = "(statement_timestamp() at time zone 'America/New_York')::date";
@@ -162,6 +163,44 @@ test("Sleep and season Wellness use the existing write-once player check-in", as
     const pain = await save(player(6, `, p_expected_day => ${day}, p_pain_areas => array['left-knee']`));
     assert.deepEqual(pain.entry.painAreas, ["left-knee"]);
     assert.equal(pain.entry.sleepMinutes, 0);
+  });
+
+  await t.test("phone sleep can be shared without Wellness and revoked across devices", async () => {
+    const version = tag => tag ? `'${tag}'` : "null";
+    const source = "oura_apple_health";
+    const call = (action, tag, extra = "") => `select public.player_phone_sleep('${id(9)}','p9','${action}',${version(tag)}${extra})`;
+    const start = (tag, via = source) => call("grant", tag, `,'${via}',null,null,1`);
+    const send = (tag, amount = 411, via = source, when = day) => call("sync", tag, `,'${via}',${when},${amount}`);
+    const selected = staff().replace("array['p4','imported']", "array['p9']");
+    for (const role of ["anon","authenticated"]) {
+      assert.equal(await statementOutcome(db, call("status"), { role, jwt: { sub: id(9) } }), "42501");
+    }
+    assert.equal(await statementOutcome(db, "select * from app_private.player_sleep_totals", service), "42501");
+    assert.equal((await read(call("status"), { ...service, jwt: { sub: id(4) } })).state, "unavailable");
+    const initial = await save(call("status"));
+    assert.equal(initial.source, undefined);
+    assert.equal((await save(send(initial.version))).state, "off");
+    assert.equal((await save(start(initial.version, "oura_manual"))).state, "invalid");
+    const grant = await save(start(initial.version));
+    assert.notEqual(grant.version, initial.version);
+    assert.equal((await save(send(grant.version, 0))).state, "invalid");
+    assert.equal((await save(send(grant.version, 412, source, day + "-1"))).state, "invalid");
+    assert.equal((await save(send(grant.version, 411, "oura_health_connect"))).state, "off");
+    for (const minutes of [411,411,413]) assert.equal((await save(send(grant.version, minutes))).minutes, minutes);
+    assert.equal((await read(player(9))).entry, null);
+    assert.deepEqual((await read(selected)).deviceSleep, [{ playerId: "p9", date: initial.date, sleepSource: source, sleepMinutes: 413 }]);
+    assert.deepEqual((await read(staff())).deviceSleep, []);
+    const revoked = await save(call("revoke", grant.version));
+    assert.equal(revoked.source, undefined);
+    assert.deepEqual((await read(selected)).deviceSleep, []);
+    assert.equal((await save(send(grant.version))).state, "changed");
+    assert.equal((await save(start(initial.version))).state, "changed");
+    const again = await save(start(revoked.version, "oura_health_connect"));
+    assert.deepEqual((await read(selected)).deviceSleep, []);
+    assert.equal((await save(send(again.version, 420, again.source))).minutes, 420);
+    await sql("update public.performance_player_accounts set linked_at=clock_timestamp() where player_id='p9'");
+    assert.deepEqual((await read(selected)).deviceSleep, []);
+    assert.equal((await save(send(again.version, 422, again.source))).state, "changed");
   });
 
   await t.test("device origin requires a bound player, exact minutes and a new response", async () => {

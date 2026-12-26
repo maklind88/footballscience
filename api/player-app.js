@@ -22,6 +22,7 @@ const operations = new Map([
   ["wellness-reminder-status", { methods: ["POST"], handler: require("../apps/player/server/wellness-reminders.cjs").status }],
   ["rpe-reminder-dispatch", { methods: ["GET"], handler: rpeReminders.dispatch }],
   ["gps-latest", { methods: ["GET"], handler: require("../apps/player/server/gps-latest.cjs") }],
+  ["phone-sleep", { methods: ["GET", "POST"], handler: require("../apps/player/server/phone-sleep.cjs") }],
   ["wellness", { methods: ["GET", "POST"], handler: require("../apps/player/server/wellness.cjs") }],
   ["position-focus", { methods: ["GET"], handler: require("../apps/player/server/position-focus.cjs") }],
   ["medical-participation", { methods: ["GET"], handler: require("../apps/player/server/medical-participation.cjs") }],

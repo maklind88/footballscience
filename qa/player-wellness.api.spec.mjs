@@ -1,5 +1,6 @@
 import { Readable } from "node:stream";
 import { expect, test } from "@playwright/test";
+import phone from "../apps/player/server/phone-sleep.cjs";
 import wellness from "../apps/player/server/wellness.cjs";
 import painAreaTaxonomy from "../api/_lib/wellness-pain-areas.cjs";
 import bodyReportTaxonomy from "../api/_lib/wellness-body-report.cjs";
@@ -31,7 +32,7 @@ async function request(method, options = {}) {
     setHeader(name, value) { responseHeaders[name.toLowerCase()] = value; },
     end(payload) { this.body = JSON.parse(payload); },
   };
-  const handler = wellness.createWellnessHandler({
+  const handler = (options.phone ? phone.createPhoneHandler : wellness.createWellnessHandler)({
     config: () => options.config !== false,
     now: () => new Date(submittedAt),
     bind: async (auth) => {
@@ -265,6 +266,28 @@ test("optional sleep is bound to the four ratings and returns only the player's 
   }
   expect(await request("POST", { body: { date, ...inputs, sleepMinutes: 455 },
     rpc: () => ({ date, entry: { ...inputs, submittedAt, sleepMinutes: 450 } }) })).toMatchObject({ status: 503 });
+});
+
+test("phone sleep only accepts active accounts and exact versioned commands", async () => {
+  const version = "a".repeat(32);
+  const source = "oura_health_connect";
+  const sync = { action: "sync", version, date, source, minutes: 465 };
+  const send = (body, options) => request("POST", { phone: true, body,
+    rpc: () => ({ version, date, ...(body.action === "revoke" ? {} : { source, minutes: 465 }), stages: "private" }), ...options });
+  const success = await send(sync);
+  expect(success.body).toEqual({ ok: true, date, version, source, minutes: 465 });
+  expect(success.calls[0]).toEqual({ name: "player_phone_sleep", fields: {
+    p_user_id: actor.id, p_player_id: playerId, p_day: date, p_version: version, p_source: source, p_action: "sync", p_minutes: 465,
+  } });
+  for (const extra of [{ minutes: 0 }, { minutes: 1.2 }, { playerId: "another" }, { stages: [] },
+    { source: "oura_csv" }, { version: null }, { date: "not-a-date" }]) {
+    expect(await send({ ...sync, ...extra })).toMatchObject({ status: 400, calls: [] });
+  }
+  expect((await send(sync, { roster: [] })).status).toBe(403);
+  expect((await send(sync, { binding: { ...binding, demo: true } })).status).toBe(403);
+  expect((await send({ action: "grant", version, source, terms: 1 })).status).toBe(200);
+  expect((await send({ action: "revoke", version }, { roster: [] })).status).toBe(200);
+  expect((await send(sync, { rpc: () => ({ state: "changed" }) })).status).toBe(409);
 });
 
 test("Connected Devices only accepts explicitly player-reported sleep on a full Wellness submission", async () => {

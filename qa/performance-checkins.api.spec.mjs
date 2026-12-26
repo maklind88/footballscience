@@ -353,6 +353,22 @@ test("only the authorized Performance detail loads individual sleep and season s
   expect(result.payload.wellness).toEqual([{ ...row, ...summary }, { ...row, date: future.date }]);
 });
 
+test("separate phone sleep remains scoped and never counts as a response", async () => {
+  const { renderPerformanceCheckins } = await import("../src/modules/performance/performance-checkins.mjs");
+  const row = { playerId: players[0].id, date: session.date, sleepSource: "oura_apple_health", sleepMinutes: 462 };
+  const rpc = async () => ({ rpe: [], linkedPlayerIds: [row.playerId], wellness: [], deviceSleep: [
+    { ...row, raw: "never" }, { ...row, playerId: "former" }, { ...row, sleepSource: "other" }, { ...row, sleepMinutes: 0 }] });
+  const result = await staffContracts.handleStaffCheckins({ scope, week, sources, includeWellnessSummary: true }, { now, rpc });
+  expect(result.payload.deviceSleep).toEqual([row]);
+  expect(result.payload.wellness).toEqual([]);
+  const html = renderPerformanceCheckins({ ...result.payload, date: session.date }, String);
+  expect(html).toContain("7h 42m");
+  expect(html).toContain("Oura via Apple Health");
+  expect(html).toContain("0 of ");
+  const rpe = await staffContracts.handleStaffCheckins({ scope, week, sources, rpeOnly: true }, { now, rpc });
+  expect(rpe.payload.deviceSleep).toBeUndefined();
+});
+
 test("Wellness attributes Oura to the confirmed sleep duration only", async () => {
   const { renderPerformanceCheckins } = await import("../src/modules/performance/performance-checkins.mjs");
   const show = (row, playerId = "") => renderPerformanceCheckins({

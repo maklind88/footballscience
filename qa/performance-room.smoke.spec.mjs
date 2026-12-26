@@ -800,6 +800,7 @@ test("staff follow up Wellness by Squad profile and open RPE for selected linked
         linkedPlayerIds: ["qa-player-a"],
         players: entries[squadKey].players,
         activities: entries[scheduleKey].events.filter(({ type }) => type !== "meeting"),
+        deviceSleep: [{ playerId: "qa-player-a", date: day, sleepMinutes: 462, sleepSource: "oura_health_connect" }],
         wellness: wellness.map((entry) => player === "qa-player-b" && entry.playerId === player
           ? { ...entry, painAreaLabels: ["Left knee", "Right calf"] } : entry),
         rpe: responses,
@@ -812,6 +813,9 @@ test("staff follow up Wellness by Squad profile and open RPE for selected linked
   await room.getByRole("button", { name: "Overview", exact: true }).click();
   await room.getByRole("button", { name: "Wellness & RPE", exact: true }).click();
   await expect(room.getByText("1 of 3 players recorded")).toBeVisible();
+  const deviceTable = room.getByRole("table", { name: "Shared sleep" });
+  await expect(deviceTable).toContainText("Oura via Health Connect");
+  await expect(deviceTable).toContainText("7h 42m");
   await expect(room.getByText("Squad average", { exact: true })).toBeVisible();
   expect(requests).toEqual([null]);
   await expect(room.getByRole("link", { name: /Player Profile/ })).toHaveAttribute("href", "https://player.footballscience.xyz/");
@@ -846,6 +850,7 @@ test("staff follow up Wellness by Squad profile and open RPE for selected linked
   await checkinPlayer.selectOption("qa-player-b");
   const reportedAreas = records.getByRole("list", { name: "Reported pain areas" });
   await expect(reportedAreas.getByRole("listitem")).toHaveText(["Left knee", "Right calf"]);
+  await expect(deviceTable).toHaveCount(0);
   await expect(records.getByText("−0.5 · 12 prior days")).toBeVisible();
   await expect(records.getByText("7h 45m")).toBeVisible();
   await expect(records.getByText("Oura · player entry")).toBeVisible();

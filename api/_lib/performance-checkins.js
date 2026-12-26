@@ -2,6 +2,7 @@ const { buildSupabaseKeyHeaders, readConfig } = require("./supabase-admin.js");
 const { canRateScheduledActivity } = require("./performance-rpe-schedule.js");
 const { normalizePerformancePainAreas, performancePainAreaLabels } = require("./wellness-pain-areas.cjs");
 
+const { staffSleep } = require("./player-phone-sleep.cjs");
 const { projectPlayerScore } = require("./wellness-player-score.cjs");
 
 const playerWellnessFields = ["sleepQuality", "stress", "fatigue", "soreness"];
@@ -176,6 +177,9 @@ async function handleStaffCheckins({ scope, week, sources, body, write, playerId
     const wellness = projectWellness(payload.wellness, selected, dates, { includePlayerResponses: true });
     return result(200, { ok: true, week, canManageAccounts: adminRoles.has(scope.actor.role),
       linkedPlayerIds: payload.linkedPlayerIds.filter((id) => selected.has(id)), players, activities: [...activities.values()],
+      ...(includeWellnessSummary && payload.deviceSleep ? {
+        deviceSleep: staffSleep(payload.deviceSleep, selected, dates, payload.linkedPlayerIds),
+      } : {}),
       wellness: await withReportedPainAreas(wellness, scope, week, playerId, dates, rpc),
       rpe,
     });

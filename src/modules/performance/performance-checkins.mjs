@@ -34,6 +34,7 @@ export function createPerformanceCheckins(api, render) {
         Object.assign(state, data, {
           phase: "ready",
           players: players.filter(({ id }) => squad.has(id)),
+          deviceSleep: (data.deviceSleep || []).filter(({ playerId }) => squad.has(playerId)),
           wellness: wellness.filter(({ playerId }) => squad.has(playerId)),
           rpe: rpe.filter(({ playerId }) => squad.has(playerId)),
           linkedPlayerIds: linkedPlayerIds.filter((id) => squad.has(id)),
@@ -131,6 +132,21 @@ function renderWellnessResults(row, hasPlayerResponses, hasImports, escape) {
   return `${hasPlayerResponses ? `<td>${score}</td><td>${average}</td>` : ""}
     ${hasImports ? `<td>${player ? "—" : text(row.score, escape)}</td>` : ""}
     <td>${duration}${origin ? `<small>${origin}</small>` : ""}</td>`;
+}
+
+function renderPhoneSleep({ deviceSleep = [], players, playerId, date }, escape) {
+  const names = new Map(players.map(p => [p.id, p.name]));
+  const rows = deviceSleep.filter(r => names.has(r.playerId) && (playerId ? r.playerId === playerId : r.date === date));
+  if (!rows.length) return "";
+  return `<section class="pr-checkin-section pr-panel">
+    <header class="pr-panel-head"><div><h2>Sleep · Connected Devices</h2>
+      <p>Shared separately by players. Excluded from Wellness scores and response counts.</p></div></header>
+    <div class="pr-table-wrap"><table class="pr-table pr-checkin-table" aria-label="Shared sleep">
+    <thead><tr><th scope="col">${playerId ? "Day" : "Player"}</th><th scope="col">Total sleep</th><th scope="col">Source</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><th scope="row">${escape(playerId ? dateLabel(r.date) : names.get(r.playerId))}</th>
+      <td>${Math.floor(r.sleepMinutes / 60)}h ${r.sleepMinutes % 60}m</td>
+      <td>${r.sleepSource === "oura_apple_health" ? "Oura via Apple Health" : "Oura via Health Connect"}</td></tr>`).join("")}
+    </tbody></table></div></section>`;
 }
 
 function renderWellness({ wellness, players, playerId, date }, escape) {
@@ -231,6 +247,7 @@ export function renderPerformanceCheckins(view, escape) {
     <button type="button" class="pr-source" data-pr-action="checkins-refresh" data-pr-focus="checkins-refresh">Refresh responses</button>
   </div>
   <p class="pr-footnote" role="status">${escape(view.saving ? "Saving…" : view.message)}</p>
+  ${renderPhoneSleep(view, escape)}
   <div class="pr-checkin-layout">${renderWellness(view, escape)}${renderRpe({ ...view, players: view.players.filter(({ id }) => !view.playerId || id === view.playerId) }, escape)}</div>
   ${renderAccount(view, escape)}`;
 }

@@ -1,5 +1,6 @@
 import {
   findVideoLibraryItem,
+  isIdpSession,
   mergeScheduleCandidates,
   normalizeContextScheduleCandidates,
 } from "./services/videoLibraryService.js";
@@ -116,6 +117,23 @@ export function createVideoLibraryController(deps = {}) {
     }
   }
 
+  async function createIdpSession(date, name, withVideo, context) {
+    const run = ensureRuntime(context);
+    const state = run.store.getState();
+    if (!state.canEdit) throw new Error("You cannot add sessions.");
+    if (withVideo && (state.timelineWorkspace?.dirtyTimelineIds?.length || state.timelineWorkspace?.saveStatus === "saving")) {
+      throw new Error("Save the pending timeline changes before switching videos.");
+    }
+    const { match } = await run.videos.createIdpSession(date, name);
+    if (!match?.id || !isIdpSession(match)) throw new Error("Could not confirm the IDP session.");
+    if (run !== getRuntime()) return;
+    run.store.update(current => ({
+      ...current,
+      library: { ...current.library, matches: [match, ...current.library.matches.filter(row => row.id !== match.id)] },
+    }));
+    if (withVideo && run.store.getState().canEdit && await openLibraryItem("match:" + match.id, context)) return match.id;
+  }
+
   async function openLibraryItem(itemKey = "", context = {}, options = {}) {
     const run = ensureRuntime(context);
     const item = findVideoLibraryItem(run.store.getState(), itemKey);
@@ -177,6 +195,7 @@ export function createVideoLibraryController(deps = {}) {
       )),
     }));
     scrollWorkspaceTop(context);
+    if (isIdpSession(item.match) && !item.hasVideo) return true;
     // Tags are server metadata; they do not depend on permission to read a local recording.
     const clips = loadClips();
     if (activeTab !== "presentation" && (!openingSameSession || !previous)) {
@@ -277,6 +296,7 @@ export function createVideoLibraryController(deps = {}) {
 
   return Object.freeze({
     loadLibrary,
+    createIdpSession,
     openLibraryItem,
     openLibraryView,
     saveMatchLink,

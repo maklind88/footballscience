@@ -2,6 +2,7 @@ const {
   asLimit,
   actorScope,
   buildTeamParams,
+  insertRow,
   normalizeText,
   normalizeUuid,
   patchRows,
@@ -214,6 +215,31 @@ async function listMatches(query, actor) {
   };
 }
 
+async function createIdpSession(payload, actor) {
+  rejectForbiddenPayload(payload);
+  if (!actor?.id || actor.playerOnly || !actor.teamId || !(actor.clubId || actor.organizationId)) {
+    return { ok: false, status: 403, reason: "Staff team access is required." };
+  }
+  const date = normalizeVideoDate(payload.date);
+  if (!date || date !== payload.date || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) {
+    return { ok: false, status: 400, reason: "Choose a valid session date." };
+  }
+  const name = normalizeText(payload.name, 70);
+  const scope = actorScope(actor);
+  const result = await insertRow("video_matches", {
+    organization_id: scope.organizationId,
+    team_id: scope.teamId,
+    created_by: scope.actorId,
+    match_date: date,
+    title: name ? `IDP - ${name}` : "IDP",
+    metadata: { sessionKind: "idp", eventType: "training", scheduleDayKey: date, linkedFrom: "video-analysis-library" },
+  });
+  if (!result.ok) return result;
+  const match = rowList(result)[0];
+  if (!match?.id) return { ok: false, status: 500, reason: "Could not confirm the saved IDP session." };
+  return { ok: true, payload: { schema: VIDEO_ANALYSIS_SCHEMA, match: videoMatchFromRow(match, {}, scope) } };
+}
+
 async function updateMatchLink(payload, actor) {
   rejectForbiddenPayload(payload);
   const scope = actorScope(actor);
@@ -267,6 +293,7 @@ async function disconnectVideoLink(payload, actor) {
 
 module.exports = {
   DISCONNECTED_VIDEO_STATUS,
+  createIdpSession,
   disconnectVideoLink,
   listMatches,
   normalizeMetadata,

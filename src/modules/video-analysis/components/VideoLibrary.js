@@ -1,4 +1,4 @@
-import { buildVideoLibraryItems, filterVideoLibraryItems, normalizeLibraryMatch } from "../services/videoLibraryService.js";
+import { buildVideoLibraryItems, filterVideoLibraryItems, isIdpSession, isVideoCalendarItem, normalizeLibraryMatch } from "../services/videoLibraryService.js";
 import { addMonths, calendarMonthDates, calendarMonthNames, calendarWeekdays, currentIsoDate, formatDate, isoMonth } from "../services/videoCalendarDates.js";
 import { escapeHtml } from "./renderHelpers.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
@@ -73,15 +73,15 @@ function renderCalendarEvent(item = {}) {
   `;
 }
 
-function renderCalendarDay(date = "", items = [], isSelected = false) {
+function renderCalendarDay(date, items, isSelected, canEdit) {
   const day = Number(String(date).slice(-2)) || "";
   const isToday = date === currentIsoDate();
-  const preview = items.slice(0, 2);
+  const addLabel = "Add IDP session on " + formatDate(date);
   return `
     <div class="video-analysis-calendar-day${items.length ? " has-items" : ""}${isToday ? " is-today" : ""}${isSelected ? " is-selected" : ""}" aria-label="${escapeHtml(`${isSelected ? "Selected date, " : ""}${isToday ? "Today, " : ""}${formatDate(date)}`)}">
-      <span class="video-analysis-calendar-day__number">${escapeHtml(String(day))}</span>
-      ${preview.map((item) => renderCalendarEvent(item)).join("")}
-      ${items.length > preview.length ? `<span class="video-analysis-calendar-more">+${items.length - preview.length}</span>` : ""}
+      ${canEdit ? `<button type="button" class="video-analysis-calendar-day__number" data-add-idp-date="${date}" aria-label="${addLabel}" title="${addLabel}" aria-haspopup="dialog">${day}</button>`
+        : `<span class="video-analysis-calendar-day__number">${day}</span>`}
+      ${items.map(renderCalendarEvent).join("")}
     </div>
   `;
 }
@@ -95,7 +95,7 @@ function renderCalendarOverview(allItems, visibleItems, state) {
   const nextMonth = addMonths(month, 1);
   const itemsByDate = new Map();
   for (const item of allItems) {
-    if (isoMonth(item.matchDate) !== month) continue;
+    if (isoMonth(item.matchDate) !== month || !isVideoCalendarItem(item)) continue;
     const list = itemsByDate.get(item.matchDate) || [];
     list.push(item);
     itemsByDate.set(item.matchDate, list);
@@ -126,7 +126,7 @@ function renderCalendarOverview(allItems, visibleItems, state) {
       </div>
       <div class="video-analysis-calendar-month" role="list">
         ${calendarMonthDates(month).map((date) => date
-          ? renderCalendarDay(date, itemsByDate.get(date) || [], date === filters.date)
+          ? renderCalendarDay(date, itemsByDate.get(date) || [], date === filters.date, state.canEdit)
           : `<div class="video-analysis-calendar-day is-empty" aria-hidden="true"></div>`).join("")}
       </div>
     </section>
@@ -153,7 +153,7 @@ function renderLibrarySearch(filters, visibleItems, state) {
 }
 
 function renderLibraryRow(item = {}, state = {}) {
-  const canLink = item.kind === "match" && state.canEdit;
+  const canLink = item.kind === "match" && state.canEdit && !isIdpSession(item.match);
   const status = itemStatus(item);
   const date = new Date(`${item.matchDate}T00:00:00Z`);
   const type = eventTypeLabel(item.eventType);

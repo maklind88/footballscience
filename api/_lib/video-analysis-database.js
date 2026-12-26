@@ -24,7 +24,7 @@ const {
   rejectForbiddenPayload,
   selectRows,
 } = require("./video-analysis-database-core.js");
-const { DISCONNECTED_VIDEO_STATUS, disconnectVideoLink, listMatches, normalizeMetadata, normalizeVideoEventType, updateMatchLink } = require("./video-analysis-library-database.js");
+const { DISCONNECTED_VIDEO_STATUS, createIdpSession, disconnectVideoLink, listMatches, normalizeMetadata, normalizeVideoEventType, updateMatchLink } = require("./video-analysis-library-database.js");
 const { archiveCodingTemplate, listCodingTemplates, saveCodingTemplate } = require("./video-analysis-coding-template-database.js");
 const {
   addPresentationClip,
@@ -330,6 +330,9 @@ async function createLocalVideoSource(payload, actor) {
     params.set("id", `eq.${matchId}`);
     const existingMatchResult = await selectRows("video_matches", params);
     const existingMatch = existingMatchResult.ok ? existingMatchResult.payload?.[0] || null : null;
+    if (!normalized.matchId && existingMatch?.metadata?.sessionKind === "idp") {
+      return { ok: false, status: 409, reason: "This file is already linked to an IDP session." };
+    }
     const metadata = {
       ...normalizeMetadata(existingMatch?.metadata),
       ...Object.fromEntries(Object.entries(matchMetadata).filter(([, value]) => value)),
@@ -1077,6 +1080,11 @@ async function handleVideoAnalysisRequest(req, res, actor) {
       return sendJson(res, 404, { ok: false, reason: "This clip is no longer available." });
     }
     const result = await addPresentationClip(body, clip.id, actor);
+    return sendJson(res, result.ok ? 200 : result.status || 500, result.ok ? result.payload : { ok: false, reason: result.reason });
+  }
+  if (action === "create-idp-session") {
+    if (req.method !== "POST") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+    const result = await createIdpSession(body, actor);
     return sendJson(res, result.ok ? 200 : result.status || 500, result.ok ? result.payload : { ok: false, reason: result.reason });
   }
   if (action === "save-training-setup") {

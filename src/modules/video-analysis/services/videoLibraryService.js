@@ -1,5 +1,6 @@
 import { stringValue as text } from "../domain/videoValues.js";
 import { calendarMonthNames, currentIsoDate, formatDate } from "./videoCalendarDates.js";
+import { getSchedulePlannerTone } from "../../schedule/events.mjs";
 
 function dateValue(value = "") {
   const candidate = text(value).slice(0, 10);
@@ -149,10 +150,24 @@ export function normalizeLibraryMatch(match = {}) {
   };
 }
 
+export function isIdpSession(match) {
+  return match?.metadata?.sessionKind === "idp";
+}
+
+export function isVideoCalendarItem(item) {
+  if (isIdpSession(item.match)) return true;
+  const day = item.schedule || item;
+  const type = day.scheduleType || day.eventType;
+  const tone = getSchedulePlannerTone({ type, title: day.title });
+  return type === "match" || (type === "training" && tone === "training");
+}
+
 export function buildVideoLibraryItems(state = {}) {
   const matches = (state.library?.matches || []).map(normalizeLibraryMatch).filter((item) => item.id);
-  const linkedScheduleIds = new Set(matches.map((item) => item.scheduleEventId).filter(Boolean));
-  const linkedDayKeys = new Set(matches.map((item) => item.scheduleDayKey || item.matchDate).filter(Boolean));
+  // A manual IDP session never occupies the team's scheduled slot on the same day.
+  const teamSessions = matches.filter(item => !isIdpSession(item.match));
+  const linkedScheduleIds = new Set(teamSessions.map((item) => item.scheduleEventId).filter(Boolean));
+  const linkedDayKeys = new Set(teamSessions.map((item) => item.scheduleDayKey || item.matchDate).filter(Boolean));
   const schedule = (state.library?.scheduleCandidates || [])
     .map((candidate) => normalizeScheduleCandidate(candidate, candidate.source || "schedule"))
     .filter(Boolean);
@@ -172,7 +187,7 @@ export function filterVideoLibraryItems(items = [], filters = {}, today = curren
   const reference = Date.parse(today);
   const results = [];
   for (const item of items) {
-    if (item.scheduleType && !["match", "training"].includes(item.scheduleType)) continue;
+    if (item.kind === "schedule-candidate" && !isVideoCalendarItem(item)) continue;
     if (selectedDate && item.matchDate !== selectedDate) continue;
     if (selectedType && selectedType !== "all" && item.eventType !== selectedType) continue;
     const offset = (Date.parse(item.matchDate) - reference) / 86400000;

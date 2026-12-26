@@ -1,5 +1,6 @@
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { playerSessionHeading } from "../services/clipLibraryService.js";
+import { isIdpSession } from "../services/videoLibraryService.js";
 import { activeMediaAngle, activeMediaReference } from "../services/mediaProductionService.js";
 import { getTimelineDurationMs, sessionTimelineEndMs } from "../timeline/timeline.service.js";
 import { renderMediaSecondaryFeeds } from "./MediaProductionPanel.js";
@@ -55,7 +56,7 @@ export function renderVideoPlayer(state = {}) {
     : needsReconnect ? 'data-video-analysis-load="reconnect"' : "data-video-analysis-load";
   const emptyActionLabel = needsReconnect
     ? "Reconnect local file"
-    : "Load local match video";
+    : isIdpSession(state.match) ? "Add IDP video" : "Load local match video";
   const playbackStatus = state.localFileMessage || ({
     none: "No video linked",
     "linked-unavailable": "Reconnect local file on this device",

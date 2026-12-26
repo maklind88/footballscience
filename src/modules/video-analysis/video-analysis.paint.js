@@ -18,7 +18,7 @@ import { renderVideoLibrary, renderLibraryDayLink } from "./components/VideoLibr
 import { renderFsPlayerWorkspace } from "./components/FsPlayerWorkspace.js";
 import { bindPaintedVideoControls } from "./video-analysis.dom-events.js";
 import {
-  handleFileSelection, openLocalVideoPicker, restoreLocalVideoHandle, thumbnails,
+  handleFileSelection, libraryController, openLocalVideoPicker, restoreLocalVideoHandle, thumbnails,
 } from "./video-analysis.runtime.js";
 import { handleWheel } from "./video-analysis.pointer.js";
 import {
@@ -26,6 +26,7 @@ import {
   markNativePlaybackReady,
 } from "./video-analysis.playback.js";
 import { bindVideoLibraryDatePicker } from "./controllers/videoLibraryDatePicker.js";
+import { bindCalendarIdp } from "./controllers/calendarIdp.js";
 import { withVideoLibraryDate } from "./video-analysis.clip-list.js";
 import { setupClipLibraryPreview } from "./video-analysis.clip-preview.js";
 import { bindClipComparison } from "./controllers/clipComparison.js";
@@ -172,6 +173,12 @@ export function paint(root, state) {
   } else restoreClipBrowserFocus();
   restorePlayerRoster();
   restoreVideoLibrarySearch(matchId => renderLibraryDayLink(displayState, matchId));
+  bindCalendarIdp(root, async (date, name, selection) => {
+    const matchId = await libraryController().createIdpSession(date, name, !!selection, context);
+    if (matchId && runtime?.store.getState().match?.id === matchId) {
+      await handleFileSelection(selection.file, context, { handle: selection.handle });
+    }
+  });
   restoreClipLibrarySearch();
   restoreClipLibraryFacet();
   if (focusedSavedFilter) root.querySelector("[data-clip-library-saved-filter]")?.focus({ preventScroll: true });

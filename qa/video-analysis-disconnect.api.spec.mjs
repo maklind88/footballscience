@@ -19,6 +19,35 @@ async function request(action, body) {
   return { status: res.statusCode, data };
 }
 
+test("manual IDP sessions create only a team-scoped training record for a valid calendar date", async () => {
+  const originalFetch = globalThis.fetch;
+  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
+  process.env.SUPABASE_URL = "https://video-link-test.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-only";
+  const writes = [];
+  try {
+    globalThis.fetch = async (url, options) => {
+      const row = JSON.parse(options.body);
+      writes.push({ path: new URL(url).pathname, method: options.method, row });
+      return Response.json([{ id: matchId, ...row }]);
+    };
+    expect((await request("create-idp-session", { date: "2027-02-29" })).status).toBe(400);
+    const response = await request("create-idp-session", {
+      date: "2027-01-12", name: "Finishing", teamId: "other", matchId: otherMatchId, scheduleEventId: "training",
+    });
+    expect(response.data.match).toMatchObject({ id: matchId, event_type: "training", schedule_event_id: "", latest_video: null });
+    expect(writes).toEqual([{
+      path: "/rest/v1/video_matches", method: "POST",
+      row: { organization_id: "club-a", team_id: "team-a", created_by: "analyst", match_date: "2027-01-12",
+        title: "IDP - Finishing", metadata: { eventType: "training", sessionKind: "idp", scheduleDayKey: "2027-01-12", linkedFrom: "video-analysis-library" } },
+    }]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (SUPABASE_URL === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = SUPABASE_URL;
+    if (SUPABASE_SERVICE_ROLE_KEY === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = SUPABASE_SERVICE_ROLE_KEY;
+  }
+});
+
 test("disconnect only updates the selected scoped video and relinking the same file retains its identity", async () => {
   const originalFetch = globalThis.fetch;
   const originalUrl = process.env.SUPABASE_URL;

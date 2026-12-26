@@ -5,6 +5,7 @@ import { isPlayerOnlyClip } from "./clipInstanceService.js";
 import { clipSituations, situationStats } from "./clipSituations.js";
 import { clipMiniGamePrincipleLabels } from "./miniGamePrincipleService.js";
 import { calendarMonthNames } from "./videoCalendarDates.js";
+import { isIdpSession } from "./videoLibraryService.js";
 
 export const clipLibraryGroupModes = Object.freeze([
   { id: "none", label: "None" },
@@ -238,7 +239,7 @@ export function clipSessionEvent(state, match = {}, clip = {}) {
 function sessionDetails(match, state, clip = {}) {
   const { event, kind } = clipSessionEvent(state, match, clip);
   const type = String(kind).toLowerCase() === "training" ? "Training" : "Match";
-  const title = type === "Training" ? type : fixtureTitle(event, match, clip);
+  const title = isIdpSession(match) ? match.title || "IDP" : type === "Training" ? type : fixtureTitle(event, match, clip);
   const day = event?.matchDate || match.schedule_day_key || match.scheduleDayKey
     || match.metadata?.scheduleDayKey || match.metadata?.schedule_day_key
     || match.match_date || match.matchDate || clip.matchDate || clip.match_date || "";

@@ -1,4 +1,5 @@
 import { bibs, isTraining, trainingDate } from "./trainingSession.js";
+import { isIdpSession } from "./videoLibraryService.js";
 export { trainingDate };
 
 // Planner boards can use the squad profile's source ID. Names and shirt
@@ -19,7 +20,7 @@ export function rosterLookup(players, profiles) {
 
 export function sessionPlannerImport(state, context) {
   const date = trainingDate(state);
-  if (!date || !state.canEdit || !isTraining(state) || !context?.getTrainingPlan) return null;
+  if (!date || !state.canEdit || !isTraining(state) || isIdpSession(state.match) || !context?.getTrainingPlan) return null;
   const plan = context.getTrainingPlan(date);
   if (!plan?.blocks?.length) return null;
   const resolve = rosterLookup(state.players || [], context.getPlayerProfilesState?.()?.players || []);
@@ -75,7 +76,7 @@ async function plannedId(videoId, date, name, index) {
 
 export async function plannerPreview(state, context, saved) {
   const date = trainingDate(state);
-  if (!date || !state.canEdit || !isTraining(state)) return null;
+  if (!date || !state.canEdit || !isTraining(state) || isIdpSession(state.match)) return null;
   let preview = null;
   try {
     const count = context?.getTrainingPlan?.(date, true)?.count;

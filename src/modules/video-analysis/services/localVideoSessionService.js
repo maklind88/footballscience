@@ -1,4 +1,5 @@
 import { stringValue as text } from "../domain/videoValues.js";
+import { isIdpSession } from "./videoLibraryService.js";
 import { createLocalVideoReference, revokeLocalVideoReference } from "./localVideoBridgeService.js";
 import {
   getVideoHandle,
@@ -103,7 +104,8 @@ export function buildLocalVideoHandleIdentity(state = {}, context = {}, override
       match.schedule_event_id,
       metadataValue(match, "scheduleEventId")
     ),
-    scheduleDayKey: firstText(
+    // Never offer an IDP file as the date-based fallback for the squad recording.
+    scheduleDayKey: isIdpSession(match) ? "" : firstText(
       overrides.scheduleDayKey,
       overrides.schedule_day_key,
       source.scheduleDayKey,
@@ -116,7 +118,7 @@ export function buildLocalVideoHandleIdentity(state = {}, context = {}, override
       match.matchDate,
       match.match_date
     ),
-    matchDate: firstText(overrides.matchDate, overrides.match_date, match.matchDate, match.match_date, source.matchDate, source.match_date),
+    matchDate: isIdpSession(match) ? "" : firstText(overrides.matchDate, overrides.match_date, match.matchDate, match.match_date, source.matchDate, source.match_date),
     displayName: firstText(overrides.displayName, overrides.display_name, reference.displayName, reference.display_name, source.displayName, source.display_name, video.title, match.title),
   };
 }
@@ -172,7 +174,7 @@ export async function persistLocalVideoHandle({ state = {}, context = {}, handle
 export async function restoreLocalVideoHandleForState({ state = {}, context = {}, requestReadPermission = false } = {}) {
   const win = context.win || window;
   const identity = buildLocalVideoHandleIdentity(state, context);
-  if ((!state.video?.id && state.match?.disconnected_video_ids?.length) || !hasPersistentIdentity(identity)) {
+  if ((!state.video?.id && (state.match?.disconnected_video_ids?.length || isIdpSession(state.match))) || !hasPersistentIdentity(identity)) {
     return {
       ok: false,
       reason: "missing-metadata",
@@ -184,7 +186,7 @@ export async function restoreLocalVideoHandleForState({ state = {}, context = {}
   }
 
   const record = await getVideoHandle(identity, win);
-  if (!record?.handle) {
+  if (!record?.handle || (isIdpSession(state.match) && (record.matchId !== identity.matchId || record.videoId !== identity.videoId))) {
     const linkedMetadata = hasCentralVideoIdentity(identity);
     return {
       ok: false,

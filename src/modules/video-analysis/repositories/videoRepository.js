@@ -7,6 +7,13 @@ export function createVideoRepository(context = {}) {
     status() {
       return requestJson(buildVideoAnalysisApiUrl("status"), { method: "GET" });
     },
+    createIdpSession(date, name) {
+      const action = "create-idp-session";
+      return requestJson(buildVideoAnalysisApiUrl(action), {
+        method: "POST",
+        body: JSON.stringify({ action, date, name }),
+      });
+    },
     createLocalVideoSource(reference = {}) {
       return requestJson(
         buildVideoAnalysisApiUrl("create-local-video-source"),

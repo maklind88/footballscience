@@ -177,6 +177,63 @@
   font-weight: 850;
 }
 
+.video-analysis-calendar-day button[data-add-idp-date] {
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.video-analysis-calendar-day button[data-add-idp-date]:is(:hover, :focus-visible) {
+  outline: 2px solid var(--fs-control-action, #0062cc);
+}
+
+.fs-calendar-idp {
+  box-sizing: border-box;
+  width: min(360px, calc(100% - 24px));
+  padding: 18px;
+  border: 1px solid var(--fs-border, #d8ded7);
+  border-radius: 8px;
+  background: var(--fs-panel-bg-strong, #fff);
+  color: var(--fs-text-strong, #17201b);
+  box-shadow: 0 10px 36px #10192429;
+  font-size: 14px;
+}
+
+.fs-calendar-idp::backdrop { background: #10192466; }
+.fs-calendar-idp form, .fs-calendar-idp label { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.fs-calendar-idp label { gap: 6px; font-weight: 600; }
+.fs-calendar-idp header, .fs-calendar-idp form > div { display: flex; align-items: center; gap: 6px; }
+.fs-calendar-idp strong { flex: 1; font-size: 17px; }
+.fs-calendar-idp time { margin-top: -14px; color: var(--fs-text-muted, #59665e); }
+.fs-calendar-idp :is(button, input):not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  gap: 8px;
+  border: 1px solid var(--fs-border-strong, #cfd8d1);
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: var(--fs-control-muted, #f5f7f6);
+  color: inherit;
+  font: inherit;
+}
+.fs-calendar-idp button { cursor: pointer; }
+.fs-calendar-idp svg { flex: none; }
+.fs-calendar-idp [data-pick] { flex: 1; }
+.fs-calendar-idp [data-pick] span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-calendar-idp button[type="submit"]:not([hidden]) {
+  color: #fff;
+  background: var(--fs-control-action, #0062cc);
+  border: 0;
+  min-height: 38px;
+  font-weight: 650;
+}
+.fs-calendar-idp button:is(:hover, :focus-visible) { outline: 2px solid var(--fs-control-action, #0062cc); }
+.fs-calendar-idp [role="alert"] { margin: 0; color: var(--fs-danger, #b42318); }
+
 .video-analysis-calendar-day.is-today .video-analysis-calendar-day__number {
   border-radius: 999px;
   color: #ffffff;

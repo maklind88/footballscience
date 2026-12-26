@@ -1,4 +1,5 @@
 import { getRoot } from "./video-analysis.context.js";
+import { isIdpSession } from "./services/videoLibraryService.js";
 import {
   browserFileAccessCapabilities, pickLocalVideoFile, isSameVideoSession,
   restoreLocalVideoHandleForState, registeredVideoFileId, localVideoStatusPatch,
@@ -187,7 +188,7 @@ export function createMediaSelectionActions({ ensureRuntime, libraryController }
         matchId: activeMatch.id || "",
         matchTitle: activeMatch.title || pendingSchedule.title || reference.displayName,
         matchDate: activeMatch.match_date || activeMatch.matchDate || pendingSchedule.matchDate || "",
-        eventType: activeMatch.event_type || activeMatch.eventType || pendingSchedule.eventType || "",
+        eventType: activeMatch.event_type || activeMatch.eventType || activeMatch.metadata?.eventType || pendingSchedule.eventType || "",
         scheduleEventId: activeMatch.schedule_event_id || activeMatch.scheduleEventId || pendingSchedule.scheduleEventId || "",
         scheduleDayKey: activeMatch.schedule_day_key || activeMatch.scheduleDayKey || pendingSchedule.scheduleDayKey || pendingSchedule.matchDate || "",
         opponent: activeMatch.opponent || pendingSchedule.opponent || "",
@@ -243,7 +244,7 @@ export function createMediaSelectionActions({ ensureRuntime, libraryController }
       await loadClips();
     } catch (error) {
       if (isSameVideoSession(session, run.store.getState())) {
-        const clearUnregistered = session.match?.disconnected_video_ids?.length && !session.video?.id
+        const clearUnregistered = (session.match?.disconnected_video_ids?.length || isIdpSession(session.match)) && !session.video?.id
           && reference && run.store.getState().videoRef === reference;
         if (clearUnregistered) revokeLocalVideoReference(reference, context.win || window);
         run.store.setState({

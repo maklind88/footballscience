@@ -53,7 +53,24 @@ export async function openStorageHealth(options) {
     inspect.type = "button";
     inspect.textContent = "Inspect images and offline history";
     progress.setAttribute("aria-live", "polite");
-    content.append(inspect, progress);
+    const tabs = doc.createElement("button"), notice = doc.createElement("p");
+    tabs.type = "button";
+    tabs.textContent = "Check open tabs";
+    notice.setAttribute("aria-live", "polite");
+    tabs.addEventListener("click", async () => {
+      if (!current()) return;
+      tabs.disabled = true;
+      notice.textContent = "Checking open tabs…";
+      try {
+        const { explainWindowCheck } = await import("./browser-archive-controls.mjs");
+        if (!current()) return;
+        const hint = await explainWindowCheck(win);
+        if (current()) notice.textContent = hint;
+      } catch {
+        if (current()) notice.textContent = "Could not check open tabs. Reopen Storage health and try again.";
+      } finally { tabs.disabled = false; }
+    });
+    content.append(tabs, notice, inspect, progress);
     inspect.addEventListener("click", async () => {
       if (!current()) return;
       inspect.disabled = true;

@@ -214,3 +214,19 @@ test("Scouting review reports a fixed workspace hint without disclosing identifi
     expect(replies).toEqual([{ exclusive: false, windows: 1, embedded: 0, ...hint }]);
   }
 });
+
+test("archive preflight names only known workspaces, never changes the lock or exposes URLs", async () => {
+  const source = { type: "window", url: homeUrl, id: "self" };
+  const worker = createWorkerHarness([source, { id: "secret", url: chatUrl, visibilityState: "hidden" },
+    { id: "private", url: idpUrl }, { id: "embed", url: idpUrl, frameType: "nested" }]);
+  const replies = [];
+  for (const archiveHints of [false, true]) {
+    await worker.dispatch("message", {
+      data: { type: "library-storage-exclusive", includeCounts: true, reviewHint: true, archiveHints }, source,
+      ports: [{ postMessage: message => replies.push(message) }],
+    });
+  }
+  const counts = { exclusive: false, windows: 3, embedded: 1 };
+  expect(replies).toEqual([counts, { ...counts, labels: ["Home (background)", "IDP"] }]);
+  expect(worker.calls).toEqual(Array(2).fill(["match", { type: "window", includeUncontrolled: true }]));
+});

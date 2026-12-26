@@ -3,15 +3,16 @@ import { createWindowProbe } from "./storage-maintenance-window.mjs";
 
 // A failed exclusivity check can also mean the worker did not answer.
 // Ask again for a local explanation only. Never retry a write from this probe.
-async function explainWindowCheck(win) {
+export async function explainWindowCheck(win) {
   let hint = "";
   try {
-    const probe = await createWindowProbe(win, (windows, embedded, label, background) => {
+    const probe = await createWindowProbe(win, (windows, embedded, label, background, labels) => {
       if (!windows) return;
       hint = "Other Football Science windows or tabs: " + (windows - embedded) + ". Embedded pages: " + embedded + ".";
       if (windows === 1 && label) hint += " Look for " + label + (background ? " in the background." : " in another window.");
-    });
-    if (await probe()) return "Only this tab is open now. You can try again.";
+      if (Array.isArray(labels) && labels.length) hint += " Look for " + labels.join(", ") + ".";
+    }, { archiveHints: true });
+    if (await probe()) return "Only this tab is open now. The archive checks again before every change.";
   } catch { /* Unknown client count must not imply another window exists. */ }
   return hint ? hint + " Save any edits before closing other pages." :
     "The browser could not confirm the window count. Reopen Storage health after the app finishes updating.";

@@ -12,7 +12,11 @@ for (const role of ["coach", "admin"]) test("inspect local archive · " + role, 
   const health = page.locator("dialog[data-storage-health]");
   await expect(health.getByRole("status")).not.toContainText("Checking storage");
   const inspect = health.getByRole("button", { name: "Inspect images and offline history" });
-  if (role === "coach") { await expect(inspect).toHaveCount(0); return; }
+  const tabs = health.getByRole("button", { name: "Check open tabs" });
+  if (role === "coach") { await expect(inspect).toHaveCount(0); await expect(tabs).toHaveCount(0); return; }
+  await tabs.click();
+  await expect(health).toContainText("Only this tab is open now");
+  await expect(health).not.toContainText("Embedded image occurrences");
   await inspect.click();
   await expect(health).toContainText("Embedded image occurrences");
   expect(server.writes).toHaveLength(writes);

@@ -8,7 +8,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-// Give a fixed, local hint for finding one remaining window. Never return
+// Give a fixed, local hint for finding remaining windows. Never return
 // its address, free text, query values, user identity or client identifier.
 function reviewWindowHint(page) {
   try {
@@ -42,6 +42,11 @@ self.addEventListener("message", event => {
         counts.embedded = others.filter(page => page.frameType === "nested").length;
         if (event.data.reviewHint === true && others.length === 1) {
           Object.assign(counts, reviewWindowHint(others[0]));
+        }
+        if (event.data.archiveHints === true && others.length > 1) {
+          counts.labels = others.slice(0, 12).map(reviewWindowHint)
+            .filter(hint => hint.label)
+            .map(hint => hint.label + (hint.background ? " (background)" : "")).sort();
         }
       }
       event.ports[0].postMessage({ exclusive, ...counts });

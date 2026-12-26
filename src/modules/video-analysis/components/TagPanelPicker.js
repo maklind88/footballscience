@@ -14,13 +14,10 @@ export function renderTagPanelSelect(state, surface) {
   </select>`;
 }
 
-export function renderTagPanelPicker(state, locked) {
-  return `<div class="video-analysis-tag-panel-picker">
-    <label><span>Tag panels</span>${renderTagPanelSelect(state, "editor")}</label>
-    <div class="video-analysis-tag-panel-picker__actions">
+export function renderTagPanelActions(state, locked) {
+  return `<div class="video-analysis-tag-panel-picker__actions">
       <button type="button" data-video-analysis-create-tag-panel="new" data-tag-editor-focus="new-panel"${locked ? " disabled" : ""}>${playerHeaderIcon("plus")} New panel</button>
-      <button type="button" data-video-analysis-create-tag-panel="duplicate" data-tag-editor-focus="duplicate-panel"${locked || state.codingSession?.templateDraftBaseId ? " disabled" : ""}>${playerHeaderIcon("copy")} Duplicate</button>
-      ${canArchiveTagPanel(state) ? `<button type="button" data-video-analysis-archive-tag-panel data-tag-editor-focus="archive-panel"${locked ? " disabled" : ""}>${playerHeaderIcon("archive")} Archive panel</button>` : ""}
-    </div>
+      <button type="button" data-video-analysis-create-tag-panel="duplicate" data-tag-editor-focus="duplicate-panel" aria-label="Duplicate" title="Duplicate panel"${locked || state.codingSession?.templateDraftBaseId ? " disabled" : ""}>${playerHeaderIcon("copy")}</button>
+      ${canArchiveTagPanel(state) ? `<button type="button" data-video-analysis-archive-tag-panel data-tag-editor-focus="archive-panel" aria-label="Archive panel" title="Archive panel"${locked ? " disabled" : ""}>${playerHeaderIcon("archive")}</button>` : ""}
   </div>`;
 }

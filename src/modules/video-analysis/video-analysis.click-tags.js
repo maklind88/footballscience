@@ -177,10 +177,10 @@ export function handleTemplateClick({ target, run }) {
     }));
     return true;
   }
-  const selectTemplateButton = target.closest("[data-video-analysis-template-select-button], [data-panel-preview-id]");
+  const selectTemplateButton = target.closest("[data-video-analysis-template-select-button]");
   if (selectTemplateButton) {
     selectTemplateButton.focus({ preventScroll: true });
-    const buttonId = selectTemplateButton.dataset.videoAnalysisTemplateSelectButton || selectTemplateButton.dataset.panelPreviewId || "";
+    const buttonId = selectTemplateButton.dataset.videoAnalysisTemplateSelectButton || "";
     const button = findTemplateButton(run.store.getState().template || {}, buttonId);
     run.store.update((state) => ({
       ...state,

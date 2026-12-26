@@ -1,8 +1,8 @@
-import { templateHotkeyIssues } from "../services/codingTemplateService.js";
+import { buildInstantClipRange, templateHotkeyIssues } from "../services/codingTemplateService.js";
 import { formatCodingHotkey, momentHotkeyActions, momentHotkeyIssues, momentHotkeysForTemplate } from "../services/codingHotkeys.js";
 import { escapeHtml, secondsFromMs } from "./renderHelpers.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
-import { renderTagPanelPicker } from "./TagPanelPicker.js";
+import { renderTagPanelActions, renderTagPanelSelect } from "./TagPanelPicker.js";
 import { tagPanelNameIssue } from "../services/tagPanelCatalogService.js";
 
 const behaviorOptions = [
@@ -51,29 +51,33 @@ function targetFieldOptionList(selected = "") {
     .join("");
 }
 
-function behaviorMetaLabel(behavior = "create_tag", durationSeconds = 15) {
-  if (behavior === "toggle_duration") return "toggle";
-  if (behavior === "label_current") return "label";
-  if (behavior === "descriptor") return "descriptor";
-  if (behavior === "player_tag") return "player";
-  return `${durationSeconds}s`;
+function renderButtonPreview(item, selected, group) {
+  const behavior = item.buttonBehavior || "create_tag";
+  const meta = behavior !== "create_tag" && behaviorOptions.find(([key]) => key === behavior)?.[1];
+  const color = /^#[a-f0-9]{6}$/i.test(item.color) ? item.color : "#53677a";
+  return `<article class="video-analysis-code-button-editor${selected ? " is-active video-analysis-builder-preview" : ""}"
+    draggable="true" data-video-analysis-template-drag-button="${escapeHtml(item.id)}"
+    data-video-analysis-template-drop-button="${escapeHtml(group)}:${escapeHtml(item.id)}">
+    <button type="button" class="video-analysis-builder-button-card"
+      style="--video-analysis-button-color: ${color}"
+      data-video-analysis-template-select-button="${escapeHtml(item.id)}"
+      data-tag-editor-focus="button:${escapeHtml(item.id)}" aria-pressed="${selected}">
+      ${playerHeaderIcon("gripVertical")}
+      <span><strong>${escapeHtml(item.label)}</strong>${meta ? `<small>${escapeHtml(meta)}</small>` : ""}</span>
+      ${item.hotkey ? `<kbd>${escapeHtml(formatCodingHotkey(item.hotkey))}</kbd>` : ""}
+    </button>
+  </article>`;
 }
 
-function renderCodeButtonPreview(item = {}) {
-  const durationSeconds = secondsFromMs(item.defaultDurationMs ?? item.endOffsetMs ?? 15000);
-  const behavior = item.buttonBehavior || "create_tag";
-  return `
-    <div
-      class="video-analysis-code-button"
-      style="--video-analysis-button-color: ${escapeHtml(item.color || "#143522")}"
-    >
-      <span class="video-analysis-code-button__label">${escapeHtml(item.label)}</span>
-      <span class="video-analysis-code-button__meta">
-        <small>${escapeHtml(behaviorMetaLabel(behavior, durationSeconds))}</small>
-        ${item.hotkey ? `<kbd>${escapeHtml(formatCodingHotkey(item.hotkey))}</kbd>` : ""}
-      </span>
-    </div>
-  `;
+function renderTimingPreview(button) {
+  if (button.buttonBehavior && button.buttonBehavior !== "create_tag") return "";
+  const { preRollMs, postRollMs } = buildInstantClipRange(0, {}, button);
+  const total = preRollMs + postRollMs;
+  if (!Number.isFinite(total) || !total) return "";
+  return `<div class="video-analysis-clip-window">
+    <span aria-hidden="true" style="--tag-position:${preRollMs / total * 100}%"></span>
+    <strong>${secondsFromMs(total)}s clip</strong>
+  </div>`;
 }
 
 function renderMomentHotkeys(template, issues) {
@@ -98,7 +102,7 @@ function renderMomentHotkeys(template, issues) {
     </section>`;
 }
 
-function renderGroupReorderList(groups, selectedGroup, builder, selectedId) {
+function renderGroupReorderList(groups, selectedGroup, builder) {
   const index = groups.findIndex(group => group.label === selectedGroup);
   return `
     <section class="video-analysis-panel-builder-column video-analysis-panel-builder-groups" aria-labelledby="tag-editor-groups">
@@ -128,17 +132,9 @@ function renderGroupReorderList(groups, selectedGroup, builder, selectedId) {
       </div>
       <div class="video-analysis-builder-new-group">
         <label>
-          <span>New group</span>
-          <input type="text" data-video-analysis-template-builder-field="newGroupName" value="${escapeHtml(builder.newGroupName || "")}" placeholder="Group name">
+          <input type="text" aria-label="New group" data-video-analysis-template-builder-field="newGroupName" value="${escapeHtml(builder.newGroupName || "")}" placeholder="Group name">
         </label>
         <button type="button" data-video-analysis-add-button-group aria-label="Add group" title="Add group"${builder.newGroupName?.trim() ? "" : " disabled"}>${playerHeaderIcon("plus")}</button>
-      </div>
-      <div class="fs-panel-preview" data-tag-editor-scroll="preview" role="group" aria-label="Panel preview">
-        ${groups.flatMap(group => group.buttons).map(item => `<button type="button"
-          data-panel-preview-id="${escapeHtml(item.id)}" data-tag-editor-focus="preview:${escapeHtml(item.id)}"
-          aria-pressed="${item.id === selectedId}" style="--tint:${/^#[a-f0-9]{6}$/i.test(item.color) ? item.color : "#53677a"}">
-          ${escapeHtml(item.label)}${item.hotkey ? `<kbd>${escapeHtml(formatCodingHotkey(item.hotkey))}</kbd>` : ""}
-        </button>`).join("")}
       </div>
     </section>
   `;
@@ -166,35 +162,12 @@ function renderButtonReorderList(group, selectedButtonId, template, momentIssues
   return `
     <section class="video-analysis-panel-builder-column video-analysis-panel-builder-buttons" aria-labelledby="tag-editor-buttons">
       <div class="video-analysis-builder-column-head">
-        <div class="video-analysis-builder-heading">
-          <h3 id="tag-editor-buttons">Tag buttons</h3>
-          <p>${escapeHtml(group.label || "Custom")} &middot; ${count} ${count === 1 ? "button" : "buttons"}</p>
-        </div>
+        <h3 id="tag-editor-buttons">Tag buttons</h3>
         <button type="button" class="video-analysis-builder-add-button" data-video-analysis-add-code-button-group="${escapeHtml(group.label || "Custom")}">${playerHeaderIcon("plus")} Add button</button>
       </div>
-      <div class="video-analysis-builder-list" data-video-analysis-template-button-list="${escapeHtml(group.label || "Custom")}" data-tag-editor-scroll="buttons">
-        ${(group.buttons || []).map(item => `
-          <article
-            class="video-analysis-code-button-editor${item.id === selectedButtonId ? " is-active" : ""}"
-            draggable="true"
-            data-video-analysis-template-drag-button="${escapeHtml(item.id)}"
-            data-video-analysis-template-drop-button="${escapeHtml(group.label || "Custom")}:${escapeHtml(item.id)}"
-          >
-              <button
-                type="button"
-                class="video-analysis-builder-button-card"
-                style="--video-analysis-button-color: ${escapeHtml(item.color || "#143522")}"
-                data-video-analysis-template-select-button="${escapeHtml(item.id)}"
-                data-tag-editor-focus="button:${escapeHtml(item.id)}"
-                aria-pressed="${item.id === selectedButtonId}"
-              >
-                ${playerHeaderIcon("gripVertical")}
-                <span class="video-analysis-builder-button-color" aria-hidden="true"></span>
-                <strong>${escapeHtml(item.label)}</strong>
-                ${item.hotkey ? `<kbd>${escapeHtml(formatCodingHotkey(item.hotkey))}</kbd>` : ""}
-              </button>
-          </article>
-        `).join("")}
+      <div class="video-analysis-builder-list" data-video-analysis-template-button-list="${escapeHtml(group.label || "Custom")}" data-tag-editor-scroll="buttons"
+        style="--rows-three:${Math.max(1, Math.ceil(count / 3))}; --rows-two:${Math.max(1, Math.ceil(count / 2))}">
+        ${(group.buttons || []).map(item => renderButtonPreview(item, item.id === selectedButtonId, group.label || "Custom")).join("")}
         ${count ? "" : `<p class="video-analysis-builder-empty" data-video-analysis-template-drop-button-empty="${escapeHtml(group.label || "Custom")}">No tag buttons</p>`}
       </div>
       ${renderMomentHotkeys(template, momentIssues)}
@@ -253,10 +226,6 @@ function renderButtonInspector(state, selectedButton, buttons) {
         ${renderSelectedButtonActions(selectedButton, buttons)}
       </div>
       <div class="video-analysis-builder-settings" data-tag-editor-scroll="settings">
-      <div class="video-analysis-builder-preview">
-        <p class="video-analysis-kicker">Preview</p>
-        ${renderCodeButtonPreview(selectedButton)}
-      </div>
       <fieldset class="video-analysis-builder-fields">
         <legend>Appearance</legend>
         <div class="video-analysis-button-editor-grid video-analysis-button-editor-grid--identity">
@@ -277,7 +246,7 @@ function renderButtonInspector(state, selectedButton, buttons) {
             aria-pressed="${selectedButton.color === color}"
             data-tag-editor-focus="color:${escapeHtml(color)}"
             data-video-analysis-button-color-preset="${escapeHtml(selectedButton.id)}:${escapeHtml(color)}"
-          ></button>
+          >${selectedButton.color === color ? playerHeaderIcon("check") : ""}</button>
         `).join("")}
         </div>
       </div>
@@ -297,6 +266,7 @@ function renderButtonInspector(state, selectedButton, buttons) {
           <label>Before click (s)<input type="number" min="0" max="120" step="1" data-video-analysis-button-ms-field="${escapeHtml(selectedButton.id)}:startOffsetMs:lead" value="${escapeHtml(leadSeconds)}"></label>
           <label>After click (s)<input type="number" min="1" max="900" step="1" data-video-analysis-button-ms-field="${escapeHtml(selectedButton.id)}:endOffsetMs" value="${escapeHtml(endAfterClickSeconds)}"></label>
         </div>
+        ${renderTimingPreview(selectedButton)}
       </fieldset>
       </div>
     </section>
@@ -329,19 +299,21 @@ export function renderPanelBuilderOverlay(state = {}, groups = []) {
           <div class="video-analysis-template-overlay__header-main">
             <h2 id="tag-editor-title">Tag panel editor</h2>
           </div>
-          <label class="video-analysis-template-title-field">
-            <span>Panel name</span>
-            <input type="text" maxlength="180" data-video-analysis-template-field="title" value="${escapeHtml(template.title ?? "")}"${busy ? " disabled" : ""}${nameIssue ? ' aria-invalid="true" aria-describedby="tag-editor-name-issue"' : ""}>
-          </label>
-          <span class="video-analysis-editor-status" role="status"${dirty ? " data-video-analysis-template-dirty" : ""}>${archiving ? "Archiving..." : saving ? "Saving..." : dirty ? "Unsaved changes" : "Saved"}</span>
+          <div class="video-analysis-tag-panel-picker">
+            <div class="video-analysis-template-title-field">
+              <input type="text" aria-label="Panel name" title="Panel name" maxlength="180" data-video-analysis-template-field="title" value="${escapeHtml(template.title ?? "")}"${busy ? " disabled" : ""}${nameIssue ? ' aria-invalid="true" aria-describedby="tag-editor-name-issue"' : ""}>
+              <span title="Switch panel">${playerHeaderIcon("chevronDown")}${renderTagPanelSelect(state, "editor")}</span>
+            </div>
+            ${renderTagPanelActions(state, locked)}
+          </div>
+          <span class="video-analysis-editor-status" role="status"${dirty ? " data-video-analysis-template-dirty" : ""}>${archiving ? "Archiving..." : saving ? "Saving..." : dirty ? "Unsaved changes" : playerHeaderIcon("check") + "Saved"}</span>
           <button type="button" class="video-analysis-template-save" data-video-analysis-save-template data-tag-editor-focus="save" ${saveDisabled ? "disabled" : ""}>Save panel</button>
           <button type="button" class="video-analysis-template-close" data-video-analysis-panel-mode="use" data-tag-editor-focus="close" aria-label="Close panel editor" title="Close panel editor"${archiving ? " disabled" : ""}>${playerHeaderIcon("x")}</button>
           ${state.status === "error" && state.error ? `<p class="video-analysis-editor-error" role="alert">${escapeHtml(state.error)}</p>` : ""}
           ${nameIssue ? `<p id="tag-editor-name-issue" class="video-analysis-editor-error">${escapeHtml(nameIssue)}</p>` : ""}
         </header>
-        ${renderTagPanelPicker(state, locked)}
         <div class="video-analysis-template-overlay__body" data-tag-editor-scroll="body"${busy ? " inert" : ""}>
-          ${renderGroupReorderList(groups, selectedGroup, builder, selectedButton?.id)}
+          ${renderGroupReorderList(groups, selectedGroup, builder)}
           ${renderButtonReorderList(selectedGroupModel, selectedButton?.id || "", template, momentIssues)}
           ${renderButtonInspector(state, selectedButton, selectedGroupModel.buttons || [])}
         </div>

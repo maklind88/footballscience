@@ -284,6 +284,38 @@ test("players, outcomes, Units and MG launchers return to neutral", async ({ pag
   await expect(page.locator(".video-analysis-mg-principle-chip.is-active")).toHaveCount(0);
 });
 
+test("tag editor uses a single draggable preview with the code window order and clip timing", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  await openPlayer(page);
+  await page.locator('[data-video-analysis-panel-mode="edit"]').click();
+  const editor = page.getByRole("dialog", { name: "Tag panel editor" });
+  const tiles = editor.locator("[data-video-analysis-template-select-button]");
+  await expect(tiles).toHaveCount(13);
+  await expect(editor.getByText("Build Up", { exact: true })).toHaveCount(1);
+  const positions = await tiles.evaluateAll(buttons => buttons.map(button => {
+    const { top, left, bottom } = button.getBoundingClientRect();
+    return { top, left, bottom };
+  }));
+  expect(positions[1].left).toBe(positions[0].left);
+  expect(positions[5].top).toBe(positions[0].top);
+  const hotkeys = editor.getByRole("region", { name: "Moment hotkeys" });
+  expect(Math.max(...positions.map(item => item.bottom))).toBeLessThan((await hotkeys.boundingBox()).y);
+  const build = tiles.filter({ hasText: "Build Up" });
+  await build.click();
+  await editor.getByLabel("Before click (s)").fill("5");
+  await editor.getByLabel("After click (s)").fill("10");
+  await expect(editor.locator(".video-analysis-clip-window")).toHaveText("15s clip");
+  await editor.getByLabel("After click (s)").fill("12");
+  await expect(editor.locator(".video-analysis-clip-window")).toHaveText("17s clip");
+  await editor.getByRole("button", { name: "Purple", exact: true }).click();
+  await editor.screenshot({ path: testInfo.outputPath("tag-editor-timing.png") });
+  await build.dragTo(tiles.first());
+  await expect(tiles.first()).toContainText("Build Up");
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+  await expect(editor.getByRole("status")).toHaveText("Unsaved changes");
+  expect(await writes(page)).toEqual([]);
+});
+
 test("Moment hotkeys are editable, validated and used after a reload", async ({ page }) => {
   await openPlayer(page);
   await page.locator('[data-video-analysis-panel-mode="edit"]').click();

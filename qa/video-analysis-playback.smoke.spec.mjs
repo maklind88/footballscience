@@ -2738,12 +2738,15 @@ test("Video Analysis Panel Builder creates a custom tag button", async ({ page }
   const buttonsList = overlay.locator('[data-video-analysis-template-button-list="Pressing Triggers"]');
   await expect(overlay.locator('[data-video-analysis-template-select-group="Pressing Triggers"]')).toBeVisible();
   await expect(buttonsList).toBeVisible();
-  await expect(inspector).toContainText("Preview");
+  const preview = buttonsList.locator('[data-video-analysis-template-select-button][aria-pressed="true"]');
+  await expect(preview).toBeVisible();
   await expect(inspector.getByRole("textbox", { name: "Button name", exact: true })).toBeFocused();
   await inspector.locator('input[data-video-analysis-button-field$=":label"]').fill("Jump press");
   await inspector.locator('input[data-video-analysis-button-field$=":hotkey"]').fill("enter");
   await expect(overlay.locator(".video-analysis-hotkey-warning")).toContainText("reserved");
   await inspector.locator('input[data-video-analysis-button-field$=":hotkey"]').fill("j");
+  await expect(preview.locator("strong")).toHaveText("Jump press");
+  await expect(preview.locator("kbd")).toHaveText("J");
   await expect(overlay.locator(".video-analysis-hotkey-warning")).toHaveCount(0);
   await inspector.locator('select[data-video-analysis-button-field$=":targetField"]').selectOption("tags");
   await inspector.locator('input[data-video-analysis-button-ms-field$=":defaultDurationMs"]').fill("8");

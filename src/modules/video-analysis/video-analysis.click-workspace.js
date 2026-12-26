@@ -54,6 +54,7 @@ export function handleWorkspaceClick({ event, target, context, run }) {
     }
     return true;
   }
+  if (handlePlayerHeaderClick(event, getRoot(context))) return true;
   if (target.closest("[data-save-history]")) {
     showHistory(target.ownerDocument, run, loadClips, () => undoTimelineAction(context),
       (clip, button) => timelineClipEditor(context).open(clip, button));
@@ -69,7 +70,6 @@ export function handleWorkspaceClick({ event, target, context, run }) {
     if (patch) run.clipBrowser.load(patch);
     return true;
   }
-  if (handlePlayerHeaderClick(event, getRoot(context))) return true;
   if (target.closest("[data-fs-event-import]") && run.store.getState().canEdit) {
     const root = getRoot(context);
     root.querySelector("[data-video-analysis-video]")?.pause();

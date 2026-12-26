@@ -18,6 +18,13 @@ function prepareMenu(root) {
     const rect = trigger.getBoundingClientRect();
     menu.style.setProperty("--player-menu-left", `${rect.right - 228}px`);
     menu.style.setProperty("--player-menu-top", `${rect.bottom + 6}px`);
+    if (trigger.closest(".is-code-mode")) {
+      const height = trigger.ownerDocument.defaultView.innerHeight;
+      const above = rect.top > height - rect.bottom;
+      menu.style.top = above ? "auto" : `${rect.bottom + 6}px`;
+      menu.style.bottom = above ? `${height - rect.top + 6}px` : "auto";
+      menu.style.maxHeight = `${Math.max(rect.top, height - rect.bottom) - 14}px`;
+    }
   };
   menu.ontoggle = event => {
     if (event.newState !== "open" || !menu.matches(":popover-open")) return;
@@ -41,7 +48,7 @@ export function handlePlayerHeaderClick(event, root) {
     prepareMenu(root);
     return false;
   }
-  if (target?.closest(`${menuSelector} button`)) closeMenu(root);
+  if (target?.closest(`${menuSelector} button`)) closeMenu(root, true);
   return false;
 }
 

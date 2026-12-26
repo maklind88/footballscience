@@ -671,6 +671,11 @@ for (const type of ["match", "training"]) test(`Video focus preserves playback a
   await mode.click();
   await expect(heading).toHaveCount(0);
   if (type === "training") await expect(page.locator(".video-analysis-player__bar .fs-active-drill")).toContainText("Rondo");
+  await expect(page.locator(".video-analysis-player__actions > button")).toHaveAccessibleName("Settings");
+  await page.getByRole("button", {name:"Settings", exact:true}).click();
+  await expect(page.getByRole("menuitem", {name: type === "training" ? "Exercises" : "Match halves"})).toBeVisible();
+  await expect(page.getByRole("menuitem", {name:"Body Motion & 3D"})).toBeVisible();
+  await page.keyboard.press("Escape");
   expect(await page.evaluate(() => document.fullscreenElement === null)).toBe(true);
   const focus = page.getByRole("button", {name:"Video focus"});
   await expect(focus).toHaveAttribute("aria-pressed", "false");
@@ -731,11 +736,14 @@ for (const type of ["match", "training"]) test(`Video focus preserves playback a
   await focus.click();
   expect(await frame.boundingBox()).toEqual(resized);
   await page.setViewportSize({width: 960, height: 680});
-  await expect.poll(async () => (await frame.boundingBox()).width).toBeLessThan(960);
+  await expect.poll(async () => {
+    const bounds = await frame.boundingBox();
+    return bounds && bounds.width > 0 && bounds.width < 960 && bounds.height > 0;
+  }).toBe(true);
   await expect(first).toHaveAttribute("aria-pressed","true");
   expect(await video.evaluate(el => el === window.originalPlayer && el.paused)).toBe(true);
   expect(await video.evaluate(el => el.currentTime)).toBeCloseTo(pausedAt, 3);
-  await mode.click();
+  await page.keyboard.press("Escape");
   await expect(heading).toHaveText(originalTitle);
   await mode.click();
   await expect(focus).toHaveAttribute("aria-pressed","false");

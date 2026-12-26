@@ -45,7 +45,8 @@ export function createMediaCameraController(options = {}) {
     options.updateState?.(current => ({
       ...current, mediaProduction: { ...current.mediaProduction, panelOpen: false },
     }));
-    root()?.querySelector(TOGGLE)?.focus({ preventScroll: true });
+    const trigger = state().fsPlayer?.mode === "code" ? "[data-video-analysis-player-settings]" : TOGGLE;
+    root()?.querySelector(trigger)?.focus({ preventScroll: true });
     return true;
   }
 

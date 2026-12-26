@@ -54,16 +54,32 @@
   background: var(--fs-code-control);
 }
 
-#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-code-exit {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 5px;
-  width: auto;
-  padding: 0 8px;
-  font-size: 12px;
-  font-weight: 650;
-  white-space: nowrap;
+#analysisRoomWorkspace [data-video-analysis-fs-player-workstation].is-code-mode .video-analysis-player-settings-menu {
+  color: var(--fs-code-text);
+  background: var(--fs-code-panel);
+  border-color: var(--fs-code-line);
+  box-shadow: 0 8px 24px #0005;
+  & [role="separator"] { margin: 3px 6px; border-top: 1px solid var(--fs-code-line); }
+  & button[role="menuitem"] {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 9px;
+    height: auto;
+    min-height: 36px;
+    padding: 8px 10px;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  & button svg { width: 16px; height: 16px; }
+  & button b { position: static; margin-left: auto; text-align: center; }
+  & button:disabled { color: var(--fs-code-muted); cursor: default; }
+  & button:not(:disabled):is(:hover, :focus-visible) { background: var(--fs-code-hover); }
 }
 
 #analysisRoomWorkspace [data-video-analysis-fs-player-workstation].video-analysis-fs-player-workstation.is-code-mode .video-analysis-player-header-button:hover {

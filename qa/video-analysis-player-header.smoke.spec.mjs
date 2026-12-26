@@ -4,7 +4,7 @@ async function openPlayer(page, status = "linked-unavailable") {
   await page.addInitScript(status => {
     window.__videoAnalysisInitialState = {
       view: "workspace", activeAnalysisRoomTab: "fs-player", status: "ready",
-      match: { id: "header-match", title: "NCC v Seattle 4 July.mp4" },
+      match: { id: "header-match", title: "NCC v Seattle 4 July.mp4", event_type: "match" },
       video: { id: "header-video", match_id: "header-match" },
       source: { id: "header-source", match_id: "header-match", video_id: "header-video", local_video_identifier: "header-local-file" },
       localFileStatus: status,
@@ -103,24 +103,25 @@ test("Code mode retains keyboard and pointer control even if the host stalls on 
   });
   await openPlayer(page);
   const enter = page.getByRole("button", { name: "Code mode", exact: true });
-  const exit = page.getByRole("button", { name: "Exit Code Mode" });
+  const settings = page.getByRole("button", { name: "Settings", exact: true });
   const focus = page.getByRole("button", { name: "Video focus" });
   const workspace = page.locator("[data-video-analysis-fs-player-workstation]");
   await enter.click();
   await expect(workspace).toBeFocused();
   await focus.click();
   await expect(focus).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(page.getByRole("menuitem", { name: "Reconnect local file" })).toBeFocused();
+  await settings.click();
+  await expect(page.getByRole("menuitem", { name: "Reconnect local file" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(exit).toBeVisible();
+  await expect(settings).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(enter).toBeFocused();
   await enter.click();
   await expect(workspace).toBeFocused();
   expect(await page.evaluate(() => window.fullscreenRequests)).toBe(2);
   await expect(page.getByRole("button", { name: "Full screen code mode", exact: true })).toHaveAttribute("aria-pressed", "false");
-  await exit.click();
+  await settings.click();
+  await page.getByRole("menuitem", { name: "Standard view" }).click();
   await expect(enter).toBeFocused();
 });
 
@@ -130,30 +131,49 @@ test("one click opens native Code mode with camera and settings reachable", asyn
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
   await expect(page.getByRole("button", { name: "Exit full screen code mode" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
-  await expect(page.getByRole("button", { name: "Cameras and media", exact: true })).toBeVisible();
+  await expect(page.locator(".video-analysis-player__actions > button")).toHaveCount(1);
+  await expect(page.getByText("Exit Code Mode", { exact: true })).toHaveCount(0);
   const settings = page.getByRole("button", { name: "Settings", exact: true });
   const menu = page.getByRole("menu", { name: "Player settings" });
   await settings.click();
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Reconnect local file" })).toBeFocused();
+  await expect(menu.locator("button:not(:disabled)").first()).toBeFocused();
+  await expect(menu.getByRole("menuitem", { name: "Reconnect local file" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Match halves" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Observations" })).toBeDisabled();
+  await page.keyboard.press("End");
+  await expect(menu.getByRole("menuitem", { name: "Standard view" })).toBeFocused();
   // Keep focus on the real menu item; focusing the container can scroll and close the popover.
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(settings).toBeFocused();
   await expect(settings).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
-  await page.getByRole("button", { name: "Cameras and media", exact: true }).click();
+  for (const name of ["Save history", "Match halves"]) {
+    await settings.click();
+    await menu.getByRole("menuitem", { name }).click();
+    await expect(menu).toBeHidden();
+    await expect(page.getByRole("dialog", { name })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name })).toBeHidden();
+    await expect(settings).toBeFocused();
+  }
+  await settings.click();
+  await menu.getByRole("menuitem", { name: "Cameras and media" }).click();
+  await expect(menu).toBeHidden();
   await expect(page.getByRole("dialog", { name: "Cameras and media" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Cameras and media" })).toBeHidden();
+  await expect(settings).toBeFocused();
   await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
   await page.getByRole("button", { name: "Exit full screen code mode" }).click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
-  await expect(page.getByRole("button", { name: "Exit Code Mode" })).toBeVisible();
+  await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
   await page.getByRole("button", { name: "Full screen code mode", exact: true }).click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
-  await page.getByRole("button", { name: "Exit Code Mode" }).click();
+  await page.keyboard.press("Escape");
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+  await expect(page.getByRole("button", {name: "Code mode", exact: true})).toBeFocused();
 });
 
 test("Code mode fills a resizable window without covering controls or the timeline", async ({ page }, info) => {
@@ -165,7 +185,7 @@ test("Code mode fills a resizable window without covering controls or the timeli
   await openPlayer(page);
   await page.locator("[data-video-analysis-code-mode]").click();
   const station = page.locator("[data-video-analysis-fs-player-workstation]");
-  const exit = page.getByRole("button", {name: "Exit Code Mode"});
+  const settings = page.getByRole("button", {name: "Settings", exact: true});
   for (const [width, height] of [[2560,1440],[1470,923],[1366,768],[1024,768],[844,390],[720,360],[390,844],[320,568]]) {
     await page.setViewportSize({width, height});
     await expect(station).toHaveClass(/is-code-mode/);
@@ -181,13 +201,22 @@ test("Code mode fills a resizable window without covering controls or the timeli
     } else {
       expect(timeline.y + timeline.height).toBeLessThanOrEqual(dock.y + 1);
     }
-    await expect(exit).toBeInViewport({ratio: 0.99});
+    await expect(settings).toBeInViewport({ratio: 0.99});
     await expect(station.locator(".video-analysis-video-frame")).toBeVisible();
     expect(await station.evaluate(el => el.scrollWidth - el.clientWidth), String(width)).toBeLessThanOrEqual(1);
     await page.screenshot({path: info.outputPath(`code-${width}.png`)});
+    await settings.click();
+    const menu = page.getByRole("menu", { name: "Player settings" });
+    await expect(menu).toBeInViewport({ratio: 0.99});
+    const popup = await menu.boundingBox(), gear = await settings.boundingBox();
+    expect(popup.y + popup.height <= gear.y || popup.y >= gear.y + gear.height).toBe(true);
+    await page.screenshot({path: info.outputPath(`gear-${width}.png`)});
+    await page.keyboard.press("Escape");
+    await expect(settings).toBeFocused();
   }
   expect(await page.evaluate(() => window.fullscreenRequests)).toBe(0);
-  await exit.click();
+  await settings.click();
+  await page.getByRole("menuitem", { name: "Standard view" }).click();
   await expect(station).not.toHaveClass(/is-code-mode/);
 });
 

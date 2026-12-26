@@ -1,6 +1,7 @@
 import { escapeHtml as html } from "./renderHelpers.js";
 import { sessionDialog } from "./TrainingPlan.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
+import { playerHeaderTool } from "./PlayerHeaderTool.js";
 import { bindStaffMoment } from "./StaffMoment.js";
 import { getClipPrimaryLabel } from "../timeline/timeline.selectors.js";
 import { ownerLabel, staffTimelineClips } from "../timeline/timeline.staff.js";
@@ -25,9 +26,10 @@ export function observationButton(state, inline = false) {
     title="Observations for selected clip" aria-label="Clip observations (${count})">
     ${playerHeaderIcon("messageSquare")}${count || ""}</button>` : "";
   // Keep the toolbar's height stable between the two clicks on a timeline row.
-  return `<button type="button" class="video-analysis-player-header-button" data-fs-session="observations"
-    title="Observations for selected clip" aria-label="Observations${count ? " (" + count + ")" : ""}" ${clip ? "" : "disabled"}>
-    ${playerHeaderIcon("messageSquare")}${count ? `<b>${count}</b>` : ""}</button>`;
+  return playerHeaderTool(state, {
+    icon: "messageSquare", label: "Observations", title: "Observations for selected clip", count,
+    attributes: `data-fs-session="observations" ${clip ? "" : "disabled"}`,
+  });
 }
 
 function entries(state, id) {

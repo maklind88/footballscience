@@ -7,7 +7,7 @@ import {
   analysisRoomWorkspaceView, runtime, fsPlayerPlayerElement, fsPlayerWorkspaceElement,
 } from "./video-analysis.context.js";
 import {
-  fsPlayerOwnsFullscreen, exitFsPlayerFullscreen, syncFsPlayerGestureContainment,
+  fsPlayerOwnsFullscreen, exitFsPlayerFullscreen, exitFsPlayerCodeMode, syncFsPlayerGestureContainment,
   setFsPlayerFullscreenState, shouldAbsorbFsPlayerHistoryNavigation,
   armFsPlayerHistoryGuard,
 } from "./video-analysis.fullscreen.js";
@@ -131,6 +131,8 @@ export function bindFsPlayerLifecycle(context = {}) {
       const current = activeRun.store.getState();
       const ownsFullscreen = fsPlayerOwnsFullscreen(activeContext);
       if (current.fsPlayer?.fullscreen === true && !ownsFullscreen) {
+        // Browsers can consume Escape. The in-app fullscreen toggle already cleared this flag.
+        if (current.fsPlayer.mode === "code") return exitFsPlayerCodeMode(activeContext, { native: false });
         setFsPlayerFullscreenState(activeContext, false, { message: "", error: "" });
       }
     });

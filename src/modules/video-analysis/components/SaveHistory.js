@@ -5,12 +5,12 @@ import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { tagOwner } from "../timeline/timeline.staff.js";
 import { isSameVideoSession } from "../services/localVideoSessionService.js";
 import { playerHeaderIcon as icon } from "./playerHeaderIcons.js";
+import { playerHeaderTool } from "./PlayerHeaderTool.js";
 
 export function historyButton(state) {
   if (!state.video?.id || !state.canEdit || !state.staff?.viewerId) return "";
   const count = state.pendingTagVideo === state.video.id ? state.pendingTagCount : 0;
-  return `<button type="button" class="video-analysis-player-header-button" title="Save history" aria-label="Save history"
-    data-save-history>${icon("clock")}${count ? `<b>${count}</b>` : ""}</button>`;
+  return playerHeaderTool(state, { icon: "clock", label: "Save history", attributes: "data-save-history", count });
 }
 
 function row(clip, pending) {

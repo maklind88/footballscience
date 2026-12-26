@@ -204,10 +204,12 @@ for (const width of [1470, 390]) {
     await category.click();
     await expectSelectedContrast(category);
     if (width === 390) {
+      await page.getByRole("button", {name:"Settings", exact:true}).click();
       const observations = page.locator('[data-fs-session="observations"]');
       await expect(observations).toBeVisible();
       await expect(observations).toBeDisabled();
       await expect(observations).toBeInViewport();
+      await page.keyboard.press("Escape");
     }
     await phase.dblclick();
     const popup = page.locator("[data-video-analysis-clip-editor]");

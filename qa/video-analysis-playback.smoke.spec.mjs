@@ -1920,7 +1920,7 @@ test("Video Analysis Tag Panel creates a 15 second timeline tag from a code butt
   });
   await page.locator("[data-video-analysis-code-mode]").click();
   await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
-  await expect(page.locator("[data-video-analysis-code-mode]")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".video-analysis-player__actions > button")).toHaveAccessibleName("Settings");
   expect(await page.evaluate(() => window.__videoAnalysisFullscreenRequests)).toHaveLength(1);
   await expect.poll(() => page.evaluate(() => window.__videoAnalysisFullscreenRequests?.[0] || null)).toEqual({
     tagName: "HTML",
@@ -2038,7 +2038,8 @@ test("Video Analysis Tag Panel creates a 15 second timeline tag from a code butt
   await expect(page.locator("[data-video-analysis-fs-player-workstation]")).not.toHaveClass(/is-code-mode/);
   await page.locator("[data-video-analysis-code-mode]").click();
   await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
-  await page.locator("[data-video-analysis-code-mode]").click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Standard view" }).click();
   await expect(page.locator("[data-video-analysis-fs-player-workstation]")).not.toHaveClass(/is-code-mode/);
   await expect(page.locator(".video-analysis-toast")).toContainText("Code Mode closed.");
   await expect(page.locator(".video-analysis-toast")).toHaveCount(0, { timeout: 2500 });
@@ -3252,8 +3253,7 @@ test("Video Analysis video frame shuttles playback with horizontal two finger wh
     window.__videoAnalysisFullscreenElement = null;
     document.dispatchEvent(new Event("fullscreenchange"));
   });
-  await expect(page.locator("[data-video-analysis-fs-player-workstation]")).toHaveClass(/is-code-mode/);
-  await page.getByRole("button", { name: "Exit Code Mode" }).click();
+  // Native Escape can arrive as fullscreenchange alone.
   await expect(page.locator("[data-video-analysis-fs-player-workstation]")).not.toHaveClass(/is-code-mode/);
 
   await page.locator("[data-video-analysis-video-fullscreen]").click();

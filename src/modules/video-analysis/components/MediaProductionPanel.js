@@ -10,6 +10,7 @@ import { selectedPresentationItem } from "../services/presentationService.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
 import { escapeHtml } from "./renderHelpers.js";
 import { playerHeaderIcon } from "./playerHeaderIcons.js";
+import { playerHeaderTool } from "./PlayerHeaderTool.js";
 import { renderCameraAnglePicker, renderCameraLayoutButtons } from "./CameraAnglePicker.js";
 
 const EXPORT_PRESETS = [
@@ -336,7 +337,12 @@ export function renderMediaProductionToggle(state = {}) {
   const connected = connectedAngles(state).length;
   const active = activeMediaAngle(state);
   const reference = activeMediaReference(state);
-  return `<button type="button" class="video-analysis-player-header-button video-analysis-player-camera-button" data-video-analysis-media-action="toggle" aria-label="Cameras and media" title="${escapeHtml(`Cameras and media: ${connected}/${angles.length} cameras / ${reference?.objectUrl ? active?.label || "Primary" : "reconnect"}. Next camera: Alt+C. Previous: Alt+Shift+C.`)}" aria-keyshortcuts="Alt+C Alt+Shift+C" aria-haspopup="dialog" aria-expanded="${Boolean(media.panelOpen)}" aria-controls="video-analysis-media-panel">${playerHeaderIcon("camera")}</button>`;
+  return playerHeaderTool(state, {
+    icon: "camera", label: "Cameras and media", className: "video-analysis-player-camera-button",
+    title: `Cameras and media: ${connected}/${angles.length} cameras / ${reference?.objectUrl ? active?.label || "Primary" : "reconnect"}. Next camera: Alt+C. Previous: Alt+Shift+C.`,
+    attributes: `data-video-analysis-media-action="toggle" aria-keyshortcuts="Alt+C Alt+Shift+C"
+      aria-haspopup="dialog" aria-expanded="${Boolean(media.panelOpen)}" aria-controls="video-analysis-media-panel"`,
+  });
 }
 
 export function renderMediaProductionPanel(state = {}) {

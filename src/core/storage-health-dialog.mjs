@@ -57,6 +57,11 @@ export async function openStorageHealth(options) {
   const report = await collectStorageHealth({ ...options, scope });
   if (!dialog.isConnected || !dialog.open) return;
   if (!isCurrent()) { invalidate(); return; }
+  const forecast = doc.createElement("section");
+  import("./storage-forecast-monitor.mjs").then(({ inspectForecast }) =>
+    inspectForecast({ host: forecast, report, indexedDB: options.indexedDB,
+      current: () => dialog.open && isCurrent(), review: scope && options.reviewStorage })
+  ).catch(() => { if (dialog.open && isCurrent()) forecast.textContent = "Storage forecast unavailable."; });
   const add = (text) => { const p = doc.createElement("p"); p.textContent = text; content.append(p); };
   const size = value => value === null ? "Unavailable" : `${(value / 1024 / 1024).toFixed(2)} MiB`;
   if (scope && options.getSnapshotScope?.() === scope) {
@@ -224,6 +229,7 @@ export async function openStorageHealth(options) {
   refresh();
   stopHistory = mountHistoryControl({ doc, content, status, report, refresh, access, schema: options.snapshotPolicy?.schema,
     current: () => dialog.open && inventory.isConnected && isCurrent() });
+  content.prepend(forecast);
   add("Archived and recovery rows remain protected. These counts do not authorize cleanup or select a version to restore.");
   add(`Browser origin estimate: ${size(report.originUsageBytes)} used / ${size(report.originQuotaBytes)} quota. This is not the localStorage limit or its remaining space.`);
   add(`Persistent storage: ${report.persistent === null ? "Unavailable" : report.persistent ? "Granted" : "Not granted"}. This does not increase the localStorage limit.`);

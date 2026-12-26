@@ -5,6 +5,7 @@ import { isArchived, isArchiveBlock } from "./browser-archive-codec.mjs";
 import { mountMigration } from "./browser-archive-controls.mjs";
 
 const known = [...databases,
+  { name: "football-science-storage-forecast-v1", label: "Storage estimates", stores: ["daily"] },
   { name: "football-science-sessions-offline-code-v1", label: "Sessions offline app", stores: ["packages", "files", "state"] },
   { name: "football-science-sessions-offline-access-v1", label: "Sessions offline access", stores: ["permission"] },
   { name: "football-science-tracking-benchmarks", label: "Tracking benchmarks", stores: ["workspaces"] },

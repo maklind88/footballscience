@@ -1124,7 +1124,8 @@ export function createDataSafetyRuntimeService(deps = {}) {
     mutateManifest((manifest) => {
       manifest.lastSeenAt = getNow();
     });
-    ui.dataSafetyHealthButton?.addEventListener("click", () => openStorageHealth({
+    const reviewStorage = () => openStorageHealth({
+      reviewStorage,
       getScoutingConflict: () => scoutingConflict(readManifest(), getCentralStateBridge()?.getStatus?.()),
       readScoutingForReview: () => getCentralStateBridge()?.readScoutingForReview?.(),
       applyReviewedScouting: async ({ scope, current, copy, id }) => {
@@ -1187,9 +1188,19 @@ export function createDataSafetyRuntimeService(deps = {}) {
         } finally { win.removeEventListener?.("platform:user-change", invalidateOpening); }
       },
       storageLabels, storageKey, getScope: () => getCentralStateBridge()?.getReadScope?.() || "",
-    }));
+    });
+    ui.dataSafetyHealthButton?.addEventListener("click", reviewStorage);
     requestPersistentStorage();
     queueSnapshot("startup");
+    // Forecasting only measures browser totals. Neither startup nor any save
+    // waits for this module, and it cannot start archiving.
+    if (ui.dataSafetyHealthButton && win.document && databaseName === "football-science-data-safety-v1") {
+      win.setTimeout(() => {
+        import("./storage-forecast-monitor.mjs").then(({ monitorStorage }) => {
+          monitorStorage({ win, review: reviewStorage, getScope: () => getCentralStateBridge()?.getReadScope?.() || "" });
+        }).catch(() => {});
+      }, 12000);
+    }
     // Background maintenance never participates in a save, auth or boot promise.
     if (databaseName === "football-science-data-safety-v1" && win.document && win.navigator?.locks?.request) {
       win.setTimeout(() => {

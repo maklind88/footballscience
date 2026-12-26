@@ -106,6 +106,32 @@ swap. Above the legacy retention row limit (3,000) even older rotation code
 cannot prune. Conversion can only add rows. The worker rechecks this count
 before each swap in a shared browser.
 
+## Automatic storage forecast
+
+Storage health shows the current browser estimate for this site across accounts.
+The device's free space and the separate localStorage limit remain unknown.
+An unavailable estimate never counts as zero usage. The existing indicators for
+pending edits, failed local writes and central sync remain independent.
+
+The signed-in shell checks the estimate after startup, on return and every
+five minutes while visible. This runs separately from archiving, including
+when the administrator has paused that option. The monitor has no access to
+the contents of snapshots and cannot trigger a conversion, cleanup or restore.
+It keeps at most one reading per UTC day for 31 days in a separate local
+IndexedDB database. Only the timestamp, usage and quota in bytes are recorded.
+Opening Storage health reads the series without creating or changing it.
+
+At least three measured days spanning 48 hours and two increases are needed
+to project exhaustion. The calculation uses a median of growth rates over at
+most eight readings and the current quota. A drop greater than 5% restarts
+the trend. A one-time increase alone cannot establish a daily growth rate.
+
+Home and the profile menu show a warning at 80% usage or 30 days remaining,
+and a critical warning at 95% or seven days. An updated estimate below both
+thresholds clears the warning. If the browser cannot store readings, the
+current quota alone can still raise a warning. Review pending work and
+backups before freeing device space. Preserve the site's browser data.
+
 ## Regression coverage
 
 The browser-archive and browser-archive-migration Playwright suites exercise the normal

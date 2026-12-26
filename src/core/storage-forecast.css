@@ -1,0 +1,103 @@
+/* Keep warnings in the layout so the active workspace remains usable. */
+dialog[data-storage-health]:has([data-storage-forecast]) {
+  box-sizing: border-box;
+  width: min(47rem, calc(100% - 1.5rem));
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--fs-border, #cbd1dc);
+  border-radius: 16px;
+  background: var(--fs-panel-bg-strong, Canvas);
+  color: var(--fs-text, CanvasText);
+  box-shadow: 0 18px 65px rgb(5 15 32 / .25);
+  overflow-wrap: anywhere;
+}
+dialog[data-storage-health]:has([data-storage-forecast]) > h2 { margin-top: 0; }
+dialog[data-storage-health]:has([data-storage-forecast])::backdrop { background: rgb(5 15 32 / .4); }
+:is([data-storage-forecast], [data-storage-warning], [data-storage-note]) {
+  --capacity-ink: var(--fs-text, #172337);
+  --capacity-mark: #128261;
+  --capacity-surface: var(--fs-panel-bg-strong, Canvas);
+}
+:is([data-storage-forecast], [data-storage-warning], [data-storage-note])[data-level="warning"],
+#profileMenuButton[data-storage-level="warning"] { --capacity-mark: #995308; }
+:is([data-storage-forecast], [data-storage-warning], [data-storage-note])[data-level="critical"],
+#profileMenuButton[data-storage-level="critical"] { --capacity-mark: #b32832; }
+body.is-dark-mode [data-storage-forecast] { --capacity-mark: #54d7b3; }
+body.is-dark-mode :is([data-storage-forecast], [data-storage-warning], [data-storage-note])[data-level="warning"],
+body.is-dark-mode #profileMenuButton[data-storage-level="warning"] { --capacity-mark: #ffbf63; }
+body.is-dark-mode :is([data-storage-forecast], [data-storage-warning], [data-storage-note])[data-level="critical"],
+body.is-dark-mode #profileMenuButton[data-storage-level="critical"] { --capacity-mark: #ff9099; }
+#profileMenuButton[data-storage-level] { position: relative; }
+#profileMenuButton[data-storage-level]::after {
+  content: "!";
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--capacity-mark);
+  color: var(--fs-panel-bg-strong, Canvas);
+  border: 2px solid var(--fs-panel-bg-strong, Canvas);
+  font: 800 12px/1 system-ui;
+}
+#profileMenu #dataSafetyHealthButton span[data-storage-note] {
+  display: block;
+  color: var(--capacity-mark) !important;
+  font-weight: 750;
+}
+dialog[data-storage-health] [data-storage-forecast],
+#hubShell [data-storage-warning] {
+  box-sizing: border-box;
+  min-width: 0;
+  margin-block: .75rem;
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, var(--capacity-mark) 25%, var(--fs-border, #d9e0e9));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--capacity-mark) 5%, var(--capacity-surface));
+  color: var(--capacity-ink);
+  font: 500 .875rem/1.45 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+[data-storage-forecast] :is(header, div), #hubShell [data-storage-warning] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .375rem .875rem;
+}
+dialog[data-storage-health] [data-storage-forecast] { max-width: 44rem; }
+dialog[data-storage-health] [data-storage-forecast] h3 { margin: 0; font-size: 1rem; color: inherit; }
+dialog[data-storage-health] [data-storage-forecast] p { margin: .625rem 0 0; font-size: inherit; color: inherit; }
+[data-storage-forecast] small { display: block; margin-top: .5rem; font-size: .78rem; color: var(--fs-text-muted, inherit); }
+dialog[data-storage-health] [data-storage-forecast] header strong,
+#hubShell [data-storage-warning] strong { color: var(--capacity-mark) !important; }
+[data-storage-forecast] meter {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  margin-block: .75rem .5rem;
+  border-radius: 8px;
+  border: none;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  overflow: hidden;
+}
+[data-storage-forecast] meter::-webkit-meter-bar { background: transparent; border: none; height: 8px; }
+[data-storage-forecast] meter::-webkit-meter-optimum-value { background: var(--capacity-mark); }
+[data-storage-forecast] meter::-moz-meter-bar { background: var(--capacity-mark); }
+#hubShell [data-storage-warning] { margin: 0; padding: .625rem .875rem; border-inline-start: 4px solid var(--capacity-mark); }
+#hubShell [data-storage-warning] div { display: flex; flex-wrap: wrap; gap: .125rem .625rem; }
+#hubShell [data-storage-warning] button {
+  min-height: 40px;
+  padding: .45rem .8rem;
+  color: var(--capacity-ink);
+  background: var(--capacity-surface);
+  border: 1px solid var(--fs-border, #cbd1dc);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+#hubShell [data-storage-warning] button:is(:hover, :focus-visible) { border-color: var(--capacity-mark); }

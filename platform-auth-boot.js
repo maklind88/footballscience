@@ -317,6 +317,8 @@
   let currentUserProfileRefresh = null;
   let profileReverificationNeeded = false;
   let workspacePreviewOwnerId = "";
+  // A successful form sign-in can precede the shell's event bindings.
+  let pendingSignInUserId = "";
   let userCacheRefresh = null;
   let postAuthHydrationTimer = 0;
   let postAuthHydrationRunId = 0;
@@ -539,6 +541,7 @@
     );
   }
   function notifyAuthChange(user, initialShell = false) {
+    if (pendingSignInUserId !== user?.id) pendingSignInUserId = "";
     if (!user || homeMedicalRead?.scope !== getCentralReadScope()) homeMedicalRead = null;
     if (workspacePreviewOwnerId && user?.id !== workspacePreviewOwnerId) workspacePreviewOwnerId = "";
     reconcilePreparedSessionsOwner?.(user ? getSessionsOfflineOwner() : "").catch(() => {});
@@ -3245,6 +3248,10 @@ async function getActiveAccessToken() {
     }
     notifyAuthChange(user, initialShell);
     window.dispatchEvent(new Event("resize"));
+    if (pendingSignInUserId && pendingSignInUserId === user?.id) {
+      pendingSignInUserId = "";
+      window.dispatchEvent(new CustomEvent("platform:interactive-sign-in", { detail: { userId: user.id } }));
+    }
   }
   function showPlatform(user) {
     document.body.classList.remove("is-auth-locked");
@@ -3468,6 +3475,7 @@ async function getActiveAccessToken() {
           return;
         }
         toFormError("");
+        if (!authState.devMode) pendingSignInUserId = authState.currentUser?.id || "";
         showPlatform(authState.currentUser);
       } catch (error) {
         toFormError(error?.message || "Login failed.", true);

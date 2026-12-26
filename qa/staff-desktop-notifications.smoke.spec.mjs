@@ -121,7 +121,8 @@ test("Staff sees blocked notifications and can retry status and preference check
   const testButton = dialog.getByRole("button", { name: "Send a test" });
   await expect(status).toHaveText("Notifications are blocked for this site. Allow them in your browser settings.");
   await expect(testButton).toHaveCount(0);
-  await expect(retry).toHaveCount(0);
+  await expect(retry).toBeEnabled();
+  await expect(dialog.getByRole("button", { name: "Enable on this device" })).toHaveCount(0);
 
   await dialog.getByRole("button", { name: "Close" }).click();
   await page.evaluate(() => window.__setStaffNotificationPermission("granted"));

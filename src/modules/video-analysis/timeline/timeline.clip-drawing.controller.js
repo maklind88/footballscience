@@ -1,6 +1,6 @@
 import { geometryFromDrag, pointerPercent } from "../services/presentationLayerGeometryService.js";
 import { containedVideoRect } from "./timeline.player-pair.geometry.js";
-import { MAX_CLIP_DRAWINGS } from "./timeline.clip-drawing.model.js";
+import { MAX_CLIP_DRAWINGS, drawingPauseSeconds } from "./timeline.clip-drawing.model.js";
 import { clipDrawingMarkup } from "./timeline.clip-drawing.view.js";
 
 const sameFrame = (drawing, atMs) => Math.abs(drawing.atMs - atMs) <= 17;
@@ -15,12 +15,12 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
   const clear = controls?.querySelector("[data-clip-drawing-clear]");
   const colors = controls?.querySelectorAll("[data-clip-drawing-color]");
   const time = controls?.querySelector("[data-clip-drawing-time]");
+  const duration = controls?.querySelector("[data-clip-drawing-pause]");
   const toolButtons = controls?.querySelectorAll("[data-clip-drawing-tool]");
   const previous = controls?.querySelector('[data-clip-drawing-jump="previous"]');
   const next = controls?.querySelector('[data-clip-drawing-jump="next"]');
   const win = dialog.ownerDocument.defaultView;
   const events = new win.AbortController();
-  const presented = new Set();
   let tool = "arrow";
   let color = "yellow";
   let cleared = null;
@@ -67,6 +67,8 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
     paintMarkers(moments, range);
     if (controls) {
       controls.hidden = !open;
+      duration.disabled = !editing;
+      if (visible.length) duration.value = String(drawingPauseSeconds(visible[0].pauseSeconds));
       clear.disabled = !editing || !visible.length;
       undo.disabled = clear.disabled && !(editing && canRestore());
       for (const button of colors) {
@@ -126,6 +128,14 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
     const selected = [...toolButtons].find(button => !button.disabled && button.dataset.clipDrawingTool === tool);
     (selected || controls.querySelector("[data-clip-drawing-done]")).focus({ preventScroll: true });
   });
+  listen(duration, "change", () => {
+    if (duration.disabled || !open || !canDraw()) return;
+    const pauseSeconds = drawingPauseSeconds(Number(duration.value));
+    const drawings = getDrawings();
+    if (drawings.some(onCurrentFrame)) {
+      changeDrawings(drawings.map(item => onCurrentFrame(item) ? { ...item, pauseSeconds } : item));
+    }
+  });
   listen(controls, "click", event => {
     if (event.target.closest("[data-clip-drawing-done]")) {
       dismiss();
@@ -180,7 +190,9 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
     const { geometry, atMs, sourceId } = drag;
     drag = null;
     if (geometry && sourceId && sourceId === getSourceId() && atMs === atFrame() && canDraw()) {
-      changeDrawings([...getDrawings(), { tool, color, geometry, sourceId, atMs }]);
+      const drawings = getDrawings();
+      const frame = drawings.find(onCurrentFrame)?.atMs ?? atMs;
+      changeDrawings([...drawings, { tool, color, geometry, sourceId, atMs: frame, pauseSeconds: Number(duration.value) }]);
     }
     paint();
   });
@@ -195,12 +207,11 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
 
   return {
     dismiss, refresh: paint,
-    resetPresentation: () => presented.clear(),
     nextPausePoint(from, to) {
-      const at = drawingsForSource(getSourceId()).map(item => item.atMs).sort((a, b) => a - b)
-        .find(time => time >= from - .5 && time <= to && !presented.has(time));
-      if (at !== undefined) presented.add(at);
-      return at;
+      if (!getDrawings().some(item => item.atMs > from && item.atMs <= to)) return;
+      const cue = drawingsForSource(getSourceId()).filter(item => item.atMs > from && item.atMs <= to)
+        .sort((a, b) => a.atMs - b.atMs)[0];
+      if (cue) return { atMs: cue.atMs, pauseSeconds: drawingPauseSeconds(cue.pauseSeconds) };
     },
     dispose() { events.abort(); observer.disconnect(); },
   };

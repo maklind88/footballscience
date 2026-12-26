@@ -138,6 +138,92 @@ for (const [width, height] of [[1470, 844], [1280, 720], [1920, 1080], [844, 390
 
 function fieldLocator(page, name) { return page.locator(field(name)); }
 
+test("a drawing frame holds once in real seconds, rearms on rewind and releases early with Space", async ({ page }) => {
+  await open(page);
+  const video = page.locator(preview);
+  const seek = page.locator("[data-clip-preview-seek]");
+  const arrows = page.locator("[data-clip-drawing-overlay] polyline");
+  const duration = page.getByRole("combobox", { name: "Drawing pause" });
+  const readyAt = ms => expect.poll(() => video.evaluate(el =>
+    el.paused && !el.seeking && el.readyState >= 2 && Math.round(el.currentTime * 1000)), { intervals: [25] }).toBe(ms);
+  await seek.fill("500");
+  await readyAt(1500);
+  await page.getByRole("button", { name: "Draw", exact: true }).click();
+  await expect(duration).toHaveValue("3");
+  const box = await page.locator("[data-clip-drawing-overlay]").boundingBox();
+  for (const x of [.3, .6]) {
+    await page.mouse.move(box.x + box.width * x, box.y + box.height * .4);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * (x + .1), box.y + box.height * .6);
+    await page.mouse.up();
+  }
+  await expect(arrows).toHaveCount(2);
+  await duration.selectOption("1");
+  await page.getByRole("button", { name: "Done drawing" }).click();
+  const replay = async () => {
+    await seek.fill("0");
+    await readyAt(1000);
+    await page.keyboard.press("Space");
+    await readyAt(1500);
+    await expect(arrows).toHaveCount(2);
+  };
+  await video.evaluate(el => { el.playbackRate = 2; });
+  await replay();
+  const elapsed = await video.evaluate(el => new Promise(resolve => {
+    const start = performance.now();
+    el.addEventListener("play", () => resolve(performance.now() - start), { once: true });
+  }));
+  expect(elapsed).toBeGreaterThan(800);
+  expect(elapsed).toBeLessThan(1700);
+  await expect(arrows).toHaveCount(0);
+  await readyAt(3000);
+  await replay();
+  await page.keyboard.press("Space");
+  await expect(video).toHaveJSProperty("paused", false, { timeout: 500 });
+  await expect(arrows).toHaveCount(0);
+  await page.keyboard.press("Space");
+  const pausedAt = await video.evaluate(el => el.currentTime);
+  await page.waitForTimeout(1150);
+  expect(await video.evaluate(el => [el.paused, el.currentTime])).toEqual([true, pausedAt]);
+  await replay();
+  await page.getByRole("button", { name: "Draw", exact: true }).click();
+  await expect(duration).toHaveValue("1");
+  await page.waitForTimeout(1150);
+  await readyAt(1500);
+  await expect(duration).toBeVisible();
+});
+
+test("replaying includes a first-frame drawing and still ends after the final drawing", async ({ page }) => {
+  await open(page);
+  const video = page.locator(preview);
+  const seek = page.locator("[data-clip-preview-seek]");
+  const overlay = page.locator("[data-clip-drawing-overlay]");
+  const readyAt = ms => expect.poll(() => video.evaluate(el =>
+    el.paused && !el.seeking && el.readyState >= 2 && Math.round(el.currentTime * 1000)), { intervals: [40] }).toBe(ms);
+  for (const offset of [0, 1950]) {
+    await seek.fill(String(offset));
+    await readyAt(1000 + offset);
+    await page.getByRole("button", { name: "Draw", exact: true }).click();
+    await page.getByRole("combobox", { name: "Drawing pause" }).selectOption("1");
+    await page.getByRole("button", { name: "Spotlight", exact: true }).click();
+    await overlay.click();
+    await expect(overlay.locator(".is-spotlight")).toHaveCount(1);
+    await page.getByRole("button", { name: "Done drawing" }).click();
+  }
+  await seek.fill("2000");
+  await readyAt(3000);
+  for (let pass = 0; pass < 2; pass++) {
+    await page.keyboard.press("Space");
+    await readyAt(1000);
+    await expect(overlay.locator(".is-spotlight")).toHaveCount(1);
+    await page.keyboard.press("Space");
+    await readyAt(2950);
+    await expect(overlay.locator(".is-spotlight")).toHaveCount(1);
+    await readyAt(3000);
+    await expect(overlay.locator(".is-spotlight")).toHaveCount(0);
+  }
+});
+
 test("editing pauses a shuttle and Done returns to the same video without resetting position", async ({ page }) => {
   await open(page);
   const video = page.locator(preview);

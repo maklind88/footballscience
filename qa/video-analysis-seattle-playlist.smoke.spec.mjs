@@ -111,6 +111,7 @@ test("Seattle High Press clips go from Timeline to one saved, playable playlist 
   const draw = review.getByRole("button", { name: "Draw", exact: true });
   await draw.click();
   const spot = review.locator("[data-clip-drawing-overlay] .is-spotlight");
+  await review.getByRole("combobox", { name: "Drawing pause" }).selectOption("2");
   await expect(spot).toHaveAttribute("stroke", "#08dfd2");
   await review.getByRole("button", { name: "Clear drawings on this frame" }).click();
   await expect(spot).toHaveCount(0);
@@ -158,7 +159,7 @@ test("Seattle High Press clips go from Timeline to one saved, playable playlist 
   expect(writes).toHaveLength(1);
   const savedRow = writes.at(-1).body.timeline.rows.find(item => item.label === name);
   expect(savedRow.clipIds).toEqual(order);
-  expect(savedRow.query.clipEdits[order[1]].drawings[0].color).toBe("teal");
+  expect(savedRow.query.clipEdits[order[1]].drawings[0]).toMatchObject({ color: "teal", pauseSeconds: 2 });
   expect(savedRow.query.clipEdits[order[0]]).toMatchObject({ endMs: 568000, note: "Watch the press trigger.", miniGamePrincipleIds: ["trigger"] });
   for (const [index, tool] of ["arrow", "spotlight", "line"].entries()) {
     expect(savedRow.query.clipEdits[order[index]].drawings).toMatchObject([{ tool, atMs: drawingTimes[index], sourceId: registeredMp4Source(media) }]);
@@ -201,6 +202,15 @@ test("Seattle High Press clips go from Timeline to one saved, playable playlist 
   await preview.evaluate(video => { video.currentTime = 312.98; });
   await expect.poll(() => preview.evaluate(video => ({ at: video.currentTime, paused: video.paused, seeking: video.seeking })), { timeout: 5000 })
     .toEqual({ at: 313.136, paused: true, seeking: false });
+  await review.evaluate(dialog => {
+    // Timestamp the actual presentation events, not the next Playwright poll.
+    for (const type of ["pause", "seeked", "play"]) dialog.addEventListener(type, event => {
+      const el = event.target;
+      if (!el.matches("[data-video-analysis-clip-preview]")) return;
+      if (type === "play") el.dataset.pauseElapsed = String(performance.now() - Number(el.dataset.pauseStart));
+      else if (el.paused) el.dataset.pauseStart = String(performance.now());
+    }, true);
+  });
   await review.getByRole("button", { name: "Present", exact: true }).click();
   await expect(review.getByRole("button", { name: "Draw", exact: true })).not.toBeVisible();
   for (const [index, atMs] of drawingTimes.entries()) {
@@ -211,7 +221,14 @@ test("Seattle High Press clips go from Timeline to one saved, playable playlist 
     if (index === 1) await expect(spot).toHaveAttribute("stroke", "#08dfd2");
     if (!index) await page.screenshot({ path: info.outputPath("seattle-present-drawing.png") });
     await preview.evaluate(video => { video.playbackRate = 4; });
-    await review.getByRole("button", { name: "Play clip", exact: true }).click();
+    if (!index) await page.keyboard.press("Space");
+    else if (index === 1) {
+      await expect.poll(() => preview.evaluate(video => video.paused), { intervals: [50], timeout: 2700 }).toBe(false);
+      const elapsed = Number(await preview.getAttribute("data-pause-elapsed"));
+      expect(elapsed).toBeGreaterThanOrEqual(1950);
+      expect(elapsed).toBeLessThan(2500);
+      await info.attach("presentation-pause", { body: String(elapsed), contentType: "text/plain" });
+    } else await review.getByRole("button", { name: "Play clip", exact: true }).click();
     await expect(review.locator("[data-clip-drawing-overlay] > *")).toHaveCount(0);
   }
   await expect(review.getByRole("button", { name: "Exit presentation" })).toHaveCount(0);

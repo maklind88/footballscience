@@ -1,5 +1,5 @@
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
-import { clipDrawingColors, clipDrawingTools, drawingColor } from "./timeline.clip-drawing.model.js";
+import { clipDrawingColors, clipDrawingTools, drawingColor, drawingPauseOptions, DEFAULT_DRAWING_PAUSE } from "./timeline.clip-drawing.model.js";
 
 const icons = { arrow: "arrowUpRight", spotlight: "focus", line: "minus" };
 const toolButton = (key, label, icon, attrs = "") =>
@@ -22,6 +22,12 @@ export function renderClipDrawingOverlay(canEdit) {
             aria-pressed="false"><span style="background:${hex}"></span></button>`;
         }).join("")}
       </div>
+      <label class="video-analysis-clip-drawing__group video-analysis-clip-drawing__pause">
+        Pause
+        <select data-clip-drawing-pause aria-label="Drawing pause" title="Pause on this frame">
+          ${drawingPauseOptions.map(seconds => `<option value="${seconds}" ${seconds === DEFAULT_DRAWING_PAUSE ? "selected" : ""}>${seconds} s</option>`).join("")}
+        </select>
+      </label>
       <div class="video-analysis-clip-drawing__group" role="group" aria-label="Annotations">
         ${toolButton("undo", "Undo drawing", "undo2")}
         ${toolButton("clear", "Clear drawings on this frame", "trash2")}

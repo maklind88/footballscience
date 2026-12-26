@@ -204,7 +204,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
       canReconnect: () => sources.canConnect(clip),
       getRange: previewTiming,
       onContextChange: close,
-      nextPausePoint: (from, to) => presenting ? drawing?.nextPausePoint(from, to) : undefined,
+      nextPausePoint: (from, to) => drawing?.nextPausePoint(from, to),
       onFinish: advancePresentation,
     });
     playerPair = createPlayerPairController({
@@ -260,7 +260,7 @@ export function createTimelineClipEditor({ getState, getRoot, getContext, savePl
     if (value) {
       presentationFullscreen.enter();
       const first = review.entries[0].clip.id;
-      if (first === activeClip.id) { drawing?.resetPresentation(); preview.restart(); }
+      if (first === activeClip.id) preview.restart();
       else selectReviewClip(first, false);
     } else {
       presentationFullscreen.exit();

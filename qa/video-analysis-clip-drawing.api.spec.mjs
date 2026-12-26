@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { normalizeClipDrawings, MAX_CLIP_DRAWINGS } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.model.js";
+import { normalizeClipDrawings, MAX_CLIP_DRAWINGS, drawingPauseSeconds } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.model.js";
 import { playlistClipVersion } from "../src/modules/video-analysis/timeline/timeline.playlist-clips.js";
 import { clipDrawingMarkup } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.view.js";
 
@@ -15,6 +15,17 @@ test("drawings only accept finite video-space geometry, a registered source and 
     { ...arrow, geometry: { ...arrow.geometry, unexpected: "stripped" } },
   ])).toEqual([{ ...arrow, geometry: { ...arrow.geometry, x1: 49.123 } }]);
   expect(normalizeClipDrawings(Array.from({ length: 100 }, () => arrow))).toHaveLength(MAX_CLIP_DRAWINGS);
+});
+
+test("playlist pauses survive edits without rewriting legacy drawings or trusting invalid durations", () => {
+  const original = playlistClipVersion({ id: "clip" }, { drawings: [arrow, { ...arrow, atMs: 2200, pauseSeconds: 5 }] });
+  const [legacy, timed] = playlistClipVersion(original, { note: "Review" }).playlistEdits.drawings;
+  expect(legacy).not.toHaveProperty("pauseSeconds");
+  expect(drawingPauseSeconds(legacy.pauseSeconds)).toBe(3);
+  expect(timed.pauseSeconds).toBe(5);
+  for (const pauseSeconds of [-1, 0, NaN, Infinity, 1000000, "10", null]) {
+    expect(normalizeClipDrawings([{ ...arrow, pauseSeconds }])).toEqual([legacy]);
+  }
 });
 
 test("drawing colors survive playlist edits and only palette values reach the SVG", () => {

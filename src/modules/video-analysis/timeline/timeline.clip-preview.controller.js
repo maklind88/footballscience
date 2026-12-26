@@ -38,6 +38,7 @@ export function createClipPreview({ dialog, getState, getPlaybackState, getRange
   let connectError = "";
   let shuttle = null;
   let previousTime = null;
+  let drawingPause = null;
   let finished = false;
   const ready = () => Boolean(source && range && video.readyState >= 1 && !mediaError && !locked && !disposed);
 
@@ -68,7 +69,26 @@ export function createClipPreview({ dialog, getState, getPlaybackState, getRange
     output.textContent = `${formatVideoTime(elapsed)} / ${formatVideoTime(duration)}`;
   }
 
+  function cancelDrawingPause() {
+    if (drawingPause?.timer != null) win.clearTimeout(drawingPause.timer);
+    drawingPause = null;
+  }
+
+  function timeDrawingPause() {
+    const cue = drawingPause;
+    if (!cue || cue.timer != null || video.seeking || video.readyState < 2) return;
+    // Count real seconds only once the annotated frame is ready, regardless of playback rate.
+    cue.timer = win.setTimeout(() => {
+      if (drawingPause !== cue) return;
+      drawingPause = null;
+      if (video.paused && !video.seeking && !shuttle.isActive() && dialog.open
+        && Math.round(video.currentTime * 1000) === cue.atMs) void start();
+    }, cue.pauseSeconds * 1000);
+  }
+
   function stop() {
+    cancelDrawingPause();
+    previousTime = null;
     shuttle?.cancel();
     video.pause();
     cancelFrame();
@@ -88,9 +108,15 @@ export function createClipPreview({ dialog, getState, getPlaybackState, getRange
     const time = video.currentTime * 1000;
     if (playing && !video.seeking && !shuttle?.isActive() && previousTime !== null) {
       const cue = nextPausePoint?.(previousTime, Math.min(time, range.end));
-      if (Number.isFinite(cue)) { stop(); seekTo(cue); return; }
+      if (cue) {
+        stop();
+        seekTo(cue.atMs);
+        drawingPause = cue;
+        timeDrawingPause();
+        return;
+      }
     }
-    previousTime = playing && !video.seeking ? time : null;
+    if (playing && !video.seeking) previousTime = Math.max(previousTime ?? time, time);
     if (time >= range.end) {
       stop();
       seekTo(range.end);
@@ -105,9 +131,14 @@ export function createClipPreview({ dialog, getState, getPlaybackState, getRange
     if (!disposed && !video.paused) frame = win.requestAnimationFrame(tick);
   }
 
-  async function start() {
-    if (disposed || locked || !source || !range || video.readyState < 1 || mediaError) return;
-    if (video.currentTime * 1000 >= range.end - 2 || video.currentTime * 1000 < range.start) seekTo(range.start);
+  async function start(restart = false) {
+    if (!ready()) return;
+    cancelDrawingPause();
+    if (restart || video.currentTime * 1000 >= range.end - 2 || video.currentTime * 1000 < range.start) {
+      seekTo(range.start);
+      // Include a drawing on the very first frame, but never re-trigger it on resume.
+      previousTime = Math.floor(range.start) - 1;
+    } else previousTime = Math.round(video.currentTime * 1000);
     finished = false;
     try { await video.play(); } catch { /* A blocked autoplay leaves the explicit Play control available. */ }
     if (disposed || locked) video.pause();
@@ -120,7 +151,10 @@ export function createClipPreview({ dialog, getState, getPlaybackState, getRange
     const actualDuration = Number.isFinite(video.duration) ? video.duration * 1000 : 0;
     const declaredDuration = activeMediaReference(state)?.durationMs || 0;
     const nextRange = clipPreviewRange(state, draft.startMs, draft.endMs, actualDuration || declaredDuration);
-    if (nextRange?.start !== range?.start || nextRange?.end !== range?.end) shuttle?.cancel();
+    if (nextRange?.start !== range?.start || nextRange?.end !== range?.end) {
+      cancelDrawingPause();
+      shuttle?.cancel();
+    }
     range = nextRange;
     empty.hidden = Boolean(source && range && !mediaError);
     status.textContent = connectError || (mediaError ? "Video unavailable" : source && !range ? "Clip outside available video" : !source ? disconnectedMessage : "");
@@ -156,17 +190,33 @@ export function createClipPreview({ dialog, getState, getPlaybackState, getRange
     else void start();
   }
   const listen = (element, type, callback) => element.addEventListener(type, callback, { signal: events.signal });
-  listen(video, "loadedmetadata", () => { updateRange({ rewind: true }); void start(); });
+  listen(video, "loadedmetadata", () => { updateRange(); void start(true); });
   listen(video, "play", () => {
-    previousTime = range && !video.seeking ? Math.max(range.start, video.currentTime * 1000) : null;
+    if (video.paused) return;
+    cancelDrawingPause();
+    previousTime ??= Math.round(video.currentTime * 1000);
     cancelFrame();
     tick();
   });
   listen(video, "pause", () => { cancelFrame(); updateTransport(); });
   listen(video, "ended", () => { cancelFrame(); enforceRange(true); });
   listen(video, "timeupdate", () => enforceRange(!video.paused && !video.seeking && !shuttle.isActive()));
-  listen(video, "seeking", () => enforceRange());
-  listen(video, "seeked", () => { if (!video.paused && range) previousTime = Math.max(range.start, video.currentTime * 1000); });
+  listen(video, "seeking", () => {
+    if (drawingPause && Math.round(video.currentTime * 1000) !== drawingPause.atMs) cancelDrawingPause();
+    if (range && Math.abs(video.currentTime * 1000 - range.start) > 1) previousTime = null;
+    enforceRange();
+  });
+  listen(video, "seeked", () => {
+    if (!video.paused) previousTime ??= Math.round(video.currentTime * 1000);
+    timeDrawingPause();
+  });
+  listen(video, "loadeddata", timeDrawingPause);
+  listen(dialog.ownerDocument, "visibilitychange", () => {
+    if (dialog.ownerDocument.hidden) cancelDrawingPause();
+  });
+  listen(dialog, "click", event => {
+    if (event.target.closest("[data-player-pair-toggle], [data-body-motion-toggle], [data-fs-replay], [data-pair-calibrate]")) cancelDrawingPause();
+  });
   listen(video, "error", () => { mediaError = true; stop(); updateRange(); });
   listen(play, "click", toggle);
   listen(seek, "input", () => {
@@ -194,11 +244,12 @@ export function createClipPreview({ dialog, getState, getPlaybackState, getRange
     refresh,
     pause: stop,
     seekTo,
-    restart() { stop(); if (range) { seekTo(range.start); void start(); } },
+    restart() { stop(); void start(true); },
     range: () => range,
     setBusy(value) { locked = value; if (value) stop(); updateTransport(); },
     dispose() {
       disposed = true;
+      cancelDrawingPause();
       shuttle.cancel();
       unsubscribe();
       events.abort();

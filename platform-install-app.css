@@ -79,13 +79,6 @@
   transform: rotate(45deg);
 }
 
-.platform-install-card.is-profile {
-  margin: .32rem 0 .4rem;
-  padding: .68rem;
-  border-radius: 16px;
-  box-shadow: none;
-}
-
 .platform-install-admin-panel .platform-install-card {
   box-shadow: none;
 }

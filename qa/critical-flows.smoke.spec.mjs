@@ -576,7 +576,7 @@ test("localhost boots through dev auth and keeps Supabase config off the local p
   await expect(page.locator("#profileBackupOptions")).toBeHidden();
 });
 
-test("Club profile uses the workspace crest, compact install status and the saved theme control", async ({ page }) => {
+test("Club profile uses the workspace crest and saved theme without install controls", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await page.addInitScript(() => {
     localStorage.setItem("footballscience-install-app-prefs-v1", JSON.stringify({ installedAt: "2026-12-24T12:00:00Z" }));
@@ -590,9 +590,9 @@ test("Club profile uses the workspace crest, compact install status and the save
   const homeCrest = page.locator(".platform-home-view .workspace-top-card [data-workspace-club-mark] img");
   await expect(homeCrest).toBeVisible();
   await expect(crest).toHaveAttribute("src", await homeCrest.getAttribute("src"));
-  await expect(menu.locator(".profile-menu-installed")).toHaveText("App installed");
-  await expect(menu.locator(".profile-menu-installed")).toBeVisible();
-  await expect(menu.locator(".profile-menu-install")).toBeHidden();
+  await expect(menu.locator(".profile-menu-installed, .profile-menu-install, [data-install-app-surface]")).toHaveCount(0);
+  await expect(menu).not.toContainText(/App installed|Install app/i);
+  await expect(menu.locator("#logoutButton")).toBeVisible();
   for (const mode of ["dark", "auto", "light"]) {
     await menu.locator(`[data-profile-theme="${mode}"]`).click();
     await expect(menu.getByLabel("Theme mode")).toHaveValue(mode);

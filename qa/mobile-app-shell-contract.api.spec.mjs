@@ -63,7 +63,8 @@ test("iOS home-screen metadata points to the shared app shell assets", () => {
   expect(index).toContain("manifest.webmanifest");
   expect(index).toContain("platform-install-app.css");
   expect(index).toContain('data-install-app-surface="login"');
-  expect(index).toContain('data-install-app-surface="profile"');
+  expect(index).not.toContain('data-install-app-surface="profile"');
+  expect(read("src/modules/profile/settings-workspace.mjs")).toContain('data-install-app-surface="settings"');
   expect(index).toContain('data-install-app-surface="prompt"');
   expect(index).toContain('id="platformInstallGuideHost"');
   expect(index).not.toContain("serviceWorker.register");

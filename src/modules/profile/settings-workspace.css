@@ -344,10 +344,10 @@ body.is-dark-mode #settingsWorkspace [aria-checked="true"] .settings-switch::bef
   border-radius: 0;
 }
 
-#settingsWorkspace .settings-link:not([hidden]) ~ .settings-link { border-top: 1px solid var(--fs-border); }
+#settingsWorkspace .settings-link:not([hidden]) ~ :is(.settings-link, [data-install-app-surface]) { border-top: 1px solid var(--fs-border); }
 #settingsWorkspace .settings-link strong { font-weight: 650; }
 #settingsWorkspace .settings-link > svg { color: var(--settings-label); }
-#settingsWorkspace .settings-link:hover strong { color: var(--settings-blue); }
+#settingsWorkspace button.settings-link:hover strong { color: var(--settings-blue); }
 #settingsWorkspace .settings-link .needs-attention { color: var(--fs-danger); }
 
 #settingsWorkspace .settings-glyph {
@@ -360,9 +360,9 @@ body.is-dark-mode #settingsWorkspace [aria-checked="true"] .settings-switch::bef
   color: var(--fs-control-selection-text);
 }
 #settingsWorkspace [data-settings-action="storage"] .settings-glyph { background: #e0f4ee; color: #126454; }
-#settingsWorkspace [data-settings-action="admin"] .settings-glyph { background: #f1edfc; color: #60469a; }
+#settingsWorkspace :is([data-settings-action="admin"], [data-install-app-surface]) .settings-glyph { background: #f1edfc; color: #60469a; }
 body.is-dark-mode #settingsWorkspace [data-settings-action="storage"] .settings-glyph { background: #193b3b; color: #81ddc7; }
-body.is-dark-mode #settingsWorkspace [data-settings-action="admin"] .settings-glyph { background: #342d50; color: #d2bcff; }
+body.is-dark-mode #settingsWorkspace :is([data-settings-action="admin"], [data-install-app-surface]) .settings-glyph { background: #342d50; color: #d2bcff; }
 
 @container settings (max-width: 930px) {
   #settingsWorkspace { grid-template-columns: minmax(0, 1fr) minmax(300px, .65fr); }

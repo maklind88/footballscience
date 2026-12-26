@@ -87,6 +87,7 @@ function settingsMarkup(renderIcon) {
         <h2 id="settingsDeviceTitle">This device</h2>
         ${action("notifications", icon("bell"), "Desktop notifications", "Manage alerts and send a test")}
         ${action("storage", icon("storage"), "Storage health", "Check local storage")}
+        <div data-install-app-surface="settings" hidden></div>
       </section>
       <section class="settings-box settings-club" aria-labelledby="settingsClubTitle" hidden>
         <h2 id="settingsClubTitle">Club management</h2>
@@ -116,7 +117,6 @@ function attachPreferences(root, ui) {
     for (const radio of themes.querySelectorAll("input")) radio.checked = radio.value === select?.value;
     for (const [key, control] of Object.entries(controls)) button(key).hidden = !available(control);
     button("sidebar").setAttribute("aria-checked", String(ui.sidebarToggle?.getAttribute("aria-expanded") === "true"));
-    root.querySelector(".settings-device").hidden = button("storage").hidden && button("notifications").hidden;
     const detail = button("storage").querySelector(".settings-detail");
     detail.textContent = status?.textContent.trim() || "Check local storage";
     detail.classList.toggle("needs-attention", Boolean(status?.classList.contains("is-error")));

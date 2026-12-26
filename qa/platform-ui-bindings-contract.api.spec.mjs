@@ -51,7 +51,7 @@ test("platform UI bindings preserve element ids and non-id selectors", () => {
   expect(ui.hubShell).toEqual({ id: "hubShell" });
   expect(ui.dashboardChatWidgetRoot).toEqual({ id: "dashboardChatWidgetRoot" });
   expect(ui.platformInstallLoginSurface).toEqual({ id: "platformInstallLoginSurface" });
-  expect(ui.platformInstallProfileSurface).toEqual({ id: "platformInstallProfileSurface" });
+  expect(lookedUpIds).not.toContain("platformInstallProfileSurface");
   expect(ui.platformInstallPromptHost).toEqual({ id: "platformInstallPromptHost" });
   expect(ui.platformInstallGuideHost).toEqual({ id: "platformInstallGuideHost" });
   expect(ui.sessionPlannerWorkspace).toEqual({ id: "sessionPlannerWorkspace" });

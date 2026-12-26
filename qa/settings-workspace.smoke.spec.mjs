@@ -7,7 +7,7 @@ test.use({ serviceWorkers: "block" });
 const themeKey = "football-platform-theme-mode-v1";
 const pinKey = `fs_sidebar_v1_${platformDefaultTeamId}`;
 
-async function openSettings(page, baseURL, { theme = "light", owner = true } = {}) {
+async function openSettings(page, baseURL, { theme = "light", owner = true, installPrefs = { dismissedAt: "2026-01-01" } } = {}) {
   // Only static assets can reach the real origin, even when verifying a production build.
   const origin = new URL(baseURL).origin;
   await page.route("**/*", route => {
@@ -49,10 +49,10 @@ async function openSettings(page, baseURL, { theme = "light", owner = true } = {
     Object.assign(actor.user_metadata, update.data);
     return route.fulfill({ json: actor });
   });
-  await page.addInitScript(({ themeKey, theme }) => {
+  await page.addInitScript(({ themeKey, theme, installPrefs }) => {
     if (!localStorage.getItem(themeKey)) localStorage.setItem(themeKey, theme);
-    localStorage.setItem("footballscience-install-app-prefs-v1", JSON.stringify({ dismissedAt: new Date().toISOString() }));
-  }, { themeKey, theme });
+    localStorage.setItem("footballscience-install-app-prefs-v1", JSON.stringify(installPrefs));
+  }, { themeKey, theme, installPrefs });
   // Wait for the late directory refresh before interacting with controls.
   async function waitForSettings() {
     await page.waitForFunction(title => window.__footballScienceAppReady &&
@@ -86,6 +86,7 @@ for (const [width, height, theme] of [[1470, 753, "light"], [1180, 763, "dark"],
     await expect(view.locator(`input[name="settingsTheme"][value="${theme}"]`)).toBeChecked();
     await expect(view.locator('[data-settings-action="notifications"]')).toBeVisible();
     await expect(view.locator('[data-settings-action="storage"]')).toBeVisible();
+    await expect(view.locator('.settings-device [data-install-app-surface="settings"] button')).toContainText("Install app");
     await expect(view.locator('[data-settings-pin="scouting"]')).toBeVisible();
     await page.screenshot({ path: info.outputPath(`settings-${width}-${theme}.png`), fullPage: true });
     const overflow = await view.evaluate(root => [root, ...root.querySelectorAll("button, label, summary")]
@@ -132,6 +133,63 @@ test("Theme and sidebar controls stay in sync with the account menu and shortcut
   await toggle.click();
   await expect(labels).toHaveAttribute("aria-checked", expanded);
   expect(accountUpdates).toEqual([]);
+});
+
+test("Install app stays available under This device after reminders are dismissed", async ({ page, baseURL }) => {
+  const { view } = await openSettings(page, baseURL, { owner: false });
+  const device = view.locator(".settings-device");
+  await expect(device.getByRole("heading")).toHaveText("This device");
+  await page.locator("#profileMenuButton").click();
+  const menu = page.locator("#profileMenu");
+  await expect(menu).toBeVisible();
+  await expect(menu).not.toContainText(/Install app|App installed/i);
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    window.__qaInstallCalls = 0;
+    const event = new Event("beforeinstallprompt", { cancelable: true });
+    event.prompt = async () => { window.__qaInstallCalls++; };
+    event.userChoice = Promise.resolve({ outcome: "accepted" });
+    window.dispatchEvent(event);
+  });
+  const install = device.locator('[data-install-app-action="install"]');
+  await expect(install).toHaveAccessibleName(/^Install app/);
+  await expect(page.locator("#platformInstallPromptHost")).toBeEmpty();
+  await install.click();
+  await expect(device.locator('[data-install-app-status="installed"]')).toContainText("App installed");
+  await expect(device.locator("[data-install-app-action]")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__qaInstallCalls)).toBe(1);
+  await view.locator('[data-settings-action="profile"]').click();
+  await expect(page.locator("#profileForm")).toBeVisible();
+  await page.locator("#profileMenuButton").click();
+  await expect(menu).not.toContainText(/Install app|App installed/i);
+  await menu.locator('[data-open-workspace="settings"]').click();
+  await expect(device.locator('[data-install-app-status="installed"]')).toBeVisible();
+});
+
+test.describe("Settings on iPhone", () => {
+  test.use({
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1",
+    viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+  });
+  for (const dismissed of [true, false]) {
+    test(`Install app opens one Home Screen guide with reminders ${dismissed ? "off" : "on"}`, async ({ page, baseURL }) => {
+      const { view } = await openSettings(page, baseURL, { installPrefs: dismissed ? { dismissedAt: "2026-01-01" } : {} });
+      const install = view.locator('.settings-device [data-install-app-action="guide"]');
+      await expect(install).toHaveAccessibleName("Install app Add to Home Screen");
+      const prompt = page.locator("#platformInstallPromptHost");
+      await expect(prompt).toBeEmpty();
+      await install.click();
+      const guide = page.getByRole("dialog", { name: "Add to Home Screen" });
+      await expect(guide.getByRole("listitem").first()).toContainText("Share");
+      await page.keyboard.press("Escape");
+      await expect(guide).toBeHidden();
+      await expect(install).toBeFocused();
+      await view.locator('[data-settings-action="profile"]').click();
+      await expect(page.locator("#profileForm")).toBeVisible();
+      if (dismissed) await expect(prompt).toBeEmpty();
+      else await expect(prompt.locator('[data-install-app-action="guide"]')).toBeVisible();
+    });
+  }
 });
 
 test("Settings reuses the staff notification and storage dialogs", async ({ page, baseURL }) => {

@@ -116,7 +116,8 @@ test("install app surfaces are centralized and never point to local or preview h
   expect(source).not.toContain("localhost");
   expect(source).not.toContain("file://");
   expect(index).toContain('id="platformInstallLoginSurface" data-install-app-surface="login"');
-  expect(index).toContain('id="platformInstallProfileSurface" data-install-app-surface="profile" role="none"');
+  expect(index).not.toContain('platformInstallProfileSurface');
+  expect(readProjectFile("src/modules/profile/settings-workspace.mjs")).toContain('data-install-app-surface="settings"');
   expect(index).toContain('id="platformInstallPromptHost" data-install-app-surface="prompt"');
   expect(index).toContain('id="platformInstallGuideHost"');
   expect(index).toContain("platform-install-app.css");
@@ -125,17 +126,21 @@ test("install app surfaces are centralized and never point to local or preview h
   expect(workspaceRenderers).not.toContain("renderPlatformInstallAppAdminPanel");
   expect(css).toContain(".platform-install-card.is-prompt");
 
-  const readyHtml = renderInstallAppSurfaceContent("profile", {
+  const ready = {
     action: "prompt",
     actionLabel: "Install app",
     body: "Install Football Science.",
     status: "ready",
     title: "Install Football Science",
-  });
+  };
+  const readyHtml = renderInstallAppSurfaceContent("settings", ready);
   expect(readyHtml).toContain('data-install-app-action="install"');
-  expect(readyHtml).toContain('role="menuitem"');
-  expect(readyHtml).toContain('data-install-app-action="later"');
-  expect(readyHtml).toContain('data-install-app-action="dismiss"');
+  expect(readyHtml).not.toContain('role="menuitem"');
+  expect(readyHtml).not.toContain('data-install-app-action="later"');
+  expect(readyHtml).not.toContain('data-install-app-action="dismiss"');
+  const promptHtml = renderInstallAppSurfaceContent("prompt", ready);
+  expect(promptHtml).toContain('data-install-app-action="later"');
+  expect(promptHtml).toContain('data-install-app-action="dismiss"');
 
   const guideHtml = renderInstallAppSurfaceContent("login", {
     action: "guide",

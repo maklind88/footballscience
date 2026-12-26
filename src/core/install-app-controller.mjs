@@ -205,8 +205,28 @@ function renderInstallAppLoginEntry(capability) {
   `;
 }
 
-export function renderInstallAppSurfaceContent(surface = "profile", capability = {}) {
+function renderSettingsInstallEntry(capability) {
+  const { isInstalled, action, status } = capability;
+  const glyph = isInstalled ? "m5 12 4 4L19 6" : "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5";
+  const subtitle = isInstalled ? "Football Science is installed on this device"
+    : action === "prompt" ? "Open Football Science in its own window"
+    : action === "guide" ? capability.title
+    : action === "waiting" ? "How to install from your browser"
+    : "Check browser support";
+  const content = `
+    <span class="settings-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${glyph}"/></svg></span>
+    <span><strong>${isInstalled ? "App installed" : "Install app"}</strong>
+      <span class="settings-detail">${escapeHtml(subtitle)}</span></span>`;
+  if (isInstalled) return `<div class="settings-link" role="status" data-install-app-status="installed">${content}</div>`;
+  return `<button type="button" class="settings-link" data-install-app-status="${escapeHtml(status)}"
+    data-install-app-action="${action === "prompt" ? "install" : "guide"}" aria-haspopup="dialog">
+    ${content}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+  </button>`;
+}
+
+export function renderInstallAppSurfaceContent(surface = "settings", capability = {}) {
   if (surface === "login") return renderInstallAppLoginEntry(capability);
+  if (surface === "settings") return renderSettingsInstallEntry(capability);
   const status = capability.status || "waiting";
   const isAdmin = surface === "admin";
   const isPrompt = surface === "prompt";
@@ -215,7 +235,6 @@ export function renderInstallAppSurfaceContent(surface = "profile", capability =
   const actionLabel = escapeHtml(capability.actionLabel || installActionLabels.guide);
   const shouldShowPrimary = ["prompt", "guide"].includes(capability.action);
   const action = capability.action === "prompt" ? "install" : "guide";
-  const profileMenuItemRole = surface === "profile" ? ' role="menuitem"' : "";
   const steps = Array.isArray(capability.guideSteps) ? capability.guideSteps : [];
   const stepMarkup = steps.length
     ? `<ol class="platform-install-steps">${steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>`
@@ -224,12 +243,12 @@ export function renderInstallAppSurfaceContent(surface = "profile", capability =
   const controls = capability.isInstalled
     ? `<span class="platform-install-chip is-installed">Installed</span>`
     : shouldShowPrimary
-      ? `<button type="button" class="platform-install-primary" data-install-app-action="${action}"${profileMenuItemRole}>${actionLabel}</button>`
+      ? `<button type="button" class="platform-install-primary" data-install-app-action="${action}">${actionLabel}</button>`
       : `<span class="platform-install-chip">${escapeHtml(capability.status || "Info")}</span>`;
   const reminderControls = !capability.isInstalled && !capability.isDismissed && !isAdmin
     ? `
-      <button type="button" class="platform-install-muted" data-install-app-action="later"${profileMenuItemRole}>Remind later</button>
-      <button type="button" class="platform-install-muted" data-install-app-action="dismiss"${profileMenuItemRole}>Don't show again</button>
+      <button type="button" class="platform-install-muted" data-install-app-action="later">Remind later</button>
+      <button type="button" class="platform-install-muted" data-install-app-action="dismiss">Don't show again</button>
     `
     : "";
 
@@ -306,21 +325,20 @@ export function createInstallAppController(options = {}) {
   }
 
   function shouldShowSurface(surface, capability) {
-    if (surface === "admin") return true;
+    if (surface === "admin" || surface === "settings") return true;
     if (surface === "login") return ["prompt", "guide"].includes(capability.action);
-    if (surface === "prompt") return !guideOpen && !capability.isInstalled && !capability.isDismissed && !capability.isSnoozed && !ui.hubShell?.hidden && ["prompt", "guide"].includes(capability.action);
-    return !capability.isDismissed && !capability.isSnoozed && (capability.isInstalled || ["prompt", "guide", "waiting"].includes(capability.action));
+    return surface === "prompt" && !guideOpen && !ui.hubShell?.hidden && ["prompt", "guide"].includes(capability.action);
   }
 
-  function renderSurface(surfaceElement, capability) {
-    const surface = surfaceElement?.dataset?.installAppSurface || "profile";
+  function renderSurface(surfaceElement, capability, settings) {
     if (!surfaceElement) return;
-    const visible = shouldShowSurface(surface, capability);
+    const surface = surfaceElement.dataset.installAppSurface;
+    const visible = !(settings && surface === "prompt") && shouldShowSurface(surface, capability);
     if (surfaceElement.hidden === visible) {
       surfaceElement.hidden = !visible;
     }
     if (!visible) {
-      surfaceElement.innerHTML = "";
+      if (surfaceElement.firstChild) surfaceElement.innerHTML = "";
       renderedSurfaceHtml.delete(surfaceElement);
       return;
     }
@@ -335,9 +353,16 @@ export function createInstallAppController(options = {}) {
     renderQueued = false;
     if (!documentRef?.querySelectorAll) return;
     const capability = getCapability();
-    documentRef.querySelectorAll("[data-install-app-surface]").forEach((surfaceElement) => renderSurface(surfaceElement, capability));
+    // Reminder preferences only affect suggestions. Settings is a manual entry point.
+    const surfaces = Array.from(documentRef.querySelectorAll("[data-install-app-surface]"));
+    const settings = surfaces.find(element => element.dataset.installAppSurface === "settings");
+    const manual = (capability.isDismissed || capability.isSnoozed) && (guideOpen || settings)
+      ? getInstallAppCapability({ deferredPrompt, win }) : capability;
+    for (const element of surfaces) {
+      renderSurface(element, element === settings ? manual : capability, settings);
+    }
     const guideHost = ui.platformInstallGuideHost || documentRef.getElementById?.("platformInstallGuideHost");
-    const guideHtml = guideOpen ? renderInstallAppGuideModal(capability) : "";
+    const guideHtml = guideOpen ? renderInstallAppGuideModal(manual) : "";
     if (!guideHost || renderedGuideHtml === guideHtml) return;
     guideHost.innerHTML = guideHtml;
     renderedGuideHtml = guideHtml;
@@ -455,7 +480,7 @@ export function createInstallAppController(options = {}) {
     const MutationObserverConstructor = win.MutationObserver || globalThis.MutationObserver;
     if (typeof MutationObserverConstructor === "function" && documentRef.body) {
       mutationObserver = new MutationObserverConstructor(queueRender);
-      [ui.hubShell, ui.adminWorkspace, ui.platformInstallPromptHost, ui.platformInstallLoginSurface, ui.platformInstallProfileSurface]
+      [ui.hubShell, ui.adminWorkspace, ui.platformInstallPromptHost, ui.platformInstallLoginSurface]
         .filter(Boolean)
         .forEach((element) => mutationObserver.observe(element, { attributes: true, childList: true, subtree: true }));
     }

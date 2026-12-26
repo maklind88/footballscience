@@ -108,7 +108,7 @@ body.is-dark-mode #profileMenu {
   text-align: center;
 }
 
-#profileMenu :is(button, summary, .platform-theme-switcher, .platform-theme-switcher label) {
+#profileMenu :is(button, .platform-theme-switcher, .platform-theme-switcher label) {
   display: flex;
   align-items: center;
   gap: 13px;
@@ -128,7 +128,7 @@ body.is-dark-mode #profileMenu {
   transform: none;
 }
 
-#profileMenu :is(button, summary):hover {
+#profileMenu button:hover {
   background: var(--fs-button-bg-hover) !important;
 }
 
@@ -218,8 +218,7 @@ body.is-dark-mode #profileMenu {
   opacity: 0;
 }
 
-#profileMenu .profile-menu-themes:has(select:focus-visible),
-#profileMenu summary:focus-visible {
+#profileMenu .profile-menu-themes:has(select:focus-visible) {
   outline: 2px solid var(--fs-control-action);
   outline-offset: 2px;
 }
@@ -295,9 +294,7 @@ body.is-dark-mode #profileMenu {
 
 #profileMenu .profile-menu-footer {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   margin: 0 var(--profile-gap);
   padding: 8px 0;
   border-top: 1px solid var(--fs-border);
@@ -308,74 +305,6 @@ body.is-dark-mode #profileMenu {
   min-height: 38px;
   padding: 0 10px;
   color: var(--profile-danger) !important;
-}
-
-#profileMenu .profile-menu-installed {
-  display: none;
-  align-items: center;
-  gap: 5px;
-  margin-right: 7px;
-  color: var(--profile-secondary);
-  font-size: .75rem;
-  font-weight: 500;
-}
-
-#profileMenu .profile-menu-installed svg {
-  width: 14px;
-  height: 14px;
-  color: var(--profile-success);
-  stroke-width: 2;
-}
-
-#profileMenu .profile-menu-footer:has([data-install-app-status=installed]) .profile-menu-installed {
-  display: flex;
-}
-
-#profileMenu .profile-menu-install:has(:is([data-install-app-status=installed], [data-install-app-surface][hidden])) {
-  display: none;
-}
-
-#profileMenu .profile-menu-install[open] {
-  width: 100%;
-}
-
-#profileMenu summary {
-  width: fit-content;
-  min-height: 38px;
-  margin-left: auto;
-  gap: 9px;
-  padding: 0 10px;
-  font-size: .8125rem;
-  cursor: pointer;
-  color: var(--fs-control-selection-text) !important;
-}
-
-#profileMenu summary::-webkit-details-marker { display: none; }
-#profileMenu summary::after { content: "+"; font-size: 1rem; }
-#profileMenu details[open] summary::after { content: "−"; }
-
-#profileMenu .platform-install-card.is-profile {
-  grid-template-columns: minmax(0, 1fr);
-  border: 0;
-  border-radius: 10px;
-  background: var(--fs-control-muted);
-}
-
-#profileMenu .platform-install-icon,
-#profileMenu .platform-install-chip {
-  display: none;
-}
-
-#profileMenu .platform-install-copy :is(strong, p) {
-  color: var(--fs-text);
-}
-
-#profileMenu .platform-install-actions button {
-  width: auto;
-  min-height: 36px;
-  padding: 0 8px;
-  color: var(--fs-control-selection-text) !important;
-  font-size: .78rem;
 }
 
 @media (max-width: 820px) {
@@ -390,7 +319,7 @@ body.is-dark-mode #profileMenu {
 }
 
 @media (pointer: coarse) {
-  #profileMenu :is([data-profile-theme], .profile-menu-shortcuts button, #dataSafetyHealthButton, #logoutButton, summary, .platform-install-actions button) {
+  #profileMenu :is([data-profile-theme], .profile-menu-shortcuts button, #dataSafetyHealthButton, #logoutButton) {
     min-width: 44px;
     min-height: 44px;
   }

@@ -4,7 +4,7 @@ import { join, posix } from "node:path";
 import { groupStartupModules, staticReferences } from "./build-startup-groups.mjs";
 
 const modulePath = /^\/src\/(?:[\w-]+\/)*[\w.-]+\.m?js$/;
-const noStore = /^\/src\/modules\/(?:leaderboard|presentation-mode)\//;
+const noStore = /^\/src\/modules\/leaderboard\//;
 
 // Keep the existing public cache aliases for tools that left the startup
 // graph. Do not fetch them on unrelated pages or follow arbitrary imports.
@@ -38,7 +38,10 @@ export async function buildStartupModules(directory, buildId) {
   const branches = [];
   for (const [path, source] of sources) {
     const children = staticReferences(source);
-    if (startup.has(path) && children.size >= 4) branches.push({ path, count: children.size, bytes: source.length });
+    // Reuse static presentation imports without promoting them ahead of the active workspace.
+    if (startup.has(path) && children.size >= 4 && !path.startsWith("/src/modules/presentation-mode/")) {
+      branches.push({ path, count: children.size, bytes: source.length });
+    }
     const hash = createHash("sha256").update(source).digest("hex");
     // Keep the original directory so relative imports, workers and asset URLs
     // still resolve against the same paths. Originals stay available too.

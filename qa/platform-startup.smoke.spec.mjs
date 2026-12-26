@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { copyFile, cp } from "node:fs/promises";
+import { copyFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildStartupModules } from "../scripts/lib/build-startup-modules.mjs";
@@ -213,7 +214,7 @@ test("built entry points keep their public exports and the original-URL fallback
     return route.fulfill({ path: join(root, path) });
   });
   const entries = ["admin/index", "exercise-library/index", "platform/coach-tools",
-    "session-planner/session-planner-tactical-controller", "set-pieces-room/index"]
+    "session-planner/session-planner-tactical-controller", "set-pieces-room/index", "presentation-mode/index"]
     .map(name => "/src/modules/" + name + ".mjs");
   const signatures = () => page.evaluate(async paths => Promise.all(paths.map(async path => {
     const module = await import(path);
@@ -235,7 +236,13 @@ test("built entry points keep their public exports and the original-URL fallback
     const alias = entry.replace(".mjs", ".fs-" + manifest.files[entry] + ".mjs");
     expect(hashed.filter(path => path === alias), entry).toHaveLength(1);
   }
-  expect(hashed.some(path => /\/(presentation-mode|leaderboard)\//.test(path))).toBe(false);
+  expect(hashed.some(path => path.startsWith("/src/modules/leaderboard/"))).toBe(false);
+  const presentation = Object.keys(manifest.files).filter(path => path.startsWith("/src/modules/presentation-mode/"));
+  expect(presentation).toContain("/src/modules/presentation-mode/presentation-mode-controller.mjs");
+  expect(presentation).not.toContain("/src/modules/presentation-mode/presentation-audience.mjs");
+  expect(assets.some(url => presentation.includes(url.pathname))).toBe(false);
+  expect(hashed.filter(path => path.startsWith("/src/modules/presentation-mode/")).sort())
+    .toEqual(presentation.map(path => path.replace(/(\.m?js)$/, ".fs-" + manifest.files[path] + "$1")).sort());
   const members = ["admin-access-renderer", "coach-search", "exercise-library-ui-state",
     "session-planner-tactical-transform-helpers", "board-clipboard"];
   for (const name of members) {
@@ -249,4 +256,59 @@ test("built entry points keep their public exports and the original-URL fallback
   expect(await signatures()).toEqual(grouped);
   expect(hashed).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test("a warm presentation reuses public scripts and refreshes only the changed dependency", async ({ page }, info) => {
+  // Real HTTP is required here. Playwright route interception disables browser caching.
+  const folder = "/src/modules/presentation-mode/";
+  const config = JSON.parse(await readFile(new URL("../vercel.json", import.meta.url), "utf8"));
+  const programs = new Map();
+  async function build(id) {
+    const root = info.outputPath(id);
+    await mkdir(join(root, folder), { recursive: true });
+    await writeFile(join(root, "app-runtime.js"), 'import ".' + folder + 'index.mjs";');
+    await writeFile(join(root, folder, "index.mjs"), 'export { value } from "./theme.mjs";');
+    await writeFile(join(root, folder, "theme.mjs"), 'export const value = "' + id + '";');
+    const { files } = await buildStartupModules(root, id);
+    const imports = {};
+    for (const [path, hash] of Object.entries(files)) {
+      const alias = path.replace(".mjs", ".fs-" + hash + ".mjs");
+      imports[path] = alias;
+      programs.set(alias, await readFile(join(root, alias)));
+    }
+    return imports;
+  }
+  const first = await build("first"), second = await build("second");
+  const requests = [];
+  let imports = first;
+  const server = createServer((req, res) => {
+    const path = new URL(req.url, "http://127.0.0.1").pathname;
+    if (path === "/") {
+      res.writeHead(200, { "Content-Type": "text/html", "Cache-Control": "no-store" });
+      return res.end('<script type="importmap">' + JSON.stringify({ imports }) + '</script>' +
+        '<script type="module">import { value } from "' + folder + 'index.mjs";document.title=value;</script>');
+    }
+    if (!programs.has(path)) return res.writeHead(404).end();
+    requests.push(path);
+    const cache = config.headers.filter(rule => new RegExp("^" + rule.source + "$").test(path))
+      .flatMap(rule => rule.headers).find(header => header.key === "Cache-Control");
+    res.writeHead(200, { "Content-Type": "text/javascript", "Cache-Control": cache?.value || "no-store" });
+    res.end(programs.get(path));
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  try {
+    for (const [phase, map, title, expected] of [
+      ["cold", first, "first", Object.values(first)], ["warm", first, "first", []],
+      ["updated", second, "second", [second[folder + "theme.mjs"]]], ["rollback", first, "first", []],
+    ]) {
+      imports = map;
+      requests.length = 0;
+      await page.goto("http://127.0.0.1:" + server.address().port + "/?" + phase);
+      await expect(page).toHaveTitle(title);
+      expect(requests.sort(), phase).toEqual(expected.sort());
+    }
+  } finally { server.close(); }
 });

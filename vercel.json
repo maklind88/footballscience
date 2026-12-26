@@ -47,7 +47,7 @@
       ]
     },
     {
-      "source": "/src/modules/presentation-mode/(.*)",
+      "source": "/src/modules/presentation-mode/((?!.*\\.fs-[a-f0-9]{64}\\.m?js$).*)",
       "headers": [
         {
           "key": "Cache-Control",

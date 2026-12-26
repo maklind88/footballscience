@@ -1206,7 +1206,7 @@
             if (localStorage.getItem("football-science-sessions-offline-preparation-v1") !== null) return false;
             const imports = {};
             for (const [path, hash] of Object.entries(map.files)) {
-              if (!/^\/src\/(?!modules\/(?:leaderboard|presentation-mode)\/)(?:[\w-]+\/)*[\w.-]+\.m?js$/.test(path) ||
+              if (!/^\/src\/(?!modules\/leaderboard\/)(?:[\w-]+\/)*[\w.-]+\.m?js$/.test(path) ||
                   typeof hash !== "string" || !/^[a-f0-9]{64}$/.test(hash)) return false;
               imports[path] = path.replace(/(\.m?js)$/, ".fs-" + hash + "$1");
             }

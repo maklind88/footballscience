@@ -58,7 +58,7 @@ export function renderPlaylistShare(entry, link, nativeShare, context) {
         </footer>
       </section>
       <section data-players class="fs-clip-options" hidden>
-        <p>Players receive separate, numbered clips in the Player App. Original footage only, without notes or drawings.</p>
+        <p>Players receive numbered clips with saved drawings and pauses. Private notes stay with staff.</p>
         <div data-options class="fs-clip-options">
           <div data-recipients></div>
           <label><span>Message to players (optional)</span>

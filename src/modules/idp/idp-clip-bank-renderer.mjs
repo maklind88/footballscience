@@ -125,7 +125,7 @@ function renderClipCard(clip = {}, selected = false, canEdit = false, canShare =
   const startTime = formatClipTime(clip.startMs);
   const clipLabel = escapeHtml(`${title}, ${date}, ${startTime}`);
   const duration = durationLabel(clip);
-  const [principle, ...morePrinciples] = principleLabels(clip);
+  const principles = principleLabels(clip);
   const showShare = canShare && clip.clipInstanceId;
   return `
     <article class="idp-clip-bank-row${selected ? " is-selected" : ""}">
@@ -145,9 +145,9 @@ function renderClipCard(clip = {}, selected = false, canEdit = false, canShare =
             <small>Sub-Phase</small>
             <span title="${escapeHtml(subPhase)}">${escapeHtml(subPhase)}</span>
           </span>` : ""}
-          ${principle ? `<span class="idp-clip-bank-row__meta">
-            <span title="${escapeHtml(principle)}">${escapeHtml(principle)}</span>
-            ${morePrinciples.length ? `<span class="is-principle-count" title="${escapeHtml(morePrinciples.join(" · "))}">+${morePrinciples.length}</span>` : ""}
+          ${principles.length ? `<span class="idp-clip-bank-row__meta">
+            ${principles.map((name, index) => `<span title="${escapeHtml(name)}"${index ? " hidden" : ""}>${escapeHtml(name)}</span>`).join("")}
+            ${principles.length > 1 ? `<span class="is-principle-count" title="${escapeHtml(principles.slice(1).join(" · "))}">+${principles.length - 1}</span>` : ""}
           </span>` : ""}
         </span>
       </button>

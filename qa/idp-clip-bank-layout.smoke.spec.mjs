@@ -564,6 +564,8 @@ for (const width of [1450, 768, 390]) {
     }
 
     const outcomes = ["Development", "Positive", "Neutral"];
+    const shortLabels = ["Follow pressure", "1v1", "Cover"];
+    const longLabels = ["Create a free player behind the first line", "Find the third player", "Keep the far side available"];
     clipBank = Array.from({ length: 28 }, (_, index) => ({
       id: `clip-${index + 1}`,
       playerId: "p1",
@@ -573,9 +575,7 @@ for (const width of [1450, 768, 390]) {
       sub_phase: ["Offensive Transition", "Unit", ""][index] ?? "Receive beyond the first line while keeping the next passing lane open",
       matchDate: `2026-11-${String(index + 1).padStart(2, "0")}`,
       outcome: outcomes[index] || "Positive",
-      miniGamePrinciples: index < outcomes.length ? [] : [
-        "Create a free player behind the first line", "Find the third player", "Keep the far side available",
-      ].map((label) => ({ label })),
+      miniGamePrinciples: index < outcomes.length ? [] : (index === 27 ? shortLabels : longLabels).map(label => ({ label })),
       startMs: 2_624_000,
       endMs: 2_639_000,
     }));
@@ -584,7 +584,39 @@ for (const width of [1450, 768, 390]) {
     await expect(bank.getByText("28 clips", { exact: true })).toBeVisible();
     await expect(rows).toHaveCount(24);
     await expect(rows.getByText(/^(Development|Positive|Neutral)$/)).toHaveCount(0);
-    await expect(rows.first().getByText("+2", { exact: true })).toHaveAttribute("title", "Find the third player · Keep the far side available");
+    const tags = rows.first().locator(".idp-clip-bank-row__meta");
+    const visibleTags = tags.locator("span:not(.is-principle-count):visible");
+    const remainder = tags.locator(".is-principle-count");
+    if (width === 1450) {
+      await expect(visibleTags).toHaveText(shortLabels);
+      await expect(remainder).toBeHidden();
+      // Resize only the column, as happens when a receipt arrives.
+      const widths = await visibleTags.evaluateAll(items => items.map(item => item.getBoundingClientRect().width));
+      await tags.evaluate((cell, size) => { cell.style.width = size + "px"; }, widths[0] + widths[1] + 42);
+      await expect(visibleTags).toHaveText(shortLabels.slice(0, 2));
+      await expect(remainder).toHaveAttribute("title", "Cover");
+      await tags.evaluate((cell, size) => { cell.style.width = size + "px"; }, widths[1] + widths[2] + 42);
+      await expect(visibleTags).toHaveText(shortLabels.slice(1));
+      await expect(remainder).toHaveText("+1");
+      await expect(remainder).toHaveAttribute("title", "Follow pressure");
+      await tags.evaluate(cell => { cell.style.width = "70px"; });
+      await expect(visibleTags).toHaveText(["1v1"]);
+      await expect(remainder).toHaveText("+2");
+      await expect(remainder).toHaveAttribute("title", "Follow pressure · Cover");
+      await tags.evaluate(cell => cell.style.removeProperty("width"));
+      await expect(visibleTags).toHaveText(shortLabels);
+      await expect(remainder).toBeHidden();
+    }
+    await expect.poll(() => tags.evaluate(cell => cell.scrollWidth - cell.clientWidth)).toBeLessThanOrEqual(1);
+    const longTags = rows.nth(1).locator(".idp-clip-bank-row__meta");
+    await expect.poll(() => longTags.evaluate(cell => {
+      const labels = [...cell.querySelectorAll("span:not(.is-principle-count)")];
+      const hidden = labels.filter(label => label.hidden).map(label => label.title);
+      const counter = cell.querySelector(".is-principle-count");
+      return labels.some(label => !label.hidden) && cell.scrollWidth <= cell.clientWidth + 1 &&
+        (hidden.length ? !counter.hidden && counter.textContent === "+" + hidden.length &&
+          counter.title === hidden.join(" · ") : counter.hidden);
+    })).toBe(true);
     const rowBounds = await rows.evaluateAll((items) => items.map((el) => {
       const { left, right, height } = el.getBoundingClientRect();
       return { left, right, height, overflow: el.scrollWidth - el.clientWidth };

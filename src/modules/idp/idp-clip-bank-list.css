@@ -255,8 +255,6 @@
   display: flex;
   gap: 4px;
   grid-area: meta;
-  justify-self: start;
-  max-width: 100%;
   min-width: 0;
   overflow: hidden;
 }
@@ -271,8 +269,13 @@
   padding: 3px 7px;
 }
 
+.idp-clip-bank-row__meta.is-measuring > span,
 .idp-clip-bank-row__meta .is-principle-count {
   flex-shrink: 0;
+}
+
+.idp-clip-bank-row__meta .is-principle-count {
+  font-variant-numeric: tabular-nums;
   max-width: 100%;
 }
 

@@ -1,6 +1,7 @@
 import { getDocument } from "./idp-view-helpers.mjs";
 import { syncIdpShareStatus } from "./idp-player-share-status.mjs";
 import { syncIdpClipDeliveries } from "./idp-clip-delivery-status.mjs";
+import { observeClipPrinciples } from "./idp-clip-principle-layout.mjs";
 import { syncStaffPlayerFeedbackStatus } from "./idp-staff-player-feedback.mjs";
 import { syncIdpPlayerFeedback, getIdpPlayerFeedback } from "./idp-history-feedback.mjs";
 import {
@@ -269,6 +270,8 @@ function paint(activeRuntime = runtime) {
     preserveSections: previous?.root === root && previous.uiSignature === uiSignature,
   });
   activeRuntime.lastPaint = { root, markup, uiSignature };
+  activeRuntime.clipPrincipleObserver?.disconnect();
+  activeRuntime.clipPrincipleObserver = observeClipPrinciples(root);
   mountIdpFormDialog(root);
   const focusDialog = root.querySelector?.("[data-idp-focus-dialog]");
   if (focusDialog && focusDialog !== previousFocusDialog) mountIdpFocusDialog(focusDialog);

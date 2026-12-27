@@ -124,7 +124,7 @@ export function createPerformanceSurface(context) {
     const summary = view === "season" ? summarizePlannedRange({ date, range, ...sources }) : null;
     const measuredRange = summary ? gpsRange?.getRange(summary) : null;
     const team = getTeam();
-    const planning = ["load-plan", "overview", "coach", "data", "players", "player", "positions", "exposure", "intake", "gps-devices", "drills", "testing", "balance"].includes(view) ? loadPlan?.getView(overview, sources) : null;
+    const planning = ["load-plan", "overview", "coach", "data", "players", "player", "exposure", "intake", "gps-devices", "drills", "testing", "balance"].includes(view) ? loadPlan?.getView(overview, sources) : null;
     if (planning?.phase === "ready") {
       overview.squad = planning.teamPlayers;
       overview.counts = countAvailability(planning.teamPlayers);

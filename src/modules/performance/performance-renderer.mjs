@@ -2,7 +2,6 @@ import { navigation } from "./performance-navigation.mjs";
 import { playerPass } from "./performance-follow-up.mjs";
 import { renderBalance, renderMethod } from "./performance-balance.mjs";
 import { renderBriefing } from "./performance-briefing.mjs";
-import { positionGroup } from "./performance-squad-roster.mjs";
 import { renderQuality } from "./performance-data-review.mjs";
 import { scheduleEventTypes } from "../schedule/events.mjs";
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
@@ -24,7 +23,6 @@ export const performanceViews = Object.freeze({
   season: "Season Monitoring",
   players: "Players",
   checkins: "Wellness & RPE",
-  positions: "Positions",
   testing: "Testing",
   intake: "Add data",
   "gps-devices": "GPS Devices",
@@ -189,19 +187,6 @@ function playerDetail(ctx) {
     ${sourceLink(ctx, "player-profiles", "Squad")}${sourceLink(ctx, "idp", "Player Development")}</div>`, { subtitle: dateLabel(ctx.date), control });
 }
 
-function positionGroups(ctx) {
-  const { escape, overview: { squad } } = ctx;
-  const groups = new Map();
-  for (const player of squad) {
-    const label = positionGroup(player) || "Position not set";
-    groups.set(label, (groups.get(label) ?? 0) + 1);
-  }
-  return panel("Positional Analysis", `<dl class="pr-paired">${Array.from(groups, ([label, count]) =>
-    `<div><dt>${escape(label)}</dt><dd>${count} players</dd></div>`).join("")}</dl>
-    ${squad.length ? "" : placeholder("No visible Squad players.")}
-    ${ctx.loadPlanningEnabled ? action(escape, "open-compare", "", "Compare GPS by unit ›", ' class="pr-link"') : ""}`);
-}
-
 function drillLibrary(ctx) {
   const { escape, sources: { drills }, overview: { selected } } = ctx;
   const library = new Map(drills.map((drill) => [drill.id, drill]));
@@ -245,7 +230,6 @@ export function renderPerformanceRoom(ctx) {
     players: () => renderPlayers(ctx, action, sourceLink(ctx, "medical-team", "Medical Team", ctx.date)),
     player: () => playerDetail(ctx),
     lift: () => '<section class="pr-panel pr-lift" data-pr-lift></section>',
-    positions: () => positionGroups(ctx),
     testing: register,
     intake: register,
     "gps-devices": register,

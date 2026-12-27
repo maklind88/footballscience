@@ -1,7 +1,7 @@
 const sections = [
   ["overview", "Overview", ["overview", "checkins", "exposure", "session"]],
   ["load-plan", "Microcycle", ["load-plan", "microcycle", "drills", "balance", "method"]],
-  ["players", "Players", ["players", "player", "positions", "testing"]],
+  ["players", "Players", ["players", "player", "testing"]],
   ["season", "Analysis", ["season"]],
   ["lift", "Lift", ["lift"]],
 ];
@@ -44,7 +44,7 @@ export function navigation(ctx, action) {
     players:
       view === "load-plan"
         ? []
-        : [["players", "Squad"], ["positions", "Positions"], ...(checkinsEnabled ? [["testing", "Testing"]] : [])],
+        : [["players", "Squad"], ...(checkinsEnabled ? [["testing", "Testing"]] : [])],
     lift: [],
     season: [],
     data: [

@@ -209,6 +209,8 @@ test("Players keeps week totals, search and availability aligned with the profil
   const room = await boot(page, { backend });
   await room.getByRole("button", { name: "Players", exact: true }).click();
   const list = room.locator(".pr-roster");
+  await expect(list).toBeVisible();
+  await expect(room.locator(".pr-subnav button")).toHaveText(["Squad", "Testing", "Baselines"]);
   const alex = list.getByRole("button", { name: /Alex Example/ });
   await expect(alex).toContainText("5.7 km");
   await expect(alex).toContainText("6 km");

@@ -232,7 +232,10 @@ export function createPerformanceSurface(context) {
       case "open-review":
         if (!loadPlan?.setMode("team") || !loadPlan.selectTeamView(prAction === "open-compare" ? "compare" : "review")) return;
         if (prValue) {
-          if (!isValidDate(prDate) || loadPlan.setReviewSelection(prValue, false) !== prDate) return;
+          if (!isValidDate(prDate)) return;
+          if (view === "season" && prAction === "open-compare") {
+            if (!loadPlan.requestReviewJump(prDate, prValue)) return;
+          } else if (loadPlan.setReviewSelection(prValue, false) !== prDate) return;
           date = prDate;
         }
         if (prAction === "open-review" && view === "overview") loadPlan.setReviewMetric(overviewMetric);
@@ -265,6 +268,19 @@ export function createPerformanceSurface(context) {
       case "gps-history-retry":
         if (view !== "gps-history") return;
         gpsHistory.reset();
+        break;
+      case "latest-gps":
+        if (view !== "season") return;
+        gpsRange?.findLatest(getToday(), end => {
+          date = end;
+          range = "7";
+          focusKey = "detail-title";
+          render();
+        });
+        return;
+      case "analysis-date":
+        if (view !== "season" || !isValidDate(prValue)) return;
+        date = prValue;
         break;
       case "gps-range-retry":
         if (view !== "season") return;

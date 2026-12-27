@@ -5,6 +5,7 @@
 @import url("./performance-studio.css");
 @import url("./performance-lift.css");
 @import url("./performance-players.css");
+@import url("./performance-analysis.css");
 
 #performanceWorkspace.platform-module-shell {
   width: 100%;
@@ -151,10 +152,6 @@
 .pr-tone-unknown { color: var(--pr-muted); }
 .pr-panel-head { display: flex; gap: 7px 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 11px; }
 .pr-panel-head p { margin-top: 2px; }
-.pr-gps-range { margin-bottom: 18px; }
-.pr-gps-range h3 { margin: 0 0 6px; }
-.pr-gps-range td small { color: var(--pr-muted); white-space: nowrap; }
-.pr-gps-range .pr-table-wrap { margin-block: 8px; }
 .pr-placeholder { color: var(--pr-muted); padding: 10px 0; }
 .pr-panel .pr-footnote { margin: 8px 0 0; }
 
@@ -210,12 +207,10 @@
 .pr-table th[scope="row"] { font-weight: 550; }
 .pr-table :is(td, th):not(:first-child) { text-align: right; padding-left: 8px; white-space: nowrap; }
 .pr-table td { color: var(--pr-muted); }
-.pr-activities, .pr-season-list { padding: 0; margin: 0 0 5px; list-style: none; }
-.pr-activities li, .pr-season-list button { display: grid; align-items: center; gap: 7px; grid-template-columns: auto minmax(0, 1fr) auto; padding: 6px 0; }
-.pr-activities time, .pr-activities li > span, .pr-season-list li > button > span:last-child { color: var(--pr-muted); font-size: 12px; }
-.pr-season-list { padding-top: 6px; }
-.pr-season-list button { width: 100%; grid-template-columns: minmax(0, 1fr) auto auto; border-bottom: 1px solid var(--pr-line); }
-.pr-season-list button:hover { color: var(--pr-blue); }
+.pr-activities { padding: 0; margin: 0 0 5px; list-style: none; }
+.pr-activities li { display: grid; align-items: center; gap: 7px; grid-template-columns: auto minmax(0, 1fr) auto; padding: 6px 0; }
+.pr-activities time, .pr-activities li > span { color: var(--pr-muted); font-size: 12px; }
+
 .pr-source-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .pr-room .pr-source {
   display: inline-block;

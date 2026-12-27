@@ -56,7 +56,6 @@ export function navigation(ctx, action) {
   const options = secondary
     .map(([key, label]) => action(escape, "view", key, label, ` aria-pressed="${view === key}"`))
     .join("");
-  const compare = active === "season" && loadPlanningEnabled ? action(escape, "open-compare", "", "Compare session ›") : "";
   const plans =
     active === "players" && loadPlanningEnabled && view !== "load-plan"
       ? action(escape, "open-baselines", "", "Baselines")
@@ -71,5 +70,5 @@ export function navigation(ctx, action) {
     coach ? "Exit coach view" : "Coach view",
     ` class="pr-coach-toggle" aria-pressed="${coach}"`,
   );
-  return { primary:primary + data, links: coach ? "" : options + compare + plans, tools:toggle };
+  return { primary:primary + data, links: coach ? "" : options + plans, tools:toggle };
 }

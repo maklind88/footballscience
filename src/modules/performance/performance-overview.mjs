@@ -95,7 +95,13 @@ export function summarizePlannedRange({ date, range, events, sessions }) {
   const from = range === "season" ? `${date.slice(0, 4)}-01-01` : shiftDate(date, 1 - Number(range));
   const through = range === "season" ? `${date.slice(0, 4)}-12-31` : date;
   const inRange = (day) => day >= from && day <= through;
-  const scheduled = validSchedule(events).filter((event) => inRange(event.date));
+  // Some imported calendar markers use the training type. Exclude only stand-alone notices.
+  const notice = event => event.type === "training" &&
+    /^(?:(?:fifa|international) window$|off(?: day)?$|pool\s*party\b)/i.test(String(event.title || "").trim());
+  const calendar = validSchedule(events).filter(event => (training(event) || event.type === "match") && !notice(event) &&
+    !event.cancelled && !event.canceled && !["cancelled", "canceled"].includes(event.status))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time || "99:99").localeCompare(b.time || "99:99"));
+  const scheduled = calendar.filter(event => inRange(event.date));
   const linkedDates = new Set(scheduled.filter(training).map(event => event.date));
   const allPlans = Object.entries(sessions).filter(([day]) => inRange(day))
     .map(([day, session]) => ({ date: day, plan: sessionPlan(session) }))
@@ -105,7 +111,9 @@ export function summarizePlannedRange({ date, range, events, sessions }) {
   const detached = allPlans.filter(({date}) => !linkedDates.has(date));
   const timed = plans.filter(({ plan }) => plan.minutes !== null);
   return {
-    from, through, plans, detached,
+    from, through, plans, detached, scheduled,
+    previous: calendar.findLast(event => event.date < from),
+    next: calendar.find(event => event.date > through),
     minutes: timed.length ? timed.reduce((sum, { plan }) => sum + plan.minutes, 0) : null,
     matches: scheduled.filter((event) => event.type === "match").length,
     trainings: scheduled.filter((event) => event.type === "training").length,

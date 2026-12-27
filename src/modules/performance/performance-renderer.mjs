@@ -9,7 +9,7 @@ import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.m
 import { availabilityLabels, dateLabel } from "./performance-overview.mjs";
 import { renderPerformanceCheckins } from "./performance-checkins.mjs";
 import { renderGpsHistory } from "./performance-gps-history.mjs";
-import { renderGpsRange } from "./performance-gps-range.mjs";
+import { renderAnalysis } from "./performance-analysis.mjs";
 import { renderPlayers, trainingWeek } from "./performance-players.mjs";
 import { loadMetrics } from "./performance-load-plan.mjs";
 import { formatGpsValue } from "./performance-week-gps.mjs";
@@ -193,21 +193,6 @@ function positionGroups(ctx) {
     ${ctx.loadPlanningEnabled ? action(escape, "open-compare", "", "Compare GPS by unit ›", ' class="pr-link"') : ""}`);
 }
 
-function seasonMonitoring(ctx) {
-  const { escape, summary, measuredRange, range } = ctx;
-  return panel("Season Monitoring", `${renderGpsRange(measuredRange, summary, ctx.trend)}<h3>Planned activity</h3><dl class="pr-paired">
-    <div><dt>Planned block time</dt><dd>${minutes(summary.minutes)}</dd></div>
-    <div><dt>Trainings scheduled</dt><dd>${summary.trainings}</dd></div><div><dt>Matches scheduled</dt><dd>${summary.matches}</dd></div>
-    </dl><ul class="pr-season-list">${summary.plans.map(({ date, plan }) => `<li>${action(escape, "day", date,
-      `<span>${dateLabel(date)}</span><strong>${minutes(plan.minutes)}</strong><span aria-hidden="true">›</span>`)}</li>`).join("")}</ul>
-    ${summary.detached?.length ? `<details><summary>Excluded · ${summary.detached.length} ${summary.detached.length === 1 ? "date" : "dates"} with unlinked blocks</summary>
-      ${summary.detached.map(({date,plan}) => action(ctx.escape, "quality-day", date, dateLabel(date) + " · " + minutes(plan.minutes), ' class="pr-link"')).join(" · ")}</details>` : ""}
-    ${summary.plans.length ? "" : placeholder("No session plans in this range.")}`,
-  { subtitle: `${dateLabel(summary.from)} – ${dateLabel(summary.through)}${range === "season" ? " · Calendar year" : ""}`,
-    control: `<div class="pr-segment" aria-label="Date range">${["7", "14", "28", "season"].map((value) =>
-      action(escape, "range", value, value === "season" ? "Season" : `${value} days`, ` aria-pressed="${range === value}"`)).join("")}</div>` });
-}
-
 function drillLibrary(ctx) {
   const { escape, sources: { drills }, overview: { selected } } = ctx;
   const library = new Map(drills.map((drill) => [drill.id, drill]));
@@ -247,7 +232,7 @@ export function renderPerformanceRoom(ctx) {
       <div class="pr-microcycle-grid">${dayChart(ctx)}${weekLoad(ctx)}</div>${sessionDetails(ctx)}`,
     "load-plan": () => renderLoadPlanning({ ...ctx.planning, escape, checkinsEnabled: ctx.checkinsEnabled, reviewCheckins: ctx.reviewCheckins, participation: ctx.participation }),
     session: () => sessionDetails(ctx),
-    season: () => seasonMonitoring(ctx),
+    season: () => renderAnalysis(ctx, action),
     players: () => renderPlayers(ctx, action, sourceLink(ctx, "medical-team", "Medical Team", ctx.date)),
     player: () => playerDetail(ctx),
     lift: () => '<section class="pr-panel pr-lift" data-pr-lift></section>',

@@ -118,7 +118,8 @@ async function attachLoadPlanRoutes(page, entries, backend) {
         const from = params.get("from");
         const through = params.get("through");
         backend.rangeReads?.push([from, through]);
-        return route.fulfill({ json: { ok: true, from, through, gpsRange: backend.gpsRange } });
+        const gpsRange = backend.readRange ? await backend.readRange(from, through) : backend.gpsRange;
+        return route.fulfill({ json: { ok: true, from, through, gpsRange } });
       }
       const planningSources = {
         playerIds: entries[squadKey].players.map(({ id }) => id),
@@ -341,7 +342,7 @@ test("Performance Room keeps unknown data distinct, updates from the owner cache
   await navigation.getByRole("button", { name: "Analysis" }).click();
   await room.getByRole("button", { name: "14 days", exact: true }).click();
   await expect(room.getByText("60 min", { exact: true }).first()).toBeVisible();
-  await room.getByText("Excluded · 1 date with unlinked blocks").click();
+  await room.getByText("1 day with plans outside the schedule").click();
   await expect(room.getByRole("button", {name:/17 Nov.*20 min/})).toBeVisible();
   await room.getByRole("button", { name: "Data", exact: true }).click();
   await expect(room.getByText("GPS coverage is shown in Team week", { exact: true })).toBeVisible();
@@ -929,6 +930,111 @@ test("Team week compares measured players and Squad units on the same activity",
   await expect(comparison.getByText("1 of 3 players with linked GPS", { exact: false })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await room.evaluate((root) => root.scrollWidth - root.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test("Analysis turns a quiet week into an explicit GPS search and opens the exact session", async ({ page }, testInfo) => {
+  const empty = { activities: 0, players: 0, metrics: {} };
+  const training = { activities: 2, players: 2, metrics: { distance: { average: 6120, players: 2 },
+    sprint: { average: 0, players: 1 }, hsr: { average: 455, players: 2 }, maxSpeed: { average: 25.2, players: 2 } } };
+  const measured = { status: "ready", rosterSize: 3, scheduled: 4, all: training, training, matches: empty,
+    weeks: [{ week: "2026-11-23", ...training }] };
+  const quiet = { ...measured, scheduled: 0, all: empty, training: empty, weeks: [] };
+  const backend = {
+    today: "2026-12-27", rangeReads: [], records: [], writes: [], canEdit: true,
+    extraEvents: [
+      { id: "staff", type: "meeting", date: "2026-12-26", title: "Staff only" },
+      { id: "pitch", type: "training", date: "2027-01-05", time: "10:00", title: "Training" },
+      { id: "evening", type: "training", date: day, title: "Evening session", time: "17:00" },
+    ],
+    readRange(from) { return from === "2026-12-21" ? quiet : measured; },
+  };
+  await page.setViewportSize({ width: 1470, height: 763 });
+  const room = await boot(page, { backend });
+  await room.getByRole("button", { name: "Analysis", exact: true }).click();
+  const period = room.locator(".pr-analysis");
+  const latest = period.getByRole("button", { name: "Find latest GPS week" });
+  await expect(latest).toBeVisible();
+  await expect(period.getByRole("heading", { name: "No sessions in this period" })).toBeVisible();
+  await expect(room.getByRole("button", { name: /Compare session/ })).toHaveCount(0);
+  await expect(period.getByRole("button", { name: /Next session.*Training.*5 Jan 2027/ })).toBeVisible();
+  await expect(period.getByRole("button", { name: /Previous session.*Second match/ })).toBeVisible();
+  expect(backend.rangeReads).toEqual([["2026-12-21", "2026-12-27"]]);
+  await page.screenshot({ path: testInfo.outputPath("analysis-off.png") });
+  await page.setViewportSize({ width: 320, height: 780 });
+  expect(await room.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: testInfo.outputPath("analysis-off-phone.png") });
+  await latest.click();
+  await expect(period.getByRole("table", { name: "GPS averages per measured player" })).toBeVisible();
+  await expect(room.getByLabel("Selected date")).toHaveValue("2026-11-29");
+  expect(backend.rangeReads).toEqual([["2026-12-21", "2026-12-27"], ["2025-12-28", "2026-12-27"], ["2026-11-23", "2026-11-29"]]);
+  await expect(period.getByText("6.12 km", { exact: true }).first()).toBeVisible();
+  await expect(period.locator(".pr-analysis-sessions")).toContainText("60 min planned");
+  await expect(period.locator(".pr-analysis-sessions")).not.toContainText("120 min");
+  await page.screenshot({ path: testInfo.outputPath("analysis-week-phone.png") });
+  await page.setViewportSize({ width: 1470, height: 763 });
+  await page.screenshot({ path: testInfo.outputPath("analysis-week.png") });
+  await period.getByRole("button", { name: /Compare session.*Evening session/ }).click();
+  await expect(room.getByLabel("Selected date")).toHaveValue(day);
+  await expect(room.getByRole("region", { name: "Squad GPS comparison" }).locator(".pr-review-day-sessions strong")).toHaveText("Evening session");
+  expect(backend.writes).toEqual([]);
+});
+
+test("Analysis keeps a new date when a prior GPS search finishes late", async ({ page }) => {
+  const empty = { activities: 0, players: 0, metrics: {} };
+  const quiet = { status: "ready", rosterSize: 3, scheduled: 0, all: empty, training: empty, matches: empty, weeks: [] };
+  let finish;
+  const backend = {
+    today: "2026-12-27", rangeReads: [], records: [], writes: [], canEdit: false,
+    extraEvents: [{ id: "jan", type: "training", date: "2027-01-05", time: "10:00", title: "Training" }],
+    readRange(from) {
+      if (!finish && from === "2025-12-28") return new Promise(resolve => { finish = resolve; });
+      return quiet;
+    },
+  };
+  const room = await boot(page, { backend });
+  await room.getByRole("button", { name: "Analysis" }).click();
+  await room.getByRole("button", { name: "Find latest GPS week" }).click();
+  await expect.poll(() => typeof finish).toBe("function");
+  await room.getByRole("button", { name: /Next session.*Training/ }).click();
+  finish({ ...quiet, weeks: [{ week: "2026-11-23", activities: 1 }] });
+  await expect(room.getByText("No verified GPS for these sessions")).toBeVisible();
+  await expect(room.getByLabel("Selected date")).toHaveValue("2027-01-05");
+  expect(backend.rangeReads.at(-1)).toEqual(["2026-12-30", "2027-01-05"]);
+  await room.getByRole("button", { name: "Find latest GPS week" }).click();
+  await expect(room.getByText(/No linked GPS in the last 365 days/)).toBeVisible();
+  expect(backend.writes).toEqual([]);
+});
+
+test("Analysis shows distinct training and match averages, including measured zeros and missing weeks", async ({page}, testInfo) => {
+  const load = (distance, sprint, players = 2) => ({ activities: 1, players, metrics: {
+    distance: { average: distance, players }, sprint: { average: sprint, players },
+  } });
+  const backend = {
+    records: [], writes: [], canEdit: false,
+    gpsRange: { status: "ready", rosterSize: 3, scheduled: 4,
+      all: { ...load(16480, 315), activities: 3 }, training: { ...load(6260, 0), activities: 2 }, matches: load(10220, 315),
+      weeks: [{ week: "2026-11-02", ...load(4020, 0) }, { week: "2026-11-16", ...load(10220, 315) },
+        { week: "2026-11-23", ...load(2240, 0) }],
+    },
+  };
+  const room = await boot(page, { backend });
+  await room.getByRole("button", { name: "Analysis" }).click();
+  await room.getByRole("button", { name: "28 days" }).click();
+  const gps = room.getByRole("table", { name: "GPS averages per measured player" });
+  await expect(gps.getByRole("row", { name: /^Distance/ }).getByRole("cell")).toHaveText([/16.48 km/, /6.26 km/, /10.22 km/]);
+  await room.locator("[data-pr-trend]").selectOption("sprint");
+  await expect(room.locator(".pr-room-trend [data-gap]")).toHaveCount(2);
+  await expect(room.locator(".pr-room-trend [data-zero]")).toHaveCount(2);
+  for (const width of [1470, 390]) {
+    await page.setViewportSize({ width, height: 810 });
+    expect(await room.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: testInfo.outputPath("analysis-month-" + width + ".png") });
+  }
+  await room.getByText("1 day with plans outside the schedule").click();
+  await room.getByRole("button", { name: /17 Nov.*20 min/ }).click();
+  await expect(room.getByLabel("Selected date")).toHaveValue("2026-11-17");
+  await expect(room.getByRole("button", { name: "Data", exact: true })).toHaveAttribute("aria-current", "page");
+  expect(backend.writes).toEqual([]);
 });
 
 test("Season Monitoring loads only the selected GPS range and shows per-player averages and weeks", async ({ page }) => {

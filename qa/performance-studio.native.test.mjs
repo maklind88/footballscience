@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createPerformancePlatformAdapter } from "../src/modules/performance/performance-platform-adapter.mjs";
 import { renderAgenda } from "../src/modules/performance/performance-overview-agenda.mjs";
+import { summarizePlannedRange } from "../src/modules/performance/performance-overview.mjs";
 import { validSchedule } from "../src/modules/performance/performance-schedule-source.mjs";
 import { selectPerformanceSquadPlayers } from "../src/modules/performance/performance-squad-roster.mjs";
 import { averageLoad, loadMetrics, summarizeSquadWeek } from "../src/modules/performance/performance-load-plan.mjs";
@@ -12,6 +13,25 @@ import { staffComparison } from "../src/modules/performance/performance-internal
 import own from "../api/_lib/performance-own-week.js";
 
 const day = "2026-11-24";
+
+test("Analysis keeps cancelled and detached plans outside scheduled minutes and counts each day once", () => {
+  const events = [
+    { id:"pitch", type:"training", date:day },
+    { id:"gym", type:"training", date:day },
+    { id:"rest", type:"recovery", date:"2026-11-23" },
+    { id:"window", type:"training", title:"FIFA Window", date:"2026-11-22" },
+    { id:"cancel", type:"training", date:"2026-11-22", cancelled:true },
+    { id:"next", type:"match", date:"2026-11-30" },
+  ];
+  const plan = { blocks: [{ minutes: 30 }] };
+  const summary = summarizePlannedRange({ date:day, range:"7", events, sessions:{
+    [day]:plan, "2026-11-23":plan, "2026-11-22":plan,
+  } });
+  assert.equal(summary.minutes, 60);
+  assert.equal(summary.scheduled.length, 3);
+  assert.equal(summary.next.id, "next");
+  assert.deepEqual(summary.detached.map(row => row.date), ["2026-11-22"]);
+});
 const players = ["a","b","c"].map((id,i)=>({id,name:id,roleGroup:i === 2 ? "Forward" : "Midfielder"}));
 const activity = { date:day, id:"pass",type:"training" };
 

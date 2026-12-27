@@ -54,6 +54,20 @@ test("an unconfirmed split after an extended overlap cannot restart two lost mar
   expect(tracksAt(result,6500).active).toEqual([]);
 });
 
+test("a return on a lost teammate's trajectory needs independent evidence for both players",()=>{
+  const moving=line(30).map(([t,x,y])=>[t,x+t*.002,y]);
+  const a=mark(30,moving.slice(0,6));
+  const b=mark(33,[...line(33,4),[800,31.6,50,1],...moving.slice(9)]);
+  const stopped=reconcileTracks([a,b],[a.points,b.points],1500);
+  expect(stopped[1].points).toEqual(line(33,4));
+  expect(tracksAt(stopped,6000).active).toEqual([]);
+  const separate=line(33).map(([t,x,y])=>[t,x+t*.002,y]);
+  const restored=reconcileTracks([a,b],[moving,separate],1500);
+  expect(tracksAt(restored,6000).active.map(p=>p.geometry.cx)).toEqual([32,35]);
+  const valid=mark(33,[...line(33,4),[800,33,50,1],...line(33).slice(9)]);
+  expect(reconcileTracks([a,valid],[a.points,valid.points],1500)[1]).toBe(valid);
+});
+
 test("a brief genuine gap in separate paths stays empty, even when a template drifts",()=>{
   const a=mark(46,line(46)),b=mark(50,[[0,50,50],[100,50,50],[500,50,50,1],...line(50).slice(6)]);
   const drift=line(50).map(([t,x,y])=>[t,x+t*.02,y]);

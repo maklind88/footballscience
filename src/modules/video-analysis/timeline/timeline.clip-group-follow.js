@@ -35,6 +35,36 @@ function trim(track,end) {
   return points.length>=2 ? {...track,points} : track;
 }
 
+// Compare only continuous, recent motion. Never draw the extrapolated
+// positions: they are a veto on taking over a lost teammate's path.
+function missDistance(points,index,[time,x,y],{rx,ry}) {
+  const [last,cx,cy]=points[index];
+  let start=index;
+  while(start>0 && !points[start][3] && last-points[start-1][0]<=250)start--;
+  const [t,px,py]=points[start];
+  if(last-t<100)return null;
+  const scale=(time-last)/(last-t);
+  return Math.hypot((x-cx-(cx-px)*scale)/rx,(y-cy-(cy-py)*scale)/ry);
+}
+
+function guardReturn(track,group) {
+  const {points,geometry}=track;
+  for(let i=2;i<points.length;i++){
+    const point=points[i];
+    if(!point[3])continue;
+    const own=missDistance(points,i-1,point,geometry);
+    if(own==null || own<.45)continue;
+    for(const peer of group){
+      if(peer===track)continue;
+      const age=point[0]-peer.points.at(-1)[0];
+      if(age<0 || age>MAX_TRACK_GAP_MS)continue;
+      const other=missDistance(peer.points,peer.points.length-1,point,geometry);
+      if(other!=null && other<.3 && other<own/2)return trim(track,points[i-1][0]);
+    }
+  }
+  return track;
+}
+
 function diverges(track,candidate) {
   const [t,x,y]=candidate.points.at(-1);
   const prior=trackAt(track,track.atMs+Math.min(t,track.points.at(-1)[0]));
@@ -64,16 +94,17 @@ function encounters(tracks,times) {
 
 // Never trade away an already clear path for more total detections.
 // Prefer the existing paths when the shirts are well separated.
-export function reconcileTracks(tracks,paths,durationMs) {
-  const candidates=paths.map((path,i)=>{
-    const points=normalizeTrack(path);
-    return points && points.at(-1)[0]>=200 ? {...tracks[i],points} : tracks[i];
-  });
+export function reconcileTracks(originals,paths,durationMs) {
   const times=[];
-  for(let t=0;t<durationMs;t+=80)times.push(tracks[0].atMs+t);
-  const close=encounters(tracks,times);
-  if(!close.size)return tracks;
-  for(let i=0;i<tracks.length;i++)if(!close.has(i))candidates[i]=tracks[i];
+  for(let t=0;t<durationMs;t+=80)times.push(originals[0].atMs+t);
+  const close=encounters(originals,times);
+  if(!close.size)return originals;
+  const tracks=originals.map((track,i)=>close.has(i) ? guardReturn(track,originals) : track);
+  const proposals=paths.map((path,i)=>{
+    const points=normalizeTrack(path);
+    return close.has(i) && points && points.at(-1)[0]>=200 ? {...tracks[i],points} : tracks[i];
+  });
+  const candidates=proposals.map((p,i)=>p===tracks[i] ? p : guardReturn(p,proposals));
   const baseline=visibility(tracks,times);
   const joint=visibility(candidates,times);
   // Independent trackers can silently follow one shirt together for a

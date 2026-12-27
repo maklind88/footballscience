@@ -7,12 +7,12 @@ export function newExercise() {
 }
 
 export function createEditor(session, copy = false) {
-  if (!session) return { title: "", note: "", exercises: [newExercise()] };
+  if (!session) return { exercises: [newExercise()] };
   const exercises = session.exercises.map(({ id, name, sets, reps, load, rest, note, media }) =>
     ({ id: copy ? crypto.randomUUID() : id, name, sets, reps, load, rest, note,
       ...(media && { media, origin: { playerId: session.playerId, day: session.day, revision: session.revision, exerciseId: id } }),
     }));
-  return { title: session.title, note: session.note, exercises };
+  return { exercises };
 }
 
 export function canEdit({ day, data, saved }) {
@@ -26,7 +26,8 @@ export function liftPayload({ playerId, day, saved, editor }, action) {
     id, name: name.trim(), sets: Number(sets), reps: reps.trim(),
     load: load.trim(), rest: rest.trim(), note: note.trim(), ...(media && { media }),
   }));
-  return { ...address, title: editor.title.trim(), note: editor.note.trim(), exercises };
+  // Preserve existing session text only on its own player/day. Copies start with no private note.
+  return { ...address, title: saved?.title || "Strength training", note: saved?.note ?? "", exercises };
 }
 
 function validWeek(data, week) {

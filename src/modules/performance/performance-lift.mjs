@@ -32,7 +32,7 @@ export function createLift({ getToken, escape, active, openDate }) {
     s.copyDay = day < s.data.today ? s.data.today : shiftDate(day, 1);
     s.copyOpen = false;
     s.error = "";
-    s.notice = copy ? "Copied as an unsaved draft. Review all notes for this player before sharing." : "";
+    s.notice = copy ? "Copied as an unsaved draft. Review the exercises before sharing." : "";
   }
 
   function draw(s, focus) {
@@ -106,7 +106,7 @@ export function createLift({ getToken, escape, active, openDate }) {
       if (current(s)) failure(s, error, action);
     } finally {
       s.busy = false;
-      draw(s, s.error ? "[role=alert]" : copy ? '[data-lift-field="title"]' : action ? "[role=status]" : "");
+      draw(s, s.error ? "[role=alert]" : copy ? '[data-lift-field="name"]' : action ? "[role=status]" : "");
     }
   }
 
@@ -196,7 +196,8 @@ export function createLift({ getToken, escape, active, openDate }) {
     const isLink = field.matches("[data-youtube]");
     if ((!field.dataset.liftField && !isLink) || !canEdit(s)) return;
     const row = field.closest("[data-lift-row]");
-    const target = row ? s.editor.exercises[Number(row.dataset.liftRow)] : s.editor;
+    if (!row) return;
+    const target = s.editor.exercises[Number(row.dataset.liftRow)];
     target[isLink ? "link" : field.dataset.liftField] = field.value;
     s.dirty = true;
     s.notice = "";

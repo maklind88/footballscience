@@ -171,12 +171,7 @@
 .pr-lift p:is([role=status], [role=alert]):not(:empty) { margin-top: 8px; font-size: 13px; }
 .pr-lift-plan [role=status] { color: var(--pr-full); }
 .pr-lift p[role=alert] { color: var(--pr-unavailable); }
-.pr-lift .pr-lift-session {
-  display: grid;
-  grid-template-columns: 1fr 1.3fr;
-  gap: 10px;
-  padding-block: 14px 16px;
-}
+.pr-lift-editor { margin-top: 8px; }
 .pr-lift label { display: grid; min-width: 0; gap: 5px; font-weight: 520; }
 #performanceWorkspace .pr-lift :is(input, select, textarea) {
   width: 100%;
@@ -280,7 +275,7 @@
   .pr-lift-week .pr-team-lift svg { display: none; }
 }
 @container lift-plan (max-width: 660px) {
-  .pr-lift .pr-lift-session, .pr-lift .pr-lift-copy { grid-template-columns: minmax(0, 1fr); }
+  .pr-lift .pr-lift-copy { grid-template-columns: minmax(0, 1fr); }
   .pr-lift fieldset { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; }
   .pr-lift fieldset :is(.pr-lift-name, .pr-lift-note) { grid-column: 1 / -1; }
   .pr-lift-order-actions { grid-column: 1 / -1; }

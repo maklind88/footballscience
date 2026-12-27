@@ -134,18 +134,19 @@ for (const standalone of [false, true]) {
     expect(mock.writes).toHaveLength(0);
 
     await button(week, /Wed,? 25 Nov/).click();
-    await lift.getByLabel("Session title").fill("Player strength");
+    await expect(lift.getByLabel("Exercise", { exact: true })).toBeVisible();
+    await expect(lift.getByLabel("Session title")).toHaveCount(0);
+    await expect(lift.getByLabel("Note for player")).toHaveCount(0);
     await exercise(lift, "Step up");
     await button(lift, "Save draft").click();
     await expect(button(week, /Wed,? 25 Nov.*Lift · Schedule.*Draft/)).toBeVisible();
     await lift.locator(".pr-lift-plan").screenshot({ path: testInfo.outputPath("lift-calendar.png") });
     await button(lift, standalone ? /Alex Example/ : /Blair Example/).click();
     await expect(button(week, /Wed,? 25 Nov.*Lift · Schedule.*No individual session/)).toBeVisible();
-    await expect(lift.getByLabel("Session title")).toHaveValue("");
+    await expect(lift.getByLabel("Exercise", { exact: true })).toHaveValue("");
 
     await button(week, /Sun,? 29 Nov/).click();
     await expect(lift.locator(".pr-lift-source")).toHaveCount(0);
-    await lift.getByLabel("Session title").fill("Individual strength");
     await exercise(lift, "Calf raise");
     await button(lift, "Save draft").click();
     await expect(button(week, /Sun,? 29 Nov.*Draft/)).toBeVisible();
@@ -161,7 +162,7 @@ for (const standalone of [false, true]) {
     await button(lift, "Create unsaved copy").click();
     await expect(button(week, /Mon,? 30 Nov.*Lift · Schedule/)).toBeVisible();
     await expect(markers).toHaveCount(1);
-    await expect(lift.getByLabel("Session title")).toHaveValue("Individual strength");
+    await expect(lift.getByLabel("Exercise", { exact: true })).toHaveValue("Calf raise");
     expect(mock.writes).toHaveLength(2);
   });
 }
@@ -175,8 +176,6 @@ test("Lift builds, saves, publishes and withdraws one session with ordered exerc
   expect(mock.calls).toEqual(["2026-11-23"]);
   await button(lift, "Save draft").click();
   expect(mock.writes).toHaveLength(0);
-  await lift.getByLabel("Session title").fill("Test <A>");
-  await lift.getByLabel("Note for player").fill("QA only");
   await exercise(lift, "Squat");
   await lift.getByLabel("Load").fill("Test load");
   await lift.getByLabel("Rest").fill("60 s");
@@ -191,25 +190,24 @@ test("Lift builds, saves, publishes and withdraws one session with ordered exerc
   await button(lift, "Save draft").click();
   await expect(lift.getByRole("status")).toContainText("Draft saved");
   expect(mock.writes[0]).toMatchObject({ day: today, revision: 0, playerId: "one", action: "draft",
-    title: "Test <A>", note: "QA only", exercises: [
+    title: "Strength training", note: "", exercises: [
       { name: "Jump" }, { name: "Squat", sets: 3, reps: "8", load: "Test load", rest: "60 s", note: "Sample cue" },
     ] });
   expect(mock.writes[0].exercises.every(row => !("done" in row))).toBe(true);
   await expect(lift.getByText("1 draft only")).toBeVisible();
   await button(lift, "Publish to FS Player").click();
   await expect(lift.getByRole("status")).toContainText("Published to FS Player for Alex Example");
-  await expect(lift.getByText("Test <A>", { exact: true })).toBeVisible();
+  await expect(lift.getByRole("heading", { name: "Strength training" })).toBeVisible();
   expect(mock.writes[1]).toMatchObject({ action: "publish", revision: 1, playerId: "one" });
   await expect(button(lift, "Save draft")).toHaveCount(0);
   page.once("dialog", dialog => dialog.accept());
   await button(lift, "Withdraw from FS Player").click();
-  await expect(lift.getByLabel("Session title")).toHaveValue("Test <A>");
+  await expect(lift.getByRole("group", { name: "Exercise 1" }).getByLabel("Exercise", { exact: true })).toHaveValue("Jump");
   expect(mock.writes[2]).toEqual({ action: "withdraw", revision: 2, playerId: "one", day: today });
 });
 
 test("Lift keeps player progress read-only, protects occupied days and copies across weeks without publishing", async ({ page }, testInfo) => {
   const { lift, mock, room } = await openRoom(page);
-  await lift.getByLabel("Session title").fill("Test session");
   await exercise(lift, "Jump");
   await button(lift, "Publish to FS Player").click();
   await expect(lift.getByText("0 of 1 exercises complete")).toBeVisible();
@@ -218,7 +216,7 @@ test("Lift keeps player progress read-only, protects occupied days and copies ac
   await expect(lift.getByText("1 of 1 exercises complete")).toBeVisible();
   await expect(lift.getByText("✓ Done")).toBeVisible();
   await expect(lift.getByRole("checkbox")).toHaveCount(0);
-  await expect(lift.getByLabel("Session title")).toHaveCount(0);
+  await expect(lift.getByRole("form", { name: "Lift session" })).toHaveCount(0);
   await button(lift, "Copy session").click();
   await lift.getByLabel("Copy to date").fill(today);
   await button(lift, "Create unsaved copy").click();
@@ -228,7 +226,7 @@ test("Lift keeps player progress read-only, protects occupied days and copies ac
   await button(lift, "Create unsaved copy").click();
   await expect(lift.getByRole("status")).toContainText("unsaved draft");
   await expect(room.getByLabel("Selected date")).toHaveValue("2026-11-30");
-  await expect(lift.getByLabel("Session title")).toHaveValue("Test session");
+  await expect(lift.getByLabel("Exercise", { exact: true })).toHaveValue("Jump");
   expect(mock.writes).toHaveLength(1);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(lift.getByLabel("Select player")).toHaveValue("two");
@@ -243,19 +241,43 @@ test("Lift keeps player progress read-only, protects occupied days and copies ac
   expect(mock.writes[1].exercises[0]).not.toHaveProperty("done");
 });
 
+test("Lift retains existing session text when editing and keeps it out of a new player's copy", async ({ page }) => {
+  const { lift, mock } = await openRoom(page);
+  await expect(lift.getByLabel("Exercise", { exact: true })).toBeVisible();
+  mock.sessions.push({ playerId: "one", day: today, revision: 1, status: "draft",
+    title: "Original strength", note: "Only for Alex", exercises: [
+      { id: "aab6cf25-2051-420b-9201-d50b0872afde", name: "Jump", sets: 3, reps: "8", load: "", rest: "",
+        note: "Land softly", done: false },
+    ] });
+  await button(lift, "Refresh Lift").click();
+  await expect(lift.getByLabel("Coaching cue")).toHaveValue("Land softly");
+  await expect(lift.locator(".pr-lift-session")).toHaveCount(0);
+  await lift.getByLabel("Reps").fill("6");
+  await button(lift, "Save draft").click();
+  await expect(lift.getByRole("status")).toContainText("Draft saved");
+  expect(mock.writes[0]).toMatchObject({ title: "Original strength", note: "Only for Alex" });
+  await button(lift, "Copy session").click();
+  await lift.getByLabel("Copy to player").selectOption("two");
+  await button(lift, "Create unsaved copy").click();
+  await expect(lift.getByLabel("Exercise", { exact: true })).toBeFocused();
+  await button(lift, "Save draft").click();
+  await expect(lift.getByRole("status")).toContainText("Draft saved");
+  expect(mock.writes[1]).toMatchObject({ playerId: "two", title: "Strength training", note: "",
+    exercises: [{ name: "Jump", reps: "6", note: "Land softly" }] });
+});
+
 test("Lift preserves unsaved edits on conflict and disallows past writes", async ({ page }) => {
   const { lift, mock } = await openRoom(page);
   await button(lift, /Tue,? 24 Nov/).click();
-  await expect(lift.getByLabel("Session title")).toHaveCount(0);
+  await expect(lift.getByRole("form", { name: "Lift session" })).toHaveCount(0);
   await button(lift, /Wed,? 25 Nov/).click();
-  await lift.getByLabel("Session title").fill("Test session");
   await exercise(lift, "Jump");
   mock.conflict = true;
   await button(lift, "Save draft").click();
   await expect(lift.getByRole("alert")).toContainText("Refresh before trying again.");
   page.once("dialog", dialog => dialog.dismiss());
   await button(lift, /Blair Example/).click();
-  await expect(lift.getByLabel("Session title")).toHaveValue("Test session");
+  await expect(lift.getByLabel("Exercise", { exact: true })).toHaveValue("Jump");
   expect(mock.writes).toHaveLength(1);
 });
 
@@ -269,7 +291,6 @@ test("Performance staff outside the owner preview can plan in standalone Lift on
   await expect(date).toHaveValue("2026-11-27");
   await date.fill("2026-12-01");
   await expect(button(lift, /Tue,? 1 Dec/)).toHaveAttribute("aria-pressed", "true");
-  await lift.getByLabel("Session title").fill("Standalone session");
   await exercise(lift, "Test exercise");
   await button(lift, "Save draft").click();
   await expect(lift.getByRole("status")).toContainText("Draft saved");
@@ -299,7 +320,6 @@ test("Lift attaches media to the right exercise, previews, saves, reorders and c
     if (req.method() === "PUT") expect(req.postDataBuffer()).toEqual(png);
     return route.fulfill({ body: png, contentType: "image/png", headers: { "access-control-allow-origin": "*" } });
   });
-  await lift.getByLabel("Session title").fill("Lower body");
   await exercise(lift, "Squat");
   await button(lift, "YouTube").click();
   await lift.getByLabel("YouTube link").fill("https://youtube.com.example.org/watch?v=QaSample_X1");
@@ -357,13 +377,12 @@ test("A failed video upload keeps the Lift editor and never publishes a partial 
   await page.route("https://qa.supabase.co/storage/**", route => route.fulfill({
     status: fail ? 503 : 200, headers: { "access-control-allow-origin": "*" },
   }));
-  await lift.getByLabel("Session title").fill("Power");
   await exercise(lift, "Jump");
   await lift.locator("input[type=file]").setInputFiles({ name: "demo.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(32) });
   await button(lift, "Publish to FS Player").click();
   await expect(lift.getByRole("alert")).toContainText("Upload failed");
   expect(mock.writes).toEqual([]);
-  await expect(lift.getByLabel("Session title")).toHaveValue("Power");
+  await expect(lift.getByLabel("Exercise", { exact: true })).toHaveValue("Jump");
   fail = false;
   await button(lift, "Publish to FS Player").click();
   await expect(lift.getByRole("status")).toContainText("Published to FS Player");

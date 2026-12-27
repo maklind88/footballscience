@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { assignShirts, jointShirts } from "../src/modules/video-analysis/services/jointShirts.js";
+import { followPlayer } from "../src/modules/video-analysis/services/clipPlayerFollow.js";
 import { freshPeers, reconcileTracks } from "../src/modules/video-analysis/timeline/timeline.clip-group-follow.js";
 import { normalizeClipDrawings, tracksAt, trackAt } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.model.js";
 
@@ -8,6 +9,55 @@ const mark=(x,points)=>({
   geometry:{cx:x,cy:50,rx:1.9,ry:5.4},points
 });
 const line=(x,n=15)=>Array.from({length:n+1},(_,i)=>[100*i,x,50]);
+
+test("local and Companion tracking sample a fixed source clock without playing or moving the viewer",async()=>{
+  const trial=async (src,cancel=false)=>{
+    const controller=new AbortController(),times=[];
+    let time;
+    const scan={
+      readyState:2,
+      set src(value){queueMicrotask(()=>this.onloadedmetadata?.());},
+      set currentTime(t){
+        time=t;
+        times.push(Math.round(1000*t)-5000);
+        queueMicrotask(()=>this.onseeked?.());
+      },
+      get currentTime(){return time;},
+      pause(){},removeAttribute(){},load(){}
+    };
+    const canvas={getContext:()=>({
+      clearRect(){},drawImage(){},
+      getImageData(_,__,w,h){
+        const data=new Uint8ClampedArray(4*w*h);
+        for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+          const blue=Math.abs(x-(w-1)/2)<7 && Math.abs(y-(h-1)/2)<12;
+          data.set(blue?[26,31,180,255]:[45,120,30,255],(y*w+x)*4);
+        }
+        return {data};
+      }
+    })};
+    const video=Object.freeze({currentTime:5,currentSrc:src,videoWidth:960,videoHeight:540,
+      ownerDocument:{createElement:t=>t==="video"?scan:canvas}});
+    const job=followPlayer(video,mark(50).geometry,5000,7000,controller.signal,()=>{
+      if(cancel)controller.abort();
+    });
+    if(cancel){
+      await expect(job).rejects.toMatchObject({name:"AbortError"});
+      expect(times.length).toBe(1);
+    }else{
+      const result=await job;
+      expect(times).toEqual(Array.from({length:105},(_,i)=>Math.round((i+1)*1000/15)));
+      expect(result.points.at(-1)[0]).toBe(7000);
+      expect(result.lost).toBe(false);
+      expect(normalizeClipDrawings([{...mark(50),points:result.points}])).toHaveLength(1);
+    }
+    expect(scan.onseeked).toBeNull();
+    expect(scan.onerror).toBeNull();
+  };
+  await trial("blob:https://example.test/clip");
+  await trial("http://127.0.0.1:47831/playback/example");
+  await trial("blob:https://example.test/clip",true);
+});
 
 test("only new marks on the same frame, camera and duration share a tracking pass",()=>{
   const drawings=[mark(10,line(10)),mark(20,line(20))];
@@ -52,6 +102,33 @@ test("an unconfirmed split after an extended overlap cannot restart two lost mar
   const result=reconcileTracks([a,b],[line(20,3),line(25,3)],1500);
   expect(tracksAt(result,5200).active).toHaveLength(2);
   expect(tracksAt(result,6500).active).toEqual([]);
+});
+
+test("a single interrupted proposal cannot claim an unresolved merged shirt",()=>{
+  const a=mark(20,line(20));
+  const b=mark(23,line(23).map(([ms,x,y])=>[ms,ms<400?x:20,y]));
+  const interrupted=[...line(23,3),[600,20,50,1],...line(20).slice(7)];
+  const output=reconcileTracks([a,b],[line(20,3),interrupted],1500);
+  expect(tracksAt(output,6300).active).toEqual([]);
+});
+
+test("a second merge elsewhere does not block a verified separation",()=>{
+  const pair=x=>[mark(x,line(x)),mark(x+4,line(x+4).map(([ms,y])=>[ms,ms<400?y:x,50]))];
+  const left=[...line(20,3),[600,20,50,1],...line(20).slice(7)];
+  const output=reconcileTracks([...pair(20),...pair(70)],[left,line(24),line(70,3),line(74,3)],1500);
+  expect(tracksAt(output,6300).active.map(p=>p.geometry.cx)).toEqual([20,24]);
+});
+
+test("a continuous solo path that turned with its rival yields to two verified opposite exits",()=>{
+  const a=line(20).map(([t])=>[t,20+t*.003,50]);
+  const b=line(30).map(([t])=>[t,30-t*.007,50]);
+  const inputs=[mark(20,a.slice(0,9)),mark(30,[...b.slice(0,10),...a.slice(10)])];
+  const withGap=p=>[...p.slice(0,10),[...p[11],1],...p.slice(12)];
+  const both=reconcileTracks(inputs,[withGap(a),withGap(b)],1500);
+  expect(tracksAt(both,6500).active.map(p=>p.geometry.cx)).toEqual([24.5,19.5]);
+  expect(tracksAt(both,6000).active).toHaveLength(0);
+  const spurious=b.map(([t,x,y])=>[t,t<900?x:35,y]);
+  expect(reconcileTracks(inputs,[a,spurious],1500)[1]).toBe(inputs[1]);
 });
 
 test("a return on a lost teammate's trajectory needs independent evidence for both players",()=>{

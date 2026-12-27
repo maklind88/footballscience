@@ -92,6 +92,50 @@ function encounters(tracks,times) {
   return close;
 }
 
+// One independent path can look complete because it turned back with
+// the other shirt. Require both joint paths to agree on entry, continue
+// across the gap, then separate while the solo path follows its rival.
+function crossedPair(tracks,candidates,i,j) {
+  const end=tracks[i].points.at(-1)[0];
+  const at=tracks[i].atMs+end;
+  const {rx,ry}=tracks[i].geometry;
+  const near=(a,b)=>Math.hypot((a.cx-b.cx)/rx,(a.cy-b.cy)/ry)<.55;
+  const first=trackAt(tracks[i],at)?.geometry,second=trackAt(tracks[j],at)?.geometry;
+  if(!first || !second || Math.abs(first.cx-second.cx)>2*rx || Math.abs(first.cy-second.cy)>ry)return false;
+  const dir=Math.sign(second.cx-first.cx);
+  for(const offset of [-200,0,400,560]){
+    const a=trackAt(candidates[i],at+offset)?.geometry;
+    const b=trackAt(candidates[j],at+offset)?.geometry;
+    const solo=trackAt(tracks[j],at+offset)?.geometry;
+    if(!a || !b || !solo)return false;
+    if(offset<=0){
+      const original=trackAt(tracks[i],at+offset)?.geometry;
+      if(!original || !near(original,a) || !near(solo,b))return false;
+      if(offset<0 && (b.cx-a.cx)*dir<1.5*rx)return false;
+    }else if(!near(solo,a) || (a.cx-b.cx)*dir<rx ||
+      (second.cx-b.cx)*dir<rx || (a.cx-first.cx)*dir<.35*rx)return false;
+  }
+  return true;
+}
+
+// After an extended merge one interrupted proposal alone cannot tell
+// us who owns the remaining shirt. Check the actual pair, not another
+// simultaneous collision elsewhere on the pitch.
+function uncertainReturn(i,tracks,candidates,baseline,joint) {
+  const {limit}=baseline[i];
+  if(limit==null || !candidates[i].points.some(p=>p[3] && p[0]>limit))return false;
+  return tracks.some((peer,j)=>{
+    if(j===i || baseline[j].limit==null || Math.abs(limit-baseline[j].limit)>160 ||
+      joint[j].last>baseline[j].last+160)return false;
+    const at=tracks[i].atMs+Math.max(limit,baseline[j].limit);
+    for(let ms=80;ms<=MAX_TRACK_GAP_MS;ms+=80){
+      if(trackAt(tracks[i],at+ms) && trackAt(peer,at+ms) &&
+        !tracksAt([tracks[i],peer],at+ms).active.length)return true;
+    }
+    return false;
+  });
+}
+
 // Never trade away an already clear path for more total detections.
 // Prefer the existing paths when the shirts are well separated.
 export function reconcileTracks(originals,paths,durationMs) {
@@ -111,10 +155,21 @@ export function reconcileTracks(originals,paths,durationMs) {
   // long time. A later split alone is not evidence of either identity.
   const safe=tracks.map((track,i)=>baseline[i].limit==null ? track : trim(track,baseline[i].limit));
   const improved=candidates.map((c,i)=>c!==tracks[i] && joint[i].limit==null &&
-    joint[i].count>=baseline[i].count+2 && joint[i].last>=baseline[i].last-80);
+    joint[i].count>=baseline[i].count+2 && joint[i].last>=baseline[i].last-80 &&
+    !uncertainReturn(i,tracks,candidates,baseline,joint));
   if(!improved.some(Boolean))return safe;
+  const switched=new Set();
+  for(let i=0;i<tracks.length;i++){
+    if(!improved[i] || joint[i].last<durationMs-120)continue;
+    for(const j of close){
+      if(i!==j && baseline[j].last>=durationMs-120 && joint[j].last>=durationMs-120 &&
+        joint[j].limit==null && joint[j].count>=baseline[j].count-4 &&
+        diverges(tracks[j],candidates[j]) && crossedPair(tracks,candidates,i,j))switched.add(j);
+    }
+  }
   const result=tracks.map((track,i)=>{
     if(!close.has(i))return track;
+    if(switched.has(i))return candidates[i];
     if(improved[i]){
       if(baseline[i].last>=durationMs-120 && diverges(track,candidates[i]))return safe[i];
       return candidates[i];
@@ -125,7 +180,7 @@ export function reconcileTracks(originals,paths,durationMs) {
     return limit==null && last<track.points.at(-1)[0]-250 ? trim(track,last) : safe[i];
   });
   const final=visibility(result,times);
-  if(final.some((v,i)=>v.limit!=null || (baseline[i].limit==null && v.count<baseline[i].count-1))
+  if(final.some((v,i)=>v.limit!=null || (baseline[i].limit==null && v.count<baseline[i].count-(switched.has(i)?4:1)))
     || !final.some((v,i)=>v.count>=baseline[i].count+2))return safe;
   return result;
 }

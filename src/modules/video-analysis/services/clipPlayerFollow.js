@@ -217,6 +217,43 @@ function appendObservation(points,elapsed,position,hidden) {
   points.push([elapsed,...position,...(hidden ? [1] : [])]);
 }
 
+// Local originals and Companion support random access. Seek the paused
+// decoder to a source-clock grid instead of sampling display callbacks.
+// 15 Hz leaves room for the endpoints within the 120-point save limit.
+async function fixedFrames(scan,src,atMs,durationMs,signal,read) {
+  const steps=Math.ceil(durationMs*15/1000);
+  let step=0,timeout,abort;
+  signal.throwIfAborted();
+  return new Promise((resolve,reject)=>{
+    const fail=()=>reject(new Error("Unable to read video frames. Check the original file."));
+    abort=()=>reject(signal.reason);
+    timeout=setTimeout(fail,12000);
+    signal.addEventListener("abort",abort,{once:true});
+    scan.onerror=fail;
+    const seek=()=>{
+      const elapsed=Math.round(++step*durationMs/steps);
+      const target=(atMs+elapsed)/1000;
+      scan.onseeked=()=>{
+        if(signal.aborted || scan.seeking)return;
+        if(scan.readyState<2 || Math.abs(scan.currentTime-target)>.002)return fail();
+        try {
+          if(!read(elapsed) || signal.aborted || step===steps)return resolve();
+          seek();
+        } catch(error){reject(error);}
+      };
+      scan.currentTime=target;
+    };
+    scan.onloadedmetadata=()=>{
+      try {seek();} catch(error){reject(error);}
+    };
+    scan.src=src;
+  }).finally(()=>{
+    clearTimeout(timeout);
+    signal.removeEventListener("abort",abort);
+    scan.onseeked=scan.onloadedmetadata=scan.onerror=null;
+  });
+}
+
 export async function followPlayer(video, geometry, atMs, durationMs, signal, progress, group) {
   const doc = video.ownerDocument;
   const canvas = doc.createElement("canvas");
@@ -230,9 +267,34 @@ export async function followPlayer(video, geometry, atMs, durationMs, signal, pr
   const scan = doc.createElement("video");
   scan.muted = scan.playsInline = true;
   if (video.crossOrigin) scan.crossOrigin = video.crossOrigin;
-  if (!scan.requestVideoFrameCallback) throw new Error("Tracking requires video frame access in this browser.");
+  const local=/^(?:blob:|file:|https?:\/\/(?:127\.0\.0\.1|localhost):\d+\/)/.test(video.currentSrc);
+  if (!local && !scan.requestVideoFrameCallback) throw new Error("Tracking requires video frame access in this browser.");
   let callback, timer;
   try {
+    if(local){
+      let hidden=false,previous=0;
+      await fixedFrames(scan,video.currentSrc,atMs,durationMs,signal,elapsed=>{
+        group?.read(scan,elapsed);
+        const last=points.at(-1)[0],dt=elapsed-last;
+        if(dt>MAX_TRACK_GAP_MS){
+          progress(elapsed);
+          return Boolean(group);
+        }
+        const position=patch.read(ctx,scan,dt,hidden);
+        if(position && hidden && patch.confirmed && last+patch.confirmed.dt===previous){
+          appendObservation(points,previous,patch.confirmed.position,true);
+          hidden=false;
+        }
+        if(position)appendObservation(points,elapsed,position,hidden);
+        hidden=!position;
+        previous=elapsed;
+        progress(elapsed);
+        return true;
+      });
+      if(points.at(-1)[0]<200)throw new Error("Track lost. Select a clearer frame or a tighter area.");
+      return {points,lost:hidden};
+    }
+    // Streamed sources may not support repeated short range seeks.
     return await new Promise((resolve,reject) => {
       signal.throwIfAborted();
       const fail = () => reject(new Error("Unable to follow this video. Check the original file."));

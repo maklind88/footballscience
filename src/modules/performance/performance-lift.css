@@ -203,10 +203,9 @@
   display: grid;
   align-items: end;
   gap: 8px;
-  grid-template-columns: 26px minmax(130px, 2fr) 68px repeat(3, minmax(70px, 1fr));
+  grid-template-columns: minmax(130px, 2fr) 68px repeat(3, minmax(70px, 1fr));
 }
-.pr-lift-order { align-self: end; font-weight: 580; color: var(--pr-muted); padding: 9px 0; }
-.pr-lift fieldset .pr-lift-note { grid-column: 2 / -2; }
+.pr-lift fieldset .pr-lift-note { grid-column: 1 / -2; }
 .pr-lift-order-actions { display: flex; gap: 2px; justify-content: end; }
 #performanceWorkspace .pr-lift-order-actions button {
   width: 32px;
@@ -250,9 +249,7 @@
 @container lift-plan (max-width: 660px) {
   .pr-lift .pr-lift-session, .pr-lift .pr-lift-copy { grid-template-columns: minmax(0, 1fr); }
   .pr-lift fieldset { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; }
-  .pr-lift fieldset .pr-lift-name { grid-column: 1 / 4; grid-row: 1; }
-  .pr-lift fieldset .pr-lift-note { grid-column: 1 / -1; }
-  .pr-lift-order { grid-column: 4; grid-row: 1; justify-self: end; }
+  .pr-lift fieldset :is(.pr-lift-name, .pr-lift-note) { grid-column: 1 / -1; }
   .pr-lift-order-actions { grid-column: 1 / -1; }
   .pr-lift-week { gap: 2px; }
   .pr-lift-week small { width: 6px; height: 6px; overflow: hidden; font-size: 0; border-radius: 50%; background: currentColor; }

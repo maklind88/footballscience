@@ -79,7 +79,6 @@ function exercise(row, index, count, escape) {
   const action = (key, text, aria, disabled) => button(key, text, `aria-label="${aria}" title="${aria}"${disabled ? " disabled" : ""}`);
   return `<fieldset data-lift-row="${index}">
     <legend class="pr-visually-hidden">Exercise ${n}</legend>
-    <span class="pr-lift-order" aria-hidden="true">${String(n).padStart(2, "0")}</span>
     ${field("name", "Exercise", escape(row.name), 100, n, required)}
     ${field("sets", "Sets", escape(String(row.sets)), 2, n, 'type="number" required min="1" max="99" step="1" inputmode="numeric"')}
     ${field("reps", "Reps", escape(row.reps), 40, n, required)}

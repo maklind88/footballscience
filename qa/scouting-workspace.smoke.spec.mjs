@@ -766,10 +766,81 @@ test("Scouting carries Database and Lists selections through Compare into a repo
   expect(boot.pageErrors).toEqual([]);
 });
 
+for (const preset of [false, true]) {
+  test(preset ? "Scouting keeps a saved club and season on first load" : "Scouting falls back once for an empty current squad", async ({ page }) => {
+    const requests = [];
+    const club = "Bay FC";
+    const season = "2024";
+    await page.route("**/api/scouting**", async (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      const data = { ok: true, enabled: true, source: "api" };
+      const options = { leagues: ["NWSL"], seasons: [season], teams: [club], positions: ["GK"] };
+      if (params.get("action") === "status") return route.fulfill({ json: { ...data, dataset: { available: true, ready: true, readMode: "versioned" } } });
+      if (params.get("action") !== "snapshot") return route.fulfill({ json: { ...data, options } });
+      const team = params.get("team") || "";
+      requests.push([team, params.get("season") || ""]);
+      const records = team && team !== club ? [] : [["keeper", "Other keeper", club, club, "NWSL", season, "GK", 31, 20, 1338, "", "", "", "", {}]];
+      return route.fulfill({ json: { ...data, options, metrics: [], records,
+        page: { limit: Number(params.get("limit")), offset: 0, total: records.length, returned: records.length, hasMore: false } } });
+    });
+    await seedScoutingAccess(page, { activeTab: "database", databaseFilters: preset ? { team: club, season } : {} });
+    await bootApp(page);
+    await page.evaluate(() => { window.platformAuthStore.getAccessToken = async () => "synthetic-scouting-qa-token"; });
+    await openWorkspace(page, "scouting");
+    await loadScoutingDatabase(page);
+    await expect(page.locator("[data-scouting-record-grid]")).toContainText("Other keeper");
+    await expect(page.locator("[data-scouting-team-filter]")).toHaveValue(preset ? club : "");
+    await expect(page.locator('[data-scouting-filter="season"]')).toHaveValue(preset ? season : "all");
+    expect(requests).toEqual(preset ? [[club, season]] : [["North Carolina Courage", String(new Date().getFullYear())], ["", ""]]);
+  });
+}
+
 for (const mode of ["desktop", "mobile"]) {
   test.describe(`Scouting Database return on ${mode}`, () => {
     test.use(mode === "mobile" ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
       : { viewport: { width: 1418, height: 756 } });
+
+    test("opens the current squad in one request and respects Clear all across tabs", async ({ page }) => {
+      const team = "North Carolina Courage";
+      const season = String(new Date().getFullYear());
+      const requests = [];
+      const options = { leagues: ["NWSL"], seasons: [season], teams: [team, "Bay FC"], positions: ["GK"] };
+      await page.route("**/api/scouting**", async (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        const data = { ok: true, enabled: true, source: "api" };
+        const action = params.get("action");
+        if (action === "status") return route.fulfill({ json: { ...data, dataset: { available: true, ready: true, readMode: "versioned" } } });
+        if (action !== "snapshot") return route.fulfill({ json: { ...data, options } });
+        requests.push(Object.fromEntries(params));
+        const scoped = Boolean(params.get("team"));
+        const club = scoped ? team : "Bay FC";
+        const records = Array.from({ length: scoped ? 24 : 1 }, (_, i) =>
+          [String(i), "Keeper " + i, club, club, "NWSL", season, "GK", 31, 20, 1338, "", "", "", "", {}]);
+        return route.fulfill({ json: { ...data, records, options, metrics: [{ id: "age", label: "Age" }],
+          page: { offset: 0, limit: Number(params.get("limit")), returned: records.length, total: records.length, hasMore: false } } });
+      });
+      await seedScoutingAccess(page);
+      await bootApp(page);
+      await page.evaluate(() => { window.platformAuthStore.getAccessToken = async () => "synthetic-scouting-qa-token"; });
+      await openWorkspace(page, "scouting");
+      await openScoutingDatabaseTab(page);
+      await loadScoutingDatabase(page);
+      expect(requests).toEqual([expect.objectContaining({ team, season, metricIds: "age", limit: "50" })]);
+      expect(Number(requests[0].metricMin || 0)).toBe(0);
+      const teamInput = page.locator("[data-scouting-team-filter]");
+      await expect(teamInput).toHaveValue(team);
+      await expect(page.locator('[data-scouting-filter="season"]')).toHaveValue(season);
+      await expect(page.locator("[data-scouting-active-filter-bar]")).toContainText("Age");
+      await expect(page.locator("[data-scouting-record-grid]")).toContainText("Keeper 23");
+      await page.locator("[data-scouting-clear-all-filters]").click();
+      await expect(page.locator("[data-scouting-record-grid]")).toContainText("Bay FC");
+      await page.locator('[data-scouting-tab="lists"]').click();
+      await openScoutingDatabaseTab(page);
+      await expect(teamInput).toHaveValue("");
+      await expect(page.locator('[data-scouting-filter="season"]')).toHaveValue("all");
+      expect(requests.at(-1).limit).toBe("20");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
 
     test("restores the same search, filter, page, row and focus", async ({ page }) => {
       // Trace capture spans several full mobile tables before the profile round trip.

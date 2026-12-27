@@ -2202,9 +2202,8 @@ function requestScoutingSignIn() {
   window.location.reload();
   return true;
 }
-function getScoutingApiQueryFromState() {
-  const state = ensureScoutingState();
-  const filters = normalizeScoutingDatabaseFilters(state.databaseFilters);
+function getScoutingApiQueryFromState(override) {
+  const filters = override ?? normalizeScoutingDatabaseFilters(ensureScoutingState().databaseFilters);
   const existingDatabase = getScoutingDatabase();
   const offset = getScoutingApiOffset(filters.offset);
   const includeTotal = offset === 0;
@@ -2231,7 +2230,8 @@ function getScoutingApiQueryFromState() {
     includeMetrics: hasPagedMetrics ? "0" : "1",
     includeBenchmarks: isScoutingDatabaseAdvancedMode() || filters.roleProfileId !== "all" || filters.signalMode !== "all" ||
       filters.roleFitMin || filters.roleFloorMin || !["minutes", "matches", "age"].includes(filters.sortMetricId) ? "1" : "0",
-    limit: SCOUTING_API_DATABASE_PAGE_LIMIT,
+    // Keep a normal squad together so the server can group duplicate player rows before counting.
+    limit: filters.team !== "all" && filters.season !== "all" ? 50 : SCOUTING_API_DATABASE_PAGE_LIMIT,
   };
 }
 function getScoutingWorkerQueryFromState() {
@@ -2247,7 +2247,7 @@ function getScoutingWorkerQueryFromState() {
     includeOptions: hasWorkerOptions ? "0" : "1",
   };
 }
-function shouldUseScoutingWorkerPreviewFirst(filters = normalizeScoutingDatabaseFilters(ensureScoutingState().databaseFilters)) {
+function hasUnfilteredScoutingDatabase(filters) {
   const metricMin = Number(filters.metricMin);
   return (
     filters.source !== "fsdb" &&
@@ -2890,12 +2890,33 @@ function renderScoutingProfileApiPanelIntoDom(recordId, profile = null, status =
 function hydrateScoutingProfileApiDetails(recordId) {
   return scoutingApiProfileService.hydrateDetails(recordId);
 }
+function getScoutingOpeningFilters() {
+  const state = ensureScoutingState();
+  const filters = normalizeScoutingDatabaseFilters(state.databaseFilters);
+  const team = normalizeScoutingText(activeContext?.teamName, 160);
+  if (state.activeTab !== "database" || !getScoutingCurrentUser()?.id || !team || team === "all" ||
+      !hasUnfilteredScoutingDatabase(filters) || getScoutingDatabaseSearchDraft() !== null ||
+      filters.minMinutesIntentional || filters.benchmarkMode !== "position") return null;
+  return { ...filters, team, season: String(new Date().getFullYear()), metricId: "age", metricIds: ["age"] };
+}
 async function loadScoutingDatabaseWithApi(options = {}) {
-  const query = getScoutingApiQueryFromState();
+  const opening = options.openingFilters;
+  const query = getScoutingApiQueryFromState(opening);
   const response = await fetchScoutingApi(query, { signal: options.signal });
   if (options.signal?.aborted) throw new DOMException("Scouting database load was cancelled.", "AbortError");
   if (!response.ok) {
     throw new Error(response.reason || "Scouting API is not available.");
+  }
+  if (opening && response.result?.enabled && Array.isArray(response.result.records)) {
+    const records = response.result.records;
+    const current = getScoutingOpeningFilters();
+    // Never install these defaults over a new search or leave a club without data on an empty page.
+    if (!records.length || !current || current.team !== opening.team || current.season !== opening.season) {
+      return loadScoutingDatabaseWithApi({ signal: options.signal });
+    }
+    if (records.every((record) => getScoutingRecordTeam(record) === opening.team && getScoutingRecordSeason(record) === opening.season)) {
+      ensureScoutingState().databaseFilters = opening;
+    }
   }
   const database = applyScoutingApiDatabase(response.result || {});
   if (!database) {
@@ -2915,7 +2936,10 @@ async function loadScoutingPreferredDatabase(options = {}) {
   scoutingDatabaseCapabilitySnapshot = capability;
   if (capability.available && capability.ready) {
     try {
-      return await loadScoutingDatabaseWithApi(options);
+      return await loadScoutingDatabaseWithApi({
+        ...options,
+        openingFilters: options.initialLoad ? getScoutingOpeningFilters() : null,
+      });
     } catch (error) {
       if (error?.name === "AbortError") throw error;
       scoutingDatabaseCapabilitySnapshot = {
@@ -3167,7 +3191,7 @@ function loadFullScoutingDatabaseWithWorker(options = {}) {
 }
 function loadScoutingDatabaseWithWorker(options = {}) {
   const filters = normalizeScoutingDatabaseFilters(ensureScoutingState().databaseFilters);
-  if (options.previewFirst !== false && shouldUseScoutingWorkerPreviewFirst(filters) && !scoutingDatabaseWorkerFullReady) {
+  if (options.previewFirst !== false && hasUnfilteredScoutingDatabase(filters) && !scoutingDatabaseWorkerFullReady) {
     return requestScoutingDatabaseWorkerQuery({
       signal: options.signal,
       type: "preview",
@@ -9580,7 +9604,7 @@ function getScoutingDatabaseLoader() {
     loadBySource: (filters = {}, options = {}) =>
       filters.source === "fsdb"
         ? loadFootballScienceDbDatabase(options)
-        : loadScoutingPreferredDatabase(options),
+        : loadScoutingPreferredDatabase({ ...options, initialLoad: true }),
     normalizeDatabaseFilters: normalizeScoutingDatabaseFilters,
     renderWorkspace: renderScoutingWorkspace,
     resetComputedCaches: resetScoutingComputedCaches,

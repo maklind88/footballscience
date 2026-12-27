@@ -3,7 +3,7 @@ import { uuidPattern } from "./medical-wellness-body-report-model.mjs";
 import { dailyBoards } from "./medical-field-state.mjs";
 import { createMedicalRehabFieldRenderer } from "./medical-rehab-field-renderer.mjs";
 import { getSelectedMedicalProgramId } from "./medical-program-selection.mjs";
-import { action, calendar, daily, issueDetails, label, monday, shift } from "./rehab-calendar.mjs";
+import { action, calendar, daily, issueDetails, label, monday, outsidePlan, shift } from "./rehab-calendar.mjs";
 import { createRehabDialog } from "./rehab-dialog.mjs";
 
 const clamp = (day, plan) => day < plan.startDate ? plan.startDate : day > plan.endDate ? plan.endDate : day;
@@ -31,7 +31,8 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
   let seq = 0;
 
   function display() {
-    panel.classList.toggle("rx-follow", state.follow && !state.templates);
+    const outside = outsidePlan(state.date, plan);
+    panel.classList.toggle("rx-follow", !state.templates && (outside || Boolean(state.follow)));
     head.innerHTML = state.templates ? action("schedule", "Back to week", "rx-link") +
       "<strong>Program templates</strong><small>Not shared with player</small>" : calendar(state);
     legacy.hidden = !state.templates;
@@ -44,6 +45,11 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
     }
     dayPanel.innerHTML = daily(state);
     if (!pitch || !overlay) return;
+    if (outside) {
+      dailyBoards.delete(overlay);
+      old.replaceWith(pitch.cloneNode(false));
+      return;
+    }
     const { date } = state;
     const row = state.days.find(x => x.day === date);
     const dayPlan = { ...plan, medicalBoard: { fieldDrawing: row?.drawing, exercises: [] } };
@@ -60,10 +66,12 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
         save({ action: "board", drawing, revision: row?.revision ?? 0 }) });
   }
 
-  async function load(date, message = "") {
+  async function load(date, message = "", focusKey = "") {
     const n = ++seq;
     const first = monday(date);
     head.inert = dayPanel.inert = true;
+    const preview = panel.querySelector(".medical-field-preview");
+    if (preview) preview.inert = true;
     notice.textContent = "Loading week...";
     try {
       const data = await request({ ...target, first, last: shift(first, 6) });
@@ -78,14 +86,22 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
       notice.textContent = data.connected ? message : "Player account not connected. Schedule is staff only.";
     } catch {
       if (seq !== n || !active()) return;
-      notice.innerHTML = escapeHtml(message + " " + unavailable) + action("retry", "Retry");
+      const picker = head.querySelector('input[type="date"]');
+      if (picker) picker.value = state.date;
+      notice.innerHTML = escapeHtml(message + " " + unavailable) + action("retry:" + date, "Retry");
     } finally {
-      if (seq === n) head.inert = dayPanel.inert = false;
+      if (seq === n) {
+        head.inert = dayPanel.inert = false;
+        if (preview) preview.inert = false;
+        if (focusKey && active() && doc.activeElement === doc.body) {
+          head.querySelector(`[data-rx="${focusKey}"]`)?.focus({ preventScroll: true });
+        }
+      }
     }
   }
 
   async function save(command) {
-    if (!active() || state.busy) return false;
+    if (!active() || state.busy || outsidePlan(state.date, plan)) return false;
     const date = command.day || state.date;
     const revision = state.days.find(x => x.day === date)?.revision ?? 0;
     state.busy = true;
@@ -112,9 +128,20 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
     if (!button || !active() || state.busy) return;
     const [key, index] = button.dataset.rx.split(":");
     const date = state.date || clamp(state.today, plan);
-    if (key === "retry") return load(date);
-    if (key === "prev" || key === "next") return load(clamp(shift(date, key === "prev" ? -7 : 7), plan));
-    if (key === "today") return load(clamp(state.today, plan));
+    if (key === "retry") return load(index || date);
+    if (key === "jump") {
+      const input = head.querySelector('input[type="date"]');
+      input.value = date;
+      try {
+        input.showPicker();
+      } catch {
+        input.focus();
+      }
+      return;
+    }
+    if (key === "prev" || key === "next") return load(shift(date, key === "prev" ? -7 : 7), "", key);
+    if (key === "today") return load(state.today, "", key);
+    if (key === "plan") return load(clamp(date, plan), "", "jump");
     if (key === "day" || key === "inspect") {
       state.date = index;
       state.follow = false;
@@ -126,6 +153,16 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
     notice.textContent = "";
     display();
   }
+  head.addEventListener("change", event => {
+    const input = event.target;
+    if (input.type !== "date" || !active() || state.busy) return;
+    if (!input.value || !input.validity.valid) {
+      input.value = state.date;
+      return;
+    }
+    state.follow = false;
+    void load(input.value, "", "jump");
+  });
   for (const el of [head, dayPanel, notice]) el.addEventListener("click", click);
   return () => load(state.date || clamp(state.today, plan));
 }
@@ -290,7 +327,7 @@ export function createRehabMount({ getCurrentUser, getWorkspaceTeamId, getAccess
       if (!item || !panel) return;
       if (!mounted.has(panel)) {
         const overlay = [...host.querySelectorAll("[data-medical-board-editor-overlay]")].find(p => p.dataset.medicalBoardEditorOverlay === id);
-        const state = { ...item, days: [], today: summary.clinicalDate, date: dates.get(id) && clamp(dates.get(id), item.plan) };
+        const state = { ...item, days: [], today: summary.clinicalDate, date: dates.get(id) };
         mounted.set(panel, mountProgram(panel, state, overlay, request, () => current() &&
           getSelectedMedicalProgramId(workspace) === id, day => dates.set(id, day)));
       }

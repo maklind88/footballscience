@@ -468,11 +468,17 @@ for (const width of [1406, 820, 390]) {
       const { players, injuryPlans } = JSON.parse(localStorage.getItem("football-medical-team-v1"));
       const plan = injuryPlans[0], player = players[0], today = "2026-09-08";
       const days = [];
+      window.rehabWrites = 0;
       const mount = createRehabMount({
         getAccessToken: () => "test", getWorkspaceTeamId: () => "test",
         getCurrentUser: () => ({ id: "10000000-0000-4000-8000-000000000001", role: "medical" }),
         fetchImpl: async (url, options) => {
+          if (window.failWeekLoad && options.method === "GET") {
+            window.failWeekLoad = false;
+            return Response.json({ ok: false }, { status: 503 });
+          }
           if (options.body) {
+            window.rehabWrites++;
             const input = JSON.parse(options.body);
             if (input.planId !== plan.id || input.playerId !== player.id) throw Error("Wrong assignment");
             days.push({ day: input.day, revision: 1, exercises: input.exercise ? [input.exercise] : [], rest: input.action === "rest" });
@@ -485,6 +491,45 @@ for (const width of [1406, 820, 390]) {
     await page.locator('[data-medical-program-list-panel] [data-medical-open-program-detail="qa-design-case"]').first().click();
     const detail = page.locator("[data-medical-rehab-program-panel]:visible");
     await expect(detail.locator(".rx-day")).toHaveCount(7);
+    const choose = detail.getByLabel("Go to date");
+    const selected = detail.locator('.rx-day[aria-pressed="true"]');
+    const nav = detail.locator(".rx-navigation");
+    await expect(choose).toHaveValue("2026-09-08");
+    await expect(detail.locator("[data-medical-board-edit-button]")).toBeVisible();
+    await page.evaluate(() => { window.failWeekLoad = true; });
+    await nav.getByRole("button", { name: "Previous week" }).click();
+    await expect(choose).toHaveValue("2026-09-08");
+    await detail.getByRole("button", { name: "Retry" }).click();
+    await expect(selected).toHaveAttribute("data-rx", "day:2026-09-01");
+    await nav.getByRole("button", { name: "Previous week" }).click();
+    await expect(selected).toHaveAttribute("data-rx", "day:2026-08-25");
+    await expect(detail.locator(".rx-date")).toContainText("Outside plan");
+    await detail.getByRole("button", { name: "Back to plan" }).click();
+    await expect(choose).toHaveValue("2026-09-01");
+    await choose.evaluate(input => { input.showPicker = undefined; });
+    await nav.locator("[data-rx=jump]").click();
+    await expect(choose).toBeFocused();
+    await choose.fill("2026-12-27");
+    await expect(selected).toHaveAttribute("data-rx", "day:2026-12-27");
+    await nav.getByRole("button", { name: "Next week" }).click();
+    await expect(selected).toHaveAttribute("data-rx", "day:2027-01-03");
+    await expect(nav).toContainText("28 Dec");
+    await expect(nav).toContainText("3 Jan 2027");
+    expect(await nav.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath("outside-week.png") });
+    await expect(detail.locator("[data-rx=copy]")).toBeDisabled();
+    await expect(detail.locator("[data-medical-open-board-plan], [data-rx=add], [data-rx=rest]")).toHaveCount(0);
+    await detail.locator('[data-rx="day:2026-12-30"]').click();
+    await expect(choose).toHaveValue("2026-12-30");
+    await detail.locator("[data-rx=follow]").click();
+    await expect(detail.locator(".rx-date")).toContainText("Week · Outside plan");
+    await detail.getByRole("button", { name: "Back to plan" }).click();
+    await expect(choose).toHaveValue("2026-12-01");
+    await detail.locator("[data-rx=follow]").click();
+    await nav.getByRole("button", { name: "Today" }).click();
+    await expect(choose).toHaveValue("2026-09-08");
+    await expect(detail.locator("[data-rx=copy]")).toBeEnabled();
+    expect(await page.evaluate(() => window.rehabWrites)).toBe(0);
     await detail.locator("[data-rx=add]").click();
     await detail.locator("[data-rx=custom]").click();
     const dialog = detail.locator(".rx-dialog");

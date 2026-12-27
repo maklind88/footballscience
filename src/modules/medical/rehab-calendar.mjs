@@ -8,14 +8,20 @@ export const shift = (date, n) => new Date(Date.parse(date) + n * 86400000).toIS
 export const weekday = date => (new Date(date).getUTCDay() + 6) % 7;
 export const monday = date => shift(date, -weekday(date));
 export const label = date => new Date(date).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short" });
+export const outsidePlan = (day, plan) => day < plan.startDate || day > plan.endDate;
+function rangeLabel(start, end, planDates = false) {
+  const first = start.slice(0, 7) === end.slice(0, 7) ? Number(start.slice(-2)) : label(start);
+  const year = planDates && start.slice(0, 4) !== end.slice(0, 4) ? " " + start.slice(0, 4) : "";
+  return first + year + " – " + label(end) + " " + end.slice(0, 4);
+}
 export const bank = getMedicalRtpExerciseCatalogItems();
 export const templates = plan => (plan.medicalBoard?.exercises || []).filter(Boolean).map(x => ({
   name: x.title, dose: exerciseDose(x), catalog: bank.find(t => t.name === x.title)?.id || "",
 }));
 export const action = (key, text, css = "", attrs = "") =>
   `<button type="button" data-rx="${escape(key)}" class="${css}" ${attrs}>${text}</button>`;
-const arrow = (key, name, inverse = false) => action(key, "", "rx-arrow" + (inverse ? " reverse" : ""),
-  `aria-label="${name}" title="${name}"`);
+const arrow = (key, name, disabled) => action(key, "", "rx-arrow" + (key === "prev" ? " reverse" : ""),
+  `aria-label="${name}" title="${name}" ${disabled ? "disabled" : ""}`);
 export function dayStatus(row, date, today) {
   if (row?.rest) return ["rest", "Rest day"];
   if (!row?.exercises.length) return [row?.drawing ? "planned" : "empty", row?.drawing ? "Field only" : "Unplanned"];
@@ -27,21 +33,27 @@ export function dayStatus(row, date, today) {
 }
 export function calendar({ date, today, plan, days, follow }) {
   const start = monday(date);
+  const end = shift(start, 6);
+  // Only full Monday-Sunday weeks fit the schedule API's four-digit years.
+  const min = "0001-01-01", max = "9999-12-26";
   const nav = weekDays.map((name, i) => {
     const day = shift(start, i);
-    const row = days.find(x => x.day === day);
-    const outside = day < plan.startDate || day > plan.endDate;
+    const outside = outsidePlan(day, plan);
+    const row = outside ? null : days.find(x => x.day === day);
     const [kind, text] = outside ? ["outside", "Outside plan"] : dayStatus(row, day, today);
     const n = row?.exercises.length || 0;
     const count = n ? `${n} exercise${n === 1 ? "" : "s"}` : "";
     return action("day:" + day, `<strong>${name} ${Number(day.slice(-2))}</strong>
       <small>${count}</small><span class="rx-state ${kind}">${text}</span>`, "rx-day " + kind,
-    `aria-label="${name} ${label(day)} ${count} ${text}" aria-pressed="${day === date}" ${outside ? "disabled" : ""} ${day === today ? 'aria-current="date"' : ""}`);
+    `aria-label="${name} ${label(day)} ${count} ${text}" aria-pressed="${day === date}" ${day === today ? 'aria-current="date"' : ""}`);
   }).join("");
-  return `<div class="rx-bar"><div>${arrow("prev", "Previous week", true)}
-    <strong>${label(start)} – ${label(shift(start, 6))}</strong>${arrow("next", "Next week")}
+  return `<div class="rx-bar"><div class="rx-navigation">${arrow("prev", "Previous week", start <= min)}
+    <div class="rx-picker">
+      ${action("jump", rangeLabel(start, end), "rx-range", 'title="Go to date"')}
+      <input type="date" value="${escape(date)}" aria-label="Go to date" tabindex="-1" min="${min}" max="${max}">
+    </div>${arrow("next", "Next week", end >= max)}
     ${action("today", "Today", "rx-link")}</div><div>
-    ${action("copy", "Copy", "rx-copy")}${action("follow", follow ? "Day view" : "Weekly follow-up")}
+    ${action("copy", "Copy", "rx-copy", outsidePlan(date, plan) ? "disabled" : "")}${action("follow", follow ? "Day view" : "Weekly follow-up")}
     ${action("templates", "Program templates", "rx-link")}</div></div>
     <div class="rx-week">${nav}</div>`;
 }
@@ -65,14 +77,20 @@ function rowView(x, i, editable) {
   </article>`;
 }
 export function daily(state) {
-  const { date, today, days, follow } = state;
+  const { date, today, days, follow, plan } = state;
   const row = days.find(x => x.day === date);
   const items = row?.exercises || [];
   const editable = date >= today;
   const title = `${date === today ? "Today" : weekDays[weekday(date)]} · ${label(date)}`;
+  const start = monday(date);
+  if (follow ? start > plan.endDate || shift(start, 6) < plan.startDate : outsidePlan(date, plan)) {
+    return `<div class="rx-empty"><div><strong>${follow ? "Week" : title} · Outside plan</strong>
+      <small>Plan dates: ${rangeLabel(plan.startDate, plan.endDate, true)}</small></div>
+      ${action("plan", "Back to plan", "rx-link")}</div>`;
+  }
   if (follow) return `<header><h3>Weekly follow-up</h3></header>${weekDays.map((name, i) => {
-    const day = shift(monday(date), i);
-    if (day < state.plan.startDate || day > state.plan.endDate) return "";
+    const day = shift(start, i);
+    if (outsidePlan(day, plan)) return "";
     const record = days.find(x => x.day === day);
     const [kind, text] = dayStatus(record, day, today);
     const entries = record?.exercises || [];

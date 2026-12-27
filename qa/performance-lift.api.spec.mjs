@@ -2,6 +2,7 @@ import { Readable } from "node:stream";
 import { expect, test } from "@playwright/test";
 import staffEndpoint from "../api/performance-load-plan.js";
 import playerEndpoint from "../api/player-app.js";
+import liftStorage from "../api/_lib/performance-lift-media.cjs";
 import { playerHandler } from "../api/_lib/performance-lift.cjs";
 import { resolvePerformanceTeam, readPerformanceActivities, readPerformanceRoster } from "../api/_lib/performance-load-sources.js";
 import { readBoundPlayer } from "../apps/player/server/player-access.cjs";
@@ -40,7 +41,7 @@ async function request(handler, url, body, { method = body === undefined ? "GET"
   return { status: res.statusCode, body: res.body, headers };
 }
 
-function fixture({ role = "performance", tenant = true, active = true, demo = false, linked = true,
+function fixture({ store, role = "performance", tenant = true, active = true, demo = false, linked = true,
   now = () => new Date("2026-12-28T02:59:00Z"),
   readRows = async () => ({ ok: true, rows: [] }), readActivities, scheduleTimeout,
   result = { today, sessions: [stored] }, error } = {}) {
@@ -64,11 +65,11 @@ function fixture({ role = "performance", tenant = true, active = true, demo = fa
     resolveTeam: (platform, action) => resolvePerformanceTeam(platform, action, async () => ({
       ok: true, rows: tenant ? [{ id: teamId, organization_id: organizationId }] : [],
     })),
-    liftRpc: rpc, readHistoryRoster: roster, liftToday: () => today,
+    liftMedia: store, liftRpc: rpc, readHistoryRoster: roster, liftToday: () => today,
   });
   const player = playerHandler({
     readRows, readActivities, scheduleTimeout,
-    config: () => ({}), rpc, readRoster: roster, now,
+    config: () => ({}), rpc, store, readRoster: roster, now,
     bind: auth => readBoundPlayer(auth, {
       readActor: async token => token && { id: userId, status: "active", role: "guest", playerOnly: true },
       rpc: async () => linked ? { playerId: demo ? "performance-qa-" + userId : playerId, demo } : null,
@@ -300,5 +301,109 @@ test("Missing player link, concurrent edits, denied access and malformed respons
       expect(response.body.ok).toBe(false);
       expect(response.body.reason).not.toContain("private");
     }
+  }
+});
+
+test("Lift upload and storage checks use only the authenticated team and an active Squad player", async () => {
+  const media = { id: exercise.id, kind: "image" };
+  const ticket = { media, url: "https://qa.supabase.co/signed" };
+  const upload = { action: "upload", playerId, day: today, mime: "image/png", size: 1600 };
+  const checks = [];
+  const store = { upload: async (...args) => { checks.push(args); return ticket; },
+    verify: async file => { checks.push(file); return file.kind === "image"; } };
+  const { staff, player, calls } = fixture({ store });
+  for (const extra of [{ mime: "text/html" }, { mime: "image/svg+xml" }, { size: 0 }, { size: 8388609 },
+    { mime: "video/mp4", size: 52428801 }, { teamId }, { day: week }]) {
+    expect((await staff({ ...upload, ...extra })).status).toBe(400);
+  }
+  expect((await player(upload)).status).toBe(400);
+  expect((await fixture({ store, role: "coach" }).staff(upload)).status).toBe(403);
+  expect((await fixture({ store, active: false }).staff(upload)).status).toBe(403);
+  expect(checks).toEqual([]);
+  expect((await staff(upload)).body).toEqual({ ok: true, ...ticket });
+  expect((await staff({ ...upload, mime: "video/mp4" })).status).toBe(200);
+  expect(checks).toEqual([[teamId, "image"], [teamId, "video"]]);
+  const save = value => staff({ ...draft, exercises: [{ ...exercise, media: value }] });
+  for (const value of [null, { ...media, teamId }, { ...media, id: "../abc" }, { ...media, kind: "other" },
+    { kind: "youtube", id: "invalid" }, { ...media, url: "injected" }]) expect((await save(value)).status).toBe(400);
+  expect((await save({ ...media, kind: "video" })).status).toBe(422);
+  expect(calls).toHaveLength(0);
+  expect((await save(media)).status).toBe(200);
+  expect(checks.at(-1)).toEqual({ ...media, teamId });
+  expect(calls[0].fields.p_change.exercises[0].media).toEqual({ ...media, teamId });
+  const youtube = { kind: "youtube", id: "QaSample_X1" };
+  expect((await save(youtube)).status).toBe(200);
+  expect(calls[1].fields.p_change.exercises[0].media).toEqual(youtube);
+});
+
+test("Lift playback checks the bound player's latest published revision before signing one file", async () => {
+  const media = { kind: "video", id: teamId, teamId };
+  const file = { ...stored, exercises: [{ ...exercise, done: false, media }] };
+  const request = { ...complete, action: "media" };
+  const signed = [];
+  const store = { sign: async value => { signed.push(value); return "https://qa.supabase.co/signed"; } };
+  const setup = (row, options) => fixture({ store, ...options, result: { today, sessions: [row] } });
+  const { staff, player, calls } = setup(file);
+  expect((await player()).body.sessions[0].exercises[0].media).toEqual({ kind: "video" });
+  expect((await staff()).body.sessions[0].exercises[0].media).toEqual({ kind: "video", id: teamId });
+  for (const extra of [{ status: "draft" }, { status: "withdrawn" }, { revision: 3 }, { playerId: "squad-22" }, { day: week }]) {
+    expect((await setup({ ...file, ...extra }).player(request)).status).toBe(409);
+  }
+  expect((await player({ ...request, playerId })).status).toBe(400);
+  expect((await player({ ...request, id: exercise.id })).status).toBe(400);
+  expect((await player({ ...request, exerciseId: teamId })).status).toBe(403);
+  expect((await setup(file, { demo: true }).player(request)).status).toBe(403);
+  expect((await setup(file, { active: false }).player(request)).status).toBe(403);
+  expect(signed).toEqual([]);
+  expect((await staff({ ...request, playerId })).status).toBe(200);
+  expect((await player(request)).body.kind).toBe("video");
+  expect(calls.at(-1).fields).toMatchObject({ p_actor: userId, p_player: playerId, p_change: null, p_first: today, p_last: today });
+  expect(signed).toEqual([media, media]);
+});
+
+test("Lift storage restricts signing, validates uploaded bytes and reads only a bounded range", async () => {
+  const { mediaStore } = liftStorage;
+  const config = { SUPABASE_URL: "https://qa.supabase.co", SUPABASE_SECRET_KEY: "test-only" };
+  const before = process.env;
+  const original = globalThis.fetch;
+  const prefix = "/storage/v1/object/";
+  const bucket = "footballscience-lift-media/" + teamId + "/";
+  try {
+    process.env = { ...before, ...config };
+    let mime = "image/png", length = 2048, redirect = false;
+    let bytes = Buffer.from("89504e470d0a1a0a00000000", "hex");
+    globalThis.fetch = async (url, options) => {
+      expect(url.startsWith(config.SUPABASE_URL + prefix)).toBe(true);
+      expect(options.redirect).toBe("error");
+      const path = new URL(url).pathname;
+      if (options.method === "POST") {
+        const uploading = path.includes("upload/sign/");
+        expect(path.startsWith(prefix + (uploading ? "upload/sign/" : "sign/") + bucket)).toBe(true);
+        expect(JSON.parse(options.body)).toEqual(uploading ? {} : { expiresIn: 300 });
+        return Response.json({ url: (redirect ? "https://example.invalid" + path : path.slice(11)) + "?token=fixture" });
+      }
+      expect(path).toBe(prefix + "authenticated/" + bucket + exercise.id);
+      expect(options.headers.Range).toBe("bytes=0-31");
+      return new Response(bytes, { status: 206, headers: { "Content-Range": "bytes 0-31/" + length, "Content-Type": mime } });
+    };
+    const result = await mediaStore.upload(teamId, "image");
+    expect(result.url).toContain(bucket + result.media.id);
+    const file = { teamId, kind: "image", id: exercise.id };
+    expect(await mediaStore.sign(file)).toContain(bucket + exercise.id);
+    redirect = true;
+    await expect(mediaStore.sign(file)).rejects.toThrow();
+    expect(await mediaStore.verify(file)).toBe(true);
+    length = 8388609;
+    expect(await mediaStore.verify(file)).toBe(false);
+    length = 1024;
+    mime = "video/mp4";
+    file.kind = "video";
+    expect(await mediaStore.verify(file)).toBe(false);
+    bytes = Buffer.from("000000206674797069736f6d", "hex");
+    expect(await mediaStore.verify(file)).toBe(true);
+    expect(await mediaStore.verify({ ...file, kind: "image" })).toBe(false);
+  } finally {
+    globalThis.fetch = original;
+    process.env = before;
   }
 });

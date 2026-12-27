@@ -8,6 +8,8 @@ const { validActivityId } = require("./player-home-schedule.js");
 const { authorizationHeader, playerDay, playerRoute, playerWeek, readBoundPlayer, rejectPlayer } =
   require("../../apps/player/server/player-access.cjs");
 
+const { uploadKind, validMedia, verifyFiles, mediaStore } = require("./performance-lift-media.cjs");
+
 const staffRoles = new Set(["performance", "admin", "team-admin", "club-admin"]);
 const staffOnly = "An active Performance or admin membership is required.";
 const unavailable = "Lift sessions are temporarily unavailable. Try again.";
@@ -55,26 +57,36 @@ function validText(value, max, required = false) {
 }
 
 // Share limits between writes and reads. Completion is owned by the linked player.
-function prescription({ title, note = "", exercises }, reading) {
+function prescription({ title, note = "", exercises }, reading, teamId) {
   if (!validText(title, 100, true) || !validText(note, 500) ||
       !Array.isArray(exercises) || !exercises.length || exercises.length > 24) return null;
   const ids = new Set();
   const items = [];
   for (const item of exercises) {
-    if (!reading && !allowedKeys(item, ["id", "name", "sets", "reps", "load", "rest", "note"])) return null;
-    const { id, name, sets, reps, load = "", rest = "", note = "", done } = item ?? {};
+    if (!reading && !allowedKeys(item, ["id", "name", "sets", "reps", "load", "rest", "note", "media"])) return null;
+    const { id, name, sets, reps, load = "", rest = "", note = "", done, media } = item ?? {};
     if (!exerciseKey(id) || ids.has(id.toLowerCase()) || !validText(name, 100, true) ||
         !Number.isInteger(sets) || sets < 1 || sets > 99 || !validText(reps, 40, true) ||
         !validText(load, 40) || !validText(rest, 40) || !validText(note, 500) ||
         (reading && typeof done !== "boolean")) return null;
+    if (media !== undefined && (!validMedia(media, reading) ||
+        (reading && teamId && media.kind !== "youtube" && media.teamId !== teamId))) return null;
     ids.add(id.toLowerCase());
     items.push({ id: id.toLowerCase(), name: name.trim(), sets, reps: reps.trim(), load: load.trim(),
-      rest: rest.trim(), note: note.trim(), ...(reading ? { done } : {}) });
+      rest: rest.trim(), note: note.trim(), ...exerciseMedia(media, reading, teamId), ...(reading ? { done } : {}) });
   }
   return { title: title.trim(), note: note.trim(), exercises: items };
 }
 
-function staffChange(body, first, last, today) {
+function exerciseMedia(media, reading, teamId) {
+  if (!media) return {};
+  if (media.kind === "youtube") return { media };
+  // Athletes address an exercise, never a storage object.
+  if (reading && !teamId) return { media: { kind: media.kind } };
+  return { media: { kind: media.kind, id: media.id, ...(!reading && { teamId }) } };
+}
+
+function staffChange(body, first, last, today, teamId) {
   const { action, day, revision, playerId } = body ?? {};
   if (!playerKey(playerId) || !isDay(day) || day < today || day < first || day > last) return null;
   const target = ["action", "playerId", "day", "revision"];
@@ -83,7 +95,7 @@ function staffChange(body, first, last, today) {
   }
   if (!["draft", "publish"].includes(action) || !validRevision(revision, 0) ||
       !allowedKeys(body, [...target, "title", "note", "exercises"])) return null;
-  const plan = prescription(body, false);
+  const plan = prescription(body, false, teamId);
   return plan && { action, day, revision, ...plan };
 }
 
@@ -136,7 +148,7 @@ async function respond(res, rpc, fields, { players, schedule, currentWeek } = {}
       return fail(res, 503, unavailable);
     }
     if (day < fields.p_first || day > fields.p_last) continue;
-    const plan = prescription(row, true);
+    const plan = prescription(row, true, fields.p_team);
     if (!plan) return fail(res, 503, unavailable);
     sessions.push({ day, revision, ...plan, ...(staff ? { playerId, status } : {}) });
   }
@@ -146,8 +158,28 @@ async function respond(res, rpc, fields, { players, schedule, currentWeek } = {}
     ...(scheduledDays && { scheduledDays }) });
 }
 
+// Resolve every playback against the latest authorized revision, including past programs.
+// Never accept a storage key from a viewer or use an old publication after withdrawal.
+async function playback(res, rpc, store, body, actorId, playerId, teamId, last) {
+  const { day, revision, exerciseId } = body;
+  const keys = ["action", "day", "revision", "exerciseId", ...(teamId ? ["playerId"] : [])];
+  if (!allowedKeys(body, keys) || !isDay(day) || day > last || !validRevision(revision, 1) ||
+      !exerciseKey(exerciseId)) return fail(res, 400, invalid);
+  const result = await rpc("performance_lift_access", {
+    p_actor: actorId, p_team: teamId, p_player: playerId, p_first: day, p_last: day,
+    p_mode: teamId ? "staff" : "player", p_change: null,
+  });
+  const row = result.sessions?.find(item => item.playerId === playerId && item.day === day && item.revision === revision);
+  if (!row || (!teamId && row.status !== "published")) return fail(res, 409, changed);
+  const file = row.exercises?.find(item => item.id === exerciseId)?.media;
+  if (!validMedia(file, true) || file.kind === "youtube" || (teamId && file.teamId !== teamId)) {
+    return fail(res, 403, "This demonstration is unavailable.");
+  }
+  return sendJson(res, 200, { ok: true, kind: file.kind, url: await store.sign(file) });
+}
+
 async function handleStaffLift(req, res, { actor, params, readScope, resolveTeam,
-  readRoster = activeRoster, rpc = callCheckinRpc, today = playerDay }) {
+  readRoster = activeRoster, rpc = callCheckinRpc, today = playerDay, store = mediaStore }) {
   const write = req.method === "POST";
   if (!write && req.method !== "GET") return fail(res, 405, "Method not allowed.");
   const week = params.get("week");
@@ -168,11 +200,24 @@ async function handleStaffLift(req, res, { actor, params, readScope, resolveTeam
     if (!enforceApiPermission(req, res, { route: "/api/performance-load-plan", actor: scope.actor, requireAuth: true }).ok) return;
     const last = shift(week, 6);
     const body = write ? await parseJsonBody(req, { maxBytes: 96 * 1024 }) : null;
-    const change = write ? staffChange(body, week, last, today()) : null;
-    if (write && !change) return fail(res, 400, invalid);
+    const media = ["upload", "media"].includes(body?.action);
+    const change = write && !media ? staffChange(body, week, last, today(), scope.teamId) : null;
+    if (write && !media && !change) return fail(res, 400, invalid);
     const players = (await readRoster()).filter(({ id }) => playerKey(id)).map(({ id, name }) =>
       ({ id, name: typeof name === "string" && name.trim() ? name.trim().slice(0, 160) : "Player" }));
     if (write && !players.some(({ id }) => id === body.playerId)) return fail(res, 403, "Select an active Squad player.");
+    if (media) {
+      if (!isDay(body.day) || body.day < week || body.day > last) return fail(res, 400, invalid);
+      if (body.action === "media") return await playback(res, rpc, store, body, actor.id, body.playerId, scope.teamId, last);
+      const kind = uploadKind(body.mime, body.size);
+      if (!allowedKeys(body, ["action", "playerId", "day", "mime", "size"]) || body.day < today() || !kind) {
+        return fail(res, 400, "Choose a JPG, PNG or WebP up to 8 MB, or MP4, MOV or WebM up to 50 MB.");
+      }
+      return sendJson(res, 200, { ok: true, ...await store.upload(scope.teamId, kind) });
+    }
+    if (change?.exercises && !await verifyFiles(change.exercises, store)) {
+      return fail(res, 422, "Could not verify the exercise media. Remove or replace the file and try again.");
+    }
     return await respond(res, rpc, {
       p_actor: actor.id, p_team: scope.teamId, p_player: write ? body.playerId : null,
       p_first: week, p_last: last, p_mode: "staff", p_change: change,
@@ -184,7 +229,7 @@ async function handleStaffLift(req, res, { actor, params, readScope, resolveTeam
 
 function playerHandler({ config, bind = readBoundPlayer, readRoster = activeRoster,
   readRows = fetchRows, readActivities = readPerformanceActivities, scheduleTimeout = 1800,
-  rpc = callCheckinRpc, now = () => new Date() } = {}) {
+  rpc = callCheckinRpc, store = mediaStore, now = () => new Date() } = {}) {
   return playerRoute(["GET", "POST"], async (req, res) => {
     const { actor, playerId, demo, status } = await bind(authorizationHeader(req));
     if (!actor) return rejectPlayer(res, status);
@@ -205,12 +250,15 @@ function playerHandler({ config, bind = readBoundPlayer, readRoster = activeRost
       }
       const week = history ?? currentWeek;
       const last = shift(week, history ? 6 : 13);
-      const change = write ? playerChange(await parseJsonBody(req, { maxBytes: 4096 }), today) : null;
-      if (write && !change) return fail(res, 400, "Select one of today's Lift exercises.");
+      const body = write ? await parseJsonBody(req, { maxBytes: 4096 }) : null;
+      const viewing = body?.action === "media";
+      const change = write && !viewing ? playerChange(body, today) : null;
+      if (write && !viewing && !change) return fail(res, 400, "Select one of today's Lift exercises.");
       if (demo || !playerKey(playerId) || !(await readRoster()).some(({ id }) => id === playerId)) {
         return write ? rejectPlayer(res) : sendJson(res, 200, { ok: true, today, sessions: [],
           ...(history && { week }) });
       }
+      if (viewing) return await playback(res, rpc, store, body, actor.id, playerId, null, last);
       const schedule = write ? undefined : scheduleDays({
         actorId: actor.id, playerId, week, end: shift(last, 1), readRows, readActivities, scheduleTimeout,
       });

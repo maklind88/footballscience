@@ -8,8 +8,10 @@ export function newExercise() {
 
 export function createEditor(session, copy = false) {
   if (!session) return { title: "", note: "", exercises: [newExercise()] };
-  const exercises = session.exercises.map(({ id, name, sets, reps, load, rest, note }) =>
-    ({ id: copy ? crypto.randomUUID() : id, name, sets, reps, load, rest, note }));
+  const exercises = session.exercises.map(({ id, name, sets, reps, load, rest, note, media }) =>
+    ({ id: copy ? crypto.randomUUID() : id, name, sets, reps, load, rest, note,
+      ...(media && { media, origin: { playerId: session.playerId, day: session.day, revision: session.revision, exerciseId: id } }),
+    }));
   return { title: session.title, note: session.note, exercises };
 }
 
@@ -20,9 +22,9 @@ export function canEdit({ day, data, saved }) {
 export function liftPayload({ playerId, day, saved, editor }, action) {
   const address = { action, playerId, day, revision: saved?.revision || 0 };
   if (action === "withdraw") return address;
-  const exercises = editor.exercises.map(({ id, name, sets, reps, load, rest, note }) => ({
+  const exercises = editor.exercises.map(({ id, name, sets, reps, load, rest, note, media }) => ({
     id, name: name.trim(), sets: Number(sets), reps: reps.trim(),
-    load: load.trim(), rest: rest.trim(), note: note.trim(),
+    load: load.trim(), rest: rest.trim(), note: note.trim(), ...(media && { media }),
   }));
   return { ...address, title: editor.title.trim(), note: editor.note.trim(), exercises };
 }
@@ -48,7 +50,7 @@ function validWeek(data, week) {
   });
 }
 
-export async function requestLift(week, token, signal, body) {
+export async function liftRequest(week, token, signal, body) {
   if (!token) throw Object.assign(new Error(), { status: 401 });
   const params = new URLSearchParams({ view: "lift", week });
   const response = await fetch(`/api/performance-load-plan?${params}`, {
@@ -58,10 +60,16 @@ export async function requestLift(week, token, signal, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await response.json().catch(() => null);
-  if (!response.ok || !validWeek(data, week)) {
+  if (!response.ok || !data?.ok) {
     const reason = [400, 409, 422].includes(response.status) && typeof data?.reason === "string" ? data.reason : "";
     throw Object.assign(new Error(), { status: response.status, reason });
   }
+  return data;
+}
+
+export async function requestLift(week, token, signal, body) {
+  const data = await liftRequest(week, token, signal, body);
+  if (!validWeek(data, week)) throw new Error();
   if (body) {
     const saved = data.sessions.find(row => row.day === body.day && row.playerId === body.playerId);
     const status = { draft: "draft", publish: "published", withdraw: "withdrawn" }[body.action];

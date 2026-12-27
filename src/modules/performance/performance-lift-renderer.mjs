@@ -1,5 +1,6 @@
 import { dateLabel, weekDates } from "./performance-overview.mjs";
 import { canEdit, maxExercises } from "./performance-lift-data.mjs";
+import { mediaControls } from "./performance-lift-media.mjs";
 
 const done = session => session.exercises.filter(row => row.done).length;
 const label = session => {
@@ -90,6 +91,7 @@ function exercise(row, index, count, escape) {
       ${action("down", "↓", `Move exercise ${n} down`, n === count)}
       ${action("remove", "×", `Remove exercise ${n}`, count === 1)}
     </div>
+    ${mediaControls(row, index, escape, true)}
   </fieldset>`;
 }
 
@@ -121,10 +123,11 @@ function readSession(s, escape) {
   return `<article class="pr-lift-summary">
     <header><h3>${escape(saved.title)}</h3><span>${progress} of ${saved.exercises.length} exercises complete</span></header>
     ${saved.note ? `<p>${escape(saved.note)}</p>` : ""}
-    <ol>${saved.exercises.map(item => `<li>
+    <ol>${saved.exercises.map((item, index) => `<li>
       <div><strong>${escape(item.name)}</strong>
         <p>${item.sets} × ${escape(item.reps)}${item.load ? " · Load " + escape(item.load) : ""}${item.rest ? " · Rest " + escape(item.rest) : ""}</p>
         ${item.note ? `<small>${escape(item.note)}</small>` : ""}
+        ${mediaControls(item, index, escape)}
       </div>
       <span class="${item.done ? "pr-tone-full" : ""}">${item.done ? "✓ Done" : "Pending"}</span>
     </li>`).join("")}</ol>
@@ -150,6 +153,8 @@ function copySession(s, escape) {
 }
 
 function session(s, escape, days) {
+  const uploading = s.editor?.exercises.some(row => row.file && !row.media);
+  const progress = uploading ? "Uploading media…" : "Working…";
   const status = s.saved ? label(s.saved) : canEdit(s) ? "New session" : "No session";
   return `<div class="pr-lift-plan">
     <h3>${escape(s.player.name)}</h3>
@@ -159,7 +164,7 @@ function session(s, escape, days) {
       <span>${status}</span><span data-lift-dirty${s.dirty ? "" : " hidden"}>Unsaved changes</span></div>
     ${copySession(s, escape)}
     ${s.error ? `<p tabindex="-1" role="alert">${escape(s.error)}</p>` : ""}
-    <p role="status" tabindex="-1">${s.busy ? "Working…" : escape(s.notice)}</p>
+    <p role="status" tabindex="-1">${s.busy ? progress : escape(s.notice)}</p>
     ${canEdit(s) ? editSession(s, escape) : readSession(s, escape)}
   </div>`;
 }

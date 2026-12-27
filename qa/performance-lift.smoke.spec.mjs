@@ -51,6 +51,12 @@ async function openRoom(page, { role = "admin", deepLink = true, standalone = fa
     mock.calls.push(week);
     if (request.method() === "POST") {
       const body = request.postDataJSON();
+      if (body.action === "upload" || body.action === "media") {
+        (mock.media ||= []).push(body);
+        const kind = body.mime?.split("/")[0] || "image";
+        return route.fulfill({ json: { ok: true, kind, media: { kind, id: "fbdc4d2d-4af0-48c3-90ed-f950cebfd016" },
+          url: "https://qa.supabase.co/storage/v1/object/" + body.action } });
+      }
       mock.writes.push(body);
       const { playerId, day, revision, action } = body;
       const previous = mock.sessions.find(item => item.playerId === playerId && item.day === day);
@@ -281,3 +287,86 @@ for (const standalone of [false, true]) {
     expect(mock.calls).toEqual([]);
   });
 }
+
+test("Lift attaches media to the right exercise, previews, saves, reorders and copies it", async ({ page }, testInfo) => {
+  const { mock, lift } = await openRoom(page);
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP0b9j/HwAFjQKOmWlnwQAAAABJRU5ErkJggg==","base64");
+  const requests = [];
+  await page.route("https://qa.supabase.co/storage/**", route => {
+    const req = route.request();
+    requests.push(req.method());
+    expect(req.headers().authorization).toBeUndefined();
+    if (req.method() === "PUT") expect(req.postDataBuffer()).toEqual(png);
+    return route.fulfill({ body: png, contentType: "image/png", headers: { "access-control-allow-origin": "*" } });
+  });
+  await lift.getByLabel("Session title").fill("Lower body");
+  await exercise(lift, "Squat");
+  await button(lift, "YouTube").click();
+  await lift.getByLabel("YouTube link").fill("https://youtube.com.example.org/watch?v=QaSample_X1");
+  await button(lift, "Add link").click();
+  await expect(lift.getByRole("alert")).toContainText("Paste");
+  await lift.getByLabel("YouTube link").fill("https://youtu.be/QaSample_X1?si=tracking");
+  await lift.getByLabel("YouTube link").press("Enter");
+  await expect(lift.getByRole("link", { name: /YouTube/ })).toHaveAttribute("href", "https://www.youtube.com/watch?v=QaSample_X1");
+  await button(lift, "+ Add exercise").click();
+  const row = lift.getByRole("group", { name: "Exercise 2" });
+  await exercise(row, "Jump");
+  const file = row.locator("input[type=file]");
+  await file.setInputFiles({ name: "bad.svg", mimeType: "image/svg+xml", buffer: png });
+  await expect(row.getByRole("alert")).toContainText("8 MB");
+  await file.setInputFiles({ name: "demo.png", mimeType: "image/png", buffer: png });
+  await button(row, "View image").click();
+  await expect(lift.getByRole("dialog").locator("img")).toHaveAttribute("alt", "Jump");
+  await button(lift, "Close").click();
+  await button(lift, "Move exercise 2 up").click();
+  expect(requests).toEqual([]);
+  await button(lift, "Save draft").click();
+  await expect(lift.getByRole("status")).toContainText("Draft saved");
+  expect(requests).toEqual(["PUT"]);
+  expect(mock.writes[0].exercises).toMatchObject([{ name: "Jump", media: { kind: "image" } },
+    { name: "Squat", media: { kind: "youtube", id: "QaSample_X1" } }]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(button(lift, "View image")).toBeVisible();
+  expect(await lift.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await lift.screenshot({ path: testInfo.outputPath("lift-media-mobile.png") });
+  await page.setViewportSize({ width: 1470, height: 942 });
+  await lift.screenshot({ path: testInfo.outputPath("lift-media-staff.png") });
+  await button(lift, "Publish to FS Player").click();
+  await expect(lift.getByRole("status")).toContainText("Published");
+  await button(lift, "View image").click();
+  await expect(lift.locator("dialog img")).toBeVisible();
+  await button(lift, "Close").click();
+  expect(requests).toEqual(["PUT", "GET"]);
+  expect(mock.media[1]).toMatchObject({ action: "media", day: today, playerId: "one", revision: 2,
+    exerciseId: mock.writes[0].exercises[0].id });
+  await button(lift, "Copy session").click();
+  await lift.locator('[data-lift-action="copy"]').click();
+  await expect(lift.getByRole("status")).toContainText("Copied");
+  await expect(button(lift, "View image")).toBeVisible();
+  await expect(lift.getByRole("link", { name: /YouTube/ })).toBeVisible();
+  await button(lift, "Remove media").first().click();
+  await button(lift, "Save draft").click();
+  await expect(lift.getByRole("status")).toContainText("Draft saved");
+  expect(mock.writes.at(-1).exercises[0].media).toBeUndefined();
+  expect(mock.writes.at(-1).exercises[1].media.kind).toBe("youtube");
+});
+
+test("A failed video upload keeps the Lift editor and never publishes a partial session", async ({ page }) => {
+  const { mock, lift } = await openRoom(page);
+  let fail = true;
+  await page.route("https://qa.supabase.co/storage/**", route => route.fulfill({
+    status: fail ? 503 : 200, headers: { "access-control-allow-origin": "*" },
+  }));
+  await lift.getByLabel("Session title").fill("Power");
+  await exercise(lift, "Jump");
+  await lift.locator("input[type=file]").setInputFiles({ name: "demo.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(32) });
+  await button(lift, "Publish to FS Player").click();
+  await expect(lift.getByRole("alert")).toContainText("Upload failed");
+  expect(mock.writes).toEqual([]);
+  await expect(lift.getByLabel("Session title")).toHaveValue("Power");
+  fail = false;
+  await button(lift, "Publish to FS Player").click();
+  await expect(lift.getByRole("status")).toContainText("Published to FS Player");
+  await expect(button(lift, "View video")).toBeVisible();
+  expect(mock.writes[0].exercises[0].media.kind).toBe("video");
+});

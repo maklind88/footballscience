@@ -1,4 +1,5 @@
 import { createLocalSaveIssues } from "./local-save-issues.mjs";
+import { projectSaveStatusScope } from "./save-status-scope.mjs";
 import { hashString } from "./data-safety-hash.mjs";
 import { sameSnapshotContents, storeDistinctSnapshot } from "./distinct-snapshot-store.mjs";
 import { createAutomaticHistoryCheck, pruneAcknowledgedSnapshots } from "./snapshot-retention-store.mjs";
@@ -645,7 +646,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
     } catch (error) {
       if (!current()) return false;
       const message = error?.message || "Backup snapshot could not be saved.";
-      recordSnapshotStatus(snapshot.saveContext.scope, (readSnapshotStatus() || readManifest()).lastSnapshotAt || "", message);
+      recordSnapshotStatus(snapshot.saveContext.scope, readSnapshotStatus()?.lastSnapshotAt || "", message);
       queueStatusRefresh();
       return false;
     }
@@ -711,7 +712,10 @@ export function createDataSafetyRuntimeService(deps = {}) {
     renderStorageAccess(ui, allowed);
     if (!ui.dataSafetyStatus) return;
     const manifest = readManifest();
-    const centralStatus = getCentralStateBridge()?.getStatus?.() ?? {};
+    const bridge = getCentralStateBridge();
+    const owner = bridge?.getReadScope?.();
+    const centralStatus = bridge?.getStatus?.() ?? {};
+    const scoped = projectSaveStatusScope(manifest, centralStatus, owner);
     const error = saveIssues.error(manifest);
     if (error) void saveIssues.reconcileSessionCache(manifest, getCentralStateBridge(), queueStatusRefresh);
     const libraryStorageUnknown = ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"]
@@ -725,20 +729,18 @@ export function createDataSafetyRuntimeService(deps = {}) {
       (scoutingConflict(manifest, centralStatus) ? "Scouting has a newer team version. Open Storage health to review the sync status." : "");
     const centralError = syncError ||
       (libraryReadError ? "The central library could not be verified. Existing copies were retained." : libraryReadDenied ? "Library access was denied. Retained edits have not been discarded." : libraryStorageUnknown ? "Library recovery storage cannot be checked. A confirmed central save is still valid." : "");
-    const historyStatus = readSnapshotStatus() ?? manifest;
-    const snapshotWarning = historyStatus.lastSnapshotError;
+    const historyStatus = readSnapshotStatus();
+    const snapshotWarning = (historyStatus ?? manifest).lastSnapshotError;
     const libraryPending = ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"]
       .some(key => getCentralStateBridge()?.getLibrarySaveState?.(key)?.pending);
-    const hasPendingCentralSync = libraryPending || Object.values(manifest.entries || {}).some((entry) => entry?.pendingCentralSync);
+    const hasPendingCentralSync = libraryPending || scoped.pending;
     const isOffline = navigatorRef?.onLine === false;
     const cacheNotice = error && !centralError && !isOffline && !hasPendingCentralSync && medicalCacheNotice(manifest);
-    const owner = getCentralStateBridge()?.getReadScope?.();
     const warn = !allowed && owner && win.platformAuthStore?.getCurrentUser?.()?.status === "active";
     renderSaveWarning(ui.platformSaveWarning, {
       save: warn && error && !cacheNotice,
       sync: warn && (syncError || libraryReadError || libraryReadDenied),
-      offline: warn && isOffline && (libraryPending || Object.values(manifest.entries).some(entry =>
-        entry?.pendingCentralSync && entry.principalScope === owner)),
+      offline: warn && isOffline && (libraryPending || scoped.ownedPending),
     });
     if (!allowed && ui.dataSafetyHealthButton) {
       ui.dataSafetyStatus.textContent = "";
@@ -749,7 +751,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
     ui.dataSafetyStatus.classList.toggle("is-error", Boolean((error && !cacheNotice) || centralError));
     ui.dataSafetyStatus.classList.toggle(
       "is-backed-up",
-      Boolean((centralStatus.lastSyncedAt || manifest.lastCentralSyncedAt) && !isOffline && !hasPendingCentralSync && !error && !centralError)
+      Boolean((scoped.savedAt || scoped.fetchedAt) && !isOffline && !hasPendingCentralSync && !error && !centralError)
     );
     if (centralError) {
       ui.dataSafetyStatus.textContent = "Sync needs attention";
@@ -780,11 +782,9 @@ export function createDataSafetyRuntimeService(deps = {}) {
       ui.dataSafetyStatus.title = error;
       return;
     }
-    const centralTime = formatDataSafetyTime(centralStatus.lastSyncedAt || manifest.lastCentralSyncedAt);
-    const centralSavedTime = formatDataSafetyTime(centralStatus.lastSavedAt);
-    const fetchedTime = formatDataSafetyTime(centralStatus.lastFetchedAt);
-    const snapshotTime = formatDataSafetyTime(historyStatus.lastSnapshotAt);
-    const savedTime = formatDataSafetyTime(manifest.lastSavedAt);
+    const centralSavedTime = formatDataSafetyTime(scoped.savedAt);
+    const fetchedTime = formatDataSafetyTime(scoped.fetchedAt);
+    const snapshotTime = owner && formatDataSafetyTime(historyStatus?.lastSnapshotAt);
     if (centralStatus.localDev) {
       ui.dataSafetyStatus.textContent = "Local dev cache";
       ui.dataSafetyStatus.title = "Localhost cache only.";
@@ -798,13 +798,13 @@ export function createDataSafetyRuntimeService(deps = {}) {
       return;
     }
     if (hasPendingCentralSync) {
-      ui.dataSafetyStatus.textContent = savedTime ? `Sync pending ${savedTime}` : "Sync pending";
+      const pendingTime = formatDataSafetyTime(scoped.pendingAt);
+      ui.dataSafetyStatus.textContent = pendingTime ? `Sync pending ${pendingTime}` : "Sync pending";
       ui.dataSafetyStatus.title = "Waiting for central confirmation. Keep this page open if local saving has failed.";
       return;
     }
-    if (centralTime) {
-      const lastRead = fetchedTime ? `Last checked ${fetchedTime}` : `Last sync ${centralTime}`;
-      ui.dataSafetyStatus.textContent = centralSavedTime ? `Saved ${centralSavedTime}` : lastRead;
+    if (centralSavedTime || fetchedTime) {
+      ui.dataSafetyStatus.textContent = centralSavedTime ? `Saved ${centralSavedTime}` : `Last checked ${fetchedTime}`;
       ui.dataSafetyStatus.title = [
         centralSavedTime ? `Changes saved to server ${centralSavedTime}.` : "No pending changes.",
         lastChecked,
@@ -814,13 +814,6 @@ export function createDataSafetyRuntimeService(deps = {}) {
     if (snapshotTime) {
       ui.dataSafetyStatus.textContent = `Local snapshot ${snapshotTime}`;
       ui.dataSafetyStatus.title = "Browser cache snapshot exists.";
-      return;
-    }
-    if (savedTime) {
-      ui.dataSafetyStatus.textContent = `Waiting for central sync ${savedTime}`;
-      ui.dataSafetyStatus.title = snapshotWarning
-        ? `Supabase is the source of truth. Browser cache snapshot issue: ${snapshotWarning}`
-        : "Waiting for central sync.";
       return;
     }
     ui.dataSafetyStatus.textContent = "Sync ready";

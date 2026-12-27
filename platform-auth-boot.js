@@ -308,7 +308,9 @@
     lastWriteError: "",
     lastSyncedAt: "",
     lastFetchedAt: "",
+    lastFetchedScope: "",
     lastSavedAt: "",
+    lastSavedScope: "",
     localDev: false,
     metadata: {},
   };
@@ -2092,6 +2094,7 @@ async function getActiveAccessToken() {
       centralState.lastError = "";
       centralState.lastSyncedAt = new Date().toISOString();
       centralState.lastFetchedAt = centralState.lastSyncedAt;
+      centralState.lastFetchedScope = getCentralReadScope();
       centralState.localDev = true;
       centralState.metadata = {};
       window.dispatchEvent(
@@ -2232,6 +2235,7 @@ async function getActiveAccessToken() {
       centralState.hydrated = true;
       centralState.lastSyncedAt = new Date().toISOString();
       centralState.lastFetchedAt = centralState.lastSyncedAt;
+      centralState.lastFetchedScope = readScope;
       scheduleLibraryMaintenance(entries, metadata, isCurrent);
       scheduleVerifiedReadMaintenance(entries, metadata, readScope, isCurrent);
       scheduleMedicalReadMaintenance(entries[MEDICAL_TEAM_STATE_KEY], metadata[MEDICAL_TEAM_STATE_KEY]?.revision, readScope, isCurrent);
@@ -2273,6 +2277,7 @@ async function getActiveAccessToken() {
       centralState.lastWriteError = "";
       centralState.lastSyncedAt = new Date().toISOString();
       centralState.lastSavedAt = centralState.lastSyncedAt;
+      centralState.lastSavedScope = getCentralReadScope();
       centralState.localDev = true;
       return { ok: true, localDev: true };
     }
@@ -2314,7 +2319,10 @@ async function getActiveAccessToken() {
         const serverConfirmed = result.ok || result.centralAcknowledged === true;
         centralState.lastWriteError = serverConfirmed ? "" : result.reason;
         if (serverConfirmed) centralState.lastSyncedAt = new Date().toISOString();
-        if (result.ok) centralState.lastSavedAt = centralState.lastSyncedAt;
+        if (result.ok) {
+          centralState.lastSavedAt = centralState.lastSyncedAt;
+          centralState.lastSavedScope = writeScope;
+        }
         return result;
       }
       if (key === SET_PIECES_ROOM_STATE_KEY && !options.removed) {
@@ -2338,6 +2346,7 @@ async function getActiveAccessToken() {
         if (result.ok) {
           centralState.lastSyncedAt = new Date().toISOString();
           centralState.lastSavedAt = centralState.lastSyncedAt;
+          centralState.lastSavedScope = writeScope;
         }
         return result;
       }
@@ -2424,6 +2433,7 @@ async function getActiveAccessToken() {
       centralState.lastWriteError = "";
       centralState.lastSyncedAt = new Date().toISOString();
       centralState.lastSavedAt = centralState.lastSyncedAt;
+      centralState.lastSavedScope = writeScope;
       if (response.payload?.metadata) {
         centralState.metadata = {
           ...centralState.metadata,

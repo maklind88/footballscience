@@ -56,21 +56,21 @@
   box-shadow: 0 0 0 1px var(--focus-accent);
   border-top-color: var(--focus-accent);
 }
-.idp-focus-card-select h3 svg {
+.idp-focus-title svg {
   width: 17px;
   height: 17px;
   flex: none;
   margin-top: 3px;
   fill: var(--focus-accent);
 }
-.idp-focus-card-select h3 svg path {
+.idp-focus-title svg path {
   fill: none;
   stroke: var(--focus-muted);
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.idp-focus-card-select[aria-pressed="true"] h3 svg path { stroke: var(--focus-surface); }
+.idp-focus-card-select[aria-pressed="true"] .idp-focus-title svg path { stroke: var(--focus-surface); }
 .idp-focus-card-head {
   display: flex;
   align-items: center;
@@ -99,11 +99,14 @@
   font: inherit;
   cursor: pointer;
 }
-.idp-focus-card-select h3 {
+.idp-focus-title {
   display: flex;
   justify-content: space-between;
   gap: 6px;
   width: 100%;
+}
+.idp-focus-card-select h3 {
+  min-width: 0;
   font-size: 18px;
   font-weight: 650;
   line-height: 1.35;

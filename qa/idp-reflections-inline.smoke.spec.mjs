@@ -110,6 +110,27 @@ test("Staff can decode a protected clip under the production media policy and re
   expect(await page.evaluate(() => window.released)).toBe(1);
 });
 
+test("The IDP service rejects a different moment before downloading any clip", async ({ page }) => {
+  const downloads = [];
+  await page.route("**/__idp-media-test", route => route.fulfill({ contentType: "text/html", body: "<main></main>" }));
+  await page.route("https://qa.supabase.co/**", route => {
+    downloads.push(route.request().url());
+    return route.abort();
+  });
+  await page.route("**/api/idp?action=player-feedback-video&*", route => route.fulfill({ json: {
+    offsetMs: 0, url: "https://qa.supabase.co/storage/v1/object/sign/football-science-video-reviews/test.webm?token=fixture",
+  } }));
+  await page.goto("/__idp-media-test");
+  const result = await page.evaluate(async entry => {
+    const { createIdpApiService } = await import("/src/modules/idp/services/idp-api-service.mjs");
+    const api = createIdpApiService();
+    return api.openStaffFeedbackVideo("p1", entry.id, entry.context.offsetMs, new AbortController().signal)
+      .catch(error => error.message);
+  }, reflection);
+  expect(result).toBe("Video moment unavailable");
+  expect(downloads).toEqual([]);
+});
+
 test("Only authorized visible posters seek to the player’s moment, without playback or receipts", async ({ page }) => {
   const video = [], receipts = [];
   await page.route("**/api/idp?action=player-feedback-status&*", route => {

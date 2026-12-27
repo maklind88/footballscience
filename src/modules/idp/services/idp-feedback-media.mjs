@@ -1,4 +1,4 @@
-// Staff's media policy allows local video and blobs. Fetch just the authorized
+// Staff's media policy allows local video and blobs. Fetch only the authorized
 // player export through the storage connection and release it with its viewer.
 export async function feedbackMediaSource(source, signal) {
   const url = new URL(source, location.href);

@@ -99,7 +99,7 @@ function renderCard(focus, detail, selectedId, expandedId, canEdit, canShare, su
       </div>
     </div>
     <button type="button" class="idp-focus-card-select" ${control}>
-      <h3>${title}${links ? `<svg viewBox="0 0 20 20" aria-hidden="true">${indicator}</svg>` : ""}</h3>
+      <div class="idp-focus-title"><h3>${title}</h3>${links ? `<svg viewBox="0 0 20 20" aria-hidden="true">${indicator}</svg>` : ""}</div>
       <span class="idp-focus-card-description">${escape(description)}</span>
       ${links ? "" : `<span class="idp-focus-card-footer"><span>${escape(focus.category || "")}${historical ? ` &middot; ${escape(focus.status)}` : ""}</span><span class="idp-focus-disclosure">${more}</span></span>`}
     </button>

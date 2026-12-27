@@ -1,3 +1,5 @@
+import { feedbackMediaSource } from "./idp-feedback-media.mjs";
+
 async function parseJson(response) {
   const text = await response.text();
   if (!text) return null;
@@ -41,8 +43,15 @@ export function createIdpApiService(context = {}) {
       request(`/api/idp?${new URLSearchParams({ action: "profile-conversation", playerId })}`, { method: "POST", body }),
     loadStaffPlayerFeedback: (playerId, signal) =>
       request(`/api/idp?${new URLSearchParams({ action: "player-feedback", playerId })}`, { signal }),
-    openStaffFeedbackVideo: (playerId, id, signal) =>
-      request(`/api/idp?${new URLSearchParams({ action: "player-feedback-video", playerId })}`, { method: "POST", body: { id }, signal }),
+    async openStaffFeedbackVideo(playerId, id, expectedOffsetMs, signal) {
+      const { url, offsetMs } = await request(`/api/idp?${new URLSearchParams({ action: "player-feedback-video", playerId })}`, {
+        method: "POST", body: { id }, signal,
+      });
+      if (!url || !Number.isSafeInteger(offsetMs) || offsetMs < 0 || offsetMs !== expectedOffsetMs) {
+        throw new Error("Video moment unavailable");
+      }
+      return feedbackMediaSource(url, signal);
+    },
     replyToPlayerFeedback: (playerId, body, signal) =>
       request(`/api/idp?${new URLSearchParams({ action: "player-feedback-reply", playerId })}`, { method: "POST", body, signal }),
     loadStaffPlayerFeedbackStatus: (playerId, signal) =>

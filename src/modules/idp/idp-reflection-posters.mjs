@@ -1,5 +1,3 @@
-import { feedbackMediaSource } from "./idp-feedback-media.mjs";
-
 // Draw one still at the player's comment offset. Never autoplay, record a
 // receipt or keep a signed URL for subsequent playback.
 async function loadStill(button, entry, session, request) {
@@ -9,9 +7,7 @@ async function loadStill(button, entry, session, request) {
   const timeout = setTimeout(() => request.abort(), 12000);
   let video;
   try {
-    const media = await session.api.openStaffFeedbackVideo(session.playerId, entry.id, request.signal);
-    if (!current() || media.offsetMs !== offsetMs || !media.url) return;
-    const source = await feedbackMediaSource(media.url, request.signal);
+    const source = await session.api.openStaffFeedbackVideo(session.playerId, entry.id, offsetMs, request.signal);
     if (!current()) return;
     video = doc.createElement("video");
     video.muted = true;

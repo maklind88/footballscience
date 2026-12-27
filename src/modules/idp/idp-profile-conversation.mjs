@@ -1,6 +1,8 @@
 import { idpShareStatusScope } from "./idp-player-share-status.mjs";
 import { canSharePlayerDevelopment } from "./idp-player-sharing.mjs";
 import { meetingValues } from "./idp-profile-meeting.mjs";
+import { followUpValues } from "./idp-follow-up-form.mjs";
+import { matchesFollowUp, validConversationDate, validFollowUp } from "./idp-conversation-plan.mjs";
 import { positionRatingFromForm, validPositionRatings } from "./idp-position-ratings.mjs";
 
 const isEditing = (mode) => ["conversation", "profile-meeting", "position-rating"].includes(mode);
@@ -32,11 +34,18 @@ function savedProfile(result, playerId) {
     throw new Error("Could not verify conversation notes.");
   }
   const { notes, profileId, rowVersion, meetings = [], positionRatings = {} } = result;
-  if (!Array.isArray(meetings) || meetings.some((m) => !m?.playerStep || !m?.coachStep)) {
+  if (!Array.isArray(meetings) || meetings.some((m) => !m?.playerStep || !m?.coachStep ||
+    typeof m.createdAt !== "string" || !Number.isFinite(Date.parse(m.createdAt)))) {
     throw new Error("Could not verify conversation history.");
   }
+  const { followUps = [], nextConversationDate = "" } = result;
+  if (!Array.isArray(followUps) || !followUps.every(validFollowUp)
+    || (nextConversationDate !== "" && !validConversationDate(nextConversationDate))
+    || ((followUps.length || nextConversationDate) && !meetings.length)) {
+    throw new Error("Could not verify the follow-up history.");
+  }
   if (!validPositionRatings(positionRatings)) throw new Error("Could not verify position ratings.");
-  return { notes, profileId, rowVersion, meetings, positionRatings, status: "ready" };
+  return { notes, profileId, rowVersion, meetings, followUps, nextConversationDate, positionRatings, status: "ready" };
 }
 
 // Keep staff notes out of the dashboard, general profile payloads and persistent browser state.
@@ -69,7 +78,15 @@ function profileEdit(data, { actionMode, actionDefault, selectedPlayerId }, curr
     if ((current.positionRatings[entry.role] ?? null) === entry.rating) return null;
     return { positionRating: entry };
   }
-  if (actionMode === "profile-meeting") return { meeting: meetingValues(data) };
+  if (actionMode === "profile-meeting") {
+    if (current.meetings.length && actionDefault === "date") {
+      const nextConversationDate = data.get("nextConversationDate");
+      if (!validConversationDate(nextConversationDate)) throw new Error("Choose a date for the next conversation.");
+      return nextConversationDate === current.nextConversationDate ? null : { nextConversationDate };
+    }
+    if (current.meetings.length && !actionDefault) return { followUp: followUpValues(data) };
+    return { meeting: meetingValues(data) };
+  }
   if (!data.has("notes")) throw new Error("Reopen the notes to continue.");
   const notes = String(data.get("notes")).trim();
   if (!notes && !current.notes) throw new Error("Enter a conversation summary.");
@@ -81,6 +98,8 @@ function savedMessage(edit) {
     const { role, rating } = edit.positionRating;
     return rating ? `Rating saved for ${role}.` : `Rating removed for ${role}.`;
   }
+  if (edit.followUp) return "Follow-up saved for coaching staff.";
+  if (edit.nextConversationDate) return "Next conversation date saved.";
   if (edit.meeting) return "Conversation saved for coaching staff.";
   return edit.notes ? "Conversation notes saved." : "Conversation notes cleared.";
 }
@@ -112,7 +131,8 @@ export async function saveConversation(runtime, canEdit, data, mode) {
       const saved = savedProfile(result, ui.selectedPlayerId);
       if (saved.rowVersion !== rowVersion + 1 || (profileId && profileId !== saved.profileId)
         || !matchesRatings(current.positionRatings, saved.positionRatings, edit.positionRating)
-        || (edit.meeting && saved.meetings.length !== current.meetings.length + 1)) {
+        || saved.meetings.length !== current.meetings.length + Number(!!edit.meeting)
+        || saved.notes !== (edit.notes ?? current.notes) || !matchesFollowUp(current, saved, edit)) {
         current.stale = true;
         throw new Error("Could not verify the saved profile. Close this dialog and check the latest version.");
       }

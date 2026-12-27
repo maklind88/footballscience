@@ -24,6 +24,8 @@ import { renderGoalLogging } from "./idp-goal-logging.mjs";
 import { formatGoalValue } from "./idp-goal-progress.mjs";
 import { isPitchRole, positionRatingDialog } from "./idp-position-ratings.mjs";
 import { renderMeetingForm } from "./idp-profile-meeting.mjs";
+import { renderFollowUpForm } from "./idp-follow-up-form.mjs";
+import { conversationPlan, profileAnswers } from "./idp-conversation-plan.mjs";
 import { renderConversationForm } from "./idp-player-bio.mjs";
 import { canSharePlayerDevelopment } from "./idp-player-sharing.mjs";
 import { renderObservationForm } from "./idp-observation-form.mjs";
@@ -279,9 +281,32 @@ export function renderActionOverlay(state = {}, focus = null, canEdit = false, o
   }
   if (mode === "profile-meeting") {
     if (state.ui.profileView !== "player-profile" || options.conversation?.status !== "ready") return "";
+    const firstName = profile.playerName?.trim().split(/\s+/)[0] || "Player";
+    const answers = profileAnswers(options.conversation);
+    if (answers && state.ui.actionDefault === "date") {
+      const { day, tomorrow } = conversationPlan(options.conversation);
+      return renderFormDialog({
+        title: "Next conversation", playerName: profile.playerName, className: "idp-conversation-date-dialog",
+        focusHeading: false, form: `<form class="idp-action-form" data-idp-save-conversation-date>
+          <div class="idp-form-dialog-body">
+            <label><span>Conversation date</span>
+              <input type="date" name="nextConversationDate" min="${tomorrow}" value="${day < tomorrow ? tomorrow : day}" required autofocus>
+            </label>
+            <small>For coaching staff only. No invitation will be sent.</small>
+          </div>
+          ${renderFormDialogFooter("Save date")}
+        </form>`,
+      });
+    }
+    if (answers && !state.ui.actionDefault) {
+      return renderFormDialog({
+        title: `Follow-up with ${firstName}`, playerName: profile.playerName, className: "idp-follow-up-dialog",
+        focusHeading: false, form: renderFollowUpForm({ ...conversationPlan(options.conversation), firstName }),
+      });
+    }
     return renderFormDialog({
-      title: "Start conversation", playerName: profile.playerName, className: "idp-meeting-dialog",
-      focusHeading: false, form: renderMeetingForm(options.conversation, profile.playerName?.trim().split(/\s+/)[0] || "Player"),
+      title: answers ? "Update profile" : "Start conversation", playerName: profile.playerName, className: "idp-meeting-dialog",
+      focusHeading: false, form: renderMeetingForm({ meetings: answers ? [answers] : [] }, firstName),
     });
   }
   if (mode === "conversation") {

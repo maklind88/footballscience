@@ -1,0 +1,108 @@
+.idp-bio-appointment {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-bottom: 15px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--idp-profile-line);
+}
+.idp-bio-calendar {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  width: 48px;
+  height: 52px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--idp-teal) 9%, transparent);
+  color: var(--idp-teal);
+  font-size: .68rem;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.idp-bio-calendar strong { font-size: 1.3rem; letter-spacing: -.03em; line-height: 1.15; }
+.idp-bio-appointment > div:nth-child(2) { flex: 1 1 190px; min-width: 0; }
+.idp-bio-appointment button.idp-bio-reschedule {
+  border: 0;
+  padding: 3px 0;
+  min-height: 24px;
+  text-align: left;
+  line-height: 1.45;
+  background: transparent;
+  font-size: .79rem;
+  font-weight: 500;
+  gap: 7px;
+  color: var(--idp-profile-muted);
+}
+.idp-bio-appointment .idp-bio-reschedule:hover { color: var(--idp-teal); }
+.idp-bio-reschedule svg { width: 14px; height: 14px; }
+.idp-bio-appointment + header h3 { font-size: .9rem; }
+.idp-bio-agreements > .idp-meeting-pair > div { border: 0; padding-left: 0; }
+.idp-bio-agreements > .idp-meeting-pair > div + div { border-left: 1px solid var(--idp-profile-line); padding-left: 14px; }
+.idp-bio-agreements .idp-meeting-pair p { margin-top: 7px; }
+.idp-agreement-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  margin-right: 7px;
+  font-size: .69rem;
+  vertical-align: middle;
+  color: var(--idp-teal);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.idp-meeting-pair > div + div .idp-agreement-avatar { color: var(--idp-profile-muted); }
+.idp-bio-prompt {
+  display: flex;
+  align-items: start;
+  margin-top: 15px;
+  padding: 11px 13px;
+  border-radius: 9px;
+  background: var(--idp-profile-soft);
+  font-size: .86rem;
+  line-height: 1.5;
+  font-weight: 520;
+  gap: 10px;
+}
+.idp-bio-prompt svg { color: var(--idp-teal); margin-top: 2px; }
+.idp-bio-prompt strong { display: block; font-size: .76rem; color: var(--idp-teal); margin-bottom: 3px; }
+.idp-bio-conversation > article.idp-bio-archive { padding-block: 0; }
+.idp-bio-archive details.idp-bio-history { margin: 0; padding: 0; border: 0; }
+.idp-bio-archive .idp-bio-history > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 15px;
+  color: var(--idp-profile-ink);
+}
+.idp-bio-archive .idp-bio-history > summary::-webkit-details-marker { display: none; }
+.idp-bio-archive .idp-bio-history > summary small { margin-left: auto; font-size: .76rem; font-weight: 500; color: var(--idp-profile-muted); }
+.idp-bio-archive .idp-bio-history > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin: 0 3px 3px 4px;
+  border: solid var(--idp-profile-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.idp-bio-archive .idp-bio-history[open] > summary::after { transform: rotate(225deg); margin-bottom: -3px; }
+.idp-bio-archive .idp-bio-history > summary svg { color: var(--idp-teal); }
+.idp-bio-archive .idp-bio-history details { padding-block: 12px; margin: 0; }
+.idp-bio-archive .idp-bio-history details[open] { padding-bottom: 18px; }
+.idp-conversation-date-dialog { --dialog-width: 410px; }
+.idp-conversation-date-dialog .idp-form-dialog-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.idp-conversation-date-dialog small { color: var(--idp-muted); line-height: 1.55; }
+@media (max-width: 760px) {
+  .idp-bio-appointment button.idp-bio-reschedule { min-height: 44px; }
+  .idp-bio-appointment .idp-bio-start { justify-content: center; flex: 1 0 auto; }
+}
+@media (max-width: 520px) {
+  .idp-bio-archive .idp-bio-history > summary small { display: none; }
+  .idp-bio-archive .idp-bio-history > summary::after { margin-left: auto; }
+  .idp-bio-agreements > .idp-meeting-pair > div + div { padding-left: 0; border: 0; }
+  .idp-bio-appointment .idp-bio-start { width: 100%; }
+  .idp-bio-appointment > div:nth-child(2) { flex-basis: 130px; }
+}

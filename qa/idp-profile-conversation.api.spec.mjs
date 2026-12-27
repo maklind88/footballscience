@@ -23,6 +23,14 @@ const meeting = {
 const record = { ...meeting, coachName: "A Coach", createdAt: "2026-11-12T14:01:02.123Z" };
 const submit = { profileId: row.id, rowVersion: 3, meeting };
 const rate = { profileId: row.id, rowVersion: 3, positionRating: { role: "LB", rating: 5 } };
+const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString();
+const reschedule = { profileId: row.id, rowVersion: 3, nextConversationDate: day(14).slice(0, 10) };
+const followUp = {
+  reflection: "I called for it early.", support: "Notice the run.", updateFeedback: true,
+  playerDecision: "keep", coachDecision: "adjust", coachStep: "Praise the run.", nextConversationDate: day(28).slice(0, 10),
+};
+const follow = { profileId: row.id, rowVersion: 3, followUp };
+const followed = { ...followUp, createdAt: day(-2), coachName: "Alex", playerStep: record.playerStep };
 const rows = (...payload) => ({ ok: true, payload });
 
 function run(body, deps = {}, input = {}) {
@@ -142,6 +150,85 @@ test("meetings append newest first, preserve private notes and metadata and surv
   expect((await run({ ...submit, rowVersion: 5 }, { ...db, patch: async () => rows() })).status).toBe(409);
 });
 
+test("follow-ups preserve profile facts, resolve commitments separately and record each original appointment", async () => {
+  const first = { ...record, createdAt: day(-14) };
+  const metadata = { ...row.metadata, staffMeetingsV1: [first], staffPositionRatingsV1: { GK: 4 } };
+  let stored = { ...row, metadata };
+  const writes = [];
+  const db = {
+    readScope: async () => ({ ...platform, actor: { ...actor, profile: { displayName: "Alex" } } }),
+    readRows: async () => rows(stored),
+    patch: async (table, params, fields) => {
+      writes.push({ table, params: Object.fromEntries(params), fields });
+      stored = { ...stored, ...structuredClone(fields), row_version: stored.row_version + 1 };
+      return rows(stored);
+    },
+  };
+  const saved = await run({ ...follow, followUp: { ...followUp, reflection: " I called for it early.  " } }, db);
+  expect(saved.payload).toEqual({
+    ok: true, profileId: row.id, playerId, rowVersion: 4, notes: row.learning_notes, positionRatings: { GK: 4 },
+    meetings: [first], followUps: [{ ...followed, createdAt: expect.any(String) }], nextConversationDate: followUp.nextConversationDate,
+  });
+  const { followUps } = saved.payload;
+  expect(writes[0]).toMatchObject({ table: "idp_profiles", params: { id: "eq." + row.id, row_version: "eq.3", player_id: "eq.qa-player" } });
+  expect(writes[0].fields).toEqual({ updated_by: actor.id, metadata: {
+    ...metadata, staffFollowUpsV1: followUps, staffNextConversationV1: followUp.nextConversationDate,
+  } });
+  expect((await run(undefined, db)).payload).toEqual(saved.payload);
+  for (const body of [follow, reschedule]) expect((await run(body, db)).status).toBe(409);
+  const moved = await run({ ...reschedule, rowVersion: 4 }, db);
+  expect(moved.payload).toEqual({ ...saved.payload, rowVersion: 5, nextConversationDate: reschedule.nextConversationDate });
+  const close = { reflection: "Done", updateFeedback: false, nextConversationDate: day(35).slice(0, 10),
+    playerDecision: "close", coachDecision: "keep" };
+  const repeat = (rowVersion, change) => run({ ...follow, rowVersion, followUp: { ...close, ...change } }, db);
+  const closed = await repeat(5);
+  expect(closed.payload.followUps).toEqual([
+    { ...close, playerStep: "", coachStep: followUp.coachStep, support: "", createdAt: expect.any(String), coachName: "Alex" },
+    ...followUps,
+  ]);
+  expect((await repeat(6)).status).toBe(400);
+  expect((await repeat(6, { playerDecision: "keep" })).payload.followUps[0].playerStep).toBe("");
+  const reopened = await repeat(7, { playerDecision: "adjust", playerStep: "Try again", coachDecision: "close" });
+  expect(reopened.payload.followUps[0]).toMatchObject({ playerStep: "Try again", coachStep: "" });
+  expect(writes).toHaveLength(5);
+  for (const body of [edit, rate, submit]) {
+    const result = await run({ ...body, rowVersion: stored.row_version }, db);
+    expect(result.payload).toMatchObject({ followUps: reopened.payload.followUps, nextConversationDate: close.nextConversationDate });
+  }
+});
+
+test("a more recent profile conversation supplies the steps for the next follow-up", async () => {
+  const current = { ...row, metadata: { staffMeetingsV1: [{ ...record, createdAt: day(-1) }],
+    staffFollowUpsV1: [{ ...followed, playerStep: "Old step" }], staffNextConversationV1: reschedule.nextConversationDate } };
+  const result = await run(follow, {
+    readRows: async () => rows(current),
+    patch: async (_, params, fields) => rows({ ...current, ...fields, row_version: 4 }),
+  });
+  expect(result.payload.followUps[0].playerStep).toBe(record.playerStep);
+});
+
+test("appointments need an existing meeting, valid future team dates and exact follow-up fields", async () => {
+  for (const body of [follow, reschedule]) {
+    expect((await run({ ...body, profileId: "", rowVersion: 0 })).status).toBe(400);
+    expect((await run(body)).status).toBe(400);
+  }
+  let reads = 0;
+  const readScope = async () => { reads++; return platform; };
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York" }).format();
+  for (const nextConversationDate of [today, day(-2).slice(0, 10), "2099-02-29", "2099-11-31", "2099-1-01", null, 10]) {
+    expect((await run({ ...reschedule, nextConversationDate }, { readScope })).status).toBe(400);
+    expect((await run({ ...follow, followUp: { ...followUp, nextConversationDate } }, { readScope })).status).toBe(400);
+  }
+  for (const fields of [
+    { reflection: " " }, { reflection: "x".repeat(481) }, { support: "x".repeat(241) }, { support: " " }, { support: "x\0" },
+    { updateFeedback: 1 }, { playerDecision: "adjust" }, { playerStep: "Override" }, { coachDecision: "close" },
+    { coachStep: " " }, { coachStep: "x".repeat(281) }, { playerDecision: "edit" }, { createdAt: day(0) },
+    { coachName: "Other" }, { notes: "private" }, { playerId }, { feedback: "override" },
+  ]) expect((await run({ ...follow, followUp: { ...followUp, ...fields } }, { readScope })).status).toBe(400);
+  expect((await run({ ...reschedule, followUp }, { readScope })).status).toBe(400);
+  expect(reads).toBe(0);
+});
+
 test("first ratings create only the selected profile, with numeric values for each Squad role", async () => {
   const writes = [];
   const db = {
@@ -230,26 +317,32 @@ test("invalid stored history or position ratings are never returned or overwritt
     null, [], { staffMeetingsV1: {} }, { staffMeetingsV1: [null] }, { staffMeetingsV1: [meeting] },
     { staffMeetingsV1: [{ ...record, secret: "private" }] }, { staffMeetingsV1: [{ ...record, createdAt: "invalid" }] },
     { staffMeetingsV1: [{ ...record, coachName: "user@team.invalid" }] },
+    { staffFollowUpsV1: [followed] }, { staffMeetingsV1: [record], staffNextConversationV1: "2027-02-29" },
+    ...[null, {}, [null], [followUp], [{ ...followed, secret: "private" }], [{ ...followed, coachDecision: "close" }]]
+      .map((staffFollowUpsV1) => ({ staffMeetingsV1: [record], staffFollowUpsV1 })),
     ...[null, [], "bad", { LB: null }, { "8": "3" }, { LB: 2.5 }, { CB: 0 }, { ST: 6 }, { LB: 1, secret: 2 }]
       .map((staffPositionRatingsV1) => ({ staffPositionRatingsV1 })),
   ]) {
     const db = { readRows: async () => rows({ ...row, metadata }), patch: async () => { writes++; return rows(); } };
-    for (const body of [undefined, submit, edit, rate]) {
+    for (const body of [undefined, submit, edit, rate, follow, reschedule]) {
       const result = await run(body, db);
       expect(result.status).toBe(503);
       expect(result.payload).not.toHaveProperty("meetings");
       expect(result.payload).not.toHaveProperty("notes");
       expect(result.payload).not.toHaveProperty("positionRatings");
+      expect(result.payload).not.toHaveProperty("followUps");
     }
   }
   expect(writes).toBe(0);
 });
 
 test("a partial database response cannot confirm a save that lost private profile data", async () => {
-  const current = { ...row, metadata: { ...row.metadata, staffMeetingsV1: [record], staffPositionRatingsV1: { GK: 4 } } };
+  const current = { ...row, metadata: { ...row.metadata, staffMeetingsV1: [record], staffPositionRatingsV1: { GK: 4 },
+    staffFollowUpsV1: [followed], staffNextConversationV1: day(-1).slice(0, 10) } };
   const db = { readRows: async () => rows(current) };
-  for (const body of [submit, edit, rate]) {
-    for (const missing of ["staffMeetingsV1", "staffPositionRatingsV1", "extra", "learning_notes"]) {
+  expect((await run(undefined, db)).payload.nextConversationDate).toBe(current.metadata.staffNextConversationV1);
+  for (const body of [submit, edit, rate, follow, reschedule]) {
+    for (const missing of [...Object.keys(current.metadata), "learning_notes"]) {
       const patch = async (_table, _params, fields) => {
         const saved = structuredClone({ ...current, ...fields, row_version: 4 });
         if (missing === "learning_notes") saved.learning_notes = null;
@@ -309,7 +402,7 @@ test("missing, stale, cross-team or ambiguous records never leak notes or fall b
 test("conversation access checks signed-in staff, verified primary membership and current squad before reads or writes", async () => {
   let reads = 0;
   const readRows = async () => { reads++; return rows(row); };
-  for (const body of [undefined, edit, submit, rate]) {
+  for (const body of [undefined, edit, submit, rate, follow, reschedule]) {
     for (const identity of [{ role: "analyst" }, { role: "medical" }, { role: "guest" }, { status: "inactive" }, { playerOnly: true }]) {
       expect((await run(body, { readRows }, { actor: { ...actor, ...identity } })).status).toBe(403);
     }
@@ -370,7 +463,8 @@ test("dashboard, player details and assigning an owner never select or return st
     expect(url.hostname).toBe("idp-test.invalid");
     if (!url.pathname.endsWith("/idp_profiles")) return Response.json([]);
     expect(url.searchParams.get("select")).not.toMatch(/\*|metadata|learning_notes/);
-    return Response.json([{ ...row, metadata: { staffMeetingsV1: [record], staffPositionRatingsV1: { LB: 5 } } }]);
+    return Response.json([{ ...row, metadata: { staffMeetingsV1: [record], staffPositionRatingsV1: { LB: 5 },
+      staffFollowUpsV1: [followed], staffNextConversationV1: followed.nextConversationDate } }]);
   };
   try {
     for (const action of ["dashboard", "player"]) {
@@ -384,6 +478,7 @@ test("dashboard, player details and assigning an owner never select or return st
       expect(profile).not.toHaveProperty("metadata");
       expect(profile).not.toHaveProperty("positionRatings");
       expect(JSON.stringify(data)).not.toContain(record.feedback);
+      expect(JSON.stringify(data)).not.toContain(followed.reflection);
     }
     const updated = await database.assignOwner({ playerId, ownerId: actor.id }, actor);
     expect(updated.payload.profile.id).toEqual(row.id);

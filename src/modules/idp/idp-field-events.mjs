@@ -46,11 +46,11 @@ export function handleChange(event) {
 
 export function handleSubmit(event) {
   const form = event?.target;
-  if (form?.matches?.("[data-idp-save-conversation], [data-idp-save-meeting], [data-idp-save-position]")) {
+  if (form?.matches?.("[data-idp-save-conversation], [data-idp-save-meeting], [data-idp-save-position], [data-idp-save-follow-up], [data-idp-save-conversation-date]")) {
     event.preventDefault();
     if (runtime && canEdit(runtime.context)) {
       const mode = form.hasAttribute("data-idp-save-position") ? "position-rating"
-        : form.hasAttribute("data-idp-save-meeting") ? "profile-meeting" : "conversation";
+        : form.hasAttribute("data-idp-save-conversation") ? "conversation" : "profile-meeting";
       void saveIdpDialogForm(form, (data) => saveConversation(runtime, canEdit, data, mode), "Could not save. Try again.").catch(setError);
     }
     return;

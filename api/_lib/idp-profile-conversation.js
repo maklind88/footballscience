@@ -19,6 +19,41 @@ const meetingFields = ["playerStep", "coachStep", "identity", "strength", "feedb
 const ratingRoles = new Set(["GK", "LB", "CB", "RB", "LWB", "RWB", "6", "8", "10", "LW", "ST", "RW"]);
 const validRating = (rating) => Number.isInteger(rating) && rating >= 1 && rating <= 5;
 const normalize = (text) => text.replace(/\r\n?/g, "\n").trim();
+const teamDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York" });
+const followUpFields = new Set([
+  "reflection", "support", "updateFeedback", "nextConversationDate",
+  "playerDecision", "playerStep", "coachDecision", "coachStep",
+]);
+const validText = (text, limit) => typeof text === "string" && text.length <= limit && !text.includes("\0");
+
+function validDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
+  const date = new Date(value);
+  return Number.isFinite(date.valueOf()) && date.toISOString().startsWith(value);
+}
+
+// Only a new appointment must be in the future. Past dates remain readable in history.
+function parseFollowUp(value, stored = false) {
+  if (!isRecord(value) || Object.keys(value).some((field) => !followUpFields.has(field))) return null;
+  const { reflection, support = "", updateFeedback, nextConversationDate } = value;
+  if (!validText(reflection, 480) || !reflection.trim() || !validText(support, 240)
+    || typeof updateFeedback !== "boolean" || (updateFeedback && !support.trim())
+    || !validDate(nextConversationDate) || (!stored && nextConversationDate <= teamDay.format())) return null;
+  const result = { reflection: normalize(reflection), support: normalize(support), updateFeedback, nextConversationDate };
+  for (const role of ["player", "coach"]) {
+    const decision = role + "Decision";
+    const step = role + "Step";
+    if (!["keep", "adjust", "close"].includes(value[decision])) return null;
+    result[decision] = value[decision];
+    // Clients provide new text only for adjustments. Saved history contains both resolved steps.
+    if (stored || value[decision] === "adjust") {
+      if (!validText(value[step], 280)) return null;
+      result[step] = normalize(value[step]);
+      if ((value[decision] === "adjust" && !result[step]) || (value[decision] === "close" && result[step])) return null;
+    } else if (Object.hasOwn(value, step)) return null;
+  }
+  return result;
+}
 
 function parseMeeting(value) {
   if (!isRecord(value) || Object.keys(value).some((key) => key !== "strongFoot" && !meetingFields.includes(key))) return null;
@@ -28,7 +63,7 @@ function parseMeeting(value) {
   for (const key of meetingFields) {
     const required = key === "playerStep" || key === "coachStep";
     const text = Object.hasOwn(value, key) ? value[key] : "";
-    if (typeof text !== "string" || text.length > (required ? 280 : 240) || text.includes("\0")) return null;
+    if (!validText(text, required ? 280 : 240)) return null;
     meeting[key] = normalize(text);
     if (required && !meeting[key]) return null;
   }
@@ -46,6 +81,14 @@ function parseEdit(body) {
   if (Object.hasOwn(body, "meeting")) {
     const meeting = parseMeeting(body.meeting);
     return meeting ? { meeting } : null;
+  }
+  if (profileId && Object.hasOwn(body, "followUp")) {
+    const followUp = parseFollowUp(body.followUp);
+    return followUp ? { followUp } : null;
+  }
+  if (profileId && Object.hasOwn(body, "nextConversationDate")) {
+    const { nextConversationDate } = body;
+    return validDate(nextConversationDate) && nextConversationDate > teamDay.format() ? { nextConversationDate } : null;
   }
   if (Object.hasOwn(body, "positionRating")) {
     const value = body.positionRating;
@@ -70,12 +113,12 @@ function coachName(profile) {
   return validName(name) ? name.trim() : "Coach";
 }
 
-function validMeetingRecord(entry) {
+function validMeetingRecord(entry, followUp = false) {
   if (!isRecord(entry)) return false;
   const { coachName: name, createdAt, ...answer } = entry;
   return validName(name)
     && typeof createdAt === "string" && Number.isFinite(Date.parse(createdAt)) && new Date(createdAt).toISOString() === createdAt
-    && isDeepStrictEqual(answer, parseMeeting(answer));
+    && isDeepStrictEqual(answer, followUp ? parseFollowUp(answer, true) : parseMeeting(answer));
 }
 
 function validMetadata(metadata) {
@@ -84,11 +127,40 @@ function validMetadata(metadata) {
     const ratings = metadata.staffPositionRatingsV1;
     if (!isRecord(ratings) || !Object.entries(ratings).every(([role, rating]) => ratingRoles.has(role) && validRating(rating))) return false;
   }
-  if (!Object.hasOwn(metadata, "staffMeetingsV1")) return true;
-  return Array.isArray(metadata.staffMeetingsV1) && metadata.staffMeetingsV1.every(validMeetingRecord);
+  const { staffMeetingsV1: meetings, staffFollowUpsV1: followUps, staffNextConversationV1: date } = metadata;
+  if (Object.hasOwn(metadata, "staffMeetingsV1") &&
+    (!Array.isArray(meetings) || !meetings.every((entry) => validMeetingRecord(entry)))) return false;
+  if (Object.hasOwn(metadata, "staffNextConversationV1") && (!meetings?.length || !validDate(date))) return false;
+  return !Object.hasOwn(metadata, "staffFollowUpsV1") || (meetings?.length > 0 && Array.isArray(followUps)
+    && followUps.every((entry) => validMeetingRecord(entry, true)));
+}
+
+function followUpFieldsForEdit(edit, profile, actor) {
+  const metadata = { ...profile.metadata };
+  const meeting = metadata.staffMeetingsV1?.[0];
+  if (!meeting) return null;
+  const { followUp } = edit;
+  metadata.staffNextConversationV1 = followUp?.nextConversationDate || edit.nextConversationDate;
+  if (followUp) {
+    const history = metadata.staffFollowUpsV1 || [];
+    const previous = history[0]?.createdAt >= meeting.createdAt ? history[0] : meeting;
+    const entry = { ...followUp, createdAt: new Date().toISOString(), coachName: coachName(actor.profile) };
+    for (const role of ["player", "coach"]) {
+      const step = role + "Step";
+      const decision = followUp[role + "Decision"];
+      if (decision === "keep") entry[step] = previous[step];
+      if (decision === "close") {
+        if (!previous[step]) return null;
+        entry[step] = "";
+      }
+    }
+    metadata.staffFollowUpsV1 = [entry, ...history];
+  }
+  return { metadata, updated_by: actor.id };
 }
 
 function editFields(edit, profile, actor) {
+  if (edit.followUp || edit.nextConversationDate) return followUpFieldsForEdit(edit, profile, actor);
   if (edit.positionRating) {
     const { role, rating } = edit.positionRating;
     const metadata = { ...profile?.metadata };
@@ -125,10 +197,14 @@ function matchesProfile(row, playerId) {
 
 function projectNotes(playerId, row) {
   const meetings = row?.metadata.staffMeetingsV1;
+  const followUps = row?.metadata.staffFollowUpsV1;
+  const nextConversationDate = row?.metadata.staffNextConversationV1;
   const positionRatings = row?.metadata.staffPositionRatingsV1;
   return { status: 200, payload: {
     ok: true, playerId, profileId: row?.id || "", rowVersion: row?.row_version || 0, notes: row?.learning_notes || "",
     ...(meetings?.length ? { meetings } : {}),
+    ...(followUps?.length ? { followUps } : {}),
+    ...(nextConversationDate ? { nextConversationDate } : {}),
     ...(positionRatings && Object.keys(positionRatings).length ? { positionRatings } : {}),
   } };
 }
@@ -171,6 +247,7 @@ async function handleIdpProfileConversation({ actor, query, body }, {
     if ((current?.id || "") !== body.profileId || (current?.row_version || 0) !== body.rowVersion) return conflict;
     // Every edit shares the profile version so notes, meetings and ratings cannot overwrite concurrent changes.
     const fields = editFields(edit, current, platform.actor);
+    if (!fields) return fail(400, "Check the latest conversation and active commitments before saving.");
     let saved;
     if (current) {
       params.set("id", `eq.${current.id}`);

@@ -8,6 +8,24 @@ const response = (notes = "", rowVersion = 0, playerId = "p1") =>
   ({ ok: true, playerId, notes, profileId: rowVersion ? profileIds[playerId] : "", rowVersion });
 const tab = (page, name) => page.locator(".idp-profile-menu").getByRole("button", { name, exact: true });
 const visiblePins = (page) => page.locator(".idp-bio-pitch button.idp-bio-pin:visible");
+const firstAnswers = {
+  identity: "I like playing forward.", strength: "Finding space", feedback: "<em>Show a clip</em>", life: "",
+  strongFoot: "Right", playerStep: "Offer a passing option.", coachStep: "Prepare a video.",
+};
+const firstMeeting = { ...firstAnswers, createdAt: "2026-12-18T19:15:00.000Z", coachName: "Alex" };
+
+function appendFollowUp(profile, followUp) {
+  const history = profile.followUps || [];
+  const latest = history[0]?.createdAt >= profile.meetings[0].createdAt ? history[0] : profile.meetings[0];
+  const entry = { ...followUp, coachName: "Alex", createdAt: new Date(Date.UTC(2026, 11, 19, 12, history.length)).toISOString() };
+  for (const person of ["player", "coach"]) {
+    const action = followUp[person + "Decision"];
+    if (action === "keep") entry[person + "Step"] = latest[person + "Step"];
+    if (action === "close") entry[person + "Step"] = "";
+  }
+  profile.followUps = [entry, ...history];
+  profile.nextConversationDate = entry.nextConversationDate;
+}
 
 async function mount(page, { canEdit = true, getNotes, onSave, squadPlayer = player, initialProfile = response() } = {}) {
   const reads = [], writes = [];
@@ -34,8 +52,12 @@ async function mount(page, { canEdit = true, getNotes, onSave, squadPlayer = pla
         if (rating === null) delete next.positionRatings[role];
         if (!Object.keys(next.positionRatings).length) delete next.positionRatings;
       } else if (body.meeting) {
-        const entry = { ...body.meeting, createdAt: "2026-12-18T19:15:00.000Z", coachName: "Alex" };
+        const entry = { ...body.meeting, createdAt: firstMeeting.createdAt, coachName: firstMeeting.coachName };
         next.meetings = [entry, ...saved.meetings || []];
+      } else if (body.followUp) {
+        appendFollowUp(next, body.followUp);
+      } else if (body.nextConversationDate) {
+        next.nextConversationDate = body.nextConversationDate;
       } else {
         next.notes = body.notes;
       }
@@ -270,7 +292,7 @@ test("Removing a previously rated extra position returns focus to a remaining ma
 
 test("Position edits, cancellation and removal stay scoped to one player and one role", async ({ page }) => {
   const initialProfile = { ...response("Private note", 2), positionRatings: { LB: 5, CB: 3 },
-    meetings: [{ playerStep: "Show for the ball", coachStep: "Find examples" }] };
+    meetings: [firstMeeting] };
   const { reads, writes } = await mount(page, { initialProfile });
   const { dialog, pin, choice, save } = ratingControls(page);
   const switchPlayer = async (id) => {
@@ -342,8 +364,7 @@ for (const width of [1180, 390]) {
     await expect(dialog.getByText(/Nothing is sent/)).toBeVisible();
     await button("Review together").click();
     await expect(dialog.locator('[name="playerStep"]')).toBeFocused();
-    const meeting = { identity: "I like playing forward.", strength: "Finding space", feedback: "<em>Show a clip</em>",
-      life: "", strongFoot: "Right", playerStep: "Offer a passing option.", coachStep: "Prepare a video." };
+    const meeting = firstAnswers;
     await dialog.locator('[name="identity"]').fill(meeting.identity);
     await button("Next question").click();
     await dialog.locator('[name="strength"]').fill(meeting.strength);
@@ -370,7 +391,8 @@ for (const width of [1180, 390]) {
     await button("Save conversation").click();
     await expect(dialog).toHaveCount(0);
     expect(writes[1]).toEqual({ action: "profile-conversation", playerId: "p1", body: { profileId, rowVersion: 2, meeting } });
-    await expect(button("Start conversation")).toBeFocused();
+    await expect(button("Start follow-up")).toBeFocused();
+    await expect(button("Start conversation")).toHaveCount(0);
     await tab(page, "IDP").click();
     await tab(page, "Player Profile").click();
     await expect(page.locator(".idp-bio-voice")).toContainText("In Sam’s words");
@@ -382,16 +404,158 @@ for (const width of [1180, 390]) {
     await page.getByText("Conversation history (1)").click();
     await page.getByText("18 Dec 2026, 14:15 · Alex").click();
     await expect(page.locator(".idp-bio-history .idp-meeting-pair")).toContainText(meeting.playerStep);
-    await button("Start conversation").click();
-    await expect(dialog.locator('[name="identity"]')).toHaveValue(meeting.identity);
-    await expect(dialog.locator('[name="playerStep"]')).toHaveValue("");
-    await dialog.locator('[name="playerStep"]').fill("Discard me");
+    await button("Update profile").click();
+    const update = page.getByRole("dialog", { name: "Update profile" });
+    await expect(update.locator('[name="identity"]')).toHaveValue(meeting.identity);
+    await expect(update.locator('[name="playerStep"]')).toHaveValue("");
+    await update.locator('[name="playerStep"]').fill("Discard me");
     await button("Cancel").click();
     await button("Discard").click();
-    await expect(dialog).toHaveCount(0);
+    await expect(update).toHaveCount(0);
     expect(writes).toHaveLength(2);
   });
 }
+
+const priorConversation = {
+  ...response("Confidential staff note", 3), meetings: [firstMeeting], positionRatings: { LB: 4 },
+};
+
+for (const width of [1180, 390]) {
+  test(`Follow-ups preserve player identity, history and staff privacy at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 763 });
+    const { writes } = await mount(page, { initialProfile: priorConversation });
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const bio = page.locator(".idp-player-bio");
+    const agreements = bio.locator(".idp-bio-agreements");
+    const current = agreements.locator(":scope > .idp-meeting-pair");
+    const voice = bio.locator(".idp-bio-voice");
+    const history = bio.locator(".idp-bio-history");
+    const dialog = page.getByRole("dialog", { name: "Follow-up with Sam" });
+    const field = (name) => dialog.locator(`[name="${name}"]`);
+    await button("Change next conversation date").click();
+    const schedule = page.getByRole("dialog", { name: "Next conversation" });
+    const date = schedule.locator('[name="nextConversationDate"]');
+    await expect(date).toHaveValue("2027-01-01");
+    await date.fill("2026-12-18");
+    await button("Save date").click();
+    expect(writes).toHaveLength(0);
+    await date.fill("2027-01-05");
+    await button("Save date").click();
+    await expect(schedule).toHaveCount(0);
+    expect(writes).toEqual([{ action: "profile-conversation", playerId: "p1",
+      body: { profileId, rowVersion: 3, nextConversationDate: "2027-01-05" } }]);
+    await expect(agreements).toContainText("5 Jan 2027");
+    await expect(bio.getByText("Conversation history (1)")).toBeVisible();
+    await bio.getByText("Show notes").click();
+    await button("Start follow-up").press("Enter");
+    await expect(dialog).toBeVisible();
+    await expect(page.locator("#idpWorkspace")).not.toContainText(priorConversation.notes);
+    await expect(page.locator(".idp-bio-pin[data-rating], .idp-pitch-ratings")).toHaveCount(0);
+    await expect(dialog).toContainText(firstMeeting.playerStep);
+    await expect(dialog).toContainText(firstMeeting.coachStep);
+    await expect(field("reflection")).toHaveValue("");
+    await expect(field("updateFeedback")).not.toBeChecked();
+    await expect(dialog.getByText(/Nothing is sent to FS Player/)).toBeVisible();
+    await button("Next").click();
+    await expect(field("reflection")).toBeVisible();
+    const reflection = "I called for the pass <em>twice</em>.";
+    const support = "Recognise the run even without the pass.";
+    const coachStep = "Point out the run during video review.";
+    await field("reflection").fill(reflection);
+    await field("updateFeedback").check();
+    await button("Next").click();
+    await expect(field("support")).toBeFocused();
+    await field("support").fill(support);
+    await dialog.screenshot({ path: info.outputPath(`follow-up-reflect-${width}.png`) });
+    await button("Next").click();
+    await expect(field("nextConversationDate")).toHaveValue("2027-01-16");
+    await dialog.locator('[name="coachDecision"][value="adjust"]').check();
+    expect(await dialog.locator(".idp-follow-up-options span").evaluateAll((labels) => labels.every((label) => {
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      return range.getClientRects().length === 1 && label.scrollWidth <= label.clientWidth;
+    }))).toBe(true);
+    await field("coachStep").fill(coachStep);
+    await button("Back").click();
+    await expect(field("reflection")).toHaveValue(reflection);
+    await expect(field("support")).toHaveValue(support);
+    await button("Next").click();
+    await expect(field("coachStep")).toHaveValue(coachStep);
+    await page.keyboard.press("Escape");
+    await button("Keep editing").click();
+    expect(writes).toHaveLength(1);
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await dialog.screenshot({ path: info.outputPath(`follow-up-agree-${width}.png`) });
+    await button("Save follow-up").click();
+    await expect(button("Start follow-up")).toBeFocused();
+    expect(writes[1]).toEqual({ action: "profile-conversation", playerId: "p1", body: { profileId, rowVersion: 4,
+      followUp: { reflection, support, updateFeedback: true, playerDecision: "keep", coachDecision: "adjust",
+        coachStep, nextConversationDate: "2027-01-16" } } });
+    await tab(page, "IDP").click();
+    await expect(page.locator("#idpWorkspace")).not.toContainText(support);
+    await tab(page, "Player Profile").click();
+    await expect(voice).toContainText(firstMeeting.identity);
+    await expect(voice).toContainText(support);
+    await expect(current).toContainText(firstMeeting.playerStep);
+    await expect(current).toContainText(coachStep);
+    await expect(agreements).toContainText("16 Jan 2027");
+    await expect(ratingControls(page).pin("LB")).toHaveAttribute("data-rating", "4");
+    await expect(bio.locator(".idp-bio-attributes dd")).toHaveText(["24", "21", "Left", "Right"]);
+    await expect(bio.locator(".idp-bio-notes")).toHaveText(priorConversation.notes);
+    await expect(bio.locator(".idp-bio-notes")).toBeHidden();
+    if (width > 760) await expectAlignedProfileCards(page);
+    expect(await bio.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`follow-up-saved-${width}.png`), fullPage: true });
+    await bio.getByText("Conversation history (2)").click();
+    await expect(history).toContainText(firstMeeting.feedback);
+    await expect(history).toContainText(firstMeeting.coachStep);
+    await expect(history).toContainText(reflection);
+    await expect(history).not.toContainText(priorConversation.notes);
+    await expect(history.locator("em")).toHaveCount(0);
+    await button("Start follow-up").click();
+    await expect(dialog).toContainText(reflection);
+    await expect(dialog).toContainText(coachStep);
+    await expect(field("reflection")).toHaveValue("");
+    await field("reflection").fill("Ready to move on.");
+    await field("support").fill("Just for this conversation.");
+    await button("Next").click();
+    await dialog.locator('[name="playerDecision"][value="close"]').check();
+    await button("Save follow-up").click();
+    await expect(dialog).toHaveCount(0);
+    expect(writes[2].body.followUp).toEqual({ reflection: "Ready to move on.", support: "Just for this conversation.",
+      updateFeedback: false, playerDecision: "close", coachDecision: "keep", nextConversationDate: "2027-01-16" });
+    await expect(voice).toContainText(support);
+    await expect(voice).not.toContainText("Just for this conversation.");
+    await expect(current).not.toContainText(firstMeeting.playerStep);
+    await expect(current).toContainText(coachStep);
+    await expect(bio.getByText("Conversation history (3)")).toBeVisible();
+    expect(writes).toHaveLength(3);
+  });
+}
+
+test("follow-up conflict preserves the draft and reloads the latest schedule after discard", async ({ page }) => {
+  const { reads, writes } = await mount(page, {
+    getNotes: (route, count) => route.fulfill({ json: count === 1 ? priorConversation
+      : { ...priorConversation, rowVersion: 4, nextConversationDate: "2027-01-08" } }),
+    onSave: (route) => route.fulfill({ status: 409, json: {} }),
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const dialog = page.getByRole("dialog", { name: "Follow-up with Sam" });
+  await button("Start follow-up").click();
+  const reflection = dialog.locator('[name="reflection"]');
+  await reflection.fill("Keep this draft");
+  await button("Next").click();
+  await button("Save follow-up").click();
+  await expect(dialog.getByRole("alert")).toContainText("profile changed");
+  await button("Back").click();
+  await expect(reflection).toHaveValue("Keep this draft");
+  await button("Cancel").click();
+  await button("Discard").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".idp-bio-agreements")).toContainText("8 Jan 2027");
+  expect(reads).toEqual(["p1", "p1"]);
+  expect(writes).toHaveLength(1);
+});
 
 test("a concurrent conversation keeps both next steps available and reloads history on discard", async ({ page }) => {
   const entry = { playerStep: "Get wide", coachStep: "Find examples", createdAt: "2026-12-18T20:00:00.000Z", coachName: "Coach" };

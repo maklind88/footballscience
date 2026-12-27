@@ -1,4 +1,6 @@
 @import url("./idp-bio-pitch.css");
+@import url("./idp-follow-up-form.css");
+@import url("./idp-conversation-plan.css");
 
 .idp-player-bio {
   display: grid;

@@ -1,4 +1,6 @@
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
+import { dayLabel } from "./idp-conversation-plan.mjs";
+import { initialsFromName } from "./idp-view-helpers.mjs";
 
 export const meetingTopics = [
   { key: "identity", label: "My identity", question: "When do you feel most like yourself on the pitch?" },
@@ -7,19 +9,33 @@ export const meetingTopics = [
   { key: "life", label: "Away from football", question: "What do you enjoy doing away from football?" },
 ];
 
-export function renderAgreement(meeting, firstName) {
+export function renderAgreement(meeting, firstName, { previous, playerName } = {}) {
+  const initials = (name) => playerName
+    ? `<b aria-hidden="true" class="idp-agreement-avatar">${escapeHtml(initialsFromName(name).slice(0, 2))}</b>` : "";
+  function commitment(role) {
+    const step = meeting[role + "Step"];
+    const prior = previous?.[role + "Step"];
+    const decision = meeting[role + "Decision"];
+    const label = decision === "close" ? "Closed" : decision === "adjust" ? (prior ? "Adjusted" : "Added") : "Kept";
+    const status = previous && decision && (step || prior) ? `<b>${label} · </b>` : "";
+    return status + escapeHtml(step || (decision === "close" && prior) || "No open commitment.");
+  }
   return `<div class="idp-meeting-pair">
-    <div><h4>${escapeHtml(firstName)} <span>· Player</span></h4><p>${escapeHtml(meeting.playerStep)}</p></div>
-    <div><h4>${meeting.coachName && meeting.coachName !== "Coach"
-      ? escapeHtml(meeting.coachName) + " <span>· Coach</span>" : "Coach"}</h4><p>${escapeHtml(meeting.coachStep)}</p></div>
+    <div><h4>${initials(playerName)}${escapeHtml(firstName)} <span>· Player</span></h4><p>${commitment("player")}</p></div>
+    <div><h4>${initials(meeting.coachName || "Coach")}${meeting.coachName && meeting.coachName !== "Coach"
+      ? escapeHtml(meeting.coachName) + " <span>· Coach</span>" : "Coach"}</h4><p>${commitment("coach")}</p></div>
   </div>`;
 }
 
-export function renderMeetingSummary(meeting, firstName) {
-  const fields = [...meetingTopics, { key: "strongFoot", label: "Strong foot" }];
+export function renderMeetingSummary(meeting, firstName, previous) {
+  const fields = meeting.reflection ? [
+    { key: "reflection", label: `In ${firstName}’s words` },
+    { key: "support", label: meeting.updateFeedback ? "Feedback for coach · Added to profile" : "Feedback for coach" },
+  ] : [...meetingTopics, { key: "strongFoot", label: "Strong foot" }];
   const items = fields.filter(({ key }) => meeting[key]).map(({ key, label }) =>
     `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(meeting[key])}</dd></div>`).join("");
-  return `${items ? `<dl class="idp-meeting-answers">${items}</dl>` : ""}${renderAgreement(meeting, firstName)}`;
+  const date = meeting.nextConversationDate ? `<p class="idp-bio-empty">Next date agreed · ${dayLabel(meeting.nextConversationDate)}</p>` : "";
+  return `${items ? `<dl class="idp-meeting-answers">${items}</dl>` : ""}${renderAgreement(meeting, firstName, { previous })}${date}`;
 }
 
 function questionCard(latest) {
@@ -35,7 +51,7 @@ function questionCard(latest) {
       <span>${escapeHtml(question)}</span>
       <textarea rows="2" maxlength="240" name="${key}" placeholder="Player’s answer (optional)">${escapeHtml(latest[key] || "")}</textarea>
     </label>`).join("")}
-    ${meetingTopics.some(({ key }) => latest[key]) ? '<small>Previous answers are filled in. Review them together and update as needed.</small>' : ""}
+    ${latest.createdAt ? '<small>Review the answers and agree on new steps together. Previous conversations stay in history.</small>' : ""}
   </div>`;
 }
 

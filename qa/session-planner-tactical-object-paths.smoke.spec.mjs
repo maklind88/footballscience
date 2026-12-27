@@ -64,13 +64,11 @@ for (const touch of [false, true]) {
         const button = board.locator(`[data-session-tactical-tool="${tool}"]`);
         const x = Math.round(bounds.x + bounds.width * (.32 + i * .35));
         const y = Math.round(bounds.y + bounds.height * .5);
-        if (touch) {
-          await button.tap();
-          await page.touchscreen.tap(x, y);
-        } else {
-          await button.click();
-          await page.mouse.dblclick(x, y);
-        }
+        if (touch) await button.tap();
+        else await button.click();
+        await expect(button).toHaveAttribute("aria-pressed", "true");
+        if (touch) await page.touchscreen.tap(x, y);
+        else await page.mouse.dblclick(x, y);
         const marker = canvas.locator(`.session-tactical-${tool}`);
         await expect(marker.locator("svg")).toBeVisible();
         const placed = await read(page);
@@ -171,6 +169,46 @@ for (const touch of [false, true]) {
     });
   });
 }
+
+test.describe("touch tool changes", () => {
+  test.use({ hasTouch: true });
+  test("a tap without a follow-up click switches from hurdle to ladder before the next placement", async ({ page }) => {
+    const board = await openBoard(page);
+    const hurdle = board.locator('[data-session-tactical-tool="hurdle"]');
+    const ladder = board.locator('[data-session-tactical-tool="ladder"]');
+    const activations = await page.evaluateHandle(() => {
+      const tools = [];
+      document.addEventListener("click", event => {
+        const button = event.target.closest("[data-session-tactical-tool]");
+        if (button) tools.push(button.dataset.sessionTacticalTool);
+      }, true);
+      return tools;
+    });
+    const canvas = board.locator("[data-session-tactical-canvas]");
+    const bounds = await board.locator("[data-session-tactical-canvas-wrap]").boundingBox();
+    const place = fraction => page.touchscreen.tap(bounds.x + bounds.width * fraction, bounds.y + bounds.height / 2);
+    await hurdle.tap();
+    await place(.32);
+    await expect(canvas.locator(".session-tactical-hurdle")).toHaveCount(1);
+
+    // Browsers can omit the compatibility click after a touch gesture.
+    await ladder.evaluate(button => button.addEventListener("touchend", event => event.preventDefault(),
+      { once: true, passive: false }));
+    await ladder.tap();
+    await place(.67);
+    expect((await read(page)).map(item => item.label)).toEqual(["Hurdle", "Agility ladder"]);
+    await expect(ladder).toHaveAttribute("aria-pressed", "true");
+    await expect(canvas.locator(".session-tactical-ladder svg")).toHaveCount(1);
+
+    const session = await page.context().newCDPSession(page);
+    const box = await hurdle.boundingBox();
+    await drag(page, session, box.x + box.width / 2, box.y + box.height / 2, 0, -80);
+    await expect(ladder).toHaveAttribute("aria-pressed", "true");
+    await hurdle.press("Enter");
+    await expect(hurdle).toHaveAttribute("aria-pressed", "true");
+    expect(await activations.jsonValue()).toEqual(["hurdle", "ladder", "hurdle"]);
+  });
+});
 
 test("double-clicking a player opens number choices and keeps the inspector in sync", async ({ page }) => {
   const board = await openBoard(page);

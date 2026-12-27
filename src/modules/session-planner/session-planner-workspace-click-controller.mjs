@@ -1,3 +1,44 @@
+// A browser can skip the compatibility click after a touch drag on the pitch.
+// Complete a tap ourselves, routing it through the same button as mouse and keyboard.
+function bindTacticalToolTaps(workspace) {
+  let gesture;
+  function cancel() {
+    gesture?.abort();
+    gesture = null;
+  }
+
+  function start(event) {
+    cancel();
+    const button = event.target.closest?.("[data-session-tactical-tool]");
+    if (!button || button.disabled || event.touches.length !== 1) return;
+    const first = event.touches[0];
+    const withinTap = point => point?.identifier === first.identifier
+      && Math.hypot(point.clientX - first.clientX, point.clientY - first.clientY) <= 10;
+    gesture = new AbortController();
+    const { signal } = gesture;
+    button.addEventListener("pointercancel", cancel, { signal });
+    button.addEventListener("touchcancel", cancel, { signal });
+    button.addEventListener("contextmenu", cancel, { signal });
+    button.addEventListener("touchmove", move => {
+      if (!withinTap(move.touches[0])) cancel();
+    }, { signal, passive: true });
+    button.addEventListener("touchend", end => {
+      cancel();
+      const point = end.changedTouches[0];
+      if (end.touches.length || !withinTap(point) || !workspace.contains(button)) return;
+      if (!button.contains(button.ownerDocument.elementFromPoint(point.clientX, point.clientY))) return;
+      end.preventDefault();
+      button.click();
+    }, { signal, passive: false });
+  }
+
+  workspace?.addEventListener?.("touchstart", start, { passive: true });
+  return () => {
+    cancel();
+    workspace?.removeEventListener?.("touchstart", start);
+  };
+}
+
 export function bindSessionPlannerWorkspaceClickController(deps = {}) {
   const {
     workspaceElement,
@@ -276,9 +317,13 @@ export function bindSessionPlannerWorkspaceClickController(deps = {}) {
     callIfClosest(event, "[data-session-library-archive-view]", (el) => updateLibraryArchiveView(el.dataset.sessionLibraryArchiveView));
   }
 
+  const unbindToolTaps = bindTacticalToolTaps(workspaceElement);
   workspaceElement?.addEventListener?.("click", handleClick);
   return {
     handleClick,
-    unbind: () => workspaceElement?.removeEventListener?.("click", handleClick),
+    unbind() {
+      unbindToolTaps();
+      workspaceElement?.removeEventListener?.("click", handleClick);
+    },
   };
 }

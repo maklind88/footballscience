@@ -1,3 +1,4 @@
+import { playerPortraitUrl } from "../../core/player-portrait.mjs";
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 import { homeIcon } from "./home-icons.mjs";
 
@@ -14,7 +15,7 @@ function getBirthdayInitials(item = {}) {
 }
 
 export function renderBirthdayAvatar(item = {}, className = "dashboard-birthday-avatar") {
-  const photoUrl = String(item.photoUrl || "").trim();
+  const photoUrl = playerPortraitUrl(item);
   const image = photoUrl ? `<img src="${escapeHtml(photoUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer"
     onerror="this.hidden=true;this.parentElement.classList.replace('has-photo','is-initials')">` : "";
   return `<span class="${escapeHtml(className)} ${photoUrl ? "has-photo" : "is-initials"}" aria-hidden="true">

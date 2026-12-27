@@ -1,3 +1,4 @@
+import { playerPortraitUrl } from "../../core/player-portrait.mjs";
 import { gameplanCommandPhases, getGameplanPhaseLabel } from "./gameplan-preparation-selectors.mjs";
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 
@@ -12,7 +13,7 @@ function getInitials(name = "") {
 }
 
 function renderAvatar(player = {}, escapeHtml = String, className = "gp-command-avatar") {
-  const photoUrl = String(player.photoUrl || "").trim();
+  const photoUrl = playerPortraitUrl(player);
   const name = player.name || "Player";
   return `
     <span class="${className}${photoUrl ? " has-photo" : ""}" aria-hidden="true">

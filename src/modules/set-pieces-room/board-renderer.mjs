@@ -1,3 +1,5 @@
+import { playerPortraitUrl } from "../../core/player-portrait.mjs";
+import { getSetPiecePlayerPhotoUrl } from "./player-labels.mjs";
 import {
   getSetPieceElementTransform,
   getSetPiecePitchLayoutAspect,
@@ -167,7 +169,7 @@ function renderElement(element = {}, options = {}) {
       ${selected ? '<circle r=".82" class="spr-selection-ring"></circle>' : ""}
     </g>`;
   }
-  const photoUrl = String(element.photoUrl || "").trim();
+  const photoUrl = getSetPiecePlayerPhotoUrl({ photoUrl: playerPortraitUrl(element) });
   const playerMarkerMode = options.playerMarkerMode === "initials" ? "initials" : "photo";
   const showPhoto = playerMarkerMode === "photo" && Boolean(photoUrl);
   const avatarClipId = `${options.markerPrefix || "spr-board"}-home-avatar-clip`;

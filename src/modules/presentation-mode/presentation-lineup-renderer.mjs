@@ -1,3 +1,4 @@
+import { playerPortraitUrl } from "../../core/player-portrait.mjs";
 import { normalizeHexColor } from "./presentation-style-values.mjs";
 
 export function createPresentationLineupRenderer({ escapeHtml, getInitials, renderEditableElement, renderSlideFrame }) {
@@ -40,7 +41,7 @@ export function createPresentationLineupRenderer({ escapeHtml, getInitials, rend
   }
 
   function renderLineupAvatar(player = {}, className = "presentation-lineup-avatar") {
-    const photoUrl = String(player.photoUrl || player.avatarUrl || player.imageUrl || "").trim();
+    const photoUrl = playerPortraitUrl(player, player.photoUrl || player.avatarUrl || player.imageUrl);
     const label = String(player.name || "Player").trim();
     if (photoUrl) {
       return `

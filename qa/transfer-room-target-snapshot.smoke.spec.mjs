@@ -236,7 +236,8 @@ async function seedTransferRoomTarget(page) {
               name: "Incomplete Target",
               club: "Gate FC",
               position: "FW",
-              age: "22",
+              age: "0",
+              facts: [{ label: "Age", value: "0 yrs" }],
               league: "NWSL",
               season: "2026",
               fit: "P72",
@@ -391,6 +392,12 @@ test("Transfer Room opens a saved target profile without loading scouting databa
   const mayaTargetCard = page.locator('[data-transfer-target-card="qa-target-snapshot-1"]');
   await expect(mayaTargetCard).toContainText("Maya Snapshot");
   await expect(mayaTargetCard).toContainText("Confirm agent availability");
+  await page.locator('[data-transfer-open-target-profile="qa-target-incomplete"]').first().click();
+  const incompleteFacts = page.locator(".transfer-room-target-profile-dialog .transfer-room-target-profile-facts");
+  await expect(incompleteFacts).toContainText("Gate FC");
+  await expect(incompleteFacts.getByText("Age", { exact: true })).toHaveCount(0);
+  expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).targetSnapshots["qa-target-incomplete"].age, transferRoomKey)).toBe("0");
+  await page.locator("[data-transfer-close-target-profile]").click();
   const capLogic = page.locator(".transfer-room-cap-logic").first();
   await expect(capLogic).toContainText("Current cap");
   await expect(capLogic.locator('[data-transfer-cap-card="currentCap"]')).toContainText("$3,650,000");
@@ -551,6 +558,7 @@ test("Transfer Room opens a saved target profile without loading scouting databa
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("Maya Snapshot");
   await expect(dialog).toContainText("Snapshot United");
+  await expect(dialog.locator(".transfer-room-target-profile-facts").getByText("24", { exact: true })).toBeVisible();
   await page.locator('[data-transfer-close-target-profile]').click();
   const auditPanel = page.locator(".transfer-room-audit").first();
   await expect(auditPanel).toContainText("Latest activity");

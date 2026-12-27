@@ -1,3 +1,5 @@
+import { playerPortraitUrl } from "../../core/player-portrait.mjs";
+
 function getLoadMeterModel(value = "") {
   const label = String(value || "").trim() || "Not set";
   const key = label.toLowerCase();
@@ -172,7 +174,7 @@ export function createPresentationOverviewRenderer({
   }
 
   function renderRecommendationAvatar(player = {}) {
-    const photoUrl = String(player.photoUrl || player.avatarUrl || player.imageUrl || "").trim();
+    const photoUrl = playerPortraitUrl(player, player.photoUrl || player.avatarUrl || player.imageUrl);
     const label = String(player.name || "Player").trim();
     if (photoUrl) {
       return `

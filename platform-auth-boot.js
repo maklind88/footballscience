@@ -2000,10 +2000,14 @@ async function getActiveAccessToken() {
             SESSION_PLANNER_LOCAL_UI_FIELDS
           ).value;
         } else if (!options.forceApply && key === PLAYER_PROFILES_STATE_KEY) {
-          const mergedValue = mergeCentralStateMediaValues(window.localStorage.getItem(key), value);
-          valueToApply = mergedValue.value;
-          if (mergedValue.changed && canAutomaticallyWrite) {
-            writeBackEntries.push([key, valueToApply]);
+          // An empty team photo may be an intentional removal. A browser copy
+          // can belong to a different team. Keep conflicting media on disk for
+          // recovery, but never promote it to a profile edit during a read.
+          const disk = nativeLocalStorageGetItem?.call(window.localStorage, key);
+          if (disk && disk !== value && mergeCentralStateMediaValues(disk, value).changed) {
+            useBudgetedRead(key, value, getCentralReadScope());
+            hydratedRevisionEntries.push([key, metadataEntry]);
+            return;
           }
         } else if (key === MEDICAL_TEAM_STATE_KEY) {
           const localValue = window.localStorage.getItem(key);

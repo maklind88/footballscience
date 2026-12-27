@@ -1,3 +1,5 @@
+import { playerPortraitUrl } from "../../core/player-portrait.mjs";
+import { getSetPiecePlayerPhotoUrl } from "./player-labels.mjs";
 import { setPiecePlayerMarkerModeOptions } from "./constants.mjs";
 import { escapeSetPieceHtml } from "./board-renderer.mjs";
 
@@ -5,7 +7,7 @@ const MENU_SELECTOR = "[data-set-piece-player-marker-menu]";
 
 function renderMarkerPreview(mode, player = {}) {
   const label = escapeSetPieceHtml(player.label || "P");
-  const photoUrl = String(player.photoUrl || "").trim();
+  const photoUrl = getSetPiecePlayerPhotoUrl({ photoUrl: playerPortraitUrl(player) });
   if (mode === "photo" && photoUrl) {
     return `<span class="spr-player-marker-menu-preview is-photo"><img src="${escapeSetPieceHtml(photoUrl)}" alt=""></span>`;
   }

@@ -36,12 +36,14 @@ function normalizeDateValue(value = "") {
 }
 
 function normalizeAgeValue(value = "") {
-  const number = Number(String(value ?? "").trim());
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  const number = Number(raw);
   if (!Number.isFinite(number)) {
     return "";
   }
   const age = Math.floor(number);
-  return age >= 0 && age <= 99 ? String(age) : "";
+  return age > 0 && age <= 99 ? String(age) : "";
 }
 
 function isUuid(value = "") {
@@ -242,7 +244,7 @@ function getRowBirthDate(row = {}) {
 
 function getRowAge(row = {}) {
   const metadata = row?.metadata && typeof row.metadata === "object" ? row.metadata : {};
-  return normalizeAgeValue(metadata.age || metadata.playerAge || metadata.player_age);
+  return normalizeAgeValue(metadata.age) || normalizeAgeValue(metadata.playerAge) || normalizeAgeValue(metadata.player_age);
 }
 
 function matchSquadAgeCandidatesToRows(candidates = [], rows = []) {

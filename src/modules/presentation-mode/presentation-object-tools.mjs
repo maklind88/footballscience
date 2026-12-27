@@ -1,10 +1,18 @@
+import { playerPortraitUrl } from "../../core/player-portrait.mjs";
 import { renderMotionPanel } from "./presentation-motion-panel.mjs";
 import { renderPlayerLibrary, filterPlayerLibrary } from "./presentation-player-library.mjs";
 import { assetByType } from "./presentation-asset-catalog.mjs";
 import { normalizeMotion, motionTimeline } from './presentation-motion.mjs';
 export function presentationPlayers(state = {}) {
   return (Array.isArray(state.players) ? state.players : []).filter(p => p?.id && !p.archivedAt && p.countsInSquad !== false && (!p.rosterType || p.rosterType === 'squad'))
-    .map(p => ({ id: String(p.id), name: String(p.name || 'Player'), photoUrl: /^(https?:\/\/|\/[^/]|assets\/|data:image\/(?:png|jpeg|webp|gif|avif);base64,)/i.test(p.photoUrl || '') ? p.photoUrl : '' }));
+    .map(p => {
+      const photoUrl = playerPortraitUrl(p, p.photoUrl);
+      return {
+        id: String(p.id),
+        name: String(p.name || 'Player'),
+        photoUrl: /^(https?:\/\/|\/[^/]|assets\/|data:image\/(?:png|jpeg|webp|gif|avif);base64,)/i.test(photoUrl) ? photoUrl : '',
+      };
+    });
 }
 export function renderObjectTools(model, popover) {
   const players = model.presentationPlayers || [];

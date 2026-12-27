@@ -1,3 +1,4 @@
+import { playerPortraitUrl } from "../../core/player-portrait.mjs";
 const filters = { all: "All", new: "New", "follow-up": "Follow-up", acknowledged: "Acknowledged", reviewed: "Reviewed" };
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" });
@@ -17,8 +18,9 @@ function playerAvatar(doc, name, player) {
   const avatar = node(doc, "span", "medical-inbox-avatar", initials);
   avatar.setAttribute("aria-hidden", "true");
   // Keep third-party image requests out of the report queue.
-  if (player?.photoUrl && URL.canParse?.(player.photoUrl, doc.baseURI)) {
-    const source = new URL(player.photoUrl, doc.baseURI);
+  const photoUrl = playerPortraitUrl(player);
+  if (photoUrl && URL.canParse?.(photoUrl, doc.baseURI)) {
+    const source = new URL(photoUrl, doc.baseURI);
     if (source.origin !== doc.location.origin && !source.href.startsWith("data:image/")) return avatar;
     const photo = node(doc, "img");
     photo.alt = "";

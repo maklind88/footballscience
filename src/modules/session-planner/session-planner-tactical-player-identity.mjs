@@ -1,3 +1,4 @@
+import { playerPortraitUrl } from "../../core/player-portrait.mjs";
 import { createArchivedPlayerVisibility } from "../squad/archived-player-visibility.mjs";
 const playerTypes = new Set(["blue-player", "red-player", "neutral-player"]);
 export const isTacticalRosterPlayer = (element) => playerTypes.has(element?.type);
@@ -56,7 +57,7 @@ export function getTacticalPlayerDisplay(element) {
     label: playerIdentity && playerDisplay !== "number" ? playerIdentity.initials
       : number || playerIdentity?.number || playerIdentity?.initials || "",
     name: playerIdentity?.name || "",
-    photoUrl: playerDisplay === "photo" ? playerIdentity?.photoUrl || "" : "",
+    photoUrl: playerDisplay === "photo" ? normalizeTacticalPlayerPhoto(playerPortraitUrl(playerIdentity)) : "",
     linked: Boolean(playerIdentity),
   };
 }

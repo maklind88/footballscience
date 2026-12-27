@@ -8,7 +8,9 @@ function httpsPhotoUrl(value, limit) {
   const url = value.trim();
   if (url.length > limit || !/^https:\/\//i.test(url) || /[\s\u0000-\u001f\u007f]/.test(url)) return "";
   try {
-    const { username, password } = new URL(url);
+    const { username, password, hostname, pathname } = new URL(url);
+    // FS Player clients also consume this projection outside the staff web app.
+    if (hostname === "images.nccourage.com" && /\/players\/Roster%20Graphics\//i.test(pathname)) return "";
     return username || password ? "" : url;
   } catch {
     return "";

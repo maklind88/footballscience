@@ -69,14 +69,17 @@ export function createPlayerProfileAgeHelpers(options = {}) {
   }
 
   function getPlayerProfileDisplayAgeValue(player = {}, referenceDate = new Date()) {
+    // Older caches can contain "0" for an unknown age. Never rewrite the source profile.
+    const displayAge = (source) => {
+      const age = getPlayerProfileAgeValue(source, referenceDate);
+      return age === "0" ? "" : age;
+    };
     const directBirthDate = getPlayerProfileBirthDateValue(player);
-    if (directBirthDate) return getPlayerProfileAgeValue({ birthDate: directBirthDate }, referenceDate);
+    if (directBirthDate) return displayAge({ birthDate: directBirthDate });
     const cachedAge = getAgeCacheEntry(player);
     const cachedBirthDate = normalizePlayerProfileBirthDate(cachedAge?.birthDate);
-    if (cachedBirthDate) return getPlayerProfileAgeValue({ birthDate: cachedBirthDate }, referenceDate);
-    const directAge = normalizePlayerProfileAgeValue(player.age ?? player.playerAge);
-    if (directAge) return directAge;
-    return cachedAge ? getPlayerProfileAgeValue({ age: cachedAge.age }, referenceDate) : "";
+    if (cachedBirthDate) return displayAge({ birthDate: cachedBirthDate });
+    return displayAge(player) || displayAge({ age: cachedAge?.age });
   }
 
   function getPlayerProfileDisplayBirthDateValue(player = {}) {

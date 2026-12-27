@@ -1,3 +1,4 @@
+import { playerPortraitUrl } from "../../core/player-portrait.mjs";
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 
 const defaultParseScheduleDateValue = (value) => new Date(value);
@@ -44,10 +45,12 @@ export function createMedicalDisplayHelpers(options = {}) {
   }
 
   function renderMedicalPlayerAvatar(player, className = "medical-player-avatar") {
-    if (player?.photoUrl) {
+    const photoUrl = playerPortraitUrl(player);
+    if (photoUrl) {
       return `
 <span class="${className} has-photo">
-<img src="${escapeHtml(player.photoUrl)}" alt="${escapeHtml(player.name)}" loading="lazy" />
+<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(player.name)}" loading="lazy" data-initials="${escapeHtml(getMedicalPlayerInitials(player))}"
+  onerror="this.parentElement.classList.remove('has-photo');this.replaceWith(this.dataset.initials)" />
 </span>
 `;
     }

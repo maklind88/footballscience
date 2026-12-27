@@ -462,7 +462,7 @@ export function renderScoutingComparisonWorkspace(deps = {}) {
                         .map(
                           (entry) => `
                             <span>
-                              ${Number.isFinite(entry.value) ? escapeHtml(formatScoutingNumber(entry.value)) : "n/a"}
+                              ${Number.isFinite(entry.value) && (tableMetric.metricId !== "age" || entry.value > 0) ? escapeHtml(formatScoutingNumber(entry.value)) : "n/a"}
                               ${!canScoreCompare ? "" : Number.isFinite(entry.percentile)
                                 ? `<em>P${escapeHtml(entry.percentile)}</em><progress aria-hidden="true" max="100" value="${entry.percentile}"></progress>`
                                 : "<em>No data</em>"}

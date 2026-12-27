@@ -1,3 +1,5 @@
+import { playerPortraitUrl } from "../../core/player-portrait.mjs";
+
 function getInitials(name = "Player") {
   return String(name || "Player")
     .trim()
@@ -10,7 +12,7 @@ function getInitials(name = "Player") {
 }
 
 function renderAvatar(escapeHtml, player = {}, className = "") {
-  const photoUrl = String(player.photoUrl || "").trim();
+  const photoUrl = playerPortraitUrl(player, player.photoUrl);
   return `
     <span class="presentation-leaderboard-avatar${className ? ` ${className}` : ""}${photoUrl ? " has-photo" : ""}">
       <span class="presentation-leaderboard-avatar-initials" aria-hidden="true">${escapeHtml(getInitials(player.name))}</span>

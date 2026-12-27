@@ -356,6 +356,7 @@ test("Scouting lists reveal later players and Compare shows facts without rankin
     lists: [{ id: "qa-watch", name: "QA Watch", recordIds: ids }],
     playerSnapshots: Object.fromEntries(ids.map((recordId, index) => [recordId, {
       recordId, name: `Player ${index + 1}`, club: "Bay FC", season: "2026", position: "RW", minutes: String(120 + index),
+      age: index === 0 ? "0" : "24",
     }])),
   });
   await page.goto("/?workspace=scouting");
@@ -375,6 +376,9 @@ test("Scouting lists reveal later players and Compare shows facts without rankin
   await expect(table).toContainText("120");
   await expect(table).toContainText("121");
   await expect(table).not.toContainText("Winner");
+  const ages = table.locator(".scouting-comparison-table-row").filter({ hasText: "Age" });
+  await expect(ages.locator("span")).toHaveText(["n/a", "24"]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("football-scouting-v1")).playerSnapshots["qa-p1"].age)).toBe("0");
   await expect(table.locator(".scouting-comparison-table-row").filter({ hasText: "Matches" })).toContainText("n/a");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(table).toBeInViewport();

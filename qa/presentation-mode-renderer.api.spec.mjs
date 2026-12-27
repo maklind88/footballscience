@@ -143,6 +143,19 @@ test("birthday slide builder is deterministic, date-bound and Team Meeting only"
   ).toBeNull();
 });
 
+test("Birthday slides celebrate players with unknown ages without claiming they turn zero", () => {
+  const dateValue = "2026-09-12";
+  const items = [null, "", "0", 25].map((turningAge, index) => ({
+    name: `Player ${index + 1}`, nextBirthday: dateValue, daysUntil: 0, turningAge,
+  }));
+  const slide = createPresentationBirthdaySlide({ dateValue, birthdayCalendar: { items } });
+  const html = createPresentationModeRenderer().renderInfoSlide({}, slide);
+  expect(slide.infoSlide.body).toContain("Player 1 celebrates today.");
+  expect(html).not.toMatch(/turns 0/i);
+  expect(html).toContain("Birthday player");
+  expect(html).toContain("Turns 25");
+});
+
 test("Team Meeting pins a read-only birthday slide after cover without persisting it", () => {
   const storage = new Map();
   const writes = [];

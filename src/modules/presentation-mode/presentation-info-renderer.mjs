@@ -1,4 +1,6 @@
+import { playerPortraitUrl } from "../../core/player-portrait.mjs";
 import { renderBuildUp } from "./presentation-build-up.mjs";
+import { normalizeBirthdayAge } from "./presentation-birthday-slide.mjs";
 import { normalizePresentationSlideStyle } from "./presentation-mode-themes.mjs";
 import {
   normalizeFontSize,
@@ -128,8 +130,8 @@ export function createPresentationInfoRenderer({
 
   function renderBirthdayPlayer(player = {}, index = 0) {
     const name = String(player.name || "Player").trim() || "Player";
-    const photoUrl = String(player.photoUrl || "").trim();
-    const age = Number.isInteger(Number(player.turningAge)) ? Number(player.turningAge) : null;
+    const photoUrl = playerPortraitUrl(player, player.photoUrl);
+    const age = normalizeBirthdayAge(player.turningAge);
     const playerClass = photoUrl ? "has-photo" : "is-fallback";
     return `
       <figure class="presentation-birthday-player${index === 0 ? " is-primary" : ""}">

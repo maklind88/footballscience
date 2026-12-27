@@ -1,9 +1,10 @@
+import { playerPortraitUrl, portraitSource } from "../../core/player-portrait.mjs";
 import { escapeLeaderboardHtml, getLeaderboardInitials, normalizeLeaderboardText } from "./leaderboard-helpers.mjs";
 
 const maxLeaderboardProfilePhotoLength = 900000;
 
 function normalizeLeaderboardPhotoUrl(value = "") {
-  const photoUrl = String(value ?? "").trim();
+  const photoUrl = portraitSource(value);
   if (!photoUrl || photoUrl.length > maxLeaderboardProfilePhotoLength) return "";
   if (/^data:image\/(?:avif|gif|jpe?g|png|webp);base64,[a-z0-9+/]+=*$/i.test(photoUrl)) {
     // The current roster projection used to cut inline images at exactly 1,800
@@ -42,7 +43,7 @@ export function resolveLeaderboardProfilePhoto(player = {}, context = {}) {
 
 export function renderLeaderboardAvatar(player = {}, className = "leaderboard-avatar") {
   const name = normalizeLeaderboardText(player.name || player.playerName || "Player", 120);
-  const photoUrl = normalizeLeaderboardPhotoUrl(player.photoUrl);
+  const photoUrl = normalizeLeaderboardPhotoUrl(playerPortraitUrl(player));
   const initials = getLeaderboardInitials(name);
   return `
     <span class="${escapeLeaderboardHtml(className)}${photoUrl ? " has-photo" : ""}" aria-hidden="true">

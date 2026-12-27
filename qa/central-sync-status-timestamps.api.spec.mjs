@@ -28,6 +28,8 @@ function createProfileRefreshHarness(options = {}) {
   const context = {
     authState, Headers, API_ADMIN_USERS: "/api/admin-users",
     currentUserProfileRefresh: null, userCacheRefresh: null,
+    verifiedStorageAdmin: "", normalizeRoleForAuth: (role, fallback) => role || fallback,
+    storageAdminKey: () => "", // This harness only refreshes coach and medical users.
     profileReverificationNeeded: options.profileReverificationNeeded ?? false,
     workspacePreviewOwnerId: options.workspacePreviewOwnerId ?? "",
     SESSION_RESTORE_ERROR: "Session verification required",

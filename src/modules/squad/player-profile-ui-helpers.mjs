@@ -1,3 +1,4 @@
+import { playerPortraitUrl } from "../../core/player-portrait.mjs";
 import { normalizePlayerProfileNumber } from "./player-profile-helpers.mjs";
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 
@@ -181,6 +182,7 @@ export function getPlayerProfileCompleteness(player = {}) {
 }
 
 export function renderPlayerProfileAvatar(player = {}, className = "player-profile-avatar") {
+  const photoUrl = playerPortraitUrl(player);
   const initials = String(player.name || "")
     .split(/\s+/)
     .map((part) => part[0])
@@ -188,8 +190,9 @@ export function renderPlayerProfileAvatar(player = {}, className = "player-profi
     .slice(0, 2)
     .toUpperCase();
   return `
-    <span class="${className}${player.photoUrl ? " has-photo" : ""}">
-      ${player.photoUrl ? `<img src="${escapeHtml(player.photoUrl)}" alt="" loading="lazy" />` : escapeHtml(initials)}
+    <span class="${className}${photoUrl ? " has-photo" : ""}">
+      ${photoUrl ? `<img src="${escapeHtml(photoUrl)}" alt="" loading="lazy" data-initials="${escapeHtml(initials)}"
+        onerror="this.parentElement.classList.remove('has-photo');this.replaceWith(this.dataset.initials)" />` : escapeHtml(initials)}
     </span>
   `;
 }
@@ -199,7 +202,7 @@ export function renderPlayerProfileAvatarUpload(player = {}, canEdit = false) {
   if (!canEdit) {
     return avatar;
   }
-  const label = player.photoUrl ? "Change player image" : "Upload player image";
+  const label = playerPortraitUrl(player) ? "Change player image" : "Upload player image";
   return `
     <label class="squad-profile-avatar-upload" title="${escapeHtml(label)}">
       ${avatar}

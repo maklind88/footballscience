@@ -1,3 +1,4 @@
+import { portraitSource } from "../../core/player-portrait.mjs";
 import { dateLabel } from "../performance/performance-overview.mjs";
 
 const format = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
@@ -26,7 +27,8 @@ function metricList(fields) {
   return details;
 }
 
-export function renderIdentity({ name = "", team = "", imageUrl = "" } = {}) {
+export function renderIdentity({ name = "", team = "", imageUrl: source = "" } = {}) {
+  const imageUrl = portraitSource(source);
   const identity = element("div");
   identity.className = "identity";
   if (imageUrl || name) {

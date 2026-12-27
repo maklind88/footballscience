@@ -1,6 +1,6 @@
-function normalizeAge(value) {
+export function normalizeBirthdayAge(value) {
   const age = Number(value);
-  return Number.isInteger(age) && age >= 0 && age <= 120 ? age : null;
+  return Number.isInteger(age) && age > 0 && age <= 120 ? age : null;
 }
 
 function getBirthdayItemsForDate(calendar = {}, dateValue = "") {
@@ -21,7 +21,7 @@ function getBirthdayItemsForDate(calendar = {}, dateValue = "") {
 
 function getBirthdayLine(item = {}) {
   const name = String(item.name || "Player").trim() || "Player";
-  const age = normalizeAge(item.turningAge);
+  const age = normalizeBirthdayAge(item.turningAge);
   return age === null ? `${name} celebrates today.` : `${name} turns ${age} today.`;
 }
 
@@ -43,7 +43,7 @@ export function createPresentationBirthdaySlide({ birthdayCalendar = {}, dateVal
     id: String(item.id || "").trim(),
     name: String(item.name || "Player").trim() || "Player",
     photoUrl: String(item.photoUrl || "").trim(),
-    turningAge: normalizeAge(item.turningAge),
+    turningAge: normalizeBirthdayAge(item.turningAge),
   }));
   const id = `system-birthday-${dateValue}`;
   const style = {

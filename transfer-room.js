@@ -1,3 +1,4 @@
+import { portraitSource } from "./src/core/player-portrait.mjs";
 import { getTransferRoomTargetStageGateIssues, transferRoomApprovalRoles } from "./transfer-room-state.js";
 import { renderWorkspaceTopCardIdentity } from "./src/modules/platform/workspace-top-card.mjs";
 
@@ -1503,7 +1504,7 @@ function renderTargetCard(plan) {
   return `
     <article class="transfer-room-target-card is-${escapeHtml(readiness.tone)}" data-transfer-target-card="${escapeHtml(plan.recordId)}" data-transfer-target-stage="${escapeHtml(pipelineStage.id)}">
       <div class="transfer-room-target-card-head">
-        <div class="transfer-room-target-avatar">${snapshot.imageUrl ? `<img src="${escapeHtml(snapshot.imageUrl)}" alt="" />` : escapeHtml((plan.name || snapshot.name || "T").slice(0, 1))}</div>
+        <div class="transfer-room-target-avatar">${portraitSource(snapshot.imageUrl) ? `<img src="${escapeHtml(snapshot.imageUrl)}" alt="" />` : escapeHtml((plan.name || snapshot.name || "T").slice(0, 1))}</div>
         <div>
           <strong>${escapeHtml(getTargetDisplayName(plan, snapshot))}</strong>
           <span>${escapeHtml([plan.position || snapshot.position, plan.club || snapshot.club].filter(Boolean).join(" / ") || "Scouted player")}</span>
@@ -1683,6 +1684,8 @@ function getTargetProfileFacts(plan = {}, snapshot = {}) {
     .filter((fact) => fact.label && fact.value)
     .filter((fact) => {
       const key = fact.label.toLowerCase();
+      // A legacy snapshot may supply both a raw age and a formatted "0 yrs" fact.
+      if (key === "age" && Number.parseFloat(fact.value) === 0) return false;
       if (seenLabels.has(key)) {
         return false;
       }
@@ -1851,7 +1854,7 @@ function renderTargetProfileModal() {
       <article class="transfer-room-target-profile-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(`${name} transfer target profile`)}">
         <header class="transfer-room-target-profile-head">
           <div class="transfer-room-target-profile-avatar">
-            ${snapshot.imageUrl ? `<img src="${escapeHtml(snapshot.imageUrl)}" alt="" />` : escapeHtml(getTargetProfileInitials(name))}
+            ${portraitSource(snapshot.imageUrl) ? `<img src="${escapeHtml(snapshot.imageUrl)}" alt="" />` : escapeHtml(getTargetProfileInitials(name))}
           </div>
           <div>
             <p>Saved target snapshot</p>

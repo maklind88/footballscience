@@ -1,3 +1,4 @@
+import { portraitSource } from "./src/core/player-portrait.mjs";
 import { renderWorkspaceTopCardIdentity } from "./src/modules/platform/workspace-top-card.mjs";
 import { getTopIconSvg } from "./top-icons.js";
 import { squadName, squadPortrait } from "./src/modules/scouting/scouting-lineup.mjs";
@@ -4311,7 +4312,7 @@ function getScoutingRecordInitials(record) {
   return `${parts[0]}${parts[1]}`;
 }
 function renderScoutingRecordAvatar(record) {
-  const imageUrl = getScoutingRecordImageUrl(record);
+  const imageUrl = portraitSource(getScoutingRecordImageUrl(record));
   const initials = getScoutingRecordInitials(record);
   return imageUrl
     ? `<span class="scouting-record-avatar">
@@ -7694,7 +7695,7 @@ function renderScoutingCompareSetMatrix(records = [], state = ensureScoutingStat
                 <span>${escapeHtml(`${row.intelligence.confidence.label} ${row.intelligence.confidence.score}/99`)}</span>
                 <span>${escapeHtml(`${row.intelligence.floor.label} ${Number.isFinite(row.roleFloor) ? `P${row.roleFloor}` : "n/a"}`)}</span>
                 <span>${escapeHtml(row.topDriver ? `${row.topDriver.label} P${row.topDriver.percentile}` : "No top driver")}</span>
-                <span>${escapeHtml(`${formatScoutingNumber(row.minutes)} min / ${Number.isFinite(row.age) ? `${formatScoutingNumber(row.age)} yrs` : "age n/a"}`)}</span>
+                <span>${escapeHtml(`${formatScoutingNumber(row.minutes)} min / ${row.age > 0 ? `${formatScoutingNumber(row.age)} yrs` : "age n/a"}`)}</span>
                 <span>${escapeHtml(`${row.dueKnown}/${row.dueTotal} DD known`)}</span>
                 <em>${escapeHtml(badges.length ? badges.join(" / ") : row.intelligence.risk.label)}</em>
               </button>
@@ -8075,7 +8076,7 @@ function renderScoutingMarketRadar(records) {
     {
       label: "Breakout watch",
       record: [...candidatePool]
-        .filter((item) => Number.isFinite(item.age) && item.age <= 23 && Number.isFinite(item.fit))
+        .filter((item) => item.age > 0 && item.age <= 23 && Number.isFinite(item.fit))
         .sort((a, b) => b.fit - a.fit || a.age - b.age)[0],
       detail: (item) => `${formatScoutingNumber(item.age)} yrs / P${item.fit}`,
     },
@@ -10650,7 +10651,7 @@ function renderScoutingTargetCard(target) {
   const targetRoleFit = record ? getScoutingRoleFitScore(record) : null;
   const bestSignal = record ? getScoutingBestSignal(record) : null;
   const minutes = record ? getScoutingRecordMinutes(record) : 0;
-  const age = target?.age || "";
+  const age = Number(target?.age) > 0 ? target.age : "";
   const isListBacked = Boolean(target?.isListBacked);
   return `
     <article class="scouting-target-card${isListBacked ? " is-list-backed" : ""}" draggable="${isListBacked ? "false" : "true"}" ${isListBacked ? "" : `data-scouting-drag-target="${escapeHtml(target.id)}"`}>
@@ -10658,7 +10659,7 @@ function renderScoutingTargetCard(target) {
         <strong>${escapeHtml(recordName)}</strong>
         <span>${escapeHtml(isListBacked ? target.sourceLabel || "Saved list" : slot ? slot.label : "Open")}</span>
       </div>
-      <p class="scouting-note-line">${escapeHtml(recordClub)} · ${escapeHtml(target.position || "Unknown position")} · ${age ? `${escapeHtml(age)} yrs` : ""} · ${formatScoutingNumber(minutes)} min</p>
+      <p class="scouting-note-line">${escapeHtml(recordClub)} · ${escapeHtml(target.position || "Unknown position")}${age ? ` · ${escapeHtml(age)} yrs` : ""} · ${formatScoutingNumber(minutes)} min</p>
       <p class="scouting-fit-line">${escapeHtml(target.fit || "n/a")} · ${escapeHtml(slot ? slot.position : "Open role")} · ${record ? `${escapeHtml(getScoutingRoleFitLabel(targetRoleFit))}` : "No profile score"}</p>
       <p class="scouting-note-line">${escapeHtml(target.notes || "No notes yet")}</p>
       <p class="scouting-note-line">${escapeHtml(bestSignal ? `${bestSignal.metric.label} · P${bestSignal.percentile}` : target.signalLabel ? `${target.signalLabel} · P${target.signalPercentile || "-"}` : target.fit ? `Status: ${target.fit}` : "No standout signal")}</p>
@@ -12319,7 +12320,7 @@ function renderScoutingDatabaseIntelligenceBriefLite(records = [], state = ensur
   const visibleRecords = records.slice(0, SCOUTING_ADVANCED_PANEL_RECORD_LIMIT);
   const minutesLeader = [...visibleRecords].sort((a, b) => getScoutingRecordMinutes(b) - getScoutingRecordMinutes(a))[0] || null;
   const youngest = [...visibleRecords]
-    .filter((record) => Number.isFinite(getScoutingRecordAge(record)))
+    .filter((record) => getScoutingRecordAge(record) > 0)
     .sort((a, b) => getScoutingRecordAge(a) - getScoutingRecordAge(b))[0] || null;
   const compareRecord = getScoutingCompareRecordIds(state).map((recordId) => getScoutingStoredPlayerRecord(recordId, state)).filter(Boolean)[0] || null;
   const cards = [
@@ -12406,7 +12407,7 @@ function renderScoutingDatabaseActionQueueLite(records = []) {
                       <span>Open player review</span>
                       <strong>${escapeHtml(getScoutingRecordName(item.record))}</strong>
                       <em>${escapeHtml(`${getScoutingRecordPosition(item.record) || "Position n/a"} / ${getScoutingRecordTeam(item.record) || "club n/a"}`)}</em>
-                      <small>${escapeHtml(`${formatScoutingNumber(item.minutes)} min${Number.isFinite(item.age) ? ` / ${formatScoutingNumber(item.age)} yrs` : ""}`)}</small>
+                      <small>${escapeHtml(`${formatScoutingNumber(item.minutes)} min${item.age > 0 ? ` / ${formatScoutingNumber(item.age)} yrs` : ""}`)}</small>
                     </button>
                   `
                 )
@@ -12424,7 +12425,7 @@ function renderScoutingMarketRadarLite(records = [], state = ensureScoutingState
   const cards = [
     { label: "Shortlist look", record: visibleRecords[0] || null, detail: (record) => getScoutingRecordPosition(record) || "Open profile" },
     { label: "Most minutes", record: [...visibleRecords].sort((a, b) => getScoutingRecordMinutes(b) - getScoutingRecordMinutes(a))[0] || null, detail: (record) => `${formatScoutingNumber(getScoutingRecordMinutes(record))} min` },
-    { label: "Youngest", record: [...visibleRecords].filter((record) => Number.isFinite(getScoutingRecordAge(record))).sort((a, b) => getScoutingRecordAge(a) - getScoutingRecordAge(b))[0] || null, detail: (record) => `${formatScoutingNumber(getScoutingRecordAge(record))} yrs` },
+    { label: "Youngest", record: [...visibleRecords].filter((record) => getScoutingRecordAge(record) > 0).sort((a, b) => getScoutingRecordAge(a) - getScoutingRecordAge(b))[0] || null, detail: (record) => `${formatScoutingNumber(getScoutingRecordAge(record))} yrs` },
     { label: "Already on radar", record: watched, detail: (record) => (favorites.has(getScoutingRecordId(record)) ? "Favorite" : getScoutingRecordTeam(record) || "Review") },
   ].filter((card) => card.record);
   return `

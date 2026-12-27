@@ -1,3 +1,4 @@
+import { playerPortraitUrl } from "../../core/player-portrait.mjs";
 import { handleScoutingLocalSearch } from "./scouting-local-search.mjs";
 
 // Present a player's squad identity without looking up external scouting records.
@@ -5,7 +6,7 @@ export function squadPortrait(player, escapeHtml) {
   const parts = String(player.name || "").trim().split(/\s+/);
   const initials = (parts[0]?.[0] || "") + (parts.length > 1 ? parts.at(-1)[0] : "");
   const number = /^\d{1,3}$/.test(player.number) ? player.number : "";
-  const photo = String(player.photoUrl || "");
+  const photo = playerPortraitUrl(player);
   // Never contact third-party roster hosts when a board is opened.
   const valid = /^\/(?![\/\\])[^\s\\]+$/.test(photo) || /^data:image\/(?:jpeg|png|webp|avif);base64,/i.test(photo);
   return `<span class="scouting-my-team-avatar" aria-hidden="true">${escapeHtml(number || initials)}

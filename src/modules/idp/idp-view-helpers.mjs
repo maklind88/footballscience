@@ -1,3 +1,4 @@
+import { playerPortraitUrl } from "../../core/player-portrait.mjs";
 import { idpDevelopmentCategories } from "./constants/idp-options.mjs";
 import { coachLabel, statusTone } from "./idp-status-presentation.mjs";
 import { selectIdpFocus } from "./domain/idp-focus-selection.mjs";
@@ -178,7 +179,7 @@ export function activeFocus(detail = {}, selectedId = "") {
 }
 
 function getPlayerPhotoUrl(profile = {}) {
-  return normalizeText(
+  return playerPortraitUrl(profile, normalizeText(
     profile.photoUrl
       || profile.photo_url
       || profile.imageUrl
@@ -186,7 +187,7 @@ function getPlayerPhotoUrl(profile = {}) {
       || profile.profileImageUrl
       || profile.profile_image_url,
     ""
-  );
+  ));
 }
 
 export function renderPlayerHeaderMark(profile = {}) {

@@ -41,11 +41,27 @@ export function pairReplayFrame(state, tracks, profile, angleId, video, atMs, pl
   return pair && project(state, pair, tracks[0]?.metadata?.localSourceSha256, profile, angleId, video, atMs, plane);
 }
 
-export function bodyReplayPoint(state, motion, angleId, atMs) {
+function sameMotionSource(state, motion, angleId, atMs) {
   const track = motion?.track;
-  if (!track || track.videoId !== state.video?.id || track.metadata?.angleId !== angleId
-    || !Number.isFinite(atMs)) return null;
-  const point = trackingPointAt(track, atMs, { minimumConfidence:.65, maxInterpolationGapMs:180 });
+  return track && track.videoId === state.video?.id && track.metadata?.angleId === angleId && Number.isFinite(atMs);
+}
+
+// A visible pose can frame the camera image, but cannot establish identity
+// or a ground point. Never feed these bounds into pitch projection.
+export function bodyImageBounds(state, motion, angleId, atMs) {
+  if (!sameMotionSource(state, motion, angleId, atMs)) return null;
+  const joints = bodyMotionAt(motion.frames, atMs);
+  if (!joints?.length) return null;
+  const xs = joints.map(j => j[1]), ys = joints.map(j => j[2]);
+  const left = Math.min(...xs), right = Math.max(...xs);
+  const top = Math.min(...ys), bottom = Math.max(...ys);
+  return { x:(left+right)/2, y:(top+bottom)/2,
+    width:Math.max(.035, (right-left)*1.45), height:Math.max(.09, (bottom-top)*1.4) };
+}
+
+export function bodyReplayPoint(state, motion, angleId, atMs) {
+  if (!sameMotionSource(state, motion, angleId, atMs)) return null;
+  const point = trackingPointAt(motion.track, atMs, { minimumConfidence:.65, maxInterpolationGapMs:180 });
   if (!point || point.occluded || point.identityConfidence < .35 || !point.width || !point.height) return null;
   return point;
 }

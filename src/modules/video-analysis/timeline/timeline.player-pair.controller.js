@@ -1,6 +1,6 @@
 import { inspectLocalTrackingProvider, trackLocalBodyReplay, trackLocalObjects } from "../services/localTrackingService.js";
 import { BODY_MOTION_MAX_MS } from "../services/bodyMotionContract.mjs";
-import { bodyOverlay, bodyReplayFrame, bodyReplayPoint, pairReplayFrame } from "../services/replayFrames.js";
+import { bodyImageBounds, bodyOverlay, bodyReplayFrame, bodyReplayPoint, pairReplayFrame } from "../services/replayFrames.js";
 import { createPlayerFocus } from "../components/PlayerFocus.js";
 import { registerMotionPlane } from "../services/motionCalibration.js";
 import { isTraining } from "../services/trainingSession.js";
@@ -149,8 +149,10 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
         calibrate.hidden = !focus.wantsPitch || !point || !!pitch?.positions;
         calibrate.disabled = !point;
       }
-      focus.draw(!video.seeking && video.readyState >= 2 ? video : null,
-        { ...pitch, point, joints: hiddenJoints ? null : joints, hiddenJoints, trail: true }, atMs);
+      const ready = !video.seeking && video.readyState >= 2;
+      const crop = point || (ready && bodyImageBounds(state, motion, activeContext.angle?.id || "", atMs));
+      focus.draw(ready ? video : null, { ...pitch, point:crop, joints: hiddenJoints ? null : joints,
+        caption:point ? "" : "2D / Track uncertain", hiddenJoints, trail:true }, atMs);
     }
     drawPlayerPair(canvas, video, { points, joints: hiddenJoints ? null : joints, trail: hiddenJoints ? [] : trail,
       spotlight: spotlight?.checked && point?.groundPoint ? point : null, boxes: visibleBoxes, distanceLabel: label });

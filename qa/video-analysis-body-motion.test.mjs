@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bodyMotionAt, validBodyMotionFrames } from "../src/modules/video-analysis/services/bodyMotionContract.mjs";
-import { bodyOverlay, bodyReplayFrame } from "../src/modules/video-analysis/services/replayFrames.js";
+import { bodyImageBounds, bodyOverlay, bodyReplayFrame } from "../src/modules/video-analysis/services/replayFrames.js";
 import { readFileSync } from "node:fs";
 
 test("upper and lower overlays use observed joints and trails never bridge a missing pose", () => {
@@ -46,6 +46,11 @@ test("single-player pitch replay needs the matching camera, source, coverage and
   points[0].occluded=false;
   points[0].identityConfidence=.2;
   assert.equal(view("a",178000),null);
+  const crop = bodyImageBounds(state,motion,"a",178000);
+  assert.ok(joints.every(([,x,y]) => Math.abs(crop.x-x)<crop.width/2 && Math.abs(crop.y-y)<crop.height/2));
+  assert.equal(crop.groundPoint,undefined);
+  assert.equal(bodyImageBounds(state,motion,"b",178000),null);
+  assert.equal(bodyImageBounds(state,motion,"a",178550),null);
 });
 
 test("body results accept only ordered, source-bounded observations and unique visible joints", () => {

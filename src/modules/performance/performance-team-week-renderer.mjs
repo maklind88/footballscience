@@ -195,13 +195,25 @@ function renderActivitySummary(context, activities, plannedWeeks, actualWeeks, g
     ${canEdit ? activityEditor(context) : ""}`;
 }
 
+const sessionViews = [["review", "Session review"], ["compare", "Compare"], ["grid", "Week grid"]];
+const planningViews = [["activities", "By activity"], ["players", "By player"]];
+
+function viewButtons(views, teamView) {
+  return views.map(([id, label]) =>
+    `<button type="button" data-pr-action="plan-team-view" data-pr-value="${id}" data-pr-focus="team-view:${id}" aria-pressed="${teamView === id}">${label}</button>`
+  ).join("");
+}
+
+export function planningShortcuts(teamView) {
+  return teamView === "compare" ? viewButtons(planningViews, teamView) : "";
+}
+
 export function teamViewTools({ teamView, goalsOpen, canEdit, teamPlayers, showGps }) {
   const editLayout = teamView === "activities" || teamView === "players";
   return `<div class="pr-team-view-tools">
       <div class="pr-plan-switches" role="group" aria-label="Team week layout">
-        ${[["review", "Session review"], ["grid","Week grid"], ["compare", "Compare"], ["activities", "By activity"], ["players", "By player"]].map(([id, label]) =>
-          `<button type="button" data-pr-action="plan-team-view" data-pr-value="${id}" data-pr-focus="team-view:${id}" aria-pressed="${teamView === id}">${label}</button>`
-        ).join("")}
+        ${viewButtons(sessionViews, teamView)}
+        ${teamView === "compare" ? "" : viewButtons(planningViews, teamView)}
       </div>
       ${teamView !== "compare" ? `<button class="pr-plan-reference-link pr-review-goals-link" type="button" data-pr-action="plan-week-goals"
         data-pr-focus="week-goals" aria-expanded="${goalsOpen}" aria-controls="pr-week-goals-panel">

@@ -39,97 +39,141 @@ export function valueLabel(value, { display, scale }) {
   return Number.isFinite(value) ? display.format(value / scale) : "—";
 }
 
-function averageCell(measure, roster, getActual, label) {
-  const values = roster.map(({ id }) => measure.read(getActual(id))).filter(Number.isFinite);
-  const average = values.length ? values.reduce((total, value) => total + value, 0) / values.length : null;
-  return `<td data-pr-group="${label}"><strong>${valueLabel(average, measure)}</strong><small title="${values.length} of ${roster.length} measured">${values.length} / ${roster.length}</small></td>`;
+function measureRow(measure, get, selected, groups, id) {
+  const values = new Map(groups[0].roster.map(({ id }) => [id, measure.read(get(id))]));
+  const averages = groups.map(({ label, roster }) => {
+    const known = roster.map(p => values.get(p.id)).filter(Number.isFinite);
+    const value = known.length ? known.reduce((sum, n) => sum + n, 0) / known.length : null;
+    return { label, value, count: known.length, size: roster.length, includesPlayer: roster.some(p => p.id === selected?.id) };
+  });
+  return { id, measure, value: values.get(selected?.id), averages };
 }
 
+function comparisonRow({ measure, value, averages }) {
+  return `<tr>
+    <th scope="row">${measure.label}${measure.unit ? ` <small>${measure.unit}</small>` : ""}</th>
+    <td class="pr-comparison-player"><strong>${valueLabel(value, measure)}</strong></td>
+    ${averages.map(({ label, value, count, size }) => `<td data-pr-group="${label}"><strong>${valueLabel(value, measure)}</strong><small title="${count} of ${size} measured">${count} / ${size}</small></td>`).join("")}
+  </tr>`;
+}
 
-const chartIndexes = [1,3,4,7,8,9,0,2,5,6,10];
+function difference(value, reference, measure) {
+  if (!Number.isFinite(value)) return "No comparable player value";
+  if (!reference.count) return "No measured values in this group";
+  if (reference.count === 1 && reference.includesPlayer) return "Only player measured in this group";
+  const change = value - reference.value;
+  const delta = valueLabel(Math.abs(change), measure);
+  const name = reference.label.toLowerCase();
+  if (delta === "0") return `Matches ${name}`;
+  const unit = measure.unit.startsWith("/") ? "" : " " + measure.unit;
+  return `${change > 0 ? "+" : "−"}${delta}${unit} vs ${name}`;
+}
 
-function comparisonPlot(selected, groups, get, escape) {
-  if (!selected) return "";
-  const roster = [{label:escape(selected.name),roster:[selected]}, ...groups];
-  const panels = chartIndexes.map(i => {
-    const m = measures[i];
-    const rows = roster.map(({label,roster}) => {
-      const known = roster.map(p=>m.read(get(p.id))).filter(Number.isFinite);
-      const avg = known.length ? known.reduce((a,b)=>a+b,0)/known.length : null;
-      return {label,avg,coverage:known.length+" / "+roster.length};
-    });
-    const max = Math.max(0,...rows.map(r=>r.avg));
-    return `<div data-pr-display="${i}" ${i===1?"":"hidden"}>
-      ${rows.map(({label,avg,coverage},idx)=>`<div class="pr-compare-bar" ${idx ? `data-pr-group="${label}"`:""}>
-        <span>${label}</span><i><b style="width:${max && avg ? 100*avg/max : 0}%"></b></i>
-        <strong>${valueLabel(avg,m)}${avg===null?"":" "+m.unit}</strong><small>${coverage}</small></div>`).join("")}
-    </div>`;
-  });
-  return `<section class="pr-compare-plot" data-pr-switch>
-    <header><h3>Player and group averages</h3>
-      <select aria-label="Chart measure" data-pr-choice>${chartIndexes.map(i=>`<option value="${i}">${measures[i].label.replace(" rate","")}${measures[i].unit?" · "+measures[i].unit:""}</option>`).join("")}</select>
-    </header>${panels.join("")}<small>Measured / group · rates use individual GPS time.</small></section>`;
+function comparisonPlot({ id, measure, value, averages }, player) {
+  const bars = [{ label: player, value }, ...averages];
+  const max = Math.max(0, ...bars.map(row => row.value).filter(Number.isFinite));
+  return `<div data-pr-display="${id}" class="pr-compare-focus" hidden>
+    <div class="pr-compare-result">
+      <span>${measure.label.replace(" rate", " per minute")}</span>
+      <strong>${valueLabel(value, measure)}${Number.isFinite(value) ? ` <small>${measure.unit}</small>` : ""}</strong>
+      ${averages.map((ref, i) => `<span data-pr-difference="${ref.label}"${i ? " hidden" : ""}>${difference(value, ref, measure)}</span>`).join("")}
+    </div>
+    <div class="pr-compare-series">
+      ${bars.map(({ label, value, count, size }, i) => `<div class="pr-compare-bar" ${i ? `data-pr-group="${label}"` : ""}>
+        <span>${label}${i ? ` <small title="${count} of ${size} measured">${count}/${size}</small>` : ""}</span>
+        <i aria-hidden="true">${Number.isFinite(value) ? `<b style="width:${max ? 100 * value / max : 0}%"></b>` : ""}</i>
+        <strong>${valueLabel(value, measure)}${Number.isFinite(value) ? " " + measure.unit : ""}</strong>
+      </div>`).join("")}
+    </div>
+  </div>`;
+}
+
+function measurePicker(rows) {
+  const preferred = rows.find(r => r.measure === measures[1]) ?? rows[0];
+  return `<label class="pr-plan-select">Measure
+    <select aria-label="Chart measure" data-pr-choice data-pr-focus="compare-measure">
+      ${rows.map(row => {
+        const { label, unit } = row.measure;
+        return `<option value="${row.id}"${row === preferred ? " selected" : ""}>${label.replace(" rate", "")}${unit ? " · " + unit : ""}</option>`;
+      }).join("")}
+    </select></label>`;
+}
+
+function groupPicker(teams, selected) {
+  const own = selected && groupLabels[groupOf(selected)];
+  return `<label class="pr-plan-select">Compare with
+    <select aria-label="Position group" data-pr-position data-pr-own="${own || "squad"}" data-pr-focus="compare-position">
+      <option value="auto">${own ? "Same position" : "Squad"}</option>
+      ${own ? '<option value="squad">Squad only</option>' : ""}
+      <option value="">All positions</option>
+      ${teams.map(({ label }) => `<option>${label}</option>`).join("")}
+    </select></label>`;
+}
+
+function customGroup(players, chosen, escape) {
+  return `<details class="pr-selection" data-pr-custom>
+    <summary>Custom group${chosen.size ? " (" + chosen.size + ")" : ""}</summary>
+    <div>${players.map(p => `<label><input type="checkbox" value="${escape(p.id)}" ${chosen.has(p.id) ? "checked" : ""}>${escape(p.name)}</label>`).join("")}</div>
+    <footer><button type="button" class="pr-link" data-pr-clear-selection>Clear selection</button>
+    <button type="button" class="pr-link" data-pr-done>Done</button></footer>
+  </details>`;
 }
 
 export function renderComparisonTable({ review, players, selected, gps, escape, reviewCheckins, participation, days = [], comparisonIds = new Set() }) {
-  const teams = squadRoleGroups.map((group) => ({
-    label: groupLabels[group], roster: players.filter((player) => groupOf(player) === group),
+  const teams = squadRoleGroups.map(group => ({
+    label: groupLabels[group], roster: players.filter(player => groupOf(player) === group),
   })).filter(({ roster }) => roster.length);
-  const outfield = players.filter(player=>["defender","midfielder","forward"].includes(groupOf(player)));
-  if (outfield.length && outfield.length!==players.length) teams.push({label:"Outfield",roster:outfield});
-  const chosen = players.filter(p=>comparisonIds.has(p.id));
-  if (chosen.length) teams.push({label:"Selection",roster:chosen});
-  const getActual = (id) => gps.getActual(id, review.activity.id);
-  const staff = staffComparison(review.activity, reviewCheckins, participation);
-  const sections = [{ measures, get: getActual }];
-  if (staff) sections.push({measures: staff.measures, get: staff.read});
-  const missing = [];
-  for (const section of sections) {
-    section.measures = section.measures.filter(measure => {
-      if (players.some(player => Number.isFinite(measure.read(section.get(player.id))))) return true;
-      missing.push(measure.label);
-      return false;
-    });
-  }
+  const outfield = players.filter(player => ["defender", "midfielder", "forward"].includes(groupOf(player)));
+  if (outfield.length && outfield.length !== players.length) teams.push({ label: "Outfield", roster: outfield });
+  const chosen = players.filter(p => comparisonIds.has(p.id));
+  if (chosen.length) teams.push({ label: "Selection", roster: chosen });
   const groups = [{ label: "Squad avg", roster: players }, ...teams];
-  const collected = players.reduce((count, { id }) => count + Number(Boolean(getActual(id))), 0);
+  const getActual = id => gps.getActual(id, review.activity.id);
+  const staff = staffComparison(review.activity, reviewCheckins, participation);
+  const metrics = measures.map((m, i) => measureRow(m, getActual, selected, groups, i));
+  if (staff) metrics.push(...staff.measures.map((m, i) => measureRow(m, staff.read, selected, groups, i + measures.length)));
+  const rows = metrics.filter(row => row.averages[0].count);
+  const missing = metrics.filter(row => !row.averages[0].count).map(row => row.measure.label);
+  const collected = players.filter(({ id }) => getActual(id)).length;
   const coverage = gps.status === "unavailable" ? "GPS temporarily unavailable"
     : collected ? `${collected} of ${players.length} players with linked GPS` : "No linked GPS for this activity";
   const held = players.filter(({ id }) => speedNeedsReview(getActual(id))).length;
-  return `<div class="pr-comparison-toolbar">
-    <div><strong>${escape(review.activity.title || (review.activity.type === "match" ? "Match" : "Training"))}</strong>
-    <small>${coverage}${gps.sample ? " · Example data" : ""}</small></div>
-    <label class="pr-plan-select"><span>Compare player</span><select data-pr-plan-player data-pr-focus="compare-player">
-      ${selected ? "" : '<option value="" disabled selected>Select a player</option>'}
-      ${players.map((player) => `<option value="${escape(player.id)}"${player.id === selected?.id ? " selected" : ""}>${escape(player.name)}</option>`).join("")}
-    </select></label>
-    ${teams.length ? `<label class="pr-plan-select"><span>Position group</span>
-      <select data-pr-position data-pr-focus="compare-position"><option value="">All positions</option>
-        ${teams.map(({label}) => `<option>${label}</option>`).join("")}</select></label>` : ""}
+  const player = selected ? escape(selected.name) : "Player";
+  const session = escape(review.activity.title || (review.activity.type === "match" ? "Match" : "Training"));
+  const hasData = rows.length > 0;
+  return `<div data-pr-switch>
+    <div class="pr-comparison-toolbar">
+      <div class="pr-compare-session"><strong>${session}</strong>
+        <small>${coverage}${gps.sample ? " · Example data" : ""}</small></div>
+      ${hasData ? `<label class="pr-plan-select">Player
+        <select aria-label="Compare player" data-pr-plan-player data-pr-focus="compare-player">
+          ${selected ? "" : '<option value="" disabled selected>Select a player</option>'}
+          ${players.map(p => `<option value="${escape(p.id)}"${p.id === selected?.id ? " selected" : ""}>${escape(p.name)}</option>`).join("")}
+        </select></label>
+        ${teams.length ? groupPicker(teams, selected) : ""}
+        ${measurePicker(rows)}` : ""}
+    </div>
+    ${hasData ? `<div class="pr-compare-plot" aria-live="polite">
+      ${rows.map(row => comparisonPlot(row, player)).join("")}
+    </div>
+    <div class="pr-compare-detail"><h3>All measures</h3>${customGroup(players, comparisonIds, escape)}</div>` : ""}
+    ${held ? `<p class="pr-zone-exclusions">Unconfirmed speed zones · HSR or sprint excluded for ${held} ${held === 1 ? "player" : "players"}.
+      <button class="pr-link" type="button" data-pr-action="view" data-pr-value="data">Review data ›</button></p>` : ""}
+    ${hasData ? `<div class="pr-comparison-scroll" tabindex="0" role="region" aria-label="Scrollable GPS comparison">
+      <table class="pr-table pr-comparison-table">
+        <caption class="pr-visually-hidden">GPS comparison for the selected activity</caption>
+        <thead><tr><th scope="col">Measure</th><th scope="col" class="pr-comparison-player">${player}</th>
+          ${groups.map(({ label }) => `<th scope="col" data-pr-group="${label}">${label}</th>`).join("")}</tr></thead>
+        <tbody>${rows.map(comparisonRow).join("")}</tbody>
+      </table>
+    </div>` : '<p class="pr-placeholder">No comparable measurements for this activity.</p>'}
   </div>
-  <details class="pr-selection" data-pr-custom><summary>Choose players to compare${chosen.length?" · "+chosen.length+" selected":""}</summary>
-    <div>${players.map(p=>`<label><input type="checkbox" value="${escape(p.id)}" ${comparisonIds.has(p.id)?"checked":""}>${escape(p.name)}</label>`).join("")}</div>
-    <button type="button" class="pr-link" data-pr-clear-selection>Clear selection</button>
-    <small>Current squad · selection stays in this workspace.</small>
-  </details>
-  ${held ? `<p class="pr-quality-note">Unconfirmed speed zones · HSR or sprint excluded for ${held} ${held === 1 ? "player" : "players"}.
-    <button class="pr-link" type="button" data-pr-action="view" data-pr-value="data">Review data ›</button></p>` : ""}
-  ${collected ? comparisonPlot(selected,groups,getActual,escape) : ""}
-  ${sections.some(section => section.measures.length) ? `<div class="pr-comparison-scroll" tabindex="0" role="region" aria-label="Scrollable GPS comparison">
-    <table class="pr-table pr-comparison-table">
-      <caption class="pr-visually-hidden">GPS comparison for the selected activity</caption>
-      <thead><tr><th scope="col">Measure</th><th scope="col" class="pr-comparison-player">${selected ? escape(selected.name) : "Player"}</th>
-        ${groups.map(({ label }) => `<th scope="col" data-pr-group="${label}">${label}</th>`).join("")}</tr></thead>
-      <tbody>${sections.map(({measures, get}) => measures.map((measure) => `<tr>
-        <th scope="row">${measure.label}${measure.unit ? ` <small>${measure.unit}</small>` : ""}</th>
-        <td class="pr-comparison-player"><strong>${valueLabel(measure.read(selected ? get(selected.id) : null), measure)}</strong></td>
-        ${groups.map(({ roster, label }) => averageCell(measure, roster, get, label)).join("\n")}</tr>`).join("")).join("")}</tbody>
-    </table>
-  </div>` : '<p class="pr-placeholder">No comparable measurements for this activity.</p>'}
-  ${selected ? previousSession(selected,review.activity,days,gps,escape) : ""}
+  ${selected ? previousSession(selected, review.activity, days, gps, escape) : ""}
   ${missing.length ? `<details class="pr-review-day-plan"><summary>Measures without comparable data · ${missing.length}</summary><p>${missing.join(" · ")}</p></details>` : ""}
-  <p class="pr-footnote">Averages use measured values for this activity. Counts show measured players / group size. Groups follow current Squad profiles. GPS time is device duration. Rates average each player’s metres per recorded GPS minute.</p>
-  ${staff ? `<p class="pr-footnote">${staff.note} <button type="button" class="pr-link" data-pr-action="view" data-pr-value="exposure">Review participation ›</button></p>` : ""}`;
+  ${hasData ? `<details class="pr-review-day-plan"><summary>How averages are calculated</summary>
+    <p class="pr-footnote">Counts show measured players / group size. Averages include every measured player in the current group, including the selected player when they belong to that group. GPS time is device duration. Rates average each player’s metres per recorded GPS minute.</p>
+    ${staff ? `<p class="pr-footnote">${staff.note} <button type="button" class="pr-link" data-pr-action="view" data-pr-value="exposure">Review participation ›</button></p>` : ""}
+  </details>` : ""}`;
 }
 
 function previousSession(player, activity, days, gps, escape) {

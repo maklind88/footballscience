@@ -9,6 +9,7 @@
 @import url("./performance-analysis.css");
 @import url("./performance-matchday.css");
 @import url("./performance-training.css");
+@import url("./performance-comparison.css");
 
 #performanceWorkspace.platform-module-shell {
   width: 100%;

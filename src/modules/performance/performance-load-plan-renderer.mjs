@@ -4,7 +4,7 @@ import { dateLabel } from "./performance-overview.mjs";
 import { activityInputPrefix, formatLoad, loadMetrics, planningRole, summarizePlayerWeek } from "./performance-load-plan.mjs";
 import { amountInput, dayAndActivity, metricHeader } from "./performance-load-plan-fields.mjs";
 import { formatGpsValue, gpsSummaryMetrics, renderGpsMetric } from "./performance-week-gps.mjs";
-import { renderTeamWeek, teamViewTools } from "./performance-team-week-renderer.mjs";
+import { planningShortcuts, renderTeamWeek, teamViewTools } from "./performance-team-week-renderer.mjs";
 
 function rangeLabel(days) {
   const first = dateLabel(days[0].date, { day: "numeric", month: "short" });
@@ -143,13 +143,13 @@ export function renderLoadPlanning(context) {
     .map(([id, title]) => `<button type="button" data-pr-action="view" data-pr-value="${id}">${title}</button>`).join("");
   const cycle = mode === "team" && phase === "ready";
   const editing = cycle && teamView === "review" && context.reviewEditing && context.review.activity;
-  const compact = cycle && persisted && canEdit && ["review", "compare"].includes(teamView);
-  return `<section class="pr-plan-workbench pr-panel${cycle ? " pr-cycle" : ""}">
+  const compact = cycle && persisted && (teamView === "compare" || (canEdit && teamView === "review"));
+  return `<section class="pr-plan-workbench pr-panel${cycle ? " pr-cycle" : ""}${cycle && teamView === "compare" ? " pr-comparing" : ""}">
     ${editing ? "" : `<header class="pr-plan-heading">
       <div><h2>${mode === "team" ? rangeLabel(days) : modes.find(([id]) => id === mode)[1]}</h2>
         ${compact || (cycle && teamView === "grid" && persisted && canEdit) ? "" : `<p>${mode === "team" ? "" : rangeLabel(days) + " · "}<span>${label}</span></p>`}</div>
       ${cycle ? teamViewTools(context) : ""}
-      ${mode === "team" ? `<details class="pr-week-tools"><summary>Week tools</summary><div>${compact ? `<span>${label}</span>` : ""}${weekTools}${links}</div></details>`
+      ${mode === "team" ? `<details class="pr-week-tools"><summary>Week tools</summary><div>${compact ? `<span>${label}</span>` : ""}${cycle ? planningShortcuts(teamView) : ""}${weekTools}${links}</div></details>`
         : `<div class="pr-plan-mode-switches" role="group" aria-label="Load plan view">${links}</div>`}
     </header>`}
     ${phase === "ready" ? panels[mode](editing ? { ...context, weekLabel: rangeLabel(days), goalsOpen: false } : context) : ""}

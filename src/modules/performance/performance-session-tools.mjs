@@ -64,7 +64,7 @@ export function sessionTools(context, ratings) {
 
 // Keep the chart and the comparison table on the same group across rerenders.
 export function createSessionTools(root) {
-  let position = "";
+  let position = "auto";
   const choices = new Map();
   const comparisonIds = new Set();
   function mount(planning) {
@@ -75,17 +75,22 @@ export function createSessionTools(root) {
       const refresh = (open,focus) => {
         if (open || comparisonIds.size) body.innerHTML = renderComparisonTable({...planning,players,comparisonIds});
         const box = body.querySelector("[data-pr-custom]");
+        if (!box) return;
         box.open = open;
+        box.querySelector("[data-pr-done]").onclick = () => {
+          box.open = false;
+          box.querySelector("summary").focus();
+        };
         box.onchange = e => {
           const {checked,value} = e.target;
           if (checked) comparisonIds.add(value);
           else comparisonIds.delete(value);
-          position = comparisonIds.size ? "Selection" : "";
+          position = comparisonIds.size ? "Selection" : "auto";
           refresh(true,value);
         };
-        box.querySelector("button").onclick = () => {
+        box.querySelector("[data-pr-clear-selection]").onclick = () => {
           comparisonIds.clear();
-          position = "";
+          position = "auto";
           refresh(true);
         };
         if (open) ([...box.querySelectorAll("input")].find(el=>el.value===focus) || box.querySelector("summary")).focus({preventScroll:true});
@@ -102,12 +107,17 @@ export function createSessionTools(root) {
   function mountPosition() {
     const filter = root.querySelector("[data-pr-position]");
     if (filter) {
-      if (![...filter.options].some(o => o.value === position)) position = "";
+      if (![...filter.options].some(o => o.value === position)) position = "auto";
       filter.value = position;
       const update = () => {
         position = filter.value;
-        for (const cell of root.querySelectorAll("[data-pr-group]")) {
-          cell.hidden = !!position && ![position,"Squad avg"].includes(cell.dataset.prGroup);
+        const group = position === "auto" ? filter.dataset.prOwn : position;
+        const reference = !group || group === "squad" ? "Squad avg" : group;
+        for (const delta of root.querySelectorAll("[data-pr-difference]")) {
+          delta.hidden = delta.dataset.prDifference !== reference;
+        }
+        for (const cell of root.querySelectorAll("[data-pr-comparison-body] [data-pr-group]")) {
+          cell.hidden = !!group && ![group, "Squad avg"].includes(cell.dataset.prGroup);
         }
       };
       filter.onchange = update;
@@ -115,7 +125,7 @@ export function createSessionTools(root) {
     }
 
   }
-  return {mount, reset() { choices.clear(); comparisonIds.clear(); position = ""; }};
+  return {mount, reset() { choices.clear(); comparisonIds.clear(); position = "auto"; }};
 }
 
 function mountControls(root,choices) {

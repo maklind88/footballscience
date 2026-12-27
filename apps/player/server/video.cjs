@@ -12,6 +12,7 @@ const { playerClipAdaptiveIndex } = require("../../../api/_lib/video-analysis-pl
 const { authorizationHeader, playerRoute, readBoundPlayer, rejectPlayer } = require("./player-access.cjs");
 const { relayAuth } = require("./session-relay.cjs");
 const { libraryDetails, libraryOwner } = require("./video-library.cjs");
+const { readSenderNames } = require("./video-senders.cjs");
 
 const unavailable = "Player videos are temporarily unavailable. Try again.";
 const assetTable = "video_portable_media_assets";
@@ -25,7 +26,7 @@ function videoParams(playerId, id, publicationWindow, library = false) {
   const columns = ["id", "organization_id", "team_id", "clip_id", "match_id", "export_manifest_id", "title", "published_at",
     "status", "visibility", "size_bytes", "manifest", `recipient:${targetTable}!inner(${recipientColumns})`];
   if (id || publicationWindow) columns.push("storage_bucket", "storage_path");
-  if (publicationWindow) columns.push("owner_id");
+  if (!id) columns.push("owner_id");
   query.set("select", columns.join(","));
   query.set("status", "eq.ready");
   query.set("visibility", "eq.targets");
@@ -130,6 +131,19 @@ async function readClipBankMetadata(assets, playerId, userId, queryRows, rpc) {
   return metadata;
 }
 
+async function videoSenders(eligible, queryRows) {
+  // Each delivery belongs to the staff member who shared it, not the source clip's author.
+  let timer;
+  try {
+    return await Promise.race([
+      readSenderNames(eligible.map(row => row.owner_id), queryRows),
+      new Promise(resolve => { timer = setTimeout(() => resolve(new Map()), clipBankMetadataWaitMs); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function videoQuality(row) {
   // Recheck the stored projection. An old or damaged index must not hide the playable MP4.
   if (row.size_bytes > MAX_PLAYER_CLIP_BYTES) return {};
@@ -191,20 +205,21 @@ function createVideoHandler({ playback = false, config, bind = readBoundPlayer, 
     const read = await queryRows(assetTable, videoParams(playerId, id, undefined, library));
     if (!read.ok || !Array.isArray(read.payload)) return fail(503, unavailable);
     const eligible = read.payload.filter((row) => (!id || row.id === id) && isPlayerClip(row, playerId));
-    if (library) {
-      // Only the authenticated Sites relay receives the account / recipient pair.
-      const [metadata, details] = id ? [new Map(), new Map()] : await Promise.all([
-        readClipBankMetadata(eligible, playerId, actor.id, queryRows, rpc),
-        libraryDetails(eligible, playerId, queryRows),
-      ]);
-      const videos = eligible.map(row => ({
-        ...playerVideoMetadata(row, metadata.get(row.clip_id)), ...details.get(row.id),
-      }));
-      return sendJson(res, 200, { ok: true, videoOwner: libraryOwner(actor, playerId), videos });
-    }
     if (!playback) {
-      const metadata = await readClipBankMetadata(eligible, playerId, actor.id, queryRows, rpc);
-      return sendJson(res, 200, { ok: true, videos: eligible.map((row) => playerVideoMetadata(row, metadata.get(row.clip_id))) });
+      const [metadata, details, senders] = id ? [new Map(), new Map(), new Map()] : await Promise.all([
+        readClipBankMetadata(eligible, playerId, actor.id, queryRows, rpc),
+        library ? libraryDetails(eligible, playerId, queryRows) : new Map(),
+        videoSenders(eligible, queryRows),
+      ]);
+      const videos = eligible.map(row => {
+        const coachName = senders.get(typeof row.owner_id === "string" ? row.owner_id.toLowerCase() : undefined);
+        return {
+          ...playerVideoMetadata(row, metadata.get(row.clip_id)), ...details.get(row.id),
+          ...(coachName ? { coachName } : {}),
+        };
+      });
+      // Only the authenticated Sites relay receives the account / recipient pair.
+      return sendJson(res, 200, { ok: true, ...(library ? { videoOwner: libraryOwner(actor, playerId) } : {}), videos });
     }
     const row = eligible.find((video) => video.id === id);
     if (!hasPlayableVideoStorage(row)) return notFound();

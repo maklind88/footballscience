@@ -134,16 +134,37 @@ function playerHandler({ config, bind = readBoundPlayer, rpc = callCheckinRpc, r
     if (!guard(req, res, { route: "/api/performance-rpe", actor, enforcePermission: false, rateLimitBucket: "player-rehab" }).ok) return;
     try {
       const current = today();
-      if (demo || !(await roster()).some(p => p.id === playerId)) {
-        return req.method === "GET" ? sendJson(res, 200, { ok: true, today: current, days: [] }) : rejectPlayer(res);
+      const monday = shift(current, -weekday(current));
+      const params = new URL(req.url, "http://localhost").searchParams;
+      const week = params.get("week");
+      if (week !== null) {
+        check(req.method === "GET" && params.getAll("week").length === 1 && isDay(week)
+          && week >= "0001-01-01" && week < monday && weekday(week) === 0,
+          "Choose the Monday of a previous rehab week.");
       }
-      const first = shift(current, -weekday(current));
+      if (demo || !(await roster()).some(p => p.id === playerId)) {
+        return req.method === "GET" ? sendJson(res, 200, { ok: true, today: current, days: [], ...(week && { week }) }) : rejectPlayer(res);
+      }
       const read = database(actor, null, playerId, null, "player", rpc);
-      const last = shift(first, 13);
+      // Preserve the player RPC's account-link and plan visibility checks.
+      // Previous weeks never reach writes or the private image endpoint.
+      if (week) {
+        const end = shift(week, 6);
+        const snapshot = await read(week, end);
+        check(snapshot.today > end, "Refresh your rehab week.", 409);
+        const days = snapshot.days.filter(row => row.playerId === playerId &&
+          isDay(row.day) && row.day >= week && row.day <= end);
+        const view = playerView({ today: snapshot.today, days }, await catalog());
+        for (const row of view.days) {
+          for (const exercise of row.exercises) delete exercise.image;
+        }
+        return sendJson(res, 200, { ...view, week });
+      }
+      const last = shift(monday, 13);
       if (req.method === "POST") {
         const body = await parseJsonBody(req, { maxBytes: 4096 });
         if (body?.action === "image") {
-          check(isDay(body.day) && body.day >= first && body.day <= last && id(body.planId) && id(body.exerciseId) &&
+          check(isDay(body.day) && body.day >= monday && body.day <= last && id(body.planId) && id(body.exerciseId) &&
             Object.keys(body).every(key => ["action", "planId", "day", "revision", "exerciseId"].includes(key)));
           return sendJson(res, 200, await readImage(await read(body.day, body.day), body, store));
         }
@@ -153,7 +174,7 @@ function playerHandler({ config, bind = readBoundPlayer, rpc = callCheckinRpc, r
         const before = await db(current, current);
         await db(current, current, respond(body, before));
       }
-      return sendJson(res, 200, playerView(await read(first, last), await catalog()));
+      return sendJson(res, 200, playerView(await read(monday, last), await catalog()));
     } catch (error) {
       return reject(res, error);
     }

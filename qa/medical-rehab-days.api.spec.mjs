@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { Readable } from "node:stream";
+import playerEndpoint from "../api/player-app.js";
 import { staffHandler, playerHandler } from "../api/_lib/medical-rehab.cjs";
 import { prepareMedia, saveWithMedia } from "../api/_lib/rehab-media.cjs";
 import { youtubeId } from "../src/modules/medical/rehab-demonstration.mjs";
@@ -160,6 +161,92 @@ test("Staff schedules, player completes, undoes, reports and only Medical review
   await call("admin", review, 403);
   await call("medical", review);
   expect(stored[0].exercises[0].response.reviewedAt).toBeTruthy();
+});
+
+async function rehabRequest(handler, query = "", body) {
+  const req = Object.assign(Readable.from(body ? [JSON.stringify(body)] : []), {
+    url: "/api/player-app?operation=rehab" + query, method: body ? "POST" : "GET",
+    headers: { authorization: "Bearer fixture", "content-type": "application/json" },
+  });
+  const headers = {};
+  const res = { setHeader(key, value) { headers[key.toLowerCase()] = value; },
+    end(value) { this.body = JSON.parse(value); } };
+  await handler(req, res);
+  expect(headers["cache-control"]).toBe("private, no-store");
+  return res;
+}
+
+function rehabPlayer(overrides) {
+  return playerHandler({
+    config: () => ({}), guard: () => ({ ok: true }), today: () => today,
+    bind: async () => ({ actor: { id: "linked" }, playerId: "test" }),
+    roster: async () => [{ id: "test" }], ...overrides,
+  });
+}
+
+test("RTP history reads one linked player's Monday–Sunday across New Year with only player-visible results", async () => {
+  const week = "2026-12-28", sunday = "2027-01-03", current = "2027-01-04";
+  const calls = [];
+  const row = { ...target, revision: 3, linked: true, drawing: { private: "staff-only" } };
+  const player = rehabPlayer({
+    today: () => current,
+    rpc: async (name, args) => {
+      calls.push({ name, args });
+      if (args.p_first === current) return { today: current, connected: true, days: [] };
+      return { today: current, connected: true, days: [
+        { ...row, day: week, rest: false, exercises: [
+          { ...exercise, id: "one", media: { image: "private" }, response: { state: "done", at: "private" } },
+          { ...exercise, id: "two", response: { state: "issue", reason: "Other", note: "private", reviewedAt: "private" } },
+          { ...exercise, id: "three" },
+        ] },
+        { ...row, day: "2026-12-31", rest: false, exercises: [] },
+        { ...row, day: "2026-12-29", playerId: "other", rest: true, exercises: [] },
+        { ...row, day: current, rest: true, exercises: [] },
+        { ...row, day: sunday, rest: true, exercises: [] },
+      ] };
+    },
+  });
+  const result = await rehabRequest(player, "&week=" + week);
+  expect(result.statusCode).toBe(200);
+  expect(calls).toEqual([{ name: "medical_rehab_access", args: {
+    p_actor: "linked", p_team: null, p_player: "test", p_plan: null, p_mode: "player",
+    p_first: week, p_last: sunday, p_changes: null,
+  } }]);
+  const item = { name: "Test", dose: "2 x 3", note: "QA", video: null };
+  expect(result.body).toEqual({ ok: true, today: current, week, days: [
+    { day: week, planId: "plan", revision: 3, rest: false, exercises: [
+      { ...item, id: "one", state: "done" }, { ...item, id: "two", state: "issue" },
+      { ...item, id: "three", state: "planned" },
+    ] },
+    { day: sunday, planId: "plan", revision: 3, rest: true, exercises: [] },
+  ] });
+  const active = await rehabRequest(player);
+  expect(active.body).toEqual({ ok: true, today: current, days: [] });
+  expect(calls[1].args).toMatchObject({ p_first: current, p_last: "2027-01-17", p_changes: null });
+});
+
+test("RTP rejects invalid or nonhistorical weeks, identity overrides, past edits and past image requests", async () => {
+  const calls = [];
+  const player = rehabPlayer({ rpc: async () => { calls.push("rpc"); return initial; },
+    store: async () => { calls.push("media"); } });
+  const query = "&week=2026-12-14";
+  for (const value of ["", "2026-02-30", "2026-12-15", "2026-12-21", "2026-12-28"]) {
+    expect((await rehabRequest(player, "&week=" + value)).statusCode).toBe(400);
+  }
+  for (const invalid of [query + query, query + "&playerId=other", query + "&planId=other"]) {
+    expect((await rehabRequest(playerEndpoint, invalid)).statusCode).toBe(400);
+  }
+  const command = { day: "2026-12-14", planId: "plan", revision: 1, exerciseId: "item" };
+  for (const action of ["complete", "undo", "issue", "image"]) {
+    expect((await rehabRequest(player, "", { ...command, action })).statusCode).toBe(400);
+  }
+  expect((await rehabRequest(playerEndpoint, query, { ...command, day: today, action: "complete" })).statusCode).toBe(400);
+  for (const scope of [{ roster: async () => [] },
+    { bind: async () => ({ actor: { id: "linked" }, playerId: "test", demo: true }) }]) {
+    const restricted = rehabPlayer({ ...scope, rpc: async () => { calls.push("rpc"); return snapshot; } });
+    expect((await rehabRequest(restricted, query)).body.days).toEqual([]);
+  }
+  expect(calls).toEqual([]);
 });
 
 test("Personal rehab acknowledgement requires a live grant and the same player-scoped reader", async () => {

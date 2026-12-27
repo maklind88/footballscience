@@ -89,6 +89,111 @@ def observation(model, image, box, index, time, confidence):
                 groundY=max(p[2] for p in foot) if foot else (y+h)/height)
 
 
+def torso(image, point):
+    """Use measured shoulders and hips, not the edges of a hand-drawn box."""
+    if not point:
+        return None
+    height, width = image.shape[:2]
+    joints = {i: np.array([x*width, y*height]) for i, x, y in point["joints"]}
+    shoulders = [joints[i] for i in (11, 12) if i in joints]
+    hips = [joints[i] for i in (23, 24) if i in joints]
+    if not shoulders or not hips:
+        return None
+    a, b = np.mean(shoulders, axis=0), np.mean(hips, axis=0)
+    size = np.linalg.norm(a-b)
+    if size < 6 or size > 120 or b[1]-a[1] < .5*size:
+        return None
+    center = (a+b)*.5
+    x, y = np.rint(center).astype(int)
+    radius = max(3, round(size*.45))
+    patch = image[y-radius:y+radius, x-radius:x+radius]
+    if patch.shape[:2] != (2*radius, 2*radius):
+        return None
+    return center, size, patch.reshape(-1, 3).astype(np.float32)
+
+
+def same_colours(pixels, original):
+    # An arm or shirt number may cover the centre of a small crop. Require
+    # evidence for the original fabric in the surrounding torso as well.
+    delta = pixels-original
+    distance = np.linalg.norm(delta, axis=1)+.6*np.linalg.norm(np.diff(delta, axis=1), axis=1)
+    return np.mean(distance < 110) >= .18
+
+
+def around(image, center, unit, w, h, shift=0):
+    height, width = image.shape[:2]
+    x, y = center
+    left, top = max(0, round(x-unit*w/2)), max(0, round(y+unit*(shift-h/2)))
+    right, bottom = min(width, round(x+unit*w/2)), min(height, round(y+unit*(shift+h/2)))
+    return left, top, right-left, bottom-top
+
+
+def check_pose(model, image, candidate, unit, original, index, when, confidence):
+    # Side-on sprints can hide a shoulder at one crop scale. Retry the
+    # same candidate, never a different player or an invented skeleton.
+    for width, height in ((2.45, 4.8), (2.05, 4.05)):
+        box = around(image, candidate, unit, width, height, .65)
+        point = observation(model, image, box, index, when, confidence)
+        pose = torso(image, point)
+        # Turning can move the best match from the chest to a shirt number.
+        # Keep the horizontal gate tighter to avoid stepping onto a neighbour.
+        if (pose is not None and np.linalg.norm((pose[0]-candidate)/[.58, .9]) <= unit
+                and .62*unit < pose[1] < 1.55*unit and same_colours(pose[2], original)):
+            return point, pose
+    return None
+
+
+def appearance(pixels):
+    # Keep shirt colour stable as a player turns or passes a painted line.
+    channels = cv2.cvtColor(pixels, cv2.COLOR_BGR2YCrCb).astype(np.float32)
+    channels[:, :, 0] *= .28
+    return channels
+
+
+def follow_body(model, stream, frames, indices, first, anchor, time):
+    """Follow a single marked torso. Keep the initial colours as an independent veto."""
+    previous = first
+    center, unit, original = anchor
+    original = np.median(original, axis=0)
+    velocity = np.zeros(2)
+    misses = 0
+    for i in indices:
+        image = read_frame(stream, frames[i])
+        if image.shape != first.shape:
+            raise ValueError("Frame size changed")
+        dt = abs(frames[i][0]-frames[i-indices.step][0])
+        if dt > 180:
+            break
+        x, y, w, h = around(previous, center, unit, 1.45, 1.7)
+        patch = previous[y:y+h, x:x+w]
+        prediction = center+velocity*(misses+1)
+        left, top, sw, sh = around(image, prediction, unit, 5+misses, 4+misses)
+        if sw < w or sh < h:
+            break
+        scores = cv2.matchTemplate(appearance(image[top:top+sh, left:left+sw]), appearance(patch), cv2.TM_CCOEFF_NORMED)
+        yy, xx = np.indices(scores.shape)
+        distance = np.hypot(xx+left-x+center[0]-prediction[0], yy+top-y+center[1]-prediction[1])/unit
+        rank = scores-.13*distance
+        v, u = np.unravel_index(rank.argmax(), rank.shape)
+        confidence = min(1., float(scores[v,u]))
+        other = rank[np.hypot(xx-u, yy-v) > unit*.85]
+        clear = not other.size or rank[v,u]-other.max() > .075
+        candidate = center+[u+left-x, v+top-y]
+        result = None
+        if clear and confidence >= .42+misses*.07:
+            result = check_pose(model, image, candidate, unit, original, i, time(i), confidence)
+        if result is None:
+            misses += 1
+            if misses > 2:
+                break
+            continue
+        point, pose = result
+        velocity = .4*velocity+.6*(pose[0]-center)/(misses+1)
+        center, unit, previous = pose[0], .82*unit+.18*pose[1], image
+        misses = 0
+        yield point
+
+
 def analyze_selection(model, stream, config):
     span = config["duration"]
     frames = frame_index(stream, span)
@@ -109,7 +214,12 @@ def analyze_selection(model, stream, config):
     def time(i):
         return config["start"] + round(frames[i][0]*config["matchSpan"]/span)
     results = [[observation(model, first, box, selected, time(selected), 1.)] for box in boxes]
+    anchor = torso(first, results[0][0]) if len(boxes) == 1 else None
     for direction in (1, -1):
+        if anchor is not None:
+            indices = range(selected+direction, len(frames) if direction > 0 else -1, direction)
+            results[0].extend(follow_body(model, stream, frames, indices, first, anchor, time))
+            continue
         previous, active = gray, boxes.copy()
         for i in range(selected+direction, len(frames) if direction > 0 else -1, direction):
             if not any(active) or abs(frames[i][0]-frames[i-direction][0]) > 170:

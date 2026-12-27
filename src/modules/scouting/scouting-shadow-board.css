@@ -66,11 +66,8 @@
 #scoutingWorkspace .scouting-shadow-layout:not(.scouting-my-team-layout) > .scouting-shadow-pitch {
   grid-area: pitch;
   width: 100%;
-  height: 820px;
-  min-height: 820px;
   overflow: hidden;
   border-radius: 8px;
-  background: #24795b;
 }
 
 #scoutingWorkspace .scouting-shadow-layout:not(.scouting-my-team-layout) .scouting-shadow-slot {

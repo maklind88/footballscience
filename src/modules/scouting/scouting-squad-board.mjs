@@ -1,11 +1,21 @@
 export function renderScoutingPitchLines() {
-  return `<svg class="scouting-field" viewBox="0 0 900 480" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
-    <path stroke-opacity=".045" stroke-width="80" d="M90 0v480M250 0v480M410 0v480M570 0v480M730 0v480M890 0v480"/>
-    <path d="M21 17H879V463H21ZM21 240H879M275 17v76h350V17M367 17v31h166V17M275 463v-76h350v76M367 463v-31h166v31"/>
-    <path d="M410 93Q450 131 490 93M410 387Q450 349 490 387M413 17V8h74v9M413 463v9h74v-9"/>
-    <path d="M21 30q13 0 13-13M866 17q0 13 13 13M21 450q13 0 13 13M866 463q0-13 13-13"/>
-    <circle cx="450" cy="240" r="58"/>
-    <g fill="currentColor"><circle cx="450" cy="240" r="2"/><circle cx="450" cy="67" r="2"/><circle cx="450" cy="413" r="2"/></g>
+  // Only stretch the penalty areas. Circles, corner arcs and line weights stay true at any ratio.
+  return `<svg class="scouting-field" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.35">
+    <rect width="100%" height="100%"/>
+    <line x2="100%" y1="50%" y2="50%"/>
+    <circle cx="50%" cy="50%" class="scouting-centre-circle"/>
+    <circle cx="50%" cy="50%" r="2.5" fill="currentColor" stroke="none"/>
+    ${["home", "away"].map((end) => `<g class="scouting-field-${end}">
+      <svg width="100%" height="100%" overflow="visible">
+        <path d="M0 12A12 12 0 0 0 12 0"/>
+        <path class="scouting-right-corner" d="M0 12A12 12 0 0 0 12 0"/>
+        <rect x="46%" y="-7" width="8%" height="7" fill="#ffffff12"/>
+        <svg x="30%" width="40%" height="21%" viewBox="0 0 360 100" preserveAspectRatio="none" overflow="visible">
+          <path vector-effect="non-scaling-stroke" d="M0 0V78H360V0M98 0V26H262V0M136 78Q180 119 224 78"/>
+        </svg>
+        <circle cx="50%" cy="11%" r="2.2" fill="currentColor" stroke="none"/>
+      </svg>
+    </g>`).join("")}
   </svg>`;
 }
 

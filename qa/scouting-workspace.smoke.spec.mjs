@@ -1716,7 +1716,7 @@ test("Scouting squad boards fit every formation and keep full depth accessible",
     const formation = page.locator(formationSelector);
     const layout = page.locator(layoutSelector);
     await expect(layout.locator(".scouting-my-team-player.is-compact")).toHaveCount(11);
-    for (const size of [{ width: 1418, height: 756 }, { width: 1024, height: 768 }]) {
+    for (const size of [{ width: 1470, height: 763 }, { width: 1418, height: 756 }, { width: 1280, height: 720 }, { width: 1024, height: 768 }]) {
       await page.setViewportSize(size);
       for (const shape of ["4-3-3", "4-2-3-1", "3-4-3", "3-5-2", "4-4-2"]) {
         await formation.selectOption(shape);
@@ -1724,6 +1724,8 @@ test("Scouting squad boards fit every formation and keep full depth accessible",
           const summary = board.querySelector(summaryQuery)?.getBoundingClientRect();
           const pitch = board.querySelector(".scouting-shadow-pitch");
           const pitchRect = pitch.getBoundingClientRect();
+          const lines = pitch.querySelector(".scouting-field").getBoundingClientRect();
+          const centre = pitch.querySelector(".scouting-centre-circle").getBoundingClientRect();
           const side = board.querySelector(".scouting-shadow-side").getBoundingClientRect();
           const roles = Array.from(pitch.querySelectorAll(".scouting-shadow-slot"), (slot) => ({
             id: slot.dataset.myTeamSlotRole || slot.dataset.shadowSlotRole,
@@ -1737,6 +1739,9 @@ test("Scouting squad boards fit every formation and keep full depth accessible",
             summaryAbovePitch: Boolean(summary && summary.bottom <= pitchRect.top),
             pitchBesideSquad: pitchRect.right <= side.left,
             wholePitchVisible: pitchRect.bottom <= window.innerHeight,
+            roundCentre: centre.width > 0 && Math.abs(centre.width - centre.height) < 1,
+            outsideTouchlines: roles.filter(({ rect }) => rect.left < lines.left || rect.right > lines.right ||
+              rect.top < lines.top || rect.bottom > lines.bottom).map(({ id }) => id),
             clippedRoles: roles.filter(({ rect }) => rect.left < pitchRect.left - 1 || rect.right > pitchRect.right + 1 ||
               rect.top < pitchRect.top - 1 || rect.bottom > pitchRect.bottom + 1).map(({ id }) => id),
             collisions,
@@ -1750,6 +1755,8 @@ test("Scouting squad boards fit every formation and keep full depth accessible",
           summaryAbovePitch: true,
           pitchBesideSquad: true,
           wholePitchVisible: true,
+          roundCentre: true,
+          outsideTouchlines: [],
           clippedRoles: [],
           collisions: [],
           clippedLabels: [],

@@ -188,32 +188,15 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
   color: var(--scout-strong);
 }
 
-#scoutingWorkspace .scouting-shadow-tactical-board > .scouting-shadow-pitch.scouting-my-team-pitch {
-  --scout-pitch-bg: #105646;
-  --scout-pitch-lines: #dbfff580;
-  height: var(--scout-pitch-height);
-  min-height: var(--scout-pitch-height);
-  border: 1px solid var(--scout-line);
-  background: var(--scout-pitch-bg);
-}
-
-#scoutingWorkspace .scouting-shadow-tactical-board .scouting-field path:first-child {
-  stroke-opacity: .09;
-}
-
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot.scouting-my-team-slot {
   container: shadow-role / inline-size;
   justify-items: center;
 }
 
-#scoutingWorkspace .scouting-shadow-tactical-board > .scouting-formation-4-3-3.scouting-my-team-pitch {
-  --slot-width: min(202px, 20.5%);
-}
-
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot .scouting-shadow-pitch-tile {
   width: 100%;
   min-width: 0;
-  height: 58px;
+  height: var(--lineup-height);
   display: grid;
   align-items: center;
   backdrop-filter: none;
@@ -224,8 +207,8 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
   justify-content: center;
   justify-items: center;
   grid-template-columns: auto;
-  grid-template-rows: 36px 20px;
-  gap: 2px;
+  grid-template-rows: 32px 18px;
+  gap: 1px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -236,11 +219,11 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
 #scoutingWorkspace .scouting-shadow-find-target .scouting-shadow-tile-add {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  border: 1.5px dashed #ffffffb3;
-  background: #073e35;
+  border: 1.5px solid #daf9ec99;
+  background: #103d34;
   font-size: 22px;
   font-weight: 400;
   line-height: 1;
@@ -249,11 +232,11 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
 #scoutingWorkspace .scouting-shadow-find-target .scouting-shadow-tile-role {
   padding: 1px 6px;
   border-radius: 5px;
-  background: #105646;
+  background: #164b40;
   color: inherit;
   font-weight: 650;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 11px;
+  line-height: 16px;
 }
 
 #scoutingWorkspace .scouting-shadow-find-target:is(:hover, :focus-visible) .scouting-shadow-tile-add,
@@ -271,9 +254,9 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
   padding: 0 6px;
   border: 0;
   border-radius: 8px;
-  background: var(--scout-panel-strong);
-  color: var(--scout-strong);
-  box-shadow: 0 1px 2px #03251c38, 0 4px 10px #03251c24;
+  background: var(--lineup-bg);
+  color: var(--lineup-ink);
+  box-shadow: var(--lineup-elevation);
 }
 
 #scoutingWorkspace .scouting-shadow-pitch-tile button {
@@ -296,9 +279,9 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
   margin-bottom: 3px;
   padding-inline: 3px;
   border-radius: 5px;
-  background: var(--fs-control-selection);
-  color: var(--fs-control-selection-text);
-  box-shadow: 0 0 0 1px var(--scout-panel-strong);
+  background: var(--lineup-role-bg);
+  color: var(--lineup-accent);
+  box-shadow: 0 0 0 1px var(--lineup-bg);
   font-size: 10px;
   font-weight: 700;
   line-height: 1;
@@ -318,10 +301,10 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
 
 #scoutingWorkspace .scouting-shadow-player.is-compact .scouting-shadow-tile-label .scouting-record-avatar {
   position: absolute;
-  left: 8px;
-  top: 4px;
-  width: 36px;
-  height: 36px;
+  left: 10px;
+  top: 3px;
+  width: 32px;
+  height: 32px;
 }
 
 #scoutingWorkspace .scouting-shadow-pitch-tile .scouting-shadow-tile-label :is(strong, small) {
@@ -329,14 +312,14 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
-  color: var(--scout-strong);
+  color: var(--lineup-ink);
   font-size: 13px;
   font-weight: 670;
   line-height: 17px;
 }
 
 #scoutingWorkspace .scouting-shadow-pitch-tile .scouting-shadow-tile-label small {
-  color: var(--scout-muted);
+  color: var(--lineup-secondary);
   font-size: 12px;
   font-weight: 480;
 }

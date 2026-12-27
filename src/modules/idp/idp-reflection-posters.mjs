@@ -1,3 +1,5 @@
+import { feedbackMediaSource } from "./idp-feedback-media.mjs";
+
 // Draw one still at the player's comment offset. Never autoplay, record a
 // receipt or keep a signed URL for subsequent playback.
 async function loadStill(button, entry, session, request) {
@@ -9,6 +11,8 @@ async function loadStill(button, entry, session, request) {
   try {
     const media = await session.api.openStaffFeedbackVideo(session.playerId, entry.id, request.signal);
     if (!current() || media.offsetMs !== offsetMs || !media.url) return;
+    const source = await feedbackMediaSource(media.url, request.signal);
+    if (!current()) return;
     video = doc.createElement("video");
     video.muted = true;
     video.playsInline = true;
@@ -21,7 +25,7 @@ async function loadStill(button, entry, session, request) {
         video.currentTime = Math.min(offsetMs / 1000, Math.max(0, video.duration - 0.04));
       };
       video.onseeked = () => resolve(true);
-      video.src = media.url;
+      video.src = source;
     });
     if (!ready || !current() || !video.videoWidth || !video.videoHeight) return;
     const canvas = doc.createElement("canvas");
@@ -38,6 +42,7 @@ async function loadStill(button, entry, session, request) {
     // Withdrawing a clip or an unsupported codec leaves the playback button available to retry.
   } finally {
     clearTimeout(timeout);
+    request.abort();
     if (video) {
       video.removeAttribute("src");
       video.load();

@@ -9,36 +9,39 @@ const reflection = {
   },
 };
 
-async function mount(page) {
+async function mount(page, { realVideo = false } = {}) {
   await page.setViewportSize({ width: 390, height: 763 });
   await page.route("**/__inline-reflections", route => route.fulfill({
+    headers: { "Content-Security-Policy": "media-src 'self' blob:; connect-src 'self' https://*.supabase.co" },
     contentType: "text/html", body: `<link rel="stylesheet" href="/styles.css">
       <link rel="stylesheet" href="/src/modules/idp/idp.css">
       <link rel="stylesheet" href="/src/modules/idp/idp-profile-focus.css">
       <main class="idp-player-profile"><section class="idp-workflow-board"></section></main>`,
   }));
   await page.goto("/__inline-reflections");
-  await page.evaluate(async entry => {
+  await page.evaluate(async ({ entry, realVideo }) => {
     const { renderPlayerReflections } = await import("/src/modules/idp/idp-profile-history.mjs");
     const { syncStaffPlayerFeedbackStatus } = await import("/src/modules/idp/idp-staff-player-feedback.mjs");
     const { idpShareStatusScope } = await import("/src/modules/idp/idp-player-share-status.mjs");
     const { createIdpApiService } = await import("/src/modules/idp/services/idp-api-service.mjs");
-    // Simulate a decoded frame, with no remote assets or timers from media playback.
-    window.framesDrawn = [];
-    Object.defineProperties(HTMLMediaElement.prototype, {
-      src: { set() { queueMicrotask(() => this.onloadedmetadata()); } },
-      duration: { get: () => 15 },
-      currentTime: {
-        set(time) { this.seek = time; queueMicrotask(() => this.onseeked()); },
-        get() { return this.seek; },
-      },
-    });
-    Object.defineProperties(HTMLVideoElement.prototype, {
-      videoWidth: { get: () => 1920 }, videoHeight: { get: () => 1080 },
-    });
-    CanvasRenderingContext2D.prototype.drawImage = function(video) {
-      window.framesDrawn.push([video.currentTime, video.paused]);
-    };
+    if (!realVideo) {
+      // Simulate a decoded frame, with no remote assets or timers from media playback.
+      window.framesDrawn = [];
+      Object.defineProperties(HTMLMediaElement.prototype, {
+        src: { set() { queueMicrotask(() => this.onloadedmetadata()); } },
+        duration: { get: () => 15 },
+        currentTime: {
+          set(time) { this.seek = time; queueMicrotask(() => this.onseeked()); },
+          get() { return this.seek; },
+        },
+      });
+      Object.defineProperties(HTMLVideoElement.prototype, {
+        videoWidth: { get: () => 1920 }, videoHeight: { get: () => 1080 },
+      });
+      CanvasRenderingContext2D.prototype.drawImage = function(video) {
+        window.framesDrawn.push([video.currentTime, video.paused]);
+      };
+    }
     const root = document.querySelector("section");
     let playerId = "p1";
     const runtime = {
@@ -65,8 +68,47 @@ async function mount(page) {
       } else runtime.paint();
     };
     window.paintPlayer("p1");
-  }, reflection);
+  }, { entry: reflection, realVideo });
 }
+
+test("Staff can decode a protected clip under the production media policy and release its temporary URL", async ({ page }) => {
+  const source = "https://qa.supabase.co/storage/v1/object/sign/football-science-video-reviews/test.webm?token=fixture";
+  const video = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 160;
+    canvas.height = 90;
+    const paint = canvas.getContext("2d");
+    const stream = canvas.captureStream(30);
+    const recorder = new MediaRecorder(stream, { mimeType: "video/webm;codecs=vp8" });
+    const result = new Promise(resolve => {
+      recorder.ondataavailable = async event => resolve(Array.from(new Uint8Array(await event.data.arrayBuffer())));
+    });
+    recorder.start();
+    for (let i = 0; i < 8; i++) {
+      paint.fillStyle = i % 2 ? "#00cc44" : "#009940";
+      paint.fillRect(0, 0, 160, 90);
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+    recorder.stop();
+    stream.getTracks().forEach(track => track.stop());
+    return result;
+  });
+  await page.addInitScript(() => {
+    const revoke = URL.revokeObjectURL.bind(URL);
+    window.released = 0;
+    URL.revokeObjectURL = value => { window.released++; revoke(value); };
+  });
+  await page.route("**/api/idp?action=player-feedback-status&*", route => route.fulfill({ json: { hasUnread: false } }));
+  await page.route("**/api/idp?action=player-feedback-video&*", route => route.fulfill({ json: { url: source, offsetMs: 4125 } }));
+  await page.route(source, route => route.fulfill({
+    headers: { "Access-Control-Allow-Origin": "*" }, contentType: "video/webm", body: Buffer.from(video),
+  }));
+  await mount(page, { realVideo: true });
+  const preview = page.locator(".idp-reflection-poster canvas");
+  await expect(preview).toBeVisible();
+  expect(await preview.evaluate(node => node.getContext("2d").getImageData(10, 10, 1, 1).data[1])).toBeGreaterThan(110);
+  expect(await page.evaluate(() => window.released)).toBe(1);
+});
 
 test("Only authorized visible posters seek to the player’s moment, without playback or receipts", async ({ page }) => {
   const video = [], receipts = [];

@@ -1,4 +1,5 @@
 import { escapeHtml } from "./idp-view-helpers.mjs";
+import { feedbackMediaSource } from "./idp-feedback-media.mjs";
 
 export function clipTime(ms) {
   const seconds = Math.floor(ms / 1000);
@@ -69,6 +70,8 @@ function addVideo(card, entry, session) {
       const result = await session.api.openStaffFeedbackVideo(session.playerId, entry.id, request.signal);
       if (!current()) return;
       if (result.offsetMs !== entry.context.offsetMs || !result.url) return unavailable();
+      const source = await feedbackMediaSource(result.url, request.signal);
+      if (!current()) return request.abort();
       const video = doc.createElement("video");
       video.setAttribute("aria-label", contextLabel(entry.context));
       video.controls = true;
@@ -86,7 +89,7 @@ function addVideo(card, entry, session) {
       }, { once: true });
       video.addEventListener("playing", () => { if (current()) status.textContent = ""; });
       host.append(video);
-      video.src = result.url;
+      video.src = source;
     } catch {
       unavailable();
     }

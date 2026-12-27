@@ -10,6 +10,38 @@ const snapshot = { recordId: id, name: row[1], club: row[2], position: "CF", sea
   age: "27", birthCountry: "England", passportCountry: "England" };
 
 for (const width of [1470, 390]) {
+  test("Official Scouting portraits resolve locally on demand at " + width, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 763 });
+    const assets = [];
+    page.on("request", request => {
+      if (request.url().includes("/portraits/teams/")) assets.push(new URL(request.url()).pathname);
+    });
+    await page.addInitScript(() => {
+      localStorage.setItem("football-workspace-hub-v3", JSON.stringify({
+        workspaceAccess: { scouting: { view: ["admin", "coach"], edit: ["admin", "coach"] } },
+      }));
+      localStorage.setItem("football-scouting-v1", JSON.stringify({
+        activeTab: "database", databaseFilters: { query: "Angel City", season: "2026" },
+      }));
+    });
+    await page.goto("/?workspace=scouting");
+    await startScoutingDatabaseLoad(page);
+    await waitForScoutingRows(page);
+    const grid = page.locator("[data-scouting-record-grid]");
+    const photos = grid.locator("fs-scouting-portrait[data-lookup]");
+    await expect(photos.locator("img.is-loaded").first()).toBeVisible();
+    const seen = assets.filter(path => path.endsWith(".webp"));
+    expect(seen.length).toBeLessThan(await photos.count());
+    expect(assets.filter(path => path.endsWith(".json")).length).toBeLessThanOrEqual(3);
+    await page.screenshot({ path: testInfo.outputPath("official-" + width + ".png") });
+    const player = grid.locator(".scouting-record-card").filter({ hasText: "S. Gorden" });
+    await player.locator(".scouting-record-name-button").click();
+    const profile = page.locator(".scouting-profile-identity");
+    await expect(profile.locator("img.is-loaded")).toHaveAttribute("src", /teams\/4432bb0b1ce9f3fad6bb\.webp$/);
+    await expect(profile.getByRole("link", { name: "Source: NWSL" })).toHaveAttribute("href", "https://www.nwslsoccer.com/players/sarah-gorden");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+
   test("Scouting finds portraits in the local season database at " + width, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 763 });
     await page.addInitScript(() => {

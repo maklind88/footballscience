@@ -198,7 +198,7 @@
   border-radius: 50%;
 }
 
-#scoutingWorkspace .scouting-portrait-credit {
+#scoutingWorkspace .scouting-portrait-credit:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
   gap: 3px 10px;

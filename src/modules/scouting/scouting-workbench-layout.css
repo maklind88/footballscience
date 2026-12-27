@@ -51,9 +51,31 @@
 }
 
 #scoutingWorkspace .scouting-hero.workspace-top-card .scouting-settings-menu > summary {
-  border-color: var(--fs-border);
-  background: var(--fs-control-muted);
+  display: grid;
+  place-items: center;
+  min-width: var(--masthead-target, 40px);
+  min-height: var(--masthead-target, 40px);
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
   color: var(--fs-text-strong);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+#scoutingWorkspace .scouting-hero.workspace-top-card .scouting-settings-menu > summary:hover {
+  background: var(--fs-button-bg-hover);
+}
+
+#scoutingWorkspace .scouting-hero.workspace-top-card .scouting-settings-menu[open] > summary {
+  color: var(--fs-control-action);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+#scoutingWorkspace .scouting-hero.workspace-top-card .scouting-settings-menu > summary:focus-visible {
+  outline: 2px solid var(--fs-control-action);
+  outline-offset: 1px;
 }
 
 #scoutingWorkspace .scouting-command-bar {
@@ -368,6 +390,10 @@
   #scoutingWorkspace > .scouting-workbench > .scouting-hero.workspace-top-card {
     --workspace-top-card-title-size: 21px;
     --workspace-top-card-logo-size: 40px;
+  }
+
+  #scoutingWorkspace .scouting-workbench > .scouting-hero.workspace-top-card .workspace-top-card__identity {
+    flex-basis: 0;
   }
 }
 

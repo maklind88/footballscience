@@ -84,15 +84,6 @@
   text-transform: none;
 }
 
-#scoutingWorkspace .scouting-settings-menu > summary {
-  width: 38px !important;
-  height: 38px !important;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.1);
-  box-shadow: none;
-  backdrop-filter: none;
-}
-
 #scoutingWorkspace .scouting-command-bar {
   min-height: 48px;
   margin: 0;

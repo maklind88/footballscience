@@ -82,17 +82,29 @@ test("Scouting workbench gives the active view room on desktop and mobile", asyn
     if (viewport.width === 1418) await bootScouting(page, { activeTab: "shadow-xi" });
 
     await expect(page.locator("[data-scouting-database-search-form]")).toHaveCount(0);
-    await expect(page.locator(".scouting-settings-menu > summary[aria-label='Open scouting settings']")).toBeVisible();
+    const settings = page.locator(".scouting-settings-menu > summary[aria-label='Open scouting settings']");
+    await expect(settings.locator('svg[aria-hidden="true"]')).toBeVisible();
+    const target = await settings.boundingBox();
+    expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(viewport.width > 820 ? 40 : 44);
+    await settings.press("Enter");
+    await expect(page.locator(".scouting-settings-panel")).toBeVisible();
+    await expect(settings).toBeFocused();
+    await expect(settings).toHaveCSS("outline-style", "solid");
+    await settings.press("Space");
+    await expect(page.locator(".scouting-settings-panel")).toBeHidden();
+    await expect(settings).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(page.getByRole("tab", { name: "Reports", exact: true })).toBeVisible();
     const layout = await page.evaluate(() => {
       const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
       const head = rect(".scouting-workbench > header");
       const settings = rect(".scouting-settings-menu");
+      const identity = rect(".scouting-hero .workspace-top-card__identity");
       const tabs = rect(".scouting-tabs");
       const content = rect("#scouting-active-panel");
       return {
         documentWidth: document.documentElement.scrollWidth,
         settingsInsideHeader: settings.left >= head.left && settings.right <= head.right && settings.bottom <= head.bottom,
+        sameRow: settings.top < identity.bottom && settings.bottom > identity.top && settings.left >= identity.right,
         navigationAboveContent: head.bottom <= tabs.top && tabs.bottom <= content.top,
         contentTop: content.top,
       };
@@ -100,6 +112,7 @@ test("Scouting workbench gives the active view room on desktop and mobile", asyn
 
     expect(layout.documentWidth).toBeLessThanOrEqual(viewport.width + 1);
     expect(layout.settingsInsideHeader).toBe(true);
+    expect(layout.sameRow).toBe(true);
     expect(layout.navigationAboveContent).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`scouting-workbench-${viewport.width}.png`) });
     expect(layout.contentTop).toBeLessThan(viewport.width === 1418 ? 175 : 238);

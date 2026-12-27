@@ -3,7 +3,7 @@ import { captureMedicalExerciseForms, restoreMedicalExerciseForms } from "./medi
 import { mountMedicalProgramPicker, mountProgramFilters } from "./medical-rtp-program-resources-renderer.mjs";
 import { mountPlanNavigation } from "./medical-plan-navigation.mjs";
 import { mountPlayerHistory } from "./medical-player-history.mjs";
-import { selectMedicalProgram } from "./medical-program-selection.mjs";
+import { getSelectedMedicalProgramId, selectMedicalProgram } from "./medical-program-selection.mjs";
 
 export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
   const getWorkspace = typeof deps.getWorkspace === "function" ? deps.getWorkspace : () => null;
@@ -34,6 +34,7 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
 
   let recommendationFeedback = null;
   let renderedScope;
+  let renderedView;
   let availabilityReportDate = "";
   function renderMedicalTeamWorkspace(message, options = {}) {
     const workspace = getWorkspace();
@@ -58,9 +59,13 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
       setOperationsTab(operationsTab);
       const showAvailabilityWorkspace = !canViewPrivateDetails() || operationsTab === "availability";
       const showRecoveryWorkspace = canViewPrivateDetails() && operationsTab === "recovery";
-      const bridge = workspace.ownerDocument?.defaultView?.footballScienceCentralState;
+      const win = workspace.ownerDocument?.defaultView;
+      const bridge = win?.footballScienceCentralState;
       const readScope = bridge?.getReadScope?.() || "";
-      const sameScope = renderedScope === readScope && (Boolean(readScope) || typeof bridge?.getReadScope !== "function");
+      const user = deps.getCurrentUser?.();
+      const scope = JSON.stringify([readScope, user?.id, user?.role, user?.status, deps.getWorkspaceTeamId?.(),
+        canViewPrivateDetails(), deps.canEditMedicalTeam?.()]);
+      const sameScope = renderedScope === scope && (Boolean(readScope) || typeof bridge?.getReadScope !== "function");
       if (!sameScope || !canViewPrivateDetails()) selectMedicalProgram(workspace, null);
       // Keep a manual date only for this visit to Reports, never in the saved roster state.
       if (!sameScope || showAvailabilityWorkspace || !["season", "history", "recovery"].includes(operationsTab)) {
@@ -77,10 +82,28 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
       const showPrograms = operationsTab === "programs" && !showAvailabilityWorkspace;
       const programFilters = showPrograms && sameScope && workspace.querySelector?.(".medical-program-active-list .rehab-filters");
       const summary = !showAvailabilityWorkspace && !showRecoveryWorkspace ? deps.getOperationsSummary?.() : undefined;
+      const modal = playerModalRenderer.renderPlayerModal({ ...options, showBodyReports: deps.canMountWellnessReports?.() === true });
+      const reusable = !modal && !message && !showRecoveryWorkspace && operationsTab !== "signals";
+      const passive = reusable && !arguments.length && sameScope && renderedView?.tab === operationsTab &&
+        renderedView.root?.isConnected && renderedView.root === workspace.firstElementChild;
+      // Board selection changes in place. Compare the inputs, not the initially
+      // selected row. Daily responses are independent of the central snapshot.
+      const programs = reusable && showPrograms && summary ? JSON.stringify([
+        teamName, teamLogoUrl, summary.clinicalDate, summary.actionRequired, summary.activeCases,
+        summary.signals?.map(({ player, activePlan }) => [player, activePlan?.id]),
+      ]) : "";
+      if (passive && programs && programs === renderedView.key) {
+        const layout = workspace.querySelector("[data-medical-programs-layout]");
+        const panel = layout?.querySelector("[data-medical-rehab-program-panel]:not([hidden])");
+        const id = getSelectedMedicalProgramId(workspace, summary.activeCases);
+        const list = layout?.dataset.medicalProgramView === "list" && !id;
+        if (list || (id && panel?.dataset.medicalRehabProgramPanel === id)) {
+          (list ? layout : panel).dispatchEvent(new win.Event("medical:refresh-schedule"));
+          return;
+        }
+      }
       const inboxFocus = sameScope && operationsTab === "signals" ? workspace.ownerDocument?.activeElement : null;
-      renderedScope = readScope;
-      deps.mountWellnessReports?.(null);
-      workspace.innerHTML = `
+      const markup = `
 <div class="medical-shell">
 <header class="medical-hero workspace-top-card">
 ${renderWorkspaceTopCardIdentity({
@@ -101,9 +124,21 @@ ${
     : `${message ? `<div class="medical-message platform-inline-toast" role="status" aria-live="polite">${escapeHtml(message)}</div>` : ""}${renderOperationsSystem(availabilityReportDate, summary)}`
 }
 ${showAvailabilityWorkspace && deps.canMountWellnessReports?.() === true ? '<div data-medical-wellness-team="compact" hidden></div>' : ""}
-${playerModalRenderer.renderPlayerModal({ ...options, showBodyReports: deps.canMountWellnessReports?.() === true })}
+${modal}
 </div>
 `;
+      // Keep live inputs, expanded sections and keyboard focus when another tab
+      // or a background read delivers the exact same view.
+      if (passive && !showPrograms && markup === renderedView.key) {
+        const compact = workspace.querySelector('[data-medical-wellness-team="compact"]');
+        if (compact) void deps.mountWellnessTeam?.(compact, { sameScope });
+        workspace.querySelector(".rx-reports")?.dispatchEvent(new win.Event("medical:refresh-schedule"));
+        return;
+      }
+      renderedScope = scope;
+      deps.mountWellnessReports?.(null);
+      workspace.innerHTML = markup;
+      renderedView = reusable ? { tab: operationsTab, root: workspace.firstElementChild, key: programs || markup } : null;
       restoreMedicalExerciseForms(workspace, exerciseDrafts);
       mountPlanNavigation(workspace.querySelector?.(".medical-modal-body-plan"), previousPlan, options.planSavedFor);
       mountPlayerHistory(workspace.querySelector?.("[data-history-player]"), previousHistory);

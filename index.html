@@ -1241,8 +1241,10 @@
         const entry = "./app.js" + versionQuery;
 
         let checking = false;
-        // Check before fetching and before navigating: a dialog may open in between.
+        // A dialog can open or staff can enter Medical while a check is in flight.
+        // Leave the working session intact until the next check outside Medical.
         const deferUpdate = () => document.documentElement.classList.contains("is-video-analysis-fs-player-code-mode")
+          || document.body.dataset.activeWorkspace === "medical-team"
           || window.footballScienceOverlayStability?.hasActiveOverlay?.()
           || document.querySelector("dialog[data-storage-health][data-archive-review][open]");
         async function checkForUpdate() {

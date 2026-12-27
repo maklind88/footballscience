@@ -77,30 +77,57 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
         save({ action: "board", drawing, revision: row?.revision ?? 0 }) });
   }
 
-  async function load(date, message = "", focusKey = "") {
+  let refreshing = false;
+  panel.addEventListener("medical:refresh-schedule", async () => {
+    if (!active() || !state.date || refreshing || head.inert || state.busy || dialog.open || state.templates) return;
+    refreshing = true;
+    try {
+      await load(state.date, "", "", true);
+    } finally {
+      refreshing = false;
+    }
+  });
+
+  async function load(date, message = "", focusKey = "", background = false) {
     const n = ++seq;
     const first = monday(date);
-    head.inert = dayPanel.inert = true;
     const preview = panel.querySelector(".medical-field-preview");
-    if (preview) preview.inert = true;
-    notice.textContent = "Loading week...";
+    if (!background) {
+      head.inert = dayPanel.inert = true;
+      if (preview) preview.inert = true;
+      notice.textContent = "Loading week...";
+    }
+    const current = () => seq === n && active() && (!background ||
+      (date === state.date && !state.busy && !dialog.open && !state.templates));
     try {
       const data = await request({ ...target, first, last: shift(first, 6) });
-      if (seq !== n || !active()) return;
+      if (!current()) return;
+      if (background && state.today === data.today && state.canReview === data.canReview &&
+          state.connected === data.connected && JSON.stringify(state.days) === JSON.stringify(data.days)) return;
       if (!state.date && first !== monday(clamp(data.today, plan))) return load(clamp(data.today, plan));
       state.date = state.date ? date : clamp(data.today, plan);
       state.days = data.days;
       state.today = data.today;
       state.canReview = data.canReview;
+      state.connected = data.connected;
       display();
       notice.textContent = data.connected ? message : "Player account not connected. Schedule is staff only.";
-    } catch {
-      if (seq !== n || !active()) return;
+    } catch (error) {
+      if (!current()) return;
+      if (error.status === 401 || error.status === 403) {
+        state.days = [];
+        state.clipboard = null;
+        state.date = "";
+        head.replaceChildren();
+        dayPanel.replaceChildren();
+        if (preview) preview.replaceChildren();
+        dailyBoards.delete(overlay);
+      }
       const picker = head.querySelector('input[type="date"]');
       if (picker) picker.value = state.date;
       notice.innerHTML = escapeHtml(message + " " + unavailable) + action("retry:" + date, "Retry");
     } finally {
-      if (seq === n) {
+      if (!background && seq === n) {
         head.inert = dayPanel.inert = false;
         if (preview) preview.inert = false;
         if (focusKey && active() && doc.activeElement === doc.body) {
@@ -240,10 +267,14 @@ async function mountTeam(host, tab, today, request, getPlayer, current, plans) {
   section.className = "rx-reports";
   section.hidden = true;
   host.append(section);
+  let start = monday(today);
+  let generation = 0;
+  section.addEventListener("medical:refresh-schedule", refresh);
   async function refresh() {
+    const seq = ++generation;
     try {
       const data = await request({ first: tab === "season" ? shift(monday(today), -84) : shift(today, -29), last: today });
-      if (!current()) return;
+      if (!current() || seq !== generation) return;
       const items = data.days.flatMap(row => row.exercises.map(x => ({ row, x }))).reverse();
       const problems = items.filter(({ x }) => x.response?.state === "issue");
       const done = items.filter(({ x }) => x.response?.state === "done").length;
@@ -254,8 +285,11 @@ async function mountTeam(host, tab, today, request, getPlayer, current, plans) {
           "<article><div class='rx-bar'><b>" + name(row) + "</b>" + openLink(row, plans) + "</div>" +
           issueDetails(x, row.day, data.canReview || row.canReview, i) + "</article>").join("") : "";
       } else if (tab === "season") {
-        if (!items.length) return;
-        let start = monday(today);
+        if (!items.length) {
+          section.replaceChildren();
+          section.hidden = true;
+          return;
+        }
         section.hidden = false;
         const render = () => { section.innerHTML = participation(items, start, today, name, plans); };
         section.onclick = event => {
@@ -290,7 +324,12 @@ async function mountTeam(host, tab, today, request, getPlayer, current, plans) {
         }
       };
     } catch (e) {
-      if (!current() || e.status === 403) return;
+      if (!current() || seq !== generation) return;
+      if (e.status === 403 || e.status === 401) {
+        section.replaceChildren();
+        section.hidden = true;
+        return;
+      }
       section.hidden = false;
       section.innerHTML = unavailable + action("retry", "Retry");
       section.onclick = refresh;
@@ -352,8 +391,18 @@ export function createRehabMount({ getCurrentUser, getWorkspaceTeamId, getAccess
     if (!hasTeamSchedule) return;
     if (tab === "programs" || overview) {
       const date = overview?.dataset.rxDate || summary.clinicalDate;
-      void request({ first: date, last: date }).then(data => {
-        if (!current()) return;
+      const originals = new Map();
+      function resetProgress() {
+        for (const [label, original] of originals) label.replaceWith(original);
+        originals.clear();
+      }
+      let generation = 0;
+      async function refreshProgress() {
+        const seq = ++generation;
+        const data = await request({ first: date, last: date }).catch(() => null);
+        if (!current() || seq !== generation) return;
+        resetProgress();
+        if (!data) return;
         for (const row of data.days) {
           if (!row.rest && !row.exercises.length) continue;
           const count = row.exercises.filter(x => x.response?.state === "done").length;
@@ -365,11 +414,17 @@ export function createRehabMount({ getCurrentUser, getWorkspaceTeamId, getAccess
           if (tab !== "programs" || overview) continue;
           const box = [...host.querySelectorAll("[data-medical-select-board-plan]")]
             .find(el => el.dataset.medicalSelectBoardPlan === row.planId)?.querySelector(".medical-rehab-exercises");
-          if (!box) continue;
-          box.querySelector("strong,button")?.remove();
-          box.insertAdjacentHTML("afterbegin", "<strong>Today · " + progress + "</strong>");
+          const original = box?.querySelector("strong,button");
+          if (!original) continue;
+          const label = host.ownerDocument.createElement("strong");
+          label.textContent = "Today · " + progress;
+          originals.set(label, original);
+          original.replaceWith(label);
         }
-      }).catch(() => {});
+      }
+      if (!overview) host.querySelector("[data-medical-programs-layout]")?.addEventListener(
+        "medical:refresh-schedule", refreshProgress, { signal });
+      void refreshProgress();
     }
     if (tab === "availability") return;
     if (tab !== "programs") return void mountTeam(host, tab, summary.clinicalDate, request, getPlayer, current, plans);

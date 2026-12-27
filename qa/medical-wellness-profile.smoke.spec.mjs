@@ -457,6 +457,11 @@ test("Inbox keeps the open report and map through central refresh, but closes on
   const search = inbox.getByRole("searchbox");
   await search.fill("Morgan");
   const original = inbox.getByRole("button", { name: "Alex Morganfield 16 Dec Reviewed View" });
+  await original.focus();
+  await refreshMedical(page);
+  await expect.poll(() => queueReads).toBeGreaterThan(1);
+  await expect(search).toHaveValue("Morgan");
+  await expect(original).toBeFocused();
   await original.click();
   const canvas = inbox.locator(".medical-day-figure canvas");
   await expect(canvas).toHaveAttribute("data-variant", "female");
@@ -467,7 +472,7 @@ test("Inbox keeps the open report and map through central refresh, but closes on
   await side.click();
   queue.push({ ...person, date: "2026-12-12" });
   await refreshMedical(page);
-  await expect.poll(() => queueReads).toBeGreaterThan(1);
+  await expect.poll(() => queueReads).toBeGreaterThan(2);
   await expect(inbox.getByRole("combobox", { name: "Report date" }).locator("option")).toHaveCount(3);
   await expect(inbox.getByRole("combobox", { name: "Report date" })).toHaveValue(older);
   await expect(canvas).toHaveAttribute("data-variant", "neutral");

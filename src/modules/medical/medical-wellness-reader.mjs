@@ -33,7 +33,7 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
   win.addEventListener("platform:user-change", event => {
     // Initial hydration can announce the same account again while a report is loading.
     const user = event.detail?.user;
-    if (!activeRow || !current() || !readScope || readScope !== win.footballScienceCentralState?.getReadScope?.()
+    if ((!activeRow && !visibleQueue) || !current() || !readScope || readScope !== win.footballScienceCentralState?.getReadScope?.()
       || user?.id !== actorId || user.role !== "admin" || user.status !== "active") return close();
     void revalidate();
   }, { signal: lifetime.signal });
@@ -60,7 +60,7 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
   status.setAttribute("role", "status");
   const content = node("div");
   panel.append(inbox);
-  let teamId, pending, returnTo, activeRow, checking, navigationDates;
+  let teamId, pending, returnTo, activeRow, checking, navigationDates, visibleQueue;
 
   function datesFor(row, queue) {
     // Use the authorized queue, not just the rows matching the current Inbox filters.
@@ -192,7 +192,15 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
     return area;
   }
 
+  function showQueue(rows) {
+    if (visibleQueue && JSON.stringify(visibleQueue) === JSON.stringify(rows)) return;
+    visibleQueue = rows;
+    list.show(rows, (results, filtered) => drawRows(results, filtered, rows));
+    status.textContent = rows.length ? "" : "No player reports in the last 30 days.";
+  }
+
   async function load(row) {
+    visibleQueue = null;
     if (!row) {
       checking?.abort();
       checking = undefined;
@@ -216,11 +224,11 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
       if (!current() || signal.aborted) return;
       if (row) {
         content.append(buildReadOnlyMedicalReport(doc, data.report, receiptFor(row, data)));
+        status.textContent = "";
       } else {
-        list.show(data, (results, filtered) => drawRows(results, filtered, data));
+        showQueue(data);
         returnTo = undefined;
       }
-      status.textContent = row || data.length ? "" : "No player reports in the last 30 days.";
       host.hidden = false;
     } catch (error) {
       if (!current() || signal.reason?.name === "AbortError") return;
@@ -251,8 +259,10 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
       if (await resolveTeam(signal) !== teamId) throw Error();
       const rows = await read(null, signal);
       signal.throwIfAborted();
+      if (!current()) return close();
+      if (!activeRow && visibleQueue) return showQueue(rows);
       const selected = rows.find(item => item.playerId === activeRow.playerId && item.date === activeRow.date);
-      if (!current() || !selected) return close();
+      if (!selected) return close();
       title.textContent = selected.playerName;
       const dates = datesFor(selected, rows);
       if (dates.join() !== navigationDates.join()) {
@@ -267,7 +277,8 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
 
   // A central refresh replaces the shell, not the user's choice of report or map view.
   function resume(nextHost, focused) {
-    if (!activeRow || !current(nextHost) || nextHost.closest('[data-workspace-view="medical-team"]') !== workspace) return false;
+    if ((!activeRow && !visibleQueue) || !current(nextHost) ||
+        nextHost.closest('[data-workspace-view="medical-team"]') !== workspace) return false;
     host = nextHost;
     host.replaceChildren(panel);
     host.hidden = false;

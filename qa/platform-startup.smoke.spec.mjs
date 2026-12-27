@@ -183,6 +183,43 @@ test("deployment checks wait for both native and workspace dialogs, even when a 
   expect(reads).toBe(4);
 });
 
+test("Medical Room stays open across deployments until the user leaves", async ({ page }) => {
+  const { documents } = await prepareStartup(page);
+  let reads = 0, release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route("**/api/client-config*", async route => {
+    const count = ++reads;
+    if (count === 2) await gate;
+    await route.fulfill({ json: { ok: true, buildId: count === 1 ? "dpl_Original" : "dpl_Next",
+      url: "https://qa.supabase.co", anonKey: "qa-public-key", hasServiceRoleKey: true } });
+  });
+  await page.goto(origin + "/?workspace=home");
+  await expectHome(page, "dpl_Original");
+  const check = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));
+  const response = page.waitForResponse("**/api/client-config*");
+  try {
+    await check();
+    await expect.poll(() => reads).toBe(2);
+    await page.locator('#workspaceList [data-open-workspace="medical-team"]').click();
+    await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "medical-team");
+  } finally {
+    release();
+  }
+  await (await response).finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await check();
+  await check();
+  expect(await page.evaluate(key => localStorage.getItem(key), versionKey)).toBe("dpl_Original");
+  expect(documents()).toBe(1);
+  expect(reads).toBe(2);
+  await page.locator('#workspaceList [data-open-workspace="home"]').click();
+  await expectHome(page, "dpl_Original");
+  await check();
+  await page.waitForURL(url => url.searchParams.get("_build") === "dpl_Next");
+  await expectHome(page, "dpl_Next");
+  expect(documents()).toBe(2);
+});
+
 test("a config outage does not block session restore or turn a cached build into a reload", async ({ page }) => {
   const { documents } = await prepareStartup(page);
   await page.addInitScript(() => {

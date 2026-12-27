@@ -2,7 +2,7 @@ import { midnattColor } from "./helpers/midnatt-colors.mjs";
 import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 import { installMedicalVideoFixture } from "./helpers/medical-video-fixture.mjs";
-import { mountRehabList, verifyExercisePicker, verifyRehabMedia } from "./helpers/medical-rehab-media.mjs";
+import { mountRehabList, openRehabSchedule, verifyExercisePicker, verifyRehabMedia } from "./helpers/medical-rehab-media.mjs";
 import { verifyRehabCopy } from "./helpers/medical-rehab-copy.mjs";
 
 test.beforeEach(async ({ page }) => {
@@ -620,6 +620,73 @@ test("Medical Inbox gives a delegated admin only the selected player's rehab rev
   await allowed.getByRole("button", { name: "Mark reviewed" }).click();
   await expect(allowed).toContainText("Reviewed");
   await expect(other).toContainText("New");
+});
+
+test("Medical Rehab keeps the week, focus and copy selection across unchanged central reads", async ({ page }) => {
+  await openMedical(page);
+  const { panel, api } = await openRehabSchedule(page, [
+    { day: "2026-09-08", exercises: [{ id: "first", name: "Step up", dose: "QA dose" }] },
+  ]);
+  await panel.getByRole("button", { name: "Copy day", exact: true }).click();
+  await panel.locator('[data-rx="day:2026-09-11"]').click();
+  await panel.getByRole("button", { name: "Weekly follow-up" }).click();
+  const dayView = panel.getByRole("button", { name: "Day view" });
+  await dayView.focus();
+  await page.evaluate(() => {
+    window.dispatchEvent(new StorageEvent("storage", { key: "football-player-profiles-v1" }));
+    for (let i = 0; i < 3; i++) {
+      window.dispatchEvent(new CustomEvent("footballscience:central-state-partial", {
+        detail: { readKeys: ["football-medical-team-v1"] },
+      }));
+    }
+  });
+  await expect(dayView).toBeFocused();
+  await dayView.click();
+  await expect(panel.locator("[data-rx=paste]")).toBeEnabled();
+  await expect(panel.locator('[data-rx="day:2026-09-11"]')).toHaveAttribute("aria-pressed", "true");
+  // FS Player writes independently of the Medical snapshot.
+  await page.evaluate(() => {
+    const read = window.testSchedule;
+    window.testSchedule = async (...args) => {
+      const result = await read(...args);
+      result.data.days.push({ day: "2026-09-11", revision: 1, exercises: [
+        { id: "new", name: "Fresh exercise", dose: "QA", response: { state: "done" } },
+      ] });
+      return result;
+    };
+    window.dispatchEvent(new CustomEvent("footballscience:central-state-partial", {
+      detail: { readKeys: ["football-medical-team-v1"] },
+    }));
+  });
+  await expect(panel.locator(".rx-date")).toContainText("Fresh exercise");
+  await expect(panel.locator(".rx-date")).toContainText("Done");
+  await expect(panel.locator('[data-rx="day:2026-09-11"]')).toHaveAttribute("aria-pressed", "true");
+  expect(api.writes).toHaveLength(0);
+});
+
+test("Medical list controls keep focus and pending searches when another tab refreshes the same roster", async ({ page }) => {
+  await openMedical(page, { severalPrograms: true });
+  async function check(selector, value) {
+    const field = page.locator(selector);
+    if (value) await field.fill(value);
+    await field.focus();
+    const original = await field.elementHandle();
+    await page.evaluate(() => window.dispatchEvent(new StorageEvent("storage", { key: "football-player-profiles-v1" })));
+    expect(await original.evaluate(node => node.isConnected), selector).toBe(true);
+    await expect(field).toBeFocused();
+    if (value) await expect(field).toHaveValue(value);
+  }
+  await check("[data-medical-roster-search]", "Design");
+  await page.locator('[data-medical-ops-tab="cases"]').click();
+  await check(".medical-rtp-case-layout input[type=search]", "Ankle");
+  await page.locator('[data-medical-ops-tab="programs"]').click();
+  await check(".medical-program-active-list input[type=search]", "Ankle");
+  await page.locator('[data-medical-subtab="rtp-library"]').click();
+  await check("[data-medical-rtp-library-search]", "ACL");
+  await page.locator('[data-medical-ops-tab="season"]').click();
+  await check(".medical-report-date");
+  await page.locator('[data-medical-ops-tab="history"]').click();
+  await check("[data-medical-history-search]", "Design Player");
 });
 
 test("Medical Rehab keeps the open player and plan through central refreshes until Back or removal", async ({ page }) => {

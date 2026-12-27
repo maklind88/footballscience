@@ -131,7 +131,7 @@
   grid-template-columns: 26px minmax(0, 1fr) auto;
   min-height: 52px;
   padding: 5px 10px;
-  transition: background 140ms ease, border-color 140ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
 
 .idp-clip-bank-row.is-selected {
@@ -153,8 +153,27 @@
   width: 16px;
 }
 
-.idp-clip-bank-row:has(.idp-clip-bank-row__body:hover) {
-  border-color: rgb(15 118 110 / .32);
+@media (hover: hover) {
+  .idp-clip-bank-row:hover {
+    background-color: #e9f7f5;
+    border-color: rgb(15 118 110 / .4);
+    box-shadow: inset 3px 0 #0f766e, 0 2px 6px rgb(15 76 72 / .09);
+  }
+
+  .idp-clip-bank-row.is-selected:hover {
+    background-color: #dcf2ec;
+    border-color: #0f766e;
+  }
+
+  body.is-dark-mode .idp-clip-bank-row:hover {
+    background-color: var(--fs-row-hover) !important;
+    border-color: var(--fs-border-strong) !important;
+    box-shadow: inset 3px 0 var(--fs-accent), 0 2px 6px rgb(0 0 0 / .18) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .idp-clip-bank-row { transition: none; }
 }
 
 .idp-clip-bank-row__body {
@@ -171,6 +190,11 @@
   min-width: 0;
   padding: 0;
   text-align: left;
+}
+
+.idp-clip-bank-row__body:hover {
+  box-shadow: none;
+  transform: none;
 }
 
 .idp-clip-bank-row__body:focus-visible {

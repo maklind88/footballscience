@@ -1,5 +1,6 @@
 import { followPlayer, MAX_TRACK_GAP_MS } from "../services/clipPlayerFollow.js";
 import { jointShirts } from "../services/jointShirts.js";
+import { MAX_REACQUIRE_MS } from "../services/occlusionReturn.js";
 import { normalizeTrack, trackAt, tracksAt } from "./timeline.clip-drawing.model.js";
 
 // Keep a fresh batch local to the open editor. A saved list, a correction,
@@ -52,12 +53,18 @@ function guardReturn(track,group) {
   for(let i=2;i<points.length;i++){
     const point=points[i];
     if(!point[3])continue;
+    const late=point[0]-points[i-1][0]>MAX_TRACK_GAP_MS;
+    if(late && group.some(peer=>peer!==track &&
+      points.slice(i,i+3).some(([ms,x,y])=>{
+        const p=trackAt(peer,peer.atMs+ms)?.geometry;
+        return p && Math.hypot((x-p.cx)/geometry.rx,(y-p.cy)/geometry.ry)<.58;
+      })))return trim(track,points[i-1][0]);
     const own=missDistance(points,i-1,point,geometry);
     if(own==null || own<.45)continue;
     for(const peer of group){
       if(peer===track)continue;
       const age=point[0]-peer.points.at(-1)[0];
-      if(age<0 || age>MAX_TRACK_GAP_MS)continue;
+      if(age<0 || age>(late ? MAX_REACQUIRE_MS : MAX_TRACK_GAP_MS))continue;
       const other=missDistance(peer.points,peer.points.length-1,point,geometry);
       if(other!=null && other<.3 && other<own/2)return trim(track,points[i-1][0]);
     }

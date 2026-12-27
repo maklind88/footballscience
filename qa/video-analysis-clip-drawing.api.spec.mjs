@@ -374,7 +374,12 @@ test("an occlusion survives playlist save, correction and rewind without a fake 
   expect(trackAt(fixed,time+529)).toBeNull();
   expect(trackAt(fixed,time+530).geometry.cx).toBe(30);
   expect(trackAt(fixed,time+750)).toBeNull();
-  for (const point of [[651,40,42,1],[400,40,42],[100,40,42,2],[100,40,42,1,1]]) {
+  const long={...track,points:[[0,30,40],[200,32,40],[1800,42,41,1],[1900,44,42]]};
+  const [reopened]=playlistClipVersion({id:"clip"},{drawings:[long]}).playlistEdits.drawings;
+  expect(trackAt(reopened,time+1800).geometry.cx).toBe(42);
+  expect(trackAt(reopened,time+1799)).toBeNull();
+  expect(trackAt(reopened,time+200).geometry.cx).toBe(32);
+  for (const point of [[1601,40,42,1],[400,40,42],[100,40,42,2],[100,40,42,1,1]]) {
     expect(normalizeClipDrawings([{...track,points:[[0,30,40],point]}])).toEqual([]);
   }
 });

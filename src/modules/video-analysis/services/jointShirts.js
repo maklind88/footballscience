@@ -1,3 +1,5 @@
+import { MAX_TRACK_GAP_MS, returnPrediction, distinctReturn, confirmReturn } from "./occlusionReturn.js";
+
 // Private, short-lived appearance samples. A group uses one decoder and
 // reads only small crops around the coach's marks, never a full pitch.
 const size=97, mid=(size-1)/2;
@@ -66,20 +68,27 @@ function similarity(lum,k,seed,last) {
 }
 
 function options(state,{lum,data},prediction,dt,width,height) {
-  const {seed,last}=state;
-  const radius=Math.min(28,6+Math.ceil(dt*.045));
+  const {seed}=state;
+  const late=dt>MAX_TRACK_GAP_MS;
+  const last=late ? state.trusted : state.last;
+  const radius=late ? 32 : Math.min(28,6+Math.ceil(dt*.045));
   const out=[];
   for(let v=-radius;v<=radius;v++)for(let u=-radius;u<=radius;u++){
     const px=prediction.x+u,py=prediction.y+v;
     if(px<7 || px>=width-7 || py<13 || py>=height-13)continue;
     const k=(mid+v)*size+mid+u;
-    const fit=similarity(lum,k,seed,last);
+    let fit=similarity(lum,k,seed,last);
     if(fit<.34)continue;
-    const score=fit-(u*u+v*v)*Math.max(.00045,.003*70/dt);
+    if(late){
+      const original=similarity(lum,k,seed,seed);
+      if(original<.3)continue;
+      fit=.75*fit+.25*original;
+    }
+    const score=fit-(u*u+v*v)*(late ? .00028 : Math.max(.00045,.003*70/dt));
     if(score<.32)continue;
     out.push({x:px,y:py,score,fit,k});
   }
-  out.sort((a,b)=>b.score-a.score);
+  out.sort(late ? (a,b)=>b.fit-a.fit : (a,b)=>b.score-a.score);
   const distinct=[];
   for(const c of out){
     if(distinct.every(p=>!sameBody(c,p)) && sameKit(state.kit,colour(data,c.k)))distinct.push(c);
@@ -104,7 +113,7 @@ function halfFit(lum,k,template,dir) {
 }
 
 function partialShirt(s,states,{lum,data},pred,ms,w,h) {
-  if(s.points.length<5 || ms-s.t>300 || ms-s.clear>650)return [];
+  if(s.points.length<5 || ms-s.t>300 || ms-s.clear>MAX_TRACK_GAP_MS)return [];
   const near=states.filter(q=>q!==s && ms-q.t<=160 &&
     Math.abs(s.x-q.x)<16 && Math.abs(s.y-q.y)<27);
   if(near.length!==1 || Math.abs(s.y-near[0].y)<13)return [];
@@ -126,6 +135,50 @@ function partialShirt(s,states,{lum,data},pred,ms,w,h) {
 
 function sameBody(a,b) {
   return ((a.x-b.x)/11.7)**2+((a.y-b.y)/12.95)**2<1;
+}
+
+function reference(ctx,video,w,h,x,y) {
+  const {lum,data}=patch(ctx,video,w,h,x,y);
+  const seed=descriptor(lum,mid*size+mid);
+  return {seed,kit:colour(data,mid*size+mid),last:seed,trusted:seed};
+}
+
+function reappearance(ctx,frame,w,h,state,points,ms) {
+  const pred=returnPrediction(points,ms,w,h);
+  if(!pred || !state.seed)return;
+  const crop=patch(ctx,frame,w,h,pred.x,pred.y);
+  const point=distinctReturn(options(state,crop,pred,ms-points.at(-1)[0],w,h));
+  if(point)return {...point,pred};
+}
+
+// The independent path retains a small clear-shirt reference, not a
+// second continuous tracker. Use the same evidence as a group on loss.
+export function shirtRecovery(video,[cx,cy]) {
+  const scale=Math.min(1,1120/video.videoWidth);
+  const w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale);
+  const canvas=video.ownerDocument.createElement("canvas");
+  canvas.width=canvas.height=size;
+  const ctx=canvas.getContext("2d",{willReadFrequently:true});
+  const state=reference(ctx,video,w,h,Math.round(cx*w/100),Math.round(cy*h/100));
+  let sampled=0;
+  return {
+    observe(frame,ms,[x,y]){
+      if(!state.seed || ms-sampled<200)return;
+      sampled=ms;
+      const crop=patch(ctx,frame,w,h,Math.round(x*w/100),Math.round(y*h/100));
+      const k=mid*size+mid;
+      if(similarity(crop.lum,k,state.seed,state.trusted)>.55 && sameKit(state.kit,colour(crop.data,k)))
+        state.trusted=descriptor(crop.lum,k);
+    },
+    recover(frame,ms,points,peers){
+      const p=reappearance(ctx,frame,w,h,state,points,ms);
+      const occupied=p && peers?.some(path=>{
+        const [t,x,y]=path.at(-1);
+        return ms===t && sameBody(p,{x:x*w/100,y:y*h/100});
+      });
+      return confirmReturn(state,occupied ? null : p,ms,p?.pred,w,h);
+    },
+  };
 }
 
 // Resolve the strongest matches first. An ambiguous contest must not
@@ -159,10 +212,7 @@ export function jointShirts(video,geometries) {
   const ctx=canvas.getContext("2d",{willReadFrequently:true});
   const states=geometries.map(({cx,cy})=>{
     const x=Math.round(cx*w/100),y=Math.round(cy*h/100);
-    const {lum,data}=patch(ctx,video,w,h,x,y);
-    const seed=descriptor(lum,mid*size+mid);
-    const kit=colour(data,mid*size+mid);
-    return {x,y,vx:0,vy:0,t:0,clear:0,seed,kit,last:seed,points:[[0,cx,cy]]};
+    return {x,y,vx:0,vy:0,t:0,clear:0,...reference(ctx,video,w,h,x,y),points:[[0,cx,cy]]};
   });
   let seen=0;
   function read(frame,ms) {
@@ -170,7 +220,7 @@ export function jointShirts(video,geometries) {
     seen=ms;
     const choices=states.map(s=>{
       const dt=ms-s.t;
-      if(!s.seed || dt>650)return [];
+      if(!s.seed || dt>MAX_TRACK_GAP_MS)return [];
       const pred={x:Math.round(s.x+s.vx*dt),y:Math.round(s.y+s.vy*dt)};
       const crop=patch(ctx,frame,w,h,pred.x,pred.y);
       s.lum=crop.lum;
@@ -178,7 +228,24 @@ export function jointShirts(video,geometries) {
       return full.length ? full : partialShirt(s,states,crop,pred,ms,w,h);
     });
     const picks=assignShirts(choices);
+    // A returning mark cannot evict a visible player. Reject both
+    // returns if they are competing for the same body in a crowd.
+    const returns=states.map(s=>ms-s.t>MAX_TRACK_GAP_MS ?
+      reappearance(ctx,frame,w,h,s,s.points,ms) : null);
     states.forEach((s,id)=>{
+      if(ms-s.t>MAX_TRACK_GAP_MS){
+        const candidate=returns[id];
+        const taken=candidate && (choices.some(list=>list[0] && sameBody(list[0],candidate)) ||
+          [...picks.values()].some(c=>sameBody(c,candidate)) ||
+          returns.some((c,j)=>j!==id && c && sameBody(c,candidate)));
+        const confirmed=confirmReturn(s,taken?null:candidate,ms,candidate?.pred,w,h);
+        if(!confirmed)return;
+        const {x,y}=candidate;
+        s.vx=(x-s.x)/(ms-s.t);s.vy=(y-s.y)/(ms-s.t);
+        s.points.push(...confirmed);
+        Object.assign(s,{t:ms,clear:ms,x,y,last:s.trusted,missing:false,pending:null});
+        return;
+      }
       const p=picks.get(id);
       if(!p){s.missing=true;s.pending=null;return;}
       const dt=ms-s.t;
@@ -198,10 +265,14 @@ export function jointShirts(video,geometries) {
       s.vx+=gain*((p.x-s.x)/dt-s.vx);
       s.vy+=gain*((p.y-s.y)/dt-s.vy);
       if(!p.partial)s.clear=ms;
-      if(!s.missing && !p.partial && p.fit>.43)s.last=descriptor(s.lum,p.k);
+      if(!s.missing && !p.partial && p.fit>.43){
+        s.last=descriptor(s.lum,p.k);
+        if(p.fit>.55 && !states.some(q=>q!==s && ms-q.t<200 &&
+          Math.abs(q.x-p.x)<23 && Math.abs(q.y-p.y)<25))s.trusted=s.last;
+      }
       s.points.push([ms,100*p.x/w,100*p.y/h,...(breakBefore?[1]:[])]);
       s.t=ms;s.x=p.x;s.y=p.y;s.missing=false;s.pending=null;
     });
   }
-  return {read,paths:states.map(s=>s.points)};
+  return {read,paths:states.map(s=>s.points),peers:states.slice(0,-1).map(s=>s.points)};
 }

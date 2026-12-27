@@ -1,7 +1,9 @@
 import { playerCrossing } from "./playerCrossing.js";
 import { shirtTrack } from "./shirtTrack.js";
+import { shirtRecovery } from "./jointShirts.js";
+import { MAX_TRACK_GAP_MS, MAX_REACQUIRE_MS } from "./occlusionReturn.js";
 
-export const MAX_TRACK_GAP_MS = 650;
+export { MAX_TRACK_GAP_MS };
 const normalRate=2.5, maxRetries=3;
 
 // Short, coach-seeded image track. No identity inference or pitch calibration.
@@ -222,11 +224,14 @@ function appendObservation(points,elapsed,position,hidden) {
 // 15 Hz leaves room for the endpoints within the 120-point save limit.
 async function fixedFrames(scan,src,atMs,durationMs,signal,read) {
   const steps=Math.ceil(durationMs*15/1000);
-  let step=0,timeout,abort;
+  let step=0,timeout,deadline,abort;
   signal.throwIfAborted();
   return new Promise((resolve,reject)=>{
     const fail=()=>reject(new Error("Unable to read video frames. Check the original file."));
     abort=()=>reject(signal.reason);
+    // Seeking long GOPs can take >12s in total even when each frame
+    // arrives promptly. Bound both a stalled decoder and the entire job.
+    deadline=setTimeout(fail,35000);
     timeout=setTimeout(fail,12000);
     signal.addEventListener("abort",abort,{once:true});
     scan.onerror=fail;
@@ -238,6 +243,8 @@ async function fixedFrames(scan,src,atMs,durationMs,signal,read) {
         if(scan.readyState<2 || Math.abs(scan.currentTime-target)>.002)return fail();
         try {
           if(!read(elapsed) || signal.aborted || step===steps)return resolve();
+          clearTimeout(timeout);
+          timeout=setTimeout(fail,12000);
           seek();
         } catch(error){reject(error);}
       };
@@ -249,6 +256,7 @@ async function fixedFrames(scan,src,atMs,durationMs,signal,read) {
     scan.src=src;
   }).finally(()=>{
     clearTimeout(timeout);
+    clearTimeout(deadline);
     signal.removeEventListener("abort",abort);
     scan.onseeked=scan.onloadedmetadata=scan.onerror=null;
   });
@@ -257,7 +265,7 @@ async function fixedFrames(scan,src,atMs,durationMs,signal,read) {
 export async function followPlayer(video, geometry, atMs, durationMs, signal, progress, group) {
   const doc = video.ownerDocument;
   const canvas = doc.createElement("canvas");
-  const patch = playerPatch(video.videoWidth,video.videoHeight,geometry);
+  let patch = playerPatch(video.videoWidth,video.videoHeight,geometry);
   canvas.width = patch.cropWidth;
   canvas.height = patch.cropHeight;
   const ctx = canvas.getContext("2d",{willReadFrequently:true});
@@ -273,19 +281,34 @@ export async function followPlayer(video, geometry, atMs, durationMs, signal, pr
   try {
     if(local){
       let hidden=false,previous=0;
+      const recovery=shirtRecovery(video,anchor);
       await fixedFrames(scan,video.currentSrc,atMs,durationMs,signal,elapsed=>{
         group?.read(scan,elapsed);
         const last=points.at(-1)[0],dt=elapsed-last;
         if(dt>MAX_TRACK_GAP_MS){
+          const confirmed=recovery.recover(scan,elapsed,points,group?.peers);
+          if(confirmed){
+            const [,cx,cy]=confirmed.at(-1);
+            const next=playerPatch(video.videoWidth,video.videoHeight,{...geometry,cx,cy});
+            if(next.read(ctx,scan,0)){
+              patch=next;
+              points.push(...confirmed);
+              previous=elapsed;
+              hidden=false;
+            }
+          }
           progress(elapsed);
-          return Boolean(group);
+          return dt<MAX_REACQUIRE_MS || !hidden || Boolean(group);
         }
         const position=patch.read(ctx,scan,dt,hidden);
         if(position && hidden && patch.confirmed && last+patch.confirmed.dt===previous){
           appendObservation(points,previous,patch.confirmed.position,true);
           hidden=false;
         }
-        if(position)appendObservation(points,elapsed,position,hidden);
+        if(position){
+          appendObservation(points,elapsed,position,hidden);
+          if(!hidden && !patch.crossing)recovery.observe(scan,elapsed,position);
+        }
         hidden=!position;
         previous=elapsed;
         progress(elapsed);

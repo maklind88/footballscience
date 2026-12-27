@@ -1,4 +1,4 @@
-import { MAX_TRACK_GAP_MS } from "../services/clipPlayerFollow.js";
+import { MAX_REACQUIRE_MS } from "../services/occlusionReturn.js";
 
 export const clipDrawingTools = Object.freeze(["arrow", "line", "circle", "area", "spotlight", "track"]);
 export const clipDrawingColors = Object.freeze({ yellow: "#ffdf65", white: "#ffffff", teal: "#08dfd2", red: "#ff5746" });
@@ -18,7 +18,7 @@ export function normalizeTrack(points) {
     const last = output.at(-1);
     const [t, x, y, gap] = point;
     if (point.length !== 3 && !(last && point.length===4 && gap===1)) return null;
-    const limit = gap===1 ? MAX_TRACK_GAP_MS : 250;
+    const limit = gap===1 ? MAX_REACQUIRE_MS : 250;
     if (!Number.isSafeInteger(t) || t > 7000 || (last ? t <= last[0] || t - last[0] > limit : t !== 0)
       || ![x, y].every(n => Number.isFinite(n) && n >= 0 && n <= 100)) return null;
     output.push([t, +x.toFixed(3), +y.toFixed(3), ...(gap===1 ? [1] : [])]);

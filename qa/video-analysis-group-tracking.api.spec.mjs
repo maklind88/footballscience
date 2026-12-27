@@ -10,6 +10,94 @@ const mark=(x,points)=>({
 });
 const line=(x,n=15)=>Array.from({length:n+1},(_,i)=>[100*i,x,50]);
 
+function shirtScene(positions){
+  const scan={
+    readyState:2,
+    set src(value){queueMicrotask(()=>this.onloadedmetadata?.());},
+    set currentTime(t){this.ms=Math.round(t*1000);queueMicrotask(()=>this.onseeked?.());},
+    get currentTime(){return this.ms/1000;},
+    pause(){},removeAttribute(){},load(){}
+  };
+  function canvas(){
+    let frame,left,top;
+    const ctx={
+      clearRect(){},
+      drawImage(video,x,y){frame=video;left=x;top=y;},
+      getImageData(_,__,w,h){
+        const data=new Uint8ClampedArray(w*h*4);
+        const players=positions(frame.ms);
+        for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+          const dx=x-left-560,dy=y-top-315;
+          const body=players.find(p=>Math.abs(dx-p)<6 && Math.abs(dy)<10);
+          const stripe=Math.abs(dx-body)<2 && Math.abs(dy)<4;
+          const rgb=body===undefined ? [71,158,40] : stripe ? [196,210,222] : [27,38,128];
+          data.set(rgb,(y*w+x)*4);
+        }
+        return {data};
+      }
+    };
+    return {getContext:()=>ctx};
+  }
+  return {ms:0,videoWidth:1120,videoHeight:630,currentSrc:"blob:local",
+    ownerDocument:{createElement:t=>t==="video"?scan:canvas()}};
+}
+
+test("local tracking resumes on a moving shirt after a full second of occlusion, not on a glimpse",async()=>{
+  const run=async positions=>{
+    const video=shirtScene(ms=>ms<=400?[Math.round(ms*.015)]:positions(ms));
+    return followPlayer(video,mark(50).geometry,0,2000,new AbortController().signal,()=>{});
+  };
+  const {points,lost}=await run(ms=>ms>=1460?[Math.round(ms*.015)]:[]);
+  expect(lost).toBe(false);
+  const [saved]=normalizeClipDrawings([mark(50,points)]);
+  expect(saved.points.find(p=>p[3])[0]).toBe(1467);
+  expect(trackAt(saved,6400)).toBeNull();
+  expect(trackAt(saved,7000).geometry.cx).toBeCloseTo(50+30/11.2,0);
+  for(const trial of [
+    ms=>ms>=1460 && ms<=1550?[22]:[],
+    ms=>ms>=1460?[12,32]:[],
+    ms=>ms>=1930?[29]:[]
+  ]){
+    const stopped=await run(trial);
+    expect(stopped.lost).toBe(true);
+    expect(stopped.points.at(-1)[0]).toBeLessThanOrEqual(400);
+  }
+});
+
+test("a crowded return waits for three distinct observations, keeping the ambiguous interval empty",()=>{
+  const video=shirtScene(ms=>ms<=400?[0]:ms<1200?[]:ms<=1400?[-10,10]:[0]);
+  const group=jointShirts(video,[mark(50).geometry]);
+  for(let ms=100;ms<=1700;ms+=100){
+    video.ms=ms;
+    group.read(video,ms);
+    if(ms>=500 && ms<1700)expect(group.paths[0].at(-1)[0]).toBe(400);
+  }
+  expect(group.paths[0].slice(-3)).toEqual([[1500,50,50,1],[1600,50,50],[1700,50,50]]);
+});
+
+test("two lost players cannot both claim a single shirt and can resume after a clear split",()=>{
+  const video=shirtScene(ms=>ms<=400?[-18,18]:ms<1100?[]:ms<1500?[0]:[-18,18]);
+  const group=jointShirts(video,[-18,18].map(dx=>mark(50+dx/11.2).geometry));
+  for(let ms=100;ms<=1700;ms+=100){
+    video.ms=ms;
+    group.read(video,ms);
+    if(ms>=500 && ms<1700)expect(group.paths.map(p=>p.at(-1)[0])).toEqual([400,400]);
+  }
+  for(const [i,path] of group.paths.entries()){
+    expect(path.at(-3)[0]).toBe(1500);
+    expect(path.at(-3)[3]).toBe(1);
+    expect(path.at(-1)[1]).toBeCloseTo(50+(i?18:-18)/11.2);
+  }
+});
+
+test("a long return cannot take over an active teammate before a later split",()=>{
+  const a=mark(20,line(20,20));
+  const b=mark(24,[...line(24,3),[1300,20,50,1],[1400,21,50],[1500,22,50],...line(24,20).slice(16)]);
+  const output=reconcileTracks([a,b],[a.points,b.points],2000);
+  expect(output[0]).toBe(a);
+  expect(output[1].points).toEqual(line(24,3));
+});
+
 test("local and Companion tracking sample a fixed source clock without playing or moving the viewer",async()=>{
   const trial=async (src,cancel=false)=>{
     const controller=new AbortController(),times=[];

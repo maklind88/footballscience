@@ -143,12 +143,30 @@ function reference(ctx,video,w,h,x,y) {
   return {seed,kit:colour(data,mid*size+mid),last:seed,trusted:seed};
 }
 
+// Turning can hide a number and weaken texture matching. Only accept
+// that evidence on a sustained run with no other same-kit core nearby,
+// including shirts which did not match the original texture at all.
+function isolatedKit(kit,data,k) {
+  const key=kit.blue>kit.light ? "blue" : "light";
+  if(kit[key]<18 || colour(data,k)[key]<Math.max(16,kit[key]*.42))return false;
+  const x=k%size,y=Math.floor(k/size);
+  for(let v=8;v<size-7;v+=4)for(let u=8;u<size-7;u+=4){
+    if(((x-u)/14)**2+((y-v)/21)**2<1)continue;
+    if(colour(data,v*size+u)[key]>=16)return false;
+  }
+  return true;
+}
+
 function reappearance(ctx,frame,w,h,state,points,ms) {
   const pred=returnPrediction(points,ms,w,h);
   if(!pred || !state.seed)return;
   const crop=patch(ctx,frame,w,h,pred.x,pred.y);
-  const point=distinctReturn(options(state,crop,pred,ms-points.at(-1)[0],w,h));
+  const candidates=options(state,crop,pred,ms-points.at(-1)[0],w,h);
+  const point=distinctReturn(candidates);
   if(point)return {...point,pred};
+  const [only]=candidates;
+  if(candidates.length===1 && only.fit>=.4 && isolatedKit(state.kit,crop.data,only.k))
+    return {...only,pred,isolated:true};
 }
 
 // The independent path retains a small clear-shirt reference, not a

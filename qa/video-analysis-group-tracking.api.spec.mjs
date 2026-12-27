@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { assignShirts, jointShirts } from "../src/modules/video-analysis/services/jointShirts.js";
 import { followPlayer } from "../src/modules/video-analysis/services/clipPlayerFollow.js";
+import { confirmReturn, distinctReturn } from "../src/modules/video-analysis/services/occlusionReturn.js";
 import { freshPeers, reconcileTracks } from "../src/modules/video-analysis/timeline/timeline.clip-group-follow.js";
 import { normalizeClipDrawings, tracksAt, trackAt } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.model.js";
 
@@ -9,6 +10,23 @@ const mark=(x,points)=>({
   geometry:{cx:x,cy:50,rx:1.9,ry:5.4},points
 });
 const line=(x,n=15)=>Array.from({length:n+1},(_,i)=>[100*i,x,50]);
+
+test("a turn with weaker texture needs five uninterrupted observations, not a single strong frame",()=>{
+  const state={};
+  const weak={x:100,y:70,fit:.44,score:.41};
+  expect(distinctReturn([weak])).toBeUndefined();
+  const read=(ms,point)=>confirmReturn(state,point,ms,{vx:0,vy:0},1000,500);
+  const isolated={...weak,isolated:true};
+  expect(read(800,isolated)).toBeUndefined();
+  expect(read(870,isolated)).toBeUndefined();
+  expect(read(940,undefined)).toBeUndefined();
+  expect(read(1010,isolated)).toBeUndefined();
+  expect(read(1080,isolated)).toBeUndefined();
+  expect(read(1150,{...weak,fit:.9,score:.9})).toBeUndefined();
+  expect(read(1220,isolated)).toBeUndefined();
+  expect(read(1290,isolated)).toEqual([[1010,10,14,1],[1080,10,14],[1150,10,14],
+    [1220,10,14],[1290,10,14]]);
+});
 
 function shirtScene(positions){
   const scan={

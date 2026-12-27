@@ -37,8 +37,8 @@ export function confirmReturn(state,point,ms,prediction,w,h) {
     if(dt<=0 || dt>110 || Math.hypot(dx-prediction.vx*dt,dy-prediction.vy*dt)>5 ||
       (prior && Math.hypot(dx-prev.x+prior.x,dy-prev.y+prior.y)>4))sequence.length=0;
   }
-  sequence.push({x:point.x,y:point.y,ms});
-  if(sequence.length<3)return;
+  sequence.push({x:point.x,y:point.y,ms,isolated:point.isolated});
+  if(sequence.length<(sequence.some(p=>p.isolated)?5:3))return;
   state.sequence=null;
   return sequence.map(({ms,x,y},i)=>[ms,100*x/w,100*y/h,...(i?[]:[1])]);
 }

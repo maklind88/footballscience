@@ -39,6 +39,8 @@ export function renderClipDrawingOverlay(canEdit) {
       </label>
       <div class="video-analysis-clip-drawing__group fs-track-options" data-track-options hidden>
         <button type="button" data-track-adjust aria-pressed="false" title="Drag a tracked ring to correct its position">Adjust</button>
+        <button type="button" data-track-ball aria-pressed="false" title="Track the ball in this preview">Ball</button>
+        <button type="button" data-clear-ball aria-label="Clear ball track" title="Clear ball track" hidden>${playerHeaderIcon("x")}</button>
         <button type="button" data-track-map aria-pressed="false" title="Show tracked players on the pitch">2D</button>
         <button type="button" data-track-distance aria-pressed="false" title="Estimate distance between two tracked players">Distance</button>
       </div>

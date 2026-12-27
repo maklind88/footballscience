@@ -35,6 +35,12 @@ dialog.fs-pitch-replay[open] { display:grid; grid-template-columns:minmax(0,1fr)
 .fs-replay-stage aside small { position:absolute; inset:12px auto auto 12px; padding:5px 9px; background:#0b1d2ce6; color:white; border-radius:4px; }
 .fs-pitch-replay main { flex:1; position:relative; overflow:hidden; min-width:0; min-height:0; background:#0d382d; }
 .fs-pitch-replay main canvas { display:block; position:absolute; inset:0; }
+.fs-pitch-replay .fs-vision-id {
+  position:absolute; top:0; left:0; width:18px; height:18px; border-radius:50%;
+  background:#11262b; color:#fff; text-align:center; font:700 12px/18px system-ui;
+  pointer-events:none;
+}
+.fs-pitch-replay main output { z-index:1; }
 .fs-pitch-replay main :is(output,p) { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); color:white; background:#0b1d2ce6; border-radius:5px; padding:5px 10px; margin:0; font-variant-numeric:tabular-nums; }
 .fs-pitch-replay footer > div { flex:1 1 300px; min-width:0; }
 .fs-pitch-replay footer > div:last-child { flex:0 1 446px; }

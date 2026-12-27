@@ -64,9 +64,34 @@ export function createPitchScene(host, length, width, training=false) {
   }
 
   const players = [];
+  const badges=[];
+  function showIds(w,h) {
+    const placed=[];
+    for(let i=0;i<players.length;i++){
+      const {group}=players[i];
+      if(!badges[i]){
+        const label=host.ownerDocument.createElement("span");
+        label.className="fs-vision-id";
+        label.textContent=String.fromCharCode(65+i);
+        host.append(label);
+        badges.push(label);
+      }
+      const label=badges[i];
+      label.hidden=!group.visible;
+      if(label.hidden)continue;
+      const p=a.copy(group.position).project(camera);
+      const x=Math.round((1+p.x)*w/2);
+      let y=Math.round((1-p.y)*h/2)-22;
+      while(placed.some(q=>Math.abs(x-q.x)<19 && Math.abs(y-q.y)<19))y-=19;
+      placed.push({x,y});
+      label.style.transform=`translate(${x-9}px,${y-9}px)`;
+    }
+  }
+  const football=mesh(new THREE.SphereGeometry(.48,16,12),0xffffff,0,.48,0);
+  const outline=ring(0,0,.8,.22,0x10232e);
   const link = mesh(new THREE.BoxGeometry(1,.1,.18),0xffffff,0,.15,0);
   const a = new THREE.Vector3();
-  function draw(positions, history, { angle, elevation, zoom, distance }) {
+  function draw(positions, history, { angle, elevation, zoom, distance, pair=[0,1], ball, identities }) {
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
     if (renderer.domElement.clientWidth !== w || renderer.domElement.clientHeight !== h) renderer.setSize(w,h,true);
@@ -75,7 +100,12 @@ export function createPitchScene(host, length, width, training=false) {
     const extentX = Math.abs(L*cos)+Math.abs(W*sin);
     const extentZ = Math.abs(W*cos)+Math.abs(L*sin);
     const halfH = Math.max((extentX+4)*h/w, extentZ*vertical+4)/zoom;
-    const target = zoom > 1 && positions.length ? positions[0] : [0,0];
+    const target = zoom>1 ? positions.find(Boolean) || ball || [0,0] : [0,0];
+    football.visible=outline.visible=!!ball;
+    if(ball){
+      football.position.set(ball[0],.48,ball[1]);
+      outline.position.set(ball[0],.05,ball[1]);
+    }
     camera.position.set(target[0]+sin*Math.cos(elevation)*220,220*vertical,target[1]+cos*Math.cos(elevation)*220);
     camera.lookAt(target[0],0,target[1]);
     camera.left = -halfH*w/h; camera.right = -camera.left;
@@ -92,28 +122,36 @@ export function createPitchScene(host, length, width, training=false) {
       group.scale.setScalar(solo ? Math.max(1.1,Math.min(3,halfH*18/h)) : Math.max(.8,Math.min(1.8,halfH*10/h)));
       if (trail.visible) {
         const attr = trail.geometry.attributes.position;
-        history.forEach((sample,j) => attr.setXYZ(j,sample[i][0],.11,sample[i][1]));
+        let n=0;
+        for(const sample of history){
+          if(!sample[i] || n>=attr.count)break;
+          attr.setXYZ(n++,sample[i][0],.11,sample[i][1]);
+        }
         attr.needsUpdate = true;
-        trail.geometry.setDrawRange(0,history.length);
+        trail.geometry.setDrawRange(0,n);
+        trail.visible=n>1;
       }
     });
-    link.visible = distance && positions.length >= 2;
+    const selected=pair.map(id=>positions[id]);
+    link.visible = !!distance && selected.every(Boolean);
     if (link.visible) {
-      const [[x,z],[u,v]] = positions;
+      const [[x,z],[u,v]] = selected;
       link.position.set((x+u)/2,.15,(z+v)/2);
       link.rotation.y = -Math.atan2(v-z,u-x);
       link.scale.x = Math.hypot(u-x,v-z);
     }
     renderer.render(scene,camera);
+    if(identities || badges.length)showIds(w,h);
     if (!link.visible) return;
     const point = a.copy(link.position).project(camera);
     const x = (point.x+1)*w/2;
-    const ys = positions.map(([u,v]) => (1-a.set(u,0,v).project(camera).y)*h/2);
+    const ys = selected.map(([u,v]) => (1-a.set(u,0,v).project(camera).y)*h/2);
     const top = Math.min(...ys), bottom = Math.max(...ys);
     const y = bottom-top > 90 ? (top+bottom)/2 : top >= 60 ? top-36 : bottom+28;
     return { x, y };
   }
   return { draw, dispose() {
+    for(const badge of badges)badge.remove();
     scene.traverse(obj => { obj.geometry?.dispose(); obj.material?.dispose(); });
     renderer.dispose();
     renderer.forceContextLoss();

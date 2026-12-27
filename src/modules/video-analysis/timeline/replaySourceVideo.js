@@ -7,7 +7,7 @@ export function createReplayVideo(panel, source, controls) {
   const { start, end } = source.sourceRange;
   const { startMs, endMs } = source.range;
   const speed = (end - start) / (endMs - startMs);
-  const url = win.URL.createObjectURL(source.file);
+  const url = source.file ? win.URL.createObjectURL(source.file) : source.src;
   const events = new win.AbortController();
   const listen = (event, fn) => video.addEventListener(event, fn, {signal:events.signal});
   let animation, running = false;
@@ -90,7 +90,7 @@ export function createReplayVideo(panel, source, controls) {
       if (video.readyState >= 1) source.onClose?.(Math.min(end, Math.max(start, video.currentTime*1000))/1000);
       video.removeAttribute("src");
       video.load();
-      win.URL.revokeObjectURL(url);
+      if(source.file)win.URL.revokeObjectURL(url);
     },
   };
 }

@@ -211,7 +211,7 @@ export function createTimelineClipEditor({ getState: readState, getRoot, getCont
     });
     playerPair = createPlayerPairController({
       dialog, clipId: clip.id, getState: getPlaybackState, getContext, cache: playerPairCache, bodyCache: bodyMotionCache,
-      getRange: previewTiming,
+      getRange: previewTiming, visionSource: () => drawing?.replaySource(),
     });
     const currentEntry = () => review.entries.find(entry => entry.clip.id === clip.id);
     drawing = returnLibraryTrigger ? null : createClipDrawing({

@@ -183,6 +183,14 @@
 .video-analysis-clip-editor .video-analysis-clip-drawing__tools button:focus-visible { outline: 2px solid #9dd3ff; outline-offset: -2px; }
 .video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-clip-drawing-done] { background: #2c3943; }
 .video-analysis-clip-editor .fs-track-options { gap: 3px; }
+.video-analysis-clip-editor .video-analysis-clip-drawing__tools .fs-track-options button[data-clear-ball] {
+  width: 26px; min-width: 26px; padding: 0;
+}
+@media (max-width: 420px) {
+  .video-analysis-clip-editor .video-analysis-clip-drawing__tools .fs-track-options button {
+    min-width: 36px; font-size: 12px; padding-inline: 5px;
+  }
+}
 @media (max-height: 510px) and (min-width: 620px) {
   .video-analysis-clip-editor .video-analysis-clip-drawing__tools {
     top: 4px; gap: 2px; padding: 3px; flex-wrap: nowrap; justify-content: start; overflow-x: auto;

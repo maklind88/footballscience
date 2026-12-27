@@ -225,7 +225,7 @@ function appendObservation(points,elapsed,position,hidden) {
 // Local originals and Companion support random access. Seek the paused
 // decoder to a source-clock grid instead of sampling display callbacks.
 // 15 Hz leaves room for the endpoints within the 120-point save limit.
-async function fixedFrames(scan,src,atMs,durationMs,signal,read) {
+export async function fixedFrames(scan,src,atMs,durationMs,signal,read) {
   const steps=Math.ceil(durationMs*15/1000);
   let step=0,timeout,deadline,abort;
   signal.throwIfAborted();

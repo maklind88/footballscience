@@ -234,7 +234,7 @@ test("correct a track, measure two moving players, and rewind the 2D training ar
   const file = info.outputPath("pair.mp4");
   execFileSync(ffmpegPath, ["-hide_banner","-loglevel","error","-f","lavfi","-i",
     "color=green:size=640x360:rate=30,drawbox=x=64:y=48:w=512:h=264:c=white:t=2,"+
-    "drawbox=x=408:y=164:w=12:h=30:c=yellow:t=fill[bg];color=white:size=12x30:rate=30[fg];"+
+    "drawbox=x=330:y=226:w=6:h=6:c=white:t=fill,drawbox=x=408:y=164:w=12:h=30:c=yellow:t=fill[bg];color=white:size=12x30:rate=30[fg];"+
     "[bg][fg]overlay=x=200+32*t:y=164,drawbox=x=263:y=158:w=27:h=44:c=red:t=fill:enable='between(t,2.17,2.4)'",
     "-t","5","-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart","-y",file]);
   await open(page,{file});
@@ -299,6 +299,28 @@ test("correct a track, measure two moving players, and rewind the 2D training ar
   await expect(metres).toHaveText(/8.7 m/);
   await seek.fill("500");
   await expect(metres).toHaveText(/10.0 m/);
+  await button("Ball").click();
+  await page.mouse.click(X(333),Y(229));
+  await expect(overlay.locator("[data-vision-ball]")).toHaveCount(1);
+  await expect(field.locator("[data-ball-position]")).toHaveCount(1);
+  await expect(marker).toHaveCount(2);
+  await button("3D replay").click();
+  const replay=page.locator("dialog.fs-pitch-replay");
+  await expect(replay.locator("main canvas")).toBeVisible();
+  await replay.getByText("Distance",{exact:true}).click();
+  await expect(replay.locator("output")).toContainText("10.0 m");
+  await expect(replay.locator(".fs-vision-id:visible")).toHaveText(["A","B"]);
+  await replay.getByLabel("Replay time").fill("2300");
+  await expect(replay.locator("output")).toBeHidden();
+  await expect(replay.locator(".fs-vision-id:visible")).toHaveText(["B"]);
+  await replay.getByLabel("Replay time").fill("1500");
+  await expect(replay.locator("output")).toBeVisible();
+  await replay.getByTitle("Close 3D replay").click();
+  await expect(metres).toHaveText(/10.0 m/);
+  await button("Draw").click();
+  await button("Clear ball track").click();
+  await expect(field.locator("[data-ball-position]")).toHaveCount(0);
+  await expect(marker).toHaveCount(2);
   await seek.fill("0");
   await expect(metres).toHaveCount(0);
   await expect(field.locator("[data-position]")).toHaveCount(0);

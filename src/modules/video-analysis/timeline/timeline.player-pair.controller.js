@@ -44,7 +44,7 @@ export function createPlayerPairCache() {
 }
 
 export function createPlayerPairController({ dialog, clipId, getState, getRange, getContext = () => ({}), cache, bodyCache,
-  onBusy, onResult,
+  onBusy, onResult, visionSource,
   inspect = inspectLocalTrackingProvider, track = trackLocalObjects, analyzeBody = trackLocalBodyReplay, loadCalibration = loadPairCalibration }) {
   const win = dialog.ownerDocument.defaultView;
   const video = dialog.querySelector("[data-video-analysis-clip-preview]");
@@ -365,6 +365,11 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
   }
   if (replay) listen(replay, "click", () => {
     if (pitchDialog?.open) return;
+    const local=!enabled && visionSource?.();
+    if(local){
+      pitchDialog=openPitchReplay(dialog.ownerDocument,local);
+      return;
+    }
     if (enabled && (job || checking || selecting)) {
       replayAfterSelection = true;
       if (selecting && body) status(selectionLabel());

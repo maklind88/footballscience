@@ -1,6 +1,8 @@
 import { playerHeaderIcon as icon } from "../components/playerHeaderIcons.js";
 import { clipDrawingColors, drawingColor } from "./timeline.clip-drawing.model.js";
 import { openMotionCalibration } from "./motionCalibrationDialog.js";
+import { projectedScene } from "./timeline.vision-scene.js";
+export { projectPlayers } from "./timeline.vision-scene.js";
 
 export function clipPitchPanel() {
   return `<aside class="fs-clip-pitch" data-track-pitch aria-label="Tracked players" hidden>
@@ -16,20 +18,6 @@ export function clipPitchPanel() {
 
 const letter = index => String.fromCharCode(65+index);
 const tint = item => clipDrawingColors[drawingColor(item.color)];
-
-// Track centres are in video percentages. Only a foot point supported by
-// the landmarks on THIS video frame is eligible for a metric estimate.
-export function projectPlayers(entries, plane) {
-  if (!plane) return [];
-  return entries.flatMap(entry => {
-    const {cx,cy,ry} = entry.geometry;
-    const groundPoint = {x:cx/100, y:(cy+ry)/100};
-    const result = plane.project([{groundPoint}]);
-    if (!result) return [];
-    const [x,y] = result.positions[0];
-    return [{...entry,groundPoint,x,y}];
-  });
-}
 
 export function pitchSeparation(players, pair) {
   const [a,b] = pair.map(id=>players.find(p=>p.id===id));
@@ -54,7 +42,7 @@ function measurement({a,b,metres},rect) {
     </g></g>`;
 }
 
-function fieldMarkup(size, players, distance) {
+function fieldMarkup(size, players, distance,ball) {
   const {length,width,training} = size;
   const scale = Math.min(204/length,130/width);
   const w = length*scale, h = width*scale, mid = h/2;
@@ -70,7 +58,8 @@ function fieldMarkup(size, players, distance) {
       <text x="${x}" y="${labelY}" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">${letter(point.id)}</text>`;
   }).join("");
   const line = distance ? `<path stroke="white" d="M${distance.a.x*scale} ${distance.a.y*scale}L${distance.b.x*scale} ${distance.b.y*scale}"/>` : "";
-  return `<g fill="none" stroke="#add5c9" stroke-width=".95"><rect x="${-w/2}" y="${-mid}" width="${w}" height="${h}"/>${markings}</g>${line}${dots}`;
+  const spot=ball ? `<circle data-ball-position cx="${ball.x*scale}" cy="${ball.y*scale}" r="2.8" fill="white" stroke="#11262b"/>` : "";
+  return `<g fill="none" stroke="#add5c9" stroke-width=".95"><rect x="${-w/2}" y="${-mid}" width="${w}" height="${h}"/>${markings}</g>${line}${dots}${spot}`;
 }
 
 function badges(entries, rect) {
@@ -98,6 +87,7 @@ export function createClipPitch({dialog, video, getSourceId, refresh, signal}) {
   let registration, calibration, shown = false, dimensions;
   let sourceId, sourceUrl;
   let measuring = false, count = 0;
+  let project=projectedScene(), pairKey;
   function close() {
     shown = false;
     if (dimensions?.automatic) registration=null;
@@ -122,6 +112,7 @@ export function createClipPitch({dialog, video, getSourceId, refresh, signal}) {
       dimensions = size;
       panel.querySelector("strong").textContent = size.automatic ? "2D · Auto" : "2D";
       registration = locate;
+      project=projectedScene();
       measuring = withDistance;
       shown = true;
       refresh();
@@ -142,14 +133,22 @@ export function createClipPitch({dialog, video, getSourceId, refresh, signal}) {
   },{signal});
   pairs.addEventListener("change",refresh,{signal});
   reset.addEventListener("click",()=>calibrate(measuring),{signal});
-  video.addEventListener("seeking",()=>registration?.reset(),{signal});
+  video.addEventListener("seeking",()=>{registration?.reset();project=projectedScene();},{signal});
   video.addEventListener("emptied",clear,{signal});
   signal.addEventListener("abort",clear,{once:true});
   return {
-    showOptions(editing,tracks) {
-      if (count!==tracks.length) {
+    replaySettings() {
+      return {
+        pair:pairs.value ? pairs.value.split(":").map(Number) : [0,1],
+        registration:sourceId===getSourceId() && sourceUrl===video.currentSrc ? registration : null,
+      };
+    },
+    showOptions(editing,tracks,ball) {
+      const key=tracks.map(p=>[p.atMs,p.points.at(-1)[0]].join(":")).join(",");
+      if (pairKey!==key) {
+        project=projectedScene();
+        pairKey=key;
         count = tracks.length;
-        if (!count) close();
         if (count<2) measuring = false;
         pairs.replaceChildren();
         for (let a=0;a<count;a++) for (let b=a+1;b<count;b++) {
@@ -161,12 +160,13 @@ export function createClipPitch({dialog, video, getSourceId, refresh, signal}) {
           pairs.append(option);
         }
       }
+      if(!count && !ball)close();
       ruler.disabled = !editing || !pairs.value;
       ruler.title = pairs.value ? "Estimate distance between two tracked players" : "Track two players at the same time first";
-      map.disabled = !editing || !count;
-      map.title = count ? "Show tracked players on the pitch" : "Track a player first";
+      map.disabled = !editing || (!count && !ball);
+      map.title = count || ball ? "Show tracks on the pitch" : "Track a player or ball first";
     },
-    render(entries, rect, hidden=[]) {
+    render(entries, rect, hidden=[], ballTrack, ms) {
       if (registration && (sourceId!==getSourceId() || sourceUrl!==video.currentSrc)) clear();
       if (!shown) return "";
       panel.hidden = false;
@@ -174,15 +174,16 @@ export function createClipPitch({dialog, video, getSourceId, refresh, signal}) {
       ruler.setAttribute("aria-pressed",String(measuring));
       pairs.hidden = !measuring || count<3;
       reset.disabled = video.seeking || video.readyState<2;
-      const plane = rect && entries.length ? registration(video) : null;
-      const players = projectPlayers(entries,plane);
+      const plane = rect && (entries.length || ballTrack) ? registration(video) : null;
+      const {players,ball,owner}=project(ms,entries,hidden,ballTrack,plane);
       const distance = measuring && pairs.value ? pitchSeparation(players,pairs.value.split(":").map(Number)) : null;
       field.setAttribute("viewBox","-108 -71 216 142");
-      field.innerHTML = fieldMarkup(dimensions,players,distance);
+      field.innerHTML = fieldMarkup(dimensions,players,distance,ball);
       const warning = hidden.length ? hidden.map(letter).join(", ")+" · Occluded" :
-        !entries.length ? "No active tracks" : !plane ? "Landmarks lost" :
+        !entries.length && !ball ? "No active tracks" : !plane ? "Landmarks lost" :
         players.length<entries.length ? "Outside calibrated area" : measuring && !distance ? "Pair unavailable" : "";
-      message.textContent = warning || (dimensions.automatic ? plane.landmark || "Centre circle" : "");
+      const control=owner==null ? "" : "Likely control: "+letter(owner);
+      message.textContent = warning || control || (dimensions.automatic ? plane.landmark || "Centre circle" : "");
       message.classList.toggle("is-calibrated",!warning);
       message.hidden = !message.textContent;
       return rect ? badges(entries,rect)+(distance ? measurement(distance,rect) : "") : "";

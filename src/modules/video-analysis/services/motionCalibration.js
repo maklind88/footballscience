@@ -201,7 +201,7 @@ function lockCircle(pixels,w,h,points,dimensions) {
   return locate(pixels) ? locate : null;
 }
 
-export function registerMotionPlane(video,points,dimensions) {
+export function registerMotionPlane(video,points,dimensions,seed) {
   const canvas = video.ownerDocument.createElement("canvas");
   const scale = Math.min(1,960/Math.max(video.videoWidth,video.videoHeight));
   const w=canvas.width=Math.round(video.videoWidth*scale);
@@ -214,7 +214,8 @@ export function registerMotionPlane(video,points,dimensions) {
     for (let i=0;i<pixels.length;i++) pixels[i]=(data[4*i]+2*data[4*i+1]+data[4*i+2])>>2;
     return pixels;
   }
-  const locate=lockMotionPlane(read(),w,h,points,dimensions);
+  const initial=seed ?? read().slice();
+  const locate=lockMotionPlane(initial,w,h,points,dimensions);
   if (!locate) return null;
   // Repaints, toggles and the animation clock can request the same decoded frame.
   let lastTime, lastPlane;
@@ -233,5 +234,11 @@ export function registerMotionPlane(video,points,dimensions) {
     lastTime = lastPlane = undefined;
     locate.reset?.();
   };
+  // Rebuild the locator from the original landmark frame, not from
+  // the new replay clock. Never share pan/zoom history across decoders.
+  const src=video.currentSrc, width=video.videoWidth, height=video.videoHeight;
+  registration.forReplay = current => src && video.currentSrc===src && current.currentSrc===src &&
+    current.videoWidth===width && current.videoHeight===height
+      ? registerMotionPlane(current,points,dimensions,initial) : null;
   return registration;
 }

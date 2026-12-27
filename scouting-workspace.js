@@ -11727,6 +11727,7 @@ function renderScoutingActiveContent() {
     renderComparisonRadarOverlay: renderScoutingComparisonRadarOverlay,
     renderComparePick: renderScoutingComparePick,
     renderDatabaseControls: renderScoutingDatabaseControls,
+    renderDatabaseSearch: renderScoutingUniversalSearch,
     renderDatabaseFilterBar: renderScoutingDatabaseFilterBarMarkup,
     renderDatabasePagingControls: renderScoutingDatabasePagingControls,
     renderFuturePanel: renderScoutingFuturePanel,
@@ -11764,7 +11765,6 @@ function renderScoutingWorkspace(options = {}) {
     <section class="scouting-shell scouting-workbench">
       <header class="scouting-hero workspace-top-card">
         ${renderWorkspaceTopCardIdentity({ title: "Scouting" })}
-        <div class="scouting-workbench-search-home">${renderScoutingUniversalSearch()}</div>
         ${renderScoutingSettingsMenu()}
       </header>
       <span class="scouting-sr-only" role="status" data-scouting-compare-status></span>
@@ -11794,7 +11794,6 @@ function renderScoutingWorkspace(options = {}) {
     ${renderScoutingSavedViewsOverlay()}
     ${renderScoutingSettingsOverlay()}
   `;
-  positionScoutingWorkspaceSearch();
   restoreScoutingDisclosureSnapshot(disclosureSnapshot);
   restoreScoutingFocus(focusSnapshot);
   runScoutingPostRenderHooks(state);
@@ -11805,17 +11804,6 @@ function runScoutingPostRenderHooks(state = ensureScoutingState()) {
   scoutingPostRenderController.run(state);
   if (state.activeTab === "comparison") void hydrateScoutingComparisonPlayers(getScoutingComparisonLab(state).playerIds.filter(Boolean));
   if (state.selectedRecordId) queueScoutingVersionedProfile(state.selectedRecordId);
-}
-function positionScoutingWorkspaceSearch() {
-  const root = ui.scoutingWorkspace;
-  const home = root?.querySelector(".scouting-workbench-search-home");
-  const dock = root?.querySelector("[data-scouting-database-search-dock]");
-  const form = root?.querySelector("[data-scouting-database-search-form]");
-  if (!home || !form) return;
-  const target = dock || home;
-  if (form.parentElement !== target) target.append(form);
-  home.hidden = Boolean(dock || root.querySelector("[data-scouting-comparison-player-search]:not(:disabled)"));
-  home.closest(".scouting-workbench")?.classList.toggle("has-database-search", home.hidden);
 }
 function syncScoutingTabButtonsDom(state = ensureScoutingState()) {
   const compareLimit = ui.scoutingWorkspace?.querySelector("[data-scouting-compare-limit]");
@@ -12046,10 +12034,7 @@ function rerenderScoutingActiveContent(options = {}) {
   const preserveOverlayState = options.preserveFocus || hasOpenScoutingOverlay();
   const focusSnapshot = preserveOverlayState ? getScoutingFocusSnapshot() : null;
   const scrollSnapshot = preserveOverlayState ? getScoutingScrollSnapshot() : null;
-  const search = content.querySelector("[data-scouting-database-search-form]");
-  if (search) ui.scoutingWorkspace.querySelector(".scouting-workbench-search-home")?.append(search);
   content.innerHTML = renderScoutingActiveContent();
-  positionScoutingWorkspaceSearch();
   if (preserveOverlayState) {
     restoreScoutingFocus(focusSnapshot);
   }

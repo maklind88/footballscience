@@ -84,7 +84,7 @@
   --workspace-top-card-identity-gap: 9px;
   --workspace-top-card-gap: 8px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 400px) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   margin: 0;
   border: 0;
   border-radius: 0;
@@ -368,12 +368,6 @@
   #scoutingWorkspace > .scouting-workbench > .scouting-hero.workspace-top-card {
     --workspace-top-card-title-size: 21px;
     --workspace-top-card-logo-size: 40px;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  #scoutingWorkspace .scouting-workbench .scouting-workbench-search-home {
-    grid-column: 1 / -1;
-    grid-row: 2;
   }
 }
 

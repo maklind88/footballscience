@@ -1,10 +1,12 @@
 export function renderScoutingDatabaseWorkspace(deps = {}) {
+  const search = `<div class="scouting-database-search-dock" data-scouting-database-search-dock>${deps.renderDatabaseSearch?.() || ""}</div>`;
   const databaseError = deps.databaseError || "";
   if (databaseError) {
     const filters = deps.normalizeDatabaseFilters(deps.ensureState().databaseFilters);
     const isFootballScienceDb = filters.source === "fsdb";
     const isAuthError = /sign(?:ed)? in|authenticated|session/i.test(databaseError);
     return `
+      ${search}
       <section class="scouting-load-panel">
         <h2>${deps.escapeHtml(isFootballScienceDb ? (isAuthError ? "Football Science DB needs an active session" : "Football Science DB failed to load") : "Scouting database failed to load")}</h2>
         <p>${deps.escapeHtml(databaseError)}</p>
@@ -24,6 +26,7 @@ export function renderScoutingDatabaseWorkspace(deps = {}) {
     const isLoading = Boolean(deps.isDatabaseLoading);
     const fsdbSegmentLabel = deps.getFootballScienceDbGenderSegmentLabel(filters.fsdbGenderSegment);
     return `
+      ${search}
       <section class="scouting-load-panel${isLoading ? " is-loading" : ""}" role="status" aria-live="polite">
         ${
           isLoading
@@ -73,7 +76,7 @@ export function renderScoutingDatabaseWorkspace(deps = {}) {
               ${deps.renderSavedViewsButton()}
             </div>
             <div class="scouting-database-search-row">
-              <div class="scouting-database-search-dock" data-scouting-database-search-dock></div>
+              ${search}
               ${deps.renderAdvancedFiltersButton(filters)}
             </div>
             ${deps.renderDatabaseControls()}

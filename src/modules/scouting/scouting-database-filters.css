@@ -116,14 +116,6 @@
   background: var(--scout-control-hover);
 }
 
-#scoutingWorkspace > .scouting-workbench.has-database-search > .scouting-hero.workspace-top-card {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-#scoutingWorkspace .has-database-search .scouting-settings-menu {
-  grid-column: 2;
-}
-
 #scoutingWorkspace .scouting-database-toolbar .scouting-database-results-header {
   display: flex;
   align-items: center;

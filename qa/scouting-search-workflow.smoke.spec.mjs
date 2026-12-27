@@ -31,12 +31,15 @@ async function bootScouting(page, scoutingState = null) {
   await expect(page.locator('[data-workspace-view="scouting"].is-active')).toBeVisible({ timeout: 10_000 });
 }
 
-test("Scouting global player search starts fresh outside Database and keeps filters inside it", async ({ page }) => {
+test("Scouting keeps player search in Database and retains its filters", async ({ page }) => {
   test.setTimeout(90_000);
-  await bootScouting(page, { activeTab: "lists", databaseFilters: { position: "CF", query: "previous query", offset: 48 } });
+  await bootScouting(page, { activeTab: "lists" });
 
   const search = page.locator("[data-scouting-database-search-input]");
   const form = page.locator("[data-scouting-database-search-form]");
+  await expect(page.getByRole("tab", { name: "Lists" })).toHaveAttribute("aria-selected", "true");
+  await expect(form).toHaveCount(0);
+  await page.getByRole("tab", { name: "Database" }).click();
   await expect(search).toBeVisible();
   await expect(form).toHaveCount(1);
 
@@ -58,6 +61,12 @@ test("Scouting global player search starts fresh outside Database and keeps filt
   await expect(queryChip).toContainText("Kailen Sheridan");
   await expect(position).toHaveValue("GK");
 
+  await page.getByRole("tab", { name: "My Team" }).click();
+  await expect(form).toHaveCount(0);
+  await page.getByRole("tab", { name: "Database" }).click();
+  await expect(search).toHaveValue("Kailen Sheridan");
+  await expect(position).toHaveValue("GK");
+
   await queryChip.click();
   await expect(search).toHaveValue("");
   await expect(queryChip).toHaveCount(0);
@@ -72,27 +81,25 @@ test("Scouting workbench gives the active view room on desktop and mobile", asyn
     await page.setViewportSize(viewport);
     if (viewport.width === 1418) await bootScouting(page, { activeTab: "shadow-xi" });
 
-    const form = page.locator("[data-scouting-database-search-form]");
-    await expect(form).toBeVisible();
+    await expect(page.locator("[data-scouting-database-search-form]")).toHaveCount(0);
+    await expect(page.locator(".scouting-settings-menu > summary[aria-label='Open scouting settings']")).toBeVisible();
     await expect(page.getByRole("tab", { name: "Reports", exact: true })).toBeVisible();
     const layout = await page.evaluate(() => {
       const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
       const head = rect(".scouting-workbench > header");
-      const search = rect("[data-scouting-database-search-form]");
+      const settings = rect(".scouting-settings-menu");
       const tabs = rect(".scouting-tabs");
       const content = rect("#scouting-active-panel");
       return {
         documentWidth: document.documentElement.scrollWidth,
-        searchWidth: search.width,
-        searchInsideHeader: search.left >= head.left && search.right <= head.right && search.bottom <= head.bottom,
+        settingsInsideHeader: settings.left >= head.left && settings.right <= head.right && settings.bottom <= head.bottom,
         navigationAboveContent: head.bottom <= tabs.top && tabs.bottom <= content.top,
         contentTop: content.top,
       };
     });
 
     expect(layout.documentWidth).toBeLessThanOrEqual(viewport.width + 1);
-    expect(layout.searchWidth).toBeGreaterThan(240);
-    expect(layout.searchInsideHeader).toBe(true);
+    expect(layout.settingsInsideHeader).toBe(true);
     expect(layout.navigationAboveContent).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`scouting-workbench-${viewport.width}.png`) });
     expect(layout.contentTop).toBeLessThan(viewport.width === 1418 ? 175 : 238);
@@ -118,6 +125,10 @@ for (const theme of ["light", "dark"]) {
         await tab.click();
         const panel = page.getByRole("tabpanel", { name, exact: true });
         await expect(panel.locator(ready)).toBeVisible({ timeout: 30_000 });
+        await expect(page.locator(".scouting-hero form[role=search]")).toHaveCount(0);
+        await expect(page.locator("[data-scouting-database-search-form]")).toHaveCount(name === "Database" ? 1 : 0);
+        if (name === "Database") await expect(panel.getByRole("searchbox", { name: "Search players", exact: true })).toBeVisible();
+        if (name === "Compare") await expect(panel.locator("[data-scouting-comparison-player-search]")).toBeVisible();
         await expect(tab).toHaveCSS("border-bottom-width", "2px");
         await expect(tab).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
         const geometry = await panel.evaluate((element) => ({

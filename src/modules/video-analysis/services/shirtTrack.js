@@ -10,8 +10,16 @@ function shirtMask(pixels, w, center) {
     if (g > 163 && r > 160 && b > 135 && g-b < 50) light += weight;
     if (g < 95 && r < 98 && b > g-5 && b > r-7) dark += weight;
   }
-  // Bright squad numbers are part of a dark shirt. Require a coherent
-  // colour before specialising; other kits use the RGB matcher.
+  // A click on a bright squad number can miss the surrounding kit.
+  // Check the upper back only when the central light patch is weak.
+  if (blue<3 && light>=6 && light<18) {
+    let upper=0;
+    for(let y=-14;y<=-5;y++) for(let x=-4;x<=4;x++){
+      const i=4*(center+y*w+x), r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+      if(b>Math.max(r,g)+18 && g<175) upper++;
+    }
+    if(upper>=12) blue+=upper/2;
+  }
   if (blue >= 3 && blue*2.6+dark > light) {
     return (r,g,b) => {
       const contrast=b-Math.max(r,g);
@@ -19,18 +27,26 @@ function shirtMask(pixels, w, center) {
       return Math.max(0, shade, Math.min(1,(contrast+5)/28,(179-g)/65));
     };
   }
-  if (light >= 6) {
-    return (r,g,b) => Math.min(1, Math.max(0,(Math.min(r,g,b+24)-145)/53), Math.max(0,(55-Math.abs(g-b))/22));
-  }
+  if (light >= 6) return lightKit;
   if (dark >= 6) {
     return (r,g,b) => Math.min(1, Math.max(0,(115-Math.max(r,g))/50), Math.max(0,(b-g+12)/16));
   }
 }
 
+function lightKit(r,g,b) {
+  return Math.min(1, Math.max(0,(Math.min(r,g,b+24)-145)/53), Math.max(0,(55-Math.abs(g-b))/22));
+}
+
 function shirtAppearance(pixels, w, h, halfH) {
+  if (halfH < 14) return null;
   const mid = (w*h-1)/2;
   const mask = shirtMask(pixels, w, mid);
-  if (!mask || halfH < 14) return null;
+  if (!mask) return null;
+  // White lines and advertising reach full density. For light kits
+  // prefer texture; for darker kits give the shirt core more weight.
+  const light=mask===lightKit;
+  const weight=light ? .38 : .42;
+  const densityCap=light ? .65 : .82;
   const sums = new Float32Array(w*h);
   const scores = new Float32Array(w*h);
   const x0 = (w-1)/2, y0 = (h-1)/2;
@@ -88,7 +104,7 @@ function shirtAppearance(pixels, w, h, halfH) {
       if(side && (x-side.x)*side.dir < 6) continue;
       const fit=recent&&!centerOnly?similarity(j*w+i-mid):0;
       const score=recent&&!centerOnly
-        ? .38*Math.min(.65,density)+.62*fit-(fast ? .005 : .015)*Math.sqrt(d)-(fast ? .00035 : .00125)*d
+        ? weight*Math.min(densityCap,density)+(1-weight)*fit-(fast ? .005 : .015)*Math.sqrt(d)-(fast ? .00035 : .00125)*d
         : density-.018*Math.sqrt(d);
       if(!best || score>best.score)best={x,y,density,score};
     }
@@ -105,13 +121,22 @@ function shirtAppearance(pixels, w, h, halfH) {
   }
 
   function match(px,py,side,fast,recenter) {
+    // A still shirt already matches both templates. Don't let a denser
+    // stripe on the same shirt pull the centre away from the click.
+    if (recenter && Math.abs(px-offsetX)<.5 && Math.abs(py-offsetY)<.5) {
+      const offset=offsetX+offsetY*w;
+      const density=scores[mid+offset];
+      if (density>=seed.density*.9 && similarity(offset)>.995) {
+        return {x:offsetX,y:offsetY,density,score:1};
+      }
+    }
     const candidate=locate(px,py,side ? 12 : 20,side,fast);
     if(!candidate)return null;
     // A narrow visible shoulder can pull the template onto a background
     // edge. Only recenter on strong, adjacent foreground, never across a gap.
-    if(recenter && candidate.density < seed.density*.56){
+    if(recenter && candidate.density < seed.density*(light ? .56 : .8)){
       const core=locate(candidate.x,candidate.y,5,null,false,true);
-      if(core && core.density>candidate.density+.21 && core.density>seed.density*.65){
+      if(core && core.density>candidate.density+(light ? .21 : .13) && core.density>seed.density*(light ? .65 : .46)){
         candidate.x=Math.round((candidate.x+core.x)/2);
         candidate.y=Math.round((candidate.y+core.y)/2);
         candidate.density=scores[mid+candidate.y*w+candidate.x];
@@ -154,15 +179,26 @@ export function shirtTrack(pixels, w, h, halfH) {
 
   function approach(px,py,now) {
     const list=peaks(px,py);
-    const own=list.find(a=>Math.abs(a.x-px)<4);
+    let own;
+    for(const p of list){
+      if(Math.abs(p.x-px)<=5 && (!own || Math.abs(p.x-px)<Math.abs(own.x-px))) own=p;
+    }
     while(history.length && now-history[0].time>500)history.shift();
     if(!own)return;
     for(const p of list){
       const distance=p.x-own.x, dir=Math.sign(distance), gap=Math.abs(distance);
       // A peak clipped at the search boundary underestimates closing speed.
-      if(gap<9 || Math.abs(p.x-px)>29 || Math.abs(p.y-own.y)>8)continue;
-      const prev=history.find(item=>item.dir===dir && item.gap>gap+6 && now-item.time>=175);
-      if(prev && gap<=21){
+      const depth=Math.abs(p.y-own.y);
+      if(gap<8 || Math.abs(p.x-px)>29 || depth>12)continue;
+      // A fast pass may only have three distinct observations before
+      // overlap. Require a shrinking gap on both intervals in that case.
+      const prev=history.find(item=>{
+        if(item.dir!==dir || item.gap<gap+5 || now-item.time<125) return false;
+        if(item.gap>gap+6 && now-item.time>=175) return true;
+        return history.some(m=>m.time>item.time && m.time<now && m.dir===dir &&
+          m.gap>=gap+2 && m.gap<item.gap);
+      });
+      if(prev && gap<=21 && depth<=8){
         const span=now-prev.time;
         const speed=(x+own.x-prev.x)/span;
         const closing=(prev.gap-gap)/span;
@@ -175,7 +211,7 @@ export function shirtTrack(pixels, w, h, halfH) {
     }
   }
 
-  function next(data,dt,recovering) {
+  function next(data,dt,recovering,confirm) {
     appearance.scan(data);
     let px=offsetX+vx*dt;
     const py=offsetY+vy*dt;
@@ -216,12 +252,17 @@ export function shirtTrack(pixels, w, h, halfH) {
         }
       }
       const prior=pending;
-      pending={dx,dy,dt};
-      if(!prior || Math.hypot(dx-prior.dx-vx*(dt-prior.dt),dy-prior.dy-vy*(dt-prior.dt))>7)return null;
+      pending={dx,dy,dt,score:candidate.score};
+      if(!prior || dt<=prior.dt || dt-prior.dt>180)return null;
+      const residual=Math.hypot(dx-prior.dx-vx*(dt-prior.dt),dy-prior.dy-vy*(dt-prior.dt));
+      if(residual>4)return null;
+      // Recover the first observation only after the second confirms it.
+      // Never create points inside the preceding occlusion.
+      if(residual<=3 && Math.min(prior.score,candidate.score)>=.28)confirm?.(prior);
       pending=undefined;
     }
     if(side){contact=undefined;history.length=0;}
-    if(!contact)appearance.accept(candidate);
+    if(!contact && candidate.density>.16)appearance.accept(candidate);
     const gain=age<100 ? .85 : .32;
     age+=dt;
     x+=dx;

@@ -23,7 +23,7 @@ export function playerPatch(width, height, geometry) {
   }
   let cx = Math.round(geometry.cx*w/100), cy = Math.round(geometry.cy*h/100);
   let vx = 0, vy = 0, anchor, recent, uncertain = 0, pending;
-  let originalColor, recentColor, shirtTracker;
+  let originalColor, recentColor, shirtTracker, confirmed;
   const n = offsets.length;
   const smoothed = new Uint8Array(cropHeight*cropWidth*4);
   const candidates = new Float32Array((padding+1)**2 * 3);
@@ -73,7 +73,10 @@ export function playerPatch(width, height, geometry) {
       return Boolean(anchor);
     }
     if(shirtTracker) {
-      const move=shirtTracker.next(data,dt,recovering);
+      const move=shirtTracker.next(data,dt,recovering,prior=>{
+        const x=cx+prior.dx, y=cy+prior.dy;
+        if(x>=0 && x<w && y>=0 && y<h) confirmed={dt:prior.dt,position:[x*100/w,y*100/h]};
+      });
       if(!move || cx+move.dx<0 || cy+move.dy<0 || cx+move.dx>=w || cy+move.dy>=h) return false;
       cx+=move.dx;
       cy+=move.dy;
@@ -186,8 +189,10 @@ export function playerPatch(width, height, geometry) {
 
   return {
     cropWidth, cropHeight,
+    get confirmed(){return confirmed;},
     get crossing(){return shirtTracker?.crossing ?? (crossing.motion!==undefined);},
     read(ctx, video, dt, recovering=false) {
+      confirmed=undefined;
       const shiftX=recovering ? Math.round((crossing.motion??vx)*dt) : 0;
       const shiftY=recovering ? Math.round(vy*dt) : 0;
       ctx.clearRect(0,0,cropWidth,cropHeight);
@@ -250,7 +255,11 @@ export async function followPlayer(video, geometry, atMs, durationMs, signal, pr
         if (elapsed-lastSample > 250) return retries<maxRetries ? retry() : finish(true);
         if (elapsed > durationMs) return finish(hidden);
         if (dt > MAX_TRACK_GAP_MS) return finish(true);
-        if (elapsed-lastSample >= (fineUntil ? 30 : 60)) {
+        // Take an actual frame near the end instead of extending the
+        // last known position when the fast decoder skips the boundary.
+        const nearEnd = durationMs-elapsed<=250;
+        if (nearEnd && scan.playbackRate!==1) scan.playbackRate=1;
+        if (elapsed-lastSample >= (fineUntil || nearEnd ? 30 : 60)) {
           let position;
           try { position = patch.read(ctx,scan,dt,hidden); } catch { return fail(); }
           if (!position && !hidden && !fineUntil) {
@@ -261,12 +270,16 @@ export async function followPlayer(video, geometry, atMs, durationMs, signal, pr
               scan.playbackRate=1;
             } else if(retries<maxRetries) return retry();
           }
+          if (position && hidden && patch.confirmed && points.at(-1)[0]+patch.confirmed.dt===lastSample) {
+            appendObservation(points,lastSample,patch.confirmed.position,true);
+            hidden=false;
+          }
           lastSample=elapsed;
           if (position) appendObservation(points,elapsed,position,hidden);
           hidden=!position;
           if (fineUntil && elapsed>=fineUntil && !hidden) {
             fineUntil=0;
-            scan.playbackRate=normalRate;
+            scan.playbackRate=nearEnd ? 1 : normalRate;
           }
           if (!fineUntil) progress(elapsed);
         }

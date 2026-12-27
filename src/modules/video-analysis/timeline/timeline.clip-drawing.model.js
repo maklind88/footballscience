@@ -48,8 +48,14 @@ export function tracksAt(tracks,atMs,replaced) {
     return current ? [{...current,id}] : [];
   });
   const active=candidates.filter(({id,geometry:a})=>{
-    const overlaps=candidates.some(({id:other,geometry:b})=>other!==id &&
-      Math.abs(a.cx-b.cx)<Math.min(a.rx,b.rx)*.65 && Math.abs(a.cy-b.cy)<Math.min(a.ry,b.ry)*.5);
+    // The drawn rings include legs and space around the player. Only a
+    // collision of the smaller torso regions makes both centres ambiguous.
+    const overlaps=candidates.some(({id:other,geometry:b})=>{
+      if (other===id) return false;
+      const dx=(a.cx-b.cx)/(.55*Math.min(a.rx,b.rx));
+      const dy=(a.cy-b.cy)/(.38*Math.min(a.ry,b.ry));
+      return dx*dx+dy*dy<1;
+    });
     if(overlaps) hidden.push(id);
     return !overlaps;
   });

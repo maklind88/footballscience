@@ -105,6 +105,35 @@ test("a compact kit rejects turf, opponents and an unconfirmed return",()=>{
   }
 });
 
+test("a bright number with blue fabric above it cannot seed a switch to a white opponent",()=>{
+  const number=shirtFrame([]);
+  for(let y=-14;y<=-8;y++) for(let x=-4;x<=4;x++){
+    number.set([43,54,111,255],4*((y+58)*99+x+49));
+  }
+  for(let y=-2;y<=3;y++) for(let x=-1;x<=1;x++){
+    number.set([225,225,225,255],4*((y+58)*99+x+49));
+  }
+  const patch=shirtTrack(number,99,117,23);
+  expect(patch.next(number,67,false)).toEqual({dx:0,dy:0});
+  const opponent=shirtFrame([0],[235,227,216]);
+  expect(patch.next(opponent,83,false)).toBeNull();
+  expect(patch.next(opponent,150,true)).toBeNull();
+  expect(patch.next(opponent,233,true)).toBeNull();
+});
+
+test("a compact return must agree across adjacent frames before the first point can be restored",()=>{
+  const patch=shirtTrack(shirtFrame([0]),99,117,23);
+  const confirmed=[];
+  const next=(positions,time)=>patch.next(shirtFrame(positions),time,true,p=>confirmed.push(p.dt));
+  expect(patch.next(shirtFrame([]),70,false)).toBeNull();
+  expect(next([0],140)).toBeNull();
+  expect(next([0],350)).toBeNull();
+  expect(next([6],420)).toBeNull();
+  expect(confirmed).toEqual([]);
+  expect(next([6],490)).toBeTruthy();
+  expect(confirmed).toEqual([420]);
+});
+
 test("compact teammate crossings require a separated return on the original trajectory",()=>{
   for(const dir of [-1,1]) for(const disappears of [false,true]){
     const patch=shirtTrack(shirtFrame([0]),99,117,23);
@@ -125,6 +154,15 @@ test("compact teammate crossings require a separated return on the original traj
   }
 });
 
+test("close runners at different depths stay selectable while duplicate centres stay hidden",()=>{
+  const tracks=[40,42.2,40.5].map(y=>({atMs:0,geometry:{rx:2,ry:5},
+    points:[[0,50,y],[200,51,y]]}));
+  const runners=tracks.slice(0,2);
+  expect(tracksAt(runners,100).active.map(t=>t.id)).toEqual([0,1]);
+  expect(pickTrack(runners,{x:50.5,y:42.2},100).item).toBe(runners[1]);
+  expect(tracksAt([tracks[0],tracks[2]],100).hidden).toEqual([0,1]);
+});
+
 test("rings and distance inputs suppress a collision and recover stable IDs on seek",()=>{
   const tracks=[1,-1,3].map(dir=>({geometry:{rx:2,ry:5},atMs:100,
     points:[[0,50-3*dir,40],[100,dir===3?41:50,40],[200,50+3*dir,40]]}));
@@ -137,7 +175,7 @@ test("rings and distance inputs suppress a collision and recover stable IDs on s
 
 // Exercise the real matcher and source clock with a deterministic video
 // decoder. The visible video must stay paused at the coach's selected frame.
-function followTrial({drops=[],missing=()=>false,abort=false}={}) {
+function followTrial({drops=[],missing=()=>false,abort=false,compact=false}={}) {
   const start=900000, geometry={cx:50,cy:50,rx:2,ry:5};
   const task=new AbortController(), checks=[];
   let elapsed=0;
@@ -163,6 +201,7 @@ function followTrial({drops=[],missing=()=>false,abort=false}={}) {
     getImageData(_,__,w,h) {
       const data=new Uint8ClampedArray(w*h*4);
       const visible=!missing(elapsed,scan.playbackRate);
+      if(compact) return {data:shirtFrame(visible ? [0] : [])};
       for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
         const jersey=visible && Math.abs(x-(w-1)/2)<8 && Math.abs(y-(h-1)/2)<16;
         data.set(jersey ? [25,35,195,255] : [45,125,40,255],4*(y*w+x));
@@ -202,6 +241,18 @@ test("dense retries keep a genuine occlusion empty, and never extrapolate a vani
   const gone=await followTrial({missing:ms=>ms>=1200}).result;
   expect(gone.lost).toBe(true);
   expect(gone.points.at(-1)[0]).toBeLessThan(1200);
+});
+
+test("compact recovery retains the first confirmed frame without bridging the missing interval",async()=>{
+  const trial=followTrial({compact:true,missing:ms=>ms>=1200 && ms<1450});
+  const {points,lost}=await trial.result;
+  expect(lost).toBe(false);
+  expect(normalizeTrack(points)).toEqual(points);
+  const returned=points.find(p=>p[3]);
+  expect(returned[0]).toBeGreaterThanOrEqual(1450);
+  expect(returned[0]).toBeLessThan(1483);
+  expect(trackAt({points,atMs:0,geometry:{}},returned[0]-1)).toBeNull();
+  expect(trackAt({points,atMs:0,geometry:{}},returned[0])).toBeTruthy();
 });
 
 test("rechecking a track is cancellable and repeated decoder stalls have a hard stop",async()=>{

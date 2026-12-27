@@ -34,13 +34,18 @@ test.beforeEach(async ({ page }) => {
         });
         const { headers, cache, method } = options;
         state.calls.push({ url, cache, method, player: headers["X-FS-Player-Id"], auth: headers.Authorization });
-        if (state.hold) await new Promise(resolve => { state.release = resolve; });
         const data = { ok: true, sleep: state.sleep };
+        if (state.hold) await new Promise(resolve => { state.release = resolve; });
         state.done++;
+        if (state.fail) throw new Error("Network unavailable");
         return { ok: !state.status, headers: new Headers({ "Content-Type": "application/json" }), json: async () => data };
       },
     });
     state.open = (id = "qa-pilot") => mount(section, id);
+    state.hide = hidden => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
   });
 });
 
@@ -106,4 +111,73 @@ test("A previously granted reading disappears on club-day rollover", async ({ pa
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect(host).toHaveText("No Player App check-in this week.");
+});
+
+async function openTimedReading(page) {
+  await page.clock.install({ time: new Date("2026-12-27T00:59:00Z") });
+  await page.clock.pauseAt(new Date("2026-12-27T01:00:00Z"));
+  await page.evaluate(() => window.qa.open());
+  const host = page.locator("[data-squad-wellness-body]");
+  await expect(host).toContainText("Oura sleep · 7h 37m");
+  return host;
+}
+
+test("Visible readings revalidate once per minute and stop after consent is withdrawn", async ({ page }) => {
+  const host = await openTimedReading(page);
+  await page.evaluate(() => { window.qa.sleep.minutes = 481; });
+  await page.clock.fastForward(59999);
+  expect(await page.evaluate(() => window.qa.calls.length)).toBe(1);
+  await page.clock.fastForward(1);
+  await expect(host).toContainText("Oura sleep · 8h 1m");
+  await page.evaluate(() => { window.qa.sleep = null; });
+  await page.clock.fastForward(60000);
+  await expect(host).toHaveText("No Player App check-in this week.");
+  await page.clock.fastForward(180000);
+  expect(await page.evaluate(() => window.qa.calls.length)).toBe(3);
+});
+
+test("A reading shown just before club midnight expires without an extra request", async ({ page }) => {
+  await page.evaluate(() => { window.qa.now = "2026-12-27T04:59:40Z"; });
+  const host = await openTimedReading(page);
+  await page.clock.fastForward(19999);
+  await expect(host).toContainText("Oura sleep");
+  await page.evaluate(() => { window.qa.now = "2026-12-27T05:00:00Z"; });
+  await page.clock.fastForward(1);
+  await expect(host).toHaveText("No Player App check-in this week.");
+  await page.clock.fastForward(60000);
+  expect(await page.evaluate(() => window.qa.calls.length)).toBe(1);
+});
+
+test("A hidden tab discards sleep, makes no requests and checks consent before redisplay", async ({ page }) => {
+  const host = await openTimedReading(page);
+  await page.evaluate(() => window.qa.hide(true));
+  await expect(host).toHaveText("No Player App check-in this week.");
+  await page.clock.fastForward(180000);
+  expect(await page.evaluate(() => window.qa.calls.length)).toBe(1);
+  await page.evaluate(() => { window.qa.hold = true; window.qa.hide(false); });
+  expect(await page.evaluate(() => window.qa.calls.length)).toBe(2);
+  await expect(host).toHaveText("No Player App check-in this week.");
+  await page.evaluate(() => {
+    const { qa } = window;
+    qa.hide(true);
+    qa.sleep = null;
+    qa.hold = false;
+    qa.hide(false);
+  });
+  await page.evaluate(() => window.qa.release());
+  await expect(host).toHaveText("No Player App check-in this week.");
+  expect(await page.evaluate(() => window.qa.done)).toBe(3);
+});
+
+test("Failed revalidation clears only the device reading and unmount cancels polling", async ({ page }) => {
+  const host = await openTimedReading(page);
+  await page.evaluate(() => { window.qa.fail = true; });
+  await page.clock.fastForward(60000);
+  await expect(host).toHaveText("No Player App check-in this week.");
+  await page.evaluate(() => { window.qa.fail = false; window.qa.open(); });
+  await expect(host).toContainText("Oura sleep");
+  await page.evaluate(() => document.querySelector("main").hidden = true);
+  await expect(host).toBeEmpty();
+  await page.clock.fastForward(180000);
+  expect(await page.evaluate(() => window.qa.calls.length)).toBe(3);
 });

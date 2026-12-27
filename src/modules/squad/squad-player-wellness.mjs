@@ -38,40 +38,69 @@ function reportLabel(date) {
 }
 
 // Separate, revocable read. Never merge device data into a submitted check-in.
-async function showSharedSleep(host, { playerId, token, signal, fetchImpl, isCurrent, now }) {
-  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
+async function readSharedSleep(playerId, token, signal, fetchImpl) {
   const response = await fetchImpl("/api/player-app?operation=oura-staff", {
     method: "GET", cache: "no-store", credentials: "same-origin", redirect: "error", referrerPolicy: "no-referrer",
     headers: { Accept: "application/json", Authorization: `Bearer ${token}`, "X-FS-Player-Id": playerId },
-    signal: requestSignal,
+    signal,
   });
   if (!response.ok || !/^application\/json(?:\s*;|$)/i.test(response.headers.get("Content-Type") || "")) return;
   const data = await response.json();
   const sleep = data?.sleep;
-  if (requestSignal.aborted || !isCurrent() || data?.ok !== true || sleep?.playerId !== playerId
-    || sleep.date !== readDay(now()) || !Number.isInteger(sleep.minutes) || sleep.minutes < 1 || sleep.minutes > 1440) return;
+  if (data?.ok !== true || sleep?.playerId !== playerId
+    || !Number.isInteger(sleep.minutes) || sleep.minutes < 1 || sleep.minutes > 1440) return;
+  return sleep;
+}
 
+function watchSharedSleep(host, { playerId, getAccessToken, signal, fetchImpl, isCurrent, now }) {
   const doc = host.ownerDocument;
-  const row = node(doc, "p", "", "squad-wellness-date");
-  row.append(node(doc, "strong", `Oura sleep · ${formatSleep(sleep.minutes)}`), ` · ${reportLabel(sleep.date)}`);
-  host.prepend(row);
-
-  // Drop the reading when the club date rolls over, including after a suspended tab resumes.
-  let timer;
-  function expire() {
-    doc.defaultView.clearTimeout(timer);
-    const instant = now();
-    if (isCurrent() && readDay(instant) === sleep.date) {
-      timer = doc.defaultView.setTimeout(expire, 60000 - instant.getTime() % 60000);
-      return;
-    }
-    row.remove();
-    doc.removeEventListener("visibilitychange", expire);
-    signal.removeEventListener("abort", expire);
+  const win = doc.defaultView;
+  const interval = 60000;
+  const visible = () => isCurrent() && host.isConnected && !doc.hidden && !host.closest("[hidden]");
+  let row, timer, pending, visibleDay;
+  function clear() {
+    win.clearTimeout(timer);
+    pending?.abort();
+    pending = undefined;
+    row?.remove();
+    row = undefined;
   }
-  doc.addEventListener("visibilitychange", expire, { signal });
-  signal.addEventListener("abort", expire, { once: true });
-  expire();
+  async function refresh() {
+    clear();
+    if (!visible()) return;
+    const day = readDay(now());
+    pending = new AbortController();
+    const request = AbortSignal.any([signal, pending.signal, AbortSignal.timeout(12000)]);
+    const current = () => !request.aborted && visible() && readDay(now()) === day;
+    let sleep;
+    try {
+      const token = await getAccessToken?.();
+      if (!token || !current()) return;
+      sleep = await readSharedSleep(playerId, token, request, fetchImpl);
+    } catch { return; }
+    if (!current() || sleep?.date !== day) return;
+    row = node(doc, "p", "", "squad-wellness-date");
+    row.append(node(doc, "strong", `Oura sleep · ${formatSleep(sleep.minutes)}`), ` · ${reportLabel(day)}`);
+    host.prepend(row);
+
+    // Only displayed readings renew. Never retain one through a failed recheck or club midnight.
+    const time = now().getTime();
+    timer = readDay(time + interval) === day
+      ? win.setTimeout(refresh, interval)
+      : win.setTimeout(clear, interval - time % interval);
+  }
+  function syncVisibility() {
+    const day = visible() ? readDay(now()) : "";
+    if (day === visibleDay) return;
+    const resume = day && !visibleDay;
+    visibleDay = day;
+    if (resume) void refresh();
+    else clear();
+  }
+  doc.addEventListener("visibilitychange", syncVisibility, { signal });
+  signal.addEventListener("abort", clear, { once: true });
+  syncVisibility();
+  return syncVisibility;
 }
 
 function showRatings(host, checkin) {
@@ -188,7 +217,11 @@ export function createSquadPlayerWellnessMount({
       host.replaceChildren();
       if (disposeCurrent === dispose) disposeCurrent = undefined;
     }
-    const observer = new win.MutationObserver(() => { if (!isCurrent()) dispose(); });
+    let syncSharedSleep;
+    const observer = new win.MutationObserver(() => {
+      if (!isCurrent()) dispose();
+      else syncSharedSleep?.();
+    });
     observer.observe(view, { attributes: true, attributeFilter: ["class", "hidden"], childList: true, subtree: true });
     win.addEventListener("platform:user-change", dispose);
     win.addEventListener("pagehide", dispose);
@@ -221,7 +254,7 @@ export function createSquadPlayerWellnessMount({
           showRatings(host, checkin);
         }
         if (sharedSleepRoles.has(role) && checkinTeams.has(teamId)) {
-          void showSharedSleep(host, { playerId, token, signal, fetchImpl, isCurrent, now }).catch(() => {});
+          syncSharedSleep = watchSharedSleep(host, { playerId, getAccessToken, signal, fetchImpl, isCurrent, now });
         }
       } catch (error) {
         if (!isCurrent()) return dispose();

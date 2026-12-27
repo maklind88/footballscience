@@ -19,10 +19,9 @@ export function renderReflectionCard(entry, { focusLabel, clipLabel } = {}) {
   const video = context?.kind === "video" && context.available === true;
   const contextText = video ? clipLabel?.(entry) || context.title || "Video" : contextLabel(context);
   const focus = focusLabel?.(entry);
-  const replies = entry.replies?.length || 0;
-  const thread = (!video && contextText) || replies
+  const contextLink = !video && contextText
     ? `<button type="button" data-idp-feedback-entry="${escapeHtml(id)}" aria-haspopup="dialog" class="idp-reflection-context">
-        ${escapeHtml([!video && contextText, replies && `${replies} ${replies === 1 ? "reply" : "replies"}`].filter(Boolean).join(" · "))}
+        ${escapeHtml(contextText)}
       </button>` : "";
   return `<div class="idp-player-reflection">
     ${video ? renderPoster(entry, contextText) : ""}
@@ -34,7 +33,7 @@ export function renderReflectionCard(entry, { focusLabel, clipLabel } = {}) {
         <time datetime="${escapeHtml(createdAt)}" title="${formatPlayerReceiptTime(createdAt)}">${formatPlayerReceiptTime(createdAt, { compact: true })}</time>
       </div>
       <p>${escapeHtml(message)}</p>
-      ${thread}
+      ${contextLink}
       <div data-idp-reply-for="${escapeHtml(id)}"></div>
     </div>
   </div>`;

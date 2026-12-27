@@ -189,6 +189,8 @@ test("Inline reply keeps a draft and retry ID across repaint, sends to its paren
   await card.getByText("Send reply").click();
   await expect(card).toContainText("Reply sent");
   await expect(reply).toBeVisible();
+  await expect(card.locator("button.idp-reflection-context")).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Training · 06:00 · 00:04" })).toBeVisible();
   expect(attempts).toHaveLength(2);
   expect(attempts[0]).toEqual(attempts[1]);
   expect(attempts[0]).toMatchObject({ parentId: reflection.id, message: "Try looking up <earlier>." });

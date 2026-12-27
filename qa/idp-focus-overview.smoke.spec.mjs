@@ -144,6 +144,9 @@ for (const width of [1180, 390]) {
       ["Unlinked publication", { ...video, clipId: "direct" }],
       ["Withdrawn", { ...video, available: false, clipInstanceId: "direct" }],
     ].map(([message, context], i) => ({ id: `ref-${i}`, context, message, createdAt: `2026-12-1${8-i}T17:00:00Z` }));
+    entries[2].replies = ["Well done.", "Keep it up."].map((message, i) => ({
+      id: `reply-${i}`, author: "coach", message, createdAt: entries[2].createdAt,
+    }));
     const receipts = [];
     const { writes } = await mount(page, {
       rows, goals, courageCoach: true, readFeedback: () => entries,
@@ -167,6 +170,7 @@ for (const width of [1180, 390]) {
     await expect(overview).toHaveAttribute("aria-pressed", "true");
     await expect(weeks).toHaveCount(3);
     await expect(reflections).toHaveCount(6);
+    await expect(reflections.nth(2).locator("button.idp-reflection-context")).toHaveText("Goal · Call the press");
     await expect(page.locator(".idp-focus-shortcuts").first().locator("button")).toHaveText(["1 Goal", "1 Video", "0 Exercises"]);
     await expect(reflections.first()).toContainText("6:06");
     const firstRow = reflections.first();

@@ -274,6 +274,27 @@ export function handleClick(event) {
     openClipPreview(runtime, selectedIds.length ? selectedIds : [id]);
     return;
   }
+  const removeSelected = event?.target?.closest?.("[data-idp-clip-remove-selected]");
+  if (removeSelected && runtime && canEdit(runtime.context)) {
+    event.preventDefault();
+    const active = runtime;
+    const { selectedPlayerId, removingClipBankFor } = active.store.getState().ui;
+    const ids = selectedClipIds(active);
+    if (!ids.length || removingClipBankFor) return;
+    const label = `${ids.length} ${ids.length === 1 ? "clip" : "clips"}`;
+    runAction(async () => {
+      const confirmed = await confirmIdpAction({
+        title: `Remove ${label}?`,
+        message: "Only the selected entries in this player's Clip Bank will be removed. Original clips and videos stay in FS Player.",
+        confirmLabel: `Remove ${label}`,
+      });
+      if (!confirmed || runtime !== active || !canEdit(active.context)) return;
+      const current = selectedClipIds(active);
+      if (current.length !== ids.length || current.some((id, i) => id !== ids[i])) return;
+      await active.actions.removeSelectedClips(selectedPlayerId, ids);
+    });
+    return;
+  }
   const clipRemove = event?.target?.closest?.("[data-idp-clip-remove]");
   if (clipRemove) {
     event?.preventDefault?.();

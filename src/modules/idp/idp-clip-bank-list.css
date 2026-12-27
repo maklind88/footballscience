@@ -13,6 +13,18 @@
   justify-content: space-between;
 }
 
+@media (min-width: 900px) {
+  .idp-clip-bank-head:has(.idp-clip-bank-selection) {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin-block: -8px;
+    padding-block: 8px;
+    background: var(--fs-surface, #fff);
+    box-shadow: 0 1px var(--idp-line, #e4e7ec);
+  }
+}
+
 .idp-clip-bank-head h2 {
   color: var(--idp-profile-ink, #142033);
   font-size: 1.1rem;
@@ -131,6 +143,8 @@
   grid-template-columns: 26px minmax(0, 1fr) auto;
   min-height: 52px;
   padding: 5px 10px;
+  -webkit-user-select: none;
+  user-select: none;
   transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
 
@@ -146,11 +160,65 @@
   place-items: center;
 }
 
-.idp-clip-bank-row__select input {
+.idp-clip-bank-row__select input,
+.idp-clip-bank-columns input {
   accent-color: #0f766e;
+  cursor: pointer;
   height: 16px;
+  justify-self: center;
   margin: 0;
   width: 16px;
+}
+
+.idp-clip-bank-selection {
+  align-items: center;
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.idp-clip-bank-selection button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  min-height: 36px;
+  min-width: 36px;
+  gap: 6px;
+  padding: 6px;
+}
+
+.idp-clip-bank-selection [data-idp-clip-play-selected] {
+  padding-inline: 10px;
+}
+
+.idp-clip-bank-selection button:not([data-idp-clip-play-selected]) {
+  color: var(--idp-profile-ink, #142033);
+  background: var(--fs-surface, white);
+  border-color: var(--fs-border, #d0d5dd);
+}
+
+.idp-clip-bank-selection button:is(:hover, :focus-visible) {
+  box-shadow: inset 0 0 0 1px #0f766e;
+}
+
+.idp-clip-bank-selection button[data-idp-clip-remove-selected]:is(:hover, :focus-visible) {
+  color: var(--fs-danger, #b42318);
+  background: var(--fs-danger-soft, #fef3f2);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.idp-clip-bank-selection svg {
+  height: 16px;
+  width: 16px;
+}
+
+.idp-clip-bank-list.is-selecting .idp-clip-bank-row {
+  transition: none;
+}
+
+.idp-clip-bank-list.is-selecting .idp-clip-bank-row.is-selected {
+  box-shadow: inset 3px 0 #0f766e;
 }
 
 @media (hover: hover) {

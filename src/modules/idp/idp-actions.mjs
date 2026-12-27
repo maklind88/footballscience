@@ -19,6 +19,7 @@ export { getIdpDashboardStatuses } from "./idp-player-payloads.mjs";
 function hasActiveEditingSurface(ui = {}) {
   return Boolean(
     ui.actionMode ||
+    ui.removingClipBankFor ||
     ui.clipPreviewOpen ||
     ui.idpPlayerBoardOpen ||
     ui.idpPlayerBoardPreviewOpen
@@ -285,6 +286,43 @@ export function createIdpActions({ store, api, context = {} }) {
     await refreshSelectedPlayer();
   }
 
+  async function removeSelectedClips(playerId, ids) {
+    const { ui, playerDetail } = store.getState();
+    if (ui.removingClipBankFor || !playerId || ui.selectedPlayerId !== playerId ||
+        playerDetail?.profile?.playerId !== playerId || isInactiveIdpProfile(playerDetail.profile)) return;
+    const available = new Set(playerDetail.clipBank.map(clip => clip.id));
+    const pending = [...new Set(ids)];
+    if (!pending.length || pending.some(id => !id || !available.has(id) || !ui.selectedClipBankIds.includes(id))) {
+      throw new Error("The Clip Bank has changed. Check the selection and try again.");
+    }
+    const removed = new Set();
+    const onPlayer = () => store.getState().ui.selectedPlayerId === playerId;
+    store.setState({ ui: { removingClipBankFor: playerId, message: "", error: "" } });
+    try {
+      // Keep the existing per-link permission and audit checks, then refresh the bank once.
+      for (const id of pending) {
+        if (!onPlayer()) return;
+        try {
+          await api.removeClipBankItem({ id, playerId });
+          removed.add(id);
+        } catch {
+          break;
+        }
+      }
+      if (!onPlayer()) return;
+      const selectedClipBankIds = store.getState().ui.selectedClipBankIds.filter(id => !removed.has(id));
+      store.setState({ ui: { selectedClipBankIds } });
+      await refreshSelectedPlayer();
+      if (!onPlayer()) return;
+      if (removed.size < pending.length) {
+        throw new Error(`Removed ${removed.size} of ${pending.length} clips. Check the remaining selection and try again.`);
+      }
+      store.setState({ ui: { message: `${removed.size} ${removed.size === 1 ? "clip" : "clips"} removed from this player's Clip Bank.` } });
+    } finally {
+      store.setState({ ui: { removingClipBankFor: "" } });
+    }
+  }
+
   async function savePlayerBoard(payload = {}) {
     const playerId = selectedPlayerIdFromState(store.getState());
     const safePayload = payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {};
@@ -420,6 +458,7 @@ export function createIdpActions({ store, api, context = {} }) {
     syncRoster: roster.syncRoster,
     refreshSelectedPlayer,
     removeClipBankItem,
+    removeSelectedClips,
     savePlayerBoard,
     deletePlayerBoard,
     saveGoal,

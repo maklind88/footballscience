@@ -1,5 +1,5 @@
 import { getDocument } from "./idp-view-helpers.mjs";
-import { sortClipBankItems } from "./idp-clip-bank-renderer.mjs";
+import { clipBankPage, sortClipBankItems } from "./idp-clip-bank-renderer.mjs";
 import { linkedFocusItems } from "./idp-focus-overview.mjs";
 import { createLocalVideoReference, revokeLocalVideoReference } from "../video-analysis/services/localVideoBridgeService.js";
 import {
@@ -218,8 +218,9 @@ export function ensureClipBankStyles(activeRuntime = {}) {
 
 export function selectedClipIds(activeRuntime = {}) {
   const { ui, playerDetail } = activeRuntime.store?.getState?.() || {};
-  const clips = ui?.linkedFocusId && ui.profileView === "clip-bank"
-    ? linkedFocusItems(playerDetail || {}, ui.linkedFocusId).clip : currentClipBank(activeRuntime);
+  const scoped = ui?.linkedFocusId && ui.profileView === "clip-bank"
+    ? sortClipBankItems(linkedFocusItems(playerDetail || {}, ui.linkedFocusId).clip) : currentClipBank(activeRuntime);
+  const clips = ui?.profileView === "clip-bank" ? clipBankPage(scoped, ui).visibleClips : scoped;
   const available = new Set(clips.map(clipId));
   const seen = new Set();
   return (ui?.selectedClipBankIds || [])
@@ -232,6 +233,7 @@ export function selectedClipIds(activeRuntime = {}) {
 }
 
 export function toggleClipBankSelection(activeRuntime = {}, id = "", checked = false) {
+  activeRuntime.clipSelectionAnchor = id;
   const selected = new Set(activeRuntime?.store?.getState?.()?.ui?.selectedClipBankIds || []);
   if (checked) selected.add(id);
   else selected.delete(id);

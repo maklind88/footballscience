@@ -177,39 +177,51 @@ function renderClipCard(clip = {}, selected = false, canEdit = false, canShare =
   `;
 }
 
+export function clipBankPage(clips, ui) {
+  const query = normalizeText(ui.clipBankSearchQuery || "");
+  const search = query.toLowerCase();
+  const filteredClips = search
+    ? clips.filter((clip) => clipSearchBlob(clip).includes(search))
+    : clips;
+  const visibleClips = filteredClips.slice(0, ui.clipBankVisibleCount || idpClipBankPageSize);
+  return { query, filteredClips, visibleClips };
+}
+
 export function renderClipBankOrganizer(detail = {}, canEdit = false, ui = {}, canShare = false) {
   const clips = sortClipBankItems(detail.clipBank || []);
-  const query = normalizeText(ui.clipBankSearchQuery || "");
-  const normalizedQuery = query.toLowerCase();
-  const filteredClips = normalizedQuery
-    ? clips.filter((clip) => clipSearchBlob(clip).includes(normalizedQuery))
-    : clips;
+  const { query, filteredClips, visibleClips } = clipBankPage(clips, ui);
   const selectedIds = new Set(Array.isArray(ui.selectedClipBankIds) ? ui.selectedClipBankIds : []);
-  const selected = clips.filter((clip) => selectedIds.has(clipKey(clip)));
+  const selected = visibleClips.filter((clip) => selectedIds.has(clipKey(clip)));
   const selectedShareCount = canShare ? selected.filter((clip) => clip.clipInstanceId).length : 0;
-  const visibleClips = filteredClips.slice(0, ui.clipBankVisibleCount || idpClipBankPageSize);
   const more = Math.min(idpClipBankPageSize, filteredClips.length - visibleClips.length);
   const totalLabel = `${clips.length} ${clips.length === 1 ? "clip" : "clips"}`;
-  const countLabel = normalizedQuery ? `${filteredClips.length} of ${totalLabel}` : totalLabel;
+  const countLabel = query ? `${filteredClips.length} of ${totalLabel}` : totalLabel;
+  const removing = ui.removingClipBankFor === detail.profile?.playerId && Boolean(ui.removingClipBankFor);
   return `
-    <article class="idp-filmstrip-panel idp-clip-bank-organizer">
+    <article class="idp-filmstrip-panel idp-clip-bank-organizer"${removing ? ' aria-busy="true"' : ""}>
       <header class="idp-clip-bank-head">
         <div>
           <h2>Clip Bank</h2>
-          <span aria-live="polite">${escapeHtml(countLabel)}</span>
+          <span aria-live="polite">${removing ? "Removing clips..." : escapeHtml(countLabel)}</span>
         </div>
-        <div class="idp-clip-bank-actions">
+        <div class="idp-clip-bank-actions"${removing ? " inert" : ""}>
           <label class="idp-clip-bank-search">
             <span class="idp-search-icon" aria-hidden="true"></span>
             <input type="search" data-idp-clip-search value="${escapeHtml(query)}" placeholder="Search clips, date or principle" aria-label="Search clips" autocomplete="off" spellcheck="false">
           </label>
-          ${selected.length ? `<button type="button" data-idp-clip-play-selected>Open selected (${selected.length})</button>` : ""}
-          ${selectedShareCount ? `<button type="button" data-idp-clip-share-selected>Share selected (${selectedShareCount})</button>` : ""}
+          ${selected.length ? `<div class="idp-clip-bank-selection" role="group" aria-label="Selected clips">
+            <button type="button" data-idp-clip-play-selected>${playerHeaderIcon("play")}Open selected (${selected.length})</button>
+            ${selectedShareCount ? `<button type="button" data-idp-clip-share-selected aria-label="Share selected (${selectedShareCount})" title="Share selected (${selectedShareCount})">${playerHeaderIcon("share2")}</button>` : ""}
+            ${canEdit ? `<button type="button" data-idp-clip-remove-selected aria-label="Remove selected (${selected.length})" title="Remove selected from Clip Bank">${playerHeaderIcon("trash2")}</button>` : ""}
+            <button type="button" data-idp-clip-clear aria-label="Clear selection" title="Clear selection">${playerHeaderIcon("x")}</button>
+          </div>` : ""}
         </div>
       </header>
-      <div class="idp-clip-bank-list">
+      <div class="idp-clip-bank-list"${removing ? " inert" : ""}>
         ${visibleClips.length ? `
           <div class="idp-clip-bank-columns">
+            <input type="checkbox" data-idp-clip-select-visible aria-label="Select all visible clips" title="Select all visible clips"
+              ${selected.length === visibleClips.length ? "checked" : ""}>
             <div class="idp-clip-bank-row__details">
               <span class="idp-clip-bank-row__identity">Clip / Date</span>
               <span class="idp-clip-bank-column-timing">Time / Length</span>

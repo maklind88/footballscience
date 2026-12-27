@@ -101,7 +101,7 @@ test("staff deliveries are verified, atomic, idempotent and visible only to name
           { tool: "arrow", atMs: 1500, sourceId: "local-video-" + "a".repeat(40), pauseSeconds: 7,
             note: "not shared", geometry: { x1: 10, y1: 20, x2: 35, y2: 42, extra: "not shared" } },
           { tool: "track", atMs: 1600, sourceId: "local-video-" + "a".repeat(40),
-            geometry: {cx: 30, cy: 40, rx: 2, ry: 4}, points: [[0,30,40],[80,31,42]], note: "not shared" },
+            geometry: {cx: 30, cy: 40, rx: 2, ry: 4}, points: [[0,30,40],[80,31,42],[550,35,44,1]], note: "not shared" },
           { tool: "track", atMs: 1700, sourceId: "local-video-" + "a".repeat(40),
             geometry: {cx: 30, cy: 40, rx: 2, ry: 4}, points: [[0,30,40],[80,31,42,"not shared"]] },
         ] } } } }]);
@@ -188,7 +188,7 @@ test("staff deliveries are verified, atomic, idempotent and visible only to name
     expect(received.clips[0]).toMatchObject({ videoSourceIdentifier: "source", startMs: 1200 });
     expect(received.clips[0].drawings).toMatchObject([
       { tool: "arrow", atMs: 1500, pauseSeconds: 7 },
-      { tool: "track", atMs: 1600, points: [[0,30,40],[80,31,42]] },
+      { tool: "track", atMs: 1600, points: [[0,30,40],[80,31,42],[550,35,44,1]] },
     ]);
     expect(JSON.stringify(received)).not.toMatch(/metadata|not shared|ownerId|created_by/);
     archived = true;

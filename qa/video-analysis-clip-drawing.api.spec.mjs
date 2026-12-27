@@ -27,6 +27,45 @@ test("player search keeps a stationary target on irregular frame steps and stops
   expect(patch.read(ctx,null,67)).toBeNull();
 });
 
+test("a hidden player needs two consistent observations, not an opponent or two ambiguous shirts", () => {
+  const patch = playerPatch(1000,600,{cx:50,cy:50,rx:2,ry:5});
+  const {cropWidth:w,cropHeight:h}=patch;
+  const data=new Uint8ClampedArray(w*h*4);
+  const ctx={clearRect(){},drawImage(){},getImageData:()=>({data})};
+  function frame(t,centres,color=[30,45,205]) {
+    for (let y=0;y<h;y++) for (let x=0;x<w;x++) {
+      const jersey=centres.some(c=>Math.abs(x-(w-1)/2-c)<7 && Math.abs(y-(h-1)/2)<15);
+      data.set(jersey ? color : [48,134,45],4*(y*w+x));
+    }
+    return patch.read(ctx,null,t,t>80);
+  }
+  expect(frame(0,[0])).toEqual([50,50]);
+  expect(frame(80,[0],[215,38,32])).toBeNull();
+  expect(frame(160,[-12,12])).toBeNull();
+  expect(frame(240,[0])).toBeNull();
+  expect(frame(320,[])).toBeNull();
+  expect(frame(400,[1])).toBeNull();
+  expect(frame(480,[2])?.[0]).toBeCloseTo(50.2,1);
+});
+
+test("an occlusion survives playlist save, correction and rewind without a fake position", () => {
+  const track={...arrow,tool:"track",geometry:{cx:30,cy:40,rx:2,ry:5},
+    points:[[0,30,40],[100,32,40],[530,42,41,1],[620,44,42]]};
+  const [item]=playlistClipVersion({id:"clip"},{drawings:[track]}).playlistEdits.drawings;
+  const time=track.atMs;
+  expect(trackAt(item,time+100).geometry.cx).toBe(32);
+  expect(trackAt(item,time+530).geometry.cx).toBe(42);
+  expect(trackAt(item,time+300)).toBeNull();
+  expect(pickTrack([item],{x:36,y:40},time+300)).toBeUndefined();
+  const fixed=adjustTrack(item,{...track,atMs:time+530});
+  expect(trackAt(fixed,time+529)).toBeNull();
+  expect(trackAt(fixed,time+530).geometry.cx).toBe(30);
+  expect(trackAt(fixed,time+750)).toBeNull();
+  for (const point of [[651,40,42,1],[400,40,42],[100,40,42,2],[100,40,42,1,1]]) {
+    expect(normalizeClipDrawings([{...track,points:[[0,30,40],point]}])).toEqual([]);
+  }
+});
+
 test("adjust preserves history, limits correction to the same source and starts at the new seed", () => {
   const item = {tool:"track",sourceId:arrow.sourceId,geometry:{cx:30,cy:40,rx:2,ry:4},atMs:1200,points:[[0,30,40],[100,32,42],[200,34,44]]};
   expect(pickTrack([item],{x:32,y:42},1300).item).toBe(item);
@@ -66,9 +105,19 @@ test("a moving centre circle must have four supported arcs and a halfway line", 
     return pixels;
   };
   const locate=lockMotionPlane(image(320,180,1),w,h,points,{length:105,width:68,circle:true});
+  const auto=pixels=>lockMotionPlane(pixels,w,h,null,{length:105,width:68,circle:true});
+  const detect=auto(image(320,180,1));
+  expect(detect).toBeTruthy();
+  expect(auto(image(320,180,1,true))).toBeNull();
+  expect(auto(image(320,180,1,false,false))).toBeNull();
+  expect(auto(image(120,180,1))).toBeNull();
+  expect(auto(new Uint8Array(w*h))).toBeNull();
+  expect(detect(new Uint8Array(w*h))).toBeNull();
   const plane=locate(image(235,194,1.1));
   const players=[235,325].map((x,id)=>({id,geometry:{cx:100*x/w,cy:100*194/h-5,ry:5}}));
   expect(pitchSeparation(projectPlayers(players,plane),[0,1]).metres).toBeCloseTo(4.57,0);
+  const tracked=detect(image(235,194,1.1));
+  expect(pitchSeparation(projectPlayers(players,tracked),[0,1]).metres).toBeCloseTo(4.57,0);
   expect(locate(image(320,180,1,true))).toBeNull();
   expect(locate(image(320,180,1,false,false))).toBeNull();
   expect(locate(new Uint8Array(w*h))).toBeNull();

@@ -1,3 +1,5 @@
+import { MAX_TRACK_GAP_MS } from "../services/clipPlayerFollow.js";
+
 export const clipDrawingTools = Object.freeze(["arrow", "line", "circle", "area", "spotlight", "track"]);
 export const clipDrawingColors = Object.freeze({ yellow: "#ffdf65", white: "#ffffff", teal: "#08dfd2", red: "#ff5746" });
 export const drawingColor = key => typeof key === "string" && Object.hasOwn(clipDrawingColors, key) ? key : "yellow";
@@ -6,17 +8,20 @@ export const drawingPauseOptions = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
 export const DEFAULT_DRAWING_PAUSE = 3;
 export const drawingPauseSeconds = value => drawingPauseOptions.includes(value) ? value : DEFAULT_DRAWING_PAUSE;
 
-// Store [ms from anchor, x%, y%]. Don't extrapolate past a lost target.
+// An optional fourth value of 1 begins a new visible segment. Never
+// interpolate across an occlusion, including after saving and rewinding.
 export function normalizeTrack(points) {
   if (!Array.isArray(points) || points.length < 2 || points.length > 120) return null;
   const output = [];
   for (const point of points) {
-    if (!Array.isArray(point) || point.length !== 3) return null;
-    const [t, x, y] = point;
+    if (!Array.isArray(point)) return null;
     const last = output.at(-1);
-    if (!Number.isSafeInteger(t) || t > 7000 || (last ? t <= last[0] || t - last[0] > 250 : t !== 0)
+    const [t, x, y, gap] = point;
+    if (point.length !== 3 && !(last && point.length===4 && gap===1)) return null;
+    const limit = gap===1 ? MAX_TRACK_GAP_MS : 250;
+    if (!Number.isSafeInteger(t) || t > 7000 || (last ? t <= last[0] || t - last[0] > limit : t !== 0)
       || ![x, y].every(n => Number.isFinite(n) && n >= 0 && n <= 100)) return null;
-    output.push([t, +x.toFixed(3), +y.toFixed(3)]);
+    output.push([t, +x.toFixed(3), +y.toFixed(3), ...(gap===1 ? [1] : [])]);
   }
   return output;
 }
@@ -26,7 +31,8 @@ export function trackAt(item, atMs) {
   if (elapsed < 0 || elapsed > item.points.at(-1)[0]) return null;
   const i = item.points.findIndex(point => point[0] >= elapsed);
   const [start, x, y] = item.points[Math.max(0, i-1)];
-  const [end, x2, y2] = item.points[i];
+  const [end, x2, y2, gap] = item.points[i];
+  if (gap && elapsed<end) return null;
   const ratio = end === start ? 0 : (elapsed - start) / (end - start);
   return { ...item, geometry: { ...item.geometry, cx: x + (x2-x)*ratio, cy: y + (y2-y)*ratio } };
 }
@@ -49,11 +55,15 @@ export function adjustTrack(original, replacement) {
   const offset = replacement.atMs-original.atMs;
   if (original.sourceId !== replacement.sourceId || !trackAt(original,replacement.atMs)) return null;
   if (!offset) return replacement;
-  const prefix = original.points.filter(([ms]) => ms < offset-1);
-  const {cx,cy} = trackAt(original,replacement.atMs-1).geometry;
-  const points = [...prefix,[offset-1,cx,cy],...replacement.points.map(([t,x,y])=>[offset+t,x,y])];
+  const prefix = original.points.filter(([ms]) => ms < offset);
+  const previous = trackAt(original,replacement.atMs-1);
+  if (previous && prefix.at(-1)[0]!==offset-1) prefix.push([offset-1,previous.geometry.cx,previous.geometry.cy]);
+  const tail = replacement.points.map(([t,...rest])=>[offset+t,...rest]);
+  if (!previous) tail[0].push(1);
+  const points = [...prefix,...tail];
   while (points.length > 120) {
-    const i = points.findIndex(([t],i) => t>offset && i+1<points.length && points[i+1][0]-points[i-1][0]<=250);
+    const i = points.findIndex(([t,,,gap],i) => t>offset && !gap && i+1<points.length &&
+      !points[i+1][3] && points[i+1][0]-points[i-1][0]<=250);
     if (i<0) return null;
     points.splice(i,1);
   }

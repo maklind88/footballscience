@@ -100,6 +100,7 @@ export function createClipPitch({dialog, video, getSourceId, refresh, signal}) {
   let measuring = false, count = 0;
   function close() {
     shown = false;
+    if (dimensions?.automatic) registration=null;
     measuring = false;
     ruler.setAttribute("aria-pressed","false");
     panel.hidden = true;
@@ -119,11 +120,12 @@ export function createClipPitch({dialog, video, getSourceId, refresh, signal}) {
       sourceId = key;
       sourceUrl = url;
       dimensions = size;
+      panel.querySelector("strong").textContent = size.automatic ? "2D · Auto" : "2D";
       registration = locate;
       measuring = withDistance;
       shown = true;
       refresh();
-    }, {centreCircle:true});
+    }, {centreCircle:true,automatic:!registration});
   }
   map.addEventListener("click", () => {
     if (shown) close();
@@ -163,7 +165,7 @@ export function createClipPitch({dialog, video, getSourceId, refresh, signal}) {
       map.disabled = !editing || !count;
       map.title = count ? "Show tracked players on the pitch" : "Track a player first";
     },
-    render(entries, rect) {
+    render(entries, rect, hidden=[]) {
       if (registration && (sourceId!==getSourceId() || sourceUrl!==video.currentSrc)) clear();
       if (!shown) return "";
       panel.hidden = false;
@@ -176,7 +178,8 @@ export function createClipPitch({dialog, video, getSourceId, refresh, signal}) {
       const distance = measuring && pairs.value ? pitchSeparation(players,pairs.value.split(":").map(Number)) : null;
       field.setAttribute("viewBox","-108 -71 216 142");
       field.innerHTML = fieldMarkup(dimensions,players,distance);
-      message.textContent = !entries.length ? "No active tracks" : !plane ? "Landmarks lost" :
+      message.textContent = hidden.length ? hidden.map(letter).join(", ")+" · Occluded" :
+        !entries.length ? "No active tracks" : !plane ? "Landmarks lost" :
         players.length<entries.length ? "Outside calibrated area" : measuring && !distance ? "Pair unavailable" : "";
       message.hidden = !message.textContent;
       return rect ? badges(entries,rect)+(distance ? measurement(distance,rect) : "") : "";

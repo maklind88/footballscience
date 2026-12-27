@@ -1,7 +1,20 @@
 import { motionLandmarks, registerMotionPlane, solveMotionPlane } from "../services/motionCalibration.js";
 import { playerHeaderIcon as icon } from "../components/playerHeaderIcons.js";
 
-export function openMotionCalibration(video, apply, { centreCircle = false } = {}) {
+export function openMotionCalibration(video, apply, { centreCircle = false, automatic = false } = {}) {
+  if (automatic && !video.seeking && video.readyState>=2) {
+    const size={length:105,width:68,training:false,circle:true,automatic:true};
+    let locate;
+    try {
+      locate=registerMotionPlane(video,null,size);
+    } catch (error) {
+      if (error.name!=="SecurityError") throw error;
+    }
+    if (locate) {
+      apply(locate,size);
+      return null;
+    }
+  }
   const doc=video.ownerDocument;
   const dialog=doc.createElement("dialog");
   dialog.className="fs-motion-calibration";
@@ -45,7 +58,8 @@ export function openMotionCalibration(video, apply, { centreCircle = false } = {
     undo.disabled=!selected.length;
     const valid=length.checkValidity() && width.checkValidity() && size.length && size.width;
     const fit=valid && solveMotionPlane(points,size);
-    status.textContent=!valid ? "Check dimensions" : selected.length<4 ? `${points.length} / 4 landmarks` :
+    status.textContent=!valid ? "Check dimensions" : automatic && !selected.length && size.circle ? "No clear centre circle" :
+      selected.length<4 ? `${points.length} / 4 landmarks` :
       fit ? `${points.length} landmarks · Estimated` : "Check landmark order and spread";
     save.disabled=!fit;
     ctx.drawImage(video,0,0,canvas.width,canvas.height);

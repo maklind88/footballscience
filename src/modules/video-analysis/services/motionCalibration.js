@@ -1,6 +1,7 @@
 import { solvePitchHomography } from "./pitchCalibrationSolveService.js";
 import { applyHomography } from "./spatialAnalysisService.js";
 import { centreCircleLocator } from "./centreCircle.js";
+import { circleSeeds } from "./autoPitch.js";
 
 export function motionLandmarks(length, width, training) {
   const mid = length/2, axis = width/2;
@@ -54,16 +55,28 @@ function fitPlane(points, { length, width, training }, circleConfirmed) {
     const triple = [0,1,2].map(d => border[(i+d)%border.length]);
     if (cross(...triple) < .002 || cross(...triple.map(p => ({x:p.xM,y:p.yM}))) <= 0) return null;
   }
-  const fit = solvePitchHomography(points);
+  // For a verified circle the supported domain is just that circle, not
+  // the whole image. Condition the fit in its local bounding box. The
+  // ordinary four-click and training-area coverage gates stay unchanged.
+  let local = p=>p;
+  if (circleConfirmed) {
+    const [far,right,near,left]=points;
+    const dx=right.x-left.x, dy=near.y-far.y;
+    if (dx<.2 || dy<.085) return null;
+    local = p=>({...p,x:(p.x-left.x)/dx,y:(p.y-far.y)/dy});
+  }
+  const fit = solvePitchHomography(points.map(local));
   if (!fit.ready || fit.rmsErrorM > 1) return null;
-  const denominators = border.map(p => fit.matrix[6]*p.x + fit.matrix[7]*p.y + 1);
+  const denominators = border.map(local).map(p => fit.matrix[6]*p.x + fit.matrix[7]*p.y + 1);
   if (denominators.some(d => d*denominators[0] <= 0)) return null;
   function project(tracks) {
     const positions = [];
     for (const {groundPoint:p} of tracks) {
       if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || p.x<0 || p.x>1 || p.y<0 || p.y>1) return null;
       if (!circleConfirmed && border.some((a,i) => cross(a,border[(i+1)%border.length],p) < -1e-8)) return null;
-      const hit = applyHomography(p,fit.matrix);
+      const relative=local(p);
+      if (circleConfirmed && (relative.x<0 || relative.x>1 || relative.y<0 || relative.y>1)) return null;
+      const hit = applyHomography(relative,fit.matrix);
       if (!hit || hit.xM < 0 || hit.xM > length || hit.yM < 0 || hit.yM > width) return null;
       // Only a freshly detected full circle supplies support outside the
       // diamond made by the four seed points. Keep a margin at the paint.
@@ -112,15 +125,15 @@ function reference(pixels,w,h,p) {
 }
 
 export function lockMotionPlane(pixels,w,h,points,dimensions) {
-  if (!solveMotionPlane(points,dimensions)) return null;
-  if (dimensions.circle) {
-    const find=centreCircleLocator(w,h,points);
-    const locate=frame=>{
-      const hits=find?.(frame);
-      return hits && fitPlane(hits,dimensions,true);
-    };
-    return locate(pixels) ? locate : null;
+  if (!points && dimensions.circle && !dimensions.training) {
+    for (const seed of circleSeeds(pixels,w,h,dimensions)) {
+      const locate=lockCircle(pixels,w,h,seed,dimensions);
+      if (locate) return locate;
+    }
+    return null;
   }
+  if (!solveMotionPlane(points,dimensions)) return null;
+  if (dimensions.circle) return lockCircle(pixels,w,h,points,dimensions);
   const refs = points.map(p => reference(pixels,w,h,p));
   if (refs.some(r => !r)) return null;
   let dx=0, dy=0;
@@ -149,6 +162,15 @@ export function lockMotionPlane(pixels,w,h,points,dimensions) {
       ...points[m.i],x:points[m.i].x+m.x/w,y:points[m.i].y+m.y/h,
     })),dimensions);
   };
+}
+
+function lockCircle(pixels,w,h,points,dimensions) {
+  const find=centreCircleLocator(w,h,points);
+  const locate=frame=>{
+    const hits=find?.(frame);
+    return hits && fitPlane(hits,dimensions,true);
+  };
+  return locate(pixels) ? locate : null;
 }
 
 export function registerMotionPlane(video,points,dimensions) {

@@ -1,3 +1,5 @@
+export const MAX_TRACK_GAP_MS = 650;
+
 // Short, coach-seeded image track. No identity inference or pitch calibration.
 // Search a small crop around the previous observation, not the entire frame.
 export function playerPatch(width, height, geometry) {
@@ -15,7 +17,8 @@ export function playerPatch(width, height, geometry) {
     }
   }
   let cx = Math.round(geometry.cx*w/100), cy = Math.round(geometry.cy*h/100);
-  let vx = 0, vy = 0, anchor, recent, uncertain = 0;
+  let vx = 0, vy = 0, anchor, recent, uncertain = 0, pending;
+  let originalColor, recentColor;
   const n = offsets.length;
   const smoothed = new Uint8Array(cropHeight*cropWidth*4);
   const candidates = new Float32Array((padding+1)**2 * 3);
@@ -44,19 +47,34 @@ export function playerPatch(width, height, geometry) {
     return values;
   }
 
-  function observe(data, dt) {
+  function shirt(data,x,y) {
+    const center=4*(((cropHeight-1)/2+y)*cropWidth+(cropWidth-1)/2+x);
+    const rgb=[0,0,0];
+    for (let j=-2;j<=2;j++) for (let i=-1;i<=1;i++) {
+      const offset=center+4*(Math.round(j*halfH/5)*cropWidth+Math.round(i*halfW/3));
+      for (let k=0;k<3;k++) rgb[k]+=data[offset+k]/15;
+    }
+    return rgb;
+  }
+  function difference(rgb,ref) {
+    return Math.hypot(rgb[0]-ref[0],rgb[1]-ref[1],rgb[2]-ref[2]);
+  }
+
+  function observe(data,dt,recovering,shiftX,shiftY) {
     if (!anchor) {
       anchor = recent = sample(data, 0);
+      originalColor = recentColor = shirt(data,0,0);
       return Boolean(anchor);
     }
-    const range = Math.min(padding, Math.max(12, Math.ceil(dt*.22)));
-    const predictedX = vx*dt, predictedY = vy*dt;
+    const range = recovering ? Math.min(padding,halfW*2+6) : Math.min(padding, Math.max(12, Math.ceil(dt*.22)));
+    const predictedX = vx*dt-shiftX, predictedY = vy*dt-shiftY;
     let best = .32, dx, dy, used = 0;
     // Normalised correlation: update the short-term appearance, but keep
     // the original shirt as a reference to reduce drift during crossings.
     function score(x,y) {
-      if (Math.abs(x)>range || Math.abs(y)>range || cx+x<halfW || cy+y<halfH
-        || cx+x>=w-halfW || cy+y>=h-halfH) return;
+      const u=cx+shiftX+x, v=cy+shiftY+y;
+      if (Math.abs(x)>range || Math.abs(y)>range || u<halfW || v<halfH
+        || u>=w-halfW || v>=h-halfH) return;
       let r=0, g=0, b=0, squares=0, first=0, last=0;
       const base = 4*(y*cropWidth+x);
       for (let i=0; i<n; i+=3) {
@@ -72,13 +90,14 @@ export function playerPatch(width, height, geometry) {
       const length = Math.sqrt(Math.max(0,squares-3*(r*r+g*g+b*b)/n));
       if (length < 8*Math.sqrt(n)) return;
       const distance = Math.hypot(x-predictedX, y-predictedY);
+      if (recovering && (first < .42*length || last < .48*length || distance>halfW*1.7)) return;
       // A turn may hide the original shirt pattern. Allow a strong recent
       // match only inside the predicted player's body, never across a jump.
       const nearby = distance <= halfW*.4 && last >= .55*length;
       if (first < .12*length && !nearby) return;
       const similarity = Math.max(.32*first+.68*last, nearby ? .78*last : 0);
       const quality = similarity/length - .12*distance/range;
-      if (quality > .32 && quality >= best-.04 && used < candidates.length) {
+      if (quality > .32 && quality >= best-.065 && used < candidates.length) {
         candidates[used++] = x;
         candidates[used++] = y;
         candidates[used++] = quality;
@@ -94,11 +113,21 @@ export function playerPatch(width, height, geometry) {
     for (let y=by-1;y<=by+1;y++) for (let x=bx-1;x<=bx+1;x++) score(x,y);
     // Two distinct, equally plausible shirts at a crossing are not evidence
     // of identity. Stop before switching players unless motion breaks the tie.
-    if (Math.hypot(dx-predictedX,dy-predictedY) > halfW*.35) {
+    if (recovering || Math.hypot(dx-predictedX,dy-predictedY) > halfW*.35) {
       for (let i=0;i<used;i+=3) {
-        if (candidates[i+2] >= best-.035 &&
+        if (candidates[i+2] >= best-(recovering ? .065 : .035) &&
           Math.hypot((dx-candidates[i])/halfW,(dy-candidates[i+1])/halfH) > 1.12) return false;
       }
+    }
+    const color=shirt(data,dx,dy);
+    if (difference(color,originalColor)>110 && difference(color,recentColor)>90) return false;
+    if (recovering) {
+      if (best<.58 || difference(color,originalColor)>95 || difference(color,recentColor)>85) return false;
+      // A possible return isn't evidence yet. Confirm the same motion in
+      // the next observation before changing the template or emitting a point.
+      const prior=pending;
+      pending={dx,dy};
+      if (!prior || Math.hypot(dx-prior.dx,dy-prior.dy)>halfW*.8) return false;
     }
     // A turning player can look different for a few frames. Only tolerate
     // a weaker match close to the predicted motion, never across a jump.
@@ -108,6 +137,9 @@ export function playerPatch(width, height, geometry) {
     const next = sample(data,4*(dy*cropWidth+dx));
     if (!next) return false;
     recent = next;
+    recentColor=color;
+    dx+=shiftX;
+    dy+=shiftY;
     vx = .35*vx+.65*dx/dt;
     vy = .35*vy+.65*dy/dt;
     cx+=dx;
@@ -117,11 +149,16 @@ export function playerPatch(width, height, geometry) {
 
   return {
     cropWidth, cropHeight,
-    read(ctx, video, dt) {
+    read(ctx, video, dt, recovering=false) {
+      const shiftX=recovering ? Math.round(vx*dt) : 0;
+      const shiftY=recovering ? Math.round(vy*dt) : 0;
       ctx.clearRect(0,0,cropWidth,cropHeight);
-      ctx.drawImage(video, (cropWidth-1)/2-cx, (cropHeight-1)/2-cy, w, h);
+      ctx.drawImage(video, (cropWidth-1)/2-cx-shiftX, (cropHeight-1)/2-cy-shiftY, w, h);
       const pixels = ctx.getImageData(0,0,cropWidth,cropHeight).data;
-      return observe(smooth(pixels),dt) ? [cx*100/w, cy*100/h] : null;
+      const prior=pending;
+      const found=observe(smooth(pixels),dt,recovering,shiftX,shiftY);
+      if (found || pending===prior) pending=undefined;
+      return found ? [cx*100/w, cy*100/h] : null;
     },
   };
 }
@@ -147,10 +184,11 @@ export async function followPlayer(video, geometry, atMs, durationMs, signal, pr
       const fail = () => reject(new Error("Unable to follow this video. Check the original file."));
       const finish = lost => points.length > 1 && points.at(-1)[0] >= 200
         ? resolve({ points, lost }) : reject(new Error("Track lost. Select a clearer frame or a tighter area."));
-      function recover(dt) {
+      let lastSample=0, hidden=false;
+      function recover() {
         // Retry a dropped interval once from the last measured frame. Never
         // extrapolate through a gap or restart playback in the visible player.
-        if (rate <= 1 || dt < 90) return finish(true);
+        if (rate <= 1 || hidden) return finish(true);
         rate = 1;
         scan.pause();
         scan.currentTime = (atMs+points.at(-1)[0])/1000;
@@ -158,13 +196,15 @@ export async function followPlayer(video, geometry, atMs, durationMs, signal, pr
       function step(_, info) {
         const elapsed = Math.round(info.mediaTime*1000)-atMs;
         const dt = elapsed-points.at(-1)[0];
-        if (dt > 250) return recover(dt);
-        if (elapsed > durationMs) return finish(false);
-        if (dt >= 60) {
+        if (elapsed-lastSample > 250) return recover();
+        if (elapsed > durationMs) return finish(hidden);
+        if (dt > MAX_TRACK_GAP_MS) return finish(true);
+        if (elapsed-lastSample >= 60) {
           let position;
-          try { position = patch.read(ctx,scan,dt); } catch { return fail(); }
-          if (!position) return recover(dt);
-          points.push([elapsed, ...position]);
+          try { position = patch.read(ctx,scan,dt,hidden); } catch { return fail(); }
+          lastSample=elapsed;
+          if (position) points.push([elapsed,...position,...(hidden ? [1] : [])]);
+          hidden=!position;
           progress(elapsed);
         }
         callback = scan.requestVideoFrameCallback(step);
@@ -172,7 +212,7 @@ export async function followPlayer(video, geometry, atMs, durationMs, signal, pr
       timer = setTimeout(fail, 12000);
       signal.addEventListener("abort", () => reject(signal.reason), {once:true});
       scan.onerror = fail;
-      scan.onended = () => finish(false);
+      scan.onended = () => finish(hidden);
       scan.onloadedmetadata = () => { scan.currentTime = atMs/1000; };
       scan.onseeked = () => {
         scan.playbackRate = rate;

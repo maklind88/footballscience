@@ -140,7 +140,7 @@ export function openPitchReplay(doc, source) {
         observed.length=0;
         registration=locate;
         player.update();
-      });
+      }, {automatic:!registration});
       return;
     }
     if (action === "play") return player?.toggle();

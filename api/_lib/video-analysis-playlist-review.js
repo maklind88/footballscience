@@ -72,9 +72,10 @@ function reviewDrawings(value) {
     if (!keys.every(key => Number.isFinite(drawing.geometry?.[key]))) return [];
     const points = drawing.tool === "track" ? drawing.points : null;
     if (drawing.tool === "track" && (!Array.isArray(points) || points.length < 2 || points.length > 120 ||
-      !points.every((p, i) => Array.isArray(p) && p.length === 3 && Number.isSafeInteger(p[0]) && p[0] <= 7000
-        && (i ? p[0] > points[i-1][0] && p[0] - points[i-1][0] <= 250 : p[0] === 0)
-        && p.slice(1).every(n => Number.isFinite(n) && n >= 0 && n <= 100)))) return [];
+      !points.every((p, i) => Array.isArray(p) && (p.length === 3 || (i > 0 && p.length === 4 && p[3] === 1))
+        && Number.isSafeInteger(p[0]) && p[0] <= 7000
+        && (i ? p[0] > points[i-1][0] && p[0] - points[i-1][0] <= (p[3] === 1 ? 650 : 250) : p[0] === 0)
+        && p.slice(1,3).every(n => Number.isFinite(n) && n >= 0 && n <= 100)))) return [];
     return [{ tool: drawing.tool, sourceId: drawing.sourceId, atMs: drawing.atMs,
       ...(points ? { points } : {}),
       color: normalizeText(drawing.color, 12), pauseSeconds: Number.isInteger(drawing.pauseSeconds) ? drawing.pauseSeconds : undefined,

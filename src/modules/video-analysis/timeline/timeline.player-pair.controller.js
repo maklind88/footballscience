@@ -344,7 +344,7 @@ export function createPlayerPairController({ dialog, clipId, getState, getRange,
       if (current !== epoch || disposed || !sameContext(context())) return;
       registration = locate;
       paint();
-    });
+    }, {automatic:!registration});
   });
   function showReplay(source, pair, single) {
     replayAfterSelection = false;

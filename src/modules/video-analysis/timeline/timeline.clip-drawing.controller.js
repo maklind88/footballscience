@@ -121,11 +121,13 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
   }
 
   function renderOverlay(visible,tracks,atMs,replaced) {
+    const hidden = [];
     const active = tracks.flatMap((item,id) => {
       const current = item!==replaced && trackAt(item,atMs);
+      if (!current && item!==replaced && atMs>item.atMs && atMs<item.atMs+item.points.at(-1)[0]) hidden.push(id);
       return current ? [{...current,id}] : [];
     });
-    const extra = pitch?.render(active,rect) || "";
+    const extra = pitch?.render(active,rect,hidden) || "";
     const markup = rect && (visible.length || active.length) ? clipDrawingMarkup([...visible,...active], rect)+extra : "";
     if (markup !== lastMarkup) { svg.innerHTML = markup; lastMarkup = markup; }
   }

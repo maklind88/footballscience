@@ -88,4 +88,5 @@ function createMedicalWellnessReader({ readScope = resolvePlatformActorScope, re
   };
 }
 
-module.exports = { createMedicalWellnessReader, handleMedicalWellnessReader: createMedicalWellnessReader() };
+module.exports = { createMedicalWellnessReader, handleMedicalWellnessReader: createMedicalWellnessReader(),
+  medicalReaderScope: (actor, teamId) => readerScope(actor, teamId, resolvePlatformActorScope, fetchRows) };

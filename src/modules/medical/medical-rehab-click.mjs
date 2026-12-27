@@ -69,7 +69,7 @@ export function createMedicalRehabClick({
     if (openProgramDetailButton) {
       event.preventDefault();
       event.stopPropagation();
-      if (openProgramDetailButton.closest?.(".medical-modal-card, .medical-case-actions")) {
+      if (openProgramDetailButton.closest?.(".medical-modal-card, .medical-case-actions, .rx-reports")) {
         setStateValue(state, "MedicalPlayerModalOpen", false);
         setStateValue(state, "MedicalOperationsTab", "programs");
         renderWorkspace();
@@ -117,6 +117,17 @@ export function createMedicalRehabClick({
       event.preventDefault();
       if (!session.fieldEditor.dirty()) {
         closeMedicalBoardEditorOverlay();
+        return;
+      }
+      const editor = session.fieldEditor;
+      if (editor.saveDay) {
+        const drawing = editor.read();
+        if (!drawing) return;
+        const saved = await editor.saveDay(drawing);
+        if (editor === session.fieldEditor) {
+          if (saved) closeMedicalBoardEditorOverlay();
+          else editor.warn("Drawing not saved. Check your connection, size and selected day.");
+        }
         return;
       }
       saveMedicalBoardForPlan(session.fieldEditor.planId, () => ({}),

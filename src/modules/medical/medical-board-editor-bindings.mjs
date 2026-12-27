@@ -1,5 +1,5 @@
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
-import { medicalBoardFits } from "./medical-field-state.mjs";
+import { medicalBoardFits, dailyBoards } from "./medical-field-state.mjs";
 import { getSelectedMedicalProgramId, selectMedicalProgram } from "./medical-program-selection.mjs";
 import { createMedicalExerciseWorkflow } from "./medical-rtp-exercise-workflow.mjs";
 import {
@@ -63,11 +63,19 @@ export function createMedicalBoardEditorBindings({
     closeMedicalBoardEditorOverlay();
     overlay.hidden = false;
     overlay.removeAttribute?.("aria-hidden");
+    const day = dailyBoards.get(overlay);
+    const toggle = overlay.querySelector("[data-medical-toggle-board-exercises]");
+    toggle.hidden = Boolean(day);
     session.fieldEditor = editor.mountMedicalFieldEditor({
-      overlay, plan: getMedicalPlanById(normalizedPlanId), getPlan: getMedicalPlanById,
+      overlay, plan: day?.plan ?? getMedicalPlanById(normalizedPlanId),
+      getPlan: day ? () => day.plan : getMedicalPlanById,
       getSelectedPlanId,
       win, escapeHtml, canEdit, close: closeMedicalBoardEditorOverlay,
     });
+    if (day && session.fieldEditor) {
+      session.fieldEditor.saveDay = day.save;
+      session.fieldEditor.warn(day.label);
+    }
     win.document?.body?.classList?.add?.("medical-board-editor-open");
     overlay.querySelector?.("[role='dialog']")?.focus?.();
     return true;

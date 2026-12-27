@@ -5,6 +5,8 @@ const inlineImage = value => typeof value === "string" &&
   /^data:image\/(?:png|jpeg|gif|webp|avif|svg\+xml);base64,[a-z\d+/]+=*$/i.test(value) ? value : "";
 
 // Medical sync caps the whole payload at 180 KiB, including the rest of the plan.
+export const dailyBoards = new WeakMap();
+
 // Leave room for the event envelope and subsequent exercise edits.
 export function medicalBoardFits(plan, medicalBoard) {
   const payload = JSON.stringify({ ...plan, medicalBoard });

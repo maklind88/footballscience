@@ -288,6 +288,7 @@ ${savedProgram ? `<details class="medical-saved-program"><summary>Saved RTP prog
     return `
 <div id="medicalModalPanel" class="medical-modal-body medical-modal-body-availability" role="tabpanel" aria-label="${escapeHtml(activeTabLabel)}">
 <div class="medical-modal-main medical-modal-main-wide">
+<div class="rx-availability" hidden data-rx-player="${escapeHtml(player.id)}" data-rx-date="${escapeHtml(getSelectedDate())}"></div>
 ${renderRecommendationModalCard(context)}
 </div>
 </div>

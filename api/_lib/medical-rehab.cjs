@@ -1,0 +1,118 @@
+const { parseJsonBody, sendJson } = require("./supabase-admin.js");
+const { resolvePlatformActorScope } = require("./platform-identity.js");
+const { resolvePerformanceTeam } = require("./performance-load-sources.js");
+const { callCheckinRpc } = require("./performance-checkins.js");
+const { defaultReadRoster, isDay } = require("./medical-player-participation.js");
+const { medicalReaderScope } = require("./medical-wellness-reader.cjs");
+const { guardApiRequest } = require("./platform-security.js");
+const { authorizationHeader, playerDay, playerRoute, readBoundPlayer, rejectPlayer } =
+  require("../../apps/player/server/player-access.cjs");
+const { check, shift, weekday, id, changeSchedule, planWindow, respond, playerView } = require("./rehab-schedule.cjs");
+
+async function catalog() {
+  const { getMedicalRtpExerciseCatalogItems } = await import("../../src/modules/medical/medical-rtp-exercise-bank-data.mjs");
+  const { getMedicalExerciseDemonstration } = await import("../../src/modules/medical/medical-rtp-exercise-media.mjs");
+  return new Map(getMedicalRtpExerciseCatalogItems().map(item => [
+    item.id, { name: item.name, video: getMedicalExerciseDemonstration(item)?.videoId || null },
+  ]));
+}
+
+function database(actor, teamId, playerId, planId, mode, rpc) {
+  return async (first, last, changes = null) => {
+    const result = await rpc("medical_rehab_access", { p_actor: actor.id, p_team: teamId, p_player: playerId,
+      p_plan: planId, p_first: first, p_last: last, p_mode: mode, p_changes: changes });
+    check(!result?.conflict, "Plan or exercise changed. Refresh and try again.", 409);
+    if (!isDay(result?.today) || !Array.isArray(result.days)) throw Error("Unavailable");
+    return result;
+  };
+}
+
+function reject(res, error) {
+  if (error?.rehabStatus) return sendJson(res, error.rehabStatus, { ok: false, reason: error.message });
+  const code = error?.code === "42501" ? 403 : error?.code === "BODY_TOO_LARGE" ? 413 : 503;
+  return sendJson(res, code, { ok: false, reason: "Rehab schedule unavailable." });
+}
+
+const roles = new Set(["medical", "admin", "club-admin", "team-admin"]);
+function staffHandler({ rpc = callCheckinRpc, roster = defaultReadRoster, identity = resolvePlatformActorScope,
+  resolve = resolvePerformanceTeam, reader = medicalReaderScope, today = playerDay } = {}) {
+  return async (req, res, actor, params) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    try {
+      check(["GET", "POST"].includes(req.method), "Method not allowed.", 405);
+      check(actor?.status === "active" && !actor.playerOnly && roles.has(actor.role), "Medical access required.", 403);
+      const write = req.method === "POST";
+      const body = write ? await parseJsonBody(req, { maxBytes: 180 * 1024 }) : Object.fromEntries(params);
+      const player = body?.playerId ?? null, plan = body?.planId ?? null;
+      check((id(player) && id(plan)) || (!write && player === null && plan === null));
+      const platform = await identity(actor);
+      check(platform.ok && platform.actor.id === actor.id, "Medical access required.", 403);
+      const membership = platform.scope.memberships.filter(m => m.status === "active" && m.role === actor.role);
+      const team = await resolve({ ...platform, scope: { ...platform.scope, memberships: membership } }, write ? "write" : "read");
+      check(team && (body.teamId === "team-north-carolina-courage" || body.teamId === team.teamId), "Wrong team.", 403);
+      const review = write && body.action === "review";
+      check(!review || actor.role === "medical", "Medical follow-up only.", 403);
+      const players = new Set((await roster()).map(x => x.id));
+      check(!player || players.has(player), "Select an active player.", 403);
+      const db = database(actor, team.teamId, player, plan, review ? "review" : "staff", rpc);
+      const current = today();
+      if (!write) {
+        const { first, last } = body;
+        check(isDay(first) && isDay(last) && first <= last && last <= shift(first, player ? 6 : 90));
+        const snapshot = await db(first, last);
+        const scope = actor.role === "medical" ? {} : await reader(actor, team.teamId);
+        const days = snapshot.days.filter(row => players.has(row.playerId)).map(row => {
+          if (scope && (!scope.onlyPlayer || scope.onlyPlayer === row.playerId)) return row;
+          return { ...row, exercises: row.exercises.map(x => {
+            const { response, ...entry } = x;
+            return response ? { ...entry, response: { state: response.state, reviewedAt: response.reviewedAt } } : entry;
+          }) };
+        });
+        return sendJson(res, 200, { ok: true, ...snapshot, days, canReview: actor.role === "medical" });
+      }
+      check(isDay(body.day));
+      const [first, last] = review ? [body.day, body.day] : planWindow(body, current);
+      const before = await db(first, last);
+      check(before.today === current, "Reload today's plan.", 409);
+      let source = [];
+      if (body.action === "copy") {
+        source = (await db(body.source, shift(body.source, body.span - 1))).days;
+      }
+      const changes = review ? respond(body, before, true) : changeSchedule(body, before, await catalog(), source);
+      const saved = await db(first, last, changes);
+      return sendJson(res, 200, { ok: true, count: changes.length, connected: saved.connected });
+    } catch (error) {
+      return reject(res, error);
+    }
+  };
+}
+
+function playerHandler({ config, bind = readBoundPlayer, rpc = callCheckinRpc, roster = defaultReadRoster,
+  today = playerDay, guard = guardApiRequest } = {}) {
+  return playerRoute(["GET", "POST"], async (req, res) => {
+    const { actor, playerId, status, demo } = await bind(authorizationHeader(req));
+    if (!actor) return rejectPlayer(res, status);
+    if (!guard(req, res, { route: "/api/performance-rpe", actor, enforcePermission: false, rateLimitBucket: "player-rehab" }).ok) return;
+    try {
+      const current = today();
+      if (demo || !(await roster()).some(p => p.id === playerId)) {
+        return req.method === "GET" ? sendJson(res, 200, { ok: true, today: current, days: [] }) : rejectPlayer(res);
+      }
+      const first = shift(current, -weekday(current));
+      const read = database(actor, null, playerId, null, "player", rpc);
+      const last = shift(first, 13);
+      if (req.method === "POST") {
+        const body = await parseJsonBody(req, { maxBytes: 4096 });
+        check(body?.day === current && id(body.planId) && id(body.exerciseId) &&
+          Object.keys(body).every(key => ["action", "planId", "day", "revision", "exerciseId", "reason", "note"].includes(key)));
+        const db = database(actor, null, playerId, body.planId, "player", rpc);
+        const before = await db(current, current);
+        await db(current, current, respond(body, before));
+      }
+      return sendJson(res, 200, playerView(await read(first, last), await catalog()));
+    } catch (error) {
+      return reject(res, error);
+    }
+  }, { config });
+}
+module.exports = { staffHandler, playerHandler, staff: staffHandler(), player: playerHandler() };

@@ -3,6 +3,8 @@ import { createMedicalRuntimeOperationsService } from "./medical-runtime-operati
 import { createMedicalRuntimeWriteService } from "./medical-runtime-write-service.mjs";
 import { createMedicalRtpLibraryReadService } from "./medical-rtp-library-read-service.mjs";
 import { createMedicalWorkspaceRuntimeRenderer } from "./medical-workspace-runtime-renderer.mjs";
+import { createRehabMount } from "./rehab-mount.mjs";
+
 import { getSelectedMedicalProgramId } from "./medical-program-selection.mjs";
 import { createMedicalWellnessTeamMount } from "./medical-wellness-team-mount.mjs";
 import { createMedicalWellnessModalMount } from "./medical-wellness-modal-mount.mjs";
@@ -259,6 +261,7 @@ export function createMedicalRuntimeFacade(deps = {}) {
     mountDraftRecovery: deps.mountMedicalDraftRecovery,
     mountWellnessReports,
     mountWellnessTeam,
+    mountSchedule: createRehabMount({ ...wellnessMountDeps, getPlayer: getMedicalDatabasePlayer }),
     canMountWellnessReports: () => deps.getCurrentPlatformUser?.()?.role === "medical",
     canViewPrivateDetails: deps.canViewPrivateMedicalDetails,
     ensureState: deps.ensureMedicalState,

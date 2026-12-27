@@ -457,6 +457,58 @@ for (const width of [1470, 1180, 820, 390, 320]) {
   });
 }
 
+for (const width of [1406, 820, 390]) {
+  test(`Medical planned rehab week, templates and daily pitch at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 850 });
+    await openMedical(page);
+    await page.getByRole("button", { name: "Rehab", exact: true }).click();
+    await page.evaluate(async () => {
+      const { createRehabMount } = await import("/src/modules/medical/rehab-mount.mjs");
+      const workspace = document.querySelector("#medicalTeamWorkspace");
+      const { players, injuryPlans } = JSON.parse(localStorage.getItem("football-medical-team-v1"));
+      const plan = injuryPlans[0], player = players[0], today = "2026-09-08";
+      const days = [];
+      const mount = createRehabMount({
+        getAccessToken: () => "test", getWorkspaceTeamId: () => "test",
+        getCurrentUser: () => ({ id: "10000000-0000-4000-8000-000000000001", role: "medical" }),
+        fetchImpl: async (url, options) => {
+          if (options.body) {
+            const input = JSON.parse(options.body);
+            if (input.planId !== plan.id || input.playerId !== player.id) throw Error("Wrong assignment");
+            days.push({ day: input.day, revision: 1, exercises: input.exercise ? [input.exercise] : [], rest: input.action === "rest" });
+          }
+          return Response.json({ ok: true, days, connected: true, today, count: 1 });
+        },
+      });
+      mount(workspace, { activeCases: [{ player, plan }], clinicalDate: today }, "programs", true);
+    });
+    await page.locator('[data-medical-program-list-panel] [data-medical-open-program-detail="qa-design-case"]').first().click();
+    const detail = page.locator("[data-medical-rehab-program-panel]:visible");
+    await expect(detail.locator(".rx-day")).toHaveCount(7);
+    await detail.locator("[data-rx=add]").click();
+    await detail.locator("[data-rx=custom]").click();
+    const dialog = detail.locator(".rx-dialog");
+    await dialog.locator("[name=name]").fill("QA exercise");
+    await dialog.locator("[name=dose]").fill("QA dose");
+    await dialog.getByRole("button", { name: "Add to plan" }).click();
+    await expect(detail.locator(".rx-date")).toContainText("QA exercise");
+    await detail.locator('[data-rx="day:2026-09-09"]').click();
+    await detail.locator("[data-rx=rest]").click();
+    await expect(detail.locator("[data-rx=unset]")).toBeVisible();
+    await expect(detail.locator("[data-medical-open-board-plan]")).toHaveCount(0);
+    await detail.locator("[data-rx=today]").click();
+    await expect(detail.locator("button[data-medical-open-board-plan]")).toBeVisible();
+    await expect(detail.locator(".rx-header")).toBeVisible();
+    expect(await detail.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThan(3);
+    await page.screenshot({ path: testInfo.outputPath("week.png") });
+    await detail.locator("[data-rx=templates]").click();
+    await expect(detail.locator("[data-medical-exercise-add]")).toBeVisible();
+    await detail.locator("[data-rx=schedule]").click();
+    await detail.locator('[data-rx="edit:0"]').click();
+    await expect(dialog.locator("[name=dose]")).toHaveValue("QA dose");
+  });
+}
+
 test("Medical Rehab keeps the open player and plan through central refreshes until Back or removal", async ({ page }) => {
   await openMedical(page, { severalPrograms: true });
   await page.getByRole("button", { name: "Rehab", exact: true }).click();

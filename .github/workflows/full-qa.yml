@@ -29,8 +29,9 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.59.1-noble
-    # A full Chromium shard can exceed 30 minutes even with no test failures.
-    timeout-minutes: ${{ matrix.project == 'chromium' && 45 || 30 }}
+    # A busy Chromium runner reached only 535 of ~580 tests in 45 minutes.
+    # Leave room for the full shard and evidence upload. Per-test limits stay unchanged.
+    timeout-minutes: ${{ matrix.project == 'chromium' && 70 || 30 }}
     strategy:
       fail-fast: false
       matrix:

@@ -766,10 +766,16 @@ test("Scouting carries Database and Lists selections through Compare into a repo
   expect(boot.pageErrors).toEqual([]);
 });
 
-for (const preset of [false, true]) {
-  test(preset ? "Scouting keeps a saved club and season on first load" : "Scouting falls back once for an empty current squad", async ({ page }) => {
+for (const [scenario, title] of [
+  ["empty", "falls back once for an empty current squad"],
+  ["club", "keeps a saved club and season on first load"],
+  ["search", "keeps a restored home team search on one page"],
+]) {
+  test("Scouting " + title, async ({ page }) => {
     const requests = [];
-    const club = "Bay FC";
+    const preset = scenario === "club";
+    const search = scenario === "search";
+    const club = search ? "North Carolina Courage" : "Bay FC";
     const season = "2024";
     await page.route("**/api/scouting**", async (route) => {
       const params = new URL(route.request().url()).searchParams;
@@ -778,20 +784,24 @@ for (const preset of [false, true]) {
       if (params.get("action") === "status") return route.fulfill({ json: { ...data, dataset: { available: true, ready: true, readMode: "versioned" } } });
       if (params.get("action") !== "snapshot") return route.fulfill({ json: { ...data, options } });
       const team = params.get("team") || "";
-      requests.push([team, params.get("season") || ""]);
+      requests.push([team, params.get("season") || "", params.get("query") || "", params.get("limit")]);
       const records = team && team !== club ? [] : [["keeper", "Other keeper", club, club, "NWSL", season, "GK", 31, 20, 1338, "", "", "", "", {}]];
       return route.fulfill({ json: { ...data, options, metrics: [], records,
         page: { limit: Number(params.get("limit")), offset: 0, total: records.length, returned: records.length, hasMore: false } } });
     });
-    await seedScoutingAccess(page, { activeTab: "database", databaseFilters: preset ? { team: club, season } : {} });
+    const databaseFilters = search ? { query: club, season, metricIds: ["age"] } : preset ? { team: club, season } : {};
+    await seedScoutingAccess(page, { activeTab: "database", databaseFilters });
     await bootApp(page);
     await page.evaluate(() => { window.platformAuthStore.getAccessToken = async () => "synthetic-scouting-qa-token"; });
     await openWorkspace(page, "scouting");
     await loadScoutingDatabase(page);
     await expect(page.locator("[data-scouting-record-grid]")).toContainText("Other keeper");
     await expect(page.locator("[data-scouting-team-filter]")).toHaveValue(preset ? club : "");
-    await expect(page.locator('[data-scouting-filter="season"]')).toHaveValue(preset ? season : "all");
-    expect(requests).toEqual(preset ? [[club, season]] : [["North Carolina Courage", String(new Date().getFullYear())], ["", ""]]);
+    await expect(page.locator('[data-scouting-filter="season"]')).toHaveValue(preset || search ? season : "all");
+    await expect(page.locator("[data-scouting-database-search-input]")).toHaveValue(search ? club : "");
+    if (search) expect(requests).toEqual([["", season, club, "50"]]);
+    else if (preset) expect(requests).toEqual([[club, season, "", "50"]]);
+    else expect(requests).toEqual([["North Carolina Courage", String(new Date().getFullYear()), "", "50"], ["", "", "", "20"]]);
   });
 }
 

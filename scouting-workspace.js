@@ -2207,6 +2207,8 @@ function getScoutingApiQueryFromState(override) {
   const existingDatabase = getScoutingDatabase();
   const offset = getScoutingApiOffset(filters.offset);
   const includeTotal = offset === 0;
+  const homeTeamSearch = filters.query && filters.query.toLowerCase() === normalizeScoutingText(activeContext?.teamName, 160).toLowerCase();
+  const squadSeason = filters.season !== "all" && (filters.team !== "all" || homeTeamSearch);
   const hasPagedMetrics =
     ["api", "worker"].includes(existingDatabase?.source) && Array.isArray(existingDatabase?.metrics) && existingDatabase.metrics.length > 0;
   return {
@@ -2231,7 +2233,7 @@ function getScoutingApiQueryFromState(override) {
     includeBenchmarks: isScoutingDatabaseAdvancedMode() || filters.roleProfileId !== "all" || filters.signalMode !== "all" ||
       filters.roleFitMin || filters.roleFloorMin || !["minutes", "matches", "age"].includes(filters.sortMetricId) ? "1" : "0",
     // Keep a normal squad together so the server can group duplicate player rows before counting.
-    limit: filters.team !== "all" && filters.season !== "all" ? 50 : SCOUTING_API_DATABASE_PAGE_LIMIT,
+    limit: squadSeason ? 50 : SCOUTING_API_DATABASE_PAGE_LIMIT,
   };
 }
 function getScoutingWorkerQueryFromState() {

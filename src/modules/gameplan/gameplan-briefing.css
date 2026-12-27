@@ -1,0 +1,270 @@
+#gameplanWorkspace :is(.gp-reading, .gp-editor) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding-top: 12px;
+  color: var(--gp-ink);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+#gameplanWorkspace .gp-reading-columns {
+  display: grid;
+  align-items: start;
+  gap: 18px 36px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container gameplan (min-width: 760px) {
+  #gameplanWorkspace .gp-reading-columns:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 1.4fr) minmax(290px, 1fr);
+  }
+}
+
+#gameplanWorkspace .gp-reading-columns > div {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 14px;
+}
+
+#gameplanWorkspace .gp-reading :is(h2, h3, p, dl, ul, ol) {
+  margin: 0;
+}
+
+#gameplanWorkspace .gp-reading h2 {
+  font-size: 17px;
+  line-height: 1.35;
+  padding-block: 8px;
+}
+
+#gameplanWorkspace .gp-reading h3 {
+  font-size: 15px;
+}
+
+#gameplanWorkspace :is(.gp-reading small, .gp-reading dt, .gp-brief-audience output) {
+  color: var(--gp-muted);
+  font-size: 13px;
+}
+
+#gameplanWorkspace .gp-reading-fields {
+  display: grid;
+  gap: 12px;
+  padding-block: 8px;
+}
+
+#gameplanWorkspace .gp-reading-fields dt {
+  font-weight: 650;
+}
+
+#gameplanWorkspace .gp-reading-fields dd {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+}
+
+#gameplanWorkspace .gp-reading-row,
+#gameplanWorkspace .gp-recipient-list > li {
+  padding-block: 12px;
+  border-top: 1px solid var(--gp-line);
+}
+
+#gameplanWorkspace .gp-recipient-list {
+  padding: 0;
+  list-style: none;
+}
+
+#gameplanWorkspace .gp-recipient-list li > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#gameplanWorkspace .gp-reading-detail {
+  border-top: 1px solid var(--gp-line);
+  min-width: 0;
+}
+
+#gameplanWorkspace .gp-reading-detail > summary {
+  padding: 12px 2px;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+#gameplanWorkspace .gp-reading-detail > summary:hover {
+  color: var(--gp-green);
+}
+
+#gameplanWorkspace .gp-reading-detail > summary:focus-visible {
+  outline: 2px solid var(--gp-blue);
+  outline-offset: -2px;
+}
+
+#gameplanWorkspace .gp-reading-detail > :is(.gameplan-field, .gameplan-phase-grid) {
+  margin-bottom: 12px;
+}
+
+#gameplanWorkspace .gp-reading .gp-brief-message h2 {
+  padding: 0;
+  font-size: 20px;
+}
+
+#gameplanWorkspace .gp-brief-message > p {
+  max-inline-size: 68ch;
+  white-space: pre-wrap;
+  font-size: 16px;
+}
+
+#gameplanWorkspace .gp-brief-sharing header,
+#gameplanWorkspace .gp-editor .gp-command-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+#gameplanWorkspace .gp-brief-sharing header {
+  min-height: 40px;
+  color: var(--gp-green);
+}
+
+#gameplanWorkspace :is(.gp-reading, .gp-editor) button,
+#gameplanWorkspace .gp-delivery a {
+  min-height: 38px;
+  padding-inline: 12px;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+#gameplanWorkspace .gp-reading button.gp-command-primary {
+  border: none;
+}
+
+#gameplanWorkspace .gp-editor .gp-brief-compose {
+  gap: 12px;
+}
+
+#gameplanWorkspace .gp-editor label > span:not(.gp-command-avatar) {
+  text-transform: none;
+  color: var(--gp-muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+#gameplanWorkspace :is(.gp-editor, .gp-delivery) :is(textarea, input:not([type=checkbox]), select) {
+  min-width: 0;
+  border: 1px solid var(--gp-line);
+  background: var(--gp-paper);
+  color: var(--gp-ink);
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 450;
+  padding: 9px 10px;
+}
+
+#gameplanWorkspace .gp-editor .gameplan-phase-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+#gameplanWorkspace .gp-audience-tools {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+#gameplanWorkspace .gp-audience-tools button,
+#gameplanWorkspace .gp-delivery :is(button, a),
+#gameplanWorkspace .gp-editor .gameplan-staff-card button {
+  border: 1px solid var(--gp-line);
+  background: var(--gp-paper);
+  color: var(--gp-ink);
+}
+
+#gameplanWorkspace .gp-editor .gameplan-staff-card button {
+  color: var(--gp-red);
+}
+
+#gameplanWorkspace .gp-brief-audience .gameplan-player-list {
+  gap: 0;
+  overscroll-behavior: contain;
+}
+
+#gameplanWorkspace .gp-brief-recipient {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 32px minmax(0, 1fr) minmax(0, 32%);
+  gap: 8px;
+  padding: 6px;
+  min-height: 44px;
+  border-top: 1px solid var(--gp-line);
+  cursor: pointer;
+}
+
+#gameplanWorkspace .gp-brief-recipient small {
+  color: var(--gp-muted);
+  font-size: 12px;
+  text-align: end;
+}
+
+#gameplanWorkspace .gp-brief-recipient strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#gameplanWorkspace .gp-brief-recipient input {
+  margin: 2px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--gp-green);
+}
+
+#gameplanWorkspace .gp-brief-recipient:is(:hover, :focus-within, :has(:checked)),
+#gameplanWorkspace :is(.gp-editor, .gp-delivery) button:enabled:hover {
+  background: var(--gp-soft);
+}
+
+#gameplanWorkspace .gp-editor .gameplan-staff-card,
+#gameplanWorkspace .gp-reading :is(.gameplan-role-item, .gameplan-delivery-row) {
+  border: 0;
+  border-top: 1px solid var(--gp-line);
+  padding: 12px 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+#gameplanWorkspace .gp-reading .gameplan-delivery-row :is(strong, span) {
+  white-space: normal;
+  overflow: visible;
+  color: var(--gp-ink);
+}
+
+#gameplanWorkspace .gp-reading .gameplan-delivery-row span {
+  font-weight: 450;
+  color: var(--gp-muted);
+}
+
+@container gameplan (max-width: 760px) {
+  #gameplanWorkspace .gp-delivery .gameplan-delivery-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  #gameplanWorkspace .gp-delivery .gameplan-delivery-row > :is(div, input) {
+    grid-column: 1 / -1;
+  }
+
+  #gameplanWorkspace :is(.gp-reading, .gp-editor) :is(button, .gameplan-delivery-row a) {
+    min-block-size: 44px;
+    min-inline-size: 0;
+    padding-inline: 9px;
+  }
+
+  #gameplanWorkspace .gp-editor :is(.gameplan-form-grid, .gameplan-staff-top, .gameplan-staff-fields) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

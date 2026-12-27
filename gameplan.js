@@ -15,6 +15,7 @@ import { confirmPlatformAction } from "./src/core/platform-confirm-dialog.mjs";
 import { getGameplanToday, resolveGameplanFixture } from "./src/modules/gameplan/gameplan-fixture-selection.mjs";
 import { selectGameplanFocusSuggestions } from "./src/modules/gameplan/gameplan-preparation-selectors.mjs";
 import { renderGameplanMatchdayBriefing } from "./src/modules/gameplan/gameplan-matchday-renderer.mjs";
+import { renderBriefOverview, renderBriefRecipient, renderStaffOverview } from "./src/modules/gameplan/gameplan-briefing-renderer.mjs";
 import {
   buildGameplanPreparation,
   getGameplanPhaseLabel,
@@ -41,7 +42,7 @@ let gameplanState = null;
 let fixtureSelection = "";
 let fixtureView = null;
 let gameplanView = null;
-let matchdayEdit = null;
+let sectionEdit = null;
 let gameplanSyncStatus = null;
 let signedPlayerBriefState = { token: "", status: "idle", payload: null, reason: "" };
 let signedPlayerBriefPromise = null;
@@ -163,11 +164,6 @@ function getGameplanLineup(plan, players) {
     players,
     isArchivedPlayer: createArchivedPlayerVisibility(getGameplanProfiles()),
   });
-}
-
-function getVisibleIndividualNoteCount(brief = {}) {
-  const isArchived = createArchivedPlayerVisibility(getGameplanProfiles());
-  return Object.entries(brief?.individualNotes || {}).filter(([id, note]) => note && !isArchived(id)).length;
 }
 
 function getSquadPlayers() {
@@ -1442,7 +1438,7 @@ function setActiveGameplan(gameplanId = "") {
   const state = getState();
   const option = getFixtureView().options.find((item) => item.key === gameplanId);
   if (!option && gameplanId) return;
-  matchdayEdit = null;
+  sectionEdit = null;
   fixtureSelection = gameplanId;
   if (option?.plan) state.activeGameplanId = option.plan.id;
   state.activeTab = "plan";
@@ -1466,13 +1462,18 @@ function setGameplanActiveTab(tabId = "") {
   } else {
     state.activeTab = "plan";
   }
-  if (state.activeTab !== "matchday") matchdayEdit = null;
+  if (state.activeTab !== sectionEdit?.tab) sectionEdit = null;
+  if (state.activeTab !== "plan") state.planMode = "briefing";
   writeGameplanView();
 }
 
+function getSectionEdit(plan) {
+  return plan && sectionEdit?.planId === plan.id && sectionEdit.tab === getState().activeTab &&
+    sectionEdit.scope === getGameplanViewScope(getCurrentUser()) && canEditPlan(plan) ? sectionEdit : null;
+}
+
 function getMatchdayEdit(plan = getPlan()) {
-  return plan && matchdayEdit?.planId === plan.id && matchdayEdit.scope === getGameplanViewScope(getCurrentUser()) &&
-    canEditPlan(plan) ? matchdayEdit : null;
+  return sectionEdit?.tab === "matchday" ? getSectionEdit(plan) : null;
 }
 
 function setGameplanPlanMode(mode = "") {
@@ -1545,7 +1546,7 @@ function removeGameplanStaffResponsibility(staffId = "") {
 }
 
 function setGameplanAudience(mode = "") {
-  if (!canEditWorkspace()) return;
+  if (getSectionEdit(getPlan())?.tab !== "player-brief") return;
   mutateActiveGameplan((plan) => {
     const brief = plan.playerBrief || {};
     const players = getSquadPlayers();
@@ -1560,7 +1561,7 @@ function setGameplanAudience(mode = "") {
 }
 
 function toggleGameplanAudiencePlayer(playerId = "", isSelected = false) {
-  if (!canEditWorkspace()) return;
+  if (getSectionEdit(getPlan())?.tab !== "player-brief") return;
   mutateActiveGameplan((plan) => {
     const brief = plan.playerBrief || {};
     const selected = new Set(Array.isArray(brief.audiencePlayerIds) ? brief.audiencePlayerIds : []);
@@ -1572,7 +1573,9 @@ function toggleGameplanAudiencePlayer(playerId = "", isSelected = false) {
 }
 
 function publishGameplanPlayerBrief() {
-  if (!canEditWorkspace()) return;
+  const plan = getPlan();
+  if (!plan || !canEditPlan(plan) || getState().activeTab !== "player-brief" ||
+      getSectionEdit(plan) || !getSelectedBriefPlayers(plan).length || plan.playerBrief?.publishedAt) return;
   mutateActiveGameplan((plan) => {
     plan.playerBrief = {
       ...(plan.playerBrief || {}),
@@ -1585,7 +1588,7 @@ function publishGameplanPlayerBrief() {
 }
 
 function buildGameplanPlayerBriefFromFocus() {
-  if (!canEditWorkspace()) return;
+  if (getSectionEdit(getPlan())?.tab !== "player-brief") return;
   mutateActiveGameplan((plan) => {
     const approvedItems = getGameplanFocusItems(plan).filter((item) => item.approved && item.principle);
     if (!approvedItems.length) return;
@@ -2116,7 +2119,7 @@ function getGameplanCommandModel(plan = {}, isPreview = false) {
     canCreate: canEditWorkspace(),
     activeTab: useSavedView ? getState().activeTab || "plan" : "plan",
     mode: useSavedView ? getGameplanPlanMode(plan) : "briefing",
-    matchdayEditing: !isPreview && Boolean(getMatchdayEdit(plan)),
+    editingSection: useSavedView && Boolean(getSectionEdit(plan)),
     canEdit: !isPreview && canEditPlan(plan),
     canDelete: !isPreview && canDeleteGameplan(),
     syncLabel: getGameplanSyncLabel(),
@@ -2156,20 +2159,6 @@ function renderPlanTab(plan, model) {
   `;
 }
 
-function renderRoleResponsibilityItem(item = {}) {
-  const owner = item.userId ? getUserName(item.userId) : item.ownerName || "Unassigned";
-  return `
-    <article class="gameplan-role-item">
-      <div>
-        <strong>${escapeHtml(item.area || item.role || "Responsibility")}</strong>
-        <span>${escapeHtml([item.role, owner].filter(Boolean).join(" · "))}</span>
-      </div>
-      ${item.watchFor ? `<p>${escapeHtml(item.watchFor)}</p>` : ""}
-      ${item.decisionTrigger ? `<small>${escapeHtml(item.decisionTrigger)}</small>` : ""}
-    </article>
-  `;
-}
-
 function renderRoleEvidenceItem(item = {}) {
   const meta = [getEvidenceMetaLabel(item), item.phase].filter(Boolean).join(" · ");
   const title = item.title || item.source || "Evidence";
@@ -2185,96 +2174,24 @@ function renderRoleEvidenceItem(item = {}) {
   `;
 }
 
-function renderRoleLens(plan) {
-  const currentUser = getCurrentUser();
-  const currentUserName = getPersonLabel(currentUser) || "Current staff";
-  const myResponsibilities = getCurrentUserResponsibilities(plan);
-  const analystResponsibilities = getRoleResponsibilities(plan, ["analyst", "analysis", "opponent", "trend", "evidence", "scout"]);
-  const keeperResponsibilities = getRoleResponsibilities(plan, ["goalkeeper", "keeper", "gk", "box"]);
-  const evidence = plan.evidence || [];
-  const keepers = getSquadPlayers().filter((player) => textMatchesAny(`${player.position} ${player.roleGroup}`, ["goalkeeper", "keeper", "gk"]));
-  const selectedPlayerIds = new Set(plan.playerBrief?.audiencePlayerIds || []);
-  const selectedKeepers = keepers.filter((player) => selectedPlayerIds.has(player.id));
-  const keeperNotes = selectedKeepers
-    .map((player) => ({
-      player,
-      note: plan.playerBrief?.individualNotes?.[player.id] || plan.playerBrief?.individualFocus || "",
-    }))
-    .filter((entry) => entry.note);
-  const selectedPlayers = getSelectedBriefPlayers(plan);
-  const individualNoteCount = getVisibleIndividualNoteCount(plan.playerBrief);
-  return `
-    <section class="gameplan-role-lens" aria-label="Role-specific Gameplan views">
-      <article class="gameplan-role-card">
-        <header>
-          <span>My Responsibilities</span>
-          <strong>${escapeHtml(currentUserName)}</strong>
-        </header>
-        <div class="gameplan-role-list">
-          ${
-            myResponsibilities.length
-              ? myResponsibilities.map(renderRoleResponsibilityItem).join("")
-              : `<div class="gameplan-empty-small">No role assigned yet.</div>`
-          }
-        </div>
-      </article>
-      <article class="gameplan-role-card">
-        <header>
-          <span>Analyst Evidence</span>
-          <strong>${evidence.length} item${evidence.length === 1 ? "" : "s"}</strong>
-        </header>
-        <div class="gameplan-role-list">
-          ${evidence.length ? evidence.slice(0, 4).map(renderRoleEvidenceItem).join("") : `<div class="gameplan-empty-small">No evidence linked.</div>`}
-          ${
-            !evidence.length && analystResponsibilities.length
-              ? analystResponsibilities.slice(0, 2).map(renderRoleResponsibilityItem).join("")
-              : ""
-          }
-        </div>
-      </article>
-      <article class="gameplan-role-card">
-        <header>
-          <span>Keeper Brief</span>
-          <strong>${selectedKeepers.length}/${keepers.length}</strong>
-        </header>
-        <div class="gameplan-role-list">
-          ${keeperResponsibilities.length ? keeperResponsibilities.slice(0, 2).map(renderRoleResponsibilityItem).join("") : ""}
-          ${
-            keeperNotes.length
-              ? keeperNotes
-                  .map(
-                    ({ player, note }) => `
-                      <article class="gameplan-role-item">
-                        <div>
-                          <strong>${escapeHtml(player.name || "Goalkeeper")}</strong>
-                          <span>${escapeHtml(player.position || player.roleGroup || "Goalkeeper")}</span>
-                        </div>
-                        <p>${escapeHtml(note)}</p>
-                      </article>
-                    `
-                  )
-                  .join("")
-              : `<div class="gameplan-empty-small">No keeper-specific note yet.</div>`
-          }
-        </div>
-      </article>
-      <article class="gameplan-role-card">
-        <header>
-          <span>Player-Safe View</span>
-          <strong>${selectedPlayers.length}</strong>
-        </header>
-        <div class="gameplan-role-list">
-          <article class="gameplan-role-item">
-            <div>
-              <strong>${plan.playerBrief?.publishedAt ? "Published" : "Not published"}</strong>
-              <span>${plan.playerBrief?.publishedAt ? escapeHtml(formatTimestamp(plan.playerBrief.publishedAt)) : "Player Brief"}</span>
-            </div>
-            <p>${escapeHtml(`${selectedPlayers.length} selected player${selectedPlayers.length === 1 ? "" : "s"} · ${individualNoteCount} individual note${individualNoteCount === 1 ? "" : "s"}`)}</p>
-          </article>
-        </div>
-      </article>
-    </section>
-  `;
+function renderStaffBriefing(plan, model) {
+  const currentUserId = getCurrentUser().id;
+  const items = getCurrentUserResponsibilities(plan);
+  const personal = items.filter((item) => currentUserId && item.userId === currentUserId);
+  const brief = plan.playerBrief || {};
+  const recipients = getSelectedBriefPlayers(plan);
+  const keepers = recipients
+    .filter((player) => textMatchesAny(`${player.position} ${player.roleGroup}`, ["goalkeeper", "keeper", "gk"]))
+    .map((player) => [player.name, brief.individualNotes?.[player.id] || brief.individualFocus])
+    .filter(([, note]) => note);
+  return renderStaffOverview(plan, model, {
+    personal,
+    related: personal.length ? [] : items,
+    keepers,
+    evidence: (plan.evidence || []).map(renderRoleEvidenceItem).join(""),
+    publication: brief.publishedAt ? `Player brief published · ${recipients.length} recipients` : "",
+    formatTimestamp,
+  });
 }
 
 function renderStaffResponsibilityCard(item) {
@@ -2316,110 +2233,83 @@ function renderStaffResponsibilityCard(item) {
   `;
 }
 
-function renderStaffTab(plan) {
+function renderStaffEditor(plan) {
+  const meeting = plan.meeting || {};
   return `
-    <section class="gameplan-panel">
-      ${renderRoleLens(plan)}
-      <section class="gameplan-card">
-        <header>
-          <span>Staff Responsibilities</span>
-          <button type="button" data-gameplan-add-staff ${!canEditPlan() ? "disabled" : ""}>Add role</button>
+    <section class="gp-editor" aria-label="Edit staff">
+      <section>
+        <header class="gp-command-section-head">
+          <h2>Staff responsibilities</h2>
+          <button type="button" data-gameplan-add-staff>Add role</button>
         </header>
         <div class="gameplan-staff-list">
           ${(plan.staffResponsibilities || []).map(renderStaffResponsibilityCard).join("")}
         </div>
       </section>
-      ${renderMeetingPanel(plan)}
+      <section>
+        <header class="gp-command-section-head">
+          <h2>Staff meeting</h2>
+          <button type="button" data-gameplan-approve-meeting>Approve plan</button>
+        </header>
+        ${meeting.approvedAt ? `<p class="gp-command-muted">Approved · ${escapeHtml(formatTimestamp(meeting.approvedAt))}</p>` : ""}
+        <div class="gameplan-form-grid">
+          ${renderField("meeting.agenda", "Agenda", meeting.agenda)}
+          ${renderField("meeting.decisions", "Decisions locked", meeting.decisions)}
+        </div>
+      </section>
     </section>
   `;
 }
 
-function renderMeetingPanel(plan) {
-  const meeting = plan.meeting || {};
-  return `
-    <section class="gameplan-card">
-      <header>
-        <span>Staff Meeting</span>
-        <button type="button" data-gameplan-approve-meeting ${!canEditPlan() ? "disabled" : ""}>Approve plan</button>
-      </header>
-      <div class="gameplan-form-grid">
-        ${renderField("meeting.agenda", "Agenda", meeting.agenda, { rows: 5 })}
-        ${renderField("meeting.decisions", "Decisions locked", meeting.decisions, { rows: 5 })}
-      </div>
-      <div class="gameplan-inline-status">
-        <strong>${meeting.approvedAt ? "Approved" : "Not approved"}</strong>
-        <span>${meeting.approvedAt ? escapeHtml(formatTimestamp(meeting.approvedAt)) : "Head Coach sign-off needed before sharing final brief."}</span>
-      </div>
-    </section>
-  `;
-}
-
-function renderPlayerAudience(plan) {
+function renderPlayerAudience(plan, { players, lineup }) {
   const selected = new Set(plan.playerBrief?.audiencePlayerIds || []);
-  const players = getSquadPlayers();
-  return `
-    <section class="gameplan-player-audience" aria-label="Player Brief audience">
-      <header>
-        <div class="gp-brief-audience-title"><strong>Audience</strong><small>${players.filter((player) => selected.has(player.id)).length} selected</small></div>
-        <div>
-          <button type="button" data-gameplan-audience="match-squad" ${!canEditPlan() ? "disabled" : ""}>Match squad</button>
-          <button type="button" data-gameplan-audience="all" ${!canEditPlan() ? "disabled" : ""}>All</button>
-          <button type="button" data-gameplan-audience="none" ${!canEditPlan() ? "disabled" : ""}>None</button>
-        </div>
-      </header>
-      <div class="gameplan-player-list">
-        ${
-          players.length
-            ? players
-                .map(
-                  (player) => `
-                    <label class="gameplan-player-pill">
-                      <input type="checkbox" data-gameplan-player-audience="${escapeHtml(player.id)}" ${selected.has(player.id) ? "checked" : ""} ${!canEditPlan() ? "disabled" : ""}>
-                      <span>${escapeHtml(player.number ? `#${player.number}` : "")}</span>
-                      <strong>${escapeHtml(player.name || "Player")}</strong>
-                      <small>${escapeHtml(player.position || player.roleGroup || "")}</small>
-                    </label>
-                  `
-                )
-                .join("")
-            : `<div class="gameplan-empty-small">No squad players found.</div>`
-        }
+  const hasSquad = lineup.startingPlayerIds.length || lineup.matchSquadPlayerIds.length;
+  return `<section class="gp-brief-audience" aria-label="Player Brief audience">
+    <header class="gp-command-section-head">
+      <h2>Recipients</h2>
+      <output>${players.filter((player) => selected.has(player.id)).length} selected</output>
+    </header>
+    ${players.length ? `
+      <div class="gp-audience-tools">
+        ${hasSquad ? `<button type="button" data-gameplan-audience="match-squad">Match squad</button>` : ""}
+        <button type="button" data-gameplan-audience="all">All</button>
+        <button type="button" data-gameplan-audience="none">None</button>
       </div>
-    </section>
-  `;
+      <div class="gameplan-player-list">
+        ${players.map((player) => renderBriefRecipient(player, selected.has(player.id), escapeHtml)).join("")}
+      </div>` : `<p class="gp-command-muted">No squad players found.</p>`}
+  </section>`;
 }
 
-function renderPlayerBriefPreview(plan) {
+function renderPlayerBriefing(plan, model) {
+  const players = getSelectedBriefPlayers(plan);
   const brief = plan.playerBrief || {};
-  const selected = new Set(brief.audiencePlayerIds || []);
-  const players = getSquadPlayers().filter((player) => selected.has(player.id));
-  const individualNoteCount = getVisibleIndividualNoteCount(brief);
-  return `
-    <section class="gameplan-player-preview">
-      <div class="gameplan-player-preview-card">
-        <p>${escapeHtml(plan.opponent || plan.title || "Match")}</p>
-        <h2>${escapeHtml(brief.headline || "Player Brief")}</h2>
-        ${brief.message ? `<strong>${escapeHtml(brief.message)}</strong>` : ""}
-        ${brief.focus ? `<section><span>Team focus</span><p>${escapeHtml(brief.focus)}</p></section>` : ""}
-        ${brief.positionGroupFocus ? `<section><span>Position group focus</span><p>${escapeHtml(brief.positionGroupFocus)}</p></section>` : ""}
-        <div class="gameplan-player-preview-phases">
-          ${gameplanCommandPhaseKeys
-            .map((key) =>
-              brief.phases?.[key]
-                ? `<section><span>${escapeHtml(gameplanPhaseLabels[key])}</span><p>${escapeHtml(brief.phases[key])}</p></section>`
-                : ""
-            )
-            .join("")}
-        </div>
-        ${brief.individualFocus ? `<section><span>Individual focus</span><p>${escapeHtml(brief.individualFocus)}</p></section>` : ""}
-        <footer>
-          <span>${players.length} selected player${players.length === 1 ? "" : "s"}</span>
-          <span>${individualNoteCount} individual note${individualNoteCount === 1 ? "" : "s"}</span>
-          ${brief.publishedAt ? `<span>Published ${escapeHtml(formatTimestamp(brief.publishedAt))}</span>` : `<span>Not published</span>`}
-        </footer>
-      </div>
-    </section>
-  `;
+  const recipients = players.map((player) => ({
+    player,
+    note: brief.individualNotes?.[player.id] || "",
+    mini: getPlayerMiniGamePrinciples(plan, player.id),
+  }));
+  return renderBriefOverview(plan, model, {
+    recipients,
+    formatTimestamp,
+    delivery: brief.publishedAt && players.length ? renderPlayerBriefDelivery(plan, players) : "",
+  });
+}
+
+function refreshBriefEditor(trigger) {
+  const root = trigger.closest(".gp-editor");
+  if (!root) return;
+  const open = new Set(Array.from(root.querySelectorAll("[data-gp-disclosure][open]"), (el) => el.dataset.gpDisclosure));
+  const offset = root.querySelector(".gameplan-player-list")?.scrollTop || 0;
+  const key = ["gameplanPlayerAudience", "gameplanAudience", "gameplanBuildPlayerBrief"].find((key) => key in trigger.dataset);
+  rerenderGameplan();
+  const editor = document.querySelector("#gameplanWorkspace .gp-editor");
+  if (!editor) return;
+  for (const el of editor.querySelectorAll("[data-gp-disclosure]")) el.open = open.has(el.dataset.gpDisclosure);
+  const list = editor.querySelector(".gameplan-player-list");
+  if (list) list.scrollTop = offset;
+  const controls = editor.querySelectorAll("input,button");
+  Array.from(controls).find((el) => el.dataset[key] === trigger.dataset[key])?.focus({ preventScroll: true });
 }
 
 function renderBriefMiniGamePrinciples(brief = {}) {
@@ -2432,112 +2322,80 @@ function renderBriefMiniGamePrinciples(brief = {}) {
   return text ? `<section><span>Mini-game focus</span><p>${escapeHtml(text)}</p></section>` : "";
 }
 
-function renderPlayerBriefDelivery(plan) {
-  const players = getSelectedBriefPlayers(plan);
+function renderPlayerBriefDelivery(plan, players) {
   const acknowledgedCount = players.filter((player) => getBriefReceipt(plan, player.id)?.acknowledgedAt).length;
   const openedCount = players.filter((player) => getBriefReceipt(plan, player.id)?.lastOpenedAt).length;
-  const isPublished = Boolean(plan.playerBrief?.publishedAt);
   const secureLinksRequired = requiresSignedPlayerBriefLinks();
   return `
-    <section class="gameplan-delivery-panel">
-      <header>
-        <div>
-          <span>Player Portal</span>
-          <strong>${acknowledgedCount}/${players.length} acknowledged</strong>
-        </div>
-        <small>${openedCount} opened${isPublished ? "" : " · publish before sharing"}</small>
-      </header>
+    <details class="gp-reading-detail gp-delivery">
+      <summary>Player links · ${acknowledgedCount}/${players.length} acknowledged · ${openedCount} opened</summary>
       <div class="gameplan-delivery-list">
-        ${
-          players.length
-            ? players
-                .map((player) => {
-                  const receipt = getBriefReceipt(plan, player.id);
-                  const fallbackUrl = getPlayerBriefUrl(plan.id, player.id);
-                  const url = secureLinksRequired ? "" : fallbackUrl;
-                  return `
-                    <article class="gameplan-delivery-row">
-                      <div>
-                        <strong>${escapeHtml(player.name || "Player")}</strong>
-                        <span>${escapeHtml(getReceiptLabel(receipt))}</span>
-                      </div>
-                      <input data-gameplan-player-brief-link readonly value="${escapeHtml(url)}" placeholder="${secureLinksRequired ? "Generate secure link" : ""}" aria-label="${escapeHtml(`${player.name || "Player"} brief link`)}">
-                      <button type="button" data-gameplan-sign-brief-link data-gameplan-sign-plan="${escapeHtml(plan.id)}" data-gameplan-sign-player="${escapeHtml(player.id)}" ${!isPublished || !canEditPlan(plan) ? "disabled" : ""}>Secure</button>
-                      <button type="button" data-gameplan-copy-brief-link="${escapeHtml(url)}" ${!url ? "disabled" : ""}>Copy</button>
-                      <a href="${escapeHtml(url || "#")}" target="_blank" rel="noopener" class="${url ? "" : "is-disabled"}" ${url ? "" : "aria-disabled=\"true\""}>Open</a>
-                    </article>
-                  `;
-                })
-                .join("")
-            : `<div class="gameplan-empty-small">Select players to generate individual brief links.</div>`
-        }
+        ${players.map((player) => {
+          const receipt = getBriefReceipt(plan, player.id);
+          const fallbackUrl = getPlayerBriefUrl(plan.id, player.id);
+          const url = secureLinksRequired ? "" : fallbackUrl;
+          return `
+            <article class="gameplan-delivery-row">
+              <div>
+                <strong>${escapeHtml(player.name || "Player")}</strong>
+                <span>${escapeHtml(getReceiptLabel(receipt))}</span>
+              </div>
+              <input data-gameplan-player-brief-link readonly value="${escapeHtml(url)}" placeholder="${secureLinksRequired ? "Generate secure link" : ""}" aria-label="${escapeHtml(`${player.name || "Player"} brief link`)}">
+              <button type="button" data-gameplan-sign-brief-link data-gameplan-sign-plan="${escapeHtml(plan.id)}" data-gameplan-sign-player="${escapeHtml(player.id)}" ${!canEditPlan(plan) ? "disabled" : ""}>Secure</button>
+              <button type="button" data-gameplan-copy-brief-link="${escapeHtml(url)}" ${!url ? "disabled" : ""}>Copy</button>
+              <a href="${escapeHtml(url || "#")}" target="_blank" rel="noopener" class="${url ? "" : "is-disabled"}" ${url ? "" : "aria-disabled=\"true\""}>Open</a>
+            </article>
+          `;
+        }).join("")}
       </div>
-    </section>
+    </details>
   `;
 }
 
 function renderIndividualBriefNotes(plan) {
   const players = getSelectedBriefPlayers(plan);
+  if (!players.length) return "";
   const notes = plan.playerBrief?.individualNotes || {};
-  const disabled = !canEditPlan();
-  return `
-    <section class="gameplan-card gameplan-individual-notes">
-      <header><span>Individual Player Notes</span></header>
-      <div class="gameplan-individual-note-list">
-        ${
-          players.length
-            ? players
-                .map(
-                  (player) => `
-                    <label class="gameplan-field">
-                      <span>${escapeHtml(player.name || "Player")}</span>
-                      <textarea rows="3" data-gameplan-field="playerBrief.individualNotes.${escapeHtml(player.id)}" ${disabled ? "disabled" : ""}>${escapeHtml(notes[player.id] || "")}</textarea>
-                    </label>
-                  `
-                )
-                .join("")
-            : `<div class="gameplan-empty-small">Select players to add individual instructions.</div>`
-        }
-      </div>
-    </section>
-  `;
+  return `<details class="gp-reading-detail" data-gp-disclosure="individual">
+    <summary>Individual notes</summary>
+    ${players.map((player) => `<details class="gp-reading-detail" data-gp-disclosure="note:${escapeHtml(player.id)}">
+      <summary>${escapeHtml(player.name)}</summary>
+      ${renderField(`playerBrief.individualNotes.${player.id}`, "Player note", notes[player.id], { rows: 2 })}
+    </details>`).join("")}
+  </details>`;
 }
 
-function renderPlayerBriefTab(plan) {
+function renderPlayerBriefEditor(plan, model) {
   const brief = plan.playerBrief || {};
-  const approvedFocusCount = getGameplanFocusItems(plan).filter((item) => item.approved && item.principle).length;
-  return `
-    <section class="gameplan-panel gameplan-player-layout">
-      <section class="gameplan-card">
-        <header>
-          <div class="gp-brief-audience-title"><strong>Player Brief</strong><small>${brief.publishedAt ? "Published" : "Draft"}</small></div>
-          <div class="gameplan-card-actions">
-            <button type="button" data-gameplan-build-player-brief ${!canEditPlan() || !approvedFocusCount ? "disabled" : ""}>Use approved focus</button>
-            <button type="button" data-gameplan-publish-player-brief ${!canEditPlan() ? "disabled" : ""}>Publish brief</button>
+  const approved = model.focusItems.some((item) => item.approved && item.principle);
+  return `<section class="gp-editor gp-reading-columns" aria-label="Edit brief">
+    <div class="gp-brief-compose">
+      <header class="gp-command-section-head">
+        <h2>${brief.publishedAt ? "Published brief" : "Draft"}</h2>
+        ${approved ? `<button type="button" data-gameplan-build-player-brief>Use approved focus</button>` : ""}
+      </header>
+      ${renderField("playerBrief.headline", "Headline", brief.headline, { rows: 1 })}
+      ${renderField("playerBrief.message", "Message", brief.message)}
+      ${renderField("playerBrief.focus", "Team focus", brief.focus)}
+      <div>
+        <details class="gp-reading-detail" data-gp-disclosure="phases">
+          <summary>Phase notes</summary>
+          <div class="gameplan-phase-grid">
+            ${gameplanCommandPhaseKeys.map((key) =>
+              renderField(`playerBrief.phases.${key}`, gameplanPhaseLabels[key], brief.phases?.[key], { rows: 2 })
+            ).join("")}
           </div>
-        </header>
-        <div class="gameplan-form-grid">
-          ${renderField("playerBrief.headline", "Headline", brief.headline, { rows: 2 })}
-          ${renderField("playerBrief.message", "Message", brief.message, { rows: 3 })}
-          ${renderField("playerBrief.focus", "Team focus", brief.focus, { rows: 3, wide: true })}
-          ${renderField("playerBrief.positionGroupFocus", "Position group focus", brief.positionGroupFocus, { rows: 3, wide: true })}
-        </div>
-        <details class="gp-brief-detail"${Object.values(brief.phases || {}).some(Boolean) ? " open" : ""}>
-        <summary>Phase notes</summary>
-        <div class="gameplan-phase-grid">
-          ${gameplanCommandPhaseKeys
-            .map((key) => renderField(`playerBrief.phases.${key}`, gameplanPhaseLabels[key], brief.phases?.[key], { rows: 3 }))
-            .join("")}
-        </div>
         </details>
-        ${renderField("playerBrief.individualFocus", "Individual focus", brief.individualFocus, { rows: 3, wide: true })}
-      </section>
-      ${renderPlayerAudience(plan)}
-      ${renderIndividualBriefNotes(plan)}
-      ${renderPlayerBriefDelivery(plan)}
-      ${renderPlayerBriefPreview(plan)}
-    </section>
-  `;
+        <details class="gp-reading-detail" data-gp-disclosure="groups">
+          <summary>Position &amp; individual focus</summary>
+          ${renderField("playerBrief.positionGroupFocus", "Position group focus", brief.positionGroupFocus, { rows: 2 })}
+          ${renderField("playerBrief.individualFocus", "Individual focus", brief.individualFocus, { rows: 2 })}
+        </details>
+        ${renderIndividualBriefNotes(plan)}
+      </div>
+    </div>
+    ${renderPlayerAudience(plan, model)}
+  </section>`;
 }
 
 function renderPlayerBriefUnavailable(reason = "Brief unavailable.") {
@@ -2765,9 +2623,9 @@ function renderMatchdayEditor(plan) {
 
 function renderActiveTab(plan, model) {
   const tab = model.activeTab;
-  if (tab === "staff") return renderStaffTab(plan);
-  if (tab === "player-brief") return renderPlayerBriefTab(plan);
-  if (tab === "matchday") return model.matchdayEditing ? renderMatchdayEditor(plan) : renderGameplanMatchdayBriefing(plan, model);
+  if (tab === "staff") return model.editingSection ? renderStaffEditor(plan) : renderStaffBriefing(plan, model);
+  if (tab === "player-brief") return model.editingSection ? renderPlayerBriefEditor(plan, model) : renderPlayerBriefing(plan, model);
+  if (tab === "matchday") return model.editingSection ? renderMatchdayEditor(plan) : renderGameplanMatchdayBriefing(plan, model);
   return renderPlanTab(plan, model);
 }
 
@@ -2926,14 +2784,15 @@ export async function handleClick(event, context = activeContext) {
     document.querySelector("#gameplanWorkspace .gp-command-tools [data-gameplan-plan-mode]")?.focus();
     return;
   }
-  const matchdayModeTrigger = event.target.closest("[data-gameplan-matchday-mode]");
-  if (matchdayModeTrigger) {
+  const sectionMode = event.target.closest("[data-gameplan-section-mode]");
+  if (sectionMode) {
     const plan = getPlan();
-    if (!plan || getState().activeTab !== "matchday" || !canEditPlan(plan)) return;
-    matchdayEdit = matchdayModeTrigger.dataset.gameplanMatchdayMode === "edit"
-      ? { planId: plan.id, scope: getGameplanViewScope(getCurrentUser()) } : null;
+    const tab = getState().activeTab;
+    if (!plan || tab !== sectionMode.dataset.gameplanSection || !canEditPlan(plan)) return;
+    sectionEdit = sectionMode.dataset.gameplanSectionMode === "edit"
+      ? { tab, planId: plan.id, scope: getGameplanViewScope(getCurrentUser()) } : null;
     rerenderGameplan();
-    document.querySelector("#gameplanWorkspace [data-gameplan-matchday-mode]")?.focus();
+    document.querySelector("#gameplanWorkspace [data-gameplan-section-mode]")?.focus();
     return;
   }
   if (event.target.closest("[data-gameplan-add-staff]")) {
@@ -3054,17 +2913,31 @@ export async function handleClick(event, context = activeContext) {
   const audienceTrigger = event.target.closest("[data-gameplan-audience]");
   if (audienceTrigger) {
     setGameplanAudience(audienceTrigger.dataset.gameplanAudience);
-    rerenderGameplan();
+    refreshBriefEditor(audienceTrigger);
     return;
   }
   if (event.target.closest("[data-gameplan-publish-player-brief]")) {
     publishGameplanPlayerBrief();
     rerenderGameplan();
+    document.querySelector("#gameplanWorkspace .gp-delivery > summary")?.focus();
     return;
   }
-  if (event.target.closest("[data-gameplan-build-player-brief]")) {
+  const buildBrief = event.target.closest("[data-gameplan-build-player-brief]");
+  if (buildBrief) {
+    const plan = getPlan();
+    const brief = plan?.playerBrief || {};
+    if (brief.focus || brief.publishedAt || gameplanCommandPhaseKeys.some((key) => brief.phases?.[key])) {
+      const replace = await confirmPlatformAction({
+        eyebrow: "Player Brief",
+        title: "Replace team focus and phase notes?",
+        message: brief.publishedAt ? "This returns the brief to draft and pauses access for players." : "Your message and individual notes stay unchanged.",
+        confirmLabel: "Use approved focus",
+        win: activeContext?.win || globalThis.window,
+      });
+      if (!replace || !buildBrief.isConnected || getPlan()?.id !== plan.id) return;
+    }
     buildGameplanPlayerBriefFromFocus();
-    rerenderGameplan();
+    refreshBriefEditor(buildBrief);
     return;
   }
   if (event.target.closest("[data-gameplan-add-check]")) {
@@ -3184,7 +3057,7 @@ export function handleChange(event, context = activeContext) {
   const audiencePlayer = event.target.closest("[data-gameplan-player-audience]");
   if (audiencePlayer) {
     toggleGameplanAudiencePlayer(audiencePlayer.dataset.gameplanPlayerAudience, audiencePlayer.checked);
-    rerenderGameplan();
+    refreshBriefEditor(audiencePlayer);
     return;
   }
   const checkToggle = event.target.closest("[data-gameplan-check-toggle]");

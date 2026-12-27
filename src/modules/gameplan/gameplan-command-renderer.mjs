@@ -12,7 +12,7 @@ function getInitials(name = "") {
     .toUpperCase() || "P";
 }
 
-function renderAvatar(player = {}, escapeHtml = String, className = "gp-command-avatar") {
+export function renderAvatar(player = {}, escapeHtml = String, className = "gp-command-avatar") {
   const photoUrl = playerPortraitUrl(player);
   const name = player.name || "Player";
   return `
@@ -86,17 +86,19 @@ export function renderGameplanCommandHeader(model = {}) {
 }
 
 export function renderGameplanCommandTabs(model = {}) {
-  const { activeTab = "plan", canEdit, canDelete, mode, matchdayEditing, plan, escapeHtml } = model;
-  const isEditing = mode === "edit";
-  const showEditAction = activeTab === "plan" && canEdit;
+  const { activeTab = "plan", canEdit, canDelete, mode, editingSection, plan, escapeHtml } = model;
+  const isEditing = activeTab === "plan" ? mode === "edit" : editingSection;
   const showDelete = activeTab === "plan" && isEditing && canDelete;
-  const showMatchdayAction = activeTab === "matchday" && canEdit;
   const tabs = [
-    ["plan", "Plan"],
-    ["staff", "Staff"],
-    ["player-brief", "Player Brief"],
-    ["matchday", "Matchday"],
+    ["plan", "Plan", "Edit plan"],
+    ["staff", "Staff", "Edit staff"],
+    ["player-brief", "Player Brief", "Edit brief"],
+    ["matchday", "Matchday", "Edit matchday"],
   ];
+  const [tabId, section, editLabel] = tabs.find(([id]) => id === activeTab) || tabs[0];
+  const nextMode = isEditing ? "briefing" : "edit";
+  const modeAction = tabId === "plan" ? `data-gameplan-plan-mode="${nextMode}"`
+    : `data-gameplan-section="${tabId}" data-gameplan-section-mode="${nextMode}"`;
   return `
     <div class="gp-command-toolbar">
       <nav class="gp-command-tabs" aria-label="Gameplan sections">
@@ -104,10 +106,9 @@ export function renderGameplanCommandTabs(model = {}) {
           `<button type="button"${activeTab === tab ? ' aria-current="page"' : ""} data-gameplan-tab="${tab}">${label}</button>`
         ).join("")}
       </nav>
-      ${showEditAction || showDelete || showMatchdayAction ? `<div class="gp-command-tools" role="group" aria-label="${showMatchdayAction ? "Matchday actions" : "Plan actions"}">
+      ${canEdit ? `<div class="gp-command-tools" role="group" aria-label="${section} actions">
         ${showDelete ? `<button type="button" class="gp-command-delete" data-gameplan-delete="${escapeHtml(plan.id)}">Delete plan</button>` : ""}
-        ${showEditAction ? `<button type="button" class="${isEditing ? "gp-command-primary" : "gp-command-secondary"}" data-gameplan-plan-mode="${isEditing ? "briefing" : "edit"}">${isEditing ? "Done" : "Edit plan"}</button>` : ""}
-        ${showMatchdayAction ? `<button type="button" class="${matchdayEditing ? "gp-command-primary" : "gp-command-secondary"}" data-gameplan-matchday-mode="${matchdayEditing ? "briefing" : "edit"}">${matchdayEditing ? "Done" : "Edit matchday"}</button>` : ""}
+        <button type="button" class="${isEditing ? "gp-command-primary" : "gp-command-secondary"}" ${modeAction}>${isEditing ? "Done" : editLabel}</button>
       </div>` : ""}
     </div>
   `;

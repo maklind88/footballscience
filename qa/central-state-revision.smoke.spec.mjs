@@ -604,10 +604,33 @@ test("Gameplan saves a focus typed during an in-flight draft and reloads the cen
     await expect(status).toBeEmpty();
     expect(serverPrinciples()).toEqual(["Protect the centre on turnover"]);
 
+    const view = page.locator("#gameplanWorkspace");
+    const action = (name) => view.getByRole("button", { name, exact: true });
+    const savedPlan = () => JSON.parse(store.entries[key]).gameplans[0];
+    await action("Staff").click();
+    await action("Edit staff").click();
+    await view.getByRole("textbox", { name: "Decisions locked" }).fill("Screen the first pass");
+    await action("Done").click();
+    await expect.poll(() => savedPlan().meeting?.decisions).toBe("Screen the first pass");
+    await action("Player Brief").click();
+    await action("Edit brief").click();
+    await view.getByRole("textbox", { name: "Headline" }).fill("Win the second ball");
+    await action("Done").click();
+    await expect.poll(() => savedPlan().playerBrief?.headline).toBe("Win the second ball");
+    expect(savedPlan().playerBrief.publishedAt).toBeFalsy();
+    expect(savedPlan().meeting.approvedAt).toBeFalsy();
     cleanTab = await bootCentralPage(browser, baseURL, store, [], "gameplan-focus-clean-read", options);
     const centralFocus = await openPlan(cleanTab.page);
+    const nextView = cleanTab.page.locator("#gameplanWorkspace");
+    await nextView.getByRole("button", { name: "Plan", exact: true }).click();
     await expect(centralFocus).toContainText("Protect the centre on turnover");
     await expect(centralFocus).not.toContainText("Press together on the back pass");
+    await nextView.getByRole("button", { name: "Staff", exact: true }).click();
+    await expect(nextView.getByRole("region", { name: "Staff briefing" })).toContainText("Screen the first pass");
+    await nextView.getByRole("button", { name: "Player Brief", exact: true }).click();
+    const summary = nextView.getByRole("region", { name: "Player brief overview" });
+    await expect(summary).toContainText("Win the second ball");
+    await expect(summary).not.toContainText("Screen the first pass");
   } finally {
     releaseDraft();
     if (cleanTab) await closeCentralStateContext(cleanTab.context);

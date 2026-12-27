@@ -375,7 +375,7 @@ test("Gameplan Matchday reads first, opens editing on demand and shows saved pri
   await expect(editor).toHaveCount(0);
 });
 
-test("Gameplan locked Matchday remains read-only", async ({ page }) => {
+test("Gameplan locked sections remain read-only", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-06-03T12:00:00Z"));
   await seedGameplanEvidenceSources(page, true, { status: "locked", live: { halftime: { keyMessage: "Locked halftime cue" } } });
   await bootApp(page);
@@ -384,6 +384,108 @@ test("Gameplan locked Matchday remains read-only", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Matchday briefing" })).toContainText("Locked halftime cue");
   await expect(page.getByRole("button", { name: "Edit matchday", exact: true })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Edit matchday" })).toHaveCount(0);
+  const view = page.locator("#gameplanWorkspace");
+  for (const name of ["Staff", "Player Brief"]) {
+    await view.getByRole("button", { name, exact: true }).click();
+    await expect(view.getByRole("button", { name: /^Edit / })).toHaveCount(0);
+    await expect(view.locator(".gp-command-content").locator("textarea, input, [data-gameplan-publish-player-brief], [data-gameplan-approve-meeting]")).toHaveCount(0);
+  }
+});
+
+test("Gameplan Staff and Player Brief open for reading and preserve scoped changes", async ({ page }, testInfo) => {
+  await page.clock.setFixedTime(new Date("2026-06-03T12:00:00Z"));
+  await seedGameplanEvidenceSources(page, true);
+  await page.setViewportSize({ width: 1180, height: 763 });
+  await bootApp(page);
+  await openWorkspace(page, "gameplan");
+  const view = page.locator("#gameplanWorkspace");
+  const button = (name) => view.getByRole("button", { name, exact: true });
+  const stored = () => page.evaluate(() => localStorage.getItem("football-gameplan-v1"));
+  const initial = await stored();
+  const brief = view.getByRole("region", { name: "Player brief overview" });
+  const staff = view.getByRole("region", { name: "Staff briefing" });
+  await button("Player Brief").click();
+  await expect(brief).toHaveText("No player brief yet.");
+  await expect(brief.locator("textarea, input")).toHaveCount(0);
+  await button("Edit brief").press("Enter");
+  await expect(button("Done")).toBeFocused();
+  await button("Staff").click();
+  await expect(staff).toHaveText("No staff assignments or meeting notes yet.");
+  await button("Edit staff").press("Enter");
+  await expect(button("Done")).toBeFocused();
+  expect(await stored()).toBe(initial);
+  await button("Add role").click();
+  const owner = await page.evaluate(() => window.platformAuthStore.getCurrentUser().id);
+  await view.getByRole("combobox", { name: "Owner" }).selectOption(owner);
+  await view.getByRole("textbox", { name: "Role", exact: true }).fill("Assistant coach");
+  await view.getByRole("textbox", { name: "Area", exact: true }).fill("Right channel");
+  await view.getByRole("textbox", { name: "Watch for" }).fill("Their fullback stepping in");
+  await view.getByRole("textbox", { name: "Decision trigger" }).fill("Switch the press");
+  await view.getByRole("textbox", { name: "Halftime report" }).fill("Count overloads");
+  await view.getByRole("textbox", { name: "Decisions locked" }).fill("Cover the return pass");
+  await button("Done").click();
+  await expect(button("Edit staff")).toBeFocused();
+  await expect(staff.getByRole("heading", { name: "My responsibilities" })).toBeVisible();
+  for (const text of ["Right channel", "Their fullback stepping in", "Switch the press", "Count overloads", "Cover the return pass"]) {
+    await expect(staff.getByText(text, { exact: true })).toHaveCount(1);
+  }
+  await expect(staff.locator("textarea, input")).toHaveCount(0);
+  await button("Player Brief").click();
+  await expect(brief).toBeVisible();
+  await button("Edit brief").click();
+  await button("Match squad").click();
+  await expect(view.locator("[data-gameplan-player-audience]:checked")).toHaveCount(3);
+  await button("None").click();
+  await view.getByRole("textbox", { name: "Headline" }).fill("Win the second ball");
+  await view.getByRole("textbox", { name: "Message" }).fill("Stay together <inside> & cover");
+  await button("Done").click();
+  await expect(button("Publish brief")).toHaveCount(0);
+  await expect(brief).toContainText("No players selected.");
+  await button("Edit brief").click();
+  const keeper = view.locator('[data-gameplan-player-audience="qa-player-3"]');
+  await keeper.press("Space");
+  await expect(keeper).toBeFocused();
+  await view.getByText("Individual notes", { exact: true }).click();
+  await view.locator("summary").filter({ hasText: "QA Keeper" }).click();
+  await view.getByRole("textbox", { name: "Player note" }).fill("Start high");
+  const forward = view.locator('[data-gameplan-player-audience="qa-player-2"]');
+  await forward.check();
+  await expect(view.getByRole("textbox", { name: "Player note" })).toHaveValue("Start high");
+  await forward.uncheck();
+  await view.screenshot({ path: testInfo.outputPath("brief-editor.png") });
+  await button("Done").click();
+  await expect(button("Edit brief")).toBeFocused();
+  await expect(brief).toContainText("Stay together <inside> & cover");
+  await expect(brief).not.toContainText("Count overloads");
+  await expect(brief).not.toContainText("QA Forward");
+  await expect(brief.getByText("Start high")).toBeHidden();
+  await brief.getByText("Recipients (1)").click();
+  await expect(brief.getByText("Start high")).toBeVisible();
+  await expect(brief.getByRole("button", { name: "Publish brief" })).toBeVisible();
+  await expect(view.locator("[data-gameplan-player-brief-link]")).toHaveCount(0);
+  await view.screenshot({ path: testInfo.outputPath("brief-overview.png") });
+  await button("Staff").click();
+  await expect(staff).toContainText("Keeper brief");
+  await expect(staff).toContainText("Start high");
+  await view.screenshot({ path: testInfo.outputPath("staff-overview.png") });
+  await button("Player Brief").click();
+  await button("Edit brief").click();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await openWorkspace(page, "gameplan");
+  await button("Player Brief").click();
+  await expect(brief).toContainText("Draft");
+  await expect(brief).toContainText("Win the second ball");
+  await expect(brief).toContainText("Start high");
+  await page.setViewportSize({ width: 320, height: 760 });
+  for (const [tab, edit] of [["Player Brief", "Edit brief"], ["Staff", "Edit staff"]]) {
+    await button(tab).click();
+    await button(edit).click();
+    expect(await view.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`${tab}-editor-mobile.png`) });
+    await button("Done").click();
+    expect(await view.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`${tab}-overview-mobile.png`) });
+  }
 });
 
 test("Gameplan Player Brief portal is audience-gated and records player receipts", async ({ context, page }) => {
@@ -466,12 +568,11 @@ test("Gameplan Player Brief portal is audience-gated and records player receipts
   await expect(page.locator("#gameplanWorkspace")).toContainText("Opponent build-up clip");
   await expect(page.locator('[data-gameplan-field="summary.objective"]')).toHaveCount(0);
   await page.locator('[data-gameplan-tab="staff"]').click();
-  await expect(page.locator(".gameplan-role-lens")).toBeVisible();
-  await expect(page.locator(".gameplan-role-lens")).toContainText("My Responsibilities");
-  await expect(page.locator(".gameplan-role-lens")).toContainText("Analyst Evidence");
-  await expect(page.locator(".gameplan-role-lens")).toContainText("Opponent build-up clip");
-  await expect(page.locator(".gameplan-role-lens")).toContainText("Keeper Brief");
-  await expect(page.locator(".gameplan-role-lens")).toContainText("Player-Safe View");
+  const staff = page.getByRole("region", { name: "Staff briefing" });
+  await expect(staff).toBeVisible();
+  await expect(staff.locator("textarea")).toHaveCount(0);
+  await staff.getByText(/Analyst evidence/).click();
+  await expect(staff.getByText("Opponent build-up clip", { exact: true })).toBeVisible();
   await page.locator('[data-gameplan-tab="matchday"]').click();
   await page.getByRole("button", { name: "Edit matchday", exact: true }).click();
   await expect(page.locator("#gameplanWorkspace")).toContainText("Halftime");
@@ -482,7 +583,8 @@ test("Gameplan Player Brief portal is audience-gated and records player receipts
   await expect(page.locator("[data-gameplan-scenario]")).toHaveCount(0);
 
   await page.locator('[data-gameplan-tab="player-brief"]').click();
-  await expect(page.locator(".gameplan-player-layout")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Player brief overview" })).toContainText("Approved match focus");
+  await page.getByRole("button", { name: "Edit brief", exact: true }).click();
   await page.locator("[data-gameplan-build-player-brief]").click();
   await page.locator('[data-gameplan-audience="none"]').click();
 
@@ -500,8 +602,18 @@ test("Gameplan Player Brief portal is audience-gated and records player receipts
   await page.locator('[data-gameplan-field="playerBrief.headline"]').fill("Press together, finish the first action");
   await page.locator('[data-gameplan-field="playerBrief.message"]').fill("Player-facing only. Keep the distances compact.");
   await page.locator('[data-gameplan-field="playerBrief.focus"]').fill("Win second balls and protect the rest defence.");
+  await page.locator("[data-gameplan-build-player-brief]").click();
+  const replace = page.locator(".platform-confirm-dialog");
+  await expect(replace).toContainText("Replace team focus and phase notes?");
+  await replace.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator('[data-gameplan-field="playerBrief.focus"]')).toHaveValue("Win second balls and protect the rest defence.");
+  await page.locator('[data-gp-disclosure="individual"] > summary').click();
+  await page.locator('[data-gp-disclosure^="note:"] > summary').first().click();
   await page.locator('[data-gameplan-field^="playerBrief.individualNotes."]').first().fill("Your first scan opens the six.");
+  await page.locator('#gameplanWorkspace .gp-command-tools').getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("region", { name: "Player brief overview" })).toContainText("Find the Third");
   await page.locator('[data-gameplan-publish-player-brief]').click();
+  await page.locator(".gp-delivery > summary").click();
 
   const linkInput = page.locator('[data-gameplan-player-brief-link]').first();
   await expect(linkInput).toBeVisible();
@@ -551,7 +663,10 @@ test("Gameplan Player Brief portal is audience-gated and records player receipts
   await expect(workspace.locator(".gp-command-pitch")).toBeVisible();
   expect(await workspace.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   await page.locator('[data-gameplan-tab="player-brief"]').click();
-  await expect(page.locator(".gameplan-delivery-panel")).toContainText("Acknowledged");
+  await expect(page.locator(".gp-delivery > summary")).toContainText("1/1 acknowledged");
+  await page.locator(".gp-delivery > summary").click();
+  await expect(page.locator(".gameplan-delivery-list")).toContainText("Acknowledged");
+  expect(await workspace.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
 
   expect(pageErrors).toEqual([]);
   expect(portalErrors).toEqual([]);

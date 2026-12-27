@@ -1,4 +1,5 @@
 import { portraitSource } from "./src/core/player-portrait.mjs";
+import { renderPortraitCredit, renderScoutingPortrait, scoutingPortrait } from "./src/modules/scouting/scouting-portraits.mjs";
 import { openReportDialog } from "./src/modules/scouting/scouting-report-builder.mjs";
 import { listIcon } from "./src/modules/scouting/scouting-list-icons.mjs";
 import { captureComparison } from "./src/modules/scouting/scouting-comparison-evidence.mjs";
@@ -4320,6 +4321,8 @@ function getScoutingRecordInitials(record) {
 function renderScoutingRecordAvatar(record) {
   const imageUrl = portraitSource(getScoutingRecordImageUrl(record));
   const initials = getScoutingRecordInitials(record);
+  const photo = scoutingPortrait(record);
+  if (photo) return renderScoutingPortrait(photo, initials, escapeHtml);
   return imageUrl
     ? `<span class="scouting-record-avatar">
           <img
@@ -11096,6 +11099,9 @@ function renderScoutingProfileMarkup(state, options) {
   const recordId = getScoutingRecordId(record);
   const activeProfileTab = normalizeScoutingProfileTab(state.profileTab);
   const lightweightOverview = options.lightweightOverview === true && activeProfileTab === "overview";
+  const portrait = scoutingPortrait(record);
+  const profilePhoto = portrait ? renderScoutingPortrait(portrait, getScoutingRecordInitials(record), escapeHtml) : "";
+  const photoCredit = portrait ? renderPortraitCredit(portrait, escapeHtml) : "";
   if (lightweightOverview) {
     const canEdit = canEditScoutingWorkspace();
     const favorite = isScoutingRecordFavorited(recordId);
@@ -11112,6 +11118,7 @@ function renderScoutingProfileMarkup(state, options) {
           </button>
           <header class="scouting-profile-head">
             <div class="scouting-profile-identity">
+              ${profilePhoto}
               <h2 id="scouting-profile-dialog-title">
                 <span>${escapeHtml(getScoutingRecordName(record))}</span>
                 <button
@@ -11130,6 +11137,7 @@ function renderScoutingProfileMarkup(state, options) {
                 <span><strong>Position</strong>${escapeHtml(getScoutingRecordPosition(record) || "Unknown")}</span>
                 <span><strong>Club</strong>${escapeHtml(getScoutingRecordTeam(record) || "Unknown club")}</span>
               </div>
+              ${photoCredit}
             </div>
           </header>
           <div class="scouting-profile-tabs-row">
@@ -11223,6 +11231,7 @@ function renderScoutingProfileMarkup(state, options) {
         </button>
         <header class="scouting-profile-head">
           <div class="scouting-profile-identity">
+            ${profilePhoto}
             <h2 id="scouting-profile-dialog-title">
               <span>${escapeHtml(getScoutingRecordName(record))}</span>
               <button
@@ -11242,6 +11251,7 @@ function renderScoutingProfileMarkup(state, options) {
               <span><strong>Age</strong>${escapeHtml(getScoutingRecordAge(record) ? `${formatScoutingNumber(getScoutingRecordAge(record))} yrs` : "Unknown")}</span>
               <span><strong>Club</strong>${escapeHtml(getScoutingRecordTeam(record) || "Unknown club")}</span>
             </div>
+            ${photoCredit}
           </div>
         </header>
         <div class="scouting-profile-tabs-row">

@@ -174,6 +174,47 @@
   min-height: 68px;
 }
 
+#scoutingWorkspace fs-scouting-portrait.scouting-record-avatar { flex: none; }
+
+#scoutingWorkspace fs-scouting-portrait.scouting-record-avatar img {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  object-position: center 25%;
+}
+
+#scoutingWorkspace fs-scouting-portrait.scouting-record-avatar img.is-loaded { visibility: visible; }
+
+#scoutingWorkspace .scouting-profile-identity:has(> fs-scouting-portrait) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 14px;
+}
+
+#scoutingWorkspace .scouting-profile-identity > fs-scouting-portrait {
+  grid-row: 1 / 4;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+}
+
+#scoutingWorkspace .scouting-portrait-credit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  color: var(--scout-muted);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+#scoutingWorkspace .scouting-portrait-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+@media (max-width: 600px) {
+  #scoutingWorkspace .scouting-profile-identity > fs-scouting-portrait { grid-row: 1; width: 44px; height: 44px; }
+  #scoutingWorkspace .scouting-profile-identity > fs-scouting-portrait ~ :is(.scouting-profile-identity-meta, .scouting-portrait-credit) { grid-column: 1 / -1; }
+}
+
 #scoutingWorkspace .scouting-profile-identity h2 {
   font-size: 24px;
   font-weight: 700;

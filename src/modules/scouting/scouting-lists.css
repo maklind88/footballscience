@@ -448,6 +448,6 @@ body.is-dark-mode #scoutingWorkspace .scouting-list-save-menu button:not(:disabl
 
 @container list-workspace (width < 355px) {
   #scoutingWorkspace .scouting-list-grid { grid-template-columns: minmax(0, 1fr); }
-  #scoutingWorkspace .scouting-list-profile .scouting-list-identity .scouting-record-avatar { display: none; }
-  #scoutingWorkspace .scouting-list-players button.scouting-list-profile { padding-inline: 2px; }
+  #scoutingWorkspace .scouting-list-profile .scouting-list-identity .scouting-record-avatar:not(fs-scouting-portrait) { display: none; }
+  #scoutingWorkspace .scouting-list-players button.scouting-list-profile:not(:has(fs-scouting-portrait)) { padding-inline: 2px; }
 }

@@ -393,6 +393,15 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
     display: none;
   }
 
+  #scoutingWorkspace .scouting-shadow-player.is-compact .scouting-shadow-tile-label fs-scouting-portrait.scouting-record-avatar {
+    display: block;
+    width: 21px;
+    height: 21px;
+    left: 50%;
+    top: 2px;
+    transform: translateX(-50%);
+  }
+
   #scoutingWorkspace .scouting-shadow-pitch-tile .scouting-shadow-tile-label :is(strong, small) {
     font-size: 11px;
     line-height: 15px;

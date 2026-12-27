@@ -1,5 +1,10 @@
 @import url("./scouting-database-filters.css");
 
+/* The workbench sets the width. New rows must not resize every ancestor grid. */
+#scoutingWorkspace .scouting-record-table.is-discovery-table {
+  contain: inline-size;
+}
+
 #scoutingWorkspace .is-discovery-table .scouting-record-table-head {
   background: var(--fs-control-muted);
 }

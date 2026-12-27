@@ -2,7 +2,7 @@ import { playerWellnessSummary } from "../wellness/player-wellness-summary.mjs";
 import { dailyCoverage, coachPitch, agendaActions } from "./performance-matchday.mjs";
 import { renderAgenda, renderDayHeading } from "./performance-overview-agenda.mjs";
 import { sessionResponses } from "./performance-session-responses.mjs";
-import { renderDayLoad, renderWeekPlot } from "./performance-day-load.mjs";
+import { renderDayLoad, renderWeekPlot, extraAverages } from "./performance-day-load.mjs";
 import { dateLabel } from "./performance-overview.mjs";
 import { renderFollowUp } from "./performance-follow-up.mjs";
 import { averageLoad, loadMetrics, summarizeSquadWeek } from "./performance-load-plan.mjs";
@@ -20,16 +20,6 @@ function reviewLink(activity, escape, label) {
 function coverage(rows, key) {
   const values = rows.map(row => row[key]).filter(Number.isFinite);
   return { count: values.length, total: values.reduce((n, value) => n + value, 0) };
-}
-
-function extraAverages(records) {
-  const extras = [["GPS time", "sessionDurationMinutes", "min"], ["HML", "hml", "m"], ["Top speed", "maxSpeed", "km/h"],
-    ["Accelerations", "accelerations", ""], ["Decelerations", "decelerations", ""]].flatMap(([label, key, unit]) => {
-    const data = coverage(records.map(row => key === "sessionDurationMinutes" ? row : row.metrics), key);
-    if (!data.count) return [];
-    return [`<div><dt>${label}</dt><dd>${Number((data.total / data.count).toFixed(1))} ${unit} <small>· ${data.count} ${data.count === 1 ? "player" : "players"}</small></dd></div>`];
-  });
-  return extras.length ? `<details><summary>GPS averages · ${extras.length} more ${extras.length === 1 ? "measure" : "measures"}</summary><dl class="pr-brief-extras">${extras.join("")}</dl></details>` : "";
 }
 
 function sessionSummary(activity, planning, escape) {
@@ -214,9 +204,8 @@ export function renderBriefing(ctx) {
     const agenda = ready && !activity ? renderAgenda(ctx) : "";
     const checkins = checkinSummary(ctx, activity);
     const squad = planning?.phase === "loading" ? "" : activity ? checkins + availability(ctx) : availability(ctx) + checkins;
-    const followUp = activity ? renderFollowUp(ctx) + agendaActions(ctx) : "";
-    const content = ready ? `${!activity ? agenda : ""}${hasWeek ? renderWeekPlot(ctx) : ""}${activity ? renderDayLoad(ctx) : ""}
-      ${activity ? extraAverages(planning.teamPlayers.map(p => planning.gps.getActual(p.id, activity.id)).filter(Boolean)) : ""}
+    const followUp = activity ? dailyCoverage(ctx) + agendaActions(ctx) + renderFollowUp(ctx) : "";
+    const content = ready ? `${activity ? renderDayLoad(ctx) : agenda}${hasWeek ? renderWeekPlot(ctx) : ""}
       ${!activity && previous ? `<p class="pr-last-session">${reviewLink(previous, escape,
         "Last measured session · " + dateLabel(previous.date) + " · " + escape(previous.title || previous.type) + " ›")}</p>` : ""}
       `.trim()
@@ -224,7 +213,6 @@ export function renderBriefing(ctx) {
     return `<section class="pr-brief pr-panel pr-overview">
       ${renderDayHeading(ctx, day, activity, activities.length)}
       ${day.detachedPlan && ctx.canRead("schedule") ? `<p class="pr-quality-note">Unlinked Session Planner blocks excluded. ${action("view","data","Review source")}</p>` : ""}
-      ${activity ? dailyCoverage(ctx) : ""}
       <div class="pr-brief-body">
         ${content ? `<div>${content}</div>` : ""}
         ${squad || activity ? `<aside>${followUp}

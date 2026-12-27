@@ -52,9 +52,10 @@ export function renderDayHeading(ctx, day, activity, sessionCount) {
   const ready = planning?.phase === "ready";
   const dayLabel = dateLabel(date, {weekday: "long", day: "numeric", month: "long"});
   const minutes = day.plan?.minutes;
-  const info = [activity?.time, day.matchContext || day.matchDay, day.physicalLoad,
+  const matchDay = day.matchContext || day.matchDay;
+  const info = [activity?.time, day.physicalLoad,
     minutes != null ? `${minutes} min planned${day.plan.hasUntimedBlocks ? " (timed blocks)" : ""}${sessionCount > 1 ? " (day)" : ""}` : ""
-  ].filter(Boolean);
+  ].filter(value => value && value !== "—");
   const scheduled = day.events.some(event => types.has(event.type));
   const rest = !ready ? "" : scheduled ? "No verified session for this date"
     : "No training or match scheduled";
@@ -62,9 +63,10 @@ export function renderDayHeading(ctx, day, activity, sessionCount) {
       <button type="button" class="pr-start" data-pr-action="open-review" data-pr-date="${date}" data-pr-value="${escape(activity.id)}">Review players</button>`
     : canRead("schedule") ? `<button type="button" class="pr-link" data-pr-action="source" data-pr-date="${date}" data-pr-value="schedule">Open Schedule <span aria-hidden="true">↗</span></button>` : "";
   return `<header class="pr-brief-head"><div>
-    ${activity ? `<p>${dayLabel}</p>` : ""}
+    ${activity ? `<p><time datetime="${date}">${dayLabel}</time>${matchDay && matchDay !== "—" ? `<span>${escape(matchDay)}</span>` : ""}</p>` : ""}
     <h2>${escape(activity ? activity.title || activity.type : dayLabel)}</h2>
+    ${activity && info.length ? `<div class="pr-session-plan">${escape(info.join(" · "))}</div>` : ""}
     ${!activity && rest ? `<p>${rest}</p>` : ""}
     ${ready && planning.gps.sample ? "<small>Example GPS data</small>" : ""}
-  </div><div class="pr-session-info">${activity ? escape(info.join(" · ")) : ""} ${action}</div></header>`;
+  </div><div class="pr-session-info">${action}</div></header>`;
 }

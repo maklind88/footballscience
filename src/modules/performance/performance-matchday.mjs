@@ -7,59 +7,68 @@ import { sessionResponses } from "./performance-session-responses.mjs";
 const button = (action, value, title, attrs = "") =>
   `<button type="button" data-pr-action="${action}" data-pr-value="${value}" ${attrs}>${title}</button>`;
 
+const symbols = {
+  availability: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM16 4a4 4 0 0 1 0 7m2 4a4 4 0 0 1 4 4v2",
+  wellness: "M20 5a5.4 5.4 0 0 0-7.6 0l-.4.5-.5-.5A5.4 5.4 0 0 0 4 13l8 8 8-8a5.5 5.5 0 0 0 0-8Z",
+  gps: "M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
+  rpe: "M3 18a10 10 0 1 1 18 0ZM12 14l5-6M13 14a1 1 0 1 1-2 0 1 1 0 1 1 2 0Z",
+  targets: "M21 12a9 9 0 1 1-9-9m5 9a5 5 0 1 1-5-5m0 5L22 2m-5 0v5h5",
+};
+
 export function dailyCoverage({planning, overview, canRead, checkinsEnabled, reviewCheckins, date, today, escape}) {
   const {teamPlayers, gps, review:{activity}} = planning;
   const total = teamPlayers.length;
   if (!total || !activity) return "";
   const selected = escape(activity.id);
   const ids = new Set(teamPlayers.map(p => p.id));
-  const tiles = [];
-  const add = (label, value, max, action, target, note = "") => {
-    const rate = Number.isFinite(value) && max ? value/max : 0;
-    const count = Number.isFinite(value) && max ? `${value} <small>/ ${max}</small>` : "—";
-    tiles.push(button(action, target, `<span>${label}</span><strong>${count}</strong>
-      <i aria-hidden="true"><b style="width:${rate * 100}%"></b></i>${note ? `<small>${note}</small>` : ""}`, `data-pr-date="${date}"`));
+  const rows = [];
+  const add = (kind, label, value, max, action, target, note) => {
+    const count = Number.isFinite(value) && max ? `<strong>${value} <small>/ ${max}</small></strong>` : "";
+    rows.push(button(action, target, `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${symbols[kind]}"/></svg>
+      <span>${label}<small>${note}</small></span>${count}<span aria-hidden="true">›</span>`, `data-pr-date="${date}"`));
   };
-  if (canRead("medical-team")) add("Full training status",overview.counts.full,total,overview.counts.full ? "availability":"view",overview.counts.full ? "full":"players","Medical status");
+  if (canRead("medical-team")) {
+    const full = overview.counts.full;
+    add("availability", "Full training", full, overview.squad.length, full ? "availability" : "view", full ? "full" : "players", "Medical status");
+  }
   const checked = checkinsEnabled && reviewCheckins?.phase === "ready" && date <= today;
   if (checked) {
     const count = new Set(reviewCheckins.wellness.filter(r => ids.has(r.playerId) && r.date === date).map(r => r.playerId)).size;
-    add("Wellness",count,total,"view","checkins","Reports today");
+    add("wellness", "Wellness", count, total, "view", "checkins", count === total ? "All reported" : `${total - count} without a report`);
   }
   if (date <= today) {
-    const rows = teamPlayers.filter(p => gps.getActual(p.id,activity.id));
-    add("GPS",gps.status === "ready" ? rows.length : null,total,"view","data",gps.status === "ready" ? "Session coverage" : "Unavailable");
+    const linked = teamPlayers.filter(p => gps.getActual(p.id,activity.id)).length;
+    const missing = total - linked;
+    const note = gps.status !== "ready" ? "Unavailable" : missing ? `${missing} without linked data` : "All records linked";
+    add("gps", "GPS", gps.status === "ready" ? linked : null, total, "view", "data", note);
   } else {
     const planned = teamPlayers.filter(p => loadMetrics.every(m => Number.isFinite(planning.draft.getTargets(p.id,activity.id)?.[m.key])));
-    add("Player targets",planned.length,total,"open-review",selected,"All three measures");
+    add("targets", "Player targets", planned.length, total, "open-review", selected, "All three measures");
   }
   if (checked) {
     const source = reviewCheckins.activities.find(a => a.id === activity.id && a.date === date);
-    const ratings = sessionResponses(reviewCheckins,activity.id,teamPlayers,source).ratings;
-    add("RPE",[...ratings.values()].filter(Number.isInteger).length,ratings.size,
-      source ? "session-checkins" : "view",source ? selected : "checkins",ratings.size ? "Responses" : "No requests");
+    const {ratings, average} = sessionResponses(reviewCheckins, activity.id, teamPlayers, source);
+    const answered = [...ratings.values()].filter(Number.isInteger).length;
+    const pending = ratings.size - answered;
+    const note = pending ? `${pending} ${pending === 1 ? "reply" : "replies"} pending` :
+      average != null ? `Average ${Number(average.toFixed(1))} / 10` : "No requests";
+    add("rpe", "RPE", answered, ratings.size, source ? "session-checkins" : "view", source ? selected : "checkins", note);
   }
-  return tiles.length ? `<div class="pr-coverage-strip" aria-label="Daily coverage">${tiles.join("")}</div>` : "";
+  return `<section class="pr-coverage-strip" aria-label="Daily coverage">
+    <header><h3>Squad status</h3><span>${total} ${total === 1 ? "player" : "players"}</span></header>
+    ${rows.join("")}
+  </section>`;
 }
 
-export function agendaActions({planning, escape, today, date, reviewCheckins, checkinsEnabled}) {
-  const {review:{activity},teamPlayers,gps,draft} = planning;
-  if (!activity) return "";
-  const controls = [];
-  const measured = teamPlayers.filter(p => gps.getActual(p.id,activity.id)).length;
+export function agendaActions({planning, escape, today, date}) {
+  const {review:{activity},teamPlayers,draft} = planning;
+  if (!activity || date < today) return "";
   const missing = loadMetrics.map(m=>[m.short,teamPlayers.filter(p=>!Number.isFinite(draft.getTargets(p.id,activity.id)?.[m.key])).length]).filter(([,n])=>n);
-  if (date <= today && gps.status === "ready" && measured < teamPlayers.length)
-    controls.push(button("view","data",`<strong>Check GPS coverage</strong><small>${teamPlayers.length-measured} without linked data · check participation</small>`));
-  if (date >= today && missing.length)
-    controls.push(button("open-review",escape(activity.id),`<strong>Review the plan</strong><small>Missing targets · ${missing.map(([label,n])=>label+" "+n).join(" / ")}</small>`,`data-pr-date="${date}"`));
-  if (checkinsEnabled && reviewCheckins?.phase === "ready") {
-    const source = reviewCheckins.activities.find(a => a.id === activity.id && a.date === date);
-    const {ratings} = sessionResponses(reviewCheckins,activity.id,teamPlayers,source);
-    const waiting = [...ratings.values()].filter(r => !Number.isInteger(r)).length;
-    if (source && waiting) controls.push(button("session-checkins",escape(activity.id),
-      `<strong>Review responses</strong><small>${waiting} RPE ${waiting===1?"reply":"replies"} pending</small>`,`data-pr-date="${date}"`));
-  }
-  return controls.length ? `<div class="pr-attention">${controls.join("")}</div>` : "";
+  if (!missing.length) return "";
+  const review = button("open-review", escape(activity.id),
+    `<strong>Review the plan</strong><small>Missing targets · ${missing.map(([label,n])=>label+" "+n).join(" / ")}</small>`,
+    `data-pr-date="${date}"`);
+  return `<div class="pr-attention">${review}</div>`;
 }
 
 // Positions are groups from Squad, never a predicted or selected lineup.

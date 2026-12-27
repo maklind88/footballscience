@@ -1684,6 +1684,49 @@ test("Overview follows the selected day and session through review, comparison a
   expect(backend.writes).toEqual([]);
 });
 
+test("Overview puts the selected GPS output before the week and keeps the correct sample per measure", async ({ page }, testInfo) => {
+  const backend = {
+    records: [], writes: [], canEdit: true,
+    extraEvents: [{ id: "qa-tomorrow", date: "2026-11-26", type: "training", title: "Recovery" }],
+    gpsActuals: { status: "ready", rows: [
+      { playerId: "qa-player-a", activityId: "qa-training", sessionDurationMinutes: 82,
+        metrics: { distance: 6300, hml: 1300, maxSpeed: 29, accelerations: 22, hsr: 740, sprint: 129 }, comparable: ["distance"] },
+      { playerId: "qa-player-b", activityId: "qa-training",
+        metrics: { distance: 7462, hml: 980, maxSpeed: 30, decelerations: 26, hsr: 650, sprint: 138 }, comparable: ["distance"] },
+      { playerId: "qa-player-b", activityId: "qa-first", metrics: { distance: 9350 }, comparable: ["distance"] },
+    ] },
+    checkins(request, params, entries) {
+      return {players: entries[squadKey].players, linkedPlayerIds: ["qa-player-a"], activities: entries[scheduleKey].events,
+        wellness: [{playerId: "qa-player-a", date: day, score: 80}], rpe: []};
+    },
+  };
+  await page.setViewportSize({ width: 1470, height: 763 });
+  const room = await boot(page, {backend});
+  const readings = room.locator(".pr-reading");
+  await expect(readings.locator(":scope > dl dt")).toHaveText(["Distance", "GPS time", "HML", "Top speed"]);
+  await expect(readings.locator(":scope > dl dd:first-of-type")).toHaveText(["6.881 km", "82 min", "1140 m", "29.5 km/h"]);
+  await expect(readings.locator(":scope > dl dd:last-of-type")).toHaveText(["2 of 3 measured", "1 of 3 measured", "2 of 3 measured", "2 of 3 measured"]);
+  await expect(readings).not.toContainText("740 m");
+  await expect(readings).toContainText("2 on hold");
+  await expect(room.locator(".pr-day-key")).not.toContainText("Plan");
+  const status = room.getByRole("region", { name: "Daily coverage" });
+  await expect(status.getByRole("button", { name: /RPE/ })).toContainText("No requests");
+  await expect(status.getByRole("button", { name: /Wellness/ })).toContainText("2 without a report");
+  const gps = status.getByRole("button", { name: /GPS/ });
+  await expect(gps).toContainText("1 without linked data");
+  for (const width of [1470, 1024, 390, 320]) {
+    await page.setViewportSize({width, height: 763});
+    const measurement = await readings.boundingBox();
+    expect(measurement.y).toBeLessThan((await room.locator(".pr-week-plot").boundingBox()).y);
+    expect(await room.evaluate(root => root.scrollWidth - root.clientWidth)).toBeLessThanOrEqual(1);
+    if ([1470,390].includes(width)) await page.screenshot({path: testInfo.outputPath(`session-output-${width}.png`)});
+  }
+  await gps.click();
+  await expect(room.locator(".pr-quality .pr-panel-head")).toContainText("Midweek training");
+  await expect(room.getByRole("region", {name: "Speed zone review"})).toBeVisible();
+  expect(backend.writes).toEqual([]);
+});
+
 test("Unconfirmed HSR and sprint remain reviewable as source metres only for the active session", async ({ page }) => {
   await page.setViewportSize({width: 390, height: 844});
   const backend = {

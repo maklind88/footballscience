@@ -2,7 +2,7 @@ import { createLift } from "./performance-lift.mjs";
 import { validSchedule } from "./performance-schedule-source.mjs";
 import { isValidDate, shiftDate, weekDates } from "./performance-overview.mjs";
 
-export function mountLiftWorkspace({ root, params, getToken, escape, active, getEvents, getSessionType }) {
+export function mountLiftWorkspace({ root, params, getToken, escape, active, getLiftSquad, getEvents, getSessionType }) {
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York" }).format(new Date());
   const initial = params.get("performanceDate");
   let day = isValidDate(initial) ? initial : today;
@@ -21,7 +21,7 @@ export function mountLiftWorkspace({ root, params, getToken, escape, active, get
   const shell = root.firstElementChild;
   const date = shell.querySelector("[data-lift-date]");
   const editor = shell.querySelector("[data-pr-lift]");
-  const lift = createLift({ getToken, escape, active, openDate(next) { date.value = day = next; mount(); } });
+  const lift = createLift({ getToken, escape, active, getLiftSquad, openDate(next) { date.value = day = next; mount(); } });
 
   function mount() {
     const dates = weekDates(day);

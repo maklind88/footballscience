@@ -34,7 +34,7 @@ export function createPerformanceSurface(context) {
   const canOpenCheckins = () => Boolean(checkins && (context.canUseCheckins?.() ?? true));
   const canOpenLift = () => Boolean(context.getLoadPlanToken && context.canUseLift?.());
   const lift = createLift({
-    getToken: context.getLoadPlanToken, escape: context.escapeHtml,
+    getToken: context.getLoadPlanToken, escape: context.escapeHtml, getLiftSquad: context.getLiftSquad,
     active: () => isActive() && canOpenLift() && view === "lift" && scope === getScope(),
     openDate: next => { date = next; render(); },
   });

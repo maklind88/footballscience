@@ -47,7 +47,6 @@ export function createPerformanceSurface(context) {
     render();
   });
   let balance;
-  let overviewMetric = "distance";
   let coachPlayer = "";
   const sessionTools = createSessionTools(root);
   let trend = "distance";
@@ -98,7 +97,6 @@ export function createPerformanceSurface(context) {
       const requestedDate = context.initialLoadPlanDate;
       date = isValidDate(requestedDate) ? requestedDate : getToday();
       playerId = "";
-      overviewMetric = "distance";
       metric = "minutes";
       balance = { metric:"distance", match:false, group:"" };
       range = "7";
@@ -153,7 +151,7 @@ export function createPerformanceSurface(context) {
     const previousMatrix = root.querySelector(".pr-week-grid-wrap");
     const matrixScroll = previousMatrix ? { left: previousMatrix.scrollLeft, top: previousMatrix.scrollTop } : null;
     root.innerHTML = renderPerformanceRoom({
-      overview, sources, summary, measuredRange, date, today: getToday(), view, metric, overviewMetric, balance, trend, range, playerId, playerFilters, coachPlayer,
+      overview, sources, summary, measuredRange, date, today: getToday(), view, metric, overviewMetric: planning?.reviewMetric || "distance", balance, trend, range, playerId, playerFilters, coachPlayer,
       canRead: context.isSampleLoadPlan ? () => false : canRead,
       escape: context.escapeHtml, teamName: getTeamName(), teamLogo: getLogo(team || {}),
       liftEnabled: canOpenLift(),
@@ -220,7 +218,7 @@ export function createPerformanceSurface(context) {
         break;
       case "overview-metric":
         if (!["overview","coach"].includes(view) || !["distance", "hsr", "sprint"].includes(prValue)) return;
-        overviewMetric = prValue;
+        loadPlan?.setReviewMetric(prValue);
         break;
       case "overview-activity":
         if (!["overview","coach"].includes(view) || !loadPlan?.setMode("team") || !loadPlan.selectTeamView("review") ||
@@ -241,7 +239,6 @@ export function createPerformanceSurface(context) {
           } else if (loadPlan.setReviewSelection(prValue, false) !== prDate) return;
           date = prDate;
         }
-        if (prAction === "open-review" && view === "overview") loadPlan.setReviewMetric(overviewMetric);
         if (prAction === "open-targets" && (!prValue || !loadPlan.setReviewEditing(prValue))) return;
         view = "load-plan";
         break;
@@ -414,7 +411,9 @@ export function createPerformanceSurface(context) {
   root.addEventListener("change", (event) => {
     if (event.target.matches("[data-pr-group]") && isActive()) return filterRoster(root, playerFilters);
     if (!isActive()) return;
-    if (event.target.matches("[data-pr-date-picker]") && isValidDate(event.target.value)) {
+    if (view === "load-plan" && event.target.matches("[data-pr-week-measure]")) {
+      loadPlan?.setReviewMetric(event.target.value);
+    } else if (event.target.matches("[data-pr-date-picker]") && isValidDate(event.target.value)) {
       if ((view === "lift" && !lift.canLeave()) || (view === "gps-devices" && !register.canLeave())) {
         event.target.value = date;
         return;

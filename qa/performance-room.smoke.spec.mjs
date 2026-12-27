@@ -428,6 +428,11 @@ test("a single session connects daily coverage, volume, responses, rates and the
   await click("Week grid");
   await expect(room.getByLabel("Weekly measure")).toHaveValue("hsr");
   await expect(room.getByLabel("Weekly group")).toHaveValue("role-Midfielder");
+  await room.getByLabel("Weekly measure").selectOption("sprint");
+  await room.getByRole("button",{name:/Open Wed 25 session/}).click();
+  await expect(room.getByRole("button",{name:"Sprint",exact:true})).toHaveAttribute("aria-pressed","true");
+  await click("Week grid");
+  await expect(room.getByLabel("Weekly measure")).toHaveValue("sprint");
   await click("Alex Example");
   const session = room.getByLabel("Target session");
   await session.selectOption(await session.locator("option").filter({hasText:"Midweek"}).getAttribute("value"));

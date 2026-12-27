@@ -24,7 +24,7 @@ export function weekGrid({days,teamPlayers,escape}) {
         <select aria-label="Weekly group"><option value="">Whole squad</option><option value="out">Outfield</option>
           ${groups.map(g=>`<option value="role-${escape(g)}">${escape(g)}</option>`).join("")}
         </select>
-        <select aria-label="Weekly measure">${loadMetrics.map(m=>`<option value="${m.key}">${m.short} · ${m.unit}</option>`).join("")}</select>
+        <select aria-label="Weekly measure" data-pr-week-measure>${loadMetrics.map(m=>`<option value="${m.key}">${m.short} · ${m.unit}</option>`).join("")}</select>
         <select aria-label="Weekly coverage"><option value="">All players</option><option value="planned">With targets</option>
           <option value="missing">Missing targets</option><option value="paired">Plan &amp; GPS</option><option value="complete">Complete GPS</option>
         </select>
@@ -93,7 +93,7 @@ export function mountWeekSheet(root,planning,choices) {
     sheet.querySelector("[data-pr-results]").innerHTML = renderSheet(planning,values);
   };
   for (const field of fields) {
-    const value = choices.get(field.getAttribute("aria-label"));
+    const value = field.matches("[data-pr-week-measure]") ? planning.reviewMetric : choices.get(field.getAttribute("aria-label"));
     if ([...field.options].some(o=>o.value===value)) field.value=value;
     field.onchange = refresh;
   }

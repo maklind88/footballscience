@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { normalizeClipDrawings, normalizeTrack, MAX_CLIP_DRAWINGS, drawingPauseSeconds, trackAt, adjustTrack, pickTrack } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.model.js";
+import { normalizeClipDrawings, normalizeTrack, MAX_CLIP_DRAWINGS, drawingPauseSeconds, trackAt, tracksAt, adjustTrack, pickTrack } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.model.js";
 import { playerDrawingExport } from "../src/modules/video-analysis/services/playerDrawingExport.js";
 import { playerPatch, followPlayer } from "../src/modules/video-analysis/services/clipPlayerFollow.js";
 import { pitchSeparation, projectPlayers } from "../src/modules/video-analysis/timeline/timeline.clip-pitch.js";
@@ -46,6 +46,44 @@ test("a hidden player needs two consistent observations, not an opponent or two 
   expect(frame(320,[])).toBeNull();
   expect(frame(400,[1])).toBeNull();
   expect(frame(480,[2])?.[0]).toBeCloseTo(50.2,1);
+});
+
+test("identical shirts crossing in opposite directions cannot swap or continue on one remaining body",()=>{
+  for(const dir of [-1,1]) for(const leaves of [false,true]){
+    const patch=playerPatch(1000,600,{cx:50-3*dir,cy:50,rx:1.2,ry:4});
+    let step=0, left, top, last=0;
+    const ctx={clearRect(){},drawImage(_,x,y){left=-x;top=-y;},getImageData(_,__,w,h){
+      const data=new Uint8ClampedArray(w*h*4);
+      const dx=dir*(step*3-30);
+      for(let j=0;j<h;j++) for(let i=0;i<w;i++) {
+        const x=i+left-500, y=j+top-300;
+        const onPlayer=Math.abs(x-dx)<6 && (!leaves || step<10);
+        const onOther=Math.abs(x+dx)<6;
+        const jersey=Math.abs(y)<14 && (onPlayer || onOther);
+        data.set(jersey ? [28,49,190,255] : [45,125,40,255],4*(j*w+i));
+      }
+      return {data};
+    }};
+    for(;step<=18;step++) {
+      const dt=(step-last)*65;
+      if(dt>650) break;
+      const p=patch.read(ctx,null,dt,dt>65);
+      if(p) last=step;
+      if(step===10 || (step>10 && leaves)) expect(p).toBeNull();
+      if(step>=15 && !leaves) expect(p?.[0]).toBeCloseTo(50+dir*(step*3-30)/10,1);
+    }
+    if(!leaves) expect(last).toBe(18);
+  }
+});
+
+test("rings and distance inputs suppress a collision and recover stable IDs on seek",()=>{
+  const tracks=[1,-1,3].map(dir=>({geometry:{rx:2,ry:5},atMs:100,
+    points:[[0,50-3*dir,40],[100,dir===3?41:50,40],[200,50+3*dir,40]]}));
+  const overlap=tracksAt(tracks,200);
+  expect(overlap.hidden).toEqual([0,1]);
+  expect(overlap.active.map(t=>t.id)).toEqual([2]);
+  expect(pickTrack(tracks,{x:50,y:40},200)).toBeUndefined();
+  for(const t of [300,100,300]) expect(tracksAt(tracks,t).active.map(t=>t.id)).toEqual([0,1,2]);
 });
 
 // Exercise the real matcher and source clock with a deterministic video

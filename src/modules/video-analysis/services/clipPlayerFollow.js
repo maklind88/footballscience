@@ -1,3 +1,5 @@
+import { playerCrossing } from "./playerCrossing.js";
+
 export const MAX_TRACK_GAP_MS = 650;
 const normalRate=2.5, maxRetries=3;
 
@@ -10,6 +12,7 @@ export function playerPatch(width, height, geometry) {
   const halfH = Math.max(7, Math.min(23, Math.round(geometry.ry * h * .008)));
   const padding = 34;
   const cropWidth = 2*(padding+halfW)+3, cropHeight = 2*(padding+halfH)+3;
+  const crossing=playerCrossing(cropWidth,cropHeight,halfH);
   const offsets = [];
   for (let y = -halfH; y <= halfH; y += Math.ceil(halfH/8)) {
     for (let x = -halfW; x <= halfW; x += Math.ceil(halfW/5)) {
@@ -67,6 +70,8 @@ export function playerPatch(width, height, geometry) {
       originalColor = recentColor = shirt(data,0,0);
       return Boolean(anchor);
     }
+    const match=crossing.inspect(data,cx+shiftX,cy+shiftY,dt,recovering);
+    if(match===null) return false;
     const range = recovering ? Math.min(padding,halfW*2+6) : Math.min(padding, Math.max(12, Math.ceil(dt*.22)));
     const predictedX = vx*dt-shiftX, predictedY = vy*dt-shiftY;
     let best = .32, dx, dy, used = 0;
@@ -105,6 +110,25 @@ export function playerPatch(width, height, geometry) {
       }
       if (quality > best) { best = quality; dx=x; dy=y; }
     }
+    if(match) {
+      const x=match.dx, y=match.dy;
+      const u=cx+shiftX+x, v=cy+shiftY+y;
+      if(Math.abs(x)>padding || Math.abs(y)>padding || u<halfW || v<halfH || u>=w-halfW || v>=h-halfH) return false;
+      // Keep matching vertical motion while the shirt fixes the horizontal
+      // coordinate. Do not train the template on the intervening frames.
+      if(match.guide) for(let j=-3;j<=3;j++) score(x,j);
+      const row=best>.55 ? dy : y;
+      const next=sample(data,4*(row*cropWidth+x));
+      if(!next) return false;
+      recent=next;
+      recentColor=shirt(data,x,row);
+      uncertain=0;
+      vx=(x+shiftX)/dt;
+      vy=(row+shiftY)/dt;
+      cx+=x+shiftX;
+      cy+=row+shiftY;
+      return true;
+    }
     for (let y=-range;y<=range;y+=2) for (let x=-range;x<=range;x+=2) score(x,y);
     // The coarse grid can miss the centre on odd-sized frame steps.
     const px = Math.round(predictedX), py = Math.round(predictedY);
@@ -120,6 +144,8 @@ export function playerPatch(width, height, geometry) {
           Math.hypot((dx-candidates[i])/halfW,(dy-candidates[i+1])/halfH) > 1.12) return false;
       }
     }
+    if(!recovering && crossing.center!==undefined && Math.abs(dx-crossing.center)<halfW*.8)
+      dx=Math.round((dx+2*crossing.center)/3);
     const color=shirt(data,dx,dy);
     if (difference(color,originalColor)>110 && difference(color,recentColor)>90) return false;
     if (recovering) {
@@ -151,14 +177,16 @@ export function playerPatch(width, height, geometry) {
 
   return {
     cropWidth, cropHeight,
+    get crossing(){return crossing.motion!==undefined;},
     read(ctx, video, dt, recovering=false) {
-      const shiftX=recovering ? Math.round(vx*dt) : 0;
+      const shiftX=recovering ? Math.round((crossing.motion??vx)*dt) : 0;
       const shiftY=recovering ? Math.round(vy*dt) : 0;
       ctx.clearRect(0,0,cropWidth,cropHeight);
       ctx.drawImage(video, (cropWidth-1)/2-cx-shiftX, (cropHeight-1)/2-cy-shiftY, w, h);
       const pixels = ctx.getImageData(0,0,cropWidth,cropHeight).data;
       const prior=pending;
       const found=observe(smooth(pixels),dt,recovering,shiftX,shiftY);
+      if(found) crossing.accept(smoothed,cx,cy,dt);
       if (found || pending===prior) pending=undefined;
       return found ? [cx*100/w, cy*100/h] : null;
     },
@@ -216,7 +244,14 @@ export async function followPlayer(video, geometry, atMs, durationMs, signal, pr
         if (elapsed-lastSample >= (fineUntil ? 30 : 60)) {
           let position;
           try { position = patch.read(ctx,scan,dt,hidden); } catch { return fail(); }
-          if (!position && !hidden && !fineUntil && retries<maxRetries) return retry();
+          if (!position && !hidden && !fineUntil) {
+            if (patch.crossing) {
+              // Sample the separation densely without seeking back into
+              // the overlap or slowing the coach's visible video.
+              fineUntil=elapsed;
+              scan.playbackRate=1;
+            } else if(retries<maxRetries) return retry();
+          }
           lastSample=elapsed;
           if (position) appendObservation(points,elapsed,position,hidden);
           hidden=!position;

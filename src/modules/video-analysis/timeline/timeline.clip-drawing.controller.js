@@ -1,6 +1,6 @@
 import { geometryFromDrag, pointerPercent } from "../services/presentationLayerGeometryService.js";
 import { containedVideoRect } from "./timeline.player-pair.geometry.js";
-import { MAX_CLIP_DRAWINGS, drawingPauseSeconds, trackAt, pickTrack, adjustTrack } from "./timeline.clip-drawing.model.js";
+import { MAX_CLIP_DRAWINGS, drawingPauseSeconds, tracksAt, pickTrack, adjustTrack } from "./timeline.clip-drawing.model.js";
 import { followPlayer } from "../services/clipPlayerFollow.js";
 import { createClipPitch } from "./timeline.clip-pitch.js";
 import { clipDrawingMarkup } from "./timeline.clip-drawing.view.js";
@@ -93,7 +93,7 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
       controls.querySelector("[data-drawing-motion]").hidden = tool !== "track";
       options.hidden = tool !== "track";
       pitch?.showOptions(editing,tracks);
-      adjust.disabled = !editing || !tracks.some(item => trackAt(item, atMs));
+      adjust.disabled = !editing || !tracksAt(tracks,atMs).active.length;
       adjust.setAttribute("aria-pressed",String(adjusting));
       svg.classList.toggle("is-adjusting", adjusting);
       if (visible.length) duration.value = String(drawingPauseSeconds(visible[0].pauseSeconds));
@@ -121,12 +121,7 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
   }
 
   function renderOverlay(visible,tracks,atMs,replaced) {
-    const hidden = [];
-    const active = tracks.flatMap((item,id) => {
-      const current = item!==replaced && trackAt(item,atMs);
-      if (!current && item!==replaced && atMs>item.atMs && atMs<item.atMs+item.points.at(-1)[0]) hidden.push(id);
-      return current ? [{...current,id}] : [];
-    });
+    const {active,hidden}=tracksAt(tracks,atMs,replaced);
     const extra = pitch?.render(active,rect,hidden) || "";
     const markup = rect && (visible.length || active.length) ? clipDrawingMarkup([...visible,...active], rect)+extra : "";
     if (markup !== lastMarkup) { svg.innerHTML = markup; lastMarkup = markup; }

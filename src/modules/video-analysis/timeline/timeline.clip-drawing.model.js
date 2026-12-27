@@ -37,11 +37,29 @@ export function trackAt(item, atMs) {
   return { ...item, geometry: { ...item.geometry, cx: x + (x2-x)*ratio, cy: y + (y2-y)*ratio } };
 }
 
+// Resolve once for rings, distances, pitch markers and correction hit tests.
+// Preserve track indices: measurements refer to the original pair of IDs.
+export function tracksAt(tracks,atMs,replaced) {
+  const hidden = [];
+  const candidates = tracks.flatMap((item,id) => {
+    if (item===replaced) return [];
+    const current=trackAt(item,atMs);
+    if (!current && atMs>item.atMs && atMs<item.atMs+item.points.at(-1)[0]) hidden.push(id);
+    return current ? [{...current,id}] : [];
+  });
+  const active=candidates.filter(({id,geometry:a})=>{
+    const overlaps=candidates.some(({id:other,geometry:b})=>other!==id &&
+      Math.abs(a.cx-b.cx)<Math.min(a.rx,b.rx)*.65 && Math.abs(a.cy-b.cy)<Math.min(a.ry,b.ry)*.5);
+    if(overlaps) hidden.push(id);
+    return !overlaps;
+  });
+  return {active,hidden};
+}
+
 export function pickTrack(tracks, point, atMs) {
   let hit, best = 1.2;
-  for (const item of tracks) {
-    const current = trackAt(item, atMs);
-    if (!current) continue;
+  for (const current of tracksAt(tracks,atMs).active) {
+    const item=tracks[current.id];
     const { cx, cy, rx, ry } = current.geometry;
     const distance = Math.hypot((point.x-cx)/rx, (point.y-cy)/ry);
     if (distance < best) { hit = { item, geometry:current.geometry }; best = distance; }

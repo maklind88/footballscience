@@ -13,7 +13,7 @@ function source(state,video){
 }
 
 function startSession(run,original,active){
-  let worker,pending=false,raf,stopped=false,lastSlot=-1;
+  let worker,pending=false,timer,stopped=false,lastSlot=-1;
   const sampled=new Set();
   const session={
     ...original,active,watched:0,error:"",video:null,progress:0,
@@ -26,7 +26,7 @@ function startSession(run,original,active){
   function update(){session.onchange?.();}
   function dispose(){
     stopped=true;
-    if(raf!=null)session.video.cancelVideoFrameCallback(raf);
+    clearTimeout(timer);
     cancel();
     session.dialog?.close();
     session.result=null;
@@ -93,28 +93,33 @@ function startSession(run,original,active){
   }
   function observe(){
     const video=session.video;
-    if(stopped || run.analysisOff || raf!=null || video.paused || video.ended ||
-      !video.requestVideoFrameCallback || !globalThis.VideoFrame)return;
-    raf=video.requestVideoFrameCallback((_,{mediaTime})=>{
-      raf=null;
+    if(stopped || run.analysisOff || timer!=null || video.paused || video.ended || !globalThis.VideoFrame)return;
+    // Do not subscribe to every compositor frame. A tag can scroll the video
+    // offscreen on narrow layouts; sampling must not force extra presentations.
+    const toNextSlot=200-(video.currentTime*1000+100)%200;
+    const delay=Math.max(35,Math.min(195,toNextSlot/Math.max(.5,video.playbackRate)));
+    timer=setTimeout(()=>{
+      timer=null;
       if(stopped || video!==session.video || video.paused || video.ended || run.analysisOff)return;
       observe();
-      const ms=Math.round(mediaTime*1000),slot=Math.floor(ms/200);
+      const ms=Math.round(video.currentTime*1000),slot=Math.floor(ms/200);
       if(session.busy || pending || slot===lastSlot || sampled.has(slot) || video.seeking ||
         video.readyState<2 || video.currentSrc!==video.src || !current() ||
         !(ms>=0 && ms<Math.round(video.duration*1000) && video.duration<=14400))return;
       lastSlot=slot;
       try{
+        // VideoFrame's default timestamp can refer to a different timebase.
+        // Use the active original's media clock, excluding seeks above.
         const frame=new VideoFrame(video,{timestamp:ms*1000});
         pending=true;
         request({type:"frame",frame,ms,training:original.training},[frame]);
       }catch{fail("Playback samples unavailable in this browser.");}
-    });
+    },delay);
   }
   function attach(video){
     if(session.video!==video){
-      if(raf!=null)session.video.cancelVideoFrameCallback(raf);
-      raf=null;
+      clearTimeout(timer);
+      timer=null;
       session.video=video;
     }
     observe();

@@ -1,5 +1,5 @@
 import { createMedicalRuntimeActivitySelectors } from "../medical/medical-runtime-activity-selectors.mjs";
-import { selectPerformanceSquadPlayers } from "./performance-squad-roster.mjs";
+import { isReportingPlayer, selectPerformanceSquadPlayers } from "./performance-squad-roster.mjs";
 import { createArchivedPlayerVisibility } from "../squad/archived-player-visibility.mjs";
 import { validSchedule } from "./performance-schedule-source.mjs";
 
@@ -38,7 +38,7 @@ export function createPerformancePlatformAdapter(context) {
     const hasSchedule = canRead("schedule");
     const squad = canRead("player-profiles") ? getSquad() : null;
     const isArchived = createArchivedPlayerVisibility(squad);
-    const players = selectPerformanceSquadPlayers(squad).filter(player => player.name && !isArchived(player))
+    const players = selectPerformanceSquadPlayers(squad).filter(player => player.name && isReportingPlayer(player) && !isArchived(player))
       .map(({ id, name, number, position, roleGroup }) => ({ id, name, number, position, roleGroup }));
 
     return {

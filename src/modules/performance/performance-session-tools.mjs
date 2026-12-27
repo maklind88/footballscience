@@ -1,5 +1,7 @@
+import { mountReuse } from "./performance-reuse.mjs";
+import { mountWeekSheet } from "./performance-week-sheet.mjs";
 import { mountDose } from "./performance-training.mjs";
-import { measures, valueLabel } from "./performance-session-comparison.mjs";
+import { measures, valueLabel, renderComparisonTable } from "./performance-session-comparison.mjs";
 import { staffComparison } from "./performance-internal-load.mjs";
 import { gpsSummaryMetrics } from "./performance-week-gps.mjs";
 
@@ -63,7 +65,41 @@ export function sessionTools(context, ratings) {
 // Keep the chart and the comparison table on the same group across rerenders.
 export function createSessionTools(root) {
   let position = "";
+  const choices = new Map();
+  const comparisonIds = new Set();
   function mount(planning) {
+    const body = root.querySelector("[data-pr-comparison-body]");
+    if (body) {
+      const {teamPlayers:players} = planning;
+      for (const id of comparisonIds) if (!players.some(p=>p.id===id)) comparisonIds.delete(id);
+      const refresh = (open,focus) => {
+        if (open || comparisonIds.size) body.innerHTML = renderComparisonTable({...planning,players,comparisonIds});
+        const box = body.querySelector("[data-pr-custom]");
+        box.open = open;
+        box.onchange = e => {
+          const {checked,value} = e.target;
+          if (checked) comparisonIds.add(value);
+          else comparisonIds.delete(value);
+          position = comparisonIds.size ? "Selection" : "";
+          refresh(true,value);
+        };
+        box.querySelector("button").onclick = () => {
+          comparisonIds.clear();
+          position = "";
+          refresh(true);
+        };
+        if (open) ([...box.querySelectorAll("input")].find(el=>el.value===focus) || box.querySelector("summary")).focus({preventScroll:true});
+        mountControls(root,choices);
+        mountPosition();
+      };
+      refresh(false);
+    }
+    mountReuse(root,planning);
+    mountDose(root,planning);
+    mountWeekSheet(root,planning,choices);
+    if (!body) mountControls(root,choices);
+  }
+  function mountPosition() {
     const filter = root.querySelector("[data-pr-position]");
     if (filter) {
       if (![...filter.options].some(o => o.value === position)) position = "";
@@ -77,18 +113,21 @@ export function createSessionTools(root) {
       filter.onchange = update;
       update();
     }
-    mountDose(root,planning);
-    mountControls(root);
+
   }
-  return {mount, reset() { position = ""; }};
+  return {mount, reset() { choices.clear(); comparisonIds.clear(); position = ""; }};
 }
 
-function mountControls(root) {
+function mountControls(root,choices) {
   for (const select of root.querySelectorAll("[data-pr-choice]")) {
+    const key = select.getAttribute("aria-label");
+    if ([...select.options].some(o=>o.value===choices.get(key))) select.value=choices.get(key);
     select.onchange = () => {
+      choices.set(key,select.value);
       for (const el of select.closest("[data-pr-switch]").querySelectorAll("[data-pr-display]"))
         el.hidden = el.dataset.prDisplay!==select.value;
     };
+    select.onchange();
   }
   const input = root.querySelector("[data-pr-duration]");
   if (input) input.oninput = () => {

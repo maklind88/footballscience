@@ -96,8 +96,8 @@ function analysis(context, metric, comparison) {
   const values = comparison.count
     ? stat("Plan", formatGpsValue(comparison.plan, metric)) + stat("GPS", formatGpsValue(comparison.actual, metric)) +
       stat("Difference", deltaText(comparison.actual, comparison.plan, metric))
-    : planned.length ? stat("Session plan avg", formatGpsValue(planAverage, metric))
-      : measured.length ? stat("Session GPS avg", formatGpsValue(measuredAverage, metric)) : "";
+    : planned.length ? stat(planned.length===1?"Individual plan":"Session plan avg", formatGpsValue(planAverage, metric))
+      : measured.length ? stat(measured.length===1?"Individual GPS":"Session GPS avg", formatGpsValue(measuredAverage, metric)) : "";
   const coverage = comparison.count ? `${comparison.count} of ${players.length} players comparable`
     : planned.length ? `${planned.length} of ${players.length} players planned`
       : measured.length ? `${measured.length} of ${players.length} players measured` : "No player targets";
@@ -109,7 +109,7 @@ function analysis(context, metric, comparison) {
     ${values}
     <div class="pr-session-coverage">
       <strong>${coverage}</strong>
-      <span>${comparison.count ? "Average per player" : explanation}</span>
+      <span>${comparison.count===1 ? "One individual comparison" : comparison.count ? "Average per player" : explanation}</span>
       ${unconfirmed ? '<button type="button" class="pr-link" data-pr-action="view" data-pr-value="data">Check zones ›</button>' : ""}
     </div>
     <details class="pr-average-detail">
@@ -234,8 +234,8 @@ export function renderSessionComparison(context) {
     ${day.activities.map((item) => item.id === activity.id ? `<strong>${escape(title(item))}</strong>` : activityButton(item, title(item), escape)).join("")}
     </div>` : "";
   return `<section class="pr-session-comparison" aria-label="Squad GPS comparison">
-    ${strip}${activities}${renderComparisonTable({
+    ${strip}${activities}<div data-pr-comparison-body>${renderComparisonTable({
       ...context, players: teamPlayers, selected: teamPlayers.find(({ id }) => id === selected?.id) ?? teamPlayers[0],
-    })}
+    })}</div>
   </section>`;
 }

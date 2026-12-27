@@ -130,13 +130,13 @@ async function readRpeActivities(from, end, { readState = readSnapshot, readMinu
 }
 
 async function readPerformanceSources(week, end, readState = readSnapshot, { squadOnly = true, includeHome = false } = {}) {
-  const [squad, schedule, { selectActivePerformanceProfiles, selectPerformanceSquadPlayers, positionLabel }] = await Promise.all([
+  const [squad, schedule, { selectActivePerformanceProfiles, selectPerformanceSquadPlayers, isReportingPlayer, positionLabel }] = await Promise.all([
     readRosterState(readState), readScheduleActivities(week, end, readState),
     import("../../src/modules/performance/performance-squad-roster.mjs"),
   ]);
 
   const activities = schedule.filter(({ type }) => activityTypes.has(type));
-  const squadPlayers = selectPerformanceSquadPlayers(squad);
+  const squadPlayers = selectPerformanceSquadPlayers(squad).filter(player => !squadOnly || isReportingPlayer(player));
   const players = squadOnly ? squadPlayers : selectActivePerformanceProfiles(squad);
   const squadPlayerIds = new Set(squadPlayers.map(({ id }) => id));
   const playerKeys = players.map(({ id }) => `player:${id}`);

@@ -24,6 +24,13 @@ export function createPlayerReference(read) {
     }
     for (const metric of loadMetrics) {
       const cell = host.querySelector(`[data-pr-reference-key="${metric.key}"]`);
+      if (cell) for (const type of ["training","recovery","match"]) {
+        const stat = history.byType?.[type]?.[metric.key];
+        if (stat?.count >= history.minimumSessions && Number.isFinite(stat.average) && stat.average >= 0) {
+          cell.dataset[type] = String(stat.average);
+          cell.dataset[type+"Count"] = String(stat.count);
+        }
+      }
       const value = history.metrics[metric.key];
       if (!cell || !Number.isSafeInteger(value?.count) || value.count < history.minimumSessions
         || !Number.isFinite(value.average) || value.average < 0) continue;
@@ -55,7 +62,7 @@ export function createPlayerReference(read) {
       detail.append(hint);
       host.append(detail);
     }
-    note.textContent = `Per session · ${dateLabel(history.from)} – ${dateLabel(history.through)}. Saved player values take priority, then combined GPS history (${history.minimumSessions}+ sessions), position and team.`;
+    note.textContent = `Per session · ${dateLabel(history.from)} – ${dateLabel(history.through)}. Overview uses player values, then all GPS sessions (${history.minimumSessions}+), position and team. Session targets use separate references by activity type.`;
   }
 
   function mount(container, week) {

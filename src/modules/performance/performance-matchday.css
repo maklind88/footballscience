@@ -10,8 +10,8 @@
   background:var(--pr-text); color:var(--pr-bg); padding:10px 17px; border-radius:10px; font-weight:600;
 }
 .pr-room .pr-coverage-strip {
-  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); padding:22px 0;
-  margin-top:12px; border-block:1px solid var(--pr-line);
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); padding:11px 0;
+  margin-top:0; border-bottom:1px solid var(--pr-line);
 }
 #performanceWorkspace .pr-coverage-strip button, #performanceWorkspace .pr-attention button {
   display:grid; background:transparent; text-align:start; color:var(--pr-text); border:0; height:auto; gap:5px;

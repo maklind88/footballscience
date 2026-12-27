@@ -42,7 +42,7 @@ function sessionMetrics({ planning, today }, activity) {
       useGps && targets.length && !summary.count
         ? `<small>Plan ${formatGpsValue(mean(targets), metric)} · ${targets.length} unpaired</small>`
         : "";
-    return `<div><dt>${metric.short}${!useGps && count && hasGps ? " · Plan" : ""}</dt><dd>${value}</dd><dd>${coverage}</dd>
+    return `<div><dt>${metric.short}${!useGps && count && hasGps ? " · Plan" : ""}</dt><dd>${value}</dd><dd>${coverage}${count===1 && teamPlayers.length>1?" · individual":""}</dd>
       ${held && count ? `<small>${held} on hold</small>` : ""}${pair || target}</div>`;
   });
   const noGps =
@@ -56,7 +56,7 @@ function sessionMetrics({ planning, today }, activity) {
     hasPlan, hasGps,
     html: `${
       hasPlan || hasGps
-        ? `<div class="pr-reading"><h3>${hasGps ? "Session GPS" : "Session targets"} <span>Average per player</span></h3>
+        ? `<div class="pr-reading"><h3>${hasGps ? "Session GPS" : "Session targets"} <span>Average per player · counts per measure</span></h3>
     <dl>${figures.join("")}</dl></div>`
         : ""
     }
@@ -127,7 +127,8 @@ export function renderWeekPlot({ planning, date, escape, overviewMetric }) {
   const caption = ({ plan, gps, planned, measured }) =>
     [describe("Plan", plan, planned), describe("GPS", gps, measured)].filter(Boolean).join(" / ");
   const columns = days.map((day, index) => {
-    const { plan, gps } = series[index];
+    const { plan, gps, planned, measured } = series[index];
+    const sample = metric && planned !== measured && planned && measured ? `Plan ${planned} · GPS ${measured}` : "";
     const label = [dateLabel(day.date), ...day.activities.map((a) => a.title || a.type), caption(series[index])]
       .filter(Boolean)
       .join(", ");
@@ -135,7 +136,7 @@ export function renderWeekPlot({ planning, date, escape, overviewMetric }) {
     const number = Number.isFinite(value) ? (metric ? formatLoad(value, metric) : value) : "";
     return `<button type="button" data-pr-action="day" data-pr-value="${day.date}" data-pr-focus="day:${day.date}" aria-pressed="${day.date === date}"
       aria-label="${escape(label)}" title="${escape(label)}">
-      ${known ? `<span class="pr-day-amount" data-measured="${Number.isFinite(gps)}">${number}</span>` : ""}
+      ${known ? `<span class="pr-day-amount" data-measured="${Number.isFinite(gps)}">${number}${sample?`<small class="pr-plot-n">${sample}</small>`:""}</span>` : ""}
       ${chart ? `<span class="pr-day-bars">${bar("plan", plan)}${bar("gps", gps)}</span>` : ""}
       <span class="pr-day-weekday">${dateLabel(day.date, { weekday: "short" })}</span><b>${dateLabel(day.date, { day: "numeric" })}</b>
       <small>${day.activities.some((a) => a.type === "match") ? "Match" : escape(day.matchContext || (day.activities.length ? "Session" : ""))}</small>

@@ -55,6 +55,16 @@ test("only saved eligible training and matches can produce an automatic prompt",
   }
 });
 
+test("Performance reporting excludes sandbox profiles without removing portal access", async () => {
+  const roster = { players: [{ id:"test", name:"Test Spelare" }, { id:"staff-test", isTestPlayer:true }, { id:"active", name:"Player" }] };
+  const read = async key => ({ value: JSON.stringify(key==="football-player-profiles-v1"?roster:{events:[training]}) });
+  const staff = await performanceSources.readPerformanceSources(week,end,read);
+  expect([...staff.squadPlayerIds]).toEqual(["active"]);
+  expect(staff.subjectKeys.has("player:test")).toBe(false);
+  const portal = await performanceSources.readPerformanceSources(week,end,read,{squadOnly:false});
+  expect(portal.players.map(p=>p.id)).toEqual(["test","staff-test","active"]);
+});
+
 test("automatic RPE uses regular Squad membership while the portal keeps other active profiles", async () => {
   const roster = { players: [
     { id: "squad", rosterType: "squad" }, { id: "legacy-player" }, { id: "other", rosterType: "training-guest" },

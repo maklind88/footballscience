@@ -12,7 +12,7 @@ import { renderGpsHistory } from "./performance-gps-history.mjs";
 import { renderAnalysis } from "./performance-analysis.mjs";
 import { renderPlayers, trainingWeek } from "./performance-players.mjs";
 import { loadMetrics } from "./performance-load-plan.mjs";
-import { formatGpsValue } from "./performance-week-gps.mjs";
+import { formatGpsValue, deltaText } from "./performance-week-gps.mjs";
 import { referenceStrip, renderLoadPlanning } from "./performance-load-plan-renderer.mjs";
 
 export const performanceViews = Object.freeze({
@@ -157,12 +157,20 @@ function playerTraining({ planning, date, escape }, player) {
   const { draft } = planning;
   const { plan, measured } = trainingWeek(planning, date).totals(player.id);
   return `<h3>Training week</h3>
-    <table class="pr-brief-table"><thead><tr><th>Measure</th><th>Plan</th><th>GPS to date</th></tr></thead>
+    <table class="pr-brief-table"><thead><tr><th>Measure</th><th>Plan</th><th>GPS to date</th><th>Matched Δ</th></tr></thead>
     <tbody>${loadMetrics.map(metric => {
       const cell = data => `<td>${formatGpsValue(data.total, metric)}<small>${data.count} ${data.count === 1 ? "session" : "sessions"}</small></td>`;
-      return `<tr><th scope="row">${metric.short}</th>${cell(plan[metric.key])}${cell(measured[metric.key])}</tr>`;
+      const paired = planning.days.flatMap(d=>d.activities).filter(a=>a.type!=="match" && a.date<=date).flatMap(a=>{
+        const target = draft.getTargets(player.id,a.id)?.[metric.key];
+        const row = planning.gps.getActual(player.id,a.id);
+        const actual = row?.metrics?.[metric.key];
+        return Number.isFinite(target) && Number.isFinite(actual) && row.comparable?.includes(metric.key) ? [actual-target] : [];
+      });
+      const gap = paired.length ? deltaText(paired.reduce((sum,v)=>sum+v,0),0,metric) : "—";
+      return `<tr><th scope="row">${metric.short}</th>${cell(plan[metric.key])}${cell(measured[metric.key])}
+        <td>${gap}<small>${paired.length} matched</small></td></tr>`;
     }).join("")}</tbody></table>
-    <p class="pr-footnote">Training and recovery only. Totals exclude missing values and unconfirmed speed zones.</p>
+    <p class="pr-footnote">Training and recovery only. Differences use only sessions with both a target and verified GPS.</p>
     ${referenceStrip(draft.getReference(player), player.id, escape)}`;
 }
 

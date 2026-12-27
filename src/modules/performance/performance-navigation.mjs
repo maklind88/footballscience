@@ -1,9 +1,9 @@
 const sections = [
   ["overview", "Overview", ["overview", "checkins", "exposure", "session"]],
   ["load-plan", "Microcycle", ["load-plan", "microcycle", "drills", "balance", "method"]],
-  ["lift", "Lift", ["lift"]],
   ["players", "Players", ["players", "player", "positions", "testing"]],
   ["season", "Analysis", ["season"]],
+  ["lift", "Lift", ["lift"]],
 ];
 
 export function navigation(ctx, action) {
@@ -15,7 +15,7 @@ export function navigation(ctx, action) {
     ? ""
     : sections
         .filter(([key]) => key !== "load-plan" || loadPlanningEnabled)
-        .filter(([key]) => key !== "lift" || ctx.liftEnabled)
+        .filter(([key]) => key !== "lift")
         .map(([key, label]) => action(escape, "view", key, label, key === active ? ' aria-current="page"' : ""))
         .join("");
   const secondary = {
@@ -70,5 +70,6 @@ export function navigation(ctx, action) {
     coach ? "Exit coach view" : "Coach view",
     ` class="pr-coach-toggle" aria-pressed="${coach}"`,
   );
-  return { primary:primary + data, links: coach ? "" : options + plans, tools:toggle };
+  const lift = !coach && ctx.liftEnabled ? action(escape,"view","lift","Lift",` class="pr-lift-link"${active==="lift"?' aria-current="page"':""}`) : "";
+  return { primary:primary + data + lift, links: coach ? "" : options + plans, tools:toggle };
 }

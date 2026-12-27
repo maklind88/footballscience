@@ -32,7 +32,7 @@ export function referenceStrip(reference, id, escape) {
     ${loadMetrics.map((metric) => {
       const resolved = reference[metric.key];
       return `<div><dt>${metric.short} reference</dt>
-        <dd data-pr-base="${metric.key}" data-pr-value="${resolved?.value ?? ""}"${resolved?.source === "Player" ? "" : ` data-pr-reference-key="${metric.key}"`}>${resolved ? `${formatLoad(resolved.value, metric)} ${metric.unit} <small>${resolved.source}</small>` : "Not set"}</dd></div>`;
+        <dd data-pr-base="${metric.key}" data-pr-fallback="${resolved?.value ?? ""}" data-pr-origin="${escape(resolved?.source || "")}" data-pr-value="${resolved?.value ?? ""}"${resolved?.source === "Player" ? "" : ` data-pr-reference-key="${metric.key}"`}>${resolved ? `${formatLoad(resolved.value, metric)} ${metric.unit} <small>${resolved.source}</small>` : "Not set"}</dd></div>`;
     }).join("")}
   </dl><p class="pr-footnote" data-pr-reference-note></p></div>`;
 }
@@ -129,7 +129,7 @@ export function renderLoadPlanning(context) {
   const activities = days.flatMap(day => day.activities);
   const coverage = context.teamPlayers.filter(player => activities.some(activity =>
     loadMetrics.some(({ key }) => Number.isFinite(context.draft.getTargets(player.id, activity.id)?.[key])))).length;
-  const saved = coverage ? `${coverage} of ${context.teamPlayers.length} players with targets` : "No player targets set";
+  const saved = coverage ? `${coverage} of ${context.teamPlayers.length} players with at least one target` : "No player targets set";
   const label = persisted ? (phase !== "ready" ? "" : (canEdit ? "" : "Read only · ") + saved)
     : `${isSample ? "Example week · " : ""}Draft in this tab`;
   const inlineFeedback = mode === "team" && (feedbackForm === "week-goal" ||
@@ -147,7 +147,7 @@ export function renderLoadPlanning(context) {
   return `<section class="pr-plan-workbench pr-panel${cycle ? " pr-cycle" : ""}">
     ${editing ? "" : `<header class="pr-plan-heading">
       <div><h2>${mode === "team" ? rangeLabel(days) : modes.find(([id]) => id === mode)[1]}</h2>
-        ${compact ? "" : `<p>${mode === "team" ? "" : rangeLabel(days) + " · "}<span>${label}</span></p>`}</div>
+        ${compact || (cycle && teamView === "grid" && persisted && canEdit) ? "" : `<p>${mode === "team" ? "" : rangeLabel(days) + " · "}<span>${label}</span></p>`}</div>
       ${cycle ? teamViewTools(context) : ""}
       ${mode === "team" ? `<details class="pr-week-tools"><summary>Week tools</summary><div>${compact ? `<span>${label}</span>` : ""}${weekTools}${links}</div></details>`
         : `<div class="pr-plan-mode-switches" role="group" aria-label="Load plan view">${links}</div>`}

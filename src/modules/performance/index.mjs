@@ -160,7 +160,7 @@ export function createPerformanceSurface(context) {
       planning, history, participation, checkinView, reviewCheckins, checkinsEnabled: canOpenCheckins(), gpsHistoryEnabled: Boolean(gpsHistory), loadPlanningEnabled: Boolean(loadPlan), isSample: context.isSampleLoadPlan,
     });
     if (view === "players") filterRoster(root, playerFilters);
-    if (view === "load-plan") sessionTools.mount(planning);
+    if (view === "load-plan") sessionTools.mount({ ...planning, events: sources.events, readWeek: persistence?.read, escape: context.escapeHtml, reviewCheckins, participation });
     lift.mount(root.querySelector("[data-pr-lift]"), date);
     mountTargetHistory(root,context.getLoadPlanToken,isActive);
     meeting?.mount(context.canUseBriefing?.() ? root.querySelector("[data-pr-meeting]") : null, planning, view === "coach");

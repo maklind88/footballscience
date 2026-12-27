@@ -22,6 +22,12 @@ export function selectPerformanceSquadPlayers(state) {
   });
 }
 
+// Staff reporting only. This is never an account check or an authorization decision.
+export function isReportingPlayer(player) {
+  if (player.isTestPlayer === true || player.is_test_player === true || player.isTestAccount === true) return false;
+  return String(player.name ?? "").toLowerCase().trim().replace(/\s+/g, " ") !== "test spelare";
+}
+
 const groupNames = ["Goalkeeper", "Defender", "Midfielder", "Forward"];
 
 export function positionLabel(player) {

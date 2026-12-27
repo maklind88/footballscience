@@ -147,7 +147,7 @@ function activityEditor(context) {
         </div>
       </div>
       <p class="pr-plan-explanation">Enter a team proposal to fill empty targets.${reviewMode ? " Check player rows to apply a group adjustment to just those players." : ""}</p>
-      ${reviewMode ? `</details>
+      ${reviewMode ? `<section data-pr-reuse class="pr-reuse"></section></details>
         ${targetWeek(averages)}
         <div class="pr-target-save">${reasonField(true)}${save}</div>
       </div>${feedback}` : ""}

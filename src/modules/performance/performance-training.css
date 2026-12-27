@@ -64,3 +64,63 @@
   .pr-room .pr-roster-tool table :is(th,td) { padding:9px 7px; font-size:13px; }
   .pr-room .pr-roster-tool table th:first-child { white-space:normal; max-width:125px; }
 }
+.pr-sheet-filters, .pr-sheet-status, .pr-selection > div {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px;
+}
+.pr-room .pr-sheet-status {
+  color:var(--pr-muted); font-size:14px; margin:16px 0 4px; line-height:1.5;
+}
+.pr-sheet-status strong { color:var(--pr-text); }
+.pr-room [data-pr-results] p, .pr-room .pr-selection small, .pr-room .pr-coach-status small {
+  font-size:13px; color:var(--pr-muted); line-height:1.5;
+}
+.pr-room :is(.pr-selection,.pr-dose-source,[data-pr-results] details) {
+  margin:12px 0; font-size:14px; line-height:1.5;
+}
+.pr-room :is(.pr-selection,.pr-dose-source,[data-pr-results] details) summary {
+  color:var(--pr-blue); cursor:pointer; padding-block:6px;
+}
+.pr-room .pr-selection > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr)); }
+#performanceWorkspace .pr-room .pr-selection label,
+#performanceWorkspace .pr-room .pr-dose-source label {
+  display:inline-flex; flex-wrap:wrap; align-items:center; min-height:40px; margin-right:10px; gap:8px;
+}
+#performanceWorkspace .pr-room .pr-selection input { appearance:auto; width:18px; height:18px; accent-color:var(--pr-blue); }
+#performanceWorkspace .pr-room .pr-dose-source input { max-width:82px; }
+.pr-room .pr-coach-status, .pr-room .pr-assigned {
+  padding:14px 0; border-block-start:1px solid var(--pr-line); margin-top:12px; overflow-wrap:anywhere;
+}
+.pr-room .pr-coach-status :is(h3,p) { margin:0 0 6px; line-height:1.45; }
+.pr-room .pr-assigned small { display:block; margin-top:5px; }
+.pr-room .pr-task { min-width:0; display:flex; gap:8px; flex-wrap:wrap; border:0; padding:8px 0; }
+#performanceWorkspace .pr-room .pr-task :is(input,select) { min-width:0; width:auto; max-width:100%; flex:1 1 130px; }
+#performanceWorkspace .pr-room .pr-task input[type=text] { flex-basis:100%; }
+.pr-room .pr-task legend { font-size:13px; font-weight:600; }
+#performanceWorkspace .pr-navigation .pr-lift-link { margin-inline-start:14px; }
+#performanceWorkspace .pr-room .pr-plan-switches [data-pr-value=activities] { margin-inline-start:10px; }
+@media(max-width:640px) {
+  .pr-sheet-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; }
+  .pr-sheet-filters :last-child { grid-column:1/-1; }
+  .pr-sheet-filters select { min-width:0; }
+  #performanceWorkspace .pr-room .pr-plan-switches [data-pr-value=activities] { margin-inline-start:0; }
+}
+.pr-room .pr-day-amount .pr-plot-n { display:block; white-space:nowrap; color:var(--pr-muted); font-size:10px; font-weight:450; }
+.pr-room .pr-reuse { margin-block:12px; border-top:1px solid var(--pr-line); padding-top:12px; line-height:1.5; }
+.pr-room .pr-reuse > div { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.pr-room .pr-reuse :is(select,label,input) { min-width:0; max-width:100%; }
+.pr-room .pr-reuse small { display:block; padding:8px 0; color:var(--pr-muted); }
+#performanceWorkspace .pr-room .pr-reuse [type=number] { width:74px; }
+@media(max-width:950px) {
+  .pr-room .pr-day-amount .pr-plot-n { display:none; }
+}
+@media(max-width:640px) {
+  #performanceWorkspace .pr-room .pr-cycle .pr-plan-switches {
+    display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); width:100%;
+  }
+  #performanceWorkspace .pr-room .pr-cycle .pr-plan-switches button {
+    grid-column:span 2; white-space:normal; padding-inline:3px;
+  }
+  #performanceWorkspace .pr-room .pr-cycle .pr-plan-switches button:nth-last-child(-n+2) { grid-column:span 3; }
+  .pr-room .pr-sheet-status { gap:3px; }
+  .pr-room [data-pr-sheet] .pr-week-grid td small { font-size:11px; }
+}

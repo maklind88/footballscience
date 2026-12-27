@@ -1,3 +1,5 @@
+import { actionMessage, editActions, readActions, showBriefing } from "./performance-coach-actions.mjs";
+
 const leads = new Map([["performance", "Performance lead"], ["head-coach", "Head coach"], ["assistant-coach", "Assistant coach"]]);
 
 // Mount independently of the load-plan form. A delayed receipt must never
@@ -19,7 +21,7 @@ export function createMeeting(getToken, escape, isActive) {
     const draft = drafts.get(key);
     const editor = !coach && draft && brief?.canPublish;
     const message = brief?.revision ? `<div class="pr-message">
-      <p>${escape(brief.message)}</p>
+      ${showBriefing(brief.message,escape)}
       <small>${escape(leads.get(brief.owner) || "Staff")} · Version ${brief.revision} · ${brief.receipts} ${brief.receipts === 1 ? "coach receipt" : "coach receipts"}</small>
       ${brief.readByMe ? '<span>Read by you</span>' : coach && brief.canAck ? btn("ack","Confirm read","pr-primary") : ""}
       </div>` : "";
@@ -32,6 +34,7 @@ export function createMeeting(getToken, escape, isActive) {
       ${editor ? `<div class="pr-meeting-editor">
         <label>Follow-up lead<select data-lead>${[...leads].map(([key,name]) => `<option value="${key}" ${draft.owner === key ? "selected" : ""}>${name}</option>`).join("")}</select></label>
         <label>Action for the next session<textarea data-pr-focus="briefing-note" maxlength="400" rows="3" placeholder="Who needs a follow-up, when and by whom?">${escape(draft.message)}</textarea></label>
+        ${editActions(draft,leads,escape)}
         <small>Visible to this team’s coaches, Performance staff and admins. Keep medical and personal check-in details out.</small>
         <div>${btn("publish","Publish to Coach view","pr-primary")} ${btn("cancel","Cancel")}</div>
       </div>` : ""}
@@ -40,21 +43,35 @@ export function createMeeting(getToken, escape, isActive) {
       if (!editor) return;
       if (event.target.matches("textarea")) draft.message = event.target.value;
       if (event.target.matches("[data-lead]")) draft.owner = event.target.value;
+      const field = event.target.dataset.field;
+      if (field) draft.tasks[event.target.closest("fieldset").dataset.index][field] = event.target.value;
+      host.querySelector("[data-count]").textContent = actionMessage(draft).length+" / 400";
     };
     host.onclick = event => {
       const action = event.target.closest("[data-meeting]")?.dataset.meeting;
       if (state !== selection || busy || !isActive() || !action) return;
       if (action === "edit") {
-        drafts.set(key, {owner:brief.owner || "performance", message:brief.message || "", revision:brief.revision});
+        drafts.set(key, {owner:brief.owner || "performance", ...readActions(brief.message || ""), revision:brief.revision});
         draw(state);
         host.querySelector("textarea")?.focus();
+      } else if (editor && action==="add" && draft.tasks.length<5) {
+        draft.tasks.push({title:"",status:"Open",owner:leads.get(draft.owner),due:state.date});
+        draw(state);
+        [...host.querySelectorAll("[data-field=title]")].at(-1)?.focus();
+      } else if (editor && action==="remove") {
+        draft.tasks.splice(Number(event.target.closest("fieldset").dataset.index),1);
+        draw(state);
       } else if (action === "cancel") {
         drafts.delete(key);
         draw(state);
       } else if (action === "reload") void request(state);
       else if (action === "ack" && coach && brief?.canAck) void request(state, "ack");
       else if (action === "publish" && editor) {
-        if (!draft.message.trim()) { host.querySelector("textarea").focus(); return; }
+        if (draft.tasks.some(t=>!t.title.trim() || !/^\d{4}-\d\d-\d\d$/.test(t.due)) || actionMessage(draft).length>400) {
+          host.querySelector("[data-count]").textContent="Add an action and date for each follow-up. Keep the briefing within 400 characters.";
+          return;
+        }
+        if (!actionMessage(draft)) { host.querySelector("textarea").focus(); return; }
         if (draft.revision !== brief.revision) {
           state.error = "Your draft is older than the published briefing. Copy your changes and reopen the latest version.";
           draw(state);
@@ -63,7 +80,7 @@ export function createMeeting(getToken, escape, isActive) {
         void request(state, "publish");
       }
     };
-    if (busy) for (const input of host.querySelectorAll("textarea,select")) input.disabled = true;
+    if (busy) for (const input of host.querySelectorAll("textarea,select,input,fieldset button,[data-meeting=add]")) input.disabled = true;
   }
 
   async function request(state, operation = "read") {
@@ -83,7 +100,7 @@ export function createMeeting(getToken, escape, isActive) {
         cache:"no-store", method:write ? "POST" : "GET",
         signal:AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
         headers:{Authorization:"Bearer " + token,...(write ? {"Content-Type":"application/json"} : {})},
-        body:write ? JSON.stringify({...address,revision:state.brief.revision,...(operation === "publish" ? drafts.get(key) : {})}) : undefined,
+        body:write ? JSON.stringify({...address,revision:state.brief.revision,...(operation === "publish" ? {owner:drafts.get(key).owner,message:actionMessage(drafts.get(key))} : {})}) : undefined,
       });
       if (state !== selection) return;
       if (response.status === 403) {

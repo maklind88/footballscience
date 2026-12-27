@@ -1,3 +1,4 @@
+import { playerWellnessSummary } from "../wellness/player-wellness-summary.mjs";
 import { dailyCoverage, coachPitch, agendaActions } from "./performance-matchday.mjs";
 import { renderAgenda, renderDayHeading } from "./performance-overview-agenda.mjs";
 import { sessionResponses } from "./performance-session-responses.mjs";
@@ -147,6 +148,13 @@ function checkinSummary({ reviewCheckins: data, date, today, escape, checkinsEna
   const entries = data.wellness.filter(item => item.date === date && eligible.has(item.playerId));
   const answers = new Set(entries.map(item => item.playerId));
   const reports = new Set(entries.filter(item => item.source === "player").map(item => item.playerId));
+  const changes = entries.flatMap(row=>{
+    if (row.source!=="player" || entries.filter(e=>e.playerId===row.playerId && e.source==="player").length!==1) return [];
+    const summary = playerWellnessSummary(row);
+    const player = players.find(p=>p.id===row.playerId);
+    if (!player || !summary?.comparison) return [];
+    return [{player,summary,delta:row.wellnessScore-row.seasonAverage}];
+  }).sort((a,b)=>a.delta-b.delta);
   const responses = activity ? sessionResponses(data, activity.id, players, selected) : null;
   const waiting = players.filter(player => !answers.has(player.id));
   const linked = data.linkedPlayerIds.filter(id => eligible.has(id)).length;
@@ -154,6 +162,10 @@ function checkinSummary({ reviewCheckins: data, date, today, escape, checkinsEna
     ${date <= today ? `<p>${answers.size ? `${answers.size} of ${players.length} wellness reports` : "No wellness reports for this date"}</p>` : ""}
     ${responses ? `<p>${responses.average == null ? "" : `<b>RPE ${Number(responses.average.toFixed(1))} / 10</b> · `}
       <span>${responses.status}</span></p>` : ""}
+    ${changes.length ? `<details><summary>Personal wellness changes · ${changes.length}</summary>
+      <small>FS Player · current vs own season average</small>
+      ${changes.map(({player,summary})=>action("player-checkins",escape(player.id),escape(player.name)+" · "+summary.score+" / 5 · "+summary.comparison+" ›")).join(" ")}
+    </details>`:""}
     <details><summary>Response details</summary>
       ${answers.size ? `<small>${reports.size} from FS Player · imported scores stay on their own scale</small>` : ""}
       <p>${linked} of ${players.length} accounts linked</p>
@@ -163,6 +175,15 @@ function checkinSummary({ reviewCheckins: data, date, today, escape, checkinsEna
         ${waiting.map(player => action("player-checkins", escape(player.id), escape(player.name) + " ›")).join(" ")}</details>` : ""}
     </details>
   </section>`;
+}
+
+function coachStatus({overview:{squad,counts},escape}) {
+  const groups = [["modified","Modified"],["unavailable","Unavailable"]].map(([key,label])=>{
+    const names = squad.filter(p=>p.availability===key).map(p=>escape(p.name));
+    return names.length?`<p><strong>${label}</strong> · ${names.join(", ")}</p>`:"";
+  });
+  return `<section class="pr-coach-status"><h3>Training status</h3>${groups.join("")}
+    <small>${counts.full} full training · ${counts.unknown} without a recorded status</small></section>`;
 }
 
 function briefingCoverage({teamPlayers,draft,gps},activities,date,today,day) {
@@ -203,6 +224,7 @@ export function renderBriefing(ctx) {
     return `<section class="pr-brief pr-panel pr-overview">
       ${renderDayHeading(ctx, day, activity, activities.length)}
       ${day.detachedPlan && ctx.canRead("schedule") ? `<p class="pr-quality-note">Unlinked Session Planner blocks excluded. ${action("view","data","Review source")}</p>` : ""}
+      ${activity ? dailyCoverage(ctx) : ""}
       <div class="pr-brief-body">
         ${content ? `<div>${content}</div>` : ""}
         ${squad || activity ? `<aside>${followUp}
@@ -210,7 +232,6 @@ export function renderBriefing(ctx) {
           ${!activity && squad ? `<div class="pr-roundup">${squad}</div>` : ""}
         </aside>` : ""}
       </div>
-      ${activity ? dailyCoverage(ctx) : ""}
       ${activity && squad ? `<div class="pr-roundup pr-details-row">${squad}</div>` : ""}
     </section>`;
   }
@@ -224,7 +245,9 @@ export function renderBriefing(ctx) {
     ${ready && activities.length > 1 ? `<div class="pr-day-options" role="group" aria-label="Briefing session">${activities.map(a =>
       action("overview-activity",escape(a.id),escape([a.time,a.title || a.type].filter(Boolean).join(" · ")),
         'aria-pressed="'+(a.id === planning.review.activity?.id)+'"')).join("")}</div>` : ""}
-    ${ready && planning.review.activity ? `<section class="pr-coach-top">${coachPitch(ctx)}<div class="pr-coach-note"><div data-pr-meeting></div>${renderFollowUp(ctx)}</div></section>` : ""}
+    ${ready && planning.review.activity ? `<section class="pr-coach-top"><div class="pr-coach-note"><div data-pr-meeting></div>
+        ${ctx.canRead("medical-team") ? coachStatus(ctx) : ""}
+        ${renderFollowUp(ctx)}</div>${coachPitch(ctx)}</section>` : ""}
     ${ready && activities.length ? briefingCoverage(planning,activities,date,ctx.today,day) : ""}
     <div class="pr-brief-body"><div>
       ${ready ? activities.map(item => sessionSummary(item, planning, escape)).join("") :
@@ -235,7 +258,7 @@ export function renderBriefing(ctx) {
     </div><aside>
       ${ready && activities.length ? `<div class="pr-day-options">${loadMetrics.map(m => action("overview-metric",m.key,m.short,'aria-pressed="'+(m.key === ctx.overviewMetric)+'"')).join("")}</div>` : ""}
       ${ready && !planning.review.activity ? renderFollowUp(ctx) : ""}
-      ${planning?.phase === "loading" ? "" : availability(ctx)}
+      ${planning?.phase === "loading" || !ctx.canRead("medical-team") ? "" : availability(ctx)}
       ${day.plan?.blocks.length ? `<details class="pr-brief-blocks"><summary>Session Planner · ${day.plan.blocks.length} blocks</summary>
         ${day.plan.blocks.map(block => `<div>${escape(block.title)} <b>${block.minutes == null ? "—" : block.minutes + " min"}</b></div>`).join("")}</details>` : ""}
     </aside></div>

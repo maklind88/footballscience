@@ -231,6 +231,7 @@ test("Players keeps week totals, search and availability aligned with the profil
   await expect(list.getByRole("heading", { name: "1 player" })).toBeVisible();
   await alex.click();
   await expect(room.getByRole("table").filter({ hasText: "GPS to date" })).toContainText("5.7 km");
+  await expect(room.getByRole("table").filter({ hasText: "GPS to date" })).toContainText("−0.3 km");
   await room.getByRole("button", { name: /Back to players/ }).click();
   await expect(search).toHaveValue("#8");
   await expect(alex).toBeFocused();
@@ -403,11 +404,30 @@ test("a single session connects daily coverage, volume, responses, rates and the
   const bars=room.locator(".pr-compare-bar:visible");
   await expect(bars.first()).toContainText("80 m/min");
   await expect(bars.nth(1)).toContainText("40 m/min");
+  await room.locator("[data-pr-custom] summary").click();
+  await room.locator("[data-pr-custom]").getByLabel("Blair Example").check();
+  await expect(room.getByLabel("Chart measure")).toHaveValue("7");
+  await expect(bars.last()).toContainText("Selection");
+  await expect(bars.last()).toContainText("0 m/min");
+  await room.locator("[data-pr-custom]").getByLabel("Alex Example").check();
+  await expect(bars.last()).toContainText("40 m/min");
   await page.screenshot({path:testInfo.outputPath("compare.png")});
   await click("Week grid");
   await expect(room.locator(".pr-week-grid:visible tbody tr").first()).toContainText("3.6 km");
   await room.getByLabel("Weekly measure").selectOption("hsr");
   await expect(room.locator(".pr-week-grid:visible")).not.toContainText("422 m");
+  await expect(room.locator(".pr-sheet-status")).toContainText("HSR · 1 of 3");
+  await room.getByLabel("Weekly group").selectOption({label:"Midfielder"});
+  await expect(room.locator(".pr-sheet-status")).toContainText("1 of 2");
+  await page.setViewportSize({width:390,height:844});
+  expect(await room.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.screenshot({path:testInfo.outputPath("mobile-grid.png")});
+  await page.setViewportSize({width:1280,height:760});
+  await click("Alex Example");
+  await click("Team week");
+  await click("Week grid");
+  await expect(room.getByLabel("Weekly measure")).toHaveValue("hsr");
+  await expect(room.getByLabel("Weekly group")).toHaveValue("role-Midfielder");
   await click("Alex Example");
   const session = room.getByLabel("Target session");
   await session.selectOption(await session.locator("option").filter({hasText:"Midweek"}).getAttribute("value"));
@@ -419,6 +439,31 @@ test("a single session connects daily coverage, volume, responses, rates and the
   await page.setViewportSize({width:390,height:844});
   await expect.poll(()=>room.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   expect(errors).toEqual([]);
+  expect(backend.writes).toEqual([]);
+});
+
+test("staff can preview individual baselines by unit, preserving zeros and unsaved changes",async({page})=>{
+  const backend={canEdit:true,writes:[],records:[
+    {kind:"baseline",subjectKey:"player:qa-player-a",activityId:"",revision:1,targets:{distance:9000,sprint:150}},
+    {kind:"baseline",subjectKey:"role:Midfielder",activityId:"",revision:1,targets:{distance:8000}},
+    {kind:"plan",subjectKey:"player:qa-player-a",activityId:"qa-training",revision:1,targets:{sprint:0}}
+  ]};
+  const room=await boot(page,{backend});
+  const click=name=>room.getByRole("button",{name,exact:true}).click();
+  await click("Microcycle");
+  await click("Edit player targets");
+  await room.getByText("Set group targets").click();
+  await room.locator("[data-pr-bulk-unit]").selectOption("Midfielder");
+  await room.getByLabel("Template percentage").fill("50");
+  await click("Preview targets");
+  await expect(room.locator("[data-pr-proposal]")).toContainText("2 targets for 2");
+  const alex=room.getByRole("textbox",{name:"Alex Example Total distance"});
+  await expect(alex).toHaveValue("");
+  await click("Apply draft");
+  await expect(alex).toHaveValue("4.5");
+  await expect(room.getByRole("textbox",{name:"Casey Example Total distance"})).toHaveValue("4");
+  await expect(room.getByRole("textbox",{name:"Alex Example Sprint distance"})).toHaveValue("0");
+  await expect(room.getByRole("textbox",{name:"Blair Example Total distance"})).toHaveValue("");
   expect(backend.writes).toEqual([]);
 });
 
@@ -1368,10 +1413,14 @@ test("staff publish an activity briefing, switch to the coach and confirm the cu
   await room.getByRole("button",{name:"Prepare coach meeting"}).click();
   await room.getByLabel("Follow-up lead").selectOption("head-coach");
   await room.getByLabel("Action for the next session").fill("Check the sprint block <img> at 14.00");
+  await room.getByRole("button",{name:"Add follow-up"}).click();
+  await room.getByLabel("Action and update").fill("Confirm finishing drill");
+  await room.getByLabel("Action status").selectOption({label:"In progress"});
   await room.getByRole("button",{name:"Publish to Coach view"}).click();
   await expect(room.locator(".pr-message")).toContainText("Head coach · Version 1");
   await room.getByRole("button",{name:"Coach view",exact:true}).click();
   await expect(room.locator(".pr-message")).toContainText("<img>");
+  await expect(room.locator(".pr-assigned")).toContainText("In progress · Head coach");
   await expect(room.locator(".pr-message img, .pr-brief-checkins, .pr-meeting-editor")).toHaveCount(0);
   await room.getByRole("button",{name:"Confirm read"}).click();
   await expect(room.locator(".pr-message")).toContainText("Read by you");

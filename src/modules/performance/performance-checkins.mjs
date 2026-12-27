@@ -90,7 +90,7 @@ export function createPerformanceCheckins(api, render) {
         const existing = new Set(state.rpe.filter((row) => row.activityId === activityId).map(({ playerId }) => playerId));
         state.rpe.push(...data.opened.filter((id) => !existing.has(id)).map((playerId) =>
           ({ playerId, activityId, date, rating: null })));
-        state.message = data.opened.length ? `RPE is available to ${data.opened.length} selected players under Development in the Player Portal.`
+        state.message = data.opened.length ? `RPE is available to ${data.opened.length} selected players in FS Player → Performance → RPE.`
           : "No check-ins were opened. Refresh to check account links.";
       }
     } catch (error) {
@@ -152,11 +152,14 @@ function renderPhoneSleep({ deviceSleep = [], players, playerId, date }, escape)
 function renderWellness({ wellness, players, playerId, date }, escape) {
   const byPlayer = new Map(players.map((player) => [player.id, player]));
   const rows = wellness.filter((entry) => playerId ? entry.playerId === playerId : entry.date === date);
-  const answerCount = playerId ? `${rows.length} days recorded` : `${rows.length} of ${players.length} players recorded`;
+  const unique = new Set(rows.map(row=>playerId?row.date:row.playerId)).size;
+  const answerCount = playerId ? `${unique} days recorded` : `${unique} of ${players.length} players recorded`;
   const deviceCount = rows.filter(row => sleepOrigin(row) && playerWellnessSummary(row)?.sleep).length;
   const hasPlayerResponses = rows.some(({ source }) => source === "player");
   const hasImports = rows.some(({ source }) => source !== "player");
-  const scores = rows.filter(({ source, score }) => source !== "player" && Number.isFinite(score));
+  const byId = new Map();
+  for (const row of rows.filter(r=>r.source !== "player")) byId.set(row.playerId,byId.has(row.playerId)?null:row);
+  const scores = [...byId.values()].filter(row=>Number.isFinite(row?.score));
   const average = !playerId && scores.length ? scores.reduce((total, { score }) => total + score, 0) / scores.length : null;
   const averageLabel = hasPlayerResponses ? "Average of imported scores" : "Squad average";
   return `<section class="pr-checkin-section pr-panel">
@@ -211,7 +214,7 @@ function renderRpe({ activity, activities, rpe, players, linkedPlayerIds, saving
       <select data-pr-checkin-activity data-pr-focus="checkin-activity"${saving ? " disabled" : ""}>
       ${activity ? "" : '<option value="" disabled selected>Choose a session this week</option>'}
       ${activities.map(({ id, date, title }) => `<option value="${escape(id)}"${activity?.id === id ? " selected" : ""}>${dateLabel(date)} · ${escape(title)}</option>`).join("")}</select></label>
-      ${!activity ? '<p class="pr-placeholder">No session on the selected date.</p>' : `<p class="pr-footnote">Linked players answer under Development in the Player Portal.</p>
+      ${!activity ? '<p class="pr-placeholder">No session on the selected date.</p>' : `<p class="pr-footnote">Linked players answer in FS Player → Performance → RPE.</p>
       ${automatic ? '<p class="pr-footnote">Available automatically in the player app.</p>'
         : `<form data-pr-rpe-form data-pr-rpe-activity="${escape(activity.id)}">`}
         <div class="pr-table-wrap" tabindex="0" role="region" aria-label="Scrollable RPE responses">

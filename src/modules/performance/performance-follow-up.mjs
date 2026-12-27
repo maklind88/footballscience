@@ -25,11 +25,14 @@ export function renderFollowUp({planning, overviewMetric, escape, view, date, to
   const ordered = paired.filter(r => r.plan !== r.actual)
     .sort((a,b) => Math.abs(b.actual-b.plan) - Math.abs(a.actual-a.plan));
   if (!coach && !paired.length && !held) return preview;
+  const targeted = summary.rows.filter(row=>Number.isFinite(row.plan)).length;
+  const measured = summary.rows.filter(row=>Number.isFinite(row.actual)).length;
   const reason = paired.length ? "All paired readings match their targets." :
     held ? "Speed definitions need review." : activity.date > today ? "Follow-up opens after training." :
-    gps.status !== "ready" ? "GPS unavailable." : "No paired targets and readings.";
+    gps.status !== "ready" ? "GPS unavailable." : !measured ? "Waiting for session GPS." :
+    !targeted ? "GPS is available. No individual targets were set." : "Targets and GPS refer to different players.";
   return `<div class="pr-follow">
-    <header><h3>Follow up</h3><span>${metric.short} · ${paired.length} paired</span></header>
+    <header><h3>Follow up</h3><span>${metric.short} · ${coach ? paired.length ? paired.length+" players compared" : targeted+" of "+teamPlayers.length+" planned" : paired.length+" paired"}</span></header>
     <small>${escape(activity.title || activity.type)} · ${ordered.length ? "Largest gaps to individual targets" : reason}</small>
     ${ordered.slice(0,3).map(({player,plan,actual}) => {
       const number = player.number == null || player.number === "" ? "·" : escape(String(player.number));

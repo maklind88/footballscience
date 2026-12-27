@@ -1,6 +1,6 @@
 import { loadMetrics } from "./performance-load-plan.mjs";
 import { dateLabel, availabilityLabels } from "./performance-overview.mjs";
-import { formatGpsValue } from "./performance-week-gps.mjs";
+import { formatGpsValue, gpsSummaryMetrics } from "./performance-week-gps.mjs";
 import { positionGroup } from "./performance-squad-roster.mjs";
 import { sessionResponses } from "./performance-session-responses.mjs";
 
@@ -47,11 +47,11 @@ export function agendaActions({planning, escape, today, date, reviewCheckins, ch
   if (!activity) return "";
   const controls = [];
   const measured = teamPlayers.filter(p => gps.getActual(p.id,activity.id)).length;
-  const planned = teamPlayers.filter(p => Number.isFinite(draft.getTargets(p.id,activity.id)?.distance)).length;
+  const missing = loadMetrics.map(m=>[m.short,teamPlayers.filter(p=>!Number.isFinite(draft.getTargets(p.id,activity.id)?.[m.key])).length]).filter(([,n])=>n);
   if (date <= today && gps.status === "ready" && measured < teamPlayers.length)
     controls.push(button("view","data",`<strong>Check GPS coverage</strong><small>${teamPlayers.length-measured} without linked data · check participation</small>`));
-  if (date >= today && planned < teamPlayers.length)
-    controls.push(button("open-review",escape(activity.id),`<strong>Review the plan</strong><small>${teamPlayers.length-planned} without a distance target</small>`,`data-pr-date="${date}"`));
+  if (date >= today && missing.length)
+    controls.push(button("open-review",escape(activity.id),`<strong>Review the plan</strong><small>Missing targets · ${missing.map(([label,n])=>label+" "+n).join(" / ")}</small>`,`data-pr-date="${date}"`));
   if (checkinsEnabled && reviewCheckins?.phase === "ready") {
     const source = reviewCheckins.activities.find(a => a.id === activity.id && a.date === date);
     const {ratings} = sessionResponses(reviewCheckins,activity.id,teamPlayers,source);
@@ -84,6 +84,8 @@ export function coachPitch(ctx) {
     }).join("")}</div>`).join("");
   const status = canRead("medical-team") ? availabilityLabels[selected.availability] || "Not set" : "";
   const targets = draft.getTargets(selected.id,activity.id);
+  const record = planning.gps.getActual(selected.id,activity.id);
+  const measured = gpsSummaryMetrics(record);
   const match = overview.nextMatch;
   return `<div class="pr-pitch-section"><header><h3>Training group</h3><small>${teamPlayers.length} · by position</small></header>
     <div class="pr-pitch" role="group" aria-label="Squad by position">
@@ -91,6 +93,7 @@ export function coachPitch(ctx) {
       <path d="M14 14H466V286H14ZM240 14V286M14 72H90V228H14M466 72H390V228H466M14 115H43V185H14M466 115H437V185H466M90 116Q125 150 90 184M390 116Q355 150 390 184"/>
       <circle cx="240" cy="150" r="40"/></g></svg>${dots}</div>
     <div class="pr-pitch-player" aria-live="polite"><header><strong>${escape(selected.name)}</strong><small>${escape([positionGroup(selected),status].filter(Boolean).join(" · "))}</small></header>
-    <dl>${loadMetrics.map(m=>`<div><dt>${m.short} target</dt><dd>${formatGpsValue(targets?.[m.key],m)}</dd></div>`).join("")}</dl></div>
+    <dl>${loadMetrics.map(m=>`<div><dt>${m.short} target</dt><dd>${formatGpsValue(targets?.[m.key],m)}</dd>
+      ${record ? `<small>GPS ${formatGpsValue(measured?.[m.key],m)}</small>`:""}</div>`).join("")}</dl></div>
     ${match?`<small>Next match · ${dateLabel(match.date)} · ${escape(match.title || "Match")}</small>`:""}</div>`;
 }

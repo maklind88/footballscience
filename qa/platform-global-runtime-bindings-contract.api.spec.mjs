@@ -170,6 +170,43 @@ test("platform global runtime bindings preserve boot, escape, and storage behavi
   expect(calls).toEqual(expect.arrayContaining(["home-seen", "render-home"]));
 });
 
+test("popup refresh protection covers same-scope notifications but never a change of access", () => {
+  const calls = [];
+  let scope = "team-one", active = true, hydrated = true, role = "medical";
+  const win = createEventHub({ footballScienceOverlayStability: { hasActiveOverlay: () => active } });
+  const documentRef = createEventHub({ querySelectorAll: () => [] });
+  bindPlatformGlobalRuntimeEvents({
+    win, documentRef, getCurrentPlatformUser: () => ({ id: "staff", role }),
+    getHubState: () => ({ activeWorkspaceId: "medical-team" }),
+    getCentralStateBridge: () => ({ isHydrated: () => hydrated, getReadScope: () => scope }),
+    renderWorkspaceChrome: () => calls.push("chrome"),
+    playerProfilesStorageKey: "players",
+    requestCentralizedAppStateReload: () => calls.push("request"),
+    setCentralizedAppStateReloadPending: () => calls.push("pending"),
+    reloadCentralizedAppStateFromStorage: () => calls.push("reload"),
+    flushDeferredCentralizedAppStateReload: () => calls.push("flush"),
+    renderMedicalTeamWorkspace: () => calls.push("render"),
+  });
+  calls.length = 0;
+  win.dispatch("platform:user-change");
+  win.dispatch("storage", { key: "players" });
+  expect(calls.splice(0)).toEqual(["request", "pending"]);
+  hydrated = false;
+  win.dispatch("platform:user-change");
+  expect(calls).toEqual([]);
+  role = "coach";
+  win.dispatch("platform:user-change");
+  expect(calls.splice(0)).toEqual(["chrome"]);
+  hydrated = true;
+  scope = "team-two";
+  win.dispatch("platform:user-change");
+  expect(calls.splice(0)).toEqual(["reload"]);
+  active = false;
+  documentRef.dispatch("close");
+  win.dispatch("storage", { key: "players" });
+  expect(calls).toEqual(["flush", "render"]);
+});
+
 test("platform global runtime bindings reconcile state when central hydration finished before binding", () => {
   const calls = [];
   const documentRef = createEventHub({

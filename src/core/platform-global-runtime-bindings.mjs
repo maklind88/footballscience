@@ -44,7 +44,7 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
     const scope = getCentralStateBridge()?.getReadScope?.();
     if (!scope || !user?.id || user.status === "paused" || user.playerOnly || user.staffIdentityUnknown) return "";
     // Read scope covers the account, organization, club, team and role.
-    return JSON.stringify([scope, user.id, win.platformAuthStore?.canPreviewWorkspaces?.(user)]);
+    return JSON.stringify([scope, user.id, user.role, user.clubId, user.teamId, win.platformAuthStore?.canPreviewWorkspaces?.(user)]);
   }
 
   function requestReadyReload() {
@@ -84,6 +84,7 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
   deps.workspaceModuleRuntimeController?.bindWorkspaceModuleEvents?.();
 
   documentRef.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && (event.defaultPrevented || event.target?.closest?.("dialog[open]"))) return;
     const key = String(event.key || "").toLowerCase();
     if (key === "enter" && deps.isSimulatorIntroActive?.() && !deps.isEditableKeyboardTarget?.(event.target)) {
       event.preventDefault();
@@ -124,10 +125,14 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
     deps.setProfileMenuOpen?.(false);
   });
 
+  let lastScope = "";
+  const editingOverlay = () => win.footballScienceOverlayStability?.hasActiveOverlay?.() === true;
   win.addEventListener("platform:user-change", (event) => {
     const initial = initialShell;
     initialShell = null;
     deps.syncPlatformUserFromAuth?.();
+    const previousScope = lastScope;
+    lastScope = workspaceReadScope();
     deps.syncAccountMenu?.();
     deps.setProfileMenuOpen?.(false);
     if (getCurrentPlatformUser()) {
@@ -140,6 +145,12 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
     // Account chrome was updated above. Coalesce only the identical pending rebuild.
     if (pendingReload && hydrated && isIdp() && pendingReload.scope === workspaceReadScope()) return;
     pendingReload?.cancel();
+    // A renewed session can be announced before the central read completes.
+    // Rebuilding the workspace chrome would also replace the dialog in that case.
+    if (lastScope && lastScope === previousScope && editingOverlay()) {
+      if (hydrated) deps.requestCentralizedAppStateReload?.();
+      return;
+    }
     if (hydrated) {
       deps.reloadCentralizedAppStateFromStorage?.();
       return;
@@ -183,6 +194,9 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
     deps.refreshDataSafetyStatus?.();
   });
 
+  documentRef.addEventListener("close", () => {
+    deps.flushDeferredCentralizedAppStateReload?.();
+  }, true);
   documentRef.addEventListener("focusout", () => {
     setTimeoutRef(deps.flushDeferredCentralizedAppStateReload || noop, 180);
   }, true);
@@ -299,6 +313,10 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
 
     const hubState = getHubState();
     if (event.key === deps.playerProfilesStorageKey) {
+      if (["medical-team", "player-profiles", "transfer-room"].includes(hubState?.activeWorkspaceId) && editingOverlay()) {
+        deps.setCentralizedAppStateReloadPending?.(true);
+        return;
+      }
       setPlayerProfilesState(deps.readPlayerProfilesState?.());
       if (hubState?.activeWorkspaceId === "transfer-room") {
         deps.syncTransferRoomLinkedState?.({ render: true });
@@ -360,6 +378,7 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
 
   deps.refreshDataSafetyStatus?.();
   deps.initializeWorkspaceHub?.();
+  lastScope = workspaceReadScope();
   const workspace = getHubState()?.activeWorkspaceId;
   if ((workspace === "home" || workspace === "idp") && !getCentralStateBridge()?.isHydrated?.()) {
     const scope = workspaceReadScope();

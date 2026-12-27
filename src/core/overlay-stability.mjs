@@ -1,4 +1,5 @@
 export const platformOverlayStabilityRootSelectors = Object.freeze([
+  "dialog[open]",
   '[role="dialog"][aria-modal="true"]',
   "[data-session-library-overlay]",
   "[data-session-save-conflict-overlay]",
@@ -412,9 +413,12 @@ export function createPlatformOverlayStabilityInstaller(options = {}) {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["hidden", "class", "style", "aria-hidden"],
+      attributeFilter: ["hidden", "class", "style", "aria-hidden", "open"],
     });
     win.footballScienceOverlayStability = {
+      // A dialog can open while a deployment check is awaiting its response,
+      // before the next animation frame has applied the background scroll lock.
+      hasActiveOverlay: () => hasActivePlatformOverlay({ document: doc, rootSelectors, win }),
       capture: rememberScroll,
       captureWorkspace: rememberWorkspaceScroll,
       getBackgroundScroller: getContentScroller,

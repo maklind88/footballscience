@@ -130,6 +130,59 @@ test("One signed-in start per build, with preload while the profile is checked a
   expect(configReads).toBe(3);
 });
 
+test("deployment checks wait for both native and workspace dialogs, even when a check is in flight", async ({ page }) => {
+  const { documents } = await prepareStartup(page);
+  let buildId = "dpl_Original";
+  let reads = 0, release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route("**/api/client-config*", async route => {
+    if (++reads === 2) await gate;
+    await route.fulfill({ json: { ok: true, buildId, url: "https://qa.supabase.co",
+      anonKey: "qa-public-key", hasServiceRoleKey: true } });
+  });
+  await page.goto(origin + "/?workspace=home");
+  await expectHome(page, buildId);
+  buildId = "dpl_Next";
+  const check = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));
+  const response = page.waitForResponse("**/api/client-config*");
+  try {
+    await check();
+    await expect.poll(() => reads).toBe(2);
+    await page.evaluate(() => {
+      const dialog = document.createElement("dialog");
+      dialog.innerHTML = '<input aria-label="Test draft">';
+      document.body.append(dialog);
+      dialog.showModal();
+    });
+    await page.getByLabel("Test draft").fill("In progress");
+  } finally {
+    release();
+  }
+  await (await response).finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await expect(page.getByLabel("Test draft")).toBeFocused();
+  await expect(page.getByLabel("Test draft")).toHaveValue("In progress");
+  expect(await page.evaluate(key => localStorage.getItem(key), versionKey)).toBe("dpl_Original");
+  await page.evaluate(() => {
+    document.querySelector("dialog[open]").close();
+    const overlay = document.createElement("section");
+    overlay.className = "medical-modal-layer";
+    overlay.innerHTML = '<section role="dialog" aria-modal="true"><input aria-label="Plan draft"></section>';
+    document.body.append(overlay);
+  });
+  await page.getByLabel("Plan draft").fill("Draft");
+  await check();
+  await expect(page.getByLabel("Plan draft")).toHaveValue("Draft");
+  expect(documents()).toBe(1);
+  expect(reads).toBe(2);
+  await page.evaluate(() => document.querySelector(".medical-modal-layer").remove());
+  await check();
+  await page.waitForURL(url => url.searchParams.get("_build") === buildId);
+  await expectHome(page, buildId);
+  expect(documents()).toBe(2);
+  expect(reads).toBe(4);
+});
+
 test("a config outage does not block session restore or turn a cached build into a reload", async ({ page }) => {
   const { documents } = await prepareStartup(page);
   await page.addInitScript(() => {

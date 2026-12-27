@@ -1241,9 +1241,9 @@
         const entry = "./app.js" + versionQuery;
 
         let checking = false;
-        // Leave in-progress work intact. The next periodic check picks up the
-        // deployment once the archive review or FS Player coding session ends.
+        // Check before fetching and before navigating: a dialog may open in between.
         const deferUpdate = () => document.documentElement.classList.contains("is-video-analysis-fs-player-code-mode")
+          || window.footballScienceOverlayStability?.hasActiveOverlay?.()
           || document.querySelector("dialog[data-storage-health][data-archive-review][open]");
         async function checkForUpdate() {
           if (checking || document.hidden || deferUpdate()) return;

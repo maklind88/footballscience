@@ -1,4 +1,11 @@
 import { portraitSource } from "./src/core/player-portrait.mjs";
+import { openReportDialog } from "./src/modules/scouting/scouting-report-builder.mjs";
+import {
+  getScoutingReportRecommendationOptions,
+  normalizeScoutingReport,
+  normalizeScoutingReportRecommendation,
+  normalizeScoutingReportScore,
+} from "./src/modules/scouting/scouting-report-model.mjs";
 import { renderWorkspaceTopCardIdentity } from "./src/modules/platform/workspace-top-card.mjs";
 import { getTopIconSvg } from "./top-icons.js";
 import { renderPitchPlayer, squadPortrait } from "./src/modules/scouting/scouting-lineup.mjs";
@@ -137,8 +144,6 @@ let scoutingKnownRecordLookupCache = new Map();
 let scoutingKnownRecordLookupFingerprint = "";
 let scoutingRecordLookupFingerprint = "";
 let scoutingShadowFavoriteSearchQuery = "";
-let scoutingReportBuilderOpen = false;
-let scoutingComparisonReportTitle = "";
 let scoutingReportsExpandedPanels = new Set();
 let scoutingOpenRecordActionMenuId = "";
 let scoutingRoleModelBuilderOpen = false;
@@ -3296,15 +3301,6 @@ function normalizeScoutingDateText(value = "") {
   const normalized = normalizeScoutingText(value, 20);
   return /^\d{4}-\d{2}-\d{2}$/.test(normalized) ? normalized : "";
 }
-function getScoutingReportRecommendationOptions() {
-  return [
-    { value: "monitor", label: "Monitor" },
-    { value: "sign", label: "Sign" },
-    { value: "shortlist", label: "Shortlist" },
-    { value: "reject", label: "Reject" },
-    { value: "revisit", label: "Revisit" },
-  ];
-}
 function getScoutingContactTypeOptions() {
   return [
     { value: "agent", label: "Agent" },
@@ -3318,14 +3314,6 @@ function getScoutingContactTypeOptions() {
 function normalizeScoutingContactType(value = "") {
   const normalized = normalizeScoutingText(value, 40) || "internal";
   return getScoutingContactTypeOptions().some((option) => option.value === normalized) ? normalized : "internal";
-}
-function normalizeScoutingReportRecommendation(value = "") {
-  const normalized = normalizeScoutingText(value, 40) || "monitor";
-  return getScoutingReportRecommendationOptions().some((option) => option.value === normalized) ? normalized : "monitor";
-}
-function normalizeScoutingReportScore(value, fallback = 3) {
-  const number = Number(value);
-  return Number.isFinite(number) ? Math.max(1, Math.min(5, Math.round(number))) : fallback;
 }
 function getScoutingShadowTagOptions() {
   return [
@@ -3798,10 +3786,6 @@ function findScoutingTargetByRecordId(recordId, state = ensureScoutingState()) {
   const targetRecordId = getScoutingTargetRecordId({ recordId });
   return state.targets.find((target) => getScoutingTargetRecordId(target) === targetRecordId) || null;
 }
-function findScoutingTargetById(targetId, state = ensureScoutingState()) {
-  const target = normalizeScoutingText(targetId, 120);
-  return state.targets.find((entry) => normalizeScoutingText(entry.id, 120) === target) || null;
-}
 function getScoutingComparisonLab(state = ensureScoutingState()) {
   return normalizeScoutingComparisonLab(state.comparisonLab);
 }
@@ -4003,24 +3987,6 @@ function createScoutingContactLogEntry(recordId, entry = {}) {
 function deleteScoutingContactLogEntry(contactId) {
   return getScoutingProfileActions().deleteContactLogEntry(contactId);
 }
-function normalizeScoutingReport(report = {}) {
-  const now = new Date().toISOString();
-  return {
-    id: normalizeScoutingText(report.id, 120) || `scouting-report-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    title: normalizeScoutingText(report.title, 160) || "Scouting report",
-    type: report.type === "opposition" ? "opposition" : "player",
-    targetId: normalizeScoutingText(report.targetId, 120),
-    summary: normalizeScoutingText(report.summary, 1200),
-    recommendation: normalizeScoutingReportRecommendation(report.recommendation),
-    confidence: normalizeScoutingReportScore(report.confidence, 3),
-    technical: normalizeScoutingReportScore(report.technical, 3),
-    tactical: normalizeScoutingReportScore(report.tactical, 3),
-    physical: normalizeScoutingReportScore(report.physical, 3),
-    psychological: normalizeScoutingReportScore(report.psychological, 3),
-    scoutType: normalizeScoutingText(report.scoutType, 80) || "Video/live",
-    createdAt: normalizeScoutingText(report.createdAt, 40) || now,
-  };
-}
 function getScoutingReportsActions() {
   if (scoutingReportsActions) {
     return scoutingReportsActions;
@@ -4049,9 +4015,6 @@ function getScoutingReportsActions() {
     rerenderActiveContent: rerenderScoutingActiveContent,
     setExpandedPanels: (panels) => {
       scoutingReportsExpandedPanels = panels instanceof Set ? panels : new Set();
-    },
-    setReportBuilderOpen: (open) => {
-      scoutingReportBuilderOpen = Boolean(open);
     },
     touchIntelligenceCache: touchScoutingIntelligenceCache,
     writeState: writeScoutingState,
@@ -6150,65 +6113,6 @@ function getScoutingTargetedRecordIds(state = ensureScoutingState()) {
     .filter(Boolean)
     .filter((value, index, values) => values.indexOf(value) === index);
 }
-function createScoutingListBackedTarget(recordId, sourceLabel, sourceId, state = ensureScoutingState()) {
-  const id = normalizeScoutingText(recordId, 160);
-  if (!id) {
-    return null;
-  }
-  const record = getScoutingRecordById(id);
-  const snapshot = getScoutingRecordSnapshot(id, state);
-  const roleFit = record ? getScoutingRoleFitScore(record) : null;
-  const signal = record ? getScoutingBestSignal(record) : null;
-  return {
-    id: `scouting-list-backed-${normalizeScoutingText(sourceId, 80)}-${id}`,
-    recordId: id,
-    name: record ? getScoutingRecordName(record) : snapshot?.name || "Saved list player",
-    club: record ? getScoutingRecordTeam(record) : snapshot?.club || "Saved list",
-    position: record ? getScoutingRecordPosition(record) : snapshot?.position || "Unknown position",
-    age: record ? String(getScoutingRecordAge(record) || "") : snapshot?.age || "",
-    status: "longlist",
-    priority: "normal",
-    fit: Number.isFinite(roleFit) ? `P${roleFit}` : snapshot?.fit || "n/a",
-    notes: `From ${normalizeScoutingText(sourceLabel, 80) || "saved list"}. Activate pipeline when this becomes a real recruitment case.`,
-    slotId: "",
-    owner: "",
-    nextAction: "Activate pipeline",
-    nextActionDate: "",
-    lastContact: "",
-    decisionDeadline: "",
-    createdAt: snapshot?.updatedAt || new Date().toISOString(),
-    updatedAt: snapshot?.updatedAt || new Date().toISOString(),
-    isListBacked: true,
-    sourceLabel,
-    sourceId,
-    signalLabel: signal?.metric?.label || snapshot?.signalLabel || "",
-    signalPercentile: Number.isFinite(signal?.percentile) ? String(signal.percentile) : snapshot?.signalPercentile || "",
-  };
-}
-function getScoutingListBackedTargets(state = ensureScoutingState()) {
-  const existing = new Set(getScoutingTargetedRecordIds(state));
-  const rows = [];
-  const seen = new Set(existing);
-  const addRow = (recordId, sourceLabel, sourceId) => {
-    const id = normalizeScoutingText(recordId, 160);
-    if (!id || seen.has(id)) {
-      return;
-    }
-    const target = createScoutingListBackedTarget(id, sourceLabel, sourceId, state);
-    if (target) {
-      rows.push(target);
-      seen.add(id);
-    }
-  };
-  normalizeScoutingRecordIds(state.favoriteRecordIds).forEach((recordId) => addRow(recordId, "Favorites", "favorites"));
-  (Array.isArray(state.lists) ? state.lists : []).forEach((list) => {
-    normalizeScoutingRecordIds(list.recordIds).forEach((recordId) => addRow(recordId, list.name || "Scouting list", list.id || "list"));
-  });
-  return rows;
-}
-function getScoutingPipelineTargets(state = ensureScoutingState()) {
-  return [...getScoutingTargets(state), ...getScoutingListBackedTargets(state)];
-}
 function getScoutingSlotById(slotId) {
   return getScoutingShadowSlot(slotId);
 }
@@ -6223,15 +6127,6 @@ function updateScoutingTarget(targetId, patch = {}) {
 }
 function removeScoutingTarget(targetId) {
   return getScoutingReportsActions().removeTarget(targetId);
-}
-function getScoutingReportTargetOptionMarkup() {
-  const state = ensureScoutingState();
-  const records = getScoutingTargets(state)
-    .map((target) => findScoutingTargetById(target.id, state))
-    .filter(Boolean);
-  return records
-    .map((target) => `<option value="${escapeHtml(target.id)}">${escapeHtml(target.name || "Unknown target")} (${escapeHtml(target.club || "No club")})</option>`)
-    .join("");
 }
 function normalizeScoutingRoleModelSignal(signal = {}, fallback = {}) {
   const rawSignal = typeof signal === "string" ? { metricId: signal } : signal || {};
@@ -7987,63 +7882,6 @@ function getScoutingGlobalRecruitmentQueue(state = ensureScoutingState(), limit 
     })
     .slice(0, limit);
 }
-function renderScoutingNextActionCenter(state, options = {}) {
-  const includeRecommendations = options.includeRecommendations !== false;
-  const targets = getScoutingTargets(state);
-  const urgentTargets = targets
-    .map((target) => ({ target, record: getScoutingTargetRecord(target) }))
-    .filter((item) => item.record && ["urgent", "high"].includes(item.target.priority));
-  const queueRows = includeRecommendations ? getScoutingGlobalRecruitmentQueue(state, 4) : [];
-  const openSlots = scoutingShadowSlots.filter((slot) => !getScoutingShadowSlotRecordIds(slot.id, state).length);
-  const targetCount = targets.length;
-  return `
-    <section class="scouting-next-actions">
-      <article class="is-primary">
-        <span>Role coverage</span>
-        <h2>${openSlots.length ? `${openSlots.length} open ${openSlots.length === 1 ? "role" : "roles"}` : "Role coverage complete"}</h2>
-        <div class="scouting-coverage-strip">${scoutingShadowSlots.map((slot) => {
-          const open = openSlots.includes(slot);
-          return `<span class="${open ? "is-open" : "is-covered"}">${escapeHtml(slot.label)}<span class="scouting-sr-only">${open ? " open" : " covered"}</span></span>`;
-        }).join("")}</div>
-      </article>
-      <article>
-        <span>Pipeline</span>
-        <h2>${targetCount}</h2>
-        <p>${escapeHtml(urgentTargets.length ? `${urgentTargets.length} high priority` : "No urgent targets")}</p>
-      </article>
-      ${includeRecommendations ? `
-        <article>
-          <span>Suggested target</span>
-          <h2>${escapeHtml(queueRows[0] ? getScoutingRecordName(queueRows[0].record) : "None")}</h2>
-          <p>${escapeHtml(queueRows[0] ? `${queueRows[0].slot.label} / P${queueRows[0].fit}` : "Add filters or load database recommendations.")}</p>
-        </article>
-      ` : ""}
-      <div class="scouting-next-action-list">
-        ${
-          urgentTargets.length || queueRows.length
-            ? [...urgentTargets.slice(0, 3).map((item) => ({ type: "target", ...item })), ...queueRows.map((item) => ({ type: "queue", ...item }))]
-                .slice(0, 5)
-                .map((item) => {
-                  const record = item.record;
-                  const recordId = getScoutingRecordId(record);
-                  const title = getScoutingRecordName(record);
-                  const label = item.type === "target" ? "Pipeline follow-up" : `${item.slot.label} recommendation`;
-                  const detail = item.type === "target" ? `${item.target.status} / ${item.target.priority}` : `Role fit P${item.fit}`;
-                  return `
-                    <button type="button" data-open-scouting-record="${escapeHtml(recordId)}">
-                      <span>${escapeHtml(label)}</span>
-                      <strong>${escapeHtml(title)}</strong>
-                      <em>${escapeHtml(detail)}</em>
-                    </button>
-                  `;
-                })
-                .join("")
-            : ""
-        }
-      </div>
-    </section>
-  `;
-}
 function renderScoutingBudgetBoard(state = ensureScoutingState()) {
   const activeTargets = getScoutingTargets(state)
     .map((target) => ({
@@ -8059,6 +7897,7 @@ function renderScoutingBudgetBoard(state = ensureScoutingState()) {
   if (!activeTargets.length) return "";
   const budgeted = activeTargets.filter((item) => item.market.estimatedFee || item.market.salaryRange || item.market.budgetImpact);
   const highProbability = activeTargets.filter((item) => isScoutingHighDealProbability(item.market.dealProbability));
+  if (!budgeted.length && !activeTargets.some((item) => item.market.dealProbability)) return "";
   return `
     <section class="scouting-budget-board">
       <div class="scouting-budget-head">
@@ -8066,7 +7905,7 @@ function renderScoutingBudgetBoard(state = ensureScoutingState()) {
           <span>Budget board</span>
           <h2>${budgeted.length ? `${budgeted.length} costed target${budgeted.length === 1 ? "" : "s"}` : "No costed targets yet"}</h2>
         </div>
-        <p>${escapeHtml(`${activeTargets.length} active pipeline targets / ${highProbability.length} high-probability deals`)}</p>
+        <p>${escapeHtml(`${activeTargets.length} active target${activeTargets.length === 1 ? "" : "s"} / ${highProbability.length} high-probability deals`)}</p>
       </div>
       <div class="scouting-budget-grid">
         ${
@@ -10688,7 +10527,7 @@ function getScoutingDatabaseResultsMarkup() {
   return scoutingDatabaseResultsService.getResultsMarkup();
 }
 function renderScoutingTargetCard(target) {
-  ensureScoutingState();
+  const canEdit = canEditScoutingWorkspace();
   const record = getScoutingTargetRecord(target);
   const slot = getScoutingSlotById(target?.slotId);
   const recordName = target?.name || (record ? getScoutingRecordName(record) : "Unknown target");
@@ -10697,56 +10536,47 @@ function renderScoutingTargetCard(target) {
   const bestSignal = record ? getScoutingBestSignal(record) : null;
   const minutes = record ? getScoutingRecordMinutes(record) : 0;
   const age = Number(target?.age) > 0 ? target.age : "";
-  const isListBacked = Boolean(target?.isListBacked);
+  const facts = [recordClub, target.position || getScoutingRecordPosition(record), age && `${age} yrs`, minutes > 0 && `${formatScoutingNumber(minutes)} min`];
+  const signal = bestSignal ? `${bestSignal.metric.label} · P${bestSignal.percentile}` : target.signalLabel ? `${target.signalLabel} · P${target.signalPercentile || "-"}` : "";
+  const fit = [target.fit !== "n/a" && target.fit, slot?.position, Number.isFinite(targetRoleFit) && getScoutingRoleFitLabel(targetRoleFit)];
+  const notes = [facts.filter(Boolean).join(" · "), fit.filter(Boolean).join(" · "), target.notes, signal];
+  const followUp = [
+    ["Owner", target.owner], ["Next", target.nextAction], ["Due", target.nextActionDate || target.decisionDeadline], ["Contact", target.lastContact],
+  ].filter(([, value]) => value);
   return `
-    <article class="scouting-target-card${isListBacked ? " is-list-backed" : ""}" draggable="${isListBacked ? "false" : "true"}" ${isListBacked ? "" : `data-scouting-drag-target="${escapeHtml(target.id)}"`}>
+    <article class="scouting-target-card" draggable="${canEdit}" ${canEdit ? `data-scouting-drag-target="${escapeHtml(target.id)}"` : ""}>
       <div class="scouting-target-main">
         <strong>${escapeHtml(recordName)}</strong>
-        <span>${escapeHtml(isListBacked ? target.sourceLabel || "Saved list" : slot ? slot.label : "Open")}</span>
+        <span>${escapeHtml(slot?.label || "")}</span>
       </div>
-      <p class="scouting-note-line">${escapeHtml(recordClub)} · ${escapeHtml(target.position || "Unknown position")}${age ? ` · ${escapeHtml(age)} yrs` : ""} · ${formatScoutingNumber(minutes)} min</p>
-      <p class="scouting-fit-line">${escapeHtml(target.fit || "n/a")} · ${escapeHtml(slot ? slot.position : "Open role")} · ${record ? `${escapeHtml(getScoutingRoleFitLabel(targetRoleFit))}` : "No profile score"}</p>
-      <p class="scouting-note-line">${escapeHtml(target.notes || "No notes yet")}</p>
-      <p class="scouting-note-line">${escapeHtml(bestSignal ? `${bestSignal.metric.label} · P${bestSignal.percentile}` : target.signalLabel ? `${target.signalLabel} · P${target.signalPercentile || "-"}` : target.fit ? `Status: ${target.fit}` : "No standout signal")}</p>
-      <div class="scouting-workflow-meta">
-        <span>Owner: ${escapeHtml(target.owner || "Unassigned")}</span>
-        <span>Next: ${escapeHtml(target.nextAction || "No next action")}</span>
-        <span>Due: ${escapeHtml(target.nextActionDate || target.decisionDeadline || "No date")}</span>
-        <span>Contact: ${escapeHtml(target.lastContact || "No contact logged")}</span>
-      </div>
+      ${notes.filter(Boolean).map((line) => `<p class="scouting-note-line">${escapeHtml(line)}</p>`).join("")}
+      ${followUp.length ? `<div class="scouting-workflow-meta">${followUp.map(([label, value]) => `<span>${label}: ${escapeHtml(value)}</span>`).join("")}</div>` : ""}
       <div class="scouting-target-actions">
-        ${
-          isListBacked
-            ? `<span class="scouting-list-backed-badge">List-backed</span>`
-            : `
-              <label>
-                <span>Status</span>
-                <select data-scouting-target-status="${escapeHtml(target.id)}">
-                  ${getScoutingOptionMarkup(getScoutingStatusOptions(), target.status)}
-                </select>
-              </label>
-              <label>
-                <span>Priority</span>
-                <select data-scouting-target-priority="${escapeHtml(target.id)}">
-                  ${getScoutingOptionMarkup(getScoutingPriorityOptions(), target.priority)}
-                </select>
-              </label>
-            `
-        }
+        <label>
+          <span>Status</span>
+          <select data-scouting-target-status="${escapeHtml(target.id)}" ${canEdit ? "" : "disabled"}>
+            ${getScoutingOptionMarkup(getScoutingStatusOptions(), target.status)}
+          </select>
+        </label>
+        <label>
+          <span>Priority</span>
+          <select data-scouting-target-priority="${escapeHtml(target.id)}" ${canEdit ? "" : "disabled"}>
+            ${getScoutingOptionMarkup(getScoutingPriorityOptions(), target.priority)}
+          </select>
+        </label>
         ${record ? `<button type="button" class="scouting-primary-button" data-open-scouting-record="${escapeHtml(target.recordId)}">Open player</button>` : ""}
-        ${isListBacked && canEditScoutingWorkspace() ? `<button type="button" class="scouting-secondary-button" data-save-scouting-target="${escapeHtml(target.recordId)}" data-scouting-target-status="longlist" data-scouting-target-priority="normal">Activate pipeline</button>` : ""}
-        ${!isListBacked && canEditScoutingWorkspace() ? `<button type="button" data-remove-scouting-target="${escapeHtml(target.id)}" class="scouting-secondary-button">Remove</button>` : ""}
+        ${canEdit ? `<button type="button" data-remove-scouting-target="${escapeHtml(target.id)}" class="scouting-secondary-button">Remove</button>` : ""}
       </div>
     </article>
   `;
 }
 function renderScoutingTargetsPanel() {
   const state = ensureScoutingState();
-  const targets = getScoutingPipelineTargets(state);
+  const targets = getScoutingTargets(state);
   const statusOptions = getScoutingStatusOptions();
   const sortedTargets = [...targets].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   const statusMap = statusOptions.map((statusOption) => {
-    const list = sortedTargets.filter((target) => target.status === statusOption.value);
+    const list = sortedTargets.filter((target) => (target.status === "longlist" ? "new" : target.status) === statusOption.value);
     return {
       ...statusOption,
       list,
@@ -10755,8 +10585,7 @@ function renderScoutingTargetsPanel() {
   return `
     <section class="scouting-target-board">
       <div class="scouting-target-board-title">
-        <h2>Funnel</h2>
-        <button type="button" class="scouting-secondary-button" data-collapse-scouting-reports-panel="targets">Göm</button>
+        <h2>Recruitment pipeline</h2>
       </div>
       <div class="scouting-target-board-columns">
         ${statusMap
@@ -10767,13 +10596,7 @@ function renderScoutingTargetsPanel() {
                   <h3>${escapeHtml(statusBucket.label)}</h3>
                   <strong>${statusBucket.list.length}</strong>
                 </div>
-                <div class="scouting-target-board-list">
-                  ${
-                    statusBucket.list.length
-                      ? statusBucket.list.map(renderScoutingTargetCard).join("")
-                      : `<p class="scouting-muted">No targets in ${escapeHtml(statusBucket.label).toLowerCase()} yet.</p>`
-                  }
-                </div>
+                <div class="scouting-target-board-list">${statusBucket.list.map(renderScoutingTargetCard).join("")}</div>
               </div>
             `
           )
@@ -11072,196 +10895,21 @@ function renderScoutingRoleModelsOverlay() {
     </div>
   `;
 }
-function renderScoutingRoleModelsPanel() {
-  const state = ensureScoutingState();
-  const models = getScoutingRoleModels(state);
-  return `
-    <section class="scouting-role-models scouting-role-model-launcher">
-      <div class="scouting-role-model-head">
-        <div>
-          <h2>Role models</h2>
-          <p>${models.length ? `${escapeHtml(models.length)} active baseline${models.length === 1 ? "" : "s"}` : "No active baselines"}</p>
-        </div>
-        <div class="scouting-role-model-toolbar">
-          <button type="button" class="scouting-secondary-button" data-open-scouting-role-models>Manage role models</button>
-        </div>
-      </div>
-    </section>
-  `;
-}
-function openScoutingReportBuilder() {
-  scoutingComparisonReportTitle = "";
-  return getScoutingReportsActions().openBuilder();
+function openScoutingReportBuilder(seed = {}) {
+  if (!canEditScoutingWorkspace()) return;
+  openReportDialog(ui.scoutingWorkspace, {
+    targets: getScoutingTargets(),
+    recommendations: getScoutingReportRecommendationOptions(),
+    escapeHtml,
+  }, seed);
 }
 function openScoutingComparisonReportBuilder() {
   if (!canEditScoutingWorkspace()) return;
-  const names = getScoutingComparisonLab().playerIds.filter(Boolean)
-    .map((id) => getScoutingRecordById(id)).filter(Boolean).map(getScoutingRecordName);
-  if (names.length < 2) return;
-  scoutingComparisonReportTitle = normalizeScoutingText(names.join(" vs "), 160);
-  scoutingReportBuilderOpen = true;
+  const ids = getScoutingComparisonLab().playerIds.filter(Boolean);
+  const records = ids.map((id) => getScoutingRecordById(id));
+  if (ids.length < 2 || records.some((record) => !record)) return;
   setScoutingActiveTab("reports");
-  ui.scoutingWorkspace?.querySelector('[data-scouting-report-form] [name="title"]')?.focus({ preventScroll: true });
-}
-function closeScoutingReportBuilder() {
-  scoutingComparisonReportTitle = "";
-  return getScoutingReportsActions().closeBuilder();
-}
-function renderScoutingReportBuilderOverlay(canEdit, targetOptions, reportTypeOptions) {
-  if (!scoutingReportBuilderOpen) {
-    return "";
-  }
-  return `
-    <div class="scouting-report-builder-overlay" data-scouting-report-builder-overlay role="dialog" aria-modal="true" aria-label="Create scout report">
-      <section class="scouting-reports-form-card scouting-report-builder-card is-overlay">
-        <div class="scouting-report-builder-head">
-          <h2>Scout report</h2>
-          <button type="button" class="scouting-report-builder-close" data-close-scouting-report-builder aria-label="Close report builder">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-          </button>
-        </div>
-        <form class="scouting-target-form scouting-report-form is-open" data-scouting-report-form>
-          <div class="scouting-report-section is-wide">
-            <span>1. Report setup</span>
-            <label>
-              Report type
-              <select name="type" required ${canEdit ? "" : "disabled"}>
-                ${reportTypeOptions.map((type) => `<option value="${escapeHtml(type.value)}">${escapeHtml(type.label)}</option>`).join("")}
-              </select>
-            </label>
-            <label>
-              Player / target
-              <select name="targetId" ${targetOptions ? "" : "disabled"} ${canEdit ? "" : "disabled"}>
-                <option value="">Attach to player target</option>
-                ${targetOptions}
-              </select>
-            </label>
-            <label>
-              Recommendation
-              <select name="recommendation" ${canEdit ? "" : "disabled"}>
-                ${getScoutingReportRecommendationOptions().map((option) => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>`).join("")}
-              </select>
-            </label>
-            <label>
-              Scouting source
-              <input type="text" name="scoutType" placeholder="Live, video, data or mixed" ${canEdit ? "" : "disabled"} />
-            </label>
-            <label class="scouting-report-title-field">
-              Report title
-              <input type="text" name="title" value="${escapeHtml(scoutingComparisonReportTitle)}" required placeholder="Report title" ${canEdit ? "" : "disabled"} />
-            </label>
-          </div>
-          <div class="scouting-report-section">
-            <span>2. Core grades</span>
-            <label>
-              Confidence
-              <input type="number" name="confidence" min="1" max="5" value="3" ${canEdit ? "" : "disabled"} />
-            </label>
-            <label>
-              Technical
-              <input type="number" name="technical" min="1" max="5" value="3" ${canEdit ? "" : "disabled"} />
-            </label>
-            <label>
-              Tactical
-              <input type="number" name="tactical" min="1" max="5" value="3" ${canEdit ? "" : "disabled"} />
-            </label>
-            <label>
-              Physical
-              <input type="number" name="physical" min="1" max="5" value="3" ${canEdit ? "" : "disabled"} />
-            </label>
-            <label>
-              Mental
-              <input type="number" name="psychological" min="1" max="5" value="3" ${canEdit ? "" : "disabled"} />
-            </label>
-          </div>
-          <div class="scouting-report-section is-wide">
-            <span>3. Recruitment assessment</span>
-            <label class="scouting-report-summary-field">
-              Main assessment
-              <textarea name="summary" rows="6" placeholder="Role fit, match context, player usage, and why this matters for our squad." ${canEdit ? "" : "disabled"}></textarea>
-            </label>
-            <label>
-              Top strengths
-              <textarea name="strengths" rows="3" placeholder="What stands out positively? Link it to role and metrics." ${canEdit ? "" : "disabled"}></textarea>
-            </label>
-            <label>
-              Risks / questions
-              <textarea name="risks" rows="3" placeholder="Data risk, league context, injury/load, tactical translation, contract unknowns." ${canEdit ? "" : "disabled"}></textarea>
-            </label>
-            <label>
-              Recommended next step
-              <textarea name="nextStep" rows="3" placeholder="Example: second video review, live watch, agent check, compare against shortlist." ${canEdit ? "" : "disabled"}></textarea>
-            </label>
-          </div>
-          <div class="scouting-report-actions">
-            <p>Reports should answer: why this player, why now, what risk, and what decision comes next.</p>
-            <button type="submit" class="scouting-primary-button" ${canEdit ? "" : "disabled"}>Save structured report</button>
-          </div>
-        </form>
-      </section>
-    </div>
-  `;
-}
-function renderScoutingReportsPanel() {
-  const state = ensureScoutingState();
-  const canEdit = canEditScoutingWorkspace();
-  const reports = getScoutingReports(state);
-  const targetOptions = getScoutingReportTargetOptionMarkup();
-  const reportTypeOptions = [
-    { value: "player", label: "Player report" },
-    { value: "opposition", label: "Opposition report" },
-  ];
-  return `
-    <div class="scouting-reports-grid">
-      <section class="scouting-reports-list">
-        <div class="scouting-reports-list-head">
-          <div>
-            <h2>Saved reports</h2>
-          </div>
-          ${canEdit ? `<button type="button" class="scouting-primary-button" data-open-scouting-report-builder>Create report</button>` : ""}
-        </div>
-        ${reports.length > 3 ? `<input type="search" data-scouting-report-search placeholder="Search reports" aria-label="Search saved reports" />
-          <p class="scouting-muted" hidden role="status" data-scouting-report-empty>No matching reports</p>` : ""}
-        <div class="scouting-target-board-list">
-          ${
-            reports.length
-              ? reports
-                  .map((report) => {
-                    const target = state.targets.find((item) => item.id === report.targetId);
-                    const targetRecord = target ? getScoutingRecordById(target.recordId) : null;
-                    return `
-                      <article class="scouting-target-card">
-                        <div class="scouting-target-main">
-                          <strong>${escapeHtml(report.title || "Scouting report")}</strong>
-                          <span>${escapeHtml(report.type === "opposition" ? "Opposition" : "Player")}</span>
-                          ${canEdit ? `
-                            <details class="scouting-list-menu">
-                              <summary aria-label="Report actions for ${escapeHtml(report.title || "Scouting report")}" title="Report actions">...</summary>
-                              <div><button type="button" data-delete-scouting-report="${escapeHtml(report.id)}">Delete report</button></div>
-                            </details>` : ""}
-                        </div>
-                        <p class="scouting-note-line">${escapeHtml(targetRecord ? getScoutingRecordName(targetRecord) : target?.name || "No attached target")}</p>
-                        <div class="scouting-report-scoreline">
-                          <span>${escapeHtml(report.recommendation || "monitor")}</span>
-                          <span>Confidence ${escapeHtml(report.confidence || 3)}/5</span>
-                          <span>Tec ${escapeHtml(report.technical || 3)}</span>
-                          <span>Tac ${escapeHtml(report.tactical || 3)}</span>
-                          <span>Phy ${escapeHtml(report.physical || 3)}</span>
-                          <span>Psy ${escapeHtml(report.psychological || 3)}</span>
-                        </div>
-                        <p class="scouting-fit-line">${escapeHtml(report.summary)}</p>
-                        <p class="scouting-fit-line">${new Date(report.createdAt).toLocaleString("en-US")}</p>
-                      </article>
-                    `;
-                  })
-                  .join("")
-              : `<div class="scouting-reports-empty"><strong>No reports yet</strong></div>`
-          }
-        </div>
-      </section>
-      ${renderScoutingReportBuilderOverlay(canEdit, targetOptions, reportTypeOptions)}
-    </div>
-  `;
+  openScoutingReportBuilder({ title: records.map(getScoutingRecordName).join(" vs ") });
 }
 function expandScoutingReportsPanel(panelId) {
   return getScoutingReportsActions().expandPanel(panelId);
@@ -11764,12 +11412,11 @@ function renderScoutingActiveContent() {
     renderFuturePanel: renderScoutingFuturePanel,
     renderFootballScienceDbQualityPanel,
     renderMyTeamPlayerCard: renderScoutingMyTeamPlayerCard,
-    renderNextActionCenter: renderScoutingNextActionCenter,
     renderPitchFormationToolbar: renderScoutingPitchFormationToolbar,
     renderPitchRecordCard: renderScoutingPitchRecordCard,
     renderRecordAvatar: renderScoutingRecordAvatar,
-    renderReportsPanel: renderScoutingReportsPanel,
-    renderRoleModelsPanel: renderScoutingRoleModelsPanel,
+    getReports: getScoutingReports,
+    reportRecommendations: getScoutingReportRecommendationOptions(),
     renderSavedViewsButton: renderScoutingSavedViewsButton,
     createListReader: createScoutingListReader,
     renderTargetsPanel: renderScoutingTargetsPanel,
@@ -12785,7 +12432,6 @@ function getScoutingEventDeps() {
     clearImportedDatabase: clearScoutingImportedDatabase,
     clearShadowSlotSelection: clearScoutingShadowSlotSelection,
     closeRecordProfile: closeScoutingRecordProfile,
-    closeReportBuilder: closeScoutingReportBuilder,
     closeRoleModels: closeScoutingRoleModels,
     closeSavedViews: closeScoutingSavedViews,
     closeSettingsPanel: closeScoutingSettingsPanel,
@@ -12906,10 +12552,6 @@ function getScoutingEventDeps() {
     setProfileRoleProfile: setScoutingProfileRoleProfile,
     setProfileSpiderSeason: setScoutingProfileSpiderSeason,
     setProfileTab: setScoutingProfileTab,
-    setReportBuilderOpen: (open) => {
-      scoutingReportBuilderOpen = Boolean(open);
-      if (!open) scoutingComparisonReportTitle = "";
-    },
     setRoleModelMetricRowSelected: setScoutingRoleModelMetricRowSelected,
     setSavedViewNameDraft: (value) => {
       scoutingSavedViewNameDraft = value;

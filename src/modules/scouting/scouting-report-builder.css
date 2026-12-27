@@ -1,0 +1,107 @@
+#scoutingWorkspace dialog.scouting-report-builder-card {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(640px, calc(100% - 24px));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 1px solid var(--scout-line);
+  border-radius: 8px;
+  box-shadow: var(--scout-shadow-strong);
+  color: var(--scout-strong);
+  background: var(--fs-panel-bg-strong) !important;
+}
+
+#scoutingWorkspace dialog.scouting-report-builder-card::backdrop { background: var(--fs-overlay); }
+
+#scoutingWorkspace [data-scouting-report-form] {
+  background: var(--fs-panel-bg-strong);
+  display: grid;
+  max-height: calc(100dvh - 32px);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  --report-padding: 22px;
+}
+
+#scoutingWorkspace [data-scouting-report-form] :is(header, footer) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px var(--report-padding);
+}
+
+#scoutingWorkspace [data-scouting-report-form] header { border-bottom: 1px solid var(--scout-line); }
+#scoutingWorkspace [data-scouting-report-form] footer { border-top: 1px solid var(--scout-line); }
+#scoutingWorkspace [data-scouting-report-form] h2 { margin: 0; font-size: 20px; font-weight: 650; }
+#scoutingWorkspace [data-scouting-report-form] button { font-size: 14px; font-weight: 600; flex-shrink: 0; }
+#scoutingWorkspace [data-scouting-report-form] output { font-size: 13px; color: var(--scout-muted); }
+#scoutingWorkspace [data-scouting-report-form] footer:has(:disabled) output { color: var(--fs-danger); }
+
+#scoutingWorkspace .scouting-report-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px var(--report-padding);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+#scoutingWorkspace .scouting-report-fields label:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--scout-muted);
+  font-weight: 570;
+}
+
+#scoutingWorkspace .scouting-report-fields :is(input, select, textarea) {
+  min-width: 0;
+  width: 100%;
+  min-height: 40px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 450;
+  line-height: 1.4;
+  padding: 8px 10px;
+  color: var(--scout-strong);
+  border: 1px solid var(--scout-line-strong);
+  border-radius: 7px;
+  background: var(--fs-input-bg);
+  resize: vertical;
+}
+
+#scoutingWorkspace .scouting-report-fields select { appearance: auto; }
+
+#scoutingWorkspace .scouting-report-pair,
+#scoutingWorkspace .scouting-report-grades {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr));
+  gap: 12px;
+}
+
+#scoutingWorkspace .scouting-report-grades { grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); }
+#scoutingWorkspace .scouting-report-fields details { border-top: 1px solid var(--scout-line); }
+#scoutingWorkspace .scouting-report-fields details + details { margin-top: -14px; }
+#scoutingWorkspace .scouting-report-fields details[open] { padding-bottom: 14px; }
+#scoutingWorkspace .scouting-report-fields summary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#scoutingWorkspace .scouting-report-fields summary::-webkit-details-marker { display: none; }
+#scoutingWorkspace .scouting-report-fields details[open] summary svg { transform: rotate(90deg); }
+
+@media (max-width: 600px) {
+  #scoutingWorkspace [data-scouting-report-form] { --report-padding: 14px; }
+  #scoutingWorkspace .scouting-report-fields :is(input, select, textarea) { font-size: 16px; min-height: 44px; }
+  #scoutingWorkspace .scouting-report-grades { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

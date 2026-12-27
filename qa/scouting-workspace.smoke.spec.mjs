@@ -483,6 +483,104 @@ test("Scouting lists keep the last player's destinations visible and the filter 
   await expect(save).toHaveAttribute("title", "Added to Loan options");
 });
 
+for (const [width, height, theme] of [[1470, 763, "light"], [390, 844, "dark"]]) {
+  test(`Scouting Reports starts from saved players, validates and reads a report at ${width}px`, async ({ page }, testInfo) => {
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width, height });
+    await enableSelectablePlatformTheme(page);
+    await page.addInitScript((mode) => localStorage.setItem("football-platform-theme-mode-v1", mode), theme);
+    await seedScoutingAccess(page, {
+      activeTab: "reports", comparisonLab: { playerIds: ["koyama"] }, favoriteRecordIds: ["luany", "koyama"],
+      playerSnapshots: {
+        koyama: { recordId: "koyama", name: "S. Koyama", position: "DMF", club: "North Carolina Courage", season: "2026" },
+        luany: { recordId: "luany", name: "Luany", position: "RW", club: "Atletico Madrid Femenino", season: "2025/2026" },
+      },
+      targets: [{ id: "qa-target", recordId: "koyama", name: "S. Koyama", club: "North Carolina Courage", priority: "high", status: "longlist" }],
+    });
+    await page.goto("/?workspace=scouting");
+    const panel = page.getByRole("tabpanel", { name: "Reports" });
+    const snapshot = async (name) => {
+      expect(await panel.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+      await page.screenshot({ path: testInfo.outputPath(`reports-${name}-${width}.png`) });
+    };
+    const draft = page.getByRole("dialog", { name: "Create scout report" });
+    const start = panel.getByRole("button", { name: "Draft report for S. Koyama" });
+    await expect(start).toHaveCount(1);
+    await expect(start).toBeVisible();
+    await snapshot("start");
+    await panel.getByRole("button", { name: "Draft report for Luany" }).click();
+    const target = draft.getByLabel("Pipeline target");
+    await expect(target).toHaveValue("");
+    await expect(draft.getByLabel("Report title")).toHaveValue("Luany");
+    await page.keyboard.press("Escape");
+    await expect(draft).toHaveCount(0);
+    await start.click();
+    await expect(target).toHaveValue("qa-target");
+    await expect(draft.getByLabel("Report title")).toBeFocused();
+    const save = draft.getByRole("button", { name: "Save report" });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    expect(await draft.evaluate((node) => getComputedStyle(node).backgroundColor)).toMatch(/^rgb\(/);
+    expect(await draft.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+    await snapshot("draft");
+    await draft.getByLabel("Report type").selectOption("opposition");
+    await expect(target).toBeHidden();
+    await expect(target).toBeDisabled();
+    await draft.getByLabel("Report type").selectOption("player");
+    await expect(target).toHaveValue("qa-target");
+    await draft.getByLabel("Recommendation").selectOption("shortlist");
+    await draft.getByLabel("Assessment").fill("A".repeat(1201));
+    await expect(save).toBeDisabled();
+    await draft.getByLabel("Assessment").fill("Finds space between the lines.");
+    await draft.getByLabel("Next step").fill("Second live review");
+    await draft.getByText("Grades and confidence").click();
+    await draft.getByLabel("Tactical").selectOption("4");
+    await save.click();
+    await expect(draft).toHaveCount(0);
+    const reader = panel.locator(".scouting-report-reader");
+    await expect(reader).toContainText("Shortlist");
+    await reader.locator("summary").press("Enter");
+    await expect(reader.getByText(/Second live review/)).toBeVisible();
+    await expect(reader.getByText("4/5", { exact: true })).toBeVisible();
+    await expect(reader.getByRole("button", { name: "View player" })).toBeVisible();
+    await snapshot("read");
+    const query = panel.getByRole("searchbox", { name: "Search saved reports" });
+    expect(await query.evaluate((node) => parseFloat(getComputedStyle(node).paddingInlineStart))).toBeGreaterThanOrEqual(34);
+    await query.fill("koyama space");
+    await panel.getByRole("button", { name: "Create report" }).click();
+    await expect(draft.getByLabel("Report title")).toHaveValue("");
+    await draft.getByRole("button", { name: "Close report builder" }).click();
+    await expect(query).toHaveValue("koyama space");
+    await expect(reader).toBeVisible();
+    await panel.getByText("Start with a player").click();
+    await expect(start).toBeVisible();
+    await expectScoutingDatabasePayloadNotLoaded(page);
+    await panel.locator("[data-expand-scouting-reports-panel]").click();
+    await expect(panel.getByRole("heading", { name: "Recruitment pipeline" })).toBeVisible();
+    const overflow = await panel.locator(".scouting-target-board-column, .scouting-target-card, .scouting-target-actions").evaluateAll(
+      (nodes) => nodes.some((node) => node.scrollWidth > node.clientWidth)
+    );
+    expect(overflow).toBe(false);
+    expect(await panel.locator(".scouting-target-actions button").evaluateAll(
+      (buttons) => buttons.every((button) => button.clientWidth > 90)
+    )).toBe(true);
+    await snapshot("pipeline");
+    const saved = panel.getByRole("combobox", { name: "Saved players" });
+    await expect(saved.locator("option")).toHaveCount(2);
+    await expect(panel.locator("[data-scouting-drag-target]")).toHaveCount(1);
+    await saved.selectOption("luany");
+    await panel.getByRole("button", { name: "Add to pipeline" }).click();
+    await expect(panel.locator("[data-scouting-drag-target]")).toHaveCount(2);
+    await expect(saved).toHaveCount(0);
+    await panel.getByRole("button", { name: "Saved reports" }).click();
+    await expect(reader).toBeVisible();
+    await panel.locator("[data-report-shadow]").click();
+    await expect(page.getByRole("tab", { name: "Shadow XI" })).toHaveAttribute("aria-selected", "true");
+    expect(errors).toEqual([]);
+  });
+}
+
 test("Scouting report search filters titles and summaries without changing saved reports", async ({ page }) => {
   await seedScoutingAccess(page, {
     activeTab: "reports",

@@ -1,4 +1,5 @@
 import { normalizeScoutingText } from "./scouting-text-helpers.mjs";
+import { normalizeScoutingReport as cloneScoutingReport } from "./scouting-report-model.mjs";
 import { normalizeScoutingCountryFilters } from "./scouting-player-country.mjs";
 import {
   defaultScoutingState,
@@ -33,16 +34,6 @@ fit: normalizeScoutingText(target.fit, 80),
 notes: normalizeScoutingText(target.notes, 900),
 createdAt,
 updatedAt: normalizeScoutingText(target.updatedAt, 40) || createdAt,
-};
-}
-function cloneScoutingReport(report = {}) {
-return {
-id: normalizeScoutingText(report.id, 120) || `scouting-report-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-targetId: normalizeScoutingText(report.targetId, 120),
-title: normalizeScoutingText(report.title, 160),
-type: ["player", "opposition"].includes(report.type) ? report.type : "player",
-summary: normalizeScoutingText(report.summary, 1200),
-createdAt: normalizeScoutingText(report.createdAt, 40) || new Date().toISOString(),
 };
 }
 function normalizeScoutingRecordIds(values = []) {

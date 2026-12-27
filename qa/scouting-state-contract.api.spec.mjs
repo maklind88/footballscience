@@ -174,6 +174,17 @@ test("Scouting decision state separates protected decisions from workflow state"
   expect(workflowState.databaseFilters.minMinutes).toBe(900);
 });
 
+test("Scouting reload keeps report decisions, source and all five scores", () => {
+  const report = {
+    id: "report-1", type: "player", title: "Midfield", targetId: "target-1",
+    recommendation: "shortlist", scoutType: "Live", summary: "Second review",
+    confidence: 4, technical: 2, tactical: 5, physical: 3, psychological: 1,
+  };
+  const saved = normalizeScoutingPersistentDecisionState({ reports: [report] });
+  const reloaded = normalizeScoutingPersistentDecisionState(JSON.parse(JSON.stringify(saved)));
+  expect(reloaded.reports[0]).toMatchObject(report);
+});
+
 test("Scouting state taxonomy keeps decision, workflow, and transient keys disjoint", () => {
   const persistent = new Set(scoutingPersistentDecisionStateKeys);
   const workflow = new Set(scoutingWorkflowStateKeys);

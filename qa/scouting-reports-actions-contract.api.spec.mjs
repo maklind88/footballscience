@@ -127,6 +127,8 @@ test("Scouting Reports actions preserve blank form guard and opposition target i
     targetId: "",
     summary: "Press high",
   });
+  harness.actions.createReport({ type: "opposition", targetId: "target-1", title: "Opposition from builder" });
+  expect(harness.state.reports[0]).toMatchObject({ type: "opposition", targetId: "" });
 });
 
 test("Scouting Reports actions save, update, and remove pipeline targets", () => {

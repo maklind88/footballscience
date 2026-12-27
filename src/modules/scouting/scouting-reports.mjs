@@ -1,27 +1,25 @@
+import { renderRecruitmentTools, renderReportLibrary, renderTargetPicker } from "./scouting-report-library.mjs";
+import { reportFormSummary } from "./scouting-report-builder.mjs";
+import { listIcon } from "./scouting-list-icons.mjs";
+
 export function renderScoutingReportsWorkspace(deps = {}) {
   const state = deps.ensureState();
-  const renderSection = (label, renderer) => {
-    if (typeof window === "undefined" || !window.__footballScienceScoutingPerfDebug) {
-      return renderer();
-    }
-    const startedAt = performance.now();
-    const html = renderer();
-    console.log(`[scouting-render-performance] ${label}: ${Math.round(performance.now() - startedAt)}ms`);
-    return html;
-  };
-  return `
-    <div class="scouting-reports-shell">
-      ${renderSection("reports.panel", () => deps.renderReportsPanel())}
-      ${renderSection("reports.next-action", () => deps.renderNextActionCenter(state, { includeRecommendations: false }))}
-      <div class="scouting-reports-tools">
-        ${renderSection("reports.role-models", () => deps.renderRoleModelsPanel())}
-        ${renderSection("reports.targets", () =>
-          renderScoutingReportsLazyPanel(deps, "targets", "Funnel", "Load funnel", deps.renderTargetsPanel)
-        )}
-      </div>
-      ${renderSection("reports.budget", () => deps.renderBudgetBoard(state))}
+  if (deps.expandedPanels.has("targets")) {
+    return `<div class="scouting-reports-shell">
+      <button type="button" class="scouting-reports-back" data-collapse-scouting-reports-panel="targets">
+        ${listIcon("chevron-right")}Saved reports
+      </button>
+      ${renderTargetPicker(state, deps)}
+      ${deps.renderTargetsPanel()}
+      ${deps.renderBudgetBoard(state)}
+    </div>`;
+  }
+  return `<div class="scouting-reports-shell">
+    <div class="scouting-report-library">
+      ${renderReportLibrary(state, deps)}
+      <aside class="scouting-reports-tools">${renderRecruitmentTools(state, deps)}</aside>
     </div>
-  `;
+  </div>`;
 }
 
 export function handleScoutingReportsClick(event, deps = {}) {
@@ -65,14 +63,21 @@ export function handleScoutingReportsClick(event, deps = {}) {
   if (openBuilderTrigger) {
     event.preventDefault();
     event.stopPropagation();
-    deps.openReportBuilder();
+    deps.openReportBuilder({
+      recordId: openBuilderTrigger.dataset.openScoutingReportBuilder,
+      title: openBuilderTrigger.dataset.reportName,
+    });
     return true;
   }
   const closeBuilderTrigger = target.closest("[data-close-scouting-report-builder]");
   if (closeBuilderTrigger) {
     event.preventDefault();
     event.stopPropagation();
-    deps.closeReportBuilder();
+    closeBuilderTrigger.closest("dialog")?.close();
+    return true;
+  }
+  if (target.closest("[data-report-shadow]")) {
+    deps.setActiveTab("shadow-xi");
     return true;
   }
   const expandPanelTrigger = target.closest("[data-expand-scouting-reports-panel]");
@@ -80,6 +85,7 @@ export function handleScoutingReportsClick(event, deps = {}) {
     event.preventDefault();
     event.stopPropagation();
     deps.expandReportsPanel(expandPanelTrigger.dataset.expandScoutingReportsPanel);
+    deps.getWorkspaceRoot()?.querySelector("[data-collapse-scouting-reports-panel]")?.focus();
     return true;
   }
   const collapsePanelTrigger = target.closest("[data-collapse-scouting-reports-panel]");
@@ -87,11 +93,7 @@ export function handleScoutingReportsClick(event, deps = {}) {
     event.preventDefault();
     event.stopPropagation();
     deps.collapseReportsPanel(collapsePanelTrigger.dataset.collapseScoutingReportsPanel);
-    return true;
-  }
-  const reportBuilderOverlay = target.closest("[data-scouting-report-builder-overlay]");
-  if (reportBuilderOverlay && target === reportBuilderOverlay) {
-    deps.closeReportBuilder();
+    deps.getWorkspaceRoot()?.querySelector("[data-expand-scouting-reports-panel]")?.focus();
     return true;
   }
   const createOppositionReportTrigger = target.closest("[data-create-scouting-opposition-report]");
@@ -163,6 +165,17 @@ export function handleScoutingReportsChange(event, deps = {}) {
 
 export function handleScoutingReportsSubmit(event, deps = {}) {
   const target = event.target;
+  const picker = target.closest("[data-report-add-target]");
+  if (picker) {
+    event.preventDefault();
+    const recordId = picker.elements.recordId.value;
+    const state = deps.ensureState();
+    const saved = state.favoriteRecordIds?.includes(recordId) || state.lists?.some((list) => list.recordIds?.includes(recordId));
+    if (deps.canEdit() && recordId && saved && !state.targets?.some((entry) => entry.recordId === recordId)) {
+      deps.saveTarget(recordId, { status: "new", priority: "normal" });
+    }
+    return true;
+  }
   const contactForm = target.closest("[data-scouting-contact-form]");
   if (contactForm) {
     if (!deps.canEdit()) {
@@ -227,29 +240,16 @@ export function handleScoutingReportsSubmit(event, deps = {}) {
   }
   const reportForm = target.closest("[data-scouting-report-form]");
   if (reportForm) {
-    if (!deps.canEdit()) {
-      return true;
-    }
     event.preventDefault();
+    if (!deps.canEdit()) return true;
+    const summary = reportFormSummary(reportForm);
+    if (summary === null) return true;
     const formData = new FormData(reportForm);
-    const summaryParts = [
-      ["Assessment", formData.get("summary")],
-      ["Strengths", formData.get("strengths")],
-      ["Risks / questions", formData.get("risks")],
-      ["Next step", formData.get("nextStep")],
-    ]
-      .map(([label, value]) => {
-        const text = deps.normalizeText(value, 500);
-        return text ? `${label}: ${text}` : "";
-      })
-      .filter(Boolean)
-      .join("\n\n");
-    deps.setReportBuilderOpen(false);
     deps.createReport({
       title: formData.get("title"),
       type: formData.get("type"),
       targetId: formData.get("targetId"),
-      summary: summaryParts || formData.get("summary"),
+      summary,
       recommendation: formData.get("recommendation"),
       confidence: formData.get("confidence"),
       technical: formData.get("technical"),
@@ -258,9 +258,7 @@ export function handleScoutingReportsSubmit(event, deps = {}) {
       psychological: formData.get("psychological"),
       scoutType: formData.get("scoutType"),
     });
-    if (reportForm.elements.type?.value !== "opposition") {
-      reportForm.reset();
-    }
+    deps.getWorkspaceRoot()?.querySelector("[data-open-scouting-report-builder]")?.focus({ preventScroll: true });
     return true;
   }
   const oppositionForm = target.closest("[data-scouting-opposition-form]");
@@ -275,23 +273,4 @@ export function handleScoutingReportsSubmit(event, deps = {}) {
     return true;
   }
   return false;
-}
-
-function renderScoutingReportsLazyPanel(deps, panelId, title, actionLabel, renderer) {
-  const id = deps.normalizeText(panelId, 80);
-  if (deps.expandedPanels.has(id)) {
-    return renderer();
-  }
-  return `
-    <section class="scouting-role-models scouting-role-model-launcher" data-scouting-reports-lazy-panel="${deps.escapeHtml(id)}">
-      <div class="scouting-role-model-head">
-        <div>
-          <h2>${deps.escapeHtml(title)}</h2>
-        </div>
-        <div class="scouting-role-model-toolbar">
-          <button type="button" class="scouting-secondary-button" data-expand-scouting-reports-panel="${deps.escapeHtml(id)}">${deps.escapeHtml(actionLabel)}</button>
-        </div>
-      </div>
-    </section>
-  `;
 }

@@ -39,7 +39,7 @@ function normalizeReport(deps = {}, report = {}) {
     id: normalizeText(deps, report.id, 120) || createId(deps, "scouting-report"),
     title: normalizeText(deps, report.title, 160) || "Scouting report",
     type: report.type === "opposition" ? "opposition" : "player",
-    targetId: normalizeText(deps, report.targetId, 120),
+    targetId: report.type === "opposition" ? "" : normalizeText(deps, report.targetId, 120),
     summary: normalizeText(deps, report.summary, 1200),
     recommendation: deps.normalizeReportRecommendation?.(report.recommendation) || "monitor",
     confidence: normalizeScore(deps, report.confidence, 3),

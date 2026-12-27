@@ -189,6 +189,91 @@ test("Overview on an empty week opens upcoming days across the season boundary w
   expect(backend.writes).toEqual([]);
 });
 
+test("Players keeps week totals, search and availability aligned with the profile", async ({ page }, testInfo) => {
+  const backend = {
+    canEdit: true, writes: [],
+    extraEvents: [{ id: "qa-drills", date: "2026-11-26", type: "training", title: "Drills" }],
+    records: [{ kind: "plan", subjectKey: "player:qa-player-a", activityId: "qa-training", revision: 1,
+      targets: { distance: 6000, hsr: 500, sprint: 0 } }],
+    gpsActuals: { status: "ready", rows: [
+      { playerId: "qa-player-a", activityId: "qa-training", metrics: { distance: 5700, hsr: 450, sprint: 0 }, comparable: ["distance", "sprint"] },
+      { playerId: "qa-player-a", activityId: "qa-first", metrics: { distance: 10000 } },
+      { playerId: "qa-player-a", activityId: "qa-drills", metrics: { distance: 8000 } },
+    ] },
+  };
+  await page.setViewportSize({ width: 1470, height: 763 });
+  const room = await boot(page, { backend });
+  await room.getByRole("button", { name: "Players", exact: true }).click();
+  const list = room.locator(".pr-roster");
+  const alex = list.getByRole("button", { name: /Alex Example/ });
+  await expect(alex).toContainText("5.7 km");
+  await expect(alex).toContainText("6 km");
+  await expect(alex).toContainText("1/2 sessions");
+  await expect(alex).toContainText("500 m");
+  await expect(alex).not.toContainText("450 m");
+  await expect(alex.locator(".pr-roster-measured")).toHaveCount(2);
+  await expect(alex.locator(".pr-roster-measured").last()).toContainText("0 m");
+  await expect(list.getByRole("button", { name: /Casey Example/ })).not.toContainText("0 m");
+  await page.screenshot({ path: testInfo.outputPath("players-week.png") });
+  for (const width of [960, 390, 320]) {
+    await page.setViewportSize({ width, height: 845 });
+    expect(await room.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: testInfo.outputPath("players-week-" + width + ".png") });
+  }
+  await list.getByRole("combobox").selectOption("Midfielder");
+  await expect(list.getByRole("button", { name: "All", exact: true })).toHaveText("All 2");
+  const search = list.getByRole("searchbox");
+  await search.fill("#8");
+  await expect(list.getByRole("heading", { name: "1 player" })).toBeVisible();
+  await alex.click();
+  await expect(room.getByRole("table").filter({ hasText: "GPS to date" })).toContainText("5.7 km");
+  await room.getByRole("button", { name: /Back to players/ }).click();
+  await expect(search).toHaveValue("#8");
+  await expect(alex).toBeFocused();
+  await expect(list.getByRole("combobox")).toHaveValue("Midfielder");
+  await list.getByRole("button", { name: "Not set" }).click();
+  await expect(list.getByText("No players match these filters.")).toBeVisible();
+  await list.getByRole("button", { name: "Clear filters" }).click();
+  await expect(search).toBeFocused();
+  await expect(alex).toBeVisible();
+  await expect(list.getByRole("button", { name: /Blair Example.*Modified/ })).toBeVisible();
+  expect(backend.writes).toEqual([]);
+});
+
+test("Players groups a quiet week by position and opens the next training date", async ({ page }, testInfo) => {
+  const backend = {
+    today: "2026-12-27", records: [], writes: [], canEdit: false,
+    extraPlayers: [
+      { id: "qa-0", name: "Zoë Example", number: "0", position: "Goalkeeper" },
+      { id: "qa-9", name: "Jordan Example", number: "9", position: "Forward" },
+    ],
+    extraEvents: [
+      { id: "qa-skipped", date: "2026-12-28", type: "training", cancelled: true },
+      { id: "qa-new", date: "2027-01-05", type: "training", title: "Pitch" },
+    ],
+  };
+  await page.setViewportSize({ width: 1470, height: 763 });
+  const room = await boot(page, { backend });
+  await room.getByRole("button", { name: "Players", exact: true }).click();
+  const list = room.locator(".pr-roster");
+  const next = list.getByRole("button", { name: /Next training.*5 Jan/ });
+  await expect(next).toBeVisible();
+  await expect(list.locator(".pr-roster-metric")).toHaveCount(0);
+  await expect(list.getByRole("heading", { name: "Midfielder 2" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("players-off.png") });
+  const search = list.getByRole("searchbox");
+  for (const query of ["zoe", "0"]) {
+    await search.fill(query);
+    await expect(list.getByRole("button", { name: /Zoë Example/ })).toBeVisible();
+    await expect(list.getByRole("heading", { name: "Midfielder 2" })).toBeHidden();
+  }
+  await next.click();
+  await expect(room.getByLabel("Selected date")).toHaveValue("2027-01-05");
+  await expect(list).toContainText("No player targets");
+  await expect(search).toHaveValue("0");
+  expect(backend.writes).toEqual([]);
+});
+
 test("Performance Room joins a two-match week and links back to the source workspaces", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1672, height: 950 });
   const errors = [];

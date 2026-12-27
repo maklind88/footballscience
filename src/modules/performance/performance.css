@@ -4,6 +4,7 @@
 @import url("./performance-flow.css");
 @import url("./performance-studio.css");
 @import url("./performance-lift.css");
+@import url("./performance-players.css");
 
 #performanceWorkspace.platform-module-shell {
   width: 100%;
@@ -209,23 +210,6 @@
 .pr-table th[scope="row"] { font-weight: 550; }
 .pr-table :is(td, th):not(:first-child) { text-align: right; padding-left: 8px; white-space: nowrap; }
 .pr-table td { color: var(--pr-muted); }
-.pr-player-list { display: grid; gap: 4px; }
-.pr-room .pr-player-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 7px;
-  border: 1px solid var(--pr-line);
-  border-radius: 8px;
-  padding: 4px 6px;
-  min-height: 38px;
-}
-.pr-player-row:hover { background: var(--pr-hover); }
-.pr-player-row > span:nth-child(3) { font-size: 11px; }
-.pr-player-number { display: grid; place-items: center; min-width: 24px; min-height: 24px; background: var(--pr-surface); border-radius: 50%; color: var(--pr-muted); font-size: 10px; }
-.pr-player-row strong, .pr-player-row small { display: block; overflow-wrap: anywhere; }
-.pr-player-row strong { font-size: 12px; }
-.pr-player-row small { font-size: 10px; color: var(--pr-muted); }
 .pr-activities, .pr-season-list { padding: 0; margin: 0 0 5px; list-style: none; }
 .pr-activities li, .pr-season-list button { display: grid; align-items: center; gap: 7px; grid-template-columns: auto minmax(0, 1fr) auto; padding: 6px 0; }
 .pr-activities time, .pr-activities li > span, .pr-season-list li > button > span:last-child { color: var(--pr-muted); font-size: 12px; }

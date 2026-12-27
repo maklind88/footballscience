@@ -141,11 +141,6 @@
 #performanceWorkspace .pr-review-session-head h3 { font-weight: 620; letter-spacing: -.035em; }
 #performanceWorkspace .pr-review-days { border-color: var(--pr-rule); margin-bottom: 4px; }
 #performanceWorkspace .pr-review-days button[aria-pressed=true] { background: var(--pr-tint); }
-#performanceWorkspace .pr-player-list { gap: 0; }
-#performanceWorkspace .pr-player-list .pr-player-row {
-  border-radius: 0; border: 0; border-bottom: 1px solid var(--pr-rule); padding-block: 10px; background: transparent;
-}
-#performanceWorkspace .pr-player-list .pr-player-row:hover { background: var(--pr-hover); }
 
 @media (max-width: 1000px) {
   #performanceWorkspace .pr-room .pr-toolbar { grid-template-columns: 1fr auto; gap: 0 8px; }

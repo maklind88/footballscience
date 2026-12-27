@@ -10,8 +10,9 @@ import { availabilityLabels, dateLabel } from "./performance-overview.mjs";
 import { renderPerformanceCheckins } from "./performance-checkins.mjs";
 import { renderGpsHistory } from "./performance-gps-history.mjs";
 import { renderGpsRange } from "./performance-gps-range.mjs";
-import { loadMetrics, summarizePlayerWeek } from "./performance-load-plan.mjs";
-import { formatGpsValue, gpsSummaryMetrics } from "./performance-week-gps.mjs";
+import { renderPlayers, trainingWeek } from "./performance-players.mjs";
+import { loadMetrics } from "./performance-load-plan.mjs";
+import { formatGpsValue } from "./performance-week-gps.mjs";
 import { referenceStrip, renderLoadPlanning } from "./performance-load-plan-renderer.mjs";
 
 export const performanceViews = Object.freeze({
@@ -34,7 +35,6 @@ export const performanceViews = Object.freeze({
   "gps-history": "GPS History",
 });
 
-const availabilityKeys = Object.keys(availabilityLabels);
 const unavailableMetrics = {
   gps: "GPS coverage is shown in Team week",
   wellness: "Requires check-in access",
@@ -121,14 +121,6 @@ function weekLoad(ctx) {
     ${action(ctx.escape, "view", "season", "Open season monitoring <span aria-hidden=\"true\">›</span>", ' class="pr-link"')}`);
 }
 
-function playerRow(ctx, player) {
-  const { escape } = ctx;
-  return action(escape, "player", player.id,
-    `<span class="pr-player-number">${escape(player.number || "–")}</span><span><strong>${escape(player.name)}</strong><small>${escape(player.position || "Position not set")}</small></span>
-      <span class="pr-tone-${player.availability}">${availabilityLabels[player.availability]}</span><span aria-hidden="true">›</span>`,
-    ' class="pr-player-row"');
-}
-
 function selectedActivity(ctx) {
   const { escape, date, overview: { selected: day } } = ctx;
   const dayLabel = dateLabel(date, { weekday: "long", day: "numeric", month: "long" });
@@ -158,27 +150,15 @@ function sessionDetails(ctx) {
     </div>`;
 }
 
-function players(ctx) {
-  const { escape, availabilityFilter, overview: { squad } } = ctx;
-  const rows = squad.filter((player) => availabilityFilter === "all" || player.availability === availabilityFilter);
-  return panel("Squad", `<div class="pr-player-list">${rows.map((player) => playerRow(ctx, player)).join("") || placeholder("No players in this view.")}</div>
-    <div class="pr-source-links">${sourceLink(ctx, "medical-team", "Medical Team", ctx.date)}</div>`,
-    { subtitle: dateLabel(ctx.date), control: `<div class="pr-segment pr-wrap" aria-label="Filter players">${["all", ...availabilityKeys]
-      .map((value) => action(escape, "availability", value, availabilityLabels[value] || "All", ` aria-pressed="${availabilityFilter === value}"`)).join("")}</div>` });
-}
-
 function playerTraining({ planning, date, escape }, player) {
   if (!planning) return "";
   if (planning.phase !== "ready") return `<p class="pr-footnote">${planning.phase === "loading" ? "Loading plan…" : "Plan unavailable."}</p>`;
-  const { days, draft, gps } = planning;
-  const training = days.flatMap(day => day.activities).filter(item => item.type !== "match");
-  const plan = summarizePlayerWeek(draft, player.id, training).training;
-  const recorded = { getTargets: (id, activity) => gpsSummaryMetrics(gps.getActual(id, activity)) };
-  const measured = summarizePlayerWeek(recorded, player.id, training.filter(item => item.date <= date)).training;
+  const { draft } = planning;
+  const { plan, measured } = trainingWeek(planning, date).totals(player.id);
   return `<h3>Training week</h3>
     <table class="pr-brief-table"><thead><tr><th>Measure</th><th>Plan</th><th>GPS to date</th></tr></thead>
     <tbody>${loadMetrics.map(metric => {
-      const cell = data => `<td>${formatGpsValue(data.total, metric)}<small>${data.count} sessions</small></td>`;
+      const cell = data => `<td>${formatGpsValue(data.total, metric)}<small>${data.count} ${data.count === 1 ? "session" : "sessions"}</small></td>`;
       return `<tr><th scope="row">${metric.short}</th>${cell(plan[metric.key])}${cell(measured[metric.key])}</tr>`;
     }).join("")}</tbody></table>
     <p class="pr-footnote">Training and recovery only. Totals exclude missing values and unconfirmed speed zones.</p>
@@ -187,7 +167,8 @@ function playerTraining({ planning, date, escape }, player) {
 
 function playerDetail(ctx) {
   const player = ctx.overview.squad.find(({ id }) => id === ctx.playerId);
-  if (!player) return panel("Player", placeholder("This player is unavailable in the selected Squad view."));
+  const control = action(ctx.escape, "view", "players", "‹ Back to players", ' class="pr-link"');
+  if (!player) return panel("Player", placeholder("This player is unavailable in the selected Squad view."), { control });
   return panel(ctx.escape(player.name), `<dl class="pr-paired"><div><dt>Position</dt><dd>${ctx.escape(player.position || "—")}</dd></div>
     <div><dt>Availability recommendation</dt><dd class="pr-tone-${player.availability}">${availabilityLabels[player.availability]}</dd></div>
     </dl>
@@ -196,7 +177,7 @@ function playerDetail(ctx) {
     <div class="pr-source-links">${ctx.loadPlanningEnabled ? action(ctx.escape, "plan-player", player.id, "Open player's load plan ›", ' class="pr-source"') : ""}
     ${ctx.checkinsEnabled ? action(ctx.escape, "player-checkins", player.id, "Wellness &amp; RPE ›", ' class="pr-source"') : ""}
     ${ctx.checkinsEnabled ? action(ctx.escape, "player-tests", player.id, "Physical tests ›", ' class="pr-source"') : ""}
-    ${sourceLink(ctx, "player-profiles", "Squad")}${sourceLink(ctx, "idp", "Player Development")}</div>`, { subtitle: dateLabel(ctx.date) });
+    ${sourceLink(ctx, "player-profiles", "Squad")}${sourceLink(ctx, "idp", "Player Development")}</div>`, { subtitle: dateLabel(ctx.date), control });
 }
 
 function positionGroups(ctx) {
@@ -267,7 +248,7 @@ export function renderPerformanceRoom(ctx) {
     "load-plan": () => renderLoadPlanning({ ...ctx.planning, escape, checkinsEnabled: ctx.checkinsEnabled, reviewCheckins: ctx.reviewCheckins, participation: ctx.participation }),
     session: () => sessionDetails(ctx),
     season: () => seasonMonitoring(ctx),
-    players: () => players(ctx),
+    players: () => renderPlayers(ctx, action, sourceLink(ctx, "medical-team", "Medical Team", ctx.date)),
     player: () => playerDetail(ctx),
     lift: () => '<section class="pr-panel pr-lift" data-pr-lift></section>',
     positions: () => positionGroups(ctx),

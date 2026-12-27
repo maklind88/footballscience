@@ -1,4 +1,5 @@
 import { countAvailability, createPerformanceOverview, isValidDate, shiftDate, summarizePlannedRange, weekDates } from "./performance-overview.mjs";
+import { filterRoster } from "./performance-players.mjs";
 import { createPerformancePlatformAdapter } from "./performance-platform-adapter.mjs";
 import { renderPerformanceRoom, performanceViews } from "./performance-renderer.mjs";
 import { createLoadPlanApi } from "./performance-load-plan-api.mjs";
@@ -65,7 +66,8 @@ export function createPerformanceSurface(context) {
   let playerId;
   let metric;
   let range;
-  let availabilityFilter;
+  const emptyFilters = () => ({ status: "all", search: "", group: "" });
+  let playerFilters = emptyFilters();
   let focusKey;
 
   function render() {
@@ -107,7 +109,7 @@ export function createPerformanceSurface(context) {
       metric = "minutes";
       balance = { metric:"distance", match:false, group:"" };
       range = "7";
-      availabilityFilter = "all";
+      playerFilters = emptyFilters();
       focusKey = "";
       loadPlan?.reset();
       gpsHistory?.reset();
@@ -153,16 +155,18 @@ export function createPerformanceSurface(context) {
         reviewCheckins = checkins.getView(weekDates(date)[0], date, "", squadIds);
       }
     }
-    const focus = focusKey || root.ownerDocument.activeElement?.dataset?.prFocus;
+    const active = root.ownerDocument.activeElement;
+    const focus = focusKey || active?.dataset?.prFocus;
     const previousMatrix = root.querySelector(".pr-week-grid-wrap");
     const matrixScroll = previousMatrix ? { left: previousMatrix.scrollLeft, top: previousMatrix.scrollTop } : null;
     root.innerHTML = renderPerformanceRoom({
-      overview, sources, summary, measuredRange, date, today: getToday(), view, metric, overviewMetric, balance, trend, range, playerId, availabilityFilter,
+      overview, sources, summary, measuredRange, date, today: getToday(), view, metric, overviewMetric, balance, trend, range, playerId, playerFilters,
       canRead: context.isSampleLoadPlan ? () => false : canRead,
       escape: context.escapeHtml, teamName: getTeamName(), teamLogo: getLogo(team || {}),
       liftEnabled: canOpenLift(),
       planning, history, participation, checkinView, reviewCheckins, checkinsEnabled: canOpenCheckins(), gpsHistoryEnabled: Boolean(gpsHistory), loadPlanningEnabled: Boolean(loadPlan), isSample: context.isSampleLoadPlan,
     });
+    if (view === "players") filterRoster(root, playerFilters);
     applyPosition();
     lift.mount(root.querySelector("[data-pr-lift]"), date);
     mountTargetHistory(root,context.getLoadPlanToken,isActive);
@@ -176,6 +180,9 @@ export function createPerformanceSurface(context) {
       const match = Array.from(root.querySelectorAll("[data-pr-focus]")).find((element) => element.dataset.prFocus === focus);
       // Restore focus without changing the page's scroll position during central refreshes.
       match?.focus({ preventScroll: true });
+      if (match && focus === "roster-search" && active?.matches("[data-pr-search]")) {
+        match.setSelectionRange(active.selectionStart, active.selectionEnd);
+      }
     }
     focusKey = "";
   }
@@ -185,6 +192,7 @@ export function createPerformanceSurface(context) {
     if (!isActive() || !control || !root.contains(control)) return;
     const { prAction, prValue, prDate } = control.dataset;
     if (view === "lift" && !(prAction === "view" && prValue === "lift") && !lift.canLeave()) return;
+    const returnToRoster = view === "player" && prAction === "view" && prValue === "players";
     switch (prAction) {
       case "source":
         openSource(prValue, isValidDate(prDate) ? prDate : undefined);
@@ -203,9 +211,9 @@ export function createPerformanceSurface(context) {
         if (prValue === "load-plan" && !loadPlan?.setMode("team")) return;
         if (prValue !== "session" && !(prValue === "load-plan" && loadPlan) && !Object.hasOwn(performanceViews, prValue)) return;
         if (view === "gps-history" && prValue !== view) gpsHistory.reset();
+        if (prValue === "players" && view !== "player") playerFilters = emptyFilters();
         view = prValue;
         if (view === "checkins") checkinPlayer = "";
-        if (view === "players") availabilityFilter = "all";
         break;
       case "overview-metric":
         if (!["overview","coach"].includes(view) || !["distance", "hsr", "sprint"].includes(prValue)) return;
@@ -301,9 +309,16 @@ export function createPerformanceSurface(context) {
         view = "player";
         break;
       case "availability":
-        availabilityFilter = prValue;
+        if (view !== "players") playerFilters = emptyFilters();
+        playerFilters.status = prValue;
         view = "players";
         break;
+      case "reset-players":
+        if (view !== "players") return;
+        playerFilters = emptyFilters();
+        focusKey = "roster-search";
+        render();
+        return;
       case "plan-reload":
         if (!loadPlan) return;
         loadPlan.reload();
@@ -369,12 +384,16 @@ export function createPerformanceSurface(context) {
     if (["availability", "player", "plan-mode", "open-review", "open-targets", "open-compare"].includes(prAction) || (prAction === "view" && !control.closest(".pr-navigation"))) {
       focusKey = "detail-title";
     }
+    if (returnToRoster) focusKey = `player:${playerId}`;
     render();
+    if (returnToRoster) root.querySelector(".pr-roster-row:focus")?.scrollIntoView({ block: "nearest" });
+    if (prAction === "player") root.querySelector(".pr-content h2")?.scrollIntoView({ block: "nearest" });
     if (prAction === "open-targets") root.querySelector(".pr-review-editor")?.scrollIntoView({ block: "start" });
     if (view === "overview" && prAction === "day") root.querySelector(".pr-brief-head")?.scrollIntoView({ block: "nearest" });
   });
 
   root.addEventListener("change", (event) => {
+    if (event.target.matches("[data-pr-group]") && isActive()) return filterRoster(root, playerFilters);
     if (event.target.matches("[data-pr-position]")) {
       position = event.target.value;
       return applyPosition();
@@ -426,6 +445,7 @@ export function createPerformanceSurface(context) {
   });
 
   root.addEventListener("input", (event) => {
+    if (event.target.matches("[data-pr-search]") && isActive()) return filterRoster(root, playerFilters);
     if (view !== "load-plan" || !isActive() || !event.target.matches("input[type=text]")) return;
     const change = loadPlan?.rememberTeamInput(event.target);
     if (change) {

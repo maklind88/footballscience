@@ -9,7 +9,7 @@ function kit(r,g,b) {
 
 // Label connected jersey-coloured regions. Reject clipped silhouettes,
 // horizontal pitch lines and large solid areas before temporal matching.
-export function nearbyKits(width,height) {
+export function nearbyKits(width,height,fieldFilter=null) {
   const labels=new Uint8Array(width*height);
   const queue=new Int32Array(labels.length);
   const neighbours=[-width-1,-width,-width+1,-1,1,width-1,width,width+1];
@@ -46,12 +46,14 @@ export function nearbyKits(width,height) {
         }
       }
       const w=maxX-minX+1,h=maxY-minY+1;
-      if(count<(kind===1?26:14) || count>800 || w<3 || h<5 || w>29 || h>46 ||
+      const minimum=fieldFilter ? (kind===1?14:9) : (kind===1?26:14);
+      if(count<minimum || count>800 || w<3 || h<(fieldFilter?4:5) || w>29 || h>46 ||
         w>h*1.55 || h>w*5 || count<w*h*.23 ||
         minX<=1 || maxX>=width-2 || minY<=1 || maxY>=height-2)continue;
-      boxes.push({kind,x:left+sx/count,y:top+sy/count,w,h,count,tone:luma/(count*4)});
+      const box={kind,x:left+sx/count,y:top+sy/count,w,h,count,tone:luma/(count*4)};
+      if(!fieldFilter || fieldFilter(data,width,height,box))boxes.push(box);
     }
-    const ranked=boxes.sort((a,b)=>b.count-a.count).slice(0,16);
+    const ranked=boxes.sort((a,b)=>b.count-a.count).slice(0,fieldFilter?40:16);
     // A bright number can split one small shirt into two dark islands.
     // Join only vertically aligned fragments, never two full cores.
     for(let j=ranked.length-1;j>0;j--){

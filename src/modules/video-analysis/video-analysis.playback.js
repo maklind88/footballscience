@@ -219,6 +219,7 @@ export function bindVideoRuntimeHandlers(video, context = {}) {
     runtime?.mediaRuntime?.controller.syncSecondaryVideos(video);
   };
   video.onplaying = () => {
+    runtime?.matchAnalysis?.observe();
     markNativePlaybackReady(video);
     syncPlaybackControls(effectiveContext, video, true);
     runtime?.mediaRuntime?.controller.syncSecondaryVideos(video);

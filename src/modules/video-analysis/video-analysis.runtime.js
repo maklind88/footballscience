@@ -289,6 +289,7 @@ export function resetVideoAnalysisRuntimeForTests() {
   runtime?.timelineRowOrder?.dispose();
   runtime?.timelineClipEditor?.close();
   runtime?.motionDialog?.close();
+  runtime?.matchAnalysis?.dispose();
   clearToastDismissTimer(runtime);
   void runtime?.collaborationRuntime?.dispose?.();
   void runtime?.mediaRuntime?.dispose?.();

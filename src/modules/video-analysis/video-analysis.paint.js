@@ -1,5 +1,6 @@
 import { visibleAnalysisState } from "./services/squadVisibility.mjs";
-import { runtime, videoElement, syncPlaybackControls } from "./video-analysis.context.js";
+import { runtime, videoElement, syncPlaybackControls, isFsPlayerInteractionActive } from "./video-analysis.context.js";
+import { connectMatchAnalysis } from "./services/matchVision/playbackAnalysis.js";
 import { preserveTagPanelEditor } from "./controllers/tagPanelEditorFocus.js";
 import { preservePlayerRoster } from "./components/PlayerRoster.js";
 import { preserveVideoLibrarySearch } from "./controllers/videoLibrarySearchOverlay.js";
@@ -214,6 +215,8 @@ export function paint(root, state) {
     if (video.readyState >= 1) markNativePlaybackReady(video);
   }
   setupClipLibraryPreview(root, displayState);
+  const run = runtime;
+  connectMatchAnalysis(run, video, () => runtime === run && isFsPlayerInteractionActive(context, run.store.getState()));
   if (runtime) runtime.disposeComparison = bindClipComparison(root, displayState,
     () => runtime?.store.getState() || {}, () => runtime?.context || context);
   runtime?.mediaRuntime?.controller.camera.afterPaint(cameraFocus);

@@ -20,6 +20,7 @@ import { handlePlayerHeaderClick } from "./controllers/playerHeaderController.js
 import { openEventImport } from "./components/EventImportPreview.js";
 import { openPlaylistShare } from "./controllers/playlistShareController.js";
 import { openVideoMotion } from "./timeline/videoMotion.js";
+import { openMatchAnalysis } from "./components/MatchAnalysis.js";
 import { pauseFsPlayerPlayback } from "./video-analysis.shuttle.js";
 import { enterVideoFullscreen, toggleFsPlayerCodeMode } from "./video-analysis.fullscreen.js";
 import { UNHANDLED_CLICK } from "./video-analysis.dom-events.js";
@@ -55,6 +56,10 @@ export function handleWorkspaceClick({ event, target, context, run }) {
     return true;
   }
   if (handlePlayerHeaderClick(event, getRoot(context))) return true;
+  if (target.closest("[data-fs-match-analysis]") && run.store.getState().canEdit) {
+    openMatchAnalysis(getRoot(context), run);
+    return true;
+  }
   if (target.closest("[data-save-history]")) {
     showHistory(target.ownerDocument, run, loadClips, () => undoTimelineAction(context),
       (clip, button) => timelineClipEditor(context).open(clip, button));

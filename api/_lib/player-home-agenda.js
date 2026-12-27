@@ -69,4 +69,4 @@ async function verifyScope(readRows, actorId, playerId) {
   return await hasPlayerSchedule(tenant, readRows) ? tenant : null;
 }
 
-module.exports = { readHomeAgenda };
+module.exports = { readHomeAgenda, verifyPlayerScheduleScope: verifyScope };

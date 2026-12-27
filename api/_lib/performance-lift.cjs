@@ -1,7 +1,10 @@
 const { parseJsonBody, sendJson } = require("./supabase-admin.js");
 const { enforceApiPermission, guardApiRequest } = require("./platform-security.js");
 const { callCheckinRpc, checkinWeekEnd } = require("./performance-checkins.js");
-const { readPerformanceRoster } = require("./performance-load-sources.js");
+const { readPerformanceActivities, readPerformanceRoster } = require("./performance-load-sources.js");
+const { fetchRows } = require("./leaderboard-database.js");
+const { verifyPlayerScheduleScope } = require("./player-home-agenda.js");
+const { validActivityId } = require("./player-home-schedule.js");
 const { authorizationHeader, playerDay, playerRoute, playerWeek, readBoundPlayer, rejectPlayer } =
   require("../../apps/player/server/player-access.cjs");
 
@@ -91,7 +94,31 @@ function playerChange(body, today) {
   return { action, day, revision, exerciseId: exerciseId.toLowerCase() };
 }
 
-async function respond(res, rpc, fields, players) {
+// A calendar marker is independent of the player's published prescription.
+// Keep the latter available even when the Schedule snapshot is slow or unavailable.
+async function scheduleDays({ actorId, playerId, week, readRows, readActivities, scheduleTimeout }) {
+  const deadline = AbortSignal.timeout(scheduleTimeout);
+  const expired = new Promise(resolve => deadline.addEventListener("abort", () => resolve(), { once: true }));
+  try {
+    const scope = await Promise.race([verifyPlayerScheduleScope(readRows, actorId, playerId), expired]);
+    if (!scope || deadline.aborted) return;
+    const end = shift(week, 14);
+    const data = await Promise.race([expired, Promise.all([
+      readActivities(week, end),
+      import("../../src/modules/session-planner/session-player-sharing.mjs"),
+      import("../../src/modules/schedule/events.mjs"),
+    ])]);
+    if (!data) return;
+    const [events, { teamEvent }, { getSchedulePlannerTone }] = data;
+    return [...new Set(events.filter(event => teamEvent(event) && validActivityId(event.id)
+      && isDay(event.date) && event.date >= week && event.date < end && typeof event.title === "string"
+      && getSchedulePlannerTone(event) === "lift").map(event => event.date))].sort();
+  } catch {
+    return undefined;
+  }
+}
+
+async function respond(res, rpc, fields, { players, schedule } = {}) {
   const result = await rpc("performance_lift_access", fields);
   if (result?.unlinked) return fail(res, 409, "Link this player to FS Player before publishing. You can save a draft.");
   if (result?.conflict) return fail(res, 409, changed);
@@ -114,7 +141,9 @@ async function respond(res, rpc, fields, players) {
     if (!plan) return fail(res, 503, unavailable);
     sessions.push({ day, revision, ...plan, ...(staff ? { playerId, status } : {}) });
   }
-  return sendJson(res, 200, { ok: true, today: result.today, sessions, ...(staff ? { week: fields.p_first, players } : {}) });
+  const scheduledDays = await schedule;
+  return sendJson(res, 200, { ok: true, today: result.today, sessions,
+    ...(staff && { week: fields.p_first, players }), ...(scheduledDays && { scheduledDays }) });
 }
 
 async function handleStaffLift(req, res, { actor, params, readScope, resolveTeam,
@@ -147,13 +176,14 @@ async function handleStaffLift(req, res, { actor, params, readScope, resolveTeam
     return await respond(res, rpc, {
       p_actor: actor.id, p_team: scope.teamId, p_player: write ? body.playerId : null,
       p_first: week, p_last: last, p_mode: "staff", p_change: change,
-    }, players);
+    }, { players });
   } catch (error) {
     return handleError(res, error);
   }
 }
 
 function playerHandler({ config, bind = readBoundPlayer, readRoster = activeRoster,
+  readRows = fetchRows, readActivities = readPerformanceActivities, scheduleTimeout = 1800,
   rpc = callCheckinRpc, now = () => new Date() } = {}) {
   return playerRoute(["GET", "POST"], async (req, res) => {
     const { actor, playerId, demo, status } = await bind(authorizationHeader(req));
@@ -170,10 +200,13 @@ function playerHandler({ config, bind = readBoundPlayer, readRoster = activeRost
       if (demo || !playerKey(playerId) || !(await readRoster()).some(({ id }) => id === playerId)) {
         return write ? rejectPlayer(res) : sendJson(res, 200, { ok: true, today, sessions: [] });
       }
+      const schedule = write ? undefined : scheduleDays({
+        actorId: actor.id, playerId, week, readRows, readActivities, scheduleTimeout,
+      });
       return await respond(res, rpc, {
         p_actor: actor.id, p_team: null, p_player: playerId,
         p_first: week, p_last: shift(week, 13), p_mode: "player", p_change: change,
-      });
+      }, { schedule });
     } catch (error) {
       return handleError(res, error);
     }

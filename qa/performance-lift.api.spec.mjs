@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import staffEndpoint from "../api/performance-load-plan.js";
 import playerEndpoint from "../api/player-app.js";
 import { playerHandler } from "../api/_lib/performance-lift.cjs";
-import { resolvePerformanceTeam, readPerformanceRoster } from "../api/_lib/performance-load-sources.js";
+import { resolvePerformanceTeam, readPerformanceActivities, readPerformanceRoster } from "../api/_lib/performance-load-sources.js";
 import { readBoundPlayer } from "../apps/player/server/player-access.cjs";
 import { rateLimitBuckets } from "../api/_lib/platform-security.js";
 
@@ -41,6 +41,7 @@ async function request(handler, url, body, { method = body === undefined ? "GET"
 }
 
 function fixture({ role = "performance", tenant = true, active = true, demo = false, linked = true,
+  readRows = async () => ({ ok: true, rows: [] }), readActivities, scheduleTimeout,
   result = { today, sessions: [stored] }, error } = {}) {
   const calls = [];
   const roster = () => readPerformanceRoster(async () => ({ value: JSON.stringify({
@@ -65,6 +66,7 @@ function fixture({ role = "performance", tenant = true, active = true, demo = fa
     liftRpc: rpc, readHistoryRoster: roster, liftToday: () => today,
   });
   const player = playerHandler({
+    readRows, readActivities, scheduleTimeout,
     config: () => ({}), rpc, readRoster: roster, now: () => new Date("2026-12-28T02:59:00Z"),
     bind: auth => readBoundPlayer(auth, {
       readActor: async token => token && { id: userId, status: "active", role: "guest", playerOnly: true },
@@ -149,6 +151,57 @@ test("FS Player projects only the bound player's published current and next week
   expect(calls).toEqual([{ name: "performance_lift_access", fields: {
     p_actor: userId, p_team: null, p_player: playerId, p_first: week, p_last: next.day, p_mode: "player", p_change: null,
   } }]);
+});
+
+const account = { organization_id: organizationId, team_id: teamId, player_id: playerId };
+const scheduleRows = async table => ({ ok: true, rows: table === "performance_player_accounts" ? [account] : [{ id: teamId }] });
+
+test("Lift includes only distinct player-visible Schedule dates in the current and next club weeks", async () => {
+  const lift = { type: "training", title: "Lift", date: "2026-12-22", privateNote: "staff only" };
+  const events = [
+    { date: "2027-01-03" }, { date: week, title: "  lIfT ", visibility: "team" }, { date: week },
+    { date: "2026-12-20" }, { date: "2027-01-04" }, { title: "Gym" }, { title: "Training" },
+    { type: "match" }, { title: "Lifted" }, { type: "other" }, { status: "draft" }, { status: "cancelled" },
+    { deletedAt: today }, { archived: true }, { hidden: true }, { private: true }, { staffOnly: true },
+    { playerId }, { playerIds: [playerId] }, { visibleToPlayers: false }, { teamId: "other" },
+    { id: "invalid " }, { id: "duplicate" }, { id: "duplicate" }, { visibility: "private" },
+  ].map((entry, id) => ({ id: "event-" + id, ...lift, ...entry }));
+  const reads = [];
+  const { player } = fixture({
+    readRows: scheduleRows,
+    readActivities: (from, end) => {
+      reads.push([from, end]);
+      return readPerformanceActivities(from, end, async () => ({ value: JSON.stringify({ events }) }));
+    },
+  });
+  expect((await player()).body).toEqual({ ok: true, today, sessions: [published], scheduledDays: [week, "2027-01-03"] });
+  expect((await player(complete)).body).not.toHaveProperty("scheduledDays");
+  expect(reads).toEqual([[week, "2027-01-04"]]);
+});
+
+test("Lift skips Schedule for unverified player scope, practice, writes and inactive accounts", async () => {
+  let reads = 0;
+  const options = { readRows: scheduleRows, readActivities: async () => { reads++; return []; } };
+  for (const variant of [{ demo: true }, { active: false }, { linked: false },
+    { readRows: async () => ({ ok: true, rows: [{ ...account, player_id: "other" }] }) },
+    { readRows: async () => ({ ok: true, rows: [account] }) }]) {
+    expect((await fixture({ ...options, ...variant }).player()).body).not.toHaveProperty("scheduledDays");
+  }
+  let writesRead = false;
+  await fixture({ ...options, readRows: async () => { writesRead = true; } }).player(complete);
+  expect(writesRead).toBe(false);
+  expect(reads).toBe(0);
+});
+
+test("Schedule failures and timeouts do not hide the player's program or imply an empty calendar", async () => {
+  const empty = fixture({ readRows: scheduleRows, readActivities: async () => [] });
+  expect((await empty.player()).body.scheduledDays).toEqual([]);
+  const stalled = () => new Promise(() => {});
+  for (const options of [{ readActivities: async () => { throw Error("unavailable"); } },
+    { readActivities: stalled }, { readRows: stalled }]) {
+    const { player } = fixture({ readRows: scheduleRows, ...options, scheduleTimeout: 25 });
+    expect((await player()).body).toEqual({ ok: true, today, sessions: [published] });
+  }
 });
 
 test("FS Player can complete or undo only today's exercise with its current revision", async () => {

@@ -159,7 +159,7 @@ export function createPerformanceSurface(context) {
     });
     if (view === "players") filterRoster(root, playerFilters);
     if (view === "load-plan") sessionTools.mount({ ...planning, events: sources.events, readWeek: persistence?.read, escape: context.escapeHtml, reviewCheckins, participation });
-    lift.mount(root.querySelector("[data-pr-lift]"), date);
+    lift.mount(root.querySelector("[data-pr-lift]"), date, overview.days);
     mountTargetHistory(root,context.getLoadPlanToken,isActive);
     meeting?.mount(context.canUseBriefing?.() ? root.querySelector("[data-pr-meeting]") : null, planning, view === "coach");
     register.mount(root.querySelector("[data-pr-register]"), { date, today:getToday(), planning, view,

@@ -1,5 +1,6 @@
 import { dateLabel, isValidDate, shiftDate, weekDates } from "./performance-overview.mjs";
 import { canEdit, createEditor, liftPayload, maxExercises, newExercise, requestLift } from "./performance-lift-data.mjs";
+import { teamLiftDays } from "./performance-lift-schedule.mjs";
 import { renderLift } from "./performance-lift-renderer.mjs";
 
 export function createLift({ getToken, escape, active, openDate }) {
@@ -172,7 +173,7 @@ export function createLift({ getToken, escape, active, openDate }) {
     if (notice?.textContent) notice.replaceChildren();
   }
 
-  function mount(host, day) {
+  function mount(host, day, calendar = []) {
     if (!host || !active()) {
       if (state) reset();
       return;
@@ -183,6 +184,7 @@ export function createLift({ getToken, escape, active, openDate }) {
     }
     const s = state;
     s.host = host;
+    s.teamDays = teamLiftDays(calendar);
     host.onclick = event => click(s, event);
     host.oninput = event => input(s, event.target);
     host.onchange = ({ target }) => {

@@ -128,6 +128,16 @@
 }
 .pr-lift-week button strong { color: var(--pr-text); font-size: 18px; font-weight: 600; }
 .pr-lift-week button[aria-current] strong { color: var(--pr-blue); }
+.pr-lift-week .pr-team-lift {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 17px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.pr-lift-week .pr-team-lift, .pr-lift-date .pr-lift-source { color: var(--pr-full); }
 .pr-lift-week small { font-size: 11px; }
 .pr-lift-week [data-status="Complete"] small { color: var(--pr-full); }
 .pr-lift-week [data-status="Draft"] small { color: var(--pr-modified); }
@@ -233,6 +243,9 @@
   .pr-lift-roster [data-lift-roster] { display: none; }
   .pr-lift-roster [data-lift-player] { display: block; }
   .pr-lift-coverage { margin-bottom: 8px; }
+}
+@container lift-plan (max-width: 410px) {
+  .pr-lift-week .pr-team-lift svg { display: none; }
 }
 @container lift-plan (max-width: 660px) {
   .pr-lift .pr-lift-session, .pr-lift .pr-lift-copy { grid-template-columns: minmax(0, 1fr); }

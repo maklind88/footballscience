@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { teamLiftDays } from "../src/modules/performance/performance-lift-schedule.mjs";
 import { weekDates } from "../src/modules/performance/performance-overview.mjs";
 
 const today = "2026-11-25";
@@ -6,7 +7,7 @@ const players = [{ id: "one", name: "Alex Example" }, { id: "two", name: "Blair 
 const button = (root, name) => root.getByRole("button", { name, exact: typeof name === "string" });
 
 // Performance Room itself remains behind the verified owner preview gate.
-async function openRoom(page, { role = "admin", deepLink = true, standalone = false } = {}) {
+async function openRoom(page, { role = "admin", deepLink = true, standalone = false, entries = {} } = {}) {
   const mock = { calls: [], writes: [], sessions: [], otherPerformanceRequests: [] };
   const user = {
     id: "qa-lift-user", email: "qa-lift@footballscience.test",
@@ -29,9 +30,15 @@ async function openRoom(page, { role = "admin", deepLink = true, standalone = fa
     ok: true, user, users: [user], canPreviewWorkspaces: role === "admin",
   } }));
   await page.route("**/api/presence**", route => route.fulfill({ json: { ok: true, entries: [] } }));
-  await page.route("**/api/app-state**", route => route.fulfill({ json: {
-    ok: true, entries: {}, metadata: {}, absentKeys: (new URL(route.request().url()).searchParams.get("keys") || "").split(","),
-  } }));
+  await page.route("**/api/app-state**", route => {
+    const keys = (new URL(route.request().url()).searchParams.get("keys") || "").split(",");
+    const present = keys.filter(key => key in entries);
+    return route.fulfill({ json: {
+      ok: true, entries: Object.fromEntries(present.map(key => [key, JSON.stringify(entries[key])])),
+      metadata: Object.fromEntries(present.map(key => [key, { revision: 1 }])),
+      absentKeys: keys.filter(key => !(key in entries)),
+    } });
+  });
   await page.route("**/api/performance-load-plan**", route => {
     const request = route.request();
     const params = new URL(request.url()).searchParams;
@@ -75,6 +82,82 @@ async function exercise(root, name) {
   await root.getByLabel("Exercise", { exact: true }).fill(name);
   await root.getByLabel("Sets").fill("3");
   await root.getByLabel("Reps").fill("8");
+}
+
+test("Lift reads the club's compound labels and skips personal, inactive or unrelated calendar entries", () => {
+  const date = today;
+  const source = (title, change = {}, sessionType = "") => teamLiftDays([{
+    date, sessionType, events: [{ date, id: "entry", type: "training", title, ...change }],
+  }]).get(date);
+  for (const title of ["Lift", "Training/IDP + Lift", "Lift + Training/IDP", "Lift + Training", "Training + Lift (Madrid)",
+    "Training + Lift", "Training/Lift", "Lift (Home)", "Rehab/Lift", "training / LIFT"]) {
+    expect(source(title)).toBe(title + " · Schedule");
+  }
+  for (const title of ["Optional Training/Lift/Recovery", "Recovery + Lift"]) {
+    expect(source(title, { type: "recovery" })).toBe(title + " · Schedule");
+  }
+  for (const title of ["Lifted", "No lift", "Lift (cancelled)", "Training", "Gym", "Off", "Training / IDP"]) {
+    expect(source(title)).toBeUndefined();
+  }
+  for (const change of [{ type: "meeting" }, { type: "match" }, { playerId: "one" }, { deletedAt: today },
+    { status: "cancelled" }, { draft: true }, { private: true }, { teamId: "elsewhere" }, { date: "2026-11-26" }]) {
+    expect(source("Lift", change, "Training + Lift")).toBeUndefined();
+  }
+  expect(source("Training", {}, "Training + Lift")).toBe("Training + Lift · Periodization");
+  expect(source("Training", { cancelled: true }, "Training + Lift")).toBeUndefined();
+});
+
+for (const standalone of [false, true]) {
+  test(`Lift dates separate the team calendar and individual exercises in ${standalone ? "standalone Lift" : "Performance Room"}`, async ({ page }, testInfo) => {
+    const events = [
+      ["2026-11-23", "Training/Lift"], ["2026-11-24", "Lifted"], [today, "Lift"],
+      [today, "Training"], ["2026-11-26", "Training + Lift"], ["2026-11-27", "Training"],
+      ["2026-11-29", "Training"], ["2026-11-30", "Lift"],
+    ].map(([date, title], index) => ({ id: "fixture-" + index, type: "training", date, title }));
+    const days = { "2026-11-27": { sessionType: "Training + Lift" }, "2026-11-28": { sessionType: "Training + Lift" } };
+    const entries = { "football-schedule-v1": { events }, "football-periodization-v2": { days } };
+    const { lift, mock, room } = await openRoom(page, { standalone, entries, role: standalone ? "performance" : "admin" });
+    const week = lift.getByRole("group", { name: "Lift dates" });
+    const markers = week.getByText("Lift", { exact: true });
+    await expect(markers).toHaveCount(4);
+    await expect(button(week, /Mon,? 23 Nov.*Training\/Lift · Schedule/)).toBeVisible();
+    await expect(button(week, /Wed,? 25 Nov.*Lift · Schedule/)).toBeVisible();
+    await expect(button(week, /Thu,? 26 Nov.*Training \+ Lift · Schedule/)).toBeVisible();
+    await expect(button(week, /Fri,? 27 Nov.*Periodization/)).toBeVisible();
+    await expect(lift.getByText("2 unplanned")).toBeVisible();
+    expect(mock.writes).toHaveLength(0);
+
+    await button(week, /Wed,? 25 Nov/).click();
+    await lift.getByLabel("Session title").fill("Player strength");
+    await exercise(lift, "Step up");
+    await button(lift, "Save draft").click();
+    await expect(button(week, /Wed,? 25 Nov.*Lift · Schedule.*Draft/)).toBeVisible();
+    await lift.locator(".pr-lift-plan").screenshot({ path: testInfo.outputPath("lift-calendar.png") });
+    await button(lift, standalone ? /Alex Example/ : /Blair Example/).click();
+    await expect(button(week, /Wed,? 25 Nov.*Lift · Schedule.*No individual session/)).toBeVisible();
+    await expect(lift.getByLabel("Session title")).toHaveValue("");
+
+    await button(week, /Sun,? 29 Nov/).click();
+    await expect(lift.locator(".pr-lift-source")).toHaveCount(0);
+    await lift.getByLabel("Session title").fill("Individual strength");
+    await exercise(lift, "Calf raise");
+    await button(lift, "Save draft").click();
+    await expect(button(week, /Sun,? 29 Nov.*Draft/)).toBeVisible();
+    await expect(markers).toHaveCount(4);
+    expect(mock.writes.map(row => [row.day, row.playerId, row.action])).toEqual([
+      [today, standalone ? "two" : "one", "draft"], ["2026-11-29", standalone ? "one" : "two", "draft"],
+    ]);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(markers.first()).toBeVisible();
+    await expect.poll(() => room.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await week.screenshot({ path: testInfo.outputPath("lift-calendar-mobile.png") });
+    await button(lift, "Copy session").click();
+    await button(lift, "Create unsaved copy").click();
+    await expect(button(week, /Mon,? 30 Nov.*Lift · Schedule/)).toBeVisible();
+    await expect(markers).toHaveCount(1);
+    await expect(lift.getByLabel("Session title")).toHaveValue("Individual strength");
+    expect(mock.writes).toHaveLength(2);
+  });
 }
 
 test("Lift builds, saves, publishes and withdraws one session with ordered exercises", async ({ page }, testInfo) => {

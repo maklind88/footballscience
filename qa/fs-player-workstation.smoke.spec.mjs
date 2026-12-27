@@ -79,7 +79,7 @@ test("narrow review keeps the source action and all playback controls inside the
 });
 
 for (const width of [1418, 720, 390]) {
-  test(`Code mode has a readable timeline, visible exit and non-overlapping panels at ${width}px`, async ({ page }, info) => {
+  test(`Code mode has a readable timeline, non-overlapping panels and an exit through Settings at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 766 });
     await page.evaluate(() => {
       Object.defineProperty(document.documentElement, "requestFullscreen", {
@@ -89,10 +89,11 @@ for (const width of [1418, 720, 390]) {
     await page.getByRole("button", { name: "Code mode", exact: true }).click();
     const workspace = page.locator("[data-video-analysis-fs-player-workstation]");
     const bar = workspace.locator(".video-analysis-player__bar");
-    const exit = bar.getByRole("button", { name: "Exit Code Mode", exact: true });
+    const settings = bar.getByRole("button", { name: "Settings", exact: true });
+    const menu = workspace.getByRole("menu", { name: "Player settings" });
     await expect(workspace).toHaveClass(/is-code-mode/);
     await expect(workspace.locator("[data-video-analysis-code-mode]")).toHaveCount(1);
-    await expect(exit).toBeVisible();
+    await expect(settings).toBeVisible();
     await expect(workspace.locator("[data-fs-video-focus]")).toBeVisible({ visible: width >= 720 });
     await expect(workspace.locator("[data-video-analysis-player-current-time]")).toHaveCSS("color", "rgb(243, 245, 247)");
     await expect(workspace.locator("[data-video-analysis-player-duration-time]")).toHaveCSS("color", "rgb(173, 184, 194)");
@@ -132,6 +133,9 @@ for (const width of [1418, 720, 390]) {
     await expect(timelineView).toHaveCSS("color", midnattColor("text"));
     await theme.selectOption("light", { force: true });
     await expect(timelineView).toHaveCSS("background-color", lightBackground);
+    await settings.click();
+    const exit = menu.getByRole("menuitem", { name: "Standard view", exact: true });
+    await expect(exit).toBeVisible();
     await exit.click();
     await expect(workspace).not.toHaveClass(/is-code-mode/);
     await expect(workspace.getByRole("button", { name: "Code mode", exact: true })).toBeVisible();

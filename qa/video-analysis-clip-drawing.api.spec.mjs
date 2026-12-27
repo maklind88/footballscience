@@ -409,6 +409,18 @@ test("tracked feet measure a known 3-4-5 distance, not the image centres or a mi
   expect(projectPlayers(players,null)).toEqual([]);
 });
 
+test("the 32 m training area preserves sub-decimetre distances between samples and at 2 s", () => {
+  const corners = [[64,48],[576,48],[576,312],[64,312]].map(([x,y]) => ({
+    x:x/640, y:y/360, xM:(x-64)/16, yM:(y-48)/16,
+  }));
+  const plane = solveMotionPlane(corners, {length:32, width:16.5, training:true});
+  const moving = {id:0, atMs:1934, geometry:{ry:4}, points:[[0,266/640*100,50],[66,270/640*100,50]]};
+  const other = {id:1, geometry:{cx:414/640*100,cy:50,ry:4}};
+  const metresAt = ms => pitchSeparation(projectPlayers([trackAt(moving,ms),other],plane),[0,1]).metres;
+  expect(metresAt(1967)).toBeCloseTo(9.125, 6);
+  expect(metresAt(2000)).toBeCloseTo(9, 6);
+});
+
 test("a moving centre circle must have four supported arcs and a halfway line", () => {
   const w=640,h=360;
   const points=[[0,-1],[1,0],[0,1],[-1,0]].map(([u,v])=>({

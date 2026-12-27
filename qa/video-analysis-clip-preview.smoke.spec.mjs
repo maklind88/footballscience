@@ -240,7 +240,13 @@ test("correct a track, measure two moving players, and rewind the 2D training ar
   await open(page,{file});
   const seek=page.locator("[data-clip-preview-seek]");
   const button=name=>page.getByRole("button",{name,exact:true});
-  await seek.fill("500");
+  // Start on frame 46, not 45. Both have centre x=254 in YUV420,
+  // but only frame 46 puts frame 60 (2 s) on the 15 Hz tracking grid.
+  const startMs=Math.ceil(46*1000/30);
+  const startOffset=String(startMs-1000);
+  await seek.fill(startOffset);
+  await expect.poll(()=>page.locator(preview).evaluate(v=>
+    v.paused && !v.seeking && v.readyState>=2 && Math.round(v.currentTime*1000))).toBe(startMs);
   await button("Draw").click();
   await button("Track").click();
   const overlay=page.locator("[data-clip-drawing-overlay]");
@@ -269,7 +275,7 @@ test("correct a track, measure two moving players, and rewind the 2D training ar
   }
   await button("Apply estimate").click();
   await expect(field.locator("[data-position]")).toHaveCount(2);
-  await expect(metres).toHaveText(/10.0 m/);
+  await expect(metres).toHaveText("≈ 10.0 m");
   await seek.fill("1300");
   await expect(page.locator("[data-pitch-message]")).toHaveText("A · Occluded");
   await expect(field.locator("[data-position]")).toHaveCount(1);
@@ -277,14 +283,13 @@ test("correct a track, measure two moving players, and rewind the 2D training ar
   await expect(metres).toHaveCount(0);
   await seek.fill("1800");
   await expect(field.locator("[data-position]")).toHaveCount(2);
-  // The YUV420 overlay snaps to even pixels: centres 294 and 414 at
-  // 2.8 s (16 px/m). Allow one decimetre for interpolation between frames.
-  await expect(metres).toHaveText(/7\.[456] m/);
+  await expect(metres).toHaveText("≈ 7.5 m");
+  // A real decimetre difference must still be visible between observations.
+  await seek.fill("966");
+  await expect(metres).toHaveText("≈ 9.1 m");
   await seek.fill("1000");
-  // A sampled centre interpolating from the preceding even pixel
-  // can also round up one decimetre. Undo must restore it exactly.
-  await expect(metres).toHaveText(/9\.[01] m/);
-  const beforeAdjustment=await metres.textContent();
+  // At 2 s the measured centres are 270 and 414. 144 px / 16 px per metre = 9 m.
+  await expect(metres).toHaveText("≈ 9.0 m");
   await button("Adjust").click();
   await page.mouse.move(X(270),Y(180));
   await page.mouse.down();
@@ -292,13 +297,13 @@ test("correct a track, measure two moving players, and rewind the 2D training ar
   await page.mouse.up();
   await expect(button("Adjust")).toHaveAttribute("aria-pressed","false");
   await expect(marker).toHaveCount(2);
-  await expect(metres).toHaveText(/8.7 m/);
+  await expect(metres).toHaveText("≈ 8.7 m");
   await button("Undo drawing").click();
-  await expect(metres).toHaveText(beforeAdjustment);
+  await expect(metres).toHaveText("≈ 9.0 m");
   await button("Redo drawing").click();
-  await expect(metres).toHaveText(/8.7 m/);
-  await seek.fill("500");
-  await expect(metres).toHaveText(/10.0 m/);
+  await expect(metres).toHaveText("≈ 8.7 m");
+  await seek.fill(startOffset);
+  await expect(metres).toHaveText("≈ 10.0 m");
   await button("Ball").click();
   await page.mouse.click(X(333),Y(229));
   await expect(overlay.locator("[data-vision-ball]")).toHaveCount(1);
@@ -313,10 +318,10 @@ test("correct a track, measure two moving players, and rewind the 2D training ar
   await replay.getByLabel("Replay time").fill("2300");
   await expect(replay.locator("output")).toBeHidden();
   await expect(replay.locator(".fs-vision-id:visible")).toHaveText(["B"]);
-  await replay.getByLabel("Replay time").fill("1500");
+  await replay.getByLabel("Replay time").fill(String(startMs));
   await expect(replay.locator("output")).toBeVisible();
   await replay.getByTitle("Close 3D replay").click();
-  await expect(metres).toHaveText(/10.0 m/);
+  await expect(metres).toHaveText("≈ 10.0 m");
   await button("Draw").click();
   await button("Clear ball track").click();
   await expect(field.locator("[data-ball-position]")).toHaveCount(0);

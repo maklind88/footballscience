@@ -373,6 +373,7 @@ test("Presentation playback, native keyboard controls, fullscreen and navigation
   await view.getByRole("button", { name: "Stop", exact: true }).click();
   await assertFirst(view);
   await view.locator(".session-readonly-viewport").click({ position: { x: 5, y: 5 } });
+  await expect(view.locator(".session-readonly-viewport")).toBeFocused();
   await page.keyboard.press("Space");
   await expect(view.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
   await page.keyboard.press("ArrowRight");

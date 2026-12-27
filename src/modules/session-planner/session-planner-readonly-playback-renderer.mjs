@@ -49,7 +49,7 @@ export function renderReadonlyTacticalPlayback(block, renderVisual) {
   const { dimensions } = getTacticalBoardPitchModeOption(view.tacticalPitchMode, "full");
   return `<div class="session-readonly-playback" data-session-readonly-playback
       style="--readonly-board-width:${dimensions.x * 8}px;--readonly-board-height:${dimensions.y * 8}px;">
-    <div class="session-readonly-viewport" data-session-tactical-canvas-wrap>
+    <div class="session-readonly-viewport" data-session-tactical-canvas-wrap tabindex="-1">
       <div class="session-readonly-source" inert>${visual}</div>
     </div>
     ${renderControls(view.tacticalFrames)}

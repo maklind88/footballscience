@@ -191,6 +191,29 @@ for(const action of ["turn","pass","disappear"]){
   });
 }
 
+test("a slower teammate stays behind the overtaking shirt even as the camera pans",()=>{
+  for(const dir of [-1,1])for(const gone of [false,true]){
+    const track=shirtTrack(teammates([[0,0]]),99,117,23);
+    let cx=0,last=0;
+    for(let i=1;i<=25;i++){
+      const dt=(i-last)*70;
+      if(dt>650)break;
+      const pan=Math.max(0,i-18)*5;
+      const target=dir*(i-pan), faster=dir*(i+3*(i-18)-pan);
+      const pair=[];
+      if(!gone || i<18)pair.push([target-cx,0]);
+      if(Math.abs(faster-cx)<=40)pair.push([faster-cx,1]);
+      const result=track.next(teammates(pair),dt,dt>70);
+      if(i===18 || (gone && i>18))expect(result).toBeNull();
+      if(!result)continue;
+      cx+=result.dx;
+      last=i;
+      if(i>=22)expect(Math.abs(cx-target)).toBeLessThanOrEqual(2);
+    }
+    if(!gone)expect(last).toBe(25);
+  }
+});
+
 test("a teammate at another depth cannot inherit a disappearing shirt",()=>{
   const pair=teammates([[0,0],[19,1]]);
   const patch=shirtTrack(pair,99,117,23);

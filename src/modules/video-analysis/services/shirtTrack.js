@@ -253,6 +253,19 @@ export function shirtTrack(pixels, w, h, halfH) {
   const history=[];
   let contact, pending, x=0, age=0, vx=0, vy=0, guardUntil=0;
 
+  // A weak secondary peak at the edge of a shirt is not a third runner.
+  function shoulder(p,list) {
+    return list.some(q=>Math.abs(q.x-p.x)<=9 && p.density<q.density*.4);
+  }
+
+  // When a teammate runs past from behind, both shirts move the same
+  // way. Require one steadily closing neighbour, not several in a crowd.
+  function overtaking(prev,dir,gap) {
+    const peer=history.filter(p=>!p.shoulder && p.dir===dir && p.time>=prev.time);
+    return peer.length>=3 && peer.at(-1).gap>gap && peer.every((p,i)=>!i ||
+      (p.time>peer[i-1].time && p.gap<=peer[i-1].gap));
+  }
+
   function approach(px,py,now) {
     const list=peaks(px,py);
     let own;
@@ -278,22 +291,36 @@ export function shirtTrack(pixels, w, h, halfH) {
         const span=now-prev.time;
         const speed=(x+own.x-prev.x)/span;
         const closing=(prev.gap-gap)/span;
-        if(closing>.021 && speed*dir>=0 && closing>Math.abs(speed)*.7 && gap/closing<610){
-          contact={dir,meet:now+gap/closing,vx:speed,time:now,x:x+own.x};
+        const passing=age>=500 && speed*dir<0 && Math.abs(speed)<closing*.7 &&
+          depth<=5 && overtaking(prev,dir,gap);
+        const approaching=speed*dir>=0 && closing>Math.abs(speed)*.7;
+        if(closing>.021 && (passing || approaching) && gap/closing<610){
+          contact={dir,passing,meet:now+gap/closing,vx:speed,time:now,x:x+own.x};
           return;
         }
       }
-      history.push({dir,gap,time:now,x:x+own.x});
+      history.push({dir,gap,time:now,x:x+own.x,shoulder:shoulder(p,list)});
     }
+  }
+
+  function separatedPair(px,py,dir) {
+    // Camera pans translate both centres. After the pass the slower
+    // runner trails on the side where the faster runner entered.
+    const pair=peaks(px+10*dir,py).filter((p,i,all)=>!shoulder(p,all));
+    if(pair.length!==2)return;
+    const [target,other]=dir<0 ? pair : pair.reverse();
+    const gap=Math.abs(target.x-other.x);
+    if(gap>24 || Math.abs(target.y-other.y)>7)return;
+    return {target,other,gap};
   }
 
   function next(data,dt,recovering,confirm) {
     appearance.scan(data);
     let px=offsetX+vx*dt;
-    const py=offsetY+vy*dt;
+    let py=offsetY+vy*dt;
     const now=age+dt;
     if(!contact&&!recovering)approach(px,py,now);
-    let side;
+    let side,separation;
     if(contact){
       px=contact.x+contact.vx*(now-contact.time)-x;
       if(now>=contact.meet-90){
@@ -301,13 +328,22 @@ export function shirtTrack(pixels, w, h, halfH) {
           pending=undefined;
           return null;
         }
-        const list=peaks(px,py);
-        const other=list.find(p=>(px-p.x)*contact.dir>4 && Math.abs(px-p.x)<26);
-        if(!other || !list.some(p=>(p.x-other.x)*contact.dir>=8 && Math.abs(p.x-px)<12)) {
-          pending=undefined;
-          return null;
+        if(contact.passing){
+          const pair=separatedPair(px,py,contact.dir);
+          if(!pair){pending=undefined;return null;}
+          separation=pair.gap;
+          px=pair.target.x;
+          py=pair.target.y;
+          side={dir:contact.dir,x:pair.other.x};
+        }else{
+          const list=peaks(px,py);
+          const other=list.find(p=>(px-p.x)*contact.dir>4 && Math.abs(px-p.x)<26);
+          if(!other || !list.some(p=>(p.x-other.x)*contact.dir>=8 && Math.abs(p.x-px)<12)) {
+            pending=undefined;
+            return null;
+          }
+          side={dir:contact.dir,x:other.x};
         }
-        side={dir:contact.dir,x:other.x};
       }
     }
     const fast=age<140 || Math.abs(vx)>.06 || Math.abs(vy)>.04;
@@ -336,10 +372,15 @@ export function shirtTrack(pixels, w, h, halfH) {
       }
       const prior=pending;
       const turned=candidate!==match;
-      pending={dx,dy,dt,score:candidate.score,turned};
+      pending={dx,dy,dt,score:candidate.score,turned,separation};
       if(!prior || prior.turned!==turned || dt<=prior.dt || dt-prior.dt>180)return null;
       const residual=Math.hypot(dx-prior.dx-vx*(dt-prior.dt),dy-prior.dy-vy*(dt-prior.dt));
-      if(residual>4)return null;
+      if(separation){
+        // Validate the relative motion twice before updating pan velocity.
+        if(!prior.separation || turned || Math.abs(separation-prior.separation)>5 ||
+          Math.abs(dy-prior.dy)>4 || Math.abs(dx-prior.dx)>(dt-prior.dt)*.20+2)return null;
+        vx=(dx-prior.dx)/(dt-prior.dt);
+      }else if(residual>4)return null;
       // Recover the first observation only after the second confirms it.
       // Never create points inside the preceding occlusion.
       if(residual<=3 && Math.min(prior.score,candidate.score)>=.28)confirm?.(prior);

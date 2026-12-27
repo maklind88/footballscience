@@ -829,3 +829,39 @@ test("GPS Devices verifies the team, session, revision, active players, CSV and 
   expect((await req({items:[]},{activityId,date})).status).toBe(409);
   expect(writes).toHaveLength(1);
 });
+
+test("GPS Devices Whistle names use the approved team and reject cross-roster, cross-session or stale changes",async()=>{
+  const players=[{id:"first",name:"Ali Example"},{id:"second",name:"Bo Example"}];
+  const rangeSources={players,squadPlayerIds:new Set(players.map(p=>p.id)),activities:[]};
+  const former={playerId:"former",name:"Former Player",aliases:["Past"],retired:true};
+  const link={playerId:"first",name:"Alex Example",aliases:["A. Example"],retired:false};
+  let state={revision:0,items:[former]},writes=0;
+  const registerRpc=async (name,fields)=>{
+    expect(name).toBe("performance_gps_identities");
+    expect(fields).toMatchObject({p_actor_id:actorId,p_team_id:teamId,p_organization_id:organizationId,p_provider:"whistle"});
+    if(fields.p_identities){
+      expect(fields.p_identities).toContainEqual(former);
+      state={items:fields.p_identities,revision:++writes};
+    }
+    return state;
+  };
+  const req=(body,params={},extra={})=>send(fixture({rangeSources,registerRpc,...extra}).handler,
+    body?"POST":"GET",body?{week,...body}:undefined,true,week,"gps-devices",{provider:"whistle",activityId:"",date:"",...params});
+  const save={mode:"save",revision:0,items:[link]};
+  for(const role of ["coach","medical","player"])expect((await req(save,{},{roles:[role]})).status).toBe(403);
+  expect((await req(save,{},{tenantMatch:false})).status).toBe(403);
+  expect((await req(save,{activityId:"a"})).status).toBe(400);
+  expect((await req()).body.items).toEqual([]);
+  expect((await req({...save,items:[former]})).status).toBe(422);
+  expect((await req({...save,items:[{...link,name:"Bo Example"}]})).status).toBe(422);
+  expect((await req({...save,items:[{...link,name:"past"}]})).status).toBe(422);
+  expect((await req({...save,mode:"preview"})).body.items).toEqual([link]);
+  expect(writes).toBe(0);
+  expect((await req(save)).body.items).toEqual([link]);
+  expect((await req(save)).body.revision).toBe(1);
+  const matched=await req({mode:"match",names:["A. Example","Past"]});
+  expect(matched.body.results).toEqual([{index:0,playerId:"first",via:"alias"},{index:1,reason:"unmatched"}]);
+  expect((await req({...save,items:[{...link,retired:true}]})).status).toBe(409);
+  expect((await req({...save,revision:1,items:[{playerId:"first",clear:true}]})).body.items).toEqual([]);
+  expect(writes).toBe(2);
+});

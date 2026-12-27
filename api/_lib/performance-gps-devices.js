@@ -3,6 +3,10 @@ const staffRoles = new Set(["admin", "club-admin", "team-admin", "performance"])
 // Use the same authenticated team resolver, Squad selector and Schedule read as Team week.
 async function handleDevices({ scope, week, end, write, params, body, readSources, registerRpc, reply, fail }) {
   if (!scope.canEdit || !staffRoles.has(scope.actor.role)) return fail(403, "Performance staff required.");
+  if (params.get("provider") === "whistle") {
+    const { handleIdentities } = require("./performance-external-identities.js");
+    return handleIdentities({ scope, week, end, write, params, body, readSources, registerRpc, reply, fail });
+  }
   const { provider, assignmentRows, parseAssignmentCsv, reviewSessionDevices } =
     await import("../../src/modules/performance/performance-gps-devices.mjs");
   const activityId = params.get("activityId");

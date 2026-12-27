@@ -1,19 +1,20 @@
 import { assignmentRows, deviceTemplate, parseAssignmentCsv, provider } from "./performance-gps-devices.mjs";
 import { esc, options } from "./performance-register-views.mjs";
+import { mountNames } from "./performance-identity-workspace.mjs";
 import { readUTF8 } from "./performance-preflight.mjs";
 
-async function request(getToken, signal, week, session, body) {
+async function request(getToken, signal, week, session, body, source = provider) {
   const token = await getToken();
   if (!token) throw new Error("Sign in to view assignments.");
   const activityId = session?.id || "", date = session?.date || "";
-  const query = new URLSearchParams({ view: "gps-devices", week, activityId, date, provider });
+  const query = new URLSearchParams({ view: "gps-devices", week, activityId, date, provider: source });
   const response = await fetch("/api/performance-load-plan?" + query, {
     headers: { Authorization: "Bearer " + token, ...(body ? { "Content-Type": "application/json" } : {}) },
     cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
     ...(body ? { method: "POST", body: JSON.stringify({ week, ...body }) } : {}),
   });
   const data = await response.json();
-  if (!response.ok || !data.ok || data.provider !== provider || data.week !== week ||
+  if (!response.ok || !data.ok || data.provider !== source || data.week !== week ||
       data.activityId !== activityId || data.date !== date || !Number.isSafeInteger(data.revision) || !Array.isArray(data.items))
     throw new Error(data.reason || "Could not verify assignments.");
   return data;
@@ -79,6 +80,30 @@ function board(ctx, session, saved) {
 
 export function mountDevices(node, ctx, getToken, signal) {
   node.classList.add("pr-devices");
+  node.innerHTML = `<div class="pr-segment pr-pod-tabs" role="group" aria-label="GPS Devices">
+    <button type="button" aria-pressed="true">Device assignments</button>
+    <button type="button" aria-pressed="false">Whistle names</button>
+  </div><div class="pr-pod-body"></div>`;
+  const area = node.querySelector(".pr-pod-body");
+  const tabs = node.querySelectorAll(".pr-pod-tabs button");
+  let controller, current;
+  function open(index) {
+    if (current && !current.canLeave()) return;
+    controller?.abort();
+    controller = new AbortController();
+    const active = AbortSignal.any([signal, controller.signal]);
+    tabs.forEach((tab,i) => tab.setAttribute("aria-pressed",String(i===index)));
+    area.replaceChildren();
+    area.onclick = null;
+    const call = body => request(getToken, active, ctx.week, null, body, "whistle");
+    current = index ? mountNames(area,ctx,call,active) : mountAssignments(area,ctx,getToken,active);
+  }
+  tabs.forEach((tab,i) => tab.onclick = () => { if (tab.getAttribute("aria-pressed") !== "true") open(i); });
+  open(0);
+  return { canLeave: () => current.canLeave() };
+}
+
+function mountAssignments(node, ctx, getToken, signal) {
   let session, saved, busy = false, dirty = false, reviewing = false;
   const get = selector => node.querySelector(selector);
   const call = (target, data) => request(getToken,signal,ctx.week,target,data);

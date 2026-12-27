@@ -93,3 +93,11 @@ Databasändringen `performance_source_register` krävs för registerlagring. Den
 - `qa/performance-register.native.test.mjs` och `qa/performance-scheduled-rpe.native.test.mjs` provar transaktioner, rättningar, isolering och spelarens svar i en tillfällig databas.
 - `qa/performance-room.smoke.spec.mjs` och `qa/performance-load-plan.api.spec.mjs` kontrollerar bland annat vyer, rollgränser, sparande och felvägar. Komplettera med spelarappens tester av tid och påminnelser när kopplingen ändras.
 - För driftsättning krävs även ordinarie databaskontroll, tillämpning på rätt miljö och verifiering med rätt roller. Inga verkliga GPS-rader behövs för att verifiera tomma lägen.
+
+### Externa spelaridentiteter
+
+**Data → GPS Devices → Whistle names** visar nuvarande Squad-profiler. Ange namnet som visas i Whistle och eventuella alternativa namn åtskilda med `|`. Markera **Historical only** när källprofilen är avslutad. **Review changes** jämför de ändrade raderna före **Save Whistle names**. Clear tar bort den valda länken när ändringen sparas. Varken spelarprofilen, STATSports-registret eller tidigare pass skrivs om.
+
+**Check names from a Whistle session** kontrollerar en lista med ett namn per rad mot sparade kopplingar. Jämförelsen tar hänsyn till Unicode NFC, skiftläge och extra mellanslag. Stavning och diakritiska tecken kräver uttryckliga alias. Okända namn, namnkonflikter, upprepade spelare och historiska kopplingar stoppas för granskning. Namnlistan sparas inte och inga mätvärden importeras.
+
+API:t använder befintlig behörighetskontroll på `view=gps-devices` med `provider=whistle`, tomma `activityId` och `date` och vald måndag som `week`. Kopplingarna gäller laget över alla veckor. GET returnerar endast aktiva Squad-profiler med sparade namn. POST tar `mode=preview|save`, `revision` och ändrade `items` med `playerId, name, aliases[], retired` eller `playerId, clear:true`. `mode=match` tar i stället `names[]` och returnerar radindex samt spelar-ID och träfftyp eller granskningsorsak. Servern bevarar inaktiva kopplingar utan att visa dem. Privata revisioner sparas per lag och källa. Endast Performance och behöriga administratörer får använda registret. Whistle-namn används aldrig som enhetsnummer eller STATSports-ID.

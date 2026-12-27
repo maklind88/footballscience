@@ -71,6 +71,16 @@ test("Scouting database results service renders empty local states", () => {
   expect(harness.calls.hydratedNavigation).toEqual([{ ids: [], key: "cache-key:visible:0:0" }]);
 });
 
+test("Scouting counts grouped profiles only for a complete API result", () => {
+  const page = { offset: 0, returned: 25, total: 25, limit: 50, hasMore: false };
+  const { service } = createHarness({ source: "api", records: createRecords(24), page });
+  const results = service.getResultsMarkup();
+  expect(results.summary).toBe("24 players match.");
+  expect(results.paging).toMatchObject({ total: 24, returned: 24, shownEnd: 24, hasMore: false });
+  const partial = createHarness({ source: "api", records: createRecords(19), page: { ...page, limit: 20, returned: 20, hasMore: true } });
+  expect(partial.service.getResultsMarkup().summary).toBe("25 players match.");
+});
+
 test("Scouting database results service preserves paged API metadata", () => {
   const harness = createHarness({
     source: "api",

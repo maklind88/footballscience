@@ -41,8 +41,10 @@ export function createScoutingDatabaseResultsService(deps = {}) {
       isPaged && Number.isFinite(apiPage?.total) ? Math.max(0, Math.floor(apiPage.total)) : !isApi && Number.isFinite(apiPage?.returned)
         ? Math.max(pageOffset + Math.floor(Number(apiPage.returned)), pageOffset)
         : null;
+    // A complete API page can contain fewer profiles than raw rows after identity grouping.
+    const completeApiPage = isApi && pageOffset === 0 && apiPage?.hasMore === false && knownTotal <= apiPage.limit;
     const total = isPaged
-      ? !isApi && !hasMore && knownTotal !== null && records.length < knownTotal
+      ? (!isApi || completeApiPage) && !hasMore && knownTotal !== null && records.length < knownTotal
         ? records.length
         : knownTotal
       : records.length;

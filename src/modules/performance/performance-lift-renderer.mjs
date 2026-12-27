@@ -45,15 +45,21 @@ function roster(s, escape) {
 
 function calendar(s, escape, days) {
   const sessions = s.data.sessions.filter(session => session.playerId === s.playerId);
+  const scheduled = days.some(day => s.teamDays.has(day));
+  const marker = `<span class="pr-team-lift"><svg width="14" height="14" viewBox="0 0 24 24"
+    aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+    <path d="M2 12h2m4 0h8m4 0h2M4 7v10M8 4v16M16 4v16M20 7v10"/></svg>Lift</span>`;
   return `<div class="pr-lift-week" role="group" aria-label="Lift dates">
     ${days.map(day => {
       const session = sessions.find(item => item.day === day);
       const status = label(session);
-      const title = `${dateLabel(day)} · ${status}${session ? " · " + session.title : ""}`;
+      const source = s.teamDays.get(day);
+      const title = [dateLabel(day), source, session ? status : "No individual session", session?.title].filter(Boolean).join(" · ");
       return `<button type="button" data-pr-action="day" data-pr-value="${day}" data-pr-focus="lift-${day}"
         aria-pressed="${day === s.day}" title="${escape(title)}" aria-label="${escape(title)}"
         data-status="${status}"${day === s.data.today ? ' aria-current="date"' : ""}>
         ${dateLabel(day, { weekday: "short" })}<strong>${dateLabel(day, { day: "numeric" })}</strong>
+        ${scheduled ? source ? marker : '<span class="pr-team-lift"></span>' : ""}
         <small>${session ? status : "–"}</small></button>`;
     }).join("")}
   </div>`;
@@ -109,7 +115,7 @@ function editSession(s, escape) {
 
 function readSession(s, escape) {
   const { saved } = s;
-  if (!saved) return '<p class="pr-lift-empty">No session scheduled for this date.</p>';
+  if (!saved) return '<p class="pr-lift-empty">No individual session for this date.</p>';
   const published = saved.status === "published";
   const past = s.day < s.data.today;
   const progress = done(saved);
@@ -150,6 +156,7 @@ function session(s, escape, days) {
     <h3>${escape(s.player.name)}</h3>
     ${calendar(s, escape, days)}
     <div class="pr-lift-date"><strong>${dateLabel(s.day, { weekday: "long", day: "numeric", month: "long" })}</strong>
+      ${s.teamDays.has(s.day) ? `<span class="pr-lift-source">${escape(s.teamDays.get(s.day))}</span>` : ""}
       <span>${status}</span><span data-lift-dirty${s.dirty ? "" : " hidden"}>Unsaved changes</span></div>
     ${copySession(s, escape)}
     ${s.error ? `<p tabindex="-1" role="alert">${escape(s.error)}</p>` : ""}

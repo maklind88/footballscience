@@ -1,7 +1,8 @@
 import { createLift } from "./performance-lift.mjs";
-import { isValidDate, shiftDate } from "./performance-overview.mjs";
+import { validSchedule } from "./performance-schedule-source.mjs";
+import { isValidDate, shiftDate, weekDates } from "./performance-overview.mjs";
 
-export function mountLiftWorkspace({ root, params, getToken, escape, active }) {
+export function mountLiftWorkspace({ root, params, getToken, escape, active, getEvents, getSessionType }) {
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York" }).format(new Date());
   const initial = params.get("performanceDate");
   let day = isValidDate(initial) ? initial : today;
@@ -20,13 +21,23 @@ export function mountLiftWorkspace({ root, params, getToken, escape, active }) {
   const shell = root.firstElementChild;
   const date = shell.querySelector("[data-lift-date]");
   const editor = shell.querySelector("[data-pr-lift]");
-  const lift = createLift({ getToken, escape, active, openDate(next) { date.value = day = next; } });
+  const lift = createLift({ getToken, escape, active, openDate(next) { date.value = day = next; mount(); } });
+
+  function mount() {
+    const dates = weekDates(day);
+    const events = validSchedule(getEvents(), dates[0], shiftDate(dates[0], 7));
+    const calendar = dates.map(date => {
+      const rows = events.filter(event => event.date === date);
+      return { date, events: rows, sessionType: rows.length ? getSessionType(date) : "" };
+    });
+    lift.mount(editor, day, calendar);
+  }
 
   function select(next) {
     if (!active()) return;
     if (next !== day && isValidDate(next) && lift.canLeave()) {
       day = next;
-      lift.mount(editor, day);
+      mount();
     }
     date.value = day;
   }
@@ -44,6 +55,6 @@ export function mountLiftWorkspace({ root, params, getToken, escape, active }) {
   };
   date.value = day;
   lift.selectPlayer(params.get("performancePlayer") || "");
-  lift.mount(editor, day);
+  mount();
   return { active: () => active() && shell.isConnected, reset: () => { lift.reset(); shell.remove(); } };
 }

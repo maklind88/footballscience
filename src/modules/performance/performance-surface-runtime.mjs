@@ -28,7 +28,7 @@ export function createPerformanceSurfaceRuntime({
   const liftActive = () => getActiveWorkspace() === "lift" && canRead("lift") && isTeamSupported()
     && isReady() && Boolean(getAuthToken) && !getAuth()?.isDevMode?.();
 
-  // The Squad shortcut must never mount the owner-only room or its sources.
+  // The Squad shortcut can read permitted calendar inputs without mounting the owner-only room.
   function renderLift() {
     if (lift?.active()) return;
     lift?.reset();
@@ -44,6 +44,8 @@ export function createPerformanceSurfaceRuntime({
       lift = module.mountLiftWorkspace({
         root, params: new URLSearchParams(win.location?.search), getToken: getAuthToken, escape: sources.escapeHtml,
         active: () => liftActive() && scope === liftScope(),
+        getEvents: () => canRead("schedule") ? sources.getSchedule()?.events : [],
+        getSessionType: date => canRead("periodization") ? sources.getPeriodizationDay(date, false)?.sessionType : "",
       });
     }).catch(() => {
       if (liftActive()) root.textContent = "Could not load Lift. Reopen this workspace to try again.";

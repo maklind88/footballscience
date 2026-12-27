@@ -176,6 +176,7 @@ export function resetIdpPlayerBoardRuntimeDraft(activeRuntime = {}) {
   activeRuntime.idpPlayerBoardActiveBlock = null;
   activeRuntime.idpPlayerBoardActivePlayerId = "";
   activeRuntime.idpPlayerBoardDraftDetail = null;
+  activeRuntime.idpPlayerBoardOriginals = null;
   closeTransientTacticalState(activeRuntime);
   setLocalSelectedInterventionId(activeRuntime, "");
 }
@@ -186,6 +187,7 @@ export function getDraftDetailForCurrentPlayer(activeRuntime = {}, detail = {}) 
   if (!draftDetail?.profile?.playerId || draftDetail.profile.playerId !== playerId) {
     if (draftDetail?.profile?.playerId && draftDetail.profile.playerId !== playerId) {
       activeRuntime.idpPlayerBoardDraftDetail = null;
+      activeRuntime.idpPlayerBoardOriginals = null;
     }
     return null;
   }
@@ -258,6 +260,35 @@ export function persistBlockToDetail(activeRuntime = {}, block = null, options =
   return activeRuntime.idpPlayerBoardActiveBlock;
 }
 
+// The store may already contain unsaved edits when reopening a board or retrying a save.
+// Compare the editor's own representation with the first one for this saved version.
+function rememberSavedExercise(activeRuntime, block) {
+  if (block.isDraft) return;
+  const originals = activeRuntime.idpPlayerBoardOriginals ??= new Map();
+  const saved = originals.get(block.interventionId);
+  if (saved?.playerId === block.playerId && saved.rowVersion === block.rowVersion) return;
+  const { playerId, rowVersion, title, objective, focusId } = block;
+  originals.set(block.interventionId, {
+    playerId, rowVersion, title, objective, focusId,
+    drawing: JSON.stringify(createBoardStateFromBlock(block)),
+  });
+}
+
+export function exerciseSavePayload(activeRuntime, draft) {
+  const { id, playerId, rowVersion } = draft;
+  const original = activeRuntime.idpPlayerBoardOriginals?.get(id);
+  if (!original || original.playerId !== playerId || original.rowVersion !== rowVersion) return draft;
+  const patch = { id, playerId, rowVersion };
+  for (const key of ["title", "objective", "focusId"]) {
+    if (draft[key] !== original[key]) patch[key] = draft[key];
+  }
+  if (JSON.stringify(draft.boardState) !== original.drawing) {
+    patch.boardState = draft.boardState;
+    patch.pitchMode = draft.pitchMode;
+  }
+  return patch;
+}
+
 export function getCurrentBlock(activeRuntime = {}) {
   const storeDetail = activeRuntime.store?.getState?.()?.playerDetail || {};
   const detail = getDraftDetailForCurrentPlayer(activeRuntime, storeDetail) || storeDetail;
@@ -266,6 +297,7 @@ export function getCurrentBlock(activeRuntime = {}) {
   const cacheKey = getActiveBlockCacheKey(activeRuntime, detail.profile?.playerId || "");
   if (!activeRuntime.idpPlayerBoardActiveBlock || activeRuntime.idpPlayerBoardActivePlayerId !== cacheKey) {
     activeRuntime.idpPlayerBoardActiveBlock = buildIdpPlayerBoardBlock(detail, { selectedInterventionId });
+    rememberSavedExercise(activeRuntime, activeRuntime.idpPlayerBoardActiveBlock);
     activeRuntime.idpPlayerBoardActivePlayerId = cacheKey;
   }
   return activeRuntime.idpPlayerBoardActiveBlock;

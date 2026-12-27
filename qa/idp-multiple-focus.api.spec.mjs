@@ -96,16 +96,23 @@ test("API saves free exercises then links, switches and unlinks focus without ch
     let row = created.payload.intervention;
     expect(row.focus_id).toBeNull();
     const originalBoard = structuredClone(row.board_state);
-    for (const focusId of [mainId, secondId, ""]) {
-      const result = await api.updateDevelopmentIntervention({ id: row.id, playerId: "p1", rowVersion: row.row_version, focusId }, actor);
+    for (const changes of [{ focusId: mainId }, { title: "Renamed exercise" }, { focusId: secondId }, { focusId: "" }]) {
+      const result = await api.updateDevelopmentIntervention({ id: row.id, playerId: "p1", rowVersion: row.row_version, ...changes }, actor);
       expect(result.ok, result.reason).toBe(true);
-      expect(result.payload.intervention.focus_id).toBe(focusId || null);
+      expect(result.payload.intervention.focus_id).toBe((changes.focusId ?? row.focus_id) || null);
+      expect(result.payload.intervention.title).toBe(changes.title ?? row.title);
       expect(result.payload.intervention.board_state).toEqual(originalBoard);
       row = result.payload.intervention;
     }
     expect(mock.tables.idp_development_interventions).toHaveLength(1);
-    expect(mock.tables.idp_audit_events).toHaveLength(4);
-    expect(mock.writes.filter((write) => write.method === "PATCH").every((write) => write.params.has("row_version"))).toBe(true);
+    expect(mock.tables.idp_audit_events).toHaveLength(5);
+    const patches = mock.writes.filter((write) => write.method === "PATCH");
+    expect(patches).toHaveLength(4);
+    for (const { body, params } of patches) {
+      expect(params.has("row_version")).toBe(true);
+      expect(body).not.toHaveProperty("board_state");
+      expect(body).not.toHaveProperty("pitch_mode");
+    }
   } finally { mock.restore(); }
 });
 

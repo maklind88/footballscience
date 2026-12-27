@@ -298,7 +298,7 @@ export function createIdpActions({ store, api, context = {} }) {
         ...safePayload,
         id: interventionId,
         playerId,
-        focusId,
+        ...(Object.hasOwn(safePayload, "focusId") ? { focusId } : {}),
         rowVersion,
       });
     } else {

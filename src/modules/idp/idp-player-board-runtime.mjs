@@ -5,6 +5,7 @@ import {
   setLocalSelectedInterventionId,
   getDraftDetailForCurrentPlayer,
   persistBlockToDetail,
+  exerciseSavePayload,
   getCurrentBlock,
   canEdit,
   resetIdpPlayerBoardRuntimeDraft,
@@ -112,7 +113,7 @@ function updateExerciseField(activeRuntime = {}, field = "", value = "") {
 
 function saveCurrentExercise(activeRuntime = {}) {
   if (activeRuntime.idpPlayerBoardSaving || !canEdit(activeRuntime)) return;
-  const payload = persistIdpPlayerBoardDraft(activeRuntime);
+  const payload = exerciseSavePayload(activeRuntime, persistIdpPlayerBoardDraft(activeRuntime));
   activeRuntime.idpPlayerBoardSaving = true;
   activeRuntime.runAction?.(async () => {
     try {

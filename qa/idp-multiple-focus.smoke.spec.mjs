@@ -457,6 +457,7 @@ for (const width of [1450, 390]) {
     await page.locator(".idp-player-board-editor-save").click();
     await expect(page.locator('[data-idp-board-select="exercise-1"]')).toContainText("Receive and turn again");
     expect(interventions).toHaveLength(1);
+    expect(interventions[0].focusId).toBe("secondary-focus");
     expect(interventions[0].boardState).toEqual(drawing);
     await page.locator('[data-idp-board-edit-details="exercise-1"]').click();
     await page.locator("[data-idp-board-focus]").selectOption("");
@@ -472,6 +473,13 @@ for (const width of [1450, 390]) {
     await page.locator(".idp-exercise-link-details [data-idp-board-save]").click();
     await expect(page.locator('[data-idp-board-select="exercise-1"]')).toContainText("Receive, scan and turn");
     expect(interventions.find((item) => item.id === "exercise-1").boardState).toEqual(drawing);
+    const identity = { id: "exercise-1", playerId: "p1" };
+    expect(writes.filter(({ action }) => action === "update-intervention").map(({ intervention }) => intervention)).toEqual([
+      { ...identity, rowVersion: 1, title: "Receive and turn", focusId: "secondary-focus" },
+      { ...identity, rowVersion: 2, title: "Receive and turn again" },
+      { ...identity, rowVersion: 3, focusId: "" },
+      { ...identity, rowVersion: 4, title: "Receive, scan and turn" },
+    ]);
     await expect(page.locator(".idp-player-board-sidebar > .idp-exercise-link-details")).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Individual exercise bank" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Current IDP focus" })).toHaveCount(0);

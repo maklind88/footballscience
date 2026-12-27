@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { createIdpActions } from "../src/modules/idp/idp-actions.mjs";
 import { createIdpStore } from "../src/modules/idp/idp-state.mjs";
+import { addFrame, getCurrentBlock, setBoardOpen } from "../src/modules/idp/idp-board-session.mjs";
+import { handleIdpPlayerBoardClick } from "../src/modules/idp/idp-player-board-runtime.mjs";
 import { renderIdpPlayerBoardPage } from "../src/modules/idp/idp-player-board-renderer.mjs";
 
 function setup() {
@@ -23,7 +25,7 @@ function setup() {
       calls.push({ type: "update", payload });
       const index = saved.findIndex((item) => item.id === payload.id);
       expect(index).toBeGreaterThanOrEqual(0);
-      saved[index] = { ...payload, rowVersion: payload.rowVersion + 1 };
+      saved[index] = { ...saved[index], ...payload, rowVersion: payload.rowVersion + 1 };
       return { intervention: saved[index] };
     },
     loadDashboard: async () => ({ players: [{ profile, focus }] }),
@@ -61,6 +63,36 @@ test("IDP Save exercise refreshes the player's exercise bank and updates without
   expect(calls[1].payload).toMatchObject({ playerId: "player-1", focusId: "focus-1", rowVersion: 1 });
   expect(store.getState().playerDetail.interventions).toHaveLength(1);
   expect(store.getState().playerDetail.interventions[0]).toMatchObject({ id: "exercise-1", objective: "Find the near post", rowVersion: 2 });
+});
+
+test("IDP saves real drawing changes together with a rename, including after a failed save and reopen", async () => {
+  const { store, api, actions, payload, calls } = setup();
+  await actions.savePlayerBoard(payload);
+  let pending;
+  const runtime = { store, actions, context: { canEdit: () => true }, runAction: (action) => { pending = action(); } };
+  const click = (selector, dataset = {}) => handleIdpPlayerBoardClick({
+    target: { closest: (query) => query === selector ? { dataset } : null },
+  }, runtime);
+  setBoardOpen(runtime, true);
+  addFrame(runtime);
+  const block = getCurrentBlock(runtime);
+  block.tacticalElements[0].x = 68.4;
+  block.title = "Two frames";
+  const update = api.updateIntervention;
+  api.updateIntervention = async () => { throw new Error("Save unavailable"); };
+  click("[data-idp-board-save]");
+  await expect(pending).rejects.toThrow("Save unavailable");
+  setBoardOpen(runtime, false);
+  click("[data-idp-board-select]", { idpBoardSelect: "exercise-1" });
+  setBoardOpen(runtime, true);
+  api.updateIntervention = update;
+  click("[data-idp-board-save]");
+  await pending;
+  expect(calls[1].payload).toMatchObject({ rowVersion: 1, title: "Two frames", boardState: {
+    tacticalFrames: [{ elements: [{ x: 30 }] }, { elements: [{ x: 68.4 }] }],
+    tacticalElements: [{ x: 68.4 }],
+  } });
+  expect(store.getState().playerDetail.interventions[0].focusId).toBe("focus-1");
 });
 
 test("IDP failed save keeps the editor and local drawing available without reporting success", async () => {

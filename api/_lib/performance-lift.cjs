@@ -1,0 +1,183 @@
+const { parseJsonBody, sendJson } = require("./supabase-admin.js");
+const { enforceApiPermission, guardApiRequest } = require("./platform-security.js");
+const { callCheckinRpc, checkinWeekEnd } = require("./performance-checkins.js");
+const { readPerformanceRoster } = require("./performance-load-sources.js");
+const { authorizationHeader, playerDay, playerRoute, playerWeek, readBoundPlayer, rejectPlayer } =
+  require("../../apps/player/server/player-access.cjs");
+
+const staffRoles = new Set(["performance", "admin", "team-admin", "club-admin"]);
+const staffOnly = "An active Performance or admin membership is required.";
+const unavailable = "Lift sessions are temporarily unavailable. Try again.";
+const invalid = "Check the date, session title and exercise details.";
+const changed = "This Lift session has changed. Refresh before trying again.";
+const activeRoster = () => readPerformanceRoster(undefined, { squadOnly: true });
+const shift = (day, count) => new Date(Date.parse(day) + count * 86400000).toISOString().slice(0, 10);
+
+function fail(res, status, reason) {
+  return sendJson(res, status, { ok: false, reason });
+}
+
+function handleError(res, error) {
+  if (error?.code === "42501") return fail(res, 403, "Access to this Lift session is unavailable.");
+  if (error?.code === "22023") return fail(res, 400, invalid);
+  if (error?.code === "BODY_TOO_LARGE") return fail(res, 413, "This request is too large.");
+  return fail(res, 503, unavailable);
+}
+
+function isDay(day) {
+  return typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+    Number.isFinite(Date.parse(day)) && shift(day, 0) === day;
+}
+
+function playerKey(id) {
+  return typeof id === "string" && id.length > 0 && id.length <= 193 &&
+    id === id.trim() && !/[\u0000-\u001f\u007f]/.test(id);
+}
+
+function exerciseKey(id) {
+  return typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+}
+
+function validRevision(revision, minimum) {
+  return Number.isInteger(revision) && revision >= minimum && revision < 2147483647;
+}
+
+function allowedKeys(value, keys) {
+  return value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).every(key => keys.includes(key));
+}
+
+function validText(value, max, required = false) {
+  return typeof value === "string" && value.length <= max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)
+    && (!required || !!value.trim());
+}
+
+// Share limits between writes and reads. Completion is owned by the linked player.
+function prescription({ title, note = "", exercises }, reading) {
+  if (!validText(title, 100, true) || !validText(note, 500) ||
+      !Array.isArray(exercises) || !exercises.length || exercises.length > 24) return null;
+  const ids = new Set();
+  const items = [];
+  for (const item of exercises) {
+    if (!reading && !allowedKeys(item, ["id", "name", "sets", "reps", "load", "rest", "note"])) return null;
+    const { id, name, sets, reps, load = "", rest = "", note = "", done } = item ?? {};
+    if (!exerciseKey(id) || ids.has(id.toLowerCase()) || !validText(name, 100, true) ||
+        !Number.isInteger(sets) || sets < 1 || sets > 99 || !validText(reps, 40, true) ||
+        !validText(load, 40) || !validText(rest, 40) || !validText(note, 500) ||
+        (reading && typeof done !== "boolean")) return null;
+    ids.add(id.toLowerCase());
+    items.push({ id: id.toLowerCase(), name: name.trim(), sets, reps: reps.trim(), load: load.trim(),
+      rest: rest.trim(), note: note.trim(), ...(reading ? { done } : {}) });
+  }
+  return { title: title.trim(), note: note.trim(), exercises: items };
+}
+
+function staffChange(body, first, last, today) {
+  const { action, day, revision, playerId } = body ?? {};
+  if (!playerKey(playerId) || !isDay(day) || day < today || day < first || day > last) return null;
+  const target = ["action", "playerId", "day", "revision"];
+  if (action === "withdraw") {
+    return validRevision(revision, 1) && allowedKeys(body, target) ? { action, day, revision } : null;
+  }
+  if (!["draft", "publish"].includes(action) || !validRevision(revision, 0) ||
+      !allowedKeys(body, [...target, "title", "note", "exercises"])) return null;
+  const plan = prescription(body, false);
+  return plan && { action, day, revision, ...plan };
+}
+
+function playerChange(body, today) {
+  const { action, day, revision, exerciseId } = body ?? {};
+  if (!allowedKeys(body, ["action", "day", "revision", "exerciseId"]) || day !== today ||
+      !["complete", "undo"].includes(action) || !validRevision(revision, 1) || !exerciseKey(exerciseId)) return null;
+  return { action, day, revision, exerciseId: exerciseId.toLowerCase() };
+}
+
+async function respond(res, rpc, fields, players) {
+  const result = await rpc("performance_lift_access", fields);
+  if (result?.unlinked) return fail(res, 409, "Link this player to FS Player before publishing. You can save a draft.");
+  if (result?.conflict) return fail(res, 409, changed);
+  if (!isDay(result?.today) || !Array.isArray(result.sessions)) return fail(res, 503, unavailable);
+
+  const staff = fields.p_mode === "staff";
+  if (!staff && (result.today < fields.p_first || result.today > shift(fields.p_first, 6))) {
+    return fail(res, 409, "The week has changed. Refresh your Lift sessions.");
+  }
+  const eligible = staff ? new Set(players.map(player => player.id)) : new Set([fields.p_player]);
+  const sessions = [];
+  for (const row of result.sessions) {
+    if (!eligible.has(row?.playerId) || (!staff && row.status !== "published")) continue;
+    const { day, revision, playerId, status } = row;
+    if (!isDay(day) || !validRevision(revision, 1) || !["draft", "published", "withdrawn"].includes(status)) {
+      return fail(res, 503, unavailable);
+    }
+    if (day < fields.p_first || day > fields.p_last) continue;
+    const plan = prescription(row, true);
+    if (!plan) return fail(res, 503, unavailable);
+    sessions.push({ day, revision, ...plan, ...(staff ? { playerId, status } : {}) });
+  }
+  return sendJson(res, 200, { ok: true, today: result.today, sessions, ...(staff ? { week: fields.p_first, players } : {}) });
+}
+
+async function handleStaffLift(req, res, { actor, params, readScope, resolveTeam,
+  readRoster = activeRoster, rpc = callCheckinRpc, today = playerDay }) {
+  const write = req.method === "POST";
+  if (!write && req.method !== "GET") return fail(res, 405, "Method not allowed.");
+  const week = params.get("week");
+  if (params.size !== 2 || !checkinWeekEnd(week) || week < "0001-01-01" || !isDay(shift(week, 6))) {
+    return fail(res, 400, "Choose the Monday of the Lift week.");
+  }
+  if (write && !/^application\/json(?:\s*;|$)/i.test(req.headers?.["content-type"] || "")) {
+    return fail(res, 415, "Send the request as JSON.");
+  }
+  try {
+    const platform = await readScope(actor);
+    if (!platform.ok) return platform.status >= 500 ? fail(res, 503, unavailable) : fail(res, 403, staffOnly);
+    // Individual Lift detail has the same membership requirements as editing, even on GET.
+    const scope = await resolveTeam(platform, "write");
+    if (!scope?.canEdit || !scope.teamId || scope.actor?.id !== actor.id || !staffRoles.has(scope.actor.role)) {
+      return fail(res, 403, staffOnly);
+    }
+    if (!enforceApiPermission(req, res, { route: "/api/performance-load-plan", actor: scope.actor, requireAuth: true }).ok) return;
+    const last = shift(week, 6);
+    const body = write ? await parseJsonBody(req, { maxBytes: 96 * 1024 }) : null;
+    const change = write ? staffChange(body, week, last, today()) : null;
+    if (write && !change) return fail(res, 400, invalid);
+    const players = (await readRoster()).filter(({ id }) => playerKey(id)).map(({ id, name }) =>
+      ({ id, name: typeof name === "string" && name.trim() ? name.trim().slice(0, 160) : "Player" }));
+    if (write && !players.some(({ id }) => id === body.playerId)) return fail(res, 403, "Select an active Squad player.");
+    return await respond(res, rpc, {
+      p_actor: actor.id, p_team: scope.teamId, p_player: write ? body.playerId : null,
+      p_first: week, p_last: last, p_mode: "staff", p_change: change,
+    }, players);
+  } catch (error) {
+    return handleError(res, error);
+  }
+}
+
+function playerHandler({ config, bind = readBoundPlayer, readRoster = activeRoster,
+  rpc = callCheckinRpc, now = () => new Date() } = {}) {
+  return playerRoute(["GET", "POST"], async (req, res) => {
+    const { actor, playerId, demo, status } = await bind(authorizationHeader(req));
+    if (!actor) return rejectPlayer(res, status);
+    if (!guardApiRequest(req, res, { route: "/api/performance-rpe", actor,
+      enforcePermission: false, rateLimitBucket: "player-lift", logLifecycle: false }).ok) return;
+    try {
+      const instant = now();
+      const today = playerDay(instant);
+      const week = playerWeek(instant);
+      const write = req.method === "POST";
+      const change = write ? playerChange(await parseJsonBody(req, { maxBytes: 4096 }), today) : null;
+      if (write && !change) return fail(res, 400, "Select one of today's Lift exercises.");
+      if (demo || !playerKey(playerId) || !(await readRoster()).some(({ id }) => id === playerId)) {
+        return write ? rejectPlayer(res) : sendJson(res, 200, { ok: true, today, sessions: [] });
+      }
+      return await respond(res, rpc, {
+        p_actor: actor.id, p_team: null, p_player: playerId,
+        p_first: week, p_last: shift(week, 13), p_mode: "player", p_change: change,
+      });
+    } catch (error) {
+      return handleError(res, error);
+    }
+  }, { config });
+}
+
+module.exports = { handleStaffLift, playerHandler, player: playerHandler() };

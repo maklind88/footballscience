@@ -1,5 +1,5 @@
 const id = "performance-room";
-const checkinStaffRoles = new Set(["admin", "club-admin", "team-admin", "performance"]);
+const performanceStaffRoles = new Set(["admin", "club-admin", "team-admin", "performance"]);
 
 export function createPerformanceSurfaceRuntime({
   root, win, loader, assetVersion, getAuth, getUser, getActiveWorkspace, getWorkspace,
@@ -7,6 +7,8 @@ export function createPerformanceSurfaceRuntime({
 }) {
   let surface;
   let loading;
+  let lift;
+  let loadingLift;
   const central = () => win.footballScienceCentralState;
   const getScope = () => central()?.getReadScope?.() || "";
   let verifiedScope = central()?.isHydrated?.() ? getScope() : "";
@@ -22,6 +24,31 @@ export function createPerformanceSurfaceRuntime({
   );
   const isReady = () => getAuth()?.isDevMode?.() === true || Boolean(verifiedScope && verifiedScope === getScope());
   const isActive = () => isSelected() && isTeamSupported() && isReady();
+  const liftScope = () => JSON.stringify([getUser()?.id, getUser()?.role, getScope()]);
+  const liftActive = () => getActiveWorkspace() === "lift" && canRead("lift") && isTeamSupported()
+    && isReady() && Boolean(getAuthToken) && !getAuth()?.isDevMode?.();
+
+  // The Squad shortcut must never mount the owner-only room or its sources.
+  function renderLift() {
+    if (lift?.active()) return;
+    lift?.reset();
+    lift = null;
+    if (loadingLift) return;
+    root.textContent = "Loading Lift…";
+    loadingLift = Promise.all([
+      loader.loadStylesheet(id, "src/modules/performance/performance.css", { id: "performanceStylesheet", required: true }),
+      loader.loadModule("performance-lift", () => import(`./performance-lift-workspace.mjs?v=${encodeURIComponent(assetVersion)}`)),
+    ]).then(([, module]) => {
+      if (!liftActive()) return;
+      const scope = liftScope();
+      lift = module.mountLiftWorkspace({
+        root, params: new URLSearchParams(win.location?.search), getToken: getAuthToken, escape: sources.escapeHtml,
+        active: () => liftActive() && scope === liftScope(),
+      });
+    }).catch(() => {
+      if (liftActive()) root.textContent = "Could not load Lift. Reopen this workspace to try again.";
+    }).finally(() => { loadingLift = null; });
+  }
 
   function openAuthorizedSource(workspace, date) {
     if (!isActive() || !canRead(workspace) || !openSource(workspace)) return;
@@ -30,6 +57,15 @@ export function createPerformanceSurfaceRuntime({
 
   function render() {
     if (!root) return;
+    if (liftActive()) return renderLift();
+    if (lift) {
+      lift.reset();
+      lift = null;
+    }
+    if (getActiveWorkspace() === "lift") {
+      root.textContent = isReady() ? "Lift is unavailable for this account." : "Loading Lift…";
+      return;
+    }
     if (!isSelected()) {
       surface?.render();
       if (root.firstChild) root.replaceChildren();
@@ -58,8 +94,10 @@ export function createPerformanceSurfaceRuntime({
         ...sources, root, canRead, isActive, openSource: openAuthorizedSource,
         loadPlanningEnabled: canRead("player-profiles") && canRead("schedule"),
         getLoadPlanToken: getAuth()?.isDevMode?.() === true ? null : getAuthToken,
-        canUseCheckins: () => checkinStaffRoles.has(getUser()?.role),
-        canUseBriefing: () => checkinStaffRoles.has(getUser()?.role) || getUser()?.role === "coach",
+        canUseCheckins: () => performanceStaffRoles.has(getUser()?.role),
+        canUseLift: () => performanceStaffRoles.has(getUser()?.role),
+        canUseBriefing: () => performanceStaffRoles.has(getUser()?.role) || getUser()?.role === "coach",
+        openLift: params.get("performancePlan") === "lift",
         openTeamWeek: params.get("performancePlan") === "team-week",
         openCheckins: params.get("performancePlan") === "checkins",
         openCoach: () => params.get("performancePlan") === "coach" ||

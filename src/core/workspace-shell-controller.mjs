@@ -175,7 +175,7 @@ export function createWorkspaceShellController(deps = {}) {
     const bridge = win?.footballScienceCentralState;
     const medical = "football-medical-team-v1";
     const targetViewId = getWorkspaceViewId(targetWorkspaceId);
-    if (medicalConsumers.has(targetViewId) && bridge?.isReadDeferred?.(medical) &&
+    if (targetWorkspaceId !== "lift" && medicalConsumers.has(targetViewId) && bridge?.isReadDeferred?.(medical) &&
         (targetViewId === "medical-team" || !bridge.getHomeMedical?.()?.unavailable ||
           (!bridge.getStatus?.()?.lastError && getAccessibleWorkspacePool().some(item => item.id === "medical-team")))) {
       const scope = bridge.getReadScope();

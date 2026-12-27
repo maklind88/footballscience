@@ -3,6 +3,7 @@
 @import url("./performance-register.css");
 @import url("./performance-flow.css");
 @import url("./performance-studio.css");
+@import url("./performance-lift.css");
 
 #performanceWorkspace.platform-module-shell {
   width: 100%;

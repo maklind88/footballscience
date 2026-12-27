@@ -1,0 +1,203 @@
+import { Readable } from "node:stream";
+import { expect, test } from "@playwright/test";
+import staffEndpoint from "../api/performance-load-plan.js";
+import playerEndpoint from "../api/player-app.js";
+import { playerHandler } from "../api/_lib/performance-lift.cjs";
+import { resolvePerformanceTeam, readPerformanceRoster } from "../api/_lib/performance-load-sources.js";
+import { readBoundPlayer } from "../apps/player/server/player-access.cjs";
+import { rateLimitBuckets } from "../api/_lib/platform-security.js";
+
+const staffId = "5fde923a-69d6-4806-ba5c-c6a47cef514f";
+const userId = "1741b560-fbe1-4101-9f96-71f8af17fa81";
+const teamId = "c42c5d9e-d78b-4267-9ad8-1663360a84fe";
+const organizationId = "8065153f-58c1-4955-a0ee-361a4255431b";
+const week = "2026-12-21";
+const today = "2026-12-27"; // Sunday in New York, already Monday in UTC.
+const playerId = "0019";
+const players = [{ id: playerId, name: "Sample" }, { id: "squad-22", name: "Other" }];
+const exercise = { id: "aab6cf25-2051-420b-9201-d50b0872afde", name: "Squat", sets: 3, reps: "8",
+  load: "30 kg", rest: "60 s", note: "Control the descent" };
+const plan = { title: "Lower body", note: "Round 1\nRound 2", exercises: [exercise] };
+const draft = { action: "draft", playerId, day: today, revision: 0, ...plan };
+const published = { ...plan, day: today, revision: 2, exercises: [{ ...exercise, done: false }] };
+const stored = { ...published, playerId, status: "published" };
+const complete = { action: "complete", day: today, revision: 2, exerciseId: exercise.id };
+const staffUrl = "/api/performance-load-plan?view=lift&week=" + week;
+const playerUrl = "/api/player-app?operation=lift";
+
+test.beforeEach(() => rateLimitBuckets.clear());
+
+async function request(handler, url, body, { method = body === undefined ? "GET" : "POST",
+  signedIn = true, type = "application/json" } = {}) {
+  const req = Object.assign(Readable.from(body === undefined ? [] : [JSON.stringify(body)]), {
+    method, url, headers: { "content-type": type, ...(signedIn && { authorization: "Bearer fixture" }) },
+  });
+  const headers = {};
+  const res = { setHeader(key, value) { headers[key.toLowerCase()] = value; },
+    end(value) { this.body = JSON.parse(value); } };
+  await handler(req, res);
+  expect(headers["cache-control"]).toBe("private, no-store");
+  return { status: res.statusCode, body: res.body, headers };
+}
+
+function fixture({ role = "performance", tenant = true, active = true, demo = false, linked = true,
+  result = { today, sessions: [stored] }, error } = {}) {
+  const calls = [];
+  const roster = () => readPerformanceRoster(async () => ({ value: JSON.stringify({
+    players: [...players.map(p => ({ ...p, private: "hidden" })), { id: "guest", countsInSquad: false },
+      { id: "removed" }, { id: "archived", archivedAt: today }, { id: "duplicate" }, { id: "duplicate" }],
+    removedPlayerIds: ["removed", ...active ? [] : [playerId]],
+  }) }), { squadOnly: true });
+  const rpc = async (name, fields) => {
+    calls.push({ name, fields });
+    if (error) throw Object.assign(new Error("private database error"), { code: error });
+    return result;
+  };
+  const staff = staffEndpoint.createPerformanceLoadPlanHandler({
+    readActor: async auth => auth && { id: staffId, status: "active", role: "admin" },
+    readScope: async actor => ({ ok: true, actor, scope: {
+      teams: [{ id: teamId, organizationId, status: "active" }],
+      memberships: [{ status: "active", scope: "team", organizationId, teamId, role }],
+    } }),
+    resolveTeam: (platform, action) => resolvePerformanceTeam(platform, action, async () => ({
+      ok: true, rows: tenant ? [{ id: teamId, organization_id: organizationId }] : [],
+    })),
+    liftRpc: rpc, readHistoryRoster: roster, liftToday: () => today,
+  });
+  const player = playerHandler({
+    config: () => ({}), rpc, readRoster: roster, now: () => new Date("2026-12-28T02:59:00Z"),
+    bind: auth => readBoundPlayer(auth, {
+      readActor: async token => token && { id: userId, status: "active", role: "guest", playerOnly: true },
+      rpc: async () => linked ? { playerId: demo ? "performance-qa-" + userId : playerId, demo } : null,
+    }),
+  });
+  return { calls,
+    staff: (body, options = {}) => request(staff, options.url ?? staffUrl, body, options),
+    player: (body, options) => request(player, playerUrl, body, options),
+  };
+}
+
+test("Lift requires verified team Performance or admin access, including for reads", async () => {
+  for (const role of ["performance", "admin", "club-admin", "team-admin"]) {
+    const { staff, calls } = fixture({ role });
+    expect((await staff()).body).toEqual({ ok: true, today, week, players, sessions: [stored] });
+    expect(calls).toEqual([{ name: "performance_lift_access", fields: {
+      p_actor: staffId, p_team: teamId, p_player: null, p_mode: "staff", p_first: week, p_last: today, p_change: null,
+    } }]);
+  }
+  for (const options of [{ role: "coach" }, { role: "medical" }, { role: "guest" }, { tenant: false }]) {
+    const { staff, calls } = fixture(options);
+    expect((await staff()).status).toBe(403);
+    expect((await staff(draft)).status).toBe(403);
+    expect(calls).toEqual([]);
+  }
+  const { staff, calls } = fixture();
+  expect((await staff(undefined, { signedIn: false })).status).toBe(401);
+  for (const id of ["guest", "removed", "archived", "duplicate", "unknown"]) {
+    expect((await staff({ ...draft, playerId: id })).status).toBe(403);
+  }
+  expect(calls).toEqual([]);
+});
+
+test("Draft, explicit publish and withdrawal use revisioned changes and return the active team's whole week", async () => {
+  const other = { ...stored, playerId: players[1].id, status: "draft" };
+  for (const [action, revision, status] of [["draft", 0, "draft"], ["publish", 1, "published"], ["withdraw", 2, "withdrawn"]]) {
+    const row = { ...stored, status, revision: revision + 1 };
+    const { staff, calls } = fixture({ result: { today, internal: "hidden", sessions: [
+      { ...row, savedBy: "hidden" }, other, { ...stored, playerId: "removed" }, { ...stored, day: "2026-12-28" },
+    ] } });
+    const command = { action, revision, day: today, ...(action !== "withdraw" && plan) };
+    const response = await staff({ ...command, playerId });
+    expect(response.body).toEqual({ ok: true, today, week, players, sessions: [row, other] });
+    expect(calls[0].fields).toEqual({
+      p_actor: staffId, p_team: teamId, p_player: playerId, p_first: week, p_last: today, p_mode: "staff", p_change: command,
+    });
+  }
+});
+
+test("Rejects week, identity, completion, revision and content overrides before writing", async () => {
+  const { staff, calls } = fixture();
+  for (const url of [staffUrl + "&teamId=x", staffUrl + "&week=" + week, staffUrl.replace(week, today),
+    staffUrl.replace(week, "2026-02-30"), "/api/performance-load-plan?view=lift"]) {
+    expect((await staff(undefined, { url })).status).toBe(400);
+  }
+  for (const change of [{ revision: -1 }, { action: "complete" }, { teamId }, { playerId: 19 },
+    { day: week }, { day: "2026-12-28" }, { title: " " }, { note: "n".repeat(501) }, { exercises: [] },
+    { exercises: [exercise, { ...exercise, id: exercise.id.toUpperCase() }] }, { exercises: Array(25).fill(exercise) },
+    { action: "withdraw", revision: 1 }]) {
+    expect((await staff({ ...draft, ...change })).status).toBe(400);
+  }
+  for (const fields of [{ done: true }, { id: "invalid" }, { name: "n".repeat(101) }, { sets: 100 }, { sets: 1.5 },
+    { reps: " " }, { load: 50 }, { rest: "s".repeat(41) }, { note: null }]) {
+    expect((await staff({ ...draft, exercises: [{ ...exercise, ...fields }] })).status).toBe(400);
+  }
+  expect((await staff(draft, { type: "text/plain" })).status).toBe(415);
+  expect((await staff({ ...draft, title: "x".repeat(100_000) })).status).toBe(413);
+  expect(calls).toEqual([]);
+});
+
+test("FS Player projects only the bound player's published current and next week, including at the year boundary", async () => {
+  const next = { ...stored, day: "2027-01-03" };
+  const { player, calls } = fixture({ result: { today, staff: "hidden", sessions: [
+    { ...stored, recipient: userId, exercises: [{ ...stored.exercises[0], private: "hidden" }] },
+    { ...stored, status: "draft" }, { ...stored, status: "withdrawn" }, { ...stored, playerId: "squad-22" },
+    { ...stored, day: "2026-12-20" }, next, { ...stored, day: "2027-01-04" },
+  ] } });
+  const response = await player();
+  expect(response.body).toEqual({ ok: true, today, sessions: [published, { ...published, day: next.day }] });
+  expect(response.headers["x-ratelimit-limit"]).toBe("60");
+  expect(calls).toEqual([{ name: "performance_lift_access", fields: {
+    p_actor: userId, p_team: null, p_player: playerId, p_first: week, p_last: next.day, p_mode: "player", p_change: null,
+  } }]);
+});
+
+test("FS Player can complete or undo only today's exercise with its current revision", async () => {
+  const { player, calls } = fixture();
+  for (const fields of [{ playerId }, { teamId }, { note: "override" }, { action: "publish" },
+    { exerciseId: [] }, { day: "2026-12-28" }, { day: "2026-12-26" }, { revision: 0 }]) {
+    expect((await player({ ...complete, ...fields })).status).toBe(400);
+  }
+  expect(calls).toEqual([]);
+  for (const change of [complete, { ...complete, action: "undo", revision: 3 }]) {
+    const response = await player(change);
+    expect(response.status).toBe(200);
+    expect(response.headers["x-ratelimit-limit"]).toBe("20");
+    expect(calls.at(-1).fields).toEqual({
+      p_actor: userId, p_team: null, p_player: playerId, p_first: week,
+      p_last: "2027-01-03", p_mode: "player", p_change: change,
+    });
+  }
+});
+
+test("FS Player rejects identity overrides, inactive players, missing links and demo writes", async () => {
+  for (const suffix of ["&playerId=other", "&teamId=x", "&week=" + week, "&operation=lift"]) {
+    expect((await request(playerEndpoint, playerUrl + suffix)).status).toBe(400);
+  }
+  expect((await request(playerEndpoint, playerUrl, complete, { type: "text/plain" })).status).toBe(415);
+  expect((await request(playerEndpoint, playerUrl, undefined, { method: "DELETE" })).status).toBe(405);
+  expect((await fixture().player(undefined, { signedIn: false })).status).toBe(401);
+  for (const options of [{ active: false }, { demo: true }, { linked: false }]) {
+    const { player, calls } = fixture(options);
+    const read = await player();
+    if (options.linked === false) expect(read.status).toBe(403);
+    else expect(read.body).toEqual({ ok: true, today, sessions: [] });
+    expect((await player(complete)).status).toBe(403);
+    expect(calls).toEqual([]);
+  }
+});
+
+test("Missing player link, concurrent edits, denied access and malformed responses fail without exposing details", async () => {
+  const unlinked = await fixture({ result: { unlinked: true } }).staff({ ...draft, action: "publish" });
+  expect(unlinked.status).toBe(409);
+  expect(unlinked.body.reason).toMatch(/draft/);
+  for (const [options, status] of [[{ result: { conflict: true } }, 409],
+    [{ error: "42501" }, 403], [{ error: "22023" }, 400], [{ error: "other" }, 503],
+    [{ result: { today, sessions: [{ ...stored, exercises: [exercise] }] } }, 503]]) {
+    const { staff, player } = fixture(options);
+    for (const response of [await staff(draft), await player(complete)]) {
+      expect(response.status).toBe(status);
+      expect(response.body.ok).toBe(false);
+      expect(response.body.reason).not.toContain("private");
+    }
+  }
+});

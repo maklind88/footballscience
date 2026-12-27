@@ -201,6 +201,14 @@ export function createSquadPlayerPerformanceMount({
     const rpeLink = section.querySelector("[data-squad-performance-checkins]");
     const seasonGps = section.querySelector("[data-squad-performance-season-gps]");
     const canReadRpe = checkinRoles.has(user.role);
+    const lift = section.querySelector("[data-squad-performance-lift]");
+    if (lift) {
+      lift.hidden = archived || !canReadRpe || user.playerOnly || Boolean(win.platformAuthStore?.isDevMode?.());
+      if (!lift.hidden) lift.href = `?${new URLSearchParams({
+        workspace: "lift", performancePlayer: playerId, performanceDate: currentDate,
+      })}`;
+      else lift.removeAttribute("href");
+    }
     let request;
     const seasonRequest = new AbortController();
 

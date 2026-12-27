@@ -1,6 +1,7 @@
 const sections = [
   ["overview", "Overview", ["overview", "checkins", "exposure", "session"]],
   ["load-plan", "Microcycle", ["load-plan", "microcycle", "drills", "balance", "method"]],
+  ["lift", "Lift", ["lift"]],
   ["players", "Players", ["players", "player", "positions", "testing"]],
   ["season", "Analysis", ["season"]],
 ];
@@ -14,6 +15,7 @@ export function navigation(ctx, action) {
     ? ""
     : sections
         .filter(([key]) => key !== "load-plan" || loadPlanningEnabled)
+        .filter(([key]) => key !== "lift" || ctx.liftEnabled)
         .map(([key, label]) => action(escape, "view", key, label, key === active ? ' aria-current="page"' : ""))
         .join("");
   const secondary = {
@@ -43,6 +45,7 @@ export function navigation(ctx, action) {
       view === "load-plan"
         ? []
         : [["players", "Squad"], ["positions", "Positions"], ...(checkinsEnabled ? [["testing", "Testing"]] : [])],
+    lift: [],
     season: [],
     data: [
       ["data", "Data Review"],

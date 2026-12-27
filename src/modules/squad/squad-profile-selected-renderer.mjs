@@ -227,6 +227,7 @@ export function createSquadProfileSelectedRenderer({
                   <h3>Weekly load</h3>
                   <p data-squad-performance-range aria-live="polite"></p>
                 </div>
+                <a class="squad-profile-action" data-squad-performance-lift hidden>Open Lift</a>
                 <label>Week of <input type="date" data-squad-performance-date></label>
               </header>
               <section aria-label="GPS summary">

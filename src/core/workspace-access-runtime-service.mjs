@@ -7,6 +7,9 @@ const seasonReview = Object.freeze({
   id: "season-review", kind: "season-review", title: "Season Review", meta: "Private", status: "",
 });
 const playerBriefWorkspace = Object.freeze({ id: "player-brief", kind: "player-brief", title: "Player Brief", status: "" });
+// Lift has its own Staff endpoint and uses only the Performance display container.
+const liftWorkspace = Object.freeze({ id: "lift", kind: "lift", title: "Lift", status: "" });
+const liftRoles = new Set(["performance", "admin", "club-admin", "team-admin"]);
 
 export function createWorkspaceAccessRuntimeService(options = {}) {
 const win = options.window ?? globalThis.window ?? {};
@@ -80,6 +83,7 @@ const workspaceIds = new Set([
 ...Object.keys(defaultWorkspaceEditAccess),
 ...Object.keys(configuredAccess),
 ]);
+workspaceIds.delete(liftWorkspace.id);
 return Array.from(workspaceIds).reduce((config, workspaceId) => {
 config[workspaceId] = normalizeWorkspaceAccessEntry(workspaceId, configuredAccess[workspaceId]);
 return config;
@@ -93,6 +97,10 @@ accessConfig = getWorkspaceAccessConfig()
 ) {
 if (!workspace) {
 return false;
+}
+if (workspace.id === liftWorkspace.id) {
+return Boolean(user?.id && user.status === "active" && !user.playerOnly && !win.platformAuthStore?.isDevMode?.() &&
+  liftRoles.has(normalizePlatformRole(user.role, "")));
 }
 if (workspace.id === seasonReview.id) {
 return !win.platformAuthStore?.isDevMode?.() && win.platformAuthStore?.canPreviewWorkspaces?.(user) === true;
@@ -122,7 +130,7 @@ workspaceId,
 user = getCurrentPlatformUser(),
 accessConfig = getWorkspaceAccessConfig()
 ) {
-if (workspaceId === "performance-room" || workspaceId === "player-brief") {
+if (workspaceId === "performance-room" || workspaceId === "player-brief" || workspaceId === liftWorkspace.id) {
 return false;
 }
 if (workspaceId === seasonReview.id) return canUserAccessWorkspace(seasonReview, user, accessConfig);
@@ -211,6 +219,7 @@ function repairWorkspaceState(candidateState = getHubState()) {
   );
   const accessConfig = getWorkspaceAccessConfig(repairedState);
   const activeExists = (repairedState.activeWorkspaceId === playerBriefWorkspace.id && isPlayerBriefLink()) ||
+    (repairedState.activeWorkspaceId === liftWorkspace.id && canUserAccessWorkspace(liftWorkspace)) ||
     (repairedState.activeWorkspaceId === seasonReview.id && canUserAccessWorkspace(seasonReview)) ||
     mergedWorkspaces.some(
     (workspace) =>
@@ -245,7 +254,7 @@ return null;
 }
 function rememberActiveWorkspaceId(workspaceId) {
 const safeWorkspaceId = typeof workspaceId === "string" ? workspaceId.trim() : "";
-if (!safeWorkspaceId || safeWorkspaceId === seasonReview.id) {
+if (!safeWorkspaceId || safeWorkspaceId === seasonReview.id || safeWorkspaceId === liftWorkspace.id) {
 return;
 }
 try {
@@ -303,6 +312,7 @@ function isPlayerBriefLink() {
     (params.get("gameplan") || params.get("plan")) && params.get("player")));
 }
 function getWorkspaceById(workspaceId) {
+if (workspaceId === liftWorkspace.id) return canUserAccessWorkspace(liftWorkspace) ? liftWorkspace : null;
 if (workspaceId === seasonReview.id) return canUserAccessWorkspace(seasonReview) ? seasonReview : null;
 if (workspaceId === playerBriefWorkspace.id) return isPlayerBriefLink() ? playerBriefWorkspace : null;
 const workspaces = getAccessibleWorkspacePool();
@@ -313,6 +323,7 @@ const workspaces = getAllWorkspacePool(sourceState);
 return workspaces.find((workspace) => workspace.id === workspaceId) ?? null;
 }
 function getSafeWorkspaceId(workspaceId, sourceState = getHubState()) {
+if (workspaceId === liftWorkspace.id) return canUserAccessWorkspace(liftWorkspace) ? liftWorkspace.id : null;
 if (workspaceId === seasonReview.id) return canUserAccessWorkspace(seasonReview) ? seasonReview.id : null;
 if ((workspaceId === playerBriefWorkspace.id || workspaceId === "gameplan") && isPlayerBriefLink()) {
 return playerBriefWorkspace.id;
@@ -380,7 +391,7 @@ return "gameplan";
 if (workspace.kind === "periodization") {
 return "periodization";
 }
-if (workspace.id === "performance-room") {
+if (workspace.id === "performance-room" || workspace === liftWorkspace) {
 return "performance-room";
 }
 if (workspace.kind === "session") {

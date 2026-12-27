@@ -4,6 +4,7 @@ const { resolvePlatformActorScope } = require("./_lib/platform-identity.js");
 const { handleHomeTestTraining } = require("./_lib/home-test-training.js");
 const { handleSourceRegister } = require("./_lib/performance-source-register.js");
 const { handleGpsTestReport } = require("./_lib/performance-gps-test-report.js");
+const { handleStaffLift } = require("./_lib/performance-lift.cjs");
 const { readGpsHistory, readPublishedGpsWeek, readWeekGpsActuals } = require("./_lib/performance-gps-actuals.js");
 const {
   gpsRangeBounds, readPublishedGpsSnapshots, summarizeGpsRange, parsePlayerGpsBaselineQuery, limitPlayerGpsBaselineQuery,
@@ -153,6 +154,7 @@ function createPerformanceLoadPlanHandler({
   readActor = getCurrentActor, readScope = resolvePlatformActorScope, resolveTeam = resolvePerformanceTeam,
   readSources = readPerformanceSources, rpc = callPerformanceRpc, readActuals, readGpsSnapshots = readPublishedGpsSnapshots,
   registerRpc = callCheckinRpc, gpsTestRpc = callCheckinRpc, homeTestStore,
+  liftRpc, liftToday,
   checkins = handleStaffCheckins, readBodyReports = callCheckinRpc, readBodyPolicy = readMedicalWellnessPolicy,
   readMedicalActivities = readPerformanceActivities,
   readHistoryRoster = () => readPerformanceRoster(undefined, { squadOnly: true }),
@@ -182,6 +184,10 @@ function createPerformanceLoadPlanHandler({
       }
       if (view === "gps-test-report") {
         return handleGpsTestReport(req, res, { actor, params, readScope, resolveTeam, rpc: gpsTestRpc });
+      }
+      if (view === "lift") {
+        return handleStaffLift(req, res, { actor, params, readScope, resolveTeam,
+          readRoster: readHistoryRoster, rpc: liftRpc, today: liftToday });
       }
       if (view === "wellness-body-reports" || view === "wellness-body-heatmap") {
         return readMedicalWellness(req, res, { actor, params, readScope, resolveTeam, readBodyReports, readBodyPolicy,

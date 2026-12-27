@@ -13,6 +13,7 @@ import { createRegister, createMinutesReader } from "./performance-register.mjs"
 import { updateGpsDelta } from "./performance-week-gps.mjs";
 import { mountTargetHistory } from "./performance-target-history.mjs";
 import { createMeeting } from "./performance-meeting.mjs";
+import { createLift } from "./performance-lift.mjs";
 
 export function createPerformanceSurface(context) {
   const { root, canRead, isActive, getScope, getToday, getTeam, getTeamName, getLogo, openSource } = context;
@@ -29,6 +30,12 @@ export function createPerformanceSurface(context) {
   const gpsTestReport = persistence ? createGpsTestReport(persistence) : null;
   const checkins = persistence ? createPerformanceCheckins(persistence, render) : null;
   const canOpenCheckins = () => Boolean(checkins && (context.canUseCheckins?.() ?? true));
+  const canOpenLift = () => Boolean(context.getLoadPlanToken && context.canUseLift?.());
+  const lift = createLift({
+    getToken: context.getLoadPlanToken, escape: context.escapeHtml,
+    active: () => isActive() && canOpenLift() && view === "lift" && scope === getScope(),
+    openDate: next => { date = next; render(); },
+  });
   const minutes = createMinutesReader(context.getLoadPlanToken, render);
   let registerPlayer = "";
   let registerKind = "test";
@@ -63,6 +70,7 @@ export function createPerformanceSurface(context) {
 
   function render() {
     if (!isActive()) {
+      lift.reset();
       position = "";
       meeting?.reset();
       gpsHistory?.reset();
@@ -78,6 +86,7 @@ export function createPerformanceSurface(context) {
     }
     const activeScope = getScope();
     if (scope !== activeScope) {
+      lift.reset();
       position = "";
       meeting?.reset();
       scope = activeScope;
@@ -86,6 +95,10 @@ export function createPerformanceSurface(context) {
       if (!profileId && context.openCoach?.()) view = "coach";
       if (gpsHistory && context.openGpsHistory) view = "gps-history";
       if (canOpenCheckins() && context.openCheckins) view = "checkins";
+      if (canOpenLift() && context.openLift) {
+        view = "lift";
+        lift.selectPlayer(profileId);
+      }
       checkinPlayer = view === "checkins" ? profileId || "" : "";
       const requestedDate = context.initialLoadPlanDate;
       date = isValidDate(requestedDate) ? requestedDate : getToday();
@@ -108,6 +121,7 @@ export function createPerformanceSurface(context) {
       checkins?.reset();
       if (view === "load-plan" && profileId) loadPlan.openPlayer(profileId);
     }
+    if (view === "lift" && !canOpenLift()) view = "overview";
     if (["checkins","intake","exposure"].includes(view) && !canOpenCheckins()) {
       checkins?.reset();
       view = "overview";
@@ -146,9 +160,11 @@ export function createPerformanceSurface(context) {
       overview, sources, summary, measuredRange, date, today: getToday(), view, metric, overviewMetric, balance, trend, range, playerId, availabilityFilter,
       canRead: context.isSampleLoadPlan ? () => false : canRead,
       escape: context.escapeHtml, teamName: getTeamName(), teamLogo: getLogo(team || {}),
+      liftEnabled: canOpenLift(),
       planning, history, participation, checkinView, reviewCheckins, checkinsEnabled: canOpenCheckins(), gpsHistoryEnabled: Boolean(gpsHistory), loadPlanningEnabled: Boolean(loadPlan), isSample: context.isSampleLoadPlan,
     });
     applyPosition();
+    lift.mount(root.querySelector("[data-pr-lift]"), date);
     mountTargetHistory(root,context.getLoadPlanToken,isActive);
     meeting?.mount(context.canUseBriefing?.() ? root.querySelector("[data-pr-meeting]") : null, planning, view === "coach");
     register.mount(root.querySelector("[data-pr-register]"), { date, today:getToday(), planning, view,
@@ -168,6 +184,7 @@ export function createPerformanceSurface(context) {
     const control = event.target.closest("[data-pr-action]");
     if (!isActive() || !control || !root.contains(control)) return;
     const { prAction, prValue, prDate } = control.dataset;
+    if (view === "lift" && !(prAction === "view" && prValue === "lift") && !lift.canLeave()) return;
     switch (prAction) {
       case "source":
         openSource(prValue, isValidDate(prDate) ? prDate : undefined);
@@ -182,6 +199,7 @@ export function createPerformanceSurface(context) {
         registerKind = "test";
         if (prValue === "gps-history" && !gpsHistory) return;
         if (prValue === "checkins" && !canOpenCheckins()) return;
+        if (prValue === "lift" && !canOpenLift()) return;
         if (prValue === "load-plan" && !loadPlan?.setMode("team")) return;
         if (prValue !== "session" && !(prValue === "load-plan" && loadPlan) && !Object.hasOwn(performanceViews, prValue)) return;
         if (view === "gps-history" && prValue !== view) gpsHistory.reset();
@@ -363,6 +381,10 @@ export function createPerformanceSurface(context) {
     }
     if (!isActive()) return;
     if (event.target.matches("[data-pr-date-picker]") && isValidDate(event.target.value)) {
+      if (view === "lift" && !lift.canLeave()) {
+        event.target.value = date;
+        return;
+      }
       date = event.target.value;
       render();
     } else if (view === "season" && event.target.matches("[data-pr-trend]")) {

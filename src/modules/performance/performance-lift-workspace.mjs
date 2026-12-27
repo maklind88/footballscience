@@ -1,0 +1,49 @@
+import { createLift } from "./performance-lift.mjs";
+import { isValidDate, shiftDate } from "./performance-overview.mjs";
+
+export function mountLiftWorkspace({ root, params, getToken, escape, active }) {
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York" }).format(new Date());
+  const initial = params.get("performanceDate");
+  let day = isValidDate(initial) ? initial : today;
+  root.innerHTML = `<div class="pr-room">
+    <header class="pr-lift-toolbar">
+      <h1>Performance Room</h1>
+      <div role="group" aria-label="Lift calendar">
+        <button type="button" data-lift-step="-7" aria-label="Previous week">‹</button>
+        <input type="date" data-lift-date aria-label="Lift date">
+        <button type="button" data-lift-step="7" aria-label="Next week">›</button>
+        <button type="button" data-lift-step="0">Today</button>
+      </div>
+    </header>
+    <section class="pr-panel pr-lift" data-pr-lift></section>
+  </div>`;
+  const shell = root.firstElementChild;
+  const date = shell.querySelector("[data-lift-date]");
+  const editor = shell.querySelector("[data-pr-lift]");
+  const lift = createLift({ getToken, escape, active, openDate(next) { date.value = day = next; } });
+
+  function select(next) {
+    if (!active()) return;
+    if (next !== day && isValidDate(next) && lift.canLeave()) {
+      day = next;
+      lift.mount(editor, day);
+    }
+    date.value = day;
+  }
+  date.onchange = () => select(date.value);
+  shell.onclick = event => {
+    const control = event.target.closest("[data-pr-action=day], [data-lift-step]");
+    if (!control) return;
+    if (control.dataset.prValue) {
+      select(control.dataset.prValue);
+      editor.querySelector('[data-pr-action=day][aria-pressed=true]')?.focus({ preventScroll: true });
+    } else {
+      const step = Number(control.dataset.liftStep);
+      select(step ? shiftDate(day, step) : today);
+    }
+  };
+  date.value = day;
+  lift.selectPlayer(params.get("performancePlayer") || "");
+  lift.mount(editor, day);
+  return { active: () => active() && shell.isConnected, reset: () => { lift.reset(); shell.remove(); } };
+}

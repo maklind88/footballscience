@@ -1,0 +1,249 @@
+/* Lift shares the Performance date picker, typography and palette. */
+#performanceWorkspace .pr-lift-toolbar,
+#performanceWorkspace .pr-lift-toolbar > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#performanceWorkspace .pr-lift-toolbar {
+  justify-content: space-between;
+  margin: 0 0 16px;
+}
+#performanceWorkspace .pr-lift-toolbar h1 { margin: 0; font-size: 22px; }
+#performanceWorkspace .pr-lift-toolbar :is(input, button) {
+  min-height: 40px;
+  min-width: 36px;
+  background: var(--pr-bg);
+  border: 1px solid var(--pr-border);
+  border-radius: 9px;
+  color: var(--pr-text);
+  padding: 6px 10px;
+}
+#performanceWorkspace .pr-lift-toolbar button:hover { background: var(--pr-selected); }
+#performanceWorkspace .pr-navigation:has([data-pr-value="lift"]) {
+  min-width: 0;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+#performanceWorkspace .pr-lift {
+  --lift-gap: clamp(16px, 2vw, 32px);
+  container: lift / inline-size;
+  overflow-wrap: anywhere;
+  padding: var(--lift-gap);
+}
+#performanceWorkspace .pr-lift button {
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 560;
+  border-radius: 8px;
+  padding: 8px;
+  text-align: center;
+  color: var(--pr-blue);
+}
+#performanceWorkspace .pr-lift button:hover:not(:disabled) { background-color: var(--pr-hover); }
+.pr-lift button:disabled { cursor: default; opacity: .4; }
+.pr-lift [hidden] { display: none; }
+.pr-lift h3 { margin: 0; font-size: 18px; font-weight: 640; letter-spacing: -.025em; }
+.pr-lift :is(small, label, footer p, .pr-lift-copy p, .pr-lift-empty) {
+  color: var(--pr-muted);
+  font-size: 13px;
+  font-weight: 450;
+}
+.pr-lift-empty { padding-block: 18px 0; }
+.pr-lift :where(header, footer, .pr-lift-date, .pr-lift-head > div, .pr-lift-buttons) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.pr-lift .pr-lift-head {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--pr-rule);
+}
+.pr-lift .pr-lift-head h2 { font-size: 27px; line-height: 1.2; letter-spacing: -.04em; }
+.pr-lift .pr-lift-head > div { color: var(--pr-muted); }
+.pr-lift .pr-lift-head strong { font-size: 13px; font-weight: 550; }
+.pr-lift-body {
+  display: grid;
+  grid-template-columns: clamp(214px, 23%, 320px) minmax(0, 1fr);
+  column-gap: var(--lift-gap);
+  padding-top: var(--lift-gap);
+}
+.pr-lift-roster {
+  min-width: 0;
+  padding-right: var(--lift-gap);
+  border-right: 1px solid var(--pr-rule);
+}
+.pr-lift-roster h3 small { margin-left: 4px; }
+.pr-lift-roster [data-lift-player] { display: none; }
+.pr-lift-coverage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 12px;
+  margin: 8px 0 14px;
+  color: var(--pr-muted);
+}
+.pr-lift-coverage span:first-child { color: var(--pr-blue); font-weight: 600; }
+.pr-lift-roster [data-lift-roster] {
+  position: relative;
+  max-height: 57vh;
+  overflow: auto;
+  padding: 4px;
+  margin: -4px;
+}
+#performanceWorkspace .pr-lift-roster button {
+  width: 100%;
+  text-align: left;
+  display: grid;
+  gap: 2px;
+  color: var(--pr-text);
+  font-size: 14px;
+  padding: 10px;
+}
+.pr-lift-roster button strong { font-weight: 570; }
+.pr-lift-roster button small { font-size: 12px; }
+#performanceWorkspace .pr-lift-roster button[aria-pressed=true] {
+  background: var(--pr-tint);
+  color: var(--pr-blue);
+}
+.pr-lift-plan { container: lift-plan / inline-size; min-width: 0; }
+.pr-lift-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 12px 0 18px;
+  gap: 4px;
+}
+#performanceWorkspace .pr-lift-week button {
+  display: grid;
+  place-items: center;
+  padding-inline: 0;
+  font-size: 12px;
+  gap: 2px;
+  color: var(--pr-muted);
+  background: var(--pr-surface);
+  border: 1px solid transparent;
+}
+.pr-lift-week button strong { color: var(--pr-text); font-size: 18px; font-weight: 600; }
+.pr-lift-week button[aria-current] strong { color: var(--pr-blue); }
+.pr-lift-week small { font-size: 11px; }
+.pr-lift-week [data-status="Complete"] small { color: var(--pr-full); }
+.pr-lift-week [data-status="Draft"] small { color: var(--pr-modified); }
+.pr-lift-week :is([data-status="Published"], [data-status="In progress"]) small { color: var(--pr-blue); }
+#performanceWorkspace .pr-lift-week button[aria-pressed=true] {
+  border-color: var(--pr-blue);
+  background: var(--pr-tint);
+}
+.pr-lift .pr-lift-date {
+  display: inline-flex;
+  gap: 4px 10px;
+  min-height: 34px;
+  justify-content: start;
+}
+.pr-lift-date strong { font-weight: 610; font-size: 15px; }
+.pr-lift-date span, .pr-lift-summary span { color: var(--pr-muted); font-size: 13px; }
+.pr-lift-date [data-lift-dirty] { color: var(--pr-modified); }
+.pr-lift [data-lift-copy]:not([hidden]) { display: inline; }
+.pr-lift [data-lift-copy] > button { margin-left: 4px; }
+.pr-lift .pr-lift-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: 8px;
+  background: var(--pr-surface);
+  border-radius: 9px;
+  padding: 12px;
+  margin-top: 8px;
+}
+.pr-lift-copy p { grid-column: 1 / -1; }
+.pr-lift p:is([role=status], [role=alert]):not(:empty) { margin-top: 8px; font-size: 13px; }
+.pr-lift-plan [role=status] { color: var(--pr-full); }
+.pr-lift p[role=alert] { color: var(--pr-unavailable); }
+.pr-lift .pr-lift-session {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 10px;
+  padding-block: 14px 16px;
+}
+.pr-lift label { display: grid; min-width: 0; gap: 5px; font-weight: 520; }
+#performanceWorkspace .pr-lift :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 20px;
+  color: var(--pr-text);
+  padding: 8px 10px;
+  background: var(--pr-bg);
+  border: 1px solid var(--pr-border);
+  border-radius: 8px;
+  resize: vertical;
+}
+.pr-lift :is(select, textarea):focus-visible { outline: 2px solid var(--pr-blue); outline-offset: 2px; }
+.pr-lift fieldset {
+  margin: 0;
+  padding: 14px 0;
+  min-width: 0;
+  border: none;
+  border-top: 1px solid var(--pr-rule);
+  display: grid;
+  align-items: end;
+  gap: 8px;
+  grid-template-columns: 26px minmax(130px, 2fr) 68px repeat(3, minmax(70px, 1fr));
+}
+.pr-lift-order { align-self: end; font-weight: 580; color: var(--pr-muted); padding: 9px 0; }
+.pr-lift fieldset .pr-lift-note { grid-column: 2 / -2; }
+.pr-lift-order-actions { display: flex; gap: 2px; justify-content: end; }
+#performanceWorkspace .pr-lift-order-actions button {
+  width: 32px;
+  min-height: 38px;
+  font-size: 18px;
+  color: var(--pr-text);
+  font-weight: 450;
+}
+#performanceWorkspace .pr-lift-order-actions button:last-child { color: var(--pr-unavailable); }
+.pr-lift footer { padding-top: 16px; border-top: 1px solid var(--pr-rule); margin-top: 12px; gap: 14px; }
+.pr-lift footer p { flex: 1 1 230px; }
+.pr-lift .pr-lift-buttons { gap: 8px; justify-content: start; }
+#performanceWorkspace .pr-lift button:is(.pr-lift-primary, .pr-lift-secondary) { padding: 9px 14px; min-height: 38px; }
+#performanceWorkspace .pr-lift button.pr-lift-primary {
+  color: var(--fs-button-primary-text, #fff);
+  background: var(--pr-blue);
+}
+#performanceWorkspace .pr-lift button.pr-lift-primary:hover { filter: brightness(.9); }
+#performanceWorkspace .pr-lift button.pr-lift-secondary { color: var(--pr-text); border: 1px solid var(--pr-border); }
+.pr-lift-summary { margin-top: 18px; }
+.pr-lift-summary ol { padding: 0; margin: 12px 0; }
+.pr-lift-summary li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--pr-rule);
+}
+.pr-lift-summary :is(p, small) { display: block; margin: 4px 0 0; white-space: pre-wrap; }
+.pr-lift-summary .pr-tone-full { color: var(--pr-full); }
+@container lift (max-width: 780px) {
+  .pr-lift-body { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .pr-lift-roster { border: 0; padding-right: 0; }
+  .pr-lift-roster [data-lift-roster] { display: none; }
+  .pr-lift-roster [data-lift-player] { display: block; }
+  .pr-lift-coverage { margin-bottom: 8px; }
+}
+@container lift-plan (max-width: 660px) {
+  .pr-lift .pr-lift-session, .pr-lift .pr-lift-copy { grid-template-columns: minmax(0, 1fr); }
+  .pr-lift fieldset { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; }
+  .pr-lift fieldset .pr-lift-name { grid-column: 1 / 4; grid-row: 1; }
+  .pr-lift fieldset .pr-lift-note { grid-column: 1 / -1; }
+  .pr-lift-order { grid-column: 4; grid-row: 1; justify-self: end; }
+  .pr-lift-order-actions { grid-column: 1 / -1; }
+  .pr-lift-week { gap: 2px; }
+  .pr-lift-week small { width: 6px; height: 6px; overflow: hidden; font-size: 0; border-radius: 50%; background: currentColor; }
+  .pr-lift-week button[data-status="Empty"] small { visibility: hidden; }
+  #performanceWorkspace .pr-lift :is(input, select, textarea) { font-size: 16px; padding-inline: 6px; }
+  #performanceWorkspace .pr-lift-order-actions button { width: 42px; }
+}

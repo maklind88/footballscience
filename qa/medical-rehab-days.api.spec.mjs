@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { Readable } from "node:stream";
 import { staffHandler, playerHandler } from "../api/_lib/medical-rehab.cjs";
+import { prepareMedia, saveWithMedia } from "../api/_lib/rehab-media.cjs";
+import { youtubeId } from "../src/modules/medical/rehab-demonstration.mjs";
 import { changeSchedule, planWindow, playerView, respond } from "../api/_lib/rehab-schedule.cjs";
 
 const today = "2026-12-26";
@@ -9,6 +11,39 @@ const exercise = { name: "Test", dose: "2 x 3", note: "QA", private: "staff-only
 const initial = { today, days: [] };
 const add = { ...target, action: "add", exercise };
 const snapshot = { today, days: [{ ...target, exercises: [{ ...exercise, id: "item" }], revision: 1 }] };
+
+test("Only validated demonstrations follow an exercise across dates and copies", () => {
+  const video = "A-_01234567";
+  expect(youtubeId("https://www.youtube.com/shorts/" + video + "?tracking=1")).toBe(video);
+  expect(youtubeId("https://www.youtube.com.invalid/watch?v=" + video)).toBe("");
+  const input = { ...add, exercise: { ...exercise, media: { image: "another-key" } } };
+  expect(changeSchedule(input, initial)[0].exercises[0].media).toBeUndefined();
+  for (const media of [{ image: "another-key" }, { kind: "video", video: "https://invalid" },
+    { kind: "image", data: "data:image/jpeg;base64,dGVzdA==" },
+    { kind: "image", data: "data:image/jpeg;base64," + "A".repeat(524289) }]) {
+    expect(() => prepareMedia({ ...add, media })).toThrow();
+  }
+  const { media } = prepareMedia({ ...add, media: { kind: "video", video } });
+  const days = changeSchedule({ ...input, until: "2027-01-02", weekdays: [5] }, initial, new Map(), [], media);
+  expect(days.map(d => d.exercises[0].media)).toEqual([{ video }, { video }]);
+  const edit = { ...add, action: "edit", exerciseId: days[0].exercises[0].id };
+  expect(changeSchedule(edit, { days })[0].exercises[0].media).toEqual({ video });
+  const [copy] = changeSchedule({ action: "copy", day: "2027-01-03", span: 1, source: today }, initial, new Map(), [days[0]]);
+  expect(copy.exercises[0].media).toEqual({ video });
+  const [clear] = changeSchedule(edit, { days }, new Map(), [], prepareMedia({ ...edit, media: null }).media);
+  expect(clear.exercises[0].media).toBeUndefined();
+  expect(days[1].exercises[0].media).toEqual({ video });
+});
+
+test("Clean up new images on a known conflict, not an ambiguous timeout", async () => {
+  for (const status of [409, 504]) {
+    const calls = [];
+    const store = async method => { calls.push(method); return new Response(); };
+    const commit = async () => { throw Object.assign(Error("failed"), { rehabStatus: status }); };
+    await expect(saveWithMedia({ bytes: Buffer.from("test"), media: { image: "id" } }, commit, store)).rejects.toThrow();
+    expect(calls).toEqual(status === 409 ? ["POST", "DELETE"] : ["POST"]);
+  }
+});
 
 test("A series, one date, copy and planned rest are distinct", () => {
   const repeat = { ...add, until: "2027-01-02", weekdays: [5, 0] };

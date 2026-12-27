@@ -58,7 +58,9 @@ export function renderMedicalExerciseMedia(exercise, escapeHtml, { detail = fals
 }
 
 export function renderMedicalExercisePlayer(exercise, escapeHtml, origin = "https://footballscience.xyz") {
-  const media = getMedicalExerciseDemonstration(exercise);
+  const media = exercise?.rehabVideoId
+    ? { videoId: exercise.rehabVideoId, title: exercise.name }
+    : getMedicalExerciseDemonstration(exercise);
   if (!media || !/^[a-zA-Z0-9_-]{11}$/.test(media.videoId)) return "";
   const pageOrigin = new URL(origin).origin;
   const button = (action, label, icon) => `<button type="button" data-medical-video-action="${action}" aria-label="${label}" title="${label}" disabled><img src="/src/modules/medical/icons/${icon}.svg" width="20" height="20" alt="" /></button>`;

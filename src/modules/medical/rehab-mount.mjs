@@ -24,7 +24,10 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
   notice.className = "rx-notice";
   notice.setAttribute("role", "status");
   const { renderFieldPreview } = createMedicalRehabFieldRenderer({ escapeHtml });
-  const { dialog, show } = createRehabDialog(panel, state, save);
+  const { dialog, show } = createRehabDialog(panel, state, save, item => request({
+    ...target, action: "image", day: state.date, exerciseId: item.id,
+    revision: state.days.find(x => x.day === state.date)?.revision,
+  }));
   panel.prepend(head, notice);
   legacy.before(dayPanel);
   const active = () => head.isConnected && selected();
@@ -113,7 +116,7 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
       return true;
     } catch (error) {
       if (active()) {
-        const target = dialog.open ? dialog.querySelector("[role=alert]") : notice;
+        const target = dialog.open ? dialog.querySelector("[data-save-alert]") : notice;
         target.textContent = error.reason || "Could not confirm save. Reload the week to check.";
         if (!dialog.open) notice.insertAdjacentHTML("beforeend", action("retry", "Reload week"));
       }

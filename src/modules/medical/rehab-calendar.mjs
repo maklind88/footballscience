@@ -2,6 +2,7 @@ import { defaultEscapeHtml as escape } from "../../core/default-escape-html.mjs"
 import { getMedicalRtpExerciseCatalogItems } from "./medical-rtp-exercise-bank-data.mjs";
 import { getMedicalExerciseDemonstration } from "./medical-rtp-exercise-media.mjs";
 import { exerciseDose } from "./medical-rtp-program-resources-renderer.mjs";
+import { exerciseVideo } from "./rehab-demonstration.mjs";
 
 export const weekDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const shift = (date, n) => new Date(Date.parse(date) + n * 86400000).toISOString().slice(0, 10);
@@ -61,8 +62,10 @@ export function calendar({ date, today, plan, days, follow }) {
 function rowView(x, i, editable) {
   const entry = bank.find(t => t.id === x.catalog && t.name === x.name);
   const response = x.response?.state;
-  const visual = entry && getMedicalExerciseDemonstration(entry)
-    ? action("play:" + i, `<img alt="" loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/${getMedicalExerciseDemonstration(entry).videoId}/hqdefault.jpg">`, "rx-video", `aria-label="Play ${escape(x.name)}"`)
+  const video = exerciseVideo(x, getMedicalExerciseDemonstration(entry)?.videoId);
+  const visual = x.media?.image
+    ? action("image:" + i, "Image", "rx-image", `aria-label="View image for ${escape(x.name)}"`)
+    : video ? action("play:" + i, `<img alt="" loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/${video}/hqdefault.jpg">`, "rx-video", `aria-label="Play ${escape(x.name)}"`)
     : '<span class="rehab-custom-visual" aria-hidden="true"></span>';
   const edit = (key, name, css) => action(key + ":" + i, "", "rehab-icon " + css,
     `aria-label="${name} ${escape(x.name)}" title="${name} exercise"`);
@@ -131,6 +134,18 @@ export function prescriptionForm({ date, plan }, item, editing) {
   return `<div class="rx-pair">${field("name", "Exercise", 90, item.catalog ? "readonly" : "required")}
     ${field("dose", "Dose", 90, 'required placeholder="Sets, reps or time"')}</div>
     ${field("area", "Focus area", 48)}${field("note", "Note for player", 180)}
+    <div class="rx-media" role="group" aria-label="Demonstration">
+      <div class="rx-media-tools"><strong>Demonstration</strong>
+        <button type="button" data-video>Video link</button>
+        <button type="button" data-image>Upload image</button>
+        <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose image" hidden>
+      </div>
+      <input type="url" aria-label="YouTube link" placeholder="https://www.youtube.com/watch?v=..." maxlength="1024" required disabled hidden>
+      <div class="rx-media-content"><div class="rx-preview"></div>
+        <button type="button" data-clear class="rx-link" hidden>Remove</button>
+      </div>
+      <span role="alert"></span>
+    </div>
     <div class="rx-switch"><label><input type="radio" name="scope" value="once" checked>This day only</label>
     <label><input type="radio" name="scope" value="series">${editing ? "This and future dates" : "Repeat on days"}</label></div>
     <fieldset class="rx-repeat" hidden disabled>

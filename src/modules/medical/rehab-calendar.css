@@ -153,7 +153,8 @@
 #medicalTeamWorkspace .rx-empty small { display: block; margin-top: .2rem; color: var(--medical-muted); }
 #medicalTeamWorkspace .rx-notice:not(:empty) { padding: .5rem var(--rehab-padding); background: var(--medical-surface-muted); }
 #medicalTeamWorkspace .rx-notice button { margin-left: .6rem; }
-#medicalTeamWorkspace .rx-date .rehab-exercise button.rx-video {
+#medicalTeamWorkspace .rx-date .rehab-exercise button.rx-video,
+#medicalTeamWorkspace .rx-media .rx-preview button.rx-video {
   display: grid;
   position: relative;
   place-items: center;
@@ -185,6 +186,74 @@
 #medicalTeamWorkspace .rx-dialog form { display: grid; grid-template-columns: minmax(0,1fr); gap: .9rem; }
 #medicalTeamWorkspace .rx-dialog header { border-bottom: 1px solid var(--medical-line); padding-bottom: .8rem; }
 #medicalTeamWorkspace .rx-dialog footer { justify-content: flex-end; }
+#medicalTeamWorkspace .rx-media {
+  border-block: 1px solid var(--medical-line);
+  padding-block: .8rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .65rem;
+}
+#medicalTeamWorkspace .rx-media-tools,
+#medicalTeamWorkspace .rx-media-content,
+#medicalTeamWorkspace .rx-preview:not(.playing) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+#medicalTeamWorkspace .rx-media-tools strong,
+#medicalTeamWorkspace .rx-preview { margin-right: auto; }
+#medicalTeamWorkspace .rx-media-tools button:not(.rehab-icon),
+#medicalTeamWorkspace .rehab-exercise button.rx-image {
+  display: inline-flex;
+  gap: .4rem;
+  align-items: center;
+  justify-content: center;
+  padding-inline: .65rem;
+}
+#medicalTeamWorkspace .rx-media-tools button[aria-pressed="true"],
+#medicalTeamWorkspace .rehab-exercise button.rx-image {
+  color: var(--medical-action);
+  background: var(--medical-surface-muted);
+}
+#medicalTeamWorkspace .rehab-exercise button.rx-image {
+  width: 100%;
+  flex-direction: column;
+  min-height: 3.5rem;
+  padding: .3rem;
+  font-size: .8rem;
+  gap: .15rem;
+}
+#medicalTeamWorkspace .rx-media-tools button::before,
+#medicalTeamWorkspace .rx-image::before {
+  content: "";
+  width: 1rem;
+  height: 1rem;
+  background: currentColor;
+  mask: url("./icons/image.svg") center / contain no-repeat;
+}
+#medicalTeamWorkspace .rx-media-tools button[data-video]::before { mask-image: url("./icons/play.svg"); }
+#medicalTeamWorkspace .rx-preview { min-width: 0; color: var(--medical-muted); }
+#medicalTeamWorkspace .rx-preview.playing { width: 100%; }
+#medicalTeamWorkspace .rx-media .rx-preview button.rx-video { width: 6rem; background: #14191f; }
+#medicalTeamWorkspace .rx-preview:not(.playing) > div > img,
+#medicalTeamWorkspace .rx-photo > img {
+  display: block;
+  margin: auto;
+  max-height: 65dvh;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+}
+#medicalTeamWorkspace .rx-media .rx-preview:not(.playing) img { max-height: 9rem; }
+#medicalTeamWorkspace .rx-media [hidden],
+#medicalTeamWorkspace .rx-media-content:has(.rx-preview:empty):has([data-clear][hidden]) { display: none; }
+#medicalTeamWorkspace .rx-dialog [role=alert] { color: var(--medical-danger); }
+@media (max-width: 500px) {
+  #medicalTeamWorkspace .rx-dialog { padding: 1rem; }
+  #medicalTeamWorkspace .rx-media-tools strong { width: 100%; }
+  #medicalTeamWorkspace .rx-media-tools button:not(.rehab-icon) { flex: 1 1 auto; padding-inline: .3rem; }
+}
 #medicalTeamWorkspace .rx-dialog :is(fieldset[hidden], [role=alert]:empty),
 #medicalTeamWorkspace .rehab-detail .rehab-session[hidden],
 #medicalTeamWorkspace [data-medical-toggle-board-exercises][hidden] { display: none; }

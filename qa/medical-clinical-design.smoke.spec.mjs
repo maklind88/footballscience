@@ -2,6 +2,7 @@ import { midnattColor } from "./helpers/midnatt-colors.mjs";
 import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 import { installMedicalVideoFixture } from "./helpers/medical-video-fixture.mjs";
+import { verifyRehabMedia } from "./helpers/medical-rehab-media.mjs";
 
 test.beforeEach(async ({ page }) => {
   await enableSelectablePlatformTheme(page);
@@ -458,6 +459,13 @@ for (const width of [1470, 1180, 820, 390, 320]) {
 }
 
 for (const width of [1406, 820, 390]) {
+  test(`Medical exercise demonstration upload and video at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 753 });
+    await installMedicalVideoFixture(page);
+    await openMedical(page);
+    await verifyRehabMedia(page, testInfo);
+  });
+
   test(`Medical planned rehab week, templates and daily pitch at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
     await openMedical(page);

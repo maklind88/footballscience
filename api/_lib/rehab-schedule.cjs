@@ -17,12 +17,12 @@ function version(row, expected) {
   check((row?.revision ?? 0) === expected, "This day changed. Refresh before editing.", 409);
 }
 
-function prescription(input, library) {
+function prescription(input, library, media) {
   const name = line(input?.name, 90, true);
   const catalog = input.catalog || "";
   if (catalog) check(library.get(catalog)?.name === name, "Choose a matching exercise from the bank.");
   return { name, catalog, dose: line(input.dose, 90, true), note: line(input.note ?? "", 180),
-    area: line(input.area ?? "", 48) };
+    area: line(input.area ?? "", 48), ...(media ? { media } : {}) };
 }
 
 function planWindow(body, today) {
@@ -38,7 +38,7 @@ function planWindow(body, today) {
 }
 
 // Only apply typed commands. Incoming form data can never supply response fields.
-function changeSchedule(body, snapshot, library, source = []) {
+function changeSchedule(body, snapshot, library, source = [], media) {
   const { day, action, until = day, exerciseId } = body;
   const rows = new Map(snapshot.days.map(row => [row.day, row]));
   const read = key => {
@@ -55,7 +55,7 @@ function changeSchedule(body, snapshot, library, source = []) {
       if (next.rest || next.exercises.length || rows.get(next.day)?.drawing || (!row.rest && !row.exercises.length && !row.drawing)) continue;
       next.exercises = row.exercises.map(item => {
         if (!repeated.has(item.id)) repeated.set(item.id, randomUUID());
-        return { id: repeated.get(item.id), ...prescription(item, library) };
+        return { id: repeated.get(item.id), ...prescription(item, library, item.media) };
       });
       changes.push({ ...next, rest: row.rest, drawing: row.drawing });
     }
@@ -81,7 +81,8 @@ function changeSchedule(body, snapshot, library, source = []) {
     return [{ ...current, exercises: current.exercises.filter(x => x.id !== exerciseId) }];
   }
   check(action === "add" || (action === "edit" && existing));
-  const item = { ...prescription(body.exercise, library), id: action === "edit" ? exerciseId : randomUUID() };
+  const demo = action === "edit" && media === undefined ? existing.media : media;
+  const item = { ...prescription(body.exercise, library, demo), id: action === "edit" ? exerciseId : randomUUID() };
   const repeat = body.weekdays ?? [weekday(day)];
   check(Array.isArray(repeat) && repeat.length && repeat.every(n => Number.isInteger(n) && n >= 0 && n < 7));
   const changes = [];
@@ -130,9 +131,10 @@ function respond(body, snapshot, review = false, now = new Date().toISOString())
 function playerView(snapshot, library) {
   return { ok: true, today: snapshot.today, days: snapshot.days.filter(r => r.rest || r.exercises.length)
     .map(({ day, planId, revision, rest, exercises }) => ({ day, planId, revision, rest,
-      exercises: exercises.map(({ id, name, dose, area, note, response, catalog }) => ({
+      exercises: exercises.map(({ id, name, dose, area, note, response, catalog, media }) => ({
         id, name, dose, area, note, state: response?.state || "planned",
-        video: library.get(catalog)?.name === name ? library.get(catalog).video : null,
+        video: media ? media.video || null : library.get(catalog)?.name === name ? library.get(catalog).video : null,
+        ...(media?.image ? { image: true } : {}),
       })) })) };
 }
 module.exports = { check, shift, weekday, id, changeSchedule, planWindow, respond, playerView };

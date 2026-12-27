@@ -8,6 +8,7 @@ const { guardApiRequest } = require("./platform-security.js");
 const { authorizationHeader, playerDay, playerRoute, readBoundPlayer, rejectPlayer } =
   require("../../apps/player/server/player-access.cjs");
 const { check, shift, weekday, id, changeSchedule, planWindow, respond, playerView } = require("./rehab-schedule.cjs");
+const { prepareMedia, readImage, saveWithMedia } = require("./rehab-media.cjs");
 
 async function catalog() {
   const { getMedicalRtpExerciseCatalogItems } = await import("../../src/modules/medical/medical-rtp-exercise-bank-data.mjs");
@@ -45,7 +46,7 @@ function acknowledge(rpc, actor, team, player, command) {
   });
 }
 
-function staffHandler({ rpc = callCheckinRpc, roster = defaultReadRoster, identity = resolvePlatformActorScope,
+function staffHandler({ rpc = callCheckinRpc, roster = defaultReadRoster, identity = resolvePlatformActorScope, store,
   resolve = resolvePerformanceTeam, reader = medicalReaderScope, today = playerDay } = {}) {
   return async (req, res, actor, params) => {
     res.setHeader("Cache-Control", "private, no-store");
@@ -53,7 +54,7 @@ function staffHandler({ rpc = callCheckinRpc, roster = defaultReadRoster, identi
       check(["GET", "POST"].includes(req.method), "Method not allowed.", 405);
       check(actor?.status === "active" && !actor.playerOnly && roles.has(actor.role), "Medical access required.", 403);
       const write = req.method === "POST";
-      const body = write ? await parseJsonBody(req, { maxBytes: 180 * 1024 }) : Object.fromEntries(params);
+      const body = write ? await parseJsonBody(req, { maxBytes: 520 * 1024 }) : Object.fromEntries(params);
       const player = body?.playerId ?? null, plan = body?.planId ?? null;
       check((id(player) && id(plan)) || (!write && player === null && plan === null));
       const platform = await identity(actor);
@@ -81,13 +82,19 @@ function staffHandler({ rpc = callCheckinRpc, roster = defaultReadRoster, identi
       const db = database(actor, team.teamId, player, plan, review ? "review" : "staff", rpc);
       const current = today();
       if (!write) {
+        if (body.action === "image") {
+          check(player && plan && id(body.exerciseId) && isDay(body.day));
+          const snapshot = await db(body.day, body.day);
+          return sendJson(res, 200, await readImage(snapshot, { ...body, revision: Number(body.revision) }, store));
+        }
         const { first, last } = body;
         check(isDay(first) && isDay(last) && first <= last && last <= shift(first, player ? 6 : 90));
         const snapshot = await db(first, last);
         const pending = snapshot.days.some(row => players.has(row.playerId) && covers(row.playerId)
           && row.exercises.some(x => x.response?.state === "issue" && !x.response.reviewedAt));
         const allowed = pending && await acknowledge(rpc, actor, team, scope.onlyPlayer ?? null).catch(() => "denied") === "allowed";
-        const days = snapshot.days.filter(row => players.has(row.playerId)).map(row => {
+        const days = snapshot.days.filter(row => players.has(row.playerId)).map(saved => {
+          const row = { ...saved, exercises: saved.exercises.map(x => x.media?.image ? { ...x, media: { image: true } } : x) };
           if (medical) return row;
           if (scope && (!scope.onlyPlayer || scope.onlyPlayer === row.playerId)) {
             return { ...row, canReview: allowed && covers(row.playerId) };
@@ -107,8 +114,9 @@ function staffHandler({ rpc = callCheckinRpc, roster = defaultReadRoster, identi
       if (body.action === "copy") {
         source = (await db(body.source, shift(body.source, body.span - 1))).days;
       }
-      const changes = review ? respond(body, before, true) : changeSchedule(body, before, await catalog(), source);
-      const saved = await db(first, last, changes);
+      const upload = prepareMedia(body);
+      const changes = review ? respond(body, before, true) : changeSchedule(body, before, await catalog(), source, upload.media);
+      const saved = await saveWithMedia(upload, () => db(first, last, changes), store);
       return sendJson(res, 200, { ok: true, count: changes.length, connected: saved.connected });
     } catch (error) {
       return reject(res, error);
@@ -116,7 +124,7 @@ function staffHandler({ rpc = callCheckinRpc, roster = defaultReadRoster, identi
   };
 }
 
-function playerHandler({ config, bind = readBoundPlayer, rpc = callCheckinRpc, roster = defaultReadRoster,
+function playerHandler({ config, bind = readBoundPlayer, rpc = callCheckinRpc, roster = defaultReadRoster, store,
   today = playerDay, guard = guardApiRequest } = {}) {
   return playerRoute(["GET", "POST"], async (req, res) => {
     const { actor, playerId, status, demo } = await bind(authorizationHeader(req));
@@ -132,6 +140,11 @@ function playerHandler({ config, bind = readBoundPlayer, rpc = callCheckinRpc, r
       const last = shift(first, 13);
       if (req.method === "POST") {
         const body = await parseJsonBody(req, { maxBytes: 4096 });
+        if (body?.action === "image") {
+          check(isDay(body.day) && body.day >= first && body.day <= last && id(body.planId) && id(body.exerciseId) &&
+            Object.keys(body).every(key => ["action", "planId", "day", "revision", "exerciseId"].includes(key)));
+          return sendJson(res, 200, await readImage(await read(body.day, body.day), body, store));
+        }
         check(body?.day === current && id(body.planId) && id(body.exerciseId) &&
           Object.keys(body).every(key => ["action", "planId", "day", "revision", "exerciseId", "reason", "note"].includes(key)));
         const db = database(actor, null, playerId, body.planId, "player", rpc);

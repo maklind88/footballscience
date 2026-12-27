@@ -1,13 +1,18 @@
 import { defaultEscapeHtml as escape } from "../../core/default-escape-html.mjs";
 import { action, label, bank, library, templates, issueDetails, monday, prescriptionForm, shift } from "./rehab-calendar.mjs";
 import { mountMedicalExerciseVideo, stopMedicalExerciseVideos } from "./medical-exercise-video-controller.mjs";
+import { getMedicalExerciseDemonstration } from "./medical-rtp-exercise-media.mjs";
+import { bindDemonstration, showExerciseImage } from "./rehab-demonstration.mjs";
 
-export function createRehabDialog(panel, state, save) {
+export function createRehabDialog(panel, state, save, loadImage) {
   const dialog = panel.ownerDocument.createElement("dialog");
   dialog.className = "rx-dialog";
+  dialog.setAttribute("role", "dialog");
+  dialog.setAttribute("aria-modal", "true");
   panel.append(dialog);
   const close = () => dialog.close();
   dialog.addEventListener("close", () => {
+    submit = null;
     stopMedicalExerciseVideos(dialog);
     dialog.replaceChildren();
   });
@@ -15,9 +20,10 @@ export function createRehabDialog(panel, state, save) {
   let submit;
   function open(title, content, confirm, handler) {
     submit = handler;
+    dialog.setAttribute("aria-label", title);
     dialog.innerHTML = `<form><header><div><h3>${escape(title)}</h3>
       <small>${escape(state.player.name)} · ${label(state.date)}</small></div>${action("cancel", "", "rx-close", 'aria-label="Close"')}</header>
-      ${content}<span role="alert"></span>${confirm ? `<footer>${action("cancel", "Cancel")}
+      ${content}<span role="alert" data-save-alert></span>${confirm ? `<footer>${action("cancel", "Cancel")}
       <button type="submit" class="rx-primary">${confirm}</button></footer>` : ""}</form>`;
     if (!dialog.open) dialog.showModal();
     dialog.querySelector("input:not([readonly]), [data-rx='custom']")?.focus();
@@ -27,11 +33,13 @@ export function createRehabDialog(panel, state, save) {
     open(editing ? "Edit exercise" : "Schedule exercise", prescriptionForm(state, item, editing),
       editing ? "Save changes" : "Add to plan", data => {
         const many = data.get("scope") === "series";
-        return { action: editing ? "edit" : "add", exerciseId: item.id,
+        return { action: editing ? "edit" : "add", exerciseId: item.id, media: getMedia(),
           exercise: { name: data.get("name"), area: data.get("area"), dose: data.get("dose"),
             note: data.get("note"), catalog: item.catalog },
           ...(many ? { day: data.get("day"), until: data.get("until"), weekdays: data.getAll("weekdays").map(Number) } : {}) };
       });
+    const entry = bank.find(t => t.id === item.catalog && t.name === item.name);
+    const getMedia = bindDemonstration(dialog.querySelector("form"), item, getMedicalExerciseDemonstration(entry)?.videoId, loadImage);
   }
 
   function show(key, index) {
@@ -53,7 +61,12 @@ export function createRehabDialog(panel, state, save) {
     if (key === "report") open("Problem reported", issueDetails(x, state.date, state.canReview, index));
     if (key === "play") {
       open(x.name, '<div class="rx-demo"></div>');
-      void mountMedicalExerciseVideo(dialog.querySelector(".rx-demo"), bank.find(t => t.id === x.catalog), escape, panel);
+      const demo = x.media?.video ? { rehabVideoId: x.media.video, name: x.name } : bank.find(t => t.id === x.catalog);
+      void mountMedicalExerciseVideo(dialog.querySelector(".rx-demo"), demo, escape, panel);
+    }
+    if (key === "image") {
+      open(x.name, '<div class="rx-photo" role="status"></div>');
+      void showExerciseImage(dialog.querySelector(".rx-photo"), x, loadImage);
     }
     if (key === "copy") {
       const from = state.date;
@@ -96,7 +109,7 @@ export function createRehabDialog(panel, state, save) {
   dialog.addEventListener("submit", async event => {
     event.preventDefault();
     event.stopPropagation();
-    if (!submit || state.busy) return;
+    if (!submit || state.busy || event.target.querySelector('[type="submit"]:disabled')) return;
     const command = submit(new FormData(event.target));
     if (await save(command)) close();
   });

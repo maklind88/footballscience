@@ -1,6 +1,7 @@
 import { createMedicalRuntimeActivitySelectors } from "../medical/medical-runtime-activity-selectors.mjs";
 import { selectPerformanceSquadPlayers } from "./performance-squad-roster.mjs";
 import { createArchivedPlayerVisibility } from "../squad/archived-player-visibility.mjs";
+import { validSchedule } from "./performance-schedule-source.mjs";
 
 export function createPerformancePlatformAdapter(context) {
   const {
@@ -41,7 +42,7 @@ export function createPerformancePlatformAdapter(context) {
       .map(({ id, name, number, position, roleGroup }) => ({ id, name, number, position, roleGroup }));
 
     return {
-      events: hasSchedule ? getUniqueEvents(getSchedule()?.events ?? []) : [],
+      events: hasSchedule ? getUniqueEvents(validSchedule(getSchedule()?.events ?? [])) : [],
       getPeriodization: canRead("periodization") ? (day) => getPeriodizationDay(day, hasSchedule) : () => ({}),
       sessions: canRead("session-planner") ? getSessions()?.sessions ?? {} : {},
       players,

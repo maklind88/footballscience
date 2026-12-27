@@ -78,10 +78,15 @@ async function withReportedPainAreas(wellness, scope, week, playerId, dates, rpc
 }
 
 function projectRpe(rows, playerIds, activities) {
-  return rows.filter(({ playerId, activityId, date }) => playerIds.has(playerId) && activities.get(activityId)?.date === date)
-    .map(({ playerId, activityId, date, rating, answeredAt }) => ({ playerId, activityId, date,
-      rating: Number.isInteger(rating) && rating >= 0 && rating <= 10 ? rating : null, answeredAt,
-    }));
+  const unique = new Map();
+  for (const { playerId, activityId, date, rating, answeredAt } of rows) {
+    if (!playerIds.has(playerId) || !activities.has(activityId) || activities.get(activityId).date !== date) continue;
+    const key = JSON.stringify([playerId,activityId]);
+    // A conflicting summary must not contribute to any average or reopen a submitted assignment.
+    unique.set(key, unique.has(key) ? { playerId, activityId, date, rating:null, review:true } :
+      { playerId, activityId, date, rating:Number.isInteger(rating) && rating >= 0 && rating <= 10 ? rating : null, answeredAt });
+  }
+  return [...unique.values()];
 }
 
 function nextDay(date, offset = 1) {

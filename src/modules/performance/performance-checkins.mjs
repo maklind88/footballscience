@@ -222,7 +222,7 @@ function renderRpe({ activity, activities, rpe, players, linkedPlayerIds, saving
             const answered = Number.isInteger(response?.rating);
             const state = !linked.has(id) ? "Account not linked" : automatic || response ? "Awaiting response" : "Not opened";
             return `<tr><th scope="row">${escape(name)}</th>
-              <td>${answered ? `<strong>${response.rating} / 10</strong>` : state}</td>
+              <td>${answered ? `<strong>${response.rating} / 10</strong>` : response?.review ? "Review duplicate" : state}</td>
               ${automatic ? "" : `<td>${!selectable(id) ? "—" : `<input type="checkbox" name="playerId" value="${escape(id)}" aria-label="Open RPE for ${escape(name)}"${saving ? " disabled" : ""}>`}</td>`}</tr>`;
           }).join("")}</tbody></table>
         </div>

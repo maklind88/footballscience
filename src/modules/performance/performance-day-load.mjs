@@ -23,12 +23,13 @@ function sessionMetrics({ planning }, activity) {
   const hasPlan = metrics.some(({ targets }) => targets.length);
   const locked = metrics.some(({ held }) => held);
   const figures = metrics.map(({ metric, summary, measured, targets, held }) => {
-    const values = hasGps ? measured : targets;
+    const useGps = measured.length > 0;
+    const values = useGps ? measured : targets;
     const count = values.length;
     const value = count ? `${formatLoad(mean(values), metric)} <small>${metric.unit}</small>` : "—";
     const coverage = count
-      ? `${count} of ${teamPlayers.length} ${hasGps ? "measured" : "planned"}`
-      : held && hasGps
+      ? `${count} of ${teamPlayers.length} ${useGps ? "measured" : "planned"}`
+      : held
         ? `${held} on hold`
         : hasGps
           ? "No reading"
@@ -38,10 +39,11 @@ function sessionMetrics({ planning }, activity) {
       <small>${formatGpsValue(summary.actual, metric)} / ${formatGpsValue(summary.plan, metric)} · ${summary.count} paired</small>`
       : "";
     const target =
-      hasGps && targets.length && !summary.count
+      useGps && targets.length && !summary.count
         ? `<small>Plan ${formatGpsValue(mean(targets), metric)} · ${targets.length} unpaired</small>`
         : "";
-    return `<div><dt>${metric.short}</dt><dd>${value}</dd><dd>${coverage}</dd>${pair || target}</div>`;
+    return `<div><dt>${metric.short}${!useGps && count && hasGps ? " · Plan" : ""}</dt><dd>${value}</dd><dd>${coverage}</dd>
+      ${held && count ? `<small>${held} on hold</small>` : ""}${pair || target}</div>`;
   });
   const noGps =
     gps.status === "unavailable"
@@ -134,7 +136,7 @@ export function renderWeekPlot({ planning, date, escape, overviewMetric }) {
       aria-label="${escape(label)}" title="${escape(label)}">
       ${known ? `<span class="pr-day-amount" data-measured="${Number.isFinite(gps)}">${number}</span><span class="pr-day-bars">${bar("plan", plan)}${bar("gps", gps)}</span>` : ""}
       <span class="pr-day-weekday">${dateLabel(day.date, { weekday: "short" })}</span><b>${dateLabel(day.date, { day: "numeric" })}</b>
-      <small>${day.activities.some((a) => a.type === "match") ? "Match" : day.activities.length ? (day.activities.length === 1 ? "Session" : "Sessions") : "–"}</small>
+      <small>${day.activities.some((a) => a.type === "match") ? "Match" : escape(day.matchContext || (day.activities.length ? "Session" : "–"))}</small>
     </button>`;
   });
   return `<section class="pr-week-plot">

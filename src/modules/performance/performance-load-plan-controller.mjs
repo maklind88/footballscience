@@ -235,7 +235,7 @@ export function createLoadPlanController(seed, isSample, persistence, render) {
     if (!current.conflict && (feedbackForm !== "team-week" || status !== "Unsaved week changes.")) {
       setFormStatus(input.form, "Unsaved week changes.");
     }
-    return { row, totals: getTeamWeekTotals(playerId) };
+    return { row, totals: getTeamWeekTotals(playerId), players:editablePlayers(), getTeamWeekTotals };
   }
 
   function fillTeamActivity(form, selectedOnly = false) {
@@ -317,7 +317,7 @@ export function createLoadPlanController(seed, isSample, persistence, render) {
     players = overview.squad;
     activities = days.flatMap((day) => day.activities);
     const week = days[0].date;
-    const key = JSON.stringify([week, players.map((player) => [player.id, planningRole(player)]), activities.map(({ id }) => id)]);
+    const key = JSON.stringify([week, players.map((player) => [player.id, planningRole(player)]), activities.map(({ id, date, type }) => [id, date, type])]);
     if (current?.key !== key) {
       if (current && current.week !== week) {
         activityId = "";
@@ -347,7 +347,12 @@ export function createLoadPlanController(seed, isSample, persistence, render) {
       reviewJump = null;
     }
     const reviewDays = current.activityIds
-      ? days.map((day) => ({ ...day, activities: day.activities.filter(({ id }) => current.activityIds.has(id)) }))
+      ? days.map(day => {
+          const confirmed = day.activities.filter(({ id }) => current.activityIds.has(id));
+          const linked = confirmed.some(a => a.type !== "match");
+          return { ...day, activities: confirmed, plan: linked ? day.plan : null,
+            detachedPlan: linked ? day.detachedPlan : day.plan ?? day.detachedPlan };
+        })
       : days;
     current.days = reviewDays;
     activities = reviewDays.flatMap(day => day.activities);
@@ -469,7 +474,7 @@ export function createLoadPlanController(seed, isSample, persistence, render) {
     state.saving = true;
     setFormStatus(form, "Saving…");
     try {
-      const result = await persistence.save(state.week, edit.records);
+      const result = await persistence.save(state.week, edit.records, form.querySelector("[data-pr-reason]")?.value || undefined);
       if (current !== state) return;
       state.canEdit = result.canEdit === true;
       state.saving = false;
@@ -487,7 +492,7 @@ export function createLoadPlanController(seed, isSample, persistence, render) {
   }
 
   return {
-    reset, selectFromEvent, selectReference, selectActivity, selectTeamView, toggleGpsComparison, setMode, getView, submit,
+    reset, selectPlayer, selectFromEvent, selectReference, selectActivity, selectTeamView, toggleGpsComparison, setMode, getView, submit,
     fillTeamActivity, rememberTeamInput, setReviewSelection, requestReviewJump, setReviewMetric, setReviewEditing, toggleGoals,
     reload() { current = null; },
     openPlayer(value) {

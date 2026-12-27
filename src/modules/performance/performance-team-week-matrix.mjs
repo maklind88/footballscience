@@ -1,3 +1,4 @@
+import { reasonField } from "./performance-target-history.mjs";
 import { dateLabel } from "./performance-overview.mjs";
 import { activityFormKey, formatLoad, loadMetrics, parseLoadInput, planningRole, playerTargetInputPrefix, summarizeLoadTargets, teamWeekInputPrefix } from "./performance-load-plan.mjs";
 import { amountInput } from "./performance-load-plan-fields.mjs";
@@ -65,6 +66,16 @@ function activityCell({ player, day, activity, context, canEdit }) {
   </td>`;
 }
 
+export function trainingAverage(players, getTotals) {
+  const weeks = players.map(p => getTotals(p.id).training);
+  return loadMetrics.map(metric => {
+    const values = weeks.map(w => w[metric.key].total).filter(v => v != null);
+    const mean = values.length ? values.reduce((a,b) => a+b,0)/values.length : null;
+    return `<div><dt>${metric.short}</dt><dd>${totalText(mean,metric)}</dd>
+      <small>${Number.isNaN(mean) ? "Correct invalid target" : values.length+" / "+players.length+" players"}</small></div>`;
+  }).join("");
+}
+
 export function renderTeamWeekMatrix(context) {
   const { escape, days, players, teamPlayers, canEdit, editableActivity, getTeamWeekTotals, status, feedbackForm, gps, showGps } = context;
   if (!players.length) return '<p class="pr-placeholder">No Squad players available.</p>';
@@ -80,8 +91,12 @@ export function renderTeamWeekMatrix(context) {
       <div class="pr-week-matrix-head">
         <div><h3 id="pr-week-matrix-title">Player microcycles</h3>
           <p>Plan totals include match estimates. Training and match subtotals are shown separately.</p></div>
+        ${showSave ? reasonField() : ""}
         ${showSave ? '<button type="submit" data-pr-focus="save-team-week" class="pr-plan-primary">Save week changes</button>' : ""}
       </div>
+      <div class="pr-team-average"><strong>Training week · average per player</strong>
+        <dl data-pr-live-average aria-live="polite">${trainingAverage(teamPlayers,getTeamWeekTotals)}</dl>
+        <small>Sum of each player’s planned sessions, averaged across players with a target. Matches excluded.</small></div>
       ${showSave ? '<p class="pr-week-matrix-note">Totals update as you type. Blank means unset. Use 0 for planned zero.</p>' : ""}
       ${waiting ? '<p class="pr-week-matrix-note">Players and activities become editable after Squad and Schedule sync.</p>' : ""}
       <p class="pr-team-feedback" data-pr-team-feedback="team-week" aria-hidden="true">${feedbackForm === "team-week" ? escape(status) : ""}</p>

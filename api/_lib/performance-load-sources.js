@@ -67,12 +67,6 @@ async function readSnapshot(key) {
   return readBackupStateEntry(key, readStorageSnapshot);
 }
 
-function uniqueById(items) {
-  const counts = new Map();
-  for (const item of items) counts.set(item?.id, (counts.get(item?.id) ?? 0) + 1);
-  return items.filter((item) => typeof item?.id === "string" && item.id.trim() && counts.get(item.id) === 1);
-}
-
 async function readRosterState(readState) {
   const squadEntry = await readState(squadKey);
   const squad = squadEntry && !squadEntry.removed ? JSON.parse(squadEntry.value) : null;
@@ -122,11 +116,8 @@ async function readScheduleActivities(week, end, readState) {
   const scheduleEntry = await readState(scheduleKey);
   const schedule = scheduleEntry && !scheduleEntry.removed ? JSON.parse(scheduleEntry.value) : null;
   if (!Array.isArray(schedule?.events)) throw new Error("Central Performance sources are incomplete.");
-  return uniqueById(schedule.events)
-    .filter(({ id, date, archivedAt, deletedAt }) =>
-      id.length <= 180 && typeof date === "string" &&
-      /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= week && date < end && !archivedAt && !deletedAt
-    );
+  const { validSchedule } = await import("../../src/modules/performance/performance-schedule-source.mjs");
+  return validSchedule(schedule.events,week,end);
 }
 
 async function readPerformanceActivities(week, end, readState = readSnapshot) {

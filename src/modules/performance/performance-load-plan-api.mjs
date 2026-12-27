@@ -1,7 +1,7 @@
 import { createTrainingRequest } from "./performance-home-training.mjs";
 
 export function createLoadPlanApi(getAuthToken, fetchImpl = globalThis.fetch) {
-  async function request(week, records, archive) {
+  async function request(week, records, archive, reason) {
     const token = await getAuthToken();
     if (!token) throw new Error("Sign in to open saved load plans.");
     const write = records !== undefined;
@@ -20,7 +20,7 @@ export function createLoadPlanApi(getAuthToken, fetchImpl = globalThis.fetch) {
         Authorization: `Bearer ${token}`,
         ...(write ? { "Content-Type": "application/json" } : {}),
       },
-      body: write ? JSON.stringify({ week, records }) : undefined,
+      body: write ? JSON.stringify({ week, records, reason }) : undefined,
       cache: "no-store",
       signal: archive?.signal ? AbortSignal.any([archive.signal, timeout]) : timeout,
     });
@@ -137,7 +137,7 @@ export function createLoadPlanApi(getAuthToken, fetchImpl = globalThis.fetch) {
   }
 
   return {
-    read: request, save: (week, records) => request(week, records), readGpsHistory, readGpsPlayerBaseline,
+    read: request, save: (week, records, reason) => request(week, records, undefined, reason), readGpsHistory, readGpsPlayerBaseline,
     readGpsRange: (from, through, signal) => requestGpsRange(from, through, signal),
     readArchivedGpsRange: (from, through, playerId, signal) => requestGpsRange(from, through, signal, playerId),
     readArchivedWeek: (week, playerId, signal, { range } = {}) => request(week, undefined, { playerId, signal, range }),

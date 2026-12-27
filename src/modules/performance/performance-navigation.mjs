@@ -60,7 +60,7 @@ export function navigation(ctx, action) {
       : "";
   const data = coach
     ? ""
-    : action(escape, "view", "data", "Data", ` class="pr-data-link" aria-pressed="${active === "data"}"`);
+    : action(escape, "view", "data", "Data", ` class="pr-data-link"${active === "data" ? ' aria-current="page"' : ''}`);
   const toggle = action(
     escape,
     "view",
@@ -68,5 +68,5 @@ export function navigation(ctx, action) {
     coach ? "Exit coach view" : "Coach view",
     ` class="pr-coach-toggle" aria-pressed="${coach}"`,
   );
-  return { primary, links: coach ? "" : options + compare + plans, tools: data + toggle };
+  return { primary:primary + data, links: coach ? "" : options + compare + plans, tools:toggle };
 }

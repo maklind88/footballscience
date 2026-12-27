@@ -1,4 +1,5 @@
 import { navigation } from "./performance-navigation.mjs";
+import { playerPass } from "./performance-follow-up.mjs";
 import { renderBalance, renderMethod } from "./performance-balance.mjs";
 import { renderBriefing } from "./performance-briefing.mjs";
 import { positionGroup } from "./performance-squad-roster.mjs";
@@ -189,6 +190,7 @@ function playerDetail(ctx) {
   return panel(ctx.escape(player.name), `<dl class="pr-paired"><div><dt>Position</dt><dd>${ctx.escape(player.position || "—")}</dd></div>
     <div><dt>Availability recommendation</dt><dd class="pr-tone-${player.availability}">${availabilityLabels[player.availability]}</dd></div>
     </dl>
+    ${playerPass(ctx, player)}
     ${playerTraining(ctx, player)}
     <div class="pr-source-links">${ctx.loadPlanningEnabled ? action(ctx.escape, "plan-player", player.id, "Open player's load plan ›", ' class="pr-source"') : ""}
     ${ctx.checkinsEnabled ? action(ctx.escape, "player-checkins", player.id, "Wellness &amp; RPE ›", ' class="pr-source"') : ""}
@@ -216,6 +218,8 @@ function seasonMonitoring(ctx) {
     <div><dt>Trainings scheduled</dt><dd>${summary.trainings}</dd></div><div><dt>Matches scheduled</dt><dd>${summary.matches}</dd></div>
     </dl><ul class="pr-season-list">${summary.plans.map(({ date, plan }) => `<li>${action(escape, "day", date,
       `<span>${dateLabel(date)}</span><strong>${minutes(plan.minutes)}</strong><span aria-hidden="true">›</span>`)}</li>`).join("")}</ul>
+    ${summary.detached?.length ? `<details><summary>Excluded · ${summary.detached.length} ${summary.detached.length === 1 ? "date" : "dates"} with unlinked blocks</summary>
+      ${summary.detached.map(({date,plan}) => action(ctx.escape, "quality-day", date, dateLabel(date) + " · " + minutes(plan.minutes), ' class="pr-link"')).join(" · ")}</details>` : ""}
     ${summary.plans.length ? "" : placeholder("No session plans in this range.")}`,
   { subtitle: `${dateLabel(summary.from)} – ${dateLabel(summary.through)}${range === "season" ? " · Calendar year" : ""}`,
     control: `<div class="pr-segment" aria-label="Date range">${["7", "14", "28", "season"].map((value) =>

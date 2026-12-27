@@ -7,13 +7,22 @@ const rowKey = (playerId, activityId) => JSON.stringify([playerId, activityId]);
 export function createWeekGps(data) {
   const rows = new Map();
   if (data?.status === "ready" && Array.isArray(data.rows)) {
-    for (const row of data.rows) rows.set(rowKey(row.playerId, row.activityId), row);
+    for (const row of data.rows) {
+      if (!row?.playerId || !row.activityId) continue;
+      const key = rowKey(row.playerId, row.activityId);
+      if (rows.has(key)) { rows.set(key, null); continue; }
+      const metrics = Object.fromEntries(Object.entries(row.metrics ?? {}).filter(([,v]) => Number.isFinite(v) && v >= 0));
+      const comparable = Array.isArray(row.comparable) ? row.comparable.filter(k => Object.hasOwn(metrics,k)) : [];
+      const duration = row.sessionDurationMinutes;
+      const valid = Number.isFinite(duration) && duration >= 0 && duration <= 1440 && !(duration === 0 && metrics.distance > 0);
+      rows.set(key, Object.keys(metrics).length ? { ...row, metrics, comparable, sessionDurationMinutes: valid ? duration : undefined } : null);
+    }
   }
   return {
     status: validStatus.has(data?.status) ? data.status : "not-connected",
     sample: data?.sample === true,
-    hasRows: rows.size > 0,
-    getActual: (playerId, activityId) => rows.get(rowKey(playerId, activityId)),
+    hasRows: [...rows.values()].some(Boolean),
+    getActual: (playerId, activityId) => rows.get(rowKey(playerId, activityId)) ?? undefined,
   };
 }
 

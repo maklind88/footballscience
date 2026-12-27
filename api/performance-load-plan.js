@@ -24,6 +24,7 @@ const { evaluateWellnessReviewRules } = require("./_lib/wellness-body-review-rul
 const { readMedicalWellnessActivityContext } = require("./_lib/medical-wellness-activity-context.cjs");
 
 const route = "/api/performance-load-plan";
+const { sessionBrief } = require("./_lib/performance-session-brief.js");
 const metrics = ["distance", "hsr", "sprint"];
 const unavailable = "Saved load plans are temporarily unavailable. Try again.";
 const medicalReportUnavailable = "Wellness reports are temporarily unavailable.";
@@ -157,7 +158,7 @@ function createPerformanceLoadPlanHandler({
   readHistoryRoster = () => readPerformanceRoster(undefined, { squadOnly: true }),
   readHistory = readPerformancePlayerHistory,
   readArchivedPlayer = readArchivedPerformancePlayer,
-  readArchivedSources = readArchivedPerformanceSources,
+  readArchivedSources = readArchivedPerformanceSources, briefRpc,
 } = {}) {
   return async function performanceLoadPlan(req, res) {
     sendCorsHeaders(res);
@@ -168,10 +169,14 @@ function createPerformanceLoadPlanHandler({
 
     try {
       const actor = await readActor(req.headers?.authorization || req.headers?.Authorization);
-      const options = { route, actor, requireAuth: true };
-      if (!guardApiRequest(req, res, { ...options, enforcePermission: false }).ok) return;
       const params = new URL(req.url, "http://localhost").searchParams;
       const view = params.get("view");
+      // A coach may confirm only their own reading of a specific published revision.
+      // This dedicated branch can never fall through to a plan or check-in mutation.
+      const receipt = view === "coach-receipt";
+      const options = { route, actor, requireAuth: true, ...(receipt ? { action:"read" } : {}) };
+      if (!guardApiRequest(req, res, { ...options, enforcePermission: false }).ok) return;
+      if (receipt && req.method !== "POST") return fail(405, "Method not allowed.");
       if (view === "home-test-training") {
         return handleHomeTestTraining(req, res, { actor, params, readScope, resolveTeam, rpc: gpsTestRpc, store: homeTestStore });
       }
@@ -210,10 +215,15 @@ function createPerformanceLoadPlanHandler({
       const platform = await readScope(actor);
       if (!platform.ok) return fail(platform.status >= 500 ? 503 : 403, platform.status >= 500 ? unavailable : "Active team membership required.");
       const checkinsView = view === "checkins" || archivedView === "checkins";
-      const individualCheckins = checkinsView || playerHistory || view === "source-register";
-      const scope = await resolveTeam(platform, write || individualCheckins ? "write" : "read");
+      const individualCheckins = checkinsView || view === "target-history" || playerHistory || view === "source-register";
+      const scope = await resolveTeam(platform, (write && !receipt) || individualCheckins ? "write" : "read");
       if (!scope) return fail(403, "Performance planning is unavailable for this team.");
       if (!enforceApiPermission(req, res, { ...options, actor: scope.actor }).ok) return;
+      if (receipt || view === "coach-brief") {
+        if (!write && req.method !== "GET") return fail(405, "Method not allowed.");
+        const sources = await readSources(week, end);
+        return await sessionBrief({ scope, sources, params, write, body, reply, fail, rpc: briefRpc });
+      }
       if (individualCheckins && !scope.canEdit) return fail(403, "Individual check-ins require Performance staff access.");
       if (view === "source-register") {
         if (!write && req.method !== "GET") return fail(405, "Method not allowed.");
@@ -278,6 +288,15 @@ function createPerformanceLoadPlanHandler({
         return fail(400, "Choose a week that overlaps the historical period.");
       }
       const sources = archivedPlayer ? await readArchivedSources(firstDay, endDay, archivedPlayer) : await readSources(week, end);
+      if (view === "target-history") {
+        const player = params.get("player");
+        const activity = params.get("activity");
+        if (req.method !== "GET" || params.size !== 4 || !sources.subjectKeys.has("player:"+player) ||
+          !sources.activityIds.has(activity)) return fail(400, "Select a current Squad player and activity.");
+        const result = await rpc("revisions",scope,{p_subject:"player:"+player,p_activity:activity});
+        if (!result.ok || !Array.isArray(result.data)) return fail(503,unavailable);
+        return reply(200,{ok:true,week,player,activity,revisions:result.data});
+      }
       if (checkinsView) {
         const result = await checkins({
           scope, week, sources, body, write, playerId: params.get("player"), ...(archivedPlayer ? { rpeOnly: true } : { includeWellnessSummary: true }),
@@ -294,8 +313,13 @@ function createPerformanceLoadPlanHandler({
       if (write && !validateRecords(body.records, sources, weekKey)) {
         return fail(400, "Check the targets and make sure the player and activities are saved in Squad and Schedule.");
       }
+      const reason = write ? body.reason : undefined;
+      if (reason !== undefined && (!["match","minutes","role","periodization","individual"].includes(reason) ||
+        body.records.some(record => record.kind !== "plan"))) return fail(400, "Choose one reason for the player targets.");
       const [result, gpsActuals] = write
-        ? [await rpc("save", scope, { p_records: body.records.map(rpcRecord) })]
+        ? [await rpc(reason ? "save_explained" : "save", scope, {
+          p_records: body.records.map(rpcRecord), ...(reason ? {p_reason:reason} : {}),
+        })]
         : await Promise.all([
           rpc("read", scope, {
             p_subject_keys: archivedPlayer ? [...sources.subjectKeys] : [...sources.subjectKeys, weekKey],

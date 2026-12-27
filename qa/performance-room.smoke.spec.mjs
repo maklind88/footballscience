@@ -87,6 +87,11 @@ async function attachLoadPlanRoutes(page, entries, backend) {
     const request = route.request();
     expect(request.headers().authorization).toBe("Bearer qa-load-plan-token");
     const params = new URL(request.url()).searchParams;
+    if (["coach-brief","coach-receipt"].includes(params.get("view"))) {
+      const row = request.method() === "POST" ? request.postDataJSON() : Object.fromEntries(params);
+      const brief = backend.brief?.(row,request.method()) ?? { revision:0, canPublish:backend.canEdit, receipts:0 };
+      return route.fulfill({json:{ok:true,activityId:row.activityId,date:row.date,brief}});
+    }
     if (params.get("view") === "source-register") {
       return route.fulfill({json:{ok:true,kind:params.get("kind"),week:params.get("week"),revision:0,changed:0,items:[],
         ...backend.register?.(request,params)}});
@@ -122,6 +127,7 @@ async function attachLoadPlanRoutes(page, entries, backend) {
       return route.fulfill({ json: { ok: true, week, canEdit: backend.canEdit, goalBasis: params.get("goalBasis"), records: backend.records, planningSources, gpsActuals: backend.gpsActuals } });
     }
     const { week, records } = request.postDataJSON();
+    backend.savedReason = request.postDataJSON().reason;
     backend.writes.push(records);
     const storedBy = (record) => `${record.kind}|${record.subjectKey}|${record.activityId}`;
     if (records.some((record) => record.revision !==
@@ -141,8 +147,8 @@ test("Performance Room joins a two-match week and links back to the source works
   const room = await boot(page);
   const navigation = room.getByRole("navigation", { name: "Performance Room" });
   await expect(navigation.getByRole("button", { name: "Overview" })).toHaveAttribute("aria-current", "page");
-  await expect(navigation.getByRole("button")).toHaveCount(4);
-  await expect(navigation.getByRole("button")).toHaveText(["Overview","Microcycle","Players","Analysis"]);
+  await expect(navigation.getByRole("button")).toHaveCount(5);
+  await expect(navigation.getByRole("button")).toHaveText(["Overview","Microcycle","Players","Analysis","Data"]);
   await expect(room.getByRole("button", { name: /Next match Second match/ })).toBeVisible();
   await expect(room.getByText(/60 min planned/).first()).toBeVisible();
   await expect(room.getByRole("button", { name: /Full training 1/ })).toBeVisible();
@@ -198,7 +204,9 @@ test("Performance Room keeps unknown data distinct, updates from the owner cache
 
   await navigation.getByRole("button", { name: "Analysis" }).click();
   await room.getByRole("button", { name: "14 days", exact: true }).click();
-  await expect(room.getByText("80 min", { exact: true })).toBeVisible();
+  await expect(room.getByText("60 min", { exact: true }).first()).toBeVisible();
+  await room.getByText("Excluded · 1 date with unlinked blocks").click();
+  await expect(room.getByRole("button", {name:/17 Nov.*20 min/})).toBeVisible();
   await room.getByRole("button", { name: "Data", exact: true }).click();
   await expect(room.getByText("GPS coverage is shown in Team week", { exact: true })).toBeVisible();
   await expect(room.getByText("Requires check-in access", { exact: true }).first()).toBeVisible();
@@ -483,8 +491,10 @@ test("Team week pairs saved and edited plans with GPS by player and activity", a
   await expect(delta("distance")).toHaveText("−0.2 km");
   expect(backend.writes).toHaveLength(0);
 
+  await plan.getByLabel("Reason for changes").selectOption("role");
   await plan.getByRole("button", { name: "Save week changes" }).click();
   await expect(plan.getByRole("status")).toContainText("Week changes saved");
+  expect(backend.savedReason).toBe("role");
   expect(backend.writes).toEqual([[{
     kind: "plan", subjectKey: "player:qa-player-a", activityId: "qa-training", revision: 1,
     targets: { distance: 5600, hsr: 410, sprint: 70 },
@@ -978,6 +988,38 @@ test("academy players stay outside the active squad, team week and Wellness/RPE 
   await expect(room.getByText("0 / 0 assigned players answered")).toBeVisible();
   await expect(room.getByRole("option", { name: "Academy Example" })).toHaveCount(0);
   await expect(room.getByRole("row", { name: /Academy Example/ })).toHaveCount(0);
+});
+
+test("staff publish an activity briefing, switch to the coach and confirm the current revision", async ({page},testInfo) => {
+  let message = "";
+  const backend = {
+    canEdit:true,writes:[],records:[],
+    brief(row,method) {
+      if (method === "POST" && row.message) {
+        expect(row).toMatchObject({revision:0,owner:"head-coach",activityId:"qa-training",date:day});
+        message = row.message;
+      }
+      const receipt = method === "POST" && !row.message;
+      return {revision:message ? 1 : 0,canPublish:!message,canAck:!!message,message,owner:"head-coach",
+        readByMe:receipt,receipts:Number(receipt)};
+    },
+  };
+  const room = await boot(page,{backend});
+  await room.getByRole("button",{name:"Prepare coach meeting"}).click();
+  await room.getByLabel("Follow-up lead").selectOption("head-coach");
+  await room.getByLabel("Action for the next session").fill("Check the sprint block <img> at 14.00");
+  await room.getByRole("button",{name:"Publish to Coach view"}).click();
+  await expect(room.locator(".pr-message")).toContainText("Head coach · Version 1");
+  await room.getByRole("button",{name:"Coach view",exact:true}).click();
+  await expect(room.locator(".pr-message")).toContainText("<img>");
+  await expect(room.locator(".pr-message img, .pr-brief-checkins, .pr-meeting-editor")).toHaveCount(0);
+  await room.getByRole("button",{name:"Confirm read"}).click();
+  await expect(room.locator(".pr-message")).toContainText("Read by you");
+  for (const width of [1440,720,390,320]) {
+    await page.setViewportSize({width,height:850});
+    expect(await room.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+  await room.screenshot({path:testInfo.outputPath("coach-mobile.png")});
 });
 
 test("Coach view protects check-ins, shows paired GPS and reports quality without changing dates", async ({ page }, testInfo) => {

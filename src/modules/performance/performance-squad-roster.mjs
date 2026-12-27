@@ -1,6 +1,6 @@
 export function selectActivePerformanceProfiles(state) {
   if (!Array.isArray(state?.players)) return [];
-  const removed = new Set(state.removedPlayerIds || state.deletedPlayerIds || state.removedIds || []);
+  const removed = new Set([state.removedPlayerIds, state.deletedPlayerIds, state.removedIds].filter(Array.isArray).flat());
   const counts = new Map();
   for (const { id } of state.players.filter(Boolean)) counts.set(id, (counts.get(id) ?? 0) + 1);
   return state.players.filter((player) => {

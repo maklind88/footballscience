@@ -1,3 +1,4 @@
+import { validSchedule } from "./performance-schedule-source.mjs";
 import { formatScheduleDateValue, parseScheduleDateValue } from "../schedule/events.mjs";
 
 export function shiftDate(date, days) {
@@ -51,16 +52,22 @@ export function participationStatus(value) {
   return value === 0 ? "unavailable" : "modified";
 }
 
+const training = event => ["training", "recovery"].includes(event.type);
+
 export function createPerformanceOverview({ date, events, getPeriodization, sessions, players, getAvailability }) {
+  events = validSchedule(events);
   const week = weekDates(date);
   const eventsByDate = new Map(week.map((day) => [day, []]));
   for (const event of events) eventsByDate.get(event.date)?.push(event);
   const days = week.map((day) => {
     const periodization = getPeriodization(day);
+    const linked = eventsByDate.get(day).some(training);
+    const blocks = sessionPlan(sessions[day]);
     return {
       date: day,
       events: eventsByDate.get(day).sort((first, second) => (first.time || "99:99").localeCompare(second.time || "99:99")),
-      plan: sessionPlan(sessions[day]),
+      plan: linked ? blocks : null,
+      detachedPlan: linked ? null : blocks,
       matchDay: periodization.matchDay,
       physicalLoad: periodization.physicalLoad,
       sessionType: periodization.sessionType,
@@ -88,14 +95,17 @@ export function summarizePlannedRange({ date, range, events, sessions }) {
   const from = range === "season" ? `${date.slice(0, 4)}-01-01` : shiftDate(date, 1 - Number(range));
   const through = range === "season" ? `${date.slice(0, 4)}-12-31` : date;
   const inRange = (day) => day >= from && day <= through;
-  const plans = Object.entries(sessions).filter(([day]) => inRange(day))
+  const scheduled = validSchedule(events).filter((event) => inRange(event.date));
+  const linkedDates = new Set(scheduled.filter(training).map(event => event.date));
+  const allPlans = Object.entries(sessions).filter(([day]) => inRange(day))
     .map(([day, session]) => ({ date: day, plan: sessionPlan(session) }))
     .filter(({ plan }) => plan)
     .sort((first, second) => second.date.localeCompare(first.date));
-  const scheduled = events.filter((event) => inRange(event.date));
+  const plans = allPlans.filter(({date}) => linkedDates.has(date));
+  const detached = allPlans.filter(({date}) => !linkedDates.has(date));
   const timed = plans.filter(({ plan }) => plan.minutes !== null);
   return {
-    from, through, plans,
+    from, through, plans, detached,
     minutes: timed.length ? timed.reduce((sum, { plan }) => sum + plan.minutes, 0) : null,
     matches: scheduled.filter((event) => event.type === "match").length,
     trainings: scheduled.filter((event) => event.type === "training").length,

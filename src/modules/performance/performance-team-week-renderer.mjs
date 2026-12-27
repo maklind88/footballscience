@@ -1,3 +1,4 @@
+import { reasonField } from "./performance-target-history.mjs";
 import { positionGroup } from "./performance-squad-roster.mjs";
 import { availabilityLabels, dateLabel, participationStatus } from "./performance-overview.mjs";
 import { activityFormKey, averageLoad, loadMetrics, parseLoadInput, planningRole, playerTargetInputPrefix, summarizeLoadTargets, summarizeSquadWeek } from "./performance-load-plan.mjs";
@@ -131,6 +132,7 @@ function activityEditor(context) {
       </table></div>
       <div class="pr-plan-form-foot">
         <span>Blank means no target set. Use 0 for planned zero.</span>
+        ${reasonField()}
         <button type="submit" class="pr-plan-primary" data-pr-focus="save-team-targets">Save player targets</button>
       </div>
       <p class="pr-team-feedback" data-pr-team-feedback="team-activity" aria-hidden="true">${feedbackForm === "team-activity" ? escape(status) : ""}</p>

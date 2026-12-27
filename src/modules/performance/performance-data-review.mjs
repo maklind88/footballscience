@@ -74,10 +74,18 @@ export function renderQuality(ctx) {
     : !activity ? "No session selected on this date." : gps.status === "unavailable" ? "GPS temporarily unavailable."
       : gps.status !== "ready" ? "GPS source not connected." : "";
   const records = message ? [] : planning.teamPlayers.map(player => ({ player, row: gps.getActual(player.id, activity.id) }));
+  const detached = review.day.detachedPlan;
+  const linked = records.filter(item => item.row);
+  const timed = linked.filter(item => finite(item.row.sessionDurationMinutes));
   return `<section class="pr-panel pr-quality"><header class="pr-panel-head"><div>
     <h2>GPS checks</h2><p>${dateLabel(ctx.date)}${activity ? " · " + escape(activity.title || activity.type) : ""}</p></div>
     ${ctx.gpsHistoryEnabled ? '<button type="button" class="pr-link" data-pr-action="view" data-pr-value="gps-history">Review source records ›</button>' : ""}</header>
     ${selector}
+    ${detached && ctx.canRead?.("schedule") ? `<p class="pr-quality-note">Session Planner · ${detached.blocks.length} unlinked blocks${detached.minutes != null ? " · " + detached.minutes + " min" : ""}.
+      No scheduled training or recovery on this date. Excluded from weekly and season totals.
+      <button class="pr-link" type="button" data-pr-action="source" data-pr-value="session-planner" data-pr-date="${ctx.date}">Check Session Planner</button></p>` : ""}
+    ${records.length ? `<p class="pr-lineage">Squad · ${records.length} players &nbsp; / &nbsp; GPS linked · ${linked.length} &nbsp; / &nbsp; Device time · ${timed.length} of ${linked.length}</p>
+    <p class="pr-footnote">Schedule identifies the session. GPS time is recorder time. Only confirmed participation minutes contribute to session RPE.</p>` : ""}
     ${sourceDistances(records, escape)}
     ${message ? `<p role="status">${message}</p>` : `<div class="pr-quality-lines">${qualityRows(records, escape)}</div>
       <p class="pr-footnote">Counts use the current squad and may overlap. Open a row to see players and next steps.</p>`}

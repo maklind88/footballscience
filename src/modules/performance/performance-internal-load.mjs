@@ -7,11 +7,12 @@ export function individualSessionLoad(rating, minutes) {
 
 export function staffComparison(activity, checkins, participation) {
   if (!participation) return null;
-  const minutes = new Map(
-    participation.rows
-      .filter((row) => row.activityId === activity.id && row.date === activity.date)
-      .map((row) => [row.playerId, row.minutes]),
-  );
+  const minutes = new Map();
+  for (const row of participation.rows) {
+    if (row.activityId !== activity.id || row.date !== activity.date) continue;
+    minutes.set(row.playerId, minutes.has(row.playerId) || !Number.isFinite(row.minutes) ||
+      row.minutes < 0 || row.minutes > 1440 ? null : row.minutes);
+  }
   const rpe = new Map((checkins?.rpe || []).filter((r) => r.activityId === activity.id).map((r) => [r.playerId, r.rating]));
   const wellness = new Map(),
     scores = new Map();

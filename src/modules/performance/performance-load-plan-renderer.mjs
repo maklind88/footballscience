@@ -1,3 +1,4 @@
+import { reasonField } from "./performance-target-history.mjs";
 import { dateLabel } from "./performance-overview.mjs";
 import { activityInputPrefix, formatLoad, loadMetrics, planningRole, summarizePlayerWeek } from "./performance-load-plan.mjs";
 import { amountInput, dayAndActivity, metricHeader } from "./performance-load-plan-fields.mjs";
@@ -77,6 +78,7 @@ function playerPlan({ escape, draft, selected, players, days, canEdit, playerUna
       <div class="pr-plan-table-wrap"><table class="pr-plan-table"><thead><tr><th scope="col">Activity · Periodization</th>${metricHeader()}</tr></thead>
       <tbody>${rows}</tbody></table></div>
       <div class="pr-plan-form-foot"><span>Blank means no target set. Use 0 for planned zero.</span>
+        ${canEdit && activities.length ? reasonField() : ""}
         ${canEdit ? `<button class="pr-plan-primary" type="submit" data-pr-focus="save-player"${activities.length ? "" : " disabled"}>Save player plan</button>` : ""}
       </div>
     </form>`;

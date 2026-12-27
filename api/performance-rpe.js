@@ -11,6 +11,7 @@ const { projectPlayerProfile, projectPlayerModules } = require("./_lib/player-pr
 const { readPlayerHomePlans } = require("./_lib/player-home-plan.js");
 const { readHomeAgenda } = require("./_lib/player-home-agenda.js");
 const { playerDay } = require("../apps/player/server/player-access.cjs");
+const { ownWeek } = require("./_lib/performance-own-week.js");
 
 const route = "/api/performance-rpe";
 const demoActivityId = "performance-qa-session";
@@ -100,9 +101,13 @@ function createRpeResponseHandler({
           week, activities: homeActivities, readRows, readPlans, actorId: actor.id, playerId: portal.playerId,
           today, profileName: profile.name, readTestRecord,
         }).catch(() => null) : null;
-        const [modules, history, carry, homeSchedule] = await Promise.all([
+        const load = canUseSchedule ? ownWeek(rpc, actor.id, portal.playerId, week, activities).catch(() => null) : undefined;
+        const [modules, history, carry, homeSchedule, loadWeek] = await Promise.all([
           rpc("read_courage_player_profile_modules", fields).catch(() => undefined), storedRpe, earlier, agenda,
+          load,
         ]);
+        if (Array.isArray(loadWeek)) result.loadWeek = loadWeek;
+        else if (canUseSchedule) result.loadWeekUnavailable = true;
         if (carry) Object.assign(result, carry);
         if (modules === null) return fail(403, unavailable);
         if (history === null) return fail(403, unavailable);

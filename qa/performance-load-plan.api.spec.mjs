@@ -57,7 +57,7 @@ function platformFixture(roles = ["performance"]) {
 async function send(handler, method, body, signedIn = true, requestedWeek = week, view = "", query = {}) {
   const req = Readable.from(body === undefined ? [] : [JSON.stringify(body)]);
   req.method = method;
-  const params = view.startsWith("wellness-body-") || view === "archived-gps-range"
+  const params = (method === "POST" && view.startsWith("coach-")) || view.startsWith("wellness-body-") || view === "archived-gps-range"
     ? { view, ...query } : { week: requestedWeek, view, ...query };
   req.url = `/api/performance-load-plan?${new URLSearchParams(params)}`;
   req.headers = signedIn ? { authorization: "Bearer example" } : {};
@@ -71,7 +71,7 @@ async function send(handler, method, body, signedIn = true, requestedWeek = week
 }
 
 function fixture({
-  registerRpc, roles, tenantMatch = true, conflict = false, readActuals, readGpsSnapshots, rangeSources, readBodyReports,
+  registerRpc, targetRevisions, roles, tenantMatch = true, conflict = false, readActuals, readGpsSnapshots, rangeSources, readBodyReports,
   readBodyPolicy = async () => null, medicalActivities = [], archivedReads, checkins, archivedLoadRecords,
 } = {}) {
   const calls = [];
@@ -97,12 +97,55 @@ function fixture({
     },
     rpc: async (operation, scope, fields) => {
       calls.push({ operation, scope, fields });
+      if (operation === "revisions") return {ok:true,data:targetRevisions};
       if (conflict) return { ok: false, data: { code: "40001" } };
       return { ok: true, data: operation === "read" ? archivedLoadRecords ?? [{ ...saved, revision: 1 }] : null };
     },
   });
   return { handler, calls };
 }
+
+test("only editors may read change history or submit a controlled reason with a plan",async()=>{
+  const {handler,calls} = fixture();
+  const write = reason => send(handler,"POST",{week,records:[saved],reason});
+  expect((await write("free text")).status).toBe(400);
+  expect((await write("minutes")).status).toBe(200);
+  expect(calls.find(c=>c.operation==="save_explained")?.fields.p_reason).toBe("minutes");
+  const query = {player:"squad-athlete",activity:activityId};
+  const read = (fn,args) => send(fn,"GET",undefined,true,week,"target-history",args);
+  expect((await read(fixture({roles:["coach"]}).handler,query)).status).toBe(403);
+  expect((await read(handler,{...query,player:"other"})).status).toBe(400);
+  const revision = {revision:2,reason:"minutes",distance:5500};
+  const source = fixture({targetRevisions:[revision]});
+  expect((await read(source.handler,query)).body.revisions).toEqual([revision]);
+});
+
+test("briefing publication, acknowledgement and access use the exact session, role and team", async () => {
+  const date = "2026-11-24";
+  const rangeSources = { activities:[{id:activityId,date,type:"training"}] };
+  const calls = [];
+  const briefRpc = async (name,fields) => {
+    calls.push({name,fields});
+    return fields.p_expected === 44 ? {conflict:true} : {revision:1,canPublish:true,canAck:true};
+  };
+  const prepare = (role,tenantMatch=true) => fixture({roles:[role],tenantMatch,rangeSources,archivedReads:{briefRpc}}).handler;
+  const staff = prepare("performance"), coach = prepare("coach");
+  const read = handler => send(handler,"GET",undefined,true,week,"coach-brief",{activityId,date});
+  const publish = (handler,extra) => send(handler,"POST",{week,date,activityId,revision:0,owner:"head-coach",message:"Review",...extra},true,week,"coach-brief");
+  const ack = (handler,extra) => send(handler,"POST",{week,date,activityId,revision:1,...extra},true,week,"coach-receipt");
+  expect((await read(prepare("performance",false))).status).toBe(403);
+  expect((await read(prepare("guest"))).status).toBe(403);
+  expect((await publish(coach)).status).toBe(403);
+  expect((await ack(staff)).status).toBe(403);
+  expect((await ack(coach,{readerId:actorId})).status).toBe(400);
+  expect((await publish(staff,{date:week})).status).toBe(409);
+  expect(calls).toHaveLength(0);
+  expect((await publish(staff)).body.brief).toMatchObject({revision:1,canPublish:true,canAck:false});
+  expect((await read(coach)).body.brief).toMatchObject({canPublish:false,canAck:true});
+  expect((await ack(coach)).status).toBe(200);
+  expect(calls.at(-1)).toMatchObject({name:"performance_session_brief",fields:{p_org:organizationId,p_team:teamId,p_actor:actorId,p_expected:1,p_action:"ack"}});
+  expect((await publish(staff,{revision:44})).status).toBe(409);
+});
 
 test("full Wellness body history requires explicit exact Medical membership and one Squad player", async () => {
   const report = { version: 1, mapVersion: "athlete-v1", mode: "none", sensations: [] };

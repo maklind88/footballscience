@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { confirmNewPlaylist } from "./helpers/video-analysis-playlist.mjs";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import ffmpegPath from "ffmpeg-static";
@@ -138,12 +138,16 @@ for (const [width, height] of [[1470, 844], [1280, 720], [1920, 1080], [844, 390
 
 function fieldLocator(page, name) { return page.locator(field(name)); }
 
-test("draw tools undo and redo, cancel a track and follow a moving target inside the clip only", async ({ page }, info) => {
+function movingTarget(info) {
   const file = info.outputPath("movement.mp4");
   execFileSync(ffmpegPath, ["-hide_banner","-loglevel","error","-f","lavfi","-i",
     "color=green:size=640x360:rate=30[bg];color=white:size=12x30:rate=30[fg];[bg][fg]overlay=x=200+32*t:y=164",
     "-t","5","-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart","-y",file]);
-  await open(page,{file});
+  return file;
+}
+
+test("draw tools undo and redo, cancel a track and follow a moving target inside the clip only", async ({ page }, info) => {
+  await open(page,{file:movingTarget(info)});
   const seek = page.locator("[data-clip-preview-seek]");
   await seek.fill("500");
   const button = name => page.getByRole("button",{name,exact:true});
@@ -169,6 +173,25 @@ test("draw tools undo and redo, cancel a track and follow a moving target inside
   await target();
   await page.locator("[data-follow-cancel]").click({timeout: 2500});
   await expect(overlay.locator("ellipse")).toHaveCount(0);
+  // Local files use a paused decoder at fixed timestamps, without playback callbacks.
+  await expect(page.locator(preview)).toHaveAttribute("src", /^blob:/);
+  await target();
+  await checkTrackedClip(page, box);
+});
+
+test("stream tracking retries a decoder gap without moving the visible clip", async ({ page }, info) => {
+  const file = movingTarget(info);
+  // Register the same MP4 as a non-blob source to exercise playback callbacks offline.
+  await page.addInitScript(src => {
+    const create = URL.createObjectURL;
+    URL.createObjectURL = file => file.name === "movement.mp4" ? src : create.call(URL, file);
+  }, "data:video/mp4;base64," + readFileSync(file).toString("base64"));
+  await open(page,{file});
+  await expect(page.locator(preview)).toHaveAttribute("src", /^data:video/);
+  await page.locator("[data-clip-preview-seek]").fill("500");
+  await page.getByRole("button", {name:"Draw",exact:true}).click();
+  await page.getByRole("button", {name:"Track",exact:true}).click();
+  const box = await page.locator("[data-clip-drawing-overlay]").boundingBox();
   // Withhold the first 300 ms of decoder callbacks on the detached scan.
   // The visible player must not seek when the scanner retries the interval.
   await page.evaluate(() => {
@@ -176,19 +199,27 @@ test("draw tools undo and redo, cancel a track and follow a moving target inside
     HTMLVideoElement.prototype.requestVideoFrameCallback = function (callback) {
       if (this.isConnected || this.playbackRate <= 1) return native.call(this,callback);
       HTMLVideoElement.prototype.requestVideoFrameCallback = native;
-      window.scanGapSimulated = true;
       const deliver = (time, info) => {
         if (info.mediaTime < 1.8) native.call(this,deliver);
-        else callback(time,info);
+        else {
+          window.scanGapSimulated = true;
+          callback(time,info);
+        }
       };
       return native.call(this,deliver);
     };
   });
-  await target();
-  await expect(page.locator("[data-clip-drawing-markers] .is-follow")).toHaveCount(1);
+  await page.mouse.click(box.x+box.width*254/640,box.y+box.height*.5);
+  await checkTrackedClip(page, box);
   expect(await page.evaluate(() => window.scanGapSimulated)).toBe(true);
+});
+
+async function checkTrackedClip(page, box) {
+  const overlay = page.locator("[data-clip-drawing-overlay]");
+  const seek = page.locator("[data-clip-preview-seek]");
+  await expect(page.locator("[data-clip-drawing-markers] .is-follow")).toHaveCount(1);
   expect(await page.locator(preview).evaluate(v => [v.paused,v.currentTime])).toEqual([true,1.5]);
-  await button("Done drawing").click();
+  await page.getByRole("button", {name:"Done drawing",exact:true}).click();
   const startX = Number(await overlay.locator("ellipse").getAttribute("cx"));
   await seek.fill("1200");
   await expect.poll(async () => Number(await overlay.locator("ellipse").getAttribute("cx"))).toBeGreaterThan(startX + box.width*.02);
@@ -197,7 +228,7 @@ test("draw tools undo and redo, cancel a track and follow a moving target inside
   await page.keyboard.press("Space");
   await expect.poll(() => page.locator(preview).evaluate(v => v.currentTime)).toBeGreaterThan(1.7);
   await expect(overlay.locator("ellipse")).toHaveCount(1);
-});
+}
 
 test("correct a track, measure two moving players, and rewind the 2D training area", async ({ page }, info) => {
   const file = info.outputPath("pair.mp4");

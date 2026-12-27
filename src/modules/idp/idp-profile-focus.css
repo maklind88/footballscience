@@ -3,6 +3,7 @@
 @import url("./idp-exercise-bank.css");
 @import url("./idp-focus-week.css");
 @import url("./idp-staff-profile.css");
+@import url("./idp-reflections.css");
 @import url("./idp-player-bio.css");
 
 .idp-current-focus-card.is-empty h3 {

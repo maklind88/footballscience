@@ -234,7 +234,8 @@ for (const width of [1450, 390]) {
     expect(evidence).toHaveLength(1);
     expect(evidence[0]).toMatchObject({ focusId: "secondary-focus", evidenceType: "Training Observation", note: "Opened up before receiving." });
 
-    await page.locator(".idp-stream-item").hover();
+    await expect(page.locator(".idp-stream-item .idp-stream-heading strong")).toHaveText("Scanning before receiving");
+    await page.getByLabel("More observation actions", { exact: true }).click();
     await page.getByRole("button", { name: "Edit observation", exact: true }).click();
     const editObservation = page.getByRole("dialog", { name: "Edit observation", exact: true });
     await expect(editObservation.locator(".idp-form-focus-title")).toHaveText("Scanning before receiving");

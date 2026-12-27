@@ -17,9 +17,8 @@ const { gameModelActionMetadata } = require("./idp-game-model-action.js");
 const { clipsShareIdpMoment } = require("./idp-clip-bank-moments.js");
 const { handleIdpPlayerPublication } = require("./idp-player-publication.js");
 const { handleIdpPlayerSharing } = require("./idp-player-sharing.js");
-const { handleStaffPlayerFeedback } = require("./idp-staff-player-feedback.js");
 const { handleIdpPlayerHistory } = require("./idp-player-history.js");
-const { handleStaffFeedbackVideo } = require("./idp-staff-feedback-video.js");
+const { handleStaffFeedbackVideo, handleProfileFeedback } = require("./idp-staff-feedback-video.js");
 const { handleIdpProfileConversation } = require("./idp-profile-conversation.js");
 const { readStaffPlayerGoalAttempts, validateGoalAttemptTracking } = require("./idp-goal-attempts.js");
 
@@ -1842,7 +1841,7 @@ async function handleIdpRequest(req, res, actor) {
       return sendJson(res, 415, { ok: false, reason: "Send feedback as JSON." });
     }
     const body = writeFeedback ? await parseJsonBody(req, { maxBytes: feedbackReply ? 8192 : 4096 }) : undefined;
-    const result = await handleStaffPlayerFeedback({ actor, query: url.searchParams, body });
+    const result = await handleProfileFeedback({ actor, query: url.searchParams, body });
     return sendJson(res, result.status, result.payload);
   }
   if (url.searchParams.get("action") === "player-sharing") {

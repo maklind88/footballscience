@@ -1,5 +1,6 @@
 .idp-profile-toolbar {
   align-items: center;
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--idp-profile-line);
   display: flex;
   gap: 0 1.25rem;
@@ -49,6 +50,45 @@
 .idp-profile-menu button[aria-pressed="true"] {
   border-bottom-color: var(--idp-teal);
   color: var(--idp-profile-ink);
+}
+
+.idp-focus-mode {
+  display: inline-flex;
+  background: var(--idp-profile-line);
+  border-radius: 9px;
+  gap: 2px;
+  padding: 3px;
+  margin: 3px 0 5px auto;
+}
+.idp-profile-toolbar .idp-focus-mode button {
+  min-height: 30px;
+  padding: 0 10px;
+  gap: 6px;
+  border: 0;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.idp-profile-toolbar .idp-focus-mode button[aria-pressed="true"] {
+  background: var(--idp-profile-card);
+  color: var(--idp-teal);
+  box-shadow: 0 1px 3px #10263814;
+}
+.idp-focus-mode svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+@media (max-width: 640px) {
+  .idp-profile-toolbar:has(.idp-focus-mode) .idp-profile-menu { order: 1; }
+  .idp-profile-toolbar:has(.idp-focus-mode) { column-gap: 4px; }
+  .idp-profile-toolbar .idp-focus-mode button { padding-inline: 7px; min-height: 36px; }
+}
+@media (max-width: 380px) {
+  .idp-focus-mode svg { display: none; }
 }
 
 .idp-profile-toolbar button:focus-visible {

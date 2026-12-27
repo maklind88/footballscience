@@ -64,6 +64,7 @@ export function createIdpActions({ store, api, context = {} }) {
         openFilterMenu: "",
         selectedPlayerId: safePlayerId,
         ...(safePlayerId !== currentUi.selectedPlayerId ? {
+          focusModeId: "",
           linkedFocusId: "",
           observationType: "",
           expandedFocusId: "",
@@ -101,7 +102,7 @@ export function createIdpActions({ store, api, context = {} }) {
           throw new Error("This linked focus is unavailable.");
         }
         store.setState({ playerDetail: normalized, ui: {
-          selectedFocusId: focus.id, expandedFocusId: focus.id, linkedFocusId: "", error: "", message: "",
+          selectedFocusId: focus.id, expandedFocusId: focus.id, linkedFocusId: "", focusModeId: "", error: "", message: "",
         } });
         return normalized;
       }
@@ -207,6 +208,7 @@ export function createIdpActions({ store, api, context = {} }) {
     store.setState({ ui: {
       ...(sameEditor ? { actionMode: "", actionDefault: "" } : {}),
       ...(ui.selectedFocusId === safeFocusId ? { selectedFocusId: "" } : {}),
+      ...(ui.focusModeId === safeFocusId ? { focusModeId: "", observationType: "" } : {}),
       ...(ui.expandedFocusId === safeFocusId ? { expandedFocusId: "" } : {}),
       message: "Focus archived.",
       error: "",
@@ -397,6 +399,7 @@ export function createIdpActions({ store, api, context = {} }) {
     store.setState({ ui: {
       actionMode: "", error, message: error ? "" : decision === "complete" ? "Focus completed." : "Review completed.",
       ...(decision === "complete" && !error && initial.ui.selectedFocusId === focusId ? { selectedFocusId: "", expandedFocusId: "" } : {}),
+      ...(decision === "complete" && !error && initial.ui.focusModeId === focusId ? { focusModeId: "", observationType: "" } : {}),
     } });
   }
 

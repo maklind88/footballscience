@@ -1,11 +1,11 @@
 import { escapeHtml } from "./idp-view-helpers.mjs";
 
-function clipTime(ms) {
+export function clipTime(ms) {
   const seconds = Math.floor(ms / 1000);
   return [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, "0")).join(":");
 }
 
-function contextLabel(context) {
+export function contextLabel(context) {
   if (context?.kind === "video") {
     const label = `${context.title || "Video"} · ${clipTime(context.offsetMs)}`;
     return context.available ? label : `${label} · Unavailable`;
@@ -93,7 +93,7 @@ function addVideo(card, entry, session) {
   });
 }
 
-function renderReplies(container, replies = []) {
+export function renderReplies(container, replies = []) {
   const doc = container.ownerDocument;
   container.replaceChildren(...replies.map(reply => {
     const item = doc.createElement("div");
@@ -119,33 +119,54 @@ export function appendFeedbackThread(card, entry, session) {
     label.textContent = context;
     card.append(label);
   }
+  appendFeedbackComposer(card, entry, session);
+}
+
+export function appendFeedbackComposer(card, entry, session, { inline = false } = {}) {
+  const doc = card.ownerDocument;
   const replies = doc.createElement("div");
   replies.className = "idp-thread-replies";
   renderReplies(replies, entry.replies);
   const composer = doc.createElement("details");
   composer.className = "idp-thread-composer";
-  composer.innerHTML = `<summary>Reply</summary>
+  composer.innerHTML = `<summary>${inline ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 4 12l6 6M4 12h10c4 0 6 2 6 6"/></svg>' : ""}Reply</summary>
     <form>
       <textarea rows="2" required maxlength="1200" aria-label="Reply to player" placeholder="Write a reply…"></textarea>
+      ${inline ? '<button type="button">Cancel</button>' : ""}
       <button type="submit">Send reply</button>
     </form>`;
   const form = composer.querySelector("form");
   const input = form.querySelector("textarea");
-  const submit = form.querySelector("button");
+  const submit = form.querySelector("[type=submit]");
+  const cancel = form.querySelector("[type=button]");
   const status = doc.createElement("span");
   status.setAttribute("aria-live", "polite");
   let attempt;
+  if (inline) {
+    composer.addEventListener("toggle", () => {
+      if (composer.open && !input.readOnly && composer.isConnected) input.focus({ preventScroll: true });
+    });
+    cancel.addEventListener("click", () => {
+      form.reset();
+      status.textContent = "";
+      composer.open = false;
+      composer.querySelector("summary").focus({ preventScroll: true });
+    });
+    input.addEventListener("input", () => { status.textContent = ""; });
+  }
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const message = input.value.trim();
-    if (!session.current() || submit.disabled || !message) return;
+    if (!session.current() || !form.isConnected || submit.disabled || !message) return;
     if (attempt?.message !== message) attempt = { id: crypto.randomUUID(), message, parentId: entry.id };
     submit.disabled = input.readOnly = true;
+    if (cancel) cancel.disabled = true;
     status.textContent = "Sending…";
     try {
       const result = await session.api.replyToPlayerFeedback(session.playerId, attempt, session.signal);
       if (!session.current()) return;
-      if (result.entry?.id !== entry.id || !result.entry.replies?.some(reply => reply.id === attempt.id)) {
+      if (result.entry?.id !== entry.id || !result.entry.replies?.some(reply =>
+        reply.id === attempt.id && reply.author === "coach" && reply.message === message)) {
         throw new Error("Unconfirmed reply");
       }
       renderReplies(replies, result.entry.replies);
@@ -153,12 +174,13 @@ export function appendFeedbackThread(card, entry, session) {
       attempt = undefined;
       form.reset();
       composer.open = false;
-      composer.querySelector("summary").focus({ preventScroll: true });
+      if (!inline || composer.contains(doc.activeElement)) composer.querySelector("summary").focus({ preventScroll: true });
       status.textContent = "Reply sent";
     } catch {
       if (session.current()) status.textContent = "Could not confirm your reply. Try again.";
     } finally {
       submit.disabled = input.readOnly = false;
+      if (cancel) cancel.disabled = false;
     }
   });
   card.append(replies, composer, status);

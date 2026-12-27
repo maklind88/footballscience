@@ -387,6 +387,9 @@ body.is-dark-mode .idp-profile-toolbar button:is(:hover, :focus-visible, [aria-p
   color: var(--fs-control-selection-text) !important;
   border-bottom-color: currentColor !important;
 }
+body.is-dark-mode .idp-profile-toolbar .idp-focus-mode button[aria-pressed="true"] {
+  background: var(--idp-profile-card) !important;
+}
 
 body.is-dark-mode .idp-focus-story,
 body.is-dark-mode .idp-signal-radar,

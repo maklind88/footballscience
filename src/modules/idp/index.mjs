@@ -16,6 +16,7 @@ import {
 } from "./idp-player-sharing.mjs";
 import { handleGameModelClick } from "./game-model/action-controller.mjs";
 import { handleProfileShortcut, handleIdpFocusLinkClick } from "./idp-focus-navigation.mjs";
+import { handleFocusMode } from "./idp-focus-mode.mjs";
 import {
   handleIdpPlayerBoardClick,
   resetIdpPlayerBoardRuntimeDraft,
@@ -81,6 +82,7 @@ export function handleClick(event) {
     return;
   }
   if (handleGameModelClick(event, runtime?.context.getGameModelCatalog?.())) return;
+  if (handleFocusMode(event, runtime)) return;
   if (handleProfileShortcut(event, runtime)) {
     scrollWorkspaceTop(runtime);
     return;
@@ -133,8 +135,8 @@ export function handleClick(event) {
     runtime?.store.setState({ ui: uiPatch });
     return;
   }
-  const activeHeaderDisclosure = event?.target?.closest?.(".idp-stage-actions, .idp-coach-assist");
-  getRoot(runtime?.context)?.querySelectorAll?.(".idp-stage-actions[open], .idp-coach-assist[open]")?.forEach((node) => {
+  const activeHeaderDisclosure = event?.target?.closest?.(".idp-stage-actions, .idp-coach-assist, .idp-observation-options");
+  getRoot(runtime?.context)?.querySelectorAll?.(".idp-stage-actions[open], .idp-coach-assist[open], .idp-observation-options[open]")?.forEach((node) => {
     if (node !== activeHeaderDisclosure) node.removeAttribute("open");
   });
   const backTrigger = event?.target?.closest?.("[data-idp-back-overview]");
@@ -376,14 +378,22 @@ export function handleClick(event) {
   const focusTrigger = event?.target?.closest?.("[data-idp-select-focus]");
   if (focusTrigger) {
     const focusId = focusTrigger.dataset.idpSelectFocus || "";
-    runtime?.store.setState({ ui: { selectedFocusId: focusId, expandedFocusId: focusTrigger.getAttribute("aria-expanded") === "true" ? "" : focusId } });
+    const { ui, playerDetail } = runtime.store.getState();
+    const active = activeProfileFocuses(playerDetail).some(item => item.id === focusId);
+    runtime.store.setState({ ui: {
+      selectedFocusId: focusId, expandedFocusId: focusTrigger.getAttribute("aria-expanded") === "true" ? "" : focusId,
+      ...(ui.focusModeId && ui.focusModeId !== focusId ? { focusModeId: active ? focusId : "", observationType: "" } : {}),
+    } });
     const controls = getRoot(runtime?.context)?.querySelectorAll?.("[data-idp-select-focus]") || [];
     Array.from(controls).find((control) => control.dataset.idpSelectFocus === focusId)?.focus?.({ preventScroll: true });
     return;
   }
   const actionTrigger = event?.target?.closest?.("[data-idp-action]");
   if (actionTrigger) {
-    const focusId = actionTrigger.dataset.focusId;
+    const state = runtime?.store.getState();
+    const headerFocus = state?.ui.profileView === "development" && state.ui.focusModeId && actionTrigger.closest(".idp-header")
+      ? activeProfileFocuses(state.playerDetail).find(item => item.id === state.ui.focusModeId) : null;
+    const focusId = actionTrigger.dataset.focusId || headerFocus?.id;
     if (focusId && !runtime?.store.getState().playerDetail?.focuses?.some((item) =>
       item.id === focusId && activeFocusStatuses.includes(item.status))) return;
     if (runtime && ["focus", "new-focus"].includes(actionTrigger.dataset.idpAction)) {

@@ -1,6 +1,7 @@
 import { renderClipBankOrganizer, renderIdpClipPreviewOverlay } from "./idp-clip-bank-renderer.mjs";
 import { activeProfileFocuses } from "./domain/idp-focus-selection.mjs";
 import { linkedFocusItems, mainProfileFocus, renderFocusOverview } from "./idp-focus-overview.mjs";
+import { developmentView, reflectionView, renderModeSwitch } from "./idp-focus-mode.mjs";
 import { escapeHtml, activeFocus, isInactiveIdpProfile, defaultUiState } from "./idp-view-helpers.mjs";
 import { renderProfileGoalsPage, renderProfileGoalPanel } from "./idp-profile-goals.mjs";
 import { renderIdpPlayerBoardPage } from "./idp-player-board-renderer.mjs";
@@ -23,7 +24,7 @@ function normalizeProfileView(value = "") {
   return "development";
 }
 
-function renderProfileMenu(profileView = "development") {
+function renderProfileMenu(profileView = "development", view) {
   const normalizedView = normalizeProfileView(profileView);
   const isDevelopment = normalizedView === "development";
   const isGoals = normalizedView === "goals";
@@ -43,6 +44,7 @@ function renderProfileMenu(profileView = "development") {
         <button type="button" data-idp-profile-view="player-board" aria-pressed="${isPlayerBoard}">Player Board</button>
         <button type="button" data-idp-profile-view="history" aria-pressed="${isHistory}">History</button>
       </nav>
+      ${renderModeSwitch(view)}
     </div>
   `;
 }
@@ -79,24 +81,24 @@ function renderLinkedPage(detail, ui, canEdit, canShare, options) {
   return filter + `<div class="idp-empty-signal">No ${label} linked to this focus.</div>`;
 }
 
-function renderProfileDevelopment(detail, ui, options, focus, canEdit, canShare, inactive) {
+function renderProfileDevelopment(detail, ui, options, focus, canEdit, canShare, inactive, view) {
   const main = !inactive && mainProfileFocus(detail);
-  const links = main && linkedFocusItems(detail, main.id);
+  const reflections = canShare && options.playerFeedback && reflectionView(view, options.playerFeedback);
   const strengths = Array.isArray(detail.profile.strengths) ? detail.profile.strengths.slice(0, 3) : [];
-  const noteFocuses = canEdit && ui.selectedPlayerId === detail.profile.playerId ? activeProfileFocuses(detail) : [];
-  const noteFocus = noteFocuses.find((item) => item.id === focus?.id) || noteFocuses[0];
+  const noteFocuses = canEdit && ui.selectedPlayerId === detail.profile.playerId ? view.focuses : [];
+  const noteFocus = noteFocuses.find((item) => item.id === (view.selected || focus)?.id) || noteFocuses[0];
   return `
     <section class="idp-development-board is-focus-only">
-      ${renderFocusOverview(detail, { canReviewSeason: options.canReviewSeason, selectedId: focus?.id, expandedId: ui.expandedFocusId, canEdit, canShare, inactive, summary: buildFocusAreaSummary, strengths, main, links })}
+      ${renderFocusOverview(detail, { canReviewSeason: options.canReviewSeason, selectedId: focus?.id, expandedId: ui.expandedFocusId, canEdit, canShare, inactive, summary: buildFocusAreaSummary, strengths, view })}
     </section>
     <section class="idp-workflow-board">
-      ${renderProfileSignalStream(detail, canEdit, canShare, ui.observationType, noteFocus?.id)}
-      ${canShare && options.playerFeedback ? renderPlayerReflections(options.playerFeedback) : ""}
-      ${main ? "" : renderProfileGoalPanel(detail, canEdit, options)}
+      ${renderProfileSignalStream(view.observations, canEdit, canShare, ui.observationType, noteFocus?.id)}
+      ${reflections ? renderPlayerReflections(reflections.feedback, reflections.options) : ""}
+      ${main || view.selected || view.goals.length ? "" : renderProfileGoalPanel(detail, canEdit, options)}
     </section>`;
 }
 
-function renderPlayerProfile(state = {}, canEdit = false, options = {}) {
+function renderPlayerProfile(state, canEdit, options, view) {
   const detail = state.playerDetail;
   const ui = state.ui || {};
   const profileView = normalizeProfileView(ui.profileView);
@@ -115,7 +117,7 @@ function renderPlayerProfile(state = {}, canEdit = false, options = {}) {
   return `
     <section class="idp-player-profile idp-profile-experience" data-idp-profile-player="${escapeHtml(profile.playerId)}">
       ${idpInactive ? `<div class="idp-notice is-warning">IDP is inactive from Squad Room. Historical observations, clips and ownership remain visible here.</div>` : ""}
-      ${renderProfileMenu(profileView)}
+      ${renderProfileMenu(profileView, view)}
       ${profileView === "player-profile"
         ? renderPlayerBio(profile, options.squadFacts, options.conversation, ui.actionMode === "profile-meeting")
         : ui.linkedFocusId && ["clip-bank", "goals", "player-board"].includes(profileView)
@@ -128,7 +130,7 @@ function renderPlayerProfile(state = {}, canEdit = false, options = {}) {
           ? renderProfileGoalsPage(detail, canEdit && !idpInactive, options)
         : profileView === "history"
           ? renderProfileHistoryPage(detail, options)
-          : renderProfileDevelopment(detail, ui, options, focus, canEdit && !idpInactive, canShare, idpInactive)}
+          : renderProfileDevelopment(detail, ui, options, focus, canEdit && !idpInactive, canShare, idpInactive, view)}
       ${renderActionOverlay(state, focus, canEdit && !idpInactive, options)}
       ${renderIdpClipPreviewOverlay(detail, state.ui || {}, canShare, canEdit)}
     </section>
@@ -139,13 +141,16 @@ export function renderIdpWorkspace(state = {}, options = {}) {
   const canEdit = Boolean(options.canEdit);
   const ui = { ...defaultUiState, ...(state.ui || {}) };
   const hasSelectedPlayer = Boolean(ui.selectedPlayerId);
+  const view = hasSelectedPlayer && normalizeProfileView(ui.profileView) === "development"
+    && !state.playerDetail?.pending && state.playerDetail?.profile?.playerId
+    ? developmentView(state.playerDetail, ui) : null;
   return `
     <section class="idp-shell${hasSelectedPlayer ? " is-profile-mode" : " is-overview-mode"}">
-      ${renderWorkspaceHeader(state, canEdit, options)}
+      ${renderWorkspaceHeader(state, canEdit, options, view)}
       ${ui.loading && !hasSelectedPlayer ? `<div class="idp-notice is-loading platform-inline-toast" role="status" aria-live="polite">Loading player development plans.</div>` : ""}
       ${ui.error ? `<div class="idp-notice is-warning">${escapeHtml(ui.error)}</div>` : ""}
       ${ui.message ? `<div class="idp-notice platform-inline-toast is-success" role="status" aria-live="polite">${escapeHtml(ui.message)}</div>` : ""}
-      ${hasSelectedPlayer ? renderPlayerProfile(state, canEdit, options) : renderOverviewBoard(state, ui, options)}
+      ${hasSelectedPlayer ? renderPlayerProfile(state, canEdit, options, view) : renderOverviewBoard(state, ui, options)}
     </section>
   `;
 }

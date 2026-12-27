@@ -1,4 +1,5 @@
 import { appendFeedbackThread } from "./idp-feedback-thread.mjs";
+import { mountReflections } from "./idp-reflections.mjs";
 import { canSharePlayerDevelopment } from "./idp-player-sharing.mjs";
 import { idpShareStatusScope } from "./idp-player-share-status.mjs";
 
@@ -31,6 +32,7 @@ function updateUnreadBadge(button, unread) {
 export async function syncStaffPlayerFeedbackStatus(runtime, { refresh = false } = {}) {
   const button = feedbackButton(runtime);
   const scope = idpShareStatusScope(runtime);
+  mountReflections(runtime, button?.closest?.(".idp-player-reflections"), scope);
   let state = runtime.staffFeedbackStatus;
   if (!button || !scope) {
     state?.request?.abort();

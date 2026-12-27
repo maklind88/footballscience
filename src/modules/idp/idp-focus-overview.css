@@ -52,7 +52,25 @@
 }
 .idp-focus-card.is-main { border-top: 3px solid var(--focus-accent); }
 .idp-focus-card:not(.is-main) { border-top-width: 3px; }
-.idp-focus-card:has([aria-pressed="true"]) { box-shadow: 0 0 0 1px var(--focus-accent); }
+.idp-focus-card:has([data-idp-mode="card"][aria-pressed="true"]) {
+  box-shadow: 0 0 0 1px var(--focus-accent);
+  border-top-color: var(--focus-accent);
+}
+.idp-focus-card-select h3 svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin-top: 3px;
+  fill: var(--focus-accent);
+}
+.idp-focus-card-select h3 svg path {
+  fill: none;
+  stroke: var(--focus-muted);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.idp-focus-card-select[aria-pressed="true"] h3 svg path { stroke: var(--focus-surface); }
 .idp-focus-card-head {
   display: flex;
   align-items: center;
@@ -82,6 +100,10 @@
   cursor: pointer;
 }
 .idp-focus-card-select h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
   font-size: 18px;
   font-weight: 650;
   line-height: 1.35;
@@ -113,6 +135,16 @@
   font-size: 11px;
 }
 .idp-focus-disclosure { white-space: nowrap; color: var(--focus-accent); font-weight: 600; }
+.idp-focus-summary > .idp-focus-card-footer { padding: 0 10px 4px 16px; box-sizing: border-box; }
+.idp-focus-card-footer button {
+  font-family: inherit;
+  font-size: inherit;
+  background: transparent;
+  border: 0;
+  padding: 7px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
 .idp-focus-card-detail {
   display: grid;
   min-width: 0;

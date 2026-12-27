@@ -80,3 +80,38 @@ test("Staff playback route refuses GET and non-JSON bodies, never caches", async
     expect(headers["cache-control"]).toBe("private, no-store");
   }
 });
+
+test("Staff maps exact feedback publications to original clips once, without disclosing video credentials", async () => {
+  const calls = [];
+  const read = (media, access = approved, replying = false) => feedbackVideo.handleProfileFeedback({
+    actor, query: new URLSearchParams({ action: replying ? "player-feedback-reply" : "player-feedback", playerId }),
+  }, {
+    readFeedback: async () => {
+      const entry = { id: id(2), context: { ...context } };
+      return { status: 200, payload: replying ? { entry } : { feedback: [
+        entry, { context: { ...context, offsetMs: 0 } }, { context: { ...context, offsetMs: 25001 } },
+        { context: { ...context, available: false } }, { context: { kind: "goal", goalId: id(9), available: true } },
+        { context: { ...context, sharedAt: "2026-12-02T14:00:00.456Z" } }, { message: "General" },
+      ] } };
+    },
+    readAccess: async () => access,
+    readRows: async (table, params) => {
+      calls.push([table, params.get("id"), params.get("organization_id"), params.get("team_id")]);
+      if (!media) throw new Error("Unavailable");
+      return { ok: true, payload: [media] };
+    },
+  });
+  const { payload } = await read(asset);
+  expect(calls).toEqual([["video_portable_media_assets", `in.(${context.clipId})`, "eq.club-ncc", "eq.team-ncc-first"]]);
+  expect(payload.feedback.map(item => item.context?.clipInstanceId)).toEqual([id(4), id(4), undefined, undefined, undefined, undefined, undefined]);
+  expect(payload.feedback[0].context).toEqual({ ...context, clipInstanceId: id(4) });
+  expect((await read(asset, approved, true)).payload.entry.context.clipInstanceId).toBe(id(4));
+  for (const media of [null, { ...asset, owner_id: id(10) }, { ...asset, status: "revoked" },
+    { ...asset, targets: [{ ...target, target_id: "other" }] }, { ...asset, team_id: "foreign" }]) {
+    expect((await read(media)).payload.feedback[0].context).toEqual(context);
+  }
+  const before = calls.length;
+  expect((await read(asset, { ok: false })).payload.feedback[0].context).toEqual(context);
+  expect((await read(asset, { ...approved, rosterIds: new Set() })).payload.feedback[0].context).toEqual(context);
+  expect(calls).toHaveLength(before);
+});

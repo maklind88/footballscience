@@ -12,7 +12,7 @@ import {
 } from "./idp-view-helpers.mjs";
 import { coachLabel } from "./idp-status-presentation.mjs";
 import { reviewHistoryRows, reviewMilestones } from "./idp-review.mjs";
-import { formatPlayerReceiptTime } from "./idp-player-share-status.mjs";
+import { renderReflectionCard } from "./idp-reflections.mjs";
 import { historyFeedbackRows } from "./idp-history-feedback.mjs";
 import { renderFeedbackThreadLink } from "./idp-feedback-thread.mjs";
 import { renderStaffPlayerFeedbackButton } from "./idp-staff-player-feedback.mjs";
@@ -25,21 +25,23 @@ function renderObservationButtons(item = {}, canEdit = false, canShare = false) 
   return `
     <div class="idp-stream-actions" role="group" aria-label="Observation actions">
       ${share}
-      ${canManage ? `<button type="button" class="idp-card-action-button" data-idp-edit-evidence="${id}" aria-label="Edit observation" title="Edit observation">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="M4 20h4.5L19 9.5 14.5 5 4 15.5V20Z"></path>
-          <path d="M13.5 6 18 10.5"></path>
-        </svg>
-      </button>
-      <button type="button" class="idp-card-action-button" data-idp-delete-evidence="${id}" aria-label="Delete observation" title="Delete observation">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="M5 7h14"></path>
-          <path d="M10 11v6"></path>
-          <path d="M14 11v6"></path>
-          <path d="M8 7l1-3h6l1 3"></path>
-          <path d="M7 7l1 13h8l1-13"></path>
-        </svg>
-      </button>` : ""}
+      ${canManage ? `<details class="idp-observation-options" name="idp-observation-options">
+        <summary class="idp-card-action-button" aria-label="More observation actions" title="More observation actions">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>
+          </svg>
+        </summary>
+        <div>
+          <button type="button" class="idp-card-action-button" data-idp-edit-evidence="${id}" aria-label="Edit observation">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4.5L19 9.5 14.5 5 4 15.5V20ZM13.5 6 18 10.5"/></svg>
+            Edit
+          </button>
+          <button type="button" class="idp-card-action-button" data-idp-delete-evidence="${id}" aria-label="Delete observation">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 11v6M14 11v6M8 7l1-3h6l1 3M7 7l1 13h8l1-13"/></svg>
+            Delete
+          </button>
+        </div>
+      </details>` : ""}
     </div>
   `;
 }
@@ -140,15 +142,15 @@ function timelineMilestoneLabel(milestone = {}, lookups = {}) {
 }
 
 function renderProfileObservationItem(item = {}, canEdit = false, focuses = [], canShare = false) {
-  const linkedFocus = focuses.find((focus) => focus.id === item.focusId);
+  const linkedFocus = item.focusId && focuses.find((focus) => focus.id === item.focusId);
+  const type = coachLabel(item.evidenceType) || "Observation";
   return `
     <div class="idp-stream-item" data-idp-focus-target="observation:${escapeHtml(item.id)}" tabindex="-1">
       <div class="idp-stream-heading">
-        <strong>${escapeHtml(coachLabel(item.evidenceType))}</strong>
+        <strong title="${escapeHtml(type)}">${escapeHtml(linkedFocus?.title || type)}</strong>
         ${renderObservationDate(item.createdAt)}
         ${renderObservationButtons(item, canEdit, canShare)}
       </div>
-      ${focuses.length > 1 && linkedFocus ? `<small>${escapeHtml(linkedFocus.title)}</small>` : ""}
       <span>${escapeHtml(item.note || item.sourceModule || "Observation logged")}</span>
       ${canShare ? `<small class="idp-player-seen" data-idp-player-seen data-idp-source-version="${escapeHtml(item.rowVersion || "")}" hidden></small>` : ""}
     </div>
@@ -189,25 +191,14 @@ export function renderProfileSignalStream(detail, canEdit, canShare, filter, foc
   `;
 }
 
-function renderPlayerReflection({ feedback }) {
-  const { createdAt, message } = feedback;
-  return `<div class="idp-player-reflection">
-    <div class="idp-stream-heading">
-      <strong>FS Player</strong>
-      <time datetime="${escapeHtml(createdAt)}" title="${formatPlayerReceiptTime(createdAt)}">${formatPlayerReceiptTime(createdAt, { compact: true })}</time>
-    </div>
-    <p>${escapeHtml(message)}</p>
-    ${renderFeedbackThreadLink(feedback)}
-  </div>`;
-}
-
-export function renderPlayerReflections(feedback) {
+export function renderPlayerReflections(feedback, options = {}) {
+  const renderPlayerReflection = ({ feedback }) => renderReflectionCard(feedback, options);
   const rows = newestFirst(historyFeedbackRows(feedback.entries), "sortDate");
   const count = rows.length === 50 ? "50+" : rows.length;
   let notice = "";
   if (feedback.status === "loading") notice = "Loading reflections…";
   else if (feedback.status === "unavailable") notice = `Could not load reflections. <button type="button" data-idp-retry-reflections>Try again</button>`;
-  else if (!rows.length) notice = "No reflections from FS Player yet.";
+  else if (!rows.length) notice = options.scoped ? "No reflections linked to this focus." : "No reflections from FS Player yet.";
   return `<article class="idp-player-reflections" aria-label="Player reflections">
     <header class="idp-observations-head">
       <h3>Player reflections ${feedback.status === "ready" ? `<span>${count}</span>` : ""}</h3>

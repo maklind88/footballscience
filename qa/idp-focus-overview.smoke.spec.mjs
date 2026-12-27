@@ -24,6 +24,9 @@ async function mount(page, { rows = focuses, goals, evidence, clipBank = [], int
     if (query.get("action") === "player-feedback-status") {
       return route.fulfill({ json: { ok: true, hasUnread: feedbackStatus(route.request()) } });
     }
+    if (query.get("action") === "player-feedback-video") {
+      return route.fulfill({ status: 403, json: { ok: false } });
+    }
     if (route.request().method() !== "GET") {
       writes.push(route.request().postDataJSON());
       return route.fulfill({ status: 500, json: { error: "No writes expected" } });
@@ -126,6 +129,83 @@ test("long main focus, supporting focus and empty personal slot share one row at
   expect(writes).toEqual([]);
 });
 
+for (const width of [1180, 390]) {
+  test(`staff focus mode filters goals, observations and authorized reflections together at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 850 });
+    const rows = focuses.map((focus, i) => ({ ...focus, title: ["Dribble 1v1", "First touch", "Communication"][i] }));
+    const goals = rows.map((focus, i) => ({ id: `goal-${i}`, focusId: focus.id, status: "active",
+      title: ["10 dribbles per week", "Receive on the half-turn", "Call the press"][i], playerTracksAttempts: true }));
+    const video = { kind: "video", available: true, clipId: "published", sharedAt: "2026-12-14T09:00:00Z", offsetMs: 10000 };
+    const entries = [
+      ["I found space.", { ...video, clipInstanceId: "direct" }],
+      ["I checked my shoulder.", { ...video, clipId: "other", clipInstanceId: "via-evidence" }],
+      ["My teammates heard me.", { kind: "goal", available: true, goalId: "goal-2", title: goals[2].title }],
+      ["Weekly reflection", { kind: "week", weekStart: "2026-12-14" }],
+      ["Unlinked publication", { ...video, clipId: "direct" }],
+      ["Withdrawn", { ...video, available: false, clipInstanceId: "direct" }],
+    ].map(([message, context], i) => ({ id: `ref-${i}`, context, message, createdAt: `2026-12-1${8-i}T17:00:00Z` }));
+    const receipts = [];
+    const { writes } = await mount(page, {
+      rows, goals, courageCoach: true, readFeedback: () => entries,
+      feedbackStatus: req => { if (req.method() === "POST") receipts.push(req.postDataJSON()); return true; },
+      playerGoalAttempts: goals.map((goal, i) => ({ goalId: goal.id, target: 10, total: 5 + i, weekStart: "2026-12-14", weekEnd: "2026-12-20" })),
+      goalCheckins: [{ goalId: "goal-0", value: 2, checkinOn: "2026-12-15" }],
+      clipBank: [
+        { id: "a", clipInstanceId: "direct", linkedFocusId: rows[0].id, status: "New", startMs: 366000 },
+        { id: "b", clipInstanceId: "via-evidence", status: "New" },
+      ],
+      evidence: rows.map((row, i) => ({ id: `obs-${i}`, focusId: row.id, createdAt: "2026-12-16",
+        note: ["Great change of pace.", "Opened up early.", "Good timing."][i],
+        evidenceType: i === 1 ? "Video Clip" : "Coach Note", clipBankItemId: i === 1 ? "b" : "" })),
+    });
+    const overview = page.locator('[data-idp-mode="overview"]');
+    const mode = page.locator('[data-idp-mode="focus"]');
+    const cards = page.locator('[data-idp-mode="card"]');
+    const weeks = page.locator(".idp-week-goal");
+    const notes = page.locator(".idp-signal-stream-panel");
+    const reflections = page.locator(".idp-player-reflection");
+    await expect(overview).toHaveAttribute("aria-pressed", "true");
+    await expect(weeks).toHaveCount(3);
+    await expect(reflections).toHaveCount(6);
+    await expect(page.locator(".idp-focus-shortcuts").first().locator("button")).toHaveText(["1 Goal", "1 Video", "0 Exercises"]);
+    await expect(reflections.first()).toContainText("6:06");
+    await page.screenshot({ path: testInfo.outputPath(`linked-idp-${width}.png`), fullPage: true });
+    for (const i of [1, 2, 0]) {
+      await cards.nth(i).press("Enter");
+      await expect(cards.nth(i)).toBeFocused();
+      await expect(cards.nth(i)).toHaveAttribute("aria-pressed", "true");
+      await expect(mode).toHaveAttribute("aria-pressed", "true");
+      await expect(weeks).toHaveCount(1);
+      await expect(weeks).toContainText(goals[i].title);
+      await expect(weeks.getByRole("meter")).toHaveAttribute("aria-valuenow", String(5 + i));
+      await expect(notes.locator(".idp-stream-item")).toHaveCount(1);
+      await expect(notes).toContainText(rows[i].title);
+      await expect(notes.locator('[data-idp-action="evidence"]')).toHaveAttribute("data-focus-id", rows[i].id);
+      await expect(reflections).toHaveCount(1);
+      await expect(reflections).toContainText(entries[i].message);
+      await expect(reflections.locator("strong").first()).toHaveText(rows[i].title);
+      if (i === 2) await expect(page.locator(".idp-coach-assist")).not.toContainText("Review clips");
+      expect(await page.locator(".idp-player-profile").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    }
+    await cards.first().click();
+    await expect(overview).toHaveAttribute("aria-pressed", "true");
+    await expect(reflections).toHaveCount(6);
+    await mode.click();
+    await expect(weeks).toHaveCount(1);
+    await expect(weeks.locator(".idp-week-checkin")).toContainText("2 attempts");
+    await overview.click();
+    await expect(weeks).toHaveCount(3);
+    await expect(notes.locator(".idp-stream-item")).toHaveCount(3);
+    await cards.nth(1).click();
+    await overview.click();
+    await mode.click();
+    await expect(cards.nth(1)).toHaveAttribute("aria-pressed", "true");
+    await expect(weeks).toContainText(goals[1].title);
+    expect(receipts).toEqual([]);
+    expect(writes).toEqual([]);
+  });
+}
+
 test("supporting and personal shortcuts open only that card's goals, videos and exercises", async ({ page }) => {
   const { writes } = await mount(page, {
     goals: [{ id: "g1", focusId: "support-focus", title: "Support target" }, { id: "g2", focusId: "personal-focus", title: "Personal target" }],
@@ -157,6 +237,8 @@ test("Editing an observation preserves the full multiline note and its type", as
     writes.push(body);
     await route.fulfill({ json: { evidence: body.evidence } });
   });
+  const more = page.getByLabel("More observation actions", { exact: true });
+  await more.click();
   await page.getByRole("button", { name: "Edit observation", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Edit observation" });
   const input = dialog.getByRole("textbox", { name: "Note", exact: true });
@@ -166,6 +248,7 @@ test("Editing an observation preserves the full multiline note and its type", as
   await expect(dialog.locator(".idp-observation-more span")).toHaveText("Leadership Note");
   await dialog.getByRole("button", { name: "Save observation" }).click();
   await expect(dialog).toHaveCount(0);
+  await expect(more).toBeFocused();
   expect(writes).toEqual([{ action: "update-evidence", evidence: {
     id: "e1", playerId: "p1", note, evidenceType: "Leadership Note",
   } }]);
@@ -456,7 +539,7 @@ for (const width of [1450, 768, 390]) {
     const overview = page.locator(".idp-focus-overview");
     const cards = overview.locator(".idp-focus-card");
     await expect(cards).toHaveCount(3);
-    await expect(overview.locator(".idp-focus-week")).toHaveCount(0);
+    await expect(overview.locator(".idp-focus-week")).toContainText("Three controlled receptions");
     await expect(overview.locator('[data-idp-action="new-focus"]')).toHaveCount(0);
     for (const focus of focuses) {
       await expect(overview.getByRole("heading", { name: focus.title, exact: true })).toHaveCount(1);
@@ -478,18 +561,27 @@ for (const width of [1450, 768, 390]) {
     const noteBox = await observation.getByText("Opened the passing lane", { exact: true }).boundingBox();
     const rowBox = await observation.boundingBox();
     const dateBox = await date.boundingBox();
-    const titleBox = await heading.getByText("Coach Note", { exact: true }).boundingBox();
+    const title = heading.getByText(focuses[1].title, { exact: true });
+    await expect(title).toHaveAttribute("title", "Coach Note");
+    const titleBox = await title.boundingBox();
     expect(noteBox.x).toBeCloseTo(rowBox.x);
     expect(noteBox.width).toBeCloseTo(rowBox.width);
     expect(dateBox.x - (titleBox.x + titleBox.width)).toBeCloseTo(6);
     expect(dateBox.y + dateBox.height / 2).toBeCloseTo(titleBox.y + titleBox.height / 2, 0);
     expect(dateBox.y + dateBox.height).toBeLessThanOrEqual(noteBox.y);
-    const observationEdit = heading.getByRole("button", { name: "Edit observation", exact: true });
+    const options = heading.getByLabel("More observation actions", { exact: true });
     const focusEdit = overview.locator("[data-idp-edit-focus]").first();
-    const editBox = await observationEdit.boundingBox();
+    const editBox = await options.boundingBox();
     expect(editBox.width).toBeCloseTo((await focusEdit.boundingBox()).width);
     expect(editBox.height).toBeCloseTo((await focusEdit.boundingBox()).height);
-    await expect(observationEdit).toHaveCSS("opacity", "1");
+    await expect(options).toHaveCSS("opacity", "1");
+    const edit = heading.getByRole("button", { name: "Edit observation", exact: true });
+    await expect(edit).toBeHidden();
+    await options.click();
+    await expect(edit).toBeVisible();
+    await expect(heading.getByRole("button", { name: "Delete observation", exact: true })).toBeInViewport({ ratio: 1 });
+    await title.click();
+    await expect(edit).toBeHidden();
     await testInfo.attach(`focus-cards-light-${width}.png`, { body: await overview.screenshot({ path: testInfo.outputPath(`focus-cards-light-${width}.png`) }), contentType: "image/png" });
     await page.locator('[data-idp-select-focus="support-focus"]').press("Enter");
     const selected = page.locator('[data-idp-select-focus="support-focus"]');
@@ -663,6 +755,7 @@ test("focus and observation share icons have a tooltip and open the existing pre
   const focusShare = page.getByRole("button", { name: "Share focus with player", exact: true });
   const actions = page.getByRole("group", { name: "Observation actions", exact: true });
   const observationShare = actions.getByRole("button", { name: "Share observation with player", exact: true });
+  const observationOptions = actions.getByLabel("More observation actions", { exact: true });
   const observationEdit = actions.getByRole("button", { name: "Edit observation", exact: true });
   const observationDelete = actions.getByRole("button", { name: "Delete observation", exact: true });
   await expect(focusShare.locator("svg")).toBeVisible();
@@ -687,6 +780,9 @@ test("focus and observation share icons have a tooltip and open the existing pre
     return rightEdge && group.getBoundingClientRect().bottom <= message.getBoundingClientRect().top;
   })).toBe(true);
   await observationShare.press("Tab");
+  await expect(observationOptions).toBeFocused();
+  await observationOptions.press("Enter");
+  await observationOptions.press("Tab");
   await expect(observationEdit).toBeFocused();
   await observationEdit.press("Tab");
   await expect(observationDelete).toBeFocused();
@@ -696,6 +792,9 @@ test("focus and observation share icons have a tooltip and open the existing pre
   await confirmDelete.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(confirmDelete).toHaveCount(0);
   await observationEdit.press("Shift+Tab");
+  await expect(observationOptions).toBeFocused();
+  await observationOptions.press("Enter");
+  await observationOptions.press("Shift+Tab");
   await expect(observationShare).toBeFocused();
   await expect(observationShare.locator(".idp-share-tooltip")).toBeVisible();
   await observationShare.press("Enter");
@@ -956,14 +1055,14 @@ test("submitted FS Player reflections stay separate from staff notes without tri
   await expect(right.locator("p")).toHaveText([feedback[1].message, feedback[0].message]);
   await expect(right.locator("time").first()).toHaveText("1 Dec (19:19)");
   await expect(right.locator("p").first()).toHaveCSS("white-space", "pre-wrap");
-  await expect(right.getByRole("button")).toHaveCount(1);
+  await expect(right.getByRole("button", { name: "Player feedback" })).toHaveCount(1);
   for (const width of [1180, 390]) {
     await page.setViewportSize({ width, height: 763 });
     await expectProfileObservations(page);
     expect(await board.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
     await board.screenshot({ path: testInfo.outputPath(`reflections-${width}.png`) });
   }
-  await expect(right.getByRole("button")).toHaveAttribute("data-idp-feedback-unread", "true");
+  await expect(right.getByRole("button", { name: "Player feedback" })).toHaveAttribute("data-idp-feedback-unread", "true");
   expect(receipts).toEqual([]);
   expect(writes).toEqual([]);
 });

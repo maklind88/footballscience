@@ -89,12 +89,12 @@ function renderTeamMark(options = {}) {
   `;
 }
 
-export function renderWorkspaceHeader(state = {}, canEdit = false, options = {}) {
+export function renderWorkspaceHeader(state = {}, canEdit = false, options = {}, view = null) {
   const ui = { ...defaultUiState, ...(state.ui || {}) };
   const hasSelectedPlayer = Boolean(ui.selectedPlayerId);
   const detail = state.playerDetail || {};
   const profile = detail.profile || {};
-  const focus = activeFocus(detail, state.ui?.selectedFocusId);
+  const focus = view?.selected || activeFocus(detail, state.ui?.selectedFocusId);
   if (hasSelectedPlayer && profile.playerId === ui.selectedPlayerId) {
     const idpInactive = isInactiveIdpProfile(profile);
     const focusId = focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
@@ -107,7 +107,7 @@ export function renderWorkspaceHeader(state = {}, canEdit = false, options = {})
     const position = profilePositionLabel(profile);
     const ownerLabel = formatStaffName(ownerId, options);
     const headerActions = detail.pending ? "" : [
-      renderCoachAssist(detail, profile, focus, idpInactive, canEdit),
+      renderCoachAssist(detail, profile, focus, idpInactive, canEdit, view),
       renderStageQuickActions(canEdit, focusId, idpInactive),
     ].filter(Boolean).join("");
     return `
@@ -272,9 +272,12 @@ function buildCoachAssist(detail = {}, profile = {}, focus = null, idpInactive =
   };
 }
 
-function renderAssistAction(action = null, status = "", canEdit = false) {
+function renderAssistAction(action, status, canEdit, scopedId) {
   if (!action || (!action.profileView && !canEdit)) return "";
-  const target = action.profileView
+  const kind = { goals: "goal", "clip-bank": "clip" }[action.profileView];
+  const target = scopedId && kind
+    ? `data-idp-profile-linked="${kind}" data-focus-id="${escapeHtml(scopedId)}"`
+    : action.profileView
     ? `data-idp-profile-view="${escapeHtml(action.profileView)}"${action.profileView === "clip-bank" ? " data-idp-clip-status" : ""}`
     : `data-idp-action="${escapeHtml(action.action)}"`;
   return `<button type="button" ${target} aria-labelledby="idp-coach-assist-label" aria-describedby="idp-coach-assist-status">
@@ -285,9 +288,11 @@ function renderAssistAction(action = null, status = "", canEdit = false) {
   </button>`;
 }
 
-function renderCoachAssist(detail = {}, profile = {}, focus = null, idpInactive = false, canEdit = false) {
-  const assist = buildCoachAssist(detail, profile, focus, idpInactive);
-  const button = renderAssistAction(assist.action, assist.status, canEdit) || renderAssistAction(assist.fallback, assist.status, canEdit);
+function renderCoachAssist(detail, profile, focus, idpInactive, canEdit, view) {
+  const scopedId = view?.selected?.id;
+  const scope = scopedId ? { ...view.observations, clipBank: view.links.get(scopedId).clip } : detail;
+  const assist = buildCoachAssist(scope, profile, focus, idpInactive);
+  const button = renderAssistAction(assist.action, assist.status, canEdit, scopedId) || renderAssistAction(assist.fallback, assist.status, canEdit, scopedId);
   return `
     <details class="idp-coach-assist">
       <summary aria-label="Open Coach Assist">Coach Assist</summary>

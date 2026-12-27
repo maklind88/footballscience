@@ -66,7 +66,7 @@ function eventTypeLabel(clip = {}) {
   return normalizeText(clip.eventType).toLowerCase() === "match" ? "Match" : "Training";
 }
 
-function clipTitle(clip) {
+export function clipTitle(clip) {
   return eventTypeLabel(clip) === "Match" ? sourceTitle(clip) : "Training";
 }
 

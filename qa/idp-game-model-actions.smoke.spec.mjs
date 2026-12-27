@@ -82,7 +82,7 @@ test("Add focus retains a coach’s draft while selecting a Game Model action", 
   await expect(page.locator("#idp-focus-detail-new-action-focus .idp-gm-summary")).toBeVisible();
   expect(writes).toHaveLength(1);
   expect(writes[0]).toMatchObject({ action: "create-focus", focus: { gameModelActionId: actionId, gameModelPositionId: positionId, category: "Technical", reviewDate: "2026-12-12", focusLevel: "secondary" } });
-  await expect(page.locator('[data-idp-select-focus="existing"]')).toContainText("Receive under pressure");
+  await expect(page.locator('[data-idp-mode="card"][data-focus-id="existing"]')).toContainText("Receive under pressure");
 });
 
 test("Edit focus links and reloads on mobile with every priority occupied", async ({ page }, testInfo) => {

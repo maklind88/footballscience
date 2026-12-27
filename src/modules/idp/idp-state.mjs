@@ -7,6 +7,7 @@ export const idpInitialUiState = Object.freeze({
   openFilterMenu: "",
   searchQuery: "",
   profileView: "development",
+  focusModeId: "",
   clipBankSearchQuery: "",
   actionMode: "",
   actionDefault: "",

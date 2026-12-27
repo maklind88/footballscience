@@ -61,7 +61,7 @@ function renderShortcuts(id, links) {
     const name = `${count} ${label}${count === 1 ? "" : "s"}`;
     return `<button type="button" data-idp-profile-linked="${kind}" data-focus-id="${id}" aria-label="${name}" title="${name}">
       <svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>
-      <span>${count}</span>
+      <span>${name}</span>
     </button>`;
   }).join("")}</div>`;
 }
@@ -72,12 +72,21 @@ const priorityIcons = {
   personal: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
 };
 
-function renderCard(focus, detail, selectedId, expandedId, canEdit, canShare, summary, links, canReviewSeason) {
+function renderCard(focus, detail, selectedId, expandedId, canEdit, canShare, summary, links, canReviewSeason, scoped) {
   const id = escape(focus.id);
   const expanded = focus.id === expandedId;
   const level = focusLevel(focus);
   const description = summary(focus);
   const historical = !activeFocusStatuses.includes(focus.status);
+  const title = escape(focus.title || "Untitled focus");
+  const disclosure = `data-idp-select-focus="${id}" aria-pressed="${focus.id === selectedId}" aria-expanded="${expanded}" aria-controls="idp-focus-detail-${id}"`;
+  const control = links
+    ? `data-idp-mode="card" data-focus-id="${id}" aria-label="${title}" aria-pressed="${scoped}" title="${scoped ? "Show overview" : "Show only this focus"}"`
+    : disclosure;
+  const more = `${expanded ? "Less" : "Details"} <span aria-hidden="true">${expanded ? "&#8722;" : "+"}</span>`;
+  const indicator = scoped
+    ? '<circle cx="10" cy="10" r="9"/><path d="m6 10 3 3 5-6"/>'
+    : '<path d="m8 5 5 5-5 5"/>';
   return `<article class="idp-focus-card ${level === "main" ? "is-main" : ""} ${expanded ? "is-expanded" : ""}">
     <div class="idp-focus-summary">
     <div class="idp-focus-card-head">
@@ -89,11 +98,14 @@ function renderCard(focus, detail, selectedId, expandedId, canEdit, canShare, su
         </button>` : ""}
       </div>
     </div>
-    <button type="button" class="idp-focus-card-select" data-idp-select-focus="${id}" aria-pressed="${focus.id === selectedId}" aria-expanded="${expanded}" aria-controls="idp-focus-detail-${id}">
-      <h3>${escape(focus.title || "Untitled focus")}</h3>
+    <button type="button" class="idp-focus-card-select" ${control}>
+      <h3>${title}${links ? `<svg viewBox="0 0 20 20" aria-hidden="true">${indicator}</svg>` : ""}</h3>
       <span class="idp-focus-card-description">${escape(description)}</span>
-      <span class="idp-focus-card-footer"><span>${escape(focus.category || "")}${historical ? ` &middot; ${escape(focus.status)}` : ""}</span><span class="idp-focus-disclosure">${expanded ? "Less" : "Details"} <span aria-hidden="true">${expanded ? "&#8722;" : "+"}</span></span></span>
+      ${links ? "" : `<span class="idp-focus-card-footer"><span>${escape(focus.category || "")}${historical ? ` &middot; ${escape(focus.status)}` : ""}</span><span class="idp-focus-disclosure">${more}</span></span>`}
     </button>
+    ${links ? `<div class="idp-focus-card-footer"><span>${escape(focus.category || "")}</span>
+      <button type="button" class="idp-focus-disclosure" ${disclosure} aria-label="${expanded ? "Less" : "Details"} · ${title}">${more}</button>
+    </div>` : ""}
     ${links ? renderShortcuts(id, links) : ""}
     </div>
     <div class="idp-focus-card-detail" id="idp-focus-detail-${id}" ${expanded ? "" : "hidden"}>
@@ -105,15 +117,14 @@ function renderCard(focus, detail, selectedId, expandedId, canEdit, canShare, su
   </article>`;
 }
 
-export function renderFocusOverview(detail, { canReviewSeason = false, selectedId = "", expandedId = "", canEdit = false, canShare = false, inactive = false, summary = (focus) => focus.description || "", strengths = [], main, links } = {}) {
+export function renderFocusOverview(detail, { canReviewSeason = false, selectedId = "", expandedId = "", canEdit = false, canShare = false, inactive = false, summary = (focus) => focus.description || "", strengths = [], view } = {}) {
   const focuses = orderedFocuses(detail);
   const isPrevious = (focus) => ["Completed", "Archived"].includes(focus.status);
   const active = focuses.filter((focus) => !isPrevious(focus));
   const history = focuses.filter(isPrevious);
-  const linkable = new Set(inactive ? [] : activeProfileFocuses(detail));
   const card = (focus) => {
-    const items = linkable.has(focus) ? (main === focus && links) || linkedFocusItems(detail, focus.id) : null;
-    return renderCard(focus, detail, selectedId, expandedId, canEdit && !inactive, canShare && !inactive, summary, items, canReviewSeason);
+    const items = !inactive && view.focuses.includes(focus) && view.links.get(focus.id);
+    return renderCard(focus, detail, selectedId, expandedId, canEdit && !inactive, canShare && !inactive, summary, items, canReviewSeason, view.selected === focus);
   };
   const available = canEdit && !inactive ? availableFocusLevels(detail) : [];
   const slots = Object.keys(focusLevels).map((level) => ({ level, focuses: [] }));
@@ -129,7 +140,7 @@ export function renderFocusOverview(detail, { canReviewSeason = false, selectedI
         label: focusLevels[level], buttonLabel: "Add focus", action: available.includes(level) ? "new-focus" : "", defaultValue: level,
       })}
     </div>`).join("")}</div>
-    ${main && links ? renderFocusWeek(links.goal, { canEdit: canEdit && !inactive, detail }) : ""}
+    ${renderFocusWeek(view.goals, { canEdit: canEdit && !inactive, detail })}
     ${history.length ? `<details class="idp-focus-history" ${history.some((focus) => focus.id === expandedId) ? "open" : ""}><summary>Previous focuses (${history.length})</summary><div class="idp-focus-card-grid">${history.map(card).join("")}</div></details>` : ""}
     ${strengths.length ? `<div class="idp-focus-strengths"><span>Player strengths</span><div class="idp-strength-row">${strengths.map((item) => `<span>${escape(item)}</span>`).join("")}</div></div>` : ""}
   </section>`;

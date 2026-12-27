@@ -10,7 +10,7 @@ function activityAction({ escape }, activity, key, label) {
     data-pr-date="${activity.date}">${label}</button>`;
 }
 
-function sessionMetrics({ planning }, activity) {
+function sessionMetrics({ planning, today }, activity) {
   const { teamPlayers, draft, gps } = planning;
   const metrics = loadMetrics.map((metric) => {
     const summary = createSessionComparison(teamPlayers, activity.id, metric, draft.getTargets, gps);
@@ -51,9 +51,9 @@ function sessionMetrics({ planning }, activity) {
       : gps.status === "ready"
         ? "No verified GPS measurements"
         : "GPS not connected";
-  const note = [!hasGps ? noGps : "", !hasPlan ? "No player targets set" : ""].filter(Boolean).join(" · ");
+  const note = [!hasGps && activity.date <= today ? noGps : "", !hasPlan ? "No player targets set" : ""].filter(Boolean).join(" · ");
   return {
-    hasPlan,
+    hasPlan, hasGps,
     html: `${
       hasPlan || hasGps
         ? `<div class="pr-reading"><h3>${hasGps ? "Session GPS" : "Session targets"} <span>Average per player</span></h3>
@@ -84,10 +84,11 @@ export function renderDayLoad(ctx) {
       .join("")}</div>`
       : "";
   const canPlan = planning.canEdit && planning.teamPlayers.length && planning.editableActivity(activity.id);
+  const edit = canPlan ? activityAction(ctx, activity, "open-targets", metrics.hasPlan ? "Edit targets" : "Set targets") : "";
+  const review = activityAction(ctx, activity, "open-review", "Review players");
   return `${sessions}${metrics.html}
     <div class="pr-day-actions">
-      ${activityAction(ctx, activity, "open-review", "Review players")}
-      ${canPlan ? activityAction(ctx, activity, "open-targets", metrics.hasPlan ? "Edit targets" : "Set targets") : ""}
+      ${metrics.hasGps ? review + edit : edit + review}
       ${activityAction(ctx, activity, "open-compare", "Compare")}
     </div>`;
 }
@@ -114,10 +115,11 @@ export function renderWeekPlot({ planning, date, escape, overviewMetric }) {
   const metric = metrics.find((item) => item.key === overviewMetric) || metrics[0];
   const series = days.map((day, i) => (metric ? week[i][loadMetrics.indexOf(metric)] : { plan: day.plan?.minutes }));
   const max = Math.max(0, ...series.flatMap((row) => [row.plan, row.gps]).filter(Number.isFinite));
-  const known = series.some((row) => Number.isFinite(row.plan) || Number.isFinite(row.gps));
+  const known = series.filter((row) => Number.isFinite(row.plan) || Number.isFinite(row.gps)).length;
+  const chart = known > 1;
   const format = (value) => (metric ? formatGpsValue(value, metric) : `${value} min`);
   const bar = (key, value) =>
-    Number.isFinite(value) ? `<i class="pr-column-${key}" style="height:${max ? (100 * value) / max : 0}%"></i>` : "";
+    Number.isFinite(value) && value > 0 ? `<i class="pr-column-${key}" style="height:${max ? (100 * value) / max : 0}%"></i>` : "";
   const selected = series[days.findIndex((day) => day.date === date)];
   const describe = (label, value, count) =>
     Number.isFinite(value)
@@ -131,12 +133,13 @@ export function renderWeekPlot({ planning, date, escape, overviewMetric }) {
       .filter(Boolean)
       .join(", ");
     const value = gps ?? plan;
-    const number = Number.isFinite(value) ? (metric ? formatLoad(value, metric) : value) : "–";
+    const number = Number.isFinite(value) ? (metric ? formatLoad(value, metric) : value) : "";
     return `<button type="button" data-pr-action="day" data-pr-value="${day.date}" data-pr-focus="day:${day.date}" aria-pressed="${day.date === date}"
       aria-label="${escape(label)}" title="${escape(label)}">
-      ${known ? `<span class="pr-day-amount" data-measured="${Number.isFinite(gps)}">${number}</span><span class="pr-day-bars">${bar("plan", plan)}${bar("gps", gps)}</span>` : ""}
+      ${known ? `<span class="pr-day-amount" data-measured="${Number.isFinite(gps)}">${number}</span>` : ""}
+      ${chart ? `<span class="pr-day-bars">${bar("plan", plan)}${bar("gps", gps)}</span>` : ""}
       <span class="pr-day-weekday">${dateLabel(day.date, { weekday: "short" })}</span><b>${dateLabel(day.date, { day: "numeric" })}</b>
-      <small>${day.activities.some((a) => a.type === "match") ? "Match" : escape(day.matchContext || (day.activities.length ? "Session" : "–"))}</small>
+      <small>${day.activities.some((a) => a.type === "match") ? "Match" : escape(day.matchContext || (day.activities.length ? "Session" : ""))}</small>
     </button>`;
   });
   return `<section class="pr-week-plot">

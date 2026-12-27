@@ -48,13 +48,77 @@
   color: var(--pr-bg); border: 0; font-weight: 600; font-size: 13px;
 }
 #performanceWorkspace .pr-room [data-pr-meeting] button.pr-primary:hover { filter: brightness(.92); }
-.pr-room .pr-roundup {
-  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px 36px;
-  margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--pr-rule);
+/* The overview keeps the selected date, the work for that day and current squad context together. */
+#performanceWorkspace .pr-room .pr-overview .pr-brief-body {
+  grid-template-columns: minmax(0, 1.8fr) minmax(304px, 1fr);
+  align-items: start;
 }
-#performanceWorkspace .pr-room .pr-roundup header { padding: 0 0 6px; }
-.pr-roundup header span { color: var(--pr-muted); font-size: 13px; }
+#performanceWorkspace .pr-overview .pr-brief-body > :only-child { grid-column: 1 / -1; border: 0; padding-inline-start: 0; }
+#performanceWorkspace .pr-overview .pr-brief-body:empty { display: none; }
+#performanceWorkspace .pr-overview .pr-brief-head h2 + p {
+  font-size: 15px; font-weight: 430; line-height: 1.5; margin: 5px 0 0;
+}
+#performanceWorkspace .pr-overview .pr-brief-head small { display: block; margin-top: 4px; color: var(--pr-muted); }
+#performanceWorkspace .pr-overview .pr-brief-body aside { padding-top: 20px; }
+#performanceWorkspace .pr-overview aside header { padding: 0 0 6px; }
+#performanceWorkspace .pr-overview aside .pr-next-training:first-child { margin-top: 0; padding: 0; border: none; }
+#performanceWorkspace .pr-overview [data-pr-meeting]:first-child { margin-top: 0; padding-top: 0; border: none; }
+.pr-room .pr-roundup { display: grid; gap: 20px; }
+.pr-overview aside:has(.pr-follow,.pr-next-training) .pr-roundup {
+  border-top: 1px solid var(--pr-rule); margin-top: 18px; padding-top: 18px;
+}
 #performanceWorkspace .pr-room :is(.pr-roundup, .pr-pass-player) h3 { font-size: 16px; margin: 0; letter-spacing: -.02em; }
+#performanceWorkspace .pr-room .pr-roundup .pr-brief-group { padding: 0; }
+#performanceWorkspace .pr-roundup .pr-brief-group :is(button,.pr-empty-count) {
+  display: flex; align-items: center; gap: 6px; justify-content: space-between; padding: 11px 0;
+  font-size: 14px; min-height: 40px; color: var(--pr-text); font-weight: 450; letter-spacing: normal;
+}
+#performanceWorkspace .pr-roundup .pr-brief-group strong { font-size: 14px; font-weight: 560; }
+#performanceWorkspace .pr-roundup .pr-empty-count :is(span,strong) { color: var(--pr-muted); }
+.pr-roundup .pr-brief-group button strong::after { content: "›"; margin-left: 7px; }
+#performanceWorkspace .pr-roundup .pr-brief-group p { margin: -5px 20px 10px 0; font-size: 12px; }
+#performanceWorkspace .pr-roundup .pr-brief-checkins h3 button { font-size: 16px; line-height: 1.25; }
+#performanceWorkspace .pr-roundup .pr-brief-checkins h3 button span { color: var(--pr-blue); font-size: 16px; margin-left: 3px; }
+#performanceWorkspace .pr-roundup .pr-brief-checkins summary { margin: 5px 0 0; padding: 3px 0; }
+#performanceWorkspace .pr-roundup .pr-brief-checkins p { font-size: 14px; margin: 2px 0; }
+#performanceWorkspace .pr-roundup .pr-brief-checkins details small { font-size: 12px; }
+#performanceWorkspace .pr-roundup .pr-brief-checkins details button { font-size: 13px; padding: 6px 0; margin-right: 12px; }
+#performanceWorkspace .pr-overview .pr-day-amount { min-height: 1.25em; }
+#performanceWorkspace .pr-overview .pr-meeting-head button.pr-primary {
+  padding: 5px 0; background: transparent; border: 0; color: var(--pr-blue);
+}
+#performanceWorkspace .pr-overview .pr-meeting-head button.pr-primary:hover { text-decoration: underline; }
+.pr-room .pr-agenda { margin: 0; }
+#performanceWorkspace .pr-agenda header { padding: 20px 0 6px; }
+#performanceWorkspace .pr-agenda button {
+  display: grid; width: 100%; align-items: center; text-align: left; margin: 0; gap: 18px;
+  grid-template-columns: minmax(106px, .45fr) minmax(0, 2fr) auto 12px;
+  padding: 17px 4px 17px 0; border: none; border-bottom: 1px solid var(--pr-rule);
+  border-radius: 0; box-shadow: none; background: transparent; color: var(--pr-text); font-size: 15px;
+  font-weight: 450; font-variant-numeric: tabular-nums; line-height: 1.35;
+}
+#performanceWorkspace .pr-agenda button:last-child { border-bottom: 0; }
+#performanceWorkspace .pr-agenda button:is(:hover,:focus-visible) { background: var(--pr-hover); }
+.pr-agenda time { font-size: 14px; font-weight: 550; }
+.pr-agenda :is(time span,small) { display: block; font-size: 12px; font-weight: 450; color: var(--pr-muted); }
+.pr-agenda strong { font-weight: 560; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.pr-agenda small { margin-top: 2px; }
+.pr-agenda button > span:nth-last-child(2) { color: var(--pr-muted); font-size: 14px; }
+.pr-agenda button > span:last-child { color: var(--pr-blue); font-size: 21px; }
+#performanceWorkspace .pr-agenda button:hover strong { color: var(--pr-blue); }
+@media (max-width: 900px) {
+  #performanceWorkspace .pr-room .pr-overview .pr-brief-body { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  #performanceWorkspace .pr-room .pr-overview .pr-brief-body aside { grid-row: auto; border: 0; padding-inline: 0; }
+  #performanceWorkspace .pr-room .pr-overview .pr-brief-body > div + aside { border-top: 1px solid var(--pr-rule); }
+  .pr-overview .pr-roundup { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 600px) {
+  .pr-overview .pr-roundup { grid-template-columns: minmax(0,1fr); }
+  #performanceWorkspace .pr-agenda button { grid-template-columns: 60px minmax(0,1fr) auto 9px; gap: 8px; padding: 13px 0; font-size: 14px; }
+  .pr-agenda button > span:nth-last-child(2) { font-size: 12px; }
+  #performanceWorkspace .pr-agenda header { padding-top: 15px; }
+  #performanceWorkspace .pr-overview .pr-brief-head h2 + p { font-size: 14px; }
+}
 .pr-room .pr-team-average { padding: 14px 0; border-bottom: 1px solid var(--pr-rule); }
 .pr-room .pr-team-average dl {
   display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); margin: 12px 0; max-width: 630px; gap: 10px;
@@ -64,8 +128,6 @@
 .pr-room .pr-pass-player { border-block: 1px solid var(--pr-rule); padding: 16px 0; margin: 14px 0; }
 .pr-room .pr-lineage { margin: 8px 0; }
 @media (max-width: 780px) {
-  .pr-room .pr-roundup { grid-template-columns: minmax(0,1fr); }
-  #performanceWorkspace .pr-room .pr-overview .pr-brief-body { grid-template-columns: minmax(0,1fr); }
   #performanceWorkspace .pr-meeting-editor :is(select,textarea) { font-size: 16px; }
   #performanceWorkspace .pr-room [data-pr-meeting] button { min-height: 40px; }
   .pr-room .pr-team-average :is(dt,small) { font-size: 12px; }

@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createPerformancePlatformAdapter } from "../src/modules/performance/performance-platform-adapter.mjs";
+import { renderAgenda } from "../src/modules/performance/performance-overview-agenda.mjs";
 import { validSchedule } from "../src/modules/performance/performance-schedule-source.mjs";
 import { selectPerformanceSquadPlayers } from "../src/modules/performance/performance-squad-roster.mjs";
 import { averageLoad, loadMetrics, summarizeSquadWeek } from "../src/modules/performance/performance-load-plan.mjs";
@@ -24,6 +26,26 @@ test("owner filters agree across moves, duplicate IDs, dates, archives and roste
       removedPlayerIds:["b"],deletedPlayerIds:["a"]}),[players[2]]);
   }
   assert.equal(validSchedule([{...activity,date:"2028-02-29"}]).length,1);
+});
+
+test("Overview excludes unconfirmed, deleted and archived schedule rows before choosing upcoming dates", () => {
+  const events = [
+    { ...activity, id:"unconfirmed", date:"2026-11-25", title:"Not linked" },
+    { ...activity, id:"deleted", date:"2026-11-30", deletedAt:day, title:"Deleted" },
+    { ...activity, id:"archived", date:"2026-12-01", archivedAt:day, title:"Archived" },
+    { ...activity, id:"match", date:"2026-12-03", type:"match", title:"Cup" },
+  ];
+  const read = canRead => createPerformancePlatformAdapter({
+    canRead, getSchedule: () => ({ events }), getUniqueEvents: rows => rows,
+  }).read(day);
+  const canRead = name => name === "schedule";
+  const context = { canRead, sources: read(canRead), date:day, escape: String,
+    planning: { days:[{ date:"2026-11-29", activities:[] }] } };
+  const output = renderAgenda(context);
+  assert.match(output, /Cup/);
+  assert.doesNotMatch(output, /Not linked|Deleted|Archived/);
+  assert.equal(renderAgenda({ ...context, canRead: () => false }), "");
+  assert.equal(renderAgenda({ ...context, sources: { ...context.sources, events:[] } }), "");
 });
 
 test("weekly average follows individual changes, explicit zero and missing targets across two matches",()=>{

@@ -10,7 +10,7 @@ export function renderFollowUp({planning, overviewMetric, escape, view, date, to
   const next = days.flatMap(day => day.activities).find(a => a.type !== "match" &&
     (a.date > date || (a.date === date && activity?.time && a.time && a.time > activity.time)));
   const nextGoals = next && summarizeSquadWeek(teamPlayers, [next], draft.getTargets).training;
-  const preview = next ? `<section class="pr-next-training"><h3>Next training this week</h3>
+  const preview = next && (coach || next.date !== date) ? `<section class="pr-next-training"><h3>Next training this week</h3>
     <p>${dateLabel(next.date)} · ${escape(next.title || next.type)}${next.minutes == null ? "" : " · "+next.minutes+" min"}</p>
     <small>${loadMetrics.flatMap(metric => {
       const data = nextGoals[metric.key];
@@ -24,6 +24,7 @@ export function renderFollowUp({planning, overviewMetric, escape, view, date, to
   const paired = summary.rows.filter(r => r.comparable && Number.isFinite(r.plan));
   const ordered = paired.filter(r => r.plan !== r.actual)
     .sort((a,b) => Math.abs(b.actual-b.plan) - Math.abs(a.actual-a.plan));
+  if (!coach && !paired.length && !held) return preview;
   const reason = paired.length ? "All paired readings match their targets." :
     held ? "Speed definitions need review." : activity.date > today ? "Follow-up opens after training." :
     gps.status !== "ready" ? "GPS unavailable." : "No paired targets and readings.";
@@ -39,7 +40,6 @@ export function renderFollowUp({planning, overviewMetric, escape, view, date, to
         `<button class="pr-gap" type="button" data-pr-action="player" data-pr-value="${escape(player.id)}">${content}</button>`;
     }).join("")}
     ${held ? `<p class="pr-hold">${held} on hold · confirm ${metric.short} zones</p>` : ""}
-    ${coach ? "" : `<button class="pr-link" type="button" data-pr-action="open-review" data-pr-value="${escape(activity.id)}" data-pr-date="${activity.date}">All player outcomes</button>`}
   </div>${preview}`;
 }
 

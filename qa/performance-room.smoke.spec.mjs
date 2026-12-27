@@ -8,7 +8,7 @@ const squadKey = "football-player-profiles-v1";
 const medicalKey = "football-medical-team-v1";
 
 async function boot(page, { fromSquad = false, coach = false, backend } = {}) {
-  await page.clock.setFixedTime(new Date(`${day}T15:00:00Z`));
+  await page.clock.setFixedTime(new Date(`${backend?.today ?? day}T15:00:00Z`));
   const entries = {
     [scheduleKey]: { events: [
       ...(backend?.extraEvents ?? []),
@@ -140,6 +140,55 @@ async function attachLoadPlanRoutes(page, entries, backend) {
   });
 }
 
+test("Overview on an empty week opens upcoming days across the season boundary without inventing sessions", async ({page}, testInfo) => {
+  const backend = {
+    today: "2026-12-27", records: [], writes: [], canEdit: true,
+    extraEvents: [
+      { id: "january", title: "Training", type: "training", date: "2027-01-05", time: "10:00" },
+      { id: "lift", title: "Gym", type: "training", date: "2027-01-07", time: "14:00" },
+      { id: "pitch", title: "Pitch", type: "training", date: "2027-01-07", time: "09:00" },
+      { id: "friendly", title: "Friendly", type: "match", date: "2027-01-16", time: "19:30" },
+      { id: "meeting", title: "Staff only", type: "meeting", date: "2027-01-04" },
+    ],
+    checkins(request, params, entries) {
+      return { players: entries[squadKey].players, activities: [], wellness: [], rpe: [], linkedPlayerIds: ["qa-player-a"] };
+    },
+  };
+  await page.setViewportSize({ width: 1470, height: 763 });
+  const room = await boot(page, { backend });
+  const desk = room.locator(".pr-overview");
+  await expect(desk.getByRole("heading", { name: "Sunday 27 December" })).toBeVisible();
+  await expect(desk.getByText("No training or match scheduled")).toBeVisible();
+  await expect(desk.getByRole("button", {name: "Session details"})).toHaveCount(0);
+  await expect(desk.getByRole("group", {name: "Select day"})).toHaveCount(0);
+  await expect(desk.getByRole("button", {name: "Open Schedule"})).toBeVisible();
+  const days = desk.getByRole("region", { name: "Upcoming sessions" }).getByRole("button");
+  await expect(days).toHaveCount(3);
+  await expect(days.first()).toContainText("5 Jan 2027");
+  await expect(days.last()).toContainText("Friendly");
+  await expect(desk.locator(".pr-brief-group")).toHaveCount(1);
+  await expect(days.nth(1)).toContainText("Pitch · Gym");
+  await expect(desk.getByText("No wellness reports for this date")).toBeVisible();
+  await expect(desk.getByText(/accounts linked/)).toBeHidden();
+  await page.screenshot({ path: testInfo.outputPath("overview-off.png") });
+  await desk.getByText("Response details").click();
+  await expect(desk.getByText("1 of 3 accounts linked")).toBeVisible();
+  await desk.getByText("Response details").click();
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await room.evaluate(root => root.scrollWidth - root.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: testInfo.outputPath("overview-off-" + width + ".png") });
+  }
+  await days.nth(1).click();
+  const sessions = desk.getByRole("group", {name: "Sessions on selected day"});
+  await expect(sessions.getByRole("button", {name: /Pitch/})).toBeVisible();
+  await sessions.getByRole("button", {name: /Gym/}).click();
+  await expect(desk.getByRole("heading", {name: "Gym"})).toBeVisible();
+  await expect(desk.getByRole("button", {name: "Session details"})).toBeVisible();
+  await expect(desk.getByText("No verified GPS measurements")).toHaveCount(0);
+  expect(backend.writes).toEqual([]);
+});
+
 test("Performance Room joins a two-match week and links back to the source workspaces", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1672, height: 950 });
   const errors = [];
@@ -151,6 +200,8 @@ test("Performance Room joins a two-match week and links back to the source works
   await expect(navigation.getByRole("button")).toHaveText(["Overview","Microcycle","Players","Analysis","Data"]);
   await expect(room.getByRole("button", { name: /Next match Second match/ })).toBeVisible();
   await expect(room.getByText(/60 min planned/).first()).toBeVisible();
+  await expect(room.locator(".pr-overview .pr-day-amount").filter({ hasText: "60" })).toBeVisible();
+  await expect(room.locator(".pr-overview .pr-day-bars")).toHaveCount(0);
   await expect(room.getByRole("button", { name: /Full training 1/ })).toBeVisible();
   await expect(room.getByText("Private clinical note")).toHaveCount(0);
   await expect(room.getByText("Outside Roster")).toHaveCount(0);
@@ -1007,7 +1058,8 @@ test("academy players stay outside the active squad, team week and Wellness/RPE 
   };
   const room = await boot(page, { backend });
   await room.getByRole("navigation", { name: "Performance Room" }).getByRole("button", { name: "Overview" }).click();
-  await expect(room.getByRole("button", { name: /Unavailable 0/ })).toBeVisible();
+  await expect(room.locator(".pr-brief-group").filter({ hasText: "Unavailable" })).toHaveText("Unavailable 0");
+  await expect(room.getByRole("button", { name: /Unavailable 0/ })).toHaveCount(0);
   await expect(room.getByText("Academy Example", { exact: true })).toHaveCount(0);
   await expect(room.locator(".pr-brief-group").filter({ hasText: "Modified" })).toContainText("Blair Example");
 
@@ -1278,6 +1330,7 @@ test("Overview follows the selected day and session through review, comparison a
   await expect(room.locator(".pr-brief-checkins")).toContainText("RPE 5 / 10");
   const chart = room.getByRole("group",{name:"Select day"});
   await expect(chart.getByRole("button", {name:/Midweek training/})).toHaveAttribute("title", /GPS 7.805 km · 2 players/);
+  await expect(chart.locator(".pr-day-bars")).toHaveCount(7);
   await room.screenshot({path:testInfo.outputPath("daily.png")});
   await page.setViewportSize({ width: 390, height: 844 });
   await room.screenshot({path:testInfo.outputPath("daily-mobile.png")});

@@ -1181,8 +1181,8 @@ test("Scouting Compare loads metric choices on demand before Database and distin
   });
   const metrics = [{ id: "xg", label: "xG" }, { id: "xa", label: "xA" }, { id: "press", label: "Pressures" }];
   const records = ["2026", "2025"].map((season, index) => [
-    "test-" + season, "M. Smith", "Test Club", "Test Club", "NWSL", season, "RW", 23, 10, 840, "", "", "", "",
-    { xg: 0.6, xa: 0.3, press: 15 }, null, null, season, null, season,
+    "test-" + season, "M. Smith", "Test Club", "Test Club", "NWSL", season, "RW", 23, 0, index ? 0 : 1315, "", "", "", "",
+    { xg: 0.6, xa: 0.3, press: 15, "matches-played": { value: index ? 0 : 13 } }, null, null, season, null, season,
     { versionedBenchmarks: Object.fromEntries(metrics.map(({ id }) => [id, { p: [90, 70 + index * 10] }])) },
   ]);
   await page.route("**/api/scouting**", async (route) => {
@@ -1220,6 +1220,7 @@ test("Scouting Compare loads metric choices on demand before Database and distin
   await expect(page.locator(".scouting-compare-name strong")).toHaveText(["M. Smith · 2026", "M. Smith · 2025"]);
   await expect(page.locator(".scouting-comparison-evidence")).toContainText("6/6 data points");
   await expect(page.locator(".scouting-comparison-table-row").filter({ hasText: "Season" }).locator("[role=cell]")).toHaveText(["2026", "2025"]);
+  await expect(page.locator(".scouting-comparison-table-row").filter({ hasText: "Matches" }).locator("[role=cell]")).toHaveText(["13", "0"]);
   await page.screenshot({ path: testInfo.outputPath("compare-scores.png") });
   expect(legacy).toEqual([]);
   expect(boot.pageErrors).toEqual([]);

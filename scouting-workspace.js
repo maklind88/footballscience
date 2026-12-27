@@ -11687,6 +11687,12 @@ function renderScoutingActiveContent() {
     comparisonSearchCache: getScoutingComparisonSearchCache(),
     getComparisonFact: (record, field) => {
       const value = record?.[scoutingRecordIndex[field]];
+      // The Excel import stores appearances in "Matches played". The API can coerce an empty core field to zero.
+      if (field === "matches" && !(Number(value) > 0)) {
+        const played = getScoutingMetricValue(record, "matches-played") ?? getScoutingMetricValue(record, "matches_played");
+        if (Number.isInteger(played) && played >= 0) return played;
+        if (getScoutingRecordMinutes(record) > 0) return null;
+      }
       return value == null || value === "" ? null : getScoutingMetricValue(record, field);
     },
     renderComparisonCountries: (record) => {

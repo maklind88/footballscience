@@ -197,7 +197,7 @@ function renderFacts(players, metrics, deps) {
     return renderRow(label, values.map((value) => value ? (label === "Country" ? value : escapeHtml(value)) : "n/a"));
   });
   for (const [id, label] of facts) {
-    if (metrics.some((metric) => metric.id === id)) continue;
+    if (metrics.some((metric) => metric.id === id || (id === "matches" && /^matches[-_]played$/.test(metric.id)))) continue;
     rows.push(renderRow(label, players.map(({ record }) => displayFact(record, id, deps))));
   }
   return rows.join("");

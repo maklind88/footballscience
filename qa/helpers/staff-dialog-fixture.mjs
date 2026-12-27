@@ -1,0 +1,52 @@
+import { expect } from "@playwright/test";
+import { installSdpAppFixture, waitForStorageHealthApp } from "./sdp-app-fixture.mjs";
+
+// Keep production asset checks read-only as well. Never use a real account, roster or endpoint.
+export async function openDialogWorkspace(page, baseURL, workspace) {
+  const origin = new URL(baseURL).origin;
+  await page.route("**/*", route => {
+    const url = new URL(route.request().url());
+    return url.origin === origin && route.request().method() === "GET" && !url.pathname.startsWith("/api/")
+      ? route.continue() : route.abort();
+  });
+  await page.routeWebSocket("**/*", socket => socket.close());
+  const { server } = await installSdpAppFixture(page);
+  const sessionKey = "football-session-planner-v3";
+  const profile = { playerId: "p1", playerName: "QA Player" };
+  const date = await page.evaluate(() => new Date().toLocaleDateString("sv-SE"));
+  const data = {
+    "football-player-profiles-v1": { schemaVersion: 3, rosterVersion: "qa-focus", players: [
+      { id: profile.playerId, name: profile.playerName, position: "Midfielder", rosterType: "squad", countsInSquad: true },
+    ] },
+    "football-session-exercise-library-v1": [{ id: "drill", title: "QA exercise" }, { id: "other", title: "QA second" }],
+    "football-session-planner-v3": { selectedDate: date, sessions: {
+      [date]: { id: "test", date, title: "QA Training", selectedBlockId: "a",
+        blocks: [{ id: "a", label: "Block 1", title: "Test exercise" }] },
+    } },
+  };
+  await page.route("**/api/app-state**", route => {
+    if (route.request().method() !== "GET") return route.abort();
+    const keys = (new URL(route.request().url()).searchParams.get("keys") || "").split(",").filter(Boolean);
+    const present = Object.keys(data).filter(key => !keys.length || keys.includes(key));
+    return route.fulfill({ json: {
+      ok: true, entries: Object.fromEntries(present.map(key => [key, JSON.stringify(data[key])])),
+      metadata: Object.fromEntries(present.map(key => [key, { revision: server.revision, organizationId: server.actor.app_metadata.organizationId }])),
+      absentKeys: keys.filter(key => !present.includes(key)),
+    } });
+  });
+  await page.route("**/api/idp**", route => route.request().method() === "GET"
+    ? route.fulfill({ json: { ok: true, players: [{ profile }], profile, interventions: [] } }) : route.abort());
+  await page.goto("/?workspace=" + workspace, { waitUntil: "domcontentloaded" });
+  await waitForStorageHealthApp(page);
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", workspace);
+  return async () => {
+    server.revision++;
+    data[sessionKey].sessions[date].title = "Training revision " + server.revision;
+    const revision = await page.evaluate(async key => {
+      const bridge = window.footballScienceCentralState;
+      if (!await bridge.hydrate({ keys: [key], fresh: true })) return null;
+      return bridge.getStatus().metadata[key]?.revision;
+    }, sessionKey);
+    expect(revision).toBe(server.revision);
+  };
+}

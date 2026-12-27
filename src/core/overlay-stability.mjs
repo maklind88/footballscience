@@ -1,3 +1,5 @@
+import { installStaffDialogFocus } from "./staff-dialog-focus.mjs";
+
 export const platformOverlayStabilityRootSelectors = Object.freeze([
   "dialog[open]",
   '[role="dialog"][aria-modal="true"]',
@@ -59,7 +61,11 @@ export function isPlatformOverlayNodeVisible(node, options = {}) {
     return false;
   }
   const style = typeof win?.getComputedStyle === "function" ? win.getComputedStyle(node) : null;
-  if (style && (style.display === "none" || style.visibility === "hidden" || style.opacity === "0")) {
+  // Both account forms start at opacity zero. They need keyboard focus
+  // before the first frame of the entrance animation, even on a busy tab.
+  const entering = style?.opacity === "0" && node.matches?.("[data-staff-create-user-overlay],[data-admin-create-user-overlay]") &&
+    node.getAnimations?.().some(animation => animation.playState === "running" && animation.animationName === "adminOverlayIn");
+  if (style && (style.display === "none" || style.visibility === "hidden" || (style.opacity === "0" && !entering))) {
     return false;
   }
   const rect = typeof node.getBoundingClientRect === "function" ? node.getBoundingClientRect() : null;
@@ -405,9 +411,11 @@ export function createPlatformOverlayStabilityInstaller(options = {}) {
     });
   }
 
+  let dialogFocus;
   function sync() {
     state.syncFrame = 0;
     const activeRoots = getActiveOverlayRoots();
+    dialogFocus?.sync(activeRoots);
     const contentScroller = getContentScroller();
     if (activeRoots.length && !state.active) {
       state.active = true;
@@ -467,8 +475,10 @@ export function createPlatformOverlayStabilityInstaller(options = {}) {
     doc.addEventListener("focusin", scheduleRestore, true);
     win.addEventListener("resize", scheduleRestore);
     const work = trackPlatformWork(doc, win);
+    dialogFocus = installStaffDialogFocus(doc, getActiveOverlayRoots);
     state.observer = new MutationObserverCtor(() => {
       work.prune();
+      dialogFocus.repair();
       scheduleSync();
     });
     state.observer.observe(doc.body, {

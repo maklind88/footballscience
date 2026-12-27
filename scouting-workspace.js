@@ -1,4 +1,5 @@
 import { portraitSource } from "./src/core/player-portrait.mjs";
+import { refreshRoleModelOptions } from "./src/modules/scouting/scouting-role-model-refresh.mjs";
 import { openReportDialog } from "./src/modules/scouting/scouting-report-builder.mjs";
 import { listIcon } from "./src/modules/scouting/scouting-list-icons.mjs";
 import { captureComparison } from "./src/modules/scouting/scouting-comparison-evidence.mjs";
@@ -10592,11 +10593,13 @@ function openScoutingRoleModels(roleModelId = "") {
   scoutingRoleModelEditId = normalizeScoutingText(roleModelId, 120);
   renderScoutingWorkspace({ preserveFocus: true });
   if (!isScoutingDatabaseLoaded()) {
+    const overlay = ui.scoutingWorkspace?.querySelector("[data-scouting-role-model-overlay]");
+    const scope = getScoutingConfirmationScope();
     ensureScoutingDatabaseLoaded()
       .then(() => {
-        if (scoutingRoleModelBuilderOpen) {
-          renderScoutingWorkspace({ preserveFocus: true });
-        }
+        if (!overlay?.isConnected || !scoutingRoleModelBuilderOpen || scope !== getScoutingConfirmationScope()) return;
+        refreshRoleModelOptions(overlay, renderScoutingRoleModelsOverlay());
+        updateScoutingRoleModelMetricSelectedCount(overlay);
       })
       .catch(() => {});
   }

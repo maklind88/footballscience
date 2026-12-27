@@ -96,12 +96,8 @@ function exercise(row, index, count, escape) {
 }
 
 function editSession(s, escape) {
-  const { title, note, exercises } = s.editor;
+  const { exercises } = s.editor;
   return `<form class="pr-lift-editor" aria-label="Lift session" autocomplete="off">
-    <div class="pr-lift-session">
-      ${field("title", "Session title", escape(title), 100, "session", required)}
-      ${field("note", "Note for player", escape(note), 500, "session", 'placeholder="Optional"')}
-    </div>
     <div class="pr-lift-list">${exercises.map((row, index) => exercise(row, index, exercises.length, escape)).join("")}</div>
     ${button("add", "+ Add exercise", exercises.length === maxExercises ? "disabled" : "")}
     <footer>
@@ -147,7 +143,7 @@ function copySession(s, escape) {
         `<option value="${escape(p.id)}"${p.id === s.copyPlayer ? " selected" : ""}>${escape(p.name)}</option>`).join("")}</select></label>
       <label>Copy to date<input type="date" data-lift-copy-day required min="${s.data.today}" value="${escape(s.copyDay)}"></label>
       ${button("copy", "Create unsaved copy", 'class="pr-lift-secondary"')}
-      <p>Choose an empty day. The copy includes notes and starts with no player progress.</p>
+      <p>Choose an empty day. Only exercises, coaching cues and media are copied.</p>
     </form>` : ""}
   </div>`;
 }

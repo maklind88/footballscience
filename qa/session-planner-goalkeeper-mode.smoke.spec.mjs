@@ -258,13 +258,22 @@ test("Team can request the squad's keepers for Warm Up and regular blocks before
     }
   }
   await expect.poll(requests).toEqual([1, 2, undefined]);
-  // The fixture updates server.state before the browser receives the save receipt.
+  // The journal can be empty before the browser has applied the final receipt.
+  // Wait for this revision to reach both the planner and its reload cache.
   await expect.poll(() => page.evaluate(async day => {
+    const key = "football-session-planner-v3";
     const bridge = window.footballScienceCentralState;
     const accepted = JSON.parse(await bridge.getSessionCentralValue());
-    return accepted?.sessions[day]?.blocks[1].goalkeeperRequirement?.count === 2 &&
-      !bridge.getSessionWorkingCopy() && !await bridge.getSessionPendingState();
-  }, date)).toBe(true);
+    const entry = JSON.parse(localStorage.getItem("football-data-safety-v1") || "{}").entries?.[key];
+    return {
+      count: accepted?.sessions[day]?.blocks[1].goalkeeperRequirement?.count,
+      working: Boolean(bridge.getSessionWorkingCopy()),
+      journal: Boolean(await bridge.getSessionPendingState()),
+      syncing: entry?.pendingCentralSync,
+      revision: entry?.serverRevision,
+    };
+  }, date)).toEqual({ count: 2, working: false, journal: false, syncing: false, revision: server.revision });
+  await expect(page.locator("[data-platform-autosave-status]")).toHaveClass(/is-saved/);
   await page.reload();
   await ready();
   await root.getByRole("button", { name: "GK mode", exact: true }).click();

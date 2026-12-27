@@ -204,20 +204,35 @@ export async function generateFrameThumbnail(videoRef, timestampMs, win = window
   const video = win.document.createElement("video");
   video.muted = true;
   video.playsInline = true;
-  video.preload = "metadata";
-  video.src = videoRef.objectUrl;
+  video.preload = "auto";
   try {
-    await waitForEvent(video, "loadedmetadata", 6000);
+    const loaded = waitForEvent(video, "loadeddata", 6000);
+    video.src = videoRef.objectUrl;
+    await loaded;
     const end = Number.isFinite(video.duration) ? Math.max(0, video.duration - 0.001) : Infinity;
-    video.currentTime = Math.min(end, timestampMs / 1000);
-    await waitForEvent(video, "seeked", 6000);
+    const target = Math.max(0, Math.min(end, timestampMs / 1000));
+    if (target !== video.currentTime) {
+      const seeked = waitForEvent(video, "seeked", 6000);
+      video.currentTime = target;
+      await seeked;
+    }
     const canvas = win.document.createElement("canvas");
     canvas.width = 240;
     canvas.height = 135;
     const context = canvas.getContext("2d");
     if (!context) return "";
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.72);
+    // A detached video can finish seeking before drawImage has a frame.
+    // Check alpha before JPEG flattens the empty canvas to opaque black.
+    for (let attempt = 0; attempt < 10; attempt++) {
+      if (attempt) await new Promise(resolve => win.setTimeout(resolve, 40));
+      if (video.seeking || video.readyState < video.HAVE_CURRENT_DATA) continue;
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      if (pixels.some((value, index) => index % 4 === 3 && value > 0)) {
+        return canvas.toDataURL("image/jpeg", 0.72);
+      }
+    }
+    return "";
   } finally {
     video.removeAttribute("src");
     video.load();

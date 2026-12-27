@@ -66,9 +66,12 @@ async function open(page, four = false, missingPrimary = "") {
   await expect.poll(() => page.locator(videoSelector).evaluate(el => el.seeking)).toBe(false);
 }
 
-async function decodedFrame(video) {
-  await expect.poll(() => video.evaluate(el => !el.seeking && el.readyState >= 2)).toBe(true);
-  return video.evaluate(el => {
+async function decodedFrame(media) {
+  await expect.poll(() => media.evaluate(el => el instanceof HTMLImageElement
+    ? el.complete && el.naturalWidth > 0
+    : !el.seeking && el.readyState >= 2)).toBe(true);
+  return media.evaluate(async el => {
+    if (el instanceof HTMLImageElement) await el.decode();
     const canvas = document.createElement("canvas");
     canvas.width = 32;
     canvas.height = 18;
@@ -254,15 +257,7 @@ test("camera popup and shortcut preserve paused match time with offset and drift
   const preview = angle(page, "tactical").locator("img");
   await expect(preview).toHaveAttribute("data-camera-frame", "6001");
   await expect(preview).toBeVisible();
-  const snapshot = await preview.evaluate(async img => {
-    await img.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = 32;
-    canvas.height = 18;
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(img, 0, 0, 32, 18);
-    return [...ctx.getImageData(0, 0, 32, 18).data];
-  });
+  const snapshot = await decodedFrame(preview);
   await angle(page, "tactical").click();
   const video = page.locator(videoSelector);
   await expect.poll(() => video.evaluate(el => el.currentTime)).toBeCloseTo(6.001, 1);
@@ -285,6 +280,27 @@ test("camera popup and shortcut preserve paused match time with offset and drift
   await expect.poll(() => video.evaluate(el => el.currentTime)).toBeCloseTo(7, 1);
   await expect(video).toHaveJSProperty("paused", true);
   expect(errors).toEqual([]);
+});
+
+test("a missed first paint does not become a cached black camera preview", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    // An offscreen video can report seeked before it supplies pixels to drawImage.
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
+      if (source instanceof HTMLVideoElement && !source.isConnected && source.currentTime > 5) {
+        CanvasRenderingContext2D.prototype.drawImage = draw;
+        window.__missedCameraFrame = true;
+        return;
+      }
+      return draw.call(this, source, ...args);
+    };
+  });
+  await camera(page).click();
+  const preview = angle(page, "tactical").locator("img");
+  await expect(preview).toBeVisible();
+  expect(await page.evaluate(() => window.__missedCameraFrame)).toBe(true);
+  expect(new Set(await decodedFrame(preview)).size).toBeGreaterThan(10);
 });
 
 test("camera shortcut keeps actual video playing and skips missing cameras", async ({ page }) => {

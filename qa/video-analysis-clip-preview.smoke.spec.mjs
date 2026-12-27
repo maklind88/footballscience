@@ -347,6 +347,89 @@ test("correct a track, measure two moving players, and rewind the 2D training ar
   await expect(field).toBeHidden();
 });
 
+test("precision drawing edits one curve or tactical zone at a time without moving the video", async ({page},info)=>{
+  await page.setViewportSize({width:1470,height:763});
+  await open(page);
+  await page.locator("[data-clip-preview-seek]").fill("500");
+  const click=name=>page.getByRole("button",{name,exact:true}).click();
+  await click("Draw");
+  const overlay=page.locator("[data-clip-drawing-overlay]");
+  const tools=page.locator("[data-clip-drawing-tools]");
+  const box=await overlay.boundingBox();
+  const at=(x,y)=>[box.x+x*box.width,box.y+y*box.height];
+  async function drag(from,to){
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(...to,{steps:6});
+    await page.mouse.up();
+  }
+  const center=async id=>{
+    const b=await overlay.locator('[data-handle="'+id+'"]').boundingBox();
+    return [b.x+b.width/2,b.y+b.height/2];
+  };
+  await click("Curved arrow");
+  await drag(at(.2,.62),at(.5,.4));
+  const curve=overlay.locator("path");
+  const original=await curve.getAttribute("d");
+  await drag(await center("bend"),at(.35,.32));
+  const bent=await curve.getAttribute("d");
+  expect(bent).not.toEqual(original);
+  await click("Bold stroke");
+  await click("Red");
+  await expect(curve).toHaveAttribute("stroke-width","5");
+  await expect(curve).toHaveAttribute("stroke","#ff5746");
+  await click("Area");
+  await click("Teal");
+  await drag(at(.58,.48),at(.8,.74));
+  await drag(await center(3),at(.76,.39));
+  await expect(overlay.locator("polygon")).toHaveCount(1);
+  await click("Select and edit");
+  await page.mouse.click(...at(.35,.32));
+  await expect(curve).toHaveAttribute("d",bent);
+  await page.keyboard.press("ArrowRight");
+  expect(await curve.getAttribute("d")).not.toEqual(bent);
+  await page.keyboard.press("Control+z");
+  await expect(curve).toHaveAttribute("d",bent);
+  await page.mouse.click(...at(.35,.32));
+  await click("Duplicate selected drawing");
+  await expect(curve).toHaveCount(2);
+  await click("Delete selected drawing");
+  await expect(curve).toHaveCount(1);
+  await click("Undo drawing");
+  await expect(curve).toHaveCount(2);
+  await click("Redo drawing");
+  await expect(curve).toHaveCount(1);
+  await drag(at(.68,.57),at(.70,.64));
+  await page.screenshot({path:info.outputPath("precision.png")});
+  await page.keyboard.press("Backspace");
+  await expect(overlay.locator("polygon")).toHaveCount(0);
+  await expect(curve).toHaveCount(1);
+  await click("Undo drawing");
+  await expect(overlay.locator("polygon")).toHaveCount(1);
+  await click("Arrow");
+  await page.keyboard.down("Shift");
+  await drag(at(.16,.76),at(.4,.72));
+  await page.keyboard.up("Shift");
+  const line=overlay.locator("line");
+  expect(await line.getAttribute("y2")).toBe(await line.getAttribute("y1"));
+  await click("Undo drawing");
+  await expect(line).toHaveCount(0);
+  const before=await tools.boundingBox();
+  await click("Move drawing toolbar");
+  expect((await tools.boundingBox()).y).toBeGreaterThan(before.y);
+  for (const [width,height] of [[390,844],[320,700],[844,390]]) {
+    await page.setViewportSize({width,height});
+    await expect.poll(async()=>{
+      const b=await tools.boundingBox();
+      return b.x>=0 && b.y>=0 && b.x+b.width<=width && b.y+b.height<=height;
+    }).toBe(true);
+    await page.screenshot({path:info.outputPath("precision-"+width+".png")});
+  }
+  await click("Done drawing");
+  await expect(overlay.locator("[data-handle]")).toHaveCount(0);
+  await expect(page.locator(preview)).toHaveJSProperty("currentTime",1.5);
+});
+
 test("a drawing frame holds once in real seconds, rearms on rewind and releases early with Space", async ({ page }) => {
   await open(page);
   const video = page.locator(preview);

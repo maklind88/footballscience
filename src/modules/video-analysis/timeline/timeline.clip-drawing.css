@@ -13,8 +13,12 @@
   stroke-linejoin: round;
   filter: drop-shadow(0 1px 2px #000);
 }
-.video-analysis-clip-drawing .is-spotlight { fill: none; stroke-width: 2.5; }
-.video-analysis-clip-drawing.is-drawing { pointer-events: auto; touch-action: none; cursor: crosshair; }
+.video-analysis-clip-drawing .is-spotlight { fill: none; }
+.video-analysis-clip-drawing.is-selecting { cursor: default; }
+.video-analysis-clip-drawing [data-handle] { fill: white; stroke: #13262a; stroke-width: 2; cursor: grab; }
+.video-analysis-clip-drawing [data-handle="bend"] { fill: #61efce; }
+.video-analysis-clip-drawing.is-drawing { pointer-events: auto; touch-action: none; }
+.video-analysis-clip-drawing.is-drawing:not(.is-selecting) { cursor: crosshair; }
 .video-analysis-clip-editor .video-analysis-clip-editor__tools [data-clip-drawing-toggle][aria-expanded="true"] {
   color: #52360c;
   background: #fff0c4;
@@ -40,7 +44,9 @@
   border: 1px solid #53626c;
   border-radius: 8px;
   color: #eff4f6;
-  background: #192127;
+  background: #141e22;
+  outline: none;
+  user-select: none;
   box-shadow: 0 3px 12px #0006;
 }
 .video-analysis-clip-drawing__tools[hidden] { display: none; }
@@ -136,7 +142,24 @@
 }
 .video-analysis-clip-editor .video-analysis-clip-drawing__tools button:disabled { color: #a7b2b9; }
 .video-analysis-clip-editor .video-analysis-clip-drawing__tools button:focus-visible { outline: 2px solid #9dd3ff; outline-offset: -2px; }
-.video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-clip-drawing-done] { background: #2c3943; }
+.video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-clip-drawing-done] { background: #97ebcc; color: #072e25; }
+.video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-clip-drawing-done]:enabled:hover { background: #c6fae8; }
+.video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-clip-drawing-grip] {
+  width: 23px; cursor: grab; touch-action: none; color: #9dafb6;
+}
+.video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-clip-drawing-grip]:active { cursor: grabbing; }
+.video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-clip-drawing-tool="curve"] svg { transform: rotate(-26deg); }
+.video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-clip-drawing-delete]:enabled:hover { color: #ffafa4; background: #552c2c; }
+.video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-drawing-weight] { width: 29px; }
+.video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-drawing-weight] i {
+  display: block; background: currentColor; width: 17px; border-radius: 3px;
+}
+.video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-drawing-weight][aria-pressed=true] {
+  color: #9af1d6; background: #28453f;
+}
+.video-analysis-clip-drawing__tools.is-docked-low .fs-follow-status { top:auto; bottom:calc(100% + 5px); }
+.video-analysis-clip-editor .video-analysis-clip-drawing__tools button { border-radius: 5px; }
+.video-analysis-clip-editor .video-analysis-clip-drawing__tools button:disabled { opacity: .45; }
 .video-analysis-clip-editor .fs-track-options { gap: 3px; }
 .video-analysis-clip-editor .video-analysis-clip-drawing__tools .fs-track-options button[data-clear-ball] {
   width: 26px; min-width: 26px; padding: 0;
@@ -158,6 +181,10 @@
   }
   .video-analysis-clip-editor .video-analysis-clip-drawing__pause { gap: 4px; padding-inline: 4px; }
   .video-analysis-clip-editor .fs-follow-status:not([hidden]) { position: fixed; top: 48px; left: 8px; }
+  .video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-clip-drawing-done] {
+    position: sticky; right: 0; order: -1;
+  }
+  .video-analysis-clip-drawing__tools.is-docked-low .fs-follow-status:not([hidden]) { top:auto; bottom:48px; }
 }
 .video-analysis-clip-drawing__track { position: relative; display: grid; min-width: 0; }
 .video-analysis-clip-drawing__marks { position: absolute; inset: 0 7px; pointer-events: none; }
@@ -175,8 +202,23 @@
   .video-analysis-clip-editor .video-analysis-clip-drawing__tools button { width: 32px; }
   .video-analysis-clip-drawing__time { font-size: 11px; }
 }
+@media (max-width: 560px) {
+  .video-analysis-clip-drawing__tools > :first-child { order:-2; }
+  .video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-clip-drawing-done] { order:-1; }
+  .video-analysis-clip-editor .video-analysis-clip-drawing__tools button { width: 29px; height: 31px; min-height: 0; }
+  .video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-clip-drawing-tool="track"] {
+    width: auto; min-width: 42px; padding: 0 5px; font-size: 12px;
+  }
+}
 @media (max-width: 380px) {
-  .video-analysis-clip-editor .video-analysis-clip-drawing__pause { flex-direction: column; gap: 0; }
+  .video-analysis-clip-editor .video-analysis-clip-drawing__tools button { width: 26px; }
+  .video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-clip-drawing-grip] { width: 19px; }
+  .video-analysis-clip-editor .video-analysis-clip-drawing__tools [data-clip-drawing-tool="track"] { min-width: 0; padding: 0 4px; }
+  .video-analysis-clip-drawing__tools > :first-child { gap:0; }
+  .video-analysis-clip-drawing__tools { gap:2px; padding:3px; }
+  .video-analysis-clip-editor .video-analysis-clip-drawing__pause { font-size:11px; padding-inline:1px; gap:2px; }
+  .video-analysis-clip-editor .video-analysis-clip-drawing__pause select { width:52px; }
+  .video-analysis-clip-drawing__time { min-width:6ch; font-size:10px; }
 }
 .video-analysis-clip-editor.is-presenting .video-analysis-clip-editor__tools > :not(.video-analysis-clip-editor__close) {
   display: none;

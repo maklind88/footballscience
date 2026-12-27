@@ -38,7 +38,8 @@ async function drawOnClip(page, review, tool, offsetMs, { finished = true } = {}
   await page.mouse.move(box.x + box.width * .53, box.y + box.height * .42, { steps: 8 });
   await page.mouse.up();
   const atMs = await preview.evaluate(video => Math.round(video.currentTime * 1000));
-  await expect(overlay.locator(tool === "Spotlight" ? ".is-spotlight" : "line")).toHaveCount(1);
+  const selector = tool === "Spotlight" ? ".is-spotlight" : tool==="Curved arrow" ? "path" : "line";
+  await expect(overlay.locator(selector)).toHaveCount(1);
   if (finished) await draw.click();
   return atMs;
 }
@@ -99,7 +100,7 @@ test("Seattle High Press clips go from Timeline to one saved, playable playlist 
   const pairToggle = review.getByRole("button", { name: "Follow two players" });
   await pairToggle.click();
   await expect(review.locator("[data-player-pair-status]")).toHaveText("Player 1 / 2");
-  const drawingTimes = [await drawOnClip(page, review, "Arrow", 900)];
+  const drawingTimes = [await drawOnClip(page, review, "Curved arrow", 900)];
   await expect(pairToggle).toHaveAttribute("aria-pressed", "false");
   await expect(review.locator("[data-player-pair]")).not.toBeVisible();
   await queue.nth(1).click();
@@ -160,6 +161,7 @@ test("Seattle High Press clips go from Timeline to one saved, playable playlist 
   const savedRow = writes.at(-1).body.timeline.rows.find(item => item.label === name);
   expect(savedRow.clipIds).toEqual(order);
   expect(savedRow.query.clipEdits[order[1]].drawings[0]).toMatchObject({ color: "teal", pauseSeconds: 2 });
+  expect(savedRow.query.clipEdits[order[0]].drawings[0].geometry).toMatchObject({ qx:expect.any(Number), qy:expect.any(Number) });
   expect(savedRow.query.clipEdits[order[0]]).toMatchObject({ endMs: 568000, note: "Watch the press trigger.", miniGamePrincipleIds: ["trigger"] });
   for (const [index, tool] of ["arrow", "spotlight", "line"].entries()) {
     expect(savedRow.query.clipEdits[order[index]].drawings).toMatchObject([{ tool, atMs: drawingTimes[index], sourceId: registeredMp4Source(media) }]);
@@ -219,7 +221,11 @@ test("Seattle High Press clips go from Timeline to one saved, playable playlist 
       .toEqual({ at: atMs, paused: true, seeking: false });
     await expect(review.locator("[data-clip-drawing-overlay]").locator(["polyline", ".is-spotlight", "line"][index])).toHaveCount(1);
     if (index === 1) await expect(spot).toHaveAttribute("stroke", "#08dfd2");
-    if (!index) await page.screenshot({ path: info.outputPath("seattle-present-drawing.png") });
+    if (!index) {
+      await expect(review.locator("[data-clip-drawing-overlay] path")).toHaveAttribute("d",/Q/);
+      await expect(review.locator("[data-handle]")).toHaveCount(0);
+      await page.screenshot({ path: info.outputPath("seattle-present-drawing.png") });
+    }
     await preview.evaluate(video => { video.playbackRate = 4; });
     if (!index) await page.keyboard.press("Space");
     else if (index === 1) {

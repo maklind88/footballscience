@@ -49,7 +49,10 @@ test("saved playlist edits reach the real Companion; MP4 freezes with drawings, 
     const videoRef = { file, localVideoIdentifier };
     const sources = new Map([[sourceKey(clip), { sourceDurationMs: 6000, sourceId: crypto.randomUUID(), videoRef }]]);
     const [item, plain] = preparePlaylistDelivery({ title: "Review", items: [
-      { clip, edits: { drawings: shapes(localVideoIdentifier) } }, { clip: { ...clip, id: crypto.randomUUID() } },
+      { clip, edits: { drawings: [...shapes(localVideoIdentifier),
+        { sourceId:localVideoIdentifier,tool:"arrow",atMs:2000,weight:"bold",geometry:{x1:20,y1:88,x2:80,y2:88,qx:50,qy:52} },
+        { sourceId:localVideoIdentifier,tool:"area",atMs:2000,weight:"bold",geometry:{x1:67,y1:85,x2:91,y2:96,x3:85,y3:80,x4:66,y4:94} },
+      ] } }, { clip: { ...clip, id: crypto.randomUUID() } },
     ] }, sources, [{ id: "test" }], "");
     assert.equal(item.pauseMs, 3000);
     assert.equal(plain.pauseMs, undefined);
@@ -74,6 +77,8 @@ test("saved playlist edits reach the real Companion; MP4 freezes with drawings, 
     const pixel = (buffer, x, y) => buffer[(640 * y + x) * 3];
     assert.ok(pixel(paused, 320, 270) > 175);
     assert.ok(pixel(paused, 320, 216) > 165);
+    assert.ok(pixel(paused, 320, 252) > 175, "The player export includes the curved run at its apex");
+    assert.ok(pixel(paused, 486, 297) > 175, "The player export includes the slanted zone edge");
     const spotlight = frame(5.3);
     assert.ok(pixel(spotlight, 320, 270) - pixel(spotlight, 100, 270) > 35);
     assert.ok(difference(spotlight, frame(5.8)) < 1);

@@ -1,23 +1,26 @@
 import { clipDrawingColors, drawingColor, drawingPauseSeconds, normalizeClipDrawings } from "../timeline/timeline.clip-drawing.model.js";
 import { manifestSha256 } from "./mediaProductionService.js";
+import { lineVertices, zoneVertices } from "../timeline/clipDrawingGeometry.js";
 
-function primitive({ geometry, color, tool }, startMs, endMs) {
+function primitive({ geometry, color, tool, weight }, startMs, endMs) {
   const spotlight = tool === "spotlight";
-  const style = { color: clipDrawingColors[drawingColor(color)], opacity: 1, fillOpacity: 0, lineWidth: spotlight ? 3 : 2 };
+  const lineWidth = weight === "fine" ? 1 : weight === "bold" ? 4 : spotlight ? 3 : 2;
+  const style = { color: clipDrawingColors[drawingColor(color)], opacity: 1, fillOpacity: 0, lineWidth };
   if (spotlight) {
     const { cx, cy, rx, ry } = geometry;
     return { type: "spotlight", center: { x: cx / 100, y: cy / 100 }, radiusX: rx / 100, radiusY: ry / 100, style, startMs, endMs };
   }
-  const { x1, x2, y1, y2 } = geometry;
+  const fraction = ({x,y}) => ({x:x/100,y:y/100});
   // The installed Companion accepts closed polylines for paused drawings.
   if (tool === "area" || tool === "circle") {
     const { cx, cy, rx, ry } = geometry;
-    const vertices = tool === "area" ? [[x1,y1],[x2,y1],[x2,y2],[x1,y2],[x1,y1]]
+    const vertices = tool === "area" ? zoneVertices(geometry).map(p=>[p.x,p.y])
       : Array.from({length: 41}, (_, i) => [cx + rx*Math.cos(i*Math.PI/20), cy + ry*Math.sin(i*Math.PI/20)]);
+    if (tool === "area") vertices.push(vertices[0]);
     const points = vertices.map(([x,y]) => ({ x: Math.max(0,Math.min(1,x/100)), y: Math.max(0,Math.min(1,y/100)) }));
     return { type: "line", points, arrow: false, style, startMs, endMs };
   }
-  return { type: "line", points: [{ x: x1 / 100, y: y1 / 100 }, { x: x2 / 100, y: y2 / 100 }],
+  return { type: "line", points: lineVertices(geometry).map(fraction),
     arrow: tool === "arrow", style, startMs, endMs };
 }
 

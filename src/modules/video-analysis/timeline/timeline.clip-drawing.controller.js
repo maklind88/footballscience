@@ -6,7 +6,10 @@ import { localFrames } from "../services/fsVisionEngine.js";
 import { ballOverlay, visionReplayFrame } from "./timeline.vision-scene.js";
 import { followMarkedPlayers, freshPeers } from "./timeline.clip-group-follow.js";
 import { createClipPitch } from "./timeline.clip-pitch.js";
-import { clipDrawingMarkup } from "./timeline.clip-drawing.view.js";
+import { clipDrawingMarkup, selectionMarkup } from "./timeline.clip-drawing.view.js";
+import { bow, snapEnd } from "./clipDrawingGeometry.js";
+import { shapeEditor, positionDrawingToolbar } from "./clipDrawingEditor.js";
+import { drawingHistory } from "./clipDrawingHistory.js";
 
 const sameFrame = (drawing, atMs) => Math.abs(drawing.atMs - atMs) <= 17;
 
@@ -38,8 +41,7 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
   const pitch = createClipPitch({dialog,video,getSourceId,refresh:paint,signal:events.signal});
   let tool = "arrow";
   let color = "yellow";
-  let cleared = null;
-  const redos = [];
+  let weight = "regular";
   let job = null;
   let batch = null;
   let animation;
@@ -61,7 +63,9 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
   const drawingsForSource = sourceId => sourceId
     ? getDrawings().filter(drawing => drawing.sourceId === sourceId && durationHas(drawing.atMs)) : [];
   const onCurrentFrame = item => item.sourceId === getSourceId() && durationHas(item.atMs) && sameFrame(item, atFrame());
-  const canRestore = () => cleared && onCurrentFrame(cleared) && cleared.after === JSON.stringify(getDrawings());
+  const history = drawingHistory(getDrawings, changeDrawings, onCurrentFrame, () => ({atMs:atFrame(), sourceId:getSourceId()}));
+  const editor = shapeEditor({controls, getDrawings, history, current:onCurrentFrame, redraw:paint, listen, getRect:()=>rect});
+  positionDrawingToolbar(controls,listen,events.signal);
 
   function paintMarkers(moments, range, tracks) {
     const markup = range ? moments.map(atMs => {
@@ -93,6 +97,8 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
       toggle.title = !sourceId ? "Connect the original video to draw" : "Draw";
     }
     svg.classList.toggle("is-drawing", editing);
+    svg.classList.toggle("is-selecting", editing && tool==="select");
+    const selection=editor.paint(visible,editing,tool,weight);
     paintMarkers(moments, range, tracks);
     if (controls) {
       controls.hidden = !open;
@@ -114,35 +120,35 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
       svg.classList.toggle("is-adjusting", adjusting);
       if (visible.length) duration.value = String(drawingPauseSeconds(visible[0].pauseSeconds));
       clear.disabled = !editing || !still.length;
-      undo.disabled = clear.disabled && !(editing && canRestore());
-      redo.disabled = !editing || !redos.length || !onCurrentFrame(redos.at(-1))
-        || redos.at(-1).expected !== JSON.stringify(getDrawings());
+      undo.disabled = !editing || !history.canUndo();
+      redo.disabled = !editing || !history.canRedo();
       for (const button of colors) {
         button.disabled = !editing;
-        button.setAttribute("aria-pressed", String(button.dataset.clipDrawingColor === color));
+        button.setAttribute("aria-pressed", String(button.dataset.clipDrawingColor === (editor.style()?.color || color)));
       }
       const elapsed = range ? Math.max(0, (atMs - range.start) / 1000) : 0;
       time.textContent = `${elapsed.toFixed(2)} s`;
       previous.disabled = !navigating || !moments.some(moment => moment < atMs);
       next.disabled = !navigating || !moments.some(moment => moment > atMs);
       for (const button of toolButtons) {
-        button.disabled = !editing || (getDrawings().length >= MAX_CLIP_DRAWINGS && button.dataset.clipDrawingTool !== "track");
+        button.disabled = !editing || (getDrawings().length >= MAX_CLIP_DRAWINGS && !["track","select"].includes(button.dataset.clipDrawingTool));
         button.setAttribute("aria-pressed", String(button.dataset.clipDrawingTool === tool));
       }
     }
-    if (drag && editing && drag.geometry) visible.push({ tool, color:drag.hit?.item.color || color, geometry: drag.geometry });
+    if (drag && editing && drag.geometry) visible.push({ tool:tool==="curve" ? "arrow" : tool,
+      weight:tool==="track" ? "regular" : weight, color:drag.hit?.item.color || color, geometry: drag.geometry });
     if (job?.item && hasFrame) visible.push(job.item);
     const replaced = drag?.geometry ? drag.hit?.item : job?.original;
-    renderOverlay(visible,hasFrame ? tracks : [],atMs,replaced);
+    renderOverlay(visible,hasFrame ? tracks : [],atMs,replaced,selection);
   }
 
-  function renderOverlay(visible,tracks,atMs,replaced) {
+  function renderOverlay(visible,tracks,atMs,replaced,selection) {
     const {active,hidden}=tracksAt(tracks,atMs,replaced);
     const target=!video.seeking && video.readyState>=2 && durationHas(atMs) ? currentBall() : null;
     const marker=target && trackAt(target,atMs);
     const extra = pitch?.render(active,rect,hidden,target,atMs) || "";
     const markup = rect && (visible.length || active.length || marker)
-      ? clipDrawingMarkup([...visible,...active], rect)+extra+ballOverlay(marker,rect) : "";
+      ? clipDrawingMarkup([...visible,...active], rect)+extra+ballOverlay(marker,rect)+selectionMarkup(selection,rect) : "";
     if (markup !== lastMarkup) { svg.innerHTML = markup; lastMarkup = markup; }
   }
 
@@ -208,13 +214,10 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
       const {points}=tracked;
       const result = original ? adjustTrack(original, tracked) : tracked;
       if (!result) throw new Error("Cannot adjust this track. Choose an earlier frame.");
-      redos.length = 0;
-      changeDrawings(original ? before.map(entry => entry===original ? result : entry)
+      history.commit(original ? before.map(entry => entry===original ? result : entry)
         : [...before.slice(0,before.length-peers.length),...tracks]);
       const after=JSON.stringify(getDrawings());
       batch=original ? null : {after,count:tracks.length,durationMs,vision};
-      cleared = original || peers.length ? {sourceId:item.sourceId, atMs:item.atMs, before, after,
-        previous:peers.length ? cleared : null} : null;
       adjusting = false;
       job = null;
       report(lost ? `Track lost after ${(points.at(-1)[0]/1000).toFixed(1)} s` : "");
@@ -255,7 +258,14 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
 
   function updateDrag(event) {
     if (drag?.id !== event.pointerId) return;
-    const point = pointerPercent(event, svg);
+    let point = pointerPercent(event, svg);
+    if (drag.shape) {
+      if (Math.hypot(event.clientX-drag.x,event.clientY-drag.y)>2 || drag.moved) {
+        drag.moved=true;
+        editor.drag(drag.shape,point,event.shiftKey);
+      }
+      return;
+    }
     if (drag.hit) {
       const {geometry} = drag.hit;
       const clamp = n => Math.min(100,Math.max(0,n));
@@ -272,7 +282,9 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
     if (Math.hypot(point.x - drag.start.x, point.y - drag.start.y) < .75 && tool !== "spotlight") {
       drag.geometry = null;
     } else {
+      if (event.shiftKey && ["line","arrow","curve"].includes(tool)) point=snapEnd(drag.start,point,rect);
       drag.geometry = geometryFromDrag(tool === "spotlight" ? tool : "arrow", drag.start, point);
+      if (tool==="curve") drag.geometry=bow(drag.geometry,rect);
       if (tool === "area" && (Math.abs(point.x-drag.start.x)<.3 || Math.abs(point.y-drag.start.y)<.3)) drag.geometry = null;
     }
   }
@@ -292,7 +304,8 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
     const pauseSeconds = drawingPauseSeconds(Number(duration.value));
     const drawings = getDrawings();
     if (drawings.some(onCurrentFrame)) {
-      changeDrawings(drawings.map(item => onCurrentFrame(item) ? { ...item, pauseSeconds } : item));
+      history.commit(drawings.map(item => onCurrentFrame(item) && item.tool!=="track" ? { ...item, pauseSeconds } : item));
+      paint();
     }
   });
   listen(controls, "click", event => {
@@ -303,7 +316,7 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
       return;
     }
     const button = event.target.closest("[data-clip-drawing-tool]");
-    if (button) { drag = null; adjusting = pickingBall = false; tool = button.dataset.clipDrawingTool; report(""); paint(); }
+    if (button) { editor.reset(); drag = null; adjusting = pickingBall = false; tool = button.dataset.clipDrawingTool; report(""); paint(); }
     if(event.target.closest("[data-track-ball]") && !ballButton.disabled){
       drag=null;
       adjusting=false;
@@ -321,35 +334,25 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
       drag = null; pickingBall=false; adjusting = !adjusting; report(""); paint();
     }
     const swatch = event.target.closest("[data-clip-drawing-color]");
-    if (swatch) { drag = null; color = swatch.dataset.clipDrawingColor; paint(); }
+    if (swatch) { drag = null; color = swatch.dataset.clipDrawingColor; editor.update({color}); paint(); }
+    const stroke=event.target.closest("[data-drawing-weight]");
+    if (stroke) { drag=null; weight=stroke.dataset.drawingWeight; editor.update({weight}); paint(); }
     if (event.target.closest("[data-clip-drawing-clear]") && !clear.disabled) {
       drag = null;
       const before = getDrawings();
-      redos.length = 0;
-      changeDrawings(before.filter(item => !onCurrentFrame(item)));
-      cleared = { sourceId: getSourceId(), atMs: atFrame(), before, after: JSON.stringify(getDrawings()) };
+      editor.reset();
+      history.commit(before.filter(item => !onCurrentFrame(item)));
       paint();
     }
     if (event.target.closest("[data-clip-drawing-undo]") && !undo.disabled) {
       drag = null;
-      const drawings = getDrawings();
-      if (canRestore()) {
-        redos.push({ ...cleared, drawings, expected: JSON.stringify(cleared.before) });
-        changeDrawings(cleared.before);
-        cleared = cleared.previous || null;
-      } else {
-        const index = drawings.findLastIndex(onCurrentFrame);
-        if (index >= 0) {
-          changeDrawings(drawings.filter((_, i) => i !== index));
-          redos.push({ ...drawings[index], drawings, expected: JSON.stringify(getDrawings()) });
-        }
-      }
+      editor.reset();
+      history.undo();
       paint();
     }
     if (event.target.closest("[data-clip-drawing-redo]") && !redo.disabled) {
-      const entry = redos.pop();
-      if (entry.before) cleared = entry;
-      changeDrawings(entry.drawings);
+      editor.reset();
+      history.redo();
       paint();
     }
     const jump = event.target.closest("[data-clip-drawing-jump]");
@@ -365,9 +368,20 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
   });
   listen(svg, "pointerdown", event => {
     if (!svg.classList.contains("is-drawing") || drag || event.button !== 0) return;
-    if (!adjusting && !pickingBall && getDrawings().length >= MAX_CLIP_DRAWINGS) return report("Drawing limit reached.");
     event.preventDefault();
     const start = pointerPercent(event,svg);
+    if (tool!=="track") {
+      controls.focus({preventScroll:true});
+      const shape=editor.pick(start,tool);
+      if (shape) {
+        svg.setPointerCapture(event.pointerId);
+        drag={id:event.pointerId, shape, x:event.clientX, y:event.clientY, sourceId:getSourceId(), atMs:atFrame()};
+        paint();
+        return;
+      }
+      if (tool==="select") return paint();
+    }
+    if (!adjusting && !pickingBall && getDrawings().length >= MAX_CLIP_DRAWINGS) return report("Drawing limit reached.");
     if(pickingBall){
       pickingBall=false;
       const geometry={cx:start.x,cy:start.y,rx:0,ry:0};
@@ -382,18 +396,20 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
   listen(svg, "pointerup", event => {
     if (drag?.id !== event.pointerId) return;
     updateDrag(event);
-    const { geometry, atMs, sourceId, hit } = drag;
+    const { geometry, atMs, sourceId, hit, shape } = drag;
     drag = null;
-    if (geometry && sourceId && sourceId === getSourceId() && atMs === atFrame() && canDraw()) {
+    const valid = sourceId && sourceId === getSourceId() && atMs === atFrame() && canDraw() && video.paused && !video.seeking && open;
+    if (shape) editor.finish(shape,valid);
+    if (geometry && valid) {
       if (tool === "track") return void follow({ tool, color:hit ? hit.item.color : color, geometry, sourceId, atMs }, hit?.item);
-      redos.length = 0;
       const drawings = getDrawings();
       const frame = drawings.find(onCurrentFrame)?.atMs ?? atMs;
-      changeDrawings([...drawings, { tool, color, geometry, sourceId, atMs: frame, pauseSeconds: Number(duration.value) }]);
+      history.commit([...drawings, { tool:tool==="curve" ? "arrow" : tool, color, weight, geometry, sourceId, atMs: frame, pauseSeconds: Number(duration.value) }]);
+      editor.selectLast();
     }
     paint();
   });
-  listen(svg, "lostpointercapture", () => { drag = null; paint(); });
+  listen(svg, "lostpointercapture", () => { drag = null; editor.cancel(); paint(); });
   for (const event of ["play", "emptied", "error"]) listen(video, event, () => { dismiss(); paint(); });
   listen(video, "play", playTracks);
   listen(video,"emptied",()=>{ball=null;});

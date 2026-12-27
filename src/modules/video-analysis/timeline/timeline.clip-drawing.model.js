@@ -3,6 +3,8 @@ import { MAX_REACQUIRE_MS } from "../services/occlusionReturn.js";
 export const clipDrawingTools = Object.freeze(["arrow", "line", "circle", "area", "spotlight", "track"]);
 export const clipDrawingColors = Object.freeze({ yellow: "#ffdf65", white: "#ffffff", teal: "#08dfd2", red: "#ff5746" });
 export const drawingColor = key => typeof key === "string" && Object.hasOwn(clipDrawingColors, key) ? key : "yellow";
+export const drawingWeights = Object.freeze({ fine: 2, regular: 3, bold: 5 });
+export const drawingWeight = key => key === "fine" || key === "bold" ? key : "regular";
 export const MAX_CLIP_DRAWINGS = 24;
 export const drawingPauseOptions = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30]);
 export const DEFAULT_DRAWING_PAUSE = 3;
@@ -105,6 +107,10 @@ export function normalizeClipDrawings(value) {
     const round = ["spotlight", "circle", "track"].includes(drawing.tool);
     const keys = round ? ["cx", "cy", "rx", "ry"] : ["x1", "y1", "x2", "y2"];
     const geometry = drawing.geometry;
+    // Keep the original diagonal/endpoints as a readable fallback for old clients.
+    const extra = drawing.tool === "area" ? ["x3","y3","x4","y4"]
+      : ["arrow","line"].includes(drawing.tool) ? ["qx","qy"] : [];
+    if (extra.every(key => Number.isFinite(geometry?.[key]) && geometry[key] >= 0 && geometry[key] <= 100)) keys.push(...extra);
     if (!geometry || !keys.every(key => Number.isFinite(geometry[key]) && geometry[key] >= 0 && geometry[key] <= 100)
       || (round && (!geometry.rx || !geometry.ry))) continue;
     const points = drawing.tool === "track" ? normalizeTrack(drawing.points) : null;
@@ -113,6 +119,7 @@ export function normalizeClipDrawings(value) {
     const pauseSeconds = drawingPauseSeconds(drawing.pauseSeconds);
     drawings.push({ tool: drawing.tool, sourceId: drawing.sourceId, atMs: drawing.atMs,
       ...(color !== "yellow" ? { color } : {}),
+      ...(drawing.tool !== "track" && drawingWeight(drawing.weight) !== "regular" ? { weight:drawing.weight } : {}),
       ...(points ? { points } : {}),
       ...(pauseSeconds !== DEFAULT_DRAWING_PAUSE ? { pauseSeconds } : {}),
       geometry: Object.fromEntries(keys.map(key => [key, Math.round(geometry[key] * 1000) / 1000])) });

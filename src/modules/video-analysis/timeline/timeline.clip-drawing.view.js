@@ -1,7 +1,9 @@
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
-import { clipDrawingColors, clipDrawingTools, drawingColor, drawingPauseOptions, DEFAULT_DRAWING_PAUSE } from "./timeline.clip-drawing.model.js";
+import { clipDrawingColors, drawingColor, drawingWeights, drawingWeight, drawingPauseOptions, DEFAULT_DRAWING_PAUSE } from "./timeline.clip-drawing.model.js";
+import { handles, zoneVertices } from "./clipDrawingGeometry.js";
 
-const icons = { arrow: "arrowUpRight", spotlight: "focus", line: "minus", circle: "circle", area: "square" };
+const icons = { select:"mousePointer2", arrow:"arrowUpRight", curve:"redo", line:"minus", circle:"circle", area:"square", spotlight:"focus" };
+const titles = {select:"Select and edit",curve:"Curved arrow"};
 const toolButton = (key, label, icon, attrs = "") =>
   `<button type="button" data-clip-drawing-${key} aria-label="${label}" title="${label}" ${attrs}>${playerHeaderIcon(icon)}</button>`;
 
@@ -11,17 +13,27 @@ export function renderClipDrawToggle() {
 
 export function renderClipDrawingOverlay(canEdit) {
   return `<svg xmlns="http://www.w3.org/2000/svg" class="video-analysis-clip-drawing" data-clip-drawing-overlay aria-hidden="true"></svg>
-    ${canEdit ? `<div id="clip-drawing-tools" class="video-analysis-clip-drawing__tools" data-clip-drawing-tools role="group" aria-label="Drawing tools" hidden>
+    ${canEdit ? `<div id="clip-drawing-tools" class="video-analysis-clip-drawing__tools" tabindex="-1" data-clip-drawing-tools role="group" aria-label="Drawing tools" hidden>
       <div class="video-analysis-clip-drawing__group" role="group" aria-label="Shapes">
-        ${clipDrawingTools.map(tool => tool === "track"
-          ? '<button type="button" data-clip-drawing-tool="track" title="Click a player or drag around them to follow" aria-pressed="false">Track</button>'
-          : toolButton(`tool="${tool}"`, tool[0].toUpperCase() + tool.slice(1), icons[tool], 'aria-pressed="false"')).join("")}
+        ${toolButton("grip", "Move drawing toolbar", "gripVertical")}
+        ${Object.entries(icons).map(([tool,icon]) => toolButton(`tool="${tool}"`, titles[tool] || tool[0].toUpperCase()+tool.slice(1), icon, 'aria-pressed="false"')).join("")}
+        <button type="button" data-clip-drawing-tool="track" title="Click a player or drag around them to follow" aria-pressed="false">Track</button>
+      </div>
+      <div class="video-analysis-clip-drawing__group" role="group" aria-label="Selected drawing" data-shape-actions hidden>
+        ${toolButton("copy", "Duplicate selected drawing", "copy")}
+        ${toolButton("delete", "Delete selected drawing", "trash2")}
       </div>
       <div class="video-analysis-clip-drawing__group" role="group" aria-label="Drawing color">
         ${Object.entries(clipDrawingColors).map(([key, hex]) => {
           const label = key[0].toUpperCase() + key.slice(1);
           return `<button type="button" data-clip-drawing-color="${key}" aria-label="${label}" title="${label}"
             aria-pressed="false"><span style="background:${hex}"></span></button>`;
+        }).join("")}
+      </div>
+      <div class="video-analysis-clip-drawing__group" role="group" aria-label="Stroke width" data-drawing-weights>
+        ${Object.entries(drawingWeights).map(([weight,width])=>{
+          const name=weight[0].toUpperCase()+weight.slice(1)+" stroke";
+          return `<button type="button" data-drawing-weight="${weight}" title="${name}" aria-label="${name}" aria-pressed="false"><i style="height:${width}px"></i></button>`;
         }).join("")}
       </div>
       <label class="video-analysis-clip-drawing__group video-analysis-clip-drawing__pause" data-drawing-static>
@@ -46,7 +58,7 @@ export function renderClipDrawingOverlay(canEdit) {
       <div class="video-analysis-clip-drawing__group" role="group" aria-label="Annotations">
         ${toolButton("undo", "Undo drawing", "undo2")}
         ${toolButton("redo", "Redo drawing", "redo2")}
-        ${toolButton("clear", "Clear drawings on this frame", "trash2")}
+        ${toolButton("clear", "Clear drawings on this frame", "eraser")}
       </div>
       <div class="video-analysis-clip-drawing__group" role="group" aria-label="Drawing moments">
         ${toolButton('jump="previous"', "Previous drawing", "chevronLeft")}
@@ -58,6 +70,12 @@ export function renderClipDrawingOverlay(canEdit) {
     </div>` : ""}`;
 }
 
+export function selectionMarkup(item,rect) {
+  if (!item || !rect) return "";
+  return handles(item).map(({x,y,id}) =>
+    `<circle data-handle="${id}" cx="${x*rect.width/100}" cy="${y*rect.height/100}" r="5"/>`).join("");
+}
+
 export function clipDrawingMarkup(drawings, rect) {
   const x = value => Number((value * rect.width / 100).toFixed(3));
   const y = value => Number((value * rect.height / 100).toFixed(3));
@@ -67,16 +85,23 @@ export function clipDrawingMarkup(drawings, rect) {
   const dim = spotlights.length ? `<defs><mask id="clip-drawing-spotlight-mask" maskUnits="userSpaceOnUse" x="0" y="0" ${fullRect}>
     <rect ${fullRect} fill="white"/>${spotlights.map(item => ellipse(item.geometry, 'fill="black" stroke="none"')).join("")}
     </mask></defs><rect ${fullRect} fill="black" opacity=".46" mask="url(#clip-drawing-spotlight-mask)"/>` : "";
-  return dim + drawings.map(({ tool, geometry, color }) => {
-    const stroke = `stroke="${clipDrawingColors[drawingColor(color)]}"`;
+  return dim + drawings.map(({ tool, geometry, color, weight }) => {
+    const width = drawingWeights[drawingWeight(weight)];
+    const stroke = `stroke="${clipDrawingColors[drawingColor(color)]}" stroke-width="${width}"`;
     if (tool === "spotlight") return ellipse(geometry, `class="is-spotlight" ${stroke}`);
     if (tool === "circle" || tool === "track") return ellipse(geometry, stroke);
     const x1 = x(geometry.x1), y1 = y(geometry.y1), x2 = x(geometry.x2), y2 = y(geometry.y2);
+    if (tool === "area" && geometry.x3 != null) {
+      const points=zoneVertices(geometry).map(p=>x(p.x)+","+y(p.y)).join(" ");
+      return `<polygon points="${points}" ${stroke} fill="${clipDrawingColors[drawingColor(color)]}" fill-opacity=".16"/>`;
+    }
     if (tool === "area") return `<rect x="${Math.min(x1,x2)}" y="${Math.min(y1,y2)}" width="${Math.abs(x2-x1)}" height="${Math.abs(y2-y1)}" ${stroke} fill="${clipDrawingColors[drawingColor(color)]}" fill-opacity=".16"/>`;
-    const line = `<line ${stroke} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+    const qx = geometry.qx == null ? x1 : x(geometry.qx), qy = geometry.qy == null ? y1 : y(geometry.qy);
+    const line = geometry.qx == null ? `<line ${stroke} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`
+      : `<path ${stroke} d="M${x1} ${y1} Q${qx} ${qy} ${x2} ${y2}"/>`;
     if (tool !== "arrow") return line;
-    const angle = Math.atan2(y2 - y1, x2 - x1);
-    const size = Math.min(Math.max(13, rect.width * .015), Math.hypot(x2 - x1, y2 - y1) * .65);
+    const angle = qx===x2 && qy===y2 ? Math.atan2(y2-y1,x2-x1) : Math.atan2(y2-qy,x2-qx);
+    const size = Math.min(Math.max(10+width*1.5, rect.width * .015), Math.hypot(x2 - x1, y2 - y1) * .65);
     const wing = direction => {
       const a = angle + direction * Math.PI / 5;
       return `${x2 - size * Math.cos(a)},${y2 - size * Math.sin(a)}`;

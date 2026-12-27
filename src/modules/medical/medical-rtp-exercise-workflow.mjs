@@ -35,7 +35,7 @@ export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, sel
     if (node) node.textContent = message;
   };
 
-  const prepareForm = async (planId, values, { editingId = "", focusField = "dose", fromLibrary = false } = {}) => {
+  const prepareForm = async (planId, values, { editingId = "", focusField = "dose", fromLibrary = false, fromList = false } = {}) => {
     if (!canEdit() || !getPlan(planId)) return false;
     const panel = Array.from(workspace.querySelectorAll("[data-medical-rehab-program-panel]"))
       .find(node => node.dataset.medicalRehabProgramPanel === planId);
@@ -43,9 +43,11 @@ export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, sel
     if (!form) return false;
     if (hasMedicalExerciseChanges(form) && !await confirmReplace()) return false;
     if (!canEdit() || !getPlan(planId) || !form.isConnected) return false;
-    if (fromLibrary) {
-      selectPlan(planId);
-      closeBank();
+    if (fromLibrary || fromList) {
+      if (!selectPlan(planId)) return false;
+      if (fromLibrary) closeBank();
+      // The weekly schedule normally hides this form. Reveal it before focusing the dose.
+      panel.dispatchEvent(new CustomEvent("medical:open-templates", { bubbles: true }));
     }
     form.reset();
     for (const name of ["title", "phase", "dose", "detail"]) {
@@ -151,6 +153,7 @@ export function createMedicalExerciseWorkflow({ workspace, canEdit, getPlan, sel
       const plan = getPlan(edit.dataset.medicalExercisePlan);
       const exercise = plan?.medicalBoard?.exercises?.find(item => item.id === edit.dataset.medicalExerciseEdit);
       if (exercise) await prepareForm(plan.id, exercise, {
+        fromList: Boolean(edit.closest("[data-medical-program-list-panel]")),
         editingId: exercise.id, focusField: edit.classList.contains("rehab-edit") ? "title" : "dose",
       });
       return true;

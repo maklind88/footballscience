@@ -169,7 +169,10 @@ export function createMedicalRtpProgramResourcesRenderer({
         ${count ? `<strong>${count} exercise${count === 1 ? "" : "s"}</strong>`
           : `<button type="button" data-medical-rtp-exercise-open="${id}" aria-label="Add exercises for ${text(player.name)}">Add exercises</button>`}
         ${tracker.counts.hold ? '<b class="is-overdue">On hold</b>' : trackerProgress(tracker)}
-        ${missingDose ? '<b class="is-missing">Missing dose</b>' : ""}
+        ${missingDose ? `<button type="button" class="is-missing" data-medical-exercise-plan="${id}"
+          data-medical-exercise-edit="${text(missingDose.id)}"
+          aria-label="Missing dose for ${text(player.name)}: ${text(missingDose.title)}"
+          title="Set dose for ${text(missingDose.title)}">Missing dose</button>` : ""}
       </div>
       ${renderReview(plan, review)}
       <button type="button" class="medical-program-row-action" data-medical-open-program-detail="${id}"
@@ -180,7 +183,7 @@ export function createMedicalRtpProgramResourcesRenderer({
   function renderList(starters, boardItems, selectedPlanId, exerciseCount) {
     const active = boardItems.map(item => {
       const exercises = getMedicalBoardExercises(item.plan);
-      return { ...item, tracker: getMedicalRtpTrackerSummary(item.plan), exercises, missingDose: exercises.some(exercise => !exerciseDose(exercise)) };
+      return { ...item, tracker: getMedicalRtpTrackerSummary(item.plan), exercises, missingDose: exercises.find(exercise => !exerciseDose(exercise)) };
     });
     return `<article class="medical-program-list-panel" aria-label="Player programs" data-medical-program-list-panel ${selectedPlanId ? "hidden" : ""}>
       <div class="medical-program-player-list medical-program-active-list" aria-label="Rehab programs">

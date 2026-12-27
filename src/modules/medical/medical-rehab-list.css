@@ -183,12 +183,24 @@
   width: min(100%, 9rem);
 }
 #medicalTeamWorkspace .rehab-progress .medical-report-track { margin: 0; height: .3rem; }
-#medicalTeamWorkspace .medical-programs-workspace b:is(.is-overdue, .is-today, .is-missing) {
+#medicalTeamWorkspace .medical-programs-workspace b:is(.is-overdue, .is-today),
+#medicalTeamWorkspace .medical-program-active-list .medical-rehab-exercises button.is-missing {
   color: var(--medical-danger);
   font-size: var(--medical-text-label);
   font-weight: 600;
 }
-#medicalTeamWorkspace .medical-programs-workspace b:is(.is-today, .is-missing) { color: var(--medical-warning); }
+#medicalTeamWorkspace .medical-programs-workspace b.is-today,
+#medicalTeamWorkspace .medical-program-active-list .medical-rehab-exercises button.is-missing { color: var(--medical-warning); }
+#medicalTeamWorkspace .medical-rehab-exercises button.is-missing::after {
+  content: "";
+  display: inline-block;
+  width: .9rem;
+  height: .9rem;
+  margin-left: .35rem;
+  vertical-align: -.12rem;
+  background: currentColor;
+  mask: url("./icons/pencil.svg") center / contain no-repeat;
+}
 
 #medicalTeamWorkspace .medical-program-active-list .medical-program-player-row > div {
   display: grid;

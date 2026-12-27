@@ -2,7 +2,7 @@ import { midnattColor } from "./helpers/midnatt-colors.mjs";
 import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 import { installMedicalVideoFixture } from "./helpers/medical-video-fixture.mjs";
-import { verifyExercisePicker, verifyRehabMedia } from "./helpers/medical-rehab-media.mjs";
+import { mountRehabList, verifyExercisePicker, verifyRehabMedia } from "./helpers/medical-rehab-media.mjs";
 import { verifyRehabCopy } from "./helpers/medical-rehab-copy.mjs";
 
 test.beforeEach(async ({ page }) => {
@@ -179,6 +179,7 @@ async function openMedical(page, { photoPath = "", emptyProgram = false, incompl
       plan.medicalBoard.exercises.push({
         id: "qa-video", title: "Single-leg squat / step-down control", phase: "Rehab", focusArea: "knee", dose: "2 x 5",
       });
+      if (severalPrograms) plan.medicalBoard.exercises.reverse();
       localStorage.setItem("football-medical-team-v1", JSON.stringify(medical));
     }
     localStorage.setItem("football-schedule-v1", JSON.stringify({
@@ -757,6 +758,46 @@ for (const width of [1418, 320]) {
 }
 
 for (const width of [1470, 820, 390, 320]) {
+  test(`Medical Missing dose opens the undosed template, not today's schedule, at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 763 });
+    await openMedical(page, { incomplete: true, severalPrograms: true });
+    const api = await mountRehabList(page, [{ day: "2026-09-08", exercises: [{ id: "scheduled", name: "Daily exercise", dose: "QA" }] }]);
+    const list = page.locator("[data-medical-program-list-panel]");
+    const shortcut = list.getByRole("button", { name: "Missing dose for Design Player 1: Controlled strength exercise" });
+    const panel = page.locator('[data-medical-rehab-program-panel="qa-design-case"]');
+    const dose = panel.locator('[data-rehab-exercise-id="qa-exercise"] input[name=dose]');
+    const back = page.getByRole("button", { name: "Player programs", exact: true });
+    const read = () => page.evaluate(() => localStorage.getItem("football-medical-team-v1"));
+    const before = await read();
+    await expect(list).toContainText("Today");
+    await expect(list.locator("button.is-missing")).toHaveCount(1);
+    await shortcut.click();
+    await expect(dose).toBeFocused();
+    await expect(dose).toBeInViewport();
+    await expect(panel.locator(".rx-date")).toBeHidden();
+    await expect(panel.locator(".medical-rehab-program-dose")).toHaveText("2 x 5");
+    await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+    await panel.getByRole("button", { name: "Back to week" }).click();
+    await expect(panel.locator(".rx-date")).toContainText("Daily exercise");
+    await back.click();
+    await shortcut.press("Enter");
+    await expect(dose).toBeFocused();
+    await expect(dose).toBeInViewport();
+    await expectPageFits(page);
+    await page.screenshot({ path: testInfo.outputPath("shortcut.png") });
+    expect(await read()).toBe(before);
+    await dose.fill("4 x 5");
+    await panel.getByRole("button", { name: "Save changes", exact: true }).click();
+    await expect(panel.locator(".medical-rehab-program-dose")).toHaveText(["2 x 5", "4 x 5"]);
+    await expect(panel.getByRole("button", { name: "Back to week" })).toBeVisible();
+    await back.click();
+    await expect(list).toBeVisible();
+    await expect(shortcut).toHaveCount(0);
+    await list.locator('[data-medical-open-program-detail="qa-design-case"]').click();
+    await expect(panel.locator(".rx-date")).toContainText("Daily exercise");
+    expect(api.writes).toHaveLength(0);
+  });
+
   test(`Medical incomplete program opens the right dose and review date without writing at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 763 });
     await openMedical(page, { incomplete: true });

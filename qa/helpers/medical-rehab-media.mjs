@@ -47,7 +47,7 @@ function fixture(seed = []) {
   return { writes, storage, staff: (url, body) => call(staff, url, body), player: body => call(player, "/", JSON.stringify(body)) };
 }
 
-export async function openRehabSchedule(page, seed) {
+export async function mountRehabList(page, seed) {
   const api = fixture(seed);
   await page.exposeFunction("testSchedule", api.staff);
   await page.route("https://i.ytimg.com/**", route => route.fulfill({ path: "assets/pwa/icon-192.png", contentType: "image/png" }));
@@ -71,6 +71,11 @@ export async function openRehabSchedule(page, seed) {
     new MutationObserver(attach).observe(workspace, { childList: true });
     attach();
   });
+  return api;
+}
+
+export async function openRehabSchedule(page, seed) {
+  const api = await mountRehabList(page, seed);
   await page.locator('[data-medical-program-list-panel] [data-medical-open-program-detail="qa-design-case"]').first().click();
   const panel = page.locator("[data-medical-rehab-program-panel]:visible");
   return { panel, api };

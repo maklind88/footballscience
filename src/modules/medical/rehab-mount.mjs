@@ -40,6 +40,7 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
   }
 
   function display() {
+    remember(state.date, state.templates);
     const outside = outsidePlan(state.date, plan);
     panel.classList.toggle("rx-follow", !state.templates && (outside || Boolean(state.follow)));
     head.innerHTML = state.templates ? action("schedule", "Back to week", "rx-link") +
@@ -91,7 +92,6 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
       state.days = data.days;
       state.today = data.today;
       state.canReview = data.canReview;
-      remember(state.date);
       display();
       notice.textContent = data.connected ? message : "Player account not connected. Schedule is staff only.";
     } catch {
@@ -173,12 +173,15 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
     if (key === "prev" || key === "next") return load(shift(date, key === "prev" ? -7 : 7), "", key);
     if (key === "today") return load(state.today, "", key);
     if (key === "plan") return load(clamp(date, plan), "", "jump");
+    if (key === "schedule") {
+      state.templates = false;
+      return load(date);
+    }
     if (key === "day" || key === "inspect") {
       state.date = index;
       state.follow = false;
-      remember(index);
     } else if (key === "follow") state.follow = !state.follow;
-    else if (key === "templates" || key === "schedule") state.templates = key === "templates";
+    else if (key === "templates") state.templates = true;
     else if (key === "rest" || key === "unset") return save({ action: key });
     else return show(key, index);
     notice.textContent = "";
@@ -196,8 +199,14 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
     void load(input.value, "", "jump");
   });
   for (const el of [head, dayPanel, notice]) el.addEventListener("click", click);
-  return () => {
+  return templates => {
     state.clipboard = null;
+    state.templates = templates;
+    if (templates) {
+      state.follow = false;
+      notice.textContent = "";
+      return display();
+    }
     return load(state.date || clamp(state.today, plan));
   };
 }
@@ -292,11 +301,13 @@ async function mountTeam(host, tab, today, request, getPlayer, current, plans) {
 
 export function createRehabMount({ getCurrentUser, getWorkspaceTeamId, getAccessToken, fetchImpl = fetch, getPlayer }) {
   const dates = new Map();
+  let templatePlanId = "";
   let agendaSelection;
   let dispose;
   return (workspace, summary, tab, sameScope) => {
     dispose?.();
     if (!sameScope) dates.clear();
+    if (!sameScope || tab !== "programs") templatePlanId = "";
     const agenda = workspace.querySelector?.("[data-rehab-agenda]");
     if (!sameScope || !agenda || agendaSelection?.planId !== agenda.dataset.rehabAgenda ||
         agendaSelection?.playerId !== agenda.dataset.rehabPlayer) agendaSelection = null;
@@ -366,22 +377,30 @@ export function createRehabMount({ getCurrentUser, getWorkspaceTeamId, getAccess
     if (!layout) return;
     const mounted = new WeakMap();
     let previous;
-    function select() {
+    function select(templatePanel) {
       const id = getSelectedMedicalProgramId(workspace, summary.activeCases);
-      if (previous === id) return;
-      previous = id;
+      if (!templatePanel && previous === id) return;
+      if (!id) {
+        previous = templatePlanId = "";
+        return;
+      }
       const item = summary.activeCases.find(x => x.plan?.id === id);
       const panel = [...layout.querySelectorAll("[data-medical-rehab-program-panel]")].find(p => p.dataset.medicalRehabProgramPanel === id);
-      if (!item || !panel) return;
+      if (!item || !panel || (templatePanel && templatePanel !== panel)) return;
+      previous = id;
       if (!mounted.has(panel)) {
         const overlay = [...host.querySelectorAll("[data-medical-board-editor-overlay]")].find(p => p.dataset.medicalBoardEditorOverlay === id);
         const state = { ...item, days: [], today: summary.clinicalDate, date: dates.get(id) };
         mounted.set(panel, mountProgram(panel, state, overlay, request, () => current() &&
-          getSelectedMedicalProgramId(workspace) === id, day => dates.set(id, day)));
+          getSelectedMedicalProgramId(workspace) === id, (day, templates) => {
+            if (day) dates.set(id, day);
+            templatePlanId = templates ? id : "";
+          }));
       }
-      void mounted.get(panel)();
+      void mounted.get(panel)(Boolean(templatePanel) || templatePlanId === id);
     }
-    observer = new MutationObserver(select);
+    layout.addEventListener("medical:open-templates", event => select(event.target), { signal });
+    observer = new MutationObserver(() => select());
     observer.observe(layout, { attributes: true, attributeFilter: ["data-medical-program-view"] });
     select();
   };

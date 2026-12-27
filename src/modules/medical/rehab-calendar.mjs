@@ -115,18 +115,6 @@ export function issueDetails(x, day, canReview, key) {
     ${r.reviewedAt ? '<span class="done">Reviewed</span>' : canReview ? action("review:" + key, "Mark reviewed") : "<span>New</span>"}</div>`;
 }
 
-export function library(plan, filter = "") {
-  const saved = templates(plan);
-  const rows = bank.map((t, i) => {
-    if (!`${t.name} ${t.equipment} ${t.bodyRegions}`.toLowerCase().includes(filter.trim().toLowerCase())) return "";
-    return action("bank:" + i, `<span>${escape(t.name)}</span><small>${escape([t.bodyRegions?.[0],
-      getMedicalExerciseDemonstration(t) ? "Video" : ""].filter(Boolean).join(" · "))}</small>`, "rx-option");
-  }).join("");
-  return `${!filter && saved.length ? `<strong>Program templates</strong>${saved.map((x, i) =>
-    action("template:" + i, escape(x.name) + `<small>${escape(x.dose)}</small>`, "rx-option")).join("")}<strong>Exercise Bank</strong>` : ""}
-    ${rows || "<p>No matches</p>"}`;
-}
-
 export function prescriptionForm({ date, plan }, item, editing) {
   const max = [plan.endDate, shift(date, 90)].sort()[0];
   const last = [max, shift(date, 13)].sort()[0];

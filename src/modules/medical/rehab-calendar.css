@@ -278,7 +278,6 @@
   accent-color: var(--medical-action); width: 1rem; height: 1rem; min-height: 0; margin: 0;
 }
 #medicalTeamWorkspace .rx-repeat { border: 1px solid var(--medical-line); border-radius: 6px; padding: .7rem; min-width: 0; }
-#medicalTeamWorkspace .rx-options { max-height: 48dvh; overflow-y: auto; }
 #medicalTeamWorkspace .rx-dialog button.rx-option {
   display: flex;
   gap: .6rem;
@@ -286,12 +285,6 @@
   width: 100%;
   text-align: left;
   padding: .9rem;
-}
-#medicalTeamWorkspace .rx-dialog .rx-options button.rx-option {
-  border: 0;
-  border-radius: 0;
-  border-bottom: 1px solid var(--medical-line);
-  justify-content: space-between;
 }
 #medicalTeamWorkspace .rx-reports { padding: 1rem; background: var(--medical-surface); }
 #medicalTeamWorkspace .rehab-detail.rx-follow .medical-program-workflow { grid-template-columns: minmax(0,1fr); }

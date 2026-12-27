@@ -6,6 +6,7 @@ import { medicalIndividualProtocols } from "./medical-exercise-demonstration-add
 const phaseLabels = { rehab: "Rehabilitation", modified: "Modified training", full: "Full training", match: "Match preparation" };
 const allLabels = { body: "All body areas", phase: "All stages" };
 const labelFor = value => phaseLabels[value] || value.charAt(0).toUpperCase() + value.slice(1);
+export { labelFor as exerciseFilterLabel };
 
 export function createMedicalRtpExerciseCatalogRenderer({ escapeHtml: e = defaultEscapeHtml } = {}) {
   const renderSelect = (label, key, options) => `<select data-medical-rtp-exercise-filter="${key}" aria-label="${e(label)}">

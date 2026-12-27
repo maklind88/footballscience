@@ -36,7 +36,7 @@ function fixture() {
   return { storage, staff: (url, body) => call(staff, url, body), player: body => call(player, "/", JSON.stringify(body)) };
 }
 
-export async function verifyRehabMedia(page, testInfo) {
+async function openExerciseForm(page) {
   const api = fixture();
   await page.exposeFunction("testSchedule", api.staff);
   await page.route("https://i.ytimg.com/**", route => route.fulfill({ path: "assets/pwa/icon-192.png", contentType: "image/png" }));
@@ -65,6 +65,79 @@ export async function verifyRehabMedia(page, testInfo) {
   const button = name => panel.getByRole("button", { name, exact: true });
   const dialog = panel.locator(".rx-dialog");
   await button("Add exercise").click();
+  return { api, button, dialog };
+}
+
+export async function verifyExercisePicker(page, testInfo) {
+  const { api, dialog } = await openExerciseForm(page);
+  const button = name => dialog.getByRole("button", { name, exact: true });
+  const mobile = page.viewportSize().width < 740;
+  const search = dialog.getByRole("searchbox");
+  const list = dialog.locator(".rx-picker-list");
+  const fits = async () => expect(await dialog.evaluate(el =>
+    [el, ...el.querySelectorAll(".rx-picker-list, .rx-picker-info, .rx-picker-tools, .rx-picker-sources")]
+      .every(node => node.scrollWidth <= node.clientWidth + 1))).toBe(true);
+  await button("Choose from library").click();
+  await expect(search).toBeFocused();
+  await expect(list.getByRole("button")).toHaveCount(72);
+  await expect(dialog.getByLabel("With video")).toBeVisible();
+  await search.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(list.getByRole("button", { name: /Adductor squeeze/ })).toBeFocused();
+  if (!mobile) await expect(dialog.locator(".rx-picker-info h4")).toHaveText("Adductor squeeze isometric");
+  await page.keyboard.press("ArrowUp");
+  await search.focus();
+  await fits();
+  await dialog.screenshot({ path: testInfo.outputPath("picker.png") });
+  await button("Program templates").click();
+  await list.getByRole("button", { name: /Controlled strength/ }).click();
+  await button("Next: Set dose").click();
+  await expect(dialog.locator("[name=dose]")).toHaveValue("3 x 8");
+  await button("Back to exercises").click();
+  await button("Exercise Bank").click();
+  await search.fill("no such exercise");
+  await expect(list).toContainText("No matching exercises");
+  await expect(button("Next: Set dose")).toHaveCount(0);
+  await fits();
+  await button("Clear filters").click();
+  await search.fill("line markers");
+  await dialog.getByLabel("Body area").selectOption("calf");
+  await dialog.getByLabel("Stage", { exact: true }).selectOption("full");
+  await dialog.getByLabel("With video").check();
+  await list.getByRole("button", { name: /Achilles energy/ }).click();
+  await expect(dialog.locator(".rx-picker-info")).toContainText("Calf / Ankle");
+  await expect(button("Next: Set dose")).toBeInViewport();
+  await fits();
+  await dialog.screenshot({ path: testInfo.outputPath("preview.png") });
+  await button("Watch demonstration").click();
+  await button("Play video").click();
+  await button("Next: Set dose").click();
+  await expect(dialog.locator("iframe")).toHaveCount(0);
+  await expect(dialog.locator("[name=area]")).toHaveValue("calf");
+  await button("Back to exercises").click();
+  await expect(search).toHaveValue("line markers");
+  await expect(dialog.getByLabel("With video")).toBeChecked();
+  if (mobile) {
+    await list.getByRole("button", { name: /Achilles energy/ }).click();
+    await button("Exercises").click();
+    await expect(search).toBeVisible();
+  }
+  await button("Clear filters").click();
+  await search.fill("adductor squeeze");
+  await list.getByRole("button", { name: /Adductor squeeze/ }).click();
+  await button("Next: Set dose").click();
+  expect((await api.player()).data.days).toHaveLength(0);
+  await dialog.locator("[name=dose]").fill("QA dose");
+  await button("Add to plan").click();
+  await expect(dialog).toBeHidden();
+  const { days } = (await api.player()).data;
+  expect(days).toHaveLength(1);
+  expect(days[0].day).toBe(today);
+  expect(days[0].exercises).toMatchObject([{ name: "Adductor squeeze isometric", dose: "QA dose" }]);
+}
+
+export async function verifyRehabMedia(page, testInfo) {
+  const { api, button, dialog } = await openExerciseForm(page);
   await button("Create exercise").click();
   await dialog.locator("[name=name]").fill("Balance");
   await dialog.locator("[name=dose]").fill("QA");

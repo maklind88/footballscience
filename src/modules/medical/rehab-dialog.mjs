@@ -1,5 +1,6 @@
 import { defaultEscapeHtml as escape } from "../../core/default-escape-html.mjs";
-import { action, label, bank, library, templates, issueDetails, monday, prescriptionForm, shift } from "./rehab-calendar.mjs";
+import { action, label, bank, issueDetails, monday, prescriptionForm, shift } from "./rehab-calendar.mjs";
+import { mountExercisePicker } from "./rehab-exercise-picker.mjs";
 import { mountMedicalExerciseVideo, stopMedicalExerciseVideos } from "./medical-exercise-video-controller.mjs";
 import { getMedicalExerciseDemonstration } from "./medical-rtp-exercise-media.mjs";
 import { bindDemonstration, showExerciseImage } from "./rehab-demonstration.mjs";
@@ -12,13 +13,16 @@ export function createRehabDialog(panel, state, save, loadImage) {
   panel.append(dialog);
   const close = () => dialog.close();
   dialog.addEventListener("close", () => {
+    if (dialog.open) return;
+    picker = null;
     submit = null;
     stopMedicalExerciseVideos(dialog);
     dialog.replaceChildren();
   });
   const current = () => state.days.find(x => x.day === state.date);
-  let submit;
+  let submit, picker;
   function open(title, content, confirm, handler) {
+    stopMedicalExerciseVideos(dialog);
     submit = handler;
     dialog.setAttribute("aria-label", title);
     dialog.innerHTML = `<form><header><div><h3>${escape(title)}</h3>
@@ -27,6 +31,12 @@ export function createRehabDialog(panel, state, save, loadImage) {
       <button type="submit" class="rx-primary">${confirm}</button></footer>` : ""}</form>`;
     if (!dialog.open) dialog.showModal();
     dialog.querySelector("input:not([readonly]), [data-rx='custom']")?.focus();
+  }
+
+  function browse() {
+    if (!picker) picker = {};
+    open("Choose exercise", '<div class="rx-exercise-picker"></div>');
+    mountExercisePicker(dialog.querySelector(".rx-exercise-picker"), state.plan, picker, item => edit(item));
   }
 
   function edit(item, editing = false) {
@@ -38,6 +48,8 @@ export function createRehabDialog(panel, state, save, loadImage) {
             note: data.get("note"), catalog: item.catalog },
           ...(many ? { day: data.get("day"), until: data.get("until"), weekdays: data.getAll("weekdays").map(Number) } : {}) };
       });
+    if (picker) dialog.querySelector("header").insertAdjacentHTML("afterbegin",
+      action("library", "", "rx-picker-return", 'aria-label="Back to exercises" title="Back to exercises"'));
     const entry = bank.find(t => t.id === item.catalog && t.name === item.name);
     const getMedia = bindDemonstration(dialog.querySelector("form"), item, getMedicalExerciseDemonstration(entry)?.videoId, loadImage);
   }
@@ -48,13 +60,7 @@ export function createRehabDialog(panel, state, save, loadImage) {
     if (key === "add") open("Add exercise", action("custom", "Create exercise", "rx-option rx-create")
       + action("library", "Choose from library", "rx-option rx-bank"));
     if (key === "custom") edit({});
-    if (key === "library") open("Choose exercise", `<input type="search" placeholder="Search exercise or body area" aria-label="Search exercise bank">
-      <div class="rx-options">${library(state.plan)}</div>`);
-    if (key === "template") edit(templates(state.plan)[index]);
-    if (key === "bank") {
-      const entry = bank[index];
-      edit({ catalog: entry.id, name: entry.name, area: entry.bodyRegions?.[0] || "" });
-    }
+    if (key === "library") browse();
     if (key === "edit") edit(x, true);
     if (key === "remove") open("Remove exercise?", `<strong>${escape(x.name)}</strong><p>This date only.</p>`, "Remove",
       () => ({ action: key, exerciseId: x.id }));
@@ -84,7 +90,6 @@ export function createRehabDialog(panel, state, save, loadImage) {
   }
 
   dialog.addEventListener("input", event => {
-    if (event.target.type === "search") dialog.querySelector(".rx-options").innerHTML = library(state.plan, event.target.value);
     const form = event.target.form;
     if (event.target.name === "scope") {
       const repeat = dialog.querySelector(".rx-repeat");

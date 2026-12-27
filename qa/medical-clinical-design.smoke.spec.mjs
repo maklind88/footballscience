@@ -2,7 +2,7 @@ import { midnattColor } from "./helpers/midnatt-colors.mjs";
 import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 import { installMedicalVideoFixture } from "./helpers/medical-video-fixture.mjs";
-import { verifyRehabMedia } from "./helpers/medical-rehab-media.mjs";
+import { verifyExercisePicker, verifyRehabMedia } from "./helpers/medical-rehab-media.mjs";
 
 test.beforeEach(async ({ page }) => {
   await enableSelectablePlatformTheme(page);
@@ -2287,3 +2287,13 @@ test("Medical plan stays on the current step with selection intact during backgr
   await dialog.locator(".medical-modal-close").click();
   await expect(dialog).toBeHidden();
 });
+
+for (const width of [1470, 820, 390, 320]) {
+  test(`Medical rehab picker previews before scheduling for the right day at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 763 });
+    await installMedicalVideoFixture(page);
+    await openMedical(page);
+    if (width === 820) await setMedicalTheme(page, true);
+    await verifyExercisePicker(page, testInfo);
+  });
+}

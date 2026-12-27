@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { installSdpAppFixture, waitForStorageHealthApp } from "./sdp-app-fixture.mjs";
 
 // Keep production asset checks read-only as well. Never use a real account, roster or endpoint.
-export async function openDialogWorkspace(page, baseURL, workspace) {
+export async function openDialogWorkspace(page, baseURL, workspace, { roster = false } = {}) {
   const origin = new URL(baseURL).origin;
   await page.route("**/*", route => {
     const url = new URL(route.request().url());
@@ -24,6 +24,16 @@ export async function openDialogWorkspace(page, baseURL, workspace) {
         blocks: [{ id: "a", label: "Block 1", title: "Test exercise" }] },
     } },
   };
+  if (roster) {
+    const players = data["football-player-profiles-v1"].players;
+    players.push({ ...players[0], id: "p2", name: "QA Second", birthDate: "2001" + date.slice(4) });
+    data["football-medical-team-v1"] = {
+      selectedDate: date, rosterVersion: "qa-focus", players, injuryPlans: [],
+      records: players.map(({ id }) => ({
+        id: "available-" + id, playerId: id, date, participation: 100, createdAt: date + "T08:00:00Z",
+      })),
+    };
+  }
   await page.route("**/api/app-state**", route => {
     if (route.request().method() !== "GET") return route.abort();
     const keys = (new URL(route.request().url()).searchParams.get("keys") || "").split(",").filter(Boolean);

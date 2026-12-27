@@ -200,6 +200,11 @@ export function createScheduleWorkspaceController(options = {}) {
   }
 
   function render() {
+    // Both layout changes and delayed reads can rebuild the grid after
+    // a menu or note has returned focus. Follow the date across that render.
+    const focused = doc?.activeElement;
+    const focusedDate = ui.schedulePlannerGrid?.contains?.(focused) && focused?.matches?.(".schedule-planner-date")
+      ? focused.dataset.scheduleDate : "";
     const state = ensureState();
     const canEditWorkspace = canEdit();
 
@@ -245,6 +250,11 @@ export function createScheduleWorkspaceController(options = {}) {
       getVisibleMonthEvents: options.getVisibleMonthEvents,
       isSessionEvent: options.isSessionEvent,
     });
+    if (focusedDate && !viewState.weekOpen && !viewState.plannerMenu && !viewState.plannerNoteDate &&
+        !viewState.plannerEditingDate && !viewState.plannerEditingEventId &&
+        (doc.activeElement === doc.body || doc.activeElement === focused)) {
+      focusPlannerDate(focusedDate);
+    }
     renderScheduleNoticePortal(state);
     schedulePlannerLayoutSync();
   }

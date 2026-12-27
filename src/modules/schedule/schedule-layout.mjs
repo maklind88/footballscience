@@ -34,14 +34,16 @@ export function createScheduleLayout({
     return renderer.getPlannerMonthCountForWidth(layoutWidth);
   }
 
+  function canRefreshLayout() {
+    return isPlannerActive() && getState()?.viewMode === "planner" &&
+      !viewState.plannerNoteDate && !viewState.plannerMenu &&
+      !viewState.plannerEditingDate && !viewState.plannerEditingEventId;
+  }
+
   function runPlannerLayoutSync() {
     plannerLayoutSyncFrame = 0;
     plannerLayoutSyncTimer = 0;
-    const state = getState();
-    if (!isPlannerActive() || state?.viewMode !== "planner" || viewState.plannerNoteDate || viewState.plannerMenu) {
-      return;
-    }
-    if (getExpectedPlannerVisibleMonthCount() !== getPlannerVisibleMonthCount()) {
+    if (canRefreshLayout() && getExpectedPlannerVisibleMonthCount() !== getPlannerVisibleMonthCount()) {
       render();
     }
   }
@@ -81,14 +83,9 @@ export function createScheduleLayout({
     }
     plannerResizeTimer = win.setTimeout?.(() => {
       plannerResizeTimer = 0;
-      // Closing the overlay refreshes the layout without losing focus or a draft.
-      if (!viewState.plannerNoteDate && !viewState.plannerMenu) {
-        render();
-      }
+      if (canRefreshLayout()) render();
     }, 120) || 0;
-    if (!plannerResizeTimer && !viewState.plannerNoteDate && !viewState.plannerMenu) {
-      render();
-    }
+    if (!plannerResizeTimer && canRefreshLayout()) render();
   }
 
   return {

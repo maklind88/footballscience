@@ -345,7 +345,7 @@ export function createPeriodizationRenderer(options = {}) {
 
   function renderDayOverlay(dateValue, mode) {
     return `
-    <div class="periodization-day-overlay" data-periodization-overlay>
+    <div class="periodization-day-overlay" data-periodization-overlay role="dialog" aria-modal="true" aria-label="Selected training day">
       ${renderDayPanel(dateValue, { isOverlay: true, mode, board: true })}
     </div>
   `;

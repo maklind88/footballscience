@@ -73,7 +73,7 @@ export function createPeriodizationSessionBridge(options = {}) {
       overlayMode = "view";
     }
     return `
-    <div class="periodization-day-overlay session-periodization-overlay" data-session-periodization-overlay>
+    <div class="periodization-day-overlay session-periodization-overlay" data-session-periodization-overlay role="dialog" aria-modal="true" aria-label="Selected training day">
       ${options.renderer?.renderDayPanel?.(overlayDate, {
         isOverlay: true,
         mode: overlayMode,

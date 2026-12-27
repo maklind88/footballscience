@@ -91,7 +91,7 @@ function renderPlayLibrary(state = {}, ui = {}) {
 }
 
 export function renderSetPieceLibraryLayer(state = {}, ui = {}) {
-  return `<div id="setPieceLibraryPanel" class="spr-library-layer" ${ui.libraryOpen ? "" : "hidden"}>
+  return `<div id="setPieceLibraryPanel" class="spr-library-layer" role="dialog" aria-modal="true" aria-label="Set piece library" ${ui.libraryOpen ? "" : "hidden"}>
     <button type="button" class="spr-library-backdrop" data-set-piece-action="close-library" tabindex="-1" aria-hidden="true"></button>
     ${renderPlayLibrary(state, ui)}
   </div>`;

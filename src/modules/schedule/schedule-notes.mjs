@@ -188,6 +188,8 @@ export function createScheduleNoteActions({
       const target = ui.scheduleWeek.querySelector(`[data-open-schedule-day-note="${date}"]`)
         || ui.scheduleWeek.querySelector(`[data-schedule-week-date="${date}"]`);
       target?.focus({ preventScroll: true });
+    } else {
+      focusPlannerDate(date);
     }
   }
 

@@ -224,6 +224,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
           `<option value="${escapeHtml(user.id)}" ${user.id === currentUser.id ? "selected" : ""}>${escapeHtml(formatUserName(user))}</option>`
       )
       .join("");
+    const restoreActivityFocus = homeDay.captureActivityFocus();
     ui.dashboardGrid.innerHTML = `${homeCardsRenderer.render(context, staffOptions, appearance)}`;
     const renderedSchedulePreview = getElement("dashboardSchedulePreview") || schedulePreview;
     if (renderedSchedulePreview) {
@@ -232,6 +233,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
         context,
         todayValue: context.todayValue || homeContextSelectors?.getTodayValue?.(),
       });
+      restoreActivityFocus?.();
     }
     if (context.canViewLeaderboard) {
       Promise.resolve(mountLeaderboardHome({

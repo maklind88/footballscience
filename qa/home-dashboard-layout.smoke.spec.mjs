@@ -108,6 +108,7 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
         openPresentationMode: (date) => { dashboardGrid.dataset.presentedDate = date; },
       });
       runtime.bindInteractions();
+      window.refreshHomeCards = runtime.renderCards;
       runtime.renderCards();
     });
 
@@ -232,8 +233,13 @@ for (const width of [390, 800, 1099, 1100, 1180, 1440, 1470]) {
     await expect(dialog.locator(".is-pitch svg").first()).toBeVisible();
     await dialog.getByRole("button", { name: /Next activity/ }).click();
     await expect(page.getByRole("dialog", { name: "Team lunch" })).toContainText("12:00–12:45");
+    // The next clock tick rebuilds the timeline beneath the open dialog.
+    await page.clock.fastForward(60000);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Team lunch" })).toBeHidden();
+    await expect(training).toBeFocused();
+    // A background refresh can finish after focus returns to the opener.
+    await page.evaluate(() => window.refreshHomeCards());
     await expect(training).toBeFocused();
     await timeline.getByRole("button", { name: "Remaining" }).click();
     await expect(birthdays).toHaveCount(2);

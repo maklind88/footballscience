@@ -32,6 +32,7 @@ export function createHomeDayController({
   let birthdays = [];
   let remaining = false;
   let detail = null;
+  let returnFocus;
   const grid = () => getGrid()?.querySelector?.(".home-coach-day");
   const dialog = () => grid()?.querySelector(".home-activity");
   const visible = () => !doc.hidden && isHome() && Boolean(getCurrentUser()?.id);
@@ -49,21 +50,42 @@ export function createHomeDayController({
     },
   });
 
+  // A clock refresh can replace the opener before Escape, or the entire
+  // dashboard just after it. Only reuse an index in the same published agenda.
+  function captureActivityFocus() {
+    const button = doc.activeElement;
+    if (!agenda?.timeZone || !button?.matches?.(".home-row[data-home-activity], .home-feature [data-home-activity]")) return;
+    const source = agenda;
+    const index = Number(button.dataset.homeActivity);
+    const region = button.matches(".home-row") ? ".home-timeline" : ".home-feature";
+    return () => {
+      if (agenda !== source || !visible() || currentScope() !== scope) return;
+      grid()?.querySelector(`${region} [data-home-activity="${index}"]`)?.focus({ preventScroll: true });
+    };
+  }
+
   function openActivity(index) {
     detail = index;
     const node = dialog();
     update(node, renderActivity(day, day.rows[index], access), doc);
-    node.oncancel = () => { detail = null; lastMarkup.delete(node); node.replaceChildren(); };
-    if (!node.open) node.showModal();
-    else node.querySelector("[data-home-close]").focus();
+    node.oncancel = event => {
+      event.preventDefault();
+      closeActivity(true);
+    };
+    if (!node.open) {
+      returnFocus = captureActivityFocus();
+      node.showModal();
+    } else node.querySelector("[data-home-close]").focus();
   }
 
-  function closeActivity() {
+  function closeActivity(restoreFocus = false) {
     const node = dialog();
     if (node?.open) node.close();
     if (node) lastMarkup.delete(node);
     node?.replaceChildren();
     detail = null;
+    if (restoreFocus) returnFocus?.();
+    returnFocus = undefined;
   }
 
   function reset() {
@@ -137,6 +159,7 @@ export function createHomeDayController({
     // A focus refresh can replace the entire grid. Only a still-current
     // published agenda keeps its indices across that redraw.
     const restore = options.context && agenda?.timeZone && date === options.date && visible() ? detail : null;
+    const restoreOpener = returnFocus;
     if (date !== options.date || options.context) {
       closeActivity();
       if (date !== options.date) {
@@ -170,7 +193,8 @@ export function createHomeDayController({
     }
     draw();
     if (restore !== null && access.schedule && day.rows[restore]) {
-      root.querySelector(`.home-row[data-home-activity="${restore}"]`)?.focus({ preventScroll: true });
+      if (restoreOpener) restoreOpener();
+      else root.querySelector(`.home-row[data-home-activity="${restore}"]`)?.focus({ preventScroll: true });
       openActivity(restore);
     }
     if (access.schedule && visible()) feed.sync(date);
@@ -231,7 +255,7 @@ export function createHomeDayController({
       openActivity(index);
       return true;
     }
-    if (dialog()?.open) closeActivity();
+    if (dialog()?.open) closeActivity(data.homeClose !== undefined);
     if (data.homeClose !== undefined) return true;
     if (data.homeRemaining !== undefined) {
       remaining = !remaining;
@@ -253,5 +277,5 @@ export function createHomeDayController({
     return false;
   }
 
-  return { sync, bind, handleClick, reset, todayValue };
+  return { sync, bind, handleClick, reset, todayValue, captureActivityFocus };
 }

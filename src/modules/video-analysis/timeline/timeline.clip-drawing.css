@@ -100,51 +100,6 @@
   font: 700 13px/1 system-ui;
 }
 .video-analysis-clip-drawing.is-adjusting { cursor: move; }
-.video-analysis-clip-editor .fs-clip-pitch {
-  box-sizing: border-box;
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  width: clamp(152px,21%,228px);
-  padding: 6px;
-  border: 1px solid #526669;
-  border-radius: 7px;
-  color: #fff;
-  background: #152328f7;
-  font: 600 12px/1.3 system-ui;
-  box-shadow: 0 3px 12px #0005;
-}
-.fs-clip-pitch[hidden], .fs-clip-pitch [hidden] { display: none !important; }
-.fs-clip-pitch > div { display: flex; align-items: center; gap: 3px; margin-bottom: 4px; }
-.fs-clip-pitch > div span { margin-right: auto; font-size: 11px; color: #b5e4d6; }
-.fs-clip-pitch { container-type: inline-size; }
-.fs-clip-pitch > div strong { white-space: nowrap; }
-@container (max-width: 172px) {
-  .fs-clip-pitch > div { display: grid; grid-template-columns: 1fr 25px 25px; }
-  .fs-clip-pitch > div span { grid-row: 2; }
-  .fs-clip-pitch > div button { grid-row: 1 / 3; }
-}
-.video-analysis-clip-editor .fs-clip-pitch button {
-  display: grid; place-items: center; width: 25px; height: 25px; min-height: 0; padding: 0;
-  color: #edf6f4; background: transparent; border: none; border-radius: 4px;
-}
-.video-analysis-clip-editor .fs-clip-pitch button:hover { background: #34454d; }
-.video-analysis-clip-editor .fs-clip-pitch button svg { width: 16px; height: 16px; }
-.video-analysis-clip-editor .fs-clip-pitch [data-track-field] { display: block; width: 100%; height: auto; background: #144942; }
-.fs-clip-pitch small { display: block; padding-top: 5px; color: #ffe0a3; }
-.fs-clip-pitch small.is-calibrated { color: #b5e4d6; }
-.video-analysis-clip-editor .fs-clip-pitch [data-pitch-pair] {
-  appearance: auto; width: 100%; margin-top: 4px; padding: 2px 6px; min-height: 24px;
-  color-scheme: dark; color: white; background: #24353c; border: 1px solid #526669;
-}
-@media (min-width: 1100px) {
-  .video-analysis-clip-editor .fs-clip-pitch { top: 66px; bottom: auto; }
-}
-@media (max-width: 650px), (max-height: 510px) {
-  .video-analysis-clip-editor .fs-clip-pitch { top: auto; right: 4px; bottom: 4px; width: 144px; padding: 4px; }
-  .video-analysis-clip-editor .fs-clip-pitch > div { gap: 2px; }
-  .video-analysis-clip-editor .fs-clip-pitch > div span { font-size: 10px; }
-}
 .video-analysis-clip-editor .fs-track-options button:disabled { opacity: .55; }
 .fs-follow-status {
   position: absolute;
@@ -202,8 +157,6 @@
     min-width: 32px; font-size: 12px; padding: 0 5px;
   }
   .video-analysis-clip-editor .video-analysis-clip-drawing__pause { gap: 4px; padding-inline: 4px; }
-  .video-analysis-clip-editor .fs-clip-pitch { width: 136px; }
-  .video-analysis-clip-editor .fs-clip-pitch > div span { font-size: 9px; }
   .video-analysis-clip-editor .fs-follow-status:not([hidden]) { position: fixed; top: 48px; left: 8px; }
 }
 .video-analysis-clip-drawing__track { position: relative; display: grid; min-width: 0; }

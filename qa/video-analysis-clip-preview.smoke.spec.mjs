@@ -253,7 +253,7 @@ test("correct a track, measure two moving players, and rewind the 2D training ar
   const marker=page.locator("[data-clip-drawing-markers] .is-follow");
   const field=page.locator("[data-track-field]");
   const metres=page.locator("[data-pitch-metres]");
-  const box=await overlay.boundingBox();
+  let box=await overlay.boundingBox();
   const X=x=>box.x+box.width*x/640, Y=y=>box.y+box.height*y/360;
   await page.mouse.click(X(254),Y(180));
   await expect(marker).toHaveCount(1);
@@ -290,6 +290,20 @@ test("correct a track, measure two moving players, and rewind the 2D training ar
   await seek.fill("1000");
   // At 2 s the measured centres are 270 and 414. 144 px / 16 px per metre = 9 m.
   await expect(metres).toHaveText("≈ 9.0 m");
+  const panel=page.locator("[data-track-pitch]");
+  const originalView=await field.getAttribute("viewBox");
+  await panel.getByTitle("Zoom in").click();
+  await expect(field).not.toHaveAttribute("viewBox",originalView);
+  await panel.getByTitle("Reset zoom").click();
+  await expect(field).toHaveAttribute("viewBox",originalView);
+  await panel.getByTitle("3D pitch position").click();
+  await expect(panel.locator("[data-focus-pitch] canvas")).toBeVisible();
+  await panel.getByTitle("2D pitch").click();
+  await expect(field).toBeVisible();
+  await expect(metres).toHaveText("≈ 9.0 m");
+  // The pitch now occupies a separate column, so use the resized image.
+  box=await overlay.boundingBox();
+  expect(box.x+box.width).toBeLessThanOrEqual((await panel.boundingBox()).x+1);
   await button("Adjust").click();
   await page.mouse.move(X(270),Y(180));
   await page.mouse.down();

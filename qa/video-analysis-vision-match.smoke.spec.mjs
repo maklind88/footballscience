@@ -120,3 +120,83 @@ test("tagged clips run automatically on a paused original and merge without movi
   await expect(video).toHaveJSProperty("paused",true);
   await expect(video).toHaveJSProperty("currentTime",0);
 });
+
+test("the sample close-up switches between measured 3D and 2D without seeking the player",async({page},info)=>{
+  const original=await loadVideo(page);
+  const dialog=await analysis(page);
+  // Known image-space candidates and ground positions exercise the renderer
+  // independently of the detector and of the short generated video.
+  await page.evaluate(async()=>{
+    const {runtime}=await import("/src/modules/video-analysis/video-analysis.context.js");
+    const s=runtime.matchAnalysis;
+    const frames=[
+      [200,[[163,161,12,22,1,1,0,0],[405,160,15,30,2,2,null,null]],null],
+      [600,[[170,161,12,22,1,1,32,6]],null],
+      [800,[[174,161,12,22,1,1,null,null]],null],
+    ];
+    s.request=msg=>{
+      const index=msg.index??0;
+      s.onrow({row:frames[index],index});
+    };
+    s.result={stats:{mode:"tagged",samples:frames.length,bytes:200}};
+    s.onchange();
+  });
+  const pane=dialog.locator(".fs-player-focus");
+  const crop=pane.locator("canvas[aria-label='Selected player']");
+  const pitch=pane.locator("[data-focus-pitch] canvas");
+  const sample=dialog.getByLabel("Sample",{exact:true});
+  const pixels=canvas=>canvas.evaluate(el=>{
+    const c=document.createElement("canvas");
+    c.width=c.height=64;
+    const ctx=c.getContext("2d");
+    ctx.drawImage(el,0,0,64,64);
+    const data=ctx.getImageData(0,0,64,64).data;
+    let blue=0,green=0;
+    for(let i=0;i<data.length;i+=4){
+      if(data[i+2]>data[i+1]+15)blue++;
+      if(data[i+1]>data[i]+16)green++;
+    }
+    return {blue,green};
+  });
+  for(const [width,height] of [[1280,760],[390,812]]){
+    await page.setViewportSize({width,height});
+    await sample.fill("0");
+    await expect(pane.locator("small")).toHaveText("Player candidate");
+    const screen=await dialog.locator("figure").boundingBox();
+    const rect=await pane.boundingBox();
+    if(width>680)expect(rect.x).toBeGreaterThanOrEqual(screen.x+screen.width-1);
+    else expect(rect.y).toBeGreaterThanOrEqual(screen.y+screen.height-1);
+    expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await expect.poll(async()=>(await pixels(crop)).blue).toBeGreaterThan(30);
+    const before=await pixels(crop);
+    await pane.getByTitle("Zoom in").click();
+    expect((await pixels(crop)).blue).toBeGreaterThan(before.blue);
+    await pane.getByTitle("Reset zoom").click();
+    await dialog.screenshot({path:info.outputPath("2d-"+width+".png")});
+    await pane.getByTitle("3D pitch position").click();
+    await expect(pitch).toBeVisible();
+    await expect.poll(async()=>(await pixels(pitch)).blue).toBeGreaterThan(2);
+    expect((await pixels(pitch)).green).toBeGreaterThan(100);
+    const first=await pitch.screenshot();
+    await sample.fill("1");
+    await expect(pane.locator("small")).toHaveText("Estimated position");
+    expect(first.equals(await pitch.screenshot())).toBe(false);
+    await dialog.screenshot({path:info.outputPath("3d-"+width+".png")});
+    await sample.fill("2");
+    await expect(pane.locator("small")).toHaveText("2D / No pitch position");
+    await expect(pitch).toBeHidden();
+    await expect(crop).toBeVisible();
+    await pane.getByTitle("Calibrate pitch").click();
+    await page.getByRole("button",{name:"Close calibration"}).click();
+    await pane.getByTitle("2D close-up").click();
+  }
+  await sample.fill("0");
+  const player=dialog.locator("[data-focus-player]");
+  await player.selectOption("1");
+  await sample.fill("1");
+  await expect(pane.locator("small")).toHaveText("Player out of view");
+  await sample.fill("0");
+  await expect(player).toHaveValue("1");
+  await expect(pane.locator("small")).toHaveText("Player candidate");
+  await expect(original).toHaveJSProperty("currentTime",0);
+});

@@ -1,5 +1,4 @@
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
-import { clipPitchPanel } from "./timeline.clip-pitch.js";
 import { clipDrawingColors, clipDrawingTools, drawingColor, drawingPauseOptions, DEFAULT_DRAWING_PAUSE } from "./timeline.clip-drawing.model.js";
 
 const icons = { arrow: "arrowUpRight", spotlight: "focus", line: "minus", circle: "circle", area: "square" };
@@ -12,7 +11,7 @@ export function renderClipDrawToggle() {
 
 export function renderClipDrawingOverlay(canEdit) {
   return `<svg xmlns="http://www.w3.org/2000/svg" class="video-analysis-clip-drawing" data-clip-drawing-overlay aria-hidden="true"></svg>
-    ${canEdit ? `${clipPitchPanel()}<div id="clip-drawing-tools" class="video-analysis-clip-drawing__tools" data-clip-drawing-tools role="group" aria-label="Drawing tools" hidden>
+    ${canEdit ? `<div id="clip-drawing-tools" class="video-analysis-clip-drawing__tools" data-clip-drawing-tools role="group" aria-label="Drawing tools" hidden>
       <div class="video-analysis-clip-drawing__group" role="group" aria-label="Shapes">
         ${clipDrawingTools.map(tool => tool === "track"
           ? '<button type="button" data-clip-drawing-tool="track" title="Click a player or drag around them to follow" aria-pressed="false">Track</button>'

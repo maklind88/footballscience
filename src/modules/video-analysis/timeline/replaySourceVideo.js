@@ -95,7 +95,7 @@ export function createReplayVideo(panel, source, controls) {
   };
 }
 
-export function drawReplayCrop(host, video, sample) {
+export function drawReplayCrop(host, video, sample, zoom) {
   const canvas = host.querySelector("canvas");
   const caption = host.querySelector("small");
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -109,11 +109,17 @@ export function drawReplayCrop(host, video, sample) {
   ctx.clearRect(0,0,w,h);
   const point = sample?.point;
   caption.textContent = !video ? "Seeking..." : !point ? "Player out of view"
+    : sample.caption ? sample.caption
     : sample.hiddenJoints ? "Original video" : sample.joints ? "Body Motion · 2D" : "No reliable joints here";
   if (!point || !video || !w || !h) return;
   const vw = video.videoWidth, vh = video.videoHeight;
-  const scale = Math.min(.6*w/(point.width*vw),.58*h/(point.height*vh));
-  const left = w/2 - point.x*vw*scale, top = h/2 - point.y*vh*scale;
+  const scale = zoom ? Math.max(w/vw,h/vh,zoom*Math.min(.78*w/(point.width*vw),.8*h/(point.height*vh)))
+    : Math.min(.6*w/(point.width*vw),.58*h/(point.height*vh));
+  const offset = (center, size, videoSize) => {
+    const start = size/2 - center*videoSize*scale;
+    return zoom ? Math.min(0,Math.max(size-videoSize*scale,start)) : start;
+  };
+  const left = offset(point.x,w,vw), top = offset(point.y,h,vh);
   ctx.drawImage(video,left,top,vw*scale,vh*scale);
   if (sample.joints) drawBodyMotion(ctx, sample.joints, x => left+x*vw*scale, y => top+y*vh*scale);
 }

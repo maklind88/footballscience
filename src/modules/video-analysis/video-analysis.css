@@ -15,6 +15,7 @@
 @import url("./timeline/timeline.pitch-replay.css");
 @import url("./timeline/videoMotion.css");
 @import url("./components/MatchAnalysis.css");
+@import url("./components/PlayerFocus.css");
 @import url("./timeline/timeline.clip-drawing.css");
 @import url("./timeline/matchBench.css");
 @import url("./components/eventImportPreview.css");

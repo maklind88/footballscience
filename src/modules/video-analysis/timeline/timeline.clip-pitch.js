@@ -1,19 +1,19 @@
-import { playerHeaderIcon as icon } from "../components/playerHeaderIcons.js";
+import { createPlayerFocus } from "../components/PlayerFocus.js";
 import { clipDrawingColors, drawingColor } from "./timeline.clip-drawing.model.js";
 import { openMotionCalibration } from "./motionCalibrationDialog.js";
 import { projectedScene } from "./timeline.vision-scene.js";
 export { projectPlayers } from "./timeline.vision-scene.js";
 
-export function clipPitchPanel() {
-  return `<aside class="fs-clip-pitch" data-track-pitch aria-label="Tracked players" hidden>
-    <div><strong>2D</strong><span>Estimated</span>
-      <button type="button" data-pitch-reset aria-label="Recalibrate pitch" title="Recalibrate pitch">${icon("focus")}</button>
-      <button type="button" data-pitch-close aria-label="Close 2D" title="Close 2D">${icon("x")}</button>
-    </div>
-    <svg data-track-field aria-label="Player positions" role="img"></svg>
-    <select data-pitch-pair aria-label="Distance between players" hidden></select>
-    <small data-pitch-message hidden></small>
-  </aside>`;
+function framingFor(players, ball, size) {
+  const group = ball ? [...players,ball] : players;
+  if (!group.length) return { center:[0,0], halfX:size.length/2+3, halfZ:size.width/2+3 };
+  const bounds = key => {
+    const values = group.map(point => point[key]);
+    const min = Math.min(...values), max = Math.max(...values);
+    return [(min+max)/2, Math.max(9,(max-min)/2+5)];
+  };
+  const [x,halfX] = bounds("x"), [z,halfZ] = bounds("y");
+  return { center:[x,z], halfX, halfZ };
 }
 
 const letter = index => String.fromCharCode(65+index);
@@ -82,7 +82,7 @@ export function createClipPitch({dialog, video, getSourceId, refresh, signal}) {
   const ruler = dialog.querySelector("[data-track-distance]");
   const pairs = panel.querySelector("[data-pitch-pair]");
   const field = panel.querySelector("[data-track-field]");
-  const message = panel.querySelector("[data-pitch-message]");
+  const focus = createPlayerFocus(panel,refresh);
   const reset = panel.querySelector("[data-pitch-reset]");
   let registration, calibration, shown = false, dimensions;
   let sourceId, sourceUrl;
@@ -93,7 +93,7 @@ export function createClipPitch({dialog, video, getSourceId, refresh, signal}) {
     if (dimensions?.automatic) registration=null;
     measuring = false;
     ruler.setAttribute("aria-pressed","false");
-    panel.hidden = true;
+    focus.hide();
     map.setAttribute("aria-pressed","false");
   }
   function clear() {
@@ -110,7 +110,6 @@ export function createClipPitch({dialog, video, getSourceId, refresh, signal}) {
       sourceId = key;
       sourceUrl = url;
       dimensions = size;
-      panel.querySelector("strong").textContent = size.automatic ? "2D · Auto" : "2D";
       registration = locate;
       project=projectedScene();
       measuring = withDistance;
@@ -125,6 +124,9 @@ export function createClipPitch({dialog, video, getSourceId, refresh, signal}) {
     refresh();
   },{signal});
   panel.querySelector("[data-pitch-close]").addEventListener("click",()=>{ close(); refresh(); },{signal});
+  for (const selector of ["[data-body-motion-toggle]","[data-player-pair-toggle]"]) {
+    dialog.querySelector(selector)?.addEventListener("click",close,{signal});
+  }
   ruler.addEventListener("click",()=>{
     if (!registration) return calibrate(true);
     measuring = !measuring;
@@ -136,6 +138,7 @@ export function createClipPitch({dialog, video, getSourceId, refresh, signal}) {
   video.addEventListener("seeking",()=>{registration?.reset();project=projectedScene();},{signal});
   video.addEventListener("emptied",clear,{signal});
   signal.addEventListener("abort",clear,{once:true});
+  signal.addEventListener("abort",focus.dispose,{once:true});
   return {
     replaySettings() {
       return {
@@ -177,15 +180,21 @@ export function createClipPitch({dialog, video, getSourceId, refresh, signal}) {
       const plane = rect && (entries.length || ballTrack) ? registration(video) : null;
       const {players,ball,owner}=project(ms,entries,hidden,ballTrack,plane);
       const distance = measuring && pairs.value ? pitchSeparation(players,pairs.value.split(":").map(Number)) : null;
-      field.setAttribute("viewBox","-108 -71 216 142");
+      const framing = framingFor(players,ball,dimensions);
+      const [x,z] = framing.center;
+      const scale = Math.min(204/dimensions.length,130/dimensions.width);
+      const w = framing.halfX*scale/focus.zoom, h = framing.halfZ*scale/focus.zoom;
+      field.setAttribute("viewBox", [x*scale-w,z*scale-h,2*w,2*h].join(" "));
       field.innerHTML = fieldMarkup(dimensions,players,distance,ball);
       const warning = hidden.length ? hidden.map(letter).join(", ")+" · Occluded" :
         !entries.length && !ball ? "No active tracks" : !plane ? "Landmarks lost" :
         players.length<entries.length ? "Outside calibrated area" : measuring && !distance ? "Pair unavailable" : "";
       const control=owner==null ? "" : "Likely control: "+letter(owner);
-      message.textContent = warning || control || (dimensions.automatic ? plane.landmark || "Centre circle" : "");
-      message.classList.toggle("is-calibrated",!warning);
-      message.hidden = !message.textContent;
+      const positions = Array(count).fill(null);
+      for (const p of players) positions[p.id] = [p.x,p.y];
+      focus.draw(video, { ...dimensions, framing, positions, distance,
+        pair:distance ? [distance.a.id,distance.b.id] : [0,1], ball:ball && [ball.x,ball.y],
+        message:warning || control || (dimensions.automatic ? plane?.landmark || "Centre circle" : "Estimated") }, ms);
       return rect ? badges(entries,rect)+(distance ? measurement(distance,rect) : "") : "";
     },
   };

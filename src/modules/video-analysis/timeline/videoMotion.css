@@ -21,17 +21,9 @@
 .fs-video-motion :disabled { opacity:.6; cursor:default; }
 .fs-video-motion main { display:flex; position:relative; min-height:0; min-width:0; }
 .fs-video-motion .fs-motion-screen { position:relative; flex:1; min-width:0; min-height:0; }
-.fs-video-motion [data-fs-motion-detail]:not([hidden]) {
-  display:grid; grid-template-rows:minmax(0,1fr) repeat(3,auto); align-self:center;
-  width:clamp(190px,19%,300px); height:min(100%,430px); box-sizing:border-box;
-  padding:10px; gap:8px; text-align:center; background:#192329; border-radius:6px;
-}
-.fs-video-motion [data-fs-motion-detail] canvas { width:100%; height:100%; min-height:0; background:#0c1317; }
-.fs-video-motion [data-fs-motion-detail] button,
 .fs-video-motion [data-seconds] {
   display:flex; align-items:center; justify-content:center; gap:6px; width:auto; white-space:nowrap;
 }
-.fs-video-motion [data-fs-motion-detail] svg { width:15px; height:15px; }
 .fs-video-motion footer [role=group] { display:flex; gap:3px; }
 .fs-video-motion video { width:100%; height:100%; object-fit:contain; display:block; }
 .fs-video-motion main p { position:absolute; top:40%; width:100%; text-align:center; color:white; }
@@ -49,11 +41,6 @@
 }
 @media (max-width:680px) and (orientation:portrait) {
   .fs-video-motion main { flex-direction:column; }
-  .fs-video-motion [data-fs-motion-detail]:not([hidden]) {
-    width:100%; height:min(33%,168px); grid-template-columns:1fr minmax(148px,1fr);
-    grid-template-rows:1fr auto auto; align-items:center; padding:5px; gap:4px;
-  }
-  .fs-video-motion [data-fs-motion-detail] canvas { grid-row:1 / -1; min-width:0; }
 }
 @media (max-width:600px), (max-height:480px) {
   .fs-video-motion { width:100vw; height:100dvh; border:0; border-radius:0; font-size:11px; }
@@ -64,7 +51,6 @@
   .fs-video-motion footer input[type=text] { width:64px; }
   .fs-video-motion header { flex-wrap:nowrap; }
   .fs-video-motion button { width:32px; min-height:32px; padding-inline:4px; }
-  .fs-video-motion [data-fs-motion-detail] button { width:auto; }
   .fs-video-motion [data-fs-body-options] { order:1; width:100%; gap:5px; padding:0; }
   .fs-video-motion [data-player-pair-status] { flex:1; }
   .fs-video-motion [data-fs-body-options] select { font-size:11px; padding:2px; }

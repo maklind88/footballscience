@@ -91,7 +91,7 @@ export function createPitchScene(host, length, width, training=false) {
   const outline=ring(0,0,.8,.22,0x10232e);
   const link = mesh(new THREE.BoxGeometry(1,.1,.18),0xffffff,0,.15,0);
   const a = new THREE.Vector3();
-  function draw(positions, history, { angle, elevation, zoom, distance, pair=[0,1], ball, identities }) {
+  function draw(positions, history, { angle, elevation, zoom, distance, pair=[0,1], ball, identities, focusScale, framing }) {
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
     if (renderer.domElement.clientWidth !== w || renderer.domElement.clientHeight !== h) renderer.setSize(w,h,true);
@@ -99,15 +99,18 @@ export function createPitchScene(host, length, width, training=false) {
     const vertical = Math.sin(elevation);
     const extentX = Math.abs(L*cos)+Math.abs(W*sin);
     const extentZ = Math.abs(W*cos)+Math.abs(L*sin);
-    const halfH = Math.max((extentX+4)*h/w, extentZ*vertical+4)/zoom;
-    const target = zoom>1 ? positions.find(Boolean) || ball || [0,0] : [0,0];
+    const halfH = framing ? Math.max(framing.halfX*h/w,framing.halfZ)/focusScale
+      : focusScale ? Math.max(4.6,4.1*h/w)/focusScale
+      : Math.max((extentX+4)*h/w, extentZ*vertical+4)/zoom;
+    const target = framing ? framing.center : focusScale || zoom>1 ? positions.find(Boolean) || ball || [0,0] : [0,0];
     football.visible=outline.visible=!!ball;
     if(ball){
       football.position.set(ball[0],.48,ball[1]);
       outline.position.set(ball[0],.05,ball[1]);
     }
-    camera.position.set(target[0]+sin*Math.cos(elevation)*220,220*vertical,target[1]+cos*Math.cos(elevation)*220);
-    camera.lookAt(target[0],0,target[1]);
+    const aim = focusScale ? 1 : 0;
+    camera.position.set(target[0]+sin*Math.cos(elevation)*220,aim+220*vertical,target[1]+cos*Math.cos(elevation)*220);
+    camera.lookAt(target[0],aim,target[1]);
     camera.left = -halfH*w/h; camera.right = -camera.left;
     camera.top = halfH; camera.bottom = -halfH;
     camera.updateProjectionMatrix();

@@ -1,5 +1,6 @@
 import { escapeHtml, optionList } from "../components/renderHelpers.js";
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
+import { renderPlayerFocus } from "../components/PlayerFocus.js";
 import { videoAnalysisOutcomes } from "../constants/outcomes.js";
 import { videoAnalysisPhases } from "../constants/phases.js";
 import { getClipPrimaryLabel, getClipStartMs, getClipEndMs } from "./timeline.selectors.js";
@@ -74,6 +75,8 @@ export function renderClipEditor(clip = {}, { laneMode = "all", canEdit = false,
           </div>
           <input type="file" accept="video/*,.mkv,.mov,.m4v" data-clip-preview-file hidden>
         </div>
+        ${renderPlayerFocus({ body:true })}
+        ${canEdit ? renderPlayerFocus({ field:true }) : ""}
         <div class="video-analysis-clip-editor__transport" role="group" aria-label="Clip playback">
           <button type="button" data-clip-preview-play aria-label="Play clip" title="Play clip" disabled>${playerHeaderIcon("play")}</button>
           <div class="video-analysis-clip-drawing__track">

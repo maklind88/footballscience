@@ -1,4 +1,5 @@
 import { playerHeaderIcon as icon } from "../components/playerHeaderIcons.js";
+import { renderPlayerFocus } from "../components/PlayerFocus.js";
 import { activeMediaReference, activeVideoTimeFromMatchMs, matchTimeFromActiveVideoMs } from "../services/mediaProductionService.js";
 import { getLocalVideoFile } from "../services/localVideoBridgeService.js";
 import { formatVideoTime as clock } from "../services/videoPlaybackService.js";
@@ -41,11 +42,7 @@ export function openVideoMotion(root, store, getContext) {
       <select aria-label="Analyzed intervals" hidden><option value="">Recent</option></select>
       ${renderPlayerPairTool()}${button("close","Close","x")}</header>
     <main><div class="fs-motion-screen"><video muted playsinline preload="auto" data-video-analysis-clip-preview></video>${renderPlayerPairOverlay()}</div>
-      <aside data-fs-motion-detail hidden>
-        <canvas aria-label="Selected player"></canvas><small></small>
-        <button type="button" data-action="visibility" aria-pressed="true">Hide joints</button>
-        <button type="button" data-action="restart">${icon("refreshCw")}Replay selection</button>
-      </aside>
+      ${renderPlayerFocus({ body:true, restart:true })}
       <p role="alert" hidden></p></main>
     <footer>
       <div>${button("play","Play","play")}<time></time>

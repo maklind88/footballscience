@@ -1,41 +1,28 @@
 import { playerHeaderIcon as icon } from "./playerHeaderIcons.js";
 import { formatVideoTime } from "../services/videoPlaybackService.js";
+import { renderPlayerFocus } from "./PlayerFocus.js";
+import { matchFocus } from "./MatchFocus.js";
 
 function preview(dialog,session){
   const find=s=>dialog.querySelector(s);
   const video=find("video"),canvas=find("canvas"),range=find("[type=range]");
-  const ctx=canvas.getContext("2d");
+  const focus=matchFocus(dialog,video,canvas);
+  dialog.addEventListener("close",focus.dispose,{once:true});
   const step=dir=>session.request({type:"sample",index:Number(range.value)+dir});
   find("[data-back]").onclick=()=>step(-1);
   find("[data-next]").onclick=()=>step(1);
   range.oninput=()=>session.request({type:"sample",index:Number(range.value)});
-  let current;
-  video.onseeked=()=>{
-    if(!current || Math.abs(current[0]-video.currentTime*1000)>40)return;
-    const [,players,ball]=current;
-    canvas.height=Math.round(640*video.videoHeight/video.videoWidth);
-    ctx.strokeStyle="#50f6e5";
-    ctx.lineWidth=1.6;
-    for(const [x,y,w,h] of players)ctx.strokeRect(x-w/2-2,y-h/2-2,w+4,h+4);
-    if(ball){
-      ctx.strokeStyle="#ffe34c";
-      ctx.beginPath();
-      ctx.arc(ball[0],ball[1],7,0,Math.PI*2);
-      ctx.stroke();
-    }
-  };
   session.onrow=({row,index})=>{
     if(!row || !session.current())return;
-    current=row;
     range.value=index;
     find("[data-back]").disabled=index===0;
     find("[data-next]").disabled=index===Number(range.max);
-    ctx.clearRect(0,0,canvas.width,canvas.height);
     find("time").textContent=formatVideoTime(row[0])+"."+String(row[0]%1000).padStart(3,"0");
     find("[data-hits]").textContent=row[1].length+(row[1].length===1?" player candidate":" player candidates")+(row[2]?" / ball candidate":"");
-    video.currentTime=row[0]/1000;
+    focus.show(row);
   };
   return stats=>{
+    focus.reset();
     range.max=stats.samples-1;
     if(!video.src)video.src=session.video.src;
     session.request({type:"sample",ms:session.video.currentTime*1000});
@@ -68,11 +55,12 @@ export function openMatchAnalysis(root,run){
       <article hidden>
         <div><strong data-kind></strong><span data-info></span>
           <button data-save>${icon("save")} Save analysis</button></div>
-        <figure><video muted playsinline preload="metadata"></video><canvas width="640"></canvas></figure>
+        <main><figure><video muted playsinline preload="metadata"></video><canvas width="640"></canvas></figure>
+          ${renderPlayerFocus()}</main>
         <div><button data-back title="Previous sample" aria-label="Previous sample">${icon("chevronLeft")}</button>
           <input type="range" aria-label="Sample" min="0" step="1"><button data-next title="Next sample" aria-label="Next sample">${icon("chevronRight")}</button>
           <time></time></div>
-        <div><span data-hits></span><span>Unverified / Local only</span></div>
+        <div><span data-hits></span><select data-focus-player aria-label="Focus player"></select><span>Unverified / Local only</span></div>
       </article>
     </section>`;
   const find=s=>dialog.querySelector(s);

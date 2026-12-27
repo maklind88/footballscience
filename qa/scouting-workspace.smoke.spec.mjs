@@ -1134,6 +1134,12 @@ for (const width of [1470, 390]) {
     await expect(portrait).toHaveText("12");
     await expect(portrait.locator("img")).toHaveCount(0);
     const slot = await role.getAttribute("data-assign-scouting-my-team-slot");
+    await expect(role).toHaveAccessibleName("Add player to GK");
+    const selectKeeper = page.locator('[data-select-scouting-my-team-player="qa-keeper"] [data-scouting-select-unassigned]');
+    await selectKeeper.press("Space");
+    await expect(role).toHaveAccessibleName("Assign selected player to GK");
+    await selectKeeper.press("Space");
+    await expect(role).toHaveAccessibleName("Add player to GK");
     await role.press("Enter");
     const picker = page.getByRole("dialog", { name: /Add player to/ });
     const search = picker.getByRole("searchbox");
@@ -1309,6 +1315,15 @@ test("Scouting squad boards fit every formation and keep full depth accessible",
     if (tabId === "my-team") {
       const roleTrigger = layout.locator('[data-scouting-inspect-position="cf"]');
       const depth = layout.getByRole("region", { name: "CF 3 players" });
+      const totals = layout.getByLabel("My Team overview").locator("dd");
+      const unassigned = await layout.locator("[data-scouting-select-unassigned]").count();
+      await expect(totals).toHaveText(["11/11", `33/${33 + unassigned}`]);
+      await expect(roleTrigger).toHaveAccessibleName("CF: Alexandria CF 1, Alexandria CF 2, Alexandria CF 3, position depth");
+      await expect(roleTrigger.locator(".scouting-lineup-next b")).toHaveText("+1");
+      await roleTrigger.locator(".scouting-my-team-avatar").click();
+      await expect(depth.getByRole("heading")).toBeFocused();
+      await depth.getByRole("button", { name: "Back to squad" }).click();
+      await expect(roleTrigger).toBeFocused();
       await expect(layout.locator(".scouting-my-team-pitch [data-scouting-my-team-spider-shell]")).toHaveCount(0);
       for (const width of [1418, 390]) {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 756 });

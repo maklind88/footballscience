@@ -21,6 +21,19 @@ export function squadName(name) {
   return rest.length > 10 ? rest : `${parts[0][0]}. ${rest}`;
 }
 
+export function renderPitchPlayer(player, { slot, alternatives = [], isInspected }, escapeHtml) {
+  const names = [player, ...alternatives].map((item) => item.name || "Unnamed player");
+  const first = names[0].length > 16 ? squadName(names[0]) : names[0];
+  const next = alternatives.length ? squadName(names[1]) : "";
+  return `<button type="button" class="scouting-position-player" data-scouting-inspect-position="${escapeHtml(slot.id)}"
+      aria-expanded="${Boolean(isInspected)}" ${isInspected ? 'aria-controls="scouting-position-inspector"' : ""}
+      title="${escapeHtml(names.join(", "))}" aria-label="${escapeHtml(slot.label + ": " + names.join(", ") + ", position depth")}">
+    ${squadPortrait(player, escapeHtml)}
+    <strong>${escapeHtml(first)}</strong>
+    ${next ? `<span class="scouting-lineup-next"><span>${escapeHtml(next)}</span>${alternatives.length > 1 ? `<b>+${alternatives.length - 1}</b>` : ""}</span>` : ""}
+  </button>`;
+}
+
 export function renderSquadPicker(players, deps) {
   const { escapeHtml } = deps;
   if (!players.length || !deps.canEdit()) return "";

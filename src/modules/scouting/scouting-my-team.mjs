@@ -1,6 +1,10 @@
 import { renderScoutingPitchLines, renderScoutingSquadBoardControls } from "./scouting-squad-board.mjs";
 import { openSquadPicker, renderSquadPicker } from "./scouting-lineup.mjs";
 
+function placementLabel(role, selectedId) {
+  return (selectedId ? "Assign selected player to " : "Add player to ") + role;
+}
+
 function renderPositionDepth(slot, players, deps, canAdd) {
   return `
     <section class="scouting-position-inspector" id="scouting-position-inspector" data-my-team-slot-role="${deps.escapeHtml(slot.id)}" aria-labelledby="scouting-position-heading">
@@ -35,6 +39,8 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
       .map((id) => deps.getMyTeamPlayerById(id, players)).filter(Boolean),
   }));
   const inspected = depth ? null : slots.find((item) => item.slot.id === deps.myTeamInspectedRole && item.players.length);
+  const covered = slots.filter((item) => item.players.length).length;
+  const canPlace = canEdit && (benchPlayers.length || deps.selectedMyTeamPlayerId);
   return `
     <section class="scouting-shadow-layout scouting-my-team-layout scouting-squad-board${depth ? " is-depth" : ""}">
       <header class="scouting-my-team-summary">
@@ -42,8 +48,8 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
           <h2>Squad planner</h2>
         </div>
         <dl class="scouting-my-team-summary-stats" aria-label="My Team overview">
-          <div><dt>Assigned</dt><dd>${players.length - benchPlayers.length}</dd></div>
-          <div><dt>Unassigned</dt><dd>${benchPlayers.length}</dd></div>
+          <div><dt>Positions filled</dt><dd>${covered}/${slots.length}</dd></div>
+          <div><dt>Assigned</dt><dd>${players.length - benchPlayers.length}/${players.length}</dd></div>
         </dl>
         ${renderScoutingSquadBoardControls(myTeam.formation, "data-scouting-my-team-formation", canEdit, deps.squadBoardView, deps)}
       </header>
@@ -53,6 +59,7 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
           .map(({ slot, players: slotPlayers }) => {
             const pitchPosition = deps.getMyTeamSlotPitchPosition(slot, myTeam.formation);
             const isInspected = inspected?.slot.id === slot.id;
+            const label = deps.escapeHtml(canPlace ? placementLabel(slot.label, deps.selectedMyTeamPlayerId) : "Open role: " + slot.label);
             return `
               <article class="scouting-shadow-slot scouting-my-team-slot${slotPlayers.length ? " is-filled" : ""}${deps.selectedMyTeamPlayerId ? " is-ready-to-drop" : ""}" style="--x:${pitchPosition.x}%;--y:${pitchPosition.y}%;" data-my-team-slot-role="${deps.escapeHtml(slot.id)}" data-scouting-my-team-drop-slot="${deps.escapeHtml(slot.id)}" data-assign-scouting-my-team-slot="${deps.escapeHtml(slot.id)}">
                 ${
@@ -62,7 +69,7 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
                         <div class="scouting-my-team-slot-head">
                           <span class="scouting-my-team-slot-role" data-scouting-position-label ${canEdit && deps.selectedMyTeamPlayerId ? "hidden" : ""}>${deps.escapeHtml(slot.label)}</span>
                           ${canEdit ? `<button type="button" class="scouting-my-team-slot-role" data-scouting-position-assign data-assign-scouting-my-team-slot="${deps.escapeHtml(slot.id)}" aria-label="Assign selected player to ${deps.escapeHtml(slot.label)}" ${deps.selectedMyTeamPlayerId ? "" : "hidden"}>${deps.escapeHtml(slot.label)}</button>` : ""}
-                          <small title="${deps.escapeHtml(slotPlayers.map((p) => p.name).join(", "))}">${slotPlayers.length} ${slotPlayers.length === 1 ? "player" : "players"}</small>
+                          ${depth ? `<small>${slotPlayers.length} ${slotPlayers.length === 1 ? "player" : "players"}</small>` : ""}
                         </div>
                         <div class="scouting-my-team-slot-stack">
                           ${(depth ? slotPlayers : slotPlayers.slice(0, 1))
@@ -79,9 +86,9 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
                       </div>
                     `
                     : `
-                      <button type="button" class="scouting-my-team-drop-card" data-assign-scouting-my-team-slot="${deps.escapeHtml(slot.id)}" aria-label="Assign selected player to ${deps.escapeHtml(slot.label)}" ${canEdit && (benchPlayers.length || deps.selectedMyTeamPlayerId) ? "" : "disabled"}>
+                      <button type="button" class="scouting-my-team-drop-card" data-assign-scouting-my-team-slot="${deps.escapeHtml(slot.id)}" aria-label="${label}" title="${label}" ${canPlace ? "" : "disabled"}>
                         <span>${deps.escapeHtml(slot.label)}</span>
-                        <strong>${canEdit && (benchPlayers.length || deps.selectedMyTeamPlayerId) ? "Add player" : "Open role"}</strong>
+                        ${canPlace ? '<strong aria-hidden="true">+</strong>' : ""}
                       </button>
                     `
                 }
@@ -95,7 +102,7 @@ export function renderScoutingMyTeamWorkspace(deps = {}) {
         <div class="scouting-shadow-card scouting-unassigned-squad">
           <div class="scouting-shadow-card-head">
             <div>
-              <h3>Unassigned players</h3>
+              <h3>Unassigned</h3>
             </div>
             <span>${benchPlayers.length}</span>
           </div>
@@ -225,6 +232,12 @@ export function handleScoutingMyTeamClick(event, deps = {}) {
       if (label && assign) {
         label.hidden = Boolean(playerId);
         assign.hidden = !playerId;
+      } else {
+        const empty = slotNode.querySelector(".scouting-my-team-drop-card:enabled");
+        if (empty) {
+          empty.title = placementLabel(empty.querySelector("span").textContent, playerId);
+          empty.setAttribute("aria-label", empty.title);
+        }
       }
     });
     return true;

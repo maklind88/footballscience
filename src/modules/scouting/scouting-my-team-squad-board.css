@@ -125,6 +125,23 @@ body.is-dark-mode #scoutingWorkspace .scouting-squad-board :is(.scouting-my-team
   --slot-width: min(182px, 16.4%);
 }
 
+#scoutingWorkspace .scouting-my-team-layout:not(.is-depth) > .scouting-my-team-pitch {
+  --scout-pitch-bg: #105646;
+  --scout-pitch-lines: #dbfff580;
+}
+
+#scoutingWorkspace .scouting-my-team-layout > .scouting-formation-4-3-3.scouting-my-team-pitch {
+  --slot-width: min(202px, 20.5%);
+}
+
+#scoutingWorkspace .scouting-my-team-layout > .scouting-formation-4-4-2.scouting-my-team-pitch {
+  --slot-width: min(196px, 18.8%);
+}
+
+#scoutingWorkspace .scouting-my-team-layout .scouting-field path:first-child {
+  stroke-opacity: .09;
+}
+
 #scoutingWorkspace .scouting-squad-board > .scouting-shadow-pitch::before {
   content: none;
 }
@@ -158,6 +175,11 @@ body.is-dark-mode #scoutingWorkspace .scouting-squad-board :is(.scouting-my-team
 }
 
 #scoutingWorkspace .scouting-squad-board .scouting-my-team-drop-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 54px;
   border: 1px dashed var(--scout-pitch-lines);
   background: color-mix(in srgb, var(--scout-panel) 72%, var(--scout-pitch-bg));
   color: var(--scout-strong);
@@ -171,13 +193,16 @@ body.is-dark-mode #scoutingWorkspace .scouting-squad-board :is(.scouting-my-team
   color: var(--scout-strong);
 }
 
-#scoutingWorkspace .scouting-squad-board .scouting-my-team-drop-card :is(span, strong) {
-  font-size: 12px;
-  font-weight: 650;
-  text-transform: none;
+#scoutingWorkspace .scouting-squad-board .scouting-my-team-drop-card strong {
+  font-size: 20px;
+  font-weight: 450;
+  line-height: 1;
 }
 
 #scoutingWorkspace .scouting-squad-board .scouting-my-team-drop-card span {
+  font-size: 13px;
+  font-weight: 650;
+  text-transform: none;
   color: var(--scout-ink);
   opacity: 1;
 }
@@ -216,29 +241,35 @@ body.is-dark-mode #scoutingWorkspace .scouting-squad-board :is(.scouting-my-team
 }
 
 #scoutingWorkspace .scouting-squad-board:not(.is-depth) .scouting-my-team-slot .scouting-position-player {
+  position: relative;
   width: 100%;
   display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
   align-content: center;
-  min-height: 31px;
-  padding: 0;
+  align-items: center;
+  column-gap: 9px;
+  row-gap: 2px;
+  height: 58px;
+  padding: 0 9px 0 7px;
   overflow: hidden;
   border: 0;
-  border-radius: 3px;
+  border-radius: 7px;
   background: transparent;
   color: var(--scout-strong);
   text-align: left;
   box-shadow: none;
+  cursor: pointer;
 }
 
-#scoutingWorkspace .scouting-squad-board .scouting-position-player:is(:hover, [aria-expanded="true"]) strong {
-  color: var(--fs-control-action);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-#scoutingWorkspace .scouting-my-team-slot .scouting-my-team-slot-card.is-inspected {
+#scoutingWorkspace .scouting-squad-board .scouting-position-player:focus-visible {
   outline: 2px solid var(--fs-control-action);
-  outline-offset: 1px;
+  outline-offset: -2px;
+}
+
+#scoutingWorkspace .scouting-my-team-layout .scouting-my-team-slot .scouting-my-team-slot-card.is-inspected {
+  outline: 3px solid var(--fs-control-action);
+  outline-offset: 0;
+  box-shadow: 0 0 0 5px var(--scout-panel-strong);
 }
 
 #scoutingWorkspace .scouting-squad-board .scouting-my-team-player.is-compact :is(.scouting-my-team-avatar, .scouting-record-avatar) {
@@ -279,32 +310,44 @@ body.is-dark-mode #scoutingWorkspace .scouting-squad-board :is(.scouting-my-team
 }
 
 #scoutingWorkspace .scouting-my-team-layout:not(.is-depth) .scouting-my-team-slot-head {
+  position: absolute;
+  z-index: 1;
+  bottom: 4px;
+  left: 7px;
+  width: 40px;
+  justify-content: center;
   min-height: 18px;
+  pointer-events: none;
 }
 
-#scoutingWorkspace .scouting-my-team-layout:not(.is-depth) .scouting-my-team-slot-role {
+#scoutingWorkspace .scouting-my-team-layout:not(.is-depth) .scouting-my-team-slot-head .scouting-my-team-slot-role {
   height: 18px;
   min-height: 18px;
+  min-width: 28px;
+  padding: 0 4px;
+  background: var(--fs-control-selection);
+  color: var(--fs-control-selection-text);
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  box-shadow: 0 0 0 1px var(--scout-panel);
 }
 
 #scoutingWorkspace .scouting-my-team-layout:not(.is-depth) .scouting-my-team-slot .scouting-my-team-slot-card {
-  height: 62px;
-  padding: 5px 7px;
+  position: relative;
+  container: lineup-slot / inline-size;
+  height: 60px;
+  padding: 0;
   gap: 0;
-  grid-template-rows: 18px 1fr;
-  box-shadow: 0 2px 5px #092c253d;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--scout-panel-strong);
+  border-color: transparent;
+  box-shadow: 0 1px 2px #03251c38, 0 4px 10px #03251c24;
 }
 
-#scoutingWorkspace .scouting-my-team-layout:not(.is-depth) .scouting-my-team-slot-card:hover {
-  outline: 2px solid white;
+#scoutingWorkspace .scouting-my-team-layout:not(.is-depth) .scouting-my-team-slot-card:hover:not(.is-inspected) {
+  outline: 2px solid var(--scout-panel-strong);
   outline-offset: 2px;
-}
-
-#scoutingWorkspace .scouting-my-team-layout:not(.is-depth) .scouting-my-team-slot-head small {
-  color: var(--scout-muted);
-  font-size: 10px;
-  font-weight: 500;
-  text-transform: none;
 }
 
 #scoutingWorkspace .scouting-squad-board .scouting-pitch-toolbar label span {
@@ -313,28 +356,20 @@ body.is-dark-mode #scoutingWorkspace .scouting-squad-board :is(.scouting-my-team
   font-weight: 550;
 }
 
-#scoutingWorkspace .scouting-my-team-layout:not(.is-depth) .scouting-my-team-slot-head span {
-  justify-content: start;
-  color: var(--fs-control-action);
-  font-weight: 680;
-}
-
 #scoutingWorkspace .scouting-my-team-layout .scouting-my-team-slot.is-ready-to-drop .scouting-my-team-slot-card {
   outline: 2px solid var(--fs-control-action);
 }
 
 #scoutingWorkspace .scouting-my-team-slot-card .scouting-my-team-slot-head button[data-scouting-position-assign]:not([hidden]) {
+  pointer-events: auto;
+  min-height: 24px;
   background: var(--fs-control-action);
-  color: var(--scout-panel-strong);
+  color: var(--fs-control-action-text);
   border-radius: 4px;
 }
 
 #scoutingWorkspace .scouting-my-team-layout:not(.is-depth) .scouting-my-team-slot-entry {
   grid-template-columns: minmax(0, 1fr);
-}
-
-#scoutingWorkspace .scouting-my-team-layout:not(.is-depth) .scouting-my-team-slot .scouting-my-team-avatar {
-  display: none;
 }
 
 #scoutingWorkspace .scouting-squad-board .scouting-my-team-avatar {
@@ -361,29 +396,89 @@ body.is-dark-mode #scoutingWorkspace .scouting-squad-board :is(.scouting-my-team
   opacity: 1;
 }
 
-#scoutingWorkspace .scouting-squad-board .scouting-position-player .scouting-lineup-next {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--scout-muted);
-  line-height: 15px;
+#scoutingWorkspace .scouting-my-team-layout:not(.is-depth) .scouting-my-team-slot .scouting-position-player .scouting-my-team-avatar {
+  position: absolute;
+  top: 4px;
+  left: 9px;
+  width: 36px;
+  height: 36px;
+  font-size: 12px;
+  border-radius: 50%;
 }
 
-#scoutingWorkspace .scouting-squad-board .scouting-position-player strong {
+#scoutingWorkspace .scouting-position-player > :is(strong, .scouting-lineup-next) {
+  grid-column: 2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+#scoutingWorkspace .scouting-squad-board .scouting-position-player .scouting-lineup-next {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--scout-muted);
   line-height: 16px;
 }
 
-@container squad-board (min-width: 1110px) {
-  #scoutingWorkspace .scouting-my-team-layout:not(.is-depth) .scouting-my-team-slot .scouting-my-team-slot-card {
-    position: relative;
-    padding-inline-start: 41px;
+#scoutingWorkspace .scouting-position-player .scouting-lineup-next > span {
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#scoutingWorkspace .scouting-position-player .scouting-lineup-next b {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--fs-control-action);
+}
+
+#scoutingWorkspace .scouting-squad-board .scouting-position-player strong {
+  font-size: 13px;
+  font-weight: 680;
+  line-height: 17px;
+}
+
+@container lineup-slot (width < 155px) {
+  #scoutingWorkspace .scouting-squad-board:not(.is-depth) .scouting-my-team-slot .scouting-position-player {
+    grid-template-columns: 32px minmax(0, 1fr);
+    padding-inline: 4px;
+    column-gap: 5px;
   }
-  #scoutingWorkspace .scouting-my-team-layout:not(.is-depth) .scouting-my-team-slot .scouting-my-team-avatar {
-    display: inline-flex;
-    position: absolute;
+  #scoutingWorkspace .scouting-my-team-layout:not(.is-depth) .scouting-my-team-slot .scouting-position-player .scouting-my-team-avatar {
+    top: 6px;
+    left: 5px;
     width: 30px;
     height: 30px;
-    left: -35px;
-    top: -9px;
     font-size: 11px;
+  }
+  #scoutingWorkspace .scouting-my-team-layout:not(.is-depth) .scouting-my-team-slot-head {
+    left: 0;
+  }
+  #scoutingWorkspace .scouting-squad-board .scouting-position-player strong { font-size: 12px; }
+  #scoutingWorkspace .scouting-squad-board .scouting-position-player .scouting-lineup-next { font-size: 11px; }
+}
+
+@container lineup-slot (width < 134px) {
+  #scoutingWorkspace .scouting-my-team-slot-card .scouting-my-team-slot-head button[data-scouting-position-assign]:not([hidden]) {
+    min-height: 19px;
+  }
+  #scoutingWorkspace .scouting-my-team-layout:not(.is-depth) .scouting-my-team-slot .scouting-position-player .scouting-my-team-avatar {
+    display: none;
+  }
+  #scoutingWorkspace .scouting-my-team-layout:not(.is-depth) .scouting-my-team-slot-head {
+    top: 3px;
+    bottom: auto;
+    left: 6px;
+    width: auto;
+  }
+  #scoutingWorkspace .scouting-squad-board:not(.is-depth) .scouting-my-team-slot .scouting-position-player {
+    grid-template-columns: 0 minmax(0, 1fr);
+    gap: 0;
+    padding: 21px 6px 2px;
   }
 }

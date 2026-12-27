@@ -1,7 +1,7 @@
 import { portraitSource } from "./src/core/player-portrait.mjs";
 import { renderWorkspaceTopCardIdentity } from "./src/modules/platform/workspace-top-card.mjs";
 import { getTopIconSvg } from "./top-icons.js";
-import { squadName, squadPortrait } from "./src/modules/scouting/scouting-lineup.mjs";
+import { renderPitchPlayer, squadPortrait } from "./src/modules/scouting/scouting-lineup.mjs";
 import { renderScoutingComparisonSelection, syncScoutingComparisonSelection } from "./src/modules/scouting/scouting-comparison-selection.mjs";
 import {
   getScoutingCountryFilterOptions,
@@ -3710,30 +3710,28 @@ function renderScoutingPitchRecordCard(record, options = {}) {
 }
 function renderScoutingMyTeamPlayerCard(player, options = {}) {
   const id = getScoutingMyTeamPlayerId(player);
+  if (options.inspectPosition) {
+    return `<article class="scouting-my-team-player is-compact" draggable="${canEditScoutingWorkspace()}" data-scouting-drag-my-team-player="${escapeHtml(id)}">
+      ${renderPitchPlayer(player, options, escapeHtml)}
+    </article>`;
+  }
   const compact = Boolean(options.compact);
   const slot = options.slot || null;
   const status = normalizeScoutingText(player.status, 80);
   const age = formatScoutingMyTeamAge(player.age);
   const metaLine = compact ? getScoutingMyTeamBestRoleLine(player) : [player.position, age].filter(Boolean).join(" / ");
-  const alternatives = options.alternatives || [];
   const selected = !compact && scoutingMyTeamSelectedPlayerId === id;
-  const showPlayerTools = compact && !options.inspectPosition;
-  const menuMarkup = showPlayerTools ? renderScoutingMyTeamPlayerMenu(player, slot) : "";
-  const spiderMarkup = showPlayerTools ? renderScoutingMyTeamSpiderButton(player, slot, { renderPanel: false }) : "";
+  const menuMarkup = compact ? renderScoutingMyTeamPlayerMenu(player, slot) : "";
+  const spiderMarkup = compact ? renderScoutingMyTeamSpiderButton(player, slot, { renderPanel: false }) : "";
   return `
     <article class="scouting-my-team-player${compact ? " is-compact" : ""}${selected ? " is-selected" : ""}" draggable="${canEditScoutingWorkspace() ? "true" : "false"}" data-scouting-drag-my-team-player="${escapeHtml(id)}" data-select-scouting-my-team-player="${escapeHtml(id)}">
       ${squadPortrait(player, escapeHtml)}
       <div class="scouting-my-team-player-copy">
-        ${options.inspectPosition
-          ? `<button type="button" class="scouting-position-player" data-scouting-inspect-position="${escapeHtml(slot.id)}" aria-expanded="${options.isInspected ? "true" : "false"}" ${options.isInspected ? 'aria-controls="scouting-position-inspector"' : ""} title="${escapeHtml([player, ...alternatives].map((p) => p.name).join(", "))}" aria-label="${escapeHtml(slot.label + ": " + player.name + ", position depth")}">
-              <strong>${escapeHtml(player.name || "Unnamed player")}</strong>
-              ${alternatives.length ? `<span class="scouting-lineup-next">${escapeHtml(squadName(alternatives[0].name))}${alternatives.length > 1 ? " +" + (alternatives.length - 1) : ""}</span>` : ""}
-            </button>`
-          : compact || !canEditScoutingWorkspace()
+        ${compact || !canEditScoutingWorkspace()
           ? `<strong title="${escapeHtml(player.name || "Unnamed player")}">${escapeHtml(player.name || "Unnamed player")}</strong>`
           : `<button type="button" class="scouting-unassigned-player-select" data-scouting-select-unassigned aria-pressed="${selected}"><strong>${escapeHtml(player.name || "Unnamed player")}</strong></button>`}
-        ${options.inspectPosition ? "" : `<em>${escapeHtml(metaLine)}</em>`}
-        ${!compact && status ? `<span class="scouting-bench-status">${escapeHtml(status)}</span>` : ""}
+        <em>${escapeHtml(metaLine)}</em>
+        ${!compact && status ? `<span class="scouting-bench-status" data-status="${escapeHtml(status.toLowerCase())}">${escapeHtml(status)}</span>` : ""}
       </div>
       ${spiderMarkup}
       ${menuMarkup}

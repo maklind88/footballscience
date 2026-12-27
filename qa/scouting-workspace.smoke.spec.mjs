@@ -1159,6 +1159,7 @@ for (const mode of ["desktop", "mobile"]) {
       const team = "North Carolina Courage";
       const season = String(new Date().getFullYear());
       const requests = [];
+      let interruptRestore = false;
       const options = { leagues: ["NWSL"], seasons: [season], teams: [team, "Bay FC"], positions: ["GK"] };
       await page.route("**/api/scouting**", async (route) => {
         const params = new URL(route.request().url()).searchParams;
@@ -1168,6 +1169,10 @@ for (const mode of ["desktop", "mobile"]) {
         if (action !== "snapshot") return route.fulfill({ json: { ...data, options } });
         requests.push(Object.fromEntries(params));
         const scoped = Boolean(params.get("team"));
+        if (interruptRestore && scoped) {
+          interruptRestore = false;
+          return route.fulfill({ json: { ...data, enabled: false } });
+        }
         const club = scoped ? team : "Bay FC";
         const records = Array.from({ length: scoped ? 24 : 1 }, (_, i) =>
           [String(i), "Keeper " + i, club, club, "NWSL", season, "GK", 31, 20, 1338, "", "", "", "", {}]);
@@ -1188,10 +1193,30 @@ for (const mode of ["desktop", "mobile"]) {
       await expect(page.locator("[data-scouting-active-filter-bar]")).toContainText("Age");
       await expect(page.locator("[data-scouting-record-grid]")).toContainText("Keeper 23");
       await page.locator('[data-scouting-tab="shadow-xi"]').click();
+      // Separate the in-browser interaction from Playwright's click and assertion polling.
+      await page.evaluate(() => {
+        document.addEventListener("click", (event) => {
+          performance.mark("role-click", { startTime: event.timeStamp });
+          const nextFrame = () => {
+            const grid = document.querySelector("[data-scouting-record-grid]");
+            if (grid?.textContent.includes("Keeper 23")) performance.mark("stale-squad");
+            if (grid?.getClientRects().length && grid.innerText.includes("Bay FC")) {
+              performance.measure("role-results", "role-click");
+            } else {
+              requestAnimationFrame(nextFrame);
+            }
+          };
+          requestAnimationFrame(nextFrame);
+        }, { capture: true, once: true });
+      });
       const start = await page.evaluate(() => performance.now());
       await page.getByRole("button", { name: "Find targets for GK", exact: true }).click();
       await expect(page.locator("[data-scouting-record-grid]")).toContainText("Bay FC");
       console.log("[scouting-role-search]", mode, Math.round(await page.evaluate((t) => performance.now() - t, start)));
+      await page.waitForFunction(() => performance.getEntriesByName("role-results").length > 0);
+      expect(await page.evaluate(() => performance.getEntriesByName("stale-squad").length)).toBe(0);
+      console.log("[scouting-role-click-to-results]", mode, await page.evaluate(() =>
+        Math.round(performance.getEntriesByName("role-results")[0].duration)));
       expect(requests.at(-1).position).toBe("GK");
       expect(requests.at(-1).team || "").toBe("");
       expect(requests.at(-1).season).toBe(season);
@@ -1202,9 +1227,16 @@ for (const mode of ["desktop", "mobile"]) {
       expect(requests.at(-1).sortMetricId).toBe("matches");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath(`role-search-${mode}.png`) });
+      interruptRestore = mode === "desktop";
       await page.getByRole("button", { name: "Restore previous search" }).click();
       await expect(teamInput).toHaveValue(team);
       await expect(sort).toHaveValue("minutes");
+      if (mode === "desktop") {
+        const retry = page.getByRole("button", { name: "Retry search" });
+        await expect(retry).toBeVisible();
+        await expect(page.locator("[data-scouting-record-grid]")).not.toContainText("Bay FC");
+        await retry.click();
+      }
       await expect(page.locator("[data-scouting-record-grid]")).toContainText("Keeper 23");
       await page.locator("[data-scouting-clear-all-filters]").click();
       await expect(page.locator("[data-scouting-record-grid]")).toContainText("Bay FC");

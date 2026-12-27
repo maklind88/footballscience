@@ -575,7 +575,14 @@ const scoutingDatabaseBackgroundController = createScoutingDatabaseBackgroundCon
   scheduleDatabaseRefresh: scheduleScoutingDatabaseRefresh,
   windowRef: typeof globalThis !== "undefined" ? globalThis.window : null,
 });
+// A role switch invalidates the old page. Each successful paged query installs a new object.
+const scoutingReplacedPages = new WeakMap();
 function syncScoutingDatabaseRefreshStatus({ revision = 0, status = "" } = {}) {
+  if (revision !== scoutingDatabaseRefreshController.getRefreshRevision()) return;
+  const page = window.__footballScienceScoutingDatabase;
+  if (scoutingReplacedPages.has(page)) {
+    scoutingReplacedPages.set(page, status === "loading" ? "pending" : "retry");
+  }
   const panel = ui.scoutingWorkspace?.querySelector(".scouting-database-panel");
   const summary = panel?.querySelector("[data-scouting-result-summary]");
   const searchForm = ui.scoutingWorkspace?.querySelector("[data-scouting-database-search-form]");
@@ -605,7 +612,7 @@ function syncScoutingDatabaseRefreshStatus({ revision = 0, status = "" } = {}) {
     searchStatus.textContent = status === "fallback" ? "Search could not refresh" : "Search results updated";
   }
   if (status === "fallback" && summary) {
-    summary.textContent = "Could not refresh. Showing the previous results.";
+    summary.textContent = scoutingReplacedPages.has(page) ? "Could not refresh." : "Could not refresh. Showing the previous results.";
   }
 }
 const scoutingDatabaseRefreshController = createScoutingDatabaseRefreshController({
@@ -9154,6 +9161,7 @@ function getScoutingSearchScope() {
 function startScoutingRoleSearch(state, slot) {
   const previous = normalizeScoutingDatabaseFilters(state.databaseFilters);
   if (isScoutingDatabaseLoading()) clearScoutingDatabaseLoadState();
+  if (isScoutingPagedDatabaseActive()) scoutingReplacedPages.set(getScoutingDatabase(), "pending");
   cancelScoutingDatabaseLiveSearch();
   setScoutingDatabaseSearchDraft(null);
   const scope = getScoutingSearchScope();
@@ -9174,6 +9182,7 @@ function restoreScoutingPreviousSearch() {
   setScoutingDatabaseSearchDraft(null);
   preferredScoutingShadowSlotId = "";
   state.shadowXi.selectedSlotId = "";
+  if (isScoutingPagedDatabaseActive()) scoutingReplacedPages.set(getScoutingDatabase(), "pending");
   applyScoutingDatabaseFilterReset(filters);
   ui.scoutingWorkspace?.querySelector("[data-scouting-database-search-input]")?.focus({ preventScroll: true });
 }
@@ -10488,6 +10497,15 @@ function renderFootballScienceDbQualityPanel() {
   `;
 }
 function getScoutingDatabaseResultsMarkup() {
+  const replaced = scoutingReplacedPages.get(window.__footballScienceScoutingDatabase);
+  if (replaced) {
+    const retry = replaced === "retry";
+    return {
+      records: [], visibleRecords: [], paging: {},
+      summary: retry ? "Search interrupted" : "Searching players...",
+      html: retry ? '<button type="button" class="scouting-secondary-button" data-scouting-retry-search>Retry search</button>' : "",
+    };
+  }
   return withScoutingRenderState(() => scoutingDatabaseResultsService.getResultsMarkup());
 }
 function renderScoutingTargetCard(target) {

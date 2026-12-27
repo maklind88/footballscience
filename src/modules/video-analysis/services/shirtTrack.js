@@ -279,10 +279,13 @@ export function shirtTrack(pixels, w, h, halfH) {
       // A peak clipped at the search boundary underestimates closing speed.
       const depth=Math.abs(p.y-own.y);
       if(gap<8 || Math.abs(p.x-px)>29 || depth>12)continue;
-      // A fast pass may only have three distinct observations before
-      // overlap. Require a shrinking gap on both intervals in that case.
+      // At high closing speed only two clear observations may fit before
+      // overlap. Require both observed and smoothed motion toward the peer.
       const prev=history.find(item=>{
-        if(item.dir!==dir || item.gap<gap+5 || now-item.time<125) return false;
+        if(item.dir!==dir || item.gap<gap+5 || now-item.time<60) return false;
+        if(now-item.time<125)return !item.shoulder && !shoulder(p,list) &&
+          gap<=18 && item.gap>=gap+7 &&
+          vx*dir>.025 && (x+own.x-item.x)*dir>=2 && depth<=8;
         if(item.gap>gap+6 && now-item.time>=175) return true;
         return history.some(m=>m.time>item.time && m.time<now && m.dir===dir &&
           m.gap>=gap+2 && m.gap<item.gap);
@@ -329,7 +332,9 @@ export function shirtTrack(pixels, w, h, halfH) {
           return null;
         }
         if(contact.passing){
-          const pair=separatedPair(px,py,contact.dir);
+          // Projecting the vertical motion of the passing shirt through
+          // the overlap can put the original player outside the search.
+          const pair=separatedPair(px,offsetY,contact.dir);
           if(!pair){pending=undefined;return null;}
           separation=pair.gap;
           px=pair.target.x;

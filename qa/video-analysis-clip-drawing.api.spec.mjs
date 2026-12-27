@@ -191,6 +191,27 @@ for(const action of ["turn","pass","disappear"]){
   });
 }
 
+test("a fast teammate crossing can have only two clear frames before contact",()=>{
+  for(const dir of [-1,1]){
+    const track=shirtTrack(teammates([[0,0]]),99,117,23);
+    let cx=0,last=0,hidden=false;
+    for(const step of [2,4,6,8,9,10,11,12,13,14,15,16]){
+      const target=dir*2*step, other=dir*(53-3*step);
+      const pair=[[target-cx,0]];
+      if(Math.abs(other-cx)<=40)pair.push([other-cx,1]);
+      const result=track.next(teammates(pair),(step-last)*35,hidden);
+      hidden=!result;
+      if(step===8)expect(track.crossing).toBe(true);
+      if(step===11)expect(result).toBeNull();
+      if(!result)continue;
+      last=step;
+      cx+=result.dx;
+      if(step>=13)expect(Math.abs(cx-target)).toBeLessThanOrEqual(2);
+    }
+    expect(last).toBe(16);
+  }
+});
+
 test("a slower teammate stays behind the overtaking shirt even as the camera pans",()=>{
   for(const dir of [-1,1])for(const gone of [false,true]){
     const track=shirtTrack(teammates([[0,0]]),99,117,23);

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { normalizeClipDrawings, normalizeTrack, MAX_CLIP_DRAWINGS, drawingPauseSeconds, trackAt, tracksAt, adjustTrack, pickTrack } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.model.js";
 import { playerDrawingExport } from "../src/modules/video-analysis/services/playerDrawingExport.js";
 import { playerPatch, followPlayer } from "../src/modules/video-analysis/services/clipPlayerFollow.js";
+import { shirtTrack } from "../src/modules/video-analysis/services/shirtTrack.js";
 import { pitchSeparation, projectPlayers } from "../src/modules/video-analysis/timeline/timeline.clip-pitch.js";
 import { lockMotionPlane, solveMotionPlane } from "../src/modules/video-analysis/services/motionCalibration.js";
 import { playlistClipVersion } from "../src/modules/video-analysis/timeline/timeline.playlist-clips.js";
@@ -73,6 +74,54 @@ test("identical shirts crossing in opposite directions cannot swap or continue o
       if(step>=15 && !leaves) expect(p?.[0]).toBeCloseTo(50+dir*(step*3-30)/10,1);
     }
     if(!leaves) expect(last).toBe(18);
+  }
+});
+
+// Short broadcast-sized shirts with a shirt number, not a solid patch.
+function shirtFrame(centres, kit=[43,54,111]) {
+  const width=99, height=117;
+  const pixels=new Uint8ClampedArray(width*height*4);
+  for(let y=-58;y<=58;y++)for(let x=-49;x<=49;x++){
+    const body=centres.find(cx=>Math.abs(x-cx)<=4 && Math.abs(y)<=7);
+    const number=body!==undefined && Math.abs(x-body)<2 && Math.abs(y)<3;
+    const color=body===undefined ? [84,121,51] : number ? [195,195,195] : kit;
+    pixels.set(color,4*((y+58)*width+x+49));
+  }
+  return pixels;
+}
+
+test("a compact kit rejects turf, opponents and an unconfirmed return",()=>{
+  const patch=shirtTrack(shirtFrame([0]),99,117,23);
+  expect(patch).toBeTruthy();
+  expect(patch.next(shirtFrame([]),70,false)).toBeNull();
+  expect(patch.next(shirtFrame([0],[240,228,218]),140,true)).toBeNull();
+  expect(patch.next(shirtFrame([0]),210,true)).toBeNull();
+  expect(patch.next(shirtFrame([]),280,true)).toBeNull();
+  expect(patch.next(shirtFrame([0]),350,true)).toBeNull();
+  expect(patch.next(shirtFrame([0]),420,true)).toEqual({dx:0,dy:0});
+  expect(patch.next(shirtFrame([]),70,false)).toBeNull();
+  for(const dt of [140,210,280]){
+    expect(patch.next(shirtFrame([-9,9]),dt,true)).toBeNull();
+  }
+});
+
+test("compact teammate crossings require a separated return on the original trajectory",()=>{
+  for(const dir of [-1,1]) for(const disappears of [false,true]){
+    const patch=shirtTrack(shirtFrame([0]),99,117,23);
+    let cx=0,last=0;
+    for(let i=1;i<=15;i++){
+      const ms=(i-last)*70;
+      if(ms>650)break;
+      const target=i*dir*2, other=dir*(36-2*i);
+      const centres=disappears && i>=9 ? [other-cx] : [target-cx,other-cx];
+      const result=patch.next(shirtFrame(centres),ms,ms>70);
+      if(i===9 || (disappears && i>9))expect(result).toBeNull();
+      if(result){cx+=result.dx;last=i;}
+    }
+    if(!disappears){
+      expect(last).toBe(15);
+      expect(Math.abs(cx-30*dir)).toBeLessThanOrEqual(2);
+    }
   }
 });
 

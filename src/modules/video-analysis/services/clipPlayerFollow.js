@@ -1,4 +1,5 @@
 import { playerCrossing } from "./playerCrossing.js";
+import { shirtTrack } from "./shirtTrack.js";
 
 export const MAX_TRACK_GAP_MS = 650;
 const normalRate=2.5, maxRetries=3;
@@ -22,7 +23,7 @@ export function playerPatch(width, height, geometry) {
   }
   let cx = Math.round(geometry.cx*w/100), cy = Math.round(geometry.cy*h/100);
   let vx = 0, vy = 0, anchor, recent, uncertain = 0, pending;
-  let originalColor, recentColor;
+  let originalColor, recentColor, shirtTracker;
   const n = offsets.length;
   const smoothed = new Uint8Array(cropHeight*cropWidth*4);
   const candidates = new Float32Array((padding+1)**2 * 3);
@@ -67,8 +68,16 @@ export function playerPatch(width, height, geometry) {
   function observe(data,dt,recovering,shiftX,shiftY) {
     if (!anchor) {
       anchor = recent = sample(data, 0);
+      shirtTracker=shirtTrack(data,cropWidth,cropHeight,halfH);
       originalColor = recentColor = shirt(data,0,0);
       return Boolean(anchor);
+    }
+    if(shirtTracker) {
+      const move=shirtTracker.next(data,dt,recovering);
+      if(!move || cx+move.dx<0 || cy+move.dy<0 || cx+move.dx>=w || cy+move.dy>=h) return false;
+      cx+=move.dx;
+      cy+=move.dy;
+      return true;
     }
     const match=crossing.inspect(data,cx+shiftX,cy+shiftY,dt,recovering);
     if(match===null) return false;
@@ -177,7 +186,7 @@ export function playerPatch(width, height, geometry) {
 
   return {
     cropWidth, cropHeight,
-    get crossing(){return crossing.motion!==undefined;},
+    get crossing(){return shirtTracker?.crossing ?? (crossing.motion!==undefined);},
     read(ctx, video, dt, recovering=false) {
       const shiftX=recovering ? Math.round((crossing.motion??vx)*dt) : 0;
       const shiftY=recovering ? Math.round(vy*dt) : 0;
@@ -186,7 +195,7 @@ export function playerPatch(width, height, geometry) {
       const pixels = ctx.getImageData(0,0,cropWidth,cropHeight).data;
       const prior=pending;
       const found=observe(smooth(pixels),dt,recovering,shiftX,shiftY);
-      if(found) crossing.accept(smoothed,cx,cy,dt);
+      if(found && !shirtTracker) crossing.accept(smoothed,cx,cy,dt);
       if (found || pending===prior) pending=undefined;
       return found ? [cx*100/w, cy*100/h] : null;
     },

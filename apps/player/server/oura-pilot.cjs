@@ -1,4 +1,4 @@
-const { createHash } = require("node:crypto");
+const { createHash, timingSafeEqual } = require("node:crypto");
 const { hasPlayerSchedule } = require("../../../api/_lib/game-model-focus-schedule.js");
 const { testAccount } = require("../../../api/_lib/home-test-training.js");
 const { isUuid } = require("../../../api/_lib/leaderboard-contract.js");
@@ -49,10 +49,36 @@ async function staffScope(actor, readScope, readRows) {
 
 function relayKey(env) {
   const key = env.OURA_STAFF_RELAY_SECRET;
-  if (env.VERCEL_ENV !== "production" || env.OURA_STAFF_APPROVED !== "true" ||
-      typeof key !== "string" || !/^[a-f0-9]{64}$/.test(key)) return null;
+  if (env.VERCEL_ENV !== "production" || typeof key !== "string" || !/^[a-f0-9]{64}$/.test(key)) return null;
   return [env.PLAYER_SESSION_RELAY_SECRET, env.PLAYER_RPE_REMINDER_SECRET, env.CRON_SECRET,
-    env.OURA_CLIENT_SECRET, env.SUPABASE_SERVICE_ROLE_KEY].includes(key) ? null : key;
+    env.OURA_CLIENT_SECRET, env.OURA_TOKEN_KEY, env.SUPABASE_SERVICE_ROLE_KEY].includes(key) ? null : key;
+}
+
+function backgroundAuthorized(req, key) {
+  const headers = Object.keys(req.headers ?? {}).map(name => name.toLowerCase());
+  if (!key || headers.some(name => name.startsWith("sec-fetch-") ||
+      ["origin", "cookie", "referer", "x-fs-player-id"].includes(name)) ||
+      headers.filter(name => name === "authorization").length !== 1) return false;
+  const auth = authorizationHeader(req);
+  return typeof auth === "string" && /^Bearer [a-f0-9]{64}$/.test(auth) &&
+    timingSafeEqual(Buffer.from(auth), Buffer.from("Bearer " + key));
+}
+
+async function backgroundScope(readRows) {
+  // Same tenant boundary as hasPlayerSchedule. No player or tenant selector from the caller.
+  const result = await readRows("platform_teams", {
+    select: "id,organization_id,platform_organizations!inner(id)",
+    status: "eq.active", deleted_at: "is.null",
+    "metadata->>legacyTeamId": "eq.team-north-carolina-courage",
+    "platform_organizations.status": "eq.active",
+    "platform_organizations.deleted_at": "is.null",
+    "platform_organizations.metadata->>legacyOrganization": "eq.football-science-live",
+    limit: "2",
+  });
+  if (!result.ok) throw new Error("Platform team lookup unavailable.");
+  const [team] = result.rows;
+  if (result.rows.length !== 1 || !isUuid(team?.id) || !isUuid(team.organization_id)) return null;
+  return { teamId: team.id, organizationId: team.organization_id };
 }
 
 async function readSleep(fetchRelay, key, binding, now) {
@@ -79,6 +105,23 @@ function createOuraHandlers({
 } = {}) {
   // Passing a null week asks only for the live portal binding, never wellness ratings or RPE.
   const portal = (name, { p_user_id }) => rpc(name, { p_user_id, p_week: null });
+  async function currentAccount(account) {
+    const [current, roster] = await Promise.all([
+      portal("read_performance_player_portal", { p_user_id: account.user_id }), readRoster(),
+    ]);
+    return current?.playerId === account.player_id && current.demo === false &&
+      roster.filter(player => player.id === account.player_id).length === 1;
+  }
+
+  // This server-only lookup validates the pilot link. It grants no Staff access to sleep.
+  const background = playerRoute(["GET"], async (req, res) => {
+    if (!backgroundAuthorized(req, relayKey(env))) return sendJson(res, 401, { ok: false });
+    const scope = await backgroundScope(readRows);
+    const account = scope && await testAccount(scope, readRows);
+    if (!account || !await currentAccount(account)) return sendJson(res, 200, ineligible);
+    return sendJson(res, 200, { ok: true, binding: bindingFor(scope, account) });
+  }, { config });
+
   const pilot = playerRoute(["GET"], async (req, res) => {
     const { actor, playerId, demo, status } = await readBoundPlayer(authorizationHeader(req), { readActor, rpc: portal });
     if (!actor) return rejectPlayer(res, status);
@@ -102,19 +145,15 @@ function createOuraHandlers({
       logLifecycle: false, rateLimitBucket: "oura-staff" }).ok) return;
     const scope = await staffScope(actor, readScope, readRows);
     if (!scope) return sendJson(res, 403, { ok: false, reason: "Staff access required." });
-    const key = relayKey(env);
+    const key = env.OURA_STAFF_APPROVED === "true" && relayKey(env);
     if (!key) return sendJson(res, 200, noSleep);
     const account = await testAccount(scope, readRows);
     if (!account || account.player_id !== req.headers["x-fs-player-id"]) return sendJson(res, 200, noSleep);
-    const [current, roster] = await Promise.all([
-      portal("read_performance_player_portal", { p_user_id: account.user_id }), readRoster(),
-    ]);
-    if (current?.playerId !== account.player_id || current.demo !== false ||
-        !roster.some(player => player.id === account.player_id)) return sendJson(res, 200, noSleep);
+    if (!await currentAccount(account)) return sendJson(res, 200, noSleep);
     const sleep = await readSleep(fetchRelay, key, bindingFor(scope, account), now);
     return sendJson(res, 200, sleep ? { ok: true, sleep: { ...sleep, playerId: account.player_id } } : noSleep);
   }, { config });
-  return { pilot, staff };
+  return { pilot, staff, background };
 }
 
 module.exports = { createOuraHandlers, ...createOuraHandlers() };

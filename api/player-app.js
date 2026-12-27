@@ -25,6 +25,7 @@ const operations = new Map([
   ["gps-latest", { methods: ["GET"], handler: require("../apps/player/server/gps-latest.cjs") }],
   ["phone-sleep", { methods: ["GET", "POST"], handler: require("../apps/player/server/phone-sleep.cjs") }],
   ["oura-pilot", { methods: ["GET"], handler: oura.pilot, logLifecycle: false }],
+  ["oura-background", { methods: ["GET"], handler: oura.background, logLifecycle: false }],
   ["oura-staff", { methods: ["GET"], handler: oura.staff, logLifecycle: false }],
   ["wellness", { methods: ["GET", "POST"], handler: require("../apps/player/server/wellness.cjs") }],
   ["position-focus", { methods: ["GET"], handler: require("../apps/player/server/position-focus.cjs") }],

@@ -21,6 +21,7 @@ const notEligible = { ok: true, eligible: false };
 
 function fixture({ role = "medical", actor = {}, profile = {}, membership = {}, team = {}, identity = {},
   active = true, registry = [testRecipient], linkedAt = linkTime, roster = [{ id: playerId }],
+  teams = active ? [{ id: teamId, organization_id: organizationId }] : [],
   portal = { playerId, demo: false }, reply = { ok: true, sleep }, ...providers } = {}) {
   const staff = { id: uuid(4), role, appMetadataRole: role, status: "active", ...actor };
   const reads = [];
@@ -45,7 +46,7 @@ function fixture({ role = "medical", actor = {}, profile = {}, membership = {}, 
     }),
     readRows: async (table, query) => {
       reads.push({ table, query });
-      if (table === "platform_teams") return ok(active ? [{ id: teamId, organization_id: organizationId }] : []);
+      if (table === "platform_teams") return ok(teams);
       if (table === "performance_gps_test_accounts") return ok(registry);
       if (table === "performance_player_accounts") return ok([{
         player_id: playerId, team_id: teamId, organization_id: organizationId, linked_at: linkedAt,
@@ -60,25 +61,27 @@ function fixture({ role = "medical", actor = {}, profile = {}, membership = {}, 
   return { ...handlers, reads, calls, relays };
 }
 
-async function request(handler, auth = "staff", id = playerId, method = "GET", query = "") {
+async function request(handler, auth = "staff", id = playerId, method = "GET", query = "", serverHeaders) {
   const headers = {};
-  const req = { method, url: "/api/player-app?" + query, headers: {
+  const req = { method, url: "/api/player-app?" + query, headers: serverHeaders ?? {
     authorization: "Bearer " + auth, cookie: "private", ...(id && { "x-fs-player-id": id }),
   } };
   const res = { setHeader(key, value) { headers[key] = value; }, end(json) { this.body = JSON.parse(json); } };
   await handler(req, res);
   assert.equal(headers["Cache-Control"], "private, no-store");
-  return { status: res.statusCode, body: res.body, headers };
+  return { status: res.statusCode, body: res.body, headers, lifecycle: res.__platformSecurityContext?.logLifecycle };
 }
 
 test("Oura operations are GET-only, reject extra or repeated query parameters and require authorization", async () => {
-  for (const operation of ["oura-pilot", "oura-staff"]) {
+  for (const operation of ["oura-pilot", "oura-staff", "oura-background"]) {
     const param = "operation=" + operation;
     const post = await request(gateway, "", "", "POST", param);
     assert.equal(post.status, 405);
     assert.equal(post.headers.Allow, "GET");
     for (const extra of ["playerId=test", "teamId=test", "date=2026-12-26", param]) {
-      assert.equal((await request(gateway, "", "", "GET", param + "&" + extra)).status, 400);
+      const result = await request(gateway, "", "", "GET", param + "&" + extra);
+      assert.equal(result.status, 400);
+      assert.equal(result.lifecycle, false);
     }
   }
   const handlers = fixture();
@@ -87,6 +90,79 @@ test("Oura operations are GET-only, reject extra or repeated query parameters an
   assert.equal((await request(handlers.pilot, "staff")).status, 403);
   assert.equal((await request(handlers.staff, "player")).status, 403);
   assert.deepEqual(handlers.reads, []);
+});
+
+function backgroundCheck(handler, extra = {}) {
+  return request(handler, "", "", "GET", "operation=oura-background", { authorization: "Bearer " + secret, ...extra });
+}
+
+test("a production worker receives only the current pilot binding without enabling Staff access", async () => {
+  const { background, reads, calls, relays, staff } = fixture({ env: {
+    VERCEL_ENV: "production", OURA_STAFF_RELAY_SECRET: secret,
+  } });
+  const result = await backgroundCheck(background);
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body, { ok: true, binding: expectedBinding });
+  assert.deepEqual(reads[0], { table: "platform_teams", query: {
+    select: "id,organization_id,platform_organizations!inner(id)",
+    status: "eq.active", deleted_at: "is.null",
+    "metadata->>legacyTeamId": "eq.team-north-carolina-courage",
+    "platform_organizations.status": "eq.active",
+    "platform_organizations.deleted_at": "is.null",
+    "platform_organizations.metadata->>legacyOrganization": "eq.football-science-live",
+    limit: "2",
+  } });
+  for (const { query } of reads.slice(1)) {
+    assert.equal(query.organization_id, "eq." + organizationId);
+    assert.equal(query.team_id, "eq." + teamId);
+  }
+  assert.deepEqual(calls, [["read_performance_player_portal", { p_user_id: player.id, p_week: null }]]);
+  assert.deepEqual((await request(staff)).body, empty);
+  assert.deepEqual(relays, []);
+});
+
+test("background access rejects browser requests, unrelated credentials and non-production before any reads", async () => {
+  const denied = async (settings, headers) => {
+    const { background, reads, calls, relays } = fixture({ env: settings });
+    const result = await backgroundCheck(background, headers);
+    assert.equal(result.status, 401);
+    assert.deepEqual(result.body, { ok: false });
+    assert.deepEqual([...reads, ...calls, ...relays], []);
+  };
+  for (const settings of [
+    {}, { ...env, VERCEL_ENV: "preview" }, { ...env, OURA_STAFF_RELAY_SECRET: "test" },
+    ...["PLAYER_SESSION_RELAY_SECRET", "PLAYER_RPE_REMINDER_SECRET", "OURA_TOKEN_KEY",
+      "OURA_CLIENT_SECRET", "CRON_SECRET", "SUPABASE_SERVICE_ROLE_KEY"].map(name => ({ ...env, [name]: secret })),
+  ]) await denied(settings);
+  for (const headers of [
+    { authorization: undefined }, { authorization: "Bearer player" }, { authorization: "Bearer " + "c".repeat(64) },
+    { authorization: ["Bearer " + secret] }, { Authorization: "Bearer " + secret },
+    { cookie: "" }, { Origin: "https://player.footballscience.xyz" }, { referer: "private" },
+    { "sec-fetch-mode": "cors" }, { "sec-fetch-site": "same-origin" }, { "x-fs-player-id": playerId },
+  ]) await denied(env, headers);
+});
+
+test("background lookup fails closed on a missing or ambiguous pilot and isolates new links", async () => {
+  const team = { id: teamId, organization_id: organizationId };
+  for (const options of [
+    { active: false }, { teams: [team, team] }, { teams: [{ id: teamId }] },
+    { registry: [] }, { registry: [testRecipient, testRecipient] }, { linkedAt: "2026-12-25T14:00:00Z" },
+    { portal: null }, { portal: { playerId, demo: true } }, { portal: { playerId } },
+    { portal: { playerId: "other", demo: false } }, { roster: [] }, { roster: [{ id: playerId }, { id: playerId }] },
+  ]) {
+    const { background, relays } = fixture(options);
+    assert.deepEqual((await backgroundCheck(background)).body, notEligible);
+    assert.deepEqual(relays, []);
+  }
+  const linkedAt = "2026-12-25T14:00:00Z";
+  const relinked = fixture({ registry: [{ ...testRecipient, recipient_linked_at: linkedAt }], linkedAt });
+  const fresh = (await backgroundCheck(relinked.background)).body;
+  assert.match(fresh.binding, /^[a-f0-9]{64}$/);
+  assert.notEqual(fresh.binding, expectedBinding);
+  const unavailable = fixture({ readRows: async () => ({ ok: false }) });
+  const failed = await backgroundCheck(unavailable.background);
+  assert.equal(failed.status, 503);
+  assert.deepEqual(failed.body, { ok: false, reason: "Player services are temporarily unavailable. Try again." });
 });
 
 test("pilot returns only an opaque binding for the allowlisted current player and active Courage link", async () => {

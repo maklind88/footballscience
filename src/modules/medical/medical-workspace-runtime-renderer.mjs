@@ -114,7 +114,7 @@ ${playerModalRenderer.renderPlayerModal({ ...options, showBodyReports: deps.canM
       if (wellnessHost) void deps.mountWellnessReports?.(wellnessHost);
       const teamWellnessHost = workspace.querySelector?.("[data-medical-wellness-team]");
       void deps.mountWellnessTeam?.(teamWellnessHost ?? null, { sameScope, inboxFocus });
-      const overview = canViewPrivateDetails() && workspace.querySelector?.("[data-rx-player]");
+      const overview = canViewPrivateDetails() && workspace.querySelector?.("[data-rx-player], [data-rehab-agenda]");
       deps.mountSchedule?.(workspace, summary ?? (overview ? deps.getOperationsSummary?.() : undefined),
         showAvailabilityWorkspace ? "availability" : operationsTab, sameScope);
       if (options.focusRosterSearch) {

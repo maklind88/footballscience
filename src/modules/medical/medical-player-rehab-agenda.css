@@ -1,0 +1,136 @@
+#medicalTeamWorkspace .rehab-agenda {
+  container: agenda / inline-size;
+  min-width: 0;
+  border-bottom: 1px solid var(--medical-line);
+  font-variant-numeric: tabular-nums;
+}
+#medicalTeamWorkspace .rehab-agenda[aria-busy="true"] { opacity: .7; }
+#medicalTeamWorkspace .rehab-agenda :is(.agenda-controls,.agenda-controls > div,.agenda-summary) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+}
+#medicalTeamWorkspace .rehab-agenda .agenda-controls > div { gap: .3rem; }
+#medicalTeamWorkspace .rehab-agenda button[data-agenda] {
+  padding: .4rem .7rem;
+  border: 1px solid var(--medical-line);
+  background: var(--medical-surface) !important;
+  color: var(--medical-ink) !important;
+  min-height: 2.5rem;
+  margin: 0;
+}
+#medicalTeamWorkspace .rehab-agenda button.agenda-arrow {
+  width: 2.5rem;
+  display: grid;
+  padding: 0;
+  place-items: center;
+}
+#medicalTeamWorkspace .agenda-arrow::before {
+  content: "";
+  width: 1.1rem;
+  height: 1.1rem;
+  background: currentColor;
+  mask: url("./icons/chevron-right.svg") center / contain no-repeat;
+}
+#medicalTeamWorkspace .agenda-arrow[data-agenda="previous"]::before { transform: rotate(180deg); }
+#medicalTeamWorkspace .rehab-agenda button:disabled { opacity: .48; cursor: default; }
+#medicalTeamWorkspace .agenda-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0,1fr));
+  gap: .375rem;
+  margin-block: 1rem .25rem;
+}
+#medicalTeamWorkspace .rehab-agenda button.agenda-day {
+  display: grid;
+  place-items: center;
+  gap: .2rem;
+  padding: .6rem 0;
+  min-width: 0;
+  line-height: 1.35;
+  border-color: transparent !important;
+  border-radius: 7px;
+  background: var(--medical-surface-muted) !important;
+}
+#medicalTeamWorkspace .agenda-day b { font-size: 1.25rem; font-weight: 650; }
+#medicalTeamWorkspace .agenda-day span { font-size: .8rem; }
+#medicalTeamWorkspace .agenda-day small {
+  min-height: 1rem;
+  margin: .25rem 0 0;
+  font-size: .75rem;
+  font-weight: 500;
+  color: var(--medical-muted);
+}
+#medicalTeamWorkspace .agenda-day[data-state="done"] small { color: var(--medical-accent); }
+#medicalTeamWorkspace .agenda-day[data-state="issue"] small { color: var(--medical-danger); }
+#medicalTeamWorkspace .agenda-day:is([data-state="planned"],[data-state="rest"]) small { color: var(--medical-action); }
+#medicalTeamWorkspace .rehab-agenda button[data-agenda]:enabled:hover { border-color: var(--medical-action) !important; }
+#medicalTeamWorkspace .rehab-agenda button.agenda-day[aria-current] {
+  color: var(--medical-action) !important;
+  border-color: var(--medical-action) !important;
+}
+#medicalTeamWorkspace .rehab-agenda button.agenda-day[aria-pressed="true"] {
+  color: var(--medical-action-ink) !important;
+  background: var(--medical-action) !important;
+}
+#medicalTeamWorkspace .rehab-agenda button.agenda-day[data-state="empty"] small::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: .75rem;
+  height: 2px;
+  background: currentColor;
+  opacity: .55;
+}
+#medicalTeamWorkspace .rehab-agenda button.agenda-day[aria-pressed="true"] :is(b,span,small) {
+  color: var(--medical-action-ink) !important;
+}
+body.is-dark-mode #medicalTeamWorkspace .rehab-agenda button.agenda-day[aria-pressed="false"] :is(span,b) {
+  color: inherit !important;
+}
+body.is-dark-mode #medicalTeamWorkspace .rehab-agenda button.agenda-day[data-state="issue"]:not([aria-pressed="true"]) small {
+  color: var(--medical-danger) !important;
+}
+#medicalTeamWorkspace .rehab-agenda .agenda-summary { padding-block: 1.3rem; }
+#medicalTeamWorkspace .rehab-agenda .agenda-summary p,
+#medicalTeamWorkspace .rehab-agenda > p { color: var(--medical-muted); margin-top: .25rem; }
+#medicalTeamWorkspace .rehab-agenda > p { margin: .5rem 0 1rem; }
+#medicalTeamWorkspace .rehab-agenda .agenda-list { list-style: none; padding: 0; }
+#medicalTeamWorkspace .rehab-agenda .agenda-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(5rem, 23%) minmax(4rem, 16%);
+  gap: 1rem;
+  align-items: center;
+  border-top: 1px solid var(--medical-line);
+  margin: 0;
+  padding-block: 1rem;
+}
+#medicalTeamWorkspace .agenda-list li > b { font-weight: 550; }
+#medicalTeamWorkspace .agenda-list li > span { font-size: var(--medical-text-label); text-align: right; color: var(--medical-muted); }
+#medicalTeamWorkspace .agenda-list li > .issue { color: var(--medical-danger); font-weight: 600; }
+#medicalTeamWorkspace .agenda-list li > .done { color: var(--medical-accent); font-weight: 600; }
+@container agenda (max-width: 41rem) {
+  #medicalTeamWorkspace .agenda-week { gap: .2rem; }
+  #medicalTeamWorkspace .rehab-agenda .agenda-day small {
+    width: .45rem;
+    height: .45rem;
+    min-height: 0;
+    border-radius: 50%;
+    background: currentColor;
+    overflow: hidden;
+    font-size: 0;
+  }
+  #medicalTeamWorkspace .agenda-day:is([data-state="empty"],[data-state="outside"]) small { visibility: hidden; }
+}
+@container agenda (max-width: 30rem) {
+  #medicalTeamWorkspace .rehab-agenda .agenda-controls { gap: .2rem; flex-wrap: wrap; }
+  #medicalTeamWorkspace .rehab-agenda .agenda-controls h3 { font-size: .94rem; }
+  #medicalTeamWorkspace .rehab-agenda .agenda-controls > div { gap: .15rem; }
+  #medicalTeamWorkspace .rehab-agenda .agenda-controls button { padding-inline: .45rem; }
+  #medicalTeamWorkspace .rehab-agenda .agenda-day span { font-size: .72rem; }
+  #medicalTeamWorkspace .agenda-day b { font-size: 1rem; }
+  #medicalTeamWorkspace .rehab-agenda .agenda-summary { flex-wrap: wrap; padding-block: .85rem; }
+  #medicalTeamWorkspace .rehab-agenda .agenda-summary .player-rehab-open { flex: 1 0 auto; }
+  #medicalTeamWorkspace .rehab-agenda .agenda-list li { grid-template-columns: 1fr auto; gap: .4rem; }
+  #medicalTeamWorkspace .agenda-list li > div { grid-column: 1 / -1; }
+}

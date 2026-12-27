@@ -5,6 +5,7 @@ import { createMedicalRehabFieldRenderer } from "./medical-rehab-field-renderer.
 import { getSelectedMedicalProgramId } from "./medical-program-selection.mjs";
 import { action, calendar, daily, issueDetails, label, monday, outsidePlan, shift } from "./rehab-calendar.mjs";
 import { createRehabDialog } from "./rehab-dialog.mjs";
+import { mountRehabAgenda } from "./medical-player-rehab-agenda.mjs";
 
 const clamp = (day, plan) => day < plan.startDate ? plan.startDate : day > plan.endDate ? plan.endDate : day;
 const unavailable = "Could not load rehab. Try again.";
@@ -260,15 +261,20 @@ async function mountTeam(host, tab, today, request, getPlayer, current, plans) {
 
 export function createRehabMount({ getCurrentUser, getWorkspaceTeamId, getAccessToken, fetchImpl = fetch, getPlayer }) {
   const dates = new Map();
+  let agendaSelection;
   let dispose;
   return (workspace, summary, tab, sameScope) => {
     dispose?.();
     if (!sameScope) dates.clear();
-    if (!["programs", "history", "signals", "season", "availability"].includes(tab)) return;
+    const agenda = workspace.querySelector?.("[data-rehab-agenda]");
+    if (!sameScope || !agenda || agendaSelection?.planId !== agenda.dataset.rehabAgenda ||
+        agendaSelection?.playerId !== agenda.dataset.rehabPlayer) agendaSelection = null;
+    const hasTeamSchedule = ["programs", "history", "signals", "season", "availability"].includes(tab);
+    if (!agenda && !hasTeamSchedule) return;
     const user = getCurrentUser?.();
     const teamId = getWorkspaceTeamId?.();
     const overview = workspace.querySelector?.("[data-rx-player]");
-    const host = workspace.querySelector?.("[data-medical-operations-system]") || overview;
+    const host = workspace.querySelector?.("[data-medical-operations-system]") || overview || agenda;
     if (!host?.isConnected || !summary?.clinicalDate || !uuidPattern.test(user?.id) || !teamId || !getAccessToken) return;
     const controller = new AbortController();
     const { signal } = controller;
@@ -294,6 +300,14 @@ export function createRehabMount({ getCurrentUser, getWorkspaceTeamId, getAccess
       const link = event.target.closest("[data-rx-open]");
       if (link) dates.set(link.dataset.medicalOpenProgramDetail, link.dataset.rxOpen);
     }, { capture: true, signal });
+    if (agenda) {
+      const item = plans.find(({ player, plan }) => player.id === agenda.dataset.rehabPlayer && plan.id === agenda.dataset.rehabAgenda);
+      if (item) {
+        agendaSelection ??= { planId: item.plan.id, playerId: item.player.id };
+        mountRehabAgenda(agenda, item.plan, summary.clinicalDate, request, current, signal, agendaSelection);
+      }
+    }
+    if (!hasTeamSchedule) return;
     if (tab === "programs" || overview) {
       const date = overview?.dataset.rxDate || summary.clinicalDate;
       void request({ first: date, last: date }).then(data => {

@@ -143,7 +143,9 @@ test("Player Rehab never mixes an old program with an active case or exposes pri
   expect(active).not.toContain("<response>");
   expect(active).toContain("1 of 1 passed");
   expect(active).not.toContain("Expired plan");
-  expect(render({ id: "case-2" })).toContain("No exercises assigned");
+  expect(render({ id: "case-2" })).toContain('data-rehab-agenda="case-2"');
+  expect(render({ id: "case-2" })).not.toContain("No exercises assigned");
+  expect(render(plan, false)).not.toContain("data-rehab-agenda");
   expect(render(null)).not.toContain("Expired plan");
   expect(render(plan, false)).not.toMatch(/Movement 0|Separate starter|Current case|Expired plan/);
 });

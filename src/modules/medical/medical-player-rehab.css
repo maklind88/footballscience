@@ -1,3 +1,5 @@
+@import url("./medical-player-rehab-agenda.css");
+
 /* The player dialog is a read-only view of one active rehab program. */
 #medicalTeamWorkspace .player-rehab {
   --rehab-space: 1.5rem;
@@ -30,10 +32,24 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: .75rem var(--rehab-space);
+  padding: 1.2rem var(--rehab-space);
   border-bottom: 1px solid var(--medical-line);
 }
-#medicalTeamWorkspace .player-rehab > header h3 { font-size: 1.25rem; }
+#medicalTeamWorkspace .player-rehab > header h3 {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  flex-wrap: wrap;
+  font-size: 1.3rem;
+}
+#medicalTeamWorkspace .player-rehab > header h3 span {
+  background: color-mix(in srgb, var(--medical-action) 10%, var(--medical-surface));
+  color: var(--medical-action);
+  padding: .2rem .65rem;
+  border-radius: 1rem;
+  font-size: var(--medical-text-label);
+  font-weight: 600;
+}
 #medicalTeamWorkspace .player-rehab button.player-rehab-open {
   display: inline-flex;
   justify-content: center;
@@ -49,7 +65,8 @@
 #medicalTeamWorkspace .player-rehab [data-medical-open-program-detail]::after,
 #medicalTeamWorkspace .player-rehab-placeholder::before,
 #medicalTeamWorkspace .player-rehab-date button::before,
-#medicalTeamWorkspace .player-rehab-plan::after {
+#medicalTeamWorkspace .player-rehab-plan::before,
+#medicalTeamWorkspace .player-rehab-steps button::before {
   content: "";
   flex: none;
   width: 1rem;
@@ -73,20 +90,18 @@
 #medicalTeamWorkspace .player-rehab li + li { margin-top: .3rem; }
 #medicalTeamWorkspace .player-rehab-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(17rem, 32%);
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 28%);
 }
 #medicalTeamWorkspace .player-rehab-body > * {
   min-width: 0;
-  padding: .8rem var(--rehab-space);
+  padding: 1.25rem var(--rehab-space);
 }
-#medicalTeamWorkspace .player-rehab-work > h3 {
+#medicalTeamWorkspace .player-rehab-work summary {
   display: flex;
   align-items: center;
   gap: .55rem;
-  padding-bottom: .6rem;
-  border-bottom: 1px solid var(--medical-line);
 }
-#medicalTeamWorkspace .player-rehab-work h3 span {
+#medicalTeamWorkspace .player-rehab-templates summary span {
   min-width: 1.5rem;
   padding: .1rem .45rem;
   text-align: center;
@@ -96,7 +111,16 @@
   font-weight: 500;
   color: var(--medical-muted);
 }
-#medicalTeamWorkspace .player-rehab-work > p { padding: 1rem 0; color: var(--medical-muted); }
+#medicalTeamWorkspace .player-rehab-work summary::-webkit-details-marker { display: none; }
+#medicalTeamWorkspace .player-rehab-work summary::after {
+  content: "";
+  margin-left: auto;
+  width: 1rem;
+  height: 1rem;
+  background: currentColor;
+  mask: url("./icons/chevron-right.svg") center / contain no-repeat;
+}
+#medicalTeamWorkspace .player-rehab-work details[open] summary::after { transform: rotate(90deg); }
 #medicalTeamWorkspace .medical-player-exercises { padding: 0; list-style: none; }
 #medicalTeamWorkspace .medical-player-exercises > li {
   padding: 1rem 0;
@@ -137,7 +161,7 @@ body.is-dark-mode #medicalTeamWorkspace .player-rehab-row { background: transpar
 #medicalTeamWorkspace .player-rehab-row p { color: var(--medical-ink); }
 #medicalTeamWorkspace .player-rehab-dose small { margin-top: 0; }
 #medicalTeamWorkspace .player-rehab-dose span { color: var(--medical-warning); font-weight: 550; font-size: var(--medical-text-label); }
-#medicalTeamWorkspace .player-rehab-work details { padding-top: .35rem; font-size: var(--medical-text-label); }
+#medicalTeamWorkspace .player-rehab-work details { padding-block: .25rem; font-size: var(--medical-text-label); }
 #medicalTeamWorkspace .player-rehab-work summary { padding-block: .8rem; color: var(--medical-muted); }
 #medicalTeamWorkspace .player-rehab-work summary:hover { color: var(--medical-ink); }
 #medicalTeamWorkspace .player-rehab-work details h4 { margin: .5rem 0 .25rem; }
@@ -155,16 +179,28 @@ body.is-dark-mode #medicalTeamWorkspace .player-rehab-row { background: transpar
   background: transparent !important;
 }
 #medicalTeamWorkspace .player-rehab-body aside button:hover { text-decoration: underline; }
-#medicalTeamWorkspace .player-rehab-date { display: flex; align-items: center; flex-wrap: wrap; gap: 0 .65rem; }
+#medicalTeamWorkspace .player-rehab-date {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 .65rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--medical-line);
+}
+#medicalTeamWorkspace .player-rehab-date strong { flex-basis: 100%; }
 #medicalTeamWorkspace .player-rehab-date button::before { mask-image: url("./icons/calendar-days.svg"); }
+#medicalTeamWorkspace .player-rehab-steps button::before { mask-image: url("./icons/clipboard-list.svg"); }
 #medicalTeamWorkspace .player-rehab-date b { font-size: var(--medical-text-small); color: var(--medical-warning); }
 #medicalTeamWorkspace .player-rehab-date .is-overdue { color: var(--medical-danger); }
 #medicalTeamWorkspace .player-rehab-steps {
+  display: grid;
+  justify-items: start;
   padding: 1rem 0 .25rem;
   margin-top: .5rem;
   border-top: 1px solid var(--medical-line);
 }
-#medicalTeamWorkspace .player-rehab-steps > div { display: flex; gap: .5rem; justify-content: space-between; flex-wrap: wrap; }
+#medicalTeamWorkspace .player-rehab-steps > div { display: flex; width: 100%; gap: .5rem; justify-content: space-between; flex-wrap: wrap; }
 #medicalTeamWorkspace .player-rehab-steps progress { width: 100%; height: .55rem; accent-color: var(--medical-accent); }
 #medicalTeamWorkspace .player-rehab-checks { padding: .85rem 0; border-bottom: 1px solid var(--medical-line); }
 #medicalTeamWorkspace .player-rehab-checks ul { padding: 0; list-style: none; }
@@ -179,15 +215,19 @@ body.is-dark-mode #medicalTeamWorkspace .player-rehab-row { background: transpar
 #medicalTeamWorkspace .player-rehab-checks strong { color: var(--medical-muted); font-size: var(--medical-text-label); }
 #medicalTeamWorkspace .player-rehab-checks strong { flex: none; font-weight: 500; }
 #medicalTeamWorkspace .player-rehab-checks .is-passed { color: var(--medical-accent); }
-#medicalTeamWorkspace .player-rehab-body aside .player-rehab-plan {
-  width: 100%;
-  justify-content: space-between;
-  margin-top: .7rem;
+#medicalTeamWorkspace .player-rehab .player-rehab-plan {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  flex: none;
   padding: .5rem .75rem;
   color: var(--medical-ink) !important;
   background: var(--medical-surface) !important;
   border: 1px solid var(--medical-line);
 }
+#medicalTeamWorkspace .player-rehab-plan::before { mask-image: url("./icons/notebook-pen.svg"); }
+#medicalTeamWorkspace .player-rehab .player-rehab-plan:hover { border-color: var(--medical-action); }
 #medicalTeamWorkspace .player-rehab-body aside small { margin-top: .6rem; font-size: var(--medical-text-small); }
 @media (max-width: 920px) {
   #medicalTeamWorkspace .player-rehab { --rehab-space: 1rem; }
@@ -197,6 +237,14 @@ body.is-dark-mode #medicalTeamWorkspace .player-rehab-row { background: transpar
 @media (max-width: 720px) {
   #medicalTeamWorkspace .player-rehab-body { grid-template-columns: minmax(0,1fr); }
   #medicalTeamWorkspace .player-rehab-body aside { border-left: 0; border-top: 1px solid var(--medical-line); }
+  #medicalTeamWorkspace .player-rehab-body aside { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .5rem; }
+  #medicalTeamWorkspace .player-rehab-body aside :is(h3,small) { grid-column: 1 / -1; margin: 0; }
+  #medicalTeamWorkspace .player-rehab-body aside :is(.player-rehab-steps,.player-rehab-date) {
+    margin: 0;
+    padding: .35rem 0 0;
+    align-content: start;
+    border-top: 0;
+  }
   #medicalTeamWorkspace .player-rehab-body aside.is-priority { grid-row: 1; border-top: 0; border-bottom: 1px solid var(--medical-line); }
   #medicalTeamWorkspace .player-rehab-body aside > button { display: flex; }
   #medicalTeamWorkspace .player-rehab > header { align-items: stretch; flex-direction: column; gap: .5rem; }

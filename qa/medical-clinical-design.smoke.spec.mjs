@@ -269,7 +269,8 @@ test("Medical player Rehab prioritises holds and separates starters from assignm
   await expect(page.locator("#medicalClearanceForm [name=planId]")).toHaveValue("qa-second");
   await page.locator(".medical-player-dialog .medical-modal-close").click();
   const empty = await openPlayerRehab(page, "qa-design-25");
-  await expect(empty).toContainText("No exercises assigned");
+  await expect(empty).toContainText("Schedule unavailable");
+  await expect(empty).not.toContainText("No exercises scheduled");
   await expect(empty.locator("details")).toContainText("Controlled strength exercise");
   await expect(empty.locator(".player-rehab-row")).toHaveCount(0);
   await page.locator(".medical-player-dialog .medical-modal-close").click();
@@ -2337,5 +2338,78 @@ for (const width of [1470, 820, 390, 320]) {
     await expect(injury).toBeVisible();
     await expect(injury).toHaveValue("Unsaved change");
     expect(await plans()).toEqual(before);
+  });
+}
+
+for (const width of [1470, 820, 390, 320]) {
+  test(`Medical player rehab agenda reads only this plan and opens the selected date at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 763 });
+    await openMedical(page, { incomplete: true });
+    const panel = await openPlayerRehab(page, "qa-design-0");
+    await page.evaluate(async () => {
+      const { createRehabMount } = await import("/src/modules/medical/rehab-mount.mjs");
+      const { players, injuryPlans } = JSON.parse(localStorage.getItem("football-medical-team-v1"));
+      const [plan] = injuryPlans, [player] = players, today = "2026-09-08";
+      const row = { planId: plan.id, playerId: player.id, day: today, exercises: [
+        { name: "Scheduled movement", dose: "2 x 8", response: { state: "done" } },
+        { name: "Second movement", dose: "30 sec", response: { state: "issue" } },
+      ] };
+      const days = [row, { ...row, playerId: "other", exercises: [{ name: "Wrong player" }] },
+        { ...row, planId: "other", exercises: [{ name: "Wrong injury" }] },
+        { ...row, day: "2026-09-09", rest: true, exercises: [] }];
+      window.agendaCalls = [];
+      const mount = createRehabMount({
+        getAccessToken: () => "test", getWorkspaceTeamId: () => "test",
+        getCurrentUser: () => ({ id: "10000000-0000-4000-8000-000000000001", role: "medical" }),
+        fetchImpl: async (url, options) => {
+          const params = Object.fromEntries(new URL(url, location.origin).searchParams);
+          window.agendaCalls.push({ ...params, method: options.method });
+          if (window.failAgenda) {
+            window.failAgenda = false;
+            return Response.json({ ok: false }, { status: 503 });
+          }
+          return Response.json({ ok: true, days: days.filter(r => r.day >= params.first && r.day <= params.last),
+            connected: true, today });
+        },
+      });
+      window.mountAgenda = tab => mount(document.querySelector("#medicalTeamWorkspace"),
+        { activeCases: [{ player, plan }], clinicalDate: today }, tab, true);
+      window.mountAgenda("availability");
+    });
+    const agenda = panel.getByRole("region", { name: "Rehab schedule" });
+    const day = name => agenda.getByRole("button", { name });
+    await expect(agenda).toContainText("1 of 2 completed");
+    await expect(agenda).toContainText("Scheduled movement");
+    await expect(agenda).not.toContainText(/Wrong|Controlled strength/);
+    await expect(agenda.locator(".agenda-list .issue")).toHaveText("Problem");
+    await expect(panel.locator(".medical-player-exercises")).toBeHidden();
+    await expect(panel.locator(".player-rehab-date")).toBeVisible();
+    await panel.screenshot({ path: testInfo.outputPath("day.png") });
+    await day(/Wed 9 Sept/).click();
+    await expect(agenda.locator(".agenda-summary")).toContainText("Rest day");
+    await expect(agenda.locator(".agenda-list")).toHaveCount(0);
+    await day(/Thu 10 Sept/).click();
+    await expect(agenda).toContainText("No exercises scheduled");
+    await expect(agenda).not.toContainText("Second movement");
+    expect(await page.evaluate(() => window.agendaCalls)).toEqual([expect.objectContaining({
+      method: "GET", playerId: "qa-design-0", planId: "qa-design-case", first: "2026-09-07", last: "2026-09-13",
+    })]);
+    await setMedicalTheme(page, true);
+    expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await panel.screenshot({ path: testInfo.outputPath("empty.png") });
+    await page.evaluate(() => { window.failAgenda = true; });
+    await day("Next week").click();
+    await expect(agenda.getByRole("alert")).toHaveText("Schedule unavailable");
+    await expect(day("Plan this day")).toHaveCount(0);
+    await day("Retry").click();
+    await expect(day(/Thu 17 Sept/)).toHaveAttribute("aria-pressed", "true");
+    await page.evaluate(() => window.mountAgenda("availability"));
+    await expect(day(/Thu 17 Sept/)).toHaveAttribute("aria-pressed", "true");
+    await day("Plan this day").click();
+    await page.evaluate(() => window.mountAgenda("programs"));
+    const detail = page.locator('[data-medical-rehab-program-panel="qa-design-case"]');
+    await expect(detail).toBeVisible();
+    await expect(detail.getByLabel("Go to date")).toHaveValue("2026-09-17");
+    expect(await page.evaluate(() => window.agendaCalls.every(call => call.method === "GET"))).toBe(true);
   });
 }

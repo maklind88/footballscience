@@ -62,10 +62,17 @@ function renderExercises(plan, tracker, text) {
     plan.rtpLibraryEvidenceLevel ? `<p>Evidence: ${text(plan.rtpLibraryEvidenceLevel)}</p>` : "",
   ].join("");
   return `<section class="player-rehab-work">
-    <h3>Exercises <span>${exercises.length}</span></h3>
-    ${exercises.length ? `<ol class="medical-player-exercises">
+    <section class="rehab-agenda" data-rehab-agenda="${text(plan.id)}" data-rehab-player="${text(plan.playerId)}" aria-label="Rehab schedule">
+      <div class="agenda-summary">
+        <strong>Schedule unavailable</strong>
+        <button type="button" class="player-rehab-open" data-medical-open-program-detail="${text(plan.id)}">Open rehab program</button>
+      </div>
+    </section>
+    ${exercises.length ? `<details class="player-rehab-templates" open>
+      <summary>Program templates <span>${exercises.length}</span></summary>
+      <ol class="medical-player-exercises">
       ${exercises.map((item, index) => exerciseRow(item, index, catalog, text)).join("")}
-    </ol>` : "<p>No exercises assigned</p>"}
+    </ol></details>` : ""}
     ${renderCriteria(tracker.items, text)}
     ${reference ? `<details${!exercises.length && starters.length ? " open" : ""}>
       <summary>Program reference</summary>${reference}
@@ -74,7 +81,10 @@ function renderExercises(plan, tracker, text) {
 }
 
 function renderProgress(tracker, action, edit, text) {
-  if (!tracker.total) return `<button type="button" ${edit} data-medical-rtp-focus="setup">Set review criteria</button>`;
+  if (!tracker.total) return `<div class="player-rehab-steps">
+    <strong>Progress</strong>
+    <button type="button" ${edit} data-medical-rtp-focus="setup">Set review criteria</button>
+  </div>`;
   const { blocker, counts, total } = tracker;
   return `<div class="player-rehab-steps">
     <div><strong>Progress</strong><span>${counts.passed} of ${total} passed</span></div>
@@ -101,22 +111,22 @@ export function renderPlayerRehab(plan, { escapeHtml: text, getClinicalReview, g
   return `<div class="player-rehab">
     <header>
       <div>
-        <h3>${text(programInjury(plan))}</h3>
-        <p>${[text(phase), programDates(plan)].filter(Boolean).join(" &middot; ")}</p>
+        <h3>${text(programInjury(plan))}${phase ? `<span>${text(phase)}</span>` : ""}</h3>
+        <p>${programDates(plan)}</p>
       </div>
-      <button type="button" class="player-rehab-open" data-medical-open-program-detail="${id}">Open rehab program</button>
+      <button type="button" class="player-rehab-plan" ${edit}>Open Medical Plan</button>
     </header>
     ${holds.length ? `<div class="player-rehab-hold">${referenceList("On hold", holds.map(entry => `${entry.groupLabel}: ${entry.item}`), text)}</div>` : ""}
     <div class="player-rehab-body">
       ${renderExercises(plan, tracker, text)}
       <aside aria-label="Follow-up" class="${timing || holds.length ? "is-priority" : ""}">
-        <h3>Next review</h3>
+        <h3>Follow-up</h3>
         <div class="player-rehab-date">
+          <strong>Next review</strong>
           <button type="button" ${edit} data-medical-rtp-focus="review-date" ${date ? `aria-label="Edit review date: ${date}"` : ""}>${date || "Set review date"}</button>
           ${timing}
         </div>
         ${renderProgress(tracker, action, edit, text)}
-        <button type="button" class="player-rehab-plan" ${edit}>Open Medical Plan</button>
         <small>Private to Medical</small>
       </aside>
     </div>

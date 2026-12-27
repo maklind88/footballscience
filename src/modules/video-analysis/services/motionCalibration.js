@@ -1,7 +1,10 @@
 import { solvePitchHomography } from "./pitchCalibrationSolveService.js";
 import { applyHomography } from "./spatialAnalysisService.js";
 import { centreCircleLocator } from "./centreCircle.js";
-import { circleSeeds } from "./autoPitch.js";
+import { circleAxis, circleSeeds } from "./autoPitch.js";
+import { pitchLines } from "./pitchLines.js";
+import { penaltyPlane } from "./penaltyArea.js";
+import { touchlinePlane } from "./touchline.js";
 
 export function motionLandmarks(length, width, training) {
   const mid = length/2, axis = width/2;
@@ -124,13 +127,38 @@ function reference(pixels,w,h,p) {
   return {x,y,patch};
 }
 
-export function lockMotionPlane(pixels,w,h,points,dimensions) {
-  if (!points && dimensions.circle && !dimensions.training) {
-    for (const seed of circleSeeds(pixels,w,h,dimensions)) {
-      const locate=lockCircle(pixels,w,h,seed,dimensions);
-      if (locate) return locate;
+function automaticLocator(w,h,size) {
+  let circle;
+  return frame=>{
+    // Revalidate from the current frame, even after a seek. Keep only a
+    // circle search hint across frames, never a previous metric transform.
+    const lines=pitchLines(frame,w,h);
+    const box=penaltyPlane(frame,w,h,lines,size);
+    if (box) return box;
+    const axis=circleAxis(frame,w,h);
+    const wide=touchlinePlane(frame,w,h,lines,axis,size);
+    if (wide) {
+      if (!circle) circle=centreCircleLocator(w,h,wide.seed);
+      return wide;
     }
+    const previous=circle?.(frame);
+    if (previous) return fitPlane(previous,size,true);
+    for (const seed of circleSeeds(frame,w,h,size,axis)) {
+      circle=centreCircleLocator(w,h,seed);
+      const hits=circle?.(frame);
+      if (hits) return fitPlane(hits,size,true);
+    }
+    circle=null;
     return null;
+  };
+}
+
+export function lockMotionPlane(pixels,w,h,points,dimensions) {
+  if (!points) {
+    if (!dimensions.circle || dimensions.training || w<320 || h<160 || pixels.length!==w*h ||
+      !(dimensions.length>=80 && dimensions.length<=150 && dimensions.width>=45 && dimensions.width<=100)) return null;
+    const locate=automaticLocator(w,h,dimensions);
+    return locate(pixels) ? locate : null;
   }
   if (!solveMotionPlane(points,dimensions)) return null;
   if (dimensions.circle) return lockCircle(pixels,w,h,points,dimensions);

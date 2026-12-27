@@ -132,6 +132,7 @@
 .video-analysis-clip-editor .fs-clip-pitch button svg { width: 16px; height: 16px; }
 .video-analysis-clip-editor .fs-clip-pitch [data-track-field] { display: block; width: 100%; height: auto; background: #144942; }
 .fs-clip-pitch small { display: block; padding-top: 5px; color: #ffe0a3; }
+.fs-clip-pitch small.is-calibrated { color: #b5e4d6; }
 .video-analysis-clip-editor .fs-clip-pitch [data-pitch-pair] {
   appearance: auto; width: 100%; margin-top: 4px; padding: 2px 6px; min-height: 24px;
   color-scheme: dark; color: white; background: #24353c; border: 1px solid #526669;

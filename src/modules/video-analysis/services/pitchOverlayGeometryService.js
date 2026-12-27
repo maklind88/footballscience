@@ -1,6 +1,6 @@
 import { calibrationFrameAt, applyHomography } from "./spatialAnalysisService.js";
 
-function invertMatrix(matrix = []) {
+export function invertMatrix(matrix = []) {
   if (!Array.isArray(matrix) || matrix.length !== 9) return null;
   const [a, b, c, d, e, f, g, h, i] = matrix;
   const determinant = a * ((e * i) - (f * h)) - b * ((d * i) - (f * g)) + c * ((d * h) - (e * g));

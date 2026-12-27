@@ -178,9 +178,11 @@ export function createClipPitch({dialog, video, getSourceId, refresh, signal}) {
       const distance = measuring && pairs.value ? pitchSeparation(players,pairs.value.split(":").map(Number)) : null;
       field.setAttribute("viewBox","-108 -71 216 142");
       field.innerHTML = fieldMarkup(dimensions,players,distance);
-      message.textContent = hidden.length ? hidden.map(letter).join(", ")+" · Occluded" :
+      const warning = hidden.length ? hidden.map(letter).join(", ")+" · Occluded" :
         !entries.length ? "No active tracks" : !plane ? "Landmarks lost" :
         players.length<entries.length ? "Outside calibrated area" : measuring && !distance ? "Pair unavailable" : "";
+      message.textContent = warning || (dimensions.automatic ? plane.landmark || "Centre circle" : "");
+      message.classList.toggle("is-calibrated",!warning);
       message.hidden = !message.textContent;
       return rect ? badges(entries,rect)+(distance ? measurement(distance,rect) : "") : "";
     },

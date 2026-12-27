@@ -29,7 +29,7 @@ export function openMotionCalibration(video, apply, { centreCircle = false, auto
       <button type="button" title="Undo point" aria-label="Undo point">${icon("undo2")}</button>
       <output role="status"></output><button type="button">Apply estimate</button></footer>`;
   const [surface,landmark]=dialog.querySelectorAll("select");
-  if (centreCircle) surface.selectedIndex=2;
+  if (centreCircle && !automatic) surface.selectedIndex=2;
   const [length,width]=dialog.querySelectorAll("input");
   const [close,undo,save]=dialog.querySelectorAll("button");
   const canvas=dialog.querySelector("canvas"), status=dialog.querySelector("output");
@@ -58,7 +58,7 @@ export function openMotionCalibration(video, apply, { centreCircle = false, auto
     undo.disabled=!selected.length;
     const valid=length.checkValidity() && width.checkValidity() && size.length && size.width;
     const fit=valid && solveMotionPlane(points,size);
-    status.textContent=!valid ? "Check dimensions" : automatic && !selected.length && size.circle ? "No clear centre circle" :
+    status.textContent=!valid ? "Check dimensions" : automatic && !selected.length && !size.training ? "Auto unavailable · 0 / 4 landmarks" :
       selected.length<4 ? `${points.length} / 4 landmarks` :
       fit ? `${points.length} landmarks · Estimated` : "Check landmark order and spread";
     save.disabled=!fit;

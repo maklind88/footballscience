@@ -39,10 +39,11 @@ function intersections(pixels,w,h,line) {
   for(let y=7;y<h-7;y++){
     const x=Math.round(line(y));
     if(x<.1*w || x>.9*w) continue;
-    let left=0,right=0;
+    let left=0,right=0,clutter=0;
     for(let j=-15;j<=15;j++){
       if(Math.abs(j)<2) continue;
       const i=y*w+x+Math.round(j*w/250);
+      if (Math.abs(pixels[i-6*w]-pixels[i+6*w])>24 || Math.abs(pixels[i-5*w]-pixels[i+5*w])>24) clutter++;
       let best=0;
       for(let n=i-w;n<=i+w;n+=w) {
         best=Math.max(best,pixels[n]-Math.max(pixels[n-4*w],pixels[n+4*w]));
@@ -51,7 +52,7 @@ function intersections(pixels,w,h,line) {
         if(j<0) left++; else right++;
       }
     }
-    if(Math.min(left,right)>=4) rows.push({y,score:left+right});
+    if(clutter<=9 && Math.min(left,right)>=4) rows.push({y,score:left+right});
   }
   const selected=[];
   for(const {y} of rows.sort((a,b)=>b.score-a.score)){
@@ -82,11 +83,15 @@ function sideRadius(pixels,w,x,y,ry,sign) {
   return radius;
 }
 
-export function circleSeeds(pixels,w,h,{length,width}) {
-  if (w<320 || h<160 || pixels.length!==w*h) return [];
+export function circleAxis(pixels,w,h) {
+  if (w<320 || h<160 || pixels.length!==w*h) return null;
   const line=halfway(pixels,w,h);
-  if (!line) return [];
-  const heights=intersections(pixels,w,h,line);
+  return line && {line,heights:intersections(pixels,w,h,line)};
+}
+
+export function circleSeeds(pixels,w,h,{length,width},axis=circleAxis(pixels,w,h)) {
+  if (!axis) return [];
+  const {line,heights}=axis;
   const candidates=[];
   for(let i=0;i<heights.length;i++) for(let j=0;j<i;j++){
     const y=(heights[i]+heights[j])/2, x=line(y);

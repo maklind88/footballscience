@@ -154,6 +154,59 @@ test("compact teammate crossings require a separated return on the original traj
   }
 });
 
+function teammates(players) {
+  const pixels=shirtFrame([]);
+  for(const [cx,mark] of players){
+    for(let y=-8;y<=8;y++)for(let x=-5;x<=5;x++){
+      const detail=mark===0 ? Math.abs(x)<2 && Math.abs(y)<4 : Math.abs(x)<3 && y<0;
+      pixels.set(detail ? [220,220,220] : [42,48,109],4*((58+y)*99+49+cx+x));
+    }
+  }
+  return pixels;
+}
+
+for(const action of ["turn","pass","disappear"]){
+  test("separate teammates by their shirt pattern when they "+action,()=>{
+    for(const dir of [-1,1])for(const mark of [0,1]){
+      const patch=shirtTrack(teammates([[0,mark]]),99,117,23);
+      let last=0,cx=0;
+      for(let step=1;step<=17;step++){
+        const dt=(step-last)*70;
+        if(dt>650)break;
+        const x=step*2;
+        const target=dir*(action==="turn" && step>9 ? 36-x : x);
+        const other=dir*36-target;
+        const gone=action==="disappear" && step>=9;
+        const frame=teammates(gone ? [[other-cx,1-mark]] :
+          [[target-cx,mark],[other-cx,1-mark]]);
+        const result=patch.next(frame,dt,dt>70);
+        if(step===9 || gone)expect(result).toBeNull();
+        if(!result)continue;
+        cx+=result.dx;
+        last=step;
+        if(step>=12)expect(Math.abs(cx-target)).toBeLessThanOrEqual(2);
+      }
+      if(action!=="disappear")expect(last).toBe(17);
+    }
+  });
+}
+
+test("a teammate at another depth cannot inherit a disappearing shirt",()=>{
+  const pair=teammates([[0,0],[19,1]]);
+  const patch=shirtTrack(pair,99,117,23);
+  for(let i=0;i<4;i++)expect(patch.next(pair,70,false)).toEqual({dx:0,dy:0});
+  const foreground=shirtFrame([]);
+  const jersey=teammates([[0,0]]);
+  for(let y=-8;y<=8;y++){
+    const start=4*((58+y)*99+44);
+    foreground.set(jersey.subarray(start,start+44),start+4*99*14);
+  }
+  expect(patch.next(foreground,70,false)).toBeNull();
+  expect(patch.next(foreground,140,true)).toBeNull();
+  expect(patch.next(pair,210,true)).toBeNull();
+  expect(patch.next(pair,280,true)).toEqual({dx:0,dy:0});
+});
+
 test("close runners at different depths stay selectable while duplicate centres stay hidden",()=>{
   const tracks=[40,42.2,40.5].map(y=>({atMs:0,geometry:{rx:2,ry:5},
     points:[[0,50,y],[200,51,y]]}));

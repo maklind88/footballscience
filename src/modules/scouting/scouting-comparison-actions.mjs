@@ -157,12 +157,17 @@ export function createScoutingComparisonActions(deps = {}) {
       renderComparisonWorkspace(deps, { preserveFocus: true });
       return searchCache;
     }
+    // Invalidate the old request during the debounce window, before it can repaint stale results.
+    const key = getComparisonSearchKey(deps, normalizedQuery);
+    if (searchCache.key !== key) {
+      setSearchCache({ key, status: "pending" });
+    }
     const schedule = deps.setTimeout || ((callback) => {
       callback();
       return 0;
     });
     searchTimer = schedule(() => {
-      const key = getComparisonSearchKey(deps, normalizedQuery);
+      if (searchCache.key !== key) return;
       if (searchCache.key === key && ["loading", "ready"].includes(searchCache.status)) {
         renderComparisonWorkspace(deps, { preserveFocus: true });
         return;
@@ -185,7 +190,7 @@ export function createScoutingComparisonActions(deps = {}) {
       };
       const promise = Promise.resolve(deps.searchDatabase?.({ query: workerQuery, timeoutMs: 18000 }))
         .then((database) => {
-          if (searchCache.key !== key) {
+          if (searchCache.key !== key || searchCache.promise !== promise) {
             return searchCache;
           }
           const remoteRecords = Array.isArray(database?.records) ? database.records : [];
@@ -203,7 +208,7 @@ export function createScoutingComparisonActions(deps = {}) {
           return searchCache;
         })
         .catch((error) => {
-          if (searchCache.key !== key) {
+          if (searchCache.key !== key || searchCache.promise !== promise) {
             return searchCache;
           }
           setSearchCache({

@@ -301,25 +301,3 @@
   font-weight: 650;
   text-transform: none;
 }
-
-#scoutingWorkspace .scouting-compare-favorites button > span:last-child {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-  text-align: left;
-}
-
-#scoutingWorkspace .scouting-compare-favorites button > span:last-child > * {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--scout-muted);
-}
-
-#scoutingWorkspace .scouting-compare-favorites button strong {
-  color: var(--scout-strong);
-  font-size: 14px;
-  font-weight: 650;
-}

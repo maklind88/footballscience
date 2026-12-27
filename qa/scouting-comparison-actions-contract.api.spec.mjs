@@ -62,11 +62,11 @@ function createHarness(options = {}) {
       playerSearchQuery = normalizeText(query, 120);
       calls.push(["query", playerSearchQuery]);
     },
-    setTimeout: (callback, delayMs) => {
+    setTimeout: options.schedule || ((callback, delayMs) => {
       calls.push(["set-timeout", delayMs]);
       callback();
       return 17;
-    },
+    }),
   });
   return {
     actions,
@@ -171,6 +171,21 @@ test("Scouting comparison actions search local and remote records behind one cac
     },
   ]);
   expect(harness.calls.filter((call) => call[0] === "snapshot").map((call) => call[1])).toEqual(["record-2", "record-3"]);
+});
+
+test("Scouting comparison ignores a stale response while the next query is debouncing", async () => {
+  const scheduled = [];
+  const harness = createHarness({ schedule: (fn) => scheduled.push(fn) });
+  harness.actions.queuePlayerSearch("ali");
+  scheduled.shift()();
+  const previous = harness.actions.getSearchCache().promise;
+  harness.actions.queuePlayerSearch("alex");
+  await previous;
+  expect(harness.actions.getSearchCache()).toMatchObject({ key: "asset-v1::alex", status: "pending", records: [] });
+  expect(harness.calls.filter(([type]) => type === "snapshot")).toHaveLength(0);
+  scheduled.shift()();
+  await harness.actions.getSearchCache().promise;
+  expect(harness.actions.getSearchCache()).toMatchObject({ key: "asset-v1::alex", status: "ready" });
 });
 
 test("Scouting comparison actions remove players through a lightweight workspace render", () => {

@@ -1,102 +1,7 @@
 @import url("./scouting-workbench-layout.css");
 @import url("./scouting-database-and-lists.css");
 
-/* Comparison: clear setup first, analysis only after selections exist. */
-#scoutingWorkspace .scouting-comparison-studio {
-  gap: 14px;
-  padding: 2px 0 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-#scoutingWorkspace .scouting-comparison-head {
-  min-height: 46px;
-}
-
-#scoutingWorkspace .scouting-comparison-head h2 {
-  margin-top: 2px;
-  font-size: 21px;
-}
-
-#scoutingWorkspace .scouting-comparison-form {
-  gap: 10px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-#scoutingWorkspace .scouting-comparison-form :is(.scouting-comparison-player-search-field, legend) {
-  font-size: 13px;
-  font-weight: 600;
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--scout-muted);
-}
-
-#scoutingWorkspace .scouting-comparison-form :is([data-scouting-comparison-player-search], summary) {
-  min-height: 44px;
-  font-size: 14px;
-  font-weight: 500;
-}
-
-#scoutingWorkspace .scouting-comparison-form .scouting-comparison-metric-choice {
-  display: block;
-  align-self: start;
-}
-
-#scoutingWorkspace .scouting-comparison-metric-choice details {
-  margin-top: 9px;
-  height: 44px;
-}
-
-#scoutingWorkspace .scouting-compare-favorites {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(228px, 100%), 1fr));
-  gap: 10px;
-  border-top: 1px solid var(--scout-line);
-  padding-top: 18px;
-}
-
-#scoutingWorkspace .scouting-compare-favorites h3 {
-  grid-column: 1 / -1;
-  margin: 0;
-  font-size: 16px;
-}
-
-#scoutingWorkspace .scouting-compare-favorites button {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  background: var(--fs-panel-bg-strong);
-  border: 1px solid var(--scout-line);
-  padding: 10px;
-  border-radius: 8px;
-}
-
-#scoutingWorkspace .scouting-compare-favorites button:hover {
-  border-color: var(--fs-accent);
-}
-
-#scoutingWorkspace .scouting-comparison-selected-grid {
-  gap: 8px !important;
-}
-
-#scoutingWorkspace .scouting-comparison-selected-player {
-  min-height: 66px !important;
-  padding: 10px !important;
-  border-radius: 8px !important;
-}
-
-#scoutingWorkspace .scouting-comparison-summary {
-  margin: 0;
-  padding: 16px 0;
-  border-top: 1px solid var(--scout-line);
-  background: transparent;
-  color: var(--scout-muted);
-  font-size: 13px;
-  font-weight: 500;
-}
+@import url("./scouting-comparison.css");
 
 /* Reports: hierarchy through layout and tone, not more cards. */
 #scoutingWorkspace .scouting-reports-shell {
@@ -218,10 +123,6 @@
   #scoutingWorkspace .scouting-coverage-strip {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  #scoutingWorkspace .scouting-comparison-form .scouting-comparison-metric-choice {
-    margin-top: 10px;
   }
 }
 

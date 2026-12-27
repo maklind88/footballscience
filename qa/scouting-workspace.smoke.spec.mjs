@@ -819,6 +819,70 @@ test("Scouting Shadow XI sidebar switches boards, scopes sharing, and places fav
   expect(boot.pageErrors).toEqual([]);
 });
 
+for (const theme of ["light", "dark"]) {
+  test(`Scouting Compare keeps player identities, seasons and facts aligned in ${theme}`, async ({ page }, testInfo) => {
+    await enableSelectablePlatformTheme(page);
+    await page.addInitScript((mode) => localStorage.setItem("football-platform-theme-mode-v1", mode), theme);
+    await page.setViewportSize({ width: 1470, height: 763 });
+    const playerSnapshots = {
+      koyama: { recordId: "koyama", name: "S. Koyama", position: "DMF / LDMF / CF", club: "North Carolina Courage",
+        league: "NWSL", season: "2026", age: "21", minutes: "1315", passportCountry: "Japan" },
+      luany: { recordId: "luany", name: "Luany", position: "RW / RAMF / RWB", club: "Atletico Madrid Feminino",
+        league: "Liga F", season: "2025/2026", age: "23", minutes: "1270", passportCountry: "Brazil" },
+      wing: { recordId: "wing", name: "A. Johansdotter", position: "RW", club: "Malmö FF", season: "2026", passportCountry: "Sweden, Denmark" },
+      keeper: { recordId: "keeper", name: "T. Keeper", position: "GK", club: "Bay FC", season: "2026" },
+    };
+    await seedScoutingAccess(page, { activeTab: "comparison", comparisonLab: { playerIds: ["koyama"] },
+      playerSnapshots, favoriteRecordIds: ["luany"], lists: [{ id: "extra", name: "Scouting picks", recordIds: ["wing", "keeper"] }] });
+    await page.goto("/?workspace=scouting");
+    const preview = page.locator(".scouting-compare-preview");
+    await expect(preview).toContainText("North Carolina Courage");
+    await expect(preview).toContainText("Japan");
+    await expect(preview.locator("dd")).toHaveText(["21", "n/a", /1,?315/]);
+    for (const width of [1470, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 763 });
+      await page.screenshot({ path: testInfo.outputPath(`compare-solo-${width}.png`) });
+    }
+    await page.locator('[data-add-scouting-comparison-player="luany"]').click();
+    const region = page.getByRole("region", { name: "Player metrics" });
+    const headers = region.getByRole("columnheader");
+    await expect(headers).toHaveCount(3);
+    for (const width of [390, 1470, 768, 320]) {
+      await page.setViewportSize({ width, height: width === 1470 ? 763 : 844 });
+      const sizes = await region.evaluate((table) => {
+        const bounds = (el) => el.getBoundingClientRect();
+        const cells = [...table.querySelectorAll("[role=columnheader]")];
+        const facts = [...table.querySelector(".scouting-comparison-table-row").children];
+        return {
+          overflow: Math.max(0, table.scrollWidth - table.clientWidth, document.documentElement.scrollWidth - window.innerWidth),
+          aligned: cells.every((cell, i) => Math.abs(bounds(cell).left - bounds(facts[i]).left) < 1),
+          clipped: [...table.querySelectorAll("button strong, [role=cell]")].some((el) =>
+            el.scrollWidth > el.clientWidth + 1 || bounds(el).bottom > bounds(el.closest("[role=row]")).bottom + 1),
+        };
+      });
+      expect(sizes, String(width)).toEqual({ overflow: 0, aligned: true, clipped: false });
+      await page.screenshot({ path: testInfo.outputPath(`compare-two-${width}.png`) });
+    }
+    const sources = page.getByLabel("Saved lists", { exact: true });
+    await sources.selectOption("extra");
+    await page.locator('[data-add-scouting-comparison-player="wing"]').click();
+    await page.locator('[data-add-scouting-comparison-player="keeper"]').click();
+    await expect(headers).toHaveCount(5);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await page.getByRole("button", { name: "Remove Luany", exact: true }).click();
+    await expect(headers).toHaveCount(4);
+    const metrics = page.locator("[data-scouting-comparison-metric-summary]");
+    await metrics.click();
+    const filter = page.getByRole("searchbox", { name: "Search metrics" });
+    await filter.fill("minutes");
+    await page.locator('[data-scouting-comparison-metric-checkbox][value="minutes"]').check();
+    await filter.press("Escape");
+    await expect(metrics).toBeFocused();
+    await expect(page.getByText("No clear leader", { exact: true })).toBeVisible();
+    await expect(region).toContainText("Incomplete");
+  });
+}
+
 test("Scouting carries Database and Lists selections through Compare into a report draft", async ({ page }, testInfo) => {
   const legacyDownloads = [];
   await page.route(/\/scouting-import-data\.js(?:\?|$)/, (route) => {
@@ -1107,6 +1171,59 @@ for (const mode of ["desktop", "mobile"]) {
     });
   });
 }
+
+test("Scouting Compare loads metric choices on demand before Database and distinguishes player seasons", async ({ page }, testInfo) => {
+  const actions = [];
+  const legacy = [];
+  await page.context().route(/\/scouting-import-data\.js(?:\?|$)/, (route) => {
+    legacy.push(route.request().url());
+    return route.abort();
+  });
+  const metrics = [{ id: "xg", label: "xG" }, { id: "xa", label: "xA" }, { id: "press", label: "Pressures" }];
+  const records = ["2026", "2025"].map((season, index) => [
+    "test-" + season, "M. Smith", "Test Club", "Test Club", "NWSL", season, "RW", 23, 10, 840, "", "", "", "",
+    { xg: 0.6, xa: 0.3, press: 15 }, null, null, season, null, season,
+    { versionedBenchmarks: Object.fromEntries(metrics.map(({ id }) => [id, { p: [90, 70 + index * 10] }])) },
+  ]);
+  await page.route("**/api/scouting**", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const action = params.get("action");
+    const response = { ok: true, enabled: true, source: "api" };
+    if (action === "status") return route.fulfill({ json: { ...response, dataset: { ready: true, available: true, readMode: "versioned" } } });
+    if (action === "search") {
+      actions.push(Object.fromEntries(params));
+      return route.fulfill({ json: { ...response, records: params.get("query") ? records : [], metrics: params.get("includeMetrics") === "1" ? metrics : null } });
+    }
+    return route.fulfill({ json: response });
+  });
+  await seedScoutingAccess(page, { activeTab: "comparison" });
+  const boot = await bootApp(page);
+  await page.evaluate(() => { window.platformAuthStore.getAccessToken = async () => "synthetic-scouting-qa-token"; });
+  await openWorkspace(page, "scouting");
+  await page.getByRole("tab", { name: "Compare", exact: true }).click();
+  await page.locator("[data-scouting-comparison-metric-summary]").click();
+  await expect(page.getByRole("checkbox", { name: "xG", exact: true })).toBeVisible();
+  expect(actions).toHaveLength(1);
+  expect(actions[0]).toMatchObject({ limit: "1", includeMetrics: "1", includeBenchmarks: "0" });
+  await page.screenshot({ path: testInfo.outputPath("compare-metrics.png") });
+  for (const metric of metrics) await page.getByRole("checkbox", { name: metric.label, exact: true }).check();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  const search = page.getByRole("searchbox", { name: "Search player", exact: true });
+  for (const season of ["2026", "2025"]) {
+    await search.fill("Smith");
+    const match = page.locator(`[data-add-scouting-comparison-player="test-${season}"]`);
+    await expect(match).toContainText(season);
+    await match.click();
+  }
+  await expect(page.getByRole("img", { name: "Comparison radar overlay" })).toBeVisible();
+  await expect(page.locator(".scouting-comparison-radar-legend span")).toHaveText(["M. Smith · 2026", "M. Smith · 2025"]);
+  await expect(page.locator(".scouting-compare-name strong")).toHaveText(["M. Smith · 2026", "M. Smith · 2025"]);
+  await expect(page.locator(".scouting-comparison-evidence")).toContainText("6/6 data points");
+  await expect(page.locator(".scouting-comparison-table-row").filter({ hasText: "Season" }).locator("[role=cell]")).toHaveText(["2026", "2025"]);
+  await page.screenshot({ path: testInfo.outputPath("compare-scores.png") });
+  expect(legacy).toEqual([]);
+  expect(boot.pageErrors).toEqual([]);
+});
 
 test("Scouting server browsing reaches page three and Compare searches without a legacy download", async ({ page }) => {
   const requestedOffsets = [];

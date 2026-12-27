@@ -3234,6 +3234,29 @@ function scheduleScoutingDatabaseAutoLoad(delayMs = 0) {
   scoutingDatabaseBackgroundController.scheduleAutoLoad(delayMs);
 }
 let scoutingServerSearchMetrics = [];
+let comparisonMetricRequest = null;
+async function loadComparisonMetricOptions() {
+  if (comparisonMetricRequest || getScoutingDatabase()?.metrics?.length || scoutingServerSearchMetrics.length) return;
+  const scope = getScoutingConfirmationScope();
+  const request = {};
+  comparisonMetricRequest = request;
+  try {
+    if (!(await scoutingDatabaseCapabilityService.shouldUseServer()) || scope !== getScoutingConfirmationScope()) return;
+    const response = await fetchScoutingApi({
+      action: "search", limit: 1, includeTotal: "0", includeMetrics: "1", includeBenchmarks: "0",
+    });
+    if (scope !== getScoutingConfirmationScope() || comparisonMetricRequest !== request ||
+      !response.ok || !response.result?.enabled || !response.result.metrics?.length || !Array.isArray(response.result.metrics)) return;
+    scoutingServerSearchMetrics = response.result.metrics;
+    if (ensureScoutingState().activeTab === "comparison" && !ensureScoutingState().selectedRecordId) {
+      renderScoutingComparisonWorkspace({ preserveFocus: true });
+    }
+  } catch {
+    // Core facts stay usable offline. Reopening the metric picker retries the catalogue.
+  } finally {
+    if (comparisonMetricRequest === request) comparisonMetricRequest = null;
+  }
+}
 function getScoutingMetricOptions() {
   const database = getScoutingDatabase();
   const metrics = database?.metrics?.length ? database.metrics : scoutingServerSearchMetrics;
@@ -3818,29 +3841,8 @@ function setScoutingComparisonLab(patch = {}) {
   writeScoutingState();
   syncScoutingComparisonSelection(ui.scoutingWorkspace, state.comparisonLab.playerIds.filter(Boolean));
 }
-function syncScoutingComparisonLabFromDom() {
-  const form = ui.scoutingWorkspace?.querySelector("[data-scouting-comparison-form]");
-  if (!form || !canEditScoutingWorkspace()) {
-    return;
-  }
-  const formData = new FormData(form);
-  const metricIds = formData.getAll("metricIds").map((metricId) => normalizeScoutingText(metricId, 120)).filter(Boolean);
-  if (!metricIds.length) {
-    return;
-  }
-  const lab = getScoutingComparisonLab();
-  if (metricIds.join("|") === (lab.metricIds || []).join("|")) {
-    return;
-  }
-  setScoutingComparisonLab({
-    metricId: metricIds[0],
-    metricIds,
-    playerIds: lab.playerIds,
-  });
-}
 function renderScoutingComparisonWorkspace(options = { preserveFocus: true }) {
   if (ensureScoutingState().activeTab !== "comparison") return;
-  syncScoutingComparisonLabFromDom();
   renderScoutingActiveTabSurfaceOrWorkspace(options);
 }
 async function hydrateScoutingComparisonPlayers(ids) {
@@ -5510,6 +5512,8 @@ function setScoutingDatasetImportFailure(reason = "Scouting dataset import faile
   renderScoutingWorkspace({ preserveFocus: true });
 }
 function finishScoutingDatasetImport(database = {}, result = {}) {
+  comparisonMetricRequest = null;
+  scoutingServerSearchMetrics = [];
   delete window.__footballScienceImportedScoutingDatabase;
   delete window.__footballScienceScoutingDatabase;
   scoutingImportedDatabaseLoaded = true;
@@ -9369,7 +9373,7 @@ function renderScoutingComparisonRadarOverlay(playerRecords, metricItems = []) {
           .map(
             (shape) => `
               <span style="--radar-color:${shape.color};">
-                ${escapeHtml(getScoutingRecordName(shape.record))}
+                ${escapeHtml(playerRecords.find((item) => item.record === shape.record)?.label || getScoutingRecordName(shape.record))}
               </span>
             `
           )
@@ -11685,6 +11689,12 @@ function renderScoutingActiveContent() {
       const value = record?.[scoutingRecordIndex[field]];
       return value == null || value === "" ? null : getScoutingMetricValue(record, field);
     },
+    renderComparisonCountries: (record) => {
+      const countries = getScoutingDatabaseCountries(
+        getScoutingRecordPassportCountry(record), getScoutingRecordBirthCountry(record), getScoutingCountryCode
+      );
+      return countries.countries.length ? renderScoutingDatabaseCountries(countries, escapeHtml) : "";
+    },
     databaseError: scoutingDatabaseError,
     expandedPanels: scoutingReportsExpandedPanels,
     formatNumber: formatScoutingNumber,
@@ -11817,7 +11827,13 @@ function renderScoutingWorkspace(options = {}) {
 }
 function runScoutingPostRenderHooks(state = ensureScoutingState()) {
   scoutingPostRenderController.run(state);
-  if (state.activeTab === "comparison") void hydrateScoutingComparisonPlayers(getScoutingComparisonLab(state).playerIds.filter(Boolean));
+  if (state.activeTab === "comparison") {
+    const lab = getScoutingComparisonLab(state);
+    void hydrateScoutingComparisonPlayers(lab.playerIds.filter(Boolean));
+    if (lab.metricIds.some((id) => !scoutingCoreMetricOptions.some((item) => item.id === id))) {
+      void loadComparisonMetricOptions();
+    }
+  }
   if (state.selectedRecordId) queueScoutingVersionedProfile(state.selectedRecordId);
 }
 function syncScoutingTabButtonsDom(state = ensureScoutingState()) {
@@ -12236,6 +12252,8 @@ async function rollbackScoutingImport(importBatchId) {
         throw new Error(result?.reason || "Could not rollback import.");
       }
       scoutingDatabaseOptionCache = null;
+      comparisonMetricRequest = null;
+      scoutingServerSearchMetrics = [];
       scoutingDatabaseCapabilityService.invalidate();
       scoutingDatabaseCapabilitySnapshot = null;
       delete window.__footballScienceScoutingDatabase;
@@ -12856,6 +12874,7 @@ function getScoutingEventDeps() {
     },
     setComparisonMetricMenuOpen: (open) => {
       scoutingComparisonMetricMenuOpen = Boolean(open);
+      if (open) void loadComparisonMetricOptions();
     },
     setDatabaseError: (message) => {
       scoutingDatabaseError = message || "";
@@ -12955,13 +12974,14 @@ export function handleKeydown(event, context) {
     return;
   }
   const disclosure = event.key === "Escape" && event.target?.closest?.(
-    ".scouting-record-more-menu[open], .scouting-list-menu[open], .scouting-list-create[open]"
+    ".scouting-record-more-menu[open], .scouting-list-menu[open], .scouting-list-create[open], [data-scouting-comparison-metric-details][open]"
   );
   if (disclosure) {
     event.preventDefault();
     event.stopPropagation();
     disclosure.open = false;
     if (disclosure.matches(".scouting-record-more-menu")) scoutingOpenRecordActionMenuId = "";
+    if (disclosure.matches("[data-scouting-comparison-metric-details]")) scoutingComparisonMetricMenuOpen = false;
     disclosure.querySelector("summary")?.focus({ preventScroll: true });
     return;
   }

@@ -222,6 +222,10 @@ test("correct a track, measure two moving players, and rewind the 2D training ar
   await expect(marker).toHaveCount(1);
   await page.mouse.click(X(414),Y(180));
   await expect(marker).toHaveCount(2);
+  await button("Undo drawing").click();
+  await expect(marker).toHaveCount(1);
+  await button("Redo drawing").click();
+  await expect(marker).toHaveCount(2);
   await button("Distance").click();
   const calibration=page.getByRole("dialog",{name:"Pitch calibration"});
   await calibration.getByLabel("Surface").selectOption({label:"Training area"});
@@ -246,7 +250,10 @@ test("correct a track, measure two moving players, and rewind the 2D training ar
   // 2.8 s (16 px/m). Allow one decimetre for interpolation between frames.
   await expect(metres).toHaveText(/7\.[456] m/);
   await seek.fill("1000");
-  await expect(metres).toHaveText(/9.0 m/);
+  // A sampled centre interpolating from the preceding even pixel
+  // can also round up one decimetre. Undo must restore it exactly.
+  await expect(metres).toHaveText(/9\.[01] m/);
+  const beforeAdjustment=await metres.textContent();
   await button("Adjust").click();
   await page.mouse.move(X(270),Y(180));
   await page.mouse.down();
@@ -256,7 +263,7 @@ test("correct a track, measure two moving players, and rewind the 2D training ar
   await expect(marker).toHaveCount(2);
   await expect(metres).toHaveText(/8.7 m/);
   await button("Undo drawing").click();
-  await expect(metres).toHaveText(/9.0 m/);
+  await expect(metres).toHaveText(beforeAdjustment);
   await button("Redo drawing").click();
   await expect(metres).toHaveText(/8.7 m/);
   await seek.fill("500");

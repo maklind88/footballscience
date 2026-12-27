@@ -1,7 +1,7 @@
 import { geometryFromDrag, pointerPercent } from "../services/presentationLayerGeometryService.js";
 import { containedVideoRect } from "./timeline.player-pair.geometry.js";
 import { MAX_CLIP_DRAWINGS, drawingPauseSeconds, tracksAt, pickTrack, adjustTrack } from "./timeline.clip-drawing.model.js";
-import { followPlayer } from "../services/clipPlayerFollow.js";
+import { followMarkedPlayers, freshPeers } from "./timeline.clip-group-follow.js";
 import { createClipPitch } from "./timeline.clip-pitch.js";
 import { clipDrawingMarkup } from "./timeline.clip-drawing.view.js";
 
@@ -36,6 +36,7 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
   let cleared = null;
   const redos = [];
   let job = null;
+  let batch = null;
   let animation;
   let open = false;
   let adjusting = false;
@@ -167,16 +168,22 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
     update(0);
     paint();
     try {
-      const { points, lost } = await followPlayer(video, item.geometry, item.atMs, durationMs, task.signal, update);
+      const peers=original ? [] : freshPeers(batch,before,item,durationMs);
+      const {tracks,lost}=await followMarkedPlayers(video,item,durationMs,task.signal,update,peers);
       if (task !== job || !open || !video.paused || !onCurrentFrame(item) || !canDraw()
         || getRange()?.end !== range.end || getRange()?.start !== range.start) return;
       if (getDrawings() !== before && JSON.stringify(before) !== JSON.stringify(getDrawings())) return;
-      const tracked = { ...item, points };
+      const tracked=tracks.at(-1);
+      const {points}=tracked;
       const result = original ? adjustTrack(original, tracked) : tracked;
       if (!result) throw new Error("Cannot adjust this track. Choose an earlier frame.");
       redos.length = 0;
-      changeDrawings(original ? before.map(entry => entry===original ? result : entry) : [...before, result]);
-      cleared = original ? {sourceId:item.sourceId, atMs:item.atMs, before, after:JSON.stringify(getDrawings())} : null;
+      changeDrawings(original ? before.map(entry => entry===original ? result : entry)
+        : [...before.slice(0,before.length-peers.length),...tracks]);
+      const after=JSON.stringify(getDrawings());
+      batch=original ? null : {after,count:tracks.length,durationMs};
+      cleared = original || peers.length ? {sourceId:item.sourceId, atMs:item.atMs, before, after,
+        previous:peers.length ? cleared : null} : null;
       adjusting = false;
       job = null;
       report(lost ? `Track lost after ${(points.at(-1)[0]/1000).toFixed(1)} s` : "");
@@ -204,6 +211,7 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
     if (!open) return false;
     cancelFollow();
     open = false;
+    batch = null;
     adjusting = false;
     drag = null;
     toggle?.setAttribute("aria-expanded", "false");
@@ -281,7 +289,7 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
       if (canRestore()) {
         redos.push({ ...cleared, drawings, expected: JSON.stringify(cleared.before) });
         changeDrawings(cleared.before);
-        cleared = null;
+        cleared = cleared.previous || null;
       } else {
         const index = drawings.findLastIndex(onCurrentFrame);
         if (index >= 0) {

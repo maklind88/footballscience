@@ -217,7 +217,7 @@ function appendObservation(points,elapsed,position,hidden) {
   points.push([elapsed,...position,...(hidden ? [1] : [])]);
 }
 
-export async function followPlayer(video, geometry, atMs, durationMs, signal, progress) {
+export async function followPlayer(video, geometry, atMs, durationMs, signal, progress, group) {
   const doc = video.ownerDocument;
   const canvas = doc.createElement("canvas");
   const patch = playerPatch(video.videoWidth,video.videoHeight,geometry);
@@ -254,14 +254,17 @@ export async function followPlayer(video, geometry, atMs, durationMs, signal, pr
         const dt = elapsed-points.at(-1)[0];
         if (elapsed-lastSample > 250) return retries<maxRetries ? retry() : finish(true);
         if (elapsed > durationMs) return finish(hidden);
-        if (dt > MAX_TRACK_GAP_MS) return finish(true);
+        if (dt > MAX_TRACK_GAP_MS && !group) return finish(true);
         // Take an actual frame near the end instead of extending the
         // last known position when the fast decoder skips the boundary.
         const nearEnd = durationMs-elapsed<=250;
         if (nearEnd && scan.playbackRate!==1) scan.playbackRate=1;
         if (elapsed-lastSample >= (fineUntil || nearEnd ? 30 : 60)) {
           let position;
-          try { position = patch.read(ctx,scan,dt,hidden); } catch { return fail(); }
+          try {
+            group?.read(scan,elapsed);
+            if(dt<=MAX_TRACK_GAP_MS)position = patch.read(ctx,scan,dt,hidden);
+          } catch { return fail(); }
           if (!position && !hidden && !fineUntil) {
             if (patch.crossing) {
               // Sample the separation densely without seeking back into

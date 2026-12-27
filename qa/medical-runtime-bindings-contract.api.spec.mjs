@@ -621,6 +621,7 @@ test("Medical runtime bindings open RTP guide authoring draft and copy the templ
 test("Medical runtime bindings save player-specific RTP Player Board drawings and exercises to the active plan", async () => {
   const bodyClasses = new Set();
   const dialog = { focused: false, focus() { this.focused = true; } };
+  const exerciseToggle = { hidden: true };
   const activeTool = { dataset: { medicalBoardTool: "cone" }, classList: { toggle: () => {} } };
   const overlay = {
     hidden: true,
@@ -628,6 +629,7 @@ test("Medical runtime bindings save player-specific RTP Player Board drawings an
     attributes: {},
     querySelector(selector) {
       if (selector === "[role='dialog']") return dialog;
+      if (selector === "[data-medical-toggle-board-exercises]") return exerciseToggle;
       if (selector === "[data-medical-board-tool].is-active") return activeTool;
       return null;
     },
@@ -672,6 +674,7 @@ test("Medical runtime bindings save player-specific RTP Player Board drawings an
     closest: { "[data-medical-open-board-plan]": { dataset: { medicalOpenBoardPlan: "plan-1" } } },
   })));
   expect(overlay.hidden).toBe(false);
+  expect(exerciseToggle.hidden).toBe(false);
   expect(dialog.focused).toBe(true);
   expect(bodyClasses.has("medical-board-editor-open")).toBe(true);
 

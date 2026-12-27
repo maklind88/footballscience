@@ -4,7 +4,18 @@ import { teamLiftDays } from "./performance-lift-schedule.mjs";
 import { renderLift } from "./performance-lift-renderer.mjs";
 import { editMedia, previewMedia, uploadFiles } from "./performance-lift-media.mjs";
 
-export function createLift({ getToken, escape, active, openDate }) {
+// Squad supplies display order and photos. Only the Lift response determines membership.
+function rosterPlayers(players, squad) {
+  if (!Array.isArray(squad)) return players;
+  const profiles = new Map(squad.map(({ id, photoUrl }, order) => [id, { order, photoUrl }]));
+  const rank = player => profiles.get(player.id)?.order ?? squad.length;
+  return players.map(({ id, name }) => {
+    const profile = profiles.get(id);
+    return { id, name, portrait: profile && { id, name, photoUrl: profile.photoUrl } };
+  }).sort((left, right) => rank(left) - rank(right));
+}
+
+export function createLift({ getToken, escape, active, getLiftSquad, openDate }) {
   let state;
   let playerId = "";
   const current = s => s === state && active() && s.host.isConnected;
@@ -93,7 +104,7 @@ export function createLift({ getToken, escape, active, openDate }) {
         }
         playerId = s.copyPlayer;
       }
-      s.data = data;
+      s.data = { ...data, players: rosterPlayers(data.players, getLiftSquad?.()) };
       // During the first read the date picker may move within this week.
       select(s, copy ? day : s.day, copy);
       if (action) s.notice = {

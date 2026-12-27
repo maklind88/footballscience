@@ -24,6 +24,7 @@ export function createPerformanceSurfaceRuntime({
   );
   const isReady = () => getAuth()?.isDevMode?.() === true || Boolean(verifiedScope && verifiedScope === getScope());
   const isActive = () => isSelected() && isTeamSupported() && isReady();
+  const getLiftSquad = () => canRead("player-profiles") ? sources.getSquad()?.players : null;
   const liftScope = () => JSON.stringify([getUser()?.id, getUser()?.role, getScope()]);
   const liftActive = () => getActiveWorkspace() === "lift" && canRead("lift") && isTeamSupported()
     && isReady() && Boolean(getAuthToken) && !getAuth()?.isDevMode?.();
@@ -42,7 +43,7 @@ export function createPerformanceSurfaceRuntime({
       if (!liftActive()) return;
       const scope = liftScope();
       lift = module.mountLiftWorkspace({
-        root, params: new URLSearchParams(win.location?.search), getToken: getAuthToken, escape: sources.escapeHtml,
+        root, getLiftSquad, params: new URLSearchParams(win.location?.search), getToken: getAuthToken, escape: sources.escapeHtml,
         active: () => liftActive() && scope === liftScope(),
         getEvents: () => canRead("schedule") ? sources.getSchedule()?.events : [],
         getSessionType: date => canRead("periodization") ? sources.getPeriodizationDay(date, false)?.sessionType : "",
@@ -93,7 +94,7 @@ export function createPerformanceSurfaceRuntime({
     ]).then(([, module]) => {
       const params = new URLSearchParams(win.location?.search);
       surface = module.createPerformanceSurface({
-        ...sources, root, canRead, isActive, openSource: openAuthorizedSource,
+        ...sources, root, canRead, isActive, getLiftSquad, openSource: openAuthorizedSource,
         loadPlanningEnabled: canRead("player-profiles") && canRead("schedule"),
         getLoadPlanToken: getAuth()?.isDevMode?.() === true ? null : getAuthToken,
         canUseCheckins: () => performanceStaffRoles.has(getUser()?.role),

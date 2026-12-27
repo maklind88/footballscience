@@ -7,7 +7,7 @@ const players = [{ id: "one", name: "Alex Example" }, { id: "two", name: "Blair 
 const button = (root, name) => root.getByRole("button", { name, exact: typeof name === "string" });
 
 // Performance Room itself remains behind the verified owner preview gate.
-async function openRoom(page, { role = "admin", deepLink = true, standalone = false, entries = {} } = {}) {
+async function openRoom(page, { role = "admin", deepLink = true, standalone = false, entries = {}, roster = players } = {}) {
   const mock = { calls: [], writes: [], sessions: [], otherPerformanceRequests: [] };
   const user = {
     id: "qa-lift-user", email: "qa-lift@footballscience.test",
@@ -71,7 +71,7 @@ async function openRoom(page, { role = "admin", deepLink = true, standalone = fa
       });
     }
     const sessions = mock.sessions.filter(item => weekDates(item.day)[0] === week);
-    return route.fulfill({ json: { ok: true, today, week, players, sessions } });
+    return route.fulfill({ json: { ok: true, today, week, players: roster, sessions } });
   });
   const url = standalone ? "/?workspace=lift&performancePlayer=two&performanceDate=2026-11-26"
     : "/?workspace=performance-room" + (deepLink ? "&performancePlan=lift" : "");
@@ -167,6 +167,56 @@ for (const standalone of [false, true]) {
     await expect(markers).toHaveCount(1);
     await expect(lift.getByLabel("Exercise", { exact: true })).toHaveValue("Calf raise");
     expect(mock.writes).toHaveLength(2);
+  });
+}
+
+for (const standalone of [false, true]) {
+  test(`Lift follows Squad order and portraits in ${standalone ? "the Squad shortcut" : "Performance Room"}`, async ({ page }, testInfo) => {
+    const roster = [{ id: "pending", name: "Avery Example" }, ...players,
+      { id: "three", name: "Charlie Example" }, { id: "four", name: "Dana Example" }];
+    const entries = { "football-player-profiles-v1": { schemaVersion: 3, players: [
+      { ...roster[1], primaryRole: "ST", photoUrl: "/qa-missing.svg" },
+      { ...roster[2], primaryRole: "CB", photoUrl: "/qa-centre.svg" },
+      { ...roster[3], primaryRole: "LB" },
+      { ...roster[4], primaryRole: "GK", photoUrl: "/qa-keeper.svg" },
+      { id: "outside", name: roster[3].name, primaryRole: "GK", photoUrl: "/qa-outside.svg" },
+    ] } };
+    await page.route("**/qa-*.svg", route => route.request().url().endsWith("missing.svg")
+      ? route.fulfill({ status: 404, body: "" })
+      : route.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="58">
+          <rect width="48" height="58" fill="#dae5f1"/><circle cx="24" cy="22" r="11" fill="#986b50"/>
+          <circle cx="24" cy="56" r="21" fill="${route.request().url().endsWith("keeper.svg") ? "#167661" : "#225685"}"/></svg>` }));
+    const { lift, mock } = await openRoom(page, { role: standalone ? "performance" : "admin", standalone, entries, roster });
+    const rows = lift.locator("[data-lift-roster] button");
+    const order = ["four", "three", "two", "one", "pending"];
+    await expect(rows.locator("strong")).toHaveText(["Dana Example", "Charlie Example", "Blair Example", "Alex Example", "Avery Example"]);
+    await expect(rows.nth(0).locator("img")).toHaveAttribute("src", "/qa-keeper.svg");
+    await expect(rows.nth(1).locator(".pr-lift-avatar")).toHaveText("CE");
+    await expect(rows.nth(2).locator("img")).toHaveAttribute("src", "/qa-centre.svg");
+    await expect(rows.nth(3).locator(".pr-lift-avatar")).toHaveText("AE");
+    await expect(rows.last().locator(".pr-lift-avatar")).toHaveText("AE");
+    await expect(rows.locator('[src="/qa-outside.svg"]')).toHaveCount(0);
+    await expect(rows.nth(standalone ? 2 : 0)).toHaveAttribute("aria-pressed", "true");
+    await rows.nth(2).click();
+    await exercise(lift, "Step up");
+    await button(lift, "Save draft").click();
+    await expect(lift.getByRole("status")).toContainText("Draft saved");
+    expect(mock.writes[0].playerId).toBe("two");
+    await expect(rows.nth(2)).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => rows.nth(2).locator("img").evaluate(img => img.naturalWidth)).toBe(48);
+    await lift.screenshot({ path: testInfo.outputPath("lift-squad.png") });
+    await button(lift, "Copy session").click();
+    const ids = options => options.evaluateAll(nodes => nodes.map(option => option.value));
+    expect(await ids(lift.locator("[data-lift-copy-player] option"))).toEqual(order);
+    await page.setViewportSize({ width: 375, height: 812 });
+    const select = lift.locator("[data-lift-player]");
+    expect(await ids(select.locator("option"))).toEqual(order);
+    await select.selectOption("four");
+    await expect(lift.locator(".pr-lift-roster > .pr-lift-portrait img:visible")).toHaveAttribute("src", "/qa-keeper.svg");
+    await expect(lift.getByRole("heading", { name: "Dana Example" })).toBeVisible();
+    expect(await lift.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.setViewportSize({ width: 375, height: 1080 });
+    await lift.screenshot({ path: testInfo.outputPath("lift-squad-mobile.png") });
   });
 }
 

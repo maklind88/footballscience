@@ -1,3 +1,4 @@
+import { renderPlayerProfileAvatar } from "../squad/player-profile-ui-helpers.mjs";
 import { dateLabel, weekDates } from "./performance-overview.mjs";
 import { canEdit, maxExercises } from "./performance-lift-data.mjs";
 import { mediaControls } from "./performance-lift-media.mjs";
@@ -24,15 +25,21 @@ function weeklyStatus(sessions) {
   ].filter(Boolean).join(" · ") || "No plan";
 }
 
+function portrait(player) {
+  const avatar = renderPlayerProfileAvatar(player.portrait || { name: player.name }, "pr-lift-avatar");
+  return `<span class="pr-lift-portrait" aria-hidden="true">${avatar}</span>`;
+}
+
 function roster(s, escape) {
   const { players, sessions } = s.data;
   const rows = players.map(p => ({
-    id: escape(p.id), name: escape(p.name), selected: s.playerId === p.id,
+    id: escape(p.id), name: escape(p.name), avatar: portrait(p), selected: s.playerId === p.id,
     status: weeklyStatus(sessions.filter(session => session.playerId === p.id)),
   }));
   return `<aside class="pr-lift-roster" aria-label="Players">
-    <div data-lift-roster>${rows.map(({ id, name, selected, status }) => button("player",
-      `<strong>${name}</strong><small>${status}</small>`, `value="${id}" aria-pressed="${selected}"`)).join("")}</div>
+    <div data-lift-roster>${rows.map(({ id, name, avatar, selected, status }) => button("player",
+      `${avatar}<strong>${name}</strong><small>${status}</small>`, `value="${id}" aria-pressed="${selected}"`)).join("")}</div>
+    ${rows.find(row => row.selected).avatar}
     <select aria-label="Select player" data-lift-player>${rows.map(({ id, name, selected, status }) =>
       `<option value="${id}"${selected ? " selected" : ""}>${name} · ${status}</option>`).join("")}</select>
   </aside>`;

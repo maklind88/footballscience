@@ -199,6 +199,64 @@ test("draw tools undo and redo, cancel a track and follow a moving target inside
   await expect(overlay.locator("ellipse")).toHaveCount(1);
 });
 
+test("correct a track, measure two moving players, and rewind the 2D training area", async ({ page }, info) => {
+  const file = info.outputPath("pair.mp4");
+  execFileSync(ffmpegPath, ["-hide_banner","-loglevel","error","-f","lavfi","-i",
+    "color=green:size=640x360:rate=30,drawbox=x=64:y=48:w=512:h=264:c=white:t=2,"+
+    "drawbox=x=408:y=164:w=12:h=30:c=yellow:t=fill[bg];color=white:size=12x30:rate=30[fg];[bg][fg]overlay=x=200+32*t:y=164",
+    "-t","5","-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart","-y",file]);
+  await open(page,{file});
+  const seek=page.locator("[data-clip-preview-seek]");
+  const button=name=>page.getByRole("button",{name,exact:true});
+  await seek.fill("500");
+  await button("Draw").click();
+  await button("Track").click();
+  const overlay=page.locator("[data-clip-drawing-overlay]");
+  const marker=page.locator("[data-clip-drawing-markers] .is-follow");
+  const field=page.locator("[data-track-field]");
+  const metres=page.locator("[data-pitch-metres]");
+  const box=await overlay.boundingBox();
+  const X=x=>box.x+box.width*x/640, Y=y=>box.y+box.height*y/360;
+  await page.mouse.click(X(254),Y(180));
+  await expect(marker).toHaveCount(1);
+  await page.mouse.click(X(414),Y(180));
+  await expect(marker).toHaveCount(2);
+  await button("Distance").click();
+  const calibration=page.getByRole("dialog",{name:"Pitch calibration"});
+  await calibration.getByLabel("Surface").selectOption({label:"Training area"});
+  await calibration.getByLabel("Length (m)").fill("32");
+  const canvas=calibration.locator("canvas");
+  await expect(canvas).toBeVisible();
+  for(const [u,v] of [[64,48],[576,48],[576,312],[64,312]]) {
+    const frame=await canvas.boundingBox();
+    await page.mouse.click(frame.x+frame.width*u/640,frame.y+frame.height*v/360);
+  }
+  await button("Apply estimate").click();
+  await expect(field.locator("[data-position]")).toHaveCount(2);
+  await expect(metres).toHaveText(/10.0 m/);
+  await seek.fill("1000");
+  await expect(metres).toHaveText(/9.0 m/);
+  await button("Adjust").click();
+  await page.mouse.move(X(270),Y(180));
+  await page.mouse.down();
+  await page.mouse.move(X(275),Y(180),{steps:3});
+  await page.mouse.up();
+  await expect(button("Adjust")).toHaveAttribute("aria-pressed","false");
+  await expect(marker).toHaveCount(2);
+  await expect(metres).toHaveText(/8.7 m/);
+  await button("Undo drawing").click();
+  await expect(metres).toHaveText(/9.0 m/);
+  await button("Redo drawing").click();
+  await expect(metres).toHaveText(/8.7 m/);
+  await seek.fill("500");
+  await expect(metres).toHaveText(/10.0 m/);
+  await seek.fill("0");
+  await expect(metres).toHaveCount(0);
+  await expect(field.locator("[data-position]")).toHaveCount(0);
+  await button("Close 2D").click();
+  await expect(field).toBeHidden();
+});
+
 test("a drawing frame holds once in real seconds, rearms on rewind and releases early with Space", async ({ page }) => {
   await open(page);
   const video = page.locator(preview);

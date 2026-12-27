@@ -1,7 +1,8 @@
 import { geometryFromDrag, pointerPercent } from "../services/presentationLayerGeometryService.js";
 import { containedVideoRect } from "./timeline.player-pair.geometry.js";
-import { MAX_CLIP_DRAWINGS, drawingPauseSeconds, trackAt } from "./timeline.clip-drawing.model.js";
+import { MAX_CLIP_DRAWINGS, drawingPauseSeconds, trackAt, pickTrack, adjustTrack } from "./timeline.clip-drawing.model.js";
 import { followPlayer } from "../services/clipPlayerFollow.js";
+import { createClipPitch } from "./timeline.clip-pitch.js";
 import { clipDrawingMarkup } from "./timeline.clip-drawing.view.js";
 
 const sameFrame = (drawing, atMs) => Math.abs(drawing.atMs - atMs) <= 17;
@@ -15,6 +16,8 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
   const undo = controls?.querySelector("[data-clip-drawing-undo]");
   const redo = controls?.querySelector("[data-clip-drawing-redo]");
   const followDuration = controls?.querySelector("[data-clip-follow-duration]");
+  const options = controls?.querySelector("[data-track-options]");
+  const adjust = controls?.querySelector("[data-track-adjust]");
   const status = controls?.querySelector(".fs-follow-status");
   const clear = controls?.querySelector("[data-clip-drawing-clear]");
   const colors = controls?.querySelectorAll("[data-clip-drawing-color]");
@@ -24,7 +27,10 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
   const previous = controls?.querySelector('[data-clip-drawing-jump="previous"]');
   const next = controls?.querySelector('[data-clip-drawing-jump="next"]');
   const win = dialog.ownerDocument.defaultView;
+  const nextFrame = video.requestVideoFrameCallback?.bind(video) || win.requestAnimationFrame.bind(win);
+  const cancelFrame = video.cancelVideoFrameCallback?.bind(video) || win.cancelAnimationFrame.bind(win);
   const events = new win.AbortController();
+  const pitch = createClipPitch({dialog,video,getSourceId,refresh:paint,signal:events.signal});
   let tool = "arrow";
   let color = "yellow";
   let cleared = null;
@@ -32,6 +38,7 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
   let job = null;
   let animation;
   let open = false;
+  let adjusting = false;
   let drag = null;
   let rect = null;
   let lastMarkup = "";
@@ -84,6 +91,11 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
       followDuration.disabled = !editing;
       controls.querySelector("[data-drawing-static]").hidden = tool === "track";
       controls.querySelector("[data-drawing-motion]").hidden = tool !== "track";
+      options.hidden = tool !== "track";
+      pitch?.showOptions(editing,tracks);
+      adjust.disabled = !editing || !tracks.some(item => trackAt(item, atMs));
+      adjust.setAttribute("aria-pressed",String(adjusting));
+      svg.classList.toggle("is-adjusting", adjusting);
       if (visible.length) duration.value = String(drawingPauseSeconds(visible[0].pauseSeconds));
       clear.disabled = !editing || !still.length;
       undo.disabled = clear.disabled && !(editing && canRestore());
@@ -98,30 +110,35 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
       previous.disabled = !navigating || !moments.some(moment => moment < atMs);
       next.disabled = !navigating || !moments.some(moment => moment > atMs);
       for (const button of toolButtons) {
-        button.disabled = !editing || getDrawings().length >= MAX_CLIP_DRAWINGS;
+        button.disabled = !editing || (getDrawings().length >= MAX_CLIP_DRAWINGS && button.dataset.clipDrawingTool !== "track");
         button.setAttribute("aria-pressed", String(button.dataset.clipDrawingTool === tool));
       }
     }
-    if (drag && editing && drag.geometry) visible.push({ tool, color, geometry: drag.geometry });
+    if (drag && editing && drag.geometry) visible.push({ tool, color:drag.hit?.item.color || color, geometry: drag.geometry });
     if (job && hasFrame) visible.push(job.item);
-    if (hasFrame) visible.push(...tracks.map(item => trackAt(item, atMs)).filter(Boolean));
-    renderOverlay(visible);
+    const replaced = drag?.geometry ? drag.hit?.item : job?.original;
+    renderOverlay(visible,hasFrame ? tracks : [],atMs,replaced);
   }
 
-  function renderOverlay(visible) {
-    const markup = rect && visible.length ? clipDrawingMarkup(visible, rect) : "";
+  function renderOverlay(visible,tracks,atMs,replaced) {
+    const active = tracks.flatMap((item,id) => {
+      const current = item!==replaced && trackAt(item,atMs);
+      return current ? [{...current,id}] : [];
+    });
+    const extra = pitch?.render(active,rect) || "";
+    const markup = rect && (visible.length || active.length) ? clipDrawingMarkup([...visible,...active], rect)+extra : "";
     if (markup !== lastMarkup) { svg.innerHTML = markup; lastMarkup = markup; }
   }
 
   function playTracks() {
-    win.cancelAnimationFrame(animation);
+    if (animation!=null) cancelFrame(animation);
     const tracks = drawingsForSource(getSourceId()).filter(item => item.tool === "track");
     if (!tracks.length) return;
-    function tick() {
+    function tick(_,frame) {
       if (video.paused || events.signal.aborted) return;
-      const now = atFrame();
-      renderOverlay(video.seeking || !durationHas(now) ? [] : tracks.map(item => trackAt(item,now)).filter(Boolean));
-      animation = win.requestAnimationFrame(tick);
+      const now = frame ? Math.round(frame.mediaTime*1000) : atFrame();
+      renderOverlay([],video.seeking || !durationHas(now) ? [] : tracks, now);
+      animation = nextFrame(tick);
     }
     tick();
   }
@@ -139,12 +156,15 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
     report("");
   }
 
-  async function follow(item) {
+  async function follow(item, original) {
     const range = getRange();
-    const durationMs = Math.min(Number(followDuration.value)*1000, Math.floor(range.end-item.atMs)-1);
+    const before = getDrawings();
+    const limit = original ? original.atMs+7000-item.atMs : 7000;
+    const durationMs = Math.min(limit, Number(followDuration.value)*1000, Math.floor(range.end-item.atMs)-1);
     if (durationMs < 250) return report("Too close to clip end.");
     const task = job = new win.AbortController();
     task.item = item;
+    task.original = original;
     const update = ms => report(`Tracking ${(ms/1000).toFixed(1)} / ${(durationMs/1000).toFixed(1)} s`);
     update(0);
     paint();
@@ -152,8 +172,14 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
       const { points, lost } = await followPlayer(video, item.geometry, item.atMs, durationMs, task.signal, update);
       if (task !== job || !open || !video.paused || !onCurrentFrame(item) || !canDraw()
         || getRange()?.end !== range.end || getRange()?.start !== range.start) return;
+      if (getDrawings() !== before && JSON.stringify(before) !== JSON.stringify(getDrawings())) return;
+      const tracked = { ...item, points };
+      const result = original ? adjustTrack(original, tracked) : tracked;
+      if (!result) throw new Error("Cannot adjust this track. Choose an earlier frame.");
       redos.length = 0;
-      changeDrawings([...getDrawings(), { ...item, points }]);
+      changeDrawings(original ? before.map(entry => entry===original ? result : entry) : [...before, result]);
+      cleared = original ? {sourceId:item.sourceId, atMs:item.atMs, before, after:JSON.stringify(getDrawings())} : null;
+      adjusting = false;
       job = null;
       report(lost ? `Track lost after ${(points.at(-1)[0]/1000).toFixed(1)} s` : "");
     } catch (error) {
@@ -180,6 +206,7 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
     if (!open) return false;
     cancelFollow();
     open = false;
+    adjusting = false;
     drag = null;
     toggle?.setAttribute("aria-expanded", "false");
     paint();
@@ -189,6 +216,12 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
   function updateDrag(event) {
     if (drag?.id !== event.pointerId) return;
     const point = pointerPercent(event, svg);
+    if (drag.hit) {
+      const {geometry} = drag.hit;
+      const clamp = n => Math.min(100,Math.max(0,n));
+      drag.geometry = { ...geometry, cx:clamp(geometry.cx + point.x-drag.start.x), cy:clamp(geometry.cy + point.y-drag.start.y) };
+      return;
+    }
     if (tool === "track" || tool === "circle") {
       const dx = Math.abs(point.x-drag.start.x), dy = Math.abs(point.y-drag.start.y);
       drag.geometry = dx < .5 && dy < .5
@@ -230,7 +263,10 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
       return;
     }
     const button = event.target.closest("[data-clip-drawing-tool]");
-    if (button) { drag = null; tool = button.dataset.clipDrawingTool; report(""); paint(); }
+    if (button) { drag = null; adjusting = false; tool = button.dataset.clipDrawingTool; report(""); paint(); }
+    if (event.target.closest("[data-track-adjust]") && !adjust.disabled) {
+      drag = null; adjusting = !adjusting; report(""); paint();
+    }
     const swatch = event.target.closest("[data-clip-drawing-color]");
     if (swatch) { drag = null; color = swatch.dataset.clipDrawingColor; paint(); }
     if (event.target.closest("[data-clip-drawing-clear]") && !clear.disabled) {
@@ -275,20 +311,23 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
     }
   });
   listen(svg, "pointerdown", event => {
-    if (!svg.classList.contains("is-drawing") || drag || event.button !== 0
-      || getDrawings().length >= MAX_CLIP_DRAWINGS) return;
+    if (!svg.classList.contains("is-drawing") || drag || event.button !== 0) return;
+    if (!adjusting && getDrawings().length >= MAX_CLIP_DRAWINGS) return report("Drawing limit reached.");
     event.preventDefault();
+    const start = pointerPercent(event,svg);
+    const hit = adjusting ? pickTrack(drawingsForSource(getSourceId()).filter(d=>d.tool==="track"),start,atFrame()) : null;
+    if (adjusting && !hit) return report("Select a tracked player.");
     svg.setPointerCapture(event.pointerId);
-    drag = { id: event.pointerId, start: pointerPercent(event, svg), sourceId: getSourceId(), atMs: atFrame() };
+    drag = { id: event.pointerId, start, hit, sourceId: getSourceId(), atMs: atFrame() };
   });
   listen(svg, "pointermove", event => { if (drag) { updateDrag(event); paint(); } });
   listen(svg, "pointerup", event => {
     if (drag?.id !== event.pointerId) return;
     updateDrag(event);
-    const { geometry, atMs, sourceId } = drag;
+    const { geometry, atMs, sourceId, hit } = drag;
     drag = null;
     if (geometry && sourceId && sourceId === getSourceId() && atMs === atFrame() && canDraw()) {
-      if (tool === "track") return void follow({ tool, color, geometry, sourceId, atMs });
+      if (tool === "track") return void follow({ tool, color:hit ? hit.item.color : color, geometry, sourceId, atMs }, hit?.item);
       redos.length = 0;
       const drawings = getDrawings();
       const frame = drawings.find(onCurrentFrame)?.atMs ?? atMs;
@@ -314,6 +353,6 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
         .sort((a, b) => a.atMs - b.atMs)[0];
       if (cue) return { atMs: cue.atMs, pauseSeconds: drawingPauseSeconds(cue.pauseSeconds) };
     },
-    dispose() { cancelFollow(); win.cancelAnimationFrame(animation); events.abort(); observer.disconnect(); },
+    dispose() { cancelFollow(); if (animation!=null) cancelFrame(animation); events.abort(); observer.disconnect(); },
   };
 }

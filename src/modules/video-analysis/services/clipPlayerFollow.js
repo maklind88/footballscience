@@ -18,6 +18,7 @@ export function playerPatch(width, height, geometry) {
   let vx = 0, vy = 0, anchor, recent, uncertain = 0;
   const n = offsets.length;
   const smoothed = new Uint8Array(cropHeight*cropWidth*4);
+  const candidates = new Float32Array((padding+1)**2 * 3);
 
   // Defocus single-pixel noise and jersey details without blurring the entire video.
   function smooth(pixels) {
@@ -50,7 +51,7 @@ export function playerPatch(width, height, geometry) {
     }
     const range = Math.min(padding, Math.max(12, Math.ceil(dt*.22)));
     const predictedX = vx*dt, predictedY = vy*dt;
-    let best = .32, dx, dy;
+    let best = .32, dx, dy, used = 0;
     // Normalised correlation: update the short-term appearance, but keep
     // the original shirt as a reference to reduce drift during crossings.
     function score(x,y) {
@@ -77,6 +78,11 @@ export function playerPatch(width, height, geometry) {
       if (first < .12*length && !nearby) return;
       const similarity = Math.max(.32*first+.68*last, nearby ? .78*last : 0);
       const quality = similarity/length - .12*distance/range;
+      if (quality > .32 && quality >= best-.04 && used < candidates.length) {
+        candidates[used++] = x;
+        candidates[used++] = y;
+        candidates[used++] = quality;
+      }
       if (quality > best) { best = quality; dx=x; dy=y; }
     }
     for (let y=-range;y<=range;y+=2) for (let x=-range;x<=range;x+=2) score(x,y);
@@ -86,6 +92,14 @@ export function playerPatch(width, height, geometry) {
     if (dx === undefined) return false;
     const bx=dx, by=dy;
     for (let y=by-1;y<=by+1;y++) for (let x=bx-1;x<=bx+1;x++) score(x,y);
+    // Two distinct, equally plausible shirts at a crossing are not evidence
+    // of identity. Stop before switching players unless motion breaks the tie.
+    if (Math.hypot(dx-predictedX,dy-predictedY) > halfW*.35) {
+      for (let i=0;i<used;i+=3) {
+        if (candidates[i+2] >= best-.035 &&
+          Math.hypot((dx-candidates[i])/halfW,(dy-candidates[i+1])/halfH) > 1.12) return false;
+      }
+    }
     // A turning player can look different for a few frames. Only tolerate
     // a weaker match close to the predicted motion, never across a jump.
     if (best < .48) {

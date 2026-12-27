@@ -1,7 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { normalizeClipDrawings, MAX_CLIP_DRAWINGS, drawingPauseSeconds, trackAt } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.model.js";
+import { normalizeClipDrawings, MAX_CLIP_DRAWINGS, drawingPauseSeconds, trackAt, adjustTrack, pickTrack } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.model.js";
 import { playerDrawingExport } from "../src/modules/video-analysis/services/playerDrawingExport.js";
 import { playerPatch } from "../src/modules/video-analysis/services/clipPlayerFollow.js";
+import { pitchSeparation, projectPlayers } from "../src/modules/video-analysis/timeline/timeline.clip-pitch.js";
+import { lockMotionPlane, solveMotionPlane } from "../src/modules/video-analysis/services/motionCalibration.js";
 import { playlistClipVersion } from "../src/modules/video-analysis/timeline/timeline.playlist-clips.js";
 import { clipDrawingMarkup } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.view.js";
 
@@ -23,6 +25,53 @@ test("player search keeps a stationary target on irregular frame steps and stops
   for (const dt of [0,66,67,100,66]) expect(patch.read(ctx,null,dt)).toEqual([50,50]);
   frame(false);
   expect(patch.read(ctx,null,67)).toBeNull();
+});
+
+test("adjust preserves history, limits correction to the same source and starts at the new seed", () => {
+  const item = {tool:"track",sourceId:arrow.sourceId,geometry:{cx:30,cy:40,rx:2,ry:4},atMs:1200,points:[[0,30,40],[100,32,42],[200,34,44]]};
+  expect(pickTrack([item],{x:32,y:42},1300).item).toBe(item);
+  expect(pickTrack([item],{x:60,y:42},1300)).toBeUndefined();
+  const replacement = {...item,atMs:1350, points:[[0,40,50],[110,41,51]]};
+  const next = adjustTrack(item,replacement);
+  expect(trackAt(next,1349).geometry).toEqual(trackAt(item,1349).geometry);
+  expect(trackAt(next,1350).geometry.cx).toBe(40);
+  expect(trackAt(next,1460).geometry.cy).toBe(51);
+  expect(adjustTrack(item,{...replacement,sourceId:"other"})).toBeNull();
+  expect(adjustTrack(item,{...replacement,atMs:1401})).toBeNull();
+});
+
+test("tracked feet measure a known 3-4-5 distance, not the image centres or a missing player", () => {
+  const points=[[0,0],[30,0],[30,20],[0,20]].map(([xM,yM])=>({xM,yM,x:.2+xM/50,y:.2+yM*.03}));
+  const plane=solveMotionPlane(points,{length:30,width:20,training:true});
+  const players=[{id:1,geometry:{cx:40,cy:36,ry:5}},{id:2,geometry:{cx:46,cy:45,ry:8}},{id:3,geometry:{cx:50,cy:77,ry:6}}];
+  const result=projectPlayers(players,plane);
+  expect(result).toHaveLength(2);
+  expect(pitchSeparation(result,[1,2]).metres).toBeCloseTo(5,5);
+  expect(pitchSeparation(result,[1,3])).toBeNull();
+  expect(pitchSeparation(result,[2,2])).toBeNull();
+  expect(projectPlayers(players,null)).toEqual([]);
+});
+
+test("a moving centre circle must have four supported arcs and a halfway line", () => {
+  const w=640,h=360;
+  const points=[[0,-1],[1,0],[0,1],[-1,0]].map(([u,v])=>({
+    x:(320+u*164)/w,y:(180+v*48)/h,xM:52.5+9.15*u,yM:34+9.15*v,
+  }));
+  const image=(x,y,r,cut=false,line=true)=>{
+    const pixels=new Uint8Array(w*h);
+    for(let v=0;v<h;v++) for(let u=0;u<w;u++) {
+      const edge=Math.abs(Math.hypot((u-x)/164,(v-y)/48)-r)<.018;
+      pixels[v*w+u]=(line && u===x || edge && !(cut && u>x && v<y)) ? 240 : 82;
+    }
+    return pixels;
+  };
+  const locate=lockMotionPlane(image(320,180,1),w,h,points,{length:105,width:68,circle:true});
+  const plane=locate(image(235,194,1.1));
+  const players=[235,325].map((x,id)=>({id,geometry:{cx:100*x/w,cy:100*194/h-5,ry:5}}));
+  expect(pitchSeparation(projectPlayers(players,plane),[0,1]).metres).toBeCloseTo(4.57,0);
+  expect(locate(image(320,180,1,true))).toBeNull();
+  expect(locate(image(320,180,1,false,false))).toBeNull();
+  expect(locate(new Uint8Array(w*h))).toBeNull();
 });
 
 test("short tracks preserve source time, interpolate and never extrapolate", () => {

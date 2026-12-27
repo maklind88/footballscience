@@ -1,5 +1,6 @@
 import { solvePitchHomography } from "./pitchCalibrationSolveService.js";
 import { applyHomography } from "./spatialAnalysisService.js";
+import { centreCircleLocator } from "./centreCircle.js";
 
 export function motionLandmarks(length, width, training) {
   const mid = length/2, axis = width/2;
@@ -37,6 +38,10 @@ function hull(points) {
 }
 
 export function solveMotionPlane(points, { length, width, training }) {
+  return fitPlane(points,{length,width,training},false);
+}
+
+function fitPlane(points, { length, width, training }, circleConfirmed) {
   if (![length,width].every(n => Number.isFinite(n) && n >= 3 && n <= 150) ||
     (!training && (length < 80 || width < 45)) || points.length < 4) return null;
   if (points.some(({x,y,xM,yM}) => ![x,y,xM,yM].every(Number.isFinite)
@@ -56,10 +61,13 @@ export function solveMotionPlane(points, { length, width, training }) {
   function project(tracks) {
     const positions = [];
     for (const {groundPoint:p} of tracks) {
-      if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)
-        || border.some((a,i) => cross(a,border[(i+1)%border.length],p) < -1e-8)) return null;
+      if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || p.x<0 || p.x>1 || p.y<0 || p.y>1) return null;
+      if (!circleConfirmed && border.some((a,i) => cross(a,border[(i+1)%border.length],p) < -1e-8)) return null;
       const hit = applyHomography(p,fit.matrix);
       if (!hit || hit.xM < 0 || hit.xM > length || hit.yM < 0 || hit.yM > width) return null;
+      // Only a freshly detected full circle supplies support outside the
+      // diamond made by the four seed points. Keep a margin at the paint.
+      if (circleConfirmed && Math.hypot(hit.xM-length/2,hit.yM-width/2)>8.95) return null;
       positions.push([hit.xM-length/2, hit.yM-width/2]);
     }
     return { length,width,training,estimated:true,positions,assisted:true };
@@ -105,6 +113,14 @@ function reference(pixels,w,h,p) {
 
 export function lockMotionPlane(pixels,w,h,points,dimensions) {
   if (!solveMotionPlane(points,dimensions)) return null;
+  if (dimensions.circle) {
+    const find=centreCircleLocator(w,h,points);
+    const locate=frame=>{
+      const hits=find?.(frame);
+      return hits && fitPlane(hits,dimensions,true);
+    };
+    return locate(pixels) ? locate : null;
+  }
   const refs = points.map(p => reference(pixels,w,h,p));
   if (refs.some(r => !r)) return null;
   let dx=0, dy=0;

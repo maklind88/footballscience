@@ -1,13 +1,13 @@
 import { motionLandmarks, registerMotionPlane, solveMotionPlane } from "../services/motionCalibration.js";
 import { playerHeaderIcon as icon } from "../components/playerHeaderIcons.js";
 
-export function openMotionCalibration(video, apply) {
+export function openMotionCalibration(video, apply, { centreCircle = false } = {}) {
   const doc=video.ownerDocument;
   const dialog=doc.createElement("dialog");
   dialog.className="fs-motion-calibration";
   dialog.setAttribute("aria-label","Pitch calibration");
   dialog.innerHTML=`<header><strong>Pitch calibration</strong>
-    <select aria-label="Surface"><option>Match pitch</option><option>Training area</option></select>
+    <select aria-label="Surface"><option>Match pitch</option><option>Training area</option><option>Centre circle</option></select>
     <label>Length (m)<input type="number" min="80" max="150" step="any" value="105"></label>
     <label>Width (m)<input type="number" min="45" max="150" step="any" value="68"></label>
     <button type="button" aria-label="Close calibration" title="Close calibration">${icon("x")}</button></header>
@@ -16,16 +16,23 @@ export function openMotionCalibration(video, apply) {
       <button type="button" title="Undo point" aria-label="Undo point">${icon("undo2")}</button>
       <output role="status"></output><button type="button">Apply estimate</button></footer>`;
   const [surface,landmark]=dialog.querySelectorAll("select");
+  if (centreCircle) surface.selectedIndex=2;
   const [length,width]=dialog.querySelectorAll("input");
   const [close,undo,save]=dialog.querySelectorAll("button");
   const canvas=dialog.querySelector("canvas"), status=dialog.querySelector("output");
   const ctx=canvas.getContext("2d");
   const selected=[];
-  const dimensions=() => ({length:length.valueAsNumber,width:width.valueAsNumber,training:surface.selectedIndex===1});
+  const dimensions=() => ({length:length.valueAsNumber,width:width.valueAsNumber,training:surface.selectedIndex===1,circle:surface.selectedIndex===2});
   function redraw() {
     const size=dimensions();
     const available=motionLandmarks(size.length,size.width,size.training);
-    const points=selected.map(({id,x,y}) => ({x,y,xM:available[id][1],yM:available[id][2]}));
+    if (surface.selectedIndex===2) {
+      const x=size.length/2, y=size.width/2;
+      available.splice(0,available.length,available[2],["Right circle · level with centre spot",x+9.15,y],
+        available[3],["Left circle · level with centre spot",x-9.15,y]);
+    }
+    const ordered=size.circle ? [...selected].sort((a,b)=>a.id-b.id) : selected;
+    const points=ordered.map(({id,x,y}) => ({x,y,xM:available[id][1],yM:available[id][2]}));
     landmark.replaceChildren();
     available.forEach(([label],id) => {
       if (selected.some(p=>p.id===id)) return;
@@ -56,11 +63,11 @@ export function openMotionCalibration(video, apply) {
       if (!fit) return;
       const locate=registerMotionPlane(video,points,size);
       if (!locate) {
-        status.textContent="Weak landmark contrast or too close to the edge";
+        status.textContent=size.circle ? "Move to a clearer view of the circle and halfway line" : "Weak landmark contrast or too close to the edge";
         return;
       }
       dialog.close();
-      apply(locate);
+      apply(locate,size);
     };
   }
   canvas.width=video.videoWidth; canvas.height=video.videoHeight;

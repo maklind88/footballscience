@@ -31,6 +31,36 @@ export function trackAt(item, atMs) {
   return { ...item, geometry: { ...item.geometry, cx: x + (x2-x)*ratio, cy: y + (y2-y)*ratio } };
 }
 
+export function pickTrack(tracks, point, atMs) {
+  let hit, best = 1.2;
+  for (const item of tracks) {
+    const current = trackAt(item, atMs);
+    if (!current) continue;
+    const { cx, cy, rx, ry } = current.geometry;
+    const distance = Math.hypot((point.x-cx)/rx, (point.y-cy)/ry);
+    if (distance < best) { hit = { item, geometry:current.geometry }; best = distance; }
+  }
+  return hit;
+}
+
+// Re-seed only the rest of the selected track. Hold the previous interpolation
+// up to the correction so rewinding never drags the player toward the new seed.
+export function adjustTrack(original, replacement) {
+  const offset = replacement.atMs-original.atMs;
+  if (original.sourceId !== replacement.sourceId || !trackAt(original,replacement.atMs)) return null;
+  if (!offset) return replacement;
+  const prefix = original.points.filter(([ms]) => ms < offset-1);
+  const {cx,cy} = trackAt(original,replacement.atMs-1).geometry;
+  const points = [...prefix,[offset-1,cx,cy],...replacement.points.map(([t,x,y])=>[offset+t,x,y])];
+  while (points.length > 120) {
+    const i = points.findIndex(([t],i) => t>offset && i+1<points.length && points[i+1][0]-points[i-1][0]<=250);
+    if (i<0) return null;
+    points.splice(i,1);
+  }
+  const valid = normalizeTrack(points);
+  return valid && {...original,points:valid};
+}
+
 export function normalizeClipDrawings(value) {
   if (!Array.isArray(value)) return [];
   const drawings = [];

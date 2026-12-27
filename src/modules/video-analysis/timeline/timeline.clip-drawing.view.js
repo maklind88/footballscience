@@ -1,4 +1,5 @@
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
+import { clipPitchPanel } from "./timeline.clip-pitch.js";
 import { clipDrawingColors, clipDrawingTools, drawingColor, drawingPauseOptions, DEFAULT_DRAWING_PAUSE } from "./timeline.clip-drawing.model.js";
 
 const icons = { arrow: "arrowUpRight", spotlight: "focus", line: "minus", circle: "circle", area: "square" };
@@ -11,7 +12,7 @@ export function renderClipDrawToggle() {
 
 export function renderClipDrawingOverlay(canEdit) {
   return `<svg xmlns="http://www.w3.org/2000/svg" class="video-analysis-clip-drawing" data-clip-drawing-overlay aria-hidden="true"></svg>
-    ${canEdit ? `<div id="clip-drawing-tools" class="video-analysis-clip-drawing__tools" data-clip-drawing-tools role="group" aria-label="Drawing tools" hidden>
+    ${canEdit ? `${clipPitchPanel()}<div id="clip-drawing-tools" class="video-analysis-clip-drawing__tools" data-clip-drawing-tools role="group" aria-label="Drawing tools" hidden>
       <div class="video-analysis-clip-drawing__group" role="group" aria-label="Shapes">
         ${clipDrawingTools.map(tool => tool === "track"
           ? '<button type="button" data-clip-drawing-tool="track" title="Click a player or drag around them to follow" aria-pressed="false">Track</button>'
@@ -36,6 +37,11 @@ export function renderClipDrawingOverlay(canEdit) {
           <option value="3">3 s</option><option value="5" selected>5 s</option><option value="7">7 s</option>
         </select>
       </label>
+      <div class="video-analysis-clip-drawing__group fs-track-options" data-track-options hidden>
+        <button type="button" data-track-adjust aria-pressed="false" title="Drag a tracked ring to correct its position">Adjust</button>
+        <button type="button" data-track-map aria-pressed="false" title="Show tracked players on the pitch">2D</button>
+        <button type="button" data-track-distance aria-pressed="false" title="Estimate distance between two tracked players">Distance</button>
+      </div>
       <div class="video-analysis-clip-drawing__group" role="group" aria-label="Annotations">
         ${toolButton("undo", "Undo drawing", "undo2")}
         ${toolButton("redo", "Redo drawing", "redo2")}

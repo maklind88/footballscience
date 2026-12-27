@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
-import { normalizeClipDrawings, MAX_CLIP_DRAWINGS, drawingPauseSeconds, trackAt, adjustTrack, pickTrack } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.model.js";
+import { normalizeClipDrawings, normalizeTrack, MAX_CLIP_DRAWINGS, drawingPauseSeconds, trackAt, adjustTrack, pickTrack } from "../src/modules/video-analysis/timeline/timeline.clip-drawing.model.js";
 import { playerDrawingExport } from "../src/modules/video-analysis/services/playerDrawingExport.js";
-import { playerPatch } from "../src/modules/video-analysis/services/clipPlayerFollow.js";
+import { playerPatch, followPlayer } from "../src/modules/video-analysis/services/clipPlayerFollow.js";
 import { pitchSeparation, projectPlayers } from "../src/modules/video-analysis/timeline/timeline.clip-pitch.js";
 import { lockMotionPlane, solveMotionPlane } from "../src/modules/video-analysis/services/motionCalibration.js";
 import { playlistClipVersion } from "../src/modules/video-analysis/timeline/timeline.playlist-clips.js";
@@ -46,6 +46,84 @@ test("a hidden player needs two consistent observations, not an opponent or two 
   expect(frame(320,[])).toBeNull();
   expect(frame(400,[1])).toBeNull();
   expect(frame(480,[2])?.[0]).toBeCloseTo(50.2,1);
+});
+
+// Exercise the real matcher and source clock with a deterministic video
+// decoder. The visible video must stay paused at the coach's selected frame.
+function followTrial({drops=[],missing=()=>false,abort=false}={}) {
+  const start=900000, geometry={cx:50,cy:50,rx:2,ry:5};
+  const task=new AbortController(), checks=[];
+  let elapsed=0;
+  const scan={
+    set src(value) { if (value) queueMicrotask(()=>this.onloadedmetadata?.()); },
+    set currentTime(t) {
+      elapsed=Math.round(t*1000)-start;
+      queueMicrotask(()=>this.onseeked?.());
+    },
+    requestVideoFrameCallback(cb) {
+      queueMicrotask(()=>{
+        if(task.signal.aborted) return;
+        const step=this.playbackRate===1 ? 33 : 100;
+        elapsed+=elapsed>=drops[0] ? (drops.shift(),350) : step;
+        cb(0,{mediaTime:(start+elapsed)/1000});
+      });
+      return 1;
+    },
+    play:async()=>{}, pause(){}, cancelVideoFrameCallback(){}, removeAttribute(){}, load(){},
+  };
+  const canvas={getContext:()=>({
+    clearRect(){}, drawImage(){},
+    getImageData(_,__,w,h) {
+      const data=new Uint8ClampedArray(w*h*4);
+      const visible=!missing(elapsed,scan.playbackRate);
+      for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
+        const jersey=visible && Math.abs(x-(w-1)/2)<8 && Math.abs(y-(h-1)/2)<16;
+        data.set(jersey ? [25,35,195,255] : [45,125,40,255],4*(y*w+x));
+      }
+      return {data};
+    },
+  })};
+  const video=Object.freeze({videoWidth:1000,videoHeight:600,currentSrc:"test.mp4",currentTime:900,
+    ownerDocument:{createElement:tag=>tag==="video"?scan:canvas}});
+  const result=followPlayer(video,geometry,start,7000,task.signal,(ms,checking)=>{
+    if(checking) {
+      checks.push(ms);
+      if(abort) task.abort();
+    }
+  });
+  return {checks,result};
+}
+
+test("a missed shirt and two dropped intervals are rechecked locally without extending a seven second track", async()=>{
+  const {checks,result}=followTrial({missing:(ms,rate)=>ms===1300 && rate>1,drops:[2600,4300]});
+  const {points,lost}=await result;
+  expect(checks).toHaveLength(3);
+  expect(checks[0]).toBe(1200);
+  expect(lost).toBe(false);
+  expect(points.at(-1)[0]).toBeGreaterThanOrEqual(6900);
+  expect(points.every(p=>p.length===3 && p[1]===50 && p[2]===50)).toBe(true);
+  expect(normalizeTrack(points)).toEqual(points);
+});
+
+test("dense retries keep a genuine occlusion empty, and never extrapolate a vanished player",async()=>{
+  const trial=followTrial({missing:ms=>ms>=1200 && ms<1450});
+  const {points,lost}=await trial.result;
+  expect(lost).toBe(false);
+  expect(normalizeTrack(points)).toEqual(points);
+  expect(trackAt({points,atMs:0,geometry:{}},1300)).toBeNull();
+  expect(trackAt({points,atMs:0,geometry:{}},1700)).toBeTruthy();
+  const gone=await followTrial({missing:ms=>ms>=1200}).result;
+  expect(gone.lost).toBe(true);
+  expect(gone.points.at(-1)[0]).toBeLessThan(1200);
+});
+
+test("rechecking a track is cancellable and repeated decoder stalls have a hard stop",async()=>{
+  await expect(followTrial({drops:[500],abort:true}).result).rejects.toMatchObject({name:"AbortError"});
+  const {checks,result}=followTrial({drops:[500,500,500,500]});
+  const {points,lost}=await result;
+  expect(checks).toEqual([500,500,500]);
+  expect(lost).toBe(true);
+  expect(points.at(-1)[0]).toBe(500);
 });
 
 test("an occlusion survives playlist save, correction and rewind without a fake position", () => {

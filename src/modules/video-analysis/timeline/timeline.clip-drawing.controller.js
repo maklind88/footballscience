@@ -167,7 +167,8 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
     const task = job = new win.AbortController();
     task.item = item;
     task.original = original;
-    const update = ms => report(`Tracking ${(ms/1000).toFixed(1)} / ${(durationMs/1000).toFixed(1)} s`);
+    const update = (ms,checking) => report(checking ? "Checking track..." :
+      `Tracking ${(ms/1000).toFixed(1)} / ${(durationMs/1000).toFixed(1)} s`);
     update(0);
     paint();
     try {

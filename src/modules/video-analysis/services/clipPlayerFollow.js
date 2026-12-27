@@ -1,4 +1,5 @@
 export const MAX_TRACK_GAP_MS = 650;
+const normalRate=2.5, maxRetries=3;
 
 // Short, coach-seeded image track. No identity inference or pitch calibration.
 // Search a small crop around the previous observation, not the entire frame.
@@ -132,10 +133,11 @@ export function playerPatch(width, height, geometry) {
     // A turning player can look different for a few frames. Only tolerate
     // a weaker match close to the predicted motion, never across a jump.
     if (best < .48) {
-      if (best < .35 || ++uncertain > 3 || Math.hypot(dx-predictedX,dy-predictedY) > halfW*.55) return false;
-    } else uncertain = 0;
+      if (best < .35 || uncertain >= 3 || Math.hypot(dx-predictedX,dy-predictedY) > halfW*.55) return false;
+    }
     const next = sample(data,4*(dy*cropWidth+dx));
     if (!next) return false;
+    uncertain = best < .48 ? uncertain+1 : 0;
     recent = next;
     recentColor=color;
     dx+=shiftX;
@@ -163,6 +165,16 @@ export function playerPatch(width, height, geometry) {
   };
 }
 
+// Use the extra frames for matching, but keep the normal saved cadence.
+// Never thin the endpoints of an occlusion or create a gap over 250 ms.
+function appendObservation(points,elapsed,position,hidden) {
+  const previous=points.at(-1), before=points.at(-2);
+  if (before && !hidden && !previous[3] && previous[0]-before[0]<60 && elapsed-before[0]<=250) {
+    points.pop();
+  }
+  points.push([elapsed,...position,...(hidden ? [1] : [])]);
+}
+
 export async function followPlayer(video, geometry, atMs, durationMs, signal, progress) {
   const doc = video.ownerDocument;
   const canvas = doc.createElement("canvas");
@@ -177,35 +189,42 @@ export async function followPlayer(video, geometry, atMs, durationMs, signal, pr
   scan.muted = scan.playsInline = true;
   if (video.crossOrigin) scan.crossOrigin = video.crossOrigin;
   if (!scan.requestVideoFrameCallback) throw new Error("Tracking requires video frame access in this browser.");
-  let callback, timer, rate = 2.5;
+  let callback, timer;
   try {
     return await new Promise((resolve,reject) => {
       signal.throwIfAborted();
       const fail = () => reject(new Error("Unable to follow this video. Check the original file."));
       const finish = lost => points.length > 1 && points.at(-1)[0] >= 200
         ? resolve({ points, lost }) : reject(new Error("Track lost. Select a clearer frame or a tighter area."));
-      let lastSample=0, hidden=false;
-      function recover() {
-        // Retry a dropped interval once from the last measured frame. Never
-        // extrapolate through a gap or restart playback in the visible player.
-        if (rate <= 1 || hidden) return finish(true);
-        rate = 1;
+      let lastSample=0, hidden=false, fineUntil=0, retries=0;
+      function retry() {
+        // Only the private decoder seeks. A missed match never updates the
+        // reference patch. Preserve the two-observation rule after occlusion.
+        retries++;
+        fineUntil=lastSample+650;
+        progress(lastSample,true);
         scan.pause();
-        scan.currentTime = (atMs+points.at(-1)[0])/1000;
+        scan.currentTime = (atMs+lastSample)/1000;
       }
       function step(_, info) {
+        if (signal.aborted) return;
         const elapsed = Math.round(info.mediaTime*1000)-atMs;
         const dt = elapsed-points.at(-1)[0];
-        if (elapsed-lastSample > 250) return recover();
+        if (elapsed-lastSample > 250) return retries<maxRetries ? retry() : finish(true);
         if (elapsed > durationMs) return finish(hidden);
         if (dt > MAX_TRACK_GAP_MS) return finish(true);
-        if (elapsed-lastSample >= 60) {
+        if (elapsed-lastSample >= (fineUntil ? 30 : 60)) {
           let position;
           try { position = patch.read(ctx,scan,dt,hidden); } catch { return fail(); }
+          if (!position && !hidden && !fineUntil && retries<maxRetries) return retry();
           lastSample=elapsed;
-          if (position) points.push([elapsed,...position,...(hidden ? [1] : [])]);
+          if (position) appendObservation(points,elapsed,position,hidden);
           hidden=!position;
-          progress(elapsed);
+          if (fineUntil && elapsed>=fineUntil && !hidden) {
+            fineUntil=0;
+            scan.playbackRate=normalRate;
+          }
+          if (!fineUntil) progress(elapsed);
         }
         callback = scan.requestVideoFrameCallback(step);
       }
@@ -215,7 +234,7 @@ export async function followPlayer(video, geometry, atMs, durationMs, signal, pr
       scan.onended = () => finish(hidden);
       scan.onloadedmetadata = () => { scan.currentTime = atMs/1000; };
       scan.onseeked = () => {
-        scan.playbackRate = rate;
+        scan.playbackRate = fineUntil ? 1 : normalRate;
         callback = scan.requestVideoFrameCallback(step);
         scan.play().catch(fail);
       };

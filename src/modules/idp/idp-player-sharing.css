@@ -1,3 +1,5 @@
+@import url("./idp-feedback-dialog.css");
+
 :is(.idp-focus-card-actions, .idp-stream-actions) {
   display: inline-flex;
   align-items: center;
@@ -403,18 +405,6 @@ dialog.idp-record-share-dialog .idp-action-form textarea {
   }
 }
 
-.idp-staff-feedback-list {
-  display: grid;
-  gap: 10px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.idp-staff-feedback-list[hidden] { display: none; }
-
-.idp-staff-feedback-list time { font-size: .8125rem; }
-
 .idp-stream-item .idp-player-seen {
   color: var(--idp-muted, #566477);
   font-size: .8125rem;
@@ -441,9 +431,6 @@ dialog.idp-record-share-dialog .idp-action-form textarea {
 }
 .idp-thread-composer summary::-webkit-details-marker { display: none; }
 .idp-thread-link:hover, .idp-thread-composer summary:hover { text-decoration: underline; }
-.idp-staff-feedback-list .idp-share-preview { min-width: 0; overflow-wrap: anywhere; grid-template-columns: minmax(0, 1fr); }
-.idp-staff-feedback-list :is([aria-live]:empty, .idp-thread-replies:empty) { display: none; }
-.idp-staff-feedback-list [aria-live] { display: block; font-size: .825rem; }
 .idp-thread-video video {
   display: block;
   width: 100%;

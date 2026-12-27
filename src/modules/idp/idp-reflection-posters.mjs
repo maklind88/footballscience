@@ -46,11 +46,31 @@ async function loadStill(button, entry, session, request) {
   }
 }
 
+function matchesMoment(frame, context) {
+  return context?.kind === "video" && context.available && context.clipId === frame.context.clipId
+    && context.sharedAt === frame.context.sharedAt && context.offsetMs === frame.context.offsetMs;
+}
+
+// Keep the original frame in the profile when the dialog opens over it.
+export function copyReflectionPosters(profileSession, scope, entries) {
+  const copies = new Map();
+  if (!scope || profileSession?.scope !== scope || !profileSession.current()) return copies;
+  for (const [id, frame] of profileSession.posters) {
+    const context = entries.get(id)?.context;
+    if (!matchesMoment(frame, context)) continue;
+    const canvas = frame.canvas.cloneNode(false);
+    const paint = canvas.getContext("2d");
+    if (!paint) continue;
+    paint.drawImage(frame.canvas, 0, 0);
+    copies.set(id, { canvas, context });
+  }
+  return copies;
+}
+
 export function observeReflectionPosters(panel, entries, session) {
   for (const [id, frame] of session.posters) {
     const context = entries.get(id)?.context;
-    if (!context?.available || context.clipId !== frame.context.clipId
-      || context.sharedAt !== frame.context.sharedAt || context.offsetMs !== frame.context.offsetMs) {
+    if (!matchesMoment(frame, context)) {
       frame.canvas.remove();
       session.posters.delete(id);
     }

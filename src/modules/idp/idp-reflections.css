@@ -24,7 +24,7 @@
   font-weight: 500;
   padding: 0;
 }
-.idp-player-reflection .idp-reflection-poster {
+:is(.idp-player-reflection, .idp-feedback-item) .idp-reflection-poster {
   position: relative;
   isolation: isolate;
   flex: 0 0 clamp(80px, 23%, 108px);
@@ -81,7 +81,7 @@
   cursor: pointer;
   color: var(--idp-teal);
 }
-.idp-reflection-thread .idp-thread-composer summary {
+:is(.idp-reflection-thread, .idp-feedback-item) .idp-thread-composer summary {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -89,7 +89,7 @@
   font-size: .8125rem;
   list-style: none;
 }
-.idp-reflection-thread summary svg {
+:is(.idp-reflection-thread, .idp-feedback-item) summary svg {
   width: 15px;
   height: 15px;
   stroke: currentColor;
@@ -98,12 +98,12 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.idp-reflection-thread .idp-thread-composer form {
+:is(.idp-reflection-thread, .idp-feedback-item) .idp-thread-composer form {
   grid-template-columns: minmax(0, 1fr) auto;
   font-size: .8125rem;
 }
-.idp-reflection-thread .idp-thread-composer textarea { grid-column: 1 / -1; }
-.idp-reflection-thread .idp-thread-composer button[type=button] {
+:is(.idp-reflection-thread, .idp-feedback-item) .idp-thread-composer textarea { grid-column: 1 / -1; }
+:is(.idp-reflection-thread, .idp-feedback-item) .idp-thread-composer button[type=button] {
   color: var(--idp-muted);
   background: var(--idp-subtle);
 }

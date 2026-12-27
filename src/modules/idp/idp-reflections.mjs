@@ -4,11 +4,11 @@ import { canSharePlayerDevelopment } from "./idp-player-sharing.mjs";
 import { appendFeedbackComposer, clipTime, contextLabel, renderReplies } from "./idp-feedback-thread.mjs";
 import { observeReflectionPosters } from "./idp-reflection-posters.mjs";
 
-function renderPoster(entry, title) {
+export function renderPoster(entry, title, { inDialog = false } = {}) {
   const time = clipTime(entry.context.offsetMs);
   return `<button type="button" class="idp-reflection-poster" data-idp-feedback-entry="${escapeHtml(entry.id)}"
     data-idp-moment="${escapeHtml([entry.context.clipId, entry.context.sharedAt, entry.context.offsetMs].join("/"))}"
-    aria-label="${escapeHtml(title)} · ${time}" aria-haspopup="dialog">
+    aria-label="${escapeHtml(title)} · ${time}" ${inDialog ? 'aria-expanded="false"' : 'aria-haspopup="dialog"'}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10 7-4v12l-7-4"/></svg>
     <span aria-hidden="true">▶ ${time}</span>
   </button>`;
@@ -80,7 +80,7 @@ function mountComposer(host, entry, session) {
     appendFeedbackComposer(slot, entry, {
       api: session.api, playerId: session.playerId, signal: session.signal, update: session.update,
       current: () => session.current() && session.composers.get(entry.id) === composer,
-    }, { inline: true });
+    });
     composer = { slot, replies: entry.replies };
     session.composers.set(entry.id, composer);
   }

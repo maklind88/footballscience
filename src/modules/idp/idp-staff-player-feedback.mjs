@@ -1,9 +1,9 @@
-import { appendFeedbackThread } from "./idp-feedback-thread.mjs";
+import { createFeedbackDialog, populateFeedbackDialog } from "./idp-feedback-dialog.mjs";
+import { copyReflectionPosters, observeReflectionPosters } from "./idp-reflection-posters.mjs";
 import { mountReflections } from "./idp-reflections.mjs";
 import { canSharePlayerDevelopment } from "./idp-player-sharing.mjs";
 import { idpShareStatusScope } from "./idp-player-share-status.mjs";
 
-const formatDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "America/New_York" });
 const triggerSelector = "[data-idp-staff-player-feedback]";
 
 export function renderStaffPlayerFeedbackButton() {
@@ -99,19 +99,6 @@ function selectedProfile(runtime) {
   return playerDetail?.profile?.playerId === ui.selectedPlayerId ? playerDetail.profile : null;
 }
 
-function feedbackCard(doc, entry, session) {
-  const card = doc.createElement("li");
-  card.className = "idp-share-preview";
-  const date = doc.createElement("time");
-  date.dateTime = entry.createdAt;
-  date.textContent = formatDate.format(new Date(entry.createdAt));
-  const message = doc.createElement("p");
-  message.textContent = entry.message;
-  card.append(date, message);
-  appendFeedbackThread(card, entry, session);
-  return card;
-}
-
 export function handleIdpStaffPlayerFeedbackClick(event, runtime) {
   const trigger = event?.target?.closest?.(`${triggerSelector}, [data-idp-feedback-entry]`);
   if (!trigger) return false;
@@ -120,22 +107,7 @@ export function handleIdpStaffPlayerFeedbackClick(event, runtime) {
   event.preventDefault();
 
   const doc = trigger.ownerDocument;
-  const dialog = doc.createElement("dialog");
-  dialog.className = "idp-action-dialog idp-share-dialog idp-staff-feedback-dialog";
-  dialog.setAttribute("aria-labelledby", "idp-staff-feedback-title");
-  dialog.innerHTML = `
-    <header>
-      <div>
-        <h2 id="idp-staff-feedback-title">Player feedback</h2>
-        <span data-player-feedback-name></span>
-      </div>
-      <button type="button" class="idp-dialog-close" aria-label="Close" autofocus>×</button>
-    </header>
-    <p class="idp-share-feedback" role="status"></p>
-    <ul class="idp-staff-feedback-list" aria-label="Submitted feedback" hidden></ul>
-    <button type="button" class="idp-share-record-button" data-player-feedback-retry hidden>Try again</button>
-  `;
-  dialog.querySelector("[data-player-feedback-name]").textContent = profile.playerName || "Selected player";
+  const dialog = createFeedbackDialog(doc, profile);
   const status = dialog.querySelector("[role=status]");
   const list = dialog.querySelector("ul");
   const retry = dialog.querySelector("[data-player-feedback-retry]");
@@ -154,7 +126,7 @@ export function handleIdpStaffPlayerFeedbackClick(event, runtime) {
       runtime.paint(runtime);
     },
   };
-  const cards = new Map();
+  let cards = new Map();
   const acknowledged = new Set();
   let retryAcknowledgement;
   const canObserve = () => dialog.open && doc.visibilityState === "visible" && matchesContext();
@@ -165,7 +137,7 @@ export function handleIdpStaffPlayerFeedbackClick(event, runtime) {
     // of the card or half a dialog of actual content, whichever fits first.
     const visible = entries.filter(({ target, isIntersecting, intersectionRatio, intersectionRect }) =>
       isIntersecting && (intersectionRatio >= .5 || intersectionRect.height >= dialog.clientHeight / 2)
-      && cards.has(target) && !acknowledged.has(cards.get(target)));
+      && !target.parentElement?.hidden && cards.has(target) && !acknowledged.has(cards.get(target)));
     if (!visible.length) return;
     const ids = visible.map(({ target }) => cards.get(target));
     ids.forEach((id) => acknowledged.add(id));
@@ -196,16 +168,17 @@ export function handleIdpStaffPlayerFeedbackClick(event, runtime) {
     try {
       const result = await runtime.api.loadStaffPlayerFeedback(profile.playerId, controller.signal);
       if (!dialog.open || !matchesContext()) return;
-      cards.clear();
       const entries = selectedId ? result.feedback.filter(entry => entry.id === selectedId) : result.feedback;
-      for (const entry of entries) cards.set(feedbackCard(doc, entry, session), entry.id);
-      list.replaceChildren(...cards.keys());
-      list.hidden = !entries.length;
-      status.textContent = entries.length ? "" : selectedId ? "This reflection is unavailable." : "The player hasn’t submitted feedback yet.";
+      const { playerDetail } = runtime.store.getState();
+      cards = populateFeedbackDialog(dialog, playerDetail, entries, session, Boolean(selectedId));
       if (selectedId) {
-        list.querySelector(".idp-thread-video button")?.click();
+        list.querySelector(".idp-feedback-moment")?.click();
         const composer = list.querySelector(".idp-thread-composer");
         if (composer) composer.open = true;
+      } else if (list.querySelector(".idp-reflection-poster")) {
+        const byId = new Map(entries.map(entry => [entry.id, entry]));
+        session.posters = copyReflectionPosters(runtime.idpReflectionSession, scope, byId);
+        session.stopPosters = observeReflectionPosters(list, byId, session);
       }
       observeCards();
     } catch {
@@ -222,6 +195,7 @@ export function handleIdpStaffPlayerFeedbackClick(event, runtime) {
   });
   dialog.addEventListener("close", () => {
     session.stopPlayback();
+    session.stopPosters?.();
     controller.abort();
     clearTimeout(retryAcknowledgement);
     observer?.disconnect();

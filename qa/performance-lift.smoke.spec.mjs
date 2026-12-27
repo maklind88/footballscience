@@ -130,7 +130,10 @@ for (const standalone of [false, true]) {
     await expect(button(week, /Wed,? 25 Nov.*Lift · Schedule/)).toBeVisible();
     await expect(button(week, /Thu,? 26 Nov.*Training \+ Lift · Schedule/)).toBeVisible();
     await expect(button(week, /Fri,? 27 Nov.*Periodization/)).toBeVisible();
-    await expect(lift.getByText("2 unplanned")).toBeVisible();
+    await expect(lift.locator(".pr-lift-head, .pr-lift-roster h3, .pr-lift-coverage")).toHaveCount(0);
+    await expect(button(lift, "Refresh Lift")).toHaveCount(0);
+    await expect(button(lift, /Alex Example No plan/)).toBeVisible();
+    await expect(button(lift, /Blair Example No plan/)).toBeVisible();
     expect(mock.writes).toHaveLength(0);
 
     await button(week, /Wed,? 25 Nov/).click();
@@ -172,7 +175,7 @@ test("Lift builds, saves, publishes and withdraws one session with ordered exerc
   const { mock, room, lift } = await openRoom(page, { deepLink: false });
   expect(mock.calls).toEqual([]);
   await button(room.getByRole("navigation", { name: "Performance Room" }), "Lift").click();
-  await expect(lift.getByText("2 unplanned")).toBeVisible();
+  await expect(button(lift, /Alex Example No plan/)).toBeVisible();
   expect(mock.calls).toEqual(["2026-11-23"]);
   await button(lift, "Save draft").click();
   expect(mock.writes).toHaveLength(0);
@@ -194,7 +197,7 @@ test("Lift builds, saves, publishes and withdraws one session with ordered exerc
       { name: "Jump" }, { name: "Squat", sets: 3, reps: "8", load: "Test load", rest: "60 s", note: "Sample cue" },
     ] });
   expect(mock.writes[0].exercises.every(row => !("done" in row))).toBe(true);
-  await expect(lift.getByText("1 draft only")).toBeVisible();
+  await expect(button(lift, /Alex Example 1 draft/)).toBeVisible();
   await button(lift, "Publish to FS Player").click();
   await expect(lift.getByRole("status")).toContainText("Published to FS Player for Alex Example");
   await expect(lift.getByRole("heading", { name: "Strength training" })).toBeVisible();
@@ -212,7 +215,7 @@ test("Lift keeps player progress read-only, protects occupied days and copies ac
   await button(lift, "Publish to FS Player").click();
   await expect(lift.getByText("0 of 1 exercises complete")).toBeVisible();
   mock.sessions[0].exercises[0].done = true;
-  await button(lift, "Refresh Lift").click();
+  await page.reload({ waitUntil: "domcontentloaded" });
   await expect(lift.getByText("1 of 1 exercises complete")).toBeVisible();
   await expect(lift.getByText("✓ Done")).toBeVisible();
   await expect(lift.getByRole("checkbox")).toHaveCount(0);
@@ -249,7 +252,7 @@ test("Lift retains existing session text when editing and keeps it out of a new 
       { id: "aab6cf25-2051-420b-9201-d50b0872afde", name: "Jump", sets: 3, reps: "8", load: "", rest: "",
         note: "Land softly", done: false },
     ] });
-  await button(lift, "Refresh Lift").click();
+  await page.reload({ waitUntil: "domcontentloaded" });
   await expect(lift.getByLabel("Coaching cue")).toHaveValue("Land softly");
   await expect(lift.locator(".pr-lift-session")).toHaveCount(0);
   await lift.getByLabel("Reps").fill("6");
@@ -275,10 +278,15 @@ test("Lift preserves unsaved edits on conflict and disallows past writes", async
   mock.conflict = true;
   await button(lift, "Save draft").click();
   await expect(lift.getByRole("alert")).toContainText("Refresh before trying again.");
+  await expect(button(lift, "Refresh Lift")).toBeVisible();
   page.once("dialog", dialog => dialog.dismiss());
   await button(lift, /Blair Example/).click();
   await expect(lift.getByLabel("Exercise", { exact: true })).toHaveValue("Jump");
   expect(mock.writes).toHaveLength(1);
+  page.once("dialog", dialog => dialog.accept());
+  await button(lift, "Refresh Lift").click();
+  await expect(lift.getByLabel("Exercise", { exact: true })).toHaveValue("");
+  await expect(button(lift, "Refresh Lift")).toHaveCount(0);
 });
 
 test("Performance staff outside the owner preview can plan in standalone Lift only", async ({ page }) => {

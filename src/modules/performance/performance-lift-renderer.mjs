@@ -26,17 +26,11 @@ function weeklyStatus(sessions) {
 
 function roster(s, escape) {
   const { players, sessions } = s.data;
-  const published = new Set(sessions.filter(session => session.status === "published").map(session => session.playerId));
-  const planned = new Set(sessions.filter(session => session.status !== "withdrawn").map(session => session.playerId));
   const rows = players.map(p => ({
     id: escape(p.id), name: escape(p.name), selected: s.playerId === p.id,
     status: weeklyStatus(sessions.filter(session => session.playerId === p.id)),
   }));
-  return `<aside class="pr-lift-roster" aria-label="Weekly coverage">
-    <h3>Squad <small>${players.length}</small></h3>
-    <div class="pr-lift-coverage"><span>${published.size} published</span>
-      <span>${planned.size - published.size} draft only</span>
-      <span>${players.length - planned.size} unplanned</span></div>
+  return `<aside class="pr-lift-roster" aria-label="Players">
     <div data-lift-roster>${rows.map(({ id, name, selected, status }) => button("player",
       `<strong>${name}</strong><small>${status}</small>`, `value="${id}" aria-pressed="${selected}"`)).join("")}</div>
     <select aria-label="Select player" data-lift-player>${rows.map(({ id, name, selected, status }) =>
@@ -148,6 +142,10 @@ function copySession(s, escape) {
   </div>`;
 }
 
+function loadError(message, escape) {
+  return `<p tabindex="-1" role="alert">${escape(message)} ${button("refresh", "Refresh Lift")}</p>`;
+}
+
 function session(s, escape, days) {
   const uploading = s.editor?.exercises.some(row => row.file && !row.media);
   const progress = uploading ? "Uploading media…" : "Working…";
@@ -159,21 +157,16 @@ function session(s, escape, days) {
       ${s.teamDays.has(s.day) ? `<span class="pr-lift-source">${escape(s.teamDays.get(s.day))}</span>` : ""}
       <span>${status}</span><span data-lift-dirty${s.dirty ? "" : " hidden"}>Unsaved changes</span></div>
     ${copySession(s, escape)}
-    ${s.error ? `<p tabindex="-1" role="alert">${escape(s.error)}</p>` : ""}
+    ${s.error ? loadError(s.error, escape) : ""}
     <p role="status" tabindex="-1">${s.busy ? progress : escape(s.notice)}</p>
     ${canEdit(s) ? editSession(s, escape) : readSession(s, escape)}
   </div>`;
 }
 
 export function renderLift(s, escape) {
-  const days = weekDates(s.day);
-  const date = day => dateLabel(day, { day: "numeric", month: "short" });
-  const range = `${date(days[0])} – ${date(days[6])} ${days[6].slice(0, 4)}`;
-  return `<header class="pr-lift-head">
-    <div><h2>Lift</h2><span>Individual strength training</span></div>
-    <div><strong>${range}</strong>${button("refresh", "Refresh", 'aria-label="Refresh Lift"')}</div>
-  </header>
-  ${s.player ? `<div class="pr-lift-body">${roster(s, escape)}${session(s, escape, days)}</div>`
-    : `<p class="pr-lift-empty" tabindex="-1" role="${s.error ? "alert" : "status"}">${s.busy ? "Loading Lift…" :
-      escape(s.error || "No players on the active roster.")}</p>`}`;
+  if (s.player) {
+    return `<div class="pr-lift-body">${roster(s, escape)}${session(s, escape, weekDates(s.day))}</div>`;
+  }
+  if (s.error) return loadError(s.error, escape);
+  return `<p class="pr-lift-empty" tabindex="-1" role="status">${s.busy ? "Loading Lift…" : "No players on the active roster."}</p>`;
 }

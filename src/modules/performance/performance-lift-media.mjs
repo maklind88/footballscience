@@ -143,6 +143,6 @@ export async function previewMedia(s, row, getToken) {
     message.textContent = "";
     dialog.append(el);
   } catch {
-    message.textContent = "Could not open this exercise. Refresh Lift and try again.";
+    message.textContent = "Could not open this exercise. Close the preview and try again.";
   }
 }

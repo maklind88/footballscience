@@ -502,6 +502,40 @@ test("Team week pairs saved and edited plans with GPS by player and activity", a
   await expect(gpsValue("distance")).toHaveText("5.4 km");
 });
 
+test("Microcycle keeps the player list in view with or without GPS", async ({ page }, testInfo) => {
+  const backend = { canEdit: true, writes: [], records: [
+    { kind: "plan", subjectKey: "player:qa-player-a", activityId: "qa-training", revision: 1,
+      targets: { distance: 7424, hsr: 350, sprint: 0 } },
+  ], gpsActuals: { status: "ready", rows: [] } };
+  await page.setViewportSize({ width: 1470, height: 763 });
+  const room = await boot(page, { backend });
+  await room.getByRole("button", { name: "Microcycle" }).click();
+  const review = room.getByRole("region", { name: "Session review", exact: true });
+  const playerList = review.getByRole("table", { name: "Session player comparison" });
+  await expect(review.getByText("No verified GPS for this measure")).toBeVisible();
+  await expect(review.getByText("Training week plan avg")).toBeHidden();
+  await expect(playerList.getByRole("row", { name: /Alex Example/ })).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath("cycle-review.png") });
+  await review.getByRole("button", { name: "Edit player targets" }).click();
+  const editor = review.getByRole("region", { name: "Player targets", exact: true });
+  await expect(editor.getByRole("button", { name: "Save player targets" })).toBeInViewport();
+  await expect(editor.getByRole("textbox", { name: "Alex Example Total distance" })).toBeInViewport();
+  await expect(editor.locator('[data-pr-session-avg="sprint"]')).toHaveText("0 m · 1/3");
+  await expect(editor.locator("[data-pr-gps-field]")).toHaveCount(0);
+  await expect(editor.getByText("Fill empty targets", { exact: true })).toBeHidden();
+  await page.screenshot({ path: testInfo.outputPath("cycle-edit.png") });
+  for (const width of [1024, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await room.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(editor.getByRole("button", { name: "Save player targets" })).toBeInViewport();
+    await expect(editor.getByRole("textbox", { name: "Blair Example Sprint distance" })).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath("cycle-edit-" + width + ".png") });
+  }
+  await review.getByRole("button", { name: "Back to review" }).click();
+  await expect(playerList).toBeVisible();
+  expect(backend.writes).toHaveLength(0);
+});
+
 test("Session review leads from match to training and saves only intentional player edits", async ({ page }) => {
   const saved = (playerId, targets) => ({
     kind: "plan", subjectKey: `player:qa-player-${playerId}`, activityId: "qa-training", revision: 1, targets,
@@ -581,6 +615,8 @@ test("Session review leads from match to training and saves only intentional pla
   const alex = editor.getByRole("row", { name: /Alex Example/ });
   const blair = editor.getByRole("row", { name: /Blair Example/ });
   const casey = editor.getByRole("row", { name: /Casey Example/ });
+  await expect(review.locator(".pr-review-summary, .pr-review-rpe, .pr-review-day-plan")).toHaveCount(0);
+  await editor.getByText("Set group targets").click();
   const proposal = editor.getByRole("textbox", { name: "All players Total distance" });
   const playerDistance = (row) => row.getByRole("textbox", { name: /Total distance/i });
   await proposal.fill("4");
@@ -604,7 +640,10 @@ test("Session review leads from match to training and saves only intentional pla
   await expect(playerDistance(casey)).toHaveValue("9");
   await playerDistance(blair).fill("6");
   await expect(blair).toContainText("Individual draft");
-  await expect(summary.locator("[data-pr-review-week-avg]")).toHaveText("6.667 km");
+  await expect(editor.locator('[data-pr-session-avg="distance"]')).toHaveText("6.667 km · 3/3");
+  await review.getByText(/Training week average/).click();
+  await expect(review.locator('[data-pr-week-avg="distance"]')).toHaveText("6.667 km · 3/3");
+  await expect(review.locator('[data-pr-week-avg="sprint"]')).toHaveText("0 m · 1/3");
   expect(backend.writes).toHaveLength(0);
 
   await editor.getByRole("button", { name: "Save player targets" }).click();

@@ -3,7 +3,7 @@ import { positionGroup } from "./performance-squad-roster.mjs";
 import { availabilityLabels, dateLabel, participationStatus } from "./performance-overview.mjs";
 import { activityFormKey, averageLoad, loadMetrics, parseLoadInput, planningRole, playerTargetInputPrefix, summarizeLoadTargets, summarizeSquadWeek } from "./performance-load-plan.mjs";
 import { amountInput, dayAndActivity, metricHeader } from "./performance-load-plan-fields.mjs";
-import { pairedSquadWeeks } from "./performance-session-review-data.mjs";
+import { pairedSquadWeeks, targetAverageLabels } from "./performance-session-review-data.mjs";
 import { matchExposure, renderSessionComparison, renderSessionReview } from "./performance-session-review.mjs";
 import { renderTeamWeekMatrix } from "./performance-team-week-matrix.mjs";
 import { formatGpsValue, gpsSummaryMetrics, renderGpsAvailability, renderGpsMetric } from "./performance-week-gps.mjs";
@@ -66,6 +66,20 @@ function unitPicker(players, escape) {
   </select></label>`;
 }
 
+function targetHeaders(averages) {
+  return averages.map(({ short, unit, key, session }) => `<th scope="col">${short} (${unit})
+    <small data-pr-session-avg="${key}">${session}</small></th>`).join("");
+}
+
+function targetWeek(averages) {
+  return `<details class="pr-average-detail pr-target-week">
+    <summary>Training week averages</summary>
+    <p>Average per player including unsaved changes. Matches are excluded.</p>
+    <dl>${averages.map(({ key, short, week }) => `<div><dt>${short}</dt>
+      <dd data-pr-week-avg="${key}">${week}</dd></div>`).join("")}</dl>
+  </details>`;
+}
+
 function activityEditor(context) {
   const { escape, draft, players, teamPlayers, days, activityId, editableActivity, readTeamInput, status, feedbackForm, gps, showGps,
     reviewMode = false, review, recommendation, getTargetSource, matchGps } = context;
@@ -91,8 +105,8 @@ function activityEditor(context) {
       ? `<input type="checkbox" class="pr-review-select-player" data-pr-role="${escape(positionGroup(player))}" name="selected-player" value="${escape(player.id)}" aria-label="Select ${name} for group targets">`
       : "";
     return `<tr><th scope="row"><div class="pr-review-player-name">${groupSelector}<span>${name}${role ? `<small class="pr-team-role">${escape(role)}</small>` : ""}</span></div></th>
-      ${match ? `<td>${matchExposure(matchGps, player.id, match)}</td>` : ""}
-      ${showRecommendation ? `<td>${availabilityLabels[participationStatus(recommendation.get(player.id))]}</td>` : ""}
+      ${match ? `<td class="pr-target-context"><small>Match GPS</small> ${matchExposure(matchGps, player.id, match)}</td>` : ""}
+      ${showRecommendation ? `<td class="pr-target-context">${availabilityLabels[participationStatus(recommendation.get(player.id))]}</td>` : ""}
       ${loadMetrics.map((metric) => {
         const field = prefix + metric.key;
         const typed = readTeamInput(formKey, field);
@@ -100,16 +114,22 @@ function activityEditor(context) {
           typed, focus: `team-target:${field}`,
         });
         const planned = typed === undefined ? targets?.[metric.key] : parseLoadInput(typed, metric);
-        const source = getTargetSource(activity.id, field) || (targets?.[metric.key] != null ? "Saved target" : "");
-        return `<td>${showGps ? renderGpsMetric(plannedMarkup, planned, measured, metric) : plannedMarkup}
+        const source = getTargetSource(activity.id, field) || "";
+        const showActual = showGps && (!reviewMode || Number.isFinite(measured?.metrics?.[metric.key]));
+        return `<td class="pr-target-value">${showActual ? renderGpsMetric(plannedMarkup, planned, measured, metric) : plannedMarkup}
           ${reviewMode ? `<small class="pr-review-target-source" data-pr-target-source>${source}</small>` : ""}</td>`;
       }).join("")}</tr>`;
   }).join("");
 
+  const averages = reviewMode ? targetAverageLabels(days, teamPlayers, activity.id, draft, readTeamInput) : null;
+  const feedback = `<p class="pr-team-feedback" data-pr-team-feedback="team-activity" aria-hidden="true">${feedbackForm === "team-activity" ? escape(status) : ""}</p>`;
+  const save = '<button type="submit" class="pr-plan-primary" data-pr-focus="save-team-targets">Save player targets</button>';
   return `<section class="pr-team-editor${reviewMode ? " pr-review-editor" : ""}" aria-labelledby="pr-team-target-title">
     <header class="pr-team-editor-head"><h3 id="pr-team-target-title">Player targets</h3>${reviewMode ? "" : picker}</header>
     ${note}
     <form data-pr-load-form="team-activity" data-pr-activity-id="${escape(activity.id)}" novalidate>
+      ${reviewMode ? `<div class="pr-target-actions">
+        <details class="pr-group-targets"><summary>Set group targets</summary>` : ""}
       <div class="pr-team-bulk">
         <div class="pr-plan-reference-fields">
           ${loadMetrics.map((metric) => {
@@ -126,16 +146,19 @@ function activityEditor(context) {
         </div>
       </div>
       <p class="pr-plan-explanation">Enter a team proposal to fill empty targets.${reviewMode ? " Check player rows to apply a group adjustment to just those players." : ""}</p>
+      ${reviewMode ? `</details>
+        ${targetWeek(averages)}
+        <div class="pr-target-save">${reasonField(true)}${save}</div>
+      </div>${feedback}` : ""}
       <div class="pr-plan-table-wrap"><table class="pr-plan-table${reviewMode ? " pr-review-edit-table" : ""}" aria-label="Player targets for selected activity">
-        <thead><tr><th scope="col">Player</th>${match ? '<th scope="col">Match GPS time</th>' : ""}
-        ${showRecommendation ? '<th scope="col">Medical recommendation</th>' : ""}${metricHeader()}</tr></thead><tbody>${rows}</tbody>
+        <thead><tr><th scope="col">Player${reviewMode ? "<small>Session avg · players</small>" : ""}</th>${match ? '<th scope="col">Match GPS time</th>' : ""}
+        ${showRecommendation ? '<th scope="col">Availability</th>' : ""}${reviewMode ? targetHeaders(averages) : metricHeader()}</tr></thead><tbody>${rows}</tbody>
       </table></div>
       <div class="pr-plan-form-foot">
         <span>Blank means no target set. Use 0 for planned zero.</span>
-        ${reasonField()}
-        <button type="submit" class="pr-plan-primary" data-pr-focus="save-team-targets">Save player targets</button>
+        ${reviewMode ? "" : reasonField() + save}
       </div>
-      <p class="pr-team-feedback" data-pr-team-feedback="team-activity" aria-hidden="true">${feedbackForm === "team-activity" ? escape(status) : ""}</p>
+      ${reviewMode ? "" : feedback}
     </form>
   </section>`;
 }
@@ -171,14 +194,8 @@ function renderActivitySummary(context, activities, plannedWeeks, actualWeeks, g
     ${canEdit ? activityEditor(context) : ""}`;
 }
 
-export function renderTeamWeek(context) {
-  const { days, draft, players, teamView, gps, showGps, goalsOpen, canEdit, teamPlayers } = context;
-  const activities = days.flatMap((day) => day.activities);
-  const plannedWeeks = summarizeSquadWeek(players, activities, draft.getTargets);
-  const getActual = (playerId, activityId) => gpsSummaryMetrics(gps.getActual(playerId, activityId));
-  const actualWeeks = showGps && teamView === "activities" ? summarizeSquadWeek(players, activities, getActual) : null;
+export function teamViewTools({ teamView, goalsOpen, canEdit, teamPlayers, showGps }) {
   const editLayout = teamView === "activities" || teamView === "players";
-  const paired = actualWeeks && gps.hasRows ? pairedSquadWeeks(players, activities, draft.getTargets, gps) : null;
   return `<div class="pr-team-view-tools">
       <div class="pr-plan-switches" role="group" aria-label="Team week layout">
         ${[["review", "Session review"], ["compare", "Compare"], ["activities", "By activity"], ["players", "By player"]].map(([id, label]) =>
@@ -190,8 +207,18 @@ export function renderTeamWeek(context) {
         ${goalsOpen ? "Hide goals" : canEdit && teamPlayers.length ? "Edit weekly goals" : "View weekly goals"}
       </button>` : ""}
       ${editLayout ? `<button class="pr-team-secondary pr-team-gps-toggle" type="button" data-pr-action="plan-team-gps" data-pr-focus="team-gps" aria-pressed="${showGps}">Plan vs GPS</button>` : ""}
-    </div>
-    ${teamView !== "compare" ? weekGoals(context, plannedWeeks.training) : ""}
+    </div>`;
+}
+
+export function renderTeamWeek(context) {
+  const { days, draft, players, teamView, gps, showGps } = context;
+  const activities = days.flatMap((day) => day.activities);
+  const plannedWeeks = summarizeSquadWeek(players, activities, draft.getTargets);
+  const getActual = (playerId, activityId) => gpsSummaryMetrics(gps.getActual(playerId, activityId));
+  const actualWeeks = showGps && teamView === "activities" ? summarizeSquadWeek(players, activities, getActual) : null;
+  const editLayout = teamView === "activities" || teamView === "players";
+  const paired = actualWeeks && gps.hasRows ? pairedSquadWeeks(players, activities, draft.getTargets, gps) : null;
+  return `${teamView !== "compare" ? weekGoals(context, plannedWeeks.training) : ""}
     ${editLayout && showGps ? renderGpsAvailability(gps) : ""}
     ${teamView === "review" ? renderSessionReview(context, activityEditor) : teamView === "compare" ? renderSessionComparison(context) : teamView === "players"
       ? renderTeamWeekMatrix(context) : renderActivitySummary(context, activities, plannedWeeks, actualWeeks, getActual, paired)}`;

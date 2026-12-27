@@ -1,6 +1,6 @@
 import { weekDates } from "./performance-overview.mjs";
-import { selectReviewSession, trainingPlanAverage } from "./performance-session-review-data.mjs";
-import { createWeekGps, formatGpsValue, updateGpsDelta } from "./performance-week-gps.mjs";
+import { selectReviewSession, targetAverageLabels } from "./performance-session-review-data.mjs";
+import { createWeekGps, updateGpsDelta } from "./performance-week-gps.mjs";
 import { activityFormKey, createLoadPlanDraft, createLoadPlanWeek, loadMetrics, parseLoadInput, planningRole, playerTargetInputPrefix, previewTeamTargets, readLoadTargets, summarizePlayerWeek } from "./performance-load-plan.mjs";
 
 export function createLoadPlanController(seed, isSample, persistence, render) {
@@ -199,12 +199,11 @@ export function createLoadPlanController(seed, isSample, persistence, render) {
   function refreshReviewWeek(form) {
     const review = form.closest(".pr-session-review");
     if (!review) return;
-    const metric = loadMetrics.find(({ key }) => key === reviewMetric);
-    const roster = editablePlayers();
-    const { count, total } = trainingPlanAverage({ days: current.days, players: roster, draft, canEdit: true, readTeamInput }, metric);
-    review.querySelector("[data-pr-review-week-label]").textContent = "Training week plan avg · draft";
-    review.querySelector("[data-pr-review-week-avg]").textContent = formatGpsValue(count ? total / count : null, metric);
-    review.querySelector("[data-pr-review-week-count]").textContent = `${count} of ${roster.length} players planned`;
+    const labels = targetAverageLabels(current.days, editablePlayers(), form.dataset.prActivityId, draft, readTeamInput);
+    for (const { key, session, week } of labels) {
+      review.querySelector(`[data-pr-session-avg="${key}"]`).textContent = session;
+      review.querySelector(`[data-pr-week-avg="${key}"]`).textContent = week;
+    }
   }
 
   function rememberTeamInput(input) {

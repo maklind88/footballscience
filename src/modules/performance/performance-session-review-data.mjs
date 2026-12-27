@@ -1,4 +1,5 @@
-import { loadMetrics, previewTeamTargets, summarizeSquadWeek } from "./performance-load-plan.mjs";
+import { formatGpsValue } from "./performance-week-gps.mjs";
+import { loadMetrics, previewTeamTargets, summarizeLoadTargets, summarizeSquadWeek } from "./performance-load-plan.mjs";
 
 function startsBefore(first, second) {
   if (first.date !== second.date) return first.date < second.date;
@@ -61,13 +62,20 @@ export function createSessionComparison(players, activityId, metric, getTargets,
   };
 }
 
-export function trainingPlanAverage(context, metric) {
-  const { days, players, draft, canEdit, readTeamInput } = context;
-  const getTargets = canEdit
-    ? (playerId, activityId) => previewTeamTargets(draft, playerId, activityId, readTeamInput)
-    : draft.getTargets;
+export function trainingPlanAverages(days, players, getTargets) {
   const training = days.flatMap(({ activities }) => activities).filter(({ type }) => type !== "match");
-  return summarizeSquadWeek(players, training, getTargets).training[metric.key];
+  return summarizeSquadWeek(players, training, getTargets).training;
+}
+
+export function targetAverageLabels(days, players, activityId, draft, readTeamInput) {
+  const preview = (playerId, id) => previewTeamTargets(draft, playerId, id, readTeamInput);
+  const session = summarizeLoadTargets(players.map(({ id }) => preview(id, activityId)));
+  const week = trainingPlanAverages(days, players, preview);
+  return loadMetrics.map(metric => {
+    const label = ({ count, total }) => !count ? "No targets" : !Number.isFinite(total) ? "Check input"
+      : `${formatGpsValue(total / count, metric)} · ${count}/${players.length}`;
+    return { ...metric, session: label(session[metric.key]), week: label(week[metric.key]) };
+  });
 }
 
 export function pairedSquadWeeks(players, activities, getTargets, gps) {

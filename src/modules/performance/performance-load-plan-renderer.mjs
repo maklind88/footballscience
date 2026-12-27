@@ -3,7 +3,7 @@ import { dateLabel } from "./performance-overview.mjs";
 import { activityInputPrefix, formatLoad, loadMetrics, planningRole, summarizePlayerWeek } from "./performance-load-plan.mjs";
 import { amountInput, dayAndActivity, metricHeader } from "./performance-load-plan-fields.mjs";
 import { formatGpsValue, gpsSummaryMetrics, renderGpsMetric } from "./performance-week-gps.mjs";
-import { renderTeamWeek } from "./performance-team-week-renderer.mjs";
+import { renderTeamWeek, teamViewTools } from "./performance-team-week-renderer.mjs";
 
 function rangeLabel(days) {
   const first = dateLabel(days[0].date, { day: "numeric", month: "short" });
@@ -130,21 +130,25 @@ export function renderLoadPlanning(context) {
     : `${isSample ? "Example week · " : ""}Draft in this tab`;
   const inlineFeedback = mode === "team" && (feedbackForm === "week-goal" ||
     (teamView === "players" && feedbackForm === "team-week") ||
-    (teamView === "activities" && canEdit && activityId && feedbackForm === "team-activity"));
+    ((teamView === "activities" || (teamView === "review" && context.reviewEditing)) && canEdit && activityId && feedbackForm === "team-activity"));
   const panels = { team: renderTeamWeek, player: playerPlan, references: referencesView };
   const modes = [["team", "Team week"], ["player", "Player plan"], ["references", "Baselines"]];
   const links = modes.filter(([id]) => id !== mode).map(([id, label]) =>
     `<button type="button" class="pr-source" data-pr-action="plan-mode" data-pr-value="${id}" data-pr-focus="plan-mode:${id}">${label}</button>`).join("");
   const weekTools = [["balance","Week balance"], ["microcycle","Week structure"], ["drills","Drill Library"], ["method","References"]]
     .map(([id, title]) => `<button type="button" data-pr-action="view" data-pr-value="${id}">${title}</button>`).join("");
-  return `<section class="pr-plan-workbench pr-panel">
-    <header class="pr-plan-heading">
+  const cycle = mode === "team" && phase === "ready";
+  const editing = cycle && teamView === "review" && context.reviewEditing && context.review.activity;
+  const compact = cycle && persisted && canEdit && ["review", "compare"].includes(teamView);
+  return `<section class="pr-plan-workbench pr-panel${cycle ? " pr-cycle" : ""}">
+    ${editing ? "" : `<header class="pr-plan-heading">
       <div><h2>${mode === "team" ? rangeLabel(days) : modes.find(([id]) => id === mode)[1]}</h2>
-        <p>${mode === "team" ? "" : rangeLabel(days) + " · "}<span>${label}</span></p></div>
-      ${mode === "team" ? `<details class="pr-week-tools"><summary>Week tools</summary><div>${weekTools}${links}</div></details>`
+        ${compact ? "" : `<p>${mode === "team" ? "" : rangeLabel(days) + " · "}<span>${label}</span></p>`}</div>
+      ${cycle ? teamViewTools(context) : ""}
+      ${mode === "team" ? `<details class="pr-week-tools"><summary>Week tools</summary><div>${compact ? `<span>${label}</span>` : ""}${weekTools}${links}</div></details>`
         : `<div class="pr-plan-mode-switches" role="group" aria-label="Load plan view">${links}</div>`}
-    </header>
-    ${phase === "ready" ? panels[mode](context) : ""}
+    </header>`}
+    ${phase === "ready" ? panels[mode](editing ? { ...context, weekLabel: rangeLabel(days), goalsOpen: false } : context) : ""}
     <p class="pr-plan-status${inlineFeedback ? " pr-plan-status-inline" : ""}" role="status">${phase === "loading" ? "Loading saved plans…" : escape(status)}</p>
     ${persisted ? `<button type="button" class="pr-plan-reference-link" data-pr-action="plan-reload"${phase === "error" || retry ? "" : " hidden"}>Reload saved values</button>` : ""}
   </section>`;

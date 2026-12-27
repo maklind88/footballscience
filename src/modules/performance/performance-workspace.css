@@ -66,13 +66,10 @@
 .pr-brief-extras div { display: flex; justify-content: space-between; padding: 4px 0; }
 .pr-brief-extras small { color: var(--pr-muted); }
 .pr-brief-session details { padding: 6px 0; }
-.pr-room .pr-review-summary .pr-quality-note { grid-column: 1/-1; }
 .pr-room .pr-brief-session + .pr-brief-session { margin-top: 8px; }
 .pr-room .pr-brief-group p, .pr-room .pr-brief-head h2 { overflow-wrap: anywhere; }
-.pr-room .pr-review-summary { background: var(--pr-surface); padding: 12px 14px; border-radius: 10px; border: 0; }
 .pr-room .pr-review-day-type { text-overflow: ellipsis; overflow: hidden; }
 .pr-room .pr-review-day-sessions strong { font-size: 14px; }
-.pr-room .pr-review-pair > p { font-size: 13px; color: var(--pr-muted); }
 .pr-room .pr-review-table .pr-review-row-note { font-size: 12px; }
 .pr-room .pr-review-table-wrap { max-height: 65vh; }
 .pr-room .pr-review-table thead th { position: sticky; top: 0; background: var(--pr-bg); z-index: 2; }

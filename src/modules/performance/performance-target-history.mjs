@@ -9,10 +9,10 @@ const reasons = new Map([
   ["individual","Individual goals"],
 ]);
 
-export function reasonField() {
+export function reasonField(compact = false) {
   return `<label class="pr-plan-select"><span>Reason for changes</span>
     <select data-pr-reason data-pr-focus="target-reason" aria-label="Reason for changes">
-      <option value="">Optional · this save</option>
+      <option value="">${compact ? "Reason (optional)" : "Optional · this save"}</option>
       ${[...reasons].map(([id,text]) => `<option value="${id}">${text}</option>`).join("")}
     </select></label>`;
 }

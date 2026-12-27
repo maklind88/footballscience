@@ -509,6 +509,43 @@ for (const width of [1406, 820, 390]) {
   });
 }
 
+test("Medical Inbox gives a delegated admin only the selected player's rehab review button", async ({ page }) => {
+  await openMedical(page);
+  await page.getByRole("button", { name: "Inbox", exact: true }).click();
+  await page.evaluate(async () => {
+    const { createRehabMount } = await import("/src/modules/medical/rehab-mount.mjs");
+    const workspace = document.querySelector("#medicalTeamWorkspace");
+    const today = "2026-09-08";
+    let reviewed = false;
+    const mount = createRehabMount({
+      getPlayer: id => ({ name: id }), getWorkspaceTeamId: () => "team", getAccessToken: () => "test",
+      getCurrentUser: () => ({ id: "10000000-0000-4000-8000-000000000001", role: "admin" }),
+      fetchImpl: async (_, options) => {
+        if (options.body) {
+          const input = JSON.parse(options.body);
+          if (input.action !== "review" || input.playerId !== "allowed" || input.exerciseId !== "allowed-item") throw Error();
+          reviewed = true;
+        }
+        const days = ["allowed", "other"].map(playerId => ({
+          day: today, playerId, planId: "plan", revision: 1, canReview: playerId === "allowed",
+          exercises: [{ id: playerId + "-item", name: "QA", response: { state: "issue",
+            reviewedAt: playerId === "allowed" && reviewed ? today : null } }],
+        }));
+        return Response.json({ ok: true, days, today, canReview: false });
+      },
+    });
+    mount(workspace, { activeCases: [], clinicalDate: today }, "signals", true);
+  });
+  const rows = page.locator(".rx-reports article");
+  const other = rows.filter({ hasText: "other" });
+  const allowed = rows.filter({ hasText: "allowed" });
+  await expect(other).toContainText("New");
+  await expect(other.getByRole("button", { name: "Mark reviewed" })).toHaveCount(0);
+  await allowed.getByRole("button", { name: "Mark reviewed" }).click();
+  await expect(allowed).toContainText("Reviewed");
+  await expect(other).toContainText("New");
+});
+
 test("Medical Rehab keeps the open player and plan through central refreshes until Back or removal", async ({ page }) => {
   await openMedical(page, { severalPrograms: true });
   await page.getByRole("button", { name: "Rehab", exact: true }).click();

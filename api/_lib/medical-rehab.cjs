@@ -34,6 +34,17 @@ function reject(res, error) {
 }
 
 const roles = new Set(["medical", "admin", "club-admin", "team-admin"]);
+
+// A player-scoped reader can have a separate acknowledgement grant. Neither
+// team-wide read access nor the admin role confers the right to review.
+function acknowledge(rpc, actor, team, player, command) {
+  return rpc("medical_rehab_acknowledge", {
+    p_actor: actor.id, p_team: team.teamId, p_player: player,
+    p_plan: command?.planId ?? null, p_day: command?.day ?? null,
+    p_exercise: command?.exerciseId ?? null, p_revision: command?.revision ?? null,
+  });
+}
+
 function staffHandler({ rpc = callCheckinRpc, roster = defaultReadRoster, identity = resolvePlatformActorScope,
   resolve = resolvePerformanceTeam, reader = medicalReaderScope, today = playerDay } = {}) {
   return async (req, res, actor, params) => {
@@ -51,24 +62,40 @@ function staffHandler({ rpc = callCheckinRpc, roster = defaultReadRoster, identi
       const team = await resolve({ ...platform, scope: { ...platform.scope, memberships: membership } }, write ? "write" : "read");
       check(team && (body.teamId === "team-north-carolina-courage" || body.teamId === team.teamId), "Wrong team.", 403);
       const review = write && body.action === "review";
-      check(!review || actor.role === "medical", "Medical follow-up only.", 403);
+      const medical = actor.role === "medical";
+      const scope = !medical && (!write || review) ? await reader(actor, team.teamId) : null;
+      const delegated = actor.role === "admin" && scope?.teamId === team.teamId &&
+        scope.organizationId === team.organizationId && id(scope.onlyPlayer) ? scope.onlyPlayer : null;
+      check(!review || medical || (delegated && delegated === player), "Medical follow-up only.", 403);
       const players = new Set((await roster()).map(x => x.id));
       check(!player || players.has(player), "Select an active player.", 403);
+      if (review && !medical) {
+        check(isDay(body.day) && id(body.exerciseId) && Number.isSafeInteger(body.revision) && body.revision > 0);
+        const result = await acknowledge(rpc, actor, team, player, body);
+        check(result !== "denied", "Medical follow-up only.", 403);
+        check(result === "reviewed", "Report changed. Refresh and try again.", 409);
+        return sendJson(res, 200, { ok: true, count: 1 });
+      }
       const db = database(actor, team.teamId, player, plan, review ? "review" : "staff", rpc);
       const current = today();
       if (!write) {
         const { first, last } = body;
         check(isDay(first) && isDay(last) && first <= last && last <= shift(first, player ? 6 : 90));
         const snapshot = await db(first, last);
-        const scope = actor.role === "medical" ? {} : await reader(actor, team.teamId);
+        const pending = delegated && players.has(delegated) && snapshot.days.some(row =>
+          row.playerId === delegated && row.exercises.some(x => x.response?.state === "issue" && !x.response.reviewedAt));
+        const allowed = !!pending && await acknowledge(rpc, actor, team, delegated).catch(() => "denied") === "allowed";
         const days = snapshot.days.filter(row => players.has(row.playerId)).map(row => {
-          if (scope && (!scope.onlyPlayer || scope.onlyPlayer === row.playerId)) return row;
+          if (medical) return row;
+          if (scope && (!scope.onlyPlayer || scope.onlyPlayer === row.playerId)) {
+            return { ...row, canReview: allowed && row.playerId === delegated };
+          }
           return { ...row, exercises: row.exercises.map(x => {
             const { response, ...entry } = x;
             return response ? { ...entry, response: { state: response.state, reviewedAt: response.reviewedAt } } : entry;
           }) };
         });
-        return sendJson(res, 200, { ok: true, ...snapshot, days, canReview: actor.role === "medical" });
+        return sendJson(res, 200, { ok: true, ...snapshot, days, canReview: medical || (allowed && player === delegated) });
       }
       check(isDay(body.day));
       const [first, last] = review ? [body.day, body.day] : planWindow(body, current);

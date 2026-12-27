@@ -44,7 +44,7 @@ test("Only today's own assigned work accepts responses; no private fields, stale
   expect(reviewed.exercises[0].response.reviewedAt).toBeTruthy();
 });
 
-test("Staff schedules, player completes, undoes, reports and only Medical can review", async () => {
+test("Staff schedules, player completes, undoes, reports and only Medical reviews by default", async () => {
   let stored = [];
   const rpc = async (name, params) => {
     expect(name).toBe("medical_rehab_access");
@@ -85,4 +85,57 @@ test("Staff schedules, player completes, undoes, reports and only Medical can re
   await call("admin", review, 403);
   await call("medical", review);
   expect(stored[0].exercises[0].response.reviewedAt).toBeTruthy();
+});
+
+test("Personal rehab acknowledgement requires a live grant and the same player-scoped reader", async () => {
+  const team = { teamId: "team", organizationId: "org" };
+  const reader = { ...team, onlyPlayer: "test" };
+  const review = { ...target, action: "review", exerciseId: "id", revision: 1 };
+  const calls = [];
+  const staff = staffHandler({
+    roster: async () => ["test", "other"].map(id => ({ id })),
+    identity: actor => ({ ok: true, actor, scope: { memberships: [] } }),
+    resolve: () => team,
+    reader: async actor => actor.id === "teamReader" ? team : reader,
+    rpc: async (name, args) => {
+      if (name === "medical_rehab_access") {
+        if (args.p_changes) throw Error("Must not write the schedule");
+        return { today, days: ["test", "other"].map(playerId => ({ playerId, day: today,
+          exercises: [{ response: { state: "issue", note: playerId + " note" } }] })) };
+      }
+      calls.push({ name, args });
+      if (args.p_actor !== "owner") return "denied";
+      if (!args.p_plan) return "allowed";
+      return args.p_revision === 1 ? "reviewed" : "conflict";
+    },
+  });
+  async function call(user, body, status, role = "admin", player) {
+    const req = Readable.from(body ? [JSON.stringify(body)] : []);
+    req.method = body ? "POST" : "GET";
+    const res = { setHeader() {}, end(data) { this.data = JSON.parse(data); } };
+    const query = new URLSearchParams({ first: today, last: today, teamId: "team",
+      ...player ? { playerId: player, planId: "plan" } : {} });
+    await staff(req, res, { id: user, role, status: "active" }, query);
+    expect(res.statusCode, res.data.reason).toBe(status);
+    return res.data;
+  }
+  await call("owner", { ...review, playerId: "other", canReview: true }, 403);
+  await call("owner", { ...review, teamId: "elsewhere" }, 403);
+  await call("owner", review, 403, "team-admin");
+  await call("teamReader", review, 403);
+  await call("owner", { ...review, revision: 0 }, 400);
+  expect(calls).toHaveLength(0);
+  const data = await call("owner", null, 200);
+  expect(data.canReview).toBe(false);
+  expect(data.days[0].canReview).toBe(true);
+  expect(data.days[1].canReview).toBeFalsy();
+  expect(JSON.stringify(data)).not.toContain("other note");
+  expect((await call("other", null, 200)).days[0].canReview).toBe(false);
+  expect((await call("owner", null, 200, "admin", "test")).canReview).toBe(true);
+  await call("other", { ...review, actor: "owner" }, 403);
+  await call("owner", { ...review, revision: 2 }, 409);
+  await call("owner", { ...review, exercises: [], note: "ignored" }, 200);
+  expect(calls.at(-1)).toEqual({ name: "medical_rehab_acknowledge", args: {
+    p_actor: "owner", p_team: "team", p_player: "test", p_plan: "plan", p_day: today, p_exercise: "id", p_revision: 1,
+  } });
 });

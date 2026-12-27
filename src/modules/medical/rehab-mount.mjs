@@ -171,7 +171,7 @@ async function mountTeam(host, tab, today, request, getPlayer, current, plans) {
       if (tab === "signals") {
         section.innerHTML = problems.length ? title + problems.map(({ row, x }, i) =>
           "<article><div class='rx-bar'><b>" + name(row) + "</b>" + openLink(row, plans) + "</div>" +
-          issueDetails(x, row.day, data.canReview, i) + "</article>").join("") : "";
+          issueDetails(x, row.day, data.canReview || row.canReview, i) + "</article>").join("") : "";
       } else if (tab === "season") {
         if (!items.length) return;
         let start = monday(today);
@@ -193,9 +193,11 @@ async function mountTeam(host, tab, today, request, getPlayer, current, plans) {
       section.hidden = !section.innerHTML;
       section.onclick = async event => {
         const target = event.target.closest("[data-rx]");
-        if (!target || target.disabled || !data.canReview) return;
+        if (!target || target.disabled || !target.dataset.rx.startsWith("review:")) return;
+        const problem = problems[Number(target.dataset.rx.split(":")[1])];
+        if (!problem || !(data.canReview || problem.row.canReview)) return;
         target.disabled = true;
-        const { row, x } = problems[Number(target.dataset.rx.split(":")[1])];
+        const { row, x } = problem;
         try {
           const { playerId, planId, day, revision } = row;
           await request({ playerId, planId, day, revision, action: "review", exerciseId: x.id }, true);

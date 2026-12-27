@@ -20,7 +20,7 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
   function close() {
     if (lifetime.signal.aborted) return;
     lifetime.abort();
-    list.clear();
+    list.close();
     observer.disconnect();
     host.hidden = true;
     host.replaceChildren();
@@ -112,25 +112,18 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
     return group;
   }
 
-  function drawRows(results, rows, queue) {
-    const columns = node("div");
-    columns.className = "medical-inbox-columns";
-    columns.setAttribute("aria-hidden", "true");
-    columns.append(node("span", "Player"), node("span", "Report date"), node("span", "Status"));
-    results.append(columns);
-    for (const row of rows) {
-      const button = inboxRow(doc, row, getPlayer?.(row.playerId));
-      button.addEventListener("click", () => {
-        returnTo = { playerId: row.playerId, date: row.date };
-        title.textContent = row.playerName;
-        toolbar.replaceChildren(back, title, reportNavigation(row, datesFor(row, queue)));
-        inbox.replaceChildren(toolbar, status, content);
-        back.focus({ preventScroll: true });
-        load(row);
-      });
-      results.append(button);
-      if (returnTo?.playerId === row.playerId && returnTo.date === row.date) button.focus();
-    }
+  function appendReport(results, row) {
+    const button = inboxRow(doc, row, getPlayer?.(row.playerId));
+    button.addEventListener("click", () => {
+      returnTo = { playerId: row.playerId, date: row.date };
+      title.textContent = row.playerName;
+      toolbar.replaceChildren(back, title, reportNavigation(row, datesFor(row, visibleQueue)));
+      inbox.replaceChildren(toolbar, status, content);
+      back.focus({ preventScroll: true });
+      load(row);
+    });
+    results.append(button);
+    if (returnTo?.playerId === row.playerId && returnTo.date === row.date) button.focus();
   }
 
   async function read(row, signal) {
@@ -195,8 +188,8 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
   function showQueue(rows) {
     if (visibleQueue && JSON.stringify(visibleQueue) === JSON.stringify(rows)) return;
     visibleQueue = rows;
-    list.show(rows, (results, filtered) => drawRows(results, filtered, rows));
-    status.textContent = rows.length ? "" : "No player reports in the last 30 days.";
+    status.textContent = "";
+    list.show(rows, appendReport);
   }
 
   async function load(row) {
@@ -210,7 +203,7 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
     pending = new AbortController();
     const signal = AbortSignal.any([lifetime.signal, pending.signal, AbortSignal.timeout(15000)]);
     content.replaceChildren();
-    list.clear();
+    list.suspend();
     panel.classList.toggle("medical-reader-detail", Boolean(row));
     if (!row) {
       toolbar.replaceChildren();
@@ -233,6 +226,10 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
     } catch (error) {
       if (!current() || signal.reason?.name === "AbortError") return;
       if (error?.status === 401 || error?.status === 403) return close();
+      if (!row) {
+        list.show([]);
+        host.hidden = false;
+      }
       status.textContent = "Could not load player reports.";
     } finally {
       if (!signal.aborted || signal.reason?.name === "TimeoutError") list.refresh.disabled = false;
@@ -291,8 +288,9 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
     teamId = await resolveTeam(lifetime.signal);
     host.replaceChildren(panel);
     await load();
+    if (current()) return list;
   }
   host.setAttribute("aria-busy", "true");
-  open().catch(close).finally(() => host.removeAttribute("aria-busy"));
-  return { close, resume };
+  const ready = open().catch(close).finally(() => host.removeAttribute("aria-busy"));
+  return { close, resume, ready, list };
 }

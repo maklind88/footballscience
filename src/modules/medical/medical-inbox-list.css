@@ -12,6 +12,37 @@
   padding: .9rem var(--inbox-pad);
 }
 #medicalTeamWorkspace .medical-inbox-toolbar h3 { flex: 1 0 auto; }
+#medicalTeamWorkspace .medical-inbox-toolbar .medical-inbox-type-filter {
+  position: relative;
+  flex: none;
+  margin: 0;
+  width: 9rem;
+}
+.medical-inbox-type-filter::after {
+  content: "";
+  position: absolute;
+  right: .55rem;
+  top: calc(50% - .5rem);
+  width: 1rem;
+  height: 1rem;
+  background: var(--medical-muted);
+  mask: url("./icons/chevron-right.svg") center / contain no-repeat;
+  transform: rotate(90deg);
+  pointer-events: none;
+}
+#medicalTeamWorkspace .medical-inbox-toolbar .medical-inbox-type-filter select {
+  appearance: none;
+  width: 100%;
+  height: 2.65rem;
+  padding: 0 1.65rem 0 .7rem;
+  background: var(--medical-surface);
+  color: var(--medical-ink);
+  border: 1px solid var(--medical-line);
+  border-radius: 7px;
+  font-size: var(--medical-text-label);
+  font-weight: 550;
+  cursor: pointer;
+}
 .medical-inbox-toolbar h3 small {
   display: block;
   color: var(--medical-muted);
@@ -123,7 +154,7 @@
   width: 100%;
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(7rem, .8fr) minmax(0, 1fr) 6rem;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(6.75rem, .7fr) minmax(0, 1fr) 5.5rem;
   gap: .8rem;
   align-items: center;
   padding: .75rem var(--inbox-pad);
@@ -144,7 +175,9 @@
   background: var(--medical-surface-muted);
   border-block: 1px solid var(--medical-line);
 }
-#medicalTeamWorkspace .medical-inbox-entry + button.medical-inbox-entry { border-top: 1px solid var(--medical-line); }
+#medicalTeamWorkspace .medical-inbox-results > :is(.medical-inbox-entry, .medical-inbox-rehab) + :is(.medical-inbox-entry, .medical-inbox-rehab) {
+  border-top: 1px solid var(--medical-line);
+}
 #medicalTeamWorkspace button.medical-inbox-entry { cursor: pointer; }
 #medicalTeamWorkspace button.medical-inbox-entry:has(.is-new) {
   box-shadow: inset 3px 0 var(--inbox-blue);
@@ -177,6 +210,61 @@
 }
 .medical-inbox-avatar img { position: absolute; width: 100%; height: 100%; object-fit: cover; background: var(--medical-surface-muted); }
 .medical-inbox-player strong { font-weight: 600; }
+.medical-inbox-type {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  align-items: center;
+  gap: .15rem .45rem;
+  font-size: var(--medical-text-label);
+  font-weight: 550;
+}
+.medical-inbox-type::before {
+  content: "";
+  width: 1rem;
+  height: 1rem;
+  background: var(--medical-muted);
+  mask: url("./icons/clipboard-list.svg") center / contain no-repeat;
+}
+.medical-inbox-type.is-rehab::before {
+  background: var(--inbox-blue);
+  mask-image: url("./icons/dumbbell.svg");
+}
+.medical-inbox-type small {
+  grid-column: 2;
+  font-size: inherit;
+  font-weight: 400;
+  color: var(--medical-muted);
+}
+.medical-inbox-rehab [aria-expanded=true] .medical-inbox-go::after { transform: rotate(90deg); }
+.medical-inbox-warning { padding: .6rem var(--inbox-pad); color: var(--medical-warning); }
+.medical-inbox-issue:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+  padding: .85rem var(--inbox-pad) .85rem calc(var(--inbox-pad) + 3rem);
+  background: var(--medical-surface-muted);
+  font-size: var(--medical-text-body);
+  overflow-wrap: anywhere;
+}
+.medical-inbox-issue > div { flex: 1 1 15rem; min-width: 0; }
+.medical-inbox-issue p { margin: .25rem 0 0; white-space: pre-wrap; }
+#medicalTeamWorkspace .medical-inbox-issue button {
+  min-height: 2.5rem;
+  padding: .45rem .8rem;
+  border: 1px solid var(--medical-line);
+  border-radius: 6px;
+  color: var(--inbox-blue);
+  background: var(--medical-surface);
+  font-size: var(--medical-text-label);
+  font-weight: 600;
+  cursor: pointer;
+}
+#medicalTeamWorkspace .medical-inbox-issue button:not([data-rx-open]) {
+  background: var(--medical-action);
+  color: var(--medical-action-ink, #fff);
+  border-color: transparent;
+}
 .medical-inbox-entry time { font-variant-numeric: tabular-nums; }
 .medical-inbox-entry time span, .medical-inbox-state small { color: var(--medical-muted); font-weight: 400; }
 .medical-inbox-state { align-items: flex-start; flex-direction: column; gap: .2rem; }
@@ -204,7 +292,7 @@
   #medicalTeamWorkspace .medical-wellness-inbox:has(> .medical-inbox-toolbar) { margin: -.7rem; --inbox-pad: .8rem; }
 }
 #medicalTeamWorkspace .medical-wellness-inbox:not(:only-child):has(> .medical-inbox-toolbar) { margin-bottom: 0; }
-@container medical-inbox (max-width: 46rem) {
+@container medical-inbox (max-width: 63rem) {
   #medicalTeamWorkspace .medical-inbox-toolbar { flex-wrap: wrap; }
   .medical-inbox-query { order: 1; width: 100%; }
 }
@@ -226,14 +314,22 @@
     grid-template-columns: auto minmax(0,1fr) auto;
     gap: .25rem .5rem;
   }
-  #medicalTeamWorkspace .medical-inbox-results button.medical-inbox-entry:first-child { border-top: 1px solid var(--medical-line); }
+  #medicalTeamWorkspace .medical-inbox-results .medical-inbox-columns + * { border-top: 1px solid var(--medical-line); }
   .medical-inbox-player { display: contents; }
-  .medical-inbox-avatar { grid-row: span 2; }
-  .medical-inbox-entry time { text-align: right; font-size: var(--medical-text-label); }
+  .medical-inbox-avatar { grid-row: 1 / 4; align-self: start; }
+  .medical-inbox-entry time { grid-area: 1 / 3; text-align: right; font-size: var(--medical-text-label); }
+  .medical-inbox-type { grid-area: 2 / 2 / 3 / -1; }
+  .medical-inbox-issue:not([hidden]) { padding-inline: var(--inbox-pad); }
   .medical-inbox-state { grid-column: 2; }
   .medical-inbox-go { font-size: var(--medical-text-label); }
 }
 @container medical-inbox (max-width: 24rem) {
+  #medicalTeamWorkspace .medical-inbox-filters:has(:nth-child(4 of button:not([hidden]))) button {
+    flex-basis: 46%;
+  }
+  #medicalTeamWorkspace .medical-inbox-toolbar h3 { flex: 1 1 5rem; }
+  #medicalTeamWorkspace .medical-inbox-toolbar .medical-inbox-type-filter { min-width: 0; width: 7.8rem; }
+  #medicalTeamWorkspace .medical-inbox-toolbar .medical-inbox-type-filter select { font-size: var(--medical-text-small); }
   .medical-inbox-entry time span { display: none; }
   .medical-inbox-avatar { width: 2rem; height: 2rem; }
   #medicalTeamWorkspace .medical-inbox-filters button { font-size: var(--medical-text-small); gap: .25rem; }

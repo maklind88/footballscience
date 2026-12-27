@@ -612,11 +612,13 @@ test("Medical Inbox gives a delegated admin only the selected player's rehab rev
     });
     mount(workspace, { activeCases: [], clinicalDate: today }, "signals", true);
   });
-  const rows = page.locator(".rx-reports article");
+  const rows = page.locator("article.medical-inbox-rehab");
   const other = rows.filter({ hasText: "other" });
   const allowed = rows.filter({ hasText: "allowed" });
+  await other.locator(".medical-inbox-entry").click();
   await expect(other).toContainText("New");
   await expect(other.getByRole("button", { name: "Mark reviewed" })).toHaveCount(0);
+  await allowed.locator(".medical-inbox-entry").click();
   await allowed.getByRole("button", { name: "Mark reviewed" }).click();
   await expect(allowed).toContainText("Reviewed");
   await expect(other).toContainText("New");

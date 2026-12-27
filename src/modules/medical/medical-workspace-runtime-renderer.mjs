@@ -148,10 +148,10 @@ ${modal}
       const wellnessHost = workspace.querySelector?.("[data-medical-wellness-player]");
       if (wellnessHost) void deps.mountWellnessReports?.(wellnessHost);
       const teamWellnessHost = workspace.querySelector?.("[data-medical-wellness-team]");
-      void deps.mountWellnessTeam?.(teamWellnessHost ?? null, { sameScope, inboxFocus });
+      const inbox = deps.mountWellnessTeam?.(teamWellnessHost ?? null, { sameScope, inboxFocus });
       const overview = canViewPrivateDetails() && workspace.querySelector?.("[data-rx-player], [data-rehab-agenda]");
       deps.mountSchedule?.(workspace, summary ?? (overview ? deps.getOperationsSummary?.() : undefined),
-        showAvailabilityWorkspace ? "availability" : operationsTab, sameScope);
+        showAvailabilityWorkspace ? "availability" : operationsTab, sameScope, inbox);
       if (options.focusRosterSearch) {
         const searchInput = workspace.querySelector("[data-medical-roster-search]");
         if (searchInput) {

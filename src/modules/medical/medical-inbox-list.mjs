@@ -39,6 +39,11 @@ export function inboxRow(doc, entry, player, action) {
   const button = node(doc, "button", "medical-inbox-entry");
   const identity = node(doc, "span", "medical-inbox-player");
   identity.append(playerAvatar(doc, playerName, player), node(doc, "strong", "", playerName));
+  const kind = node(doc, "span", "medical-inbox-type", entry.rehab ? "Rehab" : "Body report");
+  if (entry.rehab) {
+    kind.classList.add("is-rehab");
+    kind.append(node(doc, "small", "", entry.exercise));
+  }
   const time = node(doc, "time", "", dayLabel(date));
   time.dateTime = date;
   time.prepend(node(doc, "span", "", weekday.format(new Date(date + "T00:00:00Z")) + " "));
@@ -52,7 +57,7 @@ export function inboxRow(doc, entry, player, action) {
   if (entry.tags?.length) detail.append(node(doc, "small", "", entry.tags.join(" · ")));
   const end = node(doc, "span", "medical-inbox-go", action);
   if (!action) button.setAttribute("aria-label", [playerName, dayLabel(date), status, receipt, "View"].filter(Boolean).join(" "));
-  button.append(identity, time, detail, end);
+  button.append(identity, kind, time, detail, end);
   return button;
 }
 
@@ -67,6 +72,15 @@ export function createInboxList(doc) {
   search.setAttribute("aria-label", search.placeholder);
   const field = node(doc, "label", "medical-inbox-search");
   field.append(search);
+  const typeField = node(doc, "label", "medical-inbox-type-filter");
+  const type = node(doc, "select");
+  typeField.append(type);
+  type.setAttribute("aria-label", "Report type");
+  for (const [value, label] of [["all", "All types"], ["body", "Body report"], ["rehab", "Rehab"]]) {
+    const option = node(doc, "option", "", label);
+    option.value = value;
+    type.append(option);
+  }
   const choices = node(doc, "div", "medical-inbox-filters");
   choices.setAttribute("role", "group");
   choices.setAttribute("aria-label", "Report status");
@@ -77,11 +91,19 @@ export function createInboxList(doc) {
   const refresh = node(doc, "button", "medical-inbox-refresh");
   refresh.title = "Refresh reports";
   refresh.setAttribute("aria-label", refresh.title);
-  header.append(title, queryBar, refresh);
+  header.append(title, typeField, queryBar, refresh);
   const results = node(doc, "div", "medical-inbox-results");
+  const warning = node(doc, "p", "medical-inbox-warning");
+  warning.setAttribute("role", "status");
   let selected = "all";
-  let entries = [];
-  let renderRows;
+  let body = [];
+  let rehab = [];
+  let appendBody, groupRows, refreshRehab;
+  let closed = false;
+  let suspended = false;
+  const expanded = new Set();
+  const focusKeys = new WeakMap();
+  refresh.addEventListener("click", () => refreshRehab?.());
 
   const buttons = Object.entries(filters).map(([key, label]) => {
     const button = node(doc, "button", "", label);
@@ -96,24 +118,65 @@ export function createInboxList(doc) {
   });
 
   function render() {
-    if (!renderRows) return;
+    if (closed || suspended) return;
+    const focused = focusKeys.get(doc.activeElement);
+    const entries = [...body, ...rehab];
+    typeField.hidden = !body.length || !rehab.length;
+    if (typeField.hidden) type.value = "all";
+    const scope = entries.filter(row => type.value === "all" || type.value === (row.rehab ? "rehab" : "body"));
+    if (!scope.some(item => item.state === selected)) selected = "all";
+    choices.hidden = search.disabled = !entries.length;
     const query = search.value.trim().toLowerCase();
-    const matching = entries.filter(item => item.playerName.toLowerCase().includes(query));
+    const matching = scope.filter(item => item.playerName.toLowerCase().includes(query));
     for (const { key, button, count } of buttons) {
-      button.hidden = key !== "all" && !entries.some(item => item.state === key);
+      button.hidden = key !== "all" && !scope.some(item => item.state === key);
       button.setAttribute("aria-pressed", String(key === selected));
       count.textContent = key === "all" ? matching.length : matching.filter(item => item.state === key).length;
     }
     const filtered = selected === "all" ? matching : matching.filter(item => item.state === selected);
     results.replaceChildren();
-    if (filtered.length) return renderRows(results, filtered);
-    if (!entries.length) return;
+    if (warning.textContent) results.append(warning);
+    if (filtered.length) {
+      const columns = node(doc, "div", "medical-inbox-columns");
+      columns.setAttribute("aria-hidden", "true");
+      for (const name of ["Player", "Type", "Report date", "Status"]) columns.append(node(doc, "span", "", name));
+      results.append(columns);
+      const groups = groupRows ? groupRows(filtered) : [["", filtered.sort((a, b) => b.date.localeCompare(a.date))]];
+      for (const [name, rows] of groups) {
+        if (!rows.length) continue;
+        if (name) results.append(node(doc, "h4", name === "Due now" ? "is-due" : "", name + " · " + rows.length));
+        for (const row of rows) {
+          if (row.rehab) results.append(row.render(expanded));
+          else appendBody(results, row);
+          // Rows can move between groups or share a player and date. Never restore focus by index.
+          const item = results.lastElementChild;
+          const key = row.rehab ? row.key : JSON.stringify([row.playerId, row.date]);
+          const toggle = row.rehab ? item.querySelector(".medical-inbox-entry") : item;
+          focusKeys.set(toggle, key);
+          if (focused === key) toggle.focus({ preventScroll: true });
+          for (const action of item.querySelectorAll(".medical-inbox-issue button")) {
+            const id = key + (action.hasAttribute("data-rx-open") ? ":open" : ":review");
+            focusKeys.set(action, id);
+            if (focused === id) action.focus({ preventScroll: true });
+          }
+        }
+      }
+      return;
+    }
+    if (!entries.length) {
+      if (appendBody && !warning.textContent) {
+        results.append(node(doc, "p", "medical-inbox-empty",
+          groupRows ? "No open player reports." : "No player reports in the last 30 days."));
+      }
+      return;
+    }
     const empty = node(doc, "div", "medical-inbox-empty", "No matching reports");
     empty.setAttribute("role", "status");
     const reset = node(doc, "button", "", "Clear filters");
     reset.addEventListener("click", () => {
       search.value = "";
       selected = "all";
+      type.value = "all";
       render();
       search.focus();
     });
@@ -122,21 +185,37 @@ export function createInboxList(doc) {
   }
 
   search.addEventListener("input", render);
-  function show(rows, draw) {
-    entries = rows;
-    renderRows = draw;
-    choices.hidden = !rows.length;
-    if (!entries.some(item => item.state === selected)) selected = "all";
-    search.disabled = !rows.length;
+  type.addEventListener("change", render);
+  // A schedule response must not redraw the previous queue during a reader transition.
+  function suspend() {
+    suspended = true;
+    body = [];
+    results.replaceChildren();
+  }
+  function show(rows, append, group) {
+    if (closed) return;
+    suspended = false;
+    body = rows;
+    appendBody = append;
+    groupRows = group;
     render();
   }
-  function clear() {
-    entries = [];
-    renderRows = undefined;
-    results.replaceChildren();
-    choices.hidden = true;
-    search.disabled = true;
+  function setRehab(rows, reload, error = "") {
+    if (closed) return;
+    refreshRehab = reload;
+    if (!rows.length && !rehab.length && warning.textContent === error) return;
+    if (!rows.length) expanded.clear();
+    rehab = rows;
+    warning.textContent = error;
+    render();
   }
-  clear();
-  return { header, refresh, results, clear, show };
+  function close() {
+    closed = true;
+    expanded.clear();
+    body = rehab = [];
+    appendBody = groupRows = refreshRehab = undefined;
+    results.replaceChildren();
+  }
+  render();
+  return { header, refresh, results, close, suspend, show, setRehab };
 }

@@ -69,7 +69,7 @@ export function createMedicalRehabClick({
     if (openProgramDetailButton) {
       event.preventDefault();
       event.stopPropagation();
-      if (openProgramDetailButton.closest?.(".medical-modal-card, .medical-case-actions, .rx-reports")) {
+      if (openProgramDetailButton.closest?.(".medical-modal-card, .medical-case-actions, .rx-reports, .medical-inbox-results")) {
         setStateValue(state, "MedicalPlayerModalOpen", false);
         setStateValue(state, "MedicalOperationsTab", "programs");
         renderWorkspace();

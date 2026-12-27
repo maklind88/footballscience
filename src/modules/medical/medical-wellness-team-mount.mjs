@@ -30,7 +30,7 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
   }
 
   return async (host, { sameScope, inboxFocus } = {}) => {
-    if (sameScope && host?.dataset.medicalWellnessTeam === "inbox" && reader?.resume(host, inboxFocus)) return;
+    if (sameScope && host?.dataset.medicalWellnessTeam === "inbox" && reader?.resume(host, inboxFocus)) return reader.list;
     reader?.close();
     dispose?.();
     if (!host) return;
@@ -42,7 +42,7 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
       reader = mountInboxReader(host, { workspace, win, getCurrentUser, getWorkspaceTeamId, getPlayer, request,
         onClose: () => { reader = undefined; },
       });
-      return;
+      return reader?.ready;
     }
     if (currentUser?.role !== "medical" || !host.isConnected || workspace?.hidden
       || !workspace?.classList.contains("is-active") || !win?.MutationObserver) return;
@@ -138,6 +138,7 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
       });
       host.replaceChildren(panel);
       host.hidden = false;
+      return inbox.list;
     } catch { clear(); }
     finally { if (!compact) host.removeAttribute("aria-busy"); }
   };

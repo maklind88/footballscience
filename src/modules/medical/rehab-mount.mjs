@@ -3,10 +3,11 @@ import { uuidPattern } from "./medical-wellness-body-report-model.mjs";
 import { dailyBoards } from "./medical-field-state.mjs";
 import { createMedicalRehabFieldRenderer } from "./medical-rehab-field-renderer.mjs";
 import { getSelectedMedicalProgramId } from "./medical-program-selection.mjs";
-import { action, calendar, clipboardBar, copySelection, daily, issueDetails, label, monday, outsidePlan,
+import { action, calendar, clipboardBar, copySelection, daily, label, monday, outsidePlan,
   pasteBlock, shift } from "./rehab-calendar.mjs";
 import { createRehabDialog } from "./rehab-dialog.mjs";
 import { mountRehabAgenda } from "./medical-player-rehab-agenda.mjs";
+import { mountRehabInbox } from "./medical-rehab-inbox.mjs";
 
 const clamp = (day, plan) => day < plan.startDate ? plan.startDate : day > plan.endDate ? plan.endDate : day;
 const unavailable = "Could not load rehab. Try again.";
@@ -276,15 +277,9 @@ async function mountTeam(host, tab, today, request, getPlayer, current, plans) {
       const data = await request({ first: tab === "season" ? shift(monday(today), -84) : shift(today, -29), last: today });
       if (!current() || seq !== generation) return;
       const items = data.days.flatMap(row => row.exercises.map(x => ({ row, x }))).reverse();
-      const problems = items.filter(({ x }) => x.response?.state === "issue");
-      const done = items.filter(({ x }) => x.response?.state === "done").length;
       const title = "<h3>Rehab <small>Last 30 days</small></h3>";
       const name = row => escapeHtml(getPlayer(row.playerId)?.name || "Player");
-      if (tab === "signals") {
-        section.innerHTML = problems.length ? title + problems.map(({ row, x }, i) =>
-          "<article><div class='rx-bar'><b>" + name(row) + "</b>" + openLink(row, plans) + "</div>" +
-          issueDetails(x, row.day, data.canReview || row.canReview, i) + "</article>").join("") : "";
-      } else if (tab === "season") {
+      if (tab === "season") {
         if (!items.length) {
           section.replaceChildren();
           section.hidden = true;
@@ -300,29 +295,14 @@ async function mountTeam(host, tab, today, request, getPlayer, current, plans) {
         };
         return render();
       } else {
-        section.innerHTML = !done && !problems.length ? "" : title + items.filter(({ x }) => x.response)
+        const responses = items.filter(({ x }) => x.response);
+        section.innerHTML = !responses.length ? "" : title + responses
           .map(({ row, x }) => `<div class="rx-line"><span>${label(row.day)} · ${name(row)}</span>
           <b>${escapeHtml(x.name)} · ${escapeHtml(x.dose)}</b><span>${x.response.state === "done" ? "Done" :
             x.response.reviewedAt ? "Problem reviewed" : "Problem"} ${openLink(row, plans)}</span></div>`).join("");
       }
       section.hidden = !section.innerHTML;
-      section.onclick = async event => {
-        const target = event.target.closest("[data-rx]");
-        if (!target || target.disabled || !target.dataset.rx.startsWith("review:")) return;
-        const problem = problems[Number(target.dataset.rx.split(":")[1])];
-        if (!problem || !(data.canReview || problem.row.canReview)) return;
-        target.disabled = true;
-        const { row, x } = problem;
-        try {
-          const { playerId, planId, day, revision } = row;
-          await request({ playerId, planId, day, revision, action: "review", exerciseId: x.id }, true);
-          await refresh();
-        } catch {
-          target.textContent = "Review not confirmed. Reload";
-          target.disabled = false;
-          section.onclick = refresh;
-        }
-      };
+      section.onclick = null;
     } catch (e) {
       if (!current() || seq !== generation) return;
       if (e.status === 403 || e.status === 401) {
@@ -343,7 +323,7 @@ export function createRehabMount({ getCurrentUser, getWorkspaceTeamId, getAccess
   let templatePlanId = "";
   let agendaSelection;
   let dispose;
-  return (workspace, summary, tab, sameScope) => {
+  return (workspace, summary, tab, sameScope, inbox) => {
     dispose?.();
     if (!sameScope) dates.clear();
     if (!sameScope || tab !== "programs") templatePlanId = "";
@@ -427,6 +407,9 @@ export function createRehabMount({ getCurrentUser, getWorkspaceTeamId, getAccess
       void refreshProgress();
     }
     if (tab === "availability") return;
+    if (tab === "signals") return void mountRehabInbox(host, inbox, {
+      today: summary.clinicalDate, request, getPlayer, current, plans,
+    });
     if (tab !== "programs") return void mountTeam(host, tab, summary.clinicalDate, request, getPlayer, current, plans);
     const layout = host.querySelector("[data-medical-programs-layout]");
     if (!layout) return;

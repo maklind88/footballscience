@@ -18,7 +18,7 @@ function entry(date, sensations) {
 const reports = [entry(day, [knee, calf]), entry("2026-12-15", []), entry("2026-12-13", [calf]),
   entry("2026-12-10", [{ ...knee, intensity: 0, note: "", status: "resolved", development: "better" }])];
 
-async function openProfile(page, entries = reports, startInRoster = false, role = "medical") {
+async function openProfile(page, entries = reports, startInRoster = false, role = "medical", injuryPlans = []) {
   const writes = [];
   await enableSelectablePlatformTheme(page);
   await page.route("**/api/medical?*wellness-body-inbox*", route => {
@@ -49,15 +49,15 @@ async function openProfile(page, entries = reports, startInRoster = false, role 
       review: request.method() === "GET" ? null : { status: "follow-up", revision: 1, updatedAt: "2026-12-17T14:00:00Z", followUpOn: "2026-12-19" },
     } });
   });
-  await page.addInitScript(id => {
+  await page.addInitScript(({ id, injuryPlans }) => {
     const players = [{ id, name: "Alex Morganfield", position: "Midfielder", number: 8, status: "available", countsInSquad: true }];
     localStorage.setItem("football-player-profiles-v1", JSON.stringify({
       schemaVersion: 3, rosterVersion: "qa-wellness", selectedPlayerId: id, players, removedPlayerIds: [],
     }));
     localStorage.setItem("football-medical-team-v1", JSON.stringify({
-      rosterVersion: "qa-wellness", selectedPlayerId: id, players, records: [], injuryPlans: [],
+      rosterVersion: "qa-wellness", selectedPlayerId: id, players, records: [], injuryPlans,
     }));
-  }, playerId);
+  }, { id: playerId, injuryPlans });
   await page.goto("/?workspace=medical-team");
   await page.waitForFunction(() => window.__footballScienceAppReady && document.querySelector("#loginScreen")?.hidden);
   await page.evaluate(({ id, role }) => {
@@ -294,6 +294,133 @@ test("Staff has no body model setting and ignores the old staff preference", asy
   await page.locator(".medical-modal-close").click();
   expect(meshes).toEqual(["/assets/wellness/player-v1.mesh"]);
   expect(writes).toEqual([]);
+});
+
+for (const role of ["admin", "medical"]) {
+  test("Inbox combines body and rehab reports without mixing actions for " + role, async ({ page }, testInfo) => {
+    let reads = 0, denied = false;
+    const reviews = [];
+    await page.route("**/api/medical?view=wellness-body-reader*", route => route.fulfill({ json: {
+      ok: true, queue: [{ playerName: "Alex Morganfield", playerId, date: "2026-12-13", state: "new" },
+        { playerName: "Jamie Shaw", playerId: "other", date: day, state: "acknowledged" }],
+    } }));
+    await page.route("**/api/medical?view=rehab-schedule*", route => {
+      if (denied) return route.fulfill({ status: 403, json: { ok: false } });
+      if (route.request().method() === "POST") reviews.push(route.request().postDataJSON());
+      else reads++;
+      return route.fulfill({ json: { ok: true, canReview: role === "medical", days: [
+        { day: "2026-12-13", playerId, planId: "test-plan", revision: 3, exercises: [
+          { id: "first", name: "Single leg bridge", response: { state: "done" } },
+          { id: "second", name: "Adductor squeeze isometric", response: { state: "issue", reason: "Other",
+            note: "Player note <test>", reviewedAt: reviews.length ? day : null } },
+          { id: "third", name: "Step up", response: { state: "issue", reviewedAt: day } },
+        ] },
+      ] } });
+    });
+    const { writes } = await openProfile(page, reports, true, role);
+    await page.locator('[data-medical-ops-tab="signals"]').click();
+    const inbox = page.locator(".medical-wellness-inbox");
+    const rows = inbox.locator(".medical-inbox-entry");
+    const rehab = inbox.locator(".medical-inbox-rehab").filter({ hasText: "Adductor" });
+    const type = inbox.getByRole("combobox", { name: "Report type" });
+    await expect(inbox).toHaveCount(1);
+    await expect(rows).toHaveCount(role === "admin" ? 4 : 3);
+    await expect(inbox).not.toContainText("Single leg bridge");
+    await expect(inbox.locator(".medical-inbox-columns span")).toHaveText(["Player", "Type", "Report date", "Status"]);
+    await expect(inbox.getByRole("button", { name: "New 2", exact: true })).toBeVisible();
+    await rehab.locator(".medical-inbox-entry").click();
+    await expect(rehab.getByText("Player note <test>")).toBeVisible();
+    await expect(rehab.getByRole("button", { name: "Mark reviewed" })).toHaveCount(role === "medical" ? 1 : 0);
+    await expect(page.locator(".medical-reader-detail, .medical-modal-card")).toHaveCount(0);
+    if (role === "admin") {
+      const toggle = rehab.locator(".medical-inbox-entry");
+      await toggle.focus();
+      const before = reads;
+      await refreshMedical(page);
+      await expect.poll(() => reads).toBeGreaterThan(before);
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      await expect(toggle).toBeFocused();
+    }
+    for (const width of [1470, 820, 390, 320]) {
+      await page.setViewportSize({ width, height: 850 });
+      await page.emulateMedia({ colorScheme: width === 820 ? "dark" : "light" });
+      expect(await inbox.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      await inbox.screenshot({ path: testInfo.outputPath("combined-" + width + ".png") });
+    }
+    await type.selectOption("body");
+    await expect(rehab).toHaveCount(0);
+    await expect(inbox.getByRole("button", { name: "New 1", exact: true })).toBeVisible();
+    await type.selectOption("rehab");
+    await expect(rows).toHaveCount(2);
+    await inbox.getByRole("button", { name: "New 1", exact: true }).click();
+    await expect(rows).toHaveCount(1);
+    await inbox.getByRole("searchbox").fill("Jamie");
+    await expect(rows).toHaveCount(0);
+    await inbox.getByRole("searchbox").fill("Alex");
+    await expect(rehab.getByText("Player note <test>")).toBeVisible();
+    expect(reviews).toHaveLength(0);
+    expect(writes).toHaveLength(0);
+    const before = reads;
+    await inbox.getByRole("button", { name: "Refresh reports" }).click();
+    await expect.poll(() => reads).toBeGreaterThan(before);
+    await expect(type).toHaveValue("rehab");
+    if (role === "medical") {
+      await rehab.getByRole("button", { name: "Mark reviewed" }).click();
+      await expect(rehab.locator(".medical-inbox-label")).toHaveText("Reviewed");
+      expect(reviews).toEqual([expect.objectContaining({ action: "review", playerId, day: "2026-12-13",
+        planId: "test-plan", revision: 3, exerciseId: "second" })]);
+    }
+    denied = true;
+    await inbox.getByRole("button", { name: "Refresh reports" }).click();
+    await expect(type).toBeHidden();
+    await expect(rows.first()).toContainText("Body report");
+    await expect(inbox).not.toContainText("Player note");
+  });
+}
+
+test("Inbox can read authorized rehab reports during a body report outage", async ({ page }) => {
+  await page.route("**/api/medical?view=wellness-body-reader*", route => route.fulfill({ status: 503, json: { ok: false } }));
+  await page.route("**/api/medical?view=rehab-schedule*", route => route.fulfill({ json: {
+    ok: true, days: [{ playerId, planId: "test", day, revision: 1, exercises: [
+      { id: "test", name: "Step up", response: { state: "issue", note: "Test note" } },
+    ] }],
+  } }));
+  await openProfile(page, reports, true, "admin");
+  await page.locator('[data-medical-ops-tab="signals"]').click();
+  const inbox = page.locator(".medical-wellness-inbox");
+  await expect(inbox.getByText("Could not load player reports.")).toBeVisible();
+  await inbox.locator(".medical-inbox-entry").click();
+  await expect(inbox.getByText("Test note")).toBeVisible();
+  await expect(inbox.getByRole("button", { name: "Mark reviewed" })).toHaveCount(0);
+});
+
+test("Inbox opens the matching rehab plan on the reported day in a previous week", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(day + "T16:00:00Z"));
+  const planId = "qa-rehab-plan", reported = "2026-12-08";
+  const calls = [];
+  await page.route("**/api/medical?view=rehab-schedule*", route => {
+    const query = new URL(route.request().url()).searchParams;
+    calls.push({ method: route.request().method(), ...Object.fromEntries(query) });
+    return route.fulfill({ json: { ok: true, today: day, connected: true, days: [
+      { playerId, planId, revision: 1, day: reported, exercises: [
+        { id: "exercise", name: "Bridge", dose: "Test", response: { state: "issue", reason: "Other" } },
+      ] },
+    ] } });
+  });
+  await openProfile(page, reports, true, "medical", [{
+    id: planId, playerId, injuryType: "Test", startDate: "2026-12-01", endDate: "2027-01-31",
+    duration: 2, durationUnit: "months", status: "unavailable", participation: 0,
+    rtpPhase: "medical-restriction", createdAt: "2026-12-01T08:00:00.000Z",
+  }]);
+  await page.locator('[data-medical-ops-tab="signals"]').click();
+  const report = page.locator(".medical-inbox-rehab");
+  await report.locator(".medical-inbox-entry").click();
+  await report.getByRole("button", { name: "Open rehab" }).click();
+  const panel = page.locator('[data-medical-rehab-program-panel="qa-rehab-plan"]:visible');
+  await expect(panel.locator('[data-rx="day:2026-12-08"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.locator(".rx-date")).toContainText("Bridge");
+  expect(calls).toContainEqual(expect.objectContaining({ playerId, planId, first: "2026-12-07", last: "2026-12-13" }));
+  expect(calls.every(call => call.method === "GET")).toBe(true);
 });
 
 test("Inbox list filters authorized reports locally and keeps the selection on return", async ({ page }, testInfo) => {

@@ -44,7 +44,7 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
     const scope = getCentralStateBridge()?.getReadScope?.();
     if (!scope || !user?.id || user.status === "paused" || user.playerOnly || user.staffIdentityUnknown) return "";
     // Read scope covers the account, organization, club, team and role.
-    return JSON.stringify([scope, user.id, user.role, user.clubId, user.teamId, win.platformAuthStore?.canPreviewWorkspaces?.(user)]);
+    return JSON.stringify([scope, user.id, user.role, user.status, user.clubId, user.teamId, win.platformAuthStore?.canPreviewWorkspaces?.(user)]);
   }
 
   function requestReadyReload() {
@@ -126,7 +126,17 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
   });
 
   let lastScope = "";
-  const editingOverlay = () => win.footballScienceOverlayStability?.hasActiveOverlay?.() === true;
+  const editing = () => deps.shouldDeferCentralizedAppStateReload?.()
+    ?? (win.footballScienceOverlayStability?.hasActiveOverlay?.() === true);
+  function deferViewRefresh(options) {
+    if (!editing()) return false;
+    deps.setCentralizedAppStateReloadPending?.(true, options);
+    return true;
+  }
+  function refreshSetPieces() {
+    if (getHubState()?.activeWorkspaceId === "set-pieces-room" && deferViewRefresh({ refreshSetPieces: true })) return;
+    deps.reloadSetPiecesRoomFromStorage?.();
+  }
   win.addEventListener("platform:user-change", (event) => {
     const initial = initialShell;
     initialShell = null;
@@ -147,12 +157,12 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
     pendingReload?.cancel();
     // A renewed session can be announced before the central read completes.
     // Rebuilding the workspace chrome would also replace the dialog in that case.
-    if (lastScope && lastScope === previousScope && editingOverlay()) {
+    if (lastScope && lastScope === previousScope && editing()) {
       if (hydrated) deps.requestCentralizedAppStateReload?.();
       return;
     }
     if (hydrated) {
-      deps.reloadCentralizedAppStateFromStorage?.();
+      deps.reloadCentralizedAppStateFromStorage?.({ refreshSetPieces: !lastScope || lastScope !== previousScope });
       return;
     }
     const hubState = getHubState();
@@ -197,12 +207,11 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
   documentRef.addEventListener("close", () => {
     deps.flushDeferredCentralizedAppStateReload?.();
   }, true);
-  documentRef.addEventListener("focusout", () => {
-    setTimeoutRef(deps.flushDeferredCentralizedAppStateReload || noop, 180);
-  }, true);
-  documentRef.addEventListener("pointerup", () => {
-    setTimeoutRef(deps.flushDeferredCentralizedAppStateReload || noop, 180);
-  }, true);
+  for (const type of ["focusout", "pointerup", "pointercancel", "dragend", "reset", "toggle"]) {
+    documentRef.addEventListener(type, () => {
+      setTimeoutRef(deps.flushDeferredCentralizedAppStateReload || noop, 180);
+    }, true);
+  }
 
   win.addEventListener("offline", () => deps.refreshDataSafetyStatus?.());
 
@@ -267,7 +276,7 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
         const bridge = getCentralStateBridge();
         if (bridge?.refreshSetPiecesLocalView) {
           Promise.resolve(bridge.refreshSetPiecesLocalView()).then((refreshed) => {
-            if (refreshed) deps.reloadSetPiecesRoomFromStorage?.();
+            if (refreshed) refreshSetPieces();
           }).catch(() => {});
           deps.queueDataSafetySnapshot?.("cross-tab-update");
           deps.refreshCentralStateFromSource?.("storage");
@@ -283,7 +292,7 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
           getCentralStateBridge()?.removeCachedValue?.(event.key);
         }
         deps.queueDataSafetySnapshot?.("cross-tab-update");
-        deps.reloadSetPiecesRoomFromStorage?.();
+        refreshSetPieces();
         return;
       }
     }
@@ -313,10 +322,7 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
 
     const hubState = getHubState();
     if (event.key === deps.playerProfilesStorageKey) {
-      if (["medical-team", "player-profiles", "transfer-room"].includes(hubState?.activeWorkspaceId) && editingOverlay()) {
-        deps.setCentralizedAppStateReloadPending?.(true);
-        return;
-      }
+      if (["medical-team", "player-profiles", "transfer-room"].includes(hubState?.activeWorkspaceId) && deferViewRefresh()) return;
       setPlayerProfilesState(deps.readPlayerProfilesState?.());
       if (hubState?.activeWorkspaceId === "transfer-room") {
         deps.syncTransferRoomLinkedState?.({ render: true });
@@ -332,28 +338,27 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
       }
     }
     if (event.key === deps.scoutingStorageKey && hubState?.activeWorkspaceId === "transfer-room") {
+      if (deferViewRefresh()) return;
       setScoutingState(deps.readScoutingState?.());
       deps.syncTransferRoomLinkedState?.({ render: true });
       return;
     }
     if (event.key === deps.scoutingStorageKey && hubState?.activeWorkspaceId === "scouting") {
+      if (deferViewRefresh()) return;
       const currentScoutingState = deps.getScoutingState?.();
       setScoutingState(deps.preserveScoutingTransientUiState?.(deps.readScoutingState?.(), currentScoutingState));
-      if (deps.shouldDeferCentralizedAppStateReload?.()) {
-        deps.setCentralizedAppStateReloadPending?.(true);
-        return;
-      }
       deps.renderScoutingWorkspace?.();
       return;
     }
     if (event.key === deps.transferRoomStorageKey && hubState?.activeWorkspaceId === "transfer-room") {
+      if (deferViewRefresh()) return;
       setTransferRoomState(deps.readTransferRoomState?.());
       deps.renderTransferRoomWorkspace?.();
       return;
     }
     if (hubState?.activeWorkspaceId === "home") {
       deps.markDashboardHomeSeenForCurrentUser?.();
-      deps.renderDashboardCards?.();
+      if (!deferViewRefresh()) deps.renderDashboardCards?.();
     }
     deps.platformNavigationController?.renderTopIconMenu?.();
   });

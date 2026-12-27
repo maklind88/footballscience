@@ -82,6 +82,64 @@ export function hasActivePlatformOverlay(options = {}) {
   }
 }
 
+// These surfaces need protection from replacement, but must not lock page scrolling.
+const workSurfaces = [
+  '[role="dialog"]', '[role="alertdialog"]', '[aria-modal="true"]', '[popover]',
+  '[aria-haspopup="menu"][aria-expanded="true"]', "[data-focus-panel]", "[data-delivery-panel]",
+  "#periodizationHistory", "#periodizationReuse",
+  ".schedule-planner-menu-backdrop", ".spr-library-backdrop",
+  ".idp-coach-assist-popover", ".idp-clip-preview-queue-popover",
+  ".squad-availability-popover", ".leaderboard-player-drawer",
+  ".dashboard-chat-attachment-preview-backdrop", ".dashboard-chat-status-overlay",
+  ".video-analysis-unit-editor-overlay",
+];
+
+function trackPlatformWork(doc, win) {
+  const pointers = new Set();
+  const edited = new Set();
+  const release = event => pointers.delete(event.pointerId);
+  doc.addEventListener("pointerdown", event => pointers.add(event.pointerId), true);
+  doc.addEventListener("pointerup", release, true);
+  doc.addEventListener("pointercancel", release, true);
+  win.addEventListener("blur", () => pointers.clear());
+  // Keep only field references, never copies of draft or clinical values. A
+  // prevented submit is not proof of a successful save (it may still fail).
+  function mark(event) {
+    const field = event.target;
+    if (!field?.form || field.type === "search" || field.form.matches('[role="search"]')) return;
+    if (field.matches("textarea, input, select")) edited.add(field);
+  }
+  doc.addEventListener("input", mark, true);
+  doc.addEventListener("change", mark, true);
+
+  function changed(field) {
+    if (field.type === "checkbox" || field.type === "radio") return field.checked !== field.defaultChecked;
+    if (field.tagName === "SELECT") {
+      const options = Array.from(field.options);
+      const defaultIndex = options.findIndex(option => option.defaultSelected);
+      if (!field.multiple) return field.selectedIndex !== Math.max(0, defaultIndex);
+      return options.some(option => option.selected !== option.defaultSelected);
+    }
+    return field.value !== field.defaultValue;
+  }
+
+  function prune() {
+    for (const field of edited) {
+      if (!field.isConnected || !changed(field)) edited.delete(field);
+    }
+  }
+  function active() {
+    const field = doc.activeElement;
+    if (pointers.size || field?.isContentEditable || field?.matches?.("textarea, input, select")) return true;
+    prune();
+    for (const item of edited) {
+      if (isPlatformOverlayNodeVisible(item, { win })) return true;
+    }
+    return hasActivePlatformOverlay({ document: doc, win, rootSelectors: workSurfaces });
+  }
+  return { active, prune };
+}
+
 export function createPlatformOverlayStabilityInstaller(options = {}) {
   const win = options.win ?? globalThis.window;
   const doc = options.document ?? win?.document ?? globalThis.document;
@@ -408,7 +466,11 @@ export function createPlatformOverlayStabilityInstaller(options = {}) {
     );
     doc.addEventListener("focusin", scheduleRestore, true);
     win.addEventListener("resize", scheduleRestore);
-    state.observer = new MutationObserverCtor(scheduleSync);
+    const work = trackPlatformWork(doc, win);
+    state.observer = new MutationObserverCtor(() => {
+      work.prune();
+      scheduleSync();
+    });
     state.observer.observe(doc.body, {
       childList: true,
       subtree: true,
@@ -419,6 +481,7 @@ export function createPlatformOverlayStabilityInstaller(options = {}) {
       // A dialog can open while a deployment check is awaiting its response,
       // before the next animation frame has applied the background scroll lock.
       hasActiveOverlay: () => hasActivePlatformOverlay({ document: doc, rootSelectors, win }),
+      hasActiveWork: work.active,
       capture: rememberScroll,
       captureWorkspace: rememberWorkspaceScroll,
       getBackgroundScroller: getContentScroller,

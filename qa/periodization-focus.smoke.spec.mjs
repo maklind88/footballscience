@@ -92,6 +92,15 @@ for (const width of [1418, 390]) {
     if (width === 390) await panel.locator("[data-pf-day]").nth(2).click();
     await pick.press("Enter");
     await expect(panel).toContainText("Also adds Out of Possession");
+    expect(await page.evaluate(() => window.footballScienceOverlayStability.hasActiveWork())).toBe(true);
+    await page.evaluate(() => {
+      window.dispatchEvent(new CustomEvent("footballscience:central-state-partial", { detail: { readKeys: [] } }));
+    });
+    await expect(panel).toContainText("Also adds Out of Possession");
+    await page.evaluate(() => {
+      window.dispatchEvent(new CustomEvent("platform:user-change", { detail: { user: window.platformAuthStore.getCurrentUser() } }));
+    });
+    await expect(panel).toContainText("Also adds Out of Possession");
     await button("Cancel").click();
     await expect(pick).toBeFocused();
     expect(await saved()).toEqual(before);

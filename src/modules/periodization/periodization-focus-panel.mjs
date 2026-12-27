@@ -154,9 +154,9 @@ export function bindFocusPlanner(board, options) {
     replacement?.focus({ preventScroll: true });
     replacement?.closest(".pf-confirm")?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
-  win?.addEventListener?.("platform:user-change", () => close());
   return {
     close, focusout, isBusy: () => busy,
+    isCurrentFor: section => Boolean(active?.scope && current(active) && section.contains(active.trigger)),
     cancel() {
       if (busy) return;
       if (current(active) && active.preview) return clearSelection(active);

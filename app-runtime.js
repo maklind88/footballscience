@@ -831,7 +831,13 @@ function acceptSyncedSquad(nextState, fromStorageEvent = false) {
   else renderWorkspaceChrome();
 }
 function handleCentralSyncedStateValue(key) {
+  function canRefreshView(options) {
+    if (!shouldDeferCentralizedAppStateReload()) return true;
+    setCentralizedAppStateReloadPending(true, options);
+    return false;
+  }
   if (key === setPiecesRoomStorageKey) {
+    if (hubState?.activeWorkspaceId === "set-pieces-room" && !canRefreshView({ refreshSetPieces: true })) return;
     reloadSetPiecesRoomFromStorage();
     return;
   }
@@ -871,17 +877,17 @@ function handleCentralSyncedStateValue(key) {
     return;
   }
   if (key === dashboardPresentationStorageKey) {
-    if (hubState?.activeWorkspaceId === "home") {
+    if (hubState?.activeWorkspaceId === "home" && canRefreshView()) {
       renderDashboardCards();
     }
     presentationModeController?.render();
     return;
   }
   if (key === platformAppearanceStorageKey) {
-    if (hubState?.activeWorkspaceId === "home") {
+    if (hubState?.activeWorkspaceId === "home" && canRefreshView()) {
       renderDashboardCards();
     }
-    if (hubState?.activeWorkspaceId === "admin") {
+    if (hubState?.activeWorkspaceId === "admin" && canRefreshView()) {
       renderAdminWorkspace();
     }
     return;

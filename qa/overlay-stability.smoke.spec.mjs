@@ -7,6 +7,52 @@ async function waitForPlatform(page) {
   await page.waitForFunction(() => Boolean(window.footballScienceOverlayStability), null, { timeout: 15_000 });
 }
 
+test("nested dialogs, gestures and unsaved fields protect the shell until the last editor closes", async ({ page }) => {
+  await waitForPlatform(page);
+  const renders = () => page.evaluate(() => window.qaWorkspaceRenders);
+  const simulateRead = () => page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent("footballscience:central-state-partial", { detail: { readKeys: [] } }));
+  });
+  await page.evaluate(() => {
+    window.qaWorkspaceRenders = 0;
+    new MutationObserver(records => { window.qaWorkspaceRenders += records.length; })
+      .observe(document.body, { attributeFilter: ["data-active-workspace"] });
+    const el = document.createElement("section");
+    el.id = "qa-wrapper";
+    el.innerHTML = '<form><textarea aria-label="Draft"></textarea><button type="button">Preview</button></form>' +
+      '<aside role="dialog"><button>Options</button><dialog><input aria-label="Inner"></dialog></aside>';
+    document.body.append(el);
+    el.querySelector("dialog").showModal();
+  });
+  const inner = page.getByLabel("Inner", { exact: true });
+  await inner.fill("Keep focus");
+  await inner.evaluate(el => el.setSelectionRange(2, 6));
+  await simulateRead();
+  await expect(inner).toBeFocused();
+  expect(await inner.evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd))).toEqual("ep f");
+  await page.evaluate(() => document.querySelector("#qa-wrapper dialog").close());
+  await page.locator("#qa-wrapper aside button").focus();
+  await simulateRead();
+  expect(await renders()).toBe(0);
+  const draft = page.locator("#qa-wrapper textarea");
+  await draft.fill("Unsaved");
+  await page.locator("#qa-wrapper form button").focus();
+  await page.locator("#qa-wrapper aside").evaluate(el => el.remove());
+  await simulateRead();
+  await expect(draft).toHaveValue("Unsaved");
+  expect(await renders()).toBe(0);
+  await page.mouse.down();
+  try {
+    await page.locator("#qa-wrapper form").evaluate(el => el.reset());
+    await simulateRead();
+    expect(await renders()).toBe(0);
+  } finally {
+    await page.mouse.up();
+  }
+  expect(await page.evaluate(() => window.footballScienceOverlayStability.hasActiveWork())).toBe(false);
+  await expect.poll(renders).toBe(1);
+});
+
 test("platform overlays keep their scroll position across rerenders", async ({ page }) => {
   await waitForPlatform(page);
 

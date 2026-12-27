@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { bindPlatformGlobalRuntimeEvents } from "../src/core/platform-global-runtime-bindings.mjs";
+import { createCentralAppStateReloadService } from "../src/core/central-app-state-reload-service.mjs";
+import { defaultHubState } from "../src/core/workspace-defaults.mjs";
 
 function readProjectFile(relativePath) {
   return readFileSync(new URL(`../${relativePath}`, import.meta.url), "utf8");
@@ -205,6 +207,48 @@ test("popup refresh protection covers same-scope notifications but never a chang
   documentRef.dispatch("close");
   win.dispatch("storage", { key: "players" });
   expect(calls).toEqual(["flush", "render"]);
+});
+
+test("same-scope events coalesce while editing in every workspace; changes of access bypass the guard", () => {
+  const workspaces = new Set([...defaultHubState.workspaces.map(item => item.id), "season-review", "game-simulator", "lift"]);
+  for (const activeWorkspaceId of workspaces) {
+    const user = { id: "account", role: "admin", teamId: "one", status: "active" };
+    let busy = true, renders = 0;
+    const render = () => { renders++; };
+    const win = createEventHub({ footballScienceOverlayStability: { hasActiveWork: () => busy } });
+    const documentRef = createEventHub({ querySelectorAll: () => [] });
+    const deps = {
+      win, documentRef, getCurrentPlatformUser: () => user, getHubState: () => ({ activeWorkspaceId }),
+      getCentralStateBridge: () => ({ isHydrated: () => true, getReadScope: () => "account" }),
+      renderWorkspaceChrome: render, renderDashboardCards: render, renderPlayerProfilesWorkspace: render,
+      renderMedicalTeamWorkspace: render, renderScoutingWorkspace: render, renderTransferRoomWorkspace: render,
+      syncTransferRoomLinkedState: render, reloadSetPiecesRoomFromStorage: render,
+      playerProfilesStorageKey: "players", scoutingStorageKey: "scouting", transferRoomStorageKey: "transfer",
+      setPiecesRoomStorageKey: "pieces", dashboardTaskStorageKey: "tasks",
+      isDataSafetyProtectedStorageKey: key => key === "pieces",
+    };
+    const service = createCentralAppStateReloadService(deps);
+    bindPlatformGlobalRuntimeEvents({ ...deps, ...service });
+    renders = 0;
+    win.dispatch("platform:user-change");
+    win.dispatch("footballscience:central-state-partial");
+    const keys = { home: "tasks", "medical-team": "players", "player-profiles": "players",
+      scouting: "scouting", "transfer-room": "transfer", "set-pieces-room": "pieces" };
+    if (keys[activeWorkspaceId]) win.dispatch("storage", { key: keys[activeWorkspaceId], newValue: "{}" });
+    documentRef.dispatch("close");
+    expect(renders, activeWorkspaceId).toBe(0);
+    expect(service.isCentralizedAppStateReloadPending()).toBe(true);
+    busy = false;
+    documentRef.dispatch("close");
+    documentRef.dispatch("close");
+    expect(renders, activeWorkspaceId).toBe(activeWorkspaceId === "set-pieces-room" ? 2 : 1);
+    expect(service.isCentralizedAppStateReloadPending()).toBe(false);
+    busy = true;
+    renders = 0;
+    user.teamId = "two";
+    win.dispatch("platform:user-change");
+    expect(renders, activeWorkspaceId).toBeGreaterThan(0);
+  }
 });
 
 test("platform global runtime bindings reconcile state when central hydration finished before binding", () => {

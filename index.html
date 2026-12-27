@@ -1241,10 +1241,11 @@
         const entry = "./app.js" + versionQuery;
 
         let checking = false;
-        // A dialog can open or staff can enter Medical while a check is in flight.
-        // Leave the working session intact until the next check outside Medical.
+        // Only replace an idle Home page. Recheck after fetching: a workspace or
+        // an editor may have opened while the build check was in flight.
         const deferUpdate = () => document.documentElement.classList.contains("is-video-analysis-fs-player-code-mode")
-          || document.body.dataset.activeWorkspace === "medical-team"
+          || document.body.dataset.activeWorkspace !== "home"
+          || window.footballScienceOverlayStability?.hasActiveWork?.()
           || window.footballScienceOverlayStability?.hasActiveOverlay?.()
           || document.querySelector("dialog[data-storage-health][data-archive-review][open]");
         async function checkForUpdate() {

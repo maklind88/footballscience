@@ -163,8 +163,14 @@ export function bindWeekReview(board, options, win) {
     }
   }
 
-  win?.addEventListener?.("platform:user-change", () => {
-    for (const section of board?.querySelectorAll?.("[data-week-focus]") || []) reset(section);
+  win?.addEventListener?.("platform:user-change", event => {
+    const user = event.detail?.user;
+    const currentUser = win.platformAuthStore?.getCurrentUser?.();
+    const confirmed = user?.id && user.id === currentUser?.id && user.role === currentUser.role &&
+      user.status === currentUser.status && user.status !== "paused";
+    for (const section of board?.querySelectorAll?.("[data-week-focus]") || []) {
+      if (!confirmed || !options.focusPlanner?.isCurrentFor?.(section)) reset(section);
+    }
   });
   return {
     reset,

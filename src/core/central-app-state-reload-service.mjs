@@ -15,6 +15,9 @@ export function createCentralAppStateReloadService(deps = {}) {
   } = deps;
 
   let reloadPending = false;
+  let setPiecesPending = false;
+  let pendingObserver = null;
+  let pendingCheck = null;
   let refreshTimer = null;
   let lastRefreshAt = 0;
   let lastRefreshAttemptAt = 0;
@@ -90,20 +93,24 @@ export function createCentralAppStateReloadService(deps = {}) {
     return nextState;
   }
 
-  function reloadCentralizedAppStateFromStorage() {
+  function reloadCentralizedAppStateFromStorage({ refreshSetPieces = true } = {}) {
+    // A controller reload stops playback and clears undo. Background reads
+    // unrelated to Set Pieces must not trigger it.
+    const reloadBoard = refreshSetPieces || setPiecesPending;
+    setCentralizedAppStateReloadPending(false);
     if (call("getCurrentPlatformUser") && getHubState()?.activeWorkspaceId === "session-planner") {
       call("syncSelectedSessionPlannerBlockFieldsFromDom");
     }
     const wasReloading = win.__footballScienceCentralReloading;
     win.__footballScienceCentralReloading = true;
     try {
-      return applyCentralizedAppStateFromStorage();
+      return applyCentralizedAppStateFromStorage(reloadBoard);
     } finally {
       win.__footballScienceCentralReloading = wasReloading;
     }
   }
 
-  function applyCentralizedAppStateFromStorage() {
+  function applyCentralizedAppStateFromStorage(reloadBoard) {
     const currentUser = call("getCurrentPlatformUser");
     if (!currentUser) {
       lastSessionPlannerReloadKey = "";
@@ -133,7 +140,7 @@ export function createCentralAppStateReloadService(deps = {}) {
     call("setTransferRoomState", call("readTransferRoomState"));
     call("setSessionPlannerState", readSessionPlannerStatePreservingUiSelection(previousSessionPlannerSelection));
     call("setSessionPlannerExerciseLibrary", call("readSessionPlannerExerciseLibrary"));
-    if (previousWorkspaceId === "set-pieces-room") call("reloadSetPiecesRoomFromStorage");
+    if (reloadBoard && previousWorkspaceId === "set-pieces-room") call("reloadSetPiecesRoomFromStorage");
     call("syncGameSimulatorSavedSequencesFromStorage");
     call("queueSessionPlannerSnapshotRecovery");
     // Identical acknowledged revisions must not rebuild the coach's current view.
@@ -147,7 +154,7 @@ export function createCentralAppStateReloadService(deps = {}) {
 
   function shouldDeferCentralizedAppStateReload() {
     const activeElement = documentRef.activeElement;
-    if (call("isEditableKeyboardTarget", activeElement)) {
+    if (win.footballScienceOverlayStability?.hasActiveWork?.() || call("isEditableKeyboardTarget", activeElement)) {
       return true;
     }
     if (hasActivePlatformOverlay({ document: documentRef, rootSelectors: overlayRootSelectors, win })) {
@@ -179,24 +186,46 @@ export function createCentralAppStateReloadService(deps = {}) {
     );
   }
 
-  function setCentralizedAppStateReloadPending(isPending = true) {
+  function setCentralizedAppStateReloadPending(isPending = true, { refreshSetPieces = false } = {}) {
     reloadPending = Boolean(isPending);
+    setPiecesPending = reloadPending && (setPiecesPending || refreshSetPieces);
+    if (!reloadPending) {
+      pendingObserver?.disconnect();
+      pendingObserver = null;
+      if (pendingCheck !== null) clearTimeoutRef(pendingCheck);
+      pendingCheck = null;
+      return;
+    }
+    // Custom dialogs can disappear without close, focusout or pointerup.
+    // Observe only while a refresh is queued, and coalesce DOM churn.
+    if (pendingObserver || !win.MutationObserver || !documentRef.body) return;
+    pendingObserver = new win.MutationObserver(() => {
+      if (pendingCheck !== null) return;
+      pendingCheck = setTimeoutRef(() => {
+        pendingCheck = null;
+        flushDeferredCentralizedAppStateReload();
+      }, 180);
+    });
+    pendingObserver.observe(documentRef.body, {
+      childList: true, subtree: true, attributes: true,
+      attributeFilter: ["open", "hidden", "aria-expanded", "class", "style"],
+    });
   }
 
   function requestCentralizedAppStateReload() {
     if (!call("getCurrentPlatformUser")) {
+      setCentralizedAppStateReloadPending(false);
       return;
     }
     if (shouldDeferCentralizedAppStateReload()) {
-      reloadPending = true;
+      setCentralizedAppStateReloadPending();
       return;
     }
-    reloadPending = false;
-    reloadCentralizedAppStateFromStorage();
+    reloadCentralizedAppStateFromStorage({ refreshSetPieces: false });
   }
 
   function flushDeferredCentralizedAppStateReload() {
-    if (!reloadPending || shouldDeferCentralizedAppStateReload()) {
+    if (!reloadPending) {
       return;
     }
     requestCentralizedAppStateReload();

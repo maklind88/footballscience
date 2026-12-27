@@ -176,6 +176,18 @@ test("deployment checks wait for both native and workspace dialogs, even when a 
   expect(documents()).toBe(1);
   expect(reads).toBe(2);
   await page.evaluate(() => document.querySelector(".medical-modal-layer").remove());
+  await page.evaluate(() => {
+    const form = document.createElement("form");
+    form.id = "work-in-progress";
+    form.innerHTML = '<textarea aria-label="Unsubmitted text"></textarea><button type="button">Preview</button>';
+    document.body.append(form);
+  });
+  await page.getByLabel("Unsubmitted text").fill("Still editing");
+  await page.locator("#work-in-progress button").focus();
+  await check();
+  await expect(page.getByLabel("Unsubmitted text")).toHaveValue("Still editing");
+  expect(reads).toBe(2);
+  await page.evaluate(() => document.getElementById("work-in-progress").remove());
   await check();
   await page.waitForURL(url => url.searchParams.get("_build") === buildId);
   await expectHome(page, buildId);
@@ -183,7 +195,8 @@ test("deployment checks wait for both native and workspace dialogs, even when a 
   expect(reads).toBe(4);
 });
 
-test("Medical Room stays open across deployments until the user leaves", async ({ page }) => {
+for (const workspace of ["medical-team", "schedule", "periodization"]) {
+test(workspace + " stays open across deployments until the user returns to Home", async ({ page }) => {
   const { documents } = await prepareStartup(page);
   let reads = 0, release;
   const gate = new Promise(resolve => { release = resolve; });
@@ -200,8 +213,8 @@ test("Medical Room stays open across deployments until the user leaves", async (
   try {
     await check();
     await expect.poll(() => reads).toBe(2);
-    await page.locator('#workspaceList [data-open-workspace="medical-team"]').click();
-    await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "medical-team");
+    await page.locator('#workspaceList [data-open-workspace="' + workspace + '"]').click();
+    await expect(page.locator("body")).toHaveAttribute("data-active-workspace", workspace);
   } finally {
     release();
   }
@@ -219,6 +232,8 @@ test("Medical Room stays open across deployments until the user leaves", async (
   await expectHome(page, "dpl_Next");
   expect(documents()).toBe(2);
 });
+
+}
 
 test("a config outage does not block session restore or turn a cached build into a reload", async ({ page }) => {
   const { documents } = await prepareStartup(page);

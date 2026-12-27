@@ -224,7 +224,7 @@ test("central app-state reload service owns reload and refresh bodies outside ap
   expect(runtimeSource).not.toContain("let centralizedAppStateReloadPending = false");
   expect(runtimeSource).not.toContain("function refreshCentralStateFromSource(reason = \"refresh\", options = {})");
   expect(runtimeSource).not.toContain("function reloadCentralizedAppStateFromStorage(...args)");
-  expect(serviceSource).toContain("function reloadCentralizedAppStateFromStorage()");
+  expect(serviceSource).toContain("function reloadCentralizedAppStateFromStorage({ refreshSetPieces = true } = {})");
   expect(serviceSource).toContain("function refreshCentralStateFromSource(reason = \"refresh\", options = {})");
 });
 
@@ -295,6 +295,14 @@ test("background sync cannot change the coach's Sessions day while another modul
 test("central reload refreshes the active Set Pieces controller from shared storage", () => {
   const { calls, service, state } = createHarness({ activeWorkspaceId: "set-pieces-room" });
 
+  service.requestCentralizedAppStateReload();
+  expect(calls).not.toContain("set-pieces-reload");
+  service.setCentralizedAppStateReloadPending(true, { refreshSetPieces: true });
+  service.setCentralizedAppStateReloadPending(true);
+  service.flushDeferredCentralizedAppStateReload();
+  service.requestCentralizedAppStateReload();
+  expect(calls.filter(item => item === "set-pieces-reload")).toHaveLength(1);
+  calls.length = 0;
   service.reloadCentralizedAppStateFromStorage();
 
   expect(calls).toContain("set-pieces-reload");

@@ -17,8 +17,10 @@ declare
   player uuid := gen_random_uuid();
   teammate uuid := gen_random_uuid();
   today date := (statement_timestamp() at time zone 'America/New_York')::date;
-  lift jsonb := jsonb_build_object('id',gen_random_uuid(),'name','Split squat','sets',3,'reps','6 / side');
-  other_lift jsonb := jsonb_build_object('id',gen_random_uuid(),'name','Calf raise','sets',2,'reps','8','load','20 kg','rest','45 s');
+  lift jsonb := jsonb_build_object('id',gen_random_uuid(),'name','Split squat','sets',3,'reps','6 / side',
+    'media',jsonb_build_object('kind','youtube','id','QaSample_X1'));
+  other_lift jsonb := jsonb_build_object('id',gen_random_uuid(),'name','Calf raise','sets',2,'reps','8','load','20 kg','rest','45 s',
+    'media',jsonb_build_object('kind','video','id',gen_random_uuid(),'teamId',team));
   plan jsonb := jsonb_build_object('action','publish','day',today,'revision',0,
     'title','Strength','note',E'First line\nSecond line','exercises',jsonb_build_array(lift,other_lift));
   response jsonb := jsonb_build_object('action','complete','day',today,'revision',2,'exerciseId',other_lift->>'id');
@@ -81,6 +83,8 @@ begin
   exception when invalid_parameter_value then null; end;
 
   foreach bad in array array[
+    jsonb_set(plan,'{exercises,0,media,id}','"bad"'), jsonb_set(plan,'{exercises,1,media,id}','"../file"'),
+    jsonb_set(plan,'{exercises,1,media,url}','"injected"'), jsonb_set(plan,'{exercises,0,media}','null'),
     plan - 'revision',plan - 'day',plan - 'exercises',plan || '{"revision":-1}',
     plan || jsonb_build_object('day',today-1),plan || jsonb_build_object('day',today+2),
     plan || '{"exercises":[]}',plan || jsonb_build_object('exercises',jsonb_build_array(lift,lift)),
@@ -94,6 +98,11 @@ begin
     exception when invalid_parameter_value then null; end;
   end loop;
 
+  begin
+    perform public.performance_lift_access(staff,team,'a',today,today,'staff',
+      jsonb_set(plan,'{exercises,1,media,teamId}',to_jsonb(other_team)));
+    raise exception 'Other team media accepted';
+  exception when check_violation then null; end;
   result := public.performance_lift_access(staff,team,'unlinked',today,today,'staff',plan);
   assert result='{"unlinked":true}'::jsonb;
   result := public.performance_lift_access(staff,team,'unlinked',today,today,'staff',plan || '{"action":"draft"}');
@@ -132,6 +141,7 @@ begin
   end loop;
   result := public.performance_lift_access(player,null,'a',today,today,'player',response);
   assert result#>>'{sessions,0,exercises,0,done}'='false' and result#>>'{sessions,0,exercises,1,done}'='true';
+  assert result#>'{sessions,0,exercises,1,media}'=other_lift->'media';
   assert result#>>'{sessions,0,revision}'='3';
   result := public.performance_lift_access(player,null,'a',today,today,'player',response || '{"action":"undo"}');
   assert result='{"conflict":true}'::jsonb;

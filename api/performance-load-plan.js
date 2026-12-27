@@ -155,7 +155,7 @@ function createPerformanceLoadPlanHandler({
   readActor = getCurrentActor, readScope = resolvePlatformActorScope, resolveTeam = resolvePerformanceTeam,
   readSources = readPerformanceSources, rpc = callPerformanceRpc, readActuals, readGpsSnapshots = readPublishedGpsSnapshots,
   registerRpc = callCheckinRpc, gpsTestRpc = callCheckinRpc, homeTestStore,
-  liftRpc, liftToday,
+  liftRpc, liftToday, liftMedia,
   checkins = handleStaffCheckins, readBodyReports = callCheckinRpc, readBodyPolicy = readMedicalWellnessPolicy,
   readMedicalActivities = readPerformanceActivities,
   readHistoryRoster = () => readPerformanceRoster(undefined, { squadOnly: true }),
@@ -188,7 +188,7 @@ function createPerformanceLoadPlanHandler({
       }
       if (view === "lift") {
         return handleStaffLift(req, res, { actor, params, readScope, resolveTeam,
-          readRoster: readHistoryRoster, rpc: liftRpc, today: liftToday });
+          readRoster: readHistoryRoster, rpc: liftRpc, today: liftToday, store: liftMedia });
       }
       if (view === "wellness-body-reports" || view === "wellness-body-heatmap") {
         return readMedicalWellness(req, res, { actor, params, readScope, resolveTeam, readBodyReports, readBodyPolicy,

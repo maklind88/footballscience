@@ -126,6 +126,16 @@ export function handleScoutingComparisonInput(event, deps = {}) {
 }
 
 export function handleScoutingComparisonChange(event, deps = {}) {
+  if (event.target.matches?.("[data-save-comparison-list]")) {
+    const result = deps.addComparedPlayers(event.target.value);
+    if (result.changed) {
+      const root = deps.getWorkspaceRoot();
+      const status = root.querySelector("[data-scouting-compare-status]");
+      if (status) status.textContent = `Added ${result.count} to list`;
+      root.querySelector("[data-save-comparison-list]")?.focus({ preventScroll: true });
+    }
+    return true;
+  }
   const target = event.target;
   if (target.matches("[data-comparison-source]")) {
     setComparisonSource(deps.ensureState(), target.value);
@@ -280,6 +290,9 @@ export function renderScoutingComparisonWorkspace(deps = {}) {
   const { rows, summary } = buildMetrics(players, visibleMetrics, deps);
   const canEdit = deps.canEdit();
   const solo = players.length === 1;
+  const destinations = canEdit && players.length >= 2 ? (state.lists || []).map((list) => ({
+    ...list, complete: players.every((player) => list.recordIds.includes(player.id)),
+  })) : [];
   const table = players.length ? `
     <div class="scouting-compare-results">
       ${solo ? `<section class="scouting-compare-preview" aria-label="Selected player">
@@ -303,6 +316,10 @@ export function renderScoutingComparisonWorkspace(deps = {}) {
     <header class="scouting-compare-heading">
       <h2>Compare players <small aria-label="${players.length} of 4 players">${players.length} / 4</small></h2>
       ${renderComparisonMetrics(options, lab.metricIds, deps)}
+      ${destinations.length ? `<select data-save-comparison-list aria-label="Add compared players to list" ${destinations.every((list) => list.complete) ? "disabled" : ""}>
+        <option value="" selected disabled>${destinations.every((list) => list.complete) ? "In all lists" : "Add to list"}</option>
+        ${destinations.map((list) => `<option value="${deps.escapeHtml(list.id)}" ${list.complete ? "disabled" : ""}>${deps.escapeHtml(list.name)}${list.complete ? " (saved)" : ""}</option>`).join("")}
+      </select>` : ""}
       ${players.length >= 2 && canEdit ? '<button type="button" class="scouting-secondary-button" data-draft-scouting-comparison-report>Draft report</button>' : ""}
     </header>
     <div class="scouting-compare-workspace${!players.length || !canEdit ? " is-single" : ""}">

@@ -9,6 +9,10 @@ export { renderScoutingDatabaseWorkspace } from "./scouting-database-view.mjs";
 export function handleScoutingDatabaseClick(event, deps = {}) {
   if (handleScoutingCountryPickerClick(event, deps)) return true;
   const target = event.target;
+  if (target.closest("[data-scouting-restore-search]")) {
+    deps.restorePreviousSearch();
+    return true;
+  }
   const clearSearchTrigger = target.closest("[data-scouting-clear-search]");
   if (clearSearchTrigger) {
     event.preventDefault();

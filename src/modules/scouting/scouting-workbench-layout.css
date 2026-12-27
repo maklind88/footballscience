@@ -1,7 +1,8 @@
 /* Product-grade Scouting composition. Keeps data and interaction contracts intact. */
 #scoutingWorkspace {
   --scout-product-row: 58px;
-  --scout-product-ease: 140ms ease;
+  --scout-product-ease: 100ms ease;
+  --scout-heading-size: 20px;
   --scout-control-hover: var(--fs-button-bg-hover);
 }
 
@@ -186,6 +187,47 @@
   border-block-end-color: var(--fs-control-action);
   background: transparent;
   color: var(--fs-control-action);
+}
+
+#scoutingWorkspace .scouting-workbench .scouting-tab .scouting-list-icon {
+  color: inherit;
+  flex-shrink: 0;
+}
+
+#scoutingWorkspace .scouting-workbench :is(.scouting-my-team-summary, .scouting-shadow-summary,
+  .scouting-database-results-title, .scouting-section-head, .scouting-compare-heading, .scouting-reports-list-head) h2 {
+  margin-block: 0;
+  font-size: var(--scout-heading-size);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: 0;
+  color: var(--scout-strong);
+}
+
+#scoutingWorkspace .scouting-workbench :is(button, summary, select, input, textarea):focus-visible {
+  outline: 2px solid var(--fs-control-action);
+  outline-offset: 2px;
+}
+
+#scoutingWorkspace .scouting-workbench :is(.scouting-record-grid, .scouting-squad-board dl, .scouting-comparison-table-row, time) {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 660px) {
+  #scoutingWorkspace { --scout-heading-size: 17px; }
+  #scoutingWorkspace .scouting-workbench :is(input[type="text"], input[type="search"], textarea) {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #scoutingWorkspace { --scout-product-ease: 0s; }
+  #scoutingWorkspace .scouting-workbench * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
 
 #scoutingWorkspace .scouting-workbench .scouting-tab:focus-visible {

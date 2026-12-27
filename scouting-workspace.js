@@ -1,5 +1,7 @@
 import { portraitSource } from "./src/core/player-portrait.mjs";
 import { openReportDialog } from "./src/modules/scouting/scouting-report-builder.mjs";
+import { listIcon } from "./src/modules/scouting/scouting-list-icons.mjs";
+import { captureComparison } from "./src/modules/scouting/scouting-comparison-evidence.mjs";
 import {
   getScoutingReportRecommendationOptions,
   normalizeScoutingReport,
@@ -141,7 +143,8 @@ let scoutingRecordIdLookupCache = new Map();
 let scoutingRecordNameLookupCache = new Map();
 let scoutingRecordPersonLookupCache = new Map();
 let scoutingKnownRecordLookupCache = new Map();
-let scoutingKnownRecordLookupFingerprint = "";
+let scoutingKnownRecordsPage = null;
+let scoutingIndexedRecordsPage = null;
 let scoutingRecordLookupFingerprint = "";
 let scoutingShadowFavoriteSearchQuery = "";
 let scoutingReportsExpandedPanels = new Set();
@@ -157,7 +160,6 @@ let scoutingComparisonCandidatesOpen = false;
 let scoutingComparisonPlayerSearchQuery = "";
 let scoutingLeagueQualityCache = new Map();
 let scoutingDeferredTabSurfaceRenderId = 0;
-const scoutingDeferredTabSurfaceDelayMs = 240;
 let scoutingFilteredDatabaseCache = {
   key: "",
   records: [],
@@ -1075,7 +1077,19 @@ function setScoutingContext(context) {
   scoutingStatusOptions = context.scoutingStatusOptions || scoutingStatusFallbackOptions;
   scoutingPriorityOptions = context.scoutingPriorityOptions || scoutingPriorityFallbackOptions;
 }
+// A synchronous render reads one hydrated workspace. Never retain it between events.
+let renderingScoutingState = null;
+function withScoutingRenderState(render) {
+  if (renderingScoutingState) return render(renderingScoutingState);
+  renderingScoutingState = ensureScoutingState();
+  try {
+    return render(renderingScoutingState);
+  } finally {
+    renderingScoutingState = null;
+  }
+}
 function ensureScoutingState() {
+  if (renderingScoutingState) return renderingScoutingState;
   const state = activeContext.ensureState();
   hydrateScoutingDurableState(state);
   return state;
@@ -2092,15 +2106,16 @@ const ui = {
   },
 };
 function getScoutingDatabase() {
-  const activeFilters = normalizeScoutingDatabaseFilters(ensureScoutingState().databaseFilters);
-  const selectedSource = activeFilters.source;
+  // This runs for every metric lookup. Only source and segment affect database selection.
+  const activeFilters = ensureScoutingState().databaseFilters || {};
+  const selectedSource = scoutingDatabaseSourcePolicy.normalizeFilterSource(activeFilters.source);
   const activeDatabase = window.__footballScienceScoutingDatabase;
   if (selectedSource === "fsdb") {
     const databaseSegment = normalizeFootballScienceDbGenderSegment(activeDatabase?.page?.genderSegment);
     if (
       scoutingDatabaseSourcePolicy.isFootballScienceDbDatabase(activeDatabase) &&
-      activeFilters.fsdbGenderSegment &&
-      databaseSegment === activeFilters.fsdbGenderSegment &&
+      databaseSegment &&
+      databaseSegment === normalizeFootballScienceDbGenderSegment(activeFilters.fsdbGenderSegment || activeFilters.genderSegment) &&
       Array.isArray(activeDatabase.records) &&
       Array.isArray(activeDatabase.metrics)
     ) {
@@ -3693,13 +3708,6 @@ function renderScoutingPitchRecordMenu(record, slot, recordId) {
     </details>
   `;
 }
-function renderScoutingPitchRecordProfileButton(record, recordId) {
-  return `
-    <button type="button" class="scouting-my-team-spider-menu scouting-shadow-profile-trigger" data-open-scouting-record="${escapeHtml(recordId)}" aria-label="Open profile for ${escapeHtml(getScoutingRecordName(record))}">
-      ◎
-    </button>
-  `;
-}
 function renderScoutingPitchRecordCard(record, options = {}) {
   const recordId = getScoutingRecordId(record);
   const slot = options.slot || null;
@@ -3714,9 +3722,9 @@ function renderScoutingPitchRecordCard(record, options = {}) {
         <button type="button" class="scouting-shadow-player-name" data-open-scouting-record="${escapeHtml(recordId)}" title="${escapeHtml(getScoutingRecordName(record))}">
           ${escapeHtml(getScoutingRecordName(record))}
         </button>
-        <em>${escapeHtml(getScoutingRecordBestRoleLabel(record) || getScoutingRecordPosition(record) || "Best role pending")}</em>
+        <em>${escapeHtml([getScoutingRecordTeam(record), getScoutingRecordSeason(record)].filter(Boolean).join(" / ") || getScoutingRecordPosition(record))}</em>
       </div>
-      ${renderScoutingPitchRecordProfileButton(record, recordId)}
+      ${renderScoutingComparePick(recordId, getScoutingRecordName(record), true)}
       ${slot ? renderScoutingPitchRecordMenu(record, slot, recordId) : ""}
     </article>
   `;
@@ -4496,10 +4504,10 @@ function getScoutingRecordLookupFingerprint(database = getScoutingDatabase()) {
 }
 function ensureScoutingRecordLookupsReady() {
   const database = getScoutingDatabase();
+  if (scoutingRecordLookupFingerprint && database?.records === scoutingIndexedRecordsPage) return;
   const fingerprint = getScoutingRecordLookupFingerprint(database);
-  if (!fingerprint || fingerprint === scoutingRecordLookupFingerprint) {
-    return;
-  }
+  scoutingIndexedRecordsPage = database?.records;
+  scoutingFilteredDatabaseCache.key = "";
   const records = Array.isArray(database?.records) ? database.records : [];
   const nextIdLookup = new Map();
   const nextNameLookup = new Map();
@@ -5868,28 +5876,14 @@ function getScoutingRecordById(recordId) {
 }
 function rememberScoutingDatabaseRecords(database = {}) {
   const records = Array.isArray(database.records) ? database.records : [];
-  if (!records.length) {
-    return;
-  }
-  const firstId = normalizeScoutingText(records[0]?.[scoutingRecordIndex.id], 160);
-  const lastId = normalizeScoutingText(records[records.length - 1]?.[scoutingRecordIndex.id], 160);
-  const fingerprint = [
-    normalizeScoutingText(database.source, 40),
-    normalizeScoutingText(database.importedAt, 60),
-    records.length,
-    firstId,
-    lastId,
-  ].join("|");
-  if (fingerprint && fingerprint === scoutingKnownRecordLookupFingerprint) {
-    return;
-  }
+  if (!records.length || records === scoutingKnownRecordsPage) return;
   for (const record of records) {
     const id = getScoutingRecordId(record);
     if (id) {
       scoutingKnownRecordLookupCache.set(id, record);
     }
   }
-  scoutingKnownRecordLookupFingerprint = fingerprint;
+  scoutingKnownRecordsPage = records;
 }
 function getScoutingRecordsForPlayer(record) {
   const profile = scoutingApiProfileService.getCacheEntry(getScoutingRecordId(record))?.profile;
@@ -6829,7 +6823,7 @@ function renderScoutingRoleSpiderSummary(record, template = [], metricRows = [])
   `;
 }
 function renderScoutingTabButton(tab) {
-  const icons = { "my-team": "player-profiles", "shadow-xi": "game-model", database: "scouting", lists: "gameplan", comparison: "transfer-room", reports: "analysis-room" };
+  const icons = { "my-team": "users", database: "search", lists: "list", comparison: "chart", reports: "file-text" };
   const state = ensureScoutingState();
   const active = state.activeTab === tab.id;
   const count = tab.id === "comparison" ? getScoutingComparisonLab(state).playerIds.filter(Boolean).length : 0;
@@ -6845,7 +6839,7 @@ function renderScoutingTabButton(tab) {
       ${tab.id === "comparison" ? 'aria-label="Compare"' : ""}
       tabindex="${active ? "0" : "-1"}"
     >
-      ${getTopIconSvg(icons[tab.id])}${escapeHtml(tab.label)}${tab.id === "comparison" ? `<span class="scouting-compare-count" data-scouting-compare-count aria-hidden="true" ${count ? "" : "hidden"}>${count}</span>` : ""}
+      ${icons[tab.id] ? listIcon(icons[tab.id]) : getTopIconSvg("game-model")}${escapeHtml(tab.label)}${tab.id === "comparison" ? `<span class="scouting-compare-count" data-scouting-compare-count aria-hidden="true" ${count ? "" : "hidden"}>${count}</span>` : ""}
     </button>
   `;
 }
@@ -7531,47 +7525,8 @@ function clearScoutingCompareSet() {
   updateScoutingCompareControls();
 }
 function createScoutingCompareSetReport() {
-  if (!canEditScoutingWorkspace()) {
-    return;
-  }
-  const state = ensureScoutingState();
-  const records = getScoutingCompareRecordIds(state).map(getScoutingRecordById).filter(Boolean);
-  if (!records.length) {
-    return;
-  }
-  const rows = records
-    .map((record) => {
-      const intelligence = getScoutingIntelligenceProfile(record, state);
-      const market = getScoutingMarketIntelligence(record, state);
-      const topDriver = intelligence.signal.drivers?.[0];
-      return `${getScoutingRecordName(record)}: ${intelligence.roleLabel}, role fit P${intelligence.roleFitScore || "n/a"}, ${intelligence.confidence.label} ${intelligence.confidence.score}/99, risk ${intelligence.risk.label}, top driver ${topDriver ? `${topDriver.label} P${topDriver.percentile}` : "n/a"}, ${formatScoutingNumber(getScoutingRecordMinutes(record))} minutes, market ${market.segment}.`;
-    })
-    .join(" ");
-  const leader = [...records]
-    .map((record) => ({ record, fit: getScoutingRoleFitScore(record), confidence: getScoutingIntelligenceProfile(record, state).confidence.score }))
-    .sort((a, b) => (b.fit || 0) - (a.fit || 0) || (b.confidence || 0) - (a.confidence || 0))[0];
-  state.activeTab = "reports";
-  createScoutingReport({
-    title: `Compare set memo: ${records.map(getScoutingRecordName).slice(0, 3).join(" vs ")}`,
-    type: "player",
-    summary: normalizeScoutingText(
-      [
-        `Comparison set generated from scouting player database. Players: ${records.map(getScoutingRecordName).join(", ")}.`,
-        leader ? `Current leader: ${getScoutingRecordName(leader.record)} with role fit P${leader.fit || "n/a"} and confidence ${leader.confidence || "n/a"}/99.` : "",
-        rows,
-        "Decision prompt: validate the leader live/video, check due diligence gaps, and decide whether the value case belongs in Shadow XI or active pipeline.",
-      ].join(" "),
-      1200
-    ),
-    recommendation: leader?.fit >= 82 ? "shortlist" : "monitor",
-    confidence: leader?.confidence >= 82 ? 4 : 3,
-    technical: leader?.fit ? Math.max(2, Math.min(5, Math.round(leader.fit / 20))) : 3,
-    tactical: leader?.fit ? Math.max(2, Math.min(5, Math.round(leader.fit / 20))) : 3,
-    physical: 3,
-    psychological: 3,
-    scoutType: "Compare set",
-    createdAt: new Date().toISOString(),
-  });
+  const records = getScoutingCompareRecordIds(ensureScoutingState()).map(getScoutingRecordById);
+  if (records.length && records.every(Boolean)) openScoutingRecordDraft(records);
 }
 function renderScoutingCompareSetMatrix(records = [], state = ensureScoutingState()) {
   const rows = records
@@ -8298,7 +8253,7 @@ function renderScoutingRecordQuickPanel(record, state = ensureScoutingState()) {
       </article>
       <article class="scouting-record-quick-actions">
         <button type="button" class="scouting-secondary-button" data-open-scouting-record="${escapeHtml(recordId)}">Open full profile</button>
-        <button type="button" class="scouting-primary-button" data-create-scouting-profile-report="${escapeHtml(recordId)}">Pipeline + report</button>
+        <button type="button" class="scouting-primary-button" data-create-scouting-profile-report="${escapeHtml(recordId)}">Draft report</button>
         <button type="button" class="scouting-secondary-button" data-toggle-scouting-record-compare="${escapeHtml(recordId)}">
           ${isScoutingRecordInCompareSet(recordId, state) ? "Remove compare" : "Add compare"}
         </button>
@@ -8391,51 +8346,17 @@ function getScoutingMarketInfo(recordId, state = ensureScoutingState()) {
 function saveScoutingMarketInfo(recordId, patch = {}) {
   return getScoutingProfileActions().saveMarketInfo(recordId, patch);
 }
+function openScoutingRecordDraft(records) {
+  const recordId = records.length === 1 ? getScoutingRecordId(records[0]) : "";
+  const summary = records.map((record) => [
+    getScoutingRecordName(record), getScoutingRecordTeam(record), getScoutingRecordSeason(record),
+    getScoutingRecordPosition(record), record[scoutingRecordIndex.minutes] != null && record[scoutingRecordIndex.minutes] !== "" ? `${getScoutingRecordMinutes(record)} min` : "",
+  ].filter(Boolean).join(", ")).join("; ");
+  openScoutingReportBuilder({ recordId, title: records.map(getScoutingRecordName).join(" vs "), summary });
+}
 function createScoutingReportForRecord(recordId) {
-  if (!canEditScoutingWorkspace()) {
-    return;
-  }
-  const state = ensureScoutingState();
   const record = getScoutingRecordById(recordId);
-  if (!record) {
-    return;
-  }
-  const normalizedRecordId = getScoutingRecordId(record);
-  const now = new Date().toISOString();
-  let target = findScoutingTargetByRecordId(normalizedRecordId, state);
-  if (!target) {
-    const matchingSlot = scoutingShadowSlots.find((slot) => {
-      const tokens = getScoutingPositionTokens(record);
-      return tokens.includes(slot.position) || tokens.includes(slot.label);
-    });
-    target = createScoutingTarget(record, {
-      status: "monitoring",
-      priority: (getScoutingRoleFitScore(record) || 0) >= 82 ? "high" : "normal",
-      slotId: matchingSlot?.id || getSelectedScoutingShadowSlotId(state),
-      notes: "Auto-created from scouting profile report draft.",
-      createdAt: now,
-      updatedAt: now,
-    });
-    state.targets = [target, ...getScoutingTargets(state)];
-    touchScoutingIntelligenceCache();
-  }
-  const roleFit = getScoutingRoleFitScore(record);
-  state.selectedRecordId = normalizedRecordId;
-  state.profileTab = "reports";
-  createScoutingReport({
-    title: `${getScoutingRecordName(record)} recruitment report`,
-    type: "player",
-    targetId: target.id,
-    summary: getScoutingProfileReportDraft(record, state),
-    recommendation: Number.isFinite(roleFit) && roleFit >= 82 ? "sign" : Number.isFinite(roleFit) && roleFit >= 70 ? "shortlist" : "monitor",
-    confidence: Number.isFinite(roleFit) && roleFit >= 82 ? 4 : 3,
-    technical: Number.isFinite(roleFit) ? Math.max(2, Math.min(5, Math.round(roleFit / 20))) : 3,
-    tactical: Number.isFinite(roleFit) ? Math.max(2, Math.min(5, Math.round(roleFit / 20))) : 3,
-    physical: getScoutingRecordMinutes(record) >= 1800 ? 4 : 3,
-    psychological: 3,
-    scoutType: "Auto draft",
-    createdAt: now,
-  });
+  if (record && canEditScoutingWorkspace()) openScoutingRecordDraft([record]);
 }
 function renderScoutingMarketIntelligencePanel(record, state) {
   const market = getScoutingMarketIntelligence(record, state);
@@ -8542,11 +8463,10 @@ function renderScoutingMarketIntelligencePanel(record, state) {
       <article class="scouting-report-builder">
         <div>
           <span>Scout report builder</span>
-          <strong>Generate recruitment memo</strong>
-          <p>Creates a player report draft from role-fit, trend, market lens and due-diligence checklist.</p>
+          <strong>Recruitment memo</strong>
         </div>
         <button type="button" class="scouting-primary-button" data-create-scouting-profile-report="${escapeHtml(recordId)}">
-          Add to pipeline + report draft
+          Draft report
         </button>
       </article>
     </section>
@@ -8732,15 +8652,15 @@ function renderScoutingProfileNavigation(record) {
 function renderScoutingProfileReportsTab(record, state) {
   const recordId = getScoutingRecordId(record);
   const target = findScoutingTargetByRecordId(recordId, state);
-  const reports = getScoutingReports(state).filter((report) => report.targetId && target?.id === report.targetId);
+  const reports = getScoutingReportsForTarget(target?.id, state, recordId);
   const canEdit = canEditScoutingWorkspace();
   return `
     <section class="scouting-profile-reports">
       <article class="scouting-report-builder is-profile-report-builder">
         <div>
           <span>Scout report builder</span>
-          <strong>${escapeHtml(target ? "Update recruitment memo" : "Create first recruitment memo")}</strong>
-          <p>${escapeHtml(target ? "Uses pipeline status, market file, role-fit and season trend." : "Creates a pipeline target first, then saves the recruitment memo.")}</p>
+          <strong>${escapeHtml(getScoutingRecordName(record))}</strong>
+          <p>${escapeHtml([getScoutingRecordTeam(record), getScoutingRecordSeason(record)].filter(Boolean).join(" / "))}</p>
         </div>
         <button type="button" class="scouting-primary-button" data-create-scouting-profile-report="${escapeHtml(recordId)}" ${canEdit ? "" : "disabled"}>
           Create report draft
@@ -8766,12 +8686,8 @@ function renderScoutingProfileReportsTab(record, state) {
                           <span>${escapeHtml(new Date(report.createdAt).toLocaleDateString("en-US"))}</span>
                         </div>
                         <div class="scouting-report-scoreline">
-                          <span>${escapeHtml(report.recommendation || "monitor")}</span>
-                          <span>Confidence ${escapeHtml(report.confidence || 3)}/5</span>
-                          <span>Tec ${escapeHtml(report.technical || 3)}</span>
-                          <span>Tac ${escapeHtml(report.tactical || 3)}</span>
-                          <span>Phy ${escapeHtml(report.physical || 3)}</span>
-                          <span>Psy ${escapeHtml(report.psychological || 3)}</span>
+                          <span>${escapeHtml(report.recommendation === "pending" ? "Not assessed" : report.recommendation)}</span>
+                          ${["confidence", "technical", "tactical", "physical", "psychological"].filter((key) => report[key]).map((key) => `<span>${key} ${escapeHtml(report[key])}/5</span>`).join("")}
                         </div>
                         <p class="scouting-fit-line">${escapeHtml(report.summary || "No summary")}</p>
                         ${canEdit ? `<button type="button" class="scouting-secondary-button" data-delete-scouting-report="${escapeHtml(report.id)}">Delete report</button>` : ""}
@@ -9221,12 +9137,45 @@ function renderScoutingComparisonRadarOverlay(playerRecords, metricItems = []) {
     </section>
   `;
 }
-function getScoutingReportsForTarget(targetId, state = ensureScoutingState()) {
+function getScoutingReportsForTarget(targetId, state = ensureScoutingState(), recordId = "") {
   const id = normalizeScoutingText(targetId, 120);
-  return getScoutingReports(state).filter((report) => normalizeScoutingText(report.targetId, 120) === id);
+  return getScoutingReports(state).filter((report) =>
+    report.recordId && recordId ? report.recordId === recordId : id && report.targetId === id
+  );
 }
 function selectScoutingShadowSlot(slotId) {
   return getScoutingShadowXiActions().selectSlot(slotId);
+}
+// One return point per current scouting session, never part of shared team data.
+let scoutingPreviousSearch = null;
+function getScoutingSearchScope() {
+  return JSON.stringify([getScoutingConfirmationScope(), getScoutingDurableScopeKey()]);
+}
+function startScoutingRoleSearch(state, slot) {
+  const previous = normalizeScoutingDatabaseFilters(state.databaseFilters);
+  if (isScoutingDatabaseLoading()) clearScoutingDatabaseLoadState();
+  cancelScoutingDatabaseLiveSearch();
+  setScoutingDatabaseSearchDraft(null);
+  const scope = getScoutingSearchScope();
+  if (scoutingPreviousSearch?.scope !== scope) scoutingPreviousSearch = { scope, filters: previous };
+  scoutingFilteredDatabaseCache.key = "";
+  return normalizeScoutingDatabaseFilters({
+    ...resetAllScoutingDatabaseFilters(previous),
+    position: slot.label,
+    season: previous.season,
+  });
+}
+function restoreScoutingPreviousSearch() {
+  if (scoutingPreviousSearch?.scope !== getScoutingSearchScope()) return;
+  const state = ensureScoutingState();
+  const { filters } = scoutingPreviousSearch;
+  scoutingPreviousSearch = null;
+  cancelScoutingDatabaseLiveSearch();
+  setScoutingDatabaseSearchDraft(null);
+  preferredScoutingShadowSlotId = "";
+  state.shadowXi.selectedSlotId = "";
+  applyScoutingDatabaseFilterReset(filters);
+  ui.scoutingWorkspace?.querySelector("[data-scouting-database-search-input]")?.focus({ preventScroll: true });
 }
 function clearScoutingShadowSlotSelection() {
   return getScoutingShadowXiActions().clearSlotSelection();
@@ -9479,99 +9428,17 @@ function isScoutingDatabaseLoading() {
 function setScoutingDatabaseAdvancedMode(enabled) {
   return getScoutingDatabaseActions().setAdvancedMode(enabled);
 }
-function renderScoutingRecordCard(record, options = {}) {
-  const lightweight = Boolean(options.lightweight);
-  const compactRow = options.compactMode === true || (lightweight && !isScoutingDatabaseAdvancedMode());
+function renderScoutingPlayerMenu(record, compactRow) {
   const state = ensureScoutingState();
   const recordId = getScoutingRecordId(record);
   const canSendToTransferRoom = canSendScoutingRecordToTransferRoom();
-  const filters = normalizeScoutingDatabaseFilters(state.databaseFilters);
   const selectedSlotId = getSelectedScoutingShadowSlotId(state);
   const selectedSlot = getScoutingShadowSlot(selectedSlotId);
   const inSelectedSlot = selectedSlotId ? getScoutingShadowSlotRecordIds(selectedSlotId, state).includes(recordId) : false;
-  const age = getScoutingRecordAge(record);
   const favorite = isScoutingRecordFavorited(recordId);
-  const roleProfileId = normalizeScoutingRoleProfileId(filters.roleProfileId, "all");
-  const signalMode = filters.signalMode || "all";
-  const metricId = filters.metricId || "all";
-  const roleFitMin = Number(filters.roleFitMin);
-  const roleFloorMin = Number(filters.roleFloorMin);
-  const metricMin = Number(filters.metricMin);
-  const shouldComputeFullSignal = !compactRow && (
-    state.databaseFilters.sortMetricId === "role-fit" ||
-    roleProfileId !== "all" ||
-    (Number.isFinite(roleFitMin) && roleFitMin > 0) ||
-    (Number.isFinite(roleFloorMin) && roleFloorMin > 0) ||
-    ["priority", "decision-ready", "breakout", "value"].includes(signalMode) ||
-    (metricId !== "all" && Number.isFinite(metricMin) && metricMin > 0)
-  );
-  const recommendation = shouldComputeFullSignal
-    ? getScoutingIntelligenceProfile(record, state, roleProfileId || "").recommendation
-    : {
-        score: null,
-        label: "No signal",
-        detail: "Open profile for full scouting recommendation and risk details.",
-      };
   const inCompareSet = isScoutingRecordInCompareSet(recordId, state);
   const isExpanded = normalizeScoutingText(state.databaseExpandedRecordId, 160) === recordId;
-  const position = getScoutingRecordOverviewPosition(record);
-  const team = getScoutingRecordTeam(record) || "No club";
-  const nationality = compactRow ? null : getScoutingRecordNationalityMeta(record);
-  const countries = compactRow ? getScoutingDatabaseCountries(
-    getScoutingRecordPassportCountry(record), getScoutingRecordBirthCountry(record), getScoutingCountryCode
-  ) : null;
-  const ageDisplay = Number.isFinite(age) && age > 0 ? `${formatScoutingNumber(age)} yrs` : "-";
-  const season = getScoutingRecordSeason(record) || "-";
-  const rawMinutes = record?.[scoutingRecordIndex.minutes];
-  const minutes = rawMinutes == null || rawMinutes === "" ? "-" : formatScoutingNumber(getScoutingRecordMinutes(record), "-");
-  const recommendationTone = getScoutingRecommendationTone(recommendation.label);
-  const recommendationText = recommendation.label || "No signal";
   return `
-    <article class="scouting-record-card${compactRow ? " is-discovery-row" : ""}${isExpanded ? " is-expanded" : ""}" data-scouting-record-row="${escapeHtml(recordId)}" ${compactRow ? "" : 'tabindex="0" role="button"'}>
-      <div class="scouting-record-avatar-shell">
-        ${renderScoutingRecordAvatar(record)}
-        ${compactRow
-          ? ""
-          : `<div class="scouting-record-mini-radar-popover" role="img" aria-label="Player role spider" data-scouting-mini-radar-shell="${escapeHtml(recordId)}">
-              <span class="scouting-mini-radar-placeholder" aria-hidden="true">◌</span>
-            </div>`}
-      </div>
-      <div class="scouting-record-name-cell">
-        <button type="button" class="scouting-record-name-button" data-open-scouting-record="${escapeHtml(recordId)}">
-          <strong>${escapeHtml(getScoutingRecordName(record))}</strong>
-        </button>
-        ${compactRow ? `<span class="scouting-record-mobile-context">${escapeHtml([team, season !== "-" ? season : ""].filter(Boolean).join(" / "))}</span>` : ""}
-        ${renderFootballScienceDbReadinessLine(record)}
-      </div>
-      ${compactRow ? `<div class="scouting-record-country-cell">${renderScoutingDatabaseCountries(countries, escapeHtml)}</div>` : ""}
-      <div class="scouting-record-table-cell scouting-record-position"><span>${escapeHtml(position)}</span></div>
-      <div class="scouting-record-table-cell scouting-record-age">${escapeHtml(ageDisplay)}</div>
-      <div class="scouting-record-table-cell scouting-record-club">${escapeHtml(team)}</div>
-      ${compactRow ? `
-      <div class="scouting-record-table-cell scouting-record-season">${escapeHtml(season)}</div>
-      <div class="scouting-record-table-cell scouting-record-minutes" aria-label="${escapeHtml(`${minutes} minutes`)}">${escapeHtml(minutes)}<span aria-hidden="true"> min</span></div>
-      ` : `<div class="scouting-record-table-cell scouting-record-nationality" title="${escapeHtml(nationality.label)}">
-        ${nationality.flag ? `<span class="scouting-record-flag" aria-hidden="true">${escapeHtml(nationality.flag)}</span>` : `<span class="scouting-record-flag is-empty" aria-hidden="true"></span>`}
-        <span>${escapeHtml(nationality.code)}</span>
-      </div>`}
-      ${compactRow ? "" : `<div class="scouting-record-card-meta-cell scouting-record-best-role" data-scouting-mini-radar-shell="${escapeHtml(recordId)}" tabindex="0">
-        <span><i aria-hidden="true">◌</i> Best role</span>
-        <strong data-scouting-radar-role-label>Role analysis</strong>
-        <div class="scouting-record-mini-radar-popover is-role-popover" role="img" aria-label="Player best-role spider">
-          <span class="scouting-mini-radar-placeholder" aria-hidden="true">◌</span>
-        </div>
-      </div>
-      <div class="scouting-record-card-meta-cell scouting-record-card-recommendation">
-        <span>Recommendation</span>
-        <strong class="scouting-record-card-recommendation-badge is-${escapeHtml(recommendationTone)}" title="${escapeHtml(
-    `${recommendationText}${recommendation.score ? ` · ${recommendation.score}` : ""} · ${recommendation.detail || ""}`
-  )}">
-          ${escapeHtml(recommendationText)}
-        </strong>
-      </div>`}
-      <div class="scouting-record-actions">
-        <details class="scouting-record-more-menu" data-scouting-record-more-menu="${escapeHtml(recordId)}" ${scoutingOpenRecordActionMenuId === recordId ? "open" : ""}>
-          <summary data-toggle-scouting-record-more-menu="${escapeHtml(recordId)}" aria-label="More actions for ${escapeHtml(getScoutingRecordName(record))}" title="Player actions">•••</summary>
           <div>
             ${renderScoutingComparePick(recordId, getScoutingRecordName(record), false, state, true)}
             <button type="button" class="scouting-secondary-button${favorite ? " is-active" : ""}"
@@ -9607,6 +9474,97 @@ function renderScoutingRecordCard(record, options = {}) {
                 : ""
             }
           </div>
+  `;
+}
+function renderScoutingRecordCard(record, options = {}) {
+  const lightweight = Boolean(options.lightweight);
+  const compactRow = options.compactMode === true || (lightweight && !isScoutingDatabaseAdvancedMode());
+  const state = ensureScoutingState();
+  const recordId = getScoutingRecordId(record);
+  const filters = normalizeScoutingDatabaseFilters(state.databaseFilters);
+  const age = getScoutingRecordAge(record);
+  const roleProfileId = normalizeScoutingRoleProfileId(filters.roleProfileId, "all");
+  const signalMode = filters.signalMode || "all";
+  const metricId = filters.metricId || "all";
+  const roleFitMin = Number(filters.roleFitMin);
+  const roleFloorMin = Number(filters.roleFloorMin);
+  const metricMin = Number(filters.metricMin);
+  const shouldComputeFullSignal = !compactRow && (
+    state.databaseFilters.sortMetricId === "role-fit" ||
+    roleProfileId !== "all" ||
+    (Number.isFinite(roleFitMin) && roleFitMin > 0) ||
+    (Number.isFinite(roleFloorMin) && roleFloorMin > 0) ||
+    ["priority", "decision-ready", "breakout", "value"].includes(signalMode) ||
+    (metricId !== "all" && Number.isFinite(metricMin) && metricMin > 0)
+  );
+  const recommendation = shouldComputeFullSignal
+    ? getScoutingIntelligenceProfile(record, state, roleProfileId || "").recommendation
+    : {
+        score: null,
+        label: "No signal",
+        detail: "Open profile for full scouting recommendation and risk details.",
+      };
+  const isExpanded = normalizeScoutingText(state.databaseExpandedRecordId, 160) === recordId;
+  const position = getScoutingRecordOverviewPosition(record);
+  const team = getScoutingRecordTeam(record) || "No club";
+  const nationality = compactRow ? null : getScoutingRecordNationalityMeta(record);
+  const countries = compactRow ? getScoutingDatabaseCountries(
+    getScoutingRecordPassportCountry(record), getScoutingRecordBirthCountry(record), getScoutingCountryCode
+  ) : null;
+  const ageDisplay = Number.isFinite(age) && age > 0 ? `${formatScoutingNumber(age)} yrs` : "-";
+  const season = getScoutingRecordSeason(record) || "-";
+  const rawMinutes = record?.[scoutingRecordIndex.minutes];
+  const minutes = rawMinutes == null || rawMinutes === "" ? "-" : formatScoutingNumber(getScoutingRecordMinutes(record), "-");
+  const recommendationTone = getScoutingRecommendationTone(recommendation.label);
+  const recommendationText = recommendation.label || "No signal";
+  return `
+    <article class="scouting-record-card${compactRow ? " is-discovery-row" : ""}${isExpanded ? " is-expanded" : ""}" data-scouting-record-row="${escapeHtml(recordId)}" ${compactRow ? "" : 'tabindex="0" role="button"'}>
+      <div class="scouting-record-avatar-shell">
+        ${renderScoutingRecordAvatar(record)}
+        ${compactRow
+          ? ""
+          : `<div class="scouting-record-mini-radar-popover" role="img" aria-label="Player role spider" data-scouting-mini-radar-shell="${escapeHtml(recordId)}">
+              <span class="scouting-mini-radar-placeholder" aria-hidden="true">◌</span>
+            </div>`}
+      </div>
+      <div class="scouting-record-name-cell">
+        <button type="button" class="scouting-record-name-button" data-open-scouting-record="${escapeHtml(recordId)}">
+          <strong>${escapeHtml(getScoutingRecordName(record))}</strong>
+        </button>
+        ${compactRow ? `<span class="scouting-record-mobile-context">${escapeHtml([team, season !== "-" ? season : "", ageDisplay !== "-" ? ageDisplay : ""].filter(Boolean).join(" / "))}</span>` : ""}
+        ${compactRow ? renderScoutingSortFact(record, filters.sortMetricId) : ""}
+        ${renderFootballScienceDbReadinessLine(record)}
+      </div>
+      ${compactRow ? `<div class="scouting-record-country-cell">${renderScoutingDatabaseCountries(countries, escapeHtml)}</div>` : ""}
+      <div class="scouting-record-table-cell scouting-record-position"><span>${escapeHtml(position)}</span></div>
+      <div class="scouting-record-table-cell scouting-record-age">${escapeHtml(ageDisplay)}</div>
+      <div class="scouting-record-table-cell scouting-record-club">${escapeHtml(team)}</div>
+      ${compactRow ? `
+      <div class="scouting-record-table-cell scouting-record-season">${escapeHtml(season)}</div>
+      <div class="scouting-record-table-cell scouting-record-minutes" aria-label="${escapeHtml(`${minutes} minutes`)}">${escapeHtml(minutes)}<span aria-hidden="true"> min</span></div>
+      ` : `<div class="scouting-record-table-cell scouting-record-nationality" title="${escapeHtml(nationality.label)}">
+        ${nationality.flag ? `<span class="scouting-record-flag" aria-hidden="true">${escapeHtml(nationality.flag)}</span>` : `<span class="scouting-record-flag is-empty" aria-hidden="true"></span>`}
+        <span>${escapeHtml(nationality.code)}</span>
+      </div>`}
+      ${compactRow ? "" : `<div class="scouting-record-card-meta-cell scouting-record-best-role" data-scouting-mini-radar-shell="${escapeHtml(recordId)}" tabindex="0">
+        <span><i aria-hidden="true">◌</i> Best role</span>
+        <strong data-scouting-radar-role-label>Role analysis</strong>
+        <div class="scouting-record-mini-radar-popover is-role-popover" role="img" aria-label="Player best-role spider">
+          <span class="scouting-mini-radar-placeholder" aria-hidden="true">◌</span>
+        </div>
+      </div>
+      <div class="scouting-record-card-meta-cell scouting-record-card-recommendation">
+        <span>Recommendation</span>
+        <strong class="scouting-record-card-recommendation-badge is-${escapeHtml(recommendationTone)}" title="${escapeHtml(
+    `${recommendationText}${recommendation.score ? ` · ${recommendation.score}` : ""} · ${recommendation.detail || ""}`
+  )}">
+          ${escapeHtml(recommendationText)}
+        </strong>
+      </div>`}
+      <div class="scouting-record-actions">
+        <details class="scouting-record-more-menu" data-scouting-record-more-menu="${escapeHtml(recordId)}" ${scoutingOpenRecordActionMenuId === recordId ? "open" : ""}>
+          <summary data-toggle-scouting-record-more-menu="${escapeHtml(recordId)}" aria-label="More actions for ${escapeHtml(getScoutingRecordName(record))}" title="Player actions">${listIcon("ellipsis")}</summary>
+          ${scoutingOpenRecordActionMenuId === recordId ? renderScoutingPlayerMenu(record, compactRow) : ""}
         </details>
       </div>
       ${isExpanded ? renderScoutingRecordQuickPanel(record, state) : ""}
@@ -9705,10 +9663,10 @@ function renderScoutingUniversalSearch() {
           data-scouting-clear-search
           aria-label="Clear player search"
           ${searchValue ? "" : "hidden"}
-        >×</button>
+        >${listIcon("x")}</button>
       </div>
       <button type="submit" class="scouting-primary-button scouting-search-submit" aria-label="Search player database" title="Search player database">
-        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+        ${listIcon("search")}
       </button>
       <span class="scouting-sr-only" role="status" aria-live="polite" data-scouting-search-status>${isLoading ? "Loading players" : ""}</span>
     </form>
@@ -9729,15 +9687,18 @@ function renderScoutingAdvancedFiltersButton(filters) {
   const count = getScoutingAdvancedFilterCount(filters);
   return `<button type="button" class="scouting-filter-toggle scouting-database-filter-trigger${open ? " is-open" : ""}"
     data-toggle-scouting-advanced-filters aria-label="Advanced filters" aria-controls="scouting-database-advanced-filters" aria-expanded="${open}">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10m-7 5h4"/></svg>
+    ${listIcon("sliders")}
     <span>Filters${count ? ` (${count})` : ""}</span>
   </button>`;
 }
-function renderScoutingDatabaseControls() {
-  const state = ensureScoutingState();
-  const filters = normalizeScoutingDatabaseFilters(state.databaseFilters);
-  const options = getScoutingDatabaseOptions();
-  const countries = options.countries || [];
+function renderScoutingSortFact(record, sortId) {
+  if (!sortId || ["minutes", "age", "role-fit"].includes(sortId)) return "";
+  const metric = getScoutingMetric(sortId);
+  if (!metric) return "";
+  const value = sortId === "matches" ? getScoutingComparisonFact(record, sortId) : getScoutingMetricValue(record, sortId);
+  return `<small class="scouting-sort-fact">${escapeHtml(metric.label)} <b>${Number.isFinite(value) ? escapeHtml(formatScoutingNumber(value)) : "N/A"}</b></small>`;
+}
+function renderScoutingAdvancedFields(filters) {
   const metricOptions = getScoutingMetricOptions();
   const selectedMetricIds = Array.isArray(filters.metricIds) && filters.metricIds.length
     ? filters.metricIds
@@ -9748,7 +9709,6 @@ function renderScoutingDatabaseControls() {
   const selectedMetricSummary = selectedMetricLabels.length > 2
     ? `${selectedMetricLabels.slice(0, 2).join(", ")} +${selectedMetricLabels.length - 2}`
     : selectedMetricLabels.join(", ");
-  const advancedFiltersOpen = getScoutingAdvancedDatabaseFiltersOpen();
   const metricFilterOpen = getScoutingDatabaseMetricFilterOpen();
   const metricFilterInputValue = getScoutingDatabaseMetricFilterQuery();
   const metricFilterQuery = metricFilterInputValue.toLowerCase();
@@ -9766,46 +9726,6 @@ function renderScoutingDatabaseControls() {
   const hasRoleFitFloor = Number(filters.roleFitMin) > 0;
   const hasRoleFloor = Number(filters.roleFloorMin) > 0;
   return `
-    <div class="scouting-database-controls">
-      <div class="scouting-database-quick-filters${advancedFiltersOpen ? " is-open" : ""}">
-        <label>
-          <span>League</span>
-          <select data-scouting-filter="league">
-            <option value="all">All leagues</option>
-            ${options.leagues.map((league) => `<option value="${escapeHtml(league)}" ${filters.league === league ? "selected" : ""}>${escapeHtml(league)}</option>`).join("")}
-          </select>
-        </label>
-        <label>
-          <span>Team</span>
-          <input
-            type="search"
-            value="${escapeHtml(filters.team === "all" ? "" : filters.team)}"
-            list="scouting-team-filter-options"
-            placeholder="Search team"
-            autocomplete="off"
-            spellcheck="false"
-            data-scouting-filter="team"
-            data-scouting-team-filter
-          />
-          <datalist id="scouting-team-filter-options" data-scouting-team-filter-options></datalist>
-        </label>
-        <label>
-          <span>Position</span>
-          <select data-scouting-filter="position">
-            <option value="all">All positions</option>
-            ${options.positions.map((position) => `<option value="${escapeHtml(position)}" ${filters.position === position ? "selected" : ""}>${escapeHtml(position)}</option>`).join("")}
-          </select>
-        </label>
-        <label>
-          <span>Season</span>
-          <select data-scouting-filter="season">
-            <option value="all">All seasons</option>
-            ${options.seasons.map((season) => `<option value="${escapeHtml(season)}" ${filters.season === season ? "selected" : ""}>${escapeHtml(season)}</option>`).join("")}
-          </select>
-        </label>
-        ${filters.source !== "fsdb" ? renderScoutingCountryPicker(countries, filters.countries, escapeHtml) : ""}
-      </div>
-      <div id="scouting-database-advanced-filters" class="scouting-database-advanced-filters${advancedFiltersOpen ? " is-open" : ""}" ${advancedFiltersOpen ? "" : "hidden"}>
         <div class="scouting-database-mode-inline">
           <span>Display mode</span>
           <button type="button" class="scouting-filter-toggle${isScoutingDatabaseAdvancedMode() ? " is-open" : ""}" data-toggle-scouting-database-mode aria-pressed="${isScoutingDatabaseAdvancedMode() ? "true" : "false"}">
@@ -9908,12 +9828,56 @@ function renderScoutingDatabaseControls() {
           <span>Min role floor</span>
           ${renderScoutingRangeFilter({ field: "roleFloorMin", value: roleFloorValue, min: 1, max: 99, step: 1, ariaLabel: "Minimum role floor percentile", active: hasRoleFloor })}
         </label>
+  `;
+}
+function renderScoutingDatabaseControls() {
+  const state = ensureScoutingState();
+  const filters = normalizeScoutingDatabaseFilters(state.databaseFilters);
+  const options = getScoutingDatabaseOptions();
+  const countries = options.countries || [];
+  const advancedFiltersOpen = getScoutingAdvancedDatabaseFiltersOpen();
+  return `
+    <div class="scouting-database-controls">
+      <div class="scouting-database-quick-filters${advancedFiltersOpen ? " is-open" : ""}">
         <label>
-          <span>Sort by</span>
-          <select data-scouting-filter="sortMetricId">
-            ${[{ id: "role-fit", label: "Role fit" }, ...metricOptions].map((metric) => `<option value="${escapeHtml(metric.id)}" ${filters.sortMetricId === metric.id ? "selected" : ""}>${escapeHtml(metric.label)}</option>`).join("")}
+          <span>League</span>
+          <select data-scouting-filter="league">
+            <option value="all">All leagues</option>
+            ${options.leagues.map((league) => `<option value="${escapeHtml(league)}" ${filters.league === league ? "selected" : ""}>${escapeHtml(league)}</option>`).join("")}
           </select>
         </label>
+        <label>
+          <span>Team</span>
+          <input
+            type="search"
+            value="${escapeHtml(filters.team === "all" ? "" : filters.team)}"
+            list="scouting-team-filter-options"
+            placeholder="Search team"
+            autocomplete="off"
+            spellcheck="false"
+            data-scouting-filter="team"
+            data-scouting-team-filter
+          />
+          <datalist id="scouting-team-filter-options" data-scouting-team-filter-options></datalist>
+        </label>
+        <label>
+          <span>Position</span>
+          <select data-scouting-filter="position">
+            <option value="all">All positions</option>
+            ${options.positions.map((position) => `<option value="${escapeHtml(position)}" ${filters.position === position ? "selected" : ""}>${escapeHtml(position)}</option>`).join("")}
+          </select>
+        </label>
+        <label>
+          <span>Season</span>
+          <select data-scouting-filter="season">
+            <option value="all">All seasons</option>
+            ${options.seasons.map((season) => `<option value="${escapeHtml(season)}" ${filters.season === season ? "selected" : ""}>${escapeHtml(season)}</option>`).join("")}
+          </select>
+        </label>
+        ${filters.source !== "fsdb" ? renderScoutingCountryPicker(countries, filters.countries, escapeHtml) : ""}
+      </div>
+      <div id="scouting-database-advanced-filters" class="scouting-database-advanced-filters${advancedFiltersOpen ? " is-open" : ""}" ${advancedFiltersOpen ? "" : "hidden"}>
+        ${advancedFiltersOpen ? renderScoutingAdvancedFields(filters) : ""}
       </div>
     </div>
   `;
@@ -10524,7 +10488,7 @@ function renderFootballScienceDbQualityPanel() {
   `;
 }
 function getScoutingDatabaseResultsMarkup() {
-  return scoutingDatabaseResultsService.getResultsMarkup();
+  return withScoutingRenderState(() => scoutingDatabaseResultsService.getResultsMarkup());
 }
 function renderScoutingTargetCard(target) {
   const canEdit = canEditScoutingWorkspace();
@@ -10898,6 +10862,8 @@ function renderScoutingRoleModelsOverlay() {
 function openScoutingReportBuilder(seed = {}) {
   if (!canEditScoutingWorkspace()) return;
   openReportDialog(ui.scoutingWorkspace, {
+    owner: ensureScoutingState(),
+    scope: getScoutingSearchScope(),
     targets: getScoutingTargets(),
     recommendations: getScoutingReportRecommendationOptions(),
     escapeHtml,
@@ -10908,8 +10874,15 @@ function openScoutingComparisonReportBuilder() {
   const ids = getScoutingComparisonLab().playerIds.filter(Boolean);
   const records = ids.map((id) => getScoutingRecordById(id));
   if (ids.length < 2 || records.some((record) => !record)) return;
+  const comparison = captureComparison(records, getScoutingComparisonLab().metricIds, {
+    id: getScoutingRecordId, name: getScoutingRecordName, season: getScoutingRecordSeason,
+    team: getScoutingRecordTeam, metric: getScoutingMetric, fact: getScoutingComparisonFact,
+    value: getScoutingMetricValue, percentile: getScoutingComparisonPercentile,
+    benchmark: getScoutingActiveBenchmarkMode(), format: formatScoutingNumber,
+  });
+  if (!comparison) return;
   setScoutingActiveTab("reports");
-  openScoutingReportBuilder({ title: records.map(getScoutingRecordName).join(" vs ") });
+  openScoutingReportBuilder({ title: records.map(getScoutingRecordName).join(" vs "), comparison });
 }
 function expandScoutingReportsPanel(panelId) {
   return getScoutingReportsActions().expandPanel(panelId);
@@ -11095,7 +11068,9 @@ function renderScoutingFuturePanel(type) {
   `;
 }
 function renderScoutingProfileModal(options = {}) {
-  const state = ensureScoutingState();
+  return withScoutingRenderState((state) => renderScoutingProfileMarkup(state, options));
+}
+function renderScoutingProfileMarkup(state, options) {
   const record = getScoutingStoredPlayerRecord(state.selectedRecordId, state);
   if (!record) {
     return "";
@@ -11271,7 +11246,7 @@ function renderScoutingProfileModal(options = {}) {
                     <button type="button" class="scouting-star-button${favorite ? " is-active" : ""}" data-toggle-scouting-favorite="${escapeHtml(recordId)}" ${canEdit ? "" : "disabled"}>${favorite ? "Favorited" : "Favorite"}</button>
                     ${renderScoutingComparePick(recordId, getScoutingRecordName(record), false, state)}
                     <button type="button" class="scouting-primary-button" data-create-scouting-profile-report="${escapeHtml(recordId)}" ${canEdit ? "" : "disabled"}>
-                      Add pipeline + report draft
+                      Draft report
                     </button>
                     <button type="button" class="scouting-secondary-button" data-send-scouting-record-to-transfer-room="${escapeHtml(recordId)}" ${canSendToTransferRoom ? "" : "disabled"}>
                       Send to Transfer Room
@@ -11323,9 +11298,18 @@ function renderScoutingProfileModal(options = {}) {
     </div>
   `;
 }
+function getScoutingComparisonFact(record, field) {
+  const value = record?.[scoutingRecordIndex[field]];
+  // Some imported seasons only provide appearances as a metric.
+  if (field === "matches" && !(Number(value) > 0)) {
+    const played = getScoutingMetricValue(record, "matches-played") ?? getScoutingMetricValue(record, "matches_played");
+    if (Number.isInteger(played) && played >= 0) return played;
+    if (getScoutingRecordMinutes(record) > 0) return null;
+  }
+  return value == null || value === "" ? null : getScoutingMetricValue(record, field);
+}
 function renderScoutingActiveContent() {
-  const state = ensureScoutingState();
-  return renderScoutingActiveContentByTab({
+  return withScoutingRenderState((state) => renderScoutingActiveContentByTab({
     activeTab: state.activeTab,
     canEdit: canEditScoutingWorkspace,
     comparisonCandidatesOpen: scoutingComparisonCandidatesOpen,
@@ -11333,16 +11317,7 @@ function renderScoutingActiveContent() {
     comparisonMetricMenuOpen: scoutingComparisonMetricMenuOpen,
     comparisonPlayerSearchQuery: scoutingComparisonPlayerSearchQuery,
     comparisonSearchCache: getScoutingComparisonSearchCache(),
-    getComparisonFact: (record, field) => {
-      const value = record?.[scoutingRecordIndex[field]];
-      // The Excel import stores appearances in "Matches played". The API can coerce an empty core field to zero.
-      if (field === "matches" && !(Number(value) > 0)) {
-        const played = getScoutingMetricValue(record, "matches-played") ?? getScoutingMetricValue(record, "matches_played");
-        if (Number.isInteger(played) && played >= 0) return played;
-        if (getScoutingRecordMinutes(record) > 0) return null;
-      }
-      return value == null || value === "" ? null : getScoutingMetricValue(record, field);
-    },
+    getComparisonFact: getScoutingComparisonFact,
     renderComparisonCountries: (record) => {
       const countries = getScoutingDatabaseCountries(
         getScoutingRecordPassportCountry(record), getScoutingRecordBirthCountry(record), getScoutingCountryCode
@@ -11408,6 +11383,7 @@ function renderScoutingActiveContent() {
     renderDatabaseControls: renderScoutingDatabaseControls,
     renderDatabaseSearch: renderScoutingUniversalSearch,
     renderDatabaseFilterBar: renderScoutingDatabaseFilterBarMarkup,
+    canRestorePreviousSearch: Boolean(scoutingPreviousSearch && scoutingPreviousSearch.scope === getScoutingSearchScope()),
     renderDatabasePagingControls: renderScoutingDatabasePagingControls,
     renderFuturePanel: renderScoutingFuturePanel,
     renderFootballScienceDbQualityPanel,
@@ -11423,7 +11399,7 @@ function renderScoutingActiveContent() {
     selectedMyTeamPlayerId: scoutingMyTeamSelectedPlayerId,
     shadowFavoriteSearchQuery: scoutingShadowFavoriteSearchQuery,
     shadowSlots: scoutingShadowSlots,
-  });
+  }));
 }
 function renderScoutingWorkspace(options = {}) {
   if (!ui.scoutingWorkspace) {
@@ -11621,13 +11597,8 @@ function scheduleScoutingTabSurfaceRender(callback) {
     setTimeout(run, 0);
     return true;
   }
-  win.requestAnimationFrame(() => {
-    win.requestAnimationFrame(() => {
-      win.requestAnimationFrame(() => {
-        win.setTimeout(run, scoutingDeferredTabSurfaceDelayMs);
-      });
-    });
-  });
+  // Coalesce rapid tab switches without holding ready results behind a timer.
+  win.requestAnimationFrame(run);
   return true;
 }
 function refreshScoutingWorkspaceSummaryMetrics() {
@@ -11860,7 +11831,7 @@ function queueScoutingDatabaseLiveSearch(value = "") {
     setScoutingDatabaseFilter("query", query);
     refreshScoutingDatabaseFilterBar();
     scheduleScoutingDatabaseFilterRefresh({ immediate: true });
-  }, 220);
+  }, 120);
   return true;
 }
 function setScoutingDatabasePageOffset(offset) {
@@ -12214,6 +12185,9 @@ function syncScoutingAdvancedDatabaseFiltersDom() {
     return false;
   }
   const isOpen = getScoutingAdvancedDatabaseFiltersOpen();
+  if (isOpen && !panel.childElementCount) {
+    panel.innerHTML = renderScoutingAdvancedFields(normalizeScoutingDatabaseFilters(ensureScoutingState().databaseFilters));
+  }
   trigger.classList.toggle("is-open", isOpen);
   trigger.setAttribute("aria-expanded", isOpen ? "true" : "false");
   quickFilters?.classList.toggle("is-open", isOpen);
@@ -12371,7 +12345,14 @@ function getScoutingShadowXiActions() {
     refreshWorkspaceAfterShadowMutation: refreshScoutingWorkspaceAfterShadowMutation,
     rememberRecordSnapshot: rememberScoutingRecordSnapshot,
     renderActiveTabSurfaceOrWorkspace: renderScoutingActiveTabSurfaceOrWorkspace,
-    setActiveTab: (tabId, options = {}) => scoutingTabController.setActiveTab(tabId, { ...options, deferStateWrite: true }),
+    startRoleSearch: startScoutingRoleSearch,
+    setActiveTab: (tabId, options = {}) => {
+      scoutingTabController.setActiveTab(tabId, { ...options, deferStateWrite: true });
+      // A warm paged database still holds the last query, not the new role.
+      if (tabId === "database" && isScoutingPagedDatabaseActive()) {
+        scheduleScoutingDatabaseRefresh({ immediate: true });
+      }
+    },
     setPreferredSlotId: (slotId) => {
       preferredScoutingShadowSlotId = slotId || "";
     },
@@ -12414,6 +12395,7 @@ function getScoutingEventDeps() {
   scoutingEventDeps = {
     addComparisonPlayer: addScoutingComparisonPlayer,
     addRecordToList: listsActions.addRecordToList,
+    addComparedPlayers: listsActions.addComparedPlayers,
     addRecordToShadow: addScoutingRecordToShadow,
     addRoleModelMetricFromPicker: addScoutingRoleModelMetricFromPicker,
     applyImportDraft: applyScoutingImportDraft,
@@ -12426,6 +12408,7 @@ function getScoutingEventDeps() {
     canEdit: canEditScoutingWorkspace,
     cancelDatabaseLiveSearch: cancelScoutingDatabaseLiveSearch,
     clearAllDatabaseFilters: clearAllScoutingDatabaseFilters,
+    restorePreviousSearch: restoreScoutingPreviousSearch,
     clearDatabaseFilterFields: clearScoutingDatabaseFilterFields,
     clearDatabaseLoadState: clearScoutingDatabaseLoadState,
     clearCompareSet: clearScoutingCompareSet,
@@ -12486,6 +12469,7 @@ function getScoutingEventDeps() {
       ui.scoutingWorkspace?.querySelector('[data-scouting-tab="comparison"]')?.focus({ preventScroll: true });
     },
     openReportBuilder: openScoutingReportBuilder,
+    getReportScope: getScoutingSearchScope,
     openRecordProfile: openScoutingRecordProfile,
     openComparisonReportBuilder: openScoutingComparisonReportBuilder,
     openRoleModels: openScoutingRoleModels,
@@ -12546,8 +12530,13 @@ function getScoutingEventDeps() {
       scoutingMyTeamSelectedPlayerId = playerId || "";
     },
     setOppositionFilters: setScoutingOppositionFilters,
-    setOpenRecordActionMenuId: (recordId) => {
+    setOpenRecordActionMenuId: (recordId, menu) => {
       scoutingOpenRecordActionMenuId = normalizeScoutingText(recordId, 160);
+      if (!scoutingOpenRecordActionMenuId || !menu) return;
+      const record = getScoutingRecordById(scoutingOpenRecordActionMenuId);
+      if (!record) return;
+      menu.querySelector(":scope > div")?.remove();
+      menu.insertAdjacentHTML("beforeend", renderScoutingPlayerMenu(record, Boolean(menu.closest(".is-discovery-row"))));
     },
     setProfileRoleProfile: setScoutingProfileRoleProfile,
     setProfileSpiderSeason: setScoutingProfileSpiderSeason,

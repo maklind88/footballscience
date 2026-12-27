@@ -62,13 +62,13 @@ export function createScoutingProfileTimelineService(deps = {}) {
         detail: [entry.outcome, entry.nextStep ? `Next: ${entry.nextStep}` : "", entry.notes].filter(Boolean).join(" / "),
       });
     });
-    if (target) {
-      (deps.getReportsForTarget?.(target.id, state) || []).forEach((report) => {
+    if (target || recordId) {
+      (deps.getReportsForTarget?.(target?.id, state, recordId) || []).forEach((report) => {
         items.push({
           date: report.createdAt,
           label: "Report",
           title: report.title || "Report created",
-          detail: `${report.recommendation || "monitor"} / confidence ${report.confidence || 3}/5`,
+          detail: [report.recommendation === "pending" ? "Not assessed" : report.recommendation, report.confidence && `confidence ${report.confidence}/5`].filter(Boolean).join(" / "),
         });
       });
     }

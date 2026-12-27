@@ -50,6 +50,8 @@ export function renderScoutingShadowXiWorkspace(deps = {}) {
   const coveredRoles = slots.filter(({ records }) => records.length > 0).length;
   const totalShadowTargets = slots.reduce((sum, { records }) => sum + records.length, 0);
   const depth = deps.squadBoardView === "depth";
+  const current = depth ? deps.getMyTeamState?.(state)?.slots : null;
+  const squad = current ? deps.getMyTeamPlayers() : [];
   return `
     <section class="scouting-shadow-layout scouting-squad-board${depth ? " is-depth" : " scouting-shadow-tactical-board"}">
       <header class="scouting-shadow-summary">
@@ -67,6 +69,8 @@ export function renderScoutingShadowXiWorkspace(deps = {}) {
         ${slots
           .map(({ slot, records }) => {
             const pitchPosition = deps.getShadowSlotPitchPosition(slot, state.shadowXi.formation);
+            const incumbents = current ? deps.normalizeMyTeamSlotPlayerIds(current[slot.id])
+              .map((id) => deps.getMyTeamPlayerById(id, squad)?.name).filter(Boolean) : [];
             return `
               <article class="scouting-shadow-slot scouting-my-team-slot${records.length ? " is-filled" : ""}${selectedSlotId === slot.id ? " is-selected" : ""}" style="--x:${pitchPosition.x}%;--y:${pitchPosition.y}%;" data-shadow-slot-role="${deps.escapeHtml(slot.id)}" data-scouting-shadow-drop-slot="${deps.escapeHtml(slot.id)}">
                 ${depth ? `
@@ -77,6 +81,7 @@ export function renderScoutingShadowXiWorkspace(deps = {}) {
                   </button>
                   <span class="scouting-shadow-depth-count">${renderScoutingSquadDepthCount(slot, records.length, "target", true, deps.escapeHtml)}</span>
                   </div>
+                  ${current ? `<p class="scouting-incumbents" title="${deps.escapeHtml(incumbents.join(", "))}">My Team &middot; ${deps.escapeHtml(incumbents[0] || "Unassigned")}${incumbents.length > 1 ? " +" + (incumbents.length - 1) : ""}</p>` : ""}
                   <div class="scouting-my-team-slot-stack scouting-shadow-stack">
                     ${
                       records.length
@@ -90,7 +95,7 @@ export function renderScoutingShadowXiWorkspace(deps = {}) {
                               `;
                             })
                             .join("")
-                        : `<p class="scouting-shadow-empty"><strong>Open role</strong></p>`
+                        : `<button type="button" class="scouting-shadow-empty scouting-flow-link" data-select-scouting-shadow-slot="${deps.escapeHtml(slot.id)}" aria-label="Search for ${deps.escapeHtml(slot.label)}"><strong>Find target</strong></button>`
                     }
                   </div>
                 </div>

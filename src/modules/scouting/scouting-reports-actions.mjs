@@ -1,4 +1,5 @@
 import { normalizeText, getActionState, nowIso, getTargets, getTargetRecordId, findTargetByRecordId } from "./scouting-action-helpers.mjs";
+import { normalizeComparison } from "./scouting-comparison-evidence.mjs";
 
 function canMutate(deps = {}) {
   return deps.canEdit?.() === true;
@@ -40,6 +41,9 @@ function normalizeReport(deps = {}, report = {}) {
     title: normalizeText(deps, report.title, 160) || "Scouting report",
     type: report.type === "opposition" ? "opposition" : "player",
     targetId: report.type === "opposition" ? "" : normalizeText(deps, report.targetId, 120),
+    recordId: report.type === "opposition" ? "" : normalizeText(deps, report.recordId, 160),
+    comparison: report.type === "opposition" ? null : normalizeComparison(report.comparison),
+    revisionOf: normalizeText(deps, report.revisionOf, 120),
     summary: normalizeText(deps, report.summary, 1200),
     recommendation: deps.normalizeReportRecommendation?.(report.recommendation) || "monitor",
     confidence: normalizeScore(deps, report.confidence, 3),

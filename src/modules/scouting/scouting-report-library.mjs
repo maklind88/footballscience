@@ -1,4 +1,5 @@
 import { listIcon } from "./scouting-list-icons.mjs";
+import { renderComparisonEvidence } from "./scouting-comparison-evidence.mjs";
 
 const reportDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 export const grades = [["technical", "Technical"], ["tactical", "Tactical"], ["physical", "Physical"], ["psychological", "Mental"]];
@@ -16,21 +17,28 @@ function reportRow(report, target, deps, editable) {
   const title = esc(report.title || "Scouting report");
   const date = new Date(report.createdAt);
   const opposition = report.type === "opposition";
+  const recordId = report.recordId || target?.recordId;
   const subject = opposition ? "Opposition" : [target?.name === report.title ? "" : target?.name || "Player", target?.club].filter(Boolean).join(" \u00b7 ");
   const recommendation = deps.reportRecommendations.find((item) => item.value === report.recommendation)?.label || "Monitor";
   return `<article class="scouting-target-card">
     <details class="scouting-report-reader" name="scouting-report-reader">
       <summary>
         ${listIcon("chevron-right")}
-        <span><strong>${title}</strong><small>${esc(subject)}</small></span>
+        <span><strong>${title}</strong><small>${report.comparison ? "Comparison" : esc(subject)}${report.revisionOf ? " &middot; Revision" : ""}</small></span>
         <span class="scouting-report-decision">${esc(recommendation)}</span>
         <time>${Number.isFinite(date.getTime()) ? esc(reportDate.format(date)) : ""}</time>
       </summary>
       <div class="scouting-report-body">
-        <small>${esc(report.scoutType)} &middot; Confidence ${esc(report.confidence)}/5</small>
+        <small>${esc(report.scoutType)}${report.confidence ? ` &middot; Confidence ${esc(report.confidence)}/5` : ""}</small>
         ${renderNotes(report.summary, esc)}
-        <dl>${grades.map(([key, label]) => `<div><dt>${label}</dt><dd>${esc(report[key])}/5</dd></div>`).join("")}</dl>
-        ${target?.recordId && !opposition ? `<button type="button" data-open-scouting-record="${esc(target.recordId)}">View player</button>` : ""}
+        ${renderComparisonEvidence(report.comparison, esc)}
+        ${report.comparison && editable ? `<button type="button" class="scouting-flow-link" data-reopen-comparison="${esc(report.id)}">Reopen in Compare</button>` : ""}
+        <dl>${grades.filter(([key]) => report[key]).map(([key, label]) => `<div><dt>${label}</dt><dd>${esc(report[key])}/5</dd></div>`).join("")}</dl>
+        ${recordId && !opposition ? `<button type="button" data-open-scouting-record="${esc(recordId)}">View player</button>` : ""}
+        <div class="scouting-report-options">
+          ${editable ? `<button type="button" class="scouting-flow-link" data-revise-scouting-report="${esc(report.id)}">New revision</button>` : ""}
+          <button type="button" class="scouting-flow-link" data-print-saved-report>Print / PDF</button>
+        </div>
       </div>
     </details>
     ${editable ? `<details class="scouting-list-menu" name="scouting-report-menu">

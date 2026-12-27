@@ -44,7 +44,7 @@ export function createScoutingShadowXiActions(deps = {}) {
     const shadowXi = getShadowXiState(state);
     deps.setPreferredSlotId?.(slot.id);
     shadowXi.selectedSlotId = slot.id;
-    state.databaseFilters = { ...state.databaseFilters, position: slot.label, offset: 0 };
+    state.databaseFilters = deps.startRoleSearch?.(state, slot) || { ...state.databaseFilters, position: slot.label, offset: 0 };
     if (typeof deps.setActiveTab === "function") {
       deps.setActiveTab("database", { state });
     } else {

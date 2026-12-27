@@ -35,6 +35,20 @@
   color: var(--scout-muted);
 }
 
+#scoutingWorkspace .scouting-comparison-studio .scouting-compare-heading [data-save-comparison-list] {
+  width: 116px;
+  padding-inline: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  appearance: auto;
+}
+@media (max-width: 540px) {
+  #scoutingWorkspace .scouting-comparison-studio .scouting-compare-heading [data-save-comparison-list] {
+    width: 100px;
+    padding-inline: 4px;
+  }
+}
+
 #scoutingWorkspace .scouting-compare-heading :is(summary, button) {
   display: flex;
   align-items: center;

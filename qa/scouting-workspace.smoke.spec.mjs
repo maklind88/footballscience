@@ -797,6 +797,25 @@ test("Scouting profile favorite and Shadow XI actions stay stable", async ({ pag
     await expect(favoriteButton).toContainText("Favorited");
   }
 
+  await profileModal.locator('[data-scouting-profile-tab="reports"]').click();
+  const create = profileModal.getByRole("button", { name: "Create report draft" });
+  await create.click();
+  const draft = page.getByRole("dialog", { name: "Create scout report" });
+  await expect(draft.getByLabel("Recommendation")).toHaveValue("pending");
+  await draft.getByLabel("Next step").fill("Second review");
+  await draft.getByRole("button", { name: "Close report builder" }).click();
+  const before = await page.evaluate(() => JSON.parse(localStorage.getItem("football-scouting-v1")));
+  expect(before.targets).toHaveLength(0);
+  expect(before.reports).toHaveLength(0);
+  await create.click();
+  await expect(draft.getByLabel("Next step")).toHaveValue("Second review");
+  await draft.getByRole("button", { name: "Save report" }).click();
+  await expect(profileModal).toContainText("Second review");
+  const after = await page.evaluate(() => JSON.parse(localStorage.getItem("football-scouting-v1")));
+  expect(after.targets).toHaveLength(0);
+  expect(after.reports[0]).toMatchObject({ recordId: before.selectedRecordId, recommendation: "pending", confidence: null });
+  await profileModal.locator('[data-scouting-profile-tab="overview"]').click();
+
   const playerActionsSummary = profileModal.locator(".scouting-profile-action-menu > summary").first();
   await expect(playerActionsSummary).toBeVisible({ timeout: 15_000 });
   await playerActionsSummary.click();
@@ -1046,7 +1065,38 @@ test("Scouting carries Database and Lists selections through Compare into a repo
   await page.getByRole("button", { name: "Draft report", exact: true }).click();
   const draft = page.getByRole("dialog", { name: "Create scout report" });
   await expect(draft.getByRole("textbox", { name: "Report title" })).toHaveValue("Athena North vs Lena Vale");
+  const evidence = draft.getByRole("region", { name: "Recorded comparison" });
+  await expect(evidence).toContainText("2026");
+  await expect(evidence).toContainText("P80");
+  await expect(draft.getByLabel("Recommendation")).toHaveValue("pending");
+  await draft.getByLabel("Assessment").fill("Watch next match");
+  await page.screenshot({ path: testInfo.outputPath("comparison-draft-mobile.png") });
   await draft.getByRole("button", { name: "Close report builder" }).click();
+  await expect(page.locator(".scouting-report-reader")).toHaveCount(0);
+  await page.locator("[data-draft-scouting-comparison-report]").click();
+  await expect(draft.getByLabel("Assessment")).toHaveValue("Watch next match");
+  await draft.getByRole("button", { name: "Save report" }).click();
+  const reader = page.locator(".scouting-report-reader").first();
+  await reader.locator("summary").first().click();
+  await expect(reader).toContainText("Not assessed");
+  await expect(reader).toContainText("P80");
+  await expect(reader).not.toContainText("3/5");
+  await reader.getByRole("button", { name: "New revision" }).click();
+  await expect(draft.getByLabel("Assessment")).toHaveValue("Watch next match");
+  await draft.getByLabel("Next step").fill("Review");
+  await draft.getByRole("button", { name: "Save revision" }).click();
+  await expect(page.locator(".scouting-report-reader")).toHaveCount(2);
+  await reader.locator("summary").first().click();
+  await reader.getByRole("button", { name: "Reopen in Compare" }).click();
+  await expect(comparison).toContainText("P80");
+  const saveToList = page.locator("[data-save-comparison-list]");
+  await saveToList.selectOption({ index: 1 });
+  await expect(saveToList).toBeDisabled();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("football-scouting-v1")));
+  expect(stored.lists[0].recordIds).toEqual(["qa-athena", "qa-lena"]);
+  expect(stored.targets).toHaveLength(0);
+  expect(stored.reports[0].revisionOf).toBe(stored.reports[1].id);
+  expect(stored.reports[0].comparison.players[0].season).toBe("2026");
   await page.getByRole("tab", { name: "Database", exact: true }).click();
   for (const name of ["Ida West", "Noor East", "Evie South"]) {
     await page.getByLabel(`More actions for ${name}`, { exact: true }).click();
@@ -1105,7 +1155,7 @@ for (const mode of ["desktop", "mobile"]) {
     test.use(mode === "mobile" ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
       : { viewport: { width: 1418, height: 756 } });
 
-    test("opens the current squad in one request and respects Clear all across tabs", async ({ page }) => {
+    test("opens the current squad in one request and respects Clear all across tabs", async ({ page }, testInfo) => {
       const team = "North Carolina Courage";
       const season = String(new Date().getFullYear());
       const requests = [];
@@ -1136,6 +1186,25 @@ for (const mode of ["desktop", "mobile"]) {
       await expect(teamInput).toHaveValue(team);
       await expect(page.locator('[data-scouting-filter="season"]')).toHaveValue(season);
       await expect(page.locator("[data-scouting-active-filter-bar]")).toContainText("Age");
+      await expect(page.locator("[data-scouting-record-grid]")).toContainText("Keeper 23");
+      await page.locator('[data-scouting-tab="shadow-xi"]').click();
+      const start = await page.evaluate(() => performance.now());
+      await page.getByRole("button", { name: "Find targets for GK", exact: true }).click();
+      await expect(page.locator("[data-scouting-record-grid]")).toContainText("Bay FC");
+      console.log("[scouting-role-search]", mode, Math.round(await page.evaluate((t) => performance.now() - t, start)));
+      expect(requests.at(-1).position).toBe("GK");
+      expect(requests.at(-1).team || "").toBe("");
+      expect(requests.at(-1).season).toBe(season);
+      await expect(teamInput).toHaveValue("");
+      const sort = page.getByRole("combobox", { name: "Sort by" });
+      await sort.selectOption("matches");
+      await expect(page.locator(".scouting-sort-fact").first()).toContainText("20");
+      expect(requests.at(-1).sortMetricId).toBe("matches");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath(`role-search-${mode}.png`) });
+      await page.getByRole("button", { name: "Restore previous search" }).click();
+      await expect(teamInput).toHaveValue(team);
+      await expect(sort).toHaveValue("minutes");
       await expect(page.locator("[data-scouting-record-grid]")).toContainText("Keeper 23");
       await page.locator("[data-scouting-clear-all-filters]").click();
       await expect(page.locator("[data-scouting-record-grid]")).toContainText("Bay FC");

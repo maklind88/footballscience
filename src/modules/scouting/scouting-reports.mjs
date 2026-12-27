@@ -1,5 +1,6 @@
 import { renderRecruitmentTools, renderReportLibrary, renderTargetPicker } from "./scouting-report-library.mjs";
-import { reportFormSummary } from "./scouting-report-builder.mjs";
+import { reportFormComparison, reportFormSummary } from "./scouting-report-builder.mjs";
+import { clearReportSession, ownsReportForm, printSavedReport, revisionSeed } from "./scouting-report-session.mjs";
 import { listIcon } from "./scouting-list-icons.mjs";
 
 export function renderScoutingReportsWorkspace(deps = {}) {
@@ -23,6 +24,31 @@ export function renderScoutingReportsWorkspace(deps = {}) {
 }
 
 export function handleScoutingReportsClick(event, deps = {}) {
+  const print = event.target.closest("[data-print-saved-report]");
+  if (print) {
+    printSavedReport(print.closest(".scouting-target-card"));
+    return true;
+  }
+  const revise = event.target.closest("[data-revise-scouting-report]");
+  if (revise) {
+    if (!deps.canEdit()) return true;
+    const report = deps.ensureState().reports.find((item) => item.id === revise.dataset.reviseScoutingReport);
+    if (report) deps.openReportBuilder(revisionSeed(report));
+    return true;
+  }
+  const reopen = event.target.closest("[data-reopen-comparison]");
+  if (reopen) {
+    if (!deps.canEdit()) return true;
+    const comparison = deps.ensureState().reports.find((item) => item.id === reopen.dataset.reopenComparison)?.comparison;
+    if (comparison) {
+      deps.setComparisonLab({
+        playerIds: comparison.players.map((item) => item.id),
+        metricIds: comparison.factsOnly ? [] : comparison.metrics.map((metric) => metric.id),
+      });
+      deps.openComparison();
+    }
+    return true;
+  }
   const target = event.target;
   const deleteContactTrigger = target.closest("[data-delete-scouting-contact]");
   if (deleteContactTrigger) {
@@ -242,13 +268,17 @@ export function handleScoutingReportsSubmit(event, deps = {}) {
   if (reportForm) {
     event.preventDefault();
     if (!deps.canEdit()) return true;
+    if (!ownsReportForm(reportForm, deps.ensureState(), deps.getReportScope())) return true;
     const summary = reportFormSummary(reportForm);
     if (summary === null) return true;
     const formData = new FormData(reportForm);
-    deps.createReport({
+    const saved = deps.createReport({
       title: formData.get("title"),
+      revisionOf: formData.get("revisionOf"),
       type: formData.get("type"),
       targetId: formData.get("targetId"),
+      recordId: formData.get("recordId"),
+      comparison: reportFormComparison(reportForm),
       summary,
       recommendation: formData.get("recommendation"),
       confidence: formData.get("confidence"),
@@ -258,6 +288,7 @@ export function handleScoutingReportsSubmit(event, deps = {}) {
       psychological: formData.get("psychological"),
       scoutType: formData.get("scoutType"),
     });
+    if (saved?.changed) clearReportSession(reportForm);
     deps.getWorkspaceRoot()?.querySelector("[data-open-scouting-report-builder]")?.focus({ preventScroll: true });
     return true;
   }

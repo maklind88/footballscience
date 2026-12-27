@@ -82,7 +82,16 @@ export function renderScoutingDatabaseWorkspace(deps = {}) {
             ${deps.renderDatabaseControls()}
             ${deps.renderDatabaseFilterBar?.(filters) || ""}
             <div class="scouting-database-result-bar">
-              <div class="scouting-result-summary" data-scouting-result-summary role="status" aria-live="polite">${deps.escapeHtml(results.summary)}</div>
+              <div class="scouting-result-context">
+                <label class="scouting-sort-field">
+                  <span>Sort by</span>
+                  <select data-scouting-filter="sortMetricId" aria-label="Sort by">
+                    ${Array.from(new Map([...(deps.getMetricOptions?.() || []), { id: "role-fit", label: "Role fit" }].map((item) => [item.id, item])).values(), (metric) => `<option value="${deps.escapeHtml(metric.id)}" ${filters.sortMetricId === metric.id ? "selected" : ""}>${deps.escapeHtml(metric.label)}</option>`).join("")}
+                  </select>
+                </label>
+                <div class="scouting-result-summary" data-scouting-result-summary role="status" aria-live="polite">${deps.escapeHtml(results.summary)}</div>
+                ${deps.canRestorePreviousSearch ? `<button type="button" class="scouting-flow-link" data-scouting-restore-search>Restore previous search</button>` : ""}
+              </div>
               <div class="scouting-database-results-actions" data-scouting-paging-slot>${deps.renderDatabasePagingControls(results.paging)}</div>
             </div>
           </section>

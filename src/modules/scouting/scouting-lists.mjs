@@ -105,6 +105,7 @@ export function renderScoutingListsWorkspace(deps = {}) {
   const canEdit = deps.canEdit();
   const selection = getSelection(state, deps);
   const { view, count, name, ids, suggested } = selection;
+  const compared = (state.comparisonLab?.playerIds || []).filter((id) => id && (suggested || !ids.includes(id)));
   const favorites = { id: "", name: "Favorites", recordIds: state.favoriteRecordIds };
   return `<section class="scouting-lists-panel">
     <div class="scouting-list-library">
@@ -132,6 +133,7 @@ export function renderScoutingListsWorkspace(deps = {}) {
             value="${deps.escapeHtml(view.query)}" maxlength="100" placeholder="Search players or clubs" />
         </label>` : ""}
       </header>
+      ${canEdit && view.id && compared.length ? `<button type="button" class="scouting-flow-link" data-add-compared="${deps.escapeHtml(view.id)}">${listIcon("list-plus")}Add ${compared.length} from Compare</button>` : ""}
       ${suggested ? '<h4 class="scouting-list-suggestions">Add from Favorites</h4>' : ""}
       <div class="scouting-list-players">${renderRows(selection, state, deps)}</div>
       <div role="status" class="scouting-sr-only" data-scouting-list-status></div>
@@ -204,6 +206,17 @@ function copyToList(trigger, deps) {
 
 export function handleScoutingListsClick(event, deps = {}) {
   const target = event.target;
+  const batch = target.closest("[data-add-compared]");
+  if (batch) {
+    const result = deps.addComparedPlayers(batch.dataset.addCompared);
+    if (result.changed) {
+      const root = deps.getWorkspaceRoot();
+      root.querySelector("#scouting-list-heading")?.focus({ preventScroll: true });
+      const status = root.querySelector("[data-scouting-list-status]");
+      if (status) status.textContent = `Added ${result.count} from Compare`;
+    }
+    return true;
+  }
   const choice = target.closest("[data-scouting-select-list]");
   if (choice) {
     if (choice.getAttribute("aria-pressed") !== "true") selectList(choice.dataset.scoutingSelectList, deps);

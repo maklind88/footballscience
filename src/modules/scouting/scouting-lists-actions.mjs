@@ -15,6 +15,23 @@ function finishWrite(deps = {}) {
 }
 
 export function createScoutingListsActions(deps = {}) {
+  function addComparedPlayers(listId) {
+    if (!canMutate(deps)) return { changed: false, status: "blocked" };
+    const state = getActionState(deps);
+    const list = state?.lists?.find((entry) => entry.id === listId);
+    if (!list) return { changed: false, status: "missing-list" };
+    const selected = new Set((state.comparisonLab?.playerIds || []).filter(Boolean).slice(0, 4));
+    const ids = [...selected].filter((id) => !list.recordIds.includes(id));
+    if (!ids.length) return { changed: false, status: "already-present" };
+    for (const id of ids.reverse()) {
+      const record = deps.getRecordById?.(id);
+      if (record) deps.rememberRecordSnapshot?.(record, state, { includeAnalysis: false });
+      addScoutingRecordIdToDecisionList(state, { recordId: id, listId });
+    }
+    finishWrite(deps);
+    return { changed: true, count: ids.length, status: "updated" };
+  }
+
   function addRecordToList(recordId, listId) {
     const perf = startActionPerformance(deps, "list.add", { recordId, listId });
     if (!canMutate(deps)) {
@@ -96,6 +113,7 @@ export function createScoutingListsActions(deps = {}) {
   }
 
   return {
+    addComparedPlayers,
     addRecordToList,
     createList,
     deleteList,

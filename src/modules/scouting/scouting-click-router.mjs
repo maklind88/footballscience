@@ -25,7 +25,7 @@ export function handleScoutingWorkspaceClick(event, deps = {}) {
   if (recordMoreMenuTrigger) {
     const menu = getClosest(recordMoreMenuTrigger, ".scouting-record-more-menu");
     const recordId = normalizeText(recordMoreMenuTrigger.dataset?.toggleScoutingRecordMoreMenu, 160);
-    deps.setOpenRecordActionMenuId?.(menu?.open ? "" : recordId);
+    deps.setOpenRecordActionMenuId?.(menu?.open ? "" : recordId, menu);
     closeRecordMoreMenus(deps.getWorkspaceRoot?.(), menu);
     return true;
   }

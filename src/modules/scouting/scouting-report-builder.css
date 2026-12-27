@@ -105,3 +105,63 @@
   #scoutingWorkspace .scouting-report-fields :is(input, select, textarea) { font-size: 16px; min-height: 44px; }
   #scoutingWorkspace .scouting-report-grades { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+#scoutingWorkspace .scouting-evidence {
+  min-width: 0;
+  max-width: 100%;
+}
+
+#scoutingWorkspace .scouting-evidence > div {
+  overflow: auto;
+  max-height: 260px;
+}
+
+#scoutingWorkspace .scouting-evidence table {
+  width: 100%;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+#scoutingWorkspace .scouting-evidence :is(td, th) {
+  min-width: 104px;
+  max-width: 188px;
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--scout-line);
+  text-align: right;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+#scoutingWorkspace .scouting-evidence th:first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: var(--scout-panel-strong);
+}
+
+#scoutingWorkspace .scouting-evidence th small {
+  display: block;
+  font-weight: 400;
+  color: var(--scout-muted);
+}
+
+#scoutingWorkspace .scouting-report-options,
+#scoutingWorkspace [data-resumed-report]:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.scouting-report-print { display: none; }
+@media print {
+  body:has(> .scouting-report-print) > :not(.scouting-report-print) { display: none !important; }
+  body:has(> .scouting-report-print) { height: auto; overflow: visible; }
+  body > .scouting-report-print { display: block; color: black; background: white; overflow-wrap: anywhere; }
+  .scouting-report-print :is(summary, strong, small, b, time) { display: block; margin-block: 8px; }
+  .scouting-report-print strong { font-size: 20pt; }
+  .scouting-report-print dl { display: flex; gap: 14pt; }
+  .scouting-report-print dd { margin: 0; }
+  .scouting-report-print table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 10pt; }
+  .scouting-report-print :is(td, th) { padding: 6pt; border-bottom: 1px solid silver; text-align: left; }
+}

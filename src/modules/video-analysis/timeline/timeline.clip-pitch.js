@@ -142,6 +142,7 @@ export function createClipPitch({dialog, video, getSourceId, refresh, signal}) {
   },{signal});
   pairs.addEventListener("change",refresh,{signal});
   reset.addEventListener("click",()=>calibrate(measuring),{signal});
+  video.addEventListener("seeking",()=>registration?.reset(),{signal});
   video.addEventListener("emptied",clear,{signal});
   signal.addEventListener("abort",clear,{once:true});
   return {

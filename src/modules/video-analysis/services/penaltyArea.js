@@ -81,7 +81,9 @@ export function penaltyPlane(frame,w,h,lines,size) {
       if(!transform) continue;
       const {arc,box}=secondary(frame,w,h,transform,x,sign,y);
       if (Math.max(arc,box)<20 || arc+box<28) continue;
-      return estimatedPlane(transform,w,h,size,"Penalty area",hit=>Math.abs(hit.xM-x)<=length/3);
+      const plane=estimatedPlane(transform,w,h,size,"Penalty area",hit=>Math.abs(hit.xM-x)<=length/3);
+      plane.stripes=[[far.a,near.a],[far.b,near.b],[far.a,far.b],[near.a,near.b]];
+      return plane;
     }
   }
   return null;

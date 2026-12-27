@@ -87,6 +87,7 @@ function extendedPlane(frame,w,h,line,top,bottom,size,stripe,x,y) {
   if (!transform) return null;
   const plane=estimatedPlane(transform,w,h,size,"Touchline",()=>true);
   plane.seed=[points[0],points[3],points[1],points[2]].map(p=>({...p,x:p.x/w,y:p.y/h}));
+  plane.stripes=[[{x,y},points[v>0?0:1]], [0,w-1].map(u=>({x:u,y:lineY(stripe,u)}))];
   return plane;
 }
 

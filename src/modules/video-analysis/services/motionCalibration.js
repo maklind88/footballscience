@@ -5,6 +5,7 @@ import { circleAxis, circleSeeds } from "./autoPitch.js";
 import { pitchLines } from "./pitchLines.js";
 import { penaltyPlane } from "./penaltyArea.js";
 import { touchlinePlane } from "./touchline.js";
+import { followPitch } from "./pitchMotion.js";
 
 export function motionLandmarks(length, width, training) {
   const mid = length/2, axis = width/2;
@@ -88,7 +89,7 @@ function fitPlane(points, { length, width, training }, circleConfirmed) {
     }
     return { length,width,training,estimated:true,positions,assisted:true };
   }
-  return { project };
+  return circleConfirmed ? {project,seed:points} : {project};
 }
 
 const radius = 10;
@@ -129,9 +130,7 @@ function reference(pixels,w,h,p) {
 
 function automaticLocator(w,h,size) {
   let circle;
-  return frame=>{
-    // Revalidate from the current frame, even after a seek. Keep only a
-    // circle search hint across frames, never a previous metric transform.
+  function detect(frame) {
     const lines=pitchLines(frame,w,h);
     const box=penaltyPlane(frame,w,h,lines,size);
     if (box) return box;
@@ -150,7 +149,8 @@ function automaticLocator(w,h,size) {
     }
     circle=null;
     return null;
-  };
+  }
+  return followPitch(w,h,detect);
 }
 
 export function lockMotionPlane(pixels,w,h,points,dimensions) {
@@ -218,12 +218,20 @@ export function registerMotionPlane(video,points,dimensions) {
   if (!locate) return null;
   // Repaints, toggles and the animation clock can request the same decoded frame.
   let lastTime, lastPlane;
-  return current => {
-    if (current !== video || video.seeking || video.readyState < 2) return null;
+  function registration(current) {
+    if (current !== video || video.seeking || video.readyState < 2) {
+      registration.reset();
+      return null;
+    }
     if (lastTime !== video.currentTime) {
-      lastPlane = locate(read());
+      lastPlane = locate(read(),video.currentTime*1000);
       lastTime = video.currentTime;
     }
     return lastPlane;
+  }
+  registration.reset = () => {
+    lastTime = lastPlane = undefined;
+    locate.reset?.();
   };
+  return registration;
 }

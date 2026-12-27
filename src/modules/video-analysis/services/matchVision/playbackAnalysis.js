@@ -1,12 +1,14 @@
 import { activeMediaReference } from "../mediaProductionService.js";
 import { getLocalVideoFile } from "../localVideoBridgeService.js";
 import { isTraining } from "../trainingSession.js";
+import { folderSource } from "./taggedClips.js";
+import { taggedSession } from "./taggedSession.js";
 
 function source(state,video){
   if(!state?.canEdit || !state.video?.id || !video?.src)return;
   const ref=activeMediaReference(state);
   if(!ref?.objectUrl || video.src!==ref.objectUrl || ref.playbackWindow || ref.playbackProxy)return;
-  const file=getLocalVideoFile(ref);
+  const file=ref.folderPlayback ? folderSource(ref) : getLocalVideoFile(ref);
   if(!file)return;
   const key=JSON.stringify([state.staff?.viewerId,state.match?.id,state.video.id,ref.objectUrl]);
   return {key,file,training:isTraining(state)};
@@ -17,8 +19,17 @@ function startSession(run,original,active){
   const sampled=new Set();
   const session={
     ...original,active,watched:0,error:"",video:null,progress:0,
+    scope:"tagged",clips:0,tagged:0,tagging:false,tagProgress:0,tagError:"",
+    setScope(scope){
+      session.scope=scope;
+      session.error="";
+      tags.attach(session.video);
+      observe();
+      update();
+    },
     current,observe,dispose,analyse,cancel:()=>request({type:"stop"}),request,attach,
   };
+  const tags=taggedSession(session,run);
   function current(){
     return !stopped && session.active() && session.video?.isConnected &&
       source(run.store.getState(),session.video)?.key===original.key;
@@ -33,6 +44,7 @@ function startSession(run,original,active){
     if(run.matchAnalysis===session)run.matchAnalysis=null;
   }
   function cancel(){
+    tags.dispose();
     worker?.terminate();
     worker=null;
     pending=false;
@@ -49,6 +61,8 @@ function startSession(run,original,active){
   }
   function message({data}){
     if(stopped)return;
+    if(data.type==="tags")return tags.status(data);
+    if(data.type==="seek")return tags.sample(data);
     if(data.type==="watched"){
       pending=false;
       if(data.added)sampled.add(Math.floor(data.ms/200));
@@ -85,6 +99,8 @@ function startSession(run,original,active){
   }
   function analyse(mode,input){
     if(session.busy || !current())return;
+    if((mode==="overview" || mode==="motion") && session.scope!=="full")return;
+    if(mode==="tagged" && (!session.tagged || session.tagging))return;
     const video=session.video;
     const meta={duration:Math.round(video.duration*1000),width:video.videoWidth,height:video.videoHeight};
     Object.assign(session,{busy:true,progress:0,error:"",started:performance.now()});
@@ -93,14 +109,14 @@ function startSession(run,original,active){
   }
   function observe(){
     const video=session.video;
-    if(stopped || run.analysisOff || timer!=null || video.paused || video.ended || !globalThis.VideoFrame)return;
+    if(stopped || run.analysisOff || session.scope!=="playback" || timer!=null || video.paused || video.ended || !globalThis.VideoFrame)return;
     // Do not subscribe to every compositor frame. A tag can scroll the video
     // offscreen on narrow layouts; sampling must not force extra presentations.
     const toNextSlot=200-(video.currentTime*1000+100)%200;
     const delay=Math.max(35,Math.min(195,toNextSlot/Math.max(.5,video.playbackRate)));
     timer=setTimeout(()=>{
       timer=null;
-      if(stopped || video!==session.video || video.paused || video.ended || run.analysisOff)return;
+      if(stopped || video!==session.video || video.paused || video.ended || run.analysisOff || session.scope!=="playback")return;
       observe();
       const ms=Math.round(video.currentTime*1000),slot=Math.floor(ms/200);
       if(session.busy || pending || slot===lastSlot || sampled.has(slot) || video.seeking ||
@@ -122,6 +138,7 @@ function startSession(run,original,active){
       timer=null;
       session.video=video;
     }
+    tags.attach(video);
     observe();
   }
   return session;

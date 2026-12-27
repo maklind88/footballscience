@@ -14,7 +14,7 @@ export function mediaStart(track,timescale){
   return (last ? first.segment_duration/timescale : 0)-(last||first).media_time/track.timescale;
 }
 
-async function container(file){
+export async function container(file){
   const mp4=createFile(false);
   let info,offset=0;
   mp4.onReady=value=>{info=value;};
@@ -55,14 +55,28 @@ export async function fileDigest(file,notify){
   return hex(hash.digest());
 }
 
-// Sample in presentation order. Even a sparse overview reads every source
-// byte for a stable key independent of path, file name and modification time.
-export async function decodeMatch(file,mode,consume,notify){
+// Decode from the preceding keyframe, including references for reordered
+// frames, but never measure or export a frame outside the requested window.
+export function sampleBounds(samples,timestamp,start,end){
+  let first=0,last=-1;
+  for(let i=0;i<samples.length;i++){
+    const ms=Math.round(timestamp(samples[i])/1000);
+    if(samples[i].is_sync && ms<=start)first=i;
+    if(ms>=start && ms<end)last=i;
+    if(samples[i].is_sync && ms>=end)break;
+  }
+  return samples.slice(first,last+1);
+}
+
+// Only manual full-file jobs compute the export fingerprint during decoding.
+export async function decodeMatch(file,mode,consume,notify,window){
   if(!globalThis.VideoDecoder || !globalThis.OffscreenCanvas)throw new Error("Video decoding requires a browser with WebCodecs.");
-  const {duration,width,height,samples,config,timestamp}=await container(file);
+  const {duration,width,height,samples,config,timestamp}=window?.index || await container(file);
   const overview=mode==="overview";
   if(!overview && mode!=="motion")throw new Error("Invalid sampling mode.");
-  const hash=sha256.create();
+  const selected=window ? sampleBounds(samples,timestamp,window.start,window.end) : samples;
+  if(!selected.length)return;
+  const hash=window ? null : sha256.create();
   const canvas=new OffscreenCanvas(640,Math.round(640*height/width));
   const ctx=canvas.getContext("2d",{willReadFrequently:true});
   let failure,decoded=0,submitted=0,next=0,previous=-1;
@@ -73,7 +87,8 @@ export async function decodeMatch(file,mode,consume,notify){
         decoded++;
         if(failure)return;
         const ms=Math.round(frame.timestamp/1000);
-        if(ms<0 || ms>=duration || ms<next || ms<=previous)return;
+        if(ms<0 || ms>=duration || ms<next || ms<=previous ||
+          (window && (ms<window.start || ms>=window.end)))return;
         if(frame.displayWidth!==width || frame.displayHeight!==height)throw new Error(unsupported);
         ctx.drawImage(frame,0,0,canvas.width,canvas.height);
         consume(ms,ctx.getImageData(0,0,canvas.width,canvas.height));
@@ -83,22 +98,23 @@ export async function decodeMatch(file,mode,consume,notify){
       finally{frame.close();}
     },
   });
-  let offset=0,end=0,block;
+  let offset=0,end=window ? selected[0].offset : 0,block;
+  const stopAt=window ? selected.at(-1).offset+selected.at(-1).size : file.size;
   async function advance(to){
     // Read any skipped bytes (audio, metadata and unselected GOPs) too.
     while(end<to){
       offset=end;
       const stop=to-end>20*MiB ? end+4*MiB : Math.max(end+4*MiB,to);
-      const bytes=await file.slice(end,Math.min(file.size,stop)).arrayBuffer();
+      const bytes=await file.slice(end,Math.min(stopAt,stop)).arrayBuffer();
       if(!bytes.byteLength)throw new Error("Video file changed during analysis.");
       block=bytes;
-      hash.update(new Uint8Array(bytes));
+      hash?.update(new Uint8Array(bytes));
       end+=bytes.byteLength;
     }
   }
   try {
     decoder.configure(config);
-    for(const s of samples){
+    for(const s of selected){
       if(overview && !s.is_sync)continue;
       if(s.offset+s.size>end){
         if(s.offset<end){
@@ -112,7 +128,10 @@ export async function decodeMatch(file,mode,consume,notify){
         notify(end/file.size);
       }
       if(failure)throw failure;
-      if(decoder.decodeQueueSize>=32)await new Promise(resolve=>decoder.addEventListener("dequeue",resolve,{once:true}));
+      if(decoder.decodeQueueSize>=(window ? 8 : 32)){
+        await new Promise(resolve=>decoder.addEventListener("dequeue",resolve,{once:true}));
+        if(window)notify();
+      }
       if(failure)throw failure;
       decoder.decode(new EncodedVideoChunk({type:s.is_sync?"key":"delta",timestamp:timestamp(s),
         data:new Uint8Array(block,s.offset-offset,s.size)}));
@@ -121,6 +140,7 @@ export async function decodeMatch(file,mode,consume,notify){
     await decoder.flush();
     if(failure)throw failure;
     if(!decoded || decoded!==submitted)throw new Error("Incomplete video decode.");
+    if(window)return;
     while(end<file.size)await advance(Math.min(file.size,end+4*MiB));
     return {duration,width,height,sourceBytes:file.size,digest:hex(hash.digest()),sourceFrames:samples.length,decoded};
   }finally{

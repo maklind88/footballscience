@@ -53,13 +53,17 @@ export function openMatchAnalysis(root,run){
     <button type="button" title="Close" aria-label="Close">${icon("x")}</button></header>
     <p role="alert" hidden></p>
     <section hidden>
-      <div><label><input type="checkbox"> Analyze during playback</label>
-        <span data-count></span><button data-watch>Review watched</button></div>
-      <div><select aria-label="Full video analysis">
-        <option value="overview">Full video / Keyframes</option>
-        <option value="motion">Full video / 5 Hz</option></select>
-        <button data-start>Start analysis</button>
+      <div><select aria-label="Analysis scope" data-scope>
+        <option value="tagged">Tagged clips</option>
+        <option value="playback">During playback</option>
+        <option value="full">Full video</option></select>
         <input type="file" accept=".fsvision" hidden><button data-open>Open analysis</button></div>
+      <div data-auto><label><input type="checkbox"> Automatic analysis</label>
+        <span data-count></span><button data-watch>Review clips</button></div>
+      <div data-full hidden><select aria-label="Full video analysis">
+        <option value="overview">Keyframes</option>
+        <option value="motion">Motion / 5 Hz</option></select>
+        <button data-start>Analyze full video</button></div>
       <div data-job hidden><progress max="1"></progress><span role="status"></span><button data-stop>Stop</button></div>
       <article hidden>
         <div><strong data-kind></strong><span data-info></span>
@@ -86,18 +90,23 @@ export function openMatchAnalysis(root,run){
   find("section").hidden=false;
   const review=preview(dialog,session);
   const checkbox=find("[type=checkbox]"),upload=find("[type=file]");
+  const scope=find("[data-scope]"),quality=find("[data-full] select");
+  scope.onchange=()=>session.setScope(scope.value);
   checkbox.onchange=()=>{
     run.analysisOff=!checkbox.checked;
-    session.observe();
+    session.setScope(session.scope);
   };
-  find("[data-watch]").onclick=()=>session.analyse("playback");
-  find("[data-start]").onclick=()=>session.analyse(find("select").value);
+  find("[data-watch]").onclick=()=>session.analyse(session.scope);
+  find("[data-start]").onclick=()=>session.analyse(quality.value);
   find("[data-open]").onclick=()=>upload.click();
   upload.onchange=()=>{
     if(upload.files[0])session.analyse(null,upload.files[0]);
     upload.value="";
   };
-  find("[data-stop]").onclick=()=>session.cancel();
+  find("[data-stop]").onclick=()=>{
+    if(session.busy)session.cancel();
+    else if(session.tagging)checkbox.click();
+  };
   find("[data-save]").onclick=()=>{
     if(!session.current() || !session.result)return;
     if(!session.result.blob){
@@ -114,22 +123,34 @@ export function openMatchAnalysis(root,run){
   function update(){
     if(!dialog.open)return;
     const {result,busy,progress,watched,error}=session;
+    const tagged=session.scope==="tagged",full=session.scope==="full";
+    const running=tagged && session.tagging;
+    scope.value=session.scope;
+    scope.disabled=checkbox.disabled=Boolean(busy);
+    find("[data-auto]").hidden=full;
+    find("[data-full]").hidden=!full;
     checkbox.checked=!run.analysisOff;
-    find("[data-count]").textContent=watched.toLocaleString()+" samples";
-    find("[data-watch]").disabled=busy || !watched;
-    find("[data-start]").disabled=find("[data-open]").disabled=find("select").disabled=busy;
-    find("[data-job]").hidden=!busy;
-    find("progress").value=progress;
+    const count=tagged ? session.tagged : watched;
+    find("[data-count]").textContent=tagged && !session.clips ? "No tagged clips" :
+      (tagged ? session.clips+(session.clips===1?" clip / ":" clips / "):"")+count.toLocaleString()+" samples";
+    find("[data-watch]").textContent=tagged ? "Review clips" : "Review watched";
+    find("[data-watch]").disabled=busy || running || !count;
+    find("[data-start]").disabled=quality.disabled=Boolean(busy);
+    find("[data-open]").disabled=busy || running;
+    find("[data-job]").hidden=!busy && !running;
+    find("progress").value=busy ? progress : session.tagProgress;
     if(busy)find("[role=status]").textContent=Math.min(99,Math.floor(progress*100))+"% / "+Math.floor((performance.now()-session.started)/1000)+" s";
-    alert.hidden=!error;
-    alert.textContent=error;
+    else if(running)find("[role=status]").textContent=Math.floor(session.tagProgress*100)+"%";
+    const message=error || (tagged && session.tagError);
+    alert.hidden=!message;
+    alert.textContent=message || "";
     find("article").hidden=!result || busy;
     if(shown===result)return;
     shown=result;
     if(!result)return;
     const stats=result.stats;
-    find("[data-kind]").textContent={overview:"Keyframes",motion:"Motion",playback:"Watched"}[stats.mode];
-    find("[data-info]").textContent=stats.samples.toLocaleString()+" samples / "+(stats.mode==="playback"?"":session.elapsed.toFixed(1)+" s / ")+
+    find("[data-kind]").textContent={overview:"Keyframes",motion:"Motion",playback:"Watched",tagged:"Tagged clips"}[stats.mode];
+    find("[data-info]").textContent=stats.samples.toLocaleString()+" samples / "+(["playback","tagged"].includes(stats.mode)?"":session.elapsed.toFixed(1)+" s / ")+
       (stats.bytes<1e6 ? Math.ceil(stats.bytes/1000)+" KB" : (stats.bytes/1e6).toFixed(2)+" MB");
     review(stats);
     if(result.save){

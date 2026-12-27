@@ -1,7 +1,9 @@
 import { matchSamples } from "./matchSamples.js";
 import { nearestSample, packMatch, readMatch, summary } from "./matchFile.js";
+import { sourceFile, taggedWorker } from "./taggedWorker.js";
 
 const watched=new Map();
+const tagged=taggedWorker(data=>postMessage(data));
 let sample,ctx,result,busy=false,cancelled=false,sourceDigest;
 
 function capture({frame,ms,training}){
@@ -32,7 +34,7 @@ async function processFile({file,mode,input,meta,training}){
   // Each worker belongs to exactly one connected File.
   const digest=async()=>sourceDigest??=await fileDigest(file,notify);
   if(input)return readMatch(input,file,digest);
-  if(mode==="save-playback")return packMatch({...result.data,digest:await digest()},"playback",result.data.rows);
+  if(mode==="save-playback")return packMatch({...result.data,digest:await digest()},result.data.mode,result.data.rows);
   const rows=[],analyse=matchSamples({training});
   const info=await decodeMatch(file,mode,(ms,image)=>{
     if(rows.length>=100000)throw new Error("Too many samples. Choose motion analysis.");
@@ -44,7 +46,11 @@ async function processFile({file,mode,input,meta,training}){
 
 self.onmessage=async({data})=>{
   try{
-    if(data.type==="stop"){
+    if(data.type==="tags"){
+      await tagged.run(data);
+    }else if(data.type==="tag-frame"){
+      tagged.frame(data);
+    }else if(data.type==="stop"){
       cancelled=true;
     }else if(data.type==="frame"){
       const added=capture(data);
@@ -57,9 +63,10 @@ self.onmessage=async({data})=>{
       busy=true;
       cancelled=false;
       try{
-        const preview=data.mode==="playback";
-        const next=preview ? packMatch({...data.meta,sourceBytes:data.file.size},"playback",
-          [...watched.values()].sort((a,b)=>a[0]-b[0])) : await processFile(data);
+        const preview=data.mode==="playback" || data.mode==="tagged";
+        const next=preview ? packMatch({...data.meta,sourceBytes:data.file.size},data.mode,
+          data.mode==="tagged" ? tagged.rows() : [...watched.values()].sort((a,b)=>a[0]-b[0]))
+          : await processFile({...data,file:sourceFile(data.file)});
         if(cancelled)throw new Error("Stopped");
         result=next;
         postMessage({type:"ready",blob:preview ? null : result.blob,stats:summary(result),save:data.mode==="save-playback"});

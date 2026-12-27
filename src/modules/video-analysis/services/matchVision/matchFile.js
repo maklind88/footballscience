@@ -29,7 +29,7 @@ export async function readMatch(input,source,digest){
   if(!input.size || input.size>maxBytes)throw invalid;
   const data=JSON.parse(await input.text());
   const {width,height,duration,rows}=data || {};
-  if(data?.version!==version || !["motion","overview","playback"].includes(data.mode) ||
+  if(data?.version!==version || !["motion","overview","playback","tagged"].includes(data.mode) ||
     data.sourceBytes!==source.size || !validInt(duration,14400000) ||
     !validInt(width,4096) || width<320 || !validInt(height,2304) || height<180 ||
     !Array.isArray(rows) || !rows.length || rows.length>100000 ||

@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { matchSamples } from "../src/modules/video-analysis/services/matchVision/matchSamples.js";
 import { nearestSample, packMatch, readMatch, summary } from "../src/modules/video-analysis/services/matchVision/matchFile.js";
-import { mediaStart } from "../src/modules/video-analysis/services/matchVision/decodeMatch.js";
+import { mediaStart, sampleBounds } from "../src/modules/video-analysis/services/matchVision/decodeMatch.js";
+import { taggedClips, folderSource } from "../src/modules/video-analysis/services/matchVision/taggedClips.js";
+import { remainingRanges, sourceFile } from "../src/modules/video-analysis/services/matchVision/taggedWorker.js";
 import { connectMatchAnalysis } from "../src/modules/video-analysis/services/matchVision/playbackAnalysis.js";
 
 function field(){
@@ -60,4 +62,55 @@ test("a playback session cannot follow a replacement video, a proxy or loss of e
   state.videoRef.playbackProxy=false;
   state.canEdit=false;
   expect(bind()).toBeUndefined();
+});
+
+test("the automatic plan scopes visible tags to the original match and active camera clock",()=>{
+  const clip={id:"one",matchId:"m",videoId:"v",ownerId:"me",visibility:"private",startMs:600,endMs:1200};
+  const state={video:{id:"v"},match:{id:"m"},staff:{viewerId:"me"},
+    mediaProduction:{activeAngleId:"b",angles:[{id:"b",syncOffsetMs:-300}]},
+    clips:[clip,{...clip,id:"two",startMs:1000,endMs:1400},
+      {...clip,id:"another",visibility:"staff",ownerId:"you",startMs:1700,endMs:2500},
+      {...clip,id:"private",ownerId:"you",startMs:0},
+      {...clip,id:"other video",videoId:"z",startMs:0},
+      {...clip,id:"other match",matchId:"old",startMs:0},
+      {...clip,id:"outside",startMs:0,endMs:200},
+      {...clip,id:"invalid",startMs:NaN},{...clip,archived:true,startMs:0}]};
+  expect(taggedClips(state,1800)).toEqual({count:3,ranges:[[300,1100],[1400,1800]]});
+  expect(taggedClips({...state,clips:[]},1800)).toEqual({count:0,ranges:[]});
+});
+
+test("extending, trimming, splitting and joining tags preserve only relevant measurements",()=>{
+  const covered=[[100,400],[700,1200]];
+  const ranges=[[0,200],[300,800],[1000,1500]];
+  const missing=remainingRanges(ranges,covered);
+  expect(missing).toEqual([[0,100],[400,700],[1200,1500]]);
+  expect(remainingRanges(ranges,missing)).toEqual([[100,200],[300,400],[700,800],[1000,1200]]);
+  expect(remainingRanges([[100,200],[300,400]],covered)).toEqual([]);
+});
+
+test("selected MP4 decoding starts at a preceding keyframe and respects reordered frames",()=>{
+  const frames=[0,100,300,200,400,600,500,700,800].map(ms=>({ms,is_sync:ms%400===0}));
+  const window=(from,to)=>sampleBounds(frames,s=>s.ms*1000,from,to).map(f=>f.ms);
+  expect(window(500,600)).toEqual([400,600,500]);
+  expect(window(200,300)).toEqual([0,100,300,200]);
+  expect(window(720,800)).toEqual([]);
+});
+
+test("Companion reads use the active loopback grant and require exact partial responses",async()=>{
+  const ref={folderPlayback:true,fileSizeBytes:200,
+    objectUrl:"http://127.0.0.1:47831/folder/"+"a".repeat(36)+"/video?access="+"b".repeat(43)};
+  expect(folderSource({...ref,objectUrl:ref.objectUrl.replace("127.0.0.1","example.com")})).toBeUndefined();
+  expect(folderSource({...ref,folderPlayback:false})).toBeUndefined();
+  const file=sourceFile(folderSource(ref));
+  const previous=globalThis.fetch;
+  try{
+    globalThis.fetch=async(url,opts)=>{
+      expect(url).toBe(ref.objectUrl);
+      expect(opts).toMatchObject({credentials:"omit",redirect:"error",headers:{Range:"bytes=100-199"}});
+      return new Response(new Uint8Array(100),{status:206,headers:{"content-range":"bytes 100-199/200"}});
+    };
+    expect((await file.slice(100,300).arrayBuffer()).byteLength).toBe(100);
+    globalThis.fetch=async()=>new Response(new Uint8Array(200));
+    await expect(file.slice(100,200).arrayBuffer()).rejects.toThrow(/Reconnect/);
+  }finally{globalThis.fetch=previous;}
 });

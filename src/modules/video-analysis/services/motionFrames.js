@@ -41,7 +41,7 @@ export function motionTimes(prompt) {
   return times;
 }
 
-function waitFor(video,event,signal) {
+export function waitFor(video,event,signal) {
   return new Promise((resolve,reject) => {
     signal?.throwIfAborted();
     const timer = setTimeout(fail,12000);
@@ -62,7 +62,7 @@ function waitFor(video,event,signal) {
   });
 }
 
-async function seek(video, ms, signal) {
+export async function seek(video, ms, signal) {
   if (video.currentTime * 1000 !== ms || video.seeking) {
     const ready = waitFor(video, "seeked", signal);
     video.currentTime = ms / 1000;

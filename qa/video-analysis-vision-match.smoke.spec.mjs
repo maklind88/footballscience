@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("watch analysis follows FS Player, pauses and exports only source samples",async({page})=>{
+async function loadVideo(page){
   await page.addInitScript(()=>{
     window.__videoAnalysisInitialState={view:"workspace",activeAnalysisRoomTab:"fs-player",status:"ready",
       match:{id:"2a4e615e-f3e7-4fc7-bb70-a02db63c9152",title:"Field",event_type:"match"}};
@@ -40,11 +40,24 @@ test("watch analysis follows FS Player, pauses and exports only source samples",
       el.currentTime=0;
     }
     el.loop=true;
-    await el.play();
   });
+  return video;
+}
+
+async function analysis(page){
   await page.locator("[data-video-analysis-player-settings]").first().click();
   await page.locator("[data-fs-match-analysis]").click();
-  const dialog=page.locator(".fs-match-analysis");
+  return page.locator(".fs-match-analysis");
+}
+
+test("watch analysis is opt-in, pauses and exports only source samples",async({page})=>{
+  const video=await loadVideo(page);
+  await video.evaluate(el=>el.play());
+  const dialog=await analysis(page);
+  await expect(dialog.locator("[data-scope]")).toHaveValue("tagged");
+  await expect(dialog.locator("[data-start]")).toBeHidden();
+  await expect(dialog.locator("[data-watch]")).toBeDisabled();
+  await dialog.locator("[data-scope]").selectOption("playback");
   await expect(dialog.locator("[data-watch]")).toBeEnabled({timeout:5000});
   await dialog.getByRole("checkbox").uncheck();
   await video.evaluate(el=>el.pause());
@@ -58,4 +71,52 @@ test("watch analysis follows FS Player, pauses and exports only source samples",
   await expect(dialog.locator("article")).toBeVisible();
   await expect(dialog.locator("[role=alert]")).toBeHidden();
   expect(await video.evaluate(el=>el.currentTime)).toBe(position);
+});
+
+test("tagged clips run automatically on a paused original and merge without moving playback",async({page})=>{
+  const video=await loadVideo(page);
+  await video.evaluate(el=>el.pause());
+  async function change(spans){
+    await page.evaluate(async spans=>{
+      const {runtime}=await import("/src/modules/video-analysis/video-analysis.context.js");
+      const {match,video}=runtime.store.getState();
+      runtime.store.setState({clips:spans.map(([startMs,endMs],i)=>({
+        id:"tag"+i,matchId:match.id,videoId:video.id,startMs,endMs,ownerId:"smoke-analyst",
+        phase:"In Possession",subPhase:"Build Up",players:[],tags:[],notes:[],labels:[],descriptors:[],
+      }))});
+    },spans);
+  }
+  await change([[200,600],[400,800],[1000,1100]]);
+  const samples=()=>page.evaluate(async()=>{
+    const {runtime}=await import("/src/modules/video-analysis/video-analysis.context.js");
+    return runtime.matchAnalysis?.tagged;
+  });
+  await expect.poll(samples).toBe(4);
+  const dialog=await analysis(page);
+  await expect(dialog.getByRole("checkbox")).toBeChecked();
+  await dialog.locator("[data-watch]").click();
+  await expect(dialog.locator("[data-kind]")).toHaveText("Tagged clips");
+  const download=page.waitForEvent("download");
+  await dialog.locator("[data-save]").click();
+  const path=await (await download).path();
+  const {readFile}=await import("node:fs/promises");
+  const data=JSON.parse(await readFile(path,"utf8"));
+  expect(data.mode).toBe("tagged");
+  expect(data.rows.map(row=>row[0])).toEqual([200,400,600,1000]);
+  await dialog.locator("input[type=file]").setInputFiles(path);
+  await expect(dialog.locator("[role=alert]")).toBeHidden();
+  await expect(dialog.locator("[data-scope]")).toBeEnabled();
+  await dialog.locator("[data-scope]").selectOption("full");
+  await expect(dialog.locator("[data-start]")).toBeEnabled();
+  await expect(dialog.locator("[data-job]")).toBeHidden();
+  await dialog.locator("[data-scope]").selectOption("tagged");
+  await dialog.getByRole("button",{name:"Close"}).click();
+  await change([[200,1000],[1000,1100]]);
+  await expect.poll(samples).toBe(5);
+  await change([[400,600]]);
+  await expect.poll(samples).toBe(1);
+  await change([]);
+  await expect.poll(samples).toBe(0);
+  await expect(video).toHaveJSProperty("paused",true);
+  await expect(video).toHaveJSProperty("currentTime",0);
 });

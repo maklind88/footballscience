@@ -43,12 +43,15 @@ export function inboxRow(doc, entry, player, action) {
   time.dateTime = date;
   time.prepend(node(doc, "span", "", weekday.format(new Date(date + "T00:00:00Z")) + " "));
   const detail = node(doc, "span", "medical-inbox-state");
-  const status = state === "new" ? "New report" : filters[state];
+  const personal = entry.acknowledgedByMe && state === "acknowledged";
+  const status = personal ? "Acknowledged by you" : state === "new" ? "New report" : filters[state];
   const label = entry.due ? "Follow-up · " + dayLabel(entry.due) : status;
   detail.append(node(doc, "span", "medical-inbox-label is-" + state, label));
+  const receipt = entry.acknowledgedByMe && !personal ? "Acknowledged by you" : "";
+  if (receipt) detail.append(node(doc, "small", "", receipt));
   if (entry.tags?.length) detail.append(node(doc, "small", "", entry.tags.join(" · ")));
   const end = node(doc, "span", "medical-inbox-go", action);
-  if (!action) button.setAttribute("aria-label", [playerName, dayLabel(date), status, "View"].join(" "));
+  if (!action) button.setAttribute("aria-label", [playerName, dayLabel(date), status, receipt, "View"].filter(Boolean).join(" "));
   button.append(identity, time, detail, end);
   return button;
 }

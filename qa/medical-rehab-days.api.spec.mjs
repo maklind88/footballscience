@@ -90,13 +90,14 @@ test("Staff schedules, player completes, undoes, reports and only Medical review
 test("Personal rehab acknowledgement requires a live grant and the same player-scoped reader", async () => {
   const team = { teamId: "team", organizationId: "org" };
   const reader = { ...team, onlyPlayer: "test" };
+  let teamReceipts = false;
   const review = { ...target, action: "review", exerciseId: "id", revision: 1 };
   const calls = [];
   const staff = staffHandler({
     roster: async () => ["test", "other"].map(id => ({ id })),
     identity: actor => ({ ok: true, actor, scope: { memberships: [] } }),
     resolve: () => team,
-    reader: async actor => actor.id === "teamReader" ? team : reader,
+    reader: async actor => actor.id === "teamReader" || teamReceipts ? { ...team, teamReceipts } : reader,
     rpc: async (name, args) => {
       if (name === "medical_rehab_access") {
         if (args.p_changes) throw Error("Must not write the schedule");
@@ -138,4 +139,14 @@ test("Personal rehab acknowledgement requires a live grant and the same player-s
   expect(calls.at(-1)).toEqual({ name: "medical_rehab_acknowledge", args: {
     p_actor: "owner", p_team: "team", p_player: "test", p_plan: "plan", p_day: today, p_exercise: "id", p_revision: 1,
   } });
+  teamReceipts = true;
+  const expanded = await call("owner", null, 200);
+  expect(expanded.days.map(day => day.canReview)).toEqual([true, true]);
+  expect(JSON.stringify(expanded)).toContain("other note");
+  expect(calls.at(-1).args.p_player).toBeNull();
+  await call("owner", { ...review, playerId: "other" }, 200);
+  expect(calls.at(-1).args.p_player).toBe("other");
+  await call("owner", { ...review, playerId: "inactive" }, 403);
+  await call("other", { ...review, playerId: "other" }, 403);
+  await call("owner", { ...review, playerId: "other" }, 403, "team-admin");
 });

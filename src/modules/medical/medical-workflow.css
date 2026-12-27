@@ -154,6 +154,26 @@
 .medical-reader-detail .medical-wellness-inbox > p:not(:empty) { margin: 1rem; }
 .medical-reader-detail .medical-wellness-results { border-radius: 0 0 8px 8px; }
 .medical-reader-detail .medical-wellness-record { border-bottom-right-radius: 8px; }
+.medical-reader-receipt {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: .75rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--medical-line);
+  color: var(--medical-muted);
+  font-size: var(--medical-text-label);
+}
+#medicalTeamWorkspace .medical-reader-receipt button {
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  border-radius: 6px;
+  background: var(--medical-action);
+  color: var(--medical-action-ink);
+}
+.medical-reader-receipt button:disabled { opacity: .6; }
 #medicalTeamWorkspace .medical-reader-detail h3.medical-wellness-selected-title {
   display: flex;
   align-items: baseline;

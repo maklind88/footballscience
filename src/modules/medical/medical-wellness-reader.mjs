@@ -144,13 +144,52 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
     if (row) {
       const reports = projectMedicalReports(data);
       if (data.playerId !== row.playerId || reports?.length !== 1 || reports[0].date !== row.date) throw Error();
-      return reports[0];
+      return { report: reports[0], canAcknowledge: data.canAcknowledge === true,
+        acknowledgedByMe: data.acknowledgedByMe === true };
     }
     if (!Array.isArray(data.queue)) throw Error();
-    return data.queue.map(({ playerName, playerId, date, state }) => {
+    return data.queue.map(({ playerName, playerId, date, state, acknowledgedByMe }) => {
       if (!playerName?.trim() || !playerId || !reportDate(date) || !states.includes(state)) throw Error();
-      return { playerName, playerId, date, state };
+      const personal = acknowledgedByMe === true;
+      return { playerName, playerId, date, state: personal && state === "new" ? "acknowledged" : state,
+        acknowledgedByMe: personal };
     });
+  }
+
+  function receiptFor(row, data) {
+    if (!data.canAcknowledge) return null;
+    const area = node("div");
+    area.className = "medical-reader-receipt";
+    const button = node("button", "Acknowledge report");
+    const message = node("span");
+    message.setAttribute("role", "status");
+    area.append(message, button);
+    function confirmed() {
+      button.remove();
+      message.textContent = "Acknowledged by you";
+    }
+    if (data.acknowledgedByMe) confirmed();
+    button.addEventListener("click", async () => {
+      if (button.disabled || !current(area) || activeRow !== row) return;
+      button.disabled = true;
+      message.textContent = "Saving...";
+      const signal = AbortSignal.any([lifetime.signal, pending.signal, AbortSignal.timeout(15000)]);
+      try {
+        const receipt = await request("/api/medical?view=wellness-body-receipt", {
+          method: "POST", body: { teamId, player: row.playerId, date: row.date }, signal,
+        });
+        if (!current(area) || activeRow !== row) return;
+        if (!receipt?.ok || receipt.acknowledgedByMe !== true ||
+          receipt.playerId !== row.playerId || receipt.date !== row.date) throw Error();
+        confirmed();
+      } catch (error) {
+        if (!current(area) || activeRow !== row) return;
+        if (error?.status === 401 || error?.status === 403) return close();
+        message.textContent = "Could not confirm receipt. Try again.";
+        button.disabled = false;
+      }
+    });
+    return area;
   }
 
   async function load(row) {
@@ -176,7 +215,7 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
       const data = await read(row, signal);
       if (!current() || signal.aborted) return;
       if (row) {
-        content.append(buildReadOnlyMedicalReport(doc, data));
+        content.append(buildReadOnlyMedicalReport(doc, data.report, receiptFor(row, data)));
       } else {
         list.show(data, (results, filtered) => drawRows(results, filtered, data));
         returnTo = undefined;

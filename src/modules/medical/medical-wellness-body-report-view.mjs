@@ -198,11 +198,12 @@ function selectedReport(doc, report, { getReview, fullCount, showFull, dateInHea
   return { map: map.panel, section };
 }
 
-export function buildReadOnlyMedicalReport(doc, report) {
+export function buildReadOnlyMedicalReport(doc, report, receipt) {
   const wrapper = node(doc, "div", "medical-wellness-body");
   const results = node(doc, "div", "medical-wellness-results");
   const right = node(doc, "div", "medical-wellness-record");
   const { map, section } = selectedReport(doc, report, { dateInHeader: true });
+  if (receipt) section.append(receipt);
   right.append(section);
   results.append(map, right);
   wrapper.append(results);

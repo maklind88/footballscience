@@ -210,6 +210,45 @@ for (const width of [1418, 820, 390, 320]) {
   });
 }
 
+for (const width of [1406, 820, 390]) {
+  test("Personal report receipt stays with the selected player and day at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    const queue = [{ playerId, playerName: "Alex Morganfield", date: day, state: "new" },
+      { playerId: "second", playerName: "Alex Morganfield", date: day, state: "new" }];
+    const posts = [];
+    await page.route("**/api/medical?view=wellness-body-reader*", route => {
+      const query = new URL(route.request().url()).searchParams;
+      const player = query.get("player");
+      const details = queue.find(row => row.playerId === player);
+      return route.fulfill({ json: player ? { ok: true, playerId: player, reports: [entry(day, [calf])],
+        canAcknowledge: true, acknowledgedByMe: details.acknowledgedByMe } : { ok: true, queue } });
+    });
+    await page.route("**/api/medical?view=wellness-body-receipt", route => {
+      posts.push(route.request().postDataJSON());
+      queue[1].acknowledgedByMe = true;
+      return route.fulfill({ json: { ok: true, acknowledgedByMe: true, date: day, playerId: "second" } });
+    });
+    const { writes } = await openProfile(page, reports, true, "admin");
+    await page.locator('[data-medical-ops-tab="signals"]').click();
+    const host = page.locator('[data-medical-wellness-team="inbox"]');
+    const rows = host.locator(".medical-inbox-entry");
+    await rows.nth(1).click();
+    const acknowledge = host.getByRole("button", { name: "Acknowledge report" });
+    await expect(acknowledge).toBeVisible();
+    await acknowledge.click();
+    await expect(host.locator(".medical-reader-receipt")).toHaveText("Acknowledged by you");
+    expect(posts).toEqual([{ teamId, player: "second", date: day }]);
+    await host.getByRole("button", { name: "Back to reports" }).click();
+    await expect(rows.first()).toContainText("New report");
+    await expect(rows.nth(1)).toContainText("Acknowledged by you");
+    expect(await host.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThan(3);
+    await rows.nth(1).click();
+    await expect(host.locator(".medical-reader-receipt")).toHaveText("Acknowledged by you");
+    await expect(acknowledge).toHaveCount(0);
+    expect(writes).toHaveLength(0);
+  });
+}
+
 test("Body map retains the player mark when the 3D asset is unavailable", async ({ page }) => {
   await page.route("**/wellness/player-v1.mesh", route => route.abort());
   const { host, writes } = await openProfile(page);

@@ -35,8 +35,8 @@ function reject(res, error) {
 
 const roles = new Set(["medical", "admin", "club-admin", "team-admin"]);
 
-// A player-scoped reader can have a separate acknowledgement grant. Neither
-// team-wide read access nor the admin role confers the right to review.
+// Read access alone never confers review rights. The database also checks
+// the personal grant, including current team membership on writes.
 function acknowledge(rpc, actor, team, player, command) {
   return rpc("medical_rehab_acknowledge", {
     p_actor: actor.id, p_team: team.teamId, p_player: player,
@@ -65,8 +65,10 @@ function staffHandler({ rpc = callCheckinRpc, roster = defaultReadRoster, identi
       const medical = actor.role === "medical";
       const scope = !medical && (!write || review) ? await reader(actor, team.teamId) : null;
       const delegated = actor.role === "admin" && scope?.teamId === team.teamId &&
-        scope.organizationId === team.organizationId && id(scope.onlyPlayer) ? scope.onlyPlayer : null;
-      check(!review || medical || (delegated && delegated === player), "Medical follow-up only.", 403);
+        scope.organizationId === team.organizationId;
+      const covers = playerId => delegated && (scope.onlyPlayer === undefined
+        ? scope.teamReceipts === true : id(scope.onlyPlayer) && scope.onlyPlayer === playerId);
+      check(!review || medical || covers(player), "Medical follow-up only.", 403);
       const players = new Set((await roster()).map(x => x.id));
       check(!player || players.has(player), "Select an active player.", 403);
       if (review && !medical) {
@@ -82,20 +84,20 @@ function staffHandler({ rpc = callCheckinRpc, roster = defaultReadRoster, identi
         const { first, last } = body;
         check(isDay(first) && isDay(last) && first <= last && last <= shift(first, player ? 6 : 90));
         const snapshot = await db(first, last);
-        const pending = delegated && players.has(delegated) && snapshot.days.some(row =>
-          row.playerId === delegated && row.exercises.some(x => x.response?.state === "issue" && !x.response.reviewedAt));
-        const allowed = !!pending && await acknowledge(rpc, actor, team, delegated).catch(() => "denied") === "allowed";
+        const pending = snapshot.days.some(row => players.has(row.playerId) && covers(row.playerId)
+          && row.exercises.some(x => x.response?.state === "issue" && !x.response.reviewedAt));
+        const allowed = pending && await acknowledge(rpc, actor, team, scope.onlyPlayer ?? null).catch(() => "denied") === "allowed";
         const days = snapshot.days.filter(row => players.has(row.playerId)).map(row => {
           if (medical) return row;
           if (scope && (!scope.onlyPlayer || scope.onlyPlayer === row.playerId)) {
-            return { ...row, canReview: allowed && row.playerId === delegated };
+            return { ...row, canReview: allowed && covers(row.playerId) };
           }
           return { ...row, exercises: row.exercises.map(x => {
             const { response, ...entry } = x;
             return response ? { ...entry, response: { state: response.state, reviewedAt: response.reviewedAt } } : entry;
           }) };
         });
-        return sendJson(res, 200, { ok: true, ...snapshot, days, canReview: medical || (allowed && player === delegated) });
+        return sendJson(res, 200, { ok: true, ...snapshot, days, canReview: medical || (allowed && !!player && covers(player)) });
       }
       check(isDay(body.day));
       const [first, last] = review ? [body.day, body.day] : planWindow(body, current);

@@ -98,6 +98,7 @@
   list-style: none;
 }
 .idp-reflection-thread .idp-thread-composer summary { padding-block: 3px; }
+.idp-reflection-thread .idp-thread-composer[open] > summary { display: none; }
 :is(.idp-reflection-thread, .idp-feedback-item) summary svg {
   width: 15px;
   height: 15px;

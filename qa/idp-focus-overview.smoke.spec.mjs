@@ -1042,6 +1042,70 @@ test("sharing confirms a goal view only for the current published revision", asy
   await expect(trigger).toHaveAccessibleDescription("Sharing status could not be confirmed. Open sharing options.");
 });
 
+test("Observations and Player reflections share compact rows even when either message wraps", async ({ page }, testInfo) => {
+  const dates = Array.from({ length: 8 }, (_, i) => `2026-12-0${8 - i}T14:00:00Z`);
+  const evidence = dates.map((createdAt, i) => ({
+    createdAt, id: `4765b949-4f59-4303-9d91-1515353b010${i}`, evidenceType: "Coach Note",
+    note: i === 1 || i === 5 ? "Kept the ball under pressure. ".repeat(6) : "Great change of pace.",
+  }));
+  const feedback = dates.map((createdAt, i) => ({
+    createdAt, id: `ref-${i}`, message: i === 2 ? "I looked up before turning. ".repeat(6) : "I found space.",
+    context: { kind: "video", available: true, offsetMs: 6000, clipId: `clip-${i}`, title: "NCC - Denver · 6:06" },
+  }));
+  const { writes } = await mount(page, { evidence, courageCoach: true, readFeedback: () => feedback });
+  const board = page.locator(".idp-workflow-board");
+  const notes = board.locator(".idp-stream-item:visible");
+  const reflections = board.locator(".idp-player-reflection:visible");
+  await expect(reflections).toHaveCount(5);
+  const bounds = rows => rows.evaluateAll(items => items.map(item => {
+    const { top, bottom, height } = item.getBoundingClientRect();
+    return { top, bottom, height };
+  }));
+  for (const width of [1470, 1180, 390]) {
+    await page.setViewportSize({ width, height: 763 });
+    await expectProfileObservations(page);
+    const left = await bounds(notes);
+    const right = await bounds(reflections);
+    expect(left[0].height).toBeLessThanOrEqual(68);
+    expect(left[1].height).toBeGreaterThan(left[0].height);
+    expect(right[2].height).toBeGreaterThan(right[0].height);
+    if (width > 900) expect(left).toEqual(right);
+    else expect(left[2].height).toBeLessThan(right[2].height);
+    await board.screenshot({ path: testInfo.outputPath(`paired-streams-${width}.png`) });
+  }
+  await page.setViewportSize({ width: 1180, height: 763 });
+  await board.locator(".idp-signal-stream-panel").getByText("Show more").click();
+  await expect(notes).toHaveCount(8);
+  await expect(reflections).toHaveCount(5);
+  await board.locator(".idp-player-reflections").getByText("Show more").click();
+  await expect(reflections).toHaveCount(8);
+  await board.screenshot({ path: testInfo.outputPath("paired-streams-expanded.png") });
+  expect(await bounds(notes)).toEqual(await bounds(reflections));
+  await reflections.first().getByText("Reply", { exact: true }).click();
+  await expect(reflections.first().getByRole("textbox")).toBeVisible();
+  expect(await bounds(notes)).toEqual(await bounds(reflections));
+  expect(writes).toEqual([]);
+});
+
+test("a refresh warning does not overlap cached reflections or Show more", async ({ page }) => {
+  const entries = Array.from({ length: 6 }, (_, i) => ({
+    id: `ref-${i}`, message: `Message ${i}`, createdAt: `2026-12-0${6 - i}T14:00:00Z`,
+  }));
+  await page.clock.install();
+  let fail = false;
+  await mount(page, { courageCoach: true, readFeedback: () => fail ? null : entries });
+  const panel = page.locator(".idp-player-reflections");
+  const rows = panel.locator(".idp-player-reflection:visible");
+  await expect(rows).toHaveCount(5);
+  fail = true;
+  await page.clock.fastForward(31_000);
+  await expect(panel.getByRole("status")).toContainText("Could not load");
+  await expect(rows).toHaveCount(5);
+  const last = await rows.last().boundingBox();
+  const more = await panel.getByText("Show more").boundingBox();
+  expect(more.y).toBeGreaterThanOrEqual(last.y + last.height);
+});
+
 test("submitted FS Player reflections stay separate from staff notes without triggering receipts", async ({ page }, testInfo) => {
   const feedback = [
     { id: "r1", createdAt: "2026-12-01T17:00:00Z", message: "Can we practise turning under pressure?" },

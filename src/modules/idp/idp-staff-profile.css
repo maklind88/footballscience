@@ -115,6 +115,57 @@
   background: var(--idp-profile-card);
   border: 1px solid var(--idp-profile-line);
 }
+.idp-player-profile .idp-workflow-board .idp-signal-stream,
+.idp-signal-stream .idp-workflow-more-list {
+  gap: 8px;
+}
+.idp-signal-stream :is(.idp-stream-item, .idp-player-reflection):not(:last-child) {
+  border-bottom: 1px solid var(--idp-profile-line);
+  padding-bottom: 8px;
+}
+
+@media (min-width: 901px) {
+  @supports (grid-template-rows: subgrid) {
+    /* Share row heights across both lists. With no grid gaps, unused rows collapse. */
+    .idp-player-profile .idp-workflow-board.has-reflections {
+      grid-template-rows: auto repeat(var(--idp-preview-count), auto) auto;
+      row-gap: 0;
+    }
+    .idp-player-profile .idp-workflow-board.has-reflections > :is(.idp-signal-stream-panel, .idp-player-reflections) {
+      grid-row: 1 / -1;
+      grid-template-rows: subgrid;
+      row-gap: 0;
+    }
+    .idp-workflow-board.has-reflections .idp-signal-stream {
+      grid-row: 2 / -1;
+      grid-template-rows: subgrid;
+      row-gap: 0;
+      margin-top: 12px;
+    }
+    .idp-workflow-board.has-reflections .idp-signal-stream > * + * { margin-top: 8px; }
+    @supports selector(details::details-content) {
+      .idp-player-profile .idp-workflow-board.has-reflections:has(.idp-signal-stream > details[open]) {
+        grid-template-rows: auto repeat(var(--idp-preview-count), auto) [more] auto repeat(var(--idp-more-count), auto);
+      }
+      .has-reflections .idp-signal-stream > .idp-workflow-more[open] {
+        display: grid;
+        grid-row: more / -1;
+        grid-template-rows: subgrid;
+        justify-items: start;
+      }
+      .has-reflections .idp-signal-stream > .idp-workflow-more[open]::details-content { display: contents; }
+      .has-reflections .idp-signal-stream .idp-workflow-more-list {
+        grid-row: 2 / -1;
+        grid-template-rows: subgrid;
+        justify-self: stretch;
+        row-gap: 0;
+      }
+      .has-reflections .idp-workflow-more-list > * + * { margin-top: 8px; }
+    }
+    .idp-workflow-board .idp-empty-signal { align-self: start; }
+    .idp-player-reflections + .idp-profile-goal-panel { margin-top: 12px; }
+  }
+}
 .idp-player-reflections .idp-empty-signal { flex-wrap: wrap; gap: 8px; }
 .idp-player-reflections [data-idp-retry-reflections] {
   background: transparent;

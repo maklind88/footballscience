@@ -2,7 +2,7 @@ import { renderClipBankOrganizer, renderIdpClipPreviewOverlay } from "./idp-clip
 import { activeProfileFocuses } from "./domain/idp-focus-selection.mjs";
 import { linkedFocusItems, mainProfileFocus, renderFocusOverview } from "./idp-focus-overview.mjs";
 import { developmentView, reflectionView, renderModeSwitch } from "./idp-focus-mode.mjs";
-import { escapeHtml, activeFocus, isInactiveIdpProfile, defaultUiState } from "./idp-view-helpers.mjs";
+import { escapeHtml, activeFocus, isInactiveIdpProfile, defaultUiState, profileWorkflowPreviewLimit } from "./idp-view-helpers.mjs";
 import { renderProfileGoalsPage, renderProfileGoalPanel } from "./idp-profile-goals.mjs";
 import { renderIdpPlayerBoardPage } from "./idp-player-board-renderer.mjs";
 import { buildFocusAreaSummary, renderWorkspaceHeader, renderOverviewBoard } from "./idp-dashboard-view.mjs";
@@ -84,6 +84,10 @@ function renderLinkedPage(detail, ui, canEdit, canShare, options) {
 function renderProfileDevelopment(detail, ui, options, focus, canEdit, canShare, inactive, view) {
   const main = !inactive && mainProfileFocus(detail);
   const reflections = canShare && options.playerFeedback && reflectionView(view, options.playerFeedback);
+  // A failed refresh can leave a retry notice above the cached reflections.
+  // Let that list flow independently until it has one item per row again.
+  const paired = reflections && reflections.feedback.status !== "unavailable";
+  const streamRows = Math.max(view.observations.evidence?.length || 0, reflections?.feedback?.entries?.length || 0);
   const strengths = Array.isArray(detail.profile.strengths) ? detail.profile.strengths.slice(0, 3) : [];
   const noteFocuses = canEdit && ui.selectedPlayerId === detail.profile.playerId ? view.focuses : [];
   const noteFocus = noteFocuses.find((item) => item.id === (view.selected || focus)?.id) || noteFocuses[0];
@@ -91,7 +95,8 @@ function renderProfileDevelopment(detail, ui, options, focus, canEdit, canShare,
     <section class="idp-development-board is-focus-only">
       ${renderFocusOverview(detail, { canReviewSeason: options.canReviewSeason, selectedId: focus?.id, expandedId: ui.expandedFocusId, canEdit, canShare, inactive, summary: buildFocusAreaSummary, strengths, view })}
     </section>
-    <section class="idp-workflow-board">
+    <section class="idp-workflow-board${paired ? " has-reflections" : ""}"
+      style="--idp-preview-count: ${profileWorkflowPreviewLimit}; --idp-more-count: ${Math.max(1, streamRows - profileWorkflowPreviewLimit)}">
       ${renderProfileSignalStream(view.observations, canEdit, canShare, ui.observationType, noteFocus?.id)}
       ${reflections ? renderPlayerReflections(reflections.feedback, reflections.options) : ""}
       ${main || view.selected || view.goals.length ? "" : renderProfileGoalPanel(detail, canEdit, options)}

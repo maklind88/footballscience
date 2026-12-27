@@ -111,13 +111,11 @@
 
 .idp-stream-item {
   align-content: start;
-  border-bottom: 1px solid var(--idp-profile-line);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 3px;
+  gap: 7px;
   min-height: 48px;
   min-width: 0;
-  padding-bottom: 10px;
 }
 
 .idp-stream-heading time {
@@ -143,15 +141,19 @@
 .idp-stream-actions {
   flex: 0 0 auto;
   margin-inline-start: auto;
+  /* Keep the full hit area above the note without adding a third line. */
+  margin-block: -7px;
 }
 
 .idp-stream-item .idp-stream-heading strong {
-  font-size: .875rem;
+  font-size: .9rem;
+  line-height: 1.4;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .idp-stream-item .idp-stream-heading time {
+  min-height: 0;
   background: transparent;
   color: var(--idp-profile-muted);
   font-weight: 500;
@@ -202,8 +204,8 @@
 }
 
 .idp-stream-item > span {
-  font-size: .875rem;
-  line-height: 1.5;
+  font-size: .9rem;
+  line-height: 1.45;
   white-space: pre-wrap;
 }
 

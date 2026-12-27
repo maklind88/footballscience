@@ -2,6 +2,7 @@ const { buildSupabaseKeyHeaders, getCurrentActor, parseJsonBody, readConfig, sen
 const { enforceApiPermission, guardApiRequest } = require("./_lib/platform-security.js");
 const { resolvePlatformActorScope } = require("./_lib/platform-identity.js");
 const { handleHomeTestTraining } = require("./_lib/home-test-training.js");
+const { handleDevices } = require("./_lib/performance-gps-devices.js");
 const { handleSourceRegister } = require("./_lib/performance-source-register.js");
 const { handleGpsTestReport } = require("./_lib/performance-gps-test-report.js");
 const { handleStaffLift } = require("./_lib/performance-lift.cjs");
@@ -221,7 +222,7 @@ function createPerformanceLoadPlanHandler({
       const platform = await readScope(actor);
       if (!platform.ok) return fail(platform.status >= 500 ? 503 : 403, platform.status >= 500 ? unavailable : "Active team membership required.");
       const checkinsView = view === "checkins" || archivedView === "checkins";
-      const individualCheckins = checkinsView || view === "target-history" || playerHistory || view === "source-register";
+      const individualCheckins = checkinsView || view === "target-history" || playerHistory || view === "source-register" || view === "gps-devices";
       const scope = await resolveTeam(platform, (write && !receipt) || individualCheckins ? "write" : "read");
       if (!scope) return fail(403, "Performance planning is unavailable for this team.");
       if (!enforceApiPermission(req, res, { ...options, actor: scope.actor }).ok) return;
@@ -231,9 +232,10 @@ function createPerformanceLoadPlanHandler({
         return await sessionBrief({ scope, sources, params, write, body, reply, fail, rpc: briefRpc });
       }
       if (individualCheckins && !scope.canEdit) return fail(403, "Individual check-ins require Performance staff access.");
-      if (view === "source-register") {
+      if (view === "source-register" || view === "gps-devices") {
         if (!write && req.method !== "GET") return fail(405, "Method not allowed.");
-        return await handleSourceRegister({ params, scope, week, end, write, body, readSources, registerRpc, reply, fail });
+        const handle = view === "gps-devices" ? handleDevices : handleSourceRegister;
+        return await handle({ params, scope, week, end, write, body, readSources, registerRpc, reply, fail });
       }
       if (playerHistory && !matchesPerformancePlayerHistoryTeam(platform, scope)) {
         return fail(403, "Player App submissions are unavailable for this team.");

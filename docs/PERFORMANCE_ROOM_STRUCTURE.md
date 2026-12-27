@@ -2,7 +2,7 @@
 
 ## Beslut för den här versionen
 
-Den här releasen tar emot fysiska tester och deltagarminuter. Befintliga GPS-värden kan läsas. Inläsning av GPS och övningsintervall ingår inte.
+Performance Room tar emot fysiska tester, deltagarminuter och GPS-enheternas spelarkopplingar. Befintliga GPS-värden kan läsas. Import av belastningsvärden och övningsintervall återstår.
 
 Produktmålet är 95 % för vart och ett av 20 områden. De tidigare procentsiffrorna var uppskattningar. Här används separata arbetsprov för att synliggöra vad som går att visa och vad som återstår. En lyckad teknisk testkörning kan aldrig ensam ge en UX-poäng eller vetenskaplig validering.
 
@@ -24,7 +24,7 @@ Team week är ingången. Schedule äger pass och match, Periodization anger veck
 | 12. Positionsjämförelser | Compare visar spelare, lag och aktuella Squad-grupper i samma pass. Week balance kan avgränsas till en grupp. | Bekräfta positionsgrupperna med staben. Kontrollera spelare som bytt roll under en match innan historiska rollkrav dras. |
 | 13. Season Monitoring | 7, 14, 28 dagar och kalenderår. Växla mått i veckografen och öppna en vecka utan att ladda hela säsongen vid start. | Verifiera svarstid med en hel säsong och definiera säsongsgränser för klubbar som spelar över årsskiftet. |
 | 14. Datakvalitet | Kontroller av enheter, intervall, dubbletter, framtidsdatum, lag, pass och identiteter. Ändrade värden får ny revision med bevarad källa. | Öva rättning av felaktig identitet och återkallelse. Bekräfta gallring, behörig granskare och rutiner för att godkänna data. |
-| 15. Automatiserad GPS-import | Uppskjuten. Registret avvisar GPS både vid förhandskontroll och lagring. | Kontrollera att ingen ny GPS-källa är valbar. |
+| 15. Automatiserad GPS-import | GPS Devices kan förhandsgranska ID-kopplingar. STATSports-synk är frånkopplad. | Prova ett enhetsbyte, dubbla ID:n och ett pass där endast enheten är känd. Verifiera med leverantörens underlag före anslutning. |
 | 16. Physical Testing | CMJ, 10/30 m, styrka, kraft, aerob kapacitet och asymmetri. Upp till tre försök, sida, protokoll och enhet. Historik för 1, 4 eller 13 veckor. | Fastställ klubbens testprotokoll och mätutrustning. Dubbelräkna ett återtest och kontrollera att olika metoder hålls isär. |
 | 17. GPS per övning | Drill Library visar övningar och planerade block. GPS-intervall är uppskjutna. | Kontrollera kopplingen till Session Planner. |
 | 18. Vetenskapliga planeringsreferenser | Team week → References kopplar forskningskällor till matchtäthet, position och upplevd ansträngning. Staben sätter målen. | Låt ansvarig granska relevans för den egna truppen, godkänna lokala regler och välja datum för omprövning. |
@@ -36,6 +36,19 @@ Team week är ingången. Schedule äger pass och match, Periodization anger veck
 1. Gå till **Team week → Week balance**. Ge tre spelare målen 7, 5 och 0 km för veckans enda träning. Veckosnittet blir 4 km. Om den första saknar GPS och övriga har 4,75 respektive 0 km, ska jämförelsen visa plan 2,5 km, utfall 2,375 km och differens −125 m för två spelare. Första spelaren saknar underlag. 0 km finns med i snittet.
 2. Gå till **Today → Participation**. En spelare som deltagit 34 minuter och svarat 6 får 204 AU. Saknas svaret eller den faktiska tiden ska det stå ett streck. Ett uteblivet svar får aldrig sänka gruppens medel. Öppna **Team week → Workload → Compare** och kontrollera antalet bakom varje mått.
 3. Öppna **Players → Testing**. Välj CMJ, ange samma protokoll för tre försök på 30, 35 och 31 cm. Förväntat medel är 32 cm och bästa resultatet 35 cm.
+
+## GPS Devices
+
+**Data → GPS Devices** hämtar den aktiva truppen från Squad. Performance-personal och behöriga administratörer kan registrera enhetens ID, leverantörens spelar-ID eller båda. **Squad defaults** är en mall. Välj ett Schedule-pass för aktuell vecka för att spara en separat tilldelning. **Use squad defaults** fyller i ett tomt pass. Kontrollera vilka som faktiskt bar enheterna före sparande. Ett byte på ett pass skriver aldrig om andra pass eller mätvärden.
+
+**Download template** ger en CSV för valt läge. Behandla ID-kolumner som text även i Excel. `playerId` måste stämma exakt med Squad. `player` är bara läshjälp. `deviceId` avser enheten och `athleteId` spelarens externa ID. Ett tomt CSV-fält behåller befintligt värde. Rensa i formuläret vid avregistrering. Enhetsregistret avvisar mätkolumner. Förhandsgranska och bekräfta separat. Ändrande import sparar originaltext, tilldelning, aktör och revision privat. Identisk upprepning skapar ingen revision.
+
+### Underlag för STATSports
+
+- `GET /api/performance-load-plan?view=gps-devices&provider=statsports&week=2026-11-23&activityId=&date=` läser truppens mall. För ett pass anges både Schedule-ID och passdatum. Servern väljer organisation, lag och roll och kontrollerar aktuella profiler. Klienten får aldrig råfilen från registret.
+- `POST` till samma adress med `week`, `revision`, `mode` (`preview` eller `save`) och antingen `raw` (CSV, högst 160 kB) eller `items` (hela tilldelningen) använder samma validering. En samtidig ändring ger 409 och kräver ny läsning.
+- `mode=match` kräver valt pass och `observations` med högst 500 identiteter. Det är en skrivskyddad förkontroll med FS-inloggning. Ett exempel är `{"week":"2026-11-23","mode":"match","observations":[{"athleteId":"A1","deviceId":"001"}]}`. Utfallet anger radindex och Squad-ID eller granskningsorsak. Ett enhetsnummer ensamt kräver en bekräftad passkoppling.
+- Inga nycklar eller automatiska anrop till STATSports ingår. Före aktivering behöver vi verifiera klubbens Sonra-åtkomst, godkänd mottagare, leverantörens format, stabila ID:n och korrigerade pass. Läs [STATSports anvisningar](https://elitesupport.statsports.com/hc/en-us/articles/13494019543965-Share-Data). Förvara framtida anslutningsuppgifter på servern per lag. Validera tid, enheter och hastighetszoner före publicering. Kontrollera först mot ett anonymiserat pass med enhetsbyte och en rättad export.
 
 ## Registrering och integrationer
 

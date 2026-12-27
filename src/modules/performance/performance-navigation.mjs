@@ -49,7 +49,7 @@ export function navigation(ctx, action) {
     season: [],
     data: [
       ["data", "Data Review"],
-      ...(checkinsEnabled ? [["intake", "Add data"]] : []),
+      ...(checkinsEnabled ? [["gps-devices", "GPS Devices"], ["intake", "Add data"]] : []),
       ...(ctx.gpsHistoryEnabled ? [["gps-history", "GPS History"]] : []),
     ],
   }[active];

@@ -92,6 +92,9 @@ async function attachLoadPlanRoutes(page, entries, backend) {
       const brief = backend.brief?.(row,request.method()) ?? { revision:0, canPublish:backend.canEdit, receipts:0 };
       return route.fulfill({json:{ok:true,activityId:row.activityId,date:row.date,brief}});
     }
+    if (params.get("view") === "gps-devices" && backend.devices) {
+      return route.fulfill({json:{ok:true,...Object.fromEntries(params), ...backend.devices(request,params)}});
+    }
     if (params.get("view") === "source-register") {
       return route.fulfill({json:{ok:true,kind:params.get("kind"),week:params.get("week"),revision:0,changed:0,items:[],
         ...backend.register?.(request,params)}});
@@ -1590,4 +1593,85 @@ test("Unconfirmed HSR and sprint remain reviewable as source metres only for the
   await expect(readings).toContainText("0 m");
   await expect(room.locator(".pr-zone-link")).toHaveCount(0);
   expect(backend.writes).toEqual([]);
+});
+
+test("GPS Devices links Squad, separates session swaps, previews CSV, protects unsaved edits and works on mobile", async ({page}, info) => {
+  const saves = [], reads = [], saved = new Map();
+  const room = await boot(page, {backend:{canEdit:true,records:[],writes:[],
+    extraPlayers:[{id:"archived",name:"Past Player",archivedAt:"2026-04-01",rosterType:"squad"}],
+    devices(request, params) {
+      const id = params.get("activityId");
+      const state = saved.get(id) ?? {revision:0,items:[]};
+      if (request.method() === "GET") { reads.push(id); return state; }
+      const body = request.postDataJSON();
+      const items = body.items ?? [...state.items.filter(r=>r.playerId!=="qa-player-a"), {playerId:"qa-player-a",deviceId:"030",athleteId:"A1"}];
+      if (body.mode === "preview") return {...state,items,preview:true};
+      saves.push({id,...body});
+      saved.set(id,{items,revision:state.revision+1});
+      return saved.get(id);
+    },
+  }});
+  const click = name => room.getByRole("button",{name,exact:true}).click();
+  await click("Data");
+  expect(reads).toHaveLength(0);
+  await click("GPS Devices");
+  const area = room.locator(".pr-devices");
+  await expect(area).toContainText("0 of 3 players");
+  await expect(area).not.toContainText("Past Player");
+  const alex = area.getByLabel("GPS device ID for Alex Example");
+  const blair = area.getByLabel("GPS device ID for Blair Example");
+  await alex.fill("001");
+  await blair.fill("001");
+  await expect(area.getByRole("alert")).toContainText("twice");
+  await expect(area.getByRole("button",{name:"Review changes"})).toBeDisabled();
+  await blair.fill("002");
+  page.once("dialog",d=>d.dismiss());
+  await click("Players");
+  await expect(alex).toHaveValue("001");
+  await click("Review changes");
+  await click("Back to editing");
+  await expect(blair).toHaveValue("002");
+  await click("Review changes");
+  expect(saves).toHaveLength(0);
+  await click("Save assignments");
+  await expect(area).toContainText("2 of 3 players");
+  await area.getByLabel("Missing device").check();
+  await expect(alex).toBeHidden();
+  await area.getByLabel("Missing device").uncheck();
+  const select = area.locator("[data-pod-session]");
+  await select.selectOption("qa-training");
+  await click("Use squad defaults");
+  await expect(blair).toHaveValue("002");
+  await alex.fill("002"); await blair.fill("001");
+  await click("Review changes");
+  await click("Save assignments");
+  await expect(area).toContainText("Assignments saved");
+  await select.selectOption("");
+  await expect(alex).toHaveValue("001");
+  expect(saves.map(x=>x.id)).toEqual(["","qa-training"]);
+  const file = area.locator("[data-pod-file]");
+  const upload = text => file.setInputFiles({name:"devices.csv",mimeType:"text/csv",buffer:Buffer.from(text)});
+  await upload("playerId,deviceId\noutside,030");
+  await expect(area.getByRole("alert")).toContainText("Unknown Squad ID");
+  await upload("playerId,deviceId,athleteId\nqa-player-a,030,A1");
+  await expect(area).toContainText("Pod 030");
+  expect(saves).toHaveLength(2);
+  await click("Cancel");
+  await expect(alex).toHaveValue("001");
+  if (process.env.FS_DEVICE_SHOTS) await page.screenshot({path:info.outputPath("devices.png")});
+  await page.setViewportSize({width:390,height:844});
+  await expect(area.getByText("Sync not connected",{exact:false})).toBeVisible();
+  expect(await area.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  if (process.env.FS_DEVICE_SHOTS) await page.screenshot({path:info.outputPath("devices-mobile.png")});
+  await click("Clear IDs for Alex Example");
+  await click("Review changes");
+  await expect(area).toContainText("Unassigned");
+  await click("Back to editing");
+  page.once("dialog",d=>d.accept());
+  await click("Discard changes");
+  await expect(alex).toHaveValue("001");
+  await upload("playerId,deviceId,athleteId\nqa-player-a,030,A1");
+  await click("Save assignments");
+  await expect(alex).toHaveValue("030");
+  expect(saves[2].raw).toContain("qa-player-a,030,A1");
 });

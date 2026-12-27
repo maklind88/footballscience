@@ -303,9 +303,17 @@ export function createRegister(provider, add) {
     if (key === current?.key) return node.replaceWith(current.node);
     reset();
     current = { key, node, controller: new AbortController() };
+    if (props.view === "gps-devices") {
+      const target = current;
+      node.textContent = "Loading devices…";
+      import("./performance-device-workspace.mjs").then(({ mountDevices }) => {
+        if (current === target) target.devices = mountDevices(node, ctx, provider, target.controller.signal);
+      }).catch(() => { if (current === target) node.textContent = "Could not open GPS Devices. Reopen this tab."; });
+      return;
+    }
     workspace(node, ctx, provider, current.controller.signal, props.kind, props.view === "intake", add);
   }
-  return { reset, mount };
+  return { reset, mount, canLeave: () => current?.devices?.canLeave() ?? true };
 }
 
 export function createMinutesReader(provider, render) {

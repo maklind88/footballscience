@@ -38,8 +38,7 @@ export function createPerformanceSurface(context) {
     openDate: next => { date = next; render(); },
   });
   const minutes = createMinutesReader(context.getLoadPlanToken, render);
-  let registerPlayer = "";
-  let registerKind = "test";
+  let registerPlayer = "", registerKind = "test";
   const register = createRegister(context.getLoadPlanToken, (kind,id) => {
     registerKind = kind;
     registerPlayer = id;
@@ -124,7 +123,7 @@ export function createPerformanceSurface(context) {
       if (view === "load-plan" && profileId) loadPlan.openPlayer(profileId);
     }
     if (view === "lift" && !canOpenLift()) view = "overview";
-    if (["checkins","intake","exposure"].includes(view) && !canOpenCheckins()) {
+    if (["checkins","intake","exposure","gps-devices"].includes(view) && !canOpenCheckins()) {
       checkins?.reset();
       view = "overview";
     }
@@ -133,7 +132,7 @@ export function createPerformanceSurface(context) {
     const summary = view === "season" ? summarizePlannedRange({ date, range, ...sources }) : null;
     const measuredRange = summary ? gpsRange?.getRange(summary) : null;
     const team = getTeam();
-    const planning = ["load-plan", "overview", "coach", "data", "players", "player", "positions", "exposure", "intake", "drills", "testing", "balance"].includes(view) ? loadPlan?.getView(overview, sources) : null;
+    const planning = ["load-plan", "overview", "coach", "data", "players", "player", "positions", "exposure", "intake", "gps-devices", "drills", "testing", "balance"].includes(view) ? loadPlan?.getView(overview, sources) : null;
     if (planning?.phase === "ready") {
       overview.squad = planning.teamPlayers;
       overview.counts = countAvailability(planning.teamPlayers);
@@ -192,6 +191,7 @@ export function createPerformanceSurface(context) {
     if (!isActive() || !control || !root.contains(control)) return;
     const { prAction, prValue, prDate } = control.dataset;
     if (view === "lift" && !(prAction === "view" && prValue === "lift") && !lift.canLeave()) return;
+    if (view === "gps-devices" && !register.canLeave()) return;
     const returnToRoster = view === "player" && prAction === "view" && prValue === "players";
     switch (prAction) {
       case "source":
@@ -416,7 +416,7 @@ export function createPerformanceSurface(context) {
     }
     if (!isActive()) return;
     if (event.target.matches("[data-pr-date-picker]") && isValidDate(event.target.value)) {
-      if (view === "lift" && !lift.canLeave()) {
+      if ((view === "lift" && !lift.canLeave()) || (view === "gps-devices" && !register.canLeave())) {
         event.target.value = date;
         return;
       }

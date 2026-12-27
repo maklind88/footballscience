@@ -784,3 +784,48 @@ test("Register validates before commit, isolates teams and rejects stale and unv
   expect((await get(["coach"])).status).toBe(403);
   expect((await get(["performance"])).body.items).toEqual([]);
 });
+
+test("GPS Devices verifies the team, session, revision, active players, CSV and permissions without writing GPS",async()=>{
+  const p1 = "squad-athlete", p2 = "second-athlete";
+  const date = "2026-11-24";
+  const rangeSources = {squadPlayerIds:new Set([p1,p2]),activities:[{id:activityId,date}]};
+  const writes = [];
+  let stored = {revision:0,items:[{playerId:"former",deviceId:"88"}],raw_csv:"private",actor_id:"other"};
+  const registerRpc = async (name, fields) => {
+    expect(name).toBe("performance_gps_devices");
+    expect(fields).toMatchObject({p_actor_id:actorId,p_team_id:teamId,p_organization_id:organizationId,p_provider:"statsports"});
+    if(fields.p_assignments) {
+      writes.push(fields);
+      stored = {revision:stored.revision+1,items:fields.p_assignments,changed:true};
+    }
+    return stored;
+  };
+  const req = (overrides={}, options={}, plan={}, signedIn=true) =>
+    send(fixture({rangeSources,registerRpc,...plan}).handler,overrides?"POST":"GET",
+      overrides?{week,mode:"save",revision:0,teamId:"wrong",...overrides}:undefined,
+      signedIn,week,"gps-devices",{provider:"statsports",activityId:"",date:"",...options});
+  for (const role of ["coach","medical","player"]) expect((await req(null,{}, {roles:[role]})).status).toBe(403);
+  expect((await req(null,{}, {},false)).status).toBe(401);
+  expect((await req(null,{}, {tenantMatch:false})).status).toBe(403);
+  expect((await req(null,{provider:"unknown"})).status).toBe(400);
+  const empty = await req(null);
+  expect(empty.body.items).toEqual([]);
+  expect(JSON.stringify(empty.body)).not.toContain("private");
+  const row = {playerId:p1,deviceId:"001"};
+  expect((await req({items:[row]},{activityId,date:"2026-11-23"})).status).toBe(422);
+  expect((await req({items:[{...row,playerId:"former"}]})).status).toBe(422);
+  expect((await req({items:[row,{...row,playerId:p2}]})).status).toBe(422);
+  const raw = "playerId,deviceId\r\nsquad-athlete,001\r\n";
+  const preview = await req({raw,mode:"preview"});
+  expect(preview.body.items).toEqual([row]);
+  expect(writes).toHaveLength(0);
+  expect((await req({raw},{activityId,date})).status).toBe(200);
+  const check = await req({mode:"match",observations:[{deviceId:"001"},{deviceId:"unmapped"}]},{activityId,date});
+  expect(check.body.results).toEqual([{index:0,playerId:p1},{index:1,reason:"unmatched"}]);
+  expect((await req({mode:"match",observations:[{deviceId:"001",distance:500}]},{activityId,date})).status).toBe(422);
+  expect((await req({mode:"match",observations:[row]})).status).toBe(400);
+  expect(writes[0]).toMatchObject({p_raw_csv:raw,p_base:0,p_date:date,p_activity_id:activityId,p_assignments:[row]});
+  expect((await req({raw},{activityId,date})).status).toBe(200);
+  expect((await req({items:[]},{activityId,date})).status).toBe(409);
+  expect(writes).toHaveLength(1);
+});

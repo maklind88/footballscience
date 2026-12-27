@@ -200,9 +200,15 @@ test("library is launched from the edit header without reducing board width", ()
 
   expect(closedMarkup).toContain('data-set-piece-action="toggle-library"');
   expect(closedMarkup).toContain('aria-expanded="false"');
-  expect(closedMarkup).toContain('id="setPieceLibraryPanel" class="spr-library-layer" hidden');
+  for (const [markup, hidden] of [[closedMarkup, true], [openMarkup, false]]) {
+    const panel = markup.match(/<div\b[^>]*\sid="setPieceLibraryPanel"[^>]*>/)?.[0] ?? "";
+    expect(panel).toContain('class="spr-library-layer"');
+    expect(panel).toContain('role="dialog"');
+    expect(panel).toContain('aria-modal="true"');
+    expect(panel).toContain('aria-label="Set piece library"');
+    expect(/\shidden(?=[\s=>])/.test(panel)).toBe(hidden);
+  }
   expect(openMarkup).toContain('aria-expanded="true"');
-  expect(openMarkup).toContain('class="spr-library-layer"');
   expect(openMarkup).toContain('data-set-piece-action="close-library"');
   expect(openMarkup.indexOf("spr-library-layer")).toBeLessThan(openMarkup.indexOf("spr-layout"));
 });

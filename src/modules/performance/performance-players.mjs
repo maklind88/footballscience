@@ -109,7 +109,7 @@ function contextLine(ctx, week, columns, action) {
 }
 
 function measures(row, { metric, series }) {
-  const values = series.map(({ key, label, sessions }) => {
+  const values = [...series].reverse().map(({ key, label, sessions }) => {
     const { total, count } = row[key][metric.key];
     const coverage = count && count < sessions ? `<small>${count}/${sessions} sessions</small>` : "";
     return `<span class="pr-roster-${key}${count ? "" : " pr-roster-blank"}"><span class="pr-roster-caption">${label} </span>${formatGpsValue(total, metric)}${coverage}</span>`;
@@ -117,7 +117,20 @@ function measures(row, { metric, series }) {
   return `<span class="pr-roster-metric"><span class="pr-roster-caption">${metric.short}</span>${values.join("")}</span>`;
 }
 
-function playerRow({ escape }, { player, ...row }, columns, action) {
+function distanceWeek({ planning, date }, playerId) {
+  return planning.days.map(day => {
+    const distances = day.activities.filter(a => day.date <= date && a.type !== "match")
+      .map(a => planning.gps.getActual(playerId, a.id)?.metrics.distance).filter(Number.isFinite);
+    return distances.length ? distances.reduce((sum, n) => sum + n, 0) : null;
+  });
+}
+
+function weekGlyph(values, max) {
+  return `<span class="pr-roster-week" aria-hidden="true">${values.map(value =>
+    `<i${value === null ? "" : ` style="height:${Math.max(8, value * 100 / max)}%" data-value`}></i>`).join("")}</span>`;
+}
+
+function playerRow({ escape }, { player, ...row }, columns, action, daily = "") {
   const { id, name, number, availability } = player;
   const position = groupName(player);
   const shirt = String(number ?? "");
@@ -130,17 +143,20 @@ function playerRow({ escape }, { player, ...row }, columns, action) {
   const body = `<span class="pr-roster-identity"><span class="pr-roster-shirt">${escape(shirt || "–")}</span>
     <span><strong>${escape(name)}</strong>${role ? `<small>${escape(role)}</small>` : ""}</span></span>
     <span class="pr-roster-availability pr-tone-${availability}">${status}</span>
-    ${load}<span class="pr-roster-arrow" aria-hidden="true">›</span>`;
+    ${daily}${load}<span class="pr-roster-arrow" aria-hidden="true">›</span>`;
   return action(escape, "player", id, body, ` class="pr-roster-row" data-pr-athlete="${escape(normalize(name))}"
     data-pr-number="${escape(shirt)}" data-pr-position-group="${escape(position)}" data-pr-status="${availability}"`);
 }
 
 function measuredList(ctx, rows, columns, action) {
-  const header = columns.map(({ metric, series }) =>
-    `<div><strong>${metric.short}</strong><span>${series.map(s => `<span>${s.label}</span>`).join("")}</span></div>`).join("");
-  return `<section data-pr-rows class="pr-roster-load" style="--pr-measures:${columns.length}">
-    <div class="pr-roster-labels" aria-hidden="true"><div>Player</div><div>Availability</div>${header}</div>
-    ${rows.map(row => playerRow(ctx, row, columns, action)).join("")}
+  const weekly = columns.some(c => c.metric.key === "distance" && c.series.some(s => s.key === "measured"));
+  const series = weekly ? rows.map(row => distanceWeek(ctx, row.player.id)) : [];
+  const max = Math.max(1, ...series.flat());
+  const header = columns.map(({ metric }) => `<div>${metric.short}</div>`).join("");
+  return `<section data-pr-rows class="pr-roster-load" style="--pr-measures:${columns.length}"${weekly ? " data-weekly" : ""}>
+    <div class="pr-roster-labels" aria-hidden="true"><div>Player</div><div>Availability</div>
+      ${weekly ? '<div title="GPS distance, Monday to Sunday">Daily km</div>' : ""}${header}</div>
+    ${rows.map((row, i) => playerRow(ctx, row, columns, action, weekly ? weekGlyph(series[i], max) : "")).join("")}
     <p class="pr-footnote">Plan covers the full week. Totals exclude matches, missing values and unconfirmed speed zones. A dash means no value.</p>
   </section>`;
 }

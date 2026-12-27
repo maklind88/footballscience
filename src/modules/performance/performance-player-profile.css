@@ -1,0 +1,147 @@
+/* One athlete and one date, with shared panels for load, response and references. */
+.pr-person {
+  container: person / inline-size;
+  --person-gap: clamp(18px, 2.3vw, 34px);
+  --person-gap-y: 20px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.pr-person :is(header,footer,.pr-person-actions,.pr-person-name,.pr-person-legend,.pr-person-options) {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px;
+}
+.pr-person header, .pr-person-legend { justify-content: space-between; }
+.pr-room .pr-person .pr-link { font-size: 13px; margin: 0; padding: 4px 0; line-height: 1.35; }
+.pr-person .pr-person-head { padding-bottom: 18px; gap: 10px 14px; border-bottom: 1px solid var(--pr-rule); }
+.pr-person-back { width: 100%; }
+.pr-person-head .pr-person-name { flex-wrap: nowrap; gap: 14px; }
+.pr-person-name .pr-roster-shirt {
+  width: 54px; height: 54px; flex: 0 0 auto; border: none; font-size: 20px; font-weight: 610;
+  color: var(--pr-blue); background: var(--pr-tint); letter-spacing: -.04em;
+}
+#performanceWorkspace .pr-person-name h2 {
+  font-size: clamp(24px, 2.45vw, 33px); line-height: 1.12; font-weight: 640; letter-spacing: -.04em;
+}
+.pr-person-name p, .pr-person-note, .pr-person h3 small, .pr-person-legend {
+  font-size: 13px; font-weight: 430; color: var(--pr-muted); line-height: 1.45; letter-spacing: normal;
+}
+.pr-person-name p { margin-top: 4px; }
+.pr-person-switch { position: relative; cursor: pointer; color: var(--pr-blue); font-size: 14px; padding: 9px 4px; }
+.pr-person-switch::after { content: ""; display:inline-block; width:6px; height:6px; border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin: 0 3px 3px 9px; }
+.pr-person-switch select { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; min-width:0; }
+.pr-person-switch:focus-within { outline:2px solid var(--pr-blue); outline-offset:2px; }
+#performanceWorkspace .pr-person .pr-person-plan {
+  background: var(--pr-text); color: var(--pr-bg); font-size: 14px; border-radius: 9px; font-weight: 560; padding: 10px 17px;
+}
+.pr-person-body { display: grid; grid-template-columns: minmax(0,1.52fr) minmax(350px,1fr); }
+.pr-person-body > section { min-width:0; padding-block: var(--person-gap-y); }
+.pr-person-body > :is(.pr-person-week,.pr-person-session,.pr-person-totals) { grid-column:1; padding-right:var(--person-gap); }
+.pr-person-body > :is(.pr-person-reports,.pr-person-progress) {
+  grid-column: 2; padding-left: var(--person-gap); border-left: 1px solid var(--pr-rule);
+}
+.pr-person-body > .pr-person-progress { grid-row: 2 / span 2; }
+.pr-person-body:not(:has(.pr-person-reports)) > .pr-person-progress { grid-row: 1 / span 3; border-top: 0; }
+.pr-person-body > :is(.pr-person-session,.pr-person-totals,.pr-person-progress) { border-top:1px solid var(--pr-rule); }
+#performanceWorkspace .pr-person h3 { margin:0; font-weight:615; font-size:18px; line-height:1.27; letter-spacing:-.027em; }
+.pr-person h3 small { margin-left: 6px; white-space: nowrap; }
+.pr-person .pr-person-note { margin: 5px 0 0; font-size:12px; }
+.pr-person-metrics { display: flex; background: var(--pr-surface); padding: 3px; border-radius: 10px; }
+.pr-person-metrics button, .pr-person-options button {
+  font-size: 13px; font-weight: 520; color: var(--pr-muted); padding: 6px 12px; border-radius: 7px;
+}
+.pr-person-metrics button[aria-pressed=true] {
+  background: var(--pr-bg); color: var(--pr-text); box-shadow: 0 1px 4px var(--pr-rule);
+}
+.pr-person-reading { display: flex; align-items: baseline; flex-wrap:wrap; gap:3px 12px; color:var(--pr-muted); margin: 10px 0 4px; }
+.pr-person-reading strong { font-size: clamp(33px,3vw,44px); line-height: 1.15; letter-spacing:-.045em; font-weight:610; color:var(--pr-text); }
+.pr-person-reading small, .pr-person-ratings small { font-size:.52em; color:var(--pr-muted); font-weight:480; letter-spacing:-.01em; }
+.pr-person-legend { font-size:12px; margin-bottom:10px; }
+.pr-person-legend i, .pr-person-legend b { display:inline-block; vertical-align:1px; border-radius:2px; margin:0 3px 0 9px; }
+.pr-person-legend i { width:8px; height:8px; background:var(--pr-blue); }
+.pr-person-legend b { width:12px; height:2px; background:var(--pr-text); vertical-align:3px; }
+.pr-person-quiet { display:flex; align-items:center; flex-wrap:wrap; gap:4px 16px; margin-block:16px; }
+.pr-person-quiet p { width:100%; color:var(--pr-muted); }
+.pr-person-quiet + .pr-person-days .pr-person-track { display:none; }
+.pr-person-days {
+  display:grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap:3px; position:relative;
+}
+#performanceWorkspace .pr-person-days button {
+  text-align:center; display:grid; gap:7px; min-width:0; padding:7px 0; border-radius:9px;
+  font-size:13px; font-weight:550; color:var(--pr-text);
+}
+#performanceWorkspace .pr-person-days button:hover { background:var(--pr-hover); box-shadow:none; }
+#performanceWorkspace .pr-person-days button[aria-pressed=true] { background:var(--pr-tint); color:var(--pr-blue); }
+.pr-person-days button span:last-child { font-weight:440; font-size:12px; }
+.pr-person-days button span:last-child strong { font-weight:600; }
+.pr-person-track { position:relative; height:85px; border-bottom:1px solid var(--pr-rule); }
+.pr-person-track::before { position:absolute; content:""; inset:50% 0 auto; border-top:1px dashed var(--pr-rule); }
+.pr-person-track :is(i,b) { position:absolute; bottom:0; margin-inline:auto; inset-inline:0; width:min(44%,36px); }
+.pr-person-track i { background:var(--pr-blue); border-radius:5px 5px 0 0; min-height:2px; }
+.pr-person-track i[data-zero] { height:2px !important; border-radius:0; }
+.pr-person-track b[data-partial] { background:repeating-linear-gradient(90deg, var(--pr-text) 0 5px, transparent 5px 8px); }
+.pr-person-track b { height:2px; width:min(61%,50px); background:var(--pr-text); border-radius:3px; box-shadow:0 0 0 1px var(--pr-bg); }
+.pr-person .pr-person-ratings { display:grid; grid-template-columns:1fr 1fr; margin:20px 0 17px; }
+.pr-person-ratings > div + div { border-left:1px solid var(--pr-rule); padding-left:var(--person-gap); }
+.pr-person-ratings dt { font-size:14px; font-weight:550; }
+.pr-person-ratings dd:first-of-type { font-size:32px; font-weight:610; letter-spacing:-.045em; margin:3px 0; line-height:1.25; }
+.pr-person-factors { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 20px; }
+.pr-person-factors > div { display:flex; gap:5px; justify-content:space-between; border-top:1px solid var(--pr-rule); padding:8px 0; font-size:13px; }
+.pr-person-factors dt, .pr-person-session-data dt, .pr-person .pr-brief-table small { color:var(--pr-muted); font-weight:430; }
+.pr-person-factors dd { font-weight:550; }
+.pr-person .pr-brief-table { margin-top:10px; }
+.pr-person .pr-brief-table tr { border-color:var(--pr-rule); }
+.pr-person .pr-brief-table td { font-size:14px; }
+.pr-person .pr-brief-table th { padding-right:2px; }
+.pr-person .pr-brief-table small { margin-top:2px; }
+.pr-person-session .pr-person-options { gap:5px; margin-top:12px; }
+.pr-person-options button[aria-pressed=true] { background:var(--pr-tint); color:var(--pr-blue); }
+#performanceWorkspace .pr-person .pr-pass-player { border:0; margin:0; padding:6px 0 0; }
+#performanceWorkspace .pr-person .pr-pass-player h3 { font-size:15px; font-weight:510; letter-spacing:-.01em; }
+.pr-person .pr-person-session-data { display:flex; flex-wrap:wrap; gap:12px 24px; margin-top:15px; }
+.pr-person-session-data dt { font-size:12px; }
+.pr-person-session-data dd { font-weight:590; font-size:16px; }
+.pr-person-session-data small { font-weight:440; font-size:12px; }
+.pr-person .pr-person-base-title { margin:22px 0 14px; }
+.pr-person .pr-plan-reference-strip > div { align-content:start; padding:0; border:0; background:none; }
+.pr-person .pr-plan-reference-strip dd { font-size:17px; font-weight:570; margin-top:4px; }
+.pr-person .pr-plan-reference-strip dd small { font-size:12px; font-weight:430; margin-top:4px; }
+.pr-person .pr-plan-reference-strip dt { font-size:12px; }
+.pr-person .pr-footnote { font-size:12px; margin:14px 0 8px; }
+.pr-person details { font-size:13px; }
+.pr-person summary { cursor:pointer; color:var(--pr-blue); padding:6px 0; }
+.pr-person details p { margin-block:8px; }
+.pr-person footer { border-top:1px solid var(--pr-rule); padding-top:12px; }
+@container person (max-width: 910px) {
+  .pr-person-body { display:flex; flex-direction:column; }
+  .pr-person .pr-person-body > section { padding-inline:0; border-left:0; }
+  .pr-person-body > .pr-person-reports { border-top:1px solid var(--pr-rule); }
+  .pr-person-body > .pr-person-totals { order:5; }
+  .pr-person-track { height:78px; }
+}
+@container person (max-width: 550px) {
+  .pr-person .pr-person-head { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+  .pr-person-head .pr-person-actions { display:contents; }
+  .pr-person-switch { grid-column:2; grid-row:1; justify-self:end; }
+  .pr-person-head .pr-person-name { grid-column:1; gap:8px; }
+  #performanceWorkspace .pr-person .pr-person-plan { grid-column:2; padding:9px; font-size:13px; justify-self:end; }
+  #performanceWorkspace .pr-person-name h2 { font-size:21px; }
+  .pr-person-name p { font-size:12px; }
+  .pr-person-name .pr-roster-shirt { width:44px; height:44px; font-size:17px; }
+  .pr-person-body > section { padding-block:14px; }
+  #performanceWorkspace .pr-person h3 { font-size:16px; }
+  .pr-person-metrics { width:100%; }
+  #performanceWorkspace .pr-person-metrics button { text-align:center; flex:1; min-height:35px; }
+  #performanceWorkspace .pr-person-days button { font-size:11px; }
+  .pr-person-days button span:last-child strong { display:block; }
+  .pr-person-days button span:first-child { font-size:clamp(10px, 2.9cqw, 12px); }
+  .pr-person .pr-person-legend { gap:4px; font-size:11px; }
+  .pr-person-legend i, .pr-person-legend b { margin-left:3px; }
+  .pr-person-track { height:60px; }
+  .pr-person .pr-brief-table td { font-size:12px; }
+  .pr-person .pr-brief-table :is(thead th,small) { font-size:11px; }
+  .pr-person .pr-plan-reference-strip { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .pr-person .pr-plan-reference-strip dd { font-size:14px; }
+  .pr-person-factors { gap:0 12px; }
+  .pr-person-factors > div { font-size:12px; flex-wrap:wrap; }
+  .pr-person h3 small { font-size:12px; }
+}

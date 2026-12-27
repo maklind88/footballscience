@@ -110,6 +110,7 @@ async function attachLoadPlanRoutes(page, entries, backend) {
       if (params.get("view") === "gps-player-baseline") {
         return route.fulfill({ json: { ok: true, week, playerId: params.get("player"), gpsBaseline: {
           status: "ready", from: "2026-10-26", through: "2026-11-22", minimumSessions: 3,
+          byType: backend.priorByType,
           metrics: { distance: { count: 4, average: 5150 }, hsr: { count: 3, average: 420 }, sprint: { count: 2, average: 70 } },
         } } });
       }
@@ -245,6 +246,140 @@ test("Players keeps week totals, search and availability aligned with the profil
   await expect(alex).toBeVisible();
   await expect(list.getByRole("button", { name: /Blair Example.*Modified/ })).toBeVisible();
   expect(backend.writes).toEqual([]);
+});
+
+
+test("Player profile connects the selected activity, personal reports and like-for-like progress", async ({ page }, testInfo) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const playerId = "qa-player-a";
+  const requests = [];
+  const backend = {
+    canEdit: true, writes: [],
+    extraEvents: [
+      {id:"qa-first-training",date:"2026-11-24",type:"training",title:"Passing",time:"10:00"},
+      {id:"qa-recovery",date:day,type:"recovery",title:"Afternoon recovery",time:"15:00"},
+      {id:"qa-future",date:"2026-11-26",type:"training",title:"Finishing",time:"10:00"},
+    ],
+    records: [
+      {kind:"baseline",subjectKey:"player:"+playerId,activityId:"",revision:1,targets:{distance:6100}},
+      ...["qa-first-training","qa-training","qa-future"].map(activityId => ({
+        kind:"plan",subjectKey:"player:"+playerId,activityId,revision:1,targets:{distance:6000,hsr:420,sprint:100},
+      })),
+    ],
+    priorByType: {
+      training: {distance:{average:5000,count:3},hsr:{average:370,count:3},sprint:{average:null,count:1}},
+      recovery: {distance:{average:1500,count:3}}, match:{},
+    },
+    gpsActuals:{status:"ready",rows:[
+      {playerId,activityId:"qa-first",metrics:{distance:9500},comparable:["distance"]},
+      {playerId,activityId:"qa-first-training",metrics:{distance:5000,hsr:302,sprint:0},comparable:["distance","hsr","sprint"]},
+      {playerId,activityId:"qa-training",sessionDurationMinutes:95,metrics:{distance:7000,hml:955,hsr:412,sprint:144,maxSpeed:30.2,accelerations:22,decelerations:20},comparable:["distance","hsr"]},
+      {playerId,activityId:"qa-recovery",metrics:{distance:1000},comparable:["distance"]},
+      {playerId,activityId:"qa-future",metrics:{distance:8000},comparable:["distance"]},
+    ]},
+    register:()=>({items:[{playerId,activityId:"qa-training",date:day,minutes:65}]}),
+    checkins(request,params,entries) {
+      requests.push(params.get("player"));
+      return {players:entries[squadKey].players,activities:entries[scheduleKey].events,linkedPlayerIds:[playerId],
+        wellness:[
+          {playerId,date:day,source:"player",wellnessScore:4.2,seasonAverage:3.8,seasonCount:4,
+            sleepMinutes:480,fatigue:"3 / 5",soreness:"2 / 5",stress:"2 / 5",sleepQuality:"4 / 5",painAreaLabels:["Private note"]},
+          {playerId,date:day,score:82.5},
+          {playerId:"qa-player-b",date:day,score:55},
+        ],
+        rpe:[
+          {playerId,activityId:"qa-training",date:day,rating:6},
+          {playerId,activityId:"qa-recovery",date:day,rating:2},
+          {playerId:"qa-player-b",activityId:"qa-training",date:day,rating:9},
+        ]};
+    },
+  };
+  await page.setViewportSize({ width:1470, height:763 });
+  const room = await boot(page,{backend});
+  const go = name => room.getByRole("button",{name,exact:true}).click();
+  await go("Players");
+  await room.getByRole("button",{name:/Alex Example/}).click();
+  const profile = room.locator(".pr-person");
+  const reports = profile.locator(".pr-person-reports");
+  const session = profile.locator(".pr-person-session");
+  const progress = profile.getByRole("table",{name:"Development by session type"});
+  await expect(reports).toContainText("4.2 / 5");
+  await expect(reports).toContainText("82.5 / 100");
+  await expect(reports).toContainText("6 / 10");
+  await expect(reports).toContainText("390 AU");
+  await expect(reports).not.toContainText("Private note");
+  await expect(session).toContainText("95 min");
+  await expect(session).toContainText("Check zones");
+  await expect(profile.locator(".pr-person-reading")).toContainText("13 km");
+  await expect(progress.getByRole("row",{name:/Distance/})).toContainText("+1 km");
+  await expect(progress).not.toContainText("144 m");
+  await expect(profile.locator(".pr-person-factors")).toContainText("8h");
+  await expect(profile.locator("[data-pr-base=distance]")).toContainText("6.1 km");
+  await expect(profile.locator("[data-pr-base=hsr]")).toContainText("420 m");
+  await page.setViewportSize({width:1470,height:1450});
+  await page.screenshot({path:testInfo.outputPath("player-focus.png"),fullPage:true});
+  await go("Sprint");
+  await expect(profile.locator(".pr-person-reading")).toContainText("0 m");
+  await profile.getByRole("button",{name:/Afternoon recovery/}).filter({hasText:"Afternoon recovery"}).click();
+  await expect(reports).toContainText("2 / 10");
+  await expect(reports).not.toContainText("390 AU");
+  await expect(progress).toContainText("−0.5 km");
+  await expect(reports).toContainText("4.2 / 5");
+  await go("Distance");
+  for (const width of [960,390,320]) {
+    await page.setViewportSize({width,height:844});
+    expect(await room.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    if (width === 390) {
+      await page.setViewportSize({width,height:2300});
+      await page.screenshot({path:testInfo.outputPath("player-phone.png"),fullPage:true});
+    }
+  }
+  await profile.getByRole("button",{name:/Tue 24 Nov/}).click();
+  await expect(session).toContainText("Passing");
+  await expect(reports).toContainText("No report");
+  await expect(profile.locator(".pr-person-reading")).toContainText("5 km");
+  await profile.getByRole("button",{name:/Wed 25 Nov/}).click();
+  await expect(reports).toContainText("6 / 10");
+  await profile.getByRole("combobox",{name:"Switch player"}).selectOption("qa-player-b");
+  await expect(reports).toContainText("55 / 100");
+  await expect(reports).not.toContainText("4.2 / 5");
+  await expect(reports).toContainText("9 / 10");
+  expect(requests.filter(Boolean)).toEqual([playerId,"qa-player-b"]);
+  await go("Edit baselines");
+  await expect(room.getByRole("combobox",{name:"Set reference for"})).toHaveValue("player:qa-player-b");
+  expect(backend.writes).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("Player profile discards late check-ins when switching players and leaves missing data empty", async ({page}) => {
+  const backend = { records:[], canEdit:true, writes:[], checkins(req, params, entries) {
+    const playerId = "qa-player-b";
+    return { players: entries[squadKey].players, activities: entries[scheduleKey].events,
+      linkedPlayerIds:[playerId], wellness:[{playerId,date:day,score:0}],
+      rpe:[{playerId,date:day,activityId:"qa-training",rating:null}] };
+  }};
+  const room = await boot(page,{backend});
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const slow = "**/api/performance-load-plan?view=checkins&*player=qa-player-a";
+  await page.route(slow,async route => {
+    await gate;
+    await route.fulfill({ json:{ok:true,week:"2026-11-23",players:[],activities:[],linkedPlayerIds:[],
+      wellness:[{playerId:"qa-player-a",date:day,score:91}],rpe:[]} });
+  });
+  await room.getByRole("button",{name:"Players",exact:true}).click();
+  const pending = page.waitForRequest(slow);
+  await room.getByRole("button",{name:/Alex Example/}).click();
+  await pending;
+  await room.getByRole("combobox",{name:"Switch player"}).selectOption("qa-player-b");
+  const reports = room.locator(".pr-person-reports");
+  await expect(reports).toContainText("0 / 100");
+  release();
+  await expect(reports).toContainText("Awaiting response");
+  await expect(reports).not.toContainText("91 / 100");
+  await expect(room.locator(".pr-person-reading strong")).toContainText("—");
+  await expect(room.locator(".pr-person-progress")).not.toContainText("+0 km");
 });
 
 test("Players groups a quiet week by position and opens the next training date", async ({ page }, testInfo) => {

@@ -49,7 +49,11 @@ export function renderFollowUp({planning, overviewMetric, escape, view, date, to
 export function playerPass({planning,date,escape},player) {
   if (planning?.phase !== "ready" || !planning.review.activity) return "";
   const {activity} = planning.review;
-  return `<section class="pr-pass-player"><header><h3>${escape(activity.title || activity.type)}</h3>
+  const row = planning.gps.getActual(player.id, activity.id);
+  const data = [["GPS time",row?.sessionDurationMinutes,"min"], ["HML",row?.metrics.hml,"m"],
+    ["Top speed",row?.metrics.maxSpeed,"km/h"], ["Acc",row?.metrics.accelerations,""], ["Dec",row?.metrics.decelerations,""]]
+    .filter(([, value]) => Number.isFinite(value));
+  return `<section class="pr-pass-player"><header><h3>${planning.review.day.activities.length > 1 ? "Session load" : escape(activity.title || activity.type)}</h3>
     <button class="pr-link" type="button" data-pr-action="compare-player" data-pr-value="${escape(player.id)}" data-pr-date="${date}">Compare with position and team</button></header>
     <table class="pr-brief-table"><thead><tr><th>Measure</th><th>Plan</th><th>GPS</th><th>Δ</th></tr></thead>
     <tbody>${loadMetrics.map(metric => {
@@ -58,6 +62,8 @@ export function playerPass({planning,date,escape},player) {
         <td>${r.status === "Zones unconfirmed" ? "Check zones" : formatGpsValue(r.actual,metric)}</td>
         <td>${count ? deltaText(r.actual,r.plan,metric) : "—"}</td></tr>`;
     }).join("")}</tbody></table>
+    ${data.length ? `<dl class="pr-person-session-data">${data.map(([name, value, unit]) =>
+      `<div><dt>${name}</dt><dd>${Number(value.toFixed(1))} <small>${unit}</small></dd></div>`).join("")}</dl>` : ""}
     ${planning.canEdit ? `<details data-pr-target-history data-player="${escape(player.id)}" data-week="${planning.week}" data-activity="${escape(activity.id)}">
       <summary>Target history · last 10 versions</summary><ol aria-live="polite"></ol></details>` : ""}
     </section>`;

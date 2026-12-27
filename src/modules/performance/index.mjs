@@ -6,7 +6,7 @@ import { renderPerformanceRoom, performanceViews } from "./performance-renderer.
 import { createLoadPlanApi } from "./performance-load-plan-api.mjs";
 import { createLoadPlanController } from "./performance-load-plan-controller.mjs";
 import { updateTeamWeekTotals, trainingAverage } from "./performance-team-week-matrix.mjs";
-import { createPerformanceCheckins } from "./performance-checkins.mjs";
+import { createPerformanceCheckins, staffReadScope } from "./performance-checkins.mjs";
 import { createGpsHistory } from "./performance-gps-history.mjs";
 import { createPlayerReference } from "./performance-player-reference.mjs";
 import { createGpsRange } from "./performance-gps-range.mjs";
@@ -130,22 +130,14 @@ export function createPerformanceSurface(context) {
       overview.counts = countAvailability(planning.teamPlayers);
     }
     const history = view === "gps-history" ? gpsHistory?.getWeek(weekDates(date)[0], sources.isArchived) : null;
-    const reviewingSession = view === "load-plan" && planning?.phase === "ready" && planning.mode === "team" &&
-      planning.teamView === "review" && planning.review.activity;
-    const comparing = view === "load-plan" && planning?.phase === "ready" && planning.canEdit &&
-      planning.mode === "team" && planning.teamView === "compare" && canOpenCheckins();
-    const participation = minutes.get(comparing || (reviewingSession && planning.canEdit && canOpenCheckins()) ? planning.week : "");
-    let checkinView = null;
-    let reviewCheckins = null;
-    if (view === "checkins" || ((reviewingSession || comparing || view === "overview" || view === "exposure") && canOpenCheckins())) {
-      const squadIds = sources.players.map(({ id }) => id);
-      if (view === "checkins") {
-        if (checkinPlayer && !squadIds.includes(checkinPlayer)) checkinPlayer = "";
-        checkinView = checkins.getView(weekDates(date)[0], date, checkinPlayer, squadIds);
-      } else {
-        reviewCheckins = checkins.getView(weekDates(date)[0], date, "", squadIds);
-      }
-    }
+    const staff = staffReadScope({ view, planning, enabled: canOpenCheckins(), playerId, squad: overview.squad });
+    const participation = minutes.get(staff.minutesWeek);
+    const squadIds = staff.individual ? [playerId] : sources.players.map(p => p.id);
+    if (view === "checkins" && !squadIds.includes(checkinPlayer)) checkinPlayer = "";
+    const subject = staff.individual ? playerId : view === "checkins" ? checkinPlayer : "";
+    const reports = staff.read ? checkins.getView(weekDates(date)[0], date, subject, squadIds) : null;
+    const checkinView = view === "checkins" ? reports : null;
+    const reviewCheckins = view === "checkins" ? null : reports;
     const active = root.ownerDocument.activeElement;
     const focus = focusKey || active?.dataset?.prFocus;
     const previousMatrix = root.querySelector(".pr-week-grid-wrap");
@@ -243,18 +235,19 @@ export function createPerformanceSurface(context) {
         view = "load-plan";
         break;
       case "open-baselines":
-        if (!loadPlan?.selectReference("team")) return;
+        if (!loadPlan?.selectReference(view === "player" ? "player:" + playerId : "team")) return;
         view = "load-plan";
         break;
       case "player-checkins":
         if (!canOpenCheckins() || !prValue) return;
+        if (view === "player" && control.dataset.prActivity) checkins.selectActivity(control.dataset.prActivity);
         checkinPlayer = prValue;
         view = "checkins";
         focusKey = "detail-title";
         render();
         return;
       case "checkins-refresh":
-        if (!canOpenCheckins() || !["checkins", "load-plan","overview"].includes(view)) return;
+        if (!canOpenCheckins() || !["checkins", "load-plan","overview", "player"].includes(view)) return;
         checkins.reset({ keepActivity: true });
         break;
       case "session-checkins":
@@ -320,6 +313,10 @@ export function createPerformanceSurface(context) {
         if (!["7", "14", "28", "season"].includes(prValue)) return;
         range = prValue;
         break;
+      case "profile-metric":
+        if (view !== "player" || !["distance","hsr","sprint"].includes(prValue)) return;
+        playerFilters.measure = prValue;
+        break;
       case "player":
         playerId = prValue;
         view = "player";
@@ -351,6 +348,7 @@ export function createPerformanceSurface(context) {
         return;
       case "plan-review-day":
       case "plan-review-activity": {
+        if (view === "player" && prDate === date && loadPlan?.requestReviewJump(date, prValue)) break;
         if (view !== "load-plan") return;
         const next = loadPlan?.setReviewSelection(prValue, prAction === "plan-review-day");
         if (!next) return;
@@ -396,7 +394,7 @@ export function createPerformanceSurface(context) {
     }
     focusKey = control.dataset.prFocus;
     if (view !== "season") gpsRange?.reset();
-    if (!["checkins", "load-plan", "overview", "exposure"].includes(view)) checkins?.reset();
+    if (!["checkins", "load-plan", "overview", "exposure", "player"].includes(view)) checkins?.reset();
     if (["availability", "player", "plan-mode", "open-review", "open-targets", "open-compare"].includes(prAction) || (prAction === "view" && !control.closest(".pr-navigation"))) {
       focusKey = "detail-title";
     }
@@ -411,7 +409,10 @@ export function createPerformanceSurface(context) {
   root.addEventListener("change", (event) => {
     if (event.target.matches("[data-pr-group]") && isActive()) return filterRoster(root, playerFilters);
     if (!isActive()) return;
-    if (view === "load-plan" && event.target.matches("[data-pr-week-measure]")) {
+    if (view === "player" && event.target.matches("[data-pr-profile-player]")) {
+      playerId = event.target.value;
+      render();
+    } else if (view === "load-plan" && event.target.matches("[data-pr-week-measure]")) {
       loadPlan?.setReviewMetric(event.target.value);
     } else if (event.target.matches("[data-pr-date-picker]") && isValidDate(event.target.value)) {
       if ((view === "lift" && !lift.canLeave()) || (view === "gps-devices" && !register.canLeave())) {

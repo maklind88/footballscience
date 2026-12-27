@@ -71,5 +71,5 @@ export function navigation(ctx, action) {
     ` class="pr-coach-toggle" aria-pressed="${coach}"`,
   );
   const lift = !coach && ctx.liftEnabled ? action(escape,"view","lift","Lift",` class="pr-lift-link"${active==="lift"?' aria-current="page"':""}`) : "";
-  return { primary:primary + data + lift, links: coach ? "" : options + plans, tools:toggle };
+  return { primary:primary + data + lift, links: coach || view === "player" ? "" : options + plans, tools:toggle };
 }

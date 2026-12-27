@@ -8,6 +8,20 @@ const wellnessFields = [
 ];
 const text = (value, escape) => value == null ? "—" : escape(String(typeof value === "number" ? format.format(value) : value));
 
+// Use the existing staff permission and the selected Squad identity for individual reads.
+export function staffReadScope({ view, planning, enabled, playerId, squad }) {
+  const ready = planning?.phase === "ready";
+  const team = view === "load-plan" && ready && planning.mode === "team";
+  const review = team && planning.teamView === "review" && planning.review.activity;
+  const compare = team && planning.teamView === "compare" && planning.canEdit;
+  const individual = view === "player" && (!planning || ready) && squad.some(p => p.id === playerId);
+  return {
+    individual: enabled && individual,
+    read: enabled && (review || compare || individual || ["checkins", "overview", "exposure"].includes(view)),
+    minutesWeek: enabled && planning?.canEdit && (review || compare || individual) ? planning.week : "",
+  };
+}
+
 export function createPerformanceCheckins(api, render) {
   let current;
   let request;

@@ -1,4 +1,5 @@
 import { MAX_TRACK_GAP_MS, returnPrediction, distinctReturn, confirmReturn } from "./occlusionReturn.js";
+import { readPixels } from "./fsVisionEngine.js";
 
 // Private, short-lived appearance samples. A group uses one decoder and
 // reads only small crops around the coach's marks, never a full pitch.
@@ -7,9 +8,7 @@ const offsets=[];
 for(let y=-12;y<=12;y+=2)for(let x=-6;x<=6;x+=2)offsets.push(y*size+x);
 
 function patch(ctx,video,width,height,x,y) {
-  ctx.clearRect(0,0,size,size);
-  ctx.drawImage(video,mid-x,mid-y,width,height);
-  const data=ctx.getImageData(0,0,size,size).data;
+  const data=readPixels(ctx,video,mid-x,mid-y,width,height,size,size);
   const lum=new Float32Array(size*size);
   for(let i=0;i<lum.length;i++){
     const j=4*i;

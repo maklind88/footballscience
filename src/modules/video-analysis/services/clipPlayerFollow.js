@@ -1,6 +1,8 @@
 import { playerCrossing } from "./playerCrossing.js";
 import { shirtTrack } from "./shirtTrack.js";
 import { shirtRecovery } from "./jointShirts.js";
+import { localFrames, readPixels } from "./fsVisionEngine.js";
+import { kitMotion } from "./kitMotion.js";
 import { MAX_TRACK_GAP_MS, MAX_REACQUIRE_MS } from "./occlusionReturn.js";
 
 export { MAX_TRACK_GAP_MS };
@@ -193,13 +195,13 @@ export function playerPatch(width, height, geometry) {
     cropWidth, cropHeight,
     get confirmed(){return confirmed;},
     get crossing(){return shirtTracker?.crossing ?? (crossing.motion!==undefined);},
-    read(ctx, video, dt, recovering=false) {
+    read(ctx, video, dt, recovering=false, motion, elapsed=0) {
       confirmed=undefined;
       const shiftX=recovering ? Math.round((crossing.motion??vx)*dt) : 0;
       const shiftY=recovering ? Math.round(vy*dt) : 0;
-      ctx.clearRect(0,0,cropWidth,cropHeight);
-      ctx.drawImage(video, (cropWidth-1)/2-cx-shiftX, (cropHeight-1)/2-cy-shiftY, w, h);
-      const pixels = ctx.getImageData(0,0,cropWidth,cropHeight).data;
+      const left=cx+shiftX-(cropWidth-1)/2,top=cy+shiftY-(cropHeight-1)/2;
+      const pixels=readPixels(ctx,video,-left,-top,w,h,cropWidth,cropHeight);
+      motion?.observe(pixels,cropWidth,cropHeight,left,top,elapsed);
       const prior=pending;
       const found=observe(smooth(pixels),dt,recovering,shiftX,shiftY);
       if(found && !shirtTracker) crossing.accept(smoothed,cx,cy,dt);
@@ -262,35 +264,37 @@ async function fixedFrames(scan,src,atMs,durationMs,signal,read) {
   });
 }
 
-export async function followPlayer(video, geometry, atMs, durationMs, signal, progress, group) {
+export async function followPlayer(video, geometry, atMs, durationMs, signal, progress, group, vision) {
   const doc = video.ownerDocument;
   const canvas = doc.createElement("canvas");
   let patch = playerPatch(video.videoWidth,video.videoHeight,geometry);
   canvas.width = patch.cropWidth;
   canvas.height = patch.cropHeight;
   const ctx = canvas.getContext("2d",{willReadFrequently:true});
-  const anchor = patch.read(ctx,video,0);
+  const local=localFrames(video.currentSrc);
+  const scale=Math.min(1,1120/video.videoWidth);
+  const motion=local ? kitMotion(Math.round(video.videoWidth*scale),Math.round(video.videoHeight*scale)) : null;
+  const anchor = patch.read(ctx,video,0,false,motion);
   if (!anchor) throw new Error("Select a clearer view of the player.");
   const points = [[0, ...anchor]];
   const scan = doc.createElement("video");
   scan.muted = scan.playsInline = true;
   if (video.crossOrigin) scan.crossOrigin = video.crossOrigin;
-  const local=/^(?:blob:|file:|https?:\/\/(?:127\.0\.0\.1|localhost):\d+\/)/.test(video.currentSrc);
   if (!local && !scan.requestVideoFrameCallback) throw new Error("Tracking requires video frame access in this browser.");
   let callback, timer;
   try {
     if(local){
       let hidden=false,previous=0;
       const recovery=shirtRecovery(video,anchor);
-      await fixedFrames(scan,video.currentSrc,atMs,durationMs,signal,elapsed=>{
-        group?.read(scan,elapsed);
+      const consume=(elapsed,frame)=>{
+        group?.read(frame,elapsed);
         const last=points.at(-1)[0],dt=elapsed-last;
         if(dt>MAX_TRACK_GAP_MS){
-          const confirmed=recovery.recover(scan,elapsed,points,group?.peers);
+          const confirmed=recovery.recover(frame,elapsed,points,group?.peers);
           if(confirmed){
             const [,cx,cy]=confirmed.at(-1);
             const next=playerPatch(video.videoWidth,video.videoHeight,{...geometry,cx,cy});
-            if(next.read(ctx,scan,0)){
+            if(next.read(ctx,frame,0)){
               patch=next;
               points.push(...confirmed);
               previous=elapsed;
@@ -300,22 +304,28 @@ export async function followPlayer(video, geometry, atMs, durationMs, signal, pr
           progress(elapsed);
           return dt<MAX_REACQUIRE_MS || !hidden || Boolean(group);
         }
-        const position=patch.read(ctx,scan,dt,hidden);
+        const position=patch.read(ctx,frame,dt,hidden,motion,elapsed);
+        motion.check(elapsed,position);
         if(position && hidden && patch.confirmed && last+patch.confirmed.dt===previous){
           appendObservation(points,previous,patch.confirmed.position,true);
           hidden=false;
         }
         if(position){
           appendObservation(points,elapsed,position,hidden);
-          if(!hidden && !patch.crossing)recovery.observe(scan,elapsed,position);
+          if(!hidden && !patch.crossing)recovery.observe(frame,elapsed,position);
         }
         hidden=!position;
         previous=elapsed;
         progress(elapsed);
         return true;
+      };
+      if(vision?.replay)await vision.replay(signal,consume);
+      else await fixedFrames(scan,video.currentSrc,atMs,durationMs,signal,elapsed=>{
+        vision?.capture(scan,elapsed,points.at(-1));
+        return consume(elapsed,scan);
       });
       if(points.at(-1)[0]<200)throw new Error("Track lost. Select a clearer frame or a tighter area.");
-      return {points,lost:hidden};
+      return {points:motion.verify(points),lost:hidden};
     }
     // Streamed sources may not support repeated short range seeks.
     return await new Promise((resolve,reject) => {

@@ -1,5 +1,6 @@
 import { followPlayer, MAX_TRACK_GAP_MS } from "../services/clipPlayerFollow.js";
 import { jointShirts } from "../services/jointShirts.js";
+import { runVisionBatch } from "../services/fsVisionEngine.js";
 import { MAX_REACQUIRE_MS } from "../services/occlusionReturn.js";
 import { normalizeTrack, trackAt, tracksAt } from "./timeline.clip-drawing.model.js";
 
@@ -192,13 +193,22 @@ export function reconcileTracks(originals,paths,durationMs) {
   return result;
 }
 
-export async function followMarkedPlayers(video,item,durationMs,signal,progress,peers) {
-  const group=peers.length ? jointShirts(video,[...peers,item].map(p=>p.geometry)) : null;
-  const solo=await followPlayer(video,item.geometry,item.atMs,durationMs,signal,progress,group);
+export async function followMarkedPlayers(video,item,durationMs,signal,progress,peers,previous) {
+  let shown=-1;
+  const update=(ms,checking)=>{
+    if(ms<shown && !checking)return;
+    shown=ms;
+    progress(ms,checking);
+  };
+  const {group,solo,vision}=await runVisionBatch(video,item,durationMs,signal,previous,async frames=>{
+    const group=peers.length ? jointShirts(video,[...peers,item].map(p=>p.geometry)) : null;
+    const solo=await followPlayer(video,item.geometry,item.atMs,durationMs,signal,update,group,frames);
+    return {group,solo};
+  });
   const tracks=[...peers,{...item,points:solo.points}];
   const result=group ? reconcileTracks(tracks,group.paths,durationMs) : tracks;
   const changed=result.slice(0,-1).some((p,i)=>p!==peers[i]);
   const current=result.at(-1);
   const lost=current===tracks.at(-1) ? solo.lost : current.points.at(-1)[0]<durationMs-120;
-  return {tracks:result,lost,changed};
+  return {tracks:result,lost,changed,vision};
 }

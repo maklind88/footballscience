@@ -169,7 +169,10 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
     paint();
     try {
       const peers=original ? [] : freshPeers(batch,before,item,durationMs);
-      const {tracks,lost}=await followMarkedPlayers(video,item,durationMs,task.signal,update,peers);
+      if(!peers.length)batch?.vision?.dispose();
+      const previous=original ? null : peers.length ? batch.vision : undefined;
+      const {tracks,lost,vision}=await followMarkedPlayers(video,item,durationMs,task.signal,update,peers,previous);
+      task.vision=vision;
       if (task !== job || !open || !video.paused || !onCurrentFrame(item) || !canDraw()
         || getRange()?.end !== range.end || getRange()?.start !== range.start) return;
       if (getDrawings() !== before && JSON.stringify(before) !== JSON.stringify(getDrawings())) return;
@@ -181,7 +184,7 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
       changeDrawings(original ? before.map(entry => entry===original ? result : entry)
         : [...before.slice(0,before.length-peers.length),...tracks]);
       const after=JSON.stringify(getDrawings());
-      batch=original ? null : {after,count:tracks.length,durationMs};
+      batch=original ? null : {after,count:tracks.length,durationMs,vision};
       cleared = original || peers.length ? {sourceId:item.sourceId, atMs:item.atMs, before, after,
         previous:peers.length ? cleared : null} : null;
       adjusting = false;
@@ -192,6 +195,7 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
       job = null;
       report(error.name === "SecurityError" ? "Reconnect the local file to track." : error.message);
     } finally {
+      if(task.vision!==batch?.vision)task.vision?.dispose();
       if (job === task) cancelFollow();
       if (!events.signal.aborted) paint();
     }
@@ -211,6 +215,7 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
     if (!open) return false;
     cancelFollow();
     open = false;
+    batch?.vision?.dispose();
     batch = null;
     adjusting = false;
     drag = null;
@@ -359,6 +364,6 @@ export function createClipDrawing({ dialog, getSourceId, getRange, getDrawings, 
         .sort((a, b) => a.atMs - b.atMs)[0];
       if (cue) return { atMs: cue.atMs, pauseSeconds: drawingPauseSeconds(cue.pauseSeconds) };
     },
-    dispose() { cancelFollow(); if (animation!=null) cancelFrame(animation); events.abort(); observer.disconnect(); },
+    dispose() { cancelFollow(); batch?.vision?.dispose(); if (animation!=null) cancelFrame(animation); events.abort(); observer.disconnect(); },
   };
 }

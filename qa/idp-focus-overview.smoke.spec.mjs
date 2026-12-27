@@ -169,6 +169,21 @@ for (const width of [1180, 390]) {
     await expect(reflections).toHaveCount(6);
     await expect(page.locator(".idp-focus-shortcuts").first().locator("button")).toHaveText(["1 Goal", "1 Video", "0 Exercises"]);
     await expect(reflections.first()).toContainText("6:06");
+    const firstRow = reflections.first();
+    await expect(firstRow.locator(".idp-thread-composer summary")).toBeVisible();
+    const layout = await firstRow.evaluate(row => {
+      const bounds = selector => row.querySelector(selector).getBoundingClientRect();
+      const message = bounds(".idp-reflection-body > p");
+      const reply = bounds(".idp-thread-composer summary");
+      return {
+        fits: row.scrollWidth <= row.clientWidth,
+        height: row.getBoundingClientRect().height,
+        replyBesideMessage: reply.left >= message.right && reply.top < message.bottom && reply.bottom > message.top,
+      };
+    });
+    expect(layout.fits).toBe(true);
+    expect(layout.replyBesideMessage).toBe(true);
+    if (width >= 1180) expect(layout.height).toBeLessThanOrEqual(68);
     await page.screenshot({ path: testInfo.outputPath(`linked-idp-${width}.png`), fullPage: true });
     for (const i of [1, 2, 0]) {
       await cards.nth(i).press("Enter");

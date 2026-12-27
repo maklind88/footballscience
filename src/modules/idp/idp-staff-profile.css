@@ -124,10 +124,6 @@
   text-decoration: underline;
   cursor: pointer;
 }
-.idp-player-reflection { min-width: 0; font-size: .9rem; }
-.idp-player-reflection:not(:last-child) { border-bottom: 1px solid var(--idp-profile-line); padding-bottom: 10px; }
-.idp-player-reflection .idp-stream-heading { flex-wrap: wrap; }
-.idp-player-reflection p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; margin: 6px 0 0; }
 .idp-observations-head { min-height: 34px; }
 .idp-observations-head,
 .idp-observations-head > div,

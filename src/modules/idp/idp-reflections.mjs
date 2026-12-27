@@ -28,10 +28,11 @@ export function renderReflectionCard(entry, { focusLabel, clipLabel } = {}) {
     ${video ? renderPoster(entry, contextText) : ""}
     <div class="idp-reflection-body">
       <div class="idp-stream-heading">
-        <strong>${escapeHtml(focus || "FS Player")}</strong>
+        <span class="idp-reflection-label">
+          <strong>${escapeHtml(focus || "FS Player")}</strong>${video ? `<span class="idp-reflection-context"> · ${escapeHtml(contextText)}</span>` : ""}
+        </span>
         <time datetime="${escapeHtml(createdAt)}" title="${formatPlayerReceiptTime(createdAt)}">${formatPlayerReceiptTime(createdAt, { compact: true })}</time>
       </div>
-      ${video ? `<span class="idp-reflection-context">${escapeHtml(contextText)}</span>` : ""}
       <p>${escapeHtml(message)}</p>
       ${thread}
       <div data-idp-reply-for="${escapeHtml(id)}"></div>

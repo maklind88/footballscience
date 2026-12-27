@@ -10,6 +10,35 @@ const snapshot = { recordId: id, name: row[1], club: row[2], position: "CF", sea
   age: "27", birthCountry: "England", passportCountry: "England" };
 
 for (const width of [1470, 390]) {
+  test("Scouting distinguishes the two Ramos players at Tenerife at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 763 });
+    await page.addInitScript(() => {
+      localStorage.setItem("football-workspace-hub-v3", JSON.stringify({
+        workspaceAccess: { scouting: { view: ["admin", "coach"], edit: ["admin", "coach"] } },
+      }));
+      localStorage.setItem("football-scouting-v1", JSON.stringify({
+        activeTab: "database", databaseFilters: { query: "Ramos", season: "2025/2026" },
+      }));
+    });
+    await page.goto("/?workspace=scouting");
+    await startScoutingDatabaseLoad(page);
+    await waitForScoutingRows(page);
+    const grid = page.locator("[data-scouting-record-grid] .scouting-record-card");
+    // Same initial, surname, club, age, country and season, but different league IDs.
+    for (const [name, file] of [["Natalia Ramos", "3719aa75519206d73d31"], ["Noelia Ramos", "7b747492b58371b31131"]]) {
+      const player = grid.filter({ hasText: name });
+      await player.scrollIntoViewIfNeeded();
+      await expect(player.locator("fs-scouting-portrait img.is-loaded")).toHaveAttribute("src",
+        "/assets/scouting/portraits/teams/" + file + ".webp");
+    }
+    await grid.filter({ hasText: "Noelia Ramos" }).locator(".scouting-record-name-button").click();
+    const profile = page.locator(".scouting-profile-identity");
+    await expect(profile.getByRole("link", { name: "Source: Liga F" })).toHaveAttribute("href",
+      "https://ligaf.es/jugadora/n-ramos/327078");
+    await expect(profile.locator("img.is-loaded")).toHaveAttribute("src", /teams\/7b747492b58371b31131\.webp$/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+
   test("Official Scouting portraits resolve locally on demand at " + width, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 763 });
     const assets = [];
